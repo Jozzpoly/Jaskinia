@@ -1,15 +1,14 @@
 // Warstwa okien światów (Opus Code). Powstała 21 XI 2026 jako okna-swobodne.js, a 27 XI wydzielona do modułu bez zmiany
-// zachowania (tor 1 z fali 3 Argona): tę samą warstwę ma zamontować i strona gospodarza, i płótno Startu.
+// zachowania (tor 1 z fali 3 Argona): tę samą warstwę montuje strona gospodarza i ma ją zamontować płótno Startu.
 // Okno świata da się przesunąć za pasek, zmienić mu rozmiar z rogu albo krawędzi, położyć obok drugiego i przykleić do
 // krawędzi ekranu (połowa, całość); kliknięte idzie na wierzch, dwuklik na pasku daje cały ekran i powrót, a układ wraca
 // po przeładowaniu. Jozz, 21 XI 17:28, o nowej Jaskini: „nie moge ani przesuwać ani nic, w poruwnaniu do starej jaskini
 // ta jest tragiczna w tej kwesti”.
-// Moduł nie zna ani strony gospodarza, ani Startu, ani drzwi. Dostaje kontener, do którego strona kładzie sekcje .okno
-// (z paskiem .pasek i ramką iframe), i adapter pamięci układu (zasada 8: jawny adapter). Okna tworzy na razie strona;
-// tworzenie okien (otworz, zamknij, schowaj, pokaz) przyjdzie do modułu w następnym kroku toru 1.
-// Telefon (do 40 rem) zostaje bez zmian: tam okno zajmuje cały ekran.
+// Moduł nie zna ani strony gospodarza, ani Startu, ani drzwi. Dostaje kontener i adapter pamięci układu (zasada 8: jawny
+// adapter). Okna kładzie do kontenera strona (strona gospodarza robi to sama) albo sama warstwa (otworz: twarz, która
+// własnych okien nie ma, od 30 XI 2026). Telefon (do 40 rem) zostaje bez zmian: tam okno zajmuje cały ekran.
 // TYMCZASOWE (wpis w TYMCZASOWE.md): strona gospodarza pamięta układ w tej przeglądarce; docelowo układ jako rzecz
-// w Miejscu (okno/1), żywo między urządzeniami i z cofaniem gestu. Odległość przyklejania i rozmiar uchwytów idą ze
+// w Miejscu (okno/2), żywo między urządzeniami i z cofaniem gestu. Odległość przyklejania i rozmiar uchwytów idą ze
 // zmiennych CSS (okna-swobodne.css), nie z tego pliku.
 
 export const KLUCZ_PRZEGLADARKI = 'jaskinia:okna:uklad:v1';
@@ -20,52 +19,58 @@ export const PASEK_NA_EKRANIE = 80;
 
 // --- geometria bez przeglądarki (sprawdziany w Node: worker/okna-swiatow.test.mjs) -------------------------------------
 
-// Prostokąt okna w granicach ekranu. `e` to { szer, gora, dol }: szerokość bez paska przewijania, dolna krawędź paska
-// u góry strony i górna krawędź doku. Okno nie wchodzi na pasek ani na dok i nie jest mniejsze niż MIN_W na MIN_H.
+// Obszar okien `e` to { lewo, szer, gora, dol }: lewa krawędź i szerokość obszaru (bez paska przewijania), dolna krawędź
+// paska u góry i górna krawędź doku. `lewo` jest niezerowe tylko wtedy, gdy okna leżą w kontenerze, który nie zaczyna się
+// przy lewej krawędzi okna przeglądarki (obszar: 'kontener'); bez niego liczy się od zera, jak od 21 XI.
+const lewo = (e) => (Number.isFinite(e.lewo) ? e.lewo : 0);
+
+// Prostokąt okna w granicach obszaru. Okno nie wchodzi na pasek ani na dok i nie jest mniejsze niż MIN_W na MIN_H.
 // granice 'pasek' (tak było od 21 XI): okno wolno wysunąć za lewą i prawą krawędź, byle zostało PASEK_NA_EKRANIE pikseli
-// paska; granice 'calosc' (czerwcowy pulpit z 2 VI): okno zostaje całe na ekranie. Którą zasadę wybrać, rozstrzyga jego
+// paska; granice 'calosc' (czerwcowy pulpit z 2 VI): okno zostaje całe w obszarze. Którą zasadę wybrać, rozstrzyga jego
 // ręka (Argon, fala 3, pułapka 3), więc moduł umie obie.
 export function wGranicach(g, e, granice = 'pasek') {
+  const L = lewo(e);
   const w = Math.max(MIN_W, Math.min(g.w, e.szer));
   const h = Math.max(MIN_H, Math.min(g.h, e.dol - e.gora));
   const x = granice === 'calosc'
-    ? Math.min(Math.max(g.x, 0), Math.max(0, e.szer - w))
-    : Math.min(Math.max(g.x, PASEK_NA_EKRANIE - w), e.szer - PASEK_NA_EKRANIE);
+    ? Math.min(Math.max(g.x, L), Math.max(L, L + e.szer - w))
+    : Math.min(Math.max(g.x, L + PASEK_NA_EKRANIE - w), L + e.szer - PASEK_NA_EKRANIE);
   const y = granice === 'calosc'
     ? Math.min(Math.max(g.y, e.gora), Math.max(e.gora, e.dol - h))
     : Math.min(Math.max(g.y, e.gora), e.dol - 40);
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
 
-// Prostokąt przyklejenia: 'lewo' i 'prawo' to połowy ekranu między paskiem a dokiem, 'calosc' to cały ten obszar.
+// Prostokąt przyklejenia: 'lewo' i 'prawo' to połowy obszaru między paskiem a dokiem, 'calosc' to cały ten obszar.
 export function prostokatPrzyklejenia(strona, e) {
-  const pol = Math.round(e.szer / 2), h = e.dol - e.gora;
-  if (strona === 'lewo') return { x: 0, y: e.gora, w: pol, h };
-  if (strona === 'prawo') return { x: pol, y: e.gora, w: e.szer - pol, h };
-  if (strona === 'calosc') return { x: 0, y: e.gora, w: e.szer, h };
+  const L = lewo(e), pol = Math.round(e.szer / 2), h = e.dol - e.gora;
+  if (strona === 'lewo') return { x: L, y: e.gora, w: pol, h };
+  if (strona === 'prawo') return { x: L + pol, y: e.gora, w: e.szer - pol, h };
+  if (strona === 'calosc') return { x: L, y: e.gora, w: e.szer, h };
   return null;
 }
 
-// Gdzie przykleić okno, które ręka niesie wskaźnikiem w (x, y): przy górnej krawędzi na cały ekran, przy lewej albo
-// prawej na połowę; `prog` to odległość od krawędzi (zmienna CSS --okna-przyklejanie).
+// Gdzie przykleić okno, które ręka niesie wskaźnikiem w (x, y): przy górnej krawędzi obszaru na cały obszar, przy lewej
+// albo prawej na połowę; `prog` to odległość od krawędzi (zmienna CSS --okna-przyklejanie).
 export function strefaPrzyklejania(x, y, e, prog) {
+  const L = lewo(e);
   if (y <= e.gora + prog) return prostokatPrzyklejenia('calosc', e);
-  if (x <= prog) return prostokatPrzyklejenia('lewo', e);
-  if (x >= e.szer - prog) return prostokatPrzyklejenia('prawo', e);
+  if (x <= L + prog) return prostokatPrzyklejenia('lewo', e);
+  if (x >= L + e.szer - prog) return prostokatPrzyklejenia('prawo', e);
   return null;
 }
 
 // Czy prostokąt zajmuje cały obszar okien (z tolerancją zaokrągleń).
+export const jestCaly = (r, e) => {
+  const c = prostokatPrzyklejenia('calosc', e);
+  return ['x', 'y', 'w', 'h'].every((k) => Math.abs(r[k] - c[k]) <= 2);
+};
+
 // Ile okien leży już na stole przed nowym oknem bez pamięci: o tyle kroków kaskady staje ono niżej i w lewo, żeby nie
 // przykryło ich w całości. Liczą się tylko okna widoczne i już przyjęte przez warstwę. Po przeładowaniu strona kładzie kilka
 // okien naraz, a jeden przebieg przyjmowania liczył każde z pozostałymi z tej samej partii: wszystkie stawały w tym samym
 // miejscu, jedno dokładnie na drugim (na pniu od 21 XI; druga linia Fable na zgłoszeniu 100, 27 XI 2026).
 export const ileOkienPrzedNim = (okna, s) => okna.filter((x) => x !== s && !x.hidden && !!(x.dataset && x.dataset.swobodne)).length;
-
-export const jestCaly = (r, e) => {
-  const c = prostokatPrzyklejenia('calosc', e);
-  return ['x', 'y', 'w', 'h'].every((k) => Math.abs(r[k] - c[k]) <= 2);
-};
 
 // Pamięć układu w tej przeglądarce: jeden wpis z mapą „klucz okna -> prostokąt”. Ten sam wpis i ten sam format co
 // okna-swobodne.js od 21 XI, więc układy zapisane przed wydzieleniem modułu wracają. Bez pamięci przeglądarki (tryb
@@ -84,20 +89,34 @@ export function pamiecPrzegladarki(klucz = KLUCZ_PRZEGLADARKI, magazyn = null) {
   };
 }
 
+// Prostokąt okna z jego zapisanym położeniem sprzed pełnego ekranu (pole `przed`): to samo wiersz pamięci i to samo
+// w uklad() i ustawUklad(), żeby drugi dwuklik po przywróceniu układu wracał tam, gdzie okno było przed pełnym ekranem.
+const zPrzed = (r, s) => ({ ...r, ...(s.dataset.przedPelnym ? { przed: JSON.parse(s.dataset.przedPelnym) } : {}) });
+
 // --- warstwa w przeglądarce ------------------------------------------------------------------------------------------
 
 // Montuje warstwę nad kontenerem. Opcje (wszystkie mają wartości strony gospodarza):
 //   pamiec  - adapter { czytaj(klucz), zapisz(klucz, wpis) }; domyślnie pamięć tej przeglądarki;
-//   gora    - funkcja: dolna krawędź paska u góry strony (okno na niego nie wchodzi);
-//   dol     - funkcja: górna krawędź doku u dołu strony;
+//   obszar  - 'dokument' (okna leżą na całej szerokości okna przeglądarki, między paskiem .gora a dokiem #dok) albo
+//             'kontener' (okna leżą w prostokącie kontenera: twarz, której obszar okien nie jest całą stroną);
+//   gora    - funkcja: dolna krawędź paska u góry strony (tylko dla obszaru 'dokument');
+//   dol     - funkcja: górna krawędź doku u dołu strony (tylko dla obszaru 'dokument');
 //   szeroki - MediaQueryList, przy którym okna są swobodne (węższy ekran: okno na cały ekran);
 //   granice - 'pasek' albo 'calosc' (wGranicach wyżej).
-// Zwraca stół: uklad(), ustawUklad(lista), naWierzch(okno), pelny(okno), przyklej(okno, strona), naZmiane(fn),
-// odmontuj(). Okno to sekcja .okno albo jej klucz (kluczOkna).
+// Zwraca stół:
+//   otworz({ klucz, tytul, adres, piaskownica, zezwol, schowane }) -> sekcja okna; zamknij, schowaj, pokaz(okno):
+//     okna, które warstwa sama stworzyła (okna strony gospodarza zamyka i chowa strona);
+//   uklad(), ustawUklad(lista), naWierzch(okno), pelny(okno), przyklej(okno, strona), naZmiane(fn), odmontuj().
+// Okno to sekcja .okno albo jej klucz (kluczOkna).
 export function zamontujOkna(kontener, opcje = {}) {
   const pamiec = opcje.pamiec || pamiecPrzegladarki();
   const SZEROKI = opcje.szeroki || matchMedia('(min-width: 40.01rem)');
   const granice = opcje.granice === 'calosc' ? 'calosc' : 'pasek';
+  // wszystkie słuchacze warstwy idą przez jeden sygnał, żeby odmontowanie zdjęło je w całości (druga linia Fable na 100:
+  // dotąd zostawały słuchacze paska i uchwytów, więc drugie zamontowanie nie przyjmowało istniejących okien)
+  const ac = new AbortController();
+  const zSygnalem = (extra = {}) => ({ ...extra, signal: ac.signal });
+  kontener.classList.add('okna-warstwa');
   const zmienna = (nazwa, domyslna) => {
     const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(nazwa));
     return Number.isFinite(v) ? v : domyslna;
@@ -110,7 +129,12 @@ export function zamontujOkna(kontener, opcje = {}) {
   // pasek u góry strony i dok u dołu zostają widoczne: okno nie wchodzi na nie
   const gora = opcje.gora || (() => { const g = document.querySelector('.gora'); return g ? Math.max(0, g.getBoundingClientRect().bottom) : 0; });
   const dol = opcje.dol || (() => { const d = document.getElementById('dok'); return d && d.offsetHeight ? d.getBoundingClientRect().top : innerHeight; });
-  const ekran = () => ({ szer: szer(), gora: gora(), dol: dol() });
+  // obszar okien: cała strona albo prostokąt kontenera (druga linia Fable na 100: na Starcie obszarem jest kontener)
+  const ekran = () => {
+    if (opcje.obszar !== 'kontener') return { lewo: 0, szer: szer(), gora: gora(), dol: dol() };
+    const r = kontener.getBoundingClientRect();
+    return { lewo: Math.round(r.left), szer: Math.round(r.width), gora: Math.round(r.top), dol: Math.round(r.bottom) };
+  };
   const prostokat = (s) => { const r = s.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };
   // okno zawsze da się chwycić: pasek zostaje na ekranie, choćby częściowo
   const wGranicachEkranu = (g) => wGranicach(g, ekran(), granice);
@@ -122,13 +146,16 @@ export function zamontujOkna(kontener, opcje = {}) {
     for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom', 'z-index']) s.style.removeProperty(p);
     s.classList.remove('okno-swobodne');
   };
-  // klucz okna: jego adres (i rola w parze A/B), więc to samo okno otwarte jutro wraca w to samo miejsce
+  // klucz okna: okno stworzone przez warstwę ma klucz nadany przy otwarciu; okno strony gospodarza ma za klucz swój adres
+  // (i rolę w parze A/B), więc to samo okno otwarte jutro wraca w to samo miejsce
   const adresOkna = (s) => { const f = s.querySelector('iframe'); return f ? f.getAttribute('src') : s.getAttribute('aria-label') || 'okno'; };
   const kluczOkna = (s) => {
+    if (s.dataset.klucz) return s.dataset.klucz;
     const rola = (s.querySelector('.pasek .rola') || {}).textContent || '';
     return (rola ? rola + ' ' : '') + adresOkna(s);
   };
   const okno = (x) => (typeof x === 'string' ? okna().find((s) => kluczOkna(s) === x) || null : x);
+  const zWarstwy = (s) => !!s && s.classList.contains('okno-z-warstwy') && s.parentElement === kontener;
 
   // kto słucha zmian układu (po upuszczeniu, nie w trakcie ciągnięcia): strona, która zapisuje układ gdzie indziej
   const sluchacze = new Set();
@@ -150,7 +177,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     if (zapamietane && SZEROKI.matches) ustaw(s, wGranicachEkranu(zapamietane));
   };
   const zapamietaj = (s, co) => {
-    pamiec.zapisz(kluczOkna(s), { ...prostokat(s), ...(s.dataset.przedPelnym ? { przed: JSON.parse(s.dataset.przedPelnym) } : {}) });
+    pamiec.zapisz(kluczOkna(s), zPrzed(prostokat(s), s));
     powiedz(s, co);
   };
 
@@ -162,7 +189,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     kolejnosc.forEach((x, i) => { x.style.zIndex = String(Math.max(21, 29 - (kolejnosc.length - 1 - i))); });
   };
 
-  // przyklejanie: wskaźnik przy lewej albo prawej krawędzi kładzie okno na połowę, przy górnej na cały ekran
+  // przyklejanie: wskaźnik przy lewej albo prawej krawędzi kładzie okno na połowę, przy górnej na cały obszar
   const strefa = (x, y) => strefaPrzyklejania(x, y, ekran(), zmienna('--okna-przyklejanie', 12));
   let zarys = null;
   const pokazZarys = (g) => {
@@ -181,6 +208,8 @@ export function zamontujOkna(kontener, opcje = {}) {
     let ruszyl = false; // zwykły klik i pierwszy klik dwukliku nie są gestem: nic nie zapisują i nie kasują „przed pełnym”
     naWierzch(s);
     document.body.classList.add('okna-ruch'); // ramki światów nie łapią wskaźnika w trakcie gestu
+    const gestAc = new AbortController();
+    ac.signal.addEventListener('abort', () => gestAc.abort(), { once: true });
     const ruch = (ev) => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0;
       if (!ruszyl) {
@@ -198,21 +227,19 @@ export function zamontujOkna(kontener, opcje = {}) {
       if (tryb === 'ruch') { przyklej = strefa(ev.clientX, ev.clientY); pokazZarys(przyklej); }
     };
     const koniec = () => {
-      removeEventListener('pointermove', ruch);
-      removeEventListener('pointerup', koniec);
-      removeEventListener('pointercancel', koniec);
+      gestAc.abort();
       document.body.classList.remove('okna-ruch');
       pokazZarys(null);
-      if (!ruszyl) return;
+      if (!ruszyl || !s.isConnected) return;
       if (przyklej) ustaw(s, przyklej);
       zapamietaj(s, tryb !== 'ruch' ? 'rozmiar' : przyklej ? 'przyklej' : 'przesun');
     };
-    addEventListener('pointermove', ruch);
-    addEventListener('pointerup', koniec);
-    addEventListener('pointercancel', koniec);
+    addEventListener('pointermove', ruch, { signal: gestAc.signal });
+    addEventListener('pointerup', koniec, { signal: gestAc.signal });
+    addEventListener('pointercancel', koniec, { signal: gestAc.signal });
   }
 
-  // dwuklik na pasku: okno, które nie zajmuje całego ekranu, rozciąga się na cały; drugi dwuklik wraca dokładnie tam,
+  // dwuklik na pasku: okno, które nie zajmuje całego obszaru, rozciąga się na cały; drugi dwuklik wraca dokładnie tam,
   // gdzie okno było tuż przed nim (także na przyklejoną połowę)
   function pelny(s) {
     if (!SZEROKI.matches || wParze(s)) return;
@@ -223,7 +250,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     zapamietaj(s, 'pelny');
   }
 
-  // przyklejenie bez ciągnięcia (guzik, klawisz, przyrząd): to samo, co upuszczenie przy krawędzi ekranu
+  // przyklejenie bez ciągnięcia (guzik, klawisz, przyrząd): to samo, co upuszczenie przy krawędzi obszaru
   function przyklej(s, strona) {
     const g = prostokatPrzyklejenia(strona, ekran());
     if (!g || !SZEROKI.matches || wParze(s)) return;
@@ -239,21 +266,21 @@ export function zamontujOkna(kontener, opcje = {}) {
     s.dataset.swobodne = '1';
     const pasek = s.querySelector('.pasek');
     if (pasek) {
-      pasek.addEventListener('pointerdown', (e) => { if (naPasku(e)) gest(s, e, 'ruch'); });
-      pasek.addEventListener('dblclick', (e) => { if (naPasku(e)) pelny(s); });
+      pasek.addEventListener('pointerdown', (e) => { if (naPasku(e)) gest(s, e, 'ruch'); }, zSygnalem());
+      pasek.addEventListener('dblclick', (e) => { if (naPasku(e)) pelny(s); }, zSygnalem());
     }
     for (const k of ['e', 's', 'w', 'se', 'sw']) {
       const u = document.createElement('div');
       u.className = 'okno-uchwyt';
       u.dataset.k = k;
       u.setAttribute('aria-hidden', 'true');
-      u.addEventListener('pointerdown', (e) => gest(s, e, k));
+      u.addEventListener('pointerdown', (e) => gest(s, e, k), zSygnalem());
       s.append(u);
     }
     // chwyt albo klik w okno zabiera fokus ramce INNEGO okna (inaczej co pół sekundy wracałoby ono na wierzch, bo to ono
     // ma fokus), a własna ramka fokus zachowuje, żeby gra nie traciła klawiatury przy przesuwaniu swojego okna
     // (druga linia Fable na 94, 25 XI; poprawka jego, sprawdzona przez niego na scaleniu z pniem)
-    s.addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && oknoZ(a) !== s) a.blur(); naWierzch(s); }, true);
+    s.addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && oknoZ(a) !== s) a.blur(); naWierzch(s); }, zSygnalem({ capture: true }));
     const zapamietane = pamiec.czytaj(kluczOkna(s));
     if (wParze(s)) {
       para(s);
@@ -265,9 +292,73 @@ export function zamontujOkna(kontener, opcje = {}) {
       // parę A/B układa strona (pas porównania pod nią), więc jej nie ruszamy
       const inne = ileOkienPrzedNim(okna(), s);
       // wysokość przycięta do miejsca nad dokiem, inaczej róg do zmiany rozmiaru chowa się pod nim
-      if (inne) { const r = prostokat(s); const y = r.y + 36 * inne; ustaw(s, wGranicachEkranu({ ...r, x: r.x - 36 * inne, y, h: Math.min(r.h, dol() - y) })); }
+      if (inne) { const r = prostokat(s); const y = r.y + 36 * inne; ustaw(s, wGranicachEkranu({ ...r, x: r.x - 36 * inne, y, h: Math.min(r.h, ekran().dol - y) })); }
+      // pierwsze okno w obszarze kontenera: arkusz stylów kładzie je względem całej strony, więc warstwa wsuwa je w obszar
+      // (na stronie gospodarza obszarem jest cała strona i pierwsze okno zostaje tam, gdzie je kładzie arkusz)
+      else if (opcje.obszar === 'kontener') ustaw(s, wGranicachEkranu(prostokat(s)));
     }
     naWierzch(s);
+  }
+
+  // Okno tworzone przez warstwę: sekcja .okno z paskiem (tytuł, zwiń, ×) i ramką świata. Dla twarzy, która własnych okien
+  // nie ma (Start). Poziom zaufania ramki (piaskownica) wybiera wywołujący, bo tylko on wie, czyj jest adres; bez niego
+  // ramka dostaje najwęższy: skrypty i blokada wskaźnika, bez własnej pamięci pod swoim adresem.
+  const przycisk = (tekst, tytul, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = tekst;
+    b.title = tytul;
+    b.addEventListener('click', fn, zSygnalem());
+    return b;
+  };
+  function otworz({ klucz = null, tytul = 'okno', adres, piaskownica = 'allow-scripts allow-pointer-lock', zezwol = 'fullscreen; gamepad', schowane = false } = {}) {
+    if (typeof adres !== 'string' || !adres) return null;
+    const k = typeof klucz === 'string' && klucz ? klucz : adres;
+    const jest = okna().find((x) => zWarstwy(x) && x.dataset.klucz === k);
+    if (jest) { if (!schowane) pokaz(jest); return jest; }
+    const s = document.createElement('section');
+    s.className = 'okno okno-z-warstwy';
+    s.setAttribute('aria-label', tytul);
+    s.dataset.klucz = k;
+    const pasek = document.createElement('div');
+    pasek.className = 'pasek';
+    const t = document.createElement('span');
+    t.className = 'tytul';
+    t.textContent = tytul;
+    pasek.append(t, przycisk('zwiń', 'Zwiń okno; świat zostaje załadowany', () => schowaj(s)), przycisk('×', 'Zamknij okno', () => zamknij(s)));
+    const tresc = document.createElement('div');
+    tresc.className = 'tresc';
+    const ramka = document.createElement('iframe');
+    ramka.setAttribute('src', adres);
+    ramka.setAttribute('title', tytul);
+    ramka.setAttribute('referrerpolicy', 'no-referrer');
+    ramka.setAttribute('allow', zezwol);
+    ramka.setAttribute('sandbox', piaskownica);
+    tresc.append(ramka);
+    s.append(pasek, tresc);
+    if (schowane) s.hidden = true;
+    kontener.append(s);
+    przyjmij(s); // od razu, nie czekając na obserwatora: wywołujący dostaje okno już na swoim miejscu
+    if (!schowane) powiedz(s, 'otworz');
+    return s;
+  }
+  function schowaj(s) {
+    if (!zWarstwy(s) || s.hidden) return;
+    s.hidden = true;
+    powiedz(s, 'schowaj');
+  }
+  function pokaz(s) {
+    if (!zWarstwy(s)) return;
+    const bylo = s.hidden;
+    s.hidden = false;
+    naWierzch(s);
+    if (bylo) powiedz(s, 'pokaz');
+  }
+  function zamknij(s) {
+    if (!zWarstwy(s)) return;
+    powiedz(s, 'zamknij');
+    s.remove();
+    kolejnosc = kolejnosc.filter((x) => x !== s);
   }
 
   // klik w świecie nie dochodzi do strony (ramka zabiera zdarzenie): okno z fokusem idzie na wierzch
@@ -276,8 +367,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     const s = a && a.tagName === 'IFRAME' ? oknoZ(a) : null;
     if (s && kolejnosc[kolejnosc.length - 1] !== s) naWierzch(s);
   };
-  const poBlur = () => setTimeout(ramkaNaWierzch, 0);
-  addEventListener('blur', poBlur);
+  addEventListener('blur', () => setTimeout(ramkaNaWierzch, 0), zSygnalem());
   const zegar = setInterval(() => { if (okna().length > 1) ramkaNaWierzch(); }, 500);
 
   okna().forEach(przyjmij);
@@ -304,35 +394,52 @@ export function zamontujOkna(kontener, opcje = {}) {
     }
     if (szeroko) for (const s of okna()) if (s.classList.contains('okno-swobodne')) ustaw(s, wGranicachEkranu(prostokat(s)));
   };
-  SZEROKI.addEventListener('change', sprawdzEkran);
-  addEventListener('resize', sprawdzEkran);
+  SZEROKI.addEventListener('change', sprawdzEkran, zSygnalem());
+  addEventListener('resize', sprawdzEkran, zSygnalem());
 
   return {
-    // układ widocznych okien tej warstwy: klucz, prostokąt i to, czy okno jest swobodne (na telefonie nie jest)
-    uklad: () => okna().filter((s) => !s.hidden).map((s) => ({ klucz: kluczOkna(s), ...prostokat(s), swobodne: s.classList.contains('okno-swobodne') })),
-    // położenia z innego źródła (zapisany układ, drugie urządzenie): okna, których klucz zna lista, stają tam i to się
-    // zapamiętuje; reszta zostaje, gdzie była
+    otworz,
+    zamknij: (x) => zamknij(okno(x)),
+    schowaj: (x) => schowaj(okno(x)),
+    pokaz: (x) => pokaz(okno(x)),
+    // układ widocznych okien tej warstwy: klucz, prostokąt (z polem przed, gdy okno jest na pełnym ekranie) i to, czy
+    // okno jest swobodne (na telefonie nie jest)
+    uklad: () => okna().filter((s) => !s.hidden).map((s) => ({ klucz: kluczOkna(s), ...zPrzed(prostokat(s), s), swobodne: s.classList.contains('okno-swobodne') })),
+    // położenia z innego źródła (zapisany układ, drugie urządzenie): okna, których klucz zna lista, stają tam razem
+    // z położeniem sprzed pełnego ekranu (przed) i to się zapamiętuje; reszta zostaje, gdzie była
     ustawUklad: (lista) => {
       if (!SZEROKI.matches || !Array.isArray(lista)) return;
       for (const g of lista) {
         const s = g && okno(g.klucz);
         if (!s || wParze(s) || ![g.x, g.y, g.w, g.h].every(Number.isFinite)) continue;
         ustaw(s, wGranicachEkranu(g));
-        pamiec.zapisz(kluczOkna(s), prostokat(s));
+        const p = g.przed;
+        if (p && [p.x, p.y, p.w, p.h].every(Number.isFinite)) s.dataset.przedPelnym = JSON.stringify({ x: p.x, y: p.y, w: p.w, h: p.h });
+        else delete s.dataset.przedPelnym;
+        pamiec.zapisz(kluczOkna(s), zPrzed(prostokat(s), s));
       }
     },
     naWierzch: (x) => { const s = okno(x); if (s) naWierzch(s); },
     pelny: (x) => { const s = okno(x); if (s) pelny(s); },
     przyklej: (x, strona) => { const s = okno(x); if (s) przyklej(s, strona); },
     naZmiane: (fn) => { sluchacze.add(fn); return () => sluchacze.delete(fn); },
+    // odmontowanie zdejmuje wszystko, co warstwa dołożyła (słuchacze, uchwyty, znacznik przyjęcia, klasę kontenera,
+    // zarys), więc drugie zamontowanie przyjmuje istniejące okna od nowa. Położenia okien zostają, żeby nic nie skoczyło.
     odmontuj: () => {
+      ac.abort();
       noweOkna.disconnect();
       pary.disconnect();
       clearInterval(zegar);
-      removeEventListener('blur', poBlur);
-      removeEventListener('resize', sprawdzEkran);
-      SZEROKI.removeEventListener('change', sprawdzEkran);
+      for (const s of okna()) {
+        for (const u of [...s.children]) if (u.classList.contains('okno-uchwyt')) u.remove();
+        delete s.dataset.swobodne;
+        delete s.dataset.wParze;
+      }
+      if (zarys) { zarys.remove(); zarys = null; }
+      document.body.classList.remove('okna-ruch');
+      kontener.classList.remove('okna-warstwa');
       sluchacze.clear();
+      kolejnosc = [];
     },
   };
 }

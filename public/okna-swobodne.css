@@ -2,23 +2,36 @@
    Odległość przyklejania i grubość uchwytu to zmienne, które warstwa odczuwalna może nadpisać jak inne. */
 :root { --okna-przyklejanie: 12px; --okna-uchwyt: 8px; }
 @media (min-width: 40.01rem) {
-  #okna > .okno .pasek { cursor: grab; user-select: none; touch-action: none; }
-  #okna > .okno .pasek :is(button, a, input, select, textarea, label) { cursor: pointer; }
+  :is(#okna, .okna-warstwa) > .okno .pasek { cursor: grab; user-select: none; touch-action: none; }
+  :is(#okna, .okna-warstwa) > .okno .pasek :is(button, a, input, select, textarea, label) { cursor: pointer; }
   /* para A/B stoi tak, jak ją ułożyła strona: pasek nie chwyta, uchwytów nie ma */
-  #okna > .okno:is(.ab-a, .ab-b) .pasek { cursor: default; }
-  #okna > .okno:is(.ab-a, .ab-b) .okno-uchwyt { display: none; }
-  #okna > .okno .okno-uchwyt { position: absolute; z-index: 3; touch-action: none; }
-  #okna > .okno .okno-uchwyt[data-k="e"] { top: 2.4rem; right: 0; bottom: 16px; width: var(--okna-uchwyt); cursor: ew-resize; }
-  #okna > .okno .okno-uchwyt[data-k="w"] { top: 2.4rem; left: 0; bottom: 16px; width: var(--okna-uchwyt); cursor: ew-resize; }
-  #okna > .okno .okno-uchwyt[data-k="s"] { left: 16px; right: 16px; bottom: 0; height: var(--okna-uchwyt); cursor: ns-resize; }
-  #okna > .okno .okno-uchwyt[data-k="se"] { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, var(--linia) 55%, var(--linia) 65%, transparent 65%, transparent 75%, var(--linia) 75%, var(--linia) 85%, transparent 85%); }
-  #okna > .okno .okno-uchwyt[data-k="sw"] { left: 0; bottom: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+  :is(#okna, .okna-warstwa) > .okno:is(.ab-a, .ab-b) .pasek { cursor: default; }
+  :is(#okna, .okna-warstwa) > .okno:is(.ab-a, .ab-b) .okno-uchwyt { display: none; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt { position: absolute; z-index: 3; touch-action: none; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="e"] { top: 2.4rem; right: 0; bottom: 16px; width: var(--okna-uchwyt); cursor: ew-resize; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="w"] { top: 2.4rem; left: 0; bottom: 16px; width: var(--okna-uchwyt); cursor: ew-resize; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="s"] { left: 16px; right: 16px; bottom: 0; height: var(--okna-uchwyt); cursor: ns-resize; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="se"] { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, var(--linia) 55%, var(--linia) 65%, transparent 65%, transparent 75%, var(--linia) 75%, var(--linia) 85%, transparent 85%); }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="sw"] { left: 0; bottom: 0; width: 16px; height: 16px; cursor: nesw-resize; }
 }
-@media (max-width: 40rem) { #okna > .okno .okno-uchwyt { display: none; } }
+@media (max-width: 40rem) { :is(#okna, .okna-warstwa) > .okno .okno-uchwyt { display: none; } }
 /* okno ma margines sekcji strony (1,1 rem nad sobą); przy położeniu z ręki dokładałby się do góry przy każdym ruchu */
-#okna > .okno.okno-swobodne { margin: 0; }
+:is(#okna, .okna-warstwa) > .okno.okno-swobodne { margin: 0; }
 /* w trakcie gestu ramka świata nie łapie wskaźnika, inaczej przesuwanie urywa się nad oknem */
 body.okna-ruch iframe { pointer-events: none; }
 body.okna-ruch, body.okna-ruch * { user-select: none; cursor: grabbing; }
 .okna-zarys { position: fixed; z-index: 29; pointer-events: none; border: 2px solid var(--akcent); border-radius: .6rem; background: color-mix(in srgb, var(--akcent) 14%, transparent); }
 .okna-zarys[hidden] { display: none; }
+/* okno zawsze łapie wskaźnik, także w kontenerze, który sam go przepuszcza do płótna pod spodem */
+:is(#okna, .okna-warstwa) > .okno { pointer-events: auto; }
+/* Okno stworzone przez samą warstwę (stol.otworz w public/okna-swiatow.mjs, 30 XI 2026): twarz, która własnych okien nie
+   ma (Start), dostaje okno z paskiem i ramką. Wygląd podstawowy, do przejęcia przez warstwę odczuwalną; strona gospodarza
+   ma swoje okna i swój wygląd w srodowisko.css. Wygląd i położenie nie zależą od klasy kontenera: po odmontowaniu warstwy
+   okno zostaje tam, gdzie było, zamiast wpaść w zwykły przepływ strony. */
+.okno.okno-z-warstwy { pointer-events: auto; margin: 0; position: fixed; z-index: 20; top: 3.2rem; right: .7rem; bottom: 3.6rem; width: min(52rem, calc(100vw - 1.4rem)); display: flex; flex-direction: column; background: var(--plyta, Canvas); color: var(--tekst, CanvasText); border: 1px solid var(--linia, #8886); border-radius: .6rem; box-shadow: 0 .6rem 2rem #0004; overflow: hidden; }
+.okno.okno-z-warstwy[hidden] { display: none; }
+.okno.okno-z-warstwy > .pasek { display: flex; align-items: center; gap: .4rem; padding: .3rem .5rem; border-bottom: 1px solid var(--linia, #8886); }
+.okno.okno-z-warstwy > .pasek .tytul { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.okno.okno-z-warstwy > .tresc { flex: 1; min-height: 0; }
+.okno.okno-z-warstwy > .tresc iframe { display: block; width: 100%; height: 100%; border: 0; }
+@media (max-width: 40rem) { .okno.okno-z-warstwy { inset: 0; width: auto; border-radius: 0; } }
