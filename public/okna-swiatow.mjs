@@ -219,9 +219,12 @@ export function zamontujOkna(kontener, opcje = {}) {
       }
       const g = { ...start };
       if (tryb === 'ruch') { g.x += dx; g.y += dy; } else {
-        if (tryb.includes('e')) g.w = start.w + dx;
-        if (tryb.includes('s')) g.h = start.h + dy;
-        if (tryb.includes('w')) { g.w = Math.max(MIN_W, start.w - dx); g.x = start.x + start.w - g.w; }
+        // zmiana rozmiaru nie wychodzi poza obszar: róg zostaje do chwycenia nad dokiem, a ciągnięta lewa krawędź nie
+        // przesuwa prawej (atak Neona na 103: N3a róg 150 px pod kontenerem, N3b prawa krawędź z 1100 na 950)
+        const e = ekran(), L = e.lewo, P = e.lewo + e.szer;
+        if (tryb.includes('e')) g.w = Math.min(start.w + dx, Math.max(MIN_W, P - start.x));
+        if (tryb.includes('s')) g.h = Math.min(start.h + dy, Math.max(MIN_H, e.dol - start.y));
+        if (tryb.includes('w')) { const prawa = start.x + start.w; g.x = Math.max(L, Math.min(prawa - MIN_W, start.x + dx)); g.w = prawa - g.x; }
       }
       ustaw(s, wGranicachEkranu(g));
       if (tryb === 'ruch') { przyklej = strefa(ev.clientX, ev.clientY); pokazZarys(przyklej); }
@@ -288,23 +291,42 @@ export function zamontujOkna(kontener, opcje = {}) {
     // ma fokus), a własna ramka fokus zachowuje, żeby gra nie traciła klawiatury przy przesuwaniu swojego okna
     // (druga linia Fable na 94, 25 XI; poprawka jego, sprawdzona przez niego na scaleniu z pniem)
     s.addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && oknoZ(a) !== s) a.blur(); naWierzch(s); }, zSygnalem({ capture: true }));
+    if (wParze(s)) para(s); else rozmiesc(s, ileOkienPrzedNim(okna(), s));
+    naWierzch(s);
+  }
+
+  // Ułożenie okna, którego ręka jeszcze nie ułożyła w tym miejscu: z pamięci, a bez niej kaskadą o `krok` kroków od miejsca,
+  // gdzie kładzie je arkusz stylów, żeby nie przykryło innych w całości; wysokość przycięta nad dokiem, inaczej róg do
+  // zmiany rozmiaru chowa się pod nim. W obszarze kontenera okno wsuwa się w obszar w całości (atak Neona na 103, N2:
+  // pierwsze okno wystawało w większości poza kontener); na stronie gospodarza pierwsze okno zostaje tam, gdzie kładzie je
+  // arkusz. Okno schowane czeka z tym do pokazania, bo schowane nie ma wymiarów (N1: dostawało 280 na 160 przy x=0).
+  // Parę A/B układa strona (pas porównania pod nią), więc jej nie ruszamy.
+  function rozmiesc(s, krok) {
+    if (!SZEROKI.matches) return;
+    if (s.hidden) { s.dataset.czekaNaMiejsce = '1'; return; }
+    delete s.dataset.czekaNaMiejsce;
     const zapamietane = pamiec.czytaj(kluczOkna(s));
-    if (wParze(s)) {
-      para(s);
-    } else if (zapamietane && SZEROKI.matches) {
+    if (zapamietane) {
       ustaw(s, wGranicachEkranu(zapamietane));
       if (zapamietane.przed) s.dataset.przedPelnym = JSON.stringify(zapamietane.przed);
-    } else if (SZEROKI.matches && !s.querySelector('.pasek .rola')) {
-      // nowe okno bez pamięci staje kaskadą, przesunięte względem widocznych, żeby nie przykryło ich w całości;
-      // parę A/B układa strona (pas porównania pod nią), więc jej nie ruszamy
-      const inne = ileOkienPrzedNim(okna(), s);
-      // wysokość przycięta do miejsca nad dokiem, inaczej róg do zmiany rozmiaru chowa się pod nim
-      if (inne) { const r = prostokat(s); const y = r.y + 36 * inne; ustaw(s, wGranicachEkranu({ ...r, x: r.x - 36 * inne, y, h: Math.min(r.h, ekran().dol - y) })); }
-      // pierwsze okno w obszarze kontenera: arkusz stylów kładzie je względem całej strony, więc warstwa wsuwa je w obszar
-      // (na stronie gospodarza obszarem jest cała strona i pierwsze okno zostaje tam, gdzie je kładzie arkusz)
-      else if (opcje.obszar === 'kontener') ustaw(s, wGranicachEkranu(prostokat(s)));
+      return;
     }
-    naWierzch(s);
+    if (s.querySelector('.pasek .rola')) return;
+    const e = ekran(), r = prostokat(s);
+    if (opcje.obszar === 'kontener') {
+      const baza = wGranicach(r, e, 'calosc');
+      if (!krok) { ustaw(s, baza); return; }
+      // kaskada w lewo i w dół, a gdy lewa krawędź obszaru nie pozwala, w prawo; okno zwęża się, żeby przesunięte zostało
+      // w obszarze (atak Neona na 103, N4: w kontenerze tak dużym jak okno każdy krok kaskady wracał w to samo miejsce)
+      const d = 36 * krok;
+      const x = baza.x - d >= e.lewo ? baza.x - d : Math.min(baza.x + d, e.lewo + e.szer - MIN_W);
+      const y = Math.min(baza.y + d, e.dol - MIN_H);
+      ustaw(s, wGranicach({ x, y, w: Math.min(baza.w, e.lewo + e.szer - x), h: Math.min(baza.h, e.dol - y) }, e, 'calosc'));
+      return;
+    }
+    if (!krok) return;
+    const y = r.y + 36 * krok;
+    ustaw(s, wGranicachEkranu({ ...r, x: r.x - 36 * krok, y, h: Math.min(r.h, e.dol - y) }));
   }
 
   // Okno tworzone przez warstwę: sekcja .okno z paskiem (tytuł, zwiń, ×) i ramką świata. Dla twarzy, która własnych okien
@@ -370,6 +392,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     if (!zWarstwy(s)) return;
     const bylo = s.hidden;
     s.hidden = false;
+    if (s.dataset.czekaNaMiejsce) rozmiesc(s, ileOkienPrzedNim(okna(), s));
     naWierzch(s);
     if (bylo) powiedz(s, 'pokaz');
   }
@@ -393,8 +416,15 @@ export function zamontujOkna(kontener, opcje = {}) {
   const noweOkna = new MutationObserver(() => okna().forEach(przyjmij));
   noweOkna.observe(kontener, { childList: true });
   // wejście w parę i wyjście z niej strona zaznacza klasą okna (ab-a, ab-b)
-  const pary = new MutationObserver((zmiany) => { for (const z of zmiany) if (z.target.parentElement === kontener && z.target.classList.contains('okno')) para(z.target); });
-  pary.observe(kontener, { attributes: true, attributeFilter: ['class'], subtree: true });
+  // okno, które strona pokazuje po przyjęciu go schowanego (zdejmuje hidden), dostaje wtedy swoje pierwsze ułożenie
+  const pary = new MutationObserver((zmiany) => {
+    for (const z of zmiany) {
+      if (z.target.parentElement !== kontener || !z.target.classList.contains('okno')) continue;
+      if (z.attributeName === 'hidden') { if (!z.target.hidden && z.target.dataset.czekaNaMiejsce) rozmiesc(z.target, ileOkienPrzedNim(okna(), z.target)); }
+      else para(z.target);
+    }
+  });
+  pary.observe(kontener, { attributes: true, attributeFilter: ['class', 'hidden'], subtree: true });
   // telefon: bez położeń (okno na cały ekran, jak dotąd); powrót do szerokiego ekranu oddaje zapamiętany układ.
   // Przejście liczy jedna funkcja z obu zdarzeń (change zapytania o ekran i resize), porównując stan z poprzednim:
   // Chromium potrafi nie wysłać change, gdy ktoś przeczytał matches w obsłudze resize, zanim przeliczył zapytania
@@ -405,9 +435,15 @@ export function zamontujOkna(kontener, opcje = {}) {
     const szeroko = SZEROKI.matches;
     if (szeroko !== byloSzeroko) {
       byloSzeroko = szeroko;
+      if (!szeroko) { for (const s of okna()) zwolnij(s); return; }
+      // powrót na szeroki ekran: okna z pamięcią wracają na swoje miejsca, a nieruszane układają się kaskadą po kolei
+      // (atak Neona na 103, N4: dwa nieruszane okna wracały jedno na drugim i poza kontenerem)
+      let krok = 0;
       for (const s of okna()) {
-        const zapamietane = pamiec.czytaj(kluczOkna(s));
-        if (!szeroko) zwolnij(s); else if (zapamietane && !wParze(s)) ustaw(s, wGranicachEkranu(zapamietane));
+        if (wParze(s)) continue;
+        if (pamiec.czytaj(kluczOkna(s))) rozmiesc(s, 0);
+        else if (!s.hidden) rozmiesc(s, krok++);
+        else s.dataset.czekaNaMiejsce = '1';
       }
       return;
     }
@@ -455,6 +491,7 @@ export function zamontujOkna(kontener, opcje = {}) {
         for (const u of [...s.children]) if (u.classList.contains('okno-uchwyt')) u.remove();
         delete s.dataset.swobodne;
         delete s.dataset.wParze;
+        delete s.dataset.czekaNaMiejsce;
       }
       if (zarys) { zarys.remove(); zarys = null; }
       document.body.classList.remove('okna-ruch');
