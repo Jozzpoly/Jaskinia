@@ -680,7 +680,9 @@ async function zamien(a, b) {
 // Poziomy zaufania jak na stronie gospodarza: adres z rzeczy, którą dołożył i ostatnio zmienił właściciel albo
 // obserwator faktów, dostaje własną pamięć pod swoim adresem; każdy inny otwiera się bez niej.
 const PIASKOWNICE = { obcy: 'allow-scripts allow-pointer-lock', swoj: 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups' };
-const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
+// jeden próg szerokiego ekranu dla warstwy okien i dla Startu: na wąskim okna leżą na całym ekranie, a kontener nie idzie za paskiem
+const SZEROKI_OKNA = matchMedia('(min-width: 40.01rem)');
+const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', szeroki: SZEROKI_OKNA, pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
 // zamknięte okno oddaje obecność temu, przy czym ręka jest na płótnie
 stol.naZmiane((z) => { if (z.co === 'zamknij') drzwi.przy(wybrany); });
 function otworzGre(p) {
@@ -814,14 +816,21 @@ function wymiar() {
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
-  // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3)
-  $('okna-startu').style.top = gora + 'px';
+  // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3);
+  // na wąskim ekranie okna leżą na całym ekranie, a pasek ma tam wiele rzędów: kontener zostaje tam, gdzie był na szerokim,
+  // żeby po powrocie okna wróciły na swoje miejsca (ręka Fable na 105: po wycieczce na telefon okno zjeżdżało o wysokość
+  // paska telefonu, bo warstwa układa okna przy zdarzeniu resize wcześniej, niż Start przestawi kontener)
+  if (SZEROKI_OKNA.matches) $('okna-startu').style.top = gora + 'px';
   plotno.width = Math.round(w * dpr); plotno.height = Math.round(h * dpr);
   if (zmiana && swiat) przelicz();
   popros();
 }
 addEventListener('resize', wymiar);
 wymiar();
+// Pasek zmienia wysokość także bez zmiany okna przeglądarki: zawija się do dwóch rzędów, gdy po wczytaniu dojdą napis stanu
+// i guziki. Wtedy okna światów mają dalej zaczynać się pod nim (ręka Fable na 105: przy 1024 px okno wchodziło na drugi
+// rząd paska i dawało się położyć na guziku „Wejdź”, bo wysokość paska liczyła się tylko przy zdarzeniu resize).
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (Math.ceil($('pasek').getBoundingClientRect().height) !== gora) wymiar(); }).observe($('pasek'));
 zastosujWyglad();
 // Widoczne wyjście do wyglądu domyślnego i z powrotem: guzik ma stałe barwy (start.css), nie barwy motywu, żeby dało
 // się go znaleźć także wtedy, gdy wygląd z Miejsca jest nieczytelny.
