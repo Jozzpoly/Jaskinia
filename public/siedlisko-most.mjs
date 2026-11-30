@@ -23,7 +23,8 @@
 
 // Ile bajtów JSON (UTF-8) może mieć jedno zdarzenie na żywo i stan podany wprost w save_state (64 KB).
 export const NAJWIEKSZE_ZDARZENIE_BAJTOW = 65536;
-const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
+// Czego nie da się zapisać jako JSON (BigInt, pętla w obiekcie), to nie ma rozmiaru: odmowa, nie wyjątek w stronie.
+const bajtowJson = (v) => { try { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; } catch { return Infinity; } };
 const losowyId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function' ? globalThis.crypto.randomUUID() : 's' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const ODSTEPY_ZAPISU_MS = [60000, 120000, 300000];
 export const MAX_ZAPISOW_SIEDLISKA_OKNA = 120;
@@ -236,7 +237,7 @@ export function utworzMostSiedliska({
     if (!maKlucz) return { ok: false, error: 'siedlisko zapisuje się dopiero wtedy, gdy ten, kto otworzył okno, wszedł kluczem' };
     if (m.stan === undefined && typeof m.plik !== 'string') return { ok: false, error: 'save_state wymaga pola stan (JSON do 64 KB) albo plik (id rzeczy plik/1)' };
     if (m.stan !== undefined && bajtowJson(m.stan) > NAJWIEKSZE_ZDARZENIE_BAJTOW)
-      return { ok: false, error: `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW} bajtów JSON (64 KB); większy stan wgraj jako plik/1` };
+      return { ok: false, error: bajtowJson(m.stan) === Infinity ? 'save_state: pole stan musi dać się zapisać jako JSON' : `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW} bajtów JSON (64 KB); większy stan wgraj jako plik/1` };
     if (m.akt_swiata !== undefined && (!Number.isSafeInteger(m.akt_swiata) || m.akt_swiata < 0))
       return { ok: false, error: 'save_state: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)' };
     if (Number.isSafeInteger(st.aktSwiata) && Number.isSafeInteger(m.akt_swiata) && m.akt_swiata < st.aktSwiata)
@@ -302,6 +303,7 @@ export function utworzMostSiedliska({
     if (!okno.gosc || !okno.gosc.id) return { ok: false, error: 'to okno nie ma rzeczy gościa' };
     if (m.event === undefined) return { ok: false, error: 'emit_event wymaga pola event' };
     const dl = bajtowJson(m.event);
+    if (dl === Infinity) return { ok: false, error: 'emit_event: zdarzenie musi dać się zapisać jako JSON' };
     if (dl > NAJWIEKSZE_ZDARZENIE_BAJTOW) return { ok: false, error: `emit_event: zdarzenie ma ${dl} bajtów JSON, a może mieć najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW}` };
     const siedliskoId = (typeof m.siedlisko === 'string' && m.siedlisko) || st.siedliskoId || null;
     if (siedliskoId && !st.siedliskoId) st.siedliskoId = siedliskoId;

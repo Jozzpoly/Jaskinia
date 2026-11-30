@@ -391,4 +391,10 @@ test('SD11. granica stanu i zdarzenia liczy bajty JSON, nie znaki: 65 000 znakó
   assert.match(w.error, /bajtów JSON/);
   assert.equal(most.nadajZdarzenie(okno, { event: { t: '漢'.repeat(65000) } }).ok, false);
   assert.equal(most.nadajZdarzenie(okno, { event: { t: 'x'.repeat(65000) } }).ok, true);
+  // czego nie da się zapisać jako JSON (BigInt, pętla w obiekcie), to odmowa, nie wyjątek w stronie
+  const petla = { a: 1 }; petla.ja = petla;
+  for (const zle of [{ n: 10n }, petla]) {
+    assert.match(most.nadajZdarzenie(okno, { event: zle }).error, /jako JSON/);
+    assert.match((await most.zapiszStan(okno, { stan: zle })).error, /jako JSON/);
+  }
 });
