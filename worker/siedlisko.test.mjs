@@ -398,3 +398,140 @@ test('SD11. granica stanu i zdarzenia liczy bajty JSON, nie znaki: 65 000 znakó
     assert.match((await most.zapiszStan(okno, { stan: zle })).error, /jako JSON/);
   }
 });
+
+// ---- Sprawdziany po ataku na poprawki (pomocnik na modelu Opus, 1 XII 2026; jego skrypty: a-most.mjs, b-rdzen.mjs,
+// c-drzwi.mjs, d-karty.mjs, opisane w zgłoszeniu 107). ----
+
+// Zegar i timery do prób dławika: uplyw(ms) przesuwa czas i odpala timery, których pora przyszła.
+function zegarProby() {
+  const z = { teraz: 1_000_000, timery: new Map(), nr: 0 };
+  z.ustaw = (fn, ms) => { const id = ++z.nr; z.timery.set(id, { fn, kiedy: z.teraz + ms }); return id; };
+  z.czysc = (id) => z.timery.delete(id);
+  z.uplyw = async (ms) => { z.teraz += ms; for (const [id, t] of [...z.timery]) if (t.kiedy <= z.teraz) { z.timery.delete(id); t.fn(); } await new Promise((r) => setImmediate(r)); };
+  return z;
+}
+
+test('SD12. siedlisko należy do jednego świata: obcy świat nie pisze do okna innego świata ani do jego siedliska', async () => {
+  // most: świat B podaje w swoich wiadomościach identyfikator siedliska świata A
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => 1_000_000, ustawTimer: () => 1, czyscTimer: () => {},
+    zapiszRuch: async (okno, ruch) => ({ ok: true, skutek: 'polozone', rzecz: ruch.rzecz || 'siedliskoa0000000000000001', wersja: 1 }), czytajSpis: async () => ({ rzeczy: [] }) });
+  const a = [], b = [];
+  const oknoA = { id: 'okno-1', gosc: { id: 'gosca000000000000000000001', umowa: 'okno/3' } }, oknoB = { id: 'okno-2', gosc: { id: 'goscb000000000000000000001', umowa: 'okno/3' } };
+  most.podlaczOkno(oknoA, (w) => a.push(w));
+  most.podlaczOkno(oknoB, (w) => b.push(w));
+  const sA = (await most.zapiszStan(oknoA, { stan: { swiat: 'A' }, akt_swiata: 1 })).data.siedlisko;
+  most.nadajZdarzenie(oknoB, { siedlisko: sA, event: { obce: true } });
+  await most.zapiszStan(oknoB, { siedlisko: sA, stan: { swiat: 'B' }, akt_swiata: 99, pilne: true });
+  await most.zapiszStan(oknoB, { siedlisko: sA, stan: { swiat: 'B' }, akt_swiata: 100 });
+  assert.deepEqual(a, [], 'okno świata A nie dostaje od świata B ani zdarzenia, ani stanu');
+  assert.equal((await most.zapiszStan(oknoA, { stan: { swiat: 'A' }, akt_swiata: 2, pilne: true })).ok, true, 'cudzy licznik nie blokuje zapisu świata A');
+
+  // rdzeń: okno świata B nie zapisze w siedlisku świata A ani jako B, ani pod imieniem A
+  const { s, ok, R, gosc, nowe } = await swiat();
+  const kodB = ok(await s.kod('jozz', '<!doctype html><title>B</title><script>console.log(2)</script>', { op: op() })).zapis;
+  const goscB = ok(await R('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Świat B', opis: 'Drugi świat.', kod: kodB, umowa: 'okno/3' } })).rzecz;
+  const sa = ok(await R('agent-a', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A' }, akt_swiata: 5 }, obszar: nowe }, { gosc }));
+  const przejecie = await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Przejęte', gosc: goscB, stan: { wieza: 'B' }, akt_swiata: 6 } }, { gosc: goscB });
+  assert.equal(przejecie.status, 422);
+  assert.match(przejecie.blad, /gosc siedliska się nie zmienia/);
+  const podszycie = await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Podszyte', gosc, stan: { wieza: 'B' }, akt_swiata: 6 } }, { gosc: goscB });
+  assert.equal(podszycie.status, 403);
+  assert.match(podszycie.blad, /tylko własne siedlisko/);
+  assert.equal((await R('agent-a', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Nowe pod imieniem A', gosc, stan: {}, akt_swiata: 1 }, obszar: nowe }, { gosc: goscB })).status, 403);
+  assert.deepEqual(s.rzecz(sa.rzecz).cechy.stan, { wieza: 'A' });
+  assert.equal(s.rzecz(sa.rzecz).cechy.gosc, gosc);
+  // własny zapis świata A dalej wchodzi
+  ok(await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: sa.wersja, rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A2' }, akt_swiata: 6 } }, { gosc }));
+});
+
+test('SD13. siedlisko nie zmienia rodzaju zwykłym położeniem: strażnika licznika nie da się obejść przez inny rodzaj i z powrotem', async () => {
+  const { s, ok, R, gosc } = await swiat();
+  const z = ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Mira', gosc, stan: { krok: 25 }, akt_swiata: 25 } }));
+  for (const inny of ['notatka/1', 'siedlisko/2']) {
+    const w = await R('jozz', { co: 'poloz', rzecz: z.rzecz, wersja: 'dowolna', rodzaj: inny, cechy: { nazwa: 'Mira', gosc } });
+    assert.equal(w.status, 422, inny);
+    assert.match(w.blad, /nie zmienia rodzaju/);
+  }
+  assert.equal(s.rzecz(z.rzecz).rodzaj, 'siedlisko/1');
+  assert.equal(s.rzecz(z.rzecz).cechy.akt_swiata, 25);
+});
+
+test('SD14. odroczony zapis: inne okno dostaje load_state raz (przy odroczeniu), a po zapisie samą wersję', async () => {
+  const z = zegarProby(), Kanal = kartyPrzegladarki(), zapisy = [];
+  const most = () => utworzMostSiedliska({ Kanal, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: async (okno, ruch) => { zapisy.push(structuredClone(ruch)); return { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: 100 + zapisy.length }; }, czytajSpis: async () => ({ rzeczy: [] }) });
+  const k1 = most(), k2 = most(), b = [];
+  const oknoA = { id: 'okno-1', gosc: GOSC_PROBNY }, oknoB = { id: 'okno-1', gosc: GOSC_PROBNY };
+  k1.podlaczOkno(oknoA, () => {});
+  k2.podlaczOkno(oknoB, (w) => b.push(w));
+  await k1.zapiszStan(oknoA, { stan: { krok: 1 }, akt_swiata: 1 });
+  await z.uplyw(5000);
+  assert.equal((await k1.zapiszStan(oknoA, { stan: { krok: 2 }, akt_swiata: 2 })).data.odroczone, true);
+  assert.equal(b.filter((w) => w.type === 'load_state' && w.akt_swiata === 2).length, 1, 'stan dochodzi od razu, przy odroczeniu');
+  await z.uplyw(60000);
+  assert.equal(zapisy.length, 2, 'dławik puścił zapis');
+  assert.equal(b.filter((w) => w.type === 'load_state' && w.akt_swiata === 2).length, 1, 'po zapisie nie przychodzi drugi load_state dla tego samego stanu');
+  // wersja z potwierdzenia doszła do karty 2: jej zapis idzie z wersją 102, nie 101
+  await z.uplyw(1000);
+  await k2.zapiszStan(oknoB, { stan: { krok: 3 }, akt_swiata: 3, pilne: true });
+  assert.equal(zapisy[2].wersja, 102);
+});
+
+test('SD15. pilny zapis, który nie wszedł, nie gubi stanu czekającego na dławik: ten wraca do kolejki, a świat poznaje jego los', async () => {
+  const z = zegarProby(), weszly = [], doOkna = [];
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: async (okno, ruch) => { if (ruch.cechy.akt_swiata === 3) return { ok: false, status: 422, blad: 'drzwi odmówiły aktowi 3' }; weszly.push(ruch.cechy.akt_swiata); return { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: weszly.length }; },
+    czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, (w) => doOkna.push(w));
+  await most.zapiszStan(okno, { stan: { krok: 1 }, akt_swiata: 1 });
+  await z.uplyw(5000);
+  assert.equal((await most.zapiszStan(okno, { stan: { krok: 2 }, akt_swiata: 2 })).data.odroczone, true);
+  const pilny = await most.zapiszStan(okno, { stan: { krok: 3 }, akt_swiata: 3, pilne: true });
+  assert.equal(pilny.ok, false);
+  await z.uplyw(120000);
+  assert.deepEqual(weszly, [1, 2], 'akt 2 wszedł po odmowie dla aktu 3');
+  assert.deepEqual(doOkna.filter((w) => w.type === 'state_saved').map((w) => [w.akt_swiata, w.ok]), [[2, true]]);
+});
+
+test('SD16. zapisy jednego okna idą po kolei: spłukanie w trakcie zapisu z timera czeka na jego wersję i najnowszy stan wchodzi', async () => {
+  const z = zegarProby(), wyslane = [];
+  let nr = 0, puscDrugi = null;
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: (okno, ruch) => {
+      const moj = ++nr;
+      wyslane.push([ruch.cechy.akt_swiata, ruch.wersja ?? null]);
+      const odp = { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: moj };
+      return moj === 2 ? new Promise((r) => { puscDrugi = () => r(odp); }) : Promise.resolve(odp);
+    },
+    czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, () => {});
+  await most.zapiszStan(okno, { stan: { k: 1 }, akt_swiata: 1 });
+  await z.uplyw(5000);
+  await most.zapiszStan(okno, { stan: { k: 2 }, akt_swiata: 2 });
+  await z.uplyw(60000);
+  assert.equal(wyslane.length, 2, 'timer wysłał akt 2 i ten wisi w drzwiach');
+  assert.equal((await most.zapiszStan(okno, { stan: { k: 3 }, akt_swiata: 3 })).data.odroczone, true);
+  const splukanie = most.spluczWszystkie();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(wyslane.length, 2, 'spłukanie czeka na zapis w drodze');
+  puscDrugi();
+  await splukanie;
+  assert.deepEqual(wyslane, [[1, null], [2, 1], [3, 2]], 'akt 3 idzie z wersją, którą zostawił akt 2');
+});
+
+test('SD17. stan i zdarzenie idą dalej jako JSON: Map albo bufor nie przenoszą megabajtów pod granicą 64 KB', async () => {
+  const Kanal = kartyPrzegladarki(), zapisy = [];
+  const most = () => utworzMostSiedliska({ Kanal, zapiszRuch: async (okno, ruch) => { zapisy.push(ruch); return { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: 1 }; }, czytajSpis: async () => ({ rzeczy: [] }) });
+  const k1 = most(), k2 = most(), b = [];
+  const oknoA = { id: 'okno-1', gosc: GOSC_PROBNY }, oknoB = { id: 'okno-1', gosc: GOSC_PROBNY };
+  k1.podlaczOkno(oknoA, () => {});
+  k2.podlaczOkno(oknoB, (w) => b.push(w));
+  const duze = new Map([['a', 'x'.repeat(3_000_000)]]);
+  assert.equal(k1.nadajZdarzenie(oknoA, { event: { mapa: duze, n: 1 } }).ok, true);
+  assert.deepEqual(b[0].event, { mapa: {}, n: 1 }, 'do drugiej karty idzie to, co zmierzono');
+  await k1.zapiszStan(oknoA, { stan: { mapa: duze, n: 2 }, akt_swiata: 1 });
+  assert.deepEqual(zapisy[0].cechy.stan, { mapa: {}, n: 2 }, 'do bazy idzie to samo');
+  assert.deepEqual(b.find((w) => w.type === 'load_state').stan, { mapa: {}, n: 2 });
+});

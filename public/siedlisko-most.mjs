@@ -20,11 +20,18 @@
 //    - zapis, który gospodarz odroczył, kończy się wiadomością state_saved do okna: wszedł albo nie i dlaczego (D2);
 //    - błąd sieci jest odpowiedzią {ok: false}, nie wyjątkiem, i nie zjada odstępu dławika (D3);
 //    - granice stanu i zdarzenia liczą bajty JSON (UTF-8), nie znaki (D6).
+// Po ataku na te poprawki (pomocnik na modelu Opus, 1 XII 2026):
+//    - pakiet trafia tylko do okien tego samego gościa: samo pole siedlisko podaje świat, więc nie wystarcza;
+//    - stan odroczony inne okna dostają raz (przy odroczeniu), a po zapisie samą wersję;
+//    - pilny zapis, który nie wszedł, nie gubi stanu czekającego na dławik;
+//    - zapisy jednego okna idą po kolei, więc spłukanie nie ściga się z zapisem z timera o tę samą wersję;
+//    - stan i zdarzenie idą dalej jako JSON (Map, Set czy bufor nie przenoszą megabajtów pod granicą 64 KB).
 
 // Ile bajtów JSON (UTF-8) może mieć jedno zdarzenie na żywo i stan podany wprost w save_state (64 KB).
 export const NAJWIEKSZE_ZDARZENIE_BAJTOW = 65536;
-// Czego nie da się zapisać jako JSON (BigInt, pętla w obiekcie), to nie ma rozmiaru: odmowa, nie wyjątek w stronie.
-const bajtowJson = (v) => { try { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; } catch { return Infinity; } };
+// Wartość w postaci, w jakiej da się ją zapisać, i jej rozmiar w bajtach. Czego nie da się zapisać jako JSON (BigInt,
+// pętla w obiekcie), oddaje null: odmowa, nie wyjątek w stronie.
+const jakoJson = (v) => { try { const s = JSON.stringify(v); return s === undefined ? null : { wartosc: JSON.parse(s), bajtow: new TextEncoder().encode(s).length }; } catch { return null; } };
 const losowyId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function' ? globalThis.crypto.randomUUID() : 's' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const ODSTEPY_ZAPISU_MS = [60000, 120000, 300000];
 export const MAX_ZAPISOW_SIEDLISKA_OKNA = 120;
@@ -77,11 +84,16 @@ export function utworzMostSiedliska({
     const siedliskoId = pakiet.siedlisko || null;
     for (const st of podlaczone.values()) {
       if (st.id === pominIdOkna) continue;
-      const tenSamGosc = goscId && st.okno.gosc?.id === goscId;
-      const toSamoSiedlisko = siedliskoId && st.siedliskoId && st.siedliskoId === siedliskoId;
-      if (!toSamoSiedlisko && !(tenSamGosc && (!siedliskoId || !st.siedliskoId || st.siedliskoId === siedliskoId))) continue;
+      // Siedlisko należy do jednego świata: pakiet trafia tylko do okien TEGO SAMEGO gościa. Samo pole siedlisko nie
+      // wystarcza, bo podaje je świat (świat B wpychał stan do okna świata A i blokował mu zapis cudzym licznikiem).
+      if (!goscId || st.okno.gosc?.id !== goscId) continue;
+      if (siedliskoId && st.siedliskoId && st.siedliskoId !== siedliskoId) continue;
       if (pakiet.rodzaj === 'world_event') {
         st.wyslij({ type: 'world_event', siedlisko: siedliskoId, gosc: goscId, rola: pakiet.rola || null, event: pakiet.event, kiedy: pakiet.kiedy });
+      } else if (pakiet.rodzaj === 'wersja') {
+        // Potwierdzenie zapisu, którego stan to okno dostało już przy odroczeniu: sama wersja, bez drugiego load_state.
+        if (siedliskoId && !st.siedliskoId) st.siedliskoId = siedliskoId;
+        if (siedliskoId && st.siedliskoId === siedliskoId && Number.isInteger(pakiet.wersja)) st.wersjaSiedliska = pakiet.wersja;
       } else if (pakiet.rodzaj === 'load_state') {
         if (siedliskoId) { st.siedliskoId = siedliskoId; if (Number.isInteger(pakiet.wersja)) st.wersjaSiedliska = pakiet.wersja; }
         if (Number.isSafeInteger(pakiet.akt_swiata)) st.aktSwiata = pakiet.akt_swiata;
@@ -158,7 +170,15 @@ export function utworzMostSiedliska({
     return odstepyMs[odstepyMs.length - 1];
   }
 
-  async function wykonajZapisTrwaly(st, pakiet) {
+  // Zapisy jednego okna idą po kolei: następny czeka, aż poprzedni wróci z drzwi i zostawi nową wersję. Inaczej zapis
+  // z timera i spłukanie przy schowaniu karty szły z tą samą wersją, a nowszy stan dostawał 409.
+  function wykonajZapisTrwaly(st, pakiet) {
+    const moj = (st.kolejka || Promise.resolve()).then(() => zapisTrwaly(st, pakiet));
+    st.kolejka = moj.then(() => {}, () => {});
+    return moj;
+  }
+
+  async function zapisTrwaly(st, pakiet) {
     const { okno } = st;
     if (st.zapisow >= maxZapisowOkna) {
       return { ok: false, error: `to okno zapisało już stan siedliska ${st.zapisow} razy w tej sesji (granica ${maxZapisowOkna} chroni wspólny dobowy budżet zapisów konta); stan na żywo między oknami dalej działa` };
@@ -198,15 +218,10 @@ export function utworzMostSiedliska({
     }
     if (Number.isSafeInteger(pakiet.akt_swiata)) st.aktSwiata = pakiet.akt_swiata;
     const klucz = kluczKanalu(okno.gosc.id, st.siedliskoId);
-    rozglosLokalnie(st, klucz, {
-      rodzaj: 'load_state',
-      siedlisko: st.siedliskoId,
-      nazwa,
-      stan: pakiet.stan,
-      plik: pakiet.plik,
-      akt_swiata: pakiet.akt_swiata,
-      wersja: d.wersja ?? st.wersjaSiedliska,
-    });
+    // Stan odroczony inne okna dostały już przy odroczeniu: po zapisie idzie do nich sama wersja (load_state raz na zapis).
+    rozglosLokalnie(st, klucz, pakiet.rozgloszony
+      ? { rodzaj: 'wersja', siedlisko: st.siedliskoId, akt_swiata: pakiet.akt_swiata, wersja: d.wersja ?? st.wersjaSiedliska }
+      : { rodzaj: 'load_state', siedlisko: st.siedliskoId, nazwa, stan: pakiet.stan, plik: pakiet.plik, akt_swiata: pakiet.akt_swiata, wersja: d.wersja ?? st.wersjaSiedliska });
     return {
       ok: true,
       data: {
@@ -231,13 +246,29 @@ export function utworzMostSiedliska({
     } catch { /* okno już zamknięte */ }
   }
 
+  // Timer dławika: po upływie odstępu zapisuje najnowszy oczekujący stan i mówi oknu, jaki był jego los.
+  function uzbrojTimer(st) {
+    if (st.timer !== null) return;
+    const zaIle = Math.max(1, aktualnyOdstep(st.zapisow) - (teraz() - st.ostatniMs));
+    st.timer = ustawTimer(() => {
+      st.timer = null;
+      const p = st.oczekuje;
+      st.oczekuje = null;
+      if (p) wykonajZapisTrwaly(st, p).then((w) => powiedzOLosie(st, p, w), (e) => powiedzOLosie(st, p, { ok: false, error: String((e && e.message) || e).slice(0, 200) }));
+    }, zaIle);
+  }
+
   async function zapiszStan(okno, m = {}, { maKlucz = true, wyslij } = {}) {
     const st = podlaczOkno(okno, wyslij);
     if (!okno.gosc || okno.gosc.umowa !== 'okno/3') return { ok: false, error: 'to okno mówi umową, która nie zapisuje siedliska; zgłoś gościa z "umowa":"okno/3"' };
     if (!maKlucz) return { ok: false, error: 'siedlisko zapisuje się dopiero wtedy, gdy ten, kto otworzył okno, wszedł kluczem' };
     if (m.stan === undefined && typeof m.plik !== 'string') return { ok: false, error: 'save_state wymaga pola stan (JSON do 64 KB) albo plik (id rzeczy plik/1)' };
-    if (m.stan !== undefined && bajtowJson(m.stan) > NAJWIEKSZE_ZDARZENIE_BAJTOW)
-      return { ok: false, error: bajtowJson(m.stan) === Infinity ? 'save_state: pole stan musi dać się zapisać jako JSON' : `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW} bajtów JSON (64 KB); większy stan wgraj jako plik/1` };
+    // Stan idzie dalej w postaci, w jakiej da się go zapisać: to samo trafia do bazy, do innych okien i pod miarę.
+    // Map, Set czy bufor mają JSON "{}", a przez postMessage przechodzą w całości.
+    const jStan = m.stan === undefined ? null : jakoJson(m.stan);
+    if (m.stan !== undefined && !jStan) return { ok: false, error: 'save_state: pole stan musi dać się zapisać jako JSON' };
+    if (jStan && jStan.bajtow > NAJWIEKSZE_ZDARZENIE_BAJTOW)
+      return { ok: false, error: `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW} bajtów JSON (64 KB); większy stan wgraj jako plik/1` };
     if (m.akt_swiata !== undefined && (!Number.isSafeInteger(m.akt_swiata) || m.akt_swiata < 0))
       return { ok: false, error: 'save_state: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)' };
     if (Number.isSafeInteger(st.aktSwiata) && Number.isSafeInteger(m.akt_swiata) && m.akt_swiata < st.aktSwiata)
@@ -246,7 +277,7 @@ export function utworzMostSiedliska({
     const pakiet = {
       siedlisko: typeof m.siedlisko === 'string' ? m.siedlisko : st.siedliskoId,
       nazwa: m.nazwa,
-      stan: m.stan,
+      stan: jStan ? jStan.wartosc : undefined,
       plik: m.plik,
       akt_swiata: m.akt_swiata,
       opis: m.opis,
@@ -259,14 +290,19 @@ export function utworzMostSiedliska({
     const odstep = aktualnyOdstep(st.zapisow);
     const moznaOdRazu = m.pilne === true || t - st.ostatniMs >= odstep;
     if (moznaOdRazu) {
+      const zastapiony = st.oczekuje;
       if (st.timer !== null) { czyscTimer(st.timer); st.timer = null; }
       st.oczekuje = null;
-      return wykonajZapisTrwaly(st, pakiet);
+      const w = await wykonajZapisTrwaly(st, pakiet);
+      // Nowszy zapis nie wszedł: stan, który czekał na dławik, wraca do kolejki, a jego los przyjdzie w state_saved.
+      if (!w.ok && zastapiony && st.oczekuje === null) { st.oczekuje = zastapiony; uzbrojTimer(st); }
+      return w;
     }
 
     // Dławik budżetu: zapamiętujemy najnowszy stan do spłukania po upływie odstępu (albo przy zamknięciu okna),
     // a bliźniaczym oknom na tym samym urządzeniu przekazujemy go od razu przez BroadcastChannel / pamięć karty.
     if (Number.isSafeInteger(pakiet.akt_swiata)) st.aktSwiata = pakiet.akt_swiata;
+    pakiet.rozgloszony = true;
     st.oczekuje = pakiet;
     const klucz = kluczKanalu(okno.gosc.id, pakiet.siedlisko);
     rozglosLokalnie(st, klucz, {
@@ -278,15 +314,7 @@ export function utworzMostSiedliska({
       akt_swiata: pakiet.akt_swiata,
       wersja: st.wersjaSiedliska,
     });
-    if (st.timer === null) {
-      const zaIle = Math.max(1, odstep - (t - st.ostatniMs));
-      st.timer = ustawTimer(() => {
-        st.timer = null;
-        const p = st.oczekuje;
-        st.oczekuje = null;
-        if (p) wykonajZapisTrwaly(st, p).then((w) => powiedzOLosie(st, p, w), (e) => powiedzOLosie(st, p, { ok: false, error: String((e && e.message) || e).slice(0, 200) }));
-      }, zaIle);
-    }
+    uzbrojTimer(st);
     return {
       ok: true,
       data: {
@@ -302,9 +330,9 @@ export function utworzMostSiedliska({
     const st = podlaczOkno(okno, wyslij);
     if (!okno.gosc || !okno.gosc.id) return { ok: false, error: 'to okno nie ma rzeczy gościa' };
     if (m.event === undefined) return { ok: false, error: 'emit_event wymaga pola event' };
-    const dl = bajtowJson(m.event);
-    if (dl === Infinity) return { ok: false, error: 'emit_event: zdarzenie musi dać się zapisać jako JSON' };
-    if (dl > NAJWIEKSZE_ZDARZENIE_BAJTOW) return { ok: false, error: `emit_event: zdarzenie ma ${dl} bajtów JSON, a może mieć najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW}` };
+    const jEv = jakoJson(m.event);
+    if (!jEv) return { ok: false, error: 'emit_event: zdarzenie musi dać się zapisać jako JSON' };
+    if (jEv.bajtow > NAJWIEKSZE_ZDARZENIE_BAJTOW) return { ok: false, error: `emit_event: zdarzenie ma ${jEv.bajtow} bajtów JSON, a może mieć najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW}` };
     const siedliskoId = (typeof m.siedlisko === 'string' && m.siedlisko) || st.siedliskoId || null;
     if (siedliskoId && !st.siedliskoId) st.siedliskoId = siedliskoId;
     const klucz = kluczKanalu(okno.gosc.id, siedliskoId);
@@ -313,7 +341,7 @@ export function utworzMostSiedliska({
       rodzaj: 'world_event',
       siedlisko: siedliskoId,
       rola: okno.rola || null,
-      event: m.event,
+      event: jEv.wartosc,
       kiedy,
     });
     return { ok: true, data: { rozgloszone: true, siedlisko: siedliskoId, kiedy } };

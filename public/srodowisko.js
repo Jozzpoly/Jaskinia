@@ -791,7 +791,7 @@
       if (w.ok && w.data && !w.data.odroczone) dogon().catch(() => {});
     }
     else if (m.type === 'emit_event') {
-      if (!mostSiedliska) return;
+      if (!mostSiedliska) { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
       const w = mostSiedliska.nadajZdarzenie(o, m);
       if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
     }

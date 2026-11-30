@@ -1480,6 +1480,15 @@ export class Srodowisko {
     // (także przy wersja: "dowolna"). Świadomy powrót do dawnego stanu idzie przez cofnij, wroc-do-punktu albo domyslny.
     if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && Number.isSafeInteger(cechy.akt_swiata) && cechy.akt_swiata < stara.cechy.akt_swiata)
       return blad(409, `siedlisko ma już nowszy stan (akt_swiata ${stara.cechy.akt_swiata} > ${cechy.akt_swiata}); odczytaj dzisiejszy stan przed zapisem`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
+    // Siedlisko należy do jednego świata (atak pomocnika na zgłoszenie 107, 1 XII 2026): okno gościa zapisuje tylko własne
+    // siedlisko, cecha gosc istniejącego siedliska się nie zmienia, a siedlisko nie zmienia rodzaju zwykłym położeniem.
+    // Inaczej świat B przejmował siedlisko świata A, a strażnika licznika dawało się obejść przez inny rodzaj i z powrotem.
+    if (rodzaj === 'siedlisko/1' && typeof kto === 'string' && kto.startsWith('gosc-') && cechy.gosc !== kto.slice(5))
+      return blad(403, 'okno świata zapisuje tylko własne siedlisko: cecha gosc ma wskazywać ten świat');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj === 'siedlisko/1' && stara.cechy.gosc !== cechy.gosc)
+      return blad(422, 'cecha gosc siedliska się nie zmienia: inny świat to inne siedlisko (rozwidlenie: co: kopiuj)');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj !== 'siedlisko/1')
+      return blad(422, 'siedlisko nie zmienia rodzaju zwykłym położeniem (schowanie: co: odloz; rozwidlenie: co: kopiuj)');
     // Zapis bez licznika zdjąłby strażnika: stary stan wszedłby bez akt_swiata, a po nim każdy mniejszy licznik
     // (atak Fable, 1 XII 2026, D5). Siedlisko, które raz dostało licznik, przyjmuje zwykłe położenie tylko z licznikiem.
     if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && cechy.akt_swiata === undefined)
