@@ -873,8 +873,44 @@ export class Srodowisko {
     return { wartosc: DOMYSLNE[klucz], skad: null };
   }
 
-  // Co agentowi wolno z rzeczą danego rodzaju w danym obszarze (bez patrzenia, kim jest i co dokładnie zmienia).
-  _prawoWObszarze(rodzaj, obszar) {
+  // Lista gospodarzy obowiązująca w obszarze (cecha gospodarze obszaru, 30 XI 2026): idzie w górę po o.obszar i bierze
+  // pierwszą listę, także pustą (pusta zamyka zasięg przed dziedziczeniem). Obszar, który ma własne ile_wolno albo
+  // własne widzi, zamyka zasięg decyzją właściciela: lista z wyższego obszaru nie sięga przez niego. Obszar główny nie
+  // jest szczytem, z którego lista by spływała (nie może jej mieć, zob. _sprawdzTresc). Brak listy to null.
+  // Prawo liczy się z imienia piszącego, więc lista nic nie daje temu, kto pisze cudzą ręką (przez).
+  _gospodarzeW(obszar) {
+    const glowny = this.r.meta('obszar_glowny');
+    let id = obszar ?? null, kroki = 0;
+    while (id) {
+      if (kroki++ >= 64 || id === glowny) return null;
+      const o = this.rzecz(id);
+      if (!o || o.rodzaj !== 'obszar/1') return null;
+      if (Array.isArray(o.cechy.gospodarze)) return o.cechy.gospodarze;
+      if (USTAWIENIA.ile_wolno.includes(o.cechy.ile_wolno) || USTAWIENIA.widzi.includes(o.cechy.widzi)) return null;
+      id = o.obszar ?? null;
+    }
+    return null;
+  }
+
+  // Kto zmienia sam rzeczy danego rodzaju w obszarze: '*' (każdy uczestnik), gdy prawo obszaru daje skutek wszystkim,
+  // inaczej imiona agentów z listy gospodarzy (być może żadnego). Do zaufania odwołań (worker/ustawienia.mjs).
+  _ktoZmieniaSam(rodzaj, obszar) {
+    if (this._prawoWObszarze(rodzaj, obszar ?? null).tryb === 'skutek') return '*';
+    return (this._gospodarzeW(obszar ?? null) || []).filter((k) => this.rola(k) === 'agent');
+  }
+
+  // Co agentowi wolno z rzeczą danego rodzaju w danym obszarze. Bez `kto`: bez patrzenia, kim jest. Z `kto`: gospodarz
+  // obszaru (agent z obowiązującej listy) ma tam skutek niezależnie od ile_wolno.
+  _prawoWObszarze(rodzaj, obszar, kto = null) {
+    const p = this._prawoOgolne(rodzaj, obszar);
+    if (kto && p.tryb !== 'skutek' && this.rola(kto) === 'agent') {
+      const l = this._gospodarzeW(obszar ?? null);
+      if (l && l.includes(kto)) return { tryb: 'skutek' };
+    }
+    return p;
+  }
+
+  _prawoOgolne(rodzaj, obszar) {
     const u = this.ustawienie(obszar, 'ile_wolno');
     const gdzie = obszar ? `w obszarze ${obszar}` : 'w głównym obszarze Miejsca';
     if (u.wartosc === 'prowadzic') return { tryb: 'skutek' };
@@ -899,6 +935,10 @@ export class Srodowisko {
         const jest = rodzaj === 'obszar/1' ? (cechy[k] ?? null) : null;
         if (bylo !== jest) return `ustawienie ${k} obszaru zmienia tylko właściciel`;
       }
+      // Lista gospodarzy daje agentom skutek, więc jest ustawieniem: porównujemy treść (brak listy to null, lista to
+      // posortowane imiona bez powtórzeń), nie tablice, żeby sama zmiana nazwy obszaru nie była zmianą listy.
+      const kan = (c) => (c && Array.isArray(c.gospodarze) ? JSON.stringify([...new Set(c.gospodarze)].sort()) : null);
+      if (kan(byl('obszar/1') ? stara.cechy : null) !== kan(rodzaj === 'obszar/1' ? cechy : null)) return 'listę gospodarzy obszaru zmienia tylko właściciel';
     }
     if (rodzaj === 'ksztalt/1' || byl('ksztalt/1')) {
       // Tożsamość z klucza nie zależy od pokolenia, więc kształt innego pokolenia rodzaju, który już ma kształt, nie może
@@ -969,8 +1009,13 @@ export class Srodowisko {
     let wynik = { tryb: 'skutek' };
     const miejsca = [{ rodzaj, obszar }];
     if (stara) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.obszar });
+    // Sam obszar jest też rzeczą, która leży we własnym wnętrzu: jego przemianowanie, przeniesienie i odłożenie podlega
+    // także prawu, które obszar daje swojemu wnętrzu. Inaczej ten, kto prowadzi w strefie, zmieniałby ze skutkiem obszar
+    // wydzielony przez właściciela (ile_wolno: nic, pusta lista gospodarzy), zamiast go tylko zobaczyć. Obszar główny
+    // jest rzeczą bez własnego wnętrza w tym sensie: tam nic się nie zmienia.
+    if (stara && stara.rodzaj === 'obszar/1' && stara.id !== this.r.meta('obszar_glowny')) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.id });
     for (const m of miejsca) {
-      const p = this._prawoWObszarze(m.rodzaj, m.obszar);
+      const p = this._prawoWObszarze(m.rodzaj, m.obszar, kto);
       if (p.tryb === 'odmowa') return p; // tam, gdzie agentom nie wolno nic, nie ma też propozycji
       if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = p;
     }
@@ -978,7 +1023,7 @@ export class Srodowisko {
     // nie przeniesie ich też przy okazji: cały ruch staje się propozycją.
     if (stara && (stara.obszar ?? null) !== (obszar ?? null)) {
       for (const rz of this._rodzajeZaleznych(stara.id)) for (const o of [obszar ?? null, stara.obszar ?? null]) {
-        const p = this._prawoWObszarze(rz, o);
+        const p = this._prawoWObszarze(rz, o, kto);
         if (p.tryb === 'odmowa') return p;
         if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = { ...p, powod: `${p.powod}; razem z tą rzeczą przenoszą się rzeczy rodzaju ${rz}, które leżą tam, gdzie ona` };
       }
@@ -990,7 +1035,7 @@ export class Srodowisko {
     // zostaje tam, gdzie zestaw i zasięg mają to samo prawo. Powód nie nazywa zasięgu: może leżeć tam, gdzie piszący nie widzi.
     if (stara && stara.rodzaj === 'zestaw/1' && wynik.tryb === 'skutek') {
       for (const v of this._wlaczajaZestaw(stara.id)) {
-        if (this._prawoWObszarze(v.rodzaj, v.obszar ?? null).tryb !== 'skutek') { wynik = { tryb: 'propozycja', powod: 'ten zestaw jest włączony w zasięgu, w którym Twoja zmiana nie miałaby skutku od razu, więc zmiana samego zestawu też jest propozycją' }; break; }
+        if (this._prawoWObszarze(v.rodzaj, v.obszar ?? null, kto).tryb !== 'skutek') { wynik = { tryb: 'propozycja', powod: 'ten zestaw jest włączony w zasięgu, w którym Twoja zmiana nie miałaby skutku od razu, więc zmiana samego zestawu też jest propozycją' }; break; }
       }
     }
     const z = this._zastrzezone(rodzaj, cechy, stara);
@@ -1314,6 +1359,10 @@ export class Srodowisko {
     const maZapis = (zid) => { const rz = this._maZapis(zid); return rz === 'bajty/1' && !wolnoWskazacBajty(this, zid, stara, widzi) ? null : rz; };
     const { bledy, nieznane } = sprawdzCechy(ksztalt, cechy, maRzecz, maZapis);
     if (bledy.length) return blad(422, `rzecz rodzaju ${rodzaj} nie przeszła sprawdzenia: ` + bledy.join('; '), { bledy, ksztalt: '/rodzaj/' + rodzaj });
+    if (rodzaj === 'obszar/1' && cechy.gospodarze !== undefined) {
+      const z = this._wadaGospodarzy(cechy.gospodarze, stara);
+      if (z) return blad(422, z);
+    }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
       if (sk && JSON.stringify(sk.klucz || null) === JSON.stringify(ksztalt.klucz) && ksztalt.klucz.some((n) => JSON.stringify(stara.cechy[n]) !== JSON.stringify(cechy[n])))
@@ -1330,6 +1379,23 @@ export class Srodowisko {
     const wadaOka = sprawdzOko(this, rodzaj, cechy);
     if (wadaOka) return blad(422, wadaOka.blad);
     return { ok: true, ksztalt, nieznane };
+  }
+
+  // Lista gospodarzy obszaru: sama treść (kształt sprawdził już, że to lista tekstów). Gospodarzem bywa tylko istniejący,
+  // nieodłożony uczestnik o roli agent: gość, automat środowiska i właściciel odpadają, bo ich prawo bierze się skądinąd.
+  _wadaGospodarzy(lista, stara) {
+    if (stara && stara.id === this.r.meta('obszar_glowny')) return 'obszar główny nie ma listy gospodarzy (nawet pustej): jego prawo jest prawem całego Miejsca';
+    if (!Array.isArray(lista)) return 'gospodarze: lista imion uczestników';
+    if (lista.length > 32) return 'gospodarze: najwyżej 32 imiona';
+    if (new Set(lista).size !== lista.length) return 'gospodarze: imiona nie mogą się powtarzać';
+    for (const k of lista) {
+      if (typeof k !== 'string') return 'gospodarze: lista imion (tekstów)';
+      if (k.startsWith(PRZEDROSTEK_GOSCIA)) return `gospodarze: ${k} to imię gościa (narzędzia w oknie); gospodarzem bywa tylko agent`;
+      if (k === AUTOMAT) return `gospodarze: ${k} to imię automatu środowiska; gospodarzem bywa tylko agent`;
+      if (k === this.wlasciciel) return `gospodarze: ${k} jest właścicielem, który ma prawo wszędzie; gospodarzem bywa tylko agent`;
+      if (this.rola(k) !== 'agent') return `gospodarze: ${k} nie jest uczestnikiem o roli agent (nie ma takiego uczestnika albo jest odłożony)`;
+    }
+    return null;
   }
 
   // Dla rodzaju z kluczem tożsamość rzeczy liczy się z nazwy rodzaju (bez pokolenia) i wartości cech klucza:

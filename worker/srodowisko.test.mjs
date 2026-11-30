@@ -103,13 +103,13 @@ test('prawo z danych: ten sam ruch tego samego agenta daje skutek, propozycję a
   const teraz = await s.ruch('agent-probny', { ...ruch(), obszar: nowe });
   assert.equal(teraz.status, 403);
   assert.match(teraz.blad, /nie wolno nic/);
-  // agent nie przestawi ustawienia sam: ruch zastrzeżony dla właściciela staje się propozycją do niego
+  // agent nie przestawi ustawienia sam. Do gospodarzy (30 XI 2026) ruch zastrzeżony dla właściciela stawał się tu propozycją;
+  // teraz sam obszar jest też rzeczą we własnym wnętrzu, a tam agentom nie wolno nic, więc odmowa (tam, gdzie nie wolno nic, nie ma propozycji)
   const o2 = s.rzecz(nowe);
   const proba = await s.ruch('agent-probny', { op: op(), co: 'poloz', rzecz: nowe, wersja: o2.wersja, rodzaj: 'obszar/1', cechy: { ...o2.cechy, ile_wolno: 'prowadzic' } });
-  assert.equal(proba.skutek, 'propozycja');
-  assert.match(proba.powod, /zmienia tylko właściciel/);
-  assert.equal(proba.kto_przyjmuje, 'wlasciciel');
-  assert.equal(s.rzecz(nowe).cechy.ile_wolno, 'nic', 'ustawienie stoi, dopóki właściciel nie przyjmie');
+  assert.equal(proba.status, 403);
+  assert.match(proba.blad, /nie wolno nic/);
+  assert.equal(s.rzecz(nowe).cechy.ile_wolno, 'nic', 'ustawienie stoi');
   // w obszarze, w którym agentom nie wolno nic, nie ma też propozycji
   assert.equal((await s.ruch('agent-probny', { op: op(), co: 'poloz', rodzaj: 'uczestnik/1', cechy: { imie: 'agent-probny', rola: 'wlasciciel' } })).status, 403);
   // a tam, gdzie wolno proponować, dopisanie uczestnika jest propozycją tylko dla właściciela

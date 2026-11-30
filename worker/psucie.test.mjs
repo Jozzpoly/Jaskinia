@@ -454,14 +454,16 @@ test('5d. ustawienia: niepoprawna wartość odbija się; agent może zmienić na
   assert.equal((await poloz(s, 'jozz', 'obszar/1', { nazwa: 'Zły', ile_wolno: null, uwaga: 5 })).status, 422);
   const ok = await poloz(s, 'jozz', 'obszar/1', { nazwa: 'Dobry', ile_wolno: null });
   assert.equal(s.ustawienie(ok.rzecz, 'ile_wolno').wartosc, 'proponowac');
-  // obszar zamknięty leży w Nowe (tam agent prowadzi): nazwę i opis wolno mu zmienić (tak mówi opis), ustawień nie
+  // obszar zamknięty leży w Nowe (tam agent prowadzi). Do gospodarzy (30 XI 2026) wolno mu było zmienić jego nazwę i opis;
+  // teraz sam obszar jest też rzeczą we własnym wnętrzu, a tam agentom nie wolno nic, więc nie zmieni nic (odmowa, bez propozycji)
   const z = await poloz(s, 'jozz', 'obszar/1', { nazwa: 'Zamrożone', ile_wolno: 'nic' }, { obszar: nowe });
   const o = s.rzecz(z.rzecz);
   const nazwa = await R(s, 'agent-a', { co: 'poloz', rzecz: z.rzecz, wersja: o.wersja, rodzaj: 'obszar/1', cechy: { ...o.cechy, nazwa: 'Zmienione', opis: 'nowy opis' } });
-  assert.equal(nazwa.skutek, 'polozone');
+  assert.equal(nazwa.status, 403);
+  assert.match(nazwa.blad, /nie wolno nic/);
   const o2 = s.rzecz(z.rzecz);
   const gubi = await R(s, 'agent-a', { co: 'poloz', rzecz: z.rzecz, wersja: o2.wersja, rodzaj: 'obszar/1', cechy: { nazwa: o2.cechy.nazwa } });
-  assert.equal(gubi.skutek, 'propozycja', 'usunięcie ustawień przez pominięcie cech to też zmiana ustawień, czyli propozycja do właściciela (wcześniej 403); wyszło ' + JSON.stringify(gubi).slice(0, 100));
+  assert.equal(gubi.status, 403, 'usunięcie ustawień przez pominięcie cech: tam agentom nie wolno nic; wyszło ' + JSON.stringify(gubi).slice(0, 100));
   assert.equal(s.ustawienie(z.rzecz, 'ile_wolno').wartosc, 'nic');
 });
 
