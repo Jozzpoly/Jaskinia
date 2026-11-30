@@ -11,6 +11,7 @@ import { stanOka } from '../oko.mjs';
 import { czasownikiTwarzy } from '../reka.mjs';
 import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPodglad } from '../pokretla.mjs';
 import { rodzinaKroju } from '../kroje.mjs';
+import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, KARTA, SKALA } from './swiat.mjs';
@@ -673,10 +674,17 @@ async function zamien(a, b) {
   if (await poloz(b, sa, null, gest)) komunikat(`Zamienione miejscami: ${pa.tytul} i ${pb.tytul}.`);
 }
 
-// --- okno gry -----------------------------------------------------------------------------------------------------------
+// --- okna światów --------------------------------------------------------------------------------------------------------
+// Świat otwiera się w oknie warstwy (public/okna-swiatow.mjs, tor 1, 30 XI 2026): kilka naraz, do przesuwania, rozciągania
+// i przyklejania. Układ pamięta ta przeglądarka pod własnym kluczem Startu (TYMCZASOWE.md: docelowo okno/2 w Miejscu).
 // Poziomy zaufania jak na stronie gospodarza: adres z rzeczy, którą dołożył i ostatnio zmienił właściciel albo
 // obserwator faktów, dostaje własną pamięć pod swoim adresem; każdy inny otwiera się bez niej.
 const PIASKOWNICE = { obcy: 'allow-scripts allow-pointer-lock', swoj: 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups' };
+// jeden próg szerokiego ekranu dla warstwy okien i dla Startu: na wąskim okna leżą na całym ekranie, a kontener nie idzie za paskiem
+const SZEROKI_OKNA = matchMedia('(min-width: 40.01rem)');
+const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', szeroki: SZEROKI_OKNA, pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
+// zamknięte okno oddaje obecność temu, przy czym ręka jest na płótnie
+stol.naZmiane((z) => { if (z.co === 'zamknij') drzwi.przy(wybrany); });
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
@@ -684,15 +692,12 @@ function otworzGre(p) {
   let swoj = zaufani.includes(p.utworzyl) && zaufani.includes(p.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
   try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
-  const ramka = el('iframe', { src: p.zagraj, title: p.tytul, referrerpolicy: 'no-referrer', allow: 'fullscreen; gamepad', sandbox: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy });
-  $('okno-ramka').replaceChildren(ramka);
-  $('okno-tytul').textContent = p.tytul;
-  $('okno-karta').href = p.zagraj;
-  $('okno-gry').hidden = false;
+  // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
+  // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
+  stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  wybierz(null);
   drzwi.przy(p.id);
 }
-function zamknijGre() { $('okno-gry').hidden = true; $('okno-ramka').replaceChildren(); drzwi.przy(wybrany); }
-$('okno-zamknij').addEventListener('click', zamknijGre);
 
 // --- ręka na płótnie ----------------------------------------------------------------------------------------------------
 const palce = new Map();   // identyfikator wskaźnika -> { x, y }
@@ -800,7 +805,8 @@ plotno.addEventListener('dblclick', (e) => {
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!$('okno-gry').hidden) zamknijGre(); else if (!$('pomoc').hidden) { $('pomoc').hidden = true; $('pomoc-guzik').setAttribute('aria-expanded', 'false'); } else if (wybrany) wybierz(null);
+  const naGorze = stol.naWierzchu();
+  if (naGorze) stol.zamknij(naGorze); else if (!$('pomoc').hidden) { $('pomoc').hidden = true; $('pomoc-guzik').setAttribute('aria-expanded', 'false'); } else if (wybrany) wybierz(null);
 });
 
 // --- okno przeglądarki ---------------------------------------------------------------------------------------------------
@@ -810,12 +816,21 @@ function wymiar() {
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
+  // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3);
+  // na wąskim ekranie okna leżą na całym ekranie, a pasek ma tam wiele rzędów: kontener zostaje tam, gdzie był na szerokim,
+  // żeby po powrocie okna wróciły na swoje miejsca (ręka Fable na 105: po wycieczce na telefon okno zjeżdżało o wysokość
+  // paska telefonu, bo warstwa układa okna przy zdarzeniu resize wcześniej, niż Start przestawi kontener)
+  if (SZEROKI_OKNA.matches) $('okna-startu').style.top = gora + 'px';
   plotno.width = Math.round(w * dpr); plotno.height = Math.round(h * dpr);
   if (zmiana && swiat) przelicz();
   popros();
 }
 addEventListener('resize', wymiar);
 wymiar();
+// Pasek zmienia wysokość także bez zmiany okna przeglądarki: zawija się do dwóch rzędów, gdy po wczytaniu dojdą napis stanu
+// i guziki. Wtedy okna światów mają dalej zaczynać się pod nim (ręka Fable na 105: przy 1024 px okno wchodziło na drugi
+// rząd paska i dawało się położyć na guziku „Wejdź”, bo wysokość paska liczyła się tylko przy zdarzeniu resize).
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (Math.ceil($('pasek').getBoundingClientRect().height) !== gora) wymiar(); }).observe($('pasek'));
 zastosujWyglad();
 // Widoczne wyjście do wyglądu domyślnego i z powrotem: guzik ma stałe barwy (start.css), nie barwy motywu, żeby dało
 // się go znaleźć także wtedy, gdy wygląd z Miejsca jest nieczytelny.

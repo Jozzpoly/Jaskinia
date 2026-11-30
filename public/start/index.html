@@ -6,6 +6,7 @@
 <!-- Start działa pod adresem Miejsca, więc ma te same granice co strona gospodarza: żadnego kodu z zewnątrz, gry tylko w ramkach. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Jaskinia: Start</title>
+<link rel="stylesheet" href="/okna-swobodne.css">
 <link rel="stylesheet" href="/start/start.css">
 </head>
 <body>
@@ -47,10 +48,9 @@
 </div>
 <aside id="karta" class="karta" hidden></aside>
 <p id="komunikat" class="komunikat" role="status" aria-live="polite" hidden></p>
-<section id="okno-gry" class="okno" hidden aria-label="Okno gry">
-  <div class="okno-pasek"><span class="tytul" id="okno-tytul"></span><a class="guzik" id="okno-karta" target="_blank" rel="noopener">nowa karta</a><button id="okno-zamknij" type="button" aria-label="Zamknij okno gry">×</button></div>
-  <div id="okno-ramka"></div>
-</section>
+<!-- Okna światów nad płótnem: warstwa z public/okna-swiatow.mjs (tor 1, 30 XI 2026). Kontener tylko wyznacza obszar okien
+     i przepuszcza wskaźnik do płótna; okna w nim łapią go same. -->
+<div id="okna-startu" aria-label="Okna światów"></div>
 <!-- To samo co na płótnie, jako zwykła lista: dla czytnika ekranu, dla klawiatury i dla agenta, który czyta stronę jako tekst. -->
 <nav id="lista" class="lista" aria-label="Projekty na Starcie"></nav>
 <noscript><p class="komunikat zly">Start rysuje się skryptem. Bez niego to samo jest tekstem pod adresem /co-tu-jest.</p></noscript>
