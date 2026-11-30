@@ -94,3 +94,23 @@ test('OS8. kaskada liczy tylko okna już przyjęte: dwa okna położone naraz (p
   const nowe = { hidden: false, dataset: { swobodne: '1' } };
   assert.equal(M.ileOkienPrzedNim([...stol, nowe], nowe), 1);
 });
+
+test('OS9. obszar okien w kontenerze z lewą krawędzią: granice, połowy i strefy przyklejania liczą się od niej, a obszar bez niej działa jak dotąd', () => {
+  // kontener od 200 px w prawo, 1000 px szerokości, od 100 do 700 px w pionie
+  const K = { lewo: 200, szer: 1000, gora: 100, dol: 700 };
+  assert.deepEqual(M.wGranicach({ x: -1000, y: 0, w: 400, h: 300 }, K), { x: 200 + 80 - 400, y: 100, w: 400, h: 300 });
+  assert.deepEqual(M.wGranicach({ x: 5000, y: 5000, w: 400, h: 300 }, K), { x: 200 + 1000 - 80, y: 700 - 40, w: 400, h: 300 });
+  assert.deepEqual(M.wGranicach({ x: -1000, y: 0, w: 400, h: 300 }, K, 'calosc'), { x: 200, y: 100, w: 400, h: 300 });
+  assert.deepEqual(M.wGranicach({ x: 5000, y: 5000, w: 400, h: 300 }, K, 'calosc'), { x: 800, y: 400, w: 400, h: 300 });
+  assert.deepEqual(M.prostokatPrzyklejenia('lewo', K), { x: 200, y: 100, w: 500, h: 600 });
+  assert.deepEqual(M.prostokatPrzyklejenia('prawo', K), { x: 700, y: 100, w: 500, h: 600 });
+  assert.deepEqual(M.prostokatPrzyklejenia('calosc', K), { x: 200, y: 100, w: 1000, h: 600 });
+  assert.deepEqual(M.strefaPrzyklejania(200 + 12, 400, K, 12), M.prostokatPrzyklejenia('lewo', K));
+  assert.deepEqual(M.strefaPrzyklejania(12, 400, K, 12), M.prostokatPrzyklejenia('lewo', K), 'wskaźnik na lewo od kontenera też przykleja do lewej');
+  assert.deepEqual(M.strefaPrzyklejania(1200 - 12, 400, K, 12), M.prostokatPrzyklejenia('prawo', K));
+  assert.equal(M.strefaPrzyklejania(1200 - 13, 400, K, 12), null);
+  assert.equal(M.jestCaly({ x: 200, y: 100, w: 1000, h: 600 }, K), true);
+  // bez lewej krawędzi (i z lewą równą zeru) wynik jest ten sam co od 21 XI
+  const E0 = { szer: 1440, gora: 60, dol: 860 };
+  assert.deepEqual(M.wGranicach({ x: -1000, y: 0, w: 600, h: 400 }, { ...E0, lewo: 0 }), M.wGranicach({ x: -1000, y: 0, w: 600, h: 400 }, E0));
+});
