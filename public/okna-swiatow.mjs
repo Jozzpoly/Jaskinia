@@ -269,6 +269,13 @@ export function zamontujOkna(kontener, opcje = {}) {
       pasek.addEventListener('pointerdown', (e) => { if (naPasku(e)) gest(s, e, 'ruch'); }, zSygnalem());
       pasek.addEventListener('dblclick', (e) => { if (naPasku(e)) pelny(s); }, zSygnalem());
     }
+    // przyciski okna stworzonego przez warstwę: słuchacze przy każdym przyjęciu, więc po odmontowaniu i drugim
+    // zamontowaniu nie zostają martwe (druga linia Fable na 103)
+    if (s.classList.contains('okno-z-warstwy')) {
+      for (const b of s.querySelectorAll('.pasek [data-akcja]')) {
+        b.addEventListener('click', () => { if (b.dataset.akcja === 'zwin') schowaj(s); else if (b.dataset.akcja === 'zamknij') zamknij(s); }, zSygnalem());
+      }
+    }
     for (const k of ['e', 's', 'w', 'se', 'sw']) {
       const u = document.createElement('div');
       u.className = 'okno-uchwyt';
@@ -303,15 +310,16 @@ export function zamontujOkna(kontener, opcje = {}) {
   // Okno tworzone przez warstwę: sekcja .okno z paskiem (tytuł, zwiń, ×) i ramką świata. Dla twarzy, która własnych okien
   // nie ma (Start). Poziom zaufania ramki (piaskownica) wybiera wywołujący, bo tylko on wie, czyj jest adres; bez niego
   // ramka dostaje najwęższy: skrypty i blokada wskaźnika, bez własnej pamięci pod swoim adresem.
-  const przycisk = (tekst, tytul, fn) => {
+  // przycisk niesie tylko swoją akcję; słuchacza dostaje w przyjmij(), przy każdym zamontowaniu na bieżącym sygnale
+  const przycisk = (tekst, tytul, akcja) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = tekst;
     b.title = tytul;
-    b.addEventListener('click', fn, zSygnalem());
+    b.dataset.akcja = akcja;
     return b;
   };
-  function otworz({ klucz = null, tytul = 'okno', adres, piaskownica = 'allow-scripts allow-pointer-lock', zezwol = 'fullscreen; gamepad', schowane = false } = {}) {
+  function otworz({ klucz = null, tytul = 'okno', adres, piaskownica = 'allow-scripts allow-pointer-lock', zezwol = 'fullscreen; gamepad', schowane = false, nowaKarta = true } = {}) {
     if (typeof adres !== 'string' || !adres) return null;
     const k = typeof klucz === 'string' && klucz ? klucz : adres;
     const jest = okna().find((x) => zWarstwy(x) && x.dataset.klucz === k);
@@ -325,7 +333,18 @@ export function zamontujOkna(kontener, opcje = {}) {
     const t = document.createElement('span');
     t.className = 'tytul';
     t.textContent = tytul;
-    pasek.append(t, przycisk('zwiń', 'Zwiń okno; świat zostaje załadowany', () => schowaj(s)), przycisk('×', 'Zamknij okno', () => zamknij(s)));
+    pasek.append(t);
+    if (nowaKarta) {
+      const karta = document.createElement('a');
+      karta.className = 'guzik nowa-karta';
+      karta.textContent = 'nowa karta';
+      karta.title = 'Otwórz ten świat w nowej karcie';
+      karta.setAttribute('href', adres);
+      karta.setAttribute('target', '_blank');
+      karta.setAttribute('rel', 'noopener');
+      pasek.append(karta);
+    }
+    pasek.append(przycisk('zwiń', 'Zwiń okno; świat zostaje załadowany', 'zwin'), przycisk('×', 'Zamknij okno', 'zamknij'));
     const tresc = document.createElement('div');
     tresc.className = 'tresc';
     const ramka = document.createElement('iframe');
@@ -420,6 +439,8 @@ export function zamontujOkna(kontener, opcje = {}) {
       }
     },
     naWierzch: (x) => { const s = okno(x); if (s) naWierzch(s); },
+    // klucz widocznego okna na wierzchu (ostatnio ruszanego): dla klawisza Esc twarzy; null, gdy żadne nie leży
+    naWierzchu: () => { const s = [...kolejnosc].reverse().find((x) => x.isConnected && !x.hidden && x.parentElement === kontener); return s ? kluczOkna(s) : null; },
     pelny: (x) => { const s = okno(x); if (s) pelny(s); },
     przyklej: (x, strona) => { const s = okno(x); if (s) przyklej(s, strona); },
     naZmiane: (fn) => { sluchacze.add(fn); return () => sluchacze.delete(fn); },

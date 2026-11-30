@@ -11,6 +11,7 @@ import { stanOka } from '../oko.mjs';
 import { czasownikiTwarzy } from '../reka.mjs';
 import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPodglad } from '../pokretla.mjs';
 import { rodzinaKroju } from '../kroje.mjs';
+import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, KARTA, SKALA } from './swiat.mjs';
@@ -673,10 +674,15 @@ async function zamien(a, b) {
   if (await poloz(b, sa, null, gest)) komunikat(`Zamienione miejscami: ${pa.tytul} i ${pb.tytul}.`);
 }
 
-// --- okno gry -----------------------------------------------------------------------------------------------------------
+// --- okna światów --------------------------------------------------------------------------------------------------------
+// Świat otwiera się w oknie warstwy (public/okna-swiatow.mjs, tor 1, 30 XI 2026): kilka naraz, do przesuwania, rozciągania
+// i przyklejania. Układ pamięta ta przeglądarka pod własnym kluczem Startu (TYMCZASOWE.md: docelowo okno/2 w Miejscu).
 // Poziomy zaufania jak na stronie gospodarza: adres z rzeczy, którą dołożył i ostatnio zmienił właściciel albo
 // obserwator faktów, dostaje własną pamięć pod swoim adresem; każdy inny otwiera się bez niej.
 const PIASKOWNICE = { obcy: 'allow-scripts allow-pointer-lock', swoj: 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups' };
+const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
+// zamknięte okno oddaje obecność temu, przy czym ręka jest na płótnie
+stol.naZmiane((z) => { if (z.co === 'zamknij') drzwi.przy(wybrany); });
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
@@ -684,15 +690,9 @@ function otworzGre(p) {
   let swoj = zaufani.includes(p.utworzyl) && zaufani.includes(p.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
   try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
-  const ramka = el('iframe', { src: p.zagraj, title: p.tytul, referrerpolicy: 'no-referrer', allow: 'fullscreen; gamepad', sandbox: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy });
-  $('okno-ramka').replaceChildren(ramka);
-  $('okno-tytul').textContent = p.tytul;
-  $('okno-karta').href = p.zagraj;
-  $('okno-gry').hidden = false;
+  stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy });
   drzwi.przy(p.id);
 }
-function zamknijGre() { $('okno-gry').hidden = true; $('okno-ramka').replaceChildren(); drzwi.przy(wybrany); }
-$('okno-zamknij').addEventListener('click', zamknijGre);
 
 // --- ręka na płótnie ----------------------------------------------------------------------------------------------------
 const palce = new Map();   // identyfikator wskaźnika -> { x, y }
@@ -800,7 +800,8 @@ plotno.addEventListener('dblclick', (e) => {
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!$('okno-gry').hidden) zamknijGre(); else if (!$('pomoc').hidden) { $('pomoc').hidden = true; $('pomoc-guzik').setAttribute('aria-expanded', 'false'); } else if (wybrany) wybierz(null);
+  const naGorze = stol.naWierzchu();
+  if (naGorze) stol.zamknij(naGorze); else if (!$('pomoc').hidden) { $('pomoc').hidden = true; $('pomoc-guzik').setAttribute('aria-expanded', 'false'); } else if (wybrany) wybierz(null);
 });
 
 // --- okno przeglądarki ---------------------------------------------------------------------------------------------------
