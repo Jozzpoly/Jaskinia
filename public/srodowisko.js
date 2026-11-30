@@ -784,7 +784,9 @@
     }
     else if (m.type === 'save_state') {
       if (!mostSiedliska) { odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
-      const w = await mostSiedliska.zapiszStan(o, m, { maKlucz: !!klucz });
+      // świat zawsze dostaje odpowiedź na save_state, także gdy most rzuci wyjątek (atak Fable, 1 XII 2026, D3)
+      let w;
+      try { w = await mostSiedliska.zapiszStan(o, m, { maKlucz: !!klucz }); } catch (blad) { w = { ok: false, error: 'zapis siedliska nie doszedł do skutku: ' + String(blad && blad.message || blad).slice(0, 200) }; }
       odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
       if (w.ok && w.data && !w.data.odroczone) dogon().catch(() => {});
     }

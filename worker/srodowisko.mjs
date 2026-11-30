@@ -84,8 +84,10 @@ export const WSKAZUJA_PRZEGLAD = 400;
 const kanon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 // poswiadczenie/1 przychodzi z drzwiami wlasciciela (PR 51): stoi tu zawczasu, zeby rozstrzygniecie konfliktu przy scalaniu nie wypisalo go z rdzenia.
 const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1', 'poswiadczenie/1', 'plik/1', 'okno/1', 'okno/2', 'siedlisko/1'];
-// Ile znaków JSON mieści bezpośrednia cecha stan w siedlisko/1; większy stan wchodzi jako plik/1 (cecha plik).
+// Ile bajtów JSON (UTF-8) mieści bezpośrednia cecha stan w siedlisko/1 (64 KB); większy stan wchodzi jako plik/1 (cecha plik).
+// Liczymy bajty, nie znaki: 65 000 znaków spoza alfabetu łacińskiego to blisko 200 KB (atak Fable, 1 XII 2026, D6).
 export const NAJWIEKSZY_STAN_SIEDLISKA = 65536;
+const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
 // Ile propozycji jednego uczestnika może czekać naraz: lista "czeka na właściciela" ma zostać listą, nie zalewem.
 export const NAJWIECEJ_CZEKAJACYCH = 20;
 // Co da się zrobić z rzeczą jednym ruchem i jak nazywa się skutek.
@@ -1415,8 +1417,8 @@ export class Srodowisko {
   _wadaSiedliska(cechy) {
     if (cechy.akt_swiata !== undefined && (!Number.isSafeInteger(cechy.akt_swiata) || cechy.akt_swiata < 0))
       return 'siedlisko: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)';
-    if (cechy.stan !== undefined && JSON.stringify(cechy.stan).length > NAJWIEKSZY_STAN_SIEDLISKA)
-      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} znaków JSON; większy stan wgraj jako plik/1 i wskaż w cesze plik`;
+    if (cechy.stan !== undefined && bajtowJson(cechy.stan) > NAJWIEKSZY_STAN_SIEDLISKA)
+      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj jako plik/1 i wskaż w cesze plik`;
     return null;
   }
 
@@ -1478,6 +1480,10 @@ export class Srodowisko {
     // (także przy wersja: "dowolna"). Świadomy powrót do dawnego stanu idzie przez cofnij, wroc-do-punktu albo domyslny.
     if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && Number.isSafeInteger(cechy.akt_swiata) && cechy.akt_swiata < stara.cechy.akt_swiata)
       return blad(409, `siedlisko ma już nowszy stan (akt_swiata ${stara.cechy.akt_swiata} > ${cechy.akt_swiata}); odczytaj dzisiejszy stan przed zapisem`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
+    // Zapis bez licznika zdjąłby strażnika: stary stan wszedłby bez akt_swiata, a po nim każdy mniejszy licznik
+    // (atak Fable, 1 XII 2026, D5). Siedlisko, które raz dostało licznik, przyjmuje zwykłe położenie tylko z licznikiem.
+    if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && cechy.akt_swiata === undefined)
+      return blad(409, `siedlisko ma licznik akt_swiata (${stara.cechy.akt_swiata}); zapis bez akt_swiata zdjąłby strażnika nowszego stanu, więc podaj akt_swiata równy albo większy`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
     const rola = this.rola(kto);
     let obszar;
     if ('obszar' in c) obszar = c.obszar;

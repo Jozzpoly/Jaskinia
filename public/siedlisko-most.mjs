@@ -15,8 +15,16 @@
 //      tej samej przeglądarki (przez BroadcastChannel) dostają od razu zdarzenia na żywo (emit_event -> world_event)
 //      oraz świeże zrzuty stanu (save_state -> load_state), nigdy z echem do nadawcy. Serwerowe 2B (zywe.mjs między
 //      urządzeniami) wraca w kolejnym kroku (TYMCZASOWE.md).
+// Po niezależnym ataku (Fable, 1 XII 2026; przyrządy we wspólnej pamięci, narzedzia/druga-linia-100/atak-siedlisko-2a*.mjs):
+//    - przekaz między kartami niesie tożsamość strony (odStrony), bo numer okna powtarza się w każdej karcie (D1);
+//    - zapis, który gospodarz odroczył, kończy się wiadomością state_saved do okna: wszedł albo nie i dlaczego (D2);
+//    - błąd sieci jest odpowiedzią {ok: false}, nie wyjątkiem, i nie zjada odstępu dławika (D3);
+//    - granice stanu i zdarzenia liczą bajty JSON (UTF-8), nie znaki (D6).
 
-export const NAJWIEKSZE_ZDARZENIE_ZNAKI = 65536;
+// Ile bajtów JSON (UTF-8) może mieć jedno zdarzenie na żywo i stan podany wprost w save_state (64 KB).
+export const NAJWIEKSZE_ZDARZENIE_BAJTOW = 65536;
+const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
+const losowyId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function' ? globalThis.crypto.randomUUID() : 's' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const ODSTEPY_ZAPISU_MS = [60000, 120000, 300000];
 export const MAX_ZAPISOW_SIEDLISKA_OKNA = 120;
 
@@ -30,6 +38,7 @@ export function utworzMostSiedliska({
   Kanal = typeof BroadcastChannel === 'function' ? BroadcastChannel : null,
   odstepyMs = ODSTEPY_ZAPISU_MS,
   maxZapisowOkna = MAX_ZAPISOW_SIEDLISKA_OKNA,
+  idStrony = losowyId(),
 } = {}) {
   // Podłączone okna na tej stronie: idOkna -> { okno, wyslij, zapisow, ostatniMs, oczekuje, timer, siedliskoId, wersjaSiedliska }
   const podlaczone = new Map();
@@ -86,8 +95,10 @@ export function utworzMostSiedliska({
       const ch = new Kanal('jaskinia:siedlisko:' + klucz);
       ch.onmessage = (ev) => {
         const d = ev && ev.data;
-        if (!d || typeof d !== 'object') return;
-        doreczDoOkienStrony(d, d.odOkna || null);
+        // Pakiet z innej karty idzie do każdego pasującego okna tej strony: numer okna nadawcy (odOkna) jest numerem
+        // z TAMTEJ karty, a strona numeruje okna od okno-1 w każdej karcie, więc nie wolno nim tu niczego pomijać.
+        if (!d || typeof d !== 'object' || d.odStrony === idStrony) return;
+        doreczDoOkienStrony(d, null);
       };
       kanalyStrony.set(klucz, ch);
     }
@@ -97,7 +108,7 @@ export function utworzMostSiedliska({
   function rozglosLokalnie(nadawcaSt, klucz, pakiet) {
     const goscId = nadawcaSt.okno.gosc?.id || null;
     const siedliskoId = pakiet.siedlisko || nadawcaSt.siedliskoId || null;
-    const pelny = { ...pakiet, odOkna: nadawcaSt.id, gosc: goscId, siedlisko: siedliskoId };
+    const pelny = { ...pakiet, odOkna: nadawcaSt.id, odStrony: idStrony, gosc: goscId, siedlisko: siedliskoId };
     // 1. Inne otwarte okna tego samego świata/siedliska na tej samej stronie
     doreczDoOkienStrony(pelny, nadawcaSt.id);
     // 2. Osobne karty / okna przeglądarki na tym samym urządzeniu przez BroadcastChannel
@@ -168,9 +179,16 @@ export function utworzMostSiedliska({
       ...(siedliskoId ? { rzecz: siedliskoId, wersja: pakiet.wersja ?? st.wersjaSiedliska ?? 'dowolna' } : {}),
       ...(pakiet.obszar !== undefined ? { obszar: pakiet.obszar } : {}),
     };
+    const poprzedniMs = st.ostatniMs;
     st.ostatniMs = teraz();
     st.zapisow++;
-    const d = await zapiszRuch(okno, ruch, pakiet.op);
+    let d;
+    try { d = await zapiszRuch(okno, ruch, pakiet.op); } catch (e) {
+      // Sieć padła, zanim drzwi odpowiedziały: nic nie weszło, więc ta próba nie zjada odstępu dławika ani sufitu okna.
+      st.ostatniMs = poprzedniMs;
+      st.zapisow--;
+      return { ok: false, error: 'nie udało się połączyć: ' + String((e && e.message) || e).slice(0, 200) };
+    }
     if (!d || d.ok === false) return { ok: false, error: (d && d.blad) || 'nie udało się zapisać siedliska' };
     if (d.rzecz) {
       st.siedliskoId = d.rzecz;
@@ -202,13 +220,23 @@ export function utworzMostSiedliska({
     };
   }
 
+  // Los zapisu, który gospodarz odroczył: świat dostał wtedy "ok, odroczone" i bez tej wiadomości nie dowiedziałby się,
+  // że drzwi odmówiły (409 z uśpionej karty, 429 z budżetu, sufit okna) albo że sieć padła.
+  function powiedzOLosie(st, pakiet, w) {
+    const ok = !!(w && w.ok);
+    try {
+      st.wyslij({ type: 'state_saved', siedlisko: (ok && w.data && w.data.siedlisko) || pakiet.siedlisko || st.siedliskoId || null, akt_swiata: pakiet.akt_swiata ?? null, ok,
+        ...(ok ? { skutek: w.data.skutek, wersja: w.data.wersja ?? null } : { error: (w && w.error) || 'nie udało się zapisać siedliska' }) });
+    } catch { /* okno już zamknięte */ }
+  }
+
   async function zapiszStan(okno, m = {}, { maKlucz = true, wyslij } = {}) {
     const st = podlaczOkno(okno, wyslij);
     if (!okno.gosc || okno.gosc.umowa !== 'okno/3') return { ok: false, error: 'to okno mówi umową, która nie zapisuje siedliska; zgłoś gościa z "umowa":"okno/3"' };
     if (!maKlucz) return { ok: false, error: 'siedlisko zapisuje się dopiero wtedy, gdy ten, kto otworzył okno, wszedł kluczem' };
     if (m.stan === undefined && typeof m.plik !== 'string') return { ok: false, error: 'save_state wymaga pola stan (JSON do 64 KB) albo plik (id rzeczy plik/1)' };
-    if (m.stan !== undefined && JSON.stringify(m.stan).length > NAJWIEKSZE_ZDARZENIE_ZNAKI)
-      return { ok: false, error: `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_ZNAKI} znaków JSON; większy stan wgraj jako plik/1` };
+    if (m.stan !== undefined && bajtowJson(m.stan) > NAJWIEKSZE_ZDARZENIE_BAJTOW)
+      return { ok: false, error: `save_state: pole stan mieści najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW} bajtów JSON (64 KB); większy stan wgraj jako plik/1` };
     if (m.akt_swiata !== undefined && (!Number.isSafeInteger(m.akt_swiata) || m.akt_swiata < 0))
       return { ok: false, error: 'save_state: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)' };
     if (Number.isSafeInteger(st.aktSwiata) && Number.isSafeInteger(m.akt_swiata) && m.akt_swiata < st.aktSwiata)
@@ -255,7 +283,7 @@ export function utworzMostSiedliska({
         st.timer = null;
         const p = st.oczekuje;
         st.oczekuje = null;
-        if (p) wykonajZapisTrwaly(st, p).catch(() => {});
+        if (p) wykonajZapisTrwaly(st, p).then((w) => powiedzOLosie(st, p, w), (e) => powiedzOLosie(st, p, { ok: false, error: String((e && e.message) || e).slice(0, 200) }));
       }, zaIle);
     }
     return {
@@ -273,8 +301,8 @@ export function utworzMostSiedliska({
     const st = podlaczOkno(okno, wyslij);
     if (!okno.gosc || !okno.gosc.id) return { ok: false, error: 'to okno nie ma rzeczy gościa' };
     if (m.event === undefined) return { ok: false, error: 'emit_event wymaga pola event' };
-    const dl = JSON.stringify(m.event)?.length || 0;
-    if (dl > NAJWIEKSZE_ZDARZENIE_ZNAKI) return { ok: false, error: `emit_event: zdarzenie ma ${dl} znaków, a może mieć najwyżej ${NAJWIEKSZE_ZDARZENIE_ZNAKI}` };
+    const dl = bajtowJson(m.event);
+    if (dl > NAJWIEKSZE_ZDARZENIE_BAJTOW) return { ok: false, error: `emit_event: zdarzenie ma ${dl} bajtów JSON, a może mieć najwyżej ${NAJWIEKSZE_ZDARZENIE_BAJTOW}` };
     const siedliskoId = (typeof m.siedlisko === 'string' && m.siedlisko) || st.siedliskoId || null;
     if (siedliskoId && !st.siedliskoId) st.siedliskoId = siedliskoId;
     const klucz = kluczKanalu(okno.gosc.id, siedliskoId);
@@ -297,7 +325,9 @@ export function utworzMostSiedliska({
     if (st.oczekuje) {
       const p = st.oczekuje;
       st.oczekuje = null;
-      wynik = await wykonajZapisTrwaly(st, p).catch(() => null);
+      wynik = await wykonajZapisTrwaly(st, p).catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 200) }));
+      // Karta schowana, okno żyje dalej: świat ma wiedzieć, czy oczekujący stan wszedł. Przy zamykaniu okna nie ma komu mówić.
+      if (!odpinaj) powiedzOLosie(st, p, wynik);
     }
     if (odpinaj) {
       podlaczone.delete(idOkna);

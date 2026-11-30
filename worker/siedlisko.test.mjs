@@ -255,3 +255,140 @@ test('SD6. most siedliska: dławik budżetu zapisów (60s -> 120s -> 300s), naty
   const odczyt = await mostKarta2.czytajSiedlisko(oknoKarta2, {});
   assert.equal(odczyt.siedlisko.cechy.stan.miraX, 35);
 });
+
+// ---- Sprawdziany po niezależnym ataku drugiej linii (Fable, 1 XII 2026). Przyrządy ataku: wspólna pamięć,
+// narzedzia/druga-linia-100/atak-siedlisko-2a*.mjs (w procesie, przez drzwi i w prawdziwej przeglądarce). ----
+
+// Karty jednej przeglądarki: każda ma własny most, kanał niesie kopię danych do pozostałych kart.
+function kartyPrzegladarki() {
+  const kanaly = new Map();
+  return class {
+    constructor(nazwa) { this.nazwa = nazwa; this.onmessage = null; if (!kanaly.has(nazwa)) kanaly.set(nazwa, new Set()); kanaly.get(nazwa).add(this); }
+    postMessage(dane) { for (const ch of kanaly.get(this.nazwa) || []) if (ch !== this && typeof ch.onmessage === 'function') ch.onmessage({ data: structuredClone(dane) }); }
+    close() { kanaly.get(this.nazwa)?.delete(this); }
+  };
+}
+const GOSC_PROBNY = { id: 'gosc0000000000000000000001', nazwa: 'Anvil', umowa: 'okno/3' };
+
+test('SD7. dwie karty, w każdej okno o tym samym numerze (strona numeruje okna od okno-1 w każdej karcie): zdarzenie i stan dochodzą do bliźniaka, bez echa do nadawcy', async () => {
+  const Kanal = kartyPrzegladarki();
+  const zapisy = [];
+  const most = () => utworzMostSiedliska({ Kanal, zapiszRuch: async (okno, ruch) => { zapisy.push(ruch); return { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: zapisy.length }; }, czytajSpis: async () => ({ rzeczy: [] }) });
+  const karta1 = most(), karta2 = most();
+  const a = [], b = [], b2 = [];
+  const oknoA = { id: 'okno-1', gosc: GOSC_PROBNY }, oknoB = { id: 'okno-1', gosc: GOSC_PROBNY }, oknoB2 = { id: 'okno-2', gosc: GOSC_PROBNY };
+  karta1.podlaczOkno(oknoA, (w) => a.push(w));
+  karta2.podlaczOkno(oknoB, (w) => b.push(w));
+  karta2.podlaczOkno(oknoB2, (w) => b2.push(w));
+
+  karta1.nadajZdarzenie(oknoA, { event: { bryla: 7 } });
+  assert.equal(a.length, 0, 'nadawca nie dostaje echa');
+  assert.deepEqual(b.map((w) => w.type), ['world_event'], 'bliźniak z tym samym numerem okna w drugiej karcie dostaje zdarzenie');
+  assert.deepEqual(b2.map((w) => w.type), ['world_event'], 'drugie okno tego świata w drugiej karcie też, dokładnie raz');
+
+  await karta1.zapiszStan(oknoA, { stan: { wieza: 40 }, akt_swiata: 1 });
+  assert.equal(b.filter((w) => w.type === 'load_state').length, 1);
+  assert.equal(b.find((w) => w.type === 'load_state').stan.wieza, 40);
+  assert.equal(a.length, 0);
+
+  // w drugą stronę: nadaje pierwsze okno karty 2
+  karta2.nadajZdarzenie(oknoB, { event: { bryla: 8 } });
+  assert.deepEqual(a.map((w) => w.type), ['world_event'], 'karta 1 słyszy kartę 2');
+  assert.equal(b2.filter((w) => w.type === 'world_event').length, 2, 'okno obok nadawcy na tej samej stronie dostaje zdarzenie z pamięci karty');
+  assert.equal(b.filter((w) => w.type === 'world_event').length, 1, 'nadawca w karcie 2 nie dostaje echa');
+});
+
+test('SD8. zapis odroczony przez dławik kończy się wiadomością state_saved: świat dowiaduje się, że drzwi odmówiły albo że stan wszedł', async () => {
+  let zegar = 1_000_000, nrT = 0, proba = 0;
+  const timery = new Map();
+  const most = utworzMostSiedliska({
+    teraz: () => zegar,
+    ustawTimer: (fn, ms) => { const id = ++nrT; timery.set(id, { fn, kiedy: zegar + ms }); return id; },
+    czyscTimer: (id) => timery.delete(id),
+    Kanal: null,
+    zapiszRuch: async () => (++proba === 2 ? { ok: false, status: 409, blad: 'siedlisko ma już nowszy stan' } : { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: proba }),
+    czytajSpis: async () => ({ rzeczy: [] }),
+  });
+  const uplyw = async (ms) => { zegar += ms; for (const [id, t] of [...timery]) if (t.kiedy <= zegar) { timery.delete(id); t.fn(); } await new Promise((r) => setImmediate(r)); };
+  const doOkna = [];
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, (w) => doOkna.push(w));
+
+  assert.equal((await most.zapiszStan(okno, { stan: { krok: 1 }, akt_swiata: 1 })).data.odroczone, false);
+  await uplyw(5000);
+  assert.equal((await most.zapiszStan(okno, { stan: { krok: 2 }, akt_swiata: 2 })).data.odroczone, true);
+  assert.equal(doOkna.length, 0, 'dopóki zapis czeka, okno nie dostaje nic');
+
+  // dławik puszcza zapis, drzwi odmawiają: okno to słyszy
+  await uplyw(60000);
+  assert.equal(doOkna.length, 1);
+  assert.deepEqual({ type: doOkna[0].type, ok: doOkna[0].ok, akt_swiata: doOkna[0].akt_swiata }, { type: 'state_saved', ok: false, akt_swiata: 2 });
+  assert.match(doOkna[0].error, /nowszy stan/);
+
+  // następny odroczony zapis wchodzi i świat też to słyszy
+  await uplyw(5000);
+  assert.equal((await most.zapiszStan(okno, { stan: { krok: 3 }, akt_swiata: 3 })).data.odroczone, true);
+  await uplyw(60000);
+  assert.equal(doOkna.length, 2);
+  assert.deepEqual({ type: doOkna[1].type, ok: doOkna[1].ok, skutek: doOkna[1].skutek, akt_swiata: doOkna[1].akt_swiata }, { type: 'state_saved', ok: true, skutek: 'polozone', akt_swiata: 3 });
+
+  // schowanie karty (spluczWszystkie) też mówi oknu, co się stało z oczekującym stanem
+  await uplyw(5000);
+  assert.equal((await most.zapiszStan(okno, { stan: { krok: 4 }, akt_swiata: 4 })).data.odroczone, true);
+  await most.spluczWszystkie();
+  assert.equal(doOkna.length, 3);
+  assert.deepEqual({ type: doOkna[2].type, ok: doOkna[2].ok, akt_swiata: doOkna[2].akt_swiata }, { type: 'state_saved', ok: true, akt_swiata: 4 });
+});
+
+test('SD9. sieć pada przy zapisie: odpowiedź {ok: false} zamiast wyjątku, a nieudana próba nie zjada odstępu dławika', async () => {
+  let zegar = 1_000_000, pada = true;
+  const zapisy = [];
+  const most = utworzMostSiedliska({
+    teraz: () => zegar, ustawTimer: () => 1, czyscTimer: () => {}, Kanal: null,
+    zapiszRuch: async (okno, ruch) => { if (pada) throw new TypeError('Failed to fetch'); zapisy.push(ruch); return { ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: 1 }; },
+    czytajSpis: async () => ({ rzeczy: [] }),
+  });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  const w1 = await most.zapiszStan(okno, { stan: { krok: 1 }, akt_swiata: 1 });
+  assert.equal(w1.ok, false);
+  assert.match(w1.error, /nie udało się połączyć/);
+  pada = false;
+  zegar += 1000;
+  const w2 = await most.zapiszStan(okno, { stan: { krok: 1 }, akt_swiata: 1 });
+  assert.equal(w2.ok, true);
+  assert.equal(w2.data.odroczone, false, 'sekundę po nieudanej próbie zapis idzie od razu, nie czeka 60 s');
+  assert.equal(zapisy.length, 1);
+});
+
+test('SD10. siedlisko z licznikiem akt_swiata nie przyjmuje zwykłego zapisu bez licznika: stary stan nie zdejmie strażnika', async () => {
+  const { s, ok, R, gosc } = await swiat();
+  const z = ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Mira', gosc, stan: { krok: 25 }, akt_swiata: 25 } }));
+  const bez = await R('jozz', { co: 'poloz', rzecz: z.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Mira', gosc, stan: { krok: 12 } } });
+  assert.equal(bez.status, 409);
+  assert.match(bez.blad, /bez akt_swiata/);
+  assert.equal(s.rzecz(z.rzecz).cechy.stan.krok, 25);
+  assert.equal(s.rzecz(z.rzecz).cechy.akt_swiata, 25);
+  // po odbitym zapisie mniejszy licznik dalej nie wchodzi
+  assert.equal((await R('jozz', { co: 'poloz', rzecz: z.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Mira', gosc, stan: { krok: 3 }, akt_swiata: 3 } })).status, 409);
+  // siedlisko, które nigdy nie miało licznika, dalej zapisuje się bez niego
+  const bezLicznika = ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Bez licznika', gosc, stan: { a: 1 } } }));
+  ok(await R('jozz', { co: 'poloz', rzecz: bezLicznika.rzecz, wersja: bezLicznika.wersja, rodzaj: 'siedlisko/1', cechy: { nazwa: 'Bez licznika', gosc, stan: { a: 2 } } }));
+  assert.equal(s.rzecz(bezLicznika.rzecz).cechy.stan.a, 2);
+});
+
+test('SD11. granica stanu i zdarzenia liczy bajty JSON, nie znaki: 65 000 znaków spoza alfabetu łacińskiego (195 KB) nie wchodzi jako 64 KB', async () => {
+  const { ok, R, gosc } = await swiat();
+  const odrz = await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Znaki', gosc, stan: { t: '漢'.repeat(65000) } } });
+  assert.equal(odrz.status, 422);
+  assert.match(odrz.blad, /bajtów JSON/);
+  ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Łacina', gosc, stan: { t: 'x'.repeat(65000) } } }));
+  ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Polskie znaki', gosc, stan: { t: 'ż'.repeat(30000) } } }));
+  // most odbija to samo po swojej stronie, zanim zapyta drzwi
+  const most = utworzMostSiedliska({ Kanal: null, zapiszRuch: async () => { throw new Error('drzwi nie powinny być pytane'); }, czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: { id: gosc, umowa: 'okno/3' } };
+  const w = await most.zapiszStan(okno, { stan: { t: '漢'.repeat(65000) } });
+  assert.equal(w.ok, false);
+  assert.match(w.error, /bajtów JSON/);
+  assert.equal(most.nadajZdarzenie(okno, { event: { t: '漢'.repeat(65000) } }).ok, false);
+  assert.equal(most.nadajZdarzenie(okno, { event: { t: 'x'.repeat(65000) } }).ok, true);
+});
