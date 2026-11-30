@@ -142,6 +142,11 @@ export function zamontujOkna(kontener, opcje = {}) {
     Object.assign(s.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px', right: 'auto', bottom: 'auto' });
     s.classList.add('okno-swobodne');
   };
+  // Miejsce, w którym okno położyła ręka albo pamięć, niesie samo okno (data-miejsce), a nie tylko pamięć pod kluczem.
+  // Dwa okna z tym samym adresem dzielą jeden klucz pamięci, a dociskanie przy zmianie ekranu ma brać miejsce tego okna,
+  // nie sąsiada (druga runda ataku pomocnika na 106: nieruszane okno wskakiwało na miejsce ruszanego bliźniaka).
+  const mojeMiejsce = (s, wpis) => { s.dataset.miejsce = JSON.stringify(wpis); };
+  const czytajMojeMiejsce = (s) => { try { return s.dataset.miejsce ? JSON.parse(s.dataset.miejsce) : null; } catch { return null; } };
   const zwolnij = (s) => {
     // kolejność okien (z-index) zostaje: na telefonie aktywne okno ma dalej być na wierzchu (atak Neona na 105, A6b)
     for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom']) s.style.removeProperty(p);
@@ -175,10 +180,12 @@ export function zamontujOkna(kontener, opcje = {}) {
     if (!s.dataset.wParze) return;
     delete s.dataset.wParze;
     const zapamietane = pamiec.czytaj(kluczOkna(s)) || pamiec.czytaj(adresOkna(s));
-    if (zapamietane && SZEROKI.matches) ustaw(s, wGranicachEkranu(zapamietane));
+    if (zapamietane && SZEROKI.matches) { ustaw(s, wGranicachEkranu(zapamietane)); mojeMiejsce(s, zapamietane); }
   };
   const zapamietaj = (s, co) => {
-    pamiec.zapisz(kluczOkna(s), zPrzed(prostokat(s), s));
+    const wpis = zPrzed(prostokat(s), s);
+    pamiec.zapisz(kluczOkna(s), wpis);
+    mojeMiejsce(s, wpis);
     powiedz(s, co);
   };
 
@@ -309,6 +316,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     const zapamietane = pamiec.czytaj(kluczOkna(s));
     if (zapamietane) {
       ustaw(s, wGranicachEkranu(zapamietane));
+      mojeMiejsce(s, zapamietane);
       if (zapamietane.przed) s.dataset.przedPelnym = JSON.stringify(zapamietane.przed);
       return;
     }
@@ -450,16 +458,17 @@ export function zamontujOkna(kontener, opcje = {}) {
       }
       return;
     }
-    // Dociskanie do obszaru nie niszczy miejsca, w którym okno położyła ręka: okno z pamięcią układa się za każdym razem
-    // z pamięci, więc gdy obszar znów jest większy (pasek wraca do jednego rzędu, okno przeglądarki znów jest szerokie),
-    // okno wraca tam, gdzie leżało, i do swojego rozmiaru. Atak pomocnika na 106: po 1440 → 1024 → 1440 okno zostawało
-    // zepchnięte o wysokość paska, a po 700 px także zwężone, choć pamięć miała stare położenie. W trakcie gestu ręki
-    // liczy się to, co ręka właśnie robi, więc wtedy dociskamy bieżący prostokąt, jak dotąd.
+    // Dociskanie do obszaru nie niszczy miejsca, w którym okno położyła ręka: okno, które ma swoje miejsce (z ręki albo
+    // z pamięci, data-miejsce), układa się za każdym razem z niego, więc gdy obszar znów jest większy (pasek wraca do
+    // jednego rzędu, okno przeglądarki znów jest szerokie), okno wraca tam, gdzie leżało, i do swojego rozmiaru. Atak
+    // pomocnika na 106: po 1440 → 1024 → 1440 okno zostawało zepchnięte o wysokość paska, a po 700 px także zwężone,
+    // choć pamięć miała stare położenie. Okno bez swojego miejsca (ułożone kaskadą) dociskamy jak dotąd z bieżącego
+    // prostokąta, tak samo każde okno w trakcie gestu ręki, bo wtedy liczy się to, co ręka właśnie robi.
     if (szeroko) {
       const wGescie = document.body.classList.contains('okna-ruch');
       for (const s of okna()) {
         if (!s.classList.contains('okno-swobodne')) continue;
-        const zapamietane = wGescie ? null : pamiec.czytaj(kluczOkna(s));
+        const zapamietane = wGescie ? null : czytajMojeMiejsce(s);
         ustaw(s, wGranicachEkranu(zapamietane || prostokat(s)));
       }
     }
@@ -490,7 +499,9 @@ export function zamontujOkna(kontener, opcje = {}) {
         const p = g.przed;
         if (p && [p.x, p.y, p.w, p.h].every(Number.isFinite)) s.dataset.przedPelnym = JSON.stringify({ x: p.x, y: p.y, w: p.w, h: p.h });
         else delete s.dataset.przedPelnym;
-        pamiec.zapisz(kluczOkna(s), zPrzed(prostokat(s), s));
+        const wpis = zPrzed(prostokat(s), s);
+        pamiec.zapisz(kluczOkna(s), wpis);
+        mojeMiejsce(s, wpis);
       }
     },
     naWierzch: (x) => { const s = okno(x); if (s) naWierzch(s); },
