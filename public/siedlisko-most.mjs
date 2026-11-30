@@ -35,6 +35,9 @@ const jakoJson = (v) => { try { const s = JSON.stringify(v); return s === undefi
 const losowyId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function' ? globalThis.crypto.randomUUID() : 's' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const ODSTEPY_ZAPISU_MS = [60000, 120000, 300000];
 export const MAX_ZAPISOW_SIEDLISKA_OKNA = 120;
+// Jak długo następny zapis okna czeka na poprzedni, który jeszcze nie wrócił z drzwi. Potem rusza mimo wszystko:
+// zapis, który nigdy nie wraca, nie może zablokować okna na zawsze (druga runda ataku pomocnika, R1).
+export const NAJDLUZEJ_ZA_ZAPISEM_MS = 15000;
 
 export function utworzMostSiedliska({
   zapiszRuch,
@@ -47,6 +50,7 @@ export function utworzMostSiedliska({
   odstepyMs = ODSTEPY_ZAPISU_MS,
   maxZapisowOkna = MAX_ZAPISOW_SIEDLISKA_OKNA,
   idStrony = losowyId(),
+  najdluzejZaZapisemMs = NAJDLUZEJ_ZA_ZAPISEM_MS,
 } = {}) {
   // Podłączone okna na tej stronie: idOkna -> { okno, wyslij, zapisow, ostatniMs, oczekuje, timer, siedliskoId, wersjaSiedliska }
   const podlaczone = new Map();
@@ -173,8 +177,14 @@ export function utworzMostSiedliska({
   // Zapisy jednego okna idą po kolei: następny czeka, aż poprzedni wróci z drzwi i zostawi nową wersję. Inaczej zapis
   // z timera i spłukanie przy schowaniu karty szły z tą samą wersją, a nowszy stan dostawał 409.
   // Gdy nic nie jest w drodze, zapis rusza od razu, w tej samej chwili (przy chowaniu i zamykaniu karty to się liczy).
+  const najwyzej = (obietnica, ms) => new Promise((gotowe) => {
+    let id = null, po = false;
+    const koniec = () => { if (po) return; po = true; if (id !== null) czyscTimer(id); gotowe(); };
+    obietnica.then(koniec, koniec);
+    id = ustawTimer(koniec, ms);
+  });
   function wykonajZapisTrwaly(st, pakiet) {
-    const moj = st.wDrodze ? st.wDrodze.then(() => zapisTrwaly(st, pakiet)) : zapisTrwaly(st, pakiet);
+    const moj = st.wDrodze ? najwyzej(st.wDrodze, najdluzejZaZapisemMs).then(() => zapisTrwaly(st, pakiet)) : zapisTrwaly(st, pakiet);
     const znacznik = moj.then(() => {}, () => {}).then(() => { if (st.wDrodze === znacznik) st.wDrodze = null; });
     st.wDrodze = znacznik;
     return moj;
@@ -213,6 +223,10 @@ export function utworzMostSiedliska({
       return { ok: false, error: 'nie udało się połączyć: ' + String((e && e.message) || e).slice(0, 200) };
     }
     if (!d || d.ok === false) return { ok: false, error: (d && d.blad) || 'nie udało się zapisać siedliska' };
+    // Udany zapis nowszego stanu unieważnia starszy, który wrócił do kolejki po nieudanym zapisie pilnym: inaczej timer
+    // zapisałby go PO nowszym (druga runda ataku pomocnika, R2).
+    st.ostatniUdanyNr = Math.max(st.ostatniUdanyNr || 0, pakiet.nr || 0);
+    if (st.oczekuje && (st.oczekuje.nr || 0) < (pakiet.nr || 0)) { st.oczekuje = null; if (st.timer !== null) { czyscTimer(st.timer); st.timer = null; } }
     if (d.rzecz) {
       st.siedliskoId = d.rzecz;
       if (Number.isInteger(d.wersja)) st.wersjaSiedliska = d.wersja;
@@ -277,6 +291,7 @@ export function utworzMostSiedliska({
       return { ok: false, error: `siedlisko w tym oknie ma już nowszy akt_swiata (${st.aktSwiata} > ${m.akt_swiata})` };
 
     const pakiet = {
+      nr: (st.nrPakietu = (st.nrPakietu || 0) + 1),
       siedlisko: typeof m.siedlisko === 'string' ? m.siedlisko : st.siedliskoId,
       nazwa: m.nazwa,
       stan: jStan ? jStan.wartosc : undefined,
@@ -297,7 +312,7 @@ export function utworzMostSiedliska({
       st.oczekuje = null;
       const w = await wykonajZapisTrwaly(st, pakiet);
       // Nowszy zapis nie wszedł: stan, który czekał na dławik, wraca do kolejki, a jego los przyjdzie w state_saved.
-      if (!w.ok && zastapiony && st.oczekuje === null) { st.oczekuje = zastapiony; uzbrojTimer(st); }
+      if (!w.ok && zastapiony && st.oczekuje === null && (zastapiony.nr || 0) > (st.ostatniUdanyNr || 0)) { st.oczekuje = zastapiony; uzbrojTimer(st); }
       return w;
     }
 

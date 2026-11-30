@@ -432,8 +432,12 @@ test('SD12. siedlisko należy do jednego świata: obcy świat nie pisze do okna 
   const goscB = ok(await R('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Świat B', opis: 'Drugi świat.', kod: kodB, umowa: 'okno/3' } })).rzecz;
   const sa = ok(await R('agent-a', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A' }, akt_swiata: 5 }, obszar: nowe }, { gosc }));
   const przejecie = await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Przejęte', gosc: goscB, stan: { wieza: 'B' }, akt_swiata: 6 } }, { gosc: goscB });
-  assert.equal(przejecie.status, 422);
-  assert.match(przejecie.blad, /gosc siedliska się nie zmienia/);
+  assert.equal(przejecie.status, 403);
+  assert.match(przejecie.blad, /tylko własne siedlisko/);
+  // cecha gosc siedliska nie zmienia się też ręką właściciela ani agenta z kluczem (bez okna)
+  const zmianaSwiata = await R('jozz', { co: 'poloz', rzecz: sa.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc: goscB, stan: { wieza: 'A' }, akt_swiata: 7 } });
+  assert.equal(zmianaSwiata.status, 422);
+  assert.match(zmianaSwiata.blad, /gosc siedliska się nie zmienia/);
   const podszycie = await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: 'dowolna', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Podszyte', gosc, stan: { wieza: 'B' }, akt_swiata: 6 } }, { gosc: goscB });
   assert.equal(podszycie.status, 403);
   assert.match(podszycie.blad, /tylko własne siedlisko/);
@@ -534,4 +538,68 @@ test('SD17. stan i zdarzenie idą dalej jako JSON: Map albo bufor nie przenoszą
   await k1.zapiszStan(oknoA, { stan: { mapa: duze, n: 2 }, akt_swiata: 1 });
   assert.deepEqual(zapisy[0].cechy.stan, { mapa: {}, n: 2 }, 'do bazy idzie to samo');
   assert.deepEqual(b.find((w) => w.type === 'load_state').stan, { mapa: {}, n: 2 });
+});
+
+// ---- Sprawdziany po drugiej rundzie ataku pomocnika (R1, R2, R3; jego skrypt: r2-poprawki.mjs). ----
+
+test('SD18. zapis, który nie wraca z drzwi, nie blokuje okna na zawsze: następny rusza najpóźniej po 15 s', async () => {
+  const z = zegarProby(), wyslane = [];
+  let nr = 0;
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: (okno, ruch) => { wyslane.push(ruch.cechy.akt_swiata); return ++nr === 1 ? new Promise(() => {}) : Promise.resolve({ ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: nr }); },
+    czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, () => {});
+  most.zapiszStan(okno, { stan: { k: 1 }, akt_swiata: 1 });
+  await new Promise((r) => setImmediate(r));
+  const drugi = most.zapiszStan(okno, { stan: { k: 2 }, akt_swiata: 2, pilne: true });
+  await z.uplyw(14000);
+  assert.deepEqual(wyslane, [1], 'przez 14 s drugi zapis czeka na pierwszy');
+  await z.uplyw(2000);
+  assert.equal((await drugi).ok, true);
+  assert.deepEqual(wyslane, [1, 2]);
+});
+
+test('SD19. stan, który wrócił do kolejki po nieudanym zapisie pilnym, nie nadpisuje nowszego zapisu, który potem wszedł', async () => {
+  const z = zegarProby(), weszly = [], doOkna = [];
+  let puscP1 = null;
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: (okno, ruch) => {
+      const s = ruch.cechy.stan.s;
+      if (s === 'P1') return new Promise((r) => { puscP1 = () => r({ ok: false, status: 503, blad: 'drzwi chwilowo odmówiły' }); });
+      weszly.push(s);
+      return Promise.resolve({ ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: weszly.length });
+    },
+    czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, (w) => doOkna.push(w));
+  await most.zapiszStan(okno, { stan: { s: 'S0' } });
+  await z.uplyw(5000);
+  assert.equal((await most.zapiszStan(okno, { stan: { s: 'Z' } })).data.odroczone, true);
+  const p1 = most.zapiszStan(okno, { stan: { s: 'P1' }, pilne: true });
+  await new Promise((r) => setImmediate(r));
+  const p2 = most.zapiszStan(okno, { stan: { s: 'P2' }, pilne: true });
+  await new Promise((r) => setImmediate(r));
+  puscP1();
+  assert.equal((await p1).ok, false);
+  assert.equal((await p2).ok, true);
+  await z.uplyw(600000);
+  assert.deepEqual(weszly, ['S0', 'P2'], 'starszy stan Z nie wchodzi po nowszym P2');
+  assert.deepEqual(doOkna.filter((w) => w.type === 'state_saved'), []);
+});
+
+test('SD20. okno świata nie rusza cudzego siedliska żadnym ruchem: odłożenie, cofnięcie i przywrócenie dostają 403', async () => {
+  const { s, ok, R, gosc, nowe } = await swiat();
+  const kodB = ok(await s.kod('jozz', '<!doctype html><title>B</title><script>console.log(3)</script>', { op: op() })).zapis;
+  const goscB = ok(await R('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Świat B', opis: 'Drugi świat.', kod: kodB, umowa: 'okno/3' } })).rzecz;
+  const sa = ok(await R('agent-a', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A' }, akt_swiata: 5 }, obszar: nowe }, { gosc }));
+  for (const co of ['odloz', 'cofnij', 'przywroc', 'kopiuj']) {
+    const w = await R('agent-a', { co, rzecz: sa.rzecz, wersja: sa.wersja }, { gosc: goscB });
+    assert.equal(w.status, 403, co);
+    assert.match(w.blad, /tylko własne siedlisko/, co);
+  }
+  assert.ok(!s.rzecz(sa.rzecz).odlozone);
+  assert.deepEqual(s.rzecz(sa.rzecz).cechy.stan, { wieza: 'A' });
+  // własne siedlisko okno dalej zapisuje
+  ok(await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: sa.wersja, rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A2' }, akt_swiata: 6 } }, { gosc }));
 });

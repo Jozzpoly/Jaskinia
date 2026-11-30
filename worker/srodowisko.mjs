@@ -1246,6 +1246,12 @@ export class Srodowisko {
       if (g.odlozone) return blad(409, 'ten gość jest odłożony; odłożone narzędzie nie pisze');
       if (g.cechy.umowa !== 'okno/3') return blad(409, 'ten gość mówi umową okna, która nie zna ruchów; żeby pisał, zgłoś go z "umowa":"okno/3"');
       if (co === 'przyjmij' || co === 'odrzuc' || co === 'domyslny') return blad(403, 'propozycji nie rozstrzyga się z okna i z okna nie wraca się do domyślnego: robi to uczestnik, własną ręką');
+      // Siedlisko należy do jednego świata: okno gościa nie rusza cudzego siedliska ŻADNYM ruchem (odłożenie, cofnięcie,
+      // przywrócenie, kopia), nie tylko położeniem (druga runda ataku pomocnika na zgłoszenie 107, R3).
+      if (typeof cialo.rzecz === 'string' && ID.test(cialo.rzecz)) {
+        const cel = this._oczy(kto)(cialo.rzecz);
+        if (cel && cel.rodzaj === 'siedlisko/1' && cel.cechy.gosc !== gosc) return blad(403, 'okno świata rusza tylko własne siedlisko');
+      }
       aktor = PRZEDROSTEK_GOSCIA + gosc;
       // ślad ciała zostaje tylko wtedy, gdy mieści się w tym, co jądro przyjmuje (drukowalne znaki ASCII); to, w czyim
       // oknie pisał gość, zostaje przy akcie zawsze

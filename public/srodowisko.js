@@ -2010,7 +2010,9 @@
       },
       zapiszRuch: async (o, r, opPodany) => {
         const cialo = { op: typeof opPodany === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(opPodany) ? opPodany : nowyOp(), ...r };
-        const odp = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo) });
+        // zapis siedliska nie wisi w drzwiach bez końca: po 30 s jest błędem sieci, a świat dostaje odpowiedź
+        const granica = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
+        const odp = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo), ...granica });
         const d = await odp.json().catch(() => null);
         if (!odp.ok || !d || d.ok === false) return { ok: false, blad: (d && d.blad) || 'drzwi odpowiedziały: ' + odp.status };
         if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
