@@ -878,6 +878,9 @@ export class Srodowisko {
   // własne widzi, zamyka zasięg decyzją właściciela: lista z wyższego obszaru nie sięga przez niego. Obszar główny nie
   // jest szczytem, z którego lista by spływała (nie może jej mieć, zob. _sprawdzTresc). Brak listy to null.
   // Prawo liczy się z imienia piszącego, więc lista nic nie daje temu, kto pisze cudzą ręką (przez).
+  // Lista odłożonego obszaru jest zawieszona: pole, które właściciel odłożył, nie daje dalej prawa z listy (niezależny
+  // atak Argona, 30 XI 2026). Odłożony obszar bez własnej listy nie urywa drogi w górę: w żywym polu gospodarz prowadzi
+  // także to, co sam odłożył, i może to przywrócić.
   _gospodarzeW(obszar) {
     const glowny = this.r.meta('obszar_glowny');
     let id = obszar ?? null, kroki = 0;
@@ -885,7 +888,7 @@ export class Srodowisko {
       if (kroki++ >= 64 || id === glowny) return null;
       const o = this.rzecz(id);
       if (!o || o.rodzaj !== 'obszar/1') return null;
-      if (Array.isArray(o.cechy.gospodarze)) return o.cechy.gospodarze;
+      if (Array.isArray(o.cechy.gospodarze)) return o.odlozone ? null : o.cechy.gospodarze;
       if (USTAWIENIA.ile_wolno.includes(o.cechy.ile_wolno) || USTAWIENIA.widzi.includes(o.cechy.widzi)) return null;
       id = o.obszar ?? null;
     }
@@ -1013,9 +1016,12 @@ export class Srodowisko {
     // także prawu, które obszar daje swojemu wnętrzu. Inaczej ten, kto prowadzi w strefie, zmieniałby ze skutkiem obszar
     // wydzielony przez właściciela (ile_wolno: nic, pusta lista gospodarzy), zamiast go tylko zobaczyć. Obszar główny
     // jest rzeczą bez własnego wnętrza w tym sensie: tam nic się nie zmienia.
-    if (stara && stara.rodzaj === 'obszar/1' && stara.id !== this.r.meta('obszar_glowny')) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.id });
+    // Lista, którą niesie sam obszar, daje prawo do rzeczy w jego wnętrzu, nie do niego samego: wobec obszaru z własną
+    // listą liczy się tu prawo jego wnętrza bez imienia piszącego. Inaczej gospodarz przemianowałby, odłożył i przywrócił
+    // powierzone mu pole wszędzie tam, gdzie obszar nad nim daje mu skutek (niezależny atak Argona, 30 XI 2026).
+    if (stara && stara.rodzaj === 'obszar/1' && stara.id !== this.r.meta('obszar_glowny')) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.id, bezImienia: Array.isArray(stara.cechy.gospodarze) });
     for (const m of miejsca) {
-      const p = this._prawoWObszarze(m.rodzaj, m.obszar, kto);
+      const p = this._prawoWObszarze(m.rodzaj, m.obszar, m.bezImienia ? null : kto);
       if (p.tryb === 'odmowa') return p; // tam, gdzie agentom nie wolno nic, nie ma też propozycji
       if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = p;
     }

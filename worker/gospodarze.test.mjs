@@ -320,3 +320,73 @@ test('G15. samoopis mówi gospodarzowi, gdzie prowadzi; inni tego zdania nie dos
   assert.doesNotMatch(tekst('agent-b'), /jako gospodarz/);
   assert.ok(pole);
 });
+
+// G16-G19: niezależny atak Argona z rodziny Gemini na zgłoszenie 104 (30 XI 2026): znaleziska D1-D3 i mutacje MA1, MA2.
+test('G16. pole z własną listą jako rzecz: gospodarz nie zmienia go prawem z tej listy, także gdy obszar nad nim daje mu skutek', async () => {
+  const { s, ok, R, obszar, projekt, zmien, nowe } = await swiat();
+  // pole zamknięte (nic) z listą leży tam, gdzie agenci prowadzą: obszar nad nim daje skutek każdemu agentowi
+  const pole = await obszar('jozz', { nazwa: 'Pole', ile_wolno: 'nic', gospodarze: ['agent-a'] }, { obszar: nowe });
+  const nazwa = await zmien('agent-a', pole, { nazwa: 'Przemianowane' });
+  assert.equal(nazwa.status, 403, JSON.stringify(nazwa));
+  assert.equal(s.rzecz(pole).cechy.nazwa, 'Pole');
+  const o = s.rzecz(pole);
+  const odloz = await R('agent-a', { co: 'odloz', rzecz: pole, wersja: o.wersja });
+  assert.equal(odloz.status, 403, JSON.stringify(odloz));
+  // właściciel odkłada pole (puste: obszaru z rzeczami odłożyć się nie da): gospodarz nie przywraca go sam
+  ok(await R('jozz', { co: 'odloz', rzecz: pole, wersja: o.wersja }));
+  const przywroc = await R('agent-a', { co: 'przywroc', rzecz: pole, wersja: s.rzecz(pole).wersja });
+  assert.equal(przywroc.status, 403, JSON.stringify(przywroc));
+  assert.ok(s.rzecz(pole).odlozone);
+  // po przywróceniu przez właściciela gospodarz dalej prowadzi w środku
+  ok(await R('jozz', { co: 'przywroc', rzecz: pole, wersja: s.rzecz(pole).wersja }));
+  assert.equal((await projekt('agent-a', pole)).skutek, 'polozone');
+  // podpole z własną listą wewnątrz pola, w którym ten sam agent też jest gospodarzem
+  const strefa = await obszar('jozz', { nazwa: 'Strefa', gospodarze: ['agent-a', 'agent-b'] });
+  const pod = await obszar('jozz', { nazwa: 'Podpole', gospodarze: ['agent-a'] }, { obszar: strefa });
+  const wPodpolu = await zmien('agent-a', pod, { nazwa: 'Przemianowane podpole' });
+  assert.equal(wPodpolu.skutek, 'propozycja', JSON.stringify(wPodpolu));
+  assert.equal(s.rzecz(pod).cechy.nazwa, 'Podpole');
+});
+
+test('G17. lista odłożonego pola jest zawieszona; zwykły pod-obszar w żywym polu gospodarz odkłada i przywraca sam', async () => {
+  const { s, ok, R, obszar, projekt } = await swiat();
+  const pole = await obszar('jozz', { nazwa: 'Pole', gospodarze: ['agent-a'] });
+  assert.deepEqual(s._gospodarzeW(pole), ['agent-a']);
+  ok(await R('jozz', { co: 'odloz', rzecz: pole, wersja: s.rzecz(pole).wersja }));
+  assert.equal(s._gospodarzeW(pole), null);
+  assert.deepEqual(s._ktoZmieniaSam('projekt/1', pole), []);
+  assert.notEqual((await projekt('agent-a', pole)).skutek, 'polozone'); // do odłożonego obszaru nie kładzie nikt
+  // żywe pole, zwykły pod-obszar (bez listy i bez własnych ustawień): gospodarz prowadzi go jak każdą rzecz w polu,
+  // także wtedy, gdy pod-obszar jest odłożony (odłożony obszar bez listy nie urywa drogi do listy pola)
+  const zywe = await obszar('jozz', { nazwa: 'Żywe', gospodarze: ['agent-a'] });
+  const pod = ok(await R('agent-a', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Zwykły' }, obszar: zywe }));
+  assert.equal(pod.skutek, 'polozone', JSON.stringify(pod));
+  const odloz = await R('agent-a', { co: 'odloz', rzecz: pod.rzecz, wersja: s.rzecz(pod.rzecz).wersja });
+  assert.equal(odloz.skutek, 'odlozone', JSON.stringify(odloz));
+  const przywroc = await R('agent-a', { co: 'przywroc', rzecz: pod.rzecz, wersja: s.rzecz(pod.rzecz).wersja });
+  assert.equal(przywroc.skutek, 'przywrocone', JSON.stringify(przywroc));
+});
+
+test('G18. zestaw gospodarza włączony w jego własnym polu daje się kuć na żywo', async () => {
+  const { s, R, obszar } = await swiat();
+  const pole = await obszar('jozz', { nazwa: 'Pole', gospodarze: ['agent-a'] });
+  const zs = (await R('agent-a', { co: 'poloz', rodzaj: 'zestaw/1', cechy: { nazwa: 'MotywPola', po_co: 'motyw', wartosci: { 'wyglad.paleta.jasna.tlo': '#101010' } }, obszar: pole })).rzecz;
+  const wlacz = await R('agent-a', { co: 'poloz', rodzaj: 'wartosc/1', cechy: { pokretlo: POKRETLO_ZESTAWOW, wartosc: [zs], zasieg: pole } });
+  assert.equal(wlacz.skutek, 'polozone', JSON.stringify(wlacz));
+  const z0 = s.rzecz(zs);
+  const kuj = await R('agent-a', { co: 'poloz', rzecz: zs, wersja: z0.wersja, rodzaj: 'zestaw/1', cechy: { ...z0.cechy, wartosci: { 'wyglad.paleta.jasna.tlo': '#202020' } }, obszar: pole });
+  assert.equal(kuj.skutek, 'polozone', JSON.stringify(kuj));
+});
+
+test('G19. gospodarz przenosi między swoimi polami rzecz razem z tym, co z natury leży z nią', async () => {
+  const { s, ok, R, obszar, projekt } = await swiat();
+  const pole1 = await obszar('jozz', { nazwa: 'Pole 1', gospodarze: ['agent-a'] });
+  const pole2 = await obszar('jozz', { nazwa: 'Pole 2', gospodarze: ['agent-a'] });
+  ok(await R('jozz', { co: 'poloz', rodzaj: 'ksztalt/1', cechy: { dla: 'przypis/1', opis: 'Przypis leżący z projektem (nie układ).', lezy_z: 'projekt', cechy: { projekt: { typ: 'rzecz', rodzaj: 'projekt/1', wymagana: true }, tekst: 'tekst' } } }));
+  const pr = ok(await projekt('agent-a', pole1, 'Z przypisem')).rzecz;
+  const przyp = ok(await R('agent-a', { co: 'poloz', rodzaj: 'przypis/1', cechy: { projekt: pr, tekst: 'Notatka' } })).rzecz;
+  const p0 = s.rzecz(pr);
+  const przenies = await R('agent-a', { co: 'poloz', rzecz: pr, wersja: p0.wersja, rodzaj: 'projekt/1', cechy: p0.cechy, obszar: pole2 });
+  assert.equal(przenies.skutek, 'polozone', JSON.stringify(przenies));
+  assert.equal(s.rzecz(przyp).obszar, pole2);
+});
