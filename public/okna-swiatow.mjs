@@ -143,7 +143,8 @@ export function zamontujOkna(kontener, opcje = {}) {
     s.classList.add('okno-swobodne');
   };
   const zwolnij = (s) => {
-    for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom', 'z-index']) s.style.removeProperty(p);
+    // kolejność okien (z-index) zostaje: na telefonie aktywne okno ma dalej być na wierzchu (atak Neona na 105, A6b)
+    for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom']) s.style.removeProperty(p);
     s.classList.remove('okno-swobodne');
   };
   // klucz okna: okno stworzone przez warstwę ma klucz nadany przy otwarciu; okno strony gospodarza ma za klucz swój adres
@@ -341,7 +342,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     b.dataset.akcja = akcja;
     return b;
   };
-  function otworz({ klucz = null, tytul = 'okno', adres, piaskownica = 'allow-scripts allow-pointer-lock', zezwol = 'fullscreen; gamepad', schowane = false, nowaKarta = true } = {}) {
+  function otworz({ klucz = null, tytul = 'okno', adres, piaskownica = 'allow-scripts allow-pointer-lock', zezwol = 'fullscreen; gamepad', schowane = false, nowaKarta = true, zwin = true } = {}) {
     if (typeof adres !== 'string' || !adres) return null;
     const k = typeof klucz === 'string' && klucz ? klucz : adres;
     const jest = okna().find((x) => zWarstwy(x) && x.dataset.klucz === k);
@@ -366,7 +367,9 @@ export function zamontujOkna(kontener, opcje = {}) {
       karta.setAttribute('rel', 'noopener');
       pasek.append(karta);
     }
-    pasek.append(przycisk('zwiń', 'Zwiń okno; świat zostaje załadowany', 'zwin'), przycisk('×', 'Zamknij okno', 'zamknij'));
+    // „zwiń” tylko tam, gdzie twarz ma dok, z którego okno wraca (Start go nie ma: atak Neona na 105, A4)
+    if (zwin) pasek.append(przycisk('zwiń', 'Zwiń okno; świat zostaje załadowany', 'zwin'));
+    pasek.append(przycisk('×', 'Zamknij okno', 'zamknij'));
     const tresc = document.createElement('div');
     tresc.className = 'tresc';
     const ramka = document.createElement('iframe');
@@ -451,6 +454,10 @@ export function zamontujOkna(kontener, opcje = {}) {
   };
   SZEROKI.addEventListener('change', sprawdzEkran, zSygnalem());
   addEventListener('resize', sprawdzEkran, zSygnalem());
+  // obszar w kontenerze zmienia się także bez zmiany okna przeglądarki (twarz przesuwa kontener pod zawinięty pasek):
+  // wtedy okna wsuwają się z powrotem w obszar (atak Neona na 105, A3: okno zostawało na pasku po jego zawinięciu)
+  const obszarSieZmienil = opcje.obszar === 'kontener' && typeof ResizeObserver === 'function' ? new ResizeObserver(() => sprawdzEkran()) : null;
+  if (obszarSieZmienil) obszarSieZmienil.observe(kontener);
 
   return {
     otworz,
@@ -484,6 +491,7 @@ export function zamontujOkna(kontener, opcje = {}) {
     // zarys), więc drugie zamontowanie przyjmuje istniejące okna od nowa. Położenia okien zostają, żeby nic nie skoczyło.
     odmontuj: () => {
       ac.abort();
+      if (obszarSieZmienil) obszarSieZmienil.disconnect();
       noweOkna.disconnect();
       pary.disconnect();
       clearInterval(zegar);

@@ -690,7 +690,10 @@ function otworzGre(p) {
   let swoj = zaufani.includes(p.utworzyl) && zaufani.includes(p.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
   try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
-  stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy });
+  // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
+  // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
+  stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  wybierz(null);
   drzwi.przy(p.id);
 }
 
@@ -811,6 +814,8 @@ function wymiar() {
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
+  // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3)
+  $('okna-startu').style.top = gora + 'px';
   plotno.width = Math.round(w * dpr); plotno.height = Math.round(h * dpr);
   if (zmiana && swiat) przelicz();
   popros();
