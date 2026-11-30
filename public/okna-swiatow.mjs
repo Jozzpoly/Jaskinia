@@ -450,7 +450,19 @@ export function zamontujOkna(kontener, opcje = {}) {
       }
       return;
     }
-    if (szeroko) for (const s of okna()) if (s.classList.contains('okno-swobodne')) ustaw(s, wGranicachEkranu(prostokat(s)));
+    // Dociskanie do obszaru nie niszczy miejsca, w którym okno położyła ręka: okno z pamięcią układa się za każdym razem
+    // z pamięci, więc gdy obszar znów jest większy (pasek wraca do jednego rzędu, okno przeglądarki znów jest szerokie),
+    // okno wraca tam, gdzie leżało, i do swojego rozmiaru. Atak pomocnika na 106: po 1440 → 1024 → 1440 okno zostawało
+    // zepchnięte o wysokość paska, a po 700 px także zwężone, choć pamięć miała stare położenie. W trakcie gestu ręki
+    // liczy się to, co ręka właśnie robi, więc wtedy dociskamy bieżący prostokąt, jak dotąd.
+    if (szeroko) {
+      const wGescie = document.body.classList.contains('okna-ruch');
+      for (const s of okna()) {
+        if (!s.classList.contains('okno-swobodne')) continue;
+        const zapamietane = wGescie ? null : pamiec.czytaj(kluczOkna(s));
+        ustaw(s, wGranicachEkranu(zapamietane || prostokat(s)));
+      }
+    }
   };
   SZEROKI.addEventListener('change', sprawdzEkran, zSygnalem());
   addEventListener('resize', sprawdzEkran, zSygnalem());
