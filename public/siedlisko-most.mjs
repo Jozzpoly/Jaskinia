@@ -38,6 +38,9 @@ export const MAX_ZAPISOW_SIEDLISKA_OKNA = 120;
 // Jak długo następny zapis okna czeka na poprzedni, który jeszcze nie wrócił z drzwi. Potem rusza mimo wszystko:
 // zapis, który nigdy nie wraca, nie może zablokować okna na zawsze (druga runda ataku pomocnika, R1).
 export const NAJDLUZEJ_ZA_ZAPISEM_MS = 15000;
+// Okno, które jeszcze nie zna swojego siedliska (pierwszy zapis w drodze), czeka dłużej, niż strona trzyma zapis
+// w drzwiach (30 s): inaczej następny zapis założyłby drugie siedlisko (trzecia runda ataku pomocnika, T1).
+export const NAJDLUZEJ_ZA_ZALOZENIEM_MS = 45000;
 
 export function utworzMostSiedliska({
   zapiszRuch,
@@ -51,6 +54,7 @@ export function utworzMostSiedliska({
   maxZapisowOkna = MAX_ZAPISOW_SIEDLISKA_OKNA,
   idStrony = losowyId(),
   najdluzejZaZapisemMs = NAJDLUZEJ_ZA_ZAPISEM_MS,
+  najdluzejZaZalozeniemMs = NAJDLUZEJ_ZA_ZALOZENIEM_MS,
 } = {}) {
   // Podłączone okna na tej stronie: idOkna -> { okno, wyslij, zapisow, ostatniMs, oczekuje, timer, siedliskoId, wersjaSiedliska }
   const podlaczone = new Map();
@@ -184,7 +188,7 @@ export function utworzMostSiedliska({
     id = ustawTimer(koniec, ms);
   });
   function wykonajZapisTrwaly(st, pakiet) {
-    const moj = st.wDrodze ? najwyzej(st.wDrodze, najdluzejZaZapisemMs).then(() => zapisTrwaly(st, pakiet)) : zapisTrwaly(st, pakiet);
+    const moj = st.wDrodze ? najwyzej(st.wDrodze, st.siedliskoId ? najdluzejZaZapisemMs : najdluzejZaZalozeniemMs).then(() => zapisTrwaly(st, pakiet)) : zapisTrwaly(st, pakiet);
     const znacznik = moj.then(() => {}, () => {}).then(() => { if (st.wDrodze === znacznik) st.wDrodze = null; });
     st.wDrodze = znacznik;
     return moj;
@@ -225,14 +229,16 @@ export function utworzMostSiedliska({
     if (!d || d.ok === false) return { ok: false, error: (d && d.blad) || 'nie udało się zapisać siedliska' };
     // Udany zapis nowszego stanu unieważnia starszy, który wrócił do kolejki po nieudanym zapisie pilnym: inaczej timer
     // zapisałby go PO nowszym (druga runda ataku pomocnika, R2).
+    // Odpowiedź, która wróciła po nowszym udanym zapisie, nie cofa okna do starszego siedliska, wersji ani licznika.
+    const spozniona = (pakiet.nr || 0) < (st.ostatniUdanyNr || 0);
     st.ostatniUdanyNr = Math.max(st.ostatniUdanyNr || 0, pakiet.nr || 0);
     if (st.oczekuje && (st.oczekuje.nr || 0) < (pakiet.nr || 0)) { st.oczekuje = null; if (st.timer !== null) { czyscTimer(st.timer); st.timer = null; } }
-    if (d.rzecz) {
+    if (d.rzecz && !spozniona) {
       st.siedliskoId = d.rzecz;
       if (Number.isInteger(d.wersja)) st.wersjaSiedliska = d.wersja;
       zapewnijKanal(kluczKanalu(okno.gosc.id, d.rzecz));
     }
-    if (Number.isSafeInteger(pakiet.akt_swiata)) st.aktSwiata = pakiet.akt_swiata;
+    if (Number.isSafeInteger(pakiet.akt_swiata) && !spozniona) st.aktSwiata = pakiet.akt_swiata;
     const klucz = kluczKanalu(okno.gosc.id, st.siedliskoId);
     // Stan odroczony inne okna dostały już przy odroczeniu: po zapisie idzie do nich sama wersja (load_state raz na zapis).
     rozglosLokalnie(st, klucz, pakiet.rozgloszony

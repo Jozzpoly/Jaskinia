@@ -1248,8 +1248,11 @@ export class Srodowisko {
       if (co === 'przyjmij' || co === 'odrzuc' || co === 'domyslny') return blad(403, 'propozycji nie rozstrzyga się z okna i z okna nie wraca się do domyślnego: robi to uczestnik, własną ręką');
       // Siedlisko należy do jednego świata: okno gościa nie rusza cudzego siedliska ŻADNYM ruchem (odłożenie, cofnięcie,
       // przywrócenie, kopia), nie tylko położeniem (druga runda ataku pomocnika na zgłoszenie 107, R3).
-      if (typeof cialo.rzecz === 'string' && ID.test(cialo.rzecz)) {
-        const cel = this._oczy(kto)(cialo.rzecz);
+      const wskazane = [cialo.rzecz];
+      if (typeof cialo.punkt === 'string' && ID.test(cialo.punkt)) { const pk = this._oczy(kto)(cialo.punkt); if (pk && pk.rodzaj === 'punkt/1') wskazane.push(pk.cechy.czego); }
+      for (const id of wskazane) {
+        if (typeof id !== 'string' || !ID.test(id)) continue;
+        const cel = this._oczy(kto)(id);
         if (cel && cel.rodzaj === 'siedlisko/1' && cel.cechy.gosc !== gosc) return blad(403, 'okno świata rusza tylko własne siedlisko');
       }
       aktor = PRZEDROSTEK_GOSCIA + gosc;

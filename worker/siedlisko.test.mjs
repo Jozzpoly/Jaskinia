@@ -546,18 +546,19 @@ test('SD18. zapis, który nie wraca z drzwi, nie blokuje okna na zawsze: następ
   const z = zegarProby(), wyslane = [];
   let nr = 0;
   const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
-    zapiszRuch: (okno, ruch) => { wyslane.push(ruch.cechy.akt_swiata); return ++nr === 1 ? new Promise(() => {}) : Promise.resolve({ ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: nr }); },
+    zapiszRuch: (okno, ruch) => { wyslane.push(ruch.cechy.akt_swiata); return ++nr === 2 ? new Promise(() => {}) : Promise.resolve({ ok: true, skutek: 'polozone', rzecz: 'siedlisko00000000000000001', wersja: nr }); },
     czytajSpis: async () => ({ rzeczy: [] }) });
   const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
   most.podlaczOkno(okno, () => {});
-  most.zapiszStan(okno, { stan: { k: 1 }, akt_swiata: 1 });
+  await most.zapiszStan(okno, { stan: { k: 1 }, akt_swiata: 1 });
+  most.zapiszStan(okno, { stan: { k: 2 }, akt_swiata: 2, pilne: true });
   await new Promise((r) => setImmediate(r));
-  const drugi = most.zapiszStan(okno, { stan: { k: 2 }, akt_swiata: 2, pilne: true });
+  const trzeci = most.zapiszStan(okno, { stan: { k: 3 }, akt_swiata: 3, pilne: true });
   await z.uplyw(14000);
-  assert.deepEqual(wyslane, [1], 'przez 14 s drugi zapis czeka na pierwszy');
+  assert.deepEqual(wyslane, [1, 2], 'przez 14 s trzeci zapis czeka na drugi, który wisi w drzwiach');
   await z.uplyw(2000);
-  assert.equal((await drugi).ok, true);
-  assert.deepEqual(wyslane, [1, 2]);
+  assert.equal((await trzeci).ok, true);
+  assert.deepEqual(wyslane, [1, 2, 3]);
 });
 
 test('SD19. stan, który wrócił do kolejki po nieudanym zapisie pilnym, nie nadpisuje nowszego zapisu, który potem wszedł', async () => {
@@ -598,8 +599,36 @@ test('SD20. okno świata nie rusza cudzego siedliska żadnym ruchem: odłożenie
     assert.equal(w.status, 403, co);
     assert.match(w.blad, /tylko własne siedlisko/, co);
   }
+  // także powrót do punktu, który wskazuje cudze siedlisko
+  const pkt = ok(await R('jozz', { co: 'poloz', rodzaj: 'punkt/1', cechy: { nazwa: 'Punkt przy wieży A', czego: sa.rzecz, wersja: sa.wersja } })).rzecz;
+  assert.equal((await R('agent-a', { co: 'wroc-do-punktu', punkt: pkt }, { gosc: goscB })).status, 403);
   assert.ok(!s.rzecz(sa.rzecz).odlozone);
   assert.deepEqual(s.rzecz(sa.rzecz).cechy.stan, { wieza: 'A' });
   // własne siedlisko okno dalej zapisuje
   ok(await R('agent-a', { co: 'poloz', rzecz: sa.rzecz, wersja: sa.wersja, rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wieża A', gosc, stan: { wieza: 'A2' }, akt_swiata: 6 } }, { gosc }));
+});
+
+test('SD21. pierwszy zapis wraca z drzwi po 20 s: następny czeka na niego i nie zakłada drugiego siedliska', async () => {
+  const z = zegarProby(), zalozone = [];
+  let nr = 0, puscPierwszy = null;
+  const most = utworzMostSiedliska({ Kanal: null, teraz: () => z.teraz, ustawTimer: z.ustaw, czyscTimer: z.czysc,
+    zapiszRuch: (okno, ruch) => {
+      const moj = ++nr;
+      if (!ruch.rzecz) zalozone.push(moj);
+      const odp = { ok: true, skutek: 'polozone', rzecz: ruch.rzecz || 'siedlisko0000000000000000' + moj, wersja: moj };
+      return moj === 1 ? new Promise((r) => { puscPierwszy = () => r(odp); }) : Promise.resolve(odp);
+    },
+    czytajSpis: async () => ({ rzeczy: [] }) });
+  const okno = { id: 'okno-1', gosc: GOSC_PROBNY };
+  most.podlaczOkno(okno, () => {});
+  const pierwszy = most.zapiszStan(okno, { stan: { k: 1 }, akt_swiata: 1 });
+  await new Promise((r) => setImmediate(r));
+  const drugi = most.zapiszStan(okno, { stan: { k: 2 }, akt_swiata: 2, pilne: true });
+  await z.uplyw(20000);
+  assert.deepEqual(zalozone, [1], 'po 20 s drugi zapis dalej czeka: okno nie zna jeszcze swojego siedliska');
+  puscPierwszy();
+  const w1 = await pierwszy, w2 = await drugi;
+  assert.equal(w2.ok, true);
+  assert.equal(w1.data.siedlisko, w2.data.siedlisko, 'oba zapisy poszły do tego samego siedliska');
+  assert.deepEqual(zalozone, [1]);
 });
