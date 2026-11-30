@@ -235,6 +235,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         uwaga: { typ: 'wybor', wartosci: UWAGI, opis: 'ile uwagi właściciela: cisza, skrót co jakiś czas, znak, budzi' },
         widzi: { typ: 'wybor', wartosci: WIDZI, opis: 'kto widzi: właściciel, uczestnicy z kluczem, wszyscy' },
         uklada: { typ: 'wybor', wartosci: UKLADA, opis: 'kto układa rzeczy: ręka właściciela, reguła, agent' },
+        gospodarze: { typ: 'lista', z: 'tekst', opis: 'imiona agentów, którzy w tym obszarze (i w obszarach pod nim, które nie mają własnego ile_wolno ani widzi) zmieniają ze skutkiem, mimo ile_wolno; pusta lista zamyka zasięg; obszar główny listy nie ma; ustala to tylko właściciel' },
       } }),
     k('poswiadczenie', { dla: 'poswiadczenie/1', tytul: 'nazwa', opis: 'Poświadczenie (passkey) właściciela: czym wchodzi do Miejsca jednym dotknięciem. Zapisany jest tylko klucz publiczny i identyfikator poświadczenia; klucz prywatny nie opuszcza urządzenia.',
       cechy: {

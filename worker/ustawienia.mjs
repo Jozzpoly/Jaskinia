@@ -162,6 +162,9 @@ export function wadyDeklaracji(c) {
   return b;
 }
 
+// Zbiory tych, którzy zmieniają sami: '*' (wszyscy) albo tablica imion. A zawiera się w B: każdy z A jest w B; '*' mieści się tylko w '*'.
+const zbiorZawiera = (b, a) => b === '*' || (a !== '*' && a.every((k) => b.includes(k)));
+
 const deklaracja = (s, nazwa) => (typeof nazwa === 'string' && NAZWA.test(nazwa) ? s.spis({ rodzaj: 'pokretlo/1', gdzie: { nazwa }, limit: 1 })[0] || null : null);
 
 // Sprawdzenie rzeczy, które środowisko rozumie jako ustawienia, przy zapisie. `widzi(id)`: rzecz oczami piszącego.
@@ -170,8 +173,9 @@ export function sprawdzUstawienie(s, rodzaj, cechy, widzi, obszar = undefined) {
   const dekl = (nazwa) => { const d = deklaracja(s, nazwa); return d && widzi(d.id) ? d : null; };
   // Zaufanie odwołań (to samo liczy liczenie; tutaj po to, żeby zdanie padło już przy zapisie): ustawienie, które leży
   // tam, gdzie zmiana wymaga zgody, nie może iść za pokrętłem zadeklarowanym tam, gdzie uczestnicy zmieniają je sami.
-  const prowadza = (r, o) => s._prawoWObszarze(r, o ?? null).tryb === 'skutek';
-  const obce = (c, zrodlo) => zrodlo !== undefined && prowadza('pokretlo/1', c.obszar) && !prowadza(zrodlo.rodzaj, zrodlo.obszar);
+  // Zbiór tych, którzy zmieniają sami dany rodzaj w obszarze: '*' (każdy uczestnik) albo imiona gospodarzy (cecha gospodarze
+  // obszaru). Odwołanie jest obce, gdy ktoś zmienia sam pokrętło, a nie zmienia sam źródła (zbiór pokrętła nie mieści się w zbiorze źródła).
+  const obce = (c, zrodlo) => zrodlo !== undefined && !zbiorZawiera(s._ktoZmieniaSam(zrodlo.rodzaj, zrodlo.obszar ?? null), s._ktoZmieniaSam('pokretlo/1', c.obszar ?? null));
   // wartość zwykła albo odwołanie do zadeklarowanego pokrętła tego samego typu
   const wada = (d, w, zrodlo = undefined) => {
     const cel = odwolanie(d, w);
@@ -321,8 +325,8 @@ export function policzUstawienia(w, { dla = null, nakladki = [], deklaracje = fa
   // swojego pokrętła wygląd zasięgu, w którym może tylko proponować (ta sama rodzina co zestaw z ataku 17 XI). Źródłem
   // wartości z zestawu jest wartość, która go włącza: to ona mówi, w jakim zasięgu zestaw obowiązuje.
   const prowadzaPamiec = new Map();
-  const prowadza = (rodzaj, obszar) => { const k = rodzaj + '|' + (obszar ?? ''); if (!prowadzaPamiec.has(k)) prowadzaPamiec.set(k, w._prawoWObszarze(rodzaj, obszar ?? null).tryb === 'skutek'); return prowadzaPamiec.get(k); };
-  const wolnoIscZa = (zrodlo, cel) => { const c = dekl.get(cel); return !c || !(prowadza('pokretlo/1', c.obszar) && !prowadza(zrodlo.rodzaj, zrodlo.obszar)); };
+  const zmieniajacy = (rodzaj, obszar) => { const k = rodzaj + '|' + (obszar ?? ''); if (!prowadzaPamiec.has(k)) prowadzaPamiec.set(k, w._ktoZmieniaSam(rodzaj, obszar ?? null)); return prowadzaPamiec.get(k); };
+  const wolnoIscZa = (zrodlo, cel) => { const c = dekl.get(cel); return !c || zbiorZawiera(zmieniajacy(zrodlo.rodzaj, zrodlo.obszar), zmieniajacy('pokretlo/1', c.obszar)); };
   const OBCE = 'które każdy uczestnik zmienia sam tam, gdzie leży, a to ustawienie obowiązuje tam, gdzie zmiana wymaga zgody';
   // Kandydat przechodzi, gdy jest wartością zgodną z deklaracją albo odwołaniem do zadeklarowanego pokrętła tego samego typu.
   const wadaKandydata = (d, wartosc, zrodlo) => {

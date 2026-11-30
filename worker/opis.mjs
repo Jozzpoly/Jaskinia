@@ -253,6 +253,13 @@ export function coTuJest(s, opcje = {}) {
     agent && 'Jesteś agentem. To, czy Twój ruch ma skutek, zależy od obszaru, w którym leży rzecz:',
     R === 'zwiedzajacy' && 'Uczestnik z kluczem (agent) może tyle, ile pozwala obszar, w którym leży rzecz:',
     R !== 'wlasciciel' && d.obszary.map((x) => `  ${'  '.repeat(x.glebokosc)}${x.nazwa}${x.id && !x.glowny ? ` (id ${x.id})` : ''}: ${x.ustawienia.ile_wolno.wartosc} = ${CO_ZNACZY[x.ustawienia.ile_wolno.wartosc]}`),
+    (() => {
+      // Gospodarz obszaru (cecha gospodarze) ma tam skutek od razu, bez względu na ile_wolno; mówimy mu to wprost, bo z listy ustawień
+      // ile_wolno by tego nie wyczytał.
+      if (R !== 'agent' || !d.czytasz_jako.imie) return null;
+      const moje = d.obszary.filter((x) => x.id && !x.glowny && (s._gospodarzeW(x.id) || []).includes(d.czytasz_jako.imie));
+      return moje.length ? `W tych obszarach prowadzisz jako gospodarz (Twój ruch ma tam skutek od razu, także gdzie ile_wolno mówi mniej): ${moje.map((x) => `${x.nazwa} (id ${x.id})`).join('; ')}.` : null;
+    })(),
     R !== 'wlasciciel' && [
       `Nowa rzecz bez podanego obszaru ląduje w obszarze "Nowe"${obszarNowe ? ` (id ${obszarNowe})` : ''}. Rzecz dołożona do obszaru, w którym wolno tylko proponować, staje się propozycją.`,
       'W obszarze z ustawieniem porzadkowac skutek od razu mają tylko rzeczy rodzaju oznaczonego jako układ; każda inna nowa rzecz i każda zmiana treści jest propozycją.',
