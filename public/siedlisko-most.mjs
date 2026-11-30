@@ -172,9 +172,11 @@ export function utworzMostSiedliska({
 
   // Zapisy jednego okna idą po kolei: następny czeka, aż poprzedni wróci z drzwi i zostawi nową wersję. Inaczej zapis
   // z timera i spłukanie przy schowaniu karty szły z tą samą wersją, a nowszy stan dostawał 409.
+  // Gdy nic nie jest w drodze, zapis rusza od razu, w tej samej chwili (przy chowaniu i zamykaniu karty to się liczy).
   function wykonajZapisTrwaly(st, pakiet) {
-    const moj = (st.kolejka || Promise.resolve()).then(() => zapisTrwaly(st, pakiet));
-    st.kolejka = moj.then(() => {}, () => {});
+    const moj = st.wDrodze ? st.wDrodze.then(() => zapisTrwaly(st, pakiet)) : zapisTrwaly(st, pakiet);
+    const znacznik = moj.then(() => {}, () => {}).then(() => { if (st.wDrodze === znacznik) st.wDrodze = null; });
+    st.wDrodze = znacznik;
     return moj;
   }
 
