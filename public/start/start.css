@@ -99,6 +99,12 @@ button[hidden], .guzik[hidden] { display: none; }
 .lista { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
 .lista a:focus { position: fixed; left: .6rem; top: calc(var(--pasek-wys, 2.6rem) + .4rem); z-index: 50; width: auto; height: auto; background: var(--plyta); border: 2px solid var(--akcent); border-radius: .4rem; padding: .4rem .7rem; }
 
+/* Legenda życia w lewym dolnym rogu (start.mjs, rysujLegende): cicha, nie łapie wskaźnika (płótno pod nią dalej się
+   przesuwa), a widok przy „cały widok” kładzie się nad nią. Każdy stopień to mały kafelek: płyta i pas życia. */
+.legenda { position: fixed; z-index: 5; left: .6rem; bottom: calc(.45rem + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: .3rem .65rem; flex-wrap: wrap; max-width: calc(100vw - 1.2rem); padding: .22rem .55rem; border-radius: .45rem; background: color-mix(in srgb, var(--tlo) 88%, transparent); color: var(--ciche); font-size: 11.5px; line-height: 1.3; pointer-events: none; user-select: none; }
+.legenda-tytul { font-weight: 600; }
+.legenda-stopien { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.legenda-stopien i { display: inline-block; width: 1.15rem; height: .75rem; border-radius: 2px; border: 1px solid var(--linia); border-left: 4px solid var(--stare); background: var(--plyta); }
 .krotki { display: none; }
 @media (pointer: coarse), (max-width: 40rem) {
   body { font-size: 14px; }
