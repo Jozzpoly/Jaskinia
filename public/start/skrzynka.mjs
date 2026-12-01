@@ -43,6 +43,12 @@ export function ruchNowej(adresat, tresc) {
   return { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [a], tresc: t } };
 }
 
+// Tytuł karty przeglądarki z liczbą nowych na początku, jak w poczcie: „(2) Jaskinia: Start”; bez nowych sam tytuł.
+export const tytulZLiczba = (tytul, n) => (n > 0 ? `(${n}) ` : '') + String(tytul).replace(/^\(\d+\)\s+/, '');
+
+// Pilne, które przyszły po tym, co twarz już znała: o nich mówi komunikat także przy zamkniętym panelu.
+export const nowePilne = (lista, znane) => lista.filter((w) => w.pilnosc === 'budzi' && !znane.has(w.rzecz));
+
 // Do kogo właściciel może napisać bez listy uczestników: do wszystkich i do tych, którzy już do niego pisali.
 export const adresaci = (lista, ja) => ['wszyscy', ...[...new Set(lista.map((w) => w.od).filter((x) => typeof x === 'string' && x && x !== ja))].sort()];
 
@@ -66,6 +72,8 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     guzik.querySelector('.ile').textContent = n ? String(n) : '';
     guzik.classList.toggle('sa-nowe', n > 0);
     guzik.title = n ? `Wiadomości do Ciebie: ${lista.length}, nowych: ${n}` : `Wiadomości do Ciebie: ${lista.length}`;
+    // liczba nowych widać też na karcie przeglądarki, gdy Start leży w tle
+    if (typeof document !== 'undefined') document.title = tytulZLiczba(document.title, guzik.hidden ? 0 : n);
     if (guzik.hidden && !panel.hidden) zamknij();
   }
 
@@ -77,7 +85,7 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     biegnie = true;
     try {
       const ja = drzwi.imie || null;
-      if (ja !== czyjaLista) { lista = []; ostatni = 0; czyjaLista = ja; calosc = true; }
+      if (ja !== czyjaLista) { lista = []; ostatni = 0; czyjaLista = ja; calosc = true; jest = false; }
       let od = calosc ? 0 : ostatni, zebrane = [], wiecej = true;
       for (let krok = 0; wiecej && krok < 10; krok++) {
         const d = await drzwi.czytaj('/api/srodowisko/skrzynka?od=' + od + '&ile=200');
@@ -85,9 +93,14 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
         od = Number.isInteger(d.ostatni) ? d.ostatni : od;
         wiecej = !!d.wiecej;
       }
+      const znane = new Set(lista.map((w) => w.rzecz));
+      const pierwszyRaz = !jest;
       lista = calosc ? scal([], zebrane) : scal(lista, zebrane);
       ostatni = Math.max(calosc ? 0 : ostatni, od);
       jest = true;
+      // pilna, która przyszła teraz (nie przy pierwszym odczycie po wejściu), mówi o sobie od razu
+      const pilne = pierwszyRaz ? [] : nowePilne(lista, znane).filter((w) => nieprzeczytana(w, przeczytane));
+      if (pilne.length && panel.hidden) komunikat(`Pilne od ${pilne[0].od}: ${naglowek(pilne[0], 60)}` + (pilne.length > 1 ? ` (i ${pilne.length - 1} więcej)` : '') + '. Skrzynka u góry.', false);
     } catch { jest = false; }
     biegnie = false;
     // przy otwartym panelu to, co przyszło, ręka właśnie widzi: jest nowe (wyróżnione), ale już przeczytane

@@ -2,7 +2,7 @@
 // Drogę przez drzwi (kto dostaje którą wiadomość) sprawdza worker/skrzynka.test.mjs; tu tylko to, co liczy twarz.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci } from '../public/start/skrzynka.mjs';
+import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci, tytulZLiczba, nowePilne } from '../public/start/skrzynka.mjs';
 
 const w = (n, cechy = {}) => ({ rzecz: 'w' + n, akt: n, od: 'opus-code', kiedy: '2026-12-01T22:0' + (n % 10) + ':00.000Z', do: ['jozz'], tresc: 'treść ' + n, odpowiedzi: 0, pilnosc: 'czeka', ...cechy });
 
@@ -46,4 +46,13 @@ test('K5. nowa wiadomość i adresaci: do wszystkich albo do tych, którzy już 
   assert.equal(ruchNowej('wszyscy', ''), null);
   assert.equal(ruchNowej('', 'x'), null);
   assert.deepEqual(adresaci([w(1), w(2, { od: 'neon' }), w(3, { od: 'jozz' }), w(4)], 'jozz'), ['wszyscy', 'neon', 'opus-code']);
+});
+
+test('K6. tytuł karty z liczbą nowych bez nawarstwiania; pilne to tylko nowe z pilnością budzi', () => {
+  assert.equal(tytulZLiczba('Jaskinia: Start', 2), '(2) Jaskinia: Start');
+  assert.equal(tytulZLiczba('(2) Jaskinia: Start', 3), '(3) Jaskinia: Start');
+  assert.equal(tytulZLiczba('(3) Jaskinia: Start', 0), 'Jaskinia: Start');
+  const lista = [w(1, { pilnosc: 'budzi' }), w(2, { pilnosc: 'budzi' }), w(3)];
+  assert.deepEqual(nowePilne(lista, new Set(['w1'])).map((x) => x.rzecz), ['w2']);
+  assert.deepEqual(nowePilne(lista, new Set(['w1', 'w2', 'w3'])), []);
 });
