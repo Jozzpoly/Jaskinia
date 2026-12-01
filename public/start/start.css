@@ -18,8 +18,10 @@ a { color: var(--akcent); }
 #pasek { position: fixed; z-index: 10; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .3rem .6rem; background: color-mix(in srgb, var(--tlo) 86%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linia); }
 .znak { font-weight: 700; color: var(--akcent); text-decoration: none; }
 .proba { font-size: .85em; color: var(--ciche); border: 1px solid var(--linia); border-radius: 99px; padding: 0 .5rem; }
-.stan { color: var(--ciche); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-.rozporka { flex: 1 1 0; }
+/* linia stanu bierze resztę miejsca i skraca się wielokropkiem, zamiast spychać guziki do drugiego rzędu paska (przy
+   otwartych światach pasek dostaje „obok siebie” i „zamknij wszystkie”) */
+.stan { color: var(--ciche); font-variant-numeric: tabular-nums; min-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; }
+.rozporka { flex: 0 0 0; }
 .suwak { display: inline-flex; align-items: center; gap: .35rem; color: var(--ciche); }
 .suwak input { width: 8.5rem; accent-color: var(--akcent); }
 button, .guzik { font: inherit; color: var(--tekst); background: transparent; border: 1px solid var(--linia); border-radius: .4rem; padding: .16rem .55rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
@@ -82,6 +84,10 @@ button[hidden], .guzik[hidden] { display: none; }
 /* róg do zmiany rozmiaru: ten sam znak co w warstwie, ale w barwie, którą widać na płycie okna */
 #okna-startu > .okno .okno-uchwyt[data-k="se"] { background: linear-gradient(135deg, transparent 50%, var(--ciche) 50%, var(--ciche) 60%, transparent 60%, transparent 72%, var(--ciche) 72%, var(--ciche) 82%, transparent 82%); }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek [data-start="pelny"] { display: none; } }
+/* „obok siebie” ma sens tylko tam, gdzie okna leżą swobodnie; na wąskim ekranie każde okno i tak zajmuje cały ekran */
+@media (max-width: 40rem) { #obok-siebie { display: none; } }
+#zamknij-wszystkie.potwierdz { border-color: var(--znak); color: var(--znak); }
+#pasek.z-oknami #wejscie .dlugi { display: none; }
 @media (min-width: 40.01rem) { #okna-startu > .okno.okno-z-warstwy { border-left: 4px solid var(--pas-zycia); } }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek { box-shadow: inset 0 3px 0 var(--pas-zycia), inset 0 -1px 0 var(--linia); } }
 @media (pointer: fine) and (min-width: 40.01rem) {
