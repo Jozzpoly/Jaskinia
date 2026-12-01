@@ -43,3 +43,12 @@ test('PW4. hasło stoi zakryte, schowek da się wyczyścić, strony nie da się 
   const naglowki = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
   assert.match(naglowki, /\/pierwsze-wejscie\/\*\s+Content-Security-Policy: frame-ancestors 'none'/);
 });
+
+test('PW5. jego adres ma odcisk jego hasła: KLUCZE w ustawieniach produkcji czyta się bez błędu, z jednym wpisem jozz', async () => {
+  const tekst = await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  const cfg = JSON.parse(tekst.replace(/^\s*\/\/.*$/gm, ''));
+  const k = wczytajKlucze({ KLUCZE: cfg.vars.KLUCZE });
+  assert.equal(k.ok, true, JSON.stringify(k));
+  assert.deepEqual(k.wpisy.map(([imie]) => imie), ['jozz']);
+  assert.ok(!cfg.previews.vars.KLUCZE, 'podglądy nie dostają odcisku jego hasła');
+});
