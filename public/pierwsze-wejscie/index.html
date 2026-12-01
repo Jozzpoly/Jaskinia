@@ -26,18 +26,20 @@
 <main>
   <h1>Pierwsze wejście do Miejsca</h1>
   <p>Miejsce pod Twoim adresem otwiera się dwoma ustawieniami w Cloudflare. Ta strona przygotowuje je w Twojej przeglądarce.
-    Niczego nie wysyła, bo nie ma pozwolenia na żadne połączenie, a po zamknięciu karty te wartości znikają.</p>
+    Niczego nie wysyła, bo nie ma pozwolenia na żadne połączenie, a po zamknięciu karty te wartości znikają.
+    Wartości są zakryte: „kopiuj” działa bez odkrywania. Jeśli agenci widzą teraz Twój ekran, nie odkrywaj ich.</p>
   <ol>
     <li><strong>Twój klucz.</strong> Zapisz go w menedżerze haseł. Znasz go tylko Ty; Cloudflare dostaje jego skrót, nie klucz.
-      <code id="klucz">…</code><button type="button" data-kopiuj="klucz">kopiuj</button></li>
+      <code id="klucz">…</code><button type="button" data-kopiuj="klucz">kopiuj</button> <button type="button" data-pokaz="klucz">pokaż</button></li>
     <li><strong>Ustawienie <code style="display:inline;border:0;padding:0">KLUCZE</code>:</strong>
-      <code id="klucze">…</code><button type="button" data-kopiuj="klucze">kopiuj</button></li>
+      <code id="klucze">…</code><button type="button" data-kopiuj="klucze">kopiuj</button> <button type="button" data-pokaz="klucze">pokaż</button></li>
     <li><strong>Ustawienie <code style="display:inline;border:0;padding:0">SEKRET_SESJI</code>:</strong>
-      <code id="sekret">…</code><button type="button" data-kopiuj="sekret">kopiuj</button></li>
+      <code id="sekret">…</code><button type="button" data-kopiuj="sekret">kopiuj</button> <button type="button" data-pokaz="sekret">pokaż</button></li>
     <li><strong>Gdzie to wkleić:</strong> Cloudflare → Workers &amp; Pages → <em>jaskinia</em> → Settings → Variables and Secrets → Add.
       Typ: <em>Secret</em>, nazwa: <em>KLUCZE</em>, wartość: z punktu 2 → Deploy. To samo drugi raz dla <em>SEKRET_SESJI</em> z punktu 3.</li>
     <li><strong>Potem:</strong> <a href="/start/">Start</a>, wejście Twoim kluczem z punktu 1 (raz), a dalej już drzwiami dotykiem, jak 18 XI na podglądzie.</li>
   </ol>
+  <p><button type="button" id="wyczysc">Wyczyść schowek</button> <span class="male">po wklejeniu w Cloudflare; historia schowka Windows (Win+V) pamięta skopiowane, więc tam też: Wyczyść wszystko.</span></p>
   <p><button type="button" id="nowe">Wylosuj od nowa</button></p>
   <p class="male">Jeśli zamkniesz kartę przed wklejeniem, nic się nie stało: wejdź tu jeszcze raz i weź nowe wartości. Liczą się te, które wkleisz w Cloudflare.</p>
 </main>

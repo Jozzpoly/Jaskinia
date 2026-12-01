@@ -33,3 +33,13 @@ test('PW3. strona nie może niczego wysłać: polityka bez połączeń, bez form
   const js = await readFile(new URL('../public/pierwsze-wejscie/klucz.mjs', import.meta.url), 'utf8');
   for (const zakazane of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'localStorage', 'sessionStorage']) assert.ok(!js.includes(zakazane), 'strona używa: ' + zakazane);
 });
+
+test('PW4. po ataku Opusa czatu: wartości stoją zakryte, kopiowanie i czyszczenie schowka są, a strony nie da się osadzić w cudzej ramce', async () => {
+  const html = await readFile(new URL('../public/pierwsze-wejscie/index.html', import.meta.url), 'utf8');
+  for (const id of ['klucz', 'klucze', 'sekret']) assert.ok(html.includes(`data-pokaz="${id}"`), 'brak guzika pokaż przy ' + id);
+  assert.ok(html.includes('id="wyczysc"'), 'brak guzika czyszczenia schowka');
+  const js = await readFile(new URL('../public/pierwsze-wejscie/klucz.mjs', import.meta.url), 'utf8');
+  assert.match(js, /odkryte\.has\(id\) \? w\[id\] : ZAKRYTE/, 'wartość trafia na ekran tylko po odkryciu');
+  const naglowki = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
+  assert.match(naglowki, /\/pierwsze-wejscie\/\*\s+Content-Security-Policy: frame-ancestors 'none'/);
+});
