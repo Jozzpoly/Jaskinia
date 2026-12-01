@@ -705,8 +705,59 @@ let wierzchWKolejce = false;
 new MutationObserver(() => {
   if (wierzchWKolejce) return;
   wierzchWKolejce = true;
-  requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); });
+  requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); rysujGuzikiOkien(); });
 }).observe($('okna-startu'), { attributes: true, attributeFilter: ['style'], subtree: true, childList: true });
+
+// --- „obok siebie” i „zamknij wszystkie” (Project Hub z 2 VI miał „Układ siatki” i „Zamknij okna”; podłoga pulpitu P2, P3) --
+// Guziki stoją w pasku tylko wtedy, gdy mają co robić: „obok siebie” przy dwóch oknach i więcej (na szerokim ekranie),
+// „zamknij wszystkie” przy jednym i więcej. Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
+const widoczneOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno') && !o.hidden);
+let zamykanieCzeka = null;
+function rysujGuzikiOkien() {
+  const n = widoczneOkna().length;
+  // przy otwartych światach pasek robi miejsce na ich guziki: imię przy „wyjdź” znika (stoi i tak w linii stanu), żeby
+  // pasek nie zawinął się do drugiego rzędu i nie zabrał światom wysokości
+  $('pasek').classList.toggle('z-oknami', n > 0);
+  $('obok-siebie').hidden = n < 2 || !SZEROKI_OKNA.matches;
+  const z = $('zamknij-wszystkie');
+  z.hidden = n < 1;
+  if (n < 1 && zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
+  z.classList.toggle('potwierdz', !!zamykanieCzeka);
+  z.querySelector('.dlugi').textContent = zamykanieCzeka ? 'na pewno? kliknij jeszcze raz' : 'zamknij wszystkie';
+  z.querySelector('.krotki').textContent = zamykanieCzeka ? 'na pewno?' : '× wszystkie';
+}
+// siatka w obszarze okien: kolumny jak pierwiastek z liczby okien, ostatni rząd rozciąga się na całą szerokość;
+// kolejność jak na ekranie (od lewej, potem z góry), żeby ręka nie szukała okna po skoku
+function obokSiebie() {
+  const os = widoczneOkna();
+  if (os.length < 2 || !SZEROKI_OKNA.matches) return;
+  const r = $('okna-startu').getBoundingClientRect();
+  const odst = 6, kol = Math.ceil(Math.sqrt(os.length)), rzedy = Math.ceil(os.length / kol);
+  const h = Math.floor((r.height - odst * (rzedy + 1)) / rzedy);
+  // kolejność jak na ekranie: najpierw pas rzędu nowej siatki, w którym leży środek okna, potem od lewej. Drugi klik na
+  // gotowej siatce zostawia ją w miejscu (druga linia Neona na 109, O3b: sortowanie od lewej, potem od góry, przy układaniu
+  // wierszami zamieniało okna na przekątnej siatki 2×2 przy każdym kliku)
+  const pas = (q) => Math.floor((q.top + q.height / 2 - r.top) / Math.max(1, h + odst));
+  const wgMiejsca = os.map((o) => ({ o, q: o.getBoundingClientRect() })).sort((a, b) => (pas(a.q) - pas(b.q)) || (Math.round(a.q.left) - Math.round(b.q.left))).map((x) => x.o);
+  const lista = wgMiejsca.map((o, i) => {
+    const rzad = Math.floor(i / kol), wRzedzie = rzad === rzedy - 1 ? os.length - kol * (rzedy - 1) : kol, k = i % kol;
+    const w = Math.floor((r.width - odst * (wRzedzie + 1)) / wRzedzie);
+    return { klucz: o.dataset.klucz, x: Math.round(r.left + odst + k * (w + odst)), y: Math.round(r.top + odst + rzad * (h + odst)), w, h };
+  });
+  stol.ustawUklad(lista);
+  for (const o of os) opiszPelny(o);
+  requestAnimationFrame(oznaczWierzch);
+}
+function zamknijWszystkie() {
+  if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 5000); rysujGuzikiOkien(); return; }
+  clearTimeout(zamykanieCzeka); zamykanieCzeka = null;
+  for (const o of widoczneOkna()) stol.zamknij(o.dataset.klucz);
+  rysujGuzikiOkien();
+}
+$('obok-siebie').addEventListener('click', obokSiebie);
+$('zamknij-wszystkie').addEventListener('click', zamknijWszystkie);
+SZEROKI_OKNA.addEventListener('change', rysujGuzikiOkien);
+rysujGuzikiOkien();
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
@@ -839,7 +890,8 @@ plotno.addEventListener('dblclick', (e) => {
   if (pr && pr.zagraj) otworzGre(pr);
 });
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
-// Esc zdejmuje jedną warstwę naraz, od najlżejszej: panel paska (pomoc, układy, wejście), potem kartę wybranej rzeczy,
+// Esc zdejmuje jedną warstwę naraz, od najlżejszej: pytanie „na pewno?” przy „zamknij wszystkie”, panel paska (pomoc,
+// układy, wejście), potem kartę wybranej rzeczy,
 // potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini). Świata Esc nie zamyka: zamknięcie gubi jego
 // stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
@@ -847,6 +899,8 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
+  if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
   if (wybrany) { wybierz(null); return; }
