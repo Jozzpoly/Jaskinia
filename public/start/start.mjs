@@ -694,7 +694,10 @@ function otworzGre(p) {
   try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
   // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
   // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
-  stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
+  const z = zywosc(p.zycie, Date.now());
+  if (s) s.style.setProperty('--zycie', z === null ? '0%' : Math.round(z * 100) + '%');
   wybierz(null);
   drzwi.przy(p.id);
 }
@@ -803,10 +806,20 @@ plotno.addEventListener('dblclick', (e) => {
   if (pr && pr.zagraj) otworzGre(pr);
 });
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+// Esc zdejmuje jedną warstwę naraz, od najlżejszej: panel paska (pomoc, układy, wejście), potem kartę wybranej rzeczy,
+// potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini), a dopiero na końcu zamyka świat na wierzchu.
+// Wcześniej pierwszy Esc zamykał świat także wtedy, gdy ręka chciała zamknąć pomoc albo kartę (podłoga pulpitu, P14;
+// zgłoszenie 106, „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe.
+const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
+  if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
+  if (wybrany) { wybierz(null); return; }
   const naGorze = stol.naWierzchu();
-  if (naGorze) stol.zamknij(naGorze); else if (!$('pomoc').hidden) { $('pomoc').hidden = true; $('pomoc-guzik').setAttribute('aria-expanded', 'false'); } else if (wybrany) wybierz(null);
+  if (!naGorze) return;
+  const wierzch = [...$('okna-startu').children].find((x) => x.dataset.klucz === naGorze);
+  if (wierzch && wierzch.dataset.przedPelnym) stol.pelny(naGorze); else stol.zamknij(naGorze);
 });
 
 // --- okno przeglądarki ---------------------------------------------------------------------------------------------------
@@ -821,6 +834,8 @@ function wymiar() {
   // żeby po powrocie okna wróciły na swoje miejsca (ręka Fable na 105: po wycieczce na telefon okno zjeżdżało o wysokość
   // paska telefonu, bo warstwa układa okna przy zdarzeniu resize wcześniej, niż Start przestawi kontener)
   if (SZEROKI_OKNA.matches) $('okna-startu').style.top = gora + 'px';
+  // panele paska zaczynają się pod paskiem także wtedy, gdy ma kilka rzędów (zgłoszenie 106: stałe top: 3rem)
+  document.documentElement.style.setProperty('--pasek-wys', gora + 'px');
   plotno.width = Math.round(w * dpr); plotno.height = Math.round(h * dpr);
   if (zmiana && swiat) przelicz();
   popros();
