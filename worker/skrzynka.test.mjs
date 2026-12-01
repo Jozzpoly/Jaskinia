@@ -1,5 +1,5 @@
 // Skrzynka w Jaskini, krok 1 (1 XII 2026, Opus Code): wiadomość jako rzecz wiadomosc/1 i jedno tanie pytanie
-// „co do mnie od aktu N”. To, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią), na warstwie rzeczy.
+// co do mnie od aktu N. To, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią), na warstwie rzeczy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
@@ -48,13 +48,13 @@ test('SK2. wiadomość do jednego: ma ją adresat (nadawca i czas z aktu, pilno�
   assert.deepEqual(do_('agent-b').wiadomosci, [], 'ktoś spoza adresatów jej nie dostaje');
 });
 
-test('SK3. „wszyscy”: dostaje każdy poza nadawcą; pilność budzi przechodzi do adresata', async () => {
+test('SK3. do wszystkich: dostaje każdy poza nadawcą; pilność budzi przechodzi do adresata', async () => {
   const { ok, wyslij, do_ } = await swiat();
   ok(await wyslij('jozz', { do: ['wszyscy'], tresc: 'reset o 2 w nocy', pilnosc: 'budzi' }));
   assert.deepEqual(tresci(do_('agent-a')), ['reset o 2 w nocy']);
   assert.deepEqual(tresci(do_('agent-b')), ['reset o 2 w nocy']);
   assert.equal(do_('agent-a').wiadomosci[0].pilnosc, 'budzi');
-  assert.deepEqual(do_('jozz').wiadomosci, [], 'nadawca nie dostaje własnej także przez „wszyscy”');
+  assert.deepEqual(do_('jozz').wiadomosci, [], 'nadawca nie dostaje własnej także przez do wszystkich');
 });
 
 test('SK4. odpowiedź trafia do autora wiadomości, na którą odpowiada, także gdy do wskazuje kogoś innego; wątek liczy odpowiedzi', async () => {

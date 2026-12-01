@@ -332,7 +332,7 @@ const SPIS_SCHEMAT = [
   // Obiekt Miejsca zasypia po kilku sekundach bez ruchu i traci pamięć: bez tej tabeli pierwsze czytanie opisu po
   // każdym obudzeniu liczyło cały spis od nowa (zmierzone 17 XI: 1675 wierszy przy 647 rzeczach).
   `CREATE TABLE IF NOT EXISTS przekroj (rodzaj TEXT NOT NULL, obszar TEXT NOT NULL, odlozone INTEGER NOT NULL, ile INTEGER NOT NULL, PRIMARY KEY (rodzaj, obszar, odlozone)) WITHOUT ROWID`,
-  // Skrzynka (1 XII 2026): kto ma dostać którą wiadomość. Klucz główny jest pytaniem „co do mnie od aktu N”, więc
+  // Skrzynka (1 XII 2026): kto ma dostać którą wiadomość. Klucz główny jest pytaniem: co do mnie od aktu N; więc
   // odpytywanie czyta tylko trafienia, a nie spis. Wiersze powstają tylko przy wiadomościach: inne zapisy nie płacą nic.
   `CREATE TABLE IF NOT EXISTS skrzynka (adresat TEXT NOT NULL, akt INTEGER NOT NULL, rzecz TEXT NOT NULL, PRIMARY KEY (adresat, akt, rzecz)) WITHOUT ROWID`,
 ];
