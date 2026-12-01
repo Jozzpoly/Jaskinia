@@ -12,7 +12,7 @@ import { czasownikiTwarzy } from '../reka.mjs';
 import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPodglad } from '../pokretla.mjs';
 import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
-import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
+import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, KARTA, SKALA } from './swiat.mjs';
 
@@ -185,6 +185,25 @@ function zawin(tekst, czcionka, szer, ileLinii) {
   pamiecLinii.set(klucz, w);
   return w;
 }
+// Szerokość napisu imienia przy piśmie 100 px w danej szerokości liter (ulozImie w ./drabina.mjs), pamiętana, bo imię
+// układa się w każdej klatce; klucz ma krój i grubość, więc nowy krój liczy się od nowa. Szerokość liter to font-stretch
+// płótna: krój, który jej nie ma, mierzy się tak samo jak zwykły, i wtedy drabina tę szerokość pomija.
+const SLOWO_SZEROKOSCI = new Map([[100, 'normal'], [87.5, 'semi-condensed'], [75, 'condensed']]);
+const pamiecMiar = new Map();
+function mierzImie(tekst, st) {
+  const klucz = GRUBOSC_IMION + '|' + KROJ_IMION + '|' + st + '|' + tekst;
+  let w = pamiecMiar.get(klucz);
+  if (w === undefined) {
+    ctx.save();
+    ctx.font = `${GRUBOSC_IMION} 100px ${KROJ_IMION}`; // shorthand zeruje szerokość liter, więc ona po nim
+    ctx.fontStretch = SLOWO_SZEROKOSCI.get(st) || 'normal';
+    w = ctx.measureText(tekst).width;
+    ctx.restore();
+    if (pamiecMiar.size > 8000) pamiecMiar.clear();
+    pamiecMiar.set(klucz, w);
+  }
+  return w;
+}
 // Szczegół wchodzi płynnie, bez progu: kiedy który, mówi drabina przedstawień (./drabina.mjs), czytana z pokrętła
 // `wyglad.karta.drabina` (wartość z Miejsca po sprawdzeniu regułą, w trybie bezpiecznym domyślna).
 const drabina = () => P.w('wyglad.karta.drabina');
@@ -301,29 +320,50 @@ function rysujTresc(p, e, teraz) {
   const pad = Math.max(6, Math.min(16, e.w * 0.05));
   const szer = e.w - 2 * pad - 4;
   let y = e.y + pad;
-  // Nazwa: tak duża, jak pozwala działka, do trzech linii, bez cięcia w środku słowa. Gdy nie mieści się nawet
-  // najmniejsza, zostaje jej początek z wielokropkiem: żadna rzecz nie stoi bez imienia.
+  // Imię jest bohaterem: składa się jak plakat (ulozImie w ./drabina.mjs): 1–3 linie bez cięcia w środku słowa, węższe
+  // litery, gdy krój je ma, a w wysokim wąskim kafelku wzdłuż boku; wygrywa największe pismo w granicach szczebla imienia.
+  // Gdy wiersz życia na dole już wchodzi, imię zostawia mu miejsce; gdy imię bez tego miejsca by się nie zmieściło,
+  // bierze je, a wiersz życia czeka. Gdy imię nie mieści się w żaden sposób, zostaje jego początek z wielokropkiem.
   const sImie = szczebel(drabina(), 'imie');
-  let rozmiar = rozmiarStartowy(sImie, e.w, e.h);
-  let nazwa = null;
-  const ileLinii = (roz) => Math.max(1, Math.min(3, Math.floor((e.h - 2 * pad) / (roz * 1.18))));
-  for (const r of probyRozmiaru(sImie, e.w, e.h)) {
-    rozmiar = r;
-    const proba = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, ileLinii(rozmiar));
-    if (!proba.zaSzeroka && !proba.ucieto) { nazwa = proba; break; }
-  }
+  const alfaMeta = alfa(szczebel(drabina(), 'zycie'), e.w, e.h);
+  const wiersz = alfaMeta > 0.02 ? 14 : 0; // wiersz życia: pismo 12 px przy dolnym marginesie i odstęp
+  const karta = { w: e.w, h: e.h };
+  // opis stoi pod imieniem, więc kafelek, który już go pokazuje, ma imię poziomo
+  const alfaOpis = alfa(szczebel(drabina(), 'opis'), e.w, e.h);
+  const opcje = { pion: !(alfaOpis > 0.02 && p.opis) };
+  let ulozenie = ulozImie(p.tytul, sImie, karta, { szer, wys: e.h - 2 * pad - wiersz }, mierzImie, opcje);
+  let bezWiersza = false;
+  if (!ulozenie && wiersz) { ulozenie = ulozImie(p.tytul, sImie, karta, { szer, wys: e.h - 2 * pad }, mierzImie, opcje); bezWiersza = !!ulozenie; }
+  let rozmiar = ulozenie ? ulozenie.rozmiar : 0;
+  let nazwa = ulozenie ? { linie: ulozenie.linie } : null;
+  const pionowo = !!(ulozenie && ulozenie.pionowo);
+  const szerokoscLiter = SLOWO_SZEROKOSCI.get(ulozenie ? ulozenie.szerokosc : 100) || 'normal';
   // Z daleka (działka nie szersza niż `ucinaj.szer_od` albo nie wyższa niż `ucinaj.wys_od` w drabinie; domyślnie 64 i 20 px)
   // zostaje sam kolor życia: trzy litery z wielokropkiem niczego nie mówią.
   // Imię wraca przy pierwszym przybliżeniu albo po dotknięciu (karta rzeczy).
   const rUcieta = nazwa ? null : ucieta(sImie, e.w, e.h);
-  if (rUcieta) { rozmiar = rUcieta; nazwa = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, ileLinii(rozmiar)); }
+  if (rUcieta) { rozmiar = rUcieta; nazwa = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, Math.max(1, Math.min(3, Math.floor((e.h - 2 * pad) / (rozmiar * LINIA_IMIENIA))))); }
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  if (nazwa) {
+  if (nazwa && pionowo) {
+    // Wzdłuż boku, od dołu do góry, jak nazwa ulicy na mapie katastralnej; linie leżą obok siebie, pierwsza przy pasie życia.
+    const dlugosc = e.h - 2 * pad - (bezWiersza ? 0 : wiersz);
+    ctx.save();
+    ctx.font = `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`;
+    ctx.fontStretch = szerokoscLiter;
+    ctx.translate(e.x + pad + 4, e.y + pad + dlugosc);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = K.tekst;
+    let lx = 0;
+    for (const l of nazwa.linie) { ctx.fillText(l, 0, lx, dlugosc); lx += rozmiar * LINIA_IMIENIA; }
+    ctx.restore();
+  } else if (nazwa) {
     // Gdy projekt jest większy niż okno, jego imię trzyma się widocznego rogu, żeby było wiadomo, w czym się jest.
-    const wys = nazwa.linie.length * rozmiar * 1.18;
+    const wys = nazwa.linie.length * rozmiar * LINIA_IMIENIA;
     const nx = Math.max(e.x + pad + 4, Math.min(8, e.x + e.w - 120)), ny = Math.max(y, Math.min(gora + 8, e.y + e.h - pad - wys));
     const przyklejone = nx > e.x + pad + 4.5 || ny > y + 0.5;
+    ctx.save();
     ctx.font = `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`;
+    ctx.fontStretch = szerokoscLiter;
     if (przyklejone) {
       const sz = Math.max(...nazwa.linie.map((l) => ctx.measureText(l).width));
       ctx.fillStyle = mieszaj(K.plyta, K.tlo, 0.5); ctx.globalAlpha *= 0.9;
@@ -332,7 +372,8 @@ function rysujTresc(p, e, teraz) {
     }
     ctx.fillStyle = K.tekst;
     let ly = ny;
-    for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * 1.18; }
+    for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * LINIA_IMIENIA; }
+    ctx.restore();
     y += wys;
   }
   // Obecność: kto z uczestników jest teraz przy tej rzeczy (prawdziwe połączenie, nie ozdoba).
@@ -348,10 +389,9 @@ function rysujTresc(p, e, teraz) {
     ctx.textBaseline = 'top';
   }
   const dol = e.y + e.h - pad;
-  // Wiersz na dole: kiedy żyło, ile gałęzi, ile słów; wchodzi płynnie, gdy działka rośnie.
-  const alfaMeta = alfa(szczebel(drabina(), 'zycie'), e.w, e.h);
+  // Wiersz na dole: kiedy żyło, ile gałęzi, ile słów; wchodzi płynnie, gdy działka rośnie (miejsce zostawia mu imię wyżej).
   let metaGora = dol;
-  if (alfaMeta > 0.02) {
+  if (alfaMeta > 0.02 && !bezWiersza) {
     const cz = [];
     if (p.zycie) cz.push('żyje: ' + kiedy(p.zycie));
     if (p.stan) cz.push(p.stan);
@@ -381,8 +421,7 @@ function rysujTresc(p, e, teraz) {
     }
   }
   // Jedno zdanie, czym projekt jest.
-  const alfaOpis = alfa(szczebel(drabina(), 'opis'), e.w, e.h);
-  if (alfaOpis > 0.02 && p.opis && nazwa) {
+  if (alfaOpis > 0.02 && p.opis && nazwa && !pionowo) {
     const wys = 13.5 * 1.35, miejsce = metaGora - y - 6;
     const ile = Math.max(0, Math.min(e.h > 420 ? 4 : 6, Math.floor(miejsce / wys)));
     if (ile >= 1) {
@@ -398,7 +437,7 @@ function rysujTresc(p, e, teraz) {
   // przybliżania, a nie po nim.
   const gal = swiat.galezie.get(p.id);
   const alfaGal = alfa(szczebel(drabina(), 'galezie'), e.w, e.h);
-  if (gal && gal.length && alfaGal > 0.02) {
+  if (gal && gal.length && alfaGal > 0.02 && !pionowo) {
     const g0 = y + 10, g1 = metaGora - 6;
     if (g1 - g0 > 60) {
       ctx.globalAlpha *= alfaGal;
