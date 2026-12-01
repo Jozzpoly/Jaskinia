@@ -2,7 +2,7 @@
 // Drogę przez drzwi (kto dostaje którą wiadomość) sprawdza worker/skrzynka.test.mjs; tu tylko to, co liczy twarz.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci, tytulZLiczba, nowePilne } from '../public/start/skrzynka.mjs';
+import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci, tytulZLiczba, nowePilne, doPrzeczytania } from '../public/start/skrzynka.mjs';
 
 const w = (n, cechy = {}) => ({ rzecz: 'w' + n, akt: n, od: 'opus-code', kiedy: '2026-12-01T22:0' + (n % 10) + ':00.000Z', do: ['jozz'], tresc: 'treść ' + n, odpowiedzi: 0, pilnosc: 'czeka', ...cechy });
 
@@ -55,4 +55,11 @@ test('K6. tytuł karty z liczbą nowych bez nawarstwiania; pilne to tylko nowe z
   const lista = [w(1, { pilnosc: 'budzi' }), w(2, { pilnosc: 'budzi' }), w(3)];
   assert.deepEqual(nowePilne(lista, new Set(['w1'])).map((x) => x.rzecz), ['w2']);
   assert.deepEqual(nowePilne(lista, new Set(['w1', 'w2', 'w3'])), []);
+});
+
+test('K7. do oznaczenia: tylko nieprzeczytane (znacznik z Miejsca albo pamięć przeglądarki), najwyżej 200', () => {
+  const lista = [{ ...w(1), przeczytana: true }, { ...w(2), przeczytana: false }, w(3), w(4)];
+  assert.deepEqual(doPrzeczytania(lista, new Set(['w4'])), ['w2', 'w3']);
+  const duzo = Array.from({ length: 250 }, (_, i) => ({ ...w(i + 1), przeczytana: false }));
+  assert.equal(doPrzeczytania(duzo, new Set()).length, 200);
 });

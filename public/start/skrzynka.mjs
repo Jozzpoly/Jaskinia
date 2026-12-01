@@ -3,8 +3,10 @@
 // z jego imieniem w „do” albo do wszystkich; Start pokazuje je w pasku jako „skrzynka” z liczbą nowych, a odpowiedź
 // to jedno dotknięcie gotowego wyboru albo własne słowa. Odpowiedź idzie nową wiadomością (odpowiada_na), bo
 // wysłana wiadomość się nie zmienia.
-// Co przeczytane, pamięta na razie ta przeglądarka (krok 1b Opusa Code przeniesie to do Miejsca: pole przeczytana
-// w odpowiedzi skrzynki; gdy przyjdzie, liczy się ono, a nie pamięć tej przeglądarki). Status: próba (TYMCZASOWE.md).
+// Co przeczytane, mówi Miejsce (krok 1b Opusa Code: pole przeczytana, znacznik POST …/skrzynka/przeczytane), więc
+// komputer i telefon widzą to samo; pamięć przeglądarki zostaje tylko na wypadek drzwi bez tego pola. Pierwszy odczyt
+// to najnowsze 50 (najnowsze=1), starsze na żądanie (przed=), a potem tylko to, co przyszło po ostatnim znanym akcie.
+// Status: próba (TYMCZASOWE.md).
 // Górna część to czyste rachunki bez DOM (sprawdziany w worker/start-skrzynka.test.mjs), dolna to twarz.
 
 export const PAMIEC_PRZECZYTANYCH = 'jaskinia:start:skrzynka:przeczytane';
@@ -46,6 +48,9 @@ export function ruchNowej(adresat, tresc) {
 // Tytuł karty przeglądarki z liczbą nowych na początku, jak w poczcie: „(2) Jaskinia: Start”; bez nowych sam tytuł.
 export const tytulZLiczba = (tytul, n) => (n > 0 ? `(${n}) ` : '') + String(tytul).replace(/^\(\d+\)\s+/, '');
 
+// Które wiadomości oznaczyć jako przeczytane: nieprzeczytane z listy, najwyżej 200 (granica drzwi znacznika).
+export const doPrzeczytania = (lista, przeczytane) => lista.filter((w) => nieprzeczytana(w, przeczytane)).map((w) => w.rzecz).slice(0, 200);
+
 // Pilne, które przyszły po tym, co twarz już znała: o nich mówi komunikat także przy zamkniętym panelu.
 export const nowePilne = (lista, znane) => lista.filter((w) => w.pilnosc === 'budzi' && !znane.has(w.rzecz));
 
@@ -59,6 +64,8 @@ const zapisz = (pamiec, klucz, wartosc) => { try { pamiec.setItem(klucz, JSON.st
 
 export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pamiec = globalThis.localStorage }) {
   let lista = [], ostatni = 0, jest = false, czeka = null, biegnie = false, znowu = false, czyjaLista = null, odcisk = '';
+  let najstarszy = null, starsze = false;
+  const PIERWSZA = 50;
   let nowePrzyOtwarciu = new Set();
   // to, co ręka zaczęła w panelu, przeżywa przerysowanie (nowa wiadomość przychodzi w trakcie pisania odpowiedzi)
   const szkice = new Map(), rozwiniete = new Set();
@@ -86,17 +93,26 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     try {
       const ja = drzwi.imie || null;
       if (ja !== czyjaLista) { lista = []; ostatni = 0; czyjaLista = ja; calosc = true; jest = false; }
-      let od = calosc ? 0 : ostatni, zebrane = [], wiecej = true;
-      for (let krok = 0; wiecej && krok < 10; krok++) {
-        const d = await drzwi.czytaj('/api/srodowisko/skrzynka?od=' + od + '&ile=200');
-        zebrane = zebrane.concat(d.wiadomosci || []);
-        od = Number.isInteger(d.ostatni) ? d.ostatni : od;
-        wiecej = !!d.wiecej;
+      let zebrane = [], od = ostatni;
+      if (calosc || !jest) {
+        // najnowsze najpierw, jedna strona; ostatni to najnowszy akt, od którego pytamy potem o to, co doszło
+        const d = await drzwi.czytaj('/api/srodowisko/skrzynka?najnowsze=1&ile=' + PIERWSZA);
+        zebrane = d.wiadomosci || [];
+        od = Number.isInteger(d.ostatni) ? d.ostatni : 0;
+        najstarszy = Number.isInteger(d.najstarszy) ? d.najstarszy : null;
+        starsze = !!d.wiecej;
+      } else {
+        for (let krok = 0, wiecej = true; wiecej && krok < 10; krok++) {
+          const d = await drzwi.czytaj('/api/srodowisko/skrzynka?od=' + od + '&ile=200');
+          zebrane = zebrane.concat(d.wiadomosci || []);
+          od = Number.isInteger(d.ostatni) ? d.ostatni : od;
+          wiecej = !!d.wiecej;
+        }
       }
       const znane = new Set(lista.map((w) => w.rzecz));
       const pierwszyRaz = !jest;
-      lista = calosc ? scal([], zebrane) : scal(lista, zebrane);
-      ostatni = Math.max(calosc ? 0 : ostatni, od);
+      lista = calosc || !jest ? scal([], zebrane) : scal(lista, zebrane);
+      ostatni = od;
       jest = true;
       // pilna, która przyszła teraz (nie przy pierwszym odczycie po wejściu), mówi o sobie od razu
       const pilne = pierwszyRaz ? [] : nowePilne(lista, znane).filter((w) => nieprzeczytana(w, przeczytane));
@@ -105,9 +121,9 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     biegnie = false;
     // przy otwartym panelu to, co przyszło, ręka właśnie widzi: jest nowe (wyróżnione), ale już przeczytane
     if (!panel.hidden) {
-      let doszly = 0;
-      for (const w of lista) if (nieprzeczytana(w, przeczytane)) { nowePrzyOtwarciu.add(w.rzecz); przeczytane.add(w.rzecz); doszly++; }
-      if (doszly) zapisz(pamiec, PAMIEC_PRZECZYTANYCH, [...przeczytane].slice(-2000));
+      const doszly = doPrzeczytania(lista, przeczytane);
+      for (const id of doszly) nowePrzyOtwarciu.add(id);
+      oznacz(doszly);
     }
     rysujGuzik();
     const nowyOdcisk = lista.map((w) => w.rzecz + ':' + (w.odpowiedzi || 0)).join(',');
@@ -116,6 +132,30 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     if (znowu) { const c = znowu === true; znowu = false; odswiez(c); }
   }
   const zaplanuj = (ms = 300) => { clearTimeout(czeka); czeka = setTimeout(() => odswiez(false), ms); };
+
+  // Znacznik przeczytania: w Miejscu (ten sam na każdym urządzeniu), a na liście od razu, żeby liczba zeszła bez czekania;
+  // pamięć przeglądarki dostaje to samo na wypadek drzwi bez pola przeczytana.
+  function oznacz(ids) {
+    if (!ids.length) return;
+    const zbior = new Set(ids);
+    let wMiejscu = false;
+    for (const w of lista) if (zbior.has(w.rzecz)) { if (typeof w.przeczytana === 'boolean') { w.przeczytana = true; wMiejscu = true; } przeczytane.add(w.rzecz); }
+    zapisz(pamiec, PAMIEC_PRZECZYTANYCH, [...przeczytane].slice(-2000));
+    if (wMiejscu) fetch('/api/srodowisko/skrzynka/przeczytane', { method: 'POST', headers: drzwi.naglowki({ 'content-type': 'application/json' }), body: JSON.stringify({ rzeczy: ids }) }).catch(() => { /* następny pełny odczyt pokaże je znowu jako nowe */ });
+  }
+  async function wczytajStarsze() {
+    if (!starsze || najstarszy === null) return;
+    try {
+      const d = await drzwi.czytaj('/api/srodowisko/skrzynka?najnowsze=1&ile=' + PIERWSZA + '&przed=' + najstarszy);
+      lista = scal(lista, d.wiadomosci || []);
+      najstarszy = Number.isInteger(d.najstarszy) ? d.najstarszy : null;
+      starsze = !!d.wiecej && najstarszy !== null;
+      // starsze, które ręka właśnie otworzyła, oglądała: przeczytane, ale bez wyróżnienia nowych
+      oznacz(doPrzeczytania(d.wiadomosci || [], przeczytane));
+    } catch (b) { komunikat('Nie udało się przeczytać starszych: ' + b.message, true); }
+    rysuj();
+    rysujGuzik();
+  }
 
   async function wyslij(ruch, coPowiedziec) {
     if (!ruch) return false;
@@ -163,15 +203,16 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
             b.disabled = false;
           } }))));
     }
+    if (starsze) panel.append(el('button', { klasa: 'starsze', tekst: 'starsze wiadomości', klik: wczytajStarsze }));
     // ręka pisała w polu, które właśnie narysowało się od nowa: kursor wraca na koniec jej tekstu
     if (fokus) { const p = panel.querySelector('textarea[data-szkic="' + CSS.escape(fokus) + '"]'); if (p) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } }
   }
 
   function otworz() {
     // nowe od ostatniego otwarcia zostają wyróżnione, dopóki panel jest otwarty; liczba w pasku znika od razu
-    nowePrzyOtwarciu = new Set(lista.filter((w) => nieprzeczytana(w, przeczytane)).map((w) => w.rzecz));
-    for (const w of lista) przeczytane.add(w.rzecz);
-    zapisz(pamiec, PAMIEC_PRZECZYTANYCH, [...przeczytane].slice(-2000));
+    const nowe = doPrzeczytania(lista, przeczytane);
+    nowePrzyOtwarciu = new Set(nowe);
+    oznacz(nowe);
     panel.hidden = false;
     guzik.setAttribute('aria-expanded', 'true');
     rysuj();
