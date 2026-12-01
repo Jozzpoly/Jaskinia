@@ -26,7 +26,9 @@ export class Drzwi {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       this._czeka = 5000;
-      if (!this._g) { this._proba = 0; this.polacz(); }
+      // kanał tylko po udanym starcie: przy Miejscu zamkniętym dla zwiedzającego (pod jego adresem bez hasła) nie ma po co
+      // otwierać gniazda anonimowo, zanim ktoś wejdzie (atak na #120, uwaga 4)
+      if (!this._g && this._ruszylo) { this._proba = 0; this.polacz(); }
       if (this._zalegle) { this._zalegle = false; this.zaplanujDogonienie(0); }
     });
   }
@@ -42,9 +44,15 @@ export class Drzwi {
   }
 
   async czytaj(sciezka) {
+    const zKluczem = this.klucz;
     let o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' });
-    // Klucz, którego Miejsce już nie zna, nie może zamknąć strony: zapominamy go i czytamy jak zwiedzający.
-    if (o.status === 401 && this.klucz) { this.klucz = ''; localStorage.removeItem(KLUCZ); o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' }); }
+    // Klucz, którego Miejsce już nie zna, nie może zamknąć strony: zapominamy go i czytamy jak zwiedzający. Liczy się klucz,
+    // z którym poszło TO pytanie: opis i spis idą równolegle, więc drugie 401 przychodzi, gdy pierwsze już klucz zapomniało,
+    // i bez tego kończyło się „nieznany klucz” zamiast pytania jako zwiedzający (atak na #120, uwaga 3).
+    if (o.status === 401 && zKluczem) {
+      if (this.klucz === zKluczem) { this.klucz = ''; localStorage.removeItem(KLUCZ); }
+      o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' });
+    }
     const d = await o.json().catch(() => null);
     if (!o.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || 'odpowiedź ' + o.status);
     return d;
