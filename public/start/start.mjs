@@ -786,7 +786,7 @@ addEventListener('message', (e) => {
   const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
   const mowi = okno && okno.querySelector('.pasek .mowi');
   if (!mowi) return;
-  const tekst = typeof m.text === 'string' ? m.text.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+  const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
   mowi.textContent = tekst;
   if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
 });
