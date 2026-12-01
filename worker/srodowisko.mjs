@@ -332,6 +332,9 @@ const SPIS_SCHEMAT = [
   // Obiekt Miejsca zasypia po kilku sekundach bez ruchu i traci pamięć: bez tej tabeli pierwsze czytanie opisu po
   // każdym obudzeniu liczyło cały spis od nowa (zmierzone 17 XI: 1675 wierszy przy 647 rzeczach).
   `CREATE TABLE IF NOT EXISTS przekroj (rodzaj TEXT NOT NULL, obszar TEXT NOT NULL, odlozone INTEGER NOT NULL, ile INTEGER NOT NULL, PRIMARY KEY (rodzaj, obszar, odlozone)) WITHOUT ROWID`,
+  // Skrzynka (1 XII 2026): kto ma dostać którą wiadomość. Klucz główny jest pytaniem „co do mnie od aktu N”, więc
+  // odpytywanie czyta tylko trafienia, a nie spis. Wiersze powstają tylko przy wiadomościach: inne zapisy nie płacą nic.
+  `CREATE TABLE IF NOT EXISTS skrzynka (adresat TEXT NOT NULL, akt INTEGER NOT NULL, rzecz TEXT NOT NULL, PRIMARY KEY (adresat, akt, rzecz)) WITHOUT ROWID`,
 ];
 
 export class Srodowisko {
@@ -514,6 +517,8 @@ export class Srodowisko {
       widokNa: (widok, akt) => cel.widokNa(widok, akt, { dla: kto }),
       // Pochodzenie kopii (warianty, 19 XI 2026): tylko przy kopii, którą czytający widzi, a o źródle jego oczami.
       pochodzenieDla: (id) => (cel.rzecz(id, { dla: kto }) === null ? null : cel.pochodzenieDla(id, kto)),
+      // Skrzynka (1 XII 2026): wiadomości do tego, kto czyta, o nim samym i jego oczami (rzeczyWiele z dla).
+      skrzynka: (o = {}) => cel.skrzynka(kto, o),
       // Pamiętane liczby są liczone DLA KOGOŚ, odkąd czytanie zależy od tego, kto czyta. Wspólny klucz podałby
       // zwiedzającemu liczbę policzoną dla uczestnika (albo odwrotnie) i to byłby wyciek przez licznik, nie przez listę.
       pamietaj: (klucz, licz) => cel.pamietaj(`${klucz}|dla:${kto ?? ''}`, licz),
@@ -1457,6 +1462,10 @@ export class Srodowisko {
       if (stara && zKlucza && !('wersja' in c)) return blad(409, `rzecz o tym kluczu już jest (${id}); żeby ją zmienić, podaj jej wersję z odczytu albo "wersja":"dowolna"`, { rzecz: id, wersja: stara.wersja });
       if (stara && !zKlucza) return blad(409, 'ten op założył już inną rzecz; nowa rzecz potrzebuje nowego op', widzi(id) ? { rzecz: id } : {});
     }
+    // Wiadomość po wysłaniu się nie zmienia, a inna rzecz nie staje się wiadomością: adresat czyta tę treść, którą
+    // dostał, a odpowiedź idzie nową wiadomością (skrzynka, 1 XII 2026).
+    if (stara && (stara.rodzaj === 'wiadomosc/1' || rodzaj === 'wiadomosc/1')) return blad(409, 'wiadomość po wysłaniu się nie zmienia i żadna rzecz nie staje się wiadomością: odpowiedz nową (cecha odpowiada_na) albo odłóż ją (co: odloz)');
+    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy); if (w) return blad(400, w); }
     if (stara && !('wersja' in c)) return blad(400, 'wersja: numer z pola wersja Twojego ostatniego odczytu tej rzeczy; bez niego nie wiadomo, czy nie nadpisujesz cudzej zmiany', { wersja: stara.wersja });
     const rola = this.rola(kto);
     let obszar;
@@ -2199,6 +2208,7 @@ export class Srodowisko {
         odlozone = excluded.odlozone, szukane = excluded.szukane, zmienil = excluded.zmienil, zmieniono = excluded.zmieniono`,
       id, rodzaj, obszar ?? null, zapis, akt, odlozone ? 1 : 0, doSzukania(cechy), kto, t, kto, t);
     this._odniesienia(id, rodzaj, cechy, ksztalt);
+    if (rodzaj === 'wiadomosc/1' && !bylo) this._adresuj(id, cechy, kto, akt);
     // Rzeczy, które z natury leżą z tą rzeczą, idą za nią w tej samej chwili (ich zapisy się nie zmieniają, bo obszaru
     // nie niosą). Inaczej po przeniesieniu widoku jego położenia zostawałyby w starym obszarze i pod starym prawem.
     if (bylo && (bylo.obszar ?? null) !== (obszar ?? null)) this._pociagnij(id, obszar ?? null);
@@ -2406,6 +2416,56 @@ export class Srodowisko {
     return wskazany ? z.tresc : null;
   }
 
+  // --- skrzynka: co do mnie od aktu N (1 XII 2026, krok 1) --------------------------------------------------------
+  // To, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią na numer), na warstwie rzeczy. Jedno tanie
+  // pytanie, które zadaje każda linia na początku kroku i strona właściciela: czyta wiersze adresów pytającego (klucz
+  // główny tabeli skrzynka), potem jednym zapytaniem same znalezione wiadomości. Kursor trzyma pytający (od), więc
+  // doręczenie niczego nie zapisuje. Odłożona albo leżąca tam, dokąd pytający nie ma wstępu, nie wychodzi; własna też nie.
+  _wadaWiadomosci(cechy) {
+    const d = cechy.do;
+    if (!Array.isArray(d) || !d.length || d.some((x) => typeof x !== 'string')) return 'do: lista adresatów, np. ["jozz"] albo ["wszyscy"]';
+    if (d.length > 50) return 'do: najwyżej 50 adresatów; do wszystkich pisze się ["wszyscy"]';
+    // Nadawcę, czas i numer bierze Miejsce z aktu. Cecha o tej nazwie podszywałaby się pod nie (sprawdzian SK10).
+    const zastrzezone = ['od', 'kiedy', 'akt', 'rzecz', 'odpowiedzi'].filter((n) => Object.hasOwn(cechy, n));
+    if (zastrzezone.length) return `cechy: ${zastrzezone.join(', ')} nie wpisuje się do wiadomości: nadawcę i czas bierze Miejsce z aktu`;
+    const znani = new Set([this.wlasciciel, ...this.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' }).map((u) => u.cechy.imie)]);
+    const obcy = d.filter((a) => a !== 'wszyscy' && !znani.has(a));
+    if (obcy.length) return `do: nie ma tu uczestnika ${obcy.map((a) => JSON.stringify(a)).join(', ')}; adresatem jest imię uczestnika tego Miejsca (${[...znani].filter(Boolean).sort().join(', ')}) albo "wszyscy"`;
+    const w = cechy.wybory;
+    if (w !== undefined && (!Array.isArray(w) || w.length < 2 || w.length > 4 || w.some((x) => typeof x !== 'string' || !x.trim() || x.length > 80)))
+      return 'wybory: od 2 do 4 krótkich odpowiedzi (każda do 80 znaków) do wybrania jednym dotknięciem';
+    return null;
+  }
+
+  // Adresaci: imiona z cechy do (albo jeden wiersz "wszyscy") i autor wiadomości, na którą ta odpowiada. Nadawca nie
+  // dostaje własnej.
+  _adresuj(id, cechy, kto, akt) {
+    const adr = new Set(Array.isArray(cechy.do) ? cechy.do.filter((x) => typeof x === 'string') : []);
+    if (typeof cechy.odpowiada_na === 'string') {
+      const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0];
+      if (r) adr.add(r.utworzyl);
+    }
+    adr.delete(kto);
+    for (const a of adr) this.r.sql.exec(`INSERT OR IGNORE INTO skrzynka (adresat, akt, rzecz) VALUES (?, ?, ?)`, a, akt, id);
+  }
+
+  skrzynka(kto, { od = 0, ile = 50 } = {}) {
+    const n = Math.max(1, Math.min(200, Number.isInteger(ile) ? ile : 50));
+    const start = Number.isInteger(od) && od > 0 ? od : 0;
+    const wiersze = this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt > ? ORDER BY akt LIMIT ?`, kto, start, n + 1);
+    const brane = wiersze.slice(0, n);
+    const mapa = this.rzeczyWiele(brane.map((w) => w.rzecz), { dla: kto });
+    const wiadomosci = [];
+    for (const w of brane) {
+      const rz = mapa.get(w.rzecz);
+      if (!rz || rz.odlozone || rz.utworzyl === kto) continue;
+      const odp = this.q(`SELECT COUNT(*) AS n FROM odniesienia WHERE cel = ? AND cecha = 'odpowiada_na'`, rz.id)[0];
+      // pola z aktu na końcu: żadna cecha ich nie nadpisze, nawet gdy wiadomość weszła drogą, która nie sprawdza cech
+      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: odp ? odp.n : 0 });
+    }
+    return { ok: true, do: kto, od: start, wiadomosci, ostatni: brane.length ? brane[brane.length - 1].akt : start, wiecej: wiersze.length > n };
+  }
+
   // --- co czeka na właściciela ------------------------------------------------------------------------------------
   czeka() {
     return { propozycje: this.wszystkie({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka' } }), prosby: this.wszystkie({ rodzaj: 'prosba/1', gdzie: { stan: 'czeka' } }) };
@@ -2418,6 +2478,7 @@ export class Srodowisko {
   _przebuduj() {
     this.r.sql.exec(`DELETE FROM rzeczy`);
     this.r.sql.exec(`DELETE FROM odniesienia`);
+    this.r.sql.exec(`DELETE FROM skrzynka`);
     const glowy = this.q(`SELECT g.nazwa, g.zapis, g.akt, z.rodzaj, z.tresc FROM glowy g JOIN zapisy z ON z.id = g.zapis WHERE g.nazwa LIKE 'rzecz:%' ORDER BY g.akt`);
     for (const g of glowy) {
       const id = g.nazwa.slice(6);
@@ -2436,6 +2497,11 @@ export class Srodowisko {
     this._zbudujPrzekroj();
     this._role = { nr: -1, mapa: new Map() };
     for (const rz of this.wszystkie({ odlozone: 'razem' })) this._odniesienia(rz.id, rz.rodzaj, rz.cechy, this.ksztaltDla(rz.rodzaj));
+    // adresy wiadomości: akt pierwszego położenia, bo wiadomość się nie zmienia (odłożenie przesuwa tylko spis)
+    for (const rz of this.wszystkie({ rodzaj: 'wiadomosc/1', odlozone: 'razem' })) {
+      const a = this.q(`SELECT nr FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr LIMIT 1`, 'rzecz:' + rz.id)[0];
+      if (a) this._adresuj(rz.id, rz.cechy, rz.utworzyl, a.nr);
+    }
     // zapis rzeczy z regułą lezy_z obszaru nie niesie (albo niesie dawny): spis dostaje go z rzeczy wskazanej.
     // To jest zwykłe liczenie spisu od nowa, a nie poprawka zastanego, więc nie zostawia śladu wyrównania.
     this.wyrownajZNatury({ slad: false });

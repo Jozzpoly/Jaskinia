@@ -84,6 +84,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   const w = s.dla(goscCzyta === null ? czytelnik : s.czytelnikOkna(czytelnik, goscCzyta));
   if (request.method === 'GET') {
     if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
+    // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
+    if (sciezka === '/api/srodowisko/skrzynka') return kto ? json(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50 })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     if (sciezka.startsWith('/gosc/')) {
       const kod = w.kodGoscia(sciezka.slice(6));
       if (kod === null) return tekst('Nie ma takiego kodu gościa (kod wychodzi pod adresem dopiero wtedy, gdy wskazuje go rzecz rodzaju gosc).\n', 404);
