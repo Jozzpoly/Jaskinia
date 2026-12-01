@@ -322,8 +322,12 @@ function rysuj() {
     rysujProjekt(p, e, teraz);
   }
   if (!swiat.projekty.length) {
+    // Słowami ręki, w kilku liniach zamiast jednej ściśniętej (na telefonie zdanie zgniatało się do nieczytelnego paska).
+    // Agent znajdzie drogę w /co-tu-jest; tu mówimy właścicielowi, co się stanie, nie jaki ruch to robi.
     ctx.fillStyle = K.ciche; ctx.font = '15px ' + KROJ; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('W tym Miejscu nie ma jeszcze projektów. Przynosi je obserwator faktów albo ruch poloz (opis: /co-tu-jest).', okno.w / 2, okno.h / 2, okno.w - 40);
+    const pusto = zawin('Tu jeszcze nic nie leży. Gdy agent albo obserwator faktów przyniesie projekty, pojawią się tu same.', ctx.font, Math.min(520, okno.w - 40), 4);
+    const y0 = (gora + okno.h) / 2 - (pusto.linie.length - 1) * 11;
+    pusto.linie.forEach((l, i) => ctx.fillText(l, okno.w / 2, y0 + i * 22));
   }
 }
 
