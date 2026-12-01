@@ -14,7 +14,7 @@ import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
-  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, KARTA, SKALA } from './swiat.mjs';
+  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +44,7 @@ const lp = (n, a, b, c) => `${n} ${n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && 
 const OKO = 'jaskinia:start:oko';
 const plotno = $('plotno'), ctx = plotno.getContext('2d');
 const okno = { w: 1, h: 1 };
-let dpr = 1, gora = 40;                // gora: wysokość paska, pod którym nie rysujemy rzeczy przy "cały widok"
+let dpr = 1, gora = 40, dol = 0;       // gora: wysokość paska, pod którym nie rysujemy rzeczy przy "cały widok"; dol: legenda życia u dołu
 let swiat = null, staly = null, ciekly = null, pole = null, widok = null;
 let t = (() => { try { const z = JSON.parse(localStorage.getItem(OKO) || 'null'); return z && Number.isFinite(z.t) ? Math.max(0, Math.min(1, z.t)) : 1; } catch { return 1; } })();
 let kam = null, animT = null, animKam = null, suwakWRuchu = false;
@@ -64,7 +64,30 @@ const mieszaj = (a, b, ile) => { const A = rgb(a), B = rgb(b), k = Math.max(0, M
 function wczytajKolory() {
   const cs = getComputedStyle(document.documentElement);
   for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  rysujLegende();
   popros();
+}
+// Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty. Jedno miejsce dla kafelka,
+// jego pasa życia i legendy (z: żywość od 0 do 1 albo null, gdy projekt nie ma daty).
+const kolorPlyty = (z) => (z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3));
+const kolorPasa = (z) => (z === null ? K.stare : mieszaj(K.stare, K.zywe, z));
+// Legenda życia w lewym dolnym rogu (1 XII 2026): bez niej zieleń kafelków nic nie mówiła ręce, która nie czytała kodu.
+// Stara Jaskinia miała taką skalę pod mapą działek. Każdy stopień to mały kafelek w barwie płyty i pasa życia projektu,
+// który ostatnio żył tyle dni temu; barwy idą za motywem, więc legenda przerysowuje się razem z nimi.
+function rysujLegende() {
+  const l = $('legenda');
+  if (!l) return;
+  if (!l.childNodes.length) {
+    // ślepa ręka 1 XII: samo „żył:” nie mówiło, że chodzi o kolor kafelka; na szerokim ekranie zdanie wprost
+    wloz(l, el('span', { klasa: 'legenda-tytul' }, el('span', { klasa: 'dlugi', tekst: 'kolor projektu mówi, kiedy ostatnio żył:' }), el('span', { klasa: 'krotki', tekst: 'żył:' })),
+      LEGENDA_ZYCIA.map((s) => el('span', { klasa: 'legenda-stopien' }, el('i', { 'aria-hidden': 'true' }), el('span', { klasa: 'dlugi', tekst: s.dlugi }), el('span', { klasa: 'krotki', tekst: s.krotki }))));
+  }
+  const teraz = Date.now();
+  l.querySelectorAll('.legenda-stopien i').forEach((znak, n) => {
+    const z = zywosc(new Date(teraz - LEGENDA_ZYCIA[n].dni * 86400000).toISOString(), teraz);
+    znak.style.background = kolorPlyty(z);
+    znak.style.borderLeftColor = kolorPasa(z);
+  });
 }
 
 // --- pokrętła: wygląd i odczucie są danymi w Miejscu, nie stałymi w tym pliku -------------------------------------------
@@ -133,7 +156,7 @@ function poZmianie() {
   for (const [id, m] of wToku) swiat.miejsca.set(id, { ...(swiat.miejsca.get(id) || {}), ...m });
   if (wybrany && !swiat.projekty.some((p) => p.id === wybrany)) wybrany = null;
   przelicz();
-  if (!kam) kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora);
+  if (!kam) kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora, dol);
   rysujPasek(); rysujKarte(); rysujListe(); popros();
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
@@ -141,7 +164,7 @@ function poZmianie() {
 function przelicz() {
   if (!swiat) return;
   staly = ukladStaly(swiat);
-  pole = poleCieklego(staly.granice, okno.w / Math.max(1, okno.h - gora));
+  pole = poleCieklego(staly.granice, okno.w / Math.max(1, okno.h - gora - dol));
   ciekly = ukladCiekly(swiat, staly, pole);
   kolejnosc = null;
 }
@@ -275,9 +298,8 @@ function rysujProjekt(p, e, teraz) {
   const r = Math.min(Math.max(0, Number(P.w('wyglad.karta.rog')) || 0), e.w * 0.06, e.h * 0.1);
   ctx.save();
   if (ciagniety) { const c = P.w('odczucie.reka.cien_niesionej') || {}; ctx.shadowColor = typeof c.kolor === 'string' ? c.kolor : 'transparent'; ctx.shadowBlur = Math.max(0, Number(c.rozmycie) || 0); ctx.shadowOffsetX = Number(c.x) || 0; ctx.shadowOffsetY = Number(c.y) || 0; ctx.globalAlpha = 0.94; }
-  // Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty.
   zaokraglony(e.x, e.y, e.w, e.h, r);
-  ctx.fillStyle = z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3);
+  ctx.fillStyle = kolorPlyty(z);
   ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.lineWidth = wybrany === p.id || celZamiany === p.id ? 2.5 : 1;
@@ -290,7 +312,7 @@ function rysujProjekt(p, e, teraz) {
     zaokraglony(e.x, e.y, e.w, e.h, r);
     ctx.clip();
     // pasek życia przy lewej krawędzi
-    ctx.fillStyle = z === null ? K.stare : mieszaj(K.stare, K.zywe, z);
+    ctx.fillStyle = kolorPasa(z);
     ctx.fillRect(e.x, e.y, Math.max(3, Math.min(6, e.w * 0.02)), e.h);
     rysujTresc(p, e, teraz);
     ctx.restore();
@@ -475,10 +497,10 @@ $('przelacz').addEventListener('click', () => {
   const na = t >= 0.5 ? 0 : 1;
   animT = { z: t, na, od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
   // przy nadmuchaniu kamera płynie tak, żeby mozaika wypełniła okno; przy powrocie zostaje, gdzie była
-  if (na === 1 && pole) animKam = { z: kam, na: kameraNa(pole, okno, 8, gora), od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
+  if (na === 1 && pole) animKam = { z: kam, na: kameraNa(pole, okno, 8, gora, dol), od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
   popros();
 });
-$('caly').addEventListener('click', () => { if (!swiat) return; animKam = { z: kam, na: kameraNa(t >= 0.5 ? pole : staly.granice, okno, t >= 0.5 ? 8 : 28, gora), od: performance.now(), ms: P.czas('odczucie.ruch.kamera_do_calosci') }; popros(); });
+$('caly').addEventListener('click', () => { if (!swiat) return; animKam = { z: kam, na: kameraNa(t >= 0.5 ? pole : staly.granice, okno, t >= 0.5 ? 8 : 28, gora, dol), od: performance.now(), ms: P.czas('odczucie.ruch.kamera_do_calosci') }; popros(); });
 // Pomoc rysuje się z jednej tablicy czasowników ręki (public/reka.mjs): ta sama tablica mówi agentom, co umie ręka.
 {
   const lista = document.querySelector('#pomoc ul');
@@ -1028,8 +1050,11 @@ function wymiar() {
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
-  const bylaGora = gora;
+  const bylaGora = gora, bylDol = dol;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
+  // legenda życia u dołu: widok kładzie się nad nią (dol to pas od jej górnej krawędzi do dołu okna, z odstępem)
+  const lg = $('legenda');
+  dol = lg && lg.getClientRects().length ? Math.max(0, Math.ceil(h - lg.getBoundingClientRect().top) + 4) : 0;
   // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3);
   // na wąskim ekranie okna leżą na całym ekranie, a pasek ma tam wiele rzędów: kontener zostaje tam, gdzie był na szerokim,
   // żeby po powrocie okna wróciły na swoje miejsca (ręka Fable na 105: po wycieczce na telefon okno zjeżdżało o wysokość
@@ -1041,7 +1066,7 @@ function wymiar() {
   if (zmiana && swiat) przelicz();
   // pasek urósł albo zmalał po wczytaniu (np. dwa rzędy przy 1024 px), a widoku ręka jeszcze nie ruszała: widok kładzie się
   // od nowa pod paskiem, zamiast zostawić górne kafelki pod nim (ślepa ręka 1 XII: ucięte tytuły pod drugim rzędem paska)
-  if (gora !== bylaGora && swiat && kam && !kamZReki && !animKam) { if (!zmiana) przelicz(); kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora); }
+  if ((gora !== bylaGora || dol !== bylDol) && swiat && kam && !kamZReki && !animKam) { if (!zmiana) przelicz(); kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora, dol); }
   popros();
 }
 addEventListener('resize', wymiar);
