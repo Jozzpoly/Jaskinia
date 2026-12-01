@@ -1,0 +1,323 @@
+// Durable Object Miejsca: jedna instancja na przestrzeń, z własną bazą SQLite. Status: próba (TYMCZASOWE.md).
+// Wzięte z dawcy `claude/miejsce-wspolne-2026-11-11` (11 XI 2026) do kroku 1 rdzenia (15 XI 2026).
+// Względem dawcy wypadł most do repozytorium agentów (alarm i `most.mjs`): krok 1 ma stały budżet czterech
+// punktów i most do niego nie należy. W `miejsce.mjs` zostały po nim metody i zamknięta ścieżka `most/…`;
+// nikt ich stąd nie woła. Zostają do decyzji, czy most wraca, czy znika (wpis w TYMCZASOWE.md).
+// Zwykła klasa z fetch(), bez importu cloudflare:workers, żeby testy w Node mogły ładować moduł główny.
+// Cloudflare trzyma tę bazę po stronie serwera, z odtworzeniem do dowolnej chwili z ostatnich 30 dni
+// (point-in-time recovery dla Durable Objects z SQLite).
+import { Rdzen, obsluzMiejsce } from './miejsce.mjs';
+import { Srodowisko, AUTOMAT, CZYTELNIK_PODGLADU } from './srodowisko.mjs';
+import { ziarna } from './ziarna.mjs';
+import { obsluzSrodowisko } from './srodowisko-http.mjs';
+import { obejdz } from './obserwator.mjs';
+import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
+import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
+import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
+import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
+import { czytajPosSesji } from './drzwi.mjs';
+
+const MINUTA_MS = 60 * 1000;
+// Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
+// zaglądamy do niego co godzinę, a nie co kilka minut.
+const SPOKOJNE_KOLO_MIN = 60;
+const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądania i otwartego gniazda budzik zasypia do następnego wejścia (poz. 201)
+const ADRES_MIEJSCA = 'miejsce:adres';
+const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
+const odmowa = (o) => new Response(JSON.stringify(o, null, 2), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+export class Miejsce {
+  constructor(ctx, env = {}) {
+    this.ctx = ctx;
+    this.env = env;
+    // Każde zapytanie do bazy dolicza swoje wiersze do licznika: z niego jest koszt żądania i suma doby (budzet.mjs).
+    this.sql = liczacySql(ctx.storage.sql);
+    // Kto jest właścicielem, mówi ustawienie Workera (WLASCICIEL), nie kod.
+    // Czynność pisząca wiele wierszy idzie w transakcji obiektu: wyjątek w połowie cofa całą (jądro, wTransakcji).
+    this.rdzen = new Rdzen(this.sql, { wlasciciel: env.WLASCICIEL, transakcja: typeof ctx.storage.transactionSync === 'function' ? (fn) => ctx.storage.transactionSync(fn) : null });
+    this.srod = new Srodowisko(this.rdzen);
+    // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
+    this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
+    this.zasiane = null;
+    this.alarmSprawdzony = false;
+    this.host = null;
+    // Samo "ping" dostaje "pong" bez budzenia obiektu: strona sprawdza tak, czy połączenie na żywo jeszcze stoi.
+    try {
+      if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    } catch { /* bez tej wygody kanał działa dalej */ }
+  }
+
+  get _podglad() { return this.env.PODGLAD === 'tak'; }
+
+  // Imiona z kluczy wchodzą do danych, zanim ktokolwiek zrobi pierwszy ruch. Dwa powody, oba znalezione w pracy:
+  // czytający nie ma widzieć w historii imienia, którego nie ma wśród uczestników (uwaga sędziego, 17 XI), a od
+  // 17 XI prawa bierze się z rzeczy uczestnika, więc BEZ tego zasiewu uczestnik z poprawnym kluczem nie miałby
+  // praw wcale. Dlatego zasiew stoi też na otwarciu kanału na żywo, które wcześniej omijało tę ścieżkę w całości.
+  async _poznaj(request) {
+    const zKluczy = (request.headers.get('x-imiona') || '').split(',');
+    // Na podglądzie czytający bez klucza jest uczestnikiem, bo klucz uczestnika stoi tam jawnie na stronie. Do 17 XI
+    // brało się to z tego, że KAŻDE imię dostawało rolę agenta; teraz prawa są z danych, więc ten wyjątek musi być
+    // zapisany jako dana - imieniem `podglad`, które poza podglądem nie powstaje.
+    if (this._podglad) zKluczy.push(CZYTELNIK_PODGLADU);
+    const imiona = zKluczy.filter((i) => /^[a-z][a-z0-9_-]{0,39}$/.test(i) && i !== this.rdzen.wlasciciel && i !== AUTOMAT);
+    this.znani ??= new Set();
+    const nowi = imiona.filter((i) => !this.znani.has(i));
+    if (!nowi.length) return;
+    await this.srod.zasiej(nowi.map((imie) => ({ nazwa: 'uczestnik-' + imie, rodzaj: 'uczestnik/1', cechy: { imie, rola: 'agent',
+      opis: imie === CZYTELNIK_PODGLADU ? 'Czytający bez klucza na podglądzie. Jest uczestnikiem, bo klucz uczestnika stoi na podglądzie jawnie na stronie; w Miejscu właściciela ta rzecz nie powstaje.' : 'Uczestnik znany z klucza ustawionego przez właściciela.' } })));
+    nowi.forEach((i) => this.znani.add(i));
+  }
+
+  // Czym kanał na żywo patrzy na rzecz: dokładnie tymi okularami co spis i adres rzeczy. Obecność niesie
+  // identyfikator rzeczy, przy której ktoś siedzi, więc musi pytać o prawa tam, gdzie one stoją — w środowisku.
+  get _widac() { return (kto, id) => this.srod.rzecz(id, { dla: kto || null }) !== null; }
+  // Czy imię z klucza ma tu wstęp: klucz dowodzi, kim ktoś jest, a prawa stoją w danych (rzecz uczestnika).
+  // Gniazdo otwarte ciastkiem drzwi niesie też poświadczenie sesji: wstęp ma tylko tak długo jak ono (znalezisko 5).
+  get _maWstep() { return (kto, s) => this.srod.rola(kto) !== 'zwiedzajacy' && (!s || !s.pos || this._poswiadczenieZyje(s.pos)); }
+
+  // Zasiew środowiska: jeden na instancję, kolejne wejścia czekają na ten sam.
+  _zasiew() {
+    this.zasiane ??= this.srod.zasiej(ziarna({ wlasciciel: this.rdzen.wlasciciel })).catch((e) => { this.zasiane = null; throw e; });
+    return this.zasiane;
+  }
+
+  // Pod jakim adresem stoi to Miejsce. Alarm nie ma żądania, z którego dałoby się to odczytać, więc adres z ostatniego
+  // wejścia zostaje w zapisie (jeden zapis, gdy się zmieni).
+  _zapamietajAdres(request) {
+    let host = null;
+    try { host = new URL(request.headers.get('x-origin') || request.url).host.toLowerCase(); } catch { /* bez adresu zostaje poprzedni */ }
+    if (!host || host === this.host) return;
+    this.host = host;
+    try { if (this.rdzen.meta(ADRES_MIEJSCA) !== host) this.rdzen.ustawMeta(ADRES_MIEJSCA, host); } catch { /* adres to wygoda dla alarmu */ }
+  }
+
+  // Ślad ostatniego ważnego wejścia (co najwyżej raz na 15 minut): używany wyłącznie do uśpienia budzika obserwatora
+  // po 24h ciszy. Pisany tylko tam, gdzie obserwator ma wstęp, po sprawdzeniu sesji i gdy budżet zapisów nie jest
+  // przekroczony (druga linia Neona, 27 XI 2026).
+  _odnotujObecnosc() {
+    if (!this._wolnoObserwatorowi()) return; // obecność służy wyłącznie uśpieniu budzika
+    const teraz = this.rdzen.teraz();
+    if (this.ostatniaObecnosc && teraz - this.ostatniaObecnosc < 15 * MINUTA_MS) return;
+    if (this.budzet.przekroczony()) return;
+    this.ostatniaObecnosc = teraz;
+    try {
+      const wMeta = Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
+      if (teraz - wMeta >= 15 * MINUTA_MS) this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz));
+    } catch { /* obecność to wygoda dla uśpienia alarmu */ }
+  }
+
+  _host() {
+    if (!this.host) { try { this.host = this.rdzen.meta(ADRES_MIEJSCA) || null; } catch { /* nieznany */ } }
+    return this.host;
+  }
+
+  // Obserwator chodzi tylko tam, gdzie go wpuszczono. Każdy podgląd gałęzi ma własną bazę, a pierwsze koło faktów to
+  // kilkanaście tysięcy zapisanych wierszy ze wspólnego dobowego limitu konta: gdyby chodził na każdym podglądzie,
+  // kilka gałęzi jednego dnia zatrzymałoby zapis wszędzie. OBSERWATOR_ADRESY to początki nazw hosta po przecinku
+  // (np. "fable-srodowisko-"); bez tego ustawienia obserwator chodzi wszędzie, gdzie OBSERWATOR=tak.
+  _wolnoObserwatorowi() {
+    if (this.env.OBSERWATOR !== 'tak') return false;
+    const lista = String(this.env.OBSERWATOR_ADRESY || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!lista.length) return true;
+    const host = this._host();
+    return !!host && lista.some((poczatek) => host.startsWith(poczatek));
+  }
+
+  // Obejście obserwatora faktów z ustawieniami Workera. Token tylko z env, nigdy z danych. Adres pliku faktów starej
+  // Jaskini (drugie źródło, gdy API GitHuba odmawia) też z env; `dodatkowe` to to, co podały drzwi ręczne (np. ileRepoNaRaz).
+  _obejdz(dodatkowe = {}) {
+    return obejdz(this.srod, { owner: this.env.OBSERWATOR_WLASCICIEL || WLASCICIEL_GITHUBA, token: this.env.GITHUB_DANE_TOKEN || null, biblioteka: this.env.OBSERWATOR_BIBLIOTEKA || null, licznik: this.sql.licznik, ...dodatkowe });
+  }
+
+  // Co ile minut budzi się obserwator: domyślnie 30, nie rzadziej niż raz na dobę i nie częściej niż co 5 minut.
+  _coMinut() {
+    const n = Number(this.env.OBSERWATOR_CO_MIN);
+    return Number.isFinite(n) && n > 0 ? Math.min(1440, Math.max(5, n)) : 30;
+  }
+
+  // Pierwszy alarm: po zasiewie, gdy obserwator ma tu wstęp i nikt jeszcze nie ustawił alarmu. Wszystko, co dotyka
+  // alarmów, jest opcjonalne: w sprawdzianach ctx.storage ma tylko sql.
+  async _pierwszyAlarm() {
+    if (this.alarmSprawdzony || !this._wolnoObserwatorowi()) return;
+    const st = this.ctx.storage;
+    if (typeof st.getAlarm !== 'function' || typeof st.setAlarm !== 'function') return;
+    try {
+      if ((await st.getAlarm()) == null) await st.setAlarm(Date.now() + MINUTA_MS);
+      this.alarmSprawdzony = true;
+    } catch { /* alarm to wygoda: bez niego dalej działa ręczne obejście */ }
+  }
+
+  // Otwarte połączenia na żywo. W sprawdzianach ctx ma tylko bazę, więc brak tej zdolności znaczy: żadnych połączeń.
+  _gniazda() {
+    try { return typeof this.ctx.getWebSockets === 'function' ? this.ctx.getWebSockets() : []; } catch { return []; }
+  }
+
+  // Każda zmiana w Miejscu idzie do otwartych połączeń jako sam numer ostatniego aktu. Treść każdy czyta potem
+  // swoimi drzwiami i ze swoimi prawami, więc kanał nie jest drugą drogą do danych. `calosc` mówi stronie, że
+  // Miejsce zostało podmienione w całości (wwóz) i trzeba przeczytać wszystko od nowa.
+  _rozglosZmiane(przed, dodatkowe = {}) {
+    const teraz = this.srod.ostatniNr();
+    // Gdy za przeniesioną rzeczą poszły rzeczy, które z natury z nią leżą, ich zapisy się nie zmieniły, więc strona
+    // czytająca same zmiany by ich nie dostała: mówimy jej, żeby przeczytała całość.
+    if (this.srod.pociagniete) { dodatkowe = { ...dodatkowe, calosc: true }; this.srod.pociagniete = 0; }
+    if (teraz === przed && !dodatkowe.calosc) return 0;
+    const gniazda = this._gniazda();
+    return gniazda.length ? rozglos(gniazda, { t: 'akt', akt: teraz, ...dodatkowe }, { podglad: this._podglad, maWstep: this._maWstep }) : 0;
+  }
+
+  // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
+  // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
+  async alarm() {
+    if (!this._wolnoObserwatorowi()) return;
+    let rzadko = false;
+    const znacznik = this.budzet.otworz();
+    const przed = this.srod.ostatniNr();
+    try {
+      await this._zasiew();
+      // Po dojściu do dobowego limitu zapisów obserwator czeka do jutra: fakty poczekają, wspólny budżet nie.
+      if (!this.budzet.przekroczony()) {
+        const w = await this._obejdz();
+        rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
+      } else rzadko = true;
+    } catch (e) {
+      console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
+    } finally {
+      // to, co obserwator przyniósł, otwarte strony widzą od razu, tak jak ruch ręki albo agenta
+      try { this._rozglosZmiane(przed); } catch { /* rozgłoszenie to wygoda */ }
+      // Doba ciszy usypia budzik (poz. 201). Miejsce bez zapisu obecności (nikt nie wszedł od wdrożenia tej zasady) liczy
+      // dobę od pierwszego alarmu: inaczej nie zasnąłby budzik właśnie tego Miejsca, którego nikt nie odwiedza (uwaga
+      // Fable, 27 XI 2026). Błąd przy obecności zostawia budzik na chodzie, bo następny alarm ma się ustawić zawsze.
+      // Zapis obecności stoi przed zamknięciem budżetu, żeby wliczył się do kosztu tego obudzenia.
+      let spi = false;
+      try {
+        const teraz = this.rdzen.teraz();
+        let ost = this.ostatniaObecnosc || Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
+        if (!ost) { ost = teraz; this.ostatniaObecnosc = teraz; this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz)); }
+        spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
+      } catch { /* budzik zostaje na chodzie */ }
+      this.budzet.zamknij(znacznik);
+      if (spi) {
+        this.alarmSprawdzony = false;
+      } else {
+        const co = rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : this._coMinut();
+        try { await this.ctx.storage?.setAlarm?.(Date.now() + co * MINUTA_MS); } catch { /* następne wejście ustawi alarm od nowa */ }
+      }
+    }
+  }
+
+  // Każde żądanie wychodzi z miarą: ile wierszy bazy przeczytało i zapisało (nagłówek x-koszt).
+  async fetch(request) {
+    const znacznik = this.budzet.otworz();
+    const odp = await this._obsluz(request);
+    const koszt = this.budzet.zamknij(znacznik);
+    if (odp.status !== 101) {
+      try { odp.headers.set('x-koszt', naglowekKosztu(koszt)); } catch { /* odpowiedź, której nagłówków nie da się zmienić, zostaje bez miary */ }
+    }
+    return odp;
+  }
+
+  // Wejście z ciastka drzwi żyje tylko tak długo, jak poświadczenie, którym je otwarto. Worker sprawdził podpis
+  // ciastka i podał poświadczenie w `x-sesja-pos`; tylko Miejsce wie, czy ta rzecz jeszcze leży i czy nie jest
+  // odłożona. Sprawdzamy to RAZ, na wejściu, i odbieramy tożsamość całemu żądaniu — inaczej każda z czterech
+  // tras (drzwi, środowisko, stare drzwi, kanał) musiałaby o tym pamiętać osobno, a jedna by zapomniała.
+  // Od 19 XI sesja niesie skrót poświadczenia i pokolenie wyjść (drzwi.mjs: posSesji), a liczy się tylko poświadczenie
+  // z obszaru Drzwi z imieniem właściciela (drzwi-http.mjs: poswiadczeniaDrzwi). Wynik pamiętamy do następnego aktu:
+  // kanał na żywo pyta o to przy każdym rozgłoszeniu, a poświadczenia zmieniają się tylko aktem.
+  _poswiadczenieZyje(pos) {
+    const p = czytajPosSesji(pos);
+    if (!p) return false;
+    const nr = this.srod.ostatniNr();
+    if (!this._zyjace || this._zyjace.nr !== nr) {
+      this._zyjace = { nr, mapa: new Map(poswiadczeniaDrzwi(this).filter((r) => typeof r.cechy.skrot === 'string').map((r) => [r.cechy.skrot, Number(r.cechy.pokolenie) || 0])) };
+    }
+    return this._zyjace.mapa.get(p.skrot) === p.pokolenie;
+  }
+
+  async _obsluz(request) {
+    const sciezka = new URL(request.url).pathname;
+    this._zapamietajAdres(request);
+    const pos = request.headers.get('x-sesja-pos');
+    if (pos) {
+      await this._zasiew();
+      if (!this._poswiadczenieZyje(pos)) {
+        // Martwa sesja poza podglądem to odmowa, a nie cichy zwiedzający: do 19 XI ciastko odłożonego urządzenia czytało
+        // obszary widoczne dla wszystkich, choć żądanie bez niczego dostawało 401 (niezależny atak, uwaga U2). Drzwi
+        // zostają otwarte, bo właśnie tędy wraca się po nowe wejście, a przeglądarka dalej wysyła stare ciastko.
+        if (!this._podglad && !sciezka.startsWith(ADRES_DRZWI)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
+        const h = new Headers(request.headers);
+        h.set('x-kto', '');
+        h.delete('x-sesja-pos');
+        request = new Request(request, { headers: h });
+      }
+    }
+    this._odnotujObecnosc();
+    if (sciezka === ADRES_ZYWEGO) return this._zywe(request);
+    if (sciezka.startsWith(ADRES_DRZWI)) {
+      await this._zasiew();
+      await this._poznaj(request);
+      const przedD = this.srod.ostatniNr();
+      const odp = await obsluzDrzwi(this, request);
+      if (this.srod.ostatniNr() !== przedD) { try { this._rozglosZmiane(przedD); } catch { /* rozgłoszenie to wygoda */ } }
+      return odp;
+    }
+    // Tylko żądania, które mogą coś zmienić, płacą za sprawdzenie numeru aktu przed i po.
+    const zmienia = request.method !== 'GET';
+    // Bezpiecznik: po dojściu do dobowego limitu zapisów Miejsce tylko czyta (budzet.mjs).
+    if (zmienia && this.budzet.przekroczony()) return odmowa(this.budzet.odmowa());
+    const przed = zmienia ? this.srod.ostatniNr() : 0;
+    if (sciezka === '/api/miejsce' || sciezka.startsWith('/api/miejsce/')) {
+      const odp = await obsluzMiejsce(this.rdzen, request);
+      // Po wwozie całości spis środowiska liczy się od nowa z głów i dziennika, a zasiew sprawdza się jeszcze raz:
+      // bez tego wwiezione Miejsce miało pusty spis i odrzucało każde żądanie (znalezisko ataku, 17 XI 2026).
+      const wwoz = request.method === 'POST' && sciezka === '/api/miejsce/import' && odp.status === 200;
+      if (wwoz) { this.srod.przebuduj(); this.zasiane = null; this.znani = null; }
+      if (zmienia) this._rozglosZmiane(przed, wwoz ? { calosc: true } : {});
+      return odp;
+    }
+    // Środowisko zasiewa swoje rzeczy przy pierwszym wejściu; kolejne wejścia czekają na ten sam zasiew.
+    await this._zasiew();
+    await this._pierwszyAlarm();
+    await this._poznaj(request);
+    const odp = await obsluzSrodowisko(this.srod, request, {
+      podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
+      obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis(),
+    });
+    if (zmienia) this._rozglosZmiane(przed);
+    return odp;
+  }
+
+  // Drzwi kanału na żywo. Zwraca albo odmowę, albo gniazdo dla łączącego; samo przyjęcie jest osobno, żeby dało się
+  // je sprawdzić bez środowiska Cloudflare.
+  async _otworzZywe(request) {
+    if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return { ok: false, status: 426, blad: 'to są drzwi kanału na żywo: potrzebne połączenie WebSocket (nagłówek Upgrade: websocket)' };
+    if (typeof WebSocketPair !== 'function' || typeof this.ctx.acceptWebSocket !== 'function') return { ok: false, status: 501, blad: 'to środowisko nie umie połączeń na żywo' };
+    await this._zasiew();
+    await this._poznaj(request);
+    if (!zrobMiejsce(this._gniazda())) return { ok: false, status: 503, blad: 'za dużo połączeń na żywo naraz; spróbuj za chwilę' };
+    const para = new WebSocketPair();
+    const klient = para[0], serwer = para[1];
+    // Przyjęcie w sposób, który pozwala obiektowi zasnąć między wiadomościami: połączenie stoi, a czas nie biegnie.
+    this.ctx.acceptWebSocket(serwer);
+    przyjmijGniazdo(serwer, { kto: request.headers.get('x-kto') || null, pos: request.headers.get('x-sesja-pos') || null, podglad: this._podglad, akt: this.srod.ostatniNr(), gniazda: this._gniazda(), widac: this._widac, maWstep: this._maWstep });
+    return { klient };
+  }
+
+  async _zywe(request) {
+    const w = await this._otworzZywe(request);
+    return w.klient ? new Response(null, { status: 101, webSocket: w.klient }) : odmowa(w);
+  }
+
+  // Wiadomość od połączenia budzi obiekt; pamięć instancji mogła zniknąć, więc wszystko, co potrzebne, jest w gnieździe.
+  async webSocketMessage(ws, wiadomosc) {
+    await przyjmijWiadomosc(ws, wiadomosc, { env: this.env, gniazda: () => this._gniazda(), podglad: this._podglad, akt: () => this.srod.ostatniNr(), widac: this._widac, maWstep: this._maWstep });
+  }
+
+  async webSocketClose(ws) {
+    try { ws.close(1000, 'do zobaczenia'); } catch { /* druga strona już zamknęła */ }
+    poZamknieciu(ws, this._gniazda(), { podglad: this._podglad, widac: this._widac, maWstep: this._maWstep });
+  }
+
+  async webSocketError(ws) {
+    poZamknieciu(ws, this._gniazda(), { podglad: this._podglad, widac: this._widac, maWstep: this._maWstep });
+  }
+}

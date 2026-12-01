@@ -1,12 +1,147 @@
 // Punkt wejścia Workera Jaskini. Status: tymczasowe (TYMCZASOWE.md).
-// Tylko domyślny eksport: nazwane eksporty modułu głównego workerd bierze za punkty wejścia (stała typu string
-// zatrzymała start, 10 XI 2026), więc trasy i stałe są w trasy.mjs i fakty.mjs.
+// Nazwane eksporty modułu głównego workerd bierze za punkty wejścia (stała typu string zatrzymała start, 10 XI 2026),
+// więc stąd wychodzi tylko obiekt domyślny i klasa Durable Object Miejsca; trasy i stałe są w osobnych plikach.
 import { json, zdrowie, dom } from './trasy.mjs';
 import { odpowiedz, wCronie } from './fakty.mjs';
+import { ktoTo, wczytajKlucze, maTozsamosc } from './klucze.mjs';
+import { skrot } from './miejsce.mjs';
+import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
+import { NAJWIEKSZY_PLIK } from './pliki.mjs';
+import { ADRES_ZYWEGO } from './zywe.mjs';
+import { CIALO_DRZWI_NAJWYZEJ } from './drzwi-http.mjs';
+export { Miejsce } from './miejsce-do.mjs';
+
+// Ciało żądania do drzwi czytamy z granicą, zanim cokolwiek trafi do obiektu Miejsca: do 19 XI 16 MB bez klucza było
+// czytane, parsowane i przyjmowane (niezależny atak, uwaga U3). Oddaje tekst, null (za duże) albo undefined (zły zapis znaków).
+async function cialoZGranica(request, granica) {
+  const dl = Number(request.headers.get('content-length'));
+  if (Number.isFinite(dl) && dl > granica) return null;
+  if (!request.body) return '';
+  const r = request.body.getReader();
+  const kawalki = [];
+  let ile = 0;
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    ile += value.byteLength;
+    if (ile > granica) { try { await r.cancel(); } catch { /* strumień już zamknięty */ } return null; }
+    kawalki.push(value);
+  }
+  const u = new Uint8Array(ile);
+  let o = 0;
+  for (const k of kawalki) { u.set(k, o); o += k.byteLength; }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch { return undefined; }
+}
+
+// /api/miejsce/…: wspólny stan po stronie serwera, tylko z kluczem (krok 1 rdzenia, 15 XI 2026; wzięte z dawcy
+// `claude/miejsce-wspolne-2026-11-11`). Worker ustala wykonawcę z klucza i nadpisuje x-kto: nagłówki do Miejsca
+// buduje od zera, więc nic, co przysłał klient, nie przejdzie jako tożsamość.
+async function miejsce(request, env) {
+  if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
+  const k = await ktoTo(request, env);
+  if (!k.ok) return json({ blad: k.blad }, k.status);
+  const naglowki = new Headers({ 'x-kto': k.kto });
+  // Jeśli tożsamość przyszła z ciastka drzwi, Miejsce dostaje też poświadczenie, którym ją otwarto, i samo
+  // sprawdza, czy ono jeszcze żyje: odłożone urządzenie ma zamykać wejście, a nie tylko znikać z listy.
+  if (k.poswiadczenie) naglowki.set('x-sesja-pos', String(k.poswiadczenie).slice(0, 256));
+  const ct = request.headers.get('content-type');
+  if (ct) naglowki.set('content-type', ct);
+  const doMiejsca = new Request(request.url, { method: request.method, headers: naglowki, body: request.method === 'GET' ? undefined : await request.text() });
+  return obiektMiejsca(env).fetch(doMiejsca);
+}
+
+// Które Miejsce: nazwa obiektu przychodzi z ustawienia MIEJSCE_NAZWA (domyślnie `dom`). Inna nazwa to inne, puste
+// Miejsce pod tym samym adresem; poprzednie zostaje nietknięte pod swoją nazwą.
+const obiektMiejsca = (env) => env.MIEJSCE.get(env.MIEJSCE.idFromName(typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom'));
+
+// Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytanie bez klucza działa
+// tylko na podglądzie (PODGLAD = tak), gdzie wszystko jest publiczne; ruch zawsze wymaga klucza. Kod gościa (/gosc/…)
+// jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
+const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
+const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/');
+
+async function srodowisko(request, env, url) {
+  if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
+  const zywe = url.pathname === ADRES_ZYWEGO && request.method === 'GET';
+  // Drzwi właściciela same wpuszczają: do nich wolno przyjść bez niczego, bo to one dają tożsamość.
+  // Który ich krok wymaga właściciela, rozstrzyga samo Miejsce (drzwi-http.mjs), nie ten front.
+  const drzwi = url.pathname.startsWith('/api/drzwi/');
+  let kto = '', poswiadczenieSesji = '';
+  if (maTozsamosc(request)) {
+    const k = await ktoTo(request, env);
+    // Ciastko mogło się przeterminować albo zostać po innym Miejscu: wtedy czytamy dalej jak bez klucza,
+    // zamiast odmawiać wszystkiego komuś, kto po prostu ma stare ciastko w przeglądarce.
+    // Ciastko z CUDZEGO adresu to nie „stare ciastko w przeglądarce”, a żądanie wysłane przez obcą stronę:
+    // takie odmawiamy wprost i mówimy dlaczego, zamiast odbijać je dalej jako „brak klucza”.
+    if (!k.ok && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
+    if (k.ok) { kto = k.kto; poswiadczenieSesji = k.poswiadczenie || ''; }
+  }
+  if (!kto && !drzwi && request.method !== 'GET') {
+    return json({ blad: 'do ruchu potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, 401);
+  } else if (!kto && !drzwi && env.PODGLAD !== 'tak' && !url.pathname.startsWith('/gosc/') && !zywe) {
+    return json({ blad: 'to Miejsce nie jest publiczne: do czytania potrzebny jest klucz (nagłówek Authorization: Bearer <klucz>)' }, 401);
+  }
+  const naglowki = new Headers({ 'x-kto': kto, 'x-origin': url.origin });
+  if (poswiadczenieSesji) naglowki.set('x-sesja-pos', String(poswiadczenieSesji).slice(0, 256));
+  if (zywe) {
+    // Kanał na żywo. Przeglądarka nie umie dołączyć klucza do otwarcia połączenia, więc wolno je otworzyć bez klucza:
+    // takie połączenie poza podglądem niczego nie słyszy, dopóki nie przedstawi się kluczem pierwszą wiadomością.
+    // Obca strona nie otworzy go z przeglądarki uczestnika: przyjmujemy własny adres albo brak adresu (agent bez przeglądarki).
+    if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ blad: 'to są drzwi kanału na żywo: potrzebne połączenie WebSocket (nagłówek Upgrade: websocket)' }, 426);
+    const skad = request.headers.get('origin');
+    if (skad && skad !== url.origin) return json({ blad: 'kanał na żywo przyjmuje połączenia tylko ze strony tego Miejsca' }, 403);
+    naglowki.set('upgrade', 'websocket');
+  }
+  const klucze = wczytajKlucze(env);
+  if (klucze.ok) {
+    naglowki.set('x-imiona', klucze.wpisy.map(([imie]) => imie).join(','));
+    if (env.PODGLAD === 'tak' && env.KLUCZ_PROBNY_AGENTA) {
+      const s = await skrot(env.KLUCZ_PROBNY_AGENTA);
+      const traf = klucze.wpisy.find(([, h]) => h === s);
+      if (traf) naglowki.set('x-probny-imie', traf[0]);
+    }
+  }
+  const cialo = request.headers.get('x-cialo');
+  if (cialo) naglowki.set('x-cialo', cialo.slice(0, 80));
+  // Adres pukającego, dla progu prób drzwi (drzwi-http.mjs): ustawia go Cloudflare, a nagłówki do Miejsca budujemy od
+  // zera, więc klient nie podrzuci tu cudzego adresu.
+  const ip = request.headers.get('cf-connecting-ip');
+  if (ip && drzwi) naglowki.set('x-ip', ip.slice(0, 64));
+  // ruch z okna gościa: identyfikator gościa przechodzi dalej tak, jak przyszedł; czy taki gość jest i czy wolno mu
+  // pisać, sprawdza Miejsce
+  const gosc = request.headers.get('x-gosc');
+  if (gosc !== null) naglowki.set('x-gosc', gosc.slice(0, 40));
+  const ct = request.headers.get('content-type');
+  if (ct) naglowki.set('content-type', ct);
+  let cialoZadania;
+  if (request.method !== 'GET') {
+    // Ścisłe dekodowanie tutaj, zanim treść pójdzie dalej jako tekst: po zwykłym dekodowaniu zły zapis znaków
+    // byłby już nie do odróżnienia od poprawnej treści.
+    if (url.pathname === '/api/srodowisko/bajty') {
+      // Bajty pliku idą dalej tak, jak przyszły: to jedyne drzwi, których ciało nie jest tekstem. Granicę wielkości
+      // sprawdzamy już tutaj, zanim cokolwiek trafi do obiektu Miejsca.
+      const zaDuzy = (ile) => json({ blad: `plik ma ${ile} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma` }, 413);
+      const dlugosc = Number(request.headers.get('content-length'));
+      if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return zaDuzy(dlugosc);
+      cialoZadania = await request.arrayBuffer();
+      if (cialoZadania.byteLength > NAJWIEKSZY_PLIK) return zaDuzy(cialoZadania.byteLength);
+    } else if (drzwi) {
+      cialoZadania = await cialoZGranica(request, CIALO_DRZWI_NAJWYZEJ);
+      if (cialoZadania === null) return json({ blad: `ciało żądania do drzwi może mieć najwyżej ${CIALO_DRZWI_NAJWYZEJ} bajtów` }, 413);
+      if (cialoZadania === undefined) return json({ blad: ZLE_KODOWANIE.blad }, 400);
+    } else {
+      cialoZadania = await cialoTekstem(request);
+      if (cialoZadania === null) return json({ blad: ZLE_KODOWANIE.blad }, 400);
+    }
+  }
+  const dalej = new Request(request.url, { method: request.method, headers: naglowki, body: cialoZadania });
+  return obiektMiejsca(env).fetch(dalej);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
     if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
     if (url.pathname === '/api/zdrowie') {
       if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
@@ -16,6 +151,7 @@ export default {
       if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
       return json(await odpowiedz(env));
     }
+    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env);
     if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
     if (env && env.ASSETS) return env.ASSETS.fetch(request);
     return new Response('Nie znaleziono', { status: 404 });
