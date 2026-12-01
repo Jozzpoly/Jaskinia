@@ -77,7 +77,8 @@ function rysujLegende() {
   const l = $('legenda');
   if (!l) return;
   if (!l.childNodes.length) {
-    wloz(l, el('span', { klasa: 'legenda-tytul', tekst: 'żył:' }),
+    // ślepa ręka 1 XII: samo „żył:” nie mówiło, że chodzi o kolor kafelka; na szerokim ekranie zdanie wprost
+    wloz(l, el('span', { klasa: 'legenda-tytul' }, el('span', { klasa: 'dlugi', tekst: 'kolor projektu mówi, kiedy ostatnio żył:' }), el('span', { klasa: 'krotki', tekst: 'żył:' })),
       LEGENDA_ZYCIA.map((s) => el('span', { klasa: 'legenda-stopien' }, el('i', { 'aria-hidden': 'true' }), el('span', { klasa: 'dlugi', tekst: s.dlugi }), el('span', { klasa: 'krotki', tekst: s.krotki }))));
   }
   const teraz = Date.now();
