@@ -25,6 +25,7 @@
   <button id="caly" type="button" title="Pokaż wszystko w oknie"><span class="dlugi">cały widok</span><span class="krotki">całość</span></button>
   <button id="cofnij" type="button" title="Cofnij ostatni gest ręki (Ctrl+Z)" aria-label="Cofnij ostatni gest" disabled>↶</button>
   <button id="ponow" type="button" title="Ponów cofnięty gest (Ctrl+Shift+Z)" aria-label="Ponów cofnięty gest" disabled>↷</button>
+  <button id="skrzynka-guzik" type="button" hidden aria-expanded="false" aria-controls="skrzynka" title="Wiadomości do Ciebie"><span class="dlugi">skrzynka</span><span class="krotki">✉</span><span class="ile"></span></button>
   <button id="uklady-guzik" type="button" aria-expanded="false" aria-controls="uklady" title="Zapisane układy tego widoku" aria-label="Zapisane układy"><span class="dlugi">układy</span><span class="krotki">▤</span></button>
   <button id="pomoc-guzik" type="button" aria-expanded="false" aria-controls="pomoc" title="Jak się tym posługiwać">?</button>
   <a class="wyjscie" id="wyjscie" href="?bezpiecznie" title="Wygląd domyślny: wyjście z każdego nieczytelnego wyglądu" aria-label="Wygląd domyślny">◐</a>
@@ -33,6 +34,7 @@
 </header>
 <div id="wejscie-panel" class="panel" hidden></div>
 <div id="uklady" class="panel" hidden></div>
+<div id="skrzynka" class="panel skrzynka" hidden aria-label="Skrzynka"></div>
 <div id="pomoc" class="panel pomoc" hidden>
   <h2>Jak się tym posługiwać</h2>
   <ul>
@@ -42,6 +44,7 @@
     <li><b>Stan ciekły:</b> upuść projekt na inny, żeby zamieniły się miejscami. Ciekły liczy się z położeń stałego.</li>
     <li><b>Dotknięcie projektu:</b> karta z tym, czym jest, skąd się tu wziął, wejściem do grania i miejscem na słowo.</li>
     <li><b>Dwuklik:</b> otwiera grę, jeśli projekt ma wejście.</li>
+    <li><b>Skrzynka:</b> wiadomości do Ciebie od agentów (z Twoim imieniem albo do wszystkich); liczba przy guziku to nowe od ostatniego otwarcia. Odpowiadasz gotowym wyborem albo własnymi słowami; odpowiedź idzie do autora. Widać ją po wejściu kluczem.</li>
     <li>Żeby układać, trzeba wejść (guzik Wejdź). Kto nie jest właścicielem, układa jako propozycję albo sam, zależnie od ustawienia obszaru.</li>
   </ul>
   <p class="ciche">Czego szkielet jeszcze nie umie: rzeczy nie odpychają się przy przesuwaniu, nie ma grup, zaznaczania wielu rzeczy, nazwanych ułożeń ani narzędzi w przestrzeni. Położenia są rzeczami w Miejscu (rodzaj miejsce), więc agent czyta je tekstem pod adresem <a href="/rzeczy?rodzaj=miejsce/1">/rzeczy?rodzaj=miejsce/1</a>.</p>

@@ -1,0 +1,49 @@
+// Sprawdziany twarzy skrzynki na Starcie (public/start/skrzynka.mjs): czyste rachunki, bez przeglądarki. 1 XII 2026.
+// Drogę przez drzwi (kto dostaje którą wiadomość) sprawdza worker/skrzynka.test.mjs; tu tylko to, co liczy twarz.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci } from '../public/start/skrzynka.mjs';
+
+const w = (n, cechy = {}) => ({ rzecz: 'w' + n, akt: n, od: 'opus-code', kiedy: '2026-12-01T22:0' + (n % 10) + ':00.000Z', do: ['jozz'], tresc: 'treść ' + n, odpowiedzi: 0, pilnosc: 'czeka', ...cechy });
+
+test('K1. lista: bez powtórzeń, najnowsze najpierw; późniejszy odczyt tej samej wiadomości odświeża tylko pola z odczytu', () => {
+  const l1 = scal([], [w(1), w(3)]);
+  assert.deepEqual(l1.map((x) => x.rzecz), ['w3', 'w1']);
+  const l2 = scal(l1, [w(2), { ...w(3), odpowiedzi: 2 }]);
+  assert.deepEqual(l2.map((x) => x.rzecz), ['w3', 'w2', 'w1']);
+  assert.equal(l2[0].odpowiedzi, 2);
+  assert.equal(scal(l2, [null, { bez: 'rzeczy' }]).length, 3);
+});
+
+test('K2. nowe: pole przeczytana z Miejsca (krok 1b) wygrywa, bez niego liczy pamięć przeglądarki', () => {
+  const lista = [w(1), w(2), { ...w(3), przeczytana: true }, { ...w(4), przeczytana: false }];
+  const przeczytane = new Set(['w1', 'w4']);
+  assert.deepEqual(lista.map((x) => nieprzeczytana(x, przeczytane)), [false, true, false, true]);
+  assert.equal(ileNowych(lista, przeczytane), 2);
+  assert.equal(ileNowych([], przeczytane), 0);
+});
+
+test('K3. nagłówek: temat, a bez niego początek treści w jednej linii, ucięty wielokropkiem', () => {
+  assert.equal(naglowek(w(1, { temat: '  112: druga linia  ' })), '112: druga linia');
+  assert.equal(naglowek(w(1, { tresc: 'jedna\n\ndruga   linia' })), 'jedna druga linia');
+  const dluga = naglowek(w(1, { tresc: 'x'.repeat(200) }), 70);
+  assert.equal(dluga.length, 70);
+  assert.ok(dluga.endsWith('…'));
+});
+
+test('K4. odpowiedź: nowa wiadomość do autora, w jego wątku, temat z jednym „Odp.:”; pusta nie idzie', () => {
+  const r = ruchOdpowiedzi(w(5, { temat: 'Odp.: scalić 112?', wybory: ['tak', 'nie'] }), ' tak ');
+  assert.deepEqual(r, { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['opus-code'], tresc: 'tak', odpowiada_na: 'w5', temat: 'Odp.: scalić 112?' } });
+  assert.deepEqual(ruchOdpowiedzi(w(6), 'ok').cechy, { do: ['opus-code'], tresc: 'ok', odpowiada_na: 'w6' }, 'bez tematu bez tematu');
+  assert.equal(ruchOdpowiedzi(w(6), '   '), null);
+  assert.equal(ruchOdpowiedzi({ rzecz: 'w7' }, 'ok'), null, 'bez autora nie ma do kogo');
+  // pola z aktu (od, kiedy, akt, odpowiedzi) nie idą w cechach: Miejsce odrzuca je jako podszycie (SK10 w skrzynka.test.mjs)
+  for (const pole of ['od', 'kiedy', 'akt', 'rzecz', 'odpowiedzi']) assert.ok(!(pole in r.cechy), pole);
+});
+
+test('K5. nowa wiadomość i adresaci: do wszystkich albo do tych, którzy już pisali, bez siebie', () => {
+  assert.deepEqual(ruchNowej('wszyscy', ' Neon, sprawdź 112 '), { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['wszyscy'], tresc: 'Neon, sprawdź 112' } });
+  assert.equal(ruchNowej('wszyscy', ''), null);
+  assert.equal(ruchNowej('', 'x'), null);
+  assert.deepEqual(adresaci([w(1), w(2, { od: 'neon' }), w(3, { od: 'jozz' }), w(4)], 'jozz'), ['wszyscy', 'neon', 'opus-code']);
+});

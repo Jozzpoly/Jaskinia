@@ -93,6 +93,22 @@ button[hidden], .guzik[hidden] { display: none; }
 .lista { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
 .lista a:focus { position: fixed; left: .6rem; top: calc(var(--pasek-wys, 2.6rem) + .4rem); z-index: 50; width: auto; height: auto; background: var(--plyta); border: 2px solid var(--akcent); border-radius: .4rem; padding: .4rem .7rem; }
 
+/* Skrzynka (skrzynka.mjs): liczba nowych przy guziku w barwie akcentu, panel z wiadomościami; nowe od ostatniego
+   otwarcia mają kreskę akcentu, pilne kreskę znaku. */
+#skrzynka-guzik .ile:not(:empty) { margin-left: .35rem; padding: 0 .38rem; border-radius: 1rem; background: var(--akcent); color: var(--plyta); font-size: .78em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.skrzynka { display: block; width: min(30rem, calc(100vw - 1.2rem)); max-height: calc(100vh - var(--pasek-wys, 2.6rem) - 1rem); overflow-y: auto; overscroll-behavior: contain; }
+.skrzynka h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.skrzynka .wiadomosc { margin: .55rem 0 0; padding: .5rem .6rem .55rem .7rem; border: 1px solid var(--linia); border-left: 3px solid var(--linia); border-radius: .45rem; background: var(--tlo); }
+.skrzynka .wiadomosc.nowa { border-left-color: var(--akcent); }
+.skrzynka .wiadomosc.budzi { border-left-color: var(--znak); }
+.skrzynka .wiadomosc h3 { margin: .15rem 0 .2rem; font-size: .95rem; line-height: 1.3; }
+.skrzynka .kto { margin: 0; color: var(--ciche); font-size: .82rem; }
+.skrzynka .kto b { color: var(--tekst); }
+.skrzynka .tresc { margin: .1rem 0 .35rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.skrzynka .wybory { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0; }
+.skrzynka details { margin-top: .25rem; }
+.skrzynka summary { cursor: pointer; color: var(--ciche); font-size: .85rem; }
+.skrzynka textarea, .skrzynka select { display: block; width: 100%; box-sizing: border-box; margin: .35rem 0; font: inherit; }
 .krotki { display: none; }
 @media (pointer: coarse), (max-width: 40rem) {
   body { font-size: 14px; }
