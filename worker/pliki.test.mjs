@@ -401,3 +401,34 @@ test('PL14. próba D0 (1 XII): uczestnik nie zapełni bazy treścią rzeczy; sz�
   const h = await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/ruch', { method: 'POST', headers: { 'x-kto': 'agent-a', 'content-type': 'application/json' }, body: JSON.stringify(ruch('pl14-przez-drzwi', 7)) }));
   assert.equal(h.status, 429);
 });
+
+test('PL15. ruch z okna liczy się gościowi i temu, kto okno otworzył: agent kilkoma oknami nie zje wspólnej części pozostałych', async () => {
+  const { r, s, ok } = await swiat(['agent-a', 'agent-b']);
+  const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
+  const nowe = r.meta('obszar_nowe');
+  const licz = (k) => Number(r.meta(k) || 0);
+  const gosc = async (nazwa) => {
+    const kod = ok(await s.kod('jozz', `<!doctype html><title>${nazwa}</title><script>1</script>`, { op: 'pl15-kod-' + nazwa })).zapis;
+    return ok(await s.ruch('jozz', { op: 'pl15-gosc-' + nazwa, co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa, opis: 'świat próbny', kod, umowa: 'okno/3' } })).rzecz;
+  };
+  const g1 = await gosc('A'), g2 = await gosc('B');
+  const zOkna = (kto, g, op, znak) => s.ruch(kto, { op, co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: znak.repeat(100000) }, obszar: nowe }, { gosc: g });
+  ok(await zOkna('agent-a', g1, 'pl15-okno-1', 'a'));
+  const jeden = licz(dzien + ':gosc-' + g1);
+  assert.ok(jeden > 100000, 'gość ma własny licznik: ' + jeden);
+  assert.equal(licz(dzien + ':agent-a'), jeden, 'otwierający płaci za swoje okno');
+  assert.equal(licz(dzien + ':inni'), jeden);
+  ok(await zOkna('agent-a', g2, 'pl15-okno-2', 'b'));
+  assert.equal(licz(dzien + ':agent-a'), 2 * jeden, 'drugie okno tego samego agenta liczy się do tego samego licznika');
+  // otwierający przy swojej granicy: każde jego okno staje, to samo okno otwarte przez innego agenta nie
+  r.ustawMeta(dzien + ':agent-a', String(NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE - 10));
+  const ponad = await zOkna('agent-a', g1, 'pl15-ponad', 'c');
+  assert.equal(ponad.status, 429, JSON.stringify(ponad).slice(0, 300));
+  assert.match(ponad.blad, /Ty i okna, które otworzyłeś, wgraliście dziś/);
+  ok(await zOkna('agent-b', g1, 'pl15-inny-otwierajacy', 'd'));
+  // okno właściciela: liczy się gościowi i części pozostałych, osobnego licznika właściciela nie ma
+  const gosciaPrzed = licz(dzien + ':gosc-' + g2);
+  ok(await zOkna('jozz', g2, 'pl15-okno-wlasciciela', 'e'));
+  assert.ok(licz(dzien + ':gosc-' + g2) > gosciaPrzed + 100000);
+  assert.equal(licz(dzien + ':jozz'), 0, 'właściciel nie ma licznika uczestnika');
+});

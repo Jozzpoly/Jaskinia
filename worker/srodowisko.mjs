@@ -2171,15 +2171,17 @@ export class Srodowisko {
   // PROG_BAJTOW_RZECZY. Do 1 XII 2026 nie liczyła się wcale: jądro przyjmuje zapis do 2 MB, a droga ruchu nie ma granicy
   // ciała 32 KB jak drzwi, więc uczestnik z kluczem (na podglądzie klucz próbny jest jawny) kładł 20 rzeczy po 1,9 MB
   // i potem wgrywał kod tyle samo razy co w świeżym Miejscu (próba D0, Opus Code; stan siedliska to jej szczególny
-  // przypadek). Liczy się aktor: gość w oknie ma własny licznik i należy do uczestników poza właścicielem. Liczą się
-  // tylko zapisy, których jeszcze nie ma, i tylko raz, gdy czynność naprawdę coś zapisała (nie przy powtórzeniu).
+  // przypadek). Liczy się aktor, a przy ruchu z okna także ten, kto okno otworzył (jak z prawem: liczy się dla obu),
+  // inaczej agent kilkoma oknami zjadałby wspólną część pozostałych. Liczą się tylko zapisy, których jeszcze nie ma,
+  // i tylko raz, gdy czynność naprawdę coś zapisała (nie przy powtórzeniu).
   _zatwierdz(kto, lista, slad, wynik) {
     return this._atomowo(() => {
       const nowe = new Map();
       for (const x of lista) if (x.p.rozmiar > PROG_BAJTOW_RZECZY && !this._maZapis(x.p.id)) nowe.set(x.p.id, x.p.rozmiar);
       let ile = 0;
       for (const r of nowe.values()) ile += r;
-      const g = ile ? this._granicaBajtow(kto, this.rola(kto), null, ile) : null;
+      const przez = przezZ(slad);
+      const g = ile ? this._granicaBajtow(kto, this.rola(kto), null, ile, przez) : null;
       if (g && !g.ok) return g;
       const z = this._zatwierdzRazem(kto, lista, slad, wynik);
       if (g && z.ok && !z.powtorzone) this._doliczBajty(g.liczniki, ile);
@@ -2385,10 +2387,11 @@ export class Srodowisko {
   // wgrywanie całemu Miejscu do północy (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza
   // właścicielem razem (połowa, więc właściciel zawsze ma swoją część) i każdy z nich z osobna. Oddaje liczniki, którym
   // _doliczBajty dolicza rozmiar dopiero po zapisie, który naprawdę coś dołożył.
-  _granicaBajtow(kto, rola, idZapisu, rozmiar) {
+  _granicaBajtow(kto, rola, idZapisu, rozmiar, przez = null) {
     const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
     const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
     if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
+    if (przez !== null && przez !== kto && this.rola(przez) !== 'wlasciciel') liczniki.push([dzien + ':' + przez, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'Ty i okna, które otworzyłeś, wgraliście dziś']);
     if (!this._maZapis(idZapisu)) {
       for (const [klucz, granica, zdanie] of liczniki) {
         const jest = Number(this.r.meta(klucz)) || 0;
