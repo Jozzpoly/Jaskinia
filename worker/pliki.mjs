@@ -17,11 +17,14 @@
 // Czego tu nie ma: magazynu na rzeczy większe niż półtora megabajta (build, model): wymaga osobnej usługi i jej dostępu.
 
 export const NAJWIEKSZY_PLIK = 1500000;                   // bajty jednego pliku (zapis ma limit 2 MB tekstu)
-export const NAJWIECEJ_BAJTOW_NA_DOBE = 50 * 1024 * 1024; // nowe bajty plików i kodu gości przyjęte przez Miejsce w jednej dobie UTC
+export const NAJWIECEJ_BAJTOW_NA_DOBE = 50 * 1024 * 1024; // nowe bajty plików, kodu gości i dużych rzeczy przyjęte przez Miejsce w jednej dobie UTC
 // Uczestnicy poza właścicielem dostają razem połowę doby Miejsca, a każdy z nich najwyżej piątą część: jeden agent nie
 // zamknie wgrywania pozostałym, a wszyscy razem nie zamkną go właścicielowi.
 export const NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE = 25 * 1024 * 1024;
 export const NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
+// Nowy zapis rzeczy (jej cechy) cięższy niż ten próg liczy się do tych samych trzech granic, cały. Lżejszy, czyli zwykły
+// ruch ręki, liczników nie dotyka wcale, więc nie płaci ani jednego wiersza więcej (1 XII 2026, próba D0).
+export const PROG_BAJTOW_RZECZY = 4096;
 // Typy z zamkniętej listy. Strony i obrazy, które mogą nieść skrypt (text/html, image/svg+xml), nie są plikami:
 // kod wchodzi jako gość, w piaskownicy.
 export const TYPY_PLIKOW = {
