@@ -87,6 +87,21 @@ button[hidden], .guzik[hidden] { display: none; }
 /* „obok siebie” ma sens tylko tam, gdzie okna leżą swobodnie; na wąskim ekranie każde okno i tak zajmuje cały ekran */
 @media (max-width: 40rem) { #obok-siebie { display: none; } }
 #zamknij-wszystkie.potwierdz { border-color: var(--znak); color: var(--znak); }
+/* „płótno” / „okna (N)”: jedna szerokość w obu stanach, żeby drugi klik trafił w to samo miejsce; przy schowanych oknach
+   guzik ma barwę akcentu, bo pod nim czekają wczytane światy */
+#plotno-pod-oknami { min-width: 5.6em; }
+#plotno-pod-oknami.schowane { border-color: var(--akcent); color: var(--akcent); }
+/* przy oknach schowanych „obok siebie” i „zamknij wszystkie” czekają wyszarzone (start.mjs, rysujGuzikiOkien): nic tu się
+   nie zapisuje, więc bez kursora oczekiwania */
+:is(#obok-siebie, #zamknij-wszystkie):disabled { cursor: default; }
+/* przy otwartych światach na średnich ekranach „zamknij wszystkie” mówi krótko („× wszystkie”, „na pewno?”), a znaczek
+   „Start · szkielet” chowa się, żeby pasek z guzikiem „płótno” został w jednym rzędzie (1280 px: bez tego ostatnie guziki
+   schodziły do drugiego rzędu i zabierały światom wysokość); znaczek wraca, gdy światy się zamkną */
+@media (min-width: 40.01rem) and (max-width: 87.5rem) {
+  #pasek.z-oknami #zamknij-wszystkie .dlugi { display: none; }
+  #pasek.z-oknami #zamknij-wszystkie .krotki { display: inline; }
+  #pasek.z-oknami .proba { display: none; }
+}
 #pasek.z-oknami #wejscie .dlugi { display: none; }
 @media (min-width: 40.01rem) { #okna-startu > .okno.okno-z-warstwy { border-left: 4px solid var(--pas-zycia); } }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek { box-shadow: inset 0 3px 0 var(--pas-zycia), inset 0 -1px 0 var(--linia); } }

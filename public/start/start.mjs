@@ -706,21 +706,41 @@ new MutationObserver(() => {
   if (wierzchWKolejce) return;
   wierzchWKolejce = true;
   requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); rysujGuzikiOkien(); });
-}).observe($('okna-startu'), { attributes: true, attributeFilter: ['style'], subtree: true, childList: true });
+}).observe($('okna-startu'), { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true, childList: true });
 
 // --- „obok siebie” i „zamknij wszystkie” (Project Hub z 2 VI miał „Układ siatki” i „Zamknij okna”; podłoga pulpitu P2, P3) --
 // Guziki stoją w pasku tylko wtedy, gdy mają co robić: „obok siebie” przy dwóch oknach i więcej (na szerokim ekranie),
-// „zamknij wszystkie” przy jednym i więcej. Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
-const widoczneOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno') && !o.hidden);
+// „zamknij wszystkie” przy jednym i więcej (okna schowane pod „płótno” się liczą, ale wtedy oba guziki są wyszarzone).
+// Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
+const wszystkieOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno'));
+const widoczneOkna = () => wszystkieOkna().filter((o) => !o.hidden);
 let zamykanieCzeka = null;
 function rysujGuzikiOkien() {
-  const n = widoczneOkna().length;
+  const n = widoczneOkna().length, wszystkie = wszystkieOkna().length, schowane = wszystkie - n;
   // przy otwartych światach pasek robi miejsce na ich guziki: imię przy „wyjdź” znika (stoi i tak w linii stanu), żeby
-  // pasek nie zawinął się do drugiego rzędu i nie zabrał światom wysokości
-  $('pasek').classList.toggle('z-oknami', n > 0);
-  $('obok-siebie').hidden = n < 2 || !SZEROKI_OKNA.matches;
+  // pasek nie zawinął się do drugiego rzędu i nie zabrał światom wysokości. Liczą się też okna schowane pod „płótno”:
+  // pasek wygląda tak samo przy oknach schowanych i pokazanych, więc guzik „płótno” nie ucieka spod kursora między klikami
+  $('pasek').classList.toggle('z-oknami', wszystkie > 0);
+  const p = $('plotno-pod-oknami');
+  p.hidden = wszystkie < 1;
+  p.classList.toggle('schowane', schowane > 0);
+  const napis = schowane ? `okna (${schowane})` : 'płótno';
+  if (p.textContent !== napis) p.textContent = napis;
+  p.title = schowane
+    ? `Połóż z powrotem schowane okna światów (${schowane}) tam, gdzie leżały; światy przez cały czas były wczytane`
+    : 'Schowaj wszystkie okna światów naraz i zobacz płótno pod nimi; światy zostają wczytane, drugi klik kładzie je z powrotem';
+  // „płótno” w pasku okna tylko na wąskim ekranie (otworzGre); atrybut zmienia się tylko przy zmianie, bo ten sam
+  // obserwator patrzy na hidden w oknach i każdy zapis, nawet tej samej wartości, budziłby go znowu
+  for (const b of $('okna-startu').querySelectorAll('[data-start="plotno"]')) if (b.hidden !== SZEROKI_OKNA.matches) b.hidden = SZEROKI_OKNA.matches;
+  // przy oknach schowanych „obok siebie” i „zamknij wszystkie” stoją dalej w pasku, tylko wyszarzone: biorą tylko okna
+  // widoczne, a pasek o tym samym składzie nie przestawia się, więc „okna (N)” stoi tam, gdzie stało „płótno”, także
+  // przy pasku w dwóch rzędach (1024 px: bez tego guzik przeskakiwał z drugiego rzędu na koniec pierwszego)
+  const ob = $('obok-siebie');
+  ob.hidden = wszystkie < 2 || !SZEROKI_OKNA.matches;
+  ob.disabled = n < 2;
   const z = $('zamknij-wszystkie');
-  z.hidden = n < 1;
+  z.hidden = wszystkie < 1;
+  z.disabled = n < 1;
   if (n < 1 && zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
   z.classList.toggle('potwierdz', !!zamykanieCzeka);
   z.querySelector('.dlugi').textContent = zamykanieCzeka ? 'na pewno? kliknij jeszcze raz' : 'zamknij wszystkie';
@@ -754,8 +774,30 @@ function zamknijWszystkie() {
   for (const o of widoczneOkna()) stol.zamknij(o.dataset.klucz);
   rysujGuzikiOkien();
 }
+// „płótno” pod oknami (2 XII 2026): jeden klik chowa wszystkie okna światów naraz, żeby ręka dostała płótno, a światy
+// zostają wczytane, bo warstwa okien je tylko chowa (schowaj), nie zamyka: ramka, jej adres i stan gry zostają. Drugi klik,
+// wtedy „okna (N)”, kładzie je z powrotem tam, gdzie leżały, z tym samym oknem na wierzchu. Okno wraca też samo, gdy ręka
+// otworzy jego świat jeszcze raz (Zagraj, dwuklik): warstwa pokazuje wtedy to jedno, a guzik liczy dalej resztę schowanych.
+// „Zamknij wszystkie” i „obok siebie” biorą tylko okna widoczne: schowanego świata nic nie zamyka bez wiedzy ręki.
+// Esc okien nie przywraca (patrz obsługa Esc niżej).
+function plotnoPodOknami() {
+  const schowane = wszystkieOkna().filter((o) => o.hidden);
+  if (schowane.length) {
+    // od najniższego do najwyższego: każde pokazanie kładzie okno na wierzch, więc okno, które było na wierzchu, wraca na
+    // wierzch (warstwa trzyma kolejność w z-index także okien schowanych)
+    schowane.sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
+    for (const o of schowane) stol.pokaz(o.dataset.klucz);
+  } else {
+    // pytanie „na pewno?” przy „zamknij wszystkie” traci przedmiot, gdy okna znikają z oczu
+    if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
+    for (const o of wszystkieOkna()) stol.schowaj(o.dataset.klucz);
+  }
+  rysujGuzikiOkien();
+  requestAnimationFrame(oznaczWierzch);
+}
 $('obok-siebie').addEventListener('click', obokSiebie);
 $('zamknij-wszystkie').addEventListener('click', zamknijWszystkie);
+$('plotno-pod-oknami').addEventListener('click', plotnoPodOknami);
 SZEROKI_OKNA.addEventListener('change', rysujGuzikiOkien);
 rysujGuzikiOkien();
 function otworzGre(p) {
@@ -778,6 +820,16 @@ function otworzGre(p) {
     const b = el('button', { type: 'button', 'data-start': 'pelny', klik: () => { stol.pelny(s); opiszPelny(s); } });
     pasek.insertBefore(b, pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
     opiszPelny(s);
+  }
+  // „płótno” także w pasku okna, tylko na wąskim ekranie: tam okno leży na całym ekranie, także na pasku Startu, więc guzika
+  // w pasku Startu nie da się dotknąć, a bez tego do płótna wracało się tylko przez „×”, czyli gubiąc świat. Po schowaniu
+  // pasek Startu jest odkryty i ma „okna (N)”. Na szerokim guzik ma atrybut hidden (rysujGuzikiOkien), a nie tylko
+  // display: none z arkusza: inaczej ręka albo przyrząd, który bierze pierwszy nieschowany guzik paska okna, łapie guzik
+  // bez wymiarów (podłoga pulpitu, P6, 2 XII: chwyt w x = -10 i fałszywe „trzyma”)
+  if (s && !s.querySelector('[data-start="plotno"]')) {
+    const pasek = s.querySelector('.pasek');
+    const b = el('button', { type: 'button', 'data-start': 'plotno', hidden: SZEROKI_OKNA.matches, title: 'Schowaj okna światów i zobacz płótno; światy zostają wczytane, wracają guzikiem „okna” u góry', tekst: 'płótno', klik: plotnoPodOknami });
+    pasek.insertBefore(b, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
   }
   requestAnimationFrame(oznaczWierzch);
   wybierz(null);
@@ -896,6 +948,10 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 // stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
 // „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe (TYMCZASOWE.md).
+// Okien schowanych pod „płótno” Esc nie przywraca (2 XII): Esc tylko zdejmuje warstwy, a na płótnie ręka wciska go, żeby
+// zamknąć kartę albo pomoc; drugi Esc nie ma zasypać płótna oknami, po które ręka nie sięgała. Okna wracają tym samym
+// guzikiem („okna (N)”) albo pojedynczo przez Zagraj. Schowane okno nie jest też na wierzchu, więc Esc nie rusza jego
+// pełnego ekranu.
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

@@ -18,6 +18,7 @@ export const CZASOWNIKI_REKI = [
   { nazwa: 'start.okno-caly-ekran', twarz: 'start', co: 'Cały ekran okna', jak: 'guzik „cały ekran” w pasku okna albo dwuklik na pasku; z powrotem: ten sam guzik, drugi dwuklik albo Esc' },
   { nazwa: 'start.okna-obok', twarz: 'start', co: 'Okna obok siebie', jak: 'guzik „obok siebie” w pasku u góry (przy dwóch oknach i więcej): każdy świat dostaje równy kawałek ekranu, bez nakładania' },
   { nazwa: 'start.okna-zamknij-wszystkie', twarz: 'start', co: 'Zamknięcie wszystkich światów', jak: 'guzik „zamknij wszystkie” w pasku u góry; pierwszy klik pyta, drugi zamyka, a Esc albo 5 sekund ciszy odwołuje pytanie' },
+  { nazwa: 'start.okna-plotno', twarz: 'start', co: 'Płótno pod oknami', jak: 'guzik „płótno” w pasku u góry (na telefonie w pasku okna) chowa naraz wszystkie okna światów, a światy zostają wczytane; ten sam guzik, wtedy „okna (N)”, kładzie je z powrotem tam, gdzie leżały. Esc ich nie przywraca; Zagraj przywraca okno swojego świata' },
   { nazwa: 'start.okno-zamknij', twarz: 'start', co: 'Zamknięcie świata', jak: '„×” w pasku okna; Esc świata nie zamyka, zdejmuje tylko pytanie „na pewno?”, pomoc, kartę i cały ekran' },
   { nazwa: 'start.slowo', twarz: 'start', co: 'Słowo przy projekcie', jak: 'w karcie projektu napisz i zostaw; słowo niesie stan oka, czyli to, co było widać', zapisuje: 'slowo/1' },
   { nazwa: 'start.cofnij', twarz: 'start', co: 'Cofnięcie ostatniego gestu', jak: 'guzik ↶ albo Ctrl+Z', klawisz: 'Ctrl+Z', ruch: 'cofnij-gest' },
