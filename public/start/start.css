@@ -129,6 +129,36 @@ button[hidden], .guzik[hidden] { display: none; }
 @media (max-width: 40rem) { .legenda { font-size: 11px; gap: .2rem .45rem; padding: .2rem .45rem; } .legenda-stopien { gap: .2rem; } .legenda-stopien i { width: 1rem; height: .7rem; } }
 .legenda-stopien { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
 .legenda-stopien i { display: inline-block; width: 1.3rem; height: .85rem; border-radius: 2px; border: 1px solid var(--linia); border-left: 4px solid var(--stare); background: var(--plyta); }
+/* Skrzynka (skrzynka.mjs): liczba nowych przy guziku w barwie akcentu, panel z wiadomościami; nowe od ostatniego
+   otwarcia mają kreskę akcentu, pilne kreskę znaku. */
+/* przy otwartych światach na średnich ekranach długie napisy guzików paska skracają się (✉, „× wszystkie”), a znaczek
+   „Start · szkielet” chowa się, żeby pasek z guzikiem skrzynki został w jednym rzędzie (1280 i 1366 px: bez tego
+   „wyjdź” schodził do drugiego rzędu; „× wszystkie” i klasa z-oknami przychodzą z 109) */
+@media (min-width: 40.01rem) and (max-width: 87.5rem) {
+  #pasek.z-oknami :is(#zamknij-wszystkie, #skrzynka-guzik) .dlugi { display: none; }
+  #pasek.z-oknami :is(#zamknij-wszystkie, #skrzynka-guzik) .krotki { display: inline; }
+  /* znaczek „Start · szkielet” wraca, gdy światy się zamkną */
+  #pasek.z-oknami .proba { display: none; }
+}
+#skrzynka-guzik .ile:not(:empty) { margin-left: .35rem; padding: 0 .38rem; border-radius: 1rem; background: var(--akcent); color: var(--plyta); font-size: .78em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.skrzynka { display: block; width: min(30rem, calc(100vw - 1.2rem)); max-height: calc(100vh - var(--pasek-wys, 2.6rem) - 1rem); overflow-y: auto; overscroll-behavior: contain; }
+.skrzynka h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.skrzynka .wiadomosc { margin: .55rem 0 0; padding: .5rem .6rem .55rem .7rem; border: 1px solid var(--linia); border-left: 3px solid var(--linia); border-radius: .45rem; background: var(--tlo); }
+.skrzynka .wiadomosc.nowa { border-left-color: var(--akcent); }
+.skrzynka .wiadomosc.budzi { border-left-color: var(--znak); }
+.skrzynka .wiadomosc h3 { margin: .15rem 0 .2rem; font-size: .95rem; line-height: 1.3; }
+.skrzynka .kto { margin: 0; color: var(--ciche); font-size: .82rem; }
+.skrzynka .kto b { color: var(--tekst); }
+.skrzynka .tresc { margin: .1rem 0 .35rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.skrzynka .wybory { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0; }
+.skrzynka .wybory button.wybrany { background: var(--akcent); border-color: var(--akcent); color: var(--plyta); opacity: 1; }
+.skrzynka .wiadomosc.zalatwiona { border-left-color: var(--linia); }
+.skrzynka .twoja { margin: .25rem 0 0; color: var(--ciche); font-size: .85rem; }
+.skrzynka h2 .licznik { font-weight: 400; color: var(--ciche); font-size: .85rem; }
+.skrzynka .wyslane ul { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.skrzynka details { margin-top: .25rem; }
+.skrzynka summary { cursor: pointer; color: var(--ciche); font-size: .85rem; }
+.skrzynka textarea, .skrzynka select { display: block; width: 100%; box-sizing: border-box; margin: .35rem 0; font: inherit; }
 .krotki { display: none; }
 @media (pointer: coarse), (max-width: 40rem) {
   body { font-size: 14px; }

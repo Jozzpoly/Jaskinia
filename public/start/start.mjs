@@ -12,6 +12,7 @@ import { czasownikiTwarzy } from '../reka.mjs';
 import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPodglad } from '../pokretla.mjs';
 import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
+import { zamontujSkrzynke } from './skrzynka.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
@@ -146,6 +147,8 @@ function komunikat(tekst, zly = false) {
   if (tekst) komunikat.zegar = setTimeout(() => { k.hidden = true; }, zly ? 10000 : 4000);
 }
 $('komunikat').addEventListener('click', () => { $('komunikat').hidden = true; });
+// Skrzynka (public/start/skrzynka.mjs): wiadomości do tego, kto wszedł kluczem; pyta Miejsce po każdej zmianie, tanio.
+const skrzynka = zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik: $('skrzynka-guzik'), panel: $('skrzynka') });
 
 // --- świat z rzeczy ---------------------------------------------------------------------------------------------------
 function poZmianie() {
@@ -160,6 +163,7 @@ function poZmianie() {
   rysujPasek(); rysujKarte(); rysujListe(); popros();
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
+  skrzynka.zaplanuj();
 }
 function przelicz() {
   if (!swiat) return;
@@ -1030,7 +1034,7 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 // stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
 // „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe (TYMCZASOWE.md).
-const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
+const PANELE = [['skrzynka', 'skrzynka-guzik'], ['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
