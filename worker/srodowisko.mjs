@@ -1468,7 +1468,7 @@ export class Srodowisko {
     // Wiadomość po wysłaniu się nie zmienia, a inna rzecz nie staje się wiadomością: adresat czyta tę treść, którą
     // dostał, a odpowiedź idzie nową wiadomością (skrzynka, 1 XII 2026).
     if (stara && (stara.rodzaj === 'wiadomosc/1' || rodzaj === 'wiadomosc/1')) return blad(409, 'wiadomość po wysłaniu się nie zmienia i żadna rzecz nie staje się wiadomością: odpowiedz nową (cecha odpowiada_na) albo odłóż ją (co: odloz)');
-    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy); if (w) return blad(400, w); }
+    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy, kto); if (w) return blad(400, w); }
     if (stara && !('wersja' in c)) return blad(400, 'wersja: numer z pola wersja Twojego ostatniego odczytu tej rzeczy; bez niego nie wiadomo, czy nie nadpisujesz cudzej zmiany', { wersja: stara.wersja });
     const rola = this.rola(kto);
     let obszar;
@@ -2424,7 +2424,7 @@ export class Srodowisko {
   // pytanie, które zadaje każda linia na początku kroku i strona właściciela: czyta wiersze adresów pytającego (klucz
   // główny tabeli skrzynka), potem jednym zapytaniem same znalezione wiadomości. Kursor trzyma pytający (od), więc
   // doręczenie niczego nie zapisuje. Odłożona albo leżąca tam, dokąd pytający nie ma wstępu, nie wychodzi; własna też nie.
-  _wadaWiadomosci(cechy) {
+  _wadaWiadomosci(cechy, kto = null) {
     const d = cechy.do;
     if (!Array.isArray(d) || !d.length || d.some((x) => typeof x !== 'string')) return 'do: lista adresatów, np. ["jozz"] albo ["wszyscy"]';
     if (d.length > 50) return 'do: najwyżej 50 adresatów; do wszystkich pisze się ["wszyscy"]';
@@ -2434,7 +2434,11 @@ export class Srodowisko {
     const znani = new Set([this.wlasciciel, ...this.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' }).map((u) => u.cechy.imie)]);
     // Autor wiadomości, na którą ta odpowiada, jest zawsze dobrym adresatem, także świat w oknie (gosc-…), który
     // uczestnikiem nie jest: inaczej twarz nie odpowie światu, który napisał (druga linia twarzy #115).
-    if (typeof cechy.odpowiada_na === 'string') { const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0]; if (r) znani.add(r.utworzyl); }
+    let autorWatku = null;
+    if (typeof cechy.odpowiada_na === 'string') { const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0]; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
+    // Wiadomość tylko do siebie nie trafia do nikogo (nadawca nie dostaje własnej): mówimy to, zamiast przyjąć ją w ciszy
+    // (miara M1 z drugiej linii Opusa czatu).
+    if (kto && d.every((a) => a === kto) && (autorWatku === null || autorWatku === kto)) return 'do: wiadomość tylko do siebie nie trafia do nikogo; adresatem jest ktoś inny albo "wszyscy"';
     const obcy = d.filter((a) => a !== 'wszyscy' && !znani.has(a));
     if (obcy.length) return `do: nie ma tu uczestnika ${obcy.map((a) => JSON.stringify(a)).join(', ')}; adresatem jest imię uczestnika tego Miejsca (${[...znani].filter(Boolean).sort().join(', ')}) albo "wszyscy"`;
     const w = cechy.wybory;
@@ -2472,13 +2476,24 @@ export class Srodowisko {
       const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
       for (const w of this.q(`SELECT rzecz FROM przeczytane WHERE adresat = ? AND rzecz IN (${czesc.map(() => '?').join(', ')})`, kto, ...czesc)) czytane.add(w.rzecz);
     }
+    // Odpowiedzi liczone oczami czytającego i bez odłożonych: licznik, który liczy to, czego czytający nie widzi, mówiłby,
+    // że coś tam jest (miara M2 z drugiej linii Opusa czatu). Jednym pytaniem o odniesienia i jednym o rzeczy.
+    const odpDo = new Map();
+    for (let i = 0; i < brane.length; i += 100) {
+      const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
+      for (const o of this.q(`SELECT od, cel FROM odniesienia WHERE cecha = 'odpowiada_na' AND cel IN (${czesc.map(() => '?').join(', ')})`, ...czesc)) {
+        if (!odpDo.has(o.cel)) odpDo.set(o.cel, []);
+        odpDo.get(o.cel).push(o.od);
+      }
+    }
+    const odpWidac = this.rzeczyWiele([...odpDo.values()].flat(), { dla: kto });
+    const ileOdp = (id) => (odpDo.get(id) || []).filter((x) => { const r = odpWidac.get(x); return r && !r.odlozone; }).length;
     const wiadomosci = [];
     for (const w of brane) {
       const rz = mapa.get(w.rzecz);
       if (!rz || rz.odlozone || rz.utworzyl === kto) continue;
-      const odp = this.q(`SELECT COUNT(*) AS n FROM odniesienia WHERE cel = ? AND cecha = 'odpowiada_na'`, rz.id)[0];
       // pola z aktu na końcu: żadna cecha ich nie nadpisze, nawet gdy wiadomość weszła drogą, która nie sprawdza cech
-      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: odp ? odp.n : 0, przeczytana: czytane.has(rz.id) });
+      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: ileOdp(rz.id), przeczytana: czytane.has(rz.id) });
     }
     // ostatni: kursor do następnego pytania od; przy najnowszych to najnowszy akt w ogóle (dalej pytać od niego)
     const ostatni = najnowsze ? (brane.length ? brane[0].akt : start) : (brane.length ? brane[brane.length - 1].akt : start);

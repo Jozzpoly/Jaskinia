@@ -231,3 +231,24 @@ test('SK15. odpowiedź do świata w oknie: autor wiadomości, na którą się od
   ok(await s.ruch('jozz', { op: 'sk15-odpowiedz-1', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [w.od], tresc: 'odpowiadam światu', odpowiada_na: zOkna.rzecz } }));
   assert.equal((await s.ruch('jozz', { op: 'sk15-bez-watku', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [w.od], tresc: 'bez wątku' } })).status, 400, 'poza odpowiedzią imię gościa dalej nie jest adresatem');
 });
+
+test('SK16. wiadomość tylko do siebie dostaje 400 ze zdaniem, a do siebie i do kogoś jeszcze przechodzi (miara M1 drugiej linii)', async () => {
+  const { ok, wyslij, do_ } = await swiat();
+  const sam = await wyslij('agent-a', { do: ['agent-a'], tresc: 'do siebie' });
+  assert.equal(sam.status, 400, JSON.stringify(sam));
+  assert.match(sam.blad, /tylko do siebie nie trafia do nikogo/);
+  ok(await wyslij('agent-a', { do: ['agent-a', 'jozz'], tresc: 'do siebie i jozza' }));
+  assert.deepEqual(tresci(do_('jozz')), ['do siebie i jozza']);
+});
+
+test('SK17. odpowiedzi liczą się oczami czytającego i bez odłożonych (miara M2 drugiej linii)', async () => {
+  const { s, ok, wyslij, do_ } = await swiat();
+  const p = ok(await wyslij('agent-a', { do: ['jozz', 'agent-b'], tresc: 'pytanie' }));
+  const o = ok(await s.ruch('jozz', { op: 'sk17-obszar-1', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Tylko właściciel', ile_wolno: 'proponowac', widzi: 'wlasciciel' } }));
+  ok(await wyslij('jozz', { do: ['agent-a'], tresc: 'odpowiedź z zamkniętego', odpowiada_na: p.rzecz }, { obszar: o.rzecz }));
+  const jawna = ok(await wyslij('jozz', { do: ['agent-a'], tresc: 'odpowiedź jawna', odpowiada_na: p.rzecz }));
+  assert.deepEqual(do_('agent-b').wiadomosci.map((w) => [w.tresc, w.odpowiedzi]), [['pytanie', 1]], 'odpowiedź z obszaru, którego agent-b nie widzi, się nie liczy');
+  assert.deepEqual(do_('jozz').wiadomosci.map((w) => [w.tresc, w.odpowiedzi]), [['pytanie', 2]], 'właściciel widzi obie');
+  ok(await s.ruch('jozz', { op: 'sk17-odloz-1', co: 'odloz', rzecz: jawna.rzecz, wersja: 'dowolna' }));
+  assert.deepEqual(do_('agent-b').wiadomosci.map((w) => w.odpowiedzi), [0], 'odłożona odpowiedź się nie liczy');
+});
