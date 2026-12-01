@@ -79,6 +79,8 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     guzik.querySelector('.ile').textContent = n ? String(n) : '';
     guzik.classList.toggle('sa-nowe', n > 0);
     guzik.title = n ? `Wiadomości do Ciebie: ${lista.length}, nowych: ${n}` : `Wiadomości do Ciebie: ${lista.length}`;
+    // napis guzika bywa samą kopertą (wąski pasek z oknami): czytnik ekranu dostaje słowa
+    guzik.setAttribute('aria-label', n ? `Skrzynka, nowych: ${n}` : 'Skrzynka');
     // liczba nowych widać też na karcie przeglądarki, gdy Start leży w tle
     if (typeof document !== 'undefined') document.title = tytulZLiczba(document.title, guzik.hidden ? 0 : n);
     if (guzik.hidden && !panel.hidden) zamknij();

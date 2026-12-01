@@ -95,6 +95,15 @@ button[hidden], .guzik[hidden] { display: none; }
 
 /* Skrzynka (skrzynka.mjs): liczba nowych przy guziku w barwie akcentu, panel z wiadomościami; nowe od ostatniego
    otwarcia mają kreskę akcentu, pilne kreskę znaku. */
+/* przy otwartych światach na średnich ekranach długie napisy guzików paska skracają się (✉, „× wszystkie”), a znaczek
+   „Start · szkielet” chowa się, żeby pasek z guzikiem skrzynki został w jednym rzędzie (1280 i 1366 px: bez tego
+   „wyjdź” schodził do drugiego rzędu; „× wszystkie” i klasa z-oknami przychodzą z 109) */
+@media (min-width: 40.01rem) and (max-width: 87.5rem) {
+  #pasek.z-oknami :is(#zamknij-wszystkie, #skrzynka-guzik) .dlugi { display: none; }
+  #pasek.z-oknami :is(#zamknij-wszystkie, #skrzynka-guzik) .krotki { display: inline; }
+  /* znaczek „Start · szkielet” wraca, gdy światy się zamkną */
+  #pasek.z-oknami .proba { display: none; }
+}
 #skrzynka-guzik .ile:not(:empty) { margin-left: .35rem; padding: 0 .38rem; border-radius: 1rem; background: var(--akcent); color: var(--plyta); font-size: .78em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .skrzynka { display: block; width: min(30rem, calc(100vw - 1.2rem)); max-height: calc(100vh - var(--pasek-wys, 2.6rem) - 1rem); overflow-y: auto; overscroll-behavior: contain; }
 .skrzynka h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
