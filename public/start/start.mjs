@@ -480,22 +480,40 @@ function rysujWejscie() {
   // „wyjdź” w Miejscu prywatnym: zwiedzający nie przeczyta tu nic, więc strona ładuje się od nowa i pokazuje kartę
   // „To Miejsce jest prywatne”, zamiast zostawiać na ekranie to, co widział wpuszczony (i „jozz · wyjdź” w pasku).
   if (drzwi.klucz && ja) { g.onclick = () => drzwi.wejdz('').then(() => komunikat('Wyszedłeś. Oglądasz jako zwiedzający.'), (b) => { if (/nie jest publiczne|potrzebny (jest )?klucz/.test(String(b && b.message))) { location.reload(); return; } komunikat(b.message, true); }); p.hidden = true; return; }
-  g.onclick = () => { p.hidden = !p.hidden; if (!p.hidden) { const q = p.querySelector('input'); if (q) q.focus(); } };
+  g.onclick = () => pokazWejscie(p.hidden);
   const akt = String(d.klucz_probny_wlasciciela) + '|' + String(d.klucz_probny);
   if (p.dataset.akt === akt) return;
   p.dataset.akt = akt;
   p.textContent = '';
-  const wejdz = (k) => drzwi.wejdz(k).then(() => {
-    p.hidden = true;
-    if (zamkniete) { zamkniete = null; rysujZamkniete(); drzwi.polaczJesliTrzeba(); }
-    komunikat('Jesteś jako ' + (drzwi.imie || '?') + '.');
-  }, (b) => komunikat('Nie udało się wejść: ' + slowaBledu(b.message), true));
+  // Jedno wejście naraz; puste pole niczego nie wysyła (dawniej wejdz('') zapominało klucz i pytało Miejsce).
+  let wchodzi = false;
+  const wejdz = (k) => {
+    if (wchodzi) return;
+    if (!String(k || '').trim()) { const q = p.querySelector('input'); if (q) q.focus(); return; }
+    wchodzi = true;
+    drzwi.wejdz(k).then(() => {
+      p.hidden = true;
+      if (zamkniete) { zamkniete = null; rysujZamkniete(); }
+      // kanał i puls ruszają po każdym udanym wejściu, któremu nie poprzedził udany start (zamknięte Miejsce, 503 przy
+      // wczytaniu, zapomniany klucz); drugi raz nie ruszą (atak na #120, uwaga 2)
+      drzwi.polaczJesliTrzeba();
+      komunikat('Jesteś jako ' + (drzwi.imie || '?') + '.');
+    }, (b) => komunikat('Nie udało się wejść: ' + slowaBledu(b.message), true)).finally(() => { wchodzi = false; });
+  };
   const poleKlucza = el('input', { type: 'password', placeholder: 'Twoje hasło', autocomplete: 'current-password', 'aria-label': 'Hasło (klucz uczestnika)' });
-  poleKlucza.addEventListener('keydown', (e) => { if (e.key === 'Enter') wejdz(poleKlucza.value); });
+  poleKlucza.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) wejdz(poleKlucza.value); });
   wloz(p, el('p', { tekst: zamkniete ? 'To Miejsce widzi tylko ten, kto wszedł swoim hasłem. Hasło zostaje w tej przeglądarce.' : 'Wejście jest potrzebne tylko do układania. Hasło zostaje w tej przeglądarce.' }),
     d.klucz_probny_wlasciciela ? el('button', { klasa: 'glowny', tekst: 'Wejdź jako właściciel próbny', klik: () => wejdz(d.klucz_probny_wlasciciela) }) : null,
     d.klucz_probny ? el('button', { tekst: 'Wejdź jako agent próbny', klik: () => wejdz(d.klucz_probny) }) : null,
     poleKlucza, el('button', { tekst: 'Wejdź hasłem', klik: () => wejdz(poleKlucza.value) }));
+}
+// Panel wejścia: otwarty stawia kursor w polu hasła. Przy Miejscu zamkniętym karta na środku chowa się na ten czas, bo na
+// telefonie panel leżał na jej nagłówku (atak na #120, uwaga 6), a panel mówi to samo zdaniem nad polem.
+function pokazWejscie(widac) {
+  const p = $('wejscie-panel');
+  p.hidden = !widac;
+  if (zamkniete) $('zamkniete').hidden = widac;
+  if (widac) { const q = p.querySelector('input'); if (q) q.focus(); }
 }
 // Błąd z drzwi Miejsca słowami ręki, bez nagłówków HTTP; czego nie znamy, zostaje, jak przyszło.
 function slowaBledu(tekst) {
@@ -515,16 +533,27 @@ async function zamknieteMiejsce(blad) {
   let zdrowie = null;
   try { const o = await fetch('/api/zdrowie', { cache: 'no-store' }); if (o.ok) zdrowie = await o.json(); } catch { /* zdrowie to tylko podpowiedź */ }
   const bezHasla = !!zdrowie && zdrowie.klucze === false;
-  if (!bezHasla && !/nie jest publiczne|potrzebny (jest )?klucz/.test(tekst)) {
+  if (!bezHasla && !/nie jest publiczne|potrzebny (jest )?klucz|nieznany klucz/.test(tekst)) {
     $('stan').textContent = 'brak połączenia';
-    komunikat('Nie udało się przeczytać Miejsca: ' + tekst, true);
+    komunikat('Nie udało się przeczytać Miejsca: ' + tekst + '. Spróbuję jeszcze raz sam.', true);
     rysujWejscie();
+    sprobujZnowu();
     return;
   }
   zamkniete = bezHasla ? 'bez-hasla' : 'prywatne';
   $('stan').textContent = bezHasla ? 'czeka na hasło' : 'prywatne: wejdź hasłem';
   rysujWejscie();
   rysujZamkniete();
+}
+// Chwilowy błąd przy wczytaniu (503, sieć) nie może zostawić strony bez Miejsca do przeładowania ręką: start idzie jeszcze
+// raz po 5, 10, 20, 30 s… (atak na #120, uwaga 2). Gdy ktoś w tym czasie wszedł hasłem, opis już jest i nic nie trzeba.
+let ponowienia = 0;
+function sprobujZnowu() {
+  const za = Math.min(30000, 5000 * 2 ** ponowienia++);
+  setTimeout(() => {
+    if (drzwi.opis) return;
+    drzwi.start().then(() => { ponowienia = 0; komunikat(''); }, zamknieteMiejsce);
+  }, za);
 }
 function rysujZamkniete() {
   const z = $('zamkniete');
@@ -540,7 +569,7 @@ function rysujZamkniete() {
   }
   wloz(z, el('h2', { tekst: 'To Miejsce jest prywatne' }),
     el('p', { tekst: 'Widzi je tylko ten, kto wszedł swoim hasłem. Wkleisz je raz na każdym urządzeniu.' }),
-    el('button', { type: 'button', klasa: 'glowny', tekst: 'Wejdź', klik: () => { const p = $('wejscie-panel'); p.hidden = false; const q = p.querySelector('input'); if (q) q.focus(); } }));
+    el('button', { type: 'button', klasa: 'glowny', tekst: 'Wejdź', klik: () => pokazWejscie(true) }));
 }
 function zapiszOko() { try { localStorage.setItem(OKO, JSON.stringify({ t: Math.round(t * 100) / 100 })); } catch { /* stan oka to wygoda */ } }
 $('suwak').value = String(Math.round(t * 100));
