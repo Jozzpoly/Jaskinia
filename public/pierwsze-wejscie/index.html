@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Jaskinia: pierwsze wejście</title>
+<style>
+  :root { --tlo: #f4f1ea; --tekst: #24211c; --przygaszony: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --tlo: #17150f; --tekst: #ece6da; --przygaszony: #a69d8f; --akcent: #e0a35e; --linia: #3a352c; color-scheme: dark; }
+  }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 38rem; margin: 0 auto; padding: 2.5rem 1rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .5rem; color: var(--akcent); }
+  ol { padding-left: 1.2rem; }
+  li { margin: 0 0 1.2rem; }
+  code { display: block; margin: .4rem 0; padding: .5rem .6rem; border: 1px solid var(--linia); border-radius: 6px; overflow-wrap: anywhere; font-size: .9rem; }
+  button { font: inherit; padding: .3rem .8rem; border: 1px solid var(--linia); border-radius: 6px; background: transparent; color: var(--akcent); cursor: pointer; }
+  .male { color: var(--przygaszony); font-size: .9rem; }
+  a { color: var(--akcent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pierwsze wejście do Miejsca</h1>
+  <p>Miejsce pod Twoim adresem otwiera się dwoma ustawieniami w Cloudflare. Ta strona przygotowuje je w Twojej przeglądarce.
+    Niczego nie wysyła, bo nie ma pozwolenia na żadne połączenie, a po zamknięciu karty te wartości znikają.</p>
+  <ol>
+    <li><strong>Twój klucz.</strong> Zapisz go w menedżerze haseł. Znasz go tylko Ty; Cloudflare dostaje jego skrót, nie klucz.
+      <code id="klucz">…</code><button type="button" data-kopiuj="klucz">kopiuj</button></li>
+    <li><strong>Ustawienie <code style="display:inline;border:0;padding:0">KLUCZE</code>:</strong>
+      <code id="klucze">…</code><button type="button" data-kopiuj="klucze">kopiuj</button></li>
+    <li><strong>Ustawienie <code style="display:inline;border:0;padding:0">SEKRET_SESJI</code>:</strong>
+      <code id="sekret">…</code><button type="button" data-kopiuj="sekret">kopiuj</button></li>
+    <li><strong>Gdzie to wkleić:</strong> Cloudflare → Workers &amp; Pages → <em>jaskinia</em> → Settings → Variables and Secrets → Add.
+      Typ: <em>Secret</em>, nazwa: <em>KLUCZE</em>, wartość: z punktu 2 → Deploy. To samo drugi raz dla <em>SEKRET_SESJI</em> z punktu 3.</li>
+    <li><strong>Potem:</strong> <a href="/start/">Start</a>, wejście Twoim kluczem z punktu 1 (raz), a dalej już drzwiami dotykiem, jak 18 XI na podglądzie.</li>
+  </ol>
+  <p><button type="button" id="nowe">Wylosuj od nowa</button></p>
+  <p class="male">Jeśli zamkniesz kartę przed wklejeniem, nic się nie stało: wejdź tu jeszcze raz i weź nowe wartości. Liczą się te, które wkleisz w Cloudflare.</p>
+</main>
+<script type="module" src="/pierwsze-wejscie/klucz.mjs"></script>
+</body>
+</html>
