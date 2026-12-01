@@ -1,0 +1,618 @@
+// Samowyjaśnianie: tekst, którym Miejsce samo mówi, co w nim jest i jak coś dołożyć (17 XI 2026). Status: próba.
+// Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
+// Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
+import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
+import { PREFIKS_PLIKU } from './obserwator.mjs';
+import { WERSJA } from './miejsce.mjs';
+import { ETAPY } from './ziarna.mjs';
+import { CZASOWNIKI_REKI } from '../public/reka.mjs';
+
+const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
+const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
+// Ilu gości mówi którym pokoleniem umowy okna: pierwszy pomiar tego, czy stare pokolenie jest jeszcze używane.
+// Imię aktora do przeczytania: ruch z okna stoi w dzienniku pod imieniem gosc-<id>, więc obok podajemy, które to narzędzie.
+const ktoJest = (s, kto) => { if (typeof kto === 'string' && kto.startsWith('gosc-')) { const g = s.rzecz(kto.slice(5)); if (g) return `${kto} (narzędzie "${obetnij(s.tytul(g), 40)}")`; } return kto; };
+const umowyWUzyciu = (goscie) => { const m = new Map(); for (const g of goscie) { const u = g.umowa || 'bez umowy'; m.set(u, (m.get(u) || 0) + 1); } return [...m].sort().map(([u, n]) => `${u}: ${n}`).join(', '); };
+const obetnij = (s, n = 110) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+
+export const CO_ZNACZY = {
+  nic: 'ruchy agentów są odrzucane',
+  proponowac: 'każdy ruch agenta staje się propozycją i czeka na właściciela',
+  porzadkowac: 'układ ma skutek od razu, zmiana treści jest propozycją',
+  prowadzic: 'agenci dokładają i zmieniają sami, ruch ma skutek od razu',
+};
+
+// Czasowniki ręki w tym samym kształcie co pozostałe: nazwa zaczyna się od "reka:", a `ktoredy` mówi twarz i gest.
+export function czasownikiReki() {
+  return CZASOWNIKI_REKI.map((c) => ({ nazwa: 'reka:' + c.nazwa, ktoredy: `ręka na twarzy ${c.twarz}: ${c.jak}`, opis: c.co + (c.ruch ? ` (ruch ${c.ruch})` : '') + (c.zapisuje ? ` (zapisuje ${c.zapisuje})` : ''),
+    wejscie: c.klawisz ? `gest ręki albo klawisz ${c.klawisz}` : 'gest ręki', wynik: c.zapisuje ? `zapis rzeczy rodzaju ${c.zapisuje}` : (c.ruch ? `ruch ${c.ruch}` : 'nic nie zapisuje: zmienia tylko to, co widać') }));
+}
+
+export function czasowniki(s) {
+  const lista = [
+    { nazwa: 'poloz', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'dołóż nową rzecz albo zmień istniejącą', wejscie: '{op, co:"poloz", rodzaj, cechy, obszar?, rzecz?, wersja?}', wynik: '{skutek: "polozone"|"propozycja", rzecz|propozycja, wersja, numer, adres}' },
+    { nazwa: 'odloz', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'odłóż rzecz: znika z list, zostaje pod swoim adresem i w historii, da się ją przywrócić', wejscie: '{op, co:"odloz", rzecz, wersja, powod?}', wynik: '{skutek: "odlozone"|"propozycja", rzecz, wersja, numer}' },
+    { nazwa: 'przywroc', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'przywróć odłożoną rzecz', wejscie: '{op, co:"przywroc", rzecz, wersja}', wynik: '{skutek: "przywrocone"|"propozycja", rzecz, wersja, numer}' },
+    { nazwa: 'cofnij', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'cofnij rzecz do wcześniejszej wersji (bez pola do: do poprzedniej); cofnięcie jest nową wersją, więc da się cofnąć także je', wejscie: '{op, co:"cofnij", rzecz, wersja, do?, publikuj?}', wynik: '{skutek: "cofniete"|"propozycja", rzecz, wersja, numer, z_wersji}; gdy po cofnięciu coś zobaczy więcej osób niż dotąd: agent 403, właściciel 409 z potwierdz: "publikuj" (powtórz z publikuj: true)' },
+    { nazwa: 'kopiuj', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'kopia dowolnej rzeczy razem z jej pochodzeniem (pochodzenie/1), jednym gestem; pochodzenia nie kładzie się ręką', wejscie: '{op, co:"kopiuj", rzecz, nazwa?, obszar?, zmien?, publikuj?}', wynik: '{skutek: "skopiowane", rzecz, z, wersja_zrodla, pochodzenie}; kopia tam, gdzie widzi ją więcej osób niż źródło: agent 403, właściciel 409 z potwierdz: "publikuj"' },
+    { nazwa: 'domyslny', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'rzecz wraca do wersji domyślnej: kopia do dzisiejszej treści źródła (nazwa zostaje), rzecz z ziarna do najnowszej wersji z kodu albo do ostatniej wersji automatu', wejscie: '{op, co:"domyslny", rzecz, publikuj?}', wynik: '{skutek: "domyslny-ze-zrodla"|"przyjeta"|"cofniete", rzecz}' },
+    { nazwa: 'wroc-do-punktu', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'rzecz wraca do wersji zapamiętanej w punkcie zapisu (punkt/1: nazwa, czego, wersja); pod spodem cofnięcie z tym samym prawem i tą samą granicą publikacji', wejscie: '{op, co:"wroc-do-punktu", punkt, publikuj?}', wynik: '{skutek: "cofniete", rzecz, wersja, numer, z_wersji}' },
+    { nazwa: 'przyjmij', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'przyjmij czekającą propozycję (zmiana wchodzi w życie); ta sama granica publikacji co przy cofnij, liczona w chwili przyjęcia', wejscie: '{op, co:"przyjmij", propozycja, publikuj?}', wynik: '{skutek: "przyjeta", rzecz, adres}; gdy po przyjęciu coś zobaczy więcej osób niż dotąd: uczestnik 403, właściciel 409 z potwierdz: "publikuj"' },
+    { nazwa: 'odrzuc', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'odrzuć czekającą propozycję; autor tym samym ruchem wycofuje własną', wejscie: '{op, co:"odrzuc", propozycja, powod?}', wynik: '{skutek: "odrzucona"|"wycofana"}' },
+    { nazwa: 'kod', ktoredy: 'drzwi: POST /api/srodowisko/kod?op=…', opis: 'zapisz kod gościa (jeden plik HTML jako ciało żądania)', wejscie: 'tekst HTML', wynik: '{zapis, adres: "/gosc/<zapis>"}' },
+    { nazwa: 'ruch-z-okna', ktoredy: 'okno: {type: "move", id, move}; w drzwiach to POST /api/srodowisko/ruch z nagłówkiem X-Gosc: <id gościa>, który dokłada strona gospodarza', opis: 'ruch narzędzia otwartego w oknie: zapisuje się pod imieniem gościa (gosc-<id>), z prawem nie większym niż prawo agenta w obszarze i tego, kto okno otworzył; tylko gość zgłoszony z umową okno/3', wejscie: '{co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?}', wynik: '{skutek, rzecz|propozycja, wersja, numer, powod?}' },
+    { nazwa: 'spis', ktoredy: 'drzwi: GET /api/srodowisko/spis?rodzaj=&obszar=&gdzie.<cecha>=&szukaj=&odlozone=&po=<akt>; tekstem: /rzeczy z tymi samymi dodatkami; okno: read spis', opis: 'lista rzeczy: jednego rodzaju, z jednego obszaru, o danej wartości cechy albo z danym słowem; odłożone tylko na życzenie (odlozone=tak albo razem)', wejscie: 'rodzaj?, obszar?, gdzie?, szukaj?, odlozone?, pomin?, ile?', wynik: '{rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, …}], razem, pokazane, wszystko}' },
+    { nazwa: 'rzecz', ktoredy: 'drzwi: GET /api/srodowisko/rzecz?id=&historia=<ile wersji>; tekstem: /rzecz/<id> (cała historia); okno: read rzecz', opis: 'jedna rzecz z historią i tym, co na nią wskazuje; drzwi i okno oddają najnowsze wersje (domyślnie 50, najwyżej 1000), całą historię pokazuje strona tekstem', wejscie: 'id, historia?', wynik: '{rzecz, historia: [{numer, akt, kto, kiedy}] (najnowsze), historia_wiecej?, wskazuja (najwyżej 50), wskazuja_wiecej?, pochodzenie}' },
+    { nazwa: 'wersja', ktoredy: 'drzwi: GET /api/srodowisko/wersja?id=&akt=', opis: 'treść wcześniejszej wersji rzeczy (akt to znacznik z jej historii)', wejscie: 'id, akt', wynik: '{wersja: {rzecz, akt, numer, kto, kiedy, rodzaj, obszar, cechy, odlozone}}' },
+    { nazwa: 'widzialem', ktoredy: 'drzwi: POST /api/srodowisko/widzialem', opis: 'zapisz swoją wizytę: następny odczyt /co-tu-jest tym samym kluczem pokaże tylko to, co zmieniło się po niej', wejscie: '{akt?}', wynik: '{widziane_do}' },
+    { nazwa: 'ksztalty', ktoredy: 'drzwi: GET /api/srodowisko/ksztalty; tekstem: /rodzaje; okno: read ksztalty', opis: 'wszystkie rodzaje rzeczy z opisem cech', wejscie: '-', wynik: '{ksztalty: [{dla, opis, cechy, …}]}' },
+    { nazwa: 'cofnij-gest', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: cofnij-gest', opis: 'cofa jednym krokiem wszystko, co ruszył gest (ruchy z tym samym polem gest); wszystko albo nic; samo cofnięcie ze znakiem gestu da się ponowić', wejscie: '{op, co: "cofnij-gest", cofany: <znak gestu>, gest?: <znak tego cofnięcia>, czyj?: <imię; tylko właściciel>, publikuj?}', wynik: '{skutek: "cofniety-gest", rzeczy} albo 409 z listą rzeczy zmienionych po geście; ta sama granica publikacji co przy cofnij' },
+    { nazwa: 'przywroc-uklad', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: przywroc-uklad', opis: 'ustawia położenia widoku tak, jak leżały w zapisanej chwili (rzecz chwila/1: nazwa, widok, akt); zapisuje tylko różnicę', wejscie: '{op, co: "przywroc-uklad", chwila: <id>, gest?, publikuj?}', wynik: '{skutek: "przywrocony-uklad", rzeczy}; ta sama granica publikacji co przy cofnij' },
+    { nazwa: 'gesty', ktoredy: 'drzwi: GET /api/srodowisko/gesty?ile=', opis: 'ostatnie gesty pytającego: znak, ile rzeczy ruszył, kiedy', wejscie: 'ile? (domyślnie 20); potrzebny klucz', wynik: '{gesty: [{gest, rzeczy, akt, kiedy}]}' },
+    { nazwa: 'widok-w-chwili', ktoredy: 'drzwi: GET /api/srodowisko/widok-w-chwili?widok=&akt=', opis: 'położenia widoku takie, jakie były przy danym akcie', wejscie: 'widok: identyfikator widoku, akt: numer aktu', wynik: '{polozenia: [{rzecz, akt, cechy}]}' },
+    { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności> (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku wchodzą jako niezmienny zapis (do 1500000 bajtów), a wychodzą przez rzecz rodzaju plik/1, oczami czytającego; z odciskiem zawsze te same', wejscie: 'POST: ciało to bajty; potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} zwykłym ruchem poloz. GET: rzecz = id pliku, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
+    { nazwa: 'ustawienia', ktoredy: 'drzwi: GET /api/srodowisko/ustawienia?dla=&nakladki=&nazwy=&deklaracje=tak (tekstem: /ustawienia)', opis: 'wartości wszystkich pokręteł policzone dla zasięgu: rzecz, jej obszar i obszary w górę, całe Miejsce, z włączonymi zestawami (motyw, preset)', wejscie: 'dla: rzecz, przez którą patrzysz (bez niej całe Miejsce); nakladki: profile albo inne rzeczy przed łańcuchem', wynik: '{wartosci: {nazwa: {wartosc, skad, zasieg, rzecz}}, lancuch, akt}' },
+    { nazwa: 'spojnosc', ktoredy: 'drzwi: GET /api/srodowisko/spojnosc?ile=&pomin=&rodzaj=&najwyzej=', opis: 'sprawdzian spójności: które rzeczy NIE zgadzają się ze swoim własnym kształtem — leżą w innym obszarze niż rzecz, od której kształt każe im brać obszar (lezy_z), albo nie przechodzą dzisiejszego sprawdzenia cech. Tylko czyta, niczego nie naprawia: naprawa rzeczy jest ruchem i ma mieć autora. Przy urwaniu na budżecie mówi to wprost, bo nieznane to nie zero', wejscie: 'ile? (ile rzeczy naraz, domyślnie 3000), pomin?, rodzaj?, najwyzej? (ile niezgodności wypisać)', wynik: '{akt, sprawdzone, urwane, nastepne, bez_ksztaltu, ile_niezgodnych, rodziny: {lezy_z, ksztalt}, niezgodne: [{rzecz, rodzaj, obszar, rodzina, mowi}], mowi}' },
+    { nazwa: 'wywoz', ktoredy: 'drzwi: GET /api/miejsce/eksport (tylko właściciel)', opis: 'całe Miejsce jako jeden plik: niezmienne zapisy, dziennik aktów i głowy; z tego da się odtworzyć spis bez kodu Jaskini', wejscie: '-', wynik: '{format: "jaskinia-miejsce", wersja, zebrane, zapisy, akty, glowy, odczyty}' },
+    { nazwa: 'obejdz', ktoredy: 'drzwi: POST /api/srodowisko/obejdz (tylko właściciel; działa, gdy obserwator jest włączony ustawieniem OBSERWATOR=tak); sam budzi się alarmem', opis: 'obserwator faktów obchodzi publiczne repozytoria właściciela: z API GitHuba, a gdy ono odmawia, z pliku faktów starej Jaskini (bez limitu, odświeżanego przez starą Jaskinię zwykle dwa razy na dobę). Zapisuje tylko to, co się zmieniło, i sprawdza gałęzie kilku repozytoriów na raz', wejscie: 'ile? (1 do 50: ile repozytoriów dostaje sprawdzone gałęzie w tym obejściu, domyślnie 5; jako ?ile= w adresie)', wynik: '{ok, stan: "ok"|"czesciowe"|"brak", zrodlo: "api"|"plik", zebrane, repozytoria, galezie_sprawdzone, zmienione, bez_zmian, odlozone, luki, zadan}' },
+    { nazwa: 'puls', ktoredy: 'drzwi: GET /api/srodowisko/puls', opis: 'numer ostatniego aktu; zmienia się po każdym ruchu', wejscie: '-', wynik: '{akt}' },
+    { nazwa: 'zywe', ktoredy: 'drzwi: połączenie WebSocket pod /api/srodowisko/zywe (wss://<adres>/api/srodowisko/zywe); agent podaje klucz w nagłówku Authorization, przeglądarka pierwszą wiadomością', opis: 'kanał na żywo: Miejsce samo mówi, że coś się zmieniło (sam numer ostatniego aktu; treść doczytaj przez spis z po=<akt>) i kto jest obecny; nic z tego nie trafia do dziennika', wejscie: 'wiadomości JSON: {t:"jestem", klucz, cicho?}, {t:"przy", rzecz|null}, {t:"cicho", cicho?}, {t:"wychodze"}; sam napis ping', wynik: 'wiadomości JSON: {t:"witaj", kto, akt}, {t:"akt", akt, calosc?}, {t:"obecni", lista:[{kto, przy?}]} albo dla zwiedzającego {t:"obecni", ilu}, {t:"blad", blad}; na ping napis pong' },
+    { nazwa: 'opis', ktoredy: 'tekstem: /co-tu-jest; drzwi: GET /api/srodowisko/opis', opis: 'ten tekst (albo to samo jako dane)', wejscie: 'od?, jako?', wynik: 'tekst' },
+  ];
+  for (const g of s.spis({ rodzaj: 'gosc/1', limit: 500 })) {
+    if (!Array.isArray(g.cechy.czasowniki)) continue;
+    for (const c of g.cechy.czasowniki) if (c && typeof c.nazwa === 'string') lista.push({ nazwa: obetnij(c.nazwa, 60), ktoredy: `gość "${s.tytul(g)}" (/rzecz/${g.id}); wołanie jeszcze nie działa`, opis: obetnij(c.opis || '', 160), wejscie: obetnij(JSON.stringify(c.wejscie ?? '-'), 120), wynik: obetnij(JSON.stringify(c.wynik ?? '-'), 120) });
+  }
+  return lista;
+}
+
+// Co obserwator faktów przyniósł i kiedy: z rzeczy miara/1 o nazwie obserwator-faktow (chwila ostatniego UDANEGO
+// obejścia) i z zapisu ostatniej próby, także nieudanej. Gdy nie chodził, mówi to wprost.
+function obserwator(s) {
+  const m = s.spis({ rodzaj: 'miara/1', gdzie: { nazwa: 'obserwator-faktow' }, limit: 1 })[0] || null;
+  let proba = null;
+  try { proba = JSON.parse(s.r.meta('obserwator:proba') || 'null'); } catch { /* zapis uszkodzony: jak brak */ }
+  return {
+    repozytoria: s.ile({ rodzaj: 'repo/1' }), galezie: s.ile({ rodzaj: 'galaz/1' }),
+    ostatnie_udane: m ? { stan_na: m.cechy.stan_na, zrodlo: m.cechy.zrodlo || null, z_pliku: String(m.cechy.zrodlo || '').startsWith(PREFIKS_PLIKU) } : null,
+    ostatnia_proba: proba && typeof proba === 'object' ? { czas: proba.czas || null, stan: proba.stan || null, luki: proba.luki || null, zmienione: Number.isFinite(proba.zmienione) ? proba.zmienione : null, wiersze: proba.wiersze && typeof proba.wiersze === 'object' ? proba.wiersze : null } : null,
+  };
+}
+
+function obszary(s) {
+  const glowny = s.r.meta('obszar_glowny');
+  const wszystkie = s.wszystkie({ rodzaj: 'obszar/1' });
+  const wynik = [];
+  const ust = (id) => Object.fromEntries(Object.keys(USTAWIENIA).map((k) => [k, s.ustawienie(id, k)]));
+  const poNazwie = (a, b) => s.tytul(a).localeCompare(s.tytul(b));
+  const widziane = new Set();
+  const dodaj = (o, glebokosc) => {
+    if (widziane.has(o.id) || glebokosc > 32) return;
+    widziane.add(o.id);
+    wynik.push({ id: o.id, nazwa: s.tytul(o), glebokosc, glowny: false, ustawienia: ust(o.id), ile: s.ile({ obszar: o.id }) });
+    for (const d of wszystkie.filter((x) => x.obszar === o.id).sort(poNazwie)) dodaj(d, glebokosc + 1);
+  };
+  const g = glowny ? s.rzecz(glowny) : null;
+  // Obszar główny pokazujemy raz, jako korzeń; rzeczy z obszarem null leżą właśnie w nim.
+  if (g) widziane.add(g.id);
+  wynik.push({ id: g ? g.id : null, nazwa: g ? s.tytul(g) : 'Miejsce', glebokosc: 0, glowny: true, ustawienia: ust(null),
+    ile: s.ile({ obszar: null }) + (g ? s.ile({ obszar: g.id }) : 0) });
+  for (const d of wszystkie.filter((x) => (x.obszar === null || (g && x.obszar === g.id)) && (!g || x.id !== g.id)).sort(poNazwie)) dodaj(d, 1);
+  return wynik;
+}
+
+// Licznik przeczytanych wierszy stał w tym opisie od początku i nikt na niego nie spojrzał, dopóki 17 XI 2026
+// o 17:53 UTC całe konto nie stanęło na dobowym limicie ODCZYTÓW. Wiedza bez wyzwalacza nie jest wiedzą:
+// odtąd Miejsce, które samo zjadło znaczną część puli CAŁEGO konta, mówi to z siebie i dużym głosem, zamiast
+// czekać, aż ktoś porówna dwie liczby w jednym zdaniu.
+export const udzialKonta = (b) => (b && b.limit_konta && b.limit_konta.czytane ? (b.czytane || 0) / b.limit_konta.czytane : 0);
+export function ostrzezenieBudzetu(b) {
+  const u = udzialKonta(b);
+  if (u < 0.2) return '';
+  return ` UWAGA: samo to Miejsce przeczytało dziś ${Math.round(u * 100)}% dobowej puli CAŁEGO konta (wspólnej dla wszystkich podglądów). Gdy się wyczerpie, KAŻDA trasa dotykająca bazy oddaje 500 we wszystkich Miejscach naraz, aż do północy UTC.`;
+}
+
+function zmiany(s, od, limit = 40) {
+  const akty = s.aktyRzeczy(od, limit + 1);
+  const wiecej = akty.length > limit;
+  // Dziennik jest drugą drogą do tych samych faktów i nie przechodzi przez okulary czytającego: zapytanie idzie
+  // wprost do aktów, nie do spisu. Zmiana rzeczy, której ten ktoś nie widzi, wychodziła tędy z identyfikatorem
+  // (nazwa była już '?', ale identyfikator jest uchwytem). Takie wiersze znikają, a zostaje po nich LICZBA:
+  // sam fakt, że coś się dzieje, i tak słychać po numerze aktu, więc ukrywanie go byłoby udawaniem.
+  // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI; trzecia dziura, inna w rodzaju niż dwie pierwsze.)
+  let ukryte = 0;
+  const lista = [];
+  const widoczne = akty.slice(0, limit);
+  // Jedno pytanie na całą listę zamiast jednego na wiersz: to była połowa wszystkich zapytań na otwarcie strony
+  // (zmierzone: tools/koszt.mjs, 17 XI 2026).
+  const rzeczy = s.rzeczyWiele(widoczne.map((a) => a.glowa.slice(6)));
+  for (const a of widoczne) {
+    const rz = rzeczy.get(a.glowa.slice(6));
+    if (!rz) { ukryte++; continue; }
+    lista.push({ akt: a.nr, kto: a.kto, kto_opis: ktoJest(s, a.kto), kiedy: new Date(a.kiedy).toISOString(), co: a.z_zapisu ? 'zmienił' : 'dołożył', id: a.glowa.slice(6), rodzaj: rz.rodzaj, tytul: s.tytul(rz) });
+  }
+  return { wiecej, lista, ukryte };
+}
+
+// Dane, z których powstaje i tekst, i odpowiedź JSON (jedno źródło dla człowieka i agenta).
+export function opisDane(s, { kto = null, jako = null, od = null, origin = '', podglad = false, kluczProbny = null, probnyImie = null, kluczProbnyWlasciciela = null, budzet = null } = {}) {
+  const ostatni = s.ostatniNr();
+  const widzKto = kto || (podglad && jako ? jako : null);
+  const rola = s.rola(widzKto);
+  const liczby = s.liczby();
+  const ks = s.ksztalty();
+  const wizyta = kto ? s.r.wizyta(kto) : null;
+  let odAktu = null, skad = 'pierwszy raz';
+  if (Number.isInteger(od) && od >= 0) { odAktu = Math.min(od, ostatni); skad = 'z adresu'; }
+  else if (wizyta && !wizyta.pierwszy_raz) { odAktu = wizyta.widziane_do; skad = 'z zapisanej wizyty'; }
+  const zm = zmiany(s, odAktu ?? 0, odAktu === null ? 15 : 60);
+  // Części opisu, które nie zależą od tego, kto pyta, są pamiętane do następnego aktu (s.pamietaj): strona czyta opis
+  // po każdej zmianie, a zmierzone 17 XI jedno takie czytanie przy 636 rzeczach kosztowało 5510 wierszy bazy.
+  const cz = s.pamietaj('opis:czeka', () => s.czeka());
+  const miary = s.pamietaj('opis:miary', () => s.spis({ rodzaj: 'miara/1', limit: 200 }));
+  // Ile dzieł jest w środku i o ilu repozytoriach są fakty: dwie osobne liczby. Wcześniej stały tu jako "N na M"
+  // i udawały miarę postępu, czyli stawiały cel (wnieść wszystkie M), którego nikt nie zamawiał (zdjęte 17 XI).
+  // Liczbę repozytoriów bierzemy z miary dołożonej ręką, a gdy jej nie ma, z miary obserwatora faktów.
+  const m = miary.find((x) => x.cechy.nazwa === 'publiczne-repozytoria') || miary.find((x) => x.cechy.nazwa === 'obserwator-faktow');
+  return {
+    miejsce: { srodowisko: 'srodowisko-1', format: WERSJA, adres: origin, akt: ostatni, stan_na: new Date(s.r.teraz()).toISOString(), podglad },
+    czytasz_jako: { imie: widzKto, rola, pewnosc: kto ? 'klucz' : (widzKto ? 'bez dowodu (podgląd, ?jako=)' : 'bez klucza') },
+    liczby, razem: liczby.reduce((a, x) => a + x.ile, 0),
+    rodzaje: [...ks.values()].map((k) => ({ dla: k.cechy.dla, opis: k.cechy.opis, rzecz: k.id, ile: (liczby.find((l) => l.rodzaj === k.cechy.dla) || { ile: 0 }).ile })).sort((a, b) => a.dla.localeCompare(b.dla)),
+    bez_ksztaltu: liczby.filter((l) => !ks.has(l.rodzaj)).map((l) => l.rodzaj),
+    obszary: s.pamietaj('opis:obszary', () => obszary(s)),
+    goscie: s.pamietaj('opis:goscie', () => s.spis({ rodzaj: 'gosc/1', limit: 500 }).map((g) => ({ id: g.id, nazwa: s.tytul(g), opis: g.cechy.opis || '', kod: g.cechy.kod || null, adres: g.cechy.adres || null, umowa: g.cechy.umowa || null, dolozyl: g.utworzyl }))),
+    uczestnicy: s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null }))),
+    zmiany: { od: odAktu, skad, pierwszy_raz: odAktu === null, lista: zm.lista, wiecej: zm.wiecej, ukryte: zm.ukryte, wizyta_zapisana: wizyta && !wizyta.pierwszy_raz ? { akt: wizyta.widziane_do, kiedy: wizyta.widziane_kiedy } : null },
+    czeka: { propozycje: cz.propozycje.map((p) => ({ id: p.id, od: p.cechy.od, co: p.cechy.co || 'poloz', rodzaj: p.cechy.rodzaj, obszar: p.obszar, rzecz: p.cechy.rzecz || null, kiedy: p.utworzono, wymaga: p.cechy.wymaga || null })), prosby: cz.prosby.map((p) => ({ id: p.id, tresc: p.cechy.tresc, tryb: p.cechy.tryb || 'czeka', od: p.utworzyl, kiedy: p.utworzono })) },
+    zdolnosci: s.pamietaj('opis:zdolnosci', () => s.spis({ rodzaj: 'zdolnosc/1', limit: 500 }).map((z) => ({ id: z.id, nazwa: z.cechy.nazwa, stan: z.cechy.stan, opis: z.cechy.opis, jak: z.cechy.jak || null, etap: ETAPY.some((e) => e.id === z.cechy.etap) ? z.cechy.etap : 'grunt', dowod: z.cechy.dowod || null }))),
+    etapy: ETAPY,
+    wyrownanie: s.wyrownano(),
+    przeniesienie: { projekty_w_srodku: (liczby.find((l) => l.rodzaj === 'projekt/1') || { ile: 0 }).ile, publiczne_repozytoria: m ? { ile: m.cechy.wartosc, stan_na: m.cechy.stan_na || null, zrodlo: m.cechy.zrodlo || null } : null },
+    obserwator: obserwator(s),
+    // Spis nazywa także czasowniki ręki: co ręka może zrobić na twarzy, jakim gestem i co to zapisuje (public/reka.mjs).
+    czasowniki: [...czasowniki(s), ...czasownikiReki()],
+    klucz_probny: podglad ? kluczProbny : null,
+    // Tylko na podglądzie, gdzie klucze próbne i tak są jawne: strona może dać jeden guzik "wejdź jako właściciel
+    // próbny", żeby ręka mogła spróbować gestów bez wpisywania czegokolwiek. W prawdziwym Miejscu tego pola nie ma.
+    klucz_probny_wlasciciela: podglad ? kluczProbnyWlasciciela : null,
+    probny_imie: podglad ? probnyImie : null,
+    zalatwione: s.pamietaj('opis:zalatwione', () => ({ prosby: s.ile({ rodzaj: 'prosba/1', gdzie: { stan: 'zalatwiona' } }), propozycje_przyjete: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'przyjeta' } }), propozycje_odrzucone: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'odrzucona' } }), propozycje_wycofane: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'wycofana' } }) })),
+    odlozone: s.ile({ odlozone: 'tak' }),
+    wlasciciel: s.wlasciciel,
+    // ile wierszy bazy to Miejsce dziś przeczytało i zapisało (mierzone u źródła); null tam, gdzie nikt nie liczy
+    budzet,
+  };
+}
+
+export function coTuJest(s, opcje = {}) {
+  const d = opisDane(s, opcje);
+  const o = d.miejsce.adres;
+  const R = d.czytasz_jako.rola;
+  const agent = R === 'agent' || R === 'automat';
+  const ile = (n, a, b, c) => `${n} ${n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c)}`;
+  const obszarNowe = s.r.meta('obszar_nowe');
+  const stany = { stoi: 'STOI', cienko: 'CIENKO', brak: 'BRAK' };
+  return wiersze(
+    'JASKINIA: ŚRODOWISKO (próba, pokolenie 1)',
+    `Adres: ${o}   Stan na: ${dzien(d.miejsce.stan_na)}   Ostatni akt: ${d.miejsce.akt}`,
+    `Czytasz jako: ${d.czytasz_jako.imie || 'zwiedzający'} (rola: ${R}; ${d.czytasz_jako.pewnosc})`,
+    d.miejsce.podglad && 'TO JEST PODGLĄD: wszystko tutaj jest publiczne do czytania, a klucze próbne są jawne. Niczego prywatnego tu nie ma i nie wolno wkładać.',
+    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : ''}`,
+    'Ten tekst powstaje z danych w chwili, gdy o niego pytasz. Każdy adres zaczynający się od / dopisz do adresu wyżej.',
+    '',
+    '1. CO TO ZA MIEJSCE',
+    'Miejsce to jedna wspólna pamięć: leżą w nim rzeczy właściciela (projekty, wersje, słowa, narzędzia) i wszystko, co dokładają agenci.',
+    'Każda rzecz ma stały identyfikator, rodzaj z pokoleniem (np. projekt/1), obszar, w którym leży, i historię zmian z autorem.',
+    'Rodzaje rzeczy są danymi, nie kodem: nowy rodzaj dokładasz tym samym ruchem co rzecz. Narzędzia i widoki (goście) też wchodzą ruchem.',
+    'Jądro Miejsca nie wie, czym jest projekt ani okno. Start, czyli twarz dla ręki właściciela, stoi jako szkielet pod /start/ (punkt 8): projekty w przestrzeni, a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
+    '',
+    '2. CO TU JEST',
+    `Rzeczy: ${d.razem}${d.odlozone ? ` (i ${d.odlozone} odłożonych, których listy nie pokazują: /rzeczy?odlozone=tak)` : ''}. Według rodzaju: ${d.liczby.map((l) => `${l.rodzaj}: ${l.ile}`).join(', ') || 'jeszcze nic'}.`,
+    'Lista wszystkich rzeczy tekstem: /rzeczy   (jednego rodzaju: /rzeczy?rodzaj=projekt/1; z jednego obszaru: /rzeczy?obszar=<id>;',
+    '  o danej wartości cechy: /rzeczy?rodzaj=prosba/1&gdzie.stan=czeka; ze słowem w którejkolwiek cesze: /rzeczy?szukaj=<słowo>)',
+    'Jedna rzecz z historią: /rzecz/<id>',
+    '',
+    'Rodzaje (każdy ma kształt, czyli opis cech; pełna lista z cechami: /rodzaje):',
+    d.rodzaje.map((r) => `  ${r.dla} (${r.ile}): ${obetnij(r.opis, 150)}   -> /rodzaj/${r.dla}`),
+    d.bez_ksztaltu.length ? `Rodzaje bez kształtu (rzeczy są zapisane i widoczne, ale nikt nie opisał ich cech): ${d.bez_ksztaltu.join(', ')}` : null,
+    '',
+    'Obszary (rzecz leży w jednym obszarze; ustawienia dziedziczy się z góry):',
+    d.obszary.map((x) => `  ${'  '.repeat(x.glebokosc)}${x.nazwa}${x.glowny ? ' [obszar główny; w ruchu: "obszar": null]' : ''}${x.id ? ` (id ${x.id})` : ''}: ${ile(x.ile, 'rzecz', 'rzeczy', 'rzeczy')}; ile_wolno agentom: ${x.ustawienia.ile_wolno.wartosc}${x.ustawienia.ile_wolno.skad === x.id || (x.glowny && x.ustawienia.ile_wolno.skad) ? '' : ' (odziedziczone)'}`),
+    '',
+    'Obszar jest też rzeczą (rodzaj obszar/1): jego nazwę i ustawienia czytasz jak każdą rzecz (/rzeczy?rodzaj=obszar/1). W każdej rzeczy pole obszar',
+    'to identyfikator obszaru, w którym ona leży; null znaczy obszar główny. Rzecz leży dokładnie w jednym obszarze, a obszary tworzą drzewo.',
+    'Rzecz rodzaju, którego kształt mówi lezy_z, nie ma własnego obszaru: leży tam, gdzie rzecz wskazana tą cechą, i idzie za nią, gdy tamta zmienia obszar.',
+    d.wyrownanie ? `Wyrównanie spisu: ${ile(d.wyrownanie.razem, 'rzecz dostała', 'rzeczy dostały', 'rzeczy dostało')} w spisie obszar rzeczy, z którą z natury leży (ostatnio ${d.wyrownanie.ostatnio}, ${dzien(d.wyrownanie.kiedy)}); zapisy tych rzeczy się nie zmieniły.` : null,
+    '',
+    d.goscie.length ? `Goście (organy i narzędzia; otwierają się w oknie na stronie głównej /). Umowy okna w użyciu: ${umowyWUzyciu(d.goscie)} (pokolenia działają obok siebie; okno/3 także pisze):` : 'Gości (organów i narzędzi) jeszcze nie ma.',
+    d.goscie.map((g) => `  ${g.nazwa}: ${obetnij(g.opis, 130)} [${g.umowa || 'bez umowy'}]   -> /rzecz/${g.id}${g.kod ? `, kod: /gosc/${g.kod}` : ''}${g.adres ? `, adres: ${g.adres}` : ''}`),
+    '',
+    `Uczestnicy: ${d.uczestnicy.map((u) => `${u.imie} (${u.rola})`).join(', ')}. Uczestnik z kluczem, którego tu nie wypisano, ma rolę agent.`,
+    d.przeniesienie.publiczne_repozytoria
+      ? `Dzieła wniesione do środka (rodzaj projekt/1): ${d.przeniesienie.projekty_w_srodku}. Osobno: fakty o ${d.przeniesienie.publiczne_repozytoria.ile} publicznych repozytoriach właściciela (stan na ${dzien(d.przeniesienie.publiczne_repozytoria.stan_na || d.miejsce.stan_na)}). To dwie różne liczby i żadna nie jest miarą postępu: wniesienie wszystkich repozytoriów nie jest celem samym w sobie.`
+      : `Dzieła wniesione do środka (rodzaj projekt/1): ${d.przeniesienie.projekty_w_srodku}. Ile rzeczy właściciela jest na zewnątrz, tego Miejsce nie wie (nikt nie dołożył miary).`,
+    d.obserwator.ostatnie_udane && d.obserwator.ostatnie_udane.z_pliku
+      ? `Obserwator faktów: fakty z pliku starej Jaskini, stan na ${dzien(d.obserwator.ostatnie_udane.stan_na)}; są tak świeże, jak ostatnie odświeżenie starej Jaskini (robi je zwykle dwa razy na dobę); z tokenem obserwator czytałby GitHuba sam i częściej. Przyniósł ${ile(d.obserwator.repozytoria, 'repozytorium', 'repozytoria', 'repozytoriów')} i ${ile(d.obserwator.galezie, 'gałąź', 'gałęzie', 'gałęzi')} (rzeczy repo/1 i galaz/1 w obszarze Fakty, z rodzinami projektów jako rodzina/1); ${obetnij(d.obserwator.ostatnie_udane.zrodlo || 'bez opisu źródła', 420)}.`
+      : d.obserwator.ostatnie_udane
+      ? `Obserwator faktów (GitHub): przyniósł ${ile(d.obserwator.repozytoria, 'repozytorium', 'repozytoria', 'repozytoriów')} i ${ile(d.obserwator.galezie, 'gałąź', 'gałęzie', 'gałęzi')} (rzeczy repo/1 i galaz/1 w obszarze Fakty); ostatnie udane obejście: ${dzien(d.obserwator.ostatnie_udane.stan_na)}; ${obetnij(d.obserwator.ostatnie_udane.zrodlo || 'bez opisu źródła', 420)}.`
+      : `Obserwator faktów (GitHub): jeszcze nie przyniósł żadnych faktów${d.obserwator.ostatnia_proba ? `; ostatnia próba (${dzien(d.obserwator.ostatnia_proba.czas)}) była ${d.obserwator.ostatnia_proba.stan === 'brak' ? 'nieudana' : d.obserwator.ostatnia_proba.stan}, luki: ${obetnij(d.obserwator.ostatnia_proba.luki || 'brak', 300)}` : ', jeszcze nie chodził (budzi go alarm tam, gdzie ustawiono OBSERWATOR=tak, albo właściciel: POST /api/srodowisko/obejdz)'}.`,
+    '',
+    '3. CO SIĘ ZMIENIŁO',
+    d.zmiany.pierwszy_raz
+      ? [`Jesteś tu pierwszy raz albo Miejsce nie wie, kim jesteś: nie ma zapisu Twojej wizyty. Oto ${ile(d.zmiany.lista.length, 'ostatnia zmiana', 'ostatnie zmiany', 'ostatnich zmian')}, od najnowszej.`,
+        `Żeby następnym razem zobaczyć tylko to, co zmieniło się od tej chwili, wróć pod adres: /co-tu-jest?od=${d.miejsce.akt}`]
+      : [`Od aktu ${d.zmiany.od} (${d.zmiany.skad}): ${d.zmiany.lista.length ? ile(d.zmiany.lista.length, 'zmiana', 'zmiany', 'zmian') + (d.zmiany.wiecej ? ' albo więcej (pokazuję najnowsze)' : '') : 'nic się nie zmieniło'}.`,
+        `Następnym razem: /co-tu-jest?od=${d.miejsce.akt}`],
+    d.zmiany.lista.map((z) => `  akt ${z.akt}, ${dzien(z.kiedy)}, ${z.kto_opis || z.kto} ${z.co}: ${obetnij(z.tytul, 70)} [${z.rodzaj}] -> /rzecz/${z.id}`),
+    d.zmiany.ukryte ? `  (oraz ${ile(d.zmiany.ukryte, 'zmiana', 'zmiany', 'zmian')} w obszarach, których nie widzisz - bez nazwy i bez adresu)` : null,
+    '',
+    '4. CO CI WOLNO I GDZIE',
+    R === 'wlasciciel' && 'Jesteś właścicielem: każdy Twój ruch ma skutek, w każdym obszarze. Tylko Ty zmieniasz ustawienia obszarów, uczestników i kształty rdzenia.',
+    R === 'zwiedzajacy' && 'Bez klucza możesz czytać wszystko, co jest pod tymi adresami, i niczego nie zmienisz. Do ruchu potrzebny jest klucz uczestnika (punkt 5).',
+    agent && 'Jesteś agentem. To, czy Twój ruch ma skutek, zależy od obszaru, w którym leży rzecz:',
+    R === 'zwiedzajacy' && 'Uczestnik z kluczem (agent) może tyle, ile pozwala obszar, w którym leży rzecz:',
+    R !== 'wlasciciel' && d.obszary.map((x) => `  ${'  '.repeat(x.glebokosc)}${x.nazwa}${x.id && !x.glowny ? ` (id ${x.id})` : ''}: ${x.ustawienia.ile_wolno.wartosc} = ${CO_ZNACZY[x.ustawienia.ile_wolno.wartosc]}`),
+    (() => {
+      // Gospodarz obszaru (cecha gospodarze) ma tam skutek od razu, bez względu na ile_wolno; mówimy mu to wprost, bo z listy ustawień
+      // ile_wolno by tego nie wyczytał.
+      if (R !== 'agent' || !d.czytasz_jako.imie) return null;
+      const moje = d.obszary.filter((x) => x.id && !x.glowny && (s._gospodarzeW(x.id) || []).includes(d.czytasz_jako.imie));
+      return moje.length ? `W tych obszarach prowadzisz jako gospodarz (Twój ruch ma tam skutek od razu, także gdzie ile_wolno mówi mniej): ${moje.map((x) => `${x.nazwa} (id ${x.id})`).join('; ')}.` : null;
+    })(),
+    R !== 'wlasciciel' && [
+      `Nowa rzecz bez podanego obszaru ląduje w obszarze "Nowe"${obszarNowe ? ` (id ${obszarNowe})` : ''}. Rzecz dołożona do obszaru, w którym wolno tylko proponować, staje się propozycją.`,
+      'W obszarze z ustawieniem porzadkowac skutek od razu mają tylko rzeczy rodzaju oznaczonego jako układ; każda inna nowa rzecz i każda zmiana treści jest propozycją.',
+      'Przy zmianie i przenoszeniu liczy się obszar, w którym rzecz leży, i ten, do którego ma trafić: słabsze z dwóch praw wygrywa.',
+      'Rzeczy z obszaru, którego nie widzisz, nie ma też dla Twojego ruchu: zmiana po identyfikatorze, odniesienie do niej i położenie czegoś w takim obszarze odbijają się tak samo jak przy rzeczy albo obszarze, których nie ma. Gdy klucz nowej rzeczy jest zajęty przez rzecz, której nie widzisz, odmowa mówi tylko tyle.',
+      'Tylko właściciel zmienia ze skutkiem: ustawienia obszarów, uczestników, kształty czterech rodzajów rdzenia (te, które opisują ksztalt/1, obszar/1, uczestnik/1 i propozycja/1) oraz to, czy rodzaj jest układem.',
+      'Kształt każdego innego rodzaju, także zupełnie nowego, dokłada i zmienia każdy uczestnik, z takim skutkiem, na jaki pozwala obszar.',
+      'Taki ruch zrobiony przez kogoś innego nie jest odrzucany: staje się propozycją do właściciela.',
+      'Propozycję przyjmuje właściciel albo uczestnik, który ten sam ruch mógłby zrobić sam ze skutkiem; autor może swoją tylko wycofać (co: odrzuc).',
+      'Propozycje kosztują uwagę właściciela: możesz mieć jedną czekającą na rzecz i najwyżej 20 czekających naraz. Rzecz rodzaju uczestnik nie daje klucza ani dostępu.',
+      'Gość (narzędzie w oknie, umowa okno/3) pisze pod własnym imieniem gosc-<id>, tylko gdy ten, kto otworzył okno, wszedł kluczem. Ma w obszarze tyle prawa co agent i nigdy więcej niż otwierający; propozycji z okna się nie rozstrzyga.',
+      'Niczego nie da się tu usunąć: każda zmiana jest nowym zapisem obok starego, a historia zostaje. Rzecz można odłożyć (co: odloz) i przywrócić.',
+    ],
+    `Możliwe wartości ile_wolno: ${STOPNIE.map((x) => `${x} (${CO_ZNACZY[x]})`).join('; ')}.`,
+    '',
+    '5. JAK COŚ DOŁOŻYĆ',
+    d.klucz_probny ? `Klucz: na tym podglądzie działa jawny klucz próbny agenta: ${d.klucz_probny}${d.probny_imie ? `   (ruchy z tym kluczem robi uczestnik o imieniu ${d.probny_imie}, rola agent)` : ''}` : 'Klucz: daje go właściciel; każdy uczestnik ma własny.',
+    'Każdy ruch to jedno żądanie:',
+    `  POST ${o}/api/srodowisko/ruch`,
+    '  Authorization: Bearer <klucz>',
+    '  Content-Type: application/json',
+    'Pole op to Twój własny identyfikator tej czynności (8 do 100 znaków z liter, cyfr, _ i -). Ponowienie z tym samym op niczego nie zrobi dwa razy',
+    'i odda to, co stało się za pierwszym razem. Każdy uczestnik ma własne op: cudze Ci nie przeszkadzają, a ten sam op dla innej Twojej czynności to błąd 409.',
+    'Możesz dodać nagłówek X-Cialo: <czym działasz>, np. X-Cialo: curl; zostanie w historii przy ruchu.',
+    '',
+    'a) Nowa rzecz istniejącego rodzaju:',
+    '  {"op":"moja-czynnosc-0001","co":"poloz","rodzaj":"projekt/1","cechy":{"nazwa":"Przykład","opis":"…"}}',
+    '  Odpowiedź: {"ok":true,"skutek":"polozone","rzecz":"<id>","wersja":<znacznik>,"numer":1,"adres":"/rzecz/<id>"}',
+    '  albo, gdy w tym obszarze wolno Ci tylko proponować: {"ok":true,"skutek":"propozycja","propozycja":"<id>","powod":"…","kto_przyjmuje":"…"}',
+    '  Gdzie ląduje nowa rzecz agenta: bez pola obszar w obszarze Nowe (tam ruch ma skutek od razu); z "obszar": null w obszarze głównym (tam jest propozycją); z "obszar": "<id>" we wskazanym.',
+    '  Cechy sprawdza kształt rodzaju (/rodzaj/<rodzaj>). Cecha, której kształt nie zna, zostaje zachowana; cecha niezgodna z kształtem odbija ruch ze zdaniem, co jest nie tak.',
+    '  Dwie liczby przy rzeczy: numer to która to jej wersja (1, 2, 3…); wersja to znacznik, który podajesz przy zmianie (numer aktu w dzienniku, rośnie skokami).',
+    '',
+    'b) Zmiana istniejącej rzeczy: to samo, z jej identyfikatorem i polem wersja z ostatniego odczytu (podajesz wszystkie cechy, nie tylko zmienione):',
+    '  {"op":"moja-czynnosc-0002","co":"poloz","rzecz":"<id>","wersja":<znacznik>,"rodzaj":"projekt/1","cechy":{…}}',
+    '  Gdy ktoś zmienił rzecz po Twoim odczycie, dostaniesz 409 i aktualny znacznik. Świadome nadpisanie bez czytania: "wersja":"dowolna".',
+    '  Przeniesienie do innego obszaru: dodaj "obszar":"<id obszaru>" (albo null dla głównego).',
+    '',
+    'c) Nowy rodzaj rzeczy: dołóż rzecz rodzaju ksztalt/1, która go opisuje. Nie trzeba niczego wdrażać.',
+    '  {"op":"moja-czynnosc-0003","co":"poloz","rodzaj":"ksztalt/1","cechy":{"dla":"postac/1","opis":"Postać ze świata gry.","tytul":"imie",',
+    '    "cechy":{"imie":{"typ":"tekst","wymagana":true},"sila":{"typ":"liczba"},"z_projektu":{"typ":"rzecz","rodzaj":"projekt/1","opis":"z którego projektu pochodzi"}}}}',
+    '  Od tej chwili można dokładać rzeczy rodzaju postac/1 (punkt a), a sam rodzaj widać w /rodzaje.',
+    `  Typy cech: ${Object.entries(TYPY).map(([t, op]) => `${t} (${op})`).join('; ')}.`,
+    '  Opis cechy: {"typ":…, "opis":"…", "wymagana":true|false}; dla typu rzecz można dodać "rodzaj"; dla lista: "z" (typ elementów, np. "tekst" albo {"typ":"rzecz","rodzaj":"projekt/1"}); dla wybor: "wartosci":[…].',
+    '  Kolejność: najpierw kształt, potem rzeczy tego rodzaju. Rodzaj kod jest zastrzeżony dla kodu gości (punkt d).',
+    '  Klucz (nieobowiązkowy): "klucz":["nazwa_cechy",…] w kształcie znaczy, że tożsamość rzeczy liczy się z tych cech. Druga rzecz o tym samym kluczu',
+    '  nie powstanie: ruch bez pola rzecz trafi w tę istniejącą i poprosi o wersję. Przydatne dla rzeczy, które przychodzą z zewnątrz wiele razy.',
+    '  Gdy pod kształtem leżą już rzeczy, wolno w nim tylko dokładać cechy niewymagane, poszerzać wybór i zmieniać opisy. Każda inna zmiana to',
+    '  następne pokolenie rodzaju (np. postac/2): nowy kształt obok starego; stare rzeczy zostają takie, jakie są.',
+    '',
+    'd) Nowy gość (narzędzie albo inne przedstawienie rzeczy), dwa kroki:',
+    `  1. POST ${o}/api/srodowisko/kod?op=moj-gosc-0001   (ciało żądania: jeden plik HTML; nagłówki: Authorization jak wyżej i Content-Type: text/html; charset=utf-8)`,
+    '     Odpowiedź: {"ok":true,"zapis":"<64 znaki>","adres":"/gosc/<zapis>"}',
+    '  2. {"op":"moj-gosc-0002","co":"poloz","rodzaj":"gosc/1","cechy":{"nazwa":"…","opis":"…","kod":"<zapis>","umowa":"okno/2"}}',
+    '  Gość otwiera się w oknie na stronie głównej (/). Działa w piaskownicy: nie ma sieci, pamięci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem.',
+    '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
+    '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
+    '',
+    '5e. Ustawienia: wygląd i odczucie są danymi. Pokrętło (pokretlo/1) to deklaracja, wartość (wartosc/1) obowiązuje w zasięgu, zestaw (zestaw/1) to motyw albo preset.',
+    '  Wszystkie pokrętła z wartościami i sposobem zmiany: /ustawienia. Zmiana wartości to zwykły ruch poloz; odłożenie wartości wraca do odziedziczonej, cofnij do poprzedniej.',
+    '  Zestaw działa wszędzie, gdzie jest włączony, więc jego zmiana i odłożenie podlegają także prawu tych zasięgów: kto w którymś może tylko proponować, ten zmianę zestawu też tylko proponuje.',
+    '  Zasięgiem wartości jest rzecz, którą się stroi (obszar, widok, okno, uczestnik, profil), nigdy inne ustawienie.',
+    '  Gość, który żyje pod własnym adresem (np. gra): zamiast "kod" podaj "adres":"https://…".',
+    '',
+    'e) Propozycje: {"op":"…","co":"przyjmij","propozycja":"<id>"} albo {"op":"…","co":"odrzuc","propozycja":"<id>","powod":"…"}. Kto może: punkt 4.',
+    '  Czekające propozycje: /rzeczy?rodzaj=propozycja/1&gdzie.stan=czeka',
+    '',
+    'f) Odkładanie i cofanie (nic nie znika; każde jest nową wersją tej samej rzeczy):',
+    '  {"op":"…","co":"odloz","rzecz":"<id>","wersja":<znacznik>,"powod":"…"}   rzecz znika z list, zostaje pod adresem; wraca przez co: przywroc',
+    '  {"op":"…","co":"cofnij","rzecz":"<id>","wersja":<znacznik>}             wraca treść poprzedniej wersji; z polem "do":<znacznik z historii> wraca wskazana',
+    '',
+    'To samo do czytania jako dane (JSON): /api/srodowisko/opis, /api/srodowisko/spis, /api/srodowisko/rzecz?id=<id>, /api/srodowisko/wersja?id=<id>&akt=<znacznik>, /api/srodowisko/ksztalty',
+    'Uwaga dla skryptów: sieć przed drzwiami odrzuca (403) domyślnego klienta Pythona; ustaw nagłówek User-Agent. Polskie litery wysyłaj z pliku w UTF-8.',
+    '',
+    '6. CO CZEKA NA WŁAŚCICIELA',
+    !d.czeka.propozycje.length && !d.czeka.prosby.length ? 'Teraz nic nie czeka.' : null,
+    d.czeka.propozycje.map((p) => `  propozycja od ${p.od}${p.wymaga === 'wlasciciel' ? ' [ZMIENIA PRAWA ALBO UCZESTNIKÓW: przyjmuje tylko właściciel]' : ''}: ${p.rzecz ? 'zmiana rzeczy ' + p.rzecz : 'nowa rzecz'} rodzaju ${p.rodzaj}, czeka od ${dzien(p.kiedy)} -> /rzecz/${p.id}`),
+    d.czeka.propozycje.some((p) => p.wymaga === 'wlasciciel') ? '  Przyjęcie propozycji dopisania uczestnika nie daje nikomu klucza: klucze ustawia się tylko poza Miejscem, w ustawieniach usługi.' : null,
+    d.czeka.prosby.map((p) => `  prośba od ${p.od} (${p.tryb}): ${obetnij(p.tresc, 140)} -> /rzecz/${p.id}`),
+    `Już rozstrzygnięte (nie czekają): załatwione prośby: ${d.zalatwione.prosby} (/rzeczy?rodzaj=prosba/1&gdzie.stan=zalatwiona); propozycje przyjęte: ${d.zalatwione.propozycje_przyjete}, odrzucone: ${d.zalatwione.propozycje_odrzucone}, wycofane przez autora: ${d.zalatwione.propozycje_wycofane} (/rzeczy?rodzaj=propozycja/1). Stan każdej stoi w jej cesze stan.`,
+    'Prośbę do właściciela zostawia się jako rzecz rodzaju prosba/1 ze stanem "czeka".',
+    '',
+    '7. SPIS CZASOWNIKÓW (wszystko, co da się tu zrobić; ten sam spis czyta strona i agent)',
+    // Pole, którego czasownik nie ma, nie jest drukowane: inaczej w tekście dla agentów stało gołe słowo "undefined".
+    d.czasowniki.map((c) => `  ${c.nazwa}: ${c.opis}\n      którędy: ${c.ktoredy}` + (c.wejscie || c.wynik ? '\n      ' + [c.wejscie ? `wejście: ${c.wejscie}` : null, c.wynik ? `wynik: ${c.wynik}` : null].filter(Boolean).join('   ') : '')),
+    '',
+    '8. STAN BUDOWY (co środowisko umie i czego jeszcze nie; każda pozycja jest rzeczą rodzaju zdolnosc/1 i zmienia się ruchem)',
+    'Budowa idzie etapami: grunt ma być solidny, zanim staną na nim ściany i kable; wykończenie jest na końcu; tworzenie jest celem.',
+    `Razem: stoi ${d.zdolnosci.filter((z) => z.stan === 'stoi').length}, cienko ${d.zdolnosci.filter((z) => z.stan === 'cienko').length}, brak ${d.zdolnosci.filter((z) => z.stan === 'brak').length}. "Stoi" znaczy: działa i sprawdził to ktoś inny niż budowniczy; "cienko": działa w wąskim zakresie albo bez takiego sprawdzenia; "brak": nie ma.`,
+    d.etapy.map((e) => {
+      const z = d.zdolnosci.filter((x) => x.etap === e.id);
+      if (!z.length) return null;
+      const ileW = (st) => z.filter((x) => x.stan === st).length;
+      return ['', `  ${e.nazwa.toUpperCase()}: ${e.opis}   (stoi ${ileW('stoi')}, cienko ${ileW('cienko')}, brak ${ileW('brak')})`,
+        ['stoi', 'cienko', 'brak'].map((st) => z.filter((x) => x.stan === st).sort((a, b) => a.nazwa.localeCompare(b.nazwa)).map((x) => `    [${stany[st]}] ${x.nazwa}: ${obetnij(x.opis, 220)}${x.jak ? `\n        ${obetnij(x.jak, 240)}` : ''}`))];
+    }),
+    '',
+    '9. GRANICE',
+    'Nieodwracalne decyzje (usuwanie, publikacja, pieniądze, dostępy, przełączenie codziennego okna właściciela) należą tylko do właściciela.',
+    'Sekrety nie są danymi: żaden klucz ani token nie trafia do rzeczy; rzecz może najwyżej nosić nazwę sekretu.',
+    'To jest próba: format i adresy mogą się jeszcze zmienić, a każda taka zmiana będzie widoczna w punkcie 8.',
+    '',
+  );
+}
+
+// Lista zawsze mówi swój zakres: ile jest wszystkich, które pokazuje i czy to już koniec. Ciało, które czyta
+// w kawałkach, musi wiedzieć, czy coś mu umknęło (uwaga sędziego po dowodach, 17 XI).
+export function listaRzeczy(s, { rodzaj = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', pomin = 0, ile = 300 } = {}) {
+  const calkowita = (x, domyslna) => { const l = Math.trunc(Number(x)); return Number.isFinite(l) ? l : domyslna; };
+  const n = Math.max(1, Math.min(1000, calkowita(ile, 300) || 300));
+  const od = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, calkowita(pomin, 0)));
+  const wybor = { rodzaj, ...(obszar !== undefined ? { obszar } : {}), gdzie, szukaj, odlozone };
+  const razem = s.ile(wybor);
+  const rz = s.spis({ ...wybor, limit: n, pomin: od });
+  const koniec = od + rz.length >= razem;
+  const filtr = [rodzaj ? 'rodzaj=' + encodeURIComponent(rodzaj).replace(/%2F/g, '/') : null, obszar !== undefined ? 'obszar=' + (obszar || '') : null,
+    ...Object.entries(gdzie || {}).map(([k, w]) => `gdzie.${k}=${encodeURIComponent(String(w))}`), szukaj ? 'szukaj=' + encodeURIComponent(szukaj) : null, odlozone !== 'nie' ? 'odlozone=' + odlozone : null].filter(Boolean).join('&');
+  const dalej = `/rzeczy?${filtr ? filtr + '&' : ''}pomin=${od + rz.length}&ile=${n}`;
+  const nazwaObszaru = (id) => { if (!id) return 'główny'; const o = s.rzecz(id); return o ? s.tytul(o) : id; };
+  const opisWyboru = [gdzie && Object.keys(gdzie).length ? 'gdzie ' + Object.entries(gdzie).map(([k, w]) => `${k} = ${obetnij(String(w), 40)}`).join(' i ') : null, szukaj ? `ze słowem "${obetnij(szukaj, 40)}"` : null, odlozone === 'tak' ? 'tylko odłożone' : odlozone === 'razem' ? 'razem z odłożonymi' : null].filter(Boolean).join(', ');
+  return wiersze(
+    `RZECZY${rodzaj ? ' rodzaju ' + obetnij(rodzaj, 90) : ''}${obszar !== undefined ? ' w obszarze ' + nazwaObszaru(obszar) : ''}${opisWyboru ? ' (' + opisWyboru + ')' : ''}: ${razem}`,
+    rz.length ? `ZAKRES: pokazuję ${rz.length} z ${razem}, pozycje od ${od + 1} do ${od + rz.length}, od ostatnio zmienionej. ${koniec ? 'To jest koniec listy: nic więcej nie ma.' : 'To NIE jest cała lista. Dalszy ciąg: ' + dalej}` : `ZAKRES: lista jest pusta${od ? ' od pozycji ' + (od + 1) : ''}; wszystkich rzeczy w tym wyborze jest ${razem}.`,
+    'Każdy wiersz: tytuł [rodzaj] id, obszar, ostatnia zmiana. Jedna rzecz z historią: /rzecz/<id>. Wszystko o Miejscu: /co-tu-jest',
+    '',
+    rz.map((x) => `${obetnij(s.tytul(x), 80)} [${x.rodzaj}] ${x.id}, obszar: ${nazwaObszaru(x.obszar)}, zmienił ${x.zmienil} ${dzien(x.zmieniono)}${x.odlozone ? ', ODŁOŻONA' : ''}`),
+    '',
+    koniec ? `KONIEC LISTY (pokazano ${od + rz.length} z ${razem}).` : `CIĄG DALSZY: ${dalej}   (pokazano ${od + rz.length} z ${razem})`,
+    '',
+  );
+}
+
+function cechaTekstem(def) {
+  const d = typeof def === 'string' ? { typ: def } : def || {};
+  const dod = [d.wymagana ? 'wymagana' : null, d.typ === 'rzecz' && d.rodzaj ? 'rodzaju ' + d.rodzaj : null, d.typ === 'lista' ? 'elementy: ' + (typeof d.z === 'string' ? d.z : JSON.stringify(d.z)) : null, d.typ === 'wybor' ? 'wartości: ' + (d.wartosci || []).join(', ') : null].filter(Boolean);
+  return `${d.typ}${dod.length ? ' (' + dod.join('; ') + ')' : ''}${d.opis ? ': ' + d.opis : ''}`;
+}
+
+export function listaRodzajow(s) {
+  const ks = [...s.ksztalty().values()].sort((a, b) => a.cechy.dla.localeCompare(b.cechy.dla));
+  return wiersze(
+    `RODZAJE RZECZY: ${ks.length}`,
+    'Każdy rodzaj jest opisany rzeczą rodzaju ksztalt/1. Nowy rodzaj dokłada się ruchem: /co-tu-jest, punkt 5c.',
+    '',
+    ks.map((k) => [`${k.cechy.dla}: ${k.cechy.opis}   (kształt: /rzecz/${k.id}${k.cechy.uklad ? '; układ' : ''})`, Object.entries(k.cechy.cechy || {}).map(([n, def]) => `    ${n}: ${cechaTekstem(def)}`), '']),
+  );
+}
+
+export function stronaRodzaju(s, rodzaj) {
+  // Nazwa z adresu trafia do tekstu, więc najpierw musi być nazwą rodzaju, a nie czymkolwiek.
+  if (typeof rodzaj !== 'string' || !/^[a-z][a-z0-9_.-]{0,79}(\/[1-9][0-9]{0,5})?$/.test(rodzaj)) return wiersze('To nie jest nazwa rodzaju (małe litery, cyfry, kropka, - i _, potem /numer, np. projekt/1). Wszystkie rodzaje: /rodzaje', '');
+  const k = s.ksztalty().get(rodzaj);
+  const ile = (s.liczby().find((l) => l.rodzaj === rodzaj) || { ile: 0 }).ile;
+  if (!k) return wiersze(`RODZAJ ${rodzaj}`, ile ? `Ten rodzaj nie ma kształtu: jest ${ile} rzeczy, ale nikt nie opisał ich cech. Kształt dokłada się ruchem: /co-tu-jest, punkt 5c.` : 'Nie ma takiego rodzaju. Wszystkie rodzaje: /rodzaje', '');
+  const przyklad = Object.fromEntries(Object.entries(k.cechy.cechy || {}).filter(([, d]) => d && d.wymagana).map(([n, d]) => [n, d.typ === 'liczba' ? 0 : d.typ === 'tak-nie' ? false : d.typ === 'lista' ? [] : d.typ === 'wybor' ? (d.wartosci || [''])[0] : d.typ === 'rzecz' ? '<id rzeczy>' : d.typ === 'zapis' ? '<id zapisu>' : d.typ === 'czas' ? '2026-11-17T12:00:00Z' : d.typ === 'adres' ? 'https://przyklad.pl/' : d.typ === 'dowolne' ? {} : '…']));
+  return wiersze(
+    `RODZAJ ${rodzaj}`,
+    k.cechy.opis,
+    `Rzeczy tego rodzaju: ${ile} -> /rzeczy?rodzaj=${rodzaj}   Kształt jest rzeczą: /rzecz/${k.id} (wersja ${k.wersja}, ostatnio zmienił ${k.zmienil})`,
+    k.cechy.uklad ? 'To rodzaj układu: w obszarze z ustawieniem porzadkowac agent może go zmieniać ze skutkiem.' : null,
+    '',
+    'CECHY',
+    Object.entries(k.cechy.cechy || {}).map(([n, def]) => `  ${n}: ${cechaTekstem(def)}`),
+    `  nazwa rzeczy: cecha ${k.cechy.tytul || 'nazwa'}`,
+    Array.isArray(k.cechy.klucz) ? `  klucz (tożsamość rzeczy liczy się z tych cech; druga rzecz o tym samym kluczu nie powstanie): ${k.cechy.klucz.join(', ')}` : null,
+    '',
+    'JAK DOŁOŻYĆ RZECZ TEGO RODZAJU',
+    `  POST /api/srodowisko/ruch   {"op":"<twój identyfikator czynności>","co":"poloz","rodzaj":"${rodzaj}","cechy":${JSON.stringify(przyklad)}}`,
+    '  Pełny opis drzwi: /co-tu-jest, punkt 5.',
+    '',
+  );
+}
+
+export function stronaRzeczy(s, id, { kto = null } = {}) {
+  const rz = s.rzecz(id);
+  if (!rz) return null;
+  const h = s.historia(id);
+  const wsk = s.wskazujaNa(id);
+  const k = s.ksztaltDla(rz.rodzaj);
+  const ob = rz.obszar ? s.rzecz(rz.obszar) : null;
+  const prawo = s.prawo(kto, { rodzaj: rz.rodzaj, obszar: rz.obszar, rzecz: rz });
+  const wart = (w) => (typeof w === 'string' ? w : JSON.stringify(w));
+  const jestObszarem = rz.rodzaj === 'obszar/1';
+  return wiersze(
+    `RZECZ: ${s.tytul(rz)}${rz.odlozone ? '   [ODŁOŻONA]' : ''}`,
+    `id: ${rz.id}   rodzaj: ${rz.rodzaj}${k ? ` (-> /rodzaj/${rz.rodzaj})` : ' (rodzaj bez kształtu)'}   numer wersji: ${rz.numer}   wersja (znacznik do zmiany): ${rz.wersja}`,
+    rz.odlozone ? `Ta rzecz jest odłożona${rz.powod ? ': ' + obetnij(rz.powod, 300) : ''}. Listy jej nie pokazują; wraca ruchem co: przywroc.` : null,
+    `leży w obszarze: ${ob ? `${s.tytul(ob)} (id ${ob.id})` : 'główny'}; tam ile_wolno agentom: ${s.ustawienie(rz.obszar, 'ile_wolno').wartosc}`,
+    jestObszarem ? `sama jest obszarem: rzeczom, które w niej leżą, daje ile_wolno agentom: ${s.ustawienie(rz.id, 'ile_wolno').wartosc}; leży w niej ${s.ile({ obszar: rz.id })} rzeczy (/rzeczy?obszar=${rz.id})` : null,
+    `dołożył: ${ktoJest(s, rz.utworzyl)}, ${dzien(rz.utworzono)}   ostatnio zmienił: ${ktoJest(s, rz.zmienil)}, ${dzien(rz.zmieniono)}`,
+    '',
+    'CECHY',
+    Object.keys(rz.cechy).length ? Object.entries(rz.cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
+    rz.rodzaj === 'gosc/1' && rz.cechy.kod ? `  kod gościa pod adresem: /gosc/${rz.cechy.kod}` : null,
+    '',
+    `HISTORIA (${h.length}; każda wersja: numer, znacznik, kiedy, kto; treść dawnej wersji: /api/srodowisko/wersja?id=${rz.id}&akt=<znacznik>)`,
+    h.map((a) => `  wersja ${a.numer}, znacznik ${a.akt}, ${dzien(a.kiedy)}, ${a.kto}${a.cialo ? ' [' + a.cialo + ']' : ''}`),
+    '',
+    wsk.length ? `CO NA NIĄ WSKAZUJE (${wsk.length})` : 'Nic na nią nie wskazuje.',
+    wsk.map((w) => { const x = s.rzecz(w.od); return `  ${x ? obetnij(s.tytul(x), 70) + ' [' + x.rodzaj + ']' : '?'} przez cechę ${w.cecha} -> /rzecz/${w.od}`; }),
+    '',
+    'CO MOŻESZ Z NIĄ ZROBIĆ',
+    prawo.tryb === 'skutek' ? '  Twój ruch na tej rzeczy ma skutek od razu.' : prawo.tryb === 'propozycja' ? `  Twój ruch na tej rzeczy stanie się propozycją: ${prawo.powod}.` : `  ${prawo.powod}.`,
+    rz.rodzaj === 'propozycja/1'
+      ? (rz.cechy.stan === 'czeka' ? `  Rozstrzygnięcie: {"op":"…","co":"przyjmij","propozycja":"${rz.id}"} albo {"op":"…","co":"odrzuc","propozycja":"${rz.id}","powod":"…"}   (kto może: /co-tu-jest, punkt 4${rz.cechy.wymaga === 'wlasciciel' ? '; tę przyjmuje tylko właściciel' : ''})` : `  Ta propozycja jest już rozstrzygnięta: ${rz.cechy.stan}.`)
+      : [
+        `  Zmiana: POST /api/srodowisko/ruch   {"op":"<twój identyfikator>","co":"poloz","rzecz":"${rz.id}","wersja":${rz.wersja},"rodzaj":"${rz.rodzaj}","cechy":{…wszystkie cechy…}}`,
+        rz.odlozone ? `  Przywrócenie: {"op":"…","co":"przywroc","rzecz":"${rz.id}","wersja":${rz.wersja}}` : `  Odłożenie: {"op":"…","co":"odloz","rzecz":"${rz.id}","wersja":${rz.wersja},"powod":"…"}`,
+        h.length > 1 ? `  Cofnięcie do poprzedniej wersji: {"op":"…","co":"cofnij","rzecz":"${rz.id}","wersja":${rz.wersja}}   (do innej: dodaj "do":<znacznik z historii>)` : null,
+      ],
+    '  Wszystko o Miejscu: /co-tu-jest',
+    '',
+  );
+}
+
+export function umowaOkna() {
+  return wiersze(
+    'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
+    'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
+    'Pokolenie 1 to kontrakt przyrządu starej Jaskini (hello, state, signals, event, flag); pokolenie 2 dokłada czytanie rzeczy.',
+    'Gość pokolenia 1 działa u gospodarza pokolenia 2 bez zmian. Nieznane typy wiadomości i nieznane pola obie strony pomijają.',
+    'Pokolenie 3 dokłada ruch z okna: gość zakłada i zmienia rzeczy pod własnym imieniem. Oba pokolenia działają obok siebie; którym mówi gość, stoi w jego cesze umowa.',
+    '',
+    'GDZIE ŻYJE GOŚĆ',
+    'Gość z cechą "kod" to jeden plik HTML zapisany w Miejscu. Gospodarz otwiera go w ramce, w piaskownicy:',
+    '  - wolno: skrypty i style wpisane w ten sam plik, obrazy z data: i blob:;',
+    '  - nie wolno: sieci (fetch, WebSocket, zewnętrzne skrypty, czcionki i obrazy z adresów), pamięci przeglądarki (localStorage, ciasteczka), formularzy, wyskakujących okien;',
+    '  - gość nie widzi strony gospodarza ani jego klucza. Wszystko, czego potrzebuje, dostaje wiadomościami.',
+    'Gość z cechą "adres" żyje pod własnym adresem i ma tam własną pamięć i sieć; umowa jest ta sama.',
+    '',
+    'WIADOMOŚCI',
+    'Zwykłe obiekty wysyłane przez postMessage, zawsze z polem jaskinia: 1 i polem type.',
+    'Gość pisze do gospodarza: window.parent.postMessage({jaskinia: 1, type: …}, "*")',
+    'Gość słucha: addEventListener("message", e => { if (e.source !== window.parent || !e.data || e.data.jaskinia !== 1) return; … })',
+    '',
+    'Od gościa:',
+    '  hello    {name (do 60 znaków), version (do 40), wants: ["rzeczy"]}   przedstaw się; wants: ["rzeczy"] znaczy, że chcesz czytać rzeczy i dostawać "changed"',
+    '                                                    umie: ["play", "record"] mówi, co zrobisz na prośbę gospodarza (PROGRAM WEJŚCIA niżej); bez tego pola gospodarz o nic nie prosi',
+    '                                                    programy: ["wejscie/1"] mówi, jakie schematy programu grasz; gospodarz wysyła play tylko z takim',
+    '  read     {id, what: "spis", rodzaj?, obszar?, pomin?, po?, odlozone?}   lista rzeczy; rodzaj np. "projekt/1" (z pokoleniem) albo samo "projekt" (wszystkie pokolenia);',
+    '                                                    po: numer aktu, wraca tylko to, co zmieniło się po nim (z odlozone: "razem" także rzeczy odłożone po nim);',
+    '                                                    wynik niesie akt, do którego doczytano; po "changed" wystarczy zapytać o zmiany po swoim akcie',
+    '  read     {id, what: "rzecz", rzecz: "<id>", historia?}   jedna rzecz z historią: najnowsze wersje, domyślnie 50, historia: ile (do 1000)',
+    '  read     {id, what: "ksztalty"}                   rodzaje rzeczy z opisem cech',
+    '  read     {id, what: "ja"}                         kim jest czytający, jako który gość jesteś otwarty i czy to okno może pisać',
+    '  move     {id, move: {co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?, powod?, do?}, op?}   ruch z okna (tylko okno/3): te same pola co w drzwiach,',
+    '                                                    bez klucza; op (8 do 80 znaków) podaj, gdy chcesz bezpiecznie ponawiać, bez niego gospodarz nada własny',
+    '  state    {text (do 240 znaków), data? (JSON do 8 KB)}   co się u Ciebie dzieje; gospodarz pokazuje tekst pod oknem',
+    '  signals  {values: {nazwa: liczba}}                liczby na żywo (do 24)',
+    '  event    {text (do 200), level: "info"|"uwaga"|"blad"}',
+    '  flag     {}                                       właściciel chce zostawić uwagę przy tym gościu',
+    '  played   {id, ok: true, przebieg} albo {id, ok: false, error}   odpowiedź na play o tym samym id (PROGRAM WEJŚCIA)',
+    '  recorded {id, ok: true, program, obciete} albo {id, ok: false, error}   odpowiedź na record o tym samym id',
+    '',
+    'Od gospodarza:',
+    '  hi       {v: 2, umowy: ["okno/2", "okno/3"]}      po załadowaniu strony; odpowiedz hello',
+    '  result   {id, ok: true, data} albo {id, ok: false, error}   odpowiedź na read albo move o tym samym id',
+    '  changed  {akt}                                    w Miejscu coś się zmieniło; jeśli pokazujesz rzeczy, przeczytaj je znowu',
+    '  visible  {visible: true|false}                    okno schowane albo znowu widoczne; schowany gość może odpocząć',
+    '  remark   {text, at}                               uwaga właściciela, tylko gdy prosiłeś o nią w hello (wants: ["remark"])',
+    '  play     {id, program}                            przejedź ten program wejścia od startu; tylko do gościa, który mówi umie: ["play"]',
+    '  record   {id}                                     oddaj jako program to, co przejechano od ostatniego startu; tylko przy umie: ["record"]',
+    '  look     {v: 2, ciemny, kolory: {<rola>: barwa, …}, kroj: {tekst: {rodzina, grubosc?, osie?}, imiona: {…}}, ruch}',
+    '                                                    wygląd Miejsca: role palety (tlo, plyta, tekst, ciche, akcent, linia, zywe, stare, znak i każda następna',
+    '                                                    zadeklarowana jako wyglad.paleta.<tryb>.<rola>), kroje dwóch ról i natężenie ruchu (0 znaczy bez ruchu). Przychodzi zaraz po hi',
+    '                                                    i po każdej zmianie ustawień, bez przeładowania okna. Gość, który jej nie zna, po prostu ją pomija;',
+    '                                                    gospodarz, który ją wysyła, mówi to w hi: umie: ["look"]. Wartości biorą się z pokręteł: /ustawienia',
+    '',
+    'Czyimi oczami czyta okno: słabszymi z dwóch, narzędzia i tego, kto okno otworzył, tak samo jak przy ruchu. Narzędzie w oknie właściciela',
+    'nie zobaczy więc rzeczy z obszaru, który widzi tylko właściciel. Okno otwarte bez rzeczy gościa (sam adres) czyta jak zwiedzający.',
+    'Okno jest rzeczą (okno/1) tego, kto je otworzył: wraca po przeładowaniu strony samo tylko wtedy, gdy narzędzie nie zmieniło się od otwarcia.',
+    '',
+    'Kształt danych:',
+    '  read ustawienia -> {wartosci: {<nazwa pokrętła>: {wartosc, skad, z?}}, akt, format}   wejście: {nazwy: [nazwy pokręteł], dla?: <id rzeczy>};',
+    '                   narzędzie czyta tak także pokrętła, które samo zadeklarowało (rzecz rodzaju pokretlo/1); wszystkie pokrętła: /ustawienia',
+    '  read spis     -> {rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, utworzyl, utworzono, zmienil, zmieniono}], razem, pokazane, pominiete, wszystko}',
+    '  read rzecz    -> {rzecz: {…jak wyżej…}, historia: [{numer, akt, kto, kiedy}], historia_wiecej?, wskazuja: [{od, cecha}]}   wejście: {rzecz: <id>, historia?: <ile wersji>};',
+    '                   historia to najnowsze wersje, domyślnie 50, najwyżej 1000; historia_wiecej: true mówi, że starszych jest więcej',
+    'Daty (utworzono, zmieniono, kiedy) są w zapisie ISO 8601 w czasie UTC, więc porządkują się jak zwykłe napisy. numer to która to wersja rzeczy; wersja to znacznik do zmiany.',
+    '  read ksztalty -> {ksztalty: [{dla, opis, tytul, cechy: {nazwa: {typ, opis, wymagana}}, rzecz}]}',
+    '  read ja       -> {uczestnik: {imie, rola}, gosc: {rzecz, nazwa, umowa, imie}, pisze}',
+    '  move          -> {skutek: "polozone"|"odlozone"|"przywrocone"|"cofniete"|"propozycja", rzecz|propozycja, wersja, numer, powod?}',
+    'Pole obszar w rzeczy to identyfikator rzeczy rodzaju obszar/1 (jej nazwa stoi w cesze nazwa) albo null, czyli obszar główny.',
+    'Nazwy obszarów dostaniesz przez read spis z rodzaj: "obszar". Rzecz leży dokładnie w jednym obszarze; obszary tworzą drzewo (obszar też ma pole obszar).',
+    'read spis oddaje najwyżej 1000 rzeczy, od ostatnio zmienionej; pole razem mówi, ile jest wszystkich, a wszystko: true, że to cała lista. Dalszy kawałek: pomin: <ile już masz>.',
+    '',
+    'RUCH Z OKNA (okno/3)',
+    'Gość zgłoszony z "umowa":"okno/3" może zakładać i zmieniać rzeczy. Zasady:',
+    '  - ruch zapisuje się pod imieniem gościa (gosc-<identyfikator jego rzeczy>), a ten, kto otworzył okno, stoi przy nim jako kontekst: historia mówi, że zrobiło to narzędzie, i w czyim oknie;',
+    '  - okno pisze tylko wtedy, gdy otwierający wszedł kluczem; gość ma w obszarze tyle prawa co agent i nigdy więcej niż otwierający (wygrywa słabsze);',
+    '  - tam, gdzie wolno tylko proponować, ruch wraca jako {skutek: "propozycja", powod}: czeka na właściciela i to jest poprawny wynik, nie błąd;',
+    '  - nowa rzecz bez pola obszar ląduje w obszarze Nowe; ruch zastrzeżony dla właściciela (ustawienia obszaru, uczestnicy, kształty rdzenia) jest z okna zawsze propozycją do niego;',
+    '  - z okna nie da się przyjąć ani odrzucić propozycji ani zapisać kodu gościa.',
+    'Przykład (dopisz do najmniejszego gościa niżej):',
+    'function rusz(move) { return new Promise((tak, nie) => { const id = ++nr; czekaja.set(id, { tak, nie }); powiedz({ type: "move", id, move }); setTimeout(() => { if (czekaja.delete(id)) nie(new Error("gospodarz nie odpowiedział")); }, 15000); }); }',
+    'const w = await rusz({ co: "poloz", rodzaj: "slowo/1", cechy: { tresc: "Słowo z narzędzia", dotyczy: ["<id rzeczy>"] } });   // w.skutek: "polozone" albo "propozycja"',
+    'Gotowy gość, który pisze, stoi w tym Miejscu jako przykład: "Słowa" (lista gości: /rzeczy?rodzaj=gosc/1; jego kod: /gosc/<zapis z cechy kod>).',
+    '',
+    'PROGRAM WEJŚCIA (play, record): ten sam przejazd w dwóch oknach',
+    'Po co: dwa okna jednego świata z różnymi ustawieniami dostają ten sam przejazd od tego samego startu, więc wszystko, co',
+    'zrobiły inaczej, zrobiły ich pokrętła (jego potrzeba z 21 XI 2026: ten sam input na dwa okna). Pierwszy świat, który to umie: JV Web.',
+    '  - play {id, program}: gość stawia się od nowa na starcie (jak „od nowa” w samym świecie) i jedzie program krok po kroku na',
+    '    stałym kroku swojej fizyki; żywe wejście (klawisze, palec) w tym czasie nie działa. Liczy się wykonane kroki, nie czas zegara:',
+    '    wolne albo schowane okno skończy później, nigdy inaczej, więc gospodarz czeka na played z własnym limitem (długość programu i start).',
+    '    Zły program dostaje od razu played {ok: false, error} z powodem, a to, co jechało, jedzie dalej; nowy poprawny play przerywa',
+    '    poprzedni (played {ok: false} dla starego id).',
+    '  - record {id}: gość oddaje jako program to, co przejechano od jego ostatniego startu. Nagranie niesie samo wejście (gaz, hamulec,',
+    '    kierownica na każdy krok), nie pokrętła: puszczone przez play jedzie dokładnie tak samo przy tych samych pokrętłach co przy nagraniu.',
+    'Program, format wejscie/1: {schemat: "wejscie/1", nazwa?, odcinki: [{s | kroki, gaz?, hamulec?, skret? | skret_tempo?}]}',
+    '  s: sekundy (zaokrąglane do kroków), kroki: kroki fizyki wprost (tak zapisuje record); gaz w [-1, 1] (ujemny to wstecz), hamulec w [0, 1],',
+    '  skret: położenie kierownicy w [-1, 1], skret_tempo: tempo skrętu jak klawisze; bez nich kierownica puszczona. Wartość spoza zakresu',
+    '  jest odrzucana z powodem, nigdy przycinana po cichu. Granice: najwyżej 5 minut (18 000 kroków), 20 000 odcinków, nazwa do 80 znaków.',
+    'Przebieg, format przebieg/1: {schemat, program: {nazwa, skrot, kroki, krok_s}, kolumny, serie, probki: [[…]], warunki,',
+    '  koniec: {t, …, odleglosc_m}, vmax_kmh, t_vmax, przechyl_max_st, t_przechyl_max, skrot}. Przechył to kąt nadwozia od pionu:',
+    '  0 stoi, 90 na boku, 180 na dachu. probki co 0,1 s w kolumnach z pola kolumny (w JV: t, v_kmh, x, y, z, odchylenie_st, przechyl_st).',
+    '  skrot przebiegu liczony z niezaokrąglonych liczb: równe skróty z dwóch okien znaczą przejazd bit w bit taki sam;',
+    '  program.skrot to tożsamość jazdy, nie tekstu.',
+    '  warunki: co świat miał ustawione w chwili startu programu (w JV: lokacja, moc, hamulec, pokretla, wersja). Z nich gospodarz mówi,',
+    '  czym B różniło się od A, także wtedy, gdy różnicę ustawiono w samym świecie, a nie w suwakach Jaskini.',
+    'Świat mówi sam za siebie: przebieg niesie serie: [{klucz, nazwa, jednostka}], po jednej na kolumnę (JV: prędkość do przodu w km/h,',
+    '  przechył nadwozia od pionu w stopniach i tak dalej). Seria o kluczu t to czas od startu programu w sekundach (jednostka s);',
+    '  przebiegi bez niej gospodarz porównuje po numerze próbki.',
+    '  Gospodarz porównuje i rysuje tylko serie, które oba okna nazwały tym samym kluczem i tą samą jednostką, nazwą z okna A;',
+    '  ten sam klucz w innej jednostce pokazuje bez porównania. Nie mówi „km/h” ani „przejazd”, jeśli świat tak nie powiedział.',
+    '  O odległości od startu i o przechyle (od 60° mówi „przewróciło się”) mówi tylko wtedy, gdy oba przebiegi je niosą:',
+    '  świat, który ich nie poda, nic o nich nie usłyszy.',
+    '  Świat bez kierowcy (autonomiczny: ziarno, interwencja) podaje w programy własny schemat programu i we własnych seriach to,',
+    '  co u niego da się porównać; nie przebiera się za auto.',
+    'Przykład (cała wiadomość od gospodarza, z polem jaskinia jak każda): {jaskinia: 1, type: "play", id: "ab-1", program: {schemat: "wejscie/1", nazwa: "Ruszanie", odcinki: [{s: 1}, {s: 2, gaz: 1}, {s: 3, hamulec: 1}]}}',
+    '',
+    'NAJMNIEJSZY DZIAŁAJĄCY GOŚĆ (cały plik; skopiuj i zmień funkcję pokaz)',
+    '<!doctype html>',
+    '<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mój gość</title></head>',
+    '<body><p id="stan">Czekam na gospodarza…</p><div id="tu"></div>',
+    '<script>',
+    'const gospodarz = window.parent; let nr = 0; const czekaja = new Map();',
+    'const powiedz = (m) => gospodarz.postMessage({ jaskinia: 1, ...m }, "*");',
+    'function czytaj(what, wiecej) { return new Promise((tak, nie) => { const id = ++nr; czekaja.set(id, { tak, nie }); powiedz({ type: "read", id, what, ...wiecej }); setTimeout(() => { if (czekaja.delete(id)) nie(new Error("gospodarz nie odpowiedział")); }, 8000); }); }',
+    'addEventListener("message", (e) => { const m = e.data; if (e.source !== gospodarz || !m || m.jaskinia !== 1) return;',
+    '  if (m.type === "hi") { powiedz({ type: "hello", name: "Mój gość", version: "1", wants: ["rzeczy"] }); pokaz(); }',
+    '  else if (m.type === "result") { const c = czekaja.get(m.id); if (c) { czekaja.delete(m.id); m.ok ? c.tak(m.data) : c.nie(new Error(m.error)); } }',
+    '  else if (m.type === "changed") pokaz(); });',
+    'async function pokaz() { const d = await czytaj("spis", {}); document.getElementById("stan").textContent = d.rzeczy.length + " rzeczy";',
+    '  document.getElementById("tu").textContent = d.rzeczy.map((r) => r.tytul + " [" + r.rodzaj + "]").join(" · "); powiedz({ type: "state", text: d.rzeczy.length + " rzeczy" }); }',
+    'powiedz({ type: "hello", name: "Mój gość", version: "1", wants: ["rzeczy"] });',
+    '</script></body></html>',
+    '',
+    'JAK GO ZGŁOSIĆ: /co-tu-jest, punkt 5d (dwa żądania: kod, potem rzecz rodzaju gosc/1). Potem otwórz stronę główną (/): gość jest na liście i otwiera się w oknie.',
+    'Sprawdzenie bez przeglądarki: od chwili zgłoszenia gościa /gosc/<zapis> oddaje dokładnie ten plik, a /rzecz/<id gościa> pokazuje jego cechy.',
+    'Gospodarz wysyła hi po załadowaniu ramki; jeśli gość wyśle hello wcześniej, też dobrze (hello można wysłać więcej niż raz).',
+    '',
+    'CZEGO JESZCZE NIE MA: własnej tożsamości gościa przy czytaniu (gość czyta dziś tyle, co strona, która go otworzyła), zgody dla wskazanego narzędzia',
+    'we wskazanym obszarze, wołania czasowników gościa, osadzania jednego gościa w drugim, okna w przestrzeni Startu, pamięci gościa.',
+    '',
+  );
+}
