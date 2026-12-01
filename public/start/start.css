@@ -115,6 +115,11 @@ button[hidden], .guzik[hidden] { display: none; }
 .skrzynka .kto b { color: var(--tekst); }
 .skrzynka .tresc { margin: .1rem 0 .35rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
 .skrzynka .wybory { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0; }
+.skrzynka .wybory button.wybrany { background: var(--akcent); border-color: var(--akcent); color: var(--plyta); opacity: 1; }
+.skrzynka .wiadomosc.zalatwiona { border-left-color: var(--linia); }
+.skrzynka .twoja { margin: .25rem 0 0; color: var(--ciche); font-size: .85rem; }
+.skrzynka h2 .licznik { font-weight: 400; color: var(--ciche); font-size: .85rem; }
+.skrzynka .wyslane ul { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
 .skrzynka details { margin-top: .25rem; }
 .skrzynka summary { cursor: pointer; color: var(--ciche); font-size: .85rem; }
 .skrzynka textarea, .skrzynka select { display: block; width: 100%; box-sizing: border-box; margin: .35rem 0; font: inherit; }

@@ -2,7 +2,7 @@
 // Drogę przez drzwi (kto dostaje którą wiadomość) sprawdza worker/skrzynka.test.mjs; tu tylko to, co liczy twarz.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci, tytulZLiczba, nowePilne, doPrzeczytania } from '../public/start/skrzynka.mjs';
+import { scal, nieprzeczytana, ileNowych, naglowek, ruchOdpowiedzi, ruchNowej, adresaci, tytulZLiczba, nowePilne, doPrzeczytania, dopiszWyslane, mojaOdpowiedz } from '../public/start/skrzynka.mjs';
 
 const w = (n, cechy = {}) => ({ rzecz: 'w' + n, akt: n, od: 'opus-code', kiedy: '2026-12-01T22:0' + (n % 10) + ':00.000Z', do: ['jozz'], tresc: 'treść ' + n, odpowiedzi: 0, pilnosc: 'czeka', ...cechy });
 
@@ -62,4 +62,18 @@ test('K7. do oznaczenia: tylko nieprzeczytane (znacznik z Miejsca albo pamięć 
   assert.deepEqual(doPrzeczytania(lista, new Set(['w4'])), ['w2', 'w3']);
   const duzo = Array.from({ length: 250 }, (_, i) => ({ ...w(i + 1), przeczytana: false }));
   assert.equal(doPrzeczytania(duzo, new Set()).length, 200);
+});
+
+test('K8. wysłane stąd: najnowsze najpierw, bez powtórzeń, najwyżej 50; moja odpowiedź czyta też starszy zapis (sam tekst)', () => {
+  let l = [];
+  for (let i = 1; i <= 55; i++) l = dopiszWyslane(l, { rzecz: 'm' + i, tresc: 't' + i });
+  assert.equal(l.length, 50);
+  assert.equal(l[0].rzecz, 'm55');
+  l = dopiszWyslane(l, { rzecz: 'm40', tresc: 'znowu' });
+  assert.equal(l[0].tresc, 'znowu');
+  assert.equal(l.filter((x) => x.rzecz === 'm40').length, 1);
+  assert.deepEqual(dopiszWyslane(null, { rzecz: 'a', tresc: 'x' }), [{ rzecz: 'a', tresc: 'x' }]);
+  assert.deepEqual(mojaOdpowiedz('tak, scalaj'), { tresc: 'tak, scalaj', kiedy: null });
+  assert.deepEqual(mojaOdpowiedz({ tresc: 'ok', kiedy: '2026-12-01T23:00:00.000Z' }), { tresc: 'ok', kiedy: '2026-12-01T23:00:00.000Z' });
+  assert.equal(mojaOdpowiedz(42), null);
 });

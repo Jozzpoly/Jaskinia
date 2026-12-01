@@ -11,6 +11,7 @@
 
 export const PAMIEC_PRZECZYTANYCH = 'jaskinia:start:skrzynka:przeczytane';
 export const PAMIEC_WYBOROW = 'jaskinia:start:skrzynka:wybory';
+export const PAMIEC_WYSLANYCH = 'jaskinia:start:skrzynka:wyslane';
 
 // Nowe wiadomości do listy: bez powtórzeń (rzecz), najnowsze najpierw. Wiadomość się nie zmienia, więc późniejsza
 // kopia tej samej rzeczy niczego nie nadpisuje poza polami z odczytu (odpowiedzi, przeczytana).
@@ -51,6 +52,12 @@ export const tytulZLiczba = (tytul, n) => (n > 0 ? `(${n}) ` : '') + String(tytu
 // Które wiadomości oznaczyć jako przeczytane: nieprzeczytane z listy, najwyżej 200 (granica drzwi znacznika).
 export const doPrzeczytania = (lista, przeczytane) => lista.filter((w) => nieprzeczytana(w, przeczytane)).map((w) => w.rzecz).slice(0, 200);
 
+// Wysłane stąd (ślepa ręka 1 XII: „napisana przeze mnie wiadomość nie pojawia się nigdzie”): najnowsze najpierw, bez
+// powtórzeń, najwyżej 50. Skrzynka Miejsca oddaje tylko wiadomości do czytającego, więc własne pamięta ta przeglądarka.
+export const dopiszWyslane = (lista, wpis, ile = 50) => [wpis, ...(Array.isArray(lista) ? lista : []).filter((x) => x && x.rzecz !== wpis.rzecz)].slice(0, ile);
+// Moja odpowiedź na wiadomość: {tresc, kiedy}; starszy zapis tej przeglądarki to sam tekst wyboru.
+export const mojaOdpowiedz = (v) => (typeof v === 'string' ? { tresc: v, kiedy: null } : v && typeof v.tresc === 'string' ? { tresc: v.tresc, kiedy: typeof v.kiedy === 'string' ? v.kiedy : null } : null);
+
 // Pilne, które przyszły po tym, co twarz już znała: o nich mówi komunikat także przy zamkniętym panelu.
 export const nowePilne = (lista, znane) => lista.filter((w) => w.pilnosc === 'budzi' && !znane.has(w.rzecz));
 
@@ -59,7 +66,8 @@ export const adresaci = (lista, ja) => ['wszyscy', ...[...new Set(lista.map((w) 
 
 // --- twarz -----------------------------------------------------------------------------------------------------------
 const czytajZbior = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getItem(klucz) || '[]'); return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); } catch { return new Set(); } };
-const czytajMape = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getItem(klucz) || '{}'); return new Map(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, w]) => typeof w === 'string')); } catch { return new Map(); } };
+const czytajMape = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getItem(klucz) || '{}'); return new Map(Object.entries(v && typeof v === 'object' ? v : {}).map(([k, w]) => [k, mojaOdpowiedz(w)]).filter(([, w]) => w)); } catch { return new Map(); } };
+const czytajListe = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getItem(klucz) || '[]'); return Array.isArray(v) ? v.filter((x) => x && typeof x.rzecz === 'string' && typeof x.tresc === 'string') : []; } catch { return []; } };
 const zapisz = (pamiec, klucz, wartosc) => { try { pamiec.setItem(klucz, JSON.stringify(wartosc)); } catch { /* bez pamięci przeglądarki liczba nowych wróci po przeładowaniu */ } };
 
 export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pamiec = globalThis.localStorage }) {
@@ -71,6 +79,17 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
   const szkice = new Map(), rozwiniete = new Set();
   const przeczytane = czytajZbior(pamiec, PAMIEC_PRZECZYTANYCH);
   const wybory = czytajMape(pamiec, PAMIEC_WYBOROW);
+  let wyslane = czytajListe(pamiec, PAMIEC_WYSLANYCH);
+  // odpowiedź albo nowa wiadomość, która wyszła z tej przeglądarki: zostaje na liście „Wysłane stąd”, a odpowiedź
+  // oznacza też wiadomość, na którą odpowiada, jako załatwioną (wybór i własne słowa tak samo)
+  function zapamietajWyslane(ruch, dane, w = null) {
+    const kiedy = new Date().toISOString();
+    if (dane && typeof dane.rzecz === 'string') {
+      wyslane = dopiszWyslane(wyslane, { rzecz: dane.rzecz, do: ruch.cechy.do, tresc: ruch.cechy.tresc, temat: w ? naglowek(w, 60) : null, kiedy });
+      zapisz(pamiec, PAMIEC_WYSLANYCH, wyslane);
+    }
+    if (w) { wybory.set(w.rzecz, { tresc: ruch.cechy.tresc, kiedy }); zapisz(pamiec, PAMIEC_WYBOROW, Object.fromEntries(wybory)); }
+  }
 
   function rysujGuzik() {
     // skrzynka mówi tylko temu, kto wszedł kluczem (drzwi skrzynki: 401 bez klucza), a na pniu bez kroku 1 jej nie ma
@@ -159,10 +178,11 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     rysujGuzik();
   }
 
-  async function wyslij(ruch, coPowiedziec) {
+  async function wyslij(ruch, coPowiedziec, w = null) {
     if (!ruch) return false;
     const o = await drzwi.ruch(ruch);
     if (!o.ok) { komunikat(o.blad, true); return false; }
+    zapamietajWyslane(ruch, o.dane, w);
     komunikat(o.dane.skutek === 'propozycja' ? 'Wiadomość poszła jako propozycja: ' + (o.dane.powod || 'czeka na właściciela obszaru') : coPowiedziec);
     zaplanuj(200);
     return true;
@@ -176,36 +196,44 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     const fokus = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.szkic : null;
     panel.textContent = '';
     const nowych = lista.filter((w) => nowePrzyOtwarciu.has(w.rzecz)).length;
-    panel.append(el('h2', { tekst: 'Skrzynka' }),
-      el('p', { klasa: 'ciche', tekst: lista.length ? `Wiadomości do Ciebie: ${lista.length}` + (nowych ? `, nowych od ostatniego otwarcia: ${nowych}` : '') + '. Odpowiedź idzie do autora, w jego wątku.' : 'Nic do Ciebie. Agent pisze tu wiadomość z Twoim imieniem albo do wszystkich, zamiast prosić Cię o przekazanie jej dalej.' }));
+    // liczby stoją w jednej linii z tytułem: zdanie pod nim nie zmienia długości, więc lista nie skacze pod ręką
+    // (ślepa ręka 1 XII: po zniknięciu „nowych” lista podjeżdżała o wiersz i klik trafiał w „odpowiedz”)
+    panel.append(el('h2', {}, 'Skrzynka', lista.length ? el('span', { klasa: 'licznik', tekst: ` · ${lista.length}` + (nowych ? `, nowe: ${nowych}` : '') }) : null),
+      el('p', { klasa: 'ciche', tekst: lista.length ? 'Wiadomości do Ciebie od agentów. Odpowiedź idzie do autora, w jego wątku.' : 'Nic do Ciebie. Agent pisze tu wiadomość z Twoim imieniem albo do wszystkich, zamiast prosić Cię o przekazanie jej dalej.' }));
     // nowa wiadomość od właściciela: do wszystkich albo do kogoś, kto już tu pisał
     const doKogo = el('select', { 'aria-label': 'Do kogo' }, adresaci(lista, ja).map((a) => el('option', { value: a, tekst: a === 'wszyscy' ? 'do wszystkich' : 'do: ' + a })));
     const nowaTresc = poleZeSzkicem('nowa', { rows: '2', placeholder: 'Napisz', 'aria-label': 'Treść nowej wiadomości' });
     panel.append(rozwiniecie('nowa', 'napisz', 'Napisz', doKogo, nowaTresc,
       el('button', { tekst: 'Wyślij', klik: async (e) => {
         const b = e.currentTarget; b.disabled = true;
-        if (await wyslij(ruchNowej(doKogo.value, nowaTresc.value), 'Wysłane ' + (doKogo.value === 'wszyscy' ? 'do wszystkich.' : 'do: ' + doKogo.value + '.'))) { nowaTresc.value = ''; szkice.delete('nowa'); }
+        if (await wyslij(ruchNowej(doKogo.value, nowaTresc.value), 'Wysłane ' + (doKogo.value === 'wszyscy' ? 'do wszystkich.' : 'do: ' + doKogo.value + '.'))) { nowaTresc.value = ''; szkice.delete('nowa'); rysuj(); }
         b.disabled = false;
       } })));
     for (const w of lista) {
-      const wybrany = wybory.get(w.rzecz) || null;
+      const moja = wybory.get(w.rzecz) || null;
+      const wybrany = moja ? moja.tresc : null;
       const pole = poleZeSzkicem(w.rzecz, { rows: '2', placeholder: 'Twoja odpowiedź', 'aria-label': 'Odpowiedź do ' + w.od });
-      panel.append(el('article', { klasa: 'wiadomosc' + (nowePrzyOtwarciu.has(w.rzecz) ? ' nowa' : '') + (w.pilnosc === 'budzi' ? ' budzi' : '') },
+      // załatwiona (odpowiedziałeś stąd): bez kreski pilnej, wybory zamknięte, a Twoja odpowiedź stoi słowami
+      panel.append(el('article', { klasa: 'wiadomosc' + (nowePrzyOtwarciu.has(w.rzecz) ? ' nowa' : '') + (w.pilnosc === 'budzi' && !moja ? ' budzi' : '') + (moja ? ' zalatwiona' : '') },
         el('p', { klasa: 'kto' }, el('b', { tekst: w.od }), ' · ' + kiedy(w.kiedy) + (Array.isArray(w.do) && w.do.includes('wszyscy') ? ' · do wszystkich' : '') + (w.pilnosc === 'budzi' ? ' · pilne' : '') + (w.odpowiedzi ? ' · odpowiedzi: ' + w.odpowiedzi : '')),
         el('h3', { tekst: naglowek(w) }),
         w.temat ? el('p', { klasa: 'tresc', tekst: w.tresc }) : (String(w.tresc || '').length > 70 ? el('p', { klasa: 'tresc', tekst: w.tresc }) : null),
-        Array.isArray(w.wybory) && w.wybory.length ? el('div', { klasa: 'ruchy wybory' }, w.wybory.map((x) => el('button', { klasa: wybrany === x ? 'glowny' : null, 'aria-pressed': wybrany === x ? 'true' : 'false', tekst: x, title: wybrany === x ? 'Tak odpowiedziałeś (z tej przeglądarki)' : 'Odpowiedz jednym dotknięciem: „' + x + '”', klik: async (e) => {
+        Array.isArray(w.wybory) && w.wybory.length ? el('div', { klasa: 'ruchy wybory' }, w.wybory.map((x) => el('button', { klasa: wybrany === x ? 'wybrany' : null, 'aria-pressed': wybrany === x ? 'true' : 'false', disabled: moja ? true : null, tekst: x, title: wybrany === x ? 'Tak odpowiedziałeś' : moja ? 'Już odpowiedziałeś' : 'Odpowiedz jednym dotknięciem: „' + x + '”', klik: async (e) => {
           const b = e.currentTarget; b.disabled = true;
-          if (await wyslij(ruchOdpowiedzi(w, x), 'Odpowiedź poszła do ' + w.od + ': „' + x + '”.')) { wybory.set(w.rzecz, x); zapisz(pamiec, PAMIEC_WYBOROW, Object.fromEntries(wybory)); rysuj(); } else b.disabled = false;
+          if (await wyslij(ruchOdpowiedzi(w, x), 'Odpowiedź poszła do ' + w.od + ': „' + x + '”.', w)) rysuj(); else b.disabled = false;
         } }))) : null,
+        moja ? el('p', { klasa: 'twoja', tekst: 'Odpowiedziałeś' + (moja.kiedy ? ' ' + kiedy(moja.kiedy) : '') + ': „' + naglowek({ tresc: moja.tresc }, 80) + '”' }) : null,
         rozwiniecie('odp:' + w.rzecz, 'odpowiedz', 'odpowiedz', pole,
           el('button', { tekst: 'Wyślij odpowiedź', klik: async (e) => {
             const b = e.currentTarget; b.disabled = true;
-            if (await wyslij(ruchOdpowiedzi(w, pole.value), 'Odpowiedź poszła do ' + w.od + '.')) { pole.value = ''; szkice.delete(w.rzecz); }
+            if (await wyslij(ruchOdpowiedzi(w, pole.value), 'Odpowiedź poszła do ' + w.od + '.', w)) { pole.value = ''; szkice.delete(w.rzecz); rysuj(); }
             b.disabled = false;
           } }))));
     }
     if (starsze) panel.append(el('button', { klasa: 'starsze', tekst: 'starsze wiadomości', klik: wczytajStarsze }));
+    // to, co wyszło z tej przeglądarki: widać, że poszło, do kogo i kiedy (czy przeczytał, Miejsce dziś nadawcy nie mówi)
+    if (wyslane.length) panel.append(rozwiniecie('wyslane', 'wyslane', `Wysłane stąd (${wyslane.length})`,
+      el('ul', {}, wyslane.slice(0, 20).map((x) => el('li', {}, el('span', { klasa: 'kto', tekst: (Array.isArray(x.do) && x.do.includes('wszyscy') ? 'do wszystkich' : 'do: ' + (x.do || []).join(', ')) + ' · ' + kiedy(x.kiedy) + (x.temat ? ' · odpowiedź na „' + x.temat + '”' : '') }), el('p', { klasa: 'tresc', tekst: x.tresc }))))));
     // ręka pisała w polu, które właśnie narysowało się od nowa: kursor wraca na koniec jej tekstu
     if (fokus) { const p = panel.querySelector('textarea[data-szkic="' + CSS.escape(fokus) + '"]'); if (p) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } }
   }
