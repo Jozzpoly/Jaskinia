@@ -734,7 +734,11 @@ function obokSiebie() {
   const r = $('okna-startu').getBoundingClientRect();
   const odst = 6, kol = Math.ceil(Math.sqrt(os.length)), rzedy = Math.ceil(os.length / kol);
   const h = Math.floor((r.height - odst * (rzedy + 1)) / rzedy);
-  const wgMiejsca = os.map((o) => ({ o, q: o.getBoundingClientRect() })).sort((a, b) => (Math.round(a.q.left) - Math.round(b.q.left)) || (a.q.top - b.q.top)).map((x) => x.o);
+  // kolejność jak na ekranie: najpierw pas rzędu nowej siatki, w którym leży środek okna, potem od lewej. Drugi klik na
+  // gotowej siatce zostawia ją w miejscu (druga linia Neona na 109, O3b: sortowanie od lewej, potem od góry, przy układaniu
+  // wierszami zamieniało okna na przekątnej siatki 2×2 przy każdym kliku)
+  const pas = (q) => Math.floor((q.top + q.height / 2 - r.top) / Math.max(1, h + odst));
+  const wgMiejsca = os.map((o) => ({ o, q: o.getBoundingClientRect() })).sort((a, b) => (pas(a.q) - pas(b.q)) || (Math.round(a.q.left) - Math.round(b.q.left))).map((x) => x.o);
   const lista = wgMiejsca.map((o, i) => {
     const rzad = Math.floor(i / kol), wRzedzie = rzad === rzedy - 1 ? os.length - kol * (rzedy - 1) : kol, k = i % kol;
     const w = Math.floor((r.width - odst * (wRzedzie + 1)) / wRzedzie);
@@ -886,7 +890,8 @@ plotno.addEventListener('dblclick', (e) => {
   if (pr && pr.zagraj) otworzGre(pr);
 });
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
-// Esc zdejmuje jedną warstwę naraz, od najlżejszej: panel paska (pomoc, układy, wejście), potem kartę wybranej rzeczy,
+// Esc zdejmuje jedną warstwę naraz, od najlżejszej: pytanie „na pewno?” przy „zamknij wszystkie”, panel paska (pomoc,
+// układy, wejście), potem kartę wybranej rzeczy,
 // potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini). Świata Esc nie zamyka: zamknięcie gubi jego
 // stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
@@ -894,6 +899,8 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
+  if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
   if (wybrany) { wybierz(null); return; }
