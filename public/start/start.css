@@ -77,6 +77,11 @@ button[hidden], .guzik[hidden] { display: none; }
 #okna-startu > .okno.okno-z-warstwy > .pasek { gap: .3rem; padding: .2rem .3rem .2rem .6rem; background: var(--plyta); box-shadow: inset 0 -1px 0 var(--linia); border-bottom: 0; }
 #okna-startu > .okno.okno-z-warstwy > .pasek .tytul { font-weight: 650; }
 #okna-startu > .okno.okno-z-warstwy:not(.na-wierzchu) > .pasek .tytul { color: var(--ciche); }
+/* mowa świata obok tytułu (start.mjs, sluchajSwiata): cicha, bierze tylko wolne miejsce paska i skraca się wielokropkiem;
+   tytuł oddaje miejsce dopiero wtedy, gdy mowa zeszła do zera. Cyfry równej szerokości, żeby km/h nie skakały. */
+#okna-startu > .okno.okno-z-warstwy > .pasek:has(> .mowi) .tytul { flex: 0 1 auto; }
+#okna-startu > .okno.okno-z-warstwy > .pasek .mowi { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ciche); font-size: .92em; font-variant-numeric: tabular-nums; }
+#okna-startu > .okno.okno-z-warstwy > .pasek .mowi:not(:empty) { border-left: 1px solid var(--linia); padding-left: .45rem; }
 #okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik) { color: color-mix(in srgb, var(--tekst) 78%, transparent); border-color: transparent; }
 #okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik):hover { color: var(--tekst); border-color: var(--linia); background: var(--tlo); }
 #okna-startu > .okno.okno-z-warstwy > .pasek button[data-akcja="zamknij"] { font-size: 15px; line-height: 1; }
