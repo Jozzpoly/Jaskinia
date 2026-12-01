@@ -68,12 +68,20 @@ button[hidden], .guzik[hidden] { display: none; }
 /* Okna światów w barwach Startu (Opus czatu, 1 XII 2026). Pasek jest mały i ściśnięty, przestrzeń należy do świata.
    Okno ma ten sam pas życia co jego kafelek na płótnie: im żywszy projekt, tym bardziej zielony (--zycie ustawia start.mjs
    przy otwarciu, jako ułamek, więc barwy idą za motywem i za trybem ciemnym). */
-#okna-startu > .okno.okno-z-warstwy { --pas-zycia: color-mix(in srgb, var(--zywe) var(--zycie, 0%), var(--stare)); border-radius: .55rem; box-shadow: 0 .5rem 1.8rem rgba(0, 0, 0, .28); }
+#okna-startu > .okno.okno-z-warstwy { --pas-zycia: color-mix(in srgb, var(--zywe) var(--zycie, 0%), var(--stare)); border-radius: .55rem; box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .16); }
+/* okno na wierzchu (to, którego ręka dotknęła ostatnio) ma pełny cień i tytuł; pozostałe stoją ciszej, żeby dwa okna
+   na sobie nie zlewały się w jedną plamę (ślepa ręka 1 XII) */
+#okna-startu > .okno.okno-z-warstwy.na-wierzchu { box-shadow: 0 .7rem 2.4rem rgba(0, 0, 0, .36), 0 0 0 1px color-mix(in srgb, var(--tekst) 10%, transparent); }
 #okna-startu > .okno.okno-z-warstwy > .pasek { gap: .3rem; padding: .2rem .3rem .2rem .6rem; background: var(--plyta); box-shadow: inset 0 -1px 0 var(--linia); border-bottom: 0; }
 #okna-startu > .okno.okno-z-warstwy > .pasek .tytul { font-weight: 650; }
-#okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik) { color: var(--ciche); border-color: transparent; }
+#okna-startu > .okno.okno-z-warstwy:not(.na-wierzchu) > .pasek .tytul { color: var(--ciche); }
+#okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik) { color: color-mix(in srgb, var(--tekst) 78%, transparent); border-color: transparent; }
 #okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik):hover { color: var(--tekst); border-color: var(--linia); background: var(--tlo); }
+#okna-startu > .okno.okno-z-warstwy > .pasek button[data-akcja="zamknij"] { font-size: 15px; line-height: 1; }
 #okna-startu > .okno.okno-z-warstwy > .pasek button[data-akcja="zamknij"]:hover { color: var(--znak); border-color: var(--znak); }
+/* róg do zmiany rozmiaru: ten sam znak co w warstwie, ale w barwie, którą widać na płycie okna */
+#okna-startu > .okno .okno-uchwyt[data-k="se"] { background: linear-gradient(135deg, transparent 50%, var(--ciche) 50%, var(--ciche) 60%, transparent 60%, transparent 72%, var(--ciche) 72%, var(--ciche) 82%, transparent 82%); }
+@media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek [data-start="pelny"] { display: none; } }
 @media (min-width: 40.01rem) { #okna-startu > .okno.okno-z-warstwy { border-left: 4px solid var(--pas-zycia); } }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek { box-shadow: inset 0 3px 0 var(--pas-zycia), inset 0 -1px 0 var(--linia); } }
 @media (pointer: fine) and (min-width: 40.01rem) {

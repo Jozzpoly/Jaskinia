@@ -47,6 +47,7 @@ let dpr = 1, gora = 40;                // gora: wysokość paska, pod którym ni
 let swiat = null, staly = null, ciekly = null, pole = null, widok = null;
 let t = (() => { try { const z = JSON.parse(localStorage.getItem(OKO) || 'null'); return z && Number.isFinite(z.t) ? Math.max(0, Math.min(1, z.t)) : 1; } catch { return 1; } })();
 let kam = null, animT = null, animKam = null, suwakWRuchu = false;
+let kamZReki = false;       // ręka ruszyła widok (przesunięcie, przybliżenie): odtąd widok nie kładzie się sam
 const pokazane = new Map();           // id -> prostokąt świata, który teraz widać (dogania cel)
 const wToku = new Map();              // id -> miejsce położone ręką, zanim Miejsce je potwierdzi
 let kolejnosc = [], strefy = [];      // kolejność rysowania i miejsca do dotknięcia narysowane w ostatniej klatce
@@ -685,6 +686,19 @@ const SZEROKI_OKNA = matchMedia('(min-width: 40.01rem)');
 const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', szeroki: SZEROKI_OKNA, pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
 // zamknięte okno oddaje obecność temu, przy czym ręka jest na płótnie
 stol.naZmiane((z) => { if (z.co === 'zamknij') drzwi.przy(wybrany); });
+// guzik „cały ekran” mówi, co zrobi, także po dwukliku na pasku; okno na wierzchu ma pełny cień i tytuł, pozostałe ciszej
+function opiszPelny(s) {
+  const b = s && s.querySelector('[data-start="pelny"]');
+  if (!b) return;
+  b.textContent = s.dataset.przedPelnym ? 'z powrotem' : 'cały ekran';
+  b.title = s.dataset.przedPelnym ? 'Okno wraca na swoje miejsce (też dwuklik na pasku albo Esc)' : 'Okno na całą przestrzeń pod paskiem (też dwuklik na pasku)';
+}
+function oznaczWierzch() {
+  const k = stol.naWierzchu();
+  for (const o of $('okna-startu').children) o.classList.toggle('na-wierzchu', !!k && o.dataset.klucz === k);
+}
+stol.naZmiane((z) => { opiszPelny(z.okno); requestAnimationFrame(oznaczWierzch); });
+$('okna-startu').addEventListener('pointerdown', () => requestAnimationFrame(oznaczWierzch), true);
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
@@ -698,6 +712,15 @@ function otworzGre(p) {
   // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
   const z = zywosc(p.zycie, Date.now());
   if (s) s.style.setProperty('--zycie', z === null ? '0%' : Math.round(z * 100) + '%');
+  // „cały ekran” w pasku okna: ten sam ruch co dwuklik na pasku, tylko widoczny (Project Hub miał ▢; ślepa ręka 1 XII:
+  // gest dwukliku był niewidoczny). Na wąskim ekranie okno i tak leży na całym ekranie, więc guzika tam nie widać.
+  if (s && !s.querySelector('[data-start="pelny"]')) {
+    const pasek = s.querySelector('.pasek');
+    const b = el('button', { type: 'button', 'data-start': 'pelny', klik: () => { stol.pelny(s); opiszPelny(s); } });
+    pasek.insertBefore(b, pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
+    opiszPelny(s);
+  }
+  requestAnimationFrame(oznaczWierzch);
   wybierz(null);
   drzwi.przy(p.id);
 }
@@ -739,6 +762,7 @@ plotno.addEventListener('pointermove', (e) => {
   if (gest.typ === 'szczypta' && palce.size >= 2) {
     const [a, b] = [...palce.values()];
     const odl = Math.hypot(a.x - b.x, a.y - b.y), sx = (a.x + b.x) / 2, sy = (a.y + b.y) / 2;
+    kamZReki = true;
     kam = przybliz(kam, okno, sx, sy, odl / Math.max(1, gest.odl));
     kam = { ...kam, x: kam.x - (sx - gest.sx) / kam.k, y: kam.y - (sy - gest.sy) / kam.k };
     gest.odl = odl; gest.sx = sx; gest.sy = sy;
@@ -759,7 +783,7 @@ plotno.addEventListener('pointermove', (e) => {
     }
     plotno.classList.add('chwyt');
   }
-  if (gest.typ === 'widok') { kam = { ...kam, x: kam.x - dx / kam.k, y: kam.y - dy / kam.k }; popros(); }
+  if (gest.typ === 'widok') { kamZReki = true; kam = { ...kam, x: kam.x - dx / kam.k, y: kam.y - dy / kam.k }; popros(); }
   else if (gest.typ === 'rzecz' && ciagnie) {
     const w = naSwiat(kam, okno, p.x, p.y);
     ciagnie.x = w.x + ciagnie.dx; ciagnie.y = w.y + ciagnie.dy;
@@ -798,6 +822,7 @@ plotno.addEventListener('wheel', (e) => {
   e.preventDefault();
   const p = wPlotnie(e);
   animKam = null;
+  kamZReki = true;
   kam = przybliz(kam, okno, p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0016)));
   popros();
 }, { passive: false });
@@ -807,9 +832,10 @@ plotno.addEventListener('dblclick', (e) => {
 });
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 // Esc zdejmuje jedną warstwę naraz, od najlżejszej: panel paska (pomoc, układy, wejście), potem kartę wybranej rzeczy,
-// potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini), a dopiero na końcu zamyka świat na wierzchu.
-// Wcześniej pierwszy Esc zamykał świat także wtedy, gdy ręka chciała zamknąć pomoc albo kartę (podłoga pulpitu, P14;
-// zgłoszenie 106, „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe.
+// potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini). Świata Esc nie zamyka: zamknięcie gubi jego
+// stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
+// Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
+// „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe (TYMCZASOWE.md).
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -819,7 +845,7 @@ addEventListener('keydown', (e) => {
   const naGorze = stol.naWierzchu();
   if (!naGorze) return;
   const wierzch = [...$('okna-startu').children].find((x) => x.dataset.klucz === naGorze);
-  if (wierzch && wierzch.dataset.przedPelnym) stol.pelny(naGorze); else stol.zamknij(naGorze);
+  if (wierzch && wierzch.dataset.przedPelnym) stol.pelny(naGorze);
 });
 
 // --- okno przeglądarki ---------------------------------------------------------------------------------------------------
@@ -828,6 +854,7 @@ function wymiar() {
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
+  const bylaGora = gora;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
   // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3);
   // na wąskim ekranie okna leżą na całym ekranie, a pasek ma tam wiele rzędów: kontener zostaje tam, gdzie był na szerokim,
@@ -838,6 +865,9 @@ function wymiar() {
   document.documentElement.style.setProperty('--pasek-wys', gora + 'px');
   plotno.width = Math.round(w * dpr); plotno.height = Math.round(h * dpr);
   if (zmiana && swiat) przelicz();
+  // pasek urósł albo zmalał po wczytaniu (np. dwa rzędy przy 1024 px), a widoku ręka jeszcze nie ruszała: widok kładzie się
+  // od nowa pod paskiem, zamiast zostawić górne kafelki pod nim (ślepa ręka 1 XII: ucięte tytuły pod drugim rzędem paska)
+  if (gora !== bylaGora && swiat && kam && !kamZReki && !animKam) { if (!zmiana) przelicz(); kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora); }
   popros();
 }
 addEventListener('resize', wymiar);
