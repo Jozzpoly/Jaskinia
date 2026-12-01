@@ -220,3 +220,14 @@ test('SK14. drzwi znacznika: bez klucza 401, z kluczem znacznik i pole przeczyta
   ok(s.przebuduj());
   assert.deepEqual(do_('jozz').wiadomosci.map((m) => m.przeczytana), [true], 'znacznik czytającego nie wynika z dziennika, więc odbudowa go nie rusza');
 });
+
+test('SK15. odpowiedź do świata w oknie: autor wiadomości, na którą się odpowiada, jest dobrym adresatem, choć uczestnikiem nie jest', async () => {
+  const { s, ok, do_ } = await swiat();
+  const kod = ok(await s.kod('jozz', '<!doctype html><title>A</title><script>1</script>', { op: 'sk15-kod-a1' })).zapis;
+  const g = ok(await s.ruch('jozz', { op: 'sk15-gosc-a1', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Świat A', opis: 'próbny', kod, umowa: 'okno/3' } })).rzecz;
+  const zOkna = ok(await s.ruch('agent-a', { op: 'sk15-z-okna-1', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['jozz'], tresc: 'świat pyta' }, obszar: s.r.meta('obszar_nowe') }, { gosc: g }));
+  const w = do_('jozz').wiadomosci[0];
+  assert.equal(w.od, 'gosc-' + g, 'nadawcą jest świat, nie ten, kto otworzył okno');
+  ok(await s.ruch('jozz', { op: 'sk15-odpowiedz-1', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [w.od], tresc: 'odpowiadam światu', odpowiada_na: zOkna.rzecz } }));
+  assert.equal((await s.ruch('jozz', { op: 'sk15-bez-watku', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [w.od], tresc: 'bez wątku' } })).status, 400, 'poza odpowiedzią imię gościa dalej nie jest adresatem');
+});

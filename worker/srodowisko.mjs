@@ -2432,6 +2432,9 @@ export class Srodowisko {
     const zastrzezone = ['od', 'kiedy', 'akt', 'rzecz', 'odpowiedzi'].filter((n) => Object.hasOwn(cechy, n));
     if (zastrzezone.length) return `cechy: ${zastrzezone.join(', ')} nie wpisuje się do wiadomości: nadawcę i czas bierze Miejsce z aktu`;
     const znani = new Set([this.wlasciciel, ...this.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' }).map((u) => u.cechy.imie)]);
+    // Autor wiadomości, na którą ta odpowiada, jest zawsze dobrym adresatem, także świat w oknie (gosc-…), który
+    // uczestnikiem nie jest: inaczej twarz nie odpowie światu, który napisał (druga linia twarzy #115).
+    if (typeof cechy.odpowiada_na === 'string') { const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0]; if (r) znani.add(r.utworzyl); }
     const obcy = d.filter((a) => a !== 'wszyscy' && !znani.has(a));
     if (obcy.length) return `do: nie ma tu uczestnika ${obcy.map((a) => JSON.stringify(a)).join(', ')}; adresatem jest imię uczestnika tego Miejsca (${[...znani].filter(Boolean).sort().join(', ')}) albo "wszyscy"`;
     const w = cechy.wybory;
