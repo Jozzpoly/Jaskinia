@@ -477,7 +477,9 @@ function rysujWejscie() {
   g.replaceChildren();
   if (drzwi.klucz && ja) { const imie = document.createElement('span'); imie.className = 'dlugi'; imie.textContent = ja + ' · '; g.append(imie, 'wyjdź'); g.title = 'Wszedłeś jako ' + ja; }
   else { g.append('Wejdź'); g.title = ''; }
-  if (drzwi.klucz && ja) { g.onclick = () => drzwi.wejdz('').then(() => komunikat('Wyszedłeś. Oglądasz jako zwiedzający.'), (b) => komunikat(b.message, true)); p.hidden = true; return; }
+  // „wyjdź” w Miejscu prywatnym: zwiedzający nie przeczyta tu nic, więc strona ładuje się od nowa i pokazuje kartę
+  // „To Miejsce jest prywatne”, zamiast zostawiać na ekranie to, co widział wpuszczony (i „jozz · wyjdź” w pasku).
+  if (drzwi.klucz && ja) { g.onclick = () => drzwi.wejdz('').then(() => komunikat('Wyszedłeś. Oglądasz jako zwiedzający.'), (b) => { if (/nie jest publiczne|potrzebny (jest )?klucz/.test(String(b && b.message))) { location.reload(); return; } komunikat(b.message, true); }); p.hidden = true; return; }
   g.onclick = () => { p.hidden = !p.hidden; if (!p.hidden) { const q = p.querySelector('input'); if (q) q.focus(); } };
   const akt = String(d.klucz_probny_wlasciciela) + '|' + String(d.klucz_probny);
   if (p.dataset.akt === akt) return;
