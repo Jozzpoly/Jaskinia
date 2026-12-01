@@ -743,6 +743,7 @@ new MutationObserver(() => {
 // „zamknij wszystkie” przy jednym i więcej. Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
 const widoczneOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno') && !o.hidden);
 let zamykanieCzeka = null;
+let przywroc = null; // { klucze, zegar }: światy zamknięte jednym kliknięciem, do przywrócenia przez 10 s
 function rysujGuzikiOkien() {
   const n = widoczneOkna().length;
   // przy otwartych światach pasek robi miejsce na ich guziki: imię przy „wyjdź” znika (stoi i tak w linii stanu), żeby
@@ -750,11 +751,15 @@ function rysujGuzikiOkien() {
   $('pasek').classList.toggle('z-oknami', n > 0);
   $('obok-siebie').hidden = n < 2 || !SZEROKI_OKNA.matches;
   const z = $('zamknij-wszystkie');
-  z.hidden = n < 1;
+  // nowy świat otwarty ręką kończy możliwość przywrócenia: „przywróć” dotyczy tylko tego, co zamknęło jedno kliknięcie
+  if (n > 0 && przywroc) { clearTimeout(przywroc.zegar); przywroc = null; }
+  z.hidden = n < 1 && !przywroc;
   if (n < 1 && zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
   z.classList.toggle('potwierdz', !!zamykanieCzeka);
-  z.querySelector('.dlugi').textContent = zamykanieCzeka ? 'na pewno? kliknij jeszcze raz' : 'zamknij wszystkie';
-  z.querySelector('.krotki').textContent = zamykanieCzeka ? 'na pewno?' : '× wszystkie';
+  z.classList.toggle('przywroc', !!przywroc);
+  z.querySelector('.dlugi').textContent = przywroc ? `przywróć zamknięte (${przywroc.klucze.length})` : zamykanieCzeka ? 'na pewno? kliknij jeszcze raz' : 'zamknij wszystkie';
+  z.querySelector('.krotki').textContent = przywroc ? `przywróć (${przywroc.klucze.length})` : zamykanieCzeka ? 'na pewno?' : '× wszystkie';
+  z.title = przywroc ? 'Otwiera z powrotem światy zamknięte przed chwilą, na tych samych miejscach; gry zaczną od nowa' : 'Zamknij wszystkie okna światów; drugi klik potwierdza';
 }
 // siatka w obszarze okien: kolumny jak pierwiastek z liczby okien, ostatni rząd rozciąga się na całą szerokość;
 // kolejność jak na ekranie (rzędami, w rzędzie od lewej), żeby ręka nie szukała okna po skoku
@@ -778,10 +783,31 @@ function obokSiebie() {
   for (const o of os) opiszPelny(o);
   requestAnimationFrame(oznaczWierzch);
 }
+// Zamknięcie wszystkiego da się odwrócić przez 10 s (ślepa ręka 1 XII: „po zamknięciu nie da się tego cofnąć … bez
+// komunikatu »zamknięto 3 światy«”): ten sam guzik mówi wtedy „przywróć zamknięte (3)” i otwiera je z powrotem tą
+// samą drogą co „Zagraj”, więc wracają na swoje miejsca (pamięć układu), z paskiem życia i całym paskiem okna. Stanu
+// gry to nie wraca: ramka ładuje świat od nowa, i komunikat to mówi.
 function zamknijWszystkie() {
+  if (przywroc) { przywrocZamkniete(); return; }
   if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 5000); rysujGuzikiOkien(); return; }
   clearTimeout(zamykanieCzeka); zamykanieCzeka = null;
-  for (const o of widoczneOkna()) stol.zamknij(o.dataset.klucz);
+  const okna = widoczneOkna();
+  const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
+  for (const o of okna) stol.zamknij(o.dataset.klucz);
+  if (klucze.length) {
+    przywroc = { klucze, zegar: setTimeout(() => { przywroc = null; rysujGuzikiOkien(); }, 10000) };
+    komunikat(`Zamknięte: ${lp(okna.length, 'świat', 'światy', 'światów')}. Przez 10 s guzik „przywróć” w pasku otwiera ${okna.length === 1 ? 'go' : 'je'} z powrotem na ${okna.length === 1 ? 'tym samym miejscu; gra zacznie' : 'tych samych miejscach; gry zaczną'} od nowa.`);
+  }
+  rysujGuzikiOkien();
+}
+function przywrocZamkniete() {
+  const { klucze, zegar } = przywroc;
+  clearTimeout(zegar);
+  przywroc = null;
+  let ile = 0;
+  for (const k of klucze) { const p = poId(k.slice(4)); if (p && p.zagraj) { otworzGre(p); ile++; } }
+  if (ile < klucze.length) komunikat(`Przywrócone: ${ile} z ${klucze.length}; reszty nie ma już na płótnie.`, true);
+  else komunikat(`Przywrócone: ${lp(ile, 'świat', 'światy', 'światów')}, na tych samych miejscach.`);
   rysujGuzikiOkien();
 }
 $('obok-siebie').addEventListener('click', obokSiebie);
