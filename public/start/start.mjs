@@ -850,7 +850,7 @@ addEventListener('message', (e) => {
   if (m.type === 'state') {
     const mowi = okno.querySelector('.pasek .mowi');
     if (!mowi) return;
-    const tekst = typeof m.text === 'string' ? m.text.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
     mowi.textContent = tekst;
     if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
     return;
