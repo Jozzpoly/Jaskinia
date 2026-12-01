@@ -174,3 +174,49 @@ test('SK11. koszt odpytania skrzynki nie rośnie ze spisem: te same trzy wiadomo
   assert.ok(mala > 0, 'pomiar coś liczy');
   assert.equal(duza, mala, `skrzynka przy 150 innych rzeczach czyta ${duza} wierszy, przy żadnej ${mala}`);
 });
+
+test('SK12. przeczytana stoi w Miejscu i tylko u czytającego: znacznik stawia adresat, cudze i niewidoczne identyfikatory przechodzą bez śladu', async () => {
+  const { s, ok, wyslij, do_ } = await swiat();
+  const a = ok(await wyslij('agent-a', { do: ['jozz', 'agent-b'], tresc: 'do dwóch' }));
+  const b = ok(await wyslij('agent-a', { do: ['agent-b'], tresc: 'tylko do b' }));
+  assert.deepEqual(do_('jozz').wiadomosci.map((w) => w.przeczytana), [false]);
+  assert.deepEqual(ok(s.przeczytaj('jozz', [a.rzecz, b.rzecz])), { ok: true, przeczytane: 1 }, 'cudza wiadomość nie dostaje znacznika i nic o niej nie słychać');
+  assert.deepEqual(do_('jozz').wiadomosci.map((w) => w.przeczytana), [true]);
+  assert.deepEqual(do_('agent-b').wiadomosci.map((w) => w.przeczytana), [false, false], 'znacznik jednego adresata nie jest znacznikiem drugiego');
+  assert.equal(ok(s.przeczytaj('jozz', [a.rzecz])).przeczytane, 0, 'drugi raz nic nie dokłada');
+  assert.equal(ok(s.przeczytaj('agent-a', [a.rzecz])).przeczytane, 0, 'nadawca nie czyta własnej');
+  assert.equal(s.przeczytaj('jozz', []).status, 400);
+  assert.equal(s.przeczytaj('jozz', ['nie-id']).status, 400);
+  assert.equal(s.przeczytaj('jozz', Array.from({ length: 201 }, () => a.rzecz)).status, 400);
+  assert.equal(s.przeczytaj(null, [a.rzecz]).status, 401);
+  // wiadomość tam, dokąd adresat nie ma wstępu, nie dostaje znacznika
+  const o = ok(await s.ruch('jozz', { op: 'sk12-obszar-1', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Tylko właściciel', ile_wolno: 'proponowac', widzi: 'wlasciciel' } }));
+  const z = ok(await wyslij('jozz', { do: ['agent-a'], tresc: 'z zamkniętego' }, { obszar: o.rzecz }));
+  assert.equal(ok(s.przeczytaj('agent-a', [z.rzecz])).przeczytane, 0);
+});
+
+test('SK13. najnowsze najpierw dla twarzy: ostatni to najnowszy akt, przed stronicuje w tył, a od ostatniego przychodzą tylko nowe', async () => {
+  const { ok, wyslij, do_ } = await swiat();
+  for (const t of ['jeden', 'dwa', 'trzy', 'cztery']) ok(await wyslij('agent-a', { do: ['jozz'], tresc: t }));
+  const s1 = do_('jozz', { najnowsze: true, ile: 2 });
+  assert.deepEqual([tresci(s1), s1.wiecej], [['cztery', 'trzy'], true]);
+  assert.equal(s1.ostatni, s1.wiadomosci[0].akt, 'ostatni to najnowszy akt');
+  const s2 = do_('jozz', { najnowsze: true, ile: 2, przed: s1.najstarszy });
+  assert.deepEqual([tresci(s2), s2.wiecej], [['dwa', 'jeden'], false]);
+  ok(await wyslij('agent-b', { do: ['jozz'], tresc: 'pięć' }));
+  assert.deepEqual(tresci(do_('jozz', { od: s1.ostatni })), ['pięć'], 'od ostatniego z listy najnowszych przychodzą tylko nowe');
+});
+
+test('SK14. drzwi znacznika: bez klucza 401, z kluczem znacznik i pole przeczytana w skrzynce; odbudowa spisu znaczników nie kasuje', async () => {
+  const { s, ok, wyslij, do_ } = await swiat();
+  const w = ok(await wyslij('agent-a', { do: ['jozz'], tresc: 'przeczytaj mnie' }));
+  const post = (naglowki, cialo) => obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/skrzynka/przeczytane', { method: 'POST', headers: { 'content-type': 'application/json', ...naglowki }, body: JSON.stringify(cialo) }));
+  assert.equal((await post({}, { rzeczy: [w.rzecz] })).status, 401);
+  const o = await post({ 'x-kto': 'jozz' }, { rzeczy: [w.rzecz] });
+  assert.equal(o.status, 200);
+  assert.deepEqual(await o.json(), { ok: true, przeczytane: 1 });
+  const g = await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/skrzynka?najnowsze=1', { headers: { 'x-kto': 'jozz' } }));
+  assert.deepEqual((await g.json()).wiadomosci.map((m) => [m.tresc, m.przeczytana]), [['przeczytaj mnie', true]]);
+  ok(s.przebuduj());
+  assert.deepEqual(do_('jozz').wiadomosci.map((m) => m.przeczytana), [true], 'znacznik czytającego nie wynika z dziennika, więc odbudowa go nie rusza');
+});

@@ -85,7 +85,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   if (request.method === 'GET') {
     if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
     // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
-    if (sciezka === '/api/srodowisko/skrzynka') return kto ? json(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50 })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
+    if (sciezka === '/api/srodowisko/skrzynka') return kto ? json(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: p.get('najnowsze') === '1', przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     if (sciezka.startsWith('/gosc/')) {
       const kod = w.kodGoscia(sciezka.slice(6));
       if (kod === null) return tekst('Nie ma takiego kodu gościa (kod wychodzi pod adresem dopiero wtedy, gdy wskazuje go rzecz rodzaju gosc).\n', 404);
@@ -191,6 +191,12 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const ile = Number(p.get('ile'));
       const w = await obejdz(Number.isInteger(ile) && ile >= 1 && ile <= 50 ? { ileRepoNaRaz: ile } : {});
       return json({ ...w, ...(w && w.ok === false ? { status: 502 } : {}) });
+    }
+    // Znacznik przeczytania wiadomości (skrzynka, krok 1b): ten sam na komputerze i na telefonie.
+    if (sciezka === '/api/srodowisko/skrzynka/przeczytane') {
+      let c = null;
+      try { c = JSON.parse((await cialoTekstem(request)) || 'null'); } catch { /* zostaje null */ }
+      return json(s.przeczytaj(kto, c && c.rzeczy));
     }
     if (sciezka === '/api/srodowisko/widzialem') {
       if (!kto) return json({ ok: false, status: 401, blad: 'zapisanie wizyty wymaga klucza; bez klucza wróć pod adres /co-tu-jest?od=<numer aktu>' });

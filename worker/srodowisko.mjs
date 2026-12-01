@@ -335,6 +335,9 @@ const SPIS_SCHEMAT = [
   // Skrzynka (1 XII 2026): kto ma dostać którą wiadomość. Klucz główny jest pytaniem: co do mnie od aktu N; więc
   // odpytywanie czyta tylko trafienia, a nie spis. Wiersze powstają tylko przy wiadomościach: inne zapisy nie płacą nic.
   `CREATE TABLE IF NOT EXISTS skrzynka (adresat TEXT NOT NULL, akt INTEGER NOT NULL, rzecz TEXT NOT NULL, PRIMARY KEY (adresat, akt, rzecz)) WITHOUT ROWID`,
+  // Przeczytane (krok 1b): stan czytającego, nie świata, jak odczyty w jądrze. Nie wynika z dziennika, więc odbudowa
+  // spisu go nie rusza; w wywozie Miejsca jeszcze go nie ma (po przeprowadzce wszystko byłoby nieprzeczytane).
+  `CREATE TABLE IF NOT EXISTS przeczytane (adresat TEXT NOT NULL, rzecz TEXT NOT NULL, kiedy INTEGER NOT NULL, PRIMARY KEY (adresat, rzecz)) WITHOUT ROWID`,
 ];
 
 export class Srodowisko {
@@ -2449,21 +2452,56 @@ export class Srodowisko {
     for (const a of adr) this.r.sql.exec(`INSERT OR IGNORE INTO skrzynka (adresat, akt, rzecz) VALUES (?, ?, ?)`, a, akt, id);
   }
 
-  skrzynka(kto, { od = 0, ile = 50 } = {}) {
+  // najnowsze: dla twarzy właściciela, najnowsze najpierw (przed=<akt> stronicuje w tył); bez niego od najstarszego po od,
+  // jak kursor linii. Przy każdej wiadomości: przeczytana (znacznik w Miejscu, ten sam na każdym urządzeniu).
+  skrzynka(kto, { od = 0, ile = 50, najnowsze = false, przed = null } = {}) {
     const n = Math.max(1, Math.min(200, Number.isInteger(ile) ? ile : 50));
     const start = Number.isInteger(od) && od > 0 ? od : 0;
-    const wiersze = this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt > ? ORDER BY akt LIMIT ?`, kto, start, n + 1);
+    const wiersze = najnowsze
+      ? (Number.isInteger(przed) && przed > 0
+        ? this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt < ? ORDER BY akt DESC LIMIT ?`, kto, przed, n + 1)
+        : this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') ORDER BY akt DESC LIMIT ?`, kto, n + 1))
+      : this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt > ? ORDER BY akt LIMIT ?`, kto, start, n + 1);
     const brane = wiersze.slice(0, n);
     const mapa = this.rzeczyWiele(brane.map((w) => w.rzecz), { dla: kto });
+    const czytane = new Set();
+    for (let i = 0; i < brane.length; i += 100) {
+      const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
+      for (const w of this.q(`SELECT rzecz FROM przeczytane WHERE adresat = ? AND rzecz IN (${czesc.map(() => '?').join(', ')})`, kto, ...czesc)) czytane.add(w.rzecz);
+    }
     const wiadomosci = [];
     for (const w of brane) {
       const rz = mapa.get(w.rzecz);
       if (!rz || rz.odlozone || rz.utworzyl === kto) continue;
       const odp = this.q(`SELECT COUNT(*) AS n FROM odniesienia WHERE cel = ? AND cecha = 'odpowiada_na'`, rz.id)[0];
       // pola z aktu na końcu: żadna cecha ich nie nadpisze, nawet gdy wiadomość weszła drogą, która nie sprawdza cech
-      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: odp ? odp.n : 0 });
+      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: odp ? odp.n : 0, przeczytana: czytane.has(rz.id) });
     }
-    return { ok: true, do: kto, od: start, wiadomosci, ostatni: brane.length ? brane[brane.length - 1].akt : start, wiecej: wiersze.length > n };
+    // ostatni: kursor do następnego pytania od; przy najnowszych to najnowszy akt w ogóle (dalej pytać od niego)
+    const ostatni = najnowsze ? (brane.length ? brane[0].akt : start) : (brane.length ? brane[brane.length - 1].akt : start);
+    return { ok: true, do: kto, od: start, wiadomosci, ostatni, wiecej: wiersze.length > n, ...(najnowsze && brane.length ? { najstarszy: brane[brane.length - 1].akt } : {}) };
+  }
+
+  // Znacznik przeczytania stawia sam czytający i tylko przy wiadomości do niego, którą widzi. Inne identyfikatory
+  // przechodzą bez śladu, żeby odpowiedź nie mówiła, czy cudza wiadomość istnieje. Oddaje tylko liczbę nowych znaczników.
+  przeczytaj(kto, rzeczy) {
+    if (!kto) return blad(401, 'znacznik przeczytania stawia tylko ten, kto wszedł kluczem');
+    if (!Array.isArray(rzeczy) || !rzeczy.length || rzeczy.length > 200 || rzeczy.some((x) => typeof x !== 'string' || !ID.test(x)))
+      return blad(400, 'rzeczy: lista od 1 do 200 identyfikatorów wiadomości (26 znaków)');
+    const lista = [...new Set(rzeczy)];
+    const doMnie = new Set(this.q(`SELECT rzecz FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND rzecz IN (${lista.map(() => '?').join(', ')})`, kto, ...lista).map((w) => w.rzecz));
+    const widzi = this.rzeczyWiele([...doMnie], { dla: kto });
+    let nowe = 0;
+    const teraz = this.r.teraz();
+    for (const id of doMnie) {
+      const rz = widzi.get(id);
+      if (!rz || rz.utworzyl === kto) continue;
+      const przed = this.q(`SELECT 1 AS j FROM przeczytane WHERE adresat = ? AND rzecz = ?`, kto, id).length;
+      if (przed) continue;
+      this.r.sql.exec(`INSERT INTO przeczytane (adresat, rzecz, kiedy) VALUES (?, ?, ?)`, kto, id, teraz);
+      nowe++;
+    }
+    return { ok: true, przeczytane: nowe };
   }
 
   // --- co czeka na właściciela ------------------------------------------------------------------------------------

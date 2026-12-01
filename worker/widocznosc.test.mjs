@@ -298,6 +298,7 @@ test('W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, 
     zasiej: 'ruch srodowiska (zasiew), nie czytanie dla kogos',
     gestDla: 'wlasne akty pytajacego (kto = on): identyfikatory rzeczy, ktore sam ruszyl, i numery aktow; bez tresci',
     gestyDla: 'j.w.: wlasne gesty pytajacego, tylko znak, liczba rzeczy i czas',
+    przeczytaj: 'zapis znacznikow przeczytania o samym czytajacym, tylko przy wiadomosciach do niego, ktore widzi; oddaje tylko liczbe',
   };
   // Pierwsza wersja tego straznika pytala tylko o SUROWY SQL w ciele metody - i dlatego przepuscila dwie metody,
   // ktore czytaja baze PRZEZ inna metode: `ksztalty` (lista rodzajow: ksztalt z zamknietego obszaru wychodzil
