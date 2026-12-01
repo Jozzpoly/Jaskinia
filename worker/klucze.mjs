@@ -22,7 +22,7 @@ export const IMIONA_ZASTRZEZONE = ['srodowisko', 'obserwator'];
 export const PRZEDROSTEK_GOSCIA = 'gosc-';
 
 export function wczytajKlucze(env = {}) {
-  if (!env.KLUCZE) return { ok: false, status: 503, blad: 'Miejsce zamknięte: właściciel nie ustawił kluczy (ustawienie KLUCZE w Cloudflare); przygotuje je strona /pierwsze-wejscie/ pod tym adresem' };
+  if (!env.KLUCZE) return { ok: false, status: 503, blad: 'Miejsce zamknięte: właściciel nie ma jeszcze hasła; zrobi je strona /pierwsze-wejscie/ pod tym adresem, a odcisk wpisuje agent (ustawienie KLUCZE)' };
   let mapa;
   try { mapa = typeof env.KLUCZE === 'string' ? JSON.parse(env.KLUCZE) : env.KLUCZE; } catch { mapa = null; }
   if (!mapa || typeof mapa !== 'object') return { ok: false, status: 500, blad: 'ustawienie KLUCZE nie jest poprawnym JSON {imię: skrót}' };
