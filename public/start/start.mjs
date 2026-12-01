@@ -699,6 +699,14 @@ function oznaczWierzch() {
 }
 stol.naZmiane((z) => { opiszPelny(z.okno); requestAnimationFrame(oznaczWierzch); });
 $('okna-startu').addEventListener('pointerdown', () => requestAnimationFrame(oznaczWierzch), true);
+// Klik w ramkę świata podnosi okno w module okien (z-index przy utracie fokusu przez stronę), ale pointerdown z ramki do
+// strony nie dochodzi: wyróżnienie idzie więc też za zmianą stylu okien, raz na klatkę (druga linia Neona na 108, R1)
+let wierzchWKolejce = false;
+new MutationObserver(() => {
+  if (wierzchWKolejce) return;
+  wierzchWKolejce = true;
+  requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); });
+}).observe($('okna-startu'), { attributes: true, attributeFilter: ['style'], subtree: true, childList: true });
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
