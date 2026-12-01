@@ -199,7 +199,16 @@ export class Drzwi {
   }
   async start() {
     await this.wszystko();
+    this._ruszylo = true;
     this.polacz();
+    setTimeout(() => this._puls(), this._czeka);
+  }
+  // Gdy start() nie przeszedł, bo Miejsce nic nie mówi zwiedzającemu (pod jego adresem bez hasła), kanał na żywo i puls
+  // ruszają dopiero po wejściu hasłem. Raz: drugi puls dublowałby pytania.
+  polaczJesliTrzeba() {
+    if (this._ruszylo) return;
+    this._ruszylo = true;
+    if (!this._g) { this._proba = 0; this.polacz(); }
     setTimeout(() => this._puls(), this._czeka);
   }
 }
