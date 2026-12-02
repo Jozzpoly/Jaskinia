@@ -35,9 +35,16 @@ export function naglowek(w, ile = 70) {
 export function ruchOdpowiedzi(w, tresc) {
   const t = String(tresc || '').trim();
   if (!t || !w || typeof w.rzecz !== 'string' || typeof w.od !== 'string') return null;
-  const temat = typeof w.temat === 'string' && w.temat.trim() ? 'Odp.: ' + w.temat.trim().replace(/^Odp\.:\s*/, '') : null;
+  // temat z granicą: Miejsce przyjmuje najwyżej 200 000 znaków, a „Odp.: ” przed tematem tuż pod granicą robiło z guzika
+  // odpowiedź, która nie przechodziła (niezależny atak na #115, uwaga 6)
+  const temat = typeof w.temat === 'string' && w.temat.trim() ? ('Odp.: ' + w.temat.trim().replace(/^Odp\.:\s*/, '')).slice(0, DL_TEMATU) : null;
   return { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [w.od], tresc: t, odpowiada_na: w.rzecz, ...(temat ? { temat } : {}) } };
 }
+
+export const DL_TEMATU = 300;
+// Wybór, jak go widać: bez znaków sterujących i niewidocznych (zerowej szerokości, zmiany kierunku pisma). Guzik z samych
+// takich znaków wysyłał „pustą” odpowiedź, a odwrócony tekst mówił co innego, niż wysyłał (atak na #115, uwaga 6).
+export const widocznyWybor = (x) => String(typeof x === 'string' ? x : '').replace(/[\p{Cf}\p{Cc}]/gu, '').replace(/\s+/g, ' ').trim();
 
 // Ruch nowej wiadomości od właściciela: do jednego adresata albo do wszystkich.
 export function ruchNowej(adresat, tresc) {
@@ -70,13 +77,21 @@ const czytajMape = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getIte
 const czytajListe = (pamiec, klucz) => { try { const v = JSON.parse(pamiec.getItem(klucz) || '[]'); return Array.isArray(v) ? v.filter((x) => x && typeof x.rzecz === 'string' && typeof x.tresc === 'string') : []; } catch { return []; } };
 const zapisz = (pamiec, klucz, wartosc) => { try { pamiec.setItem(klucz, JSON.stringify(wartosc)); } catch { /* bez pamięci przeglądarki liczba nowych wróci po przeładowaniu */ } };
 
+// Treść do pokazania: najwyżej DL_TRESCI znaków, reszta jednym zdaniem (atak na #115, uwaga 4: 8 wiadomości po 192 KB
+// dawało panel na 2,3 mln px i ponad pół sekundy na każde przerysowanie).
+export const DL_TRESCI = 4000;
+export const POKAZANYCH = 200;
+export const doPokazania = (t, ile = DL_TRESCI) => { const s = String(t || ''); return s.length > ile ? s.slice(0, ile).trimEnd() + ` … (dalej ${s.length - ile} znaków, ucięte tutaj)` : s; };
+
 export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pamiec = globalThis.localStorage }) {
   let lista = [], ostatni = 0, jest = false, czeka = null, biegnie = false, znowu = false, czyjaLista = null, odcisk = '';
-  let najstarszy = null, starsze = false;
+  let najstarszy = null, starsze = false, pelnyKiedy = 0;
   const PIERWSZA = 50;
   let nowePrzyOtwarciu = new Set();
   // to, co ręka zaczęła w panelu, przeżywa przerysowanie (nowa wiadomość przychodzi w trakcie pisania odpowiedzi)
   const szkice = new Map(), rozwiniete = new Set();
+  // adresat „Napisz” też: przerysowanie wracało do „do wszystkich” w trakcie pisania do jednego agenta (atak na #115, uwaga 1)
+  let adresat = 'wszyscy';
   const przeczytane = czytajZbior(pamiec, PAMIEC_PRZECZYTANYCH);
   const wybory = czytajMape(pamiec, PAMIEC_WYBOROW);
   let wyslane = czytajListe(pamiec, PAMIEC_WYSLANYCH);
@@ -116,6 +131,7 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
       if (ja !== czyjaLista) { lista = []; ostatni = 0; czyjaLista = ja; calosc = true; jest = false; }
       let zebrane = [], od = ostatni;
       if (calosc || !jest) {
+        pelnyKiedy = Date.now();
         // najnowsze najpierw, jedna strona; ostatni to najnowszy akt, od którego pytamy potem o to, co doszło
         const d = await drzwi.czytaj('/api/srodowisko/skrzynka?najnowsze=1&ile=' + PIERWSZA);
         zebrane = d.wiadomosci || [];
@@ -128,6 +144,14 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
           zebrane = zebrane.concat(d.wiadomosci || []);
           od = Number.isInteger(d.ostatni) ? d.ostatni : od;
           wiecej = !!d.wiecej;
+        }
+        // Odczyt od ostatniego aktu nie widzi znacznika przeczytania postawionego na innym urządzeniu przy wiadomościach, które
+        // ta karta już ma. Najwyżej co 30 s przy zmianie dochodzi więc pierwsza strona i scal() odświeża ich pola; starsze,
+        // wczytane ręką, zostają (atak na #115, uwaga 3; powrót do karty robi pełny odczyt od razu).
+        if (Date.now() - pelnyKiedy > 30000) {
+          pelnyKiedy = Date.now();
+          const d = await drzwi.czytaj('/api/srodowisko/skrzynka?najnowsze=1&ile=' + PIERWSZA);
+          zebrane = zebrane.concat(d.wiadomosci || []);
         }
       }
       const znane = new Set(lista.map((w) => w.rzecz));
@@ -194,6 +218,13 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
   function rysuj() {
     const ja = drzwi.imie || '';
     const fokus = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.szkic : null;
+    // przewinięty panel zostaje przy tej samej wiadomości: nowa przychodzi na górę listy, a pod palcem ma zostać to, co było
+    // (atak na #115, uwaga 2: przerysowanie wracało na sam początek)
+    let kotwica = null;
+    if (panel.scrollTop > 0) {
+      const gora = panel.getBoundingClientRect().top;
+      for (const a of panel.querySelectorAll('article[data-rzecz]')) { const r = a.getBoundingClientRect(); if (r.bottom > gora) { kotwica = { rzecz: a.dataset.rzecz, dy: r.top - gora, przewin: panel.scrollTop }; break; } }
+    }
     panel.textContent = '';
     const nowych = lista.filter((w) => nowePrzyOtwarciu.has(w.rzecz)).length;
     // liczby stoją w jednej linii z tytułem: zdanie pod nim nie zmienia długości, więc lista nie skacze pod ręką
@@ -201,7 +232,11 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
     panel.append(el('h2', {}, 'Skrzynka', lista.length ? el('span', { klasa: 'licznik', tekst: ` · ${lista.length}` + (nowych ? `, nowe: ${nowych}` : '') }) : null),
       el('p', { klasa: 'ciche', tekst: lista.length ? 'Wiadomości do Ciebie od agentów. Odpowiedź idzie do autora, w jego wątku.' : 'Nic do Ciebie. Agent pisze tu wiadomość z Twoim imieniem albo do wszystkich, zamiast prosić Cię o przekazanie jej dalej.' }));
     // nowa wiadomość od właściciela: do wszystkich albo do kogoś, kto już tu pisał
-    const doKogo = el('select', { 'aria-label': 'Do kogo' }, adresaci(lista, ja).map((a) => el('option', { value: a, tekst: a === 'wszyscy' ? 'do wszystkich' : 'do: ' + a })));
+    const kogo = adresaci(lista, ja);
+    if (!kogo.includes(adresat)) adresat = 'wszyscy';
+    const doKogo = el('select', { 'aria-label': 'Do kogo' }, kogo.map((a) => el('option', { value: a, tekst: a === 'wszyscy' ? 'do wszystkich' : 'do: ' + a })));
+    doKogo.value = adresat;
+    doKogo.addEventListener('change', () => { adresat = doKogo.value; });
     const nowaTresc = poleZeSzkicem('nowa', { rows: '2', placeholder: 'Napisz', 'aria-label': 'Treść nowej wiadomości' });
     panel.append(rozwiniecie('nowa', 'napisz', 'Napisz', doKogo, nowaTresc,
       el('button', { tekst: 'Wyślij', klik: async (e) => {
@@ -209,16 +244,16 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
         if (await wyslij(ruchNowej(doKogo.value, nowaTresc.value), 'Wysłane ' + (doKogo.value === 'wszyscy' ? 'do wszystkich.' : 'do: ' + doKogo.value + '.'))) { nowaTresc.value = ''; szkice.delete('nowa'); rysuj(); }
         b.disabled = false;
       } })));
-    for (const w of lista) {
+    for (const w of lista.slice(0, POKAZANYCH)) {
       const moja = wybory.get(w.rzecz) || null;
       const wybrany = moja ? moja.tresc : null;
       const pole = poleZeSzkicem(w.rzecz, { rows: '2', placeholder: 'Twoja odpowiedź', 'aria-label': 'Odpowiedź do ' + w.od });
       // załatwiona (odpowiedziałeś stąd): bez kreski pilnej, wybory zamknięte, a Twoja odpowiedź stoi słowami
-      panel.append(el('article', { klasa: 'wiadomosc' + (nowePrzyOtwarciu.has(w.rzecz) ? ' nowa' : '') + (w.pilnosc === 'budzi' && !moja ? ' budzi' : '') + (moja ? ' zalatwiona' : '') },
+      panel.append(el('article', { 'data-rzecz': w.rzecz, klasa: 'wiadomosc' + (nowePrzyOtwarciu.has(w.rzecz) ? ' nowa' : '') + (w.pilnosc === 'budzi' && !moja ? ' budzi' : '') + (moja ? ' zalatwiona' : '') },
         el('p', { klasa: 'kto' }, el('b', { tekst: w.od }), ' · ' + kiedy(w.kiedy) + (Array.isArray(w.do) && w.do.includes('wszyscy') ? ' · do wszystkich' : '') + (w.pilnosc === 'budzi' ? ' · pilne' : '') + (w.odpowiedzi ? ' · odpowiedzi: ' + w.odpowiedzi : '')),
         el('h3', { tekst: naglowek(w) }),
-        w.temat ? el('p', { klasa: 'tresc', tekst: w.tresc }) : (String(w.tresc || '').length > 70 ? el('p', { klasa: 'tresc', tekst: w.tresc }) : null),
-        Array.isArray(w.wybory) && w.wybory.length ? el('div', { klasa: 'ruchy wybory' }, w.wybory.map((x) => el('button', { klasa: wybrany === x ? 'wybrany' : null, 'aria-pressed': wybrany === x ? 'true' : 'false', disabled: moja ? true : null, tekst: x, title: wybrany === x ? 'Tak odpowiedziałeś' : moja ? 'Już odpowiedziałeś' : 'Odpowiedz jednym dotknięciem: „' + x + '”', klik: async (e) => {
+        w.temat ? el('p', { klasa: 'tresc', tekst: doPokazania(w.tresc) }) : (String(w.tresc || '').length > 70 ? el('p', { klasa: 'tresc', tekst: doPokazania(w.tresc) }) : null),
+        Array.isArray(w.wybory) && w.wybory.some((x) => widocznyWybor(x)) ? el('div', { klasa: 'ruchy wybory' }, w.wybory.map(widocznyWybor).filter(Boolean).map((x) => el('button', { klasa: wybrany === x ? 'wybrany' : null, 'aria-pressed': wybrany === x ? 'true' : 'false', disabled: moja ? true : null, tekst: x, title: wybrany === x ? 'Tak odpowiedziałeś' : moja ? 'Już odpowiedziałeś' : 'Odpowiedz jednym dotknięciem: „' + x + '”', klik: async (e) => {
           const b = e.currentTarget; b.disabled = true;
           if (await wyslij(ruchOdpowiedzi(w, x), 'Odpowiedź poszła do ' + w.od + ': „' + x + '”.', w)) rysuj(); else b.disabled = false;
         } }))) : null,
@@ -230,12 +265,18 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
             b.disabled = false;
           } }))));
     }
-    if (starsze) panel.append(el('button', { klasa: 'starsze', tekst: 'starsze wiadomości', klik: wczytajStarsze }));
+    if (lista.length > POKAZANYCH) panel.append(el('p', { klasa: 'ciche', tekst: `Pokazane najnowsze ${POKAZANYCH} z ${lista.length}.` }));
+    else if (starsze) panel.append(el('button', { klasa: 'starsze', tekst: 'starsze wiadomości', klik: wczytajStarsze }));
     // to, co wyszło z tej przeglądarki: widać, że poszło, do kogo i kiedy (czy przeczytał, Miejsce dziś nadawcy nie mówi)
     if (wyslane.length) panel.append(rozwiniecie('wyslane', 'wyslane', `Wysłane stąd (${wyslane.length})`,
       el('ul', {}, wyslane.slice(0, 20).map((x) => el('li', {}, el('span', { klasa: 'kto', tekst: (Array.isArray(x.do) && x.do.includes('wszyscy') ? 'do wszystkich' : 'do: ' + (x.do || []).join(', ')) + ' · ' + kiedy(x.kiedy) + (x.temat ? ' · odpowiedź na „' + x.temat + '”' : '') }), el('p', { klasa: 'tresc', tekst: x.tresc }))))));
     // ręka pisała w polu, które właśnie narysowało się od nowa: kursor wraca na koniec jej tekstu
-    if (fokus) { const p = panel.querySelector('textarea[data-szkic="' + CSS.escape(fokus) + '"]'); if (p) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } }
+    if (fokus) { const p = panel.querySelector('textarea[data-szkic="' + CSS.escape(fokus) + '"]'); if (p) { p.focus({ preventScroll: true }); p.setSelectionRange(p.value.length, p.value.length); } }
+    if (kotwica) {
+      const a = panel.querySelector('article[data-rzecz="' + CSS.escape(kotwica.rzecz) + '"]');
+      if (a) panel.scrollTop += (a.getBoundingClientRect().top - panel.getBoundingClientRect().top) - kotwica.dy;
+      else panel.scrollTop = kotwica.przewin;
+    }
   }
 
   function otworz() {
@@ -252,6 +293,10 @@ export function zamontujSkrzynke({ drzwi, el, kiedy, komunikat, guzik, panel, pa
   }
   function zamknij() { panel.hidden = true; guzik.setAttribute('aria-expanded', 'false'); nowePrzyOtwarciu = new Set(); }
   guzik.addEventListener('click', () => (panel.hidden ? otworz() : zamknij()));
+  // Po powrocie do karty jeden pełny odczyt pierwszej strony: przeczytane na innym urządzeniu (pole przeczytana) i liczba
+  // w tytule karty zgadzają się wtedy z Miejscem; odczyty od ostatniego aktu nie widzą zmiany znacznika na starszych
+  // (atak na #115, uwaga 3).
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && jest && drzwi.klucz) odswiez(true); });
   rysujGuzik();
   return { odswiez, zaplanuj, zamknij, otwarty: () => !panel.hidden };
 }

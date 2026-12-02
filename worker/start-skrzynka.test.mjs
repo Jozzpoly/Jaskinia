@@ -77,3 +77,16 @@ test('K8. wysłane stąd: najnowsze najpierw, bez powtórzeń, najwyżej 50; moj
   assert.deepEqual(mojaOdpowiedz({ tresc: 'ok', kiedy: '2026-12-01T23:00:00.000Z' }), { tresc: 'ok', kiedy: '2026-12-01T23:00:00.000Z' });
   assert.equal(mojaOdpowiedz(42), null);
 });
+
+test('K9. po ataku na #115: temat odpowiedzi z granicą, wybory bez znaków niewidocznych, treść ucięta do pokazania', async () => {
+  const { ruchOdpowiedzi: ro, widocznyWybor, doPokazania, DL_TEMATU, DL_TRESCI } = await import('../public/start/skrzynka.mjs');
+  const r = ro(w(9, { temat: 'x'.repeat(199_999) }), 'tak');
+  assert.ok(r.cechy.temat.length <= DL_TEMATU && r.cechy.temat.startsWith('Odp.: '));
+  assert.equal(widocznyWybor('‮tak'), 'tak');
+  assert.equal(widocznyWybor('nie​'), 'nie');
+  assert.equal(widocznyWybor('​​​'), '');
+  assert.equal(widocznyWybor(42), '');
+  const dluga = doPokazania('a'.repeat(DL_TRESCI + 10));
+  assert.ok(dluga.startsWith('a'.repeat(DL_TRESCI)) && /dalej 10 znaków/.test(dluga));
+  assert.equal(doPokazania('krótka'), 'krótka');
+});
