@@ -16,6 +16,8 @@ import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
+import { nazwyZPytania, sciezkaUstawien, etykietaPokretla, pokazWartosc, grupuj, skadWartosci, ruchWartosci, wartoscZPola, odpowiedzJa, kubelek,
+  ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY, ODMOWA_CZYTANIA, ODMOWA_RUCHU, ODMOWA_SIEDLISKA } from './suwaki.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -55,6 +57,8 @@ let kolejnosc = [], strefy = [];      // kolejność rysowania i miejsca do dotk
 let wybrany = null, ciagnie = null, celZamiany = null, nad = null;
 let zaplanowana = false, ostatniaKlatka = 0;
 const drzwi = new Drzwi({ naZmiane: poZmianie, naStan: rysujPasek });
+// świat w oknie Startu (suwaki, krok 1; niżej przy przygotujSuwaki): sekcja okna -> { gosc, nazwa, czyta, dla, chce, … }
+const swiatyOkien = new WeakMap();
 
 // --- kolory z motywu (zmienne CSS), przeliczane przy zmianie jasny/ciemny --------------------------------------------
 let K = {};
@@ -160,6 +164,7 @@ function poZmianie() {
   rysujPasek(); rysujKarte(); rysujListe(); popros();
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
+  powiedzSwiatom();
 }
 function przelicz() {
   if (!swiat) return;
@@ -937,7 +942,11 @@ function sluchajSwiata(s) {
     m.zdarzenie = null;
     pas.replaceChildren();
     pas.hidden = true;
-    try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 1 }, '*'); } catch { /* okno mogło zniknąć */ }
+    const sw = swiatyOkien.get(s);
+    if (sw) { sw.czyta.clear(); sw.dla = null; sw.chce = []; sw.guzik.hidden = true; sw.panel.hidden = true; sw.panel.replaceChildren(); sw.guzik.setAttribute('aria-pressed', 'false'); sw.guzik.classList.remove('wcisniety'); }
+    // Pokolenie 2 umowy okna, tylko czytanie (okno/2 bez okno/3): świat może zapytać o swoje pokrętła i o siebie, a pisać
+    // nie może (suwaki, krok 1, 2 XII 2026). Do 2 XII Start mówił v: 1 i świat o nic nie pytał.
+    try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2'] }, '*'); } catch { /* okno mogło zniknąć */ }
   });
 }
 // Pas rysuje się najwyżej cztery razy na sekundę i w miejscu: elementy nazw zostają, zmienia się tekst w węźle tekstu
@@ -984,10 +993,11 @@ function rysujMowePod(m) {
 addEventListener('message', (e) => {
   const m = e.data;
   if (!m || typeof m !== 'object' || m.jaskinia !== 1 || !e.source) return;
-  if (m.type !== 'state' && m.type !== 'signals' && m.type !== 'event' && m.type !== 'flag') return;
+  if (!['state', 'signals', 'event', 'flag', 'hello', 'read', 'move', 'save_state', 'emit_event'].includes(m.type)) return;
   // tylko ramka własnego okna: nie strona Startu sama do siebie, nie cudza ramka, nie ramka w ramce świata
   const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
   if (!okno) return;
+  if (m.type === 'hello' || m.type === 'read' || m.type === 'move' || m.type === 'save_state' || m.type === 'emit_event') { rozmowaZeSwiatem(okno, e.source, m); return; }
   if (m.type === 'state') {
     const mowi = okno.querySelector('.pasek .mowi');
     if (!mowi) return;
@@ -1005,6 +1015,163 @@ addEventListener('message', (e) => {
       : dopiszZdarzenie(mowa.zdarzenia, m.text, m.level);
   if (zmiana && !mowa.rysuj) mowa.rysuj = setTimeout(() => { mowa.rysuj = 0; rysujMowePod(mowa); }, 250);
 });
+// --- suwaki świata na Starcie (krok 1, 2 XII 2026) -----------------------------------------------------------------------
+// Jego słowa z 21 XI o karcie JV: „jest zagraj, nie ma ani suwaków ani ab”. Strona gospodarza ma suwaki świata od 21 XI;
+// Start bierze z nich najmniej (rachunki w ./suwaki.mjs): odpowiada światu na odczyt jego pokręteł i jego samego, a gdy
+// świat o pokrętła zapytał, w pasku okna staje guzik „suwaki” z panelem tych pokręteł. Zapis idzie dla tego jednego
+// świata (wartosc/1 w zasięgu jego rzeczy gościa), tym samym ruchem co na stronie gospodarza. Presetów, historii i A/B
+// tu nie ma. Inaczej niż strona gospodarza: Start pisze tylko w zasięgu rzeczy gościa tego okna (świat, który czyta dla
+// innej rzeczy, dostaje panel do oglądania), nie pisze w imieniu świata (move: odmowa) i liczy pytania świata (kubełek).
+function przygotujSuwaki(s, gosc, nazwa) {
+  let sw = swiatyOkien.get(s);
+  if (!sw) {
+    const pasek = s.querySelector('.pasek'), tresc = s.querySelector('.tresc');
+    if (!pasek || !tresc) return;
+    const guzik = el('button', { type: 'button', 'data-start': 'suwaki', hidden: true, 'aria-pressed': 'false', title: 'Pokrętła, które ten świat czyta z Jaskini: strojenie tylko dla niego', tekst: 'suwaki' });
+    pasek.insertBefore(guzik, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
+    const panel = el('aside', { klasa: 'suwaki-start', hidden: true, 'aria-label': 'Suwaki świata' });
+    tresc.append(panel);
+    sw = { gosc: null, nazwa: '', czyta: new Set(), dla: null, chce: [], kubelek: [], guzik, panel, nr: 0, trzyma: false, zalegle: false };
+    guzik.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      guzik.setAttribute('aria-pressed', String(!panel.hidden));
+      guzik.classList.toggle('wcisniety', !panel.hidden);
+      if (!panel.hidden) rysujSuwakiStartu(sw);
+    });
+    panel.addEventListener('pointerdown', () => { sw.trzyma = true; });
+    swiatyOkien.set(s, sw);
+  }
+  sw.gosc = gosc || null;
+  sw.nazwa = nazwa || '';
+}
+// Czytanie w imieniu świata, jak strona gospodarza (czytajOknem): z rzeczą gościa nagłówek X-Gosc, czyli słabsze z dwóch
+// par oczu (świata i tego, kto okno otworzył); okno bez rzeczy gościa czyta bez klucza, jak zwiedzający.
+async function czytajDlaSwiata(sw, sciezka) {
+  const o = await fetch(sciezka, { headers: sw.gosc ? drzwi.naglowki({ 'x-gosc': sw.gosc.id }) : { accept: 'application/json' }, cache: 'no-store' });
+  const d = await o.json().catch(() => null);
+  if (!o.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || 'odpowiedź ' + o.status);
+  return d;
+}
+async function rozmowaZeSwiatem(okno, zrodlo, m) {
+  const sw = swiatyOkien.get(okno);
+  if (!sw) return;
+  const odp = (w) => { try { zrodlo.postMessage({ jaskinia: 1, ...w }, '*'); } catch { /* ramka mogła zniknąć */ } };
+  if (m.type === 'hello') { sw.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : []; return; }
+  if (m.type === 'move') { odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_RUCHU }); return; }
+  // zdarzenie bez id nie czeka na odpowiedź (jak na stronie gospodarza), więc odpowiadamy tylko temu, kto czeka
+  if (m.type === 'save_state' || m.type === 'emit_event') { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_SIEDLISKA }); return; }
+  const k = kubelek(sw.kubelek, Date.now());
+  sw.kubelek = k.stan;
+  if (!k.wolno) { odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań naraz: najwyżej 20 na 2 sekundy' }); return; }
+  try {
+    let dane;
+    if (m.what === 'ja') dane = odpowiedzJa(drzwi.opis ? drzwi.opis.czytasz_jako : null, sw.gosc);
+    else if (m.what === 'ustawienia') {
+      const nazwy = nazwyZPytania(m);
+      const d = await czytajDlaSwiata(sw, sciezkaUstawien(nazwy, m.dla));
+      dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
+      for (const n of nazwy) if (sw.czyta.size < CZYTANYCH_NAJWYZEJ) sw.czyta.add(n);
+      // pierwsze „dla” ustawia panel, a „dla” rzeczy gościa tego okna wygrywa i zostaje: inaczej świat, który zapyta jeszcze
+      // o ustawienia innej rzeczy, odbierał ręce zapis we własnym zasięgu (uwaga 3 Neona pod #123)
+      if (typeof m.dla === 'string' && RZECZ_ID.test(m.dla) && (!sw.dla || (sw.gosc && m.dla === sw.gosc.id))) sw.dla = m.dla;
+      if (sw.czyta.size) sw.guzik.hidden = false;
+    } else throw new Error(ODMOWA_CZYTANIA);
+    odp({ type: 'result', id: m.id, ok: true, data: dane });
+  } catch (blad) { odp({ type: 'result', id: m.id, ok: false, error: String((blad && blad.message) || blad).slice(0, 300) }); }
+}
+// Miejsce się zmieniło: świat, który chce wiedzieć o rzeczach (hello z wants), słyszy „changed” i sam czyta, czego
+// potrzebuje (strona gospodarza: powiedzGosciom); otwarte panele suwaków czytają od nowa, chyba że ręka w nich pisze.
+function powiedzSwiatom() {
+  for (const o of $('okna-startu').children) {
+    const sw = swiatyOkien.get(o);
+    if (!sw) continue;
+    const f = o.querySelector('iframe');
+    if ((sw.chce.includes('rzeczy') || sw.chce.includes('ustawienia')) && f && f.contentWindow) {
+      try { f.contentWindow.postMessage({ jaskinia: 1, type: 'changed', akt: drzwi.akt }, '*'); } catch { /* okno mogło zniknąć */ }
+    }
+    if (!sw.panel.hidden) rysujSuwakiStartu(sw, { tlo: true });
+  }
+}
+const piszeWPanelu = (sw) => { const a = document.activeElement; return !!a && sw.panel.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName) && a.type !== 'range'; };
+addEventListener('pointerup', () => {
+  for (const o of $('okna-startu').children) {
+    const sw = swiatyOkien.get(o);
+    if (sw && sw.trzyma) { sw.trzyma = false; if (sw.zalegle) { sw.zalegle = false; rysujSuwakiStartu(sw); } }
+  }
+});
+function poleSuwaka(d, w0, wolno, ustaw) {
+  const nieczynne = wolno ? null : true;
+  if (d.typ === 'tak-nie') {
+    const p = el('input', { type: 'checkbox', checked: w0 === true ? true : null, disabled: nieczynne, 'aria-label': d.nazwa });
+    p.addEventListener('change', () => ustaw(p.checked));
+    return p;
+  }
+  if (d.typ === 'wybor') {
+    const p = el('select', { disabled: nieczynne, 'aria-label': d.nazwa }, (d.wartosci || []).map((w) => el('option', { value: w, selected: w === w0 ? true : null, tekst: w })));
+    p.addEventListener('change', () => { const w = wartoscZPola(d, p.value); if (w !== undefined) ustaw(w); });
+    return p;
+  }
+  const z = d.zakres || {};
+  const liczba = el('input', { type: 'number', value: String(w0), step: z.krok ? String(z.krok) : 'any', disabled: nieczynne, 'aria-label': d.nazwa });
+  liczba.addEventListener('change', () => { const w = wartoscZPola(d, liczba.value); if (w !== undefined) ustaw(w); });
+  if (!(Number.isFinite(z.od) && Number.isFinite(z.do))) return liczba;
+  const suwak = el('input', { type: 'range', min: String(z.od), max: String(z.do), step: z.krok ? String(z.krok) : 'any', value: String(w0), disabled: nieczynne, 'aria-label': d.nazwa + ' (suwak)' });
+  suwak.addEventListener('input', () => { liczba.value = suwak.value; });
+  suwak.addEventListener('change', () => { const w = wartoscZPola(d, suwak.value); if (w !== undefined) ustaw(w); });
+  return el('span', { klasa: 'ust-para' }, suwak, liczba, d.jednostka ? el('span', { klasa: 'bok', tekst: d.jednostka }) : null);
+}
+async function rysujSuwakiStartu(sw, { tlo = false } = {}) {
+  const nazwy = [...sw.czyta];
+  if (!nazwy.length || sw.panel.hidden) return;
+  if (sw.trzyma || (tlo && piszeWPanelu(sw))) { sw.zalegle = true; return; }
+  const nr = ++sw.nr;
+  // Start pisze tylko dla rzeczy gościa tego okna: świat, który czyta dla innej rzeczy, dostaje panel do oglądania
+  const zasieg = sw.gosc && sw.dla === sw.gosc.id ? sw.dla : null;
+  let u;
+  try { u = await drzwi.czytaj('/api/srodowisko/ustawienia?deklaracje=tak&nazwy=' + [...nazwy, ZESTAWY].join(',') + (sw.dla ? '&dla=' + sw.dla : '')); }
+  catch (blad) { if (nr === sw.nr) sw.panel.replaceChildren(el('p', { klasa: 'bok', tekst: 'Nie udało się przeczytać pokręteł: ' + blad.message })); return; }
+  if (nr !== sw.nr || sw.panel.hidden) return;
+  if (sw.trzyma || (tlo && piszeWPanelu(sw))) { sw.zalegle = true; return; }
+  const wolno = !!drzwi.klucz && !!zasieg;
+  const zs = (u.wartosci || {})[ZESTAWY];
+  const presetId = zs && zs.skad === 'wartosc' && zs.zasieg === zasieg && Array.isArray(zs.wartosc) && zs.wartosc.length ? zs.wartosc[zs.wartosc.length - 1] : null;
+  const preset = presetId ? drzwi.rzeczy.get(presetId) : null;
+  const wiersz = (d) => {
+    const x = (u.wartosci || {})[d.nazwa] || { wartosc: d.domyslna, skad: 'domyslna' };
+    const e = etykietaPokretla(d);
+    const swoja = !!zasieg && x.skad === 'wartosc' && x.zasieg === zasieg;
+    const ustaw = async (w) => {
+      const r = ruchWartosci(d.nazwa, zasieg, w);
+      if (!r) return;
+      const o = await drzwi.ruch(r);
+      if (!o.ok) { komunikat(o.blad, true); rysujSuwakiStartu(sw); return; }
+      komunikat(o.dane.skutek === 'propozycja' ? 'Zmiana poszła jako propozycja (' + (o.dane.powod || 'czeka na właściciela') + ').' : 'Ustawione dla „' + sw.nazwa + '”: ' + e.nazwa + '.');
+      rysujSuwakiStartu(sw); // podpis „skąd” od razu mówi „ustawione dla tego świata”, nie dopiero po wyjściu z pola
+    };
+    const pole = ZMIENIALNE.includes(d.typ) ? poleSuwaka(d, x.wartosc, wolno, ustaw) : el('span', { klasa: 'bok', tekst: pokazWartosc(x.wartosc, d.jednostka) });
+    const wroc = swoja && wolno && x.rzecz ? el('button', { type: 'button', tekst: 'wróć do domyślnego', title: 'Odłóż wartość ustawioną dla tego świata: wraca wspólna albo domyślna', klik: async () => {
+      const o = await drzwi.ruch({ co: 'odloz', rzecz: x.rzecz, wersja: 'dowolna', powod: 'powrót do wartości odziedziczonej' });
+      komunikat(o.ok ? 'Wróciło dla „' + sw.nazwa + '”: ' + e.nazwa + '.' : o.blad, !o.ok);
+      rysujSuwakiStartu(sw);
+    } }) : null;
+    return el('li', { title: d.nazwa + (d.opis ? '\n' + d.opis : '') },
+      el('span', { klasa: 'nazwa', tekst: e.nazwa }),
+      el('span', { klasa: 'skad' + (swoja ? ' swoja' : ''), tekst: skadWartosci(x, zasieg, d) }),
+      pole, wroc);
+  };
+  const grupy = grupuj(u.deklaracje, sw.czyta);
+  const wstep = !zasieg ? (sw.dla ? 'Ten świat czyta pokrętła dla innej rzeczy niż on sam; Start ich nie zmienia (strona gospodarza: /srodowisko/).' : 'Ten świat czyta pokrętła dla całego Miejsca: stroi się je w panelu ustawień strony gospodarza, tu tylko widać.')
+    : !drzwi.klucz ? 'Żeby stroić, wejdź (guzik „Wejdź” u góry).'
+      : 'Strojenie tylko dla tego świata, zapis przy puszczeniu suwaka; świat sam czyta nowe wartości.'
+        + (preset ? ' Włączony preset „' + ((preset.cechy && preset.cechy.nazwa) || 'bez nazwy') + '”: to, co ustawisz tutaj, jest ważniejsze niż preset, a sam preset zmienia się na stronie gospodarza.' : '');
+  const fokus = sw.panel.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  sw.panel.replaceChildren(...[
+    el('p', { klasa: 'bok', tekst: wstep }),
+    ...[...grupy].map(([g, lista]) => el('details', { open: true }, el('summary', {}, g + ' ', el('span', { klasa: 'ile', tekst: String(lista.length) })), el('ul', {}, lista.map(wiersz)))),
+    grupy.size ? null : el('p', { klasa: 'bok', tekst: 'Świat czyta pokrętła, których Miejsce nie zna: ' + nazwy.join(', ') + '.' }),
+  ].filter(Boolean));
+  if (fokus) { const x = [...sw.panel.querySelectorAll('[aria-label]')].find((q) => q.getAttribute('aria-label') === fokus); if (x) x.focus(); }
+}
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
@@ -1042,6 +1209,7 @@ function otworzGre(p) {
     const b = el('button', { type: 'button', 'data-start': 'plotno', hidden: SZEROKI_OKNA.matches, title: 'Schowaj okna światów i zobacz płótno; światy zostają wczytane, wracają guzikiem „okna” u góry', tekst: 'płótno', klik: plotnoPodOknami });
     pasek.insertBefore(b, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
   }
+  if (s) przygotujSuwaki(s, mowiacy, p.tytul);
   requestAnimationFrame(oznaczWierzch);
   wybierz(null);
   drzwi.przy(p.id);
@@ -1164,12 +1332,25 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 // guzikiem („okna (N)”) albo pojedynczo przez Zagraj. Schowane okno nie jest też na wierzchu, więc Esc nie rusza jego
 // pełnego ekranu.
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
+// Panel suwaków świata to warstwa jak panele paska: Esc zdejmuje go przed oknem (uwaga 3 Neona pod #123), najpierw w oknie
+// na wierzchu. Świat zostaje.
+function zamknijSuwakiNaWierzchu() {
+  const otwarte = [...$('okna-startu').querySelectorAll('.suwaki-start')].filter((x) => !x.hidden);
+  if (!otwarte.length) return false;
+  const naGorze = stol.naWierzchu();
+  const panel = otwarte.find((x) => { const o = x.closest('.okno'); return !!o && o.dataset.klucz === naGorze; }) || otwarte[0];
+  panel.hidden = true;
+  const o = panel.closest('.okno'), g = o && o.querySelector('[data-start="suwaki"]');
+  if (g) { g.setAttribute('aria-pressed', 'false'); g.classList.remove('wcisniety'); }
+  return true;
+}
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
   if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
+  if (zamknijSuwakiNaWierzchu()) return;
   if (wybrany) { wybierz(null); return; }
   const naGorze = stol.naWierzchu();
   if (!naGorze) return;
