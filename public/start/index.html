@@ -11,6 +11,8 @@
 </head>
 <body>
 <canvas id="plotno"></canvas>
+<!-- Legenda życia: co znaczy zieleń kafelków (stara Jaskinia miała ją pod mapą działek). Stopnie i barwy rysuje start.mjs. -->
+<div id="legenda" class="legenda" role="note" aria-label="Co znaczy kolor projektu: kiedy ostatnio żył"></div>
 <header class="pasek" id="pasek">
   <a class="znak" href="/?zostan" title="Strona gospodarza: lista rzeczy, propozycje, obszary, stan budowy">Jaskinia</a>
   <span class="proba" title="To jest szkielet: pokazuje kierunek, a nie gotowy Start">Start · szkielet</span>
@@ -44,6 +46,7 @@
     <li><b>Stan ciekły:</b> upuść projekt na inny, żeby zamieniły się miejscami. Ciekły liczy się z położeń stałego.</li>
     <li><b>Dotknięcie projektu:</b> karta z tym, czym jest, skąd się tu wziął, wejściem do grania i miejscem na słowo.</li>
     <li><b>Dwuklik:</b> otwiera grę, jeśli projekt ma wejście.</li>
+    <li><b>Kolor:</b> im bardziej zielony projekt i pas przy jego lewej krawędzi, tym niedawniej żył (ostatni push albo data życia z karty). Skala stoi w lewym dolnym rogu.</li>
     <li>Żeby układać, trzeba wejść (guzik Wejdź). Kto nie jest właścicielem, układa jako propozycję albo sam, zależnie od ustawienia obszaru.</li>
   </ul>
   <p class="ciche">Czego szkielet jeszcze nie umie: rzeczy nie odpychają się przy przesuwaniu, nie ma grup, zaznaczania wielu rzeczy, nazwanych ułożeń ani narzędzi w przestrzeni. Położenia są rzeczami w Miejscu (rodzaj miejsce), więc agent czyta je tekstem pod adresem <a href="/rzeczy?rodzaj=miejsce/1">/rzeczy?rodzaj=miejsce/1</a>.</p>

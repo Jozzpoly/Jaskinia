@@ -204,6 +204,16 @@ export function krotkieImie(nazwa) {
 }
 
 // Jak żywa jest rzecz: 1 dla dzisiejszej, 0 dla starszej niż pół roku (skala logarytmiczna, jak na stronie gospodarza).
+// Stopnie legendy życia (1 XII 2026): ile dni temu projekt ostatnio żył i jak to nazwać. Barwę każdego stopnia liczy
+// twarz tą samą funkcją co kafelek (zywosc niżej), więc legenda nie może się rozjechać z płótnem. Stara Jaskinia miała
+// taką skalę pod mapą działek („Ostatni commit: dobę temu, 3 dni, tydzień, 2 tygodnie, miesiąc, dawniej”).
+export const LEGENDA_ZYCIA = [
+  { dni: 0, dlugi: 'dziś', krotki: 'dziś' },
+  { dni: 7, dlugi: 'tydzień temu', krotki: 'tydz.' },
+  { dni: 30, dlugi: 'miesiąc temu', krotki: 'mies.' },
+  { dni: 90, dlugi: '3 miesiące temu', krotki: '3 mies.' },
+  { dni: 180, dlugi: 'pół roku i dawniej', krotki: 'pół roku' },
+];
 export function zywosc(iso, teraz = Date.now()) {
   const dni = (teraz - Date.parse(iso)) / DZIEN;
   if (!Number.isFinite(dni)) return null;
@@ -239,9 +249,11 @@ export const naEkran = (kam, okno, p) => ({ x: (p.x - kam.x) * kam.k + okno.w / 
 export const naSwiat = (kam, okno, x, y) => ({ x: (x - okno.w / 2) / kam.k + kam.x, y: (y - okno.h / 2) / kam.k + kam.y });
 // Kamera, która pokazuje cały prostokąt z marginesem (w pikselach ekranu). `gora` to pas u góry okna zajęty przez
 // obsługę: prostokąt mieści się pod nim.
-export function kameraNa(prostokat, okno, margines = 24, gora = 0) {
-  const k = Math.max(0.01, Math.min((okno.w - 2 * margines) / Math.max(1, prostokat.w), (okno.h - gora - 2 * margines) / Math.max(1, prostokat.h)));
-  return { x: prostokat.x + prostokat.w / 2, y: prostokat.y + prostokat.h / 2 - gora / 2 / k, k };
+// gora i dol: pasy okna, pod którymi kamera nie kładzie prostokąta (pasek u góry, legenda u dołu); prostokąt staje
+// pośrodku tego, co zostaje między nimi.
+export function kameraNa(prostokat, okno, margines = 24, gora = 0, dol = 0) {
+  const k = Math.max(0.01, Math.min((okno.w - 2 * margines) / Math.max(1, prostokat.w), (okno.h - gora - dol - 2 * margines) / Math.max(1, prostokat.h)));
+  return { x: prostokat.x + prostokat.w / 2, y: prostokat.y + prostokat.h / 2 - (gora - dol) / 2 / k, k };
 }
 // Przybliżenie w miejscu kursora: punkt świata pod kursorem zostaje pod kursorem.
 export function przybliz(kam, okno, x, y, mnoznik, { min = 0.03, max = 12 } = {}) {
