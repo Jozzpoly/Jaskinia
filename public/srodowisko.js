@@ -18,7 +18,13 @@
   // Klucz uczestnika zostaje w pamięci tej przeglądarki, pod adresem Miejsca. Goście w ramkach go nie widzą:
   // kod z Miejsca nie ma własnego adresu, a obce strony mają inny.
   const KLUCZ = 'jaskinia:srodowisko:klucz';
+  // Klucz jedzie w nagłówku, a nagłówek przyjmuje tylko znaki Latin-1: wklejone „hasło: …” z polską literą
+  // wywraca KAŻDE zapytanie tej strony, zanim cokolwiek wyjdzie do Miejsca. Klucze Miejsca to drukowalne ASCII
+  // (base64url z pierwszego wejścia i klucze próbne), więc inny zapis nie jest kluczem: nie zapisujemy go, a stary,
+  // zatruty zapis zapominamy przy starcie. To samo robi Start pod tym adresem (#120, L5b z drugiej linii Neona).
+  const kluczPoprawny = (k) => typeof k === 'string' && /^[\x21-\x7e]{1,256}$/.test(k);
   let klucz = localStorage.getItem(KLUCZ) || '';
+  if (klucz && !kluczPoprawny(klucz)) { klucz = ''; localStorage.removeItem(KLUCZ); }
   const naglowki = (dod = {}) => ({ accept: 'application/json', ...(klucz ? { authorization: 'Bearer ' + klucz } : {}), ...dod });
   const czytaj = async (sciezka) => {
     let o = await fetch(sciezka, { headers: naglowki(), cache: 'no-store' });
@@ -1237,7 +1243,10 @@
 
   // --- wejście: kim jestem na tej stronie -----------------------------------------------------------------------
   function wejdz(nowy) {
-    klucz = String(nowy || '').trim();
+    const k = String(nowy || '').trim();
+    // Zły zapis nie wchodzi do pamięci przeglądarki: dotychczasowe wejście zostaje, panel zostaje otwarty z polem.
+    if (k && !kluczPoprawny(k)) { komunikat('Nie udało się wejść: to nie jest klucz do tego Miejsca. Sprawdź, czy wkleiłeś cały, bez spacji.', true); return Promise.resolve(); }
+    klucz = k;
     if (klucz) localStorage.setItem(KLUCZ, klucz); else localStorage.removeItem(KLUCZ);
     $('wejscie-panel').hidden = true;
     zlyKlucz = null;
