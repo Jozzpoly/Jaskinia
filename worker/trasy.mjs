@@ -2,8 +2,6 @@
 // Osobny plik, bo moduł główny Workera nie może eksportować niczego poza domyślnym obiektem: workerd traktuje
 // nazwane eksporty jako punkty wejścia i nie startuje przy stałej typu string (sprawdzone wrangler dev, 10 XI 2026).
 
-export const WERSJA_SZKIELETU = 'szkielet-1';
-
 export function json(body, status = 200, dodatkowe = null) {
   return new Response(JSON.stringify(body, null, 2), {
     status,
@@ -16,10 +14,15 @@ export function json(body, status = 200, dodatkowe = null) {
   });
 }
 
+// Do 1 XII 2026 zdrowie mówiło na sztywno „pusty podgląd” i „szkielet-1” pod każdym adresem, także pod adresem
+// właściciela z żywym Miejscem: opis, który mówi co innego, niż stoi (analiza rozmów linii GPT, 1 XII). Teraz oba pola
+// wynikają z tego, co adres naprawdę ma.
 export function zdrowie(request, env = {}) {
+  const w = env.WERSJA_KODU;
   return {
-    jaskinia: 'pusty podgląd',
-    wersja: WERSJA_SZKIELETU,
+    jaskinia: env.PODGLAD === 'tak' ? 'podgląd gałęzi' : 'adres właściciela',
+    // wersja Workera pod tym adresem (wiązanie version_metadata): identyfikator i chwila wgrania; bez wiązania null
+    wersja: w && typeof w.id === 'string' ? { id: w.id, tag: w.tag || null, wgrana: w.timestamp || null } : null,
     // Cloudflare Access dokleja ten nagłówek po zalogowaniu. Szkielet go jeszcze nie weryfikuje.
     access: request.headers.has('cf-access-jwt-assertion'),
     zmienneAccess: Boolean(env.POLICY_AUD && env.TEAM_DOMAIN),
