@@ -722,7 +722,7 @@ function rysujGuzikiOkien() {
   $('obok-siebie').hidden = n < 2 || !SZEROKI_OKNA.matches;
   const z = $('zamknij-wszystkie');
   // nowy świat otwarty ręką kończy możliwość przywrócenia: „przywróć” dotyczy tylko tego, co zamknęło jedno kliknięcie
-  if (n > 0 && przywroc) { clearTimeout(przywroc.zegar); przywroc = null; }
+  if (n > 0 && przywroc) { clearTimeout(przywroc.zegar); przywroc = null; zdejmijObietnice(); }
   z.hidden = n < 1 && !przywroc;
   if (n < 1 && zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
   z.classList.toggle('potwierdz', !!zamykanieCzeka);
@@ -757,6 +757,9 @@ function obokSiebie() {
 // komunikatu »zamknięto 3 światy«”): ten sam guzik mówi wtedy „przywróć zamknięte (3)” i otwiera je z powrotem tą
 // samą drogą co „Zagraj”, więc wracają na swoje miejsca (pamięć układu), z paskiem życia i całym paskiem okna. Stanu
 // gry to nie wraca: ramka ładuje świat od nowa, i komunikat to mówi.
+// Komunikat „Zamknięte: … przez 10 s guzik „przywróć”…” obiecuje guzik; gdy guzika już nie ma (minęło 10 s albo ręka
+// otworzyła nowy świat), obietnica znika razem z nim (atak na #118: zdanie zostawało, choć przywrócić już się nie dało).
+function zdejmijObietnice() { const k = $('komunikat'); if (!k.hidden && k.textContent.startsWith('Zamknięte:')) komunikat(''); }
 function zamknijWszystkie() {
   if (przywroc) { przywrocZamkniete(); return; }
   // pytanie „na pewno?” czeka 10 s, nie 5: ślepa ręka 2 XII na wolnej maszynie (ciężka gra w oknie) nie zdążała z drugim
@@ -767,7 +770,7 @@ function zamknijWszystkie() {
   const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
   for (const o of okna) stol.zamknij(o.dataset.klucz);
   if (klucze.length) {
-    przywroc = { klucze, zegar: setTimeout(() => { przywroc = null; rysujGuzikiOkien(); }, 10000) };
+    przywroc = { klucze, zegar: setTimeout(() => { przywroc = null; zdejmijObietnice(); rysujGuzikiOkien(); }, 10000) };
     komunikat(`Zamknięte: ${lp(okna.length, 'świat', 'światy', 'światów')}. Przez 10 s guzik „przywróć” w pasku otwiera ${okna.length === 1 ? 'go' : 'je'} z powrotem na ${okna.length === 1 ? 'tym samym miejscu; gra zacznie' : 'tych samych miejscach; gry zaczną'} od nowa.`);
   }
   rysujGuzikiOkien();
