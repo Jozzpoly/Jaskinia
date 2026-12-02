@@ -55,6 +55,8 @@ Rozpoznawanie sekwencji ma działać jako osobna warstwa:
 - pozwala człowiekowi wybrać wzorzec, połączyć/rozłączyć grupy i zmienić kolejność;
 - nie usuwa, nie przemianowuje i nie scala plików źródłowych.
 
+Jeżeli przeglądarka nie ujawnia katalogu źródłowego (np. dla pojedynczych plików bez ścieżki względnej), analizator oznacza taki katalog jako nieznany. Podobieństwo nazw nie jest dowodem wspólnego pochodzenia; taka propozycja wymaga ręcznego potwierdzenia.
+
 Kolejność ręczna jest osobnym stanem sesji. Zmiana kolejności nie modyfikuje oryginalnych nazw ani plików.
 
 ## Wspólny model klatek i czasu
@@ -175,7 +177,7 @@ Nie „ładny ekran”, lecz:
 
 - Cel i granica lokalnego przetwarzania: wynikają z rozmowy z właścicielem.
 - Powstał czysty moduł `sequence-names.mjs`: propozycje wzorców numeracji, kolejność liczbowa, grupowanie po katalogu i rozszerzeniu, luki, duplikaty, niespójne zera wiodące oraz konkurencyjne interpretacje.
-- Testy modułu: 9/9 przechodziły lokalnie w Node 22 na kontrolowanych przypadkach. Nie jest to jeszcze wynik CI ani dowód poprawności na rzeczywistych plikach.
+- Testy modułu: 10/10 przechodzi lokalnie w Node 22 na kontrolowanych przypadkach, w tym konflikt numeracji i nieznany katalog. Nie jest to jeszcze wynik CI ani dowód poprawności na rzeczywistych plikach.
 - Biblioteki GIF i wideo: kandydaci, nie decyzje.
 - Rzeczywiste rendery użytkownika: nie zostały jeszcze użyte; test zaczyna się od kontrolowanego zestawu syntetycznego.
 - Eksport, dekodowanie obrazów, pamięć, kodeki i ruch sieciowy: jeszcze niesprawdzone.
