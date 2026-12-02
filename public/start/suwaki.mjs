@@ -18,9 +18,11 @@ export const ZMIENIALNE = ['liczba', 'czas', 'tak-nie', 'wybor'];
 // Nazwy z pytania świata: tylko poprawne, bez powtórzeń, najwyżej NAZW_W_PYTANIU.
 export function nazwyZPytania(m) {
   if (!m || !Array.isArray(m.nazwy)) return [];
-  const out = [];
-  for (const n of m.nazwy) if (typeof n === 'string' && NAZWA_POKRETLA.test(n) && !out.includes(n)) { out.push(n); if (out.length >= NAZW_W_PYTANIU) break; }
-  return out;
+  // Najpierw granica długości, potem przegląd, a powtórki przez Set: 20 pytań na 2 s po 400 000 powtórzonych nazw
+  // trzymało stronę Startu 15 s, bo includes() szło po całej liście przy każdej nazwie (niezależny atak na #123, F1).
+  const out = new Set();
+  for (const n of m.nazwy.slice(0, NAZW_W_PYTANIU * 5)) if (typeof n === 'string' && n.length <= 250 && NAZWA_POKRETLA.test(n)) { out.add(n); if (out.size >= NAZW_W_PYTANIU) break; }
+  return [...out];
 }
 
 // Ścieżka odczytu dla świata: jego pokrętła w zasięgu, o który pyta (dla: rzecz), jak strona gospodarza.

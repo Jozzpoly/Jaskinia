@@ -54,3 +54,13 @@ test('SU6. ja: gość z rzeczy okna, pisze zawsze false; kubełek: 20 pytań na 
   assert.equal(wolne, 20);
   assert.equal(kubelek(stan, 1000 + 2100).wolno, true, 'po 2 s znowu wolno');
 });
+
+test('SU7. ogromne pytanie świata o pokrętła: granica przed przeglądem, bez trzymania strony (atak na #123, F1)', async () => {
+  const { nazwyZPytania } = await import('../public/start/suwaki.mjs');
+  const nazwy = Array.from({ length: 199 }, (_, i) => 'jv.p' + i).concat(Array(400_000).fill('abc.def'));
+  const t0 = performance.now();
+  const wynik = nazwyZPytania({ nazwy });
+  assert.ok(performance.now() - t0 < 50, 'trwało ' + Math.round(performance.now() - t0) + ' ms');
+  assert.equal(new Set(wynik).size, wynik.length, 'bez powtórek');
+  assert.ok(wynik.length <= 200 && wynik[0] === 'jv.p0');
+});
