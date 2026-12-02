@@ -6,8 +6,9 @@ const KLUCZ = 'jaskinia:srodowisko:klucz';
 const CICHO = 'jaskinia:srodowisko:cicho';
 
 // Rodzaje rzeczy, którymi Start rysuje i z których liczy pasek: projekty i ich rodziny, gałęzie, położenia, widoki,
-// zapisane układy, słowa, to, co czeka na rękę, i ustawienia. Nowy rodzaj, którego Start ma używać, trzeba dopisać tutaj.
-export const WYCINEK = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw'].join(',');
+// zapisane układy, słowa, to, co czeka na rękę, ustawienia i goście (świat pod stroną projektu, który mówi z Jaskinią:
+// swiat.mjs, swiatPodAdresem). Nowy rodzaj, którego Start ma używać, trzeba dopisać tutaj.
+export const WYCINEK = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw', 'gosc'].join(',');
 
 export class Drzwi {
   constructor({ naZmiane = () => {}, naStan = () => {} } = {}) {
