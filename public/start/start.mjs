@@ -14,7 +14,7 @@ import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
-  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, KARTA, SKALA } from './swiat.mjs';
+  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, KARTA, SKALA } from './swiat.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -504,6 +504,7 @@ function rysujKarte() {
   const m = swiat.miejsca.get(p.id);
   const rodzina = p.rodzina && swiat.rodziny.get(p.rodzina);
   const slowa = [...drzwi.rzeczy.values()].filter((r) => r.rodzaj.startsWith('slowo/') && Array.isArray(r.cechy.dotyczy) && r.cechy.dotyczy.includes(p.id)).sort((a, b) => String(b.utworzono).localeCompare(String(a.utworzono)));
+  const mowiacy = p.zagraj && !p.wKarcie ? swiatPodAdresem(p.zagraj, drzwi.rzeczy.values()) : null;
   k.textContent = '';
   k.dataset.id = p.id;
   k.hidden = false;
@@ -518,7 +519,9 @@ function rysujKarte() {
     // "tu, bo": każde miejsce wie, skąd się wzięło
     el('p', { klasa: 'bo', tekst: m && m.kto ? `Leży tu, bo położył ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (wielkość z ręki: ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją kładziesz.' : 'Leży w siatce domyślnej: nikt jej jeszcze nie położył.') }),
     el('div', { klasa: 'ruchy' },
-      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', klik: () => otworzGre(p) })) : null,
+      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', title: mowiacy ? 'Otwiera w oknie świat „' + (mowiacy.tytul || p.tytul) + '”, który mówi z Jaskinią: co się u niego dzieje, stoi w pasku okna. Sama strona projektu: guzik „strona”.' : null, klik: () => otworzGre(p) })) : null,
+      // sama strona projektu zostaje osiągalna, gdy „Zagraj” otwiera świat pod nią: to adres, który znał dotąd
+      mowiacy ? el('a', { klasa: 'guzik', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'strona', title: 'Sama strona projektu, w nowej karcie, bez Jaskini: ' + p.zagraj }) : null,
       el('button', { tekst: 'większa', title: 'Powiększ tę rzecz (w stanie ciekłym: ważniejsza)', klik: () => zmienSkale(p.id, 1.25) }),
       el('button', { tekst: 'mniejsza', title: 'Pomniejsz tę rzecz', klik: () => zmienSkale(p.id, 0.8) }),
       m && m.id ? el('button', { tekst: 'oddaj siatce', title: 'Zdejmij miejsce z ręki: rzecz wraca do siatki domyślnej', klik: () => oddajSiatce(p.id) }) : null,
@@ -727,7 +730,7 @@ function rysujGuzikiOkien() {
   z.querySelector('.krotki').textContent = zamykanieCzeka ? 'na pewno?' : '× wszystkie';
 }
 // siatka w obszarze okien: kolumny jak pierwiastek z liczby okien, ostatni rząd rozciąga się na całą szerokość;
-// kolejność jak na ekranie (od lewej, potem z góry), żeby ręka nie szukała okna po skoku
+// kolejność jak na ekranie (rzędami, w rzędzie od lewej), żeby ręka nie szukała okna po skoku
 function obokSiebie() {
   const os = widoczneOkna();
   if (os.length < 2 || !SZEROKI_OKNA.matches) return;
@@ -758,16 +761,51 @@ $('obok-siebie').addEventListener('click', obokSiebie);
 $('zamknij-wszystkie').addEventListener('click', zamknijWszystkie);
 SZEROKI_OKNA.addEventListener('change', rysujGuzikiOkien);
 rysujGuzikiOkien();
+// Mowa świata w pasku okna (1 XII 2026). Świat, który zna umowę okna (worker/opis.mjs, UMOWA OKNA), mówi, co się u niego
+// dzieje (state), a Start pisze to cicho obok tytułu, tak jak strona gospodarza pod oknem; np. JV: „Plac · 42 km/h · Moc 1
+// · Hamulec 1”. Świat, który nic nie mówi, nie ma tu nic: pasek niczego nie udaje. Start jest gospodarzem pokolenia 1:
+// tylko słucha (hi z v: 1), więc świat nie prosi go o rzeczy ani ustawienia, których Start nie podaje. Słuchamy wyłącznie
+// ramek własnych okien (każdej; świat bez umowy po prostu nic nie mówi), a tekst idzie przez textContent, nigdy jako HTML.
+function sluchajSwiata(s) {
+  if (s.querySelector('.pasek .mowi')) return;
+  const tytul = s.querySelector('.pasek .tytul');
+  const ramka = s.querySelector('iframe');
+  if (!tytul || !ramka) return;
+  const mowi = el('span', { klasa: 'mowi', 'aria-live': 'off' });
+  tytul.after(mowi);
+  ramka.addEventListener('load', () => {
+    // nowa strona w ramce (także przekierowanie): poprzednie zdanie nie jest już jej
+    mowi.textContent = '';
+    mowi.removeAttribute('title');
+    try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 1 }, '*'); } catch { /* okno mogło zniknąć */ }
+  });
+}
+addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || typeof m !== 'object' || m.jaskinia !== 1 || m.type !== 'state' || !e.source) return;
+  const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
+  const mowi = okno && okno.querySelector('.pasek .mowi');
+  if (!mowi) return;
+  const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+  mowi.textContent = tekst;
+  if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
+});
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
+  // świat, który mówi z Jaskinią, leżący pod stroną projektu (swiat.mjs): otwiera się zamiast samej strony, jak na
+  // stronie gospodarza; zaufanie liczy się wtedy z rzeczy świata, bo to ona podaje adres
+  const mowiacy = swiatPodAdresem(p.zagraj, drzwi.rzeczy.values());
+  const adres = mowiacy ? mowiacy.cechy.adres : p.zagraj;
+  const autor = mowiacy || p;
   const zaufani = [drzwi.opis.wlasciciel, 'obserwator'];
-  let swoj = zaufani.includes(p.utworzyl) && zaufani.includes(p.zmienil);
+  let swoj = zaufani.includes(autor.utworzyl) && zaufani.includes(autor.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
-  try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
+  try { if (new URL(adres).origin === location.origin) swoj = false; } catch { swoj = false; }
   // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
   // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
-  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  if (s) sluchajSwiata(s);
   // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
   const z = zywosc(p.zycie, Date.now());
   if (s) s.style.setProperty('--zycie', z === null ? '0%' : Math.round(z * 100) + '%');
