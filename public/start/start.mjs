@@ -782,14 +782,15 @@ function zamknijWszystkie() {
 // Esc okien nie przywraca (patrz obsługa Esc niżej).
 function plotnoPodOknami() {
   const schowane = wszystkieOkna().filter((o) => o.hidden);
+  // pytanie „na pewno?” dotyczy okien widocznych w chwili pytania: każda zmiana tego, co widać, je zdejmuje (atak na #121:
+  // uzbrojone przy jednym widocznym, po „okna (2)” drugi klik zamykał trzy)
+  if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
   if (schowane.length) {
     // od najniższego do najwyższego: każde pokazanie kładzie okno na wierzch, więc okno, które było na wierzchu, wraca na
     // wierzch (warstwa trzyma kolejność w z-index także okien schowanych)
     schowane.sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
     for (const o of schowane) stol.pokaz(o.dataset.klucz);
   } else {
-    // pytanie „na pewno?” przy „zamknij wszystkie” traci przedmiot, gdy okna znikają z oczu
-    if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
     for (const o of wszystkieOkna()) stol.schowaj(o.dataset.klucz);
   }
   rysujGuzikiOkien();
