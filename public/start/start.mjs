@@ -766,7 +766,9 @@ function zamknijWszystkie() {
   // kliknięciem, zanim pytanie zgasło; przypadkowemu zamknięciu i tak broni pytanie, a potem „przywróć”
   if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 10000); rysujGuzikiOkien(); return; }
   clearTimeout(zamykanieCzeka); zamykanieCzeka = null;
-  const okna = widoczneOkna();
+  // od spodu do wierzchu: „przywróć” otwiera w tej kolejności, więc na wierzch wraca ten świat, który tam leżał, a nie
+  // ostatnio otwarty (druga linia Opusa Code na #118, Z5; tak samo układa „płótno” w #121)
+  const okna = widoczneOkna().sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
   const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
   for (const o of okna) stol.zamknij(o.dataset.klucz);
   if (klucze.length) {
