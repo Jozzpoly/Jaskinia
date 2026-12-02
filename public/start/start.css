@@ -1,11 +1,11 @@
 /* Start: szkielet (17 XI 2026). Próba. Obsługa jest mała i ściśnięta, przestrzeń należy do rzeczy. */
 :root {
   --tlo: #f4f1ea; --plyta: #fbf9f4; --tekst: #24211c; --ciche: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4;
-  --zywe: #2f8a4a; --stare: #a39a8b; --znak: #b3441e;
+  --zywe: #2f8a4a; --stare: #a39a8b; --znak: #b3441e; --dawne: #bcd2e6;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --tlo: #15130e; --plyta: #1e1b14; --tekst: #ece6da; --ciche: #a69d8f; --akcent: #e0a35e; --linia: #37322a; --zywe: #58c47a; --stare: #5d564b; --znak: #f08a5d; color-scheme: dark; }
+  :root { --tlo: #15130e; --plyta: #1e1b14; --tekst: #ece6da; --ciche: #a69d8f; --akcent: #e0a35e; --linia: #37322a; --zywe: #58c47a; --stare: #5d564b; --znak: #f08a5d; --dawne: #24507a; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }

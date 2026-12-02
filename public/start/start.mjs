@@ -13,6 +13,9 @@ import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPo
 import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
+import { barwyZycia } from './kolor-zycia.mjs';
+// Koniec rampy życia (dawno): błękit starej mapy (jaskinia.css --g1), jasny i ciemny.
+const DAWNE = { jasna: '#bcd2e6', ciemna: '#24507a' };
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 
@@ -62,14 +65,18 @@ const rgb = (hex) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.tri
 const mieszaj = (a, b, ile) => { const A = rgb(a), B = rgb(b), k = Math.max(0, Math.min(1, ile)), kanal = (i) => Math.round(A[i] + (B[i] - A[i]) * k), krycie = A[3] + (B[3] - A[3]) * k; return krycie >= 0.999 ? `rgb(${kanal(0)}, ${kanal(1)}, ${kanal(2)})` : `rgba(${kanal(0)}, ${kanal(1)}, ${kanal(2)}, ${Math.round(krycie * 1000) / 1000})`; };
 function wczytajKolory() {
   const cs = getComputedStyle(document.documentElement);
-  for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak', 'dawne']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  pamiecBarw.clear();
   rysujLegende();
   popros();
 }
-// Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty. Jedno miejsce dla kafelka,
-// jego pasa życia i legendy (z: żywość od 0 do 1 albo null, gdy projekt nie ma daty).
-const kolorPlyty = (z) => (z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3));
-const kolorPasa = (z) => (z === null ? K.stare : mieszaj(K.stare, K.zywe, z));
+// Kolor znaczy: im żywszy projekt, tym bardziej zielony, a dawny przechodzi w spokojny błękit, jak na starej mapie
+// działek (kolor-zycia.mjs; do 2 XII płyta brała tylko 6–36% zieleni i stopnie legendy były nie do odróżnienia). Jedno
+// miejsce dla kafelka, jego pasa życia, tuszu imienia i legendy (z: żywość od 0 do 1 albo null bez daty).
+const pamiecBarw = new Map();
+const barwy = (z) => { const klucz = z === null ? 'x' : Math.round(z * 50); let b = pamiecBarw.get(klucz); if (!b) { b = barwyZycia(z === null ? null : klucz / 50, K); pamiecBarw.set(klucz, b); } return b; };
+const kolorPlyty = (z) => barwy(z).plyta;
+const kolorPasa = (z) => (z === null ? K.stare : barwy(z).pas);
 // Legenda życia w lewym dolnym rogu (1 XII 2026): bez niej zieleń kafelków nic nie mówiła ręce, która nie czytała kodu.
 // Stara Jaskinia miała taką skalę pod mapą działek. Każdy stopień to mały kafelek w barwie płyty i pasa życia projektu,
 // który ostatnio żył tyle dni temu; barwy idą za motywem, więc legenda przerysowuje się razem z nimi.
@@ -105,6 +112,8 @@ function zastosujWyglad() {
   const st = document.documentElement.style;
   for (const n of KOLORY) st.setProperty('--' + n, String(P.kolor(n, system)));
   st.setProperty('color-scheme', P.ciemna(system) ? 'dark' : 'light');
+  // błękit dawnego życia (koniec rampy życia, kolor-zycia.mjs) idzie za jasnym albo ciemnym motywem; pokrętłem jeszcze nie jest
+  st.setProperty('--dawne', P.ciemna(system) ? DAWNE.ciemna : DAWNE.jasna);
   const tekst = P.kroj('tekst'), imiona = P.kroj('imiona'), css = krojNaCss(tekst);
   // Krój z pliku w Miejscu: bajty przychodzą drzwiami i stają się krojem o własnej nazwie, który działa też na płótnie,
   // z osiami i grubością; dopóki się ładuje albo gdy pliku nie widać, zostaje rodzina zapasowa z wartości.
@@ -352,7 +361,7 @@ function rysujTresc(p, e, teraz) {
       zaokraglony(nx - 6, ny - 4, sz + 12, wys + 6, 6); ctx.fill();
       ctx.globalAlpha /= 0.9;
     }
-    ctx.fillStyle = K.tekst;
+    ctx.fillStyle = przyklejone ? K.tekst : barwy(zywosc(p.zycie, teraz)).tusz;
     let ly = ny;
     for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * 1.18; }
     y += wys;
@@ -382,7 +391,7 @@ function rysujTresc(p, e, teraz) {
     const slow = swiat.ileSlow.get(p.id);
     if (slow) cz.push('słowa: ' + slow);
     ctx.globalAlpha *= alfaMeta;
-    ctx.fillStyle = K.ciche; ctx.font = '12px ' + KROJ; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).cichy || K.ciche; ctx.font = '12px ' + KROJ; ctx.textBaseline = 'bottom';
     const zagrajSzer = p.zagraj && e.w > 150 ? 84 : 0;
     const meta = zawin(cz.join(' · '), '12px ' + KROJ, szer - zagrajSzer, 1);
     ctx.font = '12px ' + KROJ;
@@ -410,7 +419,7 @@ function rysujTresc(p, e, teraz) {
     if (ile >= 1) {
       const o = zawin(p.opis, '13.5px ' + KROJ, szer, ile);
       ctx.globalAlpha *= alfaOpis;
-      ctx.fillStyle = K.ciche; ctx.font = '13.5px ' + KROJ;
+      ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).cichy || K.ciche; ctx.font = '13.5px ' + KROJ;
       y += 4;
       for (const l of o.linie) { ctx.fillText(l, e.x + pad + 4, y, szer); y += wys; }
       ctx.globalAlpha /= alfaOpis;
