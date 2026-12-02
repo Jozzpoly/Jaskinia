@@ -119,3 +119,20 @@ test('M7. co widać i co mówi podpowiedź: liczba po polsku, zakres serii z odm
   assert.match(opisSygnalu('fps', { probki: Array(40).fill(30), tekst: null }).tytul, /ostatnie 40 próbek/);
   assert.deepEqual(opisSygnalu('tryb', { probki: [1, 2], tekst: 'jazda' }), { wartosc: 'jazda', tytul: 'tryb: jazda' });
 });
+
+test('M8. ogromny tekst od świata: najpierw ucięcie, potem białe znaki (10 MB nie trzyma strony), wynik jak dla krótkiego', () => {
+  // niezależny atak na #122, 2 XII: 100 MB zdarzenia trzymało stronę Startu 8,2 s, bo zamiana białych znaków szła po całości
+  const lista = [], s = new Map();
+  const ogromny = 'a  b\n'.repeat(2_000_000); // 10 MB
+  const t0 = performance.now();
+  assert.equal(dopiszZdarzenie(lista, ogromny, 'blad'), true);
+  przyjmijSygnaly(s, { ['n' + ' '.repeat(5_000_000) + 'x']: 1, stan: 'z  '.repeat(3_000_000) });
+  const ms = performance.now() - t0;
+  assert.ok(ms < 150, 'trwało ' + Math.round(ms) + ' ms');
+  assert.ok(lista[0].tekst.length <= DL_ZDARZENIA);
+  assert.equal(lista[0].tekst.slice(0, 7), 'a b a b');
+  assert.ok([...s.keys()].every((k) => k.length <= 24));
+  assert.ok(s.get('stan').tekst.length <= 24);
+  // obiekt zamiast napisu nie jest zamieniany na tekst (String(ogromnej tablicy) też kosztowało)
+  assert.equal(dopiszZdarzenie(lista, ['x'.repeat(10)], 'info'), false);
+});
