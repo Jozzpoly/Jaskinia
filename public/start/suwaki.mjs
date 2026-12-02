@@ -96,4 +96,8 @@ export function kubelek(stan, teraz, { ile = 20, ms = 2000 } = {}) {
 
 // Słowa odmowy, gdy świat prosi o coś, czego Start mu nie daje.
 export const ODMOWA_CZYTANIA = 'Start czyta światu tylko jego pokrętła (ustawienia) i jego samego (ja); spis, rzeczy i kształty daje strona gospodarza (/srodowisko/)';
+// Świat okno/3 pyta o siedlisko (save_state, emit_event) i czeka na wynik: Start odpowiada od razu odmową, zamiast milczeć
+// do timeoutu świata (uwaga 2 Neona pod #123: 12–15 s przy każdym zapisie stanu). Siedlisko na Starcie przyjdzie ze wspólnym
+// mostem (szew mostu pod #107).
+export const ODMOWA_SIEDLISKA = 'Start nie trzyma jeszcze stanu świata ani nie przekazuje jego zdarzeń; siedlisko działa na stronie gospodarza (/srodowisko/)';
 export const ODMOWA_RUCHU = 'Start nie pisze w imieniu świata; ruchy z okna przyjmuje strona gospodarza (/srodowisko/), gdy gość ma umowę okno/3';

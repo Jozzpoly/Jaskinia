@@ -17,7 +17,7 @@ import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, k
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
 import { nazwyZPytania, sciezkaUstawien, etykietaPokretla, pokazWartosc, grupuj, skadWartosci, ruchWartosci, wartoscZPola, odpowiedzJa, kubelek,
-  ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY, ODMOWA_CZYTANIA, ODMOWA_RUCHU } from './suwaki.mjs';
+  ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY, ODMOWA_CZYTANIA, ODMOWA_RUCHU, ODMOWA_SIEDLISKA } from './suwaki.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -946,11 +946,11 @@ function rysujMowePod(m) {
 addEventListener('message', (e) => {
   const m = e.data;
   if (!m || typeof m !== 'object' || m.jaskinia !== 1 || !e.source) return;
-  if (!['state', 'signals', 'event', 'flag', 'hello', 'read', 'move'].includes(m.type)) return;
+  if (!['state', 'signals', 'event', 'flag', 'hello', 'read', 'move', 'save_state', 'emit_event'].includes(m.type)) return;
   // tylko ramka własnego okna: nie strona Startu sama do siebie, nie cudza ramka, nie ramka w ramce świata
   const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
   if (!okno) return;
-  if (m.type === 'hello' || m.type === 'read' || m.type === 'move') { rozmowaZeSwiatem(okno, e.source, m); return; }
+  if (m.type === 'hello' || m.type === 'read' || m.type === 'move' || m.type === 'save_state' || m.type === 'emit_event') { rozmowaZeSwiatem(okno, e.source, m); return; }
   if (m.type === 'state') {
     const mowi = okno.querySelector('.pasek .mowi');
     if (!mowi) return;
@@ -1011,6 +1011,8 @@ async function rozmowaZeSwiatem(okno, zrodlo, m) {
   const odp = (w) => { try { zrodlo.postMessage({ jaskinia: 1, ...w }, '*'); } catch { /* ramka mogła zniknąć */ } };
   if (m.type === 'hello') { sw.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : []; return; }
   if (m.type === 'move') { odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_RUCHU }); return; }
+  // zdarzenie bez id nie czeka na odpowiedź (jak na stronie gospodarza), więc odpowiadamy tylko temu, kto czeka
+  if (m.type === 'save_state' || m.type === 'emit_event') { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_SIEDLISKA }); return; }
   const k = kubelek(sw.kubelek, Date.now());
   sw.kubelek = k.stan;
   if (!k.wolno) { odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań naraz: najwyżej 20 na 2 sekundy' }); return; }
@@ -1022,7 +1024,9 @@ async function rozmowaZeSwiatem(okno, zrodlo, m) {
       const d = await czytajDlaSwiata(sw, sciezkaUstawien(nazwy, m.dla));
       dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
       for (const n of nazwy) if (sw.czyta.size < CZYTANYCH_NAJWYZEJ) sw.czyta.add(n);
-      if (typeof m.dla === 'string' && RZECZ_ID.test(m.dla)) sw.dla = m.dla;
+      // pierwsze „dla” ustawia panel, a „dla” rzeczy gościa tego okna wygrywa i zostaje: inaczej świat, który zapyta jeszcze
+      // o ustawienia innej rzeczy, odbierał ręce zapis we własnym zasięgu (uwaga 3 Neona pod #123)
+      if (typeof m.dla === 'string' && RZECZ_ID.test(m.dla) && (!sw.dla || (sw.gosc && m.dla === sw.gosc.id))) sw.dla = m.dla;
       if (sw.czyta.size) sw.guzik.hidden = false;
     } else throw new Error(ODMOWA_CZYTANIA);
     odp({ type: 'result', id: m.id, ok: true, data: dane });
@@ -1267,12 +1271,25 @@ plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefaul
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
 // „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe (TYMCZASOWE.md).
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
+// Panel suwaków świata to warstwa jak panele paska: Esc zdejmuje go przed oknem (uwaga 3 Neona pod #123), najpierw w oknie
+// na wierzchu. Świat zostaje.
+function zamknijSuwakiNaWierzchu() {
+  const otwarte = [...$('okna-startu').querySelectorAll('.suwaki-start')].filter((x) => !x.hidden);
+  if (!otwarte.length) return false;
+  const naGorze = stol.naWierzchu();
+  const panel = otwarte.find((x) => { const o = x.closest('.okno'); return !!o && o.dataset.klucz === naGorze; }) || otwarte[0];
+  panel.hidden = true;
+  const o = panel.closest('.okno'), g = o && o.querySelector('[data-start="suwaki"]');
+  if (g) { g.setAttribute('aria-pressed', 'false'); g.classList.remove('wcisniety'); }
+  return true;
+}
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
   if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
+  if (zamknijSuwakiNaWierzchu()) return;
   if (wybrany) { wybierz(null); return; }
   const naGorze = stol.naWierzchu();
   if (!naGorze) return;
