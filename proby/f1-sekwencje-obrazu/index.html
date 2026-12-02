@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Frame Maker — próba F1</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">JASKINIA / PRÓBA F1</p>
+        <h1>Frame Maker</h1>
+        <p class="lede">Z sekwencji renderów do animacji. Pliki są przetwarzane lokalnie w tej karcie.</p>
+      </div>
+      <span class="state-pill" id="privacy-state">LOKALNA SESJA</span>
+    </header>
+
+    <section class="panel import-panel" aria-labelledby="import-title">
+      <div class="section-heading">
+        <div><p class="step">01 / MATERIAŁ</p><h2 id="import-title">Dodaj klatki</h2></div>
+        <span class="muted" id="file-count">Brak plików</span>
+      </div>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij pliki PNG lub naciśnij Enter, aby wybrać pliki">
+        <div class="drop-icon" aria-hidden="true">＋</div>
+        <strong>Upuść tutaj pliki PNG</strong>
+        <span class="muted">Możesz też wybrać pliki albo cały katalog</span>
+        <div class="actions">
+          <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
+          <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
+        </div>
+      </div>
+      <input id="file-input" type="file" accept=".png,image/png" multiple hidden>
+      <input id="folder-input" type="file" accept=".png,image/png" webkitdirectory directory multiple hidden>
+      <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki.</div>
+    </section>
+
+    <section class="workspace" aria-label="Praca z sekwencją">
+      <section class="panel sequence-panel">
+        <div class="section-heading">
+          <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
+          <span class="muted" id="sequence-count">0 klatek</span>
+        </div>
+        <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
+        <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
+        <div id="sequence-notice" class="notice">Program nie będzie zgadywał po cichu. Niepewne grupy wymagają potwierdzenia.</div>
+        <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
+        <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="section-heading">
+          <div><p class="step">03 / PODGLĄD</p><h2>Animacja</h2></div>
+          <span class="muted" id="preview-state">Nie załadowano</span>
+        </div>
+        <div class="stage" id="stage">
+          <div class="stage-empty" id="stage-empty"><span>▶</span><strong>Podgląd pojawi się tutaj</strong><small>Dodaj sekwencję PNG, aby rozpocząć.</small></div>
+          <img id="preview-image" alt="Aktualna klatka animacji" hidden>
+        </div>
+        <div class="transport">
+          <button class="icon-button" id="previous-frame" type="button" aria-label="Poprzednia klatka" disabled>‹</button>
+          <button class="button primary play-button" id="play-button" type="button" disabled>Odtwórz</button>
+          <button class="icon-button" id="next-frame" type="button" aria-label="Następna klatka" disabled>›</button>
+          <div class="frame-position"><strong id="current-frame">—</strong><span id="total-frames">/ —</span></div>
+        </div>
+        <input id="frame-seek" class="seek" type="range" min="0" max="0" value="0" disabled aria-label="Pozycja klatki">
+        <div class="settings-row">
+          <label class="setting"><span>FPS</span><input id="fps-input" type="number" min="1" max="60" step="1" value="24" disabled></label>
+          <label class="setting"><span>Tryb</span><select id="playback-mode" disabled><option value="loop">Zapętlenie</option><option value="reverse">Od tyłu</option><option value="pingpong">Ping-pong</option></select></label>
+        </div>
+        <p class="preview-footnote" id="preview-footnote">Zegar podglądu wyznacza klatkę na podstawie czasu, nie liczby odświeżeń ekranu.</p>
+      </section>
+    </section>
+
+    <section class="panel export-panel">
+      <div class="section-heading">
+        <div><p class="step">04 / WYJŚCIE</p><h2>Eksport</h2></div>
+        <span class="muted">Następny etap próby</span>
+      </div>
+      <div class="export-placeholder"><span aria-hidden="true">↗</span><div><strong>Enkodery jeszcze niepodłączone</strong><p>Najpierw sprawdzamy import, kolejność i podgląd. GIF, MP4 i WebM dołączymy jako osobne adaptery.</p></div></div>
+    </section>
+    <footer><span>F1 · PROTOTYP BADAWCZY</span><span>Bez uploadu plików · Bez bibliotek z CDN</span></footer>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
