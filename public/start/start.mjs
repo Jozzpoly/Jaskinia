@@ -1007,6 +1007,9 @@ addEventListener('keydown', (e) => {
   // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
   if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
+  // panel wejścia przez pokazWejscie: przy Miejscu zamkniętym wraca wtedy karta „prywatne” (druga linia Neona na #120, L2:
+  // Esc zostawiał pusty ekran bez formularza i bez karty)
+  if (panel && panel[0] === 'wejscie-panel') { pokazWejscie(false); return; }
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
   if (wybrany) { wybierz(null); return; }
   const naGorze = stol.naWierzchu();

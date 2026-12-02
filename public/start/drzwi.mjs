@@ -3,6 +3,10 @@
 // że coś się zmieniło, dowiaduje się z połączenia na żywo (gdy nie stoi, pyta o puls). Dwie kopie tej logiki to dług
 // zapisany w TYMCZASOWE.md: docelowo jeden moduł dla obu stron.
 const KLUCZ = 'jaskinia:srodowisko:klucz';
+// Klucz idzie w nagłówku Authorization, a przeglądarka nie wyśle nagłówka ze znakiem spoza ISO-8859-1: fetch rzuca TypeError
+// przed wysłaniem, bez 401, więc taki klucz zostawał w pamięci i Start kręcił się w ponowieniach (druga linia Neona na
+// #120, L5b: polska litera albo cudzysłów typograficzny wklejony z hasłem). Hasło z /pierwsze-wejscie/ to base64url.
+export const kluczPoprawny = (k) => typeof k === 'string' && /^[\x21-\x7e]{1,256}$/.test(k);
 const CICHO = 'jaskinia:srodowisko:cicho';
 
 // Rodzaje rzeczy, którymi Start rysuje i z których liczy pasek: projekty i ich rodziny, gałęzie, położenia, widoki,
@@ -13,7 +17,9 @@ export class Drzwi {
   constructor({ naZmiane = () => {}, naStan = () => {} } = {}) {
     this.naZmiane = naZmiane;   // rzeczy albo opis się zmieniły
     this.naStan = naStan;       // zmienił się stan połączenia, obecni albo to, kim jestem
-    this.klucz = localStorage.getItem(KLUCZ) || '';
+    const zapisany = localStorage.getItem(KLUCZ) || '';
+    this.klucz = kluczPoprawny(zapisany) ? zapisany : '';
+    if (zapisany && !this.klucz) localStorage.removeItem(KLUCZ);
     this.cicho = localStorage.getItem(CICHO) === 'tak';
     this.opis = null;
     this.rzeczy = new Map();
@@ -113,7 +119,10 @@ export class Drzwi {
   }
 
   async wejdz(klucz) {
-    this.klucz = String(klucz || '').trim();
+    const nowy = String(klucz || '').trim();
+    // znak, którego nagłówek nie uniesie: odmowa przed zapisem, słowami jak przy złym haśle
+    if (nowy && !kluczPoprawny(nowy)) throw new Error('nieznany klucz');
+    this.klucz = nowy;
     if (this.klucz) localStorage.setItem(KLUCZ, this.klucz); else localStorage.removeItem(KLUCZ);
     this._zlyKlucz = null;
     this._przedstawSie();
