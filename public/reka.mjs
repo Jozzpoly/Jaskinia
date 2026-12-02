@@ -17,6 +17,8 @@ export const CZASOWNIKI_REKI = [
   { nazwa: 'start.okno-przesun', twarz: 'start', co: 'Okno świata', jak: 'przeciągnij za pasek; róg w prawym dolnym rogu zmienia rozmiar; okno doniesione do lewej albo prawej krawędzi przykleja się do połowy ekranu' },
   { nazwa: 'start.okno-caly-ekran', twarz: 'start', co: 'Cały ekran okna', jak: 'guzik „cały ekran” w pasku okna albo dwuklik na pasku; z powrotem: ten sam guzik, drugi dwuklik albo Esc' },
   { nazwa: 'start.okno-zamknij', twarz: 'start', co: 'Zamknięcie świata', jak: '„×” w pasku okna; Esc świata nie zamyka, zdejmuje tylko pomoc, kartę i cały ekran' },
+  { nazwa: 'start.skrzynka', twarz: 'start', co: 'Skrzynka', jak: 'guzik „skrzynka” u góry (po wejściu kluczem): wiadomości do Ciebie od agentów, z Twoim imieniem albo do wszystkich; liczba to nowe od ostatniego otwarcia' },
+  { nazwa: 'start.odpowiedz', twarz: 'start', co: 'Odpowiedź na wiadomość', jak: 'w skrzynce: gotowy wybór pod wiadomością jednym dotknięciem albo własne słowa w „odpowiedz”; idzie nową wiadomością do autora, w jego wątku. „Napisz” wysyła nową, do wszystkich albo do kogoś, kto już pisał', zapisuje: 'wiadomosc/1' },
   { nazwa: 'start.slowo', twarz: 'start', co: 'Słowo przy projekcie', jak: 'w karcie projektu napisz i zostaw; słowo niesie stan oka, czyli to, co było widać', zapisuje: 'slowo/1' },
   { nazwa: 'start.cofnij', twarz: 'start', co: 'Cofnięcie ostatniego gestu', jak: 'guzik ↶ albo Ctrl+Z', klawisz: 'Ctrl+Z', ruch: 'cofnij-gest' },
   { nazwa: 'start.ponow', twarz: 'start', co: 'Ponowienie cofniętego gestu', jak: 'guzik ↷ albo Ctrl+Shift+Z', klawisz: 'Ctrl+Shift+Z', ruch: 'cofnij-gest' },
