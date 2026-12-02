@@ -17,10 +17,19 @@ test('zdrowie mówi tylko tak albo nie i nigdy nie pokazuje wartości sekretu', 
   assert.ok(!tekst.includes(SEKRET), 'wartość sekretu wyciekła');
   assert.ok(!tekst.includes('zespol.cloudflareaccess.com'), 'wartość zmiennej wyciekła');
   assert.deepEqual(JSON.parse(tekst), {
-    jaskinia: 'pusty podgląd', wersja: 'szkielet-1', access: true, zmienneAccess: true, sekretDanych: true, pamiecFaktow: false,
+    jaskinia: 'adres właściciela', wersja: null, access: true, zmienneAccess: true, sekretDanych: true, pamiecFaktow: false,
     // krok 1 rdzenia (15 XI 2026): bez wiązania i bez kluczy zdrowie mówi „nie”, a nie milczy
     miejsce: false, klucze: false, podglad: false,
   });
+});
+
+test('zdrowie mówi, czym jest adres i która wersja tam stoi, zamiast stałych napisów sprzed 10 XI', () => {
+  const env = { PODGLAD: 'tak', WERSJA_KODU: { id: '6f1c0a2e-0000-4000-8000-000000000001', tag: '', timestamp: '2026-12-01T21:40:00.000Z' } };
+  const wynik = zdrowie(new Request('https://galaz-jaskinia.example.workers.dev/api/zdrowie'), env);
+  assert.equal(wynik.jaskinia, 'podgląd gałęzi');
+  assert.deepEqual(wynik.wersja, { id: '6f1c0a2e-0000-4000-8000-000000000001', tag: null, wgrana: '2026-12-01T21:40:00.000Z' });
+  const tekst = JSON.stringify(zdrowie(new Request('https://x.dev/api/zdrowie'), {}));
+  for (const stary of ['pusty podgląd', 'szkielet-1']) assert.ok(!tekst.includes(stary), 'zdrowie znowu mówi stałym napisem: ' + stary);
 });
 
 test('bez konfiguracji zdrowie mówi wprost, czego brakuje', () => {
