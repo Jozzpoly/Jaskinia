@@ -1243,6 +1243,7 @@
     zlyKlucz = null;
     przedstawSieKanalowi();
     return odswiez().then(async () => {
+      if (zamknieteNaStarcie) { zamknieteNaStarcie = false; polacz(); setTimeout(puls, czeka); kartaZAdresu(); }
       komunikat(klucz ? 'Jesteś jako ' + (opis.czytasz_jako.imie || '?') + ' (' + opis.czytasz_jako.rola + ').' : 'Wyszedłeś. Czytasz jako zwiedzający.');
       // Właściciel, który właśnie wszedł, a nie ma jeszcze żadnego urządzenia w drzwiach: zostawiamy panel
       // OTWARTY z guzikiem „Dodaj to urządzenie". Inaczej panel znika i trzeba go otworzyć drugi raz, żeby
@@ -1255,7 +1256,7 @@
   // Stan drzwi (czy w ogóle jest czym wejść) pytamy RAZ, przy pierwszym otwarciu panelu. Guzik, który po
   // naciśnięciu mówi „tu jeszcze nic nie ma", jest gorszy niż brak guzika: to jest narzędzie do zmniejszania
   // tarcia, więc samo nie może go dokładać.
-  let stanDrzwi = null;
+  let stanDrzwi = null, zamknieteNaStarcie = false;
   async function dajStanDrzwi() {
     if (stanDrzwi || !window.Drzwi) return stanDrzwi;
     try { stanDrzwi = await window.Drzwi.stanDrzwi(); } catch { stanDrzwi = { poswiadczen: 0, nieudane: true }; }
@@ -1287,8 +1288,10 @@
   // Dokładanie dzieci, które mogą nie istnieć. Zwykły append(null) wpisuje na stronę słowo "null".
   const dolacz = (gdzie, dzieci) => gdzie.append(...dzieci.filter(Boolean));
 
+  // Bez opisu Miejsca (pod jego adresem Miejsce bez hasła nic nie mówi zwiedzającemu, 401) panel też ma się narysować:
+  // do 2 XII „Wejdź” nic tu wtedy nie robił, bo rysował się dopiero z opisu (Opus Code, POCZTA 2 XII 01:41; Start: #120).
   function rysujWejscie() {
-    const d = opis, p = $('wejscie-panel'), g = $('wejscie');
+    const d = opis || { czytasz_jako: { imie: null, rola: 'zwiedzajacy' } }, p = $('wejscie-panel'), g = $('wejscie');
     const imie = d.czytasz_jako.imie;
     const w_srodku = Boolean(imie) && (Boolean(klucz) || wpuszczony());
     g.textContent = w_srodku ? imie + ' · wyjdź' : 'Wejdź';
@@ -2209,5 +2212,17 @@
   // Adres z #rzecz=<id> otwiera od razu kartę tej rzeczy: tak Start odsyła do pełnej karty (cechy, historia).
   const kartaZAdresu = () => { const m = /^#rzecz=([0-9a-z]{26})$/.exec(location.hash); if (m && opis) otworzKarte(m[1], null); };
   addEventListener('hashchange', kartaZAdresu);
-  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => { $('tresc').textContent = ''; $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message })); $('stan').textContent = 'brak połączenia'; });
+  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => {
+    $('tresc').textContent = '';
+    // Miejsce prywatne (401 bez klucza): zdanie po ludzku i działający „Wejdź”, zamiast nagłówka HTTP w treści
+    if (/nie jest publiczne|potrzebny (jest )?klucz|nieznany klucz/.test(String(blad && blad.message))) {
+      zamknieteNaStarcie = true;
+      $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'To Miejsce jest prywatne: widzi je tylko ten, kto wszedł swoim hasłem. Guzik „Wejdź” u góry.' }));
+      $('stan').textContent = 'prywatne: wejdź hasłem';
+      rysujWejscie();
+      return;
+    }
+    $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message }));
+    $('stan').textContent = 'brak połączenia';
+  });
 })();
