@@ -40,6 +40,7 @@ function describePath(input, index) {
     input,
     path: originalPath,
     directory,
+    directoryKnown: slash >= 0,
     name,
     extension,
     stem,
@@ -83,10 +84,10 @@ export function analyzeSequenceNames(inputs) {
       const suffix = file.stem.slice(token.end);
       // Directory and extension are deliberately part of the key. Similar
       // basenames in separate folders are separate material until selected.
-      const key = JSON.stringify([file.directory, file.extension, prefix, suffix]);
+      const key = JSON.stringify([file.directoryKnown, file.directory, file.extension, prefix, suffix]);
       let bucket = buckets.get(key);
       if (!bucket) {
-        bucket = { key, directory: file.directory, extension: file.extension, prefix, suffix, members: [] };
+        bucket = { key, directory: file.directory, directoryKnown: file.directoryKnown, extension: file.extension, prefix, suffix, members: [] };
         buckets.set(key, bucket);
       }
       bucket.members.push({ file, token, tokenIndex });
@@ -121,6 +122,7 @@ export function analyzeSequenceNames(inputs) {
     candidates.push({
       id,
       directory: bucket.directory,
+      directoryKnown: bucket.directoryKnown,
       extension: bucket.extension,
       pattern: bucket.prefix + '{frame}' + bucket.suffix + bucket.extension,
       frameTokenPosition: bucket.members[0].tokenIndex,
@@ -166,7 +168,8 @@ export function analyzeSequenceNames(inputs) {
       || candidate.gaps.length > 0
       || candidate.inconsistentPadding
       || ambiguousPaths.length > 0
-      || candidate.distinctFrameCount < 3;
+      || candidate.distinctFrameCount < 3
+      || !candidate.directoryKnown;
     const { _sourceIndexes, ...result } = candidate;
     return {
       ...result,
@@ -177,7 +180,7 @@ export function analyzeSequenceNames(inputs) {
 
   const matchedIndexes = new Set(candidates.flatMap(candidate => candidate._sourceIndexes));
   return {
-    files: files.map(file => ({ path: file.path, name: file.name, hasNumber: file.tokens.length > 0 })),
+    files: files.map(file => ({ path: file.path, name: file.name, hasNumber: file.tokens.length > 0, directoryKnown: file.directoryKnown })),
     candidates: publicCandidates,
     unmatched: files.filter(file => !matchedIndexes.has(file.index)).map(file => ({ path: file.path, input: file.input })),
     ambiguous: files
