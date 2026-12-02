@@ -15,6 +15,7 @@ import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, KARTA, SKALA } from './swiat.mjs';
+import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -761,34 +762,107 @@ $('obok-siebie').addEventListener('click', obokSiebie);
 $('zamknij-wszystkie').addEventListener('click', zamknijWszystkie);
 SZEROKI_OKNA.addEventListener('change', rysujGuzikiOkien);
 rysujGuzikiOkien();
-// Mowa świata w pasku okna (1 XII 2026). Świat, który zna umowę okna (worker/opis.mjs, UMOWA OKNA), mówi, co się u niego
-// dzieje (state), a Start pisze to cicho obok tytułu, tak jak strona gospodarza pod oknem; np. JV: „Plac · 42 km/h · Moc 1
-// · Hamulec 1”. Świat, który nic nie mówi, nie ma tu nic: pasek niczego nie udaje. Start jest gospodarzem pokolenia 1:
-// tylko słucha (hi z v: 1), więc świat nie prosi go o rzeczy ani ustawienia, których Start nie podaje. Słuchamy wyłącznie
-// ramek własnych okien (każdej; świat bez umowy po prostu nic nie mówi), a tekst idzie przez textContent, nigdy jako HTML.
+// Mowa świata w pasku okna (1 XII 2026) i pod oknem (2 XII 2026). Świat, który zna umowę okna (worker/opis.mjs, UMOWA
+// OKNA), mówi, co się u niego dzieje (state), a Start pisze to cicho obok tytułu, tak jak strona gospodarza; np. JV:
+// „Plac · 42 km/h · Moc 1 · Hamulec 1”. Sygnały (signals: nazwy i liczby, np. km/h) i zdarzenia (event, flag) idą do
+// wąskiego pasa pod oknem, jak na stronie gospodarza: do czterech nazw z wykresikiem ostatnich ok. 10 sekund i ostatnie
+// zdarzenie (uwaga i błąd w barwie). Świat, który nic nie mówi, nie ma tu nic: pasek niczego nie udaje, a pasa pod oknem
+// nie ma. Start jest gospodarzem pokolenia 1: tylko słucha (hi z v: 1), więc świat nie prosi go o rzeczy ani ustawienia,
+// których Start nie podaje. Słuchamy wyłącznie ramek własnych okien (każdej; świat bez umowy po prostu nic nie mówi),
+// a tekst idzie przez textContent, nigdy jako HTML. Granice, serie i poziomy liczy ./mowa.mjs.
+const mowaOkien = new WeakMap(); // sekcja okna -> { pas, sygnaly, zdarzenia, widok, zdarzenie, rysuj }
 function sluchajSwiata(s) {
   if (s.querySelector('.pasek .mowi')) return;
   const tytul = s.querySelector('.pasek .tytul');
   const ramka = s.querySelector('iframe');
-  if (!tytul || !ramka) return;
+  const tresc = s.querySelector('.tresc');
+  if (!tytul || !ramka || !tresc) return;
   const mowi = el('span', { klasa: 'mowi', 'aria-live': 'off' });
   tytul.after(mowi);
+  // pas pod oknem kładzie Start, nie moduł okien: w sekcji, za treścią, więc ramka ustępuje mu tylko wtedy, gdy jest
+  const pas = el('div', { klasa: 'mowa-pod', hidden: true, 'aria-live': 'off' });
+  tresc.after(pas);
+  const m = { pas, sygnaly: new Map(), zdarzenia: [], widok: new Map(), zdarzenie: null, rysuj: 0 };
+  mowaOkien.set(s, m);
   ramka.addEventListener('load', () => {
-    // nowa strona w ramce (także przekierowanie): poprzednie zdanie nie jest już jej
+    // nowa strona w ramce (także przekierowanie): poprzednie zdanie, liczby i zdarzenia nie są już jej
     mowi.textContent = '';
     mowi.removeAttribute('title');
+    clearTimeout(m.rysuj);
+    m.rysuj = 0;
+    m.sygnaly.clear();
+    m.zdarzenia.length = 0;
+    m.widok.clear();
+    m.zdarzenie = null;
+    pas.replaceChildren();
+    pas.hidden = true;
     try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 1 }, '*'); } catch { /* okno mogło zniknąć */ }
   });
 }
+// Pas rysuje się najwyżej cztery razy na sekundę i w miejscu: elementy nazw zostają, zmienia się tekst w węźle tekstu
+// i punkty łamanej. Dzięki temu podpowiedź pod wskaźnikiem (zakres serii, lista zdarzeń z godzinami) zdąży się pokazać,
+// a obserwator okien (wyżej: style i dzieci) nie budzi się co ćwierć sekundy. Układ pasa zmienia się tylko przy nowej nazwie.
+const SVG = 'http://www.w3.org/2000/svg';
+function rysujMowePod(m) {
+  if (!m.pas.isConnected) return;
+  const nowe = [];
+  for (const [k, s] of m.sygnaly) {
+    let w = m.widok.get(k);
+    if (!w) {
+      const wartosc = document.createTextNode('');
+      const linia = document.createElementNS(SVG, 'polyline');
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('viewBox', '0 0 48 14');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.append(linia);
+      w = { span: el('span', { klasa: 'syg' }, el('span', { klasa: 'syg-nazwa', tekst: k }), el('span', { klasa: 'syg-wartosc' }, wartosc), svg), wartosc, linia, svg };
+      m.widok.set(k, w);
+    }
+    const o = opisSygnalu(k, s);
+    if (w.wartosc.data !== o.wartosc) w.wartosc.data = o.wartosc;
+    w.span.title = o.tytul;
+    const pkt = s.tekst === null ? punktyWykresu(s.probki) : '';
+    w.linia.setAttribute('points', pkt);
+    w.svg.classList.toggle('pusty', !pkt);
+    nowe.push(w.span);
+  }
+  const z = m.zdarzenia[0];
+  if (z) {
+    if (!m.zdarzenie) { const t = document.createTextNode(''); m.zdarzenie = { span: el('span', {}, t), t }; }
+    const tekst = (z.poziom === 'flag' ? '⚑ ' : '') + z.tekst;
+    m.zdarzenie.span.className = 'zdarzenie ' + z.poziom;
+    if (m.zdarzenie.t.data !== tekst) m.zdarzenie.t.data = tekst;
+    m.zdarzenie.span.title = opisZdarzen(m.zdarzenia);
+    nowe.push(m.zdarzenie.span);
+  }
+  const jest = [...m.pas.children];
+  if (jest.length !== nowe.length || jest.some((x, i) => x !== nowe[i])) m.pas.replaceChildren(...nowe);
+  m.pas.hidden = !nowe.length;
+}
 addEventListener('message', (e) => {
   const m = e.data;
-  if (!m || typeof m !== 'object' || m.jaskinia !== 1 || m.type !== 'state' || !e.source) return;
+  if (!m || typeof m !== 'object' || m.jaskinia !== 1 || !e.source) return;
+  if (m.type !== 'state' && m.type !== 'signals' && m.type !== 'event' && m.type !== 'flag') return;
+  // tylko ramka własnego okna: nie strona Startu sama do siebie, nie cudza ramka, nie ramka w ramce świata
   const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
-  const mowi = okno && okno.querySelector('.pasek .mowi');
-  if (!mowi) return;
-  const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
-  mowi.textContent = tekst;
-  if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
+  if (!okno) return;
+  if (m.type === 'state') {
+    const mowi = okno.querySelector('.pasek .mowi');
+    if (!mowi) return;
+    const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    mowi.textContent = tekst;
+    if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
+    return;
+  }
+  const mowa = mowaOkien.get(okno);
+  if (!mowa) return;
+  // znacznik świata (flag) jest zdarzeniem z ⚑, jak na stronie gospodarza; Start niczego z niego nie zapisuje
+  const slowo = (x) => typeof x === 'string' && x.trim() ? x : null;
+  const zmiana = m.type === 'signals' ? przyjmijSygnaly(mowa.sygnaly, m.values)
+    : m.type === 'flag' ? dopiszZdarzenie(mowa.zdarzenia, slowo(m.text) || slowo(m.label) || 'znacznik', 'flag')
+      : dopiszZdarzenie(mowa.zdarzenia, m.text, m.level);
+  if (zmiana && !mowa.rysuj) mowa.rysuj = setTimeout(() => { mowa.rysuj = 0; rysujMowePod(mowa); }, 250);
 });
 function otworzGre(p) {
   if (!p.zagraj) return;
