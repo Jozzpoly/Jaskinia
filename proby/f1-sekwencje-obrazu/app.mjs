@@ -101,7 +101,7 @@ function buildCandidateOptions(analysis) {
 
 function chooseManualSequence() {
   controls.candidateSelect.value = MANUAL_SEQUENCE;
-  state.frames = state.files.filter((item) => item.valid)
+  state.frames = [...state.files]
     .sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
   el('sequence-notice').textContent = 'Sekwencja ręczna obejmuje wszystkie poprawne PNG. Wstępna kolejność wynika z nazw plików — sprawdź ją i w razie potrzeby popraw.';
   el('sequence-notice').className = 'notice warning';
@@ -179,6 +179,15 @@ function renderFrameList() {
       button.addEventListener('click', () => moveFrame(index, index + delta));
       tools.append(button);
     }
+    if (!frame.valid) {
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'tiny-button';
+      skip.textContent = '×';
+      skip.title = 'Pomiń tę klatkę w sekwencji; oryginalny plik pozostaje bez zmian';
+      skip.addEventListener('click', () => skipFrame(index));
+      tools.append(skip);
+    }
     row.append(number, nameWrap, tools);
     row.addEventListener('click', (event) => {
       if (event.target instanceof HTMLButtonElement) return;
@@ -201,6 +210,19 @@ function moveFrame(from, to) {
   el('sequence-notice').textContent = 'Kolejność została zmieniona ręcznie. Oryginalne pliki i nazwy pozostały bez zmian.';
   el('sequence-notice').className = 'notice';
   el('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+}
+
+function skipFrame(index) {
+  const frame = state.frames[index];
+  if (!frame || frame.valid) return;
+  state.frames.splice(index, 1);
+  state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.frames.length - 1));
+  stopPlayback();
+  renderFrameList();
+  updateControls();
+  updatePreview();
+  el('sequence-notice').textContent = 'Nieczytelna klatka została pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty ani zmieniony.';
+  el('sequence-notice').className = 'notice';
 }
 
 function updatePreview() {
