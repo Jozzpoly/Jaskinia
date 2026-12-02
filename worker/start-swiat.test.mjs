@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { jakoProjekt, zbudujSwiat, siatkaDomyslna, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc,
-  galezieWPolu, trafienie, kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, waga, swiatPodAdresem, KARTA, SKALA } from '../public/start/swiat.mjs';
+  galezieWPolu, trafienie, kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, waga, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from '../public/start/swiat.mjs';
 
 const id = (n) => String(n).padStart(26, 'a');
 const WIDOK = id('widok');
@@ -220,4 +220,24 @@ test('S12. świat pod stroną projektu: gość z adresem pod stroną, ostatnio z
   assert.equal(swiatPodAdresem(strona, [obok, ucieczka, kod, odlozony, zwykly]), null, 'katalog o podobnej nazwie, wyjście przez .., gość z kodem i odłożony nie pasują');
   assert.equal(swiatPodAdresem('http://bez-s.test/', [gosc(7, { adres: 'http://bez-s.test/a/' })]), null, 'bez https nic');
   assert.equal(swiatPodAdresem(null, [jv]), null);
+});
+
+test('S13. legenda życia: kamera kładzie prostokąt między paskiem a legendą; stopnie od dziś do pół roku, coraz mniej żywe', () => {
+  const okno = { w: 1200, h: 800 };
+  const prost = { x: 100, y: -300, w: 900, h: 2400 };
+  for (const [gora, dol] of [[0, 0], [72, 0], [40, 30], [72, 34]]) {
+    const kam = kameraNa(prost, okno, 20, gora, dol);
+    const r = naEkran(kam, okno, prost);
+    assert.ok(r.y >= gora + 20 - 1e-6, `góra prostokąta pod paskiem (${gora}, ${dol})`);
+    assert.ok(r.y + r.h <= okno.h - dol - 20 + 1e-6, `dół prostokąta nad legendą (${gora}, ${dol})`);
+    // wysoki prostokąt wypełnia pas między paskiem a legendą i stoi w nim pośrodku
+    assert.ok(Math.abs((r.y - gora) - (okno.h - dol - (r.y + r.h))) < 1e-6, `pośrodku pasa (${gora}, ${dol})`);
+  }
+  assert.deepEqual(kameraNa(prost, okno, 20, 72), kameraNa(prost, okno, 20, 72, 0), 'bez legendy jak dotąd');
+  const teraz = Date.parse('2026-12-01T22:00:00Z');
+  const z = LEGENDA_ZYCIA.map((s) => zywosc(new Date(teraz - s.dni * 86400000).toISOString(), teraz));
+  assert.equal(z[0], 1);
+  assert.equal(z[z.length - 1], 0);
+  for (let i = 1; i < z.length; i++) assert.ok(z[i] < z[i - 1], 'każdy następny stopień mniej żywy');
+  assert.ok(LEGENDA_ZYCIA.every((s) => s.dlugi && s.krotki && s.krotki.length <= 8));
 });
