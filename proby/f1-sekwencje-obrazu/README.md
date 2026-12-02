@@ -171,10 +171,12 @@ Nie „ładny ekran”, lecz:
 - zapis ograniczeń, licencji i kosztu zależności;
 - rekomendacja: awansować, zmienić bibliotekę albo zburzyć próbę.
 
-## Stan na początku
+## Stan po pierwszym kroku
 
 - Cel i granica lokalnego przetwarzania: wynikają z rozmowy z właścicielem.
-- Kod narzędzia: jeszcze nie powstał.
-- Biblioteki: kandydaci, nie decyzje.
+- Powstał czysty moduł `sequence-names.mjs`: propozycje wzorców numeracji, kolejność liczbowa, grupowanie po katalogu i rozszerzeniu, luki, duplikaty, niespójne zera wiodące oraz konkurencyjne interpretacje.
+- Testy modułu: 9/9 przechodziły lokalnie w Node 22 na kontrolowanych przypadkach. Nie jest to jeszcze wynik CI ani dowód poprawności na rzeczywistych plikach.
+- Biblioteki GIF i wideo: kandydaci, nie decyzje.
 - Rzeczywiste rendery użytkownika: nie zostały jeszcze użyte; test zaczyna się od kontrolowanego zestawu syntetycznego.
-- Ten dokument: eksperyment, który można wyrzucić bez wpływu na Jaskinię.
+- Eksport, dekodowanie obrazów, pamięć, kodeki i ruch sieciowy: jeszcze niesprawdzone.
+- Ten dokument i moduł: eksperyment, który można wyrzucić bez wpływu na Jaskinię.
