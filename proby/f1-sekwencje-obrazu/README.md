@@ -173,12 +173,15 @@ Nie „ładny ekran”, lecz:
 - zapis ograniczeń, licencji i kosztu zależności;
 - rekomendacja: awansować, zmienić bibliotekę albo zburzyć próbę.
 
-## Stan po pierwszym kroku
+## Stan po pierwszej iteracji
 
 - Cel i granica lokalnego przetwarzania: wynikają z rozmowy z właścicielem.
-- Powstał czysty moduł `sequence-names.mjs`: propozycje wzorców numeracji, kolejność liczbowa, grupowanie po katalogu i rozszerzeniu, luki, duplikaty, niespójne zera wiodące oraz konkurencyjne interpretacje.
-- Testy modułu: 10/10 przechodzi lokalnie w Node 22 na kontrolowanych przypadkach, w tym konflikt numeracji i nieznany katalog. Nie jest to jeszcze wynik CI ani dowód poprawności na rzeczywistych plikach.
-- Biblioteki GIF i wideo: kandydaci, nie decyzje.
-- Rzeczywiste rendery użytkownika: nie zostały jeszcze użyte; test zaczyna się od kontrolowanego zestawu syntetycznego.
-- Eksport, dekodowanie obrazów, pamięć, kodeki i ruch sieciowy: jeszcze niesprawdzone.
-- Ten dokument i moduł: eksperyment, który można wyrzucić bez wpływu na Jaskinię.
+- `sequence-names.mjs`: propozycje wzorców numeracji, kolejność liczbowa, grupowanie po katalogu i rozszerzeniu, luki, duplikaty, niespójne zera wiodące oraz konkurencyjne interpretacje. Nieznany katalog wymaga ręcznego potwierdzenia.
+- `playback.mjs`: niezależny zegar klatek liczony z czasu i FPS; nie zależy od liczby wywołań `requestAnimationFrame`. Uwzględnia loop, reverse i ping-pong, także przy starcie z bieżącej klatki.
+- Testy czystych modułów: **18/18 przechodzi lokalnie w Node 22** (10 analizatora nazw, 8 zegara). Nie jest to jeszcze wynik CI.
+- Prototyp przeglądarkowy: `index.html`, `styles.css`, `app.mjs`. Ma import wielu PNG, wybór katalogu, drag-and-drop plików, rozpoznane grupy, sekwencję ręczną, ręczne przesuwanie klatek, dekodowanie obrazu, podgląd oraz odtwarzanie.
+- Import sprawdza obrazy z maksymalnie dwoma równoległymi dekoderami i zamyka `ImageBitmap` po odczytaniu wymiarów. Podgląd tworzy i zwalnia tymczasowe adresy Blob. To jeszcze nie jest dowód skalowalności dla wielkich zestawów.
+- W prototypie jest samosprawdzian `?selftest=1` z syntetycznymi PNG 64×64. **Nie został jeszcze uruchomiony w przeglądarce**: Chromium w bieżącym środowisku testowym nie kończyło startu nawet z trybem headless/Xvfb. Nie twierdzimy więc, że interfejs przeszedł test przeglądarkowy.
+- Eksport GIF i wideo, pamięć dużych zestawów, dostępność kodeków i pełny test ruchu sieciowego: **jeszcze niesprawdzone**.
+- Biblioteki GIF i wideo: kandydaci, nie decyzje. Rzeczywiste rendery właściciela nie zostały jeszcze użyte.
+- Ten kod i dokumentacja pozostają próbą na gałęzi `probe/frame-maker-first-probe`; nie weszły do `main` ani na używany adres Jaskini.
