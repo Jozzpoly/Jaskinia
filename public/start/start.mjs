@@ -759,7 +759,9 @@ function obokSiebie() {
 // gry to nie wraca: ramka ładuje świat od nowa, i komunikat to mówi.
 function zamknijWszystkie() {
   if (przywroc) { przywrocZamkniete(); return; }
-  if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 5000); rysujGuzikiOkien(); return; }
+  // pytanie „na pewno?” czeka 10 s, nie 5: ślepa ręka 2 XII na wolnej maszynie (ciężka gra w oknie) nie zdążała z drugim
+  // kliknięciem, zanim pytanie zgasło; przypadkowemu zamknięciu i tak broni pytanie, a potem „przywróć”
+  if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 10000); rysujGuzikiOkien(); return; }
   clearTimeout(zamykanieCzeka); zamykanieCzeka = null;
   const okna = widoczneOkna();
   const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
