@@ -186,3 +186,137 @@ test('dowolne liczby w szczeblu imienia nie zawieszają twarzy: najwyżej NAJWIE
   assert.ok(ucieta(u, 300, 200) <= 200, 'wersja ucięta nie większa niż karta');
   assert.equal(ucieta(szczebel(DRABINA_DOMYSLNA, 'imie'), 300, 200), 9.5, 'domyślna bez zmian');
 });
+
+// Imię jak na plakacie (2 XII 2026, „Imię jest bohaterem”): ulozImie w public/start/drabina.mjs. Krój próbny zamiast
+// przeglądarki: szerokość znaku przy piśmie 100 px (wielka litera 70, reszta 55, odstęp 28, nawias 35). Krój z osią
+// szerokości mnoży to przez procent szerokości liter; krój bez osi mierzy się zawsze tak samo. Pole na imię liczone
+// jak w twarzy (start.mjs, rysujTresc): margines max(6, min(16, 5% szerokości)) i 4 px pasa życia. Napisał Opus czatu.
+import { ulozImie, LINIA_IMIENIA, PION, SZEROKOSCI_IMIENIA } from '../public/start/drabina.mjs';
+
+const znak = (c) => (c === ' ' ? 28 : /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(c) ? 70 : /[()]/.test(c) ? 35 : 55);
+const bezOsi = (t) => [...t].reduce((a, c) => a + znak(c), 0);
+const zOsia = (t, st) => bezOsi(t) * st / 100;
+const pole = (w, h) => { const pad = Math.max(6, Math.min(16, w * 0.05)); return { szer: w - 2 * pad - 4, wys: h - 2 * pad }; };
+const TYTULY = ['Cave Workbench', 'Jaskinia', 'Tysiąc', 'MultiWorld', 'LLM Live NPC', 'Simply Game', 'Cognitive Ecology', 'FrameMatter',
+  'Voxel Aeronautics Workshop', 'Box3D Character Controller', 'PROJECT ANVIL', 'ReflexBrain', 'MinecraftLike', 'Companion Brain',
+  'Box3D Native', 'Medium', 'JV Web', 'Splat Game Lab', 'Gloopipelago', 'Coopege', 'Jozzue Vehicles', 'Feniks Studio', 'JURE',
+  'JV Web Public', 'Combat Lab', 'Splot', 'MiniFeniks', 'Riftworks (WebXR)'];
+const IMIE = szczebel(DRABINA_DOMYSLNA, 'imie');
+
+test('ulozImie: imię, które mieści się od razu, stoi w rozmiarze startowym drabiny, w jednej linii, poziomo', () => {
+  assert.deepEqual(ulozImie('JV Web', IMIE, { w: 400, h: 200 }, pole(400, 200), bezOsi), { linie: ['JV Web'], rozmiar: 34, szerokosc: 100, pionowo: false });
+  assert.equal(ulozImie('', IMIE, { w: 400, h: 200 }, pole(400, 200), bezOsi), null);
+  assert.equal(ulozImie('   ', IMIE, { w: 400, h: 200 }, pole(400, 200), bezOsi), null);
+});
+
+test('ulozImie: wysoki wąski kafelek (Feniks Studio przy 1440, 65 × 197 px) bierze imię wzdłuż boku, ponad dwa razy większe', () => {
+  const k = { w: 65, h: 197 };
+  const poziomo = ulozImie('Feniks Studio', IMIE, k, pole(65, 197), bezOsi, { pion: false });
+  assert.deepEqual(poziomo, { linie: ['Feniks', 'Studio'], rozmiar: 9, szerokosc: 100, pionowo: false }, 'tak stało na pniu');
+  const u = ulozImie('Feniks Studio', IMIE, k, pole(65, 197), bezOsi);
+  assert.equal(u.pionowo, true);
+  assert.deepEqual(u.linie, ['Feniks Studio']);
+  assert.ok(Math.abs(u.rozmiar - 65 / 3.4) < 1e-9, `rozmiar ${u.rozmiar}: szczebel mierzy kafelek tak, jak widzi go imię (wysokość z szerokością na odwrót)`);
+  // ten sam kafelek obrócony (szerszy niż wysoki) nigdy nie daje pionu
+  assert.equal(ulozImie('Feniks Studio', IMIE, { w: 197, h: 65 }, pole(197, 65), bezOsi).pionowo, false);
+});
+
+test('ulozImie: węższe litery tylko wtedy, gdy krój je ma (MinecraftLike w kafelku 70 × 60 px)', () => {
+  const k = { w: 70, h: 60 };
+  assert.deepEqual(ulozImie('MinecraftLike', IMIE, k, pole(70, 60), zOsia), { linie: ['MinecraftLike'], rozmiar: 9, szerokosc: 75, pionowo: false });
+  // krój bez osi szerokości: wąska szerokość odpada, poziomo się nie mieści, kafelek nie jest wysoki → null (twarz sięga po wersję uciętą)
+  assert.equal(ulozImie('MinecraftLike', IMIE, k, pole(70, 60), bezOsi), null);
+  assert.equal(ucieta(IMIE, 70, 60), 9.5);
+  // a w kafelku wyższym niż szerokim imię, które poziomo się nie mieści, idzie wzdłuż boku zamiast wielokropka
+  const p = ulozImie('MinecraftLike', IMIE, { w: 66, h: 86 }, pole(66, 86), bezOsi);
+  assert.equal(p.pionowo, true);
+  assert.deepEqual(p.linie, ['MinecraftLike']);
+});
+
+test('ulozImie na 20 000 losowych kafelkach: całe imię, słowa niecięte, mieści się w polu, w granicach drabiny', () => {
+  const r = los(1202);
+  let pionowych = 0, wezszych = 0, pustych = 0;
+  for (let i = 0; i < 20000; i++) {
+    const w = 27 + r() * 700, h = 21 + r() * 600, t = TYTULY[Math.floor(r() * TYTULY.length)];
+    const mierz = r() < 0.5 ? bezOsi : zOsia;
+    const pl = pole(w, h);
+    const u = ulozImie(t, IMIE, { w, h }, pl, mierz);
+    const gdzie = `w=${w} h=${h} „${t}”`;
+    if (!u) {
+      // null tylko wtedy, gdy imię nie mieści się nawet w najmniejszym próbowanym rozmiarze, w żadnym podziale na
+      // najwyżej 3 linie (przegląd wszystkich podziałów, nie zawijanie) i w żadnej szerokości liter, którą krój ma
+      const st = mierz === zOsia ? Math.min(...SZEROKOSCI_IMIENIA) : 100;
+      const miesci = (mw, mh, dl, wsz) => {
+        const r0 = probyRozmiaru(IMIE, mw, mh).at(-1);
+        if (r0 > wsz) return false;
+        const ile = Math.max(1, Math.min(3, Math.floor(wsz / (r0 * LINIA_IMIENIA))));
+        const sl = t.split(' '), n = sl.length, ok = (a, b) => mierz(sl.slice(a, b).join(' '), st) / 100 * r0 <= dl;
+        if (ok(0, n)) return true;
+        for (let i = 1; i < n; i++) {
+          if (ile >= 2 && ok(0, i) && ok(i, n)) return true;
+          for (let j = i + 1; j < n; j++) if (ile >= 3 && ok(0, i) && ok(i, j) && ok(j, n)) return true;
+        }
+        return false;
+      };
+      assert.ok(!miesci(w, h, pl.szer, pl.wys) && !(h > w && miesci(h, w, pl.wys, pl.szer)), `null, choć imię mieści się w najmniejszym rozmiarze: ${gdzie}`);
+      pustych++;
+      continue;
+    }
+    assert.equal(u.linie.join(' '), t, `całe imię, bez wielokropka: ${gdzie}`);
+    assert.ok(u.linie.length >= 1 && u.linie.length <= 3, gdzie);
+    const [dl, wsz, mw, mh] = u.pionowo ? [pl.wys, pl.szer, h, w] : [pl.szer, pl.wys, w, h];
+    if (u.pionowo) { pionowych++; assert.ok(h > w, `pion tylko w kafelku wyższym niż szerokim: ${gdzie}`); }
+    for (const l of u.linie) assert.ok(mierz(l, u.szerokosc) / 100 * u.rozmiar <= dl + 1e-9, `linia „${l}” szersza niż pole: ${gdzie}`);
+    assert.ok(u.linie.length === 1 ? u.rozmiar <= wsz : u.linie.length * u.rozmiar * LINIA_IMIENIA <= wsz + 1e-9, `linie wyższe niż pole: ${gdzie}`);
+    assert.ok(probyRozmiaru(IMIE, mw, mh).some((x) => Math.abs(x - u.rozmiar) < 1e-12), `rozmiar spoza prób drabiny: ${gdzie}`);
+    if (u.szerokosc !== 100) { wezszych++; assert.equal(mierz, zOsia, `węższe litery u kroju bez osi: ${gdzie}`); }
+  }
+  // los sięga po wszystkie drogi
+  assert.ok(pionowych > 100 && wezszych > 100 && pustych > 10, `pionowych ${pionowych}, węższych ${wezszych}, pustych ${pustych}`);
+});
+
+test('ulozImie bez osi i bez pionu: gdzie dawny Start mieścił imię w rozmiarze startowym, rozmiar i linie są te same', () => {
+  // dawna pętla imienia (start.mjs przed 2 XII): rozmiar startowy, zawijanie po słowach do ileLinii, bez cięcia słowa
+  const dawneLinie = (t, r, szer, ile) => {
+    const linie = []; let linia = '';
+    for (const s of t.split(' ')) {
+      const p = linia ? linia + ' ' + s : s;
+      if (bezOsi(p) / 100 * r <= szer || !linia) { if (!linia && bezOsi(s) / 100 * r > szer) return null; linia = p; continue; }
+      linie.push(linia); linia = s;
+      if (linie.length === ile) return null;
+    }
+    linie.push(linia);
+    // jak dawne zaSzeroka: linia zaczęta słowem szerszym niż pole odpada
+    return linie.length <= ile && linie.every((l) => bezOsi(l) / 100 * r <= szer) ? linie : null;
+  };
+  const r = los(1203);
+  let porownan = 0;
+  for (let i = 0; i < 20000; i++) {
+    const w = 27 + r() * 700, h = 21 + r() * 600, t = TYTULY[Math.floor(r() * TYTULY.length)];
+    const pl = pole(w, h), start = probyRozmiaru(IMIE, w, h)[0];
+    const ile = Math.max(1, Math.min(3, Math.floor(pl.wys / (start * LINIA_IMIENIA))));
+    const dawne = start <= pl.wys ? dawneLinie(t, start, pl.szer, ile) : null;
+    if (!dawne) continue;
+    porownan++;
+    const u = ulozImie(t, IMIE, { w, h }, pl, bezOsi, { pion: false });
+    assert.equal(u.rozmiar, start, `rozmiar: w=${w} h=${h} „${t}”`);
+    assert.deepEqual(u.linie, dawne, `linie: w=${w} h=${h} „${t}”`);
+  }
+  assert.ok(porownan > 5000, `porównań ${porownan}`);
+});
+
+test('ulozImie przy dowolnych liczbach w szczeblu imienia: liczba pomiarów ograniczona, wynik w polu', () => {
+  const r = los(1204);
+  for (let i = 0; i < 3000; i++) {
+    const od = r() * 50 + 1e-6;
+    const s = { co: 'imie', miara: { szer: r() * 1e6 + 1e-9, wys: r() * 1e6 + 1e-9 }, rozmiar: { od, do: od + r() * 1e9 } };
+    const w = 27 + r() * 3000, h = 21 + r() * 3000, t = TYTULY[Math.floor(r() * TYTULY.length)];
+    let pomiarow = 0;
+    const mierz = (x, st) => { pomiarow++; return zOsia(x, st); };
+    const u = ulozImie(t, s, { w, h }, pole(w, h), mierz);
+    const slow = t.split(' ').length;
+    assert.ok(pomiarow <= 2 * (1 + SZEROKOSCI_IMIENIA.length * (1 + NAJWIECEJ_PROB * 2 * slow)), `pomiarów ${pomiarow}: w=${w} h=${h}`);
+    if (u) assert.ok(u.rozmiar <= (u.pionowo ? pole(w, h).szer : pole(w, h).wys) + 1e-9, `pismo większe niż pole: w=${w} h=${h}`);
+  }
+  assert.ok(PION.zysk >= PION.zysk_waskie && PION.zysk_waskie > 1, 'pion wygrywa tylko wyraźnie większym pismem');
+});
