@@ -447,8 +447,9 @@ function rysujPasek() {
   $('czeka').hidden = !ileCzeka;
   $('czeka').textContent = 'czeka: ' + ileCzeka;
   $('czeka').title = 'Propozycje i prośby, które czekają na właściciela. Rozstrzyga się je na stronie gospodarza.';
-  $('przelacz').textContent = t >= 0.5 ? 'połóż' : 'nadmuchaj';
-  $('przelacz').title = t >= 0.5 ? 'Wróć do stanu stałego: rzeczy płyną tam, gdzie je położyłeś' : 'Nadmuchaj: rzeczy wypełniają okno, ważniejsze większe';
+  // słowa ręki zamiast „połóż / nadmuchaj” (ślepa ręka 1 XII: „połóż” brzmiało jak polecenie dla jednej rzeczy)
+  $('przelacz').textContent = t >= 0.5 ? 'po mojemu' : 'mozaika';
+  $('przelacz').title = t >= 0.5 ? 'Stan stały: kafelki wracają tam, gdzie je przeciągnąłeś' : 'Stan ciekły: kafelki wypełniają ekran jak mozaika, ważniejsze są większe';
   const g = $('wejscie'), p = $('wejscie-panel');
   // Na wąskim ekranie imię stoi już w linii stanu, więc guzik mówi samo "wyjdź" i mieści się w jednym rzędzie.
   g.replaceChildren();
@@ -507,7 +508,7 @@ function rysujKarte() {
   k.textContent = '';
   k.dataset.id = p.id;
   k.hidden = false;
-  const tekstSlowa = el('textarea', { placeholder: 'Twoje słowo przy tej rzeczy', 'aria-label': 'Twoje słowo przy tej rzeczy' });
+  const tekstSlowa = el('textarea', { placeholder: 'Twoje słowo o tym projekcie (przeczytają je agenci)', 'aria-label': 'Twoje słowo o tym projekcie' });
   tekstSlowa.value = szkic;
   wloz(k,
     el('button', { klasa: 'zamknij', tekst: '×', 'aria-label': 'Zamknij kartę', klik: () => wybierz(null) }),
@@ -516,13 +517,13 @@ function rysujKarte() {
     p.opis ? el('p', { tekst: p.opis }) : null,
     p.wejscie ? el('p', { klasa: 'ciche', tekst: p.wejscie }) : null,
     // "tu, bo": każde miejsce wie, skąd się wzięło
-    el('p', { klasa: 'bo', tekst: m && m.kto ? `Leży tu, bo położył ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (wielkość z ręki: ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją kładziesz.' : 'Leży w siatce domyślnej: nikt jej jeszcze nie położył.') }),
+    el('p', { klasa: 'bo', tekst: m && m.kto ? `Stoi tu, bo tu przeciągnął ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (kafelek ' + (m.skala > 1 ? 'powiększony' : 'zmniejszony') + ' do ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją przenosisz.' : 'Stoi na miejscu, które dał jej Start: nikt jej jeszcze nie przeciągnął. W stanie stałym przeciągnij ją tam, gdzie ma stać.') }),
     el('div', { klasa: 'ruchy' },
       p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', klik: () => otworzGre(p) })) : null,
-      el('button', { tekst: 'większa', title: 'Powiększ tę rzecz (w stanie ciekłym: ważniejsza)', klik: () => zmienSkale(p.id, 1.25) }),
-      el('button', { tekst: 'mniejsza', title: 'Pomniejsz tę rzecz', klik: () => zmienSkale(p.id, 0.8) }),
-      m && m.id ? el('button', { tekst: 'oddaj siatce', title: 'Zdejmij miejsce z ręki: rzecz wraca do siatki domyślnej', klik: () => oddajSiatce(p.id) }) : null,
-      p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', tekst: 'źródło' }) : null,
+      el('button', { tekst: 'większy kafelek', title: 'Powiększ kafelek tego projektu na płótnie (w mozaice zajmie więcej miejsca)', klik: () => zmienSkale(p.id, 1.25) }),
+      el('button', { tekst: 'mniejszy kafelek', title: 'Zmniejsz kafelek tego projektu na płótnie', klik: () => zmienSkale(p.id, 0.8) }),
+      m && m.id ? el('button', { tekst: 'miejsce od Startu', title: 'Zapomnij, gdzie go przeciągnąłeś: kafelek wraca na miejsce, które daje mu Start (Twoje położenie zostaje odłożone, nie skasowane)', klik: () => oddajSiatce(p.id) }) : null,
+      p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', title: 'Kod tego projektu, w nowej karcie przeglądarki', tekst: 'kod' }) : null,
       el('a', { klasa: 'guzik', href: '/#rzecz=' + p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
     tekstSlowa,
     el('div', { klasa: 'ruchy' }, el('button', { tekst: 'Zostaw słowo', klik: async (e) => {
@@ -664,7 +665,7 @@ async function oddajSiatce(id) {
   if (!o.ok) { komunikat(o.blad, true); return; }
   if (o.dane.skutek !== 'propozycja') zapamietajGest(gest);
   await drzwi.dogon().catch(() => {});
-  komunikat(o.dane.skutek === 'propozycja' ? 'Poszło jako propozycja.' : 'Rzecz wróciła do siatki domyślnej. Jej położenie z ręki jest odłożone, nie skasowane.');
+  komunikat(o.dane.skutek === 'propozycja' ? 'Poszło jako propozycja.' : 'Kafelek wrócił na miejsce od Startu. Twoje położenie jest odłożone, nie skasowane.');
 }
 async function zamien(a, b) {
   const sa = srodekStaly(a), sb = srodekStaly(b);
