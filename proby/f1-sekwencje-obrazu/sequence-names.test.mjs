@@ -82,3 +82,10 @@ test('preserves original spelling of paths while normalizing only for comparison
   assert.equal(result.candidates.length, 1);
   assert.equal(result.candidates[0].files[0].path, originalPath);
 });
+
+test('marks bare filenames for review because their source directory is unknown', () => {
+  const result = analyzeSequenceNames(['frame001.png', 'frame002.png', 'frame003.png']);
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.candidates[0].directoryKnown, false);
+  assert.equal(result.candidates[0].requiresReview, true);
+});
