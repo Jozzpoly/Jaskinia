@@ -14,10 +14,12 @@ export const DL_WARTOSCI = 24;
 export const DL_ZDARZENIA = 200;
 const KLUCZY = 64; // tyle kluczy z jednej wiadomości w ogóle oglądamy (umowa mówi o 24)
 
-const jednaLinia = (t) => String(t).replace(/\s+/g, ' ').trim();
+// Najpierw ucinamy, potem składamy białe znaki: świat może przysłać 100 MB tekstu, a zamiana na całości trzymała stronę
+// Startu kilka sekund (niezależny atak na #122, 2 XII: 8,2 s przy jednym zdarzeniu). Zapas ×4 na zwinięte odstępy.
+const jednaLinia = (t, ile) => (typeof t === 'string' ? t : typeof t === 'boolean' ? String(t) : '').slice(0, ile * 4).replace(/\s+/g, ' ').trim();
 
 export function nazwaSygnalu(k) {
-  return jednaLinia(k).slice(0, DL_NAZWY);
+  return jednaLinia(k, DL_NAZWY).slice(0, DL_NAZWY);
 }
 
 // Dopisuje liczbę do serii i ucina serię od najstarszej strony. Zwraca tę samą tablicę.
@@ -41,7 +43,7 @@ export function przyjmijSygnaly(sygnaly, wartosci, { nazw = NAZW, probek = PROBE
     const w = wartosci[k0];
     const s = sygnaly.get(k) || { probki: [], tekst: null };
     if (typeof w === 'number' && Number.isFinite(w)) { dopiszProbke(s.probki, w, probek); s.tekst = null; }
-    else if (typeof w === 'string' || typeof w === 'boolean') s.tekst = jednaLinia(w).slice(0, DL_WARTOSCI);
+    else if (typeof w === 'string' || typeof w === 'boolean') s.tekst = jednaLinia(w, DL_WARTOSCI).slice(0, DL_WARTOSCI);
     else continue;
     sygnaly.set(k, s);
     zmiana = true;
@@ -59,7 +61,7 @@ export function poziomZdarzenia(p) {
 // Zdarzenie albo znacznik do listy okna (najnowsze pierwsze, najwyżej ZDARZEN). Pusty tekst nic nie dopisuje.
 export function dopiszZdarzenie(lista, tekst, poziom, kiedy = new Date(), max = ZDARZEN) {
   if (typeof tekst !== 'string') return false;
-  const t = jednaLinia(tekst).slice(0, DL_ZDARZENIA);
+  const t = jednaLinia(tekst, DL_ZDARZENIA).slice(0, DL_ZDARZENIA);
   if (!t) return false;
   lista.unshift({ tekst: t, poziom: poziomZdarzenia(poziom), kiedy });
   if (lista.length > max) lista.length = max;

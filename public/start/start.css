@@ -93,12 +93,13 @@ button[hidden], .guzik[hidden] { display: none; }
    Prawy margines zostawia wolny róg do zmiany rozmiaru okna; na telefonie bez wykresików i najwyżej trzy nazwy. */
 #okna-startu .mowa-pod { flex: none; display: flex; align-items: center; gap: .9rem; min-width: 0; overflow: hidden; white-space: nowrap; padding: .14rem 1.3rem .14rem .6rem; background: var(--plyta); box-shadow: inset 0 1px 0 var(--linia); color: var(--ciche); font-size: 11.5px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 #okna-startu .mowa-pod[hidden] { display: none; }
-#okna-startu .mowa-pod .syg { flex: none; display: inline-flex; align-items: center; gap: .3rem; }
+/* nazwy ustępują zdarzeniu: długie nazwy świata wypychały „błąd” poza pas (niezależny atak na #122, uwaga 2) */
+#okna-startu .mowa-pod .syg { flex: 0 1 auto; min-width: 2.5rem; overflow: hidden; display: inline-flex; align-items: center; gap: .3rem; }
 #okna-startu .mowa-pod .syg-wartosc { min-width: 3.5ch; color: var(--tekst); font-weight: 600; }
 #okna-startu .mowa-pod svg { width: 3.4em; height: 1.15em; }
 #okna-startu .mowa-pod svg.pusty { display: none; }
 #okna-startu .mowa-pod polyline { fill: none; stroke: var(--akcent); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-#okna-startu .mowa-pod .zdarzenie { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+#okna-startu .mowa-pod .zdarzenie { flex: 0 1 auto; min-width: min(12rem, 35%); margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 #okna-startu .mowa-pod .zdarzenie:is(.uwaga, .blad) { border-left: 2px solid currentColor; padding-left: .35rem; }
 #okna-startu .mowa-pod .zdarzenie:is(.uwaga, .flag) { color: var(--akcent); }
 #okna-startu .mowa-pod .zdarzenie.blad { color: var(--znak); font-weight: 600; }
