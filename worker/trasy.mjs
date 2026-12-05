@@ -4,12 +4,14 @@
 
 export const WERSJA_SZKIELETU = 'szkielet-1';
 
-export function json(body, status = 200) {
+export function json(body, status = 200, dodatkowe = null) {
   return new Response(JSON.stringify(body, null, 2), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      // Trzeci argument jest dla odpowiedzi, które niosą coś jeszcze: dziś Set-Cookie z drzwi właściciela.
+      ...(dodatkowe || {}),
     },
   });
 }
@@ -23,6 +25,10 @@ export function zdrowie(request, env = {}) {
     zmienneAccess: Boolean(env.POLICY_AUD && env.TEAM_DOMAIN),
     sekretDanych: Boolean(env.GITHUB_DANE_TOKEN),
     pamiecFaktow: Boolean(env.FAKTY),
+    // Krok 1 rdzenia (15 XI 2026): czy ten adres ma magazyn, klucze i czy jest podglądem z jawnymi kluczami próbnymi.
+    miejsce: Boolean(env.MIEJSCE),
+    klucze: Boolean(env.KLUCZE),
+    podglad: env.PODGLAD === 'tak',
   };
 }
 
