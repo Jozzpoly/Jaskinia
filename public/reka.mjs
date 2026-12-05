@@ -9,7 +9,7 @@
 export const CZASOWNIKI_REKI = [
   { nazwa: 'start.przesun-widok', twarz: 'start', co: 'Przesuwanie widoku', jak: 'przeciągnij puste miejsce (albo środkowym przyciskiem); na dotyku jednym palcem' },
   { nazwa: 'start.przybliz', twarz: 'start', co: 'Przybliżanie', jak: 'kółko w miejscu kursora; na dotyku dwa palce. Z bliska projekt pokazuje swoje gałęzie' },
-  { nazwa: 'start.stan', twarz: 'start', co: 'Stan stały albo ciekły', jak: 'suwak u góry: stały to położenia z ręki, ciekły liczy się z położeń stałego' },
+  { nazwa: 'start.stan', twarz: 'start', co: 'Stan stały albo ciekły', jak: 'suwak u góry albo guzik obok niego („mozaika” / „po mojemu”): stały to miejsca, w które przeciągnąłeś kafelki, ciekły wypełnia ekran mozaiką liczoną z nich' },
   { nazwa: 'start.poloz-projekt', twarz: 'start', co: 'Położenie projektu (stan stały)', jak: 'przeciągnij projekt, żeby go położyć; zapis idzie dopiero, gdy puścisz, i nic nie rusza się samo', zapisuje: 'miejsce/1' },
   { nazwa: 'start.zamien-projekty', twarz: 'start', co: 'Zamiana miejscami (stan ciekły)', jak: 'upuść projekt na inny; to jeden gest z dwóch zapisów', zapisuje: 'miejsce/1' },
   { nazwa: 'start.karta', twarz: 'start', co: 'Karta projektu', jak: 'dotknij projekt: czym jest, skąd się tu wziął, wejście do grania i miejsce na słowo' },
