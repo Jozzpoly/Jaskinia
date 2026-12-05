@@ -252,3 +252,63 @@ test('SK17. odpowiedzi liczą się oczami czytającego i bez odłożonych (miara
   ok(await s.ruch('jozz', { op: 'sk17-odloz-1', co: 'odloz', rzecz: jawna.rzecz, wersja: 'dowolna' }));
   assert.deepEqual(do_('agent-b').wiadomosci.map((w) => w.odpowiedzi), [0], 'odłożona odpowiedź się nie liczy');
 });
+
+// --- po ataku Carbona z 5 XII 2026 (druga linia z rodziny Gemini, przyrząd atak-carbon-113.mjs) ---------------------
+
+test('SK18. wiadomość nie czeka na przyjęcie: w obszarze, gdzie agent tylko proponuje, dostaje 403, a nikt nie dostaje wiadomości podpisanej cudzym imieniem (S113-A1)', async () => {
+  const { r, ok, wyslij, do_ } = await swiat();
+  const w = await wyslij('agent-a', { do: ['jozz', 'agent-b'], temat: 'Pytanie przy projekcie', tresc: 'Hej Jozz i B!' }, { obszar: r.meta('obszar_glowny') });
+  assert.equal(w.status, 403, JSON.stringify(w));
+  assert.match(w.blad, /nie czeka na przyjęcie/);
+  assert.deepEqual(do_('jozz').wiadomosci, []);
+  assert.deepEqual(do_('agent-b').wiadomosci, []);
+  // ta sama wiadomość bez pola obszar idzie do obszaru Nowe i dochodzi z prawdziwym nadawcą
+  ok(await wyslij('agent-a', { do: ['jozz', 'agent-b'], tresc: 'Hej Jozz i B!' }));
+  assert.deepEqual(do_('jozz').wiadomosci.map((m) => [m.od, m.tresc]), [['agent-a', 'Hej Jozz i B!']]);
+  assert.deepEqual(do_('agent-b').wiadomosci.map((m) => [m.od, m.tresc]), [['agent-a', 'Hej Jozz i B!']]);
+});
+
+test('SK19. wiadomości się nie kopiuje: kopia omijała sprawdzenie adresatów (S113-A2)', async () => {
+  const { s, ok, wyslij } = await swiat();
+  const m = ok(await wyslij('jozz', { do: ['agent-a'], tresc: 'oryginał' }));
+  const k = await s.ruch('agent-a', { op: 'sk19-kopia', co: 'kopiuj', rzecz: m.rzecz, zmien: { do: ['agent-a'] } });
+  assert.equal(k.status, 422, JSON.stringify(k));
+  assert.match(k.blad, /wiadomosc\/1 się nie kopiuje/);
+});
+
+test('SK20. własne wiadomości do wszystkich nie zjadają okna liczby: pilna od agenta pod dziesięcioma ogłoszeniami właściciela jest widoczna (S113-B1)', async () => {
+  const { ok, wyslij, do_ } = await swiat();
+  const pilna = ok(await wyslij('agent-a', { do: ['jozz'], pilnosc: 'budzi', temat: 'PILNE', tresc: 'Ważna wiadomość od agent-a' }));
+  for (let i = 1; i <= 10; i++) ok(await wyslij('jozz', { do: ['wszyscy'], tresc: 'Ogłoszenie #' + i }));
+  const u = do_('jozz', { najnowsze: true, ile: 10 });
+  assert.deepEqual(u.wiadomosci.map((m) => m.rzecz), [pilna.rzecz]);
+  assert.equal(u.wiecej, false);
+  assert.equal(u.ostatni, u.wiadomosci[0].akt, 'kursor to akt wiadomości, którą czytający widzi');
+  assert.deepEqual(tresci(do_('jozz', { ile: 1 })), ['Ważna wiadomość od agent-a'], 'kursor linii (od) też jej nie gubi');
+});
+
+test('SK21. wiadomości do wszystkich w obszarze bez wstępu nie zatykają skrzynki agenta, a kursory nie zdradzają ich numerów aktów (S113-B2)', async () => {
+  const { s, ok, wyslij, do_ } = await swiat();
+  const zadanie = ok(await wyslij('jozz', { do: ['agent-b'], pilnosc: 'budzi', tresc: 'Zadanie dla agent-b' }));
+  const pryw = ok(await s.ruch('jozz', { op: 'sk21-obszar', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Prywatny brudnopis', widzi: 'wlasciciel' } })).rzecz;
+  const szkice = [];
+  for (let i = 1; i <= 10; i++) szkice.push(ok(await wyslij('jozz', { do: ['wszyscy'], tresc: 'Szkic #' + i }, { obszar: pryw })));
+  const b = do_('agent-b', { najnowsze: true, ile: 10 });
+  assert.deepEqual(b.wiadomosci.map((m) => m.rzecz), [zadanie.rzecz]);
+  assert.equal(b.wiecej, false);
+  assert.equal(b.ostatni, b.wiadomosci[0].akt);
+  assert.equal(b.najstarszy, b.wiadomosci[0].akt);
+  const akty = new Set(szkice.map((x) => x.wersja));
+  assert.ok(!akty.has(b.ostatni) && !akty.has(b.najstarszy), 'żaden kursor nie jest aktem z obszaru bez wstępu');
+  const linia = do_('agent-b', { od: 0, ile: 5 });
+  assert.deepEqual(linia.wiadomosci.map((m) => m.rzecz), [zadanie.rzecz]);
+  assert.ok(!akty.has(linia.ostatni), 'kursor linii też nie');
+});
+
+test('SK22. wiadomość do mnie i do wszystkich przychodzi raz (dwa wiersze adresu, jedna wiadomość)', async () => {
+  const { ok, wyslij, do_ } = await swiat();
+  ok(await wyslij('agent-a', { do: ['jozz', 'wszyscy'], tresc: 'raz' }));
+  assert.deepEqual(tresci(do_('jozz')), ['raz']);
+  assert.deepEqual(tresci(do_('jozz', { najnowsze: true })), ['raz']);
+  assert.deepEqual(tresci(do_('agent-b')), ['raz']);
+});

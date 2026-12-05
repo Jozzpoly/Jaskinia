@@ -68,7 +68,8 @@ export const ROLE = ['wlasciciel', 'agent', 'automat'];
 const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'poswiadczenie', 'pokretlo', 'wartosc', 'zestaw', 'plik', 'okno', 'pochodzenie', 'punkt'];
 // Warianty (19 XI 2026): czego się nie kopiuje. Kopia prawa (obszar, uczestnik), tożsamości (poświadczenie), okna,
 // propozycji albo kształtu nie byłaby wariantem, tylko drugą rzeczą o tym samym znaczeniu; kopia pochodzenia nie ma sensu.
-const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod'];
+// wiadomosc: kopia omijała sprawdzenie adresatów i nadawcy (atak Carbona S113-A2, 5 XII 2026); wiadomość pisze się od nowa
+const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod', 'wiadomosc'];
 // Jak jawny jest obszar: kto go widzi. Ruch pośredni (kopia, powrót kopii do źródła, powrót do punktu, cofnięcie,
 // cofnięcie gestu, powrót do układu, domyślny), po którym jakąś treść widzi więcej osób niż przedtem, jest publikacją,
 // a publikacja ma być gestem właściciela (_publikuje, _odmowaPublikacji).
@@ -578,28 +579,34 @@ export class Srodowisko {
     return Array.isArray(rodzaje) ? [...new Set(rodzaje)].filter((x) => typeof x === 'string' && RODZAJ_LUB_NAZWA.test(x)).slice(0, 24) : [];
   }
 
-  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = {}) {
+  // Warunek SQL "to widzi czytający" dla tabeli rzeczy pod aliasem r: jedno miejsce dla spisu i dla skrzynki, żeby obie
+  // drogi nie rozjechały się po cichu (skrzynka filtrowała to dopiero po LIMIT, atak Carbona S113-B2, 5 XII 2026).
+  _warunekWidac(dla) {
     const war = [], par = [];
     // Czytający podany wprost: rzeczy z obszarów, których nie widzi, nie trafiają nawet do liczenia.
-    if (dla !== undefined) {
-      const zle = this._niewidoczneDla(dla);
-      if (zle) {
-        const ids = zle.filter((x) => x !== null);
-        const glowny = zle.includes(null);
-        if (glowny) war.push('r.obszar IS NOT NULL');
-        if (ids.length) {
-          const pyt = ids.map(() => '?').join(', ');
-          war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
-          par.push(...ids);
-          // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
-          // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
-          // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
-          // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
-          war.push(`r.id NOT IN (${pyt})`);
-          par.push(...ids);
-        }
+    const zle = this._niewidoczneDla(dla);
+    if (zle) {
+      const ids = zle.filter((x) => x !== null);
+      const glowny = zle.includes(null);
+      if (glowny) war.push('r.obszar IS NOT NULL');
+      if (ids.length) {
+        const pyt = ids.map(() => '?').join(', ');
+        war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
+        par.push(...ids);
+        // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
+        // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
+        // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
+        // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
+        war.push(`r.id NOT IN (${pyt})`);
+        par.push(...ids);
       }
     }
+    return { war, par };
+  }
+
+  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = {}) {
+    const war = [], par = [];
+    if (dla !== undefined) { const w = this._warunekWidac(dla); war.push(...w.war); par.push(...w.par); }
     let trzebaTresci = false;
     // `po`: tylko rzeczy zmienione po akcie o tym numerze (z `odlozone: 'razem'` także te, które po nim odłożono).
     // To pytanie zadaje każda otwarta strona po każdej zmianie, więc idzie zawsze po indeksie aktu (`zrodlo` niżej):
@@ -2126,6 +2133,9 @@ export class Srodowisko {
       if (jego.tryb === 'odmowa' || (jego.tryb === 'propozycja' && ocena.tryb === 'skutek')) ocena = jego;
     }
     if (ocena.tryb === 'odmowa') return blad(ocena.status, ocena.powod);
+    // Nowa wiadomość nie czeka na przyjęcie: przyjęta propozycja zapisuje rzecz ręką przyjmującego, więc wiadomość agenta
+    // wychodziła podpisana jego imieniem, a do jego skrzynki nie trafiała wcale (atak Carbona S113-A1, 5 XII 2026).
+    if (rodzaj === 'wiadomosc/1' && !stara && ocena.tryb === 'propozycja') return blad(403, 'wiadomość nie czeka na przyjęcie: po przyjęciu podpisałby ją przyjmujący. Połóż ją tam, gdzie kładziesz ze skutkiem: bez pola obszar trafi do obszaru Nowe');
     const uwagi = { ...(spr.nieznane.length ? { nieznane_cechy: spr.nieznane } : {}), ...(spr.bezKsztaltu ? { uwaga: `rodzaj ${rodzaj} nie ma kształtu: rzecz jest zapisana i widoczna, ale niczego w niej nie sprawdzono` } : {}) };
     if (ocena.tryb === 'skutek') {
       const p = await this.r.przygotujPolozenie({ op, rodzaj, tresc: trescRzeczy({ obszar, cechy, odlozone, powod, zNatury }), glowa: 'rzecz:' + id, wersja: stara ? wersja : null });
@@ -2288,6 +2298,8 @@ export class Srodowisko {
       return this._zatwierdz(kto, [{ p, id: pr.id, rodzaj: 'propozycja/1', obszar: pr.obszar, cechy: nc, odlozone: false, ksztalt: ksztaltProp }], slad, { skutek: nc.stan, propozycja: pr.id });
     }
     if (autor && rola !== 'wlasciciel') return blad(403, 'autor nie przyjmuje własnej propozycji');
+    // propozycja nowej wiadomości złożona przed 5 XII: przyjęcie podpisałoby ją przyjmującym (S113-A1); da się ją tylko odrzucić
+    if (pr.cechy.rodzaj === 'wiadomosc/1' && !pr.cechy.rzecz) return blad(409, 'propozycji wiadomości nie da się przyjąć: wiadomość podpisałby przyjmujący. Odrzuć ją; autor napisze ją jeszcze raz tam, gdzie kładzie ze skutkiem');
     if (sam.tryb !== 'skutek') return blad(403, ODMOWA_PRZYJECIA + (sam.powod ? ` (${sam.powod})` : ''));
     if (pr.cechy.rzecz && !stara) return blad(409, 'rzecz, której dotyczy propozycja, już nie istnieje pod tym identyfikatorem');
     if (stara && stara.wersja !== pr.cechy.wersja) return blad(409, 'rzecz zmieniła się od czasu propozycji; odrzuć ją albo poproś o nową', { wersja: stara.wersja });
@@ -2464,11 +2476,18 @@ export class Srodowisko {
   skrzynka(kto, { od = 0, ile = 50, najnowsze = false, przed = null } = {}) {
     const n = Math.max(1, Math.min(200, Number.isInteger(ile) ? ile : 50));
     const start = Number.isInteger(od) && od > 0 ? od : 0;
+    // Własne, odłożone i leżące tam, dokąd czytający nie ma wstępu, odpadają już w zapytaniu, PRZED granicą liczby:
+    // filtr dopiero w pętli dawał pustą skrzynkę, gdy okno liczby zjadły własne ogłoszenia albo cudze prywatne notatki
+    // do wszystkich, a kursory ostatni i najstarszy zdradzały numery aktów z obszaru bez wstępu (atak Carbona S113-B1
+    // i S113-B2, 5 XII 2026). DISTINCT, bo wiadomość do mnie i do wszystkich ma dwa wiersze adresu.
+    const w = this._warunekWidac(kto);
+    const filtr = ['s.adresat IN (?, \'wszyscy\')', 'r.odlozone = 0', 'r.utworzyl <> ?', ...w.war];
+    const par = [kto, kto, ...w.par];
+    const pytaj = (dod, dodPar, kolejnosc) => this.q(`SELECT DISTINCT s.rzecz AS rzecz, s.akt AS akt FROM skrzynka s JOIN rzeczy r ON r.id = s.rzecz
+      WHERE ${[...filtr, ...dod].join(' AND ')} ORDER BY s.akt ${kolejnosc} LIMIT ?`, ...par, ...dodPar, n + 1);
     const wiersze = najnowsze
-      ? (Number.isInteger(przed) && przed > 0
-        ? this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt < ? ORDER BY akt DESC LIMIT ?`, kto, przed, n + 1)
-        : this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') ORDER BY akt DESC LIMIT ?`, kto, n + 1))
-      : this.q(`SELECT rzecz, akt FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND akt > ? ORDER BY akt LIMIT ?`, kto, start, n + 1);
+      ? (Number.isInteger(przed) && przed > 0 ? pytaj(['s.akt < ?'], [przed], 'DESC') : pytaj([], [], 'DESC'))
+      : pytaj(['s.akt > ?'], [start], 'ASC');
     const brane = wiersze.slice(0, n);
     const mapa = this.rzeczyWiele(brane.map((w) => w.rzecz), { dla: kto });
     const czytane = new Set();
