@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { wartosci } from '../public/pierwsze-wejscie/klucz.mjs';
 import { wczytajKlucze, ktoTo } from './klucze.mjs';
 
-test('PW1. linijka dla agenta otwiera Miejsce: KLUCZE czyta się bez błędu, a hasło z punktu 1 przedstawia się jako jozz', async () => {
+test('PW1. linijka dla agenta otwiera Miejsce: KLUCZE czyta się bez błędu, a hasło z punktu 2 przedstawia się jako jozz', async () => {
   const w = await wartosci();
   assert.match(w.klucz, /^[A-Za-z0-9_-]{43}$/, 'hasło: 256 bitów w base64url, bez spacji');
   const k = wczytajKlucze({ KLUCZE: w.klucze });
@@ -53,3 +53,10 @@ test('PW5. jego adres ma odcisk jego hasła: KLUCZE w ustawieniach produkcji czy
   const jego = k.wpisy[0][1];
   assert.ok(!String(cfg.previews.vars.KLUCZE || '').includes(jego), 'podglądy mają własne klucze próbne, nie odcisk jego hasła');
 });
+
+test('PW6. linijka dla agenta stoi przed hasłem, żeby w schowku nie leżało hasło, kiedy wkleja coś w czacie (uwaga U1 Opusa czatu pod #117); zdania nie obiecują więcej, niż strona robi (U2, U3)', async () => {
+  const html = await readFile(new URL('../public/pierwsze-wejscie/index.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="klucze"') < html.indexOf('id="klucz"'), 'linijka dla agenta (klucze) ma być przed hasłem (klucz)');
+  assert.ok(!/notatce na telefonie/.test(html), 'przykład z notatką na telefonie zniknął: notatka to nie menedżer haseł');
+  assert.ok(!/nie ma do tego pozwolenia/.test(html), 'zdanie mówi o połączeniach, nie o każdym wysłaniu');
+});

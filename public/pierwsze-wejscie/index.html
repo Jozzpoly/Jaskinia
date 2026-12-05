@@ -24,26 +24,27 @@
 <body>
 <main>
   <h1>Twoje hasło do nowej Jaskini</h1>
-  <p>Ta strona wymyśla Ci hasło, tu, w Twojej przeglądarce. Nie wysyła go nikomu, bo nie ma do tego pozwolenia.
-    Do Cloudflare ani do GitHuba nie wchodzisz: to robią agenci.</p>
+  <p>Ta strona wymyśla Ci hasło, tu, w Twojej przeglądarce. Nie łączy się z żadnym serwerem: jej ustawienia zabraniają
+    połączeń. Do Cloudflare ani do GitHuba nie wchodzisz: to robią agenci.</p>
 
-  <h2>1. Zapisz swoje hasło</h2>
-  <p>Zapisz je tam, gdzie trzymasz hasła, na przykład w notatce na telefonie. Bez niego nie wejdziesz.</p>
+  <h2>1. Wklej Opusowi Code w czacie tę linijkę</h2>
+  <p>To nie jest hasło, tylko jego odcisk: z odcisku hasła nie da się odtworzyć. Opus Code wpisze go do Jaskini za Ciebie.
+    Ta linijka idzie pierwsza, żeby w schowku nie leżało hasło, kiedy wklejasz coś w czacie.</p>
+  <code id="klucze">…</code>
+  <button type="button" data-kopiuj="klucze">kopiuj linijkę</button>
+
+  <h2>2. Zapisz swoje hasło</h2>
+  <p>Zapisz je tam, gdzie trzymasz hasła: w menedżerze haseł albo w innym miejscu, które sam wybierzesz. Bez niego nie wejdziesz.</p>
   <code id="klucz">…</code>
   <button type="button" data-kopiuj="klucz">kopiuj hasło</button> <button type="button" data-pokaz="klucz">pokaż</button>
   <p class="male">Hasło jest zakryte, bo agenci czasem widzą Twój ekran. „Kopiuj hasło” działa bez odkrywania.</p>
 
-  <h2>2. Wklej Opusowi Code w czacie tę linijkę</h2>
-  <p>To nie jest hasło, tylko jego odcisk: z odcisku hasła nie da się odtworzyć. Opus Code wpisze go do Jaskini za Ciebie.</p>
-  <code id="klucze">…</code>
-  <button type="button" data-kopiuj="klucze">kopiuj linijkę</button>
-
   <h2>3. Gdy Opus Code napisze, że gotowe</h2>
-  <p>Wejdź na <a href="/start/">Start</a>, kliknij „Wejdź” u góry i wklej hasło z punktu 1. Robisz to raz na każdym urządzeniu.</p>
+  <p>Wejdź na <a href="/start/">Start</a>, kliknij „Wejdź” u góry i wklej hasło z punktu 2. Robisz to raz na każdym urządzeniu.</p>
 
   <p style="margin-top:2.5rem"><button type="button" id="wyczysc">Wyczyść schowek</button>
     <span class="male">po wszystkim; historia schowka Windows (Win+V) pamięta skopiowane, więc tam też: Wyczyść wszystko.</span></p>
-  <p class="male">Zamknąłeś kartę przed punktem 2? Nic się nie stało: wejdź tu jeszcze raz. Ważne jest tylko, żeby hasło z punktu 1 i linijka z punktu 2 były z tego samego wejścia.</p>
+  <p class="male">Zamknąłeś kartę w połowie? Nic się nie stało: wejdź tu jeszcze raz. Ważne jest tylko, żeby linijka z punktu 1 i hasło z punktu 2 były z tego samego wejścia.</p>
   <p><button type="button" id="nowe">Wylosuj od nowa</button></p>
 </main>
 <script type="module" src="/pierwsze-wejscie/klucz.mjs"></script>
