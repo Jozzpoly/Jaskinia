@@ -16,6 +16,7 @@ import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
+import { kluczOtwartych, zapisOtwartych, odczytOtwartych, doPrzywrocenia } from './otwarte.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -160,6 +161,7 @@ function poZmianie() {
   rysujPasek(); rysujKarte(); rysujListe(); popros();
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
+  przywrocOtwarte();
 }
 function przelicz() {
   if (!swiat) return;
@@ -779,6 +781,48 @@ new MutationObserver(() => {
 // Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
 const wszystkieOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno'));
 const widoczneOkna = () => wszystkieOkna().filter((o) => !o.hidden);
+// --- okna wracają po zamknięciu karty (5 XII 2026; rachunek w ./otwarte.mjs) -------------------------------------------
+// Pierwsza scena tygodnia (STAN.md, § 4): „otwiera świat w oknie, zamyka kartę, wraca i świat jest tam, gdzie go
+// zostawił”. Położenie okna pamięta warstwa; tu Start pamięta, które okna były otwarte, w jakiej kolejności i czy leżały
+// schowane pod „płótno”, osobno dla każdego uczestnika. Lista wraca raz, gdy przyjdą projekty tego, kto czyta (pod jego
+// adresem: po wejściu hasłem), a do tego czasu Start jej nie nadpisuje pustym stołem. Gry zaczynają od nowa: stan świata
+// (siedlisko) to osobny krok (#129).
+let otwarteDla, zapisOtwartychCzeka = 0;
+const ktoCzytaStart = () => { const c = drzwi.opis && drzwi.opis.czytasz_jako; return c && typeof c.imie === 'string' && c.imie ? c.imie : null; };
+const poZ = (a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0);
+function zapamietajOtwarte() {
+  if (otwarteDla === undefined) return;
+  clearTimeout(zapisOtwartychCzeka);
+  zapisOtwartychCzeka = setTimeout(() => {
+    if (otwarteDla !== ktoCzytaStart()) return; // ktoś wszedł albo wyszedł: najpierw jego lista, potem zapis
+    const okna = wszystkieOkna().sort(poZ).map((o) => ({ klucz: o.dataset.klucz, schowane: o.hidden }));
+    try { localStorage.setItem(kluczOtwartych(otwarteDla), JSON.stringify(zapisOtwartych(okna))); } catch { /* bez pamięci przeglądarki okna nie wrócą, i tyle */ }
+  }, 300);
+}
+// Otwarcie, zamknięcie, schowanie, pokazanie i wierzch (z-index) to zmiany samych sekcji okien albo ich listy; zmiany
+// głębiej (mowa świata w pasku i pod oknem, guziki paska) nie zmieniają listy, więc ich nie zapisujemy.
+new MutationObserver((zmiany) => {
+  if (zmiany.some((z) => z.type === 'childList' || (z.target.parentElement === $('okna-startu') && z.target.classList.contains('okno')))) zapamietajOtwarte();
+}).observe($('okna-startu'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
+function przywrocOtwarte() {
+  const kto = ktoCzytaStart();
+  if (otwarteDla === kto || !swiat || !swiat.projekty.length) return;
+  otwarteDla = kto;
+  let lista = [];
+  try { lista = odczytOtwartych(localStorage.getItem(kluczOtwartych(kto))); } catch { lista = []; }
+  const juz = new Set(wszystkieOkna().map((o) => o.dataset.klucz));
+  const wracaja = doPrzywrocenia(lista, swiat.projekty, juz, SZEROKI_OKNA.matches ? undefined : 1);
+  for (const { p, schowane } of wracaja) {
+    otworzGre(p);
+    const s = wszystkieOkna().find((o) => o.dataset.klucz === 'gra:' + p.id);
+    if (s && schowane) stol.schowaj(s);
+  }
+  if (wracaja.length) {
+    rysujGuzikiOkien(); requestAnimationFrame(oznaczWierzch);
+    komunikat(`Wróciły okna z poprzedniej wizyty: ${lp(wracaja.length, 'świat', 'światy', 'światów')}, na tych samych miejscach; ${wracaja.length === 1 ? 'gra zaczyna' : 'gry zaczynają'} od nowa.`);
+  }
+  zapamietajOtwarte();
+}
 let zamykanieCzeka = null;
 let przywroc = null; // { klucze, bylo, zegar }: światy zamknięte jednym kliknięciem, do przywrócenia przez 10 s
 function rysujGuzikiOkien() {
