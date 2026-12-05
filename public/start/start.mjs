@@ -152,6 +152,11 @@ function poZmianie() {
   const rzeczy = [...drzwi.rzeczy.values()];
   widok = rzeczy.find((r) => r.rodzaj.startsWith('widok/') && r.cechy.nazwa === 'Start') || rzeczy.find((r) => r.rodzaj.startsWith('widok/')) || null;
   swiat = zbudujSwiat(rzeczy, { widok: widok ? widok.id : null, obszarWidoku: widok ? widok.obszar ?? null : null });
+  // Legenda tłumaczy kolor kafelków, więc bez kafelków jej nie ma: na pustym Miejscu, przy karcie „prywatne” i zanim
+  // przyjdą dane (uwaga 2 Opusa Code pod #114: pusty Start pod jego adresem dostawał legendę koloru, którego nigdzie nie
+  // było). Pas pod nią wraca wtedy płótnu (wymiar liczy dol z widocznej legendy).
+  const lg = $('legenda'), bezKafelkow = !swiat.projekty.length;
+  if (lg && lg.hidden !== bezKafelkow) { lg.hidden = bezKafelkow; wymiar(); }
   // położenie, które ręka właśnie zrobiła, zostaje na wierzchu, dopóki Miejsce nie odpowie
   for (const [id, m] of wToku) swiat.miejsca.set(id, { ...(swiat.miejsca.get(id) || {}), ...m });
   if (wybrany && !swiat.projekty.some((p) => p.id === wybrany)) wybrany = null;
