@@ -132,7 +132,7 @@
   }
   // Powrót okien po przeładowaniu: regułę trzyma public/okna.mjs (tylko okno, które sam zapisałem, i tylko do narzędzia
   // w wersji, którą otworzyła moja ręka). Dopóki moduł nie przyszedł, nic nie otwiera się samo.
-  let modulOkien = null, mostSiedliska = null;
+  let modulOkien = null, gospodarzOkna = null, gotowyGospodarzOkna = null;
   const powiedzianeOkna = new Set();
   function wrocOkna() {
     const ja = mojeImie();
@@ -180,8 +180,13 @@
     const guzik = el('button', { tekst: tytul, klik: () => pokaz(id, sekcja.hidden) });
     okna.set(id, { id, klucz, ramka, sekcja, guzik, tyt, mowi, gosc, chce: [], nazwa: tytul, slad: sladOkna, zapisy: 0, propozycje: 0, mowa, sygnaly: new Map(), zdarzenia: [], rysujMowe: 0, suwaki, guzikSuwakow, czyta: new Set(), dla: null, suwakiNr: 0, trzymaSuwak: false, suwakiZalegle: false, zwiniete: new Set(),
       adres, piaskownica, nakladka, rola, para: null, umie: [], programy: [], przedstawil: false, oczekuje: new Map(), dotkniete: 0, guzikAB });
-    if (mostSiedliska) mostSiedliska.podlaczOkno(okna.get(id));
-    ramka.addEventListener('load', () => { if (!ramka.contentWindow) return; ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] }, '*'); powiedzWyglad(okna.get(id)); });
+    if (gospodarzOkna) gospodarzOkna.podlaczOkno(okna.get(id));
+    ramka.addEventListener('load', () => {
+      if (!ramka.contentWindow) return;
+      const hi = gospodarzOkna ? gospodarzOkna.powitaj(okna.get(id)) : { jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] };
+      ramka.contentWindow.postMessage(hi, '*');
+      powiedzWyglad(okna.get(id));
+    });
     $('okna').append(sekcja);
     $('dok').append(guzik);
     pokaz(id, !schowane);
@@ -216,7 +221,7 @@
       if (o.rola === 'A') { zamknij(o.para); } else { p.rola = null; p.sekcja.querySelector('.pasek .rola')?.remove(); p.guzikAB.hidden = !(umieAB(p) && p.gosc); p.guzik.textContent = p.nazwa; }
     }
     if (o.gosc && o.rola !== 'B') zapamietajOkno({ id: o.gosc.id, tytul: o.gosc.nazwa }, false);
-    if (mostSiedliska) mostSiedliska.spluczOkno(id, { odpinaj: true }).catch(() => {});
+    if (gospodarzOkna) gospodarzOkna.spluczOkno(id, { odpinaj: true }).catch(() => {});
     for (const w of o.oczekuje.values()) w({ ok: false, error: 'okno zamknięte' });
     o.sekcja.remove(); o.guzik.remove(); okna.delete(id);
     ulozAB();
@@ -723,104 +728,9 @@
     // świat żyje: porównanie A/B czeka na wolne okno tak długo, jak ono się odzywa (zapytajSwiat)
     o.zyje = Date.now();
     const odp = (w) => e.source.postMessage({ jaskinia: 1, ...w }, '*');
-    if (m.type === 'hello') {
-      // w doku para musi się różnić: „Świat · A” i „Świat · B”, inaczej dwa takie same guziki
-      if (typeof m.name === 'string' && m.name.trim()) { o.nazwa = m.name.trim().slice(0, 60); o.tyt.textContent = o.nazwa; o.guzik.textContent = o.nazwa + (o.rola ? ' · ' + o.rola : ''); }
-      o.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : [];
-      // co świat umie poza umową (JV od 21 XI: play i record, programy wejścia); nieznane pola pomijamy
-      o.umie = Array.isArray(m.umie) ? m.umie.filter((x) => typeof x === 'string').slice(0, 16) : [];
-      // jakie schematy programu świat gra (umowa od 25 XI: świat mówi sam za siebie); gospodarz wysyła play tylko z takim.
-      // Świat bez programy nie dostaje „A/B” (ścieżka wstecz dla JV sprzed 25 XI zdjęta, gdy nowe JV stanęło na stronie roboczej)
-      o.programy = Array.isArray(m.programy) ? m.programy.filter((x) => typeof x === 'string' && /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/.test(x)).slice(0, 16) : [];
-      o.przedstawil = true;
-      o.guzikAB.hidden = !(umieAB(o) && o.gosc && o.rola !== 'B');
-      o.guzikAB.title = 'Drugie okno tego świata obok, z własnymi ustawieniami (profil B), i ' + (o.programy.includes('wejscie/1') ? 'ten sam przejazd' : 'to samo') + ' w obu';
-      // okno B przedstawia się później niż powstaje para: dopiero wtedy wiadomo, czy oba umieją jechać programem
-      if (o.para) ulozAB();
-    } else if (m.type === 'played' || m.type === 'recorded') {
-      // odpowiedź na play albo record od gospodarza: czeka na nią porównanie A/B
-      const w = o.oczekuje.get(m.id);
-      if (w) { o.oczekuje.delete(m.id); w(m); }
-    } else if (m.type === 'state') {
-      o.mowi.textContent = typeof m.text === 'string' ? m.text.slice(0, 240) : '';
-    } else if (m.type === 'read') {
-      try {
-        let dane;
-        if (m.what === 'spis') {
-          const p = new URLSearchParams();
-          if (typeof m.rodzaj === 'string') p.set('rodzaj', m.rodzaj);
-          if (typeof m.obszar === 'string' || m.obszar === null) p.set('obszar', m.obszar || '');
-          if (Number.isInteger(m.pomin) && m.pomin > 0) p.set('pomin', String(m.pomin));
-          // po: tylko to, co zmieniło się po akcie o tym numerze; gość, który dostał "changed", nie musi czytać wszystkiego
-          if (Number.isInteger(m.po) && m.po >= 0) p.set('po', String(m.po));
-          if (m.odlozone === 'razem' || m.odlozone === 'tak') p.set('odlozone', m.odlozone);
-          const d = await czytajOknem(o, '/api/srodowisko/spis?' + p);
-          dane = { rzeczy: d.rzeczy, razem: d.razem, pokazane: d.pokazane, pominiete: d.pominiete, wszystko: d.wszystko, akt: d.akt };
-        } else if (m.what === 'rzecz') {
-          // historia: ile najnowszych wersji (drzwi oddają domyślnie 50, najwyżej 1000); historia_wiecej mówi, że są starsze
-          const ileH = Number.isInteger(m.historia) && m.historia > 0 ? '&historia=' + Math.min(1000, m.historia) : '';
-          const d = await czytajOknem(o, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(m.rzecz || '')) + ileH);
-          dane = { rzecz: d.rzecz, historia: d.historia, ...(d.historia_wiecej ? { historia_wiecej: true } : {}), wskazuja: d.wskazuja };
-        } else if (m.what === 'ksztalty') {
-          dane = { ksztalty: (await czytajOknem(o, '/api/srodowisko/ksztalty')).ksztalty };
-        } else if (m.what === 'ja') {
-          dane = { uczestnik: opis ? opis.czytasz_jako : null, gosc: o.gosc ? { rzecz: o.gosc.id, nazwa: o.gosc.nazwa, umowa: o.gosc.umowa || null, imie: 'gosc-' + o.gosc.id } : null, pisze: !!(klucz && o.gosc && o.gosc.umowa === 'okno/3') };
-        } else if (m.what === 'ustawienia') {
-          // Narzędzie czyta pokrętła po nazwie, także własne: liczy gospodarz, tymi samymi drzwiami co twarz.
-          const nazwy = Array.isArray(m.nazwy) ? m.nazwy.filter((n) => typeof n === 'string' && /^[a-z0-9_.]{3,250}$/.test(n)).slice(0, 200) : [];
-          // okno B czyta przez profil B jako nakładkę: najpierw jego wartości, potem to, co czyta A
-          const d = await czytajOknem(o, '/api/srodowisko/ustawienia?nazwy=' + nazwy.join(',') + (typeof m.dla === 'string' && /^[0-9a-z]{26}$/.test(m.dla) ? '&dla=' + m.dla : '') + (o.nakladka ? '&nakladki=' + o.nakladka : ''));
-          dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
-          for (const n of nazwy) if (o.czyta.size < 64) o.czyta.add(n);
-          if (typeof m.dla === 'string' && /^[0-9a-z]{26}$/.test(m.dla)) o.dla = m.dla;
-          if (o.czyta.size) o.guzikSuwakow.hidden = false;
-          if (o.rola === 'B' && !o.pamiecPokazana) { o.pamiecPokazana = true; setTimeout(() => pokazPamiecB(o), 0); }
-        } else if (m.what === 'siedlisko') {
-          if (!mostSiedliska) throw new Error('most siedliska jeszcze się ładuje');
-          dane = await mostSiedliska.czytajSiedlisko(o, m);
-        } else throw new Error('nie znam takiego czytania: ' + String(m.what) + '; znane: spis, rzecz, ksztalty, ja, ustawienia, siedlisko');
-        odp({ type: 'result', id: m.id, ok: true, data: dane });
-      } catch (blad) { odp({ type: 'result', id: m.id, ok: false, error: String(blad && blad.message || blad).slice(0, 300) }); }
-    }
-    else if (m.type === 'save_state') {
-      if (!mostSiedliska) { odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
-      // świat zawsze dostaje odpowiedź na save_state, także gdy most rzuci wyjątek (atak Fable, 1 XII 2026, D3)
-      let w;
-      try { w = await mostSiedliska.zapiszStan(o, m, { maKlucz: !!klucz }); } catch (blad) { w = { ok: false, error: 'zapis siedliska nie doszedł do skutku: ' + String(blad && blad.message || blad).slice(0, 200) }; }
-      odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
-      if (w.ok && w.data && !w.data.odroczone) dogon().catch(() => {});
-    }
-    else if (m.type === 'emit_event') {
-      if (!mostSiedliska) { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
-      const w = mostSiedliska.nadajZdarzenie(o, m);
-      if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
-    }
-    else if (m.type === 'move') {
-      // Ruch z okna (umowa okna, pokolenie 3): narzędzie pisze pod własnym imieniem, nie imieniem tego, kto je otworzył.
-      // Strona dokłada tylko to, czego gość sam wiedzieć nie może: klucz otwierającego i identyfikator gościa.
-      const zle = (tekst) => odp({ type: 'result', id: m.id, ok: false, error: tekst });
-      const r = m.move;
-      if (!o.gosc || o.gosc.umowa !== 'okno/3') return zle('to okno mówi umową, która nie zna ruchów; gość pisze, gdy jest zgłoszony z "umowa":"okno/3"');
-      if (!klucz) return zle('okno pisze dopiero wtedy, gdy ten, kto je otworzył, wszedł (guzik "Wejdź" na górze strony)');
-      if (!r || typeof r !== 'object' || !['poloz', 'odloz', 'przywroc', 'cofnij'].includes(r.co)) return zle('move: {co: "poloz"|"odloz"|"przywroc"|"cofnij", …}; propozycji nie rozstrzyga się z okna');
-      const cialo = { op: typeof m.op === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(m.op) ? m.op : nowyOp(), co: r.co };
-      for (const pole of ['rodzaj', 'cechy', 'rzecz', 'wersja', 'obszar', 'powod', 'do']) if (pole in r) cialo[pole] = r[pole];
-      try {
-        const odpowiedz = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo) });
-        const d = await odpowiedz.json().catch(() => null);
-        if (!odpowiedz.ok || !d || d.ok === false) return zle((d && d.blad) || 'drzwi odpowiedziały: ' + odpowiedz.status);
-        if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
-        o.slad.textContent = [o.zapisy ? 'zapisało: ' + o.zapisy : null, o.propozycje ? 'zaproponowało: ' + o.propozycje : null].filter(Boolean).join(' · ');
-        o.slad.title = 'Tyle razy to narzędzie pisało w tym oknie. Każdy jego ruch stoi w historii pod jego imieniem.';
-        odp({ type: 'result', id: m.id, ok: true, data: { skutek: d.skutek, rzecz: d.rzecz || null, propozycja: d.propozycja || null, wersja: d.wersja ?? null, numer: d.numer ?? null, powod: d.powod || null, powtorzone: !!d.powtorzone } });
-        if (d.skutek === 'propozycja') komunikat(`Narzędzie "${o.nazwa}" zaproponowało zmianę (${d.powod || 'czeka na rozstrzygnięcie'}). Znajdziesz ją w "Czeka na właściciela".`);
-        dogon().catch(() => {});
-      } catch (err) { zle('nie udało się połączyć: ' + String(err && err.message || err).slice(0, 200)); }
-    }
-    else if (m.type === 'signals') przyjmijSygnaly(o, m.values);
-    else if (m.type === 'event') przyjmijZdarzenie(o, m.text, m.level);
-    else if (m.type === 'flag') przyjmijZdarzenie(o, m.text || m.label || 'znacznik', 'flag');
-    // wszystko nieznane: pomijamy bez błędu (umowa okna, pokolenia 2 i 3)
+    // Czekamy na załadowanie gospodarza umowy okna zamiast odmawiać "most jeszcze się ładuje" (szew RB0 Neona spod #107).
+    const go = gospodarzOkna || (gotowyGospodarzOkna && await gotowyGospodarzOkna);
+    if (go) await go.obsluzWiadomosc(o, m, odp);
   });
   // Mowa świata. Wszystko, co przychodzi z ramki, jest cudzym tekstem: tylko textContent, twarde granice liczby
   // i długości, a rysowanie najwyżej cztery razy na sekundę, żeby szybki świat nie zjadał ręki.
@@ -1999,29 +1909,54 @@
   }
   import('/oko.mjs').then((m) => { modulOka = m; }).catch(() => { /* bez tego modułu słowo idzie bez stanu oka */ });
   import('/okna.mjs').then((m) => { modulOkien = m; wrocOkna(); }).catch(() => { /* bez tego modułu żadne okno nie wraca samo */ });
-  import('/siedlisko-most.mjs').then((m) => {
-    mostSiedliska = m.utworzMostSiedliska({
-      czytajRzecz: (o, id) => czytajOknem(o, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(id || ''))),
-      czytajSpis: (o, f) => {
-        const p = new URLSearchParams();
-        if (f.rodzaj) p.set('rodzaj', f.rodzaj);
-        if (f.gdzie) for (const [k, v] of Object.entries(f.gdzie)) p.set('gdzie.' + k, String(v));
-        return czytajOknem(o, '/api/srodowisko/spis?' + p);
-      },
-      zapiszRuch: async (o, r, opPodany) => {
-        const cialo = { op: typeof opPodany === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(opPodany) ? opPodany : nowyOp(), ...r };
-        // zapis siedliska nie wisi w drzwiach bez końca: po 30 s jest błędem sieci, a świat dostaje odpowiedź
-        const granica = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
+  gotowyGospodarzOkna = import('/gospodarz-okna.mjs').then((m) => {
+    gospodarzOkna = m.utworzGospodarzaOkna({
+      czytajSciezke: (o, sciezka) => czytajOknem(o, sciezka),
+      zapiszRuch: async (o, cialo, { zSiedliska } = {}) => {
+        const granica = zSiedliska && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
         const odp = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo), ...granica });
         const d = await odp.json().catch(() => null);
         if (!odp.ok || !d || d.ok === false) return { ok: false, blad: (d && d.blad) || 'drzwi odpowiedziały: ' + odp.status };
         if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
         o.slad.textContent = [o.zapisy ? 'zapisało: ' + o.zapisy : null, o.propozycje ? 'zaproponowało: ' + o.propozycje : null].filter(Boolean).join(' · ');
+        o.slad.title = 'Tyle razy to narzędzie pisało w tym oknie. Każdy jego ruch stoi w historii pod jego imieniem.';
+        if (!zSiedliska && d.skutek === 'propozycja') komunikat(`Narzędzie "${o.nazwa}" zaproponowało zmianę (${d.powod || 'czeka na rozstrzygnięcie'}). Znajdziesz ją w "Czeka na właściciela".`);
         return d;
       },
+      ktoCzyta: () => ({ uczestnik: opis ? opis.czytasz_jako : null, maKlucz: !!klucz }),
+      pokolenie: 3,
+      umie: ['look'],
+      nowyOp,
+      naPrzedstawienie: (o, info) => {
+        if (info.nazwa) { o.nazwa = info.nazwa; o.tyt.textContent = o.nazwa; o.guzik.textContent = o.nazwa + (o.rola ? ' · ' + o.rola : ''); }
+        o.chce = info.chce;
+        o.umie = info.umie;
+        o.programy = info.programy;
+        o.przedstawil = true;
+        o.guzikAB.hidden = !(umieAB(o) && o.gosc && o.rola !== 'B');
+        o.guzikAB.title = 'Drugie okno tego świata obok, z własnymi ustawieniami (profil B), i ' + (o.programy.includes('wejscie/1') ? 'ten sam przejazd' : 'to samo') + ' w obu';
+        if (o.para) ulozAB();
+      },
+      naOdpowiedzProgramu: (o, wiad) => {
+        const w = o.oczekuje.get(wiad.id);
+        if (w) { o.oczekuje.delete(wiad.id); w(wiad); }
+      },
+      naMowe: (o, wiad) => {
+        if (wiad.type === 'state') o.mowi.textContent = wiad.tekst;
+        else if (wiad.type === 'signals') przyjmijSygnaly(o, wiad.values);
+        else if (wiad.type === 'event' || wiad.type === 'flag') przyjmijZdarzenie(o, wiad.tekst, wiad.poziom);
+      },
+      naUstawienia: (o, { nazwy, dla }) => {
+        for (const n of nazwy) if (o.czyta.size < 64) o.czyta.add(n);
+        if (dla) o.dla = dla;
+        if (o.czyta.size) o.guzikSuwakow.hidden = false;
+        if (o.rola === 'B' && !o.pamiecPokazana) { o.pamiecPokazana = true; setTimeout(() => pokazPamiecB(o), 0); }
+      },
+      poZapisie: () => { dogon().catch(() => {}); },
     });
-    for (const o of okna.values()) mostSiedliska.podlaczOkno(o);
-  }).catch(() => { /* bez mostu siedlisk świat dalej działa zwykłymi ruchami */ });
+    for (const o of okna.values()) gospodarzOkna.podlaczOkno(o);
+    return gospodarzOkna;
+  }).catch(() => null);
   // Warstwa okien (public/okna-swiatow.mjs, do 27 XI okna-swobodne.js; tor 1): okno świata da się przesunąć, zmienić mu
   // rozmiar i przykleić do krawędzi, a układ pamięta ta przeglądarka. Bez modułu okna leżą tam, gdzie kładzie je arkusz stylów.
   import('/okna-swiatow.mjs').then((m) => m.zamontujOkna($('okna'))).catch((e) => { console.warn('warstwa okien nie wstała, okna leżą na stałym miejscu:', e); });
@@ -2243,7 +2178,7 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
-      if (mostSiedliska) mostSiedliska.spluczWszystkie().catch(() => {});
+      if (gospodarzOkna) gospodarzOkna.spluczWszystkie().catch(() => {});
       return;
     }
     czeka = 5000;
