@@ -11,6 +11,8 @@
 </head>
 <body>
 <canvas id="plotno"></canvas>
+<!-- Legenda życia: co znaczy zieleń kafelków (stara Jaskinia miała ją pod mapą działek). Stopnie i barwy rysuje start.mjs. -->
+<div id="legenda" class="legenda" role="note" aria-label="Co znaczy kolor projektu: kiedy ostatnio żył"></div>
 <header class="pasek" id="pasek">
   <a class="znak" href="/?zostan" title="Strona gospodarza: lista rzeczy, propozycje, obszary, stan budowy">Jaskinia</a>
   <span class="proba" title="To jest szkielet: pokazuje kierunek, a nie gotowy Start">Start · szkielet</span>
@@ -25,6 +27,9 @@
   <button id="caly" type="button" title="Pokaż wszystko w oknie"><span class="dlugi">cały widok</span><span class="krotki">całość</span></button>
   <button id="cofnij" type="button" title="Cofnij ostatni gest ręki (Ctrl+Z)" aria-label="Cofnij ostatni gest" disabled>↶</button>
   <button id="ponow" type="button" title="Ponów cofnięty gest (Ctrl+Shift+Z)" aria-label="Ponów cofnięty gest" disabled>↷</button>
+  <button id="obok-siebie" type="button" hidden title="Ułóż otwarte światy obok siebie, bez nakładania (każdy dostaje równy kawałek ekranu)">obok siebie</button>
+  <button id="zamknij-wszystkie" type="button" hidden title="Zamknij wszystkie okna światów; drugi klik potwierdza"><span class="dlugi">zamknij wszystkie</span><span class="krotki">× wszystkie</span></button>
+  <button id="plotno-pod-oknami" type="button" hidden title="Schowaj wszystkie okna światów naraz i zobacz płótno pod nimi; światy zostają wczytane, drugi klik kładzie je z powrotem">płótno</button>
   <button id="uklady-guzik" type="button" aria-expanded="false" aria-controls="uklady" title="Zapisane układy tego widoku" aria-label="Zapisane układy"><span class="dlugi">układy</span><span class="krotki">▤</span></button>
   <button id="pomoc-guzik" type="button" aria-expanded="false" aria-controls="pomoc" title="Jak się tym posługiwać">?</button>
   <a class="wyjscie" id="wyjscie" href="?bezpiecznie" title="Wygląd domyślny: wyjście z każdego nieczytelnego wyglądu" aria-label="Wygląd domyślny">◐</a>
@@ -42,6 +47,7 @@
     <li><b>Stan ciekły:</b> upuść projekt na inny, żeby zamieniły się miejscami. Ciekły liczy się z położeń stałego.</li>
     <li><b>Dotknięcie projektu:</b> karta z tym, czym jest, skąd się tu wziął, wejściem do grania i miejscem na słowo.</li>
     <li><b>Dwuklik:</b> otwiera grę, jeśli projekt ma wejście.</li>
+    <li><b>Kolor:</b> im bardziej zielony projekt i pas przy jego lewej krawędzi, tym niedawniej żył (ostatni push albo data życia z karty). Skala stoi w lewym dolnym rogu.</li>
     <li>Żeby układać, trzeba wejść (guzik Wejdź). Kto nie jest właścicielem, układa jako propozycję albo sam, zależnie od ustawienia obszaru.</li>
   </ul>
   <p class="ciche">Czego szkielet jeszcze nie umie: rzeczy nie odpychają się przy przesuwaniu, nie ma grup, zaznaczania wielu rzeczy, nazwanych ułożeń ani narzędzi w przestrzeni. Położenia są rzeczami w Miejscu (rodzaj miejsce), więc agent czyta je tekstem pod adresem <a href="/rzeczy?rodzaj=miejsce/1">/rzeczy?rodzaj=miejsce/1</a>.</p>

@@ -18,8 +18,10 @@ a { color: var(--akcent); }
 #pasek { position: fixed; z-index: 10; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .3rem .6rem; background: color-mix(in srgb, var(--tlo) 86%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linia); }
 .znak { font-weight: 700; color: var(--akcent); text-decoration: none; }
 .proba { font-size: .85em; color: var(--ciche); border: 1px solid var(--linia); border-radius: 99px; padding: 0 .5rem; }
-.stan { color: var(--ciche); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-.rozporka { flex: 1 1 0; }
+/* linia stanu bierze resztę miejsca i skraca się wielokropkiem, zamiast spychać guziki do drugiego rzędu paska (przy
+   otwartych światach pasek dostaje „obok siebie” i „zamknij wszystkie”) */
+.stan { color: var(--ciche); font-variant-numeric: tabular-nums; min-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; }
+.rozporka { flex: 0 0 0; }
 .suwak { display: inline-flex; align-items: center; gap: .35rem; color: var(--ciche); }
 .suwak input { width: 8.5rem; accent-color: var(--akcent); }
 button, .guzik { font: inherit; color: var(--tekst); background: transparent; border: 1px solid var(--linia); border-radius: .4rem; padding: .16rem .55rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
@@ -75,6 +77,30 @@ button[hidden], .guzik[hidden] { display: none; }
 #okna-startu > .okno.okno-z-warstwy > .pasek { gap: .3rem; padding: .2rem .3rem .2rem .6rem; background: var(--plyta); box-shadow: inset 0 -1px 0 var(--linia); border-bottom: 0; }
 #okna-startu > .okno.okno-z-warstwy > .pasek .tytul { font-weight: 650; }
 #okna-startu > .okno.okno-z-warstwy:not(.na-wierzchu) > .pasek .tytul { color: var(--ciche); }
+/* mowa świata obok tytułu (start.mjs, sluchajSwiata): cicha, bierze tylko wolne miejsce paska i skraca się wielokropkiem;
+   tytuł oddaje miejsce dopiero wtedy, gdy mowa zeszła do zera. Cyfry równej szerokości, żeby km/h nie skakały. */
+#okna-startu > .okno.okno-z-warstwy > .pasek:has(> .mowi) .tytul { flex: 0 1 auto; }
+#okna-startu > .okno.okno-z-warstwy > .pasek .mowi { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ciche); font-size: .92em; font-variant-numeric: tabular-nums; }
+#okna-startu > .okno.okno-z-warstwy > .pasek .mowi:not(:empty) { border-left: 1px solid var(--linia); padding-left: .45rem; }
+/* Mowa świata pod oknem (2 XII 2026; start.mjs i mowa.mjs): wąski pas za ramką, tylko gdy świat mówi sygnałami albo
+   zdarzeniami. Jedna linia: do czterech nazw z liczbą i wykresikiem ostatnich sekund, po prawej ostatnie zdarzenie.
+   Prawy margines zostawia wolny róg do zmiany rozmiaru okna; na telefonie bez wykresików i najwyżej trzy nazwy. */
+#okna-startu .mowa-pod { flex: none; display: flex; align-items: center; gap: .9rem; min-width: 0; overflow: hidden; white-space: nowrap; padding: .14rem 1.3rem .14rem .6rem; background: var(--plyta); box-shadow: inset 0 1px 0 var(--linia); color: var(--ciche); font-size: 11.5px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#okna-startu .mowa-pod[hidden] { display: none; }
+/* nazwy ustępują zdarzeniu: długie nazwy świata wypychały „błąd” poza pas (niezależny atak na #122, uwaga 2) */
+#okna-startu .mowa-pod .syg { flex: 0 1 auto; min-width: 2.5rem; overflow: hidden; display: inline-flex; align-items: center; gap: .3rem; }
+#okna-startu .mowa-pod .syg-wartosc { min-width: 3.5ch; color: var(--tekst); font-weight: 600; }
+#okna-startu .mowa-pod svg { width: 3.4em; height: 1.15em; }
+#okna-startu .mowa-pod svg.pusty { display: none; }
+#okna-startu .mowa-pod polyline { fill: none; stroke: var(--akcent); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+#okna-startu .mowa-pod .zdarzenie { flex: 0 1 auto; min-width: min(12rem, 35%); margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+#okna-startu .mowa-pod .zdarzenie:is(.uwaga, .blad) { border-left: 2px solid currentColor; padding-left: .35rem; }
+#okna-startu .mowa-pod .zdarzenie:is(.uwaga, .flag) { color: var(--akcent); }
+#okna-startu .mowa-pod .zdarzenie.blad { color: var(--znak); font-weight: 600; }
+@media (max-width: 40rem) {
+  #okna-startu .mowa-pod { gap: .7rem; padding: .2rem .6rem calc(.2rem + env(safe-area-inset-bottom, 0px)); font-size: 12px; }
+  #okna-startu .mowa-pod svg, #okna-startu .mowa-pod .syg:nth-child(n+4) { display: none; }
+}
 #okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik) { color: color-mix(in srgb, var(--tekst) 78%, transparent); border-color: transparent; }
 #okna-startu > .okno.okno-z-warstwy > .pasek :is(button, .guzik):hover { color: var(--tekst); border-color: var(--linia); background: var(--tlo); }
 #okna-startu > .okno.okno-z-warstwy > .pasek button[data-akcja="zamknij"] { font-size: 15px; line-height: 1; }
@@ -82,6 +108,26 @@ button[hidden], .guzik[hidden] { display: none; }
 /* róg do zmiany rozmiaru: ten sam znak co w warstwie, ale w barwie, którą widać na płycie okna */
 #okna-startu > .okno .okno-uchwyt[data-k="se"] { background: linear-gradient(135deg, transparent 50%, var(--ciche) 50%, var(--ciche) 60%, transparent 60%, transparent 72%, var(--ciche) 72%, var(--ciche) 82%, transparent 82%); }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek [data-start="pelny"] { display: none; } }
+/* „obok siebie” ma sens tylko tam, gdzie okna leżą swobodnie; na wąskim ekranie każde okno i tak zajmuje cały ekran */
+@media (max-width: 40rem) { #obok-siebie { display: none; } }
+#zamknij-wszystkie.potwierdz { border-color: var(--znak); color: var(--znak); }
+/* „płótno” / „okna (N)”: jedna szerokość w obu stanach, żeby drugi klik trafił w to samo miejsce; przy schowanych oknach
+   guzik ma barwę akcentu, bo pod nim czekają wczytane światy */
+#plotno-pod-oknami { min-width: 5.6em; }
+#plotno-pod-oknami.schowane { border-color: var(--akcent); color: var(--akcent); }
+/* przy oknach schowanych „obok siebie” i „zamknij wszystkie” czekają wyszarzone (start.mjs, rysujGuzikiOkien): nic tu się
+   nie zapisuje, więc bez kursora oczekiwania */
+:is(#obok-siebie, #zamknij-wszystkie):disabled { cursor: default; }
+/* przy otwartych światach na średnich ekranach „zamknij wszystkie” mówi krótko („× wszystkie”, „na pewno?”), a znaczek
+   „Start · szkielet” chowa się, żeby pasek z guzikiem „płótno” został w jednym rzędzie (1280 px: bez tego ostatnie guziki
+   schodziły do drugiego rzędu i zabierały światom wysokość); znaczek wraca, gdy światy się zamkną */
+@media (min-width: 40.01rem) and (max-width: 87.5rem) {
+  #pasek.z-oknami #zamknij-wszystkie .dlugi { display: none; }
+  #pasek.z-oknami #zamknij-wszystkie .krotki { display: inline; }
+  #pasek.z-oknami .proba { display: none; }
+}
+#zamknij-wszystkie.przywroc { border-color: var(--akcent); color: var(--akcent); }
+#pasek.z-oknami #wejscie .dlugi { display: none; }
 @media (min-width: 40.01rem) { #okna-startu > .okno.okno-z-warstwy { border-left: 4px solid var(--pas-zycia); } }
 @media (max-width: 40rem) { #okna-startu > .okno.okno-z-warstwy > .pasek { box-shadow: inset 0 3px 0 var(--pas-zycia), inset 0 -1px 0 var(--linia); } }
 @media (pointer: fine) and (min-width: 40.01rem) {
@@ -93,6 +139,13 @@ button[hidden], .guzik[hidden] { display: none; }
 .lista { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
 .lista a:focus { position: fixed; left: .6rem; top: calc(var(--pasek-wys, 2.6rem) + .4rem); z-index: 50; width: auto; height: auto; background: var(--plyta); border: 2px solid var(--akcent); border-radius: .4rem; padding: .4rem .7rem; }
 
+/* Legenda życia w lewym dolnym rogu (start.mjs, rysujLegende): cicha, nie łapie wskaźnika (płótno pod nią dalej się
+   przesuwa), a widok przy „cały widok” kładzie się nad nią. Każdy stopień to mały kafelek: płyta i pas życia. */
+.legenda { position: fixed; z-index: 5; left: .6rem; bottom: calc(.45rem + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: .3rem .65rem; flex-wrap: wrap; max-width: calc(100vw - 1.2rem); padding: .22rem .55rem; border-radius: .45rem; background: color-mix(in srgb, var(--tlo) 90%, transparent); color: color-mix(in srgb, var(--tekst) 78%, transparent); font-size: 12.5px; line-height: 1.3; pointer-events: none; user-select: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--linia) 70%, transparent); }
+.legenda-tytul { font-weight: 600; }
+@media (max-width: 40rem) { .legenda { font-size: 11px; gap: .2rem .45rem; padding: .2rem .45rem; } .legenda-stopien { gap: .2rem; } .legenda-stopien i { width: 1rem; height: .7rem; } }
+.legenda-stopien { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.legenda-stopien i { display: inline-block; width: 1.3rem; height: .85rem; border-radius: 2px; border: 1px solid var(--linia); border-left: 4px solid var(--stare); background: var(--plyta); }
 .krotki { display: none; }
 @media (pointer: coarse), (max-width: 40rem) {
   body { font-size: 14px; }

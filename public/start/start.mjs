@@ -12,9 +12,10 @@ import { czasownikiTwarzy } from '../reka.mjs';
 import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPodglad } from '../pokretla.mjs';
 import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
-import { szczebel, alfa, rozmiarStartowy, ucieta, probyRozmiaru } from './drabina.mjs';
+import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
-  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, KARTA, SKALA } from './swiat.mjs';
+  kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
+import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -43,7 +44,7 @@ const lp = (n, a, b, c) => `${n} ${n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && 
 const OKO = 'jaskinia:start:oko';
 const plotno = $('plotno'), ctx = plotno.getContext('2d');
 const okno = { w: 1, h: 1 };
-let dpr = 1, gora = 40;                // gora: wysokość paska, pod którym nie rysujemy rzeczy przy "cały widok"
+let dpr = 1, gora = 40, dol = 0;       // gora: wysokość paska, pod którym nie rysujemy rzeczy przy "cały widok"; dol: legenda życia u dołu
 let swiat = null, staly = null, ciekly = null, pole = null, widok = null;
 let t = (() => { try { const z = JSON.parse(localStorage.getItem(OKO) || 'null'); return z && Number.isFinite(z.t) ? Math.max(0, Math.min(1, z.t)) : 1; } catch { return 1; } })();
 let kam = null, animT = null, animKam = null, suwakWRuchu = false;
@@ -63,7 +64,30 @@ const mieszaj = (a, b, ile) => { const A = rgb(a), B = rgb(b), k = Math.max(0, M
 function wczytajKolory() {
   const cs = getComputedStyle(document.documentElement);
   for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  rysujLegende();
   popros();
+}
+// Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty. Jedno miejsce dla kafelka,
+// jego pasa życia i legendy (z: żywość od 0 do 1 albo null, gdy projekt nie ma daty).
+const kolorPlyty = (z) => (z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3));
+const kolorPasa = (z) => (z === null ? K.stare : mieszaj(K.stare, K.zywe, z));
+// Legenda życia w lewym dolnym rogu (1 XII 2026): bez niej zieleń kafelków nic nie mówiła ręce, która nie czytała kodu.
+// Stara Jaskinia miała taką skalę pod mapą działek. Każdy stopień to mały kafelek w barwie płyty i pasa życia projektu,
+// który ostatnio żył tyle dni temu; barwy idą za motywem, więc legenda przerysowuje się razem z nimi.
+function rysujLegende() {
+  const l = $('legenda');
+  if (!l) return;
+  if (!l.childNodes.length) {
+    // ślepa ręka 1 XII: samo „żył:” nie mówiło, że chodzi o kolor kafelka; na szerokim ekranie zdanie wprost
+    wloz(l, el('span', { klasa: 'legenda-tytul' }, el('span', { klasa: 'dlugi', tekst: 'kolor projektu mówi, kiedy ostatnio żył:' }), el('span', { klasa: 'krotki', tekst: 'żył:' })),
+      LEGENDA_ZYCIA.map((s) => el('span', { klasa: 'legenda-stopien' }, el('i', { 'aria-hidden': 'true' }), el('span', { klasa: 'dlugi', tekst: s.dlugi }), el('span', { klasa: 'krotki', tekst: s.krotki }))));
+  }
+  const teraz = Date.now();
+  l.querySelectorAll('.legenda-stopien i').forEach((znak, n) => {
+    const z = zywosc(new Date(teraz - LEGENDA_ZYCIA[n].dni * 86400000).toISOString(), teraz);
+    znak.style.background = kolorPlyty(z);
+    znak.style.borderLeftColor = kolorPasa(z);
+  });
 }
 
 // --- pokrętła: wygląd i odczucie są danymi w Miejscu, nie stałymi w tym pliku -------------------------------------------
@@ -132,7 +156,7 @@ function poZmianie() {
   for (const [id, m] of wToku) swiat.miejsca.set(id, { ...(swiat.miejsca.get(id) || {}), ...m });
   if (wybrany && !swiat.projekty.some((p) => p.id === wybrany)) wybrany = null;
   przelicz();
-  if (!kam) kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora);
+  if (!kam) kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora, dol);
   rysujPasek(); rysujKarte(); rysujListe(); popros();
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
@@ -140,7 +164,7 @@ function poZmianie() {
 function przelicz() {
   if (!swiat) return;
   staly = ukladStaly(swiat);
-  pole = poleCieklego(staly.granice, okno.w / Math.max(1, okno.h - gora));
+  pole = poleCieklego(staly.granice, okno.w / Math.max(1, okno.h - gora - dol));
   ciekly = ukladCiekly(swiat, staly, pole);
   kolejnosc = null;
 }
@@ -183,6 +207,25 @@ function zawin(tekst, czcionka, szer, ileLinii) {
   w = { linie, zaSzeroka, ucieto };
   if (pamiecLinii.size > 4000) pamiecLinii.clear();
   pamiecLinii.set(klucz, w);
+  return w;
+}
+// Szerokość napisu imienia przy piśmie 100 px w danej szerokości liter (ulozImie w ./drabina.mjs), pamiętana, bo imię
+// układa się w każdej klatce; klucz ma krój i grubość, więc nowy krój liczy się od nowa. Szerokość liter to font-stretch
+// płótna: krój, który jej nie ma, mierzy się tak samo jak zwykły, i wtedy drabina tę szerokość pomija.
+const SLOWO_SZEROKOSCI = new Map([[100, 'normal'], [87.5, 'semi-condensed'], [75, 'condensed']]);
+const pamiecMiar = new Map();
+function mierzImie(tekst, st) {
+  const klucz = GRUBOSC_IMION + '|' + KROJ_IMION + '|' + st + '|' + tekst;
+  let w = pamiecMiar.get(klucz);
+  if (w === undefined) {
+    ctx.save();
+    ctx.font = `${GRUBOSC_IMION} 100px ${KROJ_IMION}`; // shorthand zeruje szerokość liter, więc ona po nim
+    ctx.fontStretch = SLOWO_SZEROKOSCI.get(st) || 'normal';
+    w = ctx.measureText(tekst).width;
+    ctx.restore();
+    if (pamiecMiar.size > 8000) pamiecMiar.clear();
+    pamiecMiar.set(klucz, w);
+  }
   return w;
 }
 // Szczegół wchodzi płynnie, bez progu: kiedy który, mówi drabina przedstawień (./drabina.mjs), czytana z pokrętła
@@ -274,9 +317,8 @@ function rysujProjekt(p, e, teraz) {
   const r = Math.min(Math.max(0, Number(P.w('wyglad.karta.rog')) || 0), e.w * 0.06, e.h * 0.1);
   ctx.save();
   if (ciagniety) { const c = P.w('odczucie.reka.cien_niesionej') || {}; ctx.shadowColor = typeof c.kolor === 'string' ? c.kolor : 'transparent'; ctx.shadowBlur = Math.max(0, Number(c.rozmycie) || 0); ctx.shadowOffsetX = Number(c.x) || 0; ctx.shadowOffsetY = Number(c.y) || 0; ctx.globalAlpha = 0.94; }
-  // Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty.
   zaokraglony(e.x, e.y, e.w, e.h, r);
-  ctx.fillStyle = z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3);
+  ctx.fillStyle = kolorPlyty(z);
   ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.lineWidth = wybrany === p.id || celZamiany === p.id ? 2.5 : 1;
@@ -289,7 +331,7 @@ function rysujProjekt(p, e, teraz) {
     zaokraglony(e.x, e.y, e.w, e.h, r);
     ctx.clip();
     // pasek życia przy lewej krawędzi
-    ctx.fillStyle = z === null ? K.stare : mieszaj(K.stare, K.zywe, z);
+    ctx.fillStyle = kolorPasa(z);
     ctx.fillRect(e.x, e.y, Math.max(3, Math.min(6, e.w * 0.02)), e.h);
     rysujTresc(p, e, teraz);
     ctx.restore();
@@ -301,29 +343,50 @@ function rysujTresc(p, e, teraz) {
   const pad = Math.max(6, Math.min(16, e.w * 0.05));
   const szer = e.w - 2 * pad - 4;
   let y = e.y + pad;
-  // Nazwa: tak duża, jak pozwala działka, do trzech linii, bez cięcia w środku słowa. Gdy nie mieści się nawet
-  // najmniejsza, zostaje jej początek z wielokropkiem: żadna rzecz nie stoi bez imienia.
+  // Imię jest bohaterem: składa się jak plakat (ulozImie w ./drabina.mjs): 1–3 linie bez cięcia w środku słowa, węższe
+  // litery, gdy krój je ma, a w wysokim wąskim kafelku wzdłuż boku; wygrywa największe pismo w granicach szczebla imienia.
+  // Gdy wiersz życia na dole już wchodzi, imię zostawia mu miejsce; gdy imię bez tego miejsca by się nie zmieściło,
+  // bierze je, a wiersz życia czeka. Gdy imię nie mieści się w żaden sposób, zostaje jego początek z wielokropkiem.
   const sImie = szczebel(drabina(), 'imie');
-  let rozmiar = rozmiarStartowy(sImie, e.w, e.h);
-  let nazwa = null;
-  const ileLinii = (roz) => Math.max(1, Math.min(3, Math.floor((e.h - 2 * pad) / (roz * 1.18))));
-  for (const r of probyRozmiaru(sImie, e.w, e.h)) {
-    rozmiar = r;
-    const proba = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, ileLinii(rozmiar));
-    if (!proba.zaSzeroka && !proba.ucieto) { nazwa = proba; break; }
-  }
+  const alfaMeta = alfa(szczebel(drabina(), 'zycie'), e.w, e.h);
+  const wiersz = alfaMeta > 0.02 ? 14 : 0; // wiersz życia: pismo 12 px przy dolnym marginesie i odstęp
+  const karta = { w: e.w, h: e.h };
+  // opis stoi pod imieniem, więc kafelek, który już go pokazuje, ma imię poziomo
+  const alfaOpis = alfa(szczebel(drabina(), 'opis'), e.w, e.h);
+  const opcje = { pion: !(alfaOpis > 0.02 && p.opis) };
+  let ulozenie = ulozImie(p.tytul, sImie, karta, { szer, wys: e.h - 2 * pad - wiersz }, mierzImie, opcje);
+  let bezWiersza = false;
+  if (!ulozenie && wiersz) { ulozenie = ulozImie(p.tytul, sImie, karta, { szer, wys: e.h - 2 * pad }, mierzImie, opcje); bezWiersza = !!ulozenie; }
+  let rozmiar = ulozenie ? ulozenie.rozmiar : 0;
+  let nazwa = ulozenie ? { linie: ulozenie.linie } : null;
+  const pionowo = !!(ulozenie && ulozenie.pionowo);
+  const szerokoscLiter = SLOWO_SZEROKOSCI.get(ulozenie ? ulozenie.szerokosc : 100) || 'normal';
   // Z daleka (działka nie szersza niż `ucinaj.szer_od` albo nie wyższa niż `ucinaj.wys_od` w drabinie; domyślnie 64 i 20 px)
   // zostaje sam kolor życia: trzy litery z wielokropkiem niczego nie mówią.
   // Imię wraca przy pierwszym przybliżeniu albo po dotknięciu (karta rzeczy).
   const rUcieta = nazwa ? null : ucieta(sImie, e.w, e.h);
-  if (rUcieta) { rozmiar = rUcieta; nazwa = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, ileLinii(rozmiar)); }
+  if (rUcieta) { rozmiar = rUcieta; nazwa = zawin(p.tytul, `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`, szer, Math.max(1, Math.min(3, Math.floor((e.h - 2 * pad) / (rozmiar * LINIA_IMIENIA))))); }
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  if (nazwa) {
+  if (nazwa && pionowo) {
+    // Wzdłuż boku, od dołu do góry, jak nazwa ulicy na mapie katastralnej; linie leżą obok siebie, pierwsza przy pasie życia.
+    const dlugosc = e.h - 2 * pad - (bezWiersza ? 0 : wiersz);
+    ctx.save();
+    ctx.font = `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`;
+    ctx.fontStretch = szerokoscLiter;
+    ctx.translate(e.x + pad + 4, e.y + pad + dlugosc);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = K.tekst;
+    let lx = 0;
+    for (const l of nazwa.linie) { ctx.fillText(l, 0, lx, dlugosc); lx += rozmiar * LINIA_IMIENIA; }
+    ctx.restore();
+  } else if (nazwa) {
     // Gdy projekt jest większy niż okno, jego imię trzyma się widocznego rogu, żeby było wiadomo, w czym się jest.
-    const wys = nazwa.linie.length * rozmiar * 1.18;
+    const wys = nazwa.linie.length * rozmiar * LINIA_IMIENIA;
     const nx = Math.max(e.x + pad + 4, Math.min(8, e.x + e.w - 120)), ny = Math.max(y, Math.min(gora + 8, e.y + e.h - pad - wys));
     const przyklejone = nx > e.x + pad + 4.5 || ny > y + 0.5;
+    ctx.save();
     ctx.font = `${GRUBOSC_IMION} ${rozmiar}px ${KROJ_IMION}`;
+    ctx.fontStretch = szerokoscLiter;
     if (przyklejone) {
       const sz = Math.max(...nazwa.linie.map((l) => ctx.measureText(l).width));
       ctx.fillStyle = mieszaj(K.plyta, K.tlo, 0.5); ctx.globalAlpha *= 0.9;
@@ -332,7 +395,8 @@ function rysujTresc(p, e, teraz) {
     }
     ctx.fillStyle = K.tekst;
     let ly = ny;
-    for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * 1.18; }
+    for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * LINIA_IMIENIA; }
+    ctx.restore();
     y += wys;
   }
   // Obecność: kto z uczestników jest teraz przy tej rzeczy (prawdziwe połączenie, nie ozdoba).
@@ -348,10 +412,9 @@ function rysujTresc(p, e, teraz) {
     ctx.textBaseline = 'top';
   }
   const dol = e.y + e.h - pad;
-  // Wiersz na dole: kiedy żyło, ile gałęzi, ile słów; wchodzi płynnie, gdy działka rośnie.
-  const alfaMeta = alfa(szczebel(drabina(), 'zycie'), e.w, e.h);
+  // Wiersz na dole: kiedy żyło, ile gałęzi, ile słów; wchodzi płynnie, gdy działka rośnie (miejsce zostawia mu imię wyżej).
   let metaGora = dol;
-  if (alfaMeta > 0.02) {
+  if (alfaMeta > 0.02 && !bezWiersza) {
     const cz = [];
     if (p.zycie) cz.push('żyje: ' + kiedy(p.zycie));
     if (p.stan) cz.push(p.stan);
@@ -381,8 +444,7 @@ function rysujTresc(p, e, teraz) {
     }
   }
   // Jedno zdanie, czym projekt jest.
-  const alfaOpis = alfa(szczebel(drabina(), 'opis'), e.w, e.h);
-  if (alfaOpis > 0.02 && p.opis && nazwa) {
+  if (alfaOpis > 0.02 && p.opis && nazwa && !pionowo) {
     const wys = 13.5 * 1.35, miejsce = metaGora - y - 6;
     const ile = Math.max(0, Math.min(e.h > 420 ? 4 : 6, Math.floor(miejsce / wys)));
     if (ile >= 1) {
@@ -398,7 +460,7 @@ function rysujTresc(p, e, teraz) {
   // przybliżania, a nie po nim.
   const gal = swiat.galezie.get(p.id);
   const alfaGal = alfa(szczebel(drabina(), 'galezie'), e.w, e.h);
-  if (gal && gal.length && alfaGal > 0.02) {
+  if (gal && gal.length && alfaGal > 0.02 && !pionowo) {
     const g0 = y + 10, g1 = metaGora - 6;
     if (g1 - g0 > 60) {
       ctx.globalAlpha *= alfaGal;
@@ -474,10 +536,10 @@ $('przelacz').addEventListener('click', () => {
   const na = t >= 0.5 ? 0 : 1;
   animT = { z: t, na, od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
   // przy nadmuchaniu kamera płynie tak, żeby mozaika wypełniła okno; przy powrocie zostaje, gdzie była
-  if (na === 1 && pole) animKam = { z: kam, na: kameraNa(pole, okno, 8, gora), od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
+  if (na === 1 && pole) animKam = { z: kam, na: kameraNa(pole, okno, 8, gora, dol), od: performance.now(), ms: P.czas('odczucie.ruch.przelacznik') };
   popros();
 });
-$('caly').addEventListener('click', () => { if (!swiat) return; animKam = { z: kam, na: kameraNa(t >= 0.5 ? pole : staly.granice, okno, t >= 0.5 ? 8 : 28, gora), od: performance.now(), ms: P.czas('odczucie.ruch.kamera_do_calosci') }; popros(); });
+$('caly').addEventListener('click', () => { if (!swiat) return; animKam = { z: kam, na: kameraNa(t >= 0.5 ? pole : staly.granice, okno, t >= 0.5 ? 8 : 28, gora, dol), od: performance.now(), ms: P.czas('odczucie.ruch.kamera_do_calosci') }; popros(); });
 // Pomoc rysuje się z jednej tablicy czasowników ręki (public/reka.mjs): ta sama tablica mówi agentom, co umie ręka.
 {
   const lista = document.querySelector('#pomoc ul');
@@ -504,6 +566,7 @@ function rysujKarte() {
   const m = swiat.miejsca.get(p.id);
   const rodzina = p.rodzina && swiat.rodziny.get(p.rodzina);
   const slowa = [...drzwi.rzeczy.values()].filter((r) => r.rodzaj.startsWith('slowo/') && Array.isArray(r.cechy.dotyczy) && r.cechy.dotyczy.includes(p.id)).sort((a, b) => String(b.utworzono).localeCompare(String(a.utworzono)));
+  const mowiacy = p.zagraj && !p.wKarcie ? swiatPodAdresem(p.zagraj, drzwi.rzeczy.values()) : null;
   k.textContent = '';
   k.dataset.id = p.id;
   k.hidden = false;
@@ -518,7 +581,9 @@ function rysujKarte() {
     // "tu, bo": każde miejsce wie, skąd się wzięło
     el('p', { klasa: 'bo', tekst: m && m.kto ? `Leży tu, bo położył ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (wielkość z ręki: ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją kładziesz.' : 'Leży w siatce domyślnej: nikt jej jeszcze nie położył.') }),
     el('div', { klasa: 'ruchy' },
-      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', klik: () => otworzGre(p) })) : null,
+      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', title: mowiacy ? 'Otwiera w oknie świat „' + (mowiacy.tytul || p.tytul) + '”, który mówi z Jaskinią: co się u niego dzieje, stoi w pasku okna. Sama strona projektu: guzik „strona”.' : null, klik: () => otworzGre(p) })) : null,
+      // sama strona projektu zostaje osiągalna, gdy „Zagraj” otwiera świat pod nią: to adres, który znał dotąd
+      mowiacy ? el('a', { klasa: 'guzik', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'strona', title: 'Sama strona projektu, w nowej karcie, bez Jaskini: ' + p.zagraj }) : null,
       el('button', { tekst: 'większa', title: 'Powiększ tę rzecz (w stanie ciekłym: ważniejsza)', klik: () => zmienSkale(p.id, 1.25) }),
       el('button', { tekst: 'mniejsza', title: 'Pomniejsz tę rzecz', klik: () => zmienSkale(p.id, 0.8) }),
       m && m.id ? el('button', { tekst: 'oddaj siatce', title: 'Zdejmij miejsce z ręki: rzecz wraca do siatki domyślnej', klik: () => oddajSiatce(p.id) }) : null,
@@ -705,18 +770,257 @@ let wierzchWKolejce = false;
 new MutationObserver(() => {
   if (wierzchWKolejce) return;
   wierzchWKolejce = true;
-  requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); });
-}).observe($('okna-startu'), { attributes: true, attributeFilter: ['style'], subtree: true, childList: true });
+  requestAnimationFrame(() => { wierzchWKolejce = false; oznaczWierzch(); rysujGuzikiOkien(); });
+}).observe($('okna-startu'), { attributes: true, attributeFilter: ['style', 'hidden'], subtree: true, childList: true });
+
+// --- „obok siebie” i „zamknij wszystkie” (Project Hub z 2 VI miał „Układ siatki” i „Zamknij okna”; podłoga pulpitu P2, P3) --
+// Guziki stoją w pasku tylko wtedy, gdy mają co robić: „obok siebie” przy dwóch oknach i więcej (na szerokim ekranie),
+// „zamknij wszystkie” przy jednym i więcej (okna schowane pod „płótno” się liczą, ale wtedy oba guziki są wyszarzone).
+// Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
+const wszystkieOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno'));
+const widoczneOkna = () => wszystkieOkna().filter((o) => !o.hidden);
+let zamykanieCzeka = null;
+let przywroc = null; // { klucze, bylo, zegar }: światy zamknięte jednym kliknięciem, do przywrócenia przez 10 s
+function rysujGuzikiOkien() {
+  const n = widoczneOkna().length, wszystkie = wszystkieOkna().length, schowane = wszystkie - n;
+  // przy otwartych światach pasek robi miejsce na ich guziki: imię przy „wyjdź” znika (stoi i tak w linii stanu), żeby
+  // pasek nie zawinął się do drugiego rzędu i nie zabrał światom wysokości. Liczą się też okna schowane pod „płótno”:
+  // pasek wygląda tak samo przy oknach schowanych i pokazanych, więc guzik „płótno” nie ucieka spod kursora między klikami
+  $('pasek').classList.toggle('z-oknami', wszystkie > 0);
+  const p = $('plotno-pod-oknami');
+  p.hidden = wszystkie < 1;
+  p.classList.toggle('schowane', schowane > 0);
+  const napis = schowane ? `okna (${schowane})` : 'płótno';
+  if (p.textContent !== napis) p.textContent = napis;
+  p.title = schowane
+    ? `Połóż z powrotem schowane okna światów (${schowane}) tam, gdzie leżały; światy przez cały czas były wczytane`
+    : 'Schowaj wszystkie okna światów naraz i zobacz płótno pod nimi; światy zostają wczytane, drugi klik kładzie je z powrotem';
+  // „płótno” w pasku okna tylko na wąskim ekranie (otworzGre); atrybut zmienia się tylko przy zmianie, bo ten sam
+  // obserwator patrzy na hidden w oknach i każdy zapis, nawet tej samej wartości, budziłby go znowu
+  for (const b of $('okna-startu').querySelectorAll('[data-start="plotno"]')) if (b.hidden !== SZEROKI_OKNA.matches) b.hidden = SZEROKI_OKNA.matches;
+  // przy oknach schowanych „obok siebie” i „zamknij wszystkie” stoją dalej w pasku, tylko wyszarzone: biorą tylko okna
+  // widoczne, a pasek o tym samym składzie nie przestawia się, więc „okna (N)” stoi tam, gdzie stało „płótno”, także
+  // przy pasku w dwóch rzędach (1024 px: bez tego guzik przeskakiwał z drugiego rzędu na koniec pierwszego)
+  const ob = $('obok-siebie');
+  ob.hidden = wszystkie < 2 || !SZEROKI_OKNA.matches;
+  ob.disabled = n < 2;
+  const z = $('zamknij-wszystkie');
+  // nowy świat otwarty ręką kończy możliwość przywrócenia: „przywróć” dotyczy tylko tego, co zamknęło jedno kliknięcie.
+  // Przy „płótno” (#121) „okna (N)” też daje widoczne okna, a nie otwiera nowego świata, więc liczy się nowe okno:
+  // przywroc.bylo to okna, które zostały po zamknięciu (schowane), policzone przed zamknięciem (rozwiązanie E)
+  if (przywroc && wszystkie > przywroc.bylo) { clearTimeout(przywroc.zegar); przywroc = null; zdejmijObietnice(); }
+  // „przywróć” jest widoczne i czynne także wtedy, gdy reszta okien leży schowana pod „płótno” (uwaga Neona pod #118)
+  z.hidden = wszystkie < 1 && !przywroc;
+  z.disabled = n < 1 && !przywroc;
+  if (n < 1 && zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
+  z.classList.toggle('potwierdz', !!zamykanieCzeka);
+  z.classList.toggle('przywroc', !!przywroc);
+  z.querySelector('.dlugi').textContent = przywroc ? `przywróć zamknięte (${przywroc.klucze.length})` : zamykanieCzeka ? 'na pewno? kliknij jeszcze raz' : 'zamknij wszystkie';
+  z.querySelector('.krotki').textContent = przywroc ? `przywróć (${przywroc.klucze.length})` : zamykanieCzeka ? 'na pewno?' : '× wszystkie';
+  z.title = przywroc ? 'Otwiera z powrotem światy zamknięte przed chwilą, na tych samych miejscach; gry zaczną od nowa' : 'Zamknij wszystkie okna światów; drugi klik potwierdza';
+}
+// siatka w obszarze okien: kolumny jak pierwiastek z liczby okien, ostatni rząd rozciąga się na całą szerokość;
+// kolejność jak na ekranie (rzędami, w rzędzie od lewej), żeby ręka nie szukała okna po skoku
+function obokSiebie() {
+  const os = widoczneOkna();
+  if (os.length < 2 || !SZEROKI_OKNA.matches) return;
+  const r = $('okna-startu').getBoundingClientRect();
+  const odst = 6, kol = Math.ceil(Math.sqrt(os.length)), rzedy = Math.ceil(os.length / kol);
+  const h = Math.floor((r.height - odst * (rzedy + 1)) / rzedy);
+  // kolejność jak na ekranie: najpierw pas rzędu nowej siatki, w którym leży środek okna, potem od lewej. Drugi klik na
+  // gotowej siatce zostawia ją w miejscu (druga linia Neona na 109, O3b: sortowanie od lewej, potem od góry, przy układaniu
+  // wierszami zamieniało okna na przekątnej siatki 2×2 przy każdym kliku)
+  const pas = (q) => Math.floor((q.top + q.height / 2 - r.top) / Math.max(1, h + odst));
+  const wgMiejsca = os.map((o) => ({ o, q: o.getBoundingClientRect() })).sort((a, b) => (pas(a.q) - pas(b.q)) || (Math.round(a.q.left) - Math.round(b.q.left))).map((x) => x.o);
+  const lista = wgMiejsca.map((o, i) => {
+    const rzad = Math.floor(i / kol), wRzedzie = rzad === rzedy - 1 ? os.length - kol * (rzedy - 1) : kol, k = i % kol;
+    const w = Math.floor((r.width - odst * (wRzedzie + 1)) / wRzedzie);
+    return { klucz: o.dataset.klucz, x: Math.round(r.left + odst + k * (w + odst)), y: Math.round(r.top + odst + rzad * (h + odst)), w, h };
+  });
+  stol.ustawUklad(lista);
+  for (const o of os) opiszPelny(o);
+  requestAnimationFrame(oznaczWierzch);
+}
+// Zamknięcie wszystkiego da się odwrócić przez 10 s (ślepa ręka 1 XII: „po zamknięciu nie da się tego cofnąć … bez
+// komunikatu »zamknięto 3 światy«”): ten sam guzik mówi wtedy „przywróć zamknięte (3)” i otwiera je z powrotem tą
+// samą drogą co „Zagraj”, więc wracają na swoje miejsca (pamięć układu), z paskiem życia i całym paskiem okna. Stanu
+// gry to nie wraca: ramka ładuje świat od nowa, i komunikat to mówi.
+// Komunikat „Zamknięte: … przez 10 s guzik „przywróć”…” obiecuje guzik; gdy guzika już nie ma (minęło 10 s albo ręka
+// otworzyła nowy świat), obietnica znika razem z nim (atak na #118: zdanie zostawało, choć przywrócić już się nie dało).
+function zdejmijObietnice() { const k = $('komunikat'); if (!k.hidden && k.textContent.startsWith('Zamknięte:')) komunikat(''); }
+function zamknijWszystkie() {
+  if (przywroc) { przywrocZamkniete(); return; }
+  // pytanie „na pewno?” czeka 10 s, nie 5: ślepa ręka 2 XII na wolnej maszynie (ciężka gra w oknie) nie zdążała z drugim
+  // kliknięciem, zanim pytanie zgasło; przypadkowemu zamknięciu i tak broni pytanie, a potem „przywróć”
+  if (!zamykanieCzeka) { zamykanieCzeka = setTimeout(() => { zamykanieCzeka = null; rysujGuzikiOkien(); }, 10000); rysujGuzikiOkien(); return; }
+  clearTimeout(zamykanieCzeka); zamykanieCzeka = null;
+  // od spodu do wierzchu: „przywróć” otwiera w tej kolejności, więc na wierzch wraca ten świat, który tam leżał, a nie
+  // ostatnio otwarty (druga linia Opusa Code na #118, Z5; tak samo układa „płótno” w #121)
+  const okna = widoczneOkna().sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
+  const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
+  const bylo = wszystkieOkna().length - okna.length; // okna, które zostaną (schowane pod „płótno”)
+  for (const o of okna) stol.zamknij(o.dataset.klucz);
+  if (klucze.length) {
+    przywroc = { klucze, bylo, zegar: setTimeout(() => { przywroc = null; zdejmijObietnice(); rysujGuzikiOkien(); }, 10000) };
+    komunikat(`Zamknięte: ${lp(okna.length, 'świat', 'światy', 'światów')}. Przez 10 s guzik „przywróć” w pasku otwiera ${okna.length === 1 ? 'go' : 'je'} z powrotem na ${okna.length === 1 ? 'tym samym miejscu; gra zacznie' : 'tych samych miejscach; gry zaczną'} od nowa.`);
+  }
+  rysujGuzikiOkien();
+}
+function przywrocZamkniete() {
+  const { klucze, zegar } = przywroc;
+  clearTimeout(zegar);
+  przywroc = null;
+  let ile = 0;
+  for (const k of klucze) { const p = poId(k.slice(4)); if (p && p.zagraj) { otworzGre(p); ile++; } }
+  if (ile < klucze.length) komunikat(`Przywrócone: ${ile} z ${klucze.length}; reszty nie ma już na płótnie.`, true);
+  else komunikat(`Przywrócone: ${lp(ile, 'świat', 'światy', 'światów')}, na tych samych miejscach.`);
+  rysujGuzikiOkien();
+}
+// „płótno” pod oknami (2 XII 2026): jeden klik chowa wszystkie okna światów naraz, żeby ręka dostała płótno, a światy
+// zostają wczytane, bo warstwa okien je tylko chowa (schowaj), nie zamyka: ramka, jej adres i stan gry zostają. Drugi klik,
+// wtedy „okna (N)”, kładzie je z powrotem tam, gdzie leżały, z tym samym oknem na wierzchu. Okno wraca też samo, gdy ręka
+// otworzy jego świat jeszcze raz (Zagraj, dwuklik): warstwa pokazuje wtedy to jedno, a guzik liczy dalej resztę schowanych.
+// „Zamknij wszystkie” i „obok siebie” biorą tylko okna widoczne: schowanego świata nic nie zamyka bez wiedzy ręki.
+// Esc okien nie przywraca (patrz obsługa Esc niżej).
+function plotnoPodOknami() {
+  const schowane = wszystkieOkna().filter((o) => o.hidden);
+  // pytanie „na pewno?” dotyczy okien widocznych w chwili pytania: każda zmiana tego, co widać, je zdejmuje (atak na #121:
+  // uzbrojone przy jednym widocznym, po „okna (2)” drugi klik zamykał trzy)
+  if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; }
+  if (schowane.length) {
+    // od najniższego do najwyższego: każde pokazanie kładzie okno na wierzch, więc okno, które było na wierzchu, wraca na
+    // wierzch (warstwa trzyma kolejność w z-index także okien schowanych)
+    schowane.sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
+    for (const o of schowane) stol.pokaz(o.dataset.klucz);
+  } else {
+    for (const o of wszystkieOkna()) stol.schowaj(o.dataset.klucz);
+  }
+  rysujGuzikiOkien();
+  requestAnimationFrame(oznaczWierzch);
+}
+$('obok-siebie').addEventListener('click', obokSiebie);
+$('zamknij-wszystkie').addEventListener('click', zamknijWszystkie);
+$('plotno-pod-oknami').addEventListener('click', plotnoPodOknami);
+SZEROKI_OKNA.addEventListener('change', rysujGuzikiOkien);
+rysujGuzikiOkien();
+// Mowa świata w pasku okna (1 XII 2026) i pod oknem (2 XII 2026). Świat, który zna umowę okna (worker/opis.mjs, UMOWA
+// OKNA), mówi, co się u niego dzieje (state), a Start pisze to cicho obok tytułu, tak jak strona gospodarza; np. JV:
+// „Plac · 42 km/h · Moc 1 · Hamulec 1”. Sygnały (signals: nazwy i liczby, np. km/h) i zdarzenia (event, flag) idą do
+// wąskiego pasa pod oknem, jak na stronie gospodarza: do czterech nazw z wykresikiem ostatnich ok. 10 sekund i ostatnie
+// zdarzenie (uwaga i błąd w barwie). Świat, który nic nie mówi, nie ma tu nic: pasek niczego nie udaje, a pasa pod oknem
+// nie ma. Start jest gospodarzem pokolenia 1: tylko słucha (hi z v: 1), więc świat nie prosi go o rzeczy ani ustawienia,
+// których Start nie podaje. Słuchamy wyłącznie ramek własnych okien (każdej; świat bez umowy po prostu nic nie mówi),
+// a tekst idzie przez textContent, nigdy jako HTML. Granice, serie i poziomy liczy ./mowa.mjs.
+const mowaOkien = new WeakMap(); // sekcja okna -> { pas, sygnaly, zdarzenia, widok, zdarzenie, rysuj }
+function sluchajSwiata(s) {
+  if (s.querySelector('.pasek .mowi')) return;
+  const tytul = s.querySelector('.pasek .tytul');
+  const ramka = s.querySelector('iframe');
+  const tresc = s.querySelector('.tresc');
+  if (!tytul || !ramka || !tresc) return;
+  const mowi = el('span', { klasa: 'mowi', 'aria-live': 'off' });
+  tytul.after(mowi);
+  // pas pod oknem kładzie Start, nie moduł okien: w sekcji, za treścią, więc ramka ustępuje mu tylko wtedy, gdy jest
+  const pas = el('div', { klasa: 'mowa-pod', hidden: true, 'aria-live': 'off' });
+  tresc.after(pas);
+  const m = { pas, sygnaly: new Map(), zdarzenia: [], widok: new Map(), zdarzenie: null, rysuj: 0 };
+  mowaOkien.set(s, m);
+  ramka.addEventListener('load', () => {
+    // nowa strona w ramce (także przekierowanie): poprzednie zdanie, liczby i zdarzenia nie są już jej
+    mowi.textContent = '';
+    mowi.removeAttribute('title');
+    clearTimeout(m.rysuj);
+    m.rysuj = 0;
+    m.sygnaly.clear();
+    m.zdarzenia.length = 0;
+    m.widok.clear();
+    m.zdarzenie = null;
+    pas.replaceChildren();
+    pas.hidden = true;
+    try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 1 }, '*'); } catch { /* okno mogło zniknąć */ }
+  });
+}
+// Pas rysuje się najwyżej cztery razy na sekundę i w miejscu: elementy nazw zostają, zmienia się tekst w węźle tekstu
+// i punkty łamanej. Dzięki temu podpowiedź pod wskaźnikiem (zakres serii, lista zdarzeń z godzinami) zdąży się pokazać,
+// a obserwator okien (wyżej: style i dzieci) nie budzi się co ćwierć sekundy. Układ pasa zmienia się tylko przy nowej nazwie.
+const SVG = 'http://www.w3.org/2000/svg';
+function rysujMowePod(m) {
+  if (!m.pas.isConnected) return;
+  const nowe = [];
+  for (const [k, s] of m.sygnaly) {
+    let w = m.widok.get(k);
+    if (!w) {
+      const wartosc = document.createTextNode('');
+      const linia = document.createElementNS(SVG, 'polyline');
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('viewBox', '0 0 48 14');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.append(linia);
+      w = { span: el('span', { klasa: 'syg' }, el('span', { klasa: 'syg-nazwa', tekst: k }), el('span', { klasa: 'syg-wartosc' }, wartosc), svg), wartosc, linia, svg };
+      m.widok.set(k, w);
+    }
+    const o = opisSygnalu(k, s);
+    if (w.wartosc.data !== o.wartosc) w.wartosc.data = o.wartosc;
+    w.span.title = o.tytul;
+    const pkt = s.tekst === null ? punktyWykresu(s.probki) : '';
+    w.linia.setAttribute('points', pkt);
+    w.svg.classList.toggle('pusty', !pkt);
+    nowe.push(w.span);
+  }
+  const z = m.zdarzenia[0];
+  if (z) {
+    if (!m.zdarzenie) { const t = document.createTextNode(''); m.zdarzenie = { span: el('span', {}, t), t }; }
+    const tekst = (z.poziom === 'flag' ? '⚑ ' : '') + z.tekst;
+    m.zdarzenie.span.className = 'zdarzenie ' + z.poziom;
+    if (m.zdarzenie.t.data !== tekst) m.zdarzenie.t.data = tekst;
+    m.zdarzenie.span.title = opisZdarzen(m.zdarzenia);
+    nowe.push(m.zdarzenie.span);
+  }
+  const jest = [...m.pas.children];
+  if (jest.length !== nowe.length || jest.some((x, i) => x !== nowe[i])) m.pas.replaceChildren(...nowe);
+  m.pas.hidden = !nowe.length;
+}
+addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || typeof m !== 'object' || m.jaskinia !== 1 || !e.source) return;
+  if (m.type !== 'state' && m.type !== 'signals' && m.type !== 'event' && m.type !== 'flag') return;
+  // tylko ramka własnego okna: nie strona Startu sama do siebie, nie cudza ramka, nie ramka w ramce świata
+  const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
+  if (!okno) return;
+  if (m.type === 'state') {
+    const mowi = okno.querySelector('.pasek .mowi');
+    if (!mowi) return;
+    const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    mowi.textContent = tekst;
+    if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
+    return;
+  }
+  const mowa = mowaOkien.get(okno);
+  if (!mowa) return;
+  // znacznik świata (flag) jest zdarzeniem z ⚑, jak na stronie gospodarza; Start niczego z niego nie zapisuje
+  const slowo = (x) => typeof x === 'string' && x.trim() ? x : null;
+  const zmiana = m.type === 'signals' ? przyjmijSygnaly(mowa.sygnaly, m.values)
+    : m.type === 'flag' ? dopiszZdarzenie(mowa.zdarzenia, slowo(m.text) || slowo(m.label) || 'znacznik', 'flag')
+      : dopiszZdarzenie(mowa.zdarzenia, m.text, m.level);
+  if (zmiana && !mowa.rysuj) mowa.rysuj = setTimeout(() => { mowa.rysuj = 0; rysujMowePod(mowa); }, 250);
+});
 function otworzGre(p) {
   if (!p.zagraj) return;
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
+  // świat, który mówi z Jaskinią, leżący pod stroną projektu (swiat.mjs): otwiera się zamiast samej strony, jak na
+  // stronie gospodarza; zaufanie liczy się wtedy z rzeczy świata, bo to ona podaje adres
+  const mowiacy = swiatPodAdresem(p.zagraj, drzwi.rzeczy.values());
+  const adres = mowiacy ? mowiacy.cechy.adres : p.zagraj;
+  const autor = mowiacy || p;
   const zaufani = [drzwi.opis.wlasciciel, 'obserwator'];
-  let swoj = zaufani.includes(p.utworzyl) && zaufani.includes(p.zmienil);
+  let swoj = zaufani.includes(autor.utworzyl) && zaufani.includes(autor.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
-  try { if (new URL(p.zagraj).origin === location.origin) swoj = false; } catch { swoj = false; }
+  try { if (new URL(adres).origin === location.origin) swoj = false; } catch { swoj = false; }
   // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
   // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
-  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres: p.zagraj, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  if (s) sluchajSwiata(s);
   // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
   const z = zywosc(p.zycie, Date.now());
   if (s) s.style.setProperty('--zycie', z === null ? '0%' : Math.round(z * 100) + '%');
@@ -727,6 +1031,16 @@ function otworzGre(p) {
     const b = el('button', { type: 'button', 'data-start': 'pelny', klik: () => { stol.pelny(s); opiszPelny(s); } });
     pasek.insertBefore(b, pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
     opiszPelny(s);
+  }
+  // „płótno” także w pasku okna, tylko na wąskim ekranie: tam okno leży na całym ekranie, także na pasku Startu, więc guzika
+  // w pasku Startu nie da się dotknąć, a bez tego do płótna wracało się tylko przez „×”, czyli gubiąc świat. Po schowaniu
+  // pasek Startu jest odkryty i ma „okna (N)”. Na szerokim guzik ma atrybut hidden (rysujGuzikiOkien), a nie tylko
+  // display: none z arkusza: inaczej ręka albo przyrząd, który bierze pierwszy nieschowany guzik paska okna, łapie guzik
+  // bez wymiarów (podłoga pulpitu, P6, 2 XII: chwyt w x = -10 i fałszywe „trzyma”)
+  if (s && !s.querySelector('[data-start="plotno"]')) {
+    const pasek = s.querySelector('.pasek');
+    const b = el('button', { type: 'button', 'data-start': 'plotno', hidden: SZEROKI_OKNA.matches, title: 'Schowaj okna światów i zobacz płótno; światy zostają wczytane, wracają guzikiem „okna” u góry', tekst: 'płótno', klik: plotnoPodOknami });
+    pasek.insertBefore(b, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
   }
   requestAnimationFrame(oznaczWierzch);
   wybierz(null);
@@ -839,14 +1153,21 @@ plotno.addEventListener('dblclick', (e) => {
   if (pr && pr.zagraj) otworzGre(pr);
 });
 plotno.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
-// Esc zdejmuje jedną warstwę naraz, od najlżejszej: panel paska (pomoc, układy, wejście), potem kartę wybranej rzeczy,
+// Esc zdejmuje jedną warstwę naraz, od najlżejszej: pytanie „na pewno?” przy „zamknij wszystkie”, panel paska (pomoc,
+// układy, wejście), potem kartę wybranej rzeczy,
 // potem pełny ekran okna (okno wraca na swoje miejsce, jak w starej Jaskini). Świata Esc nie zamyka: zamknięcie gubi jego
 // stan, a gracz wciska Esc odruchowo (ślepa ręka 1 XII: JV z jazdą zniknął bez śladu i bez cofnięcia); do tego jest „×”.
 // Wcześniej pierwszy Esc zamykał świat także przy otwartej pomocy albo karcie (podłoga pulpitu, P14; zgłoszenie 106,
 // „znane i nienaprawione”). Kolejność wybierze jego ręka; to jest ustawienie wyjściowe (TYMCZASOWE.md).
+// Okien schowanych pod „płótno” Esc nie przywraca (2 XII): Esc tylko zdejmuje warstwy, a na płótnie ręka wciska go, żeby
+// zamknąć kartę albo pomoc; drugi Esc nie ma zasypać płótna oknami, po które ręka nie sięgała. Okna wracają tym samym
+// guzikiem („okna (N)”) albo pojedynczo przez Zagraj. Schowane okno nie jest też na wierzchu, więc Esc nie rusza jego
+// pełnego ekranu.
 const PANELE = [['pomoc', 'pomoc-guzik'], ['uklady', 'uklady-guzik'], ['wejscie-panel', null]];
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
+  if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
   if (wybrany) { wybierz(null); return; }
@@ -862,8 +1183,11 @@ function wymiar() {
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   const zmiana = w !== okno.w || h !== okno.h;
   okno.w = w; okno.h = h;
-  const bylaGora = gora;
+  const bylaGora = gora, bylDol = dol;
   gora = Math.ceil($('pasek').getBoundingClientRect().height);
+  // legenda życia u dołu: widok kładzie się nad nią (dol to pas od jej górnej krawędzi do dołu okna, z odstępem)
+  const lg = $('legenda');
+  dol = lg && lg.getClientRects().length ? Math.max(0, Math.ceil(h - lg.getBoundingClientRect().top) + 4) : 0;
   // okna światów zaczynają się pod paskiem, także gdy pasek zawija się do dwóch rzędów (atak Neona na 105, A3);
   // na wąskim ekranie okna leżą na całym ekranie, a pasek ma tam wiele rzędów: kontener zostaje tam, gdzie był na szerokim,
   // żeby po powrocie okna wróciły na swoje miejsca (ręka Fable na 105: po wycieczce na telefon okno zjeżdżało o wysokość
@@ -875,7 +1199,7 @@ function wymiar() {
   if (zmiana && swiat) przelicz();
   // pasek urósł albo zmalał po wczytaniu (np. dwa rzędy przy 1024 px), a widoku ręka jeszcze nie ruszała: widok kładzie się
   // od nowa pod paskiem, zamiast zostawić górne kafelki pod nim (ślepa ręka 1 XII: ucięte tytuły pod drugim rzędem paska)
-  if (gora !== bylaGora && swiat && kam && !kamZReki && !animKam) { if (!zmiana) przelicz(); kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora); }
+  if ((gora !== bylaGora || dol !== bylDol) && swiat && kam && !kamZReki && !animKam) { if (!zmiana) przelicz(); kam = kameraNa(t >= 0.5 ? pole : staly.granice, okno, 20, gora, dol); }
   popros();
 }
 addEventListener('resize', wymiar);

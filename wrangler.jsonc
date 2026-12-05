@@ -9,6 +9,8 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
+  // Which Worker version stands at this address (id and upload time), for /api/zdrowie. Read-only metadata, no secret.
+  "version_metadata": { "binding": "WERSJA_KODU" },
   // Miejsce: shared state on the server side, one SQLite Durable Object (step 1 of the core, 15 Nov 2026; taken from
   // the donor branch claude/miejsce-wspolne-2026-11-11; status: proba, TYMCZASOWE.md).
   "durable_objects": { "bindings": [{ "name": "MIEJSCE", "class_name": "Miejsce" }] },
@@ -25,6 +27,7 @@
   // stays untouched under "dom"), because the first night's data carried acts signed with the owner's name.
   "previews": {
     "durable_objects": { "bindings": [{ "name": "MIEJSCE", "class_name": "Miejsce" }] },
+    "version_metadata": { "binding": "WERSJA_KODU" },
     "vars": {
       "PODGLAD": "tak",
       // Facts observer (17 Nov 2026): the Durable Object wakes by alarm and pulls public repo facts from GitHub. No token here:

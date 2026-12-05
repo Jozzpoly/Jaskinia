@@ -132,7 +132,7 @@
   }
   // Powrót okien po przeładowaniu: regułę trzyma public/okna.mjs (tylko okno, które sam zapisałem, i tylko do narzędzia
   // w wersji, którą otworzyła moja ręka). Dopóki moduł nie przyszedł, nic nie otwiera się samo.
-  let modulOkien = null;
+  let modulOkien = null, mostSiedliska = null;
   const powiedzianeOkna = new Set();
   function wrocOkna() {
     const ja = mojeImie();
@@ -178,8 +178,9 @@
     const mowa = el('div', { klasa: 'mowa', hidden: true, 'aria-live': 'off' });
     sekcja.append(mowa);
     const guzik = el('button', { tekst: tytul, klik: () => pokaz(id, sekcja.hidden) });
-    okna.set(id, { klucz, ramka, sekcja, guzik, tyt, mowi, gosc, chce: [], nazwa: tytul, slad: sladOkna, zapisy: 0, propozycje: 0, mowa, sygnaly: new Map(), zdarzenia: [], rysujMowe: 0, suwaki, guzikSuwakow, czyta: new Set(), dla: null, suwakiNr: 0, trzymaSuwak: false, suwakiZalegle: false, zwiniete: new Set(),
+    okna.set(id, { id, klucz, ramka, sekcja, guzik, tyt, mowi, gosc, chce: [], nazwa: tytul, slad: sladOkna, zapisy: 0, propozycje: 0, mowa, sygnaly: new Map(), zdarzenia: [], rysujMowe: 0, suwaki, guzikSuwakow, czyta: new Set(), dla: null, suwakiNr: 0, trzymaSuwak: false, suwakiZalegle: false, zwiniete: new Set(),
       adres, piaskownica, nakladka, rola, para: null, umie: [], programy: [], przedstawil: false, oczekuje: new Map(), dotkniete: 0, guzikAB });
+    if (mostSiedliska) mostSiedliska.podlaczOkno(okna.get(id));
     ramka.addEventListener('load', () => { if (!ramka.contentWindow) return; ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] }, '*'); powiedzWyglad(okna.get(id)); });
     $('okna').append(sekcja);
     $('dok').append(guzik);
@@ -215,6 +216,7 @@
       if (o.rola === 'A') { zamknij(o.para); } else { p.rola = null; p.sekcja.querySelector('.pasek .rola')?.remove(); p.guzikAB.hidden = !(umieAB(p) && p.gosc); p.guzik.textContent = p.nazwa; }
     }
     if (o.gosc && o.rola !== 'B') zapamietajOkno({ id: o.gosc.id, tytul: o.gosc.nazwa }, false);
+    if (mostSiedliska) mostSiedliska.spluczOkno(id, { odpinaj: true }).catch(() => {});
     for (const w of o.oczekuje.values()) w({ ok: false, error: 'okno zamknięte' });
     o.sekcja.remove(); o.guzik.remove(); okna.delete(id);
     ulozAB();
@@ -773,9 +775,25 @@
           if (typeof m.dla === 'string' && /^[0-9a-z]{26}$/.test(m.dla)) o.dla = m.dla;
           if (o.czyta.size) o.guzikSuwakow.hidden = false;
           if (o.rola === 'B' && !o.pamiecPokazana) { o.pamiecPokazana = true; setTimeout(() => pokazPamiecB(o), 0); }
-        } else throw new Error('nie znam takiego czytania: ' + String(m.what) + '; znane: spis, rzecz, ksztalty, ja, ustawienia');
+        } else if (m.what === 'siedlisko') {
+          if (!mostSiedliska) throw new Error('most siedliska jeszcze się ładuje');
+          dane = await mostSiedliska.czytajSiedlisko(o, m);
+        } else throw new Error('nie znam takiego czytania: ' + String(m.what) + '; znane: spis, rzecz, ksztalty, ja, ustawienia, siedlisko');
         odp({ type: 'result', id: m.id, ok: true, data: dane });
       } catch (blad) { odp({ type: 'result', id: m.id, ok: false, error: String(blad && blad.message || blad).slice(0, 300) }); }
+    }
+    else if (m.type === 'save_state') {
+      if (!mostSiedliska) { odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
+      // świat zawsze dostaje odpowiedź na save_state, także gdy most rzuci wyjątek (atak Fable, 1 XII 2026, D3)
+      let w;
+      try { w = await mostSiedliska.zapiszStan(o, m, { maKlucz: !!klucz }); } catch (blad) { w = { ok: false, error: 'zapis siedliska nie doszedł do skutku: ' + String(blad && blad.message || blad).slice(0, 200) }; }
+      odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
+      if (w.ok && w.data && !w.data.odroczone) dogon().catch(() => {});
+    }
+    else if (m.type === 'emit_event') {
+      if (!mostSiedliska) { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
+      const w = mostSiedliska.nadajZdarzenie(o, m);
+      if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
     }
     else if (m.type === 'move') {
       // Ruch z okna (umowa okna, pokolenie 3): narzędzie pisze pod własnym imieniem, nie imieniem tego, kto je otworzył.
@@ -1981,6 +1999,29 @@
   }
   import('/oko.mjs').then((m) => { modulOka = m; }).catch(() => { /* bez tego modułu słowo idzie bez stanu oka */ });
   import('/okna.mjs').then((m) => { modulOkien = m; wrocOkna(); }).catch(() => { /* bez tego modułu żadne okno nie wraca samo */ });
+  import('/siedlisko-most.mjs').then((m) => {
+    mostSiedliska = m.utworzMostSiedliska({
+      czytajRzecz: (o, id) => czytajOknem(o, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(id || ''))),
+      czytajSpis: (o, f) => {
+        const p = new URLSearchParams();
+        if (f.rodzaj) p.set('rodzaj', f.rodzaj);
+        if (f.gdzie) for (const [k, v] of Object.entries(f.gdzie)) p.set('gdzie.' + k, String(v));
+        return czytajOknem(o, '/api/srodowisko/spis?' + p);
+      },
+      zapiszRuch: async (o, r, opPodany) => {
+        const cialo = { op: typeof opPodany === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(opPodany) ? opPodany : nowyOp(), ...r };
+        // zapis siedliska nie wisi w drzwiach bez końca: po 30 s jest błędem sieci, a świat dostaje odpowiedź
+        const granica = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
+        const odp = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo), ...granica });
+        const d = await odp.json().catch(() => null);
+        if (!odp.ok || !d || d.ok === false) return { ok: false, blad: (d && d.blad) || 'drzwi odpowiedziały: ' + odp.status };
+        if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
+        o.slad.textContent = [o.zapisy ? 'zapisało: ' + o.zapisy : null, o.propozycje ? 'zaproponowało: ' + o.propozycje : null].filter(Boolean).join(' · ');
+        return d;
+      },
+    });
+    for (const o of okna.values()) mostSiedliska.podlaczOkno(o);
+  }).catch(() => { /* bez mostu siedlisk świat dalej działa zwykłymi ruchami */ });
   // Warstwa okien (public/okna-swiatow.mjs, do 27 XI okna-swobodne.js; tor 1): okno świata da się przesunąć, zmienić mu
   // rozmiar i przykleić do krawędzi, a układ pamięta ta przeglądarka. Bez modułu okna leżą tam, gdzie kładzie je arkusz stylów.
   import('/okna-swiatow.mjs').then((m) => m.zamontujOkna($('okna'))).catch((e) => { console.warn('warstwa okien nie wstała, okna leżą na stałym miejscu:', e); });
@@ -2201,7 +2242,10 @@
     setTimeout(puls, zywe ? 5000 : czeka);
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') {
+      if (mostSiedliska) mostSiedliska.spluczWszystkie().catch(() => {});
+      return;
+    }
     czeka = 5000;
     if (!gniazdo) { proba = 0; polacz(); }
     if (zalegle) { zalegle = false; zaplanujDogonienie(0); }
