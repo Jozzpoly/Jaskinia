@@ -1,3 +1,12 @@
 #!/bin/sh
 # Strażnik granicy publiczne/prywatne. Prywatne wzorce: zmienna JASKINIA_WZORCE (ścieżka poza repo).
 node tools/straznik.mjs --staged || { echo "Strażnik zatrzymał commit."; exit 1; }
+# Spis dróg do dokumentów (DROGI.md) sprawdza CI po wypchnięciu: nowy albo zmieniony dokument bez odświeżonego spisu
+# kończył się czerwonym CI (#132, 5 XII 2026). Strażnik robi to samo przed commitem i od razu odświeża plik.
+if git -c core.quotePath=false diff --cached --name-only | grep -q '\.md$'; then
+  node tools/drogi.mjs --raport DROGI.md > /dev/null || true
+  if ! git diff --quiet -- DROGI.md; then
+    echo "Strażnik: DROGI.md było nieaktualne i właśnie je odświeżyłem. Dodaj je (git add DROGI.md) i zatwierdź jeszcze raz."
+    exit 1
+  fi
+fi
