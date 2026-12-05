@@ -2257,6 +2257,16 @@
       rysujWejscie();
       $('wejscie-panel').hidden = false;
       const q = $('pole-klucza'); if (q) q.focus();
+      // Czy da się wejść dotknięciem, drzwi mówią dopiero po pytaniu, a panel jest otwarty od razu: guzik „Wejdź
+      // dotknięciem” czekał do drugiego kliknięcia „Wejdź” (uwaga Neona pod #127). Po odpowiedzi rysujemy panel jeszcze
+      // raz, z tym, co ręka zdążyła wpisać, i z kursorem tam, gdzie był.
+      if (window.Drzwi) dajStanDrzwi().then(() => {
+        if (opis || $('wejscie-panel').hidden || !mozaDotknac()) return;
+        const st = $('pole-klucza'), wpisane = st ? st.value : '', mialFokus = !!st && document.activeElement === st;
+        rysujWejscie();
+        const nowe = $('pole-klucza');
+        if (nowe) { nowe.value = wpisane; if (mialFokus) nowe.focus(); }
+      });
       return;
     }
     $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message }));
