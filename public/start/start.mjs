@@ -13,6 +13,9 @@ import { NAZWY_POKRETEL, Pokretla, KOLORY, RODZAJE_USTAWIEN, krojNaCss, polaczPo
 import { rodzinaKroju } from '../kroje.mjs';
 import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
+import { barwyZycia } from './kolor-zycia.mjs';
+// Koniec rampy życia (dawno): błękit starej mapy (jaskinia.css --g1), jasny i ciemny.
+const DAWNE = { jasna: '#bcd2e6', ciemna: '#24507a' };
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
@@ -75,14 +78,18 @@ const rgb = (hex) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.tri
 const mieszaj = (a, b, ile) => { const A = rgb(a), B = rgb(b), k = Math.max(0, Math.min(1, ile)), kanal = (i) => Math.round(A[i] + (B[i] - A[i]) * k), krycie = A[3] + (B[3] - A[3]) * k; return krycie >= 0.999 ? `rgb(${kanal(0)}, ${kanal(1)}, ${kanal(2)})` : `rgba(${kanal(0)}, ${kanal(1)}, ${kanal(2)}, ${Math.round(krycie * 1000) / 1000})`; };
 function wczytajKolory() {
   const cs = getComputedStyle(document.documentElement);
-  for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  for (const n of ['tlo', 'plyta', 'tekst', 'ciche', 'akcent', 'linia', 'zywe', 'stare', 'znak', 'dawne']) K[n] = cs.getPropertyValue('--' + n).trim() || '#808080';
+  pamiecBarw.clear();
   rysujLegende();
   popros();
 }
-// Kolor znaczy: im żywszy projekt, tym bardziej zielony; spokojny zostaje w kolorze płyty. Jedno miejsce dla kafelka,
-// jego pasa życia i legendy (z: żywość od 0 do 1 albo null, gdy projekt nie ma daty).
-const kolorPlyty = (z) => (z === null ? K.plyta : mieszaj(K.plyta, K.zywe, 0.06 + z * 0.3));
-const kolorPasa = (z) => (z === null ? K.stare : mieszaj(K.stare, K.zywe, z));
+// Kolor znaczy: im żywszy projekt, tym bardziej zielony, a dawny przechodzi w spokojny błękit, jak na starej mapie
+// działek (kolor-zycia.mjs; do 2 XII płyta brała tylko 6–36% zieleni i stopnie legendy były nie do odróżnienia). Jedno
+// miejsce dla kafelka, jego pasa życia, tuszu imienia i legendy (z: żywość od 0 do 1 albo null bez daty).
+const pamiecBarw = new Map();
+const barwy = (z) => { const klucz = z === null ? 'x' : Math.round(z * 50); let b = pamiecBarw.get(klucz); if (!b) { b = barwyZycia(z === null ? null : klucz / 50, K); pamiecBarw.set(klucz, b); } return b; };
+const kolorPlyty = (z) => barwy(z).plyta;
+const kolorPasa = (z) => (z === null ? K.stare : barwy(z).pas);
 // Legenda życia w lewym dolnym rogu (1 XII 2026): bez niej zieleń kafelków nic nie mówiła ręce, która nie czytała kodu.
 // Stara Jaskinia miała taką skalę pod mapą działek. Każdy stopień to mały kafelek w barwie płyty i pasa życia projektu,
 // który ostatnio żył tyle dni temu; barwy idą za motywem, więc legenda przerysowuje się razem z nimi.
@@ -118,6 +125,8 @@ function zastosujWyglad() {
   const st = document.documentElement.style;
   for (const n of KOLORY) st.setProperty('--' + n, String(P.kolor(n, system)));
   st.setProperty('color-scheme', P.ciemna(system) ? 'dark' : 'light');
+  // błękit dawnego życia (koniec rampy życia, kolor-zycia.mjs) idzie za jasnym albo ciemnym motywem; pokrętłem jeszcze nie jest
+  st.setProperty('--dawne', P.ciemna(system) ? DAWNE.ciemna : DAWNE.jasna);
   const tekst = P.kroj('tekst'), imiona = P.kroj('imiona'), css = krojNaCss(tekst);
   // Krój z pliku w Miejscu: bajty przychodzą drzwiami i stają się krojem o własnej nazwie, który działa też na płótnie,
   // z osiami i grubością; dopóki się ładuje albo gdy pliku nie widać, zostaje rodzina zapasowa z wartości.
@@ -164,6 +173,11 @@ function poZmianie() {
   const rzeczy = [...drzwi.rzeczy.values()];
   widok = rzeczy.find((r) => r.rodzaj.startsWith('widok/') && r.cechy.nazwa === 'Start') || rzeczy.find((r) => r.rodzaj.startsWith('widok/')) || null;
   swiat = zbudujSwiat(rzeczy, { widok: widok ? widok.id : null, obszarWidoku: widok ? widok.obszar ?? null : null });
+  // Legenda tłumaczy kolor kafelków, więc bez kafelków jej nie ma: na pustym Miejscu, przy karcie „prywatne” i zanim
+  // przyjdą dane (uwaga 2 Opusa Code pod #114: pusty Start pod jego adresem dostawał legendę koloru, którego nigdzie nie
+  // było). Pas pod nią wraca wtedy płótnu (wymiar liczy dol z widocznej legendy).
+  const lg = $('legenda'), bezKafelkow = !swiat.projekty.length;
+  if (lg && lg.hidden !== bezKafelkow) { lg.hidden = bezKafelkow; wymiar(); }
   // położenie, które ręka właśnie zrobiła, zostaje na wierzchu, dopóki Miejsce nie odpowie
   for (const [id, m] of wToku) swiat.miejsca.set(id, { ...(swiat.miejsca.get(id) || {}), ...m });
   if (wybrany && !swiat.projekty.some((p) => p.id === wybrany)) wybrany = null;
@@ -391,7 +405,8 @@ function rysujTresc(p, e, teraz) {
     ctx.fontStretch = szerokoscLiter;
     ctx.translate(e.x + pad + 4, e.y + pad + dlugosc);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = K.tekst;
+    // tusz stopnia życia, tak jak imię w poziomie: przy nowej rampie stały tusz motywu bywa nieczytelny na płycie (KZ2)
+    ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).tusz;
     let lx = 0;
     for (const l of nazwa.linie) { ctx.fillText(l, 0, lx, dlugosc); lx += rozmiar * LINIA_IMIENIA; }
     ctx.restore();
@@ -409,7 +424,7 @@ function rysujTresc(p, e, teraz) {
       zaokraglony(nx - 6, ny - 4, sz + 12, wys + 6, 6); ctx.fill();
       ctx.globalAlpha /= 0.9;
     }
-    ctx.fillStyle = K.tekst;
+    ctx.fillStyle = przyklejone ? K.tekst : barwy(zywosc(p.zycie, teraz)).tusz;
     let ly = ny;
     for (const l of nazwa.linie) { ctx.fillText(l, nx, ly, przyklejone ? undefined : szer); ly += rozmiar * LINIA_IMIENIA; }
     ctx.restore();
@@ -439,7 +454,7 @@ function rysujTresc(p, e, teraz) {
     const slow = swiat.ileSlow.get(p.id);
     if (slow) cz.push('słowa: ' + slow);
     ctx.globalAlpha *= alfaMeta;
-    ctx.fillStyle = K.ciche; ctx.font = '12px ' + KROJ; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).cichy || K.ciche; ctx.font = '12px ' + KROJ; ctx.textBaseline = 'bottom';
     const zagrajSzer = p.zagraj && e.w > 150 ? 84 : 0;
     const meta = zawin(cz.join(' · '), '12px ' + KROJ, szer - zagrajSzer, 1);
     ctx.font = '12px ' + KROJ;
@@ -466,7 +481,7 @@ function rysujTresc(p, e, teraz) {
     if (ile >= 1) {
       const o = zawin(p.opis, '13.5px ' + KROJ, szer, ile);
       ctx.globalAlpha *= alfaOpis;
-      ctx.fillStyle = K.ciche; ctx.font = '13.5px ' + KROJ;
+      ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).cichy || K.ciche; ctx.font = '13.5px ' + KROJ;
       y += 4;
       for (const l of o.linie) { ctx.fillText(l, e.x + pad + 4, y, szer); y += wys; }
       ctx.globalAlpha /= alfaOpis;
@@ -525,8 +540,9 @@ function rysujPasek() {
   $('czeka').hidden = !ileCzeka;
   $('czeka').textContent = 'czeka: ' + ileCzeka;
   $('czeka').title = 'Propozycje i prośby, które czekają na właściciela. Rozstrzyga się je na stronie gospodarza.';
-  $('przelacz').textContent = t >= 0.5 ? 'połóż' : 'nadmuchaj';
-  $('przelacz').title = t >= 0.5 ? 'Wróć do stanu stałego: rzeczy płyną tam, gdzie je położyłeś' : 'Nadmuchaj: rzeczy wypełniają okno, ważniejsze większe';
+  // słowa ręki zamiast „połóż / nadmuchaj” (ślepa ręka 1 XII: „połóż” brzmiało jak polecenie dla jednej rzeczy)
+  $('przelacz').textContent = t >= 0.5 ? 'po mojemu' : 'mozaika';
+  $('przelacz').title = t >= 0.5 ? 'Stan stały: kafelki wracają tam, gdzie je przeciągnąłeś' : 'Stan ciekły: kafelki wypełniają ekran jak mozaika, ważniejsze są większe';
   rysujWejscie();
 }
 // Guzik „Wejdź” i jego panel. Rysują się także bez opisu Miejsca: pod jego adresem Miejsce bez hasła nic nie mówi
@@ -675,7 +691,7 @@ function rysujKarte() {
   k.textContent = '';
   k.dataset.id = p.id;
   k.hidden = false;
-  const tekstSlowa = el('textarea', { placeholder: 'Twoje słowo przy tej rzeczy', 'aria-label': 'Twoje słowo przy tej rzeczy' });
+  const tekstSlowa = el('textarea', { placeholder: 'Twoje słowo o tym projekcie (przeczytają je agenci)', 'aria-label': 'Twoje słowo o tym projekcie' });
   tekstSlowa.value = szkic;
   wloz(k,
     el('button', { klasa: 'zamknij', tekst: '×', 'aria-label': 'Zamknij kartę', klik: () => wybierz(null) }),
@@ -684,15 +700,15 @@ function rysujKarte() {
     p.opis ? el('p', { tekst: p.opis }) : null,
     p.wejscie ? el('p', { klasa: 'ciche', tekst: p.wejscie }) : null,
     // "tu, bo": każde miejsce wie, skąd się wzięło
-    el('p', { klasa: 'bo', tekst: m && m.kto ? `Leży tu, bo położył ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (wielkość z ręki: ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją kładziesz.' : 'Leży w siatce domyślnej: nikt jej jeszcze nie położył.') }),
+    el('p', { klasa: 'bo', tekst: m && m.kto ? `Stoi tu, bo tu przeciągnął ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (kafelek ' + (m.skala > 1 ? 'powiększony' : 'zmniejszony') + ' do ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją przenosisz.' : 'Stoi na miejscu, które dał jej Start: nikt jej jeszcze nie przeciągnął. W stanie stałym przeciągnij ją tam, gdzie ma stać.') }),
     el('div', { klasa: 'ruchy' },
       p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', title: mowiacy ? 'Otwiera w oknie świat „' + (mowiacy.tytul || p.tytul) + '”, który mówi z Jaskinią: co się u niego dzieje, stoi w pasku okna. Sama strona projektu: guzik „strona”.' : null, klik: () => otworzGre(p) })) : null,
       // sama strona projektu zostaje osiągalna, gdy „Zagraj” otwiera świat pod nią: to adres, który znał dotąd
       mowiacy ? el('a', { klasa: 'guzik', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'strona', title: 'Sama strona projektu, w nowej karcie, bez Jaskini: ' + p.zagraj }) : null,
-      el('button', { tekst: 'większa', title: 'Powiększ tę rzecz (w stanie ciekłym: ważniejsza)', klik: () => zmienSkale(p.id, 1.25) }),
-      el('button', { tekst: 'mniejsza', title: 'Pomniejsz tę rzecz', klik: () => zmienSkale(p.id, 0.8) }),
-      m && m.id ? el('button', { tekst: 'oddaj siatce', title: 'Zdejmij miejsce z ręki: rzecz wraca do siatki domyślnej', klik: () => oddajSiatce(p.id) }) : null,
-      p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', tekst: 'źródło' }) : null,
+      el('button', { tekst: 'większy kafelek', title: 'Powiększ kafelek tego projektu na płótnie (w mozaice zajmie więcej miejsca)', klik: () => zmienSkale(p.id, 1.25) }),
+      el('button', { tekst: 'mniejszy kafelek', title: 'Zmniejsz kafelek tego projektu na płótnie', klik: () => zmienSkale(p.id, 0.8) }),
+      m && m.id ? el('button', { tekst: 'miejsce od Startu', title: 'Zapomnij, gdzie go przeciągnąłeś: kafelek wraca na miejsce, które daje mu Start (Twoje położenie zostaje odłożone, nie skasowane)', klik: () => oddajSiatce(p.id) }) : null,
+      p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', title: 'Kod tego projektu, w nowej karcie przeglądarki', tekst: 'kod' }) : null,
       el('a', { klasa: 'guzik', href: gospodarz.karta + p.id, 'data-karta': p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
     tekstSlowa,
     el('div', { klasa: 'ruchy' }, el('button', { tekst: 'Zostaw słowo', klik: async (e) => {
@@ -834,7 +850,7 @@ async function oddajSiatce(id) {
   if (!o.ok) { komunikat(o.blad, true); return; }
   if (o.dane.skutek !== 'propozycja') zapamietajGest(gest);
   await drzwi.dogon().catch(() => {});
-  komunikat(o.dane.skutek === 'propozycja' ? 'Poszło jako propozycja.' : 'Rzecz wróciła do siatki domyślnej. Jej położenie z ręki jest odłożone, nie skasowane.');
+  komunikat(o.dane.skutek === 'propozycja' ? 'Poszło jako propozycja.' : 'Kafelek wrócił na miejsce od Startu. Twoje położenie jest odłożone, nie skasowane.');
 }
 async function zamien(a, b) {
   const sa = srodekStaly(a), sb = srodekStaly(b);
