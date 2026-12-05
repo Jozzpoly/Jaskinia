@@ -18,7 +18,7 @@ import { utworzMostSiedliska } from './siedlisko-most.mjs';
 const ZNANE_CZYTANIA = ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia', 'siedlisko'];
 const DOZWOLONE_CO = ['poloz', 'odloz', 'przywroc', 'cofnij'];
 const POLA_RUCHU = ['rodzaj', 'cechy', 'rzecz', 'wersja', 'obszar', 'powod', 'do'];
-const POZIOMY = { info: 'info', uwaga: 'warn', warn: 'warn', blad: 'error', error: 'error', flag: 'flag' };
+const POZIOMY = Object.assign(Object.create(null), { info: 'info', uwaga: 'warn', warn: 'warn', blad: 'error', error: 'error', flag: 'flag' });
 const WZOR_PROGRAMU = /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/;
 const WZOR_POKRETLA = /^[a-z0-9_.]{3,250}$/;
 const WZOR_ID = /^[0-9a-z]{26}$/;
@@ -43,17 +43,22 @@ export function utworzGospodarzaOkna({
   wolnoSiedlisko = pokolenie >= 3,
   tylkoSluchajBezGoscia = false,
   limitPytan = null, // np. { ile: 20, oknoMs: 2000 } na Starcie (#123)
+  limitMowy = null, // osobny wyzszy sufit dla mowy/hello (domyslnie wyprowadzany z limitPytan, np. >=120 / 2 s dla 60 kl./s)
   teraz = () => Date.now(),
   nowyOp = losowyOp,
   naPrzedstawienie = () => {},
   naMowe = () => {},
   naUstawienia = () => {},
   naOdpowiedzProgramu = () => {},
-  poZapisie = () => {},
+  poZapisie: poZapisieSurowe = () => {},
   opcjeSiedliska = {},
 } = {}) {
+  const poZapisie = (o, d, info) => {
+    try { poZapisieSurowe(o, d, info); } catch { /* blad odswiezenia twarzy po zapisie nie wysyla drugiej odpowiedzi do swiata */ }
+  };
   const zbiorCzytan = new Set(czytania);
-  const kubelki = new Map(); // idOkna -> { od, ile }
+  const kubelki = new Map(); // idOkna -> { od, ile, odmowy }
+  const kubelkiMowy = new Map(); // idOkna -> { start, licznik }
 
   const czyWolnoRuch = (okno) => (typeof wolnoRuch === 'function' ? !!wolnoRuch(okno) : !!wolnoRuch);
   const czyWolnoSiedlisko = (okno) => (typeof wolnoSiedlisko === 'function' ? !!wolnoSiedlisko(okno) : !!wolnoSiedlisko) && pokolenie >= 3;
@@ -107,17 +112,51 @@ export function utworzGospodarzaOkna({
   }
 
   function sprawdzKubelek(okno) {
-    if (!limitPytan || !Number.isInteger(limitPytan.ile) || limitPytan.ile < 1) return true;
-    const oknoMs = Number.isInteger(limitPytan.oknoMs) && limitPytan.oknoMs > 0 ? limitPytan.oknoMs : 2000;
+    if (!limitPytan || typeof limitPytan !== 'object') return true;
+    const limitIle = typeof limitPytan.ile === 'number' && Number.isFinite(limitPytan.ile) ? Math.max(0, Math.floor(limitPytan.ile)) : 20;
+    const oknoMs = typeof limitPytan.oknoMs === 'number' && Number.isFinite(limitPytan.oknoMs) && limitPytan.oknoMs > 0 ? Math.floor(limitPytan.oknoMs) : 2000;
     const t = teraz();
     const klucz = okno && okno.id ? okno.id : okno;
     let k = kubelki.get(klucz);
     if (!k || t - k.od >= oknoMs) {
-      k = { od: t, ile: 0 };
+      k = { od: t, ile: 0, odmowy: 0 };
       kubelki.set(klucz, k);
     }
-    if (k.ile >= limitPytan.ile) return false;
+    if (k.ile >= limitIle) {
+      k.odmowy = (k.odmowy || 0) + 1;
+      return false;
+    }
     k.ile++;
+    return true;
+  }
+
+  function czyWyslacOdmoweKubelka(okno) {
+    const idK = okno && okno.id ? okno.id : okno;
+    const k = kubelki.get(idK);
+    return !k || (k.odmowy || 0) <= 3;
+  }
+
+  function sprawdzKubelekMowy(okno) {
+    const cfg = limitMowy && typeof limitMowy === 'object'
+      ? limitMowy
+      : (limitPytan && typeof limitPytan === 'object'
+          ? {
+              ile: Math.max(120, (typeof limitPytan.ile === 'number' && Number.isFinite(limitPytan.ile) ? Math.max(1, Math.floor(limitPytan.ile)) : 20) * 6),
+              oknoMs: typeof limitPytan.oknoMs === 'number' && Number.isFinite(limitPytan.oknoMs) && limitPytan.oknoMs > 0 ? Math.floor(limitPytan.oknoMs) : 2000,
+            }
+          : null);
+    if (!cfg) return true;
+    const mIle = typeof cfg.ile === 'number' && Number.isFinite(cfg.ile) ? Math.max(0, Math.floor(cfg.ile)) : 120;
+    const mOknoMs = typeof cfg.oknoMs === 'number' && Number.isFinite(cfg.oknoMs) && cfg.oknoMs > 0 ? Math.floor(cfg.oknoMs) : 2000;
+    const terazMs = teraz();
+    const idK = okno && okno.id ? okno.id : okno;
+    let km = kubelkiMowy.get(idK);
+    if (!km || terazMs - km.start >= mOknoMs) {
+      km = { start: terazMs, licznik: 0 };
+      kubelkiMowy.set(idK, km);
+    }
+    if (km.licznik >= mIle) return false;
+    km.licznik++;
     return true;
   }
 
@@ -126,6 +165,7 @@ export function utworzGospodarzaOkna({
     const odp = wyslij || domyslneWyslij(okno);
 
     if (m.type === 'hello') {
+      if (!sprawdzKubelekMowy(okno)) return true;
       const nazwa = typeof m.name === 'string' && m.name.trim() ? m.name.trim().slice(0, 60) : null;
       const chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : [];
       const umieSwiat = Array.isArray(m.umie) ? m.umie.filter((x) => typeof x === 'string').slice(0, 16) : [];
@@ -141,6 +181,9 @@ export function utworzGospodarzaOkna({
       return true;
     }
 
+    if (m.type === 'state' || m.type === 'signals' || m.type === 'event' || m.type === 'flag') {
+      if (!sprawdzKubelekMowy(okno)) return true;
+    }
     if (m.type === 'state') {
       naMowe(okno, { type: 'state', tekst: bezpiecznyTekstMowy(m.text, 240, 960) });
       return true;
@@ -165,9 +208,11 @@ export function utworzGospodarzaOkna({
 
     const pOkna = pokolenieOkna(okno);
 
-    if (m.type === 'read' || m.type === 'save_state' || m.type === 'emit_event' || m.type === 'move') {
+    if (m.type === 'read' || m.type === 'save_state' || m.type === 'emit_event' || m.type === 'move' || m.id !== undefined) {
       if (!sprawdzKubelek(okno)) {
-        if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań z okna naraz; spróbuj za chwilę' });
+        if (czyWyslacOdmoweKubelka(okno)) {
+          if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań z okna naraz; spróbuj za chwilę' });
+        }
         return true;
       }
     }
@@ -248,9 +293,9 @@ export function utworzGospodarzaOkna({
         odp({ type: 'result', id: m.id, ok: false, error: 'ta twarz nie zapisuje stanu siedliska tego okna' });
         return true;
       }
-      const { maKlucz } = ktoCzyta() || {};
       let w;
       try {
+        const { maKlucz } = ktoCzyta() || {};
         w = await mostSiedliska.zapiszStan(okno, m, { maKlucz: !!maKlucz, wyslij: odp });
       } catch (blad) {
         w = { ok: false, error: 'zapis siedliska nie doszedł do skutku: ' + String((blad && blad.message) || blad).slice(0, 200) };
@@ -265,7 +310,12 @@ export function utworzGospodarzaOkna({
         if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'ta twarz nie przekazuje zdarzeń siedliska tego okna' });
         return true;
       }
-      const w = mostSiedliska.nadajZdarzenie(okno, m, odp);
+      let w;
+      try {
+        w = mostSiedliska.nadajZdarzenie(okno, m, odp);
+      } catch (blad) {
+        w = { ok: false, error: 'przekaz zdarzenia nie doszedł do skutku: ' + String((blad && blad.message) || blad).slice(0, 200) };
+      }
       if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
       return true;
     }
@@ -279,7 +329,12 @@ export function utworzGospodarzaOkna({
       if (!okno.gosc || okno.gosc.umowa !== 'okno/3') {
         return zle('to okno mówi umową, która nie zna ruchów; gość pisze, gdy jest zgłoszony z "umowa":"okno/3"');
       }
-      const { maKlucz } = ktoCzyta() || {};
+      let maKlucz = false;
+      try {
+        maKlucz = !!(ktoCzyta() || {}).maKlucz;
+      } catch (blad) {
+        return zle('nie udało się sprawdzić wejścia: ' + String((blad && blad.message) || blad).slice(0, 200));
+      }
       if (!maKlucz) {
         return zle('okno pisze dopiero wtedy, gdy ten, kto je otworzył, wszedł (guzik "Wejdź" na górze strony)');
       }
@@ -289,24 +344,25 @@ export function utworzGospodarzaOkna({
       const op = typeof m.op === 'string' && WZOR_OP.test(m.op) ? m.op : nowyOp();
       const cialo = { op, co: r.co };
       for (const pole of POLA_RUCHU) if (pole in r) cialo[pole] = r[pole];
+      let d;
       try {
-        const d = await zapiszRuch(okno, cialo, { op, zSiedliska: false });
-        if (!d || d.ok === false) return zle((d && d.blad) || 'drzwi odmówiły zapisu z okna');
-        const wynik = {
-          skutek: d.skutek,
-          rzecz: d.rzecz || null,
-          propozycja: d.propozycja || null,
-          wersja: d.wersja ?? null,
-          numer: d.numer ?? null,
-          powod: d.powod || null,
-          powtorzone: !!d.powtorzone,
-        };
-        odp({ type: 'result', id: m.id, ok: true, data: wynik });
-        poZapisie(okno, wynik, { zSiedliska: false });
-        return true;
+        d = await zapiszRuch(okno, cialo, { op, zSiedliska: false });
       } catch (err) {
         return zle('nie udało się połączyć: ' + String((err && err.message) || err).slice(0, 200));
       }
+      if (!d || d.ok === false) return zle((d && d.blad) || 'drzwi odmówiły zapisu z okna');
+      const wynik = {
+        skutek: d.skutek,
+        rzecz: d.rzecz || null,
+        propozycja: d.propozycja || null,
+        wersja: d.wersja ?? null,
+        numer: d.numer ?? null,
+        powod: d.powod || null,
+        powtorzone: !!d.powtorzone,
+      };
+      odp({ type: 'result', id: m.id, ok: true, data: wynik });
+      poZapisie(okno, wynik, { zSiedliska: false });
+      return true;
     }
 
     // Nieznane zapytanie z polem id (np. z przyszlego pokolenia umowy): jawna odmowa zamiast milczenia do timeoutu.
@@ -319,6 +375,7 @@ export function utworzGospodarzaOkna({
 
   function spluczOkno(idOkna, opcje = {}) {
     if (opcje && opcje.odpinaj) kubelki.delete(idOkna);
+    if (opcje && opcje.odpinaj) kubelkiMowy.delete(idOkna);
     if (!mostSiedliska) return Promise.resolve(null);
     return mostSiedliska.spluczOkno(idOkna, opcje);
   }

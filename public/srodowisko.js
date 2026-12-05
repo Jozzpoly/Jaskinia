@@ -132,7 +132,7 @@
   }
   // Powrót okien po przeładowaniu: regułę trzyma public/okna.mjs (tylko okno, które sam zapisałem, i tylko do narzędzia
   // w wersji, którą otworzyła moja ręka). Dopóki moduł nie przyszedł, nic nie otwiera się samo.
-  let modulOkien = null, gospodarzOkna = null, gotowyGospodarzOkna = null;
+  let modulOkien = null, gospodarzOkna = null, gotowyGospodarzOkna = null, bladGospodarzaOkna = false;
   const powiedzianeOkna = new Set();
   function wrocOkna() {
     const ja = mojeImie();
@@ -183,7 +183,9 @@
     if (gospodarzOkna) gospodarzOkna.podlaczOkno(okna.get(id));
     ramka.addEventListener('load', () => {
       if (!ramka.contentWindow) return;
-      const hi = gospodarzOkna ? gospodarzOkna.powitaj(okna.get(id)) : { jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] };
+      const hi = gospodarzOkna
+        ? gospodarzOkna.powitaj(okna.get(id))
+        : (bladGospodarzaOkna ? { jaskinia: 1, type: 'hi', v: 1 } : { jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] });
       ramka.contentWindow.postMessage(hi, '*');
       powiedzWyglad(okna.get(id));
     });
@@ -730,7 +732,31 @@
     const odp = (w) => e.source.postMessage({ jaskinia: 1, ...w }, '*');
     // Czekamy na załadowanie gospodarza umowy okna zamiast odmawiać "most jeszcze się ładuje" (szew RB0 Neona spod #107).
     const go = gospodarzOkna || (gotowyGospodarzOkna && await gotowyGospodarzOkna);
-    if (go) await go.obsluzWiadomosc(o, m, odp);
+    if (go) {
+      await go.obsluzWiadomosc(o, m, odp);
+    } else if (m.type === 'hello') {
+      if (typeof m.name === 'string' && m.name.trim()) { o.nazwa = m.name.trim().slice(0, 60); o.tyt.textContent = o.nazwa; o.guzik.textContent = o.nazwa + (o.rola ? ' · ' + o.rola : ''); }
+      o.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : [];
+      o.umie = Array.isArray(m.umie) ? m.umie.filter((x) => typeof x === 'string').slice(0, 16) : [];
+      o.programy = Array.isArray(m.programy) ? m.programy.filter((x) => typeof x === 'string' && x.length <= 46 && /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/.test(x)).slice(0, 16) : [];
+      o.przedstawil = true;
+      o.guzikAB.hidden = !(umieAB(o) && o.gosc && o.rola !== 'B');
+      if (o.para) ulozAB();
+    } else if (m.type === 'state') {
+      o.mowi.textContent = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    } else if (m.type === 'signals') {
+      przyjmijSygnaly(o, m.values);
+    } else if (m.type === 'event' || m.type === 'flag') {
+      const surowe = m.type === 'flag'
+        ? ((typeof m.text === 'string' && m.text.trim() ? m.text : null) || (typeof m.label === 'string' && m.label.trim() ? m.label : null) || 'znacznik')
+        : m.text;
+      przyjmijZdarzenie(o, typeof surowe === 'string' ? surowe.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 160) : '', m.type === 'flag' ? 'flag' : m.level);
+    } else if (m.type === 'played' || m.type === 'recorded') {
+      const w = o.oczekuje.get(m.id);
+      if (w) { o.oczekuje.delete(m.id); w(m); }
+    } else if (m.id !== undefined) {
+      odp({ type: 'result', id: m.id, ok: false, error: 'gospodarz umowy okna nie załadował się; odśwież stronę' });
+    }
   });
   // Mowa świata. Wszystko, co przychodzi z ramki, jest cudzym tekstem: tylko textContent, twarde granice liczby
   // i długości, a rysowanie najwyżej cztery razy na sekundę, żeby szybki świat nie zjadał ręki.
@@ -1956,7 +1982,12 @@
     });
     for (const o of okna.values()) gospodarzOkna.podlaczOkno(o);
     return gospodarzOkna;
-  }).catch(() => null);
+  }).catch((blad) => {
+    bladGospodarzaOkna = true;
+    console.warn('gospodarz umowy okna nie wstał:', blad);
+    komunikat('Moduł rozmowy z oknami (/gospodarz-okna.mjs) nie załadował się — światy w oknach mówią, ale nie mogą czytać ani zapisywać w Miejscu. Odśwież stronę.', true);
+    return null;
+  });
   // Warstwa okien (public/okna-swiatow.mjs, do 27 XI okna-swobodne.js; tor 1): okno świata da się przesunąć, zmienić mu
   // rozmiar i przykleić do krawędzi, a układ pamięta ta przeglądarka. Bez modułu okna leżą tam, gdzie kładzie je arkusz stylów.
   import('/okna-swiatow.mjs').then((m) => m.zamontujOkna($('okna'))).catch((e) => { console.warn('warstwa okien nie wstała, okna leżą na stałym miejscu:', e); });
