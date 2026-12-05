@@ -3,7 +3,7 @@
 // zgłoszenia (scena: dwa światy, przeładowanie, te same okna w tej samej kolejności, schowane zostają schowane).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KLUCZ_OTWARTYCH, NAJWYZEJ, kluczOtwartych, zapisOtwartych, odczytOtwartych, doPrzywrocenia } from '../public/start/otwarte.mjs';
+import { KLUCZ_OTWARTYCH, NAJWYZEJ, kluczOtwartych, zapisOtwartych, odczytOtwartych, doPrzywrocenia, podzielDoPrzywrocenia, scalZZostawionymi } from '../public/start/otwarte.mjs';
 
 const projekt = (id, o = {}) => ({ id, tytul: 'P ' + id, zagraj: 'https://' + id + '.invalid/', ...o });
 
@@ -50,4 +50,24 @@ test('OT5. na telefonie wraca tylko okno z wierzchu; zła granica to NAJWYZEJ', 
   assert.deepEqual(doPrzywrocenia(lista, projekty, new Set(), 1).map((x) => x.p.id), ['c']);
   assert.deepEqual(doPrzywrocenia(lista, projekty, new Set(), 0).map((x) => x.p.id), ['a', 'b', 'c']);
   assert.deepEqual(doPrzywrocenia(lista, projekty, new Set(), 2.5).map((x) => x.p.id), ['a', 'b', 'c']);
+});
+
+test('OT6. wąski ekran nie skraca stołu: okna zostawione przez granicę wracają na listę pod oknami ze stołu (O5 Neona pod #131)', () => {
+  const lista = [{ klucz: 'gra:a', schowane: true }, { klucz: 'gra:b' }, { klucz: 'gra:c' }];
+  const projekty = ['a', 'b', 'c'].map((id) => projekt(id));
+  const { otworz, zostaw } = podzielDoPrzywrocenia(lista, projekty, new Set(), 1);
+  assert.deepEqual(otworz.map((x) => x.p.id), ['c']);
+  assert.deepEqual(zostaw, [{ klucz: 'gra:a', schowane: true }, { klucz: 'gra:b', schowane: false }]);
+  // po powrocie na telefonie zapis daje tę samą listę co przed nim, a nie samo okno z wierzchu
+  const naStole = [{ klucz: 'gra:c', schowane: false }];
+  assert.deepEqual(zapisOtwartych(scalZZostawionymi(naStole, zostaw)).okna, zapisOtwartych(lista).okna);
+  // ręka otworzyła zostawione okno: liczy się to na stole (na wierzchu), bez podwójnego wpisu
+  assert.deepEqual(scalZZostawionymi([{ klucz: 'gra:c' }, { klucz: 'gra:a' }], zostaw).map((o) => o.klucz), ['gra:b', 'gra:c', 'gra:a']);
+  // ręka zamknęła jedyne widoczne okno: zostawione zostają do szerszego ekranu
+  assert.deepEqual(scalZZostawionymi([], zostaw).map((o) => o.klucz), ['gra:a', 'gra:b']);
+  // szeroki ekran: nic nie zostaje; złe wejście to pusta lista
+  assert.deepEqual(podzielDoPrzywrocenia(lista, projekty).zostaw, []);
+  assert.deepEqual(scalZZostawionymi('x', null), []);
+  // okna, których projektu już nie ma albo które grają w karcie, nie zostają (to nie granica ekranu je zatrzymała)
+  assert.deepEqual(podzielDoPrzywrocenia([{ klucz: 'gra:zniknal' }, ...lista], [...projekty], new Set(), 1).zostaw.map((o) => o.klucz), ['gra:a', 'gra:b']);
 });

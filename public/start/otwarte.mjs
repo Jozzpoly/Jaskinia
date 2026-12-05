@@ -46,8 +46,10 @@ export function odczytOtwartych(surowe) {
 
 // Co otworzyć teraz: okna z listy, których projekt jest w świecie i ma czym zagrać w oknie, bez tych już otwartych.
 // Kolejność zostaje (od spodu do wierzchu), więc otwieranie po kolei kładzie na wierzch to samo okno co przed zamknięciem.
-// najwyzej: ile okien z wierzchu (na telefonie 1).
-export function doPrzywrocenia(lista, projekty, otwarte = new Set(), najwyzej = NAJWYZEJ) {
+// najwyzej: ile okien z wierzchu (na telefonie 1). `zostaw` to okna, które wróciłyby na szerszym ekranie, a zostały
+// pod spodem tylko przez tę granicę: zostają na liście (scalZZostawionymi), żeby chwilowo zwężone okno przeglądarki
+// nie skracało zapamiętanego stołu (miara Neona pod #131, O5).
+export function podzielDoPrzywrocenia(lista, projekty, otwarte = new Set(), najwyzej = NAJWYZEJ) {
   const poKluczu = new Map((Array.isArray(projekty) ? projekty : []).filter((p) => p && p.id).map((p) => ['gra:' + p.id, p]));
   const wynik = [];
   for (const o of Array.isArray(lista) ? lista : []) {
@@ -56,5 +58,20 @@ export function doPrzywrocenia(lista, projekty, otwarte = new Set(), najwyzej = 
     wynik.push({ p, schowane: o.schowane === true });
   }
   const ile = Number.isInteger(najwyzej) && najwyzej > 0 ? najwyzej : NAJWYZEJ;
-  return wynik.slice(-ile);
+  return {
+    otworz: wynik.slice(-ile),
+    zostaw: wynik.slice(0, Math.max(0, wynik.length - ile)).map((x) => ({ klucz: 'gra:' + x.p.id, schowane: x.schowane })),
+  };
+}
+export function doPrzywrocenia(lista, projekty, otwarte = new Set(), najwyzej = NAJWYZEJ) {
+  return podzielDoPrzywrocenia(lista, projekty, otwarte, najwyzej).otworz;
+}
+
+// Lista do zapisania: okna na stole (od spodu do wierzchu) i pod nimi te zostawione przez granicę wąskiego ekranu,
+// o ile ręka nie otworzyła ich w międzyczasie (wtedy liczy się okno na stole).
+export function scalZZostawionymi(okna, zostaw) {
+  const naStole = Array.isArray(okna) ? okna.filter((o) => o && typeof o.klucz === 'string') : [];
+  const juz = new Set(naStole.map((o) => o.klucz));
+  const pod = (Array.isArray(zostaw) ? zostaw : []).filter((o) => o && typeof o.klucz === 'string' && !juz.has(o.klucz));
+  return [...pod, ...naStole];
 }
