@@ -25,6 +25,10 @@ export const NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
 // Nowy zapis rzeczy (jej cechy) cięższy niż ten próg liczy się do tych samych trzech granic, cały. Lżejszy, czyli zwykły
 // ruch ręki, liczników nie dotyka wcale, więc nie płaci ani jednego wiersza więcej (1 XII 2026, próba D0).
 export const PROG_BAJTOW_RZECZY = 4096;
+// Odłożenie to sprzątanie: przechodzi także ponad dobową granicą, ale najwyżej o tyle (dwa największe zapisy rzeczy) na
+// licznik i dobę. Bez żadnej granicy odłożenie z nowym powodem i przywrócenie w kółko zapisywałyby pełną treść bez końca,
+// a z granicą bez zapasu uczestnik przy granicy nie mógł posprzątać nawet jednej rzeczy (atak Carbona S110-B2, 5 XII 2026).
+export const ZAPAS_SPRZATANIA = 4 * 1024 * 1024;
 // Typy z zamkniętej listy. Strony i obrazy, które mogą nieść skrypt (text/html, image/svg+xml), nie są plikami:
 // kod wchodzi jako gość, w piaskownicy.
 export const TYPY_PLIKOW = {

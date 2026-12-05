@@ -402,7 +402,7 @@ test('PL14. próba D0 (1 XII): uczestnik nie zapełni bazy treścią rzeczy; sz�
   assert.equal(h.status, 429);
 });
 
-test('PL15. ruch z okna liczy się gościowi i temu, kto okno otworzył: agent kilkoma oknami nie zje wspólnej części pozostałych', async () => {
+test('PL15. ruch z okna płaci ten, kto okno otworzył, i tylko on: gość nie ma własnego licznika, a agent kilkoma oknami nie zje wspólnej części pozostałych', async () => {
   const { r, s, ok } = await swiat(['agent-a', 'agent-b']);
   const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
   const nowe = r.meta('obszar_nowe');
@@ -414,9 +414,9 @@ test('PL15. ruch z okna liczy się gościowi i temu, kto okno otworzył: agent k
   const g1 = await gosc('A'), g2 = await gosc('B');
   const zOkna = (kto, g, op, znak) => s.ruch(kto, { op, co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: znak.repeat(100000) }, obszar: nowe }, { gosc: g });
   ok(await zOkna('agent-a', g1, 'pl15-okno-1', 'a'));
-  const jeden = licz(dzien + ':gosc-' + g1);
-  assert.ok(jeden > 100000, 'gość ma własny licznik: ' + jeden);
-  assert.equal(licz(dzien + ':agent-a'), jeden, 'otwierający płaci za swoje okno');
+  const jeden = licz(dzien + ':agent-a');
+  assert.ok(jeden > 100000, 'otwierający płaci za swoje okno: ' + jeden);
+  assert.equal(licz(dzien + ':gosc-' + g1), 0, 'gość nie ma własnego licznika');
   assert.equal(licz(dzien + ':inni'), jeden);
   ok(await zOkna('agent-a', g2, 'pl15-okno-2', 'b'));
   assert.equal(licz(dzien + ':agent-a'), 2 * jeden, 'drugie okno tego samego agenta liczy się do tego samego licznika');
@@ -426,9 +426,62 @@ test('PL15. ruch z okna liczy się gościowi i temu, kto okno otworzył: agent k
   assert.equal(ponad.status, 429, JSON.stringify(ponad).slice(0, 300));
   assert.match(ponad.blad, /Ty i okna, które otworzyłeś, wgraliście dziś/);
   ok(await zOkna('agent-b', g1, 'pl15-inny-otwierajacy', 'd'));
-  // okno właściciela: liczy się gościowi i części pozostałych, osobnego licznika właściciela nie ma
-  const gosciaPrzed = licz(dzien + ':gosc-' + g2);
-  ok(await zOkna('jozz', g2, 'pl15-okno-wlasciciela', 'e'));
-  assert.ok(licz(dzien + ':gosc-' + g2) > gosciaPrzed + 100000);
+});
+
+test('PL16. okno właściciela liczy się tylko do granicy całego Miejsca: nie zjada części pozostałych i agent, który zapełnił ten sam świat, nie zamknie mu zapisu (atak Carbona S110-A1 i A2)', async () => {
+  const { r, s, ok } = await swiat(['agent-a', 'agent-b']);
+  const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
+  const nowe = r.meta('obszar_nowe');
+  const licz = (k) => Number(r.meta(k) || 0);
+  const kod = ok(await s.kod('jozz', '<!doctype html><title>JV</title><script>1</script>', { op: 'pl16-kod' })).zapis;
+  const g = ok(await s.ruch('jozz', { op: 'pl16-gosc', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'JV', opis: 'świat wspólny', kod, umowa: 'okno/3' } })).rzecz;
+  const zOkna = (kto, op, znak) => s.ruch(kto, { op, co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: znak.repeat(60000) }, obszar: nowe }, { gosc: g });
+  ok(await zOkna('jozz', 'pl16-wlasciciel-1', 'j'));
+  assert.equal(licz(dzien + ':inni'), 0, 'okno właściciela nie zjada części pozostałych (A1)');
   assert.equal(licz(dzien + ':jozz'), 0, 'właściciel nie ma licznika uczestnika');
+  assert.ok(licz(dzien) > 60000, 'liczy się do granicy całego Miejsca');
+  // agent zapełnia swoją dobę oknem tego samego świata
+  r.ustawMeta(dzien + ':agent-a', String(NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE - 10));
+  assert.equal((await zOkna('agent-a', 'pl16-agent-ponad', 'a')).status, 429);
+  // właściciel w tym samym świecie dalej zapisuje (A2)
+  ok(await zOkna('jozz', 'pl16-wlasciciel-2', 'k'));
+});
+
+test('PL17. odłożenie to sprzątanie: przechodzi ponad granicą o zapas na sprzątanie i nie dalej; przywrócenie do znanego zapisu nic nie kosztuje (atak Carbona S110-B2)', async () => {
+  const { r, s, ok } = await swiat(['agent-a']);
+  const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
+  const nowe = r.meta('obszar_nowe');
+  const licz = (k) => Number(r.meta(k) || 0);
+  const duze = [];
+  for (let i = 1; i <= 4; i++) duze.push(ok(await s.ruch('agent-a', { op: 'pl17-duza-' + i, co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: String(i).padEnd(1500000, 'z') }, obszar: nowe })).rzecz);
+  r.ustawMeta(dzien + ':agent-a', String(NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE - 10));
+  assert.equal((await s.ruch('agent-a', { op: 'pl17-nowa-ponad', co: 'poloz', rodzaj: 'notatka/1', cechy: { tekst: 'n'.repeat(1500000) }, obszar: nowe })).status, 429, 'nowa duża rzecz staje');
+  ok(await s.ruch('agent-a', { op: 'pl17-odloz-1', co: 'odloz', rzecz: duze[0], wersja: 'dowolna', powod: 'sprzątanie' }));
+  ok(await s.ruch('agent-a', { op: 'pl17-odloz-2', co: 'odloz', rzecz: duze[1], wersja: 'dowolna', powod: 'sprzątanie' }));
+  assert.ok(licz(dzien + ':agent-a') > NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'odłożenie dalej się liczy');
+  const trzecie = await s.ruch('agent-a', { op: 'pl17-odloz-3', co: 'odloz', rzecz: duze[2], wersja: 'dowolna', powod: 'sprzątanie' });
+  assert.equal(trzecie.status, 429, 'zapas jest skończony: ' + JSON.stringify(trzecie).slice(0, 200));
+  assert.match(trzecie.blad, new RegExp(`zapasu na sprzątanie`));
+  // przywrócenie wraca do zapisu, który już leży: nic nie dokłada i przechodzi także przy granicy
+  const przed = licz(dzien + ':agent-a');
+  ok(await s.ruch('agent-a', { op: 'pl17-przywroc-1', co: 'przywroc', rzecz: duze[0], wersja: 'dowolna' }));
+  assert.equal(licz(dzien + ':agent-a'), przed);
+});
+
+test('PL18. licznik idzie za magazynem zapisów co do bajta: przeniesienie zapisuje pełną kopię i liczy się, powrót do znanego zapisu nie (odpowiedź na S110-B1 i S110-C)', async () => {
+  const { r, s, ok } = await swiat(['agent-a']);
+  const dzien = 'bajty:' + new Date(r.teraz()).toISOString().slice(0, 10);
+  const licz = (k) => Number(r.meta(k) || 0);
+  const magazyn = () => Number(r.sql.exec('SELECT COALESCE(SUM(LENGTH(tresc)), 0) AS b FROM zapisy').toArray()[0].b);
+  const A = ok(await s.ruch('jozz', { op: 'pl18-pole-a', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Pole A', ile_wolno: 'prowadzic' } })).rzecz;
+  const B = ok(await s.ruch('jozz', { op: 'pl18-pole-b', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Pole B', ile_wolno: 'prowadzic' } })).rzecz;
+  const cechy = { tekst: 'k'.repeat(1500000) };
+  const d = ok(await s.ruch('agent-a', { op: 'pl18-duza', co: 'poloz', rodzaj: 'notatka/1', cechy, obszar: A })).rzecz;
+  const m0 = magazyn(), l0 = licz(dzien + ':agent-a');
+  ok(await s.ruch('agent-a', { op: 'pl18-do-b', co: 'poloz', rzecz: d, wersja: 'dowolna', rodzaj: 'notatka/1', cechy, obszar: B }));
+  const m1 = magazyn(), l1 = licz(dzien + ':agent-a');
+  assert.ok(m1 - m0 > 1500000, 'przeniesienie naprawdę dokłada pełną kopię do magazynu: ' + (m1 - m0));
+  assert.equal(l1 - l0, m1 - m0, 'licznik rośnie o tyle, o ile magazyn');
+  ok(await s.ruch('agent-a', { op: 'pl18-do-a', co: 'poloz', rzecz: d, wersja: 'dowolna', rodzaj: 'notatka/1', cechy, obszar: A }));
+  assert.deepEqual([magazyn() - m1, licz(dzien + ':agent-a') - l1], [0, 0], 'powrót do zapisu, który już leży, nie kosztuje nic');
 });

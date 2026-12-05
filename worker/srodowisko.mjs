@@ -20,7 +20,7 @@ import { poprawneImie, skrot } from './miejsce.mjs';
 import { PRZEDROSTEK_GOSCIA } from './klucze.mjs';
 import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
-import { sprawdzPlik, wolnoWskazacBajty, naBase64, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, PROG_BAJTOW_RZECZY } from './pliki.mjs';
+import { sprawdzPlik, wolnoWskazacBajty, naBase64, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, PROG_BAJTOW_RZECZY, ZAPAS_SPRZATANIA } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
@@ -2119,7 +2119,7 @@ export class Srodowisko {
       const p = await this.r.przygotujPolozenie({ op, rodzaj, tresc: trescRzeczy({ obszar, cechy, odlozone, powod, zNatury }), glowa: 'rzecz:' + id, wersja: stara ? wersja : null });
       if (!p.ok) return p;
       return this._zatwierdz(kto, [{ p, id, rodzaj, obszar, cechy, odlozone, ksztalt: spr.ksztalt }], slad,
-        { skutek: SKUTKI[co], rzecz: id, adres: '/rzecz/' + id, ...(zWersji ? { z_wersji: zWersji } : {}), ...uwagi });
+        { skutek: SKUTKI[co], rzecz: id, adres: '/rzecz/' + id, ...(zWersji ? { z_wersji: zWersji } : {}), ...uwagi }, { sprzatanie: co === 'odloz' });
     }
     // Propozycja kosztuje uwagę właściciela, więc jeden uczestnik nie może ich mnożyć bez końca: jedna czekająca na
     // rzecz i najwyżej NAJWIECEJ_CZEKAJACYCH naraz (uwaga drugiej linii do PR 35: agent w pętli zalałby listę "czeka").
@@ -2171,17 +2171,20 @@ export class Srodowisko {
   // PROG_BAJTOW_RZECZY. Do 1 XII 2026 nie liczyła się wcale: jądro przyjmuje zapis do 2 MB, a droga ruchu nie ma granicy
   // ciała 32 KB jak drzwi, więc uczestnik z kluczem (na podglądzie klucz próbny jest jawny) kładł 20 rzeczy po 1,9 MB
   // i potem wgrywał kod tyle samo razy co w świeżym Miejscu (próba D0, Opus Code; stan siedliska to jej szczególny
-  // przypadek). Liczy się aktor, a przy ruchu z okna także ten, kto okno otworzył (jak z prawem: liczy się dla obu),
-  // inaczej agent kilkoma oknami zjadałby wspólną część pozostałych. Liczą się tylko zapisy, których jeszcze nie ma,
-  // i tylko raz, gdy czynność naprawdę coś zapisała (nie przy powtórzeniu).
-  _zatwierdz(kto, lista, slad, wynik) {
+  // przypadek). Płaci aktor, a przy ruchu z okna ten, kto okno otworzył, i tylko on: gość jest wspólny dla wszystkich
+  // otwierających, więc jego własny licznik pozwalał agentowi zamknąć właścicielowi zapis w tym samym świecie, a okno
+  // właściciela liczyło się do części pozostałych i do granicy uczestnika (atak Carbona S110-A1 i A2, 5 XII 2026).
+  // Właściciel płaci tylko do granicy całego Miejsca, także swoim oknem. Liczą się tylko zapisy, których jeszcze nie ma,
+  // i tylko raz, gdy czynność naprawdę coś zapisała (nie przy powtórzeniu). Odłożenie (sprzatanie) ma zapas ponad granicą.
+  _zatwierdz(kto, lista, slad, wynik, { sprzatanie = false } = {}) {
     return this._atomowo(() => {
       const nowe = new Map();
       for (const x of lista) if (x.p.rozmiar > PROG_BAJTOW_RZECZY && !this._maZapis(x.p.id)) nowe.set(x.p.id, x.p.rozmiar);
       let ile = 0;
       for (const r of nowe.values()) ile += r;
       const przez = przezZ(slad);
-      const g = ile ? this._granicaBajtow(kto, this.rola(kto), null, ile, przez) : null;
+      const placi = przez && przez !== kto ? przez : kto;
+      const g = ile ? this._granicaBajtow(placi, this.rola(placi), null, ile, { zOkna: placi !== kto, zapas: sprzatanie ? ZAPAS_SPRZATANIA : 0 }) : null;
       if (g && !g.ok) return g;
       const z = this._zatwierdzRazem(kto, lista, slad, wynik);
       if (g && z.ok && !z.powtorzone) this._doliczBajty(g.liczniki, ile);
@@ -2332,7 +2335,7 @@ export class Srodowisko {
     return this._zatwierdz(kto, [
       { p: p1, id, rodzaj: pr.cechy.rodzaj, obszar, cechy, odlozone, ksztalt: spr.ksztalt },
       { p: p2, id: pr.id, rodzaj: 'propozycja/1', obszar: pr.obszar, cechy: nc, odlozone: false, ksztalt: ksztaltProp },
-    ], slad, { skutek: 'przyjeta', propozycja: pr.id, rzecz: id, adres: '/rzecz/' + id });
+    ], slad, { skutek: 'przyjeta', propozycja: pr.id, rzecz: id, adres: '/rzecz/' + id }, { sprzatanie: pr.cechy.co === 'odloz' });
   }
 
   // Kod gościa: niezmienny zapis rodzaju kod/1. Wskazuje go cecha `kod` rzeczy rodzaju gosc/1.
@@ -2387,15 +2390,14 @@ export class Srodowisko {
   // wgrywanie całemu Miejscu do północy (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza
   // właścicielem razem (połowa, więc właściciel zawsze ma swoją część) i każdy z nich z osobna. Oddaje liczniki, którym
   // _doliczBajty dolicza rozmiar dopiero po zapisie, który naprawdę coś dołożył.
-  _granicaBajtow(kto, rola, idZapisu, rozmiar, przez = null) {
+  _granicaBajtow(kto, rola, idZapisu, rozmiar, { zOkna = false, zapas = 0 } = {}) {
     const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
     const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
-    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
-    if (przez !== null && przez !== kto && this.rola(przez) !== 'wlasciciel') liczniki.push([dzien + ':' + przez, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'Ty i okna, które otworzyłeś, wgraliście dziś']);
+    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, zOkna ? 'Ty i okna, które otworzyłeś, wgraliście dziś' : 'wgrałeś dziś']);
     if (!this._maZapis(idZapisu)) {
       for (const [klucz, granica, zdanie] of liczniki) {
         const jest = Number(this.r.meta(klucz)) || 0;
-        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów nowych plików, kodu gości i dużych rzeczy; dobowa granica to ${granica} i chroni magazyn, wraca o północy czasu UTC`);
+        if (jest + rozmiar > granica + zapas) return blad(429, `${zdanie} ${jest} bajtów nowych plików, kodu gości i dużych rzeczy; dobowa granica to ${granica}${zapas ? ` (odłożenie ma ${zapas} zapasu na sprzątanie)` : ''} i chroni magazyn, wraca o północy czasu UTC`);
       }
     }
     return { ok: true, liczniki };
