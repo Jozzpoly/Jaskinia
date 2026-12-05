@@ -1077,6 +1077,10 @@ const gospodarz = utworzGospodarzaOkna({
   wolnoRuch: false,
   wolnoSiedlisko: false,
   limitPytan: { ile: 20, oknoMs: 2000 },
+  // Mowa ma w module jeden kubełek na sygnały, zdania, zdarzenia i znaczniki (domyślnie 120 na 2 s): świat, który nadaje
+  // sygnały 60 razy na sekundę, zająłby go cały i rzadkie zdarzenie by przepadło (uwaga 3 Fable pod #129). Mowa jest
+  // na Starcie tania (ucięta, a rysunek co 250 ms), więc sufit stoi wyżej: 300 wiadomości na sekundę.
+  limitMowy: { ile: 600, oknoMs: 2000 },
   naPrzedstawienie: (o, { chce }) => { const sw = swiatyOkien.get(o.sekcja); if (sw) sw.chce = chce; },
   naMowe: (o, m) => mowaOkna(o.sekcja, m),
   naUstawienia: (o, { nazwy, dla }) => {
