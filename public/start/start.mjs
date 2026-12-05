@@ -55,6 +55,18 @@ let kolejnosc = [], strefy = [];      // kolejność rysowania i miejsca do dotk
 let wybrany = null, ciagnie = null, celZamiany = null, nad = null;
 let zaplanowana = false, ostatniaKlatka = 0;
 const drzwi = new Drzwi({ naZmiane: poZmianie, naStan: rysujPasek });
+// Strona gospodarza: na pniu leży pod „/” (z ?zostan, żeby nie odbiła do Startu). Pod jego adresem od 1 XII (#116) „/”
+// to jego strona główna, a strona gospodarza leży pod /srodowisko/; znak „Jaskinia”, „czeka” i „cała karta” prowadziły
+// tam na jego stronę (druga linia po fakcie na #116, 2 XII). Jedno pytanie HEAD o plik statyczny mówi, gdzie ona jest;
+// bazy nie rusza. Karta „#rzecz=” działa na stronie gospodarza pod każdym adresem (srodowisko.js, kartaZAdresu).
+const gospodarz = { strona: '/?zostan', karta: '/#rzecz=' };
+fetch('/srodowisko/', { method: 'HEAD', cache: 'no-store' }).then((o) => {
+  if (!o.ok) return;
+  gospodarz.strona = '/srodowisko/';
+  gospodarz.karta = '/srodowisko/#rzecz=';
+  for (const a of document.querySelectorAll('#pasek a.znak, #czeka')) a.setAttribute('href', gospodarz.strona);
+  for (const a of document.querySelectorAll('a[data-karta]')) a.setAttribute('href', gospodarz.karta + a.dataset.karta);
+}).catch(() => { /* bez odpowiedzi zostają adresy pnia */ });
 
 // --- kolory z motywu (zmienne CSS), przeliczane przy zmianie jasny/ciemny --------------------------------------------
 let K = {};
@@ -306,8 +318,12 @@ function rysuj() {
     rysujProjekt(p, e, teraz);
   }
   if (!swiat.projekty.length) {
+    // Słowami ręki, w kilku liniach zamiast jednej ściśniętej (na telefonie zdanie zgniatało się do nieczytelnego paska).
+    // Agent znajdzie drogę w /co-tu-jest; tu mówimy właścicielowi, co się stanie, nie jaki ruch to robi.
     ctx.fillStyle = K.ciche; ctx.font = '15px ' + KROJ; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('W tym Miejscu nie ma jeszcze projektów. Przynosi je obserwator faktów albo ruch poloz (opis: /co-tu-jest).', okno.w / 2, okno.h / 2, okno.w - 40);
+    const pusto = zawin('Tu jeszcze nic nie leży. Gdy agent albo obserwator faktów przyniesie projekty, pojawią się tu same.', ctx.font, Math.min(520, okno.w - 40), 4);
+    const y0 = (gora + okno.h) / 2 - (pusto.linie.length - 1) * 11;
+    pusto.linie.forEach((l, i) => ctx.fillText(l, okno.w / 2, y0 + i * 22));
   }
 }
 
@@ -511,22 +527,111 @@ function rysujPasek() {
   $('czeka').title = 'Propozycje i prośby, które czekają na właściciela. Rozstrzyga się je na stronie gospodarza.';
   $('przelacz').textContent = t >= 0.5 ? 'połóż' : 'nadmuchaj';
   $('przelacz').title = t >= 0.5 ? 'Wróć do stanu stałego: rzeczy płyną tam, gdzie je położyłeś' : 'Nadmuchaj: rzeczy wypełniają okno, ważniejsze większe';
+  rysujWejscie();
+}
+// Guzik „Wejdź” i jego panel. Rysują się także bez opisu Miejsca: pod jego adresem Miejsce bez hasła nic nie mówi
+// zwiedzającemu (401), a do 2 XII panel rysował się dopiero z opisu, więc „Wejdź” nic nie robił i hasła nie było gdzie
+// wkleić (druga linia po fakcie na #116 i #117, sprawdzone lokalnie w trybie produkcji z ustawionym KLUCZE).
+function rysujWejscie() {
+  const d = drzwi.opis || {}, ja = d.czytasz_jako ? d.czytasz_jako.imie : null;
   const g = $('wejscie'), p = $('wejscie-panel');
   // Na wąskim ekranie imię stoi już w linii stanu, więc guzik mówi samo "wyjdź" i mieści się w jednym rzędzie.
   g.replaceChildren();
   if (drzwi.klucz && ja) { const imie = document.createElement('span'); imie.className = 'dlugi'; imie.textContent = ja + ' · '; g.append(imie, 'wyjdź'); g.title = 'Wszedłeś jako ' + ja; }
   else { g.append('Wejdź'); g.title = ''; }
-  if (drzwi.klucz && ja) { g.onclick = () => drzwi.wejdz('').then(() => komunikat('Wyszedłeś. Oglądasz jako zwiedzający.')); p.hidden = true; return; }
-  g.onclick = () => { p.hidden = !p.hidden; };
-  if (p.dataset.akt === String(d.klucz_probny_wlasciciela) + '|' + String(d.klucz_probny)) return;
-  p.dataset.akt = String(d.klucz_probny_wlasciciela) + '|' + String(d.klucz_probny);
+  // „wyjdź” w Miejscu prywatnym: zwiedzający nie przeczyta tu nic, więc strona ładuje się od nowa i pokazuje kartę
+  // „To Miejsce jest prywatne”, zamiast zostawiać na ekranie to, co widział wpuszczony (i „jozz · wyjdź” w pasku).
+  if (drzwi.klucz && ja) { g.onclick = () => drzwi.wejdz('').then(() => komunikat('Wyszedłeś. Oglądasz jako zwiedzający.'), (b) => { if (/nie jest publiczne|potrzebny (jest )?klucz/.test(String(b && b.message))) { location.reload(); return; } komunikat(b.message, true); }); p.hidden = true; return; }
+  g.onclick = () => pokazWejscie(p.hidden);
+  const akt = String(d.klucz_probny_wlasciciela) + '|' + String(d.klucz_probny);
+  if (p.dataset.akt === akt) return;
+  p.dataset.akt = akt;
   p.textContent = '';
-  const wejdz = (k) => drzwi.wejdz(k).then(() => { p.hidden = true; komunikat('Jesteś jako ' + (drzwi.imie || '?') + '.'); }, (b) => komunikat('Nie udało się wejść: ' + b.message, true));
-  const poleKlucza = el('input', { type: 'password', placeholder: 'Twój klucz', autocomplete: 'current-password', 'aria-label': 'Klucz uczestnika' });
-  wloz(p, el('p', { tekst: 'Wejście jest potrzebne tylko do układania. Klucz zostaje w tej przeglądarce.' }),
+  // Jedno wejście naraz; puste pole niczego nie wysyła (dawniej wejdz('') zapominało klucz i pytało Miejsce).
+  let wchodzi = false;
+  const wejdz = (k) => {
+    if (wchodzi) return;
+    if (!String(k || '').trim()) { const q = p.querySelector('input'); if (q) q.focus(); return; }
+    wchodzi = true;
+    drzwi.wejdz(k).then(() => {
+      p.hidden = true;
+      if (zamkniete) { zamkniete = null; rysujZamkniete(); }
+      // kanał i puls ruszają po każdym udanym wejściu, któremu nie poprzedził udany start (zamknięte Miejsce, 503 przy
+      // wczytaniu, zapomniany klucz); drugi raz nie ruszą (atak na #120, uwaga 2)
+      drzwi.polaczJesliTrzeba();
+      komunikat('Jesteś jako ' + (drzwi.imie || '?') + '.');
+    }, (b) => komunikat('Nie udało się wejść: ' + slowaBledu(b.message), true)).finally(() => { wchodzi = false; });
+  };
+  const poleKlucza = el('input', { type: 'password', placeholder: 'Twoje hasło', autocomplete: 'current-password', 'aria-label': 'Hasło (klucz uczestnika)' });
+  poleKlucza.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) wejdz(poleKlucza.value); });
+  wloz(p, el('p', { tekst: zamkniete ? 'To Miejsce widzi tylko ten, kto wszedł swoim hasłem. Hasło zostaje w tej przeglądarce.' : 'Wejście jest potrzebne tylko do układania. Hasło zostaje w tej przeglądarce.' }),
     d.klucz_probny_wlasciciela ? el('button', { klasa: 'glowny', tekst: 'Wejdź jako właściciel próbny', klik: () => wejdz(d.klucz_probny_wlasciciela) }) : null,
     d.klucz_probny ? el('button', { tekst: 'Wejdź jako agent próbny', klik: () => wejdz(d.klucz_probny) }) : null,
-    poleKlucza, el('button', { tekst: 'Wejdź kluczem', klik: () => wejdz(poleKlucza.value) }));
+    poleKlucza, el('button', { tekst: 'Wejdź hasłem', klik: () => wejdz(poleKlucza.value) }));
+}
+// Panel wejścia: otwarty stawia kursor w polu hasła. Przy Miejscu zamkniętym karta na środku chowa się na ten czas, bo na
+// telefonie panel leżał na jej nagłówku (atak na #120, uwaga 6), a panel mówi to samo zdaniem nad polem.
+function pokazWejscie(widac) {
+  const p = $('wejscie-panel');
+  p.hidden = !widac;
+  if (zamkniete) $('zamkniete').hidden = widac;
+  if (widac) { const q = p.querySelector('input'); if (q) q.focus(); }
+}
+// Błąd z drzwi Miejsca słowami ręki, bez nagłówków HTTP; czego nie znamy, zostaje, jak przyszło.
+function slowaBledu(tekst) {
+  const t = String(tekst || '');
+  if (/nieznany klucz|nie jest publiczne|potrzebny (jest )?klucz/.test(t)) return 'to nie jest hasło do tego Miejsca. Sprawdź, czy wkleiłeś całe, bez spacji.';
+  if (/Miejsce zamknięte/.test(t)) return 'to Miejsce nie ma jeszcze hasła. Zrobi je strona /pierwsze-wejscie/ pod tym adresem.';
+  return t;
+}
+
+// --- Miejsce zamknięte dla zwiedzającego ------------------------------------------------------------------------------
+// Pod jego adresem Miejsce czyta tylko ten, kto wszedł hasłem. Do 2 XII Start pokazywał wtedy puste płótno i czerwone
+// „…nagłówek Authorization: Bearer <klucz>”. Teraz płótno mówi to po ludzku i daje „Wejdź” na środku. Czy hasło w ogóle
+// już jest, mówi /api/zdrowie (pole klucze), które bazy nie czyta; bez hasła prowadzi na stronę, która je robi.
+let zamkniete = null; // null | 'bez-hasla' | 'prywatne'
+async function zamknieteMiejsce(blad) {
+  const tekst = String((blad && blad.message) || '');
+  let zdrowie = null;
+  try { const o = await fetch('/api/zdrowie', { cache: 'no-store' }); if (o.ok) zdrowie = await o.json(); } catch { /* zdrowie to tylko podpowiedź */ }
+  const bezHasla = !!zdrowie && zdrowie.klucze === false;
+  if (!bezHasla && !/nie jest publiczne|potrzebny (jest )?klucz|nieznany klucz/.test(tekst)) {
+    $('stan').textContent = 'brak połączenia';
+    komunikat('Nie udało się przeczytać Miejsca: ' + tekst + '. Spróbuję jeszcze raz sam.', true);
+    rysujWejscie();
+    sprobujZnowu();
+    return;
+  }
+  zamkniete = bezHasla ? 'bez-hasla' : 'prywatne';
+  $('stan').textContent = bezHasla ? 'czeka na hasło' : 'prywatne: wejdź hasłem';
+  rysujWejscie();
+  rysujZamkniete();
+}
+// Chwilowy błąd przy wczytaniu (503, sieć) nie może zostawić strony bez Miejsca do przeładowania ręką: start idzie jeszcze
+// raz po 5, 10, 20, 30 s… (atak na #120, uwaga 2). Gdy ktoś w tym czasie wszedł hasłem, opis już jest i nic nie trzeba.
+let ponowienia = 0;
+function sprobujZnowu() {
+  const za = Math.min(30000, 5000 * 2 ** ponowienia++);
+  setTimeout(() => {
+    if (drzwi.opis) return;
+    drzwi.start().then(() => { ponowienia = 0; komunikat(''); }, zamknieteMiejsce);
+  }, za);
+}
+function rysujZamkniete() {
+  const z = $('zamkniete');
+  z.hidden = !zamkniete;
+  z.replaceChildren();
+  if (!zamkniete) return;
+  if (zamkniete === 'bez-hasla') {
+    wloz(z, el('h2', { tekst: 'Twoja Jaskinia czeka na hasło' }),
+      el('p', { tekst: 'To Miejsce otworzy się Twoim hasłem, a hasła jeszcze nie ma. Zrobi je strona „Twoje hasło”, w Twojej przeglądarce.' }),
+      el('a', { klasa: 'guzik glowny', href: '/pierwsze-wejscie/', tekst: 'Zrób hasło' }),
+      el('p', { klasa: 'ciche', tekst: 'Potem wróć tutaj i kliknij „Wejdź”.' }));
+    return;
+  }
+  wloz(z, el('h2', { tekst: 'To Miejsce jest prywatne' }),
+    el('p', { tekst: 'Widzi je tylko ten, kto wszedł swoim hasłem. Wkleisz je raz na każdym urządzeniu.' }),
+    el('button', { type: 'button', klasa: 'glowny', tekst: 'Wejdź', klik: () => pokazWejscie(true) }));
 }
 function zapiszOko() { try { localStorage.setItem(OKO, JSON.stringify({ t: Math.round(t * 100) / 100 })); } catch { /* stan oka to wygoda */ } }
 $('suwak').value = String(Math.round(t * 100));
@@ -588,7 +693,7 @@ function rysujKarte() {
       el('button', { tekst: 'mniejsza', title: 'Pomniejsz tę rzecz', klik: () => zmienSkale(p.id, 0.8) }),
       m && m.id ? el('button', { tekst: 'oddaj siatce', title: 'Zdejmij miejsce z ręki: rzecz wraca do siatki domyślnej', klik: () => oddajSiatce(p.id) }) : null,
       p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', tekst: 'źródło' }) : null,
-      el('a', { klasa: 'guzik', href: '/#rzecz=' + p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
+      el('a', { klasa: 'guzik', href: gospodarz.karta + p.id, 'data-karta': p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
     tekstSlowa,
     el('div', { klasa: 'ruchy' }, el('button', { tekst: 'Zostaw słowo', klik: async (e) => {
       const w = tekstSlowa.value.trim(); if (!w) return;
@@ -1169,6 +1274,9 @@ addEventListener('keydown', (e) => {
   // najlżejsza warstwa: uzbrojone „na pewno?” przy „zamknij wszystkie” (druga linia Neona na 109, miara: Esc go nie rozbrajał)
   if (zamykanieCzeka) { clearTimeout(zamykanieCzeka); zamykanieCzeka = null; rysujGuzikiOkien(); return; }
   const panel = PANELE.find(([id]) => $(id) && !$(id).hidden);
+  // panel wejścia przez pokazWejscie: przy Miejscu zamkniętym wraca wtedy karta „prywatne” (druga linia Neona na #120, L2:
+  // Esc zostawiał pusty ekran bez formularza i bez karty)
+  if (panel && panel[0] === 'wejscie-panel') { pokazWejscie(false); return; }
   if (panel) { $(panel[0]).hidden = true; if (panel[1]) $(panel[1]).setAttribute('aria-expanded', 'false'); return; }
   if (wybrany) { wybierz(null); return; }
   const naGorze = stol.naWierzchu();
@@ -1213,4 +1321,4 @@ zastosujWyglad();
 // się go znaleźć także wtedy, gdy wygląd z Miejsca jest nieczytelny.
 if (P.bezpiecznie) { const w = $('wyjscie'); w.href = location.pathname; w.textContent = '◑'; w.title = 'Wróć do wyglądu z Miejsca'; w.setAttribute('aria-label', 'Wróć do wyglądu z Miejsca'); }
 if (P.bezpiecznie) komunikat('Tryb bezpieczny: wygląd i odczucie mają wartości domyślne, bez ustawień z Miejsca. Zwykły adres: bez ?bezpiecznie.');
-drzwi.start().catch((blad) => { $('stan').textContent = 'brak połączenia'; komunikat('Nie udało się przeczytać Miejsca: ' + blad.message, true); });
+drzwi.start().catch(zamknieteMiejsce);

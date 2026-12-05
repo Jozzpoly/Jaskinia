@@ -18,7 +18,13 @@
   // Klucz uczestnika zostaje w pamięci tej przeglądarki, pod adresem Miejsca. Goście w ramkach go nie widzą:
   // kod z Miejsca nie ma własnego adresu, a obce strony mają inny.
   const KLUCZ = 'jaskinia:srodowisko:klucz';
+  // Klucz jedzie w nagłówku, a nagłówek przyjmuje tylko znaki Latin-1: wklejone „hasło: …” z polską literą
+  // wywraca KAŻDE zapytanie tej strony, zanim cokolwiek wyjdzie do Miejsca. Klucze Miejsca to drukowalne ASCII
+  // (base64url z pierwszego wejścia i klucze próbne), więc inny zapis nie jest kluczem: nie zapisujemy go, a stary,
+  // zatruty zapis zapominamy przy starcie. To samo robi Start pod tym adresem (#120, L5b z drugiej linii Neona).
+  const kluczPoprawny = (k) => typeof k === 'string' && /^[\x21-\x7e]{1,256}$/.test(k);
   let klucz = localStorage.getItem(KLUCZ) || '';
+  if (klucz && !kluczPoprawny(klucz)) { klucz = ''; localStorage.removeItem(KLUCZ); }
   const naglowki = (dod = {}) => ({ accept: 'application/json', ...(klucz ? { authorization: 'Bearer ' + klucz } : {}), ...dod });
   const czytaj = async (sciezka) => {
     let o = await fetch(sciezka, { headers: naglowki(), cache: 'no-store' });
@@ -1254,13 +1260,24 @@
   }
 
   // --- wejście: kim jestem na tej stronie -----------------------------------------------------------------------
+  // Błędy wejścia mówią słowami ręki, tymi samymi co Start pod tym adresem (#120): „nieznany klucz” i „nie jest
+  // publiczne” to dla niego jedno — hasło nie pasuje do tego Miejsca.
+  const PRYWATNE = /nieznany klucz|nie jest publiczne|potrzebny (jest )?klucz/;
+  const slowaWejscia = (t) => (PRYWATNE.test(String(t || '')) ? 'to nie jest hasło do tego Miejsca. Sprawdź, czy wkleiłeś całe, bez spacji.' : String(t || ''));
   function wejdz(nowy) {
-    klucz = String(nowy || '').trim();
+    const k = String(nowy || '').trim();
+    // Zły zapis nie wchodzi do pamięci przeglądarki: panel zostaje otwarty z polem.
+    if (k && !kluczPoprawny(k)) { komunikat('Nie udało się wejść: ' + slowaWejscia('nieznany klucz'), true); return Promise.resolve(); }
+    klucz = k;
     if (klucz) localStorage.setItem(KLUCZ, klucz); else localStorage.removeItem(KLUCZ);
     $('wejscie-panel').hidden = true;
     zlyKlucz = null;
     przedstawSieKanalowi();
     return odswiez().then(async () => {
+      if (zamknieteNaStarcie) { zamknieteNaStarcie = false; polacz(); setTimeout(puls, czeka); kartaZAdresu(); }
+      // Klucz, którego Miejsce nie zna, `czytaj` już zapomniał, a jawne Miejsce przeczytało się jak dla zwiedzającego:
+      // to była próba wejścia, nie wyjście, więc mówimy o haśle, a nie „Wyszedłeś”.
+      if (k && !klucz) { komunikat('Nie udało się wejść: ' + slowaWejscia('nieznany klucz'), true); rysujWejscie(); $('wejscie-panel').hidden = false; return; }
       komunikat(klucz ? 'Jesteś jako ' + (opis.czytasz_jako.imie || '?') + ' (' + opis.czytasz_jako.rola + ').' : 'Wyszedłeś. Czytasz jako zwiedzający.');
       // Właściciel, który właśnie wszedł, a nie ma jeszcze żadnego urządzenia w drzwiach: zostawiamy panel
       // OTWARTY z guzikiem „Dodaj to urządzenie". Inaczej panel znika i trzeba go otworzyć drugi raz, żeby
@@ -1268,12 +1285,23 @@
       if (!klucz || !opis || opis.czytasz_jako.rola !== 'wlasciciel' || !window.Drzwi || !window.Drzwi.umieDotkniecie()) return;
       await dajStanDrzwi();
       if (stanDrzwi && stanDrzwi.sekret_sesji_ustawiony && stanDrzwi.poswiadczen === 0) { rysujWejscie(); $('wejscie-panel').hidden = false; }
-    }, (blad) => komunikat('Nie udało się wejść: ' + blad.message, true));
+    }, (blad) => {
+      const t = String((blad && blad.message) || '');
+      // „wyjdź” w Miejscu prywatnym: zwiedzający nie przeczyta tu nic, a na ekranie została treść sprzed wyjścia.
+      // Strona ładuje się od nowa, do zdania „prywatne” (to samo robi Start, #120). Warunkiem jest samo wyjście (pusty
+      // `k`), a nie pusty `klucz`: po złym haśle `czytaj` też zdejmuje klucz, a wtedy człowiek ma usłyszeć, co się stało.
+      if (!k && PRYWATNE.test(t)) { location.reload(); return; }
+      komunikat('Nie udało się wejść: ' + slowaWejscia(t), true);
+      // Po nieudanej próbie (i przed pierwszym wejściem do prywatnego Miejsca) panel z polem wraca od razu: można
+      // spróbować jeszcze raz. Na jawnym Miejscu złe hasło też tu trafia: dwa równoległe odczyty w `odswiez`, drugi
+      // widzi 401 już bez klucza i rzuca „nieznany klucz”.
+      if (k || !opis) { rysujWejscie(); $('wejscie-panel').hidden = false; const q = $('pole-klucza'); if (q) q.focus(); }
+    });
   }
   // Stan drzwi (czy w ogóle jest czym wejść) pytamy RAZ, przy pierwszym otwarciu panelu. Guzik, który po
   // naciśnięciu mówi „tu jeszcze nic nie ma", jest gorszy niż brak guzika: to jest narzędzie do zmniejszania
   // tarcia, więc samo nie może go dokładać.
-  let stanDrzwi = null;
+  let stanDrzwi = null, zamknieteNaStarcie = false;
   async function dajStanDrzwi() {
     if (stanDrzwi || !window.Drzwi) return stanDrzwi;
     try { stanDrzwi = await window.Drzwi.stanDrzwi(); } catch { stanDrzwi = { poswiadczen: 0, nieudane: true }; }
@@ -1305,8 +1333,10 @@
   // Dokładanie dzieci, które mogą nie istnieć. Zwykły append(null) wpisuje na stronę słowo "null".
   const dolacz = (gdzie, dzieci) => gdzie.append(...dzieci.filter(Boolean));
 
+  // Bez opisu Miejsca (pod jego adresem Miejsce bez hasła nic nie mówi zwiedzającemu, 401) panel też ma się narysować:
+  // do 2 XII „Wejdź” nic tu wtedy nie robił, bo rysował się dopiero z opisu (Opus Code, POCZTA 2 XII 01:41; Start: #120).
   function rysujWejscie() {
-    const d = opis, p = $('wejscie-panel'), g = $('wejscie');
+    const d = opis || { czytasz_jako: { imie: null, rola: 'zwiedzajacy' } }, p = $('wejscie-panel'), g = $('wejscie');
     const imie = d.czytasz_jako.imie;
     const w_srodku = Boolean(imie) && (Boolean(klucz) || wpuszczony());
     g.textContent = w_srodku ? imie + ' · wyjdź' : 'Wejdź';
@@ -1333,7 +1363,8 @@
       // Przy pierwszym otwarciu dopytujemy drzwi i rysujemy panel jeszcze raz, już z guzikiem albo bez niego.
       if (otwieram && !stanDrzwi && window.Drzwi) { await dajStanDrzwi(); rysujWejscie(); p.hidden = false; }
     };
-    const pole = el('input', { type: 'password', id: 'pole-klucza', placeholder: 'Twój klucz', autocomplete: 'current-password', 'aria-label': 'Klucz uczestnika' });
+    const pole = el('input', { type: 'password', id: 'pole-klucza', placeholder: opis ? 'Twój klucz' : 'Twoje hasło', autocomplete: 'current-password', 'aria-label': 'Klucz uczestnika' });
+    pole.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) wejdz(pole.value); });
     // Zdanie nad guzikami mówi to, co widzi czytający, a nie to, co wie autor. Właściciel stanął 17 XI przed tym
     // panelem i zapytał „jaki klucz, jak mam go zdobyć" - bo panel prosił o klucz, a guzik obok wpuszczał bez
     // niego. Ślepa uliczka w narzędziu, które ma zdejmować tarcie, jest gorsza niż brak narzędzia.
@@ -1343,7 +1374,7 @@
       ? (drzwiCzekaja
         ? 'Tu nie potrzebujesz żadnego klucza: guzik „Wejdź jako właściciel próbny" wpuszcza jednym naciśnięciem. Drzwi jednym dotknięciem czekają na pierwsze urządzenie — po wejściu ten panel zostanie otwarty na kroku „Dodaj to urządzenie".'
         : 'Tu nie potrzebujesz żadnego klucza: guzik „Wejdź jako właściciel próbny" wpuszcza jednym naciśnięciem. Pole na klucz jest dla agentów bez przeglądarki.')
-      : 'Wejście jest potrzebne tylko do zmian. Klucz zostaje w tej przeglądarce.';
+      : opis ? 'Wejście jest potrzebne tylko do zmian. Klucz zostaje w tej przeglądarce.' : 'To Miejsce widzi tylko ten, kto wszedł swoim hasłem. Wklej je tu i naciśnij Enter; zostanie w tej przeglądarce.';
     // UWAGA: append(null) wpisuje na stronę gołe słowo "null". Guzik, którego nie ma, musi zniknąć, a nie
     // zostawić po sobie napis - zobaczone okiem na podglądzie 17 XI, dokładnie tam, gdzie właściciel szukał wejścia.
     dolacz(p, [
@@ -2253,5 +2284,21 @@
   // Adres z #rzecz=<id> otwiera od razu kartę tej rzeczy: tak Start odsyła do pełnej karty (cechy, historia).
   const kartaZAdresu = () => { const m = /^#rzecz=([0-9a-z]{26})$/.exec(location.hash); if (m && opis) otworzKarte(m[1], null); };
   addEventListener('hashchange', kartaZAdresu);
-  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => { $('tresc').textContent = ''; $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message })); $('stan').textContent = 'brak połączenia'; });
+  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => {
+    $('tresc').textContent = '';
+    // Miejsce prywatne (401 bez klucza): zdanie po ludzku i działający „Wejdź”, zamiast nagłówka HTTP w treści
+    if (PRYWATNE.test(String(blad && blad.message))) {
+      zamknieteNaStarcie = true;
+      $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'To Miejsce jest prywatne: widzi je tylko ten, kto wszedł swoim hasłem. Wklej je w polu u góry i naciśnij Enter.' }));
+      $('stan').textContent = 'prywatne: wejdź hasłem';
+      // Jedyne, co tu można zrobić, to wejść: panel jest od razu otwarty, z kursorem w polu (podsunięte przez
+      // drugą linię Opusa Code na #126).
+      rysujWejscie();
+      $('wejscie-panel').hidden = false;
+      const q = $('pole-klucza'); if (q) q.focus();
+      return;
+    }
+    $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message }));
+    $('stan').textContent = 'brak połączenia';
+  });
 })();
