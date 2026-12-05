@@ -1256,7 +1256,7 @@
     zlyKlucz = null;
     przedstawSieKanalowi();
     return odswiez().then(async () => {
-      if (zamknieteNaStarcie) { zamknieteNaStarcie = false; polacz(); setTimeout(puls, czeka); kartaZAdresu(); }
+      ruszPoWejsciu();
       // Klucz, którego Miejsce nie zna, `czytaj` już zapomniał, a jawne Miejsce przeczytało się jak dla zwiedzającego:
       // to była próba wejścia, nie wyjście, więc mówimy o haśle, a nie „Wyszedłeś”.
       if (k && !klucz) { komunikat('Nie udało się wejść: ' + slowaWejscia('nieznany klucz'), true); rysujWejscie(); $('wejscie-panel').hidden = false; return; }
@@ -1284,6 +1284,10 @@
   // naciśnięciu mówi „tu jeszcze nic nie ma", jest gorszy niż brak guzika: to jest narzędzie do zmniejszania
   // tarcia, więc samo nie może go dokładać.
   let stanDrzwi = null, zamknieteNaStarcie = false;
+  // Kanał na żywo, puls i karta z adresu ruszają przy udanym starcie. Gdy Miejsce było na starcie zamknięte (prywatne),
+  // ruszają raz, przy pierwszym udanym wejściu: hasłem (wejdz) albo dotknięciem (dotknij). Uwaga Neona pod #126: po
+  // wejściu dotknięciem strona była w środku, ale bez „na żywo”, pulsu i karty z adresu.
+  function ruszPoWejsciu() { if (!zamknieteNaStarcie) return; zamknieteNaStarcie = false; polacz(); setTimeout(puls, czeka); kartaZAdresu(); }
   async function dajStanDrzwi() {
     if (stanDrzwi || !window.Drzwi) return stanDrzwi;
     try { stanDrzwi = await window.Drzwi.stanDrzwi(); } catch { stanDrzwi = { poswiadczen: 0, nieudane: true }; }
@@ -1303,6 +1307,7 @@
       stanDrzwi = null; // po dodaniu urządzenia stan jest inny; pytamy od nowa przy następnym otwarciu
       $('wejscie-panel').hidden = true;
       await odswiez();
+      ruszPoWejsciu();
       komunikat(co === 'wejdz' ? 'Jesteś w środku. Wejście zostaje w tej przeglądarce na miesiąc.' : 'To urządzenie otwiera teraz drzwi.');
     } catch (b) {
       // Dosłownie to, co powiedziała przeglądarka albo drzwi: zgadywanie, co się nie udało, byłoby tu najgorszą przysługą.
@@ -2252,6 +2257,16 @@
       rysujWejscie();
       $('wejscie-panel').hidden = false;
       const q = $('pole-klucza'); if (q) q.focus();
+      // Czy da się wejść dotknięciem, drzwi mówią dopiero po pytaniu, a panel jest otwarty od razu: guzik „Wejdź
+      // dotknięciem” czekał do drugiego kliknięcia „Wejdź” (uwaga Neona pod #127). Po odpowiedzi rysujemy panel jeszcze
+      // raz, z tym, co ręka zdążyła wpisać, i z kursorem tam, gdzie był.
+      if (window.Drzwi) dajStanDrzwi().then(() => {
+        if (opis || $('wejscie-panel').hidden || !mozaDotknac()) return;
+        const st = $('pole-klucza'), wpisane = st ? st.value : '', mialFokus = !!st && document.activeElement === st;
+        rysujWejscie();
+        const nowe = $('pole-klucza');
+        if (nowe) { nowe.value = wpisane; if (mialFokus) nowe.focus(); }
+      });
       return;
     }
     $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message }));
