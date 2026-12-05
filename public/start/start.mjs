@@ -16,8 +16,9 @@ import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
-import { nazwyZPytania, sciezkaUstawien, etykietaPokretla, pokazWartosc, grupuj, skadWartosci, ruchWartosci, wartoscZPola, odpowiedzJa, kubelek,
-  ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY, ODMOWA_CZYTANIA, ODMOWA_RUCHU, ODMOWA_SIEDLISKA } from './suwaki.mjs';
+import { etykietaPokretla, pokazWartosc, grupuj, skadWartosci, ruchWartosci, wartoscZPola,
+  ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY } from './suwaki.mjs';
+import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -946,7 +947,7 @@ function sluchajSwiata(s) {
     if (sw) { sw.czyta.clear(); sw.dla = null; sw.chce = []; sw.guzik.hidden = true; sw.panel.hidden = true; sw.panel.replaceChildren(); sw.guzik.setAttribute('aria-pressed', 'false'); sw.guzik.classList.remove('wcisniety'); }
     // Pokolenie 2 umowy okna, tylko czytanie (okno/2 bez okno/3): świat może zapytać o swoje pokrętła i o siebie, a pisać
     // nie może (suwaki, krok 1, 2 XII 2026). Do 2 XII Start mówił v: 1 i świat o nic nie pytał.
-    try { if (ramka.contentWindow) ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2'] }, '*'); } catch { /* okno mogło zniknąć */ }
+    try { if (ramka.contentWindow) ramka.contentWindow.postMessage(gospodarz.powitaj(oknoGospodarza(s)), '*'); } catch { /* okno mogło zniknąć */ }
   });
 }
 // Pas rysuje się najwyżej cztery razy na sekundę i w miejscu: elementy nazw zostają, zmienia się tekst w węźle tekstu
@@ -993,27 +994,10 @@ function rysujMowePod(m) {
 addEventListener('message', (e) => {
   const m = e.data;
   if (!m || typeof m !== 'object' || m.jaskinia !== 1 || !e.source) return;
-  if (!['state', 'signals', 'event', 'flag', 'hello', 'read', 'move', 'save_state', 'emit_event'].includes(m.type)) return;
   // tylko ramka własnego okna: nie strona Startu sama do siebie, nie cudza ramka, nie ramka w ramce świata
   const okno = [...$('okna-startu').children].find((o) => { const f = o.querySelector('iframe'); return !!f && f.contentWindow === e.source; });
   if (!okno) return;
-  if (m.type === 'hello' || m.type === 'read' || m.type === 'move' || m.type === 'save_state' || m.type === 'emit_event') { rozmowaZeSwiatem(okno, e.source, m); return; }
-  if (m.type === 'state') {
-    const mowi = okno.querySelector('.pasek .mowi');
-    if (!mowi) return;
-    const tekst = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
-    mowi.textContent = tekst;
-    if (tekst) mowi.title = 'Świat mówi: ' + tekst; else mowi.removeAttribute('title');
-    return;
-  }
-  const mowa = mowaOkien.get(okno);
-  if (!mowa) return;
-  // znacznik świata (flag) jest zdarzeniem z ⚑, jak na stronie gospodarza; Start niczego z niego nie zapisuje
-  const slowo = (x) => typeof x === 'string' && x.trim() ? x : null;
-  const zmiana = m.type === 'signals' ? przyjmijSygnaly(mowa.sygnaly, m.values)
-    : m.type === 'flag' ? dopiszZdarzenie(mowa.zdarzenia, slowo(m.text) || slowo(m.label) || 'znacznik', 'flag')
-      : dopiszZdarzenie(mowa.zdarzenia, m.text, m.level);
-  if (zmiana && !mowa.rysuj) mowa.rysuj = setTimeout(() => { mowa.rysuj = 0; rysujMowePod(mowa); }, 250);
+  gospodarz.obsluzWiadomosc(oknoGospodarza(okno), m);
 });
 // --- suwaki świata na Starcie (krok 1, 2 XII 2026) -----------------------------------------------------------------------
 // Jego słowa z 21 XI o karcie JV: „jest zagraj, nie ma ani suwaków ani ab”. Strona gospodarza ma suwaki świata od 21 XI;
@@ -1031,7 +1015,7 @@ function przygotujSuwaki(s, gosc, nazwa) {
     pasek.insertBefore(guzik, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
     const panel = el('aside', { klasa: 'suwaki-start', hidden: true, 'aria-label': 'Suwaki świata' });
     tresc.append(panel);
-    sw = { gosc: null, nazwa: '', czyta: new Set(), dla: null, chce: [], kubelek: [], guzik, panel, nr: 0, trzyma: false, zalegle: false };
+    sw = { gosc: null, nazwa: '', czyta: new Set(), dla: null, chce: [], guzik, panel, nr: 0, trzyma: false, zalegle: false };
     guzik.addEventListener('click', () => {
       panel.hidden = !panel.hidden;
       guzik.setAttribute('aria-pressed', String(!panel.hidden));
@@ -1052,32 +1036,56 @@ async function czytajDlaSwiata(sw, sciezka) {
   if (!o.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || 'odpowiedź ' + o.status);
   return d;
 }
-async function rozmowaZeSwiatem(okno, zrodlo, m) {
-  const sw = swiatyOkien.get(okno);
-  if (!sw) return;
-  const odp = (w) => { try { zrodlo.postMessage({ jaskinia: 1, ...w }, '*'); } catch { /* ramka mogła zniknąć */ } };
-  if (m.type === 'hello') { sw.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : []; return; }
-  if (m.type === 'move') { odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_RUCHU }); return; }
-  // zdarzenie bez id nie czeka na odpowiedź (jak na stronie gospodarza), więc odpowiadamy tylko temu, kto czeka
-  if (m.type === 'save_state' || m.type === 'emit_event') { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: ODMOWA_SIEDLISKA }); return; }
-  const k = kubelek(sw.kubelek, Date.now());
-  sw.kubelek = k.stan;
-  if (!k.wolno) { odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań naraz: najwyżej 20 na 2 sekundy' }); return; }
-  try {
-    let dane;
-    if (m.what === 'ja') dane = odpowiedzJa(drzwi.opis ? drzwi.opis.czytasz_jako : null, sw.gosc);
-    else if (m.what === 'ustawienia') {
-      const nazwy = nazwyZPytania(m);
-      const d = await czytajDlaSwiata(sw, sciezkaUstawien(nazwy, m.dla));
-      dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
-      for (const n of nazwy) if (sw.czyta.size < CZYTANYCH_NAJWYZEJ) sw.czyta.add(n);
-      // pierwsze „dla” ustawia panel, a „dla” rzeczy gościa tego okna wygrywa i zostaje: inaczej świat, który zapyta jeszcze
-      // o ustawienia innej rzeczy, odbierał ręce zapis we własnym zasięgu (uwaga 3 Neona pod #123)
-      if (typeof m.dla === 'string' && RZECZ_ID.test(m.dla) && (!sw.dla || (sw.gosc && m.dla === sw.gosc.id))) sw.dla = m.dla;
-      if (sw.czyta.size) sw.guzik.hidden = false;
-    } else throw new Error(ODMOWA_CZYTANIA);
-    odp({ type: 'result', id: m.id, ok: true, data: dane });
-  } catch (blad) { odp({ type: 'result', id: m.id, ok: false, error: String((blad && blad.message) || blad).slice(0, 300) }); }
+// Rozmowę ze światem prowadzi wspólny gospodarz umowy okna (public/gospodarz-okna.mjs, #129): ten sam moduł co na
+// stronie gospodarza, z ustawieniami Startu. Pokolenie 2, czyli świat czyta tylko siebie (ja) i swoje pokrętła
+// (ustawienia), jak dotąd na Starcie; pisać nie może (move: odmowa), siedliska na Starcie jeszcze nie ma (save_state
+// i emit_event: odmowa od razu), a pytania liczy kubełek 20 na 2 s. Start zostawia sobie to, co rysuje: mowę w pasku
+// i pod oknem oraz panel suwaków.
+const oknaGospodarza = new WeakMap(); // sekcja okna -> okno dla gospodarza: { id, sekcja, ramka, gosc }
+function oknoGospodarza(s) {
+  let o = oknaGospodarza.get(s);
+  if (!o) { o = { id: s.dataset.klucz, sekcja: s }; oknaGospodarza.set(s, o); }
+  const sw = swiatyOkien.get(s), g = sw && sw.gosc;
+  o.ramka = s.querySelector('iframe');
+  // bez domyslneDla: świat, który nie poda „dla”, czyta pokrętła całego Miejsca, jak dotąd na Starcie i na stronie gospodarza
+  o.gosc = g ? { id: g.id, nazwa: g.tytul || (g.cechy && g.cechy.nazwa) || null, umowa: g.cechy && typeof g.cechy.umowa === 'string' ? g.cechy.umowa : null } : null;
+  return o;
+}
+const gospodarz = utworzGospodarzaOkna({
+  czytajSciezke: (o, sciezka) => czytajDlaSwiata(swiatyOkien.get(o.sekcja) || { gosc: null }, sciezka),
+  zapiszRuch: () => Promise.reject(new Error('Start nie pisze w imieniu świata')),
+  // uczestnik jak na stronie gospodarza i jak dotąd na Starcie: cały czytasz_jako z opisu Miejsca
+  ktoCzyta: () => ({ uczestnik: drzwi.opis ? drzwi.opis.czytasz_jako || null : null, maKlucz: !!drzwi.klucz }),
+  pokolenie: 2,
+  czytania: ['ja', 'ustawienia'],
+  wolnoRuch: false,
+  wolnoSiedlisko: false,
+  limitPytan: { ile: 20, oknoMs: 2000 },
+  naPrzedstawienie: (o, { chce }) => { const sw = swiatyOkien.get(o.sekcja); if (sw) sw.chce = chce; },
+  naMowe: (o, m) => mowaOkna(o.sekcja, m),
+  naUstawienia: (o, { nazwy, dla }) => {
+    const sw = swiatyOkien.get(o.sekcja);
+    if (!sw) return;
+    for (const n of nazwy) if (sw.czyta.size < CZYTANYCH_NAJWYZEJ) sw.czyta.add(n);
+    // pierwsze „dla” ustawia panel, a „dla” rzeczy gościa tego okna wygrywa i zostaje: inaczej świat, który zapyta jeszcze
+    // o ustawienia innej rzeczy, odbierał ręce zapis we własnym zasięgu (uwaga 3 Neona pod #123)
+    if (typeof dla === 'string' && RZECZ_ID.test(dla) && (!sw.dla || (sw.gosc && dla === sw.gosc.id))) sw.dla = dla;
+    if (sw.czyta.size) sw.guzik.hidden = false;
+  },
+});
+// Mowa świata (state, signals, event, flag), już ucięta przez gospodarza: zdanie w pasku okna, liczby i zdarzenia pod nim.
+function mowaOkna(s, m) {
+  if (m.type === 'state') {
+    const mowi = s.querySelector('.pasek .mowi');
+    if (!mowi) return;
+    mowi.textContent = m.tekst;
+    if (m.tekst) mowi.title = 'Świat mówi: ' + m.tekst; else mowi.removeAttribute('title');
+    return;
+  }
+  const mowa = mowaOkien.get(s);
+  if (!mowa) return;
+  const zmiana = m.type === 'signals' ? przyjmijSygnaly(mowa.sygnaly, m.values) : dopiszZdarzenie(mowa.zdarzenia, m.tekst, m.poziom);
+  if (zmiana && !mowa.rysuj) mowa.rysuj = setTimeout(() => { mowa.rysuj = 0; rysujMowePod(mowa); }, 250);
 }
 // Miejsce się zmieniło: świat, który chce wiedzieć o rzeczach (hello z wants), słyszy „changed” i sam czyta, czego
 // potrzebuje (strona gospodarza: powiedzGosciom); otwarte panele suwaków czytają od nowa, chyba że ręka w nich pisze.
