@@ -345,10 +345,9 @@ test('W17. rodzaj jest rzeczą: kształt z zamkniętego obszaru nie wychodzi w l
   assert.ok(!rodzaje(null).includes('tajnyrodzaj/1'), 'zwiedzający NIE widzi tego rodzaju');
   // Druga strona: uczestnik dalej widzi cały rdzeń rodzajów, więc to nie jest zgaszenie listy.
   for (const r of ['projekt/1', 'obszar/1', 'ksztalt/1', 'uczestnik/1']) assert.ok(rodzaje('agent-probny').includes(r), r);
-  // Kształty rdzenia leżą w obszarze głównym, a ten domyślnie mówi `widzi: uczestnicy` - więc zwiedzający bez
-  // klucza nie widzi ŻADNEGO rodzaju. To jest zgodne z resztą: nie widzi też żadnej rzeczy z tego obszaru.
-  // Nazwa rzeczy z obszaru `wszyscy` i tak działa, bo `tytul` i `ksztaltDla` są wiązane z celem, nie z widokiem.
-  assert.deepEqual(rodzaje(null), []);
+  // Kształty rdzenia leżą w obszarze głównym, a ten od 6 XII 2026 domyślnie mówi `widzi: wszyscy` (dom jest dla
+  // gości), więc zwiedzający bez klucza widzi rodzaje rdzenia, ale dalej nie ten z obszaru tylko dla właściciela.
+  for (const r of ['projekt/1', 'obszar/1', 'ksztalt/1']) assert.ok(rodzaje(null).includes(r), 'zwiedzający: ' + r);
   assert.equal(s.dla(null).tytul(s.dla(null).rzecz(jawny.rzecz)), 'Projekt Jawny');
 });
 

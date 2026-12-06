@@ -11,6 +11,15 @@ import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
+// Sprawdziany w tym pliku pytają o mechanizm przy obszarze głównym zamkniętym dla zwiedzających (tak było domyślnie
+// do 6 XII 2026). Od tego dnia obszar główny jest domyślnie jawny (słowa właściciela: dom jest dla gości), więc
+// zamykamy go tu wprost. Domyślnie otwartego domu pilnuje worker/otwarty-dom.test.mjs.
+const zamknijGlowny = async (s) => {
+  const g = s.rzecz(s.r.meta('obszar_glowny'));
+  const w = await s.ruch('jozz', { op: 'zamknij-glowny-' + g.wersja, co: 'poloz', rzecz: g.id, wersja: g.wersja, rodzaj: g.rodzaj, cechy: { ...g.cechy, widzi: 'uczestnicy' } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+};
+
 let n = 0;
 const op = (p = 'w') => `wa-${p}-${String(++n).padStart(5, '0')}`;
 const ok = (w) => { assert.equal(w.ok, true, JSON.stringify(w)); return w; };
@@ -20,6 +29,7 @@ async function swiat() {
   const r = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const obszar = async (nazwa, widzi, ile_wolno) => ok(await s.ruch('jozz', { op: op('obszar'), co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa, widzi, ile_wolno } })).rzecz;
   // domyślny preset agentów: zestaw w obszarze Nowe, gdzie agenci prowadzą
@@ -234,6 +244,7 @@ test('WA9. o pochodzenie pyta każdy odczyt rzeczy pod adresem, więc idzie po o
   const r = new Rdzen(sqlZNode(db), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const ids = [];
   for (let i = 0; i < 20; i++) ids.push(ok(await s.ruch('agent-a', { op: op('z'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe, cechy: { nazwa: 'z' + i, wartosci: {} } })).rzecz);
@@ -368,6 +379,7 @@ test('WA13. odczyt źródła pod adresem kosztuje tyle samo przy 60 i 200 jego k
   const r = new Rdzen(licz, { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const D = ok(await s.ruch('agent-a', { op: op('d'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe, cechy: { nazwa: 'Domyślny', wartosci: {} } })).rzecz;
   const pytaj = async () => (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/rzecz?id=' + D, { headers: { 'x-kto': 'agent-a' } }))).json();
@@ -422,6 +434,7 @@ test('WA14. ponowienie to ten sam op i ta sama prośba: inne źródło, op z inn
   const r2 = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s2 = new Srodowisko(r2);
   await s2.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }));
+  await zamknijGlowny(s2);
   const gosc = s2.spis({ rodzaj: 'gosc/1', limit: 50 }).find((g) => g.cechy.umowa === 'okno/3').id;
   const nowe2 = r2.meta('obszar_nowe');
   const A = ok(await s2.ruch('agent-a', { op: op('a'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe2, cechy: { nazwa: 'A', wartosci: {} } })).rzecz;

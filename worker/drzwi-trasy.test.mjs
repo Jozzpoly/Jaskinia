@@ -248,7 +248,7 @@ test('DT6. front Workera: do drzwi wolno przyjść bez niczego, a ciastko sesji 
   // podrobione i cudze ciastko nie jest tożsamością, a czytanie leci dalej jak bez klucza
   for (const z of [`${CIASTKO}=${zeton}x`, `${CIASTKO}=` + (await zrobSesje(SEKRET, 'agent-probny'))]) {
     const o = await we('/api/srodowisko/spis', { cookie: z }, 'GET');
-    assert.equal(o.status, 401, 'poza podglądem czytanie bez tożsamości dalej jest zamknięte');
+    assert.equal(o.status, 200, 'podrobione albo cudze ciastko czyta jak każdy bez klucza: jako zwiedzający (od 6 XII czytanie jest otwarte)');
   }
   const zly = await we('/api/drzwi/wejdz', { cookie: `${CIASTKO}=nie.jest.zetonem` });
   assert.equal(zly.status, 200, 'stare ciastko w przeglądarce nie zamyka drogi do drzwi');
@@ -515,7 +515,10 @@ test('DT17. kanał na żywo i każde żądanie żyją tylko tak długo, jak poś
   assert.equal(obiekt._maWstep('jozz', { pos }), false, 'gniazdo otwarte tym ciastkiem traci wstęp (znalezisko 5)');
   assert.equal(obiekt._maWstep('jozz', {}), true, 'gniazdo z kluczem w wiadomości dalej ma wstęp');
   const martwa = await obiekt.fetch(zad('/api/srodowisko/opis', { metoda: 'GET', kto: 'jozz', naglowki: { 'x-sesja-pos': pos } }));
-  assert.equal(martwa.status, 401, 'martwa sesja poza podglądem to odmowa, nie zwiedzający (uwaga U2)');
+  assert.equal(martwa.status, 200, 'martwa sesja czyta jak każdy bez klucza (od 6 XII czytanie jest otwarte)');
+  assert.equal((await dane(martwa)).czytasz_jako.rola, 'zwiedzajacy', 'ale czyta jako zwiedzający, nie jako właściciel');
+  const martwyRuch = await obiekt.fetch(zad('/api/srodowisko/ruch', { kto: 'jozz', naglowki: { 'x-sesja-pos': pos }, cialo: { op: 'dt17-martwy-ruch', co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'nie powinno wejść' } } }));
+  assert.equal(martwyRuch.status, 401, 'ruch z martwą sesją dalej dostaje odmowę wprost');
   const drzwi = await obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', naglowki: { 'x-sesja-pos': pos }, cialo: { cel: 'wejdz' } }));
   assert.equal(drzwi.status, 200, 'a drzwi zostają otwarte, bo tędy wraca się po nowe wejście');
   const naPodgladzie = miejsce({ PODGLAD: 'tak' }).obiekt;
@@ -541,7 +544,9 @@ test('DT19. wyjście zamyka sesje tego poświadczenia także tam, gdzie ktoś sk
   const pos = await posZOdpowiedzi(await wejdzDrzwiami(obiekt, t, { licznik: 1 }));
   const wyj = await obiekt.fetch(zad('/api/drzwi/wyjdz', { kto: 'jozz', naglowki: { 'x-sesja-pos': pos }, cialo: {} }));
   assert.equal((await dane(wyj)).skutek, 'wyszedl');
-  assert.equal((await obiekt.fetch(zad('/api/srodowisko/opis', { metoda: 'GET', kto: 'jozz', naglowki: { 'x-sesja-pos': pos } }))).status, 401, 'skopiowany żeton nie czyta po wyjściu (znalezisko 7)');
+  const poWyjsciu = await obiekt.fetch(zad('/api/srodowisko/opis', { metoda: 'GET', kto: 'jozz', naglowki: { 'x-sesja-pos': pos } }));
+  assert.equal(poWyjsciu.status, 200, 'skopiowany żeton po wyjściu czyta tylko tak jak każdy bez klucza (od 6 XII czytanie jest otwarte)');
+  assert.equal((await dane(poWyjsciu)).czytasz_jako.rola, 'zwiedzajacy', 'skopiowany żeton nie czyta po wyjściu jako właściciel (znalezisko 7)');
   // kontrola: to samo urządzenie wchodzi jeszcze raz i nowa sesja działa
   const nowy = await posZOdpowiedzi(await wejdzDrzwiami(obiekt, t, { licznik: 2 }));
   assert.notEqual(nowy, pos);

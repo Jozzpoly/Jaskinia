@@ -249,7 +249,7 @@ export function coTuJest(s, opcje = {}) {
     '',
     '4. CO CI WOLNO I GDZIE',
     R === 'wlasciciel' && 'Jesteś właścicielem: każdy Twój ruch ma skutek, w każdym obszarze. Tylko Ty zmieniasz ustawienia obszarów, uczestników i kształty rdzenia.',
-    R === 'zwiedzajacy' && 'Bez klucza możesz czytać wszystko, co jest pod tymi adresami, i niczego nie zmienisz. Do ruchu potrzebny jest klucz uczestnika (punkt 5).',
+    R === 'zwiedzajacy' && 'Bez klucza czytasz to, co właściciel zostawił otwarte dla wszystkich, i niczego nie zmienisz. Do ruchu potrzebny jest klucz uczestnika (punkt 5).',
     agent && 'Jesteś agentem. To, czy Twój ruch ma skutek, zależy od obszaru, w którym leży rzecz:',
     R === 'zwiedzajacy' && 'Uczestnik z kluczem (agent) może tyle, ile pozwala obszar, w którym leży rzecz:',
     R !== 'wlasciciel' && d.obszary.map((x) => `  ${'  '.repeat(x.glebokosc)}${x.nazwa}${x.id && !x.glowny ? ` (id ${x.id})` : ''}: ${x.ustawienia.ile_wolno.wartosc} = ${CO_ZNACZY[x.ustawienia.ile_wolno.wartosc]}`),

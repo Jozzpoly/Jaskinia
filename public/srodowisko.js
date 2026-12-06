@@ -1434,12 +1434,19 @@
   }
   const STOPNIE = [['nic', 'nic'], ['proponowac', 'proponować'], ['porzadkowac', 'porządkować'], ['prowadzic', 'prowadzić']];
   const CO_ZNACZY = { nic: 'ruchy agentów są odrzucane', proponowac: 'każdy ruch agenta czeka na Ciebie jako propozycja', porzadkowac: 'agenci układają sami, a zmianę treści proponują', prowadzic: 'agenci dokładają i zmieniają sami' };
+  // Kto widzi obszar (6 XII 2026, słowa właściciela: dom jest dla gości, a prywatne można lekko zakryć): trzy guziki,
+  // tylko dla właściciela. Zmiana jest jego zwykłym ruchem na rzeczy obszaru: to jego ręka odsłania albo zakrywa.
+  const WIDZA = [['wlasciciel', 'tylko ja'], ['uczestnicy', 'z kluczem'], ['wszyscy', 'wszyscy']];
+  const CO_WIDAC = { wlasciciel: 'widzisz tylko Ty', uczestnicy: 'widzą uczestnicy z kluczem', wszyscy: 'widzi każdy, także gość bez klucza' };
   // Ile wolno agentom w obszarze: cztery guziki, bieżący jest zaznaczony. Zmiana jest zwykłym ruchem na rzeczy obszaru.
   function wierszObszaru(x) {
     const teraz = x.ustawienia.ile_wolno.wartosc;
     const rz = x.id ? rzeczO(x.id) : null;
+    const widzi = x.ustawienia.widzi && CO_WIDAC[x.ustawienia.widzi.wartosc] ? x.ustawienia.widzi.wartosc : null;
     return el('li', { klasa: 'obszar' },
-      el('div', {}, el('b', { tekst: x.nazwa }), el('span', { klasa: 'bok', tekst: ' · ' + lp(x.ile, 'rzecz', 'rzeczy', 'rzeczy') + ' · agentom wolno: ' + teraz + ' (' + CO_ZNACZY[teraz] + ')' })),
+      el('div', {}, el('b', { tekst: x.nazwa }), el('span', { klasa: 'bok', tekst: ' · ' + lp(x.ile, 'rzecz', 'rzeczy', 'rzeczy') + (widzi ? ' · ' + CO_WIDAC[widzi] : '') + ' · agentom wolno: ' + teraz + ' (' + CO_ZNACZY[teraz] + ')' })),
+      rz && widzi && jestemWlascicielem() ? el('div', { klasa: 'wybor', role: 'group', 'aria-label': 'Kto widzi obszar ' + x.nazwa }, el('span', { klasa: 'bok', tekst: 'widzi: ' }), WIDZA.map(([w, napis]) => el('button', { klasa: w === widzi ? 'wybrany' : null, 'aria-pressed': w === widzi ? 'true' : 'false', tekst: napis, title: CO_WIDAC[w],
+        klik: (e) => { if (w !== widzi) ruch({ co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: rz.rodzaj, cechy: { ...rz.cechy, widzi: w } }, 'Obszar ' + x.nazwa + ': ' + CO_WIDAC[w] + '.', { zrodlo: e.currentTarget }); } }))) : null,
       rz ? el('div', { klasa: 'wybor', role: 'group', 'aria-label': 'Ile wolno agentom w obszarze ' + x.nazwa }, STOPNIE.map(([w, napis]) => el('button', { klasa: w === teraz ? 'wybrany' : null, 'aria-pressed': w === teraz ? 'true' : 'false', tekst: napis, title: CO_ZNACZY[w],
         klik: (e) => { if (w !== teraz) ruch({ co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: rz.rodzaj, cechy: { ...rz.cechy, ile_wolno: w } }, 'W obszarze ' + x.nazwa + ' agentom wolno teraz: ' + napis + '.', { zrodlo: e.currentTarget }); } }))) : null);
   }
@@ -1538,8 +1545,8 @@
     t.append(el('section', {}, el('h2', {}, 'Organy i narzędzia ', el('span', { klasa: 'ile', tekst: String(goscie.length) })),
       goscie.length ? el('div', { klasa: 'siatka' }, goscie.map(kartaGoscia)) : el('p', { klasa: 'ciche', tekst: 'Jeszcze żadnego.' })));
 
-    // 5. Obszary: ile wolno agentom
-    t.append(el('section', {}, el('h2', {}, 'Obszary: ile wolno agentom'),
+    // 5. Obszary: kto widzi i ile wolno agentom
+    t.append(el('section', {}, el('h2', {}, 'Obszary: kto widzi i ile wolno agentom'),
       el('ul', { klasa: 'lista obszary' }, d.obszary.map(wierszObszaru)),
       ja ? null : el('p', { klasa: 'ciche', tekst: 'Ustawienie zmienia właściciel; ruch kogoś innego staje się propozycją do niego.' })));
 
