@@ -12,7 +12,18 @@
   // Odcisk hasła właściciela (2 XII 2026). Nie jest tajny: z odcisku hasła nie da się odtworzyć. Hasło powstało w jego
   // przeglądarce na /pierwsze-wejscie/ i zostało u niego; odcisk wkleił w czacie, więc do Cloudflare nie wchodzi (zasada 8).
   // Dotyczy tylko jego adresu: podglądy mają własne zmienne w bloku previews.
-  "vars": { "KLUCZE": "{\"jozz\":\"3738e307ecb6d90c3731eac21abaa70caae752d20c5dc35d0c6661de39b08005\"}" },
+  // Obserwator faktów pod jego adresem (5 XII 2026, Opus Code): bez niego Start po wejściu jest pusty, bo nikt nie przynosi
+  // jego projektów (agenci nie mają tu kluczy, a dokładanie kluczy to jego decyzja o dostępie). GitHub bez tokena odmawia
+  // adresom Cloudflare (403 na podglądzie pnia 2 XII), więc źródłem jest plik faktów starej Jaskini, odświeżany jej
+  // przepływem. Pierwsze koło to ok. 13 600 zapisanych wierszy (pomiar 17-18 XI), czyli ok. 14% dobowej puli konta, raz;
+  // potem koło co 30 minut kosztuje kilka wierszy, a po dobie bez wejść budzik zasypia. Bezpiecznik zapisów jak na
+  // podglądach: po 25 000 zapisanych wierszy Miejsce odmawia zmian do północy UTC, czyta dalej (zasada 13).
+  "vars": {
+    "KLUCZE": "{\"jozz\":\"3738e307ecb6d90c3731eac21abaa70caae752d20c5dc35d0c6661de39b08005\"}",
+    "OBSERWATOR": "tak",
+    "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
+    "BUDZET_ZAPISOW_NA_DOBE": "25000"
+  },
   // Miejsce: shared state on the server side, one SQLite Durable Object (step 1 of the core, 15 Nov 2026; taken from
   // the donor branch claude/miejsce-wspolne-2026-11-11; status: proba, TYMCZASOWE.md).
   "durable_objects": { "bindings": [{ "name": "MIEJSCE", "class_name": "Miejsce" }] },
