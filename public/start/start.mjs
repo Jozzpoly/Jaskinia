@@ -15,7 +15,8 @@ import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { szczebel, alfa, ucieta, ulozImie, LINIA_IMIENIA } from './drabina.mjs';
 import { barwyZycia } from './kolor-zycia.mjs';
 // Koniec rampy życia (dawno): błękit starej mapy (jaskinia.css --g1), jasny i ciemny.
-const DAWNE = { jasna: '#bcd2e6', ciemna: '#24507a' };
+// koniec rampy życia w ciemnym to błękit „dawno” ze starej mapy działek (#2a6189, motyw Fundament)
+const DAWNE = { jasna: '#bcd2e6', ciemna: '#2a6189' };
 import { zbudujSwiat, ukladStaly, poleCieklego, ukladCiekly, miedzy, lagodnie, krotkieImie, zywosc, galezieWPolu, trafienie,
   kolejnoscRysowania, naEkran, naSwiat, kameraNa, przybliz, swiatPodAdresem, LEGENDA_ZYCIA, KARTA, SKALA } from './swiat.mjs';
 import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarzen } from './mowa.mjs';
@@ -112,7 +113,7 @@ const P = new Pokretla({ bezpiecznie: new URLSearchParams(location.search).has('
 // Podgląd z panelu ustawień w innej karcie tego samego adresu: wartość w trakcie kręcenia, bez zapisu i bez serwera.
 polaczPodglad(P);
 // Dwie role kroju: tekst (liczby, podpisy, opisy) i imiona (nazwy rzeczy na kartach).
-let KROJ = P.kroj('tekst').rodzina, KROJ_IMION = P.kroj('imiona').rodzina, GRUBOSC_IMION = 650;
+let KROJ = P.kroj('tekst').rodzina, KROJ_IMION = P.kroj('imiona').rodzina, GRUBOSC_IMION = 800;
 let odciskUstawien = null, pytamOUstawienia = false;
 function zastosujWyglad() {
   const system = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -127,7 +128,8 @@ function zastosujWyglad() {
   const zBajtow = (k) => rodzinaKroju(k, { czytajBajty: (plik) => drzwi.bajty(plik), naGotowe: zastosujWyglad });
   KROJ = zBajtow(tekst);
   KROJ_IMION = zBajtow(imiona);
-  GRUBOSC_IMION = imiona.grubosc === undefined ? 650 : Math.round(imiona.grubosc);
+  // bez grubości z pokrętła imię stoi grubo (800), jak na starej mapie działek: imię jest bohaterem (6 XII 2026)
+  GRUBOSC_IMION = imiona.grubosc === undefined ? 800 : Math.round(imiona.grubosc);
   // strona bierze rodzinę, grubość i osie; płótno rodzinę i grubość imion, a osie wtedy, gdy krój przyszedł z pliku
   document.body.style.fontFamily = KROJ;
   document.body.style.fontWeight = css.grubosc;
@@ -234,7 +236,7 @@ function zawin(tekst, czcionka, szer, ileLinii) {
 // Szerokość napisu imienia przy piśmie 100 px w danej szerokości liter (ulozImie w ./drabina.mjs), pamiętana, bo imię
 // układa się w każdej klatce; klucz ma krój i grubość, więc nowy krój liczy się od nowa. Szerokość liter to font-stretch
 // płótna: krój, który jej nie ma, mierzy się tak samo jak zwykły, i wtedy drabina tę szerokość pomija.
-const SLOWO_SZEROKOSCI = new Map([[100, 'normal'], [87.5, 'semi-condensed'], [75, 'condensed']]);
+const SLOWO_SZEROKOSCI = new Map([[125, 'expanded'], [112.5, 'semi-expanded'], [100, 'normal'], [87.5, 'semi-condensed'], [75, 'condensed']]);
 const pamiecMiar = new Map();
 function mierzImie(tekst, st) {
   const klucz = GRUBOSC_IMION + '|' + KROJ_IMION + '|' + st + '|' + tekst;
@@ -252,6 +254,9 @@ function mierzImie(tekst, st) {
 }
 // Szczegół wchodzi płynnie, bez progu: kiedy który, mówi drabina przedstawień (./drabina.mjs), czytana z pokrętła
 // `wyglad.karta.drabina` (wartość z Miejsca po sprawdzeniu regułą, w trybie bezpiecznym domyślna).
+// Krój z pliku (public/kroje/archivo.css) dochodzi po pierwszych klatkach: miary imion i zawinięte wiersze liczyły się
+// wtedy krojem zapasowym, więc po załadowaniu kroju liczą się od nowa.
+if (document.fonts && typeof document.fonts.addEventListener === 'function') document.fonts.addEventListener('loadingdone', () => { pamiecMiar.clear(); pamiecLinii.clear(); popros(); });
 const drabina = () => P.w('wyglad.karta.drabina');
 function zaokraglony(x, y, w, h, r) {
   const k = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -447,7 +452,10 @@ function rysujTresc(p, e, teraz) {
     if (slow) cz.push('słowa: ' + slow);
     ctx.globalAlpha *= alfaMeta;
     ctx.fillStyle = barwy(zywosc(p.zycie, teraz)).cichy || K.ciche; ctx.font = '12px ' + KROJ; ctx.textBaseline = 'bottom';
-    const zagrajSzer = p.zagraj && e.w > 150 ? 84 : 0;
+    const etykietaZagraj = p.wKarcie ? '▶ Zagraj ↗' : '▶ Zagraj';
+    ctx.font = '650 12px ' + KROJ;
+    const pwZagraj = Math.max(74, Math.ceil(ctx.measureText(etykietaZagraj).width) + 22);
+    const zagrajSzer = p.zagraj && e.w > 150 ? pwZagraj + 10 : 0;
     const meta = zawin(cz.join(' · '), '12px ' + KROJ, szer - zagrajSzer, 1);
     ctx.font = '12px ' + KROJ;
     if (meta.linie.length) ctx.fillText(meta.linie[0], e.x + pad + 4, dol);
@@ -456,11 +464,12 @@ function rysujTresc(p, e, teraz) {
     metaGora = dol - 18;
     // Wejście do grania: pigułka w rogu, którą da się dotknąć.
     if (zagrajSzer) {
-      const pw = 74, ph = 24, px = e.x + e.w - pad - pw, py = dol - ph + 3;
+      // Pigułka jasna z trójkątem, jak „▶ Zagraj” na Ścianie z 16 XI: bursztyn zostaje znakiem ręki (motyw Fundament).
+      const pw = pwZagraj, ph = 24, px = e.x + e.w - pad - pw, py = dol - ph + 3;
       ctx.globalAlpha *= alfaMeta;
-      ctx.fillStyle = K.akcent; zaokraglony(px, py, pw, ph, 12); ctx.fill();
-      ctx.fillStyle = K.tlo; ctx.font = '600 12px ' + KROJ; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(p.wKarcie ? 'Zagraj ↗' : 'Zagraj', px + pw / 2, py + ph / 2 + 0.5);
+      ctx.fillStyle = K.tekst; zaokraglony(px, py, pw, ph, 12); ctx.fill();
+      ctx.fillStyle = K.tlo; ctx.font = '650 12px ' + KROJ; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(etykietaZagraj, px + pw / 2, py + ph / 2 + 0.5);
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.globalAlpha /= alfaMeta;
       strefy.push({ typ: 'zagraj', id: p.id, x: px - 8, y: py - 10, w: pw + 16, h: ph + 20 });

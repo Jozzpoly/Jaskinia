@@ -223,6 +223,8 @@ test('U10. zasięg się przenosi: wartość idzie za rzeczą, do której jest pr
 test('U11. przez drzwi: jedno żądanie daje twarzy wszystkie wartości, a strona tekstowa mówi agentowi, co da się stroić i jak', async () => {
   const { s, ok, wartosc } = await swiat();
   ok(await wartosc('jozz', 'ust-u11-wartosc', 'wyglad.paleta.jasna.akcent', '#445566'));
+  // domyślna paleta jest ciemna (6 XII 2026); jasna obowiązuje, gdy ktoś wybierze „auto” na jasnym urządzeniu albo „jasna”
+  ok(await wartosc('jozz', 'ust-u11-jasnosc', 'wyglad.jasnosc', 'auto'));
   const pytanie = (sciezka, kto = 'agent-a') => obsluzSrodowisko(s, new Request('https://proba.example' + sciezka, { headers: { 'x-kto': kto } }));
   const o = await pytanie('/api/srodowisko/ustawienia?deklaracje=tak');
   assert.equal(o.status, 200);
@@ -367,7 +369,7 @@ test('U15. nazwy pokrętła nie da się zająć z góry: zasiew bierze rzecz za�
   assert.equal(p.w('odczucie.ruch.natezenie'), 1, 'napis zamiast liczby nie dochodzi do rysowania');
   assert.equal(p.w('wyglad.paleta.jasna.akcent'), '#112233');
   assert.equal(p.w('wyglad.karta.rog'), POKRETLA.find((x) => x.nazwa === 'wyglad.karta.rog').domyslna, 'liczba spoza twardej klamry też nie');
-  assert.equal(p.w('wyglad.jasnosc'), 'auto');
+  assert.equal(p.w('wyglad.jasnosc'), POKRETLA.find((x) => x.nazwa === 'wyglad.jasnosc').domyslna, 'zły wybór daje wartość domyślną');
   assert.equal(p.w('obce.pokretlo.x'), undefined);
 });
 
@@ -599,6 +601,7 @@ test('U23. podgląd w trakcie kręcenia: wartość tymczasowa bez zapisu, także
   assert.equal(q.znaj({ nazwa: 'wyglad.paleta.ciemna.reka', typ: 'kolor', domyslna: '#000000' }), false, 'tablica i to, czego twarz już się nauczyła, wygrywają');
   assert.ok(q.role().includes('reka') && q.role().includes('akcent'));
   assert.equal(q.kolor('reka', true), POKRETLA.find((d) => d.nazwa === 'wyglad.paleta.ciemna.akcent').domyslna);
+  q.przyjmij({ wartosci: { 'wyglad.jasnosc': { wartosc: 'auto' } } }); // domyślnie ciemna; jasna paleta na jasnym urządzeniu przy „auto”
   assert.equal(q.kolor('reka', false), undefined, 'rola zadeklarowana tylko w jednej palecie nie ma barwy w drugiej');
   q.przyjmij({ wartosci: { 'wyglad.paleta.ciemna.reka': { wartosc: '#abcdef' } } });
   assert.equal(q.kolor('reka', true), '#abcdef');

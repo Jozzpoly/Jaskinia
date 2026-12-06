@@ -91,11 +91,13 @@ export function probyRozmiaru(s, w, h) {
 // dalej, od jakiego rozmiaru imię zaczyna i poniżej jakiego nie schodzi (probyRozmiaru), a wersja ucięta zostaje na
 // ostatek, gdy imię nie mieści się w żaden sposób. Czysta funkcja; pismo mierzy twarz (mierz) i podaje tu tylko liczby.
 
-// Szerokości liter, które imię próbuje (procent szerokości kroju, jak font-stretch): zwykła, półwąska, wąska. Węższa
-// liczy się tylko wtedy, gdy krój naprawdę ją ma: twarz mierzy napis w tej szerokości, a gdy wychodzi tyle samo co
-// w zwykłej (krój bez osi szerokości i bez wąskiego odcięcia, np. dzisiejszy krój domyślny), ta szerokość odpada.
-// Liter nie ściskamy sztucznie: to zmieniłoby krój, a nie szerokość.
-export const SZEROKOSCI_IMIENIA = Object.freeze([100, 87.5, 75]);
+// Szerokości liter, które imię próbuje (procent szerokości kroju, jak font-stretch): szeroka, półszeroka, zwykła,
+// półwąska, wąska. Szersza i węższa liczą się tylko wtedy, gdy krój naprawdę je ma: twarz mierzy napis w tej szerokości,
+// a gdy wychodzi tyle samo co w zwykłej (krój bez osi szerokości, np. krój urządzenia), ta szerokość odpada. Liter nie
+// rozciągamy ani nie ściskamy sztucznie: to zmieniłoby krój, a nie szerokość. Szerokie litery (6 XII 2026, Opus czatu)
+// wracają ze starej mapy działek, która próbowała 112, 100, 88, 76 i 64%: w niskiej, szerokiej działce imię stoi
+// szeroko i grubo jak na plakacie; Archivo (public/kroje/archivo.css) ma oś szerokości od 62 do 125%.
+export const SZEROKOSCI_IMIENIA = Object.freeze([125, 112.5, 100, 87.5, 75]);
 export const LINIA_IMIENIA = 1.18; // wysokość linii imienia w rozmiarach pisma (jak dotąd na Starcie)
 export const KOSZT_LINII = 1.4; // px rozmiaru, który kosztuje każda linia ponad pierwszą (jak na starej mapie)
 const waga = (st) => (0.82 + 0.18 * (st - 64) / 48) / (0.82 + 0.18 * 36 / 48); // zwykła = 1; 75% ≈ 0,90
@@ -128,7 +130,10 @@ function ulozWPolu(slowa, s, mw, mh, szer, wys, mierz, szerokosci) {
   let naj = null;
   const zwykla = mierz(slowa.join(' '), 100);
   for (const st of szerokosci) {
-    if (st !== 100 && mierz(slowa.join(' '), st) >= zwykla * 0.985) continue; // krój tej szerokości nie ma
+    if (st !== 100) { // krój tej szerokości nie ma: napis wychodzi tak samo szeroki jak w zwykłej
+      const m = mierz(slowa.join(' '), st);
+      if (st < 100 ? m >= zwykla * 0.985 : m <= zwykla * 1.015) continue;
+    }
     const dlugosc = (t) => mierz(t, st) / 100;
     for (const r of probyRozmiaru(s, mw, mh)) {
       if (r > wys) continue; // pismo wyższe niż całe pole

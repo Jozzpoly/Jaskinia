@@ -21,7 +21,13 @@ export function barwyZycia(z, k, minimum = 4.5) {
   // świeży koniec: zieleń motywu o 35% bliżej tuszu motywu, czyli ciemniejsza na jasnym (stara mapa: #0b6b36) i jaśniejsza
   // na ciemnym (stara: #8af5a8); pokrętło zieleni dalej rządzi barwą
   const swieze = mieszajHex(k.zywe, k.tekst, 0.35);
-  const pas = mieszajHex(k.dawne, swieze, z);
+  // Pięć stopni jak na starej mapie działek (#2a6189 → #1c827a → #1fa56b → #45d483 → #8af5a8; 6 XII 2026, Opus czatu):
+  // błękit dawnego, zieleń morska, zieleń przygaszona ku tłu, zieleń motywu i zieleń świeża. Prosto od błękitu do jasnej
+  // zieleni środek szarzał, a po kole barw cała mozaika wychodziła turkusowa; tak żywe świeci, a dawne cofa się w granat.
+  const przygaszona = mieszajHex(k.zywe, k.tlo, 0.3);
+  const stopnie = [k.dawne, mieszajHex(k.dawne, przygaszona, 0.5), przygaszona, k.zywe, swieze];
+  const t = Math.max(0, Math.min(1, z)) * 4, i = Math.min(3, Math.floor(t));
+  const pas = mieszajHex(stopnie[i], stopnie[i + 1], t - i);
   const tusz = kontrast(pas, k.tekst) >= kontrast(pas, k.tlo) ? k.tekst : k.tlo;
   // tusz ciemny: płyta jaśnieje (ku tłu przeciwnemu tuszowi), tusz jasny: ciemnieje; po 5% aż do progu
   const ku = tusz === k.tekst ? k.tlo : k.tekst;

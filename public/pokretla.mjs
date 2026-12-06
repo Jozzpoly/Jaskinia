@@ -17,16 +17,19 @@ import { DRABINA_DOMYSLNA } from './start/drabina.mjs';
 
 const kolor = (nazwa, domyslna, opis, grupa) => ({ nazwa, typ: 'kolor', domyslna, opis, grupa });
 const JASNE = { tlo: '#f4f1ea', plyta: '#fbf9f4', tekst: '#24211c', ciche: '#6b645a', akcent: '#9a5b1e', linia: '#d8d1c4', zywe: '#2f8a4a', stare: '#a39a8b', znak: '#b3441e' };
-const CIEMNE = { tlo: '#15130e', plyta: '#1e1b14', tekst: '#ece6da', ciche: '#a69d8f', akcent: '#e0a35e', linia: '#37322a', zywe: '#58c47a', stare: '#5d564b', znak: '#f08a5d' };
+// Paleta ciemna to motyw Fundament starej Jaskini (6 XII 2026, Opus czatu): Jozz nazwał go najbliższym sobie, a Ściana z 16 XI
+// stoi na nim. Granat zamiast brązu, bursztyn ręki, czerwień tylko jako ostrzeżenie (rundy/2026-11-17-wizualnosc.md, § 2).
+const CIEMNE = { tlo: '#0e111c', plyta: '#171c2e', tekst: '#e9ebf3', ciche: '#aeb4cb', akcent: '#f2b14b', linia: '#262d45', zywe: '#45d483', stare: '#79809d', znak: '#ff5d6c' };
 const CO_KOLOR = { tlo: 'tło strony i płótna', plyta: 'tło kart, paneli i okien', tekst: 'tekst główny', ciche: 'tekst drugiego planu i podpisy', akcent: 'to, co wybrane i klikalne', linia: 'obrysy i linie podziału', zywe: 'barwa życia: im żywszy projekt, tym jej więcej', stare: 'barwa tego, co dawno nieruszane', znak: 'znak uwagi: to, co czeka albo ostrzega' };
 // Role palety, którymi rysują twarze z tego repozytorium. Miejsce może zadeklarować dalsze (wyglad.paleta.<tryb>.<rola>).
 export const KOLORY = Object.keys(JASNE);
 export const PALETA = { jasna: 'wyglad.paleta.jasna.', ciemna: 'wyglad.paleta.ciemna.' };
-const KROJ_DOMYSLNY = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+// Archivo (krój zmienny, public/kroje/archivo.css) jak na Ścianie z 16 XI; strona, która go nie ładuje, bierze krój urządzenia.
+const KROJ_DOMYSLNY = '"Archivo Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 const ROLA = /^[a-z][a-z0-9_]{0,39}$/;
 
 export const POKRETLA = [
-  { nazwa: 'wyglad.jasnosc', typ: 'wybor', wartosci: ['auto', 'jasna', 'ciemna'], domyslna: 'auto', grupa: 'Wygląd', opis: 'Która paleta obowiązuje: jasna, ciemna albo ta, którą wybiera urządzenie (auto).' },
+  { nazwa: 'wyglad.jasnosc', typ: 'wybor', wartosci: ['auto', 'jasna', 'ciemna'], domyslna: 'ciemna', grupa: 'Wygląd', opis: 'Która paleta obowiązuje: jasna, ciemna albo ta, którą wybiera urządzenie (auto). Domyślnie ciemna, jak Ściana i motyw Fundament.' },
   ...KOLORY.map((n) => kolor(PALETA.jasna + n, JASNE[n], `Paleta jasna: ${CO_KOLOR[n]}.`, 'Wygląd / Paleta jasna')),
   ...KOLORY.map((n) => kolor(PALETA.ciemna + n, CIEMNE[n], `Paleta ciemna: ${CO_KOLOR[n]}.`, 'Wygląd / Paleta ciemna')),
   { nazwa: 'wyglad.kroj.tekst', typ: 'kroj', domyslna: { rodzina: KROJ_DOMYSLNY }, grupa: 'Wygląd / Pismo', opis: 'Krój tekstu, liczb i podpisów w twarzach i oknach narzędzi: rodzina jak w CSS, do tego grubość i osie kroju zmiennego (na razie tylko kroje, które urządzenie już ma).' },
