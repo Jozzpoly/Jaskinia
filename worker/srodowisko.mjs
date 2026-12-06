@@ -65,7 +65,7 @@ export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszysc
 export const ROLE = ['wlasciciel', 'agent', 'automat'];
 // Rodzaje, których kształt i rzeczy trzymają całość w ryzach: zmienia je tylko właściciel.
 // Rodzaje, które środowisko rozumie samo: kształt ich następnego pokolenia też ustala tylko właściciel.
-const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'poswiadczenie', 'pokretlo', 'wartosc', 'zestaw', 'plik', 'okno', 'pochodzenie', 'punkt'];
+const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'poswiadczenie', 'pokretlo', 'wartosc', 'zestaw', 'plik', 'okno', 'pochodzenie', 'punkt', 'siedlisko'];
 // Warianty (19 XI 2026): czego się nie kopiuje. Kopia prawa (obszar, uczestnik), tożsamości (poświadczenie), okna,
 // propozycji albo kształtu nie byłaby wariantem, tylko drugą rzeczą o tym samym znaczeniu; kopia pochodzenia nie ma sensu.
 const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod'];
@@ -83,7 +83,11 @@ export const WSKAZUJA_PRZEGLAD = 400;
 // Porównanie treści bez względu na kolejność kluczy (w każdej głębokości).
 const kanon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 // poswiadczenie/1 przychodzi z drzwiami wlasciciela (PR 51): stoi tu zawczasu, zeby rozstrzygniecie konfliktu przy scalaniu nie wypisalo go z rdzenia.
-const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1', 'poswiadczenie/1', 'plik/1', 'okno/1'];
+const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1', 'poswiadczenie/1', 'plik/1', 'okno/1', 'okno/2', 'siedlisko/1'];
+// Ile bajtów JSON (UTF-8) mieści bezpośrednia cecha stan w siedlisko/1 (64 KB); większy stan wchodzi jako plik/1 (cecha plik).
+// Liczymy bajty, nie znaki: 65 000 znaków spoza alfabetu łacińskiego to blisko 200 KB (atak Fable, 1 XII 2026, D6).
+export const NAJWIEKSZY_STAN_SIEDLISKA = 65536;
+const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
 // Ile propozycji jednego uczestnika może czekać naraz: lista "czeka na właściciela" ma zostać listą, nie zalewem.
 export const NAJWIECEJ_CZEKAJACYCH = 20;
 // Co da się zrobić z rzeczą jednym ruchem i jak nazywa się skutek.
@@ -1242,6 +1246,15 @@ export class Srodowisko {
       if (g.odlozone) return blad(409, 'ten gość jest odłożony; odłożone narzędzie nie pisze');
       if (g.cechy.umowa !== 'okno/3') return blad(409, 'ten gość mówi umową okna, która nie zna ruchów; żeby pisał, zgłoś go z "umowa":"okno/3"');
       if (co === 'przyjmij' || co === 'odrzuc' || co === 'domyslny') return blad(403, 'propozycji nie rozstrzyga się z okna i z okna nie wraca się do domyślnego: robi to uczestnik, własną ręką');
+      // Siedlisko należy do jednego świata: okno gościa nie rusza cudzego siedliska ŻADNYM ruchem (odłożenie, cofnięcie,
+      // przywrócenie, kopia), nie tylko położeniem (druga runda ataku pomocnika na zgłoszenie 107, R3).
+      const wskazane = [cialo.rzecz];
+      if (typeof cialo.punkt === 'string' && ID.test(cialo.punkt)) { const pk = this._oczy(kto)(cialo.punkt); if (pk && pk.rodzaj === 'punkt/1') wskazane.push(pk.cechy.czego); }
+      for (const id of wskazane) {
+        if (typeof id !== 'string' || !ID.test(id)) continue;
+        const cel = this._oczy(kto)(id);
+        if (cel && cel.rodzaj === 'siedlisko/1' && cel.cechy.gosc !== gosc) return blad(403, 'okno świata rusza tylko własne siedlisko');
+      }
       aktor = PRZEDROSTEK_GOSCIA + gosc;
       // ślad ciała zostaje tylko wtedy, gdy mieści się w tym, co jądro przyjmuje (drukowalne znaki ASCII); to, w czyim
       // oknie pisał gość, zostaje przy akcie zawsze
@@ -1369,6 +1382,10 @@ export class Srodowisko {
       const z = this._wadaGospodarzy(cechy.gospodarze, stara);
       if (z) return blad(422, z);
     }
+    if (rodzaj === 'siedlisko/1') {
+      const zs = this._wadaSiedliska(cechy);
+      if (zs) return blad(422, zs);
+    }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
       if (sk && JSON.stringify(sk.klucz || null) === JSON.stringify(ksztalt.klucz) && ksztalt.klucz.some((n) => JSON.stringify(stara.cechy[n]) !== JSON.stringify(cechy[n])))
@@ -1401,6 +1418,16 @@ export class Srodowisko {
       if (k === this.wlasciciel) return `gospodarze: ${k} jest właścicielem, który ma prawo wszędzie; gospodarzem bywa tylko agent`;
       if (this.rola(k) !== 'agent') return `gospodarze: ${k} nie jest uczestnikiem o roli agent (nie ma takiego uczestnika albo jest odłożony)`;
     }
+    return null;
+  }
+
+  // Siedlisko świata (warstwa 2A): mały stan JSON mieści się wprost w cesze stan (do 64 KB), większy idzie przez plik/1.
+  // akt_swiata to nieujemny licznik kroków/zrzutów po stronie świata, który przy zwykłym zapisie (_poloz) nie cofa się.
+  _wadaSiedliska(cechy) {
+    if (cechy.akt_swiata !== undefined && (!Number.isSafeInteger(cechy.akt_swiata) || cechy.akt_swiata < 0))
+      return 'siedlisko: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)';
+    if (cechy.stan !== undefined && bajtowJson(cechy.stan) > NAJWIEKSZY_STAN_SIEDLISKA)
+      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj jako plik/1 i wskaż w cesze plik`;
     return null;
   }
 
@@ -1458,6 +1485,23 @@ export class Srodowisko {
       if (stara && !zKlucza) return blad(409, 'ten op założył już inną rzecz; nowa rzecz potrzebuje nowego op', widzi(id) ? { rzecz: id } : {});
     }
     if (stara && !('wersja' in c)) return blad(400, 'wersja: numer z pola wersja Twojego ostatniego odczytu tej rzeczy; bez niego nie wiadomo, czy nie nadpisujesz cudzej zmiany', { wersja: stara.wersja });
+    // Siedlisko świata: uśpiona karta z wcześniejszym akt_swiata nie nadpisze nowszego stanu świata zwykłym położeniem
+    // (także przy wersja: "dowolna"). Świadomy powrót do dawnego stanu idzie przez cofnij, wroc-do-punktu albo domyslny.
+    if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && Number.isSafeInteger(cechy.akt_swiata) && cechy.akt_swiata < stara.cechy.akt_swiata)
+      return blad(409, `siedlisko ma już nowszy stan (akt_swiata ${stara.cechy.akt_swiata} > ${cechy.akt_swiata}); odczytaj dzisiejszy stan przed zapisem`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
+    // Siedlisko należy do jednego świata (atak pomocnika na zgłoszenie 107, 1 XII 2026): okno gościa zapisuje tylko własne
+    // siedlisko, cecha gosc istniejącego siedliska się nie zmienia, a siedlisko nie zmienia rodzaju zwykłym położeniem.
+    // Inaczej świat B przejmował siedlisko świata A, a strażnika licznika dawało się obejść przez inny rodzaj i z powrotem.
+    if (rodzaj === 'siedlisko/1' && typeof kto === 'string' && kto.startsWith('gosc-') && cechy.gosc !== kto.slice(5))
+      return blad(403, 'okno świata zapisuje tylko własne siedlisko: cecha gosc ma wskazywać ten świat');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj === 'siedlisko/1' && stara.cechy.gosc !== cechy.gosc)
+      return blad(422, 'cecha gosc siedliska się nie zmienia: inny świat to inne siedlisko (rozwidlenie: co: kopiuj)');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj !== 'siedlisko/1')
+      return blad(422, 'siedlisko nie zmienia rodzaju zwykłym położeniem (schowanie: co: odloz; rozwidlenie: co: kopiuj)');
+    // Zapis bez licznika zdjąłby strażnika: stary stan wszedłby bez akt_swiata, a po nim każdy mniejszy licznik
+    // (atak Fable, 1 XII 2026, D5). Siedlisko, które raz dostało licznik, przyjmuje zwykłe położenie tylko z licznikiem.
+    if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && cechy.akt_swiata === undefined)
+      return blad(409, `siedlisko ma licznik akt_swiata (${stara.cechy.akt_swiata}); zapis bez akt_swiata zdjąłby strażnika nowszego stanu, więc podaj akt_swiata równy albo większy`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
     const rola = this.rola(kto);
     let obszar;
     if ('obszar' in c) obszar = c.obszar;
