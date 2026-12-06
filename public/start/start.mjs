@@ -938,9 +938,13 @@ function zamknijWszystkie() {
   const okna = widoczneOkna().sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0));
   const klucze = okna.map((o) => o.dataset.klucz).filter((k) => typeof k === 'string' && k.startsWith('gra:'));
   const bylo = wszystkieOkna().length - okna.length; // okna, które zostaną (schowane pod „płótno”)
+  // na wąskim ekranie lista pamięta też okna, które przy powrocie zostały pod spodem (zostawione, #131): „zamknij
+  // wszystkie” sprząta i je, inaczej po przeładowaniu wyskakiwało kolejne okno (krawędź Neona pod #131); „przywróć” je oddaje
+  const zostawionePrzed = zostawione;
+  zostawione = [];
   for (const o of okna) stol.zamknij(o.dataset.klucz);
   if (klucze.length) {
-    przywroc = { klucze, bylo, zegar: setTimeout(() => { przywroc = null; zdejmijObietnice(); rysujGuzikiOkien(); }, 10000) };
+    przywroc = { klucze, bylo, zostawione: zostawionePrzed, zegar: setTimeout(() => { przywroc = null; zdejmijObietnice(); rysujGuzikiOkien(); }, 10000) };
     komunikat(`Zamknięte: ${lp(okna.length, 'świat', 'światy', 'światów')}. Przez 10 s guzik „przywróć” w pasku otwiera ${okna.length === 1 ? 'go' : 'je'} z powrotem na ${okna.length === 1 ? 'tym samym miejscu; gra zacznie' : 'tych samych miejscach; gry zaczną'} od nowa.`);
   }
   rysujGuzikiOkien();
@@ -948,6 +952,7 @@ function zamknijWszystkie() {
 function przywrocZamkniete() {
   const { klucze, zegar } = przywroc;
   clearTimeout(zegar);
+  zostawione = przywroc.zostawione || [];
   przywroc = null;
   let ile = 0;
   for (const k of klucze) { const p = poId(k.slice(4)); if (p && p.zagraj) { otworzGre(p); ile++; } }
