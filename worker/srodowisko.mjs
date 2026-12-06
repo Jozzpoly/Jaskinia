@@ -61,7 +61,7 @@ export const UWAGI = ['cisza', 'skrot', 'znak', 'budzi'];
 export const WIDZI = ['wlasciciel', 'uczestnicy', 'wszyscy'];
 export const UKLADA = ['reka', 'regula', 'agent'];
 export const USTAWIENIA = { ile_wolno: STOPNIE, uwaga: UWAGI, widzi: WIDZI, uklada: UKLADA };
-export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'uczestnicy', uklada: 'reka' };
+export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszyscy', uklada: 'reka' };
 export const ROLE = ['wlasciciel', 'agent', 'automat'];
 // Rodzaje, których kształt i rzeczy trzymają całość w ryzach: zmienia je tylko właściciel.
 // Rodzaje, które środowisko rozumie samo: kształt ich następnego pokolenia też ustala tylko właściciel.
