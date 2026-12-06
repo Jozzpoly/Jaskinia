@@ -1,0 +1,91 @@
+// Ręka w przeglądarce: łącznik zdarzeń DOM z silnikiem ręki (public/reka-silnik.mjs). 6 XII 2026, Opus czatu.
+// Status: próba (TYMCZASOWE.md).
+// Twarz daje element (płótno, scenę SVG albo kontener kart) i dostaje w `naZmiane` stan do narysowania, raz na klatkę.
+// Łącznik nie rysuje i nie zapisuje: zapis aktów do Miejsca robi twarz przez `reka.naAkt(...)`.
+// Zasady, których pilnuje (jego słowa z 16 XI 17:39, we wspólnej pamięci agentów):
+//   - każdy gest kończy się zawsze: puszczenie, utrata wskaźnika, utrata okna i ruch bez przycisku kończą albo cofają
+//     gest, więc nic nie zostaje "w ręce" i nic nie przestaje reagować;
+//   - środkowy przycisk przesuwa przestrzeń (bez autoprzewijania przeglądarki), lewy zaznacza i niesie;
+//   - Spacja z lewym też przesuwa przestrzeń (jak w Photoshopie), ale tylko nad elementem twarzy;
+//   - klawisze ręki działają, gdy uwaga jest na twarzy (wskaźnik nad nią albo fokus w niej), nigdy w polu tekstowym.
+// Czego tu nie ma (świadomie): szczypania dwoma palcami (drugi palec jest dziś pomijany) i menu pod prawym przyciskiem.
+
+export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = () => {}, klawiatura = globalThis.window } = {}) {
+  let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
+  const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
+  const mod = (e) => ({ shift: !!e.shiftKey, ctrl: !!(e.ctrlKey || e.metaKey), alt: !!e.altKey });
+  const raf = globalThis.requestAnimationFrame || ((f) => setTimeout(() => f(Date.now()), 16));
+  const caf = globalThis.cancelAnimationFrame || clearTimeout;
+  const pisze = (t) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+  const uwagaTutaj = () => nad || (typeof document !== 'undefined' && element.contains(document.activeElement)) || reka.stan().tryb !== 'spoczynek';
+
+  const petla = (t) => {
+    klatka = 0;
+    const dt = poprzedniaKlatka ? t - poprzedniaKlatka : 16;
+    poprzedniaKlatka = t;
+    reka.krok(dt);
+    naZmiane(reka.stan());
+    if (reka.wLocie()) klatka = raf(petla); else poprzedniaKlatka = 0;
+  };
+  const zaplanuj = () => { if (!klatka) klatka = raf(petla); };
+  const kursor = (p) => { element.style.cursor = reka.kursor(p.sx, p.sy); };
+
+  const dol = (e) => {
+    if (!e.isPrimary) return; // drugi palec: na razie pomijany (szczypanie jeszcze nie)
+    if (e.button === 1) e.preventDefault(); // bez autoprzewijania środkowym przyciskiem
+    const tryb = reka.stan().tryb;
+    zjedzMenu = e.button === 2 && tryb === 'chwytG';
+    try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
+    const p = lokalnie(e);
+    reka.wcisniecie({ ...p, przycisk: e.button, dotyk: e.pointerType === 'touch', ...mod(e), t: e.timeStamp });
+    kursor(p); zaplanuj();
+  };
+  const ruch = (e) => {
+    if (!e.isPrimary) return;
+    const p = lokalnie(e);
+    reka.ruch({ ...p, przyciski: e.buttons, ...mod(e), t: e.timeStamp });
+    kursor(p); zaplanuj();
+  };
+  const gora = (e) => {
+    if (!e.isPrimary) return;
+    const p = lokalnie(e);
+    reka.puszczenie({ ...p, przycisk: e.button, ...mod(e), t: e.timeStamp });
+    kursor(p); zaplanuj();
+  };
+  const przerwij = () => { const tryb = reka.stan().tryb; if (tryb !== 'spoczynek' && tryb !== 'chwytG') { reka.anulowanie(); zaplanuj(); } };
+  const utrataOkna = () => { reka.spacja = false; if (reka.stan().tryb !== 'spoczynek') { reka.anulowanie(); zaplanuj(); } };
+  const kolko = (e) => {
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    reka.kolko({ ...lokalnie(e), dy, ...mod(e) });
+    zaplanuj();
+  };
+  const dwuklik = (e) => { const p = lokalnie(e), id = reka.dwuklik(p.sx, p.sy); if (id != null) naDwuklik(id, e); };
+  const menu = (e) => { if (zjedzMenu) { e.preventDefault(); zjedzMenu = false; } };
+  const klawisz = (e) => {
+    if (pisze(e.target) || !uwagaTutaj()) return;
+    if (e.code === 'Space') { reka.spacja = true; e.preventDefault(); element.style.cursor = 'grab'; return; }
+    const zrobil = reka.klawisz({ klawisz: e.key, ...mod(e), W: element.clientWidth, H: element.clientHeight });
+    if (zrobil) { e.preventDefault(); zaplanuj(); }
+  };
+  const klawiszGora = (e) => { if (e.code === 'Space') { reka.spacja = false; element.style.cursor = ''; } };
+  const wejscie = () => { nad = true; }, wyjscie = () => { nad = false; };
+
+  element.style.touchAction = 'none';
+  const naElemencie = [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij],
+    ['lostpointercapture', przerwij], ['dblclick', dwuklik], ['contextmenu', menu], ['pointerenter', wejscie], ['pointerleave', wyjscie]];
+  for (const [n, f] of naElemencie) element.addEventListener(n, f);
+  element.addEventListener('wheel', kolko, { passive: false });
+  if (klawiatura) { klawiatura.addEventListener('keydown', klawisz); klawiatura.addEventListener('keyup', klawiszGora); klawiatura.addEventListener('blur', utrataOkna); }
+  zaplanuj();
+
+  return function odlacz() {
+    reka.spacja = false;
+    reka.anulowanie();
+    element.style.cursor = '';
+    for (const [n, f] of naElemencie) element.removeEventListener(n, f);
+    element.removeEventListener('wheel', kolko);
+    if (klawiatura) { klawiatura.removeEventListener('keydown', klawisz); klawiatura.removeEventListener('keyup', klawiszGora); klawiatura.removeEventListener('blur', utrataOkna); }
+    if (klatka) { caf(klatka); klatka = 0; }
+  };
+}
