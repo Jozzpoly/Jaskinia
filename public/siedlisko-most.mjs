@@ -97,7 +97,7 @@ export function utworzMostSiedliska({
       if (!goscId || st.okno.gosc?.id !== goscId) continue;
       if (siedliskoId && st.siedliskoId && st.siedliskoId !== siedliskoId) continue;
       if (pakiet.rodzaj === 'world_event') {
-        st.wyslij({ type: 'world_event', siedlisko: siedliskoId, gosc: goscId, rola: pakiet.rola || null, event: pakiet.event, kiedy: pakiet.kiedy });
+        try { st.wyslij({ type: 'world_event', siedlisko: siedliskoId, gosc: goscId, rola: pakiet.rola || null, event: pakiet.event, kiedy: pakiet.kiedy }); } catch { /* zamknięte lub martwe okno nie przerywa doręczania pozostałym */ }
       } else if (pakiet.rodzaj === 'wersja') {
         // Potwierdzenie zapisu, którego stan to okno dostało już przy odroczeniu: sama wersja, bez drugiego load_state.
         if (siedliskoId && !st.siedliskoId) st.siedliskoId = siedliskoId;
@@ -105,7 +105,7 @@ export function utworzMostSiedliska({
       } else if (pakiet.rodzaj === 'load_state') {
         if (siedliskoId) { st.siedliskoId = siedliskoId; if (Number.isInteger(pakiet.wersja)) st.wersjaSiedliska = pakiet.wersja; }
         if (Number.isSafeInteger(pakiet.akt_swiata)) st.aktSwiata = pakiet.akt_swiata;
-        st.wyslij({ type: 'load_state', siedlisko: siedliskoId, nazwa: pakiet.nazwa || null, stan: pakiet.stan, ...(pakiet.plik ? { plik: pakiet.plik } : {}), ...(pakiet.akt_swiata !== undefined ? { akt_swiata: pakiet.akt_swiata } : {}), ...(pakiet.wersja !== undefined ? { wersja: pakiet.wersja } : {}) });
+        try { st.wyslij({ type: 'load_state', siedlisko: siedliskoId, nazwa: pakiet.nazwa || null, stan: pakiet.stan, ...(pakiet.plik ? { plik: pakiet.plik } : {}), ...(pakiet.akt_swiata !== undefined ? { akt_swiata: pakiet.akt_swiata } : {}), ...(pakiet.wersja !== undefined ? { wersja: pakiet.wersja } : {}) }); } catch { /* zamknięte lub martwe okno */ }
       }
     }
   }
