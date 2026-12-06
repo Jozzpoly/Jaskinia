@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pl" data-motyw="fundament">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaskinia — Warsztat v7</title>
+  <link rel="stylesheet" href="/kroje/archivo.css">
+  <link rel="stylesheet" href="./warsztat.css">
+</head>
+<body>
+  <header class="belka" id="belka">
+    <div class="belka-lewa">
+      <div class="przelacznik-domu">
+        <button type="button" class="dom-guzik" id="dom-guzik" title="Przełącz rodzinę przestrzeni: Jaskinia (światy i przegląd) ↔ Studio (edytory i narzędzia)">
+          <span class="dom-ikona">◈</span>
+          <span id="dom-nazwa">Jaskinia</span>
+          <span class="dom-strzalka">▾</span>
+        </button>
+        <div class="dom-menu" id="dom-menu" hidden>
+          <button type="button" data-dom="jaskinia" class="aktywny">
+            <strong>◈ Jaskinia</strong>
+            <span>Archipelag 29 światów, wersje, prawda o gałęziach i Pola współpracy</span>
+          </button>
+          <button type="button" data-dom="studio">
+            <strong>⚒ Studio</strong>
+            <span>Warsztat narzędzi, edytorów materii, woksele, rigi i podgląd A/B</span>
+          </button>
+          <hr>
+          <a href="/dom/" target="_blank" rel="noopener">↗ Otwórz Starą Jaskinię v6.4.1 (punkt odniesienia)</a>
+          <a href="/srodowisko/" target="_blank" rel="noopener">↗ Zaplecze danych Miejsca (/srodowisko/)</a>
+        </div>
+      </div>
+
+      <nav class="zakladki" id="zakladki" aria-label="Główne przestrzenie Jaskini">
+        <button type="button" data-tryb="archipelag" class="aktywna" title="Połączenie Przeglądu ze Ścianą: mapa rodzin, płynne przejście stały ↔ ciekły, inspektor prawdy i puls">Przegląd + Ściana</button>
+        <button type="button" data-tryb="granie" title="Miejsce na gry, wersje milowe, gałęzie i porównanie dwóch światów A/B obok siebie ze strojeniem suwaków">Granie i Wersje <span class="licznik-tab" id="ile-grywalnych">11</span></button>
+        <button type="button" data-tryb="prawda" title="Prawda o 29 repozytoriach i 577 gałęziach: gdzie main kłamie albo stoi w tyle i co nadaje się do konsumpcji">Prawda i Gałęzie <span class="licznik-tab ostrz" id="ile-klamstw">…</span></button>
+        <button type="button" data-tryb="pola" title="Pola autonomii i współpraca z agentami: gdzie rządzisz sam, gdzie agenci proponują, a gdzie prowadzą autonomicznie">Współpraca i Pola</button>
+      </nav>
+    </div>
+
+    <div class="belka-srodek" id="kontrolki-mapy">
+      <label class="szukaj-pole" title="Filtruj po nazwie, rodzinie, gałęzi lub notatce stanu (/)">
+        <span class="szukaj-znak">⌕</span>
+        <input id="szukaj" type="search" placeholder="Szukaj świata, gałęzi, ustalenia… (/)" autocomplete="off">
+      </label>
+
+      <div class="morfer" title="Płynne przejście i szybki skok między układem stałym (Ściana) a ciekłym (zwarty Przegląd proporcjonalny). Zero nachodzenia w każdym punkcie.">
+        <button type="button" class="morf-skok" id="skok-staly">stały</button>
+        <input id="suwak-morf" type="range" min="0" max="100" value="100" aria-label="Przejście stały – ciekły">
+        <button type="button" class="morf-skok aktywny" id="skok-ciekly">ciekły</button>
+      </div>
+
+      <div class="lod-grupa" role="group" aria-label="Poziom szczegółu (LoD)">
+        <button type="button" data-lod="kompakt" title="Tylko nazwy, puls życia i szybkie granie">Zwarty</button>
+        <button type="button" data-lod="standard" class="aktywny" title="Nazwy, tożsamość, wykres aktywności, liczniki i ostrzeżenia prawdy">Pełny</button>
+        <button type="button" data-lod="galezie" title="Rozwiń podgląd najświeższych gałęzi bezpośrednio wewnątrz działek">Z gałęziami</button>
+      </div>
+    </div>
+
+    <div class="belka-prawa">
+      <span class="metryka- paska" id="metryka-stanu">Ładowanie archipelagu…</span>
+      <button type="button" class="guzik-panelu aktywny" id="przelacz-puls" title="Pokaż / zwiń dolny wykres Pulsu całego archipelagu">Puls</button>
+      <button type="button" class="guzik-panelu aktywny" id="przelacz-inspektor" title="Pokaż / zwiń prawy panel Inspektora Prawdy i Katastru (jak klawisz N w Blenderze)">Inspektor</button>
+      <a class="wejdz-glebiej" href="/pierwsze-wejscie/" id="guzik-wejdz" title="Drzwi w głąb dla właściciela — przeglądanie i granie jest zawsze otwarte dla gości">Wejdź głębiej</a>
+    </div>
+  </header>
+
+  <main class="stol" id="stol">
+    <!-- WIDOK 1: ARCHIPELAG (PRZEGLĄD + ŚCIANA) + DOKOWANA SCENA ŚWIATA + INSPEKTOR -->
+    <section class="widok-glowny" id="widok-archipelag">
+      <div class="lewa-kolumna" id="lewa-kolumna">
+        <div class="obszar-roboczy" id="obszar-roboczy">
+          <div class="mapa-kontener" id="mapa-kontener">
+            <div class="mapa-scena" id="mapa-scena" aria-label="Mapa i Ściana projektów"></div>
+          </div>
+
+          <div class="szczelina pionowa" id="szczelina-scena" hidden title="Przeciągnij, aby zmienić podział między Mapą a żywym oknem świata"></div>
+
+          <section class="scena-swiata" id="scena-swiata" hidden aria-label="Żywe okno świata">
+            <header class="scena-pasek">
+              <span class="scena-kropka" id="scena-kropka"></span>
+              <strong class="scena-tytul" id="scena-tytul">Świat</strong>
+              <span class="scena-mowa" id="scena-mowa"></span>
+              <select id="scena-wersja" class="scena-select" title="Wybierz wersję / gałąź świata"></select>
+              <button type="button" id="scena-ab" title="Otwórz drugie okno obok (porównanie A/B dwóch światów albo wersji)">⇄ A/B</button>
+              <button type="button" id="scena-suwaki-guzik" hidden title="Pokrętła żywego świata (umowa okna)">⚙ Suwaki</button>
+              <button type="button" id="scena-maks" title="Rozwiń świat na cały obszar roboczy / przywróć podział">⛶</button>
+              <a id="scena-nowa-karta" href="#" target="_blank" rel="noopener" class="scena-link" title="Otwórz w osobnej karcie">↗</a>
+              <button type="button" id="scena-zamknij" title="Zamknij okno świata">×</button>
+            </header>
+            <div class="scena-cialo" id="scena-cialo">
+              <div class="ramka-slot" id="slot-a">
+                <iframe id="ramka-a" title="Świat A" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+              </div>
+              <div class="ramka-slot" id="slot-b" hidden>
+                <div class="slot-b-pasek">
+                  <span>Porównanie B:</span>
+                  <select id="wybor-swiata-b" class="scena-select"></select>
+                  <button type="button" id="zamknij-b">×</button>
+                </div>
+                <iframe id="ramka-b" title="Świat B" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+              </div>
+              <aside class="scena-suwaki" id="scena-suwaki" hidden></aside>
+            </div>
+            <footer class="scena-telemetria" id="scena-telemetria" hidden></footer>
+          </section>
+        </div>
+
+        <footer class="puls-pasek" id="puls-pasek" aria-label="Puls commitów całego archipelagu">
+          <div class="puls-naglowek">
+            <span class="puls-tytul">PULS ARCHIPELAGU</span>
+            <span class="puls-opis" id="puls-opis">21 505 commitów · 165 aktywnych dni</span>
+            <span class="puls-legenda">
+              <span><i class="k-dzis"></i>dziś / tydzień</span>
+              <span><i class="k-swieze"></i>miesiąc</span>
+              <span><i class="k-cieple"></i>kwartał</span>
+              <span><i class="k-dawne"></i>pół roku+</span>
+              <span><i class="k-ostrz"></i>main w tyle / ustalenie</span>
+            </span>
+          </div>
+          <div class="puls-wykres" id="puls-wykres"></div>
+        </footer>
+      </div>
+
+      <div class="szczelina pionowa" id="szczelina-inspektor" title="Przeciągnij szczelinę (albo kliknij Inspektor u góry, aby zwinąć)"></div>
+
+      <aside class="inspektor" id="inspektor" aria-label="Inspektor Prawdy i Kataster">
+        <div class="inspektor-taby">
+          <button type="button" data-itab="karta" class="aktywna">Karta Prawdy</button>
+          <button type="button" data-itab="kataster">Kataster <span id="ile-kataster">29</span></button>
+          <button type="button" data-itab="galezie">Gałęzie <span id="ile-galezi-proj">0</span></button>
+        </div>
+        <div class="inspektor-tresc" id="inspektor-tresc"></div>
+      </aside>
+    </section>
+
+    <!-- WIDOK 2: GRANIE I WERSJE (DEDYKOWANA SCENA WIELOEKRANOWA) -->
+    <section class="widok-pelny" id="widok-granie" hidden></section>
+
+    <!-- WIDOK 3: PRAWDA I GAŁĘZIE (MACIERZ 577 GAŁĘZI I KŁAMIĄCYCH MAINÓW) -->
+    <section class="widok-pelny" id="widok-prawda" hidden></section>
+
+    <!-- WIDOK 4: WSPÓŁPRACA I POLA AUTONOMII -->
+    <section class="widok-pelny" id="widok-pola" hidden></section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="./warsztat.mjs"></script>
+</body>
+</html>
