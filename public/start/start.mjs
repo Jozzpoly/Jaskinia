@@ -66,13 +66,13 @@ const drzwi = new Drzwi({ naZmiane: poZmianie, naStan: rysujPasek });
 // to jego strona główna, a strona gospodarza leży pod /srodowisko/; znak „Jaskinia”, „czeka” i „cała karta” prowadziły
 // tam na jego stronę (druga linia po fakcie na #116, 2 XII). Jedno pytanie HEAD o plik statyczny mówi, gdzie ona jest;
 // bazy nie rusza. Karta „#rzecz=” działa na stronie gospodarza pod każdym adresem (srodowisko.js, kartaZAdresu).
-const gospodarz = { strona: '/?zostan', karta: '/#rzecz=' };
+const adresGospodarza = { strona: '/?zostan', karta: '/#rzecz=' };
 fetch('/srodowisko/', { method: 'HEAD', cache: 'no-store' }).then((o) => {
   if (!o.ok) return;
-  gospodarz.strona = '/srodowisko/';
-  gospodarz.karta = '/srodowisko/#rzecz=';
-  for (const a of document.querySelectorAll('#pasek a.znak, #czeka')) a.setAttribute('href', gospodarz.strona);
-  for (const a of document.querySelectorAll('a[data-karta]')) a.setAttribute('href', gospodarz.karta + a.dataset.karta);
+  adresGospodarza.strona = '/srodowisko/';
+  adresGospodarza.karta = '/srodowisko/#rzecz=';
+  for (const a of document.querySelectorAll('#pasek a.znak, #czeka')) a.setAttribute('href', adresGospodarza.strona);
+  for (const a of document.querySelectorAll('a[data-karta]')) a.setAttribute('href', adresGospodarza.karta + a.dataset.karta);
 }).catch(() => { /* bez odpowiedzi zostają adresy pnia */ });
 // świat w oknie Startu (suwaki, krok 1; niżej przy przygotujSuwaki): sekcja okna -> { gosc, nazwa, czyta, dla, chce, … }
 const swiatyOkien = new WeakMap();
@@ -718,7 +718,7 @@ function rysujKarte() {
       el('button', { tekst: 'mniejszy kafelek', title: 'Zmniejsz kafelek tego projektu na płótnie', klik: () => zmienSkale(p.id, 0.8) }),
       m && m.id ? el('button', { tekst: 'miejsce od Startu', title: 'Zapomnij, gdzie go przeciągnąłeś: kafelek wraca na miejsce, które daje mu Start (Twoje położenie zostaje odłożone, nie skasowane)', klik: () => oddajSiatce(p.id) }) : null,
       p.zrodlo ? el('a', { klasa: 'guzik', href: p.zrodlo, target: '_blank', rel: 'noopener', title: 'Kod tego projektu, w nowej karcie przeglądarki', tekst: 'kod' }) : null,
-      el('a', { klasa: 'guzik', href: gospodarz.karta + p.id, 'data-karta': p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
+      el('a', { klasa: 'guzik', href: adresGospodarza.karta + p.id, 'data-karta': p.id, title: 'Cała karta rzeczy na stronie gospodarza: cechy, historia, wskazujące', tekst: 'cała karta' })),
     tekstSlowa,
     el('div', { klasa: 'ruchy' }, el('button', { tekst: 'Zostaw słowo', klik: async (e) => {
       const w = tekstSlowa.value.trim(); if (!w) return;
