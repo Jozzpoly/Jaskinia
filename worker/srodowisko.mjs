@@ -2491,7 +2491,10 @@ export class Srodowisko {
     // Autor wiadomości, na którą ta odpowiada, jest zawsze dobrym adresatem, także świat w oknie (gosc-…), który
     // uczestnikiem nie jest: inaczej twarz nie odpowie światu, który napisał (druga linia twarzy #115).
     let autorWatku = null;
-    if (typeof cechy.odpowiada_na === 'string') { const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0]; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
+    // Wątek liczy się oczami piszącego: rzecz z obszaru, którego nie widzi, jest dla niego rzeczą, której nie ma. Surowe
+    // pytanie o autora dawało inną odmowę dla istniejącej rzeczy z ukrytego obszaru niż dla nieistniejącej (wyrocznia
+    // D113-WYROCZNIA-ODPOWIADA-NA z drugiej linii Carbona, 6 XII 2026).
+    if (typeof cechy.odpowiada_na === 'string') { const r = kto ? this._oczy(kto)(cechy.odpowiada_na) : null; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
     // Wiadomość tylko do siebie nie trafia do nikogo (nadawca nie dostaje własnej): mówimy to, zamiast przyjąć ją w ciszy
     // (miara M1 z drugiej linii Opusa czatu).
     if (kto && d.every((a) => a === kto) && (autorWatku === null || autorWatku === kto)) return 'do: wiadomość tylko do siebie nie trafia do nikogo; adresatem jest ktoś inny albo "wszyscy"';
