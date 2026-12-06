@@ -292,6 +292,18 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
+    // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
+    // most do pamięci agentów), na warstwie rzeczy. Nadawcę i czas bierze Miejsce z aktu, nie z cech.
+    k('wiadomosc', { dla: 'wiadomosc/1', tytul: 'temat', opis: 'Wiadomość: słowo do kogoś (skrzynka). Nadawcę i czas bierze Miejsce z aktu. Po wysłaniu treść się nie zmienia: odpowiada się nową wiadomością (odpowiada_na), a niechcianą się odkłada. Adresat czyta swoje pod GET /api/srodowisko/skrzynka?od=<akt>.',
+      cechy: {
+        do: { typ: 'lista', z: 'tekst', wymagana: true, opis: 'imiona adresatów (uczestników tego Miejsca) albo "wszyscy"; odpowiedź trafia też do autora wiadomości, na którą odpowiada' },
+        tresc: { typ: 'tekst', wymagana: true },
+        temat: { typ: 'tekst', opis: 'krótko, o czym; bez tematu skrzynka pokazuje początek treści' },
+        odpowiada_na: { typ: 'rzecz', rodzaj: 'wiadomosc', opis: 'wiadomość, na którą ta odpowiada (wątek)' },
+        pilnosc: { typ: 'wybor', wartosci: ['czeka', 'budzi'], opis: 'czeka (bez tej cechy tak samo): leży do następnego kroku adresata; budzi: potrzebna szybko' },
+        dotyczy: { typ: 'lista', z: 'rzecz', opis: 'rzeczy albo światy, których wiadomość dotyczy' },
+        wybory: { typ: 'lista', z: 'tekst', opis: 'od 2 do 4 gotowych odpowiedzi do wybrania jednym dotknięciem' },
+      } }),
     k('gosc', { dla: 'gosc/1', tytul: 'nazwa', opis: 'Gość: organ albo narzędzie. Kod żyje poza jądrem: jako zapis podawany w piaskownicy (cecha kod) albo pod własnym adresem (cecha adres).',
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true },
