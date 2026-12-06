@@ -1,9 +1,10 @@
-// Ręka (public/reka-silnik.mjs, 6 XII 2026, Opus czatu): sprawdziany zrobione z jego słów o „Ścianie pod ręką”
+// Ręka (public/reka-silnik.mjs, 6 XII 2026, Opus czatu): sprawdziany zrobione z jego słów o "Ścianie pod ręką"
 // z 16 XI 17:39 i 02:51 (dosłownie we wspólnej pamięci agentów, glos-jozza). Każdy sprawdzian mówi, czyje słowo pilnuje.
 // Widok startowy: przybliżenie 1, początek w zerze, więc ekran = świat, dopóki sprawdzian go nie ruszy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Reka, polacz, USTAWIENIA_REKI } from '../public/reka-silnik.mjs';
+import { podepnijReke } from '../public/reka-wskaznik.mjs';
 
 const R = (id, x, y, w = 100, h = 60) => ({ id, x, y, w, h });
 const nowa = (rzeczy, opcje = {}) => new Reka({ rzeczy, ...opcje });
@@ -17,7 +18,7 @@ const ciagnij = (r, [x0, y0], [x1, y1], mod = {}, przycisk = 0) => {
 };
 const zazn = (r) => [...r.stan().zaznaczone].sort();
 
-test('środkowy przycisk przesuwa przestrzeń, także nad rzeczą, a niczego nie przesuwa ani nie zaznacza (16 XI: „przycisk skrola powinien przesuwać przestrzeń”)', () => {
+test('środkowy przycisk przesuwa przestrzeń, także nad rzeczą, a niczego nie przesuwa ani nie zaznacza (16 XI: "przycisk skrola powinien przesuwać przestrzeń")', () => {
   const r = nowa([R('a', 0, 0), R('b', 300, 0)]);
   ciagnij(r, [50, 30], [-50, -20], {}, 1);
   assert.deepEqual(r.stan().kamera, { x: 100, y: 50, k: 1 });
@@ -25,7 +26,7 @@ test('środkowy przycisk przesuwa przestrzeń, także nad rzeczą, a niczego nie
   assert.deepEqual(zazn(r), []);
 });
 
-test('lewy na pustym zaznacza ramką; dotknięta rzecz się liczy; nic się nie rusza (16 XI: „lewy jest od zaznaczania”)', () => {
+test('lewy na pustym zaznacza ramką; dotknięta rzecz się liczy; nic się nie rusza (16 XI: "lewy jest od zaznaczania")', () => {
   const r = nowa([R('a', 0, 0), R('b', 300, 0), R('c', 0, 300)]);
   ciagnij(r, [-20, -20], [310, 30]);
   assert.deepEqual(zazn(r), ['a', 'b']);
@@ -69,7 +70,7 @@ test('klik bez ruchu w jedną z kilku zaznaczonych zostawia tylko ją (jak w Fig
   assert.deepEqual(zazn(r), ['b']);
 });
 
-test('styk od dołu: trącona ustępuje w górę o tyle, ile weszło, a nie ucieka w dół (16 XI: „zamiast przesunąć się dorobine w gurę to leci (…) dół”)', () => {
+test('styk od dołu: trącona ustępuje w górę o tyle, ile weszło, a nie ucieka w dół (16 XI: "zamiast przesunąć się dorobine w gurę to leci (…) dół")', () => {
   const r = nowa([R('t', 0, 0), R('m', 10, 80)]); // odstęp 20, więc styk zaczyna się poniżej 8
   const akty = []; r.naAkt((a) => akty.push(a));
   klik(r, 50, 100);
@@ -102,7 +103,7 @@ test('styk idzie łańcuchem: trącona trąca następną w tę samą stronę', (
   assert.equal(prost(r, 'u').y, -116);
 });
 
-test('wyłącznik styku: rzeczy mogą na siebie nachodzić (16 XI: „to wszystko tez konfigurowalne on/off”)', () => {
+test('wyłącznik styku: rzeczy mogą na siebie nachodzić (16 XI: "to wszystko tez konfigurowalne on/off")', () => {
   const r = nowa([R('t', 0, 0), R('m', 10, 80)], { ustawienia: { styk: false } });
   klik(r, 50, 100);
   ciagnij(r, [50, 100], [50, 70]);
@@ -125,7 +126,7 @@ test('rozmiar z każdej krawędzi; Shift trzyma proporcje, Alt rośnie od środk
   assert.deepEqual(zazn(r), ['a']); // rozmiar nie zmienia zaznaczenia
 });
 
-test('grupa jak jedna rzecz: klik w członka zaznacza grupę, przeciągnięcie niesie całą (16 XI: „nie mogę zaznaczać przesuwać, modyfikować grup”)', () => {
+test('grupa jak jedna rzecz: klik w członka zaznacza grupę, przeciągnięcie niesie całą (16 XI: "nie mogę zaznaczać przesuwać, modyfikować grup")', () => {
   const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)], { grupy: [{ id: 'g', czlonkowie: ['a', 'b'] }] });
   klik(r, 50, 30);
   assert.deepEqual(zazn(r), ['g']);
@@ -135,7 +136,7 @@ test('grupa jak jedna rzecz: klik w członka zaznacza grupę, przeciągnięcie n
   assert.equal(grupaRzeczy(r, 'a'), 'g');
 });
 
-test('z grupy nic nie wypada niechcący, a wyjęte wraca jednym ruchem na dokładnie dawne miejsce (16 XI: „włożenie go spowrotem wydaje się niemożliwe”)', () => {
+test('z grupy nic nie wypada niechcący, a wyjęte wraca jednym ruchem na dokładnie dawne miejsce (16 XI: "włożenie go spowrotem wydaje się niemożliwe")', () => {
   const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)], { grupy: [{ id: 'g', czlonkowie: ['a', 'b'] }] });
   ciagnij(r, [50, 30], [650, 30]); // bez wejścia: idzie cała grupa
   assert.equal(grupaRzeczy(r, 'a'), 'g');
@@ -227,7 +228,7 @@ test('puszczenie poza oknem (ruch bez żadnego przycisku) kończy gest', () => {
   assert.equal(prost(r, 'a').x, 40);
 });
 
-test('nic nie przestaje reagować, nawet po kliknięciu wszystkiego (16 XI: „nagle cała sciana przestaje reagować”)', () => {
+test('nic nie przestaje reagować, nawet po kliknięciu wszystkiego (16 XI: "nagle cała sciana przestaje reagować")', () => {
   let ziarno = 1234567;
   const los = () => ((ziarno = (ziarno * 1103515245 + 12345) % 2147483648) / 2147483648);
   const wybierz = (t) => t[Math.floor(los() * t.length)];
@@ -265,7 +266,7 @@ test('nic nie przestaje reagować, nawet po kliknięciu wszystkiego (16 XI: „n
   assert.ok(Math.abs(po.x - (wierzch.x + 37 / k)) < 1e-6 && Math.abs(po.y - (wierzch.y + 23 / k)) < 1e-6);
 });
 
-test('współrzędne przy ruchu domyślnie wyłączone (16 XI: „mogły by być wyłączone defualtowo”), włączane w ustawieniach', () => {
+test('współrzędne przy ruchu domyślnie wyłączone (16 XI: "mogły by być wyłączone defualtowo"), włączane w ustawieniach', () => {
   for (const [ustawienia, jest] of [[null, false], [{ wspolrzedne: true }, true]]) {
     const r = nowa([R('a', 0, 0)], { ustawienia });
     klik(r, 50, 30);
@@ -320,4 +321,54 @@ test('nowa lista rzeczy w trakcie gestu najpierw cofa gest, a zaznaczenie trzyma
   assert.equal(r.stan().tryb, 'spoczynek');
   assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
   assert.deepEqual(zazn(r), ['a']);
+});
+
+test('druga linia D1–D4: Shift nie daje ujemnego rozmiaru ani NaN, gniazdo jedzie z grupą, styk nie przeskakuje pod spód, odłączenie czyści gest', () => {
+  // D1: uchwyt z Shiftem przeciągnięty za przeciwległą krawędź i dokładnie w zero
+  const r1 = nowa([R('a', 100, 100, 100, 60)]);
+  klik(r1, 150, 130);
+  ciagnij(r1, [200, 130], [100, 130], { shift: true }); // dokładnie W = 0 przed klamrą
+  assert.ok(Number.isFinite(prost(r1, 'a').w) && prost(r1, 'a').w > 0);
+  ciagnij(r1, [prost(r1, 'a').x + prost(r1, 'a').w, 130], [-400, -400], { shift: true });
+  assert.ok(prost(r1, 'a').w >= USTAWIENIA_REKI.minW && prost(r1, 'a').h >= USTAWIENIA_REKI.minH);
+
+  // D2: gniazdo wyjętej rzeczy jedzie z grupą przy jej przesunięciu i cofa się z Ctrl+Z
+  const r2 = nowa([R('a', 0, 0), R('b', 110, 0), R('c', 220, 0)], { grupy: [{ id: 'g1', czlonkowie: ['a', 'b', 'c'] }] });
+  klik(r2, 50, 30, { ctrl: true });
+  ciagnij(r2, [50, 30], [50, 330]);
+  klik(r2, 160, 30);
+  ciagnij(r2, [160, 30], [660, 30]);
+  assert.equal(r2.stan().gniazda[0].x, 500);
+  r2.klawisz({ klawisz: 'z', ctrl: true });
+  assert.equal(r2.stan().gniazda[0].x, 0);
+
+  // D3: głęboki przejazd od dołu przez środek trąconej karty nigdy nie zrzuca jej w dół ani w bok
+  const r3 = nowa([R('B', 0, 0, 100, 300), R('M', 0, 400, 100, 60)]);
+  klik(r3, 50, 430);
+  r3.wcisniecie({ sx: 50, sy: 430, przycisk: 0, t: 0 });
+  for (let i = 1; i <= 35; i++) {
+    r3.ruch({ sx: 50, sy: 430 - i * 12, przyciski: 1, t: i * 16 });
+    assert.equal(prost(r3, 'B').x, 0);
+    assert.ok(prost(r3, 'B').y <= 0);
+  }
+  r3.puszczenie({ sx: 50, sy: 10 });
+
+  // D4: odłączenie łącznika w środku przeciągania anuluje gest i zeruje Spację
+  const sluchacze = new Map();
+  const el = {
+    style: {}, clientWidth: 800, clientHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), contains: () => false, setPointerCapture() {},
+    addEventListener(n, f) { sluchacze.set(n, f); }, removeEventListener() {},
+  };
+  const r4 = nowa([R('a', 0, 0)]);
+  r4.spacja = true;
+  const odlacz = podepnijReke(el, r4, { klawiatura: null });
+  r4.spacja = false;
+  sluchacze.get('pointerdown')({ isPrimary: true, button: 0, pointerId: 1, clientX: 50, clientY: 30, pointerType: 'mouse', timeStamp: 0 });
+  sluchacze.get('pointermove')({ isPrimary: true, clientX: 90, clientY: 30, buttons: 1, timeStamp: 16 });
+  assert.equal(r4.stan().tryb, 'ruch');
+  r4.spacja = true;
+  odlacz();
+  assert.equal(r4.stan().tryb, 'spoczynek');
+  assert.equal(r4.spacja, false);
 });

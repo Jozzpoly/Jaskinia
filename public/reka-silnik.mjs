@@ -1,14 +1,14 @@
 // Ręka: silnik niezależny od rysowania (6 XII 2026, Opus czatu). Status: próba (TYMCZASOWE.md).
 //
-// Po co. Jego słowa o szkicu „Ściana pod ręką”, 16 XI 17:39 (dosłownie we wspólnej pamięci agentów, glos-jozza):
-//   „przycisk skrola powinien przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania”;
-//   „bardzo łatwo jest wyciagnać niechcący projekt z grupy, po takim czymś włożenie go spowrotem wydaje się niemożliwe”;
-//   „nie mogę zaznaczać przesuwać, modyfikować grup”;
-//   „dotykam inny lekko od jego dołu, to ten zamiast przesunąć się dorobine w gurę to leci (…) dół pod ten moj”;
-//   „gdy poklikam na wszystkie projekty, nagle cała sciana przestaje reagować”;
-//   obroty mają mieć oparcie w tym, „w kturym miejscu złapałeś”, i być „konfigurowalne on/off”;
-//   współrzędne przy przesuwaniu „mogły by być wyłączone defualtowo”;
-//   „poszperajcie w profesionalnych programach jak photoshop illustrator, blender”.
+// Po co. Jego słowa o szkicu "Ściana pod ręką", 16 XI 17:39 (dosłownie we wspólnej pamięci agentów, glos-jozza):
+//   "przycisk skrola powinien przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania";
+//   "bardzo łatwo jest wyciagnać niechcący projekt z grupy, po takim czymś włożenie go spowrotem wydaje się niemożliwe";
+//   "nie mogę zaznaczać przesuwać, modyfikować grup";
+//   "dotykam inny lekko od jego dołu, to ten zamiast przesunąć się dorobine w gurę to leci (…) dół pod ten moj";
+//   "gdy poklikam na wszystkie projekty, nagle cała sciana przestaje reagować";
+//   obroty mają mieć oparcie w tym, "w kturym miejscu złapałeś", i być "konfigurowalne on/off";
+//   współrzędne przy przesuwaniu "mogły by być wyłączone defualtowo";
+//   "poszperajcie w profesionalnych programach jak photoshop illustrator, blender".
 // 16 XI 02:51: rozmiar z każdej krawędzi, nie tylko z rogu. 17 XI 00:21: Start jak Przegląd starej, z rozmiarem
 // i położeniem z ręki; szybki przełącznik stały ↔ ciekły i płynne przejście.
 //
@@ -16,8 +16,8 @@
 // Shift, ramka po pustym, Ctrl w głąb grupy), widok (środkowy przycisk albo Spacja, kółko w miejscu kursora),
 // przesuwanie ze stykiem, rozmiar z ośmiu uchwytów (Shift: proporcje, Alt: od środka), grupy jak jedna rzecz
 // z gniazdem powrotu, chwyt G jak w Blenderze, strzałki, cofanie. Rysuje twarz (DOM, SVG albo canvas), zdarzenia
-// podaje jej łącznik (public/reka-wskaznik.mjs dla DOM). Każdy skończony gest to jeden akt ze zmianami „przed”
-// i „po”: twarz zapisuje go w Miejscu (miejsce/1) i ten sam akt służy do cofania.
+// podaje jej łącznik (public/reka-wskaznik.mjs dla DOM). Każdy skończony gest to jeden akt ze zmianami "przed"
+// i "po": twarz zapisuje go w Miejscu (miejsce/1) i ten sam akt służy do cofania.
 // Czego tu nie ma (świadomie): reguły układu ciekłego (daje ją twarz; tu tylko `polacz`), grup w grupach, obrotu
 // na stałe (przechył żyje tylko w locie), zmiany rozmiaru wielu rzeczy naraz.
 // Ten plik nie zna ani przeglądarki, ani Workera.
@@ -93,7 +93,7 @@ export class Reka {
     this.grupy = new Map();    // id grupy -> {id, czlonkowie: [id]}
     this.gniazda = new Map();  // id rzeczy -> {grupa, x, y, w, h}: miejsce, z którego wyszła z grupy
     this.kam = { x: 0, y: 0, k: 1, ...(kamera || {}) };
-    if (!ok(this.kam.x) || !ok(this.kam.y) || !(this.kam.k > 0)) this.kam = { x: 0, y: 0, k: 1 };
+    if (!ok(this.kam.x) || !ok(this.kam.y) || !ok(this.kam.k) || !(this.kam.k > 0)) this.kam = { x: 0, y: 0, k: 1 };
     this.zazn = new Set();     // id rzeczy albo grup
     this.wejscie = null;       // grupa, w którą weszła ręka (drugi klik albo Ctrl)
     this.gest = null;          // bieżący gest; null = spoczynek
@@ -315,6 +315,7 @@ export class Reka {
     const g = this.gest;
     if (!g) return;
     if (g.przed) for (const [id, r] of g.przed) { const x = this.rzeczy.get(id); if (x) Object.assign(x, r); }
+    if (g.gniazdaPrzed) for (const [id, s0] of g.gniazdaPrzed) { const s = this.gniazda.get(id); if (s) Object.assign(s, s0); }
     if (g.rodzaj === 'ramka') { this.zazn = new Set(g.zaznPrzed); this.wejscie = g.wejsciePrzed; }
     this.gest = null;
     this.v = { x: 0, y: 0 };
@@ -460,12 +461,14 @@ export class Reka {
   _zacznij(rodzaj, start, ids, dodatki) {
     const niesione = new Set();
     for (const id of ids) { if (this.grupy.has(id)) this.grupy.get(id).czlonkowie.forEach((i) => niesione.add(i)); else if (this.rzeczy.has(id)) niesione.add(id); }
+    const grupyNiesione = new Set([...this.grupy.values()].filter((gr) => gr.czlonkowie.length > 0 && gr.czlonkowie.every((i) => niesione.has(i))).map((gr) => gr.id));
     const przed = new Map([...this.rzeczy.values()].map((r) => [r.id, kopia(r)]));
+    const gniazdaPrzed = new Map([...this.gniazda].map(([id, s]) => [id, { ...s }]));
     const o = obrys([...niesione].map((i) => this.rzeczy.get(i))) || { x: 0, y: 0, w: 1, h: 1 };
     const p = this.naSwiat(start.sx, start.sy);
     this.gest = {
-      rodzaj, start: { ...start }, niesione, przed, grupyPrzed: this._grupyRzeczy(), migawka: this._migawkaGrup(),
-      chwyt: { fx: tnij((p.x - o.x) / o.w, 0, 1), fy: tnij((p.y - o.y) / o.h, 0, 1) }, ciala: this._ciala(niesione), pary: new Map(), ...dodatki,
+      rodzaj, start: { ...start }, niesione, grupyNiesione, przed, gniazdaPrzed, grupyPrzed: this._grupyRzeczy(), migawka: this._migawkaGrup(),
+      chwyt: { fx: tnij((p.x - o.x) / o.w, 0, 1), fy: tnij((p.y - o.y) / o.h, 0, 1) }, ciala: this._ciala(niesione), pary: new Map(), zwroty: new Map(), ...dodatki,
     };
   }
   // Ciała styku: grupa (bez wejścia) to jedna bryła, rzecz luzem i członek grupy, w którą weszła ręka, to osobne bryły.
@@ -483,6 +486,7 @@ export class Reka {
   _przesunNiesione(dx, dy) {
     const g = this.gest;
     for (const id of g.niesione) { const p = g.przed.get(id), r = this.rzeczy.get(id); r.x = p.x + dx; r.y = p.y + dy; }
+    for (const [id, s0] of g.gniazdaPrzed) if (g.grupyNiesione.has(s0.grupa)) { const s = this.gniazda.get(id); if (s) { s.x = s0.x + dx; s.y = s0.y + dy; } }
     this._styk();
   }
   _rozmiarZ(przed, uchwyt, dx, dy, { shift, alt } = {}) {
@@ -490,11 +494,14 @@ export class Reka {
     let gx = e ? dx : w ? -dx : 0, gy = s ? dy : n ? -dy : 0;
     if (alt) { gx *= 2; gy *= 2; }
     let W = przed.w + gx, H = przed.h + gy;
-    const prop = przed.w / przed.h;
     if (shift) {
-      if ((e || w) && (s || n)) { if (Math.abs(W / przed.w - 1) >= Math.abs(H / przed.h - 1)) H = W / prop; else W = H * prop; }
-      else if (e || w) H = W / prop; else W = H * prop;
-      const m = Math.max(this.u.minW / W, this.u.minH / H, 1); W *= m; H *= m;
+      let sk;
+      if ((e || w) && (s || n)) sk = Math.abs(W / przed.w - 1) >= Math.abs(H / przed.h - 1) ? W / przed.w : H / przed.h;
+      else if (e || w) sk = W / przed.w;
+      else sk = H / przed.h;
+      const skMin = Math.max(this.u.minW / przed.w, this.u.minH / przed.h);
+      const s0 = Math.max(sk, skMin);
+      W = przed.w * s0; H = przed.h * s0;
     } else { W = Math.max(this.u.minW, W); H = Math.max(this.u.minH, H); }
     // kotwica: przeciwległa krawędź stoi; krawędź bez ruchu w tej osi rośnie od środka; Alt: zawsze od środka
     const x = alt || !(e || w) ? przed.x + (przed.w - W) / 2 : w ? przed.x + przed.w - W : przed.x;
@@ -518,28 +525,47 @@ export class Reka {
       if (!g.pary.has(k)) g.pary.set(k, nachodza(a0, b0) ? -1 : Math.min(m, luka(a0, b0)));
       return g.pary.get(k);
     };
-    const ruszone = new Set();
+    const wybierzZwrot = (p, rc, b0, nx, ny) => {
+      const a0 = p.przed, a = srodek(p.r), b = srodek(rc);
+      const sepX = b0.x >= a0.x + a0.w ? 1 : a0.x >= b0.x + b0.w ? -1 : 0;
+      const sepY = b0.y >= a0.y + a0.h ? 1 : a0.y >= b0.y + b0.h ? -1 : 0;
+      if (sepY !== 0 && sepX === 0 && Math.abs(p.r.y - a0.y) >= Math.abs(p.r.x - a0.x)) return { os: 'y', znak: sepY };
+      if (sepX !== 0 && sepY === 0 && Math.abs(p.r.x - a0.x) >= Math.abs(p.r.y - a0.y)) return { os: 'x', znak: sepX };
+      return nx < ny ? { os: 'x', znak: kier(b.x - a.x, this.v.x) } : { os: 'y', znak: kier(b.y - a.y, this.v.y) };
+    };
+    const ruszone = new Set(), aktywneZwroty = new Set();
     for (let it = 0; it < this.u.przejsciaStyku; it++) {
       let cos = false;
       for (const c of g.ciala) {
-        const kc = 'c:' + c.ids[0];
+        const kc = 'c:' + c.ids[0], b0 = prostPrzed(c);
         let rc = prost(c);
         const pchajace = niesione.filter((p) => !(c.grupa && p.swoja === c.grupa));
         for (const d of g.ciala) if (d !== c && ruszone.has(d)) pchajace.push({ klucz: 'c:' + d.ids[0], r: prost(d), przed: prostPrzed(d) });
         for (const p of pchajace) {
-          const o = odstep(p.klucz, kc, p.przed, prostPrzed(c));
+          const o = odstep(p.klucz, kc, p.przed, b0);
           if (o < 0) continue;
           const a = srodek(p.r), b = srodek(rc);
           const nx = (p.r.w + rc.w) / 2 + o - Math.abs(a.x - b.x), ny = (p.r.h + rc.h) / 2 + o - Math.abs(a.y - b.y);
+          const kz = p.klucz + '->' + kc;
           if (nx <= 1e-9 || ny <= 1e-9) continue;
-          // Najkrótsza droga od pchającego: trącona od dołu idzie w górę o tyle, ile weszło, i nigdzie dalej.
-          const ddx = nx < ny ? kier(b.x - a.x, this.v.x) * nx : 0, ddy = nx < ny ? 0 : kier(b.y - a.y, this.v.y) * ny;
+          let zw = g.zwroty.get(kz);
+          if (!zw) {
+            zw = wybierzZwrot(p, rc, b0, nx, ny);
+            g.zwroty.set(kz, zw);
+          }
+          aktywneZwroty.add(kz);
+          const wciecie = zw.os === 'y'
+            ? (zw.znak < 0 ? (rc.y + rc.h + o) - p.r.y : (p.r.y + p.r.h + o) - rc.y)
+            : (zw.znak < 0 ? (rc.x + rc.w + o) - p.r.x : (p.r.x + p.r.w + o) - rc.x);
+          if (wciecie <= 1e-9) continue;
+          const ddx = zw.os === 'x' ? zw.znak * wciecie : 0, ddy = zw.os === 'y' ? zw.znak * wciecie : 0;
           for (const id of c.ids) { const r = this.rzeczy.get(id); r.x += ddx; r.y += ddy; }
           rc = prost(c); ruszone.add(c); cos = true;
         }
       }
       if (!cos) break;
     }
+    for (const kz of [...g.zwroty.keys()]) if (!aktywneZwroty.has(kz)) g.zwroty.delete(kz);
   }
   _predkosc(z, poprzedni) {
     const t = ok(z.t) ? z.t : null;

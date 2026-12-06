@@ -4,7 +4,7 @@
 // Łącznik nie rysuje i nie zapisuje: zapis aktów do Miejsca robi twarz przez `reka.naAkt(...)`.
 // Zasady, których pilnuje (jego słowa z 16 XI 17:39, we wspólnej pamięci agentów):
 //   - każdy gest kończy się zawsze: puszczenie, utrata wskaźnika, utrata okna i ruch bez przycisku kończą albo cofają
-//     gest, więc nic nie zostaje „w ręce” i nic nie przestaje reagować;
+//     gest, więc nic nie zostaje "w ręce" i nic nie przestaje reagować;
 //   - środkowy przycisk przesuwa przestrzeń (bez autoprzewijania przeglądarki), lewy zaznacza i niesie;
 //   - Spacja z lewym też przesuwa przestrzeń (jak w Photoshopie), ale tylko nad elementem twarzy;
 //   - klawisze ręki działają, gdy uwaga jest na twarzy (wskaźnik nad nią albo fokus w niej), nigdy w polu tekstowym.
@@ -14,8 +14,10 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
   const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
   const mod = (e) => ({ shift: !!e.shiftKey, ctrl: !!(e.ctrlKey || e.metaKey), alt: !!e.altKey });
+  const raf = globalThis.requestAnimationFrame || ((f) => setTimeout(() => f(Date.now()), 16));
+  const caf = globalThis.cancelAnimationFrame || clearTimeout;
   const pisze = (t) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
-  const uwagaTutaj = () => nad || element.contains(document.activeElement) || reka.stan().tryb !== 'spoczynek';
+  const uwagaTutaj = () => nad || (typeof document !== 'undefined' && element.contains(document.activeElement)) || reka.stan().tryb !== 'spoczynek';
 
   const petla = (t) => {
     klatka = 0;
@@ -23,9 +25,9 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     poprzedniaKlatka = t;
     reka.krok(dt);
     naZmiane(reka.stan());
-    if (reka.wLocie()) klatka = requestAnimationFrame(petla); else poprzedniaKlatka = 0;
+    if (reka.wLocie()) klatka = raf(petla); else poprzedniaKlatka = 0;
   };
-  const zaplanuj = () => { if (!klatka) klatka = requestAnimationFrame(petla); };
+  const zaplanuj = () => { if (!klatka) klatka = raf(petla); };
   const kursor = (p) => { element.style.cursor = reka.kursor(p.sx, p.sy); };
 
   const dol = (e) => {
@@ -78,9 +80,12 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   zaplanuj();
 
   return function odlacz() {
+    reka.spacja = false;
+    reka.anulowanie();
+    element.style.cursor = '';
     for (const [n, f] of naElemencie) element.removeEventListener(n, f);
     element.removeEventListener('wheel', kolko);
     if (klawiatura) { klawiatura.removeEventListener('keydown', klawisz); klawiatura.removeEventListener('keyup', klawiszGora); klawiatura.removeEventListener('blur', utrataOkna); }
-    if (klatka) cancelAnimationFrame(klatka);
+    if (klatka) { caf(klatka); klatka = 0; }
   };
 }
