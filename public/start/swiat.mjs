@@ -29,8 +29,34 @@ export function jakoProjekt(r) {
     rodzina: typeof c.rodzina === 'string' ? c.rodzina : null,
     commity: Number.isFinite(c.commity) ? c.commity : 0,
     ileGalezi: Number.isFinite(c.galezie) ? c.galezie : null,
-    utworzyl: r.utworzyl, zmienil: r.zmienil, wersja: r.wersja,
+    utworzyl: r.utworzyl, zmienil: r.zmienil, wersja: r.wersja, obszar: r.obszar ?? null,
   };
+}
+
+// Świat z kodem projektu (kod/1, 6 XII 2026): gość z kodem (gosc/1, cecha kod), któremu relacja relacja/1
+// { skad: gość, dokad: projekt, jaka: 'swiat-projektu' } przypisuje projekt (propozycja Opusa czatu pod #123 z 5 XII;
+// zdanie rodziny Gemini tego samego wieczoru: tak, z trzema bezpiecznikami). Bezpiecznik 1: liczy się tylko relacja,
+// której nikt nie mógł położyć przy cudzym projekcie bez właściciela, czyli leżąca w tym samym obszarze co projekt
+// (tam rządzi prawo obszaru: w głównym agent tylko proponuje) albo położona i ostatnio zmieniona przez właściciela.
+// Relacja z obszaru „Nowe” przy projekcie właściciela nie podmieni mu „Zagraj”. Kilka ważnych: ostatnio zmieniona.
+// Bezpiecznik 2 (pierwszeństwo przed adresem „zagraj”, który zostaje pod „strona”) i 3 (piaskownica „kod”) są
+// w zbudujSwiat i w otworzGre (start.mjs).
+export const JAKA_SWIAT_PROJEKTU = 'swiat-projektu';
+export const KOD_GOSCIA = /^[0-9a-f]{64}$/;
+export function swiatyKodu(projekty, relacje, goscie, wlasciciel = null) {
+  const poId = new Map((projekty || []).map((p) => [p.id, p]));
+  const wynik = new Map(); // id projektu -> { gosc, adres, relacja }
+  for (const r of relacje || []) {
+    const c = (r && r.cechy) || {};
+    if (!r || r.odlozone || c.jaka !== JAKA_SWIAT_PROJEKTU) continue;
+    const p = poId.get(c.dokad), g = goscie && goscie.get(c.skad);
+    if (!p || !g || g.odlozone || !g.cechy || !KOD_GOSCIA.test(String(g.cechy.kod || ''))) continue;
+    const zaufana = (r.obszar ?? null) === (p.obszar ?? null) || (!!wlasciciel && r.utworzyl === wlasciciel && r.zmienil === wlasciciel);
+    if (!zaufana) continue;
+    const byla = wynik.get(p.id);
+    if (!byla || String(r.zmieniono || '') > String(byla.relacja.zmieniono || '')) wynik.set(p.id, { gosc: g, adres: '/gosc/' + g.cechy.kod, relacja: r });
+  }
+  return wynik;
 }
 
 // Świat pod adresem projektu: gość (gosc/1), którego adres leży pod stroną projektu, np. JV z mową Jaskini pod
@@ -57,8 +83,9 @@ export function swiatPodAdresem(adres, rzeczy) {
 }
 
 // Z listy rzeczy: projekty, rodziny, gałęzie po projekcie i miejsca z ręki w podanym widoku.
-export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null } = {}) {
+export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null, wlasciciel = null } = {}) {
   const projekty = [], rodziny = new Map(), galezie = new Map(), miejsca = new Map();
+  const relacje = [], goscie = new Map();
   let ileSlow = new Map();
   let obce = 0;
   for (const r of rzeczy) {
@@ -76,7 +103,19 @@ export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null } = {}) 
       miejsca.set(c.rzecz, { id: r.id, wersja: r.wersja, x: c.x, y: c.y, skala: Number.isFinite(c.skala) ? Math.max(SKALA.min, Math.min(SKALA.max, c.skala)) : 1, kto: r.zmienil, kiedy: r.zmieniono });
     } else if (r.rodzaj.startsWith('slowo/') && Array.isArray(c.dotyczy)) {
       for (const id of c.dotyczy) if (typeof id === 'string') ileSlow.set(id, (ileSlow.get(id) || 0) + 1);
-    }
+    } else if (r.rodzaj.startsWith('relacja/') && c.jaka === JAKA_SWIAT_PROJEKTU) relacje.push(r);
+    else if (r.rodzaj.startsWith('gosc/')) goscie.set(r.id, r);
+  }
+  // Bezpiecznik 2: świat z kodem wygrywa „Zagraj” (zawsze w oknie, nigdy w osobnej karcie: sam, bez gospodarza, nie
+  // ma z kim mówić), a adres „zagraj” projektu, jeśli był, zostaje pod guzikiem „strona”, żeby nic nie zniknęło.
+  const kodowe = swiatyKodu(projekty, relacje, goscie, wlasciciel);
+  for (const p of projekty) {
+    const s = kodowe.get(p.id);
+    if (!s) continue;
+    p.strona = p.zagraj;
+    p.zagraj = s.adres;
+    p.wKarcie = false;
+    p.swiatKodu = { gosc: s.gosc, relacja: s.relacja.id };
   }
   projekty.sort((a, b) => a.tytul.localeCompare(b.tytul, 'pl') || (a.id < b.id ? -1 : 1));
   return { projekty, rodziny, galezie, miejsca, ileSlow, widok, obce };
