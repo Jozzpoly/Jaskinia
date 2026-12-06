@@ -261,11 +261,16 @@ test('Z10. drzwi kanału w Workerze: bez Upgrade 426, z obcej strony 403, a dale
   await worker.fetch(new Request(adres, { headers: { upgrade: 'websocket', authorization: 'Bearer ' + KLUCZ_AGENTA } }), e);
   assert.equal(doObiektu.headers.get('x-kto'), 'agent-probny', 'agent bez przeglądarki przedstawia się kluczem w nagłówku');
 
-  // poza podglądem drzwi kanału przepuszczają połączenie bez klucza (przeglądarka nie umie go dołączyć), inne czytanie nie
+  // poza podglądem drzwi kanału przepuszczają połączenie bez klucza (przeglądarka nie umie go dołączyć); od 6 XII 2026
+  // inne czytanie bez klucza też przechodzi do Miejsca, które czyta je oczami zwiedzającego
   const zamkniete = await env();
   zamkniete.MIEJSCE = e.MIEJSCE;
   doObiektu = null;
-  assert.equal((await worker.fetch(new Request('https://przyklad.test/api/srodowisko/puls'), zamkniete)).status, 401);
+  assert.equal((await worker.fetch(new Request('https://przyklad.test/api/srodowisko/puls'), zamkniete)).status, 200);
+  assert.equal(doObiektu.headers.get('x-kto'), '', 'czytający bez klucza idzie do Miejsca bez imienia');
+  doObiektu = null;
+  assert.equal((await worker.fetch(new Request('https://przyklad.test/api/srodowisko/ruch', { method: 'POST', body: '{}' }), zamkniete)).status, 401, 'ruch bez klucza dalej dostaje odmowę');
+  assert.equal(doObiektu, null, 'i nie dochodzi do Miejsca');
   await worker.fetch(new Request(adres, { headers: { upgrade: 'websocket' } }), zamkniete);
   assert.ok(doObiektu, 'połączenie bez klucza dochodzi do obiektu i tam niczego nie słyszy');
 });

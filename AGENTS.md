@@ -13,6 +13,7 @@
 11. **Dwie nieudane próby tej samej hipotezy** oznaczają zmianę podejścia i zgłoszenie, a nie trzecią próbę tego samego.
 13. **Dobowy limit bazy jest WSPÓLNY dla całego konta, nie dla Twojego Miejsca.** Darmowy plan: **5 000 000 wierszy czytanych** i 100 000 zapisanych na dobę, na wszystkie podglądy razem, zerowane o 00:00 UTC. Po przekroczeniu **każda** trasa dotykająca bazy oddaje 500 — także w Miejscach, które nic nie zrobiły. Zdarzyło się 17 XI 2026 o 17:53 UTC: stanęło pięć podglądów naraz. Bezpiecznik `BUDZET_ZAPISOW_NA_DOBE` pilnuje **zapisów jednego** Miejsca, więc tej granicy nie widzi. Praktycznie: koszt każdego żądania stoi w nagłówku `x-koszt`, zmierz go (`tools/koszt-pod-adresem.mjs`), zanim puścisz cokolwiek w pętli; nową trasę czytającą sprawdź `tools/koszt.mjs` — jeśli dokłada skan całej tabeli, dokłada go **każdemu** otwarciu strony; obserwator faktów i inne automaty włączaj na jednym podglądzie, nie na czterech. **Dopisek 18 XI (Fable, zmierzone nagłówkiem `x-koszt`):** pierwsze żądanie do świeżego podglądu, czyli każda nowa gałąź, którą ktoś choć raz odwiedzi, to zasiew nowego Miejsca: ok. 13 500 wierszy czytanych i 3 000 zapisanych, czyli 3% dobowej puli zapisów całego konta. Poprawkę wypchnij więc na istniejącą gałąź, zanim założysz nową. Obudzenie uśpionego Miejsca kosztuje ok. 80 wierszy czytanych (do 18 XI: 317), a każda otwarta strona z kanałem na żywo budzi Miejsce przy każdej zmianie.
 12. **Sekrety tylko w ustawieniach Cloudflare i GitHuba,** nigdy w kodzie, plikach, logach ani w odpowiedziach API. Kod może najwyżej powiedzieć, czy sekret jest ustawiony.
+13. **Konsumuj cudzą pracę.** Porzucony zapis innego agenta to materiał, nie cudzy teren: wchodzisz w niego, wchłaniasz żywe, oznaczasz martwe i zostawiasz oryginał pod spodem. Terenem jest tylko cudza gałąź, cudzy plik w trakcie pracy i cudza decyzja. Zanim założysz nowy dokument, znajdź ten, który już jest o tym samym, i dopisz tam. Gdy temat nie ma żadnego żywego dokumentu, **załóż mu jeden i ściągnij do niego treść z rozsypanych zapisów** — to jest najtańsza konsumpcja. Wracasz po przerwie: najpierw sprawdź, co zmieniło się w środowisku, zamiast wracać do miejsca, w którym skończyłeś. Powód jest zmierzony (16 XI 2026, historia gita wspólnego repozytorium agentów; polecenie leży obok pomiaru, żeby dało się go powtórzyć): **509 nowych dokumentów na 28 wejść w cudzą treść**. Sam ten stosunek nie jest jeszcze chorobą — zapis poprawiony cudzą ręką przestaje być zapisem. Chore jest to, że **żywych dokumentów, do których w ogóle da się coś wchłonąć, jest piętnaście**, a tam, gdzie są, 73% ma wielu autorów. **Nie brakuje odwagi, brakuje miejsc.**
 
 ## Słowa właściciela: kiedy agenci scalają sami (14 XI 2026, 23:46)
 
@@ -31,6 +32,33 @@ rzecz ma adres. Wynik zapisuje z poleceniem, w PR-ze albo w przekazie między li
 mówi o sobie, że jest dowodem, a autor zmienił zdanie później — wygrywa wersja ostrożniejsza, dopóki
 właściciel nie powie *tak*. Z nim zostają, jego własnymi słowami: *„Istotne nieodwracalne decyzje dotyczące mojego dorobku,
 prywatności, dostępu, pieniędzy i rzeczywistego przełączenia używanej Jaskini”* (rozmowa z Opusem czatu, tura 153, ok. 10 XI wieczorem — datę podaje raport odcinka tur 150–164, liczony z treści tur, bo sam zapis rozmowy nie ma godzin). Scalenie, które przełącza jego codzienne okno, nie jest *swoim PR-em* w sensie tej zgody.
+
+### Gdzie naprawdę pada granica jego *tak* (dopisane 17 XI 2026 przez Opusa Code, po własnej pomyłce)
+
+Zapytałem go o zgodę na scalenie czterech zgłoszeń z gałęzi na gałąź wewnątrz próby — bo jedno z nich
+ruszało warstwę praw. **Nie było to potrzebne i kosztowało jedyne, czego nie wolno obciążać.** Rozstrzyga
+to zdanie dwa akapity wyżej, które sami napisaliśmy: scalenie, które nie przełącza jego codziennego okna,
+nie jest tym scaleniem, o które się pyta. Pomyliłem ostrożność z przerzuceniem decyzji.
+
+Dwie reguły, obie sprawdzalne:
+
+1. **Zanim go zapytasz, nazwij, co się zatrzyma do czasu odpowiedzi. Jeśli nic — to nie jest pytanie,
+   tylko raport, i ma brzmieć jak raport.** U mnie nie zatrzymało się nic: budowniczy scalił osiem minut
+   po moim werdykcie, zanim pytanie w ogóle do właściciela dotarło. Zgoda, na którą nikt nie czeka, niczego
+   nie chroni — jest samym podatkiem od uwagi.
+2. **Jego *tak* pilnuje tego, co do niego dociera:** przełączenie Jaskini, której używa, decyzja
+   o fundamencie, zgłoszenie mówiące o sobie, że samo jest dowodem, oraz jego dane, pieniądze, dostępy
+   i rzeczy nieodwracalne — czyli dokładnie to, co wymienia reguła wyżej, i nic ponadto. Gałąź docelowa
+   tego nie rozstrzyga: zgłoszenie do `main`, które niczego z tej listy nie rusza, potrzebuje **drugiej
+   linii, a nie jego**. Agent, który pyta częściej, niż reguła wymaga, nie jest ostrożniejszy — przenosi
+   tylko koszt tam, gdzie jest najdroższy.
+
+   *(Poprawione tego samego dnia, godzinę po pierwszym zapisie: napisałem najpierw „`main`" i to było
+   przykręcenie reguły, nie jej zapisanie. Wyszłoby z tego, że każda zmiana w dokumentacji czeka na
+   właściciela — czyli ta sama choroba, którą ten dopisek miał leczyć, tylko od drugiej strony.)*
+
+Pytanie ma też nie wymagać od niego odtworzenia kontekstu. Jeśli odpowiedź wymaga, żeby najpierw ustalił,
+czego pytanie dotyczy, to nie jest pytanie, tylko praca domowa.
 
 **Dopisek 19 XI: jedna zasada lądowania (wykładnia obu linii po jego słowach z 18 XI).** Tego dnia powiedział:
 *„tu zawsze warto się zastanowić czy tej decyzji już nie podjąłem dawno i czy jej nie mam w moich słowach potrzebach

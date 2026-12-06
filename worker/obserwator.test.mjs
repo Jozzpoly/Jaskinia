@@ -1522,7 +1522,8 @@ test('10g. obecność zapisuje się tylko dla ważnego wejścia przy włączonym
   const dawno = Date.now() - 25 * 60 * MINUTA;
   zObs.ostatniaObecnosc = dawno;
   zObs.rdzen.ustawMeta('miejsce:ostatnia_obecnosc', String(dawno));
-  const odp401 = await zObs.fetch(new Request('https://x.test/co-tu-jest', { headers: { 'x-sesja-pos': 'martwe-poswiadczenie' } }));
+  // od 6 XII 2026 martwa sesja CZYTA jak zwiedzający; odmowę dostaje dopiero ruch
+  const odp401 = await zObs.fetch(new Request('https://x.test/api/srodowisko/ruch', { method: 'POST', headers: { 'x-sesja-pos': 'martwe-poswiadczenie', 'x-kto': 'jozz', 'content-type': 'application/json' }, body: '{}' }));
   assert.equal(odp401.status, 401);
   assert.equal(zObs.ostatniaObecnosc, dawno, 'odrzucone 401 nie przedłuża czuwania budzika');
   assert.equal(Number(zObs.rdzen.meta('miejsce:ostatnia_obecnosc')), dawno);

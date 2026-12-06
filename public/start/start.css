@@ -63,6 +63,12 @@ button[hidden], .guzik[hidden] { display: none; }
 .komunikat { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: 1rem; max-width: min(34rem, calc(100vw - 1.4rem)); margin: 0; padding: .55rem .9rem; border-radius: .5rem; background: var(--zywe); color: var(--tlo); font-weight: 600; font-size: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); cursor: pointer; }
 .komunikat.zly { background: var(--znak); }
 .komunikat[hidden] { display: none; }
+/* Miejsce zamknięte dla zwiedzającego (pod jego adresem bez hasła): spokojna karta na środku płótna zamiast czerwonego zdania */
+.zamkniete { position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(26rem, calc(100vw - 2rem)); padding: 1.2rem 1.3rem 1.1rem; background: var(--plyta); color: var(--tekst); border: 1px solid var(--linia); border-left: 4px solid var(--akcent); border-radius: .6rem; box-shadow: 0 14px 50px rgba(0, 0, 0, .25); display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.zamkniete[hidden] { display: none; }
+.zamkniete h2 { margin: 0; font-size: 1.15rem; color: var(--akcent); text-wrap: balance; }
+.zamkniete p { margin: 0; line-height: 1.45; }
+.zamkniete .ciche { color: var(--ciche); font-size: .92em; }
 
 /* Okna światów: warstwa z public/okna-swiatow.mjs (okna-swobodne.css) w kontenerze od paska w dół. Kontener przepuszcza
    wskaźnik do płótna; okna łapią go same. Wygląd okien jest na razie podstawowy, do przejęcia przez twarz. */
