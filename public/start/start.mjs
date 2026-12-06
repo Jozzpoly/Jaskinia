@@ -166,7 +166,7 @@ $('komunikat').addEventListener('click', () => { $('komunikat').hidden = true; }
 function poZmianie() {
   const rzeczy = [...drzwi.rzeczy.values()];
   widok = rzeczy.find((r) => r.rodzaj.startsWith('widok/') && r.cechy.nazwa === 'Start') || rzeczy.find((r) => r.rodzaj.startsWith('widok/')) || null;
-  swiat = zbudujSwiat(rzeczy, { widok: widok ? widok.id : null, obszarWidoku: widok ? widok.obszar ?? null : null });
+  swiat = zbudujSwiat(rzeczy, { widok: widok ? widok.id : null, obszarWidoku: widok ? widok.obszar ?? null : null, wlasciciel: drzwi.opis ? drzwi.opis.wlasciciel : null });
   // Legenda tłumaczy kolor kafelków, więc bez kafelków jej nie ma: na pustym Miejscu, przy karcie „prywatne” i zanim
   // przyjdą dane (uwaga 2 Opusa Code pod #114: pusty Start pod jego adresem dostawał legendę koloru, którego nigdzie nie
   // było). Pas pod nią wraca wtedy płótnu (wymiar liczy dol z widocznej legendy).
@@ -590,7 +590,8 @@ function rysujKarte() {
   const m = swiat.miejsca.get(p.id);
   const rodzina = p.rodzina && swiat.rodziny.get(p.rodzina);
   const slowa = [...drzwi.rzeczy.values()].filter((r) => r.rodzaj.startsWith('slowo/') && Array.isArray(r.cechy.dotyczy) && r.cechy.dotyczy.includes(p.id)).sort((a, b) => String(b.utworzono).localeCompare(String(a.utworzono)));
-  const mowiacy = p.zagraj && !p.wKarcie ? swiatPodAdresem(p.zagraj, drzwi.rzeczy.values()) : null;
+  const mowiacy = p.zagraj && !p.wKarcie && !p.swiatKodu ? swiatPodAdresem(p.zagraj, drzwi.rzeczy.values()) : null;
+  const strona = p.swiatKodu ? p.strona : mowiacy ? p.zagraj : null; // sama strona projektu, gdy „Zagraj” otwiera świat
   k.textContent = '';
   k.dataset.id = p.id;
   k.hidden = false;
@@ -605,9 +606,9 @@ function rysujKarte() {
     // "tu, bo": każde miejsce wie, skąd się wzięło
     el('p', { klasa: 'bo', tekst: m && m.kto ? `Stoi tu, bo tu przeciągnął ją ${m.kto} ${kiedy(m.kiedy)}${m.skala !== 1 ? ' (kafelek ' + (m.skala > 1 ? 'powiększony' : 'zmniejszony') + ' do ' + Math.round(m.skala * 100) + '%)' : ''}.` : (m ? 'Właśnie ją przenosisz.' : 'Stoi na miejscu, które dał jej Start: nikt jej jeszcze nie przeciągnął. W stanie stałym przeciągnij ją tam, gdzie ma stać.') }),
     el('div', { klasa: 'ruchy' },
-      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', title: mowiacy ? 'Otwiera w oknie świat „' + (mowiacy.tytul || p.tytul) + '”, który mówi z Jaskinią: co się u niego dzieje, stoi w pasku okna. Sama strona projektu: guzik „strona”.' : null, klik: () => otworzGre(p) })) : null,
+      p.zagraj ? (p.wKarcie ? el('a', { klasa: 'guzik glowny', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'Zagraj w karcie' }) : el('button', { klasa: 'glowny', tekst: 'Zagraj', title: p.swiatKodu ? 'Otwiera w oknie świat „' + (p.swiatKodu.gosc.tytul || p.tytul) + '” z kodem tego projektu: w piaskownicy, bez sieci, rozmawia z Jaskinią umową okna.' + (p.strona ? ' Sama strona projektu: guzik „strona”.' : '') : mowiacy ? 'Otwiera w oknie świat „' + (mowiacy.tytul || p.tytul) + '”, który mówi z Jaskinią: co się u niego dzieje, stoi w pasku okna. Sama strona projektu: guzik „strona”.' : null, klik: () => otworzGre(p) })) : null,
       // sama strona projektu zostaje osiągalna, gdy „Zagraj” otwiera świat pod nią: to adres, który znał dotąd
-      mowiacy ? el('a', { klasa: 'guzik', href: p.zagraj, target: '_blank', rel: 'noopener', tekst: 'strona', title: 'Sama strona projektu, w nowej karcie, bez Jaskini: ' + p.zagraj }) : null,
+      strona ? el('a', { klasa: 'guzik', href: strona, target: '_blank', rel: 'noopener', tekst: 'strona', title: 'Sama strona projektu, w nowej karcie, bez Jaskini: ' + strona }) : null,
       el('button', { tekst: 'większy kafelek', title: 'Powiększ kafelek tego projektu na płótnie (w mozaice zajmie więcej miejsca)', klik: () => zmienSkale(p.id, 1.25) }),
       el('button', { tekst: 'mniejszy kafelek', title: 'Zmniejsz kafelek tego projektu na płótnie', klik: () => zmienSkale(p.id, 0.8) }),
       m && m.id ? el('button', { tekst: 'miejsce od Startu', title: 'Zapomnij, gdzie go przeciągnąłeś: kafelek wraca na miejsce, które daje mu Start (Twoje położenie zostaje odłożone, nie skasowane)', klik: () => oddajSiatce(p.id) }) : null,
@@ -769,7 +770,9 @@ async function zamien(a, b) {
 // i przyklejania. Układ pamięta ta przeglądarka pod własnym kluczem Startu (TYMCZASOWE.md: docelowo okno/2 w Miejscu).
 // Poziomy zaufania jak na stronie gospodarza: adres z rzeczy, którą dołożył i ostatnio zmienił właściciel albo
 // obserwator faktów, dostaje własną pamięć pod swoim adresem; każdy inny otwiera się bez niej.
-const PIASKOWNICE = { obcy: 'allow-scripts allow-pointer-lock', swoj: 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups' };
+// kod: świat z kodem gościa (/gosc/<kod>), ta sama piaskownica co na stronie gospodarza (bez allow-same-origin; serwer
+// i tak podaje go z CSP sandbox bez sieci)
+const PIASKOWNICE = { obcy: 'allow-scripts allow-pointer-lock', swoj: 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups', kod: 'allow-scripts allow-pointer-lock' };
 // jeden próg szerokiego ekranu dla warstwy okien i dla Startu: na wąskim okna leżą na całym ekranie, a kontener nie idzie za paskiem
 const SZEROKI_OKNA = matchMedia('(min-width: 40.01rem)');
 const stol = zamontujOkna($('okna-startu'), { obszar: 'kontener', szeroki: SZEROKI_OKNA, pamiec: pamiecPrzegladarki('jaskinia:start:okna:v1') });
@@ -1268,16 +1271,19 @@ function otworzGre(p) {
   if (p.wKarcie) { window.open(p.zagraj, '_blank', 'noopener'); return; }
   // świat, który mówi z Jaskinią, leżący pod stroną projektu (swiat.mjs): otwiera się zamiast samej strony, jak na
   // stronie gospodarza; zaufanie liczy się wtedy z rzeczy świata, bo to ona podaje adres
-  const mowiacy = swiatPodAdresem(p.zagraj, drzwi.rzeczy.values());
-  const adres = mowiacy ? mowiacy.cechy.adres : p.zagraj;
+  // świat z kodem projektu (kod/1, swiat.mjs: swiatyKodu): zawsze piaskownica „kod” i bez „nowa karta”, bo sam, bez
+  // gospodarza, nie ma z kim mówić (bezpiecznik 3 Neona pod #123)
+  const kodowy = p.swiatKodu || null;
+  const mowiacy = kodowy ? null : swiatPodAdresem(p.zagraj, drzwi.rzeczy.values());
+  const adres = kodowy ? p.zagraj : mowiacy ? mowiacy.cechy.adres : p.zagraj;
   const autor = mowiacy || p;
   const zaufani = [drzwi.opis.wlasciciel, 'obserwator'];
-  let swoj = zaufani.includes(autor.utworzyl) && zaufani.includes(autor.zmienil);
+  let swoj = !kodowy && zaufani.includes(autor.utworzyl) && zaufani.includes(autor.zmienil);
   // adres pod własnym adresem Miejsca nigdy nie dostaje pełnych praw: w ramce mógłby zdjąć z siebie piaskownicę
-  try { if (new URL(adres).origin === location.origin) swoj = false; } catch { swoj = false; }
+  try { if (new URL(adres, location.href).origin === location.origin) swoj = false; } catch { swoj = false; }
   // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
   // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
-  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres, piaskownica: swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false });
+  const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres, piaskownica: kodowy ? PIASKOWNICE.kod : swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false, ...(kodowy ? { nowaKarta: false } : {}) });
   if (s) s.dataset.czyje = czyje(ktoCzytaStart()); // okno idzie na listę tego, kto je otworzył (powrót po zamknięciu karty)
   if (s) sluchajSwiata(s);
   // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
@@ -1301,7 +1307,7 @@ function otworzGre(p) {
     const b = el('button', { type: 'button', 'data-start': 'plotno', hidden: SZEROKI_OKNA.matches, title: 'Schowaj okna światów i zobacz płótno; światy zostają wczytane, wracają guzikiem „okna” u góry', tekst: 'płótno', klik: plotnoPodOknami });
     pasek.insertBefore(b, pasek.querySelector('[data-start="pelny"]') || pasek.querySelector('.nowa-karta') || pasek.querySelector('[data-akcja]'));
   }
-  if (s) przygotujSuwaki(s, mowiacy, p.tytul);
+  if (s) przygotujSuwaki(s, kodowy ? kodowy.gosc : mowiacy, p.tytul);
   requestAnimationFrame(oznaczWierzch);
   wybierz(null);
   drzwi.przy(p.id);
