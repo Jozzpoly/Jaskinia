@@ -22,6 +22,7 @@ import { przyjmijSygnaly, dopiszZdarzenie, punktyWykresu, opisSygnalu, opisZdarz
 import { etykietaPokretla, pokazWartosc, grupuj, skadWartosci, ruchWartosci, wartoscZPola,
   ZMIENIALNE, CZYTANYCH_NAJWYZEJ, RZECZ_ID, ZESTAWY } from './suwaki.mjs';
 import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
+import { kluczOtwartych, zapisOtwartych, odczytOtwartych, podzielDoPrzywrocenia, scalZZostawionymi } from './otwarte.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (znacznik, cechy = {}, ...dzieci) => {
@@ -180,6 +181,7 @@ function poZmianie() {
   rysujCofanie(); rysujUklady();
   odswiezUstawienia();
   powiedzSwiatom();
+  przywrocOtwarte();
 }
 function przelicz() {
   if (!swiat) return;
@@ -804,6 +806,67 @@ new MutationObserver(() => {
 // Zamknięcie gubi stan światów, więc pierwszy klik tylko pyta, drugi zamyka.
 const wszystkieOkna = () => [...$('okna-startu').children].filter((o) => o.classList.contains('okno'));
 const widoczneOkna = () => wszystkieOkna().filter((o) => !o.hidden);
+// --- okna wracają po zamknięciu karty (5 XII 2026; rachunek w ./otwarte.mjs) -------------------------------------------
+// Pierwsza scena tygodnia (STAN.md, § 4): „otwiera świat w oknie, zamyka kartę, wraca i świat jest tam, gdzie go
+// zostawił”. Położenie okna pamięta warstwa; tu Start pamięta, które okna były otwarte, w jakiej kolejności i czy leżały
+// schowane pod „płótno”, osobno dla każdego uczestnika. Lista wraca raz, gdy przyjdą projekty tego, kto czyta (pod jego
+// adresem: po wejściu hasłem), a do tego czasu Start jej nie nadpisuje pustym stołem. Gry zaczynają od nowa: stan świata
+// (siedlisko) to osobny krok (#129).
+// Okno należy do tego, kto je otworzył albo komu wróciło (data-czyje), i tylko na jego listę idzie: po „wyjdź” na jawnym
+// Miejscu okna właściciela zostają na ekranie, ale nie trafiają na listę zwiedzającego (O3 Neona pod #131).
+let otwarteDla, zapisOtwartychCzeka = 0, zostawione = [];
+const ktoCzytaStart = () => { const c = drzwi.opis && drzwi.opis.czytasz_jako; return c && typeof c.imie === 'string' && c.imie ? c.imie : null; };
+const czyje = (kto) => (typeof kto === 'string' && kto ? kto : '-');
+const poZ = (a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0);
+function zapiszOtwarteTeraz() {
+  clearTimeout(zapisOtwartychCzeka); zapisOtwartychCzeka = 0;
+  if (otwarteDla === undefined) return;
+  const moje = czyje(otwarteDla);
+  const okna = wszystkieOkna().filter((o) => o.dataset.czyje === moje).sort(poZ).map((o) => ({ klucz: o.dataset.klucz, schowane: o.hidden }));
+  try { localStorage.setItem(kluczOtwartych(otwarteDla), JSON.stringify(zapisOtwartych(scalZZostawionymi(okna, zostawione)))); } catch { /* bez pamięci przeglądarki okna nie wrócą, i tyle */ }
+}
+function zapamietajOtwarte() {
+  if (otwarteDla === undefined) return;
+  clearTimeout(zapisOtwartychCzeka);
+  zapisOtwartychCzeka = setTimeout(zapiszOtwarteTeraz, 300);
+}
+// Karta się zamyka albo idzie w tło: zapis od razu, bez czekania 300 ms. Inaczej okno zamknięte tuż przed przeładowaniem
+// wracało (O4 Neona pod #131).
+addEventListener('pagehide', () => { if (zapisOtwartychCzeka) zapiszOtwarteTeraz(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && zapisOtwartychCzeka) zapiszOtwarteTeraz(); });
+// Otwarcie, zamknięcie, schowanie, pokazanie i wierzch (z-index) to zmiany samych sekcji okien albo ich listy; zmiany
+// głębiej (mowa świata w pasku i pod oknem, guziki paska) nie zmieniają listy, więc ich nie zapisujemy.
+new MutationObserver((zmiany) => {
+  if (zmiany.some((z) => z.type === 'childList' || (z.target.parentElement === $('okna-startu') && z.target.classList.contains('okno')))) zapamietajOtwarte();
+}).observe($('okna-startu'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
+function przywrocOtwarte() {
+  const kto = ktoCzytaStart();
+  if (otwarteDla === kto || !swiat || !swiat.projekty.length) return;
+  // ktoś wszedł albo wyszedł: najpierw lista tego, kto był (jego okna, bez czekania), potem lista nowego
+  if (otwarteDla !== undefined) zapiszOtwarteTeraz();
+  otwarteDla = kto;
+  let lista = [];
+  try { lista = odczytOtwartych(localStorage.getItem(kluczOtwartych(kto))); } catch { lista = []; }
+  // okno z jego listy, które już stoi na ekranie, jest teraz jego (nie otwiera się drugi raz)
+  const naEkranie = new Map(wszystkieOkna().map((o) => [o.dataset.klucz, o]));
+  for (const o of lista) { const s = naEkranie.get(o.klucz); if (s) s.dataset.czyje = czyje(kto); }
+  const { otworz: wracaja, zostaw } = podzielDoPrzywrocenia(lista, swiat.projekty, new Set(naEkranie.keys()), SZEROKI_OKNA.matches ? undefined : 1);
+  zostawione = zostaw;
+  for (const { p, schowane } of wracaja) {
+    otworzGre(p);
+    const s = wszystkieOkna().find((o) => o.dataset.klucz === 'gra:' + p.id);
+    if (s && schowane) stol.schowaj(s);
+  }
+  if (wracaja.length) {
+    rysujGuzikiOkien(); requestAnimationFrame(oznaczWierzch);
+    const ile = lp(wracaja.length, 'świat', 'światy', 'światów'), gry = wracaja.length === 1 ? 'gra zaczyna' : 'gry zaczynają';
+    const schowanych = wracaja.filter((x) => x.schowane).length;
+    // schowane pod „płótno” wracają schowane, więc zdanie mówi, gdzie ich szukać (miara Neona pod #131, O2)
+    komunikat(schowanych === wracaja.length
+      ? `Wróciły okna z poprzedniej wizyty: ${ile}, schowane jak przedtem; pokaże je guzik „okna (${schowanych})”, a ${gry} od nowa.`
+      : `Wróciły okna z poprzedniej wizyty: ${ile}, na tych samych miejscach${schowanych ? ` (schowane czekają pod guzikiem „okna (${schowanych})”)` : ''}; ${gry} od nowa.`);
+  }
+}
 let zamykanieCzeka = null;
 let przywroc = null; // { klucze, bylo, zegar }: światy zamknięte jednym kliknięciem, do przywrócenia przez 10 s
 function rysujGuzikiOkien() {
@@ -1221,6 +1284,7 @@ function otworzGre(p) {
   // Start nie ma doku, więc okno nie ma „zwiń” (atak Neona na 105, A4: zwinięte znikało z żywym światem w środku);
   // karta wybranego projektu zamyka się, żeby nie leżała nad otwartym światem (A1)
   const s = stol.otworz({ klucz: 'gra:' + p.id, tytul: p.tytul, adres, piaskownica: kodowy ? PIASKOWNICE.kod : swoj ? PIASKOWNICE.swoj : PIASKOWNICE.obcy, zwin: false, ...(kodowy ? { nowaKarta: false } : {}) });
+  if (s) s.dataset.czyje = czyje(ktoCzytaStart()); // okno idzie na listę tego, kto je otworzył (powrót po zamknięciu karty)
   if (s) sluchajSwiata(s);
   // pas życia okna, ten sam co na kafelku (rysujProjekt): ułamek, a barwy liczy start.css z motywu
   const z = zywosc(p.zycie, Date.now());
