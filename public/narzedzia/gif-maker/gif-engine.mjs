@@ -2,6 +2,7 @@ import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc/index.js';
 
 export const GIF_TRANSPARENT_INDEX = 255;
 const SAMPLE_EDGE = 64;
+const MAX_PALETTE_SAMPLES = 64;
 const MAX_OUTPUT_PIXELS = 16_777_216;
 
 export function frameDelayCentiseconds(index, fps) {
@@ -252,9 +253,17 @@ export async function encodeGif(files, settings = {}, hooks = {}) {
   const sampleContext = sampleCanvas.getContext('2d', { willReadFrequently: true });
   const samples = [];
   const visible = new Uint8Array(SAMPLE_EDGE * SAMPLE_EDGE * 4);
+  const sampleCount = Math.min(files.length, MAX_PALETTE_SAMPLES);
+  const sampleIndices = new Set(
+    Array.from({ length: sampleCount }, (_, index) =>
+      sampleCount === 1 ? 0 : Math.round(index * (files.length - 1) / (sampleCount - 1)),
+    ),
+  );
 
-  report(progress, 'palette', 0, files.length, 'Zbieram próbki kolorów…');
+  report(progress, 'palette', 0, sampleCount, 'Zbieram próbki kolorów…');
+  let sampled = 0;
   for (let i = 0; i < files.length; i++) {
+    if (!sampleIndices.has(i)) continue;
     checkCancelled(isCancelled);
     const bitmap = await createImageBitmap(files[i]);
     try {
@@ -272,7 +281,8 @@ export async function encodeGif(files, settings = {}, hooks = {}) {
     } finally {
       bitmap.close?.();
     }
-    report(progress, 'palette', i + 1, files.length, 'Próbki kolorów: ' + (i + 1) + '/' + files.length);
+    sampled++;
+    report(progress, 'palette', sampled, sampleCount, 'Próbki kolorów: ' + sampled + '/' + sampleCount);
   }
   checkCancelled(isCancelled);
 
