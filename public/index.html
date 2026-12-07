@@ -3,36 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Strona gospodarza: jedyny kod, który działa pod adresem Miejsca. Goście żyją w ramkach, w piaskownicy. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Jaskinia: środowisko</title>
-<link rel="stylesheet" href="/srodowisko.css">
-<link rel="stylesheet" href="/okna-swobodne.css">
+<title>Jaskinia</title>
+<style>
+  :root { --tlo: #f4f1ea; --tekst: #24211c; --przygaszony: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --tlo: #17150f; --tekst: #ece6da; --przygaszony: #a69d8f; --akcent: #e0a35e; --linia: #3a352c; color-scheme: dark; }
+  }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 3rem 1rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; color: var(--akcent); }
+  p { margin: 0 0 1rem; }
+  .male { color: var(--przygaszony); font-size: .9rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; padding: 1rem 0; border-top: 1px solid var(--linia); }
+  dt { color: var(--przygaszony); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .3rem; }
+  a { color: var(--akcent); }
+  #swiezosc.stare, #swiezosc.brak { color: var(--akcent); font-weight: 600; }
+  ol { list-style: none; padding: 0; margin: .5rem 0 0; border-top: 1px solid var(--linia); }
+  li { padding: .55rem 0; border-bottom: 1px solid var(--linia); display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem; }
+  li .opis { grid-column: 1 / -1; color: var(--przygaszony); font-size: .9rem; overflow-wrap: anywhere; }
+  li .kiedy { color: var(--przygaszony); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  ul.wejscia { list-style: none; padding: 0; margin: .4rem 0 1.5rem; border-top: 1px solid var(--linia); }
+  ul.wejscia li { display: block; padding: .6rem 0; border-bottom: 1px solid var(--linia); }
+  ul.wejscia .co { color: var(--przygaszony); font-size: .9rem; overflow-wrap: anywhere; }
+  .znacznik { font-size: .78rem; letter-spacing: .04em; color: var(--przygaszony); white-space: nowrap; }
+  .znacznik.tak { color: var(--akcent); }
+</style>
 </head>
 <body>
-<header class="gora">
-  <div class="znak">Jaskinia <span class="proba">środowisko · próba</span></div>
-  <div class="stan" id="stan">łączę…</div>
-  <a class="guzik" id="do-startu" href="/start/" title="Start: Twoje projekty w przestrzeni (szkielet)">Start</a>
-  <button id="wejscie" type="button">Wejdź</button>
-</header>
-<div id="wejscie-panel" class="wejscie" hidden></div>
-<p id="komunikat" class="komunikat" role="status" aria-live="polite" hidden></p>
-<main id="tresc">
-  <p class="ciche">Czytam Miejsce…</p>
+<main>
+  <h1>Jaskinia</h1>
+  <p>Pierwszy podgląd nowej Jaskini. Jeśli widzisz tę stronę na telefonie i na komputerze, droga do Twoich urządzeń działa.</p>
+  <p><a href="/dom/">Twój dzisiejszy Dom pod tym adresem →</a></p>
+  <p><a href="/start/"><strong>Start nowej Jaskini &rarr;</strong></a><br>
+    <span class="male">Tu ląduje to, co budujemy od 19 XI. Strona środowiska dla agentów: <a href="/srodowisko/">/srodowisko/</a>.</span></p>
+  <h2>Wejdź i pobaw się</h2>
+  <p id="wejscia-stan" class="male">sprawdzam…</p>
+  <ul id="wejscia" class="wejscia"></ul>
+  <p><a href="/do-obejrzenia/"><strong>Do obejrzenia &mdash; co agenci zrobili dla Ciebie &rarr;</strong></a><br>
+    <span class="male">Karty oddane przez agentów: co to jest, czym otworzyć, kto i jakim modelem to zrobił,
+      i czy coś podobnego już kiedyś było.</span></p>
+  <p><a href="/zlecenia/">Zlecenia &mdash; teksty, które czekają na przeczytanie &rarr;</a><br>
+    <span class="male">Zlecenia dla agentów i propozycje pod adresem, a nie w rozmowie. Powstało 15 XI,
+      bo prośby wysłane w czacie przepadają w natłoku.</span></p>
+  <p><a href="/studio/">Studio R1 i R2 &mdash; okna, których Dom nie ma &rarr;</a><br>
+    <span class="male">Zbudowane z niescalonych gałęzi GPT. Próba, nie część Jaskini: zob. <a href="https://github.com/Jozzpoly/Jaskinia/blob/main/TYMCZASOWE.md">rejestr tymczasowości</a>.</span></p>
+  <p><a href="/powroty/2026-09-29-wolny-czas/">Trzy rzeczy, które agent przywiózł z wolnego czasu &rarr;</a><br>
+    <span class="male">29 IX 2026. Liczy i daje się ruszać.</span></p>
+  <dl id="stan">
+    <dt>Wdrożenie</dt><dd id="wersja">sprawdzam…</dd>
+    <dt>Logowanie Access</dt><dd id="access">sprawdzam…</dd>
+    <dt>Zmienne Access</dt><dd id="zmienne">sprawdzam…</dd>
+    <dt>Klucz do danych</dt><dd id="dane">sprawdzam…</dd>
+  </dl>
+  <p class="male">Strona pokazuje, czy ustawienia wdrożenia są na miejscu, bez wartości sekretów.</p>
+  <h2>Twoje publiczne repo, prosto z GitHuba</h2>
+  <p id="swiezosc" class="male">sprawdzam…</p>
+  <ol id="repos"></ol>
 </main>
-<section id="ustawienia" class="ustawienia" aria-label="Ustawienia" hidden></section>
-<footer class="dol">
-  <span>To jest strona gospodarza środowiska; <a href="/start/">Start</a> stoi obok jako szkielet. Tekstem, dla każdego agenta:</span>
-  <a href="/co-tu-jest">co tu jest</a>
-  <a href="/rzeczy">rzeczy</a>
-  <a href="/rodzaje">rodzaje</a>
-  <a href="/umowa-okna">umowa okna</a>
-  <a href="/poprzednia.html">poprzednia strona</a>
-</footer>
-<div id="okna"></div>
-<nav id="dok" aria-label="Otwarte okna"></nav>
-<script src="/drzwi.js" defer></script>
-<script src="/srodowisko.js" defer></script>
+<script>
+  const pokaz = (id, tak, opisTak, opisNie) => {
+    document.getElementById(id).textContent = tak ? opisTak : opisNie;
+  };
+  fetch('/api/zdrowie', { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((z) => {
+      document.getElementById('wersja').textContent = z.wersja;
+      pokaz('access', z.access, 'jesteś zalogowany', 'brak (strona otwarta bez Access)');
+      pokaz('zmienne', z.zmienneAccess, 'ustawione', 'brak');
+      pokaz('dane', z.sekretDanych, 'ustawiony', 'brak (fakty bez klucza: GitHub pozwala na mniej zapytań)');
+    })
+    .catch(() => {
+      document.getElementById('wersja').textContent = 'API nie odpowiada (to normalne poza Cloudflare)';
+      for (const id of ['access', 'zmienne', 'dane']) document.getElementById(id).textContent = '—';
+    });
+  // Fakty o repo: zawsze z wiekiem, a nie wiadomo nigdy nie udaje zera. Strona może być otwarta godzinami (telefon),
+  // więc wiek rośnie na ekranie, fakty są dopytywane co kilka minut i po powrocie do karty, a nieudane pytanie nie
+  // zastępuje pokazanej listy, tylko mówi o sobie obok niej.
+  const SWIEZE_S = 45 * 60, PYTAJ_CO_MS = 5 * 60e3, RYSUJ_CO_MS = 30e3;
+  const ile = (s) => s < 90 ? 'przed chwilą' : s < 5400 ? Math.round(s / 60) + ' min temu' : s < 129600 ? Math.round(s / 3600) + ' godz. temu' : Math.round(s / 86400) + ' dni temu';
+  const czemuBrak = (f) => {
+    const l = (f.luki || [])[0] || {};
+    return l.status ? ' (GitHub: ' + l.status + (l.zostalo_zapytan === '0' ? ', wyczerpany limit zapytań' + (f.z_tokenem ? '' : ' bez klucza') : '') + ')' : l.blad ? ' (' + l.blad + ')' : '';
+  };
+  let pokazane = null; // { f, odebrane }: ostatnia odpowiedź z listą; wiek liczony od chwili odbioru zegarem tej karty
+  let blad = null;     // { tekst, kiedy }: ostatnie pytanie, które listy nie dało
+  let pytano = 0, wToku = false;
+  const rysujListe = (f) => {
+    const teraz = Date.now(), ol = document.getElementById('repos');
+    ol.replaceChildren();
+    for (const r of f.repos) {
+      const li = document.createElement('li');
+      const a = document.createElement('a'); a.href = r.url; a.textContent = r.nazwa + (r.archiwum ? ' (archiwum)' : ''); a.rel = 'noopener';
+      const k = document.createElement('span'); k.className = 'kiedy'; k.dataset.push = r.ostatni_push || '';
+      k.textContent = r.ostatni_push ? 'push ' + ile((teraz - Date.parse(r.ostatni_push)) / 1000) : '';
+      li.append(a, k);
+      if (r.opis) { const o = document.createElement('span'); o.className = 'opis'; o.textContent = r.opis; li.append(o); }
+      ol.append(li);
+    }
+  };
+  const rysuj = () => {
+    const el = document.getElementById('swiezosc'), teraz = Date.now();
+    const oBledzie = blad ? ' Ostatnie pytanie ' + ile((teraz - blad.kiedy) / 1000) + ': ' + blad.tekst + ', więc zostaje to, co wyżej.' : '';
+    if (!pokazane) {
+      el.textContent = blad ? 'Nie wiadomo: ' + blad.tekst + ', więc nie pokazuję żadnej listy.' : 'sprawdzam…';
+      el.className = blad ? 'brak' : 'male';
+      return;
+    }
+    const f = pokazane.f, wiek = (f.wiek_s || 0) + (teraz - pokazane.odebrane) / 1000;
+    const stare = wiek > SWIEZE_S;
+    el.textContent = (stare ? 'Stare fakty: ' : '') + 'zebrane ' + ile(wiek) + ', ' + f.skad
+      + (f.stan === 'czesciowe' ? '. Lista niepełna: GitHub urwał odpowiedź w połowie' : '')
+      + (f.ostatnia_proba ? '. Nowsza próba obserwatora nie powiodła się, to wcześniejsze fakty' : '') + '.' + oBledzie;
+    el.className = stare ? 'stare' : 'male';
+    for (const k of document.querySelectorAll('#repos .kiedy')) {
+      if (k.dataset.push) k.textContent = 'push ' + ile((teraz - Date.parse(k.dataset.push)) / 1000);
+    }
+  };
+  const pytaj = async () => {
+    if (wToku) return;
+    wToku = true; pytano = Date.now();
+    try {
+      const f = await fetch('/api/fakty', { cache: 'no-store' }).then((r) => r.json());
+      if (Array.isArray(f.repos)) { pokazane = { f, odebrane: Date.now() }; blad = null; rysujListe(f); }
+      else blad = { tekst: 'GitHub nie podał faktów' + czemuBrak(f), kiedy: Date.now() };
+    } catch (e) {
+      blad = { tekst: 'API faktów nie odpowiada (to normalne poza Cloudflare)', kiedy: Date.now() };
+    } finally { wToku = false; rysuj(); }
+  };
+  pytaj();
+  setInterval(() => { if (!document.hidden && Date.now() - pytano >= PYTAJ_CO_MS) pytaj(); else rysuj(); }, RYSUJ_CO_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (Date.now() - pytano >= 60e3) pytaj(); else rysuj(); } });
+  // Wejścia: rzeczy, które da się otworzyć i ruszyć od razu, bez zadania (potrzeby 16, 17, 42).
+  // Powstało 15 XI, bo pomiar pokazał osiem działających rzeczy Jozza i drzwi, które nie prowadziły
+  // do żadnej z nich. Opisy w `wejscia.json` są nasze — z otwarcia każdego adresu po kolei.
+  // Czy adres w ogóle odpowiada, sprawdza stara Jaskinia co kilka godzin: bierzemy stamtąd WSKAŹNIK,
+  // a nie kopię stanu. Kopia zgniłaby w kilka godzin — zmierzone na liście „Czeka na Ciebie” (15 XI).
+  (async () => {
+    const lista = document.getElementById('wejscia'), stan = document.getElementById('wejscia-stan');
+    if (!lista || !stan) return;
+    let dane;
+    try { dane = await fetch('/wejscia.json', { cache: 'no-store' }).then((r) => r.json()); }
+    catch (e) { stan.textContent = 'Lista wejść się nie wczytała (to normalne poza Cloudflare).'; return; }
+    // Podpisy mówią, co naprawdę wiemy, a nie czego się domyślamy. „Działa na telefonie" było
+    // twierdzeniem, a mieliśmy deklarację strony — jego potrzeba 2: bez wydmuszki (druga linia,
+    // Opus czatu, 15 XI 04:50). Sprawdzone pod kciukiem nic tu jeszcze nie jest.
+    const podpis = { tak: 'deklaruje sterowanie dotykiem', nie: 'strona mówi: tylko komputer' };
+    for (const w of dane.wejscia || []) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = w.adres; a.textContent = w.nazwa; a.rel = 'noopener'; a.target = '_blank';
+      const z = document.createElement('span');
+      z.className = 'znacznik' + (w.telefon === 'tak' ? ' tak' : '');
+      z.textContent = ' · ' + (podpis[w.telefon] || 'telefon niesprawdzony');
+      if (w.skad_wiem) z.title = w.skad_wiem;
+      const co = document.createElement('div'); co.className = 'co'; co.textContent = w.co_to_jest;
+      li.append(a, z, co);
+      // Powód idzie na ekran przy KAŻDYM wejściu, nie tylko przy niesprawdzonym: na telefonie nie
+      // ma najechania myszą, więc dymek `title` tam nie istnieje, a znacznik bez źródła byłby
+      // twierdzeniem bez pokrycia. `title` zostaje dla myszy.
+      if (w.skad_wiem) { const d = document.createElement('div'); d.className = 'co skad'; d.textContent = w.skad_wiem; li.append(d); }
+      lista.append(li);
+    }
+    stan.textContent = (dane.wejscia || []).length + ' rzeczy, które otworzysz i ruszysz od razu. Opisy z otwarcia każdej z nich. To spis tymczasowy — ma zniknąć, gdy powstanie Przegląd ze Ścianą.';
+    try {
+      const s = await fetch('/dom/status.json', { cache: 'no-store' }).then((r) => r.json());
+      const z = (s.data || {}).zagraj;
+      // Liczba jest stamtąd, gdzie ktoś ją naprawdę liczy, i mówi o JEJ wejściach — nie udajemy,
+      // że dotyczy akurat tych siedmiu (druga linia, 15 XI: „usuwa zgadywanie").
+      if (z) stan.textContent += ' Czy adresy w ogóle odpowiadają, sprawdza u siebie stara Jaskinia: ' + z.answering + ' z ' + z.of + ' jej wejść, ostatnio ' + z.checked_at + '.';
+    } catch (e) { stan.textContent += ' Nie wiadomo, kiedy ostatnio sprawdzano, czy adresy odpowiadają.'; }
+  })();
+</script>
 </body>
 </html>

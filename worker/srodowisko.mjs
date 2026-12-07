@@ -61,7 +61,7 @@ export const UWAGI = ['cisza', 'skrot', 'znak', 'budzi'];
 export const WIDZI = ['wlasciciel', 'uczestnicy', 'wszyscy'];
 export const UKLADA = ['reka', 'regula', 'agent'];
 export const USTAWIENIA = { ile_wolno: STOPNIE, uwaga: UWAGI, widzi: WIDZI, uklada: UKLADA };
-export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'uczestnicy', uklada: 'reka' };
+export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszyscy', uklada: 'reka' };
 export const ROLE = ['wlasciciel', 'agent', 'automat'];
 // Rodzaje, których kształt i rzeczy trzymają całość w ryzach: zmienia je tylko właściciel.
 // Rodzaje, które środowisko rozumie samo: kształt ich następnego pokolenia też ustala tylko właściciel.
@@ -1869,7 +1869,10 @@ export class Srodowisko {
     if (!ch || nazwaRodzaju(ch.rodzaj) !== 'chwila' || ch.odlozone) return blad(404, `nie ma zapisanego układu ${c.chwila}`);
     const { akt, widok } = ch.cechy;
     if (!Number.isInteger(akt) || akt < 0 || akt > this.ostatniNr()) return blad(422, 'zapisany układ wskazuje akt, którego w tym Miejscu nie ma');
-    const polozenia = this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' });
+    const polozenia = [
+      ...this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' }),
+      ...this.wszystkie({ rodzaj: 'grupa', gdzie: { widok }, odlozone: 'razem' }),
+    ];
     // Okna płótna (okno/2) wracają razem z kartami, ale tylko okna tego, kto przywraca: cudze okno zmienia tylko jego
     // właściciel, a jedna rzecz bez skutku odrzuciłaby cały gest (_zapiszWiele). Powrót wołany z narzędzia w oknie nie
     // rusza okien wcale, bo okna otwiera i przesuwa ręka, nie inne okno (reguła osobistego okna w ocen()).

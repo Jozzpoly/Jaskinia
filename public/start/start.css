@@ -1,11 +1,11 @@
 /* Start: szkielet (17 XI 2026). Próba. Obsługa jest mała i ściśnięta, przestrzeń należy do rzeczy. */
 :root {
   --tlo: #f4f1ea; --plyta: #fbf9f4; --tekst: #24211c; --ciche: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4;
-  --zywe: #2f8a4a; --stare: #a39a8b; --znak: #b3441e;
+  --zywe: #2f8a4a; --stare: #a39a8b; --znak: #b3441e; --dawne: #bcd2e6;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --tlo: #15130e; --plyta: #1e1b14; --tekst: #ece6da; --ciche: #a69d8f; --akcent: #e0a35e; --linia: #37322a; --zywe: #58c47a; --stare: #5d564b; --znak: #f08a5d; color-scheme: dark; }
+  :root { --tlo: #15130e; --plyta: #1e1b14; --tekst: #ece6da; --ciche: #a69d8f; --akcent: #e0a35e; --linia: #37322a; --zywe: #58c47a; --stare: #5d564b; --znak: #f08a5d; --dawne: #24507a; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -63,6 +63,12 @@ button[hidden], .guzik[hidden] { display: none; }
 .komunikat { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: 1rem; max-width: min(34rem, calc(100vw - 1.4rem)); margin: 0; padding: .55rem .9rem; border-radius: .5rem; background: var(--zywe); color: var(--tlo); font-weight: 600; font-size: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); cursor: pointer; }
 .komunikat.zly { background: var(--znak); }
 .komunikat[hidden] { display: none; }
+/* Miejsce zamknięte dla zwiedzającego (pod jego adresem bez hasła): spokojna karta na środku płótna zamiast czerwonego zdania */
+.zamkniete { position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(26rem, calc(100vw - 2rem)); padding: 1.2rem 1.3rem 1.1rem; background: var(--plyta); color: var(--tekst); border: 1px solid var(--linia); border-left: 4px solid var(--akcent); border-radius: .6rem; box-shadow: 0 14px 50px rgba(0, 0, 0, .25); display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.zamkniete[hidden] { display: none; }
+.zamkniete h2 { margin: 0; font-size: 1.15rem; color: var(--akcent); text-wrap: balance; }
+.zamkniete p { margin: 0; line-height: 1.45; }
+.zamkniete .ciche { color: var(--ciche); font-size: .92em; }
 
 /* Okna światów: warstwa z public/okna-swiatow.mjs (okna-swobodne.css) w kontenerze od paska w dół. Kontener przepuszcza
    wskaźnik do płótna; okna łapią go same. Wygląd okien jest na razie podstawowy, do przejęcia przez twarz. */
@@ -142,6 +148,7 @@ button[hidden], .guzik[hidden] { display: none; }
 /* Legenda życia w lewym dolnym rogu (start.mjs, rysujLegende): cicha, nie łapie wskaźnika (płótno pod nią dalej się
    przesuwa), a widok przy „cały widok” kładzie się nad nią. Każdy stopień to mały kafelek: płyta i pas życia. */
 .legenda { position: fixed; z-index: 5; left: .6rem; bottom: calc(.45rem + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: .3rem .65rem; flex-wrap: wrap; max-width: calc(100vw - 1.2rem); padding: .22rem .55rem; border-radius: .45rem; background: color-mix(in srgb, var(--tlo) 90%, transparent); color: color-mix(in srgb, var(--tekst) 78%, transparent); font-size: 12.5px; line-height: 1.3; pointer-events: none; user-select: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--linia) 70%, transparent); }
+.legenda[hidden] { display: none; }
 .legenda-tytul { font-weight: 600; }
 @media (max-width: 40rem) { .legenda { font-size: 11px; gap: .2rem .45rem; padding: .2rem .45rem; } .legenda-stopien { gap: .2rem; } .legenda-stopien i { width: 1rem; height: .7rem; } }
 .legenda-stopien { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
@@ -165,3 +172,23 @@ button[hidden], .guzik[hidden] { display: none; }
 
 /* Wyjście do wyglądu domyślnego: stałe barwy, celowo nie z motywu. Ma być widać także przy nieczytelnym motywie. */
 .wyjscie { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem; height: 1.9rem; border-radius: 999px; background: #24211c; color: #f4f1ea; border: 2px solid #f4f1ea; outline: 1px solid #24211c; text-decoration: none; font: 600 15px system-ui, sans-serif; }
+
+/* Suwaki świata na Starcie (krok 1, 2 XII 2026): panel nad prawą częścią świata, w jego oknie; guzik w pasku okna */
+#okna-startu > .okno > .tresc { position: relative; }
+#okna-startu .suwaki-start { position: absolute; top: 0; right: 0; bottom: 0; width: min(21rem, 88%); overflow-y: auto; overscroll-behavior: contain; background: var(--plyta); color: var(--tekst); border-left: 1px solid var(--linia); box-shadow: -8px 0 24px rgba(0, 0, 0, .18); padding: .55rem .7rem .8rem; font-size: 13px; z-index: 2; }
+#okna-startu .suwaki-start[hidden] { display: none; }
+#okna-startu .suwaki-start .bok { margin: 0 0 .5rem; color: var(--ciche); font-size: 12px; line-height: 1.4; }
+#okna-startu .suwaki-start details { margin: 0 0 .5rem; }
+#okna-startu .suwaki-start summary { font-weight: 600; cursor: pointer; }
+#okna-startu .suwaki-start summary .ile { color: var(--ciche); font-weight: 400; }
+#okna-startu .suwaki-start ul { list-style: none; margin: .35rem 0 0; padding: 0; display: grid; gap: .6rem; }
+#okna-startu .suwaki-start li { display: grid; gap: .15rem; }
+#okna-startu .suwaki-start .nazwa { font-weight: 600; }
+#okna-startu .suwaki-start .skad { color: var(--ciche); font-size: 11.5px; }
+#okna-startu .suwaki-start .skad.swoja { color: var(--akcent); }
+#okna-startu .suwaki-start .ust-para { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+#okna-startu .suwaki-start input[type="range"] { flex: 1; min-width: 0; accent-color: var(--akcent); }
+#okna-startu .suwaki-start input[type="number"], #okna-startu .suwaki-start select { width: 5.5em; font: inherit; color: var(--tekst); background: var(--tlo); border: 1px solid var(--linia); border-radius: .3rem; padding: .1rem .3rem; }
+#okna-startu .suwaki-start select { width: auto; }
+#okna-startu .suwaki-start li > button { justify-self: start; font-size: 12px; }
+#okna-startu [data-start="suwaki"].wcisniety { border-color: var(--akcent); color: var(--akcent); }

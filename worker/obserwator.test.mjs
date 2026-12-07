@@ -1522,7 +1522,8 @@ test('10g. obecność zapisuje się tylko dla ważnego wejścia przy włączonym
   const dawno = Date.now() - 25 * 60 * MINUTA;
   zObs.ostatniaObecnosc = dawno;
   zObs.rdzen.ustawMeta('miejsce:ostatnia_obecnosc', String(dawno));
-  const odp401 = await zObs.fetch(new Request('https://x.test/co-tu-jest', { headers: { 'x-sesja-pos': 'martwe-poswiadczenie' } }));
+  // od 6 XII 2026 martwa sesja CZYTA jak zwiedzający; odmowę dostaje dopiero ruch
+  const odp401 = await zObs.fetch(new Request('https://x.test/api/srodowisko/ruch', { method: 'POST', headers: { 'x-sesja-pos': 'martwe-poswiadczenie', 'x-kto': 'jozz', 'content-type': 'application/json' }, body: '{}' }));
   assert.equal(odp401.status, 401);
   assert.equal(zObs.ostatniaObecnosc, dawno, 'odrzucone 401 nie przedłuża czuwania budzika');
   assert.equal(Number(zObs.rdzen.meta('miejsce:ostatnia_obecnosc')), dawno);
@@ -1539,4 +1540,65 @@ test('10g. obecność zapisuje się tylko dla ważnego wejścia przy włączonym
   const odpGet = await bezBudzetu.fetch(new Request('https://x.test/co-tu-jest'));
   assert.equal(odpGet.status, 200);
   assert.equal(Number(bezBudzetu.rdzen.meta('miejsce:ostatnia_obecnosc')) || 0, zapisanePoZasiewie, 'po przekroczeniu budżetu GET nie pisze obecności do meta');
+});
+
+test('11. osiem cech żywej telemetrii na repo/1 i galaz/1 oraz szer/wys w miejsce/1 i grupa/1 w przywroc-uklad', async () => {
+  const { s } = await swiat();
+  const plik = {
+    estate: { generated: '2026-12-06T12:00:00Z', coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } },
+    families: [{ id: 'maszyny', name: 'Maszyny i pojazdy', question: 'Jak jedzie?' }],
+    repos: [{
+      name: 'JV-Web', short: 'JV Web', family: 'maszyny', private: false, empty: false,
+      default: 'main', head_sha: 'abcdef1234567', commits: 2024, active_days: 35, merges: 12,
+      prs: { total: 20, open: 2, draft: 1, merged: 15, closed: 3 },
+      ci: { any: { c: 'success', t: '2026-12-05T10:00:00Z', br: 'preview/owner-control' } },
+      days: { '2026-12-04': 8, '2026-12-05': 14 },
+      langs: [['JavaScript', 0.62], ['CSS', 0.38]],
+      stated: [{ title: 'PROJECT_STATE.md', date: '2026-11-25', status: 'aktywny prototyp' }],
+      findings: [{ rule: 'praca-poza-main', sev: 'mid', title: 'main stoi za preview', detail: '91 kom.' }],
+      branches: [
+        { n: 'main', sha: 'abcdef123456', ts: 1795000000, a: 0, b: 0, s: 'baza' },
+        { n: 'preview/owner-control', sha: '123456789abc', ts: 1796000000, a: 91, b: 4, s: 'front', pr: { n: 7, state: 'open', title: 'Podglad' } },
+      ],
+    }],
+  };
+  const g = github({
+    repos: [repoGH(77, 'JV-Web', { default_branch: 'main' })],
+    galezie: { 'JV-Web': [galGH('main', 'abcdef123456'), galGH('preview/owner-control', '123456789abc')] },
+  });
+  const baseFetch = g.fetchFn;
+  g.fetchFn = async (url, op) => (String(url).includes('library.json') ? odp(plik) : baseFetch(url, op));
+  const w = await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' });
+  assert.equal(w.ok, true);
+  const r = repo(s, 77);
+  assert.equal(r.cechy.domyslna_nazwa, 'main');
+  assert.equal(r.cechy.head_sha, 'abcdef1');
+  assert.deepEqual(r.cechy.pr_liczby, { razem: 20, otwarte: 2, szkice: 1, scalone: 15, zamkniete: 3 });
+  assert.deepEqual(r.cechy.ci, { stan: 'success', dzien: '2026-12-05T10:00:00Z', galaz: 'preview/owner-control' });
+  assert.deepEqual(r.cechy.aktywnosc, { dni: { '2026-12-04': 8, '2026-12-05': 14 }, aktywne_dni: 35, merge: 12 });
+  assert.deepEqual(r.cechy.jezyki, [['JavaScript', 0.62], ['CSS', 0.38]]);
+  assert.deepEqual(r.cechy.notatka_stanu, { tytul: 'PROJECT_STATE.md', data: '2026-11-25', status: 'aktywny prototyp' });
+  assert.equal(r.cechy.ustalenia.length, 1);
+  const gal = galezieRepo(s, r.id);
+  const gm = gal.find((x) => x.cechy.nazwa === 'main');
+  const gp = gal.find((x) => x.cechy.nazwa === 'preview/owner-control');
+  assert.equal(gm.cechy.domyslna, true);
+  assert.equal(gp.cechy.przed, 91);
+  assert.equal(gp.cechy.za, 4);
+  assert.deepEqual(gp.cechy.pr, { n: 7, stan: 'open', tytul: 'Podglad' });
+
+  // miejsce/1 z szer i wys + grupa/1 przywracane razem przez przywroc-uklad
+  const widok = s.spis({ rodzaj: 'widok/1', gdzie: { nazwa: 'Start' } })[0];
+  const m1 = await s.ruch('jozz', { op: 'test-m-szer-1', co: 'poloz', rodzaj: 'miejsce/1', cechy: { widok: widok.id, rzecz: r.id, x: 100, y: 200, skala: 1.5, szer: 360, wys: 190 } });
+  assert.equal(m1.ok, true, JSON.stringify(m1));
+  const gr1 = await s.ruch('jozz', { op: 'test-grupa-1', co: 'poloz', rodzaj: 'grupa/1', cechy: { widok: widok.id, znak: 'g-1', nazwa: 'Pojazdy', czlonkowie: [r.id] } });
+  assert.equal(gr1.ok, true, JSON.stringify(gr1));
+  const ch = await s.ruch('jozz', { op: 'test-chwila-1', co: 'poloz', rodzaj: 'chwila/1', cechy: { nazwa: 'Baza', widok: widok.id, akt: s.ostatniNr() } });
+  assert.equal(ch.ok, true);
+  await s.ruch('jozz', { op: 'test-m-szer-2', co: 'poloz', rzecz: m1.rzecz, wersja: s.rzecz(m1.rzecz).wersja, rodzaj: 'miejsce/1', cechy: { widok: widok.id, rzecz: r.id, x: 500, y: 600, skala: 1, szer: 200, wys: 120 } });
+  await s.ruch('jozz', { op: 'test-grupa-odloz', co: 'odloz', rzecz: gr1.rzecz, wersja: s.rzecz(gr1.rzecz).wersja, powod: 'rozgrupuj' });
+  const powrot = await s.ruch('jozz', { op: 'test-powrot-1', co: 'przywroc-uklad', chwila: ch.rzecz });
+  assert.equal(powrot.ok, true, JSON.stringify(powrot));
+  assert.equal(s.rzecz(m1.rzecz).cechy.szer, 360);
+  assert.ok(s.rzecz(gr1.rzecz) && !s.rzecz(gr1.rzecz).odlozone);
 });

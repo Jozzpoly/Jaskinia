@@ -12,18 +12,18 @@
 <body>
 <canvas id="plotno"></canvas>
 <!-- Legenda życia: co znaczy zieleń kafelków (stara Jaskinia miała ją pod mapą działek). Stopnie i barwy rysuje start.mjs. -->
-<div id="legenda" class="legenda" role="note" aria-label="Co znaczy kolor projektu: kiedy ostatnio żył"></div>
+<div id="legenda" class="legenda" hidden role="note" aria-label="Co znaczy kolor projektu: kiedy ostatnio żył"></div>
 <header class="pasek" id="pasek">
   <a class="znak" href="/?zostan" title="Strona gospodarza: lista rzeczy, propozycje, obszary, stan budowy">Jaskinia</a>
-  <span class="proba" title="To jest szkielet: pokazuje kierunek, a nie gotowy Start">Start · szkielet</span>
+  <span class="proba" title="Wersja robocza: pokazuje kierunek, nie jest jeszcze gotowa">Start · wersja robocza</span>
   <span class="stan" id="stan">łączę…</span>
   <span class="rozporka"></span>
-  <label class="suwak" title="Stan stały: rzeczy leżą tam, gdzie je położyłeś. Stan ciekły: wypełniają okno, ważniejsze większe. Suwak zatrzymuje się w dowolnym miejscu pomiędzy.">
+  <label class="suwak" title="Stały („po mojemu”): kafelki stoją tam, gdzie je przeciągnąłeś. Ciekły („mozaika”): wypełniają ekran, ważniejsze są większe. Suwak zatrzymuje się w dowolnym miejscu pomiędzy.">
     <span>stały</span>
     <input id="suwak" type="range" min="0" max="100" value="100" aria-label="Od stanu stałego do ciekłego">
     <span>ciekły</span>
   </label>
-  <button id="przelacz" type="button" title="Przełącz między stanem stałym a ciekłym; rzeczy płyną na nowe miejsca">nadmuchaj</button>
+  <button id="przelacz" type="button" title="Przełącz między „po mojemu” (stały) a „mozaika” (ciekły); kafelki płyną na nowe miejsca">mozaika</button>
   <button id="caly" type="button" title="Pokaż wszystko w oknie"><span class="dlugi">cały widok</span><span class="krotki">całość</span></button>
   <button id="cofnij" type="button" title="Cofnij ostatni gest ręki (Ctrl+Z)" aria-label="Cofnij ostatni gest" disabled>↶</button>
   <button id="ponow" type="button" title="Ponów cofnięty gest (Ctrl+Shift+Z)" aria-label="Ponów cofnięty gest" disabled>↷</button>
@@ -37,15 +37,16 @@
   <button id="wejscie" type="button">Wejdź</button>
 </header>
 <div id="wejscie-panel" class="panel" hidden></div>
+<div id="zamkniete" class="zamkniete" role="status" hidden></div>
 <div id="uklady" class="panel" hidden></div>
 <div id="pomoc" class="panel pomoc" hidden>
   <h2>Jak się tym posługiwać</h2>
   <ul>
     <li><b>Przesuwanie widoku:</b> przeciągnij puste miejsce (albo środkowym przyciskiem); na dotyku jednym palcem.</li>
     <li><b>Przybliżanie:</b> kółko w miejscu kursora; na dotyku dwa palce. Z bliska projekt pokazuje swoje gałęzie.</li>
-    <li><b>Stan stały:</b> przeciągnij projekt, żeby go położyć. Zapis idzie dopiero, gdy puścisz. Nic nie rusza się samo.</li>
-    <li><b>Stan ciekły:</b> upuść projekt na inny, żeby zamieniły się miejscami. Ciekły liczy się z położeń stałego.</li>
-    <li><b>Dotknięcie projektu:</b> karta z tym, czym jest, skąd się tu wziął, wejściem do grania i miejscem na słowo.</li>
+    <li><b>Stan stały („po mojemu”):</b> przeciągnij projekt tam, gdzie ma stać. Zapis idzie dopiero, gdy puścisz. Nic nie rusza się samo.</li>
+    <li><b>Stan ciekły („mozaika”):</b> kafelki wypełniają ekran, ważniejsze są większe. Upuść projekt na inny, żeby zamieniły się miejscami.</li>
+    <li><b>Dotknięcie projektu:</b> karta z tym, czym jest, czemu stoi w tym miejscu, wejściem do grania, guzikami „większy kafelek” i „mniejszy kafelek” oraz miejscem na Twoje słowo dla agentów.</li>
     <li><b>Dwuklik:</b> otwiera grę, jeśli projekt ma wejście.</li>
     <li><b>Kolor:</b> im bardziej zielony projekt i pas przy jego lewej krawędzi, tym niedawniej żył (ostatni push albo data życia z karty). Skala stoi w lewym dolnym rogu.</li>
     <li>Żeby układać, trzeba wejść (guzik Wejdź). Kto nie jest właścicielem, układa jako propozycję albo sam, zależnie od ustawienia obszaru.</li>

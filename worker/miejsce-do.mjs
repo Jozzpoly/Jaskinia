@@ -240,10 +240,11 @@ export class Miejsce {
     if (pos) {
       await this._zasiew();
       if (!this._poswiadczenieZyje(pos)) {
-        // Martwa sesja poza podglądem to odmowa, a nie cichy zwiedzający: do 19 XI ciastko odłożonego urządzenia czytało
-        // obszary widoczne dla wszystkich, choć żądanie bez niczego dostawało 401 (niezależny atak, uwaga U2). Drzwi
-        // zostają otwarte, bo właśnie tędy wraca się po nowe wejście, a przeglądarka dalej wysyła stare ciastko.
-        if (!this._podglad && !sciezka.startsWith(ADRES_DRZWI)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
+        // Martwa sesja czyta jak każdy bez klucza, czyli jako zwiedzający (6 XII 2026: czytanie bez klucza jest otwarte
+        // wszędzie, więc uwaga U2 z 19 XI, że martwe ciastko widziało więcej niż żądanie bez niczego, przestała dotyczyć
+        // czytania). Ruch z martwą sesją poza podglądem dalej dostaje odmowę wprost, żeby strona powiedziała "wejdź
+        // jeszcze raz", a nie "brak klucza". Drzwi zostają otwarte, bo tędy wraca się po nowe wejście.
+        if (!this._podglad && request.method !== 'GET' && !sciezka.startsWith(ADRES_DRZWI)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
         const h = new Headers(request.headers);
         h.set('x-kto', '');
         h.delete('x-sesja-pos');

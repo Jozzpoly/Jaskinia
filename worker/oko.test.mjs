@@ -91,7 +91,9 @@ test('OK4. okno jest osobiste: kładzie je i zmienia tylko ten, czyje jest, a st
   assert.equal(wraca(rz, g, 'agent-a'), true, 'okno agenta wraca u agenta');
   // w Miejscu bez obszarów zamkniętych przed agentami obie pary oczu widzą to samo: także wtedy okno czyta jako narzędzie
   assert.equal(s.czytelnikOkna('jozz', gosc.id), 'gosc-' + gosc.id);
-  assert.equal(s.czytelnikOkna(null, gosc.id), null, 'zwiedzający widzi mniej niż narzędzie, więc okno czyta jak on');
+  // od 6 XII 2026 obszar główny jest domyślnie jawny: w Miejscu bez obszarów tylko dla uczestników zwiedzający widzi
+  // tyle samo co narzędzie, więc także jego okno czyta jako narzędzie (słabsza para oczu wygrywa dopiero, gdy jest słabsza)
+  assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'zwiedzający nie widzi tu mniej niż narzędzie');
   assert.equal(wraca(rz, g, 'jozz'), false);
 });
 
@@ -135,18 +137,22 @@ test('OK5. narzędzie w oknie czyta słabszymi z dwóch par oczu: w oknie właś
   assert.deepEqual(nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a', gosc.id)), nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a')));
   for (const zly of ['z'.repeat(26), 'nie-id', jawny]) {
     const o = await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', zly);
-    assert.deepEqual([o.status, o.dane.razem], [200, 0], 'gość: ' + zly);
+    assert.deepEqual([o.status, nazwy(o), o.dane.razem], [200, ['Jawny projekt'], 1], 'gość: ' + zly + ' (czyta jak zwiedzający: jawne tak, tajne nie)');
   }
   // odłożone narzędzie też czyta jak zwiedzający
   const gz = s.rzecz(gosc.id);
   ok(await s.ruch('jozz', { op: 'ok5-odloz-goscia', co: 'odloz', rzecz: gz.id, wersja: gz.wersja }));
-  assert.equal((await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', gosc.id)).dane.razem, 0);
+  assert.deepEqual(nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', gosc.id)), ['Jawny projekt'], 'jawne tak, tajne nie');
   // samo środowisko: imię, pod którym liczy się widoczność okna
   assert.equal(s.czytelnikOkna('jozz', gosc.id), null);
   ok(await s.ruch('jozz', { op: 'ok5-przywroc-goscia', co: 'przywroc', rzecz: gz.id, wersja: s.rzecz(gz.id).wersja }));
   assert.equal(s.czytelnikOkna('jozz', gosc.id), 'gosc-' + gosc.id);
   assert.equal(s.czytelnikOkna('agent-a', gosc.id), 'gosc-' + gosc.id, 'remis: okno czyta jako narzędzie, nie jako otwierający');
-  assert.equal(s.czytelnikOkna(null, gosc.id), null);
+  // od 6 XII 2026 obszar główny jest domyślnie jawny: poza obszarem tylko dla właściciela zwiedzający widzi tu tyle, co narzędzie
+  assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'remis także dla zwiedzającego');
+  // a gdy powstaje obszar tylko dla uczestników, zwiedzający widzi mniej niż narzędzie i okno czyta jak on
+  ok(await s.ruch('jozz', { op: 'ok5-dla-swoich', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Dla swoich', widzi: 'uczestnicy', ile_wolno: 'proponowac' } }));
+  assert.equal(s.czytelnikOkna(null, gosc.id), null, 'słabsza para oczu wygrywa');
 });
 
 test('OK2. okno jest rzeczą i zasięgiem: jedno okno na uczestnika i narzędzie, a wartość z zasięgiem okna zmienia wygląd tylko w nim', async () => {
@@ -229,8 +235,7 @@ test('OK7. lista rodzajów przez drzwi idzie oczami czytającego: kształt z zam
   for (const [kto, naglowki, kim] of [['agent-a', {}, 'agent'], [null, {}, 'zwiedzający'], ['jozz', { 'x-gosc': gosc.id }, 'narzędzie w oknie właściciela'], ['agent-a', { 'x-gosc': gosc.id }, 'narzędzie w oknie agenta']]) {
     const tekst = await pytanie(kto, naglowki);
     for (const slad of ['tajnyrodzaj', 'opis-tajnego-rodzaju', 'cecha-tajna', k]) assert.equal(tekst.includes(slad), false, `${kim}: lista rodzajów niesie "${slad}"`);
-    // zwiedzający poza podglądem nie widzi obszaru głównego (widzi: uczestnicy), więc jego lista jest pusta, tak jak spis
-    if (kto) assert.match(tekst, /"dla":\s*"projekt\/1"/, `${kim}: jawne rodzaje dalej są na liście`);
-    else assert.deepEqual(JSON.parse(tekst).ksztalty, [], 'zwiedzający: lista rodzajów jest pusta jak jego spis');
+    // od 6 XII 2026 obszar główny jest domyślnie jawny, więc także zwiedzający widzi jawne rodzaje
+    assert.match(tekst, /"dla":\s*"projekt\/1"/, `${kim}: jawne rodzaje dalej są na liście`);
   }
 });
