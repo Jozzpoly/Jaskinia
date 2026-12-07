@@ -208,7 +208,8 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
         ? x.langs
           .filter((l) => Array.isArray(l) && typeof l[0] === 'string' && l[0].trim() && Number.isFinite(l[1]) && l[1] > 0 && l[1] <= 1e6)
           .slice(0, 4)
-          .map(([l, u]) => [l.trim().slice(0, 40), Math.min(100, Math.round(u * 1000) / 1000)])
+          // dwa miejsca po przecinku jak z GraphQL: trzecie robiło wersję przy prawie każdym wypchnięciu (uwaga Fable, 7 XII)
+          .map(([l, u]) => [l.trim().slice(0, 40), Math.min(100, Math.round(u * 100) / 100)])
         : [];
       const st0 = Array.isArray(x.stated) && x.stated[0] && typeof x.stated[0] === 'object' ? x.stated[0] : null;
       const notatkaStanu = st0 && (tekstLubNull(st0.title || st0.file, 100) || tekstLubNull(st0.status || st0.summary, 240)) ? {

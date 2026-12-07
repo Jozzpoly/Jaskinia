@@ -25,6 +25,16 @@ const sha7 = (w) => (typeof w === 'string' && /^[0-9a-f]{7,40}$/i.test(w) ? w.sl
 const czas = (w) => (typeof w === 'string' && w.length <= 40 && !Number.isNaN(Date.parse(w)) ? w : null);
 const liczba = (w) => (Number.isSafeInteger(w) && w >= 0 ? w : null);
 
+// Jak zły jest stan przebiegu (im wyżej, tym gorzej). Pominięty i neutralny liczą się tylko wtedy, gdy nie ma niczego innego.
+const WAGA_STANU = {
+  failure: 4, timed_out: 4, startup_failure: 4, action_required: 4,
+  cancelled: 3, stale: 3,
+  in_progress: 2, queued: 2, waiting: 2, pending: 2, requested: 2,
+  success: 1,
+  neutral: 0, skipped: 0,
+};
+export const wagaStanu = (stan) => (Object.prototype.hasOwnProperty.call(WAGA_STANU, stan) ? WAGA_STANU[stan] : 2);
+
 // Słowa stanu PR-a te same, których używa plik starej (szkic, otwarty, scalony, zamknięty).
 export function stanPr(state, isDraft) {
   if (state === 'OPEN') return isDraft ? 'szkic' : 'otwarty';
@@ -81,17 +91,28 @@ export function faktyRepo(r, { pewne = true } = {}) {
   // domyślnej gałęzi), razem z commitem, na którym był, więc twarz widzi, czy to głowa. Aplikacje bez przepływu (np. budowy
   // Cloudflare) pomijamy. Sama głowa nie wystarczała: 17 z 29 repozytoriów nie miało przebiegu na najnowszym commicie
   // (próba na prawdziwym GitHubie, 7 XII 2026) i traciło CI, które stara pokazywała.
+  // Na commicie: najnowszy przebieg KAŻDEGO przepływu z osobna, a stan to najgorszy z nich, z nazwą przepływu, który go dał.
+  // Sam najnowszy przebieg kłamał: zaplanowany przebieg innego przepływu na tym samym commicie albo przebieg pominięty
+  // przykrywał czerwone sprawdziany (druga linia Fable, G1, 7 XII 2026). Ponowienie tego samego przepływu na zielono daje zielone.
   const historia = commit && commit.history && Array.isArray(commit.history.nodes) ? commit.history.nodes : null;
   if (historia) {
     let ci = null;
     for (const n of historia) {
-      const zestawy = (n && n.checkSuites && Array.isArray(n.checkSuites.nodes) ? n.checkSuites.nodes : [])
-        .filter((z) => z && z.workflowRun && czas(z.updatedAt))
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-      const z = zestawy[0];
-      if (!z) continue;
-      const stan = z.status === 'COMPLETED' ? tekst(String(z.conclusion || '').toLowerCase(), 24) : tekst(String(z.status || '').toLowerCase(), 24);
-      if (stan) ci = { stan, dzien: z.updatedAt, ...(wyn.domyslna_nazwa ? { galaz: wyn.domyslna_nazwa } : {}), ...(sha7(n.oid) ? { commit: sha7(n.oid) } : {}) };
+      const najnowszy = new Map();
+      for (const z of (n && n.checkSuites && Array.isArray(n.checkSuites.nodes) ? n.checkSuites.nodes : [])) {
+        if (!z || !z.workflowRun || !czas(z.updatedAt)) continue;
+        const przeplyw = tekst(z.workflowRun.workflow && z.workflowRun.workflow.name, 120) || '(bez nazwy)';
+        const byl = najnowszy.get(przeplyw);
+        if (!byl || Date.parse(z.updatedAt) > Date.parse(byl.updatedAt)) najnowszy.set(przeplyw, z);
+      }
+      if (!najnowszy.size) continue;
+      let gorszy = null;
+      for (const [przeplyw, z] of najnowszy) {
+        const stan = z.status === 'COMPLETED' ? tekst(String(z.conclusion || '').toLowerCase(), 24) : tekst(String(z.status || '').toLowerCase(), 24);
+        if (!stan) continue;
+        if (!gorszy || wagaStanu(stan) > wagaStanu(gorszy.stan) || (wagaStanu(stan) === wagaStanu(gorszy.stan) && Date.parse(z.updatedAt) > Date.parse(gorszy.dzien))) gorszy = { stan, dzien: z.updatedAt, przeplyw };
+      }
+      if (gorszy) ci = { stan: gorszy.stan, dzien: gorszy.dzien, ...(wyn.domyslna_nazwa ? { galaz: wyn.domyslna_nazwa } : {}), ...(sha7(n.oid) ? { commit: sha7(n.oid) } : {}), przeplyw: gorszy.przeplyw };
       break;
     }
     if (ci) wyn.ci = ci;
@@ -108,7 +129,8 @@ export function faktyRepo(r, { pewne = true } = {}) {
     const lista = jez.edges
       .filter((e) => e && e.node && tekst(e.node.name, 40) && Number.isFinite(e.size) && e.size > 0)
       .slice(0, 4)
-      .map((e) => [tekst(e.node.name, 40), Math.round((e.size / jez.totalSize) * 1000) / 1000]);
+      // dwa miejsca po przecinku: trzecie zmieniało się przy prawie każdym wypchnięciu i robiło wersję (uwaga Fable, 7 XII)
+      .map((e) => [tekst(e.node.name, 40), Math.round((e.size / jez.totalSize) * 100) / 100]);
     if (lista.length) wyn.jezyki = lista;
     else if (pewne) wyn.jezyki = null;
   } else if (pewne && jez && jez.totalSize === 0) wyn.jezyki = null;

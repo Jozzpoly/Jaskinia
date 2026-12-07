@@ -39,8 +39,8 @@ test('G1. fakty repozytorium z prawdziwego kształtu odpowiedzi: głowa, PR-y, C
   assert.equal(f.head_sha, '12bacd9');
   assert.equal(f.domyslna_nazwa, 'main');
   assert.deepEqual(f.pr_liczby, { razem: 141, otwarte: 12, szkice: 1, scalone: 116, zamkniete: 13 });
-  assert.deepEqual(f.ci, { stan: 'success', dzien: '2026-12-07T18:33:31Z', galaz: 'main', commit: '12bacd9' });
-  assert.deepEqual(f.jezyki, [['HTML', 0.518], ['JavaScript', 0.464], ['CSS', 0.016], ['Python', 0.002]]);
+  assert.deepEqual(f.ci, { stan: 'success', dzien: '2026-12-07T18:33:31Z', galaz: 'main', commit: '12bacd9', przeplyw: 'ci' });
+  assert.deepEqual(f.jezyki, [['HTML', 0.52], ['JavaScript', 0.46], ['CSS', 0.02], ['Python', 0]]);
   // puste repozytorium w pełnej odpowiedzi: brak głowy, CI i języków to wiedza (null), a nie zera
   const puste = faktyRepo({ defaultBranchRef: null, otwarte: { totalCount: 0, nodes: [] }, scalone: { totalCount: 0 }, zamkniete: { totalCount: 0 }, languages: { totalSize: 0, edges: [] } });
   assert.equal(puste.head_sha, null);
@@ -57,7 +57,15 @@ test('G1. fakty repozytorium z prawdziwego kształtu odpowiedzi: głowa, PR-y, C
     { oid: 'd'.repeat(40), checkSuites: { nodes: [] } },
     { oid: 'e'.repeat(40), checkSuites: { nodes: [{ conclusion: 'FAILURE', status: 'COMPLETED', updatedAt: '2026-12-07T13:40:00Z', workflowRun: { workflow: { name: 'ci' } } }] } },
   ] } } } });
-  assert.deepEqual(wczesniej.ci, { stan: 'failure', dzien: '2026-12-07T13:40:00Z', galaz: 'main', commit: 'eeeeeee' });
+  assert.deepEqual(wczesniej.ci, { stan: 'failure', dzien: '2026-12-07T13:40:00Z', galaz: 'main', commit: 'eeeeeee', przeplyw: 'ci' });
+  // G1 Fable: najgorszy z najnowszych przebiegów każdego przepływu, a nie najnowszy w ogóle
+  const commitZ = (zestawy) => faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'f'.repeat(40), history: { nodes: [{ oid: 'f'.repeat(40), checkSuites: { nodes: zestawy } }] } } } }).ci;
+  const zs = (przeplyw, conclusion, updatedAt, status = 'COMPLETED') => ({ conclusion, status, updatedAt, workflowRun: { workflow: { name: przeplyw } } });
+  assert.equal(commitZ([zs('ci', 'FAILURE', '2026-12-06T20:54:16Z'), zs('dom pod adresem', 'SUCCESS', '2026-12-07T00:22:32Z'), zs('dom pod adresem', 'SUCCESS', '2026-12-07T04:59:10Z')]).stan, 'failure', 'zaplanowany przebieg innego przepływu nie przykrywa czerwonego ci');
+  assert.equal(commitZ([zs('ci', 'FAILURE', '2026-12-06T20:54:16Z'), zs('dom pod adresem', 'SKIPPED', '2026-12-07T00:22:32Z')]).przeplyw, 'ci', 'pominięty nie przykrywa niepowodzenia');
+  assert.equal(commitZ([zs('ci', 'FAILURE', '2026-12-06T20:54:16Z'), zs('ci', 'SUCCESS', '2026-12-06T21:10:00Z')]).stan, 'success', 'ponowienie tego samego przepływu na zielono daje zielone');
+  assert.equal(commitZ([zs('ci', null, '2026-12-07T00:00:00Z', 'IN_PROGRESS'), zs('dom', 'SUCCESS', '2026-12-07T00:01:00Z')]).stan, 'in_progress');
+  assert.equal(commitZ([zs('ci', 'SKIPPED', '2026-12-07T00:00:00Z')]).stan, 'skipped', 'sam pominięty, gdy nic innego nie ma');
   assert.equal(wczesniej.head_sha, 'ddddddd');
   assert.deepEqual(puste.pr_liczby, { razem: 0, otwarte: 0, szkice: 0, scalone: 0, zamkniete: 0 });
   // przepływ w toku: stan to status, nie wynik
