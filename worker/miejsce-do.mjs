@@ -16,7 +16,7 @@ import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
-import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili } from './czas.mjs';
+import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
 // Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
@@ -291,6 +291,17 @@ export class Miejsce {
     await this._zasiew();
     await this._pierwszyAlarm();
     await this._poznaj(request);
+    // Doganianie numerem aktu sprzed odtworzenia domu (maszyna czasu): sama różnica pokazałaby stan, którego nie ma, więc
+    // mówimy wprost, że całości nie ma w tej odpowiedzi (wszystko: false); strony i agenci czytają wtedy całość.
+    if (request.method === 'GET' && sciezka === '/api/srodowisko/spis') {
+      const po = new URL(request.url).searchParams.get('po');
+      if (po !== null && /^\d{1,15}$/.test(po)) {
+        this._odtworzenia ??= punkty(this.rdzen).filter((x) => x.rodzaj === 'odtworzenie');
+        const z = staryNumer(this._odtworzenia, Number(po));
+        if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_po: z.akt_po, akt_przed: z.akt_przed },
+          czemu: 'akty po ' + z.akt_po + ' do ' + z.akt_przed + ' należały do historii sprzed odtworzenia domu (' + z.kiedy + '); przeczytaj spis bez po' });
+      }
+    }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
       obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis(),
@@ -338,7 +349,25 @@ export class Miejsce {
       const c = await cialo();
       const s = sladOdtworzenia(c);
       if (s.blad) return odmowa({ ok: false, status: 400, blad: s.blad });
-      return odpowiedz({ ok: true, punkt: dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt() }, Date.parse(c.kiedy)) });
+      // akt_po: ostatni akt odtworzonej historii (akty nowej sesji mają chwilę późniejszą niż odtworzenie)
+      const kiedyMs = Date.parse(c.kiedy);
+      const aktPo = Number((this.rdzen.q(`SELECT MAX(nr) AS n FROM akty WHERE kiedy <= ?`, kiedyMs)[0] || {}).n) || 0;
+      const aktPrzed = Number.isSafeInteger(c.akt_przed) ? c.akt_przed : null;
+      // Numery aktów nie powtarzają się po odtworzeniu: następny akt dostaje numer wyższy niż wszystko sprzed odtworzenia.
+      // Bez tego numer N znaczyłby co innego w starej i w nowej historii (druga linia, 7 XII 2026).
+      let numeracja = false;
+      if (aktPrzed !== null) {
+        try {
+          this.rdzen.q(`INSERT INTO sqlite_sequence (name, seq) SELECT 'akty', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'akty')`, aktPrzed);
+          this.rdzen.q(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty' AND seq < ?`, aktPrzed, aktPrzed);
+          numeracja = true;
+        } catch { /* bez tego dogon i tak dostaje wszystko: false dla starych numerów */ }
+      }
+      let suma = false;
+      try { suma = this.budzet.podnies(c.budzet); } catch { /* suma to miara */ }
+      const punkt = dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt(), akt_po: aktPo, ...(aktPrzed !== null ? { akt_przed: aktPrzed } : {}) }, kiedyMs);
+      this._odtworzenia = null;
+      return odpowiedz({ ok: true, punkt, numeracja, suma_doby_podniesiona: suma });
     }
     const umie = !!st && typeof st.getCurrentBookmark === 'function' && typeof st.getBookmarkForTime === 'function' && typeof st.onNextSessionRestoreBookmark === 'function';
     if (request.method === 'GET' && reszta === '') {
@@ -359,6 +388,7 @@ export class Miejsce {
     }
     if (!umie) return odmowa({ ok: false, status: 501, blad: 'maszyna czasu działa tylko na Cloudflare: lokalnie nie ma dziennika zmian bazy' });
     if (request.method === 'POST' && reszta === 'punkt') {
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie czeka na restart obiektu: punkt zapisany teraz zniknąłby razem z resztą' });
       const c = (await cialo()) || {};
       let zakladka;
       try { zakladka = await st.getCurrentBookmark(); } catch (e) { return odmowa({ ok: false, status: 503, blad: 'platforma nie dała zakładki: ' + blad(e) }); }
@@ -367,19 +397,29 @@ export class Miejsce {
     }
     if (request.method === 'POST' && reszta === 'cofnij') {
       if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie już czeka na restart obiektu: za chwilę dom będzie w nowym stanie' });
-      const cel = celOdtworzenia(await cialo(), { teraz, listaPunktow: punkty(this.rdzen), obiekt: this._obiekt() });
-      if (cel.blad) return odmowa({ ok: false, status: 400, blad: cel.blad });
-      let zakladka = cel.zakladka;
-      try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }); }
-      let cofniecie;
-      try { cofniecie = await st.onNextSessionRestoreBookmark(zakladka); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma odmówiła odtworzenia: ' + blad(e) }); }
-      this._odtwarzanie = { kiedy: iso(teraz), do: cel.opis, zakladka, zakladka_cofniecia: cofniecie };
-      // Odpowiedź ma wyjść, zanim obiekt się zrestartuje: abort przerywa wszystko, co trwa, i nie da się go złapać.
-      // Gdyby obiekt zasnął wcześniej, odtworzenie i tak zajdzie przy jego następnym starcie.
-      setTimeout(() => { try { if (typeof this.ctx.abort === 'function') this.ctx.abort('maszyna czasu: dom wraca do ' + cel.opis); } catch { /* restart i tak przyjdzie */ } }, 250);
-      return odpowiedz({ ok: true, ...this._odtwarzanie,
-        jak_cofnac: 'POST ' + ADRES_CZASU + '/cofnij {"zakladka": "' + cofniecie + '"}',
-        uwaga: 'Dom wraca do tej chwili przy restarcie obiektu, za mniej niż sekundę. Połączenia na żywo zostaną zerwane: przeładuj otwarte strony.' });
+      // Zamek od razu, przed pierwszym await: dwa cofnięcia naraz dawały oba 200, a dom szedł do jednego celu (druga linia, 7 XII).
+      this._odtwarzanie = { w_toku: true };
+      let zaszlo = false;
+      try {
+        const cel = celOdtworzenia(await cialo(), { teraz, listaPunktow: punkty(this.rdzen), obiekt: this._obiekt() });
+        if (cel.blad) return odmowa({ ok: false, status: 400, blad: cel.blad });
+        let zakladka = cel.zakladka;
+        try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }); }
+        let cofniecie;
+        try { cofniecie = await st.onNextSessionRestoreBookmark(zakladka); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma odmówiła odtworzenia: ' + blad(e) }); }
+        // akt_przed i dzisiejsza suma idą do śladu w odtworzonej bazie: numeracja bez powtórek i bezpiecznik doby bez wyzerowania
+        const d = this.budzet.dzis();
+        this._odtwarzanie = { kiedy: iso(teraz), do: cel.opis, zakladka, zakladka_cofniecia: cofniecie, akt_przed: this.srod.ostatniNr(), budzet: { dzien: d.dzien, czytane: d.czytane, zapisane: d.zapisane } };
+        zaszlo = true;
+        // Odpowiedź ma wyjść, zanim obiekt się zrestartuje: abort przerywa wszystko, co trwa, i nie da się go złapać.
+        // Gdyby obiekt zasnął wcześniej, odtworzenie i tak zajdzie przy jego następnym starcie.
+        setTimeout(() => { try { if (typeof this.ctx.abort === 'function') this.ctx.abort('maszyna czasu: dom wraca do ' + cel.opis); } catch { /* restart i tak przyjdzie */ } }, 250);
+        return odpowiedz({ ok: true, ...this._odtwarzanie,
+          jak_cofnac: 'POST ' + ADRES_CZASU + '/cofnij {"zakladka": "' + cofniecie + '"}',
+          uwaga: 'Dom wraca do tej chwili przy restarcie obiektu, za mniej niż sekundę. Połączenia na żywo zostaną zerwane: przeładuj otwarte strony.' });
+      } finally {
+        if (!zaszlo) this._odtwarzanie = null;
+      }
     }
     return odmowa({ ok: false, status: 404, blad: 'maszyna czasu zna: GET ' + ADRES_CZASU + ', POST ' + ADRES_CZASU + '/punkt i POST ' + ADRES_CZASU + '/cofnij' });
   }

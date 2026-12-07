@@ -246,3 +246,84 @@ test('C12. odmowy platformy (zapisane z podglądu 7 XII) dostają wyjaśnienie, 
   const pod = await (await zad(m, ADRES_CZASU + '?chwila=' + (Date.now() - 60000))).json();
   assert.match(pod.chwila.co_zrobic, /punktem z listy/);
 });
+
+// --- poprawki po wrogim przeglądzie (7 XII 2026): 144-A, 144-B, 144-C, 144-D --------------------------------------------------
+
+test('C13. dwa cofnięcia naraz: jedno 200, drugie 409, a platforma dostaje jedno odtworzenie (144-A)', async () => {
+  const { m, dziennik } = obiekt();
+  const [a, b] = await Promise.all([
+    zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 60 * 60 * 1000 } }),
+    zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 2 * 60 * 60 * 1000 } }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.equal(dziennik.wywolania.filter((w) => Array.isArray(w) && w[0] === 'odtworz').length, 1);
+  // nieudane cofnięcie zdejmuje zamek
+  const { m: m2 } = obiekt();
+  assert.equal((await zad(m2, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: 'jutro' } })).status, 400);
+  assert.equal((await zad(m2, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 60000 } })).status, 200);
+  await czekaj(300);
+});
+
+test('C14. punkt w oknie przed restartem dostaje 409, a nie 200, które by zniknęło (144-B)', async () => {
+  const { m } = obiekt();
+  assert.equal((await zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 60000 } })).status, 200);
+  const r = await zad(m, ADRES_CZASU + '/punkt', { metoda: 'POST', cialo: { nazwa: 'zniknąłby' } });
+  assert.equal(r.status, 409);
+  await czekaj(300);
+});
+
+test('C15. odtworzenie nie zeruje dobowej sumy zapisów: bezpiecznik dalej trzyma (144-C)', async () => {
+  const sql = sqlZNode();
+  const env = { BUDZET_ZAPISOW_NA_DOBE: '25000', PODGLAD: 'tak' };
+  const { m } = obiekt({ sql, env });
+  const dzien = m.budzet.dzis().dzien;
+  // stan sprzed odtworzenia: limit doby wyczerpany
+  m.rdzen.ustawMeta('budzet:' + dzien, JSON.stringify({ czytane: 90000, zapisane: 25000 }));
+  m.budzet.stan = null;
+  assert.equal(m.budzet.przekroczony(), true);
+  const o = await (await zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 60000 } })).json();
+  assert.equal(o.budzet.zapisane, 25000, 'odpowiedź niesie sumę sprzed odtworzenia');
+  // odtworzona baza: suma z porannej chwili
+  m.rdzen.ustawMeta('budzet:' + dzien, JSON.stringify({ czytane: 3000, zapisane: 1000 }));
+  const { m: po } = obiekt({ sql, env });
+  assert.equal(po.budzet.przekroczony(), false, 'bez poprawki zapętlony pisarz dostałby drugą pulę');
+  const w = await (await zad(po, ADRES_CZASU + '/zapisz-odtworzenie', { metoda: 'POST', cialo: { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: o.akt_przed, budzet: o.budzet }, naglowki: { 'x-wewnetrzne': 'tak' } })).json();
+  assert.equal(w.suma_doby_podniesiona, true);
+  assert.equal(po.budzet.przekroczony(), true, 'bezpiecznik trzyma po odtworzeniu');
+  assert.equal((await zad(po, '/api/srodowisko/ruch', { metoda: 'POST', cialo: { op: 'c15', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'x', dotyczy: [] } } })).status, 429);
+  await czekaj(300);
+});
+
+test('C16. doganianie numerem sprzed odtworzenia dostaje wszystko: false, a nowe akty nie powtarzają starych numerów (144-D)', async () => {
+  const sql = sqlZNode();
+  const env = { PODGLAD: 'tak' };
+  const { m } = obiekt({ sql, env });
+  const poloz = (obj, i) => zad(obj, '/api/srodowisko/ruch', { metoda: 'POST', cialo: { op: 'c16-ruch-' + i, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'słowo ' + i, dotyczy: [] } } });
+  for (let i = 0; i < 3; i++) assert.equal((await poloz(m, i)).status, 200);
+  const R = m.srod.ostatniNr();
+  // stara historia rośnie dalej (to cofnie odtworzenie): strona widziała akt M
+  for (let i = 3; i < 6; i++) assert.equal((await poloz(m, i)).status, 200);
+  const M = m.srod.ostatniNr();
+  assert.ok(M > R);
+  // odtworzenie do chwili po R: atrapa nie cofa bazy, więc stan odtworzony robimy ręcznie (usuwamy akty po R), jak zrobiłaby platforma
+  const o = await (await zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 1000 } })).json();
+  await czekaj(300);
+  sql.exec('DELETE FROM akty WHERE nr > ?', R);
+  sql.exec(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty'`, R);
+  const { m: po } = obiekt({ sql, env });
+  const w = await (await zad(po, ADRES_CZASU + '/zapisz-odtworzenie', { metoda: 'POST', cialo: { kiedy: new Date(Date.now()).toISOString(), do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: M }, naglowki: { 'x-wewnetrzne': 'tak' } })).json();
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(w.punkt.akt_przed, M);
+  assert.equal(w.punkt.akt_po, R);
+  assert.equal(w.numeracja, true);
+  // nowy akt w nowej historii: numer wyżej niż wszystko sprzed odtworzenia
+  assert.equal((await poloz(po, 'nowy')).status, 200);
+  assert.ok(po.srod.ostatniNr() > M, `nowy akt ${po.srod.ostatniNr()} ma numer wyższy niż ${M}`);
+  const spis = async (n) => (await zad(po, '/api/srodowisko/spis?odlozone=razem&po=' + n)).json();
+  const stary = await spis(R + 1);
+  assert.equal(stary.wszystko, false, 'numer z podmienionej historii: przeczytaj całość');
+  assert.equal(stary.po_odtworzeniu.akt_przed, M);
+  assert.equal((await spis(M)).wszystko, false);
+  assert.equal((await spis(R)).wszystko, true, 'wspólny początek historii: różnica jest prawdziwa');
+  assert.equal((await spis(po.srod.ostatniNr())).wszystko, true, 'numer z nowej historii: różnica jest prawdziwa');
+});

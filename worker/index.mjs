@@ -54,7 +54,7 @@ async function miejsce(request, env, ctx) {
   if (request.method === 'POST' && new URL(request.url).pathname === ADRES_CZASU + '/cofnij' && odp.status === 200 && ctx && typeof ctx.waitUntil === 'function') {
     const o = await odp.clone().json().catch(() => null);
     if (o && typeof o.zakladka_cofniecia === 'string') {
-      const slad = { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia };
+      const slad = { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: o.akt_przed, budzet: o.budzet };
       const wyslij = (s) => obiektMiejsca(env).fetch(new Request(new URL(ADRES_CZASU + '/zapisz-odtworzenie', request.url), {
         method: 'POST', headers: new Headers({ 'x-kto': k.kto, 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify(s),
       }));

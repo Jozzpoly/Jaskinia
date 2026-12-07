@@ -52,6 +52,8 @@ export function dopiszPunkt(rdzen, p, teraz) {
     ...(p.zakladka_cofniecia ? { zakladka_cofniecia: String(p.zakladka_cofniecia) } : {}),
     ...(p.do ? { do: krotki(p.do, 64) } : {}),
     ...(Number.isSafeInteger(p.akt) ? { akt: p.akt } : {}),
+    ...(Number.isSafeInteger(p.akt_przed) && p.akt_przed >= 0 ? { akt_przed: p.akt_przed } : {}),
+    ...(Number.isSafeInteger(p.akt_po) && p.akt_po >= 0 ? { akt_po: p.akt_po } : {}),
     ...(p.kto ? { kto: krotki(p.kto, 40) } : {}),
     ...(p.obiekt ? { obiekt: krotki(p.obiekt, 100) } : {}),
   };
@@ -95,7 +97,16 @@ export function sladOdtworzenia(cialo) {
   const c = cialo && typeof cialo === 'object' ? cialo : {};
   if (typeof c.zakladka_cofniecia !== 'string' || !ZAKLADKA.test(c.zakladka_cofniecia)) return { blad: 'brak zakładki cofnięcia' };
   if (typeof c.kiedy !== 'string' || !Number.isFinite(Date.parse(c.kiedy))) return { blad: 'brak chwili odtworzenia' };
+  if (c.akt_przed !== undefined && !(Number.isSafeInteger(c.akt_przed) && c.akt_przed >= 0)) return { blad: 'akt_przed to numer aktu' };
   return { ok: true };
+}
+
+// Po odtworzeniu numery aktów od akt_po w górę znaczyły coś innego niż teraz. Strona albo agent, który dogania przez
+// spis?po=N z N z tamtej historii (akt_po < N <= akt_przed), dostałby samą różnicę i pokazywałby stan, którego nie ma
+// (druga linia, 7 XII 2026). Zwraca ślad odtworzenia, który czyni N nieaktualnym, albo null.
+export function staryNumer(listaPunktow, n) {
+  if (!Number.isSafeInteger(n)) return null;
+  return listaPunktow.find((p) => p.rodzaj === 'odtworzenie' && Number.isSafeInteger(p.akt_przed) && Number.isSafeInteger(p.akt_po) && p.akt_po < n && n <= p.akt_przed) || null;
 }
 
 // Worker po odpowiedzi na odtworzenie dopisuje ślad do odtworzonej bazy. Stary obiekt żyje jeszcze chwilę po odpowiedzi
@@ -126,5 +137,5 @@ export const JAK = [
   'GET ' + ADRES_CZASU + ': zakładka teraz, najdalsza chwila i punkty (każda wersja kodu zostawia punkt przed swoim pierwszym ruchem). Z ?chwila=<ISO> mówi, którą zakładkę platforma da dla tej chwili, niczego nie cofając.',
   'POST ' + ADRES_CZASU + '/punkt {"nazwa": "..."}: nazwany punkt teraz, np. przed czymś ryzykownym.',
   'POST ' + ADRES_CZASU + '/cofnij {"do": "2026-12-07T18:00:00Z"} albo {"punkt": "<id>"} albo {"zakladka": "<zakładka>"}: odtworzenie. Odpowiedź niesie zakladka_cofniecia; to samo POST z {"zakladka": "<zakladka_cofniecia>"} cofa odtworzenie.',
-  'Odtworzenie zrywa połączenia na żywo; otwarte strony trzeba przeładować. Liczniki dobowego budżetu też wracają do stanu z tamtej chwili.',
+  'Odtworzenie zrywa połączenia na żywo; otwarte strony trzeba przeładować. Strona albo agent, który dogania przez spis?po=<akt> z numerem sprzed odtworzenia, dostaje wszystko: false i ma przeczytać całość. Numery aktów po odtworzeniu nie powtarzają tych sprzed niego, a dobowa suma zapisów nie maleje.',
 ];
