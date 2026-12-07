@@ -16,6 +16,7 @@ const state = {
   previewToken: 0,
   previewUrl: null,
   resultUrl: null,
+  resultBlob: null,
   worker: null,
   rejectExport: null,
   jobId: null,
@@ -409,6 +410,7 @@ function setProgress(stage, current, total, message) {
 function clearResult() {
   if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
   state.resultUrl = null;
+  state.resultBlob = null;
   $('result').hidden = true;
   $('result-image').removeAttribute('src');
   $('download-link').removeAttribute('href');
@@ -416,6 +418,7 @@ function clearResult() {
 
 function showResult(blob, filename, frameCount, fps) {
   clearResult();
+  state.resultBlob = blob;
   state.resultUrl = URL.createObjectURL(blob);
   $('result-image').src = state.resultUrl;
   $('result-name').textContent = filename;
@@ -732,9 +735,9 @@ if (new URLSearchParams(location.search).has('selftest')) {
   checks.preview = !ui.preview.hidden && ui.preview.complete && ui.preview.naturalWidth === 48;
   if (Object.values(checks).every(Boolean)) {
     await exportGif();
-    checks.resultCreated = !$('result').hidden && Boolean(state.resultUrl);
-    if (state.resultUrl) {
-      const resultBlob = await fetch(state.resultUrl).then((response) => response.blob());
+    checks.resultCreated = !$('result').hidden && Boolean(state.resultUrl) && state.resultBlob instanceof Blob;
+    if (state.resultBlob) {
+      const resultBlob = state.resultBlob;
       const bytes = new Uint8Array(await resultBlob.arrayBuffer());
       checks.gifMime = resultBlob.type === 'image/gif';
       checks.gifHeader = new TextDecoder().decode(bytes.subarray(0, 6)) === 'GIF89a';
