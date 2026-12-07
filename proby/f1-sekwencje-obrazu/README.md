@@ -35,14 +35,14 @@ Enkoder `gifenc 1.0.3` został vendoryzowany do `public/narzedzia/gif-maker/vend
 
 ## Wynik pierwszego testu przeglądarkowego — 7 XII 2026
 
-Na osobnym podglądzie gałęzi Cloudflare Workers Preview uruchomiono samosprawdzian w Chromium na trzech syntetycznych przezroczystych PNG 48×48, nazwanych poza kolejnością. **16/16 kontroli zakończyło się PASS**:
+Na osobnym podglądzie gałęzi Cloudflare Workers Preview uruchomiono samosprawdzian w Chromium na trzech syntetycznych przezroczystych PNG 48×48, nazwanych poza kolejnością. **17/17 kontroli zakończyło się PASS**:
 
 - rozpoznanie sekwencji i uporządkowanie 001, 002, 003;
 - dekodowanie trzech źródeł i podgląd klatki;
 - dostępność ręcznych przycisków zmiany kolejności;
 - utworzenie pliku `image/gif`, nagłówek GIF89a, znacznik końca i trzy obrazy w strumieniu;
 - niezależny odczyt pierwszej klatki przez parser GIF/LZW: wymiar 48×48, flaga przezroczystości, indeks 255 i przezroczysty piksel w lewym górnym rogu;
-- obecność linku pobierania oraz brak zasobów z obcych domen przed eksportem i po eksporcie.
+- obecność linku pobierania oraz brak zasobów z obcych domen przed eksportem i po eksporcie; CSP ma `connect-src 'none'` i blokuje `fetch`/XHR/WebSocket.
 
 W tym przebiegu powstał plik 3-klatkowy, 24 FPS, około 1,4 KB. To dowód działania ścieżki syntetycznej w tej przeglądarce, nie ocena jakości na renderach 3D ani test na telefonie. Podgląd jest odrębnym adresem próbnym; nie jest to jeszcze wdrożenie na głównym adresie Jaskini.
 
