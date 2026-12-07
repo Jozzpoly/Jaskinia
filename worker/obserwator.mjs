@@ -734,8 +734,10 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
           ...(pr ? { pr } : {}),
         };
         // Gdy ten sam commit różni się tylko `za`, a ostatnia zmiana gałęzi była mniej niż dobę temu, zostaje stare `za`:
-        // każdy ruch domyślnej dawałby inaczej wersję każdej gałęzi repozytorium (ok. 23 wiersze na wersję).
-        if (bylo && !bylo.odlozone && nowe.commit && bylo.cechy.commit === nowe.commit && nowe.za !== undefined && bylo.cechy.za !== undefined && nowe.za !== bylo.cechy.za
+        // każdy ruch domyślnej dawałby inaczej wersję każdej gałęzi repozytorium (ok. 23 wiersze na wersję). Tylko między
+        // dwiema wartościami dodatnimi: za = 0 to stan ("równo z domyślną"), nie liczba, więc przejście przez zero w którąkolwiek
+        // stronę idzie od razu (druga linia Fable, Z1, 7 XII 2026).
+        if (bylo && !bylo.odlozone && nowe.commit && bylo.cechy.commit === nowe.commit && nowe.za > 0 && bylo.cechy.za > 0 && nowe.za !== bylo.cechy.za
           && GALAZ_CECHY.every((k) => k === 'za' || JSON.stringify(bylo.cechy[k] ?? null) === JSON.stringify(nowe[k] ?? null))
           && teraz - Date.parse(bylo.cechy.stan_na) < ZA_NAJCZESCIEJ_MS) nowe.za = bylo.cechy.za;
         await utrwal('galaz', { rodzaj: 'galaz/1', klucz: await kluczGalezi(pelna, b.nazwa), nowe, zarzadzane: GALAZ_CECHY, stara: bylo });

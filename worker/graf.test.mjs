@@ -364,3 +364,28 @@ test('G14. sama zmiana za (ruch domyślnej) robi wersję gałęzi najwyżej raz 
   assert.equal(gif().cechy.za, 9);
   assert.ok(gif().wersja > w0);
 });
+
+test('G15. przejście przez za = 0 idzie od razu: równo z domyślną to stan, nie liczba (druga linia Fable, Z1)', async () => {
+  const { s } = await swiat();
+  const zZa = (za) => {
+    const c = caly();
+    return async (url, opcje) => {
+      if (String(url) === ADRES_GRAFU && /refs\(refPrefix/.test(JSON.parse(opcje.body).query)) {
+        const r = await c.fetchFn(url, opcje);
+        const d = await r.json();
+        for (const n of d.data.repository.refs.nodes) if (n.name === 'probe/gif') n.compare = { aheadBy: za, behindBy: 53 };
+        return odp(d);
+      }
+      return c.fetchFn(url, opcje);
+    };
+  };
+  const gif = () => s.wszystkie({ rodzaj: 'galaz/1', gdzie: { repo: repoJ(s).id } }).find((x) => x.cechy.nazwa === 'probe/gif');
+  await obejdz(s, { fetchFn: zZa(0), token: TOKEN, owner: WLAS, teraz: T0 });
+  assert.equal(gif().cechy.za, 0);
+  // domyślna idzie o 3 commity: z zera na 3 od razu, mimo że od ostatniej zmiany minęło pół godziny
+  await obejdz(s, { fetchFn: zZa(3), token: TOKEN, owner: WLAS, teraz: T0 + 1800 * 1000 });
+  assert.equal(gif().cechy.za, 3);
+  // z 3 na 0 (gałąź dogoniła domyślną bez nowego commita gałęzi: domyślną scalono z nią) też od razu
+  await obejdz(s, { fetchFn: zZa(0), token: TOKEN, owner: WLAS, teraz: T0 + 3600 * 1000 });
+  assert.equal(gif().cechy.za, 0);
+});
