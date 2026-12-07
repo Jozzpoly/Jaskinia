@@ -1,6 +1,6 @@
-import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-3';
-import { frameAtTime } from './playback.mjs?v=20261207-3';
-import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-3';
+import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-4';
+import { frameAtTime } from './playback.mjs?v=20261207-4';
+import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-4';
 
 const $ = (id) => document.getElementById(id);
 const MANUAL = '__manual__';
@@ -492,7 +492,7 @@ async function exportGif() {
     let blob;
     if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
       try {
-        state.worker = new Worker(new URL('./gif-worker.mjs?v=20261207-3', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
+        state.worker = new Worker(new URL('./gif-worker.mjs?v=20261207-4', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
         blob = await new Promise((resolve, reject) => {
           const worker = state.worker;
           state.rejectExport = reject;
@@ -876,6 +876,8 @@ if (new URLSearchParams(location.search).has('selftest')) {
           && firstFrame.pixelCount === 48 * 48;
         checks.transparentFlag = firstFrame.transparent && firstFrame.transparentIndex === 255;
         checks.transparentCorner = firstFrame.firstPixel === 255;
+        checks.noExternalRequestsAfterExport = performance.getEntriesByType('resource')
+          .every((entry) => new URL(entry.name).origin === location.origin);
       } catch {
         checks.gifDecoded = false;
         checks.transparentFlag = false;
