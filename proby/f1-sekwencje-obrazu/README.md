@@ -33,6 +33,19 @@ Enkoder `gifenc 1.0.3` został vendoryzowany do `public/narzedzia/gif-maker/vend
 - Nie sprawdziliśmy jeszcze jakości na rzeczywistych renderach 3D właściciela, na telefonie ani pełnego profilu zużycia pamięci.
 - Brak ruchu zewnętrznego jest założeniem architektury i polityki CSP; końcowy audyt musi potwierdzić ruch w produkcyjnej stronie i podczas eksportu.
 
+## Wynik pierwszego testu przeglądarkowego — 7 XII 2026
+
+Na osobnym podglądzie gałęzi Cloudflare Workers Preview uruchomiono samosprawdzian w Chromium na trzech syntetycznych przezroczystych PNG 48×48, nazwanych poza kolejnością. **16/16 kontroli zakończyło się PASS**:
+
+- rozpoznanie sekwencji i uporządkowanie 001, 002, 003;
+- dekodowanie trzech źródeł i podgląd klatki;
+- dostępność ręcznych przycisków zmiany kolejności;
+- utworzenie pliku `image/gif`, nagłówek GIF89a, znacznik końca i trzy obrazy w strumieniu;
+- niezależny odczyt pierwszej klatki przez parser GIF/LZW: wymiar 48×48, flaga przezroczystości, indeks 255 i przezroczysty piksel w lewym górnym rogu;
+- obecność linku pobierania oraz brak zasobów z obcych domen przed eksportem i po eksporcie.
+
+W tym przebiegu powstał plik 3-klatkowy, 24 FPS, około 1,4 KB. To dowód działania ścieżki syntetycznej w tej przeglądarce, nie ocena jakości na renderach 3D ani test na telefonie. Podgląd jest odrębnym adresem próbnym; nie jest to jeszcze wdrożenie na głównym adresie Jaskini.
+
 ## Sprawdziany
 
 `gif-engine.test.mjs` sprawdza:
@@ -46,11 +59,11 @@ Testy Node są uruchamiane przez `npm test`. Sam wynik CI nie zastępuje testu w
 
 ## Warunki dalszego rozwoju
 
-1. Potwierdzić działanie importu, podglądu i eksportu w przeglądarce na syntetycznych PNG.
-2. Zrobić niezależny odtworzeniowy odczyt wyeksportowanego GIF i sprawdzić liczbę klatek, czas, przezroczystość oraz kolejność.
-3. Ocenić jakość na rzeczywistym turnaroundzie 3D i dużym zestawie klatek.
-4. Zmierzyć pamięć, anulowanie, zachowanie po błędnym pliku oraz telefon.
-5. Dopiero potem porównać jakość i pamięć z drugim enkoderem; nie awansować `gifenc` do fundamentu tylko dlatego, że pierwszy eksport działa.
+1. Sprawdzić plik pobrany przez użytkownika w zewnętrznym odtwarzaczu i na rzeczywistym turnaroundzie 3D.
+2. Ocenić jakość ditheringu, gradientów, cieni i krawędzi na oryginalnych renderach.
+3. Zmierzyć pamięć i czas przy dużej sekwencji oraz sprawdzić anulowanie i ponowne uruchomienie.
+4. Sprawdzić import z różnych rzeczywistych katalogów, różne rozdzielczości i błędne PNG.
+5. Powtórzyć na telefonie; dopiero potem porównać drugi enkoder i rozważyć awans. Nie awansować `gifenc` tylko dlatego, że syntetyczny eksport działa.
 
 ## Materiały
 
