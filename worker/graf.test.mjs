@@ -197,3 +197,29 @@ test('G8. plik starej: stan i tytuł PR-a gałęzi zapisane jako st i t są czyt
   assert.equal(w.stan, 'ok');
   assert.deepEqual(w.repos[0].galezie[0].pr, { n: 142, stan: 'otwarty', tytul: 'Warsztat v7.3' });
 });
+
+test('G9. przerwa GraphQL przy STARSZYM pliku: świeże liczby nie cofają się do pliku i nie powstaje nowa wersja (gorszy nie nadpisuje lepszego)', async () => {
+  const { s } = await swiat();
+  // plik z 13:52: PR-y 11/115/13, gałąź probe/gif ma 53/0 i PR bez stanu
+  const plik = { estate: { generated: '2026-12-07T13:52:00Z', coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } }, families: [],
+    repos: [{ name: 'Jaskinia', private: false, default: 'main', prs: { total: 139, open: 11, draft: 0, merged: 115, closed: 13 }, head_sha: '927e674aaa',
+      branches: [{ n: 'probe/gif', sha: '01f06f4e4a', ts: 1796620890, a: 53, b: 0, s: 'temat probe/gif', pr: { n: 7, st: 'szkic', t: 'GIF' } }] }] };
+  const zPlikiem = (awaria) => {
+    const c = caly({ grafAwaria: awaria });
+    return async (url, opcje) => (String(url).includes('library.json') ? new Response(JSON.stringify(plik), { status: 200 }) : c.fetchFn(url, opcje));
+  };
+  const opcje = (fetchFn, t) => ({ fetchFn, token: TOKEN, owner: WLAS, teraz: t, biblioteka: 'https://przyklad.test/library.json' });
+  await obejdz(s, opcje(zPlikiem(null), T0));
+  const repo = () => s.spis({ rodzaj: 'repo/1', gdzie: { pelna_nazwa: 'jozzpoly/jaskinia' }, limit: 1 })[0];
+  const gif = () => s.wszystkie({ rodzaj: 'galaz/1', gdzie: { repo: repo().id } }).find((x) => x.cechy.nazwa === 'probe/gif');
+  assert.equal(repo().cechy.pr_liczby.otwarte, 12, 'GraphQL wygrywa z plikiem');
+  assert.equal(gif().cechy.za, 5);
+  const wersjaRepo = repo().wersja, wersjaGif = gif().wersja;
+  const w = await obejdz(s, opcje(zPlikiem(502), T0 + 1800 * 1000));
+  assert.ok(w.luki.some((l) => l.gdzie === 'graf'));
+  assert.equal(repo().cechy.pr_liczby.otwarte, 12, 'nie cofa się do 11 z pliku');
+  assert.equal(repo().cechy.head_sha, '12bacd9');
+  assert.equal(gif().cechy.za, 5, 'nie cofa się do 0 z pliku');
+  assert.equal(repo().wersja, wersjaRepo, 'bez nowej wersji repozytorium');
+  assert.equal(gif().wersja, wersjaGif, 'bez nowej wersji gałęzi');
+});

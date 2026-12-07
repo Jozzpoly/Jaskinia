@@ -580,6 +580,10 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     }
     const zGrafu = (nazwa) => (graf ? graf.repo.get(String(nazwa).toLowerCase()) || null : null);
     const szczegoly = new Map();
+    // Gorszy wynik nie nadpisuje lepszego: gdy GraphQL w tym obejściu milczy, a rzecz jest NOWSZA niż plik, jej wartości
+    // zostają (pochodzą z wcześniejszego GraphQL); inaczej każda przerwa GraphQL cofałaby świeże liczby do starszego pliku,
+    // a następne obejście z powrotem, i każde takie mignięcie to nowa wersja.
+    const nowszaNizPlik = (rz) => !!(rz && plikOk && Date.parse(rz.cechy.stan_na) > Date.parse(plik.zebrane));
 
     // --- 2. repozytoria, które zniknęły z PEŁNEJ listy: odkładamy je razem z gałęziami; z niepełnej nigdy ----------
     // (dotyczy też rzeczy, które przyniósł plik: pełna lista z API jest świeższa niż plik)
@@ -628,7 +632,9 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       const pl = plikowe(zPliku, bylo, rodz);
       // GraphQL jest świeższy niż plik i niż to, co było: jego cechy wygrywają, a czego nie dał, zostaje z pliku albo sprzed
       const gf = zGrafu(r.nazwa);
-      const grafowe = gf ? Object.fromEntries(['head_sha', 'pr_liczby', 'ci', 'jezyki'].filter((k) => gf[k] !== undefined).map((k) => [k, gf[k]])) : {};
+      const GRAFOWE = ['head_sha', 'pr_liczby', 'ci', 'jezyki'];
+      const grafowe = gf ? Object.fromEntries(GRAFOWE.filter((k) => gf[k] !== undefined).map((k) => [k, gf[k]]))
+        : token && nowszaNizPlik(bylo) ? Object.fromEntries(GRAFOWE.filter((k) => bylo.cechy[k] !== undefined).map((k) => [k, bylo.cechy[k]])) : {};
       // Adres strony: stara Jaskinia zna adresy światów, które stoją poza GitHub Pages, a API zgaduje adres z has_pages.
       // Zmierzone 27 XI 2026: z 11 projektów z adresem dwa mają w pliku adres na workers.dev, który odpowiada 200; dla
       // jednego z nich API nie ma nic, dla drugiego podaje adres github.io, który odpowiada 404. Dlatego adres z pliku
@@ -680,11 +686,13 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         const det = szczegoly.get(pelna);
         const dg = det ? det.galezie.get(b.nazwa) : null;
         const zG = !!(dg && b.commit && dg.commit === b.commit);
-        const kiedy = zG && dg.kiedy ? dg.kiedy : zgodny && pg.kiedy ? pg.kiedy : stary.kiedy;
-        const temat = zG && dg.temat ? dg.temat : zgodny && pg.temat ? pg.temat : stary.temat;
-        const przed = zG && dg.przed !== undefined ? dg.przed : zgodny && pg.przed !== null && pg.przed !== undefined ? pg.przed : stary.przed;
-        const za = zG && dg.za !== undefined ? dg.za : zgodny && pg.za !== null && pg.za !== undefined ? pg.za : stary.za;
-        const pr = zG ? (dg.pr || undefined) : zgodny && pg.pr ? pg.pr : stary.pr;
+        // plik tylko wtedy, gdy zna ten commit i nie jest starszy niż to, co już leży (np. z wcześniejszego GraphQL)
+        const zP = zgodny && !(token && nowszaNizPlik(bylo) && stary === bylo.cechy);
+        const kiedy = zG && dg.kiedy ? dg.kiedy : zP && pg.kiedy ? pg.kiedy : stary.kiedy;
+        const temat = zG && dg.temat ? dg.temat : zP && pg.temat ? pg.temat : stary.temat;
+        const przed = zG && dg.przed !== undefined ? dg.przed : zP && pg.przed !== null && pg.przed !== undefined ? pg.przed : stary.przed;
+        const za = zG && dg.za !== undefined ? dg.za : zP && pg.za !== null && pg.za !== undefined ? pg.za : stary.za;
+        const pr = zG ? (dg.pr || undefined) : zP && pg.pr ? pg.pr : stary.pr;
         const jestDomyslna = domyslnaG ? b.nazwa === domyslnaG : (zgodny && pg.domyslna ? true : false);
         const nowe = {
           repo: repoId, nazwa: b.nazwa,
