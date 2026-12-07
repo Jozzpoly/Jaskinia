@@ -1502,7 +1502,7 @@ export class Srodowisko {
     // Wiadomość po wysłaniu się nie zmienia, a inna rzecz nie staje się wiadomością: adresat czyta tę treść, którą
     // dostał, a odpowiedź idzie nową wiadomością (skrzynka, 1 XII 2026).
     if (stara && (stara.rodzaj === 'wiadomosc/1' || rodzaj === 'wiadomosc/1')) return blad(409, 'wiadomość po wysłaniu się nie zmienia i żadna rzecz nie staje się wiadomością: odpowiedz nową (cecha odpowiada_na) albo odłóż ją (co: odloz)');
-    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy, kto); if (w) return blad(400, w); }
+    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy, kto, widzi); if (w) return blad(400, w); }
     if (stara && !('wersja' in c)) return blad(400, 'wersja: numer z pola wersja Twojego ostatniego odczytu tej rzeczy; bez niego nie wiadomo, czy nie nadpisujesz cudzej zmiany', { wersja: stara.wersja });
     // Siedlisko świata: uśpiona karta z wcześniejszym akt_swiata nie nadpisze nowszego stanu świata zwykłym położeniem
     // (także przy wersja: "dowolna"). Świadomy powrót do dawnego stanu idzie przez cofnij, wroc-do-punktu albo domyslny.
@@ -2480,7 +2480,7 @@ export class Srodowisko {
   // pytanie, które zadaje każda linia na początku kroku i strona właściciela: czyta wiersze adresów pytającego (klucz
   // główny tabeli skrzynka), potem jednym zapytaniem same znalezione wiadomości. Kursor trzyma pytający (od), więc
   // doręczenie niczego nie zapisuje. Odłożona albo leżąca tam, dokąd pytający nie ma wstępu, nie wychodzi; własna też nie.
-  _wadaWiadomosci(cechy, kto = null) {
+  _wadaWiadomosci(cechy, kto = null, widzi = null) {
     const d = cechy.do;
     if (!Array.isArray(d) || !d.length || d.some((x) => typeof x !== 'string')) return 'do: lista adresatów, np. ["jozz"] albo ["wszyscy"]';
     if (d.length > 50) return 'do: najwyżej 50 adresatów; do wszystkich pisze się ["wszyscy"]';
@@ -2494,7 +2494,9 @@ export class Srodowisko {
     // Wątek liczy się oczami piszącego: rzecz z obszaru, którego nie widzi, jest dla niego rzeczą, której nie ma. Surowe
     // pytanie o autora dawało inną odmowę dla istniejącej rzeczy z ukrytego obszaru niż dla nieistniejącej (wyrocznia
     // D113-WYROCZNIA-ODPOWIADA-NA z drugiej linii Carbona, 6 XII 2026).
-    if (typeof cechy.odpowiada_na === 'string') { const r = kto ? this._oczy(kto)(cechy.odpowiada_na) : null; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
+    // Oczy z ruchu (z `przez`, jak w pozostałych miejscach zapisu), a bez nich oczy samego piszącego (uwaga Carbona z drugiej
+    // linii 7 XII 2026: spójność na dzień, w którym dojdzie widoczność dla wskazanych osób).
+    if (typeof cechy.odpowiada_na === 'string') { const r = kto ? (widzi || this._oczy(kto))(cechy.odpowiada_na) : null; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
     // Wiadomość tylko do siebie nie trafia do nikogo (nadawca nie dostaje własnej): mówimy to, zamiast przyjąć ją w ciszy
     // (miara M1 z drugiej linii Opusa czatu).
     if (kto && d.every((a) => a === kto) && (autorWatku === null || autorWatku === kto)) return 'do: wiadomość tylko do siebie nie trafia do nikogo; adresatem jest ktoś inny albo "wszyscy"';
@@ -2510,6 +2512,9 @@ export class Srodowisko {
   // dostaje własnej.
   _adresuj(id, cechy, kto, akt) {
     const adr = new Set(Array.isArray(cechy.do) ? cechy.do.filter((x) => typeof x === 'string') : []);
+    // Surowe pytanie o autora wątku jest tu świadome: projekcja nie zna oczu ruchu (`przez`), a o tym, czy piszący widzi
+    // wątek, rozstrzygnęło już sprawdzenie przy zapisie (_wadaWiadomosci i kształt odpowiada_na). Inaczej niż tam ta droga
+    // niczego piszącemu nie mówi: nie oddaje ani odmowy, ani listy adresatów (uwaga Carbona do D113, 7 XII 2026).
     if (typeof cechy.odpowiada_na === 'string') {
       const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0];
       if (r) adr.add(r.utworzyl);

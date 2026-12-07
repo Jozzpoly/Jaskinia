@@ -312,3 +312,32 @@ test('SK22. wiadomość do mnie i do wszystkich przychodzi raz (dwa wiersze adre
   assert.deepEqual(tresci(do_('jozz', { najnowsze: true })), ['raz']);
   assert.deepEqual(tresci(do_('agent-b')), ['raz']);
 });
+
+test('SK23. odpowiedź na wiadomość z obszaru, którego piszący nie widzi, brzmi jak odpowiedź na wiadomość, której nie ma: wprost i z okna (regresja D113)', async () => {
+  const { s, ok, wyslij } = await swiat();
+  const pryw = ok(await s.ruch('jozz', { op: 'sk23-obszar', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Zamknięty', widzi: 'wlasciciel' } })).rzecz;
+  // ukryta wiadomość właściciela w zamkniętym obszarze; agent-a go nie widzi
+  const ukryta = ok(await wyslij('jozz', { do: ['agent-b'], tresc: 'tajne' }, { obszar: pryw })).rzecz;
+  const nieMa = 'b'.repeat(ukryta.length);
+  // Atak Carbona: odpowiedź "tylko do siebie". Dla nieistniejącej rzeczy to 400 (do siebie nie trafia do nikogo); gdy surowe
+  // pytanie znajdowało autora ukrytej, sprawdzenie przechodziło dalej i odmowa brzmiała inaczej, zdradzając rzecz i autora.
+  const proba = async (kto, odpowiada_na, i, dod = {}) => {
+    const w = await s.ruch(kto, { op: 'sk23-proba-' + i, co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: [kto], tresc: 'sonda', odpowiada_na } }, dod);
+    return { status: w.status, blad: w.blad };
+  };
+  const a = await proba('agent-a', ukryta, 1), b = await proba('agent-a', nieMa, 2);
+  assert.equal(b.status, 400);
+  assert.deepEqual(a, b, 'wprost: ukryta i nieistniejąca dają tę samą odmowę');
+  // z okna: świat otwarty przez agent-a pisze jako gosc-G przez agent-a
+  const kod = ok(await s.kod('jozz', '<!doctype html><title>G</title><script>1</script>', { op: 'sk23-kod-g1' })).zapis;
+  const g = ok(await s.ruch('jozz', { op: 'sk23-gosc-g1', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Świat G', opis: 'próbny', kod, umowa: 'okno/3' } })).rzecz;
+  const zOkna = async (odpowiada_na, i) => {
+    const w = await s.ruch('agent-a', { op: 'sk23-okno-' + i, co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['gosc-' + g], tresc: 'sonda z okna', odpowiada_na }, obszar: s.r.meta('obszar_nowe') }, { gosc: g });
+    return { status: w.status, blad: w.blad };
+  };
+  const c = await zOkna(ukryta, 3), d = await zOkna(nieMa, 4);
+  assert.equal(d.status, 400);
+  assert.deepEqual(c, d, 'z okna: ta sama odmowa');
+  // kontrola: właściciel widzi zamknięty obszar, więc jemu odpowiedź na ukrytą do siebie i do autora wątku przechodzi
+  ok(await s.ruch('jozz', { op: 'sk23-wlasciciel', co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['agent-b'], tresc: 'odpowiadam', odpowiada_na: ukryta } }));
+});
