@@ -656,6 +656,47 @@ $('background-input').disabled = $('transparent-check').checked;
 updateControls();
 setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
 
+function countGifFrames(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) return -1;
+  if (new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF87a' && new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF89a') return -1;
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  const skipSubBlocks = () => {
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) return true;
+      offset += size;
+      if (offset > bytes.length) return false;
+    }
+    return false;
+  };
+  let frames = 0;
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) return frames;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      continue;
+    }
+    if (marker === 0x2c) {
+      if (offset + 9 > bytes.length) return -1;
+      const imagePacked = bytes[offset + 8];
+      offset += 9;
+      if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      frames++;
+      continue;
+    }
+    return -1;
+  }
+  return -1;
+}
+
 // Deterministic browser fixture: open with ?selftest=1. It creates local PNGs
 // in memory, imports them through the same file picker path and reports checks.
 if (new URLSearchParams(location.search).has('selftest')) {
@@ -665,9 +706,9 @@ if (new URLSearchParams(location.search).has('selftest')) {
     canvas.height = 48;
     const context = canvas.getContext('2d');
     context.fillStyle = colour;
-    context.fillRect(0, 0, 48, 48);
+    context.fillRect(8, 8, 32, 32);
     context.fillStyle = '#ffffff';
-    context.fillRect(8, 8, 10, 10);
+    context.fillRect(16, 16, 8, 8);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     return new File([blob], name, { type: 'image/png' });
   };
@@ -699,10 +740,26 @@ if (new URLSearchParams(location.search).has('selftest')) {
       checks.gifHeader = new TextDecoder().decode(bytes.subarray(0, 6)) === 'GIF89a';
       checks.gifTrailer = bytes.at(-1) === 0x3b;
       checks.gifSize = bytes.length > 40;
+      checks.gifFrames = countGifFrames(bytes) === 3;
       checks.downloadLink = $('download-link').href === state.resultUrl;
+      try {
+        const decoded = await createImageBitmap(resultBlob);
+        checks.gifDecoded = decoded.width === 48 && decoded.height === 48;
+        const canvas = document.createElement('canvas');
+        canvas.width = decoded.width;
+        canvas.height = decoded.height;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(decoded, 0, 0);
+        checks.transparentCorner = context.getImageData(0, 0, 1, 1).data[3] === 0;
+        decoded.close?.();
+      } catch {
+        checks.gifDecoded = false;
+        checks.transparentCorner = false;
+      }
     }
   }
   document.documentElement.dataset.selftest = Object.values(checks).every(Boolean) ? 'pass' : 'fail';
-  $('import-status').textContent = 'SELFTEST ' + JSON.stringify(checks);
+  $('selftest-state').hidden = false;
+  $('selftest-state').textContent = 'Test przeglądarkowy: ' + document.documentElement.dataset.selftest.toUpperCase() + ' · ' + Object.entries(checks).map(([name, ok]) => name + ': ' + (ok ? 'OK' : 'BŁĄD')).join(' · ');
   $('export-status').textContent = 'SELFTEST ' + document.documentElement.dataset.selftest;
 }
