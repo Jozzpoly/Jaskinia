@@ -1,0 +1,684 @@
+import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs';
+import { frameAtTime } from './playback.mjs';
+import { buildExportSequence, encodeGif } from './gif-engine.mjs';
+
+const $ = (id) => document.getElementById(id);
+const MANUAL = '__manual__';
+const state = {
+  files: [],
+  candidates: [],
+  frames: [],
+  currentIndex: 0,
+  playing: false,
+  startedAt: 0,
+  startFrame: 0,
+  raf: 0,
+  previewToken: 0,
+  previewUrl: null,
+  resultUrl: null,
+  worker: null,
+  jobId: null,
+  exporting: false,
+  cancelRequested: false,
+};
+
+const ui = {
+  fileInput: $('file-input'),
+  folderInput: $('folder-input'),
+  candidate: $('candidate-select'),
+  frameList: $('frame-list'),
+  preview: $('preview-image'),
+  stageEmpty: $('stage-empty'),
+  fps: $('fps-input'),
+  mode: $('playback-mode'),
+  play: $('play-button'),
+  seek: $('frame-seek'),
+  export: $('export-button'),
+  cancel: $('cancel-button'),
+};
+
+function status(message, error = false) {
+  $('import-status').textContent = message;
+  $('import-status').className = error ? 'import-status error' : 'import-status';
+}
+
+function filePath(file) {
+  return file.webkitRelativePath || file.name;
+}
+
+function isPng(file) {
+  return file.type === 'image/png' || /\.png$/iu.test(file.name);
+}
+
+async function inspectFile(file) {
+  if (!isPng(file)) return { file, valid: false, error: 'Plik nie jest PNG.' };
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    return { file, valid: true, width: bitmap.width, height: bitmap.height };
+  } catch (error) {
+    return { file, valid: false, error: error instanceof Error ? error.message : 'Nie można odczytać obrazu.' };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+async function inspectFiles(files) {
+  const results = new Array(files.length);
+  let next = 0;
+  async function runner() {
+    while (true) {
+      const index = next++;
+      if (index >= files.length) return;
+      results[index] = await inspectFile(files[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(2, files.length) }, runner));
+  return results;
+}
+
+function currentCandidate() {
+  return state.candidates.find((candidate) => candidate.id === ui.candidate.value) || null;
+}
+
+function selectManual() {
+  ui.candidate.value = MANUAL;
+  state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
+  $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie zaimportowane PNG. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
+  $('sequence-notice').className = 'notice warning';
+  $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
+}
+
+function selectCandidate(candidate) {
+  if (!candidate) return;
+  ui.candidate.value = candidate.id;
+  const byFile = new Map(state.files.map((item) => [item.file, item]));
+  state.frames = candidate.files.map((entry) => byFile.get(entry.input)).filter(Boolean);
+  const warnings = [];
+  if (candidate.gaps.length) warnings.push('luki: ' + candidate.gaps.map((gap) => gap.from === gap.to ? gap.from : gap.from + '–' + gap.to).join(', '));
+  if (candidate.duplicateIndices.length) warnings.push('powtórzone numery: ' + candidate.duplicateIndices.join(', '));
+  if (candidate.inconsistentPadding) warnings.push('różna liczba zer wiodących');
+  if (candidate.ambiguousPaths.length) warnings.push('konkurencyjne wzorce numeracji');
+  if (!candidate.directoryKnown) warnings.push('katalog źródłowy nieznany');
+  if (candidate.distinctFrameCount < 3) warnings.push('mniej niż 3 różne numery');
+  const included = new Set(candidate.files.map((entry) => entry.input));
+  const outsideCount = state.files.filter((item) => !included.has(item.file)).length;
+  if (outsideCount) warnings.push(outsideCount + ' plików poza tą grupą — wybierz sekwencję ręczną, aby je dołączyć');
+
+  const notice = $('sequence-notice');
+  if (warnings.length) {
+    notice.textContent = 'Wymaga sprawdzenia: ' + warnings.join(' · ') + '. Niczego nie usunięto.';
+    notice.className = 'notice warning';
+    $('sort-state').textContent = 'WYMAGA SPRAWDZENIA';
+  } else {
+    notice.textContent = 'Rozpoznano wzorzec ' + candidate.pattern + '. Kolejność wynika z numerów klatek.';
+    notice.className = 'notice good';
+    $('sort-state').textContent = 'NUMERACJA';
+  }
+}
+
+function updateCandidateList(analysis) {
+  ui.candidate.replaceChildren();
+  const manual = document.createElement('option');
+  manual.value = MANUAL;
+  manual.textContent = 'Ręczna sekwencja — wszystkie PNG (' + state.files.length + ')';
+  ui.candidate.append(manual);
+
+  for (const candidate of analysis.candidates) {
+    const option = document.createElement('option');
+    option.value = candidate.id;
+    option.textContent = candidate.pattern + ' · ' + candidate.frameCount + ' plików' + (candidate.requiresReview ? ' · sprawdź' : '');
+    ui.candidate.append(option);
+  }
+  ui.candidate.disabled = state.files.length === 0;
+  if (analysis.candidates.length) selectCandidate(analysis.candidates[0]);
+  else selectManual();
+}
+
+function setPreviewEmpty(message) {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = null;
+  ui.preview.removeAttribute('src');
+  ui.preview.hidden = true;
+  ui.stageEmpty.hidden = false;
+  ui.stageEmpty.querySelector('small').textContent = message;
+  $('preview-state').textContent = 'Brak klatki';
+}
+
+function showFrame(index) {
+  const frame = state.frames[index];
+  const token = ++state.previewToken;
+  if (!frame) {
+    setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+    return;
+  }
+  if (!frame.valid) {
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+    ui.preview.removeAttribute('src');
+    ui.preview.hidden = true;
+    ui.stageEmpty.hidden = false;
+    ui.stageEmpty.querySelector('small').textContent = 'Pomiń lub zastąp nieczytelny plik.';
+    $('preview-state').textContent = 'Błędny plik';
+    return;
+  }
+  const url = URL.createObjectURL(frame.file);
+  const probe = new Image();
+  probe.onload = () => {
+    if (token !== state.previewToken) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const previousUrl = state.previewUrl;
+    state.previewUrl = url;
+    ui.preview.src = url;
+    ui.preview.hidden = false;
+    ui.stageEmpty.hidden = true;
+    $('preview-state').textContent = frame.width + ' × ' + frame.height;
+    $('current-frame').textContent = String(index + 1);
+    ui.seek.value = String(index);
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+  };
+  probe.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (token === state.previewToken) {
+      $('preview-state').textContent = 'Błąd dekodowania';
+      status('Nie można wyświetlić ' + frame.file.name + '.', true);
+    }
+  };
+  probe.src = url;
+}
+
+function renderFrameList() {
+  ui.frameList.replaceChildren();
+  $('sequence-count').textContent = state.frames.length + ' klatek';
+  $('total-frames').textContent = '/ ' + (state.frames.length || '—');
+  $('file-count').textContent = state.files.length + ' plików';
+  if (!state.frames.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'Brak poprawnych klatek w tej sekwencji.';
+    ui.frameList.append(empty);
+    return;
+  }
+
+  state.frames.forEach((frame, index) => {
+    const row = document.createElement('li');
+    row.className = 'frame-row';
+
+    const number = document.createElement('span');
+    number.className = 'frame-index';
+    number.textContent = String(index + 1).padStart(2, '0');
+
+    const text = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'frame-name';
+    name.title = filePath(frame.file);
+    name.textContent = frame.file.name;
+    const meta = document.createElement('div');
+    meta.className = 'frame-meta';
+    meta.textContent = frame.valid ? frame.width + ' × ' + frame.height : 'BŁĄD: ' + frame.error;
+    text.append(name, meta);
+
+    const tools = document.createElement('div');
+    tools.className = 'frame-tools';
+    for (const [label, delta, disabled] of [['↑', -1, index === 0], ['↓', 1, index === state.frames.length - 1]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tiny-button';
+      button.textContent = label;
+      button.title = delta < 0 ? 'Przenieś wyżej' : 'Przenieś niżej';
+      button.disabled = disabled;
+      button.addEventListener('click', () => moveFrame(index, index + delta));
+      tools.append(button);
+    }
+    if (!frame.valid) {
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'tiny-button';
+      skip.textContent = '×';
+      skip.title = 'Pomiń w sekwencji, bez usuwania źródła';
+      skip.addEventListener('click', () => skipFrame(index));
+      tools.append(skip);
+    }
+
+    row.append(number, text, tools);
+    row.addEventListener('click', (event) => {
+      if (event.target instanceof HTMLButtonElement) return;
+      stopPlayback();
+      state.currentIndex = index;
+      showFrame(index);
+      updateControls();
+    });
+    ui.frameList.append(row);
+  });
+}
+
+function moveFrame(from, to) {
+  if (to < 0 || to >= state.frames.length) return;
+  const [frame] = state.frames.splice(from, 1);
+  state.frames.splice(to, 0, frame);
+  state.currentIndex = to;
+  stopPlayback();
+  renderFrameList();
+  showFrame(to);
+  updateControls();
+  $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
+  $('sequence-notice').className = 'notice';
+  $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+}
+
+function skipFrame(index) {
+  const frame = state.frames[index];
+  if (!frame || frame.valid) return;
+  state.frames.splice(index, 1);
+  state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.frames.length - 1));
+  stopPlayback();
+  renderFrameList();
+  updateControls();
+  showFrame(state.currentIndex);
+  $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
+  $('sequence-notice').className = 'notice';
+}
+
+function stopPlayback() {
+  state.playing = false;
+  cancelAnimationFrame(state.raf);
+  ui.play.textContent = 'Odtwórz';
+}
+
+function playbackTick(now) {
+  if (!state.playing) return;
+  const fps = Math.max(1, Math.min(60, Number(ui.fps.value) || 24));
+  const index = frameAtTime({
+    elapsedMs: now - state.startedAt,
+    fps,
+    frameCount: state.frames.length,
+    mode: ui.mode.value,
+    startFrame: state.startFrame,
+  });
+  if (index !== state.currentIndex) {
+    state.currentIndex = index;
+    showFrame(index);
+    highlightCurrentFrame(index);
+  }
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function highlightCurrentFrame(index) {
+  const rows = ui.frameList.querySelectorAll('.frame-row');
+  rows.forEach((row, i) => row.classList.toggle('current', i === index));
+}
+
+function startPlayback() {
+  if (state.frames.length < 2 || state.frames.some((frame) => !frame.valid)) return;
+  if (state.playing) return;
+  state.playing = true;
+  state.startedAt = performance.now();
+  state.startFrame = state.currentIndex;
+  ui.play.textContent = 'Pauza';
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function updateControls() {
+  const hasInvalid = state.frames.some((frame) => !frame.valid);
+  const count = state.frames.length;
+  ui.play.disabled = count < 2 || hasInvalid;
+  ui.seek.disabled = count < 1;
+  ui.seek.max = String(Math.max(0, count - 1));
+  ui.fps.disabled = count < 1 || hasInvalid;
+  ui.mode.disabled = count < 1 || hasInvalid;
+  $('previous-frame').disabled = count < 2;
+  $('next-frame').disabled = count < 2;
+  ui.export.disabled = count < 1 || hasInvalid || state.exporting;
+  if (hasInvalid) {
+    const notice = $('sequence-notice');
+    if (!notice.textContent.includes('Pomiń nieczytelne')) {
+      notice.textContent += ' Pomiń nieczytelne pliki, aby odtwarzać i eksportować.';
+      notice.className = 'notice warning';
+    }
+  }
+  ui.candidate.disabled = state.files.length === 0 || state.exporting;
+}
+
+async function importFiles(fileList) {
+  stopPlayback();
+  const incoming = [...fileList];
+  const files = incoming.filter(isPng);
+  const unsupported = incoming.length - files.length;
+  if (!files.length) {
+    status(incoming.length ? 'Nie znaleziono plików PNG.' : 'Nie wybrano plików.', true);
+    return;
+  }
+  state.files = [];
+  state.frames = [];
+  state.candidates = [];
+  renderFrameList();
+  setPreviewEmpty('Sprawdzam pliki…');
+  status('Sprawdzam ' + files.length + ' plików PNG…');
+  try {
+    state.files = await inspectFiles(files);
+    const valid = state.files.filter((item) => item.valid).length;
+    const analysis = analyzeSequenceNames(state.files.map((item) => item.file));
+    state.candidates = analysis.candidates;
+    updateCandidateList(analysis);
+    state.currentIndex = 0;
+    renderFrameList();
+    updateControls();
+    showFrame(state.currentIndex);
+    const broken = state.files.length - valid;
+    const notes = [];
+    if (broken) notes.push('nieczytelne PNG: ' + broken);
+    if (unsupported) notes.push('pominięte pliki spoza PNG: ' + unsupported);
+    status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0 || unsupported > 0);
+  } catch (error) {
+    status('Import nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
+  }
+}
+
+function getExportSettings() {
+  const fps = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  return {
+    fps,
+    mode: ui.mode.value,
+    scale: Number($('scale-select').value) || 1,
+    fit: $('fit-select').value,
+    transparent: $('transparent-check').checked,
+    dither: $('dither-check').checked,
+    loop: $('loop-check').checked,
+    background: $('background-input').value,
+    alphaThreshold: 127,
+  };
+}
+
+function sanitizedFilename() {
+  const raw = $('filename-input').value.trim().replace(/\.gif$/iu, '');
+  const cleaned = raw.replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-').replace(/\s+/gu, ' ').slice(0, 80).trim();
+  return (cleaned || 'animacja') + '.gif';
+}
+
+function setProgress(stage, current, total, message) {
+  const ratio = total ? Math.max(0, Math.min(1, current / total)) : 0;
+  const percent = stage === 'palette' ? Math.round(ratio * 40) : Math.round(40 + ratio * 60);
+  $('progress-bar').value = percent;
+  $('progress-percent').textContent = percent + '%';
+  $('progress-message').textContent = message || (stage === 'palette' ? 'Zbieram paletę…' : 'Koduję klatki…');
+}
+
+function clearResult() {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultUrl = null;
+  $('result').hidden = true;
+  $('result-image').removeAttribute('src');
+  $('download-link').removeAttribute('href');
+}
+
+function showResult(blob, filename, frameCount, fps) {
+  clearResult();
+  state.resultUrl = URL.createObjectURL(blob);
+  $('result-image').src = state.resultUrl;
+  $('result-name').textContent = filename;
+  const size = blob.size < 1024 * 1024
+    ? (blob.size / 1024).toFixed(1) + ' KB'
+    : (blob.size / (1024 * 1024)).toFixed(2) + ' MB';
+  $('result-info').textContent = frameCount + ' klatek · ' + fps + ' FPS · ' + size;
+  $('download-link').href = state.resultUrl;
+  $('download-link').download = filename;
+  $('result').hidden = false;
+}
+
+function finishExport() {
+  state.exporting = false;
+  state.cancelRequested = false;
+  state.jobId = null;
+  if (state.worker) {
+    state.worker.terminate();
+    state.worker = null;
+  }
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  ui.cancel.hidden = true;
+}
+
+function handleExportProgress(data) {
+  const { stage, current, total, message } = data;
+  setProgress(stage, current, total, message);
+}
+
+async function runFallbackExport(files, settings, jobId) {
+  if (state.cancelRequested) return;
+  $('export-status').textContent = 'Pracuję w głównym wątku; przy dużych renderach karta może reagować wolniej.';
+  return encodeGif(files, settings, {
+    createCanvas(width, height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    },
+    isCancelled: () => state.cancelRequested || state.jobId !== jobId,
+    progress: handleExportProgress,
+  });
+}
+
+async function exportGif() {
+  if (state.exporting || state.frames.length === 0 || state.frames.some((frame) => !frame.valid)) return;
+  stopPlayback();
+  clearResult();
+
+  const settings = getExportSettings();
+  const orderedFrames = buildExportSequence(state.frames, settings.mode);
+  const files = orderedFrames.map((frame) => frame.file);
+  const filename = sanitizedFilename();
+  const jobId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+  state.exporting = true;
+  state.cancelRequested = false;
+  state.jobId = jobId;
+  ui.export.disabled = true;
+  ui.candidate.disabled = true;
+  ui.cancel.hidden = false;
+  $('progress-wrap').hidden = false;
+  $('progress-bar').value = 0;
+  $('progress-percent').textContent = '0%';
+  $('progress-message').textContent = 'Przygotowuję eksport…';
+  $('export-status').textContent = 'Nie zamykaj karty podczas eksportu.';
+
+  try {
+    let blob;
+    if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
+      try {
+        state.worker = new Worker(new URL('./gif-worker.mjs', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
+        blob = await new Promise((resolve, reject) => {
+          const worker = state.worker;
+          worker.onmessage = (event) => {
+            const message = event.data || {};
+            if (message.jobId !== jobId) return;
+            if (message.type === 'progress') handleExportProgress(message.progress);
+            else if (message.type === 'done') resolve(message.blob);
+            else if (message.type === 'error') {
+              const error = new Error(message.message || 'Błąd eksportu.');
+              error.name = message.name || 'Error';
+              reject(error);
+            }
+          };
+          worker.onerror = (event) => reject(new Error(event.message || 'Worker eksportu GIF nie uruchomił się.'));
+          worker.postMessage({ type: 'encode', jobId, files, settings });
+        });
+      } catch (error) {
+        if (state.cancelRequested) throw error;
+        if (state.worker) {
+          state.worker.terminate();
+          state.worker = null;
+        }
+        $('export-status').textContent = 'Worker niedostępny — uruchamiam bezpośrednio w karcie.';
+        blob = await runFallbackExport(files, settings, jobId);
+      }
+    } else {
+      blob = await runFallbackExport(files, settings, jobId);
+    }
+
+    if (state.cancelRequested || state.jobId !== jobId) return;
+    if (!(blob instanceof Blob) || blob.size === 0) throw new Error('Eksport nie zwrócił pliku GIF.');
+    showResult(blob, filename, files.length, settings.fps);
+    $('export-status').textContent = 'GIF gotowy.';
+    $('progress-bar').value = 100;
+    $('progress-percent').textContent = '100%';
+    $('progress-message').textContent = 'Zakończono.';
+  } catch (error) {
+    if (error?.name === 'AbortError' || state.cancelRequested) {
+      $('export-status').textContent = 'Eksport anulowany.';
+    } else {
+      $('export-status').textContent = 'Eksport nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd');
+    }
+  } finally {
+    finishExport();
+  }
+}
+
+function cancelExport() {
+  if (!state.exporting) return;
+  state.cancelRequested = true;
+  if (state.worker) {
+    state.worker.postMessage({ type: 'cancel', jobId: state.jobId });
+    state.worker.terminate();
+    state.worker = null;
+  }
+  state.exporting = false;
+  state.jobId = null;
+  ui.cancel.hidden = true;
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  $('export-status').textContent = 'Eksport anulowany.';
+  $('progress-message').textContent = 'Anulowano.';
+  $('progress-wrap').hidden = true;
+}
+
+$('choose-files').addEventListener('click', () => ui.fileInput.click());
+$('choose-folder').addEventListener('click', () => ui.folderInput.click());
+ui.fileInput.addEventListener('change', () => {
+  const files = [...ui.fileInput.files];
+  ui.fileInput.value = '';
+  importFiles(files);
+});
+ui.folderInput.addEventListener('change', () => {
+  const files = [...ui.folderInput.files];
+  ui.folderInput.value = '';
+  importFiles(files);
+});
+ui.candidate.addEventListener('change', () => {
+  stopPlayback();
+  if (ui.candidate.value === MANUAL) selectManual();
+  else selectCandidate(currentCandidate());
+  state.currentIndex = 0;
+  renderFrameList();
+  updateControls();
+  showFrame(0);
+});
+
+$('dropzone').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    ui.fileInput.click();
+  }
+});
+for (const type of ['dragenter', 'dragover']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.add('drag-over');
+  });
+}
+for (const type of ['dragleave', 'drop']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.remove('drag-over');
+  });
+}
+$('dropzone').addEventListener('drop', (event) => importFiles(event.dataTransfer.files));
+
+ui.play.addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
+ui.seek.addEventListener('input', () => {
+  stopPlayback();
+  state.currentIndex = Number(ui.seek.value);
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('previous-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex - 1 + state.frames.length) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('next-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex + 1) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+ui.fps.addEventListener('change', () => {
+  const value = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  ui.fps.value = String(value);
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+ui.mode.addEventListener('change', () => {
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+$('background-input').addEventListener('input', () => $('background-value').textContent = $('background-input').value);
+$('transparent-check').addEventListener('change', () => {
+  $('background-input').disabled = $('transparent-check').checked;
+});
+ui.export.addEventListener('click', exportGif);
+ui.cancel.addEventListener('click', cancelExport);
+
+window.addEventListener('pagehide', () => {
+  stopPlayback();
+  if (state.worker) state.worker.terminate();
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+});
+
+$('background-input').disabled = $('transparent-check').checked;
+updateControls();
+setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+
+// Deterministic browser fixture: open with ?selftest=1. It creates local PNGs
+// in memory, imports them through the same file picker path and reports checks.
+if (new URLSearchParams(location.search).has('selftest')) {
+  const makePng = async (name, colour) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const context = canvas.getContext('2d');
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 48, 48);
+    context.fillStyle = '#ffffff';
+    context.fillRect(8, 8, 10, 10);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return new File([blob], name, { type: 'image/png' });
+  };
+  const fixture = await Promise.all([
+    makePng('turn_003.png', '#a04d38'),
+    makePng('turn_001.png', '#476d9e'),
+    makePng('turn_002.png', '#62905a'),
+  ]);
+  const transfer = new DataTransfer();
+  fixture.forEach((file) => transfer.items.add(file));
+  ui.fileInput.files = transfer.files;
+  await importFiles(ui.fileInput.files);
+  const checks = {
+    recognized: state.frames.map((frame) => frame.file.name).join(',') === 'turn_001.png,turn_002.png,turn_003.png',
+    decoded: state.frames.every((frame) => frame.valid && frame.width === 48 && frame.height === 48),
+    fileCount: state.files.length === 3,
+    reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 6,
+    noExternalRequests: performance.getEntriesByType('resource').every((entry) => new URL(entry.name).origin === location.origin),
+  };
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  checks.preview = !ui.preview.hidden && ui.preview.complete && ui.preview.naturalWidth === 48;
+  document.documentElement.dataset.selftest = Object.values(checks).every(Boolean) ? 'pass' : 'fail';
+  $('import-status').textContent = 'SELFTEST ' + JSON.stringify(checks);
+}
