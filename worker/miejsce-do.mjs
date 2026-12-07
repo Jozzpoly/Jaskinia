@@ -344,8 +344,18 @@ export class Miejsce {
     if (request.method === 'GET' && reszta === '') {
       let zakladka = null, czemuNie = umie ? null : 'tu nie ma dziennika zmian bazy (lokalnie albo poza Cloudflare)';
       if (umie) { try { zakladka = await st.getCurrentBookmark(); } catch (e) { czemuNie = blad(e); } }
+      // ?chwila=<ISO albo ms>: którą zakładkę platforma da dla tej chwili, BEZ cofania (podgląd dla twarzy i sprawdzian,
+      // czy historia tej bazy sięga tej chwili; świeża baza odpowiadała 7 XII 'This database has no history').
+      let chwila;
+      const pytanie = new URL(request.url).searchParams.get('chwila');
+      if (pytanie !== null) {
+        const cel = celOdtworzenia({ do: /^\d+$/.test(pytanie) ? Number(pytanie) : pytanie }, { teraz });
+        if (cel.blad) chwila = { blad: cel.blad };
+        else if (!umie) chwila = { blad: czemuNie };
+        else { try { chwila = { kiedy: iso(cel.kiedy), zakladka: await st.getBookmarkForTime(cel.kiedy) }; } catch (e) { chwila = { kiedy: iso(cel.kiedy), blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e) }; } }
+      }
       return odpowiedz({ ok: true, umie: !!zakladka, ...(czemuNie ? { czemu_nie: czemuNie } : {}), teraz: { kiedy: iso(teraz), zakladka, akt: this.srod.ostatniNr() },
-        najdalej: iso(teraz - ZASIEG_MS), odtwarzanie: this._odtwarzanie || null, punkty: punkty(this.rdzen), jak: JAK_CZASU });
+        ...(chwila ? { chwila } : {}), najdalej: iso(teraz - ZASIEG_MS), odtwarzanie: this._odtwarzanie || null, punkty: punkty(this.rdzen), jak: JAK_CZASU });
     }
     if (!umie) return odmowa({ ok: false, status: 501, blad: 'maszyna czasu działa tylko na Cloudflare: lokalnie nie ma dziennika zmian bazy' });
     if (request.method === 'POST' && reszta === 'punkt') {

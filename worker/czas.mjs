@@ -113,7 +113,7 @@ export async function dopiszOdtworzenie(wyslij, slad, { proby = 8, czekaj = (ms)
 
 export const JAK = [
   'Maszyna czasu cofa CAŁY dom (wszystkie obszary, rzeczy, ustawienia i dziennik) do wybranej chwili z ostatnich 30 dni. Tylko właściciel.',
-  'GET ' + ADRES_CZASU + ': zakładka teraz, najdalsza chwila i punkty (każda wersja kodu zostawia punkt przed swoim pierwszym ruchem).',
+  'GET ' + ADRES_CZASU + ': zakładka teraz, najdalsza chwila i punkty (każda wersja kodu zostawia punkt przed swoim pierwszym ruchem). Z ?chwila=<ISO> mówi, którą zakładkę platforma da dla tej chwili, niczego nie cofając.',
   'POST ' + ADRES_CZASU + '/punkt {"nazwa": "..."}: nazwany punkt teraz, np. przed czymś ryzykownym.',
   'POST ' + ADRES_CZASU + '/cofnij {"do": "2026-12-07T18:00:00Z"} albo {"punkt": "<id>"} albo {"zakladka": "<zakładka>"}: odtworzenie. Odpowiedź niesie zakladka_cofniecia; to samo POST z {"zakladka": "<zakladka_cofniecia>"} cofa odtworzenie.',
   'Odtworzenie zrywa połączenia na żywo; otwarte strony trzeba przeładować. Liczniki dobowego budżetu też wracają do stanu z tamtej chwili.',

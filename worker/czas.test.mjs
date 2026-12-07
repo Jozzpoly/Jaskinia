@@ -55,8 +55,8 @@ test('C2. tylko właściciel: cofnięcie dotyka całego domu, razem z cudzą pra
   assert.ok(!dziennik.wywolania.some((w) => Array.isArray(w) && w[0] === 'odtworz'), 'nikt obcy niczego nie odtworzył');
 });
 
-test('C3. punkt właściciela leży na liście z zakładką i numerem aktu', async () => {
-  const { m } = obiekt();
+test('C3. punkt właściciela leży na liście z zakładką i numerem aktu; podgląd chwili niczego nie cofa', async () => {
+  const { m, dziennik } = obiekt();
   const r = await (await zad(m, ADRES_CZASU + '/punkt', { metoda: 'POST', cialo: { nazwa: 'przed Żniwiarzem' } })).json();
   assert.equal(r.ok, true);
   assert.equal(r.punkt.rodzaj, 'reczny');
@@ -66,6 +66,13 @@ test('C3. punkt właściciela leży na liście z zakładką i numerem aktu', asy
   assert.match(lista.teraz.zakladka, /^zakladka-/);
   assert.ok(lista.punkty.some((p) => p.nazwa === 'przed Żniwiarzem' && p.zakladka === r.punkt.zakladka && p.kto === 'jozz'));
   assert.ok(Date.parse(lista.najdalej) <= Date.now() - ZASIEG_MS + 5000);
+  // podgląd chwili bez cofania: zakładka z platformy, nic nie odtworzone
+  const godzina = Date.now() - 60 * 60 * 1000;
+  const pod = await (await zad(m, ADRES_CZASU + '?chwila=' + new Date(godzina).toISOString())).json();
+  assert.equal(pod.chwila.zakladka, 'zakladka-chwila-' + godzina);
+  assert.match((await (await zad(m, ADRES_CZASU + '?chwila=jutro')).json()).chwila.blad, /nie rozumiem/);
+  assert.match((await (await zad(m, ADRES_CZASU + '?chwila=' + (Date.now() + 60000))).json()).chwila.blad, /przyszłości/);
+  assert.ok(!dziennik.wywolania.some((w) => Array.isArray(w) && w[0] === 'odtworz'), 'podgląd chwili niczego nie odtworzył');
 });
 
 test('C4. cofnięcie do chwili: zakładka z platformy, odpowiedź z zakładką cofnięcia, potem restart obiektu', async () => {
