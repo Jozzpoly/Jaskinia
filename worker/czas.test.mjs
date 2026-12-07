@@ -7,7 +7,7 @@ import { sqlZNode } from './sql-node.mjs';
 import { Rdzen, skrot } from './miejsce.mjs';
 import worker from './index.mjs';
 import { Miejsce } from './miejsce-do.mjs';
-import { ADRES_CZASU, ZASIEG_MS, NAJWIECEJ_PUNKTOW, punkty, dopiszPunkt, celOdtworzenia, dopiszOdtworzenie } from './czas.mjs';
+import { ADRES_CZASU, ZASIEG_MS, NAJWIECEJ_PUNKTOW, punkty, dopiszPunkt, celOdtworzenia, dopiszOdtworzenie, powodBrakuChwili } from './czas.mjs';
 
 const DZIEN = 24 * 60 * 60 * 1000;
 
@@ -231,4 +231,18 @@ test('C11. droga przez Workera: klient nie podrobi nagłówka wewnętrznego, a �
   // bez klucza Worker nie wpuszcza do maszyny czasu wcale
   const bez = await worker.fetch(new Request('https://przyklad.test' + ADRES_CZASU, {}), env, ctx);
   assert.equal(bez.status, 401);
+});
+
+test('C12. odmowy platformy (zapisane z podglądu 7 XII) dostają wyjaśnienie, co zrobić; trasa je podaje', async () => {
+  assert.match(powodBrakuChwili('Requested time is before this database existed.'), /punktem z listy/);
+  assert.match(powodBrakuChwili('This database has no history.'), /za chwilę/);
+  assert.equal(powodBrakuChwili('coś innego'), null);
+  const d = dziennikZmian();
+  d.getBookmarkForTime = async () => { throw new Error('Requested time is before this database existed.'); };
+  const { m } = obiekt({ dziennik: d });
+  const r = await zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 60000 } });
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).co_zrobic, /punktem z listy/);
+  const pod = await (await zad(m, ADRES_CZASU + '?chwila=' + (Date.now() - 60000))).json();
+  assert.match(pod.chwila.co_zrobic, /punktem z listy/);
 });

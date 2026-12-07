@@ -16,7 +16,7 @@ import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
-import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia } from './czas.mjs';
+import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
 // Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
@@ -352,7 +352,7 @@ export class Miejsce {
         const cel = celOdtworzenia({ do: /^\d+$/.test(pytanie) ? Number(pytanie) : pytanie }, { teraz });
         if (cel.blad) chwila = { blad: cel.blad };
         else if (!umie) chwila = { blad: czemuNie };
-        else { try { chwila = { kiedy: iso(cel.kiedy), zakladka: await st.getBookmarkForTime(cel.kiedy) }; } catch (e) { chwila = { kiedy: iso(cel.kiedy), blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e) }; } }
+        else { try { chwila = { kiedy: iso(cel.kiedy), zakladka: await st.getBookmarkForTime(cel.kiedy) }; } catch (e) { chwila = { kiedy: iso(cel.kiedy), blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }; } }
       }
       return odpowiedz({ ok: true, umie: !!zakladka, ...(czemuNie ? { czemu_nie: czemuNie } : {}), teraz: { kiedy: iso(teraz), zakladka, akt: this.srod.ostatniNr() },
         ...(chwila ? { chwila } : {}), najdalej: iso(teraz - ZASIEG_MS), odtwarzanie: this._odtwarzanie || null, punkty: punkty(this.rdzen), jak: JAK_CZASU });
@@ -370,7 +370,7 @@ export class Miejsce {
       const cel = celOdtworzenia(await cialo(), { teraz, listaPunktow: punkty(this.rdzen), obiekt: this._obiekt() });
       if (cel.blad) return odmowa({ ok: false, status: 400, blad: cel.blad });
       let zakladka = cel.zakladka;
-      try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e) }); }
+      try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }); }
       let cofniecie;
       try { cofniecie = await st.onNextSessionRestoreBookmark(zakladka); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma odmówiła odtworzenia: ' + blad(e) }); }
       this._odtwarzanie = { kiedy: iso(teraz), do: cel.opis, zakladka, zakladka_cofniecia: cofniecie };

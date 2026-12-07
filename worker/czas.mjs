@@ -111,6 +111,16 @@ export async function dopiszOdtworzenie(wyslij, slad, { proby = 8, czekaj = (ms)
   return { ok: false, status: 409 };
 }
 
+// Co platforma mówi, gdy chwili nie znajdzie (sprawdzone na podglądzie 7 XII 2026), przetłumaczone na to, co zrobić.
+// Każde odtworzenie zaczyna historię bazy od nowa: chwil sprzed ostatniego odtworzenia nie da się już szukać po czasie,
+// ale zakładki zapisane w punktach działają dalej (cofnięcie cofnięcia przeszło na takiej zakładce).
+export function powodBrakuChwili(komunikat) {
+  const k = String(komunikat || '');
+  if (/before this database existed/i.test(k)) return 'tej chwili nie da się już szukać po czasie: baza zaczęła historię od nowa przy ostatnim odtworzeniu albo powstała później. Do chwil sprzed ostatniego odtworzenia wraca się punktem z listy (ich zakładki dalej działają).';
+  if (/no history/i.test(k)) return 'baza nie ma jeszcze historii do szukania po czasie (świeża baza albo chwilę po odtworzeniu); punkt z listy działa od razu, a szukanie po czasie za chwilę';
+  return null;
+}
+
 export const JAK = [
   'Maszyna czasu cofa CAŁY dom (wszystkie obszary, rzeczy, ustawienia i dziennik) do wybranej chwili z ostatnich 30 dni. Tylko właściciel.',
   'GET ' + ADRES_CZASU + ': zakładka teraz, najdalsza chwila i punkty (każda wersja kodu zostawia punkt przed swoim pierwszym ruchem). Z ?chwila=<ISO> mówi, którą zakładkę platforma da dla tej chwili, niczego nie cofając.',
