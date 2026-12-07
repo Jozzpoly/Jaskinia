@@ -1,6 +1,6 @@
-import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-4';
-import { frameAtTime } from './playback.mjs?v=20261207-4';
-import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-4';
+import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-5';
+import { frameAtTime } from './playback.mjs?v=20261207-5';
+import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
 
 const $ = (id) => document.getElementById(id);
 const MANUAL = '__manual__';
@@ -492,7 +492,7 @@ async function exportGif() {
     let blob;
     if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
       try {
-        state.worker = new Worker(new URL('./gif-worker.mjs?v=20261207-4', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
+        state.worker = new Worker(new URL('./gif-worker.mjs?v=20261207-5', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
         blob = await new Promise((resolve, reject) => {
           const worker = state.worker;
           state.rejectExport = reject;
