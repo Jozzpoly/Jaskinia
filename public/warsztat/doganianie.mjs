@@ -106,3 +106,10 @@ export async function calySpis(czytaj, { prob = 3, najwyzej = 20000 } = {}) {
   }
   return wynik;
 }
+
+// Powitanie kanału na żywo: kanał zna stronę dopiero po wiadomości `jestem` z kluczem (worker/zywe.mjs). Do 7 XII 2026
+// Warsztat wysyłał sam `{klucz}`, bez `t`, więc kanał tę wiadomość pomijał i poza podglądem (pod adresem właściciela)
+// zalogowany Warsztat nie słyszał żadnego aktu: cudza zmiana nie robiła nic aż do przeładowania strony (znalezisko
+// drugiej linii Opusa Code pod #147, ręką w przeglądarce w trybie adresu). Kształt stoi tu, żeby sprawdzian mógł go
+// podać prawdziwemu kanałowi.
+export const powitanieKanalu = (klucz) => ({ t: 'jestem', klucz });

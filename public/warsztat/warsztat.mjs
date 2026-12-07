@@ -5,7 +5,7 @@ import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
 import { Reka, polacz, wygladz } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
 import { etykietaPokretla, pokazWartosc, grupuj as grupujPokretla, skadWartosci, ruchWartosci, wartoscZPola, ZMIENIALNE } from '../start/suwaki.mjs';
-import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, calySpis } from './doganianie.mjs';
+import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, calySpis, powitanieKanalu } from './doganianie.mjs';
 
 const BIBLIOTEKA_URL = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json';
 const KLUCZ_WIZYTY = 'jaskinia:warsztat:ostatniAkt';
@@ -1674,6 +1674,8 @@ function podepnijUI() {
     const kl = $('drzwi-klucz-input').value.trim();
     stan.klucz = kl;
     if (kl) sessionStorage.setItem(KLUCZ_TOKENU, kl); else sessionStorage.removeItem(KLUCZ_TOKENU);
+    // gniazdo otwarte przed wejściem przedstawia się teraz, bez przeładowania strony
+    if (kl && stan.ws && stan.ws.readyState === 1) stan.ws.send(JSON.stringify(powitanieKanalu(kl)));
     $('drzwi-tlo').hidden = true;
     await odswiezDane();
     toast(stan.opisMiejsca?.czytasz_jako?.imie ? `Połączono jako ${stan.opisMiejsca.czytasz_jako.imie}` : 'Tryb gościa (otwarty odczyt).');
@@ -1912,7 +1914,9 @@ function podlaczZywyKanal() {
   try {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/api/srodowisko/zywe`);
-    ws.addEventListener('open', () => { if (stan.klucz) ws.send(JSON.stringify({ klucz: stan.klucz })); });
+    // Kanał zna stronę dopiero po wiadomości jestem (doganianie.mjs, powitanieKanalu); bez niej poza podglądem gniazdo
+    // nie słyszy żadnego aktu. Odpowiedź `witaj` niesie numer aktu, więc po połączeniu strona od razu dogania.
+    ws.addEventListener('open', () => { if (stan.klucz) ws.send(JSON.stringify(powitanieKanalu(stan.klucz))); });
     ws.addEventListener('message', (ev) => {
       try {
         const m = JSON.parse(ev.data);

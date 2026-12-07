@@ -7,12 +7,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { Rdzen } from './miejsce.mjs';
+import { Rdzen, skrot } from './miejsce.mjs';
+import { przyjmijWiadomosc, rozglos } from './zywe.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
-import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, RODZAJE_CALOSCI, calySpis } from '../public/warsztat/doganianie.mjs';
+import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, RODZAJE_CALOSCI, calySpis, powitanieKanalu } from '../public/warsztat/doganianie.mjs';
 
 async function swiat() {
   const db = new DatabaseSync(':memory:');
@@ -180,4 +181,26 @@ test('calySpis: spis w kawałkach składa się w ten sam spis co jedno czytanie;
   assert.equal(jeden.wszystko, true);
   // brak odpowiedzi
   assert.equal(await calySpis(async () => null), null);
+});
+
+test('powitanie kanału: po nim gniazdo Warsztatu słyszy akty także poza podglądem, a po samym kluczu bez t nie słyszy', async () => {
+  const KLUCZ = 'klucz-wlasciciela-do-sprawdzianu';
+  const env = { KLUCZE: JSON.stringify({ jozz: await skrot(KLUCZ) }), WLASCICIEL: 'jozz' };
+  const gniazdo = () => {
+    const g = { wyslane: [], zal: null, zamkniete: null,
+      send(t) { g.wyslane.push(JSON.parse(t)); }, close(kod, powod) { g.zamkniete = { kod, powod }; },
+      serializeAttachment(s) { g.zal = structuredClone(s); }, deserializeAttachment() { return g.zal ? structuredClone(g.zal) : null; } };
+    return g;
+  };
+  // dawna wiadomość Warsztatu: sam klucz, bez t; kanał ją pomija i gniazdo pod adresem właściciela nie słyszy aktu
+  const stare = gniazdo();
+  await przyjmijWiadomosc(stare, JSON.stringify({ klucz: KLUCZ }), { env, podglad: false, gniazda: () => [stare], akt: () => 41 });
+  assert.equal(rozglos([stare], { t: 'akt', akt: 42 }, { podglad: false }), 0);
+  assert.deepEqual(stare.wyslane, []);
+  // powitanie z modułu: kanał odpowiada witaj z numerem aktu i od tej chwili gniazdo słyszy akty
+  const nowe = gniazdo();
+  await przyjmijWiadomosc(nowe, JSON.stringify(powitanieKanalu(KLUCZ)), { env, podglad: false, gniazda: () => [nowe], akt: () => 41 });
+  assert.deepEqual(nowe.wyslane.find((w) => w.t === 'witaj'), { t: 'witaj', kto: 'jozz', akt: 41 });
+  assert.equal(rozglos([nowe], { t: 'akt', akt: 42 }, { podglad: false }), 1);
+  assert.deepEqual(nowe.wyslane.at(-1), { t: 'akt', akt: 42 });
 });
