@@ -342,6 +342,12 @@ export class Rdzen {
     this._meta ??= new Map();
     this._meta.set(klucz, String(wartosc));
   }
+  // Wydalenie wpisu meta (punkty maszyny czasu starsze niż 30 dni); pamięć instancji poprawiana od razu, jak przy zapisie.
+  usunMeta(klucz) {
+    this.sql.exec(`DELETE FROM meta WHERE klucz = ?`, klucz);
+    this._meta ??= new Map();
+    this._meta.set(klucz, null);
+  }
 
   // Most (worker/most.mjs): wiadomości jeszcze niewysłane do repozytorium agentów, bez tych, które przyszły mostem.
   doWyslania(limit = 50) {

@@ -16,6 +16,7 @@ import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
+import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
 // Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
@@ -25,6 +26,8 @@ const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądan
 const ADRES_MIEJSCA = 'miejsce:adres';
 const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
 const odmowa = (o) => new Response(JSON.stringify(o, null, 2), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const odpowiedz = (o) => new Response(JSON.stringify(o, null, 2), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const iso = (ms) => new Date(ms).toISOString();
 
 export class Miejsce {
   constructor(ctx, env = {}) {
@@ -169,6 +172,9 @@ export class Miejsce {
   // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
   async alarm() {
     if (!this._wolnoObserwatorowi()) return;
+    // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
+    if (this._odtwarzanie) return;
+    await this._punktWersji();
     let rzadko = false;
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
@@ -235,6 +241,8 @@ export class Miejsce {
 
   async _obsluz(request) {
     const sciezka = new URL(request.url).pathname;
+    // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu: zanim to żądanie cokolwiek zapisze.
+    await this._punktWersji();
     this._zapamietajAdres(request);
     const pos = request.headers.get('x-sesja-pos');
     if (pos) {
@@ -252,6 +260,10 @@ export class Miejsce {
       }
     }
     this._odnotujObecnosc();
+    // Maszyna czasu stoi przed bezpiecznikiem budżetu: cofnięcie domu jest drogą wyjścia właśnie wtedy, gdy coś zjadło
+    // dobowy limit zapisów. Gdy odtworzenie czeka na restart obiektu, zmiany czekają: i tak by zniknęły.
+    if (sciezka === ADRES_CZASU || sciezka.startsWith(ADRES_CZASU + '/')) return this._czas(request, sciezka);
+    if (this._odtwarzanie && request.method !== 'GET') return odmowa({ ok: false, status: 503, blad: 'dom właśnie wraca do wcześniejszej chwili (maszyna czasu); spróbuj za sekundę i przeładuj stronę' });
     if (sciezka === ADRES_ZYWEGO) return this._zywe(request);
     if (sciezka.startsWith(ADRES_DRZWI)) {
       await this._zasiew();
@@ -285,6 +297,81 @@ export class Miejsce {
     });
     if (zmienia) this._rozglosZmiane(przed);
     return odp;
+  }
+
+  _obiekt() {
+    try { return this.ctx.id ? String(this.ctx.id) : null; } catch { return null; }
+  }
+
+  // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu (czas.mjs). Zakładkę bierzemy, zanim żądanie cokolwiek
+  // zapisze, więc odtworzenie do niej cofa wszystko, co zrobiła nowa wersja. Bez wiązania wersji albo bez dziennika
+  // zmian bazy (lokalnie) nic się nie dzieje. Pamięć instancji sprawia, że kosztuje to jeden odczyt meta na instancję.
+  async _punktWersji() {
+    const w = this.env.WERSJA_KODU;
+    const id = w && typeof w.id === 'string' ? w.id : null;
+    if (!id || this._wersjaZapisana === id) return;
+    this._wersjaZapisana = id;
+    const st = this.ctx.storage;
+    if (!st || typeof st.getCurrentBookmark !== 'function') return;
+    try {
+      if (this.rdzen.meta(KLUCZ_WERSJI) === id) return;
+      const zakladka = await st.getCurrentBookmark();
+      dopiszPunkt(this.rdzen, { rodzaj: 'wersja', nazwa: 'przed pierwszym ruchem wersji kodu ' + (typeof w.tag === 'string' && w.tag ? w.tag : id.slice(0, 8)), zakladka, akt: this.srod.ostatniNr(), obiekt: this._obiekt() }, this.rdzen.teraz());
+      this.rdzen.ustawMeta(KLUCZ_WERSJI, id);
+    } catch { this._wersjaZapisana = null; /* punkt to wygoda: bez niego dom działa dalej, spróbujemy przy następnym żądaniu */ }
+  }
+
+  // Maszyna czasu (czas.mjs): tylko właściciel, bo cofa cały dom razem z cudzą pracą.
+  async _czas(request, sciezka) {
+    const kto = request.headers.get('x-kto');
+    const reszta = sciezka.slice(ADRES_CZASU.length).replace(/^\//, '');
+    if (kto !== this.rdzen.wlasciciel) return odmowa({ ok: false, status: 403, blad: 'maszyna czasu jest tylko dla właściciela: cofa cały dom, razem z cudzą pracą' });
+    const cialo = async () => { try { return await request.json(); } catch { return null; } };
+    const st = this.ctx.storage;
+    const teraz = this.rdzen.teraz();
+    const blad = (e) => String((e && e.message) || e).slice(0, 200);
+    // Ślad odtworzenia: Worker przynosi go już do odtworzonej bazy (stara by go zgubiła). Z zewnątrz tu nie wejść:
+    // Worker buduje nagłówki do Miejsca od zera, więc x-wewnetrzne nie przyjdzie od przeglądarki ani od agenta.
+    if (reszta === 'zapisz-odtworzenie') {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie jeszcze nie zaszło: ten obiekt żyje w starym stanie' });
+      const c = await cialo();
+      const s = sladOdtworzenia(c);
+      if (s.blad) return odmowa({ ok: false, status: 400, blad: s.blad });
+      return odpowiedz({ ok: true, punkt: dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt() }, Date.parse(c.kiedy)) });
+    }
+    const umie = !!st && typeof st.getCurrentBookmark === 'function' && typeof st.getBookmarkForTime === 'function' && typeof st.onNextSessionRestoreBookmark === 'function';
+    if (request.method === 'GET' && reszta === '') {
+      let zakladka = null, czemuNie = umie ? null : 'tu nie ma dziennika zmian bazy (lokalnie albo poza Cloudflare)';
+      if (umie) { try { zakladka = await st.getCurrentBookmark(); } catch (e) { czemuNie = blad(e); } }
+      return odpowiedz({ ok: true, umie: !!zakladka, ...(czemuNie ? { czemu_nie: czemuNie } : {}), teraz: { kiedy: iso(teraz), zakladka, akt: this.srod.ostatniNr() },
+        najdalej: iso(teraz - ZASIEG_MS), odtwarzanie: this._odtwarzanie || null, punkty: punkty(this.rdzen), jak: JAK_CZASU });
+    }
+    if (!umie) return odmowa({ ok: false, status: 501, blad: 'maszyna czasu działa tylko na Cloudflare: lokalnie nie ma dziennika zmian bazy' });
+    if (request.method === 'POST' && reszta === 'punkt') {
+      const c = (await cialo()) || {};
+      let zakladka;
+      try { zakladka = await st.getCurrentBookmark(); } catch (e) { return odmowa({ ok: false, status: 503, blad: 'platforma nie dała zakładki: ' + blad(e) }); }
+      const nazwa = typeof c.nazwa === 'string' && c.nazwa.trim() ? c.nazwa : 'punkt właściciela';
+      return odpowiedz({ ok: true, punkt: dopiszPunkt(this.rdzen, { rodzaj: 'reczny', nazwa, zakladka, akt: this.srod.ostatniNr(), kto, obiekt: this._obiekt() }, teraz) });
+    }
+    if (request.method === 'POST' && reszta === 'cofnij') {
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie już czeka na restart obiektu: za chwilę dom będzie w nowym stanie' });
+      const cel = celOdtworzenia(await cialo(), { teraz, listaPunktow: punkty(this.rdzen), obiekt: this._obiekt() });
+      if (cel.blad) return odmowa({ ok: false, status: 400, blad: cel.blad });
+      let zakladka = cel.zakladka;
+      try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e) }); }
+      let cofniecie;
+      try { cofniecie = await st.onNextSessionRestoreBookmark(zakladka); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma odmówiła odtworzenia: ' + blad(e) }); }
+      this._odtwarzanie = { kiedy: iso(teraz), do: cel.opis, zakladka, zakladka_cofniecia: cofniecie };
+      // Odpowiedź ma wyjść, zanim obiekt się zrestartuje: abort przerywa wszystko, co trwa, i nie da się go złapać.
+      // Gdyby obiekt zasnął wcześniej, odtworzenie i tak zajdzie przy jego następnym starcie.
+      setTimeout(() => { try { if (typeof this.ctx.abort === 'function') this.ctx.abort('maszyna czasu: dom wraca do ' + cel.opis); } catch { /* restart i tak przyjdzie */ } }, 250);
+      return odpowiedz({ ok: true, ...this._odtwarzanie,
+        jak_cofnac: 'POST ' + ADRES_CZASU + '/cofnij {"zakladka": "' + cofniecie + '"}',
+        uwaga: 'Dom wraca do tej chwili przy restarcie obiektu, za mniej niż sekundę. Połączenia na żywo zostaną zerwane: przeładuj otwarte strony.' });
+    }
+    return odmowa({ ok: false, status: 404, blad: 'maszyna czasu zna: GET ' + ADRES_CZASU + ', POST ' + ADRES_CZASU + '/punkt i POST ' + ADRES_CZASU + '/cofnij' });
   }
 
   // Drzwi kanału na żywo. Zwraca albo odmowę, albo gniazdo dla łączącego; samo przyjęcie jest osobno, żeby dało się
