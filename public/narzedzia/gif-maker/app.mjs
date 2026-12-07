@@ -659,6 +659,130 @@ $('background-input').disabled = $('transparent-check').checked;
 updateControls();
 setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
 
+function decodeGifLzw(data, minimumCodeSize, expectedPixels) {
+  const clearCode = 1 << minimumCodeSize;
+  const endCode = clearCode + 1;
+  let codeSize = minimumCodeSize + 1;
+  let nextCode = endCode + 1;
+  let bitOffset = 0;
+  let dictionary = [];
+  const reset = () => {
+    dictionary = Array.from({ length: clearCode }, (_, index) => [index]);
+    dictionary[clearCode] = null;
+    dictionary[endCode] = null;
+    codeSize = minimumCodeSize + 1;
+    nextCode = endCode + 1;
+  };
+  const readCode = () => {
+    if (bitOffset + codeSize > data.length * 8) return null;
+    let value = 0;
+    for (let bit = 0; bit < codeSize; bit++) {
+      const absolute = bitOffset + bit;
+      value |= ((data[absolute >> 3] >> (absolute & 7)) & 1) << bit;
+    }
+    bitOffset += codeSize;
+    return value;
+  };
+  const output = new Uint8Array(expectedPixels);
+  let outputOffset = 0;
+  let previous = null;
+  reset();
+  while (outputOffset < expectedPixels) {
+    const code = readCode();
+    if (code === null) break;
+    if (code === clearCode) {
+      reset();
+      previous = null;
+      continue;
+    }
+    if (code === endCode) break;
+    let entry;
+    if (code < nextCode && dictionary[code]) entry = dictionary[code];
+    else if (code === nextCode && previous) entry = [...previous, previous[0]];
+    else throw new Error('Niepoprawny kod LZW w GIF.');
+    for (const value of entry) {
+      if (outputOffset < expectedPixels) output[outputOffset++] = value;
+    }
+    if (previous && nextCode < 4096) {
+      dictionary[nextCode++] = [...previous, entry[0]];
+      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+    }
+    previous = entry;
+  }
+  if (outputOffset !== expectedPixels) throw new Error('Niepełna pierwsza klatka GIF.');
+  return output;
+}
+
+function readFirstGifFrame(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) throw new Error('Plik GIF jest za krótki.');
+  const signature = new TextDecoder().decode(bytes.subarray(0, 6));
+  if (signature !== 'GIF87a' && signature !== 'GIF89a') throw new Error('Niepoprawny nagłówek GIF.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const logicalWidth = view.getUint16(6, true);
+  const logicalHeight = view.getUint16(8, true);
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  let transparent = false;
+  let transparentIndex = null;
+
+  const readSubBlocks = () => {
+    const chunks = [];
+    let total = 0;
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) {
+        const joined = new Uint8Array(total);
+        let cursor = 0;
+        for (const chunk of chunks) { joined.set(chunk, cursor); cursor += chunk.length; }
+        return joined;
+      }
+      if (offset + size > bytes.length) throw new Error('Ucięty blok danych GIF.');
+      const chunk = bytes.subarray(offset, offset + size);
+      chunks.push(chunk);
+      total += size;
+      offset += size;
+    }
+    throw new Error('Brak końca bloków danych GIF.');
+  };
+
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) break;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) throw new Error('Ucięte rozszerzenie GIF.');
+      const label = bytes[offset++];
+      if (label === 0xf9) {
+        const size = bytes[offset++];
+        if (size !== 4 || offset + 5 > bytes.length) throw new Error('Niepoprawna kontrola klatki GIF.');
+        const packed = bytes[offset];
+        transparent = Boolean(packed & 1);
+        transparentIndex = bytes[offset + 3];
+        offset += 4;
+        if (bytes[offset++] !== 0) throw new Error('Brak końca kontroli klatki GIF.');
+      } else {
+        readSubBlocks();
+      }
+      continue;
+    }
+    if (marker !== 0x2c) throw new Error('Nieznany blok GIF.');
+    if (offset + 9 > bytes.length) throw new Error('Ucięty opis klatki GIF.');
+    const left = view.getUint16(offset, true);
+    const top = view.getUint16(offset + 2, true);
+    const width = view.getUint16(offset + 4, true);
+    const height = view.getUint16(offset + 6, true);
+    const imagePacked = bytes[offset + 8];
+    offset += 9;
+    if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+    if (offset >= bytes.length) throw new Error('Brak kodu LZW klatki GIF.');
+    const minimumCodeSize = bytes[offset++];
+    const compressed = readSubBlocks();
+    const pixels = decodeGifLzw(compressed, minimumCodeSize, width * height);
+    return { logicalWidth, logicalHeight, left, top, width, height, transparent, transparentIndex, firstPixel: pixels[0], pixelCount: pixels.length };
+  }
+  throw new Error('Plik GIF nie zawiera klatki.');
+}
+
 function countGifFrames(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 14) return -1;
   if (new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF87a' && new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF89a') return -1;
@@ -746,17 +870,15 @@ if (new URLSearchParams(location.search).has('selftest')) {
       checks.gifFrames = countGifFrames(bytes) === 3;
       checks.downloadLink = $('download-link').href === state.resultUrl;
       try {
-        const decoded = await createImageBitmap(resultBlob);
-        checks.gifDecoded = decoded.width === 48 && decoded.height === 48;
-        const canvas = document.createElement('canvas');
-        canvas.width = decoded.width;
-        canvas.height = decoded.height;
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        context.drawImage(decoded, 0, 0);
-        checks.transparentCorner = context.getImageData(0, 0, 1, 1).data[3] === 0;
-        decoded.close?.();
+        const firstFrame = readFirstGifFrame(bytes);
+        checks.gifDecoded = firstFrame.logicalWidth === 48 && firstFrame.logicalHeight === 48
+          && firstFrame.width === 48 && firstFrame.height === 48
+          && firstFrame.pixelCount === 48 * 48;
+        checks.transparentFlag = firstFrame.transparent && firstFrame.transparentIndex === 255;
+        checks.transparentCorner = firstFrame.firstPixel === 255;
       } catch {
         checks.gifDecoded = false;
+        checks.transparentFlag = false;
         checks.transparentCorner = false;
       }
     }
