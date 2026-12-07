@@ -195,8 +195,10 @@ export class Miejsce {
     const przed = this.srod.ostatniNr();
     try {
       await this._zasiew();
-      // Po dojściu do dobowego limitu zapisów obserwator czeka do jutra: fakty poczekają, wspólny budżet nie.
-      if (!this.budzet.przekroczony()) {
+      // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
+      // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
+      // dlatego, że automat zapisał swoje.
+      if (!this.budzet.automatMaDosc()) {
         const w = await this._obejdz();
         rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
       } else rzadko = true;

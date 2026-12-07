@@ -10,6 +10,13 @@
 // Ten plik nie zna Cloudflare: dostaje obiekt sql z metodą exec, jak jądro.
 
 export const LIMIT_KONTA = { zapisane: 100000, czytane: 5000000 };
+// Udział automatu (obserwatora faktów) w dobowym limicie zapisów Miejsca. Limit jest jeden dla wszystkich piszących,
+// więc sama fala faktów mogła do niego dojść (7 XII 2026: po zmianie tego, co obserwator przynosi, 16 582 z 25 000
+// wierszy jednej doby), a wtedy Miejsce odmawiało zapisu także właścicielowi, do północy UTC. Automat przestaje więc
+// zaczynać koła, gdy Miejsce zapisało tę część limitu; reszta zostaje dla ręki i dla uczestników. Jedno koło to dziś
+// najwyżej kilka tysięcy wierszy (pięć repozytoriów naraz; zmierzone koło: 3 217), więc koło zaczęte tuż pod progiem
+// też zostawia zapas.
+export const UDZIAL_AUTOMATU = 0.6;
 const PRZEDROSTEK = 'budzet:';
 const dzienZ = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -77,6 +84,10 @@ export class Budzet {
 
   przekroczony() { return this.limit !== null && this.dzis().zapisane >= this.limit; }
 
+  // Ile wierszy doby wolno zapisać, zanim automat przestanie zaczynać koła (null: Miejsce bez limitu).
+  limitAutomatu() { return this.limit === null ? null : Math.floor(this.limit * UDZIAL_AUTOMATU); }
+  automatMaDosc() { return this.limit !== null && this.dzis().zapisane >= this.limitAutomatu(); }
+
   // Początek żądania: znacznik, od którego liczymy jego koszt.
   otworz() { this._dzis(); return { czytane: this.licznik.czytane, zapisane: this.licznik.zapisane }; }
 
@@ -112,7 +123,7 @@ export class Budzet {
   // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie.
   opis() {
     const d = this.dzis();
-    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony() };
+    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc() };
   }
 
   odmowa() {
