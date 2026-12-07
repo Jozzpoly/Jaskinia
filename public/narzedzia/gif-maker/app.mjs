@@ -17,6 +17,7 @@ const state = {
   previewUrl: null,
   resultUrl: null,
   worker: null,
+  rejectExport: null,
   jobId: null,
   exporting: false,
   cancelRequested: false,
@@ -430,6 +431,7 @@ function showResult(blob, filename, frameCount, fps) {
 function finishExport() {
   state.exporting = false;
   state.cancelRequested = false;
+  state.rejectExport = null;
   state.jobId = null;
   if (state.worker) {
     state.worker.terminate();
@@ -490,6 +492,7 @@ async function exportGif() {
         state.worker = new Worker(new URL('./gif-worker.mjs', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
         blob = await new Promise((resolve, reject) => {
           const worker = state.worker;
+          state.rejectExport = reject;
           worker.onmessage = (event) => {
             const message = event.data || {};
             if (message.jobId !== jobId) return;
@@ -538,6 +541,13 @@ async function exportGif() {
 function cancelExport() {
   if (!state.exporting) return;
   state.cancelRequested = true;
+  if (state.rejectExport) {
+    const reject = state.rejectExport;
+    state.rejectExport = null;
+    const error = new Error('Eksport anulowany.');
+    error.name = 'AbortError';
+    reject(error);
+  }
   if (state.worker) {
     state.worker.postMessage({ type: 'cancel', jobId: state.jobId });
     state.worker.terminate();
