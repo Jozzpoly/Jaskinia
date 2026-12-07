@@ -56,6 +56,7 @@ function GIFEncoder(opt = {}) {
         repeat = 0, // -1=once, 0=forever, >0=count
         colorDepth = 8,
         dispose = -1,
+        backgroundColorIndex = 0,
       } = opts;
 
       let first = false;
@@ -90,6 +91,7 @@ function GIFEncoder(opt = {}) {
           height,
           palette,
           colorDepth,
+          backgroundColorIndex,
         );
         encodeColorTable(stream, palette);
         if (repeat >= 0) {
@@ -184,6 +186,7 @@ function encodeLogicalScreenDescriptor(
   height,
   palette,
   colorDepth = 8,
+  backgroundColorIndex = 0,
 ) {
   const globalColorTableFlag = 1;
   const sortFlag = 0;
@@ -193,7 +196,6 @@ function encodeLogicalScreenDescriptor(
     ((colorDepth - 1) << 4) |
     (sortFlag << 3) |
     globalColorTableSize;
-  const backgroundColorIndex = 0;
   const pixelAspectRatio = 0;
   writeUInt16(stream, width);
   writeUInt16(stream, height);
