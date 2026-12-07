@@ -49,6 +49,9 @@ const SWIEZY_GRAF_MS = 6 * 60 * 60 * 1000;
 // REST i do 3 stron GraphQL.
 const NAJWIECEJ_PODZADAN = 50;
 const ZAPAS_NA_REPO = 7;
+// Sama zmiana `za` (ile commitów domyślnej gałąź nie ma) robi wersję gałęzi najwyżej raz na dobę: `za` rusza się przy każdym
+// ruchu domyślnej dla wszystkich gałęzi repozytorium naraz (uwaga Fable pod #145, 7 XII 2026).
+const ZA_NAJCZESCIEJ_MS = 24 * 60 * 60 * 1000;
 const WZOR_WLASCICIELA = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 // Cechy, które zna API (i tylko je wolno z API nadpisywać), oraz te, które przynosi wyłącznie plik.
@@ -730,6 +733,11 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
           ...(za !== null && za !== undefined ? { za } : {}),
           ...(pr ? { pr } : {}),
         };
+        // Gdy ten sam commit różni się tylko `za`, a ostatnia zmiana gałęzi była mniej niż dobę temu, zostaje stare `za`:
+        // każdy ruch domyślnej dawałby inaczej wersję każdej gałęzi repozytorium (ok. 23 wiersze na wersję).
+        if (bylo && !bylo.odlozone && nowe.commit && bylo.cechy.commit === nowe.commit && nowe.za !== undefined && bylo.cechy.za !== undefined && nowe.za !== bylo.cechy.za
+          && GALAZ_CECHY.every((k) => k === 'za' || JSON.stringify(bylo.cechy[k] ?? null) === JSON.stringify(nowe[k] ?? null))
+          && teraz - Date.parse(bylo.cechy.stan_na) < ZA_NAJCZESCIEJ_MS) nowe.za = bylo.cechy.za;
         await utrwal('galaz', { rodzaj: 'galaz/1', klucz: await kluczGalezi(pelna, b.nazwa), nowe, zarzadzane: GALAZ_CECHY, stara: bylo });
       }
       if (g.pelna) {

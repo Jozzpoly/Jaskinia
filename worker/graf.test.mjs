@@ -336,3 +336,31 @@ test('G13. obejście z tokenem nie przekracza 50 podżądań jednego wywołania 
   assert.ok(!w2.luki.some((l) => /limit podżądań/.test(l.blad)));
   assert.ok(zadan <= 20, `koło alarmu: ${zadan}`);
 });
+
+test('G14. sama zmiana za (ruch domyślnej) robi wersję gałęzi najwyżej raz na dobę (uwaga Fable pod #145)', async () => {
+  const { s } = await swiat();
+  const zZa = (za) => {
+    const c = caly();
+    return async (url, opcje) => {
+      if (String(url) === ADRES_GRAFU && /refs\(refPrefix/.test(JSON.parse(opcje.body).query)) {
+        const r = await c.fetchFn(url, opcje);
+        const d = await r.json();
+        for (const n of d.data.repository.refs.nodes) if (n.name === 'probe/gif') n.compare = { aheadBy: za, behindBy: 53 };
+        return odp(d);
+      }
+      return c.fetchFn(url, opcje);
+    };
+  };
+  const gif = () => s.wszystkie({ rodzaj: 'galaz/1', gdzie: { repo: repoJ(s).id } }).find((x) => x.cechy.nazwa === 'probe/gif');
+  await obejdz(s, { fetchFn: zZa(5), token: TOKEN, owner: WLAS, teraz: T0 });
+  const w0 = gif().wersja;
+  assert.equal(gif().cechy.za, 5);
+  // domyślna poszła o commit: po pół godzinie za = 6, ale to sama zmiana za w ciągu doby
+  await obejdz(s, { fetchFn: zZa(6), token: TOKEN, owner: WLAS, teraz: T0 + 1800 * 1000 });
+  assert.equal(gif().wersja, w0, 'bez nowej wersji w ciągu doby');
+  assert.equal(gif().cechy.za, 5);
+  // po dobie od ostatniej zmiany: za dochodzi
+  await obejdz(s, { fetchFn: zZa(9), token: TOKEN, owner: WLAS, teraz: T0 + 25 * 3600 * 1000 });
+  assert.equal(gif().cechy.za, 9);
+  assert.ok(gif().wersja > w0);
+});
