@@ -103,6 +103,7 @@ test('dither mapping emits palette indices and keeps transparent pixels clear', 
 
 test('gifenc writes a valid GIF89a header, trailer and transparent background index', () => {
   const palette = [[0, 0, 0], [255, 255, 255]];
+  while (palette.length < 255) palette.push([0, 0, 0]);
   const gif = GIFEncoder();
   gif.writeFrame(new Uint8Array([0, 1, 1, 0]), 2, 2, {
     palette, transparent: true, transparentIndex: 255, backgroundColorIndex: 255,
