@@ -18,7 +18,13 @@
   // Klucz uczestnika zostaje w pamięci tej przeglądarki, pod adresem Miejsca. Goście w ramkach go nie widzą:
   // kod z Miejsca nie ma własnego adresu, a obce strony mają inny.
   const KLUCZ = 'jaskinia:srodowisko:klucz';
+  // Klucz jedzie w nagłówku, a nagłówek przyjmuje tylko znaki Latin-1: wklejone „hasło: …” z polską literą
+  // wywraca KAŻDE zapytanie tej strony, zanim cokolwiek wyjdzie do Miejsca. Klucze Miejsca to drukowalne ASCII
+  // (base64url z pierwszego wejścia i klucze próbne), więc inny zapis nie jest kluczem: nie zapisujemy go, a stary,
+  // zatruty zapis zapominamy przy starcie. To samo robi Start pod tym adresem (#120, L5b z drugiej linii Neona).
+  const kluczPoprawny = (k) => typeof k === 'string' && /^[\x21-\x7e]{1,256}$/.test(k);
   let klucz = localStorage.getItem(KLUCZ) || '';
+  if (klucz && !kluczPoprawny(klucz)) { klucz = ''; localStorage.removeItem(KLUCZ); }
   const naglowki = (dod = {}) => ({ accept: 'application/json', ...(klucz ? { authorization: 'Bearer ' + klucz } : {}), ...dod });
   const czytaj = async (sciezka) => {
     let o = await fetch(sciezka, { headers: naglowki(), cache: 'no-store' });
@@ -132,7 +138,7 @@
   }
   // Powrót okien po przeładowaniu: regułę trzyma public/okna.mjs (tylko okno, które sam zapisałem, i tylko do narzędzia
   // w wersji, którą otworzyła moja ręka). Dopóki moduł nie przyszedł, nic nie otwiera się samo.
-  let modulOkien = null, mostSiedliska = null;
+  let modulOkien = null, gospodarzOkna = null, gotowyGospodarzOkna = null, bladGospodarzaOkna = false;
   const powiedzianeOkna = new Set();
   function wrocOkna() {
     const ja = mojeImie();
@@ -180,8 +186,15 @@
     const guzik = el('button', { tekst: tytul, klik: () => pokaz(id, sekcja.hidden) });
     okna.set(id, { id, klucz, ramka, sekcja, guzik, tyt, mowi, gosc, chce: [], nazwa: tytul, slad: sladOkna, zapisy: 0, propozycje: 0, mowa, sygnaly: new Map(), zdarzenia: [], rysujMowe: 0, suwaki, guzikSuwakow, czyta: new Set(), dla: null, suwakiNr: 0, trzymaSuwak: false, suwakiZalegle: false, zwiniete: new Set(),
       adres, piaskownica, nakladka, rola, para: null, umie: [], programy: [], przedstawil: false, oczekuje: new Map(), dotkniete: 0, guzikAB });
-    if (mostSiedliska) mostSiedliska.podlaczOkno(okna.get(id));
-    ramka.addEventListener('load', () => { if (!ramka.contentWindow) return; ramka.contentWindow.postMessage({ jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] }, '*'); powiedzWyglad(okna.get(id)); });
+    if (gospodarzOkna) gospodarzOkna.podlaczOkno(okna.get(id));
+    ramka.addEventListener('load', () => {
+      if (!ramka.contentWindow) return;
+      const hi = gospodarzOkna
+        ? gospodarzOkna.powitaj(okna.get(id))
+        : (bladGospodarzaOkna ? { jaskinia: 1, type: 'hi', v: 1 } : { jaskinia: 1, type: 'hi', v: 2, umowy: ['okno/2', 'okno/3'], umie: ['look'] });
+      ramka.contentWindow.postMessage(hi, '*');
+      powiedzWyglad(okna.get(id));
+    });
     $('okna').append(sekcja);
     $('dok').append(guzik);
     pokaz(id, !schowane);
@@ -216,7 +229,7 @@
       if (o.rola === 'A') { zamknij(o.para); } else { p.rola = null; p.sekcja.querySelector('.pasek .rola')?.remove(); p.guzikAB.hidden = !(umieAB(p) && p.gosc); p.guzik.textContent = p.nazwa; }
     }
     if (o.gosc && o.rola !== 'B') zapamietajOkno({ id: o.gosc.id, tytul: o.gosc.nazwa }, false);
-    if (mostSiedliska) mostSiedliska.spluczOkno(id, { odpinaj: true }).catch(() => {});
+    if (gospodarzOkna) gospodarzOkna.spluczOkno(id, { odpinaj: true }).catch(() => {});
     for (const w of o.oczekuje.values()) w({ ok: false, error: 'okno zamknięte' });
     o.sekcja.remove(); o.guzik.remove(); okna.delete(id);
     ulozAB();
@@ -723,104 +736,33 @@
     // świat żyje: porównanie A/B czeka na wolne okno tak długo, jak ono się odzywa (zapytajSwiat)
     o.zyje = Date.now();
     const odp = (w) => e.source.postMessage({ jaskinia: 1, ...w }, '*');
-    if (m.type === 'hello') {
-      // w doku para musi się różnić: „Świat · A” i „Świat · B”, inaczej dwa takie same guziki
+    // Czekamy na załadowanie gospodarza umowy okna zamiast odmawiać "most jeszcze się ładuje" (szew RB0 Neona spod #107).
+    const go = gospodarzOkna || (gotowyGospodarzOkna && await gotowyGospodarzOkna);
+    if (go) {
+      await go.obsluzWiadomosc(o, m, odp);
+    } else if (m.type === 'hello') {
       if (typeof m.name === 'string' && m.name.trim()) { o.nazwa = m.name.trim().slice(0, 60); o.tyt.textContent = o.nazwa; o.guzik.textContent = o.nazwa + (o.rola ? ' · ' + o.rola : ''); }
       o.chce = Array.isArray(m.wants) ? m.wants.filter((x) => typeof x === 'string').slice(0, 8) : [];
-      // co świat umie poza umową (JV od 21 XI: play i record, programy wejścia); nieznane pola pomijamy
       o.umie = Array.isArray(m.umie) ? m.umie.filter((x) => typeof x === 'string').slice(0, 16) : [];
-      // jakie schematy programu świat gra (umowa od 25 XI: świat mówi sam za siebie); gospodarz wysyła play tylko z takim.
-      // Świat bez programy nie dostaje „A/B” (ścieżka wstecz dla JV sprzed 25 XI zdjęta, gdy nowe JV stanęło na stronie roboczej)
-      o.programy = Array.isArray(m.programy) ? m.programy.filter((x) => typeof x === 'string' && /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/.test(x)).slice(0, 16) : [];
+      o.programy = Array.isArray(m.programy) ? m.programy.filter((x) => typeof x === 'string' && x.length <= 46 && /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/.test(x)).slice(0, 16) : [];
       o.przedstawil = true;
       o.guzikAB.hidden = !(umieAB(o) && o.gosc && o.rola !== 'B');
-      o.guzikAB.title = 'Drugie okno tego świata obok, z własnymi ustawieniami (profil B), i ' + (o.programy.includes('wejscie/1') ? 'ten sam przejazd' : 'to samo') + ' w obu';
-      // okno B przedstawia się później niż powstaje para: dopiero wtedy wiadomo, czy oba umieją jechać programem
       if (o.para) ulozAB();
+    } else if (m.type === 'state') {
+      o.mowi.textContent = typeof m.text === 'string' ? m.text.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    } else if (m.type === 'signals') {
+      przyjmijSygnaly(o, m.values);
+    } else if (m.type === 'event' || m.type === 'flag') {
+      const surowe = m.type === 'flag'
+        ? ((typeof m.text === 'string' && m.text.trim() ? m.text : null) || (typeof m.label === 'string' && m.label.trim() ? m.label : null) || 'znacznik')
+        : m.text;
+      przyjmijZdarzenie(o, typeof surowe === 'string' ? surowe.slice(0, 960).replace(/\s+/g, ' ').trim().slice(0, 160) : '', m.type === 'flag' ? 'flag' : m.level);
     } else if (m.type === 'played' || m.type === 'recorded') {
-      // odpowiedź na play albo record od gospodarza: czeka na nią porównanie A/B
       const w = o.oczekuje.get(m.id);
       if (w) { o.oczekuje.delete(m.id); w(m); }
-    } else if (m.type === 'state') {
-      o.mowi.textContent = typeof m.text === 'string' ? m.text.slice(0, 240) : '';
-    } else if (m.type === 'read') {
-      try {
-        let dane;
-        if (m.what === 'spis') {
-          const p = new URLSearchParams();
-          if (typeof m.rodzaj === 'string') p.set('rodzaj', m.rodzaj);
-          if (typeof m.obszar === 'string' || m.obszar === null) p.set('obszar', m.obszar || '');
-          if (Number.isInteger(m.pomin) && m.pomin > 0) p.set('pomin', String(m.pomin));
-          // po: tylko to, co zmieniło się po akcie o tym numerze; gość, który dostał "changed", nie musi czytać wszystkiego
-          if (Number.isInteger(m.po) && m.po >= 0) p.set('po', String(m.po));
-          if (m.odlozone === 'razem' || m.odlozone === 'tak') p.set('odlozone', m.odlozone);
-          const d = await czytajOknem(o, '/api/srodowisko/spis?' + p);
-          dane = { rzeczy: d.rzeczy, razem: d.razem, pokazane: d.pokazane, pominiete: d.pominiete, wszystko: d.wszystko, akt: d.akt };
-        } else if (m.what === 'rzecz') {
-          // historia: ile najnowszych wersji (drzwi oddają domyślnie 50, najwyżej 1000); historia_wiecej mówi, że są starsze
-          const ileH = Number.isInteger(m.historia) && m.historia > 0 ? '&historia=' + Math.min(1000, m.historia) : '';
-          const d = await czytajOknem(o, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(m.rzecz || '')) + ileH);
-          dane = { rzecz: d.rzecz, historia: d.historia, ...(d.historia_wiecej ? { historia_wiecej: true } : {}), wskazuja: d.wskazuja };
-        } else if (m.what === 'ksztalty') {
-          dane = { ksztalty: (await czytajOknem(o, '/api/srodowisko/ksztalty')).ksztalty };
-        } else if (m.what === 'ja') {
-          dane = { uczestnik: opis ? opis.czytasz_jako : null, gosc: o.gosc ? { rzecz: o.gosc.id, nazwa: o.gosc.nazwa, umowa: o.gosc.umowa || null, imie: 'gosc-' + o.gosc.id } : null, pisze: !!(klucz && o.gosc && o.gosc.umowa === 'okno/3') };
-        } else if (m.what === 'ustawienia') {
-          // Narzędzie czyta pokrętła po nazwie, także własne: liczy gospodarz, tymi samymi drzwiami co twarz.
-          const nazwy = Array.isArray(m.nazwy) ? m.nazwy.filter((n) => typeof n === 'string' && /^[a-z0-9_.]{3,250}$/.test(n)).slice(0, 200) : [];
-          // okno B czyta przez profil B jako nakładkę: najpierw jego wartości, potem to, co czyta A
-          const d = await czytajOknem(o, '/api/srodowisko/ustawienia?nazwy=' + nazwy.join(',') + (typeof m.dla === 'string' && /^[0-9a-z]{26}$/.test(m.dla) ? '&dla=' + m.dla : '') + (o.nakladka ? '&nakladki=' + o.nakladka : ''));
-          dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
-          for (const n of nazwy) if (o.czyta.size < 64) o.czyta.add(n);
-          if (typeof m.dla === 'string' && /^[0-9a-z]{26}$/.test(m.dla)) o.dla = m.dla;
-          if (o.czyta.size) o.guzikSuwakow.hidden = false;
-          if (o.rola === 'B' && !o.pamiecPokazana) { o.pamiecPokazana = true; setTimeout(() => pokazPamiecB(o), 0); }
-        } else if (m.what === 'siedlisko') {
-          if (!mostSiedliska) throw new Error('most siedliska jeszcze się ładuje');
-          dane = await mostSiedliska.czytajSiedlisko(o, m);
-        } else throw new Error('nie znam takiego czytania: ' + String(m.what) + '; znane: spis, rzecz, ksztalty, ja, ustawienia, siedlisko');
-        odp({ type: 'result', id: m.id, ok: true, data: dane });
-      } catch (blad) { odp({ type: 'result', id: m.id, ok: false, error: String(blad && blad.message || blad).slice(0, 300) }); }
+    } else if (m.id !== undefined) {
+      odp({ type: 'result', id: m.id, ok: false, error: 'gospodarz umowy okna nie załadował się; odśwież stronę' });
     }
-    else if (m.type === 'save_state') {
-      if (!mostSiedliska) { odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
-      // świat zawsze dostaje odpowiedź na save_state, także gdy most rzuci wyjątek (atak Fable, 1 XII 2026, D3)
-      let w;
-      try { w = await mostSiedliska.zapiszStan(o, m, { maKlucz: !!klucz }); } catch (blad) { w = { ok: false, error: 'zapis siedliska nie doszedł do skutku: ' + String(blad && blad.message || blad).slice(0, 200) }; }
-      odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
-      if (w.ok && w.data && !w.data.odroczone) dogon().catch(() => {});
-    }
-    else if (m.type === 'emit_event') {
-      if (!mostSiedliska) { if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'most siedliska jeszcze się ładuje' }); return; }
-      const w = mostSiedliska.nadajZdarzenie(o, m);
-      if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w.ok ? { ok: true, data: w.data } : { ok: false, error: w.error }) });
-    }
-    else if (m.type === 'move') {
-      // Ruch z okna (umowa okna, pokolenie 3): narzędzie pisze pod własnym imieniem, nie imieniem tego, kto je otworzył.
-      // Strona dokłada tylko to, czego gość sam wiedzieć nie może: klucz otwierającego i identyfikator gościa.
-      const zle = (tekst) => odp({ type: 'result', id: m.id, ok: false, error: tekst });
-      const r = m.move;
-      if (!o.gosc || o.gosc.umowa !== 'okno/3') return zle('to okno mówi umową, która nie zna ruchów; gość pisze, gdy jest zgłoszony z "umowa":"okno/3"');
-      if (!klucz) return zle('okno pisze dopiero wtedy, gdy ten, kto je otworzył, wszedł (guzik "Wejdź" na górze strony)');
-      if (!r || typeof r !== 'object' || !['poloz', 'odloz', 'przywroc', 'cofnij'].includes(r.co)) return zle('move: {co: "poloz"|"odloz"|"przywroc"|"cofnij", …}; propozycji nie rozstrzyga się z okna');
-      const cialo = { op: typeof m.op === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(m.op) ? m.op : nowyOp(), co: r.co };
-      for (const pole of ['rodzaj', 'cechy', 'rzecz', 'wersja', 'obszar', 'powod', 'do']) if (pole in r) cialo[pole] = r[pole];
-      try {
-        const odpowiedz = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo) });
-        const d = await odpowiedz.json().catch(() => null);
-        if (!odpowiedz.ok || !d || d.ok === false) return zle((d && d.blad) || 'drzwi odpowiedziały: ' + odpowiedz.status);
-        if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
-        o.slad.textContent = [o.zapisy ? 'zapisało: ' + o.zapisy : null, o.propozycje ? 'zaproponowało: ' + o.propozycje : null].filter(Boolean).join(' · ');
-        o.slad.title = 'Tyle razy to narzędzie pisało w tym oknie. Każdy jego ruch stoi w historii pod jego imieniem.';
-        odp({ type: 'result', id: m.id, ok: true, data: { skutek: d.skutek, rzecz: d.rzecz || null, propozycja: d.propozycja || null, wersja: d.wersja ?? null, numer: d.numer ?? null, powod: d.powod || null, powtorzone: !!d.powtorzone } });
-        if (d.skutek === 'propozycja') komunikat(`Narzędzie "${o.nazwa}" zaproponowało zmianę (${d.powod || 'czeka na rozstrzygnięcie'}). Znajdziesz ją w "Czeka na właściciela".`);
-        dogon().catch(() => {});
-      } catch (err) { zle('nie udało się połączyć: ' + String(err && err.message || err).slice(0, 200)); }
-    }
-    else if (m.type === 'signals') przyjmijSygnaly(o, m.values);
-    else if (m.type === 'event') przyjmijZdarzenie(o, m.text, m.level);
-    else if (m.type === 'flag') przyjmijZdarzenie(o, m.text || m.label || 'znacznik', 'flag');
-    // wszystko nieznane: pomijamy bez błędu (umowa okna, pokolenia 2 i 3)
   });
   // Mowa świata. Wszystko, co przychodzi z ramki, jest cudzym tekstem: tylko textContent, twarde granice liczby
   // i długości, a rysowanie najwyżej cztery razy na sekundę, żeby szybki świat nie zjadał ręki.
@@ -1254,13 +1196,24 @@
   }
 
   // --- wejście: kim jestem na tej stronie -----------------------------------------------------------------------
+  // Błędy wejścia mówią słowami ręki, tymi samymi co Start pod tym adresem (#120): „nieznany klucz” i „nie jest
+  // publiczne” to dla niego jedno — hasło nie pasuje do tego Miejsca.
+  const PRYWATNE = /nieznany klucz|nie jest publiczne|potrzebny (jest )?klucz/;
+  const slowaWejscia = (t) => (PRYWATNE.test(String(t || '')) ? 'to nie jest hasło do tego Miejsca. Sprawdź, czy wkleiłeś całe, bez spacji.' : String(t || ''));
   function wejdz(nowy) {
-    klucz = String(nowy || '').trim();
+    const k = String(nowy || '').trim();
+    // Zły zapis nie wchodzi do pamięci przeglądarki: panel zostaje otwarty z polem.
+    if (k && !kluczPoprawny(k)) { komunikat('Nie udało się wejść: ' + slowaWejscia('nieznany klucz'), true); return Promise.resolve(); }
+    klucz = k;
     if (klucz) localStorage.setItem(KLUCZ, klucz); else localStorage.removeItem(KLUCZ);
     $('wejscie-panel').hidden = true;
     zlyKlucz = null;
     przedstawSieKanalowi();
     return odswiez().then(async () => {
+      if (zamknieteNaStarcie) { zamknieteNaStarcie = false; polacz(); setTimeout(puls, czeka); kartaZAdresu(); }
+      // Klucz, którego Miejsce nie zna, `czytaj` już zapomniał, a jawne Miejsce przeczytało się jak dla zwiedzającego:
+      // to była próba wejścia, nie wyjście, więc mówimy o haśle, a nie „Wyszedłeś”.
+      if (k && !klucz) { komunikat('Nie udało się wejść: ' + slowaWejscia('nieznany klucz'), true); rysujWejscie(); $('wejscie-panel').hidden = false; return; }
       komunikat(klucz ? 'Jesteś jako ' + (opis.czytasz_jako.imie || '?') + ' (' + opis.czytasz_jako.rola + ').' : 'Wyszedłeś. Czytasz jako zwiedzający.');
       // Właściciel, który właśnie wszedł, a nie ma jeszcze żadnego urządzenia w drzwiach: zostawiamy panel
       // OTWARTY z guzikiem „Dodaj to urządzenie". Inaczej panel znika i trzeba go otworzyć drugi raz, żeby
@@ -1268,12 +1221,23 @@
       if (!klucz || !opis || opis.czytasz_jako.rola !== 'wlasciciel' || !window.Drzwi || !window.Drzwi.umieDotkniecie()) return;
       await dajStanDrzwi();
       if (stanDrzwi && stanDrzwi.sekret_sesji_ustawiony && stanDrzwi.poswiadczen === 0) { rysujWejscie(); $('wejscie-panel').hidden = false; }
-    }, (blad) => komunikat('Nie udało się wejść: ' + blad.message, true));
+    }, (blad) => {
+      const t = String((blad && blad.message) || '');
+      // „wyjdź” w Miejscu prywatnym: zwiedzający nie przeczyta tu nic, a na ekranie została treść sprzed wyjścia.
+      // Strona ładuje się od nowa, do zdania „prywatne” (to samo robi Start, #120). Warunkiem jest samo wyjście (pusty
+      // `k`), a nie pusty `klucz`: po złym haśle `czytaj` też zdejmuje klucz, a wtedy człowiek ma usłyszeć, co się stało.
+      if (!k && PRYWATNE.test(t)) { location.reload(); return; }
+      komunikat('Nie udało się wejść: ' + slowaWejscia(t), true);
+      // Po nieudanej próbie (i przed pierwszym wejściem do prywatnego Miejsca) panel z polem wraca od razu: można
+      // spróbować jeszcze raz. Na jawnym Miejscu złe hasło też tu trafia: dwa równoległe odczyty w `odswiez`, drugi
+      // widzi 401 już bez klucza i rzuca „nieznany klucz”.
+      if (k || !opis) { rysujWejscie(); $('wejscie-panel').hidden = false; const q = $('pole-klucza'); if (q) q.focus(); }
+    });
   }
   // Stan drzwi (czy w ogóle jest czym wejść) pytamy RAZ, przy pierwszym otwarciu panelu. Guzik, który po
   // naciśnięciu mówi „tu jeszcze nic nie ma", jest gorszy niż brak guzika: to jest narzędzie do zmniejszania
   // tarcia, więc samo nie może go dokładać.
-  let stanDrzwi = null;
+  let stanDrzwi = null, zamknieteNaStarcie = false;
   async function dajStanDrzwi() {
     if (stanDrzwi || !window.Drzwi) return stanDrzwi;
     try { stanDrzwi = await window.Drzwi.stanDrzwi(); } catch { stanDrzwi = { poswiadczen: 0, nieudane: true }; }
@@ -1305,8 +1269,10 @@
   // Dokładanie dzieci, które mogą nie istnieć. Zwykły append(null) wpisuje na stronę słowo "null".
   const dolacz = (gdzie, dzieci) => gdzie.append(...dzieci.filter(Boolean));
 
+  // Bez opisu Miejsca (pod jego adresem Miejsce bez hasła nic nie mówi zwiedzającemu, 401) panel też ma się narysować:
+  // do 2 XII „Wejdź” nic tu wtedy nie robił, bo rysował się dopiero z opisu (Opus Code, POCZTA 2 XII 01:41; Start: #120).
   function rysujWejscie() {
-    const d = opis, p = $('wejscie-panel'), g = $('wejscie');
+    const d = opis || { czytasz_jako: { imie: null, rola: 'zwiedzajacy' } }, p = $('wejscie-panel'), g = $('wejscie');
     const imie = d.czytasz_jako.imie;
     const w_srodku = Boolean(imie) && (Boolean(klucz) || wpuszczony());
     g.textContent = w_srodku ? imie + ' · wyjdź' : 'Wejdź';
@@ -1333,7 +1299,8 @@
       // Przy pierwszym otwarciu dopytujemy drzwi i rysujemy panel jeszcze raz, już z guzikiem albo bez niego.
       if (otwieram && !stanDrzwi && window.Drzwi) { await dajStanDrzwi(); rysujWejscie(); p.hidden = false; }
     };
-    const pole = el('input', { type: 'password', id: 'pole-klucza', placeholder: 'Twój klucz', autocomplete: 'current-password', 'aria-label': 'Klucz uczestnika' });
+    const pole = el('input', { type: 'password', id: 'pole-klucza', placeholder: opis ? 'Twój klucz' : 'Twoje hasło', autocomplete: 'current-password', 'aria-label': 'Klucz uczestnika' });
+    pole.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) wejdz(pole.value); });
     // Zdanie nad guzikami mówi to, co widzi czytający, a nie to, co wie autor. Właściciel stanął 17 XI przed tym
     // panelem i zapytał „jaki klucz, jak mam go zdobyć" - bo panel prosił o klucz, a guzik obok wpuszczał bez
     // niego. Ślepa uliczka w narzędziu, które ma zdejmować tarcie, jest gorsza niż brak narzędzia.
@@ -1343,7 +1310,7 @@
       ? (drzwiCzekaja
         ? 'Tu nie potrzebujesz żadnego klucza: guzik „Wejdź jako właściciel próbny" wpuszcza jednym naciśnięciem. Drzwi jednym dotknięciem czekają na pierwsze urządzenie — po wejściu ten panel zostanie otwarty na kroku „Dodaj to urządzenie".'
         : 'Tu nie potrzebujesz żadnego klucza: guzik „Wejdź jako właściciel próbny" wpuszcza jednym naciśnięciem. Pole na klucz jest dla agentów bez przeglądarki.')
-      : 'Wejście jest potrzebne tylko do zmian. Klucz zostaje w tej przeglądarce.';
+      : opis ? 'Wejście jest potrzebne tylko do zmian. Klucz zostaje w tej przeglądarce.' : 'To Miejsce widzi tylko ten, kto wszedł swoim hasłem. Wklej je tu i naciśnij Enter; zostanie w tej przeglądarce.';
     // UWAGA: append(null) wpisuje na stronę gołe słowo "null". Guzik, którego nie ma, musi zniknąć, a nie
     // zostawić po sobie napis - zobaczone okiem na podglądzie 17 XI, dokładnie tam, gdzie właściciel szukał wejścia.
     dolacz(p, [
@@ -1421,12 +1388,19 @@
   }
   const STOPNIE = [['nic', 'nic'], ['proponowac', 'proponować'], ['porzadkowac', 'porządkować'], ['prowadzic', 'prowadzić']];
   const CO_ZNACZY = { nic: 'ruchy agentów są odrzucane', proponowac: 'każdy ruch agenta czeka na Ciebie jako propozycja', porzadkowac: 'agenci układają sami, a zmianę treści proponują', prowadzic: 'agenci dokładają i zmieniają sami' };
+  // Kto widzi obszar (6 XII 2026, słowa właściciela: dom jest dla gości, a prywatne można lekko zakryć): trzy guziki,
+  // tylko dla właściciela. Zmiana jest jego zwykłym ruchem na rzeczy obszaru: to jego ręka odsłania albo zakrywa.
+  const WIDZA = [['wlasciciel', 'tylko ja'], ['uczestnicy', 'z kluczem'], ['wszyscy', 'wszyscy']];
+  const CO_WIDAC = { wlasciciel: 'widzisz tylko Ty', uczestnicy: 'widzą uczestnicy z kluczem', wszyscy: 'widzi każdy, także gość bez klucza' };
   // Ile wolno agentom w obszarze: cztery guziki, bieżący jest zaznaczony. Zmiana jest zwykłym ruchem na rzeczy obszaru.
   function wierszObszaru(x) {
     const teraz = x.ustawienia.ile_wolno.wartosc;
     const rz = x.id ? rzeczO(x.id) : null;
+    const widzi = x.ustawienia.widzi && CO_WIDAC[x.ustawienia.widzi.wartosc] ? x.ustawienia.widzi.wartosc : null;
     return el('li', { klasa: 'obszar' },
-      el('div', {}, el('b', { tekst: x.nazwa }), el('span', { klasa: 'bok', tekst: ' · ' + lp(x.ile, 'rzecz', 'rzeczy', 'rzeczy') + ' · agentom wolno: ' + teraz + ' (' + CO_ZNACZY[teraz] + ')' })),
+      el('div', {}, el('b', { tekst: x.nazwa }), el('span', { klasa: 'bok', tekst: ' · ' + lp(x.ile, 'rzecz', 'rzeczy', 'rzeczy') + (widzi ? ' · ' + CO_WIDAC[widzi] : '') + ' · agentom wolno: ' + teraz + ' (' + CO_ZNACZY[teraz] + ')' })),
+      rz && widzi && jestemWlascicielem() ? el('div', { klasa: 'wybor', role: 'group', 'aria-label': 'Kto widzi obszar ' + x.nazwa }, el('span', { klasa: 'bok', tekst: 'widzi: ' }), WIDZA.map(([w, napis]) => el('button', { klasa: w === widzi ? 'wybrany' : null, 'aria-pressed': w === widzi ? 'true' : 'false', tekst: napis, title: CO_WIDAC[w],
+        klik: (e) => { if (w !== widzi) ruch({ co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: rz.rodzaj, cechy: { ...rz.cechy, widzi: w } }, 'Obszar ' + x.nazwa + ': ' + CO_WIDAC[w] + '.', { zrodlo: e.currentTarget }); } }))) : null,
       rz ? el('div', { klasa: 'wybor', role: 'group', 'aria-label': 'Ile wolno agentom w obszarze ' + x.nazwa }, STOPNIE.map(([w, napis]) => el('button', { klasa: w === teraz ? 'wybrany' : null, 'aria-pressed': w === teraz ? 'true' : 'false', tekst: napis, title: CO_ZNACZY[w],
         klik: (e) => { if (w !== teraz) ruch({ co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: rz.rodzaj, cechy: { ...rz.cechy, ile_wolno: w } }, 'W obszarze ' + x.nazwa + ' agentom wolno teraz: ' + napis + '.', { zrodlo: e.currentTarget }); } }))) : null);
   }
@@ -1525,8 +1499,8 @@
     t.append(el('section', {}, el('h2', {}, 'Organy i narzędzia ', el('span', { klasa: 'ile', tekst: String(goscie.length) })),
       goscie.length ? el('div', { klasa: 'siatka' }, goscie.map(kartaGoscia)) : el('p', { klasa: 'ciche', tekst: 'Jeszcze żadnego.' })));
 
-    // 5. Obszary: ile wolno agentom
-    t.append(el('section', {}, el('h2', {}, 'Obszary: ile wolno agentom'),
+    // 5. Obszary: kto widzi i ile wolno agentom
+    t.append(el('section', {}, el('h2', {}, 'Obszary: kto widzi i ile wolno agentom'),
       el('ul', { klasa: 'lista obszary' }, d.obszary.map(wierszObszaru)),
       ja ? null : el('p', { klasa: 'ciche', tekst: 'Ustawienie zmienia właściciel; ruch kogoś innego staje się propozycją do niego.' })));
 
@@ -1999,29 +1973,59 @@
   }
   import('/oko.mjs').then((m) => { modulOka = m; }).catch(() => { /* bez tego modułu słowo idzie bez stanu oka */ });
   import('/okna.mjs').then((m) => { modulOkien = m; wrocOkna(); }).catch(() => { /* bez tego modułu żadne okno nie wraca samo */ });
-  import('/siedlisko-most.mjs').then((m) => {
-    mostSiedliska = m.utworzMostSiedliska({
-      czytajRzecz: (o, id) => czytajOknem(o, '/api/srodowisko/rzecz?id=' + encodeURIComponent(String(id || ''))),
-      czytajSpis: (o, f) => {
-        const p = new URLSearchParams();
-        if (f.rodzaj) p.set('rodzaj', f.rodzaj);
-        if (f.gdzie) for (const [k, v] of Object.entries(f.gdzie)) p.set('gdzie.' + k, String(v));
-        return czytajOknem(o, '/api/srodowisko/spis?' + p);
-      },
-      zapiszRuch: async (o, r, opPodany) => {
-        const cialo = { op: typeof opPodany === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(opPodany) ? opPodany : nowyOp(), ...r };
-        // zapis siedliska nie wisi w drzwiach bez końca: po 30 s jest błędem sieci, a świat dostaje odpowiedź
-        const granica = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
+  gotowyGospodarzOkna = import('/gospodarz-okna.mjs').then((m) => {
+    gospodarzOkna = m.utworzGospodarzaOkna({
+      czytajSciezke: (o, sciezka) => czytajOknem(o, sciezka),
+      zapiszRuch: async (o, cialo, { zSiedliska } = {}) => {
+        const granica = zSiedliska && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : {};
         const odp = await fetch('/api/srodowisko/ruch', { method: 'POST', headers: naglowki({ 'content-type': 'application/json', 'x-cialo': 'okno goscia', 'x-gosc': o.gosc.id }), body: JSON.stringify(cialo), ...granica });
         const d = await odp.json().catch(() => null);
         if (!odp.ok || !d || d.ok === false) return { ok: false, blad: (d && d.blad) || 'drzwi odpowiedziały: ' + odp.status };
         if (d.skutek === 'propozycja') o.propozycje++; else o.zapisy++;
         o.slad.textContent = [o.zapisy ? 'zapisało: ' + o.zapisy : null, o.propozycje ? 'zaproponowało: ' + o.propozycje : null].filter(Boolean).join(' · ');
+        o.slad.title = 'Tyle razy to narzędzie pisało w tym oknie. Każdy jego ruch stoi w historii pod jego imieniem.';
+        if (!zSiedliska && d.skutek === 'propozycja') komunikat(`Narzędzie "${o.nazwa}" zaproponowało zmianę (${d.powod || 'czeka na rozstrzygnięcie'}). Znajdziesz ją w "Czeka na właściciela".`);
         return d;
       },
+      ktoCzyta: () => ({ uczestnik: opis ? opis.czytasz_jako : null, maKlucz: !!klucz }),
+      pokolenie: 3,
+      umie: ['look'],
+      nowyOp,
+      naPrzedstawienie: (o, info) => {
+        if (info.nazwa) { o.nazwa = info.nazwa; o.tyt.textContent = o.nazwa; o.guzik.textContent = o.nazwa + (o.rola ? ' · ' + o.rola : ''); }
+        o.chce = info.chce;
+        o.umie = info.umie;
+        o.programy = info.programy;
+        o.przedstawil = true;
+        o.guzikAB.hidden = !(umieAB(o) && o.gosc && o.rola !== 'B');
+        o.guzikAB.title = 'Drugie okno tego świata obok, z własnymi ustawieniami (profil B), i ' + (o.programy.includes('wejscie/1') ? 'ten sam przejazd' : 'to samo') + ' w obu';
+        if (o.para) ulozAB();
+      },
+      naOdpowiedzProgramu: (o, wiad) => {
+        const w = o.oczekuje.get(wiad.id);
+        if (w) { o.oczekuje.delete(wiad.id); w(wiad); }
+      },
+      naMowe: (o, wiad) => {
+        if (wiad.type === 'state') o.mowi.textContent = wiad.tekst;
+        else if (wiad.type === 'signals') przyjmijSygnaly(o, wiad.values);
+        else if (wiad.type === 'event' || wiad.type === 'flag') przyjmijZdarzenie(o, wiad.tekst, wiad.poziom);
+      },
+      naUstawienia: (o, { nazwy, dla }) => {
+        for (const n of nazwy) if (o.czyta.size < 64) o.czyta.add(n);
+        if (dla) o.dla = dla;
+        if (o.czyta.size) o.guzikSuwakow.hidden = false;
+        if (o.rola === 'B' && !o.pamiecPokazana) { o.pamiecPokazana = true; setTimeout(() => pokazPamiecB(o), 0); }
+      },
+      poZapisie: () => { dogon().catch(() => {}); },
     });
-    for (const o of okna.values()) mostSiedliska.podlaczOkno(o);
-  }).catch(() => { /* bez mostu siedlisk świat dalej działa zwykłymi ruchami */ });
+    for (const o of okna.values()) gospodarzOkna.podlaczOkno(o);
+    return gospodarzOkna;
+  }).catch((blad) => {
+    bladGospodarzaOkna = true;
+    console.warn('gospodarz umowy okna nie wstał:', blad);
+    komunikat('Moduł rozmowy z oknami (/gospodarz-okna.mjs) nie załadował się — światy w oknach mówią, ale nie mogą czytać ani zapisywać w Miejscu. Odśwież stronę.', true);
+    return null;
+  });
   // Warstwa okien (public/okna-swiatow.mjs, do 27 XI okna-swobodne.js; tor 1): okno świata da się przesunąć, zmienić mu
   // rozmiar i przykleić do krawędzi, a układ pamięta ta przeglądarka. Bez modułu okna leżą tam, gdzie kładzie je arkusz stylów.
   import('/okna-swiatow.mjs').then((m) => m.zamontujOkna($('okna'))).catch((e) => { console.warn('warstwa okien nie wstała, okna leżą na stałym miejscu:', e); });
@@ -2243,7 +2247,7 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
-      if (mostSiedliska) mostSiedliska.spluczWszystkie().catch(() => {});
+      if (gospodarzOkna) gospodarzOkna.spluczWszystkie().catch(() => {});
       return;
     }
     czeka = 5000;
@@ -2253,5 +2257,21 @@
   // Adres z #rzecz=<id> otwiera od razu kartę tej rzeczy: tak Start odsyła do pełnej karty (cechy, historia).
   const kartaZAdresu = () => { const m = /^#rzecz=([0-9a-z]{26})$/.exec(location.hash); if (m && opis) otworzKarte(m[1], null); };
   addEventListener('hashchange', kartaZAdresu);
-  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => { $('tresc').textContent = ''; $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message })); $('stan').textContent = 'brak połączenia'; });
+  odswiez().then(() => { polacz(); setTimeout(puls, czeka); kartaZAdresu(); }, (blad) => {
+    $('tresc').textContent = '';
+    // Miejsce prywatne (401 bez klucza): zdanie po ludzku i działający „Wejdź”, zamiast nagłówka HTTP w treści
+    if (PRYWATNE.test(String(blad && blad.message))) {
+      zamknieteNaStarcie = true;
+      $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'To Miejsce jest prywatne: widzi je tylko ten, kto wszedł swoim hasłem. Wklej je w polu u góry i naciśnij Enter.' }));
+      $('stan').textContent = 'prywatne: wejdź hasłem';
+      // Jedyne, co tu można zrobić, to wejść: panel jest od razu otwarty, z kursorem w polu (podsunięte przez
+      // drugą linię Opusa Code na #126).
+      rysujWejscie();
+      $('wejscie-panel').hidden = false;
+      const q = $('pole-klucza'); if (q) q.focus();
+      return;
+    }
+    $('tresc').append(el('p', { klasa: 'uwaga', tekst: 'Nie udało się przeczytać Miejsca: ' + blad.message }));
+    $('stan').textContent = 'brak połączenia';
+  });
 })();

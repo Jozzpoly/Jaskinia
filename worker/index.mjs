@@ -54,9 +54,11 @@ async function miejsce(request, env) {
 // Miejsce pod tym samym adresem; poprzednie zostaje nietknięte pod swoją nazwą.
 const obiektMiejsca = (env) => env.MIEJSCE.get(env.MIEJSCE.idFromName(typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom'));
 
-// Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytanie bez klucza działa
-// tylko na podglądzie (PODGLAD = tak), gdzie wszystko jest publiczne; ruch zawsze wymaga klucza. Kod gościa (/gosc/…)
-// jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
+// Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytać wolno bez klucza
+// (6 XII 2026, słowa właściciela: dom jest dla gości i zwiedzających): kto przychodzi bez klucza, jest zwiedzającym
+// i widzi to, co ustawienie `widzi` obszaru zostawia otwarte dla wszystkich (worker/srodowisko.mjs). Do 6 XII ten front
+// odmawiał każdemu bez klucza poza podglądem, więc jawność z danych nigdy nie zadziałała pod adresem właściciela.
+// Ruch zawsze wymaga klucza. Kod gościa (/gosc/…) jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
 const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
 const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/');
 
@@ -78,8 +80,6 @@ async function srodowisko(request, env, url) {
   }
   if (!kto && !drzwi && request.method !== 'GET') {
     return json({ blad: 'do ruchu potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, 401);
-  } else if (!kto && !drzwi && env.PODGLAD !== 'tak' && !url.pathname.startsWith('/gosc/') && !zywe) {
-    return json({ blad: 'to Miejsce nie jest publiczne: do czytania potrzebny jest klucz (nagłówek Authorization: Bearer <klucz>)' }, 401);
   }
   const naglowki = new Headers({ 'x-kto': kto, 'x-origin': url.origin });
   if (poswiadczenieSesji) naglowki.set('x-sesja-pos', String(poswiadczenieSesji).slice(0, 256));
