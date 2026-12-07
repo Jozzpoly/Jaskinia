@@ -49,12 +49,11 @@ export function createPaletteFromSamples(sampleFrames, transparent = false, alph
     }
   }
 
-  if (cursor === 0) {
-    opaque.set([0, 0, 0, 255], 0);
-    cursor = 4;
-  }
+  const paletteInput = cursor === 0
+    ? new Uint8Array([0, 0, 0, 255])
+    : opaque.subarray(0, cursor);
 
-  const palette = quantize(opaque.subarray(0, cursor), transparent ? 255 : 256, { format: 'rgb565' });
+  const palette = quantize(paletteInput, transparent ? 255 : 256, { format: 'rgb565' });
   if (!palette.length) palette.push([0, 0, 0]);
 
   if (transparent) {
@@ -115,7 +114,9 @@ export function mapPixelsToPalette(rgba, width, height, palette, options = {}) {
   }
   if (rgba.length !== width * height * 4) throw new RangeError('rgba length does not match dimensions');
 
-  const indices = applyPalette(rgba, palette, 'rgb565');
+  const indices = dither
+    ? new Uint8Array(width * height)
+    : applyPalette(rgba, palette, 'rgb565');
 
   if (!dither) {
     if (transparent) {
