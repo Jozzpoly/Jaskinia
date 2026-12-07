@@ -65,10 +65,23 @@ export function createPaletteFromSamples(sampleFrames, transparent = false, alph
   return palette;
 }
 
+function distinctPalette(palette) {
+  const colors = [];
+  const seen = new Set();
+  for (const color of palette) {
+    const key = color[0] + ',' + color[1] + ',' + color[2];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    colors.push(color);
+  }
+  return colors;
+}
+
 export function createColorLookup(palette) {
   if (!Array.isArray(palette) || palette.length < 1 || palette.length > 255) {
     throw new RangeError('palette must contain between 1 and 255 opaque colors');
   }
+  const activeColors = distinctPalette(palette);
   const lookup = new Uint8Array(65_536);
 
   for (let key = 0; key < 65_536; key++) {
@@ -81,8 +94,8 @@ export function createColorLookup(palette) {
     let bestIndex = 0;
     let bestDistance = Infinity;
 
-    for (let i = 0; i < palette.length; i++) {
-      const color = palette[i];
+    for (let i = 0; i < activeColors.length; i++) {
+      const color = activeColors[i];
       const dr = r - color[0];
       const dg = g - color[1];
       const db = b - color[2];
@@ -115,9 +128,13 @@ export function mapPixelsToPalette(rgba, width, height, palette, options = {}) {
   }
   if (rgba.length !== width * height * 4) throw new RangeError('rgba length does not match dimensions');
 
+  // The encoder palette is padded for GIF's 256-slot global table. Color
+  // mapping only needs real colors: repeating the final palette entry up to
+  // slot 254 would multiply per-pixel search work without changing the result.
+  const activePalette = distinctPalette(palette);
   const indices = dither
     ? new Uint8Array(width * height)
-    : applyPalette(rgba, palette, 'rgb565');
+    : applyPalette(rgba, activePalette, 'rgb565');
 
   if (!dither) {
     if (transparent) {
