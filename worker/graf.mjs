@@ -61,27 +61,42 @@ export async function zapytaj(fetchFn, token, query, zmienne) {
 const POLA_REPO = `
   nameWithOwner
   defaultBranchRef { name target { ... on Commit { oid
-    checkSuites(last: 10) { nodes { conclusion status updatedAt workflowRun { workflow { name } } } } } } }
+    history(first: 6) { nodes { oid checkSuites(last: 10) { nodes { conclusion status updatedAt workflowRun { workflow { name } } } } } } } } }
   otwarte: pullRequests(states: OPEN, first: 100) { totalCount nodes { isDraft } }
   scalone: pullRequests(states: MERGED) { totalCount }
   zamkniete: pullRequests(states: CLOSED) { totalCount }
   languages(first: 4, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name } } }`;
 
-// Fakty jednego repozytorium z odpowiedzi; brakujące pole to brak cechy, nie zero.
-export function faktyRepo(r) {
+// Fakty jednego repozytorium z odpowiedzi. `pewne`: odpowiedź dla tego repozytorium przyszła bez błędów, więc brak czegoś
+// jest wiedzą (null: repozytorium nie ma głowy, głowa nie ma CI, nie ma języków). Przy odpowiedzi częściowej (GraphQL oddaje
+// `errors` obok `data`) brak to niewiedza: pola nie ma wcale i obserwator zostawia to, co leży (druga linia, 7 XII 2026).
+export function faktyRepo(r, { pewne = true } = {}) {
   const wyn = {};
   const glowa = r && r.defaultBranchRef;
   if (glowa && tekst(glowa.name, 120)) wyn.domyslna_nazwa = tekst(glowa.name, 120);
   const commit = glowa && glowa.target;
   if (commit && sha7(commit.oid)) wyn.head_sha = sha7(commit.oid);
-  // CI głowy domyślnej gałęzi: najnowszy zestaw sprawdzianów z przepływu GitHub Actions (aplikacje bez przepływu pomijamy).
-  const zestawy = (commit && commit.checkSuites && Array.isArray(commit.checkSuites.nodes) ? commit.checkSuites.nodes : [])
-    .filter((z) => z && z.workflowRun && czas(z.updatedAt))
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  const z = zestawy[0];
-  if (z) {
-    const stan = z.status === 'COMPLETED' ? tekst(String(z.conclusion || '').toLowerCase(), 24) : tekst(String(z.status || '').toLowerCase(), 24);
-    if (stan) wyn.ci = { stan, dzien: z.updatedAt, ...(wyn.domyslna_nazwa ? { galaz: wyn.domyslna_nazwa } : {}) };
+  else if (pewne && r && r.defaultBranchRef === null) { wyn.head_sha = null; wyn.ci = null; }
+  // CI domyślnej gałęzi: najnowszy przebieg GitHub Actions z sześciu ostatnich commitów (jak w starej: ostatni przebieg na
+  // domyślnej gałęzi), razem z commitem, na którym był, więc twarz widzi, czy to głowa. Aplikacje bez przepływu (np. budowy
+  // Cloudflare) pomijamy. Sama głowa nie wystarczała: 17 z 29 repozytoriów nie miało przebiegu na najnowszym commicie
+  // (próba na prawdziwym GitHubie, 7 XII 2026) i traciło CI, które stara pokazywała.
+  const historia = commit && commit.history && Array.isArray(commit.history.nodes) ? commit.history.nodes : null;
+  if (historia) {
+    let ci = null;
+    for (const n of historia) {
+      const zestawy = (n && n.checkSuites && Array.isArray(n.checkSuites.nodes) ? n.checkSuites.nodes : [])
+        .filter((z) => z && z.workflowRun && czas(z.updatedAt))
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      const z = zestawy[0];
+      if (!z) continue;
+      const stan = z.status === 'COMPLETED' ? tekst(String(z.conclusion || '').toLowerCase(), 24) : tekst(String(z.status || '').toLowerCase(), 24);
+      if (stan) ci = { stan, dzien: z.updatedAt, ...(wyn.domyslna_nazwa ? { galaz: wyn.domyslna_nazwa } : {}), ...(sha7(n.oid) ? { commit: sha7(n.oid) } : {}) };
+      break;
+    }
+    if (ci) wyn.ci = ci;
+    // w pełnej odpowiedzi brak przebiegu w ostatnich commitach to wiedza: CI tej gałęzi nie ma (a nie CI z pliku starej)
+    else if (pewne) wyn.ci = null;
   }
   const otw = r && r.otwarte, sc = r && r.scalone, za = r && r.zamkniete;
   if (otw && sc && za && liczba(otw.totalCount) !== null && liczba(sc.totalCount) !== null && liczba(za.totalCount) !== null) {
@@ -95,14 +110,16 @@ export function faktyRepo(r) {
       .slice(0, 4)
       .map((e) => [tekst(e.node.name, 40), Math.round((e.size / jez.totalSize) * 1000) / 1000]);
     if (lista.length) wyn.jezyki = lista;
-  }
+    else if (pewne) wyn.jezyki = null;
+  } else if (pewne && jez && jez.totalSize === 0) wyn.jezyki = null;
   return wyn;
 }
 
 // Podsumowanie wielu repozytoriów: porcjami po kilkanaście w jednym zapytaniu (aliasy). Wynik: { repo: Map(nazwa małymi
-// literami -> fakty), luki, zapytan }. Repozytorium, którego odpowiedź nie przyszła, po prostu nie ma wpisu.
+// literami -> fakty), pewne: Set(nazwy małymi literami, których odpowiedź przyszła bez błędów), luki, zapytan }.
+// Repozytorium, którego odpowiedź nie przyszła, po prostu nie ma wpisu.
 export async function podsumowanie({ fetchFn = fetch, token, owner, nazwy, porcja = NAJWIECEJ_W_ZAPYTANIU }) {
-  const wynik = { repo: new Map(), luki: [], zapytan: 0 };
+  const wynik = { repo: new Map(), pewne: new Set(), luki: [], zapytan: 0 };
   const lista = [...new Set((nazwy || []).filter((n) => typeof n === 'string' && WZOR_REPO.test(n)))];
   const n = Math.max(1, Math.min(NAJWIECEJ_W_ZAPYTANIU, Math.trunc(porcja) || NAJWIECEJ_W_ZAPYTANIU));
   for (let i = 0; i < lista.length; i += n) {
@@ -115,8 +132,12 @@ export async function podsumowanie({ fetchFn = fetch, token, owner, nazwy, porcj
     if (o.blad) { wynik.luki.push({ gdzie: 'graf', blad: o.blad, ...(o.status ? { status: o.status } : {}) }); if (o.stop) break; continue; }
     kawalek.forEach((nz, j) => {
       const r = o.dane[`r${j}`];
-      if (!r) { wynik.luki.push({ gdzie: 'graf', repo: nz, blad: 'GraphQL nie oddał repozytorium' }); return; }
-      wynik.repo.set(nz.toLowerCase(), faktyRepo(r));
+      // błędy częściowe niosą ścieżkę, której dotyczą (np. ['r3', 'defaultBranchRef']): tylko dla tego repozytorium
+      const bledyRepo = (o.bledy || []).filter((e) => e && Array.isArray(e.path) && e.path[0] === `r${j}`);
+      if (!r) { wynik.luki.push({ gdzie: 'graf', repo: nz, blad: 'GraphQL nie oddał repozytorium' + (bledyRepo[0] ? ': ' + String(bledyRepo[0].message || '').slice(0, 120) : '') }); return; }
+      if (bledyRepo.length) wynik.luki.push({ gdzie: 'graf', repo: nz, blad: 'GraphQL oddał repozytorium częściowo: ' + String(bledyRepo[0].message || 'błąd').slice(0, 120) });
+      wynik.repo.set(nz.toLowerCase(), faktyRepo(r, { pewne: !bledyRepo.length }));
+      if (!bledyRepo.length) wynik.pewne.add(nz.toLowerCase());
     });
   }
   return wynik;

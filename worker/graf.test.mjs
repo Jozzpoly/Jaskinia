@@ -18,10 +18,13 @@ const odp = (cialo, status = 200) => new Response(JSON.stringify(cialo), { statu
 // workflowRun i nie jest CI; zestaw w kolejce jest starszy niż ukończony.
 const JASKINIA = {
   nameWithOwner: 'Jozzpoly/Jaskinia',
-  defaultBranchRef: { name: 'main', target: { oid: '12bacd937a40cbcb72cb4b8f18f1a676e06fa6bc', checkSuites: { nodes: [
-    { conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-07T18:34:31Z', workflowRun: null },
-    { conclusion: null, status: 'QUEUED', updatedAt: '2026-12-07T18:32:41Z', workflowRun: null },
-    { conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-07T18:33:31Z', workflowRun: { workflow: { name: 'ci' } } },
+  defaultBranchRef: { name: 'main', target: { oid: '12bacd937a40cbcb72cb4b8f18f1a676e06fa6bc', history: { nodes: [
+    { oid: '12bacd937a40cbcb72cb4b8f18f1a676e06fa6bc', checkSuites: { nodes: [
+      { conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-07T18:34:31Z', workflowRun: null },
+      { conclusion: null, status: 'QUEUED', updatedAt: '2026-12-07T18:32:41Z', workflowRun: null },
+      { conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-07T18:33:31Z', workflowRun: { workflow: { name: 'ci' } } },
+    ] } },
+    { oid: '7d97700aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', checkSuites: { nodes: [{ conclusion: 'FAILURE', status: 'COMPLETED', updatedAt: '2026-12-07T01:41:40Z', workflowRun: { workflow: { name: 'ci' } } }] } },
   ] } } },
   otwarte: { totalCount: 12, nodes: [...Array(11).fill({ isDraft: false }), { isDraft: true }] },
   scalone: { totalCount: 116 }, zamkniete: { totalCount: 13 },
@@ -36,16 +39,29 @@ test('G1. fakty repozytorium z prawdziwego kształtu odpowiedzi: głowa, PR-y, C
   assert.equal(f.head_sha, '12bacd9');
   assert.equal(f.domyslna_nazwa, 'main');
   assert.deepEqual(f.pr_liczby, { razem: 141, otwarte: 12, szkice: 1, scalone: 116, zamkniete: 13 });
-  assert.deepEqual(f.ci, { stan: 'success', dzien: '2026-12-07T18:33:31Z', galaz: 'main' });
+  assert.deepEqual(f.ci, { stan: 'success', dzien: '2026-12-07T18:33:31Z', galaz: 'main', commit: '12bacd9' });
   assert.deepEqual(f.jezyki, [['HTML', 0.518], ['JavaScript', 0.464], ['CSS', 0.016], ['Python', 0.002]]);
-  // puste repozytorium: brak gałęzi domyślnej to brak cech, nie zera
+  // puste repozytorium w pełnej odpowiedzi: brak głowy, CI i języków to wiedza (null), a nie zera
   const puste = faktyRepo({ defaultBranchRef: null, otwarte: { totalCount: 0, nodes: [] }, scalone: { totalCount: 0 }, zamkniete: { totalCount: 0 }, languages: { totalSize: 0, edges: [] } });
-  assert.equal(puste.head_sha, undefined);
-  assert.equal(puste.ci, undefined);
-  assert.equal(puste.jezyki, undefined);
+  assert.equal(puste.head_sha, null);
+  assert.equal(puste.ci, null);
+  assert.equal(puste.jezyki, null);
+  // ta sama odpowiedź jako częściowa (z błędami): brak to niewiedza, pól nie ma wcale
+  const czesc = faktyRepo({ defaultBranchRef: null, otwarte: { totalCount: 0, nodes: [] }, scalone: null, zamkniete: { totalCount: 0 }, languages: null }, { pewne: false });
+  assert.deepEqual(Object.keys(czesc), []);
+  // ostatnie commity bez przepływu Actions w pełnej odpowiedzi: CI nie ma (aplikacja bez przepływu się nie liczy)
+  const bezCi = faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'b'.repeat(40), history: { nodes: [{ oid: 'b'.repeat(40), checkSuites: { nodes: [{ conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-07T18:34:31Z', workflowRun: null }] } }] } } } });
+  assert.equal(bezCi.ci, null);
+  // głowa bez przebiegu, poprzedni commit z przebiegiem: CI z tamtego commita, podpisane jego numerem (jak w starej)
+  const wczesniej = faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'd'.repeat(40), history: { nodes: [
+    { oid: 'd'.repeat(40), checkSuites: { nodes: [] } },
+    { oid: 'e'.repeat(40), checkSuites: { nodes: [{ conclusion: 'FAILURE', status: 'COMPLETED', updatedAt: '2026-12-07T13:40:00Z', workflowRun: { workflow: { name: 'ci' } } }] } },
+  ] } } } });
+  assert.deepEqual(wczesniej.ci, { stan: 'failure', dzien: '2026-12-07T13:40:00Z', galaz: 'main', commit: 'eeeeeee' });
+  assert.equal(wczesniej.head_sha, 'ddddddd');
   assert.deepEqual(puste.pr_liczby, { razem: 0, otwarte: 0, szkice: 0, scalone: 0, zamkniete: 0 });
   // przepływ w toku: stan to status, nie wynik
-  const wToku = faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'a'.repeat(40), checkSuites: { nodes: [{ conclusion: null, status: 'IN_PROGRESS', updatedAt: '2026-12-07T19:00:00Z', workflowRun: { workflow: { name: 'ci' } } }] } } } });
+  const wToku = faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'a'.repeat(40), history: { nodes: [{ oid: 'a'.repeat(40), checkSuites: { nodes: [{ conclusion: null, status: 'IN_PROGRESS', updatedAt: '2026-12-07T19:00:00Z', workflowRun: { workflow: { name: 'ci' } } }] } }] } } } });
   assert.equal(wToku.ci.stan, 'in_progress');
 });
 
@@ -222,4 +238,93 @@ test('G9. przerwa GraphQL przy STARSZYM pliku: świeże liczby nie cofają się 
   assert.equal(gif().cechy.za, 5, 'nie cofa się do 0 z pliku');
   assert.equal(repo().wersja, wersjaRepo, 'bez nowej wersji repozytorium');
   assert.equal(gif().wersja, wersjaGif, 'bez nowej wersji gałęzi');
+});
+
+// --- poprawki po wrogim przeglądzie (7 XII 2026): 145-P1, 145-P2, 145-P3 -------------------------------------------------
+
+const plikStarej = (generated, extra = {}) => ({ estate: { generated, coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } }, families: [],
+  repos: [{ name: 'Jaskinia', private: false, default: 'main', prs: { total: 139, open: 11, draft: 0, merged: 115, closed: 13 }, head_sha: '927e674aaa',
+    ci: { runs: 1, def: { c: 'failure', t: '2026-12-07T13:40:00Z', name: 'ci' } }, langs: [['HTML', 0.531], ['JavaScript', 0.457]],
+    branches: [{ n: 'probe/gif', sha: '01f06f4e4a', ts: 1796620890, a: 53, b: 0, s: 'temat probe/gif', pr: { n: 7, st: 'szkic', t: 'GIF' } }], ...extra }] });
+
+function swiatZPlikiem({ plik, odpowiedzGrafu = null, grafAwaria = null }) {
+  const c = caly({ grafAwaria });
+  return async (url, opcje) => {
+    if (String(url).includes('library.json')) return new Response(JSON.stringify(plik), { status: 200 });
+    if (odpowiedzGrafu && String(url) === ADRES_GRAFU && !/refs\(refPrefix/.test(JSON.parse(opcje.body).query)) return new Response(JSON.stringify(odpowiedzGrafu), { status: 200 });
+    return c.fetchFn(url, opcje);
+  };
+}
+const OPCJE = (fetchFn, t) => ({ fetchFn, token: TOKEN, owner: WLAS, teraz: t, biblioteka: 'https://przyklad.test/library.json' });
+const repoJ = (s) => s.spis({ rodzaj: 'repo/1', gdzie: { pelna_nazwa: 'jozzpoly/jaskinia' }, limit: 1 })[0];
+
+test('G10. odpowiedź częściowa GraphQL (errors obok data): luka, a świeże wartości zostają, bez wersji (145-P1)', async () => {
+  const { s } = await swiat();
+  await obejdz(s, OPCJE(swiatZPlikiem({ plik: plikStarej('2026-12-07T13:52:00Z') }), T0));
+  assert.equal(repoJ(s).cechy.head_sha, '12bacd9');
+  const wersja = repoJ(s).wersja;
+  const czesciowa = { data: { r0: { ...JASKINIA, defaultBranchRef: null, scalone: null } }, errors: [{ path: ['r0', 'defaultBranchRef'], message: 'Something went wrong' }, { path: ['r0', 'scalone'], message: 'timeout' }] };
+  const w = await obejdz(s, OPCJE(swiatZPlikiem({ plik: plikStarej('2026-12-07T13:52:00Z'), odpowiedzGrafu: czesciowa }), T0 + 1800 * 1000));
+  assert.ok(w.luki.some((l) => l.gdzie === 'graf' && /częściowo/.test(l.blad)), JSON.stringify(w.luki));
+  assert.equal(repoJ(s).cechy.head_sha, '12bacd9', 'nie cofa się do 927e674 z pliku');
+  assert.equal(repoJ(s).cechy.pr_liczby.otwarte, 12);
+  assert.equal(repoJ(s).cechy.ci.stan, 'success', 'nie bierze failure innego commita z pliku');
+  assert.equal(repoJ(s).wersja, wersja, 'bez nowej wersji');
+});
+
+test('G11. ostatnie commity bez przepływu Actions: CI znika, a nie przychodzi z pliku dla innego commita (145-P1b)', async () => {
+  const { s } = await swiat();
+  const bezCi = { data: { r0: { ...JASKINIA, defaultBranchRef: { name: 'main', target: { oid: 'c'.repeat(40), history: { nodes: [{ oid: 'c'.repeat(40), checkSuites: { nodes: [] } }] } } } } } };
+  await obejdz(s, OPCJE(swiatZPlikiem({ plik: plikStarej('2026-12-07T13:52:00Z'), odpowiedzGrafu: bezCi }), T0));
+  assert.equal(repoJ(s).cechy.head_sha, 'ccccccc');
+  assert.equal(repoJ(s).cechy.ci, undefined);
+});
+
+test('G12. przerwa GraphQL po odświeżeniu pliku starej: bez wersji, dopóki potwierdzenie jest świeże; po 6 godzinach głos ma plik (145-P2)', async () => {
+  const { s } = await swiat();
+  await obejdz(s, OPCJE(swiatZPlikiem({ plik: plikStarej('2026-12-07T13:52:00Z') }), T0));
+  const wR = repoJ(s).wersja;
+  const gif = () => s.wszystkie({ rodzaj: 'galaz/1', gdzie: { repo: repoJ(s).id } }).find((x) => x.cechy.nazwa === 'probe/gif');
+  const wG = gif().wersja;
+  // plik odświeżony godzinę później (nowszy niż rzeczy), GraphQL leży
+  const nowszy = plikStarej(new Date(T0 + 3600 * 1000).toISOString());
+  await obejdz(s, OPCJE(swiatZPlikiem({ plik: nowszy, grafAwaria: 502 }), T0 + 5400 * 1000));
+  assert.equal(repoJ(s).wersja, wR, 'repozytorium bez mignięcia');
+  assert.equal(gif().wersja, wG, 'gałąź bez mignięcia');
+  assert.equal(repoJ(s).cechy.pr_liczby.otwarte, 12);
+  // ponad 6 godzin bez GraphQL: nowszy plik jest najlepszą wiedzą
+  await obejdz(s, OPCJE(swiatZPlikiem({ plik: plikStarej(new Date(T0 + 7 * 3600 * 1000).toISOString()), grafAwaria: 502 }), T0 + 8 * 3600 * 1000));
+  assert.equal(repoJ(s).cechy.pr_liczby.otwarte, 11);
+  // kształt ci z pliku (ci.def) ma nazwę domyślnej gałęzi, jak ci z GraphQL
+  assert.equal(repoJ(s).cechy.ci.galaz, 'main');
+});
+
+test('G13. obejście z tokenem nie przekracza 50 podżądań jednego wywołania (145-P3)', async () => {
+  const { s } = await swiat();
+  const N = 29;
+  const nazwy = Array.from({ length: N }, (_, i) => 'repo' + String(i).padStart(2, '0'));
+  let zadan = 0;
+  const fetchFn = async (url, opcje = {}) => {
+    zadan++;
+    const u = new URL(url);
+    if (String(url) === ADRES_GRAFU) {
+      const c = JSON.parse(opcje.body);
+      if (/refs\(refPrefix/.test(c.query)) return odp({ data: { repository: { refs: { pageInfo: { hasNextPage: false }, nodes: [galazG('main', 'a'.repeat(40), { compare: { aheadBy: 0, behindBy: 0 } })] } } } });
+      const data = {};
+      for (const k of Object.keys(c.variables)) if (/^n\d+$/.test(k)) data['r' + k.slice(1)] = JASKINIA;
+      return odp({ data });
+    }
+    if (u.pathname.startsWith('/users/')) return odp(Number(u.searchParams.get('page') || 1) === 1 ? nazwy.map((n, i) => ({ id: i + 1, name: n, html_url: `https://github.com/${WLAS}/${n}`, private: false, default_branch: 'main', pushed_at: '2026-12-07T00:00:00Z', created_at: '2026-01-01T00:00:00Z' })) : []);
+    if (/\/branches$/.test(u.pathname)) return odp(Number(u.searchParams.get('page') || 1) === 1 ? [{ name: 'main', commit: { sha: 'a'.repeat(40) } }] : []);
+    throw new Error('nieznany adres ' + url);
+  };
+  const w = await obejdz(s, { fetchFn, token: TOKEN, owner: WLAS, teraz: T0, ileRepoNaRaz: 24 });
+  assert.ok(zadan <= 50, `podżądań ${zadan}`);
+  assert.ok(w.luki.some((l) => /limit podżądań/.test(l.blad)));
+  // zwykłe koło alarmu (5 repozytoriów) mieści się bez luki
+  const { s: s2 } = await swiat();
+  zadan = 0;
+  const w2 = await obejdz(s2, { fetchFn, token: TOKEN, owner: WLAS, teraz: T0 });
+  assert.ok(!w2.luki.some((l) => /limit podżądań/.test(l.blad)));
+  assert.ok(zadan <= 20, `koło alarmu: ${zadan}`);
 });

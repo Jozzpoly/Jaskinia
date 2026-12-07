@@ -40,6 +40,15 @@ const SPOKOJNY_PLIK = 'obserwator:spokojny-plik'; // wiek pliku, który obserwat
 const KOLO = 'obserwator:kolo'; // ile zmian zapisano w bieżącym kole gałęzi: koło bez zmian to koło spokojne
 const PROBA = 'obserwator:proba'; // ostatnia próba (także nieudana): czas, stan i skrót luk, żeby awaria była widoczna
 const STRON_GALEZI = 3;
+// Kiedy GraphQL ostatnio potwierdził fakty repozytorium i jego gałęzi (JSON {pełna nazwa: ms}); potwierdzenie bez zmiany treści
+// nie robi wersji rzeczy, więc jego czas trzymamy w meta. Świeże potwierdzenie (do 6 godzin) chroni przed cofnięciem do pliku.
+const GRAF_CZASY = 'obserwator:graf';
+const GRAF_G_CZASY = 'obserwator:graf-galezie';
+const SWIEZY_GRAF_MS = 6 * 60 * 60 * 1000;
+// Plan darmowy Workers: 50 podżądań na jedno wywołanie (alarm albo ręczne obejście). Zapas na repozytorium z partii: do 3 stron
+// REST i do 3 stron GraphQL.
+const NAJWIECEJ_PODZADAN = 50;
+const ZAPAS_NA_REPO = 7;
 const WZOR_WLASCICIELA = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 // Cechy, które zna API (i tylko je wolno z API nadpisywać), oraz te, które przynosi wyłącznie plik.
@@ -174,10 +183,13 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
         zamkniete: Number.isSafeInteger(x.prs.closed) && x.prs.closed >= 0 ? x.prs.closed : 0,
       } : null;
       const ciZr = x.ci && typeof x.ci === 'object' ? (x.ci.def || x.ci.any || null) : null;
+      // ci.def dotyczy domyślnej gałęzi, choć plik nie pisze jej nazwy (br ma tylko ci.any): bez tego ten sam stan z pliku
+      // i z GraphQL różnił się kształtem i robił wersję (druga linia, 7 XII 2026)
+      const galazCi = tekstLubNull(ciZr && ciZr.br, 120) || (ciZr && x.ci && ciZr === x.ci.def ? domyslnaNazwa : null);
       const ci = ciZr && typeof ciZr === 'object' && tekstLubNull(ciZr.c, 24) ? {
         stan: tekstLubNull(ciZr.c, 24),
         ...(czasLubNull(ciZr.t) ? { dzien: czasLubNull(ciZr.t) } : {}),
-        ...(tekstLubNull(ciZr.br, 120) ? { galaz: tekstLubNull(ciZr.br, 120) } : {}),
+        ...(galazCi ? { galaz: galazCi } : {}),
       } : null;
       const maksDzien = iso0(gen).slice(0, 10);
       const dniWpisy = x.days && typeof x.days === 'object' && !Array.isArray(x.days)
@@ -580,10 +592,14 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     }
     const zGrafu = (nazwa) => (graf ? graf.repo.get(String(nazwa).toLowerCase()) || null : null);
     const szczegoly = new Map();
-    // Gorszy wynik nie nadpisuje lepszego: gdy GraphQL w tym obejściu milczy, a rzecz jest NOWSZA niż plik, jej wartości
-    // zostają (pochodzą z wcześniejszego GraphQL); inaczej każda przerwa GraphQL cofałaby świeże liczby do starszego pliku,
-    // a następne obejście z powrotem, i każde takie mignięcie to nowa wersja.
-    const nowszaNizPlik = (rz) => !!(rz && plikOk && Date.parse(rz.cechy.stan_na) > Date.parse(plik.zebrane));
+    // Gorszy wynik nie nadpisuje lepszego: gdy GraphQL w tym obejściu milczy (przerwa, odpowiedź częściowa), a ostatnie jego
+    // potwierdzenie tego repozytorium jest świeże, zostaje to, co leży. Dopiero dłuższa cisza oddaje głos plikowi starej.
+    // Wcześniej porównywaliśmy z wiekiem rzeczy, a ten rusza się tylko przy zmianie treści: każde nowe pokolenie pliku
+    // zdejmowało ochronę i przerwa robiła dwie wersje (druga linia, 7 XII 2026).
+    const czytajCzasy = (k) => { try { const o = JSON.parse(s.r.meta(k) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+    const grafCzasy = czytajCzasy(GRAF_CZASY), grafGCzasy = czytajCzasy(GRAF_G_CZASY);
+    const grafCzasyPrzed = JSON.stringify(grafCzasy), grafGCzasyPrzed = JSON.stringify(grafGCzasy);
+    const swiezy = (mapa, pelna) => Number.isFinite(mapa[pelna]) && teraz - mapa[pelna] < SWIEZY_GRAF_MS;
 
     // --- 2. repozytoria, które zniknęły z PEŁNEJ listy: odkładamy je razem z gałęziami; z niepełnej nigdy ----------
     // (dotyczy też rzeczy, które przyniósł plik: pełna lista z API jest świeższa niż plik)
@@ -602,6 +618,10 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     const galezie = new Map();
     let przerobiony = null;
     for (const pelna of partia) {
+      if (wynik.zadan > NAJWIECEJ_PODZADAN - ZAPAS_NA_REPO) {
+        wynik.luki.push({ gdzie: 'galezie', blad: `limit podżądań jednego wywołania (${NAJWIECEJ_PODZADAN}): dalsze repozytoria w następnym kole` });
+        break;
+      }
       const odlozoneCudzaReka = istnieja.get(pelna);
       if (odlozoneCudzaReka && odlozoneCudzaReka.odlozone && odlozoneCudzaReka.zmienil !== OBSERWATOR) { przerobiony = pelna; continue; }
       const g = await pobierzGalezie(liczacy, naglowki, owner, chciane.get(pelna).nazwa);
@@ -616,6 +636,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         if (d.luka) wynik.luki.push(d.luka);
         if (d.stop) grafStoi = true;
         if (d.galezie.size) szczegoly.set(pelna, d);
+        if (d.pelna && !d.luka) grafGCzasy[pelna] = teraz;
       }
     }
 
@@ -632,9 +653,14 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       const pl = plikowe(zPliku, bylo, rodz);
       // GraphQL jest świeższy niż plik i niż to, co było: jego cechy wygrywają, a czego nie dał, zostaje z pliku albo sprzed
       const gf = zGrafu(r.nazwa);
-      const GRAFOWE = ['head_sha', 'pr_liczby', 'ci', 'jezyki'];
-      const grafowe = gf ? Object.fromEntries(GRAFOWE.filter((k) => gf[k] !== undefined).map((k) => [k, gf[k]]))
-        : token && nowszaNizPlik(bylo) ? Object.fromEntries(GRAFOWE.filter((k) => bylo.cechy[k] !== undefined).map((k) => [k, bylo.cechy[k]])) : {};
+      // Cecha z GraphQL: wartość wygrywa; null to wiedza, że jej nie ma (zdejmujemy też to, co dałby plik); brak pola to
+      // niewiedza: przy świeżym potwierdzeniu zostaje to, co leży, inaczej plik albo to, co było.
+      const grafowe = {}, grafBrak = [];
+      for (const k of ['head_sha', 'pr_liczby', 'ci', 'jezyki']) {
+        if (gf && Object.prototype.hasOwnProperty.call(gf, k)) { if (gf[k] === null) grafBrak.push(k); else grafowe[k] = gf[k]; }
+        else if (token && swiezy(grafCzasy, pelna) && bylo && bylo.cechy[k] !== undefined) grafowe[k] = bylo.cechy[k];
+      }
+      if (gf && graf.pewne.has(String(r.nazwa).toLowerCase())) grafCzasy[pelna] = teraz;
       // Adres strony: stara Jaskinia zna adresy światów, które stoją poza GitHub Pages, a API zgaduje adres z has_pages.
       // Zmierzone 27 XI 2026: z 11 projektów z adresem dwa mają w pliku adres na workers.dev, który odpowiada 200; dla
       // jednego z nich API nie ma nic, dla drugiego podaje adres github.io, który odpowiada 404. Dlatego adres z pliku
@@ -660,6 +686,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         ...(g && g.pelna ? { galezie: g.galezie.length } : bylo && Number.isFinite(bylo.cechy.galezie) ? { galezie: bylo.cechy.galezie } : {}),
         ...pl, ...grafowe, zrodlo_faktow: Object.keys(pl).length ? ZR_OBA : ZR_API,
       };
+      for (const k of grafBrak) delete nowe[k];
       const id = await utrwal('repo', { rodzaj: 'repo/1', klucz: await kluczRepo(pelna), nowe, zarzadzane: [...REPO_API, ...REPO_PLIKOWE, 'zrodlo_faktow'], stara: bylo });
       if (id) rzeczRepo.set(pelna, id);
     }
@@ -687,7 +714,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         const dg = det ? det.galezie.get(b.nazwa) : null;
         const zG = !!(dg && b.commit && dg.commit === b.commit);
         // plik tylko wtedy, gdy zna ten commit i nie jest starszy niż to, co już leży (np. z wcześniejszego GraphQL)
-        const zP = zgodny && !(token && nowszaNizPlik(bylo) && stary === bylo.cechy);
+        const zP = zgodny && !(token && swiezy(grafGCzasy, pelna) && bylo && stary === bylo.cechy);
         const kiedy = zG && dg.kiedy ? dg.kiedy : zP && pg.kiedy ? pg.kiedy : stary.kiedy;
         const temat = zG && dg.temat ? dg.temat : zP && pg.temat ? pg.temat : stary.temat;
         const przed = zG && dg.przed !== undefined ? dg.przed : zP && pg.przed !== null && pg.przed !== undefined ? pg.przed : stary.przed;
@@ -710,6 +737,10 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
     }
 
     przesunKursor(przerobiony, klucze);
+    // czasy potwierdzeń GraphQL: zapis tylko przy zmianie; wpisy starsze niż dwie doby wypadają (wwóz przyjmuje meta do 4000 znaków)
+    const przytnij = (mapa) => { for (const [k, v] of Object.entries(mapa)) if (!Number.isFinite(v) || teraz - v > 2 * 24 * 60 * 60 * 1000) delete mapa[k]; let j = JSON.stringify(mapa); while (j.length > 3800) { const najst = Object.entries(mapa).sort((a, b) => a[1] - b[1])[0]; delete mapa[najst[0]]; j = JSON.stringify(mapa); } return j; };
+    if (JSON.stringify(grafCzasy) !== grafCzasyPrzed) s.r.ustawMeta(GRAF_CZASY, przytnij(grafCzasy));
+    if (JSON.stringify(grafGCzasy) !== grafGCzasyPrzed) s.r.ustawMeta(GRAF_G_CZASY, przytnij(grafGCzasy));
 
     wynik.stan = wynik.luki.length ? 'czesciowe' : 'ok';
     wynik.luki = czysc(wynik.luki);
