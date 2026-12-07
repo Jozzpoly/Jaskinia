@@ -9,6 +9,7 @@ import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
 import { CIALO_DRZWI_NAJWYZEJ } from './drzwi-http.mjs';
+import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
 export { Miejsce } from './miejsce-do.mjs';
 
 // Ciało żądania do drzwi czytamy z granicą, zanim cokolwiek trafi do obiektu Miejsca: do 19 XI 16 MB bez klucza było
@@ -36,7 +37,7 @@ async function cialoZGranica(request, granica) {
 // /api/miejsce/…: wspólny stan po stronie serwera, tylko z kluczem (krok 1 rdzenia, 15 XI 2026; wzięte z dawcy
 // `claude/miejsce-wspolne-2026-11-11`). Worker ustala wykonawcę z klucza i nadpisuje x-kto: nagłówki do Miejsca
 // buduje od zera, więc nic, co przysłał klient, nie przejdzie jako tożsamość.
-async function miejsce(request, env) {
+async function miejsce(request, env, ctx) {
   if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
   const k = await ktoTo(request, env);
   if (!k.ok) return json({ blad: k.blad }, k.status);
@@ -47,7 +48,20 @@ async function miejsce(request, env) {
   const ct = request.headers.get('content-type');
   if (ct) naglowki.set('content-type', ct);
   const doMiejsca = new Request(request.url, { method: request.method, headers: naglowki, body: request.method === 'GET' ? undefined : await request.text() });
-  return obiektMiejsca(env).fetch(doMiejsca);
+  const odp = await obiektMiejsca(env).fetch(doMiejsca);
+  // Maszyna czasu (czas.mjs): ślad odtworzenia trafia do już odtworzonej bazy, czyli po restarcie obiektu. Dlatego dopisuje
+  // go Worker po odpowiedzi, a nie obiekt w trakcie: wszystko, co stary obiekt zapisze, odtworzenie i tak cofnie.
+  if (request.method === 'POST' && new URL(request.url).pathname === ADRES_CZASU + '/cofnij' && odp.status === 200 && ctx && typeof ctx.waitUntil === 'function') {
+    const o = await odp.clone().json().catch(() => null);
+    if (o && typeof o.zakladka_cofniecia === 'string') {
+      const slad = { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: o.akt_przed, budzet: o.budzet };
+      const wyslij = (s) => obiektMiejsca(env).fetch(new Request(new URL(ADRES_CZASU + '/zapisz-odtworzenie', request.url), {
+        method: 'POST', headers: new Headers({ 'x-kto': k.kto, 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify(s),
+      }));
+      ctx.waitUntil(dopiszOdtworzenie(wyslij, slad).then((w) => { if (!w.ok) console.error('maszyna czasu: ślad odtworzenia się nie zapisał: ' + JSON.stringify(w)); }));
+    }
+  }
+  return odp;
 }
 
 // Które Miejsce: nazwa obiektu przychodzi z ustawienia MIEJSCE_NAZWA (domyślnie `dom`). Inna nazwa to inne, puste
@@ -139,7 +153,7 @@ async function srodowisko(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
     if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
@@ -151,7 +165,7 @@ export default {
       if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
       return json(await odpowiedz(env));
     }
-    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env);
+    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env, ctx);
     if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
     if (env && env.ASSETS) return env.ASSETS.fetch(request);
     return new Response('Nie znaleziono', { status: 404 });

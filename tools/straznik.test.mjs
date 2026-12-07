@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parsePatterns, scanText, scanCommitMeta, hashTerm, normalize, scanStaged, scanCommits } from './straznik.mjs';
+import { parsePatterns, scanText, scanCommitMeta, hashTerm, normalize, scanStaged, scanTree, scanCommits } from './straznik.mjs';
 
 const FAKE = parsePatterns(['# zmyślone wzorce', 'Tajne Repo Xyz', 'Żółwik-Testowy', `sha256:${hashTerm('Ukryta Nazwa')}`].join('\n'));
 // Ciągi podobne do sekretów składamy w locie, żeby nie leżały w repo.
@@ -73,6 +73,19 @@ test('na prawdziwym repo: zatrzymuje brudny commit w indeksie i brudnego autora 
     g('reset', '-q', 'b.md');
     g('-c', 'user.name=Żółwik Testowy', 'commit', '-q', '--allow-empty', '-m', 'pusty');
     assert.deepEqual(scanCommits(FAKE, 'HEAD~1..HEAD').map(x => x.field), ['author', 'committer']);
+  } finally { process.chdir(cwd); }
+});
+
+test('nazwy plików z polskimi literami: strażnik czyta je w indeksie i w drzewie, zamiast się wywracać (5 XII 2026)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'straznik-pl-'));
+  const g = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+  g('init', '-q'); g('config', 'user.name', 'Agent'); g('config', 'user.email', 'agent@example.com');
+  writeFileSync(join(dir, 'żółw-ł.md'), 'zobacz Tajne Repo Xyz\n'); g('add', '.');
+  const cwd = process.cwd(); process.chdir(dir);
+  try {
+    assert.deepEqual(scanStaged(FAKE).map(x => [x.file, x.rule]), [['żółw-ł.md', 'wzorzec-prywatny']]);
+    g('commit', '-qm', 'start');
+    assert.deepEqual(scanTree(FAKE, 'HEAD').map(x => [x.file, x.rule]), [['żółw-ł.md', 'wzorzec-prywatny']]);
   } finally { process.chdir(cwd); }
 });
 

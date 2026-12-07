@@ -90,11 +90,12 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 <
 const looksBinary = s => s.includes('\u0000');
 
 export function scanStaged(pats) {
-  const files = git('diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\n').filter(Boolean);
+  // -z: nazwy bez cudzysłowów i kodów ósemkowych; bez tego plik z polską literą w nazwie wywracał strażnika (5 XII 2026)
+  const files = git('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR').split('\0').filter(Boolean);
   return files.flatMap(f => { const t = git('show', ':' + f); return looksBinary(t) ? [] : scanText(t, pats).map(x => ({ file: f, ...x })); });
 }
 export function scanTree(pats, rev = 'HEAD') {
-  const files = git('ls-tree', '-r', '--name-only', rev).split('\n').filter(Boolean);
+  const files = git('ls-tree', '-r', '-z', '--name-only', rev).split('\0').filter(Boolean);
   return files.flatMap(f => { const t = git('show', `${rev}:${f}`); return looksBinary(t) ? [] : scanText(t, pats).map(x => ({ file: f, ...x })); });
 }
 export function scanCommits(pats, range) {

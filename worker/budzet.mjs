@@ -106,6 +106,20 @@ export class Budzet {
     try { this.r.ustawMeta(PRZEDROSTEK + d.dzien, JSON.stringify({ czytane: d.czytane, zapisane: d.zapisane })); } catch { /* suma to miara, jej brak nie może zatrzymać ruchu */ }
   }
 
+  // Po odtworzeniu domu (maszyna czasu, czas.mjs) suma doby wraca z bazą do stanu z tamtej chwili, a bezpiecznik ma liczyć
+  // to, co naprawdę zapisano dziś: suma sprzed odtworzenia podnosi ją z powrotem, nigdy nie obniża (druga linia, 7 XII 2026:
+  // bez tego każde odtworzenie dawało zapętlonemu pisarzowi drugą pulę tego samego dnia). Zwraca, czy coś podniosła.
+  podnies(o) {
+    const s = this._dzis();
+    if (!o || o.dzien !== s.dzien) return false;
+    const cz = Number(o.czytane) || 0, za = Number(o.zapisane) || 0;
+    if (cz <= s.czytane && za <= s.zapisane) return false;
+    s.czytane = Math.max(s.czytane, cz);
+    s.zapisane = Math.max(s.zapisane, za);
+    this.utrwal();
+    return true;
+  }
+
   // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie.
   opis() {
     const d = this.dzis();
