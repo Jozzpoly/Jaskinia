@@ -54,10 +54,12 @@ Testy Node są uruchamiane przez `npm test`. Sam wynik CI nie zastępuje testu w
 
 ## Materiały
 
-- [Strona narzędzia](./index.html)
-- [Aplikacja](./app.mjs)
-- [Silnik GIF](./gif-engine.mjs)
-- [Worker](./gif-worker.mjs)
-- [Analizator nazw](./sequence-names.mjs)
-- [Zegar animacji](./playback.mjs)
-- [Testy silnika](./gif-engine.test.mjs)
+- [Strona narzędzia](../../public/narzedzia/gif-maker/index.html)
+- [Aplikacja](../../public/narzedzia/gif-maker/app.mjs)
+- [Style](../../public/narzedzia/gif-maker/styles.css)
+- [Silnik GIF](../../public/narzedzia/gif-maker/gif-engine.mjs)
+- [Worker](../../public/narzedzia/gif-maker/gif-worker.mjs)
+- [Analizator nazw](../../public/narzedzia/gif-maker/sequence-names.mjs)
+- [Zegar animacji](../../public/narzedzia/gif-maker/playback.mjs)
+- [Testy silnika](../../public/narzedzia/gif-maker/gif-engine.test.mjs)
+- [Vendor gifenc i jego licencja](../../public/narzedzia/gif-maker/vendor/gifenc/)
