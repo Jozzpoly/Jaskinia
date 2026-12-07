@@ -65,16 +65,19 @@
         <input id="suwak-lod" type="range" min="0" max="100" value="62" aria-label="Płynny poziom szczegółu">
       </div>
 
-      <div class="pasek-reki" id="pasek-reki" hidden data-wyjasnij="Narzędzia ręki w układzie stałym (silnik reka-silnik.mjs): grupowanie z gniazdem powrotu, cofanie gestu i dopasowanie kamery.">
+      <div class="pasek-reki" id="pasek-reki" hidden data-wyjasnij="Narzędzia ręki w układzie stałym (silnik reka-silnik.mjs): grupowanie z gniazdem powrotu i zmianą rozmiaru całej grupy, zapisane układy chwila/1 w Miejscu, cofanie gestu i dopasowanie kamery.">
         <button type="button" id="reka-grupuj" title="Zgrupuj zaznaczone rzeczy (Ctrl+G)">Grupuj</button>
         <button type="button" id="reka-rozgrupuj" title="Rozgrupuj (Ctrl+Shift+G)">Rozgrupuj</button>
         <button type="button" id="reka-cofnij" title="Cofnij ruch ręki (Ctrl+Z)" disabled>↶</button>
         <button type="button" id="reka-ponow" title="Ponów ruch ręki (Ctrl+Y)" disabled>↷</button>
         <button type="button" id="reka-calosc" title="Pokaż wszystkie rzeczy w oknie">Całość</button>
+        <button type="button" id="reka-zapisz-uklad" title="Zapisz obecny układ widoku jako chwila/1 w Miejscu">Zapisz układ</button>
+        <select id="reka-uklady" class="scena-select" hidden title="Przywróć zapisany układ widoku (chwila/1)"></select>
       </div>
     </div>
 
     <div class="belka-prawa">
+      <button type="button" class="paragon-czip" id="guzik-wroc-swiat" hidden title="Przywróć schowane okno żywego świata (bez przeładowania gry)"></button>
       <button type="button" class="paragon-czip" id="paragon-czip" hidden data-wyjasnij="Zmiany policzone z żywego dziennika aktów Miejsca od Twojej ostatniej wizyty (zamiast statycznego zrzutu)."></button>
       <span id="metryka-stanu" data-wyjasnij="Żywy stan z /api/srodowisko/opis i kanału WebSocket /api/srodowisko/zywe. Obserwator z tokenem GitHuba odświeża repozytoria i gałęzie na serwerze.">Ładowanie Miejsca…</span>
       <button type="button" class="guzik-panelu aktywny" id="przelacz-puls" title="Pokaż / zwiń dolny wykres Pulsu">Puls</button>
@@ -109,6 +112,7 @@
               <select id="scena-wersja" class="scena-select" title="Wybierz wersję / gałąź świata"></select>
               <button type="button" id="scena-ab" title="Porównaj dwa światy lub dwie wersje A/B obok siebie">⇄ A/B</button>
               <button type="button" id="scena-suwaki-guzik" hidden title="Pokrętła żywego świata (umowa okna)">⚙ Suwaki</button>
+              <button type="button" id="scena-schowaj" title="Schowaj okno świata pod płótno (gra żyje dalej w tle)">Płótno</button>
               <button type="button" id="scena-maks" title="Rozwiń na cały obszar / przywróć podział">⛶</button>
               <a id="scena-nowa-karta" href="#" target="_blank" rel="noopener" class="scena-link" title="Otwórz w osobnej karcie">↗</a>
               <button type="button" id="scena-zamknij" title="Zamknij okno świata">×</button>

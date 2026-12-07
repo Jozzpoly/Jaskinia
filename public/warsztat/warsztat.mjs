@@ -1,12 +1,14 @@
-// Jaskinia — Warsztat v7.2: żywe Miejsce (578 gałęzi + kanał na żywo + zapis miejsce/1, obszar/1, slowo/1),
-// silnik ręki z fizyką styku, 8 uchwytami i grupami (reka-silnik.mjs #141), ciągła drabina LoD,
-// dokowana Scena Światów A/B (gospodarz-okna.mjs #129), Komora 90% pod 2×klik, Statystyki, Paleta Ctrl+K i Samowytłumaczalność (?).
+// Jaskinia — Warsztat v7.3: żywe Miejsce (8 cech telemetrii repo/1 i galaz/1, 578 gałęzi + kanał na żywo + zapis miejsce/1 z szer/wys, grupa/1, chwila/1, obszar/1, slowo/1),
+// silnik ręki z fizyką styku, 8 uchwytami na kartach i grupach (reka-silnik.mjs #141), ciągła drabina LoD,
+// dokowana Scena Światów A/B z żywymi Suwakami pokręteł i wykresami sygnałów (gospodarz-okna.mjs #129), Komora 90% pod 2×klik, Statystyki, Paleta Ctrl+K, Samowytłumaczalność (?) i telefon.
 import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
 import { Reka, polacz, wygladz } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
+import { etykietaPokretla, pokazWartosc, grupuj as grupujPokretla, skadWartosci, ruchWartosci, wartoscZPola, ZMIENIALNE } from '../start/suwaki.mjs';
 
 const BIBLIOTEKA_URL = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json';
 const KLUCZ_WIZYTY = 'jaskinia:warsztat:ostatniAkt';
+const KLUCZ_OTWARTEGO = 'jaskinia:warsztat:otwartySwiat';
 const KLUCZ_TOKENU = 'jaskinia:klucz';
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +27,7 @@ const el = (tag, cechy = {}, ...dzieci) => {
 };
 
 const fmtLiczba = (n) => Number(n || 0).toLocaleString('pl-PL');
+const aktMiejsca = (opis) => Number(opis?.miejsce?.akt ?? opis?.ostatni_akt ?? 0);
 const kiedyRel = (tsMs, teraz = Date.now()) => {
   if (!Number.isFinite(tsMs) || tsMs <= 0) return 'brak daty';
   const min = Math.max(0, Math.round((teraz - tsMs) / 60000));
@@ -67,19 +70,23 @@ const stan = {
   komoraId: null,
   komoraSurowe: false,
   otwartySwiat: null,
+  scenaSchowana: false,
   scenaMaks: false,
-  pokazPuls: true,
-  pokazInspektor: true,
+  pokazPuls: window.innerWidth >= 920,
+  pokazInspektor: window.innerWidth >= 920,
   klucz: sessionStorage.getItem(KLUCZ_TOKENU) || localStorage.getItem(KLUCZ_TOKENU) || '',
   opisMiejsca: null,
   rzeczyMiejsca: [],
   widokStart: null,
+  grupyMiejsca: new Map(),
+  chwileUkladu: [],
   projekty: [],
   rodziny: [],
   obszary: [],
   estateDays: {},
   wiekBiblioteki: null,
   ostatniAktWizyty: Number(localStorage.getItem(KLUCZ_WIZYTY) || 0),
+  widzianyAkt: 0,
   ws: null,
 };
 
@@ -138,9 +145,9 @@ function domyslnyUkladReki(projekty, rodziny) {
       const p = f.lista[pi];
       const mx = p.miejsceZapisane;
       if (mx) {
-        const mw = Number.isFinite(mx.szer) ? mx.szer : Math.round(pr.w * (mx.skala || 1));
-        const mh = Number.isFinite(mx.wys) ? mx.wys : Math.round(pr.h * (mx.skala || 1));
-        wynik.push({ id: p.id, x: mx.x - mw / 2, y: mx.y - mh / 2, w: Math.max(56, mw), h: Math.max(40, mh), grupa: mx.grupa || null });
+        const mw = Math.max(56, Math.min(2400, Number.isFinite(mx.szer) ? mx.szer : Math.round(pr.w * (mx.skala || 1))));
+        const mh = Math.max(40, Math.min(1800, Number.isFinite(mx.wys) ? mx.wys : Math.round(pr.h * (mx.skala || 1))));
+        wynik.push({ id: p.id, x: mx.x - mw / 2, y: mx.y - mh / 2, w: mw, h: mh, grupa: mx.grupa || null });
       } else {
         wynik.push({ id: p.id, x: Math.round(pr.x), y: Math.round(pr.y), w: Math.max(56, Math.round(pr.w)), h: Math.max(40, Math.round(pr.h)), grupa: null });
       }
@@ -152,28 +159,77 @@ function domyslnyUkladReki(projekty, rodziny) {
 reka.naAkt(async (akt) => {
   aktualizujPrzyciskiReki();
   if (!stan.widokStart) return;
-  // Zapis położeń z ręki bezpośrednio do Miejsca jako miejsce/1 (między urządzeniami, nie papier localStorage)
+  const gestId = 'g7-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  let odmowa401 = false;
+
+  // 1. Zapis położeń i niezależnego rozmiaru (szer, wys) z ręki do Miejsca jako miejsce/1
   for (const zm of akt.zmiany || []) {
     const p = stan.projekty.find((x) => x.id === zm.id);
     if (!p || String(p.id).startsWith('lib:')) continue;
     const cx = Math.round(zm.po.x + zm.po.w / 2);
     const cy = Math.round(zm.po.y + zm.po.h / 2);
-    const skala = Math.max(0.4, Math.min(4, Number((zm.po.w / 244).toFixed(2))));
+    const szer = Math.max(48, Math.round(zm.po.w));
+    const wys = Math.max(32, Math.round(zm.po.h));
+    const skala = Math.max(0.4, Math.min(4, Number((szer / 244).toFixed(2))));
     const ist = p.miejsceZapisane;
     const odp = await ruchWMiejscu({
       co: 'poloz',
-      ...(ist?.id ? { id: ist.id, wersja: ist.wersja } : {}),
+      gest: gestId,
+      ...(ist?.id ? { rzecz: ist.id, wersja: ist.wersja } : {}),
       rodzaj: 'miejsce/1',
-      cechy: { widok: stan.widokStart.id, rzecz: p.id, x: cx, y: cy, skala },
+      cechy: { widok: stan.widokStart.id, rzecz: p.id, x: cx, y: cy, skala, szer, wys },
     });
-    if (!odp.ok && odp.status === 401) {
-      toast('Układ zmieniony na ekranie — kliknij "Wejdź głębiej", aby zapisać go na stałe w Miejscu.');
-      break;
-    }
+    if (!odp.ok && odp.status === 401) { odmowa401 = true; break; }
+    if (!odp.ok && odp.status === 409) { odswiezDane(); break; }
     if (odp.ok && odp.dane?.rzecz) {
-      p.miejsceZapisane = { id: odp.dane.rzecz.id, wersja: odp.dane.rzecz.wersja, x: cx, y: cy, skala, szer: zm.po.w, wys: zm.po.h };
+      const idM = typeof odp.dane.rzecz === 'string' ? odp.dane.rzecz : odp.dane.rzecz.id;
+      const werM = Number.isInteger(odp.dane?.wersja) ? odp.dane.wersja : (odp.dane?.rzecz?.wersja ?? ((ist?.wersja || 0) + 1));
+      stan.widzianyAkt = Math.max(stan.widzianyAkt, werM);
+      p.miejsceZapisane = { id: idM, wersja: werM, x: cx, y: cy, skala, szer, wys };
     }
   }
+
+  // 2. Zapis grup (grupa/1) oraz ich gniazd powrotu w Miejscu
+  if (!odmowa401 && akt.grupy) {
+    const poGrupy = new Map((akt.grupy.po?.grupy || []).map((g) => [g.id, g]));
+    const gniazdaPo = akt.grupy.po?.gniazda || [];
+    for (const [znak, gr] of poGrupy) {
+      const czlonkowie = gr.czlonkowie.filter((id) => !String(id).startsWith('lib:'));
+      if (!czlonkowie.length) continue;
+      const istG = stan.grupyMiejsca.get(znak);
+      const gniazdaG = gniazdaPo.filter((s) => s.grupa === znak && !String(s.id).startsWith('lib:')).map(({ id, x, y, w, h }) => ({ id, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }));
+      const odp = await ruchWMiejscu({
+        co: 'poloz',
+        gest: gestId,
+        ...(istG?.id ? { rzecz: istG.id, wersja: istG.wersja } : {}),
+        rodzaj: 'grupa/1',
+        cechy: { widok: stan.widokStart.id, znak, nazwa: istG?.nazwa || ('Grupa ' + znak.slice(-4)), czlonkowie, ...(gniazdaG.length ? { gniazda: gniazdaG } : {}) },
+      });
+      if (!odp.ok && odp.status === 401) { odmowa401 = true; break; }
+      if (!odp.ok && odp.status === 409) { odswiezDane(); break; }
+      if (odp.ok && odp.dane?.rzecz) {
+        const idG = typeof odp.dane.rzecz === 'string' ? odp.dane.rzecz : odp.dane.rzecz.id;
+        const werG = Number.isInteger(odp.dane?.wersja) ? odp.dane.wersja : (odp.dane?.rzecz?.wersja ?? ((istG?.wersja || 0) + 1));
+        stan.widzianyAkt = Math.max(stan.widzianyAkt, werG);
+        stan.grupyMiejsca.set(znak, { id: idG, wersja: werG, znak, nazwa: istG?.nazwa || ('Grupa ' + znak.slice(-4)), czlonkowie, gniazda: gniazdaG });
+      }
+    }
+    if (!odmowa401) {
+      for (const [znak, istG] of [...stan.grupyMiejsca.entries()]) {
+        if (!poGrupy.has(znak) && istG?.id) {
+          const odp = await ruchWMiejscu({ co: 'odloz', gest: gestId, rzecz: istG.id, wersja: istG.wersja, powod: 'rozgrupowane ręką' });
+          if (odp.ok) {
+            if (Number.isInteger(odp.dane?.wersja)) stan.widzianyAkt = Math.max(stan.widzianyAkt, odp.dane.wersja);
+            stan.grupyMiejsca.delete(znak);
+          } else if (odp.status === 409) {
+            odswiezDane();
+          }
+        }
+      }
+    }
+  }
+
+  if (odmowa401) toast('Układ zmieniony na ekranie — kliknij "Wejdź głębiej", aby zapisać go na stałe w Miejscu.');
 });
 
 // --- BUDOWA MODELU: MIEJSCE JAKO GŁÓWNE ŻYWE ŹRÓDŁO + UZUPEŁNIENIE TELEMETRII Z LIBRARY.JSON ---
@@ -201,14 +257,27 @@ function zbudujModel({ spis, opis, lib }) {
   stan.obszary = rzeczy.filter((r) => r.rodzaj?.startsWith('obszar/') && !r.odlozone);
 
   const miejscaWgRzeczy = new Map();
+  const grupyMapa = new Map();
+  const chwile = [];
   for (const r of rzeczy) {
     if (r.rodzaj?.startsWith('miejsce/') && !r.odlozone && (!stan.widokStart || r.cechy?.widok === stan.widokStart.id)) {
       miejscaWgRzeczy.set(r.cechy.rzecz, {
         id: r.id, wersja: r.wersja, x: r.cechy.x, y: r.cechy.y,
         skala: r.cechy.skala || 1, szer: r.cechy.szer, wys: r.cechy.wys,
       });
+    } else if (r.rodzaj?.startsWith('grupa/') && !r.odlozone && (!stan.widokStart || r.cechy?.widok === stan.widokStart.id)) {
+      const znak = r.cechy?.znak || r.id;
+      grupyMapa.set(znak, {
+        id: r.id, wersja: r.wersja, znak, nazwa: r.cechy?.nazwa || 'Grupa',
+        czlonkowie: Array.isArray(r.cechy?.czlonkowie) ? r.cechy.czlonkowie : [],
+        gniazda: Array.isArray(r.cechy?.gniazda) ? r.cechy.gniazda : [],
+      });
+    } else if (r.rodzaj?.startsWith('chwila/') && !r.odlozone && (!stan.widokStart || r.cechy?.widok === stan.widokStart.id)) {
+      chwile.push(r);
     }
   }
+  stan.grupyMiejsca = grupyMapa;
+  stan.chwileUkladu = chwile.sort((a, b) => (b.cechy?.akt || 0) - (a.cechy?.akt || 0));
 
   const libPoNazwie = new Map();
   if (lib && Array.isArray(lib.repos)) {
@@ -242,6 +311,10 @@ function zbudujModel({ spis, opis, lib }) {
         sha: r.cechy.commit || '',
         ts: r.cechy.kiedy ? Math.floor(Date.parse(r.cechy.kiedy) / 1000) : (r.zmieniono ? Math.floor(Date.parse(r.zmieniono) / 1000) : 0),
         s: r.cechy.temat || '',
+        domyslna: r.cechy.domyslna === true,
+        a: Number.isFinite(r.cechy.przed) ? r.cechy.przed : undefined,
+        b: Number.isFinite(r.cechy.za) ? r.cechy.za : undefined,
+        pr: r.cechy.pr || null,
         zrodlo: 'Miejsce',
       });
     }
@@ -284,19 +357,32 @@ function zbudujModel({ spis, opis, lib }) {
     const goscKod = relKod ? goscie.find((g) => g.id === relKod.cechy?.skad && g.cechy?.kod) : null;
     const goscUrl = strona ? goscie.find((g) => typeof g.cechy?.adres === 'string' && g.cechy.adres.startsWith(strona)) : null;
 
-    // Łączymy żywą listę gałęzi z Miejsca (GitHub API z tokenem) z wyprzedzeniem ahead/behind z library.json
+    // Łączymy żywą listę gałęzi z Miejsca (8 cech obserwatora!) z zapasowym wyprzedzeniem z library.json
     const libGalMapa = new Map((rLib?.branches || []).map((b) => [b.n, b]));
     const zyweGal = rzeczM && galezieMiejsca.has(rzeczM.id) ? galezieMiejsca.get(rzeczM.id) : [];
     const galezie = zyweGal.length
       ? zyweGal.map((g) => {
         const lb = libGalMapa.get(g.n);
-        return { ...g, ts: lb?.ts || g.ts, s: g.s || lb?.s || '', a: lb?.a || 0, b: lb?.b || 0 };
+        return {
+          ...g,
+          ts: g.ts || lb?.ts || 0,
+          s: g.s || lb?.s || '',
+          a: g.a !== undefined ? g.a : (lb?.a || 0),
+          b: g.b !== undefined ? g.b : (lb?.b || 0),
+          pr: g.pr || lb?.pr || null,
+        };
       })
       : (rLib?.branches || []);
 
-    const dryf = analizujDryfMaina(galezie, rLib?.default || 'main');
-    const ustalenia = Array.isArray(rLib?.findings) ? rLib.findings : [];
+    const domyslnaGa = c.domyslna_nazwa || zyweGal.find((g) => g.domyslna)?.n || rLib?.default || 'main';
+    const dryf = analizujDryfMaina(galezie, domyslnaGa);
+    const ustaleniaMiejsca = Array.isArray(c.ustalenia)
+      ? c.ustalenia.map((u) => ({ rule: u.regula || '', sev: u.waga || 'mid', title: u.tytul || '', detail: u.opis || '' }))
+      : null;
+    const ustalenia = ustaleniaMiejsca || (Array.isArray(rLib?.findings) ? rLib.findings : []);
     const ostatniMs = Date.parse(c.ostatni_push || c.zycie || '') || (rLib?.last_ts ? rLib.last_ts * 1000 : 0);
+    const prMiejsca = c.pr_liczby ? { total: c.pr_liczby.razem || 0, open: c.pr_liczby.otwarte || 0, merged: c.pr_liczby.scalone || 0 } : null;
+    const dniMiejsca = c.aktywnosc?.dni || rLib?.days || {};
 
     projekty.push({
       id: rzeczM?.id || 'lib:' + klucz,
@@ -316,11 +402,14 @@ function zbudujModel({ spis, opis, lib }) {
       zmienionoMiejscaMs: rzeczM?.zmieniono ? Date.parse(rzeczM.zmieniono) : 0,
       zycieTekst: c.zycie || rLib?.life || '',
       commity: Number(c.commity ?? rLib?.commits ?? 0),
-      prs: rLib?.prs || { total: 0, open: 0, merged: 0 },
+      prs: prMiejsca || rLib?.prs || { total: 0, open: 0, merged: 0 },
+      ci: c.ci || (rLib?.ci?.def || rLib?.ci?.any) || null,
+      jezyki: c.jezyki || rLib?.langs || [],
+      notatkaStanu: c.notatka_stanu || (Array.isArray(rLib?.stated) ? rLib.stated[0] : null) || null,
       galezie,
       ileGalezi: zyweGal.length || Number(c.galezie ?? galezie.length ?? 0),
       ileGaleziWMiejscu: zyweGal.length,
-      days: rLib?.days || {},
+      days: dniMiejsca,
       ustalenia,
       dryf,
       maAlarmPrawdy: dryf.wTyleDni >= 7 || dryf.maxAhead >= 10 || ustalenia.some((u) => u.sev === 'high' || u.sev === 'mid'),
@@ -368,11 +457,35 @@ function zbudujModel({ spis, opis, lib }) {
   }
 
   const ukladStartowy = domyslnyUkladReki(stan.projekty, stan.rodziny);
+  const czlonkowieGrup = new Map();
+  for (const [znak, gr] of stan.grupyMiejsca) for (const idC of gr.czlonkowie) czlonkowieGrup.set(idC, znak);
+  for (const r of ukladStartowy) if (czlonkowieGrup.has(r.id)) r.grupa = czlonkowieGrup.get(r.id);
   reka.ustawRzeczy(ukladStartowy);
+  reka.gniazda.clear();
+  for (const [znak, gr] of stan.grupyMiejsca) {
+    if (!reka.grupy.has(znak)) continue;
+    for (const s of gr.gniazda || []) {
+      if (reka.rzeczy.has(s.id) && Number.isFinite(s.x) && Number.isFinite(s.y) && s.w > 0 && s.h > 0) {
+        reka.gniazda.set(s.id, { grupa: znak, x: s.x, y: s.y, w: s.w, h: s.h });
+      }
+    }
+  }
+  odswiezSelectUkladow();
   if (!rekaZainicjowana && ukladStartowy.length) {
     rekaZainicjowana = true;
     dopasujKamereReki();
   }
+}
+
+function odswiezSelectUkladow() {
+  const sel = $('reka-uklady');
+  if (!sel) return;
+  if (!stan.chwileUkladu.length) { sel.hidden = true; return; }
+  sel.hidden = false;
+  sel.replaceChildren(
+    el('option', { value: '', tekst: `Układy (${stan.chwileUkladu.length})…` }),
+    ...stan.chwileUkladu.map((ch) => el('option', { value: ch.id, tekst: `${ch.cechy?.nazwa || 'Układ'} (#${ch.cechy?.akt})` }))
+  );
 }
 
 function dopasujKamereReki() {
@@ -483,19 +596,45 @@ function rysujArchipelag() {
 
   const ciekleKarty = new Map();
   const ciekleWyspy = new Map();
+  let wysCiekla = H;
   if (aktywneRodziny.length) {
-    const W0 = 1560, H0 = 980;
-    const elRodzin = aktywneRodziny.map((f, i) => ({ i, waga: f.lista.reduce((a, p) => a + wagaProjektu(p), 0) })).sort((a, b) => b.waga - a.waga);
-    const drzewoR = zbudujDrzewo(elRodzin, W0, H0);
-    const refWyspy = new Map(rozwinDrzewoCiekle(drzewoR, 0, 0, W0, H0, 6, false));
-    for (const [idx, rf] of rozwinDrzewoCiekle(drzewoR, 4, 4, Math.max(240, W - 8), Math.max(180, H - 8), 6, false)) {
-      const f = aktywneRodziny[idx];
-      const refF = refWyspy.get(idx) || rf;
-      ciekleWyspy.set(f.id, rf);
-      const cialo = { x: rf.x + 4, y: rf.y + 23, w: Math.max(32, rf.w - 8), h: Math.max(22, rf.h - 27) };
-      const drzewoP = zbudujDrzewo(f.lista.map((p, pi) => ({ i: pi, waga: wagaProjektu(p) })), Math.max(32, refF.w - 8), Math.max(22, refF.h - 27));
-      for (const [pi, pr] of rozwinDrzewoCiekle(drzewoP, cialo.x, cialo.y, cialo.w, cialo.h, 4.5, false)) {
-        ciekleKarty.set(f.lista[pi].id, pr);
+    if (W < 640) {
+      // Telefon / wąskie okno: czytelna pionowa kolumna rodzin z 2-kolumnową siatką kart (zero mikropaseczków)
+      let yKurs = 6;
+      const kol = W >= 340 ? 2 : 1;
+      const wysK = 82, odstep = 6;
+      for (const f of aktywneRodziny) {
+        const wiersze = Math.ceil(f.lista.length / kol);
+        const wysRodz = 28 + wiersze * wysK + Math.max(0, wiersze - 1) * odstep + 8;
+        const rf = { x: 4, y: yKurs, w: W - 8, h: wysRodz };
+        ciekleWyspy.set(f.id, rf);
+        const szerK = (rf.w - 10 - (kol - 1) * odstep) / kol;
+        f.lista.forEach((p, pi) => {
+          const rW = Math.floor(pi / kol), rK = pi % kol;
+          ciekleKarty.set(p.id, {
+            x: rf.x + 5 + rK * (szerK + odstep),
+            y: rf.y + 25 + rW * (wysK + odstep),
+            w: szerK,
+            h: wysK,
+          });
+        });
+        yKurs += wysRodz + 8;
+      }
+      wysCiekla = Math.max(H, yKurs + 8);
+    } else {
+      const W0 = 1560, H0 = 980;
+      const elRodzin = aktywneRodziny.map((f, i) => ({ i, waga: f.lista.reduce((a, p) => a + wagaProjektu(p), 0) })).sort((a, b) => b.waga - a.waga);
+      const drzewoR = zbudujDrzewo(elRodzin, W0, H0);
+      const refWyspy = new Map(rozwinDrzewoCiekle(drzewoR, 0, 0, W0, H0, 6, false));
+      for (const [idx, rf] of rozwinDrzewoCiekle(drzewoR, 4, 4, Math.max(240, W - 8), Math.max(180, H - 8), 6, false)) {
+        const f = aktywneRodziny[idx];
+        const refF = refWyspy.get(idx) || rf;
+        ciekleWyspy.set(f.id, rf);
+        const cialo = { x: rf.x + 4, y: rf.y + 23, w: Math.max(32, rf.w - 8), h: Math.max(22, rf.h - 27) };
+        const drzewoP = zbudujDrzewo(f.lista.map((p, pi) => ({ i: pi, waga: wagaProjektu(p) })), Math.max(32, refF.w - 8), Math.max(22, refF.h - 27));
+        for (const [pi, pr] of rozwinDrzewoCiekle(drzewoP, cialo.x, cialo.y, cialo.w, cialo.h, 4.5, false)) {
+          ciekleKarty.set(f.lista[pi].id, pr);
+        }
       }
     }
   }
@@ -511,8 +650,9 @@ function rysujArchipelag() {
   // 3. Płynne połączenie (polacz z #141)
   const polaczone = polacz(staleEkran, ciekleKarty, stan.t);
   const kMorf = wygladz(stan.t);
+  const wysSceny = Math.round(H + (wysCiekla - H) * kMorf);
 
-  scena.style.height = H + 'px';
+  scena.style.height = wysSceny + 'px';
   scena.replaceChildren();
   warstwaReki.replaceChildren();
 
@@ -552,7 +692,7 @@ function rysujArchipelag() {
 
   for (const p of widoczne) {
     const k = polaczone.get(p.id);
-    if (!k || k.x > W || k.y > H || k.x + k.w < 0 || k.y + k.h < 0) continue;
+    if (!k || k.x > W || k.y > wysSceny || k.x + k.w < 0 || k.y + k.h < 0) continue;
     const mr = metaReki.get(p.id);
     const b = barwaZycia(p.ostatniMs, teraz);
     const wEf = k.w * mnoznikLod, hEf = k.h * mnoznikLod;
@@ -649,7 +789,7 @@ function rysujArchipelag() {
       }));
     }
     for (const u of stanR.uchwyty) {
-      warstwaReki.append(el('div', { klasa: 'uchwyt-rozmiaru', styl: `left:${u.sx.toFixed(1)}px;top:${u.sy.toFixed(1)}px;` }));
+      warstwaReki.append(el('div', { klasa: 'uchwyt-rozmiaru', 'data-uchwyt': u.uchwyt, styl: `left:${u.sx.toFixed(1)}px;top:${u.sy.toFixed(1)}px;` }));
     }
     if (stanR.ramka) {
       const rm = stanR.ramka;
@@ -741,7 +881,20 @@ function rysujPuls() {
   $('puls-opis').textContent = `${fmtLiczba(sumaKom)} commitów · ${fmtLiczba(sumaGal)} żywych gałęzi w ${stan.projekty.length} światach`;
   $('puls-zrodlo').textContent = stan.wiekBiblioteki ? `(histogram dzienny z biblioteki: ${stan.wiekBiblioteki.slice(0, 16).replace('T', ' ')})` : '';
 
-  const dni = Object.entries(stan.estateDays || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-120);
+  const sumaDniPuls = new Map();
+  for (const p of stan.projekty) {
+    for (const [dz, ile] of Object.entries(p.days || {})) {
+      const v = typeof ile === 'object' ? Number(ile?.c ?? ile?.commits ?? 0) : Number(ile || 0);
+      if (v > 0) sumaDniPuls.set(dz, (sumaDniPuls.get(dz) || 0) + v);
+    }
+  }
+  if (!sumaDniPuls.size) {
+    for (const [dz, ile] of Object.entries(stan.estateDays || {})) {
+      const v = typeof ile === 'object' ? Number(ile?.c ?? ile?.commits ?? 0) : Number(ile || 0);
+      if (v > 0) sumaDniPuls.set(dz, v);
+    }
+  }
+  const dni = [...sumaDniPuls.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-120);
   if (!dni.length) return;
   const max = Math.max(1, ...dni.map((d) => Number(d[1]) || 0));
   wykres.replaceChildren(...dni.map(([data, ile]) => {
@@ -818,7 +971,7 @@ function rysujInspektor() {
   const rodz = stan.rodziny.find((f) => f.id === p.rodzina);
   const poleTekst = el('textarea', { klasa: 'pole-notatka', placeholder: `Zostaw słowo przy '${p.tytul}' w Miejscu dla agentów…` });
 
-  kontener.append(
+  kontener.append(...[
     el('div', { klasa: 'insp-naglowek' },
       el('h2', { tekst: p.tytul }),
       el('div', { klasa: 'insp-meta' },
@@ -867,11 +1020,131 @@ function rysujInspektor() {
         })
       )
     )
-  );
+  ].filter(Boolean));
 }
 
-// --- DOKOWANA SCENA ŻYWEGO ŚWIATA ---
+// --- DOKOWANA SCENA ŻYWEGO ŚWIATA + SUWAKI POKRĘTEŁ + TELEMETRIA SYGNAŁÓW ---
 const suwakiAktywne = new Set();
+const historiaSygnalow = new Map();
+let ostatnieZdarzenieSwiata = '';
+
+function rysujTelemetrieSceny() {
+  const tele = $('scena-telemetria');
+  if (!historiaSygnalow.size && !ostatnieZdarzenieSwiata) { tele.hidden = true; return; }
+  tele.hidden = false;
+  const elementy = [...historiaSygnalow.entries()].slice(0, 4).map(([nazwa, seria]) => {
+    const ost = seria[seria.length - 1];
+    let iskra = null;
+    if (seria.length >= 2) {
+      const min = Math.min(...seria), max = Math.max(...seria), roz = Math.max(1e-6, max - min);
+      const pkt = seria.map((v, i) => `${((i / (seria.length - 1)) * 34 + 1).toFixed(1)},${(11 - ((v - min) / roz) * 9).toFixed(1)}`).join(' ');
+      iskra = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      iskra.setAttribute('viewBox', '0 0 36 12');
+      iskra.setAttribute('style', 'width:36px;height:12px;');
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', '#7ef7a4');
+      poly.setAttribute('stroke-width', '1.3');
+      poly.setAttribute('points', pkt);
+      iskra.append(poly);
+    }
+    return el('span', { klasa: 'tele-sygnal' }, el('span', { tekst: `${nazwa}: ${typeof ost === 'number' ? (Math.abs(ost) >= 100 ? Math.round(ost) : ost.toFixed(2)) : ost}` }), iskra);
+  });
+  if (ostatnieZdarzenieSwiata) elementy.push(el('span', { klasa: 'tele-zdarzenie', tekst: `⚡ ${ostatnieZdarzenieSwiata}` }));
+  tele.replaceChildren(el('div', { klasa: 'tele-rzad' }, ...elementy));
+}
+
+async function rysujPanelSuwakowSceny() {
+  const kont = $('scena-suwaki');
+  if (kont.hidden) return;
+  const swiat = stan.otwartySwiat;
+  const zasieg = swiat?.gosc?.id || null;
+  const nazwy = [...suwakiAktywne].slice(0, 64);
+  if (!nazwy.length) {
+    kont.replaceChildren(el('strong', { tekst: 'Pokrętła żywego świata' }), el('p', { styl: 'color:var(--ciche);margin:4px 0;', tekst: 'Ten świat nie zapytał jeszcze o żadne pokrętła.' }));
+    return;
+  }
+  const url = `/api/srodowisko/ustawienia?nazwy=${encodeURIComponent(nazwy.join(','))}${zasieg ? `&zasieg=${encodeURIComponent(zasieg)}` : ''}`;
+  const dane = await fetch(url, { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!dane || !Array.isArray(dane.pokretla)) {
+    kont.replaceChildren(el('strong', { tekst: 'Pokrętła żywego świata' }), el('p', { styl: 'color:var(--ciche);margin:4px 0;', tekst: nazwy.join(', ') }));
+    return;
+  }
+  const wartosci = dane.wartosci || {};
+  const pogrupowane = grupujPokretla(dane.pokretla, suwakiAktywne);
+  const dzieci = [
+    el('div', { styl: 'display:flex;justify-content:space-between;align-items:center;' },
+      el('strong', { tekst: 'Pokrętła świata' }),
+      el('span', { styl: 'font-size:10px;color:var(--ciche);', tekst: zasieg ? 'zapis w zasięgu świata' : 'tylko podgląd' })
+    ),
+  ];
+
+  const powiadomSwiatOZmianie = () => {
+    for (const idR of ['ramka-a', 'ramka-b']) {
+      const r = $(idR);
+      try { r?.contentWindow?.postMessage({ jaskinia: 1, type: 'changed', what: 'ustawienia' }, '*'); } catch {}
+    }
+  };
+
+  for (const [nazwaGrupy, listaD] of pogrupowane) {
+    const sekcja = el('div', { klasa: 'suwak-grupa' }, el('div', { klasa: 'suwak-grupa-tytul', tekst: nazwaGrupy }));
+    for (const d of listaD) {
+      const et = etykietaPokretla(d);
+      const wpis = wartosci[d.nazwa];
+      const biezaca = wpis ? wpis.wartosc : d.domyslna;
+      const etykWart = el('span', { tekst: pokazWartosc(biezaca, d.jednostka) });
+      let kontrolka = null;
+
+      const zapisz = async (surowa) => {
+        const w = wartoscZPola(d, surowa);
+        if (w === undefined) return;
+        etykWart.textContent = pokazWartosc(w, d.jednostka);
+        if (!zasieg) { toast('Ten świat czyta ustawienia wspólne Miejsca (brak rzeczy gosc/1).'); return; }
+        const ruch = ruchWartosci(d.nazwa, zasieg, w);
+        if (!ruch) return;
+        const odp = await ruchWMiejscu(ruch);
+        if (!odp.ok) {
+          if (odp.status === 401) $('drzwi-tlo').hidden = false;
+          toast('Nie zapisano pokrętła: ' + odp.blad);
+          return;
+        }
+        powiadomSwiatOZmianie();
+      };
+
+      if (ZMIENIALNE.includes(d.typ)) {
+        if (d.typ === 'liczba' || d.typ === 'czas') {
+          const od = Number.isFinite(d.zakres?.od) ? d.zakres.od : (Number.isFinite(d.twarde?.od) ? d.twarde.od : 0);
+          const doW = Number.isFinite(d.zakres?.do) ? d.zakres.do : (Number.isFinite(d.twarde?.do) ? d.twarde.do : Math.max(100, Number(biezaca || 1) * 2));
+          const krok = Number.isFinite(d.zakres?.krok) ? d.zakres.krok : ((doW - od) / 100 || 1);
+          const rng = el('input', { type: 'range', min: od, max: doW, step: krok, value: biezaca });
+          rng.addEventListener('input', () => { etykWart.textContent = pokazWartosc(Number(rng.value), d.jednostka); });
+          rng.addEventListener('change', () => zapisz(rng.value));
+          kontrolka = el('div', { klasa: 'suwak-ster' }, rng);
+        } else if (d.typ === 'tak-nie') {
+          const chk = el('input', { type: 'checkbox', ...(biezaca ? { checked: true } : {}) });
+          chk.addEventListener('change', () => zapisz(chk.checked));
+          kontrolka = el('label', { klasa: 'suwak-ster', styl: 'font-size:11px;cursor:pointer;' }, chk, el('span', { tekst: 'Włączone' }));
+        } else if (d.typ === 'wybor' && Array.isArray(d.wartosci)) {
+          const sel = el('select', { klasa: 'scena-select', styl: 'width:100%;max-width:100%;' },
+            ...d.wartosci.map((w) => el('option', { value: w, selected: w === biezaca, tekst: w }))
+          );
+          sel.addEventListener('change', () => zapisz(sel.value));
+          kontrolka = sel;
+        }
+      }
+
+      sekcja.append(el('div', { klasa: 'suwak-wiersz' },
+        el('div', { klasa: 'suwak-nagl' }, el('strong', { tekst: et.nazwa }), etykWart),
+        et.opis ? el('div', { klasa: 'suwak-opis', tekst: et.opis }) : null,
+        kontrolka,
+        el('div', { klasa: 'suwak-skad', tekst: skadWartosci(wpis, zasieg, d) })
+      ));
+    }
+    dzieci.push(sekcja);
+  }
+  kont.replaceChildren(...dzieci);
+}
+
 const gospodarz = utworzGospodarzaOkna({
   czytajSciezke: async (_o, sciezka) => (await fetch(sciezka, { headers: naglowkiMiejsca() })).json(),
   zapiszRuch: () => Promise.reject(new Error('Start czyta pokoleniem 2')),
@@ -884,33 +1157,54 @@ const gospodarz = utworzGospodarzaOkna({
   naMowe: (_o, m) => {
     if (m.type === 'state') $('scena-mowa').textContent = m.tekst || '';
     else if (m.type === 'signals' && m.values) {
-      const tele = $('scena-telemetria');
-      tele.hidden = false;
-      tele.textContent = Object.entries(m.values).slice(0, 5).map(([k, v]) => `${k}: ${typeof v === 'number' ? v.toFixed(1) : v}`).join('  ·  ');
+      for (const [k, v] of Object.entries(m.values).slice(0, 6)) {
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          if (!historiaSygnalow.has(k)) historiaSygnalow.set(k, []);
+          const arr = historiaSygnalow.get(k);
+          arr.push(v);
+          if (arr.length > 24) arr.shift();
+        }
+      }
+      rysujTelemetrieSceny();
+    } else if (m.type === 'event' || m.type === 'flag') {
+      ostatnieZdarzenieSwiata = String(m.tekst || m.name || m.label || m.type).slice(0, 80);
+      rysujTelemetrieSceny();
     }
   },
   naUstawienia: (_o, { nazwy }) => {
+    const przed = suwakiAktywne.size;
     for (const n of nazwy) suwakiAktywne.add(n);
-    if (suwakiAktywne.size) $('scena-suwaki-guzik').hidden = false;
+    if (suwakiAktywne.size) {
+      $('scena-suwaki-guzik').hidden = false;
+      $('scena-suwaki-guzik').textContent = `⚙ Suwaki (${suwakiAktywne.size})`;
+      if (!$('scena-suwaki').hidden && suwakiAktywne.size !== przed) rysujPanelSuwakowSceny();
+    }
   },
 });
 
 addEventListener('message', (e) => {
   const m = e.data;
   if (!m || typeof m !== 'object' || m.jaskinia !== 1) return;
-  const ramkaA = $('ramka-a');
-  if (ramkaA && e.source === ramkaA.contentWindow) {
-    const g = stan.otwartySwiat?.gosc;
-    gospodarz.obsluzWiadomosc({ id: 'scena-a', ramka: ramkaA, gosc: g ? { id: g.id, nazwa: g.tytul || g.cechy?.nazwa || null, umowa: g.cechy?.umowa || null } : null }, m);
+  for (const [idS, elId] of [['scena-a', 'ramka-a'], ['scena-b', 'ramka-b']]) {
+    const ramka = $(elId);
+    if (ramka && e.source === ramka.contentWindow) {
+      const g = stan.otwartySwiat?.gosc;
+      gospodarz.obsluzWiadomosc({ id: idS, ramka, gosc: g ? { id: g.id, nazwa: g.tytul || g.cechy?.nazwa || null, umowa: g.cechy?.umowa || null } : null }, m);
+    }
   }
 });
 
-function uruchomSwiat(p) {
+function uruchomSwiat(p, { zapiszPamiec = true } = {}) {
   if (!p || !p.adresGry) return;
   if (stan.tryb !== 'archipelag') przelaczTryb('archipelag');
   stan.otwartySwiat = p;
+  stan.scenaSchowana = false;
   stan.wybranyId = p.id;
+  if (zapiszPamiec) localStorage.setItem(KLUCZ_OTWARTEGO, JSON.stringify({ id: p.id, schowana: false }));
+  $('guzik-wroc-swiat').hidden = true;
   suwakiAktywne.clear();
+  historiaSygnalow.clear();
+  ostatnieZdarzenieSwiata = '';
   $('scena-suwaki-guzik').hidden = true;
   $('scena-suwaki').hidden = true;
   $('scena-mowa').textContent = '';
@@ -1009,7 +1303,7 @@ function rysujWidokStatystyk() {
   $('widok-statystyki').replaceChildren(
     el('div', { klasa: 'macierz-naglowek' },
       el('h1', { tekst: 'Statystyki i Kondycja Archipelagu' }),
-      el('span', { styl: 'color:var(--opis);font-size:12px;', tekst: `Żywy stan Miejsca (akt #${stan.opisMiejsca?.ostatni_akt ?? '—'}, ${stan.rzeczyMiejsca.length} rzeczy na serwerze)` })
+      el('span', { styl: 'color:var(--opis);font-size:12px;', tekst: `Żywy stan Miejsca (akt #${aktMiejsca(stan.opisMiejsca) || '—'}, ${stan.rzeczyMiejsca.length} rzeczy na serwerze)` })
     ),
     el('div', { klasa: 'karty-kpi' },
       el('div', { klasa: 'kpi-karta' }, el('div', { klasa: 'kpi-liczba', tekst: String(stan.projekty.length) }), el('div', { klasa: 'kpi-opis', tekst: 'Światów i projektów w archipelagu' })),
@@ -1083,7 +1377,7 @@ function rysujWidokPol() {
   const opcjeWolno = [
     ['nic', 'Tylko właściciel (agentom nic)'],
     ['proponowac', 'Tylko propozycje do przyjęcia'],
-    ['ukladac', 'Układać i porządkować (z cofnięciem)'],
+    ['porzadkowac', 'Układać i porządkować (z cofnięciem)'],
     ['prowadzic', 'Prowadzić samodzielnie w granicach Pola'],
   ];
   $('widok-pola').replaceChildren(
@@ -1098,7 +1392,7 @@ function rysujWidokPol() {
           ...opcjeWolno.map(([w, opis]) => el('option', { value: w, selected: c.ile_wolno === w, tekst: opis }))
         );
         sel.addEventListener('change', async () => {
-          const odp = await ruchWMiejscu({ co: 'poloz', id: ob.id, wersja: ob.wersja, rodzaj: 'obszar/1', cechy: { ...c, ile_wolno: sel.value } });
+          const odp = await ruchWMiejscu({ co: 'poloz', rzecz: ob.id, wersja: ob.wersja, rodzaj: 'obszar/1', cechy: { ...c, ile_wolno: sel.value } });
           if (!odp.ok) {
             if (odp.status === 401) $('drzwi-tlo').hidden = false;
             toast('Zmiana Pola wymaga wejścia właściciela: ' + odp.blad);
@@ -1247,6 +1541,29 @@ function podepnijSzczeliny() {
     szInsp.addEventListener('pointermove', ruch);
     szInsp.addEventListener('pointerup', stop);
   });
+
+  const szScena = $('szczelina-scena');
+  const scenaSw = $('scena-swiata');
+  szScena.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    szScena.setPointerCapture(e.pointerId);
+    szScena.classList.add('aktywna');
+    const x0 = e.clientX, w0 = scenaSw.getBoundingClientRect().width;
+    const maxW = Math.max(360, $('obszar-roboczy').getBoundingClientRect().width - 280);
+    const ruch = (ev) => {
+      const nw = Math.max(300, Math.min(maxW, w0 + (x0 - ev.clientX)));
+      scenaSw.style.width = nw + 'px';
+      scenaSw.style.flex = `0 0 ${nw}px`;
+      rysujArchipelag();
+    };
+    const stop = () => {
+      szScena.classList.remove('aktywna');
+      szScena.removeEventListener('pointermove', ruch);
+      szScena.removeEventListener('pointerup', stop);
+    };
+    szScena.addEventListener('pointermove', ruch);
+    szScena.addEventListener('pointerup', stop);
+  });
 }
 
 function podepnijUI() {
@@ -1290,6 +1607,32 @@ function podepnijUI() {
   $('reka-cofnij').addEventListener('click', () => { reka.cofnij(); rysujArchipelag(); });
   $('reka-ponow').addEventListener('click', () => { reka.ponow(); rysujArchipelag(); });
   $('reka-calosc').addEventListener('click', () => { dopasujKamereReki(); rysujArchipelag(); });
+  $('reka-zapisz-uklad').addEventListener('click', async () => {
+    if (!stan.widokStart) return;
+    const akt = Math.max(aktMiejsca(stan.opisMiejsca), stan.widzianyAkt);
+    const nazwa = `Układ ${new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`;
+    const odp = await ruchWMiejscu({ co: 'poloz', rodzaj: 'chwila/1', cechy: { nazwa, widok: stan.widokStart.id, akt } });
+    if (!odp.ok) {
+      if (odp.status === 401) $('drzwi-tlo').hidden = false;
+      toast('Zapis układu wymaga wejścia właściciela: ' + odp.blad);
+      return;
+    }
+    toast(`Zapisano układ "${nazwa}" (akt #${akt}) w Miejscu.`);
+    odswiezDane();
+  });
+  $('reka-uklady').addEventListener('change', async (e) => {
+    const idCh = e.target.value;
+    e.target.value = '';
+    if (!idCh) return;
+    const odp = await ruchWMiejscu({ co: 'przywroc-uklad', chwila: idCh });
+    if (!odp.ok) {
+      if (odp.status === 401) $('drzwi-tlo').hidden = false;
+      toast('Nie przywrócono układu: ' + odp.blad);
+      return;
+    }
+    toast('Przywrócono zapisany układ z Miejsca.');
+    odswiezDane();
+  });
 
   $('szukaj').addEventListener('input', (e) => { stan.szukaj = e.target.value; rysujArchipelag(); if (stan.itab === 'kataster') rysujInspektor(); });
   $('paleta-wejscie').addEventListener('input', (e) => rysujListePalety(e.target.value));
@@ -1339,13 +1682,38 @@ function podepnijUI() {
 
   $('scena-zamknij').addEventListener('click', () => {
     stan.otwartySwiat = null;
+    stan.scenaSchowana = false;
     stan.scenaMaks = false;
+    localStorage.removeItem(KLUCZ_OTWARTEGO);
+    $('guzik-wroc-swiat').hidden = true;
     $('ramka-a').src = 'about:blank';
     $('ramka-b').src = 'about:blank';
     $('slot-b').hidden = true;
     $('scena-swiata').hidden = true;
     $('szczelina-scena').hidden = true;
     $('mapa-kontener').hidden = false;
+    requestAnimationFrame(rysujArchipelag);
+  });
+  $('scena-schowaj').addEventListener('click', () => {
+    if (!stan.otwartySwiat) return;
+    stan.scenaSchowana = true;
+    $('scena-swiata').hidden = true;
+    $('szczelina-scena').hidden = true;
+    $('mapa-kontener').hidden = false;
+    const g = $('guzik-wroc-swiat');
+    g.hidden = false;
+    g.textContent = `▶ Okno: ${stan.otwartySwiat.tytul}`;
+    localStorage.setItem(KLUCZ_OTWARTEGO, JSON.stringify({ id: stan.otwartySwiat.id, schowana: true }));
+    requestAnimationFrame(rysujArchipelag);
+  });
+  $('guzik-wroc-swiat').addEventListener('click', () => {
+    if (!stan.otwartySwiat) return;
+    stan.scenaSchowana = false;
+    $('guzik-wroc-swiat').hidden = true;
+    $('scena-swiata').hidden = false;
+    $('szczelina-scena').hidden = stan.scenaMaks;
+    $('mapa-kontener').hidden = stan.scenaMaks;
+    localStorage.setItem(KLUCZ_OTWARTEGO, JSON.stringify({ id: stan.otwartySwiat.id, schowana: false }));
     requestAnimationFrame(rysujArchipelag);
   });
   $('scena-maks').addEventListener('click', () => {
@@ -1372,9 +1740,7 @@ function podepnijUI() {
   $('scena-suwaki-guzik').addEventListener('click', () => {
     const p = $('scena-suwaki');
     p.hidden = !p.hidden;
-    if (!p.hidden) {
-      p.replaceChildren(el('strong', { tekst: 'Pokrętła żywego świata' }), el('p', { styl: 'color:var(--ciche);margin:4px 0 8px;', tekst: [...suwakiAktywne].join(', ') || 'Świat połączony z gospodarzem okna.' }));
-    }
+    if (!p.hidden) rysujPanelSuwakowSceny();
   });
 
   addEventListener('keydown', (e) => {
@@ -1395,16 +1761,35 @@ function podepnijUI() {
 
 // --- KANAŁ NA ŻYWO I ODŚWIEŻANIE ---
 let cachedLib = null;
+let przywroconoSwiat = false;
 async function odswiezDane() {
-  const [opis, spis, lib] = await Promise.all([
+  const [opis, spis] = await Promise.all([
     fetch('/api/srodowisko/opis', { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch('/api/srodowisko/spis', { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    cachedLib ? Promise.resolve(cachedLib) : fetch('/dane/library.json').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() =>
-      fetch(BIBLIOTEKA_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    ),
   ]);
-  if (lib) cachedLib = lib;
+  // Gdy obserwator zapisał już żywą aktywność i ustalenia na repo/1 w Miejscu, nie pytamy zewnętrznego library.json wcale!
+  const maPelneZywe = Array.isArray(spis?.rzeczy) && spis.rzeczy.some((r) => r.rodzaj?.startsWith('repo/') && !r.odlozone && (r.cechy?.aktywnosc || r.cechy?.ustalenia));
+  let lib = cachedLib;
+  if (!maPelneZywe && !lib) {
+    lib = await fetch('/dane/library.json').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() =>
+      fetch(BIBLIOTEKA_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    );
+    if (lib) cachedLib = lib;
+  }
   zbudujModel({ spis, opis, lib });
+
+  // Pierwsza scena tygodnia: otwarty świat w dokowanej Scenie wraca po zamknięciu i ponownym otwarciu karty
+  if (!przywroconoSwiat && stan.projekty.length) {
+    przywroconoSwiat = true;
+    try {
+      const zap = JSON.parse(localStorage.getItem(KLUCZ_OTWARTEGO) || 'null');
+      const sw = zap?.id ? stan.projekty.find((x) => x.id === zap.id && x.adresGry) : null;
+      if (sw) {
+        uruchomSwiat(sw, { zapiszPamiec: false });
+        if (zap.schowana) $('scena-schowaj').click();
+      }
+    } catch {}
+  }
 
   const grywalnych = stan.projekty.filter((p) => p.adresGry).length;
   const klamstw = stan.projekty.filter((p) => p.maAlarmPrawdy).length;
@@ -1413,11 +1798,12 @@ async function odswiezDane() {
   $('ile-klamstw').textContent = String(klamstw);
 
   const kto = opis?.czytasz_jako?.imie;
+  const aktTeraz = aktMiejsca(opis);
+  stan.widzianyAkt = Math.max(stan.widzianyAkt, aktTeraz);
   $('guzik-wejdz').textContent = kto ? `● ${kto}` : 'Wejdź głębiej';
-  $('metryka-stanu').textContent = `${stan.projekty.length} światów · ${sumaGal} gałęzi · akt #${opis?.ostatni_akt ?? '—'}`;
+  $('metryka-stanu').textContent = `${stan.projekty.length} światów · ${sumaGal} gałęzi · akt #${aktTeraz || '—'}`;
 
   // Paragon zmian od ostatniej wizyty (z dziennika aktów Miejsca, nie ze statycznego zrzutu)
-  const aktTeraz = Number(opis?.ostatni_akt || 0);
   if (aktTeraz > 0) {
     const roznica = stan.ostatniAktWizyty > 0 ? aktTeraz - stan.ostatniAktWizyty : 0;
     const czip = $('paragon-czip');
@@ -1440,6 +1826,7 @@ async function odswiezDane() {
 }
 
 function podlaczZywyKanal() {
+  let zegarWs = null;
   try {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/api/srodowisko/zywe`);
@@ -1447,7 +1834,11 @@ function podlaczZywyKanal() {
     ws.addEventListener('message', (ev) => {
       try {
         const m = JSON.parse(ev.data);
-        if (m && typeof m.akt === 'number' && m.akt > Number(stan.opisMiejsca?.ostatni_akt || 0)) odswiezDane();
+        const znany = Math.max(aktMiejsca(stan.opisMiejsca), stan.widzianyAkt);
+        if (m && typeof m.akt === 'number' && m.akt > znany && !reka.gest) {
+          clearTimeout(zegarWs);
+          zegarWs = setTimeout(() => { if (!reka.gest) odswiezDane(); }, 220);
+        }
       } catch {}
     });
     stan.ws = ws;

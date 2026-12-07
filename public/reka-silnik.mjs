@@ -19,7 +19,7 @@
 // podaje jej łącznik (public/reka-wskaznik.mjs dla DOM). Każdy skończony gest to jeden akt ze zmianami "przed"
 // i "po": twarz zapisuje go w Miejscu (miejsce/1) i ten sam akt służy do cofania.
 // Czego tu nie ma (świadomie): reguły układu ciekłego (daje ją twarz; tu tylko `polacz`), grup w grupach, obrotu
-// na stałe (przechył żyje tylko w locie), zmiany rozmiaru wielu rzeczy naraz.
+// na stałe (przechył żyje tylko w locie), zmiany rozmiaru luźnego zaznaczenia bez grupy (zaznaczona grupa skaluje się z 8 uchwytów).
 // Ten plik nie zna ani przeglądarki, ani Workera.
 
 export const USTAWIENIA_REKI = Object.freeze({
@@ -188,8 +188,9 @@ export class Reka {
   uchwytPod(sx, sy) {
     if (this.zazn.size !== 1) return null;
     const [id] = this.zazn;
-    if (!this.rzeczy.has(id)) return null; // rozmiar grupy: jeszcze nie
-    const e = this.naEkran(this.rzeczy.get(id)), R = this.u.promienUchwytu;
+    const prost = this.prostokat(id);
+    if (!prost) return null;
+    const e = this.naEkran(prost), R = this.u.promienUchwytu;
     const wx = Math.min(R / 2, e.w / 4), wy = Math.min(R / 2, e.h / 4); // do środka krawędź łapie płytko: mała rzecz da się dalej przesuwać
     const wPionie = sy >= e.y - R && sy <= e.y + e.h + R, wPoziomie = sx >= e.x - R && sx <= e.x + e.w + R;
     const l = wPionie && sx >= e.x - R && sx <= e.x + wx, p = wPionie && sx >= e.x + e.w - wx && sx <= e.x + e.w + R;
@@ -236,7 +237,11 @@ export class Reka {
       this.gest = { rodzaj: 'ramka', start, teraz: start, dokladaj: !!z.shift, zaznPrzed: new Set(this.zazn), wejsciePrzed: this.wejscie };
       return this._zmiana();
     }
-    if (t.rodzaj === 'uchwyt') { this._zacznij('rozmiar', start, [t.id], { uchwyt: t.uchwyt, id: t.id }); return this._zmiana(); }
+    if (t.rodzaj === 'uchwyt') {
+      const obrysPrzed = this.grupy.has(t.id) ? obrys(this.grupy.get(t.id).czlonkowie.map((i) => this.rzeczy.get(i))) : null;
+      this._zacznij('rozmiar', start, [t.id], { uchwyt: t.uchwyt, id: t.id, obrysPrzed });
+      return this._zmiana();
+    }
     // rzecz albo grupa
     let id = t.id, wejdz = null;
     const grupaRzeczy = t.rzecz != null ? this.rzeczy.get(t.rzecz).grupa : null;
@@ -283,8 +288,26 @@ export class Reka {
       this._zastosujChwytG();
     } else if (G.rodzaj === 'rozmiar') {
       const dx = (z.sx - G.start.sx) / this.kam.k, dy = (z.sy - G.start.sy) / this.kam.k;
-      const r = this.rzeczy.get(G.id);
-      Object.assign(r, this._rozmiarZ(G.przed.get(G.id), G.uchwyt, dx, dy, z));
+      if (this.grupy.has(G.id) && G.obrysPrzed) {
+        const cz = this.grupy.get(G.id).czlonkowie;
+        const B0 = G.obrysPrzed;
+        const najmW = Math.min(...cz.map((i) => G.przed.get(i).w)), najmH = Math.min(...cz.map((i) => G.przed.get(i).h));
+        const minGW = B0.w * (this.u.minW / najmW), minGH = B0.h * (this.u.minH / najmH);
+        const B1 = this._rozmiarZ(B0, G.uchwyt, dx, dy, z, minGW, minGH);
+        const sx = B1.w / B0.w, sy = B1.h / B0.h;
+        for (const i of cz) {
+          const r0 = G.przed.get(i), r = this.rzeczy.get(i);
+          r.x = B1.x + (r0.x - B0.x) * sx; r.y = B1.y + (r0.y - B0.y) * sy;
+          r.w = r0.w * sx; r.h = r0.h * sy;
+        }
+        for (const [id, s0] of G.gniazdaPrzed) if (s0.grupa === G.id) {
+          const s = this.gniazda.get(id);
+          if (s) { s.x = B1.x + (s0.x - B0.x) * sx; s.y = B1.y + (s0.y - B0.y) * sy; s.w = Math.max(this.u.minW, s0.w * sx); s.h = Math.max(this.u.minH, s0.h * sy); }
+        }
+      } else {
+        const r = this.rzeczy.get(G.id);
+        Object.assign(r, this._rozmiarZ(G.przed.get(G.id), G.uchwyt, dx, dy, z));
+      }
       this._styk();
     }
     this._predkosc(z, poprzedni);
@@ -489,7 +512,7 @@ export class Reka {
     for (const [id, s0] of g.gniazdaPrzed) if (g.grupyNiesione.has(s0.grupa)) { const s = this.gniazda.get(id); if (s) { s.x = s0.x + dx; s.y = s0.y + dy; } }
     this._styk();
   }
-  _rozmiarZ(przed, uchwyt, dx, dy, { shift, alt } = {}) {
+  _rozmiarZ(przed, uchwyt, dx, dy, { shift, alt } = {}, minW = this.u.minW, minH = this.u.minH) {
     const e = uchwyt.includes('e'), w = uchwyt.includes('w'), s = uchwyt.includes('s'), n = uchwyt.includes('n');
     let gx = e ? dx : w ? -dx : 0, gy = s ? dy : n ? -dy : 0;
     if (alt) { gx *= 2; gy *= 2; }
@@ -499,10 +522,10 @@ export class Reka {
       if ((e || w) && (s || n)) sk = Math.abs(W / przed.w - 1) >= Math.abs(H / przed.h - 1) ? W / przed.w : H / przed.h;
       else if (e || w) sk = W / przed.w;
       else sk = H / przed.h;
-      const skMin = Math.max(this.u.minW / przed.w, this.u.minH / przed.h);
+      const skMin = Math.max(minW / przed.w, minH / przed.h);
       const s0 = Math.max(sk, skMin);
       W = przed.w * s0; H = przed.h * s0;
-    } else { W = Math.max(this.u.minW, W); H = Math.max(this.u.minH, H); }
+    } else { W = Math.max(minW, W); H = Math.max(minH, H); }
     // kotwica: przeciwległa krawędź stoi; krawędź bez ruchu w tej osi rośnie od środka; Alt: zawsze od środka
     const x = alt || !(e || w) ? przed.x + (przed.w - W) / 2 : w ? przed.x + przed.w - W : przed.x;
     const y = alt || !(s || n) ? przed.y + (przed.h - H) / 2 : n ? przed.y + przed.h - H : przed.y;
@@ -694,8 +717,9 @@ export class Reka {
     const uchwyty = [];
     if (!g && this.zazn.size === 1) {
       const [id] = this.zazn;
-      if (this.rzeczy.has(id)) {
-        const e = this.naEkran(this.rzeczy.get(id));
+      const prost = this.prostokat(id);
+      if (prost) {
+        const e = this.naEkran(prost);
         const xs = { w: e.x, '': e.x + e.w / 2, e: e.x + e.w }, ys = { n: e.y, '': e.y + e.h / 2, s: e.y + e.h };
         for (const v of ['n', '', 's']) for (const h of ['w', '', 'e']) if (v + h) uchwyty.push({ uchwyt: v + h, sx: xs[h], sy: ys[v] });
       }

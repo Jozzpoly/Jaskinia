@@ -41,11 +41,11 @@ const STRON_GALEZI = 3;
 const WZOR_WLASCICIELA = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 // Cechy, które zna API (i tylko je wolno z API nadpisywać), oraz te, które przynosi wyłącznie plik.
-const REPO_API = ['pelna_nazwa', 'github_id', 'nazwa', 'adres', 'opis', 'strona', 'jezyk', 'archiwum', 'ostatni_push', 'utworzone', 'galezie'];
-const REPO_PLIKOWE = ['ladna_nazwa', 'tozsamosc', 'rodzina', 'zycie', 'commity', 'stos', 'karta', 'wejscie'];
-const REPO_Z_PLIKU = ['pelna_nazwa', 'nazwa', 'adres', 'opis', 'strona', 'ostatni_push', 'utworzone', ...REPO_PLIKOWE, 'zrodlo_faktow'];
-// kiedy i temat przynosi tylko plik, ale znikają z gałęzi, gdy jej commit się zmienił (temat starego commita byłby fałszem)
-const GALAZ_CECHY = ['repo', 'nazwa', 'commit', 'kiedy', 'temat'];
+const REPO_API = ['pelna_nazwa', 'github_id', 'nazwa', 'adres', 'opis', 'strona', 'jezyk', 'archiwum', 'ostatni_push', 'utworzone', 'galezie', 'domyslna_nazwa'];
+const REPO_PLIKOWE = ['ladna_nazwa', 'tozsamosc', 'rodzina', 'zycie', 'commity', 'stos', 'karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia'];
+const REPO_Z_PLIKU = ['pelna_nazwa', 'nazwa', 'adres', 'opis', 'strona', 'ostatni_push', 'utworzone', 'domyslna_nazwa', ...REPO_PLIKOWE, 'zrodlo_faktow'];
+// kiedy, temat, przed, za i pr przynosi plik, ale znikają z gałęzi, gdy jej commit się zmienił (dotyczyłyby starego commita)
+const GALAZ_CECHY = ['repo', 'nazwa', 'commit', 'kiedy', 'temat', 'domyslna', 'przed', 'za', 'pr'];
 const RODZINA_CECHY = ['znak', 'nazwa', 'pytanie'];
 const MAX_PLIKU = 8 * 1024 * 1024; // plik ma ok. 400 KB; dużo większy to nie ten plik
 const WZOR_REPO = /^[A-Za-z0-9._-]{1,100}$/;
@@ -144,23 +144,82 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
       const k = x.name.toLowerCase();
       if (widziane.has(k)) continue;
       widziane.add(k);
+      const domyslnaNazwa = tekstLubNull(x.default, 120);
       const galezie = [];
       const gw = new Set();
-      for (const b of Array.isArray(x.branches) ? x.branches : []) {
+      for (const b of (Array.isArray(x.branches) ? x.branches : []).slice(0, 1500)) {
         if (!b || typeof b.n !== 'string' || !b.n || b.n.length > 300 || gw.has(b.n)) continue;
         gw.add(b.n);
         const ms = Number.isFinite(b.ts) && b.ts > 0 && b.ts < 8.6e12 ? b.ts * 1000 : null;
+        const przed = Number.isSafeInteger(b.a) && b.a >= 0 ? b.a : null;
+        const za = Number.isSafeInteger(b.b) && b.b >= 0 ? b.b : null;
+        const pr = b.pr && typeof b.pr === 'object' && Number.isSafeInteger(b.pr.n) && b.pr.n > 0
+          ? { n: b.pr.n, ...(tekstLubNull(b.pr.state || b.pr.stan, 24) ? { stan: tekstLubNull(b.pr.state || b.pr.stan, 24) } : {}), ...(tekstLubNull(b.pr.title || b.pr.tytul, 120) ? { tytul: tekstLubNull(b.pr.title || b.pr.tytul, 120) } : {}) }
+          : null;
         galezie.push({
           nazwa: b.n, commit: typeof b.sha === 'string' && /^[0-9a-f]{7,40}$/i.test(b.sha) ? b.sha.slice(0, 7).toLowerCase() : null,
           kiedy: ms === null ? null : iso0(ms).replace('.000Z', 'Z'), temat: tekstLubNull(b.s, 200),
+          domyslna: domyslnaNazwa && b.n === domyslnaNazwa ? true : null, przed, za, pr,
         });
       }
       const stos = Array.isArray(x.stack) ? x.stack.filter((z) => typeof z === 'string' && z.trim()).map((z) => z.trim().slice(0, 80)).slice(0, 40) : [];
+      const prLiczby = x.prs && typeof x.prs === 'object' && Number.isSafeInteger(x.prs.total) && x.prs.total >= 0 ? {
+        razem: x.prs.total,
+        otwarte: Number.isSafeInteger(x.prs.open) && x.prs.open >= 0 ? x.prs.open : 0,
+        szkice: Number.isSafeInteger(x.prs.draft) && x.prs.draft >= 0 ? x.prs.draft : 0,
+        scalone: Number.isSafeInteger(x.prs.merged) && x.prs.merged >= 0 ? x.prs.merged : 0,
+        zamkniete: Number.isSafeInteger(x.prs.closed) && x.prs.closed >= 0 ? x.prs.closed : 0,
+      } : null;
+      const ciZr = x.ci && typeof x.ci === 'object' ? (x.ci.def || x.ci.any || null) : null;
+      const ci = ciZr && typeof ciZr === 'object' && tekstLubNull(ciZr.c, 24) ? {
+        stan: tekstLubNull(ciZr.c, 24),
+        ...(czasLubNull(ciZr.t) ? { dzien: czasLubNull(ciZr.t) } : {}),
+        ...(tekstLubNull(ciZr.br, 120) ? { galaz: tekstLubNull(ciZr.br, 120) } : {}),
+      } : null;
+      const maksDzien = iso0(gen).slice(0, 10);
+      const dniWpisy = x.days && typeof x.days === 'object' && !Array.isArray(x.days)
+        ? Object.entries(x.days)
+          .map(([dz, ile]) => [dz, typeof ile === 'object' ? Number(ile?.c ?? ile?.commits ?? 0) : Number(ile)])
+          .filter(([dz, v]) => /^\d{4}-\d{2}-\d{2}$/.test(dz) && dz <= maksDzien && Number.isSafeInteger(v) && v > 0)
+          .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+          .slice(-60)
+        : [];
+      const aktywnosc = dniWpisy.length || Number.isSafeInteger(x.active_days) || Number.isSafeInteger(x.merges) ? {
+        ...(dniWpisy.length ? { dni: Object.fromEntries(dniWpisy) } : {}),
+        ...(Number.isSafeInteger(x.active_days) && x.active_days >= 0 ? { aktywne_dni: x.active_days } : {}),
+        ...(Number.isSafeInteger(x.merges) && x.merges >= 0 ? { merge: x.merges } : {}),
+      } : null;
+      const jezyki = Array.isArray(x.langs)
+        ? x.langs
+          .filter((l) => Array.isArray(l) && typeof l[0] === 'string' && l[0].trim() && Number.isFinite(l[1]) && l[1] > 0 && l[1] <= 1e6)
+          .slice(0, 4)
+          .map(([l, u]) => [l.trim().slice(0, 40), Math.min(100, Math.round(u * 1000) / 1000)])
+        : [];
+      const st0 = Array.isArray(x.stated) && x.stated[0] && typeof x.stated[0] === 'object' ? x.stated[0] : null;
+      const notatkaStanu = st0 && (tekstLubNull(st0.title || st0.file, 100) || tekstLubNull(st0.status || st0.summary, 240)) ? {
+        ...(tekstLubNull(st0.title || st0.file, 100) ? { tytul: tekstLubNull(st0.title || st0.file, 100) } : {}),
+        ...(tekstLubNull(st0.date, 30) ? { data: tekstLubNull(st0.date, 30) } : {}),
+        ...(tekstLubNull(st0.status || st0.summary, 240) ? { status: tekstLubNull(st0.status || st0.summary, 240) } : {}),
+      } : null;
+      const ustalenia = Array.isArray(x.findings)
+        ? x.findings
+          .filter((f) => f && typeof f === 'object' && tekstLubNull(f.title, 160))
+          .slice(0, 5)
+          .map((f) => ({
+            ...(tekstLubNull(f.rule, 60) ? { regula: tekstLubNull(f.rule, 60) } : {}),
+            ...(tekstLubNull(f.sev, 16) ? { waga: tekstLubNull(f.sev, 16) } : {}),
+            tytul: tekstLubNull(f.title, 160),
+            ...(tekstLubNull(f.detail, 200) ? { opis: tekstLubNull(f.detail, 200) } : {}),
+          }))
+        : [];
       wynik.repos.push({
         nazwa: x.name, ladna: tekstLubNull(x.short, 200), rodzina: typeof x.family === 'string' && znane.has(x.family) ? x.family : null,
         tozsamosc: tekstLubNull(x.identity, 1000), opis: tekstLubNull(x.desc, 2000), adres: adresOk(x.url) ? x.url : null, strona: adresOk(x.pages) ? x.pages : null,
         utworzone: czasLubNull(x.created), ostatni_push: czasLubNull(x.pushed), zycie: tekstLubNull(x.life, 80),
         commity: Number.isSafeInteger(x.commits) && x.commits >= 0 ? x.commits : null, stos, galezie,
+        domyslna_nazwa: domyslnaNazwa,
+        head_sha: typeof x.head_sha === 'string' && /^[0-9a-f]{7,40}$/i.test(x.head_sha) ? x.head_sha.slice(0, 7).toLowerCase() : null,
+        pr_liczby: prLiczby, ci, aktywnosc, jezyki, notatka_stanu: notatkaStanu, ustalenia,
         // tab: gra, która ma się otwierać w osobnej karcie (ramka dzieli pamięć gry); tylko prawda daje cechę
         karta: x.tab === true, wejscie: tekstLubNull(x.wejscie && x.wejscie.dlaczego, 600),
         // puste repozytorium nie ma gałęzi: zero gałęzi u niepustego to błąd źródła, a nie fakt
@@ -194,7 +253,8 @@ function wedlugWieku(rz, nowe, zarz, zebrane) {
   if (!rz) return { nowe, zarz, stanNa: zebrane };
   if (!(Date.parse(rz.cechy.stan_na) > Date.parse(zebrane))) return { nowe, zarz, stanNa: zebrane };
   const innyCommit = !!(rz.cechy.commit && nowe.commit && rz.cechy.commit !== nowe.commit);
-  const brakujace = zarz.filter((k) => rz.cechy[k] === undefined && nowe[k] !== undefined && !(innyCommit && (k === 'kiedy' || k === 'temat')));
+  const zalezneOdCommitu = new Set(['kiedy', 'temat', 'przed', 'za', 'pr']);
+  const brakujace = zarz.filter((k) => rz.cechy[k] === undefined && nowe[k] !== undefined && !(innyCommit && zalezneOdCommitu.has(k)));
   const n = Object.fromEntries(brakujace.map((k) => [k, nowe[k]]));
   if (brakujace.length && zarz.includes('zrodlo_faktow') && String(rz.cechy.zrodlo_faktow || '').startsWith(ZR_API)) { n.zrodlo_faktow = ZR_OBA; brakujace.push('zrodlo_faktow'); }
   return { nowe: n, zarz: brakujace, stanNa: rz.cechy.stan_na };
@@ -341,11 +401,16 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         ladna_nazwa: r && r.ladna, tozsamosc: r && r.tozsamosc, rodzina: r && r.rodzina ? rodz.get(r.rodzina) : undefined,
         zycie: r && r.zycie, commity: r && r.commity !== null ? r.commity : undefined, stos: r && r.stos && r.stos.length ? r.stos : undefined,
         karta: r && r.karta ? true : undefined, wejscie: r && r.wejscie ? r.wejscie : undefined,
+        head_sha: r && r.head_sha, pr_liczby: r && r.pr_liczby, ci: r && r.ci, aktywnosc: r && r.aktywnosc,
+        jezyki: r && r.jezyki && r.jezyki.length ? r.jezyki : undefined,
+        notatka_stanu: r && r.notatka_stanu,
+        ustalenia: r && r.ustalenia && r.ustalenia.length ? r.ustalenia : undefined,
       };
       const wyn = {};
+      const wprostKlucze = new Set(['karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia']);
       for (const k of REPO_PLIKOWE) {
-        // karta i wejscie: gdy plik zna repozytorium, jego brak pola znaczy, że cechy nie ma (tab zniknął); reszta zostaje, gdy pliku brak
-        const wprost = !!r && (k === 'karta' || k === 'wejscie');
+        // karta, wejscie, notatka_stanu, ustalenia, ci: gdy plik zna repozytorium, brak pola znaczy, że cechy nie ma (np. ustalenie zniknęło po naprawie); reszta zostaje, gdy pliku brak
+        const wprost = !!r && wprostKlucze.has(k);
         const v = wprost ? z[k] : (z[k] ?? (bylo ? bylo.cechy[k] : undefined));
         if (v !== undefined && v !== null) wyn[k] = v;
       }
@@ -418,9 +483,11 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         const zApi = bylo && !bylo.odlozone && Number.isInteger(bylo.cechy.github_id) ? bylo.cechy : null;
         const opisP = r.opis || (zApi && zApi.opis) || null;
         const stronaP = r.strona || (zApi && zApi.strona) || null;
+        const domyslnaP = r.domyslna_nazwa || (zApi && zApi.domyslna_nazwa) || null;
         const nowe = {
           pelna_nazwa: pelna, nazwa: r.nazwa, adres: r.adres || `https://github.com/${owner}/${r.nazwa}`,
           ...(opisP ? { opis: opisP } : {}), ...(stronaP ? { strona: stronaP } : {}),
+          ...(domyslnaP ? { domyslna_nazwa: domyslnaP } : {}),
           ...(r.ostatni_push ? { ostatni_push: r.ostatni_push } : {}), ...(r.utworzone ? { utworzone: r.utworzone } : {}),
           ...plikowe(r, bylo, rodz), zrodlo_faktow: ZR_PLIK,
           // liczbę gałęzi znamy dla repozytoriów tej partii: tylko im ją zapisujemy
@@ -444,7 +511,14 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         for (const b of r.galezie) {
           wynik.galezie_sprawdzone++;
           const bylo = bylyG.get(b.nazwa);
-          const nowe = { repo: repoId, nazwa: b.nazwa, ...(b.commit ? { commit: b.commit } : {}), ...(b.kiedy ? { kiedy: b.kiedy } : {}), ...(b.temat ? { temat: b.temat } : {}) };
+          const nowe = {
+            repo: repoId, nazwa: b.nazwa,
+            ...(b.commit ? { commit: b.commit } : {}), ...(b.kiedy ? { kiedy: b.kiedy } : {}), ...(b.temat ? { temat: b.temat } : {}),
+            ...(b.domyslna ? { domyslna: true } : {}),
+            ...(b.przed !== null && b.przed !== undefined ? { przed: b.przed } : {}),
+            ...(b.za !== null && b.za !== undefined ? { za: b.za } : {}),
+            ...(b.pr ? { pr: b.pr } : {}),
+          };
           if (bylo && bylo.odlozone && !mozeWrocic(bylo, plik.zebrane)) { wynik.bez_zmian++; continue; }
           const w = wedlugWieku(bylo, nowe, GALAZ_CECHY, plik.zebrane);
           await utrwal('galaz', { rodzaj: 'galaz/1', klucz: await kluczGalezi(pelna, b.nazwa), nowe: w.nowe, zarzadzane: w.zarz, stara: bylo, stanNa: w.stanNa });
@@ -542,10 +616,12 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       const byloZywe = !plikOk && adresPliku && bylo && !bylo.odlozone ? bylo.cechy : null;
       const strona = (plikOk ? (zPliku && zPliku.strona) : (byloZywe && byloZywe.strona)) || stronaRepo(r, owner) || null;
       const opis = r.opis || (plikOk ? (zPliku && zPliku.opis) : (byloZywe && byloZywe.opis)) || null;
+      const domyslnaNazwa = r.domyslna_galaz || (plikOk ? (zPliku && zPliku.domyslna_nazwa) : (byloZywe && byloZywe.domyslna_nazwa)) || null;
       const nowe = {
         pelna_nazwa: pelna, github_id: r.id, nazwa: r.nazwa, adres: r.adres,
         ...(opis ? { opis } : {}),
         ...(strona ? { strona } : {}),
+        ...(domyslnaNazwa ? { domyslna_nazwa: domyslnaNazwa } : {}),
         ...(r.jezyk ? { jezyk: r.jezyk } : {}),
         archiwum: !!r.archiwum,
         ...(r.ostatni_push ? { ostatni_push: r.ostatni_push } : {}),
@@ -565,17 +641,30 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       wynik.galezie_sprawdzone += g.galezie.length;
       const bylyG = new Map(galezieRepo(repoId).map((x) => [x.cechy.nazwa, x]));
       const zPliku = plikRepos.get(pelna);
+      const rApi = chciane.get(pelna);
+      const domyslnaG = (rApi && rApi.domyslna_galaz) || (zPliku && zPliku.domyslna_nazwa) || null;
       const widziane = new Set();
       for (const b of g.galezie) {
         widziane.add(b.nazwa);
-        // kiedy i temat z pliku tylko dla TEGO SAMEGO commita; inaczej temat opisywałby cudzą zmianę
+        // kiedy, temat, przed, za i pr z pliku tylko dla TEGO SAMEGO commita; inaczej opisywałyby cudzą zmianę
         const bylo = bylyG.get(b.nazwa);
         const pg = zPliku ? zPliku.galezie.find((x) => x.nazwa === b.nazwa) : null;
         const zgodny = !!(pg && pg.commit && b.commit && pg.commit === b.commit);
         const stary = bylo && b.commit && bylo.cechy.commit === b.commit ? bylo.cechy : {};
         const kiedy = zgodny && pg.kiedy ? pg.kiedy : stary.kiedy;
         const temat = zgodny && pg.temat ? pg.temat : stary.temat;
-        const nowe = { repo: repoId, nazwa: b.nazwa, ...(b.commit ? { commit: b.commit } : {}), ...(kiedy ? { kiedy } : {}), ...(temat ? { temat } : {}) };
+        const przed = zgodny && pg.przed !== null && pg.przed !== undefined ? pg.przed : stary.przed;
+        const za = zgodny && pg.za !== null && pg.za !== undefined ? pg.za : stary.za;
+        const pr = zgodny && pg.pr ? pg.pr : stary.pr;
+        const jestDomyslna = domyslnaG ? b.nazwa === domyslnaG : (zgodny && pg.domyslna ? true : false);
+        const nowe = {
+          repo: repoId, nazwa: b.nazwa,
+          ...(b.commit ? { commit: b.commit } : {}), ...(kiedy ? { kiedy } : {}), ...(temat ? { temat } : {}),
+          ...(jestDomyslna ? { domyslna: true } : {}),
+          ...(przed !== null && przed !== undefined ? { przed } : {}),
+          ...(za !== null && za !== undefined ? { za } : {}),
+          ...(pr ? { pr } : {}),
+        };
         await utrwal('galaz', { rodzaj: 'galaz/1', klucz: await kluczGalezi(pelna, b.nazwa), nowe, zarzadzane: GALAZ_CECHY, stara: bylo });
       }
       if (g.pelna) {

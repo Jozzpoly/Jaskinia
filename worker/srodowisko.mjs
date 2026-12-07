@@ -1869,7 +1869,10 @@ export class Srodowisko {
     if (!ch || nazwaRodzaju(ch.rodzaj) !== 'chwila' || ch.odlozone) return blad(404, `nie ma zapisanego układu ${c.chwila}`);
     const { akt, widok } = ch.cechy;
     if (!Number.isInteger(akt) || akt < 0 || akt > this.ostatniNr()) return blad(422, 'zapisany układ wskazuje akt, którego w tym Miejscu nie ma');
-    const polozenia = this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' });
+    const polozenia = [
+      ...this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' }),
+      ...this.wszystkie({ rodzaj: 'grupa', gdzie: { widok }, odlozone: 'razem' }),
+    ];
     // Okna płótna (okno/2) wracają razem z kartami, ale tylko okna tego, kto przywraca: cudze okno zmienia tylko jego
     // właściciel, a jedna rzecz bez skutku odrzuciłaby cały gest (_zapiszWiele). Powrót wołany z narzędzia w oknie nie
     // rusza okien wcale, bo okna otwiera i przesuwa ręka, nie inne okno (reguła osobistego okna w ocen()).

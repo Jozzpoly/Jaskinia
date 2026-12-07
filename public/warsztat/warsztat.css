@@ -560,6 +560,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .scena-swiata[hidden] { display: none !important; }
 .scena-pasek {
   height: 28px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -645,8 +646,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: 11.5px;
 }
 .scena-telemetria {
-  height: 22px;
-  padding: 0 8px;
+  min-height: 24px;
+  flex-shrink: 0;
+  padding: 2px 8px;
   background: #0c101b;
   border-top: 1px solid var(--linia);
   display: flex;
@@ -1106,3 +1108,49 @@ body.tryb-wyjasnien .stol { top: 56px; }
 .kpi-opis { font-size: 11px; color: var(--ciche); margin-top: 3px; }
 .pasek-udzialu { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; margin-top: 5px; }
 .pasek-udzialu > div { height: 100%; background: var(--zywe-4); border-radius: 4px; }
+
+/* --- SUWAKI ŻYWEGO ŚWIATA I TELEMETRIA SYGNAŁÓW W SCENIE --- */
+.suwak-grupa { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--linia); }
+.suwak-grupa-tytul { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ciche); margin-bottom: 6px; }
+.suwak-wiersz { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+.suwak-nagl { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 11.5px; }
+.suwak-nagl strong { font-weight: 600; color: var(--tekst); }
+.suwak-nagl span { font-family: var(--mono); font-size: 11px; color: var(--akcent); }
+.suwak-opis { font-size: 10.5px; color: var(--opis); line-height: 1.3; }
+.suwak-skad { font-size: 9.5px; color: var(--ciche); }
+.suwak-ster { display: flex; align-items: center; gap: 6px; }
+.suwak-ster input[type="range"] { flex: 1; accent-color: var(--akcent); }
+.tele-rzad { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tele-sygnal { display: inline-flex; align-items: center; gap: 5px; font: 11px/1.2 var(--mono); color: var(--tekst); background: rgba(255,255,255,0.04); padding: 2px 6px; border-radius: 4px; }
+.tele-zdarzenie { font: 11px/1.2 var(--mono); color: var(--akcent); margin-left: auto; }
+
+/* --- RESPONSYWNOŚĆ TELEFONU (<= 920px) --- */
+@media (max-width: 920px) {
+  .belka { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 6px; gap: 4px; }
+  .belka-lewa, .belka-srodek, .belka-prawa { flex-wrap: wrap; max-width: 100%; }
+  .zakladki { overflow-x: auto; max-width: 100%; }
+  .stol { position: fixed; top: 68px; left: 0; right: 0; bottom: 0; }
+  body.tryb-wyjasnien .stol { top: 92px; }
+  .obszar-roboczy { flex-direction: column; }
+  .szczelina.pionowa { display: none !important; }
+  .scena-swiata { width: 100% !important; flex: 1 1 52% !important; border-left: 0; border-top: 1px solid var(--linia); }
+  .inspektor {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 92vw) !important;
+    flex-basis: auto !important;
+    z-index: 60;
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
+  }
+  .puls-legenda { display: none; }
+  .komora-cialo { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .belka-srodek .morf-etykieta, #metryka-stanu { display: none; }
+  .belka { padding: 3px 5px; gap: 3px; }
+  .stol { top: 64px; }
+  body.tryb-wyjasnien .stol { top: 88px; }
+}
