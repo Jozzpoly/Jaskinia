@@ -18,8 +18,8 @@ test('GIF frame delays use cumulative centisecond rounding', () => {
   }
   assert.equal(frameDelayCentiseconds(0, 24), 4);
   assert.equal(frameDelayCentiseconds(1, 24), 4);
-  assert.equal(frameDelayCentiseconds(2, 24), 4);
-  assert.equal(frameDelayCentiseconds(3, 24), 5);
+  assert.equal(frameDelayCentiseconds(2, 24), 5);
+  assert.equal(frameDelayCentiseconds(3, 24), 4);
 });
 
 test('GIF delays reject unsupported ranges', () => {
