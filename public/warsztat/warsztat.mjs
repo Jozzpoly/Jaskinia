@@ -5,6 +5,7 @@ import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
 import { Reka, polacz, wygladz } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
 import { etykietaPokretla, pokazWartosc, grupuj as grupujPokretla, skadWartosci, ruchWartosci, wartoscZPola, ZMIENIALNE } from '../start/suwaki.mjs';
+import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, calySpis } from './doganianie.mjs';
 
 const BIBLIOTEKA_URL = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json';
 const KLUCZ_WIZYTY = 'jaskinia:warsztat:ostatniAkt';
@@ -92,6 +93,12 @@ const stan = {
 
 document.documentElement.dataset.motyw = stan.motyw;
 
+// Trzymane rzeczy Miejsca (id -> rzecz) i licznik znanych aktów: po cudzej zmianie strona dogania samą różnicą,
+// po własnej nie czyta nic (doganianie.mjs). `bazaPelna`: ostatnie pełne czytanie oddało cały spis (wszystko: true).
+const znaneAkty = new ZnaneAkty(0);
+let mapaRzeczy = null;
+let bazaPelna = false;
+
 // --- KOMUNIKACJA Z MIEJSCEM (GET BEZ KLUCZA, RUCH Z KLUCZEM LUB SESJĄ PASSKEY) ---
 function naglowkiMiejsca(extra = {}) {
   const h = { accept: 'application/json', ...extra };
@@ -156,9 +163,25 @@ function domyslnyUkladReki(projekty, rodziny) {
   return wynik;
 }
 
+// Własne akty ręki: położenie i odłożenie to po dwa akty Miejsca (zapis treści i przesunięcie głowy, worker/miejsce.mjs),
+// a odpowiedź ruchu podaje numer drugiego. Strona zna ich skutek, więc po nich niczego nie czyta (doganianie.mjs).
+let zapisyWToku = 0;
+const zapamietajWlasny = (odp) => {
+  const w = odp?.dane?.wersja;
+  if (odp?.ok && odp.dane?.powtorzone !== true && Number.isInteger(w)) znaneAkty.wlasny(w - 1, w);
+};
+
 reka.naAkt(async (akt) => {
   aktualizujPrzyciskiReki();
   if (!stan.widokStart) return;
+  zapisyWToku++;
+  try { await zapiszAktReki(akt); } finally {
+    zapisyWToku--;
+    if (!zapisyWToku) pokazWlasneAkty();
+  }
+});
+
+async function zapiszAktReki(akt) {
   const gestId = 'g7-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
   let odmowa401 = false;
 
@@ -179,6 +202,7 @@ reka.naAkt(async (akt) => {
       rodzaj: 'miejsce/1',
       cechy: { widok: stan.widokStart.id, rzecz: p.id, x: cx, y: cy, skala, szer, wys },
     });
+    zapamietajWlasny(odp);
     if (!odp.ok && odp.status === 401) { odmowa401 = true; break; }
     if (!odp.ok && odp.status === 409) { odswiezDane(); break; }
     if (odp.ok && odp.dane?.rzecz) {
@@ -205,6 +229,7 @@ reka.naAkt(async (akt) => {
         rodzaj: 'grupa/1',
         cechy: { widok: stan.widokStart.id, znak, nazwa: istG?.nazwa || ('Grupa ' + znak.slice(-4)), czlonkowie, ...(gniazdaG.length ? { gniazda: gniazdaG } : {}) },
       });
+      zapamietajWlasny(odp);
       if (!odp.ok && odp.status === 401) { odmowa401 = true; break; }
       if (!odp.ok && odp.status === 409) { odswiezDane(); break; }
       if (odp.ok && odp.dane?.rzecz) {
@@ -218,6 +243,7 @@ reka.naAkt(async (akt) => {
       for (const [znak, istG] of [...stan.grupyMiejsca.entries()]) {
         if (!poGrupy.has(znak) && istG?.id) {
           const odp = await ruchWMiejscu({ co: 'odloz', gest: gestId, rzecz: istG.id, wersja: istG.wersja, powod: 'rozgrupowane ręką' });
+          zapamietajWlasny(odp);
           if (odp.ok) {
             if (Number.isInteger(odp.dane?.wersja)) stan.widzianyAkt = Math.max(stan.widzianyAkt, odp.dane.wersja);
             stan.grupyMiejsca.delete(znak);
@@ -230,7 +256,7 @@ reka.naAkt(async (akt) => {
   }
 
   if (odmowa401) toast('Układ zmieniony na ekranie — kliknij "Wejdź głębiej", aby zapisać go na stałe w Miejscu.');
-});
+}
 
 // --- BUDOWA MODELU: MIEJSCE JAKO GŁÓWNE ŻYWE ŹRÓDŁO + UZUPEŁNIENIE TELEMETRII Z LIBRARY.JSON ---
 function analizujDryfMaina(branches = [], defaultBranch = 'main') {
@@ -1762,11 +1788,45 @@ function podepnijUI() {
 // --- KANAŁ NA ŻYWO I ODŚWIEŻANIE ---
 let cachedLib = null;
 let przywroconoSwiat = false;
+// Pełne czytanie: opis i cały spis. Zostaje dla wejścia, zmiany klucza, zapisu i przywrócenia układu, konfliktu
+// wersji (409) i każdej sytuacji, w której różnica nie wystarcza (powodCalosci w doganianie.mjs).
 async function odswiezDane() {
   const [opis, spis] = await Promise.all([
     fetch('/api/srodowisko/opis', { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch('/api/srodowisko/spis', { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    // cały spis, kawałek po kawałku: jeden kawałek to najwyżej 1000 rzeczy (doganianie.mjs, calySpis)
+    calySpis((pomin) => fetch('/api/srodowisko/spis' + (pomin ? '?pomin=' + pomin : ''), { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null)),
   ]);
+  mapaRzeczy = Array.isArray(spis?.rzeczy) ? new Map(spis.rzeczy.map((r) => [r.id, r])) : null;
+  bazaPelna = !!mapaRzeczy && spis.wszystko === true;
+  // Opis i spis idą równolegle, więc mogą stać na różnych aktach: bierzemy mniejszy (jak Start, drzwi.mjs).
+  const aktOpisu = aktMiejsca(opis);
+  znaneAkty.przeczytane(Number.isInteger(spis?.akt) ? Math.min(aktOpisu || spis.akt, spis.akt) : aktOpisu, { calosc: true });
+  await zastosujDane(opis, spis);
+}
+
+// Doganianie po cudzym akcie: tylko rzeczy zmienione po ostatnim przeczytanym akcie (z odłożonymi, żeby je zdjąć).
+// Opisu nie czytamy: strona bierze z niego numer aktu (jest w różnicy) i to, kim jest czytający (zmienia się z kluczem
+// albo z rzeczą uczestnik/1, a wtedy powodCalosci każe czytać całość).
+async function dogonDane() {
+  if (!mapaRzeczy || !stan.opisMiejsca) return odswiezDane();
+  const od = znaneAkty.dane;
+  const s = await fetch(`/api/srodowisko/spis?odlozone=razem&po=${od}`, { headers: naglowkiMiejsca() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (powodCalosci({ roznica: s, od, bazaPelna })) return odswiezDane();
+  znaneAkty.przeczytane(s.akt);
+  if (!s.rzeczy.length && s.akt === aktMiejsca(stan.opisMiejsca)) return;
+  wlozRoznice(mapaRzeczy, s.rzeczy);
+  const opis = { ...stan.opisMiejsca, miejsce: { ...(stan.opisMiejsca.miejsce || {}), akt: s.akt } };
+  await zastosujDane(opis, { ...s, rzeczy: listaJakSpis(mapaRzeczy) });
+}
+
+// Po własnych zapisach ręki: numer aktu i paragon jak po dawnym pełnym czytaniu, bez czytania czegokolwiek.
+function pokazWlasneAkty() {
+  if (!stan.opisMiejsca?.miejsce || znaneAkty.widziany <= aktMiejsca(stan.opisMiejsca)) return;
+  stan.opisMiejsca.miejsce.akt = znaneAkty.widziany;
+  pokazAkt(stan.opisMiejsca);
+}
+
+async function zastosujDane(opis, spis) {
   // Gdy obserwator zapisał już żywą aktywność i ustalenia na repo/1 w Miejscu, nie pytamy zewnętrznego library.json wcale!
   const maPelneZywe = Array.isArray(spis?.rzeczy) && spis.rzeczy.some((r) => r.rodzaj?.startsWith('repo/') && !r.odlozone && (r.cechy?.aktywnosc || r.cechy?.ustalenia));
   let lib = cachedLib;
@@ -1793,14 +1853,21 @@ async function odswiezDane() {
 
   const grywalnych = stan.projekty.filter((p) => p.adresGry).length;
   const klamstw = stan.projekty.filter((p) => p.maAlarmPrawdy).length;
-  const sumaGal = stan.projekty.reduce((s, p) => s + p.ileGalezi, 0);
   $('ile-grywalnych').textContent = String(grywalnych);
   $('ile-klamstw').textContent = String(klamstw);
 
   const kto = opis?.czytasz_jako?.imie;
+  $('guzik-wejdz').textContent = kto ? `● ${kto}` : 'Wejdź głębiej';
+  pokazAkt(opis);
+
+  przelaczTryb(stan.tryb);
+}
+
+// Numer aktu na pasku i paragon zmian od wizyty (wspólne dla pełnego czytania, doganiania i własnych zapisów).
+function pokazAkt(opis) {
+  const sumaGal = stan.projekty.reduce((s, p) => s + p.ileGalezi, 0);
   const aktTeraz = aktMiejsca(opis);
   stan.widzianyAkt = Math.max(stan.widzianyAkt, aktTeraz);
-  $('guzik-wejdz').textContent = kto ? `● ${kto}` : 'Wejdź głębiej';
   $('metryka-stanu').textContent = `${stan.projekty.length} światów · ${sumaGal} gałęzi · akt #${aktTeraz || '—'}`;
 
   // Paragon zmian od ostatniej wizyty (z dziennika aktów Miejsca, nie ze statycznego zrzutu)
@@ -1821,12 +1888,27 @@ async function odswiezDane() {
       stan.ostatniAktWizyty = aktTeraz;
     }
   }
-
-  przelaczTryb(stan.tryb);
 }
 
 function podlaczZywyKanal() {
   let zegarWs = null;
+  let ogloszony = 0;     // najwyższy numer aktu z kanału
+  let calosc = false;    // kanał powiedział, że Miejsce podmieniono w całości (wwóz) albo coś pociągnęło inne rzeczy
+  let czyta = false;     // jedno doganianie naraz; numer, który przyszedł w trakcie, sprawdzamy po nim
+  // Kanał ogłasza numer własnego aktu, zanim odpowiedź ruchu wróci do strony, więc decyzja zapada dopiero po ciszy
+  // i po zapisach ręki: wtedy własne akty są już znane i nie kosztują żadnego czytania.
+  const zaplanuj = () => { clearTimeout(zegarWs); zegarWs = setTimeout(sprobuj, 220); };
+  const sprobuj = async () => {
+    if (reka.gest || zapisyWToku > 0 || czyta) return zaplanuj();
+    const cale = calosc;
+    if (!cale && !znaneAkty.trzebaDogonic(ogloszony)) return;
+    calosc = false;
+    czyta = true;
+    const przed = ogloszony;
+    try { await (cale ? odswiezDane() : dogonDane()); } finally { czyta = false; }
+    // Ponownie tylko po nowym ogłoszeniu z czasu czytania: nieudane czytanie (sieć, 500) nie może kręcić pętli żądań.
+    if (calosc || (ogloszony > przed && znaneAkty.trzebaDogonic(ogloszony))) zaplanuj();
+  };
   try {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/api/srodowisko/zywe`);
@@ -1834,11 +1916,10 @@ function podlaczZywyKanal() {
     ws.addEventListener('message', (ev) => {
       try {
         const m = JSON.parse(ev.data);
-        const znany = Math.max(aktMiejsca(stan.opisMiejsca), stan.widzianyAkt);
-        if (m && typeof m.akt === 'number' && m.akt > znany && !reka.gest) {
-          clearTimeout(zegarWs);
-          zegarWs = setTimeout(() => { if (!reka.gest) odswiezDane(); }, 220);
-        }
+        if (!m || typeof m.akt !== 'number') return;
+        ogloszony = Math.max(ogloszony, m.akt);
+        if (m.calosc === true) calosc = true;
+        if (calosc || znaneAkty.trzebaDogonic(m.akt)) zaplanuj();
       } catch {}
     });
     stan.ws = ws;
