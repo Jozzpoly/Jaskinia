@@ -176,3 +176,19 @@ test('N7. zły adres i wyjątek po drodze dają odpowiedź z błędem pod tym sa
   assert.ok(d.error || (d.result && d.result.isError), JSON.stringify(d));
   assert.ok(!JSON.stringify(d).includes(TAJNY), 'klucz zasłonięty także w błędzie serwera');
 });
+
+test('N8. klucz nie idzie otwartym tekstem poza ten komputer: http do obcego hosta to odmowa przed wysłaniem (uwaga Fable)', async () => {
+  let pytal = 0;
+  const f = async () => { pytal++; return new Response('{}', { status: 200 }); };
+  const obcy = utworzSerwer({ adres: 'http://jaskinia.przyklad.test', klucz: TAJNY, fetchFn: f });
+  const o = await wolaj(obcy);
+  assert.equal(o.result.isError, true);
+  assert.match(o.result.content[0].text, /użyj https/);
+  assert.equal(pytal, 0, 'nic nie wysłane');
+  for (const adres of ['http://127.0.0.1:8787', 'http://localhost:8787', 'http://jaskinia.localhost:8787', 'https://jaskinia.przyklad.test']) {
+    const s = utworzSerwer({ adres, klucz: TAJNY, fetchFn: f });
+    assert.notEqual((await wolaj(s)).result.isError, true, adres);
+  }
+  // bez klucza (zwiedzający) http do obcego hosta wolno: nie ma czego chronić
+  assert.notEqual((await wolaj(utworzSerwer({ adres: 'http://jaskinia.przyklad.test', klucz: '', fetchFn: f }))).result.isError, true);
+});

@@ -119,6 +119,10 @@ export function utworzSerwer({ adres = process.env.JASKINIA_ADRES || '', klucz =
     let url;
     try { url = new URL(n.drzwi.sciezka, adres.endsWith('/') ? adres : adres + '/'); } catch { return { isError: true, text: zaslon('JASKINIA_ADRES nie jest pełnym adresem (potrzebny schemat, np. http://127.0.0.1:8787): ' + adres) }; }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return { isError: true, text: zaslon('JASKINIA_ADRES ma schemat ' + url.protocol + '; potrzebny http albo https') };
+    // Klucz otwartym tekstem tylko do tego komputera: http do obcego hosta wysłałby nagłówek z kluczem, zanim jakiekolwiek
+    // przekierowanie na https zdążyłoby cokolwiek powiedzieć (uwaga Fable do S132-4, 7 XII 2026).
+    const lokalny = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.localhost');
+    if (klucz && url.protocol === 'http:' && !lokalny) return { isError: true, text: zaslon('JASKINIA_ADRES ' + url.origin + ' to http poza tym komputerem: klucza otwartym tekstem nie wysyłam; użyj https') };
     const naglowki = { accept: 'application/json', ...(klucz ? { authorization: 'Bearer ' + klucz } : {}) };
     // Za przekierowaniem nie idziemy: domyślne follow niosłoby nagłówek z kluczem pod cudzy adres (S132-4). Limit czasu: patrz wyżej.
     const init = { method: n.drzwi.metoda, headers: naglowki, redirect: 'manual', signal: AbortSignal.timeout(CZAS_WYWOLANIA_MS) };
