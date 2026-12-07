@@ -372,3 +372,24 @@ test('druga linia D1–D4: Shift nie daje ujemnego rozmiaru ani NaN, gniazdo jed
   assert.equal(r4.stan().tryb, 'spoczynek');
   assert.equal(r4.spacja, false);
 });
+
+test('rozmiar zaznaczonej grupy z 8 uchwytów: skaluje wszystkich członków proporcjonalnie do obrysu, trzyma minimum i cofa się przez Ctrl+Z', () => {
+  const r = nowa([R('a', 0, 0, 100, 60), R('b', 120, 0, 100, 60)], { grupy: [{ id: 'g1', czlonkowie: ['a', 'b'] }] });
+  klik(r, 50, 30); // zaznacza grupę g1 (obrys członków: x=0..220, y=0..60; z marginesem 12: x=-12..232, y=-12..72)
+  const st = r.stan();
+  assert.equal(st.uchwyty.length, 8);
+  const ue = st.uchwyty.find((u) => u.uchwyt === 'e');
+  ciagnij(r, [ue.sx, ue.sy], [ue.sx + 220, ue.sy]); // dwukrotne poszerzenie obrysu członków (220 -> 440)
+  assert.equal(prost(r, 'a').w, 200);
+  assert.equal(prost(r, 'b').x, 240);
+  assert.equal(prost(r, 'b').w, 200);
+  // próba ściśnięcia poniżej minimum członków zatrzymuje się na minW/minH
+  const ue2 = r.stan().uchwyty.find((u) => u.uchwyt === 'se');
+  ciagnij(r, [ue2.sx, ue2.sy], [-1000, -1000], { shift: true });
+  assert.ok(prost(r, 'a').w >= USTAWIENIA_REKI.minW && prost(r, 'a').h >= USTAWIENIA_REKI.minH);
+  assert.ok(prost(r, 'b').w >= USTAWIENIA_REKI.minW && prost(r, 'b').h >= USTAWIENIA_REKI.minH);
+  r.klawisz({ klawisz: 'z', ctrl: true });
+  r.klawisz({ klawisz: 'z', ctrl: true });
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'b'), { x: 120, y: 0, w: 100, h: 60 });
+});

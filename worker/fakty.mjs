@@ -38,6 +38,7 @@ export async function zbierz({ fetchFn = fetch, token = null, owner = WLASCICIEL
         // GitHub liczy tu razem issues i pull requesty
         otwarte_issues_i_pr: r.open_issues_count, pages: !!r.has_pages, archiwum: !!r.archived,
         jezyk: r.language || null, url: r.html_url,
+        domyslna_galaz: typeof r.default_branch === 'string' && r.default_branch ? r.default_branch : null,
       });
     }
     if (lista.length < 100) break;
