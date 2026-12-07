@@ -315,6 +315,7 @@ test('C16. doganianie numerem sprzed odtworzenia dostaje wszystko: false, a nowe
   assert.equal(w.ok, true, JSON.stringify(w));
   assert.equal(w.punkt.akt_przed, M);
   assert.equal(w.punkt.akt_po, R);
+  assert.equal(w.punkt.akt_granica, M);
   assert.equal(w.numeracja, true);
   // nowy akt w nowej historii: numer wyżej niż wszystko sprzed odtworzenia
   assert.equal((await poloz(po, 'nowy')).status, 200);
@@ -322,8 +323,51 @@ test('C16. doganianie numerem sprzed odtworzenia dostaje wszystko: false, a nowe
   const spis = async (n) => (await zad(po, '/api/srodowisko/spis?odlozone=razem&po=' + n)).json();
   const stary = await spis(R + 1);
   assert.equal(stary.wszystko, false, 'numer z podmienionej historii: przeczytaj całość');
-  assert.equal(stary.po_odtworzeniu.akt_przed, M);
+  assert.equal(stary.po_odtworzeniu.akt_granica, M);
   assert.equal((await spis(M)).wszystko, false);
-  assert.equal((await spis(R)).wszystko, true, 'wspólny początek historii: różnica jest prawdziwa');
+  assert.equal((await spis(R)).wszystko, false, 'wspólnego początku nie liczymy (F4): jedno pełne czytanie zamiast zgadywania');
   assert.equal((await spis(po.srod.ostatniNr())).wszystko, true, 'numer z nowej historii: różnica jest prawdziwa');
 });
+
+test('C17. akt zapisany po restarcie, a przed śladem, nie zostawia dziury: granica obejmuje jego numer (Fable F4)', async () => {
+  const sql = sqlZNode();
+  const env = { PODGLAD: 'tak' };
+  const { m } = obiekt({ sql, env });
+  const poloz = (obj, i) => zad(obj, '/api/srodowisko/ruch', { metoda: 'POST', cialo: { op: 'c17-ruch-' + i, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'c17 ' + i, dotyczy: [] } } });
+  for (let i = 0; i < 2; i++) await poloz(m, i);
+  const R = m.srod.ostatniNr();
+  for (let i = 2; i < 4; i++) await poloz(m, i);
+  const M = m.srod.ostatniNr();
+  const o = await (await zad(m, ADRES_CZASU + '/cofnij', { metoda: 'POST', cialo: { do: Date.now() - 1000 } })).json();
+  await czekaj(300);
+  sql.exec('DELETE FROM akty WHERE nr > ?', R);
+  sql.exec(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty'`, R);
+  const { m: po } = obiekt({ sql, env });
+  // akt w oknie: po restarcie, przed śladem; dostaje numer z dawnej historii
+  assert.equal((await poloz(po, 'okno')).status, 200);
+  const W = po.srod.ostatniNr();
+  assert.ok(W > R && W <= M, 'akt z okna ma numer z dawnej historii (to jest choroba, którą łata granica)');
+  const w = await (await zad(po, ADRES_CZASU + '/zapisz-odtworzenie', { metoda: 'POST', cialo: { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: M }, naglowki: { 'x-wewnetrzne': 'tak' } })).json();
+  assert.equal(w.punkt.akt_granica, M);
+  const spis = async (n) => (await zad(po, '/api/srodowisko/spis?odlozone=razem&po=' + n)).json();
+  assert.equal((await spis(W)).wszystko, false, 'strona zsynchronizowana na akcie z okna czyta całość');
+  await poloz(po, 'dalej');
+  assert.ok(po.srod.ostatniNr() > M);
+});
+
+test('C18. punkt wersji ma zakładkę sprzed migracji konstruktora (start pod blockConcurrencyWhile; Fable F1)', async () => {
+  const sql = sqlZNode();
+  let zapisy = 0;
+  const liczaca = { exec(q, ...p) { if (/^\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)/i.test(q)) zapisy++; return sql.exec(q, ...p); } };
+  const d = dziennikZmian();
+  let zapisowPrzedZakladka = null;
+  const zwykla = d.getCurrentBookmark;
+  d.getCurrentBookmark = async () => { if (zapisowPrzedZakladka === null) zapisowPrzedZakladka = zapisy; return zwykla(); };
+  const ctx = { id: 'obiekt-probny', storage: { sql: liczaca, ...d }, abort: () => {}, blockConcurrencyWhile: (fn) => fn() };
+  const m = new Miejsce(ctx, { WLASCICIEL: 'jozz', WERSJA_KODU: { id: 'wersja-z-migracja', tag: 'nowa' } });
+  const lista = (await (await zad(m, ADRES_CZASU)).json()).punkty;
+  assert.equal(zapisowPrzedZakladka, 0, 'zakładka startu przed pierwszym zapisem (także przed migracjami Rdzenia)');
+  const pw = lista.find((p) => p.rodzaj === 'wersja');
+  assert.equal(pw.zakladka, 'zakladka-0001', 'punkt wersji ma zakładkę startu');
+});
+

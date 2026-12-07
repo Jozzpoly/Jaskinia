@@ -58,7 +58,7 @@ async function miejsce(request, env, ctx) {
       const wyslij = (s) => obiektMiejsca(env).fetch(new Request(new URL(ADRES_CZASU + '/zapisz-odtworzenie', request.url), {
         method: 'POST', headers: new Headers({ 'x-kto': k.kto, 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify(s),
       }));
-      ctx.waitUntil(dopiszOdtworzenie(wyslij, slad));
+      ctx.waitUntil(dopiszOdtworzenie(wyslij, slad).then((w) => { if (!w.ok) console.error('maszyna czasu: ślad odtworzenia się nie zapisał: ' + JSON.stringify(w)); }));
     }
   }
   return odp;

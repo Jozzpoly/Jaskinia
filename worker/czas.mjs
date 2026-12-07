@@ -26,7 +26,8 @@ const iso = (ms) => new Date(ms).toISOString();
 
 // Wszystkie punkty, od najnowszego. Zepsuty wpis jest pomijany, nie wywraca listy.
 export function punkty(rdzen) {
-  const wiersze = rdzen.q(`SELECT klucz, wartosc FROM meta WHERE klucz LIKE ? ORDER BY klucz DESC`, PREFIKS_PUNKTU + '%');
+  // zakres po kluczu (';' to znak tuż po ':'), a nie LIKE: tak baza bierze indeks klucza i nie czyta całej tabeli meta
+  const wiersze = rdzen.q(`SELECT klucz, wartosc FROM meta WHERE klucz >= ? AND klucz < ? ORDER BY klucz DESC`, PREFIKS_PUNKTU, PREFIKS_PUNKTU.slice(0, -1) + ';');
   const wynik = [];
   for (const w of wiersze) {
     try {
@@ -54,15 +55,20 @@ export function dopiszPunkt(rdzen, p, teraz) {
     ...(Number.isSafeInteger(p.akt) ? { akt: p.akt } : {}),
     ...(Number.isSafeInteger(p.akt_przed) && p.akt_przed >= 0 ? { akt_przed: p.akt_przed } : {}),
     ...(Number.isSafeInteger(p.akt_po) && p.akt_po >= 0 ? { akt_po: p.akt_po } : {}),
+    ...(Number.isSafeInteger(p.akt_granica) && p.akt_granica >= 0 ? { akt_granica: p.akt_granica } : {}),
     ...(p.kto ? { kto: krotki(p.kto, 40) } : {}),
     ...(p.obiekt ? { obiekt: krotki(p.obiekt, 100) } : {}),
   };
   rdzen.ustawMeta(PREFIKS_PUNKTU + id, JSON.stringify(wpis));
   const wszystkie = punkty(rdzen);
   const granica = kiedy - ZASIEG_MS - 24 * 60 * 60 * 1000;
-  wszystkie.forEach((x, i) => {
-    if (i >= NAJWIECEJ_PUNKTOW || Date.parse(x.kiedy) < granica) rdzen.usunMeta(PREFIKS_PUNKTU + x.id);
-  });
+  // ślady odtworzeń nie wypadają przez limit liczby (chronią dogon), tylko po 30 dniach
+  let zwykle = 0;
+  for (const x of wszystkie) {
+    const stary = Date.parse(x.kiedy) < granica;
+    if (x.rodzaj !== 'odtworzenie') zwykle++;
+    if (stary || (x.rodzaj !== 'odtworzenie' && zwykle > NAJWIECEJ_PUNKTOW)) rdzen.usunMeta(PREFIKS_PUNKTU + x.id);
+  }
   return { id, ...wpis };
 }
 
@@ -101,12 +107,17 @@ export function sladOdtworzenia(cialo) {
   return { ok: true };
 }
 
-// Po odtworzeniu numery aktów od akt_po w górę znaczyły coś innego niż teraz. Strona albo agent, który dogania przez
-// spis?po=N z N z tamtej historii (akt_po < N <= akt_przed), dostałby samą różnicę i pokazywałby stan, którego nie ma
-// (druga linia, 7 XII 2026). Zwraca ślad odtworzenia, który czyni N nieaktualnym, albo null.
+// Po odtworzeniu numer aktu nie większy niż granica śladu mógł znaczyć co innego w porzuconej historii. Strona albo agent,
+// który dogania przez spis?po=N z takim N, dostałby samą różnicę i pokazywałby stan, którego nie ma; dostaje więc
+// wszystko: false i czyta całość. Wspólnego początku historii nie liczymy (druga linia Fable, F4, 7 XII 2026): jedno pełne
+// czytanie po rzadkim zdarzeniu jest tańsze niż poprawność zależna od tego, co było wspólne. Zwraca ślad albo null.
 export function staryNumer(listaPunktow, n) {
   if (!Number.isSafeInteger(n)) return null;
-  return listaPunktow.find((p) => p.rodzaj === 'odtworzenie' && Number.isSafeInteger(p.akt_przed) && Number.isSafeInteger(p.akt_po) && p.akt_po < n && n <= p.akt_przed) || null;
+  return listaPunktow.find((p) => {
+    if (p.rodzaj !== 'odtworzenie') return false;
+    const g = Number.isSafeInteger(p.akt_granica) ? p.akt_granica : p.akt_przed;
+    return Number.isSafeInteger(g) && n <= g;
+  }) || null;
 }
 
 // Worker po odpowiedzi na odtworzenie dopisuje ślad do odtworzonej bazy. Stary obiekt żyje jeszcze chwilę po odpowiedzi
@@ -134,8 +145,10 @@ export function powodBrakuChwili(komunikat) {
 
 export const JAK = [
   'Maszyna czasu cofa CAŁY dom (wszystkie obszary, rzeczy, ustawienia i dziennik) do wybranej chwili z ostatnich 30 dni. Tylko właściciel.',
+  'W nagłym wypadku najpierw zatrzymaj przyczynę (wycofaj wersję kodu, odbierz klucz zapętlonemu agentowi), dopiero potem cofaj dom: po odtworzeniu ta sama wersja i ten sam pisarz zaczynają od nowa.',
   'GET ' + ADRES_CZASU + ': zakładka teraz, najdalsza chwila i punkty (każda wersja kodu zostawia punkt przed swoim pierwszym ruchem). Z ?chwila=<ISO> mówi, którą zakładkę platforma da dla tej chwili, niczego nie cofając.',
   'POST ' + ADRES_CZASU + '/punkt {"nazwa": "..."}: nazwany punkt teraz, np. przed czymś ryzykownym.',
   'POST ' + ADRES_CZASU + '/cofnij {"do": "2026-12-07T18:00:00Z"} albo {"punkt": "<id>"} albo {"zakladka": "<zakładka>"}: odtworzenie. Odpowiedź niesie zakladka_cofniecia; to samo POST z {"zakladka": "<zakladka_cofniecia>"} cofa odtworzenie.',
+  'Po cofnięciu na liście punktów ma stać punkt rodzaju odtworzenie (dopisuje go Worker po restarcie obiektu); jeśli go nie ma, numery aktów i suma doby nie zostały zabezpieczone, a dziennik Workera ma błąd "maszyna czasu: ślad".',
   'Odtworzenie zrywa połączenia na żywo; otwarte strony trzeba przeładować. Strona albo agent, który dogania przez spis?po=<akt> z numerem sprzed odtworzenia, dostaje wszystko: false i ma przeczytać całość. Numery aktów po odtworzeniu nie powtarzają tych sprzed niego, a dobowa suma zapisów nie maleje.',
 ];

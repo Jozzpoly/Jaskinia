@@ -33,6 +33,19 @@ export class Miejsce {
   constructor(ctx, env = {}) {
     this.ctx = ctx;
     this.env = env;
+    // Maszyna czasu (czas.mjs): zakładka sprzed migracji, które robi konstruktor Rdzenia. Punkt "przed pierwszym ruchem
+    // wersji kodu" ma obejmować także migrację schematu (druga linia Fable, F1, 7 XII 2026). Na Cloudflare start czeka pod
+    // blockConcurrencyWhile, więc żadne żądanie nie wejdzie przed nim; bez tej możliwości (Node) start jest jak dotąd.
+    const st = ctx.storage;
+    if (st && typeof st.getCurrentBookmark === 'function' && typeof ctx.blockConcurrencyWhile === 'function') {
+      this._gotowe = ctx.blockConcurrencyWhile(async () => {
+        try { this._zakladkaStartu = await st.getCurrentBookmark(); } catch { /* punkt wersji weźmie zakładkę później */ }
+        this._poczatek(ctx, env);
+      });
+    } else this._poczatek(ctx, env);
+  }
+
+  _poczatek(ctx, env) {
     // Każde zapytanie do bazy dolicza swoje wiersze do licznika: z niego jest koszt żądania i suma doby (budzet.mjs).
     this.sql = liczacySql(ctx.storage.sql);
     // Kto jest właścicielem, mówi ustawienie Workera (WLASCICIEL), nie kod.
@@ -48,6 +61,7 @@ export class Miejsce {
     try {
       if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     } catch { /* bez tej wygody kanał działa dalej */ }
+    this.gotowy = true;
   }
 
   get _podglad() { return this.env.PODGLAD === 'tak'; }
@@ -171,6 +185,7 @@ export class Miejsce {
   // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
   // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
   async alarm() {
+    if (this._gotowe) await this._gotowe;
     if (!this._wolnoObserwatorowi()) return;
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
@@ -213,6 +228,7 @@ export class Miejsce {
 
   // Każde żądanie wychodzi z miarą: ile wierszy bazy przeczytało i zapisało (nagłówek x-koszt).
   async fetch(request) {
+    if (this._gotowe) await this._gotowe;
     const znacznik = this.budzet.otworz();
     const odp = await this._obsluz(request);
     const koszt = this.budzet.zamknij(znacznik);
@@ -298,8 +314,8 @@ export class Miejsce {
       if (po !== null && /^\d{1,15}$/.test(po)) {
         this._odtworzenia ??= punkty(this.rdzen).filter((x) => x.rodzaj === 'odtworzenie');
         const z = staryNumer(this._odtworzenia, Number(po));
-        if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_po: z.akt_po, akt_przed: z.akt_przed },
-          czemu: 'akty po ' + z.akt_po + ' do ' + z.akt_przed + ' należały do historii sprzed odtworzenia domu (' + z.kiedy + '); przeczytaj spis bez po' });
+        if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_granica: z.akt_granica ?? z.akt_przed },
+          czemu: 'numer aktu ' + po + ' pochodzi sprzed odtworzenia domu (' + z.kiedy + '): po nim numery do ' + (z.akt_granica ?? z.akt_przed) + ' mogą znaczyć co innego; przeczytaj spis bez po' });
       }
     }
     const odp = await obsluzSrodowisko(this.srod, request, {
@@ -326,7 +342,8 @@ export class Miejsce {
     if (!st || typeof st.getCurrentBookmark !== 'function') return;
     try {
       if (this.rdzen.meta(KLUCZ_WERSJI) === id) return;
-      const zakladka = await st.getCurrentBookmark();
+      // zakładka startu obiektu (sprzed migracji konstruktora), a bez niej: teraz, przed pierwszym zapisem tego żądania
+      const zakladka = this._zakladkaStartu || await st.getCurrentBookmark();
       dopiszPunkt(this.rdzen, { rodzaj: 'wersja', nazwa: 'przed pierwszym ruchem wersji kodu ' + (typeof w.tag === 'string' && w.tag ? w.tag : id.slice(0, 8)), zakladka, akt: this.srod.ostatniNr(), obiekt: this._obiekt() }, this.rdzen.teraz());
       this.rdzen.ustawMeta(KLUCZ_WERSJI, id);
     } catch { this._wersjaZapisana = null; /* punkt to wygoda: bez niego dom działa dalej, spróbujemy przy następnym żądaniu */ }
@@ -349,23 +366,25 @@ export class Miejsce {
       const c = await cialo();
       const s = sladOdtworzenia(c);
       if (s.blad) return odmowa({ ok: false, status: 400, blad: s.blad });
-      // akt_po: ostatni akt odtworzonej historii (akty nowej sesji mają chwilę późniejszą niż odtworzenie)
+      // akt_po: ostatni akt odtworzonej historii (akty nowej sesji mają chwilę późniejszą niż odtworzenie); tylko do opisu
       const kiedyMs = Date.parse(c.kiedy);
       const aktPo = Number((this.rdzen.q(`SELECT MAX(nr) AS n FROM akty WHERE kiedy <= ?`, kiedyMs)[0] || {}).n) || 0;
       const aktPrzed = Number.isSafeInteger(c.akt_przed) ? c.akt_przed : null;
-      // Numery aktów nie powtarzają się po odtworzeniu: następny akt dostaje numer wyższy niż wszystko sprzed odtworzenia.
-      // Bez tego numer N znaczyłby co innego w starej i w nowej historii (druga linia, 7 XII 2026).
+      // Granica: każdy numer nie większy niż ona jest po tym odtworzeniu niepewny (dogon dostaje wszystko: false), a następny
+      // akt dostaje numer wyższy. Wspólnego początku historii nie liczymy wcale: akt zapisany po restarcie, a przed tym
+      // śladem, dostał numer z dawnej historii, i po cofnięciu odtworzenia zakres "od akt_po" był pusty (druga linia Fable,
+      // F4, 7 XII 2026). Koszt: jedno pełne czytanie na stronę po rzadkim zdarzeniu.
+      const najwyzszy = Number((this.rdzen.q(`SELECT MAX(nr) AS n FROM akty`)[0] || {}).n) || 0;
+      const granica = Math.max(aktPrzed ?? 0, najwyzszy);
       let numeracja = false;
-      if (aktPrzed !== null) {
-        try {
-          this.rdzen.q(`INSERT INTO sqlite_sequence (name, seq) SELECT 'akty', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'akty')`, aktPrzed);
-          this.rdzen.q(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty' AND seq < ?`, aktPrzed, aktPrzed);
-          numeracja = true;
-        } catch { /* bez tego dogon i tak dostaje wszystko: false dla starych numerów */ }
-      }
+      try {
+        this.rdzen.q(`INSERT INTO sqlite_sequence (name, seq) SELECT 'akty', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'akty')`, granica);
+        this.rdzen.q(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty' AND seq < ?`, granica, granica);
+        numeracja = true;
+      } catch { /* bez tego dogon i tak dostaje wszystko: false dla numerów do granicy */ }
       let suma = false;
       try { suma = this.budzet.podnies(c.budzet); } catch { /* suma to miara */ }
-      const punkt = dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt(), akt_po: aktPo, ...(aktPrzed !== null ? { akt_przed: aktPrzed } : {}) }, kiedyMs);
+      const punkt = dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt(), akt_po: aktPo, akt_granica: granica, ...(aktPrzed !== null ? { akt_przed: aktPrzed } : {}) }, kiedyMs);
       this._odtworzenia = null;
       return odpowiedz({ ok: true, punkt, numeracja, suma_doby_podniesiona: suma });
     }
