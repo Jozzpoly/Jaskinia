@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>GIF Maker — Jaskinia</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" title="Wróć do Jaskini"><span class="brand-mark">J</span><span>Jaskinia</span></a>
+      <span class="top-separator">/</span>
+      <span class="tool-name">GIF Maker</span>
+      <span class="spacer"></span>
+      <span class="local-badge"><span></span> Pliki zostają na Twoim urządzeniu</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>
+      <h1>PNG <span>→</span> GIF</h1>
+      <p>Połącz klatki renderu w animację. Bez konta, bez wysyłania obrazów i bez zewnętrznych usług.</p>
+    </section>
+
+    <section class="panel import-panel">
+      <div class="section-heading">
+        <div><p class="step">01 / MATERIAŁ</p><h2>Dodaj klatki</h2></div>
+        <span class="muted" id="file-count">Brak plików</span>
+      </div>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
+        <div class="drop-icon" aria-hidden="true">＋</div>
+        <strong>Upuść tutaj pliki PNG</strong>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog</span>
+        <div class="actions">
+          <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
+          <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
+        </div>
+      </div>
+      <input id="file-input" type="file" accept=".png,image/png" multiple hidden>
+      <input id="folder-input" type="file" accept=".png,image/png" webkitdirectory directory multiple hidden>
+      <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki PNG.</div>
+    </section>
+
+    <section class="workspace">
+      <section class="panel sequence-panel">
+        <div class="section-heading">
+          <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
+          <span class="muted" id="sequence-count">0 klatek</span>
+        </div>
+        <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
+        <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
+        <div id="sequence-notice" class="notice">Automatyka proponuje kolejność. Niejasne przypadki oznaczamy do sprawdzenia.</div>
+        <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
+        <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="section-heading">
+          <div><p class="step">03 / PODGLĄD</p><h2>Animacja</h2></div>
+          <span class="muted" id="preview-state">Nie załadowano</span>
+        </div>
+        <div class="stage" id="stage">
+          <div class="stage-empty" id="stage-empty"><span>▶</span><strong>Podgląd pojawi się tutaj</strong><small>Dodaj sekwencję PNG, aby rozpocząć.</small></div>
+          <img id="preview-image" alt="Aktualna klatka animacji" hidden>
+        </div>
+        <div class="transport">
+          <button class="icon-button" id="previous-frame" type="button" aria-label="Poprzednia klatka" disabled>‹</button>
+          <button class="button primary play-button" id="play-button" type="button" disabled>Odtwórz</button>
+          <button class="icon-button" id="next-frame" type="button" aria-label="Następna klatka" disabled>›</button>
+          <div class="frame-position"><strong id="current-frame">—</strong><span id="total-frames">/ —</span></div>
+        </div>
+        <input id="frame-seek" class="seek" type="range" min="0" max="0" value="0" disabled aria-label="Pozycja klatki">
+        <div class="settings-row">
+          <label class="setting"><span>FPS</span><input id="fps-input" type="number" min="1" max="60" step="1" value="24" disabled></label>
+          <label class="setting"><span>Odtwarzanie</span><select id="playback-mode" disabled><option value="loop">Zapętlenie</option><option value="reverse">Od tyłu</option><option value="pingpong">Ping-pong</option></select></label>
+        </div>
+        <p class="preview-footnote">Podgląd korzysta z czasu, nie z liczby odświeżeń ekranu.</p>
+      </section>
+    </section>
+
+    <section class="panel export-panel">
+      <div class="section-heading">
+        <div><p class="step">04 / EKSPORT</p><h2>Utwórz GIF</h2></div>
+        <span class="format-chip">GIF 89a</span>
+      </div>
+      <div class="export-grid">
+        <label class="setting"><span>Rozmiar wyjściowy</span><select id="scale-select"><option value="1">100% · oryginalny</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.25">25%</option></select></label>
+        <label class="setting"><span>Dopasowanie obrazu</span><select id="fit-select"><option value="contain">Cały obraz</option><option value="cover">Wypełnij, przytnij brzegi</option><option value="stretch">Rozciągnij</option></select></label>
+        <label class="setting"><span>Nazwa pliku</span><input id="filename-input" type="text" value="animacja" maxlength="80" autocomplete="off"></label>
+        <label class="setting"><span>Tło przy spłaszczaniu</span><span class="color-setting"><input id="background-input" type="color" value="#242424"><span id="background-value">#242424</span></span></label>
+      </div>
+      <div class="option-row">
+        <label class="check-option"><input id="transparent-check" type="checkbox" checked><span>Przezroczyste tło</span></label>
+        <label class="check-option"><input id="dither-check" type="checkbox" checked><span>Wygładzanie gradientów (dithering)</span></label>
+        <label class="check-option"><input id="loop-check" type="checkbox" checked><span>Zapętlaj GIF</span></label>
+      </div>
+      <p class="technical-note">GIF ma maksymalnie 256 kolorów i przezroczystość 1-bitową. Półprzezroczyste krawędzie zostaną przeliczone do przezroczystego lub nieprzezroczystego piksela.</p>
+      <div class="export-actions">
+        <button id="export-button" class="button primary export-button" type="button" disabled>Utwórz GIF</button>
+        <button id="cancel-button" class="button danger" type="button" hidden>Anuluj</button>
+        <span id="export-status" class="muted" role="status" aria-live="polite">Dodaj klatki, aby rozpocząć eksport.</span>
+      </div>
+      <div class="progress-wrap" id="progress-wrap" hidden>
+        <div class="progress-label"><span id="progress-message">Przygotowuję…</span><span id="progress-percent">0%</span></div>
+        <progress id="progress-bar" max="100" value="0"></progress>
+      </div>
+      <div class="result" id="result" hidden>
+        <div class="result-preview"><img id="result-image" alt="Gotowa animacja GIF"></div>
+        <div class="result-details">
+          <strong id="result-name">animacja.gif</strong>
+          <span id="result-info" class="muted">Gotowy plik</span>
+          <a id="download-link" class="button primary download-button" download="animacja.gif">Pobierz GIF</a>
+        </div>
+      </div>
+    </section>
+
+    <footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
