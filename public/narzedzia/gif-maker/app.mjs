@@ -689,6 +689,20 @@ if (new URLSearchParams(location.search).has('selftest')) {
   };
   await new Promise((resolve) => setTimeout(resolve, 100));
   checks.preview = !ui.preview.hidden && ui.preview.complete && ui.preview.naturalWidth === 48;
+  if (Object.values(checks).every(Boolean)) {
+    await exportGif();
+    checks.resultCreated = !$('result').hidden && Boolean(state.resultUrl);
+    if (state.resultUrl) {
+      const resultBlob = await fetch(state.resultUrl).then((response) => response.blob());
+      const bytes = new Uint8Array(await resultBlob.arrayBuffer());
+      checks.gifMime = resultBlob.type === 'image/gif';
+      checks.gifHeader = new TextDecoder().decode(bytes.subarray(0, 6)) === 'GIF89a';
+      checks.gifTrailer = bytes.at(-1) === 0x3b;
+      checks.gifSize = bytes.length > 40;
+      checks.downloadLink = $('download-link').href === state.resultUrl;
+    }
+  }
   document.documentElement.dataset.selftest = Object.values(checks).every(Boolean) ? 'pass' : 'fail';
   $('import-status').textContent = 'SELFTEST ' + JSON.stringify(checks);
+  $('export-status').textContent = 'SELFTEST ' + document.documentElement.dataset.selftest;
 }
