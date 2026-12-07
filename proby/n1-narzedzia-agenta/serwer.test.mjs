@@ -10,7 +10,7 @@ import { sqlZNode } from '../../worker/sql-node.mjs';
 import { Srodowisko } from '../../worker/srodowisko.mjs';
 import { ziarna } from '../../worker/ziarna.mjs';
 import { obsluzSrodowisko } from '../../worker/srodowisko-http.mjs';
-import { narzedziaZRejestru, rejestr, POMIJANE } from './serwer.mjs';
+import { narzedziaZRejestru, rejestr, POMIJANE, utworzSerwer, polaZWejscia } from './serwer.mjs';
 
 const KLUCZ = 'klucz-proby-n1-agent-a-0123456789';
 const SERWER = fileURLToPath(new URL('./serwer.mjs', import.meta.url));
@@ -121,4 +121,58 @@ test('N3. ten sam op dwa razy to jedna czynność; bez klucza ruch dostaje odmow
     await z.koniec(); await bez.koniec();
     http.close();
   }
+});
+
+// --- poprawki po drugiej linii Carbona (S132-2..5), 7 XII 2026 -------------------------------------------------------------
+
+test('N4. narzędzia zapisu wypisują swoje pola z rejestru (S132-2: klienci ze ścisłym schematem wycinają resztę)', () => {
+  const n = Object.fromEntries(narzedziaZRejestru().map((x) => [x.name, x.inputSchema]));
+  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'obszar', 'op', 'rodzaj', 'rzecz', 'wersja']);
+  assert.deepEqual(n.jaskinia_poloz.required, ['rodzaj', 'cechy']);
+  assert.equal(n.jaskinia_poloz.properties.cechy.type, 'object');
+  assert.equal(n.jaskinia_poloz.properties.wersja.type, 'integer');
+  assert.deepEqual(n.jaskinia_odloz.required, ['rzecz', 'wersja']);
+  assert.equal(n['jaskinia_cofnij-gest'].properties.cofany.description, 'znak gestu');
+  assert.equal(n.jaskinia_cofnij.properties.publikuj.type, 'boolean');
+  assert.deepEqual(polaZWejscia('{op, co:"x", a, b?: <opis b>}'), [{ nazwa: 'op', wymagane: true }, { nazwa: 'a', wymagane: true }, { nazwa: 'b', wymagane: false, opis: 'opis b' }]);
+});
+
+const TAJNY = 'tajny-klucz-agenta-do-sprawdzianu-0123456789';
+const wolaj = async (srv, name = 'jaskinia_opis', args = {}) => (await srv.obsluz({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } }));
+
+test('N5. klucz w odpowiedzi jest zasłaniany przed ucięciem, więc granica 20 000 znaków nie zostawia jego początku (S132-3)', async () => {
+  for (const przesun of [5, 15, 25]) {
+    // klucz przecina granicę ucięcia
+    const tekst = 'x'.repeat(20000 - przesun) + TAJNY + 'y'.repeat(50);
+    const srv = utworzSerwer({ adres: 'https://jaskinia.przyklad.test', klucz: TAJNY, fetchFn: async () => new Response(tekst, { status: 200 }) });
+    const o = await wolaj(srv);
+    const wynik = o.result.content[0].text;
+    assert.ok(!wynik.includes(TAJNY.slice(0, 8)), 'żaden początek klucza nie wychodzi (przesunięcie ' + przesun + ')');
+  }
+});
+
+test('N6. za przekierowaniem z kluczem się nie idzie, a każde wywołanie ma limit czasu (S132-4)', async () => {
+  let init = null, ile = 0;
+  const srv = utworzSerwer({ adres: 'https://jaskinia.przyklad.test', klucz: TAJNY, fetchFn: async (_u, i) => { init = i; ile++; return new Response('', { status: 302, headers: { location: 'https://obcy.przyklad.test/' } }); } });
+  const o = await wolaj(srv);
+  assert.equal(init.redirect, 'manual');
+  assert.ok(init.signal, 'limit czasu');
+  assert.equal(ile, 1, 'jedno wywołanie, bez pójścia za przekierowaniem');
+  assert.equal(o.result.isError, true);
+  assert.match(o.result.content[0].text, /przekierowaniem \(HTTP 302 pod https:\/\/obcy/);
+  assert.ok(!o.result.content[0].text.includes(TAJNY));
+});
+
+test('N7. zły adres i wyjątek po drodze dają odpowiedź z błędem pod tym samym id, a nie ciszę (S132-5)', async () => {
+  const zly = utworzSerwer({ adres: '127.0.0.1:8787', klucz: TAJNY, fetchFn: async () => { throw new Error('nie powinno pytać'); } });
+  const o = JSON.parse(JSON.stringify(await zly.wiersz(JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'jaskinia_opis', arguments: {} } }))));
+  assert.equal(o.id, 11);
+  assert.equal(o.result.isError, true);
+  assert.match(o.result.content[0].text, /JASKINIA_ADRES/);
+  // wyjątek z samego środka obsługi (zepsuty fetch, który rzuca czymś dziwnym) też ma odpowiedź pod id
+  const dziwny = utworzSerwer({ adres: 'https://jaskinia.przyklad.test', klucz: TAJNY, fetchFn: async () => ({ status: 200, headers: { get: () => { throw new Error('zepsute nagłówki ' + TAJNY); } }, text: async () => '{}' }) });
+  const d = await dziwny.wiersz(JSON.stringify({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'jaskinia_opis', arguments: {} } }));
+  assert.equal(d.id, 12);
+  assert.ok(d.error || (d.result && d.result.isError), JSON.stringify(d));
+  assert.ok(!JSON.stringify(d).includes(TAJNY), 'klucz zasłonięty także w błędzie serwera');
 });

@@ -22,6 +22,11 @@ import { pathToFileURL } from 'node:url';
 export const WERSJE_PROTOKOLU = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const DOMYSLNA_WERSJA = '2025-06-18';
 const NAJWIECEJ_ZNAKOW_WYNIKU = 20000;
+// Ile czeka jedno wywołanie Miejsca. Kolejka stdin jest szeregowa: bez granicy jedno zawieszone połączenie zamrażało cały
+// serwer (S132-4, druga linia Carbona, 5 XII 2026).
+const CZAS_WYWOLANIA_MS = 30000;
+// Typy pól ciała, które rejestr opisuje tylko nazwą (Wejście: {op, co:"poloz", rodzaj, cechy, ...}); reszta to napisy.
+const TYP_POLA = { wersja: 'integer', akt: 'integer', do: 'integer', publikuj: 'boolean', cechy: 'object', zmien: 'object' };
 
 // Czasowniki z drzwiami, których ta próba nie wystawia, i dlaczego.
 export const POMIJANE = {
@@ -34,6 +39,22 @@ export const POMIJANE = {
 const DRZWI = /drzwi:\s*(GET|POST)\s+(\/api\/[A-Za-z0-9/_-]+)(\?[^\s;,]*)?/;
 const nazwaNarzedzia = (nazwa) => ('jaskinia_' + String(nazwa).replace(/[^A-Za-z0-9_-]/g, '_')).slice(0, 64);
 const nowyOp = () => 'mcp-' + Date.now().toString(36) + '-' + randomBytes(6).toString('hex');
+
+// Pola ciała z opisu wejścia w rejestrze, np. {op, co:"odloz", rzecz, wersja, powod?} albo {op, co: "cofnij-gest", cofany: <znak
+// gestu>, gest?: <…>}: nazwa, czy wymagane (bez ?) i opis z <…>. Pole co ustawia samo narzędzie. Klienci ze ścisłym
+// schematem (Antigravity, Gemini) wycinają pola spoza properties, więc każde pole musi tam stać (S132-2, druga linia Carbona).
+export function polaZWejscia(wejscie) {
+  const m = /^\s*\{([\s\S]*)\}\s*$/.exec(String(wejscie || ''));
+  if (!m) return [];
+  const pola = [];
+  for (const kawalek of m[1].split(',')) {
+    const k = /^\s*([A-Za-z_][A-Za-z0-9_]*)(\?)?\s*(?::\s*([\s\S]*))?$/.exec(kawalek);
+    if (!k || k[1] === 'co') continue;
+    const opis = k[3] ? k[3].trim().replace(/^<|>$/g, '').trim() : '';
+    pola.push({ nazwa: k[1], wymagane: !k[2], ...(opis && !/^"/.test(opis) ? { opis } : {}) });
+  }
+  return pola;
+}
 
 // Rejestr czasowników bez Miejsca: stała lista z worker/opis.mjs. Czasowniki gości wymagają spisu Miejsca, a ich
 // wołanie i tak jeszcze nie działa (opis mówi to wprost), więc tu ich nie ma.
@@ -62,10 +83,19 @@ export function narzedziaZRejestru(lista = rejestr()) {
       }
       schemat = { type: 'object', properties, additionalProperties: false };
     } else {
+      const properties = {};
+      const required = [];
+      for (const pole of polaZWejscia(c.wejscie)) {
+        const typ = TYP_POLA[pole.nazwa] || 'string';
+        properties[pole.nazwa] = { type: typ, ...(typ === 'object' ? { additionalProperties: true } : {}), ...(pole.opis ? { description: pole.opis } : {}) };
+        if (pole.wymagane && pole.nazwa !== 'op') required.push(pole.nazwa);
+      }
+      if (ruch) properties.op = { type: 'string', description: 'Twój identyfikator czynności (8-100 znaków [A-Za-z0-9_-]); przy ponowieniu ten sam, wtedy nic nie zrobi się dwa razy. Bez niego narzędzie nada nowy i odda go w wyniku.' };
       schemat = {
         type: 'object',
         description: 'Ciało żądania jak w polu Wejście' + (ruch ? `; pole co ustawia samo narzędzie ("${c.nazwa}")` : ''),
-        properties: ruch ? { op: { type: 'string', description: 'Twój identyfikator czynności (8-100 znaków [A-Za-z0-9_-]); przy ponowieniu ten sam, wtedy nic nie zrobi się dwa razy. Bez niego narzędzie nada nowy i odda go w wyniku.' } } : {},
+        properties,
+        ...(required.length ? { required } : {}),
         additionalProperties: true,
       };
     }
@@ -85,9 +115,13 @@ export function utworzSerwer({ adres = process.env.JASKINIA_ADRES || '', klucz =
   async function wywolaj(n, args) {
     if (!adres) return { isError: true, text: 'Brak adresu Miejsca: ustaw zmienną JASKINIA_ADRES (np. http://127.0.0.1:8787 albo adres podglądu).' };
     const a = args && typeof args === 'object' && !Array.isArray(args) ? { ...args } : {};
-    const url = new URL(n.drzwi.sciezka, adres.endsWith('/') ? adres : adres + '/');
+    // Zły adres (np. bez schematu) to odpowiedź z błędem, a nie wyjątek: inaczej klient nie dostawał nic pod swoim id (S132-5).
+    let url;
+    try { url = new URL(n.drzwi.sciezka, adres.endsWith('/') ? adres : adres + '/'); } catch { return { isError: true, text: zaslon('JASKINIA_ADRES nie jest pełnym adresem (potrzebny schemat, np. http://127.0.0.1:8787): ' + adres) }; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { isError: true, text: zaslon('JASKINIA_ADRES ma schemat ' + url.protocol + '; potrzebny http albo https') };
     const naglowki = { accept: 'application/json', ...(klucz ? { authorization: 'Bearer ' + klucz } : {}) };
-    const init = { method: n.drzwi.metoda, headers: naglowki };
+    // Za przekierowaniem nie idziemy: domyślne follow niosłoby nagłówek z kluczem pod cudzy adres (S132-4). Limit czasu: patrz wyżej.
+    const init = { method: n.drzwi.metoda, headers: naglowki, redirect: 'manual', signal: AbortSignal.timeout(CZAS_WYWOLANIA_MS) };
     let op = null;
     if (n.drzwi.metoda === 'GET') {
       for (const [k, v] of Object.entries(a)) {
@@ -101,9 +135,13 @@ export function utworzSerwer({ adres = process.env.JASKINIA_ADRES || '', klucz =
     }
     let odp;
     try { odp = await fetchFn(url, init); } catch (e) { return { isError: true, text: zaslon('Miejsce nie odpowiada pod ' + url.origin + ': ' + (e && e.message ? e.message : e)) }; }
-    const surowe = await odp.text();
+    if (odp.status >= 300 && odp.status < 400) return { isError: true, text: zaslon(`Miejsce odpowiedziało przekierowaniem (HTTP ${odp.status}${odp.headers.get('location') ? ' pod ' + odp.headers.get('location') : ''}); z kluczem za nim nie idę: ustaw JASKINIA_ADRES na właściwy adres`) };
+    let surowe;
+    try { surowe = await odp.text(); } catch (e) { return { isError: true, text: zaslon('odpowiedź Miejsca urwała się: ' + (e && e.message ? e.message : e)) }; }
     let tresc = surowe;
     try { tresc = JSON.stringify(JSON.parse(surowe), null, 1); } catch { /* nie JSON: zostaje tekst */ }
+    // Najpierw zasłonić, potem ucinać: ucięcie na granicy klucza zostawiało jego jawny początek (S132-3).
+    tresc = zaslon(tresc);
     if (tresc.length > NAJWIECEJ_ZNAKOW_WYNIKU) tresc = tresc.slice(0, NAJWIECEJ_ZNAKOW_WYNIKU) + `\n… (ucięte: odpowiedź ma ${surowe.length} znaków; zawęź pytanie)`;
     const koszt = odp.headers.get('x-koszt');
     const stopka = `HTTP ${odp.status}${koszt ? ' · koszt: ' + koszt : ''}${op ? ' · op: ' + op : ''}`;
@@ -146,7 +184,9 @@ export function utworzSerwer({ adres = process.env.JASKINIA_ADRES || '', klucz =
     let w;
     try { w = JSON.parse(tekst); } catch { return { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'to nie jest JSON' } }; }
     if (!w || typeof w !== 'object' || Array.isArray(w)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'jedna wiadomość JSON-RPC na wiersz, bez paczek' } };
-    const r = await obsluz(w);
+    // Każdy wyjątek po drodze to odpowiedź z błędem pod tym samym id, a nie cisza, w której klient czeka bez końca (S132-5).
+    let r;
+    try { r = await obsluz(w); } catch (e) { r = { jsonrpc: '2.0', id: w.id ?? null, error: { code: -32603, message: zaslon('błąd serwera narzędzi: ' + (e && e.message ? e.message : e)) } }; }
     return w.id === undefined ? null : r;
   }
   return { narzedzia, obsluz, wiersz };
