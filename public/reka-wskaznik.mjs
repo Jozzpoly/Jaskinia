@@ -9,9 +9,25 @@
 //   - Spacja z lewym też przesuwa przestrzeń (jak w Photoshopie), ale tylko nad elementem twarzy;
 //   - klawisze ręki działają, gdy uwaga jest na twarzy (wskaźnik nad nią albo fokus w niej), nigdy w polu tekstowym.
 // Czego tu nie ma (świadomie): szczypania dwoma palcami (drugi palec jest dziś pomijany) i menu pod prawym przyciskiem.
+// Guzik na płótnie klika (8 XII 2026, Opus czatu; wiersz R6 jego 100%): lewy na guziku, odnośniku albo polu nie bierze
+// się od razu za rzecz. Łącznik czeka: puszczenie bez ruchu zostawia klik guzikowi („Zagraj” działa), a dopiero ruch
+// dalej niż PROG_GUZIKA (dotyk: PROG_GUZIKA_DOTYK) robi z wciśnięcia zwykłe przeciągnięcie rzeczy, liczone od miejsca
+// wciśnięcia. Jego słowa z 8 XII: „nie moge nawet kliknac zagraj na panelu bo strona mysli ze chce zmienic obraz panelu”.
+// Środkowy przycisk i Spacja przesuwają przestrzeń zawsze, także nad guzikiem.
+
+export const PROG_GUZIKA = 5, PROG_GUZIKA_DOTYK = 10;
+const KLIKALNE = 'button, a[href], input, select, textarea, label, summary, [role="button"], [data-klika]';
+// Czy wciśnięcie padło na coś, co samo ma klikać (guzik, odnośnik, pole), wewnątrz elementu twarzy.
+export function naKlikalnym(e, element) {
+  const t = e && e.target;
+  if (!t || typeof t.closest !== 'function') return false;
+  const k = t.closest(KLIKALNE);
+  return !!k && k !== element && (typeof element.contains !== 'function' || element.contains(k));
+}
 
 export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = () => {}, klawiatura = globalThis.window } = {}) {
   let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
+  let czeka = null; // wciśnięcie lewym na guziku: { pointerId, x, y, prog, wcisniecie } do pierwszego ruchu za progiem
   const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
   const mod = (e) => ({ shift: !!e.shiftKey, ctrl: !!(e.ctrlKey || e.metaKey), alt: !!e.altKey });
   const raf = globalThis.requestAnimationFrame || ((f) => setTimeout(() => f(Date.now()), 16));
@@ -30,29 +46,51 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   const zaplanuj = () => { if (!klatka) klatka = raf(petla); };
   const kursor = (p) => { element.style.cursor = reka.kursor(p.sx, p.sy); };
 
+  // Po przeciągnięciu zaczętym na guziku przeglądarka mogłaby jeszcze dać mu klik: zjadam jeden, zaraz po puszczeniu.
+  const zjedzKlik = () => {
+    if (typeof element.addEventListener !== 'function') return;
+    const zjedz = (ev) => { ev.preventDefault?.(); ev.stopPropagation?.(); };
+    element.addEventListener('click', zjedz, { capture: true, once: true });
+    setTimeout(() => element.removeEventListener?.('click', zjedz, { capture: true }), 400);
+  };
   const dol = (e) => {
     if (!e.isPrimary) return; // drugi palec: na razie pomijany (szczypanie jeszcze nie)
     if (e.button === 1) e.preventDefault(); // bez autoprzewijania środkowym przyciskiem
     const tryb = reka.stan().tryb;
     zjedzMenu = e.button === 2 && tryb === 'chwytG';
-    try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
     const p = lokalnie(e);
-    reka.wcisniecie({ ...p, przycisk: e.button, dotyk: e.pointerType === 'touch', ...mod(e), t: e.timeStamp });
+    const wcisniecie = { ...p, przycisk: e.button, dotyk: e.pointerType === 'touch', ...mod(e), t: e.timeStamp };
+    if (e.button === 0 && !reka.spacja && tryb === 'spoczynek' && naKlikalnym(e, element)) {
+      czeka = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, prog: e.pointerType === 'touch' ? PROG_GUZIKA_DOTYK : PROG_GUZIKA, wcisniecie };
+      return; // klik zostaje guzikowi, dopóki ręka się nie ruszy
+    }
+    czeka = null;
+    try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
+    reka.wcisniecie(wcisniecie);
     kursor(p); zaplanuj();
   };
   const ruch = (e) => {
     if (!e.isPrimary) return;
     const p = lokalnie(e);
+    if (czeka) {
+      if (e.pointerId !== czeka.pointerId || !(e.buttons & 1)) { czeka = null; kursor(p); return; }
+      if (Math.hypot(e.clientX - czeka.x, e.clientY - czeka.y) <= czeka.prog) return;
+      const { wcisniecie } = czeka; czeka = null;
+      try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
+      reka.wcisniecie(wcisniecie); // gest zaczyna się tam, gdzie padło wciśnięcie, nie tam, gdzie minął próg
+      zjedzKlik();
+    }
     reka.ruch({ ...p, przyciski: e.buttons, ...mod(e), t: e.timeStamp });
     kursor(p); zaplanuj();
   };
   const gora = (e) => {
     if (!e.isPrimary) return;
     const p = lokalnie(e);
+    if (czeka) { czeka = null; kursor(p); return; } // puszczenie bez ruchu: klik należy do guzika
     reka.puszczenie({ ...p, przycisk: e.button, ...mod(e), t: e.timeStamp });
     kursor(p); zaplanuj();
   };
-  const przerwij = () => { const tryb = reka.stan().tryb; if (tryb !== 'spoczynek' && tryb !== 'chwytG') { reka.anulowanie(); zaplanuj(); } };
+  const przerwij = () => { czeka = null; const tryb = reka.stan().tryb; if (tryb !== 'spoczynek' && tryb !== 'chwytG') { reka.anulowanie(); zaplanuj(); } };
   const utrataOkna = () => { reka.spacja = false; if (reka.stan().tryb !== 'spoczynek') { reka.anulowanie(); zaplanuj(); } };
   const kolko = (e) => {
     e.preventDefault();
@@ -60,7 +98,7 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     reka.kolko({ ...lokalnie(e), dy, ...mod(e) });
     zaplanuj();
   };
-  const dwuklik = (e) => { const p = lokalnie(e), id = reka.dwuklik(p.sx, p.sy); if (id != null) naDwuklik(id, e); };
+  const dwuklik = (e) => { if (naKlikalnym(e, element)) return; const p = lokalnie(e), id = reka.dwuklik(p.sx, p.sy); if (id != null) naDwuklik(id, e); };
   const menu = (e) => { if (zjedzMenu) { e.preventDefault(); zjedzMenu = false; } };
   const klawisz = (e) => {
     if (pisze(e.target) || !uwagaTutaj()) return;
@@ -80,6 +118,7 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   zaplanuj();
 
   return function odlacz() {
+    czeka = null;
     reka.spacja = false;
     reka.anulowanie();
     element.style.cursor = '';
