@@ -72,7 +72,10 @@ function renderSettings(box, c) {
   };
   draw();
   box.append(h('div', { class: 'set' }, nav, pane));
-  const onStore = () => { if (pane.isConnected && !pane.contains(document.activeElement)) draw(); };
+  // redraw unless he is typing in this pane: a button he just clicked keeps the focus, and under that old rule a new save
+  // stayed out of „Zapisane” until he left the section (found 8 Dec by a blind hand, the same in the old)
+  const typing = el => !!el && pane.contains(el) && el.matches('textarea, select, [contenteditable="true"], input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])');
+  const onStore = () => { if (pane.isConnected && !typing(document.activeElement)) draw(); };
   document.addEventListener('jk:store', onStore);
   c.onDispose(() => document.removeEventListener('jk:store', onStore));
 }

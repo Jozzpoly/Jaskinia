@@ -258,6 +258,17 @@ await wait(900); await J(() => document.fonts.ready); await wait(200);
   await J(() => __JASK.undo()); await wait(150);
 }
 
+/* ---------- a layout saved in Ustawienia shows in „Zapisane” at once ----------
+   The old (and the move until 8 Dec) redrew the pane only when nothing in it had the focus, and the button just clicked
+   had it, so „Zapisane” said „Jeszcze nic” until he left the section (found by a blind hand, 8 Dec). */
+{
+  await J(() => __JASK.openSettings('uklady')); await wait(400);
+  const sv0 = await J(() => __JASK.store.saved.length);
+  await page.locator('.win[data-type="ustawienia"]:not([hidden]) .set-acts button >> text=Zapisz obecny układ').first().click(); await wait(300);
+  const listed = await J(() => [...document.querySelectorAll('.win[data-type="ustawienia"]:not([hidden]) .set-list li')].filter(li => /Wczytaj tutaj/.test(li.textContent)).length);
+  ok(await J(() => __JASK.store.saved.length) === sv0 + 1 && listed === sv0 + 1, 'a layout saved in Ustawienia shows in "Zapisane" at once', JSON.stringify({ sv0, listed }));
+}
+
 ok(errs.length === 0, 'no errors during the whole run', errs.join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); SRV.close?.();
