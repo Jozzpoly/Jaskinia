@@ -470,6 +470,16 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
         opis: { typ: 'tekst', opis: 'co w tym siedlisku zbudowano albo jaki to moment świata' },
       } }),
+    k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',
+      cechy: {
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'np. "Jaskinia Jozza"' },
+        czyje: { typ: 'tekst', wymagana: true, opis: 'imię osoby, której to stan (np. jozz); z niego liczy się tożsamość rzeczy' },
+        format: { typ: 'tekst', wymagana: true, opis: 'format stanu, dziś jaskinia:v3' },
+        stan: { typ: 'dowolne', wymagana: true, opis: 'cały stan twarzy w jej formacie (JSON do 64 KB)' },
+        kopie: { typ: 'dowolne', opis: 'ręczne kopie stanu (w starej: jaskinia:kopie), JSON do 64 KB' },
+        urzadzenie: { typ: 'tekst', opis: 'krótko, z którego urządzenia przyszedł zapis (np. komputer, telefon)' },
+        zapisano: { typ: 'czas', opis: 'kiedy twarz zapisała, zegarem przeglądarki' },
+      } }),
     k('rodzina', { dla: 'rodzina/1', tytul: 'nazwa', klucz: ['znak'], opis: 'Rodzina projektów: pytanie, wokół którego krąży kilka repozytoriów. Fakt przyniesiony przez obserwatora ze starej Jaskini.',
       cechy: {
         znak: { typ: 'tekst', wymagana: true, opis: 'krótki identyfikator rodziny w pliku faktów starej Jaskini, np. zywe; z niego liczy się tożsamość rzeczy' },
@@ -561,6 +571,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     { nazwa: 'obszar-nowe', rodzaj: 'obszar/1', meta: 'obszar_nowe', cechy: { nazwa: 'Nowe', opis: 'Tu lądują rzeczy dołożone przez agentów i automaty, gdy nie wskażą obszaru. Agenci prowadzą tu sami; właściciel przenosi stąd rzeczy tam, gdzie chce.', ile_wolno: 'prowadzic', uwaga: 'znak' } },
     // Obszar drzwi: leżą tu poświadczenia (passkeye) właściciela. Zamknięty z obu stron - agenci nie mają tu
     // nic do roboty, a identyfikator poświadczenia jest uchwytem, więc nie wychodzi nawet jako nazwa.
+    { nazwa: 'obszar-twarzy', rodzaj: 'obszar/1', meta: 'obszar_twarzy', cechy: { nazwa: 'Twoja Jaskinia', opis: 'Twoje układy, okna i notatki z twarzy Jaskini (stan-jaskini/1). Widzisz je tylko Ty: do 8 XII 2026 leżały w jednej przeglądarce i nikt inny ich nie widział. Gość widzi całą resztę domu i Jaskinię w jej domyślnym układzie.', ile_wolno: 'proponowac', uwaga: 'cisza', widzi: 'wlasciciel' } },
     { nazwa: 'obszar-drzwi', rodzaj: 'obszar/1', meta: 'obszar_drzwi', cechy: { nazwa: 'Drzwi', opis: 'Poświadczenia, którymi właściciel wchodzi jednym dotknięciem (passkey). Leży tu sam klucz PUBLICZNY; klucz prywatny nie opuszcza jego telefonu.', ile_wolno: 'nic', uwaga: 'cisza', widzi: 'wlasciciel' } },
     { nazwa: 'obszar-fakty', rodzaj: 'obszar/1', meta: 'obszar_fakty', cechy: { nazwa: 'Fakty', opis: 'Rzeczy w tym obszarze przynosi obserwator: to fakty z zewnątrz (repozytoria, gałęzie i rodziny projektów: z GitHuba albo z pliku starej Jaskini; wiedza całości starej Jaskini z jej pliku), nie dzieła właściciela. Obserwator prowadzi tu sam; właściciel je czyta.', ile_wolno: 'prowadzic', uwaga: 'cisza' } },
     { nazwa: 'uczestnik-wlasciciel', rodzaj: 'uczestnik/1', cechy: { imie: wlasciciel, rola: 'wlasciciel', opis: 'Właściciel Miejsca. Jego ruchy zawsze mają skutek; nieodwracalne decyzje należą tylko do niego.' } },

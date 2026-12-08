@@ -1401,6 +1401,10 @@ export class Srodowisko {
       const zs = this._wadaSiedliska(cechy);
       if (zs) return blad(422, zs);
     }
+    // Stan twarzy Jaskini (8 XII 2026): jak siedlisko, mały JSON wprost w rzeczy
+    if (rodzaj === 'stan-jaskini/1') {
+      for (const c of ['stan', 'kopie']) if (cechy[c] !== undefined && bajtowJson(cechy[c]) > NAJWIEKSZY_STAN_SIEDLISKA) return blad(422, `stan-jaskini: cecha ${c} mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB)`);
+    }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
       if (sk && JSON.stringify(sk.klucz || null) === JSON.stringify(ksztalt.klucz) && ksztalt.klucz.some((n) => JSON.stringify(stara.cechy[n]) !== JSON.stringify(cechy[n])))
@@ -1459,6 +1463,15 @@ export class Srodowisko {
     // przed wszystkim innym, żeby ponowienie tej samej czynności dawało tę samą treść.
     if (c.rodzaj === 'wartosc/1' && c.cechy && typeof c.cechy === 'object' && !Array.isArray(c.cechy) && (c.cechy.zasieg === undefined || c.cechy.zasieg === null) && this.r.meta('obszar_glowny'))
       c = { ...c, cechy: { ...c.cechy, zasieg: this.r.meta('obszar_glowny') } };
+    // Stan twarzy Jaskini (8 XII 2026) bez podanego obszaru leży w obszarze „Twoja Jaskinia”, który widzi tylko właściciel:
+    // do 8 XII układy i notatki leżały w jednej przeglądarce i nikt inny ich nie widział, a przeprowadzka do domu tego nie
+    // zmienia po cichu (prywatne zakrywa się własnym obszarem: zdolność widocznosc w ziarna.mjs). Gość widzi resztę domu.
+    // Bez tego obszaru (niezasiany) odmowa, a nie cichy zapis do jawnego obszaru głównego.
+    if (c.rodzaj === 'stan-jaskini/1' && !('obszar' in c)) {
+      const twarzy = this.r.meta('obszar_twarzy');
+      if (!twarzy) return blad(503, 'obszaru „Twoja Jaskinia” jeszcze nie ma w tym Miejscu: stanu twarzy nie kładę do jawnego obszaru; spróbuj po ponownym zasiewie');
+      c = { ...c, obszar: twarzy };
+    }
     const { rodzaj, cechy } = c;
     if (typeof rodzaj !== 'string' || !RODZAJ.test(rodzaj)) return blad(400, 'rodzaj: nazwa z pokoleniem, np. projekt/1 (małe litery, cyfry, kropka, - i _, potem /numer)');
     if (!cechy || typeof cechy !== 'object' || Array.isArray(cechy)) return blad(400, 'cechy: obiekt z cechami rzeczy, np. {"nazwa": "…"}');
