@@ -32,7 +32,7 @@ function swiatGrafu(repo) {
     }
     return lista.sort((a, b) => b.t - a.t);
   };
-  const wezel = (c) => ({ oid: c.oid, committedDate: iso(c.t), message: c.wiadomosc, author: { date: iso(c.t, c.strefa), name: c.autor }, parents: { totalCount: c.rodzice.length } });
+  const wezel = (c) => ({ oid: c.oid, committedDate: iso(c.t), message: c.wiadomosc, author: { date: iso(c.t, c.strefa), name: c.autor }, parents: { totalCount: c.rodzice.length, nodes: c.rodzice.map((o) => ({ oid: o })) } });
   g.fetchFn = async (url, opcje = {}) => {
     if (String(url) !== ADRES_GRAFU) throw new Error('sprawdzian: nieznany adres ' + url);
     const { query, variables: v } = JSON.parse(opcje.body);
@@ -43,7 +43,7 @@ function swiatGrafu(repo) {
       for (const k of Object.keys(v).filter((x) => /^n\d+$/.test(x))) {
         const j = k.slice(1);
         const lista = przodkowie(v['h' + j]);
-        if (!repo.commity[v['h' + j]]) { data['s' + j] = { object: null }; continue; }
+        if (!repo.commity[v['h' + j]] || (repo.awariaRaz && repo.awariaRaz.delete(v['h' + j]))) { data['s' + j] = { object: null }; continue; }
         const od = v['p' + j] ? Number(v['p' + j]) : 0;
         data['s' + j] = { object: { history: { pageInfo: { hasNextPage: od + 100 < lista.length, endCursor: String(od + 100) }, nodes: lista.slice(od, od + 100).map(wezel) } } };
       }
@@ -52,7 +52,7 @@ function swiatGrafu(repo) {
       for (const k of Object.keys(v).filter((x) => /^n\d+$/.test(x))) {
         const j = k.slice(1);
         const nodes = tagi
-          ? Object.entries(repo.tagi || {}).map(([name, o]) => ({ name, target: { __typename: 'Tag', oid: oid('tag' + name), target: { __typename: 'Commit', oid: o } } }))
+          ? Object.entries(repo.tagi || {}).map(([name, o]) => ({ name, target: Array.isArray(o) ? { __typename: 'Tag', oid: oid('tag' + name), target: { __typename: 'Tag', oid: oid('tag2' + name), target: { __typename: 'Commit', oid: o[0] } } } : { __typename: 'Tag', oid: oid('tag' + name), target: { __typename: 'Commit', oid: o } } }))
           : Object.entries(repo.galezie).map(([name, o]) => ({ name, target: { __typename: 'Commit', oid: o } }));
         data['r' + k.slice(1)] = { defaultBranchRef: { name: repo.domyslna }, refs: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } };
       }
@@ -174,4 +174,82 @@ test('CM6. dokument twarzy: liczby domu zastępują plik, sumy całości liczą 
   assert.equal(d.families[0].commits, 9);
   assert.equal(d.estate.generated_ts, Date.parse('2026-12-08T18:30:00Z') / 1000, 'pasek mówi o czasie liczenia domu');
   assert.equal(d.estate.zrodla.wlasne.repo, 1);
+});
+
+// --- po niezależnym ataku 8 XII (scratchpad/atak-dom-dane): każde znalezisko ma tu sprawdzian -------------------------------
+const liniowa = (prefiks, ile, t0, rodzic = null) => Array.from({ length: ile }, (_, i) => C(prefiks + i, t0 + i, i ? [prefiks + (i - 1)] : (rodzic ? [rodzic] : [])));
+const zMapy = (lista) => Object.fromEntries(lista.map((c) => [c.oid, c]));
+async function doKonca(g, nazwy, stany, zapytan = 3, kol = 30) {
+  for (let i = 0; i < kol; i++) { await kolo({ fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy, stany, zapytan }); if ([...stany.values()].every((s) => s.gotowe)) return i + 1; }
+  return kol;
+}
+
+test('CM7 (A2). głowa domyślnej przesuwa się w trakcie pierwszego przeliczenia: dom kończy z dokładną liczbą, a gotowy jest dopiero po dojściu do początku', async () => {
+  const lista = liniowa('m', 450, 1000);
+  const repo = { domyslna: 'main', commity: zMapy(lista), galezie: { main: oid('m449') } };
+  const g = swiatGrafu(repo);
+  const stany = new Map();
+  await kolo({ fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy: ['R'], stany, zapytan: 3 });
+  assert.equal(stany.get('R').gotowe, false);
+  // push na main między kołami
+  for (const c of liniowa('n', 5, 5000, 'm449')) repo.commity[c.oid] = c;
+  repo.galezie.main = oid('n4');
+  await doKonca(g, ['R'], stany);
+  const s = stany.get('R');
+  assert.equal(s.gotowe, true);
+  assert.equal(agreguj(s).commits, 455, 'git log --all: 450 + 5');
+});
+
+test('CM8 (A3b). błąd jednego spaceru w trakcie pierwszego przeliczenia: pełny spacer zaczyna od bieżącej głowy, liczba dokładna', async () => {
+  const lista = liniowa('q', 450, 1000);
+  const repo = { domyslna: 'main', commity: zMapy(lista), galezie: { main: oid('q449') }, awariaRaz: new Set() };
+  const g = swiatGrafu(repo);
+  const stany = new Map();
+  await kolo({ fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy: ['R'], stany, zapytan: 3 });
+  repo.awariaRaz.add(oid('q449'));
+  await kolo({ fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy: ['R'], stany, zapytan: 3 });
+  assert.equal(stany.get('R').gotowe, false, 'po błędzie nie jest gotowe');
+  await doKonca(g, ['R'], stany);
+  assert.equal(agreguj(stany.get('R')).commits, 450);
+});
+
+test('CM9 (A1). scalenie przynosi starszą historię, której żadna gałąź nie wskazywała: spacer idzie, dopóki brakuje rodziców', async () => {
+  // główna dłuższa niż strona: między scaleniem a starszą historią bocznej leżą całe strony znanych commitów
+  const glowna = liniowa('a', 300, 10000);
+  const boczna = liniowa('b', 150, 1000, 'a0');
+  const repo = { domyslna: 'main', commity: zMapy([...glowna, ...boczna]), galezie: { main: oid('a299') } };
+  const g = swiatGrafu(repo);
+  const stany = new Map();
+  await doKonca(g, ['R'], stany, 20);
+  assert.equal(agreguj(stany.get('R')).commits, 300);
+  // scalenie bocznej (nigdy nie była gałęzią w domu) do main
+  repo.commity[oid('merge')] = C('merge', 20000, ['a299', 'b149']);
+  repo.galezie.main = oid('merge');
+  await doKonca(g, ['R'], stany, 20);
+  assert.equal(agreguj(stany.get('R')).commits, 451, '300 + 150 starszych z bocznej + scalenie');
+  assert.equal(agreguj(stany.get('R')).merges, 1);
+});
+
+test('CM10 (A4). tag wskazujący inny tag: commit spoza gałęzi liczy się jak w git', async () => {
+  const r = maly();
+  r.commity[oid('ee2')] = C('ee2', 1800, ['c1'], { autor: 'Codex' });
+  r.tagi.zagniezdzony = [oid('ee2')];
+  const g = swiatGrafu(r);
+  const stany = new Map();
+  await kolo({ fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy: ['R'], stany, zapytan: 20 });
+  assert.equal(agreguj(stany.get('R')).commits, 9);
+});
+
+test('CM11 (B1). wyjątek przy zapisie stanu nie wychodzi z koła: luka, a obejście idzie dalej', async () => {
+  const g = swiatGrafu(maly());
+  const w = await koloWDomu({ czytaj: () => null, zapisz: () => { throw new Error('string or blob too big: SQLITE_TOOBIG'); }, fetchFn: g.fetchFn, token: TOKEN, owner: 'Jozzpoly', nazwy: ['R'], zapytan: 20, teraz: 5 });
+  assert.ok(w.luki.some((l) => /nie zapisał stanu liczenia/.test(l.blad)));
+});
+
+test('CM12. stan bez pełnego spaceru i bez znacznika końca (np. zły wpis odrzucony przy odczycie): koło zakłada pełny spacer od nowa', async () => {
+  const g = swiatGrafu(maly());
+  const stany = new Map([['R', { w: 2, a: ['Jozzpoly'], c: [[oid('c1').slice(0, 12), 1000, 1000, 0, 0, 0, []]], g: {}, k: [], p: false, gotowe: false, t: 0 }]]);
+  await doKonca(g, ['R'], stany, 20);
+  assert.equal(stany.get('R').gotowe, true);
+  assert.equal(agreguj(stany.get('R')).commits, 8);
 });

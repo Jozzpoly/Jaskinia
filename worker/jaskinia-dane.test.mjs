@@ -71,11 +71,13 @@ test('JD1. obserwator zapisuje w domu plik faktów tylko przy nowszym pliku, a d
   assert.equal(widok.repos.find((x) => x.name === 'JV-Web').state.sha, '0d19a54f80af3a8e7212fc4246cd767fa5ec4820', 'pola, których Miejsce nie niesie, idą z pliku w domu');
   assert.deepEqual(widok.laws, stan.plik.laws, 'wiedza całości też');
 
-  // ten sam plik w następnym obejściu: bez nowego zapisu (zapis meta dopiero przy nowszym pliku)
+  // ten sam plik w następnym obejściu: bez nowego zapisu; inny czas (także STARSZY: cofnięcie starej) to nowy zapis
   const przed = r.meta(KLUCZ_PLIKU);
   assert.equal(zapamietajPlik(r, { napis: '{"inny":1}', zebrane: '2026-12-08T04:30:00.000Z' }), false, 'ten sam czas: bez zapisu');
-  assert.equal(zapamietajPlik(r, { napis: '{"inny":1}', zebrane: '2026-12-07T04:30:00.000Z' }), false, 'starszy: bez zapisu');
   assert.equal(r.meta(KLUCZ_PLIKU), przed);
+  const cofniety = JSON.stringify(plikFaktow('2026-12-07T04:30+00:00', 1999));
+  assert.equal(zapamietajPlik(r, { napis: cofniety, zebrane: '2026-12-07T04:30:00.000Z' }), true, 'starszy (cofnięty w starej) też dochodzi do domu');
+  assert.equal(JSON.parse(dane.odpowiedz(r, s).tekst).repos.find((x) => x.name === 'JV-Web').commits, 2024, 'większa z liczb pliku i Miejsca, jak w twarzy');
 
   // nowszy plik: dom go bierze, a dokument dla twarzy składa się od nowa (pamięć instancji nie trzyma starego)
   stan.plik = plikFaktow('2026-12-08T07:30+00:00', 2030);
@@ -136,4 +138,25 @@ test('JD4. zlozWidok pomija rzeczy odłożone i bierze większą z dwóch liczb 
   assert.equal(w.repos.find((x) => x.name === 'Gloopipelago').commits, 10, 'odłożona rzecz nie zmienia liczb');
   assert.deepEqual(w.estate.zrodla.repo_id, { 'JV-Web': 'r1' });
   assert.equal(w.estate.zrodla.akt, 12);
+});
+
+test('JD5. wywóz Miejsca nie niesie meta pochodnej (lustro pliku, stan liczenia): przeprowadzka nie łamie się na jej rozmiarze', async () => {
+  const { r, s } = await swiat();
+  zapamietajPlik(r, { napis: JSON.stringify(plikFaktow('2026-12-08T04:30+00:00')), zebrane: '2026-12-08T04:30:00.000Z' });
+  r.ustawMeta('pochodne:commity:v2:jv-web', 'x'.repeat(10000));
+  const e = r.eksport();
+  assert.ok(!e.meta.some((m) => m.klucz.startsWith('pochodne:')), 'żadnego wpisu pochodnego w wywozie');
+  assert.ok(e.meta.every((m) => m.wartosc.length <= 4000), 'wszystko, co wychodzi, wwóz przyjmie');
+  assert.ok(e.jak_odbudowac.some((z) => z.includes('pochodne:')), 'wywóz mówi czytelnikowi, czego w nim nie ma i dlaczego');
+  void s;
+});
+
+test('JD6. zły wpis w pliku (null w repos) odpada przy składaniu: trasa oddaje dokument, a nie wyjątek', async () => {
+  const { r, s } = await swiat();
+  const plik = plikFaktow('2026-12-08T04:30+00:00');
+  plik.repos.push(null);
+  zapamietajPlik(r, { napis: JSON.stringify(plik), zebrane: '2026-12-08T04:30:00.000Z' });
+  const o = new DaneJaskini().odpowiedz(r, s);
+  assert.equal(o.status, 200);
+  assert.deepEqual(JSON.parse(o.tekst).repos.map((x) => x.name).sort(), ['Gloopipelago', 'JV-Web']);
 });
