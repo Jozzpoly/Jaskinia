@@ -36,8 +36,15 @@ if (typeof document !== 'undefined') {
     if (!zeton) { powiedz('Ten adres działa tylko z linkiem zaproszenia. Poproś agenta o nowy link.'); return; }
     if (!window.Drzwi) { powiedz('Strona nie wczytała drzwi. Odśwież ją.'); return; }
     pokaz('wejscie');
-    // druga, mniejsza droga: tylko tam, gdzie przeglądarka w ogóle umie wejście dotknięciem
-    $('dotyk').hidden = !window.Drzwi.umieDotkniecie();
+    // Druga, mniejsza droga: tylko na telefonie, który SAM ma czym potwierdzić (odcisk, twarz, blokada ekranu). Na komputerze
+    // jej nie ma wcale: jego komputer zgłasza przeglądarce, że ma czym potwierdzić (Windows Hello; sprawdzone sondą 8 XII na
+    // tym samym komputerze), a Chrome i tak poprosił go o PIN menedżera haseł Google, którego on nie zna.
+    $('dotyk').hidden = true;
+    const PKC = window.PublicKeyCredential;
+    const telefon = (navigator.userAgentData && navigator.userAgentData.mobile === true) || /Android|iPhone|iPad/.test(navigator.userAgent || '');
+    if (telefon && window.Drzwi.umieDotkniecie() && PKC && typeof PKC.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+      PKC.isUserVerifyingPlatformAuthenticatorAvailable().then((tak) => { $('dotyk').hidden = tak !== true; }, () => {});
+    }
     const zablokuj = (tak) => { $('wejdz').disabled = tak; $('dotyk-guzik').disabled = tak; };
     $('wejdz').addEventListener('click', async () => {
       zablokuj(true);
