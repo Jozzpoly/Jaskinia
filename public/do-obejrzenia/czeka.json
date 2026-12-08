@@ -2,8 +2,22 @@
  "wersja": 1,
  "opis": "Rzeczy, które czekają na ruch właściciela. Powstało 15 XI 2026, bo powiedział, że prośby agentów przepadają mu w natłoku rozmów, a nie ma tradycji przewijania ścian tekstu. Wpis schodzi stąd tylko wtedy, gdy on odpowie albo gdy agent go wycofa z powodem. Pole sprawdzone mówi, kiedy agent ostatni raz potwierdził, że wpis jest jeszcze aktualny - nie kiedy powstał.",
  "zebrane_z": "prywatna pamięć wspólna i repozytoria, nie z historii rozmów - wszystko, o co proszono wyłącznie w czacie przed 15 XI, może tu nie być",
- "sprawdzone": "2026-11-19",
- "czeka": [],
+ "sprawdzone": "2026-12-08",
+ "czeka": [
+  {
+   "nr": 7,
+   "co": "Pracownia: nowa twarz Jaskini zbudowana od Twojego 100%, obok Warsztatu",
+   "dlaczego_ty": "Tylko Ty powiesz, czy to jest ten kierunek, i tylko Ty decydujesz, czy adres Jaskini ma prowadzić do niej zamiast do Warsztatu.",
+   "jesli_nic": "Nic się nie psuje: adres Jaskini dalej otwiera Warsztat, a Pracownia czeka pod własnym adresem i dalej rośnie.",
+   "jak": "Otwórz adres i poprzesuwaj karty, kliknij ▶ przy grze, podziel okno (⇆ albo ⇅) i wybierz, co ma pokazywać. Coś uwiera: Ctrl+. albo ✎ Uwaga, jedno zdanie, a uwaga zostaje z całym układem dla agentów. Na telefonie widać jedno okno naraz, przełącznik jest na dole, dwa palce przybliżają Ścianę.",
+   "uwaga": "To próba, nie przełączenie. Układy żyją w tej przeglądarce, bez klucza i bez Miejsca, więc na innym urządzeniu zaczynasz od układu startowego.",
+   "od": "2026-12-08",
+   "kto": "Opus czatu",
+   "adres": "/pracownia/",
+   "waga": "teraz",
+   "sprawdzone": "2026-12-08"
+  }
+ ],
  "odlozone_przez_ciebie": [
   {
    "co": "Dług infrastrukturalny dotyczący dawnych usług i konfiguracji (szczegóły wyłącznie w prywatnej dokumentacji agentów)",
