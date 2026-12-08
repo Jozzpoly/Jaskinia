@@ -21,6 +21,8 @@
 // plik przestaje być potrzebny i ta funkcja bierze wszystko z Miejsca.
 
 export const ADRES_PLIKU = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json';
+// spis samych repo/1 z Miejsca (ok. 60 wierszy bazy na wejście); strona prosi o niego już w <head> (tools/twarz-zbuduj.mjs)
+export const SPIS_REPO = '/api/srodowisko/spis?rodzaj=repo/1';
 
 const kopia = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 const liczba = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);

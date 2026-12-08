@@ -5,6 +5,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { zbuduj } from '../tools/twarz-zbuduj.mjs';
+import { ADRES_PLIKU, SPIS_REPO } from '../twarz/dane-starej.mjs';
+
+// Strona prosi o dane i kod okien już w <head>; przeglądarka użyje tego, co ściągnęła, tylko gdy ladowanie.mjs poprosi
+// potem o dokładnie te same adresy. Inny adres = dwa ściągnięcia (plik faktów 428 KB, spis Miejsca liczony w bazie).
+test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.mjs', () => {
+  const { 'index.html': html, 'ladowanie.mjs': lad } = zbuduj({ zbudowana: '2026-12-08T13:15Z' });
+  const glowa = html.slice(0, html.indexOf('</head>'));
+  const build = (html.match(/data-build="([^"]+)"/) || [])[1];
+  assert.ok(build && build.endsWith(' 2026-12-08T13:15Z'), 'data-build: wersja i czas budowy');
+  assert.ok(glowa.includes(`<link rel="preload" as="fetch" crossorigin href="${ADRES_PLIKU}">`), 'plik faktów');
+  assert.ok(glowa.includes(`<link rel="preload" as="fetch" crossorigin href="${SPIS_REPO}">`), 'spis Miejsca');
+  assert.ok(glowa.includes('<link rel="modulepreload" href="./dane-starej.mjs">'), 'moduł danych');
+  assert.ok(glowa.includes(`<link rel="preload" as="script" href="./jaskinia.js?v=${encodeURIComponent(build)}">`), 'kod okien z tym samym ?v=');
+  // ladowanie.mjs prosi o te same adresy: plik i spis z dane-starej.mjs, skrypt z data-build
+  assert.match(lad, /import \{ ADRES_PLIKU, SPIS_REPO, zlozDane \} from '\.\/dane-starej\.mjs'/);
+  assert.match(lad, /pobierz\(ADRES_PLIKU, \d+\), pobierz\(SPIS_REPO, \d+\)/);
+  assert.ok(lad.includes("s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');"), 'skrypt z data-build');
+  assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');
+});
 
 test('public/jaskinia/ odpowiada źródłom w twarz/ (node tools/twarz-zbuduj.mjs)', () => {
   const html = readFileSync(new URL('../public/jaskinia/index.html', import.meta.url), 'utf8');

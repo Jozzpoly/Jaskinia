@@ -2,9 +2,10 @@
 // pobiera je żywe, składa w kształt starej (dane-starej.mjs), wkłada do #lib-data i dopiero wtedy uruchamia kod okien
 // starej (jaskinia.js), który czyta je dokładnie tak jak dawniej. Kosztuje to Miejsce ok. 60 wierszy bazy na wejście
 // (spis samych repo/1, `x-koszt` sprawdzony 8 XII), a nie 2,3 tys. jak cały spis.
-import { ADRES_PLIKU, zlozDane } from './dane-starej.mjs';
+import { ADRES_PLIKU, SPIS_REPO, zlozDane } from './dane-starej.mjs';
 
-const SPIS_REPO = '/api/srodowisko/spis?rodzaj=repo/1';
+// Plik faktów, spis i kod okien zaczynają się ściągać już z <head> (preload, tools/twarz-zbuduj.mjs), równolegle, zamiast
+// jeden po drugim; ten moduł bierze je stąd pod tymi samymi adresami.
 // Ostatnie dobre dane zostają w pamięci podręcznej tej przeglądarki (Cache API), żeby bez sieci albo przy awarii strony z
 // plikiem Jaskinia dalej się otwierała, jak stara z danymi w stronie; wiek takich danych pokazuje pasek i „O danych”.
 const SKRYTKA = 'jaskinia-dane-1';
