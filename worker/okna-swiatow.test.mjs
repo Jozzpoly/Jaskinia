@@ -114,3 +114,29 @@ test('OS9. obszar okien w kontenerze z lewą krawędzią: granice, połowy i str
   const E0 = { szer: 1440, gora: 60, dol: 860 };
   assert.deepEqual(M.wGranicach({ x: -1000, y: 0, w: 600, h: 400 }, { ...E0, lewo: 0 }), M.wGranicach({ x: -1000, y: 0, w: 600, h: 400 }, E0));
 });
+
+test('OS10. rozmiar z każdej krawędzi i rogu (8 XII, R4: „powinienem moc każda ścianę moc przesunąć”): górna krawędź nie rusza dolnej i nie wchodzi na pasek, rogi łączą dwie krawędzie', () => {
+  const S = { x: 400, y: 300, w: 600, h: 400 }; // dół na 700, prawa na 1000
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'n', 0, -100, E), { x: 400, y: 200, w: 600, h: 500 });
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'n', 0, -1000, E), { x: 400, y: 60, w: 600, h: 640 }); // nie wchodzi na pasek
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'n', 0, 1000, E), { x: 400, y: 700 - M.MIN_H, w: 600, h: M.MIN_H }); // nie mniej niż MIN_H, dół stoi
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'nw', -50, -50, E), { x: 350, y: 250, w: 650, h: 450 });
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'ne', 50, -50, E), { x: 400, y: 250, w: 650, h: 450 });
+  // dawne krawędzie liczą się jak dotąd
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'e', 2000, 0, E), { x: 400, y: 300, w: 1040, h: 400 });
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'se', 10, 2000, E), { x: 400, y: 300, w: 610, h: 560 });
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'w', -1000, 0, E), { x: 0, y: 300, w: 1000, h: 400 });
+  // obszar w kontenerze z lewą krawędzią: lewa krawędź okna nie wychodzi za nią
+  assert.deepEqual(M.rozmiarOdKrawedzi(S, 'sw', -1000, 0, { ...E, lewo: 300 }), { x: 300, y: 300, w: 700, h: 400 });
+});
+
+test('OS11. okno na całym ekranie chwycone za pasek wraca do rozmiaru sprzed pełnego i zostaje pod ręką w tym samym miejscu paska (8 XII: „a pozniej to odsunąć”)', () => {
+  const pelny = M.prostokatPrzyklejenia('calosc', E); // 0, 60, 1440, 800
+  const przed = { x: 300, y: 200, w: 600, h: 400 };
+  // chwyt w jednej czwartej szerokości paska: po powrocie ręka dalej trzyma jedną czwartą paska
+  assert.deepEqual(M.startZPelnego(pelny, przed, 360), { x: 360 - 150, y: 60, w: 600, h: 400 });
+  assert.deepEqual(M.startZPelnego(pelny, przed, 1440), { x: 1440 - 600, y: 60, w: 600, h: 400 });
+  // bez zapamiętanego położenia (albo z uszkodzonym) okno jedzie w pełnym rozmiarze, jak dotąd
+  assert.deepEqual(M.startZPelnego(pelny, null, 360), pelny);
+  assert.deepEqual(M.startZPelnego(pelny, { x: 1, y: 2, w: 0, h: 5 }, 360), pelny);
+});

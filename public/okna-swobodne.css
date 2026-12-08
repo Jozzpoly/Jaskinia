@@ -13,6 +13,10 @@
   :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="s"] { left: 16px; right: 16px; bottom: 0; height: var(--okna-uchwyt); cursor: ns-resize; }
   :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="se"] { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, var(--linia) 55%, var(--linia) 65%, transparent 65%, transparent 75%, var(--linia) 75%, var(--linia) 85%, transparent 85%); }
   :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="sw"] { left: 0; bottom: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+  /* górna krawędź i górne rogi (8 XII 2026, R4: „każda ścianę”): cienki pas nad paskiem, rogi małe, żeby nie wchodziły na guziki paska */
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="n"] { top: 0; left: 16px; right: 16px; height: 5px; cursor: ns-resize; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="nw"] { top: 0; left: 0; width: 9px; height: 9px; cursor: nwse-resize; }
+  :is(#okna, .okna-warstwa) > .okno .okno-uchwyt[data-k="ne"] { top: 0; right: 0; width: 9px; height: 9px; cursor: nesw-resize; }
 }
 @media (max-width: 40rem) { :is(#okna, .okna-warstwa) > .okno .okno-uchwyt { display: none; } }
 /* okno ma margines sekcji strony (1,1 rem nad sobą); przy położeniu z ręki dokładałby się do góry przy każdym ruchu */
