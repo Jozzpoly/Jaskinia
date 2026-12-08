@@ -229,7 +229,16 @@ body.ciagnie iframe { pointer-events: none; }
 .pomoc ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; color: var(--opis); }
 .pomoc b { color: var(--tekst); }
 
-@media (max-width: 640px) {
+/* Telefon (S12): jedno okno naraz, przełącznik okien na dole */
+.telefon { position: fixed; inset: auto 0 0 0; z-index: 60; height: 46px; display: flex; gap: 4px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; background: #0d111c; border-top: 1px solid var(--linia); }
+.tel-okno { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 78px; max-width: 160px; padding: 0 10px; border: 1px solid var(--linia); border-radius: 6px; background: var(--plyta); color: var(--opis); cursor: pointer; }
+.tel-okno span { font-size: 10.5px; color: var(--ciche); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tel-okno.aktywne { border-color: var(--akcent); color: var(--tekst); }
+body.telefon .obszar { bottom: calc(46px + env(safe-area-inset-bottom, 0px)); }
+body.telefon .komunikat { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); } /* nad przełącznikiem okien, nie na nim */
+@media (max-width: 700px) {
   .ng-przyciski { opacity: 1; }
-  .stan-danych { display: none; }
+  .stan-danych, .zakladka.plus { display: none; }
+  .pg.uwaga { font-size: 0; }
+  .pg.uwaga::before { content: '✎'; font-size: 12px; }
 }

@@ -97,6 +97,7 @@ export class Reka {
     this.zazn = new Set();     // id rzeczy albo grup
     this.wejscie = null;       // grupa, w którą weszła ręka (drugi klik albo Ctrl)
     this.gest = null;          // bieżący gest; null = spoczynek
+    this.szczyp = null;        // dwa palce: { k0, d0, swiat } od szczypStart do szczypKoniec
     this.najechana = null;
     this.spacja = false;
     this.wstecz = []; this.naprzod = [];
@@ -383,6 +384,27 @@ export class Reka {
     if (this.gest && this.gest.rodzaj === 'widok') { this.gest.kam0 = { ...this.kam }; this.gest.start = { ...this.ostatni }; }
     this._zmiana();
   }
+
+  // Dwa palce (8 XII 2026, wiersz M2 jego 100%: „dwa palce przybliżają okno”, jak w starej v4). Łącznik podaje środek
+  // palców w układzie elementu i odległość między nimi. Start przerywa gest pierwszego palca (niesiona rzecz wraca na
+  // miejsce, widok zostaje) i zapamiętuje punkt świata pod środkiem palców. Każdy ruch przybliża o stosunek odległości,
+  // a ten punkt zostaje pod środkiem, więc dwa palce naraz przybliżają i przesuwają, jak na mapie.
+  szczypStart(z) {
+    if (!z || !ok(z.sx) || !ok(z.sy) || !ok(z.d)) return false;
+    if (this.gest) this.anulowanie();
+    this.szczyp = { k0: this.kam.k, d0: Math.max(1, z.d), swiat: this.naSwiat(z.sx, z.sy) };
+    this._zmiana();
+    return true;
+  }
+  szczypRuch(z) {
+    const s = this.szczyp;
+    if (!s || !z || !ok(z.sx) || !ok(z.sy) || !ok(z.d)) return false;
+    const k = tnij((s.k0 * Math.max(1, z.d)) / s.d0, this.u.kMin, this.u.kMax);
+    this.kam = { k, x: s.swiat.x - z.sx / k, y: s.swiat.y - z.sy / k };
+    this._zmiana();
+    return true;
+  }
+  szczypKoniec() { if (this.szczyp) { this.szczyp = null; this._zmiana(); } }
 
   // Dwuklik: najgłębsza rzecz pod kursorem (twarz otwiera ją na 90% okna). Ręka niczego tu nie zmienia.
   dwuklik(sx, sy) { return this.rzeczPod(sx, sy); }

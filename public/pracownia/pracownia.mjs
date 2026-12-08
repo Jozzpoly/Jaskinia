@@ -52,7 +52,11 @@ const stan = {
   stol: U.naprawStol(czytaj(KLUCZ_STOLU)),
   wstecz: [], naprzod: [], // cofanie układu okien (stara: 120 kroków na układ)
   ostatnieOknoGry: null,  // tu idzie zwykłe „Zagraj” (G1)
+  oknoTelefonu: null,     // na telefonie widać jedno okno układu naraz (S12)
 };
+// Telefon (S12, M1: „mobilna wersja ma być wsparciem (…) ale fundamentalnie i architekturalnie jak najbardziej zdolna”):
+// ten sam układ, tylko jedno okno naraz na całym ekranie, a przełącznik okien na dole.
+const TELEFON = matchMedia('(max-width: 700px)');
 const projekt = (id) => stan.dane.projekty.find((p) => p.id === id) || null;
 const uklad = () => stan.stol.uklady.find((u) => u.id === stan.stol.aktywny) || stan.stol.uklady[0];
 const zapiszStol = () => pisz(KLUCZ_STOLU, stan.stol);
@@ -62,6 +66,12 @@ function zmienUklad(nowy, { doHistorii = true } = {}) {
   const stary = uklad();
   if (nowy === stary) return;
   if (doHistorii) { stan.wstecz.push(stary); if (stan.wstecz.length > 120) stan.wstecz.shift(); stan.naprzod = []; }
+  // Na telefonie widać jedno okno naraz (S12): okno, które właśnie powstało (podział, gra, karta na 90%), wychodzi na wierzch.
+  if (TELEFON.matches) {
+    const byly = new Set(U.oknaUkladu(stary).map((o) => o.id));
+    const nowe = U.oknaUkladu(nowy).filter((o) => !byly.has(o.id));
+    if (nowe.length) stan.oknoTelefonu = nowe[nowe.length - 1].id;
+  }
   stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((u) => (u.id === stary.id ? nowy : u)) };
   zapiszStol();
   rysuj();
@@ -117,8 +127,11 @@ const karty = new Map(); // id projektu → element karty na Ścianie
 // ma (N2: „wyspy i rodziny bedą budowane i projektowane od zera”).
 const KARTA = { w: 232, h: 138, odstep: 18 };
 // Tyle kolumn, żeby siatka miała kształt okna Ściany: cały ekran bez pustych boków (R1: „uzywać cały ekra, a nie ze boki są puste”).
+// Na telefonie (S12) cała ściana w jednym ekranie to karty po 90 pikseli z uciętymi nazwami, więc tam kolumn jest tyle,
+// żeby karta miała co najmniej 170 pikseli szerokości, a reszta ściany jest pod palcem (jeden przesuwa, dwa przybliżają).
 function kolumnySiatki(n) {
   const W = scianaEl?.clientWidth || 1200, H = scianaEl?.clientHeight || 900;
+  if (TELEFON.matches) return Math.max(1, Math.min(n, Math.floor((W - 48) / 170)));
   let naj = 6, roz = Infinity;
   for (let c = 2; c <= 12; c++) {
     const r = Math.ceil(n / c);
@@ -136,6 +149,11 @@ function zapiszSciane() {
   pisz(KLUCZ_SCIANY, { w: 1, rzeczy: s.rzeczy.map(({ id, x, y, w, h, grupa }) => ({ id, x, y, w, h, grupa })), grupy: s.grupy.map((g) => ({ id: g.id, czlonkowie: g.czlonkowie })), gniazda: s.gniazda, kamera: s.kamera });
 }
 reka.naAkt(() => { zapiszSciane(); rysujSciane(); });
+// Widok (kółko, dwa palce, przesunięcie) nie jest aktem, więc zapisuje się przy wyjściu ze strony: odświeżenie oddaje go co do
+// piksela (S4).
+const zapiszWidokSciany = () => { if (rekaGotowa) zapiszSciane(); };
+addEventListener('pagehide', zapiszWidokSciany);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') zapiszWidokSciany(); });
 
 // Dane przyszły: rzeczy ręki to projekty; miejsca z pamięci tej przeglądarki, nowe projekty dostają miejsce za resztą.
 // W trakcie gestu lista czeka (silnik cofnąłby gest), a kładzie się przy następnym odświeżeniu.
@@ -165,21 +183,26 @@ function polozScianeZDanych() {
     rekaGotowa = true;
     const kam = pamiec?.kamera;
     if (kam && [kam.x, kam.y, kam.k].every(Number.isFinite) && kam.k > 0) reka.kam = { x: kam.x, y: kam.y, k: kam.k };
-    else requestAnimationFrame(calaSciana);
+    else requestAnimationFrame(() => poczatekSciany());
   }
 }
-function calaSciana() {
+// szerokosc === true: ściana na całą szerokość okna od górnego rzędu, reszta niżej pod palcem (start na telefonie).
+function calaSciana(szerokosc) {
   if (!scianaEl) return;
   const s = reka.stan().rzeczy;
   if (!s.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const r of s) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
-  reka.dopasuj({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, Math.max(200, scianaEl.clientWidth), Math.max(150, scianaEl.clientHeight), 24);
+  const W = Math.max(200, scianaEl.clientWidth), H = Math.max(150, scianaEl.clientHeight), M = 24;
+  let h = y1 - y0;
+  if (szerokosc === true) h = Math.min(h, ((H - 2 * M) * (x1 - x0)) / (W - 2 * M)); // wysokość, przy której szerokość decyduje
+  reka.dopasuj({ x: x0, y: y0, w: x1 - x0, h }, W, H, M);
   rysujSciane();
 }
+const poczatekSciany = () => calaSciana(TELEFON.matches);
 function przywrocStartowaSciane() {
   const akt = reka.ustawUklad(ukladStartowySciany(stan.dane.projekty), 'uklad-startowy');
-  calaSciana();
+  poczatekSciany();
   komunikat(akt ? 'Ściana w układzie startowym. Ctrl+Z nad Ścianą oddaje Twój poprzedni.' : 'Ściana już jest w układzie startowym.');
 }
 
@@ -256,7 +279,7 @@ function zamontujSciane(tresc) {
     },
     naDwuklik: (id) => { if (projekt(id)) otworzKarte90(id); },
   });
-  if (rekaGotowa) requestAnimationFrame(() => { if (!reka.stan().rzeczy.some((r) => { const e = reka.naEkran(r); return e.x < tresc.clientWidth && e.y < tresc.clientHeight && e.x + e.w > 0 && e.y + e.h > 0; })) calaSciana(); else rysujSciane(); });
+  if (rekaGotowa) requestAnimationFrame(() => { if (!reka.stan().rzeczy.some((r) => { const e = reka.naEkran(r); return e.x < tresc.clientWidth && e.y < tresc.clientHeight && e.x + e.w > 0 && e.y + e.h > 0; })) poczatekSciany(); else rysujSciane(); });
 }
 function odmontujSciane(tresc) {
   if (scianaEl !== tresc) return;
@@ -284,11 +307,13 @@ function zagraj(p, e = {}) {
   const ostatnie = gry.find((o) => o.id === stan.ostatnieOknoGry) || gry[gry.length - 1] || null;
   if (ostatnie && !e.shiftKey) {
     stan.ostatnieOknoGry = ostatnie.id;
+    if (TELEFON.matches) stan.oknoTelefonu = ostatnie.id; // na telefonie widać jedno okno naraz: gra wychodzi na wierzch
     zmienUklad(U.zmienOkno(u, ostatnie.id, { adres: p.gra, projekt: p.id }));
     return;
   }
   const nowe = U.noweOkno('swiat', { adres: p.gra, projekt: p.id });
   stan.ostatnieOknoGry = nowe.id;
+  if (TELEFON.matches) stan.oknoTelefonu = nowe.id;
   const obok = ostatnie && U.oknaDrzewa(u.drzewo).some((o) => o.id === ostatnie.id) ? ostatnie.id : U.najwiekszeOkno(u, obszarRect());
   zmienUklad(U.podziel(u, obok, 'obok', nowe, { udzial: ostatnie ? 0.5 : 0.42 }));
   komunikat(e.shiftKey ? `${p.tytul}: nowe okno gry obok.` : `${p.tytul} w nowym oknie gry. Następne „▶” zmienia grę tutaj, Shift otwiera obok.`);
@@ -646,6 +671,8 @@ function rysuj() {
   const A = obszarRect();
   const { okna: prost, szczeliny } = U.prostokaty(u.drzewo, A);
   const wszystkie = U.oknaUkladu(u);
+  const tel = TELEFON.matches;
+  const naTelefonie = tel ? (wszystkie.find((o) => o.id === stan.oknoTelefonu) || wszystkie.find((o) => o.id === u.pelne) || wszystkie.find((o) => o.rodzaj === 'sciana') || wszystkie[0]) : null;
   const znane = new Set(wszystkie.map((o) => o.id));
   for (const [id, wpis] of oknaDom) {
     if (znane.has(id)) continue;
@@ -669,11 +696,11 @@ function rysuj() {
       podepnijOkno(sek, o.id);
     }
     const p = polozenie.get(o.id);
-    const pel = u.pelne === o.id;
-    const R = pel ? A : p;
-    wpis.el.classList.toggle('plywa', !!p.plywa && !pel);
+    const pel = tel ? naTelefonie === o : u.pelne === o.id;
+    const R = pel || tel ? A : p;
+    wpis.el.classList.toggle('plywa', !!p.plywa && !pel && !tel);
     wpis.el.classList.toggle('pelne', pel);
-    wpis.el.classList.toggle('za-pelnym', !!u.pelne && !pel);
+    wpis.el.classList.toggle('za-pelnym', tel ? !pel : !!u.pelne && !pel);
     wpis.el.style.cssText = `left:${R.x}px;top:${R.y}px;width:${R.w}px;height:${R.h}px;z-index:${pel ? 40 : p.plywa ? p.z : 1}`;
     wpis.el.querySelector(':scope > header').replaceWith(naglowek(o, !!p.plywa));
     if (p.plywa && !wpis.el.querySelector(':scope > .uchwyt-okna')) for (const k of ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw']) wpis.el.append(el('div', { klasa: 'uchwyt-okna', 'data-k': k }));
@@ -682,7 +709,8 @@ function rysuj() {
   }
   // szczeliny: ciągnięte ręką, dwuklik wyrównuje (stara: „dwuklik w szczelinę wyrównuje”)
   const warstwa = $('szczeliny');
-  warstwa.replaceChildren(...(u.pelne ? [] : szczeliny.map((s) => el('div', {
+  rysujPrzelacznikTelefonu(tel ? wszystkie : [], naTelefonie);
+  warstwa.replaceChildren(...(u.pelne || tel ? [] : szczeliny.map((s) => el('div', {
     klasa: 'szczelina ' + s.podzial, 'data-sciezka': s.sciezka,
     styl: `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`,
     title: 'Przeciągnij, żeby zmienić podział; dwuklik wyrównuje',
@@ -695,6 +723,16 @@ function rysuj() {
   rysujZakladki();
   opiszDane();
   requestAnimationFrame(rysujSciane);
+}
+
+function rysujPrzelacznikTelefonu(okna, teraz) {
+  const nav = $('telefon');
+  document.body.classList.toggle('telefon', okna.length > 0);
+  nav.hidden = !okna.length;
+  nav.replaceChildren(...okna.map((o) => el('button', {
+    type: 'button', klasa: 'tel-okno' + (o === teraz ? ' aktywne' : ''),
+    onclick: () => { stan.oknoTelefonu = o.id; rysuj(); },
+  }, el('strong', { tekst: NAZWY[o.rodzaj] }), RODZAJ[o.rodzaj]?.tytul(o) ? el('span', { tekst: RODZAJ[o.rodzaj].tytul(o) }) : null)));
 }
 
 function ciagnijSzczeline(e, s) {
@@ -976,6 +1014,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) zamknijMenu(); }, true);
 addEventListener('resize', () => rysuj());
+TELEFON.addEventListener('change', () => rysuj());
 addEventListener('contextmenu', (e) => {
   if (menuEl && menuEl.contains(e.target)) return;
   if (scianaEl && scianaEl.contains(e.target)) { e.preventDefault(); menuSciany(e); return; }
