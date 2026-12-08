@@ -314,7 +314,10 @@ function setBusy(id, on) {
 function ctxFor(id, size, repoName) {
   const w = L.wins[id], rt = RT.get(id);
   return {
-    id, win: w, L, size, repo: repoName ? R[repoName] : null, z: zEff(w), phone,
+    // win is read live: undo and redo replace the layout with new objects, and a window whose drawing did not change
+    // is not drawn again, so a button drawn before would otherwise change a copy nobody sees (8 Dec: "wczytaj" under
+    // a running tool did nothing after an undo in another window). A window that is gone keeps its last object.
+    id, get win() { return L.wins[id] || w; }, L, size, repo: repoName ? R[repoName] : null, z: zEff(w), phone,
     selName: () => store.sel,
     select: n => select(n, 'win'),
     save: () => { if (rt && L.wins[id] === w) rt.key = wantKey(id); persist(); },
@@ -965,7 +968,9 @@ function typeItems(cur, act) {
 function typeMenu(id, anchor) {
   const w = L.wins[id];
   if (!w) return;
-  openMenu(anchor, typeItems(w.type, k => setType(id, k)), null, 'types');
+  // tools agents put in the Miejsce close the menu, as in an empty window (52-przyrzady.js): any window can run one
+  const c = { get win() { return L.wins[id]; }, commit: (label, fn) => commit(label, fn), setType: k => setType(id, k) };
+  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types');
 }
 function winMenu(id, anchor, at) {
   const w = L.wins[id];
@@ -1623,6 +1628,7 @@ function boot() {
   bindKeys();
   onSaveProblem = () => renderStatus();
   renderStatus();
+  setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;

@@ -157,8 +157,8 @@ await page.locator('.mi', { hasText: 'Pisarz' }).click();
 await wait(800);
 ok(await J(id => __JASK.L.wins[id].type === 'przyrzad' && __JASK.L.wins[id].st.gosc?.id, small) === GB, 'the menu runs the guest in that window');
 await J(id => __JASK.commit('test: puste', L => { L.wins[id].st = {}; }), small); await wait(400);
-const chips = await J(id => [...document.querySelectorAll(`.win[data-id="${id}"] .lv-guests .jk-chip`)].map(b => b.dataset.gosc), small);
-ok(chips.length === 2, 'the Przyrząd picker lists the guests too', JSON.stringify(chips));
+const chips = await J(id => [...document.querySelectorAll(`.win[data-id="${id}"] .lv-guests .ch-tile`)].map(b => ({ id: b.dataset.gosc, opis: b.innerText.includes('Czyta spis') || b.innerText.includes('chciałby pisać') })), small);
+ok(chips.length === 2 && chips.every(x => x.opis), 'the Przyrząd picker lists the guests too, each with what it does', JSON.stringify(chips));
 const recent = await J(id => [...document.querySelectorAll(`.win[data-id="${id}"] .lv-pick section`)].find(s => s.querySelector('h4')?.textContent === 'Ostatnio')?.innerText || '', small);
 ok(/Lista próbna/.test(recent), '"Ostatnio" remembers a guest that ran', recent.replace(/\s+/g, ' ').slice(0, 80));
 await page.locator(`.win[data-id="${small}"] .lv-pick section`, { hasText: 'Ostatnio' }).locator('.jk-chip', { hasText: 'Lista próbna' }).click();
@@ -170,8 +170,21 @@ await J(() => __JASK.persistNow());
 const ag = await J(() => __JASK.openWinOfType('agenci', { free: true, w: 0.5, h: 0.8 }));
 await wait(1200);
 const agText = await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`)?.innerText || '', ag);
-ok(/Narzędzia od agentów/.test(agText) && agText.includes('Lista próbna (' + GA) && agText.includes('Pisarz (' + GB) && /\/co-tu-jest, punkt 5d/.test(agText), '"Dla agentów" tells agents the route and lists the tools in the Miejsce', agText.split('Narzędzia od agentów')[1]?.replace(/\s+/g, ' ').slice(0, 160));
+ok(/Narzędzia od agentów/.test(agText) && agText.includes('Lista próbna (' + GA) && agText.includes('Pisarz (' + GB) && agText.includes(SRV.base + '/co-tu-jest, punkt 5d') && agText.includes(SRV.base + '/umowa-okna'), '"Dla agentów" tells agents the route with full addresses and lists the tools in the Miejsce', agText.split('Narzędzia od agentów')[1]?.replace(/\s+/g, ' ').slice(0, 160));
 await J(id => __JASK.closeW(id), ag); await wait(200);
+
+/* ================= any window's menu ends with the guests ================= */
+const sp = await J(() => __JASK.openWinOfType('spis', { free: true, w: 0.4, h: 0.5 }));
+await wait(500);
+await page.click(`.win[data-id="${sp}"] .wtype`); await wait(300);
+const menu2 = await J(() => [...document.querySelectorAll('.mi-head, .mi .mi-l > span')].map(e => e.textContent));
+const at2 = menu2.indexOf('Narzędzia od agentów');
+ok(at2 >= 0 && menu2.slice(at2 + 1).includes('Lista próbna'), 'a window that shows something has the guests at the end of its own menu', JSON.stringify(menu2.slice(at2, at2 + 3)));
+await page.locator('.mi', { hasText: 'Lista próbna' }).click(); await wait(900);
+ok(await J(id => __JASK.L.wins[id].type === 'przyrzad' && __JASK.L.wins[id].st.gosc?.id, sp) === GA, 'choosing one there runs it in that window');
+await J(() => __JASK.undo()); await wait(300);
+ok(await J(id => __JASK.L.wins[id].type, sp) === 'spis', 'one undo gives the window back what it showed');
+await J(id => __JASK.closeW(id), sp); await wait(200);
 
 /* ================= a new version: in a running window the strip offers it, at the next drawing it is there ================= */
 list = list.map(g => g.id === GA ? { ...g, wersja: 2, cechy: { ...g.cechy, kod: KA2 }, zmieniono: '2026-12-08T09:00:00Z' } : g);
@@ -255,7 +268,7 @@ await wait(600);
 const many = await J(id => ({ tiles: document.querySelectorAll(`.win[data-id="${id}"] .ch-guests .ch-tile`).length, more: document.querySelector(`.win[data-id="${id}"] .ch-more`)?.textContent || '' }), mw);
 ok(many.tiles === 8 && /i jeszcze 3/.test(many.more), 'eight tiles, and a way to the rest', JSON.stringify(many));
 await page.click(`.win[data-id="${mw}"] .ch-more`); await wait(500);
-ok(await J(id => document.querySelectorAll(`.win[data-id="${id}"] .lv-guests .jk-chip`).length, mw) === 11, 'the Przyrząd picker lists all of them');
+ok(await J(id => document.querySelectorAll(`.win[data-id="${id}"] .lv-guests .ch-tile`).length, mw) === 11, 'the Przyrząd picker lists all of them');
 const title0 = await page.title();
 await J(id => __JASK.commit('test: zły adres', L => { L.wins[id].st = { url: 'javascript:parent.document.title="zle"', title: 'zły' }; }), mw); await wait(500);
 ok(await page.title() === title0 && await J(id => !!document.querySelector(`.win[data-id="${id}"] .lv-pick`) && !document.querySelector(`.win[data-id="${id}"] iframe`), mw), 'a stored javascript: address never runs: the window shows the picker');

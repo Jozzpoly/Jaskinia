@@ -280,7 +280,7 @@ function chooser(c) {
   return h('div', { class: 'chooser' },
     h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),
     recent.length ? h('section', { class: 'ch-g' }, h('h4', { text: t('Ostatnio wybierane') }), h('div', { class: 'ch-grid' }, recent.map(k => tile(TYPES[k])))) : null,
-    guestSection(c, true), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
+    guestSection(c, 'first'), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
     GROUPS.map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
       h('div', { class: 'ch-grid' }, Object.values(TYPES).filter(T => T.group === g).map(tile)))));
 }
