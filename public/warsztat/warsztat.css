@@ -381,6 +381,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   white-space: nowrap;
   overflow: hidden;
 }
+/* Nagłówek rodziny to jej uchwyt, gdy ręka jest podpięta (tryb „po mojemu”, 8 XII, wiersz R2) */
+.reka-podpieta .wyspa-naglowek { cursor: grab; }
+.reka-podpieta .wyspa-naglowek:active { cursor: grabbing; }
 .wyspa-nazwa {
   font-weight: 750;
   letter-spacing: 0.03em;

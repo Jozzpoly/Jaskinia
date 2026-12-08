@@ -750,8 +750,9 @@ function rysujArchipelag() {
     const komRodz = f.lista.reduce((a, p) => a + p.commity, 0);
     scena.append(el('div', {
       klasa: 'wyspa-rodziny',
+      'data-rodzina': f.id,
       styl: `left:${rf.x.toFixed(1)}px;top:${rf.y.toFixed(1)}px;width:${rf.w.toFixed(1)}px;height:${rf.h.toFixed(1)}px;`,
-    }, el('div', { klasa: 'wyspa-naglowek' },
+    }, el('div', { klasa: 'wyspa-naglowek', 'data-wyjasnij': `Rodzina ${f.nazwa} (${f.lista.length}). W trybie „po mojemu” nagłówek to jej uchwyt: przeciągnij, a pojedzie cała rodzina; klik zaznacza całą, Shift dokłada ją do zaznaczenia.` },
       el('span', { klasa: 'wyspa-nazwa', tekst: f.nazwa, title: f.pytanie || f.nazwa }),
       rf.w > 195 ? el('span', { klasa: 'wyspa-meta' }, el('span', { tekst: `${f.lista.length} · ${fmtLiczba(komRodz)} kom.` })) : null
     )));
@@ -1582,12 +1583,20 @@ function aktualizujPodpiecieReki() {
         rysujArchipelag();
       },
       naDwuklik: (id) => otworzKomore90(id),
+      // Nagłówek rodziny to jej uchwyt (8 XII, wiersz R2: „nie moge przesuwać rodzin”): niesie wszystkich jej członków,
+      // także tych, których filtr akurat chowa, żeby rodzina nie rozpadła się po zdjęciu filtra.
+      chwyt: (e) => {
+        const n = e.target && typeof e.target.closest === 'function' ? e.target.closest('.wyspa-naglowek') : null;
+        const fid = n && n.parentElement ? n.parentElement.getAttribute('data-rodzina') : null;
+        return fid ? stan.projekty.filter((p) => p.rodzina === fid).map((p) => p.id) : null;
+      },
     });
   } else if (!powinien && odlaczReke) {
     odlaczReke();
     odlaczReke = null;
     $('mapa-kontener').style.cursor = '';
   }
+  $('mapa-kontener')?.classList.toggle('reka-podpieta', !!odlaczReke);
 }
 
 function podepnijSzczeliny() {

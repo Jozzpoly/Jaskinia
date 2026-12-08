@@ -393,3 +393,92 @@ test('rozmiar zaznaczonej grupy z 8 uchwytów: skaluje wszystkich członków pro
   assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
   assert.deepEqual(prost(r, 'b'), { x: 120, y: 0, w: 100, h: 60 });
 });
+
+test('uchwyt twarzy niesie kilka rzeczy naraz: nagłówek rodziny jedzie z całą rodziną, jeden akt, Ctrl+Z wraca co do piksela (8 XII: "nie moge przesuwać rodzin")', () => {
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300), R('d', 600, 0)]);
+  const akty = []; r.naAkt((a) => akty.push(a));
+  assert.equal(r.chwycRzeczy(['a', 'b', 'c'], { sx: 10, sy: -20, przycisk: 0, t: 0 }), true);
+  assert.deepEqual(zazn(r), ['a', 'b', 'c']); // wciśnięcie od razu bierze całą rodzinę; ruch zacznie się za progiem
+  for (let i = 1; i <= 6; i++) r.ruch({ sx: 10 + i * 20, sy: -20 + i * 10, przyciski: 1, t: i * 16 });
+  r.puszczenie({ sx: 130, sy: 40 });
+  assert.deepEqual(prost(r, 'a'), { x: 120, y: 60, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'b'), { x: 240, y: 60, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'c'), { x: 120, y: 360, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'd'), { x: 600, y: 0, w: 100, h: 60 }); // obca rzecz stoi
+  assert.equal(akty.length, 1);
+  assert.equal(akty[0].co, 'przesun');
+  assert.deepEqual(akty[0].zmiany.map((z) => z.id).sort(), ['a', 'b', 'c']);
+  assert.deepEqual(zazn(r), ['a', 'b', 'c']); // po puszczeniu rodzina zostaje zaznaczona: G i strzałki niosą ją dalej
+  r.klawisz({ klawisz: 'z', ctrl: true });
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'c'), { x: 0, y: 300, w: 100, h: 60 });
+});
+
+test('uchwyt twarzy: klik zaznacza całość, Shift dokłada i zdejmuje, a obce, nieznane i zajęte wciśnięcia nic nie zmieniają', () => {
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300), R('d', 600, 0)]);
+  klik(r, 650, 30); // d
+  r.chwycRzeczy(['a', 'b'], { sx: 10, sy: -20, przycisk: 0 }); r.puszczenie({ sx: 10, sy: -20 });
+  assert.deepEqual(zazn(r), ['a', 'b']);
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 }); // klik bez ruchu niczego nie przesuwa
+  klik(r, 650, 30);
+  r.chwycRzeczy(['a', 'b'], { sx: 10, sy: -20, przycisk: 0, shift: true }); r.puszczenie({ sx: 10, sy: -20 });
+  assert.deepEqual(zazn(r), ['a', 'b', 'd']);
+  r.chwycRzeczy(['a', 'b'], { sx: 10, sy: -20, przycisk: 0, shift: true }); r.puszczenie({ sx: 10, sy: -20 });
+  assert.deepEqual(zazn(r), ['d']);
+  // nie bierze: nieznane rzeczy, prawy przycisk, Spacja (przesuwa widok) i trwający gest
+  assert.equal(r.chwycRzeczy(['x', 'y'], { sx: 10, sy: -20, przycisk: 0 }), false);
+  assert.equal(r.chwycRzeczy(['a'], { sx: 10, sy: -20, przycisk: 2 }), false);
+  r.spacja = true;
+  assert.equal(r.chwycRzeczy(['a'], { sx: 10, sy: -20, przycisk: 0 }), false);
+  r.spacja = false;
+  r.wcisniecie({ sx: 650, sy: 30, przycisk: 0 });
+  assert.equal(r.chwycRzeczy(['a'], { sx: 10, sy: -20, przycisk: 0 }), false);
+  r.puszczenie({ sx: 650, sy: 30 });
+  assert.deepEqual(zazn(r), ['d']);
+});
+
+test('uchwyt twarzy bierze rzeczy w całości: wychodzi z grupy, w którą weszła ręka, więc nikt z niej nie wypada przy okazji', () => {
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)], { grupy: [{ id: 'g', czlonkowie: ['a', 'b'] }] });
+  klik(r, 50, 30); klik(r, 50, 30); // wejście w grupę g
+  assert.equal(r.stan().wejscie, 'g');
+  r.chwycRzeczy(['a', 'c'], { sx: 10, sy: 250, przycisk: 0, t: 0 });
+  assert.equal(r.stan().wejscie, null);
+  for (let i = 1; i <= 6; i++) r.ruch({ sx: 10 + i * 100, sy: 250, przyciski: 1, t: i * 16 });
+  r.puszczenie({ sx: 610, sy: 250 });
+  assert.equal(prost(r, 'a').x, 600);
+  assert.equal(grupaRzeczy(r, 'a'), 'g'); // a pojechało z rodziną, ale z grupy nie wypadło
+  assert.deepEqual(r.stan().gniazda, []);
+});
+
+test('łącznik: wciśnięcie na uchwycie twarzy łapie wskaźnik i niesie podane rzeczy; poza uchwytem wszystko idzie po staremu', () => {
+  const sluchacze = new Map();
+  let zlapany = null;
+  const el = {
+    style: {}, clientWidth: 800, clientHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), contains: () => false, setPointerCapture(id) { zlapany = id; },
+    addEventListener(n, f) { sluchacze.set(n, f); }, removeEventListener() {},
+  };
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)]);
+  const naglowek = { rodzina: ['a', 'b'] };
+  const odlacz = podepnijReke(el, r, { klawiatura: null, chwyt: (e) => (e.target === naglowek ? naglowek.rodzina : null) });
+  const zdarz = (n, e) => sluchacze.get(n)({ isPrimary: true, pointerId: 7, pointerType: 'mouse', timeStamp: 0, ...e });
+  zdarz('pointerdown', { button: 0, clientX: 30, clientY: -15, target: naglowek });
+  assert.equal(zlapany, 7);
+  assert.deepEqual(zazn(r), ['a', 'b']);
+  zdarz('pointermove', { clientX: 230, clientY: -15, buttons: 1, timeStamp: 16 });
+  zdarz('pointerup', { button: 0, clientX: 230, clientY: -15, timeStamp: 32 });
+  assert.deepEqual(prost(r, 'a'), { x: 200, y: 0, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'b'), { x: 320, y: 0, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'c'), { x: 0, y: 300, w: 100, h: 60 });
+  // poza uchwytem: zwykłe trafienie (klik w c zaznacza tylko c)
+  zdarz('pointerdown', { button: 0, clientX: 50, clientY: 330, target: {} });
+  zdarz('pointerup', { button: 0, clientX: 50, clientY: 330 });
+  assert.deepEqual(zazn(r), ['c']);
+  // środkowy na uchwycie dalej przesuwa przestrzeń
+  zdarz('pointerdown', { button: 1, clientX: 30, clientY: -15, target: naglowek, preventDefault() {} });
+  zdarz('pointermove', { clientX: 80, clientY: -15, buttons: 4, timeStamp: 48 });
+  zdarz('pointerup', { button: 1, clientX: 80, clientY: -15 });
+  assert.deepEqual(r.stan().kamera, { x: -50, y: 0, k: 1 });
+  assert.deepEqual(prost(r, 'a'), { x: 200, y: 0, w: 100, h: 60 });
+  odlacz();
+});

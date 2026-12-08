@@ -25,7 +25,7 @@ export function naKlikalnym(e, element) {
   return !!k && k !== element && (typeof element.contains !== 'function' || element.contains(k));
 }
 
-export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = () => {}, klawiatura = globalThis.window } = {}) {
+export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = () => {}, chwyt = null, klawiatura = globalThis.window } = {}) {
   let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
   let czeka = null; // wciśnięcie lewym na guziku: { pointerId, x, y, prog, wcisniecie } do pierwszego ruchu za progiem
   const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
@@ -55,6 +55,7 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   };
   const dol = (e) => {
     if (!e.isPrimary) return; // drugi palec: na razie pomijany (szczypanie jeszcze nie)
+    if (chwytTwarzy(e)) return; // uchwyt twarzy (np. nagłówek rodziny) wziął wciśnięcie: kilka rzeczy naraz
     if (e.button === 1) e.preventDefault(); // bez autoprzewijania środkowym przyciskiem
     const tryb = reka.stan().tryb;
     zjedzMenu = e.button === 2 && tryb === 'chwytG';
@@ -108,6 +109,19 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   };
   const klawiszGora = (e) => { if (e.code === 'Space') { reka.spacja = false; element.style.cursor = ''; } };
   const wejscie = () => { nad = true; }, wyjscie = () => { nad = false; };
+  // Uchwyt twarzy (8 XII 2026, wiersz R2 jego 100%): `chwyt(e)` mówi, że wciśnięcie lewym na tym miejscu twarzy (np. na
+  // nagłówku rodziny) bierze od razu podane rzeczy. Wtedy łącznik łapie wskaźnik i daje silnikowi chwyt tych rzeczy
+  // zamiast trafienia; dalej ruch i puszczenie idą zwykłą drogą. Zwraca null albo pustą listę, gdy to nie uchwyt.
+  const chwytTwarzy = (e) => {
+    if (typeof chwyt !== 'function' || e.button !== 0 || reka.spacja || reka.stan().tryb !== 'spoczynek') return false;
+    const ids = chwyt(e);
+    if (!Array.isArray(ids) || !ids.length) return false;
+    const p = lokalnie(e);
+    if (!reka.chwycRzeczy(ids, { ...p, przycisk: 0, dotyk: e.pointerType === 'touch', ...mod(e), t: e.timeStamp })) return false;
+    try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
+    kursor(p); zaplanuj();
+    return true;
+  };
 
   element.style.touchAction = 'none';
   const naElemencie = [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij],
