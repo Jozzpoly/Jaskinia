@@ -42,12 +42,14 @@ test('SJ1. właściciel zapisuje stan twarzy; drugi zapis to nowa wersja TEJ SAM
   assert.ok(s.rzecz(id).wersja > 1, 'nowa wersja tej samej rzeczy');
 });
 
-test('SJ2. gość czyta stan jak resztę domu (dom otwarty), a bez prawa pisać nie zapisze', async () => {
-  const { s, R } = await swiat();
+test('SJ2. stan leży w obszarze „Twoja Jaskinia”: widzi go tylko właściciel (jak dotąd w jednej przeglądarce), obcy nie zapisze', async () => {
+  const { r, s, R } = await swiat();
   const w = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'Jaskinia Jozza', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('Przegląd') } });
   assert.equal(w.ok, true, JSON.stringify(w));
-  const gosc = s.dla(null).spis({ rodzaj: 'stan-jaskini/1' });
-  assert.equal(gosc.length, 1, 'gość widzi stan w jawnym obszarze');
+  assert.equal(s.rzecz(w.rzecz).obszar, r.meta('obszar_twarzy'), 'bez podanego obszaru: obszar twarzy');
+  assert.equal(s.dla(null).spis({ rodzaj: 'stan-jaskini/1' }).length, 0, 'gość nie widzi jego notatek i układów');
+  assert.equal(s.dla(null).rzecz(w.rzecz), null, 'ani po identyfikatorze');
+  assert.equal(s.dla('jozz').spis({ rodzaj: 'stan-jaskini/1' }).length, 1, 'właściciel widzi');
   const obcy = await R('ktos-obcy', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'x', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('podrzucony') } });
   assert.notEqual(obcy.ok, true, 'nieznany uczestnik nie pisze');
   assert.equal(s.rzecz(w.rzecz).cechy.stan.spaces[0].name, 'Przegląd');
