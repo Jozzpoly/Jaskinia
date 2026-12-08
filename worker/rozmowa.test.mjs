@@ -248,3 +248,22 @@ test('RZ9. front domu przepuszcza bez klucza tylko POST na trasę rozmowy (dalej
   assert.equal(inny.status, 401);
   assert.match((await inny.json()).blad, /potrzebny jest klucz/);
 });
+
+test('RZ10. odpowiedzi nie czekają, gdy obserwator zużył swój udział w dobie (8 XII wieczorem: pierwsze liczenie commitów), ale stają przed 80% dobowego limitu: ostatnia piąta zostaje jego ręce', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca();
+  const f = jwks([gh.jwk]);
+  // baza w Node nie liczy zapisanych wierszy, więc stan doby podstawiamy wprost: udział automatu (60%) zużyty, dom przy 70%
+  let zapisane = 700;
+  o.budzet.limit = 1000;
+  o.budzet.dzis = () => ({ dzien: 'proba', czytane: 0, zapisane });
+  assert.equal(o.budzet.automatMaDosc(), true, 'kontrola: automat ma dość');
+  let w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki: [{ sciezka: 'jaskinia/slowa/rz10-a.md', tekst: plik(uwaga, 'Fable', 'mimo faktów') }] }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.nowych, 1, JSON.stringify(w));
+  // dom przy 80% dobowego limitu: odpowiedzi czekają, a ręka właściciela pisze dalej
+  zapisane = 800;
+  w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki: [{ sciezka: 'jaskinia/slowa/rz10-b.md', tekst: plik(uwaga, 'Fable', 'za dużo') }] }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.nowych, 0);
+  assert.match(w.odrzucone[0].blad, /80% dobowego limitu/);
+  assert.equal(o.budzet.przekroczony(), false, 'właściciel ma jeszcze swoją piątą');
+});

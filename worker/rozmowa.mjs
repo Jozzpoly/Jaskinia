@@ -34,6 +34,10 @@ export const KLUCZ_Z_AKCJI = 'pochodne:rozmowa:z-akcji';
 export const NAJWIECEJ_PLIKOW = 300;
 export const NOWYCH_NA_RAZ = 50;
 export const NAJWIEKSZA_TRESC = 4000;
+// Odpowiedzi to rozmowa z nim, nie fakty automatu: nie czekają, gdy obserwator zużył swój udział w dobie (budzet.mjs,
+// UDZIAL_AUTOMATU; 8 XII pierwsze liczenie commitów zjadło go wieczorem i odpowiedź czekałaby do północy UTC), ale stają,
+// zanim dom dojdzie do tej części dobowego limitu, więc ostatnia piąta zostaje zawsze jego ręce.
+export const ODPOWIEDZI_DO = 0.8;
 const NAJWIECEJ_UWAG = 50;
 const ID = /^[0-9a-z]{26}$/;
 const SCIEZKA = /^jaskinia\/slowa\/[A-Za-z0-9._-]{1,120}\.md$/;
@@ -79,8 +83,10 @@ export async function zapiszOdpowiedzi(m, pliki) {
   const obszar = rdzen.meta('obszar_nowe') || null;
   const gosc = srod.dla(null);
   const budzet = m.budzet;
-  if (budzet && ((typeof budzet.przekroczony === 'function' && budzet.przekroczony()) || (typeof budzet.automatMaDosc === 'function' && budzet.automatMaDosc()))) {
-    return { plikow: pliki.length, nowych: 0, odrzucone: [{ plik: '*', blad: 'automat zużył swój udział w dobowym limicie zapisów domu; odpowiedzi poczekają do północy UTC' }] };
+  const pelno = budzet && typeof budzet.przekroczony === 'function' && (budzet.przekroczony()
+    || (Number.isFinite(budzet.limit) && typeof budzet.dzis === 'function' && budzet.dzis().zapisane >= Math.floor(budzet.limit * ODPOWIEDZI_DO)));
+  if (pelno) {
+    return { plikow: pliki.length, nowych: 0, odrzucone: [{ plik: '*', blad: `dom doszedł do ${Math.round(ODPOWIEDZI_DO * 100)}% dobowego limitu zapisów; ostatnia piąta zostaje dla właściciela, odpowiedzi poczekają do północy UTC` }] };
   }
   let nowych = 0;
   const odrzucone = [];
