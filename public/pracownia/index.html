@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pl" data-motyw="fundament">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaskinia · Pracownia</title>
+  <link rel="stylesheet" href="/kroje/archivo.css">
+  <link rel="stylesheet" href="./pracownia.css">
+</head>
+<body>
+  <!-- Pracownia: nowa twarz Jaskini (8 XII 2026). Okna jak w Blenderze, zakładki-układy jak w Photoshopie;
+       opis i jego słowa: pracownia.mjs i wspólna pamięć agentów (rundy/2026-12-08-odzyskanie-zrozumienia/sto-procent.md). -->
+  <header class="pasek" id="pasek">
+    <button type="button" class="znak" id="znak" title="Menu Jaskini: pełny ekran, odświeżenie danych, jak to działa">◆ Jaskinia ▾</button>
+    <nav class="zakladki" id="zakladki" aria-label="Układy okien"></nav>
+    <span class="rozporka"></span>
+    <button type="button" class="stan-danych" id="stan-danych" title="Odśwież dane z Miejsca">Wczytuję Miejsce…</button>
+    <button type="button" class="pg" id="guzik-pomoc" title="Jak to działa (?)">?</button>
+    <button type="button" class="pg" id="guzik-pelny" title="Cała Jaskinia na pełny ekran; drugie naciśnięcie albo Esc wraca">⛶</button>
+  </header>
+
+  <main class="obszar" id="obszar" aria-label="Okna">
+    <div class="szczeliny" id="szczeliny"></div>
+  </main>
+
+  <div class="zarys" id="zarys" hidden></div>
+  <div class="komunikat" id="komunikat" role="status" hidden></div>
+
+  <aside class="pomoc" id="pomoc" hidden aria-label="Jak to działa">
+    <h2>Jak to działa</h2>
+    <section>
+      <h3>Okna</h3>
+      <ul>
+        <li><b>Co pokazuje okno</b> wybierasz na jego pasku (lista z lewej) albo prawym na pasku.</li>
+        <li><b>⇆ ⇅</b> dzielą okno obok albo pod spodem, bez limitu. <b>×</b> zamyka, a sąsiad bierze jego miejsce.</li>
+        <li><b>Szczelinę</b> między oknami przeciągasz; dwuklik wyrównuje.</li>
+        <li><b>Pasek okna</b> przeciągnięty na inne okno zamienia je miejscami.</li>
+        <li><b>⧉</b> wyjmuje okno na wolne miejsce: przesuwasz je za pasek, rozciągasz z każdej krawędzi i rogu, a przy krawędzi przykleja się do połowy albo całości. <b>⊟</b> wstawia je z powrotem.</li>
+        <li><b>⛶</b>, dwuklik na pasku albo <b>Ctrl+Spacja</b>: okno na cały obszar. <b>Esc</b> wraca.</li>
+        <li><b>Ctrl+Z / Ctrl+Y</b> poza Ścianą cofa i ponawia układ okien.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Ściana</h3>
+      <ul>
+        <li><b>Lewy</b> zaznacza i niesie; po pustym ciągnie ramkę. <b>Shift</b> dokłada.</li>
+        <li><b>Środkowy</b> albo <b>Spacja + lewy</b> przesuwa widok, <b>kółko</b> przybliża do kursora.</li>
+        <li>Zaznaczona karta ma <b>8 uchwytów</b> rozmiaru. <b>Ctrl+G</b> grupuje, <b>G</b> chwyta bez trzymania.</li>
+        <li><b>Prawy</b>: menu karty albo Ściany (także powrót do układu startowego). <b>Dwuklik</b>: karta na 90%.</li>
+        <li><b>Ctrl+Z / Ctrl+Y</b> nad Ścianą cofa i ponawia ruchy ręki.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Granie</h3>
+      <ul>
+        <li><b>▶</b> zmienia grę w oknie gry, którego ostatnio używałeś. <b>Shift + ▶</b> otwiera grę obok, <b>Ctrl + ▶</b> w nowej karcie.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Układy</h3>
+      <ul>
+        <li>Zakładki u góry to układy okien. <b>+</b> dodaje nowy. <b>Dwuklik</b> zmienia nazwę. <b>Prawy</b> daje menu: powiel, przywróć startowy, usuń.</li>
+        <li>Wszystko zapisuje się samo w tej przeglądarce i wraca po odświeżeniu.</li>
+      </ul>
+    </section>
+  </aside>
+
+  <script type="module" src="./pracownia.mjs"></script>
+</body>
+</html>

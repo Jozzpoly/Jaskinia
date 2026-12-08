@@ -26,6 +26,13 @@ jako oświadczenie zgody:
 Zaraz po nim dodał: *Nie jestem pewny czy to wystarczy na dłużej ale jakby co to będziemy budować
 lepsze wersję w przyszłości.* Czyli ta zasada sama jest tymczasowa (zob. rejestr tymczasowości).
 
+**Jego doprecyzowanie, 8 XII 2026 (03:05 i 03:11, do Opusa czatu), dosłownie:** *„moja zasada na pewno nie brzmiała
+że wszystko musi sprawdzać druga linia. druga linia ma sprawdzać to co jest realnie warte sprawdzania.”* oraz *„masz
+pełńe prawa na mergowanie itp. (…) dalsze pytania o zgodę są niemilewidzianem odpoczątku masz je odemnie”*. Czyli: małą,
+odwracalną zmianę z zielonym CI, sprawdzoną przez autora u źródła (testy, a przy rzeczy do ręki prawdziwa przeglądarka),
+autor scala sam. Drugą linię prosi się do tego, co realnie warte sprawdzenia: fundament, dowód, ryzyko dla jego dorobku,
+danych, prywatności, dostępu albo pieniędzy.
+
 **Nasza wykładnia, nasza — nie jego.** Druga linia to agent, który **nie** robił tej zmiany i powtórzył
 polecenia u źródła: testy, próbne scalenie z dzisiejszym `main`, sprawdzenie pod żywym adresem, jeśli
 rzecz ma adres. Wynik zapisuje z poleceniem, w PR-ze albo w przekazie między liniami. Gdy opis PR-a
