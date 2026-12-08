@@ -17,6 +17,7 @@ import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
+import { ADRES_ROZMOWY, dociagnij, rozmowa } from './rozmowa.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
@@ -366,6 +367,14 @@ export class Miejsce {
         if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_granica: z.akt_granica ?? z.akt_przed },
           czemu: 'numer aktu ' + po + ' pochodzi sprzed odtworzenia domu (' + z.kiedy + '): po nim numery do ' + (z.akt_granica ?? z.akt_przed) + ' mogą znaczyć co innego; przeczytaj spis bez po' });
       }
+    }
+    // Rozmowa pod uwagą (rozmowa.mjs): jego uwagi z odpowiedziami agentów. Zanim odpowie, dom najwyżej raz na 2 minuty dociąga
+    // nowe odpowiedzi z Commons; to GET, który może zapisać, więc otwarte strony dostają rozgłoszenie jak po każdym ruchu.
+    if (request.method === 'GET' && sciezka === ADRES_ROZMOWY) {
+      const przedR = this.srod.ostatniNr();
+      try { await dociagnij(this, { token: this.env.GITHUB_DANE_TOKEN || null }); } catch { /* odpowiedź mówi, kiedy ostatnio się udało */ }
+      if (this.srod.ostatniNr() !== przedR) { try { this._rozglosZmiane(przedR); } catch { /* rozgłoszenie to wygoda */ } }
+      return odpowiedz(rozmowa(this, request.headers.get('x-kto') || null));
     }
     // Dane twarzy Jaskini złożone w domu (jaskinia-dane.mjs): czytanie otwarte jak reszta domu, okularami gościa.
     if (request.method === 'GET' && sciezka === ADRES_JASKINI) {
