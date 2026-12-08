@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-08T06:48Z">
+<html lang="pl" data-build="8.0 2026-12-08T07:24Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1531,12 +1531,12 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wf.tone-roz { background: color-mix(in srgb, var(--note-roz) 9%, transparent); border-color: color-mix(in srgb, var(--note-roz) 45%, var(--rule-2)); }
 .wf.tone-niebo { background: color-mix(in srgb, var(--note-niebo) 9%, transparent); border-color: color-mix(in srgb, var(--note-niebo) 45%, var(--rule-2)); }
 .wf.tone-papier { background: color-mix(in srgb, var(--note-papier) 9%, transparent); border-color: color-mix(in srgb, var(--note-papier) 45%, var(--rule-2)); }
-.wf.picked { border-style: solid; border-color: var(--hand); }
+.wf.picked { border-style: solid; border-color: var(--sel); }
 .wf-lab { position: absolute; left: calc(10px * var(--fz, 1)); top: calc(7px * var(--fz, 1)); max-width: calc(100% - 20px * var(--fz, 1)); box-sizing: border-box; padding: calc(3px * var(--fz, 1)) calc(10px * var(--fz, 1)); border-radius: calc(8px * var(--fz, 1)); font-family: var(--font-display); font-weight: 760; font-size: calc(13px * var(--fz, 1)); line-height: 1.25; color: var(--ink-2); background: var(--ground-2); border: 1px solid var(--rule); cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 1; }
 .wf-big { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; pointer-events: none; z-index: 5; font-family: var(--font-display); font-weight: 820; font-stretch: 110%; font-size: var(--fbig, 18px); line-height: 1.05; color: var(--ink); text-shadow: 0 0 6px var(--ground-2), 0 0 2px var(--ground-2), 0 0 12px var(--ground-2); overflow-wrap: break-word; }
 .wf.far .wf-lab span { visibility: hidden; }
 .wf-lab:hover { color: var(--ink); border-color: var(--rule-2); }
-.wf.picked .wf-lab { border-color: var(--hand); color: var(--ink); }
+.wf.picked .wf-lab { border-color: var(--sel); color: var(--ink); }
 /* cards */
 .wc { position: absolute; z-index: 2; outline: none; }
 .wc.picked { z-index: 4; }
@@ -1545,8 +1545,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc-box::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--life); }
 .wc-box.empty { background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 8px), var(--plate); }
 .wc.hand .wc-box { border-color: color-mix(in srgb, var(--hand) 60%, var(--rule-2)); }
-/* picked: lifted, not framed (8 XII 2026, Jozz: „to pomaranczowe guwno obwudka nie powinno istnieć”) */
-.wc.picked .wc-box { transform: translateY(-2px); box-shadow: 0 24px 42px -16px rgba(0, 0, 0, .9); }
+/* picked: the same selection mark the selected project has in every window (the old's dark outline, --sel), and no
+   orange frame or handles (8 XII 2026, Jozz: „to pomaranczowe guwno obwudka nie powinno istnieć”); a lift alone was
+   too faint to see which cards are picked (blind hand, 8 XII) */
+.wc.picked .wc-box { outline: 2px solid var(--sel); outline-offset: 3px; }
 .wc:focus-visible .wc-box { border-color: var(--hand); }
 .wc.lifted .wc-box { transform: scale(1.05); box-shadow: 0 0 0 2px var(--hand), 0 24px 44px -14px rgba(0, 0, 0, .85); }
 .wc.live .wc-box { opacity: .94; box-shadow: 0 0 0 1px var(--hand), 0 26px 46px -16px rgba(0, 0, 0, .9); }
@@ -1592,7 +1594,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wn { position: absolute; z-index: 3; border-radius: 3px 3px 10px 3px; background: var(--note-bg, var(--note-zolty)); color: var(--note-ink); box-shadow: 0 12px 24px -12px rgba(0, 0, 0, .75); display: flex; flex-direction: column; overflow: hidden; }
 .wn.tone-zolty { --note-bg: var(--note-zolty); } .wn.tone-mieta { --note-bg: var(--note-mieta); } .wn.tone-roz { --note-bg: var(--note-roz); }
 .wn.tone-niebo { --note-bg: var(--note-niebo); } .wn.tone-papier { --note-bg: var(--note-papier); }
-.wn.picked { box-shadow: 0 0 0 2px var(--hand), 0 12px 24px -12px rgba(0, 0, 0, .75); z-index: 5; }
+.wn.picked { box-shadow: 0 0 0 2px var(--sel), 0 12px 24px -12px rgba(0, 0, 0, .75); z-index: 5; }
 .wn.live { z-index: 6; opacity: .94; }
 .wn-grip { height: 18px; flex: none; cursor: grab; display: flex; justify-content: center; align-items: center; gap: 4px; background: rgba(0, 0, 0, .06); touch-action: none; }
 .wn-grip i { width: 4px; height: 4px; border-radius: 50%; background: rgba(0, 0, 0, .28); }

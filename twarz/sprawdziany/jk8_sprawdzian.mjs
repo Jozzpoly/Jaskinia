@@ -202,6 +202,62 @@ await wait(900); await J(() => document.fonts.ready); await wait(200);
   ok(await J(() => !__JASK.L.max), 'a click beside it goes back too');
 }
 
+/* ================= what is picked on the Wall can be seen; a note grows from its side ================= */
+{
+  await J(() => __JASK.setSpace('sciana')); await wait(600);
+  const wb = await page.locator('.wall2').boundingBox();
+  // a band over the left half picks several cards; every one of them carries the selection mark, none an orange frame
+  const empty = await J(() => { const w = document.querySelector('.wall2').getBoundingClientRect(); for (let y = w.top + 20; y < w.bottom - 60; y += 11) for (let x = w.left + 20; x < w.left + 200; x += 11) { const e = document.elementFromPoint(x, y); if (e && (e.classList.contains('wall2') || e.classList.contains('w2-grid'))) return { x, y }; } return null; });
+  await page.mouse.move(empty.x, empty.y); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(empty.x + (wb.width * 0.45) * i / 10, empty.y + (wb.height * 0.5) * i / 10); await wait(16); }
+  await page.mouse.up(); await wait(250);
+  const mark = await J(() => {
+    const kol = v => { const i = document.createElement('i'); i.style.color = `var(${v})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+    const sel = kol('--sel'), hand = kol('--hand');
+    const boxes = [...document.querySelectorAll('.wall2 .wc.picked .wc-box')].map(b => getComputedStyle(b));
+    return { n: boxes.length, all: boxes.every(s => s.outlineStyle === 'solid' && s.outlineColor === sel && s.outlineColor !== hand) };
+  });
+  ok(mark.n >= 2 && mark.all, 'every picked card carries the selection mark, none an orange frame', JSON.stringify(mark));
+  await shot('04-picked');
+  // a new note, picked by its grip, grows to the right when its right side is pulled
+  await page.locator('.wall2').focus();
+  await page.mouse.click(empty.x, empty.y); await wait(60); await page.mouse.click(empty.x, empty.y); await wait(500);
+  const note = page.locator('.wall2 .wn').last();
+  await page.keyboard.press('Escape'); await wait(100);
+  const gb = await note.locator('.wn-grip').boundingBox();
+  await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2); await wait(200);
+  const nb0 = await note.boundingBox();
+  const ring = await J(() => { const n = document.querySelector('.wall2 .wn.picked'); return n ? getComputedStyle(n).boxShadow : null; });
+  ok(!!ring, 'a note picked by its grip is marked', String(ring).slice(0, 60));
+  const ez = await page.locator('.w2-rz.e').boundingBox();
+  ok(!!ez, 'its right side is a resize band', JSON.stringify(ez));
+  if (ez) {
+    const a = { x: ez.x + ez.width / 2, y: ez.y + ez.height / 2 };
+    ok(await J(p => getComputedStyle(document.elementFromPoint(p.x, p.y)).cursor, a) === 'ew-resize', 'the cursor there says it resizes');
+    await page.mouse.move(a.x, a.y); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(a.x + i * 10, a.y); await wait(16); }
+    await page.mouse.up(); await wait(250);
+    const nb1 = await note.boundingBox();
+    ok(nb1.width > nb0.width + 50 && Math.abs(nb1.x - nb0.x) < 2, 'pulling the right side of a note makes it wider, its left edge stays', `${Math.round(nb0.width)} → ${Math.round(nb1.width)}`);
+  }
+}
+
+/* ================= no stray „null” in any window of any start layout ================= */
+{
+  const found = [];
+  for (const sp of await J(() => __JASK.store.spaces.map(s => s.id))) {
+    await J(id => __JASK.setSpace(id), sp); await wait(500);
+    const n = await J(() => { const w = document.createTreeWalker(document.querySelector('.jk-stage'), NodeFilter.SHOW_TEXT); let c = 0; while (w.nextNode()) if (w.currentNode.nodeValue.trim() === 'null') c++; return c; });
+    if (n) found.push(`${sp}: ${n}`);
+  }
+  // an empty window too („Co ma tu być?”): the old wrote „null” under its bar
+  const pid = await J(() => { const id = __JASK.leafIds(__JASK.L.tree)[0]; __JASK.commit('test: pusty', L => { L.wins[id].type = 'wybor'; L.wins[id].pin = null; L.wins[id].st = {}; }); return id; });
+  await wait(300);
+  const inEmpty = await J(id => { const w = document.createTreeWalker(document.querySelector(`.win[data-id="${id}"]`), NodeFilter.SHOW_TEXT); let c = 0; while (w.nextNode()) if (w.currentNode.nodeValue.trim() === 'null') c++; return c; }, pid);
+  ok(!found.length && !inEmpty, 'no window shows a stray "null"', JSON.stringify({ found, inEmpty }));
+  await J(() => __JASK.undo()); await wait(150);
+}
+
 ok(errs.length === 0, 'no errors during the whole run', errs.join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); SRV.close?.();

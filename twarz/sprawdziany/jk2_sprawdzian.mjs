@@ -225,9 +225,17 @@ async function mouseDrag(page, a, b, steps = 12, button = 'left') {
     ok(ile >= 2, 'a left drag on empty space picks several cards with a band', String(ile));
     const camB = await J(id => ({ ...__JASK.store.views[id].cam }), wid);
     ok(Math.abs(camB.cx - cam1.cx) < 1e-6 && Math.abs(camB.cy - cam1.cy) < 1e-6, 'the band does not move the view');
-    const rama = await J(() => { const b = document.querySelector('.wall2 .wc.picked .wc-box'); const s = b && getComputedStyle(b); return s ? { outline: s.outlineStyle, ring: /0px 0px 0px 1px/.test(s.boxShadow), border: s.borderTopColor } : null; });
+    // nowa (8 XII 2026): zaznaczenie widać kolorem zaznaczenia (jak wybrany projekt w każdym oknie), bez pomarańczowej
+    // ramki i bez uchwytów; same uniesienie było za słabe (ślepa ręka 8 XII nie widziała, co zaznaczone)
+    const rama = await J(() => {
+      const kol = v => { const i = document.createElement('i'); i.style.color = `var(${v})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const all = [...document.querySelectorAll('.wall2 .wc.picked .wc-box')].map(b => getComputedStyle(b));
+      const s = all[0];
+      return s ? { outline: s.outlineStyle, kolor: s.outlineColor, wszystkie: all.every(x => x.outlineStyle === 'solid'), ring: /0px 0px 0px 1px/.test(s.boxShadow), border: s.borderTopColor, sel: kol('--sel'), hand: kol('--hand') } : null;
+    });
     const zwykla = await J(() => { const b = document.querySelector('.wall2 .wc:not(.picked) .wc-box'); return b ? getComputedStyle(b).borderTopColor : null; });
-    ok(!!rama && rama.outline === 'none' && !rama.ring && rama.border === zwykla, 'a picked card has no frame around it', JSON.stringify({ rama, zwykla }));
+    ok(!!rama && rama.outline === 'solid' && rama.wszystkie && rama.kolor === rama.sel && rama.kolor !== rama.hand && !rama.ring && rama.border === zwykla,
+      'every picked card is marked in the selection colour, with no orange frame', JSON.stringify({ rama, zwykla }));
     await page.keyboard.press('Escape'); await wait(150);
     await page.mouse.click(empty.x, empty.y); await wait(200);
   }
