@@ -1602,3 +1602,112 @@ test('11. osiem cech żywej telemetrii na repo/1 i galaz/1 oraz szer/wys w miejs
   assert.equal(s.rzecz(m1.rzecz).cechy.szer, 360);
   assert.ok(s.rzecz(gr1.rzecz) && !s.rzecz(gr1.rzecz).odlozone);
 });
+
+test('52. pola starej jeden do jednego (8 XII): godziny, dni, autorzy, README, dokumenty, drzewo, notatka stanu z fazą i krokami, rekord dnia; zły kształt to brak cechy, a pole, które zniknęło z pliku, znika z rzeczy', async () => {
+  const { s } = await swiat();
+  const godziny = Array.from({ length: 24 }, (_, i) => i % 5);
+  const zrob = (dodatkowe) => ({
+    estate: { generated: '2026-12-08T04:30:00Z', coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } },
+    families: [],
+    repos: [{
+      name: 'JV-Web', short: 'JV Web', private: false, empty: false, default: 'main', head_sha: 'abcdef1234567', commits: 2024,
+      branches: [{ n: 'main', sha: 'abcdef123456', ts: 1795000000, a: 0, b: 0, s: 'baza' }],
+      ...dodatkowe,
+    }],
+  });
+  const pelne = {
+    hours: godziny, weekdays: [42, 67, 34, 8, 123, 80, 24],
+    authors: [['Jozzpoly', 266], ['github-actions[bot]', 65], ['zly', -1], 'nie-para'], coauthors: [['Claude Opus 5.5', 42]],
+    readme: { path: 'README.md', title: 'JV Web', lead: 'Pierwsze zdanie. '.repeat(60), upstream_box3d: false },
+    docs: [{ p: 'AGENTS.md', t: 'AGENTS.md: start here', ts: 1794702329 }, { p: '', t: 'bez ścieżki' }, { p: 'README.md', ts: -5 }],
+    tree: { files: 111, md: 20, dated_md: 13, code_kb: 1406, md_kb: 197, workflows: 1, root_index_html: false, big_files: [['a.glb', 12.345]], junk: ['Thumbs.db'], has_license: false, obce: 'x' },
+    state: { title: 'AI Project Memory', date: '2026-09-13', status: 'osobny projekt R&D', status_line: 8, phase: null, next: [{ t: 'Do not implement adaptive LOD.', line: 182 }, { t: '' }] },
+    stated: [{ title: 'STARE.md', status: 'nie to' }],
+    max_day: ['2026-10-16', 82], first_ts: 1792119186, last_ts: 1796652315, heat: 5, score: 4,
+    mix: { aktywne: 1, swieze: 0, stare: 17, wchloniete: 16, domyslna: 1, obce: 3 },
+    stems: [{ pre: 'experiment', stem: 'gpt temporary', n: 5 }, { stem: '', n: 2 }],
+    alias_groups: [['JV-Web', 'jv-web-old'], ['samotny']], feniks: true,
+    lessons_in: ['lekcja z Medium'], lessons_out: [], issues: [{ n: 3, t: 'Kamera skacze' }, { n: 0, t: 'zły numer' }],
+  };
+  const g = github({ repos: [repoGH(77, 'JV-Web', { default_branch: 'main' })], galezie: { 'JV-Web': [galGH('main', 'abcdef123456')] } });
+  const baseFetch = g.fetchFn;
+  let plik = zrob(pelne);
+  g.fetchFn = async (url, op) => (String(url).includes('library.json') ? odp(plik) : baseFetch(url, op));
+  assert.equal((await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' })).ok, true);
+  const c = repo(s, 77).cechy;
+  assert.deepEqual(c.godziny, godziny);
+  assert.deepEqual(c.dni_tygodnia, [42, 67, 34, 8, 123, 80, 24]);
+  assert.deepEqual(c.autorzy, [['Jozzpoly', 266], ['github-actions[bot]', 65]], 'złe pary odpadają');
+  assert.deepEqual(c.wspolautorzy, [['Claude Opus 5.5', 42]]);
+  assert.equal(c.readme.sciezka, 'README.md');
+  assert.equal(c.readme.tytul, 'JV Web');
+  assert.equal(c.readme.wstep.length, 600, 'wstęp ma granicę');
+  assert.deepEqual(c.dokumenty_wejscia, [{ sciezka: 'AGENTS.md', tytul: 'AGENTS.md: start here', kiedy: new Date(1794702329000).toISOString() }, { sciezka: 'README.md' }]);
+  assert.deepEqual(c.drzewo, { pliki: 111, md: 20, md_datowane: 13, kod_kb: 1406, md_kb: 197, przeplywy: 1, index_html: false, licencja: false, duze_pliki: [['a.glb', 12.3]], smieci: ['Thumbs.db'] });
+  assert.deepEqual(c.notatka_stanu, { tytul: 'AI Project Memory', data: '2026-09-13', status: 'osobny projekt R&D', nastepne: ['Do not implement adaptive LOD.'] }, 'notatka z `state`, nie ze starego `stated`');
+  assert.deepEqual(c.rekord_dnia, { dzien: '2026-10-16', commity: 82 });
+  assert.equal(c.pierwszy_commit, new Date(1792119186000).toISOString());
+  assert.equal(c.ostatni_commit, new Date(1796652315000).toISOString());
+  assert.equal(c.cieplo, 5);
+  assert.equal(c.ocena, 4);
+  assert.deepEqual(c.galezie_przekroj, { aktywne: 1, swieze: 0, stare: 17, wchloniete: 16, domyslna: 1 });
+  assert.deepEqual(c.rdzenie_galezi, [{ przedrostek: 'experiment', rdzen: 'gpt temporary', ile: 5 }]);
+  assert.deepEqual(c.aliasy, [['JV-Web', 'jv-web-old']], 'grupa z jednym imieniem to nie alias');
+  assert.equal(c.feniks, true);
+  assert.deepEqual(c.lekcje_przyjete, ['lekcja z Medium']);
+  assert.equal(c.lekcje_oddane, undefined, 'pusta lista to brak cechy');
+  assert.deepEqual(c.zgloszenia, [{ n: 3, tytul: 'Kamera skacze' }]);
+
+  // zły kształt to brak cechy, nie zero; a pole, które zniknęło z pliku, znika z rzeczy
+  plik = zrob({ hours: [1, 2, 3], weekdays: Array(7).fill(-1), tree: 'nie-obiekt', state: null, max_day: ['wczoraj', 3], heat: 'gorąco', readme: { path: 'README.md' } });
+  plik.estate.generated = '2026-12-08T07:30:00Z';
+  assert.equal((await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' })).ok, true);
+  const c2 = repo(s, 77).cechy;
+  for (const k of ['godziny', 'dni_tygodnia', 'drzewo', 'notatka_stanu', 'rekord_dnia', 'cieplo', 'readme', 'autorzy', 'feniks', 'zgloszenia']) assert.equal(c2[k], undefined, k);
+  assert.equal(c2.commity, 2024, 'pola sprzed 8 XII zostają, jak były');
+});
+
+test('53. wiedza całości starej (8 XII): wpis na rzecz wiedza/1 z treścią dokładnie jak w starej; zniknięty wpis z pełnego pliku zostaje odłożony, a działu, którego plik nie ma, nikt nie rusza', async () => {
+  const { s } = await swiat();
+  const prawo = { id: 'spokojne-wejscie', title: 'Spokojne wejście, dokładna głębia', text: 'Panorama otwiera się spokojnie.', origin: 'Twoje zachowanie', sources: [['Owner Walk 01', 'https://example.org/a']] };
+  const zrob = (wiedza, gen = '2026-12-08T04:30:00Z') => ({
+    estate: { generated: gen, coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } },
+    families: [],
+    repos: [{ name: 'JV-Web', private: false, empty: false, default: 'main', branches: [{ n: 'main', sha: 'abcdef123456', ts: 1795000000, a: 0, b: 0 }] }],
+    ...wiedza,
+  });
+  const g = github({ repos: [repoGH(77, 'JV-Web', { default_branch: 'main' })], galezie: { 'JV-Web': [galGH('main', 'abcdef123456')] } });
+  const baseFetch = g.fetchFn;
+  let plik = zrob({
+    prolog: [{ when: '23.05.2025', what: 'Simply Game, czyli „Vibe koding”.', kind: 'measured' }],
+    laws: [prawo, { id: 'druga', title: 'Druga', text: 'Tekst.' }, 42],
+    open: ['Feniks jako całość nie ma jednego repo.', 'Druga otwarta sprawa.'],
+    ledger: [{ t: '2026-10-08T20:47:35Z', who: 'GPT ↔ Codex', what: 'Tarcie', url: null }],
+  });
+  g.fetchFn = async (url, op) => (String(url).includes('library.json') ? odp(plik) : baseFetch(url, op));
+  const w1 = await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' });
+  assert.equal(w1.ok, true);
+  const wiedza = () => s.wszystkie({ rodzaj: 'wiedza/1', odlozone: 'razem' });
+  const zywe = () => wiedza().filter((x) => !x.odlozone);
+  assert.equal(zywe().length, 6, 'cztery działy, sześć poprawnych wpisów (liczba 42 odpada)');
+  const p1 = zywe().find((x) => x.cechy.dzial === 'prawo' && x.cechy.znak === 'spokojne-wejscie');
+  assert.deepEqual(p1.cechy.tresc, prawo, 'treść dokładnie jak w starej');
+  assert.equal(p1.cechy.tytul, 'Spokojne wejście, dokładna głębia');
+  assert.equal(p1.cechy.kolejnosc, 1);
+  const o2 = zywe().find((x) => x.cechy.dzial === 'otwarte' && x.cechy.kolejnosc === 2);
+  assert.equal(o2.cechy.tresc, 'Druga otwarta sprawa.', 'wpis będący samym tekstem zostaje tekstem');
+  assert.equal(zywe().find((x) => x.cechy.dzial === 'prolog').cechy.znak, '23.05.2025');
+  assert.ok((w1.luki || []).some((l) => /laws\[2\]/.test(l.blad)), 'zły wpis zostawia lukę z adresem');
+
+  // drugi, pełny plik: jedno prawo zniknęło, działu open nie ma wcale
+  plik = zrob({
+    prolog: [{ when: '23.05.2025', what: 'Simply Game, czyli „Vibe koding”.', kind: 'measured' }],
+    laws: [prawo],
+    ledger: [{ t: '2026-10-08T20:47:35Z', who: 'GPT ↔ Codex', what: 'Tarcie', url: null }],
+  }, '2026-12-08T07:30:00Z');
+  assert.equal((await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' })).ok, true);
+  const druga = wiedza().find((x) => x.cechy.znak === 'druga');
+  assert.equal(druga.odlozone, true, 'wpis, którego nie ma w pełnym pliku, jest odłożony (odwracalnie)');
+  assert.equal(zywe().filter((x) => x.cechy.dzial === 'otwarte').length, 2, 'dział, którego plik nie ma, zostaje nietknięty');
+  assert.equal(p1.wersja, wiedza().find((x) => x.id === p1.id).wersja, 'wpis bez zmiany nie dostaje nowej wersji');
+});

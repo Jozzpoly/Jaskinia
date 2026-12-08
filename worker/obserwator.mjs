@@ -56,11 +56,16 @@ const WZOR_WLASCICIELA = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 // Cechy, które zna API (i tylko je wolno z API nadpisywać), oraz te, które przynosi wyłącznie plik.
 const REPO_API = ['pelna_nazwa', 'github_id', 'nazwa', 'adres', 'opis', 'strona', 'jezyk', 'archiwum', 'ostatni_push', 'utworzone', 'galezie', 'domyslna_nazwa'];
-const REPO_PLIKOWE = ['ladna_nazwa', 'tozsamosc', 'rodzina', 'zycie', 'commity', 'stos', 'karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia'];
+// Od 8 XII także pola przeniesione ze starej jeden do jednego (REPO_ZE_STAREJ): rytm godzin i dni, autorzy, README, dokumenty
+// wejścia, drzewo, rekord dnia, pierwszy i ostatni commit, ciepło, ocena, przekrój gałęzi, ich rdzenie, aliasy, feniks,
+// lekcje, otwarte zgłoszenia. Gdy plik zna repozytorium, brak takiego pola znaczy, że cechy nie ma.
+const REPO_ZE_STAREJ = ['godziny', 'dni_tygodnia', 'autorzy', 'wspolautorzy', 'readme', 'dokumenty_wejscia', 'drzewo', 'rekord_dnia', 'pierwszy_commit', 'ostatni_commit', 'cieplo', 'ocena', 'galezie_przekroj', 'rdzenie_galezi', 'aliasy', 'feniks', 'lekcje_przyjete', 'lekcje_oddane', 'zgloszenia'];
+const REPO_PLIKOWE = ['ladna_nazwa', 'tozsamosc', 'rodzina', 'zycie', 'commity', 'stos', 'karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia', ...REPO_ZE_STAREJ];
 const REPO_Z_PLIKU = ['pelna_nazwa', 'nazwa', 'adres', 'opis', 'strona', 'ostatni_push', 'utworzone', 'domyslna_nazwa', ...REPO_PLIKOWE, 'zrodlo_faktow'];
 // kiedy, temat, przed, za i pr przynosi plik, ale znikają z gałęzi, gdy jej commit się zmienił (dotyczyłyby starego commita)
 const GALAZ_CECHY = ['repo', 'nazwa', 'commit', 'kiedy', 'temat', 'domyslna', 'przed', 'za', 'pr'];
 const RODZINA_CECHY = ['znak', 'nazwa', 'pytanie'];
+const WIEDZA_CECHY = ['dzial', 'znak', 'kolejnosc', 'tytul', 'tresc'];
 const MAX_PLIKU = 8 * 1024 * 1024; // plik ma ok. 400 KB; dużo większy to nie ten plik
 const WZOR_REPO = /^[A-Za-z0-9._-]{1,100}$/;
 const WZOR_ZNAKU = /^[A-Za-z0-9_-]{1,40}$/;
@@ -74,6 +79,51 @@ const pelnaNazwa = (owner, nazwa) => `${owner}/${nazwa}`.toLowerCase();
 const tekstLubNull = (w, max = 2000) => (typeof w === 'string' && w.trim() ? w.trim().slice(0, max) : null);
 const czasLubNull = (w) => (typeof w === 'string' && w.length <= 40 && /^\d{4}-\d{2}-\d{2}(T[0-9:.+Zz-]*)?$/.test(w) && !Number.isNaN(Date.parse(w)) ? w : null);
 const iso0 = (ms) => new Date(ms).toISOString();
+// Pola starej Jaskini przeniesione jeden do jednego (8 XII 2026, Opus Code; plan przeniesienia starej, § 5.3): te same
+// wartości, które liczy jej tools/collect_git.py z pełnych klonów i publikuje w dane/library.json. Każde czyścimy do kształtu
+// i granicy rozmiaru; zły kształt to brak cechy, nigdy zero.
+const liczbyN = (a, n) => (Array.isArray(a) && a.length === n && a.every((v) => Number.isSafeInteger(v) && v >= 0 && v < 1e9) ? a.slice() : null);
+const paryLiczone = (a, ile) => (Array.isArray(a)
+  ? a.filter((x) => Array.isArray(x) && tekstLubNull(x[0], 80) && Number.isSafeInteger(x[1]) && x[1] > 0).slice(0, ile).map((x) => [tekstLubNull(x[0], 80), x[1]])
+  : []);
+const czasZSekund = (ts) => (Number.isSafeInteger(ts) && ts > 0 && ts < 8.6e9 ? iso0(ts * 1000) : null);
+const liczbaLubNull = (v, max = 1e9) => (Number.isSafeInteger(v) && v >= 0 && v <= max ? v : null);
+const listaTekstow = (a, ile, max) => (Array.isArray(a) ? a.map((x) => tekstLubNull(x, max)).filter(Boolean).slice(0, ile) : []);
+function drzewoZPliku(tr) {
+  if (!tr || typeof tr !== 'object' || Array.isArray(tr)) return null;
+  const o = {};
+  for (const [z, na] of [['files', 'pliki'], ['md', 'md'], ['dated_md', 'md_datowane'], ['code_kb', 'kod_kb'], ['md_kb', 'md_kb'], ['workflows', 'przeplywy']]) {
+    const v = liczbaLubNull(tr[z]);
+    if (v !== null) o[na] = v;
+  }
+  for (const [z, na] of [['root_index_html', 'index_html'], ['docs_index_html', 'docs_index_html'], ['has_license', 'licencja']]) if (typeof tr[z] === 'boolean') o[na] = tr[z];
+  const duze = Array.isArray(tr.big_files) ? tr.big_files.filter((x) => Array.isArray(x) && tekstLubNull(x[0], 200) && Number.isFinite(x[1]) && x[1] >= 0).slice(0, 5).map((x) => [tekstLubNull(x[0], 200), Math.round(x[1] * 10) / 10]) : [];
+  if (duze.length) o.duze_pliki = duze;
+  const smieci = listaTekstow(tr.junk, 5, 200);
+  if (smieci.length) o.smieci = smieci;
+  return Object.keys(o).length ? o : null;
+}
+// Notatka stanu: dziś stara pisze ją w `state` (to, co repo samo mówi o swoim stanie: tytuł, data, status, faza, następne
+// kroki); do 8 XII czytaliśmy tylko `stated`, które w jej pliku jest od tygodni puste, więc notatek nie było nigdzie.
+function notatkaZPliku(x) {
+  const s = x.state && typeof x.state === 'object' && !Array.isArray(x.state) ? x.state : null;
+  if (s && (tekstLubNull(s.title, 100) || tekstLubNull(s.status, 240))) {
+    const nastepne = Array.isArray(s.next) ? s.next.map((n) => tekstLubNull(n && typeof n === 'object' ? n.t : n, 200)).filter(Boolean).slice(0, 5) : [];
+    return {
+      ...(tekstLubNull(s.title, 100) ? { tytul: tekstLubNull(s.title, 100) } : {}),
+      ...(tekstLubNull(s.date, 30) ? { data: tekstLubNull(s.date, 30) } : {}),
+      ...(tekstLubNull(s.status, 240) ? { status: tekstLubNull(s.status, 240) } : {}),
+      ...(tekstLubNull(s.phase, 120) ? { faza: tekstLubNull(s.phase, 120) } : {}),
+      ...(nastepne.length ? { nastepne } : {}),
+    };
+  }
+  const st0 = Array.isArray(x.stated) && x.stated[0] && typeof x.stated[0] === 'object' ? x.stated[0] : null;
+  return st0 && (tekstLubNull(st0.title || st0.file, 100) || tekstLubNull(st0.status || st0.summary, 240)) ? {
+    ...(tekstLubNull(st0.title || st0.file, 100) ? { tytul: tekstLubNull(st0.title || st0.file, 100) } : {}),
+    ...(tekstLubNull(st0.date, 30) ? { data: tekstLubNull(st0.date, 30) } : {}),
+    ...(tekstLubNull(st0.status || st0.summary, 240) ? { status: tekstLubNull(st0.status || st0.summary, 240) } : {}),
+  } : null;
+}
 
 function stronaRepo(r, owner) {
   const h = typeof r.homepage === 'string' ? r.homepage.trim() : '';
@@ -121,11 +171,41 @@ async function pobierzGalezie(fetchFn, naglowki, owner, nazwa) {
 // i błąd sieci dają stan 'brak' i lukę, nigdy wyjątek. Repozytoria, które nie są wprost publiczne (private różne od false),
 // pomijamy. Pojedynczy zepsuty wpis to luka i pominięcie wpisu, reszta pliku zostaje; pusta lista repozytoriów to 'brak'
 // (nieznane to nie zero). Wynik: { stan: 'ok'|'brak', zebrane (ISO z estate.generated), repos, rodziny, luki }.
+// WIEDZA CAŁOŚCI starej Jaskini (8 XII 2026, Opus Code; plan przeniesienia starej, § 5.3): działy prolog, laws, dna,
+// lessons, methods, cases, ledger i open jej pliku. Każdy wpis staje się rzeczą wiedza/1 z TREŚCIĄ DOKŁADNIE TAKĄ JAK
+// W STAREJ (te same pola), żeby jej twarz czytała ją bez przepisywania; dział, znak i kolejność są do szukania i układu.
+// Oddaje { dzialy: [nazwy działów obecnych w pliku], wpisy: [...] } albo null, gdy pliku działów nie ma wcale.
+export const DZIALY_WIEDZY = [['prolog', 'prolog'], ['laws', 'prawo'], ['dna', 'dna'], ['lessons', 'lekcja'], ['methods', 'metoda'], ['cases', 'przypadek'], ['ledger', 'kronika'], ['open', 'otwarte']];
+const WPIS_WIEDZY_NAJWIEKSZY = 6000;
+function wiedzaZPliku(d, luki) {
+  const dzialy = [];
+  const wpisy = [];
+  for (const [pole, dzial] of DZIALY_WIEDZY) {
+    if (!Array.isArray(d[pole])) continue;
+    dzialy.push(dzial);
+    const uzyte = new Set();
+    d[pole].slice(0, 200).forEach((x, i) => {
+      const tekst = typeof x === 'string' ? tekstLubNull(x, 4000) : null;
+      if (!tekst && (!x || typeof x !== 'object' || Array.isArray(x))) { luki.push({ gdzie: 'plik', blad: `wiedza: wpis ${pole}[${i}] nie jest ani tekstem, ani obiektem: pominięty` }); return; }
+      const rozmiar = JSON.stringify(x).length;
+      if (rozmiar > WPIS_WIEDZY_NAJWIEKSZY) { luki.push({ gdzie: 'plik', blad: `wiedza: wpis ${pole}[${i}] ma ${rozmiar} znaków, więcej niż ${WPIS_WIEDZY_NAJWIEKSZY}: pominięty` }); return; }
+      const o = tekst ? null : x;
+      // Znak: id ze starej; bez id to, co wpis sam o sobie mówi najtrwalej (tytuł, data), a dla samego tekstu jego numer.
+      let znak = (o && (tekstLubNull(o.id, 80) || tekstLubNull(o.title, 80) || tekstLubNull(o.when, 80) || tekstLubNull(o.t, 80))) || String(i + 1);
+      if (uzyte.has(znak)) znak = `${znak} (${i + 1})`;
+      uzyte.add(znak);
+      const tytul = (o && (tekstLubNull(o.title, 200) || tekstLubNull(o.what, 200))) || tekstLubNull(tekst, 200) || znak;
+      wpisy.push({ dzial, znak, kolejnosc: i + 1, tytul, tresc: tekst ?? x });
+    });
+  }
+  return dzialy.length ? { dzialy, wpisy } : null;
+}
+
 export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() } = {}) {
   void teraz;
-  const wynik = { stan: 'brak', zebrane: null, pelny: false, repos: [], rodziny: [], luki: [] };
+  const wynik = { stan: 'brak', zebrane: null, pelny: false, repos: [], rodziny: [], wiedza: null, luki: [] };
   let pominiete = 0; // wpisy repozytoriów pominięte z luką: plik z takimi nie jest pełny
-  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; return wynik; };
+  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; wynik.wiedza = null; return wynik; };
   try {
     if (!adresOk(adres)) return brak('adres pliku faktów nie jest poprawnym adresem http ani https');
     let odp;
@@ -150,6 +230,7 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
       const pytanie = tekstLubNull(f.question, 1000);
       wynik.rodziny.push({ znak: f.id, nazwa, ...(pytanie ? { pytanie } : {}) });
     }
+    wynik.wiedza = wiedzaZPliku(d, wynik.luki);
     const widziane = new Set();
     for (const x of d.repos) {
       if (!x || typeof x !== 'object' || typeof x.name !== 'string' || !WZOR_REPO.test(x.name)) { pominiete++; wynik.luki.push({ gdzie: 'plik', blad: 'repozytorium bez poprawnej nazwy: pominięte' }); continue; }
@@ -214,12 +295,7 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
           // dwa miejsca po przecinku jak z GraphQL: trzecie robiło wersję przy prawie każdym wypchnięciu (uwaga Fable, 7 XII)
           .map(([l, u]) => [l.trim().slice(0, 40), Math.min(100, Math.round(u * 100) / 100)])
         : [];
-      const st0 = Array.isArray(x.stated) && x.stated[0] && typeof x.stated[0] === 'object' ? x.stated[0] : null;
-      const notatkaStanu = st0 && (tekstLubNull(st0.title || st0.file, 100) || tekstLubNull(st0.status || st0.summary, 240)) ? {
-        ...(tekstLubNull(st0.title || st0.file, 100) ? { tytul: tekstLubNull(st0.title || st0.file, 100) } : {}),
-        ...(tekstLubNull(st0.date, 30) ? { data: tekstLubNull(st0.date, 30) } : {}),
-        ...(tekstLubNull(st0.status || st0.summary, 240) ? { status: tekstLubNull(st0.status || st0.summary, 240) } : {}),
-      } : null;
+      const notatkaStanu = notatkaZPliku(x);
       const ustalenia = Array.isArray(x.findings)
         ? x.findings
           .filter((f) => f && typeof f === 'object' && tekstLubNull(f.title, 160))
@@ -243,6 +319,30 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
         karta: x.tab === true, wejscie: tekstLubNull(x.wejscie && x.wejscie.dlaczego, 600),
         // puste repozytorium nie ma gałęzi: zero gałęzi u niepustego to błąd źródła, a nie fakt
         puste: x.empty === true,
+        godziny: liczbyN(x.hours, 24), dni_tygodnia: liczbyN(x.weekdays, 7),
+        autorzy: paryLiczone(x.authors, 8), wspolautorzy: paryLiczone(x.coauthors, 8),
+        readme: x.readme && typeof x.readme === 'object' && (tekstLubNull(x.readme.title, 200) || tekstLubNull(x.readme.lead, 600)) ? {
+          ...(tekstLubNull(x.readme.path, 200) ? { sciezka: tekstLubNull(x.readme.path, 200) } : {}),
+          ...(tekstLubNull(x.readme.title, 200) ? { tytul: tekstLubNull(x.readme.title, 200) } : {}),
+          ...(tekstLubNull(x.readme.lead, 600) ? { wstep: tekstLubNull(x.readme.lead, 600) } : {}),
+        } : null,
+        dokumenty_wejscia: Array.isArray(x.docs) ? x.docs.filter((dk) => dk && typeof dk === 'object' && tekstLubNull(dk.p, 200)).slice(0, 15).map((dk) => ({
+          sciezka: tekstLubNull(dk.p, 200), ...(tekstLubNull(dk.t, 200) ? { tytul: tekstLubNull(dk.t, 200) } : {}), ...(czasZSekund(dk.ts) ? { kiedy: czasZSekund(dk.ts) } : {}),
+        })) : [],
+        drzewo: drzewoZPliku(x.tree),
+        rekord_dnia: Array.isArray(x.max_day) && typeof x.max_day[0] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.max_day[0]) && liczbaLubNull(x.max_day[1]) ? { dzien: x.max_day[0], commity: x.max_day[1] } : null,
+        pierwszy_commit: czasZSekund(x.first_ts), ostatni_commit: czasZSekund(x.last_ts),
+        cieplo: liczbaLubNull(x.heat, 100), ocena: liczbaLubNull(x.score, 100),
+        galezie_przekroj: x.mix && typeof x.mix === 'object' && !Array.isArray(x.mix)
+          ? (() => { const o = {}; for (const kk of ['aktywne', 'swieze', 'stare', 'wchloniete', 'domyslna']) if (liczbaLubNull(x.mix[kk]) !== null) o[kk] = x.mix[kk]; return Object.keys(o).length ? o : null; })()
+          : null,
+        rdzenie_galezi: Array.isArray(x.stems) ? x.stems.filter((s0) => s0 && typeof s0 === 'object' && tekstLubNull(s0.stem, 80) && liczbaLubNull(s0.n)).slice(0, 10).map((s0) => ({
+          ...(tekstLubNull(s0.pre, 40) ? { przedrostek: tekstLubNull(s0.pre, 40) } : {}), rdzen: tekstLubNull(s0.stem, 80), ile: s0.n,
+        })) : [],
+        aliasy: Array.isArray(x.alias_groups) ? x.alias_groups.map((g) => listaTekstow(g, 6, 120)).filter((g) => g.length > 1).slice(0, 5) : [],
+        feniks: x.feniks === true,
+        lekcje_przyjete: listaTekstow(x.lessons_in, 5, 200), lekcje_oddane: listaTekstow(x.lessons_out, 5, 200),
+        zgloszenia: Array.isArray(x.issues) ? x.issues.filter((z0) => z0 && typeof z0 === 'object' && liczbaLubNull(z0.n) && tekstLubNull(z0.t, 160)).slice(0, 5).map((z0) => ({ n: z0.n, tytul: tekstLubNull(z0.t, 160) })) : [],
       });
     }
     if (!wynik.repos.length) return brak('plik nie zawiera żadnego publicznego repozytorium z poprawną nazwą');
@@ -414,6 +514,25 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       }
       return mapa;
     };
+    // --- wiedza całości z pliku (8 XII): jedna rzecz wiedza/1 na wpis; zmienia się tylko to, co zmieniło się w starej.
+    // Wpis, którego nie ma już w dziale obecnym w PEŁNYM pliku, odkładamy (odwracalnie); działu, którego plik nie ma, nie ruszamy.
+    // Wołana w obu drogach (API odpowiada albo odmawia), bo wiedzę całości ma tylko plik.
+    const wiedzaCalosci = async () => {
+      if (!plik || !plik.wiedza) return;
+      const sa = new Map(s.wszystkie({ rodzaj: 'wiedza/1', odlozone: 'razem' }).map((x) => [x.cechy.dzial + '\n' + x.cechy.znak, x]));
+      const sa_teraz = new Set();
+      for (const w of plik.wiedza.wpisy) {
+        const kl = w.dzial + '\n' + w.znak;
+        sa_teraz.add(kl);
+        await utrwal('wiedza', { rodzaj: 'wiedza/1', klucz: `w-${(await odcisk([w.dzial, w.znak])).slice(0, 12)}`, nowe: { dzial: w.dzial, znak: w.znak, kolejnosc: w.kolejnosc, tytul: w.tytul, tresc: w.tresc }, zarzadzane: WIEDZA_CECHY, stara: sa.get(kl), stanNa: plik.zebrane });
+      }
+      if (plik.pelny) {
+        for (const [kl, rz] of sa) {
+          if (sa_teraz.has(kl) || rz.odlozone || !plik.wiedza.dzialy.includes(rz.cechy.dzial)) continue;
+          await odloz('wiedza', rz, `w-${(await odcisk([rz.cechy.dzial, rz.cechy.znak])).slice(0, 12)}`, 'tego wpisu nie ma już w wiedzy całości starej Jaskini');
+        }
+      }
+    };
     // Cechy plikowe repozytorium: wartość z pliku, a gdy jej nie ma, to, co już było (nieznane to nie zero).
     const plikowe = (r, bylo, rodz) => {
       const z = {
@@ -425,8 +544,13 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         notatka_stanu: r && r.notatka_stanu,
         ustalenia: r && r.ustalenia && r.ustalenia.length ? r.ustalenia : undefined,
       };
+      // Pola ze starej: puste listy i fałsz znaczą brak cechy (jak stos i karta), reszta wprost.
+      for (const k of REPO_ZE_STAREJ) {
+        const v = r ? r[k] : undefined;
+        z[k] = v === null || v === false || (Array.isArray(v) && !v.length) ? undefined : v;
+      }
       const wyn = {};
-      const wprostKlucze = new Set(['karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia']);
+      const wprostKlucze = new Set(['karta', 'wejscie', 'head_sha', 'pr_liczby', 'ci', 'aktywnosc', 'jezyki', 'notatka_stanu', 'ustalenia', ...REPO_ZE_STAREJ]);
       for (const k of REPO_PLIKOWE) {
         // karta, wejscie, notatka_stanu, ustalenia, ci: gdy plik zna repozytorium, brak pola znaczy, że cechy nie ma (np. ustalenie zniknęło po naprawie); reszta zostaje, gdy pliku brak
         const wprost = !!r && wprostKlucze.has(k);
@@ -474,6 +598,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       wynik.zrodlo = 'plik';
       wynik.zebrane = plik.zebrane;
       const rodz = await rodziny();
+      await wiedzaCalosci();
       const klucze = [...plikRepos.keys()].sort();
       wynik.repozytoria = klucze.length;
       const partia = new Set(wybierzPartie(klucze));
@@ -646,6 +771,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
 
     // --- 3b. rodziny z pliku (jeśli jest) ---------------------------------------------------------------------------
     const rodz = plikOk ? await rodziny() : new Map();
+    if (plikOk) await wiedzaCalosci();
 
     // --- 4. repozytoria: jedna zapisana wersja na zmianę, razem z liczbą gałęzi, jeśli ją właśnie poznano ---------
     const rzeczRepo = new Map();
