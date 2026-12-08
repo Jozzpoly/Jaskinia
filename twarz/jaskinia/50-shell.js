@@ -480,7 +480,7 @@ function closedEntry(id) {
 function closedName(c) { return c.win.title || t(typeOf(c.win).name); }
 function restoreClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
-  if (!c) return;
+  if (!c) return null;
   // the last window of a layout is emptied, not removed: it takes its content back where it stands
   const inPlace = L.wins[c.id] && L.wins[c.id].type === 'wybor';
   const id = inPlace || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
@@ -496,11 +496,12 @@ function restoreClosed(key) {
       dockBack(L, id);
     }
   });
-  if (!ok) return;
+  if (!ok) return null;
   focusWin(id); if (isFloat(id)) raiseFloat(id);
   const rt = RT.get(id);
   if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
+  return id;
 }
 function forgetClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
@@ -639,6 +640,15 @@ function openWinOfType(type, opts = {}) {
     setTimeout(() => RT.get(ex)?.el.classList.remove('flash'), 700);
     if (opts.lens) lensOn(ex);
     return ex;
+  }
+  // a closed window of this type waits at the edge: that one comes back as it was and its button goes, instead of a new
+  // window beside it (8 Dec: Ctrl+, and closing, three times, left three „Ustawienia” buttons; a blind hand saw the first)
+  const back = opts.fresh || phone ? null : [...(L.closed || [])].reverse().find(c => c.win && c.win.type === type && (!opts.free || !c.win.pin));
+  const rid = back ? restoreClosed(back.key) : null;
+  if (rid) {
+    if (opts.st) commit(t('okno {0}', tname(rid)), () => { Object.assign(L.wins[rid].st, opts.st); });
+    if (opts.lens) lensOn(rid);
+    return rid;
   }
   const id = newWinId(), W = stage.clientWidth, Hh = stage.clientHeight;
   const fw = opts.w || 0.6, fh = opts.h || 0.78;

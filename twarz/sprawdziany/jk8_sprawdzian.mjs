@@ -269,6 +269,23 @@ await wait(900); await J(() => document.fonts.ready); await wait(200);
   ok(await J(() => __JASK.store.saved.length) === sv0 + 1 && listed === sv0 + 1, 'a layout saved in Ustawienia shows in "Zapisane" at once', JSON.stringify({ sv0, listed }));
 }
 
+/* ---------- a window whose closed copy waits at the edge comes back as that copy ----------
+   Ctrl+, and closing, three times, left three „Ustawienia” buttons at the edge (8 Dec); now the closed one comes back
+   and its button goes, so one button stays. */
+{
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Control+,'); await wait(400);
+    const id = await J(() => document.querySelector('.win[data-type="ustawienia"]:not([hidden])')?.dataset.id);
+    seen.push(id);
+    await J(x => __JASK.closeW(x), id); await wait(300);
+  }
+  const left = await J(() => [...document.querySelectorAll('.jk-closed')].filter(b => /Ustawienia/.test(b.getAttribute('aria-label') || '')).length);
+  ok(left === 1 && new Set(seen).size === 1, 'Ustawienia opened again is the closed one: one button at the edge, not three', JSON.stringify({ left, seen }));
+  await page.keyboard.press('Control+,'); await wait(400);
+  ok(await J(() => document.querySelectorAll('.jk-closed').length === 0 || ![...document.querySelectorAll('.jk-closed')].some(b => /Ustawienia/.test(b.getAttribute('aria-label') || ''))), 'and while it is open, its button is gone');
+}
+
 ok(errs.length === 0, 'no errors during the whole run', errs.join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); SRV.close?.();
