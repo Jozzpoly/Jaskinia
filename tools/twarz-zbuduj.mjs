@@ -10,12 +10,14 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
-import { ADRES_PLIKU, SPIS_REPO } from '../twarz/dane-starej.mjs';
+import { ADRES_DOMU } from '../twarz/dane-starej.mjs';
 
 const KORZEN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const T = (...a) => join(KORZEN, 'twarz', ...a);
 const CEL = join(KORZEN, 'public', 'jaskinia');
-const czytaj = (p, kod = 'utf8') => readFileSync(p, kod);
+// Na Windows z core.autocrlf źródła leżą z CRLF: bez tego zamiana znacznika /*APP*/ niżej po cichu nie trafiała i strona
+// wychodziła bez ladowanie.mjs (pusta), a sprawdzian zgodności i tak przechodził (8 XII, pomocnik Fable).
+const czytaj = (p, kod = 'utf8') => { const t = readFileSync(p, kod); return typeof t === 'string' ? t.replace(/\r\n/g, '\n') : t; };
 
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
 const LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
@@ -69,8 +71,9 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   // dane i kod okien zaczynają się ściągać od razu i naraz, nie jeden po drugim (8 XII 14:25 zimne wejście: stara ok. 1,0 s
   // do okien z treścią, nowa ok. 1,6 s); adresy muszą być dokładnie te, o które potem prosi ladowanie.mjs, inaczej
   // przeglądarka ściągnie je dwa razy (sprawdza worker/twarz-zbudowana.test.mjs)
-  const wczesniej = '<link rel="preload" as="fetch" crossorigin href="' + ADRES_PLIKU + '">\n' +
-    '<link rel="preload" as="fetch" crossorigin href="' + SPIS_REPO + '">\n' +
+  // Od 8 XII wieczorem pierwszy jest dokument z domu; plik starej i spis to zapas po 503 albo błędzie (ladowanie.mjs), więc
+  // nie mają preloadu: przy żywym domu każde wejście ściągałoby 428 KB pliku starej na darmo.
+  const wczesniej = '<link rel="preload" as="fetch" crossorigin href="' + ADRES_DOMU + '">\n' +
     '<link rel="modulepreload" href="./dane-starej.mjs">\n' +
     '<link rel="preload" as="script" href="./jaskinia.js?v=' + encodeURIComponent(wersja + ' ' + zbudowana) + '">\n';
   strona = '<!doctype html>\n<html lang="pl" data-build="' + wersja + ' ' + zbudowana + '">\n<head>\n<meta charset="utf-8">\n' +
@@ -82,6 +85,7 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
     'jaskinia.js': skrypt,
     'ladowanie.mjs': czytaj(T('ladowanie.mjs')),
     'dane-starej.mjs': czytaj(T('dane-starej.mjs')),
+    'stan-w-domu.mjs': czytaj(T('stan-w-domu.mjs')),
   };
 }
 

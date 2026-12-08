@@ -2,10 +2,11 @@
 // pobiera je żywe, składa w kształt starej (dane-starej.mjs), wkłada do #lib-data i dopiero wtedy uruchamia kod okien
 // starej (jaskinia.js), który czyta je dokładnie tak jak dawniej. Kosztuje to Miejsce ok. 60 wierszy bazy na wejście
 // (spis samych repo/1, `x-koszt` sprawdzony 8 XII), a nie 2,3 tys. jak cały spis.
-import { ADRES_PLIKU, SPIS_REPO, zlozDane, idyRepo } from './dane-starej.mjs';
+import { ADRES_PLIKU, SPIS_REPO, ADRES_DOMU, zlozDane, idyRepo } from './dane-starej.mjs';
 
-// Plik faktów, spis i kod okien zaczynają się ściągać już z <head> (preload, tools/twarz-zbuduj.mjs), równolegle, zamiast
-// jeden po drugim; ten moduł bierze je stąd pod tymi samymi adresami.
+// Dokument z domu i kod okien zaczynają się ściągać już z <head> (preload, tools/twarz-zbuduj.mjs), równolegle, zamiast
+// jeden po drugim; ten moduł bierze je stąd pod tymi samymi adresami. Plik starej i spis nie mają preloadu: są zapasem,
+// po który strona sięga tylko wtedy, gdy dom nie odpowiedział (inaczej każde wejście ściągałoby 428 KB na darmo).
 // Ostatnie dobre dane zostają w pamięci podręcznej tej przeglądarki (Cache API), żeby bez sieci albo przy awarii strony z
 // plikiem Jaskinia dalej się otwierała, jak stara z danymi w stronie; wiek takich danych pokazuje pasek i „O danych”.
 const SKRYTKA = 'jaskinia-dane-1';
@@ -47,8 +48,28 @@ function powiedz(tekst) {
   el.replaceChildren(p);
 }
 
+// Dokument z domu ma kształt pliku starej i niesie swoje pochodzenie (estate.zrodla.zlozone === 'dom', repo_id, akt).
+const zDomu = (d) => !!(d && typeof d === 'object' && d.estate && d.estate.zrodla && d.estate.zrodla.zlozone === 'dom' && Array.isArray(d.repos));
+
+function uruchom(dane) {
+  document.getElementById('lib-data').textContent = JSON.stringify(dane);
+  const warstwa = document.getElementById('layer');
+  if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę
+  const s = document.createElement('script');
+  s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');
+  document.body.appendChild(s);
+}
+
 async function start() {
   powiedz('Wczytuję dane…');
+  // Najpierw dom (8 XII wieczorem): jedno żądanie i gotowy dokument. Gdy dom nie ma jeszcze danych (503) albo nie odpowiada,
+  // strona bierze dawną drogę (plik starej i spis repo/1), żeby nigdy nie była pusta; pasek mówi wtedy „dane ze starej”.
+  let bladDomu = null;
+  try {
+    const d = await pobierz(ADRES_DOMU, 15000);
+    if (zDomu(d)) { uruchom(d); return; }
+    bladDomu = 'dom oddał dokument bez znaku pochodzenia';
+  } catch (e) { bladDomu = String((e && e.message) || e); }
   const [plik, spis] = await Promise.allSettled([pobierz(ADRES_PLIKU, 20000), pobierz(SPIS_REPO, 20000)]);
   let repo = spis.status === 'fulfilled' && Array.isArray(spis.value && spis.value.rzeczy)
     ? spis.value.rzeczy.filter((r) => r && r.rodzaj === 'repo/1' && r.cechy).map((r) => r.cechy)
@@ -71,12 +92,8 @@ async function start() {
     // numer aktu, który twarz zna: słowo właściciela niesie go w stanie oka (worker/oko.mjs)
     if (Number.isInteger(spis.value && spis.value.akt)) dane.estate.zrodla.akt = spis.value.akt;
   }
-  document.getElementById('lib-data').textContent = JSON.stringify(dane);
-  const warstwa = document.getElementById('layer');
-  if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę
-  const s = document.createElement('script');
-  s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');
-  document.body.appendChild(s);
+  dane.estate.zrodla.blad_domu = bladDomu;
+  uruchom(dane);
 }
 
 start();

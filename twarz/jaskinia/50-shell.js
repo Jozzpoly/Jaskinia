@@ -116,10 +116,13 @@ function builtShort() { return BUILD.built ? dshort(new Date(BUILD.built.replace
    file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself) */
 function renderSnap() {
   const el = bar.querySelector('.jk-snap'), age = snapAgeDays();
-  fill(el, h('small', { text: t('dane') + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
+  // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
+  const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
+  fill(el, h('small', { text: skad + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
-  el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText());
+  el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
+    + (Z && Z.zlozone !== 'dom' && Z.blad_domu ? ' ' + t('Dom nie podał danych ({0}), więc są z pliku starej Jaskini.', Z.blad_domu) : '');
 }
 function srcAge(iso) {
   const ms = Date.parse(iso || '');
@@ -1142,6 +1145,8 @@ function snapInfo(anchor) {
   const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
+    Z.zlozone === 'dom' ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co ma sam, i z ostatniego pliku faktów starej, który u siebie trzyma.'))
+      : Z.blad_domu ? h('p', { class: 'warn', text: t('Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.', Z.blad_domu) }) : null,
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
     // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
     // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
@@ -1180,12 +1185,12 @@ function rebuildAll() {
    The merged state comes on screen the way switching layouts does: windows that still exist keep running, windows the
    other tab closed go, a window whose note text changed is redrawn unless Jozz is typing in it. Undo history of a
    layout the other tab changed is dropped (undoing here would quietly undo that tab's work). */
-function takeForeign(text) {
+function takeForeign(text, anc) { // anc: the state in the house both sides last shared (55-feedback.js, domPrzyjmij)
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(ancestorFor(theirs), store, theirs);
+  const mine = store, m = mergeStores(anc !== undefined ? anc : ancestorFor(theirs), store, theirs);
   synced(text, theirs);
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
@@ -1641,7 +1646,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor(); // is this browser his, through the owner's door? then a note also goes to the Miejsce (55-feedback.js)
+  askDoor().then(ja => { if (ja) domStanStart(); }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, and the state lives in the house (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
