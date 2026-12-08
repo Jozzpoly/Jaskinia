@@ -639,7 +639,7 @@ const EN = {
   'Zieleń': 'Green',
   'Żar': 'Ember',
   'Wybierz, co ma tu być.': 'Choose what goes here.',
-  'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili zrzutu.': 'Every repo is a parcel in its family. Colour: how alive the project was at snapshot time.',
+  'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych.': 'Every repo is a parcel in its family. Colour: how alive the project was at the moment of the data.',
   'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.': 'Your wall: project cards, frames and notes. You arrange them by hand; zooming in shows more.',
   'Wszystkie repo w wierszach: szukaj, filtruj, sortuj, rozwijaj szczegóły i gałęzie.': 'All repos in rows: search, filter, sort, unfold details and branches.',
   'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.': 'A short list by family, with search. A click selects the project.',
