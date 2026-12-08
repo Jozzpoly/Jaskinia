@@ -118,7 +118,8 @@ function renderAgents(box, c) {
         h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),
     // the route of a tool into this Jaskinia, seen from the agent's side (13 Nov: "the route does not exist")
     sec(t('Narzędzia od agentów'),
-      h('p', { text: t('Narzędzie, które agent położy w Miejscu jako rzecz rodzaju gosc/1, pojawia się tu samo: w każdym pustym oknie („Co ma tu być?”) i w wyborze Przyrządu, a Jozz uruchamia je jednym klikiem. Jak je położyć: /co-tu-jest, punkt 5d; jak rozmawia z oknem: /umowa-okna. Ta Jaskinia daje mu czytanie Miejsca (spis, rzecz, kształty, ja, ustawienia) i swój wygląd, nie pisze w jego imieniu, a czytanie wszystkich narzędzi ma budżet {0} wierszy bazy na otwarcie strony.', GOSC_BUDZET.toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL')) }),
+      // full addresses: an agent reading this page as text should not have to guess the host (blind hand, 8 Dec)
+      h('p', { text: t('Narzędzie, które agent położy w Miejscu jako rzecz rodzaju gosc/1, pojawia się tu samo: w każdym pustym oknie („Co ma tu być?”), na końcu menu każdego okna i w wyborze Przyrządu, a Jozz uruchamia je jednym klikiem. Jak je położyć: {1}, punkt 5d (zapis w Miejscu wymaga klucza agenta); jak rozmawia z oknem: {2}. Ta Jaskinia daje mu czytanie Miejsca (spis, rzecz, kształty, ja, ustawienia) i swój wygląd, nie pisze w jego imieniu, a czytanie wszystkich narzędzi ma budżet {0} wierszy bazy na otwarcie strony.', GOSC_BUDZET.toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL'), miejsceAddr('/co-tu-jest'), miejsceAddr('/umowa-okna')) }),
       guestsForAgents()));
   const mats = sec(t('Materiały'), h('p', { class: 'muted', text: t('Czytam bibliotekę…') }));
   wrap.append(mats);

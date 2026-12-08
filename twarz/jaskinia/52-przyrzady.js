@@ -180,7 +180,8 @@ function liveBar(c, e, extUrl) {
     const on = !!e.hello;
     bar.classList.toggle('on', on);
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
-    who.title = e.url;
+    const gNow = e.gosc ? guestNow(e.gosc.id) : null;
+    who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const g = e.newer;
@@ -248,7 +249,7 @@ function livePicker(c) {
       h('div', { class: 'jk-chips' }, h('button', { class: 'jk-chip', type: 'button', title: t('Mały lab z fizyką piłek, który zna kontrakt przyrządu: mówi, co się w nim dzieje, wysyła liczby i zdarzenia, i przyjmuje Twoje uwagi. Działa bez sieci.'), onclick: () => go(DEMO_URL, t('Piłki'), null) }, icon('t_sygnaly', 14), t('Piłki: pokaz kontraktu')))),
     recent.length ? h('section', null, h('h4', { text: t('Ostatnio') }),
       h('div', { class: 'jk-chips' }, recent.map(x => h('button', { class: 'jk-chip', type: 'button', title: x.url, onclick: () => go(x.url, x.title, x.project, x.gosc) }, icon('t_przyrzad', 14), x.title || hostOf(x.url))))) : null,
-    guestSection(c, false),
+    guestSection(c, 'all'),
     h('section', null, h('h4', { text: t('Strony projektów') }),
       h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: r.pages, onclick: () => go(r.pages, r.short, r.name) }, sigil(r, 18), r.short)))),
     h('section', null, h('h4', { text: t('Inny adres') }),
@@ -310,6 +311,8 @@ function guestOf(r) {
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
 function hasMiejsce() { return /^https?:$/.test(location.protocol) && !!(D.estate && D.estate.zrodla); }
+/* an address of this page's Miejsce in full, for text agents read; a copy without a Miejsce keeps the bare path */
+function miejsceAddr(path) { return hasMiejsce() ? new URL(path, location.href).href : path; }
 /* the list of guests from the Miejsce; null where there is no Miejsce to ask (a page saved as a file) or it did not answer */
 function readGuests(force) {
   if (!hasMiejsce()) { guests.tried = true; return Promise.resolve(null); }
@@ -367,15 +370,16 @@ function openGuest(c, g) {
   });
 }
 /* the guests as a section: tiles in "Co ma tu być?", chips in the Przyrząd picker; hidden while there is nothing to show */
-function guestSection(c, tiles) { // tiles: the first eight and a pointer to the rest; chips: all
-  const grid = h('div', { class: tiles ? 'ch-grid' : 'jk-chips' });
-  const sec = h('section', { class: tiles ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
+function guestSection(c, mode) { // 'first': the first eight and a way to the rest ("Co ma tu być?"); 'all': every guest (Przyrząd)
+  const first = mode === 'first';
+  const grid = h('div', { class: 'ch-grid' });
+  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    fill(grid, (tiles ? list.slice(0, GOSC_NA_LISCIE) : list).map(g => tiles
-      ? h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))
-      : h('button', { class: 'jk-chip', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 14), g.tytul)),
-      tiles && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
+    // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
+    fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
+      h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
+      first && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -592,7 +596,7 @@ function fmtNum(v) {
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
   przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: st => [st.url || ''],
-    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem. Jaskinia go sama nie restartuje.', render: renderLive, ctx: liveHeadCtx },
+    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: liveHeadCtx },
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
 });
