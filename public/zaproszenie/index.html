@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Jaskinia: wejście</title>
+<style>
+  :root { --tlo: #f4f1ea; --tekst: #24211c; --przygaszony: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --tlo: #17150f; --tekst: #ece6da; --przygaszony: #a69d8f; --akcent: #e0a35e; --linia: #3a352c; color-scheme: dark; }
+  }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 18px/1.55 system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 3rem 1.2rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 1rem; color: var(--akcent); }
+  button { font: inherit; font-size: 1.1rem; padding: .7rem 1.4rem; border: 1px solid var(--akcent); border-radius: 8px; background: transparent; color: var(--akcent); cursor: pointer; }
+  button[disabled] { opacity: .5; cursor: default; }
+  .male { color: var(--przygaszony); font-size: .95rem; }
+  .blad { color: #b3261e; overflow-wrap: anywhere; }
+  a { color: var(--akcent); }
+  [hidden] { display: none !important; }
+</style>
+<script defer src="/drzwi.js"></script>
+<script type="module" src="/zaproszenie/zaproszenie.mjs"></script>
+</head>
+<body>
+<main>
+  <h1>Wejście do Twojej Jaskini</h1>
+  <section id="dotknij" hidden>
+    <p>Jedno dotknięcie i to urządzenie zostaje Twoim wejściem: palec, twarz albo PIN, tak jak odblokowujesz komputer czy telefon.
+      Bez hasła do zapamiętania.</p>
+    <p><button type="button" id="guzik">Dotknij, żeby wejść</button></p>
+    <p class="male">Klucz zostaje w tym urządzeniu. Ten link działa raz.</p>
+  </section>
+  <section id="gotowe" hidden>
+    <p><strong>Gotowe. Jesteś w domu jako właściciel.</strong></p>
+    <p><a href="/pracownia/">Pracownia</a> · <a href="/start/">Start</a></p>
+    <p class="male">Następnym razem wejdziesz na tym urządzeniu jednym dotknięciem, bez linku.</p>
+  </section>
+  <p id="komunikat" class="blad" hidden></p>
+</main>
+</body>
+</html>

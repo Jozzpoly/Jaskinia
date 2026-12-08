@@ -477,6 +477,15 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         pytanie: { typ: 'tekst', opis: 'pytanie, wokół którego krąży rodzina' },
         stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania pliku, z którego pochodzą' },
       } }),
+    k('wiedza', { dla: 'wiedza/1', tytul: 'tytul', klucz: ['dzial', 'znak'], opis: 'Wpis wiedzy całości starej Jaskini (prolog, prawa, DNA, lekcje, metody, przypadki, kronika, otwarte sprawy): fakt przyniesiony przez obserwatora z jej pliku, nie dzieło. Treść stoi dokładnie tak jak w starej, żeby jej twarz czytała ją bez przepisywania (8 XII 2026, plan przeniesienia starej, § 5.3).',
+      cechy: {
+        dzial: { typ: 'tekst', wymagana: true, opis: 'prolog, prawo, dna, lekcja, metoda, przypadek, kronika albo otwarte (działy prolog, laws, dna, lessons, methods, cases, ledger, open pliku starej)' },
+        znak: { typ: 'tekst', wymagana: true, opis: 'stały znak wpisu w dziale: id ze starej, a gdy go nie ma, jego tytuł, data albo numer' },
+        kolejnosc: { typ: 'liczba', opis: 'miejsce wpisu w dziale, tak jak w pliku starej' },
+        tytul: { typ: 'tekst', wymagana: true, opis: 'tytuł albo pierwsze słowa wpisu' },
+        tresc: { typ: 'dowolne', wymagana: true, opis: 'wpis dokładnie tak, jak stoi w pliku starej (te same pola, albo sam tekst)' },
+        stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania pliku, z którego pochodzą' },
+      } }),
     // Klucz repozytorium to pełna nazwa małymi literami (<właściciel>/<nazwa>), nie numer z GitHuba: dwa źródła faktów
     // (API GitHuba i plik starej Jaskini) znają nazwę, a numer zna tylko API. Cena: zmiana nazwy u źródła to dziś NOWA
     // rzecz, a stara zostaje odłożona (znane ograniczenie, TYMCZASOWE.md). Numer zostaje zwykłą cechą.
@@ -509,8 +518,29 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         ci: { typ: 'dowolne', opis: 'ostatni przebieg CI {stan, dzien, galaz}' },
         aktywnosc: { typ: 'dowolne', opis: 'zwarty rytm aktywności {dni (ostatnie <=60 dni z ruchem), aktywne_dni, merge}' },
         jezyki: { typ: 'dowolne', opis: 'najważniejsze języki repozytorium [[jezyk, udzial]] (do 4 pozycji)' },
-        notatka_stanu: { typ: 'dowolne', opis: 'skrót deklaracji stanu z repozytorium {tytul, data, status}' },
+        notatka_stanu: { typ: 'dowolne', opis: 'notatka stanu z repozytorium {tytul, data, status, faza, nastepne}: to, co repo samo mówi o swoim stanie (pole state pliku starej, dawniej stated)' },
         ustalenia: { typ: 'dowolne', opis: 'wykryte rozjazdy prawdy repozytorium [{regula, waga, tytul, opis}] (do 5 pozycji)' },
+        // Od 8 XII 2026 pola przeniesione ze starej jeden do jednego (plan przeniesienia starej, § 5.3): te same wartości, które
+        // liczy jej tools/collect_git.py z pełnych klonów; obserwator bierze je z jej pliku dane/library.json.
+        godziny: { typ: 'dowolne', opis: 'commity według godziny dnia: 24 liczby, od północy (z pliku starej Jaskini)' },
+        dni_tygodnia: { typ: 'dowolne', opis: 'commity według dnia tygodnia: 7 liczb w kolejności pliku starej (z pliku starej Jaskini)' },
+        autorzy: { typ: 'dowolne', opis: 'autorzy commitów [[imię, ile]] (do 8; z pliku starej Jaskini)' },
+        wspolautorzy: { typ: 'dowolne', opis: 'współautorzy z dopisków Co-Authored-By [[imię, ile]] (do 8; z pliku starej Jaskini)' },
+        readme: { typ: 'dowolne', opis: 'README: {sciezka, tytul, wstep} (wstęp do 600 znaków; z pliku starej Jaskini)' },
+        dokumenty_wejscia: { typ: 'dowolne', opis: 'dokumenty wejścia repo [{sciezka, tytul, kiedy}] (do 15; z pliku starej Jaskini)' },
+        drzewo: { typ: 'dowolne', opis: 'kształt drzewa gałęzi domyślnej {pliki, md, md_datowane, kod_kb, md_kb, przeplywy, index_html, docs_index_html, licencja, duze_pliki, smieci} (z pliku starej Jaskini)' },
+        rekord_dnia: { typ: 'dowolne', opis: 'dzień z największą liczbą commitów {dzien, commity} (z pliku starej Jaskini)' },
+        pierwszy_commit: { typ: 'czas', opis: 'chwila pierwszego commita (z pliku starej Jaskini)' },
+        ostatni_commit: { typ: 'czas', opis: 'chwila ostatniego commita (z pliku starej Jaskini)' },
+        cieplo: { typ: 'liczba', opis: 'ciepło repozytorium według starej Jaskini (jej pole heat)' },
+        ocena: { typ: 'liczba', opis: 'ocena repozytorium według starej Jaskini (jej pole score)' },
+        galezie_przekroj: { typ: 'dowolne', opis: 'gałęzie według stanu {aktywne, swieze, stare, wchloniete, domyslna} (z pliku starej Jaskini)' },
+        rdzenie_galezi: { typ: 'dowolne', opis: 'powtarzające się rdzenie nazw gałęzi [{przedrostek, rdzen, ile}] (do 10; z pliku starej Jaskini)' },
+        aliasy: { typ: 'dowolne', opis: 'grupy nazw tego samego projektu [[nazwa, …]] (z pliku starej Jaskini)' },
+        feniks: { typ: 'tak-nie', opis: 'prawda dla repozytoriów z rodziny Feniks według starej Jaskini' },
+        lekcje_przyjete: { typ: 'lista', z: 'tekst', opis: 'lekcje przejęte z innych projektów (z pliku starej Jaskini)' },
+        lekcje_oddane: { typ: 'lista', z: 'tekst', opis: 'lekcje oddane innym projektom (z pliku starej Jaskini)' },
+        zgloszenia: { typ: 'dowolne', opis: 'otwarte zgłoszenia (issues) [{n, tytul}] (do 5; z pliku starej Jaskini)' },
         zrodlo_faktow: { typ: 'tekst', opis: 'skąd są te fakty: GitHub API, plik faktów starej Jaskini albo oba' },
         stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania u źródła (dla API chwila obejścia, dla pliku jego estate.generated)' },
       } }),
@@ -532,7 +562,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     // Obszar drzwi: leżą tu poświadczenia (passkeye) właściciela. Zamknięty z obu stron - agenci nie mają tu
     // nic do roboty, a identyfikator poświadczenia jest uchwytem, więc nie wychodzi nawet jako nazwa.
     { nazwa: 'obszar-drzwi', rodzaj: 'obszar/1', meta: 'obszar_drzwi', cechy: { nazwa: 'Drzwi', opis: 'Poświadczenia, którymi właściciel wchodzi jednym dotknięciem (passkey). Leży tu sam klucz PUBLICZNY; klucz prywatny nie opuszcza jego telefonu.', ile_wolno: 'nic', uwaga: 'cisza', widzi: 'wlasciciel' } },
-    { nazwa: 'obszar-fakty', rodzaj: 'obszar/1', meta: 'obszar_fakty', cechy: { nazwa: 'Fakty', opis: 'Rzeczy w tym obszarze przynosi obserwator: to fakty z zewnątrz (repozytoria, gałęzie i rodziny projektów: z GitHuba albo z pliku starej Jaskini), nie dzieła właściciela. Obserwator prowadzi tu sam; właściciel je czyta.', ile_wolno: 'prowadzic', uwaga: 'cisza' } },
+    { nazwa: 'obszar-fakty', rodzaj: 'obszar/1', meta: 'obszar_fakty', cechy: { nazwa: 'Fakty', opis: 'Rzeczy w tym obszarze przynosi obserwator: to fakty z zewnątrz (repozytoria, gałęzie i rodziny projektów: z GitHuba albo z pliku starej Jaskini; wiedza całości starej Jaskini z jej pliku), nie dzieła właściciela. Obserwator prowadzi tu sam; właściciel je czyta.', ile_wolno: 'prowadzic', uwaga: 'cisza' } },
     { nazwa: 'uczestnik-wlasciciel', rodzaj: 'uczestnik/1', cechy: { imie: wlasciciel, rola: 'wlasciciel', opis: 'Właściciel Miejsca. Jego ruchy zawsze mają skutek; nieodwracalne decyzje należą tylko do niego.' } },
     { nazwa: 'uczestnik-srodowisko', rodzaj: 'uczestnik/1', cechy: { imie: 'srodowisko', rola: 'automat', opis: 'Samo środowisko: zasiewa rzeczy, bez których nie umie opisać siebie.' } },
     { nazwa: 'uczestnik-obserwator', rodzaj: 'uczestnik/1', cechy: { imie: 'obserwator', rola: 'automat', opis: 'Przynosi fakty z GitHuba (publiczne repozytoria i ich gałęzie) albo, gdy GitHub odmawia, z pliku faktów starej Jaskini. Nikt nie ma jego klucza: imię jest zastrzeżone, więc z zewnątrz nie da się pod nim robić ruchów.' } },
