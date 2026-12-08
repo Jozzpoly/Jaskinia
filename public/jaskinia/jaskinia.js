@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-08T05:26Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-08T05:48Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -8274,9 +8274,11 @@ function statFacts(m) {
    (semantic zoom: its size on the wall and the zoom of the view both count, nobody gets pushed away).
    Separate gestures, never glued together:
      drag a card                  move it (on touch: hold a moment first; a quick drag pans)
-     drag empty space             pan the view          wheel / pinch / + − 0     zoom, fit
-     corner of the selected item  resize it (the corner sits outside the card, so small cards can still be moved)
-     Shift + drag empty           pick several cards    double-click empty        a new note
+     wheel button drag            pan the view          wheel / pinch / + − 0     zoom, fit
+     drag empty space (mouse)     pick several cards    (on touch a drag on empty space pans, as before)
+     any side or corner of the    resize it: the cursor shows it, nothing is drawn on the card (8 XII 2026, Jozz:
+       selected item                „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”)
+     Shift + drag empty           add to the picked     double-click empty        a new note
    Arranging happens only on request (Ułóż…), and every change is one step of undo. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
@@ -8516,12 +8518,15 @@ function renderWall(box, c) {
   const picked = WALL_PICK.get(c.id) || new Set();
   WALL_PICK.set(c.id, picked);
   const el = h('div', { class: 'wall2', tabindex: 0, role: 'application', 'aria-roledescription': t('ściana projektów'),
-    'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; puste miejsce przesuwa widok; kółko przybliża; 0 pokazuje wszystko.') });
+    'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; środkowy przycisk przesuwa widok; przeciągnięcie po pustym zaznacza kilka; kółko przybliża; 0 pokazuje wszystko.') });
   const grid = h('div', { class: 'w2-grid', 'aria-hidden': 'true' });
   const lFrames = h('div', { class: 'w2-layer' });
   const links = s('svg', { class: 'w2-links', 'aria-hidden': 'true' });
   const lItems = h('div', { class: 'w2-layer items' });
-  const selBoxEl = h('div', { class: 'w2-sel', hidden: true }, h('span', { class: 'w2-handle', 'data-handle': '1', title: t('Ciągnij, żeby zmienić rozmiar') }));
+  // the picked item is sized from any side or corner; on a desk only the cursor tells it (no handle is drawn), on touch
+  // the old corner handle stays, because a finger cannot hover ("Compact on a desk, large on touch")
+  const RZ = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+  const selBoxEl = h('div', { class: 'w2-sel', hidden: true }, ...RZ.map(d => h('span', { class: 'w2-rz ' + d, 'data-rz': d })));
   const band = h('div', { class: 'w2-band', hidden: true });
   const readout = h('div', { class: 'w2-read', hidden: true });
   const mini = h('canvas', { class: 'w2-mini', 'data-mini': '1', 'aria-hidden': 'true' });
@@ -8725,7 +8730,8 @@ function renderWall(box, c) {
     selBoxEl.hidden = false;
     Object.assign(selBoxEl.style, { left: (sx(x0) - pad) + 'px', top: (sy(y0) - pad) + 'px', width: ((x1 - x0) * z + pad * 2) + 'px', height: ((y1 - y0) * z + pad * 2) + 'px' });
     selBoxEl.classList.toggle('one', ks.length === 1);
-    selBoxEl.firstChild.hidden = ks.length !== 1 || !!g && g.type === 'move';
+    const bezRozmiaru = ks.length !== 1 || !!g && g.type === 'move';
+    for (const zn of selBoxEl.children) zn.hidden = bezRozmiaru;
   }
   function paintMini() {
     const bb = wallBBox(st, vm()), vw = W / cam.z, vh = H / cam.z, vx = cam.cx - vw / 2, vy = cam.cy - vh / 2;
@@ -8755,7 +8761,8 @@ function renderWall(box, c) {
   let lastTap = { t: 0, x: 0, y: 0, k: '' };
   const localXY = e => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) * (W / b.width || 1), y: (e.clientY - b.top) * (H / b.height || 1) }; };
   function classify(target) {
-    if (target.closest('[data-handle]')) return { kind: 'handle' };
+    const rz = target.closest('[data-rz]');
+    if (rz) return { kind: 'handle', dir: rz.dataset.rz };
     if (target.closest('[data-mini]')) return { kind: 'mini' };
     if (target.closest('.w2-zbar')) return { kind: 'ui' };
     const it = target.closest('[data-k]');
@@ -8779,7 +8786,7 @@ function renderWall(box, c) {
     if (e.button !== 0) return;
     el.focus({ preventScroll: true });
     if (what.kind === 'mini') { begin(e, { type: 'mini' }); miniJump(p); return; }
-    if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
+    if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', dir: what.dir, k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
     if (what.kind === 'noteBody') { pick(what.k, e.shiftKey); return; }
     if (what.kind === 'item') {
       const touch = e.pointerType === 'touch', grip = e.target.closest('[data-grip]');
@@ -8789,7 +8796,7 @@ function renderWall(box, c) {
     }
     // empty wall
     if (e.pointerType !== 'touch' && (e.shiftKey || e.ctrlKey || e.metaKey)) { begin(e, { type: 'band', sx: p.x, sy: p.y, add: true }); return; }
-    begin(e, { type: 'press-empty', sx: p.x, sy: p.y, cam0: { ...cam }, frame: what.frame });
+    begin(e, { type: 'press-empty', sx: p.x, sy: p.y, cam0: { ...cam }, frame: what.frame, touch: e.pointerType === 'touch' });
   });
   function begin(e, gest) {
     g = { ...gest, pid: e.pointerId };
@@ -8814,7 +8821,9 @@ function renderWall(box, c) {
     const dx = p.x - g.sx, dy = p.y - g.sy, dist = Math.hypot(dx, dy);
     if (g.type === 'press' || g.type === 'armed') { if (dist > 4) startMove(); }
     else if (g.type === 'hold') { if (dist > 9) { clearTimeout(g.timer); g.type = 'pan'; } }
-    else if (g.type === 'press-empty') { if (dist > 4) g.type = 'pan'; }
+    // the left button on empty space picks with a band; the wheel button pans (16 XI 2026, Jozz: „przycisk skrola powinien
+    // przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania”); a finger still pans, it has no wheel button
+    else if (g.type === 'press-empty') { if (dist > 4) { if (g.touch) g.type = 'pan'; else { g.type = 'band'; g.add = false; } } }
     if (g.type === 'pan') { cam.cx = g.cam0.cx - dx / cam.z; cam.cy = g.cam0.cy - dy / cam.z; paint(); }
     else if (g.type === 'move') moveTo(dx, dy, p);
     else if (g.type === 'resize') resizeTo(dx, dy, p);
@@ -8915,11 +8924,16 @@ function renderWall(box, c) {
     c.save();
   }
   function resizeTo(dx, dy, p) {
-    const it = g.it0, z = cam.z;
-    const min = it.kind === 'c' ? 40 : it.kind === 'n' ? 60 : 120;
-    const w = Math.round(clamp(it.w + dx / z, min, 2400)), hh = Math.round(clamp(it.h + dy / z, min * 0.7, 2400));
-    live.set(it.k, { x: it.x, y: it.y, w, h: hh });
-    g.w = w; g.h = hh;
+    const it = g.it0, z = cam.z, d = g.dir || 'se';
+    const min = it.kind === 'c' ? 40 : it.kind === 'n' ? 60 : 120, minH = min * 0.7;
+    let x = it.x, y = it.y, w = it.w, hh = it.h;
+    if (d.includes('e')) w = clamp(it.w + dx / z, min, 2400);
+    if (d.includes('s')) hh = clamp(it.h + dy / z, minH, 2400);
+    if (d.includes('w')) { w = clamp(it.w - dx / z, min, 2400); x = it.x + it.w - w; }
+    if (d.includes('n')) { hh = clamp(it.h - dy / z, minH, 2400); y = it.y + it.h - hh; }
+    w = Math.round(w); hh = Math.round(hh); x = Math.round(x); y = Math.round(y);
+    live.set(it.k, { x, y, w, h: hh });
+    g.x = x; g.y = y; g.w = w; g.h = hh;
     readout.hidden = false;
     readout.textContent = it.kind === 'c' ? `${it.r.short}: ${w}×${hh} · ${t(LOD_NAME[wallLod(w * z, hh * z)])}` : `${w}×${hh}`;
     Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 240) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
@@ -8930,9 +8944,10 @@ function renderWall(box, c) {
     if (cancel || !gg.w) { paint(); return; }
     const it = gg.it0;
     c.commit(it.kind === 'c' ? t('rozmiar karty {0}', it.r.short) : it.kind === 'n' ? t('rozmiar notatki') : t('rozmiar ramki'), () => {
-      if (it.kind === 'c') { const c0 = st.cards[it.r.name]; c0.w = gg.w; c0.h = gg.h; c0.x = it.x + gg.w / 2; c0.y = it.y + gg.h / 2; }
-      else if (it.kind === 'n') Object.assign(it.n, { w: gg.w, h: gg.h });
-      else Object.assign(it.f, { w: gg.w, h: gg.h });
+      const x = gg.x ?? it.x, y = gg.y ?? it.y;
+      if (it.kind === 'c') { const c0 = st.cards[it.r.name]; c0.w = gg.w; c0.h = gg.h; c0.x = x + gg.w / 2; c0.y = y + gg.h / 2; }
+      else if (it.kind === 'n') Object.assign(it.n, { x, y, w: gg.w, h: gg.h });
+      else Object.assign(it.f, { x, y, w: gg.w, h: gg.h });
     });
     c.save();
   }
@@ -10315,7 +10330,7 @@ function updateSelStyle() {
 .jk .krow[data-repo="${n}"] > .khead, .jk .spis-r[data-repo="${n}"] { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .st-tbl tr[data-repo="${n}"] > td:first-child { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .parcel[data-repo="${n}"] rect.ring { stroke-width: 3.5; stroke: var(--sel); }
-.jk .wc[data-repo="${n}"] > .wc-box { outline: 2px solid var(--sel); outline-offset: 3px; }` : '';
+.jk .wc[data-repo="${n}"] > .wc-box { transform: translateY(-2px); box-shadow: 0 24px 42px -16px rgba(0, 0, 0, .9); }` : '';
 }
 /* open (or reuse) a window of a kind: the phone switches to it, a desk gets a floating one */
 function openWinOfType(type, opts = {}) {

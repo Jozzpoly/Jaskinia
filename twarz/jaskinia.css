@@ -681,7 +681,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc-box::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--life); }
 .wc-box.empty { background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 8px), var(--plate); }
 .wc.hand .wc-box { border-color: color-mix(in srgb, var(--hand) 60%, var(--rule-2)); }
-.wc.picked .wc-box { border-color: var(--hand); box-shadow: 0 0 0 1px var(--hand), 0 18px 34px -16px rgba(0, 0, 0, .8); }
+/* picked: lifted, not framed (8 XII 2026, Jozz: „to pomaranczowe guwno obwudka nie powinno istnieć”) */
+.wc.picked .wc-box { transform: translateY(-2px); box-shadow: 0 24px 42px -16px rgba(0, 0, 0, .9); }
 .wc:focus-visible .wc-box { border-color: var(--hand); }
 .wc.lifted .wc-box { transform: scale(1.05); box-shadow: 0 0 0 2px var(--hand), 0 24px 44px -14px rgba(0, 0, 0, .85); }
 .wc.live .wc-box { opacity: .94; box-shadow: 0 0 0 1px var(--hand), 0 26px 46px -16px rgba(0, 0, 0, .9); }
@@ -736,12 +737,23 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wn-mini { margin: 0; padding: 2px 6px; font-size: 10px; font-weight: 700; color: var(--note-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wn.small .wn-grip { height: 100%; }
 /* what is picked, and its one resize corner (outside the item, so small cards can still be carried) */
-.w2-sel { position: absolute; z-index: 7; border: 1.5px dashed var(--hand); border-radius: 16px; pointer-events: none; }
+.w2-sel { position: absolute; z-index: 7; border-radius: 16px; pointer-events: none; }
 .w2-sel.one { border-color: transparent; }
-.w2-handle { position: absolute; right: -16px; bottom: -16px; width: 30px; height: 30px; pointer-events: auto; cursor: nwse-resize; display: grid; place-items: center; touch-action: none; }
-.w2-handle::after { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--hand); box-shadow: 0 0 0 3px var(--ground-2), 0 2px 8px rgba(0, 0, 0, .5); }
-.w2-handle:hover::after { transform: scale(1.2); }
-@media (pointer: coarse) { .w2-handle { width: 46px; height: 46px; right: -24px; bottom: -24px; } .w2-handle::after { width: 18px; height: 18px; border-radius: 6px; } }
+/* sides and corners of the picked item: invisible bands that only change the cursor (the box sits 5 px outside the item) */
+.w2-rz { position: absolute; pointer-events: auto; touch-action: none; }
+.w2-rz.n, .w2-rz.s { left: 12px; right: 12px; height: 12px; cursor: ns-resize; }
+.w2-rz.n { top: -1px; } .w2-rz.s { bottom: -1px; }
+.w2-rz.e, .w2-rz.w { top: 12px; bottom: 12px; width: 12px; cursor: ew-resize; }
+.w2-rz.e { right: -1px; } .w2-rz.w { left: -1px; }
+.w2-rz.ne, .w2-rz.nw, .w2-rz.se, .w2-rz.sw { width: 16px; height: 16px; }
+.w2-rz.ne { top: -3px; right: -3px; cursor: nesw-resize; } .w2-rz.sw { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.w2-rz.nw { top: -3px; left: -3px; cursor: nwse-resize; } .w2-rz.se { bottom: -3px; right: -3px; cursor: nwse-resize; }
+/* a finger cannot hover: on touch the old corner handle stays and the invisible sides go away */
+@media (pointer: coarse) {
+  .w2-rz:not(.se) { display: none; }
+  .w2-rz.se { width: 46px; height: 46px; right: -24px; bottom: -24px; display: grid; place-items: center; }
+  .w2-rz.se::after { content: ""; width: 18px; height: 18px; border-radius: 6px; background: var(--hand); box-shadow: 0 0 0 3px var(--ground-2), 0 2px 8px rgba(0, 0, 0, .5); }
+}
 .w2-band { position: absolute; z-index: 8; border: 1px solid var(--hand); background: color-mix(in srgb, var(--hand) 12%, transparent); pointer-events: none; }
 .w2-read { position: absolute; z-index: 9; padding: 5px 10px; border-radius: 8px; background: var(--ground); border: 1px solid var(--hand); font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 12px; color: var(--ink); pointer-events: none; white-space: nowrap; }
 .w2-mini { position: absolute; right: 10px; bottom: 10px; z-index: 8; border-radius: 8px; background: color-mix(in srgb, var(--ground) 88%, transparent); border: 1px solid var(--rule-2); cursor: pointer; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .7); }

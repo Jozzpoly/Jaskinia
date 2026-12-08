@@ -27,10 +27,10 @@ async function open({ phone = false, storage = null, size = { width: 1600, heigh
   return { ctx, page, J: (fn, a) => page.evaluate(fn, a), wait: ms => page.waitForTimeout(ms), shot: n => page.screenshot({ path: path.join(shots, n + '.png') }) };
 }
 const center = b => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-async function mouseDrag(page, a, b, steps = 12) {
-  await page.mouse.move(a.x, a.y); await page.mouse.down();
+async function mouseDrag(page, a, b, steps = 12, button = 'left') {
+  await page.mouse.move(a.x, a.y); await page.mouse.down({ button });
   for (let i = 1; i <= steps; i++) { await page.mouse.move(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps); await page.waitForTimeout(12); }
-  await page.mouse.up(); await page.waitForTimeout(200);
+  await page.mouse.up({ button }); await page.waitForTimeout(200);
 }
 
 /* ================= desk ================= */
@@ -193,8 +193,10 @@ async function mouseDrag(page, a, b, steps = 12) {
     return null; }, small);
   ok(!!seen, 'the moved card can still be reached', small);
   await page.mouse.click(seen.x, seen.y); await wait(250);
-  const hb = await page.locator('.w2-handle').boundingBox();
-  ok(!!hb, 'the picked card shows one resize corner');
+  // nowa (8 XII 2026): rozmiar z każdego boku i rogu, widać to tylko po kursorze; róg prawy dolny jest jednym z ośmiu pasów
+  const hb = await page.locator('.w2-rz.se').boundingBox();
+  ok(!!hb, 'the picked card can be sized at its corner');
+  ok(await J(() => getComputedStyle(document.querySelector('.w2-rz.se')).cursor) === 'nwse-resize' && await J(() => getComputedStyle(document.querySelector('.w2-rz.e')).cursor) === 'ew-resize', 'the cursor tells where the card can be sized (corner and side)');
   await mouseDrag(page, center(hb), { x: center(hb).x + 90, y: center(hb).y + 50 });
   const s2 = await st();
   ok(s2.cards[small].w > 118 && s2.cards[small].h > 98, 'the corner resizes the card', `${s2.cards[small].w}×${s2.cards[small].h}`);
@@ -208,11 +210,44 @@ async function mouseDrag(page, a, b, steps = 12) {
   const wb = await page.locator('.wall2').boundingBox();
   const empty = await J(() => { const w = document.querySelector('.wall2').getBoundingClientRect(); for (let y = w.top + 20; y < w.bottom - 60; y += 17) for (let x = w.left + 20; x < w.right - 200; x += 17) { const e = document.elementFromPoint(x, y); if (e && (e.classList.contains('wall2') || e.classList.contains('w2-grid'))) return { x, y }; } return null; });
   const cam0 = await J(id => ({ ...__JASK.store.views[id].cam }), wid);
-  await mouseDrag(page, empty, { x: empty.x + 120, y: empty.y + 40 });
+  // nowa (8 XII 2026): widok przesuwa środkowy przycisk; lewy po pustym zaznacza ramką (jego słowa z 16 XI)
+  await mouseDrag(page, empty, { x: empty.x + 120, y: empty.y + 40 }, 12, 'middle');
   await wait(400);
   const cam1 = await J(id => ({ ...__JASK.store.views[id].cam }), wid);
-  ok(Math.abs(cam1.cx - cam0.cx) > 20, 'dragging empty space pans the view', `${cam0.cx} → ${cam1.cx}`);
+  ok(Math.abs(cam1.cx - cam0.cx) > 20, 'dragging empty space with the wheel button pans the view', `${cam0.cx} → ${cam1.cx}`);
   ok(JSON.stringify((await st()).cards) === JSON.stringify((await st()).cards) && (await st()).cards[small].x === (await st()).cards[small].x, 'panning does not move cards');
+  // nowa (8 XII 2026): lewy po pustym zaznacza ramką kilka kart; wybrana karta nie ma obwódki, tylko się unosi
+  {
+    const wb2 = await page.locator('.wall2').boundingBox();
+    await mouseDrag(page, empty, { x: wb2.x + wb2.width * 0.6, y: wb2.y + wb2.height * 0.6 });
+    await wait(300);
+    const ile = await page.locator('.wall2 .wc.picked').count();
+    ok(ile >= 2, 'a left drag on empty space picks several cards with a band', String(ile));
+    const camB = await J(id => ({ ...__JASK.store.views[id].cam }), wid);
+    ok(Math.abs(camB.cx - cam1.cx) < 1e-6 && Math.abs(camB.cy - cam1.cy) < 1e-6, 'the band does not move the view');
+    const rama = await J(() => { const b = document.querySelector('.wall2 .wc.picked .wc-box'); const s = b && getComputedStyle(b); return s ? { outline: s.outlineStyle, ring: /0px 0px 0px 1px/.test(s.boxShadow), border: s.borderTopColor } : null; });
+    const zwykla = await J(() => { const b = document.querySelector('.wall2 .wc:not(.picked) .wc-box'); return b ? getComputedStyle(b).borderTopColor : null; });
+    ok(!!rama && rama.outline === 'none' && !rama.ring && rama.border === zwykla, 'a picked card has no frame around it', JSON.stringify({ rama, zwykla }));
+    await page.keyboard.press('Escape'); await wait(150);
+    await page.mouse.click(empty.x, empty.y); await wait(200);
+  }
+  // nowa (8 XII 2026): rozmiar z lewego boku: karta rośnie w lewo, prawy bok zostaje
+  {
+    const el = await J(n => { const e = document.querySelector(`.wc[data-repo="${n}"]`), b = e.getBoundingClientRect();
+      for (let y = b.top + 3; y < b.bottom - 2; y += 4) for (let x = b.left + 3; x < b.right - 2; x += 4) { const q = document.elementFromPoint(x, y); if (q && e.contains(q)) return { x, y }; }
+      return null; }, small);
+    await page.mouse.click(el.x, el.y); await wait(250);
+    const przed = (await st()).cards[small];
+    const wz = await page.locator('.w2-rz.w').boundingBox();
+    ok(!!wz && await J(() => getComputedStyle(document.querySelector('.w2-rz.w')).cursor) === 'ew-resize', 'the left side of the picked card shows the sizing cursor');
+    await mouseDrag(page, center(wz), { x: center(wz).x - 70, y: center(wz).y });
+    const po = (await st()).cards[small];
+    const z = await J(id => __JASK.store.views[id].cam.z, wid);
+    const wPrzed = przed.w || 0, prawyPrzed = przed.x + (wPrzed || 0) / 2;
+    ok(!!po.w && po.x < przed.x, 'pulling the left side grows the card to the left', `${przed.x} → ${po.x}, w ${po.w}`);
+    await page.keyboard.press('Control+z'); await wait(300);
+    ok(!(await st()).cards[small].w && Math.abs((await st()).cards[small].x - przed.x) < 0.5, 'undo takes the side resize back');
+  }
   // wheel zooms around the pointer
   await page.mouse.move(wb.x + wb.width / 2, wb.y + wb.height / 2);
   await page.mouse.wheel(0, -400); await wait(500);

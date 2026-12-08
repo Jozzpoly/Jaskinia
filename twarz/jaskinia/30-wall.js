@@ -5,9 +5,11 @@
    (semantic zoom: its size on the wall and the zoom of the view both count, nobody gets pushed away).
    Separate gestures, never glued together:
      drag a card                  move it (on touch: hold a moment first; a quick drag pans)
-     drag empty space             pan the view          wheel / pinch / + − 0     zoom, fit
-     corner of the selected item  resize it (the corner sits outside the card, so small cards can still be moved)
-     Shift + drag empty           pick several cards    double-click empty        a new note
+     wheel button drag            pan the view          wheel / pinch / + − 0     zoom, fit
+     drag empty space (mouse)     pick several cards    (on touch a drag on empty space pans, as before)
+     any side or corner of the    resize it: the cursor shows it, nothing is drawn on the card (8 XII 2026, Jozz:
+       selected item                „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”)
+     Shift + drag empty           add to the picked     double-click empty        a new note
    Arranging happens only on request (Ułóż…), and every change is one step of undo. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
@@ -247,12 +249,15 @@ function renderWall(box, c) {
   const picked = WALL_PICK.get(c.id) || new Set();
   WALL_PICK.set(c.id, picked);
   const el = h('div', { class: 'wall2', tabindex: 0, role: 'application', 'aria-roledescription': t('ściana projektów'),
-    'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; puste miejsce przesuwa widok; kółko przybliża; 0 pokazuje wszystko.') });
+    'aria-label': t('Ściana projektów. Przeciągnij kartę, żeby ją przenieść; środkowy przycisk przesuwa widok; przeciągnięcie po pustym zaznacza kilka; kółko przybliża; 0 pokazuje wszystko.') });
   const grid = h('div', { class: 'w2-grid', 'aria-hidden': 'true' });
   const lFrames = h('div', { class: 'w2-layer' });
   const links = s('svg', { class: 'w2-links', 'aria-hidden': 'true' });
   const lItems = h('div', { class: 'w2-layer items' });
-  const selBoxEl = h('div', { class: 'w2-sel', hidden: true }, h('span', { class: 'w2-handle', 'data-handle': '1', title: t('Ciągnij, żeby zmienić rozmiar') }));
+  // the picked item is sized from any side or corner; on a desk only the cursor tells it (no handle is drawn), on touch
+  // the old corner handle stays, because a finger cannot hover ("Compact on a desk, large on touch")
+  const RZ = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+  const selBoxEl = h('div', { class: 'w2-sel', hidden: true }, ...RZ.map(d => h('span', { class: 'w2-rz ' + d, 'data-rz': d })));
   const band = h('div', { class: 'w2-band', hidden: true });
   const readout = h('div', { class: 'w2-read', hidden: true });
   const mini = h('canvas', { class: 'w2-mini', 'data-mini': '1', 'aria-hidden': 'true' });
@@ -456,7 +461,8 @@ function renderWall(box, c) {
     selBoxEl.hidden = false;
     Object.assign(selBoxEl.style, { left: (sx(x0) - pad) + 'px', top: (sy(y0) - pad) + 'px', width: ((x1 - x0) * z + pad * 2) + 'px', height: ((y1 - y0) * z + pad * 2) + 'px' });
     selBoxEl.classList.toggle('one', ks.length === 1);
-    selBoxEl.firstChild.hidden = ks.length !== 1 || !!g && g.type === 'move';
+    const bezRozmiaru = ks.length !== 1 || !!g && g.type === 'move';
+    for (const zn of selBoxEl.children) zn.hidden = bezRozmiaru;
   }
   function paintMini() {
     const bb = wallBBox(st, vm()), vw = W / cam.z, vh = H / cam.z, vx = cam.cx - vw / 2, vy = cam.cy - vh / 2;
@@ -486,7 +492,8 @@ function renderWall(box, c) {
   let lastTap = { t: 0, x: 0, y: 0, k: '' };
   const localXY = e => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) * (W / b.width || 1), y: (e.clientY - b.top) * (H / b.height || 1) }; };
   function classify(target) {
-    if (target.closest('[data-handle]')) return { kind: 'handle' };
+    const rz = target.closest('[data-rz]');
+    if (rz) return { kind: 'handle', dir: rz.dataset.rz };
     if (target.closest('[data-mini]')) return { kind: 'mini' };
     if (target.closest('.w2-zbar')) return { kind: 'ui' };
     const it = target.closest('[data-k]');
@@ -510,7 +517,7 @@ function renderWall(box, c) {
     if (e.button !== 0) return;
     el.focus({ preventScroll: true });
     if (what.kind === 'mini') { begin(e, { type: 'mini' }); miniJump(p); return; }
-    if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
+    if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', dir: what.dir, k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
     if (what.kind === 'noteBody') { pick(what.k, e.shiftKey); return; }
     if (what.kind === 'item') {
       const touch = e.pointerType === 'touch', grip = e.target.closest('[data-grip]');
@@ -520,7 +527,7 @@ function renderWall(box, c) {
     }
     // empty wall
     if (e.pointerType !== 'touch' && (e.shiftKey || e.ctrlKey || e.metaKey)) { begin(e, { type: 'band', sx: p.x, sy: p.y, add: true }); return; }
-    begin(e, { type: 'press-empty', sx: p.x, sy: p.y, cam0: { ...cam }, frame: what.frame });
+    begin(e, { type: 'press-empty', sx: p.x, sy: p.y, cam0: { ...cam }, frame: what.frame, touch: e.pointerType === 'touch' });
   });
   function begin(e, gest) {
     g = { ...gest, pid: e.pointerId };
@@ -545,7 +552,9 @@ function renderWall(box, c) {
     const dx = p.x - g.sx, dy = p.y - g.sy, dist = Math.hypot(dx, dy);
     if (g.type === 'press' || g.type === 'armed') { if (dist > 4) startMove(); }
     else if (g.type === 'hold') { if (dist > 9) { clearTimeout(g.timer); g.type = 'pan'; } }
-    else if (g.type === 'press-empty') { if (dist > 4) g.type = 'pan'; }
+    // the left button on empty space picks with a band; the wheel button pans (16 XI 2026, Jozz: „przycisk skrola powinien
+    // przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania”); a finger still pans, it has no wheel button
+    else if (g.type === 'press-empty') { if (dist > 4) { if (g.touch) g.type = 'pan'; else { g.type = 'band'; g.add = false; } } }
     if (g.type === 'pan') { cam.cx = g.cam0.cx - dx / cam.z; cam.cy = g.cam0.cy - dy / cam.z; paint(); }
     else if (g.type === 'move') moveTo(dx, dy, p);
     else if (g.type === 'resize') resizeTo(dx, dy, p);
@@ -646,11 +655,16 @@ function renderWall(box, c) {
     c.save();
   }
   function resizeTo(dx, dy, p) {
-    const it = g.it0, z = cam.z;
-    const min = it.kind === 'c' ? 40 : it.kind === 'n' ? 60 : 120;
-    const w = Math.round(clamp(it.w + dx / z, min, 2400)), hh = Math.round(clamp(it.h + dy / z, min * 0.7, 2400));
-    live.set(it.k, { x: it.x, y: it.y, w, h: hh });
-    g.w = w; g.h = hh;
+    const it = g.it0, z = cam.z, d = g.dir || 'se';
+    const min = it.kind === 'c' ? 40 : it.kind === 'n' ? 60 : 120, minH = min * 0.7;
+    let x = it.x, y = it.y, w = it.w, hh = it.h;
+    if (d.includes('e')) w = clamp(it.w + dx / z, min, 2400);
+    if (d.includes('s')) hh = clamp(it.h + dy / z, minH, 2400);
+    if (d.includes('w')) { w = clamp(it.w - dx / z, min, 2400); x = it.x + it.w - w; }
+    if (d.includes('n')) { hh = clamp(it.h - dy / z, minH, 2400); y = it.y + it.h - hh; }
+    w = Math.round(w); hh = Math.round(hh); x = Math.round(x); y = Math.round(y);
+    live.set(it.k, { x, y, w, h: hh });
+    g.x = x; g.y = y; g.w = w; g.h = hh;
     readout.hidden = false;
     readout.textContent = it.kind === 'c' ? `${it.r.short}: ${w}×${hh} · ${t(LOD_NAME[wallLod(w * z, hh * z)])}` : `${w}×${hh}`;
     Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 240) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
@@ -661,9 +675,10 @@ function renderWall(box, c) {
     if (cancel || !gg.w) { paint(); return; }
     const it = gg.it0;
     c.commit(it.kind === 'c' ? t('rozmiar karty {0}', it.r.short) : it.kind === 'n' ? t('rozmiar notatki') : t('rozmiar ramki'), () => {
-      if (it.kind === 'c') { const c0 = st.cards[it.r.name]; c0.w = gg.w; c0.h = gg.h; c0.x = it.x + gg.w / 2; c0.y = it.y + gg.h / 2; }
-      else if (it.kind === 'n') Object.assign(it.n, { w: gg.w, h: gg.h });
-      else Object.assign(it.f, { w: gg.w, h: gg.h });
+      const x = gg.x ?? it.x, y = gg.y ?? it.y;
+      if (it.kind === 'c') { const c0 = st.cards[it.r.name]; c0.w = gg.w; c0.h = gg.h; c0.x = x + gg.w / 2; c0.y = y + gg.h / 2; }
+      else if (it.kind === 'n') Object.assign(it.n, { x, y, w: gg.w, h: gg.h });
+      else Object.assign(it.f, { x, y, w: gg.w, h: gg.h });
     });
     c.save();
   }

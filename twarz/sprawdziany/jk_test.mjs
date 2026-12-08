@@ -256,7 +256,7 @@ await wait(400);
 const w1 = await wallSt();
 ok(w1[CARD].x < w0[CARD].x - 50 && !w1[CARD].w, 'moving a card on the wall keeps it where dropped', `${w0[CARD].x} -> ${w1[CARD].x}`);
 await page.locator('.wall2 .wc[data-repo="Combat-Lab"]').click(); await wait(250);
-const hb = await box('.w2-handle');
+const hb = await box('.w2-rz.se'); // nowa (8 XII 2026): róg prawy dolny jest jednym z ośmiu niewidocznych pasów rozmiaru
 await dragPts({ x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }, { x: hb.x + hb.width / 2 + 160, y: hb.y + hb.height / 2 + 120 }, 12, 'b21-wall-size-held');
 await wait(400);
 const w2 = await wallSt();

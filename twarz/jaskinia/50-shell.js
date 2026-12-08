@@ -529,7 +529,7 @@ function updateSelStyle() {
 .jk .krow[data-repo="${n}"] > .khead, .jk .spis-r[data-repo="${n}"] { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .st-tbl tr[data-repo="${n}"] > td:first-child { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .parcel[data-repo="${n}"] rect.ring { stroke-width: 3.5; stroke: var(--sel); }
-.jk .wc[data-repo="${n}"] > .wc-box { outline: 2px solid var(--sel); outline-offset: 3px; }` : '';
+.jk .wc[data-repo="${n}"] > .wc-box { transform: translateY(-2px); box-shadow: 0 24px 42px -16px rgba(0, 0, 0, .9); }` : '';
 }
 /* open (or reuse) a window of a kind: the phone switches to it, a desk gets a floating one */
 function openWinOfType(type, opts = {}) {
