@@ -177,8 +177,14 @@ body.ciagnie iframe { pointer-events: none; }
 .zagraj { flex-shrink: 0; height: 20px; min-width: 24px; padding: 0 6px; border: 1px solid #24503a; border-radius: 4px; background: transparent; color: #6fcf97; cursor: pointer; line-height: 1; }
 .karta:hover .zagraj, tr:hover .zagraj { background: #12261c; border-color: #2f6b4b; color: var(--zywe-jasne); }
 .zagraj:hover { border-color: var(--zywe) !important; background: #18402c !important; }
-.obrys-grupy { position: absolute; border: 1.5px dashed #a78bfa; border-radius: 8px; background: rgba(167, 139, 250, 0.05); }
+.obrys-grupy { --kolor-grupy: #a78bfa; position: absolute; border: 1.5px dashed var(--kolor-grupy); border-radius: 8px; background: color-mix(in srgb, var(--kolor-grupy) 6%, transparent); }
 .obrys-grupy.zaznaczona { border-style: solid; border-color: var(--akcent); }
+/* R8: nazwa grupy jak legenda na obrysie; jest uchwytem całej grupy */
+.sciana-grupy { position: absolute; inset: 0; pointer-events: none; z-index: 21; }
+.grupa-nazwa { --kolor-grupy: #a78bfa; position: absolute; left: 0; top: 0; max-width: 260px; padding: 2px 8px; pointer-events: auto; cursor: grab; border: 1px solid color-mix(in srgb, var(--kolor-grupy) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--kolor-grupy) 22%, var(--panel)); color: var(--tekst); font: 600 12px/1.3 var(--kroj); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }
+.grupa-nazwa.zaznaczona { border-color: var(--akcent); }
+.grupa-nazwa.bez-nazwy { color: var(--ciche); font-weight: 500; border-style: dashed; background: var(--panel); cursor: text; }
+.grupa-pole { width: 180px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--tekst); font: inherit; }
 .gniazdo { position: absolute; border: 2px dotted var(--zywe); border-radius: 6px; background: rgba(56, 214, 122, 0.07); }
 .uchwyt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: var(--akcent); border: 1.5px solid var(--tlo); border-radius: 2px; }
 .ramka { position: absolute; border: 1.5px dashed var(--akcent); background: rgba(244, 180, 70, 0.1); border-radius: 3px; }
