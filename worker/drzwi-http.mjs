@@ -265,6 +265,8 @@ const adres = (m, request) => {
 // Poświadczenia, które w ogóle mogą otworzyć drzwi: leżą w obszarze Drzwi i należą do właściciela. Pieczęć sprawdza się
 // osobno (async), przy wejściu. Do 19 XI drzwi brały KAŻDĄ rzecz poswiadczenie/1, gdziekolwiek leżała i jakkolwiek
 // powstała, więc agent kładł swoją propozycję poświadczenia, właściciel klikał "przyjmij" i agent wchodził jako on.
+// Znacznik zamiast klucza publicznego dla wejścia z linku (krok link): nie jest punktem P-256, więc żaden podpis go nie otworzy.
+export const KLUCZ_LINKU = 'brak-klucza:wejscie-z-linku';
 export function poswiadczeniaDrzwi(m, { odlozone = 'nie' } = {}) {
   const obszar = m.rdzen.meta('obszar_drzwi') || null;
   const wlasciciel = m.rdzen.wlasciciel;
@@ -299,7 +301,23 @@ export async function obsluzDrzwi(m, request) {
   // więc sama sesja nie wystarcza do dodania NOWEGO urządzenia: trzeba świeżo dotknąć tym, które już jest.
   const zSesji = jestWlascicielem && !!request.headers.get('x-sesja-pos');
 
-  if (krok === 'stan') return json({ ok: true, ...stan(m, request, jestWlascicielem) });
+  if (krok === 'stan') {
+    const odp = { ok: true, ...stan(m, request, jestWlascicielem) };
+    // Wejście zostaje, dopóki go używasz (8 XII 2026 wieczorem). Każda strona pyta o stan drzwi przy otwarciu, więc tu
+    // sesja z ciastka dostaje nowy miesiąc. Do 8 XII wygasała po 30 dniach od wejścia, a jego komputer nie ma czym dotknąć:
+    // po miesiącu stałby znowu przed ścianą i czekał, aż agent wystawi mu nowy link. Odnowienie niesie to samo poświadczenie
+    // i to samo pokolenie, więc odłożenie urządzenia i wyjście zamykają je jak dotąd (Miejsce sprawdziło to na wejściu
+    // żądania: _poswiadczenieZyje). Nic nie zapisuje: sam podpis.
+    if (zSesji) {
+      const p = czytajPosSesji(request.headers.get('x-sesja-pos'));
+      const sekret = p ? await sekretDrzwi(m).catch(() => null) : null;
+      if (sekret) {
+        const zeton = await zrobSesje(sekret, wlasciciel, { poswiadczenie: posSesji(p.skrot, p.pokolenie) });
+        return json({ ...odp, sesja_odnowiona: true }, 200, { 'set-cookie': ciastkoNaglowek(zeton) });
+      }
+    }
+    return json(odp);
+  }
   if (request.method !== 'POST') return json({ ok: false, blad: 'te drzwi otwiera się żądaniem POST' }, 405);
   if (!origin) return json({ ok: false, blad: 'Miejsce nie zna jeszcze własnego adresu; wejdź przez stronę, nie wprost do obiektu' }, 400);
   const sekret = await sekretDrzwi(m);
@@ -343,7 +361,7 @@ export async function obsluzDrzwi(m, request) {
     let znane = null;
     if (zaloz) {
       znane = [];
-      for (const p of poswiadczeniaDrzwi(m, { odlozone: 'razem' })) if (await pieczecZgodna(sekret, p.cechy)) znane.push(p.cechy.poswiadczenie);
+      for (const p of poswiadczeniaDrzwi(m, { odlozone: 'razem' })) if (p.cechy.rodzaj_wejscia !== 'link' && await pieczecZgodna(sekret, p.cechy)) znane.push(p.cechy.poswiadczenie);
     }
     return json({
       ok: true, wyzwanie: w, wazne_ms: WYZWANIE_WAZNE_MS, nazwa_strony: nazwaStrony,
@@ -392,7 +410,7 @@ export async function obsluzDrzwi(m, request) {
       const p = c.potwierdzenie && typeof c.potwierdzenie === 'object' ? c.potwierdzenie : null;
       const BEZ = 'z samej sesji nowe urządzenie dodaje się po dotknięciu urządzeniem, które już otwiera te drzwi (potwierdzenie tym samym wyzwaniem)';
       if (!p || typeof p.poswiadczenie !== 'string') return json({ ok: false, blad: BEZ }, 403);
-      const rz = poswiadczeniaDrzwi(m).find((x) => x.cechy.poswiadczenie === p.poswiadczenie);
+      const rz = poswiadczeniaDrzwi(m).find((x) => x.cechy.poswiadczenie === p.poswiadczenie && x.cechy.rodzaj_wejscia !== 'link');
       if (!rz || !(await pieczecZgodna(sekret, rz.cechy))) return json({ ok: false, blad: BEZ }, 403);
       let pc, pa, pp;
       try { pc = bajty(p.clientDataJSON, 4096); pa = bajty(p.authenticatorData, 8192); pp = bajty(p.podpis, 512); }
@@ -444,12 +462,57 @@ export async function obsluzDrzwi(m, request) {
     return json({ ok: true, skutek: 'zalozone', rzecz: w.rzecz, poswiadczenie: z.poswiadczenie, sprawdzony: z.sprawdzony, nazwa });
   }
 
+  // --- 2b. wejście samym linkiem zaproszenia (8 XII 2026 wieczorem) ----------------------------------------------
+  // Jozz 8 XII ok. 19:55: komputer bez czytnika odcisku i bez kamery, a Chrome przy zakładaniu wejścia dotknięciem poprosił
+  // o PIN menedżera haseł Google, którego nie zna. Link zaproszenia i tak pozwalał temu, kto go otworzy, założyć sobie wejście
+  // dotknięciem, więc wejście samym linkiem niczego nie osłabia: ta sama siła (32 losowe bajty, jednorazowy, termin najwyżej
+  // 72 h, w ustawieniach sam odcisk). Takie wejście jest rzeczą poswiadczenie/1 w obszarze Drzwi z rodzaj_wejscia 'link':
+  // zamiast klucza publicznego ma znacznik, którym nie da się podpisać wejścia, więc otwiera drzwi tylko sesją, którą dostaje
+  // tutaj. Właściciel widzi je na liście urządzeń i może je odłożyć, a odłożenie zamyka sesję jak przy każdym urządzeniu.
+  // Sesja żyje tyle, co każda (SESJA_WAZNA_MS); potem nowy link.
+  if (krok === 'link') {
+    if (jestWlascicielem) return json({ ok: true, skutek: 'juz_wpuszczony', imie: wlasciciel });
+    if (c.zaproszenie === undefined) return json({ ok: false, blad: 'wejście z linku wymaga zaproszenia' }, 403);
+    const zap = await sprawdzZaproszenie(m, c.zaproszenie);
+    if (!zap.ok) {
+      const ponad = ponadProg(m, 'ip:' + (request.headers.get('x-ip') || '?'));
+      return json({ ok: false, blad: ponad ? ZA_DUZO : zap.blad }, ponad ? 429 : zap.status);
+    }
+    if (m.budzet.przekroczony()) { const o = m.budzet.odmowa(); return json({ ok: false, blad: o.blad, ...o }, o.status || 429); }
+    const obszar = m.rdzen.meta('obszar_drzwi') || null;
+    if (!obszar) return json({ ok: false, blad: 'to Miejsce nie ma obszaru Drzwi; wejście leży tylko tam' }, 500);
+    const nazwa = typeof c.nazwa === 'string' && c.nazwa.trim() ? c.nazwa.trim().slice(0, 80) : 'wejście z linku';
+    const cechy = {
+      nazwa, imie: wlasciciel, poswiadczenie: b64uZ(crypto.getRandomValues(new Uint8Array(32))), klucz_publiczny: KLUCZ_LINKU,
+      rodzaj_wejscia: 'link', licznik: 0, nazwa_strony: nazwaStrony, dodano: new Date(m.rdzen.teraz()).toISOString(), pokolenie: 0,
+      zalozone_z: 'zaproszenie', zaproszenie: zap.skrot.slice(0, 12),
+    };
+    cechy.skrot = await skrotPoswiadczenia(cechy.poswiadczenie);
+    cechy.pieczec = await pieczecPoswiadczenia(sekret, cechy);
+    const zz = await zuzyjZaproszenie(m, zap.skrot);
+    if (zz === null) return json({ ok: false, blad: PAMIEC_NIE_ODPOWIADA }, 503);
+    if (!zz) return json({ ok: false, blad: ZAPROSZENIE_UZYTE }, 403);
+    let w;
+    try {
+      w = await m.srod.ruch(wlasciciel, { op: 'drzwi-link-' + cechy.skrot.slice(0, 16), co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy }, { slad: 'drzwi-zaproszenie' });
+    } catch (e) {
+      w = { ok: false, status: 500, blad: 'wejścia nie udało się zapisać: ' + String((e && e.message) || e).slice(0, 200) };
+    }
+    if (!w.ok) {
+      await oddajZaproszenie(m, zap.skrot);
+      return json({ ok: false, blad: w.blad || 'wejścia nie udało się zapisać', szczegoly: w }, w.status || 500);
+    }
+    const zeton = await zrobSesje(sekret, wlasciciel, { poswiadczenie: posSesji(cechy.skrot, 0) });
+    return json({ ok: true, skutek: 'wpuszczone', wpuszczone: true, rzecz: w.rzecz, nazwa, imie: wlasciciel, sesja_wazna_dni: Math.round(SESJA_WAZNA_MS / 86400000) }, 200, { 'set-cookie': ciastkoNaglowek(zeton) });
+  }
+
   // --- 3. wejście ----------------------------------------------------------------------------------------------
   if (krok === 'wejdz') {
     const wz = await wezWyzwanie('wejdz');
     if (wz.blad) return json({ ok: false, blad: wz.blad }, 400);
     const id = typeof c.poswiadczenie === 'string' ? c.poswiadczenie : '';
-    const rz = id ? poswiadczeniaDrzwi(m).find((p) => p.cechy.poswiadczenie === id) : null;
+    // wejście z linku nie ma klucza do podpisu: dotknięciem go nie otworzy nikt (brzmi jak nieznane)
+    const rz = id ? poswiadczeniaDrzwi(m).find((p) => p.cechy.poswiadczenie === id && p.cechy.rodzaj_wejscia !== 'link') : null;
     // Nie ma takiego poświadczenia, jest odłożone albo leży poza drzwiami: brzmi tak samo. Inaczej te drzwi mówiłyby
     // obcemu, czym właściciel kiedyś wchodził. Próba nieznanym poświadczeniem liczy się w kubełku adresu.
     const NIE_OTWIERA = 'to poświadczenie nie otwiera tych drzwi';
