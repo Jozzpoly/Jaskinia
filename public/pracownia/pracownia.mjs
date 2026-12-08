@@ -36,6 +36,7 @@ const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
 const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
 const KLUCZ_KARTECZEK = 'jaskinia:pracownia:karteczki:v1';
+const KLUCZ_GRUP = 'jaskinia:pracownia:grupy:v1';
 // Karteczki (R19): tekst pod tym kluczem, miejsce w ręce Ściany razem z kartami (karteczki.mjs).
 
 let komunikatZegar = 0;
@@ -61,6 +62,28 @@ const stan = {
   zdrowieKiedy: 0,
 };
 const zapiszKarteczki = () => pisz(KLUCZ_KARTECZEK, { w: 1, karteczki: stan.karteczki });
+// Grupa jest rzeczą (R8: „założyć, nazwać, pokolorować, zmienić rozmiar, przesunąć z zawartością”): nazwa i kolor grupy
+// ręki, po id grupy. Rodzin od agentów na Ścianie nie ma (N2), więc nazwana grupa to jego własna rodzina.
+const KOLORY_GRUP = { fiolet: '#a78bfa', blekit: '#60a5fa', morski: '#2dd4bf', roz: '#f472b6', szary: '#94a3b8' };
+const NAZWY_KOLOROW = { fiolet: 'fiolet', blekit: 'błękit', morski: 'morski', roz: 'róż', szary: 'szary' };
+const naprawGrupy = (v) => {
+  const o = {};
+  for (const [id, g] of Object.entries(v?.grupy || {})) {
+    if (typeof id !== 'string' || id.length > 80 || !g || typeof g !== 'object') continue;
+    const nazwa = typeof g.nazwa === 'string' ? g.nazwa.trim().slice(0, 60) : '';
+    const kolor = KOLORY_GRUP[g.kolor] ? g.kolor : null;
+    if (nazwa || kolor) o[id] = { nazwa, kolor };
+  }
+  return o;
+};
+stan.grupy = naprawGrupy(czytaj(KLUCZ_GRUP));
+const zapiszGrupy = () => pisz(KLUCZ_GRUP, { w: 1, grupy: stan.grupy });
+function ustawGrupe(gid, zmiana) {
+  const g = { nazwa: '', kolor: null, ...(stan.grupy[gid] || {}), ...zmiana };
+  if (!g.nazwa && !g.kolor) delete stan.grupy[gid]; else stan.grupy[gid] = g;
+  zapiszGrupy();
+  rysujSciane();
+}
 const jestKarteczka = (id) => jestIdKarteczki(id) && !!stan.karteczki[id];
 // Telefon (S12, M1: „mobilna wersja ma być wsparciem (…) ale fundamentalnie i architekturalnie jak najbardziej zdolna”):
 // ten sam układ, tylko jedno okno naraz na całym ekranie, a przełącznik okien na dole.
@@ -351,6 +374,23 @@ function usunKarteczki(ids) {
   });
   return true;
 }
+const etykietaGrupyPod = (e) => document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList?.contains('grupa-nazwa')) || null;
+// Nazwa grupy wpisywana w miejscu nazwy (jak nazwa zakładki): Enter zapisuje, Esc odpuszcza, pusta zdejmuje nazwę.
+function nazwijGrupe(gid) {
+  if (!scianaEl || !reka.grupy.has(gid)) return;
+  if (!reka.stan().zaznaczone.includes(gid)) { reka.zaznacz([gid]); }
+  rysujSciane();
+  const et = scianaEl.querySelector(`.sciana-grupy [data-grupa="${CSS.escape(gid)}"]`);
+  if (!et) return;
+  const pole = el('input', { klasa: 'grupa-pole', value: stan.grupy[gid]?.nazwa || '', maxlength: '60', placeholder: 'nazwa grupy', 'aria-label': 'Nazwa grupy' });
+  et.replaceChildren(pole);
+  pole.addEventListener('pointerdown', (e) => e.stopPropagation());
+  pole.focus(); pole.select();
+  let koniec = false;
+  const zatwierdz = (tak) => { if (koniec) return; koniec = true; et.textContent = ''; if (tak) ustawGrupe(gid, { nazwa: pole.value.trim().slice(0, 60) }); else rysujSciane(); };
+  pole.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') zatwierdz(true); else if (e.key === 'Escape') zatwierdz(false); });
+  pole.addEventListener('blur', () => zatwierdz(true));
+}
 // Karteczki do usunięcia klawiszem: zaznaczone wprost, a z zaznaczonej grupy tylko wtedy, gdy cała jest z karteczek
 // (grupa karta + karteczka to karteczka przyklejona do rzeczy; Delete nie odkleja jej po cichu).
 function zaznaczoneKarteczki() {
@@ -404,11 +444,28 @@ function rysujSciane() {
     if (!widziane.has(id) && !k.hidden && !k.contains(document.activeElement)) k.hidden = true;
   }
   const nakladki = [];
+  const etykiety = scianaEl.querySelector('.sciana-grupy'), widaneGrupy = new Set();
   for (const g of s.grupy) {
     if (!g.obrys) continue;
     const e = reka.naEkran(g.obrys);
-    nakladki.push(el('div', { klasa: 'obrys-grupy' + (g.zaznaczona ? ' zaznaczona' : ''), styl: `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px` }));
+    const m = stan.grupy[g.id], kolor = m?.kolor ? KOLORY_GRUP[m.kolor] : null;
+    nakladki.push(el('div', { klasa: 'obrys-grupy' + (g.zaznaczona ? ' zaznaczona' : ''), styl: `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px${kolor ? `;--kolor-grupy:${kolor}` : ''}` }));
+    // nazwa grupy: jak legenda na obrysie; ciągnięta niesie całą grupę, dwuklik zmienia nazwę. Grupa bez nazwy pokazuje
+    // „＋ nazwij grupę”, gdy jest zaznaczona ona albo wszyscy jej członkowie (uchwyt nazwy zaznacza członków)
+    const wybrana = g.zaznaczona || (g.czlonkowie.length > 0 && g.czlonkowie.every((c) => s.zaznaczone.includes(c)));
+    if (!m?.nazwa && !wybrana) continue;
+    let et = etykiety.querySelector(`[data-grupa="${CSS.escape(g.id)}"]`);
+    if (!et) { et = el('div', { klasa: 'grupa-nazwa', 'data-grupa': g.id }); etykiety.append(et); }
+    widaneGrupy.add(g.id);
+    et.style.cssText = `left:${(e.x + 10).toFixed(1)}px;top:${(e.y - 10).toFixed(1)}px${kolor ? `;--kolor-grupy:${kolor}` : ''}`;
+    if (et.querySelector('input')) continue; // właśnie wpisuje nazwę: pole zostaje, jedzie tylko miejsce
+    const tekst = m?.nazwa || '＋ nazwij grupę';
+    if (et.textContent !== tekst) et.textContent = tekst;
+    et.title = m?.nazwa ? 'Ciągnij: cała grupa jedzie. Dwuklik: zmień nazwę. Prawy: kolor.' : 'Dwuklik: nazwij tę grupę';
+    et.classList.toggle('bez-nazwy', !m?.nazwa);
+    et.classList.toggle('zaznaczona', wybrana);
   }
+  for (const et of [...etykiety.children]) if (et.dataset.grupa && !widaneGrupy.has(et.dataset.grupa) && !et.querySelector('input')) et.remove();
   for (const gn of s.gniazda) {
     const e = reka.naEkran(gn);
     nakladki.push(el('div', { klasa: 'gniazdo', styl: `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px` }));
@@ -423,11 +480,11 @@ function zamontujSciane(tresc) {
   kartki.clear();
   scianaEl = tresc;
   tresc.classList.add('sciana');
-  tresc.replaceChildren(el('div', { klasa: 'sciana-karty' }), el('div', { klasa: 'sciana-karteczki' }), el('div', { klasa: 'sciana-reka' }));
+  tresc.replaceChildren(el('div', { klasa: 'sciana-karty' }), el('div', { klasa: 'sciana-karteczki' }), el('div', { klasa: 'sciana-reka' }), el('div', { klasa: 'sciana-grupy' }));
   if (!tresc.dataset.karteczki) { // dwuklik w puste miejsce przykleja karteczkę (stara: „double-click empty: a new note”)
     tresc.dataset.karteczki = '1';
     tresc.addEventListener('dblclick', (e) => {
-      if (scianaEl !== tresc || e.target.closest?.('.karta, .karteczka, button, textarea, input')) return;
+      if (scianaEl !== tresc || e.target.closest?.('.karta, .karteczka, button, textarea, input') || etykietaGrupyPod(e)) return;
       const b = tresc.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top;
       if (reka.rzeczPod(sx, sy) != null) return;
       nowaKarteczka(sx, sy);
@@ -439,7 +496,14 @@ function zamontujSciane(tresc) {
       rysujSciane();
     },
     naDwuklik: (id) => { if (projekt(id)) otworzKarte90(id); },
+    // nazwa grupy jest jej uchwytem: wciśnięcie na niej bierze od razu całą grupę (jak nagłówek rodziny w Warsztacie)
+    chwyt: (e) => { const et = e.target.closest?.('.grupa-nazwa'); const g = et && reka.grupy.get(et.dataset.grupa); return g && !et.querySelector('input') ? g.czlonkowie : null; },
   });
+  if (!tresc.dataset.grupy) {
+    tresc.dataset.grupy = '1';
+    // cel dwukliku bywa samą Ścianą (łącznik ręki łapie wskaźnik), więc nazwę grupy szukamy po miejscu, nie po celu
+    tresc.addEventListener('dblclick', (e) => { const et = etykietaGrupyPod(e); if (et) { e.stopPropagation(); nazwijGrupe(et.dataset.grupa); } }, true);
+  }
   if (rekaGotowa) requestAnimationFrame(() => { if (!reka.stan().rzeczy.some((r) => { const e = reka.naEkran(r); return e.x < tresc.clientWidth && e.y < tresc.clientHeight && e.x + e.w > 0 && e.y + e.h > 0; })) poczatekSciany(); else rysujSciane(); });
 }
 function odmontujSciane(tresc) {
@@ -1189,6 +1253,7 @@ function menuSciany(e) {
   const z = s.zaznaczone, cel = reka.celKliku(p.id);
   if (!z.includes(p.id) && !z.includes(cel)) { reka.zaznacz([cel]); rysujSciane(); }
   const s2 = reka.stan();
+  const gid = reka.rzeczy.get(p.id)?.grupa;
   const ile = new Set(s2.zaznaczone.flatMap((i) => (reka.grupy.has(i) ? reka.grupy.get(i).czlonkowie : [i]))).size;
   otworzMenu(e.clientX, e.clientY, p.tytul, [
     p.gra ? { nazwa: '▶ Zagraj', skrot: 'klik ▶', opis: 'W oknie gry', wyk: () => zagraj(p) } : null,
@@ -1198,9 +1263,18 @@ function menuSciany(e) {
     '-',
     { nazwa: 'Grupuj zaznaczone', skrot: 'Ctrl+G', wylaczone: ile < 2, wyk: () => { reka.grupuj(); rysujSciane(); } },
     { nazwa: 'Rozgrupuj', skrot: 'Ctrl+Shift+G', wylaczone: !s2.zaznaczone.some((i) => reka.grupy.has(i)), wyk: () => { reka.rozgrupuj(); rysujSciane(); } },
+    gid && reka.grupy.has(gid) ? { nazwa: stan.grupy[gid]?.nazwa ? `Zmień nazwę grupy „${stan.grupy[gid].nazwa}”` : 'Nazwij grupę', skrot: '2× klik nazwy', wyk: () => nazwijGrupe(gid) } : null,
+    gid && reka.grupy.has(gid) ? { nazwa: 'Kolor grupy…', wyk: () => menuKoloruGrupy(gid, e.clientX, e.clientY) } : null,
     '-',
     ...ogolne,
   ]);
+}
+function menuKoloruGrupy(gid, x, y) {
+  otworzMenu(x, y, stan.grupy[gid]?.nazwa ? `Kolor: ${stan.grupy[gid].nazwa}` : 'Kolor grupy', [
+    ...Object.keys(KOLORY_GRUP).map((k) => ({ nazwa: (stan.grupy[gid]?.kolor === k ? '● ' : '○ ') + NAZWY_KOLOROW[k], wyk: () => ustawGrupe(gid, { kolor: k }) })),
+    { nazwa: 'bez koloru', wyk: () => ustawGrupe(gid, { kolor: null }) },
+  ]);
+  for (const [i, b] of [...menuEl.querySelectorAll('.menu-pozycja')].entries()) { const k = Object.keys(KOLORY_GRUP)[i]; if (k) b.style.color = KOLORY_GRUP[k]; }
 }
 function menuOkna(id, x, y) {
   const u = uklad(), o = U.znajdzOkno(u, id);
