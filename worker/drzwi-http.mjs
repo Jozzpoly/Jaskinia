@@ -124,23 +124,25 @@ const maPamiec = (m) => {
 // Losowanie i zapis idą bez żadnego innego czekania pomiędzy (get, losowanie, put), więc w Cloudflare dwa żądania naraz
 // nie wylosują dwóch różnych sekretów (bramka wejścia obiektu nie wpuszcza nowego zdarzenia w czasie operacji pamięci).
 const KLUCZ_SEKRETU = 'drzwi:sekret-sesji';
-export async function sekretDrzwi(m) {
+// Po ataku z 8 XII (E1): dwa pierwsze żądania naraz poza Cloudflare (lokalny serwer, Node) losowały dwa różne sekrety.
+// Teraz losowanie jest jedną obietnicą na instancję: kto przyjdzie w trakcie, czeka na tę samą.
+export function sekretDrzwi(m) {
   const zUstawien = sekretSesji(m.env);
-  if (zUstawien) return zUstawien;
-  if (typeof m._sekretDrzwi === 'string') return m._sekretDrzwi;
-  if (!maPamiec(m)) return null;
-  const st = m.ctx.storage;
-  try {
-    let s = await st.get(KLUCZ_SEKRETU);
-    if (typeof s !== 'string' || s.length < 32) {
-      s = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
-      await st.put(KLUCZ_SEKRETU, s);
-    }
-    m._sekretDrzwi = s;
-    return s;
-  } catch {
-    return null;
+  if (zUstawien) return Promise.resolve(zUstawien);
+  if (typeof m._sekretDrzwi === 'string') return Promise.resolve(m._sekretDrzwi);
+  if (!maPamiec(m)) return Promise.resolve(null);
+  if (!m._sekretDrzwiObietnica) {
+    const st = m.ctx.storage;
+    m._sekretDrzwiObietnica = (async () => {
+      let s = await st.get(KLUCZ_SEKRETU);
+      if (typeof s !== 'string' || s.length < 32) {
+        s = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+        await st.put(KLUCZ_SEKRETU, s);
+      }
+      return s;
+    })().then((s) => { m._sekretDrzwi = s; return s; }, () => { m._sekretDrzwiObietnica = null; return null; });
   }
+  return m._sekretDrzwiObietnica;
 }
 
 // Sesja z ciastka sprawdzana w Miejscu (Worker pyta, gdy nie ma ustawienia SEKRET_SESJI). Oddaje { imie, poswiadczenie }
@@ -189,7 +191,9 @@ const rowneNapisy = (a, b) => {
 // { ok: true, skrot } albo { ok: false, status, blad }. Wygasłe i użyte mówią o sobie dopiero temu, kto ma prawdziwy żeton.
 async function sprawdzZaproszenie(m, zeton, teraz = Date.now()) {
   const z = zaproszenieZUstawien(m.env);
-  if (!z || typeof zeton !== 'string' || !/^[A-Za-z0-9_-]{32,256}$/.test(zeton)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
+  // Odcisk jest jawny, więc słaby żeton dałoby się złamać bez żadnego progu (atak 8 XII, I1): przyjmujemy tylko 32 losowe
+  // bajty w base64url (43 znaki), czyli to, co wystawia tools/zaproszenie.mjs.
+  if (!z || typeof zeton !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(zeton)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
   if (!rowneNapisy(await skrot(zeton), z.skrot)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
   if (!(teraz < z.az)) return { ok: false, status: 403, blad: 'to zaproszenie już wygasło; agent wystawi nowe' };
   if (!maPamiec(m)) return { ok: false, status: 503, blad: PAMIEC_NIE_ODPOWIADA };
@@ -290,6 +294,10 @@ export async function obsluzDrzwi(m, request) {
   const { origin, nazwaStrony } = adres(m, request);
   const wlasciciel = m.rdzen.wlasciciel;
   const jestWlascicielem = !!kto && kto === wlasciciel;
+  // Tożsamość z ciastka drzwi (Worker podaje wtedy poświadczenie sesji w x-sesja-pos); kluczem przychodzi bez niego.
+  // Ciastko niesie każde żądanie z tego adresu, także skrypt cudzej strony podanej spod tego adresu (/dom/: atak 8 XII, L1),
+  // więc sama sesja nie wystarcza do dodania NOWEGO urządzenia: trzeba świeżo dotknąć tym, które już jest.
+  const zSesji = jestWlascicielem && !!request.headers.get('x-sesja-pos');
 
   if (krok === 'stan') return json({ ok: true, ...stan(m, request, jestWlascicielem) });
   if (request.method !== 'POST') return json({ ok: false, blad: 'te drzwi otwiera się żądaniem POST' }, 405);
@@ -340,6 +348,9 @@ export async function obsluzDrzwi(m, request) {
     return json({
       ok: true, wyzwanie: w, wazne_ms: WYZWANIE_WAZNE_MS, nazwa_strony: nazwaStrony,
       ...(zaloz ? { imie: wlasciciel, juz_znane: znane } : {}),
+      // Właściciel wpuszczony samym ciastkiem dodaje urządzenie dopiero po świeżym podpisie urządzeniem, które już ma
+      // (to samo wyzwanie, krok get przed create). Strona musi o tym wiedzieć przed pierwszym dotknięciem.
+      ...(zaloz && jestWlascicielem && zSesji ? { potwierdz: true } : {}),
     });
   }
 
@@ -377,6 +388,18 @@ export async function obsluzDrzwi(m, request) {
     } catch (e) { return json({ ok: false, blad: 'clientDataJSON i authenticatorData podaje się w base64url: ' + String(e.message || e) }, 400); }
     const z = await sprawdzZalozenie({ clientDataJSON, authenticatorData, wyzwanie: wz.w, origin, nazwaStrony });
     if (!z.ok) return json({ ok: false, blad: z.blad }, 400);
+    if (zSesji) {
+      const p = c.potwierdzenie && typeof c.potwierdzenie === 'object' ? c.potwierdzenie : null;
+      const BEZ = 'z samej sesji nowe urządzenie dodaje się po dotknięciu urządzeniem, które już otwiera te drzwi (potwierdzenie tym samym wyzwaniem)';
+      if (!p || typeof p.poswiadczenie !== 'string') return json({ ok: false, blad: BEZ }, 403);
+      const rz = poswiadczeniaDrzwi(m).find((x) => x.cechy.poswiadczenie === p.poswiadczenie);
+      if (!rz || !(await pieczecZgodna(sekret, rz.cechy))) return json({ ok: false, blad: BEZ }, 403);
+      let pc, pa, pp;
+      try { pc = bajty(p.clientDataJSON, 4096); pa = bajty(p.authenticatorData, 8192); pp = bajty(p.podpis, 512); }
+      catch (e) { return json({ ok: false, blad: 'potwierdzenie: clientDataJSON, authenticatorData i podpis w base64url: ' + String(e.message || e) }, 400); }
+      const pw = await sprawdzWejscie({ clientDataJSON: pc, authenticatorData: pa, podpis: pp, kluczPubliczny: rz.cechy.klucz_publiczny, licznikZnany: Number(rz.cechy.licznik) || 0, wyzwanie: wz.w, origin, nazwaStrony });
+      if (!pw.ok) return json({ ok: false, blad: 'potwierdzenie: ' + pw.blad }, 403);
+    }
     const zu = await zuzyj(m, wz.los, wz.az);
     if (zu === null) return json({ ok: false, blad: PAMIEC_NIE_ODPOWIADA }, 503);
     if (!zu) return json({ ok: false, blad: JUZ_UZYTE }, 400);
@@ -386,6 +409,9 @@ export async function obsluzDrzwi(m, request) {
     if (!obszar) return json({ ok: false, blad: 'to Miejsce nie ma obszaru Drzwi; poświadczenie leży tylko tam' }, 500);
     const nazwa = typeof c.nazwa === 'string' && c.nazwa.trim() ? c.nazwa.trim().slice(0, 80) : 'urządzenie';
     const cechy = { nazwa, imie: wlasciciel, poswiadczenie: z.poswiadczenie, klucz_publiczny: z.kluczPubliczny, licznik: z.licznik, nazwa_strony: nazwaStrony, dodano: new Date(m.rdzen.teraz()).toISOString(), pokolenie: 0 };
+    // Urządzenie z zaproszenia różni się w danych od dodanego ręką właściciela (atak 8 XII, H1): skąd założone i początek
+    // odcisku zaproszenia ustawia serwer, a akt ma osobny ślad. Pieczęć tych pól nie obejmuje i nie musi: piszą je tylko drzwi.
+    if (zap) { cechy.zalozone_z = 'zaproszenie'; cechy.zaproszenie = zap.skrot.slice(0, 12); }
     cechy.skrot = await skrotPoswiadczenia(z.poswiadczenie);
     cechy.pieczec = await pieczecPoswiadczenia(sekret, cechy);
     // Zaproszenie zużywamy dopiero teraz, po podpisie i po sprawdzeniu, że takiego poświadczenia jeszcze nie ma:
@@ -395,10 +421,16 @@ export async function obsluzDrzwi(m, request) {
       if (zz === null) return json({ ok: false, blad: PAMIEC_NIE_ODPOWIADA }, 503);
       if (!zz) return json({ ok: false, blad: ZAPROSZENIE_UZYTE }, 403);
     }
-    const w = await m.srod.ruch(wlasciciel, {
-      op: 'drzwi-zaloz-' + cechy.skrot.slice(0, 16),
-      co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy,
-    }, { slad: 'drzwi' });
+    let w;
+    try {
+      w = await m.srod.ruch(wlasciciel, {
+        op: 'drzwi-zaloz-' + cechy.skrot.slice(0, 16),
+        co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy,
+      }, { slad: zap ? 'drzwi-zaproszenie' : 'drzwi' });
+    } catch (e) {
+      // Wyjątek zamiast {ok:false} (np. błąd bazy) też oddaje zaproszenie (atak 8 XII, C1).
+      w = { ok: false, status: 500, blad: 'poświadczenia nie udało się zapisać: ' + String((e && e.message) || e).slice(0, 200) };
+    }
     if (!w.ok) {
       if (zap) await oddajZaproszenie(m, zap.skrot);
       return json({ ok: false, blad: w.blad || 'poświadczenia nie udało się zapisać', szczegoly: w }, w.status || 500);
@@ -457,6 +489,20 @@ export async function obsluzDrzwi(m, request) {
     return json({ ok: true, skutek: 'wpuszczone', imie: wlasciciel, sesja_wazna_dni: Math.round(SESJA_WAZNA_MS / 86400000) }, 200, { 'set-cookie': ciastkoNaglowek(zeton) });
   }
 
+  // --- 3b. spalenie zaproszenia ---------------------------------------------------------------------------------
+  // Kto ma żeton, może go zużyć bez zakładania urządzenia: strona zaproszenia robi to, gdy właściciel jest już w środku,
+  // bo inaczej żywy żeton zostaje w historii przeglądarki (a ta bywa synchronizowana). Nic poza tym nie otwiera.
+  if (krok === 'spal') {
+    const zap = await sprawdzZaproszenie(m, c.zaproszenie);
+    if (!zap.ok) {
+      const ponad = ponadProg(m, 'ip:' + (request.headers.get('x-ip') || '?'));
+      return json({ ok: false, blad: ponad ? ZA_DUZO : zap.blad }, ponad ? 429 : zap.status);
+    }
+    const zz = await zuzyjZaproszenie(m, zap.skrot);
+    if (zz === null) return json({ ok: false, blad: PAMIEC_NIE_ODPOWIADA }, 503);
+    return json({ ok: true, skutek: zz ? 'spalone' : 'juz_uzyte' });
+  }
+
   // --- 4. wyjście ----------------------------------------------------------------------------------------------
   // Wyjście z sesji drzwi podbija pokolenie poświadczenia, którym ją otwarto: żeton skopiowany wcześniej z tego
   // urządzenia przestaje działać od następnego żądania (do 19 XI wyjście czyściło tylko ciastko w tej przeglądarce,
@@ -474,5 +520,5 @@ export async function obsluzDrzwi(m, request) {
     return json({ ok: true, skutek: 'wyszedl' }, 200, { 'set-cookie': ciastkoKoniec() });
   }
 
-  return json({ ok: false, blad: 'drzwi mają kroki: stan (GET), zacznij, zapisz, wejdz, wyjdz' }, 404);
+  return json({ ok: false, blad: 'drzwi mają kroki: stan (GET), zacznij, zapisz, wejdz, spal, wyjdz' }, 404);
 }

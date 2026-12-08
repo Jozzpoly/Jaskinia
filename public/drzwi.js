@@ -61,6 +61,17 @@ async function wejdzDotknieciem() {
 async function dodajUrzadzenie(nazwa, naglowki = {}, { zaproszenie } = {}) {
   const zZaproszeniem = typeof zaproszenie === 'string' && zaproszenie ? { zaproszenie } : {};
   const z = await zad('zacznij', { cel: 'zaloz', ...zZaproszeniem }, naglowki);
+  // Wpuszczony samym ciastkiem dodaje urządzenie po świeżym dotknięciu tym, które już ma (drzwi mówią to w `potwierdz`):
+  // skrypt cudzej strony spod tego adresu ma ciastko, ale nie ma palca właściciela (atak 8 XII, L1).
+  let potwierdzenie;
+  if (z.potwierdz) {
+    const a = await navigator.credentials.get({ publicKey: { challenge: b64uDo(z.wyzwanie), rpId: z.nazwa_strony, timeout: z.wazne_ms, userVerification: 'required' } });
+    if (!a) throw new Error('przeglądarka nie podała podpisu urządzenia, które już otwiera te drzwi');
+    potwierdzenie = {
+      poswiadczenie: b64uZ(a.rawId), clientDataJSON: b64uZ(a.response.clientDataJSON),
+      authenticatorData: b64uZ(a.response.authenticatorData), podpis: b64uZ(a.response.signature),
+    };
+  }
   const p = await navigator.credentials.create({
     publicKey: {
       challenge: b64uDo(z.wyzwanie),
@@ -80,6 +91,7 @@ async function dodajUrzadzenie(nazwa, naglowki = {}, { zaproszenie } = {}) {
   if (typeof p.response.getAuthenticatorData !== 'function') throw new Error('ta przeglądarka nie oddaje authenticatorData wprost (getAuthenticatorData); drzwi jej jeszcze nie obsługują - powiedz nam, która to');
   return zad('zapisz', {
     ...zZaproszeniem,
+    ...(potwierdzenie ? { potwierdzenie } : {}),
     wyzwanie: z.wyzwanie,
     nazwa: nazwa || 'urządzenie',
     clientDataJSON: b64uZ(p.response.clientDataJSON),
@@ -93,4 +105,7 @@ async function dodajUrzadzenie(nazwa, naglowki = {}, { zaproszenie } = {}) {
 const wyjdzDrzwiami = () => zad('wyjdz', {});
 
 // Jeden globalny przedmiot, bo strona Miejsca jest zwykłym skryptem, nie modułem.
-window.Drzwi = { umieDotkniecie, stanDrzwi, wejdzDotknieciem, dodajUrzadzenie, wyjdzDrzwiami, b64uZ, b64uDo };
+// Zużycie zaproszenia bez zakładania urządzenia (strona zaproszenia, gdy właściciel jest już w środku).
+const spalZaproszenie = (zaproszenie) => zad('spal', { zaproszenie });
+
+window.Drzwi = { umieDotkniecie, stanDrzwi, wejdzDotknieciem, dodajUrzadzenie, wyjdzDrzwiami, spalZaproszenie, b64uZ, b64uDo };

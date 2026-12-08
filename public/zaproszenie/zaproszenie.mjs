@@ -26,7 +26,12 @@ if (typeof document !== 'undefined') {
     // Już wpuszczony właściciel (drugie kliknięcie w ten sam link na tym urządzeniu) nie zakłada nic drugi raz:
     // przeglądarka odmówiłaby założenia poświadczenia, które już ma, a bez okna potrafi przy tym zawisnąć.
     const stan = window.Drzwi ? await window.Drzwi.stanDrzwi().catch(() => null) : null;
-    if (stan && stan.poswiadczen !== undefined) { pokaz('gotowe'); return; }
+    if (stan && stan.poswiadczen !== undefined) {
+      // Żeton zużywamy i tak: żywy zostałby w historii przeglądarki, a ta bywa synchronizowana (atak 8 XII, pkt 2).
+      if (zeton) await window.Drzwi.spalZaproszenie(zeton).catch(() => null);
+      pokaz('gotowe');
+      return;
+    }
     if (!zeton) { powiedz('Ten adres działa tylko z linkiem zaproszenia. Poproś agenta o nowy link.'); return; }
     if (!window.Drzwi || !window.Drzwi.umieDotkniecie()) { powiedz('Ta przeglądarka nie umie wejścia dotknięciem. Otwórz link w Chrome, Edge albo Safari.'); return; }
     pokaz('dotknij');

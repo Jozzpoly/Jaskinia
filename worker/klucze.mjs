@@ -71,7 +71,12 @@ export async function ktoTo(request, env = {}, opcje = {}) {
     const skadStrona = request.headers.get('origin');
     let mojOrigin = null;
     try { mojOrigin = new URL(request.url).origin; } catch { mojOrigin = null; }
-    const zTegoAdresu = skadStrona ? skadStrona === mojOrigin : request.method === 'GET';
+    // Po ataku z 8 XII (D1): GET bez Origin (obrazek, skrypt, nawigacja) z sąsiedniego podglądu niósł ciastko właściciela.
+    // Przeglądarka mówi w Sec-Fetch-Site, skąd naprawdę jest żądanie: tożsamość z ciastka tylko z tej samej strony albo
+    // z wejścia ręką (adres wpisany, zakładka). Bez tego nagłówka (nie przeglądarka) zostaje dawna reguła.
+    const sfs = request.headers.get('sec-fetch-site');
+    const zTejStrony = !sfs || sfs === 'same-origin' || sfs === 'none';
+    const zTegoAdresu = zTejStrony && (skadStrona ? skadStrona === mojOrigin : request.method === 'GET');
     if (sesja && sesja.imie === wlascicielZUstawien(env)) {
       if (!zTegoAdresu) {
         return { ok: false, status: 403, blad: 'wejście właściciela działa tylko na stronie tego Miejsca: to żądanie przyszło z innego adresu' };

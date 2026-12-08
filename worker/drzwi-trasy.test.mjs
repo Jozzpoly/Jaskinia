@@ -747,3 +747,123 @@ test('DT25. dwa dotknięcia tym samym zaproszeniem naraz (dwie karty) zakładaj�
   assert.deepEqual([oa.status, ob.status].sort(), [200, 403], `jedno przechodzi, drugie nie: ${oa.status}, ${ob.status}`);
   assert.equal(poswiadczeniaWMiejscu(obiekt), 1);
 });
+
+// --- 8 XII 2026: poprawki po niezależnym ataku na sekret w Miejscu i zaproszenie -------------------------------------
+async function stosBezSekretu(dodatkowe = {}) {
+  const m = miejsce({ SEKRET_SESJI: undefined, ...dodatkowe });
+  const env = {
+    KLUCZE: JSON.stringify({ jozz: await skrot(KLUCZ_WLASCICIELA) }), WLASCICIEL: 'jozz', ...dodatkowe,
+    MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => m.obiekt.fetch(z) }) },
+    ASSETS: { fetch: async () => new Response('nie ma takiej strony', { status: 404 }) },
+  };
+  const we = (sciezka, naglowki = {}, cialo) => worker.fetch(new Request(ADRES + sciezka, { method: cialo === undefined ? 'GET' : 'POST', headers: { ...(cialo === undefined ? {} : { 'content-type': 'application/json' }), ...naglowki }, body: cialo === undefined ? undefined : JSON.stringify(cialo) }), env);
+  return { ...m, env, we };
+}
+async function wejdzKluczemIDotknij(s) {
+  const t = await telefon();
+  const kl = { authorization: 'Bearer ' + KLUCZ_WLASCICIELA, origin: ADRES };
+  const z1 = await dane(await s.we('/api/drzwi/zacznij', kl, { cel: 'zaloz' }));
+  assert.equal((await dane(await s.we('/api/drzwi/zapisz', kl, { wyzwanie: z1.wyzwanie, nazwa: 'telefon', ...t.zaloz(z1.wyzwanie) }))).ok, true);
+  const z2 = await dane(await s.we('/api/drzwi/zacznij', { origin: ADRES }, { cel: 'wejdz' }));
+  const odp = await s.we('/api/drzwi/wejdz', { origin: ADRES }, { wyzwanie: z2.wyzwanie, poswiadczenie: t.id, ...(await t.wejdz(z2.wyzwanie, { licznik: 1 })) });
+  assert.equal(odp.status, 200);
+  return { t, kl, ciastko: odp.headers.get('set-cookie').split(';')[0] };
+}
+
+test('DT26. sama sesja (ciastko) nie dodaje nowego urządzenia: skrypt cudzej strony spod tego adresu ma ciastko, ale nie ma palca; świeże dotknięcie istniejącym urządzeniem albo klucz tak', async () => {
+  const s = await stosBezSekretu();
+  const { t, kl, ciastko } = await wejdzKluczemIDotknij(s);
+  const zc = { cookie: ciastko, origin: ADRES };
+  const obcy = await telefon();
+  const z = await dane(await s.we('/api/drzwi/zacznij', zc, { cel: 'zaloz' }));
+  assert.equal(z.ok, true);
+  assert.equal(z.potwierdz, true, 'strona dowiaduje się przed pierwszym dotknięciem, że trzeba potwierdzić');
+  const bez = await s.we('/api/drzwi/zapisz', zc, { wyzwanie: z.wyzwanie, nazwa: 'obcy', ...obcy.zaloz(z.wyzwanie) });
+  assert.equal(bez.status, 403, 'bez potwierdzenia: odmowa');
+  // potwierdzenie cudzym urządzeniem (którego drzwi nie znają) ani podpisem innego wyzwania nie przechodzi
+  const zle1 = await s.we('/api/drzwi/zapisz', zc, { wyzwanie: z.wyzwanie, nazwa: 'obcy', ...obcy.zaloz(z.wyzwanie), potwierdzenie: { poswiadczenie: obcy.id, ...(await obcy.wejdz(z.wyzwanie)) } });
+  assert.equal(zle1.status, 403);
+  const inne = await dane(await s.we('/api/drzwi/zacznij', { origin: ADRES }, { cel: 'wejdz' }));
+  const zle2 = await s.we('/api/drzwi/zapisz', zc, { wyzwanie: z.wyzwanie, nazwa: 'obcy', ...obcy.zaloz(z.wyzwanie), potwierdzenie: { poswiadczenie: t.id, ...(await t.wejdz(inne.wyzwanie, { licznik: 2 })) } });
+  assert.equal(zle2.status, 403, 'podpis innego wyzwania nie potwierdza tego zakładania');
+  assert.equal(s.obiekt.srod.wszystkie({ rodzaj: 'poswiadczenie/1', odlozone: 'razem' }).length, 1, 'nic nie przybyło');
+  // świeży podpis TEGO wyzwania urządzeniem, które już otwiera drzwi: nowe urządzenie dochodzi
+  const nowy = await telefon();
+  const dobre = await dane(await s.we('/api/drzwi/zapisz', zc, { wyzwanie: z.wyzwanie, nazwa: 'drugi telefon', ...nowy.zaloz(z.wyzwanie), potwierdzenie: { poswiadczenie: t.id, ...(await t.wejdz(z.wyzwanie, { licznik: 3 })) } }));
+  assert.equal(dobre.ok, true, JSON.stringify(dobre));
+  // klucz (nie ciastko) potwierdzenia nie potrzebuje: kto ma klucz, ten jest właścicielem bez względu na stronę
+  const zk = await dane(await s.we('/api/drzwi/zacznij', kl, { cel: 'zaloz' }));
+  assert.equal(zk.potwierdz, undefined);
+  const trzeci = await telefon();
+  assert.equal((await dane(await s.we('/api/drzwi/zapisz', kl, { wyzwanie: zk.wyzwanie, nazwa: 'trzeci', ...trzeci.zaloz(zk.wyzwanie) }))).ok, true);
+});
+
+test('DT27. zaproszenie da się spalić bez zakładania (właściciel już w środku otwiera link): potem link nie otwiera; zły żeton niczego nie pali', async () => {
+  const zeton = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const ZAPROSZENIE_WLASCICIELA = JSON.stringify({ skrot: await skrot(zeton), wazne_do: new Date(Date.now() + 3600e3).toISOString() });
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA });
+  const zly = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/spal', { cialo: { zaproszenie: zly } }))).status, 403);
+  assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/spal', { cialo: { zaproszenie: zeton } })))).skutek, 'spalone');
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/spal', { cialo: { zaproszenie: zeton } }))).status, 403, 'spalone już nie jest ważne');
+  const z = await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'zaloz', zaproszenie: zeton } }));
+  assert.equal(z.status, 403);
+  assert.match((await dane(z)).blad, /już raz/);
+  // słaby żeton (inny niż 43 znaki base64url) nie jest przyjmowany wcale, nawet gdy odcisk się zgadza
+  const slaby = 'a'.repeat(40);
+  const { obiekt: o2 } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify({ skrot: await skrot(slaby), wazne_do: new Date(Date.now() + 3600e3).toISOString() }) });
+  assert.equal((await o2.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'zaloz', zaproszenie: slaby } }))).status, 403);
+});
+
+test('DT28. zapis poświadczenia, który rzuca wyjątkiem, oddaje zaproszenie; urządzenie z zaproszenia ma w danych ślad, skąd się wzięło', async () => {
+  const zeton = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const ZAPROSZENIE_WLASCICIELA = JSON.stringify({ skrot: await skrot(zeton), wazne_do: new Date(Date.now() + 3600e3).toISOString() });
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA });
+  const t = await telefon();
+  const z1 = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'zaloz', zaproszenie: zeton } })));
+  const ruch = obiekt.srod.ruch.bind(obiekt.srod);
+  obiekt.srod.ruch = async () => { throw new Error('SQLITE_FULL: udawany'); };
+  const pad = await obiekt.fetch(zad('/api/drzwi/zapisz', { cialo: { wyzwanie: z1.wyzwanie, nazwa: 'laptop', zaproszenie: zeton, ...t.zaloz(z1.wyzwanie) } }));
+  assert.equal(pad.status, 500);
+  obiekt.srod.ruch = ruch;
+  const z2 = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'zaloz', zaproszenie: zeton } })));
+  assert.equal(z2.ok, true, 'zaproszenie wróciło: ' + JSON.stringify(z2));
+  const zap = await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { cialo: { wyzwanie: z2.wyzwanie, nazwa: 'laptop', zaproszenie: zeton, ...t.zaloz(z2.wyzwanie) } })));
+  assert.equal(zap.ok, true, JSON.stringify(zap));
+  const c = obiekt.srod.rzecz(zap.rzecz).cechy;
+  assert.equal(c.zalozone_z, 'zaproszenie');
+  assert.equal(c.zaproszenie, (await skrot(zeton)).slice(0, 12));
+  // urządzenie dodane ręką właściciela (kluczem) takiego śladu nie ma
+  const tw = await telefon();
+  const zw = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })));
+  const zapW = await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: zw.wyzwanie, nazwa: 'telefon', ...tw.zaloz(zw.wyzwanie) } })));
+  assert.equal(obiekt.srod.rzecz(zapW.rzecz).cechy.zalozone_z, undefined);
+});
+
+test('DT29. tożsamość z ciastka tylko z tej samej strony: Sec-Fetch-Site same-site (sąsiedni podgląd) albo cross-site nie jest właścicielem, same-origin i wejście ręką są', async () => {
+  const s = await stosBezSekretu();
+  const { ciastko } = await wejdzKluczemIDotknij(s);
+  const stan = async (naglowki) => (await dane(await s.we('/api/drzwi/stan', { cookie: ciastko, ...naglowki }))).poswiadczen;
+  assert.equal(await stan({ 'sec-fetch-site': 'same-site' }), undefined, 'GET bez Origin z sąsiedniego podglądu: gość');
+  assert.equal(await stan({ 'sec-fetch-site': 'cross-site' }), undefined);
+  assert.equal(await stan({ 'sec-fetch-site': 'same-origin', origin: ADRES }), 1);
+  assert.equal(await stan({ 'sec-fetch-site': 'none' }), 1, 'adres wpisany ręką albo zakładka');
+});
+
+test('DT30. dwa pierwsze żądania naraz do świeżego Miejsca nie losują dwóch sekretów (także poza Cloudflare)', async () => {
+  const { obiekt, kv, ctx } = miejsce({ SEKRET_SESJI: undefined });
+  // Odczyt sekretu czeka chwilę, więc drugie żądanie wchodzi, zanim pierwsze zapisze wylosowany (tak jak poza Cloudflare,
+  // gdzie nie ma bramki wejścia obiektu; atak 8 XII, E1).
+  const get = ctx.storage.get;
+  ctx.storage.get = async (k) => { const v = await get(k); if (k === 'drzwi:sekret-sesji') await new Promise((r) => setTimeout(r, 10)); return v; };
+  const [a, b] = await Promise.all([
+    obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })),
+    obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })),
+  ]);
+  const [da, db] = [await dane(a), await dane(b)];
+  const t1 = await telefon();
+  const t2 = await telefon();
+  assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: da.wyzwanie, nazwa: 'a', ...t1.zaloz(da.wyzwanie) } })))).ok, true);
+  assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: db.wyzwanie, nazwa: 'b', ...t2.zaloz(db.wyzwanie) } })))).ok, true, 'oba wyzwania pochodzą od jednego sekretu');
+  assert.equal(typeof kv.get('drzwi:sekret-sesji'), 'string');
+});
