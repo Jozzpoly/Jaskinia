@@ -257,6 +257,35 @@ export class Reka {
     this._zmiana();
   }
 
+  // Chwyt kilku rzeczy naraz za uchwyt twarzy (8 XII 2026, Opus czatu; wiersz R2 jego 100%: „nie moge przesuwać
+  // rodzin”). Twarz mówi, które rzeczy niesie jej uchwyt (np. nagłówek rodziny), a dalej jest zwykły gest lewego:
+  // ruch za progiem niesie je wszystkie (styk, jeden akt, Ctrl+Z jak przy karcie), puszczenie bez ruchu zostawia je
+  // zaznaczone. Shift dokłada je do zaznaczenia, a gdy już wszystkie były zaznaczone, zdejmuje. Uchwyt bierze rzeczy
+  // w całości: wychodzi z grupy, w którą weszła ręka, więc nikt nie wypada z grupy przy okazji.
+  // Zwraca true, gdy wziął wciśnięcie; false (w trakcie innego gestu, ze Spacją, nie lewym albo bez własnych rzeczy)
+  // znaczy: nic się nie zmieniło, a wciśnięcie należy do zwykłego `wcisniecie`.
+  chwycRzeczy(ids, z) {
+    if (!z || !ok(z.sx) || !ok(z.sy) || this.gest || this.spacja || (z.przycisk != null && z.przycisk !== 0)) return false;
+    const wlasne = [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => this.rzeczy.has(id));
+    if (!wlasne.length) return false;
+    this.ostatni = { sx: z.sx, sy: z.sy };
+    this.wejscie = null;
+    if (z.shift) {
+      const byly = wlasne.every((id) => this.zazn.has(id) || this.zazn.has(this.rzeczy.get(id).grupa));
+      if (byly) {
+        for (const id of wlasne) this.zazn.delete(id);
+        this._oczyscZaznaczenie();
+        this._zmiana();
+        return true; // zdjęte z zaznaczenia: nie ma czego nieść
+      }
+      for (const id of wlasne) this.zazn.add(id);
+    } else this.zazn = new Set(wlasne);
+    this._oczyscZaznaczenie();
+    this.gest = { rodzaj: 'moze', start: { sx: z.sx, sy: z.sy }, id: wlasne[0], zwez: false, shift: false, dotyk: !!z.dotyk, wejdz: null };
+    this._zmiana();
+    return true;
+  }
+
   ruch(z) {
     if (!z || !ok(z.sx) || !ok(z.sy)) return;
     const g = this.gest;
