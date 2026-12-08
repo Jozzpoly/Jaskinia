@@ -5,6 +5,25 @@
 import { ADRES_PLIKU, zlozDane } from './dane-starej.mjs';
 
 const SPIS_REPO = '/api/srodowisko/spis?rodzaj=repo/1';
+// Ostatnie dobre dane zostają w pamięci podręcznej tej przeglądarki (Cache API), żeby bez sieci albo przy awarii strony z
+// plikiem Jaskinia dalej się otwierała, jak stara z danymi w stronie; wiek takich danych pokazuje pasek i „O danych”.
+const SKRYTKA = 'jaskinia-dane-1';
+const KLUCZ_PLIKU = './_pamiec/plik-faktow.json';
+const KLUCZ_REPO = './_pamiec/repo.json';
+
+async function zapamietaj(klucz, wartosc) {
+  try {
+    const c = await caches.open(SKRYTKA);
+    await c.put(klucz, new Response(JSON.stringify(wartosc), { headers: { 'content-type': 'application/json' } }));
+  } catch { /* bez pamięci podręcznej: następnym razem znów tylko sieć */ }
+}
+async function przypomnij(klucz) {
+  try {
+    const c = await caches.open(SKRYTKA);
+    const o = await c.match(klucz);
+    return o ? await o.json() : null;
+  } catch { return null; }
+}
 
 async function pobierz(adres, ms) {
   const c = new AbortController();
@@ -30,15 +49,20 @@ function powiedz(tekst) {
 async function start() {
   powiedz('Wczytuję dane…');
   const [plik, spis] = await Promise.allSettled([pobierz(ADRES_PLIKU, 20000), pobierz(SPIS_REPO, 20000)]);
-  const repo = spis.status === 'fulfilled' && Array.isArray(spis.value && spis.value.rzeczy)
+  let repo = spis.status === 'fulfilled' && Array.isArray(spis.value && spis.value.rzeczy)
     ? spis.value.rzeczy.filter((r) => r && r.rodzaj === 'repo/1' && r.cechy).map((r) => r.cechy)
-    : [];
-  if (plik.status !== 'fulfilled') {
+    : null;
+  if (repo) zapamietaj(KLUCZ_REPO, repo); else repo = (await przypomnij(KLUCZ_REPO)) || [];
+  let faktow = plik.status === 'fulfilled' ? plik.value : null, zPamieci = false;
+  if (faktow) zapamietaj(KLUCZ_PLIKU, faktow);
+  else { faktow = await przypomnij(KLUCZ_PLIKU); zPamieci = !!faktow; }
+  if (!faktow) {
     powiedz('Nie udało się wczytać pliku faktów (' + (plik.reason && plik.reason.message || 'brak odpowiedzi') +
-      '). Bez niego okna nie mają godzin, notatek stanu ani wiedzy. Odśwież stronę za chwilę.');
+      ') i ta przeglądarka nie ma jeszcze zapamiętanych danych. Odśwież stronę za chwilę.');
     return;
   }
-  const dane = zlozDane(plik.value, repo);
+  const dane = zlozDane(faktow, repo);
+  if (zPamieci) dane.estate.zrodla.plik_z_pamieci = String(plik.reason && plik.reason.message || 'brak odpowiedzi');
   if (spis.status !== 'fulfilled') dane.estate.zrodla.blad_miejsca = String(spis.reason && spis.reason.message || spis.reason);
   document.getElementById('lib-data').textContent = JSON.stringify(dane);
   const warstwa = document.getElementById('layer');

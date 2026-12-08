@@ -439,6 +439,7 @@ const EN = {
   'Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.': 'The new Jaskinia\'s Place (as of {0}) reads the same file and adds fresher commits when it has them; right now it has none.',
   'Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.': 'Life colours show the state at the moment of the data. The page reads the data when it opens; what came later shows after a reload.',
   'Dane mają ponad dobę, więc automat, który je odświeża, stoi.': 'The data are over a day old, so the automaton that refreshes them has stopped.',
+  'Pliku faktów nie dało się teraz pobrać, więc pokazuję ostatni zapamiętany w tej przeglądarce.': 'The facts file could not be fetched just now, so this is the last one this browser remembers.',
   'Dane: zrzut repozytoriów z {0}. Kolory pokazują stan z tamtej chwili.': 'Data: repository snapshot of {0}. The colours show the state at that moment.',
   'Granica między oknami. Przeciągnij, żeby zmienić proporcje; dwuklik wyrównuje; strzałki przesuwają.': 'Border between windows. Drag to change proportions; double-click evens them; arrows move it.',
   'wyrównanie dwóch części': 'evening two parts',
