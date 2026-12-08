@@ -1646,7 +1646,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { if (ja) domStanStart(); }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, and the state lives in the house (55-feedback.js)
+  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;

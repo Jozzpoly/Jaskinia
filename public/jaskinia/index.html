@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-08T18:35Z">
+<html lang="pl" data-build="8.0 2026-12-08T23:00Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-08T18%3A35Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-08T23%3A00Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1670,6 +1670,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .uw-st[data-st="zrobione"] { background: color-mix(in srgb, var(--h4) 34%, var(--plate-3)); }
 .uw-st[data-st="częściowo"] { background: color-mix(in srgb, var(--h2) 34%, var(--plate-3)); }
 .uw-st[data-st="myśl"], .uw-st[data-st="pytanie"] { background: color-mix(in srgb, var(--cold) 30%, var(--plate-3)); }
+.uw-st[data-st="odpowiedz"] { background: color-mix(in srgb, var(--h4) 30%, var(--plate-3)); }
+.uw-odp { margin-top: 2px; border-left: 2px solid color-mix(in srgb, var(--h4) 45%, transparent); padding-left: 8px; }
 .agents-jk .agent-text + .agent-text { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
 .agents-jk .agent-note { display: grid; gap: 4px; }
 .agents-jk .agent-note h3 { margin: 6px 0 0; font-size: 14px; }

@@ -104,7 +104,10 @@ async function srodowisko(request, env, url) {
     if (!k.ok && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
     if (k.ok) { kto = k.kto; poswiadczenieSesji = k.poswiadczenie || ''; }
   }
-  if (!kto && !drzwi && request.method !== 'GET') {
+  // Jedyny zapis bez klucza poza drzwiami: pliki odpowiedzi od workflowu prywatnego Commons. Tożsamość niesie token OIDC
+  // GitHuba w ciele, a sprawdza go samo Miejsce (oidc.mjs, rozmowa.mjs); bez ważnego tokenu nie powstaje nic.
+  const zAkcji = request.method === 'POST' && url.pathname === '/api/srodowisko/jaskinia/rozmowa';
+  if (!kto && !drzwi && !zAkcji && request.method !== 'GET') {
     return json({ blad: 'do ruchu potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, 401);
   }
   const naglowki = new Headers({ 'x-kto': kto, 'x-origin': url.origin });
@@ -151,6 +154,11 @@ async function srodowisko(request, env, url) {
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return zaDuzy(dlugosc);
       cialoZadania = await request.arrayBuffer();
       if (cialoZadania.byteLength > NAJWIEKSZY_PLIK) return zaDuzy(cialoZadania.byteLength);
+    } else if (zAkcji) {
+      // jedyny zapis bez klucza poza drzwiami: ciało z granicą 1 MB, zanim cokolwiek trafi do obiektu Miejsca (atak 9 XII, C3)
+      cialoZadania = await cialoZGranica(request, 1024 * 1024);
+      if (cialoZadania === null) return json({ blad: 'ciało żądania z plikami odpowiedzi może mieć najwyżej 1 MB' }, 413);
+      if (cialoZadania === undefined) return json({ blad: ZLE_KODOWANIE.blad }, 400);
     } else if (drzwi) {
       cialoZadania = await cialoZGranica(request, CIALO_DRZWI_NAJWYZEJ);
       if (cialoZadania === null) return json({ blad: `ciało żądania do drzwi może mieć najwyżej ${CIALO_DRZWI_NAJWYZEJ} bajtów` }, 413);

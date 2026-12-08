@@ -127,3 +127,124 @@ test('RZ5. trasa domu: gość i właściciel dostają jego uwagi z odpowiedziami
     assert.equal(gh.pytan, 1, 'dwa otwarcia w ciągu 2 minut: jedno pytanie do GitHuba');
   } finally { globalThis.fetch = stary; }
 });
+
+// --- droga z akcji: workflow prywatnego Commons wysyła pliki z tokenem OIDC GitHuba (oidc.mjs) ----------------------------
+import { przyjmijZAkcji } from './rozmowa.mjs';
+import { WYSTAWCA, REPOZYTORIUM, WORKFLOW, ADRES_KLUCZY, NAJSTARSZY_S, ID_REPOZYTORIUM, ID_WLASCICIELA } from './oidc.mjs';
+import worker from './index.mjs';
+
+const b64u = (u8) => Buffer.from(u8).toString('base64url');
+async function wystawca(kid = 'k1') {
+  const para = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', para.publicKey)), kid };
+  const podpisz = async (roszczenia, { naglowek = { alg: 'RS256', kid, typ: 'JWT' }, klucz = para.privateKey } = {}) => {
+    const h = b64u(Buffer.from(JSON.stringify(naglowek))), p = b64u(Buffer.from(JSON.stringify(roszczenia)));
+    const s = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', klucz, new TextEncoder().encode(h + '.' + p)));
+    return h + '.' + p + '.' + b64u(s);
+  };
+  return { jwk, podpisz, prywatny: para.privateKey };
+}
+const dobre = (teraz = Date.now(), inne = {}) => ({ iss: WYSTAWCA, aud: ADRES, repository: REPOZYTORIUM, repository_owner: 'Jozzpoly', repository_id: ID_REPOZYTORIUM, repository_owner_id: ID_WLASCICIELA, event_name: 'push', ref: 'refs/heads/main', job_workflow_ref: WORKFLOW,
+  iat: Math.floor(teraz / 1000) - 5, nbf: Math.floor(teraz / 1000) - 5, exp: Math.floor(teraz / 1000) + 300, jti: crypto.randomUUID(), run_id: '4242', ...inne });
+function jwks(klucze) {
+  const f = async (url) => { f.pytan++; assert.equal(url, ADRES_KLUCZY); return new Response(JSON.stringify({ keys: klucze }), { status: 200 }); };
+  f.pytan = 0;
+  return f;
+}
+
+test('RZ6. workflow Commons z ważnym tokenem kładzie odpowiedź; ten sam token drugi raz to 409, nowy token z tym samym plikiem nie dokłada nic', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca();
+  const f = jwks([gh.jwk]);
+  const pliki = [{ sciezka: 'jaskinia/slowa/2026-12-09-001000-fable-x.md', tekst: plik(uwaga, 'Fable', 'Zrobione z akcji.') }];
+  const token = await gh.podpisz(dobre());
+  let w = await przyjmijZAkcji(o, { oidc: token, pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 200, JSON.stringify(w));
+  assert.equal(w.nowych, 1);
+  const odp = o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((s) => s.cechy.odpowiada_na === uwaga);
+  assert.deepEqual(odp.map((s) => [s.cechy.od, s.cechy.tresc, s.utworzyl]), [['Fable', 'Zrobione z akcji.', OBSERWATOR]]);
+  w = await przyjmijZAkcji(o, { oidc: token, pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 409, 'jti drugi raz');
+  w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 200);
+  assert.equal(w.nowych, 0, 'ten sam plik: bez drugiej odpowiedzi');
+  assert.equal(f.pytan, 1, 'klucze GitHuba pamiętane');
+  const r = rozmowa(o, 'jozz');
+  assert.equal(r.z_akcji.ok, true);
+  assert.equal(r.z_akcji.przebieg, '4242', 'właściciel widzi przebieg');
+  assert.deepEqual(Object.keys(rozmowa(o).z_akcji).sort(), ['kiedy', 'ok'], 'gość widzi tylko, czy i kiedy (atak D4)');
+});
+
+test('RZ7. token, który nie jest z tego workflowu na main prywatnego Commons, nie kładzie nic (każde roszczenie osobno, podpis, alg, kid)', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca(), obcy = await wystawca('k1');
+  const f = jwks([gh.jwk]);
+  const pliki = [{ sciezka: 'jaskinia/slowa/a.md', tekst: plik(uwaga, 'Fable', 'x') }];
+  const teraz = Date.now(), s = Math.floor(teraz / 1000);
+  const zle = [
+    ['inny wystawca', dobre(teraz, { iss: 'https://evil.example' }), /wystawca/],
+    ['inny odbiorca', dobre(teraz, { aud: 'sts.amazonaws.com' }), /aud/],
+    ['wspólna nazwa zamiast adresu domu', dobre(teraz, { aud: 'jaskinia-rozmowa' }), /aud/],
+    ['inny dom (podgląd)', dobre(teraz, { aud: 'https://abc-jaskinia.jozzpoly.workers.dev' }), /aud/],
+    ['inny identyfikator repozytorium', dobre(teraz, { repository_id: '1' }), /identyfikator/],
+    ['inny identyfikator właściciela', dobre(teraz, { repository_owner_id: '2' }), /identyfikator/],
+    ['inne zdarzenie', dobre(teraz, { event_name: 'pull_request_target' }), /zdarzenia/],
+    ['inne repozytorium', dobre(teraz, { repository: 'Jozzpoly/Jaskinia' }), /repozytorium/],
+    ['inny właściciel', dobre(teraz, { repository_owner: 'evil' }), /repozytorium/],
+    ['inna gałąź', dobre(teraz, { ref: 'refs/heads/zly' }), /main/],
+    ['inny workflow', dobre(teraz, { job_workflow_ref: 'Jozzpoly/Jozz-Commons/.github/workflows/inny.yml@refs/heads/main' }), /workflowu/],
+    ['workflow z innej gałęzi', dobre(teraz, { job_workflow_ref: WORKFLOW.replace('refs/heads/main', 'refs/heads/zly') }), /workflowu/],
+    ['przeterminowany', dobre(teraz, { exp: s - 1 }), /przeterminowany/],
+    ['za stary', dobre(teraz, { iat: s - NAJSTARSZY_S - 5 }), /za stary/],
+    ['z przyszłości', dobre(teraz, { iat: s + 600 }), /za stary albo z przyszłości/],
+    ['bez jti', dobre(teraz, { jti: undefined }), /jti/],
+  ];
+  for (const [co, roszczenia, powod] of zle) {
+    const w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(roszczenia), pliki }, { fetchFn: f, teraz, odbiorca: ADRES });
+    assert.equal(w.status, 401, co);
+    assert.match(w.blad, powod, co);
+  }
+  // podpis innym kluczem z tym samym kid, alg none, HS256, podmieniona treść, nieznany kid
+  assert.match((await przyjmijZAkcji(o, { oidc: await obcy.podpisz(dobre(teraz)), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /podpis/);
+  const [h, p] = (await gh.podpisz(dobre(teraz))).split('.');
+  const bezPodpisu = b64u(Buffer.from(JSON.stringify({ alg: 'none', kid: 'k1' }))) + '.' + p + '.';
+  assert.match((await przyjmijZAkcji(o, { oidc: bezPodpisu, pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /RS256/);
+  assert.match((await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre(teraz), { naglowek: { alg: 'HS256', kid: 'k1' } }), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /RS256/);
+  const podmieniona = (await gh.podpisz(dobre(teraz))).split('.');
+  podmieniona[1] = b64u(Buffer.from(JSON.stringify(dobre(teraz, { repository: 'Jozzpoly/Jozz-Commons', ref: 'refs/heads/main', run_id: 'inny' }))));
+  assert.match((await przyjmijZAkcji(o, { oidc: podmieniona.join('.'), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /podpis/);
+  assert.match((await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre(teraz), { naglowek: { alg: 'RS256', kid: 'nieznany' } }), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /nieznany klucz/);
+  assert.equal(o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((x) => x.cechy.odpowiada_na).length, 0, 'nic nie powstało');
+  assert.ok(f.pytan <= 2, 'nieznany kid odświeża klucze najwyżej raz na minutę: ' + f.pytan);
+  void h;
+});
+
+test('RZ8. ścieżki spoza jaskinia/slowa/, README, za dużo plików i za długi tekst odbijają się, zanim dom zapyta GitHuba o klucze', async () => {
+  const { o, uwaga } = await przygotuj();
+  const f = jwks([]);
+  const tekst = plik(uwaga, 'Fable', 'x');
+  for (const [pliki, status] of [
+    [[{ sciezka: 'jaskinia/slowa/../sekret.md', tekst }], 400],
+    [[{ sciezka: 'glos-jozza/x.md', tekst }], 400],
+    [[{ sciezka: 'jaskinia/slowa/README.md', tekst }], 400],
+    [[{ sciezka: 'jaskinia/slowa/a.txt', tekst }], 400],
+    [Array.from({ length: 301 }, (_, i) => ({ sciezka: `jaskinia/slowa/${i}.md`, tekst })), 413],
+    [[{ sciezka: 'jaskinia/slowa/a.md', tekst: 'x'.repeat(8001) }], 413],
+  ]) {
+    const w = await przyjmijZAkcji(o, { oidc: 'a.b.c', pliki }, { fetchFn: f, odbiorca: ADRES });
+    assert.equal(w.status, status, JSON.stringify(w));
+  }
+  assert.equal(f.pytan, 0);
+});
+
+test('RZ9. front domu przepuszcza bez klucza tylko POST na trasę rozmowy (dalej sprawdza token Miejsce); każdy inny zapis bez klucza dalej jest odmową frontu', async () => {
+  const o = miejsce();
+  const env = { WLASCICIEL: 'jozz', KLUCZE: JSON.stringify({}), MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => o.fetch(z) }) }, ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
+  const post = (sciezka, cialo) => worker.fetch(new Request(ADRES + sciezka, { method: 'POST', headers: { 'content-type': 'application/json', origin: ADRES }, body: JSON.stringify(cialo) }), env);
+  const w = await post(ADRES_ROZMOWY, { oidc: 'zly', pliki: [] });
+  assert.equal(w.status, 401);
+  assert.match((await w.json()).blad, /token/, 'odmowa z Miejsca (token), nie z frontu (klucz)');
+  const inny = await post('/api/srodowisko/ruch', { op: 'rz9-proba-01', co: 'poloz', rodzaj: 'notatka/1', cechy: { tytul: 'x' } });
+  assert.equal(inny.status, 401);
+  assert.match((await inny.json()).blad, /potrzebny jest klucz/);
+});

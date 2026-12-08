@@ -820,6 +820,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .uw-st[data-st="zrobione"] { background: color-mix(in srgb, var(--h4) 34%, var(--plate-3)); }
 .uw-st[data-st="częściowo"] { background: color-mix(in srgb, var(--h2) 34%, var(--plate-3)); }
 .uw-st[data-st="myśl"], .uw-st[data-st="pytanie"] { background: color-mix(in srgb, var(--cold) 30%, var(--plate-3)); }
+.uw-st[data-st="odpowiedz"] { background: color-mix(in srgb, var(--h4) 30%, var(--plate-3)); }
+.uw-odp { margin-top: 2px; border-left: 2px solid color-mix(in srgb, var(--h4) 45%, transparent); padding-left: 8px; }
 .agents-jk .agent-text + .agent-text { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
 .agents-jk .agent-note { display: grid; gap: 4px; }
 .agents-jk .agent-note h3 { margin: 6px 0 0; font-size: 14px; }
