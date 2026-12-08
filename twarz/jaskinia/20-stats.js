@@ -72,7 +72,7 @@ function statModel(f) {
   return { f, N, all, acct, ws, fams, P, full, cur, prev, best, bestDi, p25: Math.round(quant(nz, 0.25)), p75: Math.round(quant(nz, 0.75)) };
 }
 const famLabel = fams => fams.length ? fams.map(id => FAM[id]?.name).join(' + ') : t('wszystkie rodziny');
-const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 1)) : m.all ? t('od {0}', diText(m.N - 1)) : t('{0} dni do zrzutu', m.N);
+const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 1)) : m.all ? t('od {0}', diText(m.N - 1)) : t('ostatnie {0} dni', m.N);
 const rangeLabel = r => (RANGES.find(x => x[0] === r) || RANGES[1])[1];
 
 function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text: title }), note ? h('span', { class: 'st-note', text: note }) : null); }

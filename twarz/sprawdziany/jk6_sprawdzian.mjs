@@ -53,7 +53,8 @@ const ONLY = process.env.ONLY || ''; // run one part: desk, repo, phone, claude,
 if (!ONLY || ONLY === 'desk') {
   const { ctx, page, J, wait, shot } = await open();
   const api = await J(() => ({ v: window.Jaskinia?.v, build: JASK_BUILD?.v, types: typeof Jaskinia?.ext?.type, mat: !!__JASK && Object.keys(window.Jaskinia.materialy) }));
-  ok(api.v === 1 && /^6(\.\d+){0,2}$/.test(api.build) && api.types === 'function', 'boot: window.Jaskinia v1 in build 6.x', JSON.stringify(api));
+  // przeniesienie na fundament nowej (8 XII 2026) ma wersję 8.x; umowa window.Jaskinia v1 bez zmian
+  ok(api.v === 1 && /^[68](\.\d+){0,2}$/.test(api.build) && api.types === 'function', 'boot: window.Jaskinia v1 in build 6.x (8.x after the move)', JSON.stringify(api));
   // open Materiały from the API (what a window chooser does)
   const wid = await J(() => Jaskinia.ext.open('materialy'));
   await wait(600);

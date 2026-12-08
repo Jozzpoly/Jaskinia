@@ -181,6 +181,27 @@ await wait(900); await J(() => document.fonts.ready); await wait(200);
   ok(copy.id !== cur && copy.preset === preset, 'a copy keeps the start it came from', `${copy.name}: ${copy.preset}`);
 }
 
+/* ================= a card double-clicked on the Wall opens big, over 90% of the screen ================= */
+{
+  await J(() => __JASK.setSpace('sciana')); await wait(700);
+  const repo = await J(() => { const el = [...document.querySelectorAll('.wc')].find(e => { const b = e.getBoundingClientRect(); return b.width > 40 && b.height > 30 && b.top > 80 && b.left > 60 && b.right < innerWidth * 0.6; }); return el ? el.dataset.repo : null; });
+  ok(!!repo, 'a card on the Wall to double-click', String(repo));
+  const cb = await page.locator(`.wc[data-repo="${repo}"]`).boundingBox();
+  await page.mouse.dblclick(cb.x + cb.width / 2, cb.y + cb.height / 2); await wait(500);
+  const st = await page.locator('.jk-stage').boundingBox();
+  const lens = await J(() => ({ max: __JASK.L.max, lens: __JASK.L.lens, type: __JASK.L.wins[__JASK.L.max]?.type, sel: __JASK.store.sel }));
+  ok(lens.lens && lens.type === 'karta' && lens.sel === repo, 'the double-clicked project opens in its card, big', JSON.stringify(lens));
+  const kb = await page.locator(`.win[data-id="${lens.max}"]`).boundingBox();
+  ok(Math.abs(kb.width - st.width * 0.9) <= 2 && Math.abs(kb.height - st.height * 0.9) <= 2 && Math.abs(kb.x - st.x - st.width * 0.05) <= 2, 'it takes 90% of the screen, in the middle', JSON.stringify(kb));
+  ok(await J(() => [...document.querySelectorAll('.win:not(.maxed)')].some(w => !w.hidden && getComputedStyle(w).visibility === 'visible')), 'the Wall stays visible around it');
+  await shot('03-lens');
+  await page.keyboard.press('Escape'); await wait(300);
+  ok(await J(() => !__JASK.L.max && !__JASK.L.lens), 'Esc goes back to the layout');
+  await page.mouse.dblclick(cb.x + cb.width / 2, cb.y + cb.height / 2); await wait(500);
+  await page.mouse.click(st.x + 8, st.y + st.height / 2); await wait(300);
+  ok(await J(() => !__JASK.L.max), 'a click beside it goes back too');
+}
+
 ok(errs.length === 0, 'no errors during the whole run', errs.join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); SRV.close?.();

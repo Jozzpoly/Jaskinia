@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-08T05:57Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-08T06:20Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -4851,7 +4851,7 @@ function panoramaView() {
       h('span', null, h('i', { class: 'sw-empty', 'aria-hidden': 'true' }), 'puste repo'),
       h('span', null, 'Wielkość działki rośnie z liczbą commitów (pierwiastek). ', h('b', { text: 'nr' }), ' to kolejność założenia, ▶ to strona GitHub Pages.')));
   const facts = h('section', { class: 'wrap facts', 'aria-label': 'Liczby estate’u' },
-    fact(`${C.collected}/${C.expected}`, 'repo w zrzucie', `${C.public} publicznych, ${C.private} prywatnych`),
+    fact(`${C.collected}/${C.expected}`, 'repo w danych', `${C.public} publicznych, ${C.private} prywatnych`),
     fact(fmt(T.commits), plural(T.commits, 'commit', 'commity', 'commitów'), 'ze wszystkich gałęzi'),
     fact(fmt(T.branches), plural(T.branches, 'gałąź', 'gałęzie', 'gałęzi'), 'na zdalnych repo'),
     fact(fmt(T.prs), 'pull requestów', `${fmt(T.prs_open)} otwartych, ${fmt(T.prs_merged)} scalonych`),
@@ -4880,7 +4880,7 @@ function seismo() {
   for (let i = 0; i < nk; i++) { const k = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v0 = days[k] || 0; vals.push(v0); mx = Math.max(mx, v0); }
   const bw = W / n;
   const svg = s('svg', { class: 'seismo', 'data-own-tip': '', viewBox: `0 0 ${W} ${Hh + 2}`, preserveAspectRatio: 'none', role: 'img',
-    'aria-label': `Wszystkie repo razem, dzień po dniu od maja 2026 do zrzutu z ${DS.format(new Date(SNAP * 1000))}. Rekord: ${fmt(mx)} commitów jednego dnia.` });
+    'aria-label': `Wszystkie repo razem, dzień po dniu od maja 2026 do ${DS.format(new Date(SNAP * 1000))}. Rekord: ${fmt(mx)} commitów jednego dnia.` });
   svg.append(s('line', { x1: 0, x2: W, y1: Hh + .5, y2: Hh + .5, stroke: 'var(--rule-2)', 'vector-effect': 'non-scaling-stroke' }));
   const bars = [];
   vals.forEach((v0, i) => {
@@ -4928,7 +4928,7 @@ function seismo() {
   }
   requestAnimationFrame(() => fitTicks(months));
   return h('section', { class: 'wrap seismo-wrap', 'aria-label': 'Puls estate’u' },
-    h('div', { class: 'seismo-h' }, h('span', { text: `Puls: wszystkie repo razem, dzień po dniu od maja 2026 do zrzutu (${DS.format(new Date(SNAP * 1000))})` }), h('a', { href: '#historia', text: 'Pełna historia' })), plot, months);
+    h('div', { class: 'seismo-h' }, h('span', { text: `Puls: wszystkie repo razem, dzień po dniu od maja 2026 do ${DS.format(new Date(SNAP * 1000))}` }), h('a', { href: '#historia', text: 'Pełna historia' })), plot, months);
 }
 /* names under a chart never print over each other or past the right edge: full names, else short ones, else fewer.
    Positions are in per cent of the row, so a window's own zoom does not matter. */
@@ -5145,7 +5145,7 @@ function findingsFeed(opts = {}) {
   const sec = h('section', { class: 'wrap sec feed', 'aria-labelledby': 'h-feed' },
     h('div', { class: 'sec-h' },
       h('div', null, h('h2', { id: 'h-feed', text: 'Co widać od razu' }),
-        h('p', { text: 'Ustalenia liczone regułami z gita i GitHuba przy każdym zrzucie, bez ręcznie pisanych ocen. To fakty z wagą: to, czy usunięcie straci commity, i to, czy nazwa coś znaczy, są rozdzielone. Decyzja należy do Ciebie.' })),
+        h('p', { text: 'Ustalenia liczone regułami z gita i GitHuba przy każdym odświeżeniu danych, bez ręcznie pisanych ocen. To fakty z wagą: to, czy usunięcie straci commity, i to, czy nazwa coś znaczy, są rozdzielone. Decyzja należy do Ciebie.' })),
       h('div', { class: 'side' }, summary)),
     changesStrip(), h('div', { class: 'feed-tools' }, openT), list, h('div', { class: 'feed-more' }, more));
   draw(); sec._draw = draw;
@@ -5387,8 +5387,8 @@ function repoView(r) {
       kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? `${fmt(r.merges)} scaleń` : ''),
       kvs(fmt(r.active_days), plural(r.active_days, 'aktywny dzień', 'aktywne dni', 'aktywnych dni'), r.first_ts ? `od ${day(r.first_ts)}` : ''),
       kvs(fmt(r.branches.length), plural(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi'), r.alias_groups.length ? `${pl(r.alias_groups.length, 'grupa aliasów', 'grupy aliasów', 'grup aliasów')}` : ''),
-      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API w tym zrzucie') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
-      r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API w tym zrzucie') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
+      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
+      r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
       kvs(r.max_day ? fmt(r.max_day[1]) : '—', 'commitów w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
       kvs(r.tree.code_kb != null ? fmt(r.tree.code_kb) + ' KB' : '—', 'kodu na ' + (r.default || 'main'), r.tree.md_kb != null ? `i ${fmt(r.tree.md_kb)} KB dokumentów w ${pl(r.tree.md || 0, 'pliku', 'plikach', 'plikach')} .md` : ''),
       kvs(r.stack.length ? r.stack.slice(0, 2).join(', ') : (r.langs[0]?.[0] || '—'), 'stos', r.stack.length > 2 ? r.stack.slice(2).join(', ') : (r.langs.slice(1, 3).map(l => l[0]).join(', ')), 'word')));
@@ -5412,7 +5412,7 @@ function repoView(r) {
     h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
       r.state ? stateNote(r) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
     h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
-      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym zrzucie. Decyzję zapisać możesz tylko Ty.' }),
+      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. Decyzję zapisać możesz tylko Ty.' }),
       finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
   v.append(h('div', { class: 'wrap' }, crumbs, header, nowPanel, h('div', { class: 'grid2' }, numbers, doors)));
   if (r.branches.length) v.append(h('div', { class: 'wrap' }, forestPanel(r)));
@@ -5595,7 +5595,7 @@ function rhythmPanel(r) {
 }
 function prPanel(r) {
   const sec = h('section', { class: 'panel', 'aria-labelledby': 'h-pr' }, h('h2', { id: 'h-pr', text: 'Otwarte pull requesty' }));
-  if (r.api === false) { sec.append(h('p', { class: 'hint' }, 'Ten zrzut nie ma danych z API GitHuba dla tego repo, więc nie wiem, czy są tu pull requesty. ', h('a', { href: `${r.url}/pulls`, target: '_blank', rel: 'noopener', text: 'Sprawdź na GitHubie' }))); return sec; }
+  if (r.api === false) { sec.append(h('p', { class: 'hint' }, 'Nie ma danych z API GitHuba dla tego repo, więc nie wiem, czy są tu pull requesty. ', h('a', { href: `${r.url}/pulls`, target: '_blank', rel: 'noopener', text: 'Sprawdź na GitHubie' }))); return sec; }
   if (!r.prs.open_list.length) { sec.append(h('p', { class: 'hint', text: r.prs.total ? `Brak otwartych. Łącznie ${pl(r.prs.total, 'PR', 'PR-y', 'PR-ów')}, z czego ${fmt(r.prs.merged)} scalonych.` : 'To repo nie używa pull requestów.' })); return sec; }
   const FIRST = 4, list = r.prs.open_list;
   const card = p => h('div', { class: 'pr' },
@@ -5919,7 +5919,7 @@ function agentsView() {
 function renderFoot() {
   const C = D.estate.coverage;
   $('#foot').replaceChildren(h('div', { class: 'wrap' },
-    h('div', null, h('b', { text: 'Pokrycie i granice pomiaru' }), h('p', { style: { marginTop: '6px' }, text: `${C.collected}/${C.expected} repo w zrzucie z ${when(SNAP)}. ${C.method}` }), h('ul', null, C.limits.map(t => h('li', { text: t })))),
+    h('div', null, h('b', { text: 'Pokrycie i granice pomiaru' }), h('p', { style: { marginTop: '6px' }, text: `${C.collected}/${C.expected} repo w danych z ${when(SNAP)}. ${C.method}` }), h('ul', null, C.limits.map(t => h('li', { text: t })))),
     h('div', null, h('b', { text: 'Prywatność' }), h('p', { style: { marginTop: '6px' }, text: 'Strona jest prywatna i zawiera nazwy prywatnych repo. Zanim ją komuś udostępnisz, pamiętaj, że zobaczy je każdy z linkiem.' }),
       h('p', { style: { marginTop: '10px' } }, 'Zbudował Claude 9 października 2026 na podstawie gita, API GitHuba i nocnej rozmowy z GPT. Wcześniejszy ',
         h('a', { href: 'https://claude.ai/artifact/Bc26EDMWXzWRP8QM6GyAD8', target: '_blank', rel: 'noopener' }, h('em', { text: 'Kataster' })), ' zostaje jako wersja 0, czyli datowane miejsce.'))));
@@ -6353,7 +6353,7 @@ const EN = {
   'To nie wygląda na układ Jaskini.': 'This does not look like a Jaskinia layout.',
   'wszystkie rodziny': 'all families',
   'od {0}': 'since {0}',
-  '{0} dni do zrzutu': '{0} days to the snapshot',
+  'ostatnie {0} dni': 'the last {0} days',
   'bez porównania': 'no comparison',
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
@@ -6502,8 +6502,8 @@ const EN = {
   'Nowa notatka na środku widoku (albo dwuklik w pustym miejscu)': 'New note in the middle of the view (or double-click empty space)',
   'Ramki, powiązania, mapka': 'Frames, links, corner map',
   'Widok': 'View',
-  'Kolor: życie projektu w chwili zrzutu': 'Colour: the project\'s life at snapshot time',
-  'Ostatni commit (w chwili zrzutu):': 'Last commit (at snapshot time):',
+  'Kolor: życie projektu w chwili danych': 'Colour: the project\'s life at the moment of the data',
+  'Ostatni commit (w chwili danych):': 'Last commit (at the moment of the data):',
   'ustalenia do decyzji': 'findings waiting for a decision',
   'Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.': 'Select a project: click it on the map, in the cadastre, in the list, or pick it at the top.',
   'Szukaj projektu': 'Search for a project',
@@ -6539,7 +6539,7 @@ const EN = {
   'Notatka jest w koszu (Ustawienia → Kosz).': 'The note is in the trash (Settings → Trash).',
   'Rekord skopiowany': 'Record copied',
   'Kopiuj rekord': 'Copy the record',
-  'zrzut z': 'snapshot of',
+  'dane z': 'data of',
   'Okres': 'Period',
   'Okres i rodziny: wspólne dla wszystkich okien statystyk w tym układzie': 'Period and families: shared by all statistics windows in this layout',
   'Rodziny: wspólne dla wszystkich okien statystyk w tym układzie': 'Families: shared by all statistics windows in this layout',
@@ -6574,7 +6574,7 @@ const EN = {
   '„Jak system” idzie za ustawieniem telefonu albo komputera.': '“Like the system” follows your phone or computer.',
   'Ten motyw ma jedną jasność: tak został pomyślany.': 'This theme has one brightness: that is how it was meant.',
   'Kolory życia': 'Life colours',
-  'Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili zrzutu. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.': 'The colour of a parcel, card or bar says how long ago the last commit was at snapshot time. Red is kept for what needs attention.',
+  'Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili danych. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.': 'The colour of a parcel, card or bar says how long ago the last commit was at the moment of the data. Red is kept for what needs attention.',
   'Rozmiar': 'Size',
   'Rozmiar interfejsu': 'Interface size',
   'Paski, przyciski i zakładki. Na dotyku przyciski i tak są duże.': 'Bars, buttons and tabs. On touch the buttons are large anyway.',
@@ -6716,13 +6716,13 @@ const EN = {
   'prawy klik': 'right click',
   'menu okna albo zakładki': 'the window\'s or tab\'s menu',
   'Dane': 'Data',
-  'zrzut repozytoriów': 'repository snapshot',
+  'dane repozytoriów': 'repository data',
   'pokrycie': 'coverage',
   'razem': 'total',
   'zapis Jaskini w tej przeglądarce': 'Jaskinia\'s storage in this browser',
   'niedostępny': 'unavailable',
   'Gdzie to wszystko jest': 'Where all of this lives',
-  'Układy, notatki, zapisy, kopie i kosz są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Żeby przenieść Jaskinię, użyj eksportu. Dane o projektach to zrzut z GitHuba wbudowany w stronę: odświeża go Claude (regen).': 'Layouts, notes, saves, copies and the trash live only in this browser, on this device. Nothing is sent anywhere. To move Jaskinia, use the export. The project data is a GitHub snapshot built into the page: Claude refreshes it (regen).',
+  'Układy, notatki, zapisy, kopie i kosz są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Żeby przenieść Jaskinię, użyj eksportu. Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.': 'Layouts, notes, saves, copies and the trash live only in this browser, on this device. Nothing is sent anywhere. To move Jaskinia, use the export. The page reads the project data when it opens: from GitHub through the Place and from the facts file; they refresh by themselves.',
   'Wersja': 'Version',
   'Jaskinia v2 · 14 paź 2026 · zbudowana na panelach Biblioteki.': 'Jaskinia v2 · 14 Oct 2026 · built on the Library\'s panels.',
   'Plik gotowy: {0}': 'File ready: {0}',
@@ -6754,14 +6754,16 @@ const EN = {
   'przywrócenie okna „{0}”': 'bringing back the window “{0}”',
   'zapomnienie zamkniętego okna „{0}”': 'forgetting the closed window “{0}”',
   'Zapomnij': 'Forget',
+  'duży podgląd: {0}': 'big view: {0}',
   'przywołanie okna {0} na ekran': 'bringing the window {0} onto the screen',
   'Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.': 'Data of {0} ({1}). They refresh by themselves; the page reads them when it opens.',
   'O danych: z {0}': 'About the data: of {0}',
-  'Commity, dni pracy, scalenia i PR: z GitHuba przez Miejsce, stan na {0} ({1}); {2} repo.': 'Commits, working days, merges and PRs: from GitHub through the Place, as of {0} ({1}); {2} repos.',
-  'Miejsce nie odpowiedziało przy otwarciu strony, więc wszystko jest z pliku faktów.': 'The Place did not answer when the page opened, so everything comes from the facts file.',
-  'Godziny pracy, dni tygodnia, notatka stanu, README, dokumenty wejścia, drzewo plików i wiedza: z pliku faktów, który automat liczy z pełnych klonów co kilka godzin; plik z {0} ({1}). Pokrycie: {2} z {3} repo.': 'Working hours, weekdays, the state note, README, entry documents, the file tree and the knowledge: from the facts file an automaton counts from full clones every few hours; file of {0} ({1}). Coverage: {2} of {3} repos.',
+  'Miejsce nie odpowiedziało przy otwarciu strony.': 'The Place did not answer when the page opened.',
+  'Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.': 'The data come from the facts file an automaton counts from full clones of the repositories every few hours: commits, working days and hours, branches, PRs, the state note, README and the knowledge. File of {0} ({1}). Coverage: {2} of {3} repos.',
+  'Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.': 'The new Jaskinia\'s Place (as of {0}) reads the same file and adds fresher commits when it has them; now in {1} repos.',
+  'Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.': 'The new Jaskinia\'s Place (as of {0}) reads the same file and adds fresher commits when it has them; right now it has none.',
   'Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.': 'Life colours show the state at the moment of the data. The page reads the data when it opens; what came later shows after a reload.',
-  'Część danych ma ponad dobę, więc automat, który je odświeża, stoi.': 'Part of the data is over a day old, so the automaton that refreshes it has stopped.',
+  'Dane mają ponad dobę, więc automat, który je odświeża, stoi.': 'The data are over a day old, so the automaton that refreshes them has stopped.',
   'Dane: zrzut repozytoriów z {0}. Kolory pokazują stan z tamtej chwili.': 'Data: repository snapshot of {0}. The colours show the state at that moment.',
   'Granica między oknami. Przeciągnij, żeby zmienić proporcje; dwuklik wyrównuje; strzałki przesuwają.': 'Border between windows. Drag to change proportions; double-click evens them; arrows move it.',
   'wyrównanie dwóch części': 'evening two parts',
@@ -6877,6 +6879,13 @@ const EN = {
   'Zakładki u góry': 'The tabs at the top',
   'to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.': 'are your layouts. Double-click renames, right click: save, restore, duplicate, delete (to the trash). Drag them to reorder.',
   'przeciągnij kartę, żeby ją przenieść; puste miejsce przesuwa widok; kółko przybliża; róg zaznaczonej karty zmienia jej rozmiar.': 'drag a card to move it; empty space pans the view; the wheel zooms; the corner of the picked card resizes it.',
+  'Środkowy przycisk myszy:': 'Middle mouse button:',
+  'przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.': 'moves the content of a window. There are no scroll bars; the wheel scrolls too.',
+  'Wyjęte okno': 'A floating window',
+  'jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.': 'goes wherever you take it, past the edge of the screen too. Pick the same kind of window and it comes back on screen; Ctrl+Z does too.',
+  'Zamknięte okno': 'A closed window',
+  'zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.': 'leaves a small button at the edge. A click brings it back as it was; right click: forget it.',
+  'przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).': 'drag a card to move it; the left button on empty space selects with a band, the middle one pans the view; the wheel zooms; a side or corner of the picked card resizes it (the cursor shows it).',
   'cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.': 'undoes and redoes layout changes. It never undoes notes: they live apart.',
   'zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).': 'saves the current layout under its name and time (Jaskinia menu → Saved layouts).',
   'Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.': 'Everything saves itself, in this browser. Every few hours and before every risky step Jaskinia makes a copy. Deleted things go to the trash.',
@@ -7271,7 +7280,7 @@ const EN = {
   'Nie ma w bibliotece materiału {0}.': 'There is no material {0} in the library.', 'materiał {0} nie ma ustawień nr {1}': 'material {0} has no settings revision {1}',
   'Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana': 'Add a whole folder: models with their textures; other files are not read',
   'Plik z układami, notatkami i zapisami. Na innym urządzeniu (albo po wyczyszczeniu przeglądarki) wczytasz go w imporcie. Modeli z Materiałów w nim nie ma: zostają w bibliotece tej przeglądarki, a ich pliki masz u siebie na dysku.': 'A file with layouts, notes and saves. On another device (or after clearing the browser) you load it in the import. Models from Materials are not in it: they stay in this browser\'s library, and you have their files on your disk.',
-  'Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach to zrzut z GitHuba wbudowany w stronę: odświeża go Claude (regen).': 'Layouts, notes, saves, copies, the trash and Materials are only in this browser, on this device. I send them nowhere. Several Jaskinia tabs at once merge their changes. To move Jaskinia, use the export (without models). The project data is a GitHub snapshot built into the page: Claude refreshes it (regen).',
+  'Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.': 'Layouts, notes, saves, copies, the trash and Materials are only in this browser, on this device. I send them nowhere. Several Jaskinia tabs at once merge their changes. To move Jaskinia, use the export (without models). The page reads the project data when it opens: from GitHub through the Place and from the facts file; they refresh by themselves.',
   'Sam': 'Auto', 'Paski, przyciski i zakładki. „Sam”: zwarty przy myszy, jak w Blenderze, żeby miejsce należało do treści; na dotyku większy.': 'Bars, buttons and tabs. “Auto”: compact with a mouse, like Blender, so the space belongs to the content; larger on touch.',
   'Zagraj w nowym oknie obok': 'Play in a new window beside', 'w nowym oknie obok': 'in a new window beside', 'w oknie gry': 'in the game window', 'gra w oknie: {0}': 'game in the window: {0}',
   'mysz rozgląda się, WASD idzie, Spacja skacze, Shift biegnie, F lata (Spacja w górę, Shift w dół), kółko myszy zmienia prędkość, Esc puszcza mysz': 'the mouse looks around, WASD walks, Space jumps, Shift runs, F flies (Space up, Shift down), the mouse wheel sets the speed, Esc lets go of the mouse',
@@ -7558,6 +7567,7 @@ function validLayout(L, known) {
   }
   for (const k of Object.keys(L.wins)) if (!ids.includes(k) && !L.floats.some(f => f.id === k)) delete L.wins[k];
   if (L.max && !L.wins[L.max]) L.max = null;
+  L.lens = !!(L.lens && L.max);
   if (L.focus && !L.wins[L.focus]) L.focus = null;
   L.stats = L.stats && typeof L.stats === 'object' ? L.stats : {};
   // closed windows waiting at the edge with their way back (the owner, 15 Nov 13:48); one of a kind this build does not know stays out
@@ -8071,7 +8081,7 @@ function statModel(f) {
   return { f, N, all, acct, ws, fams, P, full, cur, prev, best, bestDi, p25: Math.round(quant(nz, 0.25)), p75: Math.round(quant(nz, 0.75)) };
 }
 const famLabel = fams => fams.length ? fams.map(id => FAM[id]?.name).join(' + ') : t('wszystkie rodziny');
-const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 1)) : m.all ? t('od {0}', diText(m.N - 1)) : t('{0} dni do zrzutu', m.N);
+const chartSpanNote = m => m.acct ? t('od założenia konta, {0}', diText(m.N - 1)) : m.all ? t('od {0}', diText(m.N - 1)) : t('ostatnie {0} dni', m.N);
 const rangeLabel = r => (RANGES.find(x => x[0] === r) || RANGES[1])[1];
 
 function stHead(title, note) { return h('div', { class: 'st-h' }, h('h3', { text: title }), note ? h('span', { class: 'st-note', text: note }) : null); }
@@ -8887,8 +8897,9 @@ function renderWall(box, c) {
     pick(k, add);
     if (k.startsWith('c:')) c.select(k.slice(2));
     if (!again) return;
-    // a double click: a card opens its whole story, a frame wants a new name
-    if (k.startsWith('c:')) c.openType('karta', { free: true });
+    // a double click: a card opens its whole story, big, over 90% of the screen (the owner, 16 Nov: “aby zajmował 90%
+    // ekranu”); Esc or a click beside it goes back. A frame wants a new name.
+    if (k.startsWith('c:')) c.openType('karta', { free: true, lens: true });
     else if (k.startsWith('f:')) renameFrame(k.slice(2));
   }
   function clickEmpty(gg, e) {
@@ -9220,8 +9231,8 @@ const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
 /* what the colours mean: life as of the snapshot, calm when old, red only for what needs attention */
 function lifeLegend() {
-  return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili zrzutu') },
-    h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili zrzutu):') }),
+  return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili danych') },
+    h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili danych):') }),
     [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej'], [null, 'pusto']].map(([c0, tx]) =>
       h('span', { class: 'lg-i' }, h('i', { class: c0 ? '' : 'hatched', style: c0 ? { background: `var(${c0})` } : null }), t(tx))),
     h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do decyzji')));
@@ -9348,7 +9359,7 @@ function renderRaw(box, c) {
   if (!r) { box.append(noRepo()); return; }
   const txt = JSON.stringify(B.rawRecord(r), null, 1);
   box.append(pad(h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', onclick: () => B.copyText(txt, t('Rekord skopiowany')) }, icon('copy', 14), t('Kopiuj rekord')),
-    h('span', { class: 'faint', text: `${r.name} · ${t('zrzut z')} ${when(SNAP)}` })), h('pre', { class: 'raw', text: txt })));
+    h('span', { class: 'faint', text: `${r.name} · ${t('dane z')} ${when(SNAP)}` })), h('pre', { class: 'raw', text: txt })));
 }
 
 /* stats windows share one period and one family filter per workspace */
@@ -9601,7 +9612,7 @@ const SET_SECTIONS = {
           setSeg(t('Jasność'), prefs.scheme, [['auto', 'Jak system'], ['ciemna', 'Ciemna'], ['jasna', 'Jasna']], v => { setPref('scheme', v); draw(); }))
           : h('p', { class: 'set-note', text: t('Ten motyw ma jedną jasność: tak został pomyślany.') })),
       setCard(t('Kolory życia'),
-        h('p', { class: 'set-note', text: t('Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili zrzutu. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.') }),
+        h('p', { class: 'set-note', text: t('Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili danych. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.') }),
         h('div', { class: 'ramp-grid' }, Object.entries(LIFE_RAMPS).map(([k, X]) => h('button', { class: 'ramp' + (prefs.life === k ? ' on' : ''), type: 'button', 'aria-pressed': String(prefs.life === k), onclick: () => { setPref('life', k); draw(); } },
           h('span', { class: 'ramp-s', 'data-life': k }, ['--h5', '--h4', '--h3', '--h2', '--h1', '--h0'].map(v => h('i', { style: { background: `var(${v})` } }))),
           h('b', { text: t(X.name) }), h('small', { text: t(X.desc) }))))),
@@ -9756,11 +9767,11 @@ const SET_SECTIONS = {
     const C = D.estate.coverage, T = D.estate.totals;
     return h('div', { class: 'set-body' },
       setCard(t('Dane'), h('ul', { class: 'set-facts' },
-        h('li', null, h('span', { text: t('zrzut repozytoriów') }), h('b', { text: when(SNAP) })),
+        h('li', null, h('span', { text: t('dane repozytoriów') }), h('b', { text: when(SNAP) })),
         h('li', null, h('span', { text: t('pokrycie') }), h('b', { text: `${C.collected}/${C.expected} repo` })),
         h('li', null, h('span', { text: t('razem') }), h('b', { text: `${fmt(T.commits)} commitów · ${T.branches} gałęzi` })),
         h('li', null, h('span', { text: t('zapis Jaskini w tej przeglądarce') }), h('b', { text: storageOK ? `${Math.round(bytes / 1024)} KB` : t('niedostępny') })))),
-      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach to zrzut z GitHuba wbudowany w stronę: odświeża go Claude (regen).') })),
+      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
         h('li', null, h('span', { text: t('zbudowana') }), h('b', { text: builtShort() })),
@@ -9826,7 +9837,7 @@ function importReplace(o) {
 let space = null, L = null;  // the workspace on screen and its layout
 const hist = {};             // workspace id -> {undo: [], redo: []} (this session only; copies cover the rest)
 const RT = new Map();        // window id -> runtime parts (element, header, body…)
-let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, selStyle, dockEl, sheetEl, toastBox;
+let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, lensEl, selStyle, dockEl, sheetEl, toastBox;
 let rects = { wins: {}, divs: [] };
 let phone = false;           // one window at a time (narrow screens)
 let drag = null;             // the shell gesture in progress: {cancel()}
@@ -9916,7 +9927,8 @@ function buildChrome() {
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
   closedBox = h('div', { class: 'jk-closed-box' });
-  stage.append(dropEl, compassEl, closedBox);
+  lensEl = h('div', { class: 'jk-lens', hidden: true, title: t('Wróć do układu (Esc)'), onclick: () => { if (L.max) toggleMax(L.max); } });
+  stage.append(dropEl, compassEl, closedBox, lensEl);
   sheetEl = h('div', { class: 'jk-sheet', hidden: true, role: 'status' });
   dockEl = h('nav', { class: 'jk-dock', hidden: true, 'aria-label': t('Okna tego układu') });
   toastBox = h('div', { class: 'jk-toasts', 'aria-live': 'polite' });
@@ -9976,12 +9988,15 @@ function apply() {
     rects = layoutRects(L.tree, W, Hh);
     for (const [id, r] of Object.entries(rects.wins)) place(id, r, false, 0);
     L.floats.forEach((f, i) => place(f.id, floatPx(f, W, Hh), true, i));
-    if (L.max) place(L.max, { x: 0, y: 0, w: W, h: Hh }, isFloat(L.max), 0, true);
-    for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id);
+    // a lens (a card double-clicked on the Wall) takes 90% of the screen and leaves the rest showing, dimmed (the owner, 16 Nov)
+    if (L.max) place(L.max, L.lens ? { x: W * 0.05, y: Hh * 0.05, w: W * 0.9, h: Hh * 0.9 } : { x: 0, y: 0, w: W, h: Hh }, isFloat(L.max), 0, true);
+    for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id && !L.lens);
     drawDividers(L.max ? [] : rects.divs);
   }
   drawClosed(W, Hh);
   root.classList.toggle('has-max', !phone && !!L.max);
+  root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
+  if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
   renderDock();
   tabArrows();
@@ -10312,9 +10327,9 @@ function restoreClosed(key) {
       L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
       dockBack(L, id);
     }
-    L.focus = id;
   });
   if (!ok) return;
+  focusWin(id); if (isFloat(id)) raiseFloat(id);
   const rt = RT.get(id);
   if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
@@ -10357,6 +10372,7 @@ function raiseFloat(id) {
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
   L.max = L.max === id ? null : id;
+  L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
@@ -10453,6 +10469,7 @@ function openWinOfType(type, opts = {}) {
     else if (L.max && L.max !== ex) toggleMax(ex);
     RT.get(ex)?.el.classList.add('flash');
     setTimeout(() => RT.get(ex)?.el.classList.remove('flash'), 700);
+    if (opts.lens) lensOn(ex);
     return ex;
   }
   const id = newWinId(), W = stage.clientWidth, Hh = stage.clientHeight;
@@ -10465,7 +10482,18 @@ function openWinOfType(type, opts = {}) {
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
+  if (opts.lens) lensOn(id);
   return id;
+}
+/* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
+function lensOn(id) {
+  if (phone || !L.wins[id]) return;
+  L.max = id; L.lens = true;
+  logEv(t('duży podgląd: {0}', tname(id)));
+  closeMenus(); apply();
+  for (const x of allIds()) updateHead(x);
+  persist();
+  RT.get(id)?.back.focus({ preventScroll: true });
 }
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
@@ -10931,15 +10959,18 @@ function mainMenu(anchor) {
   ]);
 }
 function snapInfo(anchor) {
-  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik);
+  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
-    h('p', null, m ? t('Commity, dni pracy, scalenia i PR: z GitHuba przez Miejsce, stan na {0} ({1}); {2} repo.', m.when, m.ago, Z.repo_z_miejsca)
-      : t('Miejsce nie odpowiedziało przy otwarciu strony, więc wszystko jest z pliku faktów.')),
-    f ? h('p', null, t('Godziny pracy, dni tygodnia, notatka stanu, README, dokumenty wejścia, drzewo plików i wiedza: z pliku faktów, który automat liczy z pełnych klonów co kilka godzin; plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
+    // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
+    f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    h('p', null, m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
+      : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
+      : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
     h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
-    (m && m.days > 1) || (f && f.days > 1) ? h('p', { class: 'warn', text: t('Część danych ma ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
+    snapAgeDays() > 1 ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
 function askReset(anchor) {
@@ -11060,7 +11091,10 @@ function openHelp(anchor) {
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),
-        li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; puste miejsce przesuwa widok; kółko przybliża; róg zaznaczonej karty zmienia jej rozmiar.')),
+        li(t('Środkowy przycisk myszy:'), t('przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.')),
+        li(t('Wyjęte okno'), t('jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.')),
+        li(t('Zamknięte okno'), t('zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.')),
+        li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     h('p', { class: 'hb-foot', text: t('Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));

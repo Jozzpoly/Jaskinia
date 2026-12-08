@@ -105,7 +105,7 @@ const SET_SECTIONS = {
           setSeg(t('Jasność'), prefs.scheme, [['auto', 'Jak system'], ['ciemna', 'Ciemna'], ['jasna', 'Jasna']], v => { setPref('scheme', v); draw(); }))
           : h('p', { class: 'set-note', text: t('Ten motyw ma jedną jasność: tak został pomyślany.') })),
       setCard(t('Kolory życia'),
-        h('p', { class: 'set-note', text: t('Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili zrzutu. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.') }),
+        h('p', { class: 'set-note', text: t('Kolor działki, karty i słupka mówi, jak dawno był ostatni commit w chwili danych. Czerwień jest zarezerwowana dla tego, co wymaga uwagi.') }),
         h('div', { class: 'ramp-grid' }, Object.entries(LIFE_RAMPS).map(([k, X]) => h('button', { class: 'ramp' + (prefs.life === k ? ' on' : ''), type: 'button', 'aria-pressed': String(prefs.life === k), onclick: () => { setPref('life', k); draw(); } },
           h('span', { class: 'ramp-s', 'data-life': k }, ['--h5', '--h4', '--h3', '--h2', '--h1', '--h0'].map(v => h('i', { style: { background: `var(${v})` } }))),
           h('b', { text: t(X.name) }), h('small', { text: t(X.desc) }))))),
@@ -260,11 +260,11 @@ const SET_SECTIONS = {
     const C = D.estate.coverage, T = D.estate.totals;
     return h('div', { class: 'set-body' },
       setCard(t('Dane'), h('ul', { class: 'set-facts' },
-        h('li', null, h('span', { text: t('zrzut repozytoriów') }), h('b', { text: when(SNAP) })),
+        h('li', null, h('span', { text: t('dane repozytoriów') }), h('b', { text: when(SNAP) })),
         h('li', null, h('span', { text: t('pokrycie') }), h('b', { text: `${C.collected}/${C.expected} repo` })),
         h('li', null, h('span', { text: t('razem') }), h('b', { text: `${fmt(T.commits)} commitów · ${T.branches} gałęzi` })),
         h('li', null, h('span', { text: t('zapis Jaskini w tej przeglądarce') }), h('b', { text: storageOK ? `${Math.round(bytes / 1024)} KB` : t('niedostępny') })))),
-      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach to zrzut z GitHuba wbudowany w stronę: odświeża go Claude (regen).') })),
+      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
         h('li', null, h('span', { text: t('zbudowana') }), h('b', { text: builtShort() })),

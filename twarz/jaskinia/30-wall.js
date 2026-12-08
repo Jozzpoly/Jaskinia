@@ -595,8 +595,9 @@ function renderWall(box, c) {
     pick(k, add);
     if (k.startsWith('c:')) c.select(k.slice(2));
     if (!again) return;
-    // a double click: a card opens its whole story, a frame wants a new name
-    if (k.startsWith('c:')) c.openType('karta', { free: true });
+    // a double click: a card opens its whole story, big, over 90% of the screen (the owner, 16 Nov: “aby zajmował 90%
+    // ekranu”); Esc or a click beside it goes back. A frame wants a new name.
+    if (k.startsWith('c:')) c.openType('karta', { free: true, lens: true });
     else if (k.startsWith('f:')) renameFrame(k.slice(2));
   }
   function clickEmpty(gg, e) {

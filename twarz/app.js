@@ -714,7 +714,7 @@ function panoramaView() {
       h('span', null, h('i', { class: 'sw-empty', 'aria-hidden': 'true' }), 'puste repo'),
       h('span', null, 'Wielkość działki rośnie z liczbą commitów (pierwiastek). ', h('b', { text: 'nr' }), ' to kolejność założenia, ▶ to strona GitHub Pages.')));
   const facts = h('section', { class: 'wrap facts', 'aria-label': 'Liczby estate’u' },
-    fact(`${C.collected}/${C.expected}`, 'repo w zrzucie', `${C.public} publicznych, ${C.private} prywatnych`),
+    fact(`${C.collected}/${C.expected}`, 'repo w danych', `${C.public} publicznych, ${C.private} prywatnych`),
     fact(fmt(T.commits), plural(T.commits, 'commit', 'commity', 'commitów'), 'ze wszystkich gałęzi'),
     fact(fmt(T.branches), plural(T.branches, 'gałąź', 'gałęzie', 'gałęzi'), 'na zdalnych repo'),
     fact(fmt(T.prs), 'pull requestów', `${fmt(T.prs_open)} otwartych, ${fmt(T.prs_merged)} scalonych`),
@@ -743,7 +743,7 @@ function seismo() {
   for (let i = 0; i < nk; i++) { const k = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v0 = days[k] || 0; vals.push(v0); mx = Math.max(mx, v0); }
   const bw = W / n;
   const svg = s('svg', { class: 'seismo', 'data-own-tip': '', viewBox: `0 0 ${W} ${Hh + 2}`, preserveAspectRatio: 'none', role: 'img',
-    'aria-label': `Wszystkie repo razem, dzień po dniu od maja 2026 do zrzutu z ${DS.format(new Date(SNAP * 1000))}. Rekord: ${fmt(mx)} commitów jednego dnia.` });
+    'aria-label': `Wszystkie repo razem, dzień po dniu od maja 2026 do ${DS.format(new Date(SNAP * 1000))}. Rekord: ${fmt(mx)} commitów jednego dnia.` });
   svg.append(s('line', { x1: 0, x2: W, y1: Hh + .5, y2: Hh + .5, stroke: 'var(--rule-2)', 'vector-effect': 'non-scaling-stroke' }));
   const bars = [];
   vals.forEach((v0, i) => {
@@ -791,7 +791,7 @@ function seismo() {
   }
   requestAnimationFrame(() => fitTicks(months));
   return h('section', { class: 'wrap seismo-wrap', 'aria-label': 'Puls estate’u' },
-    h('div', { class: 'seismo-h' }, h('span', { text: `Puls: wszystkie repo razem, dzień po dniu od maja 2026 do zrzutu (${DS.format(new Date(SNAP * 1000))})` }), h('a', { href: '#historia', text: 'Pełna historia' })), plot, months);
+    h('div', { class: 'seismo-h' }, h('span', { text: `Puls: wszystkie repo razem, dzień po dniu od maja 2026 do ${DS.format(new Date(SNAP * 1000))}` }), h('a', { href: '#historia', text: 'Pełna historia' })), plot, months);
 }
 /* names under a chart never print over each other or past the right edge: full names, else short ones, else fewer.
    Positions are in per cent of the row, so a window's own zoom does not matter. */
@@ -1008,7 +1008,7 @@ function findingsFeed(opts = {}) {
   const sec = h('section', { class: 'wrap sec feed', 'aria-labelledby': 'h-feed' },
     h('div', { class: 'sec-h' },
       h('div', null, h('h2', { id: 'h-feed', text: 'Co widać od razu' }),
-        h('p', { text: 'Ustalenia liczone regułami z gita i GitHuba przy każdym zrzucie, bez ręcznie pisanych ocen. To fakty z wagą: to, czy usunięcie straci commity, i to, czy nazwa coś znaczy, są rozdzielone. Decyzja należy do Ciebie.' })),
+        h('p', { text: 'Ustalenia liczone regułami z gita i GitHuba przy każdym odświeżeniu danych, bez ręcznie pisanych ocen. To fakty z wagą: to, czy usunięcie straci commity, i to, czy nazwa coś znaczy, są rozdzielone. Decyzja należy do Ciebie.' })),
       h('div', { class: 'side' }, summary)),
     changesStrip(), h('div', { class: 'feed-tools' }, openT), list, h('div', { class: 'feed-more' }, more));
   draw(); sec._draw = draw;
@@ -1250,8 +1250,8 @@ function repoView(r) {
       kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? `${fmt(r.merges)} scaleń` : ''),
       kvs(fmt(r.active_days), plural(r.active_days, 'aktywny dzień', 'aktywne dni', 'aktywnych dni'), r.first_ts ? `od ${day(r.first_ts)}` : ''),
       kvs(fmt(r.branches.length), plural(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi'), r.alias_groups.length ? `${pl(r.alias_groups.length, 'grupa aliasów', 'grupy aliasów', 'grup aliasów')}` : ''),
-      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API w tym zrzucie') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
-      r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API w tym zrzucie') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
+      r.api === false ? kvs('?', 'pull requestów', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.prs.total), 'pull requestów', `${fmt(r.prs.open)} otwartych (${fmt(r.prs.draft)} szkiców), ${fmt(r.prs.merged)} scalonych`),
+      r.api === false ? kvs('?', 'przebiegi CI', 'nieznane: brak danych z API GitHuba dla tego repo') : kvs(fmt(r.ci.runs), plural(r.ci.runs, 'przebieg CI', 'przebiegi CI', 'przebiegów CI'), K ? `na ${r.default}: ${ciWord(K.c)} ${ago(isoTs(K.t))}` : 'na gałęzi domyślnej: brak w ostatnich 100'),
       kvs(r.max_day ? fmt(r.max_day[1]) : '—', 'commitów w rekordowym dniu', r.max_day ? DF.format(new Date(r.max_day[0] + 'T12:00:00Z')) : ''),
       kvs(r.tree.code_kb != null ? fmt(r.tree.code_kb) + ' KB' : '—', 'kodu na ' + (r.default || 'main'), r.tree.md_kb != null ? `i ${fmt(r.tree.md_kb)} KB dokumentów w ${pl(r.tree.md || 0, 'pliku', 'plikach', 'plikach')} .md` : ''),
       kvs(r.stack.length ? r.stack.slice(0, 2).join(', ') : (r.langs[0]?.[0] || '—'), 'stos', r.stack.length > 2 ? r.stack.slice(2).join(', ') : (r.langs.slice(1, 3).map(l => l[0]).join(', ')), 'word')));
@@ -1275,7 +1275,7 @@ function repoView(r) {
     h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
       r.state ? stateNote(r) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
     h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
-      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym zrzucie. Decyzję zapisać możesz tylko Ty.' }),
+      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. Decyzję zapisać możesz tylko Ty.' }),
       finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
   v.append(h('div', { class: 'wrap' }, crumbs, header, nowPanel, h('div', { class: 'grid2' }, numbers, doors)));
   if (r.branches.length) v.append(h('div', { class: 'wrap' }, forestPanel(r)));
@@ -1458,7 +1458,7 @@ function rhythmPanel(r) {
 }
 function prPanel(r) {
   const sec = h('section', { class: 'panel', 'aria-labelledby': 'h-pr' }, h('h2', { id: 'h-pr', text: 'Otwarte pull requesty' }));
-  if (r.api === false) { sec.append(h('p', { class: 'hint' }, 'Ten zrzut nie ma danych z API GitHuba dla tego repo, więc nie wiem, czy są tu pull requesty. ', h('a', { href: `${r.url}/pulls`, target: '_blank', rel: 'noopener', text: 'Sprawdź na GitHubie' }))); return sec; }
+  if (r.api === false) { sec.append(h('p', { class: 'hint' }, 'Nie ma danych z API GitHuba dla tego repo, więc nie wiem, czy są tu pull requesty. ', h('a', { href: `${r.url}/pulls`, target: '_blank', rel: 'noopener', text: 'Sprawdź na GitHubie' }))); return sec; }
   if (!r.prs.open_list.length) { sec.append(h('p', { class: 'hint', text: r.prs.total ? `Brak otwartych. Łącznie ${pl(r.prs.total, 'PR', 'PR-y', 'PR-ów')}, z czego ${fmt(r.prs.merged)} scalonych.` : 'To repo nie używa pull requestów.' })); return sec; }
   const FIRST = 4, list = r.prs.open_list;
   const card = p => h('div', { class: 'pr' },
@@ -1782,7 +1782,7 @@ function agentsView() {
 function renderFoot() {
   const C = D.estate.coverage;
   $('#foot').replaceChildren(h('div', { class: 'wrap' },
-    h('div', null, h('b', { text: 'Pokrycie i granice pomiaru' }), h('p', { style: { marginTop: '6px' }, text: `${C.collected}/${C.expected} repo w zrzucie z ${when(SNAP)}. ${C.method}` }), h('ul', null, C.limits.map(t => h('li', { text: t })))),
+    h('div', null, h('b', { text: 'Pokrycie i granice pomiaru' }), h('p', { style: { marginTop: '6px' }, text: `${C.collected}/${C.expected} repo w danych z ${when(SNAP)}. ${C.method}` }), h('ul', null, C.limits.map(t => h('li', { text: t })))),
     h('div', null, h('b', { text: 'Prywatność' }), h('p', { style: { marginTop: '6px' }, text: 'Strona jest prywatna i zawiera nazwy prywatnych repo. Zanim ją komuś udostępnisz, pamiętaj, że zobaczy je każdy z linkiem.' }),
       h('p', { style: { marginTop: '10px' } }, 'Zbudował Claude 9 października 2026 na podstawie gita, API GitHuba i nocnej rozmowy z GPT. Wcześniejszy ',
         h('a', { href: 'https://claude.ai/artifact/Bc26EDMWXzWRP8QM6GyAD8', target: '_blank', rel: 'noopener' }, h('em', { text: 'Kataster' })), ' zostaje jako wersja 0, czyli datowane miejsce.'))));

@@ -224,6 +224,7 @@ function validLayout(L, known) {
   }
   for (const k of Object.keys(L.wins)) if (!ids.includes(k) && !L.floats.some(f => f.id === k)) delete L.wins[k];
   if (L.max && !L.wins[L.max]) L.max = null;
+  L.lens = !!(L.lens && L.max);
   if (L.focus && !L.wins[L.focus]) L.focus = null;
   L.stats = L.stats && typeof L.stats === 'object' ? L.stats : {};
   // closed windows waiting at the edge with their way back (the owner, 15 Nov 13:48); one of a kind this build does not know stays out

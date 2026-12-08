@@ -2,7 +2,7 @@
 let space = null, L = null;  // the workspace on screen and its layout
 const hist = {};             // workspace id -> {undo: [], redo: []} (this session only; copies cover the rest)
 const RT = new Map();        // window id -> runtime parts (element, header, body…)
-let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, selStyle, dockEl, sheetEl, toastBox;
+let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, lensEl, selStyle, dockEl, sheetEl, toastBox;
 let rects = { wins: {}, divs: [] };
 let phone = false;           // one window at a time (narrow screens)
 let drag = null;             // the shell gesture in progress: {cancel()}
@@ -92,7 +92,8 @@ function buildChrome() {
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
   closedBox = h('div', { class: 'jk-closed-box' });
-  stage.append(dropEl, compassEl, closedBox);
+  lensEl = h('div', { class: 'jk-lens', hidden: true, title: t('Wróć do układu (Esc)'), onclick: () => { if (L.max) toggleMax(L.max); } });
+  stage.append(dropEl, compassEl, closedBox, lensEl);
   sheetEl = h('div', { class: 'jk-sheet', hidden: true, role: 'status' });
   dockEl = h('nav', { class: 'jk-dock', hidden: true, 'aria-label': t('Okna tego układu') });
   toastBox = h('div', { class: 'jk-toasts', 'aria-live': 'polite' });
@@ -152,12 +153,15 @@ function apply() {
     rects = layoutRects(L.tree, W, Hh);
     for (const [id, r] of Object.entries(rects.wins)) place(id, r, false, 0);
     L.floats.forEach((f, i) => place(f.id, floatPx(f, W, Hh), true, i));
-    if (L.max) place(L.max, { x: 0, y: 0, w: W, h: Hh }, isFloat(L.max), 0, true);
-    for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id);
+    // a lens (a card double-clicked on the Wall) takes 90% of the screen and leaves the rest showing, dimmed (the owner, 16 Nov)
+    if (L.max) place(L.max, L.lens ? { x: W * 0.05, y: Hh * 0.05, w: W * 0.9, h: Hh * 0.9 } : { x: 0, y: 0, w: W, h: Hh }, isFloat(L.max), 0, true);
+    for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id && !L.lens);
     drawDividers(L.max ? [] : rects.divs);
   }
   drawClosed(W, Hh);
   root.classList.toggle('has-max', !phone && !!L.max);
+  root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
+  if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
   renderDock();
   tabArrows();
@@ -488,9 +492,9 @@ function restoreClosed(key) {
       L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
       dockBack(L, id);
     }
-    L.focus = id;
   });
   if (!ok) return;
+  focusWin(id); if (isFloat(id)) raiseFloat(id);
   const rt = RT.get(id);
   if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
@@ -533,6 +537,7 @@ function raiseFloat(id) {
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
   L.max = L.max === id ? null : id;
+  L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
   closeMenus(); apply();
   for (const x of allIds()) updateHead(x);
@@ -629,6 +634,7 @@ function openWinOfType(type, opts = {}) {
     else if (L.max && L.max !== ex) toggleMax(ex);
     RT.get(ex)?.el.classList.add('flash');
     setTimeout(() => RT.get(ex)?.el.classList.remove('flash'), 700);
+    if (opts.lens) lensOn(ex);
     return ex;
   }
   const id = newWinId(), W = stage.clientWidth, Hh = stage.clientHeight;
@@ -641,7 +647,18 @@ function openWinOfType(type, opts = {}) {
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
+  if (opts.lens) lensOn(id);
   return id;
+}
+/* the window shown big over the layout, 90% of the screen; Esc, its back button or a click beside it returns */
+function lensOn(id) {
+  if (phone || !L.wins[id]) return;
+  L.max = id; L.lens = true;
+  logEv(t('duży podgląd: {0}', tname(id)));
+  closeMenus(); apply();
+  for (const x of allIds()) updateHead(x);
+  persist();
+  RT.get(id)?.back.focus({ preventScroll: true });
 }
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
@@ -1107,15 +1124,18 @@ function mainMenu(anchor) {
   ]);
 }
 function snapInfo(anchor) {
-  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik);
+  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
-    h('p', null, m ? t('Commity, dni pracy, scalenia i PR: z GitHuba przez Miejsce, stan na {0} ({1}); {2} repo.', m.when, m.ago, Z.repo_z_miejsca)
-      : t('Miejsce nie odpowiedziało przy otwarciu strony, więc wszystko jest z pliku faktów.')),
-    f ? h('p', null, t('Godziny pracy, dni tygodnia, notatka stanu, README, dokumenty wejścia, drzewo plików i wiedza: z pliku faktów, który automat liczy z pełnych klonów co kilka godzin; plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
+    // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
+    f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    h('p', null, m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
+      : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
+      : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
     h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
-    (m && m.days > 1) || (f && f.days > 1) ? h('p', { class: 'warn', text: t('Część danych ma ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
+    snapAgeDays() > 1 ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
 function askReset(anchor) {
@@ -1236,7 +1256,10 @@ function openHelp(anchor) {
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),
-        li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; puste miejsce przesuwa widok; kółko przybliża; róg zaznaczonej karty zmienia jej rozmiar.')),
+        li(t('Środkowy przycisk myszy:'), t('przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.')),
+        li(t('Wyjęte okno'), t('jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.')),
+        li(t('Zamknięte okno'), t('zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.')),
+        li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     h('p', { class: 'hb-foot', text: t('Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));

@@ -98,15 +98,21 @@ export function zlozDane(plik, repoMiejsca = []) {
   lib.repos = (lib.repos || []).map((r) => polaczRepo(r, m.get(r.name), { plikWygenerowany: wygenerowany }));
   przeliczCalosc(lib);
   const stany = [...m.values()].map((c) => czas(c.stan_na)).filter((x) => x != null);
+  // Repo, w których Miejsce dało świeższe commity niż plik (8 XII: Miejsce bierze commity i dni z tego samego pliku, więc
+  // dziś zwykle żadne; to się zmieni, gdy samo zacznie liczyć commity z GitHuba).
+  const zPliku = new Map((plik.repos || []).map((r) => [r.name, r]));
+  const nowsze = lib.repos.filter((r) => { const p = zPliku.get(r.name); return p && (r.commits !== p.commits || JSON.stringify(r.days) !== JSON.stringify(p.days)); }).length;
   lib.estate.zrodla = {
     plik: wygenerowany || null,
     miejsce: stany.length ? new Date(Math.max(...stany)).toISOString() : null,
     repo_z_miejsca: m.size,
+    repo_z_nowszymi_commitami: nowsze,
   };
-  // Chwila, na którą twarz zna stan (`SNAP` w kodzie starej, `generated_ts` w sekundach): najświeższe z dwóch źródeł. Od niej
-  // liczą się „x temu”, koniec Statystyk i Pulsu; z czasem samego pliku dzisiejsze commity z Miejsca wypadałyby poza wykres,
-  // póki plik nie dogoni.
-  const naj = Math.max(czas(wygenerowany) ?? 0, ...stany);
+  // Chwila, na którą twarz zna stan (`SNAP` w kodzie starej, `generated_ts` w sekundach). Od niej liczą się „x temu”, koniec
+  // Statystyk i Pulsu, a pasek mówi z niej wiek danych. To czas pliku, chyba że Miejsce dało świeższe commity: wtedy jego
+  // czas, żeby dzisiejsze commity nie wypadły poza wykres. Sam świeższy czas obejścia Miejsca nie odmładza commitów z pliku.
+  const tP = czas(wygenerowany);
+  const naj = nowsze || tP == null ? Math.max(tP ?? 0, ...stany) : tP;
   if (naj > 0) lib.estate.generated_ts = Math.floor(naj / 1000);
   return lib;
 }

@@ -9,8 +9,8 @@ const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
 /* what the colours mean: life as of the snapshot, calm when old, red only for what needs attention */
 function lifeLegend() {
-  return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili zrzutu') },
-    h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili zrzutu):') }),
+  return h('div', { class: 'jk-legend', 'aria-label': t('Kolor: życie projektu w chwili danych') },
+    h('span', { class: 'lg-cap', text: t('Ostatni commit (w chwili danych):') }),
     [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej'], [null, 'pusto']].map(([c0, tx]) =>
       h('span', { class: 'lg-i' }, h('i', { class: c0 ? '' : 'hatched', style: c0 ? { background: `var(${c0})` } : null }), t(tx))),
     h('span', { class: 'lg-i lg-att' }, h('i', { class: 'att' }), t('ustalenia do decyzji')));
@@ -137,7 +137,7 @@ function renderRaw(box, c) {
   if (!r) { box.append(noRepo()); return; }
   const txt = JSON.stringify(B.rawRecord(r), null, 1);
   box.append(pad(h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', onclick: () => B.copyText(txt, t('Rekord skopiowany')) }, icon('copy', 14), t('Kopiuj rekord')),
-    h('span', { class: 'faint', text: `${r.name} · ${t('zrzut z')} ${when(SNAP)}` })), h('pre', { class: 'raw', text: txt })));
+    h('span', { class: 'faint', text: `${r.name} · ${t('dane z')} ${when(SNAP)}` })), h('pre', { class: 'raw', text: txt })));
 }
 
 /* stats windows share one period and one family filter per workspace */

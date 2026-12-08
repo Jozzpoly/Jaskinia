@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-08T05:57Z">
+<html lang="pl" data-build="8.0 2026-12-08T06:20Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1161,6 +1161,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-compass i.on { background: var(--hand); color: var(--ground); }
 /* a closed window waiting at the edge of the stage (the owner, 15 Nov 13:48: a minimal button, like Blender's side panels) */
 .jk-closed-box { position: absolute; inset: 0; pointer-events: none; z-index: 35; }
+/* a card double-clicked on the Wall opens big, over 90% of the screen; the layout stays visible behind, dimmed (16 Nov) */
+.jk-lens { position: absolute; inset: 0; z-index: 29; background: color-mix(in srgb, var(--ground) 62%, transparent); cursor: zoom-out; }
+.jk.has-lens .win.maxed { box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75); border-radius: 10px; }
 .jk-closed { position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; margin: 0; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink-3); opacity: .72; cursor: pointer; }
 .jk-closed:hover, .jk-closed:focus-visible { opacity: 1; color: var(--ink); background: var(--plate); }
 .jk-closed svg { width: 10px; height: 10px; }

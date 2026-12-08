@@ -72,10 +72,17 @@ test('wiadomo, skąd są dane', () => {
   assert.equal(d.estate.zrodla.repo_z_miejsca, 1);
 });
 
-test('chwila danych to najświeższe z dwóch źródeł (od niej liczą się „x temu” i koniec wykresów)', () => {
-  assert.equal(zlozDane(plik(), [{ nazwa: 'A', stan_na: '2026-12-08T05:00:00Z' }]).estate.generated_ts, Date.parse('2026-12-08T05:00:00Z') / 1000);
-  assert.equal(zlozDane(plik(), [{ nazwa: 'A', stan_na: '2026-12-08T03:00:00Z' }]).estate.generated_ts, Date.parse('2026-12-08T04:30:00Z') / 1000);
-  assert.equal(zlozDane(plik(), []).estate.generated_ts, Date.parse('2026-12-08T04:30:00Z') / 1000);
+test('chwila danych: czas pliku, chyba że Miejsce dało świeższe commity (od niej liczą się „x temu” i koniec wykresów)', () => {
+  const t = (iso) => Date.parse(iso) / 1000;
+  // Miejsce obeszło później, ale commity ma te same co plik: dane są tak stare jak plik
+  const sameCzasy = zlozDane(plik(), [{ nazwa: 'A', commity: 10, stan_na: '2026-12-08T05:00:00Z' }]);
+  assert.equal(sameCzasy.estate.generated_ts, t('2026-12-08T04:30:00Z'));
+  assert.equal(sameCzasy.estate.zrodla.repo_z_nowszymi_commitami, 0);
+  // Miejsce ma więcej commitów: dane są tak świeże jak Miejsce
+  const nowsze = zlozDane(plik(), [{ nazwa: 'A', commity: 12, aktywnosc: { dni: { '2026-12-08': 2 } }, stan_na: '2026-12-08T05:00:00Z' }]);
+  assert.equal(nowsze.estate.generated_ts, t('2026-12-08T05:00:00Z'));
+  assert.equal(nowsze.estate.zrodla.repo_z_nowszymi_commitami, 1);
+  assert.equal(zlozDane(plik(), []).estate.generated_ts, t('2026-12-08T04:30:00Z'));
 });
 
 test('plik nie jest zmieniany w miejscu', () => {
