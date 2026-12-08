@@ -72,6 +72,53 @@ export function zamknij(u, id) {
   return zmienWUkladzie(u, mapujLisc(u.drzewo, id, () => null));
 }
 
+// Zwiń okno (R5, jego słowa z 15 XI: „by je zamknąc z buttonoem minimalistycznym pojawiajacym sie wtedy, ktury odtwiera
+// te okno do czasu przed zamkniecia, podobnie jak panele boczne w blenderze”). Okno znika z drzewa jak przy zamknięciu,
+// ale zostaje w `zwiniete` razem z miejscem, z którego wyszło: kierunek podziału, strona, jego udział i okna sąsiedniego
+// poddrzewa (sąsiedzi), przy których twarz rysuje mały guzik. Jedyne okno drzewa się nie zwija.
+export function zwin(u, id) {
+  if (!oknaDrzewa(u.drzewo).some((o) => o.id === id) || czyLisc(u.drzewo)) return u;
+  const miejsce = miejsceOkna(u.drzewo, id);
+  const okno = oknaDrzewa(u.drzewo).find((o) => o.id === id);
+  return { ...zmienWUkladzie(u, mapujLisc(u.drzewo, id, () => null)), zwiniete: [...(u.zwiniete || []), { okno, miejsce }] };
+}
+// Miejsce liścia `id`: rodzic-podział, strona (przed = był pierwszy: z lewej albo u góry), jego udział i sąsiedzi.
+function miejsceOkna(w, id) {
+  if (!w || czyLisc(w)) return null;
+  for (const [ten, drugi, przed] of [[w.a, w.b, true], [w.b, w.a, false]]) {
+    if (czyLisc(ten) && ten.okno.id === id) return { podzial: w.podzial, przed, udzial: przed ? w.udzial : 1 - w.udzial, sasiedzi: oknaDrzewa(drugi).map((o) => o.id) };
+  }
+  return miejsceOkna(w.a, id) || miejsceOkna(w.b, id);
+}
+// Rozwiń: okno wraca obok tych samych sąsiadów, po tej samej stronie i z tym samym udziałem. Gdy sąsiedzi już nie stoją
+// razem (ktoś przestawił układ), staje obok pierwszego z nich, który jeszcze jest, a gdy nikogo nie ma, obok pierwszego
+// okna drzewa. Stan okna (rodzaj, gra, przypięcie, notatka) wraca w nim samym.
+export function rozwin(u, id) {
+  const z = (u.zwiniete || []).find((x) => x.okno.id === id);
+  if (!z) return u;
+  const reszta = { ...u, zwiniete: u.zwiniete.filter((x) => x !== z) };
+  const m = z.miejsce || { podzial: 'obok', przed: false, udzial: 0.3, sasiedzi: [] };
+  const udzialA = m.przed ? m.udzial : 1 - m.udzial;
+  const drzewo = owinPoddrzewo(reszta.drzewo, new Set(m.sasiedzi), (w) => ({ podzial: m.podzial, udzial: tnij(udzialA, 0.04, 0.96), a: m.przed ? lisc(z.okno) : w, b: m.przed ? w : lisc(z.okno) }));
+  if (drzewo) return zmienWUkladzie(reszta, drzewo);
+  const obecne = new Set(oknaDrzewa(reszta.drzewo).map((o) => o.id));
+  const kotwica = m.sasiedzi.find((x) => obecne.has(x)) || oknaDrzewa(reszta.drzewo)[0]?.id;
+  return podziel(reszta, kotwica, m.podzial, z.okno, { przed: m.przed, udzial: 1 - m.udzial });
+}
+// Zwinięte okno zamknięte na dobre: guzik znika.
+export const zapomnij = (u, id) => ({ ...u, zwiniete: (u.zwiniete || []).filter((x) => x.okno.id !== id) });
+// Najmniejsze poddrzewo, którego okna to dokładnie `ids`, zastąpione przez f(poddrzewo); null, gdy takiego nie ma.
+function owinPoddrzewo(w, ids, f) {
+  if (!w || !ids.size) return null;
+  const tu = oknaDrzewa(w);
+  if (tu.length === ids.size && tu.every((o) => ids.has(o.id))) return f(w);
+  if (czyLisc(w)) return null;
+  const a = owinPoddrzewo(w.a, ids, f);
+  if (a) return { ...w, a };
+  const b = owinPoddrzewo(w.b, ids, f);
+  return b ? { ...w, b } : null;
+}
+
 // Zmień stan okna (rodzaj, przypięcie, adres gry…), gdziekolwiek leży.
 export function zmienOkno(u, id, zmiana) {
   const nowe = (o) => {
@@ -196,8 +243,12 @@ export const ukladyStartowe = () => Object.keys(STARTOWE).map(ukladStartowy);
 
 // Powiel układ: ta sama treść, nowe id okien (dwa okna nie dzielą identyfikatorów), nazwa z dopiskiem.
 export function powiel(u, nazwa = `${u.nazwa} (kopia)`) {
-  const kopiuj = (w) => (!w ? w : czyLisc(w) ? lisc({ ...w.okno, id: noweId('o') }) : { ...w, a: kopiuj(w.a), b: kopiuj(w.b) });
-  return { ...u, id: noweId('u'), nazwa, drzewo: kopiuj(u.drzewo), plywajace: u.plywajace.map((x) => ({ ...x, okno: { ...x.okno, id: noweId('o') } })), pelne: null };
+  const noweIds = new Map();
+  const nowyId = (stary) => { if (!noweIds.has(stary)) noweIds.set(stary, noweId('o')); return noweIds.get(stary); };
+  const kopiuj = (w) => (!w ? w : czyLisc(w) ? lisc({ ...w.okno, id: nowyId(w.okno.id) }) : { ...w, a: kopiuj(w.a), b: kopiuj(w.b) });
+  const drzewo = kopiuj(u.drzewo);
+  const zwiniete = (u.zwiniete || []).map((z) => ({ okno: { ...z.okno, id: nowyId(z.okno.id) }, miejsce: z.miejsce ? { ...z.miejsce, sasiedzi: z.miejsce.sasiedzi.map(nowyId) } : null }));
+  return { ...u, id: noweId('u'), nazwa, drzewo, plywajace: u.plywajace.map((x) => ({ ...x, okno: { ...x.okno, id: noweId('o') } })), zwiniete, pelne: null };
 }
 // Przywróć ustawienie startowe tego układu (z którego wyrósł), z jego nazwą i id.
 export function przywrocStartowy(u) {
@@ -233,7 +284,16 @@ export function naprawUklad(x) {
     if (!l || !r || ![r.x, r.y, r.w, r.h].every(okNum)) return null;
     return { okno: l.okno, rect: { x: r.x, y: r.y, w: Math.max(MIN.w, r.w), h: Math.max(MIN.h, r.h) } };
   }).filter(Boolean);
-  const u = { id: typeof x.id === 'string' && x.id ? x.id : noweId('u'), nazwa: typeof x.nazwa === 'string' && x.nazwa.trim() ? x.nazwa.slice(0, 60) : 'Układ', start: STARTOWE[x.start] ? x.start : null, drzewo, plywajace, pelne: null };
+  const zwiniete = (Array.isArray(x.zwiniete) ? x.zwiniete : []).map((z) => {
+    const l = z && naprawWezel({ okno: z.okno }, widziane);
+    const m = z && z.miejsce;
+    if (!l) return null;
+    const miejsce = m && typeof m === 'object' && Array.isArray(m.sasiedzi) && okNum(m.udzial)
+      ? { podzial: m.podzial === 'pod' ? 'pod' : 'obok', przed: !!m.przed, udzial: tnij(m.udzial, 0.04, 0.96), sasiedzi: m.sasiedzi.filter((i) => typeof i === 'string').slice(0, 200) }
+      : null;
+    return { okno: l.okno, miejsce };
+  }).filter(Boolean);
+  const u = { id: typeof x.id === 'string' && x.id ? x.id : noweId('u'), nazwa: typeof x.nazwa === 'string' && x.nazwa.trim() ? x.nazwa.slice(0, 60) : 'Układ', start: STARTOWE[x.start] ? x.start : null, drzewo, plywajace, zwiniete, pelne: null };
   return zmienWUkladzie(u, drzewo, plywajace, typeof x.pelne === 'string' ? x.pelne : null);
 }
 export function naprawStol(x) {

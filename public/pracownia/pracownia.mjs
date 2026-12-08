@@ -649,6 +649,7 @@ function chwila(oknoPodReka = podWskaznikiem) {
     uklad: u.nazwa,
     okna: [...okna.map((p) => `${NAZWY[rodzaj.get(p.id)?.rodzaj] || '?'} ${p.w}×${p.h}`), ...u.plywajace.map((p) => `${NAZWY[p.okno.rodzaj]} ${p.rect.w}×${p.rect.h} (wolne)`)],
     pelne: u.pelne ? NAZWY[rodzaj.get(u.pelne)?.rodzaj] : null,
+    zwiniete: (u.zwiniete || []).map((z) => NAZWY[z.okno.rodzaj]),
     podReka: oknoPodReka ? NAZWY[rodzaj.get(oknoPodReka)?.rodzaj] || null : null,
     zaznaczony: projekt(stan.wybrany)?.tytul || null,
     gry: U.oknaUkladu(u).filter((o) => o.rodzaj === 'swiat' && o.projekt).map((o) => projekt(o.projekt)?.tytul).filter(Boolean),
@@ -762,8 +763,18 @@ function naglowek(o, plywa) {
       !plywa ? g('⇅', 'Podziel pod spodem', () => zmienUklad(U.podziel(uklad(), o.id, 'pod'))) : null,
       g(plywa ? '⊟' : '⧉', plywa ? 'Wstaw z powrotem do układu' : 'Wyjmij na wolne miejsce (okno pływające)', () => (plywa ? zmienUklad(U.wstaw(uklad(), o.id)) : wyjmijOkno(o.id))),
       g('⛶', pelne ? 'Z powrotem (też dwuklik na pasku albo Esc)' : 'Na cały obszar (też dwuklik na pasku albo Ctrl+Spacja)', () => zmienUklad(U.pelne(uklad(), o.id)), pelne ? 'aktywny' : ''),
-      g('×', 'Zamknij okno (sąsiad bierze jego miejsce; Ctrl+Z wraca)', () => zmienUklad(U.zamknij(uklad(), o.id)), 'zamknij')));
+      daSieZwinac(o, plywa)
+        ? g('×', 'Zwiń okno do małego guzika przy krawędzi: guzik oddaje je takie, jakie było (Ctrl+Z też)', () => zwinOkno(o.id), 'zamknij')
+        : g('×', 'Zamknij okno (sąsiad bierze jego miejsce; Ctrl+Z wraca)', () => zmienUklad(U.zamknij(uklad(), o.id)), 'zamknij')));
 }
+// R5: zwija się okno drzewa z treścią; pływające (jak karta na 90%) i puste zamyka się od razu, jedyne okno nie znika.
+const daSieZwinac = (o, plywa) => !plywa && o.rodzaj !== 'pusty' && U.oknaDrzewa(uklad().drzewo).length > 1;
+let pierwszeZwiniecie = true;
+function zwinOkno(id) {
+  zmienUklad(U.zwin(uklad(), id));
+  if (pierwszeZwiniecie) { pierwszeZwiniecie = false; komunikat('Okno zwinięte do małego guzika przy krawędzi: klik oddaje je takie, jakie było. Na dobre: × na guziku.'); }
+}
+const rozwinOkno = (id) => zmienUklad(U.rozwin(uklad(), id));
 
 function wyjmijOkno(id) {
   const r = oknaDom.get(id)?.el.getBoundingClientRect(), a = $('obszar').getBoundingClientRect();
@@ -798,9 +809,12 @@ function rysuj() {
   const A = obszarRect();
   const { okna: prost, szczeliny } = U.prostokaty(u.drzewo, A);
   const wszystkie = U.oknaUkladu(u);
+  const zwiniete = u.zwiniete || [];
   const tel = TELEFON.matches;
   const naTelefonie = tel ? (wszystkie.find((o) => o.id === stan.oknoTelefonu) || wszystkie.find((o) => o.id === u.pelne) || wszystkie.find((o) => o.rodzaj === 'sciana') || wszystkie[0]) : null;
-  const znane = new Set(wszystkie.map((o) => o.id));
+  // zwinięte okno (R5) nie jest niszczone: czeka schowane razem z grą w ramce, więc guzik oddaje je takie, jakie było
+  const znane = new Set([...wszystkie, ...zwiniete.map((z) => z.okno)].map((o) => o.id));
+  for (const z of zwiniete) oknaDom.get(z.okno.id)?.el.classList.add('zwiniete');
   for (const [id, wpis] of oknaDom) {
     if (znane.has(id)) continue;
     const r = RODZAJ[wpis.rodzaj];
@@ -822,6 +836,7 @@ function rysuj() {
       oknaDom.set(o.id, wpis);
       podepnijOkno(sek, o.id);
     }
+    wpis.el.classList.remove('zwiniete');
     const p = polozenie.get(o.id);
     const pel = tel ? naTelefonie === o : u.pelne === o.id;
     const R = pel || tel ? A : p;
@@ -836,7 +851,8 @@ function rysuj() {
   }
   // szczeliny: ciągnięte ręką, dwuklik wyrównuje (stara: „dwuklik w szczelinę wyrównuje”)
   const warstwa = $('szczeliny');
-  rysujPrzelacznikTelefonu(tel ? wszystkie : [], naTelefonie);
+  rysujPrzelacznikTelefonu(tel ? wszystkie : [], naTelefonie, tel ? zwiniete : []);
+  rysujZwiniete(tel || u.pelne ? [] : zwiniete, A, prost);
   warstwa.replaceChildren(...(u.pelne || tel ? [] : szczeliny.map((s) => el('div', {
     klasa: 'szczelina ' + s.podzial, 'data-sciezka': s.sciezka,
     styl: `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`,
@@ -852,14 +868,50 @@ function rysuj() {
   requestAnimationFrame(rysujSciane);
 }
 
-function rysujPrzelacznikTelefonu(okna, teraz) {
+function rysujPrzelacznikTelefonu(okna, teraz, zwiniete = []) {
   const nav = $('telefon');
   document.body.classList.toggle('telefon', okna.length > 0);
   nav.hidden = !okna.length;
   nav.replaceChildren(...okna.map((o) => el('button', {
     type: 'button', klasa: 'tel-okno' + (o === teraz ? ' aktywne' : ''),
     onclick: () => { stan.oknoTelefonu = o.id; rysuj(); },
-  }, el('strong', { tekst: NAZWY[o.rodzaj] }), RODZAJ[o.rodzaj]?.tytul(o) ? el('span', { tekst: RODZAJ[o.rodzaj].tytul(o) }) : null)));
+  }, el('strong', { tekst: NAZWY[o.rodzaj] }), RODZAJ[o.rodzaj]?.tytul(o) ? el('span', { tekst: RODZAJ[o.rodzaj].tytul(o) }) : null)),
+  ...zwiniete.map((z) => el('button', {
+    type: 'button', klasa: 'tel-okno zwiniete', title: 'Zwinięte: dotknij, żeby wróciło',
+    onclick: () => rozwinOkno(z.okno.id),
+  }, el('strong', { tekst: '▸ ' + NAZWY[z.okno.rodzaj] }), RODZAJ[z.okno.rodzaj]?.tytul(z.okno) ? el('span', { tekst: RODZAJ[z.okno.rodzaj].tytul(z.okno) }) : null)));
+}
+
+// Guziki zwiniętych okien (R5): mały guzik przy krawędzi sąsiadów, po tej stronie, po której stało okno, jak strzałka
+// schowanego panelu w Blenderze. Klik oddaje okno takie, jakie było; × na guziku zamyka je na dobre.
+const STRZALKA = { lewa: '▸', prawa: '◂', gora: '▾', dol: '▴' };
+function rysujZwiniete(zwiniete, A, prost) {
+  const warstwa = $('zwiniete-guziki');
+  const gdzie = new Map(prost.map((p) => [p.id, p]));
+  const zajete = new Map(); // ta sama krawędź tych samych sąsiadów: kolejne guziki obok siebie
+  warstwa.replaceChildren(...zwiniete.map((z) => {
+    const m = z.miejsce, o = z.okno;
+    const sas = (m?.sasiedzi || []).map((i) => gdzie.get(i)).filter(Boolean);
+    let strona = 'gora', x, y;
+    if (sas.length) {
+      const x0 = Math.min(...sas.map((r) => r.x)), y0 = Math.min(...sas.map((r) => r.y)), x1 = Math.max(...sas.map((r) => r.x + r.w)), y1 = Math.max(...sas.map((r) => r.y + r.h));
+      strona = m.podzial === 'obok' ? (m.przed ? 'lewa' : 'prawa') : (m.przed ? 'gora' : 'dol');
+      const klucz = `${strona}:${x0}:${y0}:${x1}:${y1}`, n = zajete.get(klucz) || 0;
+      zajete.set(klucz, n + 1);
+      if (strona === 'lewa' || strona === 'prawa') { x = strona === 'lewa' ? x0 + 2 : x1 - 26; y = (y0 + y1) / 2 - 56 + n * 120; }
+      else { x = (x0 + x1) / 2 - 70 + n * 150; y = strona === 'gora' ? y0 + 30 : y1 - 26; }
+    } else {
+      const n = zajete.get('rog') || 0;
+      zajete.set('rog', n + 1);
+      x = A.w - 150 - n * 150; y = 30;
+    }
+    x = Math.max(2, Math.min(x, A.w - 26)); y = Math.max(2, Math.min(y, A.h - 26));
+    const tytul = RODZAJ[o.rodzaj]?.tytul(o) || '';
+    return el('div', { klasa: `zwiniety ${strona}`, styl: `left:${Math.round(x)}px;top:${Math.round(y)}px`, 'data-id': o.id },
+      el('button', { type: 'button', klasa: 'zw-wroc', title: `Przywróć okno: ${NAZWY[o.rodzaj]}${tytul ? ` (${tytul})` : ''}, takie, jakie było`, onclick: () => rozwinOkno(o.id) },
+        el('span', { klasa: 'zw-strzalka', tekst: STRZALKA[strona] }), el('span', { klasa: 'zw-nazwa', tekst: tytul ? `${NAZWY[o.rodzaj]} · ${tytul}` : NAZWY[o.rodzaj] })),
+      el('button', { type: 'button', klasa: 'zw-zamknij', title: 'Zamknij to okno na dobre (Ctrl+Z wraca)', tekst: '×', onclick: () => zmienUklad(U.zapomnij(uklad(), o.id)) }));
+  }));
 }
 
 function ciagnijSzczeline(e, s) {
@@ -1122,7 +1174,8 @@ function menuOkna(id, x, y) {
     !plywa ? { nazwa: 'Podziel pod spodem', wyk: () => zmienUklad(U.podziel(uklad(), id, 'pod')) } : null,
     { nazwa: plywa ? 'Wstaw do układu' : 'Wyjmij na wolne miejsce', wyk: () => (plywa ? zmienUklad(U.wstaw(uklad(), id)) : wyjmijOkno(id)) },
     { nazwa: u.pelne === id ? 'Z powrotem z całego obszaru' : 'Na cały obszar', skrot: 'Ctrl+Spacja', wyk: () => zmienUklad(U.pelne(uklad(), id)) },
-    { nazwa: 'Zamknij okno', wyk: () => zmienUklad(U.zamknij(uklad(), id)) },
+    daSieZwinac(o, plywa) ? { nazwa: 'Zwiń do guzika', skrot: '×', opis: 'Mały guzik przy krawędzi oddaje okno takie, jakie było', wyk: () => zwinOkno(id) } : null,
+    { nazwa: 'Zamknij na dobre', wyk: () => zmienUklad(U.zamknij(uklad(), id)) },
   ]);
 }
 

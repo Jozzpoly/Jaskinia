@@ -67,6 +67,21 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .okno.plywa { border-color: var(--linia-jasna); border-radius: 6px; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6); }
 .okno.pelne { border-color: var(--linia-jasna); }
 .okno.za-pelnym { visibility: hidden; }
+.okno.zwiniete { display: none; } /* R5: czeka schowane, z treścią i grą w ramce */
+/* Guziki zwiniętych okien (R5): małe, przy krawędzi sąsiada, ciche do najechania. */
+.zwiniete-guziki { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.zwiniety { position: absolute; display: flex; pointer-events: auto; opacity: 0.72; transition: opacity 0.12s; }
+.zwiniety:hover, .zwiniety:focus-within { opacity: 1; }
+.zwiniety button { border: 1px solid var(--linia-jasna); background: var(--plyta-2); color: var(--opis); cursor: pointer; font: 600 11px/1 var(--kroj); }
+.zwiniety button:hover { color: var(--tekst); border-color: var(--akcent); }
+.zw-wroc { display: flex; align-items: center; gap: 5px; max-width: 150px; height: 24px; padding: 0 8px; border-radius: 5px 0 0 5px; }
+.zw-nazwa { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.zw-strzalka { color: var(--akcent); }
+.zw-zamknij { width: 20px; height: 24px; padding: 0; border-left: 0 !important; border-radius: 0 5px 5px 0; }
+.zwiniety.lewa, .zwiniety.prawa { flex-direction: column; }
+.zwiniety.lewa .zw-wroc, .zwiniety.prawa .zw-wroc { writing-mode: vertical-rl; width: 24px; height: auto; max-width: none; max-height: 120px; padding: 8px 0; border-radius: 5px 5px 0 0; }
+.zwiniety.lewa .zw-zamknij, .zwiniety.prawa .zw-zamknij { width: 24px; height: 20px; border-left: 1px solid var(--linia-jasna) !important; border-top: 0 !important; border-radius: 0 0 5px 5px; }
+.tel-okno.zwiniete { opacity: 0.6; border-style: dashed; }
 .okno.cel-zamiany { outline: 2px solid var(--akcent); outline-offset: -2px; }
 .okno.niesione { opacity: 0.72; }
 .tresc { position: relative; flex: 1; min-height: 0; overflow: auto; }
