@@ -104,7 +104,10 @@ async function srodowisko(request, env, url) {
     if (!k.ok && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
     if (k.ok) { kto = k.kto; poswiadczenieSesji = k.poswiadczenie || ''; }
   }
-  if (!kto && !drzwi && request.method !== 'GET') {
+  // Jedyny zapis bez klucza poza drzwiami: pliki odpowiedzi od workflowu prywatnego Commons. Tożsamość niesie token OIDC
+  // GitHuba w ciele, a sprawdza go samo Miejsce (oidc.mjs, rozmowa.mjs); bez ważnego tokenu nie powstaje nic.
+  const zAkcji = request.method === 'POST' && url.pathname === '/api/srodowisko/jaskinia/rozmowa';
+  if (!kto && !drzwi && !zAkcji && request.method !== 'GET') {
     return json({ blad: 'do ruchu potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, 401);
   }
   const naglowki = new Headers({ 'x-kto': kto, 'x-origin': url.origin });

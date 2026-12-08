@@ -17,7 +17,7 @@ import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
-import { ADRES_ROZMOWY, dociagnij, rozmowa } from './rozmowa.mjs';
+import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
@@ -375,6 +375,18 @@ export class Miejsce {
       try { await dociagnij(this, { token: this.env.GITHUB_DANE_TOKEN || null }); } catch { /* odpowiedź mówi, kiedy ostatnio się udało */ }
       if (this.srod.ostatniNr() !== przedR) { try { this._rozglosZmiane(przedR); } catch { /* rozgłoszenie to wygoda */ } }
       return odpowiedz(rozmowa(this, request.headers.get('x-kto') || null));
+    }
+    // Pliki odpowiedzi wysłane przez workflow prywatnego Commons z tokenem OIDC GitHuba (oidc.mjs). Front przepuszcza tu
+    // POST bez klucza (index.mjs): tożsamością jest podpisany token, nie klucz domu. Ciało najwyżej 1 MB.
+    if (request.method === 'POST' && sciezka === ADRES_ROZMOWY) {
+      let c = null;
+      try { const t = await request.text(); if (t.length <= 1024 * 1024) c = JSON.parse(t); } catch { c = null; }
+      if (!c) return odmowa({ ok: false, status: 400, blad: 'ciało: JSON do 1 MB' });
+      const przedA = this.srod.ostatniNr();
+      const w = await przyjmijZAkcji(this, c);
+      if (this.srod.ostatniNr() !== przedA) { try { this._rozglosZmiane(przedA); } catch { /* rozgłoszenie to wygoda */ } }
+      const { status, ...reszta } = w;
+      return status === 200 ? odpowiedz(reszta) : odmowa({ ...reszta, status });
     }
     // Dane twarzy Jaskini złożone w domu (jaskinia-dane.mjs): czytanie otwarte jak reszta domu, okularami gościa.
     if (request.method === 'GET' && sciezka === ADRES_JASKINI) {

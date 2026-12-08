@@ -15,9 +15,14 @@
 // Czego to NIE robi (stan 9 XII): nie wie, czy klucz domu ma wstęp do prywatnego Commons. Zakładano go „tylko do odczytu
 // publicznych repo”; gdy wstępu nie ma, trasa mówi to wprost w polu pobrano.blad i nic nie udaje. Nie zna wiadomości od
 // agentów bez uwagi (K1) ani odpowiedzi Jozza na odpowiedź: to następne kroki tej samej drogi.
+//
+// Dopisek 9 XII 2026, 00:00: pod jego adresem klucz domu NIE widzi prywatnego Commons (trasa powiedziała to 8 XII 23:54).
+// Druga droga, bez żadnego nowego sekretu: POST na ADRES_ROZMOWY z tokenem OIDC workflowu Commons (oidc.mjs), który sam
+// wysyła pliki z jaskinia/slowa/ po każdym ich pushu. Obie drogi kładą odpowiedzi tą samą funkcją (zapiszOdpowiedzi).
 import { zapytaj } from './graf.mjs';
 import { OBSERWATOR } from './obserwator.mjs';
 import { skrot } from './miejsce.mjs';
+import { sprawdzToken, zuzyjJti } from './oidc.mjs';
 
 export const ADRES_ROZMOWY = '/api/srodowisko/jaskinia/rozmowa';
 export const REPO_ROZMOWY = { owner: 'Jozzpoly', nazwa: 'Jozz-Commons', katalog: 'jaskinia/slowa' };
@@ -59,6 +64,54 @@ export function czytajPlik(tekst) {
 }
 
 const czytajPobranie = (rdzen) => { try { return JSON.parse(rdzen.meta(KLUCZ_POBRANIA) || 'null'); } catch { return null; } };
+export const KLUCZ_Z_AKCJI = 'pochodne:rozmowa:z-akcji';
+const czytajZAkcji = (rdzen) => { try { return JSON.parse(rdzen.meta(KLUCZ_Z_AKCJI) || 'null'); } catch { return null; } };
+const SCIEZKA = /^jaskinia\/slowa\/[A-Za-z0-9._-]{1,120}\.md$/;
+
+// Kładzie odpowiedzi z plików [{ sciezka, tekst }] (wspólne dla obu dróg). Każdy plik to najwyżej jedna odpowiedź: op to
+// skrót ścieżki, więc ten sam plik drugi raz niczego nie dokłada.
+export async function zapiszOdpowiedzi(m, pliki) {
+  const rdzen = m.rdzen, srod = m.srod;
+  const wlasciciel = rdzen.wlasciciel;
+  const obszar = rdzen.meta('obszar_nowe') || null;
+  let nowych = 0;
+  const odrzucone = [];
+  for (const p of pliki) {
+    const nazwa = String(p.sciezka).split('/').pop();
+    const o = typeof p.tekst === 'string' ? czytajPlik(p.tekst) : { blad: 'plik za duży albo bez treści' };
+    if (o.blad) { odrzucone.push({ plik: nazwa, blad: o.blad }); continue; }
+    const uwaga = srod.rzecz(o.odpowiada_na);
+    if (!uwaga || uwaga.rodzaj !== 'slowo/1' || uwaga.utworzyl !== wlasciciel || uwaga.cechy.odpowiada_na) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje uwagi właściciela' }); continue; }
+    const op = 'rozmowa-' + (await skrot(p.sciezka)).slice(0, 40);
+    let w;
+    try {
+      w = await srod.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: 'slowo/1', ...(obszar ? { obszar } : {}),
+        cechy: { tresc: o.tresc, dotyczy: Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [], odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka } }, { slad: 'rozmowa' });
+    } catch (e) { w = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
+    if (w && w.ok && !w.powtorzone) nowych++;
+    else if (!w || !w.ok) odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' });
+  }
+  return { plikow: pliki.length, nowych, ...(odrzucone.length ? { odrzucone: odrzucone.slice(0, 10) } : {}) };
+}
+
+// Pliki wysłane przez workflow Commons z tokenem OIDC. { status, ...odpowiedź }.
+export async function przyjmijZAkcji(m, c, { fetchFn = fetch, teraz = Date.now() } = {}) {
+  if (!c || typeof c !== 'object' || !Array.isArray(c.pliki)) return { status: 400, ok: false, blad: 'ciało: { oidc, pliki: [{ sciezka, tekst }] }' };
+  if (c.pliki.length > NAJWIECEJ_PLIKOW) return { status: 413, ok: false, blad: `najwyżej ${NAJWIECEJ_PLIKOW} plików naraz` };
+  for (const p of c.pliki) {
+    if (!p || typeof p.sciezka !== 'string' || !SCIEZKA.test(p.sciezka) || /\/README\.md$/.test(p.sciezka)) return { status: 400, ok: false, blad: 'sciezka: jaskinia/slowa/<nazwa>.md' };
+    if (typeof p.tekst !== 'string' || p.tekst.length > 2 * NAJWIEKSZA_TRESC) return { status: 413, ok: false, blad: `tekst pliku: napis do ${2 * NAJWIEKSZA_TRESC} znaków` };
+  }
+  const t = await sprawdzToken(m, c.oidc, { fetchFn, teraz });
+  if (!t.ok) return { status: 401, ok: false, blad: t.blad };
+  const zz = await zuzyjJti(m, t.roszczenia.jti, t.roszczenia.exp);
+  if (zz === null) return { status: 503, ok: false, blad: 'pamięć obiektu nie odpowiada; spróbuj jeszcze raz' };
+  if (!zz) return { status: 409, ok: false, blad: 'ten token już raz przyniósł pliki' };
+  const w = await zapiszOdpowiedzi(m, c.pliki);
+  const zapis = { kiedy: new Date(teraz).toISOString(), ok: true, ...w, przebieg: String(t.roszczenia.run_id || '').slice(0, 40) || null };
+  try { m.rdzen.ustawMeta(KLUCZ_Z_AKCJI, JSON.stringify(zapis)); } catch { /* wynik idzie i tak w odpowiedzi */ }
+  return { status: 200, ok: true, ...w };
+}
 
 // Dociąga odpowiedzi z Commons, najwyżej raz na CO_ILE_MS. Zwraca to, co zapisało w meta (kiedy, ok, blad, plikow, nowych).
 export async function dociagnij(m, { fetchFn = fetch, teraz = Date.now(), token = null } = {}) {
@@ -73,27 +126,9 @@ export async function dociagnij(m, { fetchFn = fetch, teraz = Date.now(), token 
   const repo = r.dane && r.dane.repository;
   if (!repo) return zapisz({ ok: false, blad: `klucz domu nie widzi repozytorium ${REPO_ROZMOWY.owner}/${REPO_ROZMOWY.nazwa} (zakładano go tylko do odczytu publicznych repo)` });
   const wpisy = repo.object && Array.isArray(repo.object.entries) ? repo.object.entries : [];
-  const pliki = wpisy.filter((e) => e && e.type === 'blob' && /\.md$/.test(e.name) && e.name !== 'README.md').sort((a, b) => (a.name < b.name ? -1 : 1)).slice(-NAJWIECEJ_PLIKOW);
-  const wlasciciel = rdzen.wlasciciel;
-  const obszar = rdzen.meta('obszar_nowe') || null;
-  let nowych = 0;
-  const odrzucone = [];
-  for (const p of pliki) {
-    const sciezka = REPO_ROZMOWY.katalog + '/' + p.name;
-    const o = p.object && !p.object.isTruncated ? czytajPlik(p.object.text) : { blad: 'plik za duży albo bez treści' };
-    if (o.blad) { odrzucone.push({ plik: p.name, blad: o.blad }); continue; }
-    const uwaga = srod.rzecz(o.odpowiada_na);
-    if (!uwaga || uwaga.rodzaj !== 'slowo/1' || uwaga.utworzyl !== wlasciciel || uwaga.cechy.odpowiada_na) { odrzucone.push({ plik: p.name, blad: 'odpowiada_na nie wskazuje uwagi właściciela' }); continue; }
-    const op = 'rozmowa-' + (await skrot(sciezka)).slice(0, 40);
-    let w;
-    try {
-      w = await srod.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: 'slowo/1', ...(obszar ? { obszar } : {}),
-        cechy: { tresc: o.tresc, dotyczy: Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [], odpowiada_na: uwaga.id, od: o.od, zrodlo: sciezka } }, { slad: 'rozmowa' });
-    } catch (e) { w = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
-    if (w && w.ok && !w.powtorzone) nowych++;
-    else if (!w || !w.ok) odrzucone.push({ plik: p.name, blad: (w && w.blad) || 'zapis się nie udał' });
-  }
-  return zapisz({ ok: true, plikow: pliki.length, nowych, ...(odrzucone.length ? { odrzucone: odrzucone.slice(0, 10) } : {}) });
+  const pliki = wpisy.filter((e) => e && e.type === 'blob' && /\.md$/.test(e.name) && e.name !== 'README.md').sort((a, b) => (a.name < b.name ? -1 : 1)).slice(-NAJWIECEJ_PLIKOW)
+    .map((e) => ({ sciezka: REPO_ROZMOWY.katalog + '/' + e.name, tekst: e.object && !e.object.isTruncated ? e.object.text : null }));
+  return zapisz({ ok: true, ...(await zapiszOdpowiedzi(m, pliki)) });
 }
 
 // Jego uwagi z odpowiedziami, oczami tego, kto pyta (gość widzi to, co jawne). Najnowsze uwagi najpierw, odpowiedzi
@@ -116,6 +151,7 @@ export function rozmowa(m, kto = null) {
         .map((s) => ({ id: s.id, od: s.cechy.od || s.utworzyl, tresc: s.cechy.tresc, kiedy: s.utworzono })),
     })),
     pobrano: czytajPobranie(m.rdzen),
+    z_akcji: czytajZAkcji(m.rdzen),
     akt: m.srod.ostatniNr(),
   };
 }
