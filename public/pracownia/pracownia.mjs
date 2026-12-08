@@ -14,6 +14,7 @@ import { podepnijReke } from '../reka-wskaznik.mjs';
 import { prostokatPrzyklejenia, strefaPrzyklejania, rozmiarOdKrawedzi, MIN_W, MIN_H } from '../okna-swiatow.mjs';
 import * as U from './uklad.mjs';
 import { zbudujDane, kiedyLudzko, swiezosc, sumaDni } from './dane.mjs';
+import { KARTECZKA, naprawKarteczki, jestIdKarteczki, pierwszaLinia, karteczkiNaBok } from './karteczki.mjs';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cechy = {}, ...dzieci) {
@@ -34,6 +35,8 @@ const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
 const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
+const KLUCZ_KARTECZEK = 'jaskinia:pracownia:karteczki:v1';
+// Karteczki (R19): tekst pod tym kluczem, miejsce w ręce Ściany razem z kartami (karteczki.mjs).
 
 let komunikatZegar = 0;
 function komunikat(tekst) {
@@ -53,7 +56,10 @@ const stan = {
   wstecz: [], naprzod: [], // cofanie układu okien (stara: 120 kroków na układ)
   ostatnieOknoGry: null,  // tu idzie zwykłe „Zagraj” (G1)
   oknoTelefonu: null,     // na telefonie widać jedno okno układu naraz (S12)
+  karteczki: naprawKarteczki(czytaj(KLUCZ_KARTECZEK)), // id karteczki → { tekst, kiedy } (R19)
 };
+const zapiszKarteczki = () => pisz(KLUCZ_KARTECZEK, { w: 1, karteczki: stan.karteczki });
+const jestKarteczka = (id) => jestIdKarteczki(id) && !!stan.karteczki[id];
 // Telefon (S12, M1: „mobilna wersja ma być wsparciem (…) ale fundamentalnie i architekturalnie jak najbardziej zdolna”):
 // ten sam układ, tylko jedno okno naraz na całym ekranie, a przełącznik okien na dole.
 const TELEFON = matchMedia('(max-width: 700px)');
@@ -122,6 +128,7 @@ function opiszDane() {
 const reka = new Reka({ ustawienia: { styk: true, przechyl: true, wspolrzedne: false } });
 let rekaGotowa = false, odlaczReke = null, scianaEl = null;
 const karty = new Map(); // id projektu → element karty na Ścianie
+const kartki = new Map(); // id karteczki → jej element na Ścianie
 
 // Układ startowy od agentów: siatka od najżywszych (kolejność z dane.mjs), karty jednej wielkości. Rodzin jako wysp nie
 // ma (N2: „wyspy i rodziny bedą budowane i projektowane od zera”).
@@ -173,6 +180,14 @@ function polozScianeZDanych() {
     k++;
     return n;
   });
+  // karteczki stoją tam, gdzie je zostawił; bez zapisanego miejsca (np. pamięć Ściany wyczyszczona) idą na prawo od reszty
+  const prawo = Math.max(0, ...lista.map((r) => r.x + r.w)), gora = Math.min(0, ...lista.map((r) => r.y));
+  let bezMiejsca = 0;
+  for (const id of Object.keys(stan.karteczki)) {
+    const m = zPamieci.get(id) || (rekaGotowa ? reka.rzeczy.get(id) : null);
+    if (m) { lista.push({ id, x: m.x, y: m.y, w: m.w, h: m.h, grupa: m.grupa ?? null }); continue; }
+    lista.push({ id, x: prawo + 60, y: gora + bezMiejsca++ * (KARTECZKA.h + 24), w: KARTECZKA.w, h: KARTECZKA.h, grupa: null });
+  }
   if (!rekaGotowa && pamiec?.grupy) {
     const gr = new Map();
     for (const g of pamiec.grupy) for (const c of g.czlonkowie || []) gr.set(c, g.id);
@@ -201,7 +216,10 @@ function calaSciana(szerokosc) {
 }
 const poczatekSciany = () => calaSciana(TELEFON.matches);
 function przywrocStartowaSciane() {
-  const akt = reka.ustawUklad(ukladStartowySciany(stan.dane.projekty), 'uklad-startowy');
+  const start = ukladStartowySciany(stan.dane.projekty);
+  // karteczka nie zostaje na karcie siatki: idzie w kolumnę na prawo, w tym samym akcie (Ctrl+Z oddaje wszystko)
+  const naBok = karteczkiNaBok(start, rzeczyReki().filter((r) => jestKarteczka(r.id)));
+  const akt = reka.ustawUklad([...start, ...naBok], 'uklad-startowy');
   poczatekSciany();
   komunikat(akt ? 'Ściana w układzie startowym. Ctrl+Z nad Ścianą oddaje Twój poprzedni.' : 'Ściana już jest w układzie startowym.');
 }
@@ -217,6 +235,99 @@ function zawartoscKarty(p) {
     el('div', { klasa: 'karta-dol', tekst: `${p.commity.toLocaleString('pl-PL')} kom. · ${p.ileGalezi} gał.` }));
   return k;
 }
+// Karteczka: pasek u góry niesie ją ręką (jak kartę, z grupą i Ctrl+Z), a pole tekstu należy do pisania, więc wciśnięcie
+// w nim nie dochodzi do ręki. Z daleka zostaje pierwsza linia.
+function elementKarteczki(id) {
+  const ta = el('textarea', { klasa: 'karteczka-tekst', placeholder: 'Karteczka…', 'aria-label': 'Karteczka na Ścianie', spellcheck: 'true' });
+  ta.value = stan.karteczki[id]?.tekst || '';
+  const mini = el('p', { klasa: 'karteczka-mini', tekst: pierwszaLinia(ta.value) });
+  let zegar = 0;
+  const zapisz = () => {
+    clearTimeout(zegar);
+    const k = stan.karteczki[id];
+    if (!k || k.tekst === ta.value) return;
+    k.tekst = ta.value; k.kiedy = Date.now();
+    zapiszKarteczki();
+    mini.textContent = pierwszaLinia(ta.value);
+  };
+  ta.addEventListener('input', () => { clearTimeout(zegar); zegar = setTimeout(zapisz, 400); });
+  ta.addEventListener('blur', zapisz);
+  ta.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (!reka.gest && reka.rzeczy.has(id)) { reka.zaznacz([reka.celKliku(id)]); rysujSciane(); }
+  });
+  ta.addEventListener('wheel', (e) => { if (ta.scrollHeight > ta.clientHeight + 1) e.stopPropagation(); }, { passive: true });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ta.blur(); } });
+  // Pasek ma własny klik: bez niego przeglądarka telefonu „poprawia” dotyk na najbliższe pole tekstu (dopasowanie dotyku),
+  // więc palec na pasku trafiał w pole i karteczka nie jechała (sonda na emulowanym iPhonie, 8 XII).
+  const pasek = el('div', { klasa: 'karteczka-pasek', title: 'Ciągnij, żeby przenieść karteczkę', onclick: () => { if (!reka.gest && reka.rzeczy.has(id)) { reka.zaznacz([reka.celKliku(id)]); rysujSciane(); } } });
+  return el('div', { klasa: 'karteczka', 'data-id': id }, pasek, ta, mini);
+}
+function rysujKarteczke(r, W, H) {
+  const e = reka.naEkran(r);
+  let k = kartki.get(r.id);
+  const widac = e.x < W + 40 && e.y < H + 40 && e.x + e.w > -40 && e.y + e.h > -40;
+  if (!widac) { if (k && !k.contains(document.activeElement)) k.hidden = true; return false; }
+  if (!k) { k = elementKarteczki(r.id); scianaEl.querySelector('.sciana-karteczki').append(k); kartki.set(r.id, k); }
+  k.hidden = false;
+  k.style.transform = `translate(${e.x.toFixed(1)}px, ${e.y.toFixed(1)}px)`;
+  k.style.width = e.w.toFixed(1) + 'px';
+  k.style.height = e.h.toFixed(1) + 'px';
+  k.classList.toggle('mala', e.w < 120 || e.h < 76);
+  k.classList.toggle('zaznaczona', r.zaznaczona);
+  k.classList.toggle('niesiona', r.niesiona);
+  return true;
+}
+const rzeczyReki = () => reka.stan().rzeczy.map(({ id, x, y, w, h, grupa }) => ({ id, x, y, w, h, grupa }));
+// Nowa karteczka w punkcie ekranu Ściany (dwuklik w puste albo menu): od razu zaznaczona i z kursorem w polu.
+function nowaKarteczka(sx, sy, tekst = '') {
+  if (!scianaEl || !rekaGotowa || reka.gest) return null;
+  let id;
+  do id = 'n:' + Math.random().toString(36).slice(2, 10); while (stan.karteczki[id] || reka.rzeczy.has(id));
+  // pasek tam, gdzie kliknął, ale cała karteczka w oknie Ściany (przy krawędzi przesuwa się do środka)
+  const k = reka.kam.k, W = scianaEl.clientWidth, H = scianaEl.clientHeight, ew = KARTECZKA.w * k, eh = KARTECZKA.h * k;
+  const ex = Math.min(Math.max(sx - ew / 2, 8), Math.max(8, W - ew - 8)), ey = Math.min(Math.max(sy - 10, 8), Math.max(8, H - eh - 8));
+  const p = reka.naSwiat(ex, ey);
+  stan.karteczki[id] = { tekst, kiedy: Date.now() };
+  zapiszKarteczki();
+  reka.ustawRzeczy([...rzeczyReki(), { id, x: Math.round(p.x), y: Math.round(p.y), w: KARTECZKA.w, h: KARTECZKA.h, grupa: null }]);
+  reka.zaznacz([id]);
+  zapiszSciane();
+  rysujSciane();
+  requestAnimationFrame(() => kartki.get(id)?.querySelector('textarea')?.focus({ preventScroll: true }));
+  return id;
+}
+// Usuwa karteczki, a komunikat przez kilka sekund daje „Przywróć” (tekst i miejsce wracają).
+function usunKarteczki(ids) {
+  const usuwane = [...new Set(ids)].filter(jestKarteczka);
+  if (!usuwane.length) return false;
+  const przed = rzeczyReki();
+  const kopie = usuwane.map((id) => ({ id, tresc: { ...stan.karteczki[id] }, rzecz: przed.find((r) => r.id === id) }));
+  for (const id of usuwane) delete stan.karteczki[id];
+  zapiszKarteczki();
+  reka.ustawRzeczy(przed.filter((r) => !usuwane.includes(r.id)));
+  zapiszSciane();
+  rysujSciane();
+  komunikatZPrzywroceniem(usuwane.length === 1 ? `Karteczka „${pierwszaLinia(kopie[0].tresc.tekst)}” usunięta.` : `Usunięte karteczki: ${usuwane.length}.`, () => {
+    for (const k of kopie) stan.karteczki[k.id] = k.tresc;
+    zapiszKarteczki();
+    reka.ustawRzeczy([...rzeczyReki(), ...kopie.filter((k) => k.rzecz).map((k) => ({ ...k.rzecz, grupa: null }))]);
+    zapiszSciane();
+    rysujSciane();
+  });
+  return true;
+}
+// Karteczki do usunięcia klawiszem: zaznaczone wprost, a z zaznaczonej grupy tylko wtedy, gdy cała jest z karteczek
+// (grupa karta + karteczka to karteczka przyklejona do rzeczy; Delete nie odkleja jej po cichu).
+function zaznaczoneKarteczki() {
+  const s = reka.stan();
+  return s.zaznaczone.flatMap((i) => {
+    if (!reka.grupy.has(i)) return jestKarteczka(i) ? [i] : [];
+    const cz = reka.grupy.get(i).czlonkowie;
+    return cz.every(jestKarteczka) ? cz : [];
+  });
+}
+
 function rysujSciane() {
   if (!scianaEl) return;
   const warstwa = scianaEl.querySelector('.sciana-karty'), nak = scianaEl.querySelector('.sciana-reka');
@@ -224,6 +335,7 @@ function rysujSciane() {
   const W = scianaEl.clientWidth, H = scianaEl.clientHeight;
   const widziane = new Set();
   for (const r of s.rzeczy) {
+    if (jestKarteczka(r.id)) { if (rysujKarteczke(r, W, H)) widziane.add(r.id); continue; }
     const p = projekt(r.id);
     if (!p) continue;
     const e = reka.naEkran(r);
@@ -252,6 +364,10 @@ function rysujSciane() {
     k.classList.toggle('wybrana', stan.wybrany === r.id);
   }
   for (const [id, k] of karty) if (!widziane.has(id) && !k.hidden) k.hidden = true;
+  for (const [id, k] of kartki) {
+    if (!jestKarteczka(id)) { k.remove(); kartki.delete(id); continue; }
+    if (!widziane.has(id) && !k.hidden && !k.contains(document.activeElement)) k.hidden = true;
+  }
   const nakladki = [];
   for (const g of s.grupy) {
     if (!g.obrys) continue;
@@ -269,9 +385,19 @@ function rysujSciane() {
 function zamontujSciane(tresc) {
   if (scianaEl && scianaEl !== tresc && odlaczReke) { odlaczReke(); odlaczReke = null; }
   karty.clear();
+  kartki.clear();
   scianaEl = tresc;
   tresc.classList.add('sciana');
-  tresc.replaceChildren(el('div', { klasa: 'sciana-karty' }), el('div', { klasa: 'sciana-reka' }));
+  tresc.replaceChildren(el('div', { klasa: 'sciana-karty' }), el('div', { klasa: 'sciana-karteczki' }), el('div', { klasa: 'sciana-reka' }));
+  if (!tresc.dataset.karteczki) { // dwuklik w puste miejsce przykleja karteczkę (stara: „double-click empty: a new note”)
+    tresc.dataset.karteczki = '1';
+    tresc.addEventListener('dblclick', (e) => {
+      if (scianaEl !== tresc || e.target.closest?.('.karta, .karteczka, button, textarea, input')) return;
+      const b = tresc.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top;
+      if (reka.rzeczPod(sx, sy) != null) return;
+      nowaKarteczka(sx, sy);
+    });
+  }
   odlaczReke = podepnijReke(tresc, reka, {
     naZmiane: (s) => {
       if (s.zaznaczone.length === 1 && projekt(s.zaznaczone[0]) && stan.wybrany !== s.zaznaczone[0]) wybierz(s.zaznaczone[0], { zeSciany: true });
@@ -286,6 +412,7 @@ function odmontujSciane(tresc) {
   if (odlaczReke) { odlaczReke(); odlaczReke = null; }
   scianaEl = null;
   karty.clear();
+  kartki.clear();
 }
 
 // --- wybór projektu: jeden dla wszystkich okien -------------------------------------------------------------------------
@@ -525,7 +652,7 @@ function chwila(oknoPodReka = podWskaznikiem) {
     podReka: oknoPodReka ? NAZWY[rodzaj.get(oknoPodReka)?.rodzaj] || null : null,
     zaznaczony: projekt(stan.wybrany)?.tytul || null,
     gry: U.oknaUkladu(u).filter((o) => o.rodzaj === 'swiat' && o.projekt).map((o) => projekt(o.projekt)?.tytul).filter(Boolean),
-    sciana: { kamera: s.kamera, zaznaczone: s.zaznaczone.map((id) => projekt(id)?.tytul || id) },
+    sciana: { kamera: s.kamera, zaznaczone: s.zaznaczone.map((id) => projekt(id)?.tytul || (jestKarteczka(id) ? `karteczka „${pierwszaLinia(stan.karteczki[id].tekst)}”` : id)), karteczek: Object.keys(stan.karteczki).length },
     ekran: `${innerWidth}×${innerHeight}`,
     przegladarka: navigator.userAgent.slice(0, 120),
   };
@@ -940,8 +1067,25 @@ function otworzMenu(x, y, naglowekTekst, pozycje) {
 }
 function menuSciany(e) {
   const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.karta');
+  const kt = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.karteczka');
   const s = reka.stan();
+  const b = scianaEl.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top;
+  if (kt && jestKarteczka(kt.dataset.id)) {
+    const id = kt.dataset.id;
+    if (!s.zaznaczone.includes(id) && !s.zaznaczone.includes(reka.celKliku(id))) { reka.zaznacz([reka.celKliku(id)]); rysujSciane(); }
+    const s2 = reka.stan();
+    otworzMenu(e.clientX, e.clientY, `Karteczka: ${pierwszaLinia(stan.karteczki[id].tekst)}`, [
+      { nazwa: 'Pisz', wyk: () => kt.querySelector('textarea')?.focus({ preventScroll: true }) },
+      { nazwa: 'Usuń karteczkę', skrot: 'Delete', wyk: () => usunKarteczki([id]) },
+      '-',
+      { nazwa: 'Grupuj zaznaczone', skrot: 'Ctrl+G', opis: 'Karteczka zgrupowana z kartą jeździ razem z nią', wylaczone: s2.zaznaczone.length < 2, wyk: () => { reka.grupuj(); rysujSciane(); } },
+      { nazwa: 'Rozgrupuj', skrot: 'Ctrl+Shift+G', wylaczone: !s2.zaznaczone.some((i) => reka.grupy.has(i)), wyk: () => { reka.rozgrupuj(); rysujSciane(); } },
+    ]);
+    return;
+  }
   const ogolne = [
+    { nazwa: 'Nowa karteczka tutaj', skrot: '2× klik', wyk: () => nowaKarteczka(sx, sy) },
+    '-',
     { nazwa: 'Całość: pokaż wszystkie', wyk: calaSciana },
     { nazwa: 'Zaznacz wszystko', skrot: 'Ctrl+A', wyk: () => { reka.zaznaczWszystko(); rysujSciane(); } },
     { nazwa: '↶ Cofnij na Ścianie', skrot: 'Ctrl+Z', wylaczone: !s.daSieCofnac, wyk: () => { reka.cofnij(); rysujSciane(); } },
@@ -1003,6 +1147,9 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (pisze) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && scianaEl && !reka.gest && !e.ctrlKey && !e.metaKey) {
+    if (usunKarteczki(zaznaczoneKarteczki())) { e.preventDefault(); return; }
+  }
   if (e.code === 'Space' && (e.ctrlKey || e.metaKey) && podWskaznikiem) { e.preventDefault(); zmienUklad(U.pelne(uklad(), podWskaznikiem)); return; }
   if ((e.ctrlKey || e.metaKey) && !nadSciana && !reka.gest) {
     const k = e.key.toLowerCase();

@@ -17,6 +17,10 @@
   --zywe-jasne: #7ef7a4;
   --spokoj: #3b5284;
   --ostrz: #ff6b57;
+  --kartka: #2a2616;
+  --kartka-pasek: #3a3420;
+  --kartka-linia: #5b5029;
+  --kartka-tekst: #f2e8c6;
   --kroj: "Archivo Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   --pasek: 30px;
@@ -111,6 +115,26 @@ body.ciagnie iframe { pointer-events: none; }
 .sciana { overflow: hidden; background: radial-gradient(circle at 20% 10%, rgba(56, 214, 122, 0.04), transparent 45%), var(--tlo); touch-action: none; }
 .sciana-karty, .sciana-reka { position: absolute; inset: 0; }
 .sciana-reka { pointer-events: none; z-index: 20; }
+/* Karteczki (R19): nad kartami, pod uchwytami ręki; ciągnie się je za pasek, w polu się pisze. */
+.sciana-karteczki { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+.karteczka {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
+  background: var(--kartka); color: var(--kartka-tekst); border: 1px solid var(--kartka-linia); border-radius: 3px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); transform-origin: center; will-change: transform;
+}
+.karteczka-pasek { flex: 0 0 14px; background: var(--kartka-pasek); border-bottom: 1px solid var(--kartka-linia); cursor: grab; }
+.karteczka-tekst {
+  flex: 1; min-height: 0; width: 100%; margin: 0; padding: 6px 8px; resize: none; border: 0; outline: 0; background: transparent;
+  color: inherit; font: 13px/1.4 var(--kroj); user-select: text; -webkit-user-select: text; cursor: text;
+}
+.karteczka-tekst::placeholder { color: color-mix(in srgb, var(--kartka-tekst) 45%, transparent); }
+.karteczka-mini { display: none; margin: 0; padding: 3px 6px; font: 600 12px/1.25 var(--kroj); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.karteczka.mala .karteczka-pasek { flex-basis: 5px; }
+@media (pointer: coarse) { .karteczka-pasek { flex-basis: 24px; } } /* palec potrzebuje więcej niż kursor */
+.karteczka.mala .karteczka-tekst { display: none; }
+.karteczka.mala .karteczka-mini { display: block; }
+.karteczka.zaznaczona { border-color: var(--akcent); outline: 1px solid var(--akcent); }
+.karteczka.niesiona { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55); }
 .karta {
   --zyw: 0;
   position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px 6px 10px; overflow: hidden;

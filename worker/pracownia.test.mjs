@@ -175,3 +175,24 @@ test('K9 „To mnie uwiera”: rodzaj Uwagi jest znany układowi i przechodzi pr
   assert.equal(w.szkic, 'za cienka szczelina');
   assert.equal(w.chwila.uklad, 'Przegląd');
 });
+
+test('karteczki (R19): zapis z pamięci przeglądarki odsiewa obce wpisy, pierwsza linia nazywa karteczkę, a po ułożeniu siatki żadna nie zostaje na karcie', async () => {
+  const K = await import('../public/pracownia/karteczki.mjs');
+  assert.deepEqual(K.naprawKarteczki(null), {});
+  assert.deepEqual(K.naprawKarteczki({ karteczki: { 'n:abcd12': { tekst: 'Test notatka. pozdro od Jozza :>', kiedy: 5 }, 'zle': { tekst: 'x' }, 'n:ab': { tekst: 'za krótki id' }, 'n:efgh34': { tekst: 7 } } }),
+    { 'n:abcd12': { tekst: 'Test notatka. pozdro od Jozza :>', kiedy: 5 } });
+  assert.equal(K.naprawKarteczki({ karteczki: { 'n:aaaa11': { tekst: 'x'.repeat(30000) } } })['n:aaaa11'].tekst.length, 20000);
+  assert.equal(K.jestIdKarteczki('n:abcd12'), true);
+  assert.equal(K.jestIdKarteczki('vcb6yy23c54jdjr0mrry8pfp8t'), false); // id projektu
+  assert.equal(K.pierwszaLinia('\n  \n  Zakupy na jutro \n mleko'), 'Zakupy na jutro');
+  assert.equal(K.pierwszaLinia(''), '…');
+  const karty = [{ id: 'a', x: 0, y: 0, w: 232, h: 138 }, { id: 'b', x: 250, y: 0, w: 232, h: 138 }];
+  const kartki = [
+    { id: 'n:dol111', x: 300, y: 100, w: 210, h: 150 }, // na karcie b
+    { id: 'n:gora11', x: 10, y: -20, w: 210, h: 150 },  // na karcie a, wyżej
+    { id: 'n:wolna1', x: 900, y: 0, w: 210, h: 150 },   // obok wszystkiego: zostaje
+  ];
+  const bok = K.karteczkiNaBok(karty, kartki);
+  assert.deepEqual(bok.map((r) => [r.id, r.x, r.y]), [['n:gora11', 542, 0], ['n:dol111', 542, 174]]);
+  assert.deepEqual(K.karteczkiNaBok([], kartki), []);
+});
