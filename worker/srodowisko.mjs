@@ -1466,8 +1466,12 @@ export class Srodowisko {
     // Stan twarzy Jaskini (8 XII 2026) bez podanego obszaru leży w obszarze „Twoja Jaskinia”, który widzi tylko właściciel:
     // do 8 XII układy i notatki leżały w jednej przeglądarce i nikt inny ich nie widział, a przeprowadzka do domu tego nie
     // zmienia po cichu (prywatne zakrywa się własnym obszarem: zdolność widocznosc w ziarna.mjs). Gość widzi resztę domu.
-    if (c.rodzaj === 'stan-jaskini/1' && !('obszar' in c) && this.r.meta('obszar_twarzy'))
-      c = { ...c, obszar: this.r.meta('obszar_twarzy') };
+    // Bez tego obszaru (niezasiany) odmowa, a nie cichy zapis do jawnego obszaru głównego.
+    if (c.rodzaj === 'stan-jaskini/1' && !('obszar' in c)) {
+      const twarzy = this.r.meta('obszar_twarzy');
+      if (!twarzy) return blad(503, 'obszaru „Twoja Jaskinia” jeszcze nie ma w tym Miejscu: stanu twarzy nie kładę do jawnego obszaru; spróbuj po ponownym zasiewie');
+      c = { ...c, obszar: twarzy };
+    }
     const { rodzaj, cechy } = c;
     if (typeof rodzaj !== 'string' || !RODZAJ.test(rodzaj)) return blad(400, 'rodzaj: nazwa z pokoleniem, np. projekt/1 (małe litery, cyfry, kropka, - i _, potem /numer)');
     if (!cechy || typeof cechy !== 'object' || Array.isArray(cechy)) return blad(400, 'cechy: obiekt z cechami rzeczy, np. {"nazwa": "…"}');

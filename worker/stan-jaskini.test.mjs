@@ -67,3 +67,11 @@ test('SJ3. stan i kopie ponad 64 KB odrzucone z powodem; bez wymaganych cech te�
   const z3 = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3' } });
   assert.notEqual(z3.ok, true, 'bez stanu');
 });
+
+test('SJ4. bez zasianego obszaru „Twoja Jaskinia” zapis stanu jest odmową, nie cichym zapisem do jawnego obszaru', async () => {
+  const { r, s, R } = await swiat();
+  r.ustawMeta('obszar_twarzy', '');
+  const w = await R('jozz', { co: 'poloz', rodzaj: 'stan-jaskini/1', cechy: { nazwa: 'J', czyje: 'jozz', format: 'jaskinia:v3', stan: stanV3('x') } });
+  assert.equal(w.status, 503);
+  assert.equal(s.ile({ rodzaj: 'stan-jaskini/1' }), 0);
+});
