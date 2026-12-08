@@ -2,8 +2,9 @@
 // 8 XII 2026, Opus Code, po niezależnym ataku na drzwi (I1, J1, pkt 2, C2): żeton ma być zawsze silny, termin krótki,
 // a link ma pojawić się tylko na ekranie agenta, nigdy w pliku, commicie ani logu.
 //
-//   node tools/zaproszenie.mjs wystaw [godziny=24]   losuje żeton (32 bajty), wpisuje do wrangler.jsonc sam ODCISK z terminem
-//                                                     i wypisuje link na ekran; termin najwyżej 72 h
+//   node tools/zaproszenie.mjs wystaw [godziny=24] [ile=1]   losuje żeton (32 bajty), wpisuje do wrangler.jsonc sam ODCISK
+//                                                     z terminem i wypisuje link na ekran; termin najwyżej 72 h; ile: od 1 do 4
+//                                                     niezależnych linków naraz (np. 2: komputer i telefon), każdy działa raz
 //   node tools/zaproszenie.mjs zdejmij                usuwa zaproszenie z wrangler.jsonc (po użyciu albo gdy nieaktualne)
 //
 // Po „wystaw” agent commituje wrangler.jsonc (jest w nim tylko odcisk, jawny z natury) i daje właścicielowi link w rozmowie.
@@ -28,6 +29,16 @@ export function noweZaproszenie(godziny = 24, teraz = Date.now(), los = randomBy
   return { zeton, wartosc: JSON.stringify({ skrot, wazne_do }), wazne_do };
 }
 
+// Kilka niezależnych zaproszeń naraz (8 XII wieczorem: komputer i telefon jednym ruchem). Drzwi przyjmują listę do 4 wpisów
+// (worker/drzwi-http.mjs: zaproszeniaZUstawien); każdy żeton jest osobny i działa raz.
+export const ZAPROSZEN_NAJWYZEJ = 4;
+export function noweZaproszenia(ile = 1, godziny = 24, teraz = Date.now(), los = randomBytes) {
+  const n = Number(ile);
+  if (!Number.isInteger(n) || n < 1 || n > ZAPROSZEN_NAJWYZEJ) throw new Error(`liczba zaproszeń: od 1 do ${ZAPROSZEN_NAJWYZEJ}`);
+  const kazde = Array.from({ length: n }, () => noweZaproszenie(godziny, teraz, los));
+  return { zetony: kazde.map((z) => z.zeton), wartosc: JSON.stringify(kazde.map((z) => JSON.parse(z.wartosc))), wazne_do: kazde[0].wazne_do };
+}
+
 // Wpisuje (albo podmienia) zaproszenie w produkcyjnym bloku vars, zaraz po KLUCZE; reszty pliku, z komentarzami, nie rusza.
 export function wpisz(tekst, wartosc) {
   const bez = tekst.replace(LINIA, '');
@@ -39,20 +50,20 @@ export function wpisz(tekst, wartosc) {
 export const zdejmij = (tekst) => tekst.replace(LINIA, '');
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const [polecenie, godziny = '24'] = process.argv.slice(2);
+  const [polecenie, godziny = '24', ile = '1'] = process.argv.slice(2);
   const tekst = readFileSync(PLIK, 'utf8');
   if (polecenie === 'wystaw') {
-    const z = noweZaproszenie(godziny);
+    const z = noweZaproszenia(Number(ile), godziny);
     writeFileSync(PLIK, wpisz(tekst, z.wartosc));
-    console.log(`Zaproszenie wpisane do wrangler.jsonc (sam odcisk), ważne do ${z.wazne_do}.`);
-    console.log('Link (tylko na ekran: nie wklejaj go do pliku, commita, zgłoszenia ani notatki):');
-    console.log(`${ADRES}/zaproszenie/#z=${z.zeton}`);
+    console.log(`Zaproszenia wpisane do wrangler.jsonc (same odciski, ${z.zetony.length}), ważne do ${z.wazne_do}.`);
+    console.log('Linki (tylko na ekran: nie wklejaj ich do pliku, commita, zgłoszenia ani notatki); każdy działa raz, na jednym urządzeniu:');
+    z.zetony.forEach((zeton, i) => console.log(`${i + 1}. ${ADRES}/zaproszenie/#z=${zeton}`));
   } else if (polecenie === 'zdejmij') {
     const po = zdejmij(tekst);
     writeFileSync(PLIK, po);
     console.log(po === tekst ? 'W wrangler.jsonc nie było zaproszenia.' : 'Zaproszenie zdjęte z wrangler.jsonc.');
   } else {
-    console.log('użycie: node tools/zaproszenie.mjs wystaw [godziny=24] | zdejmij');
+    console.log('użycie: node tools/zaproszenie.mjs wystaw [godziny=24] [ile=1] | zdejmij');
     process.exitCode = 2;
   }
 }

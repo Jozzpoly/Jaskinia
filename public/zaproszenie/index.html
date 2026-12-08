@@ -27,16 +27,18 @@
 <body>
 <main>
   <h1>Wejście do Twojej Jaskini</h1>
-  <section id="dotknij" hidden>
-    <p>Jedno dotknięcie i to urządzenie zostaje Twoim wejściem: palec, twarz albo PIN, tak jak odblokowujesz komputer czy telefon.
-      Bez hasła do zapamiętania.</p>
-    <p><button type="button" id="guzik">Dotknij, żeby wejść</button></p>
-    <p class="male">Klucz zostaje w tym urządzeniu. Ten link działa raz.</p>
+  <section id="wejscie" hidden>
+    <p>Jedno kliknięcie i ta przeglądarka zostaje Twoim wejściem. Bez hasła, bez PIN-u i bez dotykania czegokolwiek.</p>
+    <p><button type="button" id="wejdz">Wejdź</button></p>
+    <p class="male">Ten link działa raz. Wejście zostaje w tej przeglądarce, dopóki z niej korzystasz.</p>
+    <p class="male" id="dotyk" hidden>Ten telefon ma odcisk palca albo blokadę ekranu, więc możesz też
+      <button type="button" id="dotyk-guzik" style="font-size:.9rem;padding:.3rem .8rem">założyć wejście dotknięciem</button></p>
   </section>
   <section id="gotowe" hidden>
     <p><strong>Gotowe. Jesteś w domu jako właściciel.</strong></p>
-    <p><a href="/pracownia/">Pracownia</a> · <a href="/start/">Start</a></p>
-    <p class="male">Następnym razem wejdziesz na tym urządzeniu jednym dotknięciem, bez linku.</p>
+    <p><a href="/jaskinia/">Otwórz Jaskinię</a></p>
+    <p class="male">Twoje układy i notatki zapisują się teraz w domu, a nie tylko w tej przeglądarce.</p>
+    <p id="nie-zuzyty" hidden><strong>Ta przeglądarka już była w domu, więc tego linku nie zużyłem.</strong> Otwórz go na drugim urządzeniu, na przykład na telefonie.</p>
   </section>
   <p id="komunikat" class="blad" hidden></p>
 </main>

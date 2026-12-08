@@ -1257,7 +1257,7 @@
       stanDrzwi = null; // po dodaniu urządzenia stan jest inny; pytamy od nowa przy następnym otwarciu
       $('wejscie-panel').hidden = true;
       await odswiez();
-      komunikat(co === 'wejdz' ? 'Jesteś w środku. Wejście zostaje w tej przeglądarce na miesiąc.' : 'To urządzenie otwiera teraz drzwi.');
+      komunikat(co === 'wejdz' ? 'Jesteś w środku. Wejście zostaje w tej przeglądarce, dopóki z niej korzystasz.' : 'To urządzenie otwiera teraz drzwi.');
     } catch (b) {
       // Dosłownie to, co powiedziała przeglądarka albo drzwi: zgadywanie, co się nie udało, byłoby tu najgorszą przysługą.
       komunikat((co === 'wejdz' ? 'Nie udało się wejść dotknięciem: ' : 'Nie udało się dodać urządzenia: ') + (b && b.message ? b.message : String(b)), true);

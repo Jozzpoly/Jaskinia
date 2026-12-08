@@ -10,6 +10,7 @@ import { sqlZNode } from './sql-node.mjs';
 import { skrot } from './miejsce.mjs';
 import { b64uZ, b64uDo, CIASTKO, zrobSesje, czytajSesje, nazwaStronyZAdresu, WYZWANIE_WAZNE_MS, cbor } from './drzwi.mjs';
 import { WYZWAN_NA_MINUTE, CIALO_DRZWI_NAJWYZEJ } from './drzwi-http.mjs';
+import { Z_DRZWI } from './srodowisko.mjs';
 
 const SEKRET = 'sekret-sesji-do-sprawdzianu-32-znaki';
 const KLUCZ_WLASCICIELA = 'klucz-wlasciciela-do-sprawdzianu';
@@ -477,9 +478,13 @@ test('DT15. agent nie wejdzie drzwiami przez poświadczenie położone ruchem: r
   assert.equal(a.ok, false, JSON.stringify(a));
   assert.equal(a.status, 403);
   assert.equal(obiekt.srod.spis({ rodzaj: 'propozycja/1', limit: 50 }).filter((p) => p.cechy.rodzaj === 'poswiadczenie/1').length, 0, 'i nie ma propozycji do przyjęcia');
-  // 2. to samo poświadczenie położone zwykłym ruchem ręki właściciela (tak kończyło się przyjęcie propozycji albo
-  //    wwóz pliku), nawet w obszarze Drzwi: bez pieczęci drzwi nie otwierają, a agent z podpisem nie dostaje ciastka
-  const r = await obiekt.srod.ruch('jozz', { op: 'dt15-reka', co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: obiekt.rdzen.meta('obszar_drzwi'), cechy });
+  // 2. to samo poświadczenie położone zwykłym ruchem ręki właściciela: od 8 XII odmowa (zapisują je tylko drzwi, D1)
+  const reka = await obiekt.srod.ruch('jozz', { op: 'dt15-reka', co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: obiekt.rdzen.meta('obszar_drzwi'), cechy });
+  assert.equal(reka.ok, false, JSON.stringify(reka));
+  assert.equal(reka.status, 403);
+  // a gdy takie leży mimo to (dane sprzed 8 XII, wwóz pliku; tu kładzie je sprawdzian znakiem drzwi), nawet w obszarze
+  // Drzwi: bez pieczęci drzwi nie otwierają, a agent z podpisem nie dostaje ciastka
+  const r = await obiekt.srod.ruch('jozz', { op: 'dt15-dane', co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: obiekt.rdzen.meta('obszar_drzwi'), cechy }, { drzwi: Z_DRZWI });
   assert.equal(r.ok, true, JSON.stringify(r));
   const o = await wejdzDrzwiami(obiekt, agenta);
   assert.equal(o.status, 401);
@@ -491,7 +496,7 @@ test('DT15. agent nie wejdzie drzwiami przez poświadczenie położone ruchem: r
   assert.ok(!zz.juz_znane.includes(agenta.id), 'bez pieczęci nie blokuje ponownego dodania');
   // 3. podrobiona pieczęć też nie otwiera
   const rz = obiekt.srod.rzecz(r.rzecz);
-  await obiekt.srod.ruch('jozz', { op: 'dt15-pieczec', co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, pieczec: 'A'.repeat(43), skrot: 'B'.repeat(43) } });
+  await obiekt.srod.ruch('jozz', { op: 'dt15-pieczec', co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, pieczec: 'A'.repeat(43), skrot: 'B'.repeat(43) } }, { drzwi: Z_DRZWI });
   assert.equal((await wejdzDrzwiami(obiekt, agenta)).status, 401);
   // kontrola: urządzenie założone drzwiami otwiera
   const t = await telefon();
@@ -866,4 +871,314 @@ test('DT30. dwa pierwsze żądania naraz do świeżego Miejsca nie losują dwóc
   assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: da.wyzwanie, nazwa: 'a', ...t1.zaloz(da.wyzwanie) } })))).ok, true);
   assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: db.wyzwanie, nazwa: 'b', ...t2.zaloz(db.wyzwanie) } })))).ok, true, 'oba wyzwania pochodzą od jednego sekretu');
   assert.equal(typeof kv.get('drzwi:sekret-sesji'), 'string');
+});
+
+test('DT31. wejście samym linkiem (8 XII wieczorem): jedno kliknięcie wpuszcza bez dotyku; link działa raz; wejście z linku leży w Drzwiach, nie otwiera dotknięciem i zamyka się odłożeniem', async () => {
+  const zeton = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const ZAPROSZENIE_WLASCICIELA = JSON.stringify({ skrot: await skrot(zeton), wazne_do: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA });
+
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/link', { cialo: {} }))).status, 403, 'bez zaproszenia nic');
+  const zly = await obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: b64uZ(crypto.getRandomValues(new Uint8Array(32))) }, naglowki: { 'x-ip': '192.0.2.9' } }));
+  assert.equal(zly.status, 403, 'cudzy żeton nie otwiera');
+
+  const odp = await obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: zeton, nazwa: 'wejście z linku (Windows)' } }));
+  const d = await dane(odp);
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(d.wpuszczone, true);
+  const ciastko = odp.headers.get('set-cookie');
+  assert.match(ciastko, new RegExp(`^${CIASTKO}=`));
+  for (const musi of ['HttpOnly', 'Secure', 'SameSite=Strict']) assert.ok(ciastko.includes(musi), `brak ${musi}`);
+  const rz = obiekt.srod.rzecz(d.rzecz);
+  assert.equal(rz.obszar, obiekt.rdzen.meta('obszar_drzwi'), 'leży w Drzwiach: właściciel widzi je na liście urządzeń');
+  assert.equal(rz.cechy.rodzaj_wejscia, 'link');
+  assert.equal(rz.cechy.zalozone_z, 'zaproszenie');
+
+  // sesja z linku jest sesją tego wejścia: Miejsce ją rozpoznaje
+  const s = await dane(await pytajOSesje(obiekt, [zetonZCiastka(ciastko)]));
+  assert.equal(s.ok, true, JSON.stringify(s));
+  assert.equal(obiekt._poswiadczenieZyje(s.poswiadczenie), true);
+
+  // link drugi raz: nic (ani wejście, ani założenie dotknięciem)
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: zeton } }))).status, 403);
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'zaloz', zaproszenie: zeton } }))).status, 403);
+  assert.equal(poswiadczeniaWMiejscu(obiekt), 1);
+
+  // wejście z linku nie otwiera drzwi dotknięciem (nie ma klucza), nawet gdy ktoś poda jego identyfikator
+  const t = await telefon();
+  const z4 = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'wejdz' } })));
+  const we = await obiekt.fetch(zad('/api/drzwi/wejdz', { cialo: { wyzwanie: z4.wyzwanie, poswiadczenie: rz.cechy.poswiadczenie, ...(await t.wejdz(z4.wyzwanie, { licznik: 1 })) } }));
+  assert.equal(we.status, 401);
+
+  // przy zakładaniu dotknięciem przez właściciela jego identyfikator nie trafia do listy znanych
+  const zk = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })));
+  assert.ok(!(zk.juz_znane || []).includes(rz.cechy.poswiadczenie));
+
+  // odłożenie wejścia (ręką właściciela) zamyka jego sesję
+  const odl = await obiekt.srod.ruch('jozz', { op: 'odloz-link-dt31', co: 'odloz', rzecz: rz.id, wersja: rz.wersja, powod: 'koniec' });
+  assert.equal(odl.ok, true, JSON.stringify(odl));
+  assert.equal(obiekt._poswiadczenieZyje(s.poswiadczenie), false, 'odłożone wejście nie otwiera');
+});
+
+test('DT32. wejście zostaje, dopóki go używasz: stan drzwi z sesją z ciastka oddaje nowe ciastko z tym samym poświadczeniem i pełnym miesiącem; obcemu, kluczowi i sesji po wyjściu nic', async () => {
+  const zeton = b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const ZAPROSZENIE_WLASCICIELA = JSON.stringify({ skrot: await skrot(zeton), wazne_do: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA });
+  const odp = await obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: zeton } }));
+  assert.equal(odp.status, 200);
+  const s = await dane(await pytajOSesje(obiekt, [zetonZCiastka(odp.headers.get('set-cookie'))]));
+  assert.equal(s.ok, true, JSON.stringify(s));
+
+  // obcy i właściciel kluczem (bez sesji z ciastka): stan bez nowego ciastka
+  for (const kto of ['', 'jozz']) {
+    const o = await obiekt.fetch(zad('/api/drzwi/stan', { kto, metoda: 'GET' }));
+    assert.equal(o.status, 200);
+    assert.equal(o.headers.get('set-cookie'), null, `kto="${kto}"`);
+  }
+  // podrobione poświadczenie w nagłówku: Miejsce odbiera tożsamość na wejściu, więc nic się nie odnawia
+  const podrob = await obiekt.fetch(zad('/api/drzwi/stan', { kto: 'jozz', metoda: 'GET', naglowki: { 'x-sesja-pos': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA~0' } }));
+  assert.equal(podrob.headers.get('set-cookie'), null, 'nieznane poświadczenie nie dostaje ciastka');
+
+  // właściciel z ciastka: nowe ciastko, to samo poświadczenie, termin znowu pełny miesiąc
+  const o = await obiekt.fetch(zad('/api/drzwi/stan', { kto: 'jozz', metoda: 'GET', naglowki: { 'x-sesja-pos': s.poswiadczenie } }));
+  const d = await dane(o);
+  assert.equal(d.sesja_odnowiona, true, JSON.stringify(d));
+  const nowe = o.headers.get('set-cookie');
+  assert.match(nowe, new RegExp(`^${CIASTKO}=`));
+  for (const musi of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Max-Age=2592000']) assert.ok(nowe.includes(musi), `brak ${musi}`);
+  const s2 = await dane(await pytajOSesje(obiekt, [zetonZCiastka(nowe)]));
+  assert.equal(s2.ok, true, JSON.stringify(s2));
+  assert.equal(s2.poswiadczenie, s.poswiadczenie, 'to samo poświadczenie i pokolenie');
+  // termin czytamy z samego żetonu: sekret leży w pamięci Miejsca (sekret w samym Miejscu, DT24)
+  assert.equal(typeof obiekt._sekretDrzwi, 'string');
+  const c1 = await czytajSesje(obiekt._sekretDrzwi, zetonZCiastka(odp.headers.get('set-cookie')));
+  const c2 = await czytajSesje(obiekt._sekretDrzwi, zetonZCiastka(nowe));
+  assert.equal(c2.poswiadczenie, c1.poswiadczenie);
+  assert.ok(c2.do >= c1.do, 'termin nie krótszy');
+  assert.ok(c2.do - Date.now() > 29 * 86400000, 'termin od nowa: miesiąc od teraz');
+
+  // wyjście podbija pokolenie: stara sesja przestaje żyć i nie dostaje już odnowienia
+  const wyj = await obiekt.fetch(zad('/api/drzwi/wyjdz', { kto: 'jozz', naglowki: { 'x-sesja-pos': s.poswiadczenie }, cialo: {} }));
+  assert.equal(wyj.status, 200);
+  const po = await obiekt.fetch(zad('/api/drzwi/stan', { kto: 'jozz', metoda: 'GET', naglowki: { 'x-sesja-pos': s2.poswiadczenie } }));
+  assert.equal(po.headers.get('set-cookie'), null, 'po wyjściu nic się nie odnawia');
+  assert.equal((await dane(po)).poswiadczen, undefined, 'i nie jest już właścicielem');
+});
+
+test('DT33. dwa zaproszenia naraz (komputer i telefon): każde otwiera raz i niezależnie; cudzy żeton, zepsuty wpis i wpis ponad granicą nie zapraszają; dawny kształt dalej działa', async () => {
+  const za = new Date(Date.now() + 3600e3).toISOString();
+  const nowy = () => b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const [komputer, telefon, piaty] = [nowy(), nowy(), nowy()];
+  const lista = [
+    { skrot: await skrot(komputer), wazne_do: za },
+    { skrot: 'nie-odcisk', wazne_do: za },
+    { skrot: await skrot(telefon), wazne_do: za },
+    { skrot: await skrot(nowy()), wazne_do: za },
+    { skrot: await skrot(piaty), wazne_do: za }, // piąty wpis: ponad ZAPROSZEN_NAJWYZEJ
+  ];
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify(lista) });
+  const link = (zeton, ip = '192.0.2.33') => obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: zeton }, naglowki: { 'x-ip': ip } }));
+
+  assert.equal((await link(piaty)).status, 403, 'wpis ponad granicą nie zaprasza');
+  assert.equal((await link(nowy())).status, 403, 'cudzy żeton nic');
+  const k = await link(komputer);
+  assert.equal(k.status, 200, JSON.stringify(await k.clone().json()));
+  assert.equal((await link(komputer)).status, 403, 'link komputera drugi raz nic');
+  const t = await link(telefon);
+  assert.equal(t.status, 200, 'link telefonu działa po użyciu linku komputera');
+  assert.equal((await link(telefon)).status, 403);
+  assert.equal(poswiadczeniaWMiejscu(obiekt), 2, 'dwa wejścia: komputer i telefon');
+
+  // dawny kształt: jeden obiekt
+  const jeden = nowy();
+  const { obiekt: o2 } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify({ skrot: await skrot(jeden), wazne_do: za }) });
+  assert.equal((await o2.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: jeden } }))).status, 200);
+  // lista pusta albo zepsuta: nikt nie wchodzi
+  for (const zle of ['[]', '[null, 5, "x"]', '{"skrot":1}', 'nie-json']) {
+    const { obiekt: o3 } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: zle });
+    assert.equal((await o3.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: jeden } }))).status, 403, zle);
+  }
+});
+
+// --- 8 XII 2026 wieczorem: niezależny atak na wejście z linku (sprawdziany pomocnika, przeniesione tutaj) ---------------
+// Każdy z nich łapał mutanta, którego wcześniejsze sprawdziany przepuszczały, albo dziurę D1–D4 z raportu ataku.
+const UZYTE_ZAPROSZENIA = 'drzwi:zaproszenia-uzyte';
+const nowyZeton = () => b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+const wpisZaproszenia = async (zeton, ms = 3600e3) => ({ skrot: await skrot(zeton), wazne_do: new Date(Date.now() + ms).toISOString() });
+const jednoZaproszenie = async (zeton) => ({ ZAPROSZENIE_WLASCICIELA: JSON.stringify(await wpisZaproszenia(zeton)) });
+const linkiem = (o, zeton, { kto = '', naglowki = {} } = {}) => o.fetch(zad('/api/drzwi/link', { kto, naglowki, cialo: { zaproszenie: zeton } }));
+const zTejStrony = (ciastko, inne = {}) => ({ cookie: ciastko, origin: ADRES, 'sec-fetch-site': 'same-origin', ...inne });
+const ciastkoZ = (odp) => odp.headers.get('set-cookie').split(';')[0];
+const posZCiastkaMiejsca = async (obiekt, naglowek) => (await dane(await pytajOSesje(obiekt, [zetonZCiastka(naglowek)]))).poswiadczenie;
+const wlascicielZCiastka = async (s, c) => (await dane(await s.we('/api/drzwi/stan', { cookie: c, 'sec-fetch-site': 'same-origin' }))).poswiadczen !== undefined;
+
+test('DT34. bliźniak wejścia (D1, D1b): sesja właściciela nie położy drugiego poświadczenia, a gdy dwa żywe niosą ten sam skrót, żadne nie otwiera; odłożenie i wyjście zamykają skradzione ciastko', async () => {
+  const zeton = nowyZeton();
+  const s = await stosBezSekretu(await jednoZaproszenie(zeton));
+  const o = await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: zeton, nazwa: 'wejście z linku (Windows)' });
+  assert.equal(o.status, 200);
+  const c = ciastkoZ(o);
+  const idOryg = (await dane(o)).rzecz;
+  const oryg = s.obiekt.srod.rzecz(idOryg);
+  // złodziej z kopią ciastka (albo skrypt spod /dom/) próbuje położyć bliźniaka zwykłym ruchem: odmowa
+  const r = await dane(await s.we('/api/srodowisko/ruch', { cookie: c, origin: ADRES }, { op: 'dt34-bliznak', co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: oryg.obszar, cechy: { ...oryg.cechy } }));
+  assert.equal(r.ok, false, JSON.stringify(r).slice(0, 200));
+  assert.equal(r.status, 403);
+  // druga zapora: bliźniak, który i tak leży (dane sprzed 8 XII), zamyka oba wejścia zamiast trzymać ciastko przy życiu
+  const b = await s.obiekt.srod.ruch('jozz', { op: 'dt34-dane', co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: oryg.obszar, cechy: { ...oryg.cechy, nazwa: 'telefon', poswiadczenie: 'X'.repeat(22) } }, { drzwi: Z_DRZWI });
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(await wlascicielZCiastka(s, c), false, 'dwa żywe poświadczenia z tym samym skrótem nie otwierają nic');
+  await s.obiekt.srod.ruch('jozz', { op: 'dt34-sprzatnij', co: 'odloz', rzecz: b.rzecz, wersja: 'dowolna' });
+  assert.equal(await wlascicielZCiastka(s, c), true, 'kontrola: bez bliźniaka ciastko znowu otwiera');
+  // właściciel odkłada wejście: skradzione ciastko jest martwe i nie dostaje odnowienia
+  assert.equal((await s.obiekt.srod.ruch('jozz', { op: 'dt34-odloz', co: 'odloz', rzecz: idOryg, wersja: 'dowolna', powod: 'skradzione' })).ok, true);
+  const po = await s.we('/api/drzwi/stan', { cookie: c, 'sec-fetch-site': 'same-origin' });
+  assert.equal((await dane(po)).poswiadczen, undefined);
+  assert.equal(po.headers.get('set-cookie'), null);
+});
+
+test('DT35. odcięcia nie da się odwrócić ręką (D2, D2b): odłożonego wejścia nie przywróci ani nie cofnie nikt, także właściciel, a cofnięcie wyjścia i przyjęcie propozycji poświadczenia to odmowa', async () => {
+  const [z1, z2] = [nowyZeton(), nowyZeton()];
+  const s = await stosBezSekretu({ ZAPROSZENIE_WLASCICIELA: JSON.stringify([await wpisZaproszenia(z1), await wpisZaproszenia(z2)]) });
+  const o = await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: z1 });
+  const skradzione = ciastkoZ(o);
+  const id = (await dane(o)).rzecz;
+  // wyjście z tej przeglądarki, potem próba cofnięcia aktu wyjścia
+  assert.equal((await s.we('/api/drzwi/wyjdz', zTejStrony(skradzione), {})).status, 200);
+  assert.equal(await wlascicielZCiastka(s, skradzione), false);
+  const cof = await s.obiekt.srod.ruch('jozz', { op: 'dt35-cofnij', co: 'cofnij', rzecz: id, wersja: 'dowolna' });
+  assert.equal(cof.ok, false, JSON.stringify(cof).slice(0, 200));
+  assert.equal(await wlascicielZCiastka(s, skradzione), false, 'cofnięcie wyjścia nie wskrzesza ciastka');
+  // odłożenie (ręką właściciela wolno), potem przywrócenie z nowej sesji właściciela (skrypt spod /dom/ w czasie wizyty)
+  assert.equal((await s.obiekt.srod.ruch('jozz', { op: 'dt35-odloz', co: 'odloz', rzecz: id, wersja: 'dowolna' })).ok, true);
+  const nowe = ciastkoZ(await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: z2 }));
+  const p = await dane(await s.we('/api/srodowisko/ruch', zTejStrony(nowe), { op: 'dt35-przywroc', co: 'przywroc', rzecz: id, wersja: 'dowolna' }));
+  assert.equal(p.ok, false, JSON.stringify(p).slice(0, 200));
+  assert.equal(p.status, 403);
+  assert.equal((await s.obiekt.srod.ruch('jozz', { op: 'dt35-przywroc-klucz', co: 'przywroc', rzecz: id, wersja: 'dowolna' })).ok, false, 'także właściciel kluczem');
+  // zmiana żywego wejścia ręką (np. pokolenie w dół) też nie przechodzi
+  const zywe = s.obiekt.srod.wszystkie({ rodzaj: 'poswiadczenie/1' })[0];
+  const zm = await s.obiekt.srod.ruch('jozz', { op: 'dt35-zmien', co: 'poloz', rzecz: zywe.id, wersja: zywe.wersja, rodzaj: 'poswiadczenie/1', obszar: zywe.obszar, cechy: { ...zywe.cechy, nazwa: 'inna nazwa' } });
+  assert.equal(zm.ok, false);
+  // cofnięcie gestu, w którym właściciel odłożył urządzenie, też go nie przywróci (ruch zbiorczy idzie inną drogą zapisu)
+  assert.equal((await s.obiekt.srod.ruch('jozz', { op: 'dt35-odloz-gest', gest: 'gestdt35a', co: 'odloz', rzecz: zywe.id, wersja: 'dowolna' })).ok, true);
+  const cg = await s.obiekt.srod.ruch('jozz', { op: 'dt35-cofnij-gest', co: 'cofnij-gest', cofany: 'gestdt35a' });
+  assert.equal(cg.ok, false, JSON.stringify(cg).slice(0, 200));
+  assert.equal(s.obiekt.srod.rzecz(zywe.id).odlozone, true);
+});
+
+test('DT36. odłożenie urządzenia przechodzi także przy wyczerpanym limicie doby (D4); inne zapisy dalej czekają na północ, a wyjście działa', async () => {
+  const zeton = nowyZeton();
+  const s = await stosBezSekretu(await jednoZaproszenie(zeton));
+  const o = await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: zeton });
+  const skradzione = ciastkoZ(o);
+  const id = (await dane(o)).rzecz;
+  s.obiekt.budzet.przekroczony = () => true;
+  const klucz = { authorization: 'Bearer ' + KLUCZ_WLASCICIELA, origin: ADRES };
+  const inny = await s.we('/api/srodowisko/ruch', klucz, { op: 'dt36-inny', co: 'poloz', rodzaj: 'notatka/1', cechy: { tytul: 'x' } });
+  assert.equal(inny.status, 429, 'zwykły zapis dalej odbija się o bezpiecznik');
+  const odl = await s.we('/api/srodowisko/ruch', klucz, { op: 'dt36-odloz', co: 'odloz', rzecz: id, wersja: 'dowolna', powod: 'skradzione' });
+  assert.equal(odl.status, 200, JSON.stringify(await odl.clone().json()).slice(0, 200));
+  assert.equal(await wlascicielZCiastka(s, skradzione), false, 'skradzione ciastko odcięte mimo limitu');
+  // agent nie korzysta z wyjątku
+  const z2 = nowyZeton();
+  const s2 = await stosBezSekretu(await jednoZaproszenie(z2));
+  const id2 = (await dane(await s2.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: z2 }))).rzecz;
+  s2.obiekt.budzet.przekroczony = () => true;
+  assert.equal((await s2.obiekt.fetch(zad('/api/srodowisko/ruch', { kto: 'agent-probny', cialo: { op: 'dt36-agent', co: 'odloz', rzecz: id2, wersja: 'dowolna' } }))).status, 429);
+});
+
+test('DT37. link otwarty przez już wpuszczoną przeglądarkę nie zużywa żetonu (D3/D8: to link dla drugiego urządzenia), a właściciel z kluczem niczego nim nie zakłada', async () => {
+  const [x, y] = [nowyZeton(), nowyZeton()];
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify([await wpisZaproszenia(x), await wpisZaproszenia(y)]) });
+  const pos = await posZCiastkaMiejsca(obiekt, (await linkiem(obiekt, x)).headers.get('set-cookie'));
+  const juz = await linkiem(obiekt, y, { kto: 'jozz', naglowki: { 'x-sesja-pos': pos } });
+  assert.equal((await dane(juz)).skutek, 'juz_wpuszczony');
+  assert.equal(juz.headers.get('set-cookie'), null);
+  const klucz = await linkiem(obiekt, y, { kto: 'jozz' });
+  assert.equal((await dane(klucz)).skutek, 'juz_wpuszczony');
+  assert.equal(poswiadczeniaWMiejscu(obiekt), 1, 'nic nowego nie powstało');
+  assert.equal((await linkiem(obiekt, y)).status, 200, 'telefon dalej wchodzi swoim linkiem');
+});
+
+test('DT38. wyścigi i błędy zapisu przy linku: dwie karty naraz to jedno wejście; odmowa i wyjątek zapisu oddają zaproszenie; bezpiecznik odmawia przed zużyciem', async () => {
+  const spowolnij = (ctx, ms = 20) => { const get = ctx.storage.get; ctx.storage.get = async (k) => { const v = await get(k); if (k === UZYTE_ZAPROSZENIA) await new Promise((r) => setTimeout(r, ms)); return v; }; };
+  // dwie karty naraz
+  const z1 = nowyZeton();
+  const m1 = miejsce({ SEKRET_SESJI: undefined, ...(await jednoZaproszenie(z1)) });
+  spowolnij(m1.ctx);
+  const [a, b] = await Promise.all([linkiem(m1.obiekt, z1), linkiem(m1.obiekt, z1)]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 403]);
+  assert.equal(poswiadczeniaWMiejscu(m1.obiekt), 1);
+  assert.equal([a, b].filter((o) => o.headers.get('set-cookie')).length, 1, 'jedno ciastko');
+  // zapis odmawia, potem rzuca wyjątkiem: zaproszenie wraca za każdym razem
+  const z2 = nowyZeton();
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ...(await jednoZaproszenie(z2)) });
+  const ruch = obiekt.srod.ruch.bind(obiekt.srod);
+  obiekt.srod.ruch = async () => ({ ok: false, status: 422, blad: 'udawana odmowa' });
+  const o1 = await linkiem(obiekt, z2);
+  assert.equal(o1.status, 422);
+  assert.equal(o1.headers.get('set-cookie'), null);
+  obiekt.srod.ruch = async () => { throw new Error('udawany błąd bazy'); };
+  assert.equal((await linkiem(obiekt, z2)).status, 500);
+  obiekt.srod.ruch = ruch;
+  assert.equal(poswiadczeniaWMiejscu(obiekt), 0);
+  assert.equal((await linkiem(obiekt, z2)).status, 200, 'zaproszenie wróciło');
+  // bezpiecznik: 429 przed zużyciem, potem zaproszenie dalej działa
+  const z3 = nowyZeton();
+  const m3 = miejsce({ SEKRET_SESJI: undefined, ...(await jednoZaproszenie(z3)) });
+  const pp = m3.obiekt.budzet.przekroczony.bind(m3.obiekt.budzet);
+  m3.obiekt.budzet.przekroczony = () => true;
+  assert.equal((await linkiem(m3.obiekt, z3)).status, 429);
+  assert.equal(poswiadczeniaWMiejscu(m3.obiekt), 0);
+  m3.obiekt.budzet.przekroczony = pp;
+  assert.equal((await linkiem(m3.obiekt, z3)).status, 200);
+});
+
+test('DT39. identyfikator wejścia z linku brzmi w drzwiach jak nieznany: w wejdz (kubełek adresu, nie poświadczenia) i w potwierdzeniu nowego urządzenia z samej sesji', async () => {
+  const zeton = nowyZeton();
+  const s = await stosBezSekretu(await jednoZaproszenie(zeton));
+  const o = await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: zeton });
+  const c = ciastkoZ(o);
+  const id = s.obiekt.srod.rzecz((await dane(o)).rzecz).cechy.poswiadczenie;
+  const t = await telefon();
+  const z = await dane(await s.obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'wejdz' } })));
+  const we = await s.obiekt.fetch(zad('/api/drzwi/wejdz', { naglowki: { 'x-ip': '203.0.113.70' }, cialo: { wyzwanie: z.wyzwanie, poswiadczenie: id, ...(await t.wejdz(z.wyzwanie, { licznik: 1 })) } }));
+  assert.equal(we.status, 401);
+  assert.equal((await dane(we)).blad, 'to poświadczenie nie otwiera tych drzwi');
+  assert.equal([...(s.obiekt._drzwiKubelki || new Map()).keys()].filter((k) => k.startsWith('pos:')).length, 0, 'próba w kubełku adresu, nie poświadczenia');
+  const zz = await dane(await s.we('/api/drzwi/zacznij', zTejStrony(c), { cel: 'zaloz' }));
+  assert.equal(zz.potwierdz, true);
+  const nowy = await telefon(), dowolny = await telefon();
+  const r = await s.we('/api/drzwi/zapisz', zTejStrony(c), { wyzwanie: zz.wyzwanie, nazwa: 'obcy', ...nowy.zaloz(zz.wyzwanie), potwierdzenie: { poswiadczenie: id, ...(await dowolny.wejdz(zz.wyzwanie, { licznik: 1 })) } });
+  assert.equal(r.status, 403);
+  assert.match((await dane(r)).blad, /z samej sesji nowe urządzenie dodaje się po dotknięciu/);
+  assert.equal(poswiadczeniaWMiejscu(s.obiekt), 1);
+});
+
+test('DT40. odnowienie: tylko właściciel z ciastka, z tym samym pokoleniem (także po wyjściu i ponownym wejściu dotknięciem)', async () => {
+  const zeton = nowyZeton();
+  const m1 = miejsce({ SEKRET_SESJI: undefined, ...(await jednoZaproszenie(zeton)) });
+  const pos = await posZCiastkaMiejsca(m1.obiekt, (await linkiem(m1.obiekt, zeton)).headers.get('set-cookie'));
+  assert.equal(m1.obiekt._poswiadczenieZyje(pos), true);
+  const agent = await m1.obiekt.fetch(zad('/api/drzwi/stan', { kto: 'agent-probny', metoda: 'GET', naglowki: { 'x-sesja-pos': pos } }));
+  assert.equal(agent.headers.get('set-cookie'), null, 'agent z żywym x-sesja-pos nie dostaje ciastka właściciela');
+  // pokolenie 1: wejście dotknięciem, wyjście, wejście jeszcze raz, odnowienie
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined });
+  const t = await telefon();
+  const z = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })));
+  assert.equal((await dane(await obiekt.fetch(zad('/api/drzwi/zapisz', { kto: 'jozz', cialo: { wyzwanie: z.wyzwanie, nazwa: 'telefon', ...t.zaloz(z.wyzwanie) } })))).ok, true);
+  const wejdz = async (licznik) => {
+    const w = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'wejdz' } })));
+    return obiekt.fetch(zad('/api/drzwi/wejdz', { cialo: { wyzwanie: w.wyzwanie, poswiadczenie: t.id, ...(await t.wejdz(w.wyzwanie, { licznik })) } }));
+  };
+  const pos0 = await posZCiastkaMiejsca(obiekt, (await wejdz(1)).headers.get('set-cookie'));
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/wyjdz', { kto: 'jozz', naglowki: { 'x-sesja-pos': pos0 }, cialo: {} }))).status, 200);
+  const pos1 = await posZCiastkaMiejsca(obiekt, (await wejdz(2)).headers.get('set-cookie'));
+  assert.match(pos1, /~1$/);
+  const o = await obiekt.fetch(zad('/api/drzwi/stan', { kto: 'jozz', metoda: 'GET', naglowki: { 'x-sesja-pos': pos1 } }));
+  assert.equal((await dane(o)).sesja_odnowiona, true);
+  const pos2 = await posZCiastkaMiejsca(obiekt, o.headers.get('set-cookie'));
+  assert.equal(pos2, pos1, 'odnowiona sesja niesie to samo pokolenie');
+  assert.equal(obiekt._poswiadczenieZyje(pos2), true);
 });

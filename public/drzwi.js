@@ -107,5 +107,8 @@ const wyjdzDrzwiami = () => zad('wyjdz', {});
 // Jeden globalny przedmiot, bo strona Miejsca jest zwykłym skryptem, nie modułem.
 // Zużycie zaproszenia bez zakładania urządzenia (strona zaproszenia, gdy właściciel jest już w środku).
 const spalZaproszenie = (zaproszenie) => zad('spal', { zaproszenie });
+// Wejście samym linkiem zaproszenia (8 XII 2026 wieczorem): bez dotyku i bez PIN-u, dla urządzeń bez czytnika odcisku i dla
+// przeglądarek, które chcą PIN-u menedżera haseł. Ta przeglądarka zostaje wejściem na czas sesji (worker/drzwi-http.mjs, krok link).
+const wejdzLinkiem = (zaproszenie, nazwa) => zad('link', { zaproszenie, nazwa: nazwa || 'wejście z linku' });
 
-window.Drzwi = { umieDotkniecie, stanDrzwi, wejdzDotknieciem, dodajUrzadzenie, wyjdzDrzwiami, spalZaproszenie, b64uZ, b64uDo };
+window.Drzwi = { umieDotkniecie, stanDrzwi, wejdzDotknieciem, dodajUrzadzenie, wyjdzDrzwiami, spalZaproszenie, wejdzLinkiem, b64uZ, b64uDo };
