@@ -51,7 +51,12 @@ const uwGone = new Set(); // notes deleted in this tab: never brought back from 
 const uwKey = u => String(u.t);
 function mergeUwagi(a, b) {
   const by = new Map();
-  for (const u of [...a, ...b]) { if (!u || !u.t || typeof u.text !== 'string' || uwGone.has(uwKey(u))) continue; const k = uwKey(u), o = by.get(k); if (!o || (u.edited || u.t) > (o.edited || o.t)) by.set(k, u); }
+  for (const u of [...a, ...b]) {
+    if (!u || !u.t || typeof u.text !== 'string' || uwGone.has(uwKey(u))) continue;
+    const k = uwKey(u), o = by.get(k);
+    if (!o || (u.edited || u.t) > (o.edited || o.t)) by.set(k, o && o.dom && !u.dom ? { ...u, dom: o.dom } : u);
+    else if (!o.dom && u.dom) by.set(k, { ...o, dom: u.dom }); // the house id (9 Dec) is never lost to a tab that has not seen it yet
+  }
   return [...by.values()].sort((x, y) => x.t - y.t);
 }
 /* Answers (v6.2): what was done about a remark, written by the agent who did it, shown under the remark here and in
@@ -126,8 +131,59 @@ function slowoDoMiejsca(ctx, text) {
   const op = 'jk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: text, dotyczy: [id], oko } }), signal: AbortSignal.timeout(10000) })
-    .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false; })
+    .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
+}
+
+/* ---------- the conversation under his remarks (9 Dec 2026): an agent's answer comes back under the remark ----------
+   His "100%" (K9, Z6 in the Commons sto-procent.md): a remark pinned to the moment, "the answer comes back under it"; the
+   loop of remarks while using is a condition, not an extra. The house keeps his remarks (slowo/1) and the agents' answers
+   (worker/rozmowa.mjs: agents write them in the private Commons, a workflow carries them home with GitHub's signature).
+   This face asks for them when it starts as his, when the remarks panel opens and when the tab comes back after two
+   minutes, and says once, quietly, when a new answer came. A remark knows its thing in the house by u.dom (set when it
+   was sent); remarks from before, or from the other device, are matched by text and moment. */
+const KEY_ROZ = 'jaskinia:rozmowa:widziane';
+let rozmowaDomu = null, rozmowaT = 0;
+const widziane = () => { try { return new Set(arr(JSON.parse(lsGet(KEY_ROZ) || '[]'))); } catch { return new Set(); } };
+function askRozmowa(force) {
+  if (!hasMiejsce() || !miejsceJa) return Promise.resolve(null);
+  if (!force && rozmowaDomu && Date.now() - rozmowaT < 120000) return Promise.resolve(rozmowaDomu);
+  rozmowaT = Date.now();
+  return fetch(new URL('/api/srodowisko/jaskinia/rozmowa', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      if (!d || !d.ok || !Array.isArray(d.uwagi)) return rozmowaDomu;
+      rozmowaDomu = d;
+      const byly = widziane(), nowe = [];
+      for (const u of d.uwagi) for (const o of arr(u.odpowiedzi)) if (!byly.has(o.id)) nowe.push({ u, o });
+      if (nowe.length) {
+        const { u, o } = nowe[nowe.length - 1];
+        jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
+          { label: t('Pokaż'), act: () => openSettings('uwagi') }, 12000);
+        logEv(t('odpowiedź na uwagę od {0}', o.od));
+        lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
+      }
+      document.dispatchEvent(new CustomEvent('jk:rozmowa'));
+      return rozmowaDomu;
+    })
+    .catch(() => rozmowaDomu);
+}
+addEventListener('visibilitychange', () => { if (!document.hidden) askRozmowa(); });
+/* the remark in the house: by the id it got when sent, else by the same text within two minutes of its moment */
+function uwagaWDomu(u) {
+  if (!rozmowaDomu) return null;
+  const lista = rozmowaDomu.uwagi;
+  return (u.dom && lista.find(x => x.id === u.dom)) || lista.find(x => x.tresc === u.text && Math.abs(Date.parse(x.kiedy) - u.t) < 120000) || null;
+}
+function odpowiedziEl(lista) {
+  return lista.length ? h('div', { class: 'uw-odp' }, lista.map(o => h('p', { class: 'uw-ans' },
+    h('span', { class: 'uw-st', 'data-st': 'odpowiedz', text: o.od }),
+    h('span', { text: ' ' + isoLocal(Date.parse(o.kiedy)).slice(5, 16) + ': ' + o.tresc })))) : null;
+}
+function uwOdpEl(u) {
+  const w = uwagaWDomu(u);
+  if (!w) return u.dom && miejsceJa ? h('p', { class: 'uw-ans', text: t('W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.') }) : null;
+  return w.odpowiedzi.length ? odpowiedziEl(w.odpowiedzi) : h('p', { class: 'uw-ans', text: t('W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.') });
 }
 
 /* ---------- the owner's state in the house (8 Dec evening): layouts and notes made on the computer show on the phone ----------
@@ -212,7 +268,8 @@ function uwagaPop(anchor, liveId) {
       { label: t('Pokaż'), act: () => openSettings('uwagi') });
     if (!miejsceJa) { local(); return; }
     slowoDoMiejsca(ctx, text).then(sent => {
-      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Uwaga zapisana i wysłana do agentów (Miejsce, przy projekcie {0}).', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
+      if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
+      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
       else if (sent === false) jtoast(t('Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Uwagi i paczka).'), { label: t('Pokaż'), act: () => openSettings('uwagi') });
       else local();
     });
@@ -331,12 +388,16 @@ SET_SECTIONS.uwagi = (c, draw) => {
   const out = h('div', { class: 'set-out' });
   const withNotes = h('input', { type: 'checkbox', id: 'uw-notes' });
   const list = uwagi.slice().reverse();
+  // answers may have come while the panel was closed: ask (at most every two minutes) and draw again when they are here
+  if (miejsceJa) { const ref = rozmowaDomu; askRozmowa().then(d => { if (d && d !== ref) draw(); }); }
+  const tutaj = new Set(uwagi.map(u => (uwagaWDomu(u) || {}).id).filter(Boolean));
+  const zDomu = rozmowaDomu ? rozmowaDomu.uwagi.filter(x => !tutaj.has(x.id)) : [];
   return h('div', { class: 'set-body' },
     setCard(t('To mnie uwiera'),
       h('p', { class: 'set-note', text: t('Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).') }),
       h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 14), t('Nowa uwaga'))),
       list.length ? h('ul', { class: 'set-list' }, list.map(u => h('li', null,
-        h('div', { class: 'sl-main' }, h('b', { text: u.text }), h('small', { text: [isoLocal(u.t).slice(0, 19), u.u, u.okno, u.przyrzad && (u.przyrzad.nazwa || u.przyrzad.adres), u.projekt, u.ekran + (u.telefon ? ' · ' + t('telefon') : ''), u.v].filter(Boolean).join(' · ') }), uwAnswerEl(u)),
+        h('div', { class: 'sl-main' }, h('b', { text: u.text }), h('small', { text: [isoLocal(u.t).slice(0, 19), u.u, u.okno, u.przyrzad && (u.przyrzad.nazwa || u.przyrzad.adres), u.projekt, u.ekran + (u.telefon ? ' · ' + t('telefon') : ''), u.v].filter(Boolean).join(' · ') }), uwAnswerEl(u), uwOdpEl(u)),
         h('div', { class: 'sl-acts' },
           ibtn('pencil', t('Popraw uwagę'), e => uwagaEdit(e.currentTarget, u, draw)),
           ibtn('copy', t('Kopiuj'), () => B.copyText(u.text, t('Skopiowane'))),
@@ -346,6 +407,11 @@ SET_SECTIONS.uwagi = (c, draw) => {
             jtoast(t('Uwaga usunięta.'), { label: t('Cofnij'), act: () => { uwGone.delete(uwKey(u)); uwagi.splice(i, 0, u); saveUwagi(); draw(); } });
           })))))
         : h('p', { class: 'set-note', text: t('Jeszcze żadnej uwagi.') })),
+    zDomu.length ? setCard(t('Z drugiego urządzenia'),
+      h('p', { class: 'set-note', text: t('Twoje uwagi zapisane w domu z innego urządzenia, z odpowiedziami agentów.') }),
+      h('ul', { class: 'set-list' }, zDomu.map(x => h('li', null, h('div', { class: 'sl-main' },
+        h('b', { text: x.tresc }), h('small', { text: [isoLocal(Date.parse(x.kiedy)).slice(0, 19), x.uklad, x.okno, x.projekt].filter(Boolean).join(' · ') }),
+        odpowiedziEl(x.odpowiedzi) || h('p', { class: 'uw-ans', text: t('W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.') })))))) : null,
     setCard(t('Paczka dla Claude\'a'),
       h('p', { class: 'set-note', text: t('Jeden plik z wersją Jaskini, urządzeniem, ustawieniami, układami, Twoimi uwagami i dziennikiem ostatnich ruchów (z godzinami). Z nim nagranie da się dopasować do tego, co działo się w Jaskini, co do sekundy. Bez zaznaczenia poniżej nie ma w nim treści notatek ani ich tytułów, także w dzienniku. Są za to Twoje uwagi i nazwy, które sam nadałeś (układy, okna, zapisy): przejrzyj go, zanim komuś wyślesz.') }),
       h('label', { class: 'set-check', for: 'uw-notes' }, withNotes, h('span', { text: t('dołącz treść notatek z okien i ze ściany') })),
