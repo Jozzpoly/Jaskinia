@@ -41,6 +41,7 @@ export function przyneta(id) {
     'klucz-aws': () => 'AKIA' + 'Q'.repeat(16),
     'klucz-api-sk': () => 'sk' + '-' + 'y'.repeat(24),
     'token-cloudflare': () => 'CLOUDFLARE' + '_API_TOKEN=' + 'z'.repeat(32),
+    'link-zaproszenia': () => 'https://przyklad.test/' + 'zaproszenie/#' + 'z=' + 'w'.repeat(43),
   }[id];
   if (!p) throw new Error('Brak przynęty dla reguły ' + id + ' — dopisz ją, bo inaczej reguła nie jest sprawdzana');
   return p();
