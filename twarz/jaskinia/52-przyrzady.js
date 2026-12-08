@@ -281,7 +281,8 @@ function liveHeadCtx(c) {
    one read at a time, the host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list
    itself (7 to 15 rows, about 120 when the Miejsce has to wake up) is read when a window is chosen, at most every five
    minutes, and every ten while a guest runs in sight.
-   Every guest runs in the same sandbox, also one with an address of its own (cecha adres): the other faces give the
+   Every guest runs in the same sandbox, also one with an address of its own (cecha adres; the sandbox takes this page
+   and any storage away from it, while its own network stays, as the window contract says): the other faces give the
    owner's own address guests full rights, but knowing the owner costs a read of /api/srodowisko/opis (380 rows today),
    and such an address can still run without a sandbox through "Inny adres", like any page in a Przyrząd. */
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
