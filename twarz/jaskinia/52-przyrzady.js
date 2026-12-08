@@ -39,7 +39,7 @@ function liveChanged(e) {
 /* a renderer hands over the iframe it made; the entry lives as long as the window's content */
 function attachLive(c, frame, url, title, gosc) {
   const id = c.id, old = LIVE.get(id);
-  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null };
+  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null };
   LIVE.set(id, e);
   frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
   c.onDispose(() => { if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); } });
@@ -55,7 +55,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
-  if (e.gosc && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
+  if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
@@ -158,18 +158,21 @@ function rememberLive(url, title, project, gosc) {
   l.unshift({ url, title: lstr(title, 60) || (was ? was.title : ''), project: project || (was ? was.project : null), gosc: goscSt(gosc) || (was ? goscSt(was.gosc) : null), at: Date.now() });
   lsSet(KEY_LIVE_RECENT, JSON.stringify(l.slice(0, 8)));
 }
+// a guest's code at this Miejsce (/gosc/<kod>) always runs sandboxed, even when a window lost the record that says so
+function guestPath(u) { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } }
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { ...(gosc ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
 }
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what,
+  const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
@@ -180,6 +183,11 @@ function liveBar(c, e, extUrl) {
     who.title = e.url;
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const g = e.newer;
+    newer.hidden = !g;
+    if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
+    else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: guestTip(g),
+      onclick: () => c.commit(t('narzędzie {0}: nowa wersja z Miejsca', g.tytul), () => { Object.assign(c.win.st, { url: g.url, title: g.tytul, gosc: goscSt(g) }); }) }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') })));
   };
   const sub = x => { if (x === e) draw(); };
   liveSubs.add(sub);
@@ -190,7 +198,9 @@ function liveBar(c, e, extUrl) {
 
 function renderLive(box, c) {
   const st = c.win.st;
-  if (!st.url) { box.append(livePicker(c)); return; }
+  // the address is checked again here: a stored or imported layout could hold a javascript: or other address the
+  // picker would never take, and that one would run as this page (second line, 8 Dec; there since the old v5)
+  if (!st.url || !liveSafeUrl(st.url)) { box.append(livePicker(c)); return; }
   if (st.gosc) {
     if (!goscSt(st.gosc)) st.gosc = null;
     else {
@@ -203,7 +213,8 @@ function renderLive(box, c) {
         return;
       }
       if (g === null) { box.append(guestGone(c)); return; }
-      // a new version an agent placed reaches the open window by itself (13 XI: a new build never reached Jaskinia)
+      // a new version an agent placed is what the window runs the next time it is drawn (13 XI: a new build never
+      // reached Jaskinia); while it runs, the strip under it offers the new one (settleGuests)
       if (g && g.url !== st.url) {
         logEv(t('narzędzie {0}: nowa wersja z Miejsca', g.tytul), { przyrzad: g.tytul });
         Object.assign(st, { url: g.url, title: g.tytul, gosc: goscSt(g) });
@@ -246,7 +257,7 @@ function livePicker(c) {
 }
 function liveHeadCtx(c) {
   const st = c.win.st;
-  if (!st.url) return [];
+  if (!st.url || !liveSafeUrl(st.url)) return [];
   const e = LIVE.get(c.id);
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
@@ -265,19 +276,20 @@ function liveHeadCtx(c) {
    contract okno/2): through this page a guest may read the Miejsce (spis, rzecz, ksztalty, ja, ustawienia) and never
    write, because this face holds no key. A new version an agent places reaches an open window by itself.
    Every read a guest asks for costs rows of the database's daily pool, which the whole account shares (rule 13 of the
-   repository's AGENTS.md): a full spis is about 2,600 rows today. So reads for guests have a budget per page load, the
-   host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list itself (15 rows) is read
-   at most every five minutes.
+   repository's AGENTS.md): a full spis is about 2,450 rows today. So reads for guests have a budget per page load, paid
+   one read at a time, the host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list
+   itself (7 to 15 rows, about 120 when the Miejsce has to wake up) is read when a window is chosen, at most every five
+   minutes, and every ten while a guest runs in sight.
    Every guest runs in the same sandbox, also one with an address of its own (cecha adres): the other faces give the
    owner's own address guests full rights, but knowing the owner costs a read of /api/srodowisko/opis (380 rows today),
    and such an address can still run without a sandbox through "Inny adres", like any page in a Przyrząd. */
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
-let guestRows = 0, guestRowsSaid = false, hostWait = null;
+let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
 const guestHosts = new WeakMap(); // live entry → the window as the host sees it
 function goscSt(g) {
   if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !GOSC_ID.test(g.id)) return null;
@@ -316,15 +328,25 @@ function readGuests(force) {
 /* undefined: the list is not here yet; null: the Miejsce has no such guest any more; else the guest as it is now */
 function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) || null : undefined; }
 /* once the list arrives, a window holding a guest that changed or left is drawn again (renderLive settles it) */
+/* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
+   says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
     if (!e.gosc) continue;
     const g = guestNow(e.gosc.id);
-    if (g === undefined || (g && g.url === e.url)) continue;
-    const rt = RT.get(e.id);
-    if (rt) { rt.key = null; refreshWin(e.id); }
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
+    const key = now && now !== 'gone' ? now.url : now;
+    if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }
 }
+/* while a guest runs and the tab is in sight, the list is asked again every ten minutes, and when the tab comes back
+   after five; a new version then shows in the strip under the window */
+const GOSC_W_OKNIE = 10 * 60e3;
+function guestsAgain(age) {
+  if (document.visibilityState === 'visible' && [...LIVE.values()].some(e => e.gosc) && Date.now() - guests.t > age) readGuests(true);
+}
+setInterval(() => guestsAgain(GOSC_W_OKNIE), 60e3);
+document.addEventListener('visibilitychange', () => guestsAgain(GOSC_SWIEZE));
 function guestGone(c) {
   const st = c.win.st;
   return pad(h('p', { class: 'jk-empty', text: t('Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.', st.title || (st.gosc && st.gosc.nazwa) || '…') }),
@@ -344,15 +366,15 @@ function openGuest(c, g) {
   });
 }
 /* the guests as a section: tiles in "Co ma tu być?", chips in the Przyrząd picker; hidden while there is nothing to show */
-function guestSection(c, tiles) {
+function guestSection(c, tiles) { // tiles: the first eight and a pointer to the rest; chips: all
   const grid = h('div', { class: tiles ? 'ch-grid' : 'jk-chips' });
   const sec = h('section', { class: tiles ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    fill(grid, list.slice(0, GOSC_NA_LISCIE).map(g => tiles
+    fill(grid, (tiles ? list.slice(0, GOSC_NA_LISCIE) : list).map(g => tiles
       ? h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))
       : h('button', { class: 'jk-chip', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 14), g.tytul)),
-      list.length > GOSC_NA_LISCIE ? h('p', { class: 'jk-sub', text: t('i jeszcze {0}: wszystkie są w oknie „Przyrząd”', list.length - GOSC_NA_LISCIE) }) : null);
+      tiles && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -373,10 +395,13 @@ function guestsForAgents() {
 /* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
 function guestMenuItems(c) {
   const list = guests.list || [];
-  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }))] : [];
+  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) })),
+    list.length > GOSC_NA_LISCIE ? { label: t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE), icon: 't_przyrzad', act: () => c.setType('przyrzad') } : null].filter(Boolean) : [];
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {
+  // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
+  if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
   if (!hostWait) hostWait = import(new URL('/gospodarz-okna.mjs', location.href).href).then(m => m.utworzGospodarzaOkna({
     czytajSciezke: readForGuest,
     zapiszRuch: () => Promise.reject(new Error(t('ta Jaskinia nie pisze w Miejscu w imieniu narzędzia'))),
@@ -388,7 +413,7 @@ function guestHost() {
     wolnoSiedlisko: false,
     limitPytan: { ile: 20, oknoMs: 2000 },
     limitMowy: { ile: 600, oknoMs: 2000 },
-  })).catch(err => { logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
+  })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
 function hostWindow(e) {
@@ -421,12 +446,22 @@ function askHost(e, d) {
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
   });
 }
-async function readForGuest(o, path) {
+/* One read at a time for all guests of this page, each checked against the budget before it goes: a guest that fires
+   twenty reads at once (the host's bucket lets it) gets at most one past the budget, not twenty (second line, 8 Dec).
+   Reads go to this page's own Miejsce, never to a guest's own address. */
+let guestQueue = Promise.resolve();
+function readForGuest(o, path) {
+  const run = guestQueue.then(() => readForGuestNow(o, path));
+  guestQueue = run.catch(() => {});
+  return run;
+}
+async function readForGuestNow(o, path) {
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
   }
-  const r = await fetch(new URL(path, o.url || location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, cache: 'no-store' });
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += cost ? Number(cost[1]) : path.startsWith('/api/srodowisko/spis') ? 3000 : 50;
   const d = await r.json().catch(() => null);

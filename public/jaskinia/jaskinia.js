@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-08T09:16Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-08T09:25Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -7357,7 +7357,9 @@ const EN = {
   'narzędzie od agenta: {0}': 'tool from an agent: {0}',
   'narzędzie {0}: nowa wersja z Miejsca': 'tool {0}: a new version from the Place',
   'położył w Miejscu: {0}{1}': 'put in the Place by: {0}{1}',
-  'i jeszcze {0}: wszystkie są w oknie „Przyrząd”': 'and {0} more: all of them are in the Instrument window',
+  'i jeszcze {0}: wszystkie w wyborze Przyrządu': 'and {0} more: all of them in the Instrument picker',
+  'nowa wersja: wczytaj': 'new version: load it',
+  'agent zdjął to narzędzie z Miejsca': 'an agent took this tool down from the Place',
   'Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.': 'The tool “{0}” is no longer in the Place: an agent took it down.',
   'ta Jaskinia nie pisze w Miejscu w imieniu narzędzia': 'this Jaskinia does not write to the Place on behalf of a tool',
   'gospodarz okien się nie wczytał: {0}': 'the window host did not load: {0}',
@@ -11542,7 +11544,7 @@ function boot() {
   v6Hint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }
 
@@ -11631,7 +11633,7 @@ function liveChanged(e) {
 /* a renderer hands over the iframe it made; the entry lives as long as the window's content */
 function attachLive(c, frame, url, title, gosc) {
   const id = c.id, old = LIVE.get(id);
-  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null };
+  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null };
   LIVE.set(id, e);
   frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
   c.onDispose(() => { if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); } });
@@ -11647,7 +11649,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
-  if (e.gosc && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
+  if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
@@ -11750,18 +11752,21 @@ function rememberLive(url, title, project, gosc) {
   l.unshift({ url, title: lstr(title, 60) || (was ? was.title : ''), project: project || (was ? was.project : null), gosc: goscSt(gosc) || (was ? goscSt(was.gosc) : null), at: Date.now() });
   lsSet(KEY_LIVE_RECENT, JSON.stringify(l.slice(0, 8)));
 }
+// a guest's code at this Miejsce (/gosc/<kod>) always runs sandboxed, even when a window lost the record that says so
+function guestPath(u) { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } }
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { ...(gosc ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
 }
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what,
+  const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
@@ -11772,6 +11777,11 @@ function liveBar(c, e, extUrl) {
     who.title = e.url;
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const g = e.newer;
+    newer.hidden = !g;
+    if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
+    else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: guestTip(g),
+      onclick: () => c.commit(t('narzędzie {0}: nowa wersja z Miejsca', g.tytul), () => { Object.assign(c.win.st, { url: g.url, title: g.tytul, gosc: goscSt(g) }); }) }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') })));
   };
   const sub = x => { if (x === e) draw(); };
   liveSubs.add(sub);
@@ -11782,7 +11792,9 @@ function liveBar(c, e, extUrl) {
 
 function renderLive(box, c) {
   const st = c.win.st;
-  if (!st.url) { box.append(livePicker(c)); return; }
+  // the address is checked again here: a stored or imported layout could hold a javascript: or other address the
+  // picker would never take, and that one would run as this page (second line, 8 Dec; there since the old v5)
+  if (!st.url || !liveSafeUrl(st.url)) { box.append(livePicker(c)); return; }
   if (st.gosc) {
     if (!goscSt(st.gosc)) st.gosc = null;
     else {
@@ -11795,7 +11807,8 @@ function renderLive(box, c) {
         return;
       }
       if (g === null) { box.append(guestGone(c)); return; }
-      // a new version an agent placed reaches the open window by itself (13 XI: a new build never reached Jaskinia)
+      // a new version an agent placed is what the window runs the next time it is drawn (13 XI: a new build never
+      // reached Jaskinia); while it runs, the strip under it offers the new one (settleGuests)
       if (g && g.url !== st.url) {
         logEv(t('narzędzie {0}: nowa wersja z Miejsca', g.tytul), { przyrzad: g.tytul });
         Object.assign(st, { url: g.url, title: g.tytul, gosc: goscSt(g) });
@@ -11838,7 +11851,7 @@ function livePicker(c) {
 }
 function liveHeadCtx(c) {
   const st = c.win.st;
-  if (!st.url) return [];
+  if (!st.url || !liveSafeUrl(st.url)) return [];
   const e = LIVE.get(c.id);
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
@@ -11857,19 +11870,20 @@ function liveHeadCtx(c) {
    contract okno/2): through this page a guest may read the Miejsce (spis, rzecz, ksztalty, ja, ustawienia) and never
    write, because this face holds no key. A new version an agent places reaches an open window by itself.
    Every read a guest asks for costs rows of the database's daily pool, which the whole account shares (rule 13 of the
-   repository's AGENTS.md): a full spis is about 2,600 rows today. So reads for guests have a budget per page load, the
-   host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list itself (15 rows) is read
-   at most every five minutes.
+   repository's AGENTS.md): a full spis is about 2,450 rows today. So reads for guests have a budget per page load, paid
+   one read at a time, the host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list
+   itself (7 to 15 rows, about 120 when the Miejsce has to wake up) is read when a window is chosen, at most every five
+   minutes, and every ten while a guest runs in sight.
    Every guest runs in the same sandbox, also one with an address of its own (cecha adres): the other faces give the
    owner's own address guests full rights, but knowing the owner costs a read of /api/srodowisko/opis (380 rows today),
    and such an address can still run without a sandbox through "Inny adres", like any page in a Przyrząd. */
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
-let guestRows = 0, guestRowsSaid = false, hostWait = null;
+let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
 const guestHosts = new WeakMap(); // live entry → the window as the host sees it
 function goscSt(g) {
   if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !GOSC_ID.test(g.id)) return null;
@@ -11908,15 +11922,25 @@ function readGuests(force) {
 /* undefined: the list is not here yet; null: the Miejsce has no such guest any more; else the guest as it is now */
 function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) || null : undefined; }
 /* once the list arrives, a window holding a guest that changed or left is drawn again (renderLive settles it) */
+/* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
+   says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
     if (!e.gosc) continue;
     const g = guestNow(e.gosc.id);
-    if (g === undefined || (g && g.url === e.url)) continue;
-    const rt = RT.get(e.id);
-    if (rt) { rt.key = null; refreshWin(e.id); }
+    const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
+    const key = now && now !== 'gone' ? now.url : now;
+    if (key !== (e.newer && e.newer !== 'gone' ? e.newer.url : e.newer)) { e.newer = now; liveChanged(e); }
   }
 }
+/* while a guest runs and the tab is in sight, the list is asked again every ten minutes, and when the tab comes back
+   after five; a new version then shows in the strip under the window */
+const GOSC_W_OKNIE = 10 * 60e3;
+function guestsAgain(age) {
+  if (document.visibilityState === 'visible' && [...LIVE.values()].some(e => e.gosc) && Date.now() - guests.t > age) readGuests(true);
+}
+setInterval(() => guestsAgain(GOSC_W_OKNIE), 60e3);
+document.addEventListener('visibilitychange', () => guestsAgain(GOSC_SWIEZE));
 function guestGone(c) {
   const st = c.win.st;
   return pad(h('p', { class: 'jk-empty', text: t('Narzędzia „{0}” nie ma już w Miejscu: agent je zdjął.', st.title || (st.gosc && st.gosc.nazwa) || '…') }),
@@ -11936,15 +11960,15 @@ function openGuest(c, g) {
   });
 }
 /* the guests as a section: tiles in "Co ma tu być?", chips in the Przyrząd picker; hidden while there is nothing to show */
-function guestSection(c, tiles) {
+function guestSection(c, tiles) { // tiles: the first eight and a pointer to the rest; chips: all
   const grid = h('div', { class: tiles ? 'ch-grid' : 'jk-chips' });
   const sec = h('section', { class: tiles ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    fill(grid, list.slice(0, GOSC_NA_LISCIE).map(g => tiles
+    fill(grid, (tiles ? list.slice(0, GOSC_NA_LISCIE) : list).map(g => tiles
       ? h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))
       : h('button', { class: 'jk-chip', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 14), g.tytul)),
-      list.length > GOSC_NA_LISCIE ? h('p', { class: 'jk-sub', text: t('i jeszcze {0}: wszystkie są w oknie „Przyrząd”', list.length - GOSC_NA_LISCIE) }) : null);
+      tiles && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -11965,10 +11989,13 @@ function guestsForAgents() {
 /* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
 function guestMenuItems(c) {
   const list = guests.list || [];
-  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }))] : [];
+  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) })),
+    list.length > GOSC_NA_LISCIE ? { label: t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE), icon: 't_przyrzad', act: () => c.setType('przyrzad') } : null].filter(Boolean) : [];
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {
+  // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
+  if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
   if (!hostWait) hostWait = import(new URL('/gospodarz-okna.mjs', location.href).href).then(m => m.utworzGospodarzaOkna({
     czytajSciezke: readForGuest,
     zapiszRuch: () => Promise.reject(new Error(t('ta Jaskinia nie pisze w Miejscu w imieniu narzędzia'))),
@@ -11980,7 +12007,7 @@ function guestHost() {
     wolnoSiedlisko: false,
     limitPytan: { ile: 20, oknoMs: 2000 },
     limitMowy: { ile: 600, oknoMs: 2000 },
-  })).catch(err => { logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
+  })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
 function hostWindow(e) {
@@ -12013,12 +12040,22 @@ function askHost(e, d) {
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
   });
 }
-async function readForGuest(o, path) {
+/* One read at a time for all guests of this page, each checked against the budget before it goes: a guest that fires
+   twenty reads at once (the host's bucket lets it) gets at most one past the budget, not twenty (second line, 8 Dec).
+   Reads go to this page's own Miejsce, never to a guest's own address. */
+let guestQueue = Promise.resolve();
+function readForGuest(o, path) {
+  const run = guestQueue.then(() => readForGuestNow(o, path));
+  guestQueue = run.catch(() => {});
+  return run;
+}
+async function readForGuestNow(o, path) {
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
   }
-  const r = await fetch(new URL(path, o.url || location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, cache: 'no-store' });
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += cost ? Number(cost[1]) : path.startsWith('/api/srodowisko/spis') ? 3000 : 50;
   const d = await r.json().catch(() => null);

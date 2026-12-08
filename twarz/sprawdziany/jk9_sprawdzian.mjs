@@ -173,22 +173,92 @@ const agText = await J(id => document.querySelector(`.win[data-id="${id}"] .wbod
 ok(/Narzędzia od agentów/.test(agText) && agText.includes('Lista próbna (' + GA) && agText.includes('Pisarz (' + GB) && /\/co-tu-jest, punkt 5d/.test(agText), '"Dla agentów" tells agents the route and lists the tools in the Miejsce', agText.split('Narzędzia od agentów')[1]?.replace(/\s+/g, ' ').slice(0, 160));
 await J(id => __JASK.closeW(id), ag); await wait(200);
 
-/* ================= a new version reaches the window; a guest taken down says so ================= */
+/* ================= a new version: in a running window the strip offers it, at the next drawing it is there ================= */
 list = list.map(g => g.id === GA ? { ...g, wersja: 2, cechy: { ...g.cechy, kod: KA2 }, zmieniono: '2026-12-08T09:00:00Z' } : g);
+const srcBefore = await J(id => document.querySelector(`.win[data-id="${id}"] .jk-live iframe`)?.getAttribute('src'), big);
+await J(() => __JASK.readGuests(true)); await wait(500);
+const strip = await J(id => { const n = document.querySelector(`.win[data-id="${id}"] .lv-newer`); return n && !n.hidden ? n.innerText : ''; }, big);
+ok(/nowa wersja/.test(strip) && await J(id => document.querySelector(`.win[data-id="${id}"] .jk-live iframe`)?.getAttribute('src'), big) === srcBefore, 'a running guest is not reloaded under the hand: the strip offers the new version', strip);
+await page.locator(`.win[data-id="${big}"] .lv-upd`).click(); await wait(900);
+ok((await J(id => document.querySelector(`.win[data-id="${id}"] .jk-live iframe`)?.getAttribute('src'), big) || '').endsWith('/gosc/' + KA2), 'one click on it runs the new version');
+await shot('04-nowa-wersja');
+await J(() => __JASK.persistNow());
+list = list.map(g => g.id === GA ? { ...g, wersja: 3, cechy: { ...g.cechy, kod: KA }, zmieniono: '2026-12-08T09:30:00Z' } : g);
 await page.reload(); await wait(1600);
 const after = await J(id => ({ url: __JASK.L.wins[id]?.st.url, src: document.querySelector(`.win[data-id="${id}"] .jk-live iframe`)?.getAttribute('src') }), big);
-ok(after.url?.endsWith('/gosc/' + KA2) && after.src?.endsWith('/gosc/' + KA2), 'after the agent placed a new version, the open window runs it', JSON.stringify(after).slice(0, 200));
+ok(after.url?.endsWith('/gosc/' + KA) && after.src?.endsWith('/gosc/' + KA), 'drawn again after a reload, the window runs the newest version by itself', JSON.stringify(after).slice(0, 200));
 ok(await J(() => __JASK.log.some(x => /nowa wersja z Miejsca/.test(x.a || ''))), 'the log says a new version came');
 await page.waitForFunction(id => __JASK.live().some(e => e.id === id && e.state && /rzeczy w spisie/.test(e.state.text)), big, { timeout: 8000 }).catch(() => {});
 ok(await inGuest(() => document.getElementById('stan').textContent) === '3 rzeczy', 'the new version reads with a fresh budget after the reload');
 list = list.filter(g => g.id !== GA);
+await J(() => __JASK.readGuests(true)); await wait(500);
+ok(/zdjął/.test(await J(id => document.querySelector(`.win[data-id="${id}"] .lv-newer`)?.innerText || '', big)), 'a running guest taken down says so in its strip');
+await J(() => __JASK.persistNow());
 await page.reload(); await wait(1600);
 const gone = await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`)?.innerText.replace(/\s+/g, ' ') || '', big);
-ok(/nie ma już w Miejscu/.test(gone), 'a guest taken down from the Miejsce says so in its window', gone.slice(0, 120));
-await shot('04-zdjety');
+ok(/nie ma już w Miejscu/.test(gone), 'drawn again, a guest taken down from the Miejsce says so in its window', gone.slice(0, 120));
+await shot('05-zdjety');
 await page.locator(`.win[data-id="${big}"] button`, { hasText: 'Uruchom tu coś innego' }).click();
 await wait(500);
 ok(await J(id => !!document.querySelector(`.win[data-id="${id}"] .lv-pick`), big), 'its window offers something else to run');
+
+/* ================= a guest with its own address, then twenty reads at once ================= */
+const GF = 'f'.repeat(26), KF = 'f'.repeat(64), GD = 'e'.repeat(26);
+const FLOOD = `<!doctype html><meta charset="utf-8"><title>Zalewacz</title><body><p id="wynik">czekam</p><script>
+let n = 0; const czeka = new Map();
+const zapytaj = more => new Promise((tak, nie) => { const id = 'z' + (++n); czeka.set(id, { tak, nie }); parent.postMessage({ jaskinia: 1, type: 'read', id, ...more }, '*'); });
+addEventListener('message', e => { const m = e.data; if (!m || m.jaskinia !== 1) return;
+  if (m.type === 'result') { const c = czeka.get(m.id); if (c) { czeka.delete(m.id); if (m.ok) c.tak(m.data); else c.nie(new Error(m.error)); } }
+  else if (m.type === 'hi') Promise.allSettled(Array.from({ length: 20 }, () => zapytaj({ what: 'spis' }))).then(w => { document.getElementById('wynik').textContent = 'ok ' + w.filter(x => x.status === 'fulfilled').length + ', odmowa ' + w.filter(x => x.status === 'rejected').length; }); });
+</script>`;
+list = [guest(GF, 'Zalewacz', KF, 'Pyta o spis 20 razy naraz.', 'okno/2', '2026-12-08T10:00:00Z'), guest(GD, 'Z adresem', null, 'Żyje pod własnym adresem.', 'okno/2', '2026-12-08T10:05:00Z')];
+list[1].cechy = { nazwa: 'Z adresem', opis: 'Żyje pod własnym adresem.', adres: 'https://gosc.test/narzedzie', umowa: 'okno/2' };
+const elsewhere = [];
+await ctx.route('https://gosc.test/**', (route, req) => { const u = new URL(req.url()); if (u.pathname === '/narzedzie') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: GUEST('Z adresem') }); elsewhere.push(u.pathname); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rzeczy: [1, 2, 3, 4, 5, 6, 7] }) }); });
+// the newest route wins in Playwright, so this one now answers for the Miejsce
+await ctx.route(u => /^\/(api\/srodowisko\/|gosc\/)/.test(u.pathname) && u.hostname === '127.0.0.1', async (route, req) => {
+  const u = new URL(req.url());
+  if (u.pathname === '/gosc/' + KF) { served.gosc.push(KF); return route.fulfill({ status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP }, body: FLOOD }); }
+  if (u.pathname === '/api/srodowisko/spis' && u.searchParams.get('rodzaj') === 'gosc/1') { served.list++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rzeczy: list }) }); }
+  if (u.pathname === '/api/srodowisko/spis') { served.spis.push(req.headers()['x-gosc'] || null); return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-koszt': `wiersze-czytane=${SPIS_COST}; wiersze-zapisane=0` }, body: JSON.stringify({ ok: true, rzeczy: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], razem: 3 }) }); }
+  return route.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false}' });
+});
+await page.reload(); await wait(1200);
+/* ================= a guest with its own address: sandboxed, and it reads this Miejsce, not its own server ================= */
+const aw = await J(() => __JASK.openWinOfType('wybor', { free: true, w: 0.6, h: 0.6 }));
+await page.waitForSelector(`.win[data-id="${aw}"] .ch-tile[data-gosc="${GD}"]`, { timeout: 8000 }).catch(() => {});
+await page.click(`.win[data-id="${aw}"] .ch-tile[data-gosc="${GD}"]`);
+await wait(1500);
+const aFrame = await J(id => { const f = document.querySelector(`.win[data-id="${id}"] .jk-live iframe`); return f && { sandbox: f.getAttribute('sandbox'), src: f.src }; }, aw);
+ok(aFrame?.sandbox === 'allow-scripts allow-pointer-lock' && aFrame.src === 'https://gosc.test/narzedzie', 'a guest with its own address runs in the same sandbox', JSON.stringify(aFrame));
+const aState = await (async () => { const f = page.frames().find(x => x.url() === 'https://gosc.test/narzedzie'); return f ? f.evaluate(() => document.getElementById('stan').textContent) : 'brak ramki'; })();
+ok(elsewhere.length === 0, 'its reads never go to its own server', JSON.stringify(elsewhere));
+ok(aState === '3 rzeczy' && served.spis[served.spis.length - 1] === GD, 'its reads go to this Miejsce, marked with the guest', aState.slice(0, 100));
+
+const spis0 = served.spis.length;
+const fw = await J(() => __JASK.openWinOfType('wybor', { free: true, w: 0.6, h: 0.6 }));
+await page.waitForSelector(`.win[data-id="${fw}"] .ch-tile[data-gosc="${GF}"]`, { timeout: 8000 }).catch(() => {});
+await page.click(`.win[data-id="${fw}"] .ch-tile[data-gosc="${GF}"]`);
+await page.waitForFunction(() => { const f = [...document.querySelectorAll('.jk-live iframe')].find(x => /\/gosc\/f{64}/.test(x.src)); return !!f; }, null, { timeout: 8000 }).catch(() => {});
+await wait(2500);
+const flood = await (async () => { const f = page.frames().find(x => /\/gosc\/f{64}/.test(x.url())); return f ? f.evaluate(() => document.getElementById('wynik').textContent) : 'brak ramki'; })();
+const floodReads = served.spis.length - spis0;
+// one read of the address guest was paid before (SPIS_COST); reads stop at the first one past the budget
+ok(SPIS_COST + floodReads * SPIS_COST >= BUDGET && SPIS_COST + (floodReads - 1) * SPIS_COST < BUDGET, 'twenty reads at once: only those the budget allows reach the Miejsce', `${floodReads} reads, guest: ${flood}`);
+ok(flood === `ok ${floodReads}, odmowa ${20 - floodReads}`, 'the guest gets an answer to every read: data or a refusal', flood);
+
+/* ================= more guests than tiles; an address no window should run ================= */
+list = Array.from({ length: 11 }, (_, i) => guest(String.fromCharCode(103 + i).repeat(26), 'Narzędzie ' + (i + 1), String.fromCharCode(97 + (i % 6)).repeat(64), 'Opis ' + (i + 1), 'okno/2', `2026-12-0${(i % 9) + 1}T10:00:00Z`));
+await J(() => __JASK.readGuests(true)); await wait(300);
+const mw = await J(() => __JASK.openWinOfType('wybor', { free: true, w: 0.7, h: 0.8 }));
+await wait(600);
+const many = await J(id => ({ tiles: document.querySelectorAll(`.win[data-id="${id}"] .ch-guests .ch-tile`).length, more: document.querySelector(`.win[data-id="${id}"] .ch-more`)?.textContent || '' }), mw);
+ok(many.tiles === 8 && /i jeszcze 3/.test(many.more), 'eight tiles, and a way to the rest', JSON.stringify(many));
+await page.click(`.win[data-id="${mw}"] .ch-more`); await wait(500);
+ok(await J(id => document.querySelectorAll(`.win[data-id="${id}"] .lv-guests .jk-chip`).length, mw) === 11, 'the Przyrząd picker lists all of them');
+const title0 = await page.title();
+await J(id => __JASK.commit('test: zły adres', L => { L.wins[id].st = { url: 'javascript:parent.document.title="zle"', title: 'zły' }; }), mw); await wait(500);
+ok(await page.title() === title0 && await J(id => !!document.querySelector(`.win[data-id="${id}"] .lv-pick`) && !document.querySelector(`.win[data-id="${id}"] iframe`), mw), 'a stored javascript: address never runs: the window shows the picker');
 
 ok(errs.length === 0, 'no errors on the page', errs.slice(0, 3).join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
