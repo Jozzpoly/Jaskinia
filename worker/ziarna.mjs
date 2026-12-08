@@ -294,6 +294,9 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         tresc: { typ: 'tekst', wymagana: true },
         dotyczy: { typ: 'lista', z: 'rzecz', wymagana: true },
         odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo' },
+        // Dwie cechy od 9 XII 2026 (rozmowa pod uwagą, worker/rozmowa.mjs): niewymagane, więc to ten sam rodzaj w tym samym pokoleniu.
+        od: { typ: 'tekst', opis: 'kto odpowiada, gdy słowo przyniósł automat (np. Fable, Opus Code); bez tej cechy mówi autor aktu' },
+        zrodlo: { typ: 'tekst', opis: 'skąd automat przyniósł to słowo (ścieżka pliku w Commons, np. jaskinia/slowa/…); jeden plik to jedno słowo' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
     // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
