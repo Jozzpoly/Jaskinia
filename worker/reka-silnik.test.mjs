@@ -513,3 +513,20 @@ test('zaznaczenie z zewnątrz (menu twarzy): tylko znane rzeczy i grupy, wychodz
   assert.equal(r.zaznacz(['g']), true);
   assert.deepEqual(zazn(r), ['g']);
 });
+
+test('łącznik: na elemencie twarzy nie ma zaznaczania tekstu ani przeciągania przeglądarki (pointercancel zrywał gest), a odłączenie oddaje styl (8 XII)', () => {
+  const sl = new Map();
+  const el = {
+    style: { userSelect: 'text' }, clientWidth: 800, clientHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), contains: () => false, setPointerCapture() {},
+    addEventListener(n, f) { sl.set(n, f); }, removeEventListener(n) { sl.delete(n); },
+  };
+  const odlacz = podepnijReke(el, nowa([R('a', 0, 0)]), { klawiatura: null });
+  assert.equal(el.style.userSelect, 'none');
+  let zablokowane = false;
+  sl.get('dragstart')({ preventDefault() { zablokowane = true; } });
+  assert.equal(zablokowane, true);
+  odlacz();
+  assert.equal(el.style.userSelect, 'text');
+  assert.equal(sl.has('dragstart'), false);
+});
