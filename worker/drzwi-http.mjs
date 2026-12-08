@@ -18,6 +18,7 @@
 // pamięć obiektu nie odpowiada, drzwi odmawiają zamiast wpuszczać drugi raz (uwaga U1).
 import { json } from './trasy.mjs';
 import { skrot } from './miejsce.mjs';
+import { Z_DRZWI } from './srodowisko.mjs';
 import { sprawdzZalozenie, sprawdzWejscie, zrobSesje, czytajSesje, ciastkoNaglowek, ciastkoKoniec, b64uDo, b64uZ,
   sekretSesji, zrobWyzwanie, czytajWyzwanie, WYZWANIE_WAZNE_MS, SESJA_WAZNA_MS, CIASTEK_NAJWYZEJ,
   pieczecPoswiadczenia, pieczecZgodna, skrotPoswiadczenia, posSesji, czytajPosSesji } from './drzwi.mjs';
@@ -456,7 +457,7 @@ export async function obsluzDrzwi(m, request) {
       w = await m.srod.ruch(wlasciciel, {
         op: 'drzwi-zaloz-' + cechy.skrot.slice(0, 16),
         co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy,
-      }, { slad: zap ? 'drzwi-zaproszenie' : 'drzwi' });
+      }, { slad: zap ? 'drzwi-zaproszenie' : 'drzwi', drzwi: Z_DRZWI });
     } catch (e) {
       // Wyjątek zamiast {ok:false} (np. błąd bazy) też oddaje zaproszenie (atak 8 XII, C1).
       w = { ok: false, status: 500, blad: 'poświadczenia nie udało się zapisać: ' + String((e && e.message) || e).slice(0, 200) };
@@ -481,7 +482,8 @@ export async function obsluzDrzwi(m, request) {
   // 72 h, w ustawieniach sam odcisk). Takie wejście jest rzeczą poswiadczenie/1 w obszarze Drzwi z rodzaj_wejscia 'link':
   // zamiast klucza publicznego ma znacznik, którym nie da się podpisać wejścia, więc otwiera drzwi tylko sesją, którą dostaje
   // tutaj. Właściciel widzi je na liście urządzeń i może je odłożyć, a odłożenie zamyka sesję jak przy każdym urządzeniu.
-  // Sesja żyje tyle, co każda (SESJA_WAZNA_MS); potem nowy link.
+  // Sesja żyje miesiąc i odnawia się przy każdym pytaniu o stan drzwi (krok stan), więc wejście trwa, dopóki jest używane.
+  // Wołany przez już wpuszczonego link nie zużywa żetonu: to najpewniej link dla drugiego urządzenia (strona mówi to wprost).
   if (krok === 'link') {
     if (jestWlascicielem) return json({ ok: true, skutek: 'juz_wpuszczony', imie: wlasciciel });
     if (c.zaproszenie === undefined) return json({ ok: false, blad: 'wejście z linku wymaga zaproszenia' }, 403);
@@ -506,7 +508,7 @@ export async function obsluzDrzwi(m, request) {
     if (!zz) return json({ ok: false, blad: ZAPROSZENIE_UZYTE }, 403);
     let w;
     try {
-      w = await m.srod.ruch(wlasciciel, { op: 'drzwi-link-' + cechy.skrot.slice(0, 16), co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy }, { slad: 'drzwi-zaproszenie' });
+      w = await m.srod.ruch(wlasciciel, { op: 'drzwi-link-' + cechy.skrot.slice(0, 16), co: 'poloz', rodzaj: 'poswiadczenie/1', obszar, cechy }, { slad: 'drzwi-zaproszenie', drzwi: Z_DRZWI });
     } catch (e) {
       w = { ok: false, status: 500, blad: 'wejścia nie udało się zapisać: ' + String((e && e.message) || e).slice(0, 200) };
     }
@@ -558,7 +560,7 @@ export async function obsluzDrzwi(m, request) {
     // Po dojściu do dobowego limitu ŚLAD odpada, a wejście zostaje. To jest świadoma asymetria: bezpiecznik ma
     // zatrzymywać zmiany, nigdy zamykać właścicielowi drzwi do własnego Miejsca.
     if (w.licznik > (Number(rz.cechy.licznik) || 0) && !m.budzet.przekroczony()) {
-      await m.srod.ruch(wlasciciel, { op: 'drzwi-licznik-' + rz.id.slice(0, 10) + '-' + w.licznik, co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, licznik: w.licznik, uzyte: new Date(m.rdzen.teraz()).toISOString() } }, { slad: 'drzwi' }).catch(() => null);
+      await m.srod.ruch(wlasciciel, { op: 'drzwi-licznik-' + rz.id.slice(0, 10) + '-' + w.licznik, co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, licznik: w.licznik, uzyte: new Date(m.rdzen.teraz()).toISOString() } }, { slad: 'drzwi', drzwi: Z_DRZWI }).catch(() => null);
     }
     const zeton = await zrobSesje(sekret, wlasciciel, { poswiadczenie: posSesji(rz.cechy.skrot, Number(rz.cechy.pokolenie) || 0) });
     return json({ ok: true, skutek: 'wpuszczone', imie: wlasciciel, sesja_wazna_dni: Math.round(SESJA_WAZNA_MS / 86400000) }, 200, { 'set-cookie': ciastkoNaglowek(zeton) });
@@ -588,7 +590,7 @@ export async function obsluzDrzwi(m, request) {
       const rz = poswiadczeniaDrzwi(m).find((p) => p.cechy.skrot === pos.skrot);
       if (rz && (Number(rz.cechy.pokolenie) || 0) === pos.pokolenie) {
         const nast = pos.pokolenie + 1;
-        const w = await m.srod.ruch(wlasciciel, { op: 'drzwi-wyjdz-' + rz.id.slice(0, 10) + '-' + nast, co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, pokolenie: nast } }, { slad: 'drzwi' }).catch(() => null);
+        const w = await m.srod.ruch(wlasciciel, { op: 'drzwi-wyjdz-' + rz.id.slice(0, 10) + '-' + nast, co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, pokolenie: nast } }, { slad: 'drzwi', drzwi: Z_DRZWI }).catch(() => null);
         if (!w || !w.ok) return json({ ok: false, blad: 'nie udało się zamknąć sesji tego urządzenia; ciastko zostało, spróbuj jeszcze raz', szczegoly: w || null }, 503);
       }
     }

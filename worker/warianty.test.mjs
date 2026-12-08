@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { Srodowisko, WSKAZUJA_NAJWIECEJ } from './srodowisko.mjs';
+import { Srodowisko, WSKAZUJA_NAJWIECEJ, Z_DRZWI } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -467,7 +467,7 @@ test('WA16. warianty, których niezależny atak nie uruchomił: pochodzenia nie 
   const okno = ok(await s.ruch('jozz', { op: op('ok'), co: 'poloz', rodzaj: 'okno/1', wersja: 'dowolna', cechy: { nazwa: 'Jego okno', czyje: 'jozz', gosc: gosc.id, otwarte: true } })).rzecz;
   const ksztalt = s.ksztaltDla('zestaw/1').id;
   const posw = ok(await s.ruch('jozz', { op: op('pw'), co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: r.meta('obszar_drzwi'),
-    cechy: { nazwa: 'telefon', imie: 'jozz', poswiadczenie: 'AAAAAAAAAAAAAAAAAAAAAA', klucz_publiczny: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', nazwa_strony: 'proba.example' } })).rzecz;
+    cechy: { nazwa: 'telefon', imie: 'jozz', poswiadczenie: 'AAAAAAAAAAAAAAAAAAAAAA', klucz_publiczny: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', nazwa_strony: 'proba.example' } }, { drzwi: Z_DRZWI })).rzecz; // od 8 XII poświadczenie kładą tylko drzwi
   // pochodzenie, które uzbroiłoby "wróć do domyślnego" na zastrzeżonych cechach kształtu albo na cudzym oknie
   for (const kto of ['agent-a', 'jozz']) for (const kopia of [ksztalt, okno]) {
     const w = await s.ruch(kto, { op: op('pod'), co: 'poloz', rodzaj: 'pochodzenie/1', cechy: { kopia, z: D, wersja: 1 } });

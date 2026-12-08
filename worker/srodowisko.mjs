@@ -31,6 +31,14 @@ const ODMOWA_PRZYJECIA = 'propozycję przyjmuje właściciel albo uczestnik, kt�
 // otworzył okno, z którego pisze gość.
 const sladZ = (x) => (x && typeof x === 'object' ? x.slad : x) ?? null;
 const przezZ = (x) => (x && typeof x === 'object' && typeof x.przez === 'string' ? x.przez : null);
+// Znak drzwi (8 XII 2026, niezależny atak na wejście z linku, D1 i D2). Rzeczy poswiadczenie/1 zakładają i zmieniają tylko
+// same drzwi właściciela (worker/drzwi-http.mjs), które dokładają ten znak do śladu ruchu. Symbol nie przejdzie przez HTTP
+// ani JSON, więc nie poda go żaden klient, także z sesją właściciela. Do 8 XII sesja właściciela (skradzione ciastko albo
+// skrypt spod /dom/ w czasie jego wizyty) mogła położyć bliźniaka wejścia z tym samym skrótem i pokoleniem, przywrócić
+// odłożone urządzenie albo cofnąć wyjście, i wtedy odłożenie ani wyjście nie zamykały już skradzionego ciastka.
+export const Z_DRZWI = Symbol('drzwi');
+const zDrzwi = (x) => !!x && typeof x === 'object' && x.zDrzwi === Z_DRZWI;
+const TYLKO_DRZWI = 'poświadczenie do drzwi zakładają i zmieniają tylko drzwi (/api/drzwi/); ręką, także właściciela, wolno je tylko odłożyć, a odłożonego nie da się przywrócić ani cofnąć (inaczej odłożenie urządzenia albo wyjście dałoby się odwrócić cudzą ręką z sesją właściciela)';
 
 const RODZAJ = /^[a-z][a-z0-9_.-]{0,79}\/[1-9][0-9]{0,5}$/;
 const RODZAJ_LUB_NAZWA = /^[a-z][a-z0-9_.-]{0,79}(\/[1-9][0-9]{0,5})?$/;
@@ -1231,7 +1239,7 @@ export class Srodowisko {
   }
 
   // --- ruchy ----------------------------------------------------------------------------------------------------
-  async ruch(kto, cialo, { slad = null, gosc = null } = {}) {
+  async ruch(kto, cialo, { slad = null, gosc = null, drzwi = null } = {}) {
     if (kto && !poprawneImie(kto)) return blad(401, 'nieznany wykonawca');
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (kto && kto.startsWith(PRZEDROSTEK_GOSCIA)) return blad(403, `imiona zaczynające się od ${PRZEDROSTEK_GOSCIA} należą do gości w oknach; uczestnik z kluczem nie działa pod takim imieniem`);
@@ -1249,7 +1257,7 @@ export class Srodowisko {
     // Ruch z okna: aktorem jest gość (gosc-<id jego rzeczy>), a ten, kto otworzył okno, zostaje przy akcie jako kontekst.
     // Dziennik nie mówi wtedy, że uczestnik zrobił coś, co zrobiło narzędzie w jego oknie. Prawo liczy się dla obu
     // i wygrywa słabsze (w _zmien); okno, którego nikt nie otworzył kluczem, nie pisze wcale.
-    let aktor = kto, ctx = slad;
+    let aktor = kto, ctx = drzwi === Z_DRZWI ? { slad, zDrzwi: Z_DRZWI } : slad;
     if (gosc !== null && gosc !== undefined) {
       if (!kto) return blad(401, 'okno pisze tylko wtedy, gdy ten, kto je otworzył, wszedł kluczem');
       if (typeof gosc !== 'string' || !ID.test(gosc)) return blad(400, 'gosc: identyfikator rzeczy rodzaju gosc (26 znaków)');
@@ -1819,6 +1827,8 @@ export class Srodowisko {
     for (const [i, c] of cele.entries()) {
       let { rodzaj, obszar, cechy, odlozone, powod } = c;
       const stara = c.nowa ? null : c.rz;
+      // ruchy zbiorcze (kopiuj, domyslny, cofnij-gest, przywroc-uklad) nie dotykają poświadczeń wcale: zmieniają je tylko drzwi
+      if (rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return blad(403, TYLKO_DRZWI);
       // Nowa rzecz (kopia i jej pochodzenie) nie może trafić na zajęty identyfikator; komunikat go nie podaje, bo
       // identyfikator z klucza mógłby należeć do rzeczy, której piszący nie widzi.
       if (c.nowa && this.rzecz(c.rz.id)) return blad(409, `nowa rzecz rodzaju ${rodzaj} dostałaby identyfikator, który jest już zajęty; nic nie zostało zapisane`);
@@ -2185,6 +2195,11 @@ export class Srodowisko {
       const odm = this._odmowaPublikacji(kto, przezZ(slad), brama.publikuj, brama.opis);
       if (odm) return odm;
     }
+    // Poświadczenie: ręką (każdą, także właściciela) wolno je tylko odłożyć; resztę robią same drzwi ze znakiem Z_DRZWI.
+    if ((rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) && !zDrzwi(slad)) {
+      const odlozenie = co === 'odloz' && !!stara && stara.rodzaj === 'poswiadczenie/1' && rodzaj === 'poswiadczenie/1' && !stara.odlozone && odlozone === true;
+      if (!odlozenie) return blad(403, TYLKO_DRZWI);
+    }
     let ocena = this.ocen(kto, { stara, rodzaj, obszar, cechy });
     // Okno nie ma więcej prawa niż ten, kto je otworzył: z dwóch ocen (gościa i otwierającego) wygrywa słabsza.
     const przez = przezZ(slad);
@@ -2323,6 +2338,8 @@ export class Srodowisko {
     const zn = this._zNatury(pr.cechy.rodzaj, cechy);
     const obszar = zn && !zn.brak ? zn.obszar : (t.obszar ?? null);
     const stara = pr.cechy.rzecz ? widzi(pr.cechy.rzecz) : null;
+    // propozycji poświadczenia nie przyjmuje nikt, także właściciel: przyjęcie zapisuje rzecz z pominięciem drzwi
+    if (pr.cechy.rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: TYLKO_DRZWI } };
     const sam = this.rola(kto) === 'wlasciciel' ? { tryb: 'skutek' } : this.ocen(kto, { stara: stara || null, rodzaj: pr.cechy.rodzaj, obszar, cechy });
     return { t, cechy, zn, obszar, stara, sam };
   }

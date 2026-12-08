@@ -260,9 +260,35 @@ export class Miejsce {
     if (!p) return false;
     const nr = this.srod.ostatniNr();
     if (!this._zyjace || this._zyjace.nr !== nr) {
-      this._zyjace = { nr, mapa: new Map(poswiadczeniaDrzwi(this).filter((r) => typeof r.cechy.skrot === 'string').map((r) => [r.cechy.skrot, Number(r.cechy.pokolenie) || 0])) };
+      // Skrót, który niesie więcej niż jedna żywa rzecz w Drzwiach, nie otwiera nic (8 XII 2026, atak na wejście z linku,
+      // D1): bliźniak z tym samym skrótem trzymał przy życiu skradzione ciastko po odłożeniu oryginału, a wyjście podbijało
+      // pokolenie innej rzeczy niż ta, którą czytało Miejsce. Od 8 XII bliźniaka nie położy nikt poza drzwiami (Z_DRZWI
+      // w srodowisko.mjs), a tu stoi druga zapora na dane sprzed tej zmiany.
+      const mapa = new Map(), dwa = new Set();
+      for (const r of poswiadczeniaDrzwi(this)) {
+        if (typeof r.cechy.skrot !== 'string') continue;
+        if (mapa.has(r.cechy.skrot)) dwa.add(r.cechy.skrot);
+        mapa.set(r.cechy.skrot, Number(r.cechy.pokolenie) || 0);
+      }
+      for (const s of dwa) mapa.delete(s);
+      this._zyjace = { nr, mapa };
     }
     return this._zyjace.mapa.get(p.skrot) === p.pokolenie;
+  }
+
+  // Czy to żądanie jest odłożeniem żywego urządzenia ręką właściciela (wyjątek od bezpiecznika budżetu, zob. _obsluz).
+  // Tożsamość jest już ustalona: martwa sesja straciła ją na wejściu żądania. Ciało czytamy z kopii, więc trasa ruchu
+  // dostaje je nietknięte.
+  async _odkladaUrzadzenie(request, sciezka) {
+    if (request.method !== 'POST' || sciezka !== '/api/srodowisko/ruch') return false;
+    const kto = request.headers.get('x-kto');
+    if (!kto || kto !== this.rdzen.wlasciciel || request.headers.get('x-gosc') !== null) return false;
+    let c = null;
+    try { const t = await request.clone().text(); if (t.length <= 4096) c = JSON.parse(t); } catch { return false; }
+    if (!c || typeof c !== 'object' || c.co !== 'odloz' || typeof c.rzecz !== 'string') return false;
+    await this._zasiew();
+    const r = this.srod.rzecz(c.rzecz);
+    return !!r && r.rodzaj === 'poswiadczenie/1' && !r.odlozone;
   }
 
   async _obsluz(request) {
@@ -312,8 +338,10 @@ export class Miejsce {
     }
     // Tylko żądania, które mogą coś zmienić, płacą za sprawdzenie numeru aktu przed i po.
     const zmienia = request.method !== 'GET';
-    // Bezpiecznik: po dojściu do dobowego limitu zapisów Miejsce tylko czyta (budzet.mjs).
-    if (zmienia && this.budzet.przekroczony()) return odmowa(this.budzet.odmowa());
+    // Bezpiecznik: po dojściu do dobowego limitu zapisów Miejsce tylko czyta (budzet.mjs). Jeden wyjątek: właściciel
+    // odkłada urządzenie (poswiadczenie/1). Inaczej złodziej z jego sesją wyczerpałby limit zwykłymi zapisami i do północy
+    // UTC nie dałoby się go odciąć (8 XII 2026, atak na wejście z linku, D4). Odłożenie piszą się raz na urządzenie.
+    if (zmienia && this.budzet.przekroczony() && !(await this._odkladaUrzadzenie(request, sciezka))) return odmowa(this.budzet.odmowa());
     const przed = zmienia ? this.srod.ostatniNr() : 0;
     if (sciezka === '/api/miejsce' || sciezka.startsWith('/api/miejsce/')) {
       const odp = await obsluzMiejsce(this.rdzen, request);

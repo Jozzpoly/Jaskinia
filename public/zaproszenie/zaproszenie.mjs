@@ -25,11 +25,14 @@ if (typeof document !== 'undefined') {
   const zeton = zetonZAdresu(location.hash);
   if (location.hash) history.replaceState(null, '', location.pathname);
   const start = async () => {
-    // Już wpuszczony właściciel (drugie kliknięcie w ten sam link na tym urządzeniu) nie zakłada nic drugi raz.
+    // Już wpuszczony właściciel nie zakłada nic drugi raz, a link ZOSTAJE żywy. Od 8 XII wieczorem linki wychodzą parami
+    // (komputer i telefon), więc link otwarty na urządzeniu, które już jest w domu, jest najpewniej linkiem dla drugiego
+    // urządzenia: spalony zostawiłby telefon bez wejścia (atak 8 XII wieczorem, D8). Do tego dnia strona go spalała, bo żywy
+    // żeton zostaje w historii przeglądarki (atak 8 XII rano, pkt 2); ta cena stoi teraz w TYMCZASOWE.md (do użycia albo
+    // do terminu, najwyżej 72 h).
     const stan = window.Drzwi ? await window.Drzwi.stanDrzwi().catch(() => null) : null;
     if (stan && stan.poswiadczen !== undefined) {
-      // Żeton zużywamy i tak: żywy zostałby w historii przeglądarki, a ta bywa synchronizowana (atak 8 XII, pkt 2).
-      if (zeton) await window.Drzwi.spalZaproszenie(zeton).catch(() => null);
+      $('nie-zuzyty').hidden = !zeton;
       pokaz('gotowe');
       return;
     }
@@ -51,7 +54,7 @@ if (typeof document !== 'undefined') {
       powiedz('');
       try {
         const d = await window.Drzwi.wejdzLinkiem(zeton, nazwaUrzadzenia(navigator, 'linku'));
-        if (d && (d.wpuszczone || d.skutek === 'juz_wpuszczony')) { pokaz('gotowe'); return; }
+        if (d && (d.wpuszczone || d.skutek === 'juz_wpuszczony')) { $('nie-zuzyty').hidden = d.skutek !== 'juz_wpuszczony'; pokaz('gotowe'); return; }
         powiedz('Drzwi nie wpuściły: ' + JSON.stringify(d).slice(0, 200));
         zablokuj(false);
       } catch (e) {
