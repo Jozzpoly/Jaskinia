@@ -130,6 +130,62 @@ function slowoDoMiejsca(ctx, text) {
     .catch(() => false);
 }
 
+/* ---------- the owner's state in the house (8 Dec evening): layouts and notes made on the computer show on the phone ----------
+   Only through his door (askDoor); a guest keeps everything in this browser, as before. The logic is in stan-w-domu.mjs
+   (rare writes: after 25 s of quiet and when the tab hides; 409: read, merge, write again). The state from the house is
+   taken in like a write from another tab (takeForeign), merged against the state both sides last shared, which this
+   browser keeps in jaskinia:dom. Only jaskinia:v3 and jaskinia:kopie travel; the log, preferences and bib:* stay here. */
+const KEY_DOM = 'jaskinia:dom';
+let domStan = null;
+const domApi = p => new URL(p, location.href).href;
+function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } catch { return {}; } }
+function domPrzyjmij(stan, kopie) {
+  if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
+  const b = domBaza();
+  // ancestor: the state both sides last shared; a fresh browser takes the house's state whole; a browser with its own
+  // history meeting the house for the first time merges with no ancestor (nothing of either side is taken as removed)
+  const anc = b.baza && Array.isArray(b.baza.spaces) ? partsOf(b.baza) : !HAD_STORE ? partsOf(store) : null;
+  const local = lsGet(KEY);
+  takeForeign(JSON.stringify(stan), anc);
+  lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
+  if (Array.isArray(kopie)) {
+    const mine = readBackups(), ids = new Set(mine.map(x => x.id));
+    const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
+    if (add.length) writeBackups([...mine, ...add].sort((a, c) => c.at - a.at).slice(0, BAK_MAX));
+  }
+  lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
+}
+function domStanStart() {
+  if (domStan || !hasMiejsce() || !storageOK) return;
+  const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
+  const get = p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d) throw new Error(p + ': ' + r.status); return d; });
+  Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1')]).then(([m, ja]) => {
+    const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
+    if (!czyje || domStan) return;
+    domStan = m.stanWDomu({
+      czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
+      czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null),
+      zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
+        return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
+          keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB
+          .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) })); },
+      lokalny: () => { let stan = null; try { stan = JSON.parse(lsGet(KEY) || 'null'); } catch { stan = null; } return { stan, kopie: readBackups() }; },
+      przyjmij: domPrzyjmij,
+      zapisano: stan => lsSet(KEY_DOM, JSON.stringify({ baza: stan })),
+      powiedz: (kod, x) => {
+        logEv(t('dom: {0}', kod));
+        if (kod === 'za-duzy') jtoast(t('Jaskinia waży {0} KB, a dom przyjmuje najwyżej 60 KB, więc zostaje tylko w tej przeglądarce. Najwięcej ważą zapisy „całej Jaskini” (Ustawienia → Zapisane układy).', Math.round(x.bajtow / 1024)), { label: t('Pokaż'), act: () => openSettings('uklady') }, 9000);
+        if (kod === 'kopie-za-duze') logEv(t('dom: kopie ważą {0} KB, idą bez nich', Math.round(x.bajtow / 1024)));
+      },
+    });
+    document.addEventListener('jk:stan', () => domStan.brudne());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
+    addEventListener('pagehide', () => domStan.schowaj());
+    domStan.start().then(() => logEv(t('dom: stan wczytany')));
+  }).catch(e => logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))));
+}
+
 /* ---------- "to mnie uwiera": one line now, pinned to this second ---------- */
 function uwagaPop(anchor, liveId) {
   const ctx = nowContext();
