@@ -16,12 +16,16 @@ import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
+import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
 // Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
 // zaglądamy do niego co godzinę, a nie co kilka minut.
 const SPOKOJNE_KOLO_MIN = 60;
+// Gdy dom liczy commity pierwszy raz (ok. 180 zapytań, a jedno koło ma 50 podżądań), następne koło przychodzi po 2 minutach,
+// a nie po 30: pierwsze przeliczenie trwa wtedy kilkanaście minut zamiast kilku godzin. Potem zwykły rytm.
+const KOLO_LICZENIA_MIN = 2;
 const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądania i otwartego gniazda budzik zasypia do następnego wejścia (poz. 201)
 const ADRES_MIEJSCA = 'miejsce:adres';
 const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
@@ -52,6 +56,7 @@ export class Miejsce {
     // Czynność pisząca wiele wierszy idzie w transakcji obiektu: wyjątek w połowie cofa całą (jądro, wTransakcji).
     this.rdzen = new Rdzen(this.sql, { wlasciciel: env.WLASCICIEL, transakcja: typeof ctx.storage.transactionSync === 'function' ? (fn) => ctx.storage.transactionSync(fn) : null });
     this.srod = new Srodowisko(this.rdzen);
+    this.daneJaskini = new DaneJaskini();
     // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
     this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
     this.zasiane = null;
@@ -190,7 +195,7 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false;
+    let rzadko = false, liczy = false;
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
     try {
@@ -201,6 +206,7 @@ export class Miejsce {
       if (!this.budzet.automatMaDosc()) {
         const w = await this._obejdz();
         rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
+        liczy = !!(w && w.commity && w.commity.w_toku > 0);
       } else rzadko = true;
     } catch (e) {
       console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
@@ -222,7 +228,7 @@ export class Miejsce {
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
-        const co = rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : this._coMinut();
+        const co = liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : this._coMinut();
         try { await this.ctx.storage?.setAlarm?.(Date.now() + co * MINUTA_MS); } catch { /* następne wejście ustawi alarm od nowa */ }
       }
     }
@@ -330,6 +336,12 @@ export class Miejsce {
         if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_granica: z.akt_granica ?? z.akt_przed },
           czemu: 'numer aktu ' + po + ' pochodzi sprzed odtworzenia domu (' + z.kiedy + '): po nim numery do ' + (z.akt_granica ?? z.akt_przed) + ' mogą znaczyć co innego; przeczytaj spis bez po' });
       }
+    }
+    // Dane twarzy Jaskini złożone w domu (jaskinia-dane.mjs): czytanie otwarte jak reszta domu, okularami gościa.
+    if (request.method === 'GET' && sciezka === ADRES_JASKINI) {
+      const o = this.daneJaskini.odpowiedz(this.rdzen, this.srod);
+      if (o.status !== 200) return odmowa({ ok: false, status: o.status, blad: o.blad });
+      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak } });
     }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
