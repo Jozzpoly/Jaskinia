@@ -24,6 +24,9 @@ if (typeof document !== 'undefined') {
   const powiedz = (tekst) => { $('komunikat').textContent = tekst; $('komunikat').hidden = !tekst; };
   const zeton = zetonZAdresu(location.hash);
   if (location.hash) history.replaceState(null, '', location.pathname);
+  // Drugi link otwarty w tej samej karcie zmienia tylko część po „#”: przeglądarka nie wczytuje wtedy strony od nowa, więc
+  // strona stała na starym stanie, a nowy żeton zostawał w pasku adresu (sonda pary linków, 8 XII wieczorem). Wczytujemy ją.
+  addEventListener('hashchange', () => { if (zetonZAdresu(location.hash)) location.reload(); });
   const start = async () => {
     // Już wpuszczony właściciel nie zakłada nic drugi raz, a link ZOSTAJE żywy. Od 8 XII wieczorem linki wychodzą parami
     // (komputer i telefon), więc link otwarty na urządzeniu, które już jest w domu, jest najpewniej linkiem dla drugiego
