@@ -22,6 +22,7 @@
   // podglądach: po 25 000 zapisanych wierszy Miejsce odmawia zmian do północy UTC, czyta dalej (zasada 13).
   "vars": {
     "KLUCZE": "{\"jozz\":\"3738e307ecb6d90c3731eac21abaa70caae752d20c5dc35d0c6661de39b08005\"}",
+    "ZAPROSZENIE_WLASCICIELA": "{\"skrot\":\"0e1a89f5cb0cfef485abc787cc6a937cc008c6a1f8141b74accc265eb781b9cf\",\"wazne_do\":\"2026-12-10T18:50:12.911Z\"}",
     "OBSERWATOR": "tak",
     "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
     "BUDZET_ZAPISOW_NA_DOBE": "25000"

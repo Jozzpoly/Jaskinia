@@ -27,3 +27,12 @@ test('ZN2. wpis trafia do produkcyjnego bloku zaraz po KLUCZE, podmienia poprzed
   assert.ok(dwa.includes('\\"bb\\"'));
   assert.equal(zdejmij(dwa), WRANGLER);
 });
+
+test('ZN3. plik z końcami CRLF (Windows): wpis trafia po produkcyjnym KLUCZE z tym samym końcem linii, zdjęcie usuwa go całego', () => {
+  const crlf = WRANGLER.split('\n').join('\r\n');
+  const z = noweZaproszenie(24, Date.UTC(2026, 11, 8, 19, 0, 0));
+  const po = wpisz(crlf, z.wartosc);
+  assert.ok(po.includes('"ZAPROSZENIE_WLASCICIELA": ' + JSON.stringify(z.wartosc) + ',\r\n'), 'ten sam koniec linii co reszta pliku');
+  assert.ok(po.indexOf('ZAPROSZENIE_WLASCICIELA') < po.indexOf('"previews"'), 'w produkcyjnym bloku');
+  assert.equal(zdejmij(po), crlf, 'zdjęcie oddaje dokładnie plik sprzed wpisu');
+});

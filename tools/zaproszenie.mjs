@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const ADRES = 'https://jaskinia.jozzpoly.workers.dev';
 const PLIK = join(dirname(fileURLToPath(import.meta.url)), '..', 'wrangler.jsonc');
-const LINIA = /^(\s*)"ZAPROSZENIE_WLASCICIELA": .*\n/m;
+// [^\r\n]* i \r?: na Windowsie git wyjmuje plik z końcami CRLF (8 XII pierwsze wystawienie padło właśnie na tym)
+const LINIA = /^([ \t]*)"ZAPROSZENIE_WLASCICIELA": [^\r\n]*\r?\n/m;
 
 export function noweZaproszenie(godziny = 24, teraz = Date.now(), los = randomBytes) {
   const h = Number(godziny);
@@ -30,9 +31,9 @@ export function noweZaproszenie(godziny = 24, teraz = Date.now(), los = randomBy
 // Wpisuje (albo podmienia) zaproszenie w produkcyjnym bloku vars, zaraz po KLUCZE; reszty pliku, z komentarzami, nie rusza.
 export function wpisz(tekst, wartosc) {
   const bez = tekst.replace(LINIA, '');
-  const m = /^(\s*)"KLUCZE": .*\n/m.exec(bez);
+  const m = /^([ \t]*)"KLUCZE": [^\r\n]*(\r?\n)/m.exec(bez);
   if (!m) throw new Error('nie znalazłem produkcyjnego "KLUCZE" w wrangler.jsonc');
-  const linia = `${m[1]}"ZAPROSZENIE_WLASCICIELA": ${JSON.stringify(wartosc)},\n`;
+  const linia = `${m[1]}"ZAPROSZENIE_WLASCICIELA": ${JSON.stringify(wartosc)},${m[2]}`;
   return bez.slice(0, m.index + m[0].length) + linia + bez.slice(m.index + m[0].length);
 }
 export const zdejmij = (tekst) => tekst.replace(LINIA, '');
