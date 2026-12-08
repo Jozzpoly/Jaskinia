@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
+import { ADRES_PLIKU, SPIS_REPO } from '../twarz/dane-starej.mjs';
 
 const KORZEN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const T = (...a) => join(KORZEN, 'twarz', ...a);
@@ -65,8 +66,15 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
     .replace('<script>\n/*APP*/\n</script>', '<script type="module" src="./ladowanie.mjs"></script>');
   const glowa = [...strona.matchAll(/<title>.*?<\/title>\n?|<meta name="description"[^>]*>\n?/g)].map((m) => m[0]).join('');
   strona = strona.replace(/<title>.*?<\/title>\n?/, '').replace(/<meta name="description"[^>]*>\n?/, '');
+  // dane i kod okien zaczynają się ściągać od razu i naraz, nie jeden po drugim (8 XII 14:25 zimne wejście: stara ok. 1,0 s
+  // do okien z treścią, nowa ok. 1,6 s); adresy muszą być dokładnie te, o które potem prosi ladowanie.mjs, inaczej
+  // przeglądarka ściągnie je dwa razy (sprawdza worker/twarz-zbudowana.test.mjs)
+  const wczesniej = '<link rel="preload" as="fetch" crossorigin href="' + ADRES_PLIKU + '">\n' +
+    '<link rel="preload" as="fetch" crossorigin href="' + SPIS_REPO + '">\n' +
+    '<link rel="modulepreload" href="./dane-starej.mjs">\n' +
+    '<link rel="preload" as="script" href="./jaskinia.js?v=' + encodeURIComponent(wersja + ' ' + zbudowana) + '">\n';
   strona = '<!doctype html>\n<html lang="pl" data-build="' + wersja + ' ' + zbudowana + '">\n<head>\n<meta charset="utf-8">\n' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + glowa +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + glowa + wczesniej +
     '<style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>\n</head>\n<body>\n' +
     strona + '\n</body>\n</html>\n';
   return {
