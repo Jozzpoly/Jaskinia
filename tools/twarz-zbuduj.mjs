@@ -40,7 +40,14 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   const powloka = czesci.map((f) => czytaj(T('jaskinia', f))).join('\n');
   const wersja = czytaj(T('version.txt')).trim();
   let epoka = process.env.SOURCE_DATE_EPOCH;
-  if (!epoka && !stala) { try { epoka = execSync('git log -1 --format=%ct -- twarz', { cwd: KORZEN }).toString().trim(); } catch { epoka = ''; } }
+  // czas budowy: ostatni commit źródeł, a gdy źródła mają niezapisane zmiany, teraz (inaczej strona pokazywałaby czas
+  // poprzedniego commitu, choć ma już nowszy kod)
+  if (!epoka && !stala) {
+    try {
+      const brudne = execSync('git status --porcelain -- twarz', { cwd: KORZEN }).toString().trim();
+      epoka = brudne ? '' : execSync('git log -1 --format=%ct -- twarz', { cwd: KORZEN }).toString().trim();
+    } catch { epoka = ''; }
+  }
   const zbudowana = stala || (epoka ? new Date(Number(epoka) * 1000) : new Date()).toISOString().slice(0, 16) + 'Z';
   const budowa = JSON.stringify({ v: wersja, built: zbudowana, host: 'web' });
   const demo = czytaj(T('przyrzad', 'demo.html')).replace('<script src="jaskinia-przyrzad.js"></script>',

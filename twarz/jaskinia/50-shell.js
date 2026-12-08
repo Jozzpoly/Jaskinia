@@ -1135,6 +1135,7 @@ function snapInfo(anchor) {
       : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
       : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
     h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
+    Z.plik_z_pamieci ? h('p', { class: 'warn', text: t('Pliku faktów nie dało się teraz pobrać, więc pokazuję ostatni zapamiętany w tej przeglądarce.') }) : null,
     snapAgeDays() > 1 ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
