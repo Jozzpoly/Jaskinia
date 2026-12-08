@@ -13,7 +13,7 @@
 // Okno to `{ id, rodzaj, ...stan rodzaju }`. Układ (zakładka) to `{ id, nazwa, start, drzewo, plywajace, pelne }`;
 // pływające okno to `{ okno, rect: { x, y, w, h } }` w pikselach obszaru okien, a `pelne` to id okna na całym obszarze.
 
-export const RODZAJE = ['sciana', 'swiat', 'karta', 'lista', 'puls', 'notatki', 'pusty'];
+export const RODZAJE = ['sciana', 'swiat', 'karta', 'lista', 'puls', 'notatki', 'uwagi', 'pusty'];
 export const MIN = { w: 150, h: 90 };
 export const SZCZELINA = 4;
 

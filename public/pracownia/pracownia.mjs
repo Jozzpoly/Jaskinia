@@ -33,6 +33,7 @@ const czytaj = (k, domyslnie = null) => { try { const v = localStorage.getItem(k
 const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bez pamięci przeglądarki: do przeładowania */ } };
 const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
+const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
 
 let komunikatZegar = 0;
 function komunikat(tekst) {
@@ -294,7 +295,7 @@ function zagraj(p, e = {}) {
 }
 
 // --- okna: rodzaje ----------------------------------------------------------------------------------------------------
-const NAZWY = { sciana: 'Ściana', swiat: 'Gra', karta: 'Karta', lista: 'Lista', puls: 'Puls', notatki: 'Notatki', pusty: 'Pusty' };
+const NAZWY = { sciana: 'Ściana', swiat: 'Gra', karta: 'Karta', lista: 'Lista', puls: 'Puls', notatki: 'Notatki', uwagi: 'Uwagi', pusty: 'Pusty' };
 const OPISY = {
   sciana: 'Wszystkie projekty jako karty: układasz ręką, grupujesz, przybliżasz.',
   swiat: 'Gra w oknie: „▶” przy projekcie zmienia grę tutaj.',
@@ -302,6 +303,7 @@ const OPISY = {
   lista: 'Wszystkie projekty w tabeli: szukaj, sortuj, graj.',
   puls: 'Rytm commitów dzień po dniu, wszystkich albo zaznaczonego.',
   notatki: 'Twoja notatka w tym oknie; zostaje po odświeżeniu.',
+  uwagi: '„To mnie uwiera”: uwaga przypięta do chwili, z całym układem, dla agentów (Ctrl+.).',
   pusty: 'Wybierz, co ma pokazywać to okno.',
 };
 
@@ -329,6 +331,7 @@ const RODZAJ = {
   lista: { tytul: () => `${stan.dane.projekty.length} projektów`, utworz: (t, o) => rysujListe(t, o), odswiez: (t, o) => rysujListe(t, o, true) },
   puls: { tytul: () => '', utworz: (t, o) => rysujPuls(t, o), odswiez: (t, o) => rysujPuls(t, o) },
   notatki: { tytul: () => '', utworz: (t, o) => rysujNotatki(t, o) },
+  uwagi: { tytul: () => `${czytajUwagi().length} zachowanych`, utworz: (t, o) => rysujUwagi(t, o) },
   pusty: { tytul: () => '', utworz: (t, o) => rysujPusty(t, o) },
 };
 
@@ -476,6 +479,94 @@ function rysujNotatki(tresc, o) {
   let zegar = 0;
   pole.addEventListener('input', () => { clearTimeout(zegar); zegar = setTimeout(() => zmienUklad(U.zmienOkno(uklad(), o.id, { tekst: pole.value.slice(0, 20000) }), { doHistorii: false }), 400); });
   tresc.replaceChildren(pole);
+}
+
+// --- „To mnie uwiera” (K9, S7; Z6: bez pętli uwag w chwili użycia system nie budzi się w używaniu) -------------------
+// Ctrl+. albo okno Uwagi: uwaga przypięta do chwili. Chwila to to, co było na ekranie w sekundzie otwarcia: układ okien
+// (rodzaje i rozmiary), okno pod ręką, zaznaczony projekt, widok Ściany, rozmiar ekranu. „Kopiuj dla agentów” kładzie
+// uwagę z chwilą do schowka, do wklejenia w rozmowie; zachowane uwagi czekają w tej przeglądarce (bez klucza Miejsce
+// nie przyjmie zapisu; skrzynka w Jaskini to następny krok).
+const czytajUwagi = () => { const x = czytaj(KLUCZ_UWAG, []); return Array.isArray(x) ? x : []; };
+function chwila(oknoPodReka = podWskaznikiem) {
+  const u = uklad(), A = obszarRect();
+  const { okna } = U.prostokaty(u.drzewo, A);
+  const rodzaj = new Map(U.oknaUkladu(u).map((o) => [o.id, o]));
+  const s = reka.stan();
+  return {
+    kiedy: new Date().toISOString(),
+    uklad: u.nazwa,
+    okna: [...okna.map((p) => `${NAZWY[rodzaj.get(p.id)?.rodzaj] || '?'} ${p.w}×${p.h}`), ...u.plywajace.map((p) => `${NAZWY[p.okno.rodzaj]} ${p.rect.w}×${p.rect.h} (wolne)`)],
+    pelne: u.pelne ? NAZWY[rodzaj.get(u.pelne)?.rodzaj] : null,
+    podReka: oknoPodReka ? NAZWY[rodzaj.get(oknoPodReka)?.rodzaj] || null : null,
+    zaznaczony: projekt(stan.wybrany)?.tytul || null,
+    gry: U.oknaUkladu(u).filter((o) => o.rodzaj === 'swiat' && o.projekt).map((o) => projekt(o.projekt)?.tytul).filter(Boolean),
+    sciana: { kamera: s.kamera, zaznaczone: s.zaznaczone.map((id) => projekt(id)?.tytul || id) },
+    ekran: `${innerWidth}×${innerHeight}`,
+    przegladarka: navigator.userAgent.slice(0, 120),
+  };
+}
+const tekstDlaAgentow = (uw) => [
+  `Uwaga z Pracowni (${new Date(uw.chwila.kiedy).toLocaleString('pl-PL')}):`,
+  '',
+  uw.tekst.trim() || '(bez tekstu)',
+  '',
+  'Chwila:',
+  `- układ: ${uw.chwila.uklad}; okna: ${uw.chwila.okna.join(', ')}${uw.chwila.pelne ? `; na całym obszarze: ${uw.chwila.pelne}` : ''}`,
+  `- pod ręką: ${uw.chwila.podReka || '—'}; zaznaczony projekt: ${uw.chwila.zaznaczony || '—'}${uw.chwila.gry.length ? `; gry w oknach: ${uw.chwila.gry.join(', ')}` : ''}`,
+  `- Ściana: zaznaczone ${uw.chwila.sciana.zaznaczone.join(', ') || '—'}, widok ${JSON.stringify(uw.chwila.sciana.kamera)}`,
+  `- ekran ${uw.chwila.ekran}; ${uw.chwila.przegladarka}`,
+].join('\n');
+async function kopiuj(tekst) {
+  try { await navigator.clipboard.writeText(tekst); komunikat('Skopiowane: wklej agentowi w rozmowie.'); }
+  catch {
+    const t = el('textarea', { styl: 'position:fixed;left:-9999px' });
+    t.value = tekst; document.body.append(t); t.select();
+    try { document.execCommand('copy'); komunikat('Skopiowane: wklej agentowi w rozmowie.'); } catch { komunikat('Przeglądarka nie dała schowka; zaznacz tekst ręcznie.'); }
+    t.remove();
+  }
+}
+function rysujUwagi(tresc, o) {
+  const ch = o.chwila || chwila();
+  const pole = el('textarea', { klasa: 'uwagi-pole', placeholder: 'Co uwiera? Pisz, jak do agenta; chwila z ekranu dołączy się sama.' });
+  pole.value = o.szkic || '';
+  let zegar = 0;
+  pole.addEventListener('input', () => { clearTimeout(zegar); zegar = setTimeout(() => zmienUklad(U.zmienOkno(uklad(), o.id, { szkic: pole.value.slice(0, 20000) }), { doHistorii: false }), 400); });
+  const zapisane = czytajUwagi();
+  const zachowaj = () => {
+    const uw = { tekst: pole.value.trim(), chwila: ch };
+    if (!uw.tekst) { komunikat('Najpierw napisz, co uwiera.'); return null; }
+    pisz(KLUCZ_UWAG, [uw, ...czytajUwagi()].slice(0, 200));
+    // chwila zostaje ta sama (druga uwaga o tym samym bywa częsta); nową łapie „teraz” albo Ctrl+.
+    zmienUklad(U.zmienOkno(uklad(), o.id, { szkic: '', chwila: ch }), { doHistorii: false });
+    const w = oknaDom.get(o.id);
+    if (w) rysujUwagi(w.tresc, U.znajdzOkno(uklad(), o.id));
+    return uw;
+  };
+  tresc.replaceChildren(el('div', { klasa: 'uwagi-okno' },
+    el('div', { klasa: 'uwagi-chwila', title: 'Chwila zapisana przy otwarciu: dołączy się do uwagi' },
+      el('span', { klasa: 'ciche', tekst: `Chwila ${new Date(ch.kiedy).toLocaleTimeString('pl-PL')}: ` }),
+      el('span', { tekst: `${ch.uklad} · ${ch.okna.length} okien${ch.podReka ? ` · pod ręką ${ch.podReka}` : ''}${ch.zaznaczony ? ` · ${ch.zaznaczony}` : ''}` }),
+      el('button', { type: 'button', klasa: 'uwagi-mini', tekst: 'teraz', title: 'Złap chwilę jeszcze raz (to, co widać teraz)', onclick: () => { zmienUklad(U.zmienOkno(uklad(), o.id, { chwila: chwila() }), { doHistorii: false }); const w = oknaDom.get(o.id); if (w) rysujUwagi(w.tresc, U.znajdzOkno(uklad(), o.id)); } })),
+    pole,
+    el('div', { klasa: 'uwagi-przyciski' },
+      el('button', { type: 'button', klasa: 'glowny', tekst: 'Kopiuj dla agentów', title: 'Uwaga z chwilą do schowka; zachowuje się też tutaj', onclick: () => { const uw = zachowaj(); if (uw) kopiuj(tekstDlaAgentow(uw)); } }),
+      el('button', { type: 'button', tekst: 'Zachowaj', title: 'Zachowaj w tej przeglądarce', onclick: () => { if (zachowaj()) komunikat('Uwaga zachowana tutaj.'); } }),
+      zapisane.length ? el('button', { type: 'button', tekst: `Kopiuj wszystkie (${zapisane.length})`, onclick: () => kopiuj(zapisane.map(tekstDlaAgentow).join('\n\n---\n\n')) }) : null),
+    zapisane.length ? el('ul', { klasa: 'uwagi-lista' }, ...zapisane.slice(0, 30).map((uw) => el('li', {},
+      el('span', { klasa: 'ciche', tekst: `${new Date(uw.chwila.kiedy).toLocaleString('pl-PL')} · ${uw.chwila.uklad}${uw.chwila.podReka ? ` · ${uw.chwila.podReka}` : ''}` }),
+      el('p', { tekst: uw.tekst }),
+      el('button', { type: 'button', klasa: 'uwagi-mini', tekst: 'kopiuj', onclick: () => kopiuj(tekstDlaAgentow(uw)) })))) : null));
+  if (!o.szkic) setTimeout(() => pole.focus({ preventScroll: true }), 0);
+}
+// Ctrl+. : okno Uwag na wolnym miejscu z chwilą z tej sekundy (albo to, które już jest, z nową chwilą).
+function toMnieUwiera() {
+  const u = uklad();
+  const ch = chwila();
+  const jest = U.oknaUkladu(u).find((o) => o.rodzaj === 'uwagi');
+  if (jest) { zmienUklad(U.zmienOkno(u, jest.id, { chwila: ch }), { doHistorii: false }); const w = oknaDom.get(jest.id); if (w) rysujUwagi(w.tresc, U.znajdzOkno(uklad(), jest.id)); return; }
+  const R = obszarRect();
+  const w = Math.min(460, R.w - 40), h = Math.min(420, R.h - 40);
+  zmienUklad(U.dodajPlywajace(u, U.noweOkno('uwagi', { chwila: ch }), { x: R.w - w - 16, y: 16, w, h }));
 }
 
 function rysujPusty(tresc, o) {
@@ -881,6 +972,7 @@ addEventListener('keydown', (e) => {
     if (k === 'y' || (k === 'z' && e.shiftKey)) { if (cofnijUklad(true)) e.preventDefault(); return; }
   }
   if (e.key === '?' || (e.key === 'F1')) { e.preventDefault(); przelaczPomoc(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); toMnieUwiera(); }
 });
 addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) zamknijMenu(); }, true);
 addEventListener('resize', () => rysuj());
@@ -909,6 +1001,7 @@ function menuZnaku(x, y) {
 $('znak').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); menuZnaku(r.left, r.bottom + 2); });
 $('guzik-pelny').addEventListener('click', pelnyEkran);
 $('guzik-pomoc').addEventListener('click', przelaczPomoc);
+$('guzik-uwaga').addEventListener('click', () => toMnieUwiera());
 $('stan-danych').addEventListener('click', () => wczytajDane());
 document.addEventListener('fullscreenchange', () => $('guzik-pelny').classList.toggle('aktywny', !!document.fullscreenElement));
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - stan.wczytano > 120000) wczytajDane(); });

@@ -165,3 +165,13 @@ test('R3 dwuklik „aby zajmował 90% ekranu”: nowe okno od razu na wolnym mie
   assert.deepEqual(z.plywajace.map((p) => [p.okno.przypiete, p.rect]), [['p1', { x: 50, y: 30, w: 900, h: 540 }]]);
   assert.equal(U.zamknij(z, k.id).plywajace.length, 0);
 });
+
+test('K9 „To mnie uwiera”: rodzaj Uwagi jest znany układowi i przechodzi przez zapis', () => {
+  assert.ok(U.RODZAJE.includes('uwagi'));
+  let u = U.dodajPlywajace(U.ukladStartowy('przeglad'), U.noweOkno('uwagi', { chwila: { kiedy: '2026-12-08T03:51:03Z', uklad: 'Przegląd' }, szkic: 'za cienka szczelina' }), { x: 10, y: 10, w: 400, h: 300 });
+  u = U.naprawUklad(JSON.parse(JSON.stringify(u)));
+  const w = u.plywajace[0].okno;
+  assert.equal(w.rodzaj, 'uwagi');
+  assert.equal(w.szkic, 'za cienka szczelina');
+  assert.equal(w.chwila.uklad, 'Przegląd');
+});
