@@ -316,7 +316,7 @@ export function coTuJest(s, opcje = {}) {
     `  1. POST ${o}/api/srodowisko/kod?op=moj-gosc-0001   (ciało żądania: jeden plik HTML; nagłówki: Authorization jak wyżej i Content-Type: text/html; charset=utf-8)`,
     '     Odpowiedź: {"ok":true,"zapis":"<64 znaki>","adres":"/gosc/<zapis>"}',
     '  2. {"op":"moj-gosc-0002","co":"poloz","rodzaj":"gosc/1","cechy":{"nazwa":"…","opis":"…","kod":"<zapis>","umowa":"okno/2"}}',
-    '  Gość otwiera się w oknie na stronie gospodarza (/srodowisko/) i na Starcie (/start/); pod adresem właściciela "/" to jego strona główna. Działa w piaskownicy: nie ma sieci, pamięci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem.',
+    '  Gość otwiera się w oknie na stronie gospodarza (/srodowisko/), na Starcie (/start/) i w Jaskini przeniesionej ze starej (/jaskinia/: w pustym oknie, „Co ma tu być?”, i w wyborze Przyrządu; tam tylko czyta); pod adresem właściciela "/" to jego strona główna. Działa w piaskownicy: nie ma sieci, pamięci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem.',
     '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
     '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
     '',

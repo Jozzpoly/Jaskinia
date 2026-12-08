@@ -23,7 +23,7 @@ function applyLook() {
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
-  requestAnimationFrame(() => B.redrawSigils());
+  requestAnimationFrame(() => { B.redrawSigils(); lookToGuests(); }); // tools from the Miejsce follow the new look (52-przyrzady.js)
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
