@@ -36,3 +36,21 @@ test('ZN3. plik z końcami CRLF (Windows): wpis trafia po produkcyjnym KLUCZE z 
   assert.ok(po.indexOf('ZAPROSZENIE_WLASCICIELA') < po.indexOf('"previews"'), 'w produkcyjnym bloku');
   assert.equal(zdejmij(po), crlf, 'zdjęcie oddaje dokładnie plik sprzed wpisu');
 });
+
+test('ZN4. kilka niezależnych zaproszeń naraz: różne żetony, w pliku lista samych odcisków z terminem, od 1 do 4', async () => {
+  const { noweZaproszenia } = await import('./zaproszenie.mjs');
+  const { zaproszeniaZUstawien } = await import('../worker/drzwi-http.mjs');
+  const t0 = Date.UTC(2026, 11, 8, 21, 0, 0);
+  const z = noweZaproszenia(2, 48, t0);
+  assert.equal(z.zetony.length, 2);
+  assert.notEqual(z.zetony[0], z.zetony[1]);
+  for (const zeton of z.zetony) { assert.match(zeton, /^[A-Za-z0-9_-]{43}$/); assert.ok(!z.wartosc.includes(zeton), 'żetonu nie ma w pliku'); }
+  const lista = JSON.parse(z.wartosc);
+  assert.deepEqual(lista.map((w) => w.skrot), z.zetony.map((x) => createHash('sha256').update(x).digest('hex')));
+  assert.ok(lista.every((w) => w.wazne_do === new Date(t0 + 48 * 3600e3).toISOString()));
+  // drzwi czytają dokładnie to, co narzędzie wpisuje (ten sam napis, który stoi w wrangler.jsonc)
+  assert.equal(zaproszeniaZUstawien({ ZAPROSZENIE_WLASCICIELA: z.wartosc }).length, 2);
+  assert.throws(() => noweZaproszenia(0), /od 1 do 4/);
+  assert.throws(() => noweZaproszenia(5), /od 1 do 4/);
+  assert.throws(() => noweZaproszenia(2, 100), /72/);
+});

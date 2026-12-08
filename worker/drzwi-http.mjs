@@ -163,24 +163,33 @@ export async function sesjaZZetonow(m, zetony) {
 // ZAPROSZENIE (8 XII 2026, Opus Code). Pierwsze urządzenie właściciela bez hasła do wklejania i bez kroku w Cloudflare.
 // Agent wystawia jednorazowe zaproszenie: w ustawieniu ZAPROSZENIE_WLASCICIELA (jawnie, w wrangler.jsonc) stoi tylko
 // ODCISK losowego żetonu (SHA-256) i termin, a sam żeton właściciel dostaje w linku, w części po „#”, której przeglądarka
-// nie wysyła w żądaniu. Strona /zaproszenie/ prosi o jedno dotknięcie, a drzwi zakładają poświadczenie właściciela
-// i od razu go wpuszczają. Zaproszenie otwiera tylko ten jeden krok (założenie poświadczenia) i tylko raz: po użyciu jego
-// odcisk ląduje na liście użytych w pamięci obiektu, więc ten sam link drugi raz nie zadziała, nawet przed terminem.
+// nie wysyła w żądaniu. Strona /zaproszenie/ wpuszcza jednym kliknięciem (krok link, od 8 XII wieczorem; na telefonie
+// może też założyć wejście dotknięciem), a drzwi od razu wpuszczają właściciela. Zaproszenie otwiera tylko założenie wejścia
+// (linkiem albo dotknięciem) i tylko raz: po użyciu jego odcisk ląduje na liście użytych w pamięci obiektu, więc ten sam
+// link drugi raz nie zadziała, nawet przed terminem. Zaproszeń może być naraz kilka (zaproszeniaZUstawien), każde osobne.
 // Kto może wystawić zaproszenie: ten, kto może zmienić kod pod adresem właściciela. To nie jest nowa władza (kto zmienia
 // kod, ten i tak może wszystko), tylko jeden jawny, sprawdzalny i jednorazowy gest zamiast hasła przepisywanego ręką.
 const KLUCZ_ZAPROSZEN = 'drzwi:zaproszenia-uzyte';
 const ZAPROSZEN_PAMIETANYCH = 64;
 const NIE_ZAPRASZA = 'to zaproszenie nie otwiera tych drzwi';
 const ZAPROSZENIE_UZYTE = 'to zaproszenie już raz otworzyło drzwi; drugi raz nie otworzy (nowe urządzenie dodasz z wnętrza domu albo z nowego linku)';
-export function zaproszenieZUstawien(env = {}) {
+// Od 8 XII wieczorem ustawienie może nieść kilka zaproszeń naraz (lista), każde jednorazowe i niezależne: jeden link na
+// komputer, drugi na telefon, bez czekania, aż pierwszy zostanie użyty i agent wystawi następny. Dawny kształt (jeden
+// obiekt) dalej działa. Wpis bez poprawnego odcisku albo terminu po prostu nie zaprasza; ponad ZAPROSZEN_NAJWYZEJ nie liczy się nic.
+export const ZAPROSZEN_NAJWYZEJ = 4;
+export function zaproszeniaZUstawien(env = {}) {
   let z = env.ZAPROSZENIE_WLASCICIELA;
-  if (!z) return null;
-  if (typeof z === 'string') { try { z = JSON.parse(z); } catch { return null; } }
-  if (!z || typeof z !== 'object') return null;
-  const s = typeof z.skrot === 'string' && /^[0-9a-f]{64}$/.test(z.skrot) ? z.skrot : null;
-  const az = typeof z.wazne_do === 'string' ? Date.parse(z.wazne_do) : NaN;
-  if (!s || !Number.isFinite(az)) return null;
-  return { skrot: s, az };
+  if (!z) return [];
+  if (typeof z === 'string') { try { z = JSON.parse(z); } catch { return []; } }
+  const lista = Array.isArray(z) ? z.slice(0, ZAPROSZEN_NAJWYZEJ) : [z];
+  const out = [];
+  for (const w of lista) {
+    if (!w || typeof w !== 'object') continue;
+    const s = typeof w.skrot === 'string' && /^[0-9a-f]{64}$/.test(w.skrot) ? w.skrot : null;
+    const az = typeof w.wazne_do === 'string' ? Date.parse(w.wazne_do) : NaN;
+    if (s && Number.isFinite(az)) out.push({ skrot: s, az });
+  }
+  return out;
 }
 const rowneNapisy = (a, b) => {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -190,11 +199,14 @@ const rowneNapisy = (a, b) => {
 };
 // { ok: true, skrot } albo { ok: false, status, blad }. Wygasłe i użyte mówią o sobie dopiero temu, kto ma prawdziwy żeton.
 async function sprawdzZaproszenie(m, zeton, teraz = Date.now()) {
-  const z = zaproszenieZUstawien(m.env);
+  const wszystkie = zaproszeniaZUstawien(m.env);
   // Odcisk jest jawny, więc słaby żeton dałoby się złamać bez żadnego progu (atak 8 XII, I1): przyjmujemy tylko 32 losowe
   // bajty w base64url (43 znaki), czyli to, co wystawia tools/zaproszenie.mjs.
-  if (!z || typeof zeton !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(zeton)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
-  if (!rowneNapisy(await skrot(zeton), z.skrot)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
+  if (!wszystkie.length || typeof zeton !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(zeton)) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
+  const s = await skrot(zeton);
+  let z = null;
+  for (const w of wszystkie) if (rowneNapisy(s, w.skrot) && !z) z = w;
+  if (!z) return { ok: false, status: 403, blad: NIE_ZAPRASZA };
   if (!(teraz < z.az)) return { ok: false, status: 403, blad: 'to zaproszenie już wygasło; agent wystawi nowe' };
   if (!maPamiec(m)) return { ok: false, status: 503, blad: PAMIEC_NIE_ODPOWIADA };
   try {

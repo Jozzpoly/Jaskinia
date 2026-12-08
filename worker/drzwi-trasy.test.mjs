@@ -959,3 +959,38 @@ test('DT32. wejście zostaje, dopóki go używasz: stan drzwi z sesją z ciastka
   assert.equal(po.headers.get('set-cookie'), null, 'po wyjściu nic się nie odnawia');
   assert.equal((await dane(po)).poswiadczen, undefined, 'i nie jest już właścicielem');
 });
+
+test('DT33. dwa zaproszenia naraz (komputer i telefon): każde otwiera raz i niezależnie; cudzy żeton, zepsuty wpis i wpis ponad granicą nie zapraszają; dawny kształt dalej działa', async () => {
+  const za = new Date(Date.now() + 3600e3).toISOString();
+  const nowy = () => b64uZ(crypto.getRandomValues(new Uint8Array(32)));
+  const [komputer, telefon, piaty] = [nowy(), nowy(), nowy()];
+  const lista = [
+    { skrot: await skrot(komputer), wazne_do: za },
+    { skrot: 'nie-odcisk', wazne_do: za },
+    { skrot: await skrot(telefon), wazne_do: za },
+    { skrot: await skrot(nowy()), wazne_do: za },
+    { skrot: await skrot(piaty), wazne_do: za }, // piąty wpis: ponad ZAPROSZEN_NAJWYZEJ
+  ];
+  const { obiekt } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify(lista) });
+  const link = (zeton, ip = '192.0.2.33') => obiekt.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: zeton }, naglowki: { 'x-ip': ip } }));
+
+  assert.equal((await link(piaty)).status, 403, 'wpis ponad granicą nie zaprasza');
+  assert.equal((await link(nowy())).status, 403, 'cudzy żeton nic');
+  const k = await link(komputer);
+  assert.equal(k.status, 200, JSON.stringify(await k.clone().json()));
+  assert.equal((await link(komputer)).status, 403, 'link komputera drugi raz nic');
+  const t = await link(telefon);
+  assert.equal(t.status, 200, 'link telefonu działa po użyciu linku komputera');
+  assert.equal((await link(telefon)).status, 403);
+  assert.equal(poswiadczeniaWMiejscu(obiekt), 2, 'dwa wejścia: komputer i telefon');
+
+  // dawny kształt: jeden obiekt
+  const jeden = nowy();
+  const { obiekt: o2 } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: JSON.stringify({ skrot: await skrot(jeden), wazne_do: za }) });
+  assert.equal((await o2.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: jeden } }))).status, 200);
+  // lista pusta albo zepsuta: nikt nie wchodzi
+  for (const zle of ['[]', '[null, 5, "x"]', '{"skrot":1}', 'nie-json']) {
+    const { obiekt: o3 } = miejsce({ SEKRET_SESJI: undefined, ZAPROSZENIE_WLASCICIELA: zle });
+    assert.equal((await o3.fetch(zad('/api/drzwi/link', { cialo: { zaproszenie: jeden } }))).status, 403, zle);
+  }
+});
