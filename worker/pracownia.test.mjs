@@ -196,3 +196,52 @@ test('karteczki (R19): zapis z pamięci przeglądarki odsiewa obce wpisy, pierws
   assert.deepEqual(bok.map((r) => [r.id, r.x, r.y]), [['n:gora11', 542, 0], ['n:dol111', 542, 174]]);
   assert.deepEqual(K.karteczkiNaBok([], kartki), []);
 });
+
+test('R5 „zamknąć z buttonem minimalistycznym (…) który odtwarza te okno do czasu przed zamknięciem, jak panele boczne w blenderze”: zwinięte okno wraca obok tych samych sąsiadów, po tej samej stronie i z tym samym udziałem', () => {
+  // A | (B / C), A ma 30% szerokości, B ma 60% wysokości prawej kolumny
+  const A = U.noweOkno('lista'), B = U.noweOkno('karta', { przypiete: 'p1' }), C = U.noweOkno('swiat', { adres: 'https://x.test/', projekt: 'p2' });
+  const u0 = { id: 'u1', nazwa: 'T', start: null, drzewo: { podzial: 'obok', udzial: 0.3, a: { okno: A }, b: { podzial: 'pod', udzial: 0.6, a: { okno: B }, b: { okno: C } } }, plywajace: [], pelne: null };
+  // zwinięcie A: zostaje B / C, a A czeka w zwiniętych z miejscem
+  const u1 = U.zwin(u0, A.id);
+  assert.deepEqual(U.oknaDrzewa(u1.drzewo).map((o) => o.id), [B.id, C.id]);
+  assert.deepEqual(u1.zwiniete.map((z) => [z.okno.id, z.miejsce.podzial, z.miejsce.przed, z.miejsce.udzial, z.miejsce.sasiedzi]), [[A.id, 'obok', true, 0.3, [B.id, C.id]]]);
+  assert.deepEqual(U.rozwin(u1, A.id).drzewo, u0.drzewo); // co do udziału
+  assert.deepEqual(U.rozwin(u1, A.id).zwiniete, []);
+  // zwinięcie C (dół prawej kolumny) i powrót pod B ze stanem gry
+  const u2 = U.zwin(u0, C.id);
+  assert.deepEqual(U.oknaDrzewa(u2.drzewo).map((o) => o.id), [A.id, B.id]);
+  const u3 = U.rozwin(u2, C.id);
+  assert.deepEqual(u3.drzewo, u0.drzewo);
+  assert.equal(U.znajdzOkno(u3, C.id).adres, 'https://x.test/');
+  // sąsiad w międzyczasie podzielony: C wraca pod B w jego nowym miejscu, nic nie ginie
+  const D = U.noweOkno('puls');
+  const u4 = U.rozwin(U.podziel(u2, B.id, 'obok', D), C.id);
+  assert.deepEqual(U.oknaDrzewa(u4.drzewo).map((o) => o.id).sort(), [A.id, B.id, C.id, D.id].sort());
+  // sąsiadów już nie ma: okno wraca obok pierwszego okna drzewa
+  const u5 = U.rozwin(U.zamknij(U.zamknij(U.zwin(u0, A.id), C.id), B.id), A.id);
+  assert.equal(U.oknaDrzewa(u5.drzewo).some((o) => o.id === A.id), true);
+  // jedyne okno się nie zwija, zapomnij usuwa guzik, pełny obszar zwiniętego okna gaśnie
+  const jedno = { id: 'u2', nazwa: 'J', start: null, drzewo: { okno: U.noweOkno('sciana') }, plywajace: [], pelne: null };
+  assert.equal(U.zwin(jedno, jedno.drzewo.okno.id), jedno);
+  assert.deepEqual(U.zapomnij(u1, A.id).zwiniete, []);
+  assert.equal(U.zwin({ ...u0, pelne: B.id }, B.id).pelne, null);
+});
+
+test('R5: zwinięte okna przeżywają zapis (JSON i naprawa), a kopia układu dostaje nowe id także w zwiniętych i ich sąsiadach', () => {
+  const A = U.noweOkno('lista'), B = U.noweOkno('karta');
+  const u0 = { id: 'u1', nazwa: 'T', start: null, drzewo: { podzial: 'obok', udzial: 0.25, a: { okno: A }, b: { okno: B } }, plywajace: [], pelne: null };
+  const u1 = U.zwin(u0, A.id);
+  const z = U.naprawUklad(JSON.parse(JSON.stringify(u1)));
+  assert.deepEqual(z.zwiniete, u1.zwiniete);
+  assert.deepEqual(U.rozwin(z, A.id).drzewo, u0.drzewo);
+  // śmieci w zapisie: zły wpis odpada, wpis bez miejsca zostaje (wraca obok pierwszego okna)
+  const zle = U.naprawUklad({ ...JSON.parse(JSON.stringify(u1)), zwiniete: [null, { okno: { id: 'o-x', rodzaj: 'puls' }, miejsce: { udzial: 'zle' } }, ...u1.zwiniete] });
+  assert.deepEqual(zle.zwiniete.map((x) => [x.okno.id, !!x.miejsce]), [['o-x', false], [A.id, true]]);
+  assert.equal(U.oknaDrzewa(U.rozwin(zle, 'o-x').drzewo).some((o) => o.id === 'o-x'), true);
+  // kopia: nowe id wszędzie, a zwinięte w kopii wraca obok kopii sąsiada
+  const k = U.powiel(u1);
+  const kopiaB = U.oknaDrzewa(k.drzewo)[0].id, kopiaA = k.zwiniete[0].okno.id;
+  assert.notEqual(kopiaB, B.id); assert.notEqual(kopiaA, A.id);
+  assert.deepEqual(k.zwiniete[0].miejsce.sasiedzi, [kopiaB]);
+  assert.deepEqual(U.oknaDrzewa(U.rozwin(k, kopiaA).drzewo).map((o) => o.id), [kopiaA, kopiaB]);
+});
