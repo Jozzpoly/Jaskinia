@@ -595,5 +595,5 @@ export async function obsluzDrzwi(m, request) {
     return json({ ok: true, skutek: 'wyszedl' }, 200, { 'set-cookie': ciastkoKoniec() });
   }
 
-  return json({ ok: false, blad: 'drzwi mają kroki: stan (GET), zacznij, zapisz, wejdz, spal, wyjdz' }, 404);
+  return json({ ok: false, blad: 'drzwi mają kroki: stan (GET), zacznij, zapisz, wejdz, link, spal, wyjdz' }, 404);
 }
