@@ -16,7 +16,9 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const shots = process.argv[2] || path.join(root, 'shots/jk9');
 fs.mkdirSync(shots, { recursive: true });
-const body = fs.readFileSync(path.join(root, 'dist/jaskinia.html'), 'utf8');
+// the page as the moved face gets it: data that came through the Miejsce carry estate.zrodla (dane-starej.mjs), and only
+// such a page asks the Miejsce for guests
+const body = fs.readFileSync(path.join(root, 'dist/jaskinia.html'), 'utf8').replace('"estate":{', '"estate":{"zrodla":{"plik":null,"miejsce":null,"repo_z_miejsca":0,"repo_z_nowszymi_commitami":0},');
 const skel = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}</style></head><body>${body}</body></html>`;
 fs.writeFileSync(path.join(root, 'dist/_jk9_test.html'), skel);
 const hostOk = fs.existsSync(path.join(root, 'dist/gospodarz-okna.mjs'));
@@ -90,6 +92,7 @@ const inGuest = async fn => { const f = guestFrame(); return f ? f.evaluate(fn).
 await page.goto(SRV.base + '/_jk9_test.html');
 await wait(900); await J(() => document.fonts.ready); await wait(200);
 ok(hostOk, 'the window host of the new Jaskinia lies next to the page (copied by the harness)');
+ok(await J(() => !!(document.getElementById('lib-data')?.textContent || '').includes('"zrodla"')), 'the page carries the mark of data from the Miejsce');
 
 /* ================= the guests show where windows are chosen ================= */
 const big = await J(() => __JASK.openWinOfType('wybor', { free: true, w: 0.72, h: 0.8 }));

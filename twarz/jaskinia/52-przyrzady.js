@@ -291,8 +291,11 @@ function guestOf(r) {
     umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 /* the list of guests from the Miejsce; null where there is no Miejsce to ask (a page saved as a file) or it did not answer */
+/* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
+   saved as a file or built the old way has none, and asking would only leave a failed request behind */
+function hasMiejsce() { return /^https?:$/.test(location.protocol) && !!(D.estate && D.estate.zrodla); }
 function readGuests(force) {
-  if (!/^https?:$/.test(location.protocol)) { guests.tried = true; return Promise.resolve(null); }
+  if (!hasMiejsce()) { guests.tried = true; return Promise.resolve(null); }
   if (guests.wait) return guests.wait;
   if (!force && guests.list && Date.now() - guests.t < GOSC_SWIEZE) return Promise.resolve(guests.list);
   // a Miejsce that does not answer within 8 s counts as no answer: a window waiting for the version runs what it held
