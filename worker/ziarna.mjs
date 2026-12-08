@@ -470,6 +470,16 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
         opis: { typ: 'tekst', opis: 'co w tym siedlisku zbudowano albo jaki to moment świata' },
       } }),
+    k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',
+      cechy: {
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'np. "Jaskinia Jozza"' },
+        czyje: { typ: 'tekst', wymagana: true, opis: 'imię osoby, której to stan (np. jozz); z niego liczy się tożsamość rzeczy' },
+        format: { typ: 'tekst', wymagana: true, opis: 'format stanu, dziś jaskinia:v3' },
+        stan: { typ: 'dowolne', wymagana: true, opis: 'cały stan twarzy w jej formacie (JSON do 64 KB)' },
+        kopie: { typ: 'dowolne', opis: 'ręczne kopie stanu (w starej: jaskinia:kopie), JSON do 64 KB' },
+        urzadzenie: { typ: 'tekst', opis: 'krótko, z którego urządzenia przyszedł zapis (np. komputer, telefon)' },
+        zapisano: { typ: 'czas', opis: 'kiedy twarz zapisała, zegarem przeglądarki' },
+      } }),
     k('rodzina', { dla: 'rodzina/1', tytul: 'nazwa', klucz: ['znak'], opis: 'Rodzina projektów: pytanie, wokół którego krąży kilka repozytoriów. Fakt przyniesiony przez obserwatora ze starej Jaskini.',
       cechy: {
         znak: { typ: 'tekst', wymagana: true, opis: 'krótki identyfikator rodziny w pliku faktów starej Jaskini, np. zywe; z niego liczy się tożsamość rzeczy' },

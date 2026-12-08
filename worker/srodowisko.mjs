@@ -1401,6 +1401,10 @@ export class Srodowisko {
       const zs = this._wadaSiedliska(cechy);
       if (zs) return blad(422, zs);
     }
+    // Stan twarzy Jaskini (8 XII 2026): jak siedlisko, mały JSON wprost w rzeczy
+    if (rodzaj === 'stan-jaskini/1') {
+      for (const c of ['stan', 'kopie']) if (cechy[c] !== undefined && bajtowJson(cechy[c]) > NAJWIEKSZY_STAN_SIEDLISKA) return blad(422, `stan-jaskini: cecha ${c} mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB)`);
+    }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
       if (sk && JSON.stringify(sk.klucz || null) === JSON.stringify(ksztalt.klucz) && ksztalt.klucz.some((n) => JSON.stringify(stara.cechy[n]) !== JSON.stringify(cechy[n])))
