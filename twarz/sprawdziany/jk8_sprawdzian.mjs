@@ -1,0 +1,187 @@
+// Jaskinia 8 checks: what moved onto the new foundation behaves "better" where the owner already said how (the shared
+// memory of the agents, rundy/2026-12-08-przeniesienie-starej.md, § 5.2 and § 6.2). Opus (chat), 8 Dec 2026.
+//   no scroll bars, and the middle button drags a window's content (8 Dec 05:14; 16 Nov 17:39)
+//   a floating window goes past any edge and comes back when its kind is asked for again (8 Dec 05:14)
+//   a closed window leaves a minimal button at the edge that brings it back as it was (15 Nov 13:48)
+//   the bar says how old the data are and asks nobody to refresh them (21 Oct)
+//   a layout's own saves stay its own after a rename, and a copy keeps its way back to the start (18 Nov 21:34)
+// node tools/jk8_test.mjs [shotdir]   (served over http, like the other tests)
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const shots = process.argv[2] || path.join(root, 'shots/jk8');
+fs.mkdirSync(shots, { recursive: true });
+const body = fs.readFileSync(path.join(root, 'dist/jaskinia.html'), 'utf8');
+const skel = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}</style></head><body>${body}</body></html>`;
+fs.writeFileSync(path.join(root, 'dist/_jk8_test.html'), skel);
+const SRV = await serve(path.join(root, 'dist'));
+// real scroll bars, as on his Windows: headless Chromium hides them unless told not to
+const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1, colorScheme: 'dark', reducedMotion: 'reduce' });
+await ctx.addInitScript(() => { try { localStorage.setItem('jaskinia:hint', '1'); } catch { /* fine */ } });
+const page = await ctx.newPage();
+const errs = [];
+page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|net::/.test(m.text())) errs.push(m.text()); });
+page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+let pass = 0, fail = 0;
+const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('PASS', name, extra); } else { fail++; console.log('FAIL', name, extra); } };
+const J = (fn, a) => page.evaluate(fn, a);
+const wait = ms => page.waitForTimeout(ms);
+const shot = n => page.screenshot({ path: path.join(shots, n + '.png') });
+await page.goto(SRV.base + '/_jk8_test.html');
+await wait(900); await J(() => document.fonts.ready); await wait(200);
+
+/* ================= no scroll bars; the middle button drags the content ================= */
+{
+  // the list of projects in a small floating window: more content than it shows
+  const long = await J(() => { const id = __JASK.openWinOfType('spis', { fresh: true }); __JASK.commit('test: mały', L => { Object.assign(L.floats.find(x => x.id === id), { x: 0.3, y: 0.3, w: 0.35, h: 0.3 }); }); return id; });
+  await wait(500);
+  ok(await J(id => { const el = document.querySelector(`.win[data-id="${id}"] .wbody`); return el.scrollHeight > el.clientHeight + 80; }, long), 'a window with more content than it shows is on screen', String(long));
+  const bars = await J(() => [...document.querySelectorAll('.win:not([hidden]) .wbody')].map(el => el.offsetWidth - el.clientWidth - (parseFloat(getComputedStyle(el).borderLeftWidth) || 0) - (parseFloat(getComputedStyle(el).borderRightWidth) || 0)));
+  ok(bars.length > 0 && bars.every(w => w <= 0), 'no window gives width to a scroll bar (real bars on)', JSON.stringify(bars));
+  const b = await page.locator(`.win[data-id="${long}"] .wbody`).boundingBox();
+  const top0 = await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`).scrollTop, long);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.75);
+  await page.mouse.down({ button: 'middle' });
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.75 - i * 15); await wait(16); }
+  const grabbing = await J(() => document.documentElement.classList.contains('jk-pan'));
+  await page.mouse.up({ button: 'middle' }); await wait(100);
+  const top1 = await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`).scrollTop, long);
+  ok(Math.abs(top1 - top0 - 120) <= 3, 'middle button dragged up 120 px moves the content 120 px', `${top0} → ${top1}`);
+  ok(grabbing, 'while dragging the hand shows it holds the content');
+  ok(!(await J(() => document.documentElement.classList.contains('jk-pan'))), 'letting go ends the drag');
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4);
+  await page.mouse.down({ button: 'middle' }); await page.mouse.up({ button: 'middle' }); await wait(80);
+  ok(await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`).scrollTop, long) === top1, 'a middle click without a drag moves nothing');
+  await page.mouse.wheel(0, 200); await wait(150);
+  ok(await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`).scrollTop, long) > top1, 'the wheel still scrolls');
+  await shot('01-no-bars');
+  await J(id => __JASK.closeW(id), long); await J(() => __JASK.commit('test: bez zamkniętych', L => { L.closed = []; })); await wait(150);
+}
+
+/* ================= a floating window goes past any edge and comes back ================= */
+{
+  const id = await J(() => __JASK.openWinOfType('rok', { fresh: true }));
+  await wait(300);
+  const st = await page.locator('.jk-stage').boundingBox();
+  let hb = await page.locator(`.win[data-id="${id}"] .wtype`).boundingBox();
+  const from = { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 };
+  const to = { x: st.x + 4, y: from.y };
+  await page.mouse.move(from.x, from.y); await page.mouse.down();
+  for (let i = 1; i <= 14; i++) { await page.mouse.move(from.x + (to.x - from.x) * i / 14, from.y); await wait(16); }
+  await page.mouse.up(); await wait(250);
+  const r = await page.locator(`.win[data-id="${id}"]`).boundingBox();
+  ok(r.x < st.x - 50, 'dragged to the left edge, the window goes past it (nothing holds it back)', `left ${Math.round(r.x - st.x)} px`);
+  const fx = await J(id => __JASK.L.floats.find(f => f.id === id).x, id);
+  ok(fx < 0, 'its place past the edge is kept in the layout', String(fx));
+  await J(() => __JASK.persistNow());
+  await page.reload(); await wait(900);
+  const fx2 = await J(id => (__JASK.L.floats.find(f => f.id === id) || {}).x, id);
+  ok(Math.abs(fx2 - fx) < 1e-6, 'after a reload it is still where he left it', `${fx} / ${fx2}`);
+  // all the way out, past the top: then asking for the same kind brings it in
+  await J(id => __JASK.commit('test: wyjazd', L => { const f = L.floats.find(x => x.id === id); f.x = 1.3; f.y = -0.9; }), id);
+  await wait(150);
+  const out = await page.locator(`.win[data-id="${id}"]`).boundingBox();
+  const st2 = await page.locator('.jk-stage').boundingBox();
+  ok(out.x >= st2.x + st2.width || out.y + out.height <= st2.y, 'a window can stand wholly off the stage', JSON.stringify(out));
+  await J(() => __JASK.openWinOfType('rok')); await wait(250);
+  const back = await page.locator(`.win[data-id="${id}"]`).boundingBox();
+  ok(back.x >= st2.x - 1 && back.y >= st2.y - 1 && back.x + back.width <= st2.x + st2.width + 1 && back.y + back.height <= st2.y + st2.height + 1,
+    'asking for the same kind of window brings it wholly onto the stage', JSON.stringify(back));
+  await J(() => __JASK.undo()); await wait(150);
+  ok(await J(id => __JASK.L.floats.find(f => f.id === id).x, id) === 1.3, 'Ctrl+Z sends it back where it was');
+  await J(id => __JASK.closeW(id), id); await wait(150);
+  await J(() => __JASK.commit('test: bez zamkniętych', L => { L.closed = []; })); await wait(100);
+}
+
+/* ================= a closed window waits at the edge and comes back as it was ================= */
+{
+  const tiled = await J(() => __JASK.leafIds(__JASK.L.tree).map(id => ({ id, type: __JASK.L.wins[id].type })));
+  const right = await J(() => { const r = __JASK.rects().wins; let best = null; for (const [id, b] of Object.entries(r)) if (!best || b.x + b.w > best.x + best.w || (b.x + b.w === best.x + best.w && b.y < best.y)) best = { id, ...b }; return best; });
+  const before = await J(id => ({ tree: JSON.stringify(__JASK.L.tree), win: JSON.stringify(__JASK.L.wins[id]) }), right.id);
+  const scrolled = await J(id => { const el = document.querySelector(`.win[data-id="${id}"] .wbody`); el.scrollTop = Math.min(140, el.scrollHeight - el.clientHeight); return el.scrollTop; }, right.id);
+  await page.locator(`.win[data-id="${right.id}"] .b-x`).click(); await wait(250);
+  ok(!(await J(id => !!__JASK.L.wins[id], right.id)), 'the close button closes the window', right.id);
+  const btn = page.locator('.jk-closed');
+  ok(await btn.count() === 1, 'a closed window leaves one small button', String(await btn.count()));
+  const bb = await btn.first().boundingBox(), st = await page.locator('.jk-stage').boundingBox();
+  ok(bb && Math.abs(bb.x + bb.width - (st.x + st.width)) <= 1 && bb.width <= 14 && bb.height <= 40, 'it sits on the edge the window stood by, and it is small', JSON.stringify(bb));
+  ok(bb && bb.y + bb.height / 2 >= st.y + right.y && bb.y + bb.height / 2 <= st.y + right.y + right.h, 'at the height where the window was', `${Math.round(bb.y)} in ${Math.round(st.y + right.y)}–${Math.round(st.y + right.y + right.h)}`);
+  await shot('02-closed-button');
+  await btn.first().click(); await wait(300);
+  const after = await J(id => ({ tree: JSON.stringify(__JASK.L.tree), win: JSON.stringify(__JASK.L.wins[id]) }), right.id);
+  ok(after.tree === before.tree && after.win === before.win, 'a click brings it back to the same place, size and content', after.tree === before.tree ? '' : `${before.tree}\n${after.tree}`);
+  ok(await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`)?.scrollTop, right.id) === scrolled, 'scrolled as far as it was', String(scrolled));
+  ok(await btn.count() === 0, 'the button goes away when the window is back');
+  // Ctrl+Z after closing: the window comes back and so does nothing at the edge
+  await page.locator(`.win[data-id="${right.id}"] .b-x`).click(); await wait(200);
+  await page.keyboard.press('Control+z'); await wait(250);
+  ok(await J(id => !!__JASK.L.wins[id], right.id) && await btn.count() === 0, 'Ctrl+Z after closing: the window back, no button left');
+  // right click: forget it
+  await page.locator(`.win[data-id="${right.id}"] .b-x`).click(); await wait(200);
+  await btn.first().click({ button: 'right' }); await wait(150);
+  await page.locator('.jk-menu').getByText('Zapomnij', { exact: true }).click(); await wait(200);
+  ok(await btn.count() === 0 && !(await J(id => !!__JASK.L.wins[id], right.id)), 'right click → Zapomnij: the button goes, the window stays closed');
+  await J(() => __JASK.undo()); await J(() => __JASK.undo()); await wait(200);
+  ok(await J(id => !!__JASK.L.wins[id], right.id), 'two steps back: the window is there again');
+  // an empty window leaves nothing behind
+  const empty = await J(() => { const id = __JASK.leafIds(__JASK.L.tree)[0]; __JASK.commit('test: pusty', L => { L.wins[id].type = 'wybor'; L.wins[id].pin = null; L.wins[id].st = {}; }); return id; });
+  await wait(200);
+  await page.locator(`.win[data-id="${empty}"] .b-x`).click(); await wait(200);
+  ok(await btn.count() === 0, 'closing an empty window leaves no button');
+  await J(() => __JASK.undo()); await J(() => __JASK.undo()); await wait(200);
+  // a closed floating window comes back floating where it was
+  const fl = await J(() => __JASK.openWinOfType('zegar', { fresh: true })); await wait(250);
+  await J(id => __JASK.commit('test: miejsce', L => { const f = L.floats.find(x => x.id === id); Object.assign(f, { x: 0.05, y: 0.5, w: 0.3, h: 0.4 }); }), fl); await wait(150);
+  const fb = await page.locator(`.win[data-id="${fl}"]`).boundingBox();
+  await page.locator(`.win[data-id="${fl}"] .b-x`).click(); await wait(200);
+  const lb = await btn.first().boundingBox();
+  ok(lb && Math.abs(lb.x - st.x) <= 1, 'a float closed near the left edge waits on the left edge', JSON.stringify(lb));
+  await btn.first().click(); await wait(250);
+  const fb2 = await page.locator(`.win[data-id="${fl}"]`).boundingBox();
+  ok(fb2 && ['x', 'y', 'width', 'height'].every(k => Math.abs(fb2[k] - fb[k]) <= 1), 'it comes back floating, same place and size', JSON.stringify([fb, fb2]));
+  // the buttons stay with their layout through a reload
+  await page.locator(`.win[data-id="${fl}"] .b-x`).click(); await wait(150);
+  await J(() => __JASK.persistNow()); await page.reload(); await wait(900);
+  ok(await page.locator('.jk-closed').count() === 1, 'after a reload the button is still there');
+  await page.locator('.jk-closed').first().click(); await wait(250);
+  ok(await J(id => !!__JASK.L.wins[id], fl), 'and it still brings the window back');
+  await J(id => __JASK.closeW(id), fl); await J(() => __JASK.commit('test: bez zamkniętych', L => { L.closed = []; })); await wait(100);
+}
+
+/* ================= the data: how old, from where, nobody asked to refresh ================= */
+{
+  const lab = await page.locator('.jk-snap small').textContent();
+  ok(/^dane · /.test(lab), 'the bar says "dane", not "zrzut"', lab);
+  await page.locator('.jk-snap').click(); await wait(200);
+  const txt = await page.locator('.jk-helpbox').textContent();
+  ok(!/regen|Poproś Claude/i.test(txt), 'nobody is asked to refresh the data', '');
+  ok(/pliku faktów|Miejsce/.test(txt), 'it says where the data come from', txt.slice(0, 160));
+  await page.keyboard.press('Escape'); await wait(100);
+}
+
+/* ================= his saves stay his after a rename; a copy keeps its way back ================= */
+{
+  const cur = await J(() => __JASK.store.cur);
+  await page.keyboard.press('Control+s'); await wait(200);
+  const sv = await J(() => __JASK.store.saved[0]);
+  ok(sv && sv.space === cur, 'a save knows the layout it came from', sv && sv.space);
+  await J(c => { __JASK.store.spaces.find(s => s.id === c).name = 'Mój przegląd'; __JASK.persist(); }, cur);
+  await page.locator(`.jk-tab[data-sp="${cur}"]`).click({ button: 'right' }); await wait(150);
+  await page.locator('.jk-menu').getByText('Przywróć…', { exact: true }).click(); await wait(150);
+  const items = await page.locator('.jk-menu').last().textContent();
+  ok(items.includes(sv.name), 'after a rename the layout still lists its own save under Przywróć', items.slice(0, 200));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await wait(100);
+  const preset = await J(c => __JASK.store.spaces.find(s => s.id === c).preset, cur);
+  await page.locator(`.jk-tab[data-sp="${cur}"]`).click({ button: 'right' }); await wait(150);
+  await page.locator('.jk-menu').getByText('Powiel', { exact: true }).click(); await wait(250);
+  const copy = await J(() => __JASK.store.spaces.find(s => s.id === __JASK.store.cur));
+  ok(copy.id !== cur && copy.preset === preset, 'a copy keeps the start it came from', `${copy.name}: ${copy.preset}`);
+}
+
+ok(errs.length === 0, 'no errors during the whole run', errs.join(' | '));
+console.log(`\n${pass} passed, ${fail} failed`);
+await browser.close(); SRV.close?.();
+process.exit(fail ? 1 : 0);

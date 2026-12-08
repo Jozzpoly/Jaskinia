@@ -128,6 +128,8 @@ function dockFloat(L, id, target, zone) {
   }
   return true;
 }
+/* how many closed windows wait at the edges of one layout; the oldest goes first (Ctrl+Z still has it) */
+const CLOSED_MAX = 12;
 /* the window's neighbours on the other side of its split: enough to put it back where it was */
 function anchorOf(tree, id) {
   let res = null;
@@ -200,7 +202,8 @@ function validLayout(L, known) {
   const ids = leafIds(L.tree);
   if (!ids.length || new Set(ids).size !== ids.length) return false;
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
-  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, 0, 0.95); f.y = clamp(+f.y || 0, 0, 0.95); }
+  // a float may stand past an edge (8 Dec: it goes wherever the hand takes it); the range only keeps garbage out
+  for (const f of L.floats) { f.w = clamp(+f.w || 0.4, 0.08, 1); f.h = clamp(+f.h || 0.4, 0.08, 1); f.x = clamp(+f.x || 0, -1, 2); f.y = clamp(+f.y || 0, -1, 2); }
   for (const id of [...ids, ...L.floats.map(f => f.id)]) {
     const w = L.wins[id];
     if (!w || typeof w !== 'object') return false;
@@ -223,5 +226,8 @@ function validLayout(L, known) {
   if (L.max && !L.wins[L.max]) L.max = null;
   if (L.focus && !L.wins[L.focus]) L.focus = null;
   L.stats = L.stats && typeof L.stats === 'object' ? L.stats : {};
+  // closed windows waiting at the edge with their way back (the owner, 15 Nov 13:48); one of a kind this build does not know stays out
+  L.closed = Array.isArray(L.closed) ? L.closed.filter(c => c && typeof c.key === 'string' && typeof c.id === 'string' && c.win && typeof c.win === 'object' && known[c.win.type]
+    && ['left', 'right', 'top', 'bottom'].includes(c.side) && Number.isFinite(c.pos)).slice(-CLOSED_MAX) : [];
   return true;
 }

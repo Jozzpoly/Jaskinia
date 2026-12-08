@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-08T05:48Z">
+<html lang="pl" data-build="8.0 2026-12-08T05:57Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -992,6 +992,11 @@ footer.foot ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 html { height: 100%; box-sizing: border-box; }
 body { height: 100%; overflow: hidden; margin: 0; background: var(--ground); }
 .jk { height: 100%; display: flex; flex-direction: column; min-height: 0; font-size: var(--ui-fs); }
+/* no scroll bars anywhere: they take room from the content; the wheel and the middle button move it (the owner, 8 Dec 05:14:
+   the bar steals space, and moving the view is what his middle mouse button is for) */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk ::selection { background: color-mix(in srgb, var(--hand) 38%, transparent); color: inherit; }
 .ic { display: block; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 /* chrome, gestures and click targets never select text; content (notes, quotes, numbers) still can */
@@ -1098,7 +1103,7 @@ body { height: 100%; overflow: hidden; margin: 0; background: var(--ground); }
 .win.zoomed .wzv { color: var(--hand); }
 .wback { display: none; align-items: center; gap: 6px; border: 1px solid var(--hand); background: color-mix(in srgb, var(--hand) 14%, transparent); color: var(--ink); border-radius: 999px; padding: 3px 11px 3px 8px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; flex: none; }
 .win.maxed .wback { display: inline-flex; }
-.wbody { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
+.wbody { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .win.fill .wbody { overflow: hidden; }
 .win.fill.zoomed[data-type="mapa"] .wbody { overflow: auto; }
 .wz { container: win / inline-size; }
@@ -1154,6 +1159,15 @@ body { height: 100%; overflow: hidden; margin: 0; background: var(--ground); }
 .jk-compass i[data-z="right"] { grid-area: 2 / 3; } .jk-compass i[data-z="right"] svg { transform: rotate(-90deg); }
 .jk-compass i[data-z="bottom"] { grid-area: 3 / 2; }
 .jk-compass i.on { background: var(--hand); color: var(--ground); }
+/* a closed window waiting at the edge of the stage (the owner, 15 Nov 13:48: a minimal button, like Blender's side panels) */
+.jk-closed-box { position: absolute; inset: 0; pointer-events: none; z-index: 35; }
+.jk-closed { position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; margin: 0; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink-3); opacity: .72; cursor: pointer; }
+.jk-closed:hover, .jk-closed:focus-visible { opacity: 1; color: var(--ink); background: var(--plate); }
+.jk-closed svg { width: 10px; height: 10px; }
+.jk-closed.right { right: 0; width: 12px; height: 34px; border-right: 0; border-radius: 6px 0 0 6px; } .jk-closed.right svg { transform: rotate(90deg); }
+.jk-closed.left { left: 0; width: 12px; height: 34px; border-left: 0; border-radius: 0 6px 6px 0; } .jk-closed.left svg { transform: rotate(-90deg); }
+.jk-closed.top { top: 0; width: 34px; height: 12px; border-top: 0; border-radius: 0 0 6px 6px; }
+.jk-closed.bottom { bottom: 0; width: 34px; height: 12px; border-bottom: 0; border-radius: 6px 6px 0 0; } .jk-closed.bottom svg { transform: rotate(180deg); }
 
 /* ---------- menus, sheets, pickers, questions ---------- */
 .jk-menu { position: fixed; z-index: 100; min-width: 230px; max-width: min(440px, calc(100vw - 16px)); max-height: min(80vh, 760px); overflow: auto; background: var(--plate); border: 1px solid var(--rule-2); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; color: var(--ink); font-size: var(--ui-fs); overscroll-behavior: contain; }
@@ -1579,7 +1593,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wn.live { z-index: 6; opacity: .94; }
 .wn-grip { height: 18px; flex: none; cursor: grab; display: flex; justify-content: center; align-items: center; gap: 4px; background: rgba(0, 0, 0, .06); touch-action: none; }
 .wn-grip i { width: 4px; height: 4px; border-radius: 50%; background: rgba(0, 0, 0, .28); }
-.wn-text { scrollbar-width: thin; flex: 1; width: 100%; box-sizing: border-box; border: 0; resize: none; background: transparent; color: var(--note-ink); font-family: var(--font-text); font-size: calc(13.5px * var(--nz, 1)); line-height: 1.45; padding: 4px 10px 8px; outline: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
+.wn-text { flex: 1; width: 100%; box-sizing: border-box; border: 0; resize: none; background: transparent; color: var(--note-ink); font-family: var(--font-text); font-size: calc(13.5px * var(--nz, 1)); line-height: 1.45; padding: 4px 10px 8px; outline: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
 .wn-text::placeholder { color: rgba(42, 36, 18, .45); }
 .wn-mini { margin: 0; padding: 2px 6px; font-size: 10px; font-weight: 700; color: var(--note-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wn.small .wn-grip { height: 100%; }

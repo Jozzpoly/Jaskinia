@@ -72,6 +72,12 @@ test('wiadomo, skąd są dane', () => {
   assert.equal(d.estate.zrodla.repo_z_miejsca, 1);
 });
 
+test('chwila danych to najświeższe z dwóch źródeł (od niej liczą się „x temu” i koniec wykresów)', () => {
+  assert.equal(zlozDane(plik(), [{ nazwa: 'A', stan_na: '2026-12-08T05:00:00Z' }]).estate.generated_ts, Date.parse('2026-12-08T05:00:00Z') / 1000);
+  assert.equal(zlozDane(plik(), [{ nazwa: 'A', stan_na: '2026-12-08T03:00:00Z' }]).estate.generated_ts, Date.parse('2026-12-08T04:30:00Z') / 1000);
+  assert.equal(zlozDane(plik(), []).estate.generated_ts, Date.parse('2026-12-08T04:30:00Z') / 1000);
+});
+
 test('plik nie jest zmieniany w miejscu', () => {
   const p = plik();
   zlozDane(p, [{ nazwa: 'A', commity: 99 }]);

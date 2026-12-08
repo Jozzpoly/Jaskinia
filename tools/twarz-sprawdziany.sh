@@ -6,13 +6,16 @@
 set -euo pipefail
 STARA="$1"; ROB="$2"; KROJE="${3:-}"; shift 3 || shift $#
 TU="$(cd "$(dirname "$0")/.." && pwd)"
-TESTY=("$@"); [ ${#TESTY[@]} -eq 0 ] && TESTY=(jk_test jk2_test jk4_test jk5_test jk6_test jk61_test jk62_test jk63_test jk64_test jk641_test)
+TESTY=("$@"); [ ${#TESTY[@]} -eq 0 ] && TESTY=(jk_test jk2_test jk4_test jk5_test jk6_test jk61_test jk62_test jk63_test jk64_test jk641_test jk8_test)
 rm -rf "$ROB"; git -C "$STARA" worktree prune; git -C "$STARA" worktree add -q --detach "$ROB" 41b54c9
 cp "$TU/twarz/app.js" "$TU/twarz/style.css" "$ROB/src/"
 cp "$TU/twarz/jaskinia/"*.js "$ROB/src/jaskinia/"
 cp "$TU/twarz/jaskinia.css" "$TU/twarz/index.html" "$TU/twarz/version.txt" "$ROB/src/jaskinia/"
 cp "$TU/twarz/vendor/swiat3d.js" "$ROB/src/vendor/"
-cp "$TU/twarz/sprawdziany/"*.mjs "$ROB/tools/"   # sprawdziany starej z opisanymi zmianami tam, gdzie zachowanie zmieniło się celowo
+# sprawdziany starej z opisanymi zmianami tam, gdzie zachowanie zmieniło się celowo; tu leżą jako *_sprawdzian.mjs, żeby
+# `node --test` (CI) ich nie zbierał (potrzebują strony złożonej w kopii starej), a w kopii starej wracają pod swoje nazwy
+cp "$TU/twarz/sprawdziany/serve.mjs" "$ROB/tools/"
+for f in "$TU/twarz/sprawdziany/"*_sprawdzian.mjs; do b="$(basename "$f" _sprawdzian.mjs)"; cp "$f" "$ROB/tools/${b}_test.mjs"; done
 mkdir -p "$ROB/node_modules/@fontsource-variable/anybody/files" "$ROB/node_modules/@fontsource-variable/recursive/files"
 cp "$TU/twarz/kroje/"anybody-*.woff2 "$ROB/node_modules/@fontsource-variable/anybody/files/"
 cp "$TU/twarz/kroje/"recursive-*.woff2 "$ROB/node_modules/@fontsource-variable/recursive/files/"

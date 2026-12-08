@@ -103,5 +103,10 @@ export function zlozDane(plik, repoMiejsca = []) {
     miejsce: stany.length ? new Date(Math.max(...stany)).toISOString() : null,
     repo_z_miejsca: m.size,
   };
+  // Chwila, na którą twarz zna stan (`SNAP` w kodzie starej, `generated_ts` w sekundach): najświeższe z dwóch źródeł. Od niej
+  // liczą się „x temu”, koniec Statystyk i Pulsu; z czasem samego pliku dzisiejsze commity z Miejsca wypadałyby poza wykres,
+  // póki plik nie dogoni.
+  const naj = Math.max(czas(wygenerowany) ?? 0, ...stany);
+  if (naj > 0) lib.estate.generated_ts = Math.floor(naj / 1000);
   return lib;
 }

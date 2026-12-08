@@ -2,7 +2,7 @@
 let space = null, L = null;  // the workspace on screen and its layout
 const hist = {};             // workspace id -> {undo: [], redo: []} (this session only; copies cover the rest)
 const RT = new Map();        // window id -> runtime parts (element, header, body…)
-let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, selStyle, dockEl, sheetEl, toastBox;
+let root, bar, stage, tabsEl, tabsW, spaceBtn, undoBtn, redoBtn, selBox, statusEl, dropEl, compassEl, closedBox, selStyle, dockEl, sheetEl, toastBox;
 let rects = { wins: {}, divs: [] };
 let phone = false;           // one window at a time (narrow screens)
 let drag = null;             // the shell gesture in progress: {cancel()}
@@ -91,7 +91,8 @@ function buildChrome() {
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
-  stage.append(dropEl, compassEl);
+  closedBox = h('div', { class: 'jk-closed-box' });
+  stage.append(dropEl, compassEl, closedBox);
   sheetEl = h('div', { class: 'jk-sheet', hidden: true, role: 'status' });
   dockEl = h('nav', { class: 'jk-dock', hidden: true, 'aria-label': t('Okna tego układu') });
   toastBox = h('div', { class: 'jk-toasts', 'aria-live': 'polite' });
@@ -110,12 +111,20 @@ function snapAgeText() {
   return t('sprzed {0}', tn(Math.max(1, Math.round(age)), 'dnia', 'dni', 'dni'));
 }
 function builtShort() { return BUILD.built ? dshort(new Date(BUILD.built.replace('Z', ':00Z'))) : '?'; }
+/* the data are no longer a snapshot someone has to refresh: GitHub facts come through the Place, the rest from the facts
+   file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself) */
 function renderSnap() {
   const el = bar.querySelector('.jk-snap'), age = snapAgeDays();
-  fill(el, h('small', { text: t('zrzut') + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
+  fill(el, h('small', { text: t('dane') + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
-  el.title = t('Dane: zrzut repozytoriów z {0} ({1}). Commitów zrobionych później Jaskinia nie zna. Kolory pokazują stan z chwili zrzutu.', dshort(new Date(SNAP * 1000)), snapAgeText());
+  el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText());
+}
+function srcAge(iso) {
+  const ms = Date.parse(iso || '');
+  if (!Number.isFinite(ms)) return null;
+  const d = (Date.now() - ms) / 864e5;
+  return { when: dshort(new Date(ms)), ago: d < 1 / 24 ? t('sprzed chwili') : d < 1 ? t('sprzed {0} godz.', Math.max(1, Math.round(d * 24))) : t('sprzed {0}', tn(Math.max(1, Math.round(d)), 'dnia', 'dni', 'dni')), days: d };
 }
 
 /* ---------- layout on screen ---------- */
@@ -147,6 +156,7 @@ function apply() {
     for (const id of ids) RT.get(id).el.classList.toggle('behind', !!L.max && L.max !== id);
     drawDividers(L.max ? [] : rects.divs);
   }
+  drawClosed(W, Hh);
   root.classList.toggle('has-max', !phone && !!L.max);
   if (was !== phone) { for (const id of ids) updateHead(id); hideSheet(); logEv(phone ? t('tryb telefonu: jedno okno naraz ({0})', `${W}×${Hh}`) : t('tryb biurka ({0})', `${W}×${Hh}`)); }
   renderDock();
@@ -154,9 +164,20 @@ function apply() {
   liveVisibility();
 }
 function phoneCurrent() { const ids = allIds(); return ids.includes(L.focus) ? L.focus : ids[0]; }
+/* a floating window goes wherever the hand takes it, past any edge too (the owner, 8 Dec 05:14: he could not move a window
+   all the way); the old kept 90 px on screen. Asking for the same kind again, or Ctrl+Z, brings it back. */
 function floatPx(f, W, Hh) {
   const w = Math.min(W, Math.max(Math.min(260, W), f.w * W)), hh = Math.min(Hh, Math.max(Math.min(150, Hh), f.h * Hh));
-  return { x: clamp(f.x * W, 0, Math.max(0, W - 90)), y: clamp(f.y * Hh, 0, Math.max(0, Hh - 40)), w, h: hh };
+  return { x: f.x * W, y: f.y * Hh, w, h: hh };
+}
+/* a float that is not fully on screen comes in just as far as it has to */
+function floatIntoView(id) {
+  const f = L.floats.find(x => x.id === id), W = stage.clientWidth, Hh = stage.clientHeight;
+  if (!f || !W || !Hh) return false;
+  const p = floatPx(f, W, Hh), x = clamp(p.x, 0, Math.max(0, W - p.w)), y = clamp(p.y, 0, Math.max(0, Hh - p.h));
+  if (Math.abs(x - p.x) < 1 && Math.abs(y - p.y) < 1) return false;
+  f.x = x / W; f.y = y / Hh;
+  return true;
 }
 function place(id, r, float, zi, maxed = false) {
   const rt = RT.get(id);
@@ -425,8 +446,73 @@ function closeEmpty() {
     jtoast(t('Zamknięte puste okna: {0}.', n), { label: t('Cofnij'), act: () => undo() });
 }
 function closeW(id) {
-  const name = tname(id);
-  if (commit(t('zamknięcie okna {0}', name), () => closeWin(L, id))) jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
+  const name = tname(id), back = closedEntry(id);
+  if (commit(t('zamknięcie okna {0}', name), () => {
+    if (!closeWin(L, id)) return false;
+    if (back) { L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back); if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX); }
+  })) jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
+}
+/* ---------- a closed window waits at the edge ----------
+   The owner, 15 Nov 13:48: closing a window leaves a minimal button that brings it back as it was before closing, like
+   the side panels in Blender. The button sits on the stage edge nearest to where the window was, at its height (or
+   width); a click brings the window back to the same place, size and content, scroll included. Empty windows leave
+   nothing. Right click: forget it. Opus (chat), 8 Dec 2026. */
+function closedEntry(id) {
+  const w = L.wins[id], rt = RT.get(id), W = stage.clientWidth, Hh = stage.clientHeight;
+  if (!w || w.type === 'wybor' || phone || !W || !Hh) return null;
+  const f = L.floats.find(x => x.id === id);
+  const r = f ? floatPx(f, W, Hh) : (L.max === id ? { x: 0, y: 0, w: W, h: Hh } : (rects.wins[id] || rt?.rect));
+  if (!r) return null;
+  const dist = { right: W - r.x - r.w, left: r.x, bottom: Hh - r.y - r.h, top: r.y };
+  const side = Object.keys(dist).reduce((a, b) => (dist[b] < dist[a] - 0.5 ? b : a));
+  const pos = side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
+  return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
+    float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
+    anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
+}
+function closedName(c) { return c.win.title || t(typeOf(c.win).name); }
+function restoreClosed(key) {
+  const c = (L.closed || []).find(x => x.key === key);
+  if (!c) return;
+  // the last window of a layout is emptied, not removed: it takes its content back where it stands
+  const inPlace = L.wins[c.id] && L.wins[c.id].type === 'wybor';
+  const id = inPlace || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
+  if (id !== c.id && store.views[c.id]) store.views[id] = clone(store.views[c.id]);
+  const ok = commit(t('przywrócenie okna „{0}”', closedName(c)), () => {
+    L.closed = L.closed.filter(x => x.key !== key);
+    L.wins[id] = clone(c.win);
+    if (inPlace) { /* already in the layout */ }
+    else if (c.float) L.floats.push({ id, ...c.float });
+    else {
+      // back among the same neighbours on the same side with the same share; if they are gone, beside the biggest window
+      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
+      dockBack(L, id);
+    }
+    L.focus = id;
+  });
+  if (!ok) return;
+  const rt = RT.get(id);
+  if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
+  if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
+}
+function forgetClosed(key) {
+  const c = (L.closed || []).find(x => x.key === key);
+  if (c) commit(t('zapomnienie zamkniętego okna „{0}”', closedName(c)), () => { L.closed = L.closed.filter(x => x.key !== key); });
+}
+function drawClosed(W, Hh) {
+  const list = phone || L.max ? [] : (L.closed || []);
+  const LEN = 34, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  fill(closedBox, list.map(c => {
+    const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
+    let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
+    // two on the same spot of one edge stand next to each other
+    for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
+    used[c.side].push(a);
+    const b = h('button', { class: 'jk-closed ' + c.side, type: 'button', title: t('Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
+      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon('chev', 12));
+    b.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }); });
+    return b;
+  }));
 }
 function floatWin(id) {
   if (phone) return;
@@ -538,7 +624,8 @@ function openWinOfType(type, opts = {}) {
     if (opts.st) commit(t('okno {0}', tname(ex)), () => { Object.assign(L.wins[ex].st, opts.st); });
     focusWin(ex);
     if (phone) phoneSwitch(ex);
-    else if (isFloat(ex)) { raiseFloat(ex); apply(); }
+    // a float that went past an edge comes in just as far as it has to; Ctrl+Z sends it back out
+    else if (isFloat(ex)) { raiseFloat(ex); if (!commit(t('przywołanie okna {0} na ekran', tname(ex)), () => floatIntoView(ex))) apply(); }
     else if (L.max && L.max !== ex) toggleMax(ex);
     RT.get(ex)?.el.classList.add('flash');
     setTimeout(() => RT.get(ex)?.el.classList.remove('flash'), 700);
@@ -662,8 +749,8 @@ function headDown(e, id) {
     pointer.x = ev.clientX; pointer.y = ev.clientY;
     if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
     if (fl) {
-      f.x = clamp(f0.x + (ev.clientX - sx) / W(), 0, 1 - 90 / W());
-      f.y = clamp(f0.y + (ev.clientY - sy) / Hh(), 0, 1 - 40 / Hh());
+      f.x = f0.x + (ev.clientX - sx) / W();
+      f.y = f0.y + (ev.clientY - sy) / Hh();
       apply();
     }
     showZone(ev);
@@ -740,10 +827,11 @@ function resizeDown(e, id, dir) {
   const move = ev => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     let { x, y, w, h: hh } = p0;
-    if (dir.includes('e')) w = clamp(p0.w + dx, MINW, W - p0.x);
-    if (dir.includes('s')) hh = clamp(p0.h + dy, MINH, Hh - p0.y);
-    if (dir.includes('w')) { const nx = clamp(p0.x + dx, 0, p0.x + p0.w - MINW); w = p0.w + (p0.x - nx); x = nx; }
-    if (dir.includes('n')) { const ny = clamp(p0.y + dy, 0, p0.y + p0.h - MINH); hh = p0.h + (p0.y - ny); y = ny; }
+    // only the smallest size and the size of the stage hold it; an edge of the screen does not (8 Dec, as for moving)
+    if (dir.includes('e')) w = clamp(p0.w + dx, MINW, W);
+    if (dir.includes('s')) hh = clamp(p0.h + dy, MINH, Hh);
+    if (dir.includes('w')) { const nx = clamp(p0.x + dx, p0.x + p0.w - W, p0.x + p0.w - MINW); w = p0.w + (p0.x - nx); x = nx; }
+    if (dir.includes('n')) { const ny = clamp(p0.y + dy, p0.y + p0.h - Hh, p0.y + p0.h - MINH); hh = p0.h + (p0.y - ny); y = ny; }
     Object.assign(f, { x: x / W, y: y / Hh, w: w / W, h: hh / Hh });
     apply();
   };
@@ -1015,17 +1103,19 @@ function mainMenu(anchor) {
     { label: t('Zresetuj całą Jaskinię…'), desc: t('układy startowe; najpierw zrobię kopię'), icon: 'reset', act: () => askReset(anchor) },
     { sep: true },
     { label: t('Jak to działa'), icon: 'help', act: () => openHelp(anchor) },
-    { label: t('O danych: zrzut z {0}', dshort(new Date(SNAP * 1000))), icon: 'info', act: () => snapInfo(anchor) },
+    { label: t('O danych: z {0}', dshort(new Date(SNAP * 1000))), icon: 'info', act: () => snapInfo(anchor) },
   ]);
 }
 function snapInfo(anchor) {
-  const C = D.estate.coverage, age = snapAgeDays();
+  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
-    h('p', null, t('Zrzut repozytoriów z {0} ({1}). Pokrycie: {2} z {3} repo.', dshort(new Date(SNAP * 1000)), snapAgeText(), C.collected, C.expected)),
-    h('p', null, t('Kolory życia pokazują stan w chwili zrzutu, nie dziś: stary zrzut nie udaje, że projekty umarły. Czego nie ma w zrzucie, tego Jaskinia nie wie: commity zrobione później tu nie istnieją, a na Pulsie dni po zrzucie są zakreskowane.')),
-    age > 7 ? h('p', { class: 'warn', text: t('Zrzut ma ponad tydzień. Poproś Claude o odświeżenie (regen), żeby zobaczyć nowe commity.') }) : null);
+    h('p', null, m ? t('Commity, dni pracy, scalenia i PR: z GitHuba przez Miejsce, stan na {0} ({1}); {2} repo.', m.when, m.ago, Z.repo_z_miejsca)
+      : t('Miejsce nie odpowiedziało przy otwarciu strony, więc wszystko jest z pliku faktów.')),
+    f ? h('p', null, t('Godziny pracy, dni tygodnia, notatka stanu, README, dokumenty wejścia, drzewo plików i wiedza: z pliku faktów, który automat liczy z pełnych klonów co kilka godzin; plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
+    (m && m.days > 1) || (f && f.days > 1) ? h('p', { class: 'warn', text: t('Część danych ma ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
 function askReset(anchor) {
@@ -1203,7 +1293,7 @@ function newSpaceMenu(anchor) {
   openMenu(anchor, [
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
-    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), null, space.id, space.purpose) },
+    { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
     { sep: true }, { head: t('Gotowe układy') },
     ...Object.entries(PRESETS).map(([k, n]) => ({ label: t(n), icon: PRESET_ICON[k], act: () => addSpace(t(n), presetLayout(k), k) })),
     saved.length ? { sep: true } : null, saved.length ? { head: t('Z zapisanych') } : null,
@@ -1224,7 +1314,7 @@ function spaceMenu(id, anchor, at) {
   const sp = store.spaces.find(x => x.id === id);
   if (!sp) return;
   const i = store.spaces.indexOf(sp);
-  const mine = store.saved.filter(x => x.kind === 'space' && (x.from === sp.name || x.data.name === sp.name));
+  const mine = store.saved.filter(x => x.kind === 'space' && (x.space === sp.id || x.from === sp.name || x.data.name === sp.name));
   openMenu(anchor, [
     { head: t('Układ: {0}', spaceName(sp)) },
     { label: t('Zmień nazwę'), icon: 'pencil', act: () => renameSpace(id) },
@@ -1238,7 +1328,8 @@ function spaceMenu(id, anchor, at) {
       !mine.length && !(sp.preset && PRESETS[sp.preset]) ? { note: t('Nie ma do czego wracać: ten układ nie ma ustawienia startowego ani zapisów. Zapisz go (Ctrl+S), a będzie.') } : null,
       { sep: true }, { label: t('Wszystkie zapisane…'), icon: 'archive', act: () => openSettings('uklady') },
     ]) },
-    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), null, id, sp.purpose) },
+    // a copy keeps the way back to the start it came from (8 Dec; the owner, 18 Nov 21:34)
+    { label: t('Powiel'), icon: 'copy', act: () => addSpace(spaceName(sp) + ' ' + t('(kopia)'), remapLayout(sp.L, new Set(), store.views), sp.preset, id, sp.purpose) },
     id === store.cur ? { label: t('Zamknij puste okna'), desc: emptyWins().length ? tn(emptyWins().length, 'okno „Pusty”', 'okna „Pusty”', 'okien „Pusty”') : t('nie ma pustych'), icon: 'close', disabled: !emptyWins().length, act: () => closeEmpty() } : null,
     { label: t('Eksportuj ten układ…'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
@@ -1556,6 +1647,6 @@ function boot() {
   v6Hint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }

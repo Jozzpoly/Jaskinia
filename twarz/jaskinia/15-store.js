@@ -19,7 +19,7 @@ const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 /* ---------- starting layouts ---------- */
 const PRESETS = { przeglad: 'Przegląd', granie: 'Granie', statystyki: 'Statystyki', projekt: 'Projekt', sciana: 'Ściana' };
 const PRESET_ICON = { przeglad: 't_mapa', granie: 't_gra', statystyki: 't_statystyki', projekt: 't_karta', sciana: 't_sciana' };
-function allWinIds(st = store) { return new Set(st ? st.spaces.flatMap(sp => Object.keys(sp.L.wins)) : []); }
+function allWinIds(st = store) { return new Set(st ? st.spaces.flatMap(sp => [...Object.keys(sp.L.wins), ...(sp.L.closed || []).map(c => c.id)]) : []); }
 function newWinId(taken) {
   const used = allWinIds();
   let id;
@@ -56,6 +56,7 @@ function remapLayout(src, taken = new Set(), views = null) {
   nl.tree = mapLeaves(nl.tree, l => leaf(map[l.id] || l.id));
   nl.floats = nl.floats.map(f => ({ ...f, id: map[f.id], anchor: f.anchor ? { ...f.anchor, leaves: (f.anchor.leaves || []).map(x => map[x] || x) } : null }));
   nl.max = nl.max ? map[nl.max] || null : null; nl.focus = nl.focus ? map[nl.focus] || null : null;
+  nl.closed = []; // a copy starts without the source's closed windows
   if (views && store) for (const [o, n] of Object.entries(map)) if (views[o]) store.views[n] = clone(views[o]);
   return nl;
 }
@@ -71,7 +72,7 @@ function noteSet(id, text) {
 }
 function noteNew(text = '') { const id = uid('n'); store.notes[id] = { text, upd: Date.now() }; return id; }
 function notesIn(L0, out = new Set()) {
-  for (const w of Object.values(L0.wins || {})) {
+  for (const w of [...Object.values(L0.wins || {}), ...(L0.closed || []).map(c => c && c.win).filter(Boolean)]) {
     if (w.type === 'notatki' && w.st && w.st.note) out.add(w.st.note);
     if (w.type === 'sciana' && w.st && Array.isArray(w.st.notes)) for (const n of w.st.notes) if (n && n.id) out.add(n.id);
   }
@@ -381,7 +382,9 @@ function maybeAutoBackup() { const b = readBackups()[0]; if (!b || Date.now() - 
 function referencedNotes(spaces) { const used = new Set(); for (const sp of spaces) notesIn(sp.L, used); return Object.fromEntries([...used].filter(id => store.notes[id]).map(id => [id, store.notes[id].text])); }
 function viewsOf(L0) { return Object.fromEntries(Object.keys(L0.wins).filter(id => store.views[id]).map(id => [id, clone(store.views[id])])); }
 function saveSpaceState(sp, name) {
-  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name,
+  // `space`: the layout it was saved from, so a renamed layout still finds its own saves (8 Dec; the owner, 18 Nov 21:34:
+  // he copies a default, names it his own, saves what he likes and comes back to it)
+  const it = { id: uid('z'), kind: 'space', name: name || sp.name, at: Date.now(), from: sp.name, space: sp.id,
     data: { name: sp.name, preset: sp.preset, purpose: sp.purpose || '', L: clone(sp.L), notes: referencedNotes([sp]), views: viewsOf(sp.L) } };
   store.saved.unshift(it);
   persist();
