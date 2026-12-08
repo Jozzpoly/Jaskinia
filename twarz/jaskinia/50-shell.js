@@ -1641,6 +1641,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
+  askDoor(); // is this browser his, through the owner's door? then a note also goes to the Miejsce (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
@@ -1689,6 +1690,6 @@ function boot() {
   v6Hint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
-  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
+  window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
     live: () => [...LIVE.values()].map(e => ({ id: e.id, url: e.url, gosc: e.gosc, hello: e.hello, state: e.state, sigs: [...e.sigs.keys()], n: Object.fromEntries([...e.sigs].map(([k, v]) => [k, v.v.length])), evs: e.evs.map(x => x.text), marks: e.marks.length, last: e.last, vis: e.vis })) };
 }

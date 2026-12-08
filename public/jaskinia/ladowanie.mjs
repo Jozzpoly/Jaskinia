@@ -2,7 +2,7 @@
 // pobiera je żywe, składa w kształt starej (dane-starej.mjs), wkłada do #lib-data i dopiero wtedy uruchamia kod okien
 // starej (jaskinia.js), który czyta je dokładnie tak jak dawniej. Kosztuje to Miejsce ok. 60 wierszy bazy na wejście
 // (spis samych repo/1, `x-koszt` sprawdzony 8 XII), a nie 2,3 tys. jak cały spis.
-import { ADRES_PLIKU, SPIS_REPO, zlozDane } from './dane-starej.mjs';
+import { ADRES_PLIKU, SPIS_REPO, zlozDane, idyRepo } from './dane-starej.mjs';
 
 // Plik faktów, spis i kod okien zaczynają się ściągać już z <head> (preload, tools/twarz-zbuduj.mjs), równolegle, zamiast
 // jeden po drugim; ten moduł bierze je stąd pod tymi samymi adresami.
@@ -65,6 +65,12 @@ async function start() {
   const dane = zlozDane(faktow, repo);
   if (zPamieci) dane.estate.zrodla.plik_z_pamieci = String(plik.reason && plik.reason.message || 'brak odpowiedzi');
   if (spis.status !== 'fulfilled') dane.estate.zrodla.blad_miejsca = String(spis.reason && spis.reason.message || spis.reason);
+  // słowa właściciela przypina się do rzeczy repo/1 w Miejscu; identyfikatory tylko z odpowiedzi, nie z pamięci przeglądarki
+  else {
+    dane.estate.zrodla.repo_id = idyRepo(spis.value && spis.value.rzeczy);
+    // numer aktu, który twarz zna: słowo właściciela niesie go w stanie oka (worker/oko.mjs)
+    if (Number.isInteger(spis.value && spis.value.akt)) dane.estate.zrodla.akt = spis.value.akt;
+  }
   document.getElementById('lib-data').textContent = JSON.stringify(dane);
   const warstwa = document.getElementById('layer');
   if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę

@@ -19,7 +19,7 @@ test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.
   assert.ok(glowa.includes('<link rel="modulepreload" href="./dane-starej.mjs">'), 'moduł danych');
   assert.ok(glowa.includes(`<link rel="preload" as="script" href="./jaskinia.js?v=${encodeURIComponent(build)}">`), 'kod okien z tym samym ?v=');
   // ladowanie.mjs prosi o te same adresy: plik i spis z dane-starej.mjs, skrypt z data-build
-  assert.match(lad, /import \{ ADRES_PLIKU, SPIS_REPO, zlozDane \} from '\.\/dane-starej\.mjs'/);
+  assert.match(lad, /import \{ ADRES_PLIKU, SPIS_REPO, zlozDane(, [A-Za-z]+)* \} from '\.\/dane-starej\.mjs'/);
   assert.match(lad, /pobierz\(ADRES_PLIKU, \d+\), pobierz\(SPIS_REPO, \d+\)/);
   assert.ok(lad.includes("s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');"), 'skrypt z data-build');
   assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');

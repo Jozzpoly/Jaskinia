@@ -66,6 +66,10 @@ async function pokaz() {
 }
 powiedz({ type: 'hello', name: ${JSON.stringify(name)}, version: '2' });
 </script>`;
+// the owner's door answers its status to everyone; only to him does it say how many devices open it (worker/drzwi-http.mjs)
+let door = false;
+await ctx.route(u => u.pathname === '/api/drzwi/stan', route => route.fulfill({ status: 200, contentType: 'application/json',
+  body: JSON.stringify({ ok: true, sekret_sesji_ustawiony: true, wejscie_dotknieciem: true, ...(door ? { poswiadczen: 1 } : {}) }) }));
 await ctx.route(u => /^\/(api\/srodowisko\/|gosc\/)/.test(u.pathname), async (route, req) => {
   const u = new URL(req.url());
   if (req.method() !== 'GET') return route.fulfill({ status: 405, body: 'tylko GET' });
@@ -285,6 +289,45 @@ const odanych = (await page.locator('.jk-helpbox').last().innerText().catch(() =
 ok(/Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu/.test(odanych) && !/Miejsce nowej Jaskini \(stan/.test(odanych), '"O danych": the Miejsce did not answer, so its part is what this browser remembers', odanych.slice(0, 160));
 ok(/Pliku faktów nie dało się teraz pobrać/.test(odanych), '"O danych": the facts file is the one this browser remembers');
 fs.rmSync(path.join(root, 'dist/_jk9_pamiec.html'), { force: true });
+
+/* ================= his session at the owner's door: "To mnie uwiera" also goes to the Miejsce as a słowo ================= */
+// The Miejsce knows him by the door's cookie; /api/drzwi/stan tells only him how many devices open the door (8 Dec).
+{
+  const names = (JSON.parse((body.match(/<script id="lib-data" type="application\/json">([\s\S]*?)<\/script>/) || [])[1] || '{}').repos || []).map(r => r.name);
+  const ids = Object.fromEntries(names.map((n, i) => [n, String(i).padStart(2, '0') + 'r'.repeat(24)]));
+  const zDoor = '"zrodla":{"plik":null,"miejsce":null,"repo_z_miejsca":0,"repo_z_nowszymi_commitami":0,"repo_id":' + JSON.stringify(ids) + '},';
+  fs.writeFileSync(path.join(root, 'dist/_jk9_drzwi.html'), skel.replace(body, () => body.replace('"zrodla":{"plik":null,"miejsce":null,"repo_z_miejsca":0,"repo_z_nowszymi_commitami":0},', zDoor)));
+  const posted = [];
+  await ctx.route(u => u.pathname === '/api/srodowisko/ruch', (route, req) => {
+    if (req.method() !== 'POST') return route.fulfill({ status: 405, body: '' });
+    posted.push(JSON.parse(req.postData() || '{}'));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, akt: 7, rzecz: { id: 'z'.repeat(26) } }) });
+  });
+  const remark = async (text) => {
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 300); await wait(150);
+    await page.keyboard.press('Control+.'); await wait(300);
+    await page.locator('.jk-uwaga textarea').fill(text); await page.keyboard.press('Control+Enter'); await wait(700);
+    return (await page.locator('.jk-toast').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
+  };
+  // not his browser: the note stays here, nothing goes out
+  await page.goto(SRV.base + '/_jk9_drzwi.html'); await wait(1200);
+  ok(await J(() => __JASK.miejsceJa) === false, 'without his session the page knows it is not his', String(await J(() => __JASK.miejsceJa)));
+  const t0 = await remark('próba bez drzwi');
+  ok(posted.length === 0 && /Uwaga zapisana \(/.test(t0), 'and a note stays in this browser, nothing is sent', JSON.stringify({ posted: posted.length, t0 }));
+  // his browser: the same note is also a słowo in the Miejsce, pinned to the selected project's repo/1
+  door = true;
+  await page.goto(SRV.base + '/_jk9_drzwi.html'); await wait(1200);
+  ok(await J(() => __JASK.miejsceJa) === true, 'with his session the page knows it is his');
+  const sel = await J(() => __JASK.store.sel);
+  const t1 = await remark('próba przez drzwi');
+  const p = posted[0] || {};
+  ok(posted.length === 1 && p.co === 'poloz' && p.rodzaj === 'slowo/1' && p.cechy?.tresc === 'próba przez drzwi' && p.cechy?.dotyczy?.[0] === ids[sel] && p.cechy?.oko?.twarz === 'jaskinia' && typeof p.op === 'string'
+    // as the Miejsce checks it (worker/oko.mjs): short face name, a version, the act as a number, `widok` only as a thing id, at most 2000 characters
+    && Number.isInteger(p.cechy?.oko?.akt) && !('widok' in (p.cechy?.oko || {})) && !!p.cechy?.oko?.wersja && JSON.stringify(p.cechy?.oko || {}).length <= 2000 && p.cechy?.oko?.stan?.uklad,
+    'a note in his browser is also a słowo in the Miejsce, on the selected project', JSON.stringify({ sel, p }).slice(0, 300));
+  ok(/wysłana do agentów/.test(t1) && await J(() => __JASK.uwagi.some(u => u.text === 'próba przez drzwi')), 'he is told it went to the agents, and the note stays in this browser too', t1);
+  fs.rmSync(path.join(root, 'dist/_jk9_drzwi.html'), { force: true });
+}
 
 ok(errs.length === 0, 'no errors on the page', errs.slice(0, 3).join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);

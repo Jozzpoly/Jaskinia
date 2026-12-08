@@ -1,7 +1,7 @@
 // Sprawdzian danych twarzy starej na fundamencie nowej (twarz/dane-starej.mjs). Opus czatu, 8 XII 2026.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { polaczDni, zlozDane } from '../twarz/dane-starej.mjs';
+import { polaczDni, zlozDane, idyRepo } from '../twarz/dane-starej.mjs';
 
 const plik = () => ({
   estate: { generated: '2026-12-08T04:30+00:00', totals: { repos: 2, commits: 15, branches: 7, ci_runs: 40 }, estate_days: { '2026-12-01': 15 } },
@@ -90,3 +90,15 @@ test('plik nie jest zmieniany w miejscu', () => {
   zlozDane(p, [{ nazwa: 'A', commity: 99 }]);
   assert.equal(p.repos[0].commits, 10);
 });
+
+test('idyRepo: identyfikatory rzeczy repo/1 po nazwie, do przypinania słów właściciela', () => {
+  const rzeczy = [
+    { id: 'a'.repeat(26), rodzaj: 'repo/1', cechy: { nazwa: 'JV-Box3D-Web-experiment' } },
+    { id: 'b'.repeat(26), rodzaj: 'galaz/1', cechy: { nazwa: 'main' } },
+    { id: 'c'.repeat(26), rodzaj: 'repo/1', cechy: {} },
+    null,
+  ];
+  assert.deepEqual(idyRepo(rzeczy), { 'JV-Box3D-Web-experiment': 'a'.repeat(26) });
+  assert.deepEqual(idyRepo(undefined), {});
+});
+

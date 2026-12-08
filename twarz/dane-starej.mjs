@@ -93,6 +93,15 @@ export function przeliczCalosc(lib) {
 }
 
 // Cały kształt starej z pliku i z Miejsca. `repoMiejsca` to lista cech rzeczy repo/1 (spis?rodzaj=repo/1).
+// Identyfikatory rzeczy repo/1 w Miejscu po nazwie repo: twarz przypina do nich słowa właściciela („To mnie uwiera”, 8 XII).
+export function idyRepo(rzeczy) {
+  const o = {};
+  for (const r of Array.isArray(rzeczy) ? rzeczy : []) {
+    if (r && r.rodzaj === 'repo/1' && typeof r.id === 'string' && r.cechy && typeof r.cechy.nazwa === 'string') o[r.cechy.nazwa] = r.id;
+  }
+  return o;
+}
+
 export function zlozDane(plik, repoMiejsca = []) {
   const lib = kopia(plik);
   const m = new Map((repoMiejsca || []).filter((c) => c && typeof c.nazwa === 'string').map((c) => [c.nazwa, c]));
