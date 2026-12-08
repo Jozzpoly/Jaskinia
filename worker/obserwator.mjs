@@ -27,6 +27,8 @@ import { skrot } from './miejsce.mjs';
 import { poprawnyAdres as adresOk } from './srodowisko.mjs';
 // Trzecie źródło (7 XII 2026): GraphQL GitHuba z tokenem, świeże PR-y, CI, języki, głowa i szczegóły gałęzi (graf.mjs).
 import { podsumowanie, szczegolyGalezi } from './graf.mjs';
+import { zapamietajPlik } from './jaskinia-dane.mjs';
+import { koloWDomu } from './commity.mjs';
 
 export const OBSERWATOR = 'obserwator';
 export const MIARA = 'obserwator-faktow';
@@ -49,6 +51,8 @@ const SWIEZY_GRAF_MS = 6 * 60 * 60 * 1000;
 // REST i do 3 stron GraphQL.
 const NAJWIECEJ_PODZADAN = 50;
 const ZAPAS_NA_REPO = 7;
+// commity liczone przez dom biorą resztę limitu; tyle zostaje w zapasie
+const ZAPAS_NA_COMMITY = 2;
 // Sama zmiana `za` (ile commitów domyślnej gałąź nie ma) robi wersję gałęzi najwyżej raz na dobę: `za` rusza się przy każdym
 // ruchu domyślnej dla wszystkich gałęzi repozytorium naraz (uwaga Fable pod #145, 7 XII 2026).
 const ZA_NAJCZESCIEJ_MS = 24 * 60 * 60 * 1000;
@@ -216,7 +220,7 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
   void teraz;
   const wynik = { stan: 'brak', zebrane: null, pelny: false, repos: [], rodziny: [], wiedza: null, luki: [] };
   let pominiete = 0; // wpisy repozytoriów pominięte z luką: plik z takimi nie jest pełny
-  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; wynik.wiedza = null; return wynik; };
+  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; wynik.wiedza = null; wynik.surowy = null; return wynik; };
   try {
     if (!adresOk(adres)) return brak('adres pliku faktów nie jest poprawnym adresem http ani https');
     let odp;
@@ -368,6 +372,8 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
       && Array.isArray(cov.missing) && cov.missing.length === 0 && Array.isArray(cov.unlisted) && cov.unlisted.length === 0
       && cov.public === wynik.repos.length && pominiete === 0;
     wynik.stan = 'ok';
+    // cały plik, tak jak przyszedł: dom trzyma go dla twarzy Jaskini (jaskinia-dane.mjs); nie wychodzi w żadnej odpowiedzi obejścia
+    wynik.surowy = napis;
     return wynik;
   } catch (e) {
     return brak('plik faktów: nieoczekiwany błąd: ' + krotko(e));
@@ -505,6 +511,9 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       for (const l of plik.luki) wynik.luki.push(l);
     }
     const plikOk = !!plik && plik.stan === 'ok';
+    // Dom trzyma ostatni pełny plik dla twarzy Jaskini (styk twarzy i fundamentu, 8 XII): zapis tylko przy nowszym pliku,
+    // przed drogą spokojnego koła, żeby pierwsze obejście po wdrożeniu zapisało plik także wtedy, gdy nic się w nim nie zmieniło.
+    if (plikOk) { try { zapamietajPlik(s.r, { napis: plik.surowy, zebrane: plik.zebrane }); } catch (e) { wynik.luki.push({ gdzie: 'plik', blad: 'dom nie zapisał pliku dla twarzy Jaskini: ' + krotko(e) }); } }
 
     if (zb.stan === 'brak' && !plikOk) {
       // Gorszy wynik nie nadpisuje lepszego: miara zostaje przy ostatnim dobrym, dopisujemy tylko, że próba się nie udała.
@@ -779,6 +788,19 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         if (d.stop) grafStoi = true;
         if (d.galezie.size) szczegoly.set(pelna, d);
         if (d.pelna && !d.luka) grafGCzasy[pelna] = teraz;
+      }
+    }
+
+    // --- 3c. commity liczone przez sam dom (commity.mjs; pępowina, część 2): gałęzie i tagi, każdy commit raz, jak stara.
+    // Bierze to, co zostało z limitu podżądań tego wywołania; czego nie zdąży (pierwsze przeliczenie: ok. 180 zapytań),
+    // kończy w następnych kołach. Liczby leżą w domu (meta) i idą do twarzy przez jaskinia-dane.mjs.
+    if (token && !grafStoi) {
+      const zostalo = NAJWIECEJ_PODZADAN - ZAPAS_NA_COMMITY - wynik.zadan;
+      if (zostalo >= 2) {
+        const c = await koloWDomu({ fetchFn: liczacy, token, owner, nazwy: klucze.map((k) => chciane.get(k).nazwa), czytaj: (k) => s.r.meta(k), zapisz: (k, v) => s.r.ustawMeta(k, v), teraz, zapytan: zostalo });
+        // luki liczenia commitów idą osobno: to nowe, osobne źródło, a jego przerwa nie czyni częściowymi faktów, które
+        // przyszły w tym obejściu (liczby zostają takie, jakie dom policzył ostatnio, a twarz bierze wtedy plik)
+        wynik.commity = { zapytan: c.zapytan, nowe: c.nowe, gotowe: c.gotowe, w_toku: c.w_toku || 0, luki: c.luki.filter((l) => !/zabrakło zapytań/.test(String(l.blad || ''))).slice(0, 5) };
       }
     }
 

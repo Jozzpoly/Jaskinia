@@ -381,6 +381,7 @@ export class Rdzen {
     'tytul rzeczy: rzeczy rodzaju ksztalt/1 maja ceche dla (opisywany rodzaj) i tytul (nazwa cechy, ktora jest nazwa rzeczy tego rodzaju).',
     'nic nie jest usuwane: zastapienie to przesuniecie glowy na nowy zapis, a stary zostaje w magazynie. Odlozenie rzeczy to tez nowa wersja, nie usuniecie.',
     'meta: klucze "ziarno:<nazwa>" wskazuja rzeczy, ktore srodowisko zasialo samo; "obszar_glowny" i "obszar_nowe" wskazuja dwa obszary, ktorych potrzebuje do liczenia praw. Wwoz odtwarza mete razem z reszta.',
+    'meta z przedrostkiem "pochodne:" nie wychodzi w wywozie: to rzeczy odtwarzalne (lustro pliku faktow starej Jaskini i stan liczenia commitow), ktore obserwator przynosi od nowa w pierwszym obejsciu po wwozie.',
   ];
 
   eksport() {
@@ -388,7 +389,9 @@ export class Rdzen {
       jak_odbudowac: Rdzen.JAK_ODBUDOWAC,
       zapisy: this.q(`SELECT * FROM zapisy ORDER BY id`), akty: this.q(`SELECT * FROM akty ORDER BY nr`),
       glowy: this.q(`SELECT * FROM glowy ORDER BY nazwa`), odczyty: this.q(`SELECT * FROM odczyty ORDER BY kto`),
-      meta: this.q(`SELECT * FROM meta WHERE klucz != 'schemat' ORDER BY klucz`) };
+      // meta pochodna (przedrostek „pochodne:”: lustro pliku starej, stan liczenia commitów) nie idzie do wywozu: da się ją
+      // odtworzyć, a jej wpisy są większe, niż przyjmuje wwóz (atak 8 XII, W1)
+      meta: this.q(`SELECT * FROM meta WHERE klucz != 'schemat' AND klucz NOT LIKE 'pochodne:%' ORDER BY klucz`) };
   }
 
   // Import całości z eksportu: przeprowadzka na inny adres, odtworzenie z kopii na dysku, praca bez nas.
