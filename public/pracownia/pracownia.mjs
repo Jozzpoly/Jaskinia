@@ -1252,6 +1252,69 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); toMnieUwiera(); }
 });
 addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) zamknijMenu(); }, true);
+
+// --- karta ze Ściany na inne okno (R16: „przeciąganie między oknami”, z okna do okna) ----------------------------------------
+// Ręka niesie jedną kartę poza Ścianę: nad oknem Gry gra ją tam (gdy projekt ma grę), nad Kartą albo pustym oknem przypina
+// ją tam. Puszczenie robi swoje, a karta wraca na swoje miejsce na Ścianie (ten sam akt się nie zapisuje). Przy wskaźniku
+// idzie mała etykieta, bo poza Ścianą samej karty nie widać.
+function oknoPodWskaznikiem(e) {
+  for (const x of document.elementsFromPoint(e.clientX, e.clientY)) {
+    const sek = x.closest?.('section.okno');
+    if (sek && !sek.classList.contains('zwiniete') && !sek.classList.contains('za-pelnym')) return sek;
+  }
+  return null;
+}
+function niesionyProjekt() {
+  if (!scianaEl || !reka.gest) return null;
+  const s = reka.stan();
+  if (s.tryb !== 'ruch') return null;
+  const n = s.rzeczy.filter((r) => r.niesiona);
+  return n.length === 1 ? projekt(n[0].id) : null;
+}
+function celUpuszczenia(e) {
+  const p = niesionyProjekt();
+  if (!p) return null;
+  const sek = oknoPodWskaznikiem(e);
+  if (!sek || sek.contains(scianaEl)) return { p, sek: null };
+  const o = U.znajdzOkno(uklad(), sek.dataset.id);
+  if (o && o.rodzaj === 'swiat' && p.gra) return { p, sek, o, co: 'graj' };
+  if (o && (o.rodzaj === 'karta' || o.rodzaj === 'pusty')) return { p, sek, o, co: 'karta' };
+  return { p, sek: null };
+}
+let podswietlone = null;
+function pokazUpuszczenie(c, e) {
+  const sek = c?.sek || null;
+  if (podswietlone !== sek) { podswietlone?.classList.remove('cel-upuszczenia'); podswietlone = sek; sek?.classList.add('cel-upuszczenia'); }
+  const duch = $('duch');
+  const pozaSciana = c && scianaEl && !scianaEl.contains(document.elementFromPoint(e.clientX, e.clientY));
+  if (!pozaSciana) { duch.hidden = true; return; }
+  duch.textContent = c.co === 'graj' ? `▶ ${c.p.tytul}: zagraj tutaj` : c.co === 'karta' ? `${c.p.tytul}: Karta tutaj` : c.p.tytul;
+  duch.classList.toggle('trafia', !!c.co);
+  duch.style.left = e.clientX + 14 + 'px'; duch.style.top = e.clientY + 12 + 'px';
+  duch.hidden = false;
+}
+addEventListener('pointermove', (e) => { if (reka.gest) pokazUpuszczenie(celUpuszczenia(e), e); else if (podswietlone || !$('duch').hidden) pokazUpuszczenie(null, e); }, true);
+addEventListener('pointerup', (e) => {
+  if (!reka.gest || !scianaEl || reka.stan().tryb !== 'ruch') { pokazUpuszczenie(null, e); return; }
+  const c = celUpuszczenia(e);
+  pokazUpuszczenie(null, e);
+  const pod = document.elementFromPoint(e.clientX, e.clientY);
+  if (pod && scianaEl.contains(pod)) return; // zwykłe puszczenie na Ścianie: robi je ręka
+  // poza Ścianą: niesione wraca na swoje miejsce (inaczej wylądowałoby poza widokiem); łącznik ręki dostaje zaraz
+  // puszczenie bez gestu
+  reka.anulowanie();
+  rysujSciane();
+  if (!c || !c.co) { komunikat('Poza Ścianą nie ma gdzie tego położyć, więc wróciło na swoje miejsce. Kartę z grą przyjmuje okno Gry, każdą kartę Karta i puste okno.'); return; }
+  if (c.co === 'graj') {
+    stan.ostatnieOknoGry = c.o.id;
+    zmienUklad(U.zmienOkno(uklad(), c.o.id, { adres: c.p.gra, projekt: c.p.id }));
+    komunikat(`${c.p.tytul}: gra w tym oknie; karta wróciła na Ścianę.`);
+  } else {
+    zmienUklad(U.zmienOkno(uklad(), c.o.id, { rodzaj: 'karta', przypiete: c.p.id }));
+    komunikat(`${c.p.tytul}: Karta przypięta w tym oknie; karta wróciła na Ścianę.`);
+  }
+}, true);
+addEventListener('pointercancel', (e) => pokazUpuszczenie(null, e), true);
 addEventListener('resize', () => rysuj());
 TELEFON.addEventListener('change', () => rysuj());
 addEventListener('contextmenu', (e) => {

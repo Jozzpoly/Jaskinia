@@ -286,3 +286,9 @@ body.telefon .komunikat { bottom: calc(56px + env(safe-area-inset-bottom, 0px));
 .zagraj.martwa, .glowny.martwa { border-color: var(--ostrz) !important; color: var(--ostrz) !important; background: transparent; }
 .ko-ostrzezenie { margin: 0; color: var(--ostrz); font-size: 12px; }
 .stan-danych .martwe { color: var(--ostrz); }
+
+/* R16: karta ze Ściany na inne okno. */
+.okno.cel-upuszczenia { outline: 2px solid var(--akcent); outline-offset: -2px; }
+.okno.cel-upuszczenia::after { content: ''; position: absolute; inset: 0; background: var(--akcent-tlo); pointer-events: none; z-index: 50; }
+.duch { position: fixed; z-index: 96; pointer-events: none; max-width: 320px; padding: 5px 9px; border: 1px solid var(--linia-jasna); border-radius: 5px; background: var(--plyta-2); color: var(--opis); font: 600 12px/1.2 var(--kroj); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+.duch.trafia { border-color: var(--akcent); color: var(--tekst); }
