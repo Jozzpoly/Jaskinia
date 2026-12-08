@@ -206,7 +206,9 @@ export class Miejsce {
       if (!this.budzet.automatMaDosc()) {
         const w = await this._obejdz();
         rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
-        liczy = !!(w && w.commity && w.commity.w_toku > 0);
+        // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
+        // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
+        liczy = !!(w && w.commity && w.commity.w_toku > 0 && w.commity.nowe > 0);
       } else rzadko = true;
     } catch (e) {
       console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
