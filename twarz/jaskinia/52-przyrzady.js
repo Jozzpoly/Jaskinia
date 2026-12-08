@@ -274,7 +274,8 @@ function liveHeadCtx(c) {
    event). Its code comes from /gosc/<kod> with a sandbox policy (no network, nothing of its own to store), and the frame
    adds the same sandbox the other faces use. Questions with an id go to the shared window host (/gospodarz-okna.mjs,
    contract okno/2): through this page a guest may read the Miejsce (spis, rzecz, ksztalty, ja, ustawienia) and never
-   write, because this face holds no key. A new version an agent places reaches an open window by itself.
+   write, because this face holds no key. A new version an agent places is what a window runs from its next drawing
+   on; a window already running says so in the strip under it and loads it on one click, never under the hand.
    Every read a guest asks for costs rows of the database's daily pool, which the whole account shares (rule 13 of the
    repository's AGENTS.md): a full spis is about 2,450 rows today. So reads for guests have a budget per page load, paid
    one read at a time, the host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list
@@ -305,10 +306,10 @@ function guestOf(r) {
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
     umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
-/* the list of guests from the Miejsce; null where there is no Miejsce to ask (a page saved as a file) or it did not answer */
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
 function hasMiejsce() { return /^https?:$/.test(location.protocol) && !!(D.estate && D.estate.zrodla); }
+/* the list of guests from the Miejsce; null where there is no Miejsce to ask (a page saved as a file) or it did not answer */
 function readGuests(force) {
   if (!hasMiejsce()) { guests.tried = true; return Promise.resolve(null); }
   if (guests.wait) return guests.wait;
@@ -327,7 +328,6 @@ function readGuests(force) {
 }
 /* undefined: the list is not here yet; null: the Miejsce has no such guest any more; else the guest as it is now */
 function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) || null : undefined; }
-/* once the list arrives, a window holding a guest that changed or left is drawn again (renderLive settles it) */
 /* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
