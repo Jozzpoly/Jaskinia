@@ -267,7 +267,10 @@ function liveHeadCtx(c) {
    Every read a guest asks for costs rows of the database's daily pool, which the whole account shares (rule 13 of the
    repository's AGENTS.md): a full spis is about 2,600 rows today. So reads for guests have a budget per page load, the
    host's bucket of 20 questions per 2 seconds per window stands in front of it, and the list itself (15 rows) is read
-   at most every five minutes. */
+   at most every five minutes.
+   Every guest runs in the same sandbox, also one with an address of its own (cecha adres): the other faces give the
+   owner's own address guests full rights, but knowing the owner costs a read of /api/srodowisko/opis (380 rows today),
+   and such an address can still run without a sandbox through "Inny adres", like any page in a Przyrząd. */
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
@@ -355,6 +358,17 @@ function guestSection(c, tiles) {
   if (guests.list) show(guests.list);
   readGuests().then(show);
   return sec;
+}
+/* the guests as plain text, for the "Dla agentów" window (59-adresy.js) */
+function guestsForAgents() {
+  const box = h('div', { class: 'agent-guests' });
+  const draw = list => fill(box, !hasMiejsce() ? h('p', { class: 'muted', text: t('Ta kopia Jaskini nie ma za sobą Miejsca, więc nie ma w niej narzędzi od agentów.') })
+    : !list ? h('p', { class: 'muted', text: t('Miejsce nie podało listy narzędzi.') })
+    : !list.length ? h('p', { text: t('W Miejscu nie ma jeszcze narzędzi.') })
+    : h('ul', null, list.map(g => h('li', { text: `${g.tytul} (${g.id}${g.umowa ? ', ' + g.umowa : ''}): ${g.opis || '—'}${g.kto ? ' · ' + t('położył w Miejscu: {0}{1}', g.kto, g.kiedy ? ', ' + isoLocal(g.kiedy).slice(0, 10) : '') : ''}` }))));
+  if (guests.list) draw(guests.list); else fill(box, h('p', { class: 'muted', text: t('Czytam listę narzędzi z Miejsca…') }));
+  readGuests().then(draw);
+  return box;
 }
 /* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
 function guestMenuItems(c) {

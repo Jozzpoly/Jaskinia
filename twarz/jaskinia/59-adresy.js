@@ -115,7 +115,11 @@ function renderAgents(box, c) {
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
         h('li', { text: t('#uklad~id: układ (karta u góry)') }),
-        h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))));
+        h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),
+    // the route of a tool into this Jaskinia, seen from the agent's side (13 Nov: "the route does not exist")
+    sec(t('Narzędzia od agentów'),
+      h('p', { text: t('Narzędzie, które agent położy w Miejscu jako rzecz rodzaju gosc/1, pojawia się tu samo: w każdym pustym oknie („Co ma tu być?”) i w wyborze Przyrządu, a Jozz uruchamia je jednym klikiem. Jak je położyć: /co-tu-jest, punkt 5d; jak rozmawia z oknem: /umowa-okna. Ta Jaskinia daje mu czytanie Miejsca (spis, rzecz, kształty, ja, ustawienia) i swój wygląd, nie pisze w jego imieniu, a czytanie wszystkich narzędzi ma budżet {0} wierszy bazy na otwarcie strony.', GOSC_BUDZET.toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL')) }),
+      guestsForAgents()));
   const mats = sec(t('Materiały'), h('p', { class: 'muted', text: t('Czytam bibliotekę…') }));
   wrap.append(mats);
   box.append(wrap);

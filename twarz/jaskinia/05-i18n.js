@@ -1031,4 +1031,9 @@ const EN = {
   'narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)': 'tools in windows have already read {0} database rows from the Place since this page opened; they stop here so as not to use up the shared daily database pool (reload the page if you mean it)',
   'Miejsce odpowiedziało: {0}': 'the Place answered: {0}',
   'Sprawdzam w Miejscu wersję narzędzia…': 'Checking the tool\'s version in the Place…',
+  'Narzędzie, które agent położy w Miejscu jako rzecz rodzaju gosc/1, pojawia się tu samo: w każdym pustym oknie („Co ma tu być?”) i w wyborze Przyrządu, a Jozz uruchamia je jednym klikiem. Jak je położyć: /co-tu-jest, punkt 5d; jak rozmawia z oknem: /umowa-okna. Ta Jaskinia daje mu czytanie Miejsca (spis, rzecz, kształty, ja, ustawienia) i swój wygląd, nie pisze w jego imieniu, a czytanie wszystkich narzędzi ma budżet {0} wierszy bazy na otwarcie strony.': 'A tool an agent puts in the Place as a thing of kind gosc/1 shows up here by itself: in every empty window (“What goes here?”) and in the Instrument picker, and Jozz runs it with one click. How to put one there: /co-tu-jest, point 5d; how it talks to its window: /umowa-okna. This Jaskinia lets it read the Place (spis, rzecz, kształty, ja, ustawienia) and gives it its look; it never writes on the tool\'s behalf, and all tools together may read {0} database rows per page load.',
+  'Ta kopia Jaskini nie ma za sobą Miejsca, więc nie ma w niej narzędzi od agentów.': 'This copy of Jaskinia has no Place behind it, so it holds no tools from agents.',
+  'Miejsce nie podało listy narzędzi.': 'The Place did not give the list of tools.',
+  'W Miejscu nie ma jeszcze narzędzi.': 'There are no tools in the Place yet.',
+  'Czytam listę narzędzi z Miejsca…': 'Reading the list of tools from the Place…',
 };

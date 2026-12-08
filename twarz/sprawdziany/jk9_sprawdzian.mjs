@@ -166,6 +166,13 @@ await wait(700);
 ok(await J(id => { const f = document.querySelector(`.win[data-id="${id}"] .jk-live iframe`); return !!f && f.getAttribute('sandbox') === 'allow-scripts allow-pointer-lock' && __JASK.L.wins[id].st.gosc?.id; }, small) === GA, 'a guest run again from "Ostatnio" keeps its sandbox and its host');
 await J(() => __JASK.persistNow());
 
+/* ================= agents see the route in "Dla agentów" ================= */
+const ag = await J(() => __JASK.openWinOfType('agenci', { free: true, w: 0.5, h: 0.8 }));
+await wait(1200);
+const agText = await J(id => document.querySelector(`.win[data-id="${id}"] .wbody`)?.innerText || '', ag);
+ok(/Narzędzia od agentów/.test(agText) && agText.includes('Lista próbna (' + GA) && agText.includes('Pisarz (' + GB) && /\/co-tu-jest, punkt 5d/.test(agText), '"Dla agentów" tells agents the route and lists the tools in the Miejsce', agText.split('Narzędzia od agentów')[1]?.replace(/\s+/g, ' ').slice(0, 160));
+await J(id => __JASK.closeW(id), ag); await wait(200);
+
 /* ================= a new version reaches the window; a guest taken down says so ================= */
 list = list.map(g => g.id === GA ? { ...g, wersja: 2, cechy: { ...g.cechy, kod: KA2 }, zmieniono: '2026-12-08T09:00:00Z' } : g);
 await page.reload(); await wait(1600);
