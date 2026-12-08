@@ -272,13 +272,15 @@ function chooser(c) {
   const small = c.size.w < 440 || c.size.h < 300;
   const tile = T => h('button', { class: 'ch-tile', type: 'button', 'data-type': T.key, onclick: () => c.setType(T.key) }, icon(T.glyph, 22), h('b', { text: t(T.name) }), h('span', { text: t(T.desc) }));
   if (small) {
-    const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, typeItems(null, k => c.setType(k)), null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
+    readGuests(); // tools agents put in the Miejsce close the menu below (52-przyrzady.js)
+    const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, [...typeItems(null, k => c.setType(k)), ...guestMenuItems(c)], null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
     return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), pick,
       recent.length ? h('div', { class: 'ch-recent' }, recent.map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))) : null);
   }
   return h('div', { class: 'chooser' },
     h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),
     recent.length ? h('section', { class: 'ch-g' }, h('h4', { text: t('Ostatnio wybierane') }), h('div', { class: 'ch-grid' }, recent.map(k => tile(TYPES[k])))) : null,
+    guestSection(c, true), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
     GROUPS.map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
       h('div', { class: 'ch-grid' }, Object.values(TYPES).filter(T => T.group === g).map(tile)))));
 }
