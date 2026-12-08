@@ -92,3 +92,19 @@ export function sumaDni(projekty) {
   for (const p of projekty) for (const [d, n] of Object.entries(p.dni || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d)) m.set(d, (m.get(d) || 0) + liczba(n));
   return m;
 }
+
+// G7 (jego słowa z 13 X: „dowiedziałem się że link tysiąca przestał działać xD tylko dzięki jaskini”): jak sprawdzić,
+// czy gra żyje. Własny adres i github.io mówią prawdę o odpowiedzi (github.io daje nagłówek dla obcych stron tylko
+// stronie, która istnieje, więc 404 wychodzi jako brak odpowiedzi), inne adresy tylko to, czy serwer w ogóle odpowiada.
+// github.io bez ukośnika na końcu przekierowuje bez tego nagłówka, więc ukośnik dokładamy sami.
+export function jakSprawdzicGre(adres, wlasny = 'https://jaskinia.jozzpoly.workers.dev') {
+  if (typeof adres !== 'string' || !adres) return null;
+  let u, swojOrigin;
+  try { swojOrigin = new URL(wlasny).origin; u = new URL(adres, swojOrigin); } catch { return null; }
+  if (u.protocol !== 'https:' && u.origin !== swojOrigin) return null;
+  const ghio = u.hostname.endsWith('.github.io');
+  const ostatni = u.pathname.split('/').pop();
+  if (ghio && ostatni && !ostatni.includes('.')) u.pathname += '/';
+  const swoj = u.origin === swojOrigin;
+  return { adres: u.href, tryb: swoj ? 'same-origin' : ghio ? 'cors' : 'no-cors', prawda: swoj || ghio };
+}

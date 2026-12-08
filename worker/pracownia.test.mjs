@@ -245,3 +245,14 @@ test('R5: zwinięte okna przeżywają zapis (JSON i naprawa), a kopia układu do
   assert.deepEqual(k.zwiniete[0].miejsce.sasiedzi, [kopiaB]);
   assert.deepEqual(U.oknaDrzewa(U.rozwin(k, kopiaA).drzewo).map((o) => o.id), [kopiaA, kopiaB]);
 });
+
+test('G7 „link tysiąca przestał działać (…) tylko dzięki jaskini”: sposób sprawdzenia gry zależy od adresu', async () => {
+  const { jakSprawdzicGre } = await import('../public/pracownia/dane.mjs');
+  assert.deepEqual(jakSprawdzicGre('https://jozzpoly.github.io/Combat-Lab/'), { adres: 'https://jozzpoly.github.io/Combat-Lab/', tryb: 'cors', prawda: true });
+  assert.equal(jakSprawdzicGre('https://jozzpoly.github.io/Combat-Lab').adres, 'https://jozzpoly.github.io/Combat-Lab/'); // bez przekierowania 301
+  assert.equal(jakSprawdzicGre('https://jozzpoly.github.io/x/index.html').adres, 'https://jozzpoly.github.io/x/index.html');
+  assert.deepEqual(jakSprawdzicGre('https://tysiac-the-game.jozzpoly.workers.dev/'), { adres: 'https://tysiac-the-game.jozzpoly.workers.dev/', tryb: 'no-cors', prawda: false });
+  assert.deepEqual(jakSprawdzicGre('/gosc/abc/'), { adres: 'https://jaskinia.jozzpoly.workers.dev/gosc/abc/', tryb: 'same-origin', prawda: true });
+  assert.equal(jakSprawdzicGre('http://example.com/'), null);
+  assert.equal(jakSprawdzicGre(''), null);
+});

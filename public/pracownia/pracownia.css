@@ -281,3 +281,8 @@ body.telefon .komunikat { bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   .pg.uwaga { font-size: 0; }
   .pg.uwaga::before { content: '✎'; font-size: 12px; }
 }
+
+/* G7: martwy link gry. Czerwień tylko ostrzega (O3). */
+.zagraj.martwa, .glowny.martwa { border-color: var(--ostrz) !important; color: var(--ostrz) !important; background: transparent; }
+.ko-ostrzezenie { margin: 0; color: var(--ostrz); font-size: 12px; }
+.stan-danych .martwe { color: var(--ostrz); }

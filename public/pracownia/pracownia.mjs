@@ -13,7 +13,7 @@ import { Reka } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
 import { prostokatPrzyklejenia, strefaPrzyklejania, rozmiarOdKrawedzi, MIN_W, MIN_H } from '../okna-swiatow.mjs';
 import * as U from './uklad.mjs';
-import { zbudujDane, kiedyLudzko, swiezosc, sumaDni } from './dane.mjs';
+import { zbudujDane, kiedyLudzko, swiezosc, sumaDni, jakSprawdzicGre } from './dane.mjs';
 import { KARTECZKA, naprawKarteczki, jestIdKarteczki, pierwszaLinia, karteczkiNaBok } from './karteczki.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -57,6 +57,8 @@ const stan = {
   ostatnieOknoGry: null,  // tu idzie zwykłe „Zagraj” (G1)
   oknoTelefonu: null,     // na telefonie widać jedno okno układu naraz (S12)
   karteczki: naprawKarteczki(czytaj(KLUCZ_KARTECZEK)), // id karteczki → { tekst, kiedy } (R19)
+  zdrowie: new Map(),     // id projektu → { ok, opis, kiedy }: czy link gry odpowiada (G7)
+  zdrowieKiedy: 0,
 };
 const zapiszKarteczki = () => pisz(KLUCZ_KARTECZEK, { w: 1, karteczki: stan.karteczki });
 const jestKarteczka = (id) => jestIdKarteczki(id) && !!stan.karteczki[id];
@@ -110,17 +112,49 @@ async function wczytajDane() {
     if (!stan.wybrany || !projekt(stan.wybrany)) stan.wybrany = stan.dane.projekty[0]?.id || null;
     polozScianeZDanych();
     rysuj();
+    if (Date.now() - stan.zdrowieKiedy > ZDROWIE_CO) sprawdzGry();
   } catch (e) {
     $('stan-danych').textContent = 'Miejsce nie odpowiada; spróbuję za chwilę';
     $('stan-danych').classList.add('ostrzezenie');
   } finally { czytamDane = false; }
 }
+// G7: raz na pół godziny (i przy każdym wejściu) przeglądarka puka do każdej gry. Martwy link widać na karcie, w Liście,
+// w Karcie i w pasku u góry, a „▶” przy nim mówi, kiedy ostatnio nie odpowiedział.
+const ZDROWIE_CO = 30 * 60 * 1000;
+let sprawdzamGry = false;
+async function sprawdzGry() {
+  if (sprawdzamGry || !stan.wczytano) return;
+  sprawdzamGry = true;
+  try {
+    await Promise.all(stan.dane.projekty.filter((p) => p.gra).map(async (p) => {
+      const jak = jakSprawdzicGre(p.gra, location.origin);
+      if (!jak) return;
+      const ac = new AbortController(), zegar = setTimeout(() => ac.abort(), 12000);
+      let ok = false, opis;
+      try {
+        const r = await fetch(jak.adres, { method: 'HEAD', mode: jak.tryb, cache: 'no-store', signal: ac.signal });
+        ok = jak.prawda ? r.ok : true;
+        opis = !jak.prawda ? 'odpowiada' : r.ok ? 'odpowiada' : `odpowiada błędem ${r.status}`;
+      } catch { opis = jak.tryb === 'cors' ? 'nie odpowiada albo strony już nie ma' : 'nie odpowiada'; }
+      finally { clearTimeout(zegar); }
+      stan.zdrowie.set(p.id, { ok, opis, kiedy: Date.now() });
+    }));
+    stan.zdrowieKiedy = Date.now();
+  } finally { sprawdzamGry = false; }
+  odswiezRodzaj('lista'); odswiezRodzaj('karta'); rysujSciane(); opiszDane();
+}
+const martwa = (p) => !!p?.gra && stan.zdrowie.get(p.id)?.ok === false;
+const godzina = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+const opisMartwej = (p) => { const z = stan.zdrowie.get(p.id); return `Link gry ${z.opis} (sprawdzone o ${godzina(z.kiedy)}); „▶” spróbuje mimo to.`; };
 function opiszDane() {
   const g = $('stan-danych');
   if (!stan.wczytano) { g.textContent = 'Wczytuję Miejsce…'; return; }
   const p = stan.dane.projekty;
   g.classList.remove('ostrzezenie');
-  g.textContent = `${p.length} projektów · ${p.filter((x) => x.gra).length} gier · dane ${kiedyLudzko(stan.wczytano)}`;
+  const zle = p.filter(martwa).length;
+  g.replaceChildren(`${p.length} projektów · ${p.filter((x) => x.gra).length} gier`,
+    zle ? el('span', { klasa: 'martwe', tekst: ` · ${zle} ${zle === 1 ? 'gra nie odpowiada' : 'gry nie odpowiadają'}` }) : '',
+    ` · dane ${kiedyLudzko(stan.wczytano)}`);
   g.title = `Miejsce, akt #${stan.dane.akt ?? '?'}. Odświeża się samo co 5 minut i po powrocie do karty; klik: teraz.`;
 }
 
@@ -229,7 +263,7 @@ function zawartoscKarty(p) {
   const k = el('article', { klasa: 'karta', 'data-id': p.id, 'data-zycie': p.zycie, styl: `--zyw:${zyw.toFixed(3)}` },
     el('div', { klasa: 'karta-gora' },
       el('strong', { klasa: 'karta-tytul', tekst: p.tytul }),
-      p.gra ? el('button', { type: 'button', klasa: 'zagraj', title: 'Zagraj w oknie gry (Shift: obok, Ctrl: w nowej karcie)', tekst: '▶', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null),
+      p.gra ? el('button', { type: 'button', klasa: 'zagraj' + (martwa(p) ? ' martwa' : ''), title: martwa(p) ? opisMartwej(p) : 'Zagraj w oknie gry (Shift: obok, Ctrl: w nowej karcie)', tekst: '▶', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null),
     el('div', { klasa: 'karta-zycie' }, el('span', { klasa: 'zycie-znak', tekst: p.zycie }), el('span', { tekst: kiedyLudzko(p.ostatni) })),
     p.opis ? el('p', { klasa: 'karta-opis', tekst: p.opis }) : null,
     el('div', { klasa: 'karta-dol', tekst: `${p.commity.toLocaleString('pl-PL')} kom. · ${p.ileGalezi} gał.` }));
@@ -342,9 +376,10 @@ function rysujSciane() {
     const widac = e.x < W + 40 && e.y < H + 40 && e.x + e.w > -40 && e.y + e.h > -40;
     let k = karty.get(r.id);
     if (!widac) { if (k) k.hidden = true; continue; }
-    if (!k || k.dataset.zycie !== p.zycie || k.dataset.tytul !== p.tytul) {
+    if (!k || k.dataset.zycie !== p.zycie || k.dataset.tytul !== p.tytul || k.dataset.martwa !== String(martwa(p))) {
       const nowa = zawartoscKarty(p);
       nowa.dataset.tytul = p.tytul;
+      nowa.dataset.martwa = String(martwa(p));
       if (k) k.replaceWith(nowa); else warstwa.append(nowa);
       k = nowa;
       karty.set(r.id, k);
@@ -428,6 +463,9 @@ function wybierz(id, { zeSciany = false } = {}) {
 // --- Zagraj (G1): zwykły klik zmienia grę w oknie gry, Shift otwiera obok, Ctrl w nowej karcie -------------------------
 function zagraj(p, e = {}) {
   if (!p || !p.gra) return;
+  // martwy link (G7): ostrzeżenie wygrywa z każdym innym komunikatem, a gra i tak się otwiera, bo link mógł wrócić
+  const ostrzez = martwa(p) ? `${p.tytul}: link gry ${stan.zdrowie.get(p.id).opis} przy sprawdzeniu o ${godzina(stan.zdrowie.get(p.id).kiedy)}. Otwieram mimo to.` : null;
+  if (ostrzez) { komunikat(ostrzez); sprawdzGry(); }
   if (e.ctrlKey || e.metaKey) { window.open(p.gra, '_blank', 'noopener'); return; }
   const u = uklad();
   const gry = U.oknaUkladu(u).filter((o) => o.rodzaj === 'swiat');
@@ -443,7 +481,7 @@ function zagraj(p, e = {}) {
   if (TELEFON.matches) stan.oknoTelefonu = nowe.id;
   const obok = ostatnie && U.oknaDrzewa(u.drzewo).some((o) => o.id === ostatnie.id) ? ostatnie.id : U.najwiekszeOkno(u, obszarRect());
   zmienUklad(U.podziel(u, obok, 'obok', nowe, { udzial: ostatnie ? 0.5 : 0.42 }));
-  komunikat(e.shiftKey ? `${p.tytul}: nowe okno gry obok.` : `${p.tytul} w nowym oknie gry. Następne „▶” zmienia grę tutaj, Shift otwiera obok.`);
+  if (!ostrzez) komunikat(e.shiftKey ? `${p.tytul}: nowe okno gry obok.` : `${p.tytul} w nowym oknie gry. Następne „▶” zmienia grę tutaj, Shift otwiera obok.`);
 }
 
 // --- okna: rodzaje ----------------------------------------------------------------------------------------------------
@@ -535,9 +573,10 @@ function rysujKarte(tresc, o) {
     el('header', { klasa: 'ko-gora' },
       el('h2', { tekst: p.tytul }),
       el('div', { klasa: 'ko-przyciski' },
-        p.gra ? el('button', { type: 'button', klasa: 'glowny', tekst: '▶ Zagraj', title: 'W oknie gry (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => zagraj(p, e) }) : null,
+        p.gra ? el('button', { type: 'button', klasa: 'glowny' + (martwa(p) ? ' martwa' : ''), tekst: '▶ Zagraj', title: martwa(p) ? opisMartwej(p) : 'W oknie gry (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => zagraj(p, e) }) : null,
         el('button', { type: 'button', tekst: o.przypiete ? 'odepnij' : 'przypnij', title: o.przypiete ? 'Karta znowu pokazuje zaznaczony projekt' : 'Karta zostaje przy tym projekcie', onclick: () => zmienUklad(U.zmienOkno(uklad(), o.id, { przypiete: o.przypiete ? null : p.id })) }))),
     el('div', { klasa: 'ko-zycie' }, el('span', { klasa: 'zycie-znak', tekst: p.zycie }), el('span', { tekst: `ostatni push ${kiedyLudzko(p.ostatni)}` }), rodzina ? el('span', { klasa: 'ciche', tekst: rodzina.nazwa }) : null),
+    martwa(p) ? el('p', { klasa: 'ko-ostrzezenie', tekst: opisMartwej(p) }) : null,
     p.opis ? el('p', { klasa: 'ko-opis', tekst: p.opis }) : el('p', { klasa: 'ko-opis ciche', tekst: 'Repo nie ma jeszcze opisu tożsamości.' }),
     el('div', { klasa: 'ko-fakty' },
       fakt('commity', p.commity.toLocaleString('pl-PL')),
@@ -556,7 +595,7 @@ function rysujKarte(tresc, o) {
 
 function rysujListe(tresc, o, tylkoWybor = false) {
   // tabelę rysujemy od nowa tylko wtedy, gdy zmieniły się dane, szukanie albo sortowanie; sam wybór przestawia wiersze
-  const klucz = `${stan.wczytano}|${o.szukaj || ''}|${o.sort || ''}`;
+  const klucz = `${stan.wczytano}|${stan.zdrowieKiedy}|${o.szukaj || ''}|${o.sort || ''}`;
   if (tylkoWybor && tresc.querySelector('table')) {
     for (const tr of tresc.querySelectorAll('tbody tr')) tr.classList.toggle('wybrany', tr.dataset.id === stan.wybrany);
     if (tresc.dataset.klucz === klucz) return;
@@ -577,7 +616,7 @@ function rysujListe(tresc, o, tylkoWybor = false) {
       el('td', { tekst: kiedyLudzko(p.ostatni) }),
       el('td', { klasa: 'liczba', tekst: p.commity.toLocaleString('pl-PL') }),
       el('td', { klasa: 'liczba', tekst: String(p.ileGalezi) }),
-      el('td', {}, p.gra ? el('button', { type: 'button', klasa: 'zagraj', tekst: '▶', title: 'Zagraj (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null)))));
+      el('td', {}, p.gra ? el('button', { type: 'button', klasa: 'zagraj' + (martwa(p) ? ' martwa' : ''), tekst: '▶', title: martwa(p) ? opisMartwej(p) : 'Zagraj (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null)))));
   const fokus = document.activeElement && tresc.contains(document.activeElement) && document.activeElement.classList.contains('lista-szukaj');
   tresc.replaceChildren(el('div', { klasa: 'lista-okno' }, pole, el('div', { klasa: 'lista-przewijana' }, tabela)));
   if (fokus) { pole.focus(); pole.setSelectionRange(pole.value.length, pole.value.length); }
