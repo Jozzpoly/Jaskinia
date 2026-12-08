@@ -482,3 +482,51 @@ test('łącznik: wciśnięcie na uchwycie twarzy łapie wskaźnik i niesie podan
   assert.deepEqual(prost(r, 'a'), { x: 200, y: 0, w: 100, h: 60 });
   odlacz();
 });
+
+test('cały układ jednym aktem (8 XII, R10: „zawsze dało się naprawić odzyskać, zresetować”): kładzie podane położenia, Ctrl+Z oddaje poprzednie co do piksela, grupy zostają', () => {
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)], { grupy: [{ id: 'g', czlonkowie: ['a', 'b'] }] });
+  ciagnij(r, [50, 330], [450, 530]); // c gdzieś daleko
+  const akty = []; r.naAkt((a) => akty.push(a));
+  const akt = r.ustawUklad([{ id: 'a', x: 10, y: 10, w: 100, h: 60 }, { id: 'c', x: 0, y: 300, w: 100, h: 60 }, { id: 'zz', x: 1, y: 1, w: 5, h: 5 }, { id: 'b', x: NaN, y: 0, w: 1, h: 1 }], 'uklad-startowy');
+  assert.equal(akt.co, 'uklad-startowy');
+  assert.deepEqual(akty.map((a) => a.co), ['uklad-startowy']);
+  assert.deepEqual(prost(r, 'a'), { x: 10, y: 10, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'b'), { x: 120, y: 0, w: 100, h: 60 }); // złe położenie pominięte, rzecz stoi
+  assert.deepEqual(prost(r, 'c'), { x: 0, y: 300, w: 100, h: 60 });
+  assert.equal(grupaRzeczy(r, 'a'), 'g');
+  r.klawisz({ klawisz: 'z', ctrl: true });
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
+  assert.deepEqual(prost(r, 'c'), { x: 400, y: 500, w: 100, h: 60 });
+  assert.equal(r.ustawUklad([{ id: 'a', x: 0, y: 0, w: 100, h: 60 }]), null); // nic się nie zmieniło: bez aktu
+});
+
+test('zaznaczenie z zewnątrz (menu twarzy): tylko znane rzeczy i grupy, wychodzi z grupy, w trakcie gestu nic nie robi', () => {
+  const r = nowa([R('a', 0, 0), R('b', 120, 0), R('c', 0, 300)], { grupy: [{ id: 'g', czlonkowie: ['a', 'b'] }] });
+  klik(r, 50, 30); klik(r, 50, 30); // wejście w g
+  assert.equal(r.zaznacz(['c', 'a', 'nie-ma']), true);
+  assert.deepEqual(zazn(r), ['a', 'c']);
+  assert.equal(r.stan().wejscie, null);
+  r.wcisniecie({ sx: 50, sy: 330, przycisk: 0 });
+  r.ruch({ sx: 90, sy: 330, przyciski: 1 });
+  assert.equal(r.zaznacz(['b']), false);
+  r.puszczenie({ sx: 90, sy: 330 });
+  assert.equal(r.zaznacz(['g']), true);
+  assert.deepEqual(zazn(r), ['g']);
+});
+
+test('łącznik: na elemencie twarzy nie ma zaznaczania tekstu ani przeciągania przeglądarki (pointercancel zrywał gest), a odłączenie oddaje styl (8 XII)', () => {
+  const sl = new Map();
+  const el = {
+    style: { userSelect: 'text' }, clientWidth: 800, clientHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), contains: () => false, setPointerCapture() {},
+    addEventListener(n, f) { sl.set(n, f); }, removeEventListener(n) { sl.delete(n); },
+  };
+  const odlacz = podepnijReke(el, nowa([R('a', 0, 0)]), { klawiatura: null });
+  assert.equal(el.style.userSelect, 'none');
+  let zablokowane = false;
+  sl.get('dragstart')({ preventDefault() { zablokowane = true; } });
+  assert.equal(zablokowane, true);
+  odlacz();
+  assert.equal(el.style.userSelect, 'text');
+  assert.equal(sl.has('dragstart'), false);
+});

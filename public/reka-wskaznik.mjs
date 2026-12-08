@@ -124,8 +124,16 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
   };
 
   element.style.touchAction = 'none';
+  // Bez natywnego zaznaczania tekstu i przeciągania przeglądarki na elemencie twarzy: zaznaczony tekst karty chwycony
+  // lewym zaczynał przeciąganie przeglądarki, ta słała pointercancel, a gest ręki cofał się w pół ruchu (8 XII 2026,
+  // co drugi przebieg sondy po kilku kliknięciach w Warsztacie).
+  const zaznaczanie = { userSelect: element.style.userSelect, webkitUserSelect: element.style.webkitUserSelect };
+  element.style.userSelect = 'none';
+  element.style.webkitUserSelect = 'none';
+  const bezPrzeciaganiaPrzegladarki = (e) => e.preventDefault();
   const naElemencie = [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij],
-    ['lostpointercapture', przerwij], ['dblclick', dwuklik], ['contextmenu', menu], ['pointerenter', wejscie], ['pointerleave', wyjscie]];
+    ['lostpointercapture', przerwij], ['dblclick', dwuklik], ['contextmenu', menu], ['pointerenter', wejscie], ['pointerleave', wyjscie],
+    ['dragstart', bezPrzeciaganiaPrzegladarki]];
   for (const [n, f] of naElemencie) element.addEventListener(n, f);
   element.addEventListener('wheel', kolko, { passive: false });
   if (klawiatura) { klawiatura.addEventListener('keydown', klawisz); klawiatura.addEventListener('keyup', klawiszGora); klawiatura.addEventListener('blur', utrataOkna); }
@@ -136,6 +144,8 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     reka.spacja = false;
     reka.anulowanie();
     element.style.cursor = '';
+    element.style.userSelect = zaznaczanie.userSelect || '';
+    element.style.webkitUserSelect = zaznaczanie.webkitUserSelect || '';
     for (const [n, f] of naElemencie) element.removeEventListener(n, f);
     element.removeEventListener('wheel', kolko);
     if (klawiatura) { klawiatura.removeEventListener('keydown', klawisz); klawiatura.removeEventListener('keyup', klawiszGora); klawiatura.removeEventListener('blur', utrataOkna); }
