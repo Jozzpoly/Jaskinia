@@ -379,11 +379,14 @@ export class Miejsce {
     // Pliki odpowiedzi wysłane przez workflow prywatnego Commons z tokenem OIDC GitHuba (oidc.mjs). Front przepuszcza tu
     // POST bez klucza (index.mjs): tożsamością jest podpisany token, nie klucz domu. Ciało najwyżej 1 MB.
     if (request.method === 'POST' && sciezka === ADRES_ROZMOWY) {
+      // granica ciała stoi już we froncie (index.mjs: cialoZGranica); tu druga, zanim cokolwiek zostanie przeczytane
+      const dl = Number(request.headers.get('content-length'));
+      if (Number.isFinite(dl) && dl > 1024 * 1024) return odmowa({ ok: false, status: 413, blad: 'ciało: najwyżej 1 MB' });
       let c = null;
       try { const t = await request.text(); if (t.length <= 1024 * 1024) c = JSON.parse(t); } catch { c = null; }
       if (!c) return odmowa({ ok: false, status: 400, blad: 'ciało: JSON do 1 MB' });
       const przedA = this.srod.ostatniNr();
-      const w = await przyjmijZAkcji(this, c);
+      const w = await przyjmijZAkcji(this, c, { odbiorca: request.headers.get('x-origin') || null });
       if (this.srod.ostatniNr() !== przedA) { try { this._rozglosZmiane(przedA); } catch { /* rozgłoszenie to wygoda */ } }
       const { status, ...reszta } = w;
       return status === 200 ? odpowiedz(reszta) : odmowa({ ...reszta, status });

@@ -154,6 +154,11 @@ async function srodowisko(request, env, url) {
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return zaDuzy(dlugosc);
       cialoZadania = await request.arrayBuffer();
       if (cialoZadania.byteLength > NAJWIEKSZY_PLIK) return zaDuzy(cialoZadania.byteLength);
+    } else if (zAkcji) {
+      // jedyny zapis bez klucza poza drzwiami: ciało z granicą 1 MB, zanim cokolwiek trafi do obiektu Miejsca (atak 9 XII, C3)
+      cialoZadania = await cialoZGranica(request, 1024 * 1024);
+      if (cialoZadania === null) return json({ blad: 'ciało żądania z plikami odpowiedzi może mieć najwyżej 1 MB' }, 413);
+      if (cialoZadania === undefined) return json({ blad: ZLE_KODOWANIE.blad }, 400);
     } else if (drzwi) {
       cialoZadania = await cialoZGranica(request, CIALO_DRZWI_NAJWYZEJ);
       if (cialoZadania === null) return json({ blad: `ciało żądania do drzwi może mieć najwyżej ${CIALO_DRZWI_NAJWYZEJ} bajtów` }, 413);
