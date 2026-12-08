@@ -66,6 +66,29 @@ export const jestCaly = (r, e) => {
   return ['x', 'y', 'w', 'h'].every((k) => Math.abs(r[k] - c[k]) <= 2);
 };
 
+// Prostokąt okna przy zmianie rozmiaru od krawędzi albo rogu `tryb` ('n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw') o (dx, dy)
+// od prostokąta `start`, w obszarze `e`. Rozmiar nie wychodzi poza obszar: róg zostaje do chwycenia nad dokiem, a ciągnięta
+// lewa krawędź nie przesuwa prawej (atak Neona na 103: N3a róg 150 px pod kontenerem, N3b prawa krawędź z 1100 na 950).
+// Górna krawędź tak samo: nie rusza dolnej i nie wchodzi na pasek strony (8 XII 2026, Opus czatu; wiersz R4 jego 100%,
+// jego słowa z 16 XI: „nie tylko lewy dolny róg, powinienem moc każda ścianę moc przesunąć”).
+export function rozmiarOdKrawedzi(start, tryb, dx, dy, e) {
+  const g = { ...start }, L = lewo(e), P = L + e.szer;
+  if (tryb.includes('e')) g.w = Math.min(start.w + dx, Math.max(MIN_W, P - start.x));
+  if (tryb.includes('s')) g.h = Math.min(start.h + dy, Math.max(MIN_H, e.dol - start.y));
+  if (tryb.includes('w')) { const prawa = start.x + start.w; g.x = Math.max(L, Math.min(prawa - MIN_W, start.x + dx)); g.w = prawa - g.x; }
+  if (tryb.includes('n')) { const dolna = start.y + start.h; g.y = Math.max(e.gora, Math.min(dolna - MIN_H, start.y + dy)); g.h = dolna - g.y; }
+  return g;
+}
+
+// Okno na całym obszarze chwycone za pasek wraca do rozmiaru sprzed pełnego ekranu i jedzie pod ręką, trzymane w tym samym
+// miejscu paska (ułamek szerokości), jak w Windows. Jozz 8 XII 2026: „chce przesunać aby te okno było na cały ekran to mam
+// miec mozliwosc tak zrobic a pozniej to odsunąć”. Zwraca prostokąt, od którego liczy się dalszy ruch ręki.
+export function startZPelnego(start, przed, x0) {
+  if (!przed || ![przed.x, przed.y, przed.w, przed.h].every(Number.isFinite) || przed.w <= 0 || przed.h <= 0) return start;
+  const fx = start.w > 0 ? Math.min(1, Math.max(0, (x0 - start.x) / start.w)) : 0.5;
+  return { x: Math.round(x0 - fx * przed.w), y: start.y, w: Math.round(przed.w), h: Math.round(przed.h) };
+}
+
 // Ile okien leży już na stole przed nowym oknem bez pamięci: o tyle kroków kaskady staje ono niżej i w lewo, żeby nie
 // przykryło ich w całości. Liczą się tylko okna widoczne i już przyjęte przez warstwę. Po przeładowaniu strona kładzie kilka
 // okien naraz, a jeden przebieg przyjmowania liczył każde z pozostałymi z tej samej partii: wszystkie stawały w tym samym
@@ -211,7 +234,10 @@ export function zamontujOkna(kontener, opcje = {}) {
   function gest(s, e, tryb) {
     if (!SZEROKI.matches || e.button !== 0 || wParze(s)) return;
     e.preventDefault();
-    const start = prostokat(s), x0 = e.clientX, y0 = e.clientY;
+    let start = prostokat(s);
+    const x0 = e.clientX, y0 = e.clientY;
+    // okno na całym obszarze chwycone za pasek: po pierwszym ruchu wraca do rozmiaru sprzed pełnego (startZPelnego)
+    const zPelnego = tryb === 'ruch' && !!s.dataset.przedPelnym && jestCaly(start, ekran());
     let przyklej = null;
     let ruszyl = false; // zwykły klik i pierwszy klik dwukliku nie są gestem: nic nie zapisują i nie kasują „przed pełnym”
     naWierzch(s);
@@ -223,17 +249,10 @@ export function zamontujOkna(kontener, opcje = {}) {
       if (!ruszyl) {
         if (Math.hypot(dx, dy) < 3) return;
         ruszyl = true;
+        if (zPelnego) { try { start = startZPelnego(start, JSON.parse(s.dataset.przedPelnym), x0); } catch { /* zostaje pełny rozmiar */ } }
         delete s.dataset.przedPelnym;
       }
-      const g = { ...start };
-      if (tryb === 'ruch') { g.x += dx; g.y += dy; } else {
-        // zmiana rozmiaru nie wychodzi poza obszar: róg zostaje do chwycenia nad dokiem, a ciągnięta lewa krawędź nie
-        // przesuwa prawej (atak Neona na 103: N3a róg 150 px pod kontenerem, N3b prawa krawędź z 1100 na 950)
-        const e = ekran(), L = e.lewo, P = e.lewo + e.szer;
-        if (tryb.includes('e')) g.w = Math.min(start.w + dx, Math.max(MIN_W, P - start.x));
-        if (tryb.includes('s')) g.h = Math.min(start.h + dy, Math.max(MIN_H, e.dol - start.y));
-        if (tryb.includes('w')) { const prawa = start.x + start.w; g.x = Math.max(L, Math.min(prawa - MIN_W, start.x + dx)); g.w = prawa - g.x; }
-      }
+      const g = tryb === 'ruch' ? { ...start, x: start.x + dx, y: start.y + dy } : rozmiarOdKrawedzi(start, tryb, dx, dy, ekran());
       ustaw(s, wGranicachEkranu(g));
       if (tryb === 'ruch') { przyklej = strefa(ev.clientX, ev.clientY); pokazZarys(przyklej); }
     };
@@ -242,7 +261,9 @@ export function zamontujOkna(kontener, opcje = {}) {
       document.body.classList.remove('okna-ruch');
       pokazZarys(null);
       if (!ruszyl || !s.isConnected) return;
-      if (przyklej) ustaw(s, przyklej);
+      // przyklejone do górnej krawędzi (cały obszar) pamięta, skąd przyszło: dwuklik, Esc albo chwyt za pasek oddają mu
+      // dawny rozmiar, jak po dwukliku (8 XII 2026; dotąd dwuklik po takim przyklejeniu dwa razy nic nie zmieniał)
+      if (przyklej) { if (tryb === 'ruch' && jestCaly(przyklej, ekran())) s.dataset.przedPelnym = JSON.stringify(start); ustaw(s, przyklej); }
       zapamietaj(s, tryb !== 'ruch' ? 'rozmiar' : przyklej ? 'przyklej' : 'przesun');
     };
     addEventListener('pointermove', ruch, { signal: gestAc.signal });
@@ -287,7 +308,7 @@ export function zamontujOkna(kontener, opcje = {}) {
         b.addEventListener('click', () => { if (b.dataset.akcja === 'zwin') schowaj(s); else if (b.dataset.akcja === 'zamknij') zamknij(s); }, zSygnalem());
       }
     }
-    for (const k of ['e', 's', 'w', 'se', 'sw']) {
+    for (const k of ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw']) { // każda krawędź i każdy róg (R4, 8 XII)
       const u = document.createElement('div');
       u.className = 'okno-uchwyt';
       u.dataset.k = k;

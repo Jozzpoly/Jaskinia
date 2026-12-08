@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jaskinia — Warsztat</title>
   <link rel="stylesheet" href="/kroje/archivo.css">
+  <link rel="stylesheet" href="../okna-swobodne.css">
   <link rel="stylesheet" href="./warsztat.css">
 </head>
 <body>
@@ -82,6 +83,7 @@
       <span id="metryka-stanu" data-wyjasnij="Żywy stan z /api/srodowisko/opis i kanału WebSocket /api/srodowisko/zywe. Obserwator z tokenem GitHuba odświeża repozytoria i gałęzie na serwerze.">Ładowanie Miejsca…</span>
       <button type="button" class="guzik-panelu aktywny" id="przelacz-puls" title="Pokaż / zwiń dolny wykres Pulsu">Puls</button>
       <button type="button" class="guzik-panelu aktywny" id="przelacz-inspektor" title="Pokaż / zwiń prawy Inspektor (klawisz N)">Inspektor</button>
+      <button type="button" class="guzik-panelu" id="pelny-ekran" title="Cała Jaskinia na pełny ekran; drugie naciśnięcie albo Esc wraca">⛶</button>
       <button type="button" class="guzik-panelu" id="przelacz-wyjasnij" title="Samowytłumaczalność (?): najedź na dowolny element, aby zobaczyć czym jest, skąd bierze dane i jakie gesty na nim działają">?</button>
       <button type="button" class="wejdz-glebiej" id="guzik-wejdz" data-wyjasnij="Drzwi w głąb dla właściciela (klucz lub passkey) — daje zapis układu ręki, Pól i słów w Miejscu między urządzeniami. Goście czytają i grają bez żadnych haseł.">Wejdź głębiej</button>
     </div>
@@ -104,8 +106,8 @@
 
           <div class="szczelina pionowa" id="szczelina-scena" hidden title="Przeciągnij szczelinę między Mapą a żywym oknem świata"></div>
 
-          <section class="scena-swiata" id="scena-swiata" hidden aria-label="Żywe okno świata">
-            <header class="scena-pasek">
+          <section class="scena-swiata okno" id="scena-swiata" data-klucz="swiat" hidden aria-label="Żywe okno świata">
+            <header class="scena-pasek pasek" data-wyjasnij="Okno świata jest wolne: chwyć pasek i przesuń; przy górnej krawędzi rośnie na cały ekran, przy bocznej na połowę; dwuklik na pasku, ⛶ albo Esc daje cały ekran i powrót; rozmiar z każdej krawędzi i rogu. „Przypnij” wraca na miejsce obok mapy.">
               <span class="scena-kropka" id="scena-kropka"></span>
               <strong class="scena-tytul" id="scena-tytul">Świat</strong>
               <span class="scena-mowa" id="scena-mowa"></span>
@@ -113,7 +115,8 @@
               <button type="button" id="scena-ab" title="Porównaj dwa światy lub dwie wersje A/B obok siebie">⇄ A/B</button>
               <button type="button" id="scena-suwaki-guzik" hidden title="Pokrętła żywego świata (umowa okna)">⚙ Suwaki</button>
               <button type="button" id="scena-schowaj" title="Schowaj okno świata pod płótno (gra żyje dalej w tle)">Płótno</button>
-              <button type="button" id="scena-maks" title="Rozwiń na cały obszar / przywróć podział">⛶</button>
+              <button type="button" id="scena-przypnij" hidden title="Wróć na miejsce obok mapy (mapa ustąpi oknu miejsca)">Przypnij</button>
+              <button type="button" id="scena-maks" aria-pressed="false" title="Na cały ekran pod paskiem Jaskini (też dwuklik na pasku); drugi raz albo Esc wraca">⛶</button>
               <a id="scena-nowa-karta" href="#" target="_blank" rel="noopener" class="scena-link" title="Otwórz w osobnej karcie">↗</a>
               <button type="button" id="scena-zamknij" title="Zamknij okno świata">×</button>
             </header>

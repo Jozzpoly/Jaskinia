@@ -558,6 +558,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: #090c13;
 }
 .scena-swiata[hidden] { display: none !important; }
+/* Okno świata wolne (8 XII 2026, krok 2a; warstwa okien z ../okna-swobodne.css): przypięte stoi w doku jak dotąd, wolne
+   leży nad wszystkim pod paskiem Jaskini. Uchwyty rozmiaru ma tylko wolne: przypiętemu szerokość daje szczelina. */
+.scena-swiata { position: relative; }
+.scena-swiata.okno-swobodne {
+  position: fixed;
+  min-width: 0;
+  z-index: 21;
+  border: 1px solid var(--linia);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.62);
+}
+.scena-swiata:not(.okno-swobodne) > .okno-uchwyt { display: none; }
+.scena-pasek.pasek { cursor: grab; user-select: none; }
+.scena-pasek.pasek :is(button, a, select) { cursor: pointer; }
+#scena-maks.aktywny, #pelny-ekran.aktywny { border-color: var(--akcent); color: var(--akcent); }
 .scena-pasek {
   height: 28px;
   flex-shrink: 0;

@@ -4,6 +4,7 @@
 import { utworzGospodarzaOkna } from '../gospodarz-okna.mjs';
 import { Reka, polacz, wygladz } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
+import { zamontujOkna, pamiecPrzegladarki } from '../okna-swiatow.mjs';
 import { etykietaPokretla, pokazWartosc, grupuj as grupujPokretla, skadWartosci, ruchWartosci, wartoscZPola, ZMIENIALNE } from '../start/suwaki.mjs';
 import { powodCalosci, wlozRoznice, listaJakSpis, ZnaneAkty, calySpis, powitanieKanalu } from './doganianie.mjs';
 
@@ -866,7 +867,7 @@ function rysujKomore90() {
         el('p', { tekst: p.opis || 'Brak opisu.' }),
         el('div', { klasa: 'insp-akcje', styl: 'margin-top:8px;' },
           p.adresGry ? el('button', {
-            type: 'button', klasa: 'btn-akcja glowny', tekst: '▶ Zagraj tu (dokowana Scena)',
+            type: 'button', klasa: 'btn-akcja glowny', tekst: '▶ Zagraj tu (okno świata)',
             klik: () => { $('komora-tlo').hidden = true; stan.komoraId = null; uruchomSwiat(p); },
           }) : null,
           p.adresGry ? el('button', {
@@ -1008,7 +1009,7 @@ function rysujInspektor() {
       )
     ),
     el('div', { klasa: 'insp-akcje' },
-      p.adresGry ? el('button', { type: 'button', klasa: 'btn-akcja glowny', tekst: '▶ Zagraj w dokowanym oknie', klik: () => uruchomSwiat(p) }) : null,
+      p.adresGry ? el('button', { type: 'button', klasa: 'btn-akcja glowny', tekst: '▶ Zagraj w oknie świata', klik: () => uruchomSwiat(p) }) : null,
       el('button', { type: 'button', klasa: 'btn-akcja', tekst: '⛶ Wnętrze 90%', klik: () => otworzKomore90(p.id) }),
       p.zrodlo ? el('a', { klasa: 'btn-akcja', href: p.zrodlo, target: '_blank', rel: 'noopener', tekst: '↗ GitHub' }) : null
     ),
@@ -1237,8 +1238,8 @@ function uruchomSwiat(p, { zapiszPamiec = true } = {}) {
   $('scena-telemetria').hidden = true;
 
   $('scena-swiata').hidden = false;
-  $('szczelina-scena').hidden = stan.scenaMaks;
   $('mapa-kontener').hidden = stan.scenaMaks;
+  odswiezDokSceny();
   $('scena-tytul').textContent = p.tytul;
   $('scena-nowa-karta').href = p.strona || p.adresGry;
   $('scena-nowa-karta').hidden = !!p.kodowy;
@@ -1267,7 +1268,7 @@ function rysujWidokGrania() {
   $('widok-granie').replaceChildren(
     el('div', { klasa: 'macierz-naglowek' },
       el('h1', { tekst: `Granie, Wersje i Porównania A/B (${grywalne.length} żywych światów)` }),
-      el('span', { styl: 'color:var(--opis);font-size:12px;', tekst: 'Każdy świat otwiera się bezpośrednio w dokowanej Scenie ze wspólnym gospodarzem umowy okna i trybem A/B.' })
+      el('span', { styl: 'color:var(--opis);font-size:12px;', tekst: 'Każdy świat otwiera się w oknie świata ze wspólnym gospodarzem umowy okna i trybem A/B. Okno stoi obok mapy, a chwycone za pasek idzie, gdzie chcesz, także na cały ekran.' })
     ),
     el('div', { klasa: 'siatka-pol' },
       ...grywalne.map((p) => el('div', { klasa: 'sekcja-insp' },
@@ -1545,6 +1546,101 @@ function aktualizujPodpiecieReki() {
   }
 }
 
+// --- OKNO ŚWIATA WOLNE (8 XII 2026, Opus czatu; krok 2a planu, wiersze R3 i R4 jego 100%) ---
+// Jego słowa z 8 XII 00:20: „chce przesunać aby te okno było na cały ekran to mam miec mozliwosc tak zrobic a pozniej to
+// odsunąć”. Scenę przyjmuje warstwa okien Opusa Code (public/okna-swiatow.mjs): przesuwa się za pasek, rozciąga z każdej
+// krawędzi i rogu, przykleja do połowy i całości obszaru pod paskiem Jaskini, a dwuklik na pasku, ⛶ albo Esc dają cały
+// ekran i powrót. Dopóki ręka jej nie ruszy, stoi przypięta obok mapy jak dotąd; „Przypnij” wraca tam z wolnego miejsca,
+// a cały ekran wzięty z przypiętej wraca do przypiętej. Układ pamięta ta przeglądarka (jak okna na stronie gospodarza).
+// Scena nie zmienia miejsca w drzewie strony: ramka świata przeniesiona w DOM wczytałaby grę od nowa.
+const SZEROKO_OKNA = matchMedia('(min-width: 920.02px)');
+const pamiecOkien = pamiecPrzegladarki('jaskinia:warsztat:okna:v1');
+let stolOkien = null;
+const scenaWolna = () => $('scena-swiata').classList.contains('okno-swobodne');
+const scenaPelna = () => scenaWolna() && !!$('scena-swiata').dataset.przedPelnym;
+
+function odswiezDokSceny() {
+  const sc = $('scena-swiata'), wolna = scenaWolna(), pelna = scenaPelna();
+  $('szczelina-scena').hidden = sc.hidden || wolna || stan.scenaMaks;
+  $('scena-przypnij').hidden = !wolna;
+  const m = $('scena-maks');
+  m.setAttribute('aria-pressed', pelna ? 'true' : 'false');
+  m.classList.toggle('aktywny', pelna);
+  m.title = pelna ? 'Z powrotem (też dwuklik na pasku albo Esc)' : 'Na cały ekran pod paskiem Jaskini (też dwuklik na pasku); drugi raz albo Esc wraca';
+  requestAnimationFrame(rysujArchipelag);
+}
+
+// Cały ekran i z powrotem. Wzięty z przypiętej sceny wraca do przypiętej (zDoku), a wzięty z wolnego okna na jego miejsce.
+function pelnyEkranSceny() {
+  const sc = $('scena-swiata');
+  if (!stolOkien || sc.hidden) return;
+  if (!scenaPelna()) sc.dataset.zDoku = scenaWolna() ? '' : '1';
+  stolOkien.pelny('swiat');
+}
+
+function przypnijScene() {
+  const sc = $('scena-swiata');
+  for (const p of ['left', 'top', 'width', 'height', 'right', 'bottom', 'z-index']) sc.style.removeProperty(p);
+  sc.classList.remove('okno-swobodne');
+  delete sc.dataset.przedPelnym;
+  delete sc.dataset.miejsce;
+  delete sc.dataset.zDoku;
+  pamiecOkien.zapisz('swiat', null);
+  odswiezDokSceny();
+}
+
+function podepnijOknoSceny() {
+  stolOkien = zamontujOkna($('obszar-roboczy'), {
+    obszar: 'dokument',
+    szeroki: SZEROKO_OKNA,
+    pamiec: pamiecOkien,
+    // obszar okien to cała strona pod paskiem Jaskini (i pod paskiem wyjaśnień, gdy widać): „na cały ekran”, nie tylko
+    // na pole mapy, więc cały ekran zakrywa też Inspektor i Puls
+    gora: () => Math.max(0, Math.round($('stol').getBoundingClientRect().top)),
+    dol: () => innerHeight,
+  });
+  const sc = $('scena-swiata');
+  // dwuklik na pasku idzie prosto do warstwy: tu tylko zapamiętuję, czy cały ekran bierze się z przypiętej sceny
+  sc.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('.pasek') || e.target.closest('button, a, input, select, textarea, label')) return;
+    if (!scenaPelna()) sc.dataset.zDoku = scenaWolna() ? '' : '1';
+  }, true);
+  stolOkien.naZmiane((z) => {
+    if (z.klucz !== 'swiat') return;
+    if (z.co === 'pelny' && !scenaPelna() && sc.dataset.zDoku === '1') { przypnijScene(); return; }
+    if (z.co !== 'pelny') delete sc.dataset.zDoku;
+    odswiezDokSceny();
+  });
+  // mapa dostaje inną szerokość, gdy scena wychodzi z doku albo do niego wraca: rysuje się od razu, nie po puszczeniu
+  let klatkaMapy = 0;
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (klatkaMapy) return;
+      klatkaMapy = requestAnimationFrame(() => { klatkaMapy = 0; rysujArchipelag(); });
+    }).observe($('mapa-kontener'));
+  }
+  odswiezDokSceny();
+}
+
+// Cała Jaskinia na pełny ekran (R3 „dla okna i dla całości”): pełny ekran przeglądarki, Esc albo drugie naciśnięcie wraca.
+function podepnijPelnyEkran() {
+  const g = $('pelny-ekran');
+  if (!g) return;
+  const opisz = () => {
+    const jest = !!document.fullscreenElement;
+    g.classList.toggle('aktywny', jest);
+    g.title = jest ? 'Wyjdź z pełnego ekranu (też Esc)' : 'Cała Jaskinia na pełny ekran; drugie naciśnięcie albo Esc wraca';
+  };
+  g.addEventListener('click', () => {
+    if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); return; }
+    const p = document.documentElement.requestFullscreen?.();
+    if (!p) { toast('Ta przeglądarka nie daje pełnego ekranu stronie; F11 robi to samo.'); return; }
+    p.catch(() => toast('Przeglądarka nie dała pełnego ekranu; F11 robi to samo.'));
+  });
+  document.addEventListener('fullscreenchange', opisz);
+  opisz();
+}
+
 function podepnijSzczeliny() {
   const szInsp = $('szczelina-inspektor');
   const insp = $('inspektor');
@@ -1718,16 +1814,15 @@ function podepnijUI() {
     $('ramka-b').src = 'about:blank';
     $('slot-b').hidden = true;
     $('scena-swiata').hidden = true;
-    $('szczelina-scena').hidden = true;
     $('mapa-kontener').hidden = false;
-    requestAnimationFrame(rysujArchipelag);
+    odswiezDokSceny();
   });
   $('scena-schowaj').addEventListener('click', () => {
     if (!stan.otwartySwiat) return;
     stan.scenaSchowana = true;
     $('scena-swiata').hidden = true;
-    $('szczelina-scena').hidden = true;
     $('mapa-kontener').hidden = false;
+    odswiezDokSceny();
     const g = $('guzik-wroc-swiat');
     g.hidden = false;
     g.textContent = `▶ Okno: ${stan.otwartySwiat.tytul}`;
@@ -1739,17 +1834,22 @@ function podepnijUI() {
     stan.scenaSchowana = false;
     $('guzik-wroc-swiat').hidden = true;
     $('scena-swiata').hidden = false;
-    $('szczelina-scena').hidden = stan.scenaMaks;
     $('mapa-kontener').hidden = stan.scenaMaks;
+    odswiezDokSceny();
     localStorage.setItem(KLUCZ_OTWARTEGO, JSON.stringify({ id: stan.otwartySwiat.id, schowana: false }));
     requestAnimationFrame(rysujArchipelag);
   });
   $('scena-maks').addEventListener('click', () => {
+    // szeroki ekran: okno świata na cały ekran pod paskiem Jaskini i z powrotem (warstwa okien); wąski: jak dotąd, scena
+    // zabiera kolumnę mapy
+    if (stolOkien && SZEROKO_OKNA.matches) { pelnyEkranSceny(); return; }
     stan.scenaMaks = !stan.scenaMaks;
     $('mapa-kontener').hidden = stan.scenaMaks;
-    $('szczelina-scena').hidden = stan.scenaMaks;
-    if (!stan.scenaMaks) requestAnimationFrame(rysujArchipelag);
+    odswiezDokSceny();
   });
+  $('scena-przypnij').addEventListener('click', przypnijScene);
+  podepnijOknoSceny();
+  podepnijPelnyEkran();
   $('scena-ab').addEventListener('click', () => {
     const slotB = $('slot-b');
     slotB.hidden = !slotB.hidden;
@@ -1777,6 +1877,7 @@ function podepnijUI() {
       if (!$('paleta-tlo').hidden) { $('paleta-tlo').hidden = true; return; }
       if (!$('drzwi-tlo').hidden) { $('drzwi-tlo').hidden = true; return; }
       if (!$('komora-tlo').hidden) { $('komora-tlo').hidden = true; stan.komoraId = null; return; }
+      if (scenaPelna() && !$('scena-swiata').hidden) { pelnyEkranSceny(); return; }
     }
     const pisze = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     if (!pisze && e.key === '/') { e.preventDefault(); $('szukaj').focus(); }
