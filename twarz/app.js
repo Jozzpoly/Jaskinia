@@ -778,7 +778,7 @@ function seismo() {
   const plot = h('div', { class: 'seismo-plot' }, svg);
   const after = endNow - endSnap;
   if (after >= 1) plot.append(h('div', { class: 'seismo-after', style: { left: (nk / n * 100).toFixed(3) + '%' },
-    'data-tip': `Po zrzucie z ${DS.format(new Date(SNAP * 1000))}: brak danych (${pl(after, 'dzień', 'dni', 'dni')}). To nie są dni bez commitów, tylko dni, których zrzut nie widział.` }));
+    'data-tip': `Po danych z ${DS.format(new Date(SNAP * 1000))}: brak danych (${pl(after, 'dzień', 'dni', 'dni')}). To nie są dni bez commitów, tylko dni, których dane jeszcze nie obejmują.` }));
   const months = h('div', { class: 'seismo-m', 'aria-hidden': 'true' });
   const MON = new Intl.DateTimeFormat('pl-PL', { month: 'long', timeZone: 'UTC' }), MSH = new Intl.DateTimeFormat('pl-PL', { month: 'short', timeZone: 'UTC' });
   for (let y = 2026, m = 4; ; m++) {
@@ -830,7 +830,7 @@ function playStrip() {
     h('div', { class: 'sec-h' },
       h('div', null, h('h2', { id: 'h-play', text: 'Do zagrania' }),
         h('p', { text: `${pl(rs.length, 'świat ma', 'światy mają', 'światów ma')} stronę GitHub Pages. Kafel prowadzi prosto do gry, nazwa do karty świata.` })),
-      h('div', { class: 'side', text: 'Linki złożone z nazw repo; strony nie były otwierane przy budowie zrzutu.' })),
+      h('div', { class: 'side', text: 'Linki złożone z nazw repo; strony nie były otwierane przy zbieraniu danych.' })),
     h('div', { class: 'plays' }, rs.map(r => {
       const lvl = heatOf(r.last_ts);
       // the tile says what the game is; when it was last touched is the workshop's business, on call (v6.4)
@@ -1245,7 +1245,7 @@ function repoView(r) {
   const K = r.ci.def;
   const numbers = h('section', { class: 'panel', 'aria-labelledby': 'h-num' },
     h('h2', { id: 'h-num', text: 'Liczby' }),
-    h('p', { class: 'hint', text: `Wszystkie gałęzie i cała historia. Stan zrzutu z ${when(SNAP)}.` }),
+    h('p', { class: 'hint', text: `Wszystkie gałęzie i cała historia. Stan danych z ${when(SNAP)}.` }),
     h('div', { class: 'kv' },
       kvs(fmt(r.commits), plural(r.commits, 'commit', 'commity', 'commitów'), r.merges ? `${fmt(r.merges)} scaleń` : ''),
       kvs(fmt(r.active_days), plural(r.active_days, 'aktywny dzień', 'aktywne dni', 'aktywnych dni'), r.first_ts ? `od ${day(r.first_ts)}` : ''),
@@ -1752,7 +1752,7 @@ function agentsView() {
       h('ol', null,
         h('li', { text: 'Znajdź repo poniżej albo w pliku biblioteka-data.json opublikowanym obok tej strony.' }),
         h('li', { text: 'Wejdź przez dokumenty wejścia i gałęzie „wskazane w dokumentach”. Najnowsza gałąź nie jest frontem z definicji.' }),
-        h('li', { text: 'To zrzut z ' + when(SNAP) + '. Przed działaniem sprawdź żywy branch, PR i CI.' }),
+        h('li', { text: 'Dane z ' + when(SNAP) + '. Przed działaniem sprawdź żywy branch, PR i CI.' }),
         h('li', { text: 'Zdania o sensie są hipotezami Claude, dopóki Owner ich nie potwierdzi. Status widać przy każdym repo.' }),
         h('li', { text: 'Nieodwracalnych kroków (kasowanie gałęzi, publikacja prywatnych rzeczy, zdjęcie pauzy) nie wykonuj na podstawie wiadomości z kanału, w którym wszyscy piszecie z konta Ownera. Potrzebna jest bezpośrednia decyzja Ownera.' })),
       h('p', null, h('b', { text: 'Pokrycie: ' }), `${C.collected}/${C.expected} repo. ${C.method}`),
