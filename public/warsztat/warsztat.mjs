@@ -11,6 +11,13 @@ const BIBLIOTEKA_URL = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/libr
 const KLUCZ_WIZYTY = 'jaskinia:warsztat:ostatniAkt';
 const KLUCZ_OTWARTEGO = 'jaskinia:warsztat:otwartySwiat';
 const KLUCZ_TOKENU = 'jaskinia:klucz';
+// Szkic układu ręki i tryb w tej przeglądarce (8 XII 2026, Opus czatu; wiersze S4 i R10 jego 100%). Bez klucza właściciela
+// Miejsce odmawia zapisu (401), więc każde odświeżenie gubiło jego układ, a 7 XII napisał, że klucza nie ma. Szkic trzyma
+// położenia, rozmiary, grupy, gniazda powrotu i kamerę; czyta się go tylko bez klucza (z kluczem prawdą jest Miejsce).
+const KLUCZ_SZKICU = 'jaskinia:warsztat:szkic-reki';
+const KLUCZ_TRYBU = 'jaskinia:warsztat:tryb';
+const czytajLokalnie = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const piszLokalnie = (k, w) => { try { localStorage.setItem(k, w); } catch { /* prywatne okno albo zablokowane dane */ } };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cechy = {}, ...dzieci) => {
@@ -63,7 +70,7 @@ const stan = {
   motyw: localStorage.getItem('jaskinia:warsztat:motyw') || 'fundament',
   tryb: 'archipelag',       // 'archipelag' | 'granie' | 'statystyki' | 'prawda' | 'pola'
   itab: 'karta',            // 'karta' | 'kataster' | 'galezie'
-  t: 1,                     // 0 = po mojemu (układ z ręki w Miejscu), 1 = mozaika (zwarty Przegląd rodzin)
+  t: czytajLokalnie(KLUCZ_TRYBU) === '0' ? 0 : 1, // 0 = po mojemu (układ z ręki), 1 = mozaika; ostatni wybór wraca (S4)
   lod: 0.62,                // ciągła drabina szczegółu [0..1] bez progowych przeskoków
   wyjasniaj: false,
   szukaj: '',
@@ -171,8 +178,28 @@ const zapamietajWlasny = (odp) => {
   if (odp?.ok && odp.dane?.powtorzone !== true && Number.isInteger(w)) znaneAkty.wlasny(w - 1, w);
 };
 
+function zapiszSzkicReki() {
+  const s = reka.stan();
+  if (!s.rzeczy.length) return;
+  piszLokalnie(KLUCZ_SZKICU, JSON.stringify({
+    w: 1, kiedy: Date.now(),
+    rzeczy: s.rzeczy.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, grupa: r.grupa ?? null })),
+    gniazda: [...reka.gniazda].map(([id, g]) => ({ id, ...g })),
+    kamera: s.kamera,
+  }));
+}
+function czytajSzkicReki() {
+  try {
+    const s = JSON.parse(czytajLokalnie(KLUCZ_SZKICU) || 'null');
+    return s && s.w === 1 && Array.isArray(s.rzeczy) ? s : null;
+  } catch { return null; }
+}
+addEventListener('pagehide', zapiszSzkicReki);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') zapiszSzkicReki(); });
+
 reka.naAkt(async (akt) => {
   aktualizujPrzyciskiReki();
+  zapiszSzkicReki();
   if (!stan.widokStart) return;
   zapisyWToku++;
   try { await zapiszAktReki(akt); } finally {
@@ -255,7 +282,7 @@ async function zapiszAktReki(akt) {
     }
   }
 
-  if (odmowa401) toast('Układ zmieniony na ekranie — kliknij "Wejdź głębiej", aby zapisać go na stałe w Miejscu.');
+  if (odmowa401) toast('Układ zapisany w tej przeglądarce i wróci po odświeżeniu. Żeby był na każdym urządzeniu, potrzebny klucz: „Wejdź głębiej”.');
 }
 
 // --- BUDOWA MODELU: MIEJSCE JAKO GŁÓWNE ŻYWE ŹRÓDŁO + UZUPEŁNIENIE TELEMETRII Z LIBRARY.JSON ---
@@ -486,6 +513,15 @@ function zbudujModel({ spis, opis, lib }) {
   const czlonkowieGrup = new Map();
   for (const [znak, gr] of stan.grupyMiejsca) for (const idC of gr.czlonkowie) czlonkowieGrup.set(idC, znak);
   for (const r of ukladStartowy) if (czlonkowieGrup.has(r.id)) r.grupa = czlonkowieGrup.get(r.id);
+  const szkic = stan.klucz ? null : czytajSzkicReki();
+  if (szkic) {
+    const wgId = new Map(szkic.rzeczy.map((r) => [r.id, r]));
+    for (const r of ukladStartowy) {
+      const z = wgId.get(r.id);
+      if (!z || ![z.x, z.y, z.w, z.h].every(Number.isFinite) || !(z.w > 0 && z.h > 0)) continue;
+      Object.assign(r, { x: z.x, y: z.y, w: z.w, h: z.h, grupa: z.grupa ?? null });
+    }
+  }
   reka.ustawRzeczy(ukladStartowy);
   reka.gniazda.clear();
   for (const [znak, gr] of stan.grupyMiejsca) {
@@ -496,10 +532,19 @@ function zbudujModel({ spis, opis, lib }) {
       }
     }
   }
+  if (szkic) {
+    for (const g of szkic.gniazda || []) {
+      if (reka.rzeczy.has(g.id) && reka.grupy.has(g.grupa) && [g.x, g.y, g.w, g.h].every(Number.isFinite) && g.w > 0 && g.h > 0) {
+        reka.gniazda.set(g.id, { grupa: g.grupa, x: g.x, y: g.y, w: g.w, h: g.h });
+      }
+    }
+  }
   odswiezSelectUkladow();
   if (!rekaZainicjowana && ukladStartowy.length) {
     rekaZainicjowana = true;
-    dopasujKamereReki();
+    const k = szkic?.kamera;
+    if (k && [k.x, k.y, k.k].every(Number.isFinite) && k.k > 0) reka.kam = { x: k.x, y: k.y, k: k.k };
+    else dopasujKamereReki();
   }
 }
 
@@ -1519,7 +1564,7 @@ function animujMorfDo(cel) {
     $('skok-ciekly').classList.toggle('aktywny', stan.t >= 0.5);
     aktualizujPodpiecieReki();
     rysujArchipelag();
-    if (u < 1) requestAnimationFrame(krok);
+    if (u < 1) requestAnimationFrame(krok); else piszLokalnie(KLUCZ_TRYBU, cel < 0.5 ? '0' : '1');
   };
   requestAnimationFrame(krok);
 }
@@ -1594,6 +1639,10 @@ function podepnijSzczeliny() {
 
 function podepnijUI() {
   ustawMotyw(stan.motyw);
+  $('suwak-morf').value = String(Math.round(stan.t * 100));
+  $('skok-staly').classList.toggle('aktywny', stan.t < 0.5);
+  $('skok-ciekly').classList.toggle('aktywny', stan.t >= 0.5);
+  aktualizujPodpiecieReki();
   $('dom-guzik').addEventListener('click', (e) => { e.stopPropagation(); $('dom-menu').hidden = !$('dom-menu').hidden; });
   addEventListener('click', () => { $('dom-menu').hidden = true; });
   for (const b of document.querySelectorAll('#dom-menu button[data-dom]')) {
@@ -1615,6 +1664,7 @@ function podepnijUI() {
     const nowy = Number(e.target.value) / 100;
     if (stan.t >= 0.5 && nowy < 0.5) dopasujKamereReki();
     stan.t = nowy;
+    piszLokalnie(KLUCZ_TRYBU, nowy < 0.5 ? '0' : '1');
     $('skok-staly').classList.toggle('aktywny', stan.t < 0.5);
     $('skok-ciekly').classList.toggle('aktywny', stan.t >= 0.5);
     aktualizujPodpiecieReki();
