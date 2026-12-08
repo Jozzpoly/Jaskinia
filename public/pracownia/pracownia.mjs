@@ -1,0 +1,920 @@
+// Pracownia: nowa twarz Jaskini (8 XII 2026, Opus czatu). Rewolucja zamiast łatania Warsztatu: jego słowa z 8 XII 03:05
+// („potrzebujemy rewolucji (…) wersja carbona (…) jest krytycznie daleko”) i jego 100% (wspólna pamięć agentów,
+// rundy/2026-12-08-odzyskanie-zrozumienia/sto-procent.md). Wiersze, które ta twarz realizuje, stoją przy kodzie.
+//
+// Cały ekran to obszary jak w Blenderze (uklad.mjs): dzielisz je i łączysz bez limitu, każdy sam wybiera, co pokazuje
+// (Ściana z ręką, gra, karta projektu, lista, puls, notatki), każdy można wyjąć na wolne miejsce, dać na cały obszar
+// i wrócić. Zakładki-układy jak w Photoshopie: startowe od agentów, jego kopie, powrót do startowego.
+// Podłoga to zachowanie powłoki starej Jaskini, nie jej kod (N8). Z nowego biorę silnik ręki (reka-silnik.mjs),
+// łącznik (reka-wskaznik.mjs), geometrię okien (okna-swiatow.mjs) i Miejsce (spis rzeczy).
+// Tymczasowe (TYMCZASOWE.md): układ okien, Ściana i notatki żyją w pamięci tej przeglądarki; do Miejsca nic nie pisze.
+
+import { Reka } from '../reka-silnik.mjs';
+import { podepnijReke } from '../reka-wskaznik.mjs';
+import { prostokatPrzyklejenia, strefaPrzyklejania, rozmiarOdKrawedzi, MIN_W, MIN_H } from '../okna-swiatow.mjs';
+import * as U from './uklad.mjs';
+import { zbudujDane, kiedyLudzko, swiezosc, sumaDni } from './dane.mjs';
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cechy = {}, ...dzieci) {
+  const n = document.createElement(tag);
+  for (const [k, w] of Object.entries(cechy)) {
+    if (w === null || w === undefined || w === false) continue;
+    if (k === 'klasa') n.className = w;
+    else if (k === 'tekst') n.textContent = w;
+    else if (k === 'styl') n.style.cssText = w;
+    else if (k.startsWith('on') && typeof w === 'function') n.addEventListener(k.slice(2), w);
+    else n.setAttribute(k, w === true ? '' : String(w));
+  }
+  for (const d of dzieci.flat()) if (d !== null && d !== undefined && d !== false) n.append(d);
+  return n;
+}
+const czytaj = (k, domyslnie = null) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : domyslnie; } catch { return domyslnie; } };
+const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bez pamięci przeglądarki: do przeładowania */ } };
+const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
+const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
+
+let komunikatZegar = 0;
+function komunikat(tekst) {
+  const t = $('komunikat');
+  t.textContent = tekst;
+  t.hidden = false;
+  clearTimeout(komunikatZegar);
+  komunikatZegar = setTimeout(() => { t.hidden = true; }, 3800);
+}
+
+// --- stan ------------------------------------------------------------------------------------------------------------
+const stan = {
+  dane: { projekty: [], rodziny: [], akt: null },
+  wczytano: 0,            // kiedy ostatnio przyszły dane (ms)
+  wybrany: null,          // id projektu zaznaczonego w całej Jaskini (stara: jedno zaznaczenie dla wszystkich okien)
+  stol: U.naprawStol(czytaj(KLUCZ_STOLU)),
+  wstecz: [], naprzod: [], // cofanie układu okien (stara: 120 kroków na układ)
+  ostatnieOknoGry: null,  // tu idzie zwykłe „Zagraj” (G1)
+};
+const projekt = (id) => stan.dane.projekty.find((p) => p.id === id) || null;
+const uklad = () => stan.stol.uklady.find((u) => u.id === stan.stol.aktywny) || stan.stol.uklady[0];
+const zapiszStol = () => pisz(KLUCZ_STOLU, stan.stol);
+
+// Zmiana układu: nowy układ zastępuje aktywny, stary idzie na stos cofania (o ile zmiana coś zmieniła).
+function zmienUklad(nowy, { doHistorii = true } = {}) {
+  const stary = uklad();
+  if (nowy === stary) return;
+  if (doHistorii) { stan.wstecz.push(stary); if (stan.wstecz.length > 120) stan.wstecz.shift(); stan.naprzod = []; }
+  stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((u) => (u.id === stary.id ? nowy : u)) };
+  zapiszStol();
+  rysuj();
+}
+function cofnijUklad(ponow = false) {
+  const z = ponow ? stan.naprzod : stan.wstecz, na = ponow ? stan.wstecz : stan.naprzod;
+  const u = z.pop();
+  if (!u) return false;
+  const teraz = uklad();
+  if (u.id !== teraz.id) { z.length = 0; return false; } // inna zakładka: historia tamtej nie cofa tej
+  na.push(teraz);
+  stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === teraz.id ? u : x)) };
+  zapiszStol();
+  rysuj();
+  komunikat(ponow ? 'Ponowione w układzie okien.' : 'Cofnięte w układzie okien. Ctrl+Y ponawia.');
+  return true;
+}
+
+// --- dane z Miejsca (Z3: odświeżają się same) ---------------------------------------------------------------------
+let czytamDane = false;
+async function wczytajDane() {
+  if (czytamDane) return;
+  czytamDane = true;
+  try {
+    const odp = await fetch('/api/srodowisko/spis', { headers: { accept: 'application/json' } });
+    if (!odp.ok) throw new Error('spis ' + odp.status);
+    const spis = await odp.json();
+    stan.dane = zbudujDane(spis);
+    stan.wczytano = Date.now();
+    if (!stan.wybrany || !projekt(stan.wybrany)) stan.wybrany = stan.dane.projekty[0]?.id || null;
+    polozScianeZDanych();
+    rysuj();
+  } catch (e) {
+    $('stan-danych').textContent = 'Miejsce nie odpowiada; spróbuję za chwilę';
+    $('stan-danych').classList.add('ostrzezenie');
+  } finally { czytamDane = false; }
+}
+function opiszDane() {
+  const g = $('stan-danych');
+  if (!stan.wczytano) { g.textContent = 'Wczytuję Miejsce…'; return; }
+  const p = stan.dane.projekty;
+  g.classList.remove('ostrzezenie');
+  g.textContent = `${p.length} projektów · ${p.filter((x) => x.gra).length} gier · dane ${kiedyLudzko(stan.wczytano)}`;
+  g.title = `Miejsce, akt #${stan.dane.akt ?? '?'}. Odświeża się samo co 5 minut i po powrocie do karty; klik: teraz.`;
+}
+
+// --- Ściana: jedna ręka, rysowana w oknie rodzaju „sciana” (S2, R2–R10) ----------------------------------------------
+const reka = new Reka({ ustawienia: { styk: true, przechyl: true, wspolrzedne: false } });
+let rekaGotowa = false, odlaczReke = null, scianaEl = null;
+const karty = new Map(); // id projektu → element karty na Ścianie
+
+// Układ startowy od agentów: siatka od najżywszych (kolejność z dane.mjs), karty jednej wielkości. Rodzin jako wysp nie
+// ma (N2: „wyspy i rodziny bedą budowane i projektowane od zera”).
+const KARTA = { w: 232, h: 138, odstep: 18 };
+// Tyle kolumn, żeby siatka miała kształt okna Ściany: cały ekran bez pustych boków (R1: „uzywać cały ekra, a nie ze boki są puste”).
+function kolumnySiatki(n) {
+  const W = scianaEl?.clientWidth || 1200, H = scianaEl?.clientHeight || 900;
+  let naj = 6, roz = Infinity;
+  for (let c = 2; c <= 12; c++) {
+    const r = Math.ceil(n / c);
+    const d = Math.abs(Math.log((c * (KARTA.w + KARTA.odstep)) / (r * (KARTA.h + KARTA.odstep)) / (W / H)));
+    if (d < roz) { roz = d; naj = c; }
+  }
+  return naj;
+}
+function ukladStartowySciany(projekty) {
+  const k = kolumnySiatki(projekty.length);
+  return projekty.map((p, i) => ({ id: p.id, x: (i % k) * (KARTA.w + KARTA.odstep), y: Math.floor(i / k) * (KARTA.h + KARTA.odstep), w: KARTA.w, h: KARTA.h, grupa: null }));
+}
+function zapiszSciane() {
+  const s = reka.stan();
+  pisz(KLUCZ_SCIANY, { w: 1, rzeczy: s.rzeczy.map(({ id, x, y, w, h, grupa }) => ({ id, x, y, w, h, grupa })), grupy: s.grupy.map((g) => ({ id: g.id, czlonkowie: g.czlonkowie })), gniazda: s.gniazda, kamera: s.kamera });
+}
+reka.naAkt(() => { zapiszSciane(); rysujSciane(); });
+
+// Dane przyszły: rzeczy ręki to projekty; miejsca z pamięci tej przeglądarki, nowe projekty dostają miejsce za resztą.
+// W trakcie gestu lista czeka (silnik cofnąłby gest), a kładzie się przy następnym odświeżeniu.
+function polozScianeZDanych() {
+  if (reka.gest) return;
+  const pamiec = czytaj(KLUCZ_SCIANY);
+  const zPamieci = new Map((pamiec?.rzeczy || []).filter((r) => [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0).map((r) => [r.id, r]));
+  const start = ukladStartowySciany(stan.dane.projekty);
+  let dol = Math.max(0, ...[...zPamieci.values()].map((r) => r.y + r.h));
+  let k = 0;
+  const lista = start.map((r) => {
+    const m = zPamieci.get(r.id) || (rekaGotowa ? reka.rzeczy.get(r.id) : null);
+    if (m) return { id: r.id, x: m.x, y: m.y, w: m.w, h: m.h, grupa: m.grupa ?? null };
+    if (!zPamieci.size && !rekaGotowa) return r;
+    const kol = kolumnySiatki(stan.dane.projekty.length);
+    const n = { ...r, x: (k % kol) * (KARTA.w + KARTA.odstep), y: dol + KARTA.odstep * 2 + Math.floor(k / kol) * (KARTA.h + KARTA.odstep) };
+    k++;
+    return n;
+  });
+  if (!rekaGotowa && pamiec?.grupy) {
+    const gr = new Map();
+    for (const g of pamiec.grupy) for (const c of g.czlonkowie || []) gr.set(c, g.id);
+    for (const r of lista) if (gr.has(r.id)) r.grupa = gr.get(r.id);
+  }
+  reka.ustawRzeczy(lista);
+  if (!rekaGotowa) {
+    rekaGotowa = true;
+    const kam = pamiec?.kamera;
+    if (kam && [kam.x, kam.y, kam.k].every(Number.isFinite) && kam.k > 0) reka.kam = { x: kam.x, y: kam.y, k: kam.k };
+    else requestAnimationFrame(calaSciana);
+  }
+}
+function calaSciana() {
+  if (!scianaEl) return;
+  const s = reka.stan().rzeczy;
+  if (!s.length) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of s) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+  reka.dopasuj({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, Math.max(200, scianaEl.clientWidth), Math.max(150, scianaEl.clientHeight), 24);
+  rysujSciane();
+}
+function przywrocStartowaSciane() {
+  const akt = reka.ustawUklad(ukladStartowySciany(stan.dane.projekty), 'uklad-startowy');
+  calaSciana();
+  komunikat(akt ? 'Ściana w układzie startowym. Ctrl+Z nad Ścianą oddaje Twój poprzedni.' : 'Ściana już jest w układzie startowym.');
+}
+
+function zawartoscKarty(p) {
+  const zyw = swiezosc(p.ostatni);
+  const k = el('article', { klasa: 'karta', 'data-id': p.id, 'data-zycie': p.zycie, styl: `--zyw:${zyw.toFixed(3)}` },
+    el('div', { klasa: 'karta-gora' },
+      el('strong', { klasa: 'karta-tytul', tekst: p.tytul }),
+      p.gra ? el('button', { type: 'button', klasa: 'zagraj', title: 'Zagraj w oknie gry (Shift: obok, Ctrl: w nowej karcie)', tekst: '▶', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null),
+    el('div', { klasa: 'karta-zycie' }, el('span', { klasa: 'zycie-znak', tekst: p.zycie }), el('span', { tekst: kiedyLudzko(p.ostatni) })),
+    p.opis ? el('p', { klasa: 'karta-opis', tekst: p.opis }) : null,
+    el('div', { klasa: 'karta-dol', tekst: `${p.commity.toLocaleString('pl-PL')} kom. · ${p.ileGalezi} gał.` }));
+  return k;
+}
+function rysujSciane() {
+  if (!scianaEl) return;
+  const warstwa = scianaEl.querySelector('.sciana-karty'), nak = scianaEl.querySelector('.sciana-reka');
+  const s = reka.stan();
+  const W = scianaEl.clientWidth, H = scianaEl.clientHeight;
+  const widziane = new Set();
+  for (const r of s.rzeczy) {
+    const p = projekt(r.id);
+    if (!p) continue;
+    const e = reka.naEkran(r);
+    const widac = e.x < W + 40 && e.y < H + 40 && e.x + e.w > -40 && e.y + e.h > -40;
+    let k = karty.get(r.id);
+    if (!widac) { if (k) k.hidden = true; continue; }
+    if (!k || k.dataset.zycie !== p.zycie || k.dataset.tytul !== p.tytul) {
+      const nowa = zawartoscKarty(p);
+      nowa.dataset.tytul = p.tytul;
+      if (k) k.replaceWith(nowa); else warstwa.append(nowa);
+      k = nowa;
+      karty.set(r.id, k);
+    }
+    k.hidden = false;
+    widziane.add(r.id);
+    const obrot = r.niesiona && s.przechyl ? `rotate(${s.przechyl.toFixed(2)}deg)` : '';
+    k.style.transform = `translate(${e.x.toFixed(1)}px, ${e.y.toFixed(1)}px) ${obrot}`;
+    k.style.width = e.w.toFixed(1) + 'px';
+    k.style.height = e.h.toFixed(1) + 'px';
+    // z bliska więcej treści, nie większa karta (O4): opis tylko wtedy, gdy się zmieści
+    k.classList.toggle('mala', e.h < 96 || e.w < 150);
+    k.classList.toggle('duza', e.h > 210 && e.w > 260);
+    k.classList.toggle('zaznaczona', r.zaznaczona);
+    k.classList.toggle('niesiona', r.niesiona);
+    k.classList.toggle('potracona', r.potracona);
+    k.classList.toggle('wybrana', stan.wybrany === r.id);
+  }
+  for (const [id, k] of karty) if (!widziane.has(id) && !k.hidden) k.hidden = true;
+  const nakladki = [];
+  for (const g of s.grupy) {
+    if (!g.obrys) continue;
+    const e = reka.naEkran(g.obrys);
+    nakladki.push(el('div', { klasa: 'obrys-grupy' + (g.zaznaczona ? ' zaznaczona' : ''), styl: `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px` }));
+  }
+  for (const gn of s.gniazda) {
+    const e = reka.naEkran(gn);
+    nakladki.push(el('div', { klasa: 'gniazdo', styl: `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px` }));
+  }
+  for (const u of s.uchwyty) nakladki.push(el('div', { klasa: 'uchwyt', styl: `left:${u.sx}px;top:${u.sy}px` }));
+  if (s.ramka) nakladki.push(el('div', { klasa: 'ramka', styl: `left:${s.ramka.x}px;top:${s.ramka.y}px;width:${s.ramka.w}px;height:${s.ramka.h}px` }));
+  nak.replaceChildren(...nakladki);
+}
+function zamontujSciane(tresc) {
+  if (scianaEl && scianaEl !== tresc && odlaczReke) { odlaczReke(); odlaczReke = null; }
+  karty.clear();
+  scianaEl = tresc;
+  tresc.classList.add('sciana');
+  tresc.replaceChildren(el('div', { klasa: 'sciana-karty' }), el('div', { klasa: 'sciana-reka' }));
+  odlaczReke = podepnijReke(tresc, reka, {
+    naZmiane: (s) => {
+      if (s.zaznaczone.length === 1 && projekt(s.zaznaczone[0]) && stan.wybrany !== s.zaznaczone[0]) wybierz(s.zaznaczone[0], { zeSciany: true });
+      rysujSciane();
+    },
+    naDwuklik: (id) => { if (projekt(id)) otworzKarte90(id); },
+  });
+  if (rekaGotowa) requestAnimationFrame(() => { if (!reka.stan().rzeczy.some((r) => { const e = reka.naEkran(r); return e.x < tresc.clientWidth && e.y < tresc.clientHeight && e.x + e.w > 0 && e.y + e.h > 0; })) calaSciana(); else rysujSciane(); });
+}
+function odmontujSciane(tresc) {
+  if (scianaEl !== tresc) return;
+  if (odlaczReke) { odlaczReke(); odlaczReke = null; }
+  scianaEl = null;
+  karty.clear();
+}
+
+// --- wybór projektu: jeden dla wszystkich okien -------------------------------------------------------------------------
+function wybierz(id, { zeSciany = false } = {}) {
+  stan.wybrany = id;
+  if (!zeSciany && reka.rzeczy.has(id) && !reka.gest) { reka.zaznacz?.([reka.celKliku(id)]); }
+  odswiezRodzaj('karta');
+  odswiezRodzaj('lista');
+  odswiezRodzaj('puls');
+  rysujSciane();
+}
+
+// --- Zagraj (G1): zwykły klik zmienia grę w oknie gry, Shift otwiera obok, Ctrl w nowej karcie -------------------------
+function zagraj(p, e = {}) {
+  if (!p || !p.gra) return;
+  if (e.ctrlKey || e.metaKey) { window.open(p.gra, '_blank', 'noopener'); return; }
+  const u = uklad();
+  const gry = U.oknaUkladu(u).filter((o) => o.rodzaj === 'swiat');
+  const ostatnie = gry.find((o) => o.id === stan.ostatnieOknoGry) || gry[gry.length - 1] || null;
+  if (ostatnie && !e.shiftKey) {
+    stan.ostatnieOknoGry = ostatnie.id;
+    zmienUklad(U.zmienOkno(u, ostatnie.id, { adres: p.gra, projekt: p.id }));
+    return;
+  }
+  const nowe = U.noweOkno('swiat', { adres: p.gra, projekt: p.id });
+  stan.ostatnieOknoGry = nowe.id;
+  const obok = ostatnie && U.oknaDrzewa(u.drzewo).some((o) => o.id === ostatnie.id) ? ostatnie.id : U.najwiekszeOkno(u, obszarRect());
+  zmienUklad(U.podziel(u, obok, 'obok', nowe, { udzial: ostatnie ? 0.5 : 0.42 }));
+  komunikat(e.shiftKey ? `${p.tytul}: nowe okno gry obok.` : `${p.tytul} w nowym oknie gry. Następne „▶” zmienia grę tutaj, Shift otwiera obok.`);
+}
+
+// --- okna: rodzaje ----------------------------------------------------------------------------------------------------
+const NAZWY = { sciana: 'Ściana', swiat: 'Gra', karta: 'Karta', lista: 'Lista', puls: 'Puls', notatki: 'Notatki', pusty: 'Pusty' };
+const OPISY = {
+  sciana: 'Wszystkie projekty jako karty: układasz ręką, grupujesz, przybliżasz.',
+  swiat: 'Gra w oknie: „▶” przy projekcie zmienia grę tutaj.',
+  karta: 'Wszystko o zaznaczonym projekcie (albo przypiętym).',
+  lista: 'Wszystkie projekty w tabeli: szukaj, sortuj, graj.',
+  puls: 'Rytm commitów dzień po dniu, wszystkich albo zaznaczonego.',
+  notatki: 'Twoja notatka w tym oknie; zostaje po odświeżeniu.',
+  pusty: 'Wybierz, co ma pokazywać to okno.',
+};
+
+// Sandbox ramki gry jak w Warsztacie, z bezpiecznikiem Startu: adres pod tym samym adresem co Jaskinia nigdy nie dostaje
+// allow-same-origin (inaczej mógłby zdjąć z siebie piaskownicę); świat z kodem w Miejscu (/gosc/) najwęższy.
+function piaskownica(adres) {
+  if (/^\/gosc\//.test(adres)) return 'allow-scripts allow-pointer-lock';
+  try { if (new URL(adres, location.href).origin === location.origin) return 'allow-scripts allow-forms allow-pointer-lock'; } catch { return 'allow-scripts'; }
+  return 'allow-scripts allow-same-origin allow-forms allow-pointer-lock';
+}
+
+const RODZAJ = {
+  sciana: {
+    tytul: () => '',
+    utworz: (tresc) => zamontujSciane(tresc),
+    zniszcz: (tresc) => odmontujSciane(tresc),
+    zmiana: () => rysujSciane(),
+  },
+  swiat: {
+    tytul: (o) => projekt(o.projekt)?.tytul || '',
+    utworz: (tresc, o) => rysujSwiat(tresc, o),
+    odswiez: (tresc, o) => { if (tresc.dataset.adres !== (o.adres || '')) rysujSwiat(tresc, o); },
+  },
+  karta: { tytul: (o) => (o.przypiete ? `przypięta: ${projekt(o.przypiete)?.tytul || ''}` : projekt(stan.wybrany)?.tytul || ''), utworz: (t, o) => rysujKarte(t, o), odswiez: (t, o) => rysujKarte(t, o) },
+  lista: { tytul: () => `${stan.dane.projekty.length} projektów`, utworz: (t, o) => rysujListe(t, o), odswiez: (t, o) => rysujListe(t, o, true) },
+  puls: { tytul: () => '', utworz: (t, o) => rysujPuls(t, o), odswiez: (t, o) => rysujPuls(t, o) },
+  notatki: { tytul: () => '', utworz: (t, o) => rysujNotatki(t, o) },
+  pusty: { tytul: () => '', utworz: (t, o) => rysujPusty(t, o) },
+};
+
+function rysujSwiat(tresc, o) {
+  tresc.dataset.adres = o.adres || '';
+  if (!o.adres) {
+    tresc.replaceChildren(el('div', { klasa: 'puste-okno' },
+      el('p', { tekst: 'Tu zagra gra.' }),
+      el('p', { klasa: 'ciche', tekst: '„▶” przy projekcie na Ścianie, w Liście albo w Karcie zmienia grę w tym oknie; Shift + „▶” otwiera grę obok, Ctrl + „▶” w nowej karcie przeglądarki.' })));
+    return;
+  }
+  const ramka = el('iframe', { src: o.adres, title: projekt(o.projekt)?.tytul || 'Gra', sandbox: piaskownica(o.adres), allow: 'fullscreen; gamepad; autoplay', referrerpolicy: 'no-referrer' });
+  tresc.replaceChildren(ramka);
+}
+
+function sparkline(dni, ileDni = 90, w = 300, h = 34) {
+  const dzis = new Date();
+  const wart = [];
+  for (let i = ileDni - 1; i >= 0; i--) {
+    const d = new Date(dzis.getTime() - i * 86400000).toISOString().slice(0, 10);
+    wart.push(Number(dni[d]) || 0);
+  }
+  const max = Math.max(1, ...wart);
+  const bw = w / wart.length;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('class', 'iskry');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  wart.forEach((v, i) => {
+    if (!v) return;
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    const bh = Math.max(1.5, (v / max) * h);
+    r.setAttribute('x', (i * bw).toFixed(2)); r.setAttribute('y', (h - bh).toFixed(2));
+    r.setAttribute('width', Math.max(1, bw - 0.6).toFixed(2)); r.setAttribute('height', bh.toFixed(2));
+    svg.append(r);
+  });
+  return svg;
+}
+
+function rysujKarte(tresc, o) {
+  const p = projekt(o.przypiete || stan.wybrany);
+  if (!p) {
+    tresc.replaceChildren(el('div', { klasa: 'puste-okno' }, el('p', { tekst: 'Zaznacz projekt na Ścianie albo w Liście.' }), el('p', { klasa: 'ciche', tekst: 'Karta pokazuje zaznaczony projekt; „przypnij” zostawia go tu na stałe.' })));
+    return;
+  }
+  const rodzina = stan.dane.rodziny.find((r) => r.id === p.rodzina);
+  const fakt = (n, w) => el('div', { klasa: 'fakt' }, el('span', { tekst: n }), el('strong', { tekst: w }));
+  tresc.replaceChildren(el('div', { klasa: 'karta-okno', 'data-zycie': p.zycie, styl: `--zyw:${swiezosc(p.ostatni).toFixed(3)}` },
+    el('header', { klasa: 'ko-gora' },
+      el('h2', { tekst: p.tytul }),
+      el('div', { klasa: 'ko-przyciski' },
+        p.gra ? el('button', { type: 'button', klasa: 'glowny', tekst: '▶ Zagraj', title: 'W oknie gry (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => zagraj(p, e) }) : null,
+        el('button', { type: 'button', tekst: o.przypiete ? 'odepnij' : 'przypnij', title: o.przypiete ? 'Karta znowu pokazuje zaznaczony projekt' : 'Karta zostaje przy tym projekcie', onclick: () => zmienUklad(U.zmienOkno(uklad(), o.id, { przypiete: o.przypiete ? null : p.id })) }))),
+    el('div', { klasa: 'ko-zycie' }, el('span', { klasa: 'zycie-znak', tekst: p.zycie }), el('span', { tekst: `ostatni push ${kiedyLudzko(p.ostatni)}` }), rodzina ? el('span', { klasa: 'ciche', tekst: rodzina.nazwa }) : null),
+    p.opis ? el('p', { klasa: 'ko-opis', tekst: p.opis }) : el('p', { klasa: 'ko-opis ciche', tekst: 'Repo nie ma jeszcze opisu tożsamości.' }),
+    el('div', { klasa: 'ko-fakty' },
+      fakt('commity', p.commity.toLocaleString('pl-PL')),
+      fakt('gałęzie', String(p.ileGalezi)),
+      fakt('PR (otwarte)', `${p.pr.razem} (${p.pr.otwarte})`),
+      fakt('powstało', p.utworzone ? new Date(p.utworzone).toLocaleDateString('pl-PL') : '—'),
+      fakt('języki', p.jezyki.slice(0, 3).map((j) => `${j.nazwa} ${Math.round(j.udzial * 100)}%`).join(', ') || '—')),
+    el('div', { klasa: 'ko-sekcja' }, el('h3', { tekst: 'Ostatnie 90 dni' }), sparkline(p.dni)),
+    p.galezie.length ? el('div', { klasa: 'ko-sekcja' }, el('h3', { tekst: `Gałęzie (${p.galezie.length}), najświeższe` }),
+      el('ul', { klasa: 'ko-galezie' }, ...p.galezie.slice(0, 8).map((g) => el('li', {},
+        el('code', { tekst: g.nazwa }), el('span', { klasa: 'ciche', tekst: ` ${kiedyLudzko(g.kiedy)}${g.przed ? ` · +${g.przed} przed głównym` : ''}` }))))) : null,
+    el('div', { klasa: 'ko-linki' },
+      p.gra ? el('a', { href: p.gra, target: '_blank', rel: 'noopener', tekst: '↗ gra w nowej karcie' }) : null,
+      p.zrodlo ? el('a', { href: p.zrodlo, target: '_blank', rel: 'noopener', tekst: '↗ kod' }) : null)));
+}
+
+function rysujListe(tresc, o, tylkoWybor = false) {
+  // tabelę rysujemy od nowa tylko wtedy, gdy zmieniły się dane, szukanie albo sortowanie; sam wybór przestawia wiersze
+  const klucz = `${stan.wczytano}|${o.szukaj || ''}|${o.sort || ''}`;
+  if (tylkoWybor && tresc.querySelector('table')) {
+    for (const tr of tresc.querySelectorAll('tbody tr')) tr.classList.toggle('wybrany', tr.dataset.id === stan.wybrany);
+    if (tresc.dataset.klucz === klucz) return;
+  }
+  tresc.dataset.klucz = klucz;
+  const sort = o.sort || 'zycie', szukaj = (o.szukaj || '').toLowerCase();
+  const KOL = [['tytul', 'Projekt'], ['zycie', 'Życie'], ['ostatni', 'Ostatnio'], ['commity', 'Kom.'], ['ileGalezi', 'Gał.']];
+  let lista = stan.dane.projekty.filter((p) => !szukaj || `${p.tytul} ${p.nazwa} ${p.opis}`.toLowerCase().includes(szukaj));
+  if (sort === 'tytul') lista = [...lista].sort((a, b) => a.tytul.localeCompare(b.tytul, 'pl'));
+  else if (sort === 'ostatni' || sort === 'commity' || sort === 'ileGalezi') lista = [...lista].sort((a, b) => b[sort] - a[sort]);
+  const pole = el('input', { type: 'search', klasa: 'lista-szukaj', placeholder: 'Szukaj projektu…', value: o.szukaj || '' });
+  pole.addEventListener('input', () => { o.szukaj = pole.value; zmienUklad(U.zmienOkno(uklad(), o.id, { szukaj: pole.value }), { doHistorii: false }); });
+  const tabela = el('table', { klasa: 'lista' },
+    el('thead', {}, el('tr', {}, ...KOL.map(([k, n]) => el('th', { klasa: sort === k ? 'sort' : null, title: 'Sortuj', onclick: () => zmienUklad(U.zmienOkno(uklad(), o.id, { sort: k }), { doHistorii: false }) }, n)), el('th', {}, ''))),
+    el('tbody', {}, ...lista.map((p) => el('tr', { 'data-id': p.id, 'data-zycie': p.zycie, klasa: stan.wybrany === p.id ? 'wybrany' : null, onclick: () => wybierz(p.id), ondblclick: () => otworzKarte90(p.id) },
+      el('td', {}, el('strong', { tekst: p.tytul }), p.nazwa !== p.tytul ? el('span', { klasa: 'ciche', tekst: ' ' + p.nazwa }) : null),
+      el('td', {}, el('span', { klasa: 'zycie-znak', tekst: p.zycie })),
+      el('td', { tekst: kiedyLudzko(p.ostatni) }),
+      el('td', { klasa: 'liczba', tekst: p.commity.toLocaleString('pl-PL') }),
+      el('td', { klasa: 'liczba', tekst: String(p.ileGalezi) }),
+      el('td', {}, p.gra ? el('button', { type: 'button', klasa: 'zagraj', tekst: '▶', title: 'Zagraj (Shift: obok, Ctrl: w nowej karcie)', onclick: (e) => { e.stopPropagation(); zagraj(p, e); } }) : null)))));
+  const fokus = document.activeElement && tresc.contains(document.activeElement) && document.activeElement.classList.contains('lista-szukaj');
+  tresc.replaceChildren(el('div', { klasa: 'lista-okno' }, pole, el('div', { klasa: 'lista-przewijana' }, tabela)));
+  if (fokus) { pole.focus(); pole.setSelectionRange(pole.value.length, pole.value.length); }
+}
+
+function rysujPuls(tresc) {
+  const p = projekt(stan.wybrany);
+  const wszystkie = sumaDni(stan.dane.projekty), jego = p ? sumaDni([p]) : null;
+  const ileDni = 180, dzis = Date.now();
+  const dni = [];
+  for (let i = ileDni - 1; i >= 0; i--) { const d = new Date(dzis - i * 86400000).toISOString().slice(0, 10); dni.push(d); }
+  const W = Math.max(320, tresc.clientWidth - 24), H = Math.max(120, Math.min(260, tresc.clientHeight - 90));
+  const max = Math.max(1, ...dni.map((d) => wszystkie.get(d) || 0));
+  const bw = W / dni.length;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('class', 'puls-wykres');
+  dni.forEach((d, i) => {
+    const v = wszystkie.get(d) || 0, j = jego ? jego.get(d) || 0 : 0;
+    if (!v) return;
+    const g = document.createElementNS(ns, 'g');
+    const t = document.createElementNS(ns, 'title'); t.textContent = `${d}: ${v} commitów${p ? `, w tym ${p.tytul}: ${j}` : ''}`; g.append(t);
+    const r = document.createElementNS(ns, 'rect');
+    const skala = (x) => Math.sqrt(x / max) * (H - 4); // pierwiastek: jeden dzień z tysiącem commitów nie spłaszcza reszty
+    const bh = Math.max(1.5, skala(v));
+    r.setAttribute('x', (i * bw).toFixed(2)); r.setAttribute('y', (H - bh).toFixed(2)); r.setAttribute('width', Math.max(1, bw - 1).toFixed(2)); r.setAttribute('height', bh.toFixed(2)); r.setAttribute('class', 'wszystkie');
+    g.append(r);
+    if (j) {
+      const r2 = document.createElementNS(ns, 'rect');
+      const jh = Math.max(1.5, skala(j));
+      r2.setAttribute('x', (i * bw).toFixed(2)); r2.setAttribute('y', (H - jh).toFixed(2)); r2.setAttribute('width', Math.max(1, bw - 1).toFixed(2)); r2.setAttribute('height', jh.toFixed(2)); r2.setAttribute('class', 'jego');
+      g.append(r2);
+    }
+    svg.append(g);
+  });
+  const tydzien = stan.dane.projekty.map((x) => ({ x, n: dni.slice(-7).reduce((s, d) => s + (Number(x.dni[d]) || 0), 0) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n).slice(0, 6);
+  const suma = dni.reduce((s, d) => s + (wszystkie.get(d) || 0), 0);
+  tresc.replaceChildren(el('div', { klasa: 'puls-okno' },
+    el('div', { klasa: 'puls-naglowek' },
+      el('strong', { tekst: `${suma.toLocaleString('pl-PL')} commitów w ${ileDni} dni` }),
+      el('span', { klasa: 'ciche', tekst: p ? ` · na złoto: ${p.tytul}` : ' · zaznacz projekt, żeby zobaczyć jego udział' }),
+      el('span', { klasa: 'ciche prawo', tekst: `najwyżej ${max} dziennie · skala pierwiastkowa` })),
+    svg,
+    el('div', { klasa: 'puls-tydzien' }, el('span', { klasa: 'ciche', tekst: 'Ostatnie 7 dni: ' }),
+      ...(tydzien.length ? tydzien.map((y) => el('button', { type: 'button', klasa: 'puls-projekt' + (y.x.id === stan.wybrany ? ' wybrany' : ''), tekst: `${y.x.tytul} ${y.n}`, onclick: () => wybierz(y.x.id) })) : [el('span', { klasa: 'ciche', tekst: 'cisza' })]))));
+}
+
+function rysujNotatki(tresc, o) {
+  const pole = el('textarea', { klasa: 'notatki-pole', placeholder: 'Pisz tu; notatka zostaje w tym oknie i w tym układzie (w tej przeglądarce).' });
+  pole.value = o.tekst || '';
+  let zegar = 0;
+  pole.addEventListener('input', () => { clearTimeout(zegar); zegar = setTimeout(() => zmienUklad(U.zmienOkno(uklad(), o.id, { tekst: pole.value.slice(0, 20000) }), { doHistorii: false }), 400); });
+  tresc.replaceChildren(pole);
+}
+
+function rysujPusty(tresc, o) {
+  tresc.replaceChildren(el('div', { klasa: 'pusty-wybor' },
+    el('p', { klasa: 'pusty-pytanie', tekst: 'Co ma pokazywać to okno?' }),
+    el('div', { klasa: 'pusty-siatka' }, ...U.RODZAJE.filter((r) => r !== 'pusty').map((r) => el('button', { type: 'button', onclick: () => zmienRodzaj(o.id, r) },
+      el('strong', { tekst: NAZWY[r] }), el('span', { tekst: OPISY[r] }))))));
+}
+
+// --- powłoka: obszar, okna, szczeliny, pływające, cały obszar -------------------------------------------------------------
+const oknaDom = new Map(); // id okna → { el, rodzaj, tresc }
+const obszarRect = () => { const r = $('obszar').getBoundingClientRect(); return { x: 0, y: 0, w: Math.round(r.width), h: Math.round(r.height) }; };
+
+function zmienRodzaj(id, rodzaj) {
+  const u = uklad();
+  if (rodzaj === 'sciana') {
+    // Ściana jest jedna (jedna ręka): przechodzi do tego okna, a dotychczasowe zostaje puste
+    const stara = U.oknaUkladu(u).find((o) => o.rodzaj === 'sciana' && o.id !== id);
+    let nowy = u;
+    if (stara) nowy = U.zmienOkno(nowy, stara.id, { rodzaj: 'pusty' });
+    zmienUklad(U.zmienOkno(nowy, id, { rodzaj }));
+    if (stara) komunikat('Ściana jest jedna: przeszła do tego okna.');
+    return;
+  }
+  zmienUklad(U.zmienOkno(u, id, { rodzaj }));
+}
+
+function naglowek(o, plywa) {
+  const wybor = el('select', { klasa: 'rodzaj', title: 'Co ma pokazywać to okno?', 'aria-label': 'Co ma pokazywać to okno?' },
+    ...U.RODZAJE.map((r) => el('option', { value: r, selected: r === o.rodzaj, tekst: NAZWY[r] })));
+  wybor.addEventListener('change', () => zmienRodzaj(o.id, wybor.value));
+  const u = uklad(), pelne = u.pelne === o.id;
+  const g = (tekst, title, akcja, klasa = '') => el('button', { type: 'button', klasa: 'ng ' + klasa, title, tekst, onclick: (e) => { e.stopPropagation(); akcja(e); } });
+  return el('header', { klasa: 'naglowek', 'data-id': o.id },
+    wybor,
+    el('span', { klasa: 'ng-tytul', tekst: RODZAJ[o.rodzaj]?.tytul(o) || '' }),
+    el('span', { klasa: 'ng-przyciski' },
+      o.rodzaj === 'swiat' && o.adres ? g('↗', 'Ta gra w nowej karcie przeglądarki', () => window.open(o.adres, '_blank', 'noopener')) : null,
+      o.rodzaj === 'swiat' && o.adres ? g('⟳', 'Wczytaj grę od nowa', () => { const t = oknaDom.get(o.id)?.tresc; if (t) rysujSwiat(t, o); }) : null,
+      !plywa ? g('⇆', 'Podziel obok (nowe okno z prawej)', () => zmienUklad(U.podziel(uklad(), o.id, 'obok'))) : null,
+      !plywa ? g('⇅', 'Podziel pod spodem', () => zmienUklad(U.podziel(uklad(), o.id, 'pod'))) : null,
+      g(plywa ? '⊟' : '⧉', plywa ? 'Wstaw z powrotem do układu' : 'Wyjmij na wolne miejsce (okno pływające)', () => (plywa ? zmienUklad(U.wstaw(uklad(), o.id)) : wyjmijOkno(o.id))),
+      g('⛶', pelne ? 'Z powrotem (też dwuklik na pasku albo Esc)' : 'Na cały obszar (też dwuklik na pasku albo Ctrl+Spacja)', () => zmienUklad(U.pelne(uklad(), o.id)), pelne ? 'aktywny' : ''),
+      g('×', 'Zamknij okno (sąsiad bierze jego miejsce; Ctrl+Z wraca)', () => zmienUklad(U.zamknij(uklad(), o.id)), 'zamknij')));
+}
+
+function wyjmijOkno(id) {
+  const r = oknaDom.get(id)?.el.getBoundingClientRect(), a = $('obszar').getBoundingClientRect();
+  const R = obszarRect();
+  const w = Math.min(R.w - 40, Math.max(MIN_W, r ? r.width * 0.8 : R.w * 0.5)), h = Math.min(R.h - 40, Math.max(MIN_H, r ? r.height * 0.8 : R.h * 0.6));
+  const x = r ? r.left - a.left + 24 : (R.w - w) / 2, y = r ? r.top - a.top + 24 : (R.h - h) / 2;
+  zmienUklad(U.wyjmij(uklad(), id, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }));
+}
+
+// Okno Karty na 90% obszaru (R3: dwuklik „aby zajmował 90% ekranu”), pływające i przypięte; Esc albo × zamyka.
+function otworzKarte90(id) {
+  const R = obszarRect();
+  zmienUklad(U.dodajPlywajace(uklad(), U.noweOkno('karta', { przypiete: id }), { x: Math.round(R.w * 0.05), y: Math.round(R.h * 0.05), w: Math.round(R.w * 0.9), h: Math.round(R.h * 0.9) }));
+}
+
+function rysujOknoTresc(wpis, o) {
+  const r = RODZAJ[o.rodzaj];
+  if (wpis.rodzaj !== o.rodzaj) {
+    const stary = RODZAJ[wpis.rodzaj];
+    if (stary && stary.zniszcz) stary.zniszcz(wpis.tresc);
+    wpis.tresc.className = 'tresc';
+    wpis.tresc.removeAttribute('data-adres');
+    wpis.tresc.replaceChildren();
+    wpis.rodzaj = o.rodzaj;
+    r.utworz(wpis.tresc, o);
+  } else if (r.odswiez) r.odswiez(wpis.tresc, o);
+  else if (r.zmiana) r.zmiana(wpis.tresc, o);
+}
+
+function rysuj() {
+  const u = uklad();
+  const A = obszarRect();
+  const { okna: prost, szczeliny } = U.prostokaty(u.drzewo, A);
+  const wszystkie = U.oknaUkladu(u);
+  const znane = new Set(wszystkie.map((o) => o.id));
+  for (const [id, wpis] of oknaDom) {
+    if (znane.has(id)) continue;
+    const r = RODZAJ[wpis.rodzaj];
+    if (r && r.zniszcz) r.zniszcz(wpis.tresc);
+    wpis.el.remove();
+    oknaDom.delete(id);
+  }
+  const obszar = $('obszar');
+  const polozenie = new Map(prost.map((p) => [p.id, p]));
+  u.plywajace.forEach((p, i) => polozenie.set(p.okno.id, { ...p.rect, plywa: true, z: 10 + i }));
+  for (const o of wszystkie) {
+    let wpis = oknaDom.get(o.id);
+    if (!wpis) {
+      const sek = el('section', { klasa: 'okno', 'data-id': o.id });
+      const tresc = el('div', { klasa: 'tresc' });
+      sek.append(el('header'), tresc);
+      obszar.append(sek);
+      wpis = { el: sek, tresc, rodzaj: null };
+      oknaDom.set(o.id, wpis);
+      podepnijOkno(sek, o.id);
+    }
+    const p = polozenie.get(o.id);
+    const pel = u.pelne === o.id;
+    const R = pel ? A : p;
+    wpis.el.classList.toggle('plywa', !!p.plywa && !pel);
+    wpis.el.classList.toggle('pelne', pel);
+    wpis.el.classList.toggle('za-pelnym', !!u.pelne && !pel);
+    wpis.el.style.cssText = `left:${R.x}px;top:${R.y}px;width:${R.w}px;height:${R.h}px;z-index:${pel ? 40 : p.plywa ? p.z : 1}`;
+    wpis.el.querySelector(':scope > header').replaceWith(naglowek(o, !!p.plywa));
+    if (p.plywa && !wpis.el.querySelector(':scope > .uchwyt-okna')) for (const k of ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw']) wpis.el.append(el('div', { klasa: 'uchwyt-okna', 'data-k': k }));
+    if (!p.plywa) for (const x of wpis.el.querySelectorAll(':scope > .uchwyt-okna')) x.remove();
+    rysujOknoTresc(wpis, o);
+  }
+  // szczeliny: ciągnięte ręką, dwuklik wyrównuje (stara: „dwuklik w szczelinę wyrównuje”)
+  const warstwa = $('szczeliny');
+  warstwa.replaceChildren(...(u.pelne ? [] : szczeliny.map((s) => el('div', {
+    klasa: 'szczelina ' + s.podzial, 'data-sciezka': s.sciezka,
+    styl: `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`,
+    title: 'Przeciągnij, żeby zmienić podział; dwuklik wyrównuje',
+  }))));
+  for (const d of warstwa.children) {
+    const s = szczeliny.find((x) => x.sciezka === d.dataset.sciezka);
+    d.addEventListener('pointerdown', (e) => ciagnijSzczeline(e, s));
+    d.addEventListener('dblclick', () => zmienUklad(U.ustawUdzial(uklad(), s.sciezka, 0.5)));
+  }
+  rysujZakladki();
+  opiszDane();
+  requestAnimationFrame(rysujSciane);
+}
+
+function ciagnijSzczeline(e, s) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const przed = uklad();
+  const a = $('obszar').getBoundingClientRect();
+  document.body.classList.add('ciagnie');
+  const ruch = (ev) => {
+    const u = U.ustawUdzial(uklad(), s.sciezka, U.udzialZWskaznika(s, ev.clientX - a.left, ev.clientY - a.top));
+    stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === u.id ? u : x)) };
+    rysuj();
+  };
+  const koniec = () => {
+    removeEventListener('pointermove', ruch); removeEventListener('pointerup', koniec); removeEventListener('pointercancel', koniec);
+    document.body.classList.remove('ciagnie');
+    const po = uklad();
+    stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === po.id ? przed : x)) };
+    zmienUklad(po);
+  };
+  addEventListener('pointermove', ruch); addEventListener('pointerup', koniec); addEventListener('pointercancel', koniec);
+}
+
+// Okno: pasek niesie (pływające przesuwa się i przykleja, okno układu zamienia się miejscami z oknem, na które je upuścisz),
+// dwuklik na pasku daje cały obszar, uchwyty pływającego zmieniają rozmiar z każdej krawędzi i rogu (R3, R4).
+function podepnijOkno(sek, id) {
+  sek.addEventListener('pointerdown', (e) => {
+    const u = uklad();
+    const o = U.znajdzOkno(u, id);
+    if (o && o.rodzaj === 'swiat') stan.ostatnieOknoGry = id;
+    const plywa = u.plywajace.some((p) => p.okno.id === id);
+    if (plywa && u.plywajace[u.plywajace.length - 1].okno.id !== id) zmienUklad(U.naWierzch(u, id), { doHistorii: false });
+    const uchwyt = e.target.closest('.uchwyt-okna');
+    if (uchwyt && e.button === 0) { e.preventDefault(); return gestOkna(e, id, uchwyt.dataset.k); }
+    const pasek = e.target.closest('header.naglowek');
+    if (!pasek || e.button !== 0 || e.target.closest('button, select, input, a')) return;
+    e.preventDefault();
+    gestOkna(e, id, 'ruch');
+  }, true);
+  sek.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('header.naglowek') || e.target.closest('button, select, input, a')) return;
+    zmienUklad(U.pelne(uklad(), id));
+  });
+}
+
+function gestOkna(e, id, tryb) {
+  const u0 = uklad();
+  const plywa = u0.plywajace.find((p) => p.okno.id === id);
+  const a = $('obszar').getBoundingClientRect();
+  const E = { lewo: 0, szer: Math.round(a.width), gora: 0, dol: Math.round(a.height) };
+  const x0 = e.clientX, y0 = e.clientY;
+  let ruszyl = false, cel = null, przyklej = null;
+  const start = plywa ? { ...plywa.rect } : null;
+  document.body.classList.add('ciagnie');
+  const zarys = $('zarys');
+  const ruch = (ev) => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!ruszyl && Math.hypot(dx, dy) < 5) return;
+    ruszyl = true;
+    if (plywa) {
+      let g = tryb === 'ruch' ? { ...start, x: start.x + dx, y: start.y + dy } : rozmiarOdKrawedzi(start, tryb, dx, dy, E);
+      g = { x: Math.round(Math.min(Math.max(g.x, 60 - g.w), E.szer - 60)), y: Math.round(Math.min(Math.max(g.y, 0), E.dol - 30)), w: Math.round(Math.max(MIN_W, g.w)), h: Math.round(Math.max(MIN_H, g.h)) };
+      const u = U.przesunPlywajace(uklad(), id, g);
+      stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === u.id ? u : x)) };
+      const w = oknaDom.get(id);
+      if (w) Object.assign(w.el.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+      if (tryb === 'ruch') {
+        przyklej = strefaPrzyklejania(ev.clientX - a.left, ev.clientY - a.top, E, 14);
+        pokazZarys(przyklej, a);
+      }
+      if (scianaEl && w && w.el.contains(scianaEl)) rysujSciane();
+      return;
+    }
+    // okno układu: cel zamiany to okno pod wskaźnikiem
+    zarys.hidden = true;
+    const pod = document.elementsFromPoint(ev.clientX, ev.clientY).map((x) => x.closest && x.closest('section.okno')).find((x) => x && x.dataset.id !== id && !x.classList.contains('plywa'));
+    cel = pod ? pod.dataset.id : null;
+    for (const [oid, w] of oknaDom) w.el.classList.toggle('cel-zamiany', oid === cel);
+    oknaDom.get(id)?.el.classList.add('niesione');
+  };
+  const koniec = () => {
+    removeEventListener('pointermove', ruch); removeEventListener('pointerup', koniec); removeEventListener('pointercancel', koniec);
+    document.body.classList.remove('ciagnie');
+    zarys.hidden = true;
+    for (const w of oknaDom.values()) w.el.classList.remove('cel-zamiany', 'niesione');
+    if (!ruszyl) return;
+    if (plywa) {
+      const po = uklad();
+      stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === po.id ? u0 : x)) };
+      if (przyklej) zmienUklad(U.przesunPlywajace(po, id, przyklej));
+      else zmienUklad(po);
+      return;
+    }
+    if (cel) { zmienUklad(U.zamien(uklad(), id, cel)); komunikat('Okna zamienione miejscami. Ctrl+Z wraca.'); }
+  };
+  addEventListener('pointermove', ruch); addEventListener('pointerup', koniec); addEventListener('pointercancel', koniec);
+}
+function pokazZarys(g, a) {
+  const z = $('zarys');
+  if (!g) { z.hidden = true; return; }
+  Object.assign(z.style, { left: a.left + g.x + 'px', top: a.top + g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+  z.hidden = false;
+}
+
+function odswiezRodzaj(rodzaj) {
+  for (const o of U.oknaUkladu(uklad())) {
+    if (o.rodzaj !== rodzaj) continue;
+    const w = oknaDom.get(o.id);
+    if (!w) continue;
+    const r = RODZAJ[rodzaj];
+    if (r.odswiez) r.odswiez(w.tresc, o);
+    const t = w.el.querySelector('.ng-tytul');
+    if (t) t.textContent = r.tytul(o);
+  }
+}
+
+// --- zakładki-układy (R11, R12) -----------------------------------------------------------------------------------------
+function rysujZakladki() {
+  const pas = $('zakladki');
+  pas.replaceChildren(...stan.stol.uklady.map((u) => el('button', {
+    type: 'button', klasa: 'zakladka' + (u.id === stan.stol.aktywny ? ' aktywna' : ''), 'data-id': u.id,
+    title: 'Klik: ten układ · dwuklik: zmień nazwę · prawy: menu układu',
+    onclick: () => { if (u.id !== stan.stol.aktywny) { stan.stol = { ...stan.stol, aktywny: u.id }; stan.wstecz = []; stan.naprzod = []; zapiszStol(); rysuj(); } },
+    ondblclick: () => zmienNazwe(u.id),
+    oncontextmenu: (e) => { e.preventDefault(); menuZakladki(u.id, e.clientX, e.clientY); },
+  }, u.nazwa)), el('button', { type: 'button', klasa: 'zakladka plus', title: 'Nowy układ', tekst: '+', onclick: (e) => menuNowejZakladki(e.clientX, e.clientY) }));
+}
+function zmienNazwe(id) {
+  const btn = $('zakladki').querySelector(`[data-id="${id}"]`);
+  const u = stan.stol.uklady.find((x) => x.id === id);
+  if (!btn || !u) return;
+  const pole = el('input', { klasa: 'zakladka-pole', value: u.nazwa, maxlength: '60' });
+  btn.replaceWith(pole);
+  pole.focus(); pole.select();
+  const zatwierdz = (tak) => {
+    const n = pole.value.trim();
+    if (tak && n && n !== u.nazwa) { stan.stol = { ...stan.stol, uklady: stan.stol.uklady.map((x) => (x.id === id ? { ...x, nazwa: n.slice(0, 60) } : x)) }; zapiszStol(); }
+    rysujZakladki();
+  };
+  pole.addEventListener('keydown', (e) => { if (e.key === 'Enter') zatwierdz(true); else if (e.key === 'Escape') zatwierdz(false); });
+  pole.addEventListener('blur', () => zatwierdz(true));
+}
+function dodajUklad(u) {
+  stan.stol = { ...stan.stol, uklady: [...stan.stol.uklady, u], aktywny: u.id };
+  stan.wstecz = []; stan.naprzod = [];
+  zapiszStol(); rysuj();
+}
+function menuZakladki(id, x, y) {
+  const u = stan.stol.uklady.find((q) => q.id === id);
+  if (!u) return;
+  otworzMenu(x, y, `Układ „${u.nazwa}”`, [
+    { nazwa: 'Zmień nazwę', skrot: '2× klik', wyk: () => zmienNazwe(id) },
+    { nazwa: 'Powiel', opis: 'Kopia pod nową nazwą: psuj ją śmiało', wyk: () => dodajUklad(U.powiel(u)) },
+    { nazwa: 'Przywróć ustawienie startowe', opis: u.start ? `Startowy „${U.STARTOWE[u.start]().nazwa}” od agentów; Ctrl+Z wraca` : 'Startowy „Przegląd”', wyk: () => { if (id !== stan.stol.aktywny) { stan.stol = { ...stan.stol, aktywny: id }; } zmienUklad(U.przywrocStartowy(uklad())); komunikat('Układ w ustawieniu startowym. Ctrl+Z wraca.'); } },
+    '-',
+    { nazwa: 'Usuń układ', wylaczone: stan.stol.uklady.length < 2, wyk: () => {
+      const zostaja = stan.stol.uklady.filter((q) => q.id !== id);
+      const kosz = u;
+      stan.stol = { ...stan.stol, uklady: zostaja, aktywny: stan.stol.aktywny === id ? zostaja[0].id : stan.stol.aktywny };
+      stan.wstecz = []; stan.naprzod = [];
+      zapiszStol(); rysuj();
+      komunikatZPrzywroceniem(`Usunięty układ „${kosz.nazwa}”.`, () => dodajUklad(kosz));
+    } },
+  ]);
+}
+function menuNowejZakladki(x, y) {
+  otworzMenu(x, y, 'Nowy układ', [
+    { nazwa: 'Pusty', opis: 'Jedno okno: wybierasz, co pokazuje, i dzielisz dalej', wyk: () => dodajUklad({ id: U.noweId('u'), nazwa: 'Mój układ', start: null, drzewo: { okno: U.noweOkno('pusty') }, plywajace: [], pelne: null }) },
+    { nazwa: 'Kopia tego', wyk: () => dodajUklad(U.powiel(uklad())) },
+    '-',
+    ...Object.keys(U.STARTOWE).map((k) => ({ nazwa: `Startowy: ${U.STARTOWE[k]().nazwa}`, wyk: () => dodajUklad(U.ukladStartowy(k)) })),
+  ]);
+}
+function komunikatZPrzywroceniem(tekst, przywroc) {
+  const t = $('komunikat');
+  t.replaceChildren(el('span', { tekst: tekst + ' ' }), el('button', { type: 'button', tekst: 'Przywróć', onclick: () => { t.hidden = true; przywroc(); } }));
+  t.hidden = false;
+  clearTimeout(komunikatZegar);
+  komunikatZegar = setTimeout(() => { t.hidden = true; }, 7000);
+}
+
+// --- menu (R17): na karcie Ściany, na pustej Ścianie, na pasku okna, na zakładce -----------------------------------------
+let menuEl = null;
+function zamknijMenu() { if (!menuEl) return false; menuEl.remove(); menuEl = null; return true; }
+function otworzMenu(x, y, naglowekTekst, pozycje) {
+  zamknijMenu();
+  const m = el('div', { klasa: 'menu', role: 'menu' },
+    el('div', { klasa: 'menu-naglowek', tekst: naglowekTekst }),
+    ...pozycje.filter(Boolean).map((p) => (p === '-' ? el('div', { klasa: 'menu-kreska' }) : el('button', {
+      type: 'button', role: 'menuitem', klasa: 'menu-pozycja', disabled: !!p.wylaczone, title: p.opis || null,
+      onclick: (e) => { zamknijMenu(); p.wyk(e); },
+    }, el('span', { tekst: p.nazwa }), p.skrot ? el('kbd', { tekst: p.skrot }) : null))));
+  m.addEventListener('keydown', (e) => {
+    const g = [...m.querySelectorAll('button:not([disabled])')];
+    const i = g.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (g.length) g[(i + (e.key === 'ArrowDown' ? 1 : g.length - 1) + g.length) % g.length].focus(); }
+  });
+  m.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.round(Math.max(4, Math.min(x, innerWidth - r.width - 4))) + 'px';
+  m.style.top = Math.round(Math.max(4, Math.min(y, innerHeight - r.height - 4))) + 'px';
+  menuEl = m;
+  m.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+}
+function menuSciany(e) {
+  const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.karta');
+  const s = reka.stan();
+  const ogolne = [
+    { nazwa: 'Całość: pokaż wszystkie', wyk: calaSciana },
+    { nazwa: 'Zaznacz wszystko', skrot: 'Ctrl+A', wyk: () => { reka.zaznaczWszystko(); rysujSciane(); } },
+    { nazwa: '↶ Cofnij na Ścianie', skrot: 'Ctrl+Z', wylaczone: !s.daSieCofnac, wyk: () => { reka.cofnij(); rysujSciane(); } },
+    { nazwa: '↷ Ponów na Ścianie', skrot: 'Ctrl+Y', wylaczone: !s.daSiePonowic, wyk: () => { reka.ponow(); rysujSciane(); } },
+    { nazwa: 'Przywróć układ startowy Ściany', opis: 'Siatka od najżywszych; Ctrl+Z oddaje Twój', wyk: przywrocStartowaSciane },
+  ];
+  if (!k) { otworzMenu(e.clientX, e.clientY, 'Ściana', ogolne); return; }
+  const p = projekt(k.dataset.id);
+  if (!p) return;
+  const z = s.zaznaczone, cel = reka.celKliku(p.id);
+  if (!z.includes(p.id) && !z.includes(cel)) { reka.zaznacz([cel]); rysujSciane(); }
+  const s2 = reka.stan();
+  const ile = new Set(s2.zaznaczone.flatMap((i) => (reka.grupy.has(i) ? reka.grupy.get(i).czlonkowie : [i]))).size;
+  otworzMenu(e.clientX, e.clientY, p.tytul, [
+    p.gra ? { nazwa: '▶ Zagraj', skrot: 'klik ▶', opis: 'W oknie gry', wyk: () => zagraj(p) } : null,
+    p.gra ? { nazwa: '▶ Zagraj obok', skrot: 'Shift', wyk: () => zagraj(p, { shiftKey: true }) } : null,
+    p.gra ? { nazwa: '↗ Zagraj w nowej karcie', skrot: 'Ctrl', wyk: () => zagraj(p, { ctrlKey: true }) } : null,
+    { nazwa: 'Karta na 90%', skrot: '2× klik', wyk: () => otworzKarte90(p.id) },
+    '-',
+    { nazwa: 'Grupuj zaznaczone', skrot: 'Ctrl+G', wylaczone: ile < 2, wyk: () => { reka.grupuj(); rysujSciane(); } },
+    { nazwa: 'Rozgrupuj', skrot: 'Ctrl+Shift+G', wylaczone: !s2.zaznaczone.some((i) => reka.grupy.has(i)), wyk: () => { reka.rozgrupuj(); rysujSciane(); } },
+    '-',
+    ...ogolne,
+  ]);
+}
+function menuOkna(id, x, y) {
+  const u = uklad(), o = U.znajdzOkno(u, id);
+  if (!o) return;
+  const plywa = u.plywajace.some((p) => p.okno.id === id);
+  otworzMenu(x, y, `Okno: ${NAZWY[o.rodzaj]}`, [
+    ...U.RODZAJE.filter((r) => r !== o.rodzaj).map((r) => ({ nazwa: `Pokaż: ${NAZWY[r]}`, opis: OPISY[r], wyk: () => zmienRodzaj(id, r) })),
+    '-',
+    !plywa ? { nazwa: 'Podziel obok', wyk: () => zmienUklad(U.podziel(uklad(), id, 'obok')) } : null,
+    !plywa ? { nazwa: 'Podziel pod spodem', wyk: () => zmienUklad(U.podziel(uklad(), id, 'pod')) } : null,
+    { nazwa: plywa ? 'Wstaw do układu' : 'Wyjmij na wolne miejsce', wyk: () => (plywa ? zmienUklad(U.wstaw(uklad(), id)) : wyjmijOkno(id)) },
+    { nazwa: u.pelne === id ? 'Z powrotem z całego obszaru' : 'Na cały obszar', skrot: 'Ctrl+Spacja', wyk: () => zmienUklad(U.pelne(uklad(), id)) },
+    { nazwa: 'Zamknij okno', wyk: () => zmienUklad(U.zamknij(uklad(), id)) },
+  ]);
+}
+
+// --- pomoc (O7: samowytłumaczalność) ------------------------------------------------------------------------------------
+function przelaczPomoc() { $('pomoc').hidden = !$('pomoc').hidden; $('guzik-pomoc').classList.toggle('aktywny', !$('pomoc').hidden); }
+
+// --- klawisze ----------------------------------------------------------------------------------------------------------
+let nadSciana = false, podWskaznikiem = null;
+addEventListener('pointerover', (e) => {
+  nadSciana = !!(scianaEl && scianaEl.contains(e.target));
+  podWskaznikiem = e.target.closest?.('section.okno')?.dataset.id || null;
+}, true);
+addEventListener('keydown', (e) => {
+  const pisze = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable;
+  if (e.key === 'Escape') {
+    if (zamknijMenu()) { e.preventDefault(); return; }
+    if (!$('pomoc').hidden) { przelaczPomoc(); return; }
+    const u = uklad();
+    if (u.pelne) { zmienUklad(U.pelne(u, u.pelne)); return; }
+    const top = u.plywajace[u.plywajace.length - 1];
+    if (top && top.okno.rodzaj === 'karta' && top.okno.przypiete && !nadSciana) { zmienUklad(U.zamknij(u, top.okno.id)); return; }
+    return;
+  }
+  if (pisze) return;
+  if (e.code === 'Space' && (e.ctrlKey || e.metaKey) && podWskaznikiem) { e.preventDefault(); zmienUklad(U.pelne(uklad(), podWskaznikiem)); return; }
+  if ((e.ctrlKey || e.metaKey) && !nadSciana && !reka.gest) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { if (cofnijUklad(false)) e.preventDefault(); return; }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { if (cofnijUklad(true)) e.preventDefault(); return; }
+  }
+  if (e.key === '?' || (e.key === 'F1')) { e.preventDefault(); przelaczPomoc(); }
+});
+addEventListener('pointerdown', (e) => { if (menuEl && !menuEl.contains(e.target)) zamknijMenu(); }, true);
+addEventListener('resize', () => rysuj());
+addEventListener('contextmenu', (e) => {
+  if (menuEl && menuEl.contains(e.target)) return;
+  if (scianaEl && scianaEl.contains(e.target)) { e.preventDefault(); menuSciany(e); return; }
+  const n = e.target.closest?.('header.naglowek');
+  if (n) { e.preventDefault(); menuOkna(n.dataset.id, e.clientX, e.clientY); }
+});
+
+// --- start ----------------------------------------------------------------------------------------------------------
+function pelnyEkran() {
+  if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); return; }
+  const p = document.documentElement.requestFullscreen?.();
+  if (p) p.catch(() => komunikat('Przeglądarka nie dała pełnego ekranu; F11 robi to samo.'));
+}
+function menuZnaku(x, y) {
+  otworzMenu(x, y, 'Jaskinia', [
+    { nazwa: document.fullscreenElement ? 'Wyjdź z pełnego ekranu' : 'Pełny ekran', skrot: 'F11', wyk: pelnyEkran },
+    { nazwa: 'Odśwież dane z Miejsca', wyk: () => wczytajDane() },
+    { nazwa: 'Jak to działa', skrot: '?', wyk: przelaczPomoc },
+    '-',
+    { nazwa: 'Przywróć wszystkie układy startowe', opis: 'Twoje układy zostają; startowe wracają jako nowe zakładki', wyk: () => { for (const u of U.ukladyStartowe()) stan.stol.uklady.push(u); stan.stol = { ...stan.stol }; zapiszStol(); rysuj(); } },
+  ]);
+}
+$('znak').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); menuZnaku(r.left, r.bottom + 2); });
+$('guzik-pelny').addEventListener('click', pelnyEkran);
+$('guzik-pomoc').addEventListener('click', przelaczPomoc);
+$('stan-danych').addEventListener('click', () => wczytajDane());
+document.addEventListener('fullscreenchange', () => $('guzik-pelny').classList.toggle('aktywny', !!document.fullscreenElement));
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - stan.wczytano > 120000) wczytajDane(); });
+setInterval(() => { if (document.visibilityState === 'visible') wczytajDane(); }, 5 * 60000);
+setInterval(opiszDane, 30000);
+addEventListener('pagehide', zapiszSciane);
+
+rysuj();
+wczytajDane();
