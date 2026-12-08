@@ -14,7 +14,7 @@ import { obejdz } from './obserwator.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
-import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
+import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
@@ -259,6 +259,17 @@ export class Miejsce {
 
   async _obsluz(request) {
     const sciezka = new URL(request.url).pathname;
+    // Sesja z ciastka drzwi, gdy sekret sesji leży tylko w tym obiekcie (drzwi-http.mjs: sekretDrzwi). Pyta Worker, zanim
+    // ustali, kto przyszedł; oddajemy samo imię i poświadczenie, nigdy sekret. Z zewnątrz tu nie wejść: Worker nie
+    // przekazuje tej ścieżki i buduje nagłówki do Miejsca od zera, więc x-wewnetrzne nie przyjdzie od przeglądarki.
+    // Ta prośba niczego nie zapisuje poza jednorazowym wylosowaniem sekretu i nie liczy się jako żądanie gościa.
+    if (sciezka === ADRES_SESJI_WEWN) {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      let c = null;
+      try { c = await request.json(); } catch { c = null; }
+      const s = await sesjaZZetonow(this, c && Array.isArray(c.zetony) ? c.zetony : []);
+      return new Response(JSON.stringify(s ? { ok: true, ...s } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
     // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu: zanim to żądanie cokolwiek zapisze.
     await this._punktWersji();
     this._zapamietajAdres(request);

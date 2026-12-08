@@ -3,3 +3,10 @@
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY
   Cache-Control: no-store
+
+# Strona zaproszenia (jednorazowy link właściciela, 8 XII 2026): tak samo, i bez wysyłania adresu dalej.
+/zaproszenie/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer

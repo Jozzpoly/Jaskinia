@@ -8,7 +8,7 @@ import { skrot } from './miejsce.mjs';
 import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
-import { CIALO_DRZWI_NAJWYZEJ } from './drzwi-http.mjs';
+import { CIALO_DRZWI_NAJWYZEJ, ADRES_SESJI_WEWN } from './drzwi-http.mjs';
 import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
 export { Miejsce } from './miejsce-do.mjs';
 
@@ -39,7 +39,7 @@ async function cialoZGranica(request, granica) {
 // buduje od zera, więc nic, co przysłał klient, nie przejdzie jako tożsamość.
 async function miejsce(request, env, ctx) {
   if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
-  const k = await ktoTo(request, env);
+  const k = await ktoTo(request, env, { sesjaZMiejsca: sesjaZMiejsca(env) });
   if (!k.ok) return json({ blad: k.blad }, k.status);
   const naglowki = new Headers({ 'x-kto': k.kto });
   // Jeśli tożsamość przyszła z ciastka drzwi, Miejsce dostaje też poświadczenie, którym ją otwarto, i samo
@@ -68,6 +68,18 @@ async function miejsce(request, env, ctx) {
 // Miejsce pod tym samym adresem; poprzednie zostaje nietknięte pod swoją nazwą.
 const obiektMiejsca = (env) => env.MIEJSCE.get(env.MIEJSCE.idFromName(typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom'));
 
+// Gdy sekret sesji leży w samym Miejscu (nie ma ustawienia SEKRET_SESJI), ciastko drzwi sprawdza Miejsce. Worker podaje
+// mu same żetony z ciastka i dostaje { imie, poswiadczenie } albo null; sekret nie wychodzi z obiektu (drzwi-http.mjs).
+// Nagłówek x-wewnetrzne ustawia tylko Worker: do Miejsca idą nagłówki budowane od zera, nigdy te od przeglądarki.
+const sesjaZMiejsca = (env) => (env && env.MIEJSCE ? async (zetony) => {
+  const odp = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_SESJI_WEWN, {
+    method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ zetony }),
+  }));
+  if (!odp.ok) return null;
+  const o = await odp.json().catch(() => null);
+  return o && o.ok === true && typeof o.imie === 'string' ? { imie: o.imie, poswiadczenie: typeof o.poswiadczenie === 'string' ? o.poswiadczenie : '' } : null;
+} : null);
+
 // Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytać wolno bez klucza
 // (6 XII 2026, słowa właściciela: dom jest dla gości i zwiedzających): kto przychodzi bez klucza, jest zwiedzającym
 // i widzi to, co ustawienie `widzi` obszaru zostawia otwarte dla wszystkich (worker/srodowisko.mjs). Do 6 XII ten front
@@ -84,7 +96,7 @@ async function srodowisko(request, env, url) {
   const drzwi = url.pathname.startsWith('/api/drzwi/');
   let kto = '', poswiadczenieSesji = '';
   if (maTozsamosc(request)) {
-    const k = await ktoTo(request, env);
+    const k = await ktoTo(request, env, { sesjaZMiejsca: sesjaZMiejsca(env) });
     // Ciastko mogło się przeterminować albo zostać po innym Miejscu: wtedy czytamy dalej jak bez klucza,
     // zamiast odmawiać wszystkiego komuś, kto po prostu ma stare ciastko w przeglądarce.
     // Ciastko z CUDZEGO adresu to nie „stare ciastko w przeglądarce”, a żądanie wysłane przez obcą stronę:

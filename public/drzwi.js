@@ -56,9 +56,11 @@ async function wejdzDotknieciem() {
   });
 }
 
-// Założenie: tylko dla wpuszczonego właściciela, więc `naglowki` nosi jego klucz, jeśli wszedł kluczem.
-async function dodajUrzadzenie(nazwa, naglowki = {}) {
-  const z = await zad('zacznij', { cel: 'zaloz' }, naglowki);
+// Założenie: dla wpuszczonego właściciela (`naglowki` nosi jego klucz, jeśli wszedł kluczem) albo dla tego, kto ma
+// jednorazowe zaproszenie z linku (strona /zaproszenie/, 8 XII 2026): wtedy drzwi od razu go wpuszczają.
+async function dodajUrzadzenie(nazwa, naglowki = {}, { zaproszenie } = {}) {
+  const zZaproszeniem = typeof zaproszenie === 'string' && zaproszenie ? { zaproszenie } : {};
+  const z = await zad('zacznij', { cel: 'zaloz', ...zZaproszeniem }, naglowki);
   const p = await navigator.credentials.create({
     publicKey: {
       challenge: b64uDo(z.wyzwanie),
@@ -77,6 +79,7 @@ async function dodajUrzadzenie(nazwa, naglowki = {}) {
   if (!p) throw new Error('przeglądarka nie założyła poświadczenia');
   if (typeof p.response.getAuthenticatorData !== 'function') throw new Error('ta przeglądarka nie oddaje authenticatorData wprost (getAuthenticatorData); drzwi jej jeszcze nie obsługują - powiedz nam, która to');
   return zad('zapisz', {
+    ...zZaproszeniem,
     wyzwanie: z.wyzwanie,
     nazwa: nazwa || 'urządzenie',
     clientDataJSON: b64uZ(p.response.clientDataJSON),

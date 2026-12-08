@@ -31,7 +31,9 @@ export function wczytajKlucze(env = {}) {
   return { ok: true, wpisy };
 }
 
-export async function ktoTo(request, env = {}) {
+// `opcje.sesjaZMiejsca(zetony)`: gdy nie ma ustawienia SEKRET_SESJI, sekret sesji leży w samym Miejscu (drzwi-http.mjs:
+// sekretDrzwi) i ciastko sprawdza Miejsce; Worker dostaje od niego tylko { imie, poswiadczenie } albo null.
+export async function ktoTo(request, env = {}, opcje = {}) {
   const k = wczytajKlucze(env);
   if (!k.ok) return k;
   const naglowek = request.headers.get('authorization') || '';
@@ -48,11 +50,16 @@ export async function ktoTo(request, env = {}) {
   // (podrzucone stało przed prawdziwym i odbierało właścicielowi tożsamość: niezależny atak, 19 XI 2026).
   const zetony = ciastkaZNaglowka(request.headers.get('cookie'));
   const sekret = sekretSesji(env);
-  if (zetony.length && sekret) {
+  const pytajMiejsce = !sekret && typeof opcje.sesjaZMiejsca === 'function';
+  if (zetony.length && (sekret || pytajMiejsce)) {
     let sesja = null;
-    for (const zeton of zetony) {
-      sesja = await czytajSesje(sekret, zeton).catch(() => null);
-      if (sesja) break;
+    if (sekret) {
+      for (const zeton of zetony) {
+        sesja = await czytajSesje(sekret, zeton).catch(() => null);
+        if (sesja) break;
+      }
+    } else {
+      sesja = await Promise.resolve().then(() => opcje.sesjaZMiejsca(zetony)).catch(() => null);
     }
     // SĄSIEDNI ADRES NIE JEST OBCY DLA PRZEGLĄDARKI. `workers.dev` stoi na publicznej liście sufiksów, więc
     // wszystkie podglądy tego konta (`<galaz>-jaskinia.jozzpoly.workers.dev`) dzielą jedną domenę rejestrowalną

@@ -1,0 +1,47 @@
+// Strona zaproszenia (8 XII 2026, Opus Code): jednorazowy link od agenta zakłada właścicielowi wejście dotknięciem
+// i od razu go wpuszcza (worker/drzwi-http.mjs: ZAPROSZENIE). Żeton przychodzi w części adresu po „#”, której przeglądarka
+// nie wysyła w żądaniu strony; zaraz po wczytaniu znika z paska adresu i z historii (history.replaceState), a do drzwi idzie
+// tylko w ciele dwóch żądań. Błędy z przeglądarki i z drzwi pokazujemy dosłownie, jak w drzwi.js: zgadywanie byłoby gorsze.
+
+export function zetonZAdresu(hash) {
+  const m = /(?:^#|&)z=([A-Za-z0-9_-]{32,256})(?:&|$)/.exec(String(hash || ''));
+  return m ? m[1] : null;
+}
+
+// Nazwa urządzenia na liście jego wejść: z tego, co przeglądarka mówi o systemie, bez niczego więcej.
+export function nazwaUrzadzenia(nav = {}) {
+  const p = (nav.userAgentData && nav.userAgentData.platform) || '';
+  const ua = String(nav.userAgent || '');
+  const s = p || ((/(iPhone|iPad|Android|Windows|Macintosh|Linux)/.exec(ua) || [])[1] || '');
+  return s ? `wejście z zaproszenia (${s === 'Macintosh' ? 'Mac' : s})` : 'wejście z zaproszenia';
+}
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const pokaz = (id) => { for (const k of ['dotknij', 'gotowe']) $(k).hidden = k !== id; };
+  const powiedz = (tekst) => { $('komunikat').textContent = tekst; $('komunikat').hidden = !tekst; };
+  const zeton = zetonZAdresu(location.hash);
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  const start = async () => {
+    // Już wpuszczony właściciel (drugie kliknięcie w ten sam link na tym urządzeniu) nie zakłada nic drugi raz:
+    // przeglądarka odmówiłaby założenia poświadczenia, które już ma, a bez okna potrafi przy tym zawisnąć.
+    const stan = window.Drzwi ? await window.Drzwi.stanDrzwi().catch(() => null) : null;
+    if (stan && stan.poswiadczen !== undefined) { pokaz('gotowe'); return; }
+    if (!zeton) { powiedz('Ten adres działa tylko z linkiem zaproszenia. Poproś agenta o nowy link.'); return; }
+    if (!window.Drzwi || !window.Drzwi.umieDotkniecie()) { powiedz('Ta przeglądarka nie umie wejścia dotknięciem. Otwórz link w Chrome, Edge albo Safari.'); return; }
+    pokaz('dotknij');
+    $('guzik').addEventListener('click', async () => {
+      $('guzik').disabled = true;
+      powiedz('');
+      try {
+        const d = await window.Drzwi.dodajUrzadzenie(nazwaUrzadzenia(navigator), {}, { zaproszenie: zeton });
+        if (d && d.wpuszczone) { pokaz('gotowe'); return; }
+        powiedz('Urządzenie zostało dodane, ale drzwi nie wpuściły od razu: wejdź na Start i dotknij „Wejdź”.');
+      } catch (e) {
+        powiedz(String((e && e.message) || e));
+        $('guzik').disabled = false;
+      }
+    });
+  };
+  if (window.Drzwi) start(); else window.addEventListener('DOMContentLoaded', start, { once: true });
+}
