@@ -135,7 +135,8 @@ const reka = new Reka({ ustawienia: { styk: true, przechyl: true, wspolrzedne: f
 let odlaczReke = null;
 let rekaZainicjowana = false;
 
-function domyslnyUkladReki(projekty, rodziny) {
+// `zapisane: false` liczy sam układ od agentów, bez miejsc zapisanych ręką (dla „Przywróć układ startowy”, 8 XII).
+function domyslnyUkladReki(projekty, rodziny, { zapisane = true } = {}) {
   const wynik = [];
   const aktywne = rodziny
     .map((f) => ({
@@ -158,7 +159,7 @@ function domyslnyUkladReki(projekty, rodziny) {
     const drzewoP = zbudujDrzewo(f.lista.map((p, pi) => ({ i: pi, waga: wagaProjektu(p), karty: 1 })), Math.max(32, refF.w - 8), Math.max(22, refF.h - 27));
     for (const [pi, pr] of rozwinDrzewoCiekle(drzewoP, cialo.x, cialo.y, cialo.w, cialo.h, 14, true)) {
       const p = f.lista[pi];
-      const mx = p.miejsceZapisane;
+      const mx = zapisane ? p.miejsceZapisane : null;
       if (mx) {
         const mw = Math.max(56, Math.min(2400, Number.isFinite(mx.szer) ? mx.szer : Math.round(pr.w * (mx.skala || 1))));
         const mh = Math.max(40, Math.min(1800, Number.isFinite(mx.wys) ? mx.wys : Math.round(pr.h * (mx.skala || 1))));
@@ -880,6 +881,188 @@ function aktualizujPrzyciskiReki() {
   $('reka-ponow').disabled = !s.daSiePonowic;
 }
 
+// --- MENU POD PRAWYM, POWRÓT DO UKŁADU STARTOWEGO, KARTA UPUSZCZONA NA OKNO ŚWIATA (8 XII 2026, Opus czatu) ---
+// Wiersze jego 100% (wspólna pamięć agentów, sto-procent.md): R17 menu pod prawym na rzeczy, grupie i pustym miejscu
+// (stara je miała); R10 zawsze jest droga powrotu (jego słowa z 13 X: „zawsze dało się naprawić odzyskać,
+// zresetować”); R16 przeciąganie między oknami (21 X: „prubowałem przerzucić przedmioty na scene, przeciagając je”).
+
+// Układ ręki od agentów jednym aktem: Ctrl+Z (albo ↶) oddaje poprzedni co do piksela; z kluczem akt idzie do Miejsca
+// jak każdy ruch ręki. Z mozaiki przechodzi „po mojemu”, bo tylko tam układ widać.
+function przywrocUkladStartowy() {
+  if (stan.tryb !== 'archipelag') przelaczTryb('archipelag');
+  const akt = reka.ustawUklad(domyslnyUkladReki(stan.projekty, stan.rodziny, { zapisane: false }), 'uklad-startowy');
+  if (stan.t >= 0.5) animujMorfDo(0);
+  else { dopasujKamereReki(); rysujArchipelag(); }
+  aktualizujPrzyciskiReki();
+  // komunikat po próbie zapisu aktu (inaczej przykryłby go komunikat o zapisie gościa)
+  const pokaz = (n = 0) => {
+    if (zapisyWToku && n < 40) { setTimeout(() => pokaz(n + 1), 120); return; }
+    toast(akt ? 'Układ startowy przywrócony. Ctrl+Z albo ↶ oddaje Twój poprzedni.' : 'Układ już jest startowy.');
+  };
+  pokaz();
+}
+
+let menuReki = null;
+function zamknijMenuReki() {
+  if (!menuReki) return false;
+  menuReki.remove();
+  menuReki = null;
+  return true;
+}
+// Menu jak w starej: nagłówek, pozycje ze skrótem, kreski; mieści się zawsze na ekranie; strzałki i Enter z klawiatury.
+function otworzMenuReki(x, y, naglowek, pozycje) {
+  zamknijMenuReki();
+  const m = el('div', { klasa: 'menu-reki', role: 'menu', 'aria-label': naglowek },
+    el('div', { klasa: 'menu-naglowek', tekst: naglowek }),
+    ...pozycje.map((p) => (p === '-' ? el('div', { klasa: 'menu-kreska', role: 'separator' }) : el('button', {
+      type: 'button', role: 'menuitem', klasa: 'menu-pozycja', disabled: !!p.wylaczone, title: p.opis || null,
+      klik: () => { zamknijMenuReki(); p.wyk(); },
+    }, el('span', { tekst: p.nazwa }), p.skrot ? el('kbd', { tekst: p.skrot }) : null))));
+  m.addEventListener('keydown', (e) => {
+    const guziki = [...m.querySelectorAll('button:not([disabled])')];
+    const i = guziki.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = guziki.length;
+      if (n) guziki[(i + (e.key === 'ArrowDown' ? 1 : n - 1) + n) % n].focus();
+    } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zamknijMenuReki(); }
+  });
+  m.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.round(Math.max(4, Math.min(x, innerWidth - r.width - 4))) + 'px';
+  m.style.top = Math.round(Math.max(4, Math.min(y, innerHeight - r.height - 4))) + 'px';
+  menuReki = m;
+  m.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+}
+
+function celMenuNaMapie(e) {
+  const pod = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+  const zbliz = (sel) => (pod && typeof pod.closest === 'function' ? pod.closest(sel) : null);
+  const karta = zbliz('.dzialka');
+  if (karta) {
+    const p = stan.projekty.find((x) => x.id === karta.getAttribute('data-id'));
+    if (p) return { rodzaj: 'karta', p };
+  }
+  const wyspa = zbliz('.wyspa-rodziny');
+  if (wyspa) {
+    const fid = wyspa.getAttribute('data-rodzina');
+    const nazwa = wyspa.querySelector('.wyspa-nazwa')?.textContent || '';
+    const f = stan.rodziny.find((x) => (fid ? x.id === fid : x.nazwa === nazwa));
+    if (f) return { rodzaj: 'rodzina', f };
+  }
+  return { rodzaj: 'pusto' };
+}
+
+function pozycjeOgolne() {
+  const reczny = !!odlaczReke, s = reka.stan();
+  return [
+    ...(reczny ? [
+      { nazwa: 'Całość: pokaż wszystko', wyk: () => { dopasujKamereReki(); rysujArchipelag(); } },
+      { nazwa: 'Zaznacz wszystko', skrot: 'Ctrl+A', wyk: () => { reka.zaznaczWszystko(); rysujArchipelag(); } },
+      { nazwa: '↶ Cofnij', skrot: 'Ctrl+Z', wylaczone: !s.daSieCofnac, wyk: () => { reka.cofnij(); rysujArchipelag(); } },
+      { nazwa: '↷ Ponów', skrot: 'Ctrl+Y', wylaczone: !s.daSiePonowic, wyk: () => { reka.ponow(); rysujArchipelag(); } },
+    ] : []),
+    { nazwa: 'Przywróć układ startowy', opis: 'Układ ręki od agentów; Ctrl+Z oddaje Twój poprzedni', wyk: przywrocUkladStartowy },
+    '-',
+    reczny
+      ? { nazwa: 'Tryb: mozaika', opis: 'Wszystko nadmuchane na całe okno', wyk: () => animujMorfDo(1) }
+      : { nazwa: 'Tryb: po mojemu', opis: 'Twój układ: przesuwasz karty, rodziny i grupy', wyk: () => animujMorfDo(0) },
+    { nazwa: 'Jak to działa: gesty i klawisze', wyk: () => { if (!stan.wyjasniaj) $('przelacz-wyjasnij').click(); } },
+  ];
+}
+
+function menuNaMapie(e) {
+  const cel = celMenuNaMapie(e);
+  const reczny = !!odlaczReke;
+  const czlonkowie = (fid) => stan.projekty.filter((x) => x.rodzina === fid).map((x) => x.id);
+  const nazwaRodziny = (fid) => stan.rodziny.find((x) => x.id === fid)?.nazwa || 'rodzina';
+  if (cel.rodzaj === 'karta') {
+    const p = cel.p;
+    // jak w Figmie: prawy na rzeczy spoza zaznaczenia zaznacza ją (z jej grupą), żeby „Grupuj” i reszta wiedziały, o co chodzi
+    if (reczny) {
+      const z = reka.stan().zaznaczone, cel2 = reka.celKliku(p.id);
+      if (!z.includes(p.id) && !z.includes(cel2)) { reka.zaznacz([cel2]); rysujArchipelag(); }
+    }
+    const s = reka.stan();
+    const ileRzeczy = new Set(s.zaznaczone.flatMap((id) => (reka.grupy.has(id) ? reka.grupy.get(id).czlonkowie : [id]))).size;
+    const adres = p.strona || p.adresGry;
+    otworzMenuReki(e.clientX, e.clientY, p.tytul, [
+      p.adresGry ? { nazwa: '▶ Zagraj', opis: 'W oknie świata', wyk: () => uruchomSwiat(p) } : null,
+      adres && !p.kodowy ? { nazwa: '↗ Otwórz w nowej karcie', wyk: () => window.open(adres, '_blank', 'noopener') } : null,
+      { nazwa: '⛶ Wnętrze 90%', skrot: '2× klik', wyk: () => otworzKomore90(p.id) },
+      { nazwa: 'Karta Prawdy w Inspektorze', wyk: () => wybierzProjekt(p.id) },
+      ...(reczny ? ['-',
+        { nazwa: `Zaznacz całą rodzinę „${nazwaRodziny(p.rodzina)}”`, wyk: () => { reka.zaznacz(czlonkowie(p.rodzina)); rysujArchipelag(); } },
+        { nazwa: 'Grupuj zaznaczone', skrot: 'Ctrl+G', wylaczone: ileRzeczy < 2, wyk: () => { reka.grupuj(); rysujArchipelag(); } },
+        { nazwa: 'Rozgrupuj', skrot: 'Ctrl+Shift+G', wylaczone: !s.zaznaczone.some((id) => reka.grupy.has(id)), wyk: () => { reka.rozgrupuj(); rysujArchipelag(); } },
+      ] : []),
+      '-',
+      ...pozycjeOgolne(),
+    ].filter(Boolean));
+    return;
+  }
+  if (cel.rodzaj === 'rodzina') {
+    const f = cel.f;
+    otworzMenuReki(e.clientX, e.clientY, `Rodzina ${f.nazwa}`, [
+      reczny ? { nazwa: 'Zaznacz całą rodzinę', opis: 'Potem G, strzałki albo przeciągnięcie niesie ją całą', wyk: () => { reka.zaznacz(czlonkowie(f.id)); rysujArchipelag(); } } : null,
+      reczny ? '-' : null,
+      ...pozycjeOgolne(),
+    ].filter(Boolean));
+    return;
+  }
+  otworzMenuReki(e.clientX, e.clientY, reczny ? 'Ściana po mojemu' : 'Mozaika', pozycjeOgolne());
+}
+
+// Karta niesiona ręką i upuszczona na okno świata otwiera w nim swoją grę, a sama wraca na swoje miejsce (bez aktu).
+// Okno świeci, póki karta jest nad nim. Działa „po mojemu”, bo tylko tam karty się niesie.
+function podepnijUpuszczanieNaOkno() {
+  const sc = $('scena-swiata');
+  let swieci = false;
+  const niesionaGra = () => {
+    if (!odlaczReke || !reka.wLocie()) return null;
+    const s = reka.stan();
+    if (s.tryb !== 'ruch') return null;
+    const n = s.rzeczy.filter((r) => r.niesiona);
+    if (n.length !== 1) return null;
+    const p = stan.projekty.find((x) => x.id === n[0].id);
+    return p && p.adresGry ? p : null;
+  };
+  const nadOknem = (e) => {
+    if (sc.hidden) return false;
+    const r = sc.getBoundingClientRect();
+    return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
+  const swiec = (tak) => { if (tak !== swieci) { swieci = tak; sc.classList.toggle('cel-upuszczenia', tak); } };
+  addEventListener('pointermove', (e) => swiec(!!niesionaGra() && nadOknem(e)), true);
+  addEventListener('pointerup', (e) => {
+    const p = niesionaGra();
+    swiec(false);
+    if (!p || !nadOknem(e)) return;
+    reka.anulowanie();
+    uruchomSwiat(p);
+    rysujArchipelag();
+    toast(`${p.tytul}: gra w oknie świata, karta wróciła na swoje miejsce.`);
+  }, true);
+  addEventListener('pointercancel', () => swiec(false), true);
+}
+
+function podepnijMenuReki() {
+  const kont = $('mapa-kontener');
+  let zjedzone = false; // prawy w trakcie G odkłada chwyt (łącznik ręki zjada wtedy menu przeglądarki): menu też milczy
+  kont.addEventListener('pointerdown', (e) => { if (e.button === 2 && odlaczReke && reka.stan().tryb === 'chwytG') zjedzone = true; }, true);
+  kont.addEventListener('contextmenu', (e) => {
+    if (zjedzone) { zjedzone = false; return; }
+    e.preventDefault();
+    menuNaMapie(e);
+  });
+  addEventListener('pointerdown', (e) => { if (menuReki && !menuReki.contains(e.target)) zamknijMenuReki(); }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && zamknijMenuReki()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  for (const n of ['blur', 'resize']) addEventListener(n, zamknijMenuReki);
+  kont.addEventListener('wheel', zamknijMenuReki, { passive: true });
+  podepnijUpuszczanieNaOkno();
+}
+
 // --- KOMORA PROJEKTU NA 90% OKNA (2×KLIK NA DZIAŁCE, ESC WRACA CO DO PIKSELA) ---
 function otworzKomore90(id) {
   const p = stan.projekty.find((x) => x.id === id);
@@ -1505,6 +1688,7 @@ function rysujListePalety(q) {
     { nazwa: 'Motyw: Fundament (ciemny granat)', opis: 'Domyślny warsztat', wyk: () => ustawMotyw('fundament') },
     { nazwa: 'Motyw: Żar (ciepły ciemny)', opis: 'Ciepły wariant nocny', wyk: () => ustawMotyw('zar') },
     { nazwa: 'Motyw: Kataster (jasny papier mapowy)', opis: 'Wysoki kontrast dzienny', wyk: () => ustawMotyw('kataster') },
+    { nazwa: 'Układ: przywróć startowy', opis: 'Układ ręki od agentów; Ctrl+Z oddaje Twój poprzedni', wyk: () => przywrocUkladStartowy() },
     ...stan.projekty.map((p) => ({
       nazwa: `${p.adresGry ? '▶ ' : ''}${p.tytul}`,
       opis: `${p.nazwaRepo} · ${p.ileGalezi} gał.`,
@@ -1945,6 +2129,7 @@ function podepnijUI() {
 
   addEventListener('resize', () => requestAnimationFrame(rysujArchipelag));
   podepnijSzczeliny();
+  podepnijMenuReki();
 }
 
 // --- KANAŁ NA ŻYWO I ODŚWIEŻANIE ---

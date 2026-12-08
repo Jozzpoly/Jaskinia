@@ -1173,3 +1173,63 @@ body.tryb-wyjasnien .stol { top: 56px; }
   .stol { top: 64px; }
   body.tryb-wyjasnien .stol { top: 88px; }
 }
+
+/* --- MENU POD PRAWYM (R17) I KARTA UPUSZCZONA NA OKNO ŚWIATA (R16), 8 XII 2026 --- */
+.menu-reki {
+  position: fixed;
+  z-index: 110;
+  min-width: 230px;
+  max-width: 360px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--panel);
+  border: 1px solid var(--linia);
+  border-radius: 7px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+}
+.menu-naglowek {
+  padding: 5px 9px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--opis);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-pozycja {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tekst);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-pozycja:hover, .menu-pozycja:focus { background: var(--plyta); outline: none; }
+.menu-pozycja[disabled] { opacity: 0.4; cursor: default; background: transparent; }
+.menu-pozycja kbd { font: 500 10.5px/1 var(--mono); color: var(--opis); white-space: nowrap; }
+.menu-kreska { height: 1px; margin: 3px 6px; background: var(--linia); }
+.scena-swiata.cel-upuszczenia:not(.okno-swobodne) { position: relative; }
+.scena-swiata.cel-upuszczenia { outline: 3px solid var(--akcent); outline-offset: -3px; }
+.scena-swiata.cel-upuszczenia::after {
+  content: 'Upuść: zagraj tutaj';
+  position: absolute;
+  inset: 28px 0 0 0;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 12, 19, 0.8);
+  color: var(--akcent);
+  font-weight: 750;
+  font-size: 16px;
+  pointer-events: none;
+  z-index: 5;
+}

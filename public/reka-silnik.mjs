@@ -732,6 +732,29 @@ export class Reka {
     this._zmiana(); this._oglos(znow);
     return znow;
   }
+  // Cały układ naraz jako jeden akt (8 XII 2026, Opus czatu; wiersz R10 jego 100%, jego słowa z 13 X: „zawsze dało się
+  // naprawić odzyskać, zresetować”). Twarz podaje położenia (np. układ startowy od agentów), ręka kładzie je jednym aktem,
+  // więc Ctrl+Z oddaje dokładnie to, co było przed. Grupy zostają, jak były; rzeczy spoza listy stoją. Zwraca akt albo
+  // null, gdy nic się nie zmieniło.
+  ustawUklad(lista, co = 'uklad') {
+    if (this.gest) this.anulowanie();
+    const stanPrzed = this._grupyRzeczy(), przed = this._migawkaGrup();
+    for (const r of Array.isArray(lista) ? lista : []) {
+      const x = r && this.rzeczy.get(r.id);
+      if (x && okRect(r)) Object.assign(x, kopia(r));
+    }
+    return this._zapiszAkt(co, stanPrzed, przed);
+  }
+  // Zaznaczenie z zewnątrz (menu twarzy, np. „zaznacz całą rodzinę”): tylko znane rzeczy, wyjście z grupy, w którą weszła
+  // ręka, bez gestu i bez aktu.
+  zaznacz(ids) {
+    if (this.gest) return false;
+    this.zazn = new Set((Array.isArray(ids) ? ids : []).filter((id) => this.rzeczy.has(id) || this.grupy.has(id)));
+    this.wejscie = null;
+    this._oczyscZaznaczenie();
+    this._zmiana();
+    return true;
+  }
 
   // --- stan dla twarzy --------------------------------------------------------------------------------------------
   stan() {
