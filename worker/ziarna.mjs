@@ -518,7 +518,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         ci: { typ: 'dowolne', opis: 'ostatni przebieg CI {stan, dzien, galaz}' },
         aktywnosc: { typ: 'dowolne', opis: 'zwarty rytm aktywności {dni (ostatnie <=60 dni z ruchem), aktywne_dni, merge}' },
         jezyki: { typ: 'dowolne', opis: 'najważniejsze języki repozytorium [[jezyk, udzial]] (do 4 pozycji)' },
-        notatka_stanu: { typ: 'dowolne', opis: 'notatka stanu z repozytorium {tytul, data, status, faza, nastepne}: to, co repo samo mówi o swoim stanie (pole state pliku starej, dawniej stated)' },
+        notatka_stanu: { typ: 'dowolne', opis: 'notatka stanu z repozytorium {tytul, data, status, linia_statusu, faza, slowa_fazy, linia_fazy, nastepne, nastepne_linie, rodzaj_nastepnych, naglowek_nastepnych, wstep, linia_wstepu, plik, zmieniony, sha}: to, co repo samo mówi o swoim stanie, jeden do jednego z pola state pliku starej (dawniej stated); nastepne to lista zdań, nastepne_linie ich linie w pliku notatki' },
         ustalenia: { typ: 'dowolne', opis: 'wykryte rozjazdy prawdy repozytorium [{regula, waga, tytul, opis}] (do 5 pozycji)' },
         // Od 8 XII 2026 pola przeniesione ze starej jeden do jednego (plan przeniesienia starej, § 5.3): te same wartości, które
         // liczy jej tools/collect_git.py z pełnych klonów; obserwator bierze je z jej pliku dane/library.json.
@@ -526,7 +526,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         dni_tygodnia: { typ: 'dowolne', opis: 'commity według dnia tygodnia: 7 liczb w kolejności pliku starej (z pliku starej Jaskini)' },
         autorzy: { typ: 'dowolne', opis: 'autorzy commitów [[imię, ile]] (do 8; z pliku starej Jaskini)' },
         wspolautorzy: { typ: 'dowolne', opis: 'współautorzy z dopisków Co-Authored-By [[imię, ile]] (do 8; z pliku starej Jaskini)' },
-        readme: { typ: 'dowolne', opis: 'README: {sciezka, tytul, wstep} (wstęp do 600 znaków; z pliku starej Jaskini)' },
+        readme: { typ: 'dowolne', opis: 'README: {sciezka, tytul, wstep, z_box3d} (wstęp do 600 znaków; z_box3d tylko gdy README mówi, że to odgałęzienie Box3D; z pliku starej Jaskini)' },
         dokumenty_wejscia: { typ: 'dowolne', opis: 'dokumenty wejścia repo [{sciezka, tytul, kiedy}] (do 15; z pliku starej Jaskini)' },
         drzewo: { typ: 'dowolne', opis: 'kształt drzewa gałęzi domyślnej {pliki, md, md_datowane, kod_kb, md_kb, przeplywy, index_html, docs_index_html, licencja, duze_pliki, smieci} (z pliku starej Jaskini)' },
         rekord_dnia: { typ: 'dowolne', opis: 'dzień z największą liczbą commitów {dzien, commity} (z pliku starej Jaskini)' },

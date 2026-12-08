@@ -105,17 +105,28 @@ function drzewoZPliku(tr) {
 }
 // Notatka stanu: dziś stara pisze ją w `state` (to, co repo samo mówi o swoim stanie: tytuł, data, status, faza, następne
 // kroki); do 8 XII czytaliśmy tylko `stated`, które w jej pliku jest od tygodni puste, więc notatek nie było nigdzie.
+// Jeden do jednego naprawdę (8 XII wieczorem, po drugiej linii Opusa czatu): okno „Stan według repo” starej pokazuje też
+// plik notatki i jego wiek (path, sha, last_ts), odnośnik do linii statusu, nazwę sekcji następnych kroków (next_head,
+// next_kind) i linie każdego kroku; pierwsza wersja je gubiła, a status ucinała na 240 znakach, choć w pliku bywa 258.
+// Granice niżej są ponad najdłuższą wartością z pliku (8 XII: tytuł 58, status i wstęp 258, krok 169, nagłówek 78).
+const liniaLubNull = (v) => liczbaLubNull(v, 1e7);
 function notatkaZPliku(x) {
   const s = x.state && typeof x.state === 'object' && !Array.isArray(x.state) ? x.state : null;
-  if (s && (tekstLubNull(s.title, 100) || tekstLubNull(s.status, 240))) {
-    const nastepne = Array.isArray(s.next) ? s.next.map((n) => tekstLubNull(n && typeof n === 'object' ? n.t : n, 200)).filter(Boolean).slice(0, 5) : [];
-    return {
-      ...(tekstLubNull(s.title, 100) ? { tytul: tekstLubNull(s.title, 100) } : {}),
-      ...(tekstLubNull(s.date, 30) ? { data: tekstLubNull(s.date, 30) } : {}),
-      ...(tekstLubNull(s.status, 240) ? { status: tekstLubNull(s.status, 240) } : {}),
-      ...(tekstLubNull(s.phase, 120) ? { faza: tekstLubNull(s.phase, 120) } : {}),
-      ...(nastepne.length ? { nastepne } : {}),
-    };
+  if (s && (tekstLubNull(s.title, 200) || tekstLubNull(s.status, 1000))) {
+    const kroki = Array.isArray(s.next) ? s.next.map((n) => (n && typeof n === 'object' ? { t: tekstLubNull(n.t, 600), l: liniaLubNull(n.line) } : { t: tekstLubNull(n, 600), l: null })).filter((k) => k.t).slice(0, 12) : [];
+    const pola = [
+      ['tytul', tekstLubNull(s.title, 200)], ['data', tekstLubNull(s.date, 30)],
+      ['status', tekstLubNull(s.status, 1000)], ['linia_statusu', liniaLubNull(s.status_line)],
+      ['faza', tekstLubNull(s.phase, 200)], ['slowa_fazy', tekstLubNull(s.phase_words, 200)], ['linia_fazy', liniaLubNull(s.phase_line)],
+      ['nastepne', kroki.length ? kroki.map((k) => k.t) : null],
+      // linie kroków równolegle do `nastepne` (null, gdy krok nie ma linii), żeby `nastepne` zostało listą zdań dla dotychczasowych czytelników
+      ['nastepne_linie', kroki.some((k) => k.l !== null) ? kroki.map((k) => k.l) : null],
+      ['rodzaj_nastepnych', tekstLubNull(s.next_kind, 40)], ['naglowek_nastepnych', tekstLubNull(s.next_head, 200)],
+      ['wstep', tekstLubNull(s.lead, 1000)], ['linia_wstepu', liniaLubNull(s.lead_line)],
+      ['plik', tekstLubNull(s.path, 300)], ['zmieniony', czasZSekund(s.last_ts)],
+      ['sha', typeof s.sha === 'string' && /^[0-9a-f]{7,40}$/i.test(s.sha) ? s.sha.toLowerCase() : null],
+    ];
+    return Object.fromEntries(pola.filter(([, v]) => v !== null));
   }
   const st0 = Array.isArray(x.stated) && x.stated[0] && typeof x.stated[0] === 'object' ? x.stated[0] : null;
   return st0 && (tekstLubNull(st0.title || st0.file, 100) || tekstLubNull(st0.status || st0.summary, 240)) ? {
@@ -325,6 +336,8 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
           ...(tekstLubNull(x.readme.path, 200) ? { sciezka: tekstLubNull(x.readme.path, 200) } : {}),
           ...(tekstLubNull(x.readme.title, 200) ? { tytul: tekstLubNull(x.readme.title, 200) } : {}),
           ...(tekstLubNull(x.readme.lead, 600) ? { wstep: tekstLubNull(x.readme.lead, 600) } : {}),
+          // znaczek na karcie starej: README mówi, że to odgałęzienie Box3D (upstream_box3d); tylko prawda daje cechę
+          ...(x.readme.upstream_box3d === true ? { z_box3d: true } : {}),
         } : null,
         dokumenty_wejscia: Array.isArray(x.docs) ? x.docs.filter((dk) => dk && typeof dk === 'object' && tekstLubNull(dk.p, 200)).slice(0, 15).map((dk) => ({
           sciezka: tekstLubNull(dk.p, 200), ...(tekstLubNull(dk.t, 200) ? { tytul: tekstLubNull(dk.t, 200) } : {}), ...(czasZSekund(dk.ts) ? { kiedy: czasZSekund(dk.ts) } : {}),
