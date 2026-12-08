@@ -273,6 +273,19 @@ const title0 = await page.title();
 await J(id => __JASK.commit('test: zły adres', L => { L.wins[id].st = { url: 'javascript:parent.document.title="zle"', title: 'zły' }; }), mw); await wait(500);
 ok(await page.title() === title0 && await J(id => !!document.querySelector(`.win[data-id="${id}"] .lv-pick`) && !document.querySelector(`.win[data-id="${id}"] iframe`), mw), 'a stored javascript: address never runs: the window shows the picker');
 
+/* ================= the file and the Miejsce did not answer: data from this browser's memory ================= */
+// as ladowanie.mjs leaves it when both fetches fail after an earlier visit (checked on the live page 8 Dec 14:15)
+const zMemory = '"zrodla":{"plik":"2026-12-08T04:30:00Z","miejsce":"2026-12-08T11:01:00Z","repo_z_miejsca":29,"repo_z_nowszymi_commitami":0,"plik_z_pamieci":"Failed to fetch","blad_miejsca":"Failed to fetch"},';
+fs.writeFileSync(path.join(root, 'dist/_jk9_pamiec.html'), skel.replace(body, () => body.replace('"zrodla":{"plik":null,"miejsce":null,"repo_z_miejsca":0,"repo_z_nowszymi_commitami":0},', zMemory)));
+await page.goto(SRV.base + '/_jk9_pamiec.html');
+await wait(900); await J(() => document.fonts.ready); await wait(200);
+await page.click('.jk-brand'); await wait(300);
+await page.locator('.jk-menu >> text=/O danych/').first().click(); await wait(300);
+const odanych = (await page.locator('.jk-helpbox').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
+ok(/Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu/.test(odanych) && !/Miejsce nowej Jaskini \(stan/.test(odanych), '"O danych": the Miejsce did not answer, so its part is what this browser remembers', odanych.slice(0, 160));
+ok(/Pliku faktów nie dało się teraz pobrać/.test(odanych), '"O danych": the facts file is the one this browser remembers');
+fs.rmSync(path.join(root, 'dist/_jk9_pamiec.html'), { force: true });
+
 ok(errs.length === 0, 'no errors on the page', errs.slice(0, 3).join(' | '));
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); SRV.close();

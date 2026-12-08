@@ -1136,7 +1136,9 @@ function snapInfo(anchor) {
     // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
     // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
     f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
-    h('p', null, m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
+    // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
+    h('p', null, m && Z.blad_miejsca ? t('Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).', m.when)
+      : m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
       : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
       : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
     h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
