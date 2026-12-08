@@ -15,6 +15,8 @@ import { prostokatPrzyklejenia, strefaPrzyklejania, rozmiarOdKrawedzi, MIN_W, MI
 import * as U from './uklad.mjs';
 import { zbudujDane, kiedyLudzko, swiezosc, sumaDni, jakSprawdzicGre } from './dane.mjs';
 import { KARTECZKA, naprawKarteczki, jestIdKarteczki, pierwszaLinia, karteczkiNaBok } from './karteczki.mjs';
+// Doganianie Miejsca różnicą i spis stronami: ten sam moduł co w Warsztacie (#147), czyste funkcje bez DOM.
+import { calySpis, powodCalosci, wlozRoznice, listaJakSpis } from '../warsztat/doganianie.mjs';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cechy = {}, ...dzieci) {
@@ -123,13 +125,39 @@ function cofnijUklad(ponow = false) {
 
 // --- dane z Miejsca (Z3: odświeżają się same) ---------------------------------------------------------------------
 let czytamDane = false;
-async function wczytajDane() {
+// Trzymane rzeczy (id -> rzecz) i numer aktu, do którego są przeczytane. Kolejne odświeżenie pyta tylko o różnicę od tego
+// aktu: pod adresem właściciela 8 XII cały spis to 2 232 wiersze bazy i 783 KB, a różnica, gdy nic się nie zmieniło,
+// 14 wierszy i 116 B (karta otwarta przez dobę przy pełnym spisie co 5 minut to ok. 13% dobowego limitu całego konta).
+// Całość czytamy stronami, bo jeden kawałek spisu to najwyżej 1000 rzeczy, a dom miał wtedy 741.
+let mapaRzeczy = null, aktDanych = 0, bazaPelna = false;
+const czytajSpis = (sciezka) => fetch(sciezka, { headers: { accept: 'application/json' } }).then((o) => (o.ok ? o.json() : null)).catch(() => null);
+async function wczytajDane({ calosc = false } = {}) {
   if (czytamDane) return;
   czytamDane = true;
   try {
-    const odp = await fetch('/api/srodowisko/spis', { headers: { accept: 'application/json' } });
-    if (!odp.ok) throw new Error('spis ' + odp.status);
-    const spis = await odp.json();
+    let spis = null;
+    if (!calosc && mapaRzeczy && bazaPelna) {
+      const r = await czytajSpis('/api/srodowisko/spis?odlozone=razem&po=' + aktDanych);
+      if (!powodCalosci({ roznica: r, od: aktDanych, bazaPelna })) {
+        aktDanych = r.akt;
+        if (!r.rzeczy.length && stan.dane) {
+          stan.wczytano = Date.now();
+          opiszDane();
+          if (Date.now() - stan.zdrowieKiedy > ZDROWIE_CO) sprawdzGry();
+          return;
+        }
+        wlozRoznice(mapaRzeczy, r.rzeczy);
+        spis = { ...r, rzeczy: listaJakSpis(mapaRzeczy), wszystko: true };
+      }
+    }
+    if (!spis) {
+      const caly = await calySpis((pomin) => czytajSpis('/api/srodowisko/spis' + (pomin ? '?pomin=' + pomin : '')));
+      if (!caly || !Array.isArray(caly.rzeczy)) throw new Error('spis');
+      spis = caly;
+      mapaRzeczy = new Map(caly.rzeczy.map((x) => [x.id, x]));
+      bazaPelna = caly.wszystko === true;
+      aktDanych = Number.isInteger(caly.akt) ? caly.akt : 0;
+    }
     stan.dane = zbudujDane(spis);
     stan.wczytano = Date.now();
     if (!stan.wybrany || !projekt(stan.wybrany)) stan.wybrany = stan.dane.projekty[0]?.id || null;
@@ -1407,7 +1435,7 @@ function pelnyEkran() {
 function menuZnaku(x, y) {
   otworzMenu(x, y, 'Jaskinia', [
     { nazwa: document.fullscreenElement ? 'Wyjdź z pełnego ekranu' : 'Pełny ekran', skrot: 'F11', wyk: pelnyEkran },
-    { nazwa: 'Odśwież dane z Miejsca', wyk: () => wczytajDane() },
+    { nazwa: 'Odśwież dane z Miejsca', wyk: () => wczytajDane({ calosc: true }) },
     { nazwa: 'Jak to działa', skrot: '?', wyk: przelaczPomoc },
     '-',
     { nazwa: 'Przywróć wszystkie układy startowe', opis: 'Twoje układy zostają; startowe wracają jako nowe zakładki', wyk: () => { for (const u of U.ukladyStartowe()) stan.stol.uklady.push(u); stan.stol = { ...stan.stol }; zapiszStol(); rysuj(); } },
