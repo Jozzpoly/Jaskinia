@@ -477,6 +477,15 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         pytanie: { typ: 'tekst', opis: 'pytanie, wokół którego krąży rodzina' },
         stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania pliku, z którego pochodzą' },
       } }),
+    k('wiedza', { dla: 'wiedza/1', tytul: 'tytul', klucz: ['dzial', 'znak'], opis: 'Wpis wiedzy całości starej Jaskini (prolog, prawa, DNA, lekcje, metody, przypadki, kronika, otwarte sprawy): fakt przyniesiony przez obserwatora z jej pliku, nie dzieło. Treść stoi dokładnie tak jak w starej, żeby jej twarz czytała ją bez przepisywania (8 XII 2026, plan przeniesienia starej, § 5.3).',
+      cechy: {
+        dzial: { typ: 'tekst', wymagana: true, opis: 'prolog, prawo, dna, lekcja, metoda, przypadek, kronika albo otwarte (działy prolog, laws, dna, lessons, methods, cases, ledger, open pliku starej)' },
+        znak: { typ: 'tekst', wymagana: true, opis: 'stały znak wpisu w dziale: id ze starej, a gdy go nie ma, jego tytuł, data albo numer' },
+        kolejnosc: { typ: 'liczba', opis: 'miejsce wpisu w dziale, tak jak w pliku starej' },
+        tytul: { typ: 'tekst', wymagana: true, opis: 'tytuł albo pierwsze słowa wpisu' },
+        tresc: { typ: 'dowolne', wymagana: true, opis: 'wpis dokładnie tak, jak stoi w pliku starej (te same pola, albo sam tekst)' },
+        stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania pliku, z którego pochodzą' },
+      } }),
     // Klucz repozytorium to pełna nazwa małymi literami (<właściciel>/<nazwa>), nie numer z GitHuba: dwa źródła faktów
     // (API GitHuba i plik starej Jaskini) znają nazwę, a numer zna tylko API. Cena: zmiana nazwy u źródła to dziś NOWA
     // rzecz, a stara zostaje odłożona (znane ograniczenie, TYMCZASOWE.md). Numer zostaje zwykłą cechą.
@@ -553,7 +562,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     // Obszar drzwi: leżą tu poświadczenia (passkeye) właściciela. Zamknięty z obu stron - agenci nie mają tu
     // nic do roboty, a identyfikator poświadczenia jest uchwytem, więc nie wychodzi nawet jako nazwa.
     { nazwa: 'obszar-drzwi', rodzaj: 'obszar/1', meta: 'obszar_drzwi', cechy: { nazwa: 'Drzwi', opis: 'Poświadczenia, którymi właściciel wchodzi jednym dotknięciem (passkey). Leży tu sam klucz PUBLICZNY; klucz prywatny nie opuszcza jego telefonu.', ile_wolno: 'nic', uwaga: 'cisza', widzi: 'wlasciciel' } },
-    { nazwa: 'obszar-fakty', rodzaj: 'obszar/1', meta: 'obszar_fakty', cechy: { nazwa: 'Fakty', opis: 'Rzeczy w tym obszarze przynosi obserwator: to fakty z zewnątrz (repozytoria, gałęzie i rodziny projektów: z GitHuba albo z pliku starej Jaskini), nie dzieła właściciela. Obserwator prowadzi tu sam; właściciel je czyta.', ile_wolno: 'prowadzic', uwaga: 'cisza' } },
+    { nazwa: 'obszar-fakty', rodzaj: 'obszar/1', meta: 'obszar_fakty', cechy: { nazwa: 'Fakty', opis: 'Rzeczy w tym obszarze przynosi obserwator: to fakty z zewnątrz (repozytoria, gałęzie i rodziny projektów: z GitHuba albo z pliku starej Jaskini; wiedza całości starej Jaskini z jej pliku), nie dzieła właściciela. Obserwator prowadzi tu sam; właściciel je czyta.', ile_wolno: 'prowadzic', uwaga: 'cisza' } },
     { nazwa: 'uczestnik-wlasciciel', rodzaj: 'uczestnik/1', cechy: { imie: wlasciciel, rola: 'wlasciciel', opis: 'Właściciel Miejsca. Jego ruchy zawsze mają skutek; nieodwracalne decyzje należą tylko do niego.' } },
     { nazwa: 'uczestnik-srodowisko', rodzaj: 'uczestnik/1', cechy: { imie: 'srodowisko', rola: 'automat', opis: 'Samo środowisko: zasiewa rzeczy, bez których nie umie opisać siebie.' } },
     { nazwa: 'uczestnik-obserwator', rodzaj: 'uczestnik/1', cechy: { imie: 'obserwator', rola: 'automat', opis: 'Przynosi fakty z GitHuba (publiczne repozytoria i ich gałęzie) albo, gdy GitHub odmawia, z pliku faktów starej Jaskini. Nikt nie ma jego klucza: imię jest zastrzeżone, więc z zewnątrz nie da się pod nim robić ruchów.' } },

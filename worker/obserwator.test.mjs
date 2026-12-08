@@ -1666,3 +1666,48 @@ test('52. pola starej jeden do jednego (8 XII): godziny, dni, autorzy, README, d
   for (const k of ['godziny', 'dni_tygodnia', 'drzewo', 'notatka_stanu', 'rekord_dnia', 'cieplo', 'readme', 'autorzy', 'feniks', 'zgloszenia']) assert.equal(c2[k], undefined, k);
   assert.equal(c2.commity, 2024, 'pola sprzed 8 XII zostają, jak były');
 });
+
+test('53. wiedza całości starej (8 XII): wpis na rzecz wiedza/1 z treścią dokładnie jak w starej; zniknięty wpis z pełnego pliku zostaje odłożony, a działu, którego plik nie ma, nikt nie rusza', async () => {
+  const { s } = await swiat();
+  const prawo = { id: 'spokojne-wejscie', title: 'Spokojne wejście, dokładna głębia', text: 'Panorama otwiera się spokojnie.', origin: 'Twoje zachowanie', sources: [['Owner Walk 01', 'https://example.org/a']] };
+  const zrob = (wiedza, gen = '2026-12-08T04:30:00Z') => ({
+    estate: { generated: gen, coverage: { expected: 1, collected: 1, missing: [], unlisted: [], public: 1 } },
+    families: [],
+    repos: [{ name: 'JV-Web', private: false, empty: false, default: 'main', branches: [{ n: 'main', sha: 'abcdef123456', ts: 1795000000, a: 0, b: 0 }] }],
+    ...wiedza,
+  });
+  const g = github({ repos: [repoGH(77, 'JV-Web', { default_branch: 'main' })], galezie: { 'JV-Web': [galGH('main', 'abcdef123456')] } });
+  const baseFetch = g.fetchFn;
+  let plik = zrob({
+    prolog: [{ when: '23.05.2025', what: 'Simply Game, czyli „Vibe koding”.', kind: 'measured' }],
+    laws: [prawo, { id: 'druga', title: 'Druga', text: 'Tekst.' }, 42],
+    open: ['Feniks jako całość nie ma jednego repo.', 'Druga otwarta sprawa.'],
+    ledger: [{ t: '2026-10-08T20:47:35Z', who: 'GPT ↔ Codex', what: 'Tarcie', url: null }],
+  });
+  g.fetchFn = async (url, op) => (String(url).includes('library.json') ? odp(plik) : baseFetch(url, op));
+  const w1 = await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' });
+  assert.equal(w1.ok, true);
+  const wiedza = () => s.wszystkie({ rodzaj: 'wiedza/1', odlozone: 'razem' });
+  const zywe = () => wiedza().filter((x) => !x.odlozone);
+  assert.equal(zywe().length, 6, 'cztery działy, sześć poprawnych wpisów (liczba 42 odpada)');
+  const p1 = zywe().find((x) => x.cechy.dzial === 'prawo' && x.cechy.znak === 'spokojne-wejscie');
+  assert.deepEqual(p1.cechy.tresc, prawo, 'treść dokładnie jak w starej');
+  assert.equal(p1.cechy.tytul, 'Spokojne wejście, dokładna głębia');
+  assert.equal(p1.cechy.kolejnosc, 1);
+  const o2 = zywe().find((x) => x.cechy.dzial === 'otwarte' && x.cechy.kolejnosc === 2);
+  assert.equal(o2.cechy.tresc, 'Druga otwarta sprawa.', 'wpis będący samym tekstem zostaje tekstem');
+  assert.equal(zywe().find((x) => x.cechy.dzial === 'prolog').cechy.znak, '23.05.2025');
+  assert.ok((w1.luki || []).some((l) => /laws\[2\]/.test(l.blad)), 'zły wpis zostawia lukę z adresem');
+
+  // drugi, pełny plik: jedno prawo zniknęło, działu open nie ma wcale
+  plik = zrob({
+    prolog: [{ when: '23.05.2025', what: 'Simply Game, czyli „Vibe koding”.', kind: 'measured' }],
+    laws: [prawo],
+    ledger: [{ t: '2026-10-08T20:47:35Z', who: 'GPT ↔ Codex', what: 'Tarcie', url: null }],
+  }, '2026-12-08T07:30:00Z');
+  assert.equal((await obejscie(s, g, { biblioteka: 'https://przyklad.org/library.json' })).ok, true);
+  const druga = wiedza().find((x) => x.cechy.znak === 'druga');
+  assert.equal(druga.odlozone, true, 'wpis, którego nie ma w pełnym pliku, jest odłożony (odwracalnie)');
+  assert.equal(zywe().filter((x) => x.cechy.dzial === 'otwarte').length, 2, 'dział, którego plik nie ma, zostaje nietknięty');
+  assert.equal(p1.wersja, wiedza().find((x) => x.id === p1.id).wersja, 'wpis bez zmiany nie dostaje nowej wersji');
+});

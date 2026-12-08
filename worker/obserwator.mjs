@@ -65,6 +65,7 @@ const REPO_Z_PLIKU = ['pelna_nazwa', 'nazwa', 'adres', 'opis', 'strona', 'ostatn
 // kiedy, temat, przed, za i pr przynosi plik, ale znikają z gałęzi, gdy jej commit się zmienił (dotyczyłyby starego commita)
 const GALAZ_CECHY = ['repo', 'nazwa', 'commit', 'kiedy', 'temat', 'domyslna', 'przed', 'za', 'pr'];
 const RODZINA_CECHY = ['znak', 'nazwa', 'pytanie'];
+const WIEDZA_CECHY = ['dzial', 'znak', 'kolejnosc', 'tytul', 'tresc'];
 const MAX_PLIKU = 8 * 1024 * 1024; // plik ma ok. 400 KB; dużo większy to nie ten plik
 const WZOR_REPO = /^[A-Za-z0-9._-]{1,100}$/;
 const WZOR_ZNAKU = /^[A-Za-z0-9_-]{1,40}$/;
@@ -170,11 +171,41 @@ async function pobierzGalezie(fetchFn, naglowki, owner, nazwa) {
 // i błąd sieci dają stan 'brak' i lukę, nigdy wyjątek. Repozytoria, które nie są wprost publiczne (private różne od false),
 // pomijamy. Pojedynczy zepsuty wpis to luka i pominięcie wpisu, reszta pliku zostaje; pusta lista repozytoriów to 'brak'
 // (nieznane to nie zero). Wynik: { stan: 'ok'|'brak', zebrane (ISO z estate.generated), repos, rodziny, luki }.
+// WIEDZA CAŁOŚCI starej Jaskini (8 XII 2026, Opus Code; plan przeniesienia starej, § 5.3): działy prolog, laws, dna,
+// lessons, methods, cases, ledger i open jej pliku. Każdy wpis staje się rzeczą wiedza/1 z TREŚCIĄ DOKŁADNIE TAKĄ JAK
+// W STAREJ (te same pola), żeby jej twarz czytała ją bez przepisywania; dział, znak i kolejność są do szukania i układu.
+// Oddaje { dzialy: [nazwy działów obecnych w pliku], wpisy: [...] } albo null, gdy pliku działów nie ma wcale.
+export const DZIALY_WIEDZY = [['prolog', 'prolog'], ['laws', 'prawo'], ['dna', 'dna'], ['lessons', 'lekcja'], ['methods', 'metoda'], ['cases', 'przypadek'], ['ledger', 'kronika'], ['open', 'otwarte']];
+const WPIS_WIEDZY_NAJWIEKSZY = 6000;
+function wiedzaZPliku(d, luki) {
+  const dzialy = [];
+  const wpisy = [];
+  for (const [pole, dzial] of DZIALY_WIEDZY) {
+    if (!Array.isArray(d[pole])) continue;
+    dzialy.push(dzial);
+    const uzyte = new Set();
+    d[pole].slice(0, 200).forEach((x, i) => {
+      const tekst = typeof x === 'string' ? tekstLubNull(x, 4000) : null;
+      if (!tekst && (!x || typeof x !== 'object' || Array.isArray(x))) { luki.push({ gdzie: 'plik', blad: `wiedza: wpis ${pole}[${i}] nie jest ani tekstem, ani obiektem: pominięty` }); return; }
+      const rozmiar = JSON.stringify(x).length;
+      if (rozmiar > WPIS_WIEDZY_NAJWIEKSZY) { luki.push({ gdzie: 'plik', blad: `wiedza: wpis ${pole}[${i}] ma ${rozmiar} znaków, więcej niż ${WPIS_WIEDZY_NAJWIEKSZY}: pominięty` }); return; }
+      const o = tekst ? null : x;
+      // Znak: id ze starej; bez id to, co wpis sam o sobie mówi najtrwalej (tytuł, data), a dla samego tekstu jego numer.
+      let znak = (o && (tekstLubNull(o.id, 80) || tekstLubNull(o.title, 80) || tekstLubNull(o.when, 80) || tekstLubNull(o.t, 80))) || String(i + 1);
+      if (uzyte.has(znak)) znak = `${znak} (${i + 1})`;
+      uzyte.add(znak);
+      const tytul = (o && (tekstLubNull(o.title, 200) || tekstLubNull(o.what, 200))) || tekstLubNull(tekst, 200) || znak;
+      wpisy.push({ dzial, znak, kolejnosc: i + 1, tytul, tresc: tekst ?? x });
+    });
+  }
+  return dzialy.length ? { dzialy, wpisy } : null;
+}
+
 export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() } = {}) {
   void teraz;
-  const wynik = { stan: 'brak', zebrane: null, pelny: false, repos: [], rodziny: [], luki: [] };
+  const wynik = { stan: 'brak', zebrane: null, pelny: false, repos: [], rodziny: [], wiedza: null, luki: [] };
   let pominiete = 0; // wpisy repozytoriów pominięte z luką: plik z takimi nie jest pełny
-  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; return wynik; };
+  const brak = (blad, extra = {}) => { wynik.luki.push({ gdzie: 'plik', blad, ...extra }); wynik.stan = 'brak'; wynik.pelny = false; wynik.zebrane = null; wynik.repos = []; wynik.rodziny = []; wynik.wiedza = null; return wynik; };
   try {
     if (!adresOk(adres)) return brak('adres pliku faktów nie jest poprawnym adresem http ani https');
     let odp;
@@ -199,6 +230,7 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
       const pytanie = tekstLubNull(f.question, 1000);
       wynik.rodziny.push({ znak: f.id, nazwa, ...(pytanie ? { pytanie } : {}) });
     }
+    wynik.wiedza = wiedzaZPliku(d, wynik.luki);
     const widziane = new Set();
     for (const x of d.repos) {
       if (!x || typeof x !== 'object' || typeof x.name !== 'string' || !WZOR_REPO.test(x.name)) { pominiete++; wynik.luki.push({ gdzie: 'plik', blad: 'repozytorium bez poprawnej nazwy: pominięte' }); continue; }
@@ -482,6 +514,25 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       }
       return mapa;
     };
+    // --- wiedza całości z pliku (8 XII): jedna rzecz wiedza/1 na wpis; zmienia się tylko to, co zmieniło się w starej.
+    // Wpis, którego nie ma już w dziale obecnym w PEŁNYM pliku, odkładamy (odwracalnie); działu, którego plik nie ma, nie ruszamy.
+    // Wołana w obu drogach (API odpowiada albo odmawia), bo wiedzę całości ma tylko plik.
+    const wiedzaCalosci = async () => {
+      if (!plik || !plik.wiedza) return;
+      const sa = new Map(s.wszystkie({ rodzaj: 'wiedza/1', odlozone: 'razem' }).map((x) => [x.cechy.dzial + '\n' + x.cechy.znak, x]));
+      const sa_teraz = new Set();
+      for (const w of plik.wiedza.wpisy) {
+        const kl = w.dzial + '\n' + w.znak;
+        sa_teraz.add(kl);
+        await utrwal('wiedza', { rodzaj: 'wiedza/1', klucz: `w-${(await odcisk([w.dzial, w.znak])).slice(0, 12)}`, nowe: { dzial: w.dzial, znak: w.znak, kolejnosc: w.kolejnosc, tytul: w.tytul, tresc: w.tresc }, zarzadzane: WIEDZA_CECHY, stara: sa.get(kl), stanNa: plik.zebrane });
+      }
+      if (plik.pelny) {
+        for (const [kl, rz] of sa) {
+          if (sa_teraz.has(kl) || rz.odlozone || !plik.wiedza.dzialy.includes(rz.cechy.dzial)) continue;
+          await odloz('wiedza', rz, `w-${(await odcisk([rz.cechy.dzial, rz.cechy.znak])).slice(0, 12)}`, 'tego wpisu nie ma już w wiedzy całości starej Jaskini');
+        }
+      }
+    };
     // Cechy plikowe repozytorium: wartość z pliku, a gdy jej nie ma, to, co już było (nieznane to nie zero).
     const plikowe = (r, bylo, rodz) => {
       const z = {
@@ -547,6 +598,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       wynik.zrodlo = 'plik';
       wynik.zebrane = plik.zebrane;
       const rodz = await rodziny();
+      await wiedzaCalosci();
       const klucze = [...plikRepos.keys()].sort();
       wynik.repozytoria = klucze.length;
       const partia = new Set(wybierzPartie(klucze));
@@ -719,6 +771,7 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
 
     // --- 3b. rodziny z pliku (jeśli jest) ---------------------------------------------------------------------------
     const rodz = plikOk ? await rodziny() : new Map();
+    if (plikOk) await wiedzaCalosci();
 
     // --- 4. repozytoria: jedna zapisana wersja na zmianę, razem z liczbą gałęzi, jeśli ją właśnie poznano ---------
     const rzeczRepo = new Map();
