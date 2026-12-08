@@ -1,5 +1,6 @@
-# Wejście pod jego adresem (7 XII 2026): adres główny i /start/ prowadzą do Warsztatu, nowej twarzy Jaskini (#142).
-# Stare strony zostają w historii repozytorium; zdjęcie tego pliku przywraca je bez żadnej innej zmiany.
-/        /warsztat/  302
-/start   /warsztat/  302
-/start/  /warsztat/  302
+# Wejście pod jego adresem (8 XII 2026, jego „tak” o 18:12 w rozmowie z Opusem Code): adres główny i /start/ prowadzą do
+# /jaskinia/, jednej Jaskini, która od dziś tylko rośnie. Do 8 XII prowadziły do Warsztatu (#142, #143).
+# Stare strony zostają w historii repozytorium; zmiana tego pliku przywraca poprzednie wejście bez żadnej innej zmiany.
+/        /jaskinia/  302
+/start   /jaskinia/  302
+/start/  /jaskinia/  302
