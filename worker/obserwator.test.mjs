@@ -1618,10 +1618,16 @@ test('52. pola starej jeden do jednego (8 XII): godziny, dni, autorzy, README, d
   const pelne = {
     hours: godziny, weekdays: [42, 67, 34, 8, 123, 80, 24],
     authors: [['Jozzpoly', 266], ['github-actions[bot]', 65], ['zly', -1], 'nie-para'], coauthors: [['Claude Opus 5.5', 42]],
-    readme: { path: 'README.md', title: 'JV Web', lead: 'Pierwsze zdanie. '.repeat(60), upstream_box3d: false },
+    readme: { path: 'README.md', title: 'JV Web', lead: 'Pierwsze zdanie. '.repeat(60), upstream_box3d: true },
     docs: [{ p: 'AGENTS.md', t: 'AGENTS.md: start here', ts: 1794702329 }, { p: '', t: 'bez ścieżki' }, { p: 'README.md', ts: -5 }],
     tree: { files: 111, md: 20, dated_md: 13, code_kb: 1406, md_kb: 197, workflows: 1, root_index_html: false, big_files: [['a.glb', 12.345]], junk: ['Thumbs.db'], has_license: false, obce: 'x' },
-    state: { title: 'AI Project Memory', date: '2026-09-13', status: 'osobny projekt R&D', status_line: 8, phase: null, next: [{ t: 'Do not implement adaptive LOD.', line: 182 }, { t: '' }] },
+    // wszystkie podpola, które czyta okno „Stan według repo” starej; status dłuższy niż dawna granica 240 (w pliku bywa 258)
+    state: {
+      title: 'AI Project Memory', date: '2026-09-13', status: 'osobny projekt R&D. '.repeat(13).trim(), status_line: 8,
+      phase: null, phase_words: 'faza druga', phase_line: 12, next: [{ t: 'Do not implement adaptive LOD.', line: 182 }, { t: '' }, { t: 'Bez linii', line: null }],
+      next_kind: 'dalej', next_head: 'Next action', lead: 'Planet Matter Lab is a separate web-first R&D project.', lead_line: 8,
+      path: 'AI_PROJECT_MEMORY.md', last_ts: 1789330603, sha: '0D19A54F80AF3A8E7212FC4246CD767FA5EC4820',
+    },
     stated: [{ title: 'STARE.md', status: 'nie to' }],
     max_day: ['2026-10-16', 82], first_ts: 1792119186, last_ts: 1796652315, heat: 5, score: 4,
     mix: { aktywne: 1, swieze: 0, stare: 17, wchloniete: 16, domyslna: 1, obce: 3 },
@@ -1644,7 +1650,16 @@ test('52. pola starej jeden do jednego (8 XII): godziny, dni, autorzy, README, d
   assert.equal(c.readme.wstep.length, 600, 'wstęp ma granicę');
   assert.deepEqual(c.dokumenty_wejscia, [{ sciezka: 'AGENTS.md', tytul: 'AGENTS.md: start here', kiedy: new Date(1794702329000).toISOString() }, { sciezka: 'README.md' }]);
   assert.deepEqual(c.drzewo, { pliki: 111, md: 20, md_datowane: 13, kod_kb: 1406, md_kb: 197, przeplywy: 1, index_html: false, licencja: false, duze_pliki: [['a.glb', 12.3]], smieci: ['Thumbs.db'] });
-  assert.deepEqual(c.notatka_stanu, { tytul: 'AI Project Memory', data: '2026-09-13', status: 'osobny projekt R&D', nastepne: ['Do not implement adaptive LOD.'] }, 'notatka z `state`, nie ze starego `stated`');
+  assert.equal(c.readme.z_box3d, true, 'znaczek Box3D na karcie starej');
+  assert.deepEqual(c.notatka_stanu, {
+    tytul: 'AI Project Memory', data: '2026-09-13', status: 'osobny projekt R&D. '.repeat(13).trim(), linia_statusu: 8,
+    slowa_fazy: 'faza druga', linia_fazy: 12,
+    nastepne: ['Do not implement adaptive LOD.', 'Bez linii'], nastepne_linie: [182, null],
+    rodzaj_nastepnych: 'dalej', naglowek_nastepnych: 'Next action',
+    wstep: 'Planet Matter Lab is a separate web-first R&D project.', linia_wstepu: 8,
+    plik: 'AI_PROJECT_MEMORY.md', zmieniony: new Date(1789330603000).toISOString(), sha: '0d19a54f80af3a8e7212fc4246cd767fa5ec4820',
+  }, 'notatka z `state`, nie ze starego `stated`, z każdym podpolem, którego używa okno starej, i bez ucinania statusu');
+  assert.ok(c.notatka_stanu.status.length > 240, 'status dłuższy niż dawna granica przechodzi cały');
   assert.deepEqual(c.rekord_dnia, { dzien: '2026-10-16', commity: 82 });
   assert.equal(c.pierwszy_commit, new Date(1792119186000).toISOString());
   assert.equal(c.ostatni_commit, new Date(1796652315000).toISOString());
