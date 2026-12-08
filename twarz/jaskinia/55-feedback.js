@@ -103,6 +103,33 @@ function nowContext() {
   };
 }
 
+/* ---------- the owner's door (8 Dec): with his session a note also goes to the Miejsce, as a słowo the agents read ----------
+   The Miejsce knows him by the door's cookie (worker/drzwi-http.mjs); /api/drzwi/stan tells only him how many devices open
+   the door (7 rows read, no write), so its answer says whether this browser is his. Without it the note stays here, as in
+   the old. The słowo is pinned to the repo/1 of the project selected now (ladowanie.mjs keeps their ids). */
+let miejsceJa = null; // null: not asked yet; false: not his session here; true: his session, through the door
+function askDoor() {
+  if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
+  return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    .then(r => (r.ok ? r.json() : null)).then(d => (miejsceJa = !!(d && typeof d.poswiadczen === 'number')))
+    .catch(() => (miejsceJa = false));
+}
+function slowoDoMiejsca(ctx, text) {
+  const id = store && store.sel && D.estate.zrodla && D.estate.zrodla.repo_id ? D.estate.zrodla.repo_id[store.sel] : null;
+  if (!miejsceJa || !id) return Promise.resolve(null);
+  // the Miejsce checks the eye's state (worker/oko.mjs): a short face name, a version, the act the face knew, and `widok` only as
+  // the id of a widok/1 thing, so the layout's name rides in `stan`
+  const akt = Number.isInteger(D.estate.zrodla.akt) ? D.estate.zrodla.akt : 0;
+  const oko = { twarz: 'jaskinia', wersja: (VER + ' ' + builtShort()).slice(0, 80), akt, ekran: { szer: innerWidth, wys: innerHeight, dotyk: !!phone },
+    stan: { uklad: ctx.u, okno: ctx.okno, typ: ctx.typ, projekt: ctx.projekt, max: ctx.max, ...(ctx.przyrzad ? { przyrzad: ctx.przyrzad.nazwa || ctx.przyrzad.adres || null } : {}) } };
+  if (JSON.stringify(oko).length > 2000) oko.stan = { uklad: ctx.u, projekt: ctx.projekt };
+  const op = 'jk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: text, dotyczy: [id], oko } }), signal: AbortSignal.timeout(10000) })
+    .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false; })
+    .catch(() => false);
+}
+
 /* ---------- "to mnie uwiera": one line now, pinned to this second ---------- */
 function uwagaPop(anchor, liveId) {
   const ctx = nowContext();
@@ -125,8 +152,14 @@ function uwagaPop(anchor, liveId) {
     const saved = saveUwagi();
     if (le) remarkToLive(le, text, ctx.t);
     logEv(t('uwaga: {0}', noteTitle(text)));
-    jtoast(saved ? t('Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Uwagi i paczka.', uwagi.length) : t('Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Uwagi i paczka.'),
+    const local = () => jtoast(saved ? t('Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Uwagi i paczka.', uwagi.length) : t('Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Uwagi i paczka.'),
       { label: t('Pokaż'), act: () => openSettings('uwagi') });
+    if (!miejsceJa) { local(); return; }
+    slowoDoMiejsca(ctx, text).then(sent => {
+      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Uwaga zapisana i wysłana do agentów (Miejsce, przy projekcie {0}).', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
+      else if (sent === false) jtoast(t('Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Uwagi i paczka).'), { label: t('Pokaż'), act: () => openSettings('uwagi') });
+      else local();
+    });
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('To mnie uwiera') },

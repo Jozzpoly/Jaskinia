@@ -239,3 +239,23 @@ test('OK7. lista rodzajów przez drzwi idzie oczami czytającego: kształt z zam
     assert.match(tekst, /"dla":\s*"projekt\/1"/, `${kim}: jawne rodzaje dalej są na liście`);
   }
 });
+
+test('OK9. słowo z przeniesionej twarzy (/jaskinia/, „To mnie uwiera”, 8 XII 2026): przy repo/1 i ze stanem oka tej twarzy przechodzi', async () => {
+  let t = Date.UTC(2026, 11, 8, 17, 30, 0);
+  const r = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  const repo = await s.ruch('jozz', { op: 'ok9-repo-jv', co: 'poloz', rodzaj: 'repo/1', cechy: { nazwa: 'JV-Box3D-Web-experiment', pelna_nazwa: 'Jozzpoly/JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: new Date(t).toISOString() } });
+  assert.equal(repo.ok, true, JSON.stringify(repo));
+  // tak, jak składa je twarz/jaskinia/55-feedback.js (slowoDoMiejsca): nazwa układu w stanie, nie w `widok`
+  const oko = { twarz: 'jaskinia', wersja: 'v8.0 8 gru, 14:15', akt: s.ostatniNr(), ekran: { szer: 1920, wys: 1080, dotyk: false },
+    stan: { uklad: 'Przegląd', okno: 'Mapa działek', typ: 'mapa', projekt: 'JV Web', max: null } };
+  const w = await s.ruch('jozz', { op: 'ok9-slowo-jaskinia', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'Karta za ciasna.', dotyczy: [repo.rzecz], oko } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.deepEqual(s.dla('agent-a').rzecz(w.rzecz).cechy.oko.stan.uklad, 'Przegląd', 'agent czyta, w którym układzie pisał');
+  // nazwa układu w `widok` odbija się ze zdaniem, dlatego twarz trzyma ją w `stan`
+  const zle = await s.ruch('jozz', { op: 'ok9-zle-widok', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'x', dotyczy: [repo.rzecz], oko: { ...oko, widok: 'Przegląd' } } });
+  assert.equal(zle.ok, false, JSON.stringify(zle));
+  assert.match(zle.blad, /widok/, 'odmowa mówi o widoku');
+});
+
