@@ -530,3 +530,47 @@ test('łącznik: na elemencie twarzy nie ma zaznaczania tekstu ani przeciągania
   assert.equal(el.style.userSelect, 'text');
   assert.equal(sl.has('dragstart'), false);
 });
+
+test('dwa palce (8 XII, M2 jego 100%: „dwa palce przybliżają okno”): drugi palec oddaje niesioną rzecz, rozsunięcie przybliża wokół środka palców, a po puszczeniu jeden palec znów przesuwa widok', () => {
+  const sl = new Map();
+  const el = {
+    style: {}, clientWidth: 800, clientHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), contains: () => false, setPointerCapture() {},
+    addEventListener(n, f) { sl.set(n, f); }, removeEventListener() {},
+  };
+  const r = nowa([R('a', 0, 0), R('b', 400, 300)]);
+  const odlacz = podepnijReke(el, r, { klawiatura: null });
+  const z = (n, e) => sl.get(n)({ pointerType: 'touch', button: 0, buttons: 1, timeStamp: 0, target: {}, ...e });
+  z('pointerdown', { pointerId: 1, isPrimary: true, clientX: 50, clientY: 30 }); // palec na a
+  for (let i = 1; i <= 4; i++) z('pointermove', { pointerId: 1, isPrimary: true, clientX: 50 + i * 10, clientY: 30, timeStamp: i * 16 });
+  z('pointerdown', { pointerId: 2, isPrimary: false, clientX: 290, clientY: 30 }); // drugi palec
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 }); // a wróciło na miejsce
+  // palce 90 i 290 (środek 190, odległość 200) rozsuwają się do -10 i 390 (środek ten sam, odległość 400)
+  z('pointermove', { pointerId: 1, isPrimary: true, clientX: -10, clientY: 30 });
+  z('pointermove', { pointerId: 2, isPrimary: false, clientX: 390, clientY: 30 });
+  assert.deepEqual(r.stan().kamera, { k: 2, x: 95, y: 15 });
+  const e = r.naEkran({ x: 190, y: 30, w: 0, h: 0 }); // punkt świata, który był pod środkiem palców, dalej tam jest
+  assert.deepEqual([e.x, e.y], [190, 30]);
+  z('pointerup', { pointerId: 2, isPrimary: false, clientX: 390, clientY: 30 });
+  z('pointermove', { pointerId: 1, isPrimary: true, clientX: 60, clientY: 30 }); // palec, który został, niczego nie niesie
+  z('pointerup', { pointerId: 1, isPrimary: true, clientX: 60, clientY: 30 });
+  assert.deepEqual(r.stan().kamera, { k: 2, x: 95, y: 15 });
+  assert.deepEqual(prost(r, 'a'), { x: 0, y: 0, w: 100, h: 60 });
+  z('pointerdown', { pointerId: 3, isPrimary: true, clientX: 700, clientY: 500 }); // jeden palec na pustym: przesuwa widok
+  z('pointermove', { pointerId: 3, isPrimary: true, clientX: 600, clientY: 500 });
+  z('pointerup', { pointerId: 3, isPrimary: true, clientX: 600, clientY: 500 });
+  assert.deepEqual(r.stan().kamera, { k: 2, x: 145, y: 15 });
+  odlacz();
+});
+
+test('dwa palce w silniku: przybliżenie ma granice ustawień, a bez startu ruch nic nie robi', () => {
+  const r = nowa([R('a', 0, 0)]);
+  assert.equal(r.szczypRuch({ sx: 10, sy: 10, d: 100 }), false);
+  assert.equal(r.szczypStart({ sx: 100, sy: 100, d: 10 }), true);
+  r.szczypRuch({ sx: 100, sy: 100, d: 100000 });
+  assert.equal(r.stan().kamera.k, USTAWIENIA_REKI.kMax);
+  r.szczypRuch({ sx: 100, sy: 100, d: 0 });
+  assert.equal(r.stan().kamera.k, 0.1); // d0 = 10, d przycięte do 1: k = 1/10
+  r.szczypKoniec();
+  assert.equal(r.szczypRuch({ sx: 100, sy: 100, d: 50 }), false);
+});

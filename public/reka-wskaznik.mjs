@@ -8,7 +8,9 @@
 //   - środkowy przycisk przesuwa przestrzeń (bez autoprzewijania przeglądarki), lewy zaznacza i niesie;
 //   - Spacja z lewym też przesuwa przestrzeń (jak w Photoshopie), ale tylko nad elementem twarzy;
 //   - klawisze ręki działają, gdy uwaga jest na twarzy (wskaźnik nad nią albo fokus w niej), nigdy w polu tekstowym.
-// Czego tu nie ma (świadomie): szczypania dwoma palcami (drugi palec jest dziś pomijany) i menu pod prawym przyciskiem.
+// Czego tu nie ma (świadomie): menu pod prawym przyciskiem (to robi twarz).
+// Dwa palce (8 XII 2026, wiersz M2 jego 100%): drugi palec na elemencie przerywa gest pierwszego i od tej chwili oba
+// przybliżają i przesuwają widok (silnik: szczypStart/szczypRuch/szczypKoniec). Trzeci palec jest pomijany.
 // Guzik na płótnie klika (8 XII 2026, Opus czatu; wiersz R6 jego 100%): lewy na guziku, odnośniku albo polu nie bierze
 // się od razu za rzecz. Łącznik czeka: puszczenie bez ruchu zostawia klik guzikowi („Zagraj” działa), a dopiero ruch
 // dalej niż PROG_GUZIKA (dotyk: PROG_GUZIKA_DOTYK) robi z wciśnięcia zwykłe przeciągnięcie rzeczy, liczone od miejsca
@@ -28,6 +30,7 @@ export function naKlikalnym(e, element) {
 export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = () => {}, chwyt = null, klawiatura = globalThis.window } = {}) {
   let klatka = 0, poprzedniaKlatka = 0, nad = false, zjedzMenu = false;
   let czeka = null; // wciśnięcie lewym na guziku: { pointerId, x, y, prog, wcisniecie } do pierwszego ruchu za progiem
+  const palce = new Map(); // dotyk: pointerId → { x, y } w układzie okna, żeby dwa palce dały środek i odległość
   const lokalnie = (e) => { const b = element.getBoundingClientRect(); return { sx: e.clientX - b.left, sy: e.clientY - b.top }; };
   const mod = (e) => ({ shift: !!e.shiftKey, ctrl: !!(e.ctrlKey || e.metaKey), alt: !!e.altKey });
   const raf = globalThis.requestAnimationFrame || ((f) => setTimeout(() => f(Date.now()), 16));
@@ -53,8 +56,23 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     element.addEventListener('click', zjedz, { capture: true, once: true });
     setTimeout(() => element.removeEventListener?.('click', zjedz, { capture: true }), 400);
   };
+  const dwaPalce = () => {
+    const [a, b] = [...palce.values()], r = element.getBoundingClientRect();
+    return { sx: (a.x + b.x) / 2 - r.left, sy: (a.y + b.y) / 2 - r.top, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
   const dol = (e) => {
-    if (!e.isPrimary) return; // drugi palec: na razie pomijany (szczypanie jeszcze nie)
+    if (e.pointerType === 'touch') {
+      if (e.isPrimary) palce.clear(); // pierwszy palec nowego dotyku: stare wpisy (zgubione puszczenia) nie liczą się
+      palce.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (palce.size === 2) {
+        czeka = null;
+        try { element.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł zniknąć */ }
+        reka.szczypStart(dwaPalce());
+        zaplanuj();
+        return;
+      }
+    }
+    if (!e.isPrimary) return; // trzeci palec i dalsze: pomijane
     if (chwytTwarzy(e)) return; // uchwyt twarzy (np. nagłówek rodziny) wziął wciśnięcie: kilka rzeczy naraz
     if (e.button === 1) e.preventDefault(); // bez autoprzewijania środkowym przyciskiem
     const tryb = reka.stan().tryb;
@@ -71,6 +89,8 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     kursor(p); zaplanuj();
   };
   const ruch = (e) => {
+    if (palce.has(e.pointerId)) palce.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (reka.szczyp) { if (palce.size >= 2) { reka.szczypRuch(dwaPalce()); zaplanuj(); } return; }
     if (!e.isPrimary) return;
     const p = lokalnie(e);
     if (czeka) {
@@ -85,13 +105,17 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
     kursor(p); zaplanuj();
   };
   const gora = (e) => {
+    palce.delete(e.pointerId);
+    if (reka.szczyp) { if (palce.size < 2) reka.szczypKoniec(); zaplanuj(); return; } // drugi palec, który został, już nic nie niesie
     if (!e.isPrimary) return;
     const p = lokalnie(e);
     if (czeka) { czeka = null; kursor(p); return; } // puszczenie bez ruchu: klik należy do guzika
     reka.puszczenie({ ...p, przycisk: e.button, ...mod(e), t: e.timeStamp });
     kursor(p); zaplanuj();
   };
-  const przerwij = () => { czeka = null; const tryb = reka.stan().tryb; if (tryb !== 'spoczynek' && tryb !== 'chwytG') { reka.anulowanie(); zaplanuj(); } };
+  const przerwij = (e) => {
+    if (e && palce.delete(e.pointerId) && reka.szczyp && palce.size < 2) reka.szczypKoniec();
+    czeka = null; const tryb = reka.stan().tryb; if (tryb !== 'spoczynek' && tryb !== 'chwytG') { reka.anulowanie(); zaplanuj(); } };
   const utrataOkna = () => { reka.spacja = false; if (reka.stan().tryb !== 'spoczynek') { reka.anulowanie(); zaplanuj(); } };
   const kolko = (e) => {
     e.preventDefault();
@@ -141,6 +165,8 @@ export function podepnijReke(element, reka, { naZmiane = () => {}, naDwuklik = (
 
   return function odlacz() {
     czeka = null;
+    palce.clear();
+    reka.szczypKoniec();
     reka.spacja = false;
     reka.anulowanie();
     element.style.cursor = '';
