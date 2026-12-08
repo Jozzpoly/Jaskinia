@@ -247,12 +247,13 @@ const SET_SECTIONS = {
         k(['Ctrl', 'Spacja'], t('okno pod myszą na cały ekran i z powrotem')), k(['Esc'], t('wróć do układu; przerwij przeciąganie')), k(['F2'], t('zmień nazwę okna')),
         k(['Ctrl', t('kółko')], t('przybliż zawartość okna (na ścianie: widok)'))))),
       setCard(t('Ściana'), h('table', { class: 'set-keys' }, h('tbody', null,
-        k([t('przeciągnij kartę')], t('przenieś (na dotyku: przytrzymaj chwilę)')), k([t('przeciągnij puste')], t('przesuń widok')), k([t('kółko')], t('przybliż widok (albo przesuń: Ustawienia → Zachowanie)')),
-        k(['Shift', t('przeciągnij puste')], t('zaznacz kilka kart ramką')), k(['Shift', t('klik')], t('dodaj kartę do zaznaczenia')), k([t('róg zaznaczonej karty')], t('zmień jej rozmiar')),
+        k([t('przeciągnij kartę')], t('przenieś (na dotyku: przytrzymaj chwilę)')), k([t('przeciągnij puste')], t('zaznacz kilka kart ramką (palcem: przesuń widok)')), k([t('środkowy przycisk')], t('przesuń widok')), k([t('kółko')], t('przybliż widok (albo przesuń: Ustawienia → Zachowanie)')),
+        k(['Shift', t('przeciągnij puste')], t('dodaj karty ramką do zaznaczenia')), k(['Shift', t('klik')], t('dodaj kartę do zaznaczenia')), k([t('bok albo róg zaznaczonej karty')], t('zmień jej rozmiar (widać to po kursorze)')), k([t('dwuklik na karcie')], t('karta projektu na 90% ekranu; Esc wraca')),
         k([t('dwuklik na pustym')], t('nowa notatka')), k(['0'], t('pokaż wszystko')), k(['+', '−'], t('przybliż, oddal')), k([t('strzałki')], t('przesuń zaznaczone karty'))))),
       setCard(t('Okna'), h('table', { class: 'set-keys' }, h('tbody', null,
         k([t('pasek okna')], t('przenieś okno; upuść przy krawędzi innego albo na środku')), k([t('dwuklik na pasku')], t('na cały ekran')),
-        k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki'))))));
+        k([t('szczelina')], t('zmień proporcje; dwuklik wyrównuje')), k([t('prawy klik')], t('menu okna albo zakładki')),
+        k([t('środkowy przycisk')], t('przesuń treść okna')), k([t('guzik przy krawędzi')], t('przywróć zamknięte okno; prawy klik: zapomnij'))))));
   },
   o() {
     let bytes = 0;

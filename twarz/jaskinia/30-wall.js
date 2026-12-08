@@ -10,6 +10,7 @@
      any side or corner of the    resize it: the cursor shows it, nothing is drawn on the card (8 XII 2026, Jozz:
        selected item                „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”)
      Shift + drag empty           add to the picked     double-click empty        a new note
+     double-click a card          its project card over 90% of the screen, the wall dimmed around (16 Nov); Esc back
    Arranging happens only on request (Ułóż…), and every change is one step of undo. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
