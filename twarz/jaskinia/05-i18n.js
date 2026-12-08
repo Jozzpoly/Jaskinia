@@ -434,6 +434,7 @@ const EN = {
   'Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.': 'Data of {0} ({1}). They refresh by themselves; the page reads them when it opens.',
   'O danych: z {0}': 'About the data: of {0}',
   'Miejsce nie odpowiedziało przy otwarciu strony.': 'The Place did not answer when the page opened.',
+  'Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).': 'The Place did not answer when the page opened, so its part is from last time, remembered in this browser (as of {0}).',
   'Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.': 'The data come from the facts file an automaton counts from full clones of the repositories every few hours: commits, working days and hours, branches, PRs, the state note, README and the knowledge. File of {0} ({1}). Coverage: {2} of {3} repos.',
   'Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.': 'The new Jaskinia\'s Place (as of {0}) reads the same file and adds fresher commits when it has them; now in {1} repos.',
   'Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.': 'The new Jaskinia\'s Place (as of {0}) reads the same file and adds fresher commits when it has them; right now it has none.',
