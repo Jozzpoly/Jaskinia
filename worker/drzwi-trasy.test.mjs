@@ -224,11 +224,18 @@ test('DT5. nieznane poświadczenie brzmi tak samo jak odłożone: drzwi nie mów
   assert.deepEqual(odlozone, nieznane, 'odłożone i nieznane brzmią co do znaku tak samo');
   assert.equal(odlozone[0], 401);
   // Lista poświadczeń nie wychodzi wcale, więc nie ma też czego z niej wykreślać; za to właściciel, który JUŻ
-  // jest wpuszczony, dostaje przy zakładaniu listę tego, czego nie zakładać drugi raz — i odłożone w niej jest.
+  // jest wpuszczony, dostaje przy zakładaniu listę tego, czego nie zakładać drugi raz. Od 8 XII wieczorem (P7) są w niej
+  // tylko żywe: odłożony telefon zakłada sobie NOWE poświadczenie, bo odłożenia nie da się już cofnąć ręką.
   const zz = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { kto: 'jozz', cialo: { cel: 'zaloz' } })));
   assert.ok(Array.isArray(zz.juz_znane) && zz.juz_znane.includes(zostaje.id), 'drugie urządzenie jest wśród znanych');
-  assert.ok(zz.juz_znane.includes(t.id), 'odłożone też, żeby przeglądarka nie zakładała go drugi raz');
+  assert.ok(!zz.juz_znane.includes(t.id), 'odłożone nie: telefon ma móc wrócić nowym poświadczeniem');
   assert.ok(!zz.juz_znane.includes(inny.id), 'a nieznane nie');
+  // ten sam identyfikator dalej nie wraca (z pokoleniem 0 wskrzesiłby ciastka sprzed odłożenia), nowy wraca i otwiera
+  assert.equal((await zaloz(t)).ok, false, 'ten sam identyfikator: już zapisane');
+  const nowy = await telefon();
+  assert.equal((await zaloz(nowy)).ok, true, 'nowe poświadczenie tego samego telefonu');
+  const z = await dane(await obiekt.fetch(zad('/api/drzwi/zacznij', { cialo: { cel: 'wejdz' } })));
+  assert.equal((await obiekt.fetch(zad('/api/drzwi/wejdz', { cialo: { wyzwanie: z.wyzwanie, poswiadczenie: nowy.id, ...(await nowy.wejdz(z.wyzwanie, { licznik: 1 })) } }))).status, 200);
 });
 
 test('DT6. front Workera: do drzwi wolno przyjść bez niczego, a ciastko sesji jest tożsamością właściciela', async () => {
@@ -1181,4 +1188,50 @@ test('DT40. odnowienie: tylko właściciel z ciastka, z tym samym pokoleniem (ta
   const pos2 = await posZCiastkaMiejsca(obiekt, o.headers.get('set-cookie'));
   assert.equal(pos2, pos1, 'odnowiona sesja niesie to samo pokolenie');
   assert.equal(obiekt._poswiadczenieZyje(pos2), true);
+});
+
+test('DT41. obszar Drzwi jest zawsze zamknięty (Q3): sesja ani klucz właściciela nie otworzą go, nie przeniosą ani nie zmienią; obcy dalej nie widzi poświadczeń', async () => {
+  const zeton = nowyZeton();
+  const s = await stosBezSekretu(await jednoZaproszenie(zeton));
+  const c = ciastkoZ(await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: zeton }));
+  const idDrzwi = s.obiekt.rdzen.meta('obszar_drzwi');
+  const drzwi = s.obiekt.srod.rzecz(idDrzwi);
+  const zmiany = [
+    { ...drzwi.cechy, widzi: 'wszyscy' },
+    { ...drzwi.cechy, nazwa: 'Drzwi otwarte' },
+  ];
+  for (const [i, cechy] of zmiany.entries()) {
+    const zSesji = await dane(await s.we('/api/srodowisko/ruch', zTejStrony(c), { op: 'dt41-sesja-' + i, co: 'poloz', rzecz: idDrzwi, wersja: 'dowolna', rodzaj: 'obszar/1', obszar: drzwi.obszar ?? null, cechy }));
+    assert.equal(zSesji.status, 403, JSON.stringify(zSesji).slice(0, 200));
+    const kluczem = await s.obiekt.srod.ruch('jozz', { op: 'dt41-klucz-' + i, co: 'poloz', rzecz: idDrzwi, wersja: 'dowolna', rodzaj: 'obszar/1', obszar: drzwi.obszar ?? null, cechy });
+    assert.equal(kluczem.status, 403, 'także kluczem właściciela');
+  }
+  // przeniesienie pod inny obszar
+  const inny = await s.obiekt.srod.ruch('jozz', { op: 'dt41-inny', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Jawny', widzi: 'wszyscy' } });
+  assert.equal(inny.ok, true, JSON.stringify(inny));
+  assert.equal((await s.obiekt.srod.ruch('jozz', { op: 'dt41-przenies', co: 'poloz', rzecz: idDrzwi, wersja: 'dowolna', rodzaj: 'obszar/1', obszar: inny.rzecz, cechy: drzwi.cechy })).status, 403);
+  assert.deepEqual(s.obiekt.srod.rzecz(idDrzwi).cechy, drzwi.cechy, 'obszar Drzwi bez zmian');
+  // obcy bez klucza nie widzi poświadczeń
+  const obcy = await dane(await s.we('/api/srodowisko/spis?rodzaj=poswiadczenie/1'));
+  assert.equal((obcy.rzeczy || []).length, 0, JSON.stringify(obcy).slice(0, 200));
+});
+
+test('DT42. wyjątek od limitu doby jest wąski: tylko odłożenie ŻYWEGO poświadczenia ręką właściciela; inne odłożenie, inny ruch na poświadczeniu i ciało z dwoma polami co dalej czekają na północ', async () => {
+  const zeton = nowyZeton();
+  const s = await stosBezSekretu(await jednoZaproszenie(zeton));
+  const id = (await dane(await s.we('/api/drzwi/link', { origin: ADRES }, { zaproszenie: zeton }))).rzecz;
+  const zwykla = await s.obiekt.srod.ruch('jozz', { op: 'dt42-zwykla', co: 'poloz', rodzaj: 'notatka/1', cechy: { tytul: 'zwykła rzecz' } });
+  assert.equal(zwykla.ok, true, JSON.stringify(zwykla));
+  s.obiekt.budzet.przekroczony = () => true;
+  const klucz = { authorization: 'Bearer ' + KLUCZ_WLASCICIELA, origin: ADRES };
+  assert.equal((await s.we('/api/srodowisko/ruch', klucz, { op: 'dt42-odloz-zwykla', co: 'odloz', rzecz: zwykla.rzecz, wersja: 'dowolna' })).status, 429, 'odłożenie zwykłej rzeczy');
+  assert.equal((await s.we('/api/srodowisko/ruch', klucz, { op: 'dt42-poloz-posw', co: 'poloz', rzecz: id, wersja: 'dowolna', rodzaj: 'poswiadczenie/1', cechy: {} })).status, 429, 'inny ruch na poświadczeniu');
+  assert.equal((await s.we('/api/srodowisko/ruch', klucz, { op: 'dt42-gest', co: 'cofnij-gest', cofany: 'gestdt42aa', rzecz: id })).status, 429, 'cofnięcie gestu z polem rzecz');
+  // surowe ciało z dwoma polami co: JSON.parse bierze ostatnie, tak samo w wyjątku i w trasie ruchu
+  const surowe = `{"op":"dt42-dwa-co","co":"odloz","rzecz":"${id}","wersja":"dowolna","co":"poloz"}`;
+  const dwa = await s.env.MIEJSCE.get('dom').fetch(new Request(ADRES + '/api/srodowisko/ruch', { method: 'POST', headers: { 'x-kto': 'jozz', 'x-origin': ADRES, 'content-type': 'application/json' }, body: surowe }));
+  assert.equal(dwa.status, 429, 'dwa pola co');
+  assert.ok(!s.obiekt.srod.rzecz(id).odlozone, 'poświadczenie nietknięte');
+  // kontrola: samo odłożenie żywego poświadczenia przechodzi
+  assert.equal((await s.we('/api/srodowisko/ruch', klucz, { op: 'dt42-odloz-posw', co: 'odloz', rzecz: id, wersja: 'dowolna' })).status, 200);
 });

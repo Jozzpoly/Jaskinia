@@ -38,6 +38,7 @@ const przezZ = (x) => (x && typeof x === 'object' && typeof x.przez === 'string'
 // odłożone urządzenie albo cofnąć wyjście, i wtedy odłożenie ani wyjście nie zamykały już skradzionego ciastka.
 export const Z_DRZWI = Symbol('drzwi');
 const zDrzwi = (x) => !!x && typeof x === 'object' && x.zDrzwi === Z_DRZWI;
+const DRZWI_ZAMKNIETE = 'obszar Drzwi zmieniają tylko drzwi i zasiew: ręką, także właściciela, nie da się go otworzyć, przenieść, odłożyć ani zmienić (inaczej sesja właściciela, także skradziona, wystawiłaby obcym identyfikatory jego urządzeń)';
 const TYLKO_DRZWI = 'poświadczenie do drzwi zakładają i zmieniają tylko drzwi (/api/drzwi/); ręką, także właściciela, wolno je tylko odłożyć, a odłożonego nie da się przywrócić ani cofnąć (inaczej odłożenie urządzenia albo wyjście dałoby się odwrócić cudzą ręką z sesją właściciela)';
 
 const RODZAJ = /^[a-z][a-z0-9_.-]{0,79}\/[1-9][0-9]{0,5}$/;
@@ -1829,6 +1830,7 @@ export class Srodowisko {
       const stara = c.nowa ? null : c.rz;
       // ruchy zbiorcze (kopiuj, domyslny, cofnij-gest, przywroc-uklad) nie dotykają poświadczeń wcale: zmieniają je tylko drzwi
       if (rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return blad(403, TYLKO_DRZWI);
+      if (stara && stara.id === this.r.meta('obszar_drzwi')) return blad(403, DRZWI_ZAMKNIETE);
       // Nowa rzecz (kopia i jej pochodzenie) nie może trafić na zajęty identyfikator; komunikat go nie podaje, bo
       // identyfikator z klucza mógłby należeć do rzeczy, której piszący nie widzi.
       if (c.nowa && this.rzecz(c.rz.id)) return blad(409, `nowa rzecz rodzaju ${rodzaj} dostałaby identyfikator, który jest już zajęty; nic nie zostało zapisane`);
@@ -2195,6 +2197,10 @@ export class Srodowisko {
       const odm = this._odmowaPublikacji(kto, przezZ(slad), brama.publikuj, brama.opis);
       if (odm) return odm;
     }
+    // Obszar Drzwi (8 XII wieczorem, druga runda ataku na wejście z linku, Q3): sesja właściciela ustawiała mu widzi: wszyscy
+    // albo go przenosiła, a wtedy obcy czytał identyfikatory poświadczeń i z identyfikatorem passkeya zapychał jego kubełek
+    // w kroku wejdz. Zmienia go tylko zasiew (inną drogą zapisu) i drzwi.
+    if (stara && stara.id === this.r.meta('obszar_drzwi') && !zDrzwi(slad)) return blad(403, DRZWI_ZAMKNIETE);
     // Poświadczenie: ręką (każdą, także właściciela) wolno je tylko odłożyć; resztę robią same drzwi ze znakiem Z_DRZWI.
     if ((rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) && !zDrzwi(slad)) {
       const odlozenie = co === 'odloz' && !!stara && stara.rodzaj === 'poswiadczenie/1' && rodzaj === 'poswiadczenie/1' && !stara.odlozone && odlozone === true;
@@ -2340,6 +2346,7 @@ export class Srodowisko {
     const stara = pr.cechy.rzecz ? widzi(pr.cechy.rzecz) : null;
     // propozycji poświadczenia nie przyjmuje nikt, także właściciel: przyjęcie zapisuje rzecz z pominięciem drzwi
     if (pr.cechy.rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: TYLKO_DRZWI } };
+    if (stara && stara.id === this.r.meta('obszar_drzwi')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: DRZWI_ZAMKNIETE } };
     const sam = this.rola(kto) === 'wlasciciel' ? { tryb: 'skutek' } : this.ocen(kto, { stara: stara || null, rodzaj: pr.cechy.rodzaj, obszar, cechy });
     return { t, cechy, zn, obszar, stara, sam };
   }

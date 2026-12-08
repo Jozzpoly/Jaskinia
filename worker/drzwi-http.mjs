@@ -365,8 +365,12 @@ export async function obsluzDrzwi(m, request) {
     // tylko właściciel, który JUŻ jest wpuszczony (sprawdzone wyżej). Przy WEJŚCIU nie wydajemy niczego: poświadczenia
     // są odnajdywalne (discoverable), więc przeglądarka sama wie, czym wejść; lista identyfikatorów mówiła obcemu, ile
     // urządzeń ma właściciel (atak Fable, 18 XI), a imię właściciela mówiło mu, kogo szukać (niezależny atak, 19 XI).
-    // `odlozone: 'razem'`, bo przeglądarka ma nie zakładać drugi raz TAKŻE urządzenia odłożonego: zapis odbiłby
-    // się o "to poświadczenie jest już zapisane" po niepotrzebnym dotknięciu telefonu.
+    // Tylko ŻYWE poświadczenia (od 8 XII wieczorem, druga runda ataku na wejście z linku, P7). Do tego dnia lista brała też
+    // odłożone, żeby przeglądarka nie zakładała drugi raz urządzenia odłożonego. Ale odłożenia nie da się już cofnąć ręką
+    // (Z_DRZWI w srodowisko.mjs), więc odłożony telefon nie wracał wtedy ŻADNĄ drogą, dopóki właściciel nie skasował passkeya
+    // w samym telefonie, a skrypt z jego sesją mógł tak wyłączyć każde urządzenie na stałe. Teraz telefon zakłada nowe
+    // poświadczenie z nowym identyfikatorem; ten sam identyfikator dalej odbija się o "już zapisane" w kroku zapisz,
+    // bo z pokoleniem 0 wskrzesiłby ciastka sprzed odłożenia.
     // Tylko poświadczenia z pieczęcią: urządzenie założone przed 19 XI (albo położone ruchem) drzwi już nie otwiera,
     // więc nie może też blokować dodania tego samego telefonu jeszcze raz - przeglądarka odmówiłaby założenia
     // poświadczenia, które Miejsce wymienia jako znane, i właściciel zostałby bez drogi z powrotem.
@@ -374,7 +378,7 @@ export async function obsluzDrzwi(m, request) {
     let znane = null;
     if (zaloz) {
       znane = [];
-      for (const p of poswiadczeniaDrzwi(m, { odlozone: 'razem' })) if (p.cechy.rodzaj_wejscia !== 'link' && await pieczecZgodna(sekret, p.cechy)) znane.push(p.cechy.poswiadczenie);
+      for (const p of poswiadczeniaDrzwi(m)) if (p.cechy.rodzaj_wejscia !== 'link' && await pieczecZgodna(sekret, p.cechy)) znane.push(p.cechy.poswiadczenie);
     }
     return json({
       ok: true, wyzwanie: w, wazne_ms: WYZWANIE_WAZNE_MS, nazwa_strony: nazwaStrony,
