@@ -1,16 +1,18 @@
 // Strona zgody na wejście agenta (9 XII 2026, Opus Code; worker/agenci.mjs). Dwie role jednej strony:
 // 1. Z parametrami OAuth w adresie: tu przychodzi przeglądarka, którą otworzył program agenta (Claude Code, konektor
-//    w Claude, inny program z MCP). Strona zakłada prośbę w domu i czeka na zgodę właściciela. Zgoda to świeże
-//    dotknięcie (odcisk) tutaj albo na telefonie, a potem strona odsyła program z jednorazowym kodem.
-// 2. Bez parametrów: panel właściciela, czyli kto prosi o wejście (Wpuść, Odmów) i kto ma klucz (Odbierz).
+//    w Claude, inny program z MCP). Strona zakłada prośbę w domu, pokazuje jej KOD i czeka na zgodę właściciela.
+//    Zgoda to świeże dotknięcie (odcisk) tutaj albo na telefonie po wpisaniu kodu. Potem strona odsyła program z kodem.
+// 2. Bez parametrów: panel właściciela. Kod z drugiego ekranu i Wpuść albo Odmów; lista kluczy agentów i Odbierz.
+// Po niezależnym ataku z 9 XII: żadnej listy cudzych próśb do wpuszczenia (Z1), nic nie przerysowuje się pod palcem,
+// a przy odmowie i błędzie strona nie odsyła sama pod obcy https (Z7).
 // Klucza agenta ta strona nigdy nie widzi: dostaje go program, wymieniając kod u domu.
 const D = window.Drzwi;
 const $ = (id) => document.getElementById(id);
 const pokaz = (id, tak = true) => { $(id).hidden = !tak; };
 const komunikat = (t) => { $('komunikat').textContent = t || ''; pokaz('komunikat', !!t); };
-const telefon = () => window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 const umieDotyk = () => !!(D && D.umieDotkniecie && D.umieDotkniecie());
 const godz = (iso) => { try { return new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+for (const e of document.querySelectorAll('.adres-panelu')) e.textContent = location.host + '/wejscie-agenta/';
 
 async function zadanie(sciezka, cialo) {
   const o = await fetch(sciezka, {
@@ -24,28 +26,38 @@ async function zadanie(sciezka, cialo) {
   if (!o.ok || d.ok === false) {
     const e = new Error(d.blad || d.error_description || `dom odpowiedział ${o.status}`);
     e.status = o.status;
-    if (typeof d.powrot === 'string') e.powrot = d.powrot;
+    if (typeof d.powrot === 'string') { e.powrot = d.powrot; e.petla = d.petla === true; }
     throw e;
   }
   return d;
 }
 
-// Zgoda: wyzwanie z drzwi z celem „zgoda”, podpis urządzenia właściciela, i ten podpis razem z prośbą do domu.
-async function wpusc(prosba) {
+// Zgoda: wyzwanie wydane do TEJ prośby (dom pamięta je w prośbie), podpis urządzenia właściciela i oba do domu.
+async function wpusc(prosba, kod) {
   if (!umieDotyk()) throw new Error('ta przeglądarka nie umie podpisać dotknięciem; zatwierdź na telefonie');
-  const z = await zadanie('/api/drzwi/zacznij', { cel: 'zgoda' });
+  const z = await zadanie('/api/agenci/wyzwanie', { prosba, kod });
   const p = await navigator.credentials.get({
     publicKey: { challenge: D.b64uDo(z.wyzwanie), rpId: z.nazwa_strony, timeout: z.wazne_ms, userVerification: 'required' },
   });
   if (!p) throw new Error('przeglądarka nie podała podpisu');
   return zadanie('/api/agenci/zgoda', {
-    prosba,
+    prosba, kod,
     wyzwanie: z.wyzwanie,
     poswiadczenie: D.b64uZ(p.rawId),
     clientDataJSON: D.b64uZ(p.response.clientDataJSON),
     authenticatorData: D.b64uZ(p.response.authenticatorData),
     podpis: D.b64uZ(p.response.signature),
   });
+}
+
+// Powrót do programu: sam tylko na pętlę zwrotną (ten komputer); pod https link do kliknięcia (Z7).
+function wrocDoProgramu(powrot, petla, poMs = 1500) {
+  if (petla) { setTimeout(() => location.replace(powrot), poMs); return; }
+  let host = '?';
+  try { host = new URL(powrot).hostname; } catch { /* zostaje ? */ }
+  $('wroc-host').textContent = host;
+  $('wroc-link').href = powrot;
+  pokaz('wroc');
 }
 
 // --- 1. prośba programu ---------------------------------------------------------------------------------------------
@@ -57,35 +69,26 @@ async function prosbaProgramu(q) {
   try {
     d = await zadanie('/api/agenci/prosba', pola);
   } catch (e) {
-    pokaz('czeka', false);
-    komunikat('Tej prośby nie da się przyjąć: ' + e.message + (e.powrot ? ' Za chwilę odsyłam program z tą odpowiedzią.' : ''));
-    if (e.powrot) setTimeout(() => location.replace(e.powrot), 4000);
+    pokaz('prosba', false);
+    komunikat('Tej prośby nie da się przyjąć: ' + e.message);
+    if (e.powrot) { pokaz('odmowa'); wrocDoProgramu(e.powrot, e.petla, 4000); }
     return;
   }
   $('program').textContent = d.program;
   $('kod').textContent = d.kod;
   $('kod2').textContent = d.kod;
-  $('dokad').textContent = d.dokad;
-  $('adres-panelu').textContent = location.host + '/wejscie-agenta/';
+  $('dokad').textContent = d.petla ? `${d.dokad} (ten komputer)` : d.dokad;
   $('czeka').textContent = `Czekam na Twoją decyzję… (prośba ważna do ${godz(d.wazna_do)})`;
-  // Na telefonie (albo gdy to urządzenie umie dotyk, a właściciel jest tu w środku) zgoda jest tutaj; na komputerze
-  // bez czytnika odcisku zgoda jest na telefonie, a ta strona czeka.
-  const tutaj = telefon() && umieDotyk();
-  pokaz('tu', tutaj);
-  pokaz('telefon', !tutaj);
-  if (!umieDotyk()) pokaz('wpusc-tu-2', false);
+  pokaz('tu', umieDotyk());
   let skonczone = false;
-  const zgodaTu = async (guzik) => {
-    guzik.disabled = true;
+  $('wpusc-tu').onclick = async () => {
+    $('wpusc-tu').disabled = true;
     komunikat('');
-    try { await wpusc(d.prosba); await sprawdz(); } catch (e) { komunikat(e.message); } finally { guzik.disabled = false; }
+    try { await wpusc(d.prosba, d.kod); await sprawdz(); } catch (e) { komunikat(e.message); } finally { $('wpusc-tu').disabled = false; }
   };
-  $('wpusc-tu').onclick = () => zgodaTu($('wpusc-tu'));
-  $('wpusc-tu-2').onclick = () => zgodaTu($('wpusc-tu-2'));
   $('odmow-tu').onclick = async () => {
-    // Odmówić tutaj może tylko właściciel w środku; obcemu wystarczy zamknąć kartę, bo prośba i tak wygaśnie.
-    try { await zadanie('/api/agenci/odmowa', { prosba: d.prosba }); await sprawdz(); }
-    catch (e) { komunikat(e.status === 403 ? 'Odmówić może właściciel w środku; wystarczy też zamknąć tę kartę, a prośba wygaśnie sama.' : e.message); }
+    $('odmow-tu').disabled = true;
+    try { await zadanie('/api/agenci/odmowa', { prosba: d.prosba, sekret: d.sekret }); await sprawdz(); } catch (e) { komunikat(e.message); $('odmow-tu').disabled = false; }
   };
   async function sprawdz() {
     if (skonczone) return;
@@ -95,12 +98,10 @@ async function prosbaProgramu(q) {
     if (s.status === 'czeka') return;
     skonczone = true;
     pokaz('prosba', false);
-    if (s.status === 'zgoda') { $('imie').textContent = s.imie; pokaz('gotowe'); }
-    else pokaz('odmowa');
-    if (s.powrot) setTimeout(() => location.replace(s.powrot), 600);
+    if (s.status === 'zgoda') { $('imie').textContent = s.imie; pokaz('gotowe'); setTimeout(() => location.replace(s.powrot), 600); }
+    else { pokaz('odmowa'); if (s.powrot) wrocDoProgramu(s.powrot, s.petla); }
   }
-  // Pytamy także wtedy, gdy ta karta jest w tle: na komputerze właściciel patrzy wtedy w telefon (sonda 9 XII: z warunkiem
-  // „karta widoczna” strona stała po zgodzie, dopóki ktoś do niej nie wrócił). Prośba żyje kwadrans, więc to kilkaset pytań.
+  // Pytamy także wtedy, gdy ta karta jest w tle: na komputerze właściciel patrzy wtedy w telefon (sonda 9 XII).
   const petla = setInterval(() => { if (skonczone) clearInterval(petla); else sprawdz(); }, 2000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sprawdz(); });
 }
@@ -108,6 +109,44 @@ async function prosbaProgramu(q) {
 // --- 2. panel właściciela -------------------------------------------------------------------------------------------
 async function panel() {
   pokaz('panel');
+  let znaleziona = null;
+  const szukaj = async () => {
+    komunikat('');
+    pokaz('znaleziona', false);
+    znaleziona = null;
+    const kod = $('pole-kodu').value;
+    if (!kod.trim()) { komunikat('Wpisz kod z ekranu prośby.'); return; }
+    try { znaleziona = await zadanie('/api/agenci/znajdz', { kod }); } catch (e) { komunikat(e.message); return; }
+    $('z-program').textContent = znaleziona.program;
+    $('z-kod').textContent = znaleziona.kod;
+    $('z-dokad').textContent = znaleziona.petla ? `${znaleziona.dokad} (komputer, na którym otwarto prośbę)` : znaleziona.dokad;
+    $('z-imie').textContent = znaleziona.imie || '';
+    $('z-wpusc').disabled = !umieDotyk();
+    $('z-wpusc').title = umieDotyk() ? '' : 'ta przeglądarka nie umie podpisać dotknięciem';
+    pokaz('znaleziona');
+  };
+  $('szukaj').onclick = szukaj;
+  $('pole-kodu').addEventListener('keydown', (e) => { if (e.key === 'Enter') szukaj(); });
+  $('z-wpusc').onclick = async () => {
+    if (!znaleziona) return;
+    $('z-wpusc').disabled = $('z-odmow').disabled = true;
+    komunikat('');
+    try {
+      const w = await wpusc(znaleziona.prosba, znaleziona.kod);
+      pokaz('znaleziona', false);
+      $('pole-kodu').value = '';
+      komunikat('');
+      $('czeka-ile').textContent = `Wpuszczony jako ${w.imie}. Ekran z prośbą sam ruszy dalej.`;
+      pokaz('czeka-ile');
+      await odswiez();
+    } catch (e) { komunikat(e.message); }
+    finally { $('z-wpusc').disabled = !umieDotyk(); $('z-odmow').disabled = false; }
+  };
+  $('z-odmow').onclick = async () => {
+    if (!znaleziona) return;
+    try { await zadanie('/api/agenci/odmowa', { prosba: znaleziona.prosba, kod: znaleziona.kod }); pokaz('znaleziona', false); $('pole-kodu').value = ''; }
+    catch (e) { komunikat(e.message); }
+  };
   $('wejdz').onclick = async () => {
     $('wejdz').disabled = true;
     komunikat('');
@@ -115,40 +154,23 @@ async function panel() {
   };
   async function odswiez() {
     let d;
-    try { d = await zadanie('/api/agenci/prosby'); }
+    try { d = await zadanie('/api/agenci/wpuszczeni'); }
     catch (e) {
       if (e.status === 403) { pokaz('najpierw-wejdz'); pokaz('lista', false); if (!umieDotyk()) pokaz('wejdz', false); return; }
       komunikat(e.message); return;
     }
     pokaz('najpierw-wejdz', false);
     pokaz('lista');
-    const czek = $('czekajace');
-    czek.replaceChildren();
-    for (const p of d.prosby) {
-      const li = document.createElement('li');
-      li.className = 'karta';
-      const a = document.createElement('p');
-      const b = document.createElement('strong'); b.textContent = p.program; a.append(b, ' prosi o wejście. Kod ');
-      const k = document.createElement('strong'); k.className = 'kod'; k.textContent = p.kod; a.append(k, '.');
-      const c = document.createElement('p'); c.className = 'male'; c.textContent = `Klucz pójdzie do: ${p.dokad}. Prośba z ${godz(p.kiedy)}.`;
-      const g = document.createElement('p');
-      const tak = document.createElement('button'); tak.className = 'glowny'; tak.textContent = 'Wpuść dotknięciem';
-      const nie = document.createElement('button'); nie.textContent = 'Odmów';
-      tak.onclick = async () => { tak.disabled = nie.disabled = true; komunikat(''); try { await wpusc(p.id); } catch (e) { komunikat(e.message); } await odswiez(); };
-      nie.onclick = async () => { tak.disabled = nie.disabled = true; komunikat(''); try { await zadanie('/api/agenci/odmowa', { prosba: p.id }); } catch (e) { komunikat(e.message); } await odswiez(); };
-      if (!umieDotyk()) { tak.disabled = true; tak.title = 'ta przeglądarka nie umie podpisać dotknięciem'; }
-      g.append(tak, nie);
-      li.append(a, c, g);
-      czek.append(li);
-    }
-    pokaz('nikt-nie-czeka', !d.prosby.length);
+    if (d.czeka && $('czeka-ile').hidden) { $('czeka-ile').textContent = `Na zgodę czeka teraz próśb: ${d.czeka}. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.`; pokaz('czeka-ile'); }
     const wp = $('wpuszczeni');
     wp.replaceChildren();
     for (const w of d.wpuszczeni) {
       const li = document.createElement('li');
       li.className = 'karta';
       const a = document.createElement('p');
-      const b = document.createElement('strong'); b.textContent = w.imie; a.append(b, ` (${w.program})`);
+      const b = document.createElement('strong'); b.textContent = w.imie;
+      const n = document.createElement('bdi'); n.textContent = w.program;
+      a.append(b, ' (program: ', n, `, wraca pod ${w.dokad})`);
       const c = document.createElement('p'); c.className = 'male';
       c.textContent = w.odebrany ? `Klucz od ${godz(w.od)}, odebrany ${godz(w.odebrany)}${w.powod ? ': ' + w.powod : ''}.` : `Klucz od ${godz(w.od)}${w.ostatnio ? `, ostatnio w domu ${godz(w.ostatnio)}` : ''}.`;
       li.append(a, c);
@@ -156,7 +178,7 @@ async function panel() {
         const g = document.createElement('p');
         const o = document.createElement('button'); o.textContent = 'Odbierz klucz';
         o.onclick = async () => {
-          if (!confirm(`Odebrać klucz agentowi ${w.imie}? Od następnego żądania nie wejdzie; jego dotychczasowe ślady zostają w historii.`)) return;
+          if (!confirm(`Odebrać klucz agentowi ${w.imie}? Od następnego żądania nie wejdzie, a jego połączenia na żywo się zamkną; jego dotychczasowe ślady zostają w historii.`)) return;
           o.disabled = true; komunikat('');
           try { await zadanie('/api/agenci/odbierz', { rodzina: w.rodzina }); } catch (e) { komunikat(e.message); }
           await odswiez();
@@ -169,7 +191,7 @@ async function panel() {
     pokaz('nikt-nie-ma', !d.wpuszczeni.length);
   }
   await odswiez();
-  setInterval(() => { if (!document.hidden && !$('lista').hidden) odswiez(); }, 4000);
+  // Lista kluczy odświeża się tylko po geście i po powrocie do karty, nigdy sama pod palcem (Z1).
   document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
 }
 

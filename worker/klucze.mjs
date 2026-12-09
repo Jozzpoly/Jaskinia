@@ -37,7 +37,8 @@ export async function ktoTo(request, env = {}, opcje = {}) {
   const k = wczytajKlucze(env);
   if (!k.ok) return k;
   const naglowek = request.headers.get('authorization') || '';
-  const m = /^Bearer\s+(\S{16,256})$/.exec(naglowek);
+  // Schemat bez względu na wielkość liter (RFC 6750; uwaga U3 z ataku 9 XII).
+  const m = /^Bearer\s+(\S{16,256})$/i.exec(naglowek);
   if (m) {
     const s = await skrot(m[1]);
     const traf = k.wpisy.find(([, h]) => h === s);
@@ -46,7 +47,7 @@ export async function ktoTo(request, env = {}, opcje = {}) {
     // jego skrót zna tylko Miejsce (`opcje.agentZMiejsca(skrót)` oddaje { imie } albo null). Tu drugi raz, niezależnie od
     // Miejsca: takie imię nigdy nie jest imieniem właściciela, automatu, gościa ani nikogo z ustawienia KLUCZE.
     if (typeof opcje.agentZMiejsca === 'function') {
-      const a = await Promise.resolve().then(() => opcje.agentZMiejsca(s)).catch(() => null);
+      const a = await Promise.resolve().then(() => opcje.agentZMiejsca(s, m[1])).catch(() => null);
       const imie = a && typeof a.imie === 'string' ? a.imie : '';
       if (imie && poprawneImie(imie) && !IMIONA_ZASTRZEZONE.includes(imie) && !imie.startsWith(PRZEDROSTEK_GOSCIA)
         && imie !== wlascicielZUstawien(env) && !k.wpisy.some(([i]) => i === imie)) return { ok: true, kto: imie, skad: 'agent' };

@@ -31,7 +31,8 @@ async function tekstZGranica(request, granica) {
   return t.length > granica ? null : t;
 }
 
-// `ktoTo` i `opcje` jak w index.mjs; `wewnetrzny(request)` to fetch tego samego Workera (bez wychodzenia do sieci).
+// `ktoTo` i `opcje` jak w index.mjs; `wewnetrzny(request, kto)` woła drzwi środowiska w tym samym Workerze, z tożsamością
+// już ustaloną tutaj (bez wychodzenia do sieci i bez drugiego pytania Miejsca o klucz).
 export async function obsluzMcp(request, env, { ktoTo, opcje, wewnetrzny }) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREFLIGHT });
@@ -41,7 +42,7 @@ export async function obsluzMcp(request, env, { ktoTo, opcje, wewnetrzny }) {
     headers: { 'content-type': 'application/json; charset=utf-8', 'www-authenticate': `Bearer resource_metadata="${meta}"${blad ? `, error="${blad}"` : ''}`, ...CORS_MCP },
   });
   const naglowek = request.headers.get('authorization') || '';
-  const m = /^Bearer\s+(\S{16,256})$/.exec(naglowek);
+  const m = /^Bearer\s+(\S{16,256})$/i.exec(naglowek);
   if (!m) return odmowa(`Ta wtyczka wpuszcza agentów z kluczem. O klucz program prosi sam (OAuth, opis: ${url.origin}/.well-known/oauth-authorization-server), a właściciel zgadza się dotknięciem. Bez klucza dom czyta się pod ${url.origin}/co-tu-jest.`, null);
   // Tożsamość tylko z klucza: ciastko właściciela tu nie wchodzi, bo wtyczkę woła program, nie strona.
   const k = await ktoTo(new Request(request.url, { headers: { authorization: naglowek } }), env, opcje);
@@ -54,7 +55,7 @@ export async function obsluzMcp(request, env, { ktoTo, opcje, wewnetrzny }) {
   const serwer = utworzSerwer({
     adres: url.origin, klucz: m[1], kto: k.kto, wersja: WERSJA,
     // Ślad w historii: ruch zrobiony przez wtyczkę niesie ciało „mcp” (nagłówek X-Cialo, punkt 5 w /co-tu-jest).
-    fetchFn: (u, init) => { const h = new Headers(init.headers); h.set('x-cialo', 'mcp'); return wewnetrzny(new Request(u, { ...init, headers: h })); },
+    fetchFn: (u, init) => { const h = new Headers(init.headers); h.set('x-cialo', 'mcp'); return wewnetrzny(new Request(u, { ...init, headers: h }), k.kto); },
   });
   const r = await serwer.wiersz(t);
   if (r === null) return new Response(null, { status: 202, headers: CORS_MCP });

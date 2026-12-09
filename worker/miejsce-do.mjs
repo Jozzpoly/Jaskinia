@@ -13,9 +13,10 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
-import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
+import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, obsluzAgentow, agentZTokenu } from './agenci.mjs';
+const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
@@ -312,7 +313,7 @@ export class Miejsce {
       if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
       let c = null;
       try { c = await request.json(); } catch { c = null; }
-      const a = await agentZTokenu(this, c && c.skrot).catch(() => null);
+      const a = await agentZTokenu(this, c && typeof c === 'object' ? c : {}).catch(() => null);
       return new Response(JSON.stringify(a ? { ok: true, ...a } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
     }
     // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu: zanim to żądanie cokolwiek zapisze.
@@ -549,6 +550,12 @@ export class Miejsce {
     if (typeof WebSocketPair !== 'function' || typeof this.ctx.acceptWebSocket !== 'function') return { ok: false, status: 501, blad: 'to środowisko nie umie połączeń na żywo' };
     await this._zasiew();
     await this._poznaj(request);
+    // Jedno imię (poza właścicielem) ma najwyżej kilka połączeń naraz: po ataku z 9 XII (Z5) jeden wpuszczony agent zajmował
+    // wszystkie miejsca i zamykał kanał właścicielowi, także po odebraniu klucza.
+    const ktoGniazda = request.headers.get('x-kto') || null;
+    if (ktoGniazda && ktoGniazda !== this.rdzen.wlasciciel && this._gniazda().filter((ws) => stanGniazda(ws).kto === ktoGniazda).length >= GNIAZD_NA_IMIE) {
+      return { ok: false, status: 429, blad: `jeden uczestnik ma najwyżej ${GNIAZD_NA_IMIE} połączeń na żywo naraz` };
+    }
     if (!zrobMiejsce(this._gniazda())) return { ok: false, status: 503, blad: 'za dużo połączeń na żywo naraz; spróbuj za chwilę' };
     const para = new WebSocketPair();
     const klient = para[0], serwer = para[1];

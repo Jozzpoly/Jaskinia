@@ -311,8 +311,10 @@ const stan = (m, request, dlaWlasciciela) => {
 // bo dają komuś trwałe wejście: dziś wpuszczeniu agenta (worker/agenci.mjs, krok zgoda). Sama sesja z ciastka na to nie
 // wystarcza z tego samego powodu co przy nowym urządzeniu: ciastko niesie każde żądanie z tego adresu.
 // Kroku wejdz nie przepinałem na tę funkcję, żeby nie ruszać drogi, którą właściciel wchodzi (sprawdziany DT jej pilnują).
+// `opcje.los`: wyzwanie musi być TYM, które wydano do konkretnej sprawy (agenci.mjs wiąże je z jedną prośbą: po ataku
+// z 9 XII, Z1, palec nie zatwierdzi innej prośby niż ta, do której wyzwanie wydano).
 // Oddaje { ok: true, poswiadczenie: rzecz } albo { ok: false, status, blad }.
-export async function dotkniecieWlasciciela(m, request, c, cel) {
+export async function dotkniecieWlasciciela(m, request, c, cel, opcje = {}) {
   if (!CELE.includes(cel)) return { ok: false, status: 500, blad: 'nieznany cel dotknięcia: ' + cel };
   const { origin, nazwaStrony } = adres(m, request);
   if (!origin) return { ok: false, status: 400, blad: 'Miejsce nie zna jeszcze własnego adresu; wejdź przez stronę, nie wprost do obiektu' };
@@ -323,6 +325,7 @@ export async function dotkniecieWlasciciela(m, request, c, cel) {
   const z = await czytajWyzwanie(sekret, w);
   if (!z.ok) return { ok: false, status: 400, blad: z.blad };
   if (z.cel !== cel) return { ok: false, status: 400, blad: `to wyzwanie było wydane do kroku ${z.cel}, nie do ${cel}` };
+  if (opcje.los !== undefined && z.los !== opcje.los) return { ok: false, status: 400, blad: 'to wyzwanie wydano do innej sprawy; zacznij od nowa' };
   const id = typeof c.poswiadczenie === 'string' ? c.poswiadczenie : '';
   const rz = id ? poswiadczeniaDrzwi(m).find((p) => p.cechy.poswiadczenie === id && p.cechy.rodzaj_wejscia !== 'link') : null;
   if (!rz) {

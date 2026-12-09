@@ -19,10 +19,12 @@
   button.glowny { background: var(--akcent); color: var(--tlo); }
   button.maly { font-size: .9rem; padding: .3rem .8rem; }
   button[disabled] { opacity: .5; cursor: default; }
+  input { font: inherit; font-size: 1.3rem; padding: .5rem .7rem; width: 9rem; letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--linia); border-radius: 8px; background: transparent; color: var(--tekst); font-family: ui-monospace, monospace; }
   .male { color: var(--przygaszony); font-size: .95rem; }
   .blad { color: #b3261e; overflow-wrap: anywhere; }
-  .kod { font-family: ui-monospace, monospace; font-size: 1.25rem; letter-spacing: .08em; }
+  .kod { font-family: ui-monospace, monospace; font-size: 1.35rem; letter-spacing: .1em; }
   .karta { border: 1px solid var(--linia); border-radius: 10px; padding: .9rem 1rem; margin: .7rem 0; }
+  bdi { unicode-bidi: isolate; }
   ul.lista { list-style: none; padding: 0; margin: 0; }
   details { margin: .8rem 0; }
   summary { cursor: pointer; color: var(--akcent); }
@@ -38,9 +40,9 @@
   <section id="prosba" hidden>
     <h1>Agent prosi o wejście do Twojej Jaskini</h1>
     <div class="karta">
-      <p><strong id="program"></strong> prosi o własny klucz do Twojego domu.</p>
+      <p>Program, który otworzył tę stronę, przedstawia się jako <strong><bdi id="program"></bdi></strong> i prosi o własny klucz do Twojego domu.</p>
       <p>Kod tej prośby: <strong id="kod" class="kod"></strong></p>
-      <p class="male">Klucz pójdzie do: <span id="dokad"></span>. Nazwę podaje sam program, więc wpuszczaj tylko wtedy, gdy przed chwilą sam go podłączałeś albo agent Cię o to poprosił, a kod się zgadza.</p>
+      <p class="male">Klucz dostanie ta przeglądarka i odda go programowi pod adresem <strong><bdi id="dokad"></bdi></strong>. Nazwę program podaje sam, więc wpuszczaj tylko wtedy, gdy przed chwilą sam go podłączałeś albo agent Cię o to poprosił.</p>
     </div>
     <details>
       <summary>Co będzie mógł, a czego nie</summary>
@@ -50,15 +52,11 @@
         <li>Gdzie indziej tylko proponować. Propozycje czekają na Ciebie.</li>
         <li>Niczego nie usunie: każda zmiana ma historię i da się cofnąć.</li>
       </ul>
-      <p class="male">Klucz żyje godzinę i sam się odnawia. Odbierzesz go jednym guzikiem na tej stronie, gdy otworzysz ją bez niczego w adresie.</p>
+      <p class="male">Klucz żyje godzinę i sam się odnawia. Odbierzesz go jednym guzikiem na stronie <span class="adres-panelu"></span>.</p>
     </details>
-    <div id="tu" hidden>
-      <p><button type="button" class="glowny" id="wpusc-tu">Wpuść dotknięciem</button><button type="button" id="odmow-tu">Nie wpuszczaj</button></p>
-    </div>
-    <div id="telefon" hidden>
-      <p><strong>Zatwierdź na telefonie:</strong> otwórz tam <a id="adres-panelu" href="/wejscie-agenta/"></a> i dotknij „Wpuść” przy kodzie <strong class="kod" id="kod2"></strong>. Ta strona sama ruszy dalej.</p>
-      <p class="male">Jeśli to urządzenie ma Twój odcisk albo blokadę ekranu, możesz też <button type="button" class="maly" id="wpusc-tu-2">wpuścić tutaj dotknięciem</button></p>
-    </div>
+    <p><strong>Zatwierdź na telefonie:</strong> otwórz tam <a class="adres-panelu" href="/wejscie-agenta/"></a>, wpisz kod <strong class="kod" id="kod2"></strong> i dotknij „Wpuść”. Ta strona sama ruszy dalej.</p>
+    <p id="tu" hidden><button type="button" class="glowny" id="wpusc-tu">Wpuść tutaj dotknięciem</button></p>
+    <p><button type="button" id="odmow-tu">Nie wpuszczaj</button></p>
     <p class="male" id="czeka">Czekam na Twoją decyzję…</p>
   </section>
 
@@ -70,20 +68,27 @@
   <section id="odmowa" hidden>
     <h1>Nie wpuszczony</h1>
     <p>Program dostaje odmowę. Nic się w domu nie zmieniło.</p>
+    <p id="wroc" hidden class="male">Program czeka pod adresem <bdi id="wroc-host"></bdi>. <a id="wroc-link" href="#">Wróć do niego</a> albo zamknij to okno.</p>
   </section>
 
-  <!-- Panel właściciela (adres bez parametrów): co czeka na zgodę i kto ma wejście. -->
+  <!-- Panel właściciela (adres bez parametrów): kod z ekranu prośby i lista kluczy agentów. -->
   <section id="panel" hidden>
     <h1>Agenci w Twojej Jaskini</h1>
+    <h2>Wpuść agenta</h2>
+    <p>Wpisz kod, który widzisz na ekranie z prośbą agenta.</p>
+    <p><input id="pole-kodu" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="ABC-123" aria-label="kod prośby"> <button type="button" id="szukaj">Pokaż prośbę</button></p>
+    <div id="znaleziona" class="karta" hidden>
+      <p>Program przedstawia się jako <strong><bdi id="z-program"></bdi></strong>. Kod <strong class="kod" id="z-kod"></strong>.</p>
+      <p class="male">Klucz dostanie przeglądarka, w której widzisz ten kod, i odda go programowi pod adresem <strong><bdi id="z-dokad"></bdi></strong>. W domu będzie się nazywał <strong id="z-imie"></strong>. Wpuść tylko, jeśli ten kod widzisz teraz na swoim drugim ekranie.</p>
+      <p><button type="button" class="glowny" id="z-wpusc">Wpuść dotknięciem</button><button type="button" id="z-odmow">Odmów</button></p>
+    </div>
+    <p class="male" id="czeka-ile" hidden></p>
+    <h2>Klucze agentów</h2>
     <div id="najpierw-wejdz" hidden>
-      <p>Tę listę widzisz tylko Ty. Wejdź do domu odciskiem, a pokażą się prośby agentów i to, kto ma klucz.</p>
-      <p><button type="button" class="glowny" id="wejdz">Wejdź odciskiem</button></p>
+      <p class="male">Tę listę widzisz tylko Ty. Wejdź do domu odciskiem, a pokaże się, kto ma klucz.</p>
+      <p><button type="button" id="wejdz">Wejdź odciskiem</button></p>
     </div>
     <div id="lista" hidden>
-      <h2>Czekają na Twoją zgodę</h2>
-      <ul class="lista" id="czekajace"></ul>
-      <p class="male" id="nikt-nie-czeka">Nikt teraz nie prosi o wejście. Gdy agent poprosi, prośba pojawi się tutaj sama.</p>
-      <h2>Klucze agentów</h2>
       <ul class="lista" id="wpuszczeni"></ul>
       <p class="male" id="nikt-nie-ma">Żaden agent nie ma jeszcze klucza do tego domu.</p>
     </div>

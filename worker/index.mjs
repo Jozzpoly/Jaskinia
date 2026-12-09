@@ -10,7 +10,7 @@ import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
 import { CIALO_DRZWI_NAJWYZEJ, ADRES_SESJI_WEWN } from './drzwi-http.mjs';
 import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
-import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, ADRES_MCP, CIALO_AGENTOW_NAJWYZEJ, metadaneZasobu, metadaneSerwera } from './agenci.mjs';
+import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, ADRES_MCP, CIALO_AGENTOW_NAJWYZEJ, KLUCZ_DOSTEPU, metadaneZasobu, metadaneSerwera } from './agenci.mjs';
 import { obsluzMcp, PREFLIGHT, CORS_MCP } from './mcp.mjs';
 export { Miejsce } from './miejsce-do.mjs';
 
@@ -82,11 +82,14 @@ const sesjaZMiejsca = (env) => (env && env.MIEJSCE ? async (zetony) => {
   return o && o.ok === true && typeof o.imie === 'string' ? { imie: o.imie, poswiadczenie: typeof o.poswiadczenie === 'string' ? o.poswiadczenie : '' } : null;
 } : null);
 
-// Klucz agenta wpuszczonego przez właściciela dotknięciem (9 XII 2026, agenci.mjs): Worker podaje Miejscu sam skrót klucza
-// i dostaje imię albo null. Tą samą wewnętrzną drogą co sesja, z nagłówkiem, którego Worker nie przepuszcza od nikogo.
-const agentZMiejsca = (env) => (env && env.MIEJSCE ? async (skrotKlucza) => {
+// Klucz agenta wpuszczonego przez właściciela dotknięciem (9 XII 2026, agenci.mjs): Worker podaje Miejscu rodzinę klucza
+// (jawną część) i jego skrót, a dostaje imię albo null. Tą samą wewnętrzną drogą co sesja, z nagłówkiem, którego Worker
+// nie przepuszcza od nikogo. Klucz w innym kształcie nie dochodzi do Miejsca wcale.
+const agentZMiejsca = (env) => (env && env.MIEJSCE ? async (skrotKlucza, klucz) => {
+  const r = KLUCZ_DOSTEPU.exec(String(klucz || ''));
+  if (!r) return null;
   const odp = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_AGENTA_WEWN, {
-    method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ skrot: skrotKlucza }),
+    method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ rodzina: r[1], skrot: skrotKlucza }),
   }));
   if (!odp.ok) return null;
   const o = await odp.json().catch(() => null);
@@ -102,7 +105,9 @@ const opcjeKto = (env) => ({ sesjaZMiejsca: sesjaZMiejsca(env), agentZMiejsca: a
 const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
 const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/') || p.startsWith(ADRES_AGENTOW);
 
-async function srodowisko(request, env, url) {
+// `tozsamosc` podaje tylko kod tego Workera (wtyczka /mcp, która już ustaliła klucz): wtedy nie pytamy Miejsca drugi raz
+// (po ataku z 9 XII, Z9: jedno narzędzie to były trzy żądania do obiektu). Z zewnątrz tego parametru nie ma.
+async function srodowisko(request, env, url, tozsamosc = null) {
   if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
   const zywe = url.pathname === ADRES_ZYWEGO && request.method === 'GET';
   // Drzwi właściciela same wpuszczają: do nich wolno przyjść bez niczego, bo to one dają tożsamość.
@@ -112,7 +117,8 @@ async function srodowisko(request, env, url) {
   // krok wymaga właściciela, rozstrzyga Miejsce. Nieudana tożsamość nic tu nie zamyka: idzie się dalej bez niej.
   const agenci = url.pathname.startsWith(ADRES_AGENTOW);
   let kto = '', poswiadczenieSesji = '';
-  if (maTozsamosc(request)) {
+  if (tozsamosc && typeof tozsamosc.kto === 'string') kto = tozsamosc.kto;
+  else if (maTozsamosc(request)) {
     const k = await ktoTo(request, env, opcjeKto(env));
     // Ciastko mogło się przeterminować albo zostać po innym Miejscu: wtedy czytamy dalej jak bez klucza,
     // zamiast odmawiać wszystkiego komuś, kto po prostu ma stare ciastko w przeglądarce.
@@ -206,7 +212,10 @@ const worker = {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREFLIGHT });
       return json(OPIS_ZASOBU.includes(url.pathname) ? metadaneZasobu(url.origin) : metadaneSerwera(url.origin), 200, CORS_MCP);
     }
-    if (url.pathname === ADRES_MCP) return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny: (r) => worker.fetch(r, env, ctx) });
+    if (url.pathname === ADRES_MCP) {
+      const wewnetrzny = (r, kto) => { const u = new URL(r.url); return doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
+      return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny });
+    }
     if (request.method === 'OPTIONS' && Z_PROGRAMOW.includes(url.pathname)) return new Response(null, { status: 204, headers: PREFLIGHT });
     if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
     if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
