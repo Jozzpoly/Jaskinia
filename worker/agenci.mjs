@@ -32,6 +32,19 @@
 // - Z7: przy błędzie i odmowie strona nie odsyła sama pod obcy https;
 // - Z8: znaki kierunku i niewidoczne wycięte z nazwy programu;
 // - Z9: odczyty i zapisy pamięci obiektu liczą się w x-koszt i w dobowym bezpieczniku.
+// Runda 2 tego samego ataku (na 0711add):
+// - R1: wyzwanie zapisywało przy każdym wołaniu bez tożsamości, a od Z9 te zapisy jadły dobowy bezpiecznik domu, więc
+//   obcy mógł zamknąć właścicielowi zapis do północy. Teraz czekające prośby żyją tylko w pamięci instancji (strona
+//   prośby pyta co 2 s, więc obiekt nie zasypia), a wyzwanie liczy się z samej prośby (los = HMAC id prośby): nic,
+//   co robi obcy bez dotknięcia właściciela, nie zapisuje do pamięci obiektu;
+// - R2: typ treści sprawdzany dokładnie (`text/plain; application/json` przechodziło jako JSON);
+// - R3: sufit czekających próśb 300 w pamięci, próg 3 na adres;
+// - R4: klucz odświeżenia jest podpisany sekretem rodziny (HMAC z pokolenia), więc podróbką z jawnej rodziny nie da się
+//   zamknąć cudzego wejścia ani udać „ktoś ma kopię”;
+// - R5: IPv6 rozwijane przed liczeniem sieci /64; R6: łaska dla dwóch odświeżeń 10 s zamiast 30;
+// - R7: spis wejść zapisuje się PRZED wejściem, a błąd mówi prawdę; R8: pamięć rodzin w instancji ma granicę, bez
+//   zapamiętywania braków; R9: wycinane też znaki tagów i inne niewidoczne; R10: próg prób kodu na każdym kroku z kodem;
+//   R11: imię rezerwowane w pamięci od razu po nadaniu; adres powrotu na samym domu odrzucany.
 //
 // Znane granice (TYMCZASOWE.md):
 // - maszyna czasu cofa wpisy razem z całą bazą obiektu (rodzina P8/C2), więc odebrane wejście wraca po cofnięciu domu;
@@ -56,7 +69,6 @@ export const PRZEDROSTEK_AGENTA = 'agent-';
 export const KLUCZ_DOSTEPU = /^jsk_([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{43})$/;
 const KLUCZ_ODSWIEZENIA = /^jskr_([A-Za-z0-9_-]{16})\.(\d{1,9})\.([A-Za-z0-9_-]{43})$/;
 
-const KLUCZ_PROSB = 'agenci:prosby';
 const KLUCZ_RODZIN = 'agenci:rodziny';
 const kluczRodziny = (id) => 'agenci:rodzina:' + id;
 const PROSBA_WAZNA_MS = 10 * 60 * 1000;
@@ -66,10 +78,12 @@ export const DOSTEP_WAZNY_MS = 60 * 60 * 1000;
 export const ODSWIEZENIE_WAZNE_MS = 30 * 24 * 60 * 60 * 1000;
 // Dwa odświeżenia naraz tym samym kluczem (np. dwie sesje programu na jednym zapisie) to nie kradzież (uwaga U1):
 // drugie w tym oknie dostaje odmowę, ale wejście zostaje.
-const LASKA_ODSWIEZENIA_MS = 30 * 1000;
-const PROSB_NAJWYZEJ = 40;
+const LASKA_ODSWIEZENIA_MS = 10 * 1000;
+const PROSB_NAJWYZEJ = 300;
 const PROSB_Z_ADRESU = 3;
 const RODZIN_NAJWYZEJ = 100;
+const RODZIN_W_PAMIECI = 500;
+const KOD_WEJSCIA = /^jskk_([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{43})$/;
 const POWROT_NAJDLUZSZY = 500;
 const POWROTOW_NAJWYZEJ = 3;
 const PETLA = ['127.0.0.1', 'localhost', '[::1]'];
@@ -115,12 +129,20 @@ const WERYFIKATOR = /^[A-Za-z0-9._~-]{43,128}$/;
 const WYZWANIE_PKCE = /^[A-Za-z0-9_-]{43,128}$/;
 const iso = (t) => new Date(t).toISOString();
 // Znaki sterujące, kierunku i niewidoczne (Z8): RLO przewracał w karcie resztę wiersza razem z kodem.
-const NIEWIDOCZNE = /[\u0000-\u001f\u007f؜​-‏‪-‮⁠-⁩﻿]/g;
+const NIEWIDOCZNE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
 export const czystaNazwa = (s) => String(s || '').replace(NIEWIDOCZNE, '').trim().slice(0, 80);
 // Adres pukającego do progów: IPv6 liczy się całą siecią /64, bo jedno łącze ma ich miliardy.
-const kubelekAdresu = (ip) => {
-  const s = String(ip || '?');
-  return s.includes(':') ? 'v6:' + s.split(':').slice(0, 4).join(':') : 'v4:' + s;
+export const kubelekAdresu = (ip) => {
+  const s = String(ip || '?').trim().toLowerCase();
+  const v4 = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
+  if (v4) return 'v4:' + v4[1];
+  if (!s.includes(':')) return 'v4:' + s;
+  // Zapis skrócony (`::`) rozwijany do ośmiu grup, zanim weźmiemy pierwsze cztery (R5).
+  const [glowa, ogon] = s.split('::');
+  const g = glowa ? glowa.split(':') : [];
+  const o = s.includes('::') && ogon ? ogon.split(':') : [];
+  const pelne = s.includes('::') ? [...g, ...Array(Math.max(0, 8 - g.length - o.length)).fill('0'), ...o] : g;
+  return 'v6:' + pelne.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(':');
 };
 
 // Adres powrotu programu: https gdziekolwiek albo http tylko na tym samym komputerze (RFC 8252). Bez # i bez hasła.
@@ -207,30 +229,37 @@ const maPamiec = (m) => !!(m.ctx && m.ctx.storage && typeof m.ctx.storage.get ==
 async function wez(m, klucz) { liczCzytane(m); return m.ctx.storage.get(klucz); }
 async function poloz(m, klucz, wartosc) { await m.ctx.storage.put(klucz, wartosc); liczZapisane(m); }
 
-async function prosby(m) {
-  if (m._agenciProsby) return m._agenciProsby;
-  const s = await wez(m, KLUCZ_PROSB);
-  m._agenciProsby ??= Array.isArray(s) ? s : [];
-  return m._agenciProsby;
-}
-async function zapiszProsby(m, nowe) { await poloz(m, KLUCZ_PROSB, nowe); m._agenciProsby = nowe; }
+// Czekające prośby żyją tylko w pamięci instancji (R1): ich zakładanie, odpytywanie, szukanie po kodzie i wyzwanie nie
+// piszą nic. Strona prośby pyta co 2 s, więc obiekt nie zasypia w trakcie; gdyby jednak wstał od nowa, prośba znika
+// i program zaczyna jeszcze raz. Trwałe jest dopiero to, co zrobił właściciel dotknięciem: wejście (rodzina).
+const prosby = (m) => (m._agenciProsby ??= []);
+const ustawProsby = (m, nowe) => { m._agenciProsby = nowe; };
 async function indeksRodzin(m) {
   if (m._agenciIndeks) return m._agenciIndeks;
   const s = await wez(m, KLUCZ_RODZIN);
   m._agenciIndeks ??= Array.isArray(s) ? s : [];
   return m._agenciIndeks;
 }
+// Pamięć rodzin w instancji ma granicę i nie zapamiętuje braków (R8: każdy obcy klucz w kształcie klucza agenta zostawiał
+// trwały wpis w pamięci instancji).
+const zapamietajRodzine = (m, g) => {
+  const mapa = (m._agenciRodziny ??= new Map());
+  mapa.delete(g.rodzina);
+  mapa.set(g.rodzina, g);
+  while (mapa.size > RODZIN_W_PAMIECI) mapa.delete(mapa.keys().next().value);
+};
 async function rodzina(m, id) {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(id)) return null;
-  m._agenciRodziny ??= new Map();
-  if (m._agenciRodziny.has(id)) return m._agenciRodziny.get(id);
+  const mapa = (m._agenciRodziny ??= new Map());
+  if (mapa.has(id)) return mapa.get(id);
   const g = await wez(m, kluczRodziny(id));
-  if (!m._agenciRodziny.has(id)) m._agenciRodziny.set(id, g && typeof g === 'object' ? g : null);
-  return m._agenciRodziny.get(id);
+  if (!g || typeof g !== 'object') return null;
+  if (!mapa.has(id)) zapamietajRodzine(m, g);
+  return mapa.get(id);
 }
 async function zapiszRodzine(m, g) {
   await poloz(m, kluczRodziny(g.rodzina), g);
-  (m._agenciRodziny ??= new Map()).set(g.rodzina, g);
+  zapamietajRodzine(m, g);
 }
 
 // Próg w pamięci instancji, jak w drzwiach: kosztuje zero. Przy przepełnieniu wypadają najstarsze kubełki, a nie wszystkie
@@ -239,37 +268,56 @@ function ponad(m, kubelek, ile, okno = 60 * 60 * 1000) {
   const teraz = Date.now();
   const mapa = (m._agenciProgi ??= new Map());
   const k = mapa.get(kubelek);
+  mapa.delete(kubelek);
   if (!k || k.od + okno < teraz) {
-    mapa.delete(kubelek);
     mapa.set(kubelek, { od: teraz, ile: 1 });
     if (mapa.size > 2000) for (const klucz of mapa.keys()) { mapa.delete(klucz); if (mapa.size <= 1500) break; }
     return false;
   }
+  // Kubełek, w który ktoś puka, idzie na koniec kolejki: wypadają ci, którzy dawno nie pukali, nie ci, którzy pukają najdłużej.
+  mapa.set(kubelek, k);
   return ++k.ile > ile;
 }
 
 // Ciało: JSON (forma tylko dla tokenu). Prosty POST z cudzej strony (text/plain) nie przechodzi (Z2).
 async function cialo(request, { forma = false } = {}) {
-  const ct = (request.headers.get('content-type') || '').toLowerCase();
+  const typ = (request.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
   const t = await request.text();
   if (t.length > CIALO_AGENTOW_NAJWYZEJ) return { zaDuze: true, c: null };
-  if (forma && ct.includes('application/x-www-form-urlencoded')) return { c: Object.fromEntries(new URLSearchParams(t)) };
-  if (!ct.includes('application/json')) return { zlyTyp: true, c: null };
+  if (forma && typ === 'application/x-www-form-urlencoded') return { c: Object.fromEntries(new URLSearchParams(t)) };
+  if (typ !== 'application/json') return { zlyTyp: true, c: null };
   if (!t) return { c: {} };
   try { const c = JSON.parse(t); return { c: c && typeof c === 'object' && !Array.isArray(c) ? c : null }; } catch { return { c: null }; }
 }
 const ZLY_TYP = 'ciało ma mieć Content-Type: application/json';
+const NIE_ZAPISALO = 'dom nie zapisał tej zmiany (pamięć obiektu nie odpowiedziała); nic się nie zmieniło, spróbuj jeszcze raz';
 const bladOAuth = (error, opis, status = 400) => json({ error, error_description: opis }, status, NAGLOWKI_OAUTH);
 const odmowa = (blad, status = 400) => json({ ok: false, blad }, status, BEZ_PAMIECI);
 
-// Klucze: losowanie i skróty idą PRZED jakąkolwiek zmianą stanu.
-async function noweKlucze(rodzinaId, pokolenie) {
-  const dostep = `jsk_${rodzinaId}.${los(32)}`;
-  const odswiez = `jskr_${rodzinaId}.${pokolenie}.${los(32)}`;
-  const [hd, ho] = await Promise.all([skrot(dostep), skrot(odswiez)]);
-  return { dostep, odswiez, hd, ho, pokolenie };
+// Klucze. Klucz dostępu jest losowy, a w rodzinie leży jego skrót. Klucz odświeżenia jest PODPISANY sekretem rodziny:
+// `jskr_<rodzina>.<pokolenie>.<HMAC(sekret, "odswiez/" + pokolenie)>`. Dom nie pamięta starych kluczy, a mimo to pozna
+// każdy, który sam wydał. Podróbka zrobiona z jawnej rodziny nie zamyka więc cudzego wejścia (R4). Losowanie i podpisy
+// idą PRZED jakąkolwiek zmianą stanu.
+const kluczSekretuRodziny = (g) => crypto.subtle.importKey('raw', b64uDo(g.sekret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+async function podpisOdswiezenia(g, pokolenie) {
+  return b64uZ(new Uint8Array(await crypto.subtle.sign('HMAC', await kluczSekretuRodziny(g), T.encode('odswiez/' + pokolenie))));
+}
+async function prawdziweOdswiezenie(g, pokolenie, podpis) {
+  try { return await crypto.subtle.verify('HMAC', await kluczSekretuRodziny(g), b64uDo(podpis), T.encode('odswiez/' + pokolenie)); } catch { return false; }
+}
+async function noweKlucze(g, pokolenie) {
+  const dostep = `jsk_${g.rodzina}.${los(32)}`;
+  const odswiez = `jskr_${g.rodzina}.${pokolenie}.${await podpisOdswiezenia(g, pokolenie)}`;
+  return { dostep, odswiez, hd: await skrot(dostep), pokolenie };
 }
 const odpowiedzKluczy = (n) => ({ access_token: n.dostep, token_type: 'Bearer', expires_in: Math.round(DOSTEP_WAZNY_MS / 1000), refresh_token: n.odswiez, scope: ZAKRES });
+// Los wyzwania zgody liczy się z samej prośby (R1): wyzwanie jest związane z nią bez żadnego zapisu, a drzwi i tak zużywają
+// je raz (lista użytych kluczowana tym losem), więc jedna prośba to najwyżej jedna zgoda.
+async function losZgody(m, idProsby) {
+  const k = await kluczPodpisu(m);
+  if (!k) return null;
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, T.encode('zgoda/' + idProsby))).slice(0, 16);
+}
 
 // Gniazda kanału na żywo tego agenta (Z5): odebrane wejście nie może dalej słuchać ani być „obecne”.
 function zamknijGniazda(m, imie) {
@@ -283,7 +331,7 @@ function zamknijGniazda(m, imie) {
 }
 async function zamknijRodzine(m, g, teraz, powod) {
   if (!g || g.odebrany) return g;
-  const nowa = { ...g, odebrany: teraz, powod, dostep: null, odswiez: null };
+  const nowa = { ...g, odebrany: teraz, powod, wejscie: null, dostep: null, odswiez: null };
   await zapiszRodzine(m, nowa);
   zamknijGniazda(m, g.imie);
   return nowa;
@@ -307,13 +355,16 @@ export async function obsluzAgentow(m, request) {
   const jestWlascicielem = !!kto && kto === wlasciciel;
   const adres = kubelekAdresu(request.headers.get('x-ip'));
   const origin = (() => { try { return new URL(request.headers.get('x-origin') || request.url).origin; } catch { return null; } })();
+  const naDomu = (u) => { try { return new URL(u).origin === origin; } catch { return false; } };
   const teraz = Date.now();
   if (!maPamiec(m)) return odmowa('to Miejsce nie ma pamięci obiektu, więc nie wpuszcza agentów', 503);
   const budzetStoi = () => (m.budzet && typeof m.budzet.przekroczony === 'function' && m.budzet.przekroczony());
-  // Każdy krok, który zmienia stan, kończy się zapisem; gdy zapis zawiedzie, nic się w pamięci nie zmieniło (Z6).
-  const NIE_ZAPISALO = 'dom nie zapisał tej zmiany (pamięć obiektu nie odpowiedziała); nic się nie zmieniło, spróbuj jeszcze raz';
+  const rezerwacje = (m._agenciRezerwacje ??= new Set());
+  // Próg prób kodu z jednego adresu: wspólny dla każdego kroku, który przyjmuje kod (R10).
+  const PROG_KODU = () => ponad(m, 'kod:' + adres, 20, 10 * 60 * 1000);
+  const ZA_DUZO_KODU = 'za dużo prób kodu z tego adresu; poczekaj kilka minut';
   try {
-    // --- rejestracja programu (RFC 7591), bez zapisu -------------------------------------------------------------------
+    // --- rejestracja programu (RFC 7591), bez zapisu ---------------------------------------------------------------
     if (krok === 'rejestracja') {
       if (request.method !== 'POST') return bladOAuth('invalid_request', 'rejestracja programu: POST z JSON (RFC 7591)', 405);
       if (ponad(m, 'rej:' + adres, 60)) return bladOAuth('invalid_request', 'za dużo rejestracji z tego adresu w ciągu godziny', 429);
@@ -325,6 +376,7 @@ export async function obsluzAgentow(m, request) {
       if (!powroty.length || powroty.length > POWROTOW_NAJWYZEJ) return bladOAuth('invalid_redirect_uri', `redirect_uris: od 1 do ${POWROTOW_NAJWYZEJ} adresów`);
       const dobre = powroty.map(poprawnyPowrot);
       if (dobre.some((x) => !x)) return bladOAuth('invalid_redirect_uri', `adres powrotu: https albo http na tym samym komputerze (127.0.0.1, localhost, [::1]), bez # i hasła, najwyżej ${POWROT_NAJDLUZSZY} znaków`);
+      if (dobre.some(naDomu)) return bladOAuth('invalid_redirect_uri', 'adres powrotu nie może leżeć na samym domu');
       if (c.grant_types !== undefined && (!Array.isArray(c.grant_types) || c.grant_types.some((g) => !['authorization_code', 'refresh_token'].includes(g)))) return bladOAuth('invalid_client_metadata', 'grant_types: tylko authorization_code i refresh_token');
       if (c.response_types !== undefined && (!Array.isArray(c.response_types) || c.response_types.some((r) => r !== 'code'))) return bladOAuth('invalid_client_metadata', 'response_types: tylko code');
       const nazwa = czystaNazwa(c.client_name) || 'program bez nazwy';
@@ -337,6 +389,7 @@ export async function obsluzAgentow(m, request) {
     }
 
     // --- prośba o wejście: zakłada ją strona zgody z parametrami OAuth z adresu, a potem pyta o jej los --------------
+    // Tylko w pamięci instancji (R1).
     if (krok === 'prosba' && request.method === 'POST') {
       if (ponad(m, 'pro:' + adres, 20)) return odmowa('za dużo próśb z tego adresu w ciągu godziny', 429);
       const { c, zaDuze, zlyTyp } = await cialo(request);
@@ -345,7 +398,7 @@ export async function obsluzAgentow(m, request) {
       const klient = await czytajKlienta(m, c.client_id);
       if (!klient) return odmowa('nie znam tego programu (client_id): niech zarejestruje się jeszcze raz');
       const powrot = typeof c.redirect_uri === 'string' && c.redirect_uri ? c.redirect_uri : (klient.powroty.length === 1 ? klient.powroty[0] : null);
-      if (!powrot || !poprawnyPowrot(powrot) || !klient.powroty.some((z) => pasujePowrot(z, powrot))) {
+      if (!powrot || !poprawnyPowrot(powrot) || naDomu(powrot) || !klient.powroty.some((z) => pasujePowrot(z, powrot))) {
         return odmowa('ten adres powrotu nie należy do tego programu, więc nic tam nie wysyłam');
       }
       // Od tej chwili błąd wraca do programu jego adresem powrotu (RFC 6749, 4.1.2.1). Strona odsyła sama tylko na pętlę
@@ -357,85 +410,79 @@ export async function obsluzAgentow(m, request) {
       if (c.code_challenge_method !== 'S256' || !WYZWANIE_PKCE.test(String(c.code_challenge || ''))) return zwrot('invalid_request', 'potrzebne PKCE: code_challenge z metodą S256');
       if (c.scope !== undefined && c.scope !== '' && !String(c.scope).split(' ').filter(Boolean).every((x) => x === ZAKRES)) return zwrot('invalid_scope', 'jedyny zakres to ' + ZAKRES);
       if (c.resource !== undefined && c.resource !== '' && !zasobNasz(c.resource, origin)) return zwrot('invalid_target', `ten dom wydaje klucze tylko do ${origin}${ADRES_MCP}`);
-      if (budzetStoi()) return zwrot('temporarily_unavailable', 'dom doszedł do dobowego limitu zapisów; spróbuj po północy UTC');
       const sekretProsby = los(32);
       const hs = await skrot(sekretProsby);
-      const lista = (await prosby(m)).filter((p) => p.az > teraz);
+      const lista = prosby(m).filter((p) => p.az > teraz);
       if (lista.filter((p) => p.adres === adres && p.status === 'czeka').length >= PROSB_Z_ADRESU) return zwrot('temporarily_unavailable', `z tego adresu czekają już ${PROSB_Z_ADRESU} prośby; dokończ je albo poczekaj ${PROSBA_WAZNA_MS / 60000} minut`);
       if (lista.length >= PROSB_NAJWYZEJ) return zwrot('temporarily_unavailable', 'za dużo próśb czeka naraz; spróbuj za kilka minut');
       let kod;
       do kod = kodLudzki(); while (lista.some((p) => p.kod === kod));
       const p = { id: los(12), sekret: hs, klient: klient.id, program: klient.nazwa, powrot, pkce: c.code_challenge, stan, adres, kiedy: teraz, az: teraz + PROSBA_WAZNA_MS, status: 'czeka', kod };
-      await zapiszProsby(m, [...lista, p]);
+      ustawProsby(m, [...lista, p]);
       return json({ ok: true, prosba: p.id, sekret: sekretProsby, kod, program: klient.nazwa, dokad: hostPowrotu(powrot), petla: naPetli(powrot), wazna_do: iso(p.az), wlasciciel_tu: jestWlascicielem }, 200, BEZ_PAMIECI);
     }
     if (krok === 'prosba' && request.method === 'GET') {
       const id = url.searchParams.get('id') || '';
       const sek = url.searchParams.get('sekret') || '';
       const hs = sek ? await skrot(sek) : '';
-      const lista = await prosby(m);
-      const p = lista.find((x) => x.id === id && x.az > teraz);
+      const p = prosby(m).find((x) => x.id === id && x.az > teraz);
       if (!p || !hs || hs !== p.sekret) return odmowa('nie ma takiej prośby: wygasła albo już ją odebrano', 404);
       if (p.status === 'czeka') return json({ ok: true, status: 'czeka', kod: p.kod, wazna_do: iso(p.az) }, 200, BEZ_PAMIECI);
       if (p.status === 'odmowa') {
-        await zapiszProsby(m, lista.filter((x) => x !== p));
+        ustawProsby(m, prosby(m).filter((x) => x !== p));
         return json({ ok: true, status: 'odmowa', petla: naPetli(p.powrot), powrot: dopisz(p.powrot, { error: 'access_denied', error_description: 'właściciel nie wpuścił tego programu', state: p.stan }) }, 200, BEZ_PAMIECI);
       }
-      if (p.status !== 'zgoda' || p.wydany) return odmowa('tę prośbę już odebrano', 404);
-      // Zgoda: kod jednorazowy dostaje strona, która zna sekret prośby, i tylko raz. Leży w prośbie jako skrót.
-      const kod = 'jskk_' + los(32);
+      if (p.status !== 'zgoda') return odmowa('tę prośbę już odebrano', 404);
+      // Zgoda: kod jednorazowy dostaje strona, która zna sekret prośby, i tylko raz. Kod niesie rodzinę, a w rodzinie leży
+      // jego skrót; to pierwszy zapis tej drogi, który nie jest wejściem, i robi się dopiero po dotknięciu właściciela.
+      const kod = `jskk_${p.rodzina}.${los(32)}`;
       const hk = await skrot(kod);
-      const teraz2 = await prosby(m);
-      const p2 = teraz2.find((x) => x.id === id);
-      if (!p2 || p2.status !== 'zgoda' || p2.wydany) return odmowa('tę prośbę już odebrano', 404);
-      const wydana = { ...p2, wydany: true, kodSkrot: hk, az: teraz + KOD_WAZNY_MS };
-      await zapiszProsby(m, teraz2.map((x) => (x === p2 ? wydana : x)));
+      const p2 = prosby(m).find((x) => x.id === id && x.status === 'zgoda');
+      const g = p2 ? await rodzina(m, p2.rodzina) : null;
+      if (!p2 || !g || g.odebrany) return odmowa('tę prośbę już odebrano albo wejście właśnie odebrano', 404);
+      ustawProsby(m, prosby(m).filter((x) => x !== p2));
+      await zapiszRodzine(m, { ...g, wejscie: { skrot: hk, pkce: p2.pkce, powrot: p2.powrot, klient: p2.klient, az: teraz + KOD_WAZNY_MS } });
       return json({ ok: true, status: 'zgoda', imie: p2.imie, powrot: dopisz(p2.powrot, { code: kod, state: p2.stan }) }, 200, BEZ_PAMIECI);
     }
 
     // --- prośba po kodzie z ekranu: to, co właściciel widzi na drugim urządzeniu (Z1) ------------------------------
     // Bez listy próśb: kto nie zna kodu, nie znajdzie prośby, a palec nie trafi w cudzą kartę.
-    const poKodzie = async (c) => {
+    const poKodzie = (c) => {
       const k = kodZWpisu(c && c.kod);
       if (k.length !== 6) return null;
-      const lista = await prosby(m);
-      return lista.find((p) => p.status === 'czeka' && p.az > teraz && kodZWpisu(p.kod) === k && (!c.prosba || c.prosba === p.id)) || null;
+      return prosby(m).find((p) => p.status === 'czeka' && p.az > teraz && kodZWpisu(p.kod) === k && (!c.prosba || c.prosba === p.id)) || null;
     };
     const opisProsby = (p, imie) => ({ prosba: p.id, kod: p.kod, program: p.program, dokad: hostPowrotu(p.powrot), petla: naPetli(p.powrot), kiedy: iso(p.kiedy), wazna_do: iso(p.az), ...(imie ? { imie } : {}) });
     const zajeteImiona = async () => {
-      const znane = new Set([wlasciciel, ...IMIONA_ZASTRZEZONE, 'podglad', ...(request.headers.get('x-imiona') || '').split(',').filter(Boolean)]);
+      const znane = new Set([wlasciciel, ...IMIONA_ZASTRZEZONE, 'podglad', ...(request.headers.get('x-imiona') || '').split(',').filter(Boolean), ...rezerwacje]);
       for (const u of m.srod.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' })) if (u.cechy && typeof u.cechy.imie === 'string') znane.add(u.cechy.imie);
       for (const id of await indeksRodzin(m)) { const g = await rodzina(m, id); if (g) znane.add(g.imie); }
-      for (const p of await prosby(m)) if (p.imie) znane.add(p.imie);
       return znane;
     };
 
     if (request.method !== 'POST' && krok !== 'wpuszczeni') return odmowa('ten krok przyjmuje POST', 405);
 
     if (krok === 'znajdz') {
-      if (ponad(m, 'zn:' + adres, 20, 10 * 60 * 1000)) return odmowa('za dużo prób kodu z tego adresu; poczekaj kilka minut', 429);
+      if (PROG_KODU()) return odmowa(ZA_DUZO_KODU, 429);
       const { c, zlyTyp } = await cialo(request);
       if (zlyTyp) return odmowa(ZLY_TYP);
-      const p = await poKodzie(c);
+      const p = poKodzie(c);
       if (!p) return odmowa('nie ma prośby z takim kodem (wygasła albo kod ma literówkę)', 404);
       const zajete = await zajeteImiona();
       return json({ ok: true, ...opisProsby(p, imieDla(p.program, (i) => zajete.has(i))) }, 200, BEZ_PAMIECI);
     }
 
-    // Wyzwanie dotknięcia wydane do JEDNEJ prośby: jego los zostaje w prośbie, a zgoda przyjmie tylko to wyzwanie.
+    // Wyzwanie dotknięcia wydane do JEDNEJ prośby, bez zapisu (R1): jego los to HMAC id prośby.
     if (krok === 'wyzwanie') {
-      if (ponad(m, 'zn:' + adres, 20, 10 * 60 * 1000)) return odmowa('za dużo prób kodu z tego adresu; poczekaj kilka minut', 429);
+      if (PROG_KODU()) return odmowa(ZA_DUZO_KODU, 429);
       const { c, zlyTyp } = await cialo(request);
       if (zlyTyp) return odmowa(ZLY_TYP);
-      const sekret = await sekretDrzwi(m);
-      if (!sekret) return odmowa('drzwi właściciela nie są gotowe', 503);
-      const w = await zrobWyzwanie(sekret, 'zgoda');
-      const z = await czytajWyzwanie(sekret, w);
-      const p = await poKodzie(c);
+      const p = poKodzie(c);
       if (!p) return odmowa('nie ma prośby z takim kodem (wygasła albo kod ma literówkę)', 404);
-      const lista = await prosby(m);
-      if (!lista.includes(p)) return odmowa('tę prośbę właśnie ktoś rozstrzygnął', 409);
-      await zapiszProsby(m, lista.map((x) => (x === p ? { ...p, los: z.los } : x)));
+      const sekret = await sekretDrzwi(m);
+      const l = await losZgody(m, p.id);
+      if (!sekret || !l) return odmowa('drzwi właściciela nie są gotowe', 503);
+      const w = await zrobWyzwanie(sekret, 'zgoda', { los: l });
       let nazwaStrony = null;
       try { nazwaStrony = new URL(origin).hostname; } catch { /* zostaje null */ }
       return json({ ok: true, wyzwanie: w, nazwa_strony: nazwaStrony, wazne_ms: WYZWANIE_WAZNE_MS }, 200, BEZ_PAMIECI);
@@ -443,54 +490,61 @@ export async function obsluzAgentow(m, request) {
 
     // --- zgoda: świeże dotknięcie właściciela wyzwaniem tej prośby ------------------------------------------------
     if (krok === 'zgoda') {
+      if (PROG_KODU()) return odmowa(ZA_DUZO_KODU, 429);
       const { c, zlyTyp } = await cialo(request);
       if (zlyTyp) return odmowa(ZLY_TYP);
-      const p0 = await poKodzie(c);
-      if (!p0 || !p0.los) return odmowa('najpierw wyzwanie do tej prośby (kod z ekranu), potem dotknięcie', 404);
+      const p0 = poKodzie(c);
+      if (!p0) return odmowa('nie ma prośby z takim kodem; najpierw wyzwanie do niej, potem dotknięcie', 404);
       if (budzetStoi()) return odmowa('dom doszedł do dobowego limitu zapisów; wpuszczenie wróci po północy UTC', 503);
-      const d = await dotkniecieWlasciciela(m, request, c, 'zgoda', { los: p0.los });
+      const l = await losZgody(m, p0.id);
+      if (!l) return odmowa('drzwi właściciela nie są gotowe', 503);
+      const d = await dotkniecieWlasciciela(m, request, c, 'zgoda', { los: b64uZ(l) });
       if (!d.ok) return odmowa(d.blad, d.status);
       const znane = await zajeteImiona();
-      const lista = await prosby(m);
-      const p = lista.find((x) => x.id === p0.id && x.status === 'czeka' && x.los === p0.los);
+      const p = prosby(m).find((x) => x.id === p0.id && x.status === 'czeka');
       if (!p) return odmowa('tej prośby już nie ma: wygasła albo ktoś ją rozstrzygnął', 404);
       let imie;
-      try { imie = imieDla(p.program, (i) => znane.has(i)); } catch (e) { return odmowa(String(e.message || e), 500); }
-      const indeks = await indeksRodzin(m);
-      if (indeks.length >= RODZIN_NAJWYZEJ) {
-        // Miejsce robią najstarsze odebrane wejścia; żywych nie wypychamy.
-        let wolne = null;
-        for (const id of indeks) { const g = await rodzina(m, id); if (!g || g.odebrany) { wolne = id; break; } }
-        if (!wolne) return odmowa(`w domu jest już ${RODZIN_NAJWYZEJ} wejść agentów; odbierz któreś, zanim wpuścisz nowe`, 409);
-        await poloz(m, KLUCZ_RODZIN, indeks.filter((x) => x !== wolne));
-        m._agenciIndeks = indeks.filter((x) => x !== wolne);
+      try { imie = imieDla(p.program, (i) => znane.has(i) || rezerwacje.has(i)); } catch (e) { return odmowa(String(e.message || e), 500); }
+      // Imię zajęte od razu, zanim cokolwiek zaczeka (R11).
+      rezerwacje.add(imie);
+      try {
+        const indeks = await indeksRodzin(m);
+        let nowy = indeks;
+        if (indeks.length >= RODZIN_NAJWYZEJ) {
+          // Miejsce robią najstarsze odebrane wejścia; żywych nie wypychamy.
+          let wolne = null;
+          for (const id of indeks) { const g = await rodzina(m, id); if (!g || g.odebrany) { wolne = id; break; } }
+          if (!wolne) return odmowa(`w domu jest już ${RODZIN_NAJWYZEJ} wejść agentów; odbierz któreś, zanim wpuścisz nowe`, 409);
+          nowy = indeks.filter((x) => x !== wolne);
+        }
+        const g = { rodzina: los(12), imie, program: p.program, klient: p.klient, powrot: hostPowrotu(p.powrot), od: teraz, urzadzenie: String(d.poswiadczenie.cechy.nazwa || '').slice(0, 80), sekret: los(32), wejscie: null, dostep: null, odswiez: null };
+        // Kolejność (R7): uczestnik w rzeczach, spis wejść, samo wejście. Spis bez wejścia jest niegroźny (lista go pomija),
+        // a wejście bez spisu byłoby niewidoczne dla właściciela, więc tego układu nie ma.
+        await m.srod.zasiej([{ nazwa: 'uczestnik-' + imie, rodzaj: 'uczestnik/1', cechy: { imie, rola: 'agent', opis: `Agent wpuszczony przez właściciela dotknięciem na stronie ${STRONA_ZGODY} (program przedstawił się jako: ${p.program}). Wejście odbiera ta sama strona.` } }]);
+        if (m.znani) m.znani.add(imie);
+        const spis = [...nowy, g.rodzina];
+        await poloz(m, KLUCZ_RODZIN, spis);
+        m._agenciIndeks = spis;
+        await zapiszRodzine(m, g);
+        ustawProsby(m, prosby(m).map((x) => (x.id === p.id ? { ...x, status: 'zgoda', imie, rodzina: g.rodzina, az: Math.max(x.az, teraz + PO_ZGODZIE_MS) } : x)));
+      } catch (e) {
+        return odmowa('wejście się nie zapisało (pamięć obiektu nie odpowiedziała), a dotknięcie tej prośby już zużyte: poproś program o nową prośbę (' + String((e && e.message) || e).slice(0, 120) + ')', 503);
+      } finally {
+        rezerwacje.delete(imie);
       }
-      const g = { rodzina: los(12), imie, program: p.program, klient: p.klient, powrot: hostPowrotu(p.powrot), od: teraz, urzadzenie: String(d.poswiadczenie.cechy.nazwa || '').slice(0, 80), dostep: null, odswiez: null };
-      // Kolejność: najpierw uczestnik w rzeczach, potem wejście, na końcu prośba. Gdy coś po drodze zawiedzie, nie ma klucza
-      // bez uczestnika ani zgody bez wejścia.
-      await m.srod.zasiej([{ nazwa: 'uczestnik-' + imie, rodzaj: 'uczestnik/1', cechy: { imie, rola: 'agent', opis: `Agent wpuszczony przez właściciela dotknięciem na stronie ${STRONA_ZGODY} (program przedstawił się jako: ${p.program}). Wejście odbiera ta sama strona.` } }]);
-      if (m.znani) m.znani.add(imie);
-      await zapiszRodzine(m, g);
-      const indeks2 = await indeksRodzin(m);
-      await poloz(m, KLUCZ_RODZIN, [...indeks2, g.rodzina]);
-      m._agenciIndeks = [...indeks2, g.rodzina];
-      const lista2 = await prosby(m);
-      await zapiszProsby(m, lista2.map((x) => (x.id === p.id ? { ...x, status: 'zgoda', imie, rodzina: g.rodzina, los: null, az: Math.max(x.az, teraz + PO_ZGODZIE_MS) } : x)));
       return json({ ok: true, skutek: 'wpuszczony', imie, program: p.program }, 200, BEZ_PAMIECI);
     }
 
-    // Odmowa: właściciel, strona tej prośby (zna jej sekret) albo ktoś, kto widzi jej kod.
+    // Odmowa: właściciel, strona tej prośby (zna jej sekret) albo ktoś, kto widzi jej kod. Bez zapisu.
     if (krok === 'odmowa') {
       const { c, zlyTyp } = await cialo(request);
       if (zlyTyp) return odmowa(ZLY_TYP);
-      const lista = await prosby(m);
       let p = null;
-      if (c && typeof c.sekret === 'string' && c.sekret) { const hs = await skrot(c.sekret); p = lista.find((x) => x.id === c.prosba && x.sekret === hs && x.status === 'czeka') || null; }
-      if (!p && c && c.kod) p = await poKodzie(c);
-      if (!p && jestWlascicielem && c) p = lista.find((x) => x.id === c.prosba && x.status === 'czeka') || null;
+      if (c && typeof c.sekret === 'string' && c.sekret) { const hs = await skrot(c.sekret); p = prosby(m).find((x) => x.id === c.prosba && x.sekret === hs && x.status === 'czeka') || null; }
+      if (!p && c && c.kod) { if (PROG_KODU()) return odmowa(ZA_DUZO_KODU, 429); p = poKodzie(c); }
+      if (!p && jestWlascicielem && c) p = prosby(m).find((x) => x.id === c.prosba && x.status === 'czeka') || null;
       if (!p) return odmowa('nie ma takiej czekającej prośby albo nie masz jej kodu', 404);
-      const teraz2 = await prosby(m);
-      await zapiszProsby(m, teraz2.map((x) => (x.id === p.id && x.status === 'czeka' ? { ...x, status: 'odmowa', az: Math.max(x.az, teraz + PO_ZGODZIE_MS) } : x)));
+      ustawProsby(m, prosby(m).map((x) => (x.id === p.id && x.status === 'czeka' ? { ...x, status: 'odmowa', az: Math.max(x.az, teraz + PO_ZGODZIE_MS) } : x)));
       return json({ ok: true, skutek: 'odmowa' }, 200, BEZ_PAMIECI);
     }
 
@@ -503,7 +557,7 @@ export async function obsluzAgentow(m, request) {
         const g = await rodzina(m, id);
         if (g) wynik.push({ rodzina: g.rodzina, imie: g.imie, program: g.program, dokad: g.powrot, od: iso(g.od), ostatnio: g.ostatnio ? iso(g.ostatnio) : null, ...(g.odebrany ? { odebrany: iso(g.odebrany), powod: g.powod || '' } : {}) });
       }
-      const czeka = (await prosby(m)).filter((p) => p.status === 'czeka' && p.az > teraz).length;
+      const czeka = prosby(m).filter((p) => p.status === 'czeka' && p.az > teraz).length;
       return json({ ok: true, wpuszczeni: wynik, czeka }, 200, BEZ_PAMIECI);
     }
     if (krok === 'odbierz') {
@@ -517,6 +571,7 @@ export async function obsluzAgentow(m, request) {
     }
 
     // --- token (RFC 6749 z PKCE, RFC 7636) -----------------------------------------------------------------------
+    // Pisze tylko ten, kto ma prawdziwy kod albo prawdziwy klucz odświeżenia: obcy bez nich nie zapisze tu nic.
     if (krok === 'token') {
       const { c, zaDuze, zlyTyp } = await cialo(request, { forma: true });
       if (zaDuze) return bladOAuth('invalid_request', `ciało może mieć najwyżej ${CIALO_AGENTOW_NAJWYZEJ} bajtów`, 413);
@@ -526,22 +581,22 @@ export async function obsluzAgentow(m, request) {
       if (c.grant_type === 'authorization_code') {
         const kod = typeof c.code === 'string' ? c.code : '';
         const weryfikator = typeof c.code_verifier === 'string' ? c.code_verifier : '';
-        if (!kod || !klientId) return bladOAuth('invalid_request', 'potrzebne code i client_id');
+        const r = KOD_WEJSCIA.exec(kod);
+        if (!r || !klientId) return bladOAuth('invalid_request', 'potrzebne code (od tego domu) i client_id');
         const hk = await skrot(kod);
         const pk = WERYFIKATOR.test(weryfikator) ? await pkceS256(weryfikator) : null;
-        const lista = await prosby(m);
-        const p = lista.find((x) => x.wydany && x.kodSkrot === hk);
-        if (!p || !(p.az > teraz)) return bladOAuth('invalid_grant', 'ten kod nie istnieje, wygasł albo już go użyto');
-        // Kod jest jednorazowy także wtedy, gdy próba się nie uda: inaczej dałoby się zgadywać weryfikator.
-        await zapiszProsby(m, lista.filter((x) => x !== p));
-        const g = await rodzina(m, p.rodzina);
-        if (p.klient !== klientId || !g || g.odebrany) return bladOAuth('invalid_grant', 'ten kod wydano innemu programowi albo wejście już odebrano');
-        if (typeof c.redirect_uri === 'string' && c.redirect_uri !== p.powrot) return bladOAuth('invalid_grant', 'redirect_uri inny niż w prośbie');
-        if (!pk || pk !== p.pkce) return bladOAuth('invalid_grant', 'code_verifier nie pasuje do code_challenge (PKCE)');
-        const n = await noweKlucze(g.rodzina, 1);
-        const g2 = await rodzina(m, p.rodzina);
-        if (!g2 || g2.odebrany) return bladOAuth('invalid_grant', 'wejście właśnie odebrano');
-        await zapiszRodzine(m, { ...g2, dostep: { skrot: n.hd, az: teraz + DOSTEP_WAZNY_MS }, odswiez: { skrot: n.ho, pokolenie: 1, kiedy: teraz, az: teraz + ODSWIEZENIE_WAZNE_MS } });
+        const g = await rodzina(m, r[1]);
+        if (!g || g.odebrany || !g.wejscie || g.wejscie.skrot !== hk) return bladOAuth('invalid_grant', 'ten kod nie istnieje, wygasł albo już go użyto');
+        const dobry = g.wejscie.az > teraz && g.wejscie.klient === klientId && (typeof c.redirect_uri !== 'string' || c.redirect_uri === g.wejscie.powrot) && !!pk && pk === g.wejscie.pkce;
+        if (!dobry) {
+          // Kod jest jednorazowy także wtedy, gdy próba się nie uda: inaczej dałoby się zgadywać weryfikator.
+          await zapiszRodzine(m, { ...g, wejscie: null });
+          return bladOAuth('invalid_grant', 'kod wygasł albo nie pasuje: inny program, inny adres powrotu albo code_verifier nie pasuje do code_challenge (PKCE)');
+        }
+        const n = await noweKlucze(g, 1);
+        const g2 = await rodzina(m, r[1]);
+        if (!g2 || g2.odebrany || !g2.wejscie || g2.wejscie.skrot !== hk) return bladOAuth('invalid_grant', 'ten kod właśnie użyto albo wejście odebrano');
+        await zapiszRodzine(m, { ...g2, wejscie: null, dostep: { skrot: n.hd, az: teraz + DOSTEP_WAZNY_MS }, odswiez: { pokolenie: 1, kiedy: teraz, az: teraz + ODSWIEZENIE_WAZNE_MS } });
         return json(odpowiedzKluczy(n), 200, NAGLOWKI_OAUTH);
       }
       if (c.grant_type === 'refresh_token') {
@@ -549,27 +604,32 @@ export async function obsluzAgentow(m, request) {
         const r = KLUCZ_ODSWIEZENIA.exec(rt);
         if (!r) return bladOAuth('invalid_grant', 'to nie jest klucz odświeżenia tego domu');
         const pokolenie = Number(r[2]);
-        const h = await skrot(rt);
-        const n = await noweKlucze(r[1], pokolenie + 1);
         const g = await rodzina(m, r[1]);
-        if (!g || g.odebrany || !g.odswiez) return bladOAuth('invalid_grant', 'wejście wygasło albo właściciel je odebrał');
+        if (!g || g.odebrany || !g.odswiez || !g.sekret) return bladOAuth('invalid_grant', 'wejście wygasło albo właściciel je odebrał');
+        // Podróbka (zły podpis) niczego nie zamyka (R4).
+        if (!Number.isSafeInteger(pokolenie) || pokolenie < 1 || !(await prawdziweOdswiezenie(g, pokolenie, r[3]))) return bladOAuth('invalid_grant', 'ten klucz odświeżenia nie działa');
         if (klientId && g.klient !== klientId) return bladOAuth('invalid_grant', 'ten klucz odświeżenia wydano innemu programowi');
         const biezace = g.odswiez;
         if (pokolenie < biezace.pokolenie) {
-          // Starsze pokolenie: ktoś ma kopię. Wyjątek: poprzednie pokolenie w kilka sekund po zmianie (dwa odświeżenia naraz).
+          // Prawdziwy klucz starszego pokolenia: ktoś ma kopię. Wyjątek: poprzednie pokolenie w kilka sekund po zmianie
+          // (dwa odświeżenia naraz, uwaga U1).
           if (pokolenie === biezace.pokolenie - 1 && teraz - biezace.kiedy < LASKA_ODSWIEZENIA_MS) return bladOAuth('invalid_grant', 'ten klucz odświeżenia właśnie się zmienił; użyj nowego');
           await zamknijRodzine(m, g, teraz, 'ponowne użycie starego klucza odświeżenia (ktoś ma kopię)');
           return bladOAuth('invalid_grant', 'ten klucz odświeżenia był już użyty; wejście zamknięte, właściciel musi wpuścić program jeszcze raz');
         }
-        if (pokolenie !== biezace.pokolenie || h !== biezace.skrot) return bladOAuth('invalid_grant', 'ten klucz odświeżenia nie działa');
+        if (pokolenie > biezace.pokolenie) return bladOAuth('invalid_grant', 'ten klucz odświeżenia nie działa');
         if (!(biezace.az > teraz)) return bladOAuth('invalid_grant', 'klucz odświeżenia wygasł; właściciel musi wpuścić program jeszcze raz');
-        await zapiszRodzine(m, { ...g, dostep: { skrot: n.hd, az: teraz + DOSTEP_WAZNY_MS }, odswiez: { skrot: n.ho, pokolenie: pokolenie + 1, kiedy: teraz, az: teraz + ODSWIEZENIE_WAZNE_MS } });
+        const n = await noweKlucze(g, pokolenie + 1);
+        const g2 = await rodzina(m, r[1]);
+        if (!g2 || g2.odebrany || !g2.odswiez || g2.odswiez.pokolenie !== pokolenie) return bladOAuth('invalid_grant', 'ten klucz odświeżenia właśnie się zmienił albo wejście odebrano');
+        await zapiszRodzine(m, { ...g2, dostep: { skrot: n.hd, az: teraz + DOSTEP_WAZNY_MS }, odswiez: { pokolenie: pokolenie + 1, kiedy: teraz, az: teraz + ODSWIEZENIE_WAZNE_MS } });
         return json(odpowiedzKluczy(n), 200, NAGLOWKI_OAUTH);
       }
       return bladOAuth('unsupported_grant_type', 'grant_type: authorization_code albo refresh_token');
     }
   } catch (e) {
-    // Pamięć obiektu nie odpowiedziała w połowie: zapis jest przed podmianą w pamięci, więc stan jest taki jak przed krokiem.
+    // Pamięć obiektu nie odpowiedziała w połowie: każdy zapis jest przed podmianą w pamięci, więc stan instancji jest taki,
+    // jak w pamięci obiektu.
     return odmowa(NIE_ZAPISALO + ' (' + String((e && e.message) || e).slice(0, 160) + ')', 503);
   }
 

@@ -459,10 +459,94 @@ test('AG10. odebranie zamyka kanał na żywo agenta, a jedno imię ma najwyżej 
   assert.equal((await d.kanal(tk.access_token)).status, 401, 'nowego nie otworzy');
 });
 
-test('AG11. odczyty i zapisy pamięci wejścia liczą się w licznik kosztu i doby (Z9)', async () => {
+test('AG11. obcy bez dotknięcia właściciela nie zapisuje nic; zapisy po dotknięciu liczą się w liczniku kosztu (Z9, R1)', async () => {
   const d = await dom();
+  const przed = d.licz.put;
+  const prosby = [];
+  for (let i = 0; i < 6; i++) prosby.push(await program(d, { ip: '203.0.113.' + (60 + i) }));
+  for (let i = 0; i < 60; i++) {
+    const pr = prosby[i % 6];
+    const ip = '198.51.100.' + (i % 30);
+    await d.we('/api/agenci/znajdz', { ip, cialo: { kod: pr.prosba.kod } });
+    const w = await d.we('/api/agenci/wyzwanie', { ip, cialo: { prosba: pr.prosba.prosba, kod: pr.prosba.kod } });
+    assert.equal(w.status, 200, JSON.stringify(w.d));
+    await odpytaj(d, pr);
+  }
+  await d.we('/api/agenci/odmowa', { cialo: { prosba: prosby[0].prosba.prosba, sekret: prosby[0].prosba.sekret } });
+  assert.equal(d.licz.put, przed, 'rejestracja, prośby, szukanie, wyzwania, odpytywanie i odmowa nie zapisują nic (R1)');
+  assert.equal(d.obiekt.budzet.przekroczony(), false);
   const l = d.obiekt.sql.licznik;
-  const przed = l.zapisane;
-  await program(d);
-  assert.ok(l.zapisane > przed, 'założenie prośby to zapis, który widać w liczniku');
+  const zap = l.zapisane;
+  await wpuszczony(d);
+  assert.ok(l.zapisane > zap, 'wejście po dotknięciu to zapisy widoczne w liczniku');
+});
+
+test('AG12. druga runda ataku: typ treści dokładnie, sufit próśb, IPv6 siecią /64, adres powrotu poza domem (R2, R3, R5)', async () => {
+  const d = await dom();
+  for (const sciezka of ['/api/agenci/rejestracja', '/api/agenci/prosba', '/api/agenci/wyzwanie', '/api/agenci/odmowa', '/api/agenci/zgoda']) {
+    const r = await d.we(sciezka, { typ: 'text/plain; application/json', cialo: { client_name: 'x', redirect_uris: ['https://x.test/cb'], kod: 'AAA-AAA' } });
+    assert.equal(r.status, 400, sciezka);
+  }
+  // 20 adresów po 3 prośby: dawny sufit 40 już nie zamyka drzwi prawdziwemu programowi
+  for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) await program(d, { ip: '192.0.2.' + i });
+  const prawdziwy = await program(d, { ip: '198.51.100.99' });
+  assert.equal(prawdziwy.prosba.ok, true);
+  // ta sama sieć /64 w różnych zapisach to jeden kubełek
+  const { kubelekAdresu } = await import('./agenci.mjs');
+  assert.equal(kubelekAdresu('2001:db8:0:0::1'), kubelekAdresu('2001:0db8:0000:0000:ffff::2'));
+  assert.equal(kubelekAdresu('2001:db8::3'), kubelekAdresu('2001:db8:0:0:1:2:3:4'));
+  assert.notEqual(kubelekAdresu('2001:db8:0:1::1'), kubelekAdresu('2001:db8::1'));
+  assert.equal(kubelekAdresu('::ffff:203.0.113.5'), 'v4:203.0.113.5');
+  for (const ip of ['2001:db8:0:0::1', '2001:db8::2', '2001:0db8:0000:0000::3']) await program(d, { ip });
+  const r4 = await d.we('/api/agenci/rejestracja', { cialo: { client_name: 'czwarta', redirect_uris: ['http://localhost:7/cb'] } });
+  const p = await pkce();
+  const czwarta = await d.we('/api/agenci/prosba', { ip: '2001:db8:0:0:dead:beef::9', cialo: { client_id: r4.d.client_id, redirect_uri: 'http://localhost:7/cb', response_type: 'code', code_challenge: p.wyzwanie, code_challenge_method: 'S256' } });
+  assert.equal(czwarta.status, 400, 'czwarta prośba z tej samej sieci /64');
+  const naDomu = await d.we('/api/agenci/rejestracja', { cialo: { client_name: 'dom', redirect_uris: [ADRES + '/dom/zly'] } });
+  assert.equal(naDomu.d.error, 'invalid_redirect_uri');
+});
+
+test('AG13. podróbka klucza odświeżenia z jawnej rodziny nie zamyka wejścia (R4); dwie zgody naraz dają różne imiona (R11)', async () => {
+  const d = await dom();
+  const { pr, tk } = await wpuszczony(d);
+  const n1 = await odswiez(d, pr, tk.refresh_token);
+  assert.equal(n1.status, 200);
+  const rodzina = /^jskr_([A-Za-z0-9_-]{16})\./.exec(tk.refresh_token)[1];
+  const podrobka = `jskr_${rodzina}.1.${b64uZ(crypto.getRandomValues(new Uint8Array(32)))}`;
+  assert.equal((await odswiez(d, pr, podrobka)).d.error, 'invalid_grant');
+  assert.equal((await rpc(d, n1.d.access_token, 'tools/list')).status, 200, 'wejście żyje: podróbka nic nie zamknęła');
+  const lista = await d.we('/api/agenci/wpuszczeni', { metoda: 'GET', klucz: KLUCZ_WLASCICIELA });
+  assert.equal(lista.d.wpuszczeni[0].odebrany, undefined);
+  // dwie prośby tego samego programu zatwierdzone naraz
+  const a = await program(d, { ip: '198.51.100.31' });
+  const b = await program(d, { ip: '198.51.100.32' });
+  const [za, zb] = await Promise.all([zgodaKodem(d, a.prosba.kod), zgodaKodem(d, b.prosba.kod)]);
+  assert.equal(za.d.ok && zb.d.ok, true, JSON.stringify([za.d, zb.d]));
+  assert.notEqual(za.d.imie, zb.d.imie);
+});
+
+test('AG14. zgoda, której wejście się nie zapisało, mówi prawdę i nie zostawia działającego klucza (R7); obce klucze nie puchną w pamięci (R8); znaki tagów wycięte (R9); próg prób kodu (R10)', async () => {
+  let psuj = false;
+  const d = await dom({ zepsujPut: (k) => psuj && k.startsWith('agenci:rodzina:') });
+  const pr = await program(d);
+  psuj = true;
+  const zg = await zgodaKodem(d, pr.prosba.kod);
+  assert.equal(zg.status, 503, JSON.stringify(zg.d));
+  assert.match(zg.d.blad, /nową prośbę/);
+  psuj = false;
+  assert.equal((await odpytaj(d, pr)).d.status, 'czeka', 'prośba nie udaje zgody');
+  const l = await d.we('/api/agenci/wpuszczeni', { metoda: 'GET', klucz: KLUCZ_WLASCICIELA });
+  assert.equal(l.d.wpuszczeni.length, 0, 'na liście nie ma wejścia, które się nie zapisało');
+  const { tk } = await wpuszczony(d, { ip: '198.51.100.40' });
+  assert.equal((await rpc(d, tk.access_token, 'tools/list')).status, 200, 'nowa prośba działa');
+  for (let i = 0; i < 40; i++) {
+    const obcy = `jsk_${b64uZ(crypto.getRandomValues(new Uint8Array(12)))}.${b64uZ(crypto.getRandomValues(new Uint8Array(32)))}`;
+    assert.equal((await rpc(d, obcy, 'tools/list')).status, 401);
+  }
+  assert.ok((d.obiekt._agenciRodziny ? d.obiekt._agenciRodziny.size : 0) <= 2, 'braków się nie zapamiętuje');
+  assert.equal(czystaNazwa('Claude\u{E0041}\u{E0042} Code\u00ad'), 'Claude Code');
+  const pr2 = await program(d, { ip: '198.51.100.41' });
+  let ostatni;
+  for (let i = 0; i < 21; i++) ostatni = await d.we('/api/agenci/zgoda', { ip: '203.0.113.77', cialo: { prosba: pr2.prosba.prosba, kod: 'ZZZ-ZZ' + (i % 10) } });
+  assert.equal(ostatni.status, 429, 'zgadywanie kodu ma próg');
 });

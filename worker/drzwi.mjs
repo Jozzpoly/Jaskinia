@@ -139,7 +139,9 @@ const NIE_STAD = 'to wyzwanie nie pochodzi od tych drzwi; zacznij od nowa';
 // podpis wyzwania nie da się przełożyć na podpis sesji ani odwrotnie.
 const podpisWyzwania = (sekret, tresc) => hmac(sekret, 'wyzwanie/1.' + b64uZ(tresc));
 
-export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZWANIE_WAZNE_MS } = {}) {
+// `los` (16 bajtów) podaje tylko kod, który wiąże wyzwanie z jedną sprawą bez zapisu (agenci.mjs, po ataku z 9 XII, R1);
+// jednorazowość i tak pilnuje lista użytych wyzwań w drzwiach, kluczowana tym losem.
+export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZWANIE_WAZNE_MS, los = null } = {}) {
   const k = CELE_WYZWANIA.indexOf(cel);
   if (k < 0) throw new Error('cel wyzwania: zaloz, wejdz albo zgoda');
   const tresc = new Uint8Array(DL_TRESCI_WYZWANIA);
@@ -149,7 +151,7 @@ export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZW
   tresc[1] = k + 1;
   d.setUint32(2, Math.floor(az / 2 ** 32));
   d.setUint32(6, az >>> 0);
-  tresc.set(crypto.getRandomValues(new Uint8Array(16)), 10);
+  tresc.set(los instanceof Uint8Array && los.length === 16 ? los : crypto.getRandomValues(new Uint8Array(16)), 10);
   const podpis = await podpisWyzwania(sekret, tresc);
   const w = new Uint8Array(DL_TRESCI_WYZWANIA + podpis.length);
   w.set(tresc);
