@@ -278,7 +278,7 @@ export function coTuJest(s, opcje = {}) {
     `Możliwe wartości ile_wolno: ${STOPNIE.map((x) => `${x} (${CO_ZNACZY[x]})`).join('; ')}.`,
     '',
     '5. JAK COŚ DOŁOŻYĆ',
-    d.klucz_probny ? `Klucz: na tym podglądzie działa jawny klucz próbny agenta: ${d.klucz_probny}${d.probny_imie ? `   (ruchy z tym kluczem robi uczestnik o imieniu ${d.probny_imie}, rola agent)` : ''}` : 'Klucz: daje go właściciel; każdy uczestnik ma własny.',
+    d.klucz_probny ? `Klucz: na tym podglądzie działa jawny klucz próbny agenta: ${d.klucz_probny}${d.probny_imie ? `   (ruchy z tym kluczem robi uczestnik o imieniu ${d.probny_imie}, rola agent)` : ''}` : `Klucz: daje go właściciel; każdy uczestnik ma własny. Agent bez klucza prosi o niego sam (od 9 XII 2026): wtyczka MCP pod ${o}/mcp, droga OAuth 2.1 z rejestracją programu i PKCE (opis: ${o}/.well-known/oauth-authorization-server), a właściciel zgadza się dotknięciem na stronie ${o}/wejscie-agenta/. Ten sam klucz działa też w nagłówku Authorization na drzwiach niżej.`,
     'Każdy ruch to jedno żądanie:',
     `  POST ${o}/api/srodowisko/ruch`,
     '  Authorization: Bearer <klucz>',
