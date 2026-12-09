@@ -41,8 +41,17 @@ export async function ktoTo(request, env = {}, opcje = {}) {
   if (m) {
     const s = await skrot(m[1]);
     const traf = k.wpisy.find(([, h]) => h === s);
-    if (!traf) return { ok: false, status: 401, blad: 'nieznany klucz' };
-    return { ok: true, kto: traf[0], skad: 'klucz' };
+    if (traf) return { ok: true, kto: traf[0], skad: 'klucz' };
+    // Klucz agenta wpuszczonego przez właściciela dotknięciem (9 XII 2026, agenci.mjs). W ustawieniu KLUCZE go nie ma:
+    // jego skrót zna tylko Miejsce (`opcje.agentZMiejsca(skrót)` oddaje { imie } albo null). Tu drugi raz, niezależnie od
+    // Miejsca: takie imię nigdy nie jest imieniem właściciela, automatu, gościa ani nikogo z ustawienia KLUCZE.
+    if (typeof opcje.agentZMiejsca === 'function') {
+      const a = await Promise.resolve().then(() => opcje.agentZMiejsca(s)).catch(() => null);
+      const imie = a && typeof a.imie === 'string' ? a.imie : '';
+      if (imie && poprawneImie(imie) && !IMIONA_ZASTRZEZONE.includes(imie) && !imie.startsWith(PRZEDROSTEK_GOSCIA)
+        && imie !== wlascicielZUstawien(env) && !k.wpisy.some(([i]) => i === imie)) return { ok: true, kto: imie, skad: 'agent' };
+    }
+    return { ok: false, status: 401, blad: 'nieznany klucz' };
   }
   // Drugie wejście: sesja z drzwi właściciela (ciastko podpisane sekretem z ustawień Workera). Niesie tylko
   // imię właściciela, bo tylko on ma poświadczenie; cudze imię w podpisanym ciastku i tak tu nie wejdzie.

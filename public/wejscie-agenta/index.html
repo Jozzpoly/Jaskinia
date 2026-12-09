@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Jaskinia: wejście agenta</title>
+<style>
+  :root { --tlo: #f4f1ea; --tekst: #24211c; --przygaszony: #6b645a; --akcent: #9a5b1e; --linia: #d8d1c4; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --tlo: #17150f; --tekst: #ece6da; --przygaszony: #a69d8f; --akcent: #e0a35e; --linia: #3a352c; color-scheme: dark; }
+  }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 18px/1.55 system-ui, sans-serif; }
+  main { max-width: 36rem; margin: 0 auto; padding: 2.5rem 1.2rem 4rem; }
+  h1 { font-size: 1.45rem; margin: 0 0 1rem; color: var(--akcent); }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .6rem; }
+  button { font: inherit; font-size: 1.05rem; padding: .6rem 1.2rem; border: 1px solid var(--akcent); border-radius: 8px; background: transparent; color: var(--akcent); cursor: pointer; margin: .2rem .4rem .2rem 0; }
+  button.glowny { background: var(--akcent); color: var(--tlo); }
+  button.maly { font-size: .9rem; padding: .3rem .8rem; }
+  button[disabled] { opacity: .5; cursor: default; }
+  .male { color: var(--przygaszony); font-size: .95rem; }
+  .blad { color: #b3261e; overflow-wrap: anywhere; }
+  .kod { font-family: ui-monospace, monospace; font-size: 1.25rem; letter-spacing: .08em; }
+  .karta { border: 1px solid var(--linia); border-radius: 10px; padding: .9rem 1rem; margin: .7rem 0; }
+  ul.lista { list-style: none; padding: 0; margin: 0; }
+  details { margin: .8rem 0; }
+  summary { cursor: pointer; color: var(--akcent); }
+  a { color: var(--akcent); overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<script defer src="/drzwi.js"></script>
+<script type="module" src="/wejscie-agenta/wejscie-agenta.mjs"></script>
+</head>
+<body>
+<main>
+  <!-- Prośba programu (adres z parametrami OAuth): to widzi przeglądarka, którą otworzył program agenta. -->
+  <section id="prosba" hidden>
+    <h1>Agent prosi o wejście do Twojej Jaskini</h1>
+    <div class="karta">
+      <p><strong id="program"></strong> prosi o własny klucz do Twojego domu.</p>
+      <p>Kod tej prośby: <strong id="kod" class="kod"></strong></p>
+      <p class="male">Klucz pójdzie do: <span id="dokad"></span>. Nazwę podaje sam program, więc wpuszczaj tylko wtedy, gdy przed chwilą sam go podłączałeś albo agent Cię o to poprosił, a kod się zgadza.</p>
+    </div>
+    <details>
+      <summary>Co będzie mógł, a czego nie</summary>
+      <ul>
+        <li>Czytać wszystko, co w domu jest otwarte.</li>
+        <li>Dokładać i zmieniać rzeczy tam, gdzie agenci prowadzą sami (dziś obszary Nowe i Fakty).</li>
+        <li>Gdzie indziej tylko proponować. Propozycje czekają na Ciebie.</li>
+        <li>Niczego nie usunie: każda zmiana ma historię i da się cofnąć.</li>
+      </ul>
+      <p class="male">Klucz żyje godzinę i sam się odnawia. Odbierzesz go jednym guzikiem na tej stronie, gdy otworzysz ją bez niczego w adresie.</p>
+    </details>
+    <div id="tu" hidden>
+      <p><button type="button" class="glowny" id="wpusc-tu">Wpuść dotknięciem</button><button type="button" id="odmow-tu">Nie wpuszczaj</button></p>
+    </div>
+    <div id="telefon" hidden>
+      <p><strong>Zatwierdź na telefonie:</strong> otwórz tam <a id="adres-panelu" href="/wejscie-agenta/"></a> i dotknij „Wpuść” przy kodzie <strong class="kod" id="kod2"></strong>. Ta strona sama ruszy dalej.</p>
+      <p class="male">Jeśli to urządzenie ma Twój odcisk albo blokadę ekranu, możesz też <button type="button" class="maly" id="wpusc-tu-2">wpuścić tutaj dotknięciem</button></p>
+    </div>
+    <p class="male" id="czeka">Czekam na Twoją decyzję…</p>
+  </section>
+
+  <section id="gotowe" hidden>
+    <h1>Wpuszczony</h1>
+    <p>Agent jest w domu jako <strong id="imie"></strong>. Wracam do programu…</p>
+    <p class="male">Jeśli nic się nie dzieje, ten program już dostał klucz i to okno możesz zamknąć.</p>
+  </section>
+  <section id="odmowa" hidden>
+    <h1>Nie wpuszczony</h1>
+    <p>Program dostaje odmowę. Nic się w domu nie zmieniło.</p>
+  </section>
+
+  <!-- Panel właściciela (adres bez parametrów): co czeka na zgodę i kto ma wejście. -->
+  <section id="panel" hidden>
+    <h1>Agenci w Twojej Jaskini</h1>
+    <div id="najpierw-wejdz" hidden>
+      <p>Tę listę widzisz tylko Ty. Wejdź do domu odciskiem, a pokażą się prośby agentów i to, kto ma klucz.</p>
+      <p><button type="button" class="glowny" id="wejdz">Wejdź odciskiem</button></p>
+    </div>
+    <div id="lista" hidden>
+      <h2>Czekają na Twoją zgodę</h2>
+      <ul class="lista" id="czekajace"></ul>
+      <p class="male" id="nikt-nie-czeka">Nikt teraz nie prosi o wejście. Gdy agent poprosi, prośba pojawi się tutaj sama.</p>
+      <h2>Klucze agentów</h2>
+      <ul class="lista" id="wpuszczeni"></ul>
+      <p class="male" id="nikt-nie-ma">Żaden agent nie ma jeszcze klucza do tego domu.</p>
+    </div>
+  </section>
+
+  <p id="komunikat" class="blad" hidden></p>
+</main>
+</body>
+</html>
