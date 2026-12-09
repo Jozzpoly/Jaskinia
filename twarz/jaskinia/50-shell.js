@@ -455,27 +455,40 @@ function closeEmpty() {
   if (commit(t('zamknięcie pustych okien'), () => { for (const id of ids) if (L.wins[id] && allIds().length > 1 && closeWin(L, id)) n++; return n ? undefined : false; }))
     jtoast(t('Zamknięte puste okna: {0}.', n), { label: t('Cofnij'), act: () => undo() });
 }
+/* The cross closes, and that is all (Undo stays for a moment). The owner's remark in the Jaskinia, 9 Dec 00:59: the cross
+   is to close; falling asleep was meant for a window carried all the way off until it disappears. */
 function closeW(id) {
-  const name = tname(id), back = closedEntry(id);
-  if (commit(t('zamknięcie okna {0}', name), () => {
-    if (!closeWin(L, id)) return false;
-    if (back) { L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back); if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX); }
-  })) jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
+  const name = tname(id);
+  if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
+    jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
 }
-/* ---------- a closed window waits at the edge ----------
-   The owner, 15 Nov 13:48: closing a window leaves a minimal button that brings it back as it was before closing, like
-   the side panels in Blender. The button sits on the stage edge nearest to where the window was, at its height (or
-   width); a click brings the window back to the same place, size and content, scroll included. Empty windows leave
-   nothing. Right click: forget it. Opus (chat), 8 Dec 2026. */
-function closedEntry(id) {
+/* ---------- a window carried past the stage edge falls asleep there ----------
+   The owner, 15 Nov 13:48: windows can be moved so that they close, and then a minimal button appears that brings the
+   window back as it was before, like the side panels in Blender. Read on 8 Dec as the cross; he put it right on 9 Dec.
+   So only a window carried past an edge leaves the button (a float with at most a fifth of it left on the stage, or any
+   window let go with the hand beyond the stage or pressed into the last pixels of the browser window): on the edge it
+   went out through, where it went out. A click brings it back to the same place, size and content, scroll included.
+   Empty windows leave nothing. Right click: forget it. */
+function sleepW(id, side, pos) {
+  const name = tname(id), back = closedEntry(id, side, pos);
+  if (!back) return false;
+  const ok = commit(t('uśpienie okna {0}', name), () => {
+    if (!closeWin(L, id)) return false;
+    L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
+    if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX);
+  });
+  if (ok) jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() });
+  return ok;
+}
+function closedEntry(id, side0, pos0) {
   const w = L.wins[id], rt = RT.get(id), W = stage.clientWidth, Hh = stage.clientHeight;
   if (!w || w.type === 'wybor' || phone || !W || !Hh) return null;
   const f = L.floats.find(x => x.id === id);
   const r = f ? floatPx(f, W, Hh) : (L.max === id ? { x: 0, y: 0, w: W, h: Hh } : (rects.wins[id] || rt?.rect));
   if (!r) return null;
   const dist = { right: W - r.x - r.w, left: r.x, bottom: Hh - r.y - r.h, top: r.y };
-  const side = Object.keys(dist).reduce((a, b) => (dist[b] < dist[a] - 0.5 ? b : a));
-  const pos = side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
+  const side = side0 || Object.keys(dist).reduce((a, b) => (dist[b] < dist[a] - 0.5 ? b : a));
+  const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
   return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
     anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
@@ -731,7 +744,7 @@ function headDown(e, id) {
   const rt = RT.get(id), fl = isFloat(id);
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
   const before = clone(L);
-  let started = false, target = null, zone = null;
+  let started = false, target = null, zone = null, sleep = null;
   const f = fl ? L.floats.find(x => x.id === id) : null, f0 = f ? { ...f } : null;
   let ghost = null;
   const W = () => stage.clientWidth, Hh = () => stage.clientHeight;
@@ -747,9 +760,34 @@ function headDown(e, id) {
       document.body.append(ghost);
     }
   };
+  // carried past the edge (see sleepW): how far past each edge the hand went, or the float itself when at most a fifth is left
+  const sleepAt = ev => {
+    const sr = stageRect(), w = W(), hh = Hh(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
+    const over = { left: Math.max(-px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - w, ev.clientX >= innerWidth - 3 ? 1 : -1e9),
+      top: Math.max(-py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - hh, ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
+    const r = fl ? floatPx(f, w, hh) : null;
+    if (r) {
+      const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
+      if (vis <= 0.2 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
+    }
+    const side = Object.keys(over).reduce((a, b) => (over[b] > over[a] ? b : a));
+    if (!(over[side] > 0)) return null;
+    const vert = side === 'left' || side === 'right', c = r ? (vert ? r.y + r.h / 2 : r.x + r.w / 2) : (vert ? py : px);
+    return { side, pos: clamp(c / (vert ? hh : w), 0, 1) };
+  };
   const showZone = ev => {
     const sr = stageRect(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
     target = null; zone = null;
+    sleep = sleepAt(ev);
+    rt.el.classList.toggle('zasypia', !!sleep);
+    if (ghost) ghost.lastChild.textContent = sleep ? t('puść: okno zaśnie przy tej krawędzi') : t('upuść przy krawędzi innego okna albo na jego środku');
+    if (sleep) {
+      const w = W(), hh = Hh(), s = sleep.side, B = 14;
+      compassEl.hidden = true;
+      showDrop(s === 'left' ? { x: 0, y: 0, w: B, h: hh } : s === 'right' ? { x: w - B, y: 0, w: B, h: hh } : s === 'top' ? { x: 0, y: 0, w, h: B } : { x: 0, y: hh - B, w, h: B }, 'sen');
+      if (ghost) { ghost.style.left = Math.min(ev.clientX + 14, innerWidth - ghost.offsetWidth - 8) + 'px'; ghost.style.top = Math.min(ev.clientY + 14, innerHeight - ghost.offsetHeight - 8) + 'px'; }
+      return;
+    }
     if (!fl) {
       for (const [wid, r] of Object.entries(rects.wins)) {
         if (wid === id) continue;
@@ -791,12 +829,18 @@ function headDown(e, id) {
   const finish = (ev, cancel) => {
     document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
     try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
-    root.classList.remove('dragging'); rt.el.classList.remove('lifted');
+    root.classList.remove('dragging'); rt.el.classList.remove('lifted', 'zasypia');
     ghost?.remove(); showDrop(null); compassEl.hidden = true;
     drag = null;
     if (!started) return;
     swallowClick();
     if (cancel) { replaceL(before); return; }
+    if (sleep && closedEntry(id)) {
+      // it falls asleep from where it stood before this carry, so the button and Undo both bring it back there
+      if (fl) { f.x = f0.x; f.y = f0.y; }
+      sleepW(id, sleep.side, sleep.pos);
+      return;
+    }
     if (fl) {
       // the undo step goes back to where the float was before this drag
       if (target && zone && dockFloat(L, id, target, zone)) { pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }

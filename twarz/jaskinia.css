@@ -235,6 +235,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.float { border-color: var(--rule-2); box-shadow: var(--shadow), 0 0 0 1px rgba(0, 0, 0, .25); }
 .win.behind, .win.off { visibility: hidden; pointer-events: none; }
 .win.lifted { opacity: .42; }
+.win.zasypia { opacity: .25; outline: 1px dashed var(--ink-3); outline-offset: -1px; }
 .win.flash { animation: jk-flash .7s ease-out; }
 @keyframes jk-flash { 0% { box-shadow: 0 0 0 3px var(--hand); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .whead { flex: none; height: var(--head-h); display: flex; align-items: center; gap: 6px; padding: 0 3px 0 4px; background: var(--plate); border-bottom: 1px solid var(--rule); cursor: grab; touch-action: none; min-width: 0; }
