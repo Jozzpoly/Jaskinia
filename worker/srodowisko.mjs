@@ -1401,7 +1401,9 @@ export class Srodowisko {
     // inaczej odmowa mówiłaby, że takie bajty w Miejscu są (worker/pliki.mjs, wolnoWskazacBajty).
     const maZapis = (zid) => { const rz = this._maZapis(zid); return rz === 'bajty/1' && !wolnoWskazacBajty(this, zid, stara, widzi) ? null : rz; };
     const { bledy, nieznane } = sprawdzCechy(ksztalt, cechy, maRzecz, maZapis);
-    if (bledy.length) return blad(422, `rzecz rodzaju ${rodzaj} nie przeszła sprawdzenia: ` + bledy.join('; '), { bledy, ksztalt: '/rodzaj/' + rodzaj });
+    // ksztalt_dane: ten sam kształt jako dane (narzędzie agenta jaskinia_ksztalty z rodzaj=…), bo pierwszy zapis agenta odbił się
+    // tu bez wskazówki, gdzie są wymagane cechy (list Muse, 10 XII 2026)
+    if (bledy.length) return blad(422, `rzecz rodzaju ${rodzaj} nie przeszła sprawdzenia: ` + bledy.join('; '), { bledy, ksztalt: '/rodzaj/' + rodzaj, ksztalt_dane: '/api/srodowisko/ksztalty?rodzaj=' + encodeURIComponent(rodzaj) });
     if (rodzaj === 'obszar/1' && cechy.gospodarze !== undefined) {
       const z = this._wadaGospodarzy(cechy.gospodarze, stara);
       if (z) return blad(422, z);
