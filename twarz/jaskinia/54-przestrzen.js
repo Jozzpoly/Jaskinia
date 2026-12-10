@@ -37,7 +37,7 @@ function przZapisStart(mod) {
   if (przZapis) return przZapis;
   const api = p => new URL('/api/srodowisko/' + p, location.href).href;
   const czytaj = p => fetch(api(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) })
-    .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})), koszt: r.headers.get('x-koszt') }));
+    .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})), koszt: r.headers.get('x-koszt'), date: r.headers.get('date') }));
   const pisz = (cialo, o = {}) => { const body = JSON.stringify(cialo);
     return fetch(api('ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body, keepalive: !!o.keepalive && body.length < 60000 })
       .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})), koszt: r.headers.get('x-koszt') })); };
