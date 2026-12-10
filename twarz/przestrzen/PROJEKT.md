@@ -1,6 +1,6 @@
 # Przestrzeń: jedna powierzchnia zamiast Mapy działek i Ściany
 
-Projekt Fable. Wersja 3 z 10 XII 2026, po niezależnym przejściu „sumienia” (pomocnicy porównali wersję 2 ze słowami
+Projekt Fable. Wersja 3 z 10 XII 2026 (poprawiona po drugim przejściu), po niezależnym przejściu „sumienia” (pomocnicy porównali wersję 2 ze słowami
 właściciela: dowoziła w całości 18 z 91 wierszy jego listy i w dziesięciu miejscach szła wbrew jego słowom). Status: próba
 (wpis w `TYMCZASOWE.md`). Ten plik jest umową dla budujących i dla drugiej linii.
 
@@ -26,7 +26,11 @@ Trzy osobne ruchy, których nie sklejamy: **miejsce i rozmiar** (ręka), **przyb
 przycisk przesuwa), **szczebel** (ile rzecz pokazuje: wynika z rozmiaru na ekranie; skład i przypięcie to warstwa 5).
 Przestawienie nigdy nie zmienia wielkości rzeczy, a zmiana wielkości nigdy jej nie przestawia.
 
-Stare okna `mapa` i `sciana` zostają, dopóki właściciel ręką nie uzna, że Przestrzeń je przebiła. Potem znikają.
+**Emergencja.** Jego zdanie: stara „designem, emergencją i ergonomią” bije nową. Przestrzeń ma więc być prymitywem, nie
+ekranem: każda rzecz dowolnego rodzaju leży na tej samej powierzchni, daje się upuścić na każde okno powłoki, każde okno
+może pokazać dowolny widok, i nic nie wymaga osobnego trybu ani ekranu konfiguracji. Sprawdzian w § 9.
+
+Stare okna `mapa` i `sciana` zostają, dopóki jego ręka nie uzna, że Przestrzeń je przebiła. Potem usuwamy je sami.
 
 ## 2. Nie piszemy od nowa tego, co leży
 
@@ -105,6 +109,9 @@ się tylko do odczytu, a nieznane klucze przechodzą przez zapis bez strat.
 położona w układzie rodzica jak każda rzecz, ze swoim układem i regułą w środku. Prawo obszaru mówi, kto układa i ile wolno
 agentom (`proponowac` albo `prowadzic`, lista gospodarzy), a jawność obszaru, kto widzi. Czyli każde Pole ma własne prawo,
 własną historię i własne ustawienie, bez zmiany formatu. Ruch rzeczy przez granicę Pola to dwa zapisy z jednym gestem.
+To jest hipoteza do sprawdzenia przed warstwą 4, nie fakt: dom nie ma dziś strażnicy cykli dla widoku w widoku,
+a ustawienia obszaru „kto układa” nic jeszcze nie czyta. Dawcy rysowania propozycji i edycji praw obszaru leżą
+w `public/srodowisko.js` i `public/warsztat/warsztat.mjs`.
 
 **Zapisane układy** (warstwa 3): kopia widoku z pochodzeniem pod jego nazwą; „Zapisz” stawia punkt powrotu; trzy powroty
 (krok wstecz, do punktu tej kopii, do domyślnego). Domyślny układ prowadzą agenci w swoim obszarze bez jego zgody; jego
@@ -169,21 +176,28 @@ Kierunek z jego słów (księga prób, sekcje 4–6):
 - **Samowytłumaczalność:** „?” w pasku włącza tryb, w którym każdy element mówi, czym jest i jakim gestem się go rusza;
   język gestów Przestrzeni dopisany do okna „Jak to działa”.
 - **Wejście „Start”:** układ z Przestrzenią w miejscu Mapy i z oczami Przeglądu obok (Puls, Kataster), na cały ekran.
-  Dochodzi jako nowa zakładka; czy Jaskinia ma się w niej otwierać, wybiera on jednym guzikiem w samej zakładce.
+  Dochodzi jako nowa zakładka, jego zakładki zostają nietknięte. Gdy warstwa 1a przejdzie ręce, Jaskinia otwiera się
+  na „Start”, a jeden guzik w pasku przywraca dawne wejście.
 
 ## 8. Warstwy, po kolei (każda dochodzi do jego ręki osobno)
 
 | Warstwa | Co dostaje do ręki | Wiersze listy 100% i testy, które musi spełnić |
 | --- | --- | --- |
-| 1a. Powierzchnia | § 1, § 4, § 6 w całości; mięsistość podstawowa z suwakiem i wyłącznikami; zapis w domu; gość; telefon | S1, S2, S4, S12, R1–R7, R9, R10, R13–R15, R17, R18, O1, O3, O4, G1, G7, Z1, Z2, Z7; testy 1–6, 8, 11–14, 16, 18 |
-| 1b. Oko | okno strojenia z presetami, informacje przy przesuwaniu, lista standardów, „?”, kompozycja i barwa, układ „Start” z oczami Przeglądu | O1, O2, O5–O7, T1, T4–T6, S10, Z4, Z5 |
+| 1a. Powierzchnia | § 1, § 4, § 6 w całości; układ „Start” z oczami Przeglądu; mięsistość podstawowa z suwakiem i wyłącznikami; zapis w domu; gość; telefon | S1, S2, S4, S12, R1–R7, R9, R10, R13–R15, R17, R18, O1, O3, O4, G1, G7, Z1, Z2, Z7; testy 1–6, 8, 11–14, 16, 18 |
+| 1b. Oko | okno strojenia z presetami, informacje przy przesuwaniu, lista standardów ze scenami (fokus z klawiatury, skróty, kursor dla każdej możliwości), „?”, kompozycja i barwa | O1, O2, O5–O7, T1, T4–T6, S10, Z4, Z5 |
 | 2. Grupy i karteczki | grupa jako rzecz (nazwa, ton, rozmiar, wyjęcie i powrót, menu), karteczki, przeciąganie między oknami | R2, R8, R16, R19 |
 | 3. Układy | kopia pod nazwą, punkt powrotu, trzy powroty, domyślny agentów z wiadomością o poprawie, suwak czasu, ile wersji zostaje | R11, S4, T6 |
 | 4. Pola | widok w widoku z prawem, propozycja agenta jako warstwa, obecność z wyłącznikiem, opis słowami dla agenta | A3, S8; testy 7, 9, 15, 17 |
 | 5. Skład i szczebel | każda część rzeczy: zawsze, gdy się zmieści, nigdy; przypięcie szczebla; drabina edytowana na rzeczy, nie formularzem | O9, R14 |
 | 6. Głębia | wnętrze projektu: wersje do zagrania z obrazem, rodowód, dwie obok z jednym wejściem | S3, S5, G2–G5 |
 
-Słowo przy rzeczy (S6, K2, test 10) buduje nurt rozmowy; menu rzeczy ma na nie miejsce od warstwy 1a.
+Kolejność w tabeli jest kolejnością budowy: następna warstwa rusza, gdy poprzednia przejdzie ręce. Budują pomocnicy Fable;
+warstwę 1b weźmie linia, która robiła starą twarz, jeśli wróci. Dawcy dla warstw 2–6 są spisani w księdze tygodnia
+(`pokrycie.md`, `wykopaliska/kod-i-galezie.md`). Warstwy 2–6 nie mają jeszcze zlecenia: to kolejka, nie obietnica na tydzień.
+
+Słowo przy rzeczy (S6, K2, test 10) buduje nurt rozmowy; menu rzeczy ma na nie miejsce od warstwy 1a. Resztę twarzy
+(góra ekranu, zakładki, menu, motywy, ręka w pozostałych oknach) prowadzi osobny nurt powłoki; Przestrzeń jest pierwszym
+oknem w nowym języku, nie całą rewolucją designu.
 
 ## 9. Sprawdzanie
 
@@ -193,6 +207,9 @@ Słowo przy rzeczy (S6, K2, test 10) buduje nurt rozmowy; menu rzeczy ma na nie 
 - Przed linkiem dla właściciela, w tej kolejności: przejście sumienia po wierszach warstwy (pomocnik na tańszym modelu,
   wynik w księdze pokrycia), ręka innej linii, potem jego ręka. Zielony test nie zastępuje ręki.
 - Format danych (§ 5) dostaje atak drugiej linii przed scaleniem.
+- Scena emergencji przed każdym linkiem: zrobić w Jaskini coś, czego nikt nie zaplanował, z samych istniejących części
+  (rzecz z Przestrzeni na okno gry, dwa okna Przestrzeni obok siebie, Przestrzeń obok statystyk), i zapisać, gdzie się nie dało.
+- Krytyka innej rodziny modeli wchodzi, gdy ta linia wróci, także po linku: jako poprawki kolejnej warstwy.
 
 ## 10. Wolne pole i granice
 
@@ -202,7 +219,9 @@ opisana w raporcie. Nie wolno natomiast: widocznych uchwytów i obwódek, paskó
 przy krawędzi, efektu dla efektu (fala, neon, stały pył, losowy obrót), grafik i ikonek jako odpowiedzi na brak funkcji,
 udawanych funkcji, haseł na wejściu, odsyłania do starej Jaskini.
 
-## 11. Co zostaje do jego ręki (nie rozstrzygamy za niego)
+## 11. Co ocenia jego ręka
 
-Tryb wiązania mozaiki z miejscami; zamiana z wagami przy rzeczach; próg ręki na suwaku; pełniejsza barwa w mozaice;
-czy Jaskinia otwiera się na „Start”; kiedy stare `mapa` i `sciana` znikają.
+Nie pytamy go o technikę. Te rzeczy mają rozsądne ustawienie domyślne i wyłącznik, a rozstrzyga je to, co powie po
+użyciu: tryb wiązania mozaiki z miejscami, zamiana z wagami przy rzeczach, próg ręki na suwaku, barwa w mozaice.
+Stare okna `mapa` i `sciana` oraz martwe strony usuwamy sami, gdy Przestrzeń przejdzie jego rękę (zgodę na sprzątanie
+reszty twarzy dał 8 XII); dawcy w `public/` zostają.
