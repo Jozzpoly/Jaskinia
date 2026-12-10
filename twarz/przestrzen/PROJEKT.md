@@ -99,8 +99,8 @@ układ współrzędnych, układ widoku jako jedna rzecz w domu, mięsistość li
 Dlaczego jedna rzecz, a nie `miejsce/1` na każdą rzecz. Pomiar na prawdziwej klasie domu: jedno położenie jako osobna
 rzecz to 28–29 wierszy zapisu, gest z 29 położeń 812; zapis widoku to 18 wierszy niezależnie od rozmiaru (29, 300 i 1000
 rzeczy). Ważniejsze od kosztu jest to, co ten kształt daje jemu: wersja widoku to cały układ naraz (powrót do dowolnej
-chwili, cofnięcie całego gestu), kopia widoku to zapisany układ, propozycja agenta to cały układ do obejrzenia jako
-warstwa. **Limit nie jest tu kształtem kodu:** model nie wie, jak układ jest zapisany; zapis jest adapterem
+chwili, cofnięcie całego gestu), kopia widoku to zapisany układ. Propozycji agenta jako całego układu format sam nie
+załatwia: przeterminowuje się przy pierwszym zapisie ręki (akapit „Po ataku drugiej linii” niżej). **Limit nie jest tu kształtem kodu:** model nie wie, jak układ jest zapisany; zapis jest adapterem
 (`stan.mjs`, transport wstrzyknięty) i format ma wersję. Na większym planie zmieniają się tylko liczby strażnika.
 `miejsce/1` zostaje w domu dla położeń, które mają mieć własną historię i prawo. Nowsza, nieznana wersja formatu otwiera
 się tylko do odczytu, a nieznane klucze przechodzą przez zapis bez strat.
@@ -122,6 +122,13 @@ zostaw. Ile wersji zostaje, jest ustawieniem (dom nie może puchnąć bez końca
 - Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
 - Agent czyta układ jako dane z tego samego adresu co wszystko w domu; opis słowami („co gdzie leży i dlaczego”) dochodzi
   w warstwie 4 razem z Polami.
+
+**Po ataku drugiej linii (10 XII).** (W1) Propozycja agenta jako cały układ przeterminowuje się przy pierwszym zapisie ręki
+właściciela (przyjęcie odpowiada 409), więc przed warstwą 4 propozycja układu staje się łatą: tylko zmienione wpisy i wersja
+podstawy, nakładana tym samym scalaniem co spór dwóch urządzeń. (W2) Pole jako widok w widoku mieści się w formacie, ale
+przynależność rzeczy do Pola wymaga nowej nieobowiązkowej cechy reguły (robocza nazwa `regula.zbior`), strażników cykli w domu
+i ruchu „wiele położeń naraz”. (W3) Koszt układu to bajty historii (każdy zapis to pełna wersja), więc wydalanie historii musi
+zostawiać widokom co najmniej `STOS_WERSJI` (50) ostatnich wersji i każdą wersję wskazaną przez punkt.
 
 ## 6. Ręka
 
