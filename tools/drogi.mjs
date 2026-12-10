@@ -34,10 +34,15 @@ const SASIEDZI = [
 
 const ukosniki = (p) => p.split(sep).join('/');
 
+// Katalog z własnym `.git` (plik albo katalog) w środku repozytorium to inna kopia robocza (np. kopie pomocników w
+// `.claude/worktrees/`), a nie część tego drzewa: CI na czystym klonie jej nie widzi, więc spis też jej nie liczy (10 XII 2026).
+const innaKopia = (katalog) => { try { statSync(join(katalog, '.git')); return true; } catch { return false; } };
+
 function dokumenty(katalog = KORZEN, zebrane = []) {
   for (const wpis of readdirSync(katalog, { withFileTypes: true })) {
     if (POMIJANE.has(wpis.name)) continue;
     const pelna = join(katalog, wpis.name);
+    if (wpis.isDirectory() && innaKopia(pelna)) continue;
     if (wpis.isDirectory()) dokumenty(pelna, zebrane);
     else if (wpis.name.toLowerCase().endsWith('.md')) zebrane.push(ukosniki(relative(KORZEN, pelna)));
   }

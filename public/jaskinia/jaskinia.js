@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-10T04:05Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-10T05:41Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -4156,7 +4156,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const NF = new Intl.NumberFormat('pl-PL');
 const fmt = n => NF.format(n);
 const DAY = 86400;
-const SNAP = D.estate.generated_ts;
+let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = Object.fromEntries(D.repos.map(r => [r.name, r]));
@@ -5001,7 +5001,7 @@ const DECISION_STAMP = { ty: 'Twoje', agent: 'Dla agenta', zostaw: 'Zostaje' };
 const WHO = { ty: 'decyzja Twoja', agent: 'może zrobić agent', 'ty+agent': 'Ty decydujesz, agent może wykonać' };
 const decision = {}; // finding id -> {status, at, facts, title}
 const ALL_FINDINGS = D.repos.flatMap(r => r.findings || []);
-const CH = D.estate.changes || null;
+let CH = D.estate.changes || null;
 const NEWF = new Set(CH?.findings_new || []);
 const MOVED = Object.fromEntries((CH?.moved || []).map(m => [m.repo, m]));
 function loadPref(k, d0) { try { const v = localStorage.getItem('bib:' + k); return v == null ? d0 : JSON.parse(v); } catch { return d0; } }
@@ -6143,8 +6143,41 @@ if (!JASK) addEventListener('resize', () => {
   }, 260);
 });
 
+/* Fresh data from the house without reloading the page (A1, 10 Dec 2026, Opus Code). Windows keep references to D, R, FAM
+   and the lists built from them, so the new document goes into the SAME objects and arrays; what was computed once at load
+   (parcel numbers, the phoenix list, findings, changes) is computed again here, the same way as at load. */
+function refillObj(o, n) { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n); }
+function refillArr(a, n) { a.splice(0, a.length, ...n); }
+function bibPrzyjmijDane(n) {
+  if (!n || typeof n !== 'object' || !n.estate || !Array.isArray(n.repos)) return false;
+  for (const k of Object.keys(D)) if (!(k in n)) delete D[k];
+  for (const [k, v] of Object.entries(n)) { if (Array.isArray(D[k]) && Array.isArray(v)) refillArr(D[k], v); else D[k] = v; }
+  SNAP = D.estate.generated_ts;
+  refillObj(R, Object.fromEntries(D.repos.map(r => [r.name, r])));
+  refillObj(FAM, Object.fromEntries((D.families || []).map(f => [f.id, f])));
+  refillObj(LESSON, Object.fromEntries((D.lessons || []).map(l => [l.id, l])));
+  refillArr(FOUNDED, D.repos.filter(r => r.first_ts).sort((a, b) => a.first_ts - b.first_ts));
+  FOUNDED.forEach((r, i) => { r.no = i + 1; });
+  D.repos.filter(r => !r.first_ts).forEach(r => { r.no = FOUNDED.length + 1; });
+  refillArr(FENIKS, D.repos.filter(r => r.last_ts && ageDays(r.last_ts) <= 14 && r.life !== 'zakończone').sort((a, b) => b.last_ts - a.last_ts));
+  refillArr(ALL_FINDINGS, D.repos.flatMap(r => r.findings || []));
+  CH = D.estate.changes || null;
+  NEWF.clear(); for (const f of CH?.findings_new || []) NEWF.add(f);
+  refillObj(MOVED, Object.fromEntries((CH?.moved || []).map(m => [m.repo, m])));
+  if (window.__BIB) { window.__BIB.SNAP = SNAP; window.__BIB.CH = CH; }
+  return true;
+}
+/* only the moment the house last confirmed the data with GitHub moved on: the same data, a later "now" */
+function bibUstawChwile(ts) {
+  if (!Number.isFinite(ts) || ts <= SNAP) return false;
+  SNAP = ts; D.estate.generated_ts = ts;
+  if (window.__BIB) window.__BIB.SNAP = SNAP;
+  return true;
+}
+
 /* Jaskinia reuses every panel of the Library through this one door */
 if (JASK) window.__BIB = {
+  przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, toast, copyText, openUrl,
@@ -6187,7 +6220,9 @@ if (JASK) window.__BIB = {
    and re-purposes them. Panels come from the Library (window.__BIB).
    ========================================================= */
 const B = window.__BIB;
-const { D, R, FAM, LIFE, LIFE_ORDER, SNAP, DAY, h, s, fmt, pl, plural, ago, when, day, heatOf, heatVar, sigil, toast } = B;
+const { D, R, FAM, LIFE, LIFE_ORDER, DAY, h, s, fmt, pl, plural, ago, when, day, heatOf, heatVar, sigil, toast } = B;
+// SNAP (the moment the data are known for) moves when the house confirms or sends fresher data (53-dane-zywe.js)
+let SNAP = B.SNAP;
 const REPOS = D.repos;
 const FRESH = REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -7101,6 +7136,25 @@ const EN = {
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'sprzed chwili': 'just now',
+  'przed chwilą': 'just now',
+  '{0} min temu': '{0} min ago',
+  '{0} godz. temu': '{0} h ago',
+  '{0} temu': '{0} ago',
+  'sprawdzone {0}': 'checked {0}',
+  'na żywo': 'live',
+  'bez połączenia': 'offline',
+  '{0} (w {1} z {2} repo)': '{0} (in {1} of {2} repos)',
+  'Ta strona słucha domu na żywo: nowe commity i zmiany pojawiają się w oknach bez odświeżania.': 'This page listens to the house live: new commits and changes appear in the windows without a reload.',
+  'Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.': 'The live connection to the house is broken right now; the page keeps trying, and until then a reload shows new data.',
+  'Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.': 'The page reads the data when it opens; whatever came later shows after a reload.',
+  'Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.': 'The house checks GitHub by itself every few minutes, also when nobody looks. It last confirmed the data {0}.',
+  'Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.': 'Some fields still come from the old Jaskinia\'s file: the list is in “About the data”.',
+  'Dokument złożył dom (Miejsce) z tego, co liczy sam z GitHuba, i z ostatniego pliku faktów starej Jaskini, który u siebie trzyma.': 'The house (Miejsce) put the document together from what it counts itself from GitHub and from the last facts file of the old Jaskinia it keeps.',
+  'Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).': 'The house checks GitHub by itself every few minutes, also when nobody looks. It last confirmed the data {0} ({1}).',
+  'Dom liczy sam: {0}.': 'The house counts itself: {0}.',
+  'Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.': 'Still from the old Jaskinia\'s facts file of {0} ({1}): {2}. The house takes them over one by one; while they are listed here, they are as old as that file.',
+  'Pokrycie: {0} z {1} repo.': 'Coverage: {0} of {1} repos.',
+  'Kolory życia pokazują stan w chwili danych.': 'Life colours show the state at the moment of the data.',
   'sprzed {0} godz.': '{0} h old',
   'sprzed {0}': '{0} old',
   'dnia': ['day', 'days'],
@@ -8067,7 +8121,8 @@ function parseImport(text) {
 /* ---------- statistics, computed from the snapshot ----------
    Day 0 is the snapshot day (UTC, like the commit day keys). Commits are Jozz's and the agents' together:
    the agents sign with his account, so they cannot be told apart. */
-const STAT = (() => {
+// a function, not a one-off: fresh data from the house recompute it in place (53-dane-zywe.js)
+function liczStat() {
   const end = Math.floor(SNAP / DAY);
   const firsts = REPOS.filter(r => r.first_ts).map(r => Math.floor(r.first_ts / DAY));
   const accTs = D.estate.account && D.estate.account.created_ts;
@@ -8085,9 +8140,11 @@ const STAT = (() => {
     return { r, v, tips, pre };
   });
   return { end, SPAN, acc: accDay == null ? null : end - accDay, per, byName: Object.fromEntries(per.map(p => [p.r.name, p])) };
-})();
+}
+const STAT = liczStat();
 /* "od początku" = where the real work starts; the whole history since the account was made is its own range (Owner, 14.10) */
-const RANGES = [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
+const zakresy = () => [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
+const RANGES = zakresy();
 const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'];
 const diDate = di => new Date(((STAT.end - di) * DAY + DAY / 2) * 1000);
@@ -10015,12 +10072,53 @@ function snapAgeText() {
 }
 function builtShort() { return BUILD.built ? dshort(new Date(BUILD.built.replace('Z', ':00Z'))) : '?'; }
 /* the data are no longer a snapshot someone has to refresh: GitHub facts come through the Place, the rest from the facts
-   file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself) */
+   file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself).
+   Since 10 Dec (A1) the house checks GitHub every few minutes by itself, also when nobody looks, and says when it last
+   confirmed the data (estate.zrodla.sprawdzone): the bar shows that moment, ticking (53-dane-zywe.js), and whether this page
+   hears the house live. Which fields still come from the old Jaskinia's file is said in "O danych", never hidden. */
+function agoShort(ms) {
+  const sec = (Date.now() - ms) / 1000;
+  if (sec < 90) return t('przed chwilą');
+  if (sec < 3600) return t('{0} min temu', Math.round(sec / 60));
+  if (sec < DAY) return t('{0} godz. temu', Math.round(sec / 3600));
+  return t('{0} temu', tn(Math.max(1, Math.round(sec / DAY)), 'dzień', 'dni', 'dni'));
+}
+/* what the house counts itself and what still comes from the old Jaskinia's file (estate.zrodla.pola, worker/jaskinia-dane.mjs) */
+function polaZDomu() {
+  const P = D.estate.zrodla && D.estate.zrodla.pola;
+  return P && P.repo ? Object.values(P.repo).filter(p => p.dom > 0).map(p => p.nazwa) : [];
+}
+function polaZPliku() {
+  const P = D.estate.zrodla && D.estate.zrodla.pola;
+  if (!P) return [];
+  const n = P.repozytoriow || 0;
+  const r = P.repo ? Object.values(P.repo).filter(p => p.plik > 0).map(p => (p.dom ? t('{0} (w {1} z {2} repo)', p.nazwa, p.plik, n) : p.nazwa)) : [];
+  return [...r, ...(P.calosc ? Object.values(P.calosc).filter(p => p.skad === 'plik').map(p => p.nazwa) : [])];
+}
+function kanalZdanie() {
+  return kanalStan === 'na-zywo' ? t('Ta strona słucha domu na żywo: nowe commity i zmiany pojawiają się w oknach bez odświeżania.')
+    : kanalStan ? t('Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.')
+    : t('Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.');
+}
 function renderSnap() {
-  const el = bar.querySelector('.jk-snap'), age = snapAgeDays();
+  const el = bar && bar.querySelector('.jk-snap');
+  if (!el) return;
+  const age = snapAgeDays();
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
-  fill(el, h('small', { text: skad + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
+  const zyw = kanalStan === 'na-zywo' ? ' · ' + t('na żywo') : kanalStan === 'zerwany' ? ' · ' + t('bez połączenia') : '';
+  const spr = Date.parse((Z && Z.sprawdzone) || '');
+  if (Number.isFinite(spr)) {
+    const wiek = (Date.now() - spr) / 864e5;
+    fill(el, h('small', { text: skad + ' · ' + t('sprawdzone {0}', agoShort(spr)) + zyw }), h('b', { text: dshort(new Date(spr)) }));
+    // the house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
+    el.classList.toggle('stale', wiek > 20 / 1440);
+    el.classList.toggle('old', wiek > 1);
+    el.title = t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
+      + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
+    return;
+  }
+  fill(el, h('small', { text: skad + ' · ' + snapAgeText() + zyw }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
@@ -11100,23 +11198,26 @@ function mainMenu(anchor) {
   ]);
 }
 function snapInfo(anchor) {
-  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated);
+  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated), sp = srcAge(Z.sprawdzone);
+  const zDomu = polaZDomu(), zPliku = polaZPliku(), domowe = Z.zlozone === 'dom';
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
-    Z.zlozone === 'dom' ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co ma sam, i z ostatniego pliku faktów starej, który u siebie trzyma.'))
+    domowe ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co liczy sam z GitHuba, i z ostatniego pliku faktów starej Jaskini, który u siebie trzyma.'))
       : Z.blad_domu ? h('p', { class: 'warn', text: t('Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.', Z.blad_domu) }) : null,
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
-    // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
-    // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
-    f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    // since 10 Dec (A1): when the house last confirmed the data with GitHub, and whether this page hears it live
+    sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
+      : h('p', null, kanalZdanie()),
+    // what the house counts itself and what still comes from the old Jaskinia's file, field by field (nothing drops silently)
+    zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
+    zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null,
+    !domowe && f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    domowe && C ? h('p', null, t('Pokrycie: {0} z {1} repo.', C.collected, C.expected)) : null,
     // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
-    h('p', null, m && Z.blad_miejsca ? t('Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).', m.when)
-      : m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
-      : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
-      : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
-    h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
+    !domowe && m && Z.blad_miejsca ? h('p', null, t('Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).', m.when)) : null,
+    h('p', null, t('Kolory życia pokazują stan w chwili danych.')),
     Z.plik_z_pamieci ? h('p', { class: 'warn', text: t('Pliku faktów nie dało się teraz pobrać, więc pokazuję ostatni zapamiętany w tej przeglądarce.') }) : null,
-    snapAgeDays() > 1 ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
+    (sp ? sp.days > 1 : snapAgeDays() > 1) ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
 function askReset(anchor) {
@@ -12311,6 +12412,75 @@ Object.assign(TYPES, {
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
 });
+
+/* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
+   without a reload, and the windows draw again") ----------
+   ladowanie.mjs listens to the house (/api/srodowisko/zywe). When the house says the Jaskinia document changed (its
+   fingerprint), the page fetches it once and hands it here; when only the moment of the last check with GitHub moved, it
+   hands just that moment. New data go into the same objects the windows read (app.js, bibPrzyjmijDane); what the shell
+   computed once at load (the freshest list, statistics, ranges) is computed again; then every window that is not running a
+   page (a game, a tool) and is not under Jozz's hand is drawn again. A running page is never rebuilt for data. */
+let kanalStan = null;           // null: no channel yet; 'na-zywo' | 'laczy' | 'zerwany' (ladowanie.mjs)
+let ostatnieRysowanie = Date.now();
+const RYSUJ_CO_MS = 30 * 60e3;  // relative ages and heat colours are drawn against the moment of the data: refresh them now and then
+
+// windows that do not draw from the library data: a running page, the signals of a running tool, notes and settings
+const NIE_Z_DANYCH = new Set(['notatki', 'ustawienia']);
+const zDanych = (w) => { const T = typeOf(w); return !T.live && T.group !== 'live' && !NIE_Z_DANYCH.has(w.type); };
+// a window Jozz is typing in (search, a remark) is drawn again only when he leaves it: new data never take the caret away
+const czekaNaDane = new Set();
+function przerysujOkno(id) {
+  const rt = RT.get(id), w = L.wins[id];
+  if (!rt || !w || !zDanych(w)) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && rt.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { czekaNaDane.add(id); return; }
+  czekaNaDane.delete(id);
+  rt.key = null;
+  refreshWin(id); // a busy window waits (setBusy), a hidden one is drawn when it shows up
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (L) for (const id of [...czekaNaDane]) przerysujOkno(id); }, 0));
+function przerysujDane() {
+  if (!L) return; // before boot nothing is drawn yet: boot draws from the data as they are
+  for (const id of allIds()) przerysujOkno(id);
+  ostatnieRysowanie = Date.now();
+  renderSnap(); renderSelBox(); renderDock();
+}
+
+function jaskiniaPrzyjmij(n) {
+  if (!B.przyjmijDane(n)) return false;
+  SNAP = B.SNAP;
+  FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
+  Object.assign(STAT, liczStat());
+  RANGES.splice(0, RANGES.length, ...zakresy());
+  przerysujDane();
+  return true;
+}
+
+function jaskiniaSprawdzone(iso) {
+  const ms = Date.parse(iso || '');
+  if (!Number.isFinite(ms)) return;
+  if (D.estate.zrodla) D.estate.zrodla.sprawdzone = iso;
+  if (B.ustawChwile(Math.floor(ms / 1000))) {
+    SNAP = B.SNAP;
+    const nowyDzien = Math.floor(SNAP / DAY) !== STAT.end;
+    if (nowyDzien) { Object.assign(STAT, liczStat()); RANGES.splice(0, RANGES.length, ...zakresy()); }
+    if (nowyDzien || Date.now() - ostatnieRysowanie > RYSUJ_CO_MS) { przerysujDane(); return; }
+  }
+  renderSnap();
+}
+
+function jaskiniaKanal(stan) {
+  if (kanalStan === stan) return;
+  kanalStan = stan;
+  renderSnap();
+}
+
+window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal };
+// what came before this script finished loading (ladowanie.mjs keeps it in a queue); after boot (90-start.js), which runs
+// right after this file in the same script, so the windows exist when the data arrive
+setTimeout(() => { for (const [co, x] of (window.__JASK_DANE_KOLEJKA || []).splice(0)) { try { window.__JASK_DANE[co](x); } catch (err) { console.error(err); } } }, 0);
+// the bar says the age of the data in minutes, so it ticks even when the house is silent (a silent house is news too)
+setInterval(() => { try { renderSnap(); } catch { /* the bar is not built yet */ } }, 30e3);
 
 /* ---------- cheap feedback: a log of what happened, a note pinned to the moment, a package for Claude ----------
    jaskinia:dziennik  the last few hundred things that happened (time, what, in which layout), in this browser only

@@ -20,6 +20,9 @@ export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
 export const KLUCZ_PLIKU = 'pochodne:jaskinia:plik';
 export const KLUCZ_PLIKU_CZAS = 'pochodne:jaskinia:plik:zebrane';
+// Chwila, w której dom ostatnio potwierdził z GitHuba, że commity, gałęzie i głowy są takie, jakie ma (rzut oka albo pełne
+// obejście bez luk; miejsce-do.mjs). Pasek twarzy mówi z niej wiek danych, a nie z chwili ostatniej zmiany (A1, 10 XII 2026).
+export const KLUCZ_SPRAWDZONE = 'pochodne:jaskinia:sprawdzone';
 const NAJWIEKSZY_PLIK = 8 * 1024 * 1024;
 
 // Obserwator zapisuje plik faktów starej, tak jak przyszedł, gdy różni się czasem od tego, który dom już ma: jeden wiersz bazy
@@ -40,11 +43,31 @@ export const POLA_WLASNE = ['commits', 'merges', 'first_ts', 'last_ts', 'active_
 
 // Złożenie dokumentu z obiektu pliku, rzeczy repo/1 i liczb policzonych przez dom (czyste: bez bazy i bez sieci;
 // sprawdzian: jaskinia-dane.test.mjs). `wlasne`: Map(nazwa repo -> liczby z commity.mjs) albo null.
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null } = {}) {
+// Wiek, ciepło, feniks i życie repozytorium (A1, 10 XII 2026). Stara liczyła je od chwili swojego pliku (build.py: heat_level,
+// feniks = wiek do 14 dni; findings.py: life_of), więc gdy dom znał już świeży commit, karta mówiła „5 min temu” obok
+// „stygnące” (scena lokalna 10 XII 04:52). Dom liczy je tymi samymi regułami od chwili danych: najpóźniejszej z chwili pliku,
+// chwili własnego liczenia i ostatniego potwierdzenia z GitHuba (`chwila`) w momencie składania; składanie co najmniej co godzinę.
+export function poziomCiepla(wiek) {
+  if (wiek == null) return -1;
+  for (const [poziom, granica] of [[5, 1], [4, 3], [3, 7], [2, 14], [1, 30]]) if (wiek <= granica) return poziom;
+  return 0;
+}
+export function zycieRepo(wiek, puste, faza) {
+  if (puste) return 'puste';
+  if (faza === 'zakończone') return 'zakończone';
+  if (faza === 'wstrzymane') return 'wstrzymane';
+  if (wiek == null) return 'puste';
+  if (wiek <= 7) return 'żywe';
+  if (wiek <= 30) return 'stygnące';
+  return 'uśpione';
+}
+
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
-  const dane = zlozDane(czysty, zywe.map((r) => r.cechy));
+  const zDomu = new Map();
+  const dane = zlozDane(czysty, zywe.map((r) => r.cechy), { zDomu });
   dane.estate.zrodla.repo_id = idyRepo(zywe);
   if (Number.isSafeInteger(akt) && akt >= 0) dane.estate.zrodla.akt = akt;
   dane.estate.zrodla.zlozone = 'dom';
@@ -57,6 +80,9 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null } =
       const w = wlasne.get(r.name);
       if (!w) continue;
       for (const p of POLA_WLASNE) r[p] = w[p];
+      const zb = zDomu.get(r.name) || new Set();
+      for (const p of POLA_WLASNE) zb.add(p);
+      zDomu.set(r.name, zb);
       ile++;
       const t = Date.parse(w.stan_na || '');
       if (Number.isFinite(t) && t > najnowsze) najnowsze = t;
@@ -71,13 +97,109 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null } =
       if (tP > (dane.estate.generated_ts || 0)) dane.estate.generated_ts = tP;
     }
   }
+  const T = Math.max(Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0, Number.isFinite(chwila) ? Math.floor(chwila / 1000) : 0);
+  if (T > 0) {
+    let feniks = 0;
+    for (const r of dane.repos || []) {
+      const lt = Number.isFinite(r.last_ts) ? r.last_ts : null;
+      const wiek = lt ? Math.round(((T - lt) / 86400) * 100) / 100 : null;
+      r.age = wiek;
+      r.heat = poziomCiepla(wiek);
+      r.feniks = wiek != null && wiek <= 14;
+      r.life = zycieRepo(wiek, !!r.empty, r.state && r.state.phase);
+      if (r.feniks) feniks++;
+      const zb = zDomu.get(r.name) || new Set();
+      for (const p of ['age', 'heat', 'feniks', 'life']) zb.add(p);
+      zDomu.set(r.name, zb);
+    }
+    if (dane.estate.totals) dane.estate.totals.feniks = feniks;
+  }
+  dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size), chwila: T > 0 });
   return dane;
+}
+
+// Pochodzenie pól dokumentu (A1, 10 XII 2026). Fable poprosił: każde pole ma liczyć dom sam, a plik starej przestać być
+// potrzebny; zanim to się stanie, dom mówi wprost, które pole skąd jest, żeby nic nie wypadło ani nie udawało świeżości po cichu.
+// Pola rekordu repozytorium w kolejności, w jakiej twarz je pokazuje, z polską nazwą. `dom`: w ilu repozytoriach wartość
+// policzył dom (z GitHuba albo ze swoich rzeczy), `plik`: w ilu przyszła z pliku starej. Lista dla ludzi: docs/dane-jaskini.md.
+export const POLA_REPO = [
+  ['commits', 'liczba commitów'], ['merges', 'scalenia'], ['first_ts', 'pierwszy commit'], ['last_ts', 'ostatni commit'],
+  ['active_days', 'dni z commitami'], ['days', 'commity dzień po dniu'], ['hours', 'godziny pracy'], ['weekdays', 'dni tygodnia'],
+  ['authors', 'autorzy'], ['coauthors', 'współautorzy'], ['max_day', 'rekord dnia'],
+  ['prs.liczby', 'liczby PR'], ['prs.open_list', 'otwarte PR z tytułami'], ['prs.first', 'pierwszy PR'],
+  ['name', 'nazwa'], ['short', 'krótka nazwa'], ['family', 'rodzina'], ['private', 'prywatność'], ['desc', 'opis'],
+  ['identity', 'tożsamość'], ['stated', 'ustalenia właściciela'], ['url', 'adres na GitHubie'], ['pages', 'strona gry'],
+  ['tab', 'gra tylko w karcie'], ['wejscie', 'sprawdzone wejście do gry'], ['zagraj', 'sprawdzenie strony gry'],
+  ['created', 'założone'], ['pushed', 'ostatni push'], ['default', 'gałąź domyślna'], ['empty', 'puste'], ['head_sha', 'głowa'],
+  ['age', 'wiek'], ['heat', 'ciepło'], ['feniks', 'feniks'], ['life', 'życie'],
+  ['branches', 'gałęzie'], ['alias_groups', 'aliasy gałęzi'], ['stems', 'rdzenie gałęzi'], ['mix', 'przekrój gałęzi'],
+  ['ci', 'CI'], ['issues', 'otwarte zgłoszenia'], ['api', 'czy GitHub odpowiedział'], ['api_gaps', 'luki GitHuba'], ['api_fetched', 'chwila odczytu GitHuba'],
+  ['readme', 'README'], ['docs', 'dokumenty wejścia'], ['tree', 'drzewo plików'], ['state', 'notatka stanu'], ['stack', 'stos'],
+  ['langs', 'języki'], ['pkg', 'package.json'], ['lessons_out', 'lekcje oddane'], ['lessons_in', 'lekcje przyjęte'],
+  ['findings', 'znaleziska'], ['score', 'ocena'],
+];
+// Części dokumentu poza rekordami repozytoriów: dom przelicza je z pól repo, gdy liczy commity sam (przeliczCalosc), reszta z pliku.
+export const POLA_CALOSCI = [
+  ['estate.totals.commits', 'suma commitów', true], ['estate.totals.active_days', 'dni z commitami (całość)', true],
+  ['estate.totals.busiest_day', 'rekord dnia (całość)', true], ['estate.estate_days', 'commity całości dzień po dniu', true],
+  ['families.commits', 'commity i ostatnia praca rodzin', true],
+  ['estate.totals.feniks', 'feniks (całość)', null], ['estate.totals.reszta', 'pozostałe sumy (gałęzie, PR, CI, strony)', false], ['estate.account', 'konto', false],
+  ['estate.coverage', 'pokrycie', false], ['estate.changes', 'zmiany od poprzedniego pliku', false],
+  ['estate.gh_collected_ts', 'chwila odczytu GitHuba', false], ['families', 'rodziny (skład, nazwy, pytania)', false],
+  ['prolog', 'prolog', false], ['laws', 'prawa', false], ['dna', 'DNA', false], ['lessons', 'lekcje', false], ['methods', 'metody', false],
+  ['cases', 'przypadki', false], ['ledger', 'kronika', false], ['open', 'otwarte sprawy', false], ['estate_stated', 'ustalenia całości', false],
+];
+
+// `zDomuGdyLiczy`: true, gdy część przelicza się z commitów domu; null, gdy dom liczy ją zawsze, kiedy zna chwilę danych (`chwila`).
+export function pochodzeniePol(dane, zDomu, { calosc = false, chwila = false } = {}) {
+  const repos = Array.isArray(dane.repos) ? dane.repos : [];
+  const repo = {};
+  for (const [klucz, nazwa] of POLA_REPO) {
+    const gora = klucz.split('.')[0];
+    let dom = 0, plik = 0;
+    for (const r of repos) {
+      if (!(gora in r)) continue;
+      const zb = zDomu.get(r.name);
+      if (zb && zb.has(klucz)) dom++; else plik++;
+    }
+    if (dom || plik) repo[klucz] = { nazwa, dom, plik };
+  }
+  const reszta = {};
+  for (const [klucz, nazwa, zDomuGdyLiczy] of POLA_CALOSCI) reszta[klucz] = { nazwa, skad: (zDomuGdyLiczy === true && calosc) || (zDomuGdyLiczy === null && chwila) ? 'dom' : 'plik' };
+  return { repo, calosc: reszta, repozytoriow: repos.length };
+}
+
+// Odcisk treści dokumentu (FNV-1a w dwóch pasach po 32 bity): ten sam dokument daje ten sam odcisk. Dom wysyła go dzwonkiem
+// do otwartych stron, a strona czyta dokument od nowa tylko wtedy, gdy odcisk jest inny niż ten, który ma (A1, 10 XII 2026).
+export function odciskTresci(tekst) {
+  let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (let i = 0; i < tekst.length; i++) {
+    const c = tekst.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+
+// Cztery wartości zmieniają się częściej niż treść: numer ostatniego aktu (każdy ruch w domu, także w obszarze, którego gość nie
+// widzi), chwila potwierdzenia z GitHuba (co rzut oka), chwila danych, która z niej wynika, i sam odcisk. Dokument składa się
+// raz na zmianę treści z miejscami zastępczymi, a każda odpowiedź tylko wstawia w nie bieżące wartości. Dzięki temu odcisk
+// liczy się z samej treści: ruch w zamkniętym obszarze nie zmienia go, więc dzwonek nie mówi gościowi, że coś się tam działo.
+const ZASTEPCZE = { akt: '\u0000akt\u0000', sprawdzone: '\u0000sprawdzone\u0000', ts: '\u0000ts\u0000', odcisk: '\u0000odcisk\u0000' };
+function wstaw(tekst, wartosci) {
+  let t = tekst;
+  for (const [k, v] of Object.entries(wartosci)) {
+    const znak = JSON.stringify(ZASTEPCZE[k]);
+    const i = t.indexOf(znak);
+    if (i >= 0) t = t.slice(0, i) + JSON.stringify(v ?? null) + t.slice(i + znak.length);
+  }
+  return t;
 }
 
 // Pamięć w instancji obiektu Miejsca: plik parsujemy raz na jego wersję, a dokument składamy raz na akt. Kolejne otwarcia
 // strony w tej samej chwili domu kosztują jeden odczyt meta, bez czytania rzeczy.
 export class DaneJaskini {
-  constructor() { this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; }
+  constructor() { this.plik = null; this.plikCzas = null; this.tekst = null; this.znak = null; this.porazka = null; this.odcisk = null; this.ts = 0; this._sprawdzone = undefined; }
 
   _plik(rdzen) {
     const czas = rdzen.meta(KLUCZ_PLIKU_CZAS);
@@ -91,19 +213,59 @@ export class DaneJaskini {
     return this.plik;
   }
 
-  // { status, tekst } albo { status, blad }
+  // Chwila ostatniego potwierdzenia z GitHuba: z pamięci instancji, a po jej starcie raz z meta.
+  sprawdzone(rdzen) {
+    if (this._sprawdzone === undefined) { try { this._sprawdzone = rdzen.meta(KLUCZ_SPRAWDZONE) || null; } catch { this._sprawdzone = null; } }
+    return this._sprawdzone;
+  }
+
+  // Dom potwierdził stan z GitHuba (miejsce-do.mjs): zapis w meta robi wołający, tu tylko pamięć dla następnych odpowiedzi.
+  potwierdzone(iso) { this._sprawdzone = iso || null; }
+
+  // Sam stan dla dzwonka (miejsce-do.mjs): { status, odcisk, sprawdzone } bez sklejania tekstu odpowiedzi.
+  stan(rdzen, srod) {
+    const o = this._zloz(rdzen, srod);
+    return o.status === 200 ? { status: 200, odcisk: this.odcisk, sprawdzone: this.sprawdzone(rdzen) } : o;
+  }
+
+  // { status, tekst, znak, odcisk, sprawdzone } albo { status, blad }
   odpowiedz(rdzen, srod) {
+    const o = this._zloz(rdzen, srod);
+    if (o.status !== 200) return o;
+    const { akt, znak } = o;
+    const sprawdzone = this.sprawdzone(rdzen);
+    const ms = Date.parse(sprawdzone || '');
+    // chwila danych: najpóźniejsza z chwili pliku, chwili liczenia domu i chwili potwierdzenia z GitHuba (od niej twarz liczy
+    // „x temu”, koniec Statystyk i Pulsu, kolory ciepła)
+    const ts = Math.max(this.ts, Number.isFinite(ms) ? Math.floor(ms / 1000) : 0);
+    const tekst = wstaw(this.tekst, { akt: Number.isSafeInteger(akt) && akt >= 0 ? akt : null, sprawdzone, ts: ts || null, odcisk: this.odcisk });
+    return { status: 200, tekst, znak, odcisk: this.odcisk, sprawdzone };
+  }
+
+  // Złożenie dokumentu z miejscami zastępczymi, raz na zmianę treści. { status: 200, akt, znak } albo { status, blad }.
+  _zloz(rdzen, srod) {
     const plik = this._plik(rdzen);
     if (!plik) return { status: 503, blad: 'dom nie ma jeszcze danych Jaskini: obserwator zapisuje je przy najbliższym obejściu (do 30 minut po wdrożeniu)' };
     const akt = srod.ostatniNr();
-    const znak = this.plikCzas + '|' + akt + '|' + (rdzen.meta(KLUCZ_ZNAKU) || '');
+    // wiek, ciepło i życie liczą się od chwili złożenia: dokument składa się od nowa co najmniej raz na godzinę
+    const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now();
+    const znak = this.plikCzas + '|' + akt + '|' + (rdzen.meta(KLUCZ_ZNAKU) || '') + '|' + Math.floor(teraz / 3600000);
     // porażka złożenia jest zapamiętana do następnej chwili domu: gość nie wymusi drogiego przeliczania przy każdym żądaniu
     if (this.porazka && this.porazka.znak === znak) return { status: 503, blad: this.porazka.blad };
     if (this.znak !== znak || !this.tekst) {
       try {
         const repo = srod.dla(null).wszystkie({ rodzaj: 'repo/1' });
         const wlasne = liczbyZDomu((k) => rdzen.meta(k), (plik.repos || []).filter((r) => r && r.private === false && typeof r.name === 'string').map((r) => r.name));
-        this.tekst = JSON.stringify(zlozWidok(plik, repo, { akt, wlasne }));
+        const spr = Date.parse(this.sprawdzone(rdzen) || '');
+        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null });
+        this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
+        dane.estate.generated_ts = ZASTEPCZE.ts;
+        dane.estate.zrodla.akt = ZASTEPCZE.akt;
+        dane.estate.zrodla.sprawdzone = ZASTEPCZE.sprawdzone;
+        dane.estate.zrodla.odcisk = ZASTEPCZE.odcisk;
+        const tekst = JSON.stringify(dane);
+        this.odcisk = odciskTresci(tekst);
+        this.tekst = tekst;
         this.znak = znak;
         this.porazka = null;
       } catch (e) {
@@ -111,6 +273,6 @@ export class DaneJaskini {
         return { status: 503, blad: this.porazka.blad };
       }
     }
-    return { status: 200, tekst: this.tekst, znak };
+    return { status: 200, akt, znak };
   }
 }

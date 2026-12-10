@@ -4,7 +4,9 @@
    and re-purposes them. Panels come from the Library (window.__BIB).
    ========================================================= */
 const B = window.__BIB;
-const { D, R, FAM, LIFE, LIFE_ORDER, SNAP, DAY, h, s, fmt, pl, plural, ago, when, day, heatOf, heatVar, sigil, toast } = B;
+const { D, R, FAM, LIFE, LIFE_ORDER, DAY, h, s, fmt, pl, plural, ago, when, day, heatOf, heatVar, sigil, toast } = B;
+// SNAP (the moment the data are known for) moves when the house confirms or sends fresher data (53-dane-zywe.js)
+let SNAP = B.SNAP;
 const REPOS = D.repos;
 const FRESH = REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -62,9 +62,30 @@ test('JD1. obserwator zapisuje w domu plik faktów tylko przy nowszym pliku, a d
   // dokładnie to, co twarz składała u siebie z pliku i z rzeczy repo/1 (ta sama funkcja), plus id rzeczy i numer aktu
   const repo = s.dla(null).wszystkie({ rodzaj: 'repo/1' });
   const sama = zlozDane(stan.plik, repo.map((x) => x.cechy));
-  const { repo_id: idy, akt, zlozone, ...zrodla } = widok.estate.zrodla;
-  assert.deepEqual({ ...widok, estate: { ...widok.estate, zrodla } }, JSON.parse(JSON.stringify(sama)));
+  // od 10 XII (A1) dom dokłada: odcisk treści, chwilę potwierdzenia z GitHuba (tu jeszcze żadnej) i pochodzenie każdego pola
+  const { repo_id: idy, akt, zlozone, odcisk, sprawdzone, pola, ...zrodla } = widok.estate.zrodla;
+  // wiek, ciepło, feniks i życie dom liczy od chwili złożenia (A1); reszta dokładnie jak w twarzy
+  const bezPochodnych = (r) => { const { age, heat, feniks, life, ...x } = r; return x; };
+  const { feniks: _f, ...sumy } = widok.estate.totals;
+  const { feniks: _g, ...sumySame } = sama.estate.totals || {};
+  assert.deepEqual({ ...widok, repos: widok.repos.map(bezPochodnych), estate: { ...widok.estate, totals: sumy, zrodla } },
+    JSON.parse(JSON.stringify({ ...sama, repos: sama.repos.map(bezPochodnych), estate: { ...sama.estate, totals: sumySame } })));
+  const jv = widok.repos.find((x) => x.name === 'JV-Web');
+  const wiek = (widok.estate.generated_ts - jv.last_ts) / 86400;
+  assert.ok(Math.abs(jv.age - wiek) < 0.02, `wiek od chwili złożenia: ${jv.age} ~ ${wiek}`);
+  assert.equal(jv.heat, wiek <= 1 ? 5 : 4);
+  assert.equal(jv.life, 'żywe');
+  assert.equal(jv.feniks, true);
+  assert.equal(widok.estate.totals.feniks, widok.repos.filter((x) => x.feniks).length);
+  assert.equal(pola.repo.life.dom, 2, 'życie liczy dom');
   assert.equal(zlozone, 'dom');
+  assert.match(odcisk, /^[0-9a-f]{16}$/);
+  assert.equal(odcisk, o.odcisk);
+  assert.equal(sprawdzone, null, 'dom bez rzutu oka nie udaje, że coś sprawdził');
+  assert.equal(pola.repo.readme, undefined, 'pole, którego nie ma w żadnym repozytorium, nie udaje pochodzenia');
+  assert.equal(pola.repo.commits.plik, 2, 'commity z pliku, dopóki dom ich sam nie policzy');
+  assert.equal(pola.repo.state.plik, 1);
+  assert.equal(pola.calosc.laws.skad, 'plik');
   assert.equal(akt, s.ostatniNr());
   assert.deepEqual(Object.keys(idy).sort(), ['Gloopipelago', 'JV-Web']);
   assert.equal(idy['JV-Web'], repo.find((x) => x.cechy.nazwa === 'JV-Web').id);

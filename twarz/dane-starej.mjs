@@ -48,7 +48,9 @@ function najwiekszyDzien(dni) {
 }
 
 // Jedno repo starej uzupełnione o świeższe fakty z Miejsca (cechy rzeczy repo/1).
-export function polaczRepo(r, m, { plikWygenerowany = null } = {}) {
+// `zDomu` (opcjonalny Set): tu trafiają nazwy pól, które ta funkcja wzięła z Miejsca, a nie z pliku (A1, 10 XII 2026: dom mówi,
+// skąd jest każde pole dokumentu).
+export function polaczRepo(r, m, { plikWygenerowany = null, zDomu = null } = {}) {
   const w = kopia(r);
   if (!m) return w;
   const dni = polaczDni(r.days, m.aktywnosc && m.aktywnosc.dni);
@@ -67,6 +69,7 @@ export function polaczRepo(r, m, { plikWygenerowany = null } = {}) {
   if (pr && typeof pr === 'object' && stanM != null && (stanP == null || stanM > stanP)) {
     w.prs = { ...(r.prs || {}), total: pr.razem ?? r.prs?.total, open: pr.otwarte ?? r.prs?.open, draft: pr.szkice ?? r.prs?.draft,
       merged: pr.scalone ?? r.prs?.merged, closed: pr.zamkniete ?? r.prs?.closed };
+    if (zDomu) zDomu.add('prs.liczby');
   }
   return w;
 }
@@ -105,11 +108,17 @@ export function idyRepo(rzeczy) {
   return o;
 }
 
-export function zlozDane(plik, repoMiejsca = []) {
+// `zDomu` (opcjonalna Map): nazwa repozytorium -> Set pól wziętych z Miejsca (polaczRepo); dom składa z tego listę pochodzenia.
+export function zlozDane(plik, repoMiejsca = [], { zDomu = null } = {}) {
   const lib = kopia(plik);
   const m = new Map((repoMiejsca || []).filter((c) => c && typeof c.nazwa === 'string').map((c) => [c.nazwa, c]));
   const wygenerowany = lib.estate && lib.estate.generated;
-  lib.repos = (lib.repos || []).map((r) => polaczRepo(r, m.get(r.name), { plikWygenerowany: wygenerowany }));
+  lib.repos = (lib.repos || []).map((r) => {
+    const zbior = zDomu ? new Set() : null;
+    const w = polaczRepo(r, m.get(r.name), { plikWygenerowany: wygenerowany, zDomu: zbior });
+    if (zDomu && typeof r.name === 'string') zDomu.set(r.name, zbior);
+    return w;
+  });
   przeliczCalosc(lib);
   const stany = [...m.values()].map((c) => czas(c.stan_na)).filter((x) => x != null);
   // Repo, w których Miejsce dało świeższe commity niż plik (8 XII: Miejsce bierze commity i dni z tego samego pliku, więc
