@@ -329,7 +329,7 @@ function makeWin(id) {
   RT.set(id, rt);
   return rt;
 }
-function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; }
+function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
 function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.el.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
@@ -338,7 +338,7 @@ function wantKey(id) {
   if (T.live) return JSON.stringify([w.type, repo, T.liveKey ? T.liveKey(w.st) : w.st]);
   let sz = '';
   if (T.sized) { const s0 = innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
-  return JSON.stringify([w.type, repo, w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? zEff(w) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
+  return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? zEff(w) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
 }
 function refreshWin(id) {
   const rt = RT.get(id), w = L.wins[id];
@@ -348,6 +348,7 @@ function refreshWin(id) {
   if (rt.busy) { rt.pending = true; return; }       // never rebuilt under Jozz's hand
   const k = wantKey(id);
   if (k !== rt.key) renderWin(id, k);
+  else if (rt.onSt) rt.onSt(w.st); // a kind with stKey keeps its own state: told of a change (undo, redo) without a rebuild (Przestrzeń, 10 Dec)
 }
 function setBusy(id, on) {
   const rt = RT.get(id);
@@ -373,6 +374,7 @@ function ctxFor(id, size, repoName) {
     setView: v => { store.views[id] = v; persist(); },
     busy: on => setBusy(id, on),
     onSel: fn => { if (rt) rt.onSel = fn; },
+    onSt: fn => { if (rt) rt.onSt = fn; },
     onDispose: fn => { if (rt) rt.disposers.push(fn); },
     openType: (type, opts) => openWinOfType(type, opts),
     rerender: () => { if (rt) { rt.key = null; refreshWin(id); } },

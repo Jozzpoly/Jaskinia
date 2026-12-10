@@ -86,6 +86,8 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
     'ladowanie.mjs': czytaj(T('ladowanie.mjs')),
     'dane-starej.mjs': czytaj(T('dane-starej.mjs')),
     'stan-w-domu.mjs': czytaj(T('stan-w-domu.mjs')),
+    // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
+    ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
 }
 
@@ -100,7 +102,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log('public/jaskinia/ odpowiada źródłom');
   } else {
     mkdirSync(CEL, { recursive: true });
-    for (const [n, t] of Object.entries(pliki)) writeFileSync(join(CEL, n), t);
+    for (const [n, t] of Object.entries(pliki)) { mkdirSync(dirname(join(CEL, n)), { recursive: true }); writeFileSync(join(CEL, n), t); }
     console.log(Object.entries(pliki).map(([n, t]) => `${n} ${(Buffer.byteLength(t) / 1024).toFixed(0)} KB`).join(' · '));
   }
 }

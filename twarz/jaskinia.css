@@ -1193,3 +1193,57 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
   :root[data-density="zwarta"] .jk .sec-h h2 { font-size: clamp(18px, 3.2cqw, 26px); }
   :root[data-density="zwarta"] .jk .fam-h h3 { font-size: clamp(16px, 2.6cqw, 21px); }
 }
+
+/* ---------- Przestrzeń (10 Dec 2026, Fable's line; twarz/przestrzen/dom.mjs) ----------
+   No handles and no outlines: what can move shows the cursor. Full colour only where something happens (selected,
+   carried, under the cursor, nudged); the rest is calm. Only theme tokens. */
+.jk .prz { position: absolute; inset: 0; overflow: hidden; background: var(--ground); outline: none; --prz-kroj: 'Anybody V', 'Anybody', system-ui, sans-serif; contain: strict; }
+.jk .prz-scena { position: absolute; inset: 0; overflow: hidden; }
+.jk .prz-karty, .jk .prz-dzielnice { position: absolute; inset: 0; pointer-events: none; }
+.jk .prz-k { position: absolute; left: 0; top: 0; pointer-events: auto; contain: layout style; will-change: transform; }
+.jk .prz-kb { position: absolute; inset: 1px; border-radius: 5px; overflow: hidden; padding: 6px 8px 6px 11px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0; transition: background-color .18s, color .18s; transform-origin: 50% 50%; }
+.jk .prz-pas { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; transition: background-color .18s; }
+.jk .prz-k.kropka .prz-kb { padding: 0; border-radius: 50%; }
+.jk .prz-imie { font-family: var(--prz-kroj); font-weight: 600; line-height: 1.18; white-space: pre; overflow: hidden; transition: opacity .16s; letter-spacing: -.005em; }
+.jk .prz-imiebox { position: relative; flex: none; overflow: hidden; }
+.jk .prz-imiebox .prz-imie { position: absolute; left: 0; top: 0; }
+.jk .prz-imie.pion { writing-mode: vertical-rl; transform: rotate(180deg); }
+.jk .prz-c { overflow: hidden; font-size: 11.5px; line-height: 15px; color: var(--cichy); flex: none; }
+.jk .prz-op { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.jk .prz-zy, .jk .prz-gal, .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; }
+.jk .prz-syg { position: absolute; right: 5px; top: 4px; display: flex; gap: 3px; font-size: 10px; line-height: 14px; }
+.jk .prz-s { min-width: 14px; height: 14px; border-radius: 7px; text-align: center; font-weight: 700; }
+.jk .prz-s.czeka { background: var(--att); color: var(--ground); }
+.jk .prz-s.nowe { color: var(--hand); font-size: 16px; }
+.jk .prz-s.gra { opacity: .7; }
+.jk .prz-s.martwy { color: var(--att); opacity: 1; }
+.jk .prz-zagraj { position: absolute; right: 6px; bottom: 6px; font-size: 11.5px; padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit; text-decoration: none; display: inline-flex; gap: 4px; align-items: center; transition: opacity .15s; }
+.jk .prz-zagraj:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
+.jk .prz-zagraj.martwy { text-decoration: line-through; color: var(--att); }
+.jk .prz-k.gasnie { opacity: .16; }
+.jk .prz-k.niesiona { z-index: 3; }
+.jk .prz-k.niesiona .prz-kb { box-shadow: 0 10px 28px rgba(0,0,0,.3); }
+.jk .prz-dz { position: absolute; left: 0; top: 0; padding: 0 4px; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; display: flex; align-items: center; pointer-events: auto; cursor: default; }
+.jk .prz-dz.drobne { cursor: zoom-in; color: var(--ink-3); }
+.jk .prz-rama { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--ink-3); font-weight: 600; cursor: grab; white-space: nowrap; pointer-events: auto; padding: 2px 4px; }
+.jk .prz-rama:hover { color: var(--ink); }
+.jk .prz-cien { position: absolute; left: 0; top: 0; border-radius: 5px; background: color-mix(in srgb, var(--hand) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hand) 40%, transparent); pointer-events: none; }
+.jk .prz-ramka { position: absolute; left: 0; top: 0; background: color-mix(in srgb, var(--hand) 10%, transparent); pointer-events: none; }
+.jk .prz-linia { position: absolute; left: 0; top: 0; background: var(--hand); opacity: .7; pointer-events: none; }
+.jk .prz-pyl { position: absolute; inset: 0; pointer-events: none; }
+.jk .prz-budowa { position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: var(--ink-3); opacity: .7; pointer-events: none; letter-spacing: .04em; }
+.jk .prz-czeka { color: var(--ink-3); }
+.jk .prz-pasek { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.jk .prz-g { font-size: 11.5px; padding: 1px 6px; white-space: nowrap; }
+.jk .prz-g[aria-pressed="true"] { color: var(--ink); }
+.jk .prz-tryb { min-width: 46px; font-weight: 600; }
+.jk .prz-suwak-box { position: relative; display: inline-flex; align-items: center; width: 92px; flex: none; }
+.jk .prz-suwak { width: 100%; margin: 0; height: 16px; accent-color: var(--hand); }
+.jk .prz-prog { position: absolute; top: 1px; bottom: 1px; width: 2px; background: var(--ink-3); pointer-events: none; border-radius: 1px; }
+.jk .prz-miara { font-size: 11.5px; max-width: 120px; }
+.jk .prz-szukaj { width: 84px; font-size: 11.5px; padding: 1px 5px; background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }
+.jk .prz-zapis { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 260px; }
+.jk.phone .prz-zapis, .jk.phone .prz-start { display: none; }
