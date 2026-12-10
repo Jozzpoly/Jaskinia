@@ -1201,26 +1201,58 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-scena { position: absolute; inset: 0; overflow: hidden; }
 .jk .prz-karty, .jk .prz-dzielnice { position: absolute; inset: 0; pointer-events: none; }
 .jk .prz-k { position: absolute; left: 0; top: 0; pointer-events: auto; contain: layout style; will-change: transform; }
-.jk .prz-kb { position: absolute; inset: 1px; border-radius: 5px; overflow: hidden; padding: 6px 8px 6px 11px; box-sizing: border-box;
-  display: flex; flex-direction: column; gap: 0; transition: background-color .18s, color .18s; transform-origin: 50% 50%; }
-.jk .prz-pas { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; transition: background-color .18s; }
-.jk .prz-k.kropka .prz-kb { padding: 0; border-radius: 50%; }
-.jk .prz-imie { font-family: var(--prz-kroj); font-weight: 600; line-height: 1.18; white-space: pre; overflow: hidden; transition: opacity .16s; letter-spacing: -.005em; }
+.jk .prz-kb { position: absolute; inset: 1px; border-radius: 4px; overflow: hidden; padding: 6px 8px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0; transition: color .16s; transform-origin: 50% 50%; font-family: var(--font-text); }
+/* zakończone i puste jak na starej mapie: kreskowanie na płycie (krzyżowe i pojedyncze) */
+.jk .prz-kb.ash { background-image: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px), repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--ink-3) 34%, transparent) 6px 7px); }
+.jk .prz-kb.pusty { background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--ink-3) 22%, transparent) 5px 7px); }
+.jk .prz-pas { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.jk .prz-k.kropka .prz-kb { padding: 0; border-radius: 2px; }
+.jk .prz-k.kropka .prz-kb > :not(.prz-pas) { display: none; }
+.jk .prz-glowa { display: flex; align-items: flex-start; flex: none; min-width: 0; }
+.jk .prz-znak { flex: none; height: 0; overflow: visible; position: relative; }
+.jk .prz-znak > canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.jk .prz-kol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; box-sizing: border-box; }
+.jk .prz-imie { font-family: var(--prz-kroj); font-weight: 760; line-height: 1.18; white-space: pre; overflow: hidden; transition: opacity .16s; letter-spacing: .004em; }
 .jk .prz-imiebox { position: relative; flex: none; overflow: hidden; }
 .jk .prz-imiebox .prz-imie { position: absolute; left: 0; top: 0; }
-.jk .prz-imie.pion { writing-mode: vertical-rl; transform: rotate(180deg); }
-.jk .prz-c { overflow: hidden; font-size: 11.5px; line-height: 15px; color: var(--cichy); flex: none; }
+.jk .prz-imie.pion { writing-mode: vertical-rl; transform: rotate(180deg); top: auto; bottom: 0; }
+.jk .prz-c { overflow: hidden; font-size: 11.5px; line-height: 15px; color: var(--cichy); flex: none; box-sizing: border-box; }
+.jk .prz-zy { display: flex; align-items: center; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.jk .prz-zyt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.jk .prz-kropka { flex: none; height: 7px; width: 7px; border-radius: 50%; display: inline-block; }
+.jk .prz-op, .jk .prz-cy, .jk .prz-cz, .jk .prz-kk, .jk .prz-rod, .jk .prz-wk { padding-top: 4px; }
 .jk .prz-op { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.jk .prz-zy, .jk .prz-gal, .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; }
-.jk .prz-syg { position: absolute; right: 5px; top: 4px; display: flex; gap: 3px; font-size: 10px; line-height: 14px; }
-.jk .prz-s { min-width: 14px; height: 14px; border-radius: 7px; text-align: center; font-weight: 700; }
-.jk .prz-s.czeka { background: var(--att); color: var(--ground); }
-.jk .prz-s.nowe { color: var(--hand); font-size: 16px; }
-.jk .prz-s.gra { opacity: .7; }
-.jk .prz-s.martwy { color: var(--att); opacity: 1; }
-.jk .prz-zagraj { position: absolute; right: 6px; bottom: 6px; font-size: 11.5px; padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent);
-  color: inherit; text-decoration: none; display: inline-flex; gap: 4px; align-items: center; transition: opacity .15s; }
-.jk .prz-zagraj:hover { background: color-mix(in srgb, currentColor 26%, transparent); }
+.jk .prz-cy { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.jk .prz-cz .prz-czz { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; position: relative; }
+.jk .prz-cz .prz-czz::before { content: ''; position: absolute; left: 1px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fnd-mid); }
+.jk .prz-cz .prz-czz.hi::before { background: var(--fnd-hi); }
+.jk .prz-kk, .jk .prz-os, .jk .prz-au { white-space: nowrap; text-overflow: ellipsis; }
+.jk .prz-os { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11px; }
+.jk .prz-pr .prz-prz { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.jk .prz-op, .jk .prz-os, .jk .prz-au, .jk .prz-pr { padding-top: 4px; }
+.jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
+.jk .prz-wk { display: flex; }
+.jk .prz-wks { width: 100%; height: 100%; display: block; }
+.jk .prz-wks .os { fill: currentColor; opacity: .25; }
+.jk .prz-wks rect.d5 { fill: color-mix(in srgb, var(--h5) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-wks rect.d4 { fill: color-mix(in srgb, var(--h4) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-wks rect.d3 { fill: color-mix(in srgb, var(--h3) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-wks rect.d2 { fill: color-mix(in srgb, var(--h2) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-wks rect.d1 { fill: color-mix(in srgb, var(--h1) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-wks rect.d0 { fill: color-mix(in srgb, var(--prz-zimny) calc(var(--wk) * 100%), currentColor); }
+.jk .prz-stopka { margin-top: auto; display: flex; align-items: flex-end; gap: 6px; flex: none; min-width: 0; overflow: hidden; font-size: 10.5px; line-height: 15px; color: var(--cichy); font-variant-numeric: tabular-nums; }
+.jk .prz-lb { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jk .prz-nr { flex: none; font-weight: 600; white-space: nowrap; }
+.jk .prz-syg { position: absolute; z-index: 2; display: flex; align-items: center; gap: 4px; pointer-events: auto; }
+.jk .prz-blask { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.16) 0, rgba(255,255,255,.05) 7%, rgba(255,255,255,0) 55%, rgba(0,0,0,.12) 100%); }
+.jk .prz-u { min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--fnd-fill-mid); color: var(--fnd-ink-mid); font-size: 10.5px; font-weight: 800; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ground-2) 70%, transparent), inset 0 0 0 2px var(--fnd-ring-mid); cursor: help; font-family: var(--font-text); }
+.jk .prz-u.hi { background: var(--fnd-fill-hi); color: var(--fnd-ink-hi); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ground-2) 70%, transparent), inset 0 0 0 2px var(--fnd-ring-hi); }
+.jk .prz-nowe { width: 6px; height: 6px; border-radius: 50%; background: var(--hand); cursor: help; }
+.jk .prz-zagraj { flex: none; display: inline-flex; align-items: center; gap: 0; padding: 1px 4px 1px 2px; border-radius: 4px; color: inherit; text-decoration: none; font-size: 11px; font-weight: 700; line-height: 15px; cursor: pointer; }
+.jk .prz-zagraj svg { width: 14px; height: 14px; flex: none; }
+.jk .prz-zagraj .prz-zl { overflow: hidden; white-space: nowrap; display: inline-block; padding-left: 4px; box-sizing: border-box; }
+.jk .prz-zagraj:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 .jk .prz-zagraj.martwy { text-decoration: line-through; color: var(--att); }
 .jk .prz-k.gasnie { opacity: .16; }
 .jk .prz-k.niesiona { z-index: 3; }

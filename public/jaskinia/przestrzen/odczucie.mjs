@@ -116,6 +116,9 @@ export const PRESETY_ODCZUCIA = Object.freeze({
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Jednostki (uzgodnione z twarz/przestrzen/dom.mjs, oko 1b, 10 XII 2026): `cien` to ROZMYCIE cienia uniesienia w px
+// (pokrętło odczucie.uniesienie.cien × mięsistość × wejście gestu). Rysowanie robi z niego przesunięcie w dół cien × 0,5
+// (najwyżej 16 px) i rozmycie cien × 1,25 (najwyżej 40 px); `skala` to mnożnik, `dx`/`dy` piksele, kąty w stopniach.
 const TOZSAMOSC = Object.freeze({
   skala: 1, cien: 0, przechylX: 0, przechylY: 0, obrot: 0, dx: 0, dy: 0,
   ugiecie: Object.freeze({ nx: 0, ny: 0, ile: 0 }), blysk: null, opoznienie: 0,

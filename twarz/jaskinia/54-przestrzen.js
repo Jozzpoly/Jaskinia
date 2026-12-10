@@ -94,12 +94,24 @@ function renderPrzestrzen(box, c) {
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); },
       menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
-      paleta: () => ({ plyta: przKolor('--plate'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'), tekst: przKolor('--ink'), tlo: przKolor('--ground') }),
+      paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
+        tekst: przKolor('--ink'), tekst2: przKolor('--ink-2'), tlo: przKolor('--ground'), reka: przKolor('--hand'), zimny: przKolor('--h0') || przKolor('--cold'),
+        rampa: ['--h0', '--h1', '--h2', '--h3', '--h4', '--h5'].map(przKolor), tusze: ['--ink', '--hk1', '--hk2', '--hk3', '--hk4', '--hk5'].map(przKolor) }),
+      // oko 1b: prawda o projekcie z tych samych źródeł co stara Mapa i Ściana (app.js: heatOf, ago, sigil; 30-wall.js: ustalenia)
+      wiekDni: r => (r.last_ts ? (B.SNAP - r.last_ts) / B.DAY : null),
+      kiedy: ts => (ts ? B.ago(ts) : t('bez commitów')),
+      ile: (n, a, b, c) => tn(n, a, b, c),
+      znak: (r, size) => B.sigil(r, size),
+      aktywnosc: (r, n) => { const end = Math.floor(B.SNAP / B.DAY), v = []; for (let i = n - 1; i >= 0; i--) v.push((r.days || {})[new Date((end - i) * B.DAY * 1000).toISOString().slice(0, 10)] || 0); return v; },
+      ustalenia: r => { const fs = (r.findings || []).filter(f => f.sev === 'high' || f.sev === 'mid'), czeka = fs.filter(f => !B.decision[f.id]);
+        return { czeka: czeka.length, wysokie: czeka.some(f => f.sev === 'high'), zdecydowane: fs.length - czeka.length, zdania: czeka.slice().sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1)).map(f => ({ tekst: String(f.title || '').replace(/`/g, ''), wysokie: f.sev === 'high' })) }; },
+      graWOknie: () => gamesInWindow(),
+      zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); },
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     const od = mod.odczucie && mod.odczucie.utworzOdczucie ? mod.odczucie.utworzOdczucie({ pokretlo: powloka.pokretlo }) : null;
     inst = mod.dom.utworzPrzestrzen({ box, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
-      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
+      barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
     PRZ.set(id, { inst, pasek });
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
     updateHead(id);
@@ -111,6 +123,11 @@ Object.assign(TYPES, {
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it
     render: renderPrzestrzen, ctx: c => [PRZ_PASKI.get(c.id) || (PRZ_PASKI.set(c.id, h('span', { class: 'prz-pasek' })), PRZ_PASKI.get(c.id))] },
 });
+/* the look changed (theme, light/dark, life ramp: 45-settings.js applyLook sets data-* on <html>): colours follow without
+   a reload (oko 1b; nobody called inst.paleta() before) */
+new MutationObserver(() => requestAnimationFrame(() => { for (const p of PRZ.values()) p.inst?.paleta(); }))
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-jk', 'data-theme', 'data-life'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { for (const p of PRZ.values()) p.inst?.paleta(); });
 /* live data (53-dane-zywe.js): the Przestrzeń takes them in place, without a rebuild and without shuffling; a window under
    the hand waits for the end of the gesture (dom.mjs) */
 {

@@ -835,3 +835,63 @@ test('R4-4. wiazanie: „osobno” (domyślne) zmienia tylko regułę jak w rund
   assert.deepEqual(wn.zmiany, []);
   assert.equal(JSON.stringify(wn.regula.drzewa), JSON.stringify(w.regula.drzewa));
 });
+
+// --- oko 1b: skład rzeczy jako dana, przydział miejsca, imię (budowniczy linii Fable, 10 XII 2026 wieczór) ------------
+const mierzProsto = (t, st) => t.length * (st === 100 ? 58 : st === 87.5 ? 51 : 44);
+test('skład rzeczy: każda część rośnie monotonicznie z rozmiarem; mały kafel nie ma opisu ani wykresu, duży ma wszystko', () => {
+  const R = { drabina: null };
+  let poprz = null, naruszen = 0;
+  for (let w = 20; w <= 480; w += 4) {
+    const c = new Map(M.skladRzeczy(R, w, w * 0.75).map((x) => [x.co, x.alfa]));
+    if (poprz) for (const [co, a] of c) if (a + 1e-9 < poprz.get(co)) naruszen++;
+    poprz = c;
+  }
+  assert.equal(naruszen, 0, `[${naruszen}] spadków alfy przy rosnącym rozmiarze`);
+  const maly = new Map(M.skladRzeczy(R, 70, 44).map((x) => [x.co, x.alfa]));
+  assert.equal(maly.get('opis'), 0); assert.equal(maly.get('wykres'), 0);
+  const duzy = new Map(M.skladRzeczy(R, 420, 360).map((x) => [x.co, x.alfa]));
+  for (const co of ['imie', 'zycie', 'kolejnosc', 'ustalenia', 'granie', 'opis', 'wykres', 'liczby', 'cytat', 'czeka', 'krok']) assert.equal(duzy.get(co), 1, co);
+});
+test('skład jako dana: szczebel z regula.drabina wygrywa z domyślnym (opis od zera widać w małym kaflu)', () => {
+  const R = { drabina: { szczeble: [{ co: 'opis', miara: { szer: 1 }, od: 0, do: 0 }] } };
+  const a = new Map(M.skladRzeczy(R, 80, 50).map((x) => [x.co, x.alfa]));
+  assert.equal(a.get('opis'), 1);
+  assert.equal(a.get('wykres'), 0, 'reszta zostaje z przepisu domyślnego');
+});
+test('przydział miejsca: suma wysokości części nigdy nie przekracza miejsca pod imieniem (2000 losowań)', () => {
+  const l = los(7);
+  let zle = 0;
+  for (let i = 0; i < 2000; i++) {
+    const czesci = M.SKLAD_DOMYSLNY.miejsce.map((co) => ({ co, alfa: l() }));
+    const wys = Object.fromEntries(M.SKLAD_DOMYSLNY.miejsce.map((co) => [co, 5 + 40 * l()]));
+    const dost = 200 * l();
+    const p = M.przydzialMiejsca(czesci, wys, dost);
+    const suma = Object.values(p).reduce((a, x) => a + x.wys, 0);
+    if (suma > dost + 1e-6) zle++;
+    for (const c of czesci) if (p[c.co].alfa > c.alfa + 1e-9) zle++;
+  }
+  assert.equal(zle, 0, `[${zle}] przekroczeń`);
+});
+test('imię rzeczy: najwyżej 2 wiersze, nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 2,2× wyższym, gdy poziomo się nie mieści', () => {
+  const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
+  let zle = 0, pionow = 0, bez = 0;
+  for (const nazwa of ['JV Web', 'Box3D Character Controller', 'planet-matter-lab', 'Voxel Aeronautics Workshop', 'JURE']) {
+    for (let w = 30; w <= 400; w += 10) for (const h of [24, 40, 60, 120, 200, 300]) {
+      const u = M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto);
+      if (!u) { bez++; continue; }
+      if (u.linie.length > 2 || u.rozmiar < 11 - 1e-9) zle++;
+      if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 2.2 * w && !M.ulozImieRzeczy(nazwa, s, { w, h: w }, { szer: w - 16, wys: h * 0.6 }, mierzProsto))) zle++; }
+    }
+  }
+  assert.equal(zle, 0, `[${zle}] naruszeń (pionowo: ${pionow}, bez imienia: ${bez})`);
+});
+test('imię rzeczy: rozmiar rośnie ciągle z szerokością (bez schodków większych niż 1,5 px na 2 px szerokości)', () => {
+  const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
+  let poprz = null, skok = 0;
+  for (let w = 120; w <= 360; w += 2) {
+    const u = M.ulozImieRzeczy('planet-matter-lab', s, { w, h: 200 }, { szer: w - 16, wys: 120 }, mierzProsto);
+    if (poprz && u && u.linie.length === poprz.linie.length) skok = Math.max(skok, Math.abs(u.rozmiar - poprz.rozmiar));
+    poprz = u;
+  }
+  assert.ok(skok <= 1.5, `największy skok ${skok.toFixed(2)} px`);
+});

@@ -51,6 +51,8 @@
 //   m.czesciKarty(drabina | regula, sw, sh, {krzywa})  [{co, alfa, miejsce, rozmiar?}]: części karty płynnie (imię też),
 //        także części, których twarz nie zna
 //   m.ulozImiePlynnie(tytul, s, karta, pole, mierz, opcje)  ulozImie dawcy bez schodków 1,5 px
+//   Oko 1b: m.SKLAD_DOMYSLNY, m.skladRzeczy(przepis | regula, sw, sh) → [{co, alfa}], m.przydzialMiejsca(czesci, wys,
+//        dostepne) → {co: {alfa, wys}}, m.ulozImieRzeczy(tytul, s, karta, pole, mierz) imię w ≤ 2 wierszach, ≥ 11 px
 //   m.lezyTuBo(rzecz, miejsce, regula, opcje) jedno zdanie po polsku: skąd rzecz ma swoje miejsce
 //   m.stanDlaReki(staly, grupy, opcje)        wejście dla new reka.Reka({rzeczy, grupy, gniazda, kamera, ustawienia})
 //   m.zAktuReki(akt, opcje)                   akt silnika → lista zmian miejsce/1 (środek i ZAWSZE szer, wys: rzecz położona
@@ -97,6 +99,34 @@ export const LICZBY_DOMYSLNE = zamroz({
   drobneMinPole: 48 * 32, drobneUdzial: 0.25, progPrzebudowy: 0.25,
   posturaDoPionu: 0.9, posturaDoPoziomu: 1.1,
   strefaBrzeg: 0.25, progLinii: 4, progReki: 0.5,
+});
+// Skład rzeczy Przestrzeni (oko 1b): od jakiej miary rzeczy na ekranie (px) wchodzi każda część. Szczebel jak w drabinie
+// dawcy (public/start/drabina.mjs): miara = min(szer × miara.szer, wys × miara.wys), część przenika od `od` do `do`;
+// imię ma rozmiar (od 11 px: mniejszego imienia nie ma) i próg wersji uciętej. Kolejność `miejsce` = kto pierwszy
+// dostaje wysokość pod imieniem ('stopka' = wiersz z liczbami, numerem i „Zagraj”). Dana: regula.drabina nadpisuje
+// szczeble tego samego `co` (warstwa 5 da to ręce właściciela); żadna część nie jest wpisana na sztywno w rysowanie.
+const sz = (co, szer, wys, od, doo) => zamroz({ co, miara: zamroz({ ...(szer != null ? { szer } : {}), ...(wys != null ? { wys } : {}) }), od, do: doo });
+export const SKLAD_DOMYSLNY = zamroz({
+  v: 1,
+  szczeble: zamroz([
+    zamroz({ co: 'imie', miara: zamroz({ szer: 1 / 7.5, wys: 1 / 2.4 }), rozmiar: zamroz({ od: 11, do: 30 }), ucinaj: zamroz({ szer_od: 56, wys_od: 26, rozmiar: 11 }) }),
+    sz('ustalenia', 1, 1.6, 30, 40), // licznik ustaleń do decyzji (znak w rogu)
+    sz('granie', 1, 1.6, 44, 56), // ▶, który jest guzikiem; „Zagraj” rozwija się przy większym rozmiarze
+    sz('zycie', 1, 1.5, 76, 96), // kiedy i ile: „3 dni temu · 1064 commity”
+    sz('kolejnosc', 1, 2, 96, 120), // „nr 6”
+    sz('znak', 1 / 4, 1 / 2, 36, 46), // znak projektu (słoje), twarz karty: dopiero gdy imię ma już miejsce obok
+    sz('liczby', 1, 1.3, 170, 210), // gałęzie · PR
+    sz('wykres', 1, 1, 160, 200), // aktywność 28 dni
+    sz('opis', 1, 0.95, 170, 210),
+    sz('cytat', 0.85, 0.9, 210, 250), // cytat stanu projektu (jego notatka w repo)
+    sz('czeka', 0.85, 0.9, 230, 270), // zdania ustaleń, które czekają na jego decyzję
+    sz('krok', 0.8, 0.85, 260, 300), // następny krok z notatki stanu
+    sz('ostatni', 0.85, 0.9, 190, 230), // temat ostatniego commita na gałęzi domyślnej
+    sz('autorzy', 1, 1, 240, 280), // kto pisze: ludzie i agenci z historii repo
+    sz('pr', 0.85, 0.8, 280, 320), // otwarte PR po tytułach
+    sz('rodzina', 1, 2.4, 180, 220), // podpis rodziny (w stanie ciekłym mówi to nagłówek dzielnicy)
+  ]),
+  miejsce: zamroz(['stopka', 'zycie', 'wykres', 'opis', 'czeka', 'ostatni', 'cytat', 'krok', 'pr', 'autorzy', 'rodzina']),
 });
 const ZNAK_LICZB = Symbol('liczby');
 export function liczbyZ(regula = null, jawne = null) {
@@ -878,6 +908,78 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     return najl ? { linie: najl.linie, rozmiar: a, szerokosc: najl.szerokosc, pionowo: u.pionowo } : u;
   }
 
+  // --- skład rzeczy (warstwa 1b, oko; 10 XII 2026 wieczór) -------------------------------------------------------------
+  // Przepis składu to dana (regula.drabina albo SKLAD_DOMYSLNY): każdy szczebel mówi, od jakiej miary rzeczy na ekranie
+  // jego część wchodzi. Szczebel z regula.drabina wygrywa z domyślnym tego samego `co` i rodzaju; części, których
+  // przepis nie zna, biorą domyślny. Kolejność w SKLAD_DOMYSLNY.miejsce to kolejność przydziału wysokości: część,
+  // dla której nie zostało miejsca, gaśnie ciągle (alfa = ile jej się mieści), więc nic nie wychodzi poza rzecz.
+  const szczebelSkladu = (przepis, co) => {
+    const dom = SKLAD_DOMYSLNY.szczeble.find((s) => s.co === co) || null;
+    const z = przepis && Array.isArray(przepis.szczeble) ? przepis.szczeble.find((s) => s && s.co === co) : null;
+    return z && (!dom || ('rozmiar' in z) === ('rozmiar' in dom)) ? z : dom;
+  };
+  const przepisSkladu = (x) => drabinaZ(x) || SKLAD_DOMYSLNY;
+  // Części rzeczy przy rozmiarze sw × sh (px na ekranie), bez przydziału miejsca: [{co, alfa}] w kolejności przepisu.
+  function skladRzeczy(przepis, sw, sh, { krzywa = 'gladka' } = {}) {
+    const f = KRZYWE[krzywa] || KRZYWE.gladka;
+    const P = przepisSkladu(przepis);
+    return SKLAD_DOMYSLNY.szczeble.map((d) => {
+      const s = szczebelSkladu(P, d.co);
+      if ('rozmiar' in s) {
+        const u = s.ucinaj || { szer_od: 64, wys_od: 22 };
+        return { co: d.co, alfa: f(tnij((sw - 0.5 * u.szer_od) / (0.5 * u.szer_od || 1), 0, 1) * tnij((sh - 0.5 * u.wys_od) / (0.5 * u.wys_od || 1), 0, 1)) };
+      }
+      return { co: d.co, alfa: f(drabina ? drabina.alfa(s, sw, sh) : 0) };
+    });
+  }
+  // Przydział wysokości: wys = {co: px}, dostepne = px na części pod imieniem. Każda część dostaje min(alfa, miejsce/wys),
+  // w kolejności `kolejnosc`; wynik {co: {alfa, wys}} (wys = px, jakie zajmuje). Suma wys nigdy nie przekracza dostępnego.
+  function przydzialMiejsca(czesci, wys, dostepne, kolejnosc = SKLAD_DOMYSLNY.miejsce) {
+    const a = new Map(czesci.map((c) => [c.co, c.alfa]));
+    let zostalo = Math.max(0, dostepne);
+    const out = {};
+    for (const co of kolejnosc) {
+      const w = wys[co] || 0, al = a.get(co) || 0;
+      if (!w) { out[co] = { alfa: al, wys: 0 }; continue; }
+      const k = Math.min(al, tnij(zostalo / w, 0, 1));
+      out[co] = { alfa: k, wys: w * k };
+      zostalo -= w * k;
+    }
+    for (const [co, al] of a) if (!(co in out)) out[co] = { alfa: al, wys: 0 };
+    return out;
+  }
+  // Imię rzeczy (oko 1b): poziomo w najwyżej `maxLinie` wierszach i najwyżej dwóch szerokościach kroju; pionowo tylko
+  // w kaflu węższym niż `pionSzer` px i co najmniej `pionProporcja` razy wyższym niż szerokim; nigdy mniejsze niż
+  // rozmiar.od szczebla (11 px). Rozmiar idzie ciągle (bisekcja jak ulozImiePlynnie). null = imienia nie ma.
+  function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3 } = {}) {
+    if (!drabina || !s || !s.rozmiar) return null;
+    const LIN = drabina.LINIA_IMIENIA || 1.18;
+    // pionowo zawsze w wąskim wysokim kaflu; w kaflu ≥ 2,2 razy wyższym niż szerokim także wtedy, gdy poziomo imię nie
+    // mieści się wcale (lepiej imię wzdłuż boku niż kafel bez imienia)
+    const sprobuj = (pion) => {
+      const [kw, kh, ps, pw] = pion ? [karta.h, karta.w, pole.wysPion ?? pole.wys, pole.szerPion ?? pole.szer] : [karta.w, karta.h, pole.szer, pole.wys];
+      const przy = (r) => {
+        const v = drabina.ulozImie(tytul, { ...s, rozmiar: { od: r, do: r } }, { w: kw, h: kh }, { szer: ps, wys: Math.min(pw, maxLinie * r * LIN + 1e-6) }, mierz, { szerokosci, pion: false });
+        return v && v.linie.length <= maxLinie ? v : null;
+      };
+      const proby = drabina.probyRozmiaru(s, kw, kh);
+      const i = proby.findIndex((r) => przy(r));
+      return i < 0 ? null : { przy, proby, i };
+    };
+    let pion = karta.w < pionSzer && karta.h >= pionProporcja * karta.w;
+    let w0 = sprobuj(pion);
+    if (!w0 && !pion && karta.h >= 2.2 * karta.w) { pion = true; w0 = sprobuj(true); }
+    if (!w0) return null;
+    const { przy, proby, i } = w0;
+    let a = proby[i], u = przy(a);
+    if (i > 0) {
+      let b = proby[i - 1];
+      const tenSam = (v) => v && v.linie.length === u.linie.length && v.szerokosc === u.szerokosc;
+      for (let k = 0; k < 12; k++) { const m = (a + b) / 2, v = przy(m); if (tenSam(v)) { a = m; u = v; } else b = m; }
+    }
+    return { linie: u.linie, rozmiar: a, szerokosc: u.szerokosc, pionowo: pion };
+  }
+
   // --- „Leży tu, bo” -------------------------------------------------------------------------------------------------
   const MIES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const kiedyTekst = (iso) => {
@@ -967,6 +1069,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
     czesciKarty, ulozImiePlynnie, lezyTuBo, stanDlaReki, zAktuReki,
+    SKLAD_DOMYSLNY, szczebelSkladu, przepisSkladu, skladRzeczy, przydzialMiejsca, ulozImieRzeczy,
     barwy: kolor && typeof kolor.barwyZycia === 'function' ? kolor.barwyZycia : null,
   };
 }
