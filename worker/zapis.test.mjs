@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { Srodowisko, WYDALAJ_NA_RAZ, HISTORIA_NA_STRONE } from './srodowisko.mjs';
+import { Srodowisko, WYDALAJ_NA_RAZ } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 
@@ -38,35 +38,42 @@ async function zWersjami(W, ob, ile, kto = 'jozz', nazwa = 'rzecz') {
   return X;
 }
 
-test('Z1. odczyt rzeczy pod adresem czyta tyle samo wierszy przy 20 i 200 wersjach (przy 2 mniej, bo mniej jest); starsze strony da się doczytać', async () => {
+// Z1 przepisany 10 XII 2026 na API historii z main (Tor 3 Argona, 27 XI): trasa rzeczy oddaje domyślnie 50 najnowszych
+// wersji (czyta 51 wierszy, żeby wiedzieć o starszych) ze znacznikiem historia_wiecej, ?historia= do 1000, a całą
+// historię strona tekstem. Do 20 XI na gałęzi próby było tu stronicowanie 20 wierszy z historia_przed; main rozwiązał
+// ten sam wiersz 12 egzaminu zapisu inną drogą i ta droga zostaje jedyna.
+const HISTORIA_DRZWI = 50; // domyślny limit trasy /api/srodowisko/rzecz (worker/srodowisko-http.mjs, AR2)
+test('Z1. odczyt rzeczy pod adresem czyta tyle samo wierszy przy 60 i 200 wersjach (przy 2 mniej, bo mniej jest); starsze wersje da się doczytać', async () => {
   const W = await swiat();
   const X = await zWersjami(W, null, 2);
   const zmierz = async () => { await W.pytaj('rzecz?id=' + X); const q = W.miara.zapytan, w = W.miara.wierszy; const d = await W.pytaj('rzecz?id=' + X); return { d, koszt: [W.miara.zapytan - q, W.miara.wierszy - w] }; };
   const przy = {};
-  for (const ile of [2, 20, 200]) {
+  for (const ile of [2, 60, 200]) {
     while (W.s.rzecz(X).numer < ile) ok(await W.zmien('jozz', X, { nazwa: 'v' + W.s.rzecz(X).numer }));
     przy[ile] = await zmierz();
   }
-  // przy 2 wersjach strona ma 2 wiersze historii, przy 20 i 200 po HISTORIA_NA_STRONE; zapytań zawsze tyle samo
+  // przy 2 wersjach trasa czyta 2 wiersze historii, przy 60 i 200 po HISTORIA_DRZWI + 1; zapytań zawsze tyle samo
   assert.equal(przy[2].koszt[0], przy[200].koszt[0], 'tyle samo zapytań: ' + JSON.stringify([przy[2].koszt, przy[200].koszt]));
-  assert.equal(przy[20].koszt[1] - przy[2].koszt[1], HISTORIA_NA_STRONE - 2, 'różnica 2 -> 20 to tylko wiersze historii, których przy 2 nie ma');
-  assert.deepEqual(przy[200].koszt, przy[20].koszt, 'ten sam koszt przy 20 i 200 wersjach: ' + JSON.stringify([przy[20].koszt, przy[200].koszt]));
+  assert.equal(przy[60].koszt[1] - przy[2].koszt[1], HISTORIA_DRZWI + 1 - 2, 'różnica 2 -> 60 to tylko wiersze historii, których przy 2 nie ma');
+  assert.deepEqual(przy[200].koszt, przy[60].koszt, 'ten sam koszt przy 60 i 200 wersjach: ' + JSON.stringify([przy[60].koszt, przy[200].koszt]));
   const d = przy[200].d;
-  assert.equal(d.historia.length, HISTORIA_NA_STRONE);
-  assert.equal(d.historia_razem, 200);
+  assert.equal(d.historia.length, HISTORIA_DRZWI);
+  assert.equal(d.historia_wiecej, true, 'trasa mówi, że starszych jest więcej');
+  assert.equal(d.historia[0].numer, 200 - HISTORIA_DRZWI + 1, 'numery prawdziwe, liczone od pierwszej wersji');
   assert.equal(d.historia[d.historia.length - 1].akt, W.s.rzecz(X).wersja, 'ostatni wiersz to wersja bieżąca');
   assert.equal(d.historia[d.historia.length - 1].numer, 200);
-  // kontrola drogi uczciwej: strony doczytane jedna po drugiej dają całą historię, co do znaku tę samą co pełna
-  const strony = [...d.historia];
-  for (let dalej = d.historia_dalej; dalej;) {
-    const s2 = await W.pytaj(`rzecz?id=${X}&historia_przed=${dalej}&historia_ile=50`);
-    strony.unshift(...s2.historia);
-    dalej = s2.historia_dalej;
-  }
-  assert.deepEqual(strony, W.s.historia(X), 'strony razem to pełna historia');
-  // okulary czytającego zostają: uczestnik nie dostaje odcisków treści, właściciel dostaje
+  // kontrola drogi uczciwej: starsze wersje da się doczytać, a całość co do znaku jest tą samą historią co pełna
+  const calosc = await W.pytaj(`rzecz?id=${X}&historia=1000`);
+  assert.equal(calosc.historia_wiecej, undefined);
+  assert.deepEqual(calosc.historia, W.s.historia(X), '?historia=1000 przy 200 wersjach to pełna historia');
+  assert.deepEqual(calosc.historia.slice(-HISTORIA_DRZWI), d.historia, 'domyślna odpowiedź to ogon pełnej');
+  const tekst = await (await obsluzSrodowisko(W.s, new Request('https://proba.example/rzecz/' + X, { headers: { 'x-kto': 'jozz' } }))).text();
+  assert.match(tekst, /HISTORIA \(200;/, 'strona tekstem pokazuje całą historię');
+  // okulary czytającego zostają: uczestnik nie dostaje odcisków treści, właściciel dostaje; znacznik historia_wiecej
+  // dochodzi do uczestnika tak samo (okulary zwracają nową listę, a znacznik ma iść za nią)
   const ag = await W.pytaj('rzecz?id=' + X, 'agent-a');
-  assert.ok(ag.historia.length === HISTORIA_NA_STRONE && ag.historia.every((h) => !('zapis' in h)), 'uczestnik bez odcisków');
+  assert.ok(ag.historia.length === HISTORIA_DRZWI && ag.historia.every((h) => !('zapis' in h)), 'uczestnik bez odcisków');
+  assert.equal(ag.historia_wiecej, true, 'uczestnik też wie, że starszych jest więcej');
   assert.ok(d.historia.every((h) => typeof h.zapis === 'string'), 'kontrola: właściciel z odciskami');
 });
 
