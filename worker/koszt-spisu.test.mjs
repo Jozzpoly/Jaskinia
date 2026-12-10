@@ -130,3 +130,22 @@ test('KS3. trasa spisu: razem wycinka zgadza się z tym, co oddała, dla gościa
     assert.equal(kawalek.wszystko, calosc.razem <= 2);
   }
 });
+
+test('KS-pola. pola= oddaje z każdej rzeczy tylko wybrane pola (górne, autor, cechy pojedynczo); nieznane pole odpada; bez pola= rzecz cała', async () => {
+  const { polaZAdresu, rzutPol } = await import('./srodowisko-http.mjs');
+  const r = new Rdzen(sqlZNode(new DatabaseSync(':memory:')), { wlasciciel: 'jozz' });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz' }));
+  const p = await s.ruch('jozz', { op: 'ks-pola-0001', co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Pole próby', opis: 'długi opis, którego powierzchnia nie potrzebuje' } });
+  assert.equal(p.ok, true, JSON.stringify(p));
+  const czytaj = async (q) => (await obsluzSrodowisko(s, new Request('https://dom.test/api/srodowisko/spis?' + q, { headers: { 'x-kto': 'jozz' } }))).json();
+  const z = await czytaj('rodzaj=projekt/1&pola=id,tytul,autor,cechy.nazwa,cechy.brak,nieznane');
+  assert.deepEqual(z.rzeczy, [{ id: p.rzecz, tytul: 'Pole próby', autor: 'jozz', cechy: { nazwa: 'Pole próby' } }]);
+  const calosc = await czytaj('rodzaj=projekt/1');
+  assert.equal(calosc.rzeczy[0].cechy.opis, 'długi opis, którego powierzchnia nie potrzebuje');
+  assert.equal(polaZAdresu(new URLSearchParams('pola=')), null);
+  assert.deepEqual(rzutPol({ id: 'a', rodzaj: 'x/1' }, ['rodzaj', 'cechy.nazwa']), { rodzaj: 'x/1' });
+  // odpowiedź bez wcięć: ten sam JSON, mniej bajtów
+  const surowa = await (await obsluzSrodowisko(s, new Request('https://dom.test/api/srodowisko/spis?rodzaj=projekt/1', { headers: { 'x-kto': 'jozz' } }))).text();
+  assert.ok(!surowa.includes('\n'), 'bez wcięć i nowych linii');
+});

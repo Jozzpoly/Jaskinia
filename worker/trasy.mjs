@@ -3,7 +3,7 @@
 // nazwane eksporty jako punkty wejścia i nie startuje przy stałej typu string (sprawdzone wrangler dev, 10 XI 2026).
 
 export function json(body, status = 200, dodatkowe = null) {
-  return new Response(JSON.stringify(body, null, 2), {
+  return new Response(JSON.stringify(body), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
