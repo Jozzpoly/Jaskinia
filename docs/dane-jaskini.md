@@ -39,6 +39,18 @@ Bezpiecznik: gdy to Miejsce przeczyta w dobie ponad 400 tys. wierszy, rytm zwaln
 
 Poz. 201 rejestru potrzeb mówi, że Jaskinia może stać tygodniami nieużywana i nie wolno wtedy zwijać płatnych usług. To spełnione: darmowy plan nic nie kosztuje, a w ciszy dom pisze tylko chwilę potwierdzenia, bez nowych wersji rzeczy.
 
+## Pod jego adresem (pomiar)
+
+Wdrożone 10 XII o 04:03:42 UTC (scalenie #192). Pierwsze żądanie dokumentu po wdrożeniu kosztowało 175 wierszy czytanych i 3 zapisane: punkt wersji maszyny czasu i złożenie na zimno. Następne na ciepło kosztują 0.
+
+`tools/pola-jaskini.mjs` pod adresem tuż po wdrożeniu:
+- 4 pola repo w całości z domu: wiek, ciepło, feniks, życie;
+- 12 pól częściowo z domu: 11 pól commitów w 28 z 29 repozytoriów (29. jest puste) oraz liczby PR tam, gdzie dom zna je świeżej niż plik;
+- 39 pól z pliku;
+- 6 z 20 części całości z domu, wliczając feniks całości od poprawki po wdrożeniu.
+
+Rytm i koszt doby po pierwszych godzinach dopisuję tutaj, gdy będą zmierzone (`/api/srodowisko/opis`, `budzet`).
+
 ## Pola rekordu repozytorium
 
 Stan pod jego adresem 10 XII (przed tą paczką).

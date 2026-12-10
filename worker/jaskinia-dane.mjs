@@ -114,7 +114,7 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
     }
     if (dane.estate.totals) dane.estate.totals.feniks = feniks;
   }
-  dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size) });
+  dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size), chwila: T > 0 });
   return dane;
 }
 
@@ -143,14 +143,15 @@ export const POLA_CALOSCI = [
   ['estate.totals.commits', 'suma commitów', true], ['estate.totals.active_days', 'dni z commitami (całość)', true],
   ['estate.totals.busiest_day', 'rekord dnia (całość)', true], ['estate.estate_days', 'commity całości dzień po dniu', true],
   ['families.commits', 'commity i ostatnia praca rodzin', true],
-  ['estate.totals.reszta', 'pozostałe sumy (gałęzie, PR, CI, strony, feniks)', false], ['estate.account', 'konto', false],
+  ['estate.totals.feniks', 'feniks (całość)', null], ['estate.totals.reszta', 'pozostałe sumy (gałęzie, PR, CI, strony)', false], ['estate.account', 'konto', false],
   ['estate.coverage', 'pokrycie', false], ['estate.changes', 'zmiany od poprzedniego pliku', false],
   ['estate.gh_collected_ts', 'chwila odczytu GitHuba', false], ['families', 'rodziny (skład, nazwy, pytania)', false],
   ['prolog', 'prolog', false], ['laws', 'prawa', false], ['dna', 'DNA', false], ['lessons', 'lekcje', false], ['methods', 'metody', false],
   ['cases', 'przypadki', false], ['ledger', 'kronika', false], ['open', 'otwarte sprawy', false], ['estate_stated', 'ustalenia całości', false],
 ];
 
-export function pochodzeniePol(dane, zDomu, { calosc = false } = {}) {
+// `zDomuGdyLiczy`: true, gdy część przelicza się z commitów domu; null, gdy dom liczy ją zawsze, kiedy zna chwilę danych (`chwila`).
+export function pochodzeniePol(dane, zDomu, { calosc = false, chwila = false } = {}) {
   const repos = Array.isArray(dane.repos) ? dane.repos : [];
   const repo = {};
   for (const [klucz, nazwa] of POLA_REPO) {
@@ -164,7 +165,7 @@ export function pochodzeniePol(dane, zDomu, { calosc = false } = {}) {
     if (dom || plik) repo[klucz] = { nazwa, dom, plik };
   }
   const reszta = {};
-  for (const [klucz, nazwa, zDomuGdyLiczy] of POLA_CALOSCI) reszta[klucz] = { nazwa, skad: zDomuGdyLiczy && calosc ? 'dom' : 'plik' };
+  for (const [klucz, nazwa, zDomuGdyLiczy] of POLA_CALOSCI) reszta[klucz] = { nazwa, skad: (zDomuGdyLiczy === true && calosc) || (zDomuGdyLiczy === null && chwila) ? 'dom' : 'plik' };
   return { repo, calosc: reszta, repozytoriow: repos.length };
 }
 
