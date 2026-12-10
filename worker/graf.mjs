@@ -82,7 +82,10 @@ const POLA_REPO = `
   otwarte: pullRequests(states: OPEN, first: 100) { totalCount nodes { isDraft } }
   scalone: pullRequests(states: MERGED) { totalCount }
   zamkniete: pullRequests(states: CLOSED) { totalCount }
-  languages(first: 6, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name } } }`;
+  languages(first: 6, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name } } }
+  otwarteLista: pullRequests(states: OPEN, first: 12, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title isDraft headRefName updatedAt } }
+  pierwszyPr: pullRequests(first: 1, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { createdAt } }
+  zgloszeniaOtwarte: issues(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { number title } }`;
 
 // Fakty jednego repozytorium z odpowiedzi. `pewne`: odpowiedź dla tego repozytorium przyszła bez błędów, więc brak czegoś
 // jest wiedzą (null: repozytorium nie ma głowy, głowa nie ma CI, nie ma języków). Przy odpowiedzi częściowej (GraphQL oddaje
@@ -144,6 +147,19 @@ export function faktyRepo(r, { pewne = true } = {}) {
     if (lista.length) wyn.jezyki = lista;
     else if (pewne) wyn.jezyki = null;
   } else if (pewne && jez && jez.totalSize === 0) wyn.jezyki = null;
+  // Lista otwartych PR (12 ostatnio zmienianych), pierwszy PR i otwarte zgłoszenia (A1 grupa 2, 10 XII 2026): te same znaczenia co
+  // w pliku starej (jej tools/build.py: open_list posortowane po updated_at malejąco, [:12]; first = najwcześniejsze created_at;
+  // issues = otwarte zgłoszenia bez PR, od najnowszego). Treści PR tu nie ma: dom dociąga ją tylko dla PR, które się zmieniły
+  // (pr-lista.mjs). Te pola nie idą do rzeczy repo/1 (każda zmiana PR robiłaby wersję), tylko do pamięci pochodnej domu.
+  const lista = r && r.otwarteLista && Array.isArray(r.otwarteLista.nodes) ? r.otwarteLista.nodes : null;
+  if (lista) {
+    wyn.pr_lista = lista.filter((p) => p && Number.isSafeInteger(p.number) && p.number > 0).map((p) => ({ n: p.number, t: tekst(p.title, 300) || '', draft: p.isDraft === true,
+      head: tekst(p.headRefName, 250) || null, upd: czas(p.updatedAt) }));
+  }
+  const pierwszy = r && r.pierwszyPr && Array.isArray(r.pierwszyPr.nodes) ? r.pierwszyPr.nodes : null;
+  if (pierwszy) wyn.pr_pierwszy = pierwszy[0] && czas(pierwszy[0].createdAt) ? pierwszy[0].createdAt : null;
+  const zgl = r && r.zgloszeniaOtwarte && Array.isArray(r.zgloszeniaOtwarte.nodes) ? r.zgloszeniaOtwarte.nodes : null;
+  if (zgl) wyn.zgloszenia_lista = zgl.filter((i) => i && Number.isSafeInteger(i.number) && i.number > 0).map((i) => ({ n: i.number, t: tekst(i.title, 300) || '' }));
   return wyn;
 }
 

@@ -8,6 +8,7 @@ import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obejdz, zBiblioteki } from './obserwator.mjs';
 import { faktyRepo, stanPr, podsumowanie, szczegolyGalezi, ADRES_GRAFU } from './graf.mjs';
+import { KLUCZ_PR, listyDlaTwarzy } from './pr-lista.mjs';
 
 const WLAS = 'Jozzpoly';
 const TOKEN = 'token-sprawdzianu-grafu-0001';
@@ -96,6 +97,12 @@ function grafGitHub({ repos = {}, galezie = {}, awaria = null } = {}) {
       const od = v.po ? Number(v.po) : 0;
       const strona = wszystkie.slice(od, od + 100);
       return odp({ data: { repository: { refs: { pageInfo: { hasNextPage: od + 100 < wszystkie.length, endCursor: String(od + 100) }, nodes: strona } } } });
+    }
+    // opisy PR (pr-lista.mjs): aliasy b<j> z pullRequest(number: $p<j>)
+    if (/pullRequest\(number/.test(cialo.query)) {
+      const dane = {};
+      for (const [k, nazwa] of Object.entries(v)) if (/^n\d+$/.test(k)) dane['b' + k.slice(1)] = { pullRequest: { number: v['p' + k.slice(1)], body: `opis ${nazwa}#${v['p' + k.slice(1)]}` } };
+      return odp({ data: dane });
     }
     const data = {};
     for (const [k, nazwa] of Object.entries(v)) if (/^n\d+$/.test(k)) data['r' + k.slice(1)] = repos[nazwa] || null;
@@ -402,4 +409,42 @@ test('G16. do sześciu języków jak w pliku starej i adres przebiegu CI (A1, 10
   assert.equal(zAdresem('javascript:alert(1)').adres, undefined, 'adres spoza github.com nie przechodzi');
   assert.equal(zAdresem('https://github.com/x y').adres, undefined, 'ze spacją też nie');
   assert.equal(zAdresem(null).adres, undefined);
+});
+
+test('G17. lista otwartych PR, pierwszy PR i otwarte zgłoszenia z podsumowania (A1 grupa 2): bez opisów, w kształcie do pamięci domu', () => {
+  const f = faktyRepo({ ...JASKINIA,
+    otwarteLista: { nodes: [
+      { number: 195, title: 'Powłoka okien', isDraft: false, headRefName: 'fable/podloga-1', updatedAt: '2026-12-10T05:47:19Z' },
+      { number: 0, title: 'zły numer', isDraft: false, headRefName: 'x', updatedAt: '2026-12-10T05:00:00Z' },
+      { number: 101, title: 'Szkic', isDraft: true, headRefName: 'opus-code/x', updatedAt: 'to nie jest czas' },
+    ] },
+    pierwszyPr: { nodes: [{ createdAt: '2026-11-04T00:13:18Z' }] },
+    zgloszeniaOtwarte: { nodes: [{ number: 5, title: 'Kompas Jaskini (czytaj najpierw)' }, null] } });
+  assert.deepEqual(f.pr_lista, [
+    { n: 195, t: 'Powłoka okien', draft: false, head: 'fable/podloga-1', upd: '2026-12-10T05:47:19Z' },
+    { n: 101, t: 'Szkic', draft: true, head: 'opus-code/x', upd: null },
+  ]);
+  assert.equal(f.pr_pierwszy, '2026-11-04T00:13:18Z');
+  assert.deepEqual(f.zgloszenia_lista, [{ n: 5, t: 'Kompas Jaskini (czytaj najpierw)' }]);
+  const bez = faktyRepo({ ...JASKINIA, otwarteLista: { nodes: [] }, pierwszyPr: { nodes: [] }, zgloszeniaOtwarte: { nodes: [] } });
+  assert.deepEqual([bez.pr_lista, bez.pr_pierwszy, bez.zgloszenia_lista], [[], null, []], 'brak PR i zgłoszeń to wiedza');
+  assert.equal(faktyRepo(JASKINIA).pr_lista, undefined, 'odpowiedź bez tych pól nic o nich nie mówi');
+});
+
+test('G18. obejście z tokenem kładzie listy PR i zgłoszeń w pamięci domu z opisami, a rzecz repo/1 ich nie niesie (A1 grupa 2)', async () => {
+  const { r, s } = await swiat();
+  const zListami = { ...JASKINIA, otwarteLista: { nodes: [{ number: 195, title: 'Powłoka okien', isDraft: false, headRefName: 'fable/podloga-1', updatedAt: '2026-12-10T05:47:19Z' }] },
+    pierwszyPr: { nodes: [{ createdAt: '2026-11-04T00:13:18Z' }] }, zgloszeniaOtwarte: { nodes: [{ number: 5, title: 'Kompas' }] } };
+  const { fetchFn } = caly({ graf: { repos: { Jaskinia: zListami } } });
+  const w = await obejdz(s, { fetchFn, token: TOKEN, owner: WLAS, teraz: T0 });
+  assert.equal(w.stan, 'ok', JSON.stringify(w.luki));
+  assert.deepEqual([w.pr.zapytan, w.pr.opisow, w.pr.czeka], [1, 1, 0]);
+  const l = listyDlaTwarzy(r.meta(KLUCZ_PR)).get('jozzpoly/jaskinia');
+  assert.deepEqual(l, { open_list: [{ n: 195, t: 'Powłoka okien', draft: false, head: 'fable/podloga-1', upd: '2026-12-10T05:47:19Z', body: 'opis Jaskinia#195' }], first: '2026-11-04T00:13:18Z', issues: [{ n: 5, t: 'Kompas' }] });
+  const repo = s.spis({ rodzaj: 'repo/1', gdzie: { pelna_nazwa: 'jozzpoly/jaskinia' }, limit: 1 })[0];
+  assert.ok(!('pr_lista' in repo.cechy) && !('zgloszenia_lista' in repo.cechy), 'listy nie robią wersji rzeczy');
+  assert.deepEqual(JSON.parse(r.meta('obserwator:proba')).pr, { zapytan: 1, opisow: 1, czeka: 0, luki: 0 });
+  // następne obejście bez zmian w PR: żadnego pytania o opisy
+  const w2 = await obejdz(s, { fetchFn, token: TOKEN, owner: WLAS, teraz: T0 + 1800 * 1000 });
+  assert.equal(w2.pr.zapytan, 0);
 });

@@ -79,7 +79,7 @@ function obserwator(s) {
   return {
     repozytoria: s.ile({ rodzaj: 'repo/1' }), galezie: s.ile({ rodzaj: 'galaz/1' }),
     ostatnie_udane: m ? { stan_na: m.cechy.stan_na, zrodlo: m.cechy.zrodlo || null, z_pliku: String(m.cechy.zrodlo || '').startsWith(PREFIKS_PLIKU) } : null,
-    ostatnia_proba: proba && typeof proba === 'object' ? { czas: proba.czas || null, stan: proba.stan || null, luki: proba.luki || null, zmienione: Number.isFinite(proba.zmienione) ? proba.zmienione : null, wiersze: proba.wiersze && typeof proba.wiersze === 'object' ? proba.wiersze : null } : null,
+    ostatnia_proba: proba && typeof proba === 'object' ? { czas: proba.czas || null, stan: proba.stan || null, luki: proba.luki || null, zmienione: Number.isFinite(proba.zmienione) ? proba.zmienione : null, wiersze: proba.wiersze && typeof proba.wiersze === 'object' ? proba.wiersze : null, ...(proba.pr && typeof proba.pr === 'object' ? { pr: proba.pr } : {}) } : null,
   };
 }
 
