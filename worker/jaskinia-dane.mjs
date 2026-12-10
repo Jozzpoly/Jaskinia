@@ -15,6 +15,7 @@
 
 import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
 import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
+import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
@@ -62,7 +63,59 @@ export function zycieRepo(wiek, puste, faza) {
   return 'uśpione';
 }
 
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null } = {}) {
+// Pola, które dom zna sam z GitHuba, zastępują wartości z pliku starej (A1, grupa 1, 10 XII 2026). Każda grupa ma swój dowód:
+//   - lista repozytoriów API (REST users/<właściciel>/repos przy każdym pełnym obejściu): nazwa, adres, prywatność, opis,
+//     założone, ostatni push, gałąź domyślna. Z domu, gdy rzecz repo/1 przyszła z API (`zrodlo_faktow` zaczyna się od „GitHub
+//     API”). Rzecz z samego pliku (obejście bez API) zostaje plikiem;
+//   - GraphQL (głowa, pustość, języki, CI gałęzi domyślnej, liczby PR, czy GitHub odpowiedział, jego luki i chwila odczytu): z domu,
+//     gdy rzecz przyszła z API, a GraphQL potwierdził repozytorium pełną odpowiedzią w ostatnich 6 godzinach (`potwierdzone`, ms,
+//     z meta obserwatora). To te same 6 godzin, przez które obserwator trzyma te fakty przed plikiem; po dłuższej ciszy wartości
+//     i ich pochodzenie wracają do pliku, a „O danych” mówi to wprost. Warunek API jest potrzebny, bo obejście z samego pliku
+//     (API nie odpowiada) nadpisuje rzecz starszą niż plik wartościami z pliku, a potwierdzenie GraphQL zostaje wtedy świeże.
+// Kształty jak w pliku starej, z trzema różnicami zapisanymi w docs/dane-jaskini.md: głowa ma 7 znaków jak w całym domu (plik: 40),
+// udziały języków mają dwa miejsca po przecinku (plik: trzy), a CI gałęzi domyślnej to najgorszy z najnowszych przebiegów każdego
+// przepływu na najnowszym z sześciu ostatnich commitów, który ma przebieg (plik: najnowszy przebieg na tej gałęzi w ostatnich
+// stu przebiegach repozytorium). Czyste: `zb` to zbiór pól tego repozytorium, które policzył dom.
+export const ZRODLO_API = 'GitHub API';
+export function polaZGitHuba(r, c, { potwierdzone = null, zb }) {
+  if (!r || !c || !zb) return;
+  const zApi = String(c.zrodlo_faktow || '').startsWith(ZRODLO_API);
+  if (zApi) {
+    if (typeof c.nazwa === 'string' && c.nazwa) { r.name = c.nazwa; zb.add('name'); }
+    if (typeof c.adres === 'string' && c.adres) { r.url = c.adres; zb.add('url'); }
+    // lista API to lista repozytoriów publicznych (fakty.mjs pomija prywatne), więc rzecz z niej jest publiczna
+    r.private = false; zb.add('private');
+    r.desc = typeof c.opis === 'string' && c.opis ? c.opis : null; zb.add('desc');
+    if (typeof c.utworzone === 'string') { r.created = c.utworzone; zb.add('created'); }
+    if (typeof c.ostatni_push === 'string') { r.pushed = c.ostatni_push; zb.add('pushed'); }
+    if (typeof c.domyslna_nazwa === 'string' && c.domyslna_nazwa) { r.default = c.domyslna_nazwa; zb.add('default'); }
+  }
+  if (zApi && Number.isFinite(potwierdzone)) {
+    // pełna odpowiedź bez głowy to repozytorium bez commitów (graf.mjs: defaultBranchRef null), a nie niewiedza
+    r.head_sha = typeof c.head_sha === 'string' && c.head_sha ? c.head_sha : null;
+    r.empty = !r.head_sha;
+    r.langs = Array.isArray(c.jezyki) ? c.jezyki.filter((j) => Array.isArray(j) && typeof j[0] === 'string').map((j) => [j[0], j[1]]) : [];
+    const ci = c.ci && typeof c.ci === 'object' && typeof c.ci.stan === 'string' ? c.ci : null;
+    r.ci = { ...(r.ci && typeof r.ci === 'object' ? r.ci : {}),
+      def: ci ? { c: ci.stan, t: ci.dzien || null, name: ci.przeplyw || null, ...(ci.adres ? { url: ci.adres } : {}), ...(ci.commit ? { sha: ci.commit } : {}) } : null };
+    r.api = true;
+    r.api_gaps = [];
+    r.api_fetched = new Date(potwierdzone).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    for (const p of ['head_sha', 'empty', 'langs', 'ci.def', 'api', 'api_gaps', 'api_fetched']) zb.add(p);
+    const pr = c.pr_liczby;
+    if (pr && typeof pr === 'object' && Number.isSafeInteger(pr.razem)) {
+      r.prs = { ...(r.prs && typeof r.prs === 'object' ? r.prs : {}), total: pr.razem, open: pr.otwarte, draft: pr.szkice, merged: pr.scalone, closed: pr.zamkniete };
+      zb.add('prs.liczby');
+    }
+  }
+  // repozytorium bez commitów nie ma gałęzi domyślnej, choć API podaje jej nazwę („main”); stara pisze wtedy null
+  if (r.empty === true && r.default != null) {
+    r.default = null;
+    if (zb.has('empty')) zb.add('default'); else zb.delete('default');
+  }
+}
+
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
@@ -97,6 +150,29 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
       if (tP > (dane.estate.generated_ts || 0)) dane.estate.generated_ts = tP;
     }
   }
+  // Pola z GitHuba, które dom już zna (polaZGitHuba wyżej). `graf`: { czasy: {pełna nazwa: ms potwierdzenia GraphQL}, teraz: ms }.
+  let prDom = 0, prRazem = 0;
+  if (graf) {
+    const czasy = graf.czasy && typeof graf.czasy === 'object' && !Array.isArray(graf.czasy) ? graf.czasy : {};
+    const teraz = Number.isFinite(graf.teraz) ? graf.teraz : null;
+    const wgNazwy = new Map(zywe.filter((x) => typeof x.cechy.nazwa === 'string').map((x) => [x.cechy.nazwa, x.cechy]));
+    for (const r of dane.repos || []) {
+      const c = wgNazwy.get(r.name);
+      if (!c) continue;
+      const t = typeof c.pelna_nazwa === 'string' ? czasy[c.pelna_nazwa] : null;
+      const potwierdzone = teraz != null && Number.isFinite(t) && teraz - t < SWIEZY_GRAF_MS ? t : null;
+      const zb = zDomu.get(r.name) || new Set();
+      polaZGitHuba(r, c, { potwierdzone, zb });
+      zDomu.set(r.name, zb);
+    }
+    // sumy całości (PR-y, commity rodzin) od nowa z pól, które właśnie przyszły z domu
+    przeliczCalosc(dane);
+  }
+  for (const r of dane.repos || []) {
+    if (!r.prs || typeof r.prs !== 'object') continue;
+    prRazem++;
+    if ((zDomu.get(r.name) || new Set()).has('prs.liczby')) prDom++;
+  }
   const T = Math.max(Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0, Number.isFinite(chwila) ? Math.floor(chwila / 1000) : 0);
   if (T > 0) {
     let feniks = 0;
@@ -114,7 +190,7 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
     }
     if (dane.estate.totals) dane.estate.totals.feniks = feniks;
   }
-  dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size), chwila: T > 0 });
+  dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size), chwila: T > 0, pr: prRazem > 0 && prDom === prRazem });
   return dane;
 }
 
@@ -133,7 +209,7 @@ export const POLA_REPO = [
   ['created', 'założone'], ['pushed', 'ostatni push'], ['default', 'gałąź domyślna'], ['empty', 'puste'], ['head_sha', 'głowa'],
   ['age', 'wiek'], ['heat', 'ciepło'], ['feniks', 'feniks'], ['life', 'życie'],
   ['branches', 'gałęzie'], ['alias_groups', 'aliasy gałęzi'], ['stems', 'rdzenie gałęzi'], ['mix', 'przekrój gałęzi'],
-  ['ci', 'CI'], ['issues', 'otwarte zgłoszenia'], ['api', 'czy GitHub odpowiedział'], ['api_gaps', 'luki GitHuba'], ['api_fetched', 'chwila odczytu GitHuba'],
+  ['ci.def', 'CI gałęzi domyślnej'], ['ci.runs', 'przebiegi CI (liczba i ostatni na dowolnej gałęzi)'], ['issues', 'otwarte zgłoszenia'], ['api', 'czy GitHub odpowiedział'], ['api_gaps', 'luki GitHuba'], ['api_fetched', 'chwila odczytu GitHuba'],
   ['readme', 'README'], ['docs', 'dokumenty wejścia'], ['tree', 'drzewo plików'], ['state', 'notatka stanu'], ['stack', 'stos'],
   ['langs', 'języki'], ['pkg', 'package.json'], ['lessons_out', 'lekcje oddane'], ['lessons_in', 'lekcje przyjęte'],
   ['findings', 'znaleziska'], ['score', 'ocena'],
@@ -143,15 +219,16 @@ export const POLA_CALOSCI = [
   ['estate.totals.commits', 'suma commitów', true], ['estate.totals.active_days', 'dni z commitami (całość)', true],
   ['estate.totals.busiest_day', 'rekord dnia (całość)', true], ['estate.estate_days', 'commity całości dzień po dniu', true],
   ['families.commits', 'commity i ostatnia praca rodzin', true],
-  ['estate.totals.feniks', 'feniks (całość)', null], ['estate.totals.reszta', 'pozostałe sumy (gałęzie, PR, CI, strony)', false], ['estate.account', 'konto', false],
+  ['estate.totals.feniks', 'feniks (całość)', null], ['estate.totals.prs', 'sumy PR (całość)', 'pr'], ['estate.totals.reszta', 'pozostałe sumy (gałęzie, przebiegi CI, strony)', false], ['estate.account', 'konto', false],
   ['estate.coverage', 'pokrycie', false], ['estate.changes', 'zmiany od poprzedniego pliku', false],
   ['estate.gh_collected_ts', 'chwila odczytu GitHuba', false], ['families', 'rodziny (skład, nazwy, pytania)', false],
   ['prolog', 'prolog', false], ['laws', 'prawa', false], ['dna', 'DNA', false], ['lessons', 'lekcje', false], ['methods', 'metody', false],
   ['cases', 'przypadki', false], ['ledger', 'kronika', false], ['open', 'otwarte sprawy', false], ['estate_stated', 'ustalenia całości', false],
 ];
 
-// `zDomuGdyLiczy`: true, gdy część przelicza się z commitów domu; null, gdy dom liczy ją zawsze, kiedy zna chwilę danych (`chwila`).
-export function pochodzeniePol(dane, zDomu, { calosc = false, chwila = false } = {}) {
+// `zDomuGdyLiczy`: true, gdy część przelicza się z commitów domu; null, gdy dom liczy ją zawsze, kiedy zna chwilę danych (`chwila`);
+// 'pr', gdy liczby PR wszystkich repozytoriów są z domu (`pr`): suma części z pliku byłaby w połowie z pliku, więc mówi „plik”.
+export function pochodzeniePol(dane, zDomu, { calosc = false, chwila = false, pr = false } = {}) {
   const repos = Array.isArray(dane.repos) ? dane.repos : [];
   const repo = {};
   for (const [klucz, nazwa] of POLA_REPO) {
@@ -165,7 +242,7 @@ export function pochodzeniePol(dane, zDomu, { calosc = false, chwila = false } =
     if (dom || plik) repo[klucz] = { nazwa, dom, plik };
   }
   const reszta = {};
-  for (const [klucz, nazwa, zDomuGdyLiczy] of POLA_CALOSCI) reszta[klucz] = { nazwa, skad: (zDomuGdyLiczy === true && calosc) || (zDomuGdyLiczy === null && chwila) ? 'dom' : 'plik' };
+  for (const [klucz, nazwa, zDomuGdyLiczy] of POLA_CALOSCI) reszta[klucz] = { nazwa, skad: (zDomuGdyLiczy === true && calosc) || (zDomuGdyLiczy === null && chwila) || (zDomuGdyLiczy === 'pr' && pr) ? 'dom' : 'plik' };
   return { repo, calosc: reszta, repozytoriow: repos.length };
 }
 
@@ -257,7 +334,10 @@ export class DaneJaskini {
         const repo = srod.dla(null).wszystkie({ rodzaj: 'repo/1' });
         const wlasne = liczbyZDomu((k) => rdzen.meta(k), (plik.repos || []).filter((r) => r && r.private === false && typeof r.name === 'string').map((r) => r.name));
         const spr = Date.parse(this.sprawdzone(rdzen) || '');
-        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null });
+        // chwile potwierdzeń GraphQL (obserwator.mjs): od nich zależy, czy głowa, języki, CI i liczby PR są z domu (polaZGitHuba)
+        let czasy = null;
+        try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
+        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz } });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;

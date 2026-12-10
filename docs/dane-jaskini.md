@@ -49,7 +49,20 @@ Wdrożone 10 XII o 04:03:42 UTC (scalenie #192). Pierwsze żądanie dokumentu po
 - 39 pól z pliku;
 - 6 z 20 części całości z domu, wliczając feniks całości od poprawki po wdrożeniu.
 
-Rytm i koszt doby po pierwszych godzinach dopisuję tutaj, gdy będą zmierzone (`/api/srodowisko/opis`, `budzet`).
+**Koszt doby, pomiar.** Polecenie (jedno żądanie, ok. 385 wierszy czytanych, więc nie w pętli):
+
+```
+curl -s https://jaskinia.jozzpoly.workers.dev/api/srodowisko/opis | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).budzet))"
+```
+
+`budzet.czytane` i `budzet.zapisane` to suma doby tego Miejsca od 00:00 UTC.
+
+| chwila (UTC, 10 XII) | czytane | zapisane | co było w oknie |
+| --- | --- | --- | --- |
+| 04:23 | 29 639 | 1 214 | od północy: wdrożenie #192, scena z pushem, pierwsze obejścia |
+| 05:27 | 41 270 (+11 631) | 1 467 (+253) | wdrożenie #193 i jego push, ręka Muse 04:42–04:52 z otwartą twarzą, dwa obejścia z zegara, moje odczyty |
+
+To nie jest jeszcze godzina ciszy: okno ma wdrożenie, push i otwartą twarz. Godzinę ciszy mierzę następnym odczytem przed kolejnym wdrożeniem. Na dziś: +11 631 czytanych na godzinę daje ok. 279 tys. na dobę (5,6% puli konta), a +253 zapisanych ok. 6 tys. (6%). To więcej niż rachunek wyżej (4,6% i 4%), bo rachunek liczy samą ciszę i pushe, bez wdrożeń i otwartych stron.
 
 ## Pola rekordu repozytorium
 
@@ -62,14 +75,15 @@ W kolumnie „jak dom to policzy” stoi źródło na GitHubie i to, czy dom ju�
 | pole | dziś | jak dom to policzy | koszt (GitHub, podżądania na obejście) |
 | --- | --- | --- | --- |
 | `commits`, `merges`, `first_ts`, `last_ts`, `active_days`, `days`, `hours`, `weekdays`, `authors`, `coauthors`, `max_day` | dom (28 z 29; 29. jest puste) | `worker/commity.mjs`: GraphQL, wszystkie gałęzie i tagi, każdy commit raz | już w obejściu |
-| `prs` (liczby) | dom, gdy świeższe niż plik | GraphQL `pullRequests` (`graf.mjs`) | już w obejściu |
+| `prs` (liczby) | **dom od 10 XII (grupa 1)**, gdy GraphQL potwierdził repozytorium w ostatnich 6 godzinach. Wcześniej tylko wtedy, gdy rzecz była świeższa niż plik, więc w 26 repozytoriach lista mówiła „plik” przy tych samych liczbach | GraphQL `pullRequests` (`graf.mjs`) | już w obejściu |
 | `prs.open_list`, `prs.first` | plik | to samo zapytanie: `pullRequests(states: OPEN, first: 12, orderBy: UPDATED_AT)` z tytułem i początkiem treści oraz najstarszy PR | dopisek do zapytania; ok. 150 KB odpowiedzi na koło przy treściach, więc tylko przy zmianie PR |
-| `name`, `url`, `private`, `desc`, `created`, `pushed`, `default`, `empty`, `head_sha` | plik w dokumencie (dom zna je w `repo/1`) | REST `users/…/repos` i GraphQL, już pytane | 0: przełączenie składania |
-| `langs` | plik | GraphQL `languages` (dziś 4 pierwsze, plik ma 6) | `first: 6` w tym samym zapytaniu |
-| `ci` (`def`) | plik | `graf.mjs` (najgorszy stan przepływów z 6 ostatnich commitów domyślnej) | już w obejściu |
+| `name`, `url`, `private`, `desc`, `created`, `pushed`, `default` | **dom od 10 XII (grupa 1)**: lista API przy każdym pełnym obejściu. Rzecz z obejścia bez API (sam plik) zostaje plikiem. Pod adresem 10 XII 05:28 UTC nazwa, adres, opis i data założenia zgadzały się z plikiem we wszystkich 29 repozytoriach; push był świeższy w 2 | REST `users/…/repos`, już pytane | 0 |
+| `empty`, `head_sha` | **dom od 10 XII (grupa 1)**, gdy GraphQL potwierdził repozytorium w ostatnich 6 godzinach. Głowa ma 7 znaków, jak w całym domu (plik: 40; twarz jej nie pokazuje). Puste repozytorium nie ma gałęzi domyślnej: API podaje „main”, a dom pisze null, jak stara | GraphQL `defaultBranchRef`, już pytane | 0 |
+| `langs` | **dom od 10 XII (grupa 1)**: GraphQL `first: 6` (do 10 XII: 4). Udziały do dwóch miejsc po przecinku, plik ma trzy: trzecie miejsce zmieniało się przy prawie każdym pushu i robiło wersję rzeczy (uwaga Fable, 7 XII). Twarz pokazuje same nazwy | GraphQL `languages`, już pytane | 0 |
+| `ci` (`def`) | **dom od 10 XII (grupa 1)**: `ci.def` = `{c, t, name, url, sha}`. Reguła domu (druga linia Fable 7 XII, G1): najgorszy z najnowszych przebiegów każdego przepływu na najnowszym z 6 ostatnich commitów domyślnej, który ma przebieg. Reguła pliku: najnowszy przebieg na domyślnej w ostatnich 100 przebiegach repozytorium. Pod adresem 10 XII 05:28 UTC: w 6 repozytoriach plik mówi „brak w ostatnich 100”, a dom zna przebieg na commicie domyślnej (przebiegi z gałęzi, które weszły potem do domyślnej); w 1 plik złapał przebieg w toku, który dom zna już skończony | `graf.mjs`, od 10 XII z adresem przebiegu (`workflowRun.url`) | już w obejściu |
 | `ci.runs`, `ci.any` | plik | REST `actions/runs?per_page=1`: liczba przebiegów i ostatni na dowolnej gałęzi | 1 podżądanie na repo, tylko po pushu do niego |
 | `issues` | plik | GraphQL `issues(states: OPEN)` | dopisek do zapytania |
-| `api`, `api_gaps`, `api_fetched` | plik | luki i `stan_na` obserwatora dla tego repo | 0 |
+| `api`, `api_gaps`, `api_fetched` | **dom od 10 XII (grupa 1)**: przy potwierdzeniu GraphQL z ostatnich 6 godzin `api` prawda, luk brak, chwila potwierdzenia (meta `obserwator:graf`) | chwile potwierdzeń obserwatora | 0 |
 | `age`, `heat`, `feniks`, `life` | **dom od 10 XII** (ta paczka): te same reguły co stara (`build.py`, `findings.py` `life_of`), od chwili danych, składanie co najmniej co godzinę. Wcześniej plik, liczone od chwili pliku, więc karta mówiła „5 min temu” obok „stygnące” | z `last_ts` domu i chwili danych, przy składaniu | 0 |
 | `branches` | plik (dom ma `galaz/1`: commit, kiedy, temat, przed/za, PR) | GraphQL jak dziś. Dochodzą: autor czubka (`author.name`), pusty czubek (`additions` i `deletions` 0), punkt rozejścia (REST `compare`, `merge_base_commit`), aliasy (ten sam commit), przedrostek i rdzeń z nazwy | rozejście: 1 podżądanie na gałąź z nowym czubkiem; pierwsze przeliczenie 575 gałęzi rozłożone na ok. 12 kół |
 | `alias_groups`, `stems`, `mix` | plik | liczone z `branches` (reguły `collect_git.py` i `findings.py` starej) | 0 |
@@ -84,7 +98,9 @@ W kolumnie „jak dom to policzy” stoi źródło na GitHubie i to, czy dom ju�
 | część | dziś | jak dom to policzy |
 | --- | --- | --- |
 | `estate.totals.commits`, `active_days`, `busiest_day`, `estate_days`, commity i ostatnia praca rodzin | dom (przeliczone z pól repo, gdy dom liczy commity) | już |
-| pozostałe sumy (`branches`, `prs`, `ci_runs`, `pages`, `feniks`) | plik | z pól repo przy składaniu, gdy pola repo będą z domu |
+| `prs`, `prs_open`, `prs_merged` | **od 10 XII (grupa 1)** liczone przy każdym składaniu z liczb PR repozytoriów, tą samą regułą co stara (suma `total`, `open`, `merged`; sprawdzone na jej pliku: 925, 101, 511). Wcześniej z pliku, więc Statystyki mówiły inną liczbę niż karty. Lista pochodzenia mówi „dom”, gdy liczby wszystkich repozytoriów są z domu | już |
+| `feniks` | dom od 10 XII (część 1) | już |
+| pozostałe sumy (`branches`, `ci_runs`, `pages`) | plik | z pól repo przy składaniu, gdy pola repo będą z domu |
 | `estate.account` | plik | GraphQL `user { createdAt }`, raz na dobę |
 | `estate.coverage`, `estate.gh_collected_ts` | plik | lista repozytoriów obserwatora i chwila jego obejścia |
 | `estate.changes` | plik (zmiany od poprzedniego pliku) | z historii domu: co się zmieniło od chwili X. Lepiej od ostatniej wizyty niż od poprzedniego pliku; to decyzja o wyglądzie, do Fable |
@@ -98,7 +114,7 @@ Nic z tej listy nie jest zablokowane. Ograniczenia, które trzeba szanować:
 - Pełne obejście czyta dziś ok. 2 200 wierszy, głównie przez porównywanie wszystkich rzeczy `galaz/1` i `repo/1`. To największa dźwignia na koszt i jest do zrobienia osobno.
 
 **Kolejność.**
-1. Przełączyć składanie na pola, które dom już zna.
+1. Przełączyć składanie na pola, które dom już zna. **Zrobione 10 XII (grupa 1):** lista API, głowa, pustość, języki, CI gałęzi domyślnej, liczby PR, odpowiedź GitHuba (`polaZGitHuba` w `worker/jaskinia-dane.mjs`).
 2. Dołożyć zapytania tylko po zmianie: treść plików, drzewo, CI, PR.
 3. Przenieść reguły `findings.py`.
 4. Dane autora: źródłem staje się dom.

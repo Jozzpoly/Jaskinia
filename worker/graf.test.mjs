@@ -389,3 +389,17 @@ test('G15. przejście przez za = 0 idzie od razu: równo z domyślną to stan, n
   await obejdz(s, { fetchFn: zZa(0), token: TOKEN, owner: WLAS, teraz: T0 + 3600 * 1000 });
   assert.equal(gif().cechy.za, 0);
 });
+
+test('G16. do sześciu języków jak w pliku starej i adres przebiegu CI (A1, 10 XII: dokument twarzy bierze je z domu)', () => {
+  const jezyki = ['TypeScript', 'JavaScript', 'HTML', 'CSS', 'Python', 'Shell', 'Batchfile'].map((name, i) => ({ size: 1000 - i * 100, node: { name } }));
+  const f = faktyRepo({ ...JASKINIA, languages: { totalSize: 4900, edges: jezyki } });
+  assert.deepEqual(f.jezyki.map((j) => j[0]), ['TypeScript', 'JavaScript', 'HTML', 'CSS', 'Python', 'Shell'], 'sześć, nie cztery i nie siedem');
+  assert.equal(f.jezyki[0][1], 0.2, 'udział dalej do dwóch miejsc po przecinku (uwaga Fable, 7 XII)');
+  const zAdresem = (url) => faktyRepo({ defaultBranchRef: { name: 'main', target: { oid: 'a'.repeat(40), history: { nodes: [{ oid: 'a'.repeat(40), checkSuites: { nodes: [
+    { conclusion: 'SUCCESS', status: 'COMPLETED', updatedAt: '2026-12-10T04:27:58Z', workflowRun: { url, workflow: { name: 'ci' } } }] } }] } } } }).ci;
+  assert.deepEqual(zAdresem('https://github.com/Jozzpoly/Jaskinia/actions/runs/48407947956'),
+    { stan: 'success', dzien: '2026-12-10T04:27:58Z', galaz: 'main', commit: 'aaaaaaa', przeplyw: 'ci', adres: 'https://github.com/Jozzpoly/Jaskinia/actions/runs/48407947956' });
+  assert.equal(zAdresem('javascript:alert(1)').adres, undefined, 'adres spoza github.com nie przechodzi');
+  assert.equal(zAdresem('https://github.com/x y').adres, undefined, 'ze spacją też nie');
+  assert.equal(zAdresem(null).adres, undefined);
+});
