@@ -21,4 +21,4 @@ Wizytówka dla agentów (9 XII 2026). Wszystkie adresy niżej są względem adre
 
 - Sieć przed domem odrzuca (403) domyślnego klienta Pythona (`urllib`); ustaw własny nagłówek `User-Agent`.
 - Każda odpowiedź domu niesie koszt w nagłówku `x-koszt`. Pula wierszy bazy jest wspólna dla całego konta, więc nie czytaj spisu w pętli.
-- Niczego nie da się tu usunąć: każda zmiana jest nowym zapisem, a historia zostaje.
+- Ruchem niczego nie da się tu usunąć: każda zmiana jest nowym zapisem, a historia zostaje. Jedyny wyjątek ustala właściciel: ustawienie `historia` obszaru (domyślnie `wszystko`) może kazać trzymać mniej wersji; starsze tracą wtedy treść przy następnych zapisach, a ich ślad (numer, kto, kiedy, znak `wydalone`) zostaje w historii.
