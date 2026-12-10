@@ -7,7 +7,9 @@
 // osobna rzecz miejsce/1 i ok. 18 na cały widok, niezależnie od liczby rzeczy. Jedna chwila ciszy = jeden zapis widoku.
 //
 // Czysta logika bez DOM, bez fetch i bez globalnego zegara (wzór: twarz/stan-w-domu.mjs). Klej podaje:
-//   czytaj(sciezka)            -> Promise<{ status, odp }>   GET /api/srodowisko/<sciezka>; rzuca przy błędzie sieci
+//   czytaj(sciezka)            -> Promise<{ status, odp, date? }>   GET /api/srodowisko/<sciezka>; rzuca przy błędzie sieci;
+//                                 date = nagłówek `date` odpowiedzi (napis HTTP albo ms): z pierwszej takiej odpowiedzi liczymy
+//                                 przesunięcie zegara karty wobec domu; brak nagłówka = przesunięcie 0 (wstecznie zgodne)
 //   pisz(cialo, { keepalive }) -> Promise<{ status, odp, koszt? }>  POST /api/srodowisko/ruch; rzuca przy błędzie sieci;
 //                                 koszt = nagłówek x-koszt (napis) albo { zapisane, czytane }
 //   lokalny                    -> { czytaj(klucz) -> tekst|null, pisz(klucz, tekst) }   (localStorage)
@@ -60,7 +62,9 @@ export function zapisaneZKosztu(k) {
 // następna wersja dopisuje tu funkcję `zWersji[n]` (dokument wersji n -> n+1) i podnosi WERSJA_UKLADU.
 export const WERSJA_UKLADU = 1;
 export const pustyDokument = () => ({ uklad: { v: WERSJA_UKLADU, miejsca: {}, grupy: [] }, regula: null });
-export const wersjaUkladu = (cechy) => { const u = cechy && cechy.uklad; return u && typeof u === 'object' && Number.isInteger(u.v) ? u.v : 1; };
+// Wersja dokumentu to większa z wersji układu i reguły (obie cechy mają własne `v`): nowsza reguła też otwiera kartę tylko do odczytu.
+const wersjaCechy = (x) => (x && typeof x === 'object' && !Array.isArray(x) && Number.isInteger(x.v) ? x.v : 1);
+export const wersjaUkladu = (cechy) => Math.max(wersjaCechy(cechy && cechy.uklad), wersjaCechy(cechy && cechy.regula));
 // Wszystkie klucze, których moduł nie zna (w układzie, we wpisie miejsca, w grupie, w regule), przechodzą bez zmian.
 export function normalnyDokument(cechy) {
   const u = cechy && cechy.uklad && typeof cechy.uklad === 'object' && !Array.isArray(cechy.uklad) ? kopia(cechy.uklad) : {};
@@ -204,7 +208,9 @@ export function nanies(dok, zmiany, { kto = null, kiedy }) {
       if (!Array.isArray(c.czlonkowie)) continue;
       const byla = i >= 0 ? kopia(dok.uklad.grupy[i]) : {};
       for (const k of ['nazwa', 'ton', 'gniazda']) delete byla[k];
-      const g = { ...byla, id: String(id), ...(c.nazwa ? { nazwa: c.nazwa } : {}), ...(c.ton ? { ton: c.ton } : {}), czlonkowie: [...c.czlonkowie], ...(Array.isArray(c.gniazda) && c.gniazda.length ? { gniazda: kopia(c.gniazda) } : {}) };
+      // klucze grupy, których moduł nie zna, niesione w cechach (np. z migawki cofania), przechodzą; znane liczą się jak dotąd
+      const obce = z.cechy && typeof z.cechy === 'object' ? Object.fromEntries(Object.entries(z.cechy).filter(([k]) => !['id', 'znak', 'nazwa', 'ton', 'czlonkowie', 'gniazda', 'widok'].includes(k))) : {};
+      const g = { ...byla, ...kopia(obce), id: String(id), ...(c.nazwa ? { nazwa: c.nazwa } : {}), ...(c.ton ? { ton: c.ton } : {}), czlonkowie: [...c.czlonkowie], ...(Array.isArray(c.gniazda) && c.gniazda.length ? { gniazda: kopia(c.gniazda) } : {}) };
       if (i >= 0) dok.uklad.grupy[i] = g; else dok.uklad.grupy.push(g);
       ile++;
     }
@@ -242,15 +248,29 @@ export function stanPrzestrzeni(o) {
     licznik: { zapisow: 0, odczytow: 0, kolizji: 0, odmow: 0, bledowSieci: 0, propozycji: 0 },
     sluchacze: new Set(),
   };
-  const iso = () => new Date(teraz()).toISOString();
+  // Zegar karty poprawiony o przesunięcie względem domu (z nagłówka `date` pierwszej odpowiedzi): „nowsze wygrywa” nie zależy
+  // od tego, ile spóźnia się albo śpieszy zegar urządzenia. Brak nagłówka = przesunięcie 0.
+  let przesuniecie = 0, przesuniecieZnane = false;
+  const iso = () => new Date(teraz() + przesuniecie).toISOString();
   const niewyslane = () => !rowne(s.nasz, s.przodek);
   const tresc = (d) => JSON.stringify(kanon(d));
 
   // --- pamięć lokalna ------------------------------------------------------------------------------------------------
+  // Dwie karty tego samego urządzenia dzielą klucz: przed zapisem scalamy z tym, co tam leży (to samo `scalZRaportem`, przodek =
+  // nasz), żeby niewysłana zmiana drugiej karty nie znikała, gdy ta zginie bez `pagehide`. Przy zgodności zapis bez zmian.
+  // Obcą zmianą jest tylko to, czego nie zapisała ta karta (ostatnio zapisany albo wczytany dokument): własne cofnięcie nie wraca.
+  let ostatniZapis = null;
+  function zLokalnymi() {
+    const inny = czytajLokalnie();
+    if (!inny || !inny.nasz || !s.przodek || rowne(inny.nasz, s.nasz) || (ostatniZapis !== null && tresc(normalnyDokument(inny.nasz)) === ostatniZapis)) return s.nasz;
+    try { return scalZRaportem(s.przodek, s.nasz, normalnyDokument(inny.nasz), { nasz: s.lokalnieKiedy, ich: inny.kiedy }).dokument; } catch { return s.nasz; }
+  }
   function zapiszLokalnie() {
     if (!wlasciciel || !lokalny) return;
     try {
-      lokalny.pisz(klucz, JSON.stringify({ v: 2, nasz: s.nasz, przodek: s.przodek, wersja: s.dom ? s.dom.wersja : null, kiedy: s.lokalnieKiedy,
+      const nasz = zLokalnymi();
+      ostatniZapis = tresc(nasz);
+      lokalny.pisz(klucz, JSON.stringify({ v: 2, nasz, przodek: s.przodek, wersja: s.dom ? s.dom.wersja : null, kiedy: s.lokalnieKiedy,
         wersje: s.wersje, wlasna: s.wlasna, akt: s.znane.dane, czeka: s.czeka, odrzucona: s.odrzucona, ustapione: s.ustapione }));
     } catch { /* bez pamięci przeglądarki dokument żyje do zamknięcia karty */ }
   }
@@ -281,6 +301,10 @@ export function stanPrzestrzeni(o) {
   async function czytajJson(sciezka) {
     s.licznik.odczytow++;
     const w = await czytaj(sciezka);
+    if (!przesuniecieZnane && w && w.date != null) {
+      const ms = typeof w.date === 'number' ? w.date : Date.parse(String(w.date));
+      if (Number.isFinite(ms)) { przesuniecie = ms - teraz(); przesuniecieZnane = true; }
+    }
     return { status: (w && w.status) || 0, odp: (w && w.odp) || {} };
   }
   // Rzecz widoku: trasa rzecz?id= (pomiar rundy 2 w raporcie B-S-stan wybiera ją dla startu i dla 409).
@@ -355,7 +379,7 @@ export function stanPrzestrzeni(o) {
       s.wersje = Array.isArray(z.wersje) ? z.wersje.slice(-STOS_WERSJI) : [];
       s.wlasna = z.wlasna ?? null; s.czeka = z.czeka || null; s.odrzucona = z.odrzucona || null; s.lokalnieKiedy = z.kiedy || null;
       if (z.ustapione && typeof z.ustapione === 'object') s.ustapione = { ...pusteUstapione(), ...z.ustapione };
-      if (z.przodek && z.nasz) { s.przodek = z.przodek; s.nasz = z.nasz; s.dom = { wersja: z.wersja, cechy: {}, zmieniono: null }; }
+      if (z.przodek && z.nasz) { s.przodek = z.przodek; s.nasz = z.nasz; ostatniZapis = tresc(z.nasz); s.dom = { wersja: z.wersja, cechy: {}, zmieniono: null }; }
     }
     try {
       const akt = await aktDomu();

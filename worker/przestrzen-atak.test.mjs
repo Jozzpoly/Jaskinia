@@ -1,7 +1,7 @@
 // Druga linia (atak) na format układu widoku Przestrzeni: widok/1 z cechami uklad i regula (twarz/przestrzen/PROJEKT.md § 5,
 // twarz/przestrzen/stan.mjs). Opus Code, 10 XII 2026, na prośbę Fable z 10 XII 07:15. Nie powtarza testów budowniczego:
-// każdy sprawdzian stawia jedną tezę umowy pod ścianą i mówi, czy trzyma. Sprawdziany z nazwą „LUKA” przechodzą, gdy luka
-// JEST (opisują dzisiejsze zachowanie); po poprawce trzeba je odwrócić.
+// każdy sprawdzian stawia jedną tezę umowy pod ścianą i mówi, czy trzyma. AT3–AT6 były sprawdzianami „LUKA” (przechodziły,
+// gdy luka JEST); po poprawkach D1–D4 (10 XII, budowniczy linii Fable) są odwrócone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stanPrzestrzeni, nanies, pustyDokument, WERSJA_UKLADU } from '../twarz/przestrzen/stan.mjs';
@@ -55,8 +55,11 @@ async function domPrawdziwy(start = Date.UTC(2026, 11, 10, 9, 0, 0)) {
   });
   return { r, s, widok, projekty, transport };
 }
-function urzadzenie(d, kto, { lokalny = pamiec(), z = zegar() } = {}) {
-  const st = stanPrzestrzeni({ widok: d.widok.id, ...d.transport(kto), lokalny, teraz: z.teraz, zaplanuj: z.zaplanuj, odwolaj: z.odwolaj, wlasciciel: true, ja: kto, dawcy,
+// `data`: prawdziwy czas jako funkcja; wtedy odpowiedzi domu niosą nagłówek `date` (napis HTTP, sekundy), jak w prawdziwej sieci.
+function urzadzenie(d, kto, { lokalny = pamiec(), z = zegar(), data = null } = {}) {
+  const tr = d.transport(kto);
+  const transport = data ? { czytaj: async (p) => ({ ...(await tr.czytaj(p)), date: new Date(data()).toUTCString() }), pisz: tr.pisz } : tr;
+  const st = stanPrzestrzeni({ widok: d.widok.id, ...transport, lokalny, teraz: z.teraz, zaplanuj: z.zaplanuj, odwolaj: z.odwolaj, wlasciciel: true, ja: kto, dawcy,
     nowyOp: () => 'atak-op-' + String(++licz).padStart(6, '0') });
   return { st, z, lokalny };
 }
@@ -120,25 +123,36 @@ test('AT2. usunięcie wpisu wobec przesunięcia na drugim urządzeniu: przegrany
   assert.equal(d.s.rzecz(d.widok.id).cechy.uklad.miejsca[d.projekty[1]], undefined, 'po przywróceniu rzecz znów pod regułą');
 });
 
-// Teza: „po obu stronach wygrywa nowsze”. „Nowsze” liczy się zegarem urządzenia (iso() z teraz() karty), nie domu.
-// Telefon z zegarem 10 minut do tyłu przegrywa ruchem, który zrobił PÓŹNIEJ.
-test('AT3 LUKA. zegar urządzenia rozstrzyga spór: późniejszy ruch z urządzenia o spóźnionym zegarze przegrywa', async () => {
+// Teza: „po obu stronach wygrywa nowsze”. Zegar karty jest poprawiany o przesunięcie z nagłówka `date` odpowiedzi domu przy
+// starcie, więc telefon z zegarem 10 minut do tyłu nie przegrywa ruchem zrobionym później (D4).
+test('AT3. zegar urządzenia o 10 minut do tyłu: późniejszy ruch wygrywa dzięki przesunięciu z nagłówka date', async () => {
   const d = await domPrawdziwy();
-  const a = urzadzenie(d, 'jozz', { z: zegar(Date.UTC(2026, 11, 10, 12, 0, 0)) });
-  const b = urzadzenie(d, 'jozz', { z: zegar(Date.UTC(2026, 11, 10, 11, 50, 0)) }); // zegar b 10 min do tyłu
+  const prawdziwy = () => Date.UTC(2026, 11, 10, 12, 0, 0);
+  const a = urzadzenie(d, 'jozz', { z: zegar(Date.UTC(2026, 11, 10, 12, 0, 0)), data: prawdziwy });
+  const b = urzadzenie(d, 'jozz', { z: zegar(Date.UTC(2026, 11, 10, 11, 50, 0)), data: prawdziwy }); // zegar b 10 min do tyłu
   await a.st.start(); await b.st.start();
   a.st.aktReki([m(d.projekty[2], 100, 100)]);
   await a.z.minie(10000);          // a zapisuje pierwszy
+  await b.z.minie(5000);
   b.st.aktReki([m(d.projekty[2], 200, 200)]); // b rusza tę samą rzecz PO zapisie a (w prawdziwym czasie)
   await b.z.minie(10000);
   assert.equal(b.st.licznik.kolizji, 1);
-  assert.equal(d.s.rzecz(d.widok.id).cechy.uklad.miejsca[d.projekty[2]].x, 100, 'wygrał wcześniejszy ruch a');
-  assert.equal(b.st.stan().ustapione.miejsca[0].nasze.x, 200, 'późniejszy ruch b stoi jako ustąpiony');
+  assert.equal(d.s.rzecz(d.widok.id).cechy.uklad.miejsca[d.projekty[2]].x, 200, 'późniejszy ruch b wygrał');
+  assert.equal(a.st.stan().ustapione, undefined);
+  assert.match(b.st.dokument.uklad.miejsca[d.projekty[2]].kiedy, /^2026-12-10T12:/, 'kiedy liczone zegarem poprawionym');
+});
+// Kontrola: transport bez nagłówka date zachowuje się jak dotąd (przesunięcie 0), więc umowa transportu jest wstecznie zgodna.
+test('AT3-kontrola. bez nagłówka date przesunięcie wynosi 0 (stary transport działa)', async () => {
+  const d = await domPrawdziwy();
+  const b = urzadzenie(d, 'jozz', { z: zegar(Date.UTC(2026, 11, 10, 11, 50, 0)) });
+  await b.st.start();
+  b.st.aktReki([m(d.projekty[2], 200, 200)]);
+  assert.match(b.st.dokument.uklad.miejsca[d.projekty[2]].kiedy, /^2026-12-10T11:50:/);
 });
 
-// Teza § 5: „nowsza, nieznana wersja formatu otwiera się tylko do odczytu”. Strażnik patrzy tylko na uklad.v;
-// reguła ma własne `v` w umowie, ale reguła w nowszej wersji nie przełącza karty w tryb tylko do odczytu.
-test('AT4 LUKA. reguła w nowszej wersji (v: 2) nie przełącza karty w tryb tylko do odczytu', async () => {
+// Teza § 5: „nowsza, nieznana wersja formatu otwiera się tylko do odczytu”. Strażnik bierze większą z `uklad.v` i `regula.v` (D1):
+// reguła w nowszej wersji przełącza kartę w tryb tylko do odczytu i stara karta nie przepisuje jej w starym formacie.
+test('AT4. reguła w nowszej wersji (v: 2) przełącza kartę w tryb tylko do odczytu i nie jest nadpisana', async () => {
   const d = await domPrawdziwy();
   const w = d.s.rzecz(d.widok.id);
   const r = await d.s.ruch('jozz', { op: 'atak-nowsza-regula', co: 'poloz', rodzaj: 'widok/1', rzecz: w.id, wersja: w.wersja,
@@ -146,27 +160,36 @@ test('AT4 LUKA. reguła w nowszej wersji (v: 2) nie przełącza karty w tryb tyl
   assert.equal(r.ok, true, JSON.stringify(r));
   const a = urzadzenie(d, 'jozz');
   await a.st.start();
-  assert.notEqual(a.st.stan().tryb, 'tylko-odczyt');
+  assert.equal(a.st.stan().tryb, 'tylko-odczyt');
   assert.equal(WERSJA_UKLADU, 1);
-  a.st.regula({ v: 1, miara: 'c', drzewa: { poziom: ['stary-format'] } }); // stara twarz przepisuje regułę w swoim formacie
-  await a.z.minie(10000);
-  assert.deepEqual(d.s.rzecz(d.widok.id).cechy.regula.drzewa, { poziom: ['stary-format'] }, 'reguła nowszej wersji nadpisana starym formatem');
+  a.st.regula({ v: 1, miara: 'c', drzewa: { poziom: ['stary-format'] } });
+  a.st.aktReki([m(d.projekty[0], 1, 1)]);
+  await a.z.minie(60000);
+  assert.deepEqual(d.s.rzecz(d.widok.id).cechy.regula.drzewa, { poziom: { nowy_format: true } }, 'reguła nowszej wersji nietknięta');
 });
 
-// Cofanie z powłoki (dom.mjs, przywroc: grupa wraca jako {znak, czlonkowie, gniazda}) przechodzi przez `nanies`, który
-// zdejmuje nazwę i ton, jeśli zmiana ich nie niesie. Grupa z nazwą traci ją po Ctrl+Z.
-test('AT5 LUKA. zmiana grupy bez nazwy i tonu (kształt z cofania w dom.mjs) zdejmuje nazwę i ton', () => {
+// Cofanie z powłoki (dom.mjs, przywroc) niesie teraz całą grupę z migawki: {...grupa, znak}. Tu ten sam kształt przechodzi
+// przez `nanies` i grupa przywrócona po usunięciu zachowuje nazwę, ton i cechy nieznane (D2). Sam `przywroc` leży w DOM:
+// niżej sprawdzian źródłowy, że niesie całą grupę (ręką w przeglądarce tego nie sprawdziłem).
+test('AT5. grupa przywrócona kształtem z cofania zachowuje nazwę, ton i cechy nieznane', () => {
   const dok = pustyDokument();
-  nanies(dok, [{ co: 'poloz', rodzaj: 'grupa/1', znak: 'g1', cechy: { znak: 'g1', nazwa: 'Silniki', ton: 'ciepły', czlonkowie: ['a', 'b'] } }], { kiedy: 'k1' });
-  assert.equal(dok.uklad.grupy[0].nazwa, 'Silniki');
-  nanies(dok, [{ co: 'poloz', rodzaj: 'grupa/1', znak: 'g1', cechy: { znak: 'g1', czlonkowie: ['a', 'b'] } }], { kiedy: 'k2' });
-  assert.equal(dok.uklad.grupy[0].nazwa, undefined);
-  assert.equal(dok.uklad.grupy[0].ton, undefined);
+  nanies(dok, [{ co: 'poloz', rodzaj: 'grupa/1', znak: 'g1', cechy: { znak: 'g1', nazwa: 'Silniki', ton: 'ciepły', czlonkowie: ['a', 'b'], pole: 'x' } }], { kiedy: 'k1' });
+  const migawka = JSON.parse(JSON.stringify({ znak: 'g1', ...dok.uklad.grupy[0] }));
+  assert.equal(migawka.pole, 'x');
+  nanies(dok, [{ co: 'odloz', rodzaj: 'grupa/1', znak: 'g1' }], { kiedy: 'k2' });
+  assert.equal(dok.uklad.grupy.length, 0);
+  nanies(dok, [{ co: 'poloz', rodzaj: 'grupa/1', znak: 'g1', cechy: { ...migawka, znak: 'g1' } }], { kiedy: 'k3' });
+  assert.deepEqual(dok.uklad.grupy[0], { id: 'g1', nazwa: 'Silniki', ton: 'ciepły', czlonkowie: ['a', 'b'], pole: 'x' });
+});
+test('AT5-zrodlo. przywroc w dom.mjs niesie całą grupę z migawki, nie tylko znak, członków i gniazda', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const z = await readFile(new URL('../twarz/przestrzen/dom.mjs', import.meta.url), 'utf8');
+  assert.match(z, /rodzaj: 'grupa\/1', znak: id, cechy: \{ \.\.\.kopia\(g\), znak: id \}/);
 });
 
-// Dwie karty na jednym urządzeniu mają ten sam klucz pamięci lokalnej (KLUCZ(widok)). Niewysłana zmiana karty A znika
-// z pamięci, gdy karta B zapisze swój stan; jeśli A zginie bez pagehide (telefon zabija kartę), zmiana przepada.
-test('AT6 LUKA. dwie karty, jeden klucz pamięci: niewysłana zmiana jednej karty znika z pamięci po ruchu drugiej', async () => {
+// Dwie karty na jednym urządzeniu mają ten sam klucz pamięci lokalnej. Zapis karty B scala się z tym, co leży w pamięci
+// (D3), więc niewysłana zmiana karty A nie znika, gdy A zginie bez pagehide.
+test('AT6. dwie karty, jeden klucz pamięci: niewysłane zmiany obu kart przeżywają', async () => {
   const d = await domPrawdziwy();
   const wspolna = pamiec();
   const a = urzadzenie(d, 'jozz', { lokalny: wspolna });
@@ -177,7 +200,7 @@ test('AT6 LUKA. dwie karty, jeden klucz pamięci: niewysłana zmiana jednej kart
   // a ginie bez schowaj(); po ponownym otwarciu karta czyta pamięć lokalną
   const a2 = urzadzenie(d, 'jozz', { lokalny: wspolna });
   await a2.st.start();
-  assert.equal(a2.st.dokument.uklad.miejsca[d.projekty[4]], undefined, 'zmiana karty a przepadła');
+  assert.equal(a2.st.dokument.uklad.miejsca[d.projekty[4]].x, 77, 'zmiana karty a przeżyła');
   assert.equal(a2.st.dokument.uklad.miejsca[d.projekty[5]].x, 88);
 });
 

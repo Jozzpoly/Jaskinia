@@ -207,7 +207,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     }
     for (const id of teraz0.keys()) if (!(id in m.miejsca)) zmiany.push({ co: 'odloz', rodzaj: 'miejsce/1', rzecz: id });
     const gTeraz = zapis.grupy(), gM = new Map(m.grupy.map((g) => [String(g.id ?? g.znak), g]));
-    for (const [id, g] of gM) if (JSON.stringify(gTeraz.get(id)) !== JSON.stringify(g)) zmiany.push({ co: 'poloz', rodzaj: 'grupa/1', znak: id, cechy: { znak: id, czlonkowie: g.czlonkowie, ...(g.gniazda ? { gniazda: g.gniazda } : {}) } });
+    for (const [id, g] of gM) if (JSON.stringify(gTeraz.get(id)) !== JSON.stringify(g)) zmiany.push({ co: 'poloz', rodzaj: 'grupa/1', znak: id, cechy: { ...kopia(g), znak: id } }); // cała grupa z migawki: nazwa, ton i cechy nieznane też
     for (const id of gTeraz.keys()) if (!gM.has(id)) zmiany.push({ co: 'odloz', rodzaj: 'grupa/1', znak: id });
     if (zmiany.length) zapis.aktReki(zmiany);
     regula = kopia(m.regula);
