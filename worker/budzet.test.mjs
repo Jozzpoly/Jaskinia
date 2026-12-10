@@ -202,3 +202,20 @@ test('B6. obserwator ma w dobowym limicie swój udział: po nim nie zaczyna koł
   assert.match(tekst, /Obserwator faktów czeka do północy UTC/);
   assert.doesNotMatch(tekst, /LIMIT TEGO MIEJSCA JEST WYCZERPANY/);
 });
+
+test('B7. opis budżetu niesie rozmiar bazy i sufity planu; zdanie mówi, ile z sufitu zajęte; bez rozmiaru zdania nie ma', async () => {
+  const { rozmiarBazy, SUFIT_BAZY } = await import('./budzet.mjs');
+  const { zdanieRozmiaru } = await import('./opis.mjs');
+  const sql = sqlZNode();
+  const zRozmiarem = { exec: (q, ...p) => sql.exec(q, ...p), get databaseSize() { return 123456789; } };
+  const r = new Rdzen(zRozmiarem, { wlasciciel: 'jozz' });
+  const b = new Budzet(r, { czytane: 0, zapisane: 0 });
+  assert.equal(rozmiarBazy(r), 123456789);
+  assert.deepEqual([b.opis().rozmiar_bazy, b.opis().sufit_bazy], [123456789, SUFIT_BAZY]);
+  assert.match(zdanieRozmiaru(b.opis()), /zajmuje 123,5 MB z 1000,0 MB.*\(12,3%\).*5000,0 MB/);
+  // baza w Node rozmiaru nie podaje: null i brak zdania, nic się nie wywraca
+  const r2 = new Rdzen(sqlZNode(), { wlasciciel: 'jozz' });
+  const b2 = new Budzet(r2, { czytane: 0, zapisane: 0 });
+  assert.equal(b2.opis().rozmiar_bazy, null);
+  assert.equal(zdanieRozmiaru(b2.opis()), '');
+});

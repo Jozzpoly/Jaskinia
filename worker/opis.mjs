@@ -110,6 +110,14 @@ function obszary(s) {
 // odtąd Miejsce, które samo zjadło znaczną część puli CAŁEGO konta, mówi to z siebie i dużym głosem, zamiast
 // czekać, aż ktoś porówna dwie liczby w jednym zdaniu.
 export const udzialKonta = (b) => (b && b.limit_konta && b.limit_konta.czytane ? (b.czytane || 0) / b.limit_konta.czytane : 0);
+// Ile miejsca zajmuje baza tego Miejsca wobec sufitu planu (budzet.mjs, SUFIT_BAZY). Pusto, gdy baza rozmiaru nie podała.
+export function zdanieRozmiaru(b) {
+  if (!b || !Number.isFinite(b.rozmiar_bazy) || !b.sufit_bazy) return '';
+  const mb = (n) => (n / 1e6).toFixed(1).replace('.', ',');
+  const proc = ((b.rozmiar_bazy / b.sufit_bazy.miejsce) * 100).toFixed(1).replace('.', ',');
+  return ` Baza tego Miejsca zajmuje ${mb(b.rozmiar_bazy)} MB z ${mb(b.sufit_bazy.miejsce)} MB, które plan daje jednemu Miejscu (${proc}%); wszystkie Miejsca i podglądy konta mają razem ${mb(b.sufit_bazy.konto)} MB. Po dojściu do sufitu zapis pada, czytanie działa dalej. Dawne wersje rzeczy nie są dziś wydalane, więc ta liczba tylko rośnie.`;
+}
+
 export function ostrzezenieBudzetu(b) {
   const u = udzialKonta(b);
   if (u < 0.2) return '';
@@ -202,7 +210,7 @@ export function coTuJest(s, opcje = {}) {
     `Adres: ${o}   Stan na: ${dzien(d.miejsce.stan_na)}   Ostatni akt: ${d.miejsce.akt}`,
     `Czytasz jako: ${d.czytasz_jako.imie || 'zwiedzający'} (rola: ${R}; ${d.czytasz_jako.pewnosc})`,
     d.miejsce.podglad && 'TO JEST PODGLĄD: wszystko tutaj jest publiczne do czytania, a klucze próbne są jawne. Niczego prywatnego tu nie ma i nie wolno wkładać.',
-    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
+    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${zdanieRozmiaru(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
     'Ten tekst powstaje z danych w chwili, gdy o niego pytasz. Każdy adres zaczynający się od / dopisz do adresu wyżej.',
     '',
     '1. CO TO ZA MIEJSCE',
