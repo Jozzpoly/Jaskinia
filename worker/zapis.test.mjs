@@ -389,3 +389,30 @@ test('Z16. ponowienie czynności, której wersja została wydalona, nie zapisuje
   assert.equal(pon.ok, false);
   assert.equal(W.s.historia(X).length, ile, 'nic nie przybyło');
 });
+
+// Dopisane przy przenosinach na main (10 XII 2026): powrót do układu przywraca od 27 XI także okna płótna (okno/2), a od
+// 7 XII trwałe grupy (grupa/1). Obie leżą z widokiem, więc zapisana chwila ma trzymać ich wersje tak samo jak położeń;
+// inaczej w obszarze z ograniczoną historią grupa po kilku zmianach traciła tamtą wersję i cały powrót odmawiał (409),
+// a okno po cichu nie wracało na tamto miejsce.
+test('Z17. zapisana chwila trzyma też wersje grup i okien płótna; powrót do układu przywraca je przy ustawieniu 2', async () => {
+  const W = await swiat();
+  const K = await W.obszar('krótka', { historia: 2 });
+  const V = await W.poloz('jozz', K, 'widok/1', { nazwa: 'płótno' });
+  const A = await W.poloz('jozz', K, 'projekt/1', { nazwa: 'a' });
+  const B = await W.poloz('jozz', K, 'projekt/1', { nazwa: 'b' });
+  const gosc = W.s.spis({ rodzaj: 'gosc/1', limit: 5 })[0].id;
+  const grupa = (nazwa) => W.s.ruch('jozz', { op: op('gr'), co: 'poloz', rodzaj: 'grupa/1', wersja: 'dowolna', cechy: { widok: V, znak: 'g1', nazwa, czlonkowie: [A, B] } });
+  const okno = (x) => W.s.ruch('jozz', { op: op('ok'), co: 'poloz', rodzaj: 'okno/2', wersja: 'dowolna', cechy: { nazwa: 'okno', czyje: 'jozz', gosc, widok: V, rola: 'A', otwarte: true, x, y: 0.1, szer: 0.5, wys: 0.5 } });
+  const G = ok(await grupa('para')).rzecz;
+  const O = ok(await okno(0.1)).rzecz;
+  assert.equal(W.s.rzecz(G).obszar, K, 'kontrola przygotowania: grupa leży w obszarze swojego widoku');
+  const ch = ok(await W.s.ruch('jozz', { op: op('ch'), co: 'poloz', rodzaj: 'chwila/1', cechy: { nazwa: 'rano', widok: V, akt: W.s.ostatniNr() } })).rzecz;
+  for (const n of ['p2', 'p3', 'p4', 'p5']) ok(await grupa(n));
+  for (const x of [0.2, 0.3, 0.4, 0.5]) ok(await okno(x));
+  // kontrola: ustawienie działa, więc wersje sprzed chwili, których nic nie trzyma, odeszły
+  assert.ok(W.s.historia(G).some((h) => h.wydalone), 'grupa straciła jakieś wersje: ' + JSON.stringify(W.s.historia(G).map((h) => !!h.wydalone)));
+  assert.ok(W.s.historia(O).some((h) => h.wydalone), 'okno straciło jakieś wersje');
+  ok(await W.s.ruch('jozz', { op: op('pu'), co: 'przywroc-uklad', chwila: ch }));
+  assert.equal(W.s.rzecz(G).cechy.nazwa, 'para', 'grupa wróciła do wersji z chwili');
+  assert.equal(W.s.rzecz(O).cechy.x, 0.1, 'okno wróciło na tamto miejsce');
+});

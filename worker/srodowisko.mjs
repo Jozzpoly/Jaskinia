@@ -2577,11 +2577,13 @@ export class Srodowisko {
       const przed = pierwszy && pierwszy.n ? this.q(`SELECT nr FROM akty WHERE glowa = ? AND co = 'przesun' AND nr < ? ORDER BY nr DESC LIMIT 1`, glowa, pierwszy.n)[0] : null;
       if (przed) akty.add(przed.nr);
     }
-    // zapisane chwile układu: położenie (miejsce) i widok, którego dotyczą
+    // zapisane chwile układu: to, co przywraca powrót do układu (położenie, a od 27 XI i 7 XII także okno płótna okno/2
+    // i grupa), oraz widok, którego dotyczą. Te same rodzaje co w _przywrocUklad: chwila, która nie trzyma wersji grupy,
+    // w obszarze z ograniczoną historią po kilku zmianach grupy odmawiała całego powrotu (przenosiny na main, 10 XII 2026)
     let widok = null;
     const nazwa = nazwaRodzaju(r.rodzaj);
     if (nazwa === 'widok') widok = id;
-    else if (nazwa === 'miejsce') { try { const t = JSON.parse(r.tresc); widok = t && t.cechy && typeof t.cechy.widok === 'string' ? t.cechy.widok : null; } catch { widok = null; } }
+    else if (nazwa === 'miejsce' || nazwa === 'grupa' || r.rodzaj === 'okno/2') { try { const t = JSON.parse(r.tresc); widok = t && t.cechy && typeof t.cechy.widok === 'string' ? t.cechy.widok : null; } catch { widok = null; } }
     const chwile = widok ? this.wszystkie({ rodzaj: 'chwila', gdzie: { widok }, odlozone: 'nie' }).map((ch) => ch.cechy.akt).filter((x) => Number.isInteger(x)) : [];
     return { akty, chwile };
   }
