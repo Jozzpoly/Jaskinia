@@ -87,6 +87,15 @@ export function przeliczCalosc(lib) {
   t.active_days = Object.keys(posortowane).length;
   const naj = najwiekszyDzien(posortowane);
   if (naj) t.busiest_day = naj;
+  // PR-y całości (Statystyki, Stan): te same sumy co w starej (suma total, open i merged po repozytoriach, sprawdzone na jej pliku
+  // 10 XII: 925, 101, 511), liczone od nowa, bo liczby PR repozytoriów bywają już z domu (A1, 10 XII 2026). Bez tego okno całości
+  // mówiło inną liczbę niż karty repozytoriów.
+  const prs = (lib.repos || []).map((r) => r.prs).filter((p) => p && typeof p === 'object');
+  if (prs.length) {
+    t.prs = prs.reduce((s, p) => s + (liczba(p.total) || 0), 0);
+    t.prs_open = prs.reduce((s, p) => s + (liczba(p.open) || 0), 0);
+    t.prs_merged = prs.reduce((s, p) => s + (liczba(p.merged) || 0), 0);
+  }
   const wgNazwy = Object.fromEntries((lib.repos || []).map((r) => [r.name, r]));
   for (const f of lib.families || []) {
     const rs = (f.repos || []).map((n) => wgNazwy[n]).filter(Boolean);
