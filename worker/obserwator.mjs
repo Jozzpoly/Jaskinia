@@ -26,7 +26,7 @@ import { skrot } from './miejsce.mjs';
 // Adresy z zewnątrz sprawdza ta sama reguła, którą warstwa środowiska sprawdza cechę typu adres (nie jej kopia).
 import { poprawnyAdres as adresOk } from './srodowisko.mjs';
 // Trzecie źródło (7 XII 2026): GraphQL GitHuba z tokenem, świeże PR-y, CI, języki, głowa i szczegóły gałęzi (graf.mjs).
-import { podsumowanie, szczegolyGalezi } from './graf.mjs';
+import { podsumowanie, szczegolyGalezi, KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { zapamietajPlik } from './jaskinia-dane.mjs';
 import { koloWDomu } from './commity.mjs';
 
@@ -44,9 +44,8 @@ const PROBA = 'obserwator:proba'; // ostatnia próba (także nieudana): czas, st
 const STRON_GALEZI = 3;
 // Kiedy GraphQL ostatnio potwierdził fakty repozytorium i jego gałęzi (JSON {pełna nazwa: ms}); potwierdzenie bez zmiany treści
 // nie robi wersji rzeczy, więc jego czas trzymamy w meta. Świeże potwierdzenie (do 6 godzin) chroni przed cofnięciem do pliku.
-const GRAF_CZASY = 'obserwator:graf';
+const GRAF_CZASY = KLUCZ_GRAF_CZASY; // czyta je też składanie dokumentu twarzy (jaskinia-dane.mjs)
 const GRAF_G_CZASY = 'obserwator:graf-galezie';
-const SWIEZY_GRAF_MS = 6 * 60 * 60 * 1000;
 // Plan darmowy Workers: 50 podżądań na jedno wywołanie (alarm albo ręczne obejście). Zapas na repozytorium z partii: do 3 stron
 // REST i do 3 stron GraphQL.
 const NAJWIECEJ_PODZADAN = 50;

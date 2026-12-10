@@ -532,9 +532,9 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         domyslna_nazwa: { typ: 'tekst', opis: 'nazwa gałęzi domyślnej repozytorium (z API GitHuba albo pliku faktów)' },
         head_sha: { typ: 'tekst', opis: '7-znakowy skrót commita na gałęzi domyślnej' },
         pr_liczby: { typ: 'dowolne', opis: 'liczniki zgłoszeń PR {razem, otwarte, szkice, scalone, zamkniete}' },
-        ci: { typ: 'dowolne', opis: 'ostatni przebieg CI {stan, dzien, galaz}' },
+        ci: { typ: 'dowolne', opis: 'CI gałęzi domyślnej {stan, dzien, galaz, commit, przeplyw, adres}: najgorszy z najnowszych przebiegów każdego przepływu na najnowszym z sześciu ostatnich commitów, który ma przebieg; adres to strona przebiegu' },
         aktywnosc: { typ: 'dowolne', opis: 'zwarty rytm aktywności {dni (ostatnie <=60 dni z ruchem), aktywne_dni, merge}' },
-        jezyki: { typ: 'dowolne', opis: 'najważniejsze języki repozytorium [[jezyk, udzial]] (do 4 pozycji)' },
+        jezyki: { typ: 'dowolne', opis: 'najważniejsze języki repozytorium [[jezyk, udzial]] (do 6 pozycji, udział do dwóch miejsc po przecinku)' },
         notatka_stanu: { typ: 'dowolne', opis: 'notatka stanu z repozytorium {tytul, data, status, linia_statusu, faza, slowa_fazy, linia_fazy, nastepne, nastepne_linie, rodzaj_nastepnych, naglowek_nastepnych, wstep, linia_wstepu, plik, zmieniony, sha}: to, co repo samo mówi o swoim stanie, jeden do jednego z pola state pliku starej (dawniej stated); nastepne to lista zdań, nastepne_linie ich linie w pliku notatki' },
         ustalenia: { typ: 'dowolne', opis: 'wykryte rozjazdy prawdy repozytorium [{regula, waga, tytul, opis}] (do 5 pozycji)' },
         // Od 8 XII 2026 pola przeniesione ze starej jeden do jednego (plan przeniesienia starej, § 5.3): te same wartości, które

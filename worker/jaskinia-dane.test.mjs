@@ -7,8 +7,9 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { Miejsce } from './miejsce-do.mjs';
-import { obejdz } from './obserwator.mjs';
-import { ADRES_JASKINI, KLUCZ_PLIKU, KLUCZ_PLIKU_CZAS, DaneJaskini, zapamietajPlik, zlozWidok } from './jaskinia-dane.mjs';
+import { obejdz, ZR_API, ZR_OBA, ZR_PLIK } from './obserwator.mjs';
+import { ADRES_JASKINI, KLUCZ_PLIKU, KLUCZ_PLIKU_CZAS, DaneJaskini, zapamietajPlik, zlozWidok, ZRODLO_API } from './jaskinia-dane.mjs';
+import { KLUCZ_GRAF_CZASY } from './graf.mjs';
 import { zlozDane } from '../twarz/dane-starej.mjs';
 
 const WLAS = 'Jozzpoly';
@@ -180,4 +181,111 @@ test('JD6. zły wpis w pliku (null w repos) odpada przy składaniu: trasa oddaje
   const o = new DaneJaskini().odpowiedz(r, s);
   assert.equal(o.status, 200);
   assert.deepEqual(JSON.parse(o.tekst).repos.map((x) => x.name).sort(), ['Gloopipelago', 'JV-Web']);
+});
+
+// A1 grupa 1 (10 XII 2026): pola, które dom zna sam z GitHuba, idą do dokumentu z domu, a ich pochodzenie mówi lista pól.
+const CHWILA = Date.UTC(2026, 11, 8, 12, 0, 0);
+const zApi = (nazwa, cechy = {}) => ({ id: 'id-' + nazwa, rodzaj: 'repo/1', cechy: { pelna_nazwa: 'jozzpoly/' + nazwa.toLowerCase(), nazwa, adres: 'https://github.com/Jozzpoly/' + nazwa,
+  zrodlo_faktow: ZR_OBA, stan_na: '2026-12-08T11:00:00.000Z', ...cechy } });
+const plikZPustym = ({ bezGloopipelago = false } = {}) => {
+  const p = plikFaktow('2026-12-08T04:30+00:00');
+  // pola, które ma każde repozytorium pliku starej (tu: Gloopipelago, którego rzecz przyszła z samego pliku)
+  Object.assign(p.repos[1], { url: 'https://github.com/Jozzpoly/Gloopipelago', desc: null, created: '2026-03-01T00:00:00Z', pushed: '2026-12-01T00:00:00Z',
+    head_sha: 'feedbee1234567', empty: false, langs: [['Lua', 1]], ci: { runs: 2, def: { c: 'success', t: '2026-12-01T00:00:00Z', name: 'x', url: 'https://github.com/Jozzpoly/Gloopipelago/actions/runs/1' }, any: null },
+    api: true, api_gaps: [], api_fetched: '2026-12-08T04:00:00Z', prs: { total: 3, open: 1, draft: 0, merged: 2, closed: 0, open_list: [] } });
+  p.repos[0].langs = [['JavaScript', 0.701], ['HTML', 0.299]];
+  p.repos[0].ci = { runs: 40, def: { c: 'success', t: '2026-12-07T10:00:00Z', name: 'stary', url: 'https://github.com/Jozzpoly/JV-Web/actions/runs/7' }, any: { c: 'success', t: '2026-12-07T10:00:00Z', br: 'main' } };
+  p.repos[0].api = true; p.repos[0].api_gaps = []; p.repos[0].api_fetched = '2026-12-08T04:00:00Z'; p.repos[0].desc = 'stary opis'; p.repos[0].created = '2026-01-01T00:00:00Z'; p.repos[0].pushed = '2026-12-07T10:00:00Z';
+  p.repos.push({ name: 'Puste', short: 'Puste', private: false, default: null, empty: true, commits: 0, days: {}, branches: [], langs: [], ci: { runs: 0, def: null, any: null }, prs: { total: 0, open: 0, draft: 0, merged: 0, closed: 0, open_list: [] }, api: true, api_gaps: [] });
+  p.estate.totals = { ...p.estate.totals, prs: 8, prs_open: 2, prs_merged: 6, ci_runs: 42 };
+  if (bezGloopipelago) p.repos = p.repos.filter((r) => r.name !== 'Gloopipelago');
+  return p;
+};
+const rzeczyGrupy1 = () => [
+  zApi('JV-Web', { opis: 'Pojazdy w przeglądarce', utworzone: '2026-01-02T03:04:05Z', ostatni_push: '2026-12-08T11:00:00Z', domyslna_nazwa: 'main', head_sha: '1234567',
+    jezyki: [['JavaScript', 0.7], ['HTML', 0.3]], pr_liczby: { razem: 9, otwarte: 2, szkice: 1, scalone: 6, zamkniete: 1 },
+    ci: { stan: 'failure', dzien: '2026-12-08T10:00:00Z', galaz: 'main', commit: '1234567', przeplyw: 'ci', adres: 'https://github.com/Jozzpoly/JV-Web/actions/runs/9' } }),
+  // obejście z samego pliku (API nie odpowiadało) nadpisało tę rzecz wartościami z pliku: nic z niej nie jest z domu
+  { id: 'id-Gloopipelago', rodzaj: 'repo/1', cechy: { pelna_nazwa: 'jozzpoly/gloopipelago', nazwa: 'Gloopipelago', adres: 'https://github.com/Jozzpoly/Gloopipelago', opis: 'z pliku', head_sha: '7654321', zrodlo_faktow: ZR_PLIK, stan_na: '2026-12-08T04:30:00.000Z' } },
+  // puste repozytorium: API podaje gałąź domyślną „main”, GraphQL w pełnej odpowiedzi nie ma głowy, CI ani języków
+  zApi('Puste', { domyslna_nazwa: 'main', utworzone: '2026-09-24T18:54:21Z', ostatni_push: '2026-09-24T18:54:21Z', zrodlo_faktow: ZR_API, pr_liczby: { razem: 0, otwarte: 0, szkice: 0, scalone: 0, zamkniete: 0 } }),
+];
+
+test('JD7. pola z GitHuba, które dom zna (lista API i GraphQL), idą z domu; potwierdzenie starsze niż 6 godzin i rzecz z samego pliku zostają plikiem', () => {
+  assert.equal(ZRODLO_API, ZR_API, 'składanie rozpoznaje rzecz z API po tym samym początku, który pisze obserwator');
+  const swieze = { 'jozzpoly/jv-web': CHWILA - 10 * 60000, 'jozzpoly/gloopipelago': CHWILA - 60000, 'jozzpoly/puste': CHWILA - 20 * 60000 };
+  const w = zlozWidok(plikZPustym(), rzeczyGrupy1(), { graf: { czasy: swieze, teraz: CHWILA } });
+  const jv = w.repos.find((x) => x.name === 'JV-Web');
+  assert.equal(jv.desc, 'Pojazdy w przeglądarce');
+  assert.equal(jv.created, '2026-01-02T03:04:05Z');
+  assert.equal(jv.pushed, '2026-12-08T11:00:00Z');
+  assert.equal(jv.head_sha, '1234567', 'głowa w siedmiu znakach, jak w całym domu');
+  assert.equal(jv.empty, false);
+  assert.deepEqual(jv.langs, [['JavaScript', 0.7], ['HTML', 0.3]]);
+  assert.deepEqual(jv.ci, { runs: 40, any: { c: 'success', t: '2026-12-07T10:00:00Z', br: 'main' },
+    def: { c: 'failure', t: '2026-12-08T10:00:00Z', name: 'ci', url: 'https://github.com/Jozzpoly/JV-Web/actions/runs/9', sha: '1234567' } }, 'CI gałęzi domyślnej z domu, liczba przebiegów jeszcze z pliku');
+  assert.deepEqual({ ...jv.prs }, { total: 9, open: 2, draft: 1, merged: 6, closed: 1, first: '2026-11-04T00:13:18Z', open_list: [] }, 'liczby PR z domu bez względu na wiek rzeczy, lista otwartych jeszcze z pliku');
+  assert.equal(jv.api, true);
+  assert.deepEqual(jv.api_gaps, []);
+  assert.equal(jv.api_fetched, '2026-12-08T11:50:00Z');
+  // obejście z samego pliku: rzecz mówi „plik”, więc dokument zostaje przy pliku, choć potwierdzenie GraphQL jest świeże
+  const gl = w.repos.find((x) => x.name === 'Gloopipelago');
+  assert.equal(gl.desc, null, 'opis Gloopipelago zostaje taki, jaki jest w pliku (tu: brak)');
+  assert.equal(gl.head_sha, 'feedbee1234567');
+  assert.equal(gl.prs.total, 3);
+  // puste repozytorium: bez gałęzi domyślnej, choć API podaje „main”
+  const pu = w.repos.find((x) => x.name === 'Puste');
+  assert.equal(pu.empty, true);
+  assert.equal(pu.default, null);
+  assert.equal(pu.head_sha, null);
+  assert.deepEqual(pu.langs, []);
+  assert.equal(pu.ci.def, null);
+  // sumy PR całości liczone od nowa z repozytoriów (w pliku 8, 2, 6): JV-Web 9 z domu, Puste 0 z domu, Gloopipelago 3 z pliku
+  assert.equal(w.estate.totals.prs, 12);
+  assert.equal(w.estate.totals.prs_open, 3);
+  assert.equal(w.estate.totals.prs_merged, 8);
+  assert.equal(w.estate.totals.ci_runs, 42, 'przebiegi CI całości jeszcze z pliku');
+  const P = w.estate.zrodla.pola;
+  for (const p of ['name', 'url', 'private', 'desc', 'created', 'pushed']) assert.deepEqual([p, P.repo[p].dom, P.repo[p].plik], [p, 2, 1], `${p}: dwie rzeczy z API, jedna z samego pliku`);
+  assert.deepEqual([P.repo.default.dom, P.repo.default.plik], [2, 1], 'gałąź domyślna pustego repozytorium (null) też jest wiedzą domu');
+  for (const p of ['head_sha', 'empty', 'langs', 'ci.def', 'api', 'api_gaps', 'api_fetched', 'prs.liczby']) assert.deepEqual([p, P.repo[p].dom, P.repo[p].plik], [p, 2, 1], `${p}: GraphQL potwierdził dwa`);
+  assert.deepEqual([P.repo['ci.runs'].dom, P.repo['ci.runs'].plik], [0, 3], 'liczba przebiegów CI jeszcze z pliku we wszystkich');
+  assert.equal(P.calosc['estate.totals.prs'].skad, 'plik', 'liczby PR Gloopipelago są z pliku, więc suma nie jest w całości z domu');
+
+  // potwierdzenie GraphQL sprzed ponad 6 godzin: głowa, języki, CI i PR wracają do pliku, lista API zostaje z domu
+  const stare = { 'jozzpoly/jv-web': CHWILA - 7 * 3600000, 'jozzpoly/puste': CHWILA - 7 * 3600000 };
+  const w2 = zlozWidok(plikZPustym(), rzeczyGrupy1(), { graf: { czasy: stare, teraz: CHWILA } });
+  const jv2 = w2.repos.find((x) => x.name === 'JV-Web');
+  assert.equal(jv2.desc, 'Pojazdy w przeglądarce', 'lista API nie zależy od GraphQL');
+  assert.equal(jv2.head_sha, 'abcdef1234567', 'głowa z pliku');
+  assert.deepEqual(jv2.langs, [['JavaScript', 0.701], ['HTML', 0.299]]);
+  assert.equal(jv2.ci.def.name, 'stary');
+  assert.equal(jv2.api_fetched, '2026-12-08T04:00:00Z');
+  assert.equal(w2.estate.zrodla.pola.repo.head_sha.dom, 0);
+  assert.equal(w2.estate.zrodla.pola.repo.desc.dom, 2);
+  // puste repozytorium bez świeżego GraphQL: pustość z pliku, a z nią brak gałęzi domyślnej
+  assert.equal(w2.repos.find((x) => x.name === 'Puste').default, null);
+  assert.deepEqual([w2.estate.zrodla.pola.repo.default.dom, w2.estate.zrodla.pola.repo.default.plik], [1, 2], 'gałąź domyślna pustego idzie za pochodzeniem pustości');
+
+  // bez meta obserwatora (twarz złożona przed pierwszym obejściem z tokenem) albo bez obiektu graf: nic z GraphQL
+  const w3 = zlozWidok(plikZPustym(), rzeczyGrupy1(), { graf: { czasy: null, teraz: CHWILA } });
+  assert.equal(w3.repos.find((x) => x.name === 'JV-Web').head_sha, 'abcdef1234567');
+  const w4 = zlozWidok(plikZPustym(), rzeczyGrupy1());
+  assert.equal(w4.repos.find((x) => x.name === 'JV-Web').desc, 'stary opis', 'bez obiektu graf składanie jest takie jak przed A1 grupa 1 (twarz u siebie)');
+});
+
+test('JD8. dom składa dokument z chwilami potwierdzeń GraphQL z meta obserwatora: wszystkie liczby PR z domu dają sumy PR z domu', () => {
+  const meta = new Map([[KLUCZ_PLIKU_CZAS, '2026-12-08T04:30:00.000Z'], [KLUCZ_PLIKU, JSON.stringify(plikZPustym({ bezGloopipelago: true }))],
+    [KLUCZ_GRAF_CZASY, JSON.stringify({ 'jozzpoly/jv-web': CHWILA - 60000, 'jozzpoly/puste': CHWILA - 60000 })]]);
+  const rdzen = { meta: (k) => meta.get(k) ?? null, teraz: () => CHWILA };
+  const rzeczy = rzeczyGrupy1().filter((x) => x.cechy.nazwa !== 'Gloopipelago');
+  const srod = { ostatniNr: () => 7, dla: () => ({ wszystkie: () => rzeczy }) };
+  const o = new DaneJaskini().odpowiedz(rdzen, srod);
+  assert.equal(o.status, 200);
+  const d = JSON.parse(o.tekst);
+  assert.equal(d.repos.find((x) => x.name === 'JV-Web').head_sha, '1234567');
+  assert.equal(d.estate.zrodla.pola.repo.head_sha.dom, 2);
+  // bez Gloopipelago wszystkie liczby PR są z domu, więc i ich suma
+  assert.equal(d.estate.zrodla.pola.calosc['estate.totals.prs'].skad, 'dom');
+  assert.equal(d.estate.totals.prs, 9);
 });
