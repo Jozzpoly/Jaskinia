@@ -137,7 +137,8 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   if (poswiadczenieSesji) naglowki.set('x-sesja-pos', String(poswiadczenieSesji).slice(0, 256));
   if (zywe) {
     // Kanał na żywo. Przeglądarka nie umie dołączyć klucza do otwarcia połączenia, więc wolno je otworzyć bez klucza:
-    // takie połączenie poza podglądem niczego nie słyszy, dopóki nie przedstawi się kluczem pierwszą wiadomością.
+    // takie połączenie poza podglądem słyszy tylko dzwonek danych otwartych (odcisk dokumentu Jaskini i chwilę potwierdzenia
+    // z GitHuba, A1 10 XII 2026), a ruchy w domu dopiero wtedy, gdy przedstawi się kluczem pierwszą wiadomością.
     // Obca strona nie otworzy go z przeglądarki uczestnika: przyjmujemy własny adres albo brak adresu (agent bez przeglądarki).
     if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ blad: 'to są drzwi kanału na żywo: potrzebne połączenie WebSocket (nagłówek Upgrade: websocket)' }, 426);
     const skad = request.headers.get('origin');

@@ -13,12 +13,13 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
-import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
+import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zrobMiejsce } from './zywe.mjs';
+import { rzutOka, KLUCZ_PCHNIEC } from './rzut.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
 import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, obsluzAgentow, agentZTokenu } from './agenci.mjs';
 const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
-import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
+import { ADRES_JASKINI, DaneJaskini, KLUCZ_SPRAWDZONE } from './jaskinia-dane.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
@@ -30,6 +31,23 @@ const SPOKOJNE_KOLO_MIN = 60;
 // a nie po 30: pierwsze przeliczenie trwa wtedy kilkanaście minut zamiast kilku godzin. Potem zwykły rytm.
 const KOLO_LICZENIA_MIN = 2;
 const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądania i otwartego gniazda budzik zasypia do następnego wejścia (poz. 201)
+// Rytm żywego domu (A1, 10 XII 2026, Opus Code na prośbę Fable: „dane nie starsze niż próg wyliczony z budżetu”). Działa tylko
+// pod jego adresem (nie na podglądzie), z tokenem GitHuba i z OBSERWATOR_RZUT_MIN w ustawieniach; gdzie indziej wszystko po
+// staremu. Co RZUT minut rzut oka (rzut.mjs: jedno zapytanie GraphQL, ok. 3 zapisane wiersze z budzikiem i sumą doby); pełne
+// obejście (ok. 2 200 czytanych, 23 zapisane) co pół godziny, po wykrytym pushu najwyżej co 5 minut i raz jeszcze 5 minut po
+// zmianie, bo CI kończy się zwykle chwilę po pushu. Dom pod jego adresem nie zasypia: poz. 201 to brak płatnych usług i brak
+// psucia w ciszy, a darmowy plan nie kosztuje nic; koszt ciszy to ok. 2,2% dobowej puli zapisów konta i 1,2% odczytów
+// (rachunek w docs/dane-jaskini.md). Gdy to Miejsce przeczyta w dobie ponad CIASNO_CZYTANYCH wierszy, rytm zwalnia.
+const RZUT_MIN = 2;
+const OKRES_PELNY_MIN = 30;
+const ODSTEP_PELNYCH_MIN = 5;
+const DOGON_MIN = 5;
+const CIASNO_CZYTANYCH = 400000;
+const CIASNO_RZUT_MIN = 5;
+const CIASNO_ODSTEP_MIN = 15;
+const OSTATNIE_PELNE = 'obserwator:pelne';
+const DOGON = 'obserwator:dogon';
+const POTWIERDZONE = 'obserwator:potwierdzone';
 const ADRES_MIEJSCA = 'miejsce:adres';
 const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
 const odmowa = (o) => new Response(JSON.stringify(o, null, 2), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -160,6 +178,76 @@ export class Miejsce {
     return Number.isFinite(n) && n > 0 ? Math.min(1440, Math.max(5, n)) : 30;
   }
 
+  // Żywy dom: pod jego adresem, z tokenem i z rytmem rzutu w ustawieniach (zob. RZUT_MIN). Podgląd nigdy: każdy ma własną bazę,
+  // a budzik bez snu na kilku podglądach zjadałby wspólną pulę konta (AGENTS.md, pkt 13).
+  _zywyDom() {
+    return !this._podglad && !!this.env.GITHUB_DANE_TOKEN && this.env.OBSERWATOR_RZUT_MIN != null && String(this.env.OBSERWATOR_RZUT_MIN).trim() !== '';
+  }
+
+  _coMinutRzutu() {
+    const n = Number(this.env.OBSERWATOR_RZUT_MIN);
+    return Number.isFinite(n) && n > 0 ? Math.min(30, Math.max(1, n)) : RZUT_MIN;
+  }
+
+  // Dom potwierdził z GitHuba, że ma bieżące commity: chwila w meta (jeden wiersz) i w pamięci dokumentu Jaskini.
+  _potwierdz(teraz) {
+    const iso = new Date(teraz).toISOString();
+    try { this.rdzen.ustawMeta(KLUCZ_SPRAWDZONE, iso); } catch { /* chwila potwierdzenia to miara, nie warunek */ }
+    this.daneJaskini.potwierdzone(iso);
+  }
+
+  // Jedno obudzenie żywego domu: rzut oka albo pełne obejście. Zwraca, za ile milisekund ma przyjść następne.
+  async _rytmZywy() {
+    const teraz = this.rdzen.teraz();
+    const ciasno = (Number(this.budzet.dzis().czytane) || 0) > CIASNO_CZYTANYCH;
+    const rzutMs = (ciasno ? Math.max(CIASNO_RZUT_MIN, this._coMinutRzutu()) : this._coMinutRzutu()) * MINUTA_MS;
+    const odstepMs = (ciasno ? CIASNO_ODSTEP_MIN : ODSTEP_PELNYCH_MIN) * MINUTA_MS;
+    const ostatnie = Number(this.rdzen.meta(OSTATNIE_PELNE)) || 0;
+    const dogon = Number(this.rdzen.meta(DOGON)) || 0;
+    const bylaMapa = !!this.rdzen.meta(KLUCZ_PCHNIEC);
+    const r = await rzutOka({ fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN, owner: this.env.OBSERWATOR_WLASCICIEL || WLASCICIEL_GITHUBA, czytaj: (k) => this.rdzen.meta(k) });
+    const zmiana = r.ok && r.zmiany.length > 0;
+    const pora = teraz - ostatnie >= OKRES_PELNY_MIN * MINUTA_MS || (dogon > 0 && teraz >= dogon);
+    if (!pora && !zmiana) {
+      // nic nie wypchnięto od pełnego obejścia, które policzyło wszystko: stan z GitHuba jest potwierdzony na tę chwilę
+      if (r.ok && this.rdzen.meta(POTWIERDZONE) === '1') this._potwierdz(teraz);
+      return rzutMs;
+    }
+    // seria pushów to jedno obejście: zmiana poczeka na odstęp (mapa pushów zostaje stara, więc następny rzut ją zobaczy)
+    if (!pora && teraz - ostatnie < odstepMs) return Math.max(MINUTA_MS, Math.min(rzutMs, ostatnie + odstepMs - teraz));
+    const w = await this._obejdz();
+    this.rdzen.ustawMeta(OSTATNIE_PELNE, String(teraz));
+    const c = w && w.commity;
+    const pewne = !!(w && w.ok && c && Array.isArray(c.luki) && !c.luki.length && !c.w_toku);
+    // mapa pushów idzie do domu po każdym udanym obejściu, także niepełnym: inaczej jedna uparta luka budziłaby pełne obejście
+    // co 5 minut przez całą dobę; to, czego nie policzono, łapie następne pełne obejście, a pasek pokazuje rosnący wiek
+    if (r.ok && w && w.ok) this.rdzen.ustawMeta(KLUCZ_PCHNIEC, JSON.stringify(r.mapa));
+    if ((this.rdzen.meta(POTWIERDZONE) === '1') !== pewne) this.rdzen.ustawMeta(POTWIERDZONE, pewne ? '1' : '0');
+    if (pewne) this._potwierdz(teraz);
+    // dogonienie tylko po prawdziwym pushu: pierwszy rzut oka po starcie („wszystko nowe”, bo mapy jeszcze nie było) go nie robi
+    if (zmiana && bylaMapa) this.rdzen.ustawMeta(DOGON, String(teraz + DOGON_MIN * MINUTA_MS));
+    else if (dogon) this.rdzen.ustawMeta(DOGON, '0');
+    const liczy = !!(c && c.w_toku > 0 && c.nowe > 0);
+    return liczy ? KOLO_LICZENIA_MIN * MINUTA_MS : rzutMs;
+  }
+
+  // Dzwonek danych Jaskini: odcisk dokumentu i chwila potwierdzenia do każdego otwartego połączenia, tylko gdy coś z tego się
+  // zmieniło. Dokument składa się tu tylko wtedy, gdy ktoś słucha (bez połączeń nic nie czyta bazy). `ws`: jedno połączenie,
+  // które właśnie weszło (dostaje stan od razu, żeby nie przegapić zmiany między pobraniem dokumentu a otwarciem kanału).
+  _dzwonekJaskini(ws = null) {
+    const gniazda = ws ? [ws] : this._gniazda();
+    if (!gniazda.length) return 0;
+    const o = this.daneJaskini.stan(this.rdzen, this.srod);
+    if (o.status !== 200) return 0;
+    const w = { t: 'jaskinia', odcisk: o.odcisk, sprawdzone: o.sprawdzone || null };
+    if (!ws) {
+      const klucz = w.odcisk + '|' + w.sprawdzone;
+      if (klucz === this._ostatniDzwonek) return 0;
+      this._ostatniDzwonek = klucz;
+    }
+    return rozglosWszystkim(gniazda, w);
+  }
+
   // Pierwszy alarm: po zasiewie, gdy obserwator ma tu wstęp i nikt jeszcze nie ustawił alarmu. Wszystko, co dotyka
   // alarmów, jest opcjonalne: w sprawdzianach ctx.storage ma tylko sql.
   async _pierwszyAlarm() {
@@ -187,7 +275,11 @@ export class Miejsce {
     if (this.srod.pociagniete) { dodatkowe = { ...dodatkowe, calosc: true }; this.srod.pociagniete = 0; }
     if (teraz === przed && !dodatkowe.calosc) return 0;
     const gniazda = this._gniazda();
-    return gniazda.length ? rozglos(gniazda, { t: 'akt', akt: teraz, ...dodatkowe }, { podglad: this._podglad, maWstep: this._maWstep }) : 0;
+    if (!gniazda.length) return 0;
+    const ile = rozglos(gniazda, { t: 'akt', akt: teraz, ...dodatkowe }, { podglad: this._podglad, maWstep: this._maWstep });
+    // ruch mógł zmienić dokument Jaskini (rzecz repo/1, odpowiedź pod uwagą): dzwonek, gdy zmieniła się jego treść
+    try { this._dzwonekJaskini(); } catch { /* dzwonek to wygoda */ }
+    return ile;
   }
 
   // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
@@ -198,43 +290,52 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false, liczy = false;
+    let rzadko = false, liczy = false, zaMs = null;
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
+    const zywy = this._zywyDom();
     try {
       await this._zasiew();
       // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
       if (!this.budzet.automatMaDosc()) {
-        const w = await this._obejdz();
-        rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
-        // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
-        // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
-        liczy = !!(w && w.commity && w.commity.w_toku > 0 && w.commity.nowe > 0);
+        if (zywy) zaMs = await this._rytmZywy();
+        else {
+          const w = await this._obejdz();
+          rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
+          // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
+          // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
+          liczy = !!(w && w.commity && w.commity.w_toku > 0 && w.commity.nowe > 0);
+        }
       } else rzadko = true;
     } catch (e) {
       console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
     } finally {
       // to, co obserwator przyniósł, otwarte strony widzą od razu, tak jak ruch ręki albo agenta
       try { this._rozglosZmiane(przed); } catch { /* rozgłoszenie to wygoda */ }
+      // dzwonek danych Jaskini także bez nowego aktu: liczby commitów leżą w meta, a chwila potwierdzenia idzie co rzut oka
+      try { this._dzwonekJaskini(); } catch { /* dzwonek to wygoda */ }
       // Doba ciszy usypia budzik (poz. 201). Miejsce bez zapisu obecności (nikt nie wszedł od wdrożenia tej zasady) liczy
       // dobę od pierwszego alarmu: inaczej nie zasnąłby budzik właśnie tego Miejsca, którego nikt nie odwiedza (uwaga
       // Fable, 27 XI 2026). Błąd przy obecności zostawia budzik na chodzie, bo następny alarm ma się ustawić zawsze.
-      // Zapis obecności stoi przed zamknięciem budżetu, żeby wliczył się do kosztu tego obudzenia.
+      // Zapis obecności stoi przed zamknięciem budżetu, żeby wliczył się do kosztu tego obudzenia. Żywy dom nie zasypia.
       let spi = false;
-      try {
-        const teraz = this.rdzen.teraz();
-        let ost = this.ostatniaObecnosc || Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
-        if (!ost) { ost = teraz; this.ostatniaObecnosc = teraz; this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz)); }
-        spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
-      } catch { /* budzik zostaje na chodzie */ }
+      if (!zywy) {
+        try {
+          const teraz = this.rdzen.teraz();
+          let ost = this.ostatniaObecnosc || Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
+          if (!ost) { ost = teraz; this.ostatniaObecnosc = teraz; this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz)); }
+          spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
+        } catch { /* budzik zostaje na chodzie */ }
+      }
       this.budzet.zamknij(znacznik);
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
-        const co = liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : this._coMinut();
-        try { await this.ctx.storage?.setAlarm?.(Date.now() + co * MINUTA_MS); } catch { /* następne wejście ustawi alarm od nowa */ }
+        const coMs = zywy && zaMs != null && !rzadko ? zaMs
+          : (liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : zywy ? this._coMinutRzutu() : this._coMinut()) * MINUTA_MS;
+        try { await this.ctx.storage?.setAlarm?.(Date.now() + coMs); } catch { /* następne wejście ustawi alarm od nowa */ }
       }
     }
   }
@@ -416,7 +517,7 @@ export class Miejsce {
     if (request.method === 'GET' && sciezka === ADRES_JASKINI) {
       const o = this.daneJaskini.odpowiedz(this.rdzen, this.srod);
       if (o.status !== 200) return odmowa({ ok: false, status: o.status, blad: o.blad });
-      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak } });
+      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak, 'x-jaskinia-odcisk': o.odcisk } });
     }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
@@ -562,6 +663,8 @@ export class Miejsce {
     // Przyjęcie w sposób, który pozwala obiektowi zasnąć między wiadomościami: połączenie stoi, a czas nie biegnie.
     this.ctx.acceptWebSocket(serwer);
     przyjmijGniazdo(serwer, { kto: request.headers.get('x-kto') || null, pos: request.headers.get('x-sesja-pos') || null, podglad: this._podglad, akt: this.srod.ostatniNr(), gniazda: this._gniazda(), widac: this._widac, maWstep: this._maWstep });
+    // stan danych Jaskini od razu (A1): strona porównuje odcisk z tym, który dostała razem z dokumentem
+    try { this._dzwonekJaskini(serwer); } catch { /* dzwonek to wygoda */ }
     return { klient };
   }
 

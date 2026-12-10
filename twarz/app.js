@@ -19,7 +19,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const NF = new Intl.NumberFormat('pl-PL');
 const fmt = n => NF.format(n);
 const DAY = 86400;
-const SNAP = D.estate.generated_ts;
+let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = Object.fromEntries(D.repos.map(r => [r.name, r]));
@@ -864,7 +864,7 @@ const DECISION_STAMP = { ty: 'Twoje', agent: 'Dla agenta', zostaw: 'Zostaje' };
 const WHO = { ty: 'decyzja Twoja', agent: 'może zrobić agent', 'ty+agent': 'Ty decydujesz, agent może wykonać' };
 const decision = {}; // finding id -> {status, at, facts, title}
 const ALL_FINDINGS = D.repos.flatMap(r => r.findings || []);
-const CH = D.estate.changes || null;
+let CH = D.estate.changes || null;
 const NEWF = new Set(CH?.findings_new || []);
 const MOVED = Object.fromEntries((CH?.moved || []).map(m => [m.repo, m]));
 function loadPref(k, d0) { try { const v = localStorage.getItem('bib:' + k); return v == null ? d0 : JSON.parse(v); } catch { return d0; } }
@@ -2006,8 +2006,41 @@ if (!JASK) addEventListener('resize', () => {
   }, 260);
 });
 
+/* Fresh data from the house without reloading the page (A1, 10 Dec 2026, Opus Code). Windows keep references to D, R, FAM
+   and the lists built from them, so the new document goes into the SAME objects and arrays; what was computed once at load
+   (parcel numbers, the phoenix list, findings, changes) is computed again here, the same way as at load. */
+function refillObj(o, n) { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n); }
+function refillArr(a, n) { a.splice(0, a.length, ...n); }
+function bibPrzyjmijDane(n) {
+  if (!n || typeof n !== 'object' || !n.estate || !Array.isArray(n.repos)) return false;
+  for (const k of Object.keys(D)) if (!(k in n)) delete D[k];
+  for (const [k, v] of Object.entries(n)) { if (Array.isArray(D[k]) && Array.isArray(v)) refillArr(D[k], v); else D[k] = v; }
+  SNAP = D.estate.generated_ts;
+  refillObj(R, Object.fromEntries(D.repos.map(r => [r.name, r])));
+  refillObj(FAM, Object.fromEntries((D.families || []).map(f => [f.id, f])));
+  refillObj(LESSON, Object.fromEntries((D.lessons || []).map(l => [l.id, l])));
+  refillArr(FOUNDED, D.repos.filter(r => r.first_ts).sort((a, b) => a.first_ts - b.first_ts));
+  FOUNDED.forEach((r, i) => { r.no = i + 1; });
+  D.repos.filter(r => !r.first_ts).forEach(r => { r.no = FOUNDED.length + 1; });
+  refillArr(FENIKS, D.repos.filter(r => r.last_ts && ageDays(r.last_ts) <= 14 && r.life !== 'zakończone').sort((a, b) => b.last_ts - a.last_ts));
+  refillArr(ALL_FINDINGS, D.repos.flatMap(r => r.findings || []));
+  CH = D.estate.changes || null;
+  NEWF.clear(); for (const f of CH?.findings_new || []) NEWF.add(f);
+  refillObj(MOVED, Object.fromEntries((CH?.moved || []).map(m => [m.repo, m])));
+  if (window.__BIB) { window.__BIB.SNAP = SNAP; window.__BIB.CH = CH; }
+  return true;
+}
+/* only the moment the house last confirmed the data with GitHub moved on: the same data, a later "now" */
+function bibUstawChwile(ts) {
+  if (!Number.isFinite(ts) || ts <= SNAP) return false;
+  SNAP = ts; D.estate.generated_ts = ts;
+  if (window.__BIB) window.__BIB.SNAP = SNAP;
+  return true;
+}
+
 /* Jaskinia reuses every panel of the Library through this one door */
 if (JASK) window.__BIB = {
+  przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, toast, copyText, openUrl,
