@@ -122,6 +122,16 @@ function czekaPowodPop(m, p, anchor) {
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' }))), anchor);
   inp.focus();
 }
+/* what is unfolded lives in the window's own state too: the window draws itself again on every save of his state, and a
+   fresh <details> would fold back under his hand */
+const czOtwarte = (c, k) => !!obj(c.win.st.otwarte)[k];
+function czOtworz(c, k, on) {
+  if (czOtwarte(c, k) === !!on) return;
+  const o = { ...obj(c.win.st.otwarte) };
+  if (on) o[k] = 1; else delete o[k];
+  c.win.st.otwarte = o;
+  c.save();
+}
 /* the project a house id stands for (the face knows repo/1 ids by name: estate.zrodla.repo_id) */
 function czProjekt(id) {
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
@@ -134,14 +144,20 @@ function czekaWiersz(m, p, c, odlozona) {
   const kiedy = p.kiedy ? ago(Math.round(p.kiedy / 1000)) : '';
   const obsz = CZ.obszary || {};
   const proj = czProjekt(p.rzecz) || arr(p.cechy.dotyczy).map(czProjekt).find(Boolean) || null;
-  const ustaw = patch => { c.win.st.pozniej = { ...obj(c.win.st.pozniej), ...patch }; for (const k of Object.keys(c.win.st.pozniej)) if (c.win.st.pozniej[k] == null) delete c.win.st.pozniej[k]; c.save(); czekaPokaz(); };
+  // "Nie teraz" goes into this window; "Wróć do listy" takes it out of every czeka window (the bar counts their union, so
+  // taking it out of one would leave it set aside: found by hand on the local scene, two windows, 10 Dec)
+  const odloz = () => { c.win.st.pozniej = { ...obj(c.win.st.pozniej), [p.id]: Date.now() }; c.save(); czekaPokaz(); };
+  const przywroc = () => {
+    for (const sp of arr(store.spaces)) for (const w of Object.values(obj(sp.L && sp.L.wins))) if (w && w.type === 'czeka' && w.st && w.st.pozniej && p.id in w.st.pozniej) { const o = { ...w.st.pozniej }; delete o[p.id]; w.st.pozniej = o; }
+    c.save(); czekaPokaz();
+  };
   return h('li', { class: 'cz-p' + (odlozona ? ' cz-odl' : '') },
     h('div', { class: 'sl-main' },
       h('b', { class: 'cz-co', text: t('{0} proponuje {1}', p.od, m.coChce(p)) }),
       h('small', { text: [m.gdzie(p, obsz), kiedy, p.powod ? t('powód agenta: {0}', p.powod) : ''].filter(Boolean).join(' · ') }),
       h('p', { class: 'uw-ans cz-zmieni', text: m.coZmieni(p, obsz) }),
       odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz) + ' ' + m.coJesliNic(p) }),
-      h('details', { class: 'cz-tresc' }, h('summary', { text: p.rodzaj === 'slowo/1' ? t('Całe słowo') : t('Dane propozycji') }),
+      h('details', { class: 'cz-tresc', open: czOtwarte(c, p.id), ontoggle: e => czOtworz(c, p.id, e.currentTarget.open) }, h('summary', { text: p.rodzaj === 'slowo/1' ? t('Całe słowo') : t('Dane propozycji') }),
         h('pre', { text: d.tekst }), d.uciete ? h('small', { text: t('(ucięte: pokazane {0} z {1} znaków; całość w domu)', d.tekst.length, d.znakow) }) : null),
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
       h('span', { class: 'cz-linki' },
@@ -153,8 +169,8 @@ function czekaWiersz(m, p, c, odlozona) {
       h('button', { class: 'btn ghost', type: 'button', text: t('Odrzuć'), 'aria-label': t('Odrzuć: {0}', m.coChce(p)), onclick: e => czekaRozstrzygnij(m, p, 'odrzuc', e.currentTarget) }),
       h('button', { class: 'btn ghost', type: 'button', text: t('z powodem'), 'aria-label': t('Odrzuć z powodem: {0}', m.coChce(p)), onclick: e => czekaPowodPop(m, p, e.currentTarget) }),
       odlozona
-        ? h('button', { class: 'btn ghost', type: 'button', text: t('Wróć do listy'), title: t('Znów liczy się w pasku'), onclick: () => ustaw({ [p.id]: null }) })
-        : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: () => ustaw({ [p.id]: Date.now() }) }))
+        ? h('button', { class: 'btn ghost', type: 'button', text: t('Wróć do listy'), title: t('Znów liczy się w pasku'), onclick: przywroc })
+        : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: odloz }))
       : null);
 }
 /* the conversation under his remarks, both directions, from what 55-feedback.js already read (rozmowaDomu); each one
@@ -194,7 +210,8 @@ function renderCzeka(box, c) {
     if (!m) { body.replaceChildren(h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
     const ja = !!miejsceJa;
     const { teraz, odlozone } = m.podziel(CZ.surowe || [], czPozniej());
-    body.replaceChildren(
+    // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
+    body.replaceChildren(...[
       h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
@@ -203,10 +220,10 @@ function renderCzeka(box, c) {
               : h('p', { class: 'set-note', text: ja ? t('Żaden agent nic Ci teraz nie proponuje. Uwaga: prośby i pytania agentów do Ciebie przychodzą dziś jeszcze w rozmowie z nimi (czat), nie tutaj; dojdą tutaj, gdy dom będzie miał jeden rodzaj wiadomości.') : t('Żaden agent nic teraz nie proponuje właścicielowi.') }),
         teraz.length && !ja ? h('p', { class: 'set-note', text: t('Przyjmuje albo odrzuca właściciel.') }) : null),
       odlozone.length ? h('section', { class: 'cz-s' },
-        h('details', { class: 'cz-odlozone' }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlozone.length) }),
+        h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlozone.length) }),
           h('ul', { class: 'set-list cz-list' }, odlozone.map(p => czekaWiersz(m, p, c, true))))) : null,
       ...czekaRozmowa(c),
-      h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) }));
+      h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean));
   };
   CZ.rysuj.add(draw);
   c.onDispose(() => CZ.rysuj.delete(draw));
