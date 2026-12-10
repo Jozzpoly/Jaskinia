@@ -113,12 +113,53 @@ function snapAgeText() {
 }
 function builtShort() { return BUILD.built ? dshort(new Date(BUILD.built.replace('Z', ':00Z'))) : '?'; }
 /* the data are no longer a snapshot someone has to refresh: GitHub facts come through the Place, the rest from the facts
-   file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself) */
+   file an automaton recounts every few hours (8 Dec; the owner, 21 Oct: what can be automated should run by itself).
+   Since 10 Dec (A1) the house checks GitHub every few minutes by itself, also when nobody looks, and says when it last
+   confirmed the data (estate.zrodla.sprawdzone): the bar shows that moment, ticking (53-dane-zywe.js), and whether this page
+   hears the house live. Which fields still come from the old Jaskinia's file is said in "O danych", never hidden. */
+function agoShort(ms) {
+  const sec = (Date.now() - ms) / 1000;
+  if (sec < 90) return t('przed chwilą');
+  if (sec < 3600) return t('{0} min temu', Math.round(sec / 60));
+  if (sec < DAY) return t('{0} godz. temu', Math.round(sec / 3600));
+  return t('{0} temu', tn(Math.max(1, Math.round(sec / DAY)), 'dzień', 'dni', 'dni'));
+}
+/* what the house counts itself and what still comes from the old Jaskinia's file (estate.zrodla.pola, worker/jaskinia-dane.mjs) */
+function polaZDomu() {
+  const P = D.estate.zrodla && D.estate.zrodla.pola;
+  return P && P.repo ? Object.values(P.repo).filter(p => p.dom > 0).map(p => p.nazwa) : [];
+}
+function polaZPliku() {
+  const P = D.estate.zrodla && D.estate.zrodla.pola;
+  if (!P) return [];
+  const n = P.repozytoriow || 0;
+  const r = P.repo ? Object.values(P.repo).filter(p => p.plik > 0).map(p => (p.dom ? t('{0} (w {1} z {2} repo)', p.nazwa, p.plik, n) : p.nazwa)) : [];
+  return [...r, ...(P.calosc ? Object.values(P.calosc).filter(p => p.skad === 'plik').map(p => p.nazwa) : [])];
+}
+function kanalZdanie() {
+  return kanalStan === 'na-zywo' ? t('Ta strona słucha domu na żywo: nowe commity i zmiany pojawiają się w oknach bez odświeżania.')
+    : kanalStan ? t('Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.')
+    : t('Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.');
+}
 function renderSnap() {
-  const el = bar.querySelector('.jk-snap'), age = snapAgeDays();
+  const el = bar && bar.querySelector('.jk-snap');
+  if (!el) return;
+  const age = snapAgeDays();
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
-  fill(el, h('small', { text: skad + ' · ' + snapAgeText() }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
+  const zyw = kanalStan === 'na-zywo' ? ' · ' + t('na żywo') : kanalStan === 'zerwany' ? ' · ' + t('bez połączenia') : '';
+  const spr = Date.parse((Z && Z.sprawdzone) || '');
+  if (Number.isFinite(spr)) {
+    const wiek = (Date.now() - spr) / 864e5;
+    fill(el, h('small', { text: skad + ' · ' + t('sprawdzone {0}', agoShort(spr)) + zyw }), h('b', { text: dshort(new Date(spr)) }));
+    // the house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
+    el.classList.toggle('stale', wiek > 20 / 1440);
+    el.classList.toggle('old', wiek > 1);
+    el.title = t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
+      + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
+    return;
+  }
+  fill(el, h('small', { text: skad + ' · ' + snapAgeText() + zyw }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
@@ -1186,23 +1227,26 @@ function mainMenu(anchor) {
   ]);
 }
 function snapInfo(anchor) {
-  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated);
+  const C = D.estate.coverage, Z = D.estate.zrodla || {}, m = srcAge(Z.miejsce), f = srcAge(Z.plik || D.estate.generated), sp = srcAge(Z.sprawdzone);
+  const zDomu = polaZDomu(), zPliku = polaZPliku(), domowe = Z.zlozone === 'dom';
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('O danych') },
     h('h3', { text: t('Skąd są dane') }),
-    Z.zlozone === 'dom' ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co ma sam, i z ostatniego pliku faktów starej, który u siebie trzyma.'))
+    domowe ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co liczy sam z GitHuba, i z ostatniego pliku faktów starej Jaskini, który u siebie trzyma.'))
       : Z.blad_domu ? h('p', { class: 'warn', text: t('Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.', Z.blad_domu) }) : null,
     h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
-    // what the windows show comes from the facts file today; the Place reads the same file (worker/obserwator.mjs,
-    // REPO_PLIKOWE) and adds fresher commits only once it counts them itself, so it is named for what it gives
-    f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    // since 10 Dec (A1): when the house last confirmed the data with GitHub, and whether this page hears it live
+    sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
+      : h('p', null, kanalZdanie()),
+    // what the house counts itself and what still comes from the old Jaskinia's file, field by field (nothing drops silently)
+    zDomu.length ? h('p', null, t('Dom liczy sam: {0}.', zDomu.join(', '))) : null,
+    zPliku.length && f ? h('p', null, t('Jeszcze z pliku faktów starej Jaskini, z {0} ({1}): {2}. Dom przejmuje je po kolei; dopóki tu są, mają wiek tego pliku.', f.when, f.ago, zPliku.join(', '))) : null,
+    !domowe && f ? h('p', null, t('Dane pochodzą z pliku faktów, który automat liczy z pełnych klonów repozytoriów co kilka godzin: commity, dni i godziny pracy, gałęzie, PR, notatka stanu, README i wiedza. Plik z {0} ({1}). Pokrycie: {2} z {3} repo.', f.when, f.ago, C.collected, C.expected)) : null,
+    domowe && C ? h('p', null, t('Pokrycie: {0} z {1} repo.', C.collected, C.expected)) : null,
     // the Miejsce part may come from this browser's memory (ladowanie.mjs) when the Miejsce did not answer: say so
-    h('p', null, m && Z.blad_miejsca ? t('Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).', m.when)
-      : m ? (Z.repo_z_nowszymi_commitami ? t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz w {1} repo.', m.when, Z.repo_z_nowszymi_commitami)
-      : t('Miejsce nowej Jaskini (stan na {0}) czyta ten sam plik i dokłada świeższe commity, gdy je ma; teraz nie ma świeższych.', m.when))
-      : t('Miejsce nie odpowiedziało przy otwarciu strony.')),
-    h('p', null, t('Kolory życia pokazują stan w chwili danych. Strona czyta dane przy otwarciu; to, co przyszło później, pokaże po odświeżeniu.')),
+    !domowe && m && Z.blad_miejsca ? h('p', null, t('Miejsce nie odpowiedziało przy otwarciu strony, więc jego część pokazuję z ostatniego razu, zapamiętaną w tej przeglądarce (stan na {0}).', m.when)) : null,
+    h('p', null, t('Kolory życia pokazują stan w chwili danych.')),
     Z.plik_z_pamieci ? h('p', { class: 'warn', text: t('Pliku faktów nie dało się teraz pobrać, więc pokazuję ostatni zapamiętany w tej przeglądarce.') }) : null,
-    snapAgeDays() > 1 ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
+    (sp ? sp.days > 1 : snapAgeDays() > 1) ? h('p', { class: 'warn', text: t('Dane mają ponad dobę, więc automat, który je odświeża, stoi.') }) : null);
   showPopover(el, anchor);
 }
 function askReset(anchor) {

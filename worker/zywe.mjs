@@ -57,6 +57,15 @@ export function obecni(gniazda, maWstep = null) {
 
 // Wiadomość do wszystkich gniazd. Poza podglądem gniazdo bez klucza nie dostaje niczego: Miejsce nie jest tam
 // publiczne, więc nawet numer aktu jest tylko dla uczestników.
+// Dzwonek danych otwartych dla wszystkich (A1, 10 XII 2026): dokument Jaskini (/api/srodowisko/jaskinia) czyta każdy, także
+// gość bez klucza, więc wiadomość, że się zmienił, idzie do każdego połączenia. Niesie tylko odcisk treści i chwilę potwierdzenia
+// z GitHuba, nigdy treści ani numeru aktu: numer rośnie także od ruchu w obszarze, którego gość nie widzi.
+export function rozglosWszystkim(gniazda, wiadomosc) {
+  let ile = 0;
+  for (const ws of gniazda) if (wyslij(ws, wiadomosc)) ile++;
+  return ile;
+}
+
 export function rozglos(gniazda, wiadomosc, { podglad = false, maWstep = null } = {}) {
   let ile = 0;
   for (const ws of gniazda) {

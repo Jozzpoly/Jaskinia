@@ -1,7 +1,8 @@
 /* ---------- statistics, computed from the snapshot ----------
    Day 0 is the snapshot day (UTC, like the commit day keys). Commits are Jozz's and the agents' together:
    the agents sign with his account, so they cannot be told apart. */
-const STAT = (() => {
+// a function, not a one-off: fresh data from the house recompute it in place (53-dane-zywe.js)
+function liczStat() {
   const end = Math.floor(SNAP / DAY);
   const firsts = REPOS.filter(r => r.first_ts).map(r => Math.floor(r.first_ts / DAY));
   const accTs = D.estate.account && D.estate.account.created_ts;
@@ -19,9 +20,11 @@ const STAT = (() => {
     return { r, v, tips, pre };
   });
   return { end, SPAN, acc: accDay == null ? null : end - accDay, per, byName: Object.fromEntries(per.map(p => [p.r.name, p])) };
-})();
+}
+const STAT = liczStat();
 /* "od początku" = where the real work starts; the whole history since the account was made is its own range (Owner, 14.10) */
-const RANGES = [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
+const zakresy = () => [['7', '7 dni'], ['28', '28 dni'], ['90', '90 dni'], ['365', 'rok'], ['all', 'od początku'], ...(STAT.acc != null ? [['konto', 'od założenia konta', 'od konta']] : [])]; // [key, label, short label for the period buttons]
+const RANGES = zakresy();
 const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const WDN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'ndz'];
 const diDate = di => new Date(((STAT.end - di) * DAY + DAY / 2) * 1000);

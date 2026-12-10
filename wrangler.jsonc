@@ -20,11 +20,15 @@
   // przepływem. Pierwsze koło to ok. 13 600 zapisanych wierszy (pomiar 17-18 XI), czyli ok. 14% dobowej puli konta, raz;
   // potem koło co 30 minut kosztuje kilka wierszy, a po dobie bez wejść budzik zasypia. Bezpiecznik zapisów jak na
   // podglądach: po 25 000 zapisanych wierszy Miejsce odmawia zmian do północy UTC, czyta dalej (zasada 13).
+  // Żywy dom (A1, 10 XII 2026): pod jego adresem obserwator nie zasypia i co OBSERWATOR_RZUT_MIN minut rzuca okiem na GitHuba
+  // (jedno zapytanie o chwile ostatnich pushów); pełne obejście po pushu najwyżej co 5 minut i co 30 minut z zegara. Rachunek
+  // budżetu w docs/dane-jaskini.md. Tylko tutaj: podglądy gałęzi chodzą po staremu (co 30 minut, sen po dobie ciszy).
   "vars": {
     "KLUCZE": "{\"jozz\":\"3738e307ecb6d90c3731eac21abaa70caae752d20c5dc35d0c6661de39b08005\"}",
     "OBSERWATOR": "tak",
     "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
-    "BUDZET_ZAPISOW_NA_DOBE": "25000"
+    "BUDZET_ZAPISOW_NA_DOBE": "25000",
+    "OBSERWATOR_RZUT_MIN": "2"
   },
   // Miejsce: shared state on the server side, one SQLite Durable Object (step 1 of the core, 15 Nov 2026; taken from
   // the donor branch claude/miejsce-wspolne-2026-11-11; status: proba, TYMCZASOWE.md).

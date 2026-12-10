@@ -39,6 +39,93 @@ async function pobierz(adres, ms) {
   }
 }
 
+// To samo bez pamięci przeglądarki: po dzwonku domu chcemy dokument, który dom ma teraz, a nie ten sprzed chwili.
+async function pobierzSwiezy(adres, ms) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try {
+    const odp = await fetch(adres, { signal: c.signal, cache: 'no-store' });
+    if (!odp.ok) throw new Error(`${adres}: ${odp.status}`);
+    return await odp.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// --- Na żywo (A1, 10 XII 2026, Opus Code). Strona słucha domu kanałem /api/srodowisko/zywe. Dom dzwoni, gdy zmieni się treść
+// dokumentu Jaskini (odcisk) albo gdy potwierdził stan z GitHuba (co kilka minut, także gdy nikt nie patrzy). Inny odcisk niż
+// ten, który strona ma: jedno pobranie dokumentu i okna przerysowują się same (twarz/jaskinia/53-dane-zywe.js). Sama chwila
+// potwierdzenia: tylko pasek. Kanał nie czyta niczego w pętli: jedno pobranie na zmianę, a „ping” co 45 s odbiera Cloudflare
+// za dom (setWebSocketAutoResponse), więc nie budzi Miejsca i nie kosztuje wierszy bazy.
+const ADRES_KANALU = '/api/srodowisko/zywe';
+const PING_MS = 45000;
+const PRZERWY_MS = [2000, 5000, 15000, 30000, 60000];
+let odcisk = null, kanal = null, proba = 0, czekaNaPolaczenie = null, czyta = null, chceOdcisk = null;
+
+function powiedzTwarzy(co, x) {
+  const J = window.__JASK_DANE;
+  if (J && typeof J[co] === 'function') { try { J[co](x); } catch (e) { console.error(e); } return; }
+  // kod okien jeszcze się ładuje: zostawiamy w kolejce, twarz weźmie ją po starcie (53-dane-zywe.js)
+  (window.__JASK_DANE_KOLEJKA = window.__JASK_DANE_KOLEJKA || []).push([co, x]);
+}
+
+async function doczytaj(nowy) {
+  chceOdcisk = nowy;
+  if (czyta) return czyta;
+  czyta = (async () => {
+    try {
+      while (chceOdcisk && chceOdcisk !== odcisk) {
+        const cel = chceOdcisk;
+        const d = await pobierzSwiezy(ADRES_DOMU, 15000);
+        if (!zDomu(d)) return;
+        odcisk = d.estate.zrodla.odcisk || cel;
+        const el = document.getElementById('lib-data');
+        if (el) el.textContent = JSON.stringify(d);
+        powiedzTwarzy('przyjmij', d);
+        if (chceOdcisk === cel) break;
+      }
+    } catch (e) {
+      console.warn('Jaskinia: nowych danych z domu nie udało się pobrać: ' + ((e && e.message) || e));
+    } finally { czyta = null; }
+  })();
+  return czyta;
+}
+
+function polacz() {
+  clearTimeout(czekaNaPolaczenie);
+  if (kanal && kanal.readyState <= 1) return;
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + ADRES_KANALU); }
+  catch { ponow(); return; }
+  kanal = ws;
+  powiedzTwarzy('kanal', 'laczy');
+  let ping = null;
+  ws.onopen = () => { proba = 0; powiedzTwarzy('kanal', 'na-zywo'); ping = setInterval(() => { try { if (ws.readyState === 1) ws.send('ping'); } catch { /* następny ping albo nowe połączenie */ } }, PING_MS); };
+  ws.onmessage = (e) => {
+    let w = null;
+    try { w = JSON.parse(e.data); } catch { return; } // „pong” i inne nie-JSON-y
+    if (!w || w.t !== 'jaskinia') return;
+    if (typeof w.odcisk === 'string' && w.odcisk && w.odcisk !== odcisk) doczytaj(w.odcisk);
+    else if (typeof w.sprawdzone === 'string') powiedzTwarzy('sprawdzone', w.sprawdzone);
+  };
+  ws.onclose = () => { clearInterval(ping); if (kanal === ws) { kanal = null; powiedzTwarzy('kanal', 'zerwany'); ponow(); } };
+  ws.onerror = () => { /* onclose przyjdzie zaraz po nim */ };
+}
+
+function ponow() {
+  clearTimeout(czekaNaPolaczenie);
+  // karta w tle nie dobija się do domu: wróci do tego, gdy Jozz na nią spojrzy (visibilitychange niżej)
+  if (document.visibilityState === 'hidden') return;
+  czekaNaPolaczenie = setTimeout(polacz, PRZERWY_MS[Math.min(proba++, PRZERWY_MS.length - 1)]);
+}
+
+function sluchaj(d) {
+  odcisk = (d.estate.zrodla && d.estate.zrodla.odcisk) || null;
+  if (typeof WebSocket !== 'function' || !/^https?:$/.test(location.protocol)) return;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !(kanal && kanal.readyState <= 1)) { proba = 0; polacz(); } });
+  polacz();
+}
+
 function powiedz(tekst) {
   const el = document.getElementById('layer');
   if (!el) return;
@@ -67,7 +154,7 @@ async function start() {
   let bladDomu = null;
   try {
     const d = await pobierz(ADRES_DOMU, 15000);
-    if (zDomu(d)) { uruchom(d); return; }
+    if (zDomu(d)) { uruchom(d); sluchaj(d); return; }
     bladDomu = 'dom oddał dokument bez znaku pochodzenia';
   } catch (e) { bladDomu = String((e && e.message) || e); }
   const [plik, spis] = await Promise.allSettled([pobierz(ADRES_PLIKU, 20000), pobierz(SPIS_REPO, 20000)]);
