@@ -837,14 +837,9 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
-/* one quiet word for Jozz on his first start of v6, when he comes from an older Jaskinia (a first start ever has its own hint) */
-const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2')); // read before the shell boots and writes it
-function v6Hint() {
-  if (!HAD_STORE || lsGet('jaskinia:v6') === '1') return;
-  lsSet('jaskinia:v6', '1');
-  setTimeout(() => jtoast(t('Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.'),
-    { label: t('Otwórz'), act: () => openWinOfType('materialy', { w: 0.72, h: 0.84 }) }, 15000), 1500);
-}
+/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it). It also gave the
+   "Nowe w v6: Materiały" word on the first start of v6; in v8 that said nothing true, so it went (10 Dec). */
+const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {

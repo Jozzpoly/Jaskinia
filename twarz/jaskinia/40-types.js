@@ -97,10 +97,12 @@ function renderState(box, c) {
 }
 
 /* notes: the window shows one note; the text lives in the store, outside undo, and other windows with the same note follow live */
+// the owner's notes ride to the house with his state; a guest's stay in this browser (the door answers after the first draw)
+const notesHint = () => miejsceJa ? t('Twoje notatki. Zapisują się same, w tej przeglądarce i w domu. Cofanie układu (Ctrl+Z) ich nie rusza.') : t('Twoje notatki. Zapisują się same, w tej przeglądarce. Cofanie układu (Ctrl+Z) ich nie rusza.');
 function renderNotes(box, c) {
   if (!c.win.st.note) { c.win.st.note = noteNew(); c.save(); } // a notes window always has somewhere to write
   const id = c.win.st.note;
-  const ta = h('textarea', { class: 'jk-notes', placeholder: t('Twoje notatki. Zapisują się same, w tej przeglądarce. Cofanie układu (Ctrl+Z) ich nie rusza.'), 'aria-label': t('Notatki'), spellcheck: 'true' });
+  const ta = h('textarea', { class: 'jk-notes', placeholder: notesHint(), 'aria-label': t('Notatki'), spellcheck: 'true' });
   ta.value = noteText(id);
   const gone = store.notes[id]?.gone;
   /* only what Jozz typed here is written back: a textarea showing an older text (another tab changed the note, v6.1)
