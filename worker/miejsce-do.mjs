@@ -13,8 +13,10 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
-import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
+import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
 import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
+import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, obsluzAgentow, agentZTokenu } from './agenci.mjs';
+const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini } from './jaskinia-dane.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
@@ -305,6 +307,15 @@ export class Miejsce {
       const s = await sesjaZZetonow(this, c && Array.isArray(c.zetony) ? c.zetony : []);
       return new Response(JSON.stringify(s ? { ok: true, ...s } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
     }
+    // Klucz agenta wpuszczonego dotknięciem (9 XII 2026, agenci.mjs): Worker podaje sam skrót klucza i dostaje imię albo nic.
+    // Ta sama ochrona co przy sesji: ścieżki nie ma z zewnątrz, a x-wewnetrzne ustawia tylko Worker. Nic nie zapisuje.
+    if (sciezka === ADRES_AGENTA_WEWN) {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      let c = null;
+      try { c = await request.json(); } catch { c = null; }
+      const a = await agentZTokenu(this, c && typeof c === 'object' ? c : {}).catch(() => null);
+      return new Response(JSON.stringify(a ? { ok: true, ...a } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
     // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu: zanim to żądanie cokolwiek zapisze.
     await this._punktWersji();
     this._zapamietajAdres(request);
@@ -316,7 +327,7 @@ export class Miejsce {
         // wszędzie, więc uwaga U2 z 19 XI, że martwe ciastko widziało więcej niż żądanie bez niczego, przestała dotyczyć
         // czytania). Ruch z martwą sesją poza podglądem dalej dostaje odmowę wprost, żeby strona powiedziała "wejdź
         // jeszcze raz", a nie "brak klucza". Drzwi zostają otwarte, bo tędy wraca się po nowe wejście.
-        if (!this._podglad && request.method !== 'GET' && !sciezka.startsWith(ADRES_DRZWI)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
+        if (!this._podglad && request.method !== 'GET' && !sciezka.startsWith(ADRES_DRZWI) && !sciezka.startsWith(ADRES_AGENTOW)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
         const h = new Headers(request.headers);
         h.set('x-kto', '');
         h.delete('x-sesja-pos');
@@ -335,6 +346,16 @@ export class Miejsce {
       const przedD = this.srod.ostatniNr();
       const odp = await obsluzDrzwi(this, request);
       if (this.srod.ostatniNr() !== przedD) { try { this._rozglosZmiane(przedD); } catch { /* rozgłoszenie to wygoda */ } }
+      return odp;
+    }
+    // Wejście agentów (9 XII 2026): rejestracja programu, prośba, zgoda właściciela dotknięciem i klucze (agenci.mjs).
+    // Jak drzwi: same rozstrzygają, który krok wymaga właściciela, a ich zapisy liczą się w bezpieczniku na miejscu.
+    if (sciezka.startsWith(ADRES_AGENTOW)) {
+      await this._zasiew();
+      await this._poznaj(request);
+      const przedA = this.srod.ostatniNr();
+      const odp = await obsluzAgentow(this, request);
+      if (this.srod.ostatniNr() !== przedA) { try { this._rozglosZmiane(przedA); } catch { /* rozgłoszenie to wygoda */ } }
       return odp;
     }
     // Tylko żądania, które mogą coś zmienić, płacą za sprawdzenie numeru aktu przed i po.
@@ -529,6 +550,12 @@ export class Miejsce {
     if (typeof WebSocketPair !== 'function' || typeof this.ctx.acceptWebSocket !== 'function') return { ok: false, status: 501, blad: 'to środowisko nie umie połączeń na żywo' };
     await this._zasiew();
     await this._poznaj(request);
+    // Jedno imię (poza właścicielem) ma najwyżej kilka połączeń naraz: po ataku z 9 XII (Z5) jeden wpuszczony agent zajmował
+    // wszystkie miejsca i zamykał kanał właścicielowi, także po odebraniu klucza.
+    const ktoGniazda = request.headers.get('x-kto') || null;
+    if (ktoGniazda && ktoGniazda !== this.rdzen.wlasciciel && this._gniazda().filter((ws) => stanGniazda(ws).kto === ktoGniazda).length >= GNIAZD_NA_IMIE) {
+      return { ok: false, status: 429, blad: `jeden uczestnik ma najwyżej ${GNIAZD_NA_IMIE} połączeń na żywo naraz` };
+    }
     if (!zrobMiejsce(this._gniazda())) return { ok: false, status: 503, blad: 'za dużo połączeń na żywo naraz; spróbuj za chwilę' };
     const para = new WebSocketPair();
     const klient = para[0], serwer = para[1];

@@ -247,7 +247,9 @@ async function oddajZaproszenie(m, s) {
   } catch { /* zostaje zużyte: agent wystawi nowe */ }
 }
 
-const CELE = ['zaloz', 'wejdz'];
+// `zgoda` (9 XII 2026): świeże dotknięcie właściciela, którym wpuszcza agenta (worker/agenci.mjs). Wyzwanie wydane do
+// wejścia nie otwiera zgody i odwrotnie, bo każde niesie swój cel w podpisie.
+const CELE = ['zaloz', 'wejdz', 'zgoda'];
 
 const bajty = (s, ile) => {
   const u = b64uDo(s);
@@ -302,6 +304,58 @@ const stan = (m, request, dlaWlasciciela) => {
     sesja_wazna_dni: Math.round(SESJA_WAZNA_MS / 86400000),
   };
 };
+
+// ŚWIEŻE DOTKNIĘCIE WŁAŚCICIELA BEZ SESJI (9 XII 2026, Opus Code, wejście agentów). Ten sam podpis co w kroku wejdz:
+// wyzwanie z tych drzwi wydane do celu `cel`, poświadczenie założone przez te drzwi (z pieczęcią, nie wejście z linku),
+// jednorazowość wyzwania i ślad licznika. Różnica: nie otwiera sesji. Służy gestom, które mają wagę dodania urządzenia,
+// bo dają komuś trwałe wejście: dziś wpuszczeniu agenta (worker/agenci.mjs, krok zgoda). Sama sesja z ciastka na to nie
+// wystarcza z tego samego powodu co przy nowym urządzeniu: ciastko niesie każde żądanie z tego adresu.
+// Kroku wejdz nie przepinałem na tę funkcję, żeby nie ruszać drogi, którą właściciel wchodzi (sprawdziany DT jej pilnują).
+// `opcje.los`: wyzwanie musi być TYM, które wydano do konkretnej sprawy (agenci.mjs wiąże je z jedną prośbą: po ataku
+// z 9 XII, Z1, palec nie zatwierdzi innej prośby niż ta, do której wyzwanie wydano).
+// Oddaje { ok: true, poswiadczenie: rzecz } albo { ok: false, status, blad }.
+export async function dotkniecieWlasciciela(m, request, c, cel, opcje = {}) {
+  if (!CELE.includes(cel)) return { ok: false, status: 500, blad: 'nieznany cel dotknięcia: ' + cel };
+  const { origin, nazwaStrony } = adres(m, request);
+  if (!origin) return { ok: false, status: 400, blad: 'Miejsce nie zna jeszcze własnego adresu; wejdź przez stronę, nie wprost do obiektu' };
+  const sekret = await sekretDrzwi(m);
+  if (!sekret) return { ok: false, status: 503, blad: 'drzwi właściciela nie są gotowe: Miejsce nie ma sekretu sesji' };
+  const w = c && typeof c.wyzwanie === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(c.wyzwanie) ? c.wyzwanie : null;
+  if (!w) return { ok: false, status: 400, blad: `wyzwanie: to, które wydały drzwi w kroku zacznij z celem "${cel}"` };
+  const z = await czytajWyzwanie(sekret, w);
+  if (!z.ok) return { ok: false, status: 400, blad: z.blad };
+  if (z.cel !== cel) return { ok: false, status: 400, blad: `to wyzwanie było wydane do kroku ${z.cel}, nie do ${cel}` };
+  if (opcje.los !== undefined && z.los !== opcje.los) return { ok: false, status: 400, blad: 'to wyzwanie wydano do innej sprawy; zacznij od nowa' };
+  const id = typeof c.poswiadczenie === 'string' ? c.poswiadczenie : '';
+  const rz = id ? poswiadczeniaDrzwi(m).find((p) => p.cechy.poswiadczenie === id && p.cechy.rodzaj_wejscia !== 'link') : null;
+  if (!rz) {
+    const ponad = ponadProg(m, 'ip:' + (request.headers.get('x-ip') || '?'));
+    return { ok: false, status: ponad ? 429 : 401, blad: ponad ? ZA_DUZO : 'to poświadczenie nie otwiera tych drzwi' };
+  }
+  if (ponadProg(m, 'pos:' + (rz.cechy.skrot || rz.id))) return { ok: false, status: 429, blad: ZA_DUZO };
+  let clientDataJSON, authenticatorData, podpis;
+  try {
+    clientDataJSON = bajty(c.clientDataJSON, 4096);
+    authenticatorData = bajty(c.authenticatorData, 8192);
+    podpis = bajty(c.podpis, 512);
+  } catch (e) { return { ok: false, status: 400, blad: 'clientDataJSON, authenticatorData i podpis podaje się w base64url: ' + String(e.message || e) }; }
+  const wy = await sprawdzWejscie({
+    clientDataJSON, authenticatorData, podpis,
+    kluczPubliczny: rz.cechy.klucz_publiczny, licznikZnany: Number(rz.cechy.licznik) || 0,
+    wyzwanie: w, origin, nazwaStrony,
+  });
+  if (!wy.ok) return { ok: false, status: 401, blad: wy.blad };
+  if (!(await pieczecZgodna(sekret, rz.cechy)) || rz.cechy.skrot !== (await skrotPoswiadczenia(rz.cechy.poswiadczenie))) {
+    return { ok: false, status: 401, blad: 'tego urządzenia nie założyły te drzwi: dodaj je jeszcze raz' };
+  }
+  const zu = await zuzyj(m, z.los, z.az);
+  if (zu === null) return { ok: false, status: 503, blad: PAMIEC_NIE_ODPOWIADA };
+  if (!zu) return { ok: false, status: 401, blad: JUZ_UZYTE };
+  if (wy.licznik > (Number(rz.cechy.licznik) || 0) && !m.budzet.przekroczony()) {
+    await m.srod.ruch(m.rdzen.wlasciciel, { op: 'drzwi-licznik-' + rz.id.slice(0, 10) + '-' + wy.licznik, co: 'poloz', rzecz: rz.id, wersja: rz.wersja, rodzaj: 'poswiadczenie/1', obszar: rz.obszar, cechy: { ...rz.cechy, licznik: wy.licznik, uzyte: new Date(m.rdzen.teraz()).toISOString() } }, { slad: 'drzwi', drzwi: Z_DRZWI }).catch(() => null);
+  }
+  return { ok: true, poswiadczenie: rz };
+}
 
 export async function obsluzDrzwi(m, request) {
   const krok = new URL(request.url).pathname.slice(ADRES_DRZWI.length);
