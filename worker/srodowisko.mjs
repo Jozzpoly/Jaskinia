@@ -2677,7 +2677,11 @@ export class Srodowisko {
     // Przyjmujący przyjmuje dokładnie to, co zaproponowano: prawo autora propozycji do wskazania zapisu z bajtami
     // (sam je wgrał) liczy się także przy przyjęciu.
     widzi.takze = [pr.cechy.od];
-    const { t, cechy, zn, obszar, stara, sam } = this._prawoDoSkutku(kto, pr, widzi);
+    const { t, cechy: proponowane, zn, obszar, stara, sam } = this._prawoDoSkutku(kto, pr, widzi);
+    // Nowe słowo z cudzej propozycji: autorem aktu jest przyjmujący, ale mówi nim proponujący. Bez podpisu stawało w jego
+    // uwagach, hak rozsyłał je agentom jako jego, a agent odpowiadał jemu na własne zdanie (10 XII 2026, okno „Czeka na
+    // Ciebie”). Dom dopisuje więc proponującego w cesze od, chyba że słowo już ją niesie; treść zostaje ta sama.
+    const cechy = pr.cechy.rodzaj === 'slowo/1' && !stara && typeof proponowane.od !== 'string' && typeof pr.cechy.od === 'string' ? { ...proponowane, od: pr.cechy.od } : proponowane;
     // Propozycję z okna może wycofać także ten, kto okno otworzył (i tak jak autor nie może jej sam przyjąć).
     const autor = kto === pr.cechy.od || (typeof pr.cechy.przez === 'string' && kto === pr.cechy.przez);
     const kiedy = new Date(this.r.teraz()).toISOString();
