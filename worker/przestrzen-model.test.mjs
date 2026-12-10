@@ -879,7 +879,7 @@ test('przydział miejsca: suma wysokości części nigdy nie przekracza miejsca 
   }
   assert.equal(zle, 0, `[${zle}] przekroczeń`);
 });
-test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 2,2× wyższym, gdy poziomo się nie mieści', () => {
+test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 1,6× wyższym, gdy poziomo się nie mieści', () => {
   const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
   let zle = 0, pionow = 0, bez = 0;
   for (const nazwa of ['JV Web', 'Box3D Character Controller', 'planet-matter-lab', 'Voxel Aeronautics Workshop', 'JURE']) {
@@ -888,7 +888,7 @@ test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 
       if (!u) { bez++; continue; }
       if (u.rozmiar < 11 - 1e-9) zle++;
       if (u.linie.length > 2 && (u.linie.length > 3 || M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto, { maxLinie: 2, pionSzer: 0, pionProporcja: Infinity, trzy: false }) || u.pionowo)) zle++;
-      if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 2.2 * w)) zle++; }
+      if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 1.6 * w)) zle++; }
     }
   }
   assert.equal(zle, 0, `[${zle}] naruszeń (pionowo: ${pionow}, bez imienia: ${bez})`);

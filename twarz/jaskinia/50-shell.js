@@ -1386,6 +1386,7 @@ function openHelp(anchor) {
         li(t('Wyjęte okno'), t('jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.')),
         li(t('Zamknięte okno'), t('zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
+        li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here

@@ -85,6 +85,9 @@ export const POKRETLA = [
   { nazwa: "odczucie.pyl.rozrzut", typ: "liczba", domyslna: 70, zakres: { od: 10, do: 120, krok: 5 }, twarde: { od: 5, do: 170 }, jednostka: "°", grupa: "Odczucie / Mięsistość / Pył", opis: "Połowa kąta stożka, w którym drobiny odbijają się od uderzenia." },
   { nazwa: "odczucie.rozciagniecie", typ: "tak-nie", domyslna: false, grupa: "Odczucie / Mięsistość / Rozciągnięcie", opis: "Rozciągnięcie (próba): niesiona rzecz wydłuża się odrobinę wzdłuż przyspieszenia ręki, przy stałej prędkości nie robi nic. Domyślnie wyłączone." },
   { nazwa: "odczucie.rozciagniecie.maks", typ: "liczba", domyslna: 0.05, zakres: { od: 0, do: 0.15, krok: 0.005 }, twarde: { od: 0, do: 0.3 }, jednostka: "ułamek", grupa: "Odczucie / Mięsistość / Rozciągnięcie", opis: "Największe wydłużenie wzdłuż przyspieszenia (0,05 to pięć procent)." },
+  { nazwa: "wyglad.przestrzen.informacje", typ: "tak-nie", domyslna: false, grupa: "Wygląd / Przestrzeń", opis: "Informacje przy przesuwaniu w Przestrzeni: położenie i przesunięcie niesionej rzeczy, wymiary przy zmianie rozmiaru. Domyślnie wyłączone (jego słowa: przez większość czasu bardziej zasłaniają)." },
+  { nazwa: "wyglad.przestrzen.siatka", typ: "tak-nie", domyslna: true, grupa: "Wygląd / Przestrzeń", opis: "Kropkowana siatka tła w stanie stałym Przestrzeni (idzie z kamerą, pomaga czytać położenie)." },
+  { nazwa: "wyglad.przestrzen.blask", typ: "liczba", domyslna: 1, zakres: { od: 0, do: 2, krok: 0.05 }, twarde: { od: 0, do: 2 }, jednostka: "×", grupa: "Wygląd / Przestrzeń", opis: "Blask płyty kafla w stanie ciekłym (gradient jak na starej mapie działek): 0 płaska płyta, 1 jak stara mapa." },
   { nazwa: "odczucie.rozciagniecie.przyspieszenie", typ: "liczba", domyslna: 8000, zakres: { od: 1000, do: 30000, krok: 500 }, twarde: { od: 100, do: 200000 }, jednostka: "px/s²", grupa: "Odczucie / Mięsistość / Rozciągnięcie", opis: "Przyspieszenie ręki, od którego wydłużenie jest pełne." },
 ];
 

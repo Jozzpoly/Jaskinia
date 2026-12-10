@@ -962,7 +962,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3, trzy = true } = {}) {
     if (!drabina || !s || !s.rozmiar) return null;
     const LIN = drabina.LINIA_IMIENIA || 1.18;
-    // pionowo zawsze w wąskim wysokim kaflu; w kaflu ≥ 2,2 razy wyższym niż szerokim także wtedy, gdy poziomo imię nie
+    // pionowo zawsze w wąskim wysokim kaflu; w kaflu ≥ 1,6 razy wyższym niż szerokim także wtedy, gdy poziomo imię nie
     // mieści się wcale (lepiej imię wzdłuż boku niż kafel bez imienia)
     const sprobuj = (pion) => {
       const [kw, kh, ps, pw] = pion ? [karta.h, karta.w, pole.wysPion ?? pole.wys, pole.szerPion ?? pole.szer] : [karta.w, karta.h, pole.szer, pole.wys];
@@ -976,14 +976,19 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     };
     let pion = karta.w < pionSzer && karta.h >= pionProporcja * karta.w;
     let w0 = sprobuj(pion);
-    if (!w0 && !pion && karta.h >= 2.2 * karta.w) { pion = true; w0 = sprobuj(true); }
-    // długie imię („Voxel Aeronautics Workshop”), które w dwóch wierszach nie mieści się nawet w 11 px: trzy wiersze,
-    // zanim rzecz zostanie bez imienia
-    if (!w0 && trzy && maxLinie === 2 && !pion) { const u3 = ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci, maxLinie: 3, pionSzer: 0, pionProporcja: Infinity }); if (u3) return u3; }
-    // imię z łącznikami („planet-matter-lab”) może się złamać po łączniku, gdy w całości nie mieści się w żadnym wierszu
-    if (!w0 && trzy && /\S-\S/.test(String(tytul))) {
-      const u4 = ulozImieRzeczy(String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009'), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer, pionProporcja, trzy });
-      if (u4) return { ...u4, linie: u4.linie.map((l) => l.replace(/-\u2009/g, '-')) };
+    // zawijanie dawcy łączy słowa zwykłą spacją: po łączniku, który dodaliśmy, spacja znika
+    const bezLacz = (x) => ({ ...x, linie: x.linie.map((l) => l.replace(/(\S)-[\s\u2009]+/g, '$1-')) });
+    // kolejność ratunków, gdy w dwóch wierszach poziomo się nie mieści: (1) imię z łącznikami („planet-matter-lab”) łamie
+    // się po łączniku, (2) kafel ≥ 1,6 razy wyższy niż szeroki: imię wzdłuż boku, (3) trzy wiersze; dopiero potem brak imienia
+    if (!w0 && trzy && !pion && /\S-\S/.test(String(tytul))) {
+      const u4 = ulozImieRzeczy(String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009'), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer: 0, pionProporcja: Infinity, trzy: false });
+      if (u4) return bezLacz(u4);
+    }
+    if (!w0 && !pion && trzy && karta.h >= 1.6 * karta.w) { pion = true; w0 = sprobuj(true); }
+    if (!w0 && trzy && maxLinie === 2 && !pion) {
+      const t3 = /\S-\S/.test(String(tytul)) ? String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009') : tytul;
+      const u3 = ulozImieRzeczy(t3, s, karta, pole, mierz, { szerokosci, maxLinie: 3, pionSzer: 0, pionProporcja: Infinity, trzy: false });
+      if (u3) return bezLacz(u3);
     }
     if (!w0) return null;
     const { przy, proby, i } = w0;

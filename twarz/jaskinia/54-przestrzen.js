@@ -7,6 +7,8 @@
 ICONS.t_przestrzen = 'M2 2.5h5v5H2z M9 2.5h5v3H9z M9 7.5h5v6H9z M2 9.5h5v4H2z';
 NIE_Z_DANYCH.add('przestrzen'); // live data come in through naDane(), never by rebuilding the window under the hand
 const PRZ = new Map();   // window id -> {inst, pasek}
+const PRZ_STROJENIE = 'jaskinia:przestrzen:strojenie';
+const PRZ_STROJ_SLUCH = new Set(); // okna Strojenia odświeżają się, gdy pokrętło zmienia się gdzie indziej
 const PRZ_PASKI = new Map();
 let przModuly = null, przZapis = null;
 const przBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
@@ -20,10 +22,12 @@ function przLaduj() {
     .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
+      // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
+      try { const z = JSON.parse(lsGet(PRZ_STROJENIE) || '{}'); for (const [n, v] of Object.entries(z)) if (pok.has(n)) pok.set(n, v); } catch { /* zły zapis: domyślne */ }
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
-      window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); } };
-      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie };
+      window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
+      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla };
     });
   return przModuly;
 }
@@ -90,6 +94,7 @@ function renderPrzestrzen(box, c) {
       krok: (label, n) => c.commit(label, () => { c.win.st.krok = n; }),
       widok: () => c.view(), ustawWidok: v => c.setView(v), dane: przDane,
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
+      otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
       zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); },
       menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
@@ -119,7 +124,51 @@ function renderPrzestrzen(box, c) {
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });
 }
+/* Strojenie (oko 1b, umowa § 7): mięsistość i wygląd Przestrzeni jako okno powłoki, które stawia się obok Przestrzeni.
+   Presety Spokój / Rzemiosło / Soczyście z odczucie.mjs (PRESETY_ODCZUCIA; fala tylko w Soczyście), wyłączniki efektów,
+   liczby z deklaracji (public/pokretla.mjs: odczucie.* i wyglad.przestrzen.*), „Kopiuj dla agentów”. Zmiana działa od razu
+   (__PRZ_POKRETLA.ustaw); wartości zapisuje ta przeglądarka, a okno mówi to wprost. Dawca układu: public/srodowisko.js. */
+function renderStrojenie(box, c) {
+  const wrap = h('div', { class: 'jk-pad prz-str' }, h('p', { class: 'prz-czeka', text: t('Strojenie się wczytuje…') }));
+  box.append(wrap);
+  let zywe = true;
+  const odswiez = () => { if (zywe) rysuj(); };
+  c.onDispose(() => { zywe = false; PRZ_STROJ_SLUCH.delete(odswiez); });
+  let mod = null;
+  const zapisz = () => { const dekl = mod.pokretla.POKRETLA, z = {}; for (const d of dekl) if (/^(odczucie\.|wyglad\.przestrzen\.)/.test(d.nazwa) && JSON.stringify(mod.pok.get(d.nazwa)) !== JSON.stringify(d.domyslna)) z[d.nazwa] = mod.pok.get(d.nazwa); lsSet(PRZ_STROJENIE, JSON.stringify(z)); };
+  const ustaw = (n, v) => { window.__PRZ_POKRETLA.ustaw(n, v); zapisz(); };
+  function rysuj() {
+    const dekl = mod.pokretla.POKRETLA.filter(d => /^(odczucie\.|wyglad\.przestrzen\.)/.test(d.nazwa) && d.typ !== 'cien');
+    const PR = (mod.odczucie && mod.odczucie.PRESETY_ODCZUCIA) || {};
+    const wart = n => mod.pok.get(n);
+    const presety = h('div', { class: 'prz-str-pr' }, Object.entries(PR).map(([k, p0]) => h('button', { class: 'jk-tb prz-g', type: 'button', text: t(p0.nazwa), title: t('Preset „{0}”: nakłada swoje wartości na pokrętła odczucia', t(p0.nazwa)),
+      onclick: () => { for (const [n, v] of Object.entries(p0.wartosci)) if (mod.pok.has(n)) mod.pok.set(n, v); mod.pok.set('odczucie.fala', k === 'soczyscie'); window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', wart('odczucie.miesistosc')); zapisz(); rysuj(); } })),
+      h('button', { class: 'jk-tb prz-g', type: 'button', text: t('Domyślne'), onclick: () => { for (const d of dekl) mod.pok.set(d.nazwa, d.domyslna); window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', wart('odczucie.miesistosc')); zapisz(); rysuj(); } }));
+    const suwak = (d) => { const z = d.zakres || { od: 0, do: 1, krok: 0.01 }, v = Number(wart(d.nazwa));
+      const lb = h('span', { class: 'prz-str-v', text: `${+v.toFixed(3)}${d.jednostka ? ' ' + d.jednostka : ''}` });
+      const i = h('input', { type: 'range', min: String(z.od), max: String(z.do), step: String(z.krok || 0.01), value: String(v), 'aria-label': d.nazwa });
+      i.addEventListener('input', () => { lb.textContent = `${+Number(i.value).toFixed(3)}${d.jednostka ? ' ' + d.jednostka : ''}`; ustaw(d.nazwa, Number(i.value)); });
+      return h('label', { class: 'prz-str-l', title: d.opis || '' }, h('span', { class: 'prz-str-n', text: d.nazwa.replace(/^(odczucie|wyglad\.przestrzen)\./, '') }), i, lb); };
+    const przel = (d) => { const i = h('input', { type: 'checkbox' }); i.checked = !!wart(d.nazwa); i.addEventListener('change', () => ustaw(d.nazwa, i.checked));
+      return h('label', { class: 'prz-str-l prz-str-w', title: d.opis || '' }, i, h('span', { class: 'prz-str-n', text: d.nazwa.replace(/^(odczucie|wyglad\.przestrzen)\./, '') })); };
+    const glowny = dekl.find(d => d.nazwa === 'odczucie.miesistosc');
+    const info = dekl.find(d => d.nazwa === 'wyglad.przestrzen.informacje');
+    const grupy = new Map();
+    for (const d of dekl) { if (d === glowny || d === info) continue; const g = (d.grupa || '').replace(/^Odczucie \/ /, ''); if (!grupy.has(g)) grupy.set(g, []); grupy.get(g).push(d); }
+    wrap.replaceChildren(
+      h('p', { class: 'prz-str-lead', text: t('Zmiana działa od razu w każdej otwartej Przestrzeni. Wartości żyją w tej przeglądarce (nie w domu): dom ma ustawienia jako dane, ale ta warstwa ich nie rusza.') }),
+      presety,
+      glowny ? h('div', { class: 'prz-str-glowny' }, suwak(glowny)) : null,
+      info ? h('div', { class: 'prz-str-glowny' }, (() => { const e = przel(info); e.querySelector('.prz-str-n').textContent = t('Informacje przy przesuwaniu (położenie, przesunięcie, wymiary)'); return e; })()) : null,
+      ...[...grupy].map(([g, ds]) => h('details', { class: 'prz-str-g', open: /Mięsistość$|Przestrzeń/.test(g) ? true : null }, h('summary', { text: t(g) }),
+        ds.filter(d => d.typ === 'tak-nie').map(przel), ds.filter(d => d.typ === 'liczba' || d.typ === 'czas').map(suwak))),
+      h('div', { class: 'prz-str-st' }, h('button', { class: 'jk-tb prz-g', type: 'button', text: t('Kopiuj dla agentów'), title: t('Wartości jako JSON do schowka'),
+        onclick: () => { const z = {}; for (const d of dekl) z[d.nazwa] = wart(d.nazwa); B.copyText(JSON.stringify(z, null, 1), t('Skopiowane: {0} pokręteł jako JSON.', Object.keys(z).length)); } })));
+  }
+  przLaduj().then(m => { if (!zywe) return; mod = m; PRZ_STROJ_SLUCH.add(odswiez); rysuj(); }).catch(err => { wrap.textContent = t('Strojenie nie dało się wczytać: {0}', String(err && err.message || err)); });
+}
 Object.assign(TYPES, {
+  strojenie: { group: 'misc', name: 'Strojenie', glyph: 't_przestrzen', desc: 'Mięsistość i wygląd Przestrzeni: suwak, presety Spokój / Rzemiosło / Soczyście, wyłączniki efektów, „Kopiuj dla agentów”.', render: renderStrojenie },
   przestrzen: { group: 'all', name: 'Przestrzeń', glyph: 't_przestrzen', fill: true, noZoom: true, key: 'przestrzen',
     desc: 'Twoje projekty w dwóch stanach: stały (tam, gdzie je położysz) i ciekły (wypełniają okno, ważniejsze większe). K przełącza.',
     stKey: st => (st && st.v) || 1, // the window keeps its own state (t, step of undo): no rebuild for it, onSt says it

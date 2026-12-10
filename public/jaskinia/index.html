@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-10T23:00Z">
+<html lang="pl" data-build="8.0 2026-12-10T23:14Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-10T23%3A00Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-10T23%3A14Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -2139,6 +2139,24 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-ik { width: 24px; padding: 1px 3px !important; display: inline-grid; place-items: center; }
 .jk .prz-ik svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 .jk .prz-ik[aria-pressed="true"] { color: var(--hand); }
+.jk .prz-k.fokus .prz-kb::after { content: ''; position: absolute; left: 8px; bottom: 3px; width: 22px; height: 3px; border-radius: 2px; background: var(--hand); opacity: .9; }
+.jk .prz-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jk .prz.pomoc, .jk .prz.pomoc .prz-scena { cursor: help !important; }
+.jk .prz-pomoc { position: absolute; z-index: 30010; pointer-events: none; padding: 7px 10px; border-radius: 6px; background: var(--plate-2); color: var(--ink); border: 1px solid var(--rule-2); font-size: 12px; line-height: 1.45; box-shadow: 0 10px 24px -12px rgba(0,0,0,.7); max-width: 340px; }
+.jk .prz-info { position: absolute; left: 0; top: 0; z-index: 30005; pointer-events: none; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--ground) 82%, transparent); color: var(--ink-2); font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 10.5px; white-space: nowrap; }
+.jk .prz-pyt { width: 22px; font-weight: 700; padding: 1px 0 !important; }
+.jk .prz-pyt[aria-pressed="true"] { color: var(--ground); background: var(--hand); }
+.jk .prz-str { display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+.jk .prz-str-lead { margin: 0; color: var(--ink-2); line-height: 1.45; }
+.jk .prz-str-pr, .jk .prz-str-st { display: flex; gap: 6px; flex-wrap: wrap; }
+.jk .prz-str-glowny .prz-str-l { font-weight: 650; }
+.jk .prz-str-g { border-top: 1px solid var(--rule); padding-top: 6px; }
+.jk .prz-str-g summary { cursor: pointer; color: var(--ink-2); font-weight: 650; margin-bottom: 4px; }
+.jk .prz-str-l { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(90px, 1.3fr) 64px; align-items: center; gap: 8px; padding: 2px 0; }
+.jk .prz-str-l.prz-str-w { grid-template-columns: 18px 1fr; }
+.jk .prz-str-n { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jk .prz-str-v { color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+.jk .prz-str input[type=range] { width: 100%; accent-color: var(--hand); }
 .jk .prz-dz { position: absolute; left: 0; top: 0; padding: 0 4px; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; display: flex; align-items: center; pointer-events: auto; cursor: default; }
 .jk .prz-dz.drobne { cursor: zoom-in; color: var(--ink-3); }
