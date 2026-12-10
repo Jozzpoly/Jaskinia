@@ -13,6 +13,9 @@ export const SECRET_RULES = [
   { id: 'klucz-aws', re: /\bAKIA[0-9A-Z]{16}\b/ },
   { id: 'klucz-api-sk', re: /\bsk-[A-Za-z0-9_-]{20,}\b/ },
   { id: 'token-cloudflare', re: /CLOUDFLARE_API_TOKEN\s*[=:]\s*['"]?[A-Za-z0-9_-]{30,}/ },
+  // Link zaproszenia właściciela niesie jedyny sekret tej drogi (worker/drzwi-http.mjs: ZAPROSZENIE); w repo i w logach CI
+  // nie może się znaleźć nigdy (atak 8 XII, J1). Odcisk w wrangler.jsonc jest jawny i strażnik go nie zatrzymuje.
+  { id: 'link-zaproszenia', re: /zaproszenie\/?#(?:[^\s'"]*&)?z=[A-Za-z0-9_-]{32,}/ },
 ];
 // Polskie cudzysłowy drukarskie zwykle oznaczają cytat z prywatnej rozmowy; w publicznym kodzie nie powinny się pojawiać.
 // Ostrzeżenie, nie blokada: feedback właściciela bywa wartościową dokumentacją, ale warto go zauważyć.
@@ -90,11 +93,12 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 <
 const looksBinary = s => s.includes('\u0000');
 
 export function scanStaged(pats) {
-  const files = git('diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\n').filter(Boolean);
+  // -z: nazwy bez cudzysłowów i kodów ósemkowych; bez tego plik z polską literą w nazwie wywracał strażnika (5 XII 2026)
+  const files = git('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR').split('\0').filter(Boolean);
   return files.flatMap(f => { const t = git('show', ':' + f); return looksBinary(t) ? [] : scanText(t, pats).map(x => ({ file: f, ...x })); });
 }
 export function scanTree(pats, rev = 'HEAD') {
-  const files = git('ls-tree', '-r', '--name-only', rev).split('\n').filter(Boolean);
+  const files = git('ls-tree', '-r', '-z', '--name-only', rev).split('\0').filter(Boolean);
   return files.flatMap(f => { const t = git('show', `${rev}:${f}`); return looksBinary(t) ? [] : scanText(t, pats).map(x => ({ file: f, ...x })); });
 }
 export function scanCommits(pats, range) {

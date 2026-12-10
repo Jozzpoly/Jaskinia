@@ -103,13 +103,13 @@ test('prawo z danych: ten sam ruch tego samego agenta daje skutek, propozycję a
   const teraz = await s.ruch('agent-probny', { ...ruch(), obszar: nowe });
   assert.equal(teraz.status, 403);
   assert.match(teraz.blad, /nie wolno nic/);
-  // agent nie przestawi ustawienia sam: ruch zastrzeżony dla właściciela staje się propozycją do niego
+  // agent nie przestawi ustawienia sam. Do gospodarzy (30 XI 2026) ruch zastrzeżony dla właściciela stawał się tu propozycją;
+  // teraz sam obszar jest też rzeczą we własnym wnętrzu, a tam agentom nie wolno nic, więc odmowa (tam, gdzie nie wolno nic, nie ma propozycji)
   const o2 = s.rzecz(nowe);
   const proba = await s.ruch('agent-probny', { op: op(), co: 'poloz', rzecz: nowe, wersja: o2.wersja, rodzaj: 'obszar/1', cechy: { ...o2.cechy, ile_wolno: 'prowadzic' } });
-  assert.equal(proba.skutek, 'propozycja');
-  assert.match(proba.powod, /zmienia tylko właściciel/);
-  assert.equal(proba.kto_przyjmuje, 'wlasciciel');
-  assert.equal(s.rzecz(nowe).cechy.ile_wolno, 'nic', 'ustawienie stoi, dopóki właściciel nie przyjmie');
+  assert.equal(proba.status, 403);
+  assert.match(proba.blad, /nie wolno nic/);
+  assert.equal(s.rzecz(nowe).cechy.ile_wolno, 'nic', 'ustawienie stoi');
   // w obszarze, w którym agentom nie wolno nic, nie ma też propozycji
   assert.equal((await s.ruch('agent-probny', { op: op(), co: 'poloz', rodzaj: 'uczestnik/1', cechy: { imie: 'agent-probny', rola: 'wlasciciel' } })).status, 403);
   // a tam, gdzie wolno proponować, dopisanie uczestnika jest propozycją tylko dla właściciela
@@ -237,6 +237,48 @@ test('strony tekstem: rzecz, rodzaj, lista, umowa okna', async () => {
   assert.match(listaRzeczy(s, { ile: 5, pomin: 5 }), /pozycje od 6 do 10/);
   assert.equal(s.ile({ rodzaj: 'projekt' }), 1);
   assert.match(umowaOkna(), /NAJMNIEJSZY DZIAŁAJĄCY GOŚĆ/);
+});
+
+test('umowa okna opisuje program wejścia: play i record od gospodarza, played i recorded od gościa, umie w hello (A/B, 21 XI 2026)', () => {
+  const u = umowaOkna();
+  // gość, który to umie (JV Web), mówi to w hello; gospodarz bez tego pola o nic nie prosi
+  const ma = (tekst) => assert.ok(u.includes(tekst), 'umowa okna mówi: ' + tekst);
+  ma('umie: ["play", "record"] mówi, co zrobisz na prośbę gospodarza');
+  assert.match(u, /\n {2}play {5}\{id, program\} +przejedź ten program wejścia od startu/);
+  assert.match(u, /\n {2}record {3}\{id\} +oddaj jako program/);
+  assert.match(u, /\n {2}played {3}\{id, ok: true, przebieg\} albo \{id, ok: false, error\}/);
+  assert.match(u, /\n {2}recorded \{id, ok: true, program, obciete\}/);
+  ma('PROGRAM WEJŚCIA (play, record)');
+  // obietnice, na których stoi porównanie: ten sam start, stały krok, żywe wejście wyłączone, limit po stronie gospodarza
+  ma('stawia się od nowa na starcie');
+  ma('żywe wejście (klawisze, palec) w tym czasie nie działa');
+  ma('czeka na played z własnym limitem');
+  ma('{schemat: "wejscie/1"');
+  ma('format przebieg/1');
+  ma('równe skróty z dwóch okien znaczą przejazd bit w bit taki sam');
+  // druga linia Opusa czatu na 89: przechył, z którego gospodarz mówi o przewrotce, granice programu, nagranie bez pokręteł
+  ma('przechyl_max_st, t_przechyl_max');
+  ma('0 stoi, 90 na boku, 180 na dachu');
+  ma('Granice: najwyżej 5 minut (18 000 kroków), 20 000 odcinków, nazwa do 80 znaków');
+  ma('nie pokrętła: puszczone przez play jedzie dokładnie tak samo przy tych samych pokrętłach');
+  // świat mówi sam za siebie (25 XI; list Gemini Neona i głos Fable po przerwie): schematy w hello, serie nazwane przez świat
+  ma('programy: ["wejscie/1"] mówi, jakie schematy programu grasz; gospodarz wysyła play tylko z takim');
+  ma('serie: [{klucz, nazwa, jednostka}], po jednej na kolumnę');
+  ma('Gospodarz porównuje i rysuje tylko serie, które oba okna nazwały tym samym kluczem i tą samą jednostką, nazwą z okna A');
+  // uwagi Opusa czatu do 1166a32 (25 XI): jednostka w „tak samo”, czas jako seria t, cisza o przechyle zamiast języka auta, warunki
+  ma('ten sam klucz w innej jednostce pokazuje bez porównania');
+  ma('Seria o kluczu t to czas od startu programu w sekundach (jednostka s)');
+  ma('świat, który ich nie poda, nic o nich nie usłyszy');
+  assert.ok(!u.includes('świat nie podaje przechyłu'), 'gospodarz nie mówi do świata językiem auta');
+  ma('warunki: co świat miał ustawione w chwili startu programu');
+  ma('nie przebiera się za auto');
+  ma('nowy poprawny play przerywa');
+  // przykład z umowy to cała wiadomość, z polem jaskinia (bez niego świat milczy), i program, który da się przeczytać
+  const linia = u.split('\n').find((l) => l.startsWith('Przykład') && l.includes('type: "play"'));
+  const przyklad = JSON.parse(linia.slice(linia.indexOf('{')).replace(/([{,]\s*)([a-z_]+):/g, '$1"$2":'));
+  assert.equal(przyklad.jaskinia, 1, 'przykład skopiowany dosłownie dostaje odpowiedź');
+  assert.equal(przyklad.program.schemat, 'wejscie/1');
+  assert.ok(przyklad.program.odcinki.length >= 2);
 });
 
 test('spis da się odbudować z samych głów i dziennika', async () => {
@@ -630,4 +672,74 @@ test('ZS1. obudzone Miejsce nie pyta bazy o każde ziarno z osobna: ten sam zasi
   assert.deepEqual(await s.zasiej(zFunkcja()), ['proba-zs1-funkcja (odświeżone)'], 'zmiana źródła poza tekstem funkcji uruchamia odświeżenie');
   assert.equal(s.spis({ rodzaj: 'projekt/1', gdzie: { nazwa: 'Projekt liczony funkcją' }, limit: 1 })[0].cechy.opis, 'druga wersja');
   assert.deepEqual(await s.zasiej(zFunkcja()), []);
+});
+
+test('AR1. indeks złożony rzeczy_rodzaj (rodzaj, odlozone, zmieniono DESC, id): przegląd rodzaju nie sortuje w pamięci (brak TEMP B-TREE) i migruje stary jednokolumnowy indeks', async () => {
+  const sql = sqlZNode();
+  const r = new Rdzen(sql, { wlasciciel: 'jozz' });
+  // Symulujemy bazę ze starym jednokolumnowym indeksem rzeczy_rodzaj
+  sql.exec(`CREATE TABLE IF NOT EXISTS rzeczy (id TEXT PRIMARY KEY, rodzaj TEXT NOT NULL, obszar TEXT, zapis TEXT NOT NULL, akt INTEGER NOT NULL, numer INTEGER NOT NULL DEFAULT 1, odlozone INTEGER NOT NULL DEFAULT 0, szukane TEXT NOT NULL DEFAULT '', utworzyl TEXT NOT NULL, utworzono INTEGER NOT NULL, zmienil TEXT NOT NULL, zmieniono INTEGER NOT NULL)`);
+  sql.exec(`CREATE INDEX rzeczy_rodzaj ON rzeczy (rodzaj)`);
+  const s = new Srodowisko(r);
+  void s;
+  const def = sql.exec(`SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'rzeczy_rodzaj'`).toArray()[0];
+  assert.match(String(def && def.sql), /zmieniono\s+DESC/i, 'stary indeks został zastąpiony indeksem złożonym ze zmieniono DESC');
+  const plan = sql.exec(`EXPLAIN QUERY PLAN SELECT r.*, z.tresc FROM rzeczy r JOIN zapisy z ON z.id = r.zapis WHERE r.odlozone = 0 AND r.rodzaj = ? ORDER BY r.zmieniono DESC, r.id LIMIT 50`, 'projekt/1').toArray();
+  const opisPlanu = plan.map((w) => w.detail).join(' | ');
+  assert.match(opisPlanu, /USING INDEX rzeczy_rodzaj/);
+  assert.doesNotMatch(opisPlanu, /USE TEMP B-TREE/i, 'kolejność idzie prosto z indeksu rzeczy_rodzaj bez sortowania w pamięci');
+});
+
+test('AR2. historia rzeczy z limitem: trasa /api/srodowisko/rzecz zwraca domyślnie 50 najnowszych wersji z zachowaniem ich numerów i znacznikiem historia_wiecej', async () => {
+  const { s } = await swiat();
+  const zap = (sciezka, { kto = 'jozz' } = {}) => obsluzSrodowisko(s, new Request('https://przyklad.test' + sciezka, { headers: { 'x-kto': kto } }), { podglad: true });
+  const p0 = await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'P-0' } });
+  assert.equal(p0.ok, true);
+  const id = p0.rzecz;
+  let aktWersji = p0.wersja;
+  for (let i = 1; i < 65; i++) {
+    const w = await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'projekt/1', rzecz: id, wersja: aktWersji, cechy: { nazwa: 'P-' + i } });
+    assert.equal(w.ok, true, JSON.stringify(w));
+    aktWersji = w.wersja;
+  }
+  // Pełna historia bez limitu nadal ma wszystkie 65 wersji (1..65)
+  const pelna = s.historia(id);
+  assert.equal(pelna.length, 65);
+  assert.equal(pelna[0].numer, 1);
+  assert.equal(pelna[64].numer, 65);
+  assert.equal(s.historia(id, { limit: 50 }).wiecej, true);
+  assert.equal(s.historia(id, { limit: 100 }).wiecej, undefined);
+  // Domyślny odczyt przez drzwi HTTP oddaje 50 najnowszych wersji (numery 16..65) i historia_wiecej: true
+  const odp50 = await (await zap('/api/srodowisko/rzecz?id=' + id)).json();
+  assert.equal(odp50.ok, true);
+  assert.equal(odp50.historia.length, 50);
+  assert.equal(odp50.historia[0].numer, 16);
+  assert.equal(odp50.historia[49].numer, 65);
+  assert.equal(odp50.historia_wiecej, true);
+  // Jawne ?historia=100 oddaje wszystkie 65 wersji bez historia_wiecej
+  const odp100 = await (await zap('/api/srodowisko/rzecz?id=' + id + '&historia=100')).json();
+  assert.equal(odp100.historia.length, 65);
+  assert.equal(odp100.historia[0].numer, 1);
+  assert.equal(odp100.historia_wiecej, undefined);
+});
+
+// Druga linia łatki Toru 3 (Opus Code, 27 XI 2026): łatka zmieniła to, co oddają drzwi, a ich opis został stary
+// (uwaga Fable). Ten sprawdzian pilnuje, żeby opis trasy i umowa okna mówiły o limicie historii, a kształt kształtów
+// o lezy_z, którego dopisku żaden wcześniejszy sprawdzian nie łapał (mutacja zdejmująca go przechodziła wszystkie).
+test('AR3. drzwi mówią to, co robią po Torze 3: trasa rzecz i umowa okna znają limit historii i historia_wiecej, a kształt kształtów opisuje lezy_z', async () => {
+  const { czasowniki } = await import('./opis.mjs');
+  const { s } = await swiat();
+  const trasa = czasowniki(s).find((c) => c.nazwa === 'rzecz');
+  assert.ok(trasa, 'trasa rzecz stoi w spisie czasowników');
+  assert.match(trasa.ktoredy, /historia=/);
+  assert.match(trasa.wynik, /historia_wiecej\?/);
+  assert.match(trasa.opis, /domyślnie 50, najwyżej 1000/);
+  assert.match(umowaOkna(), /read rzecz .*historia_wiecej\?/);
+  assert.match(umowaOkna(), /historia\?: <ile wersji>/);
+  assert.match(umowaOkna(), /read +\{id, what: "rzecz", rzecz: "<id>", historia\?\}/, 'wiersz żądania też zna historia');
+  const k = await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'ksztalt/1', cechy: { dla: 'wezel/1', opis: 'Węzeł: leży tam, gdzie jego dom.', lezy_z: 'dom', cechy: { nazwa: { typ: 'tekst', wymagana: true }, dom: { typ: 'rzecz', wymagana: true } } } });
+  assert.equal(k.ok, true, JSON.stringify(k));
+  const strona = stronaRzeczy(s, k.rzecz, { kto: 'jozz' });
+  assert.match(strona, /lezy_z: dom/);
+  assert.doesNotMatch(strona, /lezy_z \[cecha spoza kształtu\]/, 'kształt kształtów zna cechę lezy_z');
 });

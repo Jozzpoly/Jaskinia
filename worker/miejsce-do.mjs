@@ -13,26 +13,71 @@ import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
-import { ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, zrobMiejsce } from './zywe.mjs';
-import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi } from './drzwi-http.mjs';
+import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zrobMiejsce } from './zywe.mjs';
+import { rzutOka, KLUCZ_PCHNIEC } from './rzut.mjs';
+import { ADRES_DRZWI, obsluzDrzwi, poswiadczeniaDrzwi, ADRES_SESJI_WEWN, sesjaZZetonow } from './drzwi-http.mjs';
+import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, obsluzAgentow, agentZTokenu } from './agenci.mjs';
+const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
+import { ADRES_JASKINI, DaneJaskini, KLUCZ_SPRAWDZONE } from './jaskinia-dane.mjs';
+import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
+import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
 // Plik starej Jaskini zmienia się zwykle dwa razy na dobę: gdy koło gałęzi jest domknięte i nic się nie zmieniło,
 // zaglądamy do niego co godzinę, a nie co kilka minut.
 const SPOKOJNE_KOLO_MIN = 60;
+// Gdy dom liczy commity pierwszy raz (ok. 180 zapytań, a jedno koło ma 50 podżądań), następne koło przychodzi po 2 minutach,
+// a nie po 30: pierwsze przeliczenie trwa wtedy kilkanaście minut zamiast kilku godzin. Potem zwykły rytm.
+const KOLO_LICZENIA_MIN = 2;
+const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądania i otwartego gniazda budzik zasypia do następnego wejścia (poz. 201)
+// Rytm żywego domu (A1, 10 XII 2026, Opus Code na prośbę Fable: „dane nie starsze niż próg wyliczony z budżetu”). Działa tylko
+// pod jego adresem (nie na podglądzie), z tokenem GitHuba i z OBSERWATOR_RZUT_MIN w ustawieniach; gdzie indziej wszystko po
+// staremu. Co RZUT minut rzut oka (rzut.mjs: jedno zapytanie GraphQL, ok. 3 zapisane wiersze z budzikiem i sumą doby); pełne
+// obejście (ok. 2 200 czytanych, 23 zapisane) co pół godziny, po wykrytym pushu najwyżej co 5 minut i raz jeszcze 5 minut po
+// zmianie, bo CI kończy się zwykle chwilę po pushu. Dom pod jego adresem nie zasypia: poz. 201 to brak płatnych usług i brak
+// psucia w ciszy, a darmowy plan nie kosztuje nic; koszt ciszy to ok. 2,2% dobowej puli zapisów konta i 1,2% odczytów
+// (rachunek w docs/dane-jaskini.md). Gdy to Miejsce przeczyta w dobie ponad CIASNO_CZYTANYCH wierszy, rytm zwalnia.
+const RZUT_MIN = 2;
+const OKRES_PELNY_MIN = 30;
+const ODSTEP_PELNYCH_MIN = 5;
+const DOGON_MIN = 5;
+const CIASNO_CZYTANYCH = 400000;
+const CIASNO_RZUT_MIN = 5;
+const CIASNO_ODSTEP_MIN = 15;
+const OSTATNIE_PELNE = 'obserwator:pelne';
+const DOGON = 'obserwator:dogon';
+const POTWIERDZONE = 'obserwator:potwierdzone';
 const ADRES_MIEJSCA = 'miejsce:adres';
+const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
 const odmowa = (o) => new Response(JSON.stringify(o, null, 2), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const odpowiedz = (o) => new Response(JSON.stringify(o, null, 2), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const iso = (ms) => new Date(ms).toISOString();
 
 export class Miejsce {
   constructor(ctx, env = {}) {
     this.ctx = ctx;
     this.env = env;
+    // Maszyna czasu (czas.mjs): zakładka sprzed migracji, które robi konstruktor Rdzenia. Punkt "przed pierwszym ruchem
+    // wersji kodu" ma obejmować także migrację schematu (druga linia Fable, F1, 7 XII 2026). Na Cloudflare start czeka pod
+    // blockConcurrencyWhile, więc żadne żądanie nie wejdzie przed nim; bez tej możliwości (Node) start jest jak dotąd.
+    const st = ctx.storage;
+    if (st && typeof st.getCurrentBookmark === 'function' && typeof ctx.blockConcurrencyWhile === 'function') {
+      this._gotowe = ctx.blockConcurrencyWhile(async () => {
+        try { this._zakladkaStartu = await st.getCurrentBookmark(); } catch { /* punkt wersji weźmie zakładkę później */ }
+        this._poczatek(ctx, env);
+      });
+    } else this._poczatek(ctx, env);
+  }
+
+  _poczatek(ctx, env) {
     // Każde zapytanie do bazy dolicza swoje wiersze do licznika: z niego jest koszt żądania i suma doby (budzet.mjs).
     this.sql = liczacySql(ctx.storage.sql);
     // Kto jest właścicielem, mówi ustawienie Workera (WLASCICIEL), nie kod.
-    this.rdzen = new Rdzen(this.sql, { wlasciciel: env.WLASCICIEL });
+    // Czynność pisząca wiele wierszy idzie w transakcji obiektu: wyjątek w połowie cofa całą (jądro, wTransakcji).
+    this.rdzen = new Rdzen(this.sql, { wlasciciel: env.WLASCICIEL, transakcja: typeof ctx.storage.transactionSync === 'function' ? (fn) => ctx.storage.transactionSync(fn) : null });
     this.srod = new Srodowisko(this.rdzen);
+    this.daneJaskini = new DaneJaskini();
     // Dobowy limit zapisów tego Miejsca (BUDZET_ZAPISOW_NA_DOBE); bez ustawienia Miejsce tylko liczy.
     this.budzet = new Budzet(this.rdzen, this.sql.licznik, { limit: env.BUDZET_ZAPISOW_NA_DOBE });
     this.zasiane = null;
@@ -42,6 +87,7 @@ export class Miejsce {
     try {
       if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     } catch { /* bez tej wygody kanał działa dalej */ }
+    this.gotowy = true;
   }
 
   get _podglad() { return this.env.PODGLAD === 'tak'; }
@@ -88,6 +134,21 @@ export class Miejsce {
     try { if (this.rdzen.meta(ADRES_MIEJSCA) !== host) this.rdzen.ustawMeta(ADRES_MIEJSCA, host); } catch { /* adres to wygoda dla alarmu */ }
   }
 
+  // Ślad ostatniego ważnego wejścia (co najwyżej raz na 15 minut): używany wyłącznie do uśpienia budzika obserwatora
+  // po 24h ciszy. Pisany tylko tam, gdzie obserwator ma wstęp, po sprawdzeniu sesji i gdy budżet zapisów nie jest
+  // przekroczony (druga linia Neona, 27 XI 2026).
+  _odnotujObecnosc() {
+    if (!this._wolnoObserwatorowi()) return; // obecność służy wyłącznie uśpieniu budzika
+    const teraz = this.rdzen.teraz();
+    if (this.ostatniaObecnosc && teraz - this.ostatniaObecnosc < 15 * MINUTA_MS) return;
+    if (this.budzet.przekroczony()) return;
+    this.ostatniaObecnosc = teraz;
+    try {
+      const wMeta = Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
+      if (teraz - wMeta >= 15 * MINUTA_MS) this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz));
+    } catch { /* obecność to wygoda dla uśpienia alarmu */ }
+  }
+
   _host() {
     if (!this.host) { try { this.host = this.rdzen.meta(ADRES_MIEJSCA) || null; } catch { /* nieznany */ } }
     return this.host;
@@ -117,6 +178,76 @@ export class Miejsce {
     return Number.isFinite(n) && n > 0 ? Math.min(1440, Math.max(5, n)) : 30;
   }
 
+  // Żywy dom: pod jego adresem, z tokenem i z rytmem rzutu w ustawieniach (zob. RZUT_MIN). Podgląd nigdy: każdy ma własną bazę,
+  // a budzik bez snu na kilku podglądach zjadałby wspólną pulę konta (AGENTS.md, pkt 13).
+  _zywyDom() {
+    return !this._podglad && !!this.env.GITHUB_DANE_TOKEN && this.env.OBSERWATOR_RZUT_MIN != null && String(this.env.OBSERWATOR_RZUT_MIN).trim() !== '';
+  }
+
+  _coMinutRzutu() {
+    const n = Number(this.env.OBSERWATOR_RZUT_MIN);
+    return Number.isFinite(n) && n > 0 ? Math.min(30, Math.max(1, n)) : RZUT_MIN;
+  }
+
+  // Dom potwierdził z GitHuba, że ma bieżące commity: chwila w meta (jeden wiersz) i w pamięci dokumentu Jaskini.
+  _potwierdz(teraz) {
+    const iso = new Date(teraz).toISOString();
+    try { this.rdzen.ustawMeta(KLUCZ_SPRAWDZONE, iso); } catch { /* chwila potwierdzenia to miara, nie warunek */ }
+    this.daneJaskini.potwierdzone(iso);
+  }
+
+  // Jedno obudzenie żywego domu: rzut oka albo pełne obejście. Zwraca, za ile milisekund ma przyjść następne.
+  async _rytmZywy() {
+    const teraz = this.rdzen.teraz();
+    const ciasno = (Number(this.budzet.dzis().czytane) || 0) > CIASNO_CZYTANYCH;
+    const rzutMs = (ciasno ? Math.max(CIASNO_RZUT_MIN, this._coMinutRzutu()) : this._coMinutRzutu()) * MINUTA_MS;
+    const odstepMs = (ciasno ? CIASNO_ODSTEP_MIN : ODSTEP_PELNYCH_MIN) * MINUTA_MS;
+    const ostatnie = Number(this.rdzen.meta(OSTATNIE_PELNE)) || 0;
+    const dogon = Number(this.rdzen.meta(DOGON)) || 0;
+    const bylaMapa = !!this.rdzen.meta(KLUCZ_PCHNIEC);
+    const r = await rzutOka({ fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN, owner: this.env.OBSERWATOR_WLASCICIEL || WLASCICIEL_GITHUBA, czytaj: (k) => this.rdzen.meta(k) });
+    const zmiana = r.ok && r.zmiany.length > 0;
+    const pora = teraz - ostatnie >= OKRES_PELNY_MIN * MINUTA_MS || (dogon > 0 && teraz >= dogon);
+    if (!pora && !zmiana) {
+      // nic nie wypchnięto od pełnego obejścia, które policzyło wszystko: stan z GitHuba jest potwierdzony na tę chwilę
+      if (r.ok && this.rdzen.meta(POTWIERDZONE) === '1') this._potwierdz(teraz);
+      return rzutMs;
+    }
+    // seria pushów to jedno obejście: zmiana poczeka na odstęp (mapa pushów zostaje stara, więc następny rzut ją zobaczy)
+    if (!pora && teraz - ostatnie < odstepMs) return Math.max(MINUTA_MS, Math.min(rzutMs, ostatnie + odstepMs - teraz));
+    const w = await this._obejdz();
+    this.rdzen.ustawMeta(OSTATNIE_PELNE, String(teraz));
+    const c = w && w.commity;
+    const pewne = !!(w && w.ok && c && Array.isArray(c.luki) && !c.luki.length && !c.w_toku);
+    // mapa pushów idzie do domu po każdym udanym obejściu, także niepełnym: inaczej jedna uparta luka budziłaby pełne obejście
+    // co 5 minut przez całą dobę; to, czego nie policzono, łapie następne pełne obejście, a pasek pokazuje rosnący wiek
+    if (r.ok && w && w.ok) this.rdzen.ustawMeta(KLUCZ_PCHNIEC, JSON.stringify(r.mapa));
+    if ((this.rdzen.meta(POTWIERDZONE) === '1') !== pewne) this.rdzen.ustawMeta(POTWIERDZONE, pewne ? '1' : '0');
+    if (pewne) this._potwierdz(teraz);
+    // dogonienie tylko po prawdziwym pushu: pierwszy rzut oka po starcie („wszystko nowe”, bo mapy jeszcze nie było) go nie robi
+    if (zmiana && bylaMapa) this.rdzen.ustawMeta(DOGON, String(teraz + DOGON_MIN * MINUTA_MS));
+    else if (dogon) this.rdzen.ustawMeta(DOGON, '0');
+    const liczy = !!(c && c.w_toku > 0 && c.nowe > 0);
+    return liczy ? KOLO_LICZENIA_MIN * MINUTA_MS : rzutMs;
+  }
+
+  // Dzwonek danych Jaskini: odcisk dokumentu i chwila potwierdzenia do każdego otwartego połączenia, tylko gdy coś z tego się
+  // zmieniło. Dokument składa się tu tylko wtedy, gdy ktoś słucha (bez połączeń nic nie czyta bazy). `ws`: jedno połączenie,
+  // które właśnie weszło (dostaje stan od razu, żeby nie przegapić zmiany między pobraniem dokumentu a otwarciem kanału).
+  _dzwonekJaskini(ws = null) {
+    const gniazda = ws ? [ws] : this._gniazda();
+    if (!gniazda.length) return 0;
+    const o = this.daneJaskini.stan(this.rdzen, this.srod);
+    if (o.status !== 200) return 0;
+    const w = { t: 'jaskinia', odcisk: o.odcisk, sprawdzone: o.sprawdzone || null };
+    if (!ws) {
+      const klucz = w.odcisk + '|' + w.sprawdzone;
+      if (klucz === this._ostatniDzwonek) return 0;
+      this._ostatniDzwonek = klucz;
+    }
+    return rozglosWszystkim(gniazda, w);
+  }
+
   // Pierwszy alarm: po zasiewie, gdy obserwator ma tu wstęp i nikt jeszcze nie ustawił alarmu. Wszystko, co dotyka
   // alarmów, jest opcjonalne: w sprawdzianach ctx.storage ma tylko sql.
   async _pierwszyAlarm() {
@@ -144,36 +275,74 @@ export class Miejsce {
     if (this.srod.pociagniete) { dodatkowe = { ...dodatkowe, calosc: true }; this.srod.pociagniete = 0; }
     if (teraz === przed && !dodatkowe.calosc) return 0;
     const gniazda = this._gniazda();
-    return gniazda.length ? rozglos(gniazda, { t: 'akt', akt: teraz, ...dodatkowe }, { podglad: this._podglad, maWstep: this._maWstep }) : 0;
+    if (!gniazda.length) return 0;
+    const ile = rozglos(gniazda, { t: 'akt', akt: teraz, ...dodatkowe }, { podglad: this._podglad, maWstep: this._maWstep });
+    // ruch mógł zmienić dokument Jaskini (rzecz repo/1, odpowiedź pod uwagą): dzwonek, gdy zmieniła się jego treść
+    try { this._dzwonekJaskini(); } catch { /* dzwonek to wygoda */ }
+    return ile;
   }
 
   // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
   // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
   async alarm() {
+    if (this._gotowe) await this._gotowe;
     if (!this._wolnoObserwatorowi()) return;
-    let rzadko = false;
+    // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
+    if (this._odtwarzanie) return;
+    await this._punktWersji();
+    let rzadko = false, liczy = false, zaMs = null;
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
+    const zywy = this._zywyDom();
     try {
       await this._zasiew();
-      // Po dojściu do dobowego limitu zapisów obserwator czeka do jutra: fakty poczekają, wspólny budżet nie.
-      if (!this.budzet.przekroczony()) {
-        const w = await this._obejdz();
-        rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
+      // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
+      // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
+      // dlatego, że automat zapisał swoje.
+      if (!this.budzet.automatMaDosc()) {
+        if (zywy) zaMs = await this._rytmZywy();
+        else {
+          const w = await this._obejdz();
+          rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
+          // tylko gdy to koło coś policzyło: odmowa albo limit GitHuba nie może budzić domu co 2 minuty przez całą dobę (każde
+          // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
+          liczy = !!(w && w.commity && w.commity.w_toku > 0 && w.commity.nowe > 0);
+        }
       } else rzadko = true;
     } catch (e) {
       console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
     } finally {
       // to, co obserwator przyniósł, otwarte strony widzą od razu, tak jak ruch ręki albo agenta
       try { this._rozglosZmiane(przed); } catch { /* rozgłoszenie to wygoda */ }
+      // dzwonek danych Jaskini także bez nowego aktu: liczby commitów leżą w meta, a chwila potwierdzenia idzie co rzut oka
+      try { this._dzwonekJaskini(); } catch { /* dzwonek to wygoda */ }
+      // Doba ciszy usypia budzik (poz. 201). Miejsce bez zapisu obecności (nikt nie wszedł od wdrożenia tej zasady) liczy
+      // dobę od pierwszego alarmu: inaczej nie zasnąłby budzik właśnie tego Miejsca, którego nikt nie odwiedza (uwaga
+      // Fable, 27 XI 2026). Błąd przy obecności zostawia budzik na chodzie, bo następny alarm ma się ustawić zawsze.
+      // Zapis obecności stoi przed zamknięciem budżetu, żeby wliczył się do kosztu tego obudzenia. Żywy dom nie zasypia.
+      let spi = false;
+      if (!zywy) {
+        try {
+          const teraz = this.rdzen.teraz();
+          let ost = this.ostatniaObecnosc || Number(this.rdzen.meta(OSTATNIA_OBECNOSC)) || 0;
+          if (!ost) { ost = teraz; this.ostatniaObecnosc = teraz; this.rdzen.ustawMeta(OSTATNIA_OBECNOSC, String(teraz)); }
+          spi = teraz - ost > SEN_OBSERWATORA_MS && this._gniazda().length === 0;
+        } catch { /* budzik zostaje na chodzie */ }
+      }
       this.budzet.zamknij(znacznik);
-      const co = rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : this._coMinut();
-      try { await this.ctx.storage?.setAlarm?.(Date.now() + co * MINUTA_MS); } catch { /* następne wejście ustawi alarm od nowa */ }
+      if (spi) {
+        this.alarmSprawdzony = false;
+      } else {
+        const coMs = zywy && zaMs != null && !rzadko ? zaMs
+          : (liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : zywy ? this._coMinutRzutu() : this._coMinut()) * MINUTA_MS;
+        try { await this.ctx.storage?.setAlarm?.(Date.now() + coMs); } catch { /* następne wejście ustawi alarm od nowa */ }
+      }
     }
   }
 
   // Każde żądanie wychodzi z miarą: ile wierszy bazy przeczytało i zapisało (nagłówek x-koszt).
   async fetch(request) {
+    if (this._gotowe) await this._gotowe;
     const znacznik = this.budzet.otworz();
     const odp = await this._obsluz(request);
     const koszt = this.budzet.zamknij(znacznik);
@@ -195,28 +364,82 @@ export class Miejsce {
     if (!p) return false;
     const nr = this.srod.ostatniNr();
     if (!this._zyjace || this._zyjace.nr !== nr) {
-      this._zyjace = { nr, mapa: new Map(poswiadczeniaDrzwi(this).filter((r) => typeof r.cechy.skrot === 'string').map((r) => [r.cechy.skrot, Number(r.cechy.pokolenie) || 0])) };
+      // Skrót, który niesie więcej niż jedna żywa rzecz w Drzwiach, nie otwiera nic (8 XII 2026, atak na wejście z linku,
+      // D1): bliźniak z tym samym skrótem trzymał przy życiu skradzione ciastko po odłożeniu oryginału, a wyjście podbijało
+      // pokolenie innej rzeczy niż ta, którą czytało Miejsce. Od 8 XII bliźniaka nie położy nikt poza drzwiami (Z_DRZWI
+      // w srodowisko.mjs), a tu stoi druga zapora na dane sprzed tej zmiany.
+      const mapa = new Map(), dwa = new Set();
+      for (const r of poswiadczeniaDrzwi(this)) {
+        if (typeof r.cechy.skrot !== 'string') continue;
+        if (mapa.has(r.cechy.skrot)) dwa.add(r.cechy.skrot);
+        mapa.set(r.cechy.skrot, Number(r.cechy.pokolenie) || 0);
+      }
+      for (const s of dwa) mapa.delete(s);
+      this._zyjace = { nr, mapa };
     }
     return this._zyjace.mapa.get(p.skrot) === p.pokolenie;
   }
 
+  // Czy to żądanie jest odłożeniem żywego urządzenia ręką właściciela (wyjątek od bezpiecznika budżetu, zob. _obsluz).
+  // Tożsamość jest już ustalona: martwa sesja straciła ją na wejściu żądania. Ciało czytamy z kopii, więc trasa ruchu
+  // dostaje je nietknięte.
+  async _odkladaUrzadzenie(request, sciezka) {
+    if (request.method !== 'POST' || sciezka !== '/api/srodowisko/ruch') return false;
+    const kto = request.headers.get('x-kto');
+    if (!kto || kto !== this.rdzen.wlasciciel || request.headers.get('x-gosc') !== null) return false;
+    let c = null;
+    try { const t = await request.clone().text(); if (t.length <= 4096) c = JSON.parse(t); } catch { return false; }
+    if (!c || typeof c !== 'object' || c.co !== 'odloz' || typeof c.rzecz !== 'string') return false;
+    await this._zasiew();
+    const r = this.srod.rzecz(c.rzecz);
+    return !!r && r.rodzaj === 'poswiadczenie/1' && !r.odlozone;
+  }
+
   async _obsluz(request) {
     const sciezka = new URL(request.url).pathname;
+    // Sesja z ciastka drzwi, gdy sekret sesji leży tylko w tym obiekcie (drzwi-http.mjs: sekretDrzwi). Pyta Worker, zanim
+    // ustali, kto przyszedł; oddajemy samo imię i poświadczenie, nigdy sekret. Z zewnątrz tu nie wejść: Worker nie
+    // przekazuje tej ścieżki i buduje nagłówki do Miejsca od zera, więc x-wewnetrzne nie przyjdzie od przeglądarki.
+    // Ta prośba niczego nie zapisuje poza jednorazowym wylosowaniem sekretu i nie liczy się jako żądanie gościa.
+    if (sciezka === ADRES_SESJI_WEWN) {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      let c = null;
+      try { c = await request.json(); } catch { c = null; }
+      const s = await sesjaZZetonow(this, c && Array.isArray(c.zetony) ? c.zetony : []);
+      return new Response(JSON.stringify(s ? { ok: true, ...s } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    // Klucz agenta wpuszczonego dotknięciem (9 XII 2026, agenci.mjs): Worker podaje sam skrót klucza i dostaje imię albo nic.
+    // Ta sama ochrona co przy sesji: ścieżki nie ma z zewnątrz, a x-wewnetrzne ustawia tylko Worker. Nic nie zapisuje.
+    if (sciezka === ADRES_AGENTA_WEWN) {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      let c = null;
+      try { c = await request.json(); } catch { c = null; }
+      const a = await agentZTokenu(this, c && typeof c === 'object' ? c : {}).catch(() => null);
+      return new Response(JSON.stringify(a ? { ok: true, ...a } : { ok: false }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu: zanim to żądanie cokolwiek zapisze.
+    await this._punktWersji();
     this._zapamietajAdres(request);
     const pos = request.headers.get('x-sesja-pos');
     if (pos) {
       await this._zasiew();
       if (!this._poswiadczenieZyje(pos)) {
-        // Martwa sesja poza podglądem to odmowa, a nie cichy zwiedzający: do 19 XI ciastko odłożonego urządzenia czytało
-        // obszary widoczne dla wszystkich, choć żądanie bez niczego dostawało 401 (niezależny atak, uwaga U2). Drzwi
-        // zostają otwarte, bo właśnie tędy wraca się po nowe wejście, a przeglądarka dalej wysyła stare ciastko.
-        if (!this._podglad && !sciezka.startsWith(ADRES_DRZWI)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
+        // Martwa sesja czyta jak każdy bez klucza, czyli jako zwiedzający (6 XII 2026: czytanie bez klucza jest otwarte
+        // wszędzie, więc uwaga U2 z 19 XI, że martwe ciastko widziało więcej niż żądanie bez niczego, przestała dotyczyć
+        // czytania). Ruch z martwą sesją poza podglądem dalej dostaje odmowę wprost, żeby strona powiedziała "wejdź
+        // jeszcze raz", a nie "brak klucza". Drzwi zostają otwarte, bo tędy wraca się po nowe wejście.
+        if (!this._podglad && request.method !== 'GET' && !sciezka.startsWith(ADRES_DRZWI) && !sciezka.startsWith(ADRES_AGENTOW)) return odmowa({ ok: false, status: 401, blad: 'wejście z tego urządzenia wygasło albo urządzenie odłożono: wejdź jeszcze raz' });
         const h = new Headers(request.headers);
         h.set('x-kto', '');
         h.delete('x-sesja-pos');
         request = new Request(request, { headers: h });
       }
     }
+    this._odnotujObecnosc();
+    // Maszyna czasu stoi przed bezpiecznikiem budżetu: cofnięcie domu jest drogą wyjścia właśnie wtedy, gdy coś zjadło
+    // dobowy limit zapisów. Gdy odtworzenie czeka na restart obiektu, zmiany czekają: i tak by zniknęły.
+    if (sciezka === ADRES_CZASU || sciezka.startsWith(ADRES_CZASU + '/')) return this._czas(request, sciezka);
+    if (this._odtwarzanie && request.method !== 'GET') return odmowa({ ok: false, status: 503, blad: 'dom właśnie wraca do wcześniejszej chwili (maszyna czasu); spróbuj za sekundę i przeładuj stronę' });
     if (sciezka === ADRES_ZYWEGO) return this._zywe(request);
     if (sciezka.startsWith(ADRES_DRZWI)) {
       await this._zasiew();
@@ -226,10 +449,22 @@ export class Miejsce {
       if (this.srod.ostatniNr() !== przedD) { try { this._rozglosZmiane(przedD); } catch { /* rozgłoszenie to wygoda */ } }
       return odp;
     }
+    // Wejście agentów (9 XII 2026): rejestracja programu, prośba, zgoda właściciela dotknięciem i klucze (agenci.mjs).
+    // Jak drzwi: same rozstrzygają, który krok wymaga właściciela, a ich zapisy liczą się w bezpieczniku na miejscu.
+    if (sciezka.startsWith(ADRES_AGENTOW)) {
+      await this._zasiew();
+      await this._poznaj(request);
+      const przedA = this.srod.ostatniNr();
+      const odp = await obsluzAgentow(this, request);
+      if (this.srod.ostatniNr() !== przedA) { try { this._rozglosZmiane(przedA); } catch { /* rozgłoszenie to wygoda */ } }
+      return odp;
+    }
     // Tylko żądania, które mogą coś zmienić, płacą za sprawdzenie numeru aktu przed i po.
     const zmienia = request.method !== 'GET';
-    // Bezpiecznik: po dojściu do dobowego limitu zapisów Miejsce tylko czyta (budzet.mjs).
-    if (zmienia && this.budzet.przekroczony()) return odmowa(this.budzet.odmowa());
+    // Bezpiecznik: po dojściu do dobowego limitu zapisów Miejsce tylko czyta (budzet.mjs). Jeden wyjątek: właściciel
+    // odkłada urządzenie (poswiadczenie/1). Inaczej złodziej z jego sesją wyczerpałby limit zwykłymi zapisami i do północy
+    // UTC nie dałoby się go odciąć (8 XII 2026, atak na wejście z linku, D4). Odłożenie piszą się raz na urządzenie.
+    if (zmienia && this.budzet.przekroczony() && !(await this._odkladaUrzadzenie(request, sciezka))) return odmowa(this.budzet.odmowa());
     const przed = zmienia ? this.srod.ostatniNr() : 0;
     if (sciezka === '/api/miejsce' || sciezka.startsWith('/api/miejsce/')) {
       const odp = await obsluzMiejsce(this.rdzen, request);
@@ -244,12 +479,169 @@ export class Miejsce {
     await this._zasiew();
     await this._pierwszyAlarm();
     await this._poznaj(request);
+    // Doganianie numerem aktu sprzed odtworzenia domu (maszyna czasu): sama różnica pokazałaby stan, którego nie ma, więc
+    // mówimy wprost, że całości nie ma w tej odpowiedzi (wszystko: false); strony i agenci czytają wtedy całość.
+    if (request.method === 'GET' && sciezka === '/api/srodowisko/spis') {
+      const po = new URL(request.url).searchParams.get('po');
+      if (po !== null && /^\d{1,15}$/.test(po)) {
+        this._odtworzenia ??= punkty(this.rdzen).filter((x) => x.rodzaj === 'odtworzenie');
+        const z = staryNumer(this._odtworzenia, Number(po));
+        if (z) return odpowiedz({ ok: true, rzeczy: [], razem: 0, pokazane: 0, pominiete: 0, wszystko: false, akt: this.srod.ostatniNr(), po_odtworzeniu: { kiedy: z.kiedy, do: z.do || null, akt_granica: z.akt_granica ?? z.akt_przed },
+          czemu: 'numer aktu ' + po + ' pochodzi sprzed odtworzenia domu (' + z.kiedy + '): po nim numery do ' + (z.akt_granica ?? z.akt_przed) + ' mogą znaczyć co innego; przeczytaj spis bez po' });
+      }
+    }
+    // Rozmowa pod uwagą (rozmowa.mjs): jego uwagi z odpowiedziami agentów. Zanim odpowie, dom najwyżej raz na 2 minuty dociąga
+    // nowe odpowiedzi z Commons; to GET, który może zapisać, więc otwarte strony dostają rozgłoszenie jak po każdym ruchu.
+    if (request.method === 'GET' && sciezka === ADRES_ROZMOWY) {
+      const przedR = this.srod.ostatniNr();
+      try { await dociagnij(this, { token: this.env.GITHUB_DANE_TOKEN || null }); } catch { /* odpowiedź mówi, kiedy ostatnio się udało */ }
+      if (this.srod.ostatniNr() !== przedR) { try { this._rozglosZmiane(przedR); } catch { /* rozgłoszenie to wygoda */ } }
+      return odpowiedz(rozmowa(this, request.headers.get('x-kto') || null));
+    }
+    // Pliki odpowiedzi wysłane przez workflow prywatnego Commons z tokenem OIDC GitHuba (oidc.mjs). Front przepuszcza tu
+    // POST bez klucza (index.mjs): tożsamością jest podpisany token, nie klucz domu. Ciało najwyżej 1 MB.
+    if (request.method === 'POST' && sciezka === ADRES_ROZMOWY) {
+      // granica ciała stoi już we froncie (index.mjs: cialoZGranica); tu druga, zanim cokolwiek zostanie przeczytane
+      const dl = Number(request.headers.get('content-length'));
+      if (Number.isFinite(dl) && dl > 1024 * 1024) return odmowa({ ok: false, status: 413, blad: 'ciało: najwyżej 1 MB' });
+      let c = null;
+      try { const t = await request.text(); if (t.length <= 1024 * 1024) c = JSON.parse(t); } catch { c = null; }
+      if (!c) return odmowa({ ok: false, status: 400, blad: 'ciało: JSON do 1 MB' });
+      const przedA = this.srod.ostatniNr();
+      const w = await przyjmijZAkcji(this, c, { odbiorca: request.headers.get('x-origin') || null });
+      if (this.srod.ostatniNr() !== przedA) { try { this._rozglosZmiane(przedA); } catch { /* rozgłoszenie to wygoda */ } }
+      const { status, ...reszta } = w;
+      return status === 200 ? odpowiedz(reszta) : odmowa({ ...reszta, status });
+    }
+    // Dane twarzy Jaskini złożone w domu (jaskinia-dane.mjs): czytanie otwarte jak reszta domu, okularami gościa.
+    if (request.method === 'GET' && sciezka === ADRES_JASKINI) {
+      const o = this.daneJaskini.odpowiedz(this.rdzen, this.srod);
+      if (o.status !== 200) return odmowa({ ok: false, status: o.status, blad: o.blad });
+      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak, 'x-jaskinia-odcisk': o.odcisk } });
+    }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,
       obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis(),
     });
     if (zmienia) this._rozglosZmiane(przed);
     return odp;
+  }
+
+  _obiekt() {
+    try { return this.ctx.id ? String(this.ctx.id) : null; } catch { return null; }
+  }
+
+  // Punkt maszyny czasu przed pierwszym ruchem nowej wersji kodu (czas.mjs). Zakładkę bierzemy, zanim żądanie cokolwiek
+  // zapisze, więc odtworzenie do niej cofa wszystko, co zrobiła nowa wersja. Bez wiązania wersji albo bez dziennika
+  // zmian bazy (lokalnie) nic się nie dzieje. Pamięć instancji sprawia, że kosztuje to jeden odczyt meta na instancję.
+  async _punktWersji() {
+    const w = this.env.WERSJA_KODU;
+    const id = w && typeof w.id === 'string' ? w.id : null;
+    if (!id || this._wersjaZapisana === id) return;
+    this._wersjaZapisana = id;
+    const st = this.ctx.storage;
+    if (!st || typeof st.getCurrentBookmark !== 'function') return;
+    try {
+      if (this.rdzen.meta(KLUCZ_WERSJI) === id) return;
+      // zakładka startu obiektu (sprzed migracji konstruktora), a bez niej: teraz, przed pierwszym zapisem tego żądania
+      const zakladka = this._zakladkaStartu || await st.getCurrentBookmark();
+      dopiszPunkt(this.rdzen, { rodzaj: 'wersja', nazwa: 'przed pierwszym ruchem wersji kodu ' + (typeof w.tag === 'string' && w.tag ? w.tag : id.slice(0, 8)), zakladka, akt: this.srod.ostatniNr(), obiekt: this._obiekt() }, this.rdzen.teraz());
+      this.rdzen.ustawMeta(KLUCZ_WERSJI, id);
+    } catch { this._wersjaZapisana = null; /* punkt to wygoda: bez niego dom działa dalej, spróbujemy przy następnym żądaniu */ }
+  }
+
+  // Maszyna czasu (czas.mjs): tylko właściciel, bo cofa cały dom razem z cudzą pracą.
+  async _czas(request, sciezka) {
+    const kto = request.headers.get('x-kto');
+    const reszta = sciezka.slice(ADRES_CZASU.length).replace(/^\//, '');
+    if (kto !== this.rdzen.wlasciciel) return odmowa({ ok: false, status: 403, blad: 'maszyna czasu jest tylko dla właściciela: cofa cały dom, razem z cudzą pracą' });
+    const cialo = async () => { try { return await request.json(); } catch { return null; } };
+    const st = this.ctx.storage;
+    const teraz = this.rdzen.teraz();
+    const blad = (e) => String((e && e.message) || e).slice(0, 200);
+    // Ślad odtworzenia: Worker przynosi go już do odtworzonej bazy (stara by go zgubiła). Z zewnątrz tu nie wejść:
+    // Worker buduje nagłówki do Miejsca od zera, więc x-wewnetrzne nie przyjdzie od przeglądarki ani od agenta.
+    if (reszta === 'zapisz-odtworzenie') {
+      if (request.method !== 'POST' || request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie jeszcze nie zaszło: ten obiekt żyje w starym stanie' });
+      const c = await cialo();
+      const s = sladOdtworzenia(c);
+      if (s.blad) return odmowa({ ok: false, status: 400, blad: s.blad });
+      // akt_po: ostatni akt odtworzonej historii (akty nowej sesji mają chwilę późniejszą niż odtworzenie); tylko do opisu
+      const kiedyMs = Date.parse(c.kiedy);
+      const aktPo = Number((this.rdzen.q(`SELECT MAX(nr) AS n FROM akty WHERE kiedy <= ?`, kiedyMs)[0] || {}).n) || 0;
+      const aktPrzed = Number.isSafeInteger(c.akt_przed) ? c.akt_przed : null;
+      // Granica: każdy numer nie większy niż ona jest po tym odtworzeniu niepewny (dogon dostaje wszystko: false), a następny
+      // akt dostaje numer wyższy. Wspólnego początku historii nie liczymy wcale: akt zapisany po restarcie, a przed tym
+      // śladem, dostał numer z dawnej historii, i po cofnięciu odtworzenia zakres "od akt_po" był pusty (druga linia Fable,
+      // F4, 7 XII 2026). Koszt: jedno pełne czytanie na stronę po rzadkim zdarzeniu.
+      const najwyzszy = Number((this.rdzen.q(`SELECT MAX(nr) AS n FROM akty`)[0] || {}).n) || 0;
+      const granica = Math.max(aktPrzed ?? 0, najwyzszy);
+      let numeracja = false;
+      try {
+        this.rdzen.q(`INSERT INTO sqlite_sequence (name, seq) SELECT 'akty', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'akty')`, granica);
+        this.rdzen.q(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'akty' AND seq < ?`, granica, granica);
+        numeracja = true;
+      } catch { /* bez tego dogon i tak dostaje wszystko: false dla numerów do granicy */ }
+      let suma = false;
+      try { suma = this.budzet.podnies(c.budzet); } catch { /* suma to miara */ }
+      const punkt = dopiszPunkt(this.rdzen, { rodzaj: 'odtworzenie', nazwa: 'odtworzono: ' + (c.do || ''), zakladka: c.zakladka, zakladka_cofniecia: c.zakladka_cofniecia, do: c.do, kto, obiekt: this._obiekt(), akt_po: aktPo, akt_granica: granica, ...(aktPrzed !== null ? { akt_przed: aktPrzed } : {}) }, kiedyMs);
+      this._odtworzenia = null;
+      return odpowiedz({ ok: true, punkt, numeracja, suma_doby_podniesiona: suma });
+    }
+    const umie = !!st && typeof st.getCurrentBookmark === 'function' && typeof st.getBookmarkForTime === 'function' && typeof st.onNextSessionRestoreBookmark === 'function';
+    if (request.method === 'GET' && reszta === '') {
+      let zakladka = null, czemuNie = umie ? null : 'tu nie ma dziennika zmian bazy (lokalnie albo poza Cloudflare)';
+      if (umie) { try { zakladka = await st.getCurrentBookmark(); } catch (e) { czemuNie = blad(e); } }
+      // ?chwila=<ISO albo ms>: którą zakładkę platforma da dla tej chwili, BEZ cofania (podgląd dla twarzy i sprawdzian,
+      // czy historia tej bazy sięga tej chwili; świeża baza odpowiadała 7 XII 'This database has no history').
+      let chwila;
+      const pytanie = new URL(request.url).searchParams.get('chwila');
+      if (pytanie !== null) {
+        const cel = celOdtworzenia({ do: /^\d+$/.test(pytanie) ? Number(pytanie) : pytanie }, { teraz });
+        if (cel.blad) chwila = { blad: cel.blad };
+        else if (!umie) chwila = { blad: czemuNie };
+        else { try { chwila = { kiedy: iso(cel.kiedy), zakladka: await st.getBookmarkForTime(cel.kiedy) }; } catch (e) { chwila = { kiedy: iso(cel.kiedy), blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }; } }
+      }
+      return odpowiedz({ ok: true, umie: !!zakladka, ...(czemuNie ? { czemu_nie: czemuNie } : {}), teraz: { kiedy: iso(teraz), zakladka, akt: this.srod.ostatniNr() },
+        ...(chwila ? { chwila } : {}), najdalej: iso(teraz - ZASIEG_MS), odtwarzanie: this._odtwarzanie || null, punkty: punkty(this.rdzen), jak: JAK_CZASU });
+    }
+    if (!umie) return odmowa({ ok: false, status: 501, blad: 'maszyna czasu działa tylko na Cloudflare: lokalnie nie ma dziennika zmian bazy' });
+    if (request.method === 'POST' && reszta === 'punkt') {
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie czeka na restart obiektu: punkt zapisany teraz zniknąłby razem z resztą' });
+      const c = (await cialo()) || {};
+      let zakladka;
+      try { zakladka = await st.getCurrentBookmark(); } catch (e) { return odmowa({ ok: false, status: 503, blad: 'platforma nie dała zakładki: ' + blad(e) }); }
+      const nazwa = typeof c.nazwa === 'string' && c.nazwa.trim() ? c.nazwa : 'punkt właściciela';
+      return odpowiedz({ ok: true, punkt: dopiszPunkt(this.rdzen, { rodzaj: 'reczny', nazwa, zakladka, akt: this.srod.ostatniNr(), kto, obiekt: this._obiekt() }, teraz) });
+    }
+    if (request.method === 'POST' && reszta === 'cofnij') {
+      if (this._odtwarzanie) return odmowa({ ok: false, status: 409, blad: 'odtworzenie już czeka na restart obiektu: za chwilę dom będzie w nowym stanie' });
+      // Zamek od razu, przed pierwszym await: dwa cofnięcia naraz dawały oba 200, a dom szedł do jednego celu (druga linia, 7 XII).
+      this._odtwarzanie = { w_toku: true };
+      let zaszlo = false;
+      try {
+        const cel = celOdtworzenia(await cialo(), { teraz, listaPunktow: punkty(this.rdzen), obiekt: this._obiekt() });
+        if (cel.blad) return odmowa({ ok: false, status: 400, blad: cel.blad });
+        let zakladka = cel.zakladka;
+        try { if (!zakladka) zakladka = await st.getBookmarkForTime(cel.kiedy); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma nie znalazła zakładki dla tej chwili: ' + blad(e), ...(powodBrakuChwili(blad(e)) ? { co_zrobic: powodBrakuChwili(blad(e)) } : {}) }); }
+        let cofniecie;
+        try { cofniecie = await st.onNextSessionRestoreBookmark(zakladka); } catch (e) { return odmowa({ ok: false, status: 400, blad: 'platforma odmówiła odtworzenia: ' + blad(e) }); }
+        // akt_przed i dzisiejsza suma idą do śladu w odtworzonej bazie: numeracja bez powtórek i bezpiecznik doby bez wyzerowania
+        const d = this.budzet.dzis();
+        this._odtwarzanie = { kiedy: iso(teraz), do: cel.opis, zakladka, zakladka_cofniecia: cofniecie, akt_przed: this.srod.ostatniNr(), budzet: { dzien: d.dzien, czytane: d.czytane, zapisane: d.zapisane } };
+        zaszlo = true;
+        // Odpowiedź ma wyjść, zanim obiekt się zrestartuje: abort przerywa wszystko, co trwa, i nie da się go złapać.
+        // Gdyby obiekt zasnął wcześniej, odtworzenie i tak zajdzie przy jego następnym starcie.
+        setTimeout(() => { try { if (typeof this.ctx.abort === 'function') this.ctx.abort('maszyna czasu: dom wraca do ' + cel.opis); } catch { /* restart i tak przyjdzie */ } }, 250);
+        return odpowiedz({ ok: true, ...this._odtwarzanie,
+          jak_cofnac: 'POST ' + ADRES_CZASU + '/cofnij {"zakladka": "' + cofniecie + '"}',
+          uwaga: 'Dom wraca do tej chwili przy restarcie obiektu, za mniej niż sekundę. Połączenia na żywo zostaną zerwane: przeładuj otwarte strony.' });
+      } finally {
+        if (!zaszlo) this._odtwarzanie = null;
+      }
+    }
+    return odmowa({ ok: false, status: 404, blad: 'maszyna czasu zna: GET ' + ADRES_CZASU + ', POST ' + ADRES_CZASU + '/punkt i POST ' + ADRES_CZASU + '/cofnij' });
   }
 
   // Drzwi kanału na żywo. Zwraca albo odmowę, albo gniazdo dla łączącego; samo przyjęcie jest osobno, żeby dało się
@@ -259,12 +651,20 @@ export class Miejsce {
     if (typeof WebSocketPair !== 'function' || typeof this.ctx.acceptWebSocket !== 'function') return { ok: false, status: 501, blad: 'to środowisko nie umie połączeń na żywo' };
     await this._zasiew();
     await this._poznaj(request);
+    // Jedno imię (poza właścicielem) ma najwyżej kilka połączeń naraz: po ataku z 9 XII (Z5) jeden wpuszczony agent zajmował
+    // wszystkie miejsca i zamykał kanał właścicielowi, także po odebraniu klucza.
+    const ktoGniazda = request.headers.get('x-kto') || null;
+    if (ktoGniazda && ktoGniazda !== this.rdzen.wlasciciel && this._gniazda().filter((ws) => stanGniazda(ws).kto === ktoGniazda).length >= GNIAZD_NA_IMIE) {
+      return { ok: false, status: 429, blad: `jeden uczestnik ma najwyżej ${GNIAZD_NA_IMIE} połączeń na żywo naraz` };
+    }
     if (!zrobMiejsce(this._gniazda())) return { ok: false, status: 503, blad: 'za dużo połączeń na żywo naraz; spróbuj za chwilę' };
     const para = new WebSocketPair();
     const klient = para[0], serwer = para[1];
     // Przyjęcie w sposób, który pozwala obiektowi zasnąć między wiadomościami: połączenie stoi, a czas nie biegnie.
     this.ctx.acceptWebSocket(serwer);
     przyjmijGniazdo(serwer, { kto: request.headers.get('x-kto') || null, pos: request.headers.get('x-sesja-pos') || null, podglad: this._podglad, akt: this.srod.ostatniNr(), gniazda: this._gniazda(), widac: this._widac, maWstep: this._maWstep });
+    // stan danych Jaskini od razu (A1): strona porównuje odcisk z tym, który dostała razem z dokumentem
+    try { this._dzwonekJaskini(serwer); } catch { /* dzwonek to wygoda */ }
     return { klient };
   }
 

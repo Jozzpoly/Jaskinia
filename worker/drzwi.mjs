@@ -129,7 +129,9 @@ const hmac = async (sekret, tekst) => {
 // Jozza, a drugie, szybkie, przeszły. Teraz wyzwanie NIESIE wszystko, co trzeba sprawdzić: wersję, cel, termin
 // i 16 losowych bajtów, a całość jest podpisana sekretem sesji. Bez sekretu nie da się go podrobić ani przedłużyć,
 // a do sprawdzenia nie trzeba niczego pamiętać, więc przeżywa każde uśpienie obiektu.
-const CELE_WYZWANIA = ['zaloz', 'wejdz'];
+// Cel jest bajtem w treści wyzwania (indeks + 1), więc nowy cel dopisuje się tylko na KOŃCU: stare numery zostają.
+// `zgoda` (9 XII 2026): świeże dotknięcie, którym właściciel wpuszcza agenta (agenci.mjs).
+const CELE_WYZWANIA = ['zaloz', 'wejdz', 'zgoda'];
 const WERSJA_WYZWANIA = 1;
 const DL_TRESCI_WYZWANIA = 26;  // wersja (1), cel (1), termin w ms (8), los (16)
 const NIE_STAD = 'to wyzwanie nie pochodzi od tych drzwi; zacznij od nowa';
@@ -137,9 +139,11 @@ const NIE_STAD = 'to wyzwanie nie pochodzi od tych drzwi; zacznij od nowa';
 // podpis wyzwania nie da się przełożyć na podpis sesji ani odwrotnie.
 const podpisWyzwania = (sekret, tresc) => hmac(sekret, 'wyzwanie/1.' + b64uZ(tresc));
 
-export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZWANIE_WAZNE_MS } = {}) {
+// `los` (16 bajtów) podaje tylko kod, który wiąże wyzwanie z jedną sprawą bez zapisu (agenci.mjs, po ataku z 9 XII, R1);
+// jednorazowość i tak pilnuje lista użytych wyzwań w drzwiach, kluczowana tym losem.
+export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZWANIE_WAZNE_MS, los = null } = {}) {
   const k = CELE_WYZWANIA.indexOf(cel);
-  if (k < 0) throw new Error('cel wyzwania: zaloz albo wejdz');
+  if (k < 0) throw new Error('cel wyzwania: zaloz, wejdz albo zgoda');
   const tresc = new Uint8Array(DL_TRESCI_WYZWANIA);
   const d = new DataView(tresc.buffer);
   const az = Math.floor(teraz + ile);
@@ -147,7 +151,7 @@ export async function zrobWyzwanie(sekret, cel, { teraz = Date.now(), ile = WYZW
   tresc[1] = k + 1;
   d.setUint32(2, Math.floor(az / 2 ** 32));
   d.setUint32(6, az >>> 0);
-  tresc.set(crypto.getRandomValues(new Uint8Array(16)), 10);
+  tresc.set(los instanceof Uint8Array && los.length === 16 ? los : crypto.getRandomValues(new Uint8Array(16)), 10);
   const podpis = await podpisWyzwania(sekret, tresc);
   const w = new Uint8Array(DL_TRESCI_WYZWANIA + podpis.length);
   w.set(tresc);

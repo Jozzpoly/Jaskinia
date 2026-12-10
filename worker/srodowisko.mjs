@@ -31,6 +31,15 @@ const ODMOWA_PRZYJECIA = 'propozycję przyjmuje właściciel albo uczestnik, kt�
 // otworzył okno, z którego pisze gość.
 const sladZ = (x) => (x && typeof x === 'object' ? x.slad : x) ?? null;
 const przezZ = (x) => (x && typeof x === 'object' && typeof x.przez === 'string' ? x.przez : null);
+// Znak drzwi (8 XII 2026, niezależny atak na wejście z linku, D1 i D2). Rzeczy poswiadczenie/1 zakładają i zmieniają tylko
+// same drzwi właściciela (worker/drzwi-http.mjs), które dokładają ten znak do śladu ruchu. Symbol nie przejdzie przez HTTP
+// ani JSON, więc nie poda go żaden klient, także z sesją właściciela. Do 8 XII sesja właściciela (skradzione ciastko albo
+// skrypt spod /dom/ w czasie jego wizyty) mogła położyć bliźniaka wejścia z tym samym skrótem i pokoleniem, przywrócić
+// odłożone urządzenie albo cofnąć wyjście, i wtedy odłożenie ani wyjście nie zamykały już skradzionego ciastka.
+export const Z_DRZWI = Symbol('drzwi');
+const zDrzwi = (x) => !!x && typeof x === 'object' && x.zDrzwi === Z_DRZWI;
+const DRZWI_ZAMKNIETE = 'obszar Drzwi zmieniają tylko drzwi i zasiew: ręką, także właściciela, nie da się go otworzyć, przenieść, odłożyć ani zmienić (inaczej sesja właściciela, także skradziona, wystawiłaby obcym identyfikatory jego urządzeń)';
+const TYLKO_DRZWI = 'poświadczenie do drzwi zakładają i zmieniają tylko drzwi (/api/drzwi/); ręką, także właściciela, wolno je tylko odłożyć, a odłożonego nie da się przywrócić ani cofnąć (inaczej odłożenie urządzenia albo wyjście dałoby się odwrócić cudzą ręką z sesją właściciela)';
 
 const RODZAJ = /^[a-z][a-z0-9_.-]{0,79}\/[1-9][0-9]{0,5}$/;
 const RODZAJ_LUB_NAZWA = /^[a-z][a-z0-9_.-]{0,79}(\/[1-9][0-9]{0,5})?$/;
@@ -61,7 +70,7 @@ export const UWAGI = ['cisza', 'skrot', 'znak', 'budzi'];
 export const WIDZI = ['wlasciciel', 'uczestnicy', 'wszyscy'];
 export const UKLADA = ['reka', 'regula', 'agent'];
 export const USTAWIENIA = { ile_wolno: STOPNIE, uwaga: UWAGI, widzi: WIDZI, uklada: UKLADA };
-export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'uczestnicy', uklada: 'reka', historia: 'wszystko' };
+export const DOMYSLNE = { ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszyscy', uklada: 'reka', historia: 'wszystko' };
 // --- ile historii trzymać (próba 1 umowy zapisu, 20 XI 2026; umowa U2, U3, U6, U12) ------------------------------
 // Jego słowa: chce wracać "kilka wersji wstecz", a ile historii trzymać ma być ustawieniem; metabolizm obejmuje
 // wydalanie. Ustawienie `historia` obszaru mówi, ile wersji każdej rzeczy w nim trzymać z treścią: liczba albo
@@ -73,8 +82,6 @@ export const HISTORIA_NAJWIECEJ = 100000;
 // Ile wersji najwyżej wydala jeden zapis (wszystkie rzeczy tej czynności razem). Reszta czeka na następne zapisy tej
 // rzeczy: żadnych alarmów ani pracy w tle, więc Miejsce w spoczynku dalej nic nie kosztuje (U6).
 export const WYDALAJ_NA_RAZ = 5;
-// Ile wierszy historii oddaje trasa rzeczy bez pytania o starsze strony (U12: odczyt nie rośnie z historią).
-export const HISTORIA_NA_STRONE = 20;
 // Rodzaje niosące prawa nie tracą historii: kto, kiedy i jak zmieniał prawa, ma być zawsze do przeczytania (U3).
 const NIE_WYDALAC = ['obszar', 'uczestnik', 'poswiadczenie'];
 // Strażnicy wersji: rzeczy, które trzymają przy życiu wersję innej rzeczy (_trzymaneWersje). Cudzego strażnika w obszarze
@@ -86,10 +93,11 @@ const ZDANIE_WYDALONEJ = (w) => `wersja o znaczniku ${w.akt} została wydalona (
 export const ROLE = ['wlasciciel', 'agent', 'automat'];
 // Rodzaje, których kształt i rzeczy trzymają całość w ryzach: zmienia je tylko właściciel.
 // Rodzaje, które środowisko rozumie samo: kształt ich następnego pokolenia też ustala tylko właściciel.
-const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'poswiadczenie', 'pokretlo', 'wartosc', 'zestaw', 'plik', 'okno', 'pochodzenie', 'punkt'];
+const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'poswiadczenie', 'pokretlo', 'wartosc', 'zestaw', 'plik', 'okno', 'pochodzenie', 'punkt', 'siedlisko'];
 // Warianty (19 XI 2026): czego się nie kopiuje. Kopia prawa (obszar, uczestnik), tożsamości (poświadczenie), okna,
 // propozycji albo kształtu nie byłaby wariantem, tylko drugą rzeczą o tym samym znaczeniu; kopia pochodzenia nie ma sensu.
-const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod'];
+// wiadomosc: kopia omijała sprawdzenie adresatów i nadawcy (atak Carbona S113-A2, 5 XII 2026); wiadomość pisze się od nowa
+const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod', 'wiadomosc'];
 // Jak jawny jest obszar: kto go widzi. Ruch pośredni (kopia, powrót kopii do źródła, powrót do punktu, cofnięcie,
 // cofnięcie gestu, powrót do układu, domyślny), po którym jakąś treść widzi więcej osób niż przedtem, jest publikacją,
 // a publikacja ma być gestem właściciela (_publikuje, _odmowaPublikacji).
@@ -104,7 +112,11 @@ export const WSKAZUJA_PRZEGLAD = 400;
 // Porównanie treści bez względu na kolejność kluczy (w każdej głębokości).
 const kanon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 // poswiadczenie/1 przychodzi z drzwiami wlasciciela (PR 51): stoi tu zawczasu, zeby rozstrzygniecie konfliktu przy scalaniu nie wypisalo go z rdzenia.
-const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1', 'poswiadczenie/1', 'plik/1', 'okno/1'];
+const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1', 'poswiadczenie/1', 'plik/1', 'okno/1', 'okno/2', 'siedlisko/1'];
+// Ile bajtów JSON (UTF-8) mieści bezpośrednia cecha stan w siedlisko/1 (64 KB); większy stan wchodzi jako plik/1 (cecha plik).
+// Liczymy bajty, nie znaki: 65 000 znaków spoza alfabetu łacińskiego to blisko 200 KB (atak Fable, 1 XII 2026, D6).
+export const NAJWIEKSZY_STAN_SIEDLISKA = 65536;
+const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
 // Ile propozycji jednego uczestnika może czekać naraz: lista "czeka na właściciela" ma zostać listą, nie zalewem.
 export const NAJWIECEJ_CZEKAJACYCH = 20;
 // Co da się zrobić z rzeczą jednym ruchem i jak nazywa się skutek.
@@ -339,7 +351,7 @@ const SPIS_SCHEMAT = [
   `CREATE TABLE IF NOT EXISTS rzeczy (id TEXT PRIMARY KEY, rodzaj TEXT NOT NULL, obszar TEXT, zapis TEXT NOT NULL, akt INTEGER NOT NULL,
      numer INTEGER NOT NULL DEFAULT 1, odlozone INTEGER NOT NULL DEFAULT 0, szukane TEXT NOT NULL DEFAULT '',
      utworzyl TEXT NOT NULL, utworzono INTEGER NOT NULL, zmienil TEXT NOT NULL, zmieniono INTEGER NOT NULL, wydalonych INTEGER NOT NULL DEFAULT 0)`,
-  `CREATE INDEX IF NOT EXISTS rzeczy_rodzaj ON rzeczy (rodzaj)`,
+  `CREATE INDEX IF NOT EXISTS rzeczy_rodzaj ON rzeczy (rodzaj, odlozone, zmieniono DESC, id)`,
   `CREATE INDEX IF NOT EXISTS rzeczy_obszar ON rzeczy (obszar)`,
   // Pytanie "co zmieniło się po akcie N" zadaje każda otwarta strona po każdej zmianie: bez indeksu czytałoby cały spis.
   `CREATE INDEX IF NOT EXISTS rzeczy_akt ON rzeczy (akt)`,
@@ -353,6 +365,12 @@ const SPIS_SCHEMAT = [
   // Obiekt Miejsca zasypia po kilku sekundach bez ruchu i traci pamięć: bez tej tabeli pierwsze czytanie opisu po
   // każdym obudzeniu liczyło cały spis od nowa (zmierzone 17 XI: 1675 wierszy przy 647 rzeczach).
   `CREATE TABLE IF NOT EXISTS przekroj (rodzaj TEXT NOT NULL, obszar TEXT NOT NULL, odlozone INTEGER NOT NULL, ile INTEGER NOT NULL, PRIMARY KEY (rodzaj, obszar, odlozone)) WITHOUT ROWID`,
+  // Skrzynka (1 XII 2026): kto ma dostać którą wiadomość. Klucz główny jest pytaniem: co do mnie od aktu N; więc
+  // odpytywanie czyta tylko trafienia, a nie spis. Wiersze powstają tylko przy wiadomościach: inne zapisy nie płacą nic.
+  `CREATE TABLE IF NOT EXISTS skrzynka (adresat TEXT NOT NULL, akt INTEGER NOT NULL, rzecz TEXT NOT NULL, PRIMARY KEY (adresat, akt, rzecz)) WITHOUT ROWID`,
+  // Przeczytane (krok 1b): stan czytającego, nie świata, jak odczyty w jądrze. Nie wynika z dziennika, więc odbudowa
+  // spisu go nie rusza; w wywozie Miejsca jeszcze go nie ma (po przeprowadzce wszystko byłoby nieprzeczytane).
+  `CREATE TABLE IF NOT EXISTS przeczytane (adresat TEXT NOT NULL, rzecz TEXT NOT NULL, kiedy INTEGER NOT NULL, PRIMARY KEY (adresat, rzecz)) WITHOUT ROWID`,
 ];
 
 export class Srodowisko {
@@ -363,6 +381,10 @@ export class Srodowisko {
     const kolumny = sql.exec(`PRAGMA table_info(rzeczy)`).toArray().map((k) => k.name);
     const stary = kolumny.length > 0 && !['numer', 'odlozone', 'szukane'].every((k) => kolumny.includes(k));
     if (stary) { sql.exec(`DROP TABLE rzeczy`); sql.exec(`DROP TABLE IF EXISTS odniesienia`); }
+    else {
+      const idx = sql.exec(`SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'rzeczy_rodzaj'`).toArray()[0];
+      if (idx && !/zmieniono/i.test(String(idx.sql || ''))) sql.exec(`DROP INDEX IF EXISTS rzeczy_rodzaj`);
+    }
     // Spis sprzed wydalania (20 XI 2026): licznik wydalonych wersji dopisany z zerem, co jest prawdą dla każdej bazy,
     // w której wydalania jeszcze nie było.
     if (kolumny.length > 0 && !stary && !kolumny.includes('wydalonych')) sql.exec(`ALTER TABLE rzeczy ADD COLUMN wydalonych INTEGER NOT NULL DEFAULT 0`);
@@ -505,8 +527,15 @@ export class Srodowisko {
       },
       // Historia bez odcisków treści dla każdego poza właścicielem: odcisk wersji, której treści czytający nie widzi,
       // pozwalał potwierdzić zgadniętą treść porównaniem (atak 6, F2). Numer, autor i czas zostają: że akt był, słychać
-      // i tak w dzienniku.
-      historia: (id, o) => { const h = cel.historia(id, o); return cel._poziom(kto) === 0 ? h : h.map(({ zapis, ...reszta }) => cel._wydalonePrzezDla(reszta, kto)); },
+      // i tak w dzienniku. Znacznik `wiecej` (historia ucięta limitem, trasa rzeczy oddaje go jako historia_wiecej) idzie
+      // za listą: map zwraca nową tablicę, a bez niego uczestnik nie wiedziałby, że starszych wersji jest więcej.
+      historia: (id, o) => {
+        const h = cel.historia(id, o);
+        if (cel._poziom(kto) === 0) return h;
+        const bez = h.map(({ zapis, ...reszta }) => cel._wydalonePrzezDla(reszta, kto));
+        if (h.wiecej) Object.defineProperty(bez, 'wiecej', { value: true });
+        return bez;
+      },
       // Propozycje i prośby wychodzą z `wszystkie`, ale WOŁANE NA CELU, więc okulary ich nie dotyczyły: prośba
       // z zamkniętego obszaru stała w "co czeka" z identyfikatorem i treścią (ta sama usterka co niżej w liczbach).
       czeka: () => ({
@@ -550,6 +579,8 @@ export class Srodowisko {
       widokNa: (widok, akt) => cel.widokNa(widok, akt, { dla: kto }),
       // Pochodzenie kopii (warianty, 19 XI 2026): tylko przy kopii, którą czytający widzi, a o źródle jego oczami.
       pochodzenieDla: (id) => (cel.rzecz(id, { dla: kto }) === null ? null : cel.pochodzenieDla(id, kto)),
+      // Skrzynka (1 XII 2026): wiadomości do tego, kto czyta, o nim samym i jego oczami (rzeczyWiele z dla).
+      skrzynka: (o = {}) => cel.skrzynka(kto, o),
       // Pamiętane liczby są liczone DLA KOGOŚ, odkąd czytanie zależy od tego, kto czyta. Wspólny klucz podałby
       // zwiedzającemu liczbę policzoną dla uczestnika (albo odwrotnie) i to byłby wyciek przez licznik, nie przez listę.
       pamietaj: (klucz, licz) => cel.pamietaj(`${klucz}|dla:${kto ?? ''}`, licz),
@@ -600,31 +631,47 @@ export class Srodowisko {
     return zle.length ? zle : null;
   }
 
-  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = {}) {
+  // Wycinek (`rodzaje`): najwyżej 24 rodzaje, sama nazwa znaczy wszystkie pokolenia. Jedna lista dla zapytania i dla
+  // liczenia z przekroju, żeby obie drogi nie rozjechały się po cichu.
+  _wycinek(rodzaje) {
+    return Array.isArray(rodzaje) ? [...new Set(rodzaje)].filter((x) => typeof x === 'string' && RODZAJ_LUB_NAZWA.test(x)).slice(0, 24) : [];
+  }
+
+  // Warunek SQL "to widzi czytający" dla tabeli rzeczy pod aliasem r: jedno miejsce dla spisu i dla skrzynki, żeby obie
+  // drogi nie rozjechały się po cichu (skrzynka filtrowała to dopiero po LIMIT, atak Carbona S113-B2, 5 XII 2026).
+  _warunekWidac(dla) {
     const war = [], par = [];
     // Czytający podany wprost: rzeczy z obszarów, których nie widzi, nie trafiają nawet do liczenia.
-    if (dla !== undefined) {
-      const zle = this._niewidoczneDla(dla);
-      if (zle) {
-        const ids = zle.filter((x) => x !== null);
-        const glowny = zle.includes(null);
-        if (glowny) war.push('r.obszar IS NOT NULL');
-        if (ids.length) {
-          const pyt = ids.map(() => '?').join(', ');
-          war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
-          par.push(...ids);
-          // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
-          // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
-          // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
-          // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
-          war.push(`r.id NOT IN (${pyt})`);
-          par.push(...ids);
-        }
+    const zle = this._niewidoczneDla(dla);
+    if (zle) {
+      const ids = zle.filter((x) => x !== null);
+      const glowny = zle.includes(null);
+      if (glowny) war.push('r.obszar IS NOT NULL');
+      if (ids.length) {
+        const pyt = ids.map(() => '?').join(', ');
+        war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
+        par.push(...ids);
+        // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
+        // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
+        // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
+        // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
+        war.push(`r.id NOT IN (${pyt})`);
+        par.push(...ids);
       }
     }
+    return { war, par };
+  }
+
+  _warunek({ rodzaj = null, rodzaje = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', po = null, dla = undefined } = {}) {
+    const war = [], par = [];
+    if (dla !== undefined) { const w = this._warunekWidac(dla); war.push(...w.war); par.push(...w.par); }
     let trzebaTresci = false;
-    // `po`: tylko rzeczy zmienione po akcie o tym numerze (z `odlozone: 'razem'` także te, które po nim odłożono)
-    if (Number.isSafeInteger(po) && po >= 0) { war.push('r.akt > ?'); par.push(po); }
+    // `po`: tylko rzeczy zmienione po akcie o tym numerze (z `odlozone: 'razem'` także te, które po nim odłożono).
+    // To pytanie zadaje każda otwarta strona po każdej zmianie, więc idzie zawsze po indeksie aktu (`zrodlo` niżej):
+    // od wycinka planista wolał indeks rodzaju i czytał cały wycinek, żeby oddać zero zmian (pod adresem pnia 20 XI
+    // 2026: 1361 wierszy na jedno doganianie przy 664 rzeczach wycinka).
+    const poAkcie = Number.isSafeInteger(po) && po >= 0;
+    if (poAkcie) { war.push('r.akt > ?'); par.push(po); }
     if (rodzaj) {
       // Sama nazwa (bez pokolenia) znaczy wszystkie pokolenia. Porównanie zakresem (od "nazwa/" do "nazwa0", bo zero
       // stoi zaraz za ukośnikiem), nie wzorcem LIKE, w którym podkreślnik byłby dżokerem, i nie funkcją na kolumnie,
@@ -635,7 +682,7 @@ export class Srodowisko {
     }
     // Wycinek: kilka rodzajów naraz (najwyżej 24). Twarz czyta tylko to, czym rysuje, zamiast całego Miejsca.
     if (rodzaje !== null && rodzaje !== undefined) {
-      const lista = Array.isArray(rodzaje) ? [...new Set(rodzaje)].filter((x) => typeof x === 'string' && RODZAJ_LUB_NAZWA.test(x)).slice(0, 24) : [];
+      const lista = this._wycinek(rodzaje);
       if (!lista.length) war.push('0');
       else {
         war.push('(' + lista.map((x) => (x.includes('/') ? 'r.rodzaj = ?' : '(r.rodzaj >= ? AND r.rodzaj < ?)')).join(' OR ') + ')');
@@ -654,16 +701,19 @@ export class Srodowisko {
       }
     }
     if (typeof szukaj === 'string' && szukaj.trim()) { war.push(`r.szukane LIKE ? ESCAPE '\\'`); par.push('%' + szukaj.trim().toLocaleLowerCase('pl').replace(/[\\%_]/g, '\\$&') + '%'); }
-    return { gdzie: war.length ? 'WHERE ' + war.join(' AND ') : '', par, trzebaTresci };
+    // INDEXED BY zamiast nadziei na planistę: gdyby indeksu aktu zabrakło, zapytanie padnie głośno (i sprawdziany
+    // z nim), zamiast po cichu wrócić do czytania całego wycinka przy każdej zmianie w każdej otwartej stronie.
+    const zrodlo = poAkcie ? 'rzeczy r INDEXED BY rzeczy_akt' : 'rzeczy r';
+    return { gdzie: war.length ? 'WHERE ' + war.join(' AND ') : '', par, trzebaTresci, zrodlo };
   }
 
   // Lista rzeczy od ostatnio zmienionej. `pomin` i `limit` dają kawałek; ile jest wszystkich, mówi `ile()`.
   spis({ limit = 1000, pomin = 0, ...filtr } = {}) {
-    const { gdzie, par } = this._warunek(filtr);
+    const { gdzie, par, zrodlo } = this._warunek(filtr);
     const calkowita = (x, domyslna) => { const l = Math.trunc(Number(x)); return Number.isFinite(l) ? l : domyslna; };
     const n = Math.max(1, Math.min(2000, calkowita(limit, 1000) || 1000));
     const od = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, calkowita(pomin, 0)));
-    const w = this.q(`SELECT r.*, z.tresc FROM rzeczy r JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.zmieniono DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od);
+    const w = this.q(`SELECT r.*, z.tresc FROM ${zrodlo} JOIN zapisy z ON z.id = r.zapis ${gdzie} ORDER BY r.zmieniono DESC, r.id LIMIT ? OFFSET ?`, ...par, n, od);
     return w.map((x) => this._zWiersza(x));
   }
 
@@ -686,18 +736,22 @@ export class Srodowisko {
     // ono zwykłą drogą i KAŻDE otwarcie strony skanowało przez to CAŁĄ tabelę rzeczy (zmierzone: tools/koszt.mjs).
     // Mój własny dług z tego samego dnia: widoczność wyłączyła szybką ścieżkę, zamiast nauczyć ją widzieć.
     const prostyRodzaj = rodzaj === null || (typeof rodzaj === 'string' && rodzaj.includes('/') && RODZAJ_LUB_NAZWA.test(rodzaj));
-    if (!cechy && !szukaj && po === null && rodzaje === null && prostyRodzaj && ['nie', 'tak', 'razem'].includes(odlozone)) {
+    // Wycinek też: Start pyta o `razem` swojego wycinka przy każdym otwarciu i do 20 XI 2026 liczył go przeglądem
+    // wszystkich jego rzeczy, czyli drugi raz tym samym kosztem co sam spis (pod adresem pnia: 2688 wierszy na wejście).
+    const wycinek = rodzaje === null ? null : this._wycinek(rodzaje);
+    if (!cechy && !szukaj && po === null && prostyRodzaj && ['nie', 'tak', 'razem'].includes(odlozone)) {
       let n = 0;
       for (const w of (dla === undefined ? this.przekroj() : this._przekrojDla(dla))) {
         if (rodzaj !== null && w.rodzaj !== rodzaj) continue;
+        if (wycinek && !wycinek.some((x) => (x.includes('/') ? w.rodzaj === x : w.rodzaj.startsWith(x + '/')))) continue;
         if (obszar !== undefined && (obszar === null || obszar === '' ? w.obszar !== null : w.obszar !== String(obszar))) continue;
         if (odlozone === 'nie' ? w.odlozone : (odlozone === 'tak' ? !w.odlozone : false)) continue;
         n += w.ile;
       }
       return n;
     }
-    const { gdzie, par, trzebaTresci } = this._warunek(filtr);
-    return this.q(`SELECT COUNT(*) AS n FROM rzeczy r ${trzebaTresci ? 'JOIN zapisy z ON z.id = r.zapis' : ''} ${gdzie}`, ...par)[0].n;
+    const { gdzie, par, trzebaTresci, zrodlo } = this._warunek(filtr);
+    return this.q(`SELECT COUNT(*) AS n FROM ${zrodlo} ${trzebaTresci ? 'JOIN zapisy z ON z.id = r.zapis' : ''} ${gdzie}`, ...par)[0].n;
   }
 
   // Przekrój spisu: ile rzeczy którego rodzaju leży w którym obszarze i ile z nich jest odłożonych. Z niego biorą się
@@ -757,25 +811,28 @@ export class Srodowisko {
   }
 
   // Historia rzeczy: każda wersja ma kolejny numer (1, 2, 3…) i znacznik `akt`, czyli numer aktu, który ją ustawił.
-  // Wersja wydalona (ustawienie historii obszaru) zostaje wierszem bez odcisku treści, ze znakiem `wydalone`.
-  // Bez `ile`: cała historia (dla środowiska i sprawdzianów). Z `ile`: najwyżej tyle NAJNOWSZYCH wersji (sprzed aktu
-  // `przed`, gdy podany), dalej od najstarszej do najnowszej. Tak czyta trasa rzeczy: do 20 XI oddawała całą historię,
-  // więc odczyt jednej rzeczy czytał tyle wierszy, ile rzecz miała wersji (3, 21, 201 przy 2, 20, 200; egzamin, wiersz 12).
-  // `razem`: ile wersji ma rzecz (pole numer ze spisu), gdy wołający już je zna; oszczędza dwa pytania na pierwszej stronie.
-  historia(id, { przed = null, ile = null, razem = null } = {}) {
-    const wiersz = (a, numer) => ({ numer, akt: a.nr, kto: a.kto, kiedy: new Date(a.kiedy).toISOString(),
+  // Z opcjonalnym `limit` (np. 50 przy GET /api/srodowisko/rzecz) czyta od końca B-drzewa akty_glowa najwyżej `limit + 1`
+  // najnowszych wpisów: z nadmiarowego wiersza wie od razu, czy historia jest ucięta (`lista.wiecej = true`), a numery
+  // wersji wylicza z rzeczy.numer.
+  // Wersja wydalona (ustawienie historii obszaru, próba 1 umowy zapisu, 20 XI 2026) zostaje wierszem bez odcisku treści,
+  // ze znakiem `wydalone`, chwilą `wydalone_kiedy` i obszarem `wydalone_przez`, którego ustawienie o tym zdecydowało.
+  // Numer wersji się nie zmienia: nagrobek zostaje w dzienniku, więc liczy się do historii jak każda inna wersja.
+  historia(id, { limit = null, numer = null } = {}) {
+    const wiersz = (a, nr) => ({ numer: nr, akt: a.nr, kto: a.kto, kiedy: new Date(a.kiedy).toISOString(),
       ...(a.wydalone != null ? { wydalone: true, wydalone_kiedy: new Date(a.wydalone).toISOString(), wydalone_przez: a.wydalone_przez ?? null } : { zapis: a.zapis }),
       ...(a.cialo ? { cialo: a.cialo } : {}) });
     const glowa = 'rzecz:' + id;
-    if (ile === null || ile === undefined) return this.q(`SELECT nr, kto, kiedy, cialo, zapis, wydalone, wydalone_przez FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr`, glowa).map((a, i) => wiersz(a, i + 1));
-    const n = Math.max(1, Math.min(200, Math.trunc(Number(ile)) || HISTORIA_NA_STRONE));
-    const kursor = Number.isSafeInteger(przed) && przed > 0 ? przed : null;
-    const w = this.q(`SELECT nr, kto, kiedy, cialo, zapis, wydalone, wydalone_przez FROM akty WHERE glowa = ? AND co = 'przesun'${kursor ? ' AND nr < ?' : ''} ORDER BY nr DESC LIMIT ?`, glowa, ...(kursor ? [kursor] : []), n).reverse();
-    if (!w.length) return [];
-    // numer najnowszej wersji na stronie: wszystkie wersje rzeczy (spis je liczy) minus nowsze od niej; na pierwszej
-    // stronie najnowsza to wersja bieżąca, więc jej numer to po prostu liczba wszystkich wersji
-    const najnowszy = !kursor && Number.isSafeInteger(razem) ? razem : this._numerWersji(id, w[w.length - 1].nr);
-    return w.map((a, i) => wiersz(a, najnowszy - (w.length - 1 - i)));
+    if (Number.isInteger(limit) && limit > 0) {
+      const pobrane = this.q(`SELECT nr, kto, kiedy, cialo, zapis, wydalone, wydalone_przez FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr DESC LIMIT ?`, glowa, limit + 1);
+      const wiecej = pobrane.length > limit;
+      const w = (wiecej ? pobrane.slice(0, limit) : pobrane).reverse();
+      const ile = Number.isInteger(numer) ? numer : (this.q(`SELECT numer FROM rzeczy WHERE id = ?`, id)[0]?.numer || w.length);
+      const start = ile >= w.length ? ile - w.length : 0;
+      const lista = w.map((a, i) => wiersz(a, start + i + 1));
+      if (wiecej) Object.defineProperty(lista, 'wiecej', { value: true });
+      return lista;
+    }
+    return this.q(`SELECT nr, kto, kiedy, cialo, zapis, wydalone, wydalone_przez FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr`, glowa).map((a, i) => wiersz(a, i + 1));
   }
 
   // Który z kolei jest ten akt w historii rzeczy: wszystkie wersje minus nowsze od niego. Liczy wiersze nowsze, nie
@@ -906,8 +963,47 @@ export class Srodowisko {
     return { wartosc: DOMYSLNE[klucz], skad: null };
   }
 
-  // Co agentowi wolno z rzeczą danego rodzaju w danym obszarze (bez patrzenia, kim jest i co dokładnie zmienia).
-  _prawoWObszarze(rodzaj, obszar) {
+  // Lista gospodarzy obowiązująca w obszarze (cecha gospodarze obszaru, 30 XI 2026): idzie w górę po o.obszar i bierze
+  // pierwszą listę, także pustą (pusta zamyka zasięg przed dziedziczeniem). Obszar, który ma własne ile_wolno albo
+  // własne widzi, zamyka zasięg decyzją właściciela: lista z wyższego obszaru nie sięga przez niego. Obszar główny nie
+  // jest szczytem, z którego lista by spływała (nie może jej mieć, zob. _sprawdzTresc). Brak listy to null.
+  // Prawo liczy się z imienia piszącego, więc lista nic nie daje temu, kto pisze cudzą ręką (przez).
+  // Lista odłożonego obszaru jest zawieszona: pole, które właściciel odłożył, nie daje dalej prawa z listy (niezależny
+  // atak Argona, 30 XI 2026). Odłożony obszar bez własnej listy nie urywa drogi w górę: w żywym polu gospodarz prowadzi
+  // także to, co sam odłożył, i może to przywrócić.
+  _gospodarzeW(obszar) {
+    const glowny = this.r.meta('obszar_glowny');
+    let id = obszar ?? null, kroki = 0;
+    while (id) {
+      if (kroki++ >= 64 || id === glowny) return null;
+      const o = this.rzecz(id);
+      if (!o || o.rodzaj !== 'obszar/1') return null;
+      if (Array.isArray(o.cechy.gospodarze)) return o.odlozone ? null : o.cechy.gospodarze;
+      if (USTAWIENIA.ile_wolno.includes(o.cechy.ile_wolno) || USTAWIENIA.widzi.includes(o.cechy.widzi)) return null;
+      id = o.obszar ?? null;
+    }
+    return null;
+  }
+
+  // Kto zmienia sam rzeczy danego rodzaju w obszarze: '*' (każdy uczestnik), gdy prawo obszaru daje skutek wszystkim,
+  // inaczej imiona agentów z listy gospodarzy (być może żadnego). Do zaufania odwołań (worker/ustawienia.mjs).
+  _ktoZmieniaSam(rodzaj, obszar) {
+    if (this._prawoWObszarze(rodzaj, obszar ?? null).tryb === 'skutek') return '*';
+    return (this._gospodarzeW(obszar ?? null) || []).filter((k) => this.rola(k) === 'agent');
+  }
+
+  // Co agentowi wolno z rzeczą danego rodzaju w danym obszarze. Bez `kto`: bez patrzenia, kim jest. Z `kto`: gospodarz
+  // obszaru (agent z obowiązującej listy) ma tam skutek niezależnie od ile_wolno.
+  _prawoWObszarze(rodzaj, obszar, kto = null) {
+    const p = this._prawoOgolne(rodzaj, obszar);
+    if (kto && p.tryb !== 'skutek' && this.rola(kto) === 'agent') {
+      const l = this._gospodarzeW(obszar ?? null);
+      if (l && l.includes(kto)) return { tryb: 'skutek' };
+    }
+    return p;
+  }
+
+  _prawoOgolne(rodzaj, obszar) {
     const u = this.ustawienie(obszar, 'ile_wolno');
     const gdzie = obszar ? `w obszarze ${obszar}` : 'w głównym obszarze Miejsca';
     if (u.wartosc === 'prowadzic') return { tryb: 'skutek' };
@@ -932,6 +1028,10 @@ export class Srodowisko {
         const jest = rodzaj === 'obszar/1' ? (cechy[k] ?? null) : null;
         if (bylo !== jest) return `ustawienie ${k} obszaru zmienia tylko właściciel`;
       }
+      // Lista gospodarzy daje agentom skutek, więc jest ustawieniem: porównujemy treść (brak listy to null, lista to
+      // posortowane imiona bez powtórzeń), nie tablice, żeby sama zmiana nazwy obszaru nie była zmianą listy.
+      const kan = (c) => (c && Array.isArray(c.gospodarze) ? JSON.stringify([...new Set(c.gospodarze)].sort()) : null);
+      if (kan(byl('obszar/1') ? stara.cechy : null) !== kan(rodzaj === 'obszar/1' ? cechy : null)) return 'listę gospodarzy obszaru zmienia tylko właściciel';
     }
     if (rodzaj === 'ksztalt/1' || byl('ksztalt/1')) {
       // Tożsamość z klucza nie zależy od pokolenia, więc kształt innego pokolenia rodzaju, który już ma kształt, nie może
@@ -1002,8 +1102,16 @@ export class Srodowisko {
     let wynik = { tryb: 'skutek' };
     const miejsca = [{ rodzaj, obszar }];
     if (stara) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.obszar });
+    // Sam obszar jest też rzeczą, która leży we własnym wnętrzu: jego przemianowanie, przeniesienie i odłożenie podlega
+    // także prawu, które obszar daje swojemu wnętrzu. Inaczej ten, kto prowadzi w strefie, zmieniałby ze skutkiem obszar
+    // wydzielony przez właściciela (ile_wolno: nic, pusta lista gospodarzy), zamiast go tylko zobaczyć. Obszar główny
+    // jest rzeczą bez własnego wnętrza w tym sensie: tam nic się nie zmienia.
+    // Lista, którą niesie sam obszar, daje prawo do rzeczy w jego wnętrzu, nie do niego samego: wobec obszaru z własną
+    // listą liczy się tu prawo jego wnętrza bez imienia piszącego. Inaczej gospodarz przemianowałby, odłożył i przywrócił
+    // powierzone mu pole wszędzie tam, gdzie obszar nad nim daje mu skutek (niezależny atak Argona, 30 XI 2026).
+    if (stara && stara.rodzaj === 'obszar/1' && stara.id !== this.r.meta('obszar_glowny')) miejsca.push({ rodzaj: stara.rodzaj, obszar: stara.id, bezImienia: Array.isArray(stara.cechy.gospodarze) });
     for (const m of miejsca) {
-      const p = this._prawoWObszarze(m.rodzaj, m.obszar);
+      const p = this._prawoWObszarze(m.rodzaj, m.obszar, m.bezImienia ? null : kto);
       if (p.tryb === 'odmowa') return p; // tam, gdzie agentom nie wolno nic, nie ma też propozycji
       if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = p;
     }
@@ -1011,7 +1119,7 @@ export class Srodowisko {
     // nie przeniesie ich też przy okazji: cały ruch staje się propozycją.
     if (stara && (stara.obszar ?? null) !== (obszar ?? null)) {
       for (const rz of this._rodzajeZaleznych(stara.id)) for (const o of [obszar ?? null, stara.obszar ?? null]) {
-        const p = this._prawoWObszarze(rz, o);
+        const p = this._prawoWObszarze(rz, o, kto);
         if (p.tryb === 'odmowa') return p;
         if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = { ...p, powod: `${p.powod}; razem z tą rzeczą przenoszą się rzeczy rodzaju ${rz}, które leżą tam, gdzie ona` };
       }
@@ -1023,7 +1131,7 @@ export class Srodowisko {
     // zostaje tam, gdzie zestaw i zasięg mają to samo prawo. Powód nie nazywa zasięgu: może leżeć tam, gdzie piszący nie widzi.
     if (stara && stara.rodzaj === 'zestaw/1' && wynik.tryb === 'skutek') {
       for (const v of this._wlaczajaZestaw(stara.id)) {
-        if (this._prawoWObszarze(v.rodzaj, v.obszar ?? null).tryb !== 'skutek') { wynik = { tryb: 'propozycja', powod: 'ten zestaw jest włączony w zasięgu, w którym Twoja zmiana nie miałaby skutku od razu, więc zmiana samego zestawu też jest propozycją' }; break; }
+        if (this._prawoWObszarze(v.rodzaj, v.obszar ?? null, kto).tryb !== 'skutek') { wynik = { tryb: 'propozycja', powod: 'ten zestaw jest włączony w zasięgu, w którym Twoja zmiana nie miałaby skutku od razu, więc zmiana samego zestawu też jest propozycją' }; break; }
       }
     }
     // Przeniesienie do obszaru, który trzyma mniej wersji, skróciłoby historię rzeczy przy jej następnym zapisie. Głębokość
@@ -1214,7 +1322,7 @@ export class Srodowisko {
   }
 
   // --- ruchy ----------------------------------------------------------------------------------------------------
-  async ruch(kto, cialo, { slad = null, gosc = null } = {}) {
+  async ruch(kto, cialo, { slad = null, gosc = null, drzwi = null } = {}) {
     if (kto && !poprawneImie(kto)) return blad(401, 'nieznany wykonawca');
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (kto && kto.startsWith(PRZEDROSTEK_GOSCIA)) return blad(403, `imiona zaczynające się od ${PRZEDROSTEK_GOSCIA} należą do gości w oknach; uczestnik z kluczem nie działa pod takim imieniem`);
@@ -1232,7 +1340,7 @@ export class Srodowisko {
     // Ruch z okna: aktorem jest gość (gosc-<id jego rzeczy>), a ten, kto otworzył okno, zostaje przy akcie jako kontekst.
     // Dziennik nie mówi wtedy, że uczestnik zrobił coś, co zrobiło narzędzie w jego oknie. Prawo liczy się dla obu
     // i wygrywa słabsze (w _zmien); okno, którego nikt nie otworzył kluczem, nie pisze wcale.
-    let aktor = kto, ctx = slad;
+    let aktor = kto, ctx = drzwi === Z_DRZWI ? { slad, zDrzwi: Z_DRZWI } : slad;
     if (gosc !== null && gosc !== undefined) {
       if (!kto) return blad(401, 'okno pisze tylko wtedy, gdy ten, kto je otworzył, wszedł kluczem');
       if (typeof gosc !== 'string' || !ID.test(gosc)) return blad(400, 'gosc: identyfikator rzeczy rodzaju gosc (26 znaków)');
@@ -1244,6 +1352,15 @@ export class Srodowisko {
       if (g.odlozone) return blad(409, 'ten gość jest odłożony; odłożone narzędzie nie pisze');
       if (g.cechy.umowa !== 'okno/3') return blad(409, 'ten gość mówi umową okna, która nie zna ruchów; żeby pisał, zgłoś go z "umowa":"okno/3"');
       if (co === 'przyjmij' || co === 'odrzuc' || co === 'domyslny') return blad(403, 'propozycji nie rozstrzyga się z okna i z okna nie wraca się do domyślnego: robi to uczestnik, własną ręką');
+      // Siedlisko należy do jednego świata: okno gościa nie rusza cudzego siedliska ŻADNYM ruchem (odłożenie, cofnięcie,
+      // przywrócenie, kopia), nie tylko położeniem (druga runda ataku pomocnika na zgłoszenie 107, R3).
+      const wskazane = [cialo.rzecz];
+      if (typeof cialo.punkt === 'string' && ID.test(cialo.punkt)) { const pk = this._oczy(kto)(cialo.punkt); if (pk && pk.rodzaj === 'punkt/1') wskazane.push(pk.cechy.czego); }
+      for (const id of wskazane) {
+        if (typeof id !== 'string' || !ID.test(id)) continue;
+        const cel = this._oczy(kto)(id);
+        if (cel && cel.rodzaj === 'siedlisko/1' && cel.cechy.gosc !== gosc) return blad(403, 'okno świata rusza tylko własne siedlisko');
+      }
       aktor = PRZEDROSTEK_GOSCIA + gosc;
       // ślad ciała zostaje tylko wtedy, gdy mieści się w tym, co jądro przyjmuje (drukowalne znaki ASCII); to, w czyim
       // oknie pisał gość, zostaje przy akcie zawsze
@@ -1370,7 +1487,21 @@ export class Srodowisko {
     // inaczej odmowa mówiłaby, że takie bajty w Miejscu są (worker/pliki.mjs, wolnoWskazacBajty).
     const maZapis = (zid) => { const rz = this._maZapis(zid); return rz === 'bajty/1' && !wolnoWskazacBajty(this, zid, stara, widzi) ? null : rz; };
     const { bledy, nieznane } = sprawdzCechy(ksztalt, cechy, maRzecz, maZapis);
-    if (bledy.length) return blad(422, `rzecz rodzaju ${rodzaj} nie przeszła sprawdzenia: ` + bledy.join('; '), { bledy, ksztalt: '/rodzaj/' + rodzaj });
+    // ksztalt_dane: ten sam kształt jako dane (narzędzie agenta jaskinia_ksztalty z rodzaj=…), bo pierwszy zapis agenta odbił się
+    // tu bez wskazówki, gdzie są wymagane cechy (list Muse, 10 XII 2026)
+    if (bledy.length) return blad(422, `rzecz rodzaju ${rodzaj} nie przeszła sprawdzenia: ` + bledy.join('; '), { bledy, ksztalt: '/rodzaj/' + rodzaj, ksztalt_dane: '/api/srodowisko/ksztalty?rodzaj=' + encodeURIComponent(rodzaj) });
+    if (rodzaj === 'obszar/1' && cechy.gospodarze !== undefined) {
+      const z = this._wadaGospodarzy(cechy.gospodarze, stara);
+      if (z) return blad(422, z);
+    }
+    if (rodzaj === 'siedlisko/1') {
+      const zs = this._wadaSiedliska(cechy);
+      if (zs) return blad(422, zs);
+    }
+    // Stan twarzy Jaskini (8 XII 2026): jak siedlisko, mały JSON wprost w rzeczy
+    if (rodzaj === 'stan-jaskini/1') {
+      for (const c of ['stan', 'kopie']) if (cechy[c] !== undefined && bajtowJson(cechy[c]) > NAJWIEKSZY_STAN_SIEDLISKA) return blad(422, `stan-jaskini: cecha ${c} mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB)`);
+    }
     if (ksztalt.klucz && stara && nazwaRodzaju(stara.rodzaj) === nazwaRodzaju(rodzaj)) {
       const sk = this.ksztaltDla(stara.rodzaj);
       if (sk && JSON.stringify(sk.klucz || null) === JSON.stringify(ksztalt.klucz) && ksztalt.klucz.some((n) => JSON.stringify(stara.cechy[n]) !== JSON.stringify(cechy[n])))
@@ -1389,6 +1520,33 @@ export class Srodowisko {
     return { ok: true, ksztalt, nieznane };
   }
 
+  // Lista gospodarzy obszaru: sama treść (kształt sprawdził już, że to lista tekstów). Gospodarzem bywa tylko istniejący,
+  // nieodłożony uczestnik o roli agent: gość, automat środowiska i właściciel odpadają, bo ich prawo bierze się skądinąd.
+  _wadaGospodarzy(lista, stara) {
+    if (stara && stara.id === this.r.meta('obszar_glowny')) return 'obszar główny nie ma listy gospodarzy (nawet pustej): jego prawo jest prawem całego Miejsca';
+    if (!Array.isArray(lista)) return 'gospodarze: lista imion uczestników';
+    if (lista.length > 32) return 'gospodarze: najwyżej 32 imiona';
+    if (new Set(lista).size !== lista.length) return 'gospodarze: imiona nie mogą się powtarzać';
+    for (const k of lista) {
+      if (typeof k !== 'string') return 'gospodarze: lista imion (tekstów)';
+      if (k.startsWith(PRZEDROSTEK_GOSCIA)) return `gospodarze: ${k} to imię gościa (narzędzia w oknie); gospodarzem bywa tylko agent`;
+      if (k === AUTOMAT) return `gospodarze: ${k} to imię automatu środowiska; gospodarzem bywa tylko agent`;
+      if (k === this.wlasciciel) return `gospodarze: ${k} jest właścicielem, który ma prawo wszędzie; gospodarzem bywa tylko agent`;
+      if (this.rola(k) !== 'agent') return `gospodarze: ${k} nie jest uczestnikiem o roli agent (nie ma takiego uczestnika albo jest odłożony)`;
+    }
+    return null;
+  }
+
+  // Siedlisko świata (warstwa 2A): mały stan JSON mieści się wprost w cesze stan (do 64 KB), większy idzie przez plik/1.
+  // akt_swiata to nieujemny licznik kroków/zrzutów po stronie świata, który przy zwykłym zapisie (_poloz) nie cofa się.
+  _wadaSiedliska(cechy) {
+    if (cechy.akt_swiata !== undefined && (!Number.isSafeInteger(cechy.akt_swiata) || cechy.akt_swiata < 0))
+      return 'siedlisko: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)';
+    if (cechy.stan !== undefined && bajtowJson(cechy.stan) > NAJWIEKSZY_STAN_SIEDLISKA)
+      return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj jako plik/1 i wskaż w cesze plik`;
+    return null;
+  }
+
   // Dla rodzaju z kluczem tożsamość rzeczy liczy się z nazwy rodzaju (bez pokolenia) i wartości cech klucza:
   // ta sama rzecz ma ten sam identyfikator bez względu na to, kto i kiedy ją dokłada.
   async _idZKlucza(rodzaj, ksztalt, cechy) {
@@ -1402,6 +1560,15 @@ export class Srodowisko {
     // przed wszystkim innym, żeby ponowienie tej samej czynności dawało tę samą treść.
     if (c.rodzaj === 'wartosc/1' && c.cechy && typeof c.cechy === 'object' && !Array.isArray(c.cechy) && (c.cechy.zasieg === undefined || c.cechy.zasieg === null) && this.r.meta('obszar_glowny'))
       c = { ...c, cechy: { ...c.cechy, zasieg: this.r.meta('obszar_glowny') } };
+    // Stan twarzy Jaskini (8 XII 2026) bez podanego obszaru leży w obszarze „Twoja Jaskinia”, który widzi tylko właściciel:
+    // do 8 XII układy i notatki leżały w jednej przeglądarce i nikt inny ich nie widział, a przeprowadzka do domu tego nie
+    // zmienia po cichu (prywatne zakrywa się własnym obszarem: zdolność widocznosc w ziarna.mjs). Gość widzi resztę domu.
+    // Bez tego obszaru (niezasiany) odmowa, a nie cichy zapis do jawnego obszaru głównego.
+    if (c.rodzaj === 'stan-jaskini/1' && !('obszar' in c)) {
+      const twarzy = this.r.meta('obszar_twarzy');
+      if (!twarzy) return blad(503, 'obszaru „Twoja Jaskinia” jeszcze nie ma w tym Miejscu: stanu twarzy nie kładę do jawnego obszaru; spróbuj po ponownym zasiewie');
+      c = { ...c, obszar: twarzy };
+    }
     const { rodzaj, cechy } = c;
     if (typeof rodzaj !== 'string' || !RODZAJ.test(rodzaj)) return blad(400, 'rodzaj: nazwa z pokoleniem, np. projekt/1 (małe litery, cyfry, kropka, - i _, potem /numer)');
     if (!cechy || typeof cechy !== 'object' || Array.isArray(cechy)) return blad(400, 'cechy: obiekt z cechami rzeczy, np. {"nazwa": "…"}');
@@ -1442,7 +1609,28 @@ export class Srodowisko {
       if (stara && zKlucza && !('wersja' in c)) return blad(409, `rzecz o tym kluczu już jest (${id}); żeby ją zmienić, podaj jej wersję z odczytu albo "wersja":"dowolna"`, { rzecz: id, wersja: stara.wersja });
       if (stara && !zKlucza) return blad(409, 'ten op założył już inną rzecz; nowa rzecz potrzebuje nowego op', widzi(id) ? { rzecz: id } : {});
     }
+    // Wiadomość po wysłaniu się nie zmienia, a inna rzecz nie staje się wiadomością: adresat czyta tę treść, którą
+    // dostał, a odpowiedź idzie nową wiadomością (skrzynka, 1 XII 2026).
+    if (stara && (stara.rodzaj === 'wiadomosc/1' || rodzaj === 'wiadomosc/1')) return blad(409, 'wiadomość po wysłaniu się nie zmienia i żadna rzecz nie staje się wiadomością: odpowiedz nową (cecha odpowiada_na) albo odłóż ją (co: odloz)');
+    if (rodzaj === 'wiadomosc/1') { const w = this._wadaWiadomosci(cechy, kto, widzi); if (w) return blad(400, w); }
     if (stara && !('wersja' in c)) return blad(400, 'wersja: numer z pola wersja Twojego ostatniego odczytu tej rzeczy; bez niego nie wiadomo, czy nie nadpisujesz cudzej zmiany', { wersja: stara.wersja });
+    // Siedlisko świata: uśpiona karta z wcześniejszym akt_swiata nie nadpisze nowszego stanu świata zwykłym położeniem
+    // (także przy wersja: "dowolna"). Świadomy powrót do dawnego stanu idzie przez cofnij, wroc-do-punktu albo domyslny.
+    if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && Number.isSafeInteger(cechy.akt_swiata) && cechy.akt_swiata < stara.cechy.akt_swiata)
+      return blad(409, `siedlisko ma już nowszy stan (akt_swiata ${stara.cechy.akt_swiata} > ${cechy.akt_swiata}); odczytaj dzisiejszy stan przed zapisem`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
+    // Siedlisko należy do jednego świata (atak pomocnika na zgłoszenie 107, 1 XII 2026): okno gościa zapisuje tylko własne
+    // siedlisko, cecha gosc istniejącego siedliska się nie zmienia, a siedlisko nie zmienia rodzaju zwykłym położeniem.
+    // Inaczej świat B przejmował siedlisko świata A, a strażnika licznika dawało się obejść przez inny rodzaj i z powrotem.
+    if (rodzaj === 'siedlisko/1' && typeof kto === 'string' && kto.startsWith('gosc-') && cechy.gosc !== kto.slice(5))
+      return blad(403, 'okno świata zapisuje tylko własne siedlisko: cecha gosc ma wskazywać ten świat');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj === 'siedlisko/1' && stara.cechy.gosc !== cechy.gosc)
+      return blad(422, 'cecha gosc siedliska się nie zmienia: inny świat to inne siedlisko (rozwidlenie: co: kopiuj)');
+    if (stara && stara.rodzaj === 'siedlisko/1' && rodzaj !== 'siedlisko/1')
+      return blad(422, 'siedlisko nie zmienia rodzaju zwykłym położeniem (schowanie: co: odloz; rozwidlenie: co: kopiuj)');
+    // Zapis bez licznika zdjąłby strażnika: stary stan wszedłby bez akt_swiata, a po nim każdy mniejszy licznik
+    // (atak Fable, 1 XII 2026, D5). Siedlisko, które raz dostało licznik, przyjmuje zwykłe położenie tylko z licznikiem.
+    if (stara && rodzaj === 'siedlisko/1' && stara.rodzaj === 'siedlisko/1' && Number.isSafeInteger(stara.cechy.akt_swiata) && cechy.akt_swiata === undefined)
+      return blad(409, `siedlisko ma licznik akt_swiata (${stara.cechy.akt_swiata}); zapis bez akt_swiata zdjąłby strażnika nowszego stanu, więc podaj akt_swiata równy albo większy`, { akt_swiata: stara.cechy.akt_swiata, wersja: stara.wersja });
     const rola = this.rola(kto);
     let obszar;
     if ('obszar' in c) obszar = c.obszar;
@@ -1744,6 +1932,9 @@ export class Srodowisko {
     for (const [i, c] of cele.entries()) {
       let { rodzaj, obszar, cechy, odlozone, powod } = c;
       const stara = c.nowa ? null : c.rz;
+      // ruchy zbiorcze (kopiuj, domyslny, cofnij-gest, przywroc-uklad) nie dotykają poświadczeń wcale: zmieniają je tylko drzwi
+      if (rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return blad(403, TYLKO_DRZWI);
+      if (stara && stara.id === this.r.meta('obszar_drzwi')) return blad(403, DRZWI_ZAMKNIETE);
       // Nowa rzecz (kopia i jej pochodzenie) nie może trafić na zajęty identyfikator; komunikat go nie podaje, bo
       // identyfikator z klucza mógłby należeć do rzeczy, której piszący nie widzi.
       if (c.nowa && this.rzecz(c.rz.id)) return blad(409, `nowa rzecz rodzaju ${rodzaj} dostałaby identyfikator, który jest już zajęty; nic nie zostało zapisane`);
@@ -1828,9 +2019,16 @@ export class Srodowisko {
     if (!ch || nazwaRodzaju(ch.rodzaj) !== 'chwila' || ch.odlozone) return blad(404, `nie ma zapisanego układu ${c.chwila}`);
     const { akt, widok } = ch.cechy;
     if (!Number.isInteger(akt) || akt < 0 || akt > this.ostatniNr()) return blad(422, 'zapisany układ wskazuje akt, którego w tym Miejscu nie ma');
-    const polozenia = this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' });
-    if (polozenia.length > NAJWIECEJ_W_GESCIE) return blad(413, `widok ma ${polozenia.length} położeń, a jedną czynnością wraca najwyżej ${NAJWIECEJ_W_GESCIE}`);
-    const cele = [], stany = this._stanyNa(polozenia.map((p) => p.id), akt);
+    const polozenia = [
+      ...this.wszystkie({ rodzaj: 'miejsce', gdzie: { widok }, odlozone: 'razem' }),
+      ...this.wszystkie({ rodzaj: 'grupa', gdzie: { widok }, odlozone: 'razem' }),
+    ];
+    // Okna płótna (okno/2) wracają razem z kartami, ale tylko okna tego, kto przywraca: cudze okno zmienia tylko jego
+    // właściciel, a jedna rzecz bez skutku odrzuciłaby cały gest (_zapiszWiele). Powrót wołany z narzędzia w oknie nie
+    // rusza okien wcale, bo okna otwiera i przesuwa ręka, nie inne okno (reguła osobistego okna w ocen()).
+    const okna = przezZ(slad) ? [] : this.wszystkie({ rodzaj: 'okno/2', gdzie: { widok, czyje: kto } });
+    if (polozenia.length + okna.length > NAJWIECEJ_W_GESCIE) return blad(413, `widok ma ${polozenia.length} położeń${okna.length ? ` i ${okna.length} Twoich okien` : ''}, a jedną czynnością wraca najwyżej ${NAJWIECEJ_W_GESCIE}`);
+    const cele = [], stany = this._stanyNa([...polozenia, ...okna].map((p) => p.id), akt);
     for (const p of polozenia) {
       const rz = widzi(p.id);
       if (!rz) continue;
@@ -1841,6 +2039,28 @@ export class Srodowisko {
       if (!d) { if (!rz.odlozone) cele.push({ rz, rodzaj: rz.rodzaj, obszar: rz.obszar, cechy: rz.cechy, odlozone: true, powod: 'nie było tego położenia w przywróconym układzie' }); continue; }
       if (d.rodzaj === rz.rodzaj && d.odlozone === !!rz.odlozone && JSON.stringify(d.cechy) === JSON.stringify(rz.cechy)) continue;
       cele.push({ rz, ...d, przed: this._przedDawnej(rz, d) });
+    }
+    // Przywrócenie układu nigdy nie zamyka okna (atak Fable na kształt okna płótna, jego § 14, 27 XI 2026). Zapisany układ
+    // jest rodzajem układu, więc tam, gdzie agentom wolno porządkować, założy go także agent, z dowolnym aktem; okno
+    // potraktowane jak położenie karty zostałoby wtedy odłożone, a strona zamknęłaby świat otwarty po tamtej chwili.
+    // Dlatego okno, którego wtedy nie było (albo było odłożone), zostaje, jak jest. Okno, które było, dostaje tamto
+    // położenie, rozmiar i zwinięcie, a otwarte jest, gdy było otwarte wtedy albo jest teraz. Zamknięte od tamtej pory
+    // może więc wrócić, ale stronę otwiera wyłącznie reguła oknoWracaSamo (public/okna.mjs): własne okno, w tej wersji
+    // narzędzia, którą otworzyła ręka. Dlatego okno otwarte teraz zostaje przy dzisiejszej wersji narzędzia, a zamknięte
+    // dostaje tamtą: po zmianie narzędzia samo się nie otworzy.
+    for (const o of okna) {
+      const rz = widzi(o.id);
+      if (!rz) continue;
+      const d = stany.get(rz.id) || null;
+      if (!d || d.odlozone || d.rodzaj !== rz.rodzaj) continue;
+      if (!widzi.dawna(d)) return blad(409, 'zapisany układ sięga chwili, w której te położenia leżały poza tym, do czego masz wstęp; nie przywracam niczego');
+      const teraz = rz.cechy, wtedy = d.cechy || {};
+      const cechy = { ...teraz };
+      for (const k of ['x', 'y', 'szer', 'wys', 'zwiniete']) { if (wtedy[k] === undefined) delete cechy[k]; else cechy[k] = wtedy[k]; }
+      cechy.otwarte = teraz.otwarte === true || wtedy.otwarte === true;
+      if (teraz.otwarte !== true) { if (wtedy.wersja_goscia === undefined) delete cechy.wersja_goscia; else cechy.wersja_goscia = wtedy.wersja_goscia; }
+      if (JSON.stringify(cechy) === JSON.stringify(teraz)) continue;
+      cele.push({ rz, rodzaj: rz.rodzaj, obszar: rz.obszar, cechy, przed: this._przedDawnej(rz, d) });
     }
     return this._zapiszWiele(kto, c.op, slad, cele, { skutek: 'przywrocony-uklad', chwila: ch.id, akt }, { publikuj: c.publikuj === true, opis: 'powrót do tego układu pokazałby coś większemu gronu niż dotąd' });
   }
@@ -2115,6 +2335,15 @@ export class Srodowisko {
       const odm = this._odmowaPublikacji(kto, przezZ(slad), brama.publikuj, brama.opis);
       if (odm) return odm;
     }
+    // Obszar Drzwi (8 XII wieczorem, druga runda ataku na wejście z linku, Q3): sesja właściciela ustawiała mu widzi: wszyscy
+    // albo go przenosiła, a wtedy obcy czytał identyfikatory poświadczeń i z identyfikatorem passkeya zapychał jego kubełek
+    // w kroku wejdz. Zmienia go tylko zasiew (inną drogą zapisu) i drzwi.
+    if (stara && stara.id === this.r.meta('obszar_drzwi') && !zDrzwi(slad)) return blad(403, DRZWI_ZAMKNIETE);
+    // Poświadczenie: ręką (każdą, także właściciela) wolno je tylko odłożyć; resztę robią same drzwi ze znakiem Z_DRZWI.
+    if ((rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) && !zDrzwi(slad)) {
+      const odlozenie = co === 'odloz' && !!stara && stara.rodzaj === 'poswiadczenie/1' && rodzaj === 'poswiadczenie/1' && !stara.odlozone && odlozone === true;
+      if (!odlozenie) return blad(403, TYLKO_DRZWI);
+    }
     let ocena = this.ocen(kto, { stara, rodzaj, obszar, cechy });
     // Okno nie ma więcej prawa niż ten, kto je otworzył: z dwóch ocen (gościa i otwierającego) wygrywa słabsza.
     const przez = przezZ(slad);
@@ -2134,6 +2363,9 @@ export class Srodowisko {
       ocena = { tryb: 'propozycja', wymaga: 'wlasciciel', powod: 'po tym ruchu rzecz zobaczy więcej osób niż dotąd: to jest publikacja, a publikuje właściciel, więc ruch czeka na jego przyjęcie' };
     }
     if (ocena.tryb === 'odmowa') return blad(ocena.status, ocena.powod);
+    // Nowa wiadomość nie czeka na przyjęcie: przyjęta propozycja zapisuje rzecz ręką przyjmującego, więc wiadomość agenta
+    // wychodziła podpisana jego imieniem, a do jego skrzynki nie trafiała wcale (atak Carbona S113-A1, 5 XII 2026).
+    if (rodzaj === 'wiadomosc/1' && !stara && ocena.tryb === 'propozycja') return blad(403, 'wiadomość nie czeka na przyjęcie: po przyjęciu podpisałby ją przyjmujący. Połóż ją tam, gdzie kładziesz ze skutkiem: bez pola obszar trafi do obszaru Nowe');
     const uwagi = { ...(spr.nieznane.length ? { nieznane_cechy: spr.nieznane } : {}), ...(spr.bezKsztaltu ? { uwaga: `rodzaj ${rodzaj} nie ma kształtu: rzecz jest zapisana i widoczna, ale niczego w niej nie sprawdzono` } : {}) };
     if (ocena.tryb === 'skutek') {
       const p = await this.r.przygotujPolozenie({ op, rodzaj, tresc: trescRzeczy({ obszar, cechy, odlozone, powod, zNatury }), glowa: 'rzecz:' + id, wersja: stara ? wersja : null });
@@ -2188,7 +2420,17 @@ export class Srodowisko {
     return Object.keys(p).length ? { przypiete: p } : {};
   }
 
-  _zatwierdz(kto, lista, slad, wynik) {
+  // Pamięć podręczna spisu nie cofa się razem z bazą: po wycofanej czynności zapominamy ją, a następny odczyt policzy
+  // ją z tego, co naprawdę zostało (21 XI 2026).
+  _atomowo(fn) {
+    try { return this.r.wTransakcji(fn); }
+    catch (e) { this._k = null; this._pam = null; this._prz = null; this._role = { nr: -1, mapa: new Map() }; throw e; }
+  }
+
+  // Dziennik i spis razem albo wcale: wyjątek w liczeniu spisu cofa także akty tej czynności (21 XI 2026).
+  _zatwierdz(kto, lista, slad, wynik) { return this._atomowo(() => this._zatwierdzRazem(kto, lista, slad, wynik)); }
+
+  _zatwierdzRazem(kto, lista, slad, wynik) {
     const z = this.r.zatwierdzPolozenia(kto, lista.map((x) => x.p), { slad: sladZ(slad) });
     if (!z.ok) return z;
     let wyd = null;
@@ -2357,6 +2599,7 @@ export class Srodowisko {
         odlozone = excluded.odlozone, szukane = excluded.szukane, zmienil = excluded.zmienil, zmieniono = excluded.zmieniono`,
       id, rodzaj, obszar ?? null, zapis, akt, odlozone ? 1 : 0, doSzukania(cechy), kto, t, kto, t);
     this._odniesienia(id, rodzaj, cechy, ksztalt);
+    if (rodzaj === 'wiadomosc/1' && !bylo) this._adresuj(id, cechy, kto, akt);
     // Rzeczy, które z natury leżą z tą rzeczą, idą za nią w tej samej chwili (ich zapisy się nie zmieniają, bo obszaru
     // nie niosą). Inaczej po przeniesieniu widoku jego położenia zostawałyby w starym obszarze i pod starym prawem.
     if (bylo && (bylo.obszar ?? null) !== (obszar ?? null)) this._pociagnij(id, obszar ?? null);
@@ -2398,6 +2641,9 @@ export class Srodowisko {
     const zn = this._zNatury(pr.cechy.rodzaj, cechy);
     const obszar = zn && !zn.brak ? zn.obszar : (t.obszar ?? null);
     const stara = pr.cechy.rzecz ? widzi(pr.cechy.rzecz) : null;
+    // propozycji poświadczenia nie przyjmuje nikt, także właściciel: przyjęcie zapisuje rzecz z pominięciem drzwi
+    if (pr.cechy.rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: TYLKO_DRZWI } };
+    if (stara && stara.id === this.r.meta('obszar_drzwi')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: DRZWI_ZAMKNIETE } };
     const sam = this.rola(kto) === 'wlasciciel' ? { tryb: 'skutek' } : this.ocen(kto, { stara: stara || null, rodzaj: pr.cechy.rodzaj, obszar, cechy });
     return { t, cechy, zn, obszar, stara, sam };
   }
@@ -2433,6 +2679,8 @@ export class Srodowisko {
       return this._zatwierdz(kto, [{ p, id: pr.id, rodzaj: 'propozycja/1', obszar: pr.obszar, cechy: nc, odlozone: false, ksztalt: ksztaltProp }], slad, { skutek: nc.stan, propozycja: pr.id });
     }
     if (autor && rola !== 'wlasciciel') return blad(403, 'autor nie przyjmuje własnej propozycji');
+    // propozycja nowej wiadomości złożona przed 5 XII: przyjęcie podpisałoby ją przyjmującym (S113-A1); da się ją tylko odrzucić
+    if (pr.cechy.rodzaj === 'wiadomosc/1' && !pr.cechy.rzecz) return blad(409, 'propozycji wiadomości nie da się przyjąć: wiadomość podpisałby przyjmujący. Odrzuć ją; autor napisze ją jeszcze raz tam, gdzie kładzie ze skutkiem');
     if (sam.tryb !== 'skutek') return blad(403, ODMOWA_PRZYJECIA + (sam.powod ? ` (${sam.powod})` : ''));
     if (pr.cechy.rzecz && !stara) return blad(409, 'rzecz, której dotyczy propozycja, już nie istnieje pod tym identyfikatorem');
     if (stara && stara.wersja !== pr.cechy.wersja) return blad(409, 'rzecz zmieniła się od czasu propozycji; odrzuć ją albo poproś o nową', { wersja: stara.wersja });
@@ -2474,6 +2722,9 @@ export class Srodowisko {
   }
 
   // Kod gościa: niezmienny zapis rodzaju kod/1. Wskazuje go cecha `kod` rzeczy rodzaju gosc/1.
+  // Liczy się do tych samych dobowych granic bajtów co pliki (_granicaBajtow). Do 26 XI 2026 kod nie miał żadnej: jedno
+  // żądanie wnosiło do 2 MB, a bezpiecznik zapisów liczy wiersze, więc uczestnik z kluczem (na podglądzie klucz próbny
+  // jest jawny) mógł pięciuset żądaniami zapełnić bazę Miejsca, której sufit to 1 GB (Gemini Neon, raport Drugiego Świata z 24 XI, pkt 5).
   async kod(kto, tekst, { op, slad = null } = {}) {
     const rola = this.rola(kto);
     if (rola === 'zwiedzajacy') return blad(401, this.powodBrakuPrawa(kto, 'do zapisania kodu'));
@@ -2481,9 +2732,14 @@ export class Srodowisko {
     if (typeof tekst !== 'string' || !tekst.trim()) return blad(400, 'ciało żądania: tekst strony gościa (jeden plik HTML)');
     if (!opKlienta(op)) return blad(400, 'op: w adresie, ?op=<8 do 100 znaków z [A-Za-z0-9_-]>');
     return this._wKolejce(async () => {
+      const przyg = await this.r.przygotujZapis({ rodzaj: 'kod/1', tresc: tekst });
+      if (!przyg.ok) return przyg;
+      const g = this._granicaBajtow(kto, rola, przyg.id, przyg.rozmiar);
+      if (!g.ok) return g;
       const w = await this.r.wykonaj(kto, { op: op + '.kod', co: 'zapisz', rodzaj: 'kod/1', tresc: tekst }, { slad });
       if (!w.ok) return w;
-      return { ok: true, powtorzone: w.powtorzone, zapis: w.zapis ?? w.akt.zapis, adres: '/gosc/' + (w.zapis ?? w.akt.zapis), rozmiar: new TextEncoder().encode(tekst).length };
+      if (w.nowy === true) this._doliczBajty(g.liczniki, przyg.rozmiar);
+      return { ok: true, powtorzone: w.powtorzone, zapis: w.zapis ?? w.akt.zapis, adres: '/gosc/' + (w.zapis ?? w.akt.zapis), rozmiar: przyg.rozmiar };
     });
   }
 
@@ -2499,28 +2755,39 @@ export class Srodowisko {
     if (u8.length > NAJWIEKSZY_PLIK) return blad(413, `plik ma ${u8.length} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma`);
     if (!opKlienta(op)) return blad(400, 'op: w adresie, ?op=<8 do 100 znaków z [A-Za-z0-9_-]>');
     return this._wKolejce(async () => {
-      // Dobowe granice bajtów: bezpiecznik zapisów liczy wiersze, a jeden wiersz z plikiem waży tyle, co tysiące zwykłych.
-      // Liczą się tylko NOWE zapisy: te same bajty wysłane drugi raz niczego w magazynie nie dokładają, a liczone
-      // pozwalały jednemu agentowi tym samym plikiem pod nowymi op zamknąć wgrywanie całemu Miejscu do północy
-      // (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza właścicielem razem (połowa, więc
-      // właściciel zawsze ma swoją część) i każdy z nich z osobna.
       const tresc = naBase64(u8);
       const przyg = await this.r.przygotujZapis({ rodzaj: 'bajty/1', tresc, prywatne: true });
       if (!przyg.ok) return przyg;
-      const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
-      const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
-      if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
-      if (!this._maZapis(przyg.id)) {
-        for (const [klucz, granica, zdanie] of liczniki) {
-          const jest = Number(this.r.meta(klucz)) || 0;
-          if (jest + u8.length > granica) return blad(429, `${zdanie} ${jest} bajtów nowych plików; dobowa granica to ${granica} i chroni magazyn, wraca o północy czasu UTC`);
-        }
-      }
+      const g = this._granicaBajtow(kto, rola, przyg.id, u8.length);
+      if (!g.ok) return g;
       const w = await this.r.wykonaj(kto, { op: op + '.bajty', co: 'zapisz', rodzaj: 'bajty/1', tresc, prywatne: true }, { slad });
       if (!w.ok) return w;
-      if (w.nowy === true) for (const [klucz] of liczniki) this.r.ustawMeta(klucz, String((Number(this.r.meta(klucz)) || 0) + u8.length));
+      if (w.nowy === true) this._doliczBajty(g.liczniki, u8.length);
       return { ok: true, powtorzone: w.powtorzone, zapis: w.zapis ?? w.akt.zapis, rozmiar: u8.length };
     });
+  }
+
+  // Dobowe granice bajtów, wspólne dla plików (bajty/1) i kodu gości (kod/1): bezpiecznik zapisów liczy wiersze, a jeden
+  // wiersz z plikiem albo z kodem waży tyle, co tysiące zwykłych. Liczą się tylko NOWE zapisy: te same bajty wysłane drugi
+  // raz niczego w magazynie nie dokładają, a liczone pozwalały jednemu agentowi tym samym plikiem pod nowymi op zamknąć
+  // wgrywanie całemu Miejscu do północy (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza
+  // właścicielem razem (połowa, więc właściciel zawsze ma swoją część) i każdy z nich z osobna. Oddaje liczniki, którym
+  // _doliczBajty dolicza rozmiar dopiero po zapisie, który naprawdę coś dołożył.
+  _granicaBajtow(kto, rola, idZapisu, rozmiar) {
+    const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
+    const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
+    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
+    if (!this._maZapis(idZapisu)) {
+      for (const [klucz, granica, zdanie] of liczniki) {
+        const jest = Number(this.r.meta(klucz)) || 0;
+        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów nowych plików i kodu gości; dobowa granica to ${granica} i chroni magazyn, wraca o północy czasu UTC`);
+      }
+    }
+    return { ok: true, liczniki };
+  }
+
+  _doliczBajty(liczniki, rozmiar) {
+    for (const [klucz] of liczniki) this.r.ustawMeta(klucz, String((Number(this.r.meta(klucz)) || 0) + rozmiar));
   }
 
   // Czy ten uczestnik sam wgrał ten zapis: ma przy nim własny akt zapisu. Zapis rodzaju bajty/1 powstaje tylko drzwiami
@@ -2545,15 +2812,137 @@ export class Srodowisko {
     return wskazany ? z.tresc : null;
   }
 
+  // --- skrzynka: co do mnie od aktu N (1 XII 2026, krok 1) --------------------------------------------------------
+  // To, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią na numer), na warstwie rzeczy. Jedno tanie
+  // pytanie, które zadaje każda linia na początku kroku i strona właściciela: czyta wiersze adresów pytającego (klucz
+  // główny tabeli skrzynka), potem jednym zapytaniem same znalezione wiadomości. Kursor trzyma pytający (od), więc
+  // doręczenie niczego nie zapisuje. Odłożona albo leżąca tam, dokąd pytający nie ma wstępu, nie wychodzi; własna też nie.
+  _wadaWiadomosci(cechy, kto = null, widzi = null) {
+    const d = cechy.do;
+    if (!Array.isArray(d) || !d.length || d.some((x) => typeof x !== 'string')) return 'do: lista adresatów, np. ["jozz"] albo ["wszyscy"]';
+    if (d.length > 50) return 'do: najwyżej 50 adresatów; do wszystkich pisze się ["wszyscy"]';
+    // Nadawcę, czas i numer bierze Miejsce z aktu. Cecha o tej nazwie podszywałaby się pod nie (sprawdzian SK10).
+    const zastrzezone = ['od', 'kiedy', 'akt', 'rzecz', 'odpowiedzi'].filter((n) => Object.hasOwn(cechy, n));
+    if (zastrzezone.length) return `cechy: ${zastrzezone.join(', ')} nie wpisuje się do wiadomości: nadawcę i czas bierze Miejsce z aktu`;
+    const znani = new Set([this.wlasciciel, ...this.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' }).map((u) => u.cechy.imie)]);
+    // Autor wiadomości, na którą ta odpowiada, jest zawsze dobrym adresatem, także świat w oknie (gosc-…), który
+    // uczestnikiem nie jest: inaczej twarz nie odpowie światu, który napisał (druga linia twarzy #115).
+    let autorWatku = null;
+    // Wątek liczy się oczami piszącego: rzecz z obszaru, którego nie widzi, jest dla niego rzeczą, której nie ma. Surowe
+    // pytanie o autora dawało inną odmowę dla istniejącej rzeczy z ukrytego obszaru niż dla nieistniejącej (wyrocznia
+    // D113-WYROCZNIA-ODPOWIADA-NA z drugiej linii Carbona, 6 XII 2026).
+    // Oczy z ruchu (z `przez`, jak w pozostałych miejscach zapisu), a bez nich oczy samego piszącego (uwaga Carbona z drugiej
+    // linii 7 XII 2026: spójność na dzień, w którym dojdzie widoczność dla wskazanych osób).
+    if (typeof cechy.odpowiada_na === 'string') { const r = kto ? (widzi || this._oczy(kto))(cechy.odpowiada_na) : null; if (r) { znani.add(r.utworzyl); autorWatku = r.utworzyl; } }
+    // Wiadomość tylko do siebie nie trafia do nikogo (nadawca nie dostaje własnej): mówimy to, zamiast przyjąć ją w ciszy
+    // (miara M1 z drugiej linii Opusa czatu).
+    if (kto && d.every((a) => a === kto) && (autorWatku === null || autorWatku === kto)) return 'do: wiadomość tylko do siebie nie trafia do nikogo; adresatem jest ktoś inny albo "wszyscy"';
+    const obcy = d.filter((a) => a !== 'wszyscy' && !znani.has(a));
+    if (obcy.length) return `do: nie ma tu uczestnika ${obcy.map((a) => JSON.stringify(a)).join(', ')}; adresatem jest imię uczestnika tego Miejsca (${[...znani].filter(Boolean).sort().join(', ')}) albo "wszyscy"`;
+    const w = cechy.wybory;
+    if (w !== undefined && (!Array.isArray(w) || w.length < 2 || w.length > 4 || w.some((x) => typeof x !== 'string' || !x.trim() || x.length > 80)))
+      return 'wybory: od 2 do 4 krótkich odpowiedzi (każda do 80 znaków) do wybrania jednym dotknięciem';
+    return null;
+  }
+
+  // Adresaci: imiona z cechy do (albo jeden wiersz "wszyscy") i autor wiadomości, na którą ta odpowiada. Nadawca nie
+  // dostaje własnej.
+  _adresuj(id, cechy, kto, akt) {
+    const adr = new Set(Array.isArray(cechy.do) ? cechy.do.filter((x) => typeof x === 'string') : []);
+    // Surowe pytanie o autora wątku jest tu świadome: projekcja nie zna oczu ruchu (`przez`), a o tym, czy piszący widzi
+    // wątek, rozstrzygnęło już sprawdzenie przy zapisie (_wadaWiadomosci i kształt odpowiada_na). Inaczej niż tam ta droga
+    // niczego piszącemu nie mówi: nie oddaje ani odmowy, ani listy adresatów (uwaga Carbona do D113, 7 XII 2026).
+    if (typeof cechy.odpowiada_na === 'string') {
+      const r = this.q(`SELECT utworzyl FROM rzeczy WHERE id = ?`, cechy.odpowiada_na)[0];
+      if (r) adr.add(r.utworzyl);
+    }
+    adr.delete(kto);
+    for (const a of adr) this.r.sql.exec(`INSERT OR IGNORE INTO skrzynka (adresat, akt, rzecz) VALUES (?, ?, ?)`, a, akt, id);
+  }
+
+  // najnowsze: dla twarzy właściciela, najnowsze najpierw (przed=<akt> stronicuje w tył); bez niego od najstarszego po od,
+  // jak kursor linii. Przy każdej wiadomości: przeczytana (znacznik w Miejscu, ten sam na każdym urządzeniu).
+  skrzynka(kto, { od = 0, ile = 50, najnowsze = false, przed = null } = {}) {
+    const n = Math.max(1, Math.min(200, Number.isInteger(ile) ? ile : 50));
+    const start = Number.isInteger(od) && od > 0 ? od : 0;
+    // Własne, odłożone i leżące tam, dokąd czytający nie ma wstępu, odpadają już w zapytaniu, PRZED granicą liczby:
+    // filtr dopiero w pętli dawał pustą skrzynkę, gdy okno liczby zjadły własne ogłoszenia albo cudze prywatne notatki
+    // do wszystkich, a kursory ostatni i najstarszy zdradzały numery aktów z obszaru bez wstępu (atak Carbona S113-B1
+    // i S113-B2, 5 XII 2026). DISTINCT, bo wiadomość do mnie i do wszystkich ma dwa wiersze adresu.
+    const w = this._warunekWidac(kto);
+    const filtr = ['s.adresat IN (?, \'wszyscy\')', 'r.odlozone = 0', 'r.utworzyl <> ?', ...w.war];
+    const par = [kto, kto, ...w.par];
+    const pytaj = (dod, dodPar, kolejnosc) => this.q(`SELECT DISTINCT s.rzecz AS rzecz, s.akt AS akt FROM skrzynka s JOIN rzeczy r ON r.id = s.rzecz
+      WHERE ${[...filtr, ...dod].join(' AND ')} ORDER BY s.akt ${kolejnosc} LIMIT ?`, ...par, ...dodPar, n + 1);
+    const wiersze = najnowsze
+      ? (Number.isInteger(przed) && przed > 0 ? pytaj(['s.akt < ?'], [przed], 'DESC') : pytaj([], [], 'DESC'))
+      : pytaj(['s.akt > ?'], [start], 'ASC');
+    const brane = wiersze.slice(0, n);
+    const mapa = this.rzeczyWiele(brane.map((w) => w.rzecz), { dla: kto });
+    const czytane = new Set();
+    for (let i = 0; i < brane.length; i += 100) {
+      const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
+      for (const w of this.q(`SELECT rzecz FROM przeczytane WHERE adresat = ? AND rzecz IN (${czesc.map(() => '?').join(', ')})`, kto, ...czesc)) czytane.add(w.rzecz);
+    }
+    // Odpowiedzi liczone oczami czytającego i bez odłożonych: licznik, który liczy to, czego czytający nie widzi, mówiłby,
+    // że coś tam jest (miara M2 z drugiej linii Opusa czatu). Jednym pytaniem o odniesienia i jednym o rzeczy.
+    const odpDo = new Map();
+    for (let i = 0; i < brane.length; i += 100) {
+      const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
+      for (const o of this.q(`SELECT od, cel FROM odniesienia WHERE cecha = 'odpowiada_na' AND cel IN (${czesc.map(() => '?').join(', ')})`, ...czesc)) {
+        if (!odpDo.has(o.cel)) odpDo.set(o.cel, []);
+        odpDo.get(o.cel).push(o.od);
+      }
+    }
+    const odpWidac = this.rzeczyWiele([...odpDo.values()].flat(), { dla: kto });
+    const ileOdp = (id) => (odpDo.get(id) || []).filter((x) => { const r = odpWidac.get(x); return r && !r.odlozone; }).length;
+    const wiadomosci = [];
+    for (const w of brane) {
+      const rz = mapa.get(w.rzecz);
+      if (!rz || rz.odlozone || rz.utworzyl === kto) continue;
+      // pola z aktu na końcu: żadna cecha ich nie nadpisze, nawet gdy wiadomość weszła drogą, która nie sprawdza cech
+      wiadomosci.push({ ...rz.cechy, rzecz: rz.id, akt: w.akt, od: rz.utworzyl, kiedy: rz.utworzono, pilnosc: rz.cechy.pilnosc || 'czeka', odpowiedzi: ileOdp(rz.id), przeczytana: czytane.has(rz.id) });
+    }
+    // ostatni: kursor do następnego pytania od; przy najnowszych to najnowszy akt w ogóle (dalej pytać od niego)
+    const ostatni = najnowsze ? (brane.length ? brane[0].akt : start) : (brane.length ? brane[brane.length - 1].akt : start);
+    return { ok: true, do: kto, od: start, wiadomosci, ostatni, wiecej: wiersze.length > n, ...(najnowsze && brane.length ? { najstarszy: brane[brane.length - 1].akt } : {}) };
+  }
+
+  // Znacznik przeczytania stawia sam czytający i tylko przy wiadomości do niego, którą widzi. Inne identyfikatory
+  // przechodzą bez śladu, żeby odpowiedź nie mówiła, czy cudza wiadomość istnieje. Oddaje tylko liczbę nowych znaczników.
+  przeczytaj(kto, rzeczy) {
+    if (!kto) return blad(401, 'znacznik przeczytania stawia tylko ten, kto wszedł kluczem');
+    if (!Array.isArray(rzeczy) || !rzeczy.length || rzeczy.length > 200 || rzeczy.some((x) => typeof x !== 'string' || !ID.test(x)))
+      return blad(400, 'rzeczy: lista od 1 do 200 identyfikatorów wiadomości (26 znaków)');
+    const lista = [...new Set(rzeczy)];
+    const doMnie = new Set(this.q(`SELECT rzecz FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND rzecz IN (${lista.map(() => '?').join(', ')})`, kto, ...lista).map((w) => w.rzecz));
+    const widzi = this.rzeczyWiele([...doMnie], { dla: kto });
+    let nowe = 0;
+    const teraz = this.r.teraz();
+    for (const id of doMnie) {
+      const rz = widzi.get(id);
+      if (!rz || rz.utworzyl === kto) continue;
+      const przed = this.q(`SELECT 1 AS j FROM przeczytane WHERE adresat = ? AND rzecz = ?`, kto, id).length;
+      if (przed) continue;
+      this.r.sql.exec(`INSERT INTO przeczytane (adresat, rzecz, kiedy) VALUES (?, ?, ?)`, kto, id, teraz);
+      nowe++;
+    }
+    return { ok: true, przeczytane: nowe };
+  }
+
   // --- co czeka na właściciela ------------------------------------------------------------------------------------
   czeka() {
     return { propozycje: this.wszystkie({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka' } }), prosby: this.wszystkie({ rodzaj: 'prosba/1', gdzie: { stan: 'czeka' } }) };
   }
 
-  // Odbudowa spisu z samych głów i dziennika (po wwozie albo gdy tabele spisu zginą).
-  przebuduj() {
+  // Odbudowa spisu z samych głów i dziennika (po wwozie albo gdy tabele spisu zginą). W całości albo wcale: połowa
+  // spisu po wyjątku liczyłaby prawa i widoczność z połowy rzeczy (21 XI 2026).
+  przebuduj() { return this._atomowo(() => this._przebuduj()); }
+
+  _przebuduj() {
     this.r.sql.exec(`DELETE FROM rzeczy`);
     this.r.sql.exec(`DELETE FROM odniesienia`);
+    this.r.sql.exec(`DELETE FROM skrzynka`);
     const glowy = this.q(`SELECT g.nazwa, g.zapis, g.akt, z.rodzaj, z.tresc FROM glowy g JOIN zapisy z ON z.id = g.zapis WHERE g.nazwa LIKE 'rzecz:%' ORDER BY g.akt`);
     for (const g of glowy) {
       const id = g.nazwa.slice(6);
@@ -2572,6 +2961,11 @@ export class Srodowisko {
     this._zbudujPrzekroj();
     this._role = { nr: -1, mapa: new Map() };
     for (const rz of this.wszystkie({ odlozone: 'razem' })) this._odniesienia(rz.id, rz.rodzaj, rz.cechy, this.ksztaltDla(rz.rodzaj));
+    // adresy wiadomości: akt pierwszego położenia, bo wiadomość się nie zmienia (odłożenie przesuwa tylko spis)
+    for (const rz of this.wszystkie({ rodzaj: 'wiadomosc/1', odlozone: 'razem' })) {
+      const a = this.q(`SELECT nr FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr LIMIT 1`, 'rzecz:' + rz.id)[0];
+      if (a) this._adresuj(rz.id, rz.cechy, rz.utworzyl, a.nr);
+    }
     // zapis rzeczy z regułą lezy_z obszaru nie niesie (albo niesie dawny): spis dostaje go z rzeczy wskazanej.
     // To jest zwykłe liczenie spisu od nowa, a nie poprawka zastanego, więc nie zostawia śladu wyrównania.
     this.wyrownajZNatury({ slad: false });

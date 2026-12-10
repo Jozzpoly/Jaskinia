@@ -8,7 +8,10 @@ import { skrot } from './miejsce.mjs';
 import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
-import { CIALO_DRZWI_NAJWYZEJ } from './drzwi-http.mjs';
+import { CIALO_DRZWI_NAJWYZEJ, ADRES_SESJI_WEWN } from './drzwi-http.mjs';
+import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
+import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, ADRES_MCP, CIALO_AGENTOW_NAJWYZEJ, KLUCZ_DOSTEPU, metadaneZasobu, metadaneSerwera } from './agenci.mjs';
+import { obsluzMcp, PREFLIGHT, CORS_MCP } from './mcp.mjs';
 export { Miejsce } from './miejsce-do.mjs';
 
 // Ciało żądania do drzwi czytamy z granicą, zanim cokolwiek trafi do obiektu Miejsca: do 19 XI 16 MB bez klucza było
@@ -36,9 +39,9 @@ async function cialoZGranica(request, granica) {
 // /api/miejsce/…: wspólny stan po stronie serwera, tylko z kluczem (krok 1 rdzenia, 15 XI 2026; wzięte z dawcy
 // `claude/miejsce-wspolne-2026-11-11`). Worker ustala wykonawcę z klucza i nadpisuje x-kto: nagłówki do Miejsca
 // buduje od zera, więc nic, co przysłał klient, nie przejdzie jako tożsamość.
-async function miejsce(request, env) {
+async function miejsce(request, env, ctx) {
   if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
-  const k = await ktoTo(request, env);
+  const k = await ktoTo(request, env, opcjeKto(env));
   if (!k.ok) return json({ blad: k.blad }, k.status);
   const naglowki = new Headers({ 'x-kto': k.kto });
   // Jeśli tożsamość przyszła z ciastka drzwi, Miejsce dostaje też poświadczenie, którym ją otwarto, i samo
@@ -47,45 +50,95 @@ async function miejsce(request, env) {
   const ct = request.headers.get('content-type');
   if (ct) naglowki.set('content-type', ct);
   const doMiejsca = new Request(request.url, { method: request.method, headers: naglowki, body: request.method === 'GET' ? undefined : await request.text() });
-  return obiektMiejsca(env).fetch(doMiejsca);
+  const odp = await obiektMiejsca(env).fetch(doMiejsca);
+  // Maszyna czasu (czas.mjs): ślad odtworzenia trafia do już odtworzonej bazy, czyli po restarcie obiektu. Dlatego dopisuje
+  // go Worker po odpowiedzi, a nie obiekt w trakcie: wszystko, co stary obiekt zapisze, odtworzenie i tak cofnie.
+  if (request.method === 'POST' && new URL(request.url).pathname === ADRES_CZASU + '/cofnij' && odp.status === 200 && ctx && typeof ctx.waitUntil === 'function') {
+    const o = await odp.clone().json().catch(() => null);
+    if (o && typeof o.zakladka_cofniecia === 'string') {
+      const slad = { kiedy: o.kiedy, do: o.do, zakladka: o.zakladka, zakladka_cofniecia: o.zakladka_cofniecia, akt_przed: o.akt_przed, budzet: o.budzet };
+      const wyslij = (s) => obiektMiejsca(env).fetch(new Request(new URL(ADRES_CZASU + '/zapisz-odtworzenie', request.url), {
+        method: 'POST', headers: new Headers({ 'x-kto': k.kto, 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify(s),
+      }));
+      ctx.waitUntil(dopiszOdtworzenie(wyslij, slad).then((w) => { if (!w.ok) console.error('maszyna czasu: ślad odtworzenia się nie zapisał: ' + JSON.stringify(w)); }));
+    }
+  }
+  return odp;
 }
 
 // Które Miejsce: nazwa obiektu przychodzi z ustawienia MIEJSCE_NAZWA (domyślnie `dom`). Inna nazwa to inne, puste
 // Miejsce pod tym samym adresem; poprzednie zostaje nietknięte pod swoją nazwą.
 const obiektMiejsca = (env) => env.MIEJSCE.get(env.MIEJSCE.idFromName(typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom'));
 
-// Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytanie bez klucza działa
-// tylko na podglądzie (PODGLAD = tak), gdzie wszystko jest publiczne; ruch zawsze wymaga klucza. Kod gościa (/gosc/…)
-// jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
-const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
-const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/');
+// Gdy sekret sesji leży w samym Miejscu (nie ma ustawienia SEKRET_SESJI), ciastko drzwi sprawdza Miejsce. Worker podaje
+// mu same żetony z ciastka i dostaje { imie, poswiadczenie } albo null; sekret nie wychodzi z obiektu (drzwi-http.mjs).
+// Nagłówek x-wewnetrzne ustawia tylko Worker: do Miejsca idą nagłówki budowane od zera, nigdy te od przeglądarki.
+const sesjaZMiejsca = (env) => (env && env.MIEJSCE ? async (zetony) => {
+  const odp = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_SESJI_WEWN, {
+    method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ zetony }),
+  }));
+  if (!odp.ok) return null;
+  const o = await odp.json().catch(() => null);
+  return o && o.ok === true && typeof o.imie === 'string' ? { imie: o.imie, poswiadczenie: typeof o.poswiadczenie === 'string' ? o.poswiadczenie : '' } : null;
+} : null);
 
-async function srodowisko(request, env, url) {
+// Klucz agenta wpuszczonego przez właściciela dotknięciem (9 XII 2026, agenci.mjs): Worker podaje Miejscu rodzinę klucza
+// (jawną część) i jego skrót, a dostaje imię albo null. Tą samą wewnętrzną drogą co sesja, z nagłówkiem, którego Worker
+// nie przepuszcza od nikogo. Klucz w innym kształcie nie dochodzi do Miejsca wcale.
+const agentZMiejsca = (env) => (env && env.MIEJSCE ? async (skrotKlucza, klucz) => {
+  const r = KLUCZ_DOSTEPU.exec(String(klucz || ''));
+  if (!r) return null;
+  const odp = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_AGENTA_WEWN, {
+    method: 'POST', headers: new Headers({ 'x-wewnetrzne': 'tak', 'content-type': 'application/json' }), body: JSON.stringify({ rodzina: r[1], skrot: skrotKlucza }),
+  }));
+  if (!odp.ok) return null;
+  const o = await odp.json().catch(() => null);
+  return o && o.ok === true && typeof o.imie === 'string' ? { imie: o.imie } : null;
+} : null);
+const opcjeKto = (env) => ({ sesjaZMiejsca: sesjaZMiejsca(env), agentZMiejsca: agentZMiejsca(env) });
+
+// Środowisko (17 XI 2026): rzeczy tekstem pod adresem, jako dane i jedne drzwi do ruchu. Czytać wolno bez klucza
+// (6 XII 2026, słowa właściciela: dom jest dla gości i zwiedzających): kto przychodzi bez klucza, jest zwiedzającym
+// i widzi to, co ustawienie `widzi` obszaru zostawia otwarte dla wszystkich (worker/srodowisko.mjs). Do 6 XII ten front
+// odmawiał każdemu bez klucza poza podglądem, więc jawność z danych nigdy nie zadziałała pod adresem właściciela.
+// Ruch zawsze wymaga klucza. Kod gościa (/gosc/…) jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
+const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
+const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/') || p.startsWith(ADRES_AGENTOW);
+
+// `tozsamosc` podaje tylko kod tego Workera (wtyczka /mcp, która już ustaliła klucz): wtedy nie pytamy Miejsca drugi raz
+// (po ataku z 9 XII, Z9: jedno narzędzie to były trzy żądania do obiektu). Z zewnątrz tego parametru nie ma.
+async function srodowisko(request, env, url, tozsamosc = null) {
   if (!env.MIEJSCE) return json({ blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
   const zywe = url.pathname === ADRES_ZYWEGO && request.method === 'GET';
   // Drzwi właściciela same wpuszczają: do nich wolno przyjść bez niczego, bo to one dają tożsamość.
   // Który ich krok wymaga właściciela, rozstrzyga samo Miejsce (drzwi-http.mjs), nie ten front.
   const drzwi = url.pathname.startsWith('/api/drzwi/');
+  // Wejście agentów (agenci.mjs) też samo wpuszcza: rejestracja i token przychodzą od programów bez tożsamości, a który
+  // krok wymaga właściciela, rozstrzyga Miejsce. Nieudana tożsamość nic tu nie zamyka: idzie się dalej bez niej.
+  const agenci = url.pathname.startsWith(ADRES_AGENTOW);
   let kto = '', poswiadczenieSesji = '';
-  if (maTozsamosc(request)) {
-    const k = await ktoTo(request, env);
+  if (tozsamosc && typeof tozsamosc.kto === 'string') kto = tozsamosc.kto;
+  else if (maTozsamosc(request)) {
+    const k = await ktoTo(request, env, opcjeKto(env));
     // Ciastko mogło się przeterminować albo zostać po innym Miejscu: wtedy czytamy dalej jak bez klucza,
     // zamiast odmawiać wszystkiego komuś, kto po prostu ma stare ciastko w przeglądarce.
     // Ciastko z CUDZEGO adresu to nie „stare ciastko w przeglądarce”, a żądanie wysłane przez obcą stronę:
     // takie odmawiamy wprost i mówimy dlaczego, zamiast odbijać je dalej jako „brak klucza”.
-    if (!k.ok && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
+    if (!k.ok && !agenci && (request.headers.has('authorization') || k.status === 403)) return json({ blad: k.blad }, k.status);
     if (k.ok) { kto = k.kto; poswiadczenieSesji = k.poswiadczenie || ''; }
   }
-  if (!kto && !drzwi && request.method !== 'GET') {
+  // Jedyny zapis bez klucza poza drzwiami: pliki odpowiedzi od workflowu prywatnego Commons. Tożsamość niesie token OIDC
+  // GitHuba w ciele, a sprawdza go samo Miejsce (oidc.mjs, rozmowa.mjs); bez ważnego tokenu nie powstaje nic.
+  const zAkcji = request.method === 'POST' && url.pathname === '/api/srodowisko/jaskinia/rozmowa';
+  if (!kto && !drzwi && !agenci && !zAkcji && request.method !== 'GET') {
     return json({ blad: 'do ruchu potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, 401);
-  } else if (!kto && !drzwi && env.PODGLAD !== 'tak' && !url.pathname.startsWith('/gosc/') && !zywe) {
-    return json({ blad: 'to Miejsce nie jest publiczne: do czytania potrzebny jest klucz (nagłówek Authorization: Bearer <klucz>)' }, 401);
   }
   const naglowki = new Headers({ 'x-kto': kto, 'x-origin': url.origin });
   if (poswiadczenieSesji) naglowki.set('x-sesja-pos', String(poswiadczenieSesji).slice(0, 256));
   if (zywe) {
     // Kanał na żywo. Przeglądarka nie umie dołączyć klucza do otwarcia połączenia, więc wolno je otworzyć bez klucza:
-    // takie połączenie poza podglądem niczego nie słyszy, dopóki nie przedstawi się kluczem pierwszą wiadomością.
+    // takie połączenie poza podglądem słyszy tylko dzwonek danych otwartych (odcisk dokumentu Jaskini i chwilę potwierdzenia
+    // z GitHuba, A1 10 XII 2026), a ruchy w domu dopiero wtedy, gdy przedstawi się kluczem pierwszą wiadomością.
     // Obca strona nie otworzy go z przeglądarki uczestnika: przyjmujemy własny adres albo brak adresu (agent bez przeglądarki).
     if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ blad: 'to są drzwi kanału na żywo: potrzebne połączenie WebSocket (nagłówek Upgrade: websocket)' }, 426);
     const skad = request.headers.get('origin');
@@ -106,7 +159,7 @@ async function srodowisko(request, env, url) {
   // Adres pukającego, dla progu prób drzwi (drzwi-http.mjs): ustawia go Cloudflare, a nagłówki do Miejsca budujemy od
   // zera, więc klient nie podrzuci tu cudzego adresu.
   const ip = request.headers.get('cf-connecting-ip');
-  if (ip && drzwi) naglowki.set('x-ip', ip.slice(0, 64));
+  if (ip && (drzwi || agenci)) naglowki.set('x-ip', ip.slice(0, 64));
   // ruch z okna gościa: identyfikator gościa przechodzi dalej tak, jak przyszedł; czy taki gość jest i czy wolno mu
   // pisać, sprawdza Miejsce
   const gosc = request.headers.get('x-gosc');
@@ -125,6 +178,15 @@ async function srodowisko(request, env, url) {
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return zaDuzy(dlugosc);
       cialoZadania = await request.arrayBuffer();
       if (cialoZadania.byteLength > NAJWIEKSZY_PLIK) return zaDuzy(cialoZadania.byteLength);
+    } else if (zAkcji) {
+      // jedyny zapis bez klucza poza drzwiami: ciało z granicą 1 MB, zanim cokolwiek trafi do obiektu Miejsca (atak 9 XII, C3)
+      cialoZadania = await cialoZGranica(request, 1024 * 1024);
+      if (cialoZadania === null) return json({ blad: 'ciało żądania z plikami odpowiedzi może mieć najwyżej 1 MB' }, 413);
+      if (cialoZadania === undefined) return json({ blad: ZLE_KODOWANIE.blad }, 400);
+    } else if (agenci) {
+      cialoZadania = await cialoZGranica(request, CIALO_AGENTOW_NAJWYZEJ);
+      if (cialoZadania === null) return json({ error: 'invalid_request', error_description: `ciało może mieć najwyżej ${CIALO_AGENTOW_NAJWYZEJ} bajtów`, blad: `ciało może mieć najwyżej ${CIALO_AGENTOW_NAJWYZEJ} bajtów` }, 413);
+      if (cialoZadania === undefined) return json({ blad: ZLE_KODOWANIE.blad }, 400);
     } else if (drzwi) {
       cialoZadania = await cialoZGranica(request, CIALO_DRZWI_NAJWYZEJ);
       if (cialoZadania === null) return json({ blad: `ciało żądania do drzwi może mieć najwyżej ${CIALO_DRZWI_NAJWYZEJ} bajtów` }, 413);
@@ -138,9 +200,24 @@ async function srodowisko(request, env, url) {
   return obiektMiejsca(env).fetch(dalej);
 }
 
-export default {
-  async fetch(request, env) {
+// Opis dla programów agentów (9 XII 2026, agenci.mjs): skąd wziąć klucz do /mcp (RFC 9728) i jak przebiega zgoda
+// (RFC 8414). Czyste dane bez Miejsca; czyta je każdy adres, bo program pyta o nie, zanim cokolwiek ma.
+const OPIS_ZASOBU = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource' + ADRES_MCP];
+const OPIS_SERWERA = ['/.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server' + ADRES_MCP];
+const Z_PROGRAMOW = [ADRES_AGENTOW + 'token', ADRES_AGENTOW + 'rejestracja'];
+
+const worker = {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (OPIS_ZASOBU.includes(url.pathname) || OPIS_SERWERA.includes(url.pathname)) {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREFLIGHT });
+      return json(OPIS_ZASOBU.includes(url.pathname) ? metadaneZasobu(url.origin) : metadaneSerwera(url.origin), 200, CORS_MCP);
+    }
+    if (url.pathname === ADRES_MCP) {
+      const wewnetrzny = (r, kto) => { const u = new URL(r.url); return doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
+      return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny });
+    }
+    if (request.method === 'OPTIONS' && Z_PROGRAMOW.includes(url.pathname)) return new Response(null, { status: 204, headers: PREFLIGHT });
     if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
     if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
     if (url.pathname === '/api/zdrowie') {
@@ -151,7 +228,7 @@ export default {
       if (request.method !== 'GET') return json({ blad: 'tylko GET' }, 405);
       return json(await odpowiedz(env));
     }
-    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env);
+    if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env, ctx);
     if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
     if (env && env.ASSETS) return env.ASSETS.fetch(request);
     return new Response('Nie znaleziono', { status: 404 });
@@ -161,3 +238,4 @@ export default {
     ctx.waitUntil(wCronie(env));
   },
 };
+export default worker;

@@ -1,0 +1,269 @@
+// Rozmowa pod uwagą (9 XII 2026): odpowiedź agenta z pliku w Commons wraca pod uwagę Jozza w domu.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Miejsce } from './miejsce-do.mjs';
+import { sqlZNode } from './sql-node.mjs';
+import { OBSERWATOR } from './obserwator.mjs';
+import { czytajPlik, dociagnij, rozmowa, ADRES_ROZMOWY, CO_ILE_MS, KLUCZ_POBRANIA, REPO_ROZMOWY } from './rozmowa.mjs';
+
+const ADRES = 'https://jaskinia.przyklad.test';
+function miejsce(env = {}) {
+  const kv = new Map();
+  const ctx = { storage: { sql: sqlZNode(), put: async (k, v) => kv.set(k, v), get: async (k) => kv.get(k), delete: async (k) => kv.delete(k) } };
+  return new Miejsce(ctx, { WLASCICIEL: 'jozz', SEKRET_SESJI: undefined, ...env });
+}
+const zad = (sciezka, { kto = '', metoda = 'GET', cialo } = {}) => new Request(ADRES + sciezka, { method: metoda, headers: { 'x-kto': kto, 'x-origin': ADRES, 'content-type': 'application/json' }, body: cialo === undefined ? undefined : JSON.stringify(cialo) });
+const oko = { twarz: 'jaskinia', wersja: 'v test', akt: 0, ekran: { szer: 1280, wys: 900, dotyk: false }, stan: { projekt: 'JV Web', uklad: 'Start', okno: 'Puls' } };
+async function przygotuj(env) {
+  const o = miejsce(env);
+  await o.fetch(zad('/api/drzwi/stan'));
+  const repo = await o.srod.ruch('jozz', { op: 'rz-repo-0001', co: 'poloz', rodzaj: 'notatka/1', cechy: { tytul: 'projekt' } });
+  const uwaga = await o.srod.ruch('jozz', { op: 'rz-uwaga-001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'to mnie uwiera: okno się nie przesuwa', dotyczy: [repo.rzecz], oko } });
+  assert.equal(uwaga.ok, true, JSON.stringify(uwaga));
+  return { o, repo: repo.rzecz, uwaga: uwaga.rzecz };
+}
+const plik = (odpowiada_na, od, tresc) => `---\nodpowiada_na: ${odpowiada_na}\nod: ${od}\n---\n${tresc}\n`;
+// atrapa GitHuba: liczy pytania i oddaje katalog z podanymi plikami
+function github(pliki, { repo = true, blad = null } = {}) {
+  const f = async (url, init) => {
+    f.pytan++;
+    assert.equal(url, 'https://api.github.com/graphql');
+    const z = JSON.parse(init.body);
+    assert.deepEqual(z.variables, { owner: REPO_ROZMOWY.owner, nazwa: REPO_ROZMOWY.nazwa, wyrazenie: 'HEAD:' + REPO_ROZMOWY.katalog });
+    if (blad) return new Response('{}', { status: blad });
+    const entries = Object.entries(pliki).map(([name, text]) => ({ name, type: 'blob', object: { text, byteSize: text.length, isTruncated: false } }));
+    return new Response(JSON.stringify({ data: { repository: repo ? { object: { entries } } : null } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  f.pytan = 0;
+  return f;
+}
+
+test('RZ1. plik odpowiedzi: nagłówek z odpowiada_na i od, potem treść; CRLF i BOM przechodzą, reszta mówi, co nie tak', () => {
+  const id = 'a'.repeat(26);
+  assert.deepEqual(czytajPlik(plik(id, 'Fable', 'Zrobione: okno przesuwa się całe.')), { odpowiada_na: id, od: 'Fable', tresc: 'Zrobione: okno przesuwa się całe.' });
+  assert.deepEqual(czytajPlik('﻿' + plik(id, 'Opus Code', 'linia 1\nlinia 2').replace(/\n/g, '\r\n')).tresc, 'linia 1\nlinia 2');
+  assert.equal(czytajPlik(plik(id, 'Fa<b>ble</b>', 'x')).od, 'Fabbleb', 'od bez znaków spoza liter, cyfr, spacji, kropki, podkreślnika i myślnika');
+  for (const [zly, powod] of [['bez nagłówka', /nagłówka/], [plik('krotkie', 'Fable', 'x'), /odpowiada_na/], [plik(id, '', 'x'), /od:/], [plik(id, 'Fable', '   '), /pusta/], [plik(id, 'Fable', 'x'.repeat(4001)), /4000/], [null, /tekstem/]]) {
+    assert.match(czytajPlik(zly).blad, powod);
+  }
+});
+
+test('RZ2. odpowiedź z Commons wraca pod uwagę: slowo/1 z odpowiada_na, od i zrodlo, ręką obserwatora w obszarze Nowe; drugie dociągnięcie nie dokłada nic', async () => {
+  const { o, uwaga, repo } = await przygotuj();
+  const gh = github({ '2026-12-09-0010-fable-uwaga.md': plik(uwaga, 'Fable', 'Zrobione: okno przesuwa się całe.'), 'README.md': '# opis' });
+  let w = await dociagnij(o, { fetchFn: gh, token: 't', teraz: Date.now() });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(w.nowych, 1);
+  assert.equal(w.plikow, 1, 'README się nie liczy');
+  const odp = o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((s) => s.cechy.odpowiada_na === uwaga);
+  assert.equal(odp.length, 1);
+  assert.equal(odp[0].utworzyl, OBSERWATOR);
+  assert.equal(odp[0].obszar, o.rdzen.meta('obszar_nowe'));
+  assert.equal(odp[0].cechy.od, 'Fable');
+  assert.equal(odp[0].cechy.zrodlo, 'jaskinia/slowa/2026-12-09-0010-fable-uwaga.md');
+  assert.deepEqual(odp[0].cechy.dotyczy, [repo], 'przy tej samej rzeczy co uwaga');
+  // w ciągu 2 minut nie pyta GitHuba wcale
+  w = await dociagnij(o, { fetchFn: gh, token: 't', teraz: Date.now() + 1000 });
+  assert.equal(gh.pytan, 1);
+  // po 2 minutach pyta, ale ten sam plik nie daje drugiej odpowiedzi
+  w = await dociagnij(o, { fetchFn: gh, token: 't', teraz: Date.now() + CO_ILE_MS + 1000 });
+  assert.equal(gh.pytan, 2);
+  assert.equal(w.nowych, 0);
+  assert.equal(o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((s) => s.cechy.odpowiada_na === uwaga).length, 1);
+});
+
+test('RZ3. pliki, które nie wskazują jego uwagi, nic nie kładą i stoją w odrzuconych z powodem', async () => {
+  const { o, uwaga, repo } = await przygotuj();
+  const agenta = await o.srod.ruch(OBSERWATOR, { op: 'rz-slowo-obs1', co: 'poloz', rodzaj: 'slowo/1', obszar: o.rdzen.meta('obszar_nowe'), cechy: { tresc: 'słowo automatu', dotyczy: [repo] } });
+  assert.equal(agenta.ok, true, JSON.stringify(agenta));
+  const gh = github({
+    '1-nieznana.md': plik('z'.repeat(26), 'Fable', 'x'),
+    '2-do-slowa-automatu.md': plik(agenta.rzecz, 'Fable', 'x'),
+    '3-zly.md': 'bez nagłówka',
+    '4-dobra.md': plik(uwaga, 'Opus Code', 'ok'),
+  });
+  const w = await dociagnij(o, { fetchFn: gh, token: 't' });
+  assert.equal(w.nowych, 1);
+  assert.deepEqual(w.odrzucone.map((x) => x.plik), ['1-nieznana.md', '2-do-slowa-automatu.md', '3-zly.md']);
+  assert.equal(o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((s) => s.cechy.odpowiada_na).length, 1);
+});
+
+test('RZ4. bez klucza, bez wstępu do repozytorium, przy błędzie GitHuba i ponad limitem doby trasa mówi wprost, czemu nic nie przyszło', async () => {
+  const { o } = await przygotuj();
+  let w = await dociagnij(o, { token: null });
+  assert.equal(w.ok, false);
+  assert.match(w.blad, /nie ma klucza/);
+  o.rdzen.ustawMeta(KLUCZ_POBRANIA, '');
+  w = await dociagnij(o, { fetchFn: github({}, { repo: false }), token: 't' });
+  assert.match(w.blad, /nie widzi repozytorium/);
+  o.rdzen.ustawMeta(KLUCZ_POBRANIA, '');
+  w = await dociagnij(o, { fetchFn: github({}, { blad: 401 }), token: 't' });
+  assert.match(w.blad, /401/);
+  o.rdzen.ustawMeta(KLUCZ_POBRANIA, '');
+  o.budzet.przekroczony = () => true;
+  const gh = github({});
+  w = await dociagnij(o, { fetchFn: gh, token: 't' });
+  assert.match(w.blad, /limit/);
+  assert.equal(gh.pytan, 0, 'ponad limitem nie pyta GitHuba');
+});
+
+test('RZ5. trasa domu: gość i właściciel dostają jego uwagi z odpowiedziami (najnowsza uwaga pierwsza, odpowiedzi od najstarszej) i to, kiedy ostatnio dociągnięto', async () => {
+  const { o, uwaga, repo } = await przygotuj({ GITHUB_DANE_TOKEN: 'token-proba' });
+  const druga = await o.srod.ruch('jozz', { op: 'rz-uwaga-002', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'druga uwaga', dotyczy: [repo] } });
+  const gh = github({ 'a.md': plik(uwaga, 'Fable', 'pierwsza odpowiedź'), 'b.md': plik(uwaga, 'Opus Code', 'druga odpowiedź') });
+  const stary = globalThis.fetch;
+  globalThis.fetch = gh;
+  try {
+    for (const kto of ['', 'jozz']) {
+      const d = await (await o.fetch(zad(ADRES_ROZMOWY, { kto }))).json();
+      assert.equal(d.ok, true, JSON.stringify(d));
+      assert.deepEqual(d.uwagi.map((u) => u.id), [druga.rzecz, uwaga], `kto="${kto}": najnowsza pierwsza`);
+      const u = d.uwagi[1];
+      assert.equal(u.projekt, 'JV Web');
+      assert.equal(u.okno, 'Puls');
+      assert.deepEqual(u.odpowiedzi.map((x) => [x.od, x.tresc]), [['Fable', 'pierwsza odpowiedź'], ['Opus Code', 'druga odpowiedź']]);
+      assert.equal(d.pobrano.ok, true);
+    }
+    assert.equal(gh.pytan, 1, 'dwa otwarcia w ciągu 2 minut: jedno pytanie do GitHuba');
+  } finally { globalThis.fetch = stary; }
+});
+
+// --- droga z akcji: workflow prywatnego Commons wysyła pliki z tokenem OIDC GitHuba (oidc.mjs) ----------------------------
+import { przyjmijZAkcji } from './rozmowa.mjs';
+import { WYSTAWCA, REPOZYTORIUM, WORKFLOW, ADRES_KLUCZY, NAJSTARSZY_S, ID_REPOZYTORIUM, ID_WLASCICIELA } from './oidc.mjs';
+import worker from './index.mjs';
+
+const b64u = (u8) => Buffer.from(u8).toString('base64url');
+async function wystawca(kid = 'k1') {
+  const para = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', para.publicKey)), kid };
+  const podpisz = async (roszczenia, { naglowek = { alg: 'RS256', kid, typ: 'JWT' }, klucz = para.privateKey } = {}) => {
+    const h = b64u(Buffer.from(JSON.stringify(naglowek))), p = b64u(Buffer.from(JSON.stringify(roszczenia)));
+    const s = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', klucz, new TextEncoder().encode(h + '.' + p)));
+    return h + '.' + p + '.' + b64u(s);
+  };
+  return { jwk, podpisz, prywatny: para.privateKey };
+}
+const dobre = (teraz = Date.now(), inne = {}) => ({ iss: WYSTAWCA, aud: ADRES, repository: REPOZYTORIUM, repository_owner: 'Jozzpoly', repository_id: ID_REPOZYTORIUM, repository_owner_id: ID_WLASCICIELA, event_name: 'push', ref: 'refs/heads/main', job_workflow_ref: WORKFLOW,
+  iat: Math.floor(teraz / 1000) - 5, nbf: Math.floor(teraz / 1000) - 5, exp: Math.floor(teraz / 1000) + 300, jti: crypto.randomUUID(), run_id: '4242', ...inne });
+function jwks(klucze) {
+  const f = async (url) => { f.pytan++; assert.equal(url, ADRES_KLUCZY); return new Response(JSON.stringify({ keys: klucze }), { status: 200 }); };
+  f.pytan = 0;
+  return f;
+}
+
+test('RZ6. workflow Commons z ważnym tokenem kładzie odpowiedź; ten sam token drugi raz to 409, nowy token z tym samym plikiem nie dokłada nic', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca();
+  const f = jwks([gh.jwk]);
+  const pliki = [{ sciezka: 'jaskinia/slowa/2026-12-09-001000-fable-x.md', tekst: plik(uwaga, 'Fable', 'Zrobione z akcji.') }];
+  const token = await gh.podpisz(dobre());
+  let w = await przyjmijZAkcji(o, { oidc: token, pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 200, JSON.stringify(w));
+  assert.equal(w.nowych, 1);
+  const odp = o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((s) => s.cechy.odpowiada_na === uwaga);
+  assert.deepEqual(odp.map((s) => [s.cechy.od, s.cechy.tresc, s.utworzyl]), [['Fable', 'Zrobione z akcji.', OBSERWATOR]]);
+  w = await przyjmijZAkcji(o, { oidc: token, pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 409, 'jti drugi raz');
+  w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.status, 200);
+  assert.equal(w.nowych, 0, 'ten sam plik: bez drugiej odpowiedzi');
+  assert.equal(f.pytan, 1, 'klucze GitHuba pamiętane');
+  const r = rozmowa(o, 'jozz');
+  assert.equal(r.z_akcji.ok, true);
+  assert.equal(r.z_akcji.przebieg, '4242', 'właściciel widzi przebieg');
+  assert.deepEqual(Object.keys(rozmowa(o).z_akcji).sort(), ['kiedy', 'ok'], 'gość widzi tylko, czy i kiedy (atak D4)');
+});
+
+test('RZ7. token, który nie jest z tego workflowu na main prywatnego Commons, nie kładzie nic (każde roszczenie osobno, podpis, alg, kid)', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca(), obcy = await wystawca('k1');
+  const f = jwks([gh.jwk]);
+  const pliki = [{ sciezka: 'jaskinia/slowa/a.md', tekst: plik(uwaga, 'Fable', 'x') }];
+  const teraz = Date.now(), s = Math.floor(teraz / 1000);
+  const zle = [
+    ['inny wystawca', dobre(teraz, { iss: 'https://evil.example' }), /wystawca/],
+    ['inny odbiorca', dobre(teraz, { aud: 'sts.amazonaws.com' }), /aud/],
+    ['wspólna nazwa zamiast adresu domu', dobre(teraz, { aud: 'jaskinia-rozmowa' }), /aud/],
+    ['inny dom (podgląd)', dobre(teraz, { aud: 'https://abc-jaskinia.jozzpoly.workers.dev' }), /aud/],
+    ['inny identyfikator repozytorium', dobre(teraz, { repository_id: '1' }), /identyfikator/],
+    ['inny identyfikator właściciela', dobre(teraz, { repository_owner_id: '2' }), /identyfikator/],
+    ['inne zdarzenie', dobre(teraz, { event_name: 'pull_request_target' }), /zdarzenia/],
+    ['inne repozytorium', dobre(teraz, { repository: 'Jozzpoly/Jaskinia' }), /repozytorium/],
+    ['inny właściciel', dobre(teraz, { repository_owner: 'evil' }), /repozytorium/],
+    ['inna gałąź', dobre(teraz, { ref: 'refs/heads/zly' }), /main/],
+    ['inny workflow', dobre(teraz, { job_workflow_ref: 'Jozzpoly/Jozz-Commons/.github/workflows/inny.yml@refs/heads/main' }), /workflowu/],
+    ['workflow z innej gałęzi', dobre(teraz, { job_workflow_ref: WORKFLOW.replace('refs/heads/main', 'refs/heads/zly') }), /workflowu/],
+    ['przeterminowany', dobre(teraz, { exp: s - 1 }), /przeterminowany/],
+    ['za stary', dobre(teraz, { iat: s - NAJSTARSZY_S - 5 }), /za stary/],
+    ['z przyszłości', dobre(teraz, { iat: s + 600 }), /za stary albo z przyszłości/],
+    ['bez jti', dobre(teraz, { jti: undefined }), /jti/],
+  ];
+  for (const [co, roszczenia, powod] of zle) {
+    const w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(roszczenia), pliki }, { fetchFn: f, teraz, odbiorca: ADRES });
+    assert.equal(w.status, 401, co);
+    assert.match(w.blad, powod, co);
+  }
+  // podpis innym kluczem z tym samym kid, alg none, HS256, podmieniona treść, nieznany kid
+  assert.match((await przyjmijZAkcji(o, { oidc: await obcy.podpisz(dobre(teraz)), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /podpis/);
+  const [h, p] = (await gh.podpisz(dobre(teraz))).split('.');
+  const bezPodpisu = b64u(Buffer.from(JSON.stringify({ alg: 'none', kid: 'k1' }))) + '.' + p + '.';
+  assert.match((await przyjmijZAkcji(o, { oidc: bezPodpisu, pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /RS256/);
+  assert.match((await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre(teraz), { naglowek: { alg: 'HS256', kid: 'k1' } }), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /RS256/);
+  const podmieniona = (await gh.podpisz(dobre(teraz))).split('.');
+  podmieniona[1] = b64u(Buffer.from(JSON.stringify(dobre(teraz, { repository: 'Jozzpoly/Jozz-Commons', ref: 'refs/heads/main', run_id: 'inny' }))));
+  assert.match((await przyjmijZAkcji(o, { oidc: podmieniona.join('.'), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /podpis/);
+  assert.match((await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre(teraz), { naglowek: { alg: 'RS256', kid: 'nieznany' } }), pliki }, { fetchFn: f, teraz, odbiorca: ADRES })).blad, /nieznany klucz/);
+  assert.equal(o.srod.spis({ rodzaj: 'slowo/1', limit: 50 }).filter((x) => x.cechy.odpowiada_na).length, 0, 'nic nie powstało');
+  assert.ok(f.pytan <= 2, 'nieznany kid odświeża klucze najwyżej raz na minutę: ' + f.pytan);
+  void h;
+});
+
+test('RZ8. ścieżki spoza jaskinia/slowa/, README, za dużo plików i za długi tekst odbijają się, zanim dom zapyta GitHuba o klucze', async () => {
+  const { o, uwaga } = await przygotuj();
+  const f = jwks([]);
+  const tekst = plik(uwaga, 'Fable', 'x');
+  for (const [pliki, status] of [
+    [[{ sciezka: 'jaskinia/slowa/../sekret.md', tekst }], 400],
+    [[{ sciezka: 'glos-jozza/x.md', tekst }], 400],
+    [[{ sciezka: 'jaskinia/slowa/README.md', tekst }], 400],
+    [[{ sciezka: 'jaskinia/slowa/a.txt', tekst }], 400],
+    [Array.from({ length: 301 }, (_, i) => ({ sciezka: `jaskinia/slowa/${i}.md`, tekst })), 413],
+    [[{ sciezka: 'jaskinia/slowa/a.md', tekst: 'x'.repeat(8001) }], 413],
+  ]) {
+    const w = await przyjmijZAkcji(o, { oidc: 'a.b.c', pliki }, { fetchFn: f, odbiorca: ADRES });
+    assert.equal(w.status, status, JSON.stringify(w));
+  }
+  assert.equal(f.pytan, 0);
+});
+
+test('RZ9. front domu przepuszcza bez klucza tylko POST na trasę rozmowy (dalej sprawdza token Miejsce); każdy inny zapis bez klucza dalej jest odmową frontu', async () => {
+  const o = miejsce();
+  const env = { WLASCICIEL: 'jozz', KLUCZE: JSON.stringify({}), MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => o.fetch(z) }) }, ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
+  const post = (sciezka, cialo) => worker.fetch(new Request(ADRES + sciezka, { method: 'POST', headers: { 'content-type': 'application/json', origin: ADRES }, body: JSON.stringify(cialo) }), env);
+  const w = await post(ADRES_ROZMOWY, { oidc: 'zly', pliki: [] });
+  assert.equal(w.status, 401);
+  assert.match((await w.json()).blad, /token/, 'odmowa z Miejsca (token), nie z frontu (klucz)');
+  const inny = await post('/api/srodowisko/ruch', { op: 'rz9-proba-01', co: 'poloz', rodzaj: 'notatka/1', cechy: { tytul: 'x' } });
+  assert.equal(inny.status, 401);
+  assert.match((await inny.json()).blad, /potrzebny jest klucz/);
+});
+
+test('RZ10. odpowiedzi nie czekają, gdy obserwator zużył swój udział w dobie (8 XII wieczorem: pierwsze liczenie commitów), ale stają przed 80% dobowego limitu: ostatnia piąta zostaje jego ręce', async () => {
+  const { o, uwaga } = await przygotuj();
+  const gh = await wystawca();
+  const f = jwks([gh.jwk]);
+  // baza w Node nie liczy zapisanych wierszy, więc stan doby podstawiamy wprost: udział automatu (60%) zużyty, dom przy 70%
+  let zapisane = 700;
+  o.budzet.limit = 1000;
+  o.budzet.dzis = () => ({ dzien: 'proba', czytane: 0, zapisane });
+  assert.equal(o.budzet.automatMaDosc(), true, 'kontrola: automat ma dość');
+  let w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki: [{ sciezka: 'jaskinia/slowa/rz10-a.md', tekst: plik(uwaga, 'Fable', 'mimo faktów') }] }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.nowych, 1, JSON.stringify(w));
+  // dom przy 80% dobowego limitu: odpowiedzi czekają, a ręka właściciela pisze dalej
+  zapisane = 800;
+  w = await przyjmijZAkcji(o, { oidc: await gh.podpisz(dobre()), pliki: [{ sciezka: 'jaskinia/slowa/rz10-b.md', tekst: plik(uwaga, 'Fable', 'za dużo') }] }, { fetchFn: f, odbiorca: ADRES });
+  assert.equal(w.nowych, 0);
+  assert.match(w.odrzucone[0].blad, /80% dobowego limitu/);
+  assert.equal(o.budzet.przekroczony(), false, 'właściciel ma jeszcze swoją piątą');
+});

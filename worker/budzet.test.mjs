@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { liczacySql, Budzet, naglowekKosztu, LIMIT_KONTA } from './budzet.mjs';
+import { liczacySql, Budzet, naglowekKosztu, LIMIT_KONTA, UDZIAL_AUTOMATU } from './budzet.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 
 // Baza, która podaje liczby wierszy tak jak baza Durable Object: na kursorze. Uproszczenie sprawdzianu: zapytanie
@@ -158,4 +158,64 @@ test('B5. Miejsce, które zjadło znaczną część puli CAŁEGO konta, mówi to
   assert.equal(Math.round(udzialKonta({ czytane: 1250000, limit_konta }) * 100), 25);
   assert.equal(udzialKonta(null), 0);
   assert.equal(ostrzezenieBudzetu(null), '');
+});
+
+test('B6. obserwator ma w dobowym limicie swój udział: po nim nie zaczyna koła, a ręka właściciela pisze dalej', async () => {
+  const baza = sqlZLiczbami();
+  const st = { alarm: null };
+  const ctx = () => ({ storage: { sql: baza, getAlarm: async () => st.alarm, setAlarm: async (t) => { st.alarm = t; } } });
+  const naglowki = { 'x-kto': 'jozz', 'x-origin': 'https://przyklad.test', 'content-type': 'application/json' };
+  const zad = (obiekt, sciezka, opcje = {}) => obiekt.fetch(new Request('https://przyklad.test' + sciezka, { ...opcje, headers: naglowki }));
+  const ruch = (obiekt, i) => zad(obiekt, '/api/srodowisko/ruch', { method: 'POST', body: JSON.stringify({ op: 'udzial-ruch-' + i, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'slowo ' + i, dotyczy: [] } }) });
+  const budzet = async (obiekt) => (await (await zad(obiekt, '/api/srodowisko/opis')).json()).budzet;
+
+  // zasiew przy pierwszym wejściu sam kosztuje, więc najpierw mierzymy go w Miejscu bez limitu
+  const bezLimitu = new Miejsce(ctx(), { WLASCICIEL: 'jozz', PODGLAD: 'tak' });
+  const poZasiewie = (await budzet(bezLimitu)).zapisane;
+  assert.equal((await budzet(bezLimitu)).limit_automatu, null, 'bez limitu Miejsca automat nie ma progu');
+  assert.equal((await budzet(bezLimitu)).automat_czeka, false);
+
+  // limit dobrany tak, żeby udział automatu leżał kilkadziesiąt wierszy nad zasiewem
+  const limit = Math.ceil((poZasiewie + 60) / UDZIAL_AUTOMATU);
+  const m = new Miejsce(ctx(), { WLASCICIEL: 'jozz', PODGLAD: 'tak', OBSERWATOR: 'tak', BUDZET_ZAPISOW_NA_DOBE: String(limit) });
+  let kol = 0;
+  m._obejdz = async () => { kol++; return { zrodlo: 'api' }; };
+  const b0 = await budzet(m);
+  assert.equal(b0.limit_automatu, Math.floor(limit * UDZIAL_AUTOMATU));
+  assert.equal(b0.automat_czeka, false);
+  await m.alarm();
+  assert.equal(kol, 1, 'pod progiem obserwator zaczyna koło');
+
+  // ktoś pisze, aż Miejsce przejdzie udział automatu (do limitu Miejsca jeszcze daleko)
+  let i = 0;
+  for (; i < 200 && !(await budzet(m)).automat_czeka; i++) assert.equal((await ruch(m, i)).status, 200);
+  const b1 = await budzet(m);
+  assert.equal(b1.automat_czeka, true, 'udział automatu wyczerpany');
+  assert.equal(b1.przekroczony, false, 'limit Miejsca nie jest wyczerpany');
+  await m.alarm();
+  assert.equal(kol, 1, 'po swoim udziale obserwator nie zaczyna koła');
+  assert.ok(st.alarm > 0, 'ale budzik zostaje ustawiony: jutro obserwator wraca sam');
+
+  // ręka właściciela pisze dalej, a /co-tu-jest mówi, kto czeka
+  assert.equal((await ruch(m, 'po-progu-automatu')).status, 200, 'ręka nie dostaje odmowy przez automat');
+  const tekst = await (await zad(m, '/co-tu-jest')).text();
+  assert.match(tekst, /Obserwator faktów czeka do północy UTC/);
+  assert.doesNotMatch(tekst, /LIMIT TEGO MIEJSCA JEST WYCZERPANY/);
+});
+
+test('B7. opis budżetu niesie rozmiar bazy i sufity planu; zdanie mówi, ile z sufitu zajęte; bez rozmiaru zdania nie ma', async () => {
+  const { rozmiarBazy, SUFIT_BAZY } = await import('./budzet.mjs');
+  const { zdanieRozmiaru } = await import('./opis.mjs');
+  const sql = sqlZNode();
+  const zRozmiarem = { exec: (q, ...p) => sql.exec(q, ...p), get databaseSize() { return 123456789; } };
+  const r = new Rdzen(zRozmiarem, { wlasciciel: 'jozz' });
+  const b = new Budzet(r, { czytane: 0, zapisane: 0 });
+  assert.equal(rozmiarBazy(r), 123456789);
+  assert.deepEqual([b.opis().rozmiar_bazy, b.opis().sufit_bazy], [123456789, SUFIT_BAZY]);
+  assert.match(zdanieRozmiaru(b.opis()), /zajmuje 123,5 MB z 1000,0 MB.*\(12,3%\).*5000,0 MB/);
+  // baza w Node rozmiaru nie podaje: null i brak zdania, nic się nie wywraca
+  const r2 = new Rdzen(sqlZNode(), { wlasciciel: 'jozz' });
+  const b2 = new Budzet(r2, { czytane: 0, zapisane: 0 });
+  assert.equal(b2.opis().rozmiar_bazy, null);
+  assert.equal(zdanieRozmiaru(b2.opis()), '');
 });

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pl" data-motyw="fundament">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaskinia — Warsztat</title>
+  <link rel="stylesheet" href="/kroje/archivo.css">
+  <link rel="stylesheet" href="../okna-swobodne.css">
+  <link rel="stylesheet" href="./warsztat.css">
+</head>
+<body>
+  <header class="belka" id="belka">
+    <div class="belka-lewa">
+      <div class="przelacznik-domu">
+        <button type="button" class="dom-guzik" id="dom-guzik" data-wyjasnij="Przełącznik przestrzeni głównej (Jaskinia ↔ Studio) oraz motywów świata (Fundament, Żar, Kataster).">
+          <span class="dom-ikona">◈</span>
+          <span id="dom-nazwa">Jaskinia</span>
+          <span class="dom-strzalka">▾</span>
+        </button>
+        <div class="dom-menu" id="dom-menu" hidden>
+          <div class="menu-sekcja">Rodzina przestrzeni</div>
+          <button type="button" data-dom="jaskinia" class="aktywny">
+            <strong>◈ Jaskinia</strong>
+            <span>Światy, przegląd ze ścianą, wersje, statystyki, prawda o gałęziach i Pola</span>
+          </button>
+          <button type="button" data-dom="studio">
+            <strong>⚒ Studio</strong>
+            <span>Narzędzia, edytory materii, woksele, rigi i stanowiska twórcze</span>
+          </button>
+          <hr>
+          <div class="menu-sekcja">Motyw świata (dane pokręteł)</div>
+          <div class="motywy-rzad">
+            <button type="button" data-motyw-wybor="fundament" class="aktywny">Fundament</button>
+            <button type="button" data-motyw-wybor="zar">Żar</button>
+            <button type="button" data-motyw-wybor="kataster">Kataster</button>
+          </div>
+          <hr>
+          <button type="button" id="otworz-palete-menu"><strong>⌘K Paleta poleceń</strong><span>Skocz do świata, gałęzi, motywu albo ruchu</span></button>
+          <a href="/co-tu-jest" target="_blank" rel="noopener">↗ Surowy opis Miejsca dla ludzi i agentów (/co-tu-jest)</a>
+        </div>
+      </div>
+
+      <nav class="zakladki" id="zakladki" aria-label="Cztery podstawy Jaskini">
+        <button type="button" data-tryb="archipelag" class="aktywna" data-wyjasnij="Podstawa 1 (15 XI): Połączenie Przeglądu ze Ścianą w jednej przestrzeni. Płynny suwak stały ↔ ciekły i ręka z fizyką styku.">Przegląd + Ściana</button>
+        <button type="button" data-tryb="granie" data-wyjasnij="Podstawa 2 (15 XI): Miejsce na gry, wersje milowe, gałęzie i porównanie dwóch światów A/B obok siebie ze strojeniem suwaków.">Granie i Wersje <span class="licznik-tab" id="ile-grywalnych">12</span></button>
+        <button type="button" data-tryb="statystyki" data-wyjasnij="Podstawa 3 (15 XI): Statystyki i rytm całego dorobku — aktywność rodzin, rozkład życia, historia commitów i kondycja gałęzi.">Statystyki</button>
+        <button type="button" data-tryb="prawda" data-wyjasnij="Rentgen 578 żywych gałęzi z Miejsca: wyprzedzenie względem main, ustalenia i kontrakty konsumpcji.">Prawda i Gałęzie <span class="licznik-tab ostrz" id="ile-klamstw">…</span></button>
+        <button type="button" data-tryb="pola" data-wyjasnij="Podstawa 4 (15 XI): Współpraca z agentami i Pola autonomii (obszar/1 ile_wolno w Miejscu) + słowa przy rzeczach.">Współpraca i Pola</button>
+      </nav>
+    </div>
+
+    <div class="belka-srodek" id="kontrolki-mapy">
+      <label class="szukaj-pole" data-wyjasnij="Szukaj po nazwie świata, gałęzi lub ustaleniu (/ albo Ctrl+K dla palety poleceń).">
+        <span class="szukaj-znak">⌕</span>
+        <input id="szukaj" type="search" placeholder="Szukaj lub Ctrl+K…" autocomplete="off">
+      </label>
+
+      <div class="morfer" data-wyjasnij="Przełącznik i płynne przejście stały ↔ ciekły (16–17 XI). Ciekły wypełnia okno według wagi bez kolizji; stały wraca co do piksela do Twojego układu z ręki (środkowy przesuwa, lewy zaznacza/ramka, 8 uchwytów rozmiaru, G chwyt).">
+        <button type="button" class="morf-skok" id="skok-staly">po mojemu</button>
+        <input id="suwak-morf" type="range" min="0" max="100" value="100" aria-label="Przejście po mojemu – mozaika">
+        <button type="button" class="morf-skok aktywny" id="skok-ciekly">mozaika</button>
+      </div>
+
+      <div class="morfer" data-wyjasnij="Ciągła drabina szczegółu (LoD bez progowych skoków, 16 XI): płynnie zagęszcza lub rozluźnia informację na działkach.">
+        <span class="morf-etykieta">szczegół</span>
+        <input id="suwak-lod" type="range" min="0" max="100" value="62" aria-label="Płynny poziom szczegółu">
+      </div>
+
+      <div class="pasek-reki" id="pasek-reki" hidden data-wyjasnij="Narzędzia ręki w układzie stałym (silnik reka-silnik.mjs): grupowanie z gniazdem powrotu i zmianą rozmiaru całej grupy, zapisane układy chwila/1 w Miejscu, cofanie gestu i dopasowanie kamery.">
+        <button type="button" id="reka-grupuj" title="Zgrupuj zaznaczone rzeczy (Ctrl+G)">Grupuj</button>
+        <button type="button" id="reka-rozgrupuj" title="Rozgrupuj (Ctrl+Shift+G)">Rozgrupuj</button>
+        <button type="button" id="reka-cofnij" title="Cofnij ruch ręki (Ctrl+Z)" disabled>↶</button>
+        <button type="button" id="reka-ponow" title="Ponów ruch ręki (Ctrl+Y)" disabled>↷</button>
+        <button type="button" id="reka-calosc" title="Pokaż wszystkie rzeczy w oknie">Całość</button>
+        <button type="button" id="reka-zapisz-uklad" title="Zapisz obecny układ widoku jako chwila/1 w Miejscu">Zapisz układ</button>
+        <select id="reka-uklady" class="scena-select" hidden title="Przywróć zapisany układ widoku (chwila/1)"></select>
+      </div>
+    </div>
+
+    <div class="belka-prawa">
+      <button type="button" class="paragon-czip" id="guzik-wroc-swiat" hidden title="Przywróć schowane okno żywego świata (bez przeładowania gry)"></button>
+      <button type="button" class="paragon-czip" id="paragon-czip" hidden data-wyjasnij="Zmiany policzone z żywego dziennika aktów Miejsca od Twojej ostatniej wizyty (zamiast statycznego zrzutu)."></button>
+      <span id="metryka-stanu" data-wyjasnij="Żywy stan z /api/srodowisko/opis i kanału WebSocket /api/srodowisko/zywe. Obserwator z tokenem GitHuba odświeża repozytoria i gałęzie na serwerze.">Ładowanie Miejsca…</span>
+      <button type="button" class="guzik-panelu aktywny" id="przelacz-puls" title="Pokaż / zwiń dolny wykres Pulsu">Puls</button>
+      <button type="button" class="guzik-panelu aktywny" id="przelacz-inspektor" title="Pokaż / zwiń prawy Inspektor (klawisz N)">Inspektor</button>
+      <button type="button" class="guzik-panelu" id="pelny-ekran" title="Cała Jaskinia na pełny ekran; drugie naciśnięcie albo Esc wraca">⛶</button>
+      <button type="button" class="guzik-panelu" id="przelacz-wyjasnij" title="Samowytłumaczalność (?): najedź na dowolny element, aby zobaczyć czym jest, skąd bierze dane i jakie gesty na nim działają">?</button>
+      <button type="button" class="wejdz-glebiej" id="guzik-wejdz" data-wyjasnij="Drzwi w głąb dla właściciela (klucz lub passkey) — daje zapis układu ręki, Pól i słów w Miejscu między urządzeniami. Goście czytają i grają bez żadnych haseł.">Wejdź głębiej</button>
+    </div>
+  </header>
+
+  <div class="pasek-wyjasnien" id="pasek-wyjasnien" hidden>
+    <strong>? Samowytłumaczalność:</strong>
+    <span id="tekst-wyjasnienia">Najedź kursorem na dowolny element warsztatu. Gesty na płótnie ("po mojemu"): Środkowy/Spacja = przesuń widok · Kółko = przybliż · Lewy = zaznacz / ramka po pustym · 8 uchwytów = rozmiar · G = chwyć (X/Y/liczba, Esc cofa) · 2×klik = otwórz na 90% okna.</span>
+  </div>
+
+  <main class="stol" id="stol">
+    <!-- WIDOK 1: ARCHIPELAG (PRZEGLĄD + ŚCIANA) + DOKOWANA SCENA ŚWIATA + INSPEKTOR -->
+    <section class="widok-glowny" id="widok-archipelag">
+      <div class="lewa-kolumna" id="lewa-kolumna">
+        <div class="obszar-roboczy" id="obszar-roboczy">
+          <div class="mapa-kontener" id="mapa-kontener" tabindex="0">
+            <div class="mapa-scena" id="mapa-scena" aria-label="Mapa i Ściana projektów"></div>
+            <div class="warstwa-reki" id="warstwa-reki" aria-hidden="true"></div>
+          </div>
+
+          <div class="szczelina pionowa" id="szczelina-scena" hidden title="Przeciągnij szczelinę między Mapą a żywym oknem świata"></div>
+
+          <section class="scena-swiata okno" id="scena-swiata" data-klucz="swiat" hidden aria-label="Żywe okno świata">
+            <header class="scena-pasek pasek" data-wyjasnij="Okno świata jest wolne: chwyć pasek i przesuń; przy górnej krawędzi rośnie na cały ekran, przy bocznej na połowę; dwuklik na pasku, ⛶ albo Esc daje cały ekran i powrót; rozmiar z każdej krawędzi i rogu. „Przypnij” wraca na miejsce obok mapy.">
+              <span class="scena-kropka" id="scena-kropka"></span>
+              <strong class="scena-tytul" id="scena-tytul">Świat</strong>
+              <span class="scena-mowa" id="scena-mowa"></span>
+              <select id="scena-wersja" class="scena-select" title="Wybierz wersję / gałąź świata"></select>
+              <button type="button" id="scena-ab" title="Porównaj dwa światy lub dwie wersje A/B obok siebie">⇄ A/B</button>
+              <button type="button" id="scena-suwaki-guzik" hidden title="Pokrętła żywego świata (umowa okna)">⚙ Suwaki</button>
+              <button type="button" id="scena-schowaj" title="Schowaj okno świata pod płótno (gra żyje dalej w tle)">Płótno</button>
+              <button type="button" id="scena-przypnij" hidden title="Wróć na miejsce obok mapy (mapa ustąpi oknu miejsca)">Przypnij</button>
+              <button type="button" id="scena-maks" aria-pressed="false" title="Na cały ekran pod paskiem Jaskini (też dwuklik na pasku); drugi raz albo Esc wraca">⛶</button>
+              <a id="scena-nowa-karta" href="#" target="_blank" rel="noopener" class="scena-link" title="Otwórz w osobnej karcie">↗</a>
+              <button type="button" id="scena-zamknij" title="Zamknij okno świata">×</button>
+            </header>
+            <div class="scena-cialo" id="scena-cialo">
+              <div class="ramka-slot" id="slot-a">
+                <iframe id="ramka-a" title="Świat A" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+              </div>
+              <div class="ramka-slot" id="slot-b" hidden>
+                <div class="slot-b-pasek">
+                  <span>Porównanie B:</span>
+                  <select id="wybor-swiata-b" class="scena-select"></select>
+                  <button type="button" id="zamknij-b">×</button>
+                </div>
+                <iframe id="ramka-b" title="Świat B" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+              </div>
+              <aside class="scena-suwaki" id="scena-suwaki" hidden></aside>
+            </div>
+            <footer class="scena-telemetria" id="scena-telemetria" hidden></footer>
+          </section>
+        </div>
+
+        <footer class="puls-pasek" id="puls-pasek" aria-label="Puls commitów całego archipelagu">
+          <div class="puls-naglowek">
+            <span class="puls-tytul">PULS ARCHIPELAGU</span>
+            <span class="puls-opis" id="puls-opis">Ładowanie rytmu…</span>
+            <span class="puls-zrodlo" id="puls-zrodlo"></span>
+            <span class="puls-legenda">
+              <span><i class="k-dzis"></i>dziś / tydzień</span>
+              <span><i class="k-swieze"></i>miesiąc</span>
+              <span><i class="k-cieple"></i>kwartał</span>
+              <span><i class="k-dawne"></i>pół roku+</span>
+              <span><i class="k-ostrz"></i>gałąź poza main</span>
+            </span>
+          </div>
+          <div class="puls-wykres" id="puls-wykres"></div>
+        </footer>
+      </div>
+
+      <div class="szczelina pionowa" id="szczelina-inspektor" title="Przeciągnij szczelinę (albo klawisz N)"></div>
+
+      <aside class="inspektor" id="inspektor" aria-label="Inspektor Prawdy i Kataster">
+        <div class="inspektor-taby">
+          <button type="button" data-itab="karta" class="aktywna">Karta Prawdy</button>
+          <button type="button" data-itab="kataster">Kataster <span id="ile-kataster">29</span></button>
+          <button type="button" data-itab="galezie">Gałęzie <span id="ile-galezi-proj">0</span></button>
+        </div>
+        <div class="inspektor-tresc" id="inspektor-tresc"></div>
+      </aside>
+    </section>
+
+    <!-- WIDOK 2: GRANIE I WERSJE -->
+    <section class="widok-pelny" id="widok-granie" hidden></section>
+
+    <!-- WIDOK 3: STATYSTYKI -->
+    <section class="widok-pelny" id="widok-statystyki" hidden></section>
+
+    <!-- WIDOK 4: PRAWDA I GAŁĘZIE (578 ŻYWYCH GAŁĘZI Z MIEJSCA) -->
+    <section class="widok-pelny" id="widok-prawda" hidden></section>
+
+    <!-- WIDOK 5: WSPÓŁPRACA I POLA AUTONOMII -->
+    <section class="widok-pelny" id="widok-pola" hidden></section>
+  </main>
+
+  <!-- KOMORA PROJEKTU NA 90% OKNA (2×KLIK NA DZIAŁCE, ESC WRACA DOKŁADNIE TAM SKĄD WSZEDŁ) -->
+  <div class="modal-tlo" id="komora-tlo" hidden>
+    <section class="komora-90" id="komora-90" role="dialog" aria-label="Wnętrze projektu (90% okna)">
+      <header class="komora-pasek">
+        <strong id="komora-tytul">Projekt</strong>
+        <span class="ciche" id="komora-podtytul"></span>
+        <div class="rozporka"></div>
+        <button type="button" class="btn-akcja" id="komora-surowe">Odwróć — surowe dane JSON</button>
+        <button type="button" class="btn-akcja" id="komora-zamknij">Zamknij (Esc)</button>
+      </header>
+      <div class="komora-cialo" id="komora-cialo"></div>
+    </section>
+  </div>
+
+  <!-- PALETA POLECEŃ (CTRL+K) -->
+  <div class="modal-tlo" id="paleta-tlo" hidden>
+    <div class="paleta-okno" role="dialog" aria-label="Paleta poleceń">
+      <input id="paleta-wejscie" type="search" placeholder="Wpisz świat, gałąź, motyw albo polecenie…" autocomplete="off">
+      <div class="paleta-lista" id="paleta-lista"></div>
+    </div>
+  </div>
+
+  <!-- DRZWI W GŁĄB (INLINE BEZ PRZEŁADOWANIA I BEZ ŚCIANY NA WEJŚCIU) -->
+  <div class="modal-tlo" id="drzwi-tlo" hidden>
+    <div class="paleta-okno" role="dialog" aria-label="Wejdź głębiej (pełna władza właściciela)">
+      <div style="padding:12px 14px;">
+        <h3 style="margin:0 0 6px;">Drzwi w głąb (zarządzanie i zapis w Miejscu)</h3>
+        <p style="margin:0 0 10px;color:var(--opis);font-size:12px;">Przeglądanie i granie jest zawsze otwarte dla gości. Podaj klucz uczestnika/właściciela (lub otwórz <a href="/pierwsze-wejscie/" style="color:var(--akcent);">wejście dotknięciem passkey</a>), aby zapisywać układ ręki (<code>miejsce/1</code>), Pola (<code>obszar/1</code>) i słowa bezpośrednio na serwerze.</p>
+        <div style="display:flex;gap:6px;">
+          <input id="drzwi-klucz-input" type="password" placeholder="Klucz uczestnika / właściciela…" style="flex:1;padding:6px 8px;background:#080b12;border:1px solid var(--linia);border-radius:5px;">
+          <button type="button" class="btn-akcja glowny" id="drzwi-zapisz">Połącz z Miejscem</button>
+          <button type="button" class="btn-akcja" id="drzwi-zamknij">Anuluj</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="./warsztat.mjs"></script>
+</body>
+</html>

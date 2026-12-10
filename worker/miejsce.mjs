@@ -88,7 +88,7 @@ const INDEKSY = [
 const blad = (status, tekst, extra = {}) => ({ ok: false, status, blad: tekst, ...extra });
 
 export class Rdzen {
-  constructor(sql, { teraz = () => Date.now(), wlasciciel = WLASCICIEL } = {}) {
+  constructor(sql, { teraz = () => Date.now(), wlasciciel = WLASCICIEL, transakcja = null } = {}) {
     // Numer ostatniego aktu jest pamiętany (ostatniNr), bo pyta o niego prawie każde czytanie, a bez pamięci każde
     // pytanie to wiersz bazy (zmierzone 17 XI: spis 636 rzeczy pytał o niego 636 razy). Każde zapytanie, które zmienia
     // tabelę aktów, kasuje tę pamięć, więc jest zawsze prawdziwa. Założenie: jedno jądro na jedną bazę (tak jest
@@ -98,6 +98,12 @@ export class Rdzen {
       exec: (zapytanie, ...p) => { if (ZMIENIA_AKTY.test(zapytanie)) this._nr = null; return sql.exec(zapytanie, ...p); },
       get databaseSize() { return sql.databaseSize; },
     };
+    // Wszystko albo nic (21 XI 2026). Durable Object łączy zapisy bez `await` w jeden atomowy zapis na dysk, więc awaria
+    // maszyny nie zostawia połowy czynności. Wyjątek w połowie (błąd magazynu, przekroczony limit, błąd w kodzie spisu)
+    // zostawia jednak zapisy sprzed niego; cofa je dopiero ctx.storage.transactionSync, a w Node punkt zapisu
+    // (sql-node.mjs). Bez żadnej z nich czynność idzie jak dotąd, bez tej gwarancji.
+    this._transakcja = typeof transakcja === 'function' ? transakcja : typeof sql.transakcja === 'function' ? (fn) => sql.transakcja(fn) : null;
+    this._glebokosc = 0;
     this.teraz = teraz;
     // Kto jest właścicielem, przychodzi z ustawienia Workera, a nie z kodu; `jozz` jest tylko wartością domyślną.
     this.wlasciciel = poprawneImie(wlasciciel) ? wlasciciel : WLASCICIEL;
@@ -187,6 +193,16 @@ export class Rdzen {
     return { ok: true, powtorzone: false, glowa, zapis: na, wersja: akt.nr, akt: this.opisAktu(akt) };
   }
 
+  // Czynność w transakcji; zagnieżdżona idzie w zewnętrznej. Po wycofaniu kasujemy pamięć numeru aktu, bo mogła
+  // zapamiętać akt, którego już nie ma.
+  wTransakcji(fn) {
+    if (!this._transakcja || this._glebokosc > 0) return fn();
+    this._glebokosc++;
+    try { return this._transakcja(fn); }
+    catch (e) { this._nr = null; throw e; }
+    finally { this._glebokosc--; }
+  }
+
   ostatniAkt() { return this.q(`SELECT * FROM akty ORDER BY nr DESC LIMIT 1`)[0]; }
   ostatniNr() {
     if (this._nr === null) this._nr = this.q(`SELECT COALESCE(MAX(nr), 0) AS nr FROM akty`)[0].nr;
@@ -208,7 +224,9 @@ export class Rdzen {
     return { ok: true, op, rodzaj, tresc, rozmiar: z.rozmiar, id: z.id, glowa, wersja, odciskZ, odciskP };
   }
 
-  zatwierdzPolozenia(kto, lista, { slad = null } = {}) {
+  zatwierdzPolozenia(kto, lista, opcje = {}) { return this.wTransakcji(() => this._zatwierdzPolozenia(kto, lista, opcje)); }
+
+  _zatwierdzPolozenia(kto, lista, { slad = null } = {}) {
     if (!poprawneImie(kto)) return blad(401, 'nieznany wykonawca');
     const cialo = typeof slad === 'string' && CIALO.test(slad) ? slad : null;
     // 1. powtórzenie tej samej czynności: wszystkie akty już są, z tym samym odciskiem
@@ -338,6 +356,12 @@ export class Rdzen {
     this._meta ??= new Map();
     this._meta.set(klucz, String(wartosc));
   }
+  // Wydalenie wpisu meta (punkty maszyny czasu starsze niż 30 dni); pamięć instancji poprawiana od razu, jak przy zapisie.
+  usunMeta(klucz) {
+    this.sql.exec(`DELETE FROM meta WHERE klucz = ?`, klucz);
+    this._meta ??= new Map();
+    this._meta.set(klucz, null);
+  }
 
   // Most (worker/most.mjs): wiadomości jeszcze niewysłane do repozytorium agentów, bez tych, które przyszły mostem.
   doWyslania(limit = 50) {
@@ -371,6 +395,7 @@ export class Rdzen {
     'tytul rzeczy: rzeczy rodzaju ksztalt/1 maja ceche dla (opisywany rodzaj) i tytul (nazwa cechy, ktora jest nazwa rzeczy tego rodzaju).',
     'zastapienie to przesuniecie glowy na nowy zapis, a stary zostaje w magazynie. Odlozenie rzeczy to tez nowa wersja, nie usuniecie. Wyjatek (od formatu miejsce-4): wlasciciel moze ustawic w obszarze, ile wersji rzeczy trzymac (cecha historia obszaru); wtedy najstarsze wersje ponad to traca tresc. Ich akty zostaja w dzienniku z polem wydalone (chwila wydalenia w ms) i wydalone_przez (obszar, ktorego ustawienie zdecydowalo), a zapis, ktorego nie wskazuje juz zaden niewydalony akt, znika z listy zapisy. Wersja wydalona to wiec numer, autor i chwila bez tresci.',
     'meta: klucze "ziarno:<nazwa>" wskazuja rzeczy, ktore srodowisko zasialo samo; "obszar_glowny" i "obszar_nowe" wskazuja dwa obszary, ktorych potrzebuje do liczenia praw. Wwoz odtwarza mete razem z reszta.',
+    'meta z przedrostkiem "pochodne:" nie wychodzi w wywozie: to rzeczy odtwarzalne (lustro pliku faktow starej Jaskini i stan liczenia commitow), ktore obserwator przynosi od nowa w pierwszym obejsciu po wwozie.',
   ];
 
   eksport() {
@@ -378,7 +403,9 @@ export class Rdzen {
       jak_odbudowac: Rdzen.JAK_ODBUDOWAC,
       zapisy: this.q(`SELECT * FROM zapisy ORDER BY id`), akty: this.q(`SELECT * FROM akty ORDER BY nr`),
       glowy: this.q(`SELECT * FROM glowy ORDER BY nazwa`), odczyty: this.q(`SELECT * FROM odczyty ORDER BY kto`),
-      meta: this.q(`SELECT * FROM meta WHERE klucz != 'schemat' ORDER BY klucz`) };
+      // meta pochodna (przedrostek „pochodne:”: lustro pliku starej, stan liczenia commitów) nie idzie do wywozu: da się ją
+      // odtworzyć, a jej wpisy są większe, niż przyjmuje wwóz (atak 8 XII, W1)
+      meta: this.q(`SELECT * FROM meta WHERE klucz != 'schemat' AND klucz NOT LIKE 'pochodne:%' ORDER BY klucz`) };
   }
 
   // Import całości z eksportu: przeprowadzka na inny adres, odtworzenie z kopii na dysku, praca bez nas.
@@ -410,7 +437,13 @@ export class Rdzen {
     for (const g of e.glowy) if (!GLOWA.test(g.nazwa) || !ids.has(g.zapis) || !nry.has(g.akt)) return blad(422, `głowa ${g.nazwa} wskazuje coś, czego nie ma`);
     const meta = Array.isArray(e.meta) ? e.meta : [];
     for (const m of meta) if (!m || typeof m.klucz !== 'string' || typeof m.wartosc !== 'string' || m.klucz.length > 200 || m.wartosc.length > 4000) return blad(422, 'meta: każdy wpis ma mieć napisy klucz i wartosc');
-    // od tej linii nic nie może się nie udać z powodu danych: wszystko sprawdzone
+    // Od tej linii nic nie może się nie udać z powodu danych: wszystko sprawdzone. Z innego powodu może (magazyn, limit),
+    // a połowa wwozu zostawiłaby Miejsce niepuste, więc drugiego wwozu już by nie przyjęło (21 XI 2026): stąd transakcja.
+    this.wTransakcji(() => this._wwiez(e, meta));
+    return { ok: true, zapisy: e.zapisy.length, akty: e.akty.length, glowy: e.glowy.length, meta: meta.length };
+  }
+
+  _wwiez(e, meta) {
     for (const z of e.zapisy) this.sql.exec(`INSERT INTO zapisy (id, rodzaj, tresc, rozmiar) VALUES (?, ?, ?, ?)`, z.id, z.rodzaj, z.tresc, enc.encode(z.tresc).length);
     for (const a of e.akty) this.sql.exec(`INSERT INTO akty (nr, op, odcisk, kto, kiedy, co, zapis, glowa, z_zapisu, nowy, prywatne, cialo, wydalone, wydalone_przez) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       a.nr, a.op, String(a.odcisk || ''), a.kto, Number(a.kiedy), a.co, a.zapis, a.glowa ?? null, a.z_zapisu ?? null, a.nowy ?? null, a.prywatne ? 1 : 0, typeof a.cialo === 'string' && CIALO.test(a.cialo) ? a.cialo : null,
@@ -418,7 +451,6 @@ export class Rdzen {
     for (const g of e.glowy) this.sql.exec(`INSERT INTO glowy (nazwa, zapis, akt) VALUES (?, ?, ?)`, g.nazwa, g.zapis, g.akt);
     for (const o of e.odczyty) if (poprawneImie(o.kto) && Number.isInteger(o.nr)) this.sql.exec(`INSERT INTO odczyty (kto, nr, kiedy) VALUES (?, ?, ?)`, o.kto, o.nr, Number(o.kiedy) || this.teraz());
     for (const m of meta) if (m.klucz !== 'schemat') this.ustawMeta(m.klucz, m.wartosc);
-    return { ok: true, zapisy: e.zapisy.length, akty: e.akty.length, glowy: e.glowy.length, meta: meta.length };
   }
 }
 

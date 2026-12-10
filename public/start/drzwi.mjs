@@ -3,17 +3,25 @@
 // że coś się zmieniło, dowiaduje się z połączenia na żywo (gdy nie stoi, pyta o puls). Dwie kopie tej logiki to dług
 // zapisany w TYMCZASOWE.md: docelowo jeden moduł dla obu stron.
 const KLUCZ = 'jaskinia:srodowisko:klucz';
+// Klucz idzie w nagłówku Authorization, a przeglądarka nie wyśle nagłówka ze znakiem spoza ISO-8859-1: fetch rzuca TypeError
+// przed wysłaniem, bez 401, więc taki klucz zostawał w pamięci i Start kręcił się w ponowieniach (druga linia Neona na
+// #120, L5b: polska litera albo cudzysłów typograficzny wklejony z hasłem). Hasło z /pierwsze-wejscie/ to base64url.
+export const kluczPoprawny = (k) => typeof k === 'string' && /^[\x21-\x7e]{1,256}$/.test(k);
 const CICHO = 'jaskinia:srodowisko:cicho';
 
 // Rodzaje rzeczy, którymi Start rysuje i z których liczy pasek: projekty i ich rodziny, gałęzie, położenia, widoki,
-// zapisane układy, słowa, to, co czeka na rękę, i ustawienia. Nowy rodzaj, którego Start ma używać, trzeba dopisać tutaj.
-export const WYCINEK = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw'].join(',');
+// zapisane układy, słowa, to, co czeka na rękę, ustawienia, goście (świat pod stroną projektu, który mówi z Jaskinią:
+// swiat.mjs, swiatPodAdresem) i relacje (świat z kodem projektu, swiat.mjs, swiatyKodu). Nowy rodzaj, którego Start ma
+// używać, trzeba dopisać tutaj.
+export const WYCINEK = ['repo', 'projekt', 'rodzina', 'galaz', 'miejsce', 'widok', 'chwila', 'slowo', 'propozycja', 'prosba', 'pokretlo', 'wartosc', 'zestaw', 'gosc', 'relacja'].join(',');
 
 export class Drzwi {
   constructor({ naZmiane = () => {}, naStan = () => {} } = {}) {
     this.naZmiane = naZmiane;   // rzeczy albo opis się zmieniły
     this.naStan = naStan;       // zmienił się stan połączenia, obecni albo to, kim jestem
-    this.klucz = localStorage.getItem(KLUCZ) || '';
+    const zapisany = localStorage.getItem(KLUCZ) || '';
+    this.klucz = kluczPoprawny(zapisany) ? zapisany : '';
+    if (zapisany && !this.klucz) localStorage.removeItem(KLUCZ);
     this.cicho = localStorage.getItem(CICHO) === 'tak';
     this.opis = null;
     this.rzeczy = new Map();
@@ -25,7 +33,9 @@ export class Drzwi {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       this._czeka = 5000;
-      if (!this._g) { this._proba = 0; this.polacz(); }
+      // kanał tylko po udanym starcie: przy Miejscu zamkniętym dla zwiedzającego (pod jego adresem bez hasła) nie ma po co
+      // otwierać gniazda anonimowo, zanim ktoś wejdzie (atak na #120, uwaga 4)
+      if (!this._g && this._ruszylo) { this._proba = 0; this.polacz(); }
       if (this._zalegle) { this._zalegle = false; this.zaplanujDogonienie(0); }
     });
   }
@@ -41,9 +51,15 @@ export class Drzwi {
   }
 
   async czytaj(sciezka) {
+    const zKluczem = this.klucz;
     let o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' });
-    // Klucz, którego Miejsce już nie zna, nie może zamknąć strony: zapominamy go i czytamy jak zwiedzający.
-    if (o.status === 401 && this.klucz) { this.klucz = ''; localStorage.removeItem(KLUCZ); o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' }); }
+    // Klucz, którego Miejsce już nie zna, nie może zamknąć strony: zapominamy go i czytamy jak zwiedzający. Liczy się klucz,
+    // z którym poszło TO pytanie: opis i spis idą równolegle, więc drugie 401 przychodzi, gdy pierwsze już klucz zapomniało,
+    // i bez tego kończyło się „nieznany klucz” zamiast pytania jako zwiedzający (atak na #120, uwaga 3).
+    if (o.status === 401 && zKluczem) {
+      if (this.klucz === zKluczem) { this.klucz = ''; localStorage.removeItem(KLUCZ); }
+      o = await fetch(sciezka, { headers: this.naglowki(), cache: 'no-store' });
+    }
     const d = await o.json().catch(() => null);
     if (!o.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || 'odpowiedź ' + o.status);
     return d;
@@ -105,7 +121,10 @@ export class Drzwi {
   }
 
   async wejdz(klucz) {
-    this.klucz = String(klucz || '').trim();
+    const nowy = String(klucz || '').trim();
+    // znak, którego nagłówek nie uniesie: odmowa przed zapisem, słowami jak przy złym haśle
+    if (nowy && !kluczPoprawny(nowy)) throw new Error('nieznany klucz');
+    this.klucz = nowy;
     if (this.klucz) localStorage.setItem(KLUCZ, this.klucz); else localStorage.removeItem(KLUCZ);
     this._zlyKlucz = null;
     this._przedstawSie();
@@ -198,7 +217,16 @@ export class Drzwi {
   }
   async start() {
     await this.wszystko();
+    this._ruszylo = true;
     this.polacz();
+    setTimeout(() => this._puls(), this._czeka);
+  }
+  // Gdy start() nie przeszedł, bo Miejsce nic nie mówi zwiedzającemu (pod jego adresem bez hasła), kanał na żywo i puls
+  // ruszają dopiero po wejściu hasłem. Raz: drugi puls dublowałby pytania.
+  polaczJesliTrzeba() {
+    if (this._ruszylo) return;
+    this._ruszylo = true;
+    if (!this._g) { this._proba = 0; this.polacz(); }
     setTimeout(() => this._puls(), this._czeka);
   }
 }

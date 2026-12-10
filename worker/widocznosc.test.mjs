@@ -277,7 +277,7 @@ test('W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, 
   assert.throws(() => w.q('SELECT 1'), /nie podaje surowego SQL/);
   assert.equal(s.q('SELECT 1 AS x')[0].x, 1, 'na samym środowisku surowe zapytanie dalej działa');
 
-  const owiniete = new Set(['spis', 'wszystkie', 'ile', 'rzecz', 'rzeczyWiele', 'wersja', 'wskazujaNa', 'pamietaj', 'czeka', 'liczby', 'przekroj', 'q', 'ksztalty', 'ustawienie', 'widokNa', 'pochodzenieDla']);
+  const owiniete = new Set(['spis', 'wszystkie', 'ile', 'rzecz', 'rzeczyWiele', 'wersja', 'wskazujaNa', 'pamietaj', 'czeka', 'liczby', 'przekroj', 'q', 'ksztalty', 'ustawienie', 'widokNa', 'pochodzenieDla', 'skrzynka']);
   const swiadomie = {
     historia: 'same numery aktow i autorzy, bez tresci; tresc podaje wersja(), a ta jest owinieta',
     aktyRzeczy: 'wiersze dziennika; kazdy i tak sprawdzany oczami czytelnika w opis.mjs (zmiany)',
@@ -298,6 +298,7 @@ test('W16. widok czytelnika nie przepuszcza niczego po cichu: surowy SQL rzuca, 
     zasiej: 'ruch srodowiska (zasiew), nie czytanie dla kogos',
     gestDla: 'wlasne akty pytajacego (kto = on): identyfikatory rzeczy, ktore sam ruszyl, i numery aktow; bez tresci',
     gestyDla: 'j.w.: wlasne gesty pytajacego, tylko znak, liczba rzeczy i czas',
+    przeczytaj: 'zapis znacznikow przeczytania o samym czytajacym, tylko przy wiadomosciach do niego, ktore widzi; oddaje tylko liczbe',
   };
   // Pierwsza wersja tego straznika pytala tylko o SUROWY SQL w ciele metody - i dlatego przepuscila dwie metody,
   // ktore czytaja baze PRZEZ inna metode: `ksztalty` (lista rodzajow: ksztalt z zamknietego obszaru wychodzil
@@ -345,10 +346,9 @@ test('W17. rodzaj jest rzeczą: kształt z zamkniętego obszaru nie wychodzi w l
   assert.ok(!rodzaje(null).includes('tajnyrodzaj/1'), 'zwiedzający NIE widzi tego rodzaju');
   // Druga strona: uczestnik dalej widzi cały rdzeń rodzajów, więc to nie jest zgaszenie listy.
   for (const r of ['projekt/1', 'obszar/1', 'ksztalt/1', 'uczestnik/1']) assert.ok(rodzaje('agent-probny').includes(r), r);
-  // Kształty rdzenia leżą w obszarze głównym, a ten domyślnie mówi `widzi: uczestnicy` - więc zwiedzający bez
-  // klucza nie widzi ŻADNEGO rodzaju. To jest zgodne z resztą: nie widzi też żadnej rzeczy z tego obszaru.
-  // Nazwa rzeczy z obszaru `wszyscy` i tak działa, bo `tytul` i `ksztaltDla` są wiązane z celem, nie z widokiem.
-  assert.deepEqual(rodzaje(null), []);
+  // Kształty rdzenia leżą w obszarze głównym, a ten od 6 XII 2026 domyślnie mówi `widzi: wszyscy` (dom jest dla
+  // gości), więc zwiedzający bez klucza widzi rodzaje rdzenia, ale dalej nie ten z obszaru tylko dla właściciela.
+  for (const r of ['projekt/1', 'obszar/1', 'ksztalt/1']) assert.ok(rodzaje(null).includes(r), 'zwiedzający: ' + r);
   assert.equal(s.dla(null).tytul(s.dla(null).rzecz(jawny.rzecz)), 'Projekt Jawny');
 });
 

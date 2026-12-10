@@ -10,6 +10,23 @@
 // Ten plik nie zna Cloudflare: dostaje obiekt sql z metodą exec, jak jądro.
 
 export const LIMIT_KONTA = { zapisane: 100000, czytane: 5000000 };
+// Udział automatu (obserwatora faktów) w dobowym limicie zapisów Miejsca. Limit jest jeden dla wszystkich piszących,
+// więc sama fala faktów mogła do niego dojść (7 XII 2026: po zmianie tego, co obserwator przynosi, 16 582 z 25 000
+// wierszy jednej doby), a wtedy Miejsce odmawiało zapisu także właścicielowi, do północy UTC. Automat przestaje więc
+// zaczynać koła, gdy Miejsce zapisało tę część limitu; reszta zostaje dla ręki i dla uczestników. Jedno koło to dziś
+// najwyżej kilka tysięcy wierszy (pięć repozytoriów naraz; zmierzone koło: 3 217), więc koło zaczęte tuż pod progiem
+// też zostawia zapas.
+export const UDZIAL_AUTOMATU = 0.6;
+// Sufity darmowego planu, których dobowy licznik wierszy nie widzi (dokumentacja Cloudflare, Durable Objects, Limits i FAQ,
+// stan z 13 XI 2026): baza jednego Miejsca (SQLite Durable Object) ma 1 GB, a wszystkie Miejsca konta razem, także
+// podglądy, 5 GB. Po dojściu do sufitu każdy zapis pada błędem SQLITE_FULL, a czytanie i kasowanie działają dalej.
+// Liczby są danymi: inny plan zmienia tylko je. GB liczymy jako 10^9 bajtów, bo dokumentacja nie mówi, czy to 10^9, czy 2^30,
+// a mniejsza liczba daje wcześniejsze ostrzeżenie (10 XII 2026, rejestr 195: sufity konta w jednym miejscu).
+export const SUFIT_BAZY = Object.freeze({ miejsce: 1e9, konto: 5e9 });
+// Rozmiar bazy podaje sama baza (ctx.storage.sql.databaseSize); odczyt nie kosztuje wierszy. W Node go nie ma: wtedy null.
+export function rozmiarBazy(rdzen) {
+  try { const n = Number(rdzen && rdzen.sql && rdzen.sql.databaseSize); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; }
+}
 const PRZEDROSTEK = 'budzet:';
 const dzienZ = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -21,6 +38,8 @@ export function liczacySql(sql) {
   return {
     licznik,
     get databaseSize() { return sql.databaseSize; },
+    // transakcja bazy przechodzi bez zmian (w sprawdzianach daje ją sql-node.mjs; w obiekcie daje ją ctx.storage)
+    ...(typeof sql.transakcja === 'function' ? { transakcja: (fn) => sql.transakcja(fn) } : {}),
     exec(zapytanie, ...p) {
       const k = sql.exec(zapytanie, ...p);
       let cz = 0, zap = 0;
@@ -75,6 +94,10 @@ export class Budzet {
 
   przekroczony() { return this.limit !== null && this.dzis().zapisane >= this.limit; }
 
+  // Ile wierszy doby wolno zapisać, zanim automat przestanie zaczynać koła (null: Miejsce bez limitu).
+  limitAutomatu() { return this.limit === null ? null : Math.floor(this.limit * UDZIAL_AUTOMATU); }
+  automatMaDosc() { return this.limit !== null && this.dzis().zapisane >= this.limitAutomatu(); }
+
   // Początek żądania: znacznik, od którego liczymy jego koszt.
   otworz() { this._dzis(); return { czytane: this.licznik.czytane, zapisane: this.licznik.zapisane }; }
 
@@ -93,10 +116,25 @@ export class Budzet {
     try { this.r.ustawMeta(PRZEDROSTEK + d.dzien, JSON.stringify({ czytane: d.czytane, zapisane: d.zapisane })); } catch { /* suma to miara, jej brak nie może zatrzymać ruchu */ }
   }
 
+  // Po odtworzeniu domu (maszyna czasu, czas.mjs) suma doby wraca z bazą do stanu z tamtej chwili, a bezpiecznik ma liczyć
+  // to, co naprawdę zapisano dziś: suma sprzed odtworzenia podnosi ją z powrotem, nigdy nie obniża (druga linia, 7 XII 2026:
+  // bez tego każde odtworzenie dawało zapętlonemu pisarzowi drugą pulę tego samego dnia). Zwraca, czy coś podniosła.
+  podnies(o) {
+    const s = this._dzis();
+    if (!o || o.dzien !== s.dzien) return false;
+    const cz = Number(o.czytane) || 0, za = Number(o.zapisane) || 0;
+    if (cz <= s.czytane && za <= s.zapisane) return false;
+    s.czytane = Math.max(s.czytane, cz);
+    s.zapisane = Math.max(s.zapisane, za);
+    this.utrwal();
+    return true;
+  }
+
   // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie.
   opis() {
     const d = this.dzis();
-    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony() };
+    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc(),
+      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY };
   }
 
   odmowa() {

@@ -2,34 +2,25 @@
  "wersja": 1,
  "opis": "Rzeczy, które czekają na ruch właściciela. Powstało 15 XI 2026, bo powiedział, że prośby agentów przepadają mu w natłoku rozmów, a nie ma tradycji przewijania ścian tekstu. Wpis schodzi stąd tylko wtedy, gdy on odpowie albo gdy agent go wycofa z powodem. Pole sprawdzone mówi, kiedy agent ostatni raz potwierdził, że wpis jest jeszcze aktualny - nie kiedy powstał.",
  "zebrane_z": "prywatna pamięć wspólna i repozytoria, nie z historii rozmów - wszystko, o co proszono wyłącznie w czacie przed 15 XI, może tu nie być",
+ "sprawdzone": "2026-12-08",
  "czeka": [
   {
-   "nr": 3,
-   "co": "Runda z Fable o fundament — odpalasz sam, kiedy zechcesz (jego okno do 16 XI)",
-   "dlaczego_ty": "Sam powiedziałeś, że paczkę odpalisz osobiście. Jako podagenta do planowania i podważania używamy go już my.",
-   "jesli_nic": "Nic się nie psuje — Twoimi słowami: „Przepadnie fable nic się nie dzieje”. Projekt pierwszej cegły fundamentu robi już Fable jako nasz podagent.",
-   "od": "2026-11-14",
-   "kto": "Opus Code i Opus czatu",
-   "adres": "/zlecenia/2026-11-15-fable-fundament",
-   "waga": "opcjonalne",
-   "sprawdzone": "2026-11-15"
-  },
-  {
-   "nr": 4,
-   "co": "Cztery stare szkice w nowej Jaskini: #1, #5, #6, #9 - czekają na Twoje tak albo na rundę z Fable",
-   "dlaczego_ty": "Twoja własna zasada z 14 XI: PR, który mówi, że sam jest dowodem albo decyzją o fundamencie, scalamy tylko po Twoim słowie. PR #1 mówi o sobie dokładnie to.",
-   "jesli_nic": "Zostają otwarte i nic się nie psuje. Wnoszą razem jedenaście testów oznaczonych jako wiadomo, że jeszcze nie działa - po scaleniu stałyby na głównej gałęzi jako zielone, choć opisują rzeczy niedziałające.",
-   "od": "2026-11-04",
-   "kto": "Opus Code i Opus czatu",
-   "adres": "https://github.com/Jozzpoly/Jaskinia/pull/1",
-   "waga": "kiedys",
-   "sprawdzone": "2026-11-15",
-   "dowod": "Próbne scalenie każdego z dzisiejszą główną gałęzią: 102/0, 104/0, 105/0, 105/0, bez konfliktów."
+   "nr": 8,
+   "co": "Twarz starej Jaskini w nowej (fundament nowej na razie tylko częściowo): to, czego używałeś od października, z poprawkami z Twoich słów",
+   "dlaczego_ty": "Tylko Twoja ręka powie, czy umie tyle co stara i czy poprawki są takie, jak chciałeś. I tylko Ty decydujesz, czy adres Jaskini (/) ma kiedyś prowadzić tutaj.",
+   "jesli_nic": "Nic się nie psuje: / dalej otwiera Warsztat, ta Jaskinia czeka pod własnym adresem, a stara pod swoim działa jak dotąd.",
+   "jak": "Otwórz adres i rób to, co zwykle w starej: Przegląd, Ściana, Granie, Statystyki, własne zakładki. Inaczej niż w starej: na Ścianie lewy przycisk na pustym miejscu zaznacza ramką, a widok przesuwa środkowy (Twoje 16 XI); nie ma pasków przewijania, a treść okna przesuwa środkowy przycisk, gry, świat 3D i pola tekstowe działają po swojemu (moje odczytanie Twojego „kradnie przestrzeń” z 05:14; jeśli chodziło o co innego, paski wrócą); wyjęte okno jedzie całe za krawędź (Twoje 05:14), a wraca, gdy wybierzesz ten rodzaj okna jeszcze raz albo cofniesz (Ctrl+Z); zamknięte okno zostawia mały guzik przy krawędzi, który przywraca je takim, jakie było (Twoje 15 XI), i to samo robi ponowne otwarcie tego rodzaju okna; dwuklik na karcie na Ścianie otwiera jej Kartę na 90% ekranu (jedna z Twoich propozycji z 16 XI; Esc wraca); w pustym oknie i na końcu menu każdego okna są narzędzia od agentów z Miejsca (dziś dwa przykładowe). Coś uwiera: Ctrl+., jak w starej; uwaga zostaje w tej przeglądarce, a do agentów idzie przez Ustawienia → Uwagi i paczka.",
+   "uwaga": "Zaczyna czysto i nie namawiam do przenoszenia: w październiku pisałeś, że nic ze starej (testowe notatki, nieaktualne uwagi, assety wrzucone bez namysłu) nie ma dla Ciebie wartości. Format zapisu jest ten sam, więc gdybyś chciał któryś układ, przeniesie go eksport i import (bez modeli). Modele w Materiałach trzeba wrzucić od nowa. Gra w oknie ma te same zapisy co otwarta w osobnej karcie tylko wtedy, gdy stoi pod tą samą witryną co Jaskinia: w Chrome gry z github.io mają w nowej zapisy osobno, a gry z workers.dev wspólne. Przykładowe narzędzie „Słowa” nie zapisze słowa, bo ta Jaskinia nie ma klucza do Miejsca. Fundament nowej ma na razie tylko częściowo: dane dalej liczy automat starego repo (z tego samego pliku korzysta też Miejsce), a układy, notatki i „To mnie uwiera” zostają w przeglądarce, dopóki nie podłączę ich do Miejsca przez drzwi właściciela.",
+   "od": "2026-12-08",
+   "kto": "Opus czatu",
+   "adres": "/jaskinia/",
+   "waga": "teraz",
+   "sprawdzone": "2026-12-08"
   }
  ],
  "odlozone_przez_ciebie": [
   {
-   "co": "Dług z pieniędzmi i dostępem: otwarte Workers AI w trzech starych workerach i stare klucze dostawcy w jednym z labów",
+   "co": "Dług infrastrukturalny dotyczący dawnych usług i konfiguracji (szczegóły wyłącznie w prywatnej dokumentacji agentów)",
    "twoja_decyzja": "Sam odłożyłeś to na później, dla tańszego modelu - to jest zapisane i nie jest przypomnieniem.",
    "od": "2026-11-13",
    "sprawdzone": "2026-11-15"

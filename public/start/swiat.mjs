@@ -29,13 +29,63 @@ export function jakoProjekt(r) {
     rodzina: typeof c.rodzina === 'string' ? c.rodzina : null,
     commity: Number.isFinite(c.commity) ? c.commity : 0,
     ileGalezi: Number.isFinite(c.galezie) ? c.galezie : null,
-    utworzyl: r.utworzyl, zmienil: r.zmienil, wersja: r.wersja,
+    utworzyl: r.utworzyl, zmienil: r.zmienil, wersja: r.wersja, obszar: r.obszar ?? null,
   };
 }
 
+// Świat z kodem projektu (kod/1, 6 XII 2026): gość z kodem (gosc/1, cecha kod), któremu relacja relacja/1
+// { skad: gość, dokad: projekt, jaka: 'swiat-projektu' } przypisuje projekt (propozycja Opusa czatu pod #123 z 5 XII;
+// zdanie rodziny Gemini tego samego wieczoru: tak, z trzema bezpiecznikami). Bezpiecznik 1: liczy się tylko relacja,
+// której nikt nie mógł położyć przy cudzym projekcie bez właściciela, czyli leżąca w tym samym obszarze co projekt
+// (tam rządzi prawo obszaru: w głównym agent tylko proponuje) albo położona i ostatnio zmieniona przez właściciela.
+// Relacja z obszaru „Nowe” przy projekcie właściciela nie podmieni mu „Zagraj”. Kilka ważnych: ostatnio zmieniona.
+// Bezpiecznik 2 (pierwszeństwo przed adresem „zagraj”, który zostaje pod „strona”) i 3 (piaskownica „kod”) są
+// w zbudujSwiat i w otworzGre (start.mjs).
+export const JAKA_SWIAT_PROJEKTU = 'swiat-projektu';
+export const KOD_GOSCIA = /^[0-9a-f]{64}$/;
+export function swiatyKodu(projekty, relacje, goscie, wlasciciel = null) {
+  const poId = new Map((projekty || []).map((p) => [p.id, p]));
+  const wynik = new Map(); // id projektu -> { gosc, adres, relacja }
+  for (const r of relacje || []) {
+    const c = (r && r.cechy) || {};
+    if (!r || r.odlozone || c.jaka !== JAKA_SWIAT_PROJEKTU) continue;
+    const p = poId.get(c.dokad), g = goscie && goscie.get(c.skad);
+    if (!p || !g || g.odlozone || !g.cechy || !KOD_GOSCIA.test(String(g.cechy.kod || ''))) continue;
+    const zaufana = (r.obszar ?? null) === (p.obszar ?? null) || (!!wlasciciel && r.utworzyl === wlasciciel && r.zmienil === wlasciciel);
+    if (!zaufana) continue;
+    const byla = wynik.get(p.id);
+    if (!byla || String(r.zmieniono || '') > String(byla.relacja.zmieniono || '')) wynik.set(p.id, { gosc: g, adres: '/gosc/' + g.cechy.kod, relacja: r });
+  }
+  return wynik;
+}
+
+// Świat pod adresem projektu: gość (gosc/1), którego adres leży pod stroną projektu, np. JV z mową Jaskini pod
+// …/JV-Box3D-Web-experiment/__experiments__/jaskinia-okno/ przy stronie …/JV-Box3D-Web-experiment/. Ta sama reguła co karta
+// projektu na stronie gospodarza (od 21 XI 2026, jego słowa: „jest zagraj, nie ma ani suwaków ani ab”): „Zagraj” otwiera
+// wtedy świat, który mówi z Jaskinią umową okna, a sama strona zostaje pod guzikiem „strona”. Kilka pasujących: ostatnio
+// zmieniony. Adresy porównujemy po rozwinięciu (URL), więc „…/projekt/../inny/” pod projekt się nie podszyje.
+export function swiatPodAdresem(adres, rzeczy) {
+  let baza;
+  try { baza = new URL(adres); } catch { return null; }
+  if (baza.protocol !== 'https:') return null;
+  const katalog = baza.href.endsWith('/') ? baza.href : baza.href + '/';
+  let naj = null;
+  for (const g of rzeczy) {
+    if (!g || typeof g.rodzaj !== 'string' || !g.rodzaj.startsWith('gosc/') || g.odlozone) continue;
+    const a = g.cechy && g.cechy.adres;
+    let u;
+    try { u = new URL(a); } catch { continue; }
+    if (typeof a !== 'string' || !/^https:\/\//.test(a) || u.protocol !== 'https:') continue;
+    if (u.href !== baza.href && !u.href.startsWith(katalog)) continue;
+    if (!naj || String(g.zmieniono || '') > String(naj.zmieniono || '')) naj = g;
+  }
+  return naj;
+}
+
 // Z listy rzeczy: projekty, rodziny, gałęzie po projekcie i miejsca z ręki w podanym widoku.
-export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null } = {}) {
+export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null, wlasciciel = null } = {}) {
   const projekty = [], rodziny = new Map(), galezie = new Map(), miejsca = new Map();
+  const relacje = [], goscie = new Map();
   let ileSlow = new Map();
   let obce = 0;
   for (const r of rzeczy) {
@@ -53,7 +103,19 @@ export function zbudujSwiat(rzeczy, { widok = null, obszarWidoku = null } = {}) 
       miejsca.set(c.rzecz, { id: r.id, wersja: r.wersja, x: c.x, y: c.y, skala: Number.isFinite(c.skala) ? Math.max(SKALA.min, Math.min(SKALA.max, c.skala)) : 1, kto: r.zmienil, kiedy: r.zmieniono });
     } else if (r.rodzaj.startsWith('slowo/') && Array.isArray(c.dotyczy)) {
       for (const id of c.dotyczy) if (typeof id === 'string') ileSlow.set(id, (ileSlow.get(id) || 0) + 1);
-    }
+    } else if (r.rodzaj.startsWith('relacja/') && c.jaka === JAKA_SWIAT_PROJEKTU) relacje.push(r);
+    else if (r.rodzaj.startsWith('gosc/')) goscie.set(r.id, r);
+  }
+  // Bezpiecznik 2: świat z kodem wygrywa „Zagraj” (zawsze w oknie, nigdy w osobnej karcie: sam, bez gospodarza, nie
+  // ma z kim mówić), a adres „zagraj” projektu, jeśli był, zostaje pod guzikiem „strona”, żeby nic nie zniknęło.
+  const kodowe = swiatyKodu(projekty, relacje, goscie, wlasciciel);
+  for (const p of projekty) {
+    const s = kodowe.get(p.id);
+    if (!s) continue;
+    p.strona = p.zagraj;
+    p.zagraj = s.adres;
+    p.wKarcie = false;
+    p.swiatKodu = { gosc: s.gosc, relacja: s.relacja.id };
   }
   projekty.sort((a, b) => a.tytul.localeCompare(b.tytul, 'pl') || (a.id < b.id ? -1 : 1));
   return { projekty, rodziny, galezie, miejsca, ileSlow, widok, obce };
@@ -181,6 +243,16 @@ export function krotkieImie(nazwa) {
 }
 
 // Jak żywa jest rzecz: 1 dla dzisiejszej, 0 dla starszej niż pół roku (skala logarytmiczna, jak na stronie gospodarza).
+// Stopnie legendy życia (1 XII 2026): ile dni temu projekt ostatnio żył i jak to nazwać. Barwę każdego stopnia liczy
+// twarz tą samą funkcją co kafelek (zywosc niżej), więc legenda nie może się rozjechać z płótnem. Stara Jaskinia miała
+// taką skalę pod mapą działek („Ostatni commit: dobę temu, 3 dni, tydzień, 2 tygodnie, miesiąc, dawniej”).
+export const LEGENDA_ZYCIA = [
+  { dni: 0, dlugi: 'dziś', krotki: 'dziś' },
+  { dni: 7, dlugi: 'tydzień temu', krotki: 'tydz.' },
+  { dni: 30, dlugi: 'miesiąc temu', krotki: 'mies.' },
+  { dni: 90, dlugi: '3 miesiące temu', krotki: '3 mies.' },
+  { dni: 180, dlugi: 'pół roku i dawniej', krotki: 'pół roku' },
+];
 export function zywosc(iso, teraz = Date.now()) {
   const dni = (teraz - Date.parse(iso)) / DZIEN;
   if (!Number.isFinite(dni)) return null;
@@ -216,9 +288,11 @@ export const naEkran = (kam, okno, p) => ({ x: (p.x - kam.x) * kam.k + okno.w / 
 export const naSwiat = (kam, okno, x, y) => ({ x: (x - okno.w / 2) / kam.k + kam.x, y: (y - okno.h / 2) / kam.k + kam.y });
 // Kamera, która pokazuje cały prostokąt z marginesem (w pikselach ekranu). `gora` to pas u góry okna zajęty przez
 // obsługę: prostokąt mieści się pod nim.
-export function kameraNa(prostokat, okno, margines = 24, gora = 0) {
-  const k = Math.max(0.01, Math.min((okno.w - 2 * margines) / Math.max(1, prostokat.w), (okno.h - gora - 2 * margines) / Math.max(1, prostokat.h)));
-  return { x: prostokat.x + prostokat.w / 2, y: prostokat.y + prostokat.h / 2 - gora / 2 / k, k };
+// gora i dol: pasy okna, pod którymi kamera nie kładzie prostokąta (pasek u góry, legenda u dołu); prostokąt staje
+// pośrodku tego, co zostaje między nimi.
+export function kameraNa(prostokat, okno, margines = 24, gora = 0, dol = 0) {
+  const k = Math.max(0.01, Math.min((okno.w - 2 * margines) / Math.max(1, prostokat.w), (okno.h - gora - dol - 2 * margines) / Math.max(1, prostokat.h)));
+  return { x: prostokat.x + prostokat.w / 2, y: prostokat.y + prostokat.h / 2 - (gora - dol) / 2 / k, k };
 }
 // Przybliżenie w miejscu kursora: punkt świata pod kursorem zostaje pod kursorem.
 export function przybliz(kam, okno, x, y, mnoznik, { min = 0.03, max = 12 } = {}) {

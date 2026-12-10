@@ -1,0 +1,20 @@
+# Strona pierwszego wejścia nie daje się osadzić w cudzej ramce (frame-ancestors działa tylko jako nagłówek, nie w <meta>).
+/pierwsze-wejscie/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+
+# Strona zaproszenia (jednorazowy link właściciela, 8 XII 2026): tak samo, i bez wysyłania adresu dalej.
+/zaproszenie/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+# Strona zgody na wejście agenta (9 XII 2026, worker/agenci.mjs): właściciel dotyka tu odciskiem, więc żadnej cudzej ramki,
+# żadnego zapisu w pamięci podręcznej i żadnego adresu (z parametrami prośby) wysyłanego dalej.
+/wejscie-agenta/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer

@@ -7,7 +7,7 @@ import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { poprawneImie } from './miejsce.mjs';
-import { CZYTELNIK_PODGLADU, HISTORIA_NA_STRONE } from './srodowisko.mjs';
+import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 
 const TEKST = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const tekst = (t, status = 200) => new Response(t, { status, headers: TEKST });
@@ -84,6 +84,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   const w = s.dla(goscCzyta === null ? czytelnik : s.czytelnikOkna(czytelnik, goscCzyta));
   if (request.method === 'GET') {
     if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
+    // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
+    if (sciezka === '/api/srodowisko/skrzynka') return kto ? json(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: p.get('najnowsze') === '1', przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     if (sciezka.startsWith('/gosc/')) {
       const kod = w.kodGoscia(sciezka.slice(6));
       if (kod === null) return tekst('Nie ma takiego kodu gościa (kod wychodzi pod adresem dopiero wtedy, gdy wskazuje go rzecz rodzaju gosc).\n', 404);
@@ -98,7 +100,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka === '/co-tu-jest') return tekst(coTuJest(w, opcje));
     if (sciezka === '/umowa-okna') return tekst(umowaOkna());
-    if (sciezka === '/ustawienia') return tekst(stronaUstawien(w, { dla: p.get('dla') || null, origin }));
+    if (sciezka === '/ustawienia') return tekst(stronaUstawien(w, { dla: p.get('dla') || null, nakladki: (p.get('nakladki') || '').split(',').filter(Boolean), origin }));
     if (sciezka === '/rodzaje') return tekst(listaRodzajow(w));
     if (sciezka.startsWith('/rodzaj/')) {
       let rodzaj = null;
@@ -107,7 +109,16 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka === '/rzeczy') return tekst(listaRzeczy(w, { ...filtrZAdresu(w, p), pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
     if (sciezka.startsWith('/rzecz/')) { const t = stronaRzeczy(w, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null) }); return t === null ? tekst('Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n', 404) : tekst(t); }
-    if (sciezka === '/api/srodowisko/opis') return json({ ok: true, ...opisDane(w, opcje) });
+    // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026). Narzędzie agenta ucina wynik na 20 tys. znaków, a cały opis ma ich
+    // kilkadziesiąt tysięcy, więc identyfikatory obszarów mogły wypaść z ucięcia (list Muse z 05:15). Koszt liczenia ten sam.
+    if (sciezka === '/api/srodowisko/opis') {
+      const d = opisDane(w, opcje);
+      const czesci = (p.get('czesci') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if (!czesci.length) return json({ ok: true, ...d });
+      const nieznane = czesci.filter((c) => !Object.hasOwn(d, c));
+      if (nieznane.length) return json({ ok: false, status: 400, blad: `nie ma takich części opisu: ${nieznane.join(', ')}; są: ${Object.keys(d).join(', ')}` });
+      return json({ ok: true, ...Object.fromEntries(czesci.map((c) => [c, d[c]])) });
+    }
     if (sciezka === '/api/srodowisko/puls') return json({ ok: true, akt: w.ostatniNr() });
     // Moje ostatnie gesty (do guzika "cofnij" i do pytania "co ostatnio zrobiłem") i widok w wybranej chwili.
     if (sciezka === '/api/srodowisko/gesty') return kto ? json({ ok: true, kto, gesty: w.gestyDla(kto, liczba(p.get('ile')) || 20) }) : json({ ok: false, status: 401, blad: 'gesty są czynnościami uczestnika: do ich listy potrzebny jest klucz' });
@@ -122,7 +133,9 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const o = { dla: p.get('dla') || null, nakladki: (p.get('nakladki') || '').split(',').filter(Boolean) };
       // Twarz pyta po nazwach swoich pokręteł: koszt nie zależy wtedy od tego, ile pokręteł i wartości leży w Miejscu.
       // Bez nazw: wszystko, co zadeklarowane (panel, agent, który chce zobaczyć całość).
-      return json(p.has('nazwy') ? await policzUstawieniaDlaNazw(w, { ...o, nazwy: p.get('nazwy').split(',') }) : policzUstawienia(w, { ...o, deklaracje: p.get('deklaracje') === 'tak' }));
+      // deklaracje=tak działa w obu drogach: po nazwach niesie deklaracje tylko pytanych pokręteł.
+      const deklaracje = p.get('deklaracje') === 'tak';
+      return json(p.has('nazwy') ? await policzUstawieniaDlaNazw(w, { ...o, nazwy: p.get('nazwy').split(','), deklaracje }) : policzUstawienia(w, { ...o, deklaracje }));
     }
     if (sciezka === '/api/srodowisko/spis') {
       const filtr = filtrZAdresu(w, p);
@@ -135,14 +148,13 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const rz = w.rzecz(p.get('id') || '');
       // Przy kopii: skąd jest i czy jej źródło ma nowszą wersję (warianty, 19 XI 2026); źródło oczami czytającego.
       // "Co na to wskazuje" ma górną granicę (WSKAZUJA_NAJWIECEJ); wskazuja_wiecej mówi, że lista jest ucięta.
+      // Historia ma domyślny limit 50 najnowszych wersji (Pkt 12 egzaminu zapisu; ?historia=<ile> podaje więcej).
       if (!rz) return json({ ok: false, status: 404, blad: 'nie ma takiej rzeczy' });
       const wsk = w.wskazujaNa(rz.id);
-      // Historia stronami (próba 1 umowy zapisu, U12): najwyżej HISTORIA_NA_STRONE najnowszych wersji, ile jest wszystkich
-      // (historia_razem, z licznika spisu, bez czytania historii) i znacznik do następnej, starszej strony
-      // (historia_dalej: podaj go jako historia_przed). Do 20 XI trasa oddawała całą historię przy każdym odczycie.
-      const h = w.historia(rz.id, { przed: liczba(p.get('historia_przed')), ile: liczba(p.get('historia_ile')) || HISTORIA_NA_STRONE, razem: rz.numer });
-      const dalej = h.length && h[0].numer > 1 ? h[0].akt : null;
-      return json({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, historia: h, historia_razem: rz.numer, ...(dalej ? { historia_dalej: dalej } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      // Wersja wydalona (ustawienie historia obszaru) stoi w historii jako wiersz bez treści ze znakiem wydalone.
+      const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
+      const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
+      return json({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
@@ -157,7 +169,17 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     // Lista rodzajów oczami czytającego: kształt leżący w obszarze, którego czytający nie widzi, nie stoi na liście.
     // Do 18 XI ta jedna trasa czytała surowe środowisko zapisem [...s.ksztalty()], którego strażnik W7 nie widział.
-    if (sciezka === '/api/srodowisko/ksztalty') return json({ ok: true, ksztalty: [...w.ksztalty().values()].map((k) => ({ ...k.cechy, rzecz: k.id, wersja: k.wersja })) });
+    // ?rodzaj=slowo/1 (albo kilka po przecinku): tylko te kształty (10 XII 2026, z tego samego listu Muse: cała lista ucinała się
+    // w narzędziu agenta przed kształtem, którego potrzebował). Rodzaj, którego nie ma, to 404 z listą tych, które są.
+    if (sciezka === '/api/srodowisko/ksztalty') {
+      const wszystkie = [...w.ksztalty().values()].map((k) => ({ ...k.cechy, rzecz: k.id, wersja: k.wersja }));
+      const chce = (p.get('rodzaj') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if (!chce.length) return json({ ok: true, ksztalty: wszystkie });
+      const wybrane = wszystkie.filter((k) => chce.includes(k.dla));
+      const brak = chce.filter((r) => !wybrane.some((k) => k.dla === r));
+      if (brak.length) return json({ ok: false, status: 404, blad: `nie ma kształtu rodzaju ${brak.join(', ')}; są: ${wszystkie.map((k) => k.dla).sort().join(', ')}` });
+      return json({ ok: true, ksztalty: wybrane });
+    }
   }
   if (request.method === 'POST') {
     if (sciezka === '/api/srodowisko/ruch') {
@@ -191,6 +213,12 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const ile = Number(p.get('ile'));
       const w = await obejdz(Number.isInteger(ile) && ile >= 1 && ile <= 50 ? { ileRepoNaRaz: ile } : {});
       return json({ ...w, ...(w && w.ok === false ? { status: 502 } : {}) });
+    }
+    // Znacznik przeczytania wiadomości (skrzynka, krok 1b): ten sam na komputerze i na telefonie.
+    if (sciezka === '/api/srodowisko/skrzynka/przeczytane') {
+      let c = null;
+      try { c = JSON.parse((await cialoTekstem(request)) || 'null'); } catch { /* zostaje null */ }
+      return json(s.przeczytaj(kto, c && c.rzeczy));
     }
     if (sciezka === '/api/srodowisko/widzialem') {
       if (!kto) return json({ ok: false, status: 401, blad: 'zapisanie wizyty wymaga klucza; bez klucza wróć pod adres /co-tu-jest?od=<numer aktu>' });

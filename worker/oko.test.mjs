@@ -69,8 +69,8 @@ test('OK4. okno jest osobiste: kładzie je i zmienia tylko ten, czyje jest, a st
     const w = await okno('jozz', op, czyje, {}, { gosc: gosc.id });
     assert.equal(w.status, 403, JSON.stringify(w));
   }
-  // następne pokolenie kształtu okna ustala tylko właściciel
-  const pokolenie = ok(await s.ruch('agent-a', { op: 'ok4-okno-2-ksztalt', co: 'poloz', rodzaj: 'ksztalt/1', cechy: { dla: 'okno/2', tytul: 'nazwa', opis: 'okno bez właściciela', cechy: { nazwa: { typ: 'tekst' } } } }));
+  // następne pokolenie kształtu okna ustala tylko właściciel (od 27 XI 2026 okno/2 przychodzi z zasiewu, więc następnym jest okno/3)
+  const pokolenie = ok(await s.ruch('agent-a', { op: 'ok4-okno-3-ksztalt', co: 'poloz', rodzaj: 'ksztalt/1', cechy: { dla: 'okno/3', tytul: 'nazwa', opis: 'okno bez właściciela', cechy: { nazwa: { typ: 'tekst' } } } }));
   assert.equal(pokolenie.skutek, 'propozycja');
   // strona: wraca samo tylko okno, które zapisałem sam, i tylko do narzędzia w wersji, którą otworzyła moja ręka
   const g = { ...s.rzecz(gosc.id), tytul: 'Słowa' };
@@ -91,7 +91,9 @@ test('OK4. okno jest osobiste: kładzie je i zmienia tylko ten, czyje jest, a st
   assert.equal(wraca(rz, g, 'agent-a'), true, 'okno agenta wraca u agenta');
   // w Miejscu bez obszarów zamkniętych przed agentami obie pary oczu widzą to samo: także wtedy okno czyta jako narzędzie
   assert.equal(s.czytelnikOkna('jozz', gosc.id), 'gosc-' + gosc.id);
-  assert.equal(s.czytelnikOkna(null, gosc.id), null, 'zwiedzający widzi mniej niż narzędzie, więc okno czyta jak on');
+  // od 6 XII 2026 obszar główny jest domyślnie jawny: w Miejscu bez obszarów tylko dla uczestników zwiedzający widzi
+  // tyle samo co narzędzie, więc także jego okno czyta jako narzędzie (słabsza para oczu wygrywa dopiero, gdy jest słabsza)
+  assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'zwiedzający nie widzi tu mniej niż narzędzie');
   assert.equal(wraca(rz, g, 'jozz'), false);
 });
 
@@ -135,18 +137,22 @@ test('OK5. narzędzie w oknie czyta słabszymi z dwóch par oczu: w oknie właś
   assert.deepEqual(nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a', gosc.id)), nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a')));
   for (const zly of ['z'.repeat(26), 'nie-id', jawny]) {
     const o = await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', zly);
-    assert.deepEqual([o.status, o.dane.razem], [200, 0], 'gość: ' + zly);
+    assert.deepEqual([o.status, nazwy(o), o.dane.razem], [200, ['Jawny projekt'], 1], 'gość: ' + zly + ' (czyta jak zwiedzający: jawne tak, tajne nie)');
   }
   // odłożone narzędzie też czyta jak zwiedzający
   const gz = s.rzecz(gosc.id);
   ok(await s.ruch('jozz', { op: 'ok5-odloz-goscia', co: 'odloz', rzecz: gz.id, wersja: gz.wersja }));
-  assert.equal((await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', gosc.id)).dane.razem, 0);
+  assert.deepEqual(nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'jozz', gosc.id)), ['Jawny projekt'], 'jawne tak, tajne nie');
   // samo środowisko: imię, pod którym liczy się widoczność okna
   assert.equal(s.czytelnikOkna('jozz', gosc.id), null);
   ok(await s.ruch('jozz', { op: 'ok5-przywroc-goscia', co: 'przywroc', rzecz: gz.id, wersja: s.rzecz(gz.id).wersja }));
   assert.equal(s.czytelnikOkna('jozz', gosc.id), 'gosc-' + gosc.id);
   assert.equal(s.czytelnikOkna('agent-a', gosc.id), 'gosc-' + gosc.id, 'remis: okno czyta jako narzędzie, nie jako otwierający');
-  assert.equal(s.czytelnikOkna(null, gosc.id), null);
+  // od 6 XII 2026 obszar główny jest domyślnie jawny: poza obszarem tylko dla właściciela zwiedzający widzi tu tyle, co narzędzie
+  assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'remis także dla zwiedzającego');
+  // a gdy powstaje obszar tylko dla uczestników, zwiedzający widzi mniej niż narzędzie i okno czyta jak on
+  ok(await s.ruch('jozz', { op: 'ok5-dla-swoich', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Dla swoich', widzi: 'uczestnicy', ile_wolno: 'proponowac' } }));
+  assert.equal(s.czytelnikOkna(null, gosc.id), null, 'słabsza para oczu wygrywa');
 });
 
 test('OK2. okno jest rzeczą i zasięgiem: jedno okno na uczestnika i narzędzie, a wartość z zasięgiem okna zmienia wygląd tylko w nim', async () => {
@@ -229,8 +235,27 @@ test('OK7. lista rodzajów przez drzwi idzie oczami czytającego: kształt z zam
   for (const [kto, naglowki, kim] of [['agent-a', {}, 'agent'], [null, {}, 'zwiedzający'], ['jozz', { 'x-gosc': gosc.id }, 'narzędzie w oknie właściciela'], ['agent-a', { 'x-gosc': gosc.id }, 'narzędzie w oknie agenta']]) {
     const tekst = await pytanie(kto, naglowki);
     for (const slad of ['tajnyrodzaj', 'opis-tajnego-rodzaju', 'cecha-tajna', k]) assert.equal(tekst.includes(slad), false, `${kim}: lista rodzajów niesie "${slad}"`);
-    // zwiedzający poza podglądem nie widzi obszaru głównego (widzi: uczestnicy), więc jego lista jest pusta, tak jak spis
-    if (kto) assert.match(tekst, /"dla":\s*"projekt\/1"/, `${kim}: jawne rodzaje dalej są na liście`);
-    else assert.deepEqual(JSON.parse(tekst).ksztalty, [], 'zwiedzający: lista rodzajów jest pusta jak jego spis');
+    // od 6 XII 2026 obszar główny jest domyślnie jawny, więc także zwiedzający widzi jawne rodzaje
+    assert.match(tekst, /"dla":\s*"projekt\/1"/, `${kim}: jawne rodzaje dalej są na liście`);
   }
 });
+
+test('OK9. słowo z przeniesionej twarzy (/jaskinia/, „To mnie uwiera”, 8 XII 2026): przy repo/1 i ze stanem oka tej twarzy przechodzi', async () => {
+  let t = Date.UTC(2026, 11, 8, 17, 30, 0);
+  const r = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  const repo = await s.ruch('jozz', { op: 'ok9-repo-jv', co: 'poloz', rodzaj: 'repo/1', cechy: { nazwa: 'JV-Box3D-Web-experiment', pelna_nazwa: 'Jozzpoly/JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: new Date(t).toISOString() } });
+  assert.equal(repo.ok, true, JSON.stringify(repo));
+  // tak, jak składa je twarz/jaskinia/55-feedback.js (slowoDoMiejsca): nazwa układu w stanie, nie w `widok`
+  const oko = { twarz: 'jaskinia', wersja: 'v8.0 8 gru, 14:15', akt: s.ostatniNr(), ekran: { szer: 1920, wys: 1080, dotyk: false },
+    stan: { uklad: 'Przegląd', okno: 'Mapa działek', typ: 'mapa', projekt: 'JV Web', max: null } };
+  const w = await s.ruch('jozz', { op: 'ok9-slowo-jaskinia', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'Karta za ciasna.', dotyczy: [repo.rzecz], oko } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.deepEqual(s.dla('agent-a').rzecz(w.rzecz).cechy.oko.stan.uklad, 'Przegląd', 'agent czyta, w którym układzie pisał');
+  // nazwa układu w `widok` odbija się ze zdaniem, dlatego twarz trzyma ją w `stan`
+  const zle = await s.ruch('jozz', { op: 'ok9-zle-widok', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'x', dotyczy: [repo.rzecz], oko: { ...oko, widok: 'Przegląd' } } });
+  assert.equal(zle.ok, false, JSON.stringify(zle));
+  assert.match(zle.blad, /widok/, 'odmowa mówi o widoku');
+});
+

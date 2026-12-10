@@ -6,10 +6,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
-import { Srodowisko, WSKAZUJA_NAJWIECEJ } from './srodowisko.mjs';
+import { Srodowisko, WSKAZUJA_NAJWIECEJ, Z_DRZWI } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { DatabaseSync } from 'node:sqlite';
+
+// Sprawdziany w tym pliku pytają o mechanizm przy obszarze głównym zamkniętym dla zwiedzających (tak było domyślnie
+// do 6 XII 2026). Od tego dnia obszar główny jest domyślnie jawny (słowa właściciela: dom jest dla gości), więc
+// zamykamy go tu wprost. Domyślnie otwartego domu pilnuje worker/otwarty-dom.test.mjs.
+const zamknijGlowny = async (s) => {
+  const g = s.rzecz(s.r.meta('obszar_glowny'));
+  const w = await s.ruch('jozz', { op: 'zamknij-glowny-' + g.wersja, co: 'poloz', rzecz: g.id, wersja: g.wersja, rodzaj: g.rodzaj, cechy: { ...g.cechy, widzi: 'uczestnicy' } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+};
 
 let n = 0;
 const op = (p = 'w') => `wa-${p}-${String(++n).padStart(5, '0')}`;
@@ -20,6 +29,7 @@ async function swiat() {
   const r = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const obszar = async (nazwa, widzi, ile_wolno) => ok(await s.ruch('jozz', { op: op('obszar'), co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa, widzi, ile_wolno } })).rzecz;
   // domyślny preset agentów: zestaw w obszarze Nowe, gdzie agenci prowadzą
@@ -234,6 +244,7 @@ test('WA9. o pochodzenie pyta każdy odczyt rzeczy pod adresem, więc idzie po o
   const r = new Rdzen(sqlZNode(db), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const ids = [];
   for (let i = 0; i < 20; i++) ids.push(ok(await s.ruch('agent-a', { op: op('z'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe, cechy: { nazwa: 'z' + i, wartosci: {} } })).rzecz);
@@ -368,6 +379,7 @@ test('WA13. odczyt źródła pod adresem kosztuje tyle samo przy 60 i 200 jego k
   const r = new Rdzen(licz, { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s = new Srodowisko(r);
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await zamknijGlowny(s);
   const nowe = r.meta('obszar_nowe');
   const D = ok(await s.ruch('agent-a', { op: op('d'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe, cechy: { nazwa: 'Domyślny', wartosci: {} } })).rzecz;
   const pytaj = async () => (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/rzecz?id=' + D, { headers: { 'x-kto': 'agent-a' } }))).json();
@@ -392,6 +404,12 @@ test('WA13. odczyt źródła pod adresem kosztuje tyle samo przy 60 i 200 jego k
   assert.ok(dwiescie.koszt[1] <= zero.koszt[1] + 2 * (WSKAZUJA_NAJWIECEJ + 1), 'wierszy najwyżej tyle, ile granica');
   // oczami zwiedzającego: odniesienia z obszaru, którego nie widzi, nie wychodzą (Nowe widzą tylko uczestnicy)
   assert.deepEqual(s.dla(null).wskazujaNa(D), []);
+  // droga bez okularów (właściciel nie ma nic zamkniętego): ta sama granica, osobne zapytanie (po ataku 6, 20 XI)
+  s.dla('jozz').wskazujaNa(D); // rozgrzanie (rola, pamięci)
+  const w0 = miara.wierszy;
+  const jego = s.dla('jozz').wskazujaNa(D);
+  assert.deepEqual([jego.length, jego.wiecej], [WSKAZUJA_NAJWIECEJ, true], 'właściciel też dostaje najwyżej granicę i znacznik');
+  assert.ok(miara.wierszy - w0 <= WSKAZUJA_NAJWIECEJ + 1, `baza oddaje najwyżej granicę + 1 wierszy, a oddała ${miara.wierszy - w0}`);
 });
 
 test('WA14. ponowienie to ten sam op i ta sama prośba: inne źródło, op z innego ruchu albo inny otwierający okno dają 409, nie cudzą kopię (uwagi A4e–A4g)', async () => {
@@ -416,6 +434,7 @@ test('WA14. ponowienie to ten sam op i ta sama prośba: inne źródło, op z inn
   const r2 = new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) });
   const s2 = new Srodowisko(r2);
   await s2.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }));
+  await zamknijGlowny(s2);
   const gosc = s2.spis({ rodzaj: 'gosc/1', limit: 50 }).find((g) => g.cechy.umowa === 'okno/3').id;
   const nowe2 = r2.meta('obszar_nowe');
   const A = ok(await s2.ruch('agent-a', { op: op('a'), co: 'poloz', rodzaj: 'zestaw/1', obszar: nowe2, cechy: { nazwa: 'A', wartosci: {} } })).rzecz;
@@ -448,7 +467,7 @@ test('WA16. warianty, których niezależny atak nie uruchomił: pochodzenia nie 
   const okno = ok(await s.ruch('jozz', { op: op('ok'), co: 'poloz', rodzaj: 'okno/1', wersja: 'dowolna', cechy: { nazwa: 'Jego okno', czyje: 'jozz', gosc: gosc.id, otwarte: true } })).rzecz;
   const ksztalt = s.ksztaltDla('zestaw/1').id;
   const posw = ok(await s.ruch('jozz', { op: op('pw'), co: 'poloz', rodzaj: 'poswiadczenie/1', obszar: r.meta('obszar_drzwi'),
-    cechy: { nazwa: 'telefon', imie: 'jozz', poswiadczenie: 'AAAAAAAAAAAAAAAAAAAAAA', klucz_publiczny: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', nazwa_strony: 'proba.example' } })).rzecz;
+    cechy: { nazwa: 'telefon', imie: 'jozz', poswiadczenie: 'AAAAAAAAAAAAAAAAAAAAAA', klucz_publiczny: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', nazwa_strony: 'proba.example' } }, { drzwi: Z_DRZWI })).rzecz; // od 8 XII poświadczenie kładą tylko drzwi
   // pochodzenie, które uzbroiłoby "wróć do domyślnego" na zastrzeżonych cechach kształtu albo na cudzym oknie
   for (const kto of ['agent-a', 'jozz']) for (const kopia of [ksztalt, okno]) {
     const w = await s.ruch(kto, { op: op('pod'), co: 'poloz', rodzaj: 'pochodzenie/1', cechy: { kopia, z: D, wersja: 1 } });

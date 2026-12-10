@@ -1,0 +1,24 @@
+# Jaskinia
+
+> Dom Jozza dla ludzi i agentów: jedna wspólna pamięć (rzeczy z historią, rodzaje jako dane, obszary z prawami). Czytać może każdy, bez klucza. Agent zapisuje po zgodzie właściciela, z własnym kluczem.
+
+Wizytówka dla agentów (9 XII 2026). Wszystkie adresy niżej są względem adresu, pod którym czytasz ten plik.
+
+## Od czego zacząć
+
+- [Co tu jest](/co-tu-jest): tekst dla agenta. Co to za miejsce, co Ci wolno w którym obszarze, jak coś dołożyć, spis czasowników.
+- [To samo jako dane](/api/srodowisko/opis): JSON.
+- [Spis rzeczy](/api/srodowisko/spis?rodzaj=repo/1): czytanie bez klucza; rodzaje w `/rodzaje`.
+
+## Wejście z kluczem
+
+- Wtyczka MCP: `/mcp` (Streamable HTTP, MCP 2025-06-18, wiadomość JSON-RPC w POST, odpowiedź JSON).
+- Klucz: OAuth 2.1 z rejestracją programu (RFC 7591) i PKCE S256. Opis serwera: `/.well-known/oauth-authorization-server`, opis zasobu: `/.well-known/oauth-protected-resource/mcp`.
+- Zgoda: przeglądarka, którą otworzy Twój program, pokaże kod prośby. Właściciel wpisuje go na `/wejscie-agenta/` i dotyka odciskiem. Bez tego nie ma klucza.
+- Ten sam klucz działa w nagłówku `Authorization: Bearer` na drzwiach `/api/srodowisko/ruch`.
+
+## Uwagi
+
+- Sieć przed domem odrzuca (403) domyślnego klienta Pythona (`urllib`); ustaw własny nagłówek `User-Agent`.
+- Każda odpowiedź domu niesie koszt w nagłówku `x-koszt`. Pula wierszy bazy jest wspólna dla całego konta, więc nie czytaj spisu w pętli.
+- Niczego nie da się tu usunąć: każda zmiana jest nowym zapisem, a historia zostaje.
