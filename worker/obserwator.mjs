@@ -29,6 +29,7 @@ import { poprawnyAdres as adresOk } from './srodowisko.mjs';
 import { podsumowanie, szczegolyGalezi, KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { zapamietajPlik } from './jaskinia-dane.mjs';
 import { koloWDomu } from './commity.mjs';
+import { odswiezListy } from './pr-lista.mjs';
 
 export const OBSERWATOR = 'obserwator';
 export const MIARA = 'obserwator-faktow';
@@ -52,6 +53,9 @@ const NAJWIECEJ_PODZADAN = 50;
 const ZAPAS_NA_REPO = 7;
 // commity liczone przez dom biorą resztę limitu; tyle zostaje w zapasie
 const ZAPAS_NA_COMMITY = 2;
+// Najwięcej zapytań o opisy nowych i zmienionych PR na jedno obejście (pr-lista.mjs, po 15 opisów w zapytaniu): pierwsze
+// wypełnienie (ok. 70 otwartych PR) rozkłada się na dwa obejścia, a commity dostają resztę limitu jak dotąd.
+const ZAPYTAN_PR = 3;
 // Sama zmiana `za` (ile commitów domyślnej gałąź nie ma) robi wersję gałęzi najwyżej raz na dobę: `za` rusza się przy każdym
 // ruchu domyślnej dla wszystkich gałęzi repozytorium naraz (uwaga Fable pod #145, 7 XII 2026).
 const ZA_NAJCZESCIEJ_MS = 24 * 60 * 60 * 1000;
@@ -790,6 +794,18 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
       }
     }
 
+    // --- 3a. otwarte PR, pierwszy PR i zgłoszenia w pamięci domu (pr-lista.mjs; A1 grupa 2, 10 XII 2026): listy z podsumowania
+    // GraphQL, opisy tylko nowych i zmienionych PR. Luki idą osobno, jak przy commitach: przerwa w opisach nie czyni częściowymi
+    // faktów z tego obejścia.
+    if (graf && !grafStoi) {
+      const nazwy = new Map(klucze.map((k) => [String(chciane.get(k).nazwa).toLowerCase(), { pelna: k, nazwa: chciane.get(k).nazwa }]));
+      const wolne = Math.max(0, Math.min(ZAPYTAN_PR, NAJWIECEJ_PODZADAN - ZAPAS_NA_COMMITY - 2 - wynik.zadan));
+      try {
+        const pr = await odswiezListy({ fetchFn: liczacy, token, owner, graf, nazwy, czytaj: (k) => s.r.meta(k), zapisz: (k, v) => s.r.ustawMeta(k, v), teraz, zapytan: wolne });
+        wynik.pr = { zapytan: pr.zapytan, zmienione: pr.zmienione, opisow: pr.opisow, czeka: pr.czeka, luki: pr.luki.slice(0, 5) };
+      } catch (e) { wynik.pr = { luki: [{ gdzie: 'pr', blad: 'listy PR: ' + krotko(e) }] }; }
+    }
+
     // --- 3c. commity liczone przez sam dom (commity.mjs; pępowina, część 2): gałęzie i tagi, każdy commit raz, jak stara.
     // Bierze to, co zostało z limitu podżądań tego wywołania; czego nie zdąży (pierwsze przeliczenie: ok. 180 zapytań),
     // kończy w następnych kołach. Liczby leżą w domu (meta) i idą do twarzy przez jaskinia-dane.mjs.
@@ -943,6 +959,6 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
   }
 
   function zapamietajProbe(stan) {
-    s.r.ustawMeta(PROBA, JSON.stringify({ czas: iso, stan, zrodlo: wynik.zrodlo, luki: opisLuk(wynik.luki), zmienione: wynik.zmienione + wynik.odlozone, ...(wierszeNaStarcie ? { wiersze: wiersze() } : {}) }));
+    s.r.ustawMeta(PROBA, JSON.stringify({ czas: iso, stan, zrodlo: wynik.zrodlo, luki: opisLuk(wynik.luki), zmienione: wynik.zmienione + wynik.odlozone, ...(wierszeNaStarcie ? { wiersze: wiersze() } : {}), ...(wynik.pr ? { pr: { zapytan: wynik.pr.zapytan ?? 0, opisow: wynik.pr.opisow ?? 0, czeka: wynik.pr.czeka ?? 0, luki: (wynik.pr.luki || []).length } } : {}) }));
   }
 }

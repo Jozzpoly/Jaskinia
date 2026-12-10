@@ -16,6 +16,7 @@
 import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
 import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
 import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
+import { KLUCZ_PR, KLUCZ_PR_ZNAK, listyDlaTwarzy } from './pr-lista.mjs';
 
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
@@ -77,7 +78,8 @@ export function zycieRepo(wiek, puste, faza) {
 // przepływu na najnowszym z sześciu ostatnich commitów, który ma przebieg (plik: najnowszy przebieg na tej gałęzi w ostatnich
 // stu przebiegach repozytorium). Czyste: `zb` to zbiór pól tego repozytorium, które policzył dom.
 export const ZRODLO_API = 'GitHub API';
-export function polaZGitHuba(r, c, { potwierdzone = null, zb }) {
+// `listy` (A1 grupa 2): { open_list, first, issues } z pamięci domu (pr-lista.mjs), pod tym samym warunkiem co reszta GraphQL.
+export function polaZGitHuba(r, c, { potwierdzone = null, zb, listy = null }) {
   if (!r || !c || !zb) return;
   const zApi = String(c.zrodlo_faktow || '').startsWith(ZRODLO_API);
   if (zApi) {
@@ -106,6 +108,11 @@ export function polaZGitHuba(r, c, { potwierdzone = null, zb }) {
     if (pr && typeof pr === 'object' && Number.isSafeInteger(pr.razem)) {
       r.prs = { ...(r.prs && typeof r.prs === 'object' ? r.prs : {}), total: pr.razem, open: pr.otwarte, draft: pr.szkice, merged: pr.scalone, closed: pr.zamkniete };
       zb.add('prs.liczby');
+    }
+    if (listy && Array.isArray(listy.open_list)) {
+      r.prs = { ...(r.prs && typeof r.prs === 'object' ? r.prs : {}), open_list: listy.open_list, first: listy.first ?? null };
+      r.issues = Array.isArray(listy.issues) ? listy.issues : [];
+      for (const p of ['prs.open_list', 'prs.first', 'issues']) zb.add(p);
     }
   }
   // repozytorium bez commitów nie ma gałęzi domyślnej, choć API podaje jej nazwę („main”); stara pisze wtedy null
@@ -150,7 +157,7 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
       if (tP > (dane.estate.generated_ts || 0)) dane.estate.generated_ts = tP;
     }
   }
-  // Pola z GitHuba, które dom już zna (polaZGitHuba wyżej). `graf`: { czasy: {pełna nazwa: ms potwierdzenia GraphQL}, teraz: ms }.
+  // Pola z GitHuba, które dom już zna (polaZGitHuba wyżej). `graf`: { czasy: {pełna nazwa: ms potwierdzenia GraphQL}, teraz: ms, pr: Map(pełna nazwa -> listy PR i zgłoszeń) }.
   let prDom = 0, prRazem = 0;
   if (graf) {
     const czasy = graf.czasy && typeof graf.czasy === 'object' && !Array.isArray(graf.czasy) ? graf.czasy : {};
@@ -162,7 +169,8 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
       const t = typeof c.pelna_nazwa === 'string' ? czasy[c.pelna_nazwa] : null;
       const potwierdzone = teraz != null && Number.isFinite(t) && teraz - t < SWIEZY_GRAF_MS ? t : null;
       const zb = zDomu.get(r.name) || new Set();
-      polaZGitHuba(r, c, { potwierdzone, zb });
+      const listy = graf.pr instanceof Map && typeof c.pelna_nazwa === 'string' ? graf.pr.get(c.pelna_nazwa) || null : null;
+      polaZGitHuba(r, c, { potwierdzone, zb, listy });
       zDomu.set(r.name, zb);
     }
     // sumy całości (PR-y, commity rodzin) od nowa z pól, które właśnie przyszły z domu
@@ -326,7 +334,7 @@ export class DaneJaskini {
     const akt = srod.ostatniNr();
     // wiek, ciepło i życie liczą się od chwili złożenia: dokument składa się od nowa co najmniej raz na godzinę
     const teraz = typeof rdzen.teraz === 'function' ? rdzen.teraz() : Date.now();
-    const znak = this.plikCzas + '|' + akt + '|' + (rdzen.meta(KLUCZ_ZNAKU) || '') + '|' + Math.floor(teraz / 3600000);
+    const znak = this.plikCzas + '|' + akt + '|' + (rdzen.meta(KLUCZ_ZNAKU) || '') + '|' + (rdzen.meta(KLUCZ_PR_ZNAK) || '') + '|' + Math.floor(teraz / 3600000);
     // porażka złożenia jest zapamiętana do następnej chwili domu: gość nie wymusi drogiego przeliczania przy każdym żądaniu
     if (this.porazka && this.porazka.znak === znak) return { status: 503, blad: this.porazka.blad };
     if (this.znak !== znak || !this.tekst) {
@@ -337,7 +345,7 @@ export class DaneJaskini {
         // chwile potwierdzeń GraphQL (obserwator.mjs): od nich zależy, czy głowa, języki, CI i liczby PR są z domu (polaZGitHuba)
         let czasy = null;
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
-        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz } });
+        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;

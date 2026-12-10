@@ -289,3 +289,23 @@ test('JD8. dom składa dokument z chwilami potwierdzeń GraphQL z meta obserwato
   assert.equal(d.estate.zrodla.pola.calosc['estate.totals.prs'].skad, 'dom');
   assert.equal(d.estate.totals.prs, 9);
 });
+
+test('JD9. lista otwartych PR, pierwszy PR i zgłoszenia z pamięci domu (A1 grupa 2): nie stoi już obok liczb z domu stara lista z pliku', () => {
+  const swieze = { 'jozzpoly/jv-web': CHWILA - 60000, 'jozzpoly/puste': CHWILA - 60000 };
+  const pr = new Map([['jozzpoly/jv-web', { open_list: [{ n: 12, t: 'Nowy PR', draft: false, head: 'opus-code/x', upd: '2026-12-08T11:00:00Z', body: 'Po co' }], first: '2026-11-04T00:13:18Z', issues: [{ n: 3, t: 'Zgłoszenie' }] }]]);
+  const plik = plikZPustym();
+  plik.repos[0].prs.open_list = [{ n: 1, t: 'Stary z pliku', draft: false, head: 'x', upd: '2026-11-01T00:00:00Z', body: '' }];
+  plik.repos[0].issues = [{ n: 1, t: 'stare' }];
+  const w = zlozWidok(plik, rzeczyGrupy1(), { graf: { czasy: swieze, teraz: CHWILA, pr } });
+  const jv = w.repos.find((x) => x.name === 'JV-Web');
+  assert.deepEqual(jv.prs.open_list.map((p) => p.n), [12], 'lista z domu zastępuje listę z pliku');
+  assert.equal(jv.prs.first, '2026-11-04T00:13:18Z');
+  assert.deepEqual(jv.issues, [{ n: 3, t: 'Zgłoszenie' }]);
+  assert.equal(jv.prs.open, 2, 'liczby PR dalej z domu');
+  const P = w.estate.zrodla.pola.repo;
+  assert.deepEqual([P['prs.open_list'].dom, P.issues.dom], [1, 1], 'tylko JV-Web ma listy w pamięci domu');
+  // potwierdzenie GraphQL sprzed ponad 6 godzin: listy wracają do pliku razem z resztą faktów GraphQL
+  const w2 = zlozWidok(plikZPustym(), rzeczyGrupy1(), { graf: { czasy: { 'jozzpoly/jv-web': CHWILA - 7 * 3600000 }, teraz: CHWILA, pr } });
+  assert.deepEqual(w2.repos.find((x) => x.name === 'JV-Web').prs.open_list, []);
+  assert.equal(w2.estate.zrodla.pola.repo['prs.open_list'].dom, 0);
+});
