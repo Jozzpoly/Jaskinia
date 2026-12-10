@@ -109,11 +109,18 @@ export function narzedziaZRejestru(lista = rejestr()) {
   return wynik;
 }
 
+// Kolejność na liście narzędzi: najpierw to, od czego agent ma zacząć (opis z obszarami i prawami, kształty z wymaganymi
+// cechami), potem rejestr, potem reszta w kolejności rejestru. Do 10 XII lista szła w kolejności rejestru i nie mówiła, od czego
+// zacząć: pierwszy prawdziwy agent (Muse, 10 XII 02:18) dostał 422 przy pierwszym zapisie, bo nie wiedział o kształtach.
+export const NAJPIERW = ['jaskinia_opis', 'jaskinia_ksztalty'];
+export const POCZATEK = 'Zacznij od jaskinia_opis z czesci=czytasz_jako,obszary,uczestnicy,czeka (to samo co /co-tu-jest, punkt 4): kim tu jesteś, identyfikatory obszarów i co Ci wolno w każdym (prowadzic: ruch ma skutek od razu; proponowac: ruch staje się propozycją do przyjęcia). Zanim coś położysz (jaskinia_poloz), sprawdź rodzaj: jaskinia_ksztalty z rodzaj=<rodzaj> podaje wymagane cechy (np. slowo/1 wymaga tresc i dotyczy). Obszar w ruchu to identyfikator z opisu; null to obszar główny, a bez pola nowa rzecz trafia do obszaru Nowe.';
+
 // Narzędzie, które mówi, co jest w rejestrze, także to, czego ta próba nie wystawia.
 const CZASOWNIKI = { name: 'jaskinia_czasowniki', description: 'Pełny rejestr czasowników tego Miejsca (ten sam co w /co-tu-jest) i to, które z nich są tu narzędziami, a które nie (z powodem). Nie pyta Miejsca: nic nie kosztuje.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } };
 
 export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienna('JASKINIA_KLUCZ'), fetchFn = globalThis.fetch, kto = null, wersja = '0.1.0-proba-n1' } = {}) {
-  const narzedzia = narzedziaZRejestru();
+  const wRejestrze = narzedziaZRejestru();
+  const narzedzia = [...NAJPIERW.map((n) => wRejestrze.find((x) => x.name === n)).filter(Boolean), ...wRejestrze.filter((x) => !NAJPIERW.includes(x.name))];
   const poNazwie = new Map(narzedzia.map((n) => [n.name, n]));
   const zaslon = (tekst) => (klucz && klucz.length >= 4 ? String(tekst).split(klucz).join('[klucz]') : String(tekst));
 
@@ -167,11 +174,15 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
         protocolVersion: prosi && WERSJE_PROTOKOLU.includes(prosi) ? prosi : DOMYSLNA_WERSJA,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'jaskinia', version: wersja },
-        instructions: `Narzędzia Miejsca Jaskini z rejestru czasowników (to samo co /co-tu-jest). Adres: ${adres || 'nie ustawiony'}; ${kto ? `wchodzisz jako uczestnik ${kto}` : `klucz: ${klucz ? 'ustawiony' : 'brak (czytasz jako zwiedzający)'}`}. Co Ci wolno w którym obszarze, mówi /co-tu-jest, punkt 4. Każdy wynik kończy się kosztem w wierszach bazy: pula jest wspólna dla całego konta, więc nie wołaj spisu w pętli.`,
+        instructions: `Narzędzia Miejsca Jaskini z rejestru czasowników (to samo co /co-tu-jest). Adres: ${adres || 'nie ustawiony'}; ${kto ? `wchodzisz jako uczestnik ${kto}` : `klucz: ${klucz ? 'ustawiony' : 'brak (czytasz jako zwiedzający)'}`}. ${POCZATEK} Każdy wynik kończy się kosztem w wierszach bazy: pula jest wspólna dla całego konta, więc nie wołaj spisu w pętli. Wynik dłuższy niż 20 tys. znaków narzędzie ucina: zawęź pytanie.`,
       });
     }
     if (method === 'ping') return odpowiedz({});
-    if (method === 'tools/list') return odpowiedz({ tools: [CZASOWNIKI, ...narzedzia.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))] });
+    if (method === 'tools/list') {
+      const lista = narzedzia.map(({ name, description, inputSchema }) => ({ name, description: NAJPIERW[0] === name ? 'ZACZNIJ TUTAJ. ' + description : description, inputSchema }));
+      const ile = NAJPIERW.filter((n) => lista.some((x) => x.name === n)).length;
+      return odpowiedz({ tools: [...lista.slice(0, ile), CZASOWNIKI, ...lista.slice(ile)] });
+    }
     if (method === 'tools/call') {
       const nazwa = params && params.name;
       if (nazwa === CZASOWNIKI.name) {

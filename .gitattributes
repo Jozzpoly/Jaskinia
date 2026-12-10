@@ -1,0 +1,4 @@
+# Zbudowana twarz (tools/twarz-zbuduj.mjs) ma zawsze końce linii LF, a sprawdzian worker/twarz-zbudowana.test.mjs i
+# `node tools/twarz-zbuduj.mjs --sprawdz` porównują ją bajt w bajt z budową. Na Windows (core.autocrlf=true) git wydawał te pliki
+# z CRLF i sprawdzian był czerwony bez powodu po każdym pobraniu (karta twarzy Fable H-B, 10 XII 2026; potwierdzone tego dnia).
+public/jaskinia/** text eol=lf

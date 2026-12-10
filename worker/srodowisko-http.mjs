@@ -109,7 +109,16 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka === '/rzeczy') return tekst(listaRzeczy(w, { ...filtrZAdresu(w, p), pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
     if (sciezka.startsWith('/rzecz/')) { const t = stronaRzeczy(w, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null) }); return t === null ? tekst('Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n', 404) : tekst(t); }
-    if (sciezka === '/api/srodowisko/opis') return json({ ok: true, ...opisDane(w, opcje) });
+    // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026). Narzędzie agenta ucina wynik na 20 tys. znaków, a cały opis ma ich
+    // kilkadziesiąt tysięcy, więc identyfikatory obszarów mogły wypaść z ucięcia (list Muse z 05:15). Koszt liczenia ten sam.
+    if (sciezka === '/api/srodowisko/opis') {
+      const d = opisDane(w, opcje);
+      const czesci = (p.get('czesci') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if (!czesci.length) return json({ ok: true, ...d });
+      const nieznane = czesci.filter((c) => !Object.hasOwn(d, c));
+      if (nieznane.length) return json({ ok: false, status: 400, blad: `nie ma takich części opisu: ${nieznane.join(', ')}; są: ${Object.keys(d).join(', ')}` });
+      return json({ ok: true, ...Object.fromEntries(czesci.map((c) => [c, d[c]])) });
+    }
     if (sciezka === '/api/srodowisko/puls') return json({ ok: true, akt: w.ostatniNr() });
     // Moje ostatnie gesty (do guzika "cofnij" i do pytania "co ostatnio zrobiłem") i widok w wybranej chwili.
     if (sciezka === '/api/srodowisko/gesty') return kto ? json({ ok: true, kto, gesty: w.gestyDla(kto, liczba(p.get('ile')) || 20) }) : json({ ok: false, status: 401, blad: 'gesty są czynnościami uczestnika: do ich listy potrzebny jest klucz' });
@@ -157,7 +166,17 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     // Lista rodzajów oczami czytającego: kształt leżący w obszarze, którego czytający nie widzi, nie stoi na liście.
     // Do 18 XI ta jedna trasa czytała surowe środowisko zapisem [...s.ksztalty()], którego strażnik W7 nie widział.
-    if (sciezka === '/api/srodowisko/ksztalty') return json({ ok: true, ksztalty: [...w.ksztalty().values()].map((k) => ({ ...k.cechy, rzecz: k.id, wersja: k.wersja })) });
+    // ?rodzaj=slowo/1 (albo kilka po przecinku): tylko te kształty (10 XII 2026, z tego samego listu Muse: cała lista ucinała się
+    // w narzędziu agenta przed kształtem, którego potrzebował). Rodzaj, którego nie ma, to 404 z listą tych, które są.
+    if (sciezka === '/api/srodowisko/ksztalty') {
+      const wszystkie = [...w.ksztalty().values()].map((k) => ({ ...k.cechy, rzecz: k.id, wersja: k.wersja }));
+      const chce = (p.get('rodzaj') || '').split(',').map((x) => x.trim()).filter(Boolean);
+      if (!chce.length) return json({ ok: true, ksztalty: wszystkie });
+      const wybrane = wszystkie.filter((k) => chce.includes(k.dla));
+      const brak = chce.filter((r) => !wybrane.some((k) => k.dla === r));
+      if (brak.length) return json({ ok: false, status: 404, blad: `nie ma kształtu rodzaju ${brak.join(', ')}; są: ${wszystkie.map((k) => k.dla).sort().join(', ')}` });
+      return json({ ok: true, ksztalty: wybrane });
+    }
   }
   if (request.method === 'POST') {
     if (sciezka === '/api/srodowisko/ruch') {
