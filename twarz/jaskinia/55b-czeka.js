@@ -5,55 +5,59 @@
       accepting would show something to more people than before);
    2. both directions of the conversation under his remarks: the agents' latest answers, and his remarks still waiting
       for one (55-feedback.js reads them; nothing is read twice).
-   Messages from agents to him without a remark come into the same list when the house has one kind of message (decision
-   W0 in the Commons komunikator document, N2 chapter); this window does not care what kind a waiting thing is, only what
-   it waits for. It is a window kind like any other: any layout may hold it, beside a game or the statistics. A small
-   count in the bar says how much waits for him and opens it. Until 10 Dec only the host page (/srodowisko/, which this
-   face never shows) could accept a proposal, so the first one an agent ever left (Muse, 10 Dec 04:13 UTC) waited unseen.
-   Reading the waiting proposals costs about 6 rows of the account's shared daily pool (x-koszt at his address, 10 Dec);
-   the list is read when the face starts, when the tab comes back, after his own move and at most once a minute. */
+   Second pass the same night, after a cheaper model compared the first one with his words (Commons, rundy/2026-12-10-
+   tydzien-fable/sumienie/n2-w1-czeka-na-ciebie.md): he may leave a thing unanswered for weeks ("Nie teraz": it stops
+   counting in the bar and waits apart, on every device, because it lives in the window's own state, which travels with
+   his layouts); every proposal says in words what accepting changes, why it waits on him and what happens if he does
+   nothing (the old list "Czeka na Ciebie" asked for both); areas have names, not ids; a remark and a proposal lead to the
+   project they are about and to the layout of the moment; an empty list says honestly that agents still ask him in
+   chat until the house has one kind of message (decision W0 in the Commons komunikator document, N2 chapter).
+   The arithmetic is pure and lives in czeka-rachunki.mjs (checked in Node: worker/czeka-rachunki.test.mjs).
+   It is a window kind like any other: any layout may hold it. Reading the waiting proposals costs about 6 rows of the
+   account's shared daily pool (x-koszt at his address, 10 Dec); areas, when a proposal lies outside the main one, one
+   more read per page (pola=, a few KB). Read when the face starts, when the tab comes back, after his own move and at
+   most once a minute. */
 ICONS.t_czeka = 'M2 9.5h3.4l1 1.8h3.2l1-1.8H14 M2 9.5 3.8 3.5h8.4L14 9.5v4H2z';
 const CZ_SPIS = '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka&ile=50';
+const CZ_OBSZARY = '/api/srodowisko/spis?rodzaj=obszar/1&pola=id,tytul&ile=200';
 const CZ_SWIEZE = 60e3;
-const CZ = { t: 0, lista: null, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set() };
-const CZ_CZYN = { poloz: 'położyć', odloz: 'odłożyć', przywroc: 'przywrócić', cofnij: 'cofnąć do wcześniejszej wersji', kopiuj: 'skopiować' };
-const CZ_RODZAJ = { 'slowo/1': 'słowo', 'gosc/1': 'narzędzie', 'projekt/1': 'projekt', 'obszar/1': 'obszar', 'widok/1': 'układ widoku',
-  'zestaw/1': 'zestaw ustawień', 'grupa/1': 'grupę', 'kod/1': 'kod', 'wiadomosc/1': 'wiadomość' };
-/* one waiting proposal from the house's list; anything not shaped like one is left out, never guessed */
-function czekaZ(r) {
-  if (!r || r.rodzaj !== 'propozycja/1' || typeof r.id !== 'string' || !/^[0-9a-z]{26}$/.test(r.id)) return null;
-  const c = obj(r.cechy);
-  if (c.stan !== 'czeka') return null;
-  const tr = obj(c.tresc), cechy = obj(tr.cechy);
-  return { id: r.id, od: lstr(c.od, 60) || '?', co: lstr(c.co, 20) || 'poloz', rodzaj: lstr(c.rodzaj, 40), rzecz: typeof c.rzecz === 'string' ? c.rzecz : null,
-    obszar: 'obszar' in tr ? tr.obszar : (r.obszar ?? null), cechy, powod: lstr(tr.powod, 400),
-    kiedy: Date.parse(r.utworzono || r.zmieniono) || 0 };
+const CZ = { t: 0, surowe: null, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
+const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
+const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
+/* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when); the union over all his layouts counts */
+function czPozniej() {
+  const s = new Set();
+  for (const sp of arr(store && store.spaces)) for (const w of Object.values(obj(sp.L && sp.L.wins))) if (w && w.type === 'czeka') for (const id of Object.keys(obj(w.st && w.st.pozniej))) s.add(id);
+  return s;
 }
-/* what the proposal wants, in one sentence: the verb, the kind, and the new thing's name or the first words of its text */
-function czekaCo(p) {
-  const rodz = CZ_RODZAJ[p.rodzaj] || p.rodzaj || t('rzecz');
-  const nazwa = lstr(p.cechy.nazwa || p.cechy.tytul || p.cechy.temat || p.cechy.imie || p.cechy.tresc || '', 140);
-  if (p.rzecz) return t('{0} ({1})', t(CZ_CZYN[p.co] || p.co), rodz) + (nazwa ? ': „' + nazwa + '”' : '');
-  return t('dołożyć {0}', rodz) + (nazwa ? ': „' + nazwa + '”' : '');
-}
-const czekaGdzie = p => p.obszar == null ? t('w obszarze głównym domu') : t('w obszarze {0}', p.obszar);
 function czytajCzeka(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
   if (CZ.wait) return CZ.wait;
-  if (!force && CZ.lista && Date.now() - CZ.t < CZ_SWIEZE) return Promise.resolve(CZ.lista);
-  CZ.wait = fetch(new URL(CZ_SPIS, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
-    .then(r => (r.ok ? r.json() : null))
-    .then(d => {
-      if (d && Array.isArray(d.rzeczy)) { CZ.lista = d.rzeczy.map(czekaZ).filter(Boolean).sort((a, b) => b.kiedy - a.kiedy); CZ.t = Date.now(); }
-      return CZ.lista;
+  if (!force && CZ.surowe && Date.now() - CZ.t < CZ_SWIEZE) return Promise.resolve(CZ.surowe);
+  CZ.wait = Promise.all([czRach(), fetch(new URL(CZ_SPIS, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(r => (r.ok ? r.json() : null))])
+    .then(([m, d]) => {
+      if (d && Array.isArray(d.rzeczy)) { CZ.surowe = d.rzeczy.map(m.propozycjaZ).filter(Boolean).sort((a, b) => b.kiedy - a.kiedy); CZ.t = Date.now(); }
+      if (CZ.surowe && CZ.surowe.some(p => p.obszar != null)) czytajObszary();
+      return CZ.surowe;
     })
-    .catch(() => CZ.lista)
+    .catch(() => CZ.surowe)
     .finally(() => { CZ.wait = null; czekaPokaz(); });
   return CZ.wait;
 }
-/* the count in the bar is for him only: nothing waits on a guest */
+/* the names of areas, once per page and only when a proposal lies outside the main area */
+function czytajObszary() {
+  if (CZ.obszary || CZ.obszaryWait) return;
+  CZ.obszaryWait = fetch(new URL(CZ_OBSZARY, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => { if (d && Array.isArray(d.rzeczy)) CZ.obszary = Object.fromEntries(d.rzeczy.filter(x => x && typeof x.id === 'string').map(x => [x.id, { nazwa: lstr(x.tytul || (x.cechy && x.cechy.nazwa), 60) }])); })
+    .catch(() => {})
+    .finally(() => { CZ.obszaryWait = null; czekaPokaz(); });
+}
+/* the count in the bar is for him only and leaves out what he set aside: nothing waits on a guest */
 function czekaPokaz() {
-  const n = miejsceJa && CZ.lista ? CZ.lista.length : 0;
+  const pozniej = czPozniej();
+  const n = miejsceJa && CZ.surowe ? CZ.surowe.filter(p => !pozniej.has(p.id)).length : 0;
   if (CZ.btn) {
     CZ.btn.hidden = !n;
     CZ.btn.querySelector('.cz-ile').textContent = String(n);
@@ -72,6 +76,7 @@ function czekaStart() {
   czytajCzeka(true);
   addEventListener('visibilitychange', () => { if (!document.hidden) czytajCzeka(); });
   setInterval(() => { if (!document.hidden) czytajCzeka(); }, 5 * CZ_SWIEZE); // a tab left open still learns of a new proposal
+  document.addEventListener('jk:stan', () => czekaPokaz()); // "Nie teraz" set on another device came in with his layouts
 }
 /* the owner's move on a proposal: the house's own move (POST /api/srodowisko/ruch), as on the host page */
 function czekaRuch(p, co, extra = {}) {
@@ -81,19 +86,19 @@ function czekaRuch(p, co, extra = {}) {
     .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
     .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }));
 }
-function czekaRozstrzygnij(p, co, anchor, extra = {}) {
+function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
   CZ.bledy.delete(p.id);
   return czekaRuch(p, co, extra).then(({ status, odp }) => {
     if (status >= 200 && status < 300 && odp.ok !== false) {
       const przyjeta = co === 'przyjmij';
       logEv(przyjeta ? t('propozycja przyjęta: {0}', p.od) : t('propozycja odrzucona: {0}', p.od));
-      jtoast(przyjeta ? t('Przyjęte: {0} od {1}. Leży teraz w domu.', czekaCo(p), p.od) : t('Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.', p.od), null, 9000);
+      jtoast(przyjeta ? t('Przyjęte: {0} od {1}. Leży teraz w domu.', m.coChce(p), p.od) : t('Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.', p.od), null, 9000);
       CZ.mimo.delete(p.id);
       return czytajCzeka(true);
     }
     // the house wants a conscious publication: say what it said, and ask once
     if (status === 409 && odp.publikacja) {
-      askPop(anchor, { title: t('To jest publikacja'), text: String(odp.blad || ''), ok: t('Przyjmij i pokaż'), okClass: 'warn' }, () => czekaRozstrzygnij(p, co, anchor, { ...extra, publikuj: true }));
+      askPop(anchor, { title: t('To jest publikacja'), text: String(odp.blad || ''), ok: t('Przyjmij i pokaż'), okClass: 'warn' }, () => czekaRozstrzygnij(m, p, co, anchor, { ...extra, publikuj: true }));
       return null;
     }
     // what the proposal switches on changed since it was made: the second click accepts today's version knowingly
@@ -106,41 +111,55 @@ function czekaRozstrzygnij(p, co, anchor, extra = {}) {
     return null;
   });
 }
-function czekaPowodPop(p, anchor) {
+function czekaPowodPop(m, p, anchor) {
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Dlaczego nie'), placeholder: t('Dlaczego nie (zostanie przy propozycji, agent to przeczyta)') });
-  const ok = () => { const w = inp.value.trim(); close(); czekaRozstrzygnij(p, 'odrzuc', anchor, w ? { powod: w } : {}); };
+  const ok = () => { const w = inp.value.trim(); close(); czekaRozstrzygnij(m, p, 'odrzuc', anchor, w ? { powod: w } : {}); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odrzuć z powodem') },
-    h('h3', { text: t('Odrzuć z powodem') }), h('p', { class: 'uw-ctx', text: czekaCo(p) }), inp,
+    h('h3', { text: t('Odrzuć z powodem') }), h('p', { class: 'uw-ctx', text: m.coChce(p) }), inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Odrzuć'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' }))), anchor);
   inp.focus();
 }
-/* the full proposal: a word's text whole, any other kind as its traits */
-function czekaTresc(p) {
-  const tekst = p.rodzaj === 'slowo/1' || p.rodzaj === 'wiadomosc/1' ? String(p.cechy.tresc || '') : JSON.stringify(p.cechy, null, 1);
-  return h('details', { class: 'cz-tresc' }, h('summary', { text: t('Całość') }), h('pre', { text: tekst.slice(0, 6000) }));
+/* the project a house id stands for (the face knows repo/1 ids by name: estate.zrodla.repo_id) */
+function czProjekt(id) {
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const name = Object.keys(ids).find(n => ids[n] === id);
+  return name && R[name] ? R[name] : null;
 }
-function czekaWiersz(p) {
-  const ja = !!miejsceJa, blad = CZ.bledy.get(p.id);
+const czProjektPoNazwie = n => (n ? Object.values(R).find(r => r.short === n || r.name === n) || null : null);
+function czekaWiersz(m, p, c, odlozona) {
+  const ja = !!miejsceJa, blad = CZ.bledy.get(p.id), d = m.dane(p);
   const kiedy = p.kiedy ? ago(Math.round(p.kiedy / 1000)) : '';
-  return h('li', { class: 'cz-p' },
+  const obsz = CZ.obszary || {};
+  const proj = czProjekt(p.rzecz) || arr(p.cechy.dotyczy).map(czProjekt).find(Boolean) || null;
+  const ustaw = patch => { c.win.st.pozniej = { ...obj(c.win.st.pozniej), ...patch }; for (const k of Object.keys(c.win.st.pozniej)) if (c.win.st.pozniej[k] == null) delete c.win.st.pozniej[k]; c.save(); czekaPokaz(); };
+  return h('li', { class: 'cz-p' + (odlozona ? ' cz-odl' : '') },
     h('div', { class: 'sl-main' },
-      h('b', { class: 'cz-co', text: t('{0} proponuje {1}', p.od, czekaCo(p)) }),
-      h('small', { text: [czekaGdzie(p), kiedy, p.powod ? t('powód: {0}', p.powod) : ''].filter(Boolean).join(' · ') }),
-      czekaTresc(p),
+      h('b', { class: 'cz-co', text: t('{0} proponuje {1}', p.od, m.coChce(p)) }),
+      h('small', { text: [m.gdzie(p, obsz), kiedy, p.powod ? t('powód agenta: {0}', p.powod) : ''].filter(Boolean).join(' · ') }),
+      h('p', { class: 'uw-ans cz-zmieni', text: m.coZmieni(p, obsz) }),
+      odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz) + ' ' + m.coJesliNic(p) }),
+      h('details', { class: 'cz-tresc' }, h('summary', { text: p.rodzaj === 'slowo/1' ? t('Całe słowo') : t('Dane propozycji') }),
+        h('pre', { text: d.tekst }), d.uciete ? h('small', { text: t('(ucięte: pokazane {0} z {1} znaków; całość w domu)', d.tekst.length, d.znakow) }) : null),
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
-      h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') })),
+      h('span', { class: 'cz-linki' },
+        proj ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', proj.short || proj.name), onclick: () => c.select(proj.name) }) : null,
+        h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') }))),
     ja ? h('div', { class: 'sl-acts cz-acts' },
-      h('button', { class: 'btn', type: 'button', text: CZ.mimo.has(p.id) ? t('Przyjmij w dzisiejszej wersji') : t('Przyjmij'), 'aria-label': t('Przyjmij: {0}', czekaCo(p)),
-        onclick: e => czekaRozstrzygnij(p, 'przyjmij', e.currentTarget, CZ.mimo.has(p.id) ? { mimo_zmian: true } : {}) }),
-      h('button', { class: 'btn ghost', type: 'button', text: t('Odrzuć'), 'aria-label': t('Odrzuć: {0}', czekaCo(p)), onclick: e => czekaRozstrzygnij(p, 'odrzuc', e.currentTarget) }),
-      h('button', { class: 'btn ghost', type: 'button', text: t('z powodem'), 'aria-label': t('Odrzuć z powodem: {0}', czekaCo(p)), onclick: e => czekaPowodPop(p, e.currentTarget) }))
+      h('button', { class: 'btn', type: 'button', text: CZ.mimo.has(p.id) ? t('Przyjmij w dzisiejszej wersji') : t('Przyjmij'), 'aria-label': t('Przyjmij: {0}', m.coChce(p)),
+        onclick: e => czekaRozstrzygnij(m, p, 'przyjmij', e.currentTarget, CZ.mimo.has(p.id) ? { mimo_zmian: true } : {}) }),
+      h('button', { class: 'btn ghost', type: 'button', text: t('Odrzuć'), 'aria-label': t('Odrzuć: {0}', m.coChce(p)), onclick: e => czekaRozstrzygnij(m, p, 'odrzuc', e.currentTarget) }),
+      h('button', { class: 'btn ghost', type: 'button', text: t('z powodem'), 'aria-label': t('Odrzuć z powodem: {0}', m.coChce(p)), onclick: e => czekaPowodPop(m, p, e.currentTarget) }),
+      odlozona
+        ? h('button', { class: 'btn ghost', type: 'button', text: t('Wróć do listy'), title: t('Znów liczy się w pasku'), onclick: () => ustaw({ [p.id]: null }) })
+        : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: () => ustaw({ [p.id]: Date.now() }) }))
       : null);
 }
-/* the conversation under his remarks, both directions, from what 55-feedback.js already read (rozmowaDomu) */
-function czekaRozmowa() {
+/* the conversation under his remarks, both directions, from what 55-feedback.js already read (rozmowaDomu); each one
+   leads to its project and to the layout of the moment it was written in */
+function czekaRozmowa(c) {
   if (!miejsceJa || !rozmowaDomu || !Array.isArray(rozmowaDomu.uwagi)) return [];
   const odp = [], bez = [];
   for (const u of rozmowaDomu.uwagi) {
@@ -151,41 +170,53 @@ function czekaRozmowa() {
   odp.sort((a, b) => Date.parse(b.o.kiedy) - Date.parse(a.o.kiedy));
   bez.sort((a, b) => Date.parse(b.kiedy) - Date.parse(a.kiedy));
   const kiedy = s => { const ms = Date.parse(s); return ms ? ago(Math.round(ms / 1000)) : ''; };
+  const dokad = u => {
+    const r = czProjektPoNazwie(u.projekt), sp = u.uklad ? store.spaces.find(s => spaceName(s) === u.uklad) : null;
+    return h('span', { class: 'cz-linki' },
+      r ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', r.short || r.name), onclick: () => c.select(r.name) }) : null,
+      sp && sp !== space ? h('button', { class: 'jk-tb', type: 'button', text: t('Układ „{0}” z tej chwili', u.uklad), onclick: () => setSpace(sp.id) }) : null);
+  };
   const sekcje = [];
   if (odp.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Ostatnie odpowiedzi na Twoje uwagi') }),
     h('ul', { class: 'set-list cz-list' }, odp.slice(0, 5).map(({ u, o }) => h('li', null, h('div', { class: 'sl-main' },
       h('b', { text: t('{0}: {1}', o.od, noteTitle(o.tresc)) }),
       h('small', { text: [kiedy(o.kiedy), t('pod uwagą „{0}”', noteTitle(u.tresc))].filter(Boolean).join(' · ') }),
-      h('p', { class: 'uw-ans', text: o.tresc })))))));
+      h('p', { class: 'uw-ans', text: o.tresc }), dokad(u)))))));
   if (bez.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Twoje uwagi czekają na odpowiedź') }),
     h('ul', { class: 'set-list cz-list' }, bez.slice(0, 5).map(u => h('li', null, h('div', { class: 'sl-main' },
-      h('b', { text: noteTitle(u.tresc) }), h('small', { text: [t('w domu od {0}', kiedy(u.kiedy)), t('agenci ją widzą')].filter(Boolean).join(' · ') })))))));
+      h('b', { text: noteTitle(u.tresc) }), h('small', { text: [t('w domu od {0}', kiedy(u.kiedy)), t('agenci ją widzą')].filter(Boolean).join(' · ') }), dokad(u)))))));
   return sekcje;
 }
 function renderCzeka(box, c) {
   const body = h('div', { class: 'jk-pad cz-w' });
+  let m = null;
   const draw = () => {
-    const lista = CZ.lista || [];
+    if (!m) { body.replaceChildren(h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
     const ja = !!miejsceJa;
+    const { teraz, odlozone } = m.podziel(CZ.surowe || [], czPozniej());
     body.replaceChildren(
       h('section', { class: 'cz-s' },
-        h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, lista.length ? h('span', { class: 'cz-n', text: String(lista.length) }) : null),
+        h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
-          : CZ.lista === null ? h('p', { class: 'set-note', text: t('Czytam z domu…') })
-            : lista.length ? h('ul', { class: 'set-list cz-list' }, lista.map(czekaWiersz))
-              : h('p', { class: 'set-note', text: ja ? t('Nic nie czeka na Twoje słowo. Gdy agent coś zaproponuje albo o coś poprosi, zobaczysz to tutaj, a liczba pojawi się w pasku u góry.') : t('Nic nie czeka na słowo właściciela.') }),
-        lista.length && !ja ? h('p', { class: 'set-note', text: t('Przyjmuje albo odrzuca właściciel.') }) : null),
-      ...czekaRozmowa(),
+          : CZ.surowe === null ? h('p', { class: 'set-note', text: t('Czytam z domu…') })
+            : teraz.length ? h('ul', { class: 'set-list cz-list' }, teraz.map(p => czekaWiersz(m, p, c, false)))
+              : h('p', { class: 'set-note', text: ja ? t('Żaden agent nic Ci teraz nie proponuje. Uwaga: prośby i pytania agentów do Ciebie przychodzą dziś jeszcze w rozmowie z nimi (czat), nie tutaj; dojdą tutaj, gdy dom będzie miał jeden rodzaj wiadomości.') : t('Żaden agent nic teraz nie proponuje właścicielowi.') }),
+        teraz.length && !ja ? h('p', { class: 'set-note', text: t('Przyjmuje albo odrzuca właściciel.') }) : null),
+      odlozone.length ? h('section', { class: 'cz-s' },
+        h('details', { class: 'cz-odlozone' }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlozone.length) }),
+          h('ul', { class: 'set-list cz-list' }, odlozone.map(p => czekaWiersz(m, p, c, true))))) : null,
+      ...czekaRozmowa(c),
       h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) }));
   };
   CZ.rysuj.add(draw);
   c.onDispose(() => CZ.rysuj.delete(draw));
   draw();
   box.append(body);
+  czRach().then(mod => { m = mod; draw(); }).catch(e => { body.replaceChildren(h('p', { class: 'set-note', text: t('Okno nie dało się wczytać: {0}', String(e && e.message || e)) })); });
   czytajCzeka();
   if (miejsceJa) askRozmowa().then(() => draw());
 }
 Object.assign(TYPES, {
   // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key; 40-types.js sets it only for its own kinds
-  czeka: { group: 'misc', key: 'czeka', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'Co agenci proponują i o co proszą: przyjmujesz albo odrzucasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
+  czeka: { group: 'misc', key: 'czeka', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'Co agenci proponują i o co proszą: przyjmujesz, odrzucasz albo odkładasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
 });
