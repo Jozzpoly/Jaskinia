@@ -82,7 +82,7 @@ export const TABELA_ODCZUCIA = Object.freeze([
   L('odczucie.blysk.alfa', 0.35, [0, 0.8, 0.05], [0, 1], '', 'Największa jasność błysku (krycie białej smugi) przy pełnej prędkości zbliżania.', G + ' / Błysk'),
   L('odczucie.blysk.zanik', 160, [30, 600, 10], [10, 3000], 'ms', 'Stała czasowa gaśnięcia błysku.', G + ' / Błysk'),
   L('odczucie.blysk.predkosc', 800, [100, 3000, 50], [50, 20000], 'px/s', 'Prędkość zbliżania, od której błysk jest pełny; wolniejsze przyleganie jest ledwo widać.', G + ' / Błysk'),
-  W('odczucie.fala', true, 'Fala przejścia: przy przełączniku albo suwaku stanu rzeczy ruszają kolejno, od miejsca gestu na zewnątrz. Opóźnienie rośnie z odległością rzeczy od gestu.', G + ' / Fala'),
+  W('odczucie.fala', false, 'Fala przejścia: przy przełączniku albo suwaku stanu rzeczy ruszają kolejno, od miejsca gestu na zewnątrz. Opóźnienie rośnie z odległością rzeczy od gestu. Domyślnie wyłączona (jego słowa o fali: „zbyt dla efektu”); włącza ją preset Soczyście w oknie Strojenie.', G + ' / Fala'),
   L('odczucie.fala.ms_na_px', 0.3, [0, 1, 0.05], [0, 5], 'ms na px', 'Ile milisekund opóźnienia daje piksel odległości od miejsca gestu.', G + ' / Fala'),
   L('odczucie.fala.maks', 400, [0, 1000, 10], [0, 1200], 'ms', 'Największe opóźnienie (dalsze rzeczy nie czekają dłużej).', G + ' / Fala'),
   W('odczucie.pyl', false, 'Pył styku: drobiny z miejsca uderzenia; liczba, kierunek i prędkość z uderzenia (szybkie, głębokie uderzenie daje więcej i dalej). Domyślnie wyłączony.', G + ' / Pył'),

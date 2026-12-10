@@ -59,9 +59,31 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const ramka = h('div', { class: 'prz-ramka', hidden: true });
   const linia = h('div', { class: 'prz-linia', hidden: true });
   const pyl = h('canvas', { class: 'prz-pyl', 'aria-hidden': 'true' });
-  const budowa = h('div', { class: 'prz-budowa', title: t_('Przestrzeń jest w budowie: warstwa 1a. Mów, co nie gra.'), text: t_('w budowie') });
-  scena.append(warstwaDz, cien, warstwaKart, linia, ramka, pyl);
-  root.append(scena, budowa);
+  const budowa = h('div', { class: 'prz-budowa', title: t_('Przestrzeń jest w budowie: warstwy 1a i 1b. Mów, co nie gra.'), text: t_('w budowie') });
+  // oko 1b: kropkowana siatka stanu stałego (idzie z kamerą), pola rodzin pod kartami, pas na dole okna (legenda rampy
+  // w stanie ciekłym, przybliżenie w stałym), mapka i znak „rzeczy są tam”, gdy nie wszystko widać, pas sporu dwóch urządzeń
+  const siatka = h('div', { class: 'prz-siatka', 'aria-hidden': 'true' });
+  const warstwaPol = h('div', { class: 'prz-pola', 'aria-hidden': 'true' });
+  scena.append(siatka, warstwaPol, warstwaDz, cien, warstwaKart, linia, ramka, pyl);
+  const LEG = [['--h5', 'dobę temu'], ['--h4', '3 dni'], ['--h3', 'tydzień'], ['--h2', '2 tygodnie'], ['--h1', 'miesiąc'], ['--h0', 'dawniej']];
+  const legenda = h('div', { class: 'prz-legenda', 'aria-label': t_('Kolor: ostatni commit w chwili danych') },
+    h('span', { class: 'prz-lg-cap', text: t_('Ostatni commit:') }),
+    LEG.map(([c0, tx]) => h('span', { class: 'prz-lg-i' }, h('i', { style: `background: var(${c0})` }), t_(tx))),
+    h('span', { class: 'prz-lg-i' }, h('i', { class: 'pusto' }), t_('pusto')),
+    h('span', { class: 'prz-lg-i' }, h('i', { class: 'krzyz' }), t_('zakończone')),
+    h('span', { class: 'prz-lg-i' }, h('b', { class: 'prz-u', text: '2' }), t_('ustalenia do Twojej decyzji')));
+  const zoomMniej = h('button', { class: 'prz-zb', type: 'button', title: t_('Oddal (kółko w dół)'), 'aria-label': t_('Oddal'), text: '−', onclick: () => zoomStaly(-1) });
+  const zoomIle = h('span', { class: 'prz-zi', title: t_('Przybliżenie stanu stałego') });
+  const zoomWiecej = h('button', { class: 'prz-zb', type: 'button', title: t_('Przybliż (kółko w górę)'), 'aria-label': t_('Przybliż'), text: '+', onclick: () => zoomStaly(1) });
+  const zoomCaly = h('button', { class: 'prz-zb', type: 'button', title: t_('Pokaż wszystko (Home albo 0)'), 'aria-label': t_('Pokaż wszystko'), text: '⤢', onclick: () => pokazWszystko() });
+  const zoom = h('div', { class: 'prz-zoom' }, zoomMniej, zoomIle, zoomWiecej, zoomCaly);
+  const pasDol = h('div', { class: 'prz-dol' }, legenda, zoom, budowa);
+  const mapka = h('canvas', { class: 'prz-mapka', title: t_('Mapka: kliknij, żeby tam pojechać'), hidden: true });
+  const powrot = h('button', { class: 'prz-powrot', type: 'button', hidden: true, title: t_('Rzeczy są poza oknem. Kliknij: pokaż wszystko (Home)') }, h('i', { class: 'prz-strz', 'aria-hidden': 'true', text: '➜' }), h('span', { text: t_('rzeczy są tam') }));
+  const sporZdanie = h('span', { class: 'prz-spor-z' });
+  const sporGuzik = h('button', { class: 'jk-tb prz-g', type: 'button', text: t_('przywróć moje'), onclick: () => { zapis.przywrocMoje(); przeliczStaly(); przeliczCiekly(); budujReke(); plynWszystko(); popros(); rysujPasek(); } });
+  const spor = h('div', { class: 'prz-spor', role: 'status', hidden: true }, sporZdanie, sporGuzik);
+  root.append(scena, mapka, powrot, spor, pasDol);
   box.append(root);
 
   // --- dane ------------------------------------------------------------------------------------------------------
@@ -133,7 +155,10 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let daneCzekaja = false;
   function dopasujKamere() {
     const g = staly && staly.granice;
-    if (g && g.w > 0 && okno.w > 0) reka.dopasuj(g, okno.w, okno.h, 24);
+    if (!(g && g.w > 0 && okno.w > 0)) return;
+    reka.dopasuj(g, okno.w, okno.h, 24);
+    const c = celPokazWszystko();
+    if (c) reka.kam = c;
   }
   // nazwa rodziny na półce (t = 0) niesie całą rodzinę (silnik: chwycRzeczy; wiersz R2)
   function chwytRodziny(e) {
@@ -260,6 +285,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       suwak.value = String(Math.round(t * 1000));
     }
     if (!reka) return;
+    if (krokKamery(czas)) dalej = true;
     const cel = cele();
     ostatnieCele = cel;
     const a = 1 - Math.exp(-dt / tau());
@@ -278,6 +304,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     rysujKarty(czas);
     rysujDzielnice();
     rysujNakladki();
+    rysujPowierzchnie();
+    if (brudnych > 0) dalej = true;
     if (od.czynne(czas)) dalej = true;
     if (reka.wLocie()) dalej = true;
     klatki.push(performance.now() - t0); if (klatki.length > 600) klatki.shift();
@@ -408,7 +436,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const imieA = h('div', { class: 'prz-imie' }), imieB = h('div', { class: 'prz-imie', style: 'opacity:0' }), imieBox = h('div', { class: 'prz-imiebox' }, imieA, imieB);
     const rp = r.repo;
     const znak = h('div', { class: 'prz-znak', 'aria-hidden': 'true' });
-    if (rp && P.znak) { try { znak.append(P.znak(rp, 46)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
+    // znak (płótno) i wykres (SVG) powstają dopiero, gdy rzecz pierwszy raz ma na nie miejsce: przy 300 rzeczach
+    // większość to drobne bez tekstu, a 300 płócien i 27 000 słupków w DOM kosztowało każdą klatkę
     const kropka = h('i', { class: 'prz-kropka', 'aria-hidden': 'true' });
     const zyT = h('span', { class: 'prz-zyt' });
     const czesci = {
@@ -484,9 +513,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     k.u.classList.toggle('hi', !!U.wysokie);
     k.u.title = U.czeka ? t_('{0} do Twojej decyzji', P.ile ? P.ile(U.czeka, 'ustalenie', 'ustalenia', 'ustaleń') : U.czeka) + (U.zdecydowane ? ' · ' + t_('{0} zdecydowanych', U.zdecydowane) : '') : '';
     k.czesci.czeka.replaceChildren(...(U.zdania || []).slice(0, 4).map((z) => h('div', { class: 'prz-czz' + (z.wysokie ? ' hi' : ''), text: z.tekst })));
-    const w = wykres(r);
-    k.czesci.wykres.replaceChildren(w.svg);
-    k.wykresSvg = w.svg;
+    const v = P.aktywnosc ? P.aktywnosc(rp, DNI_WYKRESU) : [];
+    const w = { suma: v.slice(-DNI_MIN).reduce((a0, b0) => a0 + b0, 0), sumaWsz: v.reduce((a0, b0) => a0 + b0, 0) };
+    if (k.wykresSvg) { k.wykresSvg.remove(); k.wykresSvg = null; }
     k.czesci.wykres.title = t_('Aktywność z {0} dni: {1}', DNI_MIN, P.ile ? P.ile(w.suma, 'commit', 'commity', 'commitów') : w.suma);
     k.pusty = { ostatni: !k.czesci.ostatni.textContent, autorzy: !k.czesci.autorzy.textContent, pr: !prs.length, opis: !k.czesci.opis.textContent, cytat: !k.czesci.cytat.textContent, krok: !k.czesci.krok.textContent, czeka: !(U.zdania && U.zdania.length), wykres: !w.sumaWsz, rodzina: !k.czesci.rodzina.textContent };
     k.ileZdan = Math.min(4, (U.zdania || []).length);
@@ -495,6 +524,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     k.ostatnie = '';
   }
   // wysokości części (px przy pełnej alfie), z odstępem nad częścią; wykres rośnie z rzeczą
+  let brudnych = 0, suwakCzas = 0, znakiBudzet = 6; // znak (płótno) rysuje się najwyżej po 6 na klatkę
   const WYS = { stopka: 20, zycie: 15, opis: 49, cytat: 34, czeka: 34, krok: 19, ostatni: 19, autorzy: 19, pr: 34, rodzina: 18 };
   const SZER_ZNAKU = 46;
   function rysujKarty(czas) {
@@ -508,6 +538,23 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const fraza = szukaj.trim().toLowerCase();
     const wk = 1 - t; // waga twarzy karty
     const tk = Math.round(t * 100);
+    // przy wielu rzeczach w czasie przejścia treść zostaje z ostatniego ułożenia (tylko płyta zmienia rozmiar i barwę);
+    // pełne ułożenie wraca w pierwszej klatce po przejściu
+    const tanio = (!!tAnim || performance.now() - suwakCzas < 160) && wyswietlane.size > 80;
+    let budzet = wyswietlane.size > 80 ? 36 : Infinity; // po tanim przejściu pełne ułożenie wraca po kawałku, nie jedną długą klatką
+    brudnych = 0; if (znakiBudzet <= 0) brudnych++; znakiBudzet = 6;
+    // punkt pośredni: mniejsze leży na wierzchu; rzecz zakryta w ponad połowie traci tekst (zostaje barwa)
+    const zakryte = new Map();
+    if (t > 0 && t < 1 && wyswietlane.size <= 150) {
+      const L0 = [...wyswietlane];
+      for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) {
+        const [ia, a0] = L0[i], [ib, b0] = L0[j];
+        const ix = Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x), iy = Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y);
+        if (ix <= 0 || iy <= 0) continue;
+        const pod = a0.w * a0.h >= b0.w * b0.h ? ia : ib;
+        zakryte.set(pod, (zakryte.get(pod) || 0) + ix * iy);
+      }
+    }
     for (const [id, p] of wyswietlane) {
       const r = poId.get(id);
       if (!r) continue;
@@ -518,29 +565,43 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const czyZazn = zazn.has(id) || (sr && zazn.has(sr.grupa));
       const stan = czyZazn ? 'z' : najechana === id || niesione.has(id) || (sr && sr.potracona) ? 'n' : '';
       const gasnie = fraza && !(`${r.nazwa} ${r.repo ? r.repo.name + ' ' + (r.repo.desc || '') : ''}`.toLowerCase().includes(fraza));
+      const zak = (zakryte.get(id) || 0) / Math.max(1, sw * sh) > 0.5;
+      k.kb.classList.toggle('zakryta', zak);
       const klucz = `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(sw * 10)},${Math.round(sh * 10)}|${stan}|${gasnie ? 1 : 0}|${niesione.has(id) ? 1 : 0}|${tk}`;
       if (klucz !== k.ostatnie) {
         const zmianaRozmiaru = !k.ostatnie || k.ostatnie.split('|')[0].split(',').slice(2).join() !== klucz.split('|')[0].split(',').slice(2).join() || k.tkOst !== tk;
         k.ostatnie = klucz; k.tkOst = tk;
-        k.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-        k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px';
+        if (tanio && k.baza) {
+          // przejście przy wielu rzeczach: rzecz zostaje w rozmiarze ostatniego ułożenia, a zmianę rozmiaru robi transformacja
+          // (bez przeliczania układu wnętrza w każdej klatce); pełne ułożenie wraca w pierwszej klatce po przejściu
+          k.el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${(sw / k.baza.w).toFixed(4)}, ${(sh / k.baza.h).toFixed(4)})`;
+        } else {
+          k.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+          k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px';
+          k.baza = { w: sw, h: sh };
+        }
+        k.el.style.zIndex = niesione.has(id) ? '20000' : String(10 + Math.min(9000, Math.round(2e5 / Math.max(1, sw * sh))));
         k.el.classList.toggle('zazn', !!czyZazn);
         k.el.classList.toggle('niesiona', niesione.has(id));
         k.el.classList.toggle('gasnie', !!gasnie);
         const b = barwy(k.stopien, wk, stan, k.ash);
         const kb = k.kb;
         kb.style.background = b.plyta;
-        kb.style.color = b.tusz;
-        kb.style.setProperty('--cichy', b.cichy);
-        kb.style.setProperty('--wk', wk.toFixed(3));
+        // tanie przejście: tusz i cichy tusz dziedziczy cała treść rzeczy (przeliczenie stylu wszystkich potomków), więc
+        // zmieniają się raz, po przejściu; płyta płynie w każdej klatce
+        if (!tanio || !k.tuszOst) { kb.style.color = b.tusz; kb.style.setProperty('--cichy', b.cichy); k.tuszOst = true; }
+        else if (tanio) k.brudna = true;
+        if (!tanio || !k.wkUstawione) { kb.style.setProperty('--wk', wk.toFixed(3)); k.wkUstawione = true; } // barwa słupków: poza tanim przejściem
         kb.classList.toggle('ash', k.ash);
         kb.classList.toggle('pusty', !k.ash && k.stopien == null);
         k.pas.style.background = czyZazn ? K.reka : b.zycie;
         k.pas.style.width = (czyZazn ? Math.max(4, 4 * wk) : 4 * wk) + 'px';
         k.kropka.style.background = b.zycie;
         k.blask.style.opacity = !k.ash && k.stopien != null && k.stopien >= 0.5 ? (t * t).toFixed(3) : '0';
-        if (zmianaRozmiaru) ulozRzecz(k, r, sw, sh, wk, przepis, sImie);
+        if (zmianaRozmiaru) { if (tanio || budzet <= 0) { k.brudna = true; if (!tanio) brudnych++; } else { budzet--; ulozRzecz(k, r, sw, sh, wk, przepis, sImie); } }
       }
+      if (k.brudna && !tanio && budzet <= 0) brudnych++;
+      else if (k.brudna && !tanio && budzet-- > 0) { k.brudna = false; k.ostatnie = ''; k.el.style.transform = `translate(${p.x}px, ${p.y}px)`; k.el.style.width = sw + 'px'; k.el.style.height = sh + 'px'; k.baza = { w: sw, h: sh }; ulozRzecz(k, r, sw, sh, wk, przepis, sImie); }
       // odczucie: transform wnętrza karty (osobno od układu)
       const e = od.dla(id, czas);
       const obrot = e.obrot || 0; // jeden obrót: z odczucia (silnik ma swój wyłączony, ustawienia przechyl: false)
@@ -557,8 +618,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const cn = tnij(e.cien || 0, 0, 48);
       const cs = cn > 0.05 ? `0 ${Math.min(16, cn * 0.5).toFixed(1)}px ${Math.min(40, cn * 1.25).toFixed(1)}px rgba(0,0,0,${tnij(0.16 + cn * 0.012, 0, 0.45).toFixed(2)})` : '';
       const bl = e.blysk && e.blysk.alfa > 0.01 ? { n: '0 -2px', s: '0 2px', e: '2px 0', w: '-2px 0' }[e.blysk.krawedz] : null;
-      const krawedz = wk > 0.02 ? `inset 0 0 0 1px color-mix(in srgb, var(--rule-2) ${Math.round(wk * 100)}%, transparent)` : '';
+      const krawedz = tanio ? (k.krawedzOst || '') : wk > 0.02 ? `inset 0 0 0 1px color-mix(in srgb, var(--rule-2) ${Math.round(wk * 100)}%, transparent)` : '';
       const sh2 = [cs, bl ? `inset ${bl} 0 color-mix(in srgb, var(--hand) ${Math.round(e.blysk.alfa * 100)}%, transparent)` : '', krawedz].filter(Boolean).join(', ');
+      if (!tanio) k.krawedzOst = krawedz;
       if (sh2 !== k.cien) { k.cien = sh2; k.kb.style.boxShadow = sh2; }
     }
     for (const [id, k] of karty) if (!wyswietlane.has(id)) { k.el.remove(); karty.delete(id); }
@@ -575,10 +637,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // więc żadna część nie wychodzi poza rzecz i nie wchodzi na inną; imię najpierw, sygnały w zarezerwowanym rogu.
   function ulozRzecz(k, r, sw, sh, wk, przepis, sImie) {
     const cz = new Map(M.skladRzeczy(przepis, sw, sh).map((c) => [c.co, c.alfa]));
-    const a = (co) => (k.pusty && k.pusty[co] ? 0 : cz.get(co) || 0);
+    // kafel mniejszy niż 64×40 nie niesie tekstu (zostaje barwa życia), chyba że to wąski wysoki pas na imię wzdłuż boku
+    const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 2.2 * sw);
+    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : cz.get(co) || 0);
     const kb = k.kb;
     k.el.classList.toggle('kropka', sw < 18 || sh < 14);
-    const padT = 5 + 4 * wk, padX = 7 + 4 * wk, padL = padX + 4 * wk;
+    // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
+    const fP = tnij((Math.min(sw, sh * 1.6) - 60) / 100, 0.55, 1);
+    const padT = (5 + 4 * wk) * fP, padX = (7 + 4 * wk) * fP, padL = padX + 4 * wk;
     kb.style.padding = `${padT.toFixed(1)}px ${padX.toFixed(1)}px ${padT.toFixed(1)}px ${padL.toFixed(1)}px`;
     kb.style.borderRadius = (3 + 7 * wk).toFixed(1) + 'px';
     // sygnały w rogu: liczba ustaleń do decyzji i kropka „nowe”
@@ -588,13 +654,15 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // w kaflu w rogu płyty (imię ustępuje mu miejsca), w karcie na narożniku poza płytą (imię ma całą szerokość)
     const wsz = wk * wk * (3 - 2 * wk);
     k.syg.style.top = (padT + 1 + (-8 - padT - 1) * wsz).toFixed(1) + 'px'; k.syg.style.right = (padX + 1 + (-8 - padX - 1) * wsz).toFixed(1) + 'px';
-    const sygW = ((aU >= 0.01 ? 21 : 0) + (aN >= 0.01 ? 10 : 0)) * (1 - wsz);
+    // w kaflu sygnały zajmują róg płyty; w karcie wchodzą na płytę tylko o 9 px narożnika, więc imię oddaje tyle, ile trzeba
+    const sygW = ((aU >= 0.01 ? 21 : 0) + (aN >= 0.01 ? 10 : 0)) * (1 - wsz) + (aU >= 0.01 || aN >= 0.01 ? Math.max(0, 11 - padX) * wsz : 0);
     // znak projektu: twarz karty, rośnie z rzeczą
     const aZ = a('znak') * wsz;
     const zs = tnij(Math.min(sh * 0.3, sw * 0.2), 22, SZER_ZNAKU);
     k.znak.style.width = ((zs + 9) * aZ).toFixed(1) + 'px'; k.znak.style.height = (zs * aZ).toFixed(1) + 'px';
     k.znak.style.opacity = String(aZ);
     k.znak.hidden = aZ < 0.01;
+    if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak && znakiBudzet-- > 0) { try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
     if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${(zs / SZER_ZNAKU).toFixed(3)})`;
     k.kol.style.paddingRight = sygW + 'px';
     // imię
@@ -604,7 +672,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const poleSzer = sw - padL - padX - (zs + 9) * aZ - sygW - 2; // 2 px zapasu na zaokrąglenie kubełka
     const poleWys = Math.min(Math.max(0, (sh - 2 * padT) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
     const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
-    const u = aI > 0.001 && (poleSzer > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, poleSzer, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion) : null;
+    let u = aI > 0.001 && (poleSzer > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, poleSzer, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion) : null;
+    // imię jest pierwsze: gdy nie mieści się w 62% wysokości, bierze całą wysokość nad stopką (reszta części ustąpi)
+    if (!u && aI > 0.001 && poleSzer > 10) { const pw2 = sh - 2 * padT - stopkaMin; if (pw2 > poleWys + 2) u = imieDla(r, poleSzer, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion); }
     const pion = !!(u && u.pionowo);
     if (pion) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości
     const wejscie = Math.min(1, aI * 2);
@@ -647,6 +717,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
     if (P2.wykres.alfa > 0.99) { const reszta = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0); if (reszta > 0) P2.wykres.wys += Math.min(reszta, Math.max(0, sh * 0.3 - P2.wykres.wys)); }
     // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
+    if (P2.wykres.wys > 0.5 && !k.wykresSvg) { k.wykresSvg = wykres(r).svg; k.czesci.wykres.replaceChildren(k.wykresSvg); }
     if (k.wykresSvg) { const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU)); k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`); }
     for (const co of ['zycie', 'wykres', 'opis', 'cytat', 'czeka', 'krok', 'ostatni', 'pr', 'autorzy', 'rodzina']) {
       const e = k.czesci[co], q = P2[co];
@@ -686,7 +757,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         if (!e) { e = h('div', { class: 'prz-dz' + (D.drobne ? ' drobne' : ''), 'data-klucz': D.klucz }); dzEl.set(klucz, e); warstwaDz.append(e); }
         const n = D.naglowek || { x: D.prostokat.x, y: D.prostokat.y, w: D.prostokat.w, h: 18 };
         const q = l ? M.lupa(new Map([[0, n]]), l, 1).get(0) : n;
-        e.textContent = D.drobne ? `${D.nazwa || t_('drobne')} · ${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : D.nazwa;
+        const tekst = D.drobne ? `${D.nazwa || t_('drobne')}|${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : `${D.nazwa}|${D.czlonkowie.length}`;
+        if (e.dataset.t !== tekst) { const [a0, b0] = tekst.split('|'); e.dataset.t = tekst; e.replaceChildren(h('span', { class: 'prz-dz-n', text: a0 }), h('span', { class: 'prz-dz-q', text: b0 })); e.title = D.drobne ? t_('Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca') : t_('{0}: {1}', D.nazwa, P.ile ? P.ile(D.czlonkowie.length, 'świat', 'światy', 'światów') : D.czlonkowie.length); }
         e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + 'px';
         e.style.fontSize = Math.max(9, Math.min(16, q.h * 0.62)) + 'px';
         e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
@@ -694,23 +766,142 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       }
     }
     if (t < 1 && staly) {
-      const kam = reka.kam;
+      // pole rodziny: obrys tego, gdzie jej rzeczy SĄ na ekranie (półka mogła się rozjechać ręką), z miejscem na nazwę;
+      // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę
+      const aP = tnij(1 - t * 2, 0, 1);
       for (const ram of staly.ramki || []) {
         const klucz = 'r:' + ram.klucz;
         uzyte.add(klucz);
-        let e = dzEl.get(klucz);
-        if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }); dzEl.set(klucz, e); warstwaKart.prepend(e); }
-        // nazwa idzie za pierwszym członkiem (półka mogła się rozjechać ręką): nad najwyżej leżącym członkiem
-        let g = null;
-        for (const id of ram.czlonkowie) { const r0 = reka.rzeczy.get(id); if (r0 && (!g || r0.y < g.y || (r0.y === g.y && r0.x < g.x))) g = r0; }
-        if (!g) continue;
-        e.textContent = ram.nazwa;
-        e.style.transform = `translate(${(g.x - kam.x) * kam.k}px, ${(g.y - kam.y) * kam.k - 22}px)`;
-        e.style.opacity = String(tnij(1 - t * 2, 0, 1));
+        let e = dzEl.get(klucz), f = dzEl.get('f:' + ram.klucz);
+        if (!e) { e = h('div', { class: 'prz-rama', 'data-klucz': ram.klucz, title: t_('Złap za nazwę, żeby nieść całą rodzinę') }, h('span', { class: 'prz-dz-n' }), h('span', { class: 'prz-dz-q' })); dzEl.set(klucz, e); warstwaKart.prepend(e); }
+        if (!f) { f = h('div', { class: 'prz-pole' }); dzEl.set('f:' + ram.klucz, f); warstwaPol.append(f); }
+        uzyte.add('f:' + ram.klucz);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
+        if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
+        const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
+        e.hidden = false; f.hidden = aP < 0.01;
+        e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
+        e.style.transform = `translate(${(x0 - m).toFixed(1)}px, ${(y0 - m - nag).toFixed(1)}px)`;
+        e.style.maxWidth = Math.max(40, x1 - x0 + 2 * m) + 'px';
+        e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
+        f.style.transform = `translate(${(x0 - m).toFixed(1)}px, ${(y0 - m - nag).toFixed(1)}px)`;
+        f.style.width = (x1 - x0 + 2 * m).toFixed(1) + 'px'; f.style.height = (y1 - y0 + 2 * m + nag).toFixed(1) + 'px';
+        f.style.opacity = String(aP);
       }
     }
     for (const [k, e] of dzEl) if (!uzyte.has(k)) { e.remove(); dzEl.delete(k); }
+  }
+  // stan stały: siatka idzie z kamerą; mapka i znak powrotu, gdy nie wszystko widać; procent przybliżenia
+  let mapkaKlucz = '';
+  function rysujPowierzchnie() {
+    const kam = reka.kam, aS = tnij(1 - t * 2, 0, 1);
+    const krok = 24 * kam.k;
+    siatka.style.opacity = String(aS);
+    if (aS > 0) { siatka.style.backgroundSize = `${krok.toFixed(2)}px ${krok.toFixed(2)}px`; siatka.style.backgroundPosition = `${(-kam.x * kam.k).toFixed(1)}px ${(-kam.y * kam.k).toFixed(1)}px`; }
+    zoom.style.opacity = String(aS); zoom.style.pointerEvents = aS > 0.5 ? '' : 'none';
+    legenda.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
+    zoomIle.textContent = Math.round(kam.k * 100) + '%';
+    // ile rzeczy widać w oknie (stan stały: rzeczy silnika na ekranie)
+    let widac = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of wyswietlane.values()) {
+      if (q.x + q.w > 0 && q.y + q.h > 0 && q.x < okno.w && q.y < okno.h) widac++;
+      x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
+    }
+    const wszystko = widac === wyswietlane.size;
+    const zgubione = wyswietlane.size > 0 && widac === 0 && t < 0.5;
+    powrot.hidden = !zgubione;
+    if (zgubione) {
+      // znak przy krawędzi w stronę środka rzeczy
+      const cx = (x0 + x1) / 2 - okno.w / 2, cy = (y0 + y1) / 2 - okno.h / 2, kat = Math.atan2(cy, cx);
+      const s0 = Math.min((okno.w / 2 - 80) / Math.max(1e-6, Math.abs(Math.cos(kat))), (okno.h / 2 - 24) / Math.max(1e-6, Math.abs(Math.sin(kat))));
+      powrot.style.transform = `translate(${(okno.w / 2 + Math.cos(kat) * s0).toFixed(0)}px, ${(okno.h / 2 + Math.sin(kat) * s0).toFixed(0)}px) translate(-50%, -50%)`;
+      powrot.firstChild.style.transform = `rotate(${(kat * 180 / Math.PI).toFixed(0)}deg)`;
+    }
+    const pokazMapke = !wszystko && t < 0.5 && okno.w >= 520 && staly && staly.granice && staly.granice.w > 0;
+    mapka.hidden = !pokazMapke;
+    if (pokazMapke) {
+      const k = `${Math.round(kam.x)},${Math.round(kam.y)},${kam.k.toFixed(3)},${okno.w},${okno.h},${wyswietlane.size},${K && K.plyta}`;
+      if (k !== mapkaKlucz) { mapkaKlucz = k; rysujMapke(); }
+    }
+  }
+  function swiatRzeczy() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of reka.rzeczy.values()) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+    return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+  const MAPKA = { w: 150, h: 96 };
+  function mapkaSkala() {
+    const g = swiatRzeczy(); if (!g) return null;
+    const kam = reka.kam, wid = { x: kam.x, y: kam.y, w: okno.w / kam.k, h: okno.h / kam.k };
+    const X0 = Math.min(g.x, wid.x), Y0 = Math.min(g.y, wid.y), X1 = Math.max(g.x + g.w, wid.x + wid.w), Y1 = Math.max(g.y + g.h, wid.y + wid.h);
+    const s0 = Math.min((MAPKA.w - 8) / (X1 - X0), (MAPKA.h - 8) / (Y1 - Y0));
+    return { s0, X0, Y0, ox: (MAPKA.w - (X1 - X0) * s0) / 2, oy: (MAPKA.h - (Y1 - Y0) * s0) / 2, wid };
+  }
+  function rysujMapke() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    mapka.width = MAPKA.w * dpr; mapka.height = MAPKA.h * dpr; mapka.style.width = MAPKA.w + 'px'; mapka.style.height = MAPKA.h + 'px';
+    const g = mapka.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, MAPKA.w, MAPKA.h);
+    const m = mapkaSkala(); if (!m) return;
+    const X = (x) => m.ox + (x - m.X0) * m.s0, Y = (y) => m.oy + (y - m.Y0) * m.s0;
+    for (const r of reka.rzeczy.values()) { const k0 = karty.get(r.id); g.fillStyle = k0 ? k0.pas.style.background || K.zimny : K.zimny; if (k0 && k0.stopien != null) g.fillStyle = barwaRampy(k0.stopien); g.fillRect(X(r.x), Y(r.y), Math.max(1.5, r.w * m.s0), Math.max(1.5, r.h * m.s0)); }
+    g.strokeStyle = K.reka; g.lineWidth = 1.2; g.strokeRect(X(m.wid.x) + 0.5, Y(m.wid.y) + 0.5, m.wid.w * m.s0, m.wid.h * m.s0);
+  }
+  mapka.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); e.preventDefault();
+    const m = mapkaSkala(); if (!m) return;
+    const b = mapka.getBoundingClientRect(), wx = (e.clientX - b.left - m.ox) / m.s0 + m.X0, wy = (e.clientY - b.top - m.oy) / m.s0 + m.Y0;
+    const kam = reka.kam;
+    kameraDo({ k: kam.k, x: wx - okno.w / 2 / kam.k, y: wy - okno.h / 2 / kam.k });
+  });
+  powrot.addEventListener('click', (e) => { e.stopPropagation(); pokazWszystko(); });
+  powrot.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+  for (const b of [zoomMniej, zoomWiecej, zoomCaly]) b.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+  // kamera stanu stałego płynie do celu (Home, mapka, „pokaż wszystko”, przyciski przybliżenia)
+  let kamAnim = null;
+  function kameraDo(cel, ms = 320) {
+    if (!reka) return;
+    kamAnim = { od: performance.now(), z: { ...reka.kam }, do: cel, ile: ms };
+    popros();
+  }
+  function krokKamery(czas) {
+    if (!kamAnim || !reka) return false;
+    const u = tnij((czas - kamAnim.od) / kamAnim.ile, 0, 1), e = 1 - (1 - u) ** 3;
+    const a = kamAnim.z, b = kamAnim.do;
+    // przybliżenie w skali logarytmicznej, środek liniowo: ruch wygląda jak jedno płynne odjechanie
+    const k = Math.exp(Math.log(a.k) + (Math.log(b.k) - Math.log(a.k)) * e);
+    const ca = { x: a.x + okno.w / 2 / a.k, y: a.y + okno.h / 2 / a.k }, cb = { x: b.x + okno.w / 2 / b.k, y: b.y + okno.h / 2 / b.k };
+    const c = { x: ca.x + (cb.x - ca.x) * e, y: ca.y + (cb.y - ca.y) * e };
+    reka.kam = { k, x: c.x - okno.w / 2 / k, y: c.y - okno.h / 2 / k };
+    for (const id of poId.keys()) plyna.delete(id);
+    if (u >= 1) { kamAnim = null; P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam } }); return false; }
+    return true;
+  }
+  function celPokazWszystko() {
+    const g = staly && staly.granice;
+    const g2 = swiatRzeczy() || g;
+    if (!g2 || !(g2.w > 0) || !(okno.w > 0)) return null;
+    const marg = 16;
+    let k = Math.min((okno.w - 2 * marg) / g2.w, (okno.h - 2 * marg) / (g2.h + 24));
+    // telefon i wąskie okno: całość dałaby karty bez imion; wtedy przybliżenie, przy którym najmniejsza karta ma ok. 104 px,
+    // od lewego górnego rogu (reszta czeka po przewinięciu, mapka i znak powrotu mówią, gdzie)
+    const minW = Math.min(...[...reka.rzeczy.values()].map((r) => r.w));
+    if (okno.w < 600 && ok(minW) && minW * k < 104) { k = Math.min(104 / minW, (okno.w - 2 * marg) / Math.max(...[...reka.rzeczy.values()].map((r) => r.w))); return { k, x: g2.x - marg / k, y: g2.y - (marg + 24) / k }; }
+    return { k, x: g2.x + g2.w / 2 - okno.w / 2 / k, y: g2.y - 12 / k + g2.h / 2 - okno.h / 2 / k };
+  }
+  function pokazWszystko() {
+    lupaDrobnych = null;
+    if (lupa.k > 1.0001 || lupa.x || lupa.y) ustawLupeAnim({ k: 1, x: 0, y: 0 });
+    const c = celPokazWszystko();
+    if (c) kameraDo(c);
+    popros();
+  }
+  function zoomStaly(kier) {
+    if (!reka) return;
+    const kam = reka.kam, k1 = tnij(kam.k * (kier > 0 ? 1.25 : 0.8), 0.05, 8);
+    const cx = kam.x + okno.w / 2 / kam.k, cy = kam.y + okno.h / 2 / kam.k;
+    kameraDo({ k: k1, x: cx - okno.w / 2 / k1, y: cy - okno.h / 2 / k1 }, 200);
   }
   function rysujNakladki() {
     const rs = reka.stan();
@@ -746,7 +937,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     popros(); rysujPasek();
   }
   function ustawT(v) {
-    tAnim = null;
+    tAnim = null; suwakCzas = performance.now();
     const n = tnij(v, 0, 1);
     przedZmianaT(n);
     t = n;
@@ -1040,10 +1231,29 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (t !== 0) {
       if (e.key === 'Escape') { if (mGest) { e.preventDefault(); przerwij(e); } else if (zaznaczone.size) { zaznaczone = new Set(); odswiezKarty(); } else if (lupaDrobnych) { lupaNaDrobne({ klucz: lupaDrobnych }); } }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); zaznaczone = new Set(poId.keys()); odswiezKarty(); }
-      if ((e.key === 'Home' || e.key === '0') && !e.ctrlKey) { e.preventDefault(); lupaDrobnych = null; ustawLupeAnim({ k: 1, x: 0, y: 0 }); }
     }
+    // Home i 0 działają w obu stanach: lupa stanu ciekłego wraca do 1, kamera stanu stałego pokazuje wszystko
+    if ((e.key === 'Home' || e.key === '0') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); pokazWszystko(); }
   }
   window.addEventListener('keydown', klawisz);
+  // Ctrl+Z po przeładowaniu: gdy powłoka nie ma już czego cofnąć (jej historia żyje w karcie), a ręka była tu, cofa się
+  // wersja widoku w domu (stan.cofnijWersje: przodek niewysłanej zmiany albo poprzednia wersja zapisana). Tylko właściciel.
+  function cofnijPoPrzeladowaniu(e) {
+    if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z'))) return;
+    const tg = e.target;
+    if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return;
+    if (!nad && !root.contains(document.activeElement)) return;
+    if (P.mozeCofnac && P.mozeCofnac()) return; // powłoka cofa swoje (także kroki tej sesji Przestrzeni)
+    if (!zapis.cofnijWersje) return;
+    e.preventDefault(); e.stopPropagation();
+    zapis.cofnijWersje().then((w) => {
+      if (!w || !w.ok) { if (P.powiedz) P.powiedz(w && w.powod === 'gosc' ? t_('Gość nie cofa wersji domu.') : t_('Nie ma wcześniejszej wersji układu do cofnięcia.')); return; }
+      const R0 = zapis.obraz().regula; if (R0) regula = R0;
+      przeliczStaly(); przeliczCiekly(); budujReke(); plynWszystko(); zapamietajOdcisk(); popros(); rysujPasek();
+      if (P.powiedz) P.powiedz(t_('Cofnięte: poprzednia wersja układu (z domu)'));
+    }).catch(() => {});
+  }
+  window.addEventListener('keydown', cofnijPoPrzeladowaniu, true);
   const utrata = () => { if (mGest) { if (mGest.rodzaj === 'linia') { regula = mGest.r0; przeliczCiekly(); } anulujGest(); } };
   window.addEventListener('blur', utrata);
 
@@ -1073,14 +1283,29 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const kontekst = { klucz, ids };
     const zReki = ids.filter((i) => zapis.miejsca().has(i));
     return [
-      { label: t_('Zaznacz całą rodzinę'), act: () => { zaznaczone = new Set(ids); if (t === 0) reka.zaznacz(ids); odswiezKarty(); } },
+      { head: (nazwyRodzin.get(klucz) || (klucz === 'drobne' ? t_('drobne') : klucz || t_('Bez rodziny'))) + ' · ' + ids.length },
+      { label: t_('Zaznacz całą rodzinę'), hint: 'Ctrl+A: wszystko', act: () => { zaznaczone = new Set(ids); if (t === 0) reka.zaznacz(ids); odswiezKarty(); } },
+      { label: t_('Przybliż tę rodzinę'), desc: t_('Home wraca do całości'), act: () => przyblizRodzine(ids, klucz) },
       zReki.length ? { label: t_('Wróć pod regułę: cała rodzina'), act: () => zastosujZmiany(zReki.map((i) => M.podRegule(i)), t_('rodzina pod regułę')) } : null,
+      { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       ...POZYCJE_MENU.grupa.map((f) => { try { return f(kontekst); } catch { return null; } }),
     ].filter(Boolean);
   }
+  function przyblizRodzine(ids, klucz) {
+    if (t >= 0.5 && ck) {
+      const D = ck.dzielnice.find((d) => d.klucz === klucz);
+      if (D) { const r = D.prostokat, k = tnij(Math.min(okno.w / r.w, okno.h / r.h) * 0.96, 1, 8); ustawLupeAnim({ k, x: r.x + r.w / 2 - okno.w / (2 * k), y: r.y + r.h / 2 - okno.h / (2 * k) }); }
+      return;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const id of ids) { const r = reka.rzeczy.get(id); if (!r) continue; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+    if (!(x1 > x0)) return;
+    const k = tnij(Math.min((okno.w - 48) / (x1 - x0), (okno.h - 72) / (y1 - y0)), 0.05, 4);
+    kameraDo({ k, x: (x0 + x1) / 2 - okno.w / 2 / k, y: (y0 + y1) / 2 - okno.h / 2 / k + 10 / k });
+  }
   function menuPustego() {
     return [
-      { label: t_('Pokaż wszystko'), act: () => { if (t === 0) { dopasujKamere(); P.ustawWidok({ ...(P.widok() || {}), kam: { ...reka.kam } }); } lupaDrobnych = null; ustawLupeAnim({ k: 1, x: 0, y: 0 }); popros(); } },
+      { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       { label: t_('Nadmuchaj od nowa z mojego układu'), desc: t_('mozaika liczona od nowa z miejsc stanu stałego'), act: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); } },
       { label: t_('Ułóż od nowa według reguły'), desc: t_('wszystkie miejsca z ręki wracają pod regułę; Ctrl+Z oddaje układ'), act: () => {
         const zm = [...zapis.miejsca().keys()].map((i) => M.podRegule(i));
@@ -1090,6 +1315,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         przeliczCiekly();
         poZmianieUkladu(t_('ułożenie od nowa'), { reguleJuzMam: true });
       } },
+      { sep: true },
+      P.mozeStart ? { label: P.startTutaj() ? t_('Jaskinia otwiera się tutaj (kliknij: tam, gdzie ją zostawię)') : t_('Otwieraj Jaskinię tutaj'), icon: P.startTutaj() ? 'check' : null, act: () => { P.startTutaj(!P.startTutaj()); rysujPasek(); } } : null,
       ...POZYCJE_MENU.puste.map((f) => { try { return f({ t }); } catch { return null; } }),
     ].filter(Boolean);
   }
@@ -1110,12 +1337,12 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const pole = h('input', { class: 'prz-szukaj', type: 'search', placeholder: t_('szukaj'), 'aria-label': t_('Szukaj: niepasujące gasną w miejscu') });
   pole.addEventListener('input', () => { szukaj = pole.value; odswiezKarty(); });
   pole.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { pole.value = ''; szukaj = ''; odswiezKarty(); } });
-  const guzikWiaz = h('button', { class: 'jk-tb prz-g', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });
-  const guzikStyk = h('button', { class: 'jk-tb prz-g', type: 'button', onclick: () => { styk = !styk; if (reka) reka.u.styk = styk; P.zapiszOko({ styk }); rysujPasek(); } });
+  const ikona = (d) => { const s0 = document.createElementNS(SVGNS, 'svg'); s0.setAttribute('viewBox', '0 0 16 16'); s0.setAttribute('aria-hidden', 'true'); const p0 = document.createElementNS(SVGNS, 'path'); p0.setAttribute('d', d); s0.append(p0); return s0; };
+  const IK = { osobno: 'M2 3h5v5H2zM9 8h5v5H9z', razem: 'M2 3h5v5H2zM9 8h5v5H9zM7 5.5h2.5V8', ustepuje: 'M1.5 5h6v6h-6zM10 6.5l3 1.5-3 1.5M9 8h4', stoi: 'M1.5 5h6v6h-6zM9.5 5h5v6h-5z' };
+  const guzikWiaz = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { regula = { ...regula, wiazanie: regula.wiazanie === 'razem' ? 'osobno' : 'razem' }; poZmianieUkladu(t_('tryb mozaiki'), { reguleJuzMam: true }); } });
+  const guzikStyk = h('button', { class: 'jk-tb prz-g prz-ik', type: 'button', onclick: () => { styk = !styk; if (reka) reka.u.styk = styk; P.zapiszOko({ styk }); rysujPasek(); } });
   const zdanieZapisu = h('span', { class: 'prz-zapis', role: 'status' });
-  const przywrocGuzik = h('button', { class: 'jk-tb prz-g prz-przywroc', type: 'button', hidden: true, text: t_('przywróć moje'), onclick: () => { zapis.przywrocMoje(); przeliczStaly(); przeliczCiekly(); budujReke(); plynWszystko(); popros(); rysujPasek(); } });
-  const guzikStart = h('button', { class: 'jk-tb prz-g prz-start', type: 'button', onclick: () => { P.startTutaj(!P.startTutaj()); rysujPasek(); } });
-  pasek.replaceChildren(guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, zdanieZapisu, przywrocGuzik, guzikStart);
+  pasek.replaceChildren(guzikTryb, suwakBox, wybMiary, pole, guzikWiaz, guzikStyk, zdanieZapisu);
   function rysujPasek() {
     const cel = tAnim ? tAnim.do : t;
     guzikTryb.textContent = cel >= 0.5 ? t_('ciekły') : t_('stały');
@@ -1123,23 +1350,27 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!tAnim) suwak.value = String(Math.round(t * 1000));
     prog.style.left = `calc(${progReki() * 100}% - 1px)`;
     wybMiary.value = miara();
-    guzikWiaz.textContent = regula.wiazanie === 'razem' ? t_('mozaika: razem z miejscami') : t_('mozaika: osobno');
+    guzikWiaz.replaceChildren(ikona(regula.wiazanie === 'razem' ? IK.razem : IK.osobno));
+    guzikWiaz.setAttribute('aria-label', regula.wiazanie === 'razem' ? t_('mozaika: razem z miejscami') : t_('mozaika: osobno'));
     guzikWiaz.title = regula.wiazanie === 'razem' ? t_('Zamiana w mozaice przestawia też miejsca stałe. Kliknij: osobno.') : t_('Mozaika ma własną pamięć, miejsca stałe nietknięte. Kliknij: razem z miejscami.');
     guzikWiaz.setAttribute('aria-pressed', String(regula.wiazanie === 'razem'));
-    guzikStyk.textContent = styk ? t_('sąsiad ustępuje') : t_('sąsiad stoi');
+    guzikStyk.replaceChildren(ikona(styk ? IK.ustepuje : IK.stoi));
+    guzikStyk.setAttribute('aria-label', styk ? t_('sąsiad ustępuje') : t_('sąsiad stoi'));
+    guzikStyk.title = styk ? t_('Sąsiad ustępuje odrobinę od strony styku i wraca. Kliknij: sąsiad stoi.') : t_('Sąsiad stoi, gdy niesiesz rzecz obok. Kliknij: sąsiad ustępuje.');
     guzikStyk.setAttribute('aria-pressed', String(styk));
-    const on = P.startTutaj();
-    guzikStart.textContent = on ? t_('Jaskinia otwiera się tutaj') : t_('Otwieraj Jaskinię tutaj');
-    guzikStart.setAttribute('aria-pressed', String(on));
-    guzikStart.hidden = !P.mozeStart;
     const s = zapis.stan();
     let z = s.zdanie || '';
     if (P.bezDomu) z = t_('bez domu: układ żyje tylko w tej karcie');
     else if (!z) z = s.wKolejce ? t_('zapisze się w domu po chwili ciszy') : s.zapisano ? t_('zapisane w domu') : s.tryb === 'dom' ? t_('w domu') : String(s.tryb || '');
     if (s.ustapioneZdanie) z = s.ustapioneZdanie;
-    zdanieZapisu.textContent = z;
-    zdanieZapisu.title = s.powod ? t_('powód: {0}', s.powod) : '';
-    przywrocGuzik.hidden = !s.ustapioneZdanie;
+    // w pasku krótko (pełne zdanie w podpowiedzi): pasek ma być mały, a przy 1366 nic nie może być ucięte
+    const KROTKO = { gosc: t_('gość: tylko w tej karcie'), 'tylko-odczyt': t_('tylko do odczytu'), 'czeka-na-wejscie': t_('wejdź, żeby zapisać') };
+    const krotko = s.ustapioneZdanie ? t_('ustąpiło: zobacz pas na dole') : P.bezDomu ? t_('bez domu: tylko w tej karcie') : KROTKO[s.tryb] || (/^oszczędnie/.test(z) ? t_('oszczędnie: co 5 minut') : z);
+    zdanieZapisu.textContent = krotko;
+    zdanieZapisu.title = z + (s.powod ? ' · ' + t_('powód: {0}', s.powod) : '');
+    // spór dwóch urządzeń: pełne zdanie w wąskim pasie na dole okna z guzikiem „przywróć moje”
+    spor.hidden = !s.ustapioneZdanie;
+    sporZdanie.textContent = s.ustapioneZdanie || '';
   }
   // Kilka okien Przestrzeni naraz (emergencja, 10 XII): zapis jest wspólny dla strony, więc zmiana z drugiego okna
   // (albo z domu po doganianiu) przychodzi tu jako „cudza”: odcisk dokumentu po własnej zmianie odróżnia jedno od drugiego.
@@ -1151,6 +1382,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------
   function zmierzOkno() {
+    const br = root.getBoundingClientRect();
+    if (br.width > 0) root.classList.toggle('z-pasem', br.width >= 640 && br.height >= 340); // przed pomiarem sceny: pas zabiera jej dół
     const b = scena.getBoundingClientRect();
     const n = { w: Math.round(b.width), h: Math.round(b.height) };
     if (n.w === okno.w && n.h === okno.h) return false;
@@ -1164,8 +1397,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     popros();
     return true;
   }
+  // pas na dole (legenda i przybliżenie) tylko w oknie, które go udźwignie; scena kończy się nad nim
   const ro = new ResizeObserver(() => zmierzOkno());
-  ro.observe(scena);
+  ro.observe(scena); ro.observe(root);
   budujReke();
   zmierzOkno();
   rysujPasek();
@@ -1197,7 +1431,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     kamera: () => ({ ...reka.kam }), reka: () => reka, zapis: () => zapis.stan(), licznik: () => zapis.licznik,
     klatki: () => klatki.slice(), czysc: () => { klatki.length = 0; },
     przelacz, ustawT, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
-    wezly: () => karty.size,
+    wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
+    paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi
     testWag: (ziarno = 1) => {
       let z = ziarno; const los = () => ((z = (z * 16807) % 2147483647) / 2147483647);
@@ -1217,7 +1452,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     api, naSt, naDane, paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
     zniszcz() {
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
-      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('blur', utrata); if (odZapisu) odZapisu();
+      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); if (odZapisu) odZapisu();
       root.remove();
     },
   };

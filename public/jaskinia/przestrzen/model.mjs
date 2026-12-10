@@ -90,13 +90,21 @@ export const MIARY = zamroz(['a28', 'a90', 'c', 'br', 'eq']);
 // nazwy po polsku z przedrostkiem grupy. Brak klucza albo wartość, która nie jest skończoną liczbą ≥ 0, daje wartość
 // domyślną niżej (dzisiejszą). Jedyne pilnowanie przed rozpadem: wagaMin > 0 i wagaMax ≥ wagaMin.
 // Dawne pola reguły (drobne.minPole, drobne.udzial, progPrzebudowy) dalej działają; regula.liczby wygrywa z nimi.
+// Oko 1b (10 XII wieczór): stan stały gęsty. Do rundy 4 karta i półki miały liczby starej Ściany (karta 150 + 210·√,
+// zero 118×98, półki 22/36/54/18, proporcje 1,6): przy „pokaż wszystko” 29 rzeczy na 1366×768 dawało karty 63×52 px
+// i imiona poniżej 11 px. Teraz karty bliżej siebie i bliżej sobie rozmiarem (130 + 80·√, zero 130×78), półki ciaśniej
+// (6/22/20/8) i proporcje bloku 1,7 (okno „Start”): ta sama scena daje karty ok. 106×64 px. Dawne liczby to dalej jedna
+// wartość regula.liczby (LICZBY_SCIANY niżej), więc droga powrotu jest daną, nie kodem.
+export const LICZBY_SCIANY = zamroz({ kartaBaza: 150, kartaZakres: 210, kartaProporcja: 0.62, kartaZeroSzer: 118, kartaZeroWys: 98,
+  polkiMargines: 22, polkiEtykieta: 36, polkiMiedzyRodzinami: 54, polkiOdstep: 18, polkiProporcje: 1.6, drobneMinPole: 48 * 32 });
 export const LICZBY_DOMYSLNE = zamroz({
-  kartaBaza: 150, kartaZakres: 210, kartaProporcja: 0.62, kartaZeroSzer: 118, kartaZeroWys: 98, kartaRownoSzer: 176, kartaRownoWys: 116,
+  kartaBaza: 130, kartaZakres: 80, kartaProporcja: 0.6, kartaZeroSzer: 130, kartaZeroWys: 78, kartaRownoSzer: 176, kartaRownoWys: 116,
   skalaMin: 0.4, skalaMax: 4,
   wagaStala: 4, wagaMin: 0.2, wagaMax: 6,
-  polkiMargines: 22, polkiEtykieta: 36, polkiMiedzyRodzinami: 54, polkiOdstep: 18, polkiProporcje: 1.6, polkiKsztalty: zamroz([0.7, 1, 1.35, 1.8, 2.4]),
+  polkiMargines: 6, polkiEtykieta: 22, polkiMiedzyRodzinami: 20, polkiOdstep: 8, polkiProporcje: 1.7, polkiKsztalty: zamroz([0.7, 1, 1.35, 1.8, 2.4]),
   odstep: 6, naglowekWys: 22, naglowekMinSzer: 60, naglowekMinWys: 66, minPas: 12,
-  drobneMinPole: 48 * 32, drobneUdzial: 0.25, progPrzebudowy: 0.25,
+  // drobne: kafel mniejszy niż ok. 64×40 px (z zapasem na proporcje, 3200 px²) idzie do dzielnicy drobnych (oko 1b; do rundy 4: 48×32)
+  drobneMinPole: 3200, drobneUdzial: 0.25, progPrzebudowy: 0.25,
   posturaDoPionu: 0.9, posturaDoPoziomu: 1.1,
   strefaBrzeg: 0.25, progLinii: 4, progReki: 0.5,
 });
@@ -951,7 +959,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Imię rzeczy (oko 1b): poziomo w najwyżej `maxLinie` wierszach i najwyżej dwóch szerokościach kroju; pionowo tylko
   // w kaflu węższym niż `pionSzer` px i co najmniej `pionProporcja` razy wyższym niż szerokim; nigdy mniejsze niż
   // rozmiar.od szczebla (11 px). Rozmiar idzie ciągle (bisekcja jak ulozImiePlynnie). null = imienia nie ma.
-  function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3 } = {}) {
+  function ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci = [100, 75], maxLinie = 2, pionSzer = 64, pionProporcja = 3, trzy = true } = {}) {
     if (!drabina || !s || !s.rozmiar) return null;
     const LIN = drabina.LINIA_IMIENIA || 1.18;
     // pionowo zawsze w wąskim wysokim kaflu; w kaflu ≥ 2,2 razy wyższym niż szerokim także wtedy, gdy poziomo imię nie
@@ -969,6 +977,14 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     let pion = karta.w < pionSzer && karta.h >= pionProporcja * karta.w;
     let w0 = sprobuj(pion);
     if (!w0 && !pion && karta.h >= 2.2 * karta.w) { pion = true; w0 = sprobuj(true); }
+    // długie imię („Voxel Aeronautics Workshop”), które w dwóch wierszach nie mieści się nawet w 11 px: trzy wiersze,
+    // zanim rzecz zostanie bez imienia
+    if (!w0 && trzy && maxLinie === 2 && !pion) { const u3 = ulozImieRzeczy(tytul, s, karta, pole, mierz, { szerokosci, maxLinie: 3, pionSzer: 0, pionProporcja: Infinity }); if (u3) return u3; }
+    // imię z łącznikami („planet-matter-lab”) może się złamać po łączniku, gdy w całości nie mieści się w żadnym wierszu
+    if (!w0 && trzy && /\S-\S/.test(String(tytul))) {
+      const u4 = ulozImieRzeczy(String(tytul).replace(/(\S)-(?=\S)/g, '$1-\u2009'), s, karta, pole, mierz, { szerokosci, maxLinie, pionSzer, pionProporcja, trzy });
+      if (u4) return { ...u4, linie: u4.linie.map((l) => l.replace(/-\u2009/g, '-')) };
+    }
     if (!w0) return null;
     const { przy, proby, i } = w0;
     let a = proby[i], u = przy(a);

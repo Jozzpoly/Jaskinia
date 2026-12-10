@@ -8,7 +8,7 @@ import * as uklad from '../public/start/uklad.mjs';
 import * as reka from '../public/reka-silnik.mjs';
 import * as drabina from '../public/start/drabina.mjs';
 import * as kolor from '../public/start/kolor-zycia.mjs';
-import { utworzModel } from '../twarz/przestrzen/model.mjs';
+import { utworzModel, LICZBY_SCIANY } from '../twarz/przestrzen/model.mjs';
 import { PROJEKTY, RODZINY, generuj, los, tasuj } from './przestrzen-dane.mjs';
 
 const M = utworzModel({ uklad, reka, drabina, kolor });
@@ -33,9 +33,13 @@ const stan = (regula, kont) => M.stanCiekly(regula, kont);
 // --- § 4: liczby ze starej Ściany i Mapy ---------------------------------------------------------------------------
 test('rozmiar z miary jak stara Ściana: 150 + 210·√(m/max), h = 0,62·w; zero 118×98; „równo” 176×116; waga (√m + 4) × poprawka w 0,2–6', () => {
   const r = { miary: { c: 2600, a28: 0 } };
-  assert.deepEqual(M.rozmiarZMiary(r, 'c', 2600), { w: 360, h: 223 });
-  assert.deepEqual(M.rozmiarZMiary({ miary: { c: 650 } }, 'c', 2600), { w: 255, h: 158 });
-  assert.deepEqual(M.rozmiarZMiary(r, 'a28', 300), { w: 118, h: 98 });
+  // liczby starej Ściany są dziś jedną wartością regula.liczby (LICZBY_SCIANY); domyślne są gęstsze (oko 1b, 10 XII)
+  const LS = M.liczby({ liczby: LICZBY_SCIANY });
+  assert.deepEqual(M.rozmiarZMiary(r, 'c', 2600, LS), { w: 360, h: 223 });
+  assert.deepEqual(M.rozmiarZMiary({ miary: { c: 650 } }, 'c', 2600, LS), { w: 255, h: 158 });
+  assert.deepEqual(M.rozmiarZMiary(r, 'a28', 300, LS), { w: 118, h: 98 });
+  assert.deepEqual(M.rozmiarZMiary(r, 'c', 2600), { w: 210, h: 126 }, 'gęste domyślne: 130 + 80');
+  assert.deepEqual(M.rozmiarZMiary(r, 'a28', 300), { w: 130, h: 78 });
   assert.deepEqual(M.rozmiarZMiary(r, 'eq', 1), { w: 176, h: 116 });
   assert.equal(M.wagaRzeczy({ miary: { c: 100 } }, 'c'), 14);
   assert.equal(M.wagaRzeczy({ miary: { c: 100 } }, 'c', 2), 28);
@@ -678,14 +682,17 @@ const ODCISK_RUNDY_3 = 'd3608f8d055a5bb196206538863f70b8e8132bc55622bad4fe693eb4
 test('R4-2a. bez regula.liczby i regula.drabina wynik jest bit w bit taki jak w rundzie 3 (odcisk sha256 stałego, ciekłego, drzew, wag, stref, linii, drabiny)', async () => {
   const { createHash } = await import('node:crypto');
   const h = createHash('sha256');
-  const dodaj = (x) => h.update(JSON.stringify(x, (k, v) => (v instanceof Map ? [...v].sort(([a], [b]) => (a < b ? -1 : 1)) : v)));
+  // od oka 1b domyślne liczby są gęstsze; odcisk rundy 3 trzyma się przy liczbach starej Ściany podanych jako dana
+  // (regula.liczby = LICZBY_SCIANY), a samo pole `liczby` nie wchodzi do odcisku: ten sam rachunek, te same wyniki
+  const dodaj = (x) => h.update(JSON.stringify(x, (k, v) => (k === 'liczby' ? undefined : v instanceof Map ? [...v].sort(([a], [b]) => (a < b ? -1 : 1)) : v)));
+  const RS = { liczby: LICZBY_SCIANY };
   for (const rz of [PROJEKTY, generuj(600, 3)]) {
     const miejsca = new Map(rz.slice(0, 5).map((p, i) => [p.id, { x: 300 * i, y: -400 }]));
-    const st = M.ukladStaly({ rzeczy: rz, miejsca, rodziny: RODZINY, miara: 'c' });
+    const st = M.ukladStaly({ rzeczy: rz, miejsca, rodziny: RODZINY, miara: 'c', regula: RS });
     dodaj(st.prostokaty); dodaj(st.ramki);
     for (const okno of [{ w: 1920, h: 1046 }, { w: 390, h: 733 }]) {
       const k = { rzeczy: rz, staly: st, okno, miara: 'c' };
-      const { regula, uklad: u } = M.stanCiekly({}, k);
+      const { regula, uklad: u } = M.stanCiekly({ ...RS }, k);
       dodaj(regula); dodaj(u.prostokaty); dodaj(u.dzielnice); dodaj(u.ciecia);
       const c = u.ciecia[1];
       dodaj(M.przesunCiecie(regula, c.sciezka, c.udzial * 1.1, k).wagi);
@@ -694,7 +701,7 @@ test('R4-2a. bez regula.liczby i regula.drabina wynik jest bit w bit taki jak w 
     }
   }
   for (let sw = 1; sw < 600; sw += 7) dodaj(M.czesciKarty(drabina.DRABINA_DOMYSLNA, sw, sw * 0.62));
-  dodaj(M.rozmiarZMiary({ miary: { c: 100 } }, 'c', 2600)); dodaj(M.wagaRzeczy({ miary: { c: 100 } }, 'c', 9));
+  dodaj(M.rozmiarZMiary({ miary: { c: 100 } }, 'c', 2600, M.liczby(RS))); dodaj(M.wagaRzeczy({ miary: { c: 100 } }, 'c', 9));
   dodaj(M.postura({ w: 950, h: 1000 }, 'poziom'));
   assert.equal(h.digest('hex'), ODCISK_RUNDY_3);
 });
@@ -706,7 +713,7 @@ test('R4-2b. regula.liczby: zmieniona liczba zmienia dokładnie to, czego dotycz
   const ciekly = (r, extra = {}) => M.ukladCiekly({ ...kont, regula: r, ...extra });
   // karta: stały rośnie, ciekły (to samo drzewo) bez zmian
   const s1 = M.ukladStaly({ rzeczy: PROJEKTY, rodziny: RODZINY, miara: 'c', regula: zL({ kartaBaza: 200 }) });
-  assert.equal(s1.prostokaty.get('p01').w, STALY29.prostokaty.get('p01').w + 50);
+  assert.equal(s1.prostokaty.get('p01').w, STALY29.prostokaty.get('p01').w + (200 - M.LICZBY_DOMYSLNE.kartaBaza));
   assert.deepStrictEqual(posortowane(ciekly(zL({ kartaBaza: 200 })).prostokaty), posortowane(u0.prostokaty));
   assert.deepEqual(M.rozmiarZMiary({ miary: {} }, 'c', 1, M.liczby({ liczby: { kartaZeroSzer: 90, kartaZeroWys: 60 } })), { w: 90, h: 60 });
   // nagłówek: te same dzielnice, inne nagłówki
@@ -739,7 +746,7 @@ test('R4-2b. regula.liczby: zmieniona liczba zmienia dokładnie to, czego dotycz
   assert.ok(pd({ liczby: { drobneUdzial: 0.4 } }) > pd({}));
   // złe wartości: domyślne
   const L = M.liczby({ liczby: { kartaBaza: -5, odstep: 'x', wagaMin: 0, minPas: NaN, nieznana: 3 } });
-  assert.deepEqual([L.kartaBaza, L.odstep, L.wagaMin, L.minPas, L.nieznana], [150, 6, 0.2, 12, undefined]);
+  assert.deepEqual([L.kartaBaza, L.odstep, L.wagaMin, L.minPas, L.nieznana], [M.LICZBY_DOMYSLNE.kartaBaza, 6, 0.2, 12, undefined]);
   assert.deepEqual(Object.keys(M.LICZBY_DOMYSLNE).length, 31);
 });
 
@@ -829,7 +836,7 @@ test('R4-4. wiazanie: „osobno” (domyślne) zmienia tylko regułę jak w rund
   const st3 = M.ukladStaly({ rzeczy: PROJEKTY, miejsca: zmianyNaMiejsca(w.zmiany), rodziny: RODZINY, miara: 'c' });
   const p3 = st3.prostokaty.get('p03');
   assert.equal(w.zmiany.length, 1);
-  assert.ok(Math.abs(p3.x - (C.x + C.w + 18)) < 1e-9 && Math.abs(sr(p3).y - sr(C).y) < 1e-9 && p3.w === A3.w);
+  assert.ok(Math.abs(p3.x - (C.x + C.w + M.LICZBY_DOMYSLNE.polkiOdstep)) < 1e-9 && Math.abs(sr(p3).y - sr(C).y) < 1e-9 && p3.w === A3.w);
   for (const id of ['p01', 'p05', 'p11']) assert.deepStrictEqual(st3.prostokaty.get(id), STALY29.prostokaty.get(id), `${id} ruszył się sam`);
   const wn = M.ruchMozaiki(regula, { co: 'wstawObok', id: 'p03', cel: 'p11', strona: 'e' }, kont);
   assert.deepEqual(wn.zmiany, []);
@@ -872,15 +879,16 @@ test('przydział miejsca: suma wysokości części nigdy nie przekracza miejsca 
   }
   assert.equal(zle, 0, `[${zle}] przekroczeń`);
 });
-test('imię rzeczy: najwyżej 2 wiersze, nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 2,2× wyższym, gdy poziomo się nie mieści', () => {
+test('imię rzeczy: najwyżej 2 wiersze (3 tylko, gdy w 2 nie mieści się w 11 px), nigdy mniej niż 11 px, pionowo tylko w kaflu węższym niż 64 px i ≥ 3× wyższym albo ≥ 2,2× wyższym, gdy poziomo się nie mieści', () => {
   const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
   let zle = 0, pionow = 0, bez = 0;
   for (const nazwa of ['JV Web', 'Box3D Character Controller', 'planet-matter-lab', 'Voxel Aeronautics Workshop', 'JURE']) {
     for (let w = 30; w <= 400; w += 10) for (const h of [24, 40, 60, 120, 200, 300]) {
       const u = M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto);
       if (!u) { bez++; continue; }
-      if (u.linie.length > 2 || u.rozmiar < 11 - 1e-9) zle++;
-      if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 2.2 * w && !M.ulozImieRzeczy(nazwa, s, { w, h: w }, { szer: w - 16, wys: h * 0.6 }, mierzProsto))) zle++; }
+      if (u.rozmiar < 11 - 1e-9) zle++;
+      if (u.linie.length > 2 && (u.linie.length > 3 || M.ulozImieRzeczy(nazwa, s, { w, h }, { szer: w - 16, wys: h * 0.6 }, mierzProsto, { maxLinie: 2, pionSzer: 0, pionProporcja: Infinity, trzy: false }) || u.pionowo)) zle++;
+      if (u.pionowo) { pionow++; if (!(w < 64 && h >= 3 * w) && !(h >= 2.2 * w)) zle++; }
     }
   }
   assert.equal(zle, 0, `[${zle}] naruszeń (pionowo: ${pionow}, bez imienia: ${bez})`);
@@ -894,4 +902,9 @@ test('imię rzeczy: rozmiar rośnie ciągle z szerokością (bez schodków więk
     poprz = u;
   }
   assert.ok(skok <= 1.5, `największy skok ${skok.toFixed(2)} px`);
+});
+test('imię z łącznikami łamie się po łączniku, gdy całe słowo nie mieści się w wierszu (planet-matter-lab w polu 80 px)', () => {
+  const s = M.SKLAD_DOMYSLNY.szczeble.find((x) => x.co === 'imie');
+  const u = M.ulozImieRzeczy('planet-matter-lab', s, { w: 110, h: 180 }, { szer: 80, wys: 100 }, mierzProsto);
+  assert.ok(u && u.linie.length >= 2 && u.linie.join('') === 'planet-matter-lab', JSON.stringify(u));
 });

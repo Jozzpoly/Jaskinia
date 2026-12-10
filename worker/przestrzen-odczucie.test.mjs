@@ -426,14 +426,14 @@ test('11. pył: liczba, kierunek i prędkość z uderzenia; nigdy stała liczba;
 });
 
 test('12. fala przejścia i błysk: kształt w czasie', () => {
-  const o = nowe();
+  const o = nowe({ 'odczucie.fala': true }); // fala domyślnie wyłączona od oka 1b; tu jej kształt, gdy włączona
   o.przejscie({ t: 'przelacznik', x: 100, y: 100, czas: 1000, rzeczy: RZECZY });
   const op = ['a', 'b', 'c'].map((id) => o.dla(id, 1004).opoznienie);
   assert.equal(op[0], 0); assert.ok(op[1] > 0 && op[2] > op[1], 'dalej = później: ' + op);
   assert.equal(o.czynne(1100), true);
   assert.equal(o.dla('b', 1400).opoznienie, 0, 'po oknie odczytu opóźnienie znika');
   assert.equal(o.czynne(1400), false);
-  const s = nowe();
+  const s = nowe({ 'odczucie.fala': true });
   s.przejscie({ t: 'suwak', x: 100, y: 100, czas: 0, rzeczy: RZECZY });
   assert.ok(Math.abs(s.dla('b', 4).opoznienie * 2 - op[1]) < 1e-9, 'suwak czeka o połowę krócej');
   // błysk: narasta szybko, potem gaśnie do null; krawędź zachowana
