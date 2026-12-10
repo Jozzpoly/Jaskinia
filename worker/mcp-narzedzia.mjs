@@ -31,15 +31,19 @@ const CZAS_WYWOLANIA_MS = 30000;
 // Typy pól ciała, które rejestr opisuje tylko nazwą (Wejście: {op, co:"poloz", rodzaj, cechy, ...}); reszta to napisy.
 const TYP_POLA = { wersja: 'integer', akt: 'integer', do: 'integer', publikuj: 'boolean', cechy: 'object', zmien: 'object' };
 
-// Czasowniki z drzwiami, których ta próba nie wystawia, i dlaczego.
+// Czasowniki z drzwiami, których ta próba nie wystawia, i dlaczego. Kod gościa był tu do 10 XII 2026 („ciało to strona HTML,
+// nie JSON”), więc agent przez MCP (Muse) nie miał jak położyć w domu własnego narzędzia; od 10 XII jest narzędziem
+// jaskinia_kod z polem html (KOD niżej), a twarz Jaskini uruchamia takie narzędzie jednym kliknięciem (52-przyrzady.js).
 export const POMIJANE = {
-  kod: 'ciało to strona HTML, nie JSON; kod gościa zapisuje się drzwiami /api/srodowisko/kod',
   bajty: 'ciało to surowe bajty pliku, nie JSON',
   wywoz: 'tylko właściciel i całe Miejsce naraz: tysiące wierszy bazy za jedno wywołanie',
   obejdz: 'tylko właściciel; budzi obserwatora faktów, czyli pisze do bazy w imieniu automatu',
 };
 
 const DRZWI = /drzwi:\s*(GET|POST)\s+(\/api\/[A-Za-z0-9/_-]+)(\?[^\s;,]*)?/;
+// Kod gościa: ciało żądania to sam plik HTML, więc narzędzie bierze go z pola html i wysyła jako tekst (wywolaj niżej).
+const KOD = 'kod';
+const OPIS_KODU = 'Narzędzie agenta w Jaskini w dwóch krokach: (1) to narzędzie z polem html (cały jeden plik HTML; biegnie w piaskownicy pod /gosc/<zapis>, bez sieci i bez własnej pamięci) oddaje zapis; (2) jaskinia_poloz z rodzaj gosc/1 i cechami {nazwa, opis, kod: <zapis>, umowa: "okno/2" (czyta rzeczy Miejsca) albo "okno/3" (czyta i pisze pod imieniem gościa)}. Twarz Jaskini pokazuje gościa w „Co ma tu być?” i w wyborze przyrządu i uruchamia go jednym kliknięciem; nowa wersja to nowy zapis i zmiana cechy kod tego samego gościa.';
 const nazwaNarzedzia = (nazwa) => ('jaskinia_' + String(nazwa).replace(/[^A-Za-z0-9_-]/g, '_')).slice(0, 64);
 const nowyOp = () => 'mcp-' + Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 // Zmienne środowiska tylko tam, gdzie jest proces (Node); w Workerze adres i klucz podaje wołający.
@@ -74,6 +78,15 @@ export function narzedziaZRejestru(lista = rejestr()) {
     if (!c || typeof c.nazwa !== 'string' || c.nazwa.startsWith('reka:') || POMIJANE[c.nazwa]) continue;
     const m = DRZWI.exec(String(c.ktoredy || ''));
     if (!m) continue;
+    if (c.nazwa === KOD) {
+      wynik.push({ name: nazwaNarzedzia(c.nazwa), description: [c.opis, OPIS_KODU, 'Wejście: {html, op?}', `Wynik: ${c.wynik}`, `Drzwi: POST ${m[2]}?op=…`].join('\n'),
+        inputSchema: { type: 'object', properties: {
+          html: { type: 'string', description: 'cały plik HTML narzędzia, jeden plik (skrypty i style w środku)' },
+          op: { type: 'string', description: 'Twój identyfikator czynności (8-100 znaków [A-Za-z0-9_-]); przy ponowieniu ten sam' },
+        }, required: ['html'], additionalProperties: false },
+        drzwi: { metoda: 'POST', sciezka: m[2], cialo: 'html' } });
+      continue;
+    }
     const [, metoda, sciezka, zapytanie] = m;
     const ruch = metoda === 'POST' && sciezka === '/api/srodowisko/ruch';
     const opis = [c.opis, `Wejście: ${c.wejscie}`, `Wynik: ${c.wynik}`, `Drzwi: ${metoda} ${sciezka}`].filter(Boolean).join('\n');
@@ -144,6 +157,12 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
         if (k === 'gdzie' && v && typeof v === 'object') { for (const [c, w] of Object.entries(v)) url.searchParams.set('gdzie.' + c, String(w)); }
         else if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
       }
+    } else if (n.drzwi.cialo === 'html') {
+      if (typeof a.html !== 'string' || !a.html.trim()) return { isError: true, text: 'html: cały plik HTML narzędzia jako tekst (jeden plik)' };
+      op = typeof a.op === 'string' && a.op ? a.op : nowyOp();
+      url.searchParams.set('op', op);
+      naglowki['content-type'] = 'text/html; charset=utf-8';
+      init.body = a.html;
     } else {
       if (n.drzwi.co) { a.co = n.drzwi.co; if (typeof a.op !== 'string' || !a.op) a.op = nowyOp(); op = a.op; }
       naglowki['content-type'] = 'application/json';

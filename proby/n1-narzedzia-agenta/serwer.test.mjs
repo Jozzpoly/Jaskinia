@@ -61,7 +61,8 @@ test('N1. narzędzia powstają z jednego rejestru czasowników: ruchy, czytanie 
   const n = narzedziaZRejestru();
   const nazwy = n.map((x) => x.name);
   for (const k of ['jaskinia_poloz', 'jaskinia_odloz', 'jaskinia_przyjmij', 'jaskinia_spis', 'jaskinia_rzecz', 'jaskinia_opis', 'jaskinia_puls', 'jaskinia_widzialem']) assert.ok(nazwy.includes(k), 'brak ' + k);
-  for (const k of ['jaskinia_kod', 'jaskinia_bajty', 'jaskinia_wywoz', 'jaskinia_obejdz', 'jaskinia_zywe', 'jaskinia_ruch-z-okna']) assert.ok(!nazwy.includes(k), 'nie powinno być ' + k);
+  // jaskinia_kod jest narzędziem od 10 XII (pole html zamiast ciała-strony): worker/mcp-narzedzia.test.mjs MN4
+  for (const k of ['jaskinia_bajty', 'jaskinia_wywoz', 'jaskinia_obejdz', 'jaskinia_zywe', 'jaskinia_ruch-z-okna']) assert.ok(!nazwy.includes(k), 'nie powinno być ' + k);
   assert.ok(nazwy.every((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x)), 'nazwy narzędzi w alfabecie MCP');
   assert.equal(new Set(nazwy).size, nazwy.length, 'nazwy bez powtórzeń');
   const spis = n.find((x) => x.name === 'jaskinia_spis');
@@ -93,7 +94,9 @@ test('N2. agent przez stdio: przywitanie, lista narzędzi, położenie rzeczy i 
     const zle = await k.pytaj('tools/call', { name: 'jaskinia_nie_ma_takiego', arguments: {} });
     assert.equal(zle.error.code, -32602);
     const cz = await k.pytaj('tools/call', { name: 'jaskinia_czasowniki', arguments: {} });
-    assert.match(cz.result.content[0].text, /kod — nie tutaj: ciało to strona HTML/);
+    // od 10 XII kod gościa jest narzędziem (pole html); pominięte z powodem zostają np. bajty
+    assert.match(cz.result.content[0].text, /kod — narzędzie jaskinia_kod/);
+    assert.match(cz.result.content[0].text, /bajty — nie tutaj: ciało to surowe bajty pliku/);
   } finally {
     await k.koniec();
     http.close();
