@@ -250,6 +250,7 @@ export function stanPrzestrzeni(o) {
   };
   // Zegar karty poprawiony o przesunięcie względem domu (z nagłówka `date` pierwszej odpowiedzi): „nowsze wygrywa” nie zależy
   // od tego, ile spóźnia się albo śpieszy zegar urządzenia. Brak nagłówka = przesunięcie 0.
+  const PROG_ZEGARA_MS = 5000;
   let przesuniecie = 0, przesuniecieZnane = false;
   const iso = () => new Date(teraz() + przesuniecie).toISOString();
   const niewyslane = () => !rowne(s.nasz, s.przodek);
@@ -303,7 +304,9 @@ export function stanPrzestrzeni(o) {
     const w = await czytaj(sciezka);
     if (!przesuniecieZnane && w && w.date != null) {
       const ms = typeof w.date === 'number' ? w.date : Date.parse(String(w.date));
-      if (Number.isFinite(ms)) { przesuniecie = ms - teraz(); przesuniecieZnane = true; }
+      // nagłówek `date` ma dokładność sekundy, a odpowiedź szła przez sieć: różnicę poniżej PROG_ZEGARA_MS traktujemy jako
+      // dobry zegar (poprawka dołożyłaby do sekundy błędu tam, gdzie go nie było); poprawiamy tylko zegar wyraźnie rozjechany
+      if (Number.isFinite(ms)) { const d = ms - teraz(); przesuniecie = Math.abs(d) > PROG_ZEGARA_MS ? d : 0; przesuniecieZnane = true; }
     }
     return { status: (w && w.status) || 0, odp: (w && w.odp) || {} };
   }
