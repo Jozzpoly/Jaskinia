@@ -11,7 +11,9 @@ import { CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 
 const TEKST = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const tekst = (t, status = 200) => new Response(t, { status, headers: TEKST });
-const json = (o) => new Response(JSON.stringify(o, null, 2), { status: o && o.ok === false ? o.status || 400 : 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+// Odpowiedzi bez wcięć (10 XII 2026): wcięcia podwajały bajty każdego odczytu (spis repo/1 205 KB, widok Przestrzeni przy
+// 1000 rzeczach 217 KB zamiast 114 KB), a czytają je programy; przeglądarka i tak pokazuje JSON ładnie, gdy ktoś go otworzy.
+const json = (o) => new Response(JSON.stringify(o), { status: o && o.ok === false ? o.status || 400 : 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 
 // Kod gościa wychodzi z nagłówkiem, który sam zamyka go w piaskownicy: bez własnego adresu (więc bez pamięci
 // i bez dostępu do czegokolwiek pod adresem Miejsca) i bez sieci. Izolacja jest brakiem wiązania, nie uważnym kodem.
@@ -30,6 +32,27 @@ export async function cialoTekstem(request) {
 const liczba = (x) => (x !== null && /^\d{1,15}$/.test(x) ? Number(x) : null);
 // Trasy, którymi strona gospodarza czyta w imieniu narzędzia w oknie (nagłówek X-Gosc): to, co nazywa umowa okna.
 const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia'];
+
+// pola=<lista>: rzut każdej rzeczy spisu na wybrane pola (10 XII 2026, prośba Fable pod rzeczy dowolnego rodzaju na
+// powierzchni serca: przynależność widoku to zapytanie spisu, a powierzchni wystarcza kilka pól). Wiersze bazy są te same,
+// odpowiedź niesie tylko to, czego czytający chce: spis repo/1 to 205 KB, prawie całość w cechach. Pola górne pod swoimi
+// nazwami, cechy pojedynczo jako cechy.<nazwa>, autor to ten, kto rzecz założył. Nieznane pole odpada bez błędu: u czytającego
+// brak pola znaczy brak danej, jak przy rzeczy bez tej cechy.
+const POLA_GORNE = new Set(['id', 'rodzaj', 'tytul', 'obszar', 'wersja', 'numer', 'utworzyl', 'utworzono', 'zmienil', 'zmieniono', 'odlozone']);
+export function polaZAdresu(p) {
+  const s = p.get('pola');
+  if (!s) return null;
+  const lista = s.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 40);
+  return lista.length ? lista : null;
+}
+export function rzutPol(x, pola) {
+  const o = {};
+  for (const n of pola) {
+    if (POLA_GORNE.has(n)) { if (x[n] !== undefined) o[n] = x[n]; } else if (n === 'autor') o.autor = x.utworzyl ?? null;
+    else if (n.startsWith('cechy.')) { const c = n.slice(6); if (x.cechy && Object.hasOwn(x.cechy, c)) (o.cechy ??= {})[c] = x.cechy[c]; }
+  }
+  return o;
+}
 
 // Wybór rzeczy z adresu: rodzaj, obszar, gdzie.<cecha>=<wartość>, szukaj, odlozone. Wartość cechy dostaje typ
 // z kształtu rodzaju (liczba, tak-nie), a bez kształtu jest napisem.
@@ -142,7 +165,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const pomin = liczba(p.get('pomin')) || 0;
       const rz = w.spis({ ...filtr, limit: liczba(p.get('ile')) || 1000, pomin });
       const razem = w.ile(filtr);
-      return json({ ok: true, rzeczy: rz.map((x) => ({ ...x, tytul: w.tytul(x) })), razem, pokazane: rz.length, pominiete: pomin, wszystko: pomin + rz.length >= razem, akt: w.ostatniNr() });
+      const pola = polaZAdresu(p);
+      return json({ ok: true, rzeczy: rz.map((x) => (pola ? rzutPol({ ...x, tytul: w.tytul(x) }, pola) : { ...x, tytul: w.tytul(x) })), razem, pokazane: rz.length, pominiete: pomin, wszystko: pomin + rz.length >= razem, akt: w.ostatniNr() });
     }
     if (sciezka === '/api/srodowisko/rzecz') {
       const rz = w.rzecz(p.get('id') || '');
