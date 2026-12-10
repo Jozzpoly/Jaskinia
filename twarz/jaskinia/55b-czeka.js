@@ -186,5 +186,6 @@ function renderCzeka(box, c) {
   if (miejsceJa) askRozmowa().then(() => draw());
 }
 Object.assign(TYPES, {
-  czeka: { group: 'misc', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'Co agenci proponują i o co proszą: przyjmujesz albo odrzucasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
+  // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key; 40-types.js sets it only for its own kinds
+  czeka: { group: 'misc', key: 'czeka', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'Co agenci proponują i o co proszą: przyjmujesz albo odrzucasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
 });
