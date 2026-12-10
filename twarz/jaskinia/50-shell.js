@@ -87,7 +87,7 @@ function buildChrome() {
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, brand, snap, spaceBtn, tabsW,
-    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, uwBtn, helpBtn));
+    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), uwBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
@@ -1755,7 +1755,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  askDoor().then(ja => { czekaStart(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
