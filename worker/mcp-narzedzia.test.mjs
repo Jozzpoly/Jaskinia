@@ -81,3 +81,36 @@ test('MN3. samoopis domu nie mówi już, że agent nie ma narzędzi ani że wszy
   assert.match(ucz.jak, /lista gospodarze obszaru daje wymienionym agentom skutek mimo ile_wolno/);
   assert.doesNotMatch(ucz.jak, /RÓŻNYCH praw/);
 });
+
+test('MN4. agent przez MCP kładzie w domu własne narzędzie: kod (plik HTML) i gość gosc/1, którego twarz uruchamia', async () => {
+  const s = await swiat();
+  const zadania = [];
+  // most do drzwi domu: Worker zamienia klucz na imię, tu robi to sprawdzian
+  const fetchFn = async (url, init) => {
+    zadania.push({ url: String(url), typ: init.headers['content-type'] || null });
+    return obsluzSrodowisko(s, new Request(url, { method: init.method, headers: { ...init.headers, 'x-kto': 'agent-a' }, body: init.body }));
+  };
+  const srv = utworzSerwer({ adres: 'https://proba.example', klucz: 'klucz-agenta-a-0123', fetchFn, kto: 'agent-a' });
+  const lista = (await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools;
+  const kod = lista.find((n) => n.name === 'jaskinia_kod');
+  assert.ok(kod, 'jest narzędzie kodu');
+  assert.deepEqual(kod.inputSchema.required, ['html']);
+  assert.match(kod.description, /jaskinia_poloz z rodzaj gosc\/1/);
+  const wolaj = async (name, args) => (await srv.obsluz({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } })).result;
+  const html = '<!doctype html><meta charset="utf-8"><title>Licznik</title><button>0</button>';
+  const w = await wolaj('jaskinia_kod', { html });
+  assert.ok(!w.isError, w.content[0].text);
+  const zapis = /"zapis":\s*"([0-9a-f]{64})"/.exec(w.content[0].text)[1];
+  assert.match(w.content[0].text, new RegExp('/gosc/' + zapis));
+  assert.match(zadania[0].url, /\/api\/srodowisko\/kod\?op=mcp-/, 'op nadane przez narzędzie idzie w adresie');
+  assert.equal(zadania[0].typ, 'text/html; charset=utf-8');
+  const p = await wolaj('jaskinia_poloz', { rodzaj: 'gosc/1', cechy: { nazwa: 'Licznik', opis: 'liczy kliknięcia', kod: zapis, umowa: 'okno/2' } });
+  assert.match(p.content[0].text, /"skutek": "polozone"/, 'w obszarze Nowe agent ma skutek od razu');
+  const goscie = s.spis({ rodzaj: 'gosc/1', limit: 50 }).filter((g) => g.cechy.nazwa === 'Licznik');
+  assert.equal(goscie.length, 1);
+  assert.equal(goscie[0].cechy.kod, zapis);
+  // bez html: błąd narzędzia, a nie pusty zapis
+  const zly = await wolaj('jaskinia_kod', { html: '  ' });
+  assert.equal(zly.isError, true);
+  assert.match(zly.content[0].text, /html: cały plik HTML/);
+});
