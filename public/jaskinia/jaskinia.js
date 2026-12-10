@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-10T05:40Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-10T05:50Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6558,6 +6558,9 @@ const EN = {
   'Ustalenia': 'Findings',
   'Reguły nie znalazły tu nic do zgłoszenia.': 'The rules found nothing to report here.',
   'Twoje notatki. Zapisują się same, w tej przeglądarce. Cofanie układu (Ctrl+Z) ich nie rusza.': 'Your notes. They save themselves, in this browser. Undoing the layout (Ctrl+Z) never touches them.',
+  'Twoje notatki. Zapisują się same, w tej przeglądarce i w domu. Cofanie układu (Ctrl+Z) ich nie rusza.': 'Your notes. They save themselves, in this browser and in the house. Undoing the layout (Ctrl+Z) never touches them.',
+  'Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.': 'It goes to the house and to the agents; it also stays in this browser.',
+  'Zostanie tylko w tej przeglądarce.': 'It stays only in this browser.',
   'Notatki': 'Notes',
   'Tekstu tej notatki tu nie ma: został usunięty na zawsze albo nie przyszedł z importem. Okno zaczyna od pustej kartki.': 'This note\'s text is not here: it was deleted for good or did not come with the import. The window starts with a blank page.',
   'pusta notatka': 'empty note',
@@ -6938,7 +6941,9 @@ const EN = {
   'przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).': 'drag a card to move it; the left button on empty space selects with a band, the middle one pans the view; the wheel zooms; a side or corner of the picked card resizes it (the cursor shows it).',
   'cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.': 'undoes and redoes layout changes. It never undoes notes: they live apart.',
   'zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).': 'saves the current layout under its name and time (Jaskinia menu → Saved layouts).',
-  'Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.': 'Everything saves itself, in this browser. Every few hours and before every risky step Jaskinia makes a copy. Deleted things go to the trash.',
+  'Wszystko zapisuje się samo, w tej przeglądarce.': 'Everything saves itself, in this browser.',
+  'Wszystko zapisuje się samo, w tej przeglądarce i w domu.': 'Everything saves itself, in this browser and in the house.',
+  'Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.': 'Every few hours and before every risky step Jaskinia makes a copy. Deleted things go to the trash.',
   'Układ „{0}”. Dwuklik: zmień nazwę. Prawy klik: więcej.': 'Layout “{0}”. Double-click: rename. Right click: more.',
   'Nowy układ: {0}': 'New layout: {0}',
   'Pusty: jedno okno do wypełnienia': 'Empty: one window to fill',
@@ -7348,7 +7353,7 @@ const EN = {
   'Inna strona pod tym adresem wyczyściła pamięć przeglądarki. Zapisałem Jaskinię z powrotem z tej karty.': 'Another page at this address wiped the browser storage. I wrote Jaskinia back from this tab.',
   'link bez celu: {0}': 'a link that goes nowhere: {0}', 'Nie znam projektu „{0}”.': 'I do not know the project “{0}”.', 'adres: {0}': 'address: {0}', 'Nie ma układu „{0}”.': 'There is no layout “{0}”.',
   'Dla agentów': 'For agents',
-  'Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w kompasie Jaskini (issue #5 w repo Jozz-Cave-Workbench). Ta strona tylko czyta; decyzje podejmuje Jozz.': 'The same Jaskinia as plain text: for GPT reading through Opera, for Codex and for Claude. The working rules are in the Jaskinia compass (issue #5 in the Jozz-Cave-Workbench repository). This page only reads; Jozz decides.',
+  'Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.': 'The same Jaskinia as plain text: for GPT reading through Opera, for Codex and for Claude. The working rules are in the AGENTS.md file of the Jaskinia repository, and the way in for agents is /llms.txt. This page only reads; Jozz decides.',
   'Jaskinia {0}, zbudowana {1}, miejsce: {2}.': 'Jaskinia {0}, built {1}, place: {2}.', 'Układ na ekranie: {0} ({1}). Okna: {2}.': 'Layout on screen: {0} ({1}). Windows: {2}.',
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
@@ -7360,7 +7365,10 @@ const EN = {
   'Nie ma w bibliotece materiału {0}.': 'There is no material {0} in the library.', 'materiał {0} nie ma ustawień nr {1}': 'material {0} has no settings revision {1}',
   'Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana': 'Add a whole folder: models with their textures; other files are not read',
   'Plik z układami, notatkami i zapisami. Na innym urządzeniu (albo po wyczyszczeniu przeglądarki) wczytasz go w imporcie. Modeli z Materiałów w nim nie ma: zostają w bibliotece tej przeglądarki, a ich pliki masz u siebie na dysku.': 'A file with layouts, notes and saves. On another device (or after clearing the browser) you load it in the import. Models from Materials are not in it: they stay in this browser\'s library, and you have their files on your disk.',
-  'Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.': 'Layouts, notes, saves, copies, the trash and Materials are only in this browser, on this device. I send them nowhere. Several Jaskinia tabs at once merge their changes. To move Jaskinia, use the export (without models). The page reads the project data when it opens: from GitHub through the Place and from the facts file; they refresh by themselves.',
+  'Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam.': 'Layouts, notes, saves, copies, the trash and Materials are only in this browser, on this device. I send them nowhere.',
+  'Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela); Materiały tylko w tej przeglądarce.': 'Layouts, notes, saves, copies and the trash are in this browser and in the house (after the owner\'s entry); Materials only in this browser.',
+  'Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.': 'Several Jaskinia tabs at once merge their changes. To move Jaskinia, use the export (without models). The page reads the project data when it opens: from GitHub through the Place and from the facts file; they refresh by themselves.',
+  'Po wejściu właściciela jadą też do domu.': 'After the owner\'s entry they also go to the house.',
   'Sam': 'Auto', 'Paski, przyciski i zakładki. „Sam”: zwarty przy myszy, jak w Blenderze, żeby miejsce należało do treści; na dotyku większy.': 'Bars, buttons and tabs. “Auto”: compact with a mouse, like Blender, so the space belongs to the content; larger on touch.',
   'Zagraj w nowym oknie obok': 'Play in a new window beside', 'w nowym oknie obok': 'in a new window beside', 'w oknie gry': 'in the game window', 'gra w oknie: {0}': 'game in the window: {0}',
   'mysz rozgląda się, WASD idzie, Spacja skacze, Shift biegnie, F lata (Spacja w górę, Shift w dół), kółko myszy zmienia prędkość, Esc puszcza mysz': 'the mouse looks around, WASD walks, Space jumps, Shift runs, F flies (Space up, Shift down), the mouse wheel sets the speed, Esc lets go of the mouse',
@@ -9426,10 +9434,12 @@ function renderState(box, c) {
 }
 
 /* notes: the window shows one note; the text lives in the store, outside undo, and other windows with the same note follow live */
+// the owner's notes ride to the house with his state; a guest's stay in this browser (the door answers after the first draw)
+const notesHint = () => miejsceJa ? t('Twoje notatki. Zapisują się same, w tej przeglądarce i w domu. Cofanie układu (Ctrl+Z) ich nie rusza.') : t('Twoje notatki. Zapisują się same, w tej przeglądarce. Cofanie układu (Ctrl+Z) ich nie rusza.');
 function renderNotes(box, c) {
   if (!c.win.st.note) { c.win.st.note = noteNew(); c.save(); } // a notes window always has somewhere to write
   const id = c.win.st.note;
-  const ta = h('textarea', { class: 'jk-notes', placeholder: t('Twoje notatki. Zapisują się same, w tej przeglądarce. Cofanie układu (Ctrl+Z) ich nie rusza.'), 'aria-label': t('Notatki'), spellcheck: 'true' });
+  const ta = h('textarea', { class: 'jk-notes', placeholder: notesHint(), 'aria-label': t('Notatki'), spellcheck: 'true' });
   ta.value = noteText(id);
   const gone = store.notes[id]?.gone;
   /* only what Jozz typed here is written back: a textarea showing an older text (another tab changed the note, v6.1)
@@ -9785,7 +9795,7 @@ const SET_SECTIONS = {
     const why = w => ({ auto: t('automatyczna'), 'przed resetem': t('przed resetem'), 'przed przywróceniem kopii': t('przed przywróceniem kopii'), 'przed wczytaniem zapisu': t('przed wczytaniem zapisu'), 'przed importem': t('przed importem'), 'przed usunięciem na zawsze': t('przed usunięciem na zawsze'), 'przed usunięciem notatki na zawsze': t('przed usunięciem notatki'), ręczna: t('ręczna') }[w] || w);
     return h('div', { class: 'set-body' },
       setCard(t('Kopie automatyczne'),
-        h('p', { class: 'set-note', text: t('Jaskinia robi kopię co kilka godzin (przy otwarciu) i zawsze przed resetem, importem, wczytaniem całości i usuwaniem na zawsze. Trzyma {0} ostatnich. Żyją w tej przeglądarce, obok samej Jaskini.', BAK_MAX) }),
+        h('p', { class: 'set-note', text: t('Jaskinia robi kopię co kilka godzin (przy otwarciu) i zawsze przed resetem, importem, wczytaniem całości i usuwaniem na zawsze. Trzyma {0} ostatnich. Żyją w tej przeglądarce, obok samej Jaskini.', BAK_MAX) + (miejsceJa ? ' ' + t('Po wejściu właściciela jadą też do domu.') : '') }),
         h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: () => { const b = makeBackup('ręczna'); draw(); jtoast(b ? t('Kopia zrobiona.') : storageOK ? t('Nie udało się zrobić kopii. Pamięć przeglądarki jest pełna: wyeksportuj Jaskinię albo usuń stare kopie.') : t('Ta przeglądarka nie pozwala tej stronie zapisywać, więc kopii nie ma. Eksportuj Jaskinię (Menu → Eksport), żeby ją zachować.')); } }, icon('archive', 14), t('Zrób kopię teraz')),
           h('button', { class: 'btn warn', type: 'button', onclick: e => askReset(e.currentTarget) }, icon('reset', 14), t('Zresetuj całą Jaskinię…'))),
         list.length ? h('ul', { class: 'set-list' }, list.map(b => h('li', null,
@@ -9884,7 +9894,8 @@ const SET_SECTIONS = {
         h('li', null, h('span', { text: t('pokrycie') }), h('b', { text: `${C.collected}/${C.expected} repo` })),
         h('li', null, h('span', { text: t('razem') }), h('b', { text: `${fmt(T.commits)} commitów · ${T.branches} gałęzi` })),
         h('li', null, h('span', { text: t('zapis Jaskini w tej przeglądarce') }), h('b', { text: storageOK ? `${Math.round(bytes / 1024)} KB` : t('niedostępny') })))),
-      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam. Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
+      setCard(t('Gdzie to wszystko jest'), h('p', { class: 'set-note', text: (miejsceJa ? t('Układy, notatki, zapisy, kopie i kosz są w tej przeglądarce i w domu (po wejściu właściciela); Materiały tylko w tej przeglądarce.') : t('Układy, notatki, zapisy, kopie, kosz i Materiały są tylko w tej przeglądarce, na tym urządzeniu. Nigdzie ich nie wysyłam.'))
+          + ' ' + t('Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
         h('li', null, h('span', { text: t('zbudowana') }), h('b', { text: builtShort() })),
@@ -10132,7 +10143,7 @@ function apply() {
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
     if (rt.space !== space.id) { rt.el.hidden = true; continue; }
-    if (!L.wins[id]) { dropWin(id); continue; }
+    if (!L.wins[id]) { if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {
@@ -10482,13 +10493,20 @@ function closedEntry(id, side0, pos0) {
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
     anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
+/* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
+   out of the document reloads it), and the button brings back the same page, the game where it was (10 Dec: it came back
+   started anew). The page is told {type:'visible'} both ways (liveVisibility). "Zapomnij", the limit of asleep windows,
+   a reload or another device end it for real; the cross still closes (only Undo brings such a window back, loaded anew). */
+const keepsAsleep = w => !!w && (w.type === 'gra' || w.type === 'przyrzad');
+const asleepHere = id => (L.closed || []).some(c => c.id === id && keepsAsleep(c.win));
 function closedName(c) { return c.win.title || t(typeOf(c.win).name); }
 function restoreClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
   if (!c) return null;
   // the last window of a layout is emptied, not removed: it takes its content back where it stands
   const inPlace = L.wins[c.id] && L.wins[c.id].type === 'wybor';
-  const id = inPlace || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
+  const kept = !L.wins[c.id] && RT.has(c.id) && RT.get(c.id).space === space.id; // asleep with its page still running
+  const id = inPlace || kept || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
   if (id !== c.id && store.views[c.id]) store.views[id] = clone(store.views[c.id]);
   const ok = commit(t('przywrócenie okna „{0}”', closedName(c)), () => {
     L.closed = L.closed.filter(x => x.key !== key);
@@ -10514,7 +10532,7 @@ function forgetClosed(key) {
 }
 function drawClosed(W, Hh) {
   const list = phone || L.max ? [] : (L.closed || []);
-  const LEN = 34, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
@@ -10522,7 +10540,7 @@ function drawClosed(W, Hh) {
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
     const b = h('button', { class: 'jk-closed ' + c.side, type: 'button', title: t('Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
-      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon('chev', 12));
+      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon(typeOf(c.win).glyph, 14), h('span', { class: 'jk-closed-n', 'aria-hidden': 'true', text: closedName(c) }));
     b.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }); });
     return b;
   }));
@@ -10716,7 +10734,7 @@ function divDown(e, el) {
     root.classList.remove('dragging', 'cur-ew', 'cur-ns'); el.classList.remove('on');
     drag = null;
     if (cancel) { replaceL(before); return; }
-    if (JSON.stringify(before.tree) !== JSON.stringify(L.tree)) { pushUndo(t('zmiana proporcji okien'), before); persist(); }
+    if (JSON.stringify(before.tree) !== JSON.stringify(L.tree)) { pushUndo(t('zmiana proporcji okien'), before); persist(); hintDone(); }
   };
   const up = ev => done(ev, false);
   el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -10824,6 +10842,7 @@ function headDown(e, id) {
     if (!started) return;
     swallowClick();
     if (cancel) { replaceL(before); return; }
+    hintDone(); // the first real carry of a window: the hint has done its job
     if (sleep && closedEntry(id)) {
       // it falls asleep from where it stood before this carry, so the button and Undo both bring it back there
       if (fl) { f.x = f0.x; f.y = f0.y; }
@@ -10930,7 +10949,11 @@ addEventListener('popstate', e => {
   if (openPop) openPop.close(true);
 });
 function showPopover(el, anchor, at, opts = {}) {
+  // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
+  // 10 Dec: the flag, „?”, the logo menu and the project picker opened again instead)
+  const ev = window.event, again = !!(anchor && openPop && openPop.anchor === anchor && ev && (ev.type === 'keydown' ? ev.key === openPop.key : ev.target instanceof Node && anchor.contains(ev.target)));
   closeMenus();
+  if (again) return () => {};
   const asSheet = phone && opts.sheet !== false;
   if (asSheet) { el.classList.add('sheet'); guardBack(); }
   document.body.append(el);
@@ -10956,7 +10979,7 @@ function showPopover(el, anchor, at, opts = {}) {
   };
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   document.addEventListener('keydown', onKey, true);
-  openPop = { el, close };
+  openPop = { el, close, anchor, key: ev && ev.type === 'keydown' ? ev.key : null };
   return close;
 }
 function closeMenus() { if (openPop) openPop.close(); }
@@ -11301,6 +11324,7 @@ function openHelp(anchor) {
   const li = (k, tx) => h('li', null, h('b', { text: k }), ' ', tx);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('Jak to działa') },
     h('h3', { text: t('Jak tu pracować') }),
+    h('p', { class: 'hb-lead' }, ...hintText()),
     phone ? h('ul', null,
       li(t('Na dole:'), t('okna tego układu. Dotknij, żeby przejść; przesuń palcem po pasku okna w bok, żeby przejść do następnego.')),
       li(t('Plus na dole:'), t('nowe okno w tym układzie.')),
@@ -11321,7 +11345,8 @@ function openHelp(anchor) {
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
-    h('p', { class: 'hb-foot', text: t('Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));
+    // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
+    h('p', { class: 'hb-foot', text: (miejsceJa ? t('Wszystko zapisuje się samo, w tej przeglądarce i w domu.') : t('Wszystko zapisuje się samo, w tej przeglądarce.')) + ' ' + t('Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));
   showPopover(el, anchor);
 }
 
@@ -11649,12 +11674,19 @@ const phoneDevice = () => coarse.matches && Math.min(screen.width, screen.height
 function gamesInWindow() { return !!B.HOSTED && (prefs.games === 'okno' || (prefs.games !== 'karta' && !phoneDevice())); }
 
 /* ---------- start ---------- */
+const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
+/* The first hint never covers what it explains (10 Dec: 620×79 px over the bottom left of every layout, over a card at
+   90% too): it hides under a window on the whole screen (CSS, .has-max), is compact on a phone, and goes by itself after
+   the first real arranging (a gap or a window moved), since the hand has learnt it. Its words stay in „Jak to działa”. */
+let hintEl = null;
+function hintDone() { if (!hintEl) return; hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
 function firstHint() {
   if (lsGet('jaskinia:hint') === '1') return;
   const el = h('div', { class: 'jk-hint', role: 'status' },
-    h('p', null, h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')),
+    h('p', null, ...hintText()),
     h('button', { class: 'btn mini', type: 'button', text: t('Pokaż wszystkie ruchy'), onclick: e => openHelp(e.currentTarget) }),
-    ibtn('close', t('Zamknij wskazówkę'), () => { el.remove(); lsSet('jaskinia:hint', '1'); }));
+    ibtn('close', t('Zamknij wskazówkę'), () => hintDone()));
+  hintEl = el;
   root.append(el);
 }
 function boot() {
@@ -11682,7 +11714,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
@@ -11728,7 +11760,6 @@ function boot() {
   maybeAutoBackup();
   showNotices();
   firstHint();
-  v6Hint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
   window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
@@ -12727,10 +12758,12 @@ function uwagaPop(anchor, liveId) {
       else local();
     });
   };
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
   const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('To mnie uwiera') },
     h('h3', { text: t('To mnie uwiera') }),
     h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
+    // where the remark goes (10 Dec: a guest was not told it stays in his browser; the owner's goes to the house and the agents)
+    h('p', { class: 'uw-dokad', text: miejsceJa ? t('Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.') : t('Zostanie tylko w tej przeglądarce.') }),
     inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
@@ -14466,14 +14499,9 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
-/* one quiet word for Jozz on his first start of v6, when he comes from an older Jaskinia (a first start ever has its own hint) */
-const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2')); // read before the shell boots and writes it
-function v6Hint() {
-  if (!HAD_STORE || lsGet('jaskinia:v6') === '1') return;
-  lsSet('jaskinia:v6', '1');
-  setTimeout(() => jtoast(t('Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.'),
-    { label: t('Otwórz'), act: () => openWinOfType('materialy', { w: 0.72, h: 0.84 }) }, 15000), 1500);
-}
+/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it). It also gave the
+   "Nowe w v6: Materiały" word on the first start of v6; in v8 that said nothing true, so it went (10 Dec). */
+const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
 
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
@@ -15478,7 +15506,7 @@ function renderAgents(box, c) {
   const winList = allIds().map(id => { const w = L.wins[id]; return `${winTitle(id)}${w.pin ? ' (' + t('przypięte: {0}', R[w.pin]?.short || w.pin) + ')' : ''}`; });
   wrap.append(
     sec(t('Dla agentów'),
-      h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w kompasie Jaskini (issue #5 w repo Jozz-Cave-Workbench). Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
+      h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
       h('ul', null,
         h('li', { text: t('Jaskinia {0}, zbudowana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
         h('li', { text: t('Stan z {0}, z tej karty tej przeglądarki ({1}). Inna przeglądarka, inny profil albo inny adres ma własną Jaskinię: ten tekst nie jest wspólną pamięcią.', isoLocal(Date.now()).slice(11, 19), location.origin === 'null' ? location.protocol : location.origin) }),

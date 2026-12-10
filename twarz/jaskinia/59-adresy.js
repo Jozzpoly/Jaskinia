@@ -90,7 +90,7 @@ function renderAgents(box, c) {
   const winList = allIds().map(id => { const w = L.wins[id]; return `${winTitle(id)}${w.pin ? ' (' + t('przypięte: {0}', R[w.pin]?.short || w.pin) + ')' : ''}`; });
   wrap.append(
     sec(t('Dla agentów'),
-      h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w kompasie Jaskini (issue #5 w repo Jozz-Cave-Workbench). Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
+      h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
       h('ul', null,
         h('li', { text: t('Jaskinia {0}, zbudowana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
         h('li', { text: t('Stan z {0}, z tej karty tej przeglądarki ({1}). Inna przeglądarka, inny profil albo inny adres ma własną Jaskinię: ten tekst nie jest wspólną pamięcią.', isoLocal(Date.now()).slice(11, 19), location.origin === 'null' ? location.protocol : location.origin) }),

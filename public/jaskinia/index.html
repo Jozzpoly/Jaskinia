@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-10T05:40Z">
+<html lang="pl" data-build="8.0 2026-12-10T05:50Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-10T05%3A40Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-10T05%3A50Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1067,6 +1067,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.phone .jk-uw-b { display: none; }
 .jk-uwaga { width: min(440px, calc(100vw - 24px)); }
 .jk-uwaga h3 { margin: 0 0 4px; }
+.jk-uwaga .uw-dokad { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
 .jk-uwaga .uw-ctx { margin: 0 0 8px; font-size: 11.5px; color: var(--ink-3); font-family: var(--font-code); font-variation-settings: "MONO" 1; }
 .jk-uwaga textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .jk-uwaga .uw-hint { margin-left: auto; color: var(--ink-3); font-size: 11px; }
@@ -1134,6 +1135,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* the header's buttons sit above the stretching edges: the top-right corner covered the middle of the close button in a
    compact floating window (Astra on PR #4, 21 Oct); the corner still stretches outside the button */
 .win.float .wtools { position: relative; z-index: 5; }
+/* ...and the buttons keep out of that corner, so it stretches as surely as the other three (10 Dec: a point 6 px from the
+   corner hit the cross; only a 2–7 px strip stretched) and the cross is still whole */
+.jk .win.float > .whead { padding-right: 14px; } /* above the density rules */
+@media (pointer: coarse) { .jk .win.float > .whead { padding-right: 26px; } }
 
 /* borders between windows */
 .jk-div { position: absolute; z-index: 5; touch-action: none; }
@@ -1170,11 +1175,18 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.has-lens .win.maxed { box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75); border-radius: 10px; }
 .jk-closed { position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; margin: 0; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink-3); opacity: .72; cursor: pointer; }
 .jk-closed:hover, .jk-closed:focus-visible { opacity: 1; color: var(--ink); background: var(--plate); }
-.jk-closed svg { width: 10px; height: 10px; }
-.jk-closed.right { right: 0; width: 12px; height: 34px; border-right: 0; border-radius: 6px 0 0 6px; } .jk-closed.right svg { transform: rotate(90deg); }
-.jk-closed.left { left: 0; width: 12px; height: 34px; border-left: 0; border-radius: 0 6px 6px 0; } .jk-closed.left svg { transform: rotate(-90deg); }
-.jk-closed.top { top: 0; width: 34px; height: 12px; border-top: 0; border-radius: 0 0 6px 6px; }
-.jk-closed.bottom { bottom: 0; width: 34px; height: 12px; border-bottom: 0; border-radius: 6px 6px 0 0; } .jk-closed.bottom svg { transform: rotate(180deg); }
+/* 10 Dec: 12×34 px was nearly invisible; now a tab with the kind's icon, and its name slides out under the hand */
+.jk-closed svg { width: 14px; height: 14px; }
+.jk-closed.right { right: 0; width: 22px; height: 40px; border-right: 0; border-radius: 7px 0 0 7px; }
+.jk-closed.left { left: 0; width: 22px; height: 40px; border-left: 0; border-radius: 0 7px 7px 0; }
+.jk-closed.top { top: 0; width: 40px; height: 22px; border-top: 0; border-radius: 0 0 7px 7px; }
+.jk-closed.bottom { bottom: 0; width: 40px; height: 22px; border-bottom: 0; border-radius: 7px 7px 0 0; }
+.jk-closed-n { position: absolute; display: none; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; padding: 3px 8px; font-size: 12px; line-height: 1.3; color: var(--ink); background: var(--plate); border: 1px solid var(--rule-2); border-radius: 6px; box-shadow: var(--shadow); pointer-events: none; }
+.jk-closed:hover .jk-closed-n, .jk-closed:focus-visible .jk-closed-n { display: block; }
+.jk-closed.right .jk-closed-n { right: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+.jk-closed.left .jk-closed-n { left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
+.jk-closed.top .jk-closed-n { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
+.jk-closed.bottom .jk-closed-n { bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
 
 /* ---------- menus, sheets, pickers, questions ---------- */
 .jk-menu { position: fixed; z-index: 100; min-width: 230px; max-width: min(440px, calc(100vw - 16px)); max-height: min(80vh, 760px); overflow: auto; background: var(--plate); border: 1px solid var(--rule-2); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; color: var(--ink); font-size: var(--ui-fs); overscroll-behavior: contain; }
@@ -1232,7 +1244,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .btn.warn:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .jk-hint { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 90; max-width: min(620px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; background: var(--plate-2); border: 1px solid var(--hand); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.4; }
 .jk-hint b { color: var(--ink); }
-.jk.phone .jk-hint { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; }
+.jk.phone .jk-hint { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); gap: 4px; padding: 5px 2px 5px 10px; font-size: 12px; line-height: 1.3; border-radius: 10px; }
+/* compact on a phone: the moves are one tap away in the menu (Jak to działa); never over a window on the whole screen */
+.jk.phone .jk-hint .btn { display: none; }
+.jk.has-max > .jk-hint { display: none; }
 .jk-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; width: max-content; max-width: min(720px, calc(100% - 24px)); background: var(--plate-2); border: 1px solid var(--rule-2); border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
 .jk-banner.warn { border-color: var(--warn); }
 .jk-banner.warn > .ic { color: var(--warn); }

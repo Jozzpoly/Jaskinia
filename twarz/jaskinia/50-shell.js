@@ -184,7 +184,7 @@ function apply() {
   for (const id of ids) if (!RT.has(id)) makeWin(id);
   for (const [id, rt] of [...RT]) {
     if (rt.space !== space.id) { rt.el.hidden = true; continue; }
-    if (!L.wins[id]) { dropWin(id); continue; }
+    if (!L.wins[id]) { if (asleepHere(id)) { rt.el.hidden = true; continue; } dropWin(id); continue; }
     rt.el.hidden = false;
   }
   if (phone) {
@@ -534,13 +534,20 @@ function closedEntry(id, side0, pos0) {
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
     anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
+/* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
+   out of the document reloads it), and the button brings back the same page, the game where it was (10 Dec: it came back
+   started anew). The page is told {type:'visible'} both ways (liveVisibility). "Zapomnij", the limit of asleep windows,
+   a reload or another device end it for real; the cross still closes (only Undo brings such a window back, loaded anew). */
+const keepsAsleep = w => !!w && (w.type === 'gra' || w.type === 'przyrzad');
+const asleepHere = id => (L.closed || []).some(c => c.id === id && keepsAsleep(c.win));
 function closedName(c) { return c.win.title || t(typeOf(c.win).name); }
 function restoreClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
   if (!c) return null;
   // the last window of a layout is emptied, not removed: it takes its content back where it stands
   const inPlace = L.wins[c.id] && L.wins[c.id].type === 'wybor';
-  const id = inPlace || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
+  const kept = !L.wins[c.id] && RT.has(c.id) && RT.get(c.id).space === space.id; // asleep with its page still running
+  const id = inPlace || kept || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId();
   if (id !== c.id && store.views[c.id]) store.views[id] = clone(store.views[c.id]);
   const ok = commit(t('przywrócenie okna „{0}”', closedName(c)), () => {
     L.closed = L.closed.filter(x => x.key !== key);
@@ -566,7 +573,7 @@ function forgetClosed(key) {
 }
 function drawClosed(W, Hh) {
   const list = phone || L.max ? [] : (L.closed || []);
-  const LEN = 34, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
+  const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
     let a = clamp(c.pos * span - LEN / 2, 4, Math.max(4, span - LEN - 4));
@@ -574,7 +581,7 @@ function drawClosed(W, Hh) {
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
     const b = h('button', { class: 'jk-closed ' + c.side, type: 'button', title: t('Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
-      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon('chev', 12));
+      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon(typeOf(c.win).glyph, 14), h('span', { class: 'jk-closed-n', 'aria-hidden': 'true', text: closedName(c) }));
     b.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }); });
     return b;
   }));
@@ -768,7 +775,7 @@ function divDown(e, el) {
     root.classList.remove('dragging', 'cur-ew', 'cur-ns'); el.classList.remove('on');
     drag = null;
     if (cancel) { replaceL(before); return; }
-    if (JSON.stringify(before.tree) !== JSON.stringify(L.tree)) { pushUndo(t('zmiana proporcji okien'), before); persist(); }
+    if (JSON.stringify(before.tree) !== JSON.stringify(L.tree)) { pushUndo(t('zmiana proporcji okien'), before); persist(); hintDone(); }
   };
   const up = ev => done(ev, false);
   el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -876,6 +883,7 @@ function headDown(e, id) {
     if (!started) return;
     swallowClick();
     if (cancel) { replaceL(before); return; }
+    hintDone(); // the first real carry of a window: the hint has done its job
     if (sleep && closedEntry(id)) {
       // it falls asleep from where it stood before this carry, so the button and Undo both bring it back there
       if (fl) { f.x = f0.x; f.y = f0.y; }
@@ -982,7 +990,11 @@ addEventListener('popstate', e => {
   if (openPop) openPop.close(true);
 });
 function showPopover(el, anchor, at, opts = {}) {
+  // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
+  // 10 Dec: the flag, „?”, the logo menu and the project picker opened again instead)
+  const ev = window.event, again = !!(anchor && openPop && openPop.anchor === anchor && ev && (ev.type === 'keydown' ? ev.key === openPop.key : ev.target instanceof Node && anchor.contains(ev.target)));
   closeMenus();
+  if (again) return () => {};
   const asSheet = phone && opts.sheet !== false;
   if (asSheet) { el.classList.add('sheet'); guardBack(); }
   document.body.append(el);
@@ -1008,7 +1020,7 @@ function showPopover(el, anchor, at, opts = {}) {
   };
   setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   document.addEventListener('keydown', onKey, true);
-  openPop = { el, close };
+  openPop = { el, close, anchor, key: ev && ev.type === 'keydown' ? ev.key : null };
   return close;
 }
 function closeMenus() { if (openPop) openPop.close(); }
@@ -1353,6 +1365,7 @@ function openHelp(anchor) {
   const li = (k, tx) => h('li', null, h('b', { text: k }), ' ', tx);
   const el = h('div', { class: 'jk-menu jk-helpbox', role: 'dialog', 'aria-label': t('Jak to działa') },
     h('h3', { text: t('Jak tu pracować') }),
+    h('p', { class: 'hb-lead' }, ...hintText()),
     phone ? h('ul', null,
       li(t('Na dole:'), t('okna tego układu. Dotknij, żeby przejść; przesuń palcem po pasku okna w bok, żeby przejść do następnego.')),
       li(t('Plus na dole:'), t('nowe okno w tym układzie.')),
@@ -1373,7 +1386,8 @@ function openHelp(anchor) {
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
-    h('p', { class: 'hb-foot', text: t('Wszystko zapisuje się samo, w tej przeglądarce. Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));
+    // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
+    h('p', { class: 'hb-foot', text: (miejsceJa ? t('Wszystko zapisuje się samo, w tej przeglądarce i w domu.') : t('Wszystko zapisuje się samo, w tej przeglądarce.')) + ' ' + t('Co kilka godzin i przed każdym ryzykownym krokiem Jaskinia robi kopię. Usunięte rzeczy trafiają do kosza.') }));
   showPopover(el, anchor);
 }
 
@@ -1701,12 +1715,19 @@ const phoneDevice = () => coarse.matches && Math.min(screen.width, screen.height
 function gamesInWindow() { return !!B.HOSTED && (prefs.games === 'okno' || (prefs.games !== 'karta' && !phoneDevice())); }
 
 /* ---------- start ---------- */
+const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
+/* The first hint never covers what it explains (10 Dec: 620×79 px over the bottom left of every layout, over a card at
+   90% too): it hides under a window on the whole screen (CSS, .has-max), is compact on a phone, and goes by itself after
+   the first real arranging (a gap or a window moved), since the hand has learnt it. Its words stay in „Jak to działa”. */
+let hintEl = null;
+function hintDone() { if (!hintEl) return; hintEl.remove(); hintEl = null; lsSet('jaskinia:hint', '1'); }
 function firstHint() {
   if (lsGet('jaskinia:hint') === '1') return;
   const el = h('div', { class: 'jk-hint', role: 'status' },
-    h('p', null, h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')),
+    h('p', null, ...hintText()),
     h('button', { class: 'btn mini', type: 'button', text: t('Pokaż wszystkie ruchy'), onclick: e => openHelp(e.currentTarget) }),
-    ibtn('close', t('Zamknij wskazówkę'), () => { el.remove(); lsSet('jaskinia:hint', '1'); }));
+    ibtn('close', t('Zamknij wskazówkę'), () => hintDone()));
+  hintEl = el;
   root.append(el);
 }
 function boot() {
@@ -1734,7 +1755,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  askDoor().then(ja => { if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
@@ -1780,7 +1801,6 @@ function boot() {
   maybeAutoBackup();
   showNotices();
   firstHint();
-  v6Hint();
   routeStart();
   handleLegacy(); // what older builds wrote while this one was closed
   window.__JASK = { get L() { return L; }, get store() { return store; }, get phone() { return phone; }, get miejsceJa() { return miejsceJa; }, askDoor, RT, WALLS, apply, select, commit, undo, redo, setSpace, layoutRects, leafIds, rects: () => rects, prefs, openSettings, readBackups, persistNow, get log() { return jlog; }, get uwagi() { return uwagi; }, packageData, packageText, deleteSpace, openWinOfType, closeW, restoreClosed, forgetClosed, floatWin, restoreTrash, forgetTrash, restoreBackup, resetAll, setPref, readGuests, signalsBeside, uwagaPop, noteSet, noteNew, persist, route, matImport, matSweep, matApplySettings, matPatch, handleLegacy, get dirty() { return dirty; }, get lastText() { return lastText; },
