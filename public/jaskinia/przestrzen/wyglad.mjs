@@ -137,7 +137,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     svg.append(nowy('rect', { x: '0', y: '19.6', width: String(DNI_WYKRESU), height: '0.4', class: 'os' }),
       nowy('path', { d: d + `L${DNI_WYKRESU - 0.5} 20L0.5 20Z`, class: 'a' }), nowy('path', { d, class: 'l' }));
     const suma = v.slice(-DNI_MIN).reduce((a, b) => a + b, 0), sumaWsz = v.reduce((a, b) => a + b, 0);
-    return { svg, suma, sumaWsz };
+    return { svg, suma, sumaWsz, v };
   }
   function nowaKarta(r) {
     const { nazwyRodzin } = stan();
@@ -229,7 +229,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.czesci.czeka.replaceChildren(...(U.zdania || []).slice(0, 4).map((z) => h('div', { class: 'prz-czz' + (z.wysokie ? ' hi' : ''), text: z.tekst })));
     const v = P.aktywnosc ? P.aktywnosc(rp, DNI_WYKRESU) : [];
     const w = { suma: v.slice(-DNI_MIN).reduce((a0, b0) => a0 + b0, 0), sumaWsz: v.reduce((a0, b0) => a0 + b0, 0) };
-    if (k.wykresSvg) { k.wykresSvg.remove(); k.wykresSvg = null; }
+    if (k.wykresSvg) { k.wykresSvg.remove(); k.wykresSvg = null; if (k.wykresPodpis) { k.wykresPodpis.remove(); k.wykresPodpis = null; } }
     k.czesci.wykres.title = t_('Aktywność z {0} dni: {1}', DNI_MIN, P.ile ? P.ile(w.suma, 'commit', 'commity', 'commitów') : w.suma);
     k.pusty = { ostatni: !k.czesci.ostatni.textContent, autorzy: !k.czesci.autorzy.textContent, pr: !prs.length, opis: !k.czesci.opis.textContent, cytat: !k.czesci.cytat.textContent, krok: !k.czesci.krok.textContent, czeka: !(U.zdania && U.zdania.length), wykres: !w.sumaWsz, rodzina: !k.czesci.rodzina.textContent };
     k.ileZdan = Math.min(4, (U.zdania || []).length);
@@ -397,25 +397,39 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.kol.style.paddingRight = sygW + 'px';
     // imię
     const aI = a('imie');
-    const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), a('kolejnosc')) * WYS.stopka;
     const sygPion = (k.ust.czeka || k.nowa) && aS > 0.01 ? 20 : 0;
     const poleBez = sw - padL - padX - sygW - 2; // 2 px zapasu na zaokrąglenie kubełka
-    const poleSzer = poleBez - (zs + 9) * aZ;
-    const poleWys = Math.min(Math.max(0, (sh - 2 * padT) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
-    const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
+    // mała karta (niższa niż 72 px) nosi znak jako stempel w lewym dolnym rogu, obok ▶ i numeru, a imię ma całą szerokość;
+    // większa karta nosi go w głowie obok imienia. Tak każda karta od progu ma znak, a układ zależy od rozmiaru, nie od
+    // długości imienia (11 XII, po drugim sumieniu: przy 1366 połowa kart miała znak, połowa nie)
+    let stempel = aZ >= 0.01 && sh < 72;
+    const poleSzer = poleBez - (stempel ? 0 : (zs + 9) * aZ);
+    // stempel zajmuje dolny wiersz (16 px i odstęp), więc imię i części kończą się nad nim, jak nad stopką
     const imieW = (pole) => {
+      const dol = stempel ? 18 : 0;
+      const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), a('kolejnosc'), stempel ? 1 : 0) * WYS.stopka;
+      const poleWys = Math.min(Math.max(0, (sh - 2 * padT - dol) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
+      const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
       let u0 = aI > 0.001 && (pole > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, pole, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion) : null;
       // imię jest pierwsze: gdy nie mieści się w 62% wysokości, bierze całą wysokość nad stopką (reszta części ustąpi)
-      if (!u0 && aI > 0.001 && pole > 10) { const pw2 = sh - 2 * padT; if (pw2 > poleWys + 2) u0 = imieDla(r, pole, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion); }
+      if (!u0 && aI > 0.001 && pole > 10) { const pw2 = sh - 2 * padT - dol; if (pw2 > poleWys + 2) u0 = imieDla(r, pole, pw2, { w: sw, h: sh }, sImie, szerPion, wysPion); }
       return u0;
     };
     let u = imieW(poleSzer);
-    if (aZ >= 0.01 && aI > 0.001 && !u) { const u2 = imieW(poleBez); if (u2) { u = u2; aZ = 0; } }
-    k.znak.style.width = ((zs + 9) * aZ).toFixed(1) + 'px'; k.znak.style.height = (zs * aZ).toFixed(1) + 'px';
+    // imię jest pierwsze: gdy przy znaku w głowie się nie mieści, znak idzie na stempel; gdy i nad stemplem się nie mieści,
+    // znak tej karcie ustępuje całkiem (karta bez imienia jest gorsza niż karta bez znaku)
+    if (aZ >= 0.01 && aI > 0.001 && !u && !stempel) { stempel = true; u = imieW(poleBez); }
+    if (aZ >= 0.01 && aI > 0.001 && !u && stempel) { stempel = false; aZ = 0; u = imieW(poleBez); }
+    const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), a('kolejnosc'), stempel ? 1 : 0) * WYS.stopka;
+    const wysPion = sh - 2 * padT - sygPion - stopkaMin;
+    const zsZ = stempel ? 16 : zs; // stempel ma stałe 16 px
+    k.znak.classList.toggle('stempel', stempel);
+    if (stempel) { k.znak.style.left = padL.toFixed(1) + 'px'; k.znak.style.bottom = (padT + 1).toFixed(1) + 'px'; }
+    k.znak.style.width = ((stempel ? zsZ : zs + 9) * aZ).toFixed(1) + 'px'; k.znak.style.height = (zsZ * aZ).toFixed(1) + 'px';
     k.znak.style.opacity = String(aZ);
     k.znak.hidden = aZ < 0.01;
     if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak && znakiBudzet-- > 0) { try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
-    if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${((zs * aZ) / SZER_ZNAKU).toFixed(3)})`; // rośnie razem z miejscem, nie pod imieniem
+    if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${((zsZ * aZ) / SZER_ZNAKU).toFixed(3)})`; // rośnie razem z miejscem, nie pod imieniem
     const pion = !!(u && u.pionowo);
     if (pion) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości
     const wejscie = Math.min(1, aI * 2);
@@ -434,7 +448,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (u) { cur.style.fontSize = u.rozmiar.toFixed(2) + 'px'; cur.style.fontStretch = u.szerokosc + '%'; }
     cur.style.opacity = String(u ? aI : 0);
     // części pod imieniem: przydział wysokości w kolejności przepisu
-    const aStopka = Math.max(k.zagraj ? a('granie') : 0, k.nr.textContent ? a('kolejnosc') : 0, a('liczby'));
+    const aStopka = Math.max(k.zagraj ? a('granie') : 0, k.nr.textContent ? a('kolejnosc') : 0, a('liczby'), stempel ? 1 : 0); // stempel trzyma dolny wiersz
     // duża rzecz dostaje więcej prawdy, nie większe pismo: dłuższy opis, więcej zdań ustaleń, wyższy i dłuższy wykres
     // linie liczone z długości tekstu przy tej szerokości (6,3 px na znak), więc krótki opis nie rezerwuje pustych wierszy
     const szerTekstu = Math.max(40, sw - padL - padX);
@@ -445,7 +459,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.czesci.cytat.style.webkitLineClamp = String(linieCytatu);
     // wiersz życia: jeden („21 dni temu · 2627 commitów”), a gdy się nie mieści, dwa (kiedy, ile), jak na starej mapie,
     // zamiast wielokropka w środku liczby („2627 c…”); 6,4 px na znak i kropka życia w twarzy karty (11 XII)
-    const kolW0 = sw - padL - padX - (zs + 9) * aZ - sygW, [dA, dB] = k.dlZycia || [0, 0];
+    const zW = stempel ? 0 : (zs + 9) * aZ; // szerokość znaku w głowie (stempel jej nie zabiera)
+    const kolW0 = sw - padL - padX - zW - sygW, [dA, dB] = k.dlZycia || [0, 0];
     // dwa wiersze tylko wtedy, gdy pod imieniem zmieszczą się oba razem ze stopką; inaczej jeden (wielokropek na końcu),
     // żeby liczba commitów nie znikała tam, gdzie wszedłby tylko pierwszy wiersz (sumienie kroku 2: Box3D Native i inne)
     const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : 0);
@@ -458,7 +473,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       { co: 'cytat', alfa: a('cytat') }, { co: 'czeka', alfa: a('czeka') }, { co: 'krok', alfa: a('krok') }, { co: 'ostatni', alfa: a('ostatni') },
       { co: 'pr', alfa: a('pr') }, { co: 'autorzy', alfa: a('autorzy') }, { co: 'rodzina', alfa: a('rodzina') * wk },
     ];
-    const kolW = sw - padL - padX - (zs + 9) * aZ - sygW;
+    const kolW = sw - padL - padX - zW - sygW;
     // wiersz życia tylko tam, gdzie zmieści sens; próg stromy, bo blady wiek w kolorze prawie tła wyglądał jak usterka
     czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1);
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
@@ -466,8 +481,16 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
     if (P2.wykres.alfa > 0.99) { const reszta = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0); if (reszta > 0) P2.wykres.wys += Math.min(reszta, Math.max(0, sh * 0.3 - P2.wykres.wys)); }
     // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
-    if (P2.wykres.wys > 0.5 && !k.wykresSvg) { k.wykresSvg = wykres(r).svg; k.czesci.wykres.replaceChildren(k.wykresSvg); }
-    if (k.wykresSvg) { const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU)); k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`); }
+    if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
+    if (k.wykresSvg) {
+      const N = Math.round(tnij((sw - padL - padX) / 6, DNI_MIN, DNI_WYKRESU));
+      k.wykresSvg.setAttribute('viewBox', `${DNI_WYKRESU - N} 0 ${N} 20`);
+      // skala słowami (11 XII, drugie sumienie: „wykres bez skali, w płaskich przypadkach włos”): ile dni pokazuje i ile
+      // w nich było commitów; tylko gdy wykres jest dość wysoki, żeby podpis nie zasłaniał linii
+      const sN = (k.wykresV || []).slice(-N).reduce((s0, x) => s0 + (Number(x) || 0), 0);
+      const pt = P2.wykres.wys >= 26 ? `${N} ${t_('dni')} · ${P.ile ? P.ile(sN, 'commit', 'commity', 'commitów') : sN}` : '';
+      if (k.wykresPodpis && k.wykresPodpis.textContent !== pt) k.wykresPodpis.textContent = pt;
+    }
     for (const co of ['zycie', 'wykres', 'opis', 'cytat', 'czeka', 'krok', 'ostatni', 'pr', 'autorzy', 'rodzina']) {
       const e = k.czesci[co], q = P2[co];
       e.style.height = q.wys.toFixed(1) + 'px';

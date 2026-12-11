@@ -1212,6 +1212,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-glowa { display: flex; align-items: flex-start; flex: none; min-width: 0; }
 .jk .prz-znak { flex: none; height: 0; overflow: visible; position: relative; }
 .jk .prz-znak > canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; border-radius: 50%; box-shadow: 0 0 0 3px var(--zy, transparent); }
+/* znak jako stempel małej karty: lewy dolny róg, obok ▶ i numeru (11 XII) */
+.jk .prz-znak.stempel { position: absolute; z-index: 1; }
+.jk .prz-znak:not(.stempel) { left: auto !important; bottom: auto !important; }
 .jk .prz-kol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; box-sizing: border-box; }
 .jk .prz-imie { font-family: var(--prz-kroj); font-weight: 760; line-height: 1.18; white-space: pre; overflow: hidden; transition: opacity .16s; letter-spacing: .004em; }
 .jk .prz-imiebox { position: relative; flex: none; overflow: hidden; }
@@ -1238,7 +1241,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-pr .prz-prz { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
 .jk .prz-op, .jk .prz-os, .jk .prz-au, .jk .prz-pr { padding-top: 4px; }
 .jk .prz-rod { white-space: nowrap; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
-.jk .prz-wk { display: flex; margin-top: auto; }
+.jk .prz-wk { display: flex; margin-top: auto; position: relative; }
+/* skala rytmu słowami: ile dni i ile commitów (11 XII) */
+.jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .jk .prz-wk:not([hidden]) ~ .prz-stopka { margin-top: 0; }
 .jk .prz-wks { width: 100%; height: 100%; display: block; }
 .jk .prz-wks .os { fill: currentColor; opacity: .18; }
