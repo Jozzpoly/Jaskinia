@@ -163,7 +163,7 @@ W oknie:
 - **„Zagraj” ma trzy zachowania** jak w powłoce: w oknie, z Shift obok, z Ctrl w karcie. Martwy link widać na karcie od razu.
 - **Drobne:** kliknięcie w dzielnicę drobnych przybliża ją (lupa), drugie kliknięcie wraca.
 - **Trzy sygnały na najmniejszym szczeblu:** „czeka na Ciebie”, „nowe od ostatniej wizyty”, „da się zagrać”.
-- Cofanie spięte z powłoką (Ctrl+Z i ponów), także po przeładowaniu (wersje widoku).
+- Cofanie spięte z powłoką (Ctrl+Z i ponów), także po przeładowaniu (wersje widoku). Po przeładowaniu jednostką cofania jest **zapis do domu, nie ruch ręki** (ruchy w jednej ciszy i odstępie idą jednym zapisem, a zapis na każdy ruch zjadłby wspólny dobowy budżet zapisów konta); dlatego jedno Ctrl+Z może wrócić kilka ruchów naraz, a zdanie po cofnięciu mówi, ile (pole `ruchow` we wpisie stosu).
 - Gdy zmiana z drugiego urządzenia wygrała z jego ruchem, pasek mówi, co ustąpiło, i daje „przywróć moje”.
 - Telefon: ta sama gramatyka (przytrzymanie niesie, dwa palce przybliżają), stan ciekły w kolumnie.
 

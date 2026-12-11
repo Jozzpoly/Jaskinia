@@ -874,10 +874,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!zapis.cofnijWersje) return;
     e.preventDefault(); e.stopPropagation();
     zapis.cofnijWersje().then((w) => {
-      if (!w || !w.ok) { if (P.powiedz) P.powiedz(w && w.powod === 'gosc' ? t_('Gość nie cofa wersji domu.') : t_('Nie ma wcześniejszej wersji układu do cofnięcia.')); return; }
-      const R0 = zapis.obraz().regula; if (R0) regula = R0;
+      if (!w || !w.ok) { if (P.powiedz) P.powiedz(w && w.powod === 'gosc' ? t_('Gość nie cofa wersji domu.') : w && w.powod === 'pusto' ? t_('Nie ma wcześniejszego zapisu układu w tej przeglądarce') : t_('Nie ma wcześniejszej wersji układu do cofnięcia.')); return; }
+      // wersja sprzed pierwszego zapisu nie ma reguły: wraca ta sama reguła wyjściowa co przy otwarciu karty (inaczej na ekranie zostawała reguła z cofniętych ruchów)
+      regula = zapis.obraz().regula || { v: 1, miara: regula.miara || 'a28', grupuj: 'rodzina', z: 'miejsca' };
       przeliczStaly(); przeliczCiekly(); budujReke(); plynWszystko(); zapamietajOdcisk(); popros(); rysujPasek();
-      if (P.powiedz) P.powiedz(t_('Cofnięte: poprzednia wersja układu (z domu)'));
+      if (P.powiedz) P.powiedz(zapis.zdanieCofniecia ? zapis.zdanieCofniecia(w, t_) : t_('Cofnięte: poprzednia wersja układu (z domu)'));
     }).catch(() => {});
   }
   window.addEventListener('keydown', cofnijPoPrzeladowaniu, true);

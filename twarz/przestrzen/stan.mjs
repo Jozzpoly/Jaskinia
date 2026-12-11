@@ -35,6 +35,25 @@ export const PONOWIEN_409 = 2;
 export const PRZERWA_MS = 15000;
 export const PRZERWA_NAJWYZEJ_MS = 5 * 60000;
 export const STOS_WERSJI = 50;
+
+// Jednostką cofania po przeładowaniu jest ZAPIS do domu, nie ruch ręki: ruchy w jednej ciszy (`cisza`) i w odstępie (`odstep`)
+// idą jednym zapisem, a zapis na każdy ruch zjadłby dobowy budżet zapisów całego konta. Wpis stosu: { przed, po, kiedy?, ruchow? }.
+// `ruchow` (ile ruchów ręki weszło w ten zapis) i `kiedy` mają tylko wpisy zrobione od tej zmiany; stare wpisy z pamięci przeglądarki
+// ich nie mają i czytają się jako „nieznana liczba”. Format lokalny zostaje `v: 2` (pole dodane, nic nie zmienia znaczenia starych).
+const dwie = (n) => String(n).padStart(2, '0');
+export function godzinaZapisu(kiedy) {
+  const d = new Date(kiedy);
+  return Number.isNaN(d.getTime()) ? null : `${dwie(d.getHours())}:${dwie(d.getMinutes())}`;
+}
+// Zdanie po `cofnijWersje()` (wynik z ok: true). `t` to tłumaczenie powłoki z podstawianiem {0}.
+export function zdanieCofniecia(w, t = (x, ...a) => x.replace(/\{(\d+)\}/g, (_, i) => a[i])) {
+  const n = Number.isInteger(w && w.ruchow) && w.ruchow > 0 ? w.ruchow : null;
+  if (w && w.lokalnie) return n === 1 ? t('Cofnięty ostatni ruch (jeszcze niezapisany w domu)') : n ? t('Cofnięto {0} niezapisanych ruchów naraz', n) : t('Cofnięto niezapisane ruchy');
+  const g = godzinaZapisu(w && w.kiedy);
+  if (n === 1 && g) return t('Cofnięty ostatni ruch (zapis układu z {0})', g);
+  if (n && g) return t('Cofnięty zapis układu z {0}: wróciło {1} ruchów naraz', g, n);
+  return t('Cofnięty poprzedni zapis układu (mógł mieć więcej niż jeden ruch)');
+}
 export const LICZBY_DOMYSLNE = Object.freeze({ cisza: CISZA_MS, odstep: ODSTEP_MS, odstepOszczedny: ODSTEP_OSZCZEDNY_MS, budzetDzienny: BUDZET_DZIENNY, granicaSchowania: GRANICA_SCHOWANIA_B });
 export const KLUCZ = (widok) => 'jaskinia:przestrzen:' + widok;
 export const KLUCZ_BUDZETU = 'jaskinia:przestrzen:budzet';
@@ -237,7 +256,8 @@ export function stanPrzestrzeni(o) {
     nasz: pustyDokument(),   // dokument tej karty
     lokalnieKiedy: null,     // chwila ostatniej zmiany ręki w tej karcie (do sporów w grupach i regule)
     znane: new dawcy.ZnaneAkty(0),
-    wersje: [],              // stos własnych zapisów { przed, po } (cofanie po przeładowaniu)
+    wersje: [],              // stos własnych zapisów { przed, po, kiedy?, ruchow? } (cofanie po przeładowaniu; jednostka = zapis)
+    ruchy: 0,                // ruchy ręki od ostatniego udanego zapisu (do licznika `ruchow` we wpisie stosu)
     wlasna: null,            // wersja widoku, którą zrobiła ostatnia własna czynność (zapis albo cofnięcie)
     czeka: null,             // { tresc, op }: treść, która nie doszła przez błąd sieci, i jej op
     ustapione: pusteUstapione(), // nasze zmiany, które przy scaleniu przegrały (czekają na przywrocMoje albo zapomnij)
@@ -272,7 +292,7 @@ export function stanPrzestrzeni(o) {
       const nasz = zLokalnymi();
       ostatniZapis = tresc(nasz);
       lokalny.pisz(klucz, JSON.stringify({ v: 2, nasz, przodek: s.przodek, wersja: s.dom ? s.dom.wersja : null, kiedy: s.lokalnieKiedy,
-        wersje: s.wersje, wlasna: s.wlasna, akt: s.znane.dane, czeka: s.czeka, odrzucona: s.odrzucona, ustapione: s.ustapione }));
+        wersje: s.wersje, ruchy: s.ruchy, wlasna: s.wlasna, akt: s.znane.dane, czeka: s.czeka, odrzucona: s.odrzucona, ustapione: s.ustapione }));
     } catch { /* bez pamięci przeglądarki dokument żyje do zamknięcia karty */ }
   }
   function czytajLokalnie() {
@@ -380,6 +400,7 @@ export function stanPrzestrzeni(o) {
     const z = czytajLokalnie();
     if (z) {
       s.wersje = Array.isArray(z.wersje) ? z.wersje.slice(-STOS_WERSJI) : [];
+      s.ruchy = Number.isInteger(z.ruchy) && z.ruchy > 0 ? z.ruchy : 0;
       s.wlasna = z.wlasna ?? null; s.czeka = z.czeka || null; s.odrzucona = z.odrzucona || null; s.lokalnieKiedy = z.kiedy || null;
       if (z.ustapione && typeof z.ustapione === 'object') s.ustapione = { ...pusteUstapione(), ...z.ustapione };
       if (z.przodek && z.nasz) { s.przodek = z.przodek; s.nasz = z.nasz; ostatniZapis = tresc(z.nasz); s.dom = { wersja: z.wersja, cechy: {}, zmieniono: null }; }
@@ -406,12 +427,14 @@ export function stanPrzestrzeni(o) {
     const lista = Array.isArray(zmiany) ? zmiany : (zmiany && Array.isArray(zmiany.zmiany) ? zmiany.zmiany : []);
     const ile = nanies(s.nasz, lista, { kto: ja, kiedy: iso() });
     if (!ile) return 0;
+    s.ruchy++;
     poZmianie();
     return ile;
   }
   function regula(nowa) {
     if (rowne(s.nasz.regula, nowa)) return false;
     s.nasz.regula = kopia(nowa) ?? null;
+    s.ruchy++;
     poZmianie();
     return true;
   }
@@ -468,6 +491,7 @@ export function stanPrzestrzeni(o) {
     }
     for (let kolizji = 0; ; ) {
       const { t, c } = cialo();
+      const ruchyWLocie = s.ruchy;
       s.ostatniaWysylka = teraz();
       let w;
       try { s.licznik.zapisow++; w = await pisz(c, { keepalive }); }
@@ -486,7 +510,8 @@ export function stanPrzestrzeni(o) {
         if (Number.isInteger(odp.wersja) && odp.powtorzone !== true) s.znane.wlasny(odp.wersja - 1, odp.wersja);
         s.przodek = JSON.parse(t);
         s.dom = { wersja: odp.wersja, cechy: c.cechy, zmieniono: iso() };
-        if (odp.powtorzone !== true || !s.wersje.length || s.wersje[s.wersje.length - 1].po !== odp.wersja) s.wersje.push({ przed, po: odp.wersja });
+        if (odp.powtorzone !== true || !s.wersje.length || s.wersje[s.wersje.length - 1].po !== odp.wersja) s.wersje.push({ przed, po: odp.wersja, kiedy: iso(), ...(ruchyWLocie > 0 ? { ruchow: ruchyWLocie } : {}) });
+        s.ruchy = Math.max(0, s.ruchy - ruchyWLocie);
         s.wersje = s.wersje.slice(-STOS_WERSJI);
         s.wlasna = odp.wersja;
         s.zapisano = iso(); s.porazek = 0; s.przerwaDo = 0; s.odrzucona = null;
@@ -571,10 +596,12 @@ export function stanPrzestrzeni(o) {
     if (!wlasciciel) return { ok: false, powod: 'gosc' };
     if (s.tryb === 'tylko-odczyt') return { ok: false, powod: 'nowsza-wersja' };
     if (niewyslane() && s.przodek) {
+      const ruchowLokalnie = s.ruchy > 0 ? s.ruchy : null;
+      s.ruchy = 0;
       s.nasz = kopia(s.przodek); s.czeka = null; s.odrzucona = null;
       if (s.timer) { odwolaj(s.timer); s.timer = null; }
       zapiszLokalnie(); zmiana();
-      return { ok: true, lokalnie: true, ...obraz() };
+      return { ok: true, lokalnie: true, ruchow: ruchowLokalnie, ...obraz() };
     }
     const g = s.wersje[s.wersje.length - 1];
     if (!g) return { ok: false, powod: 'pusto' };
@@ -589,7 +616,7 @@ export function stanPrzestrzeni(o) {
       if (Number.isInteger(odp.wersja)) { s.znane.wlasny(odp.wersja - 1, odp.wersja); s.wlasna = odp.wersja; }
       try { const d = await czytajWidok(); s.przodek = null; przyjmijZDomu(d); } catch (e) { powiedz('odczyt', e); }
       zapiszLokalnie(); zmiana();
-      return { ok: true, ...obraz() };
+      return { ok: true, ruchow: Number.isInteger(g.ruchow) ? g.ruchow : null, kiedy: g.kiedy || null, ...obraz() };
     }
     powiedz(status === 409 ? 'kolizja' : 'odmowa', { status, odp });
     return { ok: false, powod: status === 409 ? 'zmienione-po-zapisie' : odp.skutek === 'propozycja' ? 'propozycja' : 'odmowa', status, blad: odp.blad || null };
@@ -611,6 +638,6 @@ export function stanPrzestrzeni(o) {
   }
   function naZmiane(fn) { s.sluchacze.add(fn); return () => s.sluchacze.delete(fn); }
 
-  return { start, aktReki, regula, wyslij, schowaj, wszedl, dogon, cofnijWersje, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
+  return { start, aktReki, regula, wyslij, schowaj, wszedl, dogon, cofnijWersje, zdanieCofniecia, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
     get dokument() { return kopia(s.nasz); }, get licznik() { return { ...s.licznik }; }, get wersje() { return kopia(s.wersje); } };
 }
