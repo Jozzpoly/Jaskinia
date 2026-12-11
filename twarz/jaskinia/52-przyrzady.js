@@ -139,7 +139,7 @@ function liveVisibility() {
   for (const e of LIVE.values()) {
     const rt = RT.get(e.id);
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
-    if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); }
+    if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); if (vis && e.changedLater) changedToGuest(e); }
   }
 }
 document.addEventListener('visibilitychange', liveVisibility);
@@ -407,15 +407,19 @@ function guestMenuItems(c) {
 function guestHost() {
   // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
   if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
-  if (!hostWait) hostWait = import(new URL('/gospodarz-okna.mjs', location.href).href).then(m => m.utworzGospodarzaOkna({
+  // the door is asked before the host is made, so a tool's first "read ja" already says whether this window writes
+  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
     czytajSciezke: readForGuest,
-    zapiszRuch: () => Promise.reject(new Error(t('ta Jaskinia nie pisze w Miejscu w imieniu narzędzia'))),
-    ktoCzyta: () => ({ uczestnik: null, maKlucz: false }),
-    pokolenie: 2,
+    zapiszRuch: writeForGuest,
+    // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
+    // reads and never writes
+    ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
+    pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
     umie: ['look'],
-    wolnoRuch: false,
+    wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
+    poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
     limitPytan: { ile: 20, oknoMs: 2000 },
     limitMowy: { ile: 600, oknoMs: 2000 },
   })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
@@ -434,23 +438,92 @@ function greetLive(e) {
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
    own colours beside it (21 X: tools built into Jaskinia, not shown beside it). Fonts from the web cannot reach a guest
    (its policy allows only embedded fonts), so the family falls back to what the system has. */
-const GOSC_ROLE = [['tlo', '--ground-2'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand']];
+const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand'],
+  ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att']]; // roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
 function guestLook() {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
-  return { type: 'look', v: 2, ciemny, kolory, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  const ruch = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
   guestHost().then(go => {
     if (LIVE.get(e.id) !== e) return;
-    if (go) go.obsluzWiadomosc(hostWindow(e), d);
+    if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
   });
 }
+/* ---------- writing from a tool's window (contract okno/3), behind the owner's door (11 Dec 2026) ----------
+   He typed in the agent tool "Słowa" for three and a half minutes and was refused twice with "ta twarz nie wykonuje
+   ogólnych ruchów z okna (move)" (his recording of 11 Dec 04:44; Commons glos-jozza/2026-12-11-0438-…). The house writes
+   from a window since 18 Nov (worker/srodowisko-http.mjs, X-Gosc): the move goes under the tool's own name (gosc-<id>),
+   with no more rights than an agent and never more than the one who opened the window. This face now passes it on, but
+   only through the owner's door (the cookie session, askDoor in 55-feedback.js); a guest of this page writes nothing,
+   and the tool hears why in plain words (guestAnswer). Writes cost rows of the account's shared daily pool (100,000
+   written, rule 13 of AGENTS.md), so moves from tools have their own budget per page load and a pace per window, in
+   front of the house's own daily fuse; what a tool did goes to the log. */
+/* Writing stays off until two things (11 Dec, 07:00): a hand that saw a tool write as the owner in a browser that loads
+   sandboxed frames (the built-in pane blocks them), and the decision of how a word he writes through a tool reaches the
+   agents as his (the house signs it gosc-<id>, and the remark loop takes only words signed with his name: a tool that says
+   "saved" while the agents never hear him would repeat 04:44 in a quieter way). Until then a tool hears, in plain words,
+   where his word goes instead. */
+const GOSC_PISZE = false;
+const GOSC_BUDZET_ZAPISOW = 800, GOSC_RUCHY_NA_MINUTE = 30;
+const GOSC_ZROBILO = { polozone: 'położyło rzecz w Miejscu', odlozone: 'odłożyło rzecz', przywrocone: 'przywróciło rzecz', cofniete: 'cofnęło swój ruch', propozycja: 'zostawiło propozycję do Ciebie' };
+let guestWritten = 0, guestWrittenSaid = false, guestDoorSaid = false;
+const guestMoves = new Map(); // window id -> times of its moves in the last minute
+async function writeForGuest(o, cialo) {
+  if (miejsceJa !== true) return { ok: false, blad: t('tu jesteś gościem, więc narzędzie tylko czyta') };
+  if (guestWritten >= GOSC_BUDZET_ZAPISOW) {
+    if (!guestWrittenSaid) { guestWrittenSaid = true; logEv(t('narzędzia w oknach zapisały w Miejscu {0} wierszy bazy od otwarcia strony; dalej piszą dopiero po przeładowaniu', guestWritten)); }
+    return { ok: false, blad: t('narzędzia w oknach zapisały już {0} wierszy bazy od otwarcia tej strony; dalej nie piszą, żeby nie wyczerpać wspólnej dobowej puli zapisów (przeładuj stronę, jeśli to celowe)', guestWritten) };
+  }
+  const now = Date.now(), times = (guestMoves.get(o.id) || []).filter(x => now - x < 60e3);
+  if (times.length >= GOSC_RUCHY_NA_MINUTE) return { ok: false, blad: t('to narzędzie zapisało już {0} razy w ostatniej minucie; następny ruch za chwilę', times.length) };
+  times.push(now); guestMoves.set(o.id, times);
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', signal,
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-gosc': o.gosc.id, 'x-cialo': 'okno goscia' }, body: JSON.stringify(cialo) });
+  const cost = /wiersze-zapisane=(\d+)/.exec(r.headers.get('x-koszt') || '');
+  guestWritten += cost ? Number(cost[1]) : 10;
+  const d = await r.json().catch(() => null);
+  return d || { ok: false, blad: t('Miejsce odpowiedziało bez treści ({0})', r.status) };
+}
+/* the host's refusal for a page that did not come in names the "Wejdź" button of the other faces; here the owner's door
+   is his invitation link, so the tool hears that, and he sees it once in the log */
+function guestAnswer(e, w) {
+  if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^ta twarz nie wykonuje ogólnych ruchów/.test(w.error)) {
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, a ta Jaskinia jeszcze nie przepuszcza zapisów z okien narzędzi', liveName(e))); }
+    return { ...w, error: t('ta Jaskinia jeszcze nie zapisuje z okien narzędzi; słowo dla agentów zostaw prawym klikiem na rzeczy w zakładce Start albo skrótem Ctrl+. (jako właściciel dochodzi do agentów)') };
+  }
+  if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^okno pisze dopiero wtedy/.test(w.error)) {
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, ale ta przeglądarka jest tu gościem: zapis działa po wejściu linkiem właściciela', liveName(e))); }
+    return { ...w, error: t('tu jesteś gościem (ta przeglądarka nie weszła drzwiami właściciela), więc narzędzie tylko czyta; zapis działa po wejściu linkiem-zaproszeniem właściciela') };
+  }
+  return w;
+}
+/* "changed" (contract okno/2): something in the Miejsce changed, so a tool that shows things reads them again (only what
+   changed after its act: read spis with po). It comes when the house rings with a new act (the owner's own channel
+   carries every act; a guest's page only the Jaskinia document), to tools that asked for it (hello wants ["rzeczy"]),
+   at most once a minute per window and only to a window in sight; a hidden one gets it when it shows again. */
+const GOSC_CHANGED_MS = 60e3;
+let guestAkt = null;
+function changedToGuest(e) {
+  if (!e.gosc || !e.hello || !e.hello.wants.includes('rzeczy') || LIVE.get(e.id) !== e) return;
+  if (e.vis === false) { e.changedLater = true; return; }
+  const now = Date.now(), wait = (e.changedAt || 0) + GOSC_CHANGED_MS - now;
+  if (wait > 0) { if (!e.changedTm) e.changedTm = setTimeout(() => { e.changedTm = 0; changedToGuest(e); }, wait); return; }
+  e.changedAt = now; e.changedLater = false;
+  liveTalk(e, { type: 'changed', ...(Number.isInteger(guestAkt) ? { akt: guestAkt } : {}) });
+}
+document.addEventListener('jk:akt', ev => {
+  if (Number.isInteger(ev.detail)) guestAkt = Math.max(guestAkt || 0, ev.detail);
+  for (const e of LIVE.values()) changedToGuest(e);
+});
 /* One read at a time for all guests of this page, each checked against the budget before it goes: a guest that fires
    twenty reads at once (the host's bucket lets it) gets at most one past the budget, not twenty (second line, 8 Dec).
    Reads go to this page's own Miejsce, never to a guest's own address. */
