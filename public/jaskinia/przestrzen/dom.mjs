@@ -1408,7 +1408,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!P.slowo || !ids.length) return null;
     const powod = P.slowoMozna ? P.slowoMozna(ids) : null; // zdanie, gdy się nie da: pozycja jest wtedy szara i mówi dlaczego
     const label = rodzaj === 'rodzina' ? t_('Zostaw słowo przy rodzinie ({0})', ids.length) : rodzaj === 'zaznaczone' ? t_('Zostaw słowo przy zaznaczonych ({0})', ids.length) : t_('Zostaw słowo przy tym');
-    return { label, desc: powod || t_('agenci dostaną je razem z tym, na co teraz patrzysz'), icon: 'flag', disabled: !!powod, act: () => P.slowo(ids, rodzaj) };
+    return { label, desc: powod || (P.slowoOpis ? P.slowoOpis() : t_('agenci dostaną je razem z tym, na co teraz patrzysz')), icon: 'flag', disabled: !!powod, act: () => P.slowo(ids, rodzaj) };
   }
   function menuRzeczy(id) {
     const r = poId.get(id), rp = r && r.repo;

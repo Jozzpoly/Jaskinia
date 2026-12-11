@@ -775,6 +775,7 @@ const EN = {
   'Zostaw słowo przy zaznaczonych ({0})': 'Leave a word at the selected ({0})',
   'Zostaw słowo przy tym': 'Leave a word at this',
   'agenci dostaną je razem z tym, na co teraz patrzysz': 'agents get it together with what you are looking at',
+  'gość: zostanie w tej przeglądarce': 'guest: it stays in this browser',
   'Słowo z serca się nie wczytało.': 'The word from the heart did not load.',
   'Nic nie jest zaznaczone.': 'Nothing is selected.',
   'Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.': 'This thing has no id in the house yet, so a word has nothing to lie at.',
