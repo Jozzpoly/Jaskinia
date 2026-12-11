@@ -17,6 +17,16 @@ export const LIMIT_KONTA = { zapisane: 100000, czytane: 5000000 };
 // najwyżej kilka tysięcy wierszy (pięć repozytoriów naraz; zmierzone koło: 3 217), więc koło zaczęte tuż pod progiem
 // też zostawia zapas.
 export const UDZIAL_AUTOMATU = 0.6;
+// Sufity darmowego planu, których dobowy licznik wierszy nie widzi (dokumentacja Cloudflare, Durable Objects, Limits i FAQ,
+// stan z 13 XI 2026): baza jednego Miejsca (SQLite Durable Object) ma 1 GB, a wszystkie Miejsca konta razem, także
+// podglądy, 5 GB. Po dojściu do sufitu każdy zapis pada błędem SQLITE_FULL, a czytanie i kasowanie działają dalej.
+// Liczby są danymi: inny plan zmienia tylko je. GB liczymy jako 10^9 bajtów, bo dokumentacja nie mówi, czy to 10^9, czy 2^30,
+// a mniejsza liczba daje wcześniejsze ostrzeżenie (10 XII 2026, rejestr 195: sufity konta w jednym miejscu).
+export const SUFIT_BAZY = Object.freeze({ miejsce: 1e9, konto: 5e9 });
+// Rozmiar bazy podaje sama baza (ctx.storage.sql.databaseSize); odczyt nie kosztuje wierszy. W Node go nie ma: wtedy null.
+export function rozmiarBazy(rdzen) {
+  try { const n = Number(rdzen && rdzen.sql && rdzen.sql.databaseSize); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; }
+}
 const PRZEDROSTEK = 'budzet:';
 const dzienZ = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -123,7 +133,8 @@ export class Budzet {
   // Do /co-tu-jest i do danych: to, co to Miejsce wie o swoim budżecie.
   opis() {
     const d = this.dzis();
-    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc() };
+    return { dzien: d.dzien, zapisane: d.zapisane, czytane: d.czytane, limit_miejsca: this.limit, limit_konta: LIMIT_KONTA, przekroczony: this.przekroczony(), limit_automatu: this.limitAutomatu(), automat_czeka: this.automatMaDosc(),
+      rozmiar_bazy: rozmiarBazy(this.r), sufit_bazy: SUFIT_BAZY };
   }
 
   odmowa() {

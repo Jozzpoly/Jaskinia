@@ -86,6 +86,8 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
     'ladowanie.mjs': czytaj(T('ladowanie.mjs')),
     'dane-starej.mjs': czytaj(T('dane-starej.mjs')),
     'stan-w-domu.mjs': czytaj(T('stan-w-domu.mjs')),
+    // rachunki okna „Czeka na Ciebie” (55b-czeka.js ładuje je przez import(), sprawdzian: worker/czeka-rachunki.test.mjs)
+    'czeka-rachunki.mjs': czytaj(T('czeka-rachunki.mjs')),
     // Przestrzeń: moduły ES ładowane przez import() z 54-przestrzen.js (bez zmian, jak trzy wyżej)
     ...Object.fromEntries(readdirSync(T('przestrzen')).filter((f) => f.endsWith('.mjs')).sort().map((f) => ['przestrzen/' + f, czytaj(T('przestrzen', f))])),
   };
