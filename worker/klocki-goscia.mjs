@@ -1,0 +1,76 @@
+// Klocki Jaskini dla narzędzi agentów (11 XII 2026, Opus Code, zadanie od Fable po nagraniu Jozza z 11 XII 04:44).
+// Jozz o narzędziu agenta w swoim oknie: „wygląda w chuj słabo, jakby nie pasowało do reszty”, „w chuj nie ergonomiczne”
+// (Commons glos-jozza/2026-12-11-0438-…). Narzędzie żyje w piaskownicy bez sieci (CSP_GOSCIA), więc nie dosięgnie ani
+// arkusza stylów twarzy, ani jej krojów. Dlatego dom sam dokłada do każdego kodu gościa, który wydaje pod /gosc/<zapis>,
+// dwie małe rzeczy na początku <head>:
+//   1. style klocków: zmienne --jk-* (role palety z komunikatu look umowy okna) i klasy jk-* (płyta, karta, lista,
+//      wiersz, guzik, pole, pasek, chip, puste miejsce). Wszystko w :where(), czyli o zerowej szczegółowości: własny
+//      styl narzędzia zawsze wygrywa, a narzędzie, które klocków nie używa, wygląda dokładnie tak jak wcześniej;
+//   2. kilkanaście wierszy skryptu, który zamienia komunikat look od gospodarza na zmienne --jk-*, więc klocki idą za
+//      motywem Jaskini (jasny, ciemny, ciepły) bez przeładowania okna.
+// Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
+// Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
+// motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
+// zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
+
+export const WERSJA_KLOCKOW = 'klocki/1';
+
+// Zmienne: wartości domyślne do chwili, gdy przyjdzie look (motyw Neon twarzy: --plate, --plate-2, --ink, --ink-2,
+// --rule-2, --hand, --g5, --g1, --att). Nazwy ról jak w komunikacie look: tlo, plyta, tekst, ciche, linia, akcent,
+// reka, zywe, stare, znak. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
+const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11152a;--jk-tekst:#e9ecff;--jk-ciche:#a3abd6;'
+  + '--jk-linia:#2c3570;--jk-akcent:#2ef2ff;--jk-reka:#2ef2ff;--jk-zywe:#39ff9f;--jk-stare:#2b5bb0;--jk-znak:#ff4d6d;'
+  + '--jk-kroj:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--jk-kroj-kod:ui-monospace,"Cascadia Mono",Consolas,monospace;'
+  + '--jk-r:6px;--jk-ruch:1}'
+  + '@media (prefers-reduced-motion:reduce){:where(:root){--jk-ruch:0}}';
+
+const KLOCKI = [
+  ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
+  ':where(.jk) :where(a){color:var(--jk-akcent)}',
+  ':where(.jk-naglowek){margin:0 0 8px;font-size:15px;font-weight:750;letter-spacing:.01em}',
+  ':where(.jk-ciche){color:var(--jk-ciche);font-size:12.5px}',
+  ':where(.jk-plyta,.jk-karta){background:var(--jk-plyta);border:1px solid var(--jk-linia);border-radius:var(--jk-r);padding:10px 12px}',
+  ':where(.jk-karta){display:grid;gap:4px}',
+  ':where(.jk-lista){list-style:none;margin:0;padding:0;display:grid;gap:2px}',
+  ':where(.jk-wiersz){display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:calc(var(--jk-r) - 2px)}',
+  ':where(.jk-wiersz:hover){background:color-mix(in srgb,var(--jk-akcent) 9%,transparent)}',
+  ':where(.jk-guzik){font:inherit;font-size:13px;color:var(--jk-tekst);background:var(--jk-plyta);border:1px solid var(--jk-linia);border-radius:var(--jk-r);padding:5px 12px;cursor:pointer}',
+  ':where(.jk-guzik:hover){border-color:var(--jk-akcent)}',
+  ':where(.jk-guzik.glowny){background:var(--jk-akcent);border-color:var(--jk-akcent);color:var(--jk-tlo);font-weight:700}',
+  ':where(.jk-guzik:disabled){opacity:.45;cursor:default}',
+  ':where(.jk-guzik:focus-visible,.jk-pole:focus-visible){outline:2px solid var(--jk-reka);outline-offset:1px}',
+  ':where(.jk-pole){box-sizing:border-box;width:100%;font:inherit;color:var(--jk-tekst);background:var(--jk-tlo);border:1px solid var(--jk-linia);border-radius:var(--jk-r);padding:6px 8px}',
+  ':where(.jk-pasek){display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;margin:0 0 8px;border-bottom:1px solid var(--jk-linia)}',
+  ':where(.jk-chip){display:inline-flex;gap:4px;align-items:center;border:1px solid var(--jk-linia);border-radius:999px;padding:1px 8px;font-size:12px;color:var(--jk-ciche)}',
+  ':where(.jk-zywe){color:var(--jk-zywe)}',
+  ':where(.jk-stare){color:var(--jk-stare)}',
+  ':where(.jk-znak){color:var(--jk-znak)}',
+  ':where(.jk-pusto){color:var(--jk-ciche);padding:14px 4px;text-align:center}',
+  ':where(.jk-kod){font-family:var(--jk-kroj-kod);font-size:12px}',
+].join('');
+
+// Skrypt: tylko komunikat look od gospodarza (e.source === parent), tylko zmienne CSS. Nie pyta sieci, nie pisze w pamięci
+// przeglądarki, nie odpowiada gospodarzowi; narzędzie, które samo słucha look, dostaje je tak samo jak wcześniej.
+const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var R=document.documentElement;'
+  + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="look")return;'
+  + 'var k=d.kolory||{};for(var r in k){var v=k[r];if(/^[a-z0-9_-]{1,24}$/.test(r)&&typeof v==="string"&&v.length<80)R.style.setProperty("--jk-"+r,v);}'
+  + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
+  + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
+  + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
+  + 'window.jaskiniaWyglad=d;});})();';
+
+export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
+
+// Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
+// strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
+export function zKlockami(html) {
+  if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
+  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  if (head) {
+    const i = head.index + head[0].length;
+    return html.slice(0, i) + WSTAWKA_KLOCKOW + html.slice(i);
+  }
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  if (doctype) return doctype[0] + WSTAWKA_KLOCKOW + html.slice(doctype[0].length);
+  return WSTAWKA_KLOCKOW + html;
+}

@@ -2448,7 +2448,10 @@ export class Srodowisko {
       const w = await this.r.wykonaj(kto, { op: op + '.kod', co: 'zapisz', rodzaj: 'kod/1', tresc: tekst }, { slad });
       if (!w.ok) return w;
       if (w.nowy === true) this._doliczBajty(g.liczniki, przyg.rozmiar);
-      return { ok: true, powtorzone: w.powtorzone, zapis: w.zapis ?? w.akt.zapis, adres: '/gosc/' + (w.zapis ?? w.akt.zapis), rozmiar: przyg.rozmiar };
+      // Adres ożywa dopiero, gdy kod wskaże rzecz gosc/1 (kodGoscia); odpowiedź mówi to wprost, żeby agent nie dostawał
+      // adresu, który odpowiada 404 bez słowa dlaczego (Muse, 11 XII 2026: martwa litera umowy).
+      const zapis = w.zapis ?? w.akt.zapis, zyje = this.kodGoscia(zapis) !== null;
+      return { ok: true, powtorzone: w.powtorzone, zapis, adres: '/gosc/' + zapis, adres_zyje: zyje, ...(zyje ? {} : { uwaga: 'adres ożyje, gdy wskaże go rzecz gosc/1 (ruch poloz z cechą kod: <zapis>); zob. /umowa-okna' }), rozmiar: przyg.rozmiar };
     });
   }
 
