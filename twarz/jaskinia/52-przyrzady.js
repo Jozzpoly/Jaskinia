@@ -414,10 +414,10 @@ function guestHost() {
     // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
     // reads and never writes
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
-    pokolenie: 3,
+    pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
     umie: ['look'],
-    wolnoRuch: o => !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
+    wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
     limitPytan: { ile: 20, oknoMs: 2000 },
@@ -466,6 +466,12 @@ function askHost(e, d) {
    and the tool hears why in plain words (guestAnswer). Writes cost rows of the account's shared daily pool (100,000
    written, rule 13 of AGENTS.md), so moves from tools have their own budget per page load and a pace per window, in
    front of the house's own daily fuse; what a tool did goes to the log. */
+/* Writing stays off until two things (11 Dec, 07:00): a hand that saw a tool write as the owner in a browser that loads
+   sandboxed frames (the built-in pane blocks them), and the decision of how a word he writes through a tool reaches the
+   agents as his (the house signs it gosc-<id>, and the remark loop takes only words signed with his name: a tool that says
+   "saved" while the agents never hear him would repeat 04:44 in a quieter way). Until then a tool hears, in plain words,
+   where his word goes instead. */
+const GOSC_PISZE = false;
 const GOSC_BUDZET_ZAPISOW = 800, GOSC_RUCHY_NA_MINUTE = 30;
 const GOSC_ZROBILO = { polozone: 'położyło rzecz w Miejscu', odlozone: 'odłożyło rzecz', przywrocone: 'przywróciło rzecz', cofniete: 'cofnęło swój ruch', propozycja: 'zostawiło propozycję do Ciebie' };
 let guestWritten = 0, guestWrittenSaid = false, guestDoorSaid = false;
@@ -490,6 +496,10 @@ async function writeForGuest(o, cialo) {
 /* the host's refusal for a page that did not come in names the "Wejdź" button of the other faces; here the owner's door
    is his invitation link, so the tool hears that, and he sees it once in the log */
 function guestAnswer(e, w) {
+  if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^ta twarz nie wykonuje ogólnych ruchów/.test(w.error)) {
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, a ta Jaskinia jeszcze nie przepuszcza zapisów z okien narzędzi', liveName(e))); }
+    return { ...w, error: t('ta Jaskinia jeszcze nie zapisuje z okien narzędzi; słowo dla agentów zostaw prawym klikiem na rzeczy w zakładce Start albo skrótem Ctrl+. (jako właściciel dochodzi do agentów)') };
+  }
   if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^okno pisze dopiero wtedy/.test(w.error)) {
     if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, ale ta przeglądarka jest tu gościem: zapis działa po wejściu linkiem właściciela', liveName(e))); }
     return { ...w, error: t('tu jesteś gościem (ta przeglądarka nie weszła drzwiami właściciela), więc narzędzie tylko czyta; zapis działa po wejściu linkiem-zaproszeniem właściciela') };
