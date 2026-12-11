@@ -579,6 +579,37 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         pr: { typ: 'dowolne', opis: 'powiązane zgłoszenie PR {n, stan, tytul}' },
         stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania u źródła' },
       } }),
+    // Wersje do zagrania (11 XII 2026, próba N5, worker/wersje.mjs): wersja to rzecz domu, nie dana twarzy, więc widzą ją
+    // agenci i ma historię. Klucz projekt i commit: ta sama wersja nie powstaje dwa razy.
+    k('wersja', { dla: 'wersja/1', tytul: 'nazwa', klucz: ['projekt', 'commit'], opis: 'Wersja do zagrania: jeden zbudowany stan projektu pod własnym adresem, który da się otworzyć i porównać z innym. Kładzie ją dom sam z pliku-wskaźnika projektu (rzecz zrodlo-wersji/1) i sam sprawdza, czy adres jeszcze odpowiada.',
+      cechy: {
+        projekt: { typ: 'rzecz', rodzaj: 'repo/1', wymagana: true, opis: 'repozytorium, którego to wersja' },
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa wersji dla ludzi: z opisu wydania, a gdy go nie ma, krótki commit' },
+        adres: { typ: 'adres', wymagana: true, opis: 'gdzie ta wersja gra' },
+        galaz: { typ: 'tekst', opis: 'gałąź, z której wersje tego źródła są budowane (bywa inna niż domyślna)' },
+        commit: { typ: 'tekst', wymagana: true, opis: 'pełny commit, z którego zbudowano wersję (40 znaków)' },
+        kiedy: { typ: 'czas', opis: 'chwila wydania wersji (commit pliku-wskaźnika), gdy dom ją zna' },
+        stan: { typ: 'wybor', wartosci: ['zywa', 'martwa', 'nieznany'], wymagana: true, opis: 'czy adres odpowiada: zywa (2xx, 3xx), martwa (404, 410), nieznany (jeszcze nie sprawdzony albo błąd sieci)' },
+        powod: { typ: 'tekst', opis: 'dlaczego martwa: co odpowiedział adres i kiedy' },
+        sprawdzona: { typ: 'czas', opis: 'kiedy dom ustalił obecny stan (codzienne potwierdzenie bez zmiany nie robi nowej wersji rzeczy, leży w meta wersje:stan)' },
+        obraz: { typ: 'adres', opis: 'zrzut albo nagranie wersji; na razie puste' },
+        zrodlo: { typ: 'tekst', opis: 'skąd wpis pochodzi: które źródło wersji i jaki plik-wskaźnik' },
+        widziana: { typ: 'czas', opis: 'kiedy dom zobaczył tę wersję pierwszy raz' },
+        pozycja: { typ: 'liczba', opis: 'miejsce we wskaźniku przy pierwszym zobaczeniu (0 = najnowsza); porządkuje wersje bez chwili wydania' },
+        nazwa_z_wydania: { typ: 'tak-nie', opis: 'prawda, gdy nazwa pochodzi z opisu wydania, a nie z samego commita' },
+      } }),
+    k('zrodlo-wersji', { dla: 'zrodlo-wersji/1', tytul: 'nazwa', klucz: ['projekt', 'wskaznik'], opis: 'Źródło wersji: skąd dom wie, jakie wersje projektu da się zagrać. Publiczny plik-wskaźnik projektu i wzór adresu wersji. Dołożenie projektu to położenie jednej takiej rzeczy, bez zmiany kodu, o ile wskaźnik mówi jednym ze znanych formatów (worker/wersje.mjs, FORMATY).',
+      cechy: {
+        nazwa: { typ: 'tekst', wymagana: true },
+        projekt: { typ: 'tekst', wymagana: true, opis: 'pełna nazwa repozytorium małymi literami (<właściciel>/<nazwa>), tak jak cecha pelna_nazwa rzeczy repo/1' },
+        wskaznik: { typ: 'adres', wymagana: true, opis: 'publiczny plik z listą wersji (bez klucza)' },
+        format: { typ: 'wybor', wartosci: ['jv-wskaznik/1', 'lista/1'], wymagana: true, opis: 'jak czytać wskaźnik' },
+        wzor: { typ: 'tekst', opis: 'adres wersji z {commit} w miejscu commita; format lista/1 może podać adres sam' },
+        galaz: { typ: 'tekst', opis: 'gałąź, w której leży wskaźnik i z której budują się wersje' },
+        sciezka: { typ: 'tekst', opis: 'ścieżka wskaźnika w repozytorium (do historii wydań)' },
+        repo_api: { typ: 'tekst', opis: '<właściciel>/<nazwa> do pytania GitHuba o historię wskaźnika' },
+        historia: { typ: 'tak-nie', opis: 'prawda: nazwy i chwile wydań brać z opisów commitów wskaźnika (tylko z kluczem GitHuba obserwatora)' },
+      } }),
     { nazwa: 'obszar-glowny', rodzaj: 'obszar/1', meta: 'obszar_glowny', cechy: { nazwa: 'Miejsce', opis: 'Obszar główny. Jego ustawienia obowiązują wszędzie tam, gdzie obszar nie mówi inaczej.', ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszyscy', uklada: 'reka' } },
     { nazwa: 'obszar-nowe', rodzaj: 'obszar/1', meta: 'obszar_nowe', cechy: { nazwa: 'Nowe', opis: 'Tu lądują rzeczy dołożone przez agentów i automaty, gdy nie wskażą obszaru. Agenci prowadzą tu sami; właściciel przenosi stąd rzeczy tam, gdzie chce.', ile_wolno: 'prowadzic', uwaga: 'znak' } },
     // Obszar drzwi: leżą tu poświadczenia (passkeye) właściciela. Zamknięty z obu stron - agenci nie mają tu
@@ -589,6 +620,13 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     { nazwa: 'uczestnik-wlasciciel', rodzaj: 'uczestnik/1', cechy: { imie: wlasciciel, rola: 'wlasciciel', opis: 'Właściciel Miejsca. Jego ruchy zawsze mają skutek; nieodwracalne decyzje należą tylko do niego.' } },
     { nazwa: 'uczestnik-srodowisko', rodzaj: 'uczestnik/1', cechy: { imie: 'srodowisko', rola: 'automat', opis: 'Samo środowisko: zasiewa rzeczy, bez których nie umie opisać siebie.' } },
     { nazwa: 'uczestnik-obserwator', rodzaj: 'uczestnik/1', cechy: { imie: 'obserwator', rola: 'automat', opis: 'Przynosi fakty z GitHuba (publiczne repozytoria i ich gałęzie) albo, gdy GitHub odmawia, z pliku faktów starej Jaskini. Nikt nie ma jego klucza: imię jest zastrzeżone, więc z zewnątrz nie da się pod nim robić ruchów.' } },
+    // Pierwsze źródło wersji (N5, 11 XII 2026): JV Web trzyma bieżący build okna Jaskini i do 8 poprzednich w jednym pliku,
+    // a każdy z nich gra pod własnym adresem by-sha. Wersje są budowane z gałęzi preview/owner-control, nie z main.
+    { nazwa: 'zrodlo-wersji-jv-web', rodzaj: 'zrodlo-wersji/1', obszar: 'obszar-fakty', cechy: {
+      nazwa: 'JV Web: okno Jaskini (wskaźnik buildów by-sha)', projekt: 'jozzpoly/jv-box3d-web-experiment',
+      wskaznik: 'https://raw.githubusercontent.com/Jozzpoly/JV-Box3D-Web-experiment/preview/owner-control/preview/owner-jaskinia-okno.json',
+      format: 'jv-wskaznik/1', wzor: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/__experiments__/jaskinia-okno/by-sha/{commit}/',
+      galaz: 'preview/owner-control', sciezka: 'preview/owner-jaskinia-okno.json', repo_api: 'Jozzpoly/JV-Box3D-Web-experiment', historia: true } },
     zd('rzeczy', 'stoi', 'Rzeczy z tożsamością i historią: każda rzecz ma identyfikator niezależny od nazwy i repozytorium, adres /rzecz/<id> i zapis każdej zmiany z autorem.'),
     zd('ksztalty', 'stoi', 'Rodzaj jako dana: nowy rodzaj rzeczy dokłada się ruchem (rzecz rodzaju ksztalt/1); sprawdzanie jest przy zapisie, nieznana cecha zostaje zachowana.'),
     // Pierwsze pokrętła: jedna tablica (public/pokretla.mjs), z której twarz bierze wartości domyślne, a zasiew rzeczy.

@@ -11,6 +11,7 @@ import { Srodowisko, AUTOMAT, CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
+import { przebiegWersji, poraNaWersje } from './wersje.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zrobMiejsce } from './zywe.mjs';
@@ -172,6 +173,18 @@ export class Miejsce {
     return obejdz(this.srod, { owner: this.env.OBSERWATOR_WLASCICIEL || WLASCICIEL_GITHUBA, token: this.env.GITHUB_DANE_TOKEN || null, biblioteka: this.env.OBSERWATOR_BIBLIOTEKA || null, licznik: this.sql.licznik, ...dodatkowe });
   }
 
+  // Wersje do zagrania (N5, wersje.mjs): osobne obudzenie co kilka godzin, tylko z ustawieniem WERSJE=tak (wrangler.jsonc). Idzie zamiast
+  // obejścia faktów w tym jednym obudzeniu (każde wywołanie ma 50 podżądań, obejście bierze je prawie wszystkie), a następne
+  // obudzenie przychodzi po minucie, więc fakty nie czekają. Token tylko z env, jak u obserwatora.
+  _wersjeNaCzasie() {
+    if (this.env.WERSJE !== 'tak') return false;
+    try { return poraNaWersje(this.rdzen, this.rdzen.teraz()); } catch { return false; }
+  }
+
+  async _wersje() {
+    return przebiegWersji(this.srod, { fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN || null, teraz: this.rdzen.teraz(), licznik: this.sql.licznik });
+  }
+
   // Co ile minut budzi się obserwator: domyślnie 30, nie rzadziej niż raz na dobę i nie częściej niż co 5 minut.
   _coMinut() {
     const n = Number(this.env.OBSERWATOR_CO_MIN);
@@ -290,7 +303,7 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false, liczy = false, zaMs = null;
+    let rzadko = false, liczy = false, zaMs = null, wersje = false;
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
     const zywy = this._zywyDom();
@@ -300,7 +313,11 @@ export class Miejsce {
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
       if (!this.budzet.automatMaDosc()) {
-        if (zywy) zaMs = await this._rytmZywy();
+        if (this._wersjeNaCzasie()) {
+          wersje = true;
+          const w = await this._wersje();
+          if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
+        } else if (zywy) zaMs = await this._rytmZywy();
         else {
           const w = await this._obejdz();
           rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
@@ -333,7 +350,7 @@ export class Miejsce {
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
-        const coMs = zywy && zaMs != null && !rzadko ? zaMs
+        const coMs = wersje ? MINUTA_MS : zywy && zaMs != null && !rzadko ? zaMs
           : (liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : zywy ? this._coMinutRzutu() : this._coMinut()) * MINUTA_MS;
         try { await this.ctx.storage?.setAlarm?.(Date.now() + coMs); } catch { /* następne wejście ustawi alarm od nowa */ }
       }

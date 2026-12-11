@@ -17,6 +17,7 @@ import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
 import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
 import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { KLUCZ_PR, KLUCZ_PR_ZNAK, listyDlaTwarzy } from './pr-lista.mjs';
+import { wersjeDlaTwarzy, RODZAJ_WERSJI } from './wersje.mjs';
 
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
@@ -122,7 +123,7 @@ export function polaZGitHuba(r, c, { potwierdzone = null, zb, listy = null }) {
   }
 }
 
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null } = {}) {
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, wersje = null } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
@@ -176,6 +177,21 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
     // sumy całości (PR-y, commity rodzin) od nowa z pól, które właśnie przyszły z domu
     przeliczCalosc(dane);
   }
+  // Wersje do zagrania (N5, 11 XII 2026, wersje.mjs): rzeczy wersja/1 przy swoim repozytorium, od najnowszej. Pole jest
+  // tylko w repozytoriach, które mają choć jedną wersję; twarz bez niego gra jak dotąd (r.pages).
+  if (wersje instanceof Map && wersje.size) {
+    const wgId = new Map(zywe.filter((x) => typeof x.cechy.nazwa === 'string').map((x) => [x.id, x.cechy.nazwa]));
+    const wgNazwy = new Map();
+    for (const [id, lista] of wersje) { const n = wgId.get(id); if (n) wgNazwy.set(n, lista); }
+    for (const r of dane.repos || []) {
+      const lista = wgNazwy.get(r.name);
+      if (!lista || !lista.length) continue;
+      r.wersje = lista;
+      const zb = zDomu.get(r.name) || new Set();
+      zb.add('wersje');
+      zDomu.set(r.name, zb);
+    }
+  }
   for (const r of dane.repos || []) {
     if (!r.prs || typeof r.prs !== 'object') continue;
     prRazem++;
@@ -213,7 +229,7 @@ export const POLA_REPO = [
   ['prs.liczby', 'liczby PR'], ['prs.open_list', 'otwarte PR z tytułami'], ['prs.first', 'pierwszy PR'],
   ['name', 'nazwa'], ['short', 'krótka nazwa'], ['family', 'rodzina'], ['private', 'prywatność'], ['desc', 'opis'],
   ['identity', 'tożsamość'], ['stated', 'ustalenia właściciela'], ['url', 'adres na GitHubie'], ['pages', 'strona gry'],
-  ['tab', 'gra tylko w karcie'], ['wejscie', 'sprawdzone wejście do gry'], ['zagraj', 'sprawdzenie strony gry'],
+  ['tab', 'gra tylko w karcie'], ['wejscie', 'sprawdzone wejście do gry'], ['zagraj', 'sprawdzenie strony gry'], ['wersje', 'wersje do zagrania'],
   ['created', 'założone'], ['pushed', 'ostatni push'], ['default', 'gałąź domyślna'], ['empty', 'puste'], ['head_sha', 'głowa'],
   ['age', 'wiek'], ['heat', 'ciepło'], ['feniks', 'feniks'], ['life', 'życie'],
   ['branches', 'gałęzie'], ['alias_groups', 'aliasy gałęzi'], ['stems', 'rdzenie gałęzi'], ['mix', 'przekrój gałęzi'],
@@ -345,7 +361,9 @@ export class DaneJaskini {
         // chwile potwierdzeń GraphQL (obserwator.mjs): od nich zależy, czy głowa, języki, CI i liczby PR są z domu (polaZGitHuba)
         let czasy = null;
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
-        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
+        // wersje do zagrania: jeden przegląd rodzaju wersja/1 na złożenie dokumentu (dokument składa się raz na akt i godzinę)
+        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }));
+        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;

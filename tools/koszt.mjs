@@ -21,6 +21,7 @@ import { Srodowisko } from '../worker/srodowisko.mjs';
 import { ziarna } from '../worker/ziarna.mjs';
 import { opisDane, coTuJest } from '../worker/opis.mjs';
 import { WYCINEK } from '../public/start/drzwi.mjs';
+import { przebiegWersji, wersjeDlaTwarzy, RODZAJ_WERSJI } from '../worker/wersje.mjs';
 
 const ROZMIARY = process.argv.slice(2).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 const ILE = ROZMIARY.length ? ROZMIARY : [636, 2000, 5000];
@@ -195,3 +196,41 @@ if (seria.length > 1) {
     ? 'Liczba zapytan nie rosnie z Miejscem - i to jest dobra wiadomosc. Zla: kazdy SKAN czyta CALA tabele,\nwiec jeden skan przy 50 000 rzeczy to 50 000 wierszy na jedno otwarcie strony. Dlug siedzi w skanach.'
     : 'Liczba zapytan rosnie razem z Miejscem: to gorszy dlug niz skany, bo mnozy sie przez kazde zadanie.');
 }
+
+// --- wersje do zagrania (N5, 11 XII 2026, worker/wersje.mjs) ---------------------------------------------------------------
+// Trzy drogi, które czytają albo piszą bazę: pierwszy przebieg (9 wersji JV Web), przebieg bez zmian i dokładka do dokumentu
+// Jaskini (przegląd rodzaju wersja/1 przy każdym złożeniu dokumentu, czyli raz na akt i godzinę, nie na każde otwarcie).
+// Sieć podstawiona; zapisy liczone jako zapytania piszące i zmienione wiersze tabel (Cloudflare liczy też wiersze indeksów).
+async function zmierzWersje(ile) {
+  const { s, sql, db, r } = await swiat(ile);
+  const repo = await s.ruch('obserwator', { op: 'koszt-repo-jv-web', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: { pelna_nazwa: 'jozzpoly/jv-box3d-web-experiment', nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  if (!repo.ok) { console.log('UWAGA: repo do pomiaru wersji się nie położyło'); return; }
+  const C = Array.from({ length: 9 }, (_, i) => (i + 1).toString(16).padStart(2, '0').repeat(20));
+  const fetchFn = async (u, o = {}) => (String(u).includes('raw.githubusercontent.com')
+    ? new Response(JSON.stringify({ schema: 'JV_OWNER_JASKINIA_WINDOW_POINTER_V1', sourceCommit: C[0], history: C.slice(1) }), { status: 200 })
+    : new Response(null, { status: (o.method || 'GET') === 'HEAD' ? 200 : 404 }));
+  const piszace = [];
+  const exec0 = sql.exec;
+  sql.exec = (q, ...p) => {
+    if (/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(q)) { const w = db.prepare(q).run(...p); piszace.push(Number(w.changes)); return { toArray: () => [] }; }
+    return exec0(q, ...p);
+  };
+  const T = Date.UTC(2026, 11, 11, 12, 0, 0);
+  const wiersz = async (nazwa, fn) => {
+    s._prz = null; s._k = null; s._widzi = null; s._role = { nr: -1, mapa: new Map() }; s._pam = null;
+    piszace.length = 0; sql.start();
+    await fn();
+    sql.stop();
+    const w = policz(sql, db);
+    const skany = [...w.wg.entries()].filter(([, x]) => x.scan);
+    if (skany.length) console.log('  skany: ' + skany.map(([q, x]) => `${x.ile}x ${q.slice(0, 100)}`).join('\n         '));
+    console.log(`${nazwa.padEnd(46)} ${String(w.razem.zapytan).padStart(8)} ${String(w.razem.skanow).padStart(7)} ${String(w.razem.przegladow).padStart(10)} (${fmt(w.razem.wierszyPrzegladow)})   zapisy: ${piszace.length} zapytań, ${piszace.reduce((a, b) => a + b, 0)} wierszy tabel`);
+  };
+  console.log(`\n=== wersje do zagrania, ${fmt(s.ile({}))} rzeczy w Miejscu ===`);
+  console.log('droga                                           zapytan  skanow  przegladow (ich wierszy)');
+  await wiersz('wersje: pierwszy przebieg (9 nowych)', () => przebiegWersji(s, { fetchFn, teraz: T }));
+  await wiersz('wersje: przebieg bez zmian (po 6 h)', () => przebiegWersji(s, { fetchFn, teraz: T + 6 * 3600 * 1000 }));
+  await wiersz('wersje: dokladka do dokumentu Jaskini', () => { wersjeDlaTwarzy(s.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI })); });
+  sql.exec = exec0;
+}
+await zmierzWersje(ILE[0]);

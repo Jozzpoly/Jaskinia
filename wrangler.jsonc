@@ -28,7 +28,11 @@
     "OBSERWATOR": "tak",
     "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
     "BUDZET_ZAPISOW_NA_DOBE": "25000",
-    "OBSERWATOR_RZUT_MIN": "2"
+    "OBSERWATOR_RZUT_MIN": "2",
+    // Wersje do zagrania (N5, 11 XII 2026, worker/wersje.mjs): dom sam, co 6 godzin, czyta publiczne pliki-wskaźniki ze
+    // źródeł wersji i sprawdza adresy wersji (HEAD raz na dobę). Przebieg bez zmian nie zapisuje żadnej rzeczy, tylko
+    // jeden wiersz meta (bramka czasu). Usunięcie tej linii wyłącza całość; rzeczy, które już są, zostają.
+    "WERSJE": "tak"
   },
   // Miejsce: shared state on the server side, one SQLite Durable Object (step 1 of the core, 15 Nov 2026; taken from
   // the donor branch claude/miejsce-wspolne-2026-11-11; status: proba, TYMCZASOWE.md).
@@ -66,6 +70,8 @@
       // Minutes between wakeups (minimum 5) while the file's branch circle is still being walked; once the circle is closed
       // and nothing changed, the file source waits at least 60 minutes.
       "OBSERWATOR_CO_MIN": "5",
+      // Playable versions (N5, worker/wersje.mjs): only where the observer may run (OBSERWATOR_ADRESY), every 6 hours.
+      "WERSJE": "tak",
       "WLASCICIEL": "probny-wlasciciel",
       "MIEJSCE_NAZWA": "dom-2",
       // The agent trial key in plain text, shown by /co-tu-jest on Previews only, so a fresh agent can act without

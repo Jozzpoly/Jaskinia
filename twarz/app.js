@@ -1205,6 +1205,48 @@ function openPlayer(r) {
   document.addEventListener('keydown', onKey, true);
   box.querySelector('header button')?.focus();
 }
+/* Wersje do zagrania (N5, 11 XII 2026): rzeczy wersja/1, które dom kładzie sam z pliku-wskaźnika projektu (worker/wersje.mjs),
+   w dokumencie jako r.wersje, od najnowszej. Klik gra wersję tak jak „Zagraj” (w Jaskini: w oknie gry, Shift: w oknie obok tej,
+   która już gra, więc jest para do porównania; Ctrl: nowa karta). Wersja, której adres przestał odpowiadać, jest przekreślona
+   i mówi dlaczego. Projekt bez wersji nie dostaje rzędu: „Zagraj” zostaje jak było. */
+function versionsOf(r) {
+  return Array.isArray(r && r.wersje) ? r.wersje.filter(v => v && typeof v.adres === 'string' && /^https:\/\//.test(v.adres) && typeof v.commit === 'string') : [];
+}
+function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
+function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
+function verPlayA(r, v, attrs, ...kids) {
+  const a = h('a', Object.assign({ href: v.adres, target: '_blank', rel: 'noopener', 'data-wersja': v.commit }, attrs), ...kids);
+  a.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+klik: nowa karta przeglądarki, jak wszędzie
+    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey, wersja: v.commit }) === true) e.preventDefault(); return; }
+    if (e.shiftKey) return;
+    if (HOSTED && !r.tab) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: v.adres, short: r.short + ' · ' + verLabel(v) })); }
+  });
+  return a;
+}
+function versionsRow(r) {
+  const vs = versionsOf(r);
+  if (!vs.length) return null;
+  const graja = vs.filter(v => v.stan !== 'martwa').length;
+  const items = vs.map((v, i) => {
+    const kiedy = verWhen(v);
+    const meta = h('span', { class: 'vr-m', text: [v.commit.slice(0, 7), kiedy].filter(Boolean).join(' · ') });
+    if (v.stan === 'martwa') {
+      return h('li', { class: 'vr dead', title: v.adres },
+        h('s', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta),
+        h('span', { class: 'vr-why', text: 'nie gra: ' + (v.powod || 'adres przestał odpowiadać') }));
+    }
+    return h('li', { class: 'vr' + (i === 0 ? ' newest' : '') },
+      verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\n' + v.adres + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta' },
+        playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, i === 0 ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null));
+  });
+  const galaz = (vs.find(v => v.galaz) || {}).galaz;
+  return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
+    h('div', { class: 'vers-h' }, h('b', { text: 'Wersje do zagrania' }),
+      h('span', { text: `${graja} z ${vs.length} gra · klik: zagraj · Shift+klik: obok tej, która już gra` })),
+    h('ul', { class: 'vers-l' }, items),
+    galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-note', text: `Te wersje są budowane z gałęzi ${galaz}, nie z ${r.default}: to, co tu gra, nie musi stać na ${r.default}.` }) : null);
+}
 function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
@@ -1231,6 +1273,7 @@ function repoView(r) {
           catch (err) { if (err?.code === 'unavailable' || err?.code === 'not_granted') { cap.comments = null; b.remove(); } toast('Komentarze są tu niedostępne.'); }
         }, text: 'Skomentuj' }) : null,
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
+      r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
         h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), h('small', { text: 'propozycja Claude' })),
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
@@ -2046,7 +2089,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verLabel, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {
