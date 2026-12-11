@@ -101,7 +101,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const q = (x) => Math.max(4, Math.round(x / 4) * 4);
     const bw = q(szer), bh = q(wys), pw = q(szerPion), ph = q(wysPion);
     const kw = Math.round(karta.w / 4) * 4, kh = Math.round(karta.h / 4) * 4;
-    const k = r.id + '|' + bw + '|' + bh + '|' + kw + '|' + kh + '|' + pw + '|' + ph;
+    const k = r.id + '|' + bw + '|' + bh + '|' + kw + '|' + kh + '|' + pw + '|' + ph + '|' + Math.round(sImie.rozmiar.do * 2);
     let u = pamiecImion.get(k);
     if (u === undefined) {
       u = M.ulozImieRzeczy(r.nazwa, sImie, { w: kw, h: kh }, { szer: bw, wys: bh, szerPion: pw, wysPion: ph }, mierz) || null;
@@ -201,7 +201,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
-    k.zyT.textContent = k.ash ? `${t_('zakończone')} · ${ile}` : rp.last_ts ? `${kiedy} · ${ile}` : t_('pusto: bez commitów');
+    const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
+    k.zyT.replaceChildren(h('span', { class: 'prz-zy-a', text: zyA }), ...(zyB ? [h('span', { class: 'prz-zy-s', text: ' · ' }), h('span', { class: 'prz-zy-b', text: zyB })] : []));
+    k.dlZycia = [zyA.length, zyB.length];
     const lead = rp.readme && rp.readme.lead ? String(rp.readme.lead) : '';
     k.czesci.opis.textContent = rp.desc && lead && !lead.toLowerCase().startsWith(String(rp.desc).toLowerCase()) && rp.desc.length < 40 ? `${rp.desc}: ${lead}` : rp.desc || lead;
     const gd = (rp.branches || []).find((b) => b && b.n === rp.default) || (rp.branches || [])[0];
@@ -239,6 +241,17 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   let brudnych = 0, znakiBudzet = 6; // znak (płótno) rysuje się najwyżej po 6 na klatkę
   const WYS = { stopka: 20, zycie: 15, opis: 49, cytat: 34, czeka: 34, krok: 19, ostatni: 19, autorzy: 19, pr: 34, rodzina: 18 };
   const SZER_ZNAKU = 46;
+  // Twarz karty ma własną drabinę (11 XII, Opus czatu, po sumieniu kroku 1): karta stanu stałego jest dużo mniejsza niż
+  // kafel, a ma nieść to, co karta starej Ściany: rytm i liczby już na zwykłej dużej karcie, opis z bliska. Szczeble
+  // kafla zostają jak w SKLAD_DOMYSLNY, a alfa części płynie między twarzami z wagą twarzy karty. Imię w twarzy karty ma
+  // najwyżej 17 px: z bliska więcej treści, nie większe pismo (O4). Reguła z własną drabiną rządzi w obu twarzach (O9).
+  const zam = Object.freeze;
+  const PRZEPIS_KARTY = zam({ v: 1, szczeble: zam([
+    zam({ co: 'wykres', miara: zam({ szer: 1, wys: 2 }), od: 140, do: 160 }),
+    zam({ co: 'liczby', miara: zam({ szer: 1, wys: 1.6 }), od: 150, do: 170 }),
+    zam({ co: 'opis', miara: zam({ szer: 1, wys: 1.3 }), od: 165, do: 195 }),
+  ]) });
+  const IMIE_KARTY_DO = 17;
   function rysujKarty(czas) {
     const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno } = stan();
     const rs = reka.stan();
@@ -351,10 +364,16 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // Skład jednej rzeczy przy rozmiarze sw × sh na ekranie i wadze twarzy karty wk: alfa z przepisu, wysokość z przydziału,
   // więc żadna część nie wychodzi poza rzecz i nie wchodzi na inną; imię najpierw, sygnały w zarezerwowanym rogu.
   function ulozRzecz(k, r, sw, sh, wk, przepis, sImie) {
-    const cz = new Map(M.skladRzeczy(przepis, sw, sh).map((c) => [c.co, c.alfa]));
+    const wsz = wk * wk * (3 - 2 * wk);
+    const wlasnaKarty = wsz > 0.001 && przepis === M.SKLAD_DOMYSLNY;
+    const czK = wlasnaKarty ? new Map(M.skladRzeczy(PRZEPIS_KARTY, sw, sh).map((c) => [c.co, c.alfa])) : null;
+    const cz = new Map(M.skladRzeczy(przepis, sw, sh).map((c) => [c.co, czK ? c.alfa + ((czK.get(c.co) ?? c.alfa) - c.alfa) * wsz : c.alfa]));
+    if (wlasnaKarty) sImie = { ...sImie, rozmiar: { ...sImie.rozmiar, do: sImie.rozmiar.do + (IMIE_KARTY_DO - sImie.rozmiar.do) * wsz } };
     // kafel mniejszy niż 64×40 nie niesie tekstu (zostaje barwa życia), chyba że to wąski wysoki pas na imię wzdłuż boku
     const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw);
-    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : cz.get(co) || 0);
+    // alfa części stromiej niż w przepisie: część jest albo jej nie ma, a przejście zostaje płynne, tylko krótsze
+    // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
+    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - 0.3) / 0.4, 0, 1));
     const kb = k.kb;
     k.el.classList.toggle('kropka', sw < 18 || sh < 14);
     // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
@@ -367,13 +386,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.u.style.opacity = String(aU); k.u.hidden = aU < 0.01;
     k.nowe.style.opacity = String(aN); k.nowe.hidden = aN < 0.01;
     // w kaflu w rogu płyty (imię ustępuje mu miejsca), w karcie na narożniku poza płytą (imię ma całą szerokość)
-    const wsz = wk * wk * (3 - 2 * wk);
     k.syg.style.top = (padT + 1 + (-8 - padT - 1) * wsz).toFixed(1) + 'px'; k.syg.style.right = (padX + 1 + (-8 - padX - 1) * wsz).toFixed(1) + 'px';
     // w kaflu sygnały zajmują róg płyty; w karcie wchodzą na płytę tylko o 9 px narożnika, więc imię oddaje tyle, ile trzeba
     const sygW = ((aU >= 0.01 ? 21 : 0) + (aN >= 0.01 ? 10 : 0)) * (1 - wsz) + (aU >= 0.01 || aN >= 0.01 ? Math.max(0, 11 - padX) * wsz : 0);
-    // znak projektu: twarz karty, rośnie z rzeczą. Imię jest pierwsze: gdy przy znaku byłoby nieczytelne (poniżej 11,5 px)
-    // albo w ogóle by się nie zmieściło, znak ustępuje tej jednej karcie (11 XII, odkąd znak ma zwykła karta stanu stałego)
-    let aZ = a('znak') * wsz;
+    // znak projektu: twarz karty, rośnie z rzeczą. Imię jest pierwsze: gdy przy znaku nie zmieściłoby się wcale, znak
+    // ustępuje tej jednej karcie; poza tym znak jest na każdej karcie od progu, żeby karty były spójne (11 XII)
+    let aZ = tnij((a('znak') * wsz - 0.35) / 0.3, 0, 1); // prawie zero-jedynkowo: półprzezroczysty znak wyglądał jak widmo
     const zs = tnij(Math.min(sh * 0.3, sw * 0.2), 22, SZER_ZNAKU);
     k.kol.style.paddingRight = sygW + 'px';
     // imię
@@ -391,12 +409,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       return u0;
     };
     let u = imieW(poleSzer);
-    if (aZ >= 0.01 && aI > 0.001 && (!u || (!u.pionowo && u.rozmiar < 11.5))) { const u2 = imieW(poleBez); if (u2 && (!u || u2.rozmiar > u.rozmiar + 0.5)) { u = u2; aZ = 0; } }
+    if (aZ >= 0.01 && aI > 0.001 && !u) { const u2 = imieW(poleBez); if (u2) { u = u2; aZ = 0; } }
     k.znak.style.width = ((zs + 9) * aZ).toFixed(1) + 'px'; k.znak.style.height = (zs * aZ).toFixed(1) + 'px';
     k.znak.style.opacity = String(aZ);
     k.znak.hidden = aZ < 0.01;
     if (aZ >= 0.01 && !k.znak.firstChild && r.repo && P.znak && znakiBudzet-- > 0) { try { k.znak.append(P.znak(r.repo, SZER_ZNAKU)); } catch { /* znak to ozdoba prawdy, nie warunek */ } }
-    if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${(zs / SZER_ZNAKU).toFixed(3)})`;
+    if (k.znak.firstChild) k.znak.firstChild.style.transform = `scale(${((zs * aZ) / SZER_ZNAKU).toFixed(3)})`; // rośnie razem z miejscem, nie pod imieniem
     const pion = !!(u && u.pionowo);
     if (pion) k.kol.style.paddingRight = '0px'; // imię wzdłuż boku zaczyna się pod sygnałami, więc nie oddaje im szerokości
     const wejscie = Math.min(1, aI * 2);
@@ -424,7 +442,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const linieCytatu = linie(k.dlCytatu || 0, 6.7, Math.round(tnij(2 + (sh - 360) / 80, 2, 4)));
     k.czesci.opis.style.webkitLineClamp = String(linieOpisu);
     k.czesci.cytat.style.webkitLineClamp = String(linieCytatu);
-    const wys = { ...WYS, opis: 4 + 15 * linieOpisu, cytat: 4 + 15 * linieCytatu, czeka: 4 + 15 * Math.max(1, Math.min(k.ileZdan || 1, Math.round(tnij(2 + (sh - 320) / 60, 2, 4)))),
+    // wiersz życia: jeden („21 dni temu · 2627 commitów”), a gdy się nie mieści, dwa (kiedy, ile), jak na starej mapie,
+    // zamiast wielokropka w środku liczby („2627 c…”); 6,4 px na znak i kropka życia w twarzy karty (11 XII)
+    const kolW0 = sw - padL - padX - (zs + 9) * aZ - sygW, [dA, dB] = k.dlZycia || [0, 0];
+    const zyDwa = dB > 0 && !pion && (dA + dB + 3) * 6.4 + 12 * wk > kolW0;
+    if (k.zyDwa !== zyDwa) { k.zyDwa = zyDwa; k.czesci.zycie.classList.toggle('dwa', zyDwa); }
+    const wys = { ...WYS, zycie: zyDwa ? 30 : WYS.zycie, opis: 4 + 15 * linieOpisu, cytat: 4 + 15 * linieCytatu, czeka: 4 + 15 * Math.max(1, Math.min(k.ileZdan || 1, Math.round(tnij(2 + (sh - 320) / 60, 2, 4)))),
       pr: 4 + 15 * Math.max(1, Math.min(k.ilePr || 1, Math.round(tnij(1 + (sh - 340) / 60, 1, 3)))), wykres: tnij(sh * 0.12, 18, 48) + 5 };
     const czesci = [
       { co: 'stopka', alfa: aStopka }, { co: 'zycie', alfa: pion ? 0 : a('zycie') }, { co: 'wykres', alfa: a('wykres') }, { co: 'opis', alfa: a('opis') },
@@ -432,7 +455,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       { co: 'pr', alfa: a('pr') }, { co: 'autorzy', alfa: a('autorzy') }, { co: 'rodzina', alfa: a('rodzina') * wk },
     ];
     const kolW = sw - padL - padX - (zs + 9) * aZ - sygW;
-    czesci[1].alfa *= tnij((kolW - 60) / 24, 0, 1); // wiersz życia tylko tam, gdzie „3 dni temu · 780 commitów” zmieści sens
+    czesci[1].alfa *= zyDwa ? tnij((kolW - 40) / 20, 0, 1) : tnij((kolW - 60) / 24, 0, 1); // wiersz życia tylko tam, gdzie zmieści sens
     const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : 0);
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
@@ -448,7 +471,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       // w pół („↳ Scalenie…” w Jaskini przy 1366); pudełko zostaje tej wysokości, ucinane jest tylko to, co pod wierszem
       let alfa = q.alfa, ciecie = '';
       if (co !== 'wykres' && q.wys >= 0.5) {
-        const pod = co === 'zycie' ? 0 : 4, wiersze = Math.floor((q.wys - pod + 0.5) / 15), reszta = q.wys - pod - 15 * wiersze;
+        const pod = co === 'zycie' ? 0 : 4, wiersze = Math.floor((q.wys - pod + (co === 'zycie' ? 3 : 0.5)) / 15), reszta = Math.max(0, q.wys - pod - 15 * wiersze);
         if (wiersze < 1) alfa = 0;
         else if (reszta > 0.5) ciecie = `inset(0 0 ${reszta.toFixed(1)}px 0)`;
       }
@@ -497,10 +520,15 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         e.style.pointerEvents = t >= 0.5 ? '' : 'none';
       }
     }
-    if (t < 1 && staly) {
+    if (staly) {
       // pole rodziny: obrys tego, gdzie jej rzeczy SĄ na ekranie (półka mogła się rozjechać ręką), z miejscem na nazwę;
-      // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę
+      // wypełnienie zamiast przerywanej obwódki; nazwa z liczbą w lewym górnym rogu pola, chwyt za nią niesie rodzinę.
+      // W stanie ciekłym to samo pole staje się tacą dzielnicy rodziny razem z nagłówkiem, jak ramka rodziny na starej
+      // mapie działek; w przejściu płynie między jednym a drugim (11 XII: rodziny bez ramek i ciasno to była różnica)
       const aP = tnij(1 - t * 2, 0, 1);
+      const dzR = new Map();
+      // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
+      if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) dzR.set(String(D.klucz).replace(/^r:/, ''), l ? M.lupa(new Map([[0, D.prostokat]]), l, 1).get(0) : D.prostokat);
       for (const ram of staly.ramki || []) {
         const klucz = 'r:' + ram.klucz;
         uzyte.add(klucz);
@@ -512,15 +540,23 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
         const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
-        e.hidden = false; f.hidden = aP < 0.01;
+        const R = dzR.get(ram.klucz);
+        e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
         e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
         e.style.transform = `translate(${(x0 - m).toFixed(1)}px, ${(y0 - m - nag).toFixed(1)}px)`;
         e.style.maxWidth = Math.max(40, x1 - x0 + 2 * m) + 'px';
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
-        f.style.transform = `translate(${(x0 - m).toFixed(1)}px, ${(y0 - m - nag).toFixed(1)}px)`;
-        f.style.width = (x1 - x0 + 2 * m).toFixed(1) + 'px'; f.style.height = (y1 - y0 + 2 * m + nag).toFixed(1) + 'px';
-        f.style.opacity = String(aP);
+        let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
+        if (R) { const g = 3; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
+        f.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)`;
+        f.style.width = fw.toFixed(1) + 'px'; f.style.height = fh.toFixed(1) + 'px';
+        f.style.opacity = R ? '1' : String(aP); // bez dzielnicy w stanie ciekłym (cała rodzina w drobnych) pole gaśnie jak dawniej
+        f.style.borderRadius = (10 - 5 * t).toFixed(1) + 'px';
+        // w stanie ciekłym taca ma płytę motywu i kreskę, jak pudełko rodziny na starej mapie (szczeliny między kaflami
+        // pokazują wtedy tacę, nie tło sceny); w stałym zostaje ciche pole
+        const tp = Math.round((R ? t : 0) * 100), tk = `${tp}|${tp}`;
+        if (f.dataset.tk !== tk) { f.dataset.tk = tk; f.style.background = tp ? `color-mix(in srgb, var(--plate) ${tp}%, color-mix(in srgb, var(--ink) 4%, transparent))` : ''; f.style.boxShadow = tp ? `inset 0 0 0 1px color-mix(in srgb, var(--rule) ${tp}%, color-mix(in srgb, var(--ink) 5%, transparent))` : ''; }
       }
     }
     for (const [k, e] of dzEl) if (!uzyte.has(k)) { e.remove(); dzEl.delete(k); }

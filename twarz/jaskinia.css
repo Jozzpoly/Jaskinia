@@ -1220,6 +1220,12 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-c { overflow: hidden; font-size: 11.5px; line-height: 15px; color: var(--cichy); flex: none; box-sizing: border-box; }
 .jk .prz-zy { display: flex; align-items: center; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .jk .prz-zyt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* wiersz życia w dwóch wierszach (kiedy, ile), gdy jeden się nie mieści: jak dwie linie kafla starej mapy (11 XII) */
+.jk .prz-zy.dwa { align-items: flex-start; }
+.jk .prz-zy.dwa .prz-kropka { margin-top: 4px; }
+.jk .prz-zy.dwa .prz-zyt { display: flex; flex-direction: column; }
+.jk .prz-zy.dwa .prz-zy-s { display: none; }
+.jk .prz-zy.dwa .prz-zyt > span { overflow: hidden; text-overflow: ellipsis; }
 .jk .prz-kropka { flex: none; height: 7px; width: 7px; border-radius: 50%; display: inline-block; }
 .jk .prz-op, .jk .prz-cy, .jk .prz-cz, .jk .prz-kk, .jk .prz-rod, .jk .prz-wk { padding-top: 4px; }
 .jk .prz-op { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
