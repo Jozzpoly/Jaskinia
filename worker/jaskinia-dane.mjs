@@ -17,7 +17,7 @@ import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
 import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
 import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { KLUCZ_PR, KLUCZ_PR_ZNAK, listyDlaTwarzy } from './pr-lista.mjs';
-import { wersjeDlaTwarzy, RODZAJ_WERSJI } from './wersje.mjs';
+import { wersjeDlaTwarzy, uwagiWersji, RODZAJ_WERSJI } from './wersje.mjs';
 
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
@@ -123,7 +123,7 @@ export function polaZGitHuba(r, c, { potwierdzone = null, zb, listy = null }) {
   }
 }
 
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, wersje = null } = {}) {
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, wersje = null, uwagi = null } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
@@ -191,6 +191,12 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
       zb.add('wersje');
       zDomu.set(r.name, zb);
     }
+  }
+  // źródło wersji, którego dom nie czytał (adres spoza listy, zmienione nie ręką właściciela, wskaźnik nie odpowiada): powód
+  // stoi przy repozytorium, żeby przycięcie nie było ciche (twarz pokazuje go pod rzędem wersji)
+  if (uwagi instanceof Map && uwagi.size) {
+    const wgPelnej = new Map(zywe.filter((x) => typeof x.cechy.pelna_nazwa === 'string').map((x) => [x.cechy.nazwa, x.cechy.pelna_nazwa.toLowerCase()]));
+    for (const r of dane.repos || []) { const u = uwagi.get(wgPelnej.get(r.name)); if (u) r.wersje_uwaga = u; }
   }
   for (const r of dane.repos || []) {
     if (!r.prs || typeof r.prs !== 'object') continue;
@@ -363,7 +369,7 @@ export class DaneJaskini {
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
         // wersje do zagrania: jeden przegląd rodzaju wersja/1 na złożenie dokumentu (dokument składa się raz na akt i godzinę)
         const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }));
-        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje });
+        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;

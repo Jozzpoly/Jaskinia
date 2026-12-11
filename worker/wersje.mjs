@@ -20,7 +20,7 @@
 //
 // Koszt (zmierzone tools/koszt.mjs, liczby w docs/dane-jaskini.md): przebieg, w którym nic się nie zmieniło, nie zapisuje ani
 // jednej rzeczy ani aktu; zapisuje jeden wiersz meta (bramka czasu i chwile sprawdzeń), bo bez niego bramka nie przeżyje uśpienia obiektu.
-import { poprawnyAdres } from './srodowisko.mjs';
+import { poprawnyAdres, AUTOMAT } from './srodowisko.mjs';
 import { skrot } from './miejsce.mjs';
 
 // To samo imię co w obserwator.mjs (automat, który prowadzi obszar Fakty). Nie importujemy go stamtąd, bo obserwator
@@ -29,7 +29,7 @@ const OBSERWATOR = 'obserwator';
 
 export const RODZAJ_WERSJI = 'wersja/1';
 export const RODZAJ_ZRODLA = 'zrodlo-wersji/1';
-export const KLUCZ_STANU = 'wersje:stan'; // JSON { ostatni: ms, sprawdzone: { <commit>: ms }, historia: ms }
+export const KLUCZ_STANU = 'wersje:stan'; // JSON { ostatni, sprawdzone: { <commit>: ms }, porazki: { <commit>: ms }, historia, zrodla: { <id>: powód } }
 export const OKRES_MS = 6 * 60 * 60 * 1000;
 export const SPRAWDZENIE_CO_MS = 24 * 60 * 60 * 1000;
 export const NAJWIECEJ_HEAD = 12;
@@ -39,6 +39,31 @@ export const SUFIT_WIERSZY = 600;
 // Najwięcej podżądań jednego przebiegu (plan darmowy Workers: 50 na wywołanie; przebieg idzie w osobnym obudzeniu).
 const NAJWIECEJ_PODZADAN = 30;
 const NAJWIECEJ_WERSJI_ZE_ZRODLA = 40;
+// Wersja jest martwa dopiero po dwóch kolejnych nieudanych sprawdzeniach (404, 410) w odstępie co najmniej tylu godzin:
+// GitHub Pages bywa chwilowo 404 w trakcie wdrożenia. Pierwsza porażka idzie tylko do meta (porazki), a wersja ze sprawdzeniem
+// po porażce wraca do kolejki HEAD po tym odstępie, nie po dobie.
+export const ODSTEP_MARTWEJ_MS = 3 * 60 * 60 * 1000;
+
+// --- dokąd dom w ogóle wolno pytać (granica w kodzie, nie w danych) -------------------------------------------------------
+// Źródło wersji jest rzeczą w obszarze Fakty, więc jego adresy pisze ktoś z zewnątrz kodu. Dom wysyła żądania wersji wyłącznie
+// pod https i wyłącznie do tych hostów; klucz GitHuba idzie wyłącznie do api.github.com. Przekierowań nie śledzimy samoczynnie:
+// każde jest sprawdzane tą samą funkcją (najwyżej trzy). Adres z IP, z portem, z użytkownikiem albo z hostem spoza listy odpada.
+export const HOSTY_WERSJI = Object.freeze(['raw.githubusercontent.com', 'api.github.com']);
+const WZOR_PAGES = /^[a-z0-9](?:[a-z0-9-]{0,38})\.github\.io$/;
+export function adresDozwolony(adres) {
+  if (typeof adres !== 'string' || adres.length > 2000) return false;
+  let u;
+  try { u = new URL(adres); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  return HOSTY_WERSJI.includes(host) || WZOR_PAGES.test(host);
+}
+// Wszystkie adresy, które źródło każe domowi odwiedzić (wskaźnik i wzór z przykładowym commitem); pierwszy niedozwolony albo null.
+export function niedozwolonyAdresZrodla(c) {
+  if (!adresDozwolony(c && c.wskaznik)) return 'wskaźnik: ' + String(c && c.wskaznik).slice(0, 120);
+  if (c.wzor != null && !adresDozwolony(String(c.wzor).replaceAll('{commit}', '0'.repeat(40)))) return 'wzór adresu wersji: ' + String(c.wzor).slice(0, 120);
+  return null;
+}
 const WZOR_COMMITA = /^[0-9a-f]{40}$/;
 const krotko = (e) => String((e && e.message) || e).slice(0, 160);
 const tekst = (w, max = 200) => (typeof w === 'string' && w.trim() ? w.trim().slice(0, max) : null);
@@ -76,9 +101,10 @@ export function wydanieZOpisu(opis) {
 export function czytajStan(rdzen) {
   try {
     const s = JSON.parse(rdzen.meta(KLUCZ_STANU) || 'null');
-    if (s && typeof s === 'object') return { ostatni: Number(s.ostatni) || 0, sprawdzone: s.sprawdzone && typeof s.sprawdzone === 'object' ? s.sprawdzone : {}, historia: Number(s.historia) || 0 };
+    const ob = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    if (s && typeof s === 'object') return { ostatni: Number(s.ostatni) || 0, sprawdzone: ob(s.sprawdzone), porazki: ob(s.porazki), historia: Number(s.historia) || 0, zrodla: ob(s.zrodla) };
   } catch { /* zepsuty stan to brak stanu */ }
-  return { ostatni: 0, sprawdzone: {}, historia: 0 };
+  return { ostatni: 0, sprawdzone: {}, porazki: {}, historia: 0, zrodla: {} };
 }
 export function poraNaWersje(rdzen, teraz, okresMs = OKRES_MS) {
   return teraz - czytajStan(rdzen).ostatni >= okresMs;
@@ -91,13 +117,27 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
   const iso = new Date(teraz).toISOString();
   const czysc = (x) => (token && String(token).length >= 4 ? JSON.parse(JSON.stringify(x).split(String(token)).join('[token]')) : x);
   let zadan = 0;
-  const pobierz = async (url, opcje) => {
-    if (zadan >= NAJWIECEJ_PODZADAN) throw new Error('limit podżądań przebiegu');
-    zadan++;
-    return fetchFn(url, opcje);
+  // Jedyna droga do sieci w przebiegu: lista hostów, ręczne przekierowania, klucz tylko do api.github.com.
+  const pobierz = async (url, opcje = {}) => {
+    let adres = url;
+    for (let skok = 0; skok <= 3; skok++) {
+      if (!adresDozwolony(adres)) throw new Error(skok ? 'przekierowanie poza dozwolone hosty: ' + String(adres).slice(0, 120) : 'adres poza dozwolonymi hostami: ' + String(adres).slice(0, 120));
+      if (zadan >= NAJWIECEJ_PODZADAN) throw new Error('limit podżądań przebiegu');
+      zadan++;
+      const naglowki = { ...(opcje.headers || {}) };
+      if (new URL(adres).hostname !== 'api.github.com') delete naglowki.authorization;
+      const o = await fetchFn(adres, { ...opcje, headers: naglowki, redirect: 'manual' });
+      const dokad = o.status >= 300 && o.status < 400 && o.headers && typeof o.headers.get === 'function' ? o.headers.get('location') : null;
+      if (!dokad) return o;
+      try { adres = new URL(dokad, adres).href; } catch { throw new Error('zepsute przekierowanie'); }
+    }
+    throw new Error('za dużo przekierowań');
   };
   const stan = czytajStan(s.r);
   const sprawdzone = { ...stan.sprawdzone };
+  const porazki = { ...stan.porazki };
+  const zrodlaStan = {};
+  let stanZapisany = false;
   let historiaPytana = stan.historia;
   let ruchow = 0;
   const moznaPisac = () => {
@@ -108,6 +148,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
   try {
     const obszar = s.r.meta('obszar_fakty');
     if (!obszar) { wynik.luki.push({ gdzie: 'ustawienia', blad: 'w Miejscu nie ma obszaru Fakty (zasiew się nie odbył)' }); return zakoncz(); }
+    // odłożone źródło nie jest czytane wcale (jego wersje zostają)
     const zrodla = s.wszystkie({ rodzaj: RODZAJ_ZRODLA });
     wynik.zrodla = zrodla.length;
     if (!zrodla.length) return zakoncz(true);
@@ -118,10 +159,16 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
     for (const z of zrodla) {
       const c = z.cechy;
       const gdzie = 'zrodlo ' + (c.nazwa || z.id);
+      const odmow = (powod) => { zrodlaStan[z.id] = { projekt: String(c.projekt || '').slice(0, 140), powod: String(powod).slice(0, 300) }; wynik.luki.push({ gdzie, blad: powod }); };
+      // Źródło każe domowi pytać sieć, więc wykonujemy je tylko w wersji położonej przez właściciela albo przez zasiew
+      // (obszar Fakty prowadzą agenci: każdy z nich mógłby inaczej skierować dom pod dowolny adres).
+      if (z.zmienil !== s.wlasciciel && z.zmienil !== AUTOMAT) { odmow(`źródło ostatnio zmienił ${String(z.zmienil).slice(0, 40)}, nie właściciel: czeka na jego rękę, dom go nie czyta`); continue; }
+      const zly = niedozwolonyAdresZrodla(c);
+      if (zly) { odmow('adres spoza dozwolonych hostów (https: raw.githubusercontent.com, api.github.com, *.github.io), źródło nie jest czytane: ' + zly); continue; }
       const parsuj = FORMATY[c.format];
-      if (!parsuj) { wynik.luki.push({ gdzie, blad: 'nieznany format wskaźnika: ' + String(c.format).slice(0, 40) }); continue; }
+      if (!parsuj) { odmow('nieznany format wskaźnika: ' + String(c.format).slice(0, 40)); continue; }
       const rz = repo.get(String(c.projekt || '').toLowerCase());
-      if (!rz) { wynik.luki.push({ gdzie, blad: 'dom nie zna jeszcze repozytorium ' + String(c.projekt).slice(0, 100) + ' (obserwator go nie przyniósł)' }); continue; }
+      if (!rz) { odmow('dom nie zna jeszcze repozytorium ' + String(c.projekt).slice(0, 100) + ' (obserwator go nie przyniósł)'); continue; }
       // 1. wskaźnik
       let lista;
       try {
@@ -130,14 +177,14 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
         const napis = await o.text();
         if (napis.length > 256 * 1024) throw new Error('wskaźnik większy niż 256 KB');
         lista = parsuj(JSON.parse(napis));
-      } catch (e) { wynik.luki.push({ gdzie, blad: 'wskaźnik: ' + krotko(e) }); continue; }
+      } catch (e) { odmow('wskaźnik: ' + krotko(e)); continue; }
       const widziane = new Set();
       const wersje = [];
       for (const w of lista) {
         if (!WZOR_COMMITA.test(w.commit) || widziane.has(w.commit)) continue;
         widziane.add(w.commit);
         const adres = typeof w.adres === 'string' ? w.adres : String(c.wzor || '').replaceAll('{commit}', w.commit);
-        if (!poprawnyAdres(adres) || !/^https:\/\//.test(adres)) continue;
+        if (!poprawnyAdres(adres) || !adresDozwolony(adres)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres spoza dozwolonych hostów, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
         wersje.push({ ...w, adres, pozycja: wersje.length });
         if (wersje.length >= NAJWIECEJ_WERSJI_ZE_ZRODLA) break;
       }
@@ -145,16 +192,26 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
       // 2. HEAD: nowe najpierw, potem te sprawdzone najdawniej (także te, których już nie ma we wskaźniku)
       const kandydaci = [
         ...wersje.filter((w) => !moje.has(w.commit)).map((w) => ({ commit: w.commit, adres: w.adres, od: -1 })),
-        ...[...moje.values()].filter((x) => !x.odlozone).map((x) => ({ commit: x.cechy.commit, adres: x.cechy.adres, od: Number(sprawdzone[x.cechy.commit]) || 0 })),
-      ].filter((k) => teraz - k.od >= SPRAWDZENIE_CO_MS || k.od === -1).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
+        ...[...moje.values()].filter((x) => !x.odlozone).map((x) => ({ commit: x.cechy.commit, adres: x.cechy.adres, od: Number(sprawdzone[x.cechy.commit]) || 0, martwa: x.cechy.stan === 'martwa' })),
+      ].filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && !k.martwa && teraz - k.od >= ODSTEP_MARTWEJ_MS)).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
       const head = new Map();
       for (const k of kandydaci) {
         try {
           const o = await pobierz(k.adres, { method: 'HEAD', headers: { 'user-agent': 'jaskinia-wersje' } });
           wynik.sprawdzone_head++;
           sprawdzone[k.commit] = teraz;
-          if (o.status >= 200 && o.status < 400) head.set(k.commit, { stan: 'zywa' });
-          else if (o.status === 404 || o.status === 410) head.set(k.commit, { stan: 'martwa', powod: `adres odpowiada ${o.status} (sprawdzone ${iso.slice(0, 16).replace('T', ' ')} UTC)` });
+          if (o.status >= 200 && o.status < 400) { head.set(k.commit, { stan: 'zywa' }); delete porazki[k.commit]; }
+          else if (o.status === 404 || o.status === 410) {
+            const pierwsza = Number(porazki[k.commit]) || 0;
+            if (pierwsza && teraz - pierwsza >= ODSTEP_MARTWEJ_MS) {
+              const od = new Date(pierwsza).toISOString().slice(0, 16).replace('T', ' ');
+              head.set(k.commit, { stan: 'martwa', powod: `adres odpowiada ${o.status} przy dwóch sprawdzeniach (${od} i ${iso.slice(0, 16).replace('T', ' ')} UTC)` });
+            } else {
+              if (!pierwsza) porazki[k.commit] = teraz;
+              // pierwsza porażka: nowa wersja zostaje nieznana, znana zostaje przy swoim stanie; ślad tylko w meta
+              if (k.od === -1) head.set(k.commit, { stan: 'nieznany' });
+            }
+          }
           else wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${o.status}, stan bez zmian` });
         } catch (e) { wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${krotko(e)}` }); if (/limit podżądań/.test(String(e && e.message))) break; }
       }
@@ -196,7 +253,8 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
           commit: w.commit,
           ...((w.kiedy || wyd.kiedy || b.kiedy) ? { kiedy: w.kiedy || wyd.kiedy || b.kiedy } : {}),
           stan: h ? h.stan : (b.stan || 'nieznany'),
-          ...(h ? (h.powod ? { powod: h.powod } : {}) : (b.powod ? { powod: b.powod } : {})),
+          // martwa, która dalej nie odpowiada, zostaje przy swoim powodzie (bez nowej wersji rzeczy co dobę)
+          ...(h && !(h.stan === 'martwa' && b.stan === 'martwa') ? (h.powod ? { powod: h.powod } : {}) : (b.powod ? { powod: b.powod } : {})),
           sprawdzona: h && h.stan !== b.stan ? iso : (b.sprawdzona || (h ? iso : undefined)),
           zrodlo: zrodloOpis,
           widziana: b.widziana || iso,
@@ -222,7 +280,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
       for (const [commit, x] of moje) {
         if (widziane.has(commit) || x.odlozone) continue;
         const h = head.get(commit);
-        if (!h || (h.stan === x.cechy.stan && (h.powod || null) === (x.cechy.powod || null))) continue;
+        if (!h || h.stan === x.cechy.stan) continue;
         if (!moznaPisac()) { wynik.sufit = true; break; }
         const cechy = { ...x.cechy, stan: h.stan, sprawdzona: iso };
         if (h.powod) cechy.powod = h.powod; else delete cechy.powod;
@@ -242,14 +300,24 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
   function zakoncz(zapiszStan = false) {
     if (zapiszStan) {
       const swieze = Object.fromEntries(Object.entries(sprawdzone).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 2 * SPRAWDZENIE_CO_MS));
-      try { s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ostatni: teraz, sprawdzone: swieze, historia: historiaPytana })); } catch (e) { wynik.luki.push({ gdzie: 'stan', blad: krotko(e) }); }
+      const por = Object.fromEntries(Object.entries(porazki).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 7 * SPRAWDZENIE_CO_MS));
+      try { s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ostatni: teraz, sprawdzone: swieze, porazki: por, historia: historiaPytana, zrodla: zrodlaStan })); stanZapisany = true; } catch (e) { wynik.luki.push({ gdzie: 'stan', blad: krotko(e) }); }
     }
     wynik.zadan = zadan;
+    wynik.stan_zapisany = stanZapisany;
+    wynik.odrzucone_zrodla = Object.keys(zrodlaStan).length;
     wynik.ok = !wynik.luki.length;
     wynik.luki = czysc(wynik.luki);
     if (naStart) wynik.wiersze = { czytane: licznik.czytane - naStart.czytane, zapisane: licznik.zapisane - naStart.zapisane };
     return wynik;
   }
+}
+
+// Powody, dla których źródło wersji nie było czytane w ostatnim przebiegu: pełna nazwa repozytorium -> zdanie (z meta).
+export function uwagiWersji(rdzen) {
+  const m = new Map();
+  for (const v of Object.values(czytajStan(rdzen).zrodla)) if (v && typeof v.projekt === 'string' && typeof v.powod === 'string') m.set(v.projekt.toLowerCase(), v.powod);
+  return m;
 }
 
 // --- dla dokumentu twarzy ---------------------------------------------------------------------------------------------

@@ -1224,28 +1224,31 @@ function verPlayA(r, v, attrs, ...kids) {
   });
   return a;
 }
+const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
 function versionsRow(r) {
   const vs = versionsOf(r);
-  if (!vs.length) return null;
-  const graja = vs.filter(v => v.stan !== 'martwa').length;
+  const uwaga = typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? h('p', { class: 'vers-note', text: 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga }) : null;
+  if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
+  const odp = vs.filter(v => v.stan === 'zywa').length;
   const items = vs.map((v, i) => {
     const kiedy = verWhen(v);
     const meta = h('span', { class: 'vr-m', text: [v.commit.slice(0, 7), kiedy].filter(Boolean).join(' · ') });
     if (v.stan === 'martwa') {
-      return h('li', { class: 'vr dead', title: v.adres },
+      return h('li', { class: 'vr dead', title: 'Przekreślona: adres tej wersji przestał odpowiadać przy dwóch sprawdzeniach domu (HEAD) w odstępie kilku godzin' + (verSeen(v) ? '; stan ustalony ' + verSeen(v) : '') + '.\n' + v.adres },
         h('s', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta),
-        h('span', { class: 'vr-why', text: 'nie gra: ' + (v.powod || 'adres przestał odpowiadać') }));
+        h('span', { class: 'vr-why', text: 'przekreślona: ' + (v.powod || 'adres przestał odpowiadać') }));
     }
     return h('li', { class: 'vr' + (i === 0 ? ' newest' : '') },
-      verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\n' + v.adres + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta' },
+      verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\n' + v.adres + '\n' + (v.stan === 'zywa' ? 'Adres odpowiada (HEAD domu' + (verSeen(v) ? ', od ' + verSeen(v) : '') + '); czy gra działa, wie dopiero ręka.' : 'Adresu jeszcze nie sprawdzono albo ostatnie sprawdzenie się nie udało.') + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta' },
         playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, i === 0 ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null));
   });
   const galaz = (vs.find(v => v.galaz) || {}).galaz;
   return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
-    h('div', { class: 'vers-h' }, h('b', { text: 'Wersje do zagrania' }),
-      h('span', { text: `${graja} z ${vs.length} gra · klik: zagraj · Shift+klik: obok tej, która już gra` })),
+    h('div', { class: 'vers-h', title: 'Odpowiada: dom sprawdza adres każdej wersji żądaniem HEAD najwyżej raz na dobę. To mówi, że strona jest, nie że gra działa. Przekreślona: adres nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
+      h('span', { text: `${odp} z ${vs.length} odpowiada · klik: zagraj · Shift+klik: obok tej, która już gra` })),
     h('ul', { class: 'vers-l' }, items),
-    galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-note', text: `Te wersje są budowane z gałęzi ${galaz}, nie z ${r.default}: to, co tu gra, nie musi stać na ${r.default}.` }) : null);
+    galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-note', text: `Te wersje są budowane z gałęzi ${galaz}, nie z ${r.default}: to, co tu gra, nie musi stać na ${r.default}.` }) : null,
+    uwaga);
 }
 function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 

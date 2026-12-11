@@ -56,7 +56,10 @@ function renderGame(box, c) {
   }
   // a version from the card's row (N5, 11 Dec): the window's own state says which one; a dead or unknown one falls back to the main page
   const vs = B.versionsOf ? B.versionsOf(r) : [];
-  const want = c.win.st && c.win.st.wersja;
+  let want = c.win.st && c.win.st.wersja;
+  // a version this project does not know (the window followed the selection to another project): quietly the main page, and
+  // the window forgets it, so its bar never says "the chosen version no longer plays" about a version of somebody else
+  if (want && !vs.some(v => v.commit === want)) { delete c.win.st.wersja; want = null; }
   const ver = want ? vs.find(v => v.commit === want && v.stan !== 'martwa') || null : null;
   if (gamesInWindow() && !r.tab) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.

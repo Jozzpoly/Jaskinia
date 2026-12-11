@@ -178,11 +178,17 @@ export class Miejsce {
   // obudzenie przychodzi po minucie, więc fakty nie czekają. Token tylko z env, jak u obserwatora.
   _wersjeNaCzasie() {
     if (this.env.WERSJE !== 'tak') return false;
+    // bezpiecznik w pamięci instancji: przebieg, który nie zapisał bramki, nie wraca przy każdym obudzeniu (co minutę), tylko po godzinie
+    if (this._wersjeBlokadaDo && this.rdzen.teraz() < this._wersjeBlokadaDo) return false;
     try { return poraNaWersje(this.rdzen, this.rdzen.teraz()); } catch { return false; }
   }
 
   async _wersje() {
-    return przebiegWersji(this.srod, { fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN || null, teraz: this.rdzen.teraz(), licznik: this.sql.licznik });
+    const teraz = this.rdzen.teraz();
+    let w = null;
+    try { w = await przebiegWersji(this.srod, { fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN || null, teraz, licznik: this.sql.licznik }); }
+    finally { if (!w || !w.stan_zapisany) this._wersjeBlokadaDo = teraz + 60 * MINUTA_MS; }
+    return w;
   }
 
   // Co ile minut budzi się obserwator: domyślnie 30, nie rzadziej niż raz na dobę i nie częściej niż co 5 minut.

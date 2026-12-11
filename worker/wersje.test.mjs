@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Rdzen } from './miejsce.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
-import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
+import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, adresDozwolony, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
 import { DaneJaskini, zapamietajPlik } from './jaskinia-dane.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
@@ -182,26 +182,42 @@ test('nowa wersja: wydanie dokłada jedną rzecz na górze, reszta bez zmian', a
   console.log('POMIAR przebieg z jedną nową wersją: zapytań piszących', sql.zapisy.length, 'zmienionych wierszy', sql.zapisy.reduce((a, z) => a + z.n, 0));
 });
 
-test('wersja martwa: 404 robi stan martwa z powodem, a powrót adresu robi ją żywą; błąd sieci niczego nie zmienia', async () => {
-  const { s } = await swiat();
+test('wersja martwa: dopiero dwa 404 w odstępie kilku godzin; pierwszy daje nieznany i ślad tylko w meta; powrót adresu robi ją żywą; błąd sieci niczego nie zmienia', async () => {
+  const { s, r, sql } = await swiat();
   const C = [sha(1), sha(2), sha(3)];
   const g = siec({ commity: C, martwe: [sha(2)] });
   await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
   const po = (c) => wersje(s).find((x) => x.cechy.commit === c).cechy;
-  assert.equal(po(sha(2)).stan, 'martwa');
-  assert.match(po(sha(2)).powod, /404/);
+  assert.equal(po(sha(2)).stan, 'nieznany', 'pierwszy 404: jeszcze nie martwa');
+  assert.ok(czytajStan(r).porazki[sha(2)], 'porażka w meta');
   assert.equal(po(sha(1)).stan, 'zywa');
-  // dzień później sha(3) ma błąd sieci, sha(2) wraca
-  g.martwe = new Set(); g.bladSieci = new Set([sha(3)]);
-  const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 + 25 * GODZ });
+  // godzinę później: za wcześnie na drugie sprawdzenie, nic nie pyta o sha(2)
+  const g1 = siec({ commity: C, martwe: [sha(2)] });
+  await przebiegWersji(s, { fetchFn: g1.fetchFn, teraz: T0 + GODZ });
+  assert.equal(g1.zapytania.filter((z) => z.startsWith('HEAD')).length, 0);
+  // cztery godziny później: drugi 404, teraz martwa, z powodem
+  const g2 = siec({ commity: C, martwe: [sha(2)] });
+  await przebiegWersji(s, { fetchFn: g2.fetchFn, teraz: T0 + 4 * GODZ });
+  assert.equal(g2.zapytania.filter((z) => z.startsWith('HEAD')).length, 1, 'tylko wersja po porażce wraca przed dobą');
+  assert.equal(po(sha(2)).stan, 'martwa');
+  assert.match(po(sha(2)).powod, /404 przy dwóch sprawdzeniach/);
+  // znana żywa wersja z jednym 404: stan zostaje, zapisu rzeczy brak (tylko meta)
+  const g3 = siec({ commity: C, martwe: [sha(1), sha(2)] });
+  sql.start();
+  await przebiegWersji(s, { fetchFn: g3.fetchFn, teraz: T0 + 25 * GODZ });
+  sql.stop();
+  assert.equal(po(sha(1)).stan, 'zywa');
+  assert.equal(po(sha(2)).stan, 'martwa');
+  assert.equal(sql.zapisy.length, 1, 'jedna porażka znanej wersji to tylko wiersz meta: ' + JSON.stringify(sql.zapisy));
+  // dzień później sha(1) i sha(2) wracają, sha(3) ma błąd sieci
+  const g4 = siec({ commity: C, bladSieci: [sha(3)] });
+  const w = await przebiegWersji(s, { fetchFn: g4.fetchFn, teraz: T0 + 50 * GODZ });
   assert.equal(po(sha(2)).stan, 'zywa');
   assert.equal(po(sha(2)).powod, undefined);
+  assert.equal(po(sha(1)).stan, 'zywa');
+  assert.equal(czytajStan(r).porazki[sha(1)], undefined, 'udane sprawdzenie zdejmuje porażkę');
   assert.equal(po(sha(3)).stan, 'zywa', 'błąd sieci to nie śmierć');
   assert.ok(w.luki.some((l) => /HEAD/.test(l.blad)));
-  // HEAD najwyżej raz na dobę: przebieg sześć godzin później nie pyta adresów, które sprawdzono przed chwilą
-  const g2 = siec({ commity: C });
-  await przebiegWersji(s, { fetchFn: g2.fetchFn, teraz: T0 + 31 * GODZ });
-  assert.equal(g2.zapytania.filter((z) => z.startsWith('HEAD')).length, 1, 'tylko sha(3), którego HEAD się nie udał: ' + g2.zapytania.join(', '));
 });
 
 test('sufit zapisów: przebieg przestaje pisać po sufit ruchach, a reszta przychodzi w następnym', async () => {
@@ -296,6 +312,7 @@ test('dokument twarzy: repozytorium dostaje wersje od najnowszej; gość czyta j
   const { s, r } = await swiat();
   const C = [sha(1), sha(2), sha(3)];
   await przebiegWersji(s, { fetchFn: siec({ commity: C, martwe: [sha(3)] }).fetchFn, teraz: T0 });
+  await przebiegWersji(s, { fetchFn: siec({ commity: C, martwe: [sha(3)] }).fetchFn, teraz: T0 + 4 * GODZ });
   const plik = { estate: { generated: '2026-12-11T08:00:00Z', generated_ts: Math.floor(Date.parse('2026-12-11T08:00:00Z') / 1000), totals: {}, coverage: {} }, families: [], repos: [{ name: 'JV-Box3D-Web-experiment', private: false, pages: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/' }] };
   zapamietajPlik(r, { napis: JSON.stringify(plik), zebrane: plik.estate.generated });
   const d = new DaneJaskini();
@@ -358,4 +375,134 @@ test('dom bez WERSJE=tak: alarm nie czyta wskaźnika wcale', async () => {
   globalThis.fetch = async (u) => { zap.push(String(u)); return new Response('[]', { status: 403 }); };
   try { await obiekt.alarm(); } finally { globalThis.fetch = zwykly; }
   assert.equal(zap.filter((u) => u.includes('raw.githubusercontent.com') || u.includes('by-sha')).length, 0);
+});
+
+// --- granica sieci (SSRF): dom pyta wyłącznie https i wyłącznie listę hostów -------------------------------------------
+const zrodloJV = (s) => s.wszystkie({ rodzaj: 'zrodlo-wersji/1' })[0];
+async function zmienZrodlo(s, kto, zmiany) {
+  const z = zrodloJV(s);
+  if ('wskaznik' in zmiany) { // wskaźnik jest w kluczu źródła: inny wskaźnik to inna rzecz, więc stara idzie na bok
+    assert.ok((await s.ruch('jozz', { op: 'odloz-zr-' + Math.random().toString(36).slice(2, 10), co: 'odloz', rzecz: z.id, wersja: z.wersja })).ok);
+    const n = await s.ruch(kto, { op: 'nowe-zr-' + Math.random().toString(36).slice(2, 10), co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: z.obszar, cechy: { ...z.cechy, ...zmiany } });
+    assert.ok(n.ok, JSON.stringify(n).slice(0, 300));
+    return;
+  }
+  const w = await s.ruch(kto, { op: 'zrodlo-zmiana-' + Math.random().toString(36).slice(2, 10), co: 'poloz', rodzaj: 'zrodlo-wersji/1', rzecz: z.id, wersja: z.wersja, cechy: { ...z.cechy, ...zmiany } });
+  assert.ok(w.ok, JSON.stringify(w).slice(0, 300));
+}
+
+test('granica: lista hostów odrzuca http, IP, obce i podszyte nazwy, port i użytkownika', () => {
+  for (const a of ['https://raw.githubusercontent.com/x/y/z.json', 'https://api.github.com/repos/a/b', 'https://jozzpoly.github.io/JV/by-sha/x/']) assert.equal(adresDozwolony(a), true, a);
+  for (const a of ['http://jozzpoly.github.io/x/', 'https://127.0.0.1/x', 'https://[::1]/x', 'https://169.254.169.254/latest', 'https://github.io.evil.example/x',
+    'https://jozzpoly.github.io.evil.example/x', 'https://evil.example/x', 'https://a.b.github.io/x', 'https://jozzpoly.github.io:8443/x', 'https://u:p@jozzpoly.github.io/x',
+    'https://raw.githubusercontent.com.evil.example/x', 'file:///etc/passwd', 'javascript:alert(1)', 'https://localhost/x', '', null]) assert.equal(adresDozwolony(a), false, String(a));
+});
+
+test('granica: źródło z adresem spoza listy nie jest wykonywane, a powód stoi w meta i przy repozytorium w dokumencie', async () => {
+  for (const [nazwa, zmiany] of [
+    ['obcy host', { wskaznik: 'https://evil.example/w.json' }], ['http', { wskaznik: 'http://raw.githubusercontent.com/a/b/c.json' }],
+    ['IP', { wskaznik: 'https://169.254.169.254/latest/meta-data' }], ['podszyty github.io', { wskaznik: 'https://github.io.evil.example/w.json' }],
+    ['wzór na obcy host', { wzor: 'https://evil.example/{commit}/' }], ['wzór na IP', { wzor: 'https://10.0.0.1/{commit}/' }],
+  ]) {
+    const { s, r } = await swiat();
+    await zmienZrodlo(s, 'jozz', zmiany);
+    const g = siec({ commity: [sha(1)] });
+    const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+    assert.equal(g.zapytania.length, 0, nazwa + ': żadnego żądania: ' + g.zapytania.join(', '));
+    assert.equal(w.odrzucone_zrodla, 1, nazwa);
+    assert.match(Object.values(czytajStan(r).zrodla)[0].powod, /spoza dozwolonych hostów/, nazwa);
+    assert.equal(wersje(s).length, 0);
+    const plik = { estate: { generated: '2026-12-11T08:00:00Z', generated_ts: 1797000000, totals: {}, coverage: {} }, families: [], repos: [{ name: 'JV-Box3D-Web-experiment', private: false }] };
+    zapamietajPlik(r, { napis: JSON.stringify(plik), zebrane: plik.estate.generated });
+    const o = new DaneJaskini().odpowiedz(r, s);
+    assert.match(JSON.parse(o.tekst).repos[0].wersje_uwaga, /spoza dozwolonych hostów/, nazwa + ': powód widoczny w dokumencie');
+  }
+});
+
+test('granica: przekierowanie na obcy host nie jest śledzone; przekierowanie w obrębie listy tak', async () => {
+  const { s } = await swiat();
+  const zap = [];
+  const fetchFn = async (u, o = {}) => {
+    zap.push(`${o.method || 'GET'} ${u} ${o.redirect || ''}`);
+    if (String(u).includes('raw.githubusercontent.com')) return new Response(JSON.stringify({ schema: 'X_POINTER', sourceCommit: sha(1), history: [sha(2)] }), { status: 200 });
+    if (String(u).includes(sha(1))) return new Response(null, { status: 302, headers: { location: 'https://evil.example/zlap' } });
+    if (String(u).includes(sha(2)) && !String(u).endsWith('index.html')) return new Response(null, { status: 301, headers: { location: 'index.html' } });
+    return new Response(null, { status: 200 });
+  };
+  const w = await przebiegWersji(s, { fetchFn, teraz: T0 });
+  assert.ok(zap.every((z) => z.endsWith('manual')), 'każde żądanie bez samoczynnych przekierowań');
+  assert.ok(!zap.some((z) => z.includes('evil.example')), zap.join('\n'));
+  assert.ok(w.luki.some((l) => /przekierowanie poza dozwolone hosty/.test(l.blad)));
+  const c = (x) => wersje(s).find((v) => v.cechy.commit === x).cechy;
+  assert.equal(c(sha(1)).stan, 'nieznany');
+  assert.equal(c(sha(2)).stan, 'zywa');
+});
+
+test('granica: wskaźnik podmieniony po pierwszym przebiegu na obcy adres wersji: nowe pominięte, stare nie są pytane pod obcym adresem', async () => {
+  const { s } = await swiat();
+  const g = siec({ commity: [sha(1)] });
+  await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+  assert.equal(wersje(s).length, 1);
+  const zap = [];
+  const fetchFn = async (u, o = {}) => { zap.push(String(u)); if (String(u).includes('raw.githubusercontent.com')) return new Response(JSON.stringify({ wersje: [{ commit: sha(5), adres: 'https://evil.example/' + sha(5) }, { commit: sha(6), adres: 'https://127.0.0.1/' }] }), { status: 200 }); return new Response(null, { status: 200 }); };
+  await zmienZrodlo(s, 'jozz', { format: 'lista/1' });
+  const w = await przebiegWersji(s, { fetchFn, teraz: T0 + 25 * GODZ });
+  assert.ok(!zap.some((u) => /evil|127\.0/.test(u)), zap.join(', '));
+  assert.equal(wersje(s).length, 1);
+  assert.ok(w.luki.filter((l) => /spoza dozwolonych hostów/.test(l.blad)).length >= 2);
+});
+
+test('granica: źródło zmienione przez agenta nie jest czytane, dopóki właściciel go nie położy; klucz idzie tylko do api.github.com', async () => {
+  let t = T0 - 3 * GODZ;
+  const sql = sqlZNode();
+  const r = new Rdzen(sql, { teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  await s.ruch('obserwator', { op: 'obs-repo-jv-web-ag', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  await zmienZrodlo(s, 'agent-a', { nazwa: 'zmienione przez agenta' });
+  const g = siec({ commity: [sha(1)] });
+  const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+  assert.equal(g.zapytania.length, 0);
+  assert.match(Object.values(czytajStan(r).zrodla)[0].powod, /nie właściciel/);
+  await zmienZrodlo(s, 'jozz', { nazwa: 'przyjęte ręką właściciela' });
+  const naglowki = [];
+  const g2 = siec({ commity: [sha(1)], historia: [] });
+  const w2 = await przebiegWersji(s, { fetchFn: async (u, o = {}) => { naglowki.push([new URL(u).hostname, !!(o.headers && o.headers.authorization)]); return g2.fetchFn(u, o); }, teraz: T0 + OKRES_MS, token: 'ghp_tylko_do_api' });
+  assert.equal(w2.nowe, 1, JSON.stringify(w2.luki));
+  assert.ok(naglowki.every(([host, z]) => !z || host === 'api.github.com'), JSON.stringify(naglowki));
+  assert.equal(w.nowe, 0);
+});
+
+test('odłożone źródło: przebieg go nie czyta, a jego wersje zostają', async () => {
+  const { s } = await swiat();
+  await przebiegWersji(s, { fetchFn: siec({ commity: [sha(1), sha(2)] }).fetchFn, teraz: T0 });
+  const z = zrodloJV(s);
+  const o = await s.ruch('jozz', { op: 'odloz-zrodlo-jv', co: 'odloz', rzecz: z.id, wersja: z.wersja });
+  assert.ok(o.ok, JSON.stringify(o));
+  const g = siec({ commity: [sha(1), sha(2), sha(3)] });
+  const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 + 2 * OKRES_MS });
+  assert.equal(g.zapytania.length, 0);
+  assert.equal(w.zrodla, 0);
+  assert.equal(wersje(s).filter((x) => !x.odlozone).length, 2);
+});
+
+test('dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minutę (bezpiecznik na godzinę)', async () => {
+  let alarm = null;
+  const ctx = { storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } };
+  const obiekt = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak' });
+  await obiekt._zasiew();
+  await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-bz', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  const zwykle = obiekt.rdzen.ustawMeta.bind(obiekt.rdzen);
+  obiekt.rdzen.ustawMeta = (k, v) => { if (k === KLUCZ_STANU) throw new Error('baza odmówiła zapisu'); return zwykle(k, v); };
+  const g = siec({ commity: [sha(1)] });
+  const zwykly = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).includes('api.github.com/users') ? new Response('[]', { status: 403 }) : g.fetchFn(u, o));
+  try {
+    await obiekt.alarm();
+    const ile = g.zapytania.filter((z) => z.includes('raw.githubusercontent.com')).length;
+    assert.equal(ile, 1, 'pierwsze obudzenie: przebieg');
+    for (let i = 0; i < 3; i++) await obiekt.alarm().catch(() => {});
+    assert.equal(g.zapytania.filter((z) => z.includes('raw.githubusercontent.com')).length, 1, 'kolejne obudzenia nie robią przebiegu');
+    assert.equal(obiekt._wersjeNaCzasie(), false);
+  } finally { globalThis.fetch = zwykly; }
 });
