@@ -122,7 +122,7 @@ export const SKLAD_DOMYSLNY = zamroz({
     sz('granie', 1, 1.6, 44, 56), // ▶, który jest guzikiem; „Zagraj” rozwija się przy większym rozmiarze
     sz('zycie', 1, 1.5, 76, 96), // kiedy i ile: „3 dni temu · 1064 commity”
     sz('kolejnosc', 1, 2, 96, 120), // „nr 6”
-    sz('znak', 1 / 4, 1 / 2, 36, 46), // znak projektu (słoje), twarz karty: dopiero gdy imię ma już miejsce obok
+    sz('znak', 1 / 3.6, 1 / 1.9, 26, 34), // znak projektu (słoje), twarz karty: od zwykłej karty stanu stałego (ok. 120×56), jak na starej Ścianie (11 XII; było 1/4, 1/2, 36–46: karta 150×70 nie miała znaku)
     sz('liczby', 1, 1.3, 170, 210), // gałęzie · PR
     sz('wykres', 1, 1, 160, 200), // aktywność 28 dni
     sz('opis', 1, 0.95, 170, 210),
