@@ -690,6 +690,7 @@ function updateSelStyle() {
 .jk .krow[data-repo="${n}"] > .khead, .jk .spis-r[data-repo="${n}"] { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .st-tbl tr[data-repo="${n}"] > td:first-child { box-shadow: inset 3px 0 0 var(--sel); }
 .jk .parcel[data-repo="${n}"] rect.ring { stroke-width: 3.5; stroke: var(--sel); }
+.jk .prz-k[data-repo="${n}"] > .prz-kb { outline: 3px solid var(--sel); outline-offset: -3px; }
 .jk .wc[data-repo="${n}"] > .wc-box { outline: 2px solid var(--sel); outline-offset: 3px; }` : '';
 }
 /* open (or reuse) a window of a kind: the phone switches to it, a desk gets a floating one */
