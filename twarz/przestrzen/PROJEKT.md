@@ -153,6 +153,13 @@ W oknie:
 - **Menu pod prawym** na rzeczy (Karta, Zagraj, „Leży tu, bo”, Wróć pod regułę, Rozmiar z miary, GitHub), na grupie i na
   pustym miejscu (Pokaż wszystko, Nadmuchaj od nowa, Ułóż od nowa według reguły, czyli reset układu z cofnięciem).
   Menu ma miejsce na pozycje innych nurtów („Zapytaj agentów o to” dojdzie z rozmową).
+  **Słowo prosto z serca (11 XII, próba):** „Zostaw słowo przy tym” (rzecz), „…przy zaznaczonych (N)” (rzecz w zaznaczeniu i puste
+  miejsce, gdy coś jest zaznaczone) i „…przy rodzinie (N)” otwierają to samo okno pisania co Ctrl+. (`55-feedback.js`, z napisem
+  „przy: …”); Ctrl+. z kursorem albo fokusem w oknie Przestrzeni i z zaznaczeniem robi to samo. Zdolności powłoki: `slowo(ids, rodzaj)`
+  i `slowoMozna(ids)` (zdanie, gdy się nie da: właściciel, a rzecz bez identyfikatora w domu; pozycja jest wtedy szara). Słowo to
+  `slowo/1`: `dotyczy` = rzeczy w domu, `oko` = to, co składa Ctrl+., plus `widok` i `stan.przestrzen {t, kamera, lupa, zaznaczone}`
+  (czysto: `slowo.mjs`, test `worker/przestrzen-slowo.test.mjs`). Gość i strona bez domu: uwaga zostaje w przeglądarce, jak pod Ctrl+.
+  Zaznacza się Shiftem (Ctrl+klik wchodzi w głąb grupy), nie Ctrl.
 - **„Zagraj” ma trzy zachowania** jak w powłoce: w oknie, z Shift obok, z Ctrl w karcie. Martwy link widać na karcie od razu.
 - **Drobne:** kliknięcie w dzielnicę drobnych przybliża ją (lupa), drugie kliknięcie wraca.
 - **Trzy sygnały na najmniejszym szczeblu:** „czeka na Ciebie”, „nowe od ostatniej wizyty”, „da się zagrać”.
