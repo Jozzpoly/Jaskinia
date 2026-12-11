@@ -156,7 +156,7 @@ function czekaWiersz(m, p, c, odlozona) {
       h('b', { class: 'cz-co', text: t('{0} proponuje {1}', p.od, m.coChce(p)) }),
       h('small', { text: [m.gdzie(p, obsz), kiedy, p.powod ? t('powód agenta: {0}', p.powod) : ''].filter(Boolean).join(' · ') }),
       h('p', { class: 'uw-ans cz-zmieni', text: m.coZmieni(p, obsz) }),
-      odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz) + ' ' + m.coJesliNic(p) }),
+      odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz, miejsceJa === true) + ' ' + m.coJesliNic(p) }),
       h('details', { class: 'cz-tresc', open: czOtwarte(c, p.id), ontoggle: e => czOtworz(c, p.id, e.currentTarget.open) }, h('summary', { text: p.rodzaj === 'slowo/1' ? t('Całe słowo') : t('Dane propozycji') }),
         h('pre', { text: d.tekst }), d.uciete ? h('small', { text: t('(ucięte: pokazane {0} z {1} znaków; całość w domu)', d.tekst.length, d.znakow) }) : null),
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,

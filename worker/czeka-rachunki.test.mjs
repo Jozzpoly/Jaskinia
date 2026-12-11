@@ -26,6 +26,8 @@ test('CZ2. zdania dla człowieka: co chce, gdzie (nazwa, nie identyfikator), co 
   assert.equal(gdzie(slowo), 'w głównym obszarze domu');
   assert.match(coZmieni(slowo), /^Słowo pojawi się w głównym obszarze domu, podpisane imieniem agent-muse-2/);
   assert.match(czemuTy(slowo), /może tylko proponować, a rozstrzyga właściciel/);
+  assert.match(czemuTy(slowo), /^Czeka na Ciebie,/);
+  assert.match(czemuTy(slowo, {}, false), /^Czeka na właściciela,/, 'gość nie czyta „Czeka na Ciebie”');
   assert.match(coJesliNic(slowo), /w domu nic się nie zmieni/);
   const narz = { ...slowo, rodzaj: 'gosc/1', obszar: ID(7), cechy: { nazwa: 'Lista rzeczy' } };
   assert.equal(gdzie(narz, { [ID(7)]: { nazwa: 'Nowe' } }), 'w obszarze „Nowe”');

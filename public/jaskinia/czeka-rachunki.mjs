@@ -54,7 +54,8 @@ export function coZmieni(p, obszary = {}) {
 }
 
 /* dlaczego to czeka akurat na niego i co się stanie, jeśli nic nie zrobi (stara lista „Czeka na Ciebie” wymuszała oba) */
-export const czemuTy = (p, obszary = {}) => `Czeka na Ciebie, bo ${gdzie(p, obszary)} agent ${p.od} może tylko proponować, a rozstrzyga właściciel.`;
+// wlasciciel: false, gdy okno czyta gość (sumienie i ręka 10 XII: gość czytał „Czeka na Ciebie”, choć czeka na właściciela)
+export const czemuTy = (p, obszary = {}, wlasciciel = true) => `${wlasciciel ? 'Czeka na Ciebie' : 'Czeka na właściciela'}, bo ${gdzie(p, obszary)} agent ${p.od} może tylko proponować, a rozstrzyga właściciel.`;
 export const coJesliNic = () => 'Jeśli nic nie zrobisz, w domu nic się nie zmieni: propozycja leży, a agent widzi, że czeka.';
 
 /* pełna treść do wglądu: słowo całe, inny rodzaj jako jego cechy; dłuższe niż granica mówi, że jest ucięte */
