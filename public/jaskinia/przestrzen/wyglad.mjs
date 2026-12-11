@@ -373,7 +373,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const zaMaly = (sw < 64 || sh < 40) && !(sw >= 22 && sh >= 1.6 * sw);
     // alfa części stromiej niż w przepisie: część jest albo jej nie ma, a przejście zostaje płynne, tylko krótsze
     // (11 XII, sumienie kroku 1: półprzezroczysty opis i półprzezroczysty znak wyglądały jak usterka)
-    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - 0.3) / 0.4, 0, 1));
+    // imię ma próg niżej: jest pierwsze, więc wolimy je całe niż blade (blade imię w wąskim kaflu wyglądało jak usterka)
+    const a = (co) => (zaMaly || (k.pusty && k.pusty[co]) ? 0 : tnij(((cz.get(co) || 0) - (co === 'imie' ? 0.1 : 0.3)) / 0.4, 0, 1));
     const kb = k.kb;
     k.el.classList.toggle('kropka', sw < 18 || sh < 14);
     // marginesy rosną z rzeczą: mała karta oddaje je imieniu (karta 100 px: 6 px zamiast 11)
@@ -445,7 +446,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // wiersz życia: jeden („21 dni temu · 2627 commitów”), a gdy się nie mieści, dwa (kiedy, ile), jak na starej mapie,
     // zamiast wielokropka w środku liczby („2627 c…”); 6,4 px na znak i kropka życia w twarzy karty (11 XII)
     const kolW0 = sw - padL - padX - (zs + 9) * aZ - sygW, [dA, dB] = k.dlZycia || [0, 0];
-    const zyDwa = dB > 0 && !pion && (dA + dB + 3) * 6.4 + 12 * wk > kolW0;
+    // dwa wiersze tylko wtedy, gdy pod imieniem zmieszczą się oba razem ze stopką; inaczej jeden (wielokropek na końcu),
+    // żeby liczba commitów nie znikała tam, gdzie wszedłby tylko pierwszy wiersz (sumienie kroku 2: Box3D Native i inne)
+    const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : 0);
+    const zyDwa = dB > 0 && !pion && (dA + dB + 3) * 6.4 + 12 * wk > kolW0 && dostepne - aStopka * WYS.stopka >= 29;
     if (k.zyDwa !== zyDwa) { k.zyDwa = zyDwa; k.czesci.zycie.classList.toggle('dwa', zyDwa); }
     const wys = { ...WYS, zycie: zyDwa ? 30 : WYS.zycie, opis: 4 + 15 * linieOpisu, cytat: 4 + 15 * linieCytatu, czeka: 4 + 15 * Math.max(1, Math.min(k.ileZdan || 1, Math.round(tnij(2 + (sh - 320) / 60, 2, 4)))),
       pr: 4 + 15 * Math.max(1, Math.min(k.ilePr || 1, Math.round(tnij(1 + (sh - 340) / 60, 1, 3)))), wykres: tnij(sh * 0.12, 18, 48) + 5 };
@@ -455,8 +459,8 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       { co: 'pr', alfa: a('pr') }, { co: 'autorzy', alfa: a('autorzy') }, { co: 'rodzina', alfa: a('rodzina') * wk },
     ];
     const kolW = sw - padL - padX - (zs + 9) * aZ - sygW;
-    czesci[1].alfa *= zyDwa ? tnij((kolW - 40) / 20, 0, 1) : tnij((kolW - 60) / 24, 0, 1); // wiersz życia tylko tam, gdzie zmieści sens
-    const dostepne = sh - 2 * padT - imieH - 2 - (pion ? sygPion : 0);
+    // wiersz życia tylko tam, gdzie zmieści sens; próg stromy, bo blady wiek w kolorze prawie tła wyglądał jak usterka
+    czesci[1].alfa *= zyDwa ? tnij((kolW - 46) / 8, 0, 1) : tnij((kolW - 70) / 10, 0, 1);
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
