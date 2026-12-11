@@ -18,8 +18,8 @@ function przLaduj() {
   const im = p => import(u(p));
   przModuly = Promise.all([im('./przestrzen/model.mjs'), im('./przestrzen/stan.mjs'), im('./przestrzen/dom.mjs'), im('../reka-silnik.mjs'), im('../reka-wskaznik.mjs'),
     im('../start/uklad.mjs'), im('../start/drabina.mjs'), im('../start/kolor-zycia.mjs'), im('../warsztat/doganianie.mjs'), im('../pokretla.mjs').catch(() => null),
-    im('./przestrzen/odczucie.mjs').catch(() => null)])
-    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie]) => {
+    im('./przestrzen/odczucie.mjs').catch(() => null), im('./przestrzen/slowo.mjs').catch(() => null)])
+    .then(([model, stan, dom, reka, wskaznik, uklad, drabina, kolor, dogan, pokretla, odczucie, slowo]) => {
       const M = model.utworzModel({ uklad, reka, drabina, kolor });
       const pok = new Map((pokretla && pokretla.POKRETLA || []).map(p => [p.nazwa, p.domyslna]));
       // Strojenie (oko 1b): wartości zmienione w oknie „Strojenie” żyją w tej przeglądarce (localStorage), nie w domu
@@ -27,7 +27,7 @@ function przLaduj() {
       // pokrętła: wartości domyślne z public/pokretla.mjs; zmiana z konsoli działa bez przeładowania:
       // window.__PRZ_POKRETLA.ustaw('odczucie.miesistosc', 1.6)
       window.__PRZ_POKRETLA = { wartosci: pok, ustaw(n, v) { pok.set(n, v); for (const p of PRZ.values()) p.inst?.przeladuj(); for (const f of PRZ_STROJ_SLUCH) f(); } };
-      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla };
+      return { M, stan, dom, reka, wskaznik, drabina, kolor, dogan, pok, odczucie, pokretla, slowo };
     });
   return przModuly;
 }
@@ -75,6 +75,34 @@ function przDane() {
   const rodziny = (D.families || []).map(f => ({ id: f.id, nazwa: f.name || f.id }));
   return { rzeczy, rodziny };
 }
+/* słowo prosto z serca (zlecenie W, 11 XII 2026): to, co słowo niesie, składa czysty moduł przestrzen/slowo.mjs (z testem w
+   worker/przestrzen-slowo.test.mjs); tu tylko nazwy z danych Jaskini i oko chwili z okna. Rzeczy bez identyfikatora z domu
+   klej zna po nazwie (przDane), więc właściciel nie może zostawić przy nich słowa w domu; gość i strona bez domu zostawiają
+   uwagę w przeglądarce, tak jak Ctrl+., więc im identyfikatory niepotrzebne. */
+const przNazwa = () => { const m = new Map(przDane().rzeczy.map(r => [r.id, r.nazwa])); return id => m.get(id) || id; };
+function slowoPowod(mod, ids) {
+  const w = mod.slowo.mozeZostawicSlowo({ ids, nazwa: przNazwa(), dom: !!miejsceJa });
+  if (w.ok) return null;
+  return w.powod === 'nic' ? t('Nic nie jest zaznaczone.') : t('Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.');
+}
+function slowoOpt(mod, zp, inst, ids) {
+  const p = mod.slowo.przyRzeczach({ ids, nazwa: przNazwa() }), a = inst.api;
+  const dod = mod.slowo.okoPrzestrzeni({ widok: zp.bezDomu ? null : zp.widok, t: a.t, kamera: a.kamera(), lupa: a.lupa, zaznaczone: a.zaznaczone });
+  return { dotyczy: p.dotyczy, nazwy: p.nazwy, przy: mod.slowo.napisPrzy(p.nazwy), pominiete: p.pominiete.length ? p.pominiete.join(', ') : '', dolozOko: oko => mod.slowo.dolozOko(oko, dod) };
+}
+/* Ctrl+. nad Przestrzenią (kursor albo fokus w jej oknie) z zaznaczeniem: słowo przy zaznaczonych zamiast uwagi o chwili */
+function przSlowoZKlawisza() {
+  for (const [id, p] of PRZ) {
+    const a = p.inst && p.inst.api, box = p.box;
+    if (!a || !box || !przModuly || !przSlowoMod) continue;
+    if (!(box.matches(':hover') || box.contains(document.activeElement))) continue;
+    const z = a.zaznaczone;
+    if (!Array.isArray(z) || !z.length || slowoPowod(przSlowoMod, z)) continue;
+    return { box, opt: slowoOpt(przSlowoMod, p.zp, p.inst, z) };
+  }
+  return null;
+}
+let przSlowoMod = null;
 const PRZ_START = 'jaskinia:start:otwieraj';
 function renderPrzestrzen(box, c) {
   const id = c.id;
@@ -114,12 +142,15 @@ function renderPrzestrzen(box, c) {
       mozeCofnac: () => H().undo.length > 0,
       powiedz: s0 => jtoast(s0),
       zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); },
+      // słowo prosto z serca (zlecenie W): „Zostaw słowo przy …” z menu rzeczy, rodziny i pustego miejsca; okno pisania jest to samo co pod Ctrl+. (55-feedback.js)
+      slowoMozna: ids => (mod.slowo ? slowoPowod(mod, ids) : t('Słowo z serca się nie wczytało.')),
+      slowo: ids => { const o = inst && mod.slowo ? slowoOpt(mod, zp, inst, ids) : null; if (o) uwagaPop(box, null, o); },
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     const od = mod.odczucie && mod.odczucie.utworzOdczucie ? mod.odczucie.utworzOdczucie({ pokretlo: powloka.pokretlo }) : null;
     inst = mod.dom.utworzPrzestrzen({ box, model: mod.M, Reka: mod.reka.Reka, podepnijReke: mod.wskaznik.podepnijReke, drabina: mod.drabina,
       barwyZycia: mod.kolor.barwyZycia, mieszajHex: mod.kolor.mieszajHex, kolor: mod.kolor, odczucie: od, zapis: zp.z, powloka, pasek, winId: id });
-    PRZ.set(id, { inst, pasek });
+    PRZ.set(id, { inst, pasek, box, zp }); przSlowoMod = mod;
     (window.__PRZESTRZEN = window.__PRZESTRZEN || new Map()).set(id, inst.api);
     updateHead(id);
   }).catch(err => { console.error(err); czeka.textContent = t('Przestrzeń nie dała się wczytać: {0}', String(err && err.message || err)); });

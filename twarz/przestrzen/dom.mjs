@@ -1402,17 +1402,28 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- menu ------------------------------------------------------------------------------------------------------
   function zastosujZmiany(zmiany, etykieta) { if (zmiany.length) zapis.aktReki(zmiany); poZmianieUkladu(etykieta); }
+  // Słowo prosto z serca: zaznaczenie liczy się tak samo w obu stanach (t = 0: prawdą jest silnik ręki).
+  const zaznaczenie = () => (t === 0 && reka ? reka.stan().zaznaczone : [...zaznaczone]);
+  function pozycjaSlowa(ids, rodzaj) {
+    if (!P.slowo || !ids.length) return null;
+    const powod = P.slowoMozna ? P.slowoMozna(ids) : null; // zdanie, gdy się nie da: pozycja jest wtedy szara i mówi dlaczego
+    const label = rodzaj === 'rodzina' ? t_('Zostaw słowo przy rodzinie ({0})', ids.length) : rodzaj === 'zaznaczone' ? t_('Zostaw słowo przy zaznaczonych ({0})', ids.length) : t_('Zostaw słowo przy tym');
+    return { label, desc: powod || t_('agenci dostaną je razem z tym, na co teraz patrzysz'), icon: 'flag', disabled: !!powod, act: () => P.slowo(ids, rodzaj) };
+  }
   function menuRzeczy(id) {
     const r = poId.get(id), rp = r && r.repo;
     const m = zapis.miejsca().get(id);
     const skad = staly && staly.skad.get(id);
     const zdanie = M.lezyTuBo(r, m || null, regula, { stan: t >= 0.5 ? 'ciekly' : 'staly', nazwa: (k) => k, odsunieta: !!(skad && skad.odsunieta) });
     const graSie = rp && rp.pages && rp.life !== 'zakończone';
-    const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: [...zaznaczone] };
+    const zazn = zaznaczenie();
+    const kontekst = { id, rzecz: r, repo: rp, t, zaznaczone: zazn };
+    const wielu = zazn.length > 1 && zazn.includes(id); // prawy klik w zaznaczonej rzeczy mówi o całym zaznaczeniu
     return [
       rp ? { label: t_('Karta projektu'), desc: t_('na 90% okna'), icon: 't_karta', act: () => P.karta(rp.name) } : null,
       graSie ? { label: t_('Zagraj'), icon: 'play', act: () => P.zagraj(rp) } : null,
       graSie && P.zagrajObok && (!P.graWOknie || P.graWOknie()) ? { label: t_('Zagraj w nowym oknie obok'), icon: 'play', act: () => P.zagrajObok(rp) } : null,
+      wielu ? pozycjaSlowa(zazn, 'zaznaczone') : pozycjaSlowa([id], 'rzecz'),
       { note: t_('Leży tu, bo: {0}', zdanie) },
       { sep: true },
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
@@ -1429,6 +1440,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       { head: (nazwyRodzin.get(klucz) || (klucz === 'drobne' ? t_('drobne') : klucz || t_('Bez rodziny'))) + ' · ' + ids.length },
       { label: t_('Zaznacz całą rodzinę'), hint: 'Ctrl+A: wszystko', act: () => { zaznaczone = new Set(ids); if (t === 0) reka.zaznacz(ids); odswiezKarty(); } },
       { label: t_('Przybliż tę rodzinę'), desc: t_('Home wraca do całości'), act: () => przyblizRodzine(ids, klucz) },
+      pozycjaSlowa(ids, 'rodzina'),
       zReki.length ? { label: t_('Wróć pod regułę: cała rodzina'), act: () => zastosujZmiany(zReki.map((i) => M.podRegule(i)), t_('rodzina pod regułę')) } : null,
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       ...POZYCJE_MENU.grupa.map((f) => { try { return f(kontekst); } catch { return null; } }),
@@ -1447,7 +1459,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     kameraDo({ k, x: (x0 + x1) / 2 - okno.w / 2 / k, y: (y0 + y1) / 2 - okno.h / 2 / k + 10 / k });
   }
   function menuPustego() {
+    const zazn = zaznaczenie();
     return [
+      pozycjaSlowa(zazn, 'zaznaczone'),
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       { label: t_('Nadmuchaj od nowa z mojego układu'), desc: t_('mozaika liczona od nowa z miejsc stanu stałego'), act: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); } },
       { label: t_('Ułóż od nowa według reguły'), desc: t_('wszystkie miejsca z ręki wracają pod regułę; Ctrl+Z oddaje układ'), act: () => {
