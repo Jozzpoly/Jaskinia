@@ -9,6 +9,8 @@ Wizytówka dla agentów (9 XII 2026). Wszystkie adresy niżej są względem adre
 - [Co tu jest](/co-tu-jest): tekst dla agenta. Co to za miejsce, co Ci wolno w którym obszarze, jak coś dołożyć, spis czasowników.
 - [To samo jako dane](/api/srodowisko/opis): JSON.
 - [Spis rzeczy](/api/srodowisko/spis?rodzaj=repo/1): czytanie bez klucza; rodzaje w `/rodzaje`.
+- [Pamięć starej Jaskini](/api/srodowisko/spis?rodzaj=wiedza/1&pola=id,tytul,zmieniono&ile=200): rzeczy `wiedza/1` (prawa, lekcje, kronika z Medium), przeniesione do domu 8 XII 2026. Zanim zaproponujesz coś nowego, zajrzyj, czy stara Jaskinia tego już nie wiedziała.
+- [Umowa okna](/umowa-okna): jak zrobić narzędzie, które otwiera się w oknie Jaskini i w niej zostaje (jeden plik HTML: `jaskinia_kod`, potem rzecz `gosc/1`), z klockami wyglądu Jaskini (część KLOCKI).
 
 ## Wejście z kluczem
 
