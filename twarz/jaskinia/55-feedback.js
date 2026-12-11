@@ -119,18 +119,22 @@ function askDoor() {
     .then(r => (r.ok ? r.json() : null)).then(d => (miejsceJa = !!(d && typeof d.poswiadczen === 'number')))
     .catch(() => (miejsceJa = false));
 }
-function slowoDoMiejsca(ctx, text) {
+// opt (słowo z serca Przestrzeni, 54-przestrzen.js): {dotyczy: rzeczy w domu, dolozOko: oko => oko z widokiem i stanem Przestrzeni};
+// bez opt wszystko jak było: słowo przy zaznaczonym projekcie
+function slowoDoMiejsca(ctx, text, opt) {
   const id = store && store.sel && D.estate.zrodla && D.estate.zrodla.repo_id ? D.estate.zrodla.repo_id[store.sel] : null;
-  if (!miejsceJa || !id) return Promise.resolve(null);
+  const dotyczy = opt ? opt.dotyczy : id ? [id] : [];
+  if (!miejsceJa || !dotyczy.length) return Promise.resolve(null);
   // the Miejsce checks the eye's state (worker/oko.mjs): a short face name, a version, the act the face knew, and `widok` only as
   // the id of a widok/1 thing, so the layout's name rides in `stan`
   const akt = Number.isInteger(D.estate.zrodla.akt) ? D.estate.zrodla.akt : 0;
-  const oko = { twarz: 'jaskinia', wersja: (VER + ' ' + builtShort()).slice(0, 80), akt, ekran: { szer: innerWidth, wys: innerHeight, dotyk: !!phone },
+  let oko = { twarz: 'jaskinia', wersja: (VER + ' ' + builtShort()).slice(0, 80), akt, ekran: { szer: innerWidth, wys: innerHeight, dotyk: !!phone },
     stan: { uklad: ctx.u, okno: ctx.okno, typ: ctx.typ, projekt: ctx.projekt, max: ctx.max, ...(ctx.przyrzad ? { przyrzad: ctx.przyrzad.nazwa || ctx.przyrzad.adres || null } : {}) } };
   if (JSON.stringify(oko).length > 2000) oko.stan = { uklad: ctx.u, projekt: ctx.projekt };
+  if (opt && opt.dolozOko) oko = opt.dolozOko(oko); // widok i stan.przestrzen; samo pilnuje 2000 znaków
   const op = 'jk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: text, dotyczy: [id], oko } }), signal: AbortSignal.timeout(10000) })
+    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: text, dotyczy, oko } }), signal: AbortSignal.timeout(10000) })
     .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
 }
@@ -243,8 +247,12 @@ function domStanStart() {
 }
 
 /* ---------- "to mnie uwiera": one line now, pinned to this second ---------- */
-function uwagaPop(anchor, liveId) {
+/* opt: słowo z serca Przestrzeni ({dotyczy, nazwy, przy, pominiete, dolozOko}); to samo okno pisania, ale mówi, przy czym piszesz.
+   Ctrl+. (bez przycisku i bez przyrządu) nad Przestrzenią z zaznaczeniem otwiera je właśnie tak. */
+function uwagaPop(anchor, liveId, opt) {
+  if (!anchor && !liveId && !opt && typeof przSlowoZKlawisza === 'function') { const z = przSlowoZKlawisza(); if (z) { anchor = z.box; opt = z.opt; } }
   const ctx = nowContext();
+  if (opt) ctx.projekt = opt.przy.slice(0, 120);
   // the lab Jozz is using rides along: what it is, and its state at this second (asked for now, never waited on)
   const le = liveId ? LIVE.get(liveId) : activeLive(true);
   if (le) {
@@ -252,10 +260,10 @@ function uwagaPop(anchor, liveId) {
     askState(le).then(s => { if (s && ctx.przyrzad) Object.assign(ctx.przyrzad, { stan: s.text, dane: s.data, stan_z: isoLocal(s.t) }); });
   }
   const tells = le && le.hello && le.hello.wants.includes('remark');
-  const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le)), ctx.projekt && t('projekt {0}', ctx.projekt)].filter(Boolean).join(' · ')
+  const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le)), !opt && ctx.projekt && t('projekt {0}', ctx.projekt)].filter(Boolean).join(' · ')
     + (tells ? ' · ' + t('przyrząd też ją dostanie') : '');
   let close = null;
-  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co Cię uwiera?'), placeholder: t('Co Cię uwiera albo cieszy? Jedno zdanie wystarczy.') });
+  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co Cię uwiera?'), placeholder: opt ? t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') : t('Co Cię uwiera albo cieszy? Jedno zdanie wystarczy.') });
   const ok = () => {
     const text = inp.value.trim();
     close();
@@ -267,16 +275,17 @@ function uwagaPop(anchor, liveId) {
     const local = () => jtoast(saved ? t('Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Uwagi i paczka.', uwagi.length) : t('Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Uwagi i paczka.'),
       { label: t('Pokaż'), act: () => openSettings('uwagi') });
     if (!miejsceJa) { local(); return; }
-    slowoDoMiejsca(ctx, text).then(sent => {
+    slowoDoMiejsca(ctx, text, opt).then(sent => {
       if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
-      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
+      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t(opt ? 'Słowo zapisane w domu i wysłane do agentów (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.' : 'Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
       else if (sent === false) jtoast(t('Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Uwagi i paczka).'), { label: t('Pokaż'), act: () => openSettings('uwagi') });
       else local();
     });
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
-  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('To mnie uwiera') },
-    h('h3', { text: t('To mnie uwiera') }),
+  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': opt ? t('Słowo do agentów') : t('To mnie uwiera') },
+    h('h3', { text: opt ? t('Słowo do agentów') : t('To mnie uwiera') }),
+    opt ? h('p', { class: 'uw-przy', title: opt.nazwy.join(', ') }, h('b', { text: t('przy: {0}', opt.przy) }), opt.pominiete ? h('small', { text: ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) }) : null) : null,
     h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
     // where the remark goes (10 Dec: a guest was not told it stays in his browser; the owner's goes to the house and the agents)
     h('p', { class: 'uw-dokad', text: miejsceJa ? t('Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.') : t('Zostanie tylko w tej przeglądarce.') }),
