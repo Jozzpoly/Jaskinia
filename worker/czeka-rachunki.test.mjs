@@ -1,0 +1,56 @@
+// Rachunki okna „Czeka na Ciebie” (twarz/czeka-rachunki.mjs), druga iteracja po przejściu sumienia (10 XII 2026):
+// propozycja z odpowiedzi spisu, zdania dla człowieka (co zmieni, czemu Ty, co, jeśli nic), nazwy obszarów,
+// ucięcie danych ze znakiem i prawo do ignorowania (odłożone nie liczą się w pasku).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { propozycjaZ, coChce, gdzie, coZmieni, czemuTy, coJesliNic, dane, podziel, ileWPasku } from '../twarz/czeka-rachunki.mjs';
+
+const ID = (n) => String(n).padStart(26, '0').replace(/^0/, 'a');
+const zSpisu = (id, cechy, { stan = 'czeka', obszarProp = null } = {}) => ({ id, rodzaj: 'propozycja/1', obszar: obszarProp, utworzono: '2026-12-10T04:13:55.279Z',
+  cechy: { od: 'agent-muse-2', co: 'poloz', rodzaj: 'slowo/1', stan, tresc: { obszar: null, cechy } } });
+
+test('CZ1. propozycja ze spisu: tylko czekająca i tylko o kształcie propozycji; obszar z treści ruchu', () => {
+  const p = propozycjaZ(zSpisu(ID(1), { tresc: 'Uwaga mieszkańca', dotyczy: [ID(9)] }));
+  assert.deepEqual([p.od, p.co, p.rodzaj, p.obszar, p.rzecz], ['agent-muse-2', 'poloz', 'slowo/1', null, null]);
+  assert.equal(p.kiedy, Date.parse('2026-12-10T04:13:55.279Z'));
+  assert.equal(propozycjaZ(zSpisu(ID(2), { tresc: 'x' }, { stan: 'przyjeta' })), null, 'rozstrzygnięta nie czeka');
+  assert.equal(propozycjaZ({ id: 'krotkie', rodzaj: 'propozycja/1', cechy: { stan: 'czeka' } }), null, 'zły identyfikator');
+  assert.equal(propozycjaZ({ id: ID(3), rodzaj: 'slowo/1', cechy: { stan: 'czeka' } }), null, 'nie propozycja');
+  const wObszarze = propozycjaZ({ ...zSpisu(ID(4), { tresc: 'x' }), cechy: { od: 'a', co: 'poloz', rodzaj: 'gosc/1', stan: 'czeka', tresc: { obszar: ID(7), cechy: { nazwa: 'Lista' } } } });
+  assert.equal(wObszarze.obszar, ID(7));
+});
+
+test('CZ2. zdania dla człowieka: co chce, gdzie (nazwa, nie identyfikator), co zmieni, czemu Ty, co, jeśli nic', () => {
+  const slowo = propozycjaZ(zSpisu(ID(1), { tresc: 'Uwaga mieszkańca z pierwszego wejścia' }));
+  assert.equal(coChce(slowo), 'dołożyć słowo: „Uwaga mieszkańca z pierwszego wejścia”');
+  assert.equal(gdzie(slowo), 'w głównym obszarze domu');
+  assert.match(coZmieni(slowo), /^Słowo pojawi się w głównym obszarze domu, podpisane imieniem agent-muse-2/);
+  assert.match(czemuTy(slowo), /może tylko proponować, a rozstrzyga właściciel/);
+  assert.match(coJesliNic(slowo), /w domu nic się nie zmieni/);
+  const narz = { ...slowo, rodzaj: 'gosc/1', obszar: ID(7), cechy: { nazwa: 'Lista rzeczy' } };
+  assert.equal(gdzie(narz, { [ID(7)]: { nazwa: 'Nowe' } }), 'w obszarze „Nowe”');
+  assert.equal(gdzie(narz, {}), 'w obszarze, którego nazwy nie znam', 'bez nazwy nie pokazujemy surowego identyfikatora');
+  assert.match(coZmieni(narz, { [ID(7)]: { nazwa: 'Nowe' } }), /Narzędzie pojawi się w obszarze „Nowe” i w menu okien/);
+  const zmiana = { ...slowo, rodzaj: 'projekt/1', rzecz: ID(5), co: 'poloz', cechy: { nazwa: 'JV Web' } };
+  assert.equal(coChce(zmiana), 'położyć (projekt): „JV Web”');
+  assert.match(coZmieni(zmiana), /dostanie nową wersję.*poprzednia zostaje w historii/);
+});
+
+test('CZ3. dane: słowo całe, inny rodzaj jako cechy; za długie ucięte ze znakiem i liczbą znaków', () => {
+  const slowo = propozycjaZ(zSpisu(ID(1), { tresc: 'a'.repeat(50) }));
+  assert.deepEqual(dane(slowo), { tekst: 'a'.repeat(50), uciete: false, znakow: 50 });
+  const dlugie = dane(slowo, 10);
+  assert.deepEqual([dlugie.tekst.length, dlugie.uciete, dlugie.znakow], [10, true, 50]);
+  const narz = { ...slowo, rodzaj: 'gosc/1', cechy: { nazwa: 'N', kod: 'f'.repeat(64) } };
+  assert.match(dane(narz).tekst, /"kod": "f{64}"/);
+});
+
+test('CZ4. prawo do ignorowania: odłożone stoją osobno i nie liczą się w pasku', () => {
+  const lista = [1, 2, 3].map((n) => propozycjaZ(zSpisu(ID(n), { tresc: 't' + n })));
+  const pozniej = new Set([ID(2)]);
+  const { teraz, odlozone } = podziel(lista, pozniej);
+  assert.deepEqual([teraz.map((p) => p.id), odlozone.map((p) => p.id)], [[ID(1), ID(3)], [ID(2)]]);
+  assert.equal(ileWPasku(lista, pozniej), 2);
+  assert.equal(ileWPasku(lista, new Set()), 3);
+  assert.equal(ileWPasku([], pozniej), 0);
+});

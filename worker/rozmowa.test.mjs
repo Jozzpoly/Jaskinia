@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { OBSERWATOR } from './obserwator.mjs';
-import { czytajPlik, dociagnij, rozmowa, ADRES_ROZMOWY, CO_ILE_MS, KLUCZ_POBRANIA, REPO_ROZMOWY } from './rozmowa.mjs';
+import { czytajPlik, dociagnij, rozmowa, zapiszOdpowiedzi, ADRES_ROZMOWY, CO_ILE_MS, KLUCZ_POBRANIA, REPO_ROZMOWY } from './rozmowa.mjs';
 
 const ADRES = 'https://jaskinia.przyklad.test';
 function miejsce(env = {}) {
@@ -266,4 +266,24 @@ test('RZ10. odpowiedzi nie czekają, gdy obserwator zużył swój udział w dobi
   assert.equal(w.nowych, 0);
   assert.match(w.odrzucone[0].blad, /80% dobowego limitu/);
   assert.equal(o.budzet.przekroczony(), false, 'właściciel ma jeszcze swoją piątą');
+});
+
+test('RZ11. słowo przyjęte z cudzej propozycji nie jest jego uwagą: nie stoi w uwagach, nie dostaje odpowiedzi z pliku; słowo z cechą od też nie', async () => {
+  const { o, repo, uwaga } = await przygotuj();
+  const ruchAgenta = (op, cechy) => o.fetch(new Request(ADRES + '/api/srodowisko/ruch', { method: 'POST',
+    headers: { 'x-kto': 'agent-a', 'x-imiona': 'agent-a', 'x-origin': ADRES, 'content-type': 'application/json' },
+    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', obszar: null, cechy }) })).then((r) => r.json());
+  const p = await ruchAgenta('rz11-prop-0001', { tresc: 'słowo agenta, które czeka na właściciela', dotyczy: [repo] });
+  assert.equal(p.skutek, 'propozycja', JSON.stringify(p));
+  const w = await o.srod.ruch('jozz', { op: 'rz11-przyjmij-1', co: 'przyjmij', propozycja: p.propozycja });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(o.srod.rzecz(w.rzecz).utworzyl, 'jozz', 'przyjmujący jest autorem aktu (tak działa dom)');
+  assert.equal(o.srod.rzecz(w.rzecz).cechy.od, 'agent-a', 'dom dopisuje proponującego w cesze od');
+  const zOd = await o.srod.ruch('jozz', { op: 'rz11-od-00001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'cudze zdanie z podpisem', dotyczy: [repo], od: 'Muse' } });
+  assert.equal(zOd.ok, true, JSON.stringify(zOd));
+  const r = rozmowa(o, 'jozz');
+  assert.deepEqual(r.uwagi.map((u) => u.id), [uwaga], 'tylko jego własna uwaga');
+  const odp = await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/rz11.md', tekst: plik(w.rzecz, 'Fable', 'odpowiedź pod cudzym słowem') }]);
+  assert.equal(odp.nowych, 0);
+  assert.match(odp.odrzucone[0].blad, /nie wskazuje jawnej uwagi/);
 });

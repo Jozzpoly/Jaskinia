@@ -50,8 +50,8 @@ const DOGON = 'obserwator:dogon';
 const POTWIERDZONE = 'obserwator:potwierdzone';
 const ADRES_MIEJSCA = 'miejsce:adres';
 const OSTATNIA_OBECNOSC = 'miejsce:ostatnia_obecnosc';
-const odmowa = (o) => new Response(JSON.stringify(o, null, 2), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-const odpowiedz = (o) => new Response(JSON.stringify(o, null, 2), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const odmowa = (o) => new Response(JSON.stringify(o), { status: o.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const odpowiedz = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const iso = (ms) => new Date(ms).toISOString();
 
 export class Miejsce {

@@ -90,6 +90,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
   }
   let nowych = 0;
   const odrzucone = [];
+  let cudze = null; // słowa przyjęte z cudzych propozycji: czytane raz, przy pierwszym pliku, który ich potrzebuje
   for (const p of pliki) {
     const nazwa = String(p.sciezka).split('/').pop();
     if (!SCIEZKA.test(String(p.sciezka)) || nazwa === 'README.md') { odrzucone.push({ plik: nazwa, blad: 'ścieżka spoza jaskinia/slowa/*.md' }); continue; }
@@ -99,7 +100,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
     if (!z || z.includes(zwyczajnie(wlasciciel)) || ['wlasciciel', 'owner', 'ty', 'you', OBSERWATOR].includes(z)) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
     // uwaga oczami gościa: odpowiedź jest jawna, więc nie może stać pod uwagą, której gość nie widzi
     const uwaga = gosc.rzecz(o.odpowiada_na);
-    if (!uwaga || uwaga.rodzaj !== 'slowo/1' || uwaga.utworzyl !== wlasciciel || uwaga.cechy.odpowiada_na) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje jawnej uwagi właściciela' }); continue; }
+    if (!uwaga || uwaga.rodzaj !== 'slowo/1' || !jegoUwaga(uwaga, wlasciciel, cudze ??= slowaZCudzychPropozycji(gosc))) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje jawnej uwagi właściciela' }); continue; }
     if (nowych >= NOWYCH_NA_RAZ) { odrzucone.push({ plik: nazwa, blad: `najwyżej ${NOWYCH_NA_RAZ} nowych odpowiedzi naraz; ta przyjdzie przy następnym przebiegu` }); continue; }
     const op = 'rozmowa-' + (await skrot(p.sciezka)).slice(0, 40);
     let w;
@@ -159,6 +160,17 @@ async function dociagnijRaz(m, { fetchFn = fetch, teraz = Date.now(), token = nu
   return zapisz({ ok: true, ...(await zapiszOdpowiedzi(m, pliki)) });
 }
 
+// Jego uwaga to słowo, które napisał sam. Słowo przyjęte z cudzej propozycji ma go za autora aktu (przyjmujący wykonuje
+// ruch), ale mówi nim ktoś inny: nie jest jego uwagą, nie stoi w „Twoje uwagi” i nie idzie do agentów jako jego (10 XII
+// 2026: okno „Czeka na Ciebie” pozwala przyjąć słowo agenta jednym ruchem, a przyjęte stawało w jego uwagach, hak rozsyłał
+// je jako jego, a agent mógł odpowiadać jemu na własne zdanie). Poznajemy je po propozycji, która je złożyła (wynik),
+// albo po cesze od: tę niosą tylko słowa podpisane kimś innym niż ten, kto je położył.
+export function slowaZCudzychPropozycji(oczy) {
+  return new Set(oczy.spis({ rodzaj: 'propozycja/1', limit: 1000 })
+    .filter((p) => p.cechy.stan === 'przyjeta' && p.cechy.rodzaj === 'slowo/1' && typeof p.cechy.wynik === 'string').map((p) => p.cechy.wynik));
+}
+export const jegoUwaga = (s, wlasciciel, cudze = new Set()) => s.utworzyl === wlasciciel && !s.cechy.odpowiada_na && !s.cechy.od && !cudze.has(s.id);
+
 // Jego uwagi z odpowiedziami, oczami tego, kto pyta (gość widzi to, co jawne). Najnowsze uwagi najpierw, odpowiedzi
 // pod każdą od najstarszej. `kto` przy odpowiedzi to ten, kto naprawdę położył słowo; `od` to podpis do pokazania:
 // agent z pliku (gdy słowo przyniósł obserwator), „Ty” (właściciel) albo imię uczestnika.
@@ -167,7 +179,8 @@ export function rozmowa(m, kto = null) {
   const wlasciciel = m.rdzen.wlasciciel;
   const jego = !!kto && kto === wlasciciel;
   const slowa = oczy.spis({ rodzaj: 'slowo/1', limit: 1000 });
-  const uwagi = slowa.filter((s) => s.utworzyl === wlasciciel && !s.cechy.odpowiada_na)
+  const cudze = slowaZCudzychPropozycji(oczy);
+  const uwagi = slowa.filter((s) => jegoUwaga(s, wlasciciel, cudze))
     .sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1)).slice(0, NAJWIECEJ_UWAG);
   const pod = new Map(uwagi.map((u) => [u.id, []]));
   for (const s of slowa) if (s.cechy.odpowiada_na && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
