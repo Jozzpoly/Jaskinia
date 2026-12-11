@@ -1,0 +1,234 @@
+# Przestrzeń: jedna powierzchnia zamiast Mapy działek i Ściany
+
+Projekt Fable. Wersja 3 z 10 XII 2026 (poprawiona po drugim przejściu), po niezależnym przejściu „sumienia” (pomocnicy porównali wersję 2 ze słowami
+właściciela: dowoziła w całości 18 z 91 wierszy jego listy i w dziesięciu miejscach szła wbrew jego słowom). Status: próba
+(wpis w `TYMCZASOWE.md`). Ten plik jest umową dla budujących i dla drugiej linii.
+
+**Miarą nie jest ten plik, tylko słowa właściciela.** We wspólnej pamięci: `rundy/2026-11-16-sciana.md` § 1–3 i § 7a
+(intencja, osiemnaście testów „Przegrywa, jeśli…”, stały ↔ ciekły, Pola, podłoga ręki i oka),
+`rundy/2026-12-08-odzyskanie-zrozumienia/sto-procent.md` (wiersze S, R, O, G, T, zasady Z, „czego nie” N) i księga tygodnia
+`rundy/2026-12-10-tydzien-fable/` (`pokrycie.md`: wiersze nurtu N1; `sumienie/serce-wobec-100.md`: czego brakowało;
+`wykopaliska/ksiega-prob.md`: co już chwalił, czego nie chce, gdzie leży kod). Każde sprawdzenie zaczyna się od nich.
+
+## 1. Co to jest
+
+Nowy **rodzaj okna** `przestrzen` w istniejącej twarzy `/jaskinia/` (nie nowa strona). Te same rzeczy (projekty, potem
+karteczki, słowa, narzędzia, wersje, Pola) w dwóch stanach:
+
+- **stały:** leżą tam, gdzie położyła je ręka; nic nie rusza się samo;
+- **ciekły:** reguła wypełnia nimi całe okno, ważniejsze większe, sąsiedztwa ze stanu stałego zostają.
+
+Między stanami jest **szybki przełącznik** (rzeczy płyną, nie przeskakują) i **płynne, sterowane przejście** (suwak `t` od
+0 do 1), oba naraz; każdy punkt pośredni można zatrzymać. Wejście otwiera stan ciekły: zwarto, całe okno, bez wybierania
+czegokolwiek. **Ręka działa w każdym punkcie przejścia** (§ 6). Powrót ze stanu ciekłego oddaje stan stały co do piksela.
+
+Trzy osobne ruchy, których nie sklejamy: **miejsce i rozmiar** (ręka), **przybliżenie** (kółko do kursora, środkowy
+przycisk przesuwa), **szczebel** (ile rzecz pokazuje: wynika z rozmiaru na ekranie; skład i przypięcie to warstwa 5).
+Przestawienie nigdy nie zmienia wielkości rzeczy, a zmiana wielkości nigdy jej nie przestawia.
+
+**Emergencja.** Jego zdanie: stara „designem, emergencją i ergonomią” bije nową. Przestrzeń ma więc być prymitywem, nie
+ekranem: każda rzecz dowolnego rodzaju leży na tej samej powierzchni, daje się upuścić na każde okno powłoki, każde okno
+może pokazać dowolny widok, i nic nie wymaga osobnego trybu ani ekranu konfiguracji. Sprawdzian w § 9.
+
+Stare okna `mapa` i `sciana` zostają, dopóki jego ręka nie uzna, że Przestrzeń je przebiła. Potem usuwamy je sami.
+
+## 2. Nie piszemy od nowa tego, co leży
+
+| Potrzeba | Dawca | Jak |
+| --- | --- | --- |
+| nadmuchanie z miejsca, scalanie drobnych, miary skrzyżowań | `public/start/uklad.mjs` | bez zmian |
+| ręka w stanie stałym: wiele naraz, ramka, rozmiar z 8 stron, grupy z gniazdem powrotu, styk sąsiada, chwyt G, strzałki, cofanie, kamera, przechył z miejsca chwytu | `public/reka-silnik.mjs` (34 sprawdziany) | bez zmian |
+| zdarzenia wskaźnika (środkowy, kółko, dwa palce, klawisze) | `public/reka-wskaznik.mjs` | bez zmian |
+| drabina szczegółu jako dana, przenikanie części, rozmiar imienia | `public/drabina.mjs`, `public/start/drabina.mjs` | przepis jako dana reguły (§ 4) |
+| kolor życia | `public/start/kolor-zycia.mjs` | bez zmian |
+| doganianie po numerze aktu | `public/warsztat/doganianie.mjs` | bez zmian |
+| pokrętła jako deklaracje, ustawienia jako dane | `public/pokretla.mjs`; w domu `zestaw/1`, `profil/1` | bez zmian |
+| mięsistość strojona z presetami, informacje przy przesuwaniu, skład karty, „?” z językiem gestów | Ściana druga (wspólna pamięć: `rundy/2026-11-16-sciana-druga/szablon.html`, opis w `README.md`) | przenieść liczby i zachowania, które pochwalił; naiwne części (stały pył, fala, losowy obrót) zastąpić przyczyną z gestu |
+| karteczki | `public/pracownia/karteczki.mjs` | warstwa 2 |
+| para A/B, rentgen gałęzi, okna światów | `public/warsztat/`, `public/okna-swiatow.mjs`, `public/gospodarz-okna.mjs` | warstwa 6 |
+| liczby podłogi (rozmiar karty z miary, progi, gesty) | `twarz/jaskinia/30-wall.js`, `twarz/app.js` | wartości domyślne danych reguły, nie stałe w kodzie |
+
+Czego żaden dawca nie ma i co tu powstaje: trwałe drzewo cięć stanu ciekłego z ręką, ręka w każdym punkcie przejścia, jeden
+układ współrzędnych, układ widoku jako jedna rzecz w domu, mięsistość liczona z gestu (`odczucie.mjs`), Pola.
+
+## 3. Jeden układ współrzędnych i jedna kamera
+
+- Świat w jednostkach „piksel przy przybliżeniu 1”. W zapisanym układzie `x`, `y` to **środek** rzeczy, `w`, `h` rozmiar.
+- W silniku ręki rzecz to `{id, x, y, w, h}` z lewym górnym rogiem; przeliczenie robi model, w jednym miejscu.
+- Kamera ma umowę silnika ręki (`{x, y, k}`). Stan ciekły liczy się w pikselach okna; przejście to `polacz(stały na ekranie,
+  ciekły, t)`. Lupa stanu ciekłego działa na wynik i przy `t = 0` jest tożsamością.
+
+## 4. Model (`twarz/przestrzen/model.mjs`, czysty; API i liczby: raport budowniczego w księdze tygodnia, `serce/`)
+
+- **Rozmiar z miary** dla rzeczy, których ręka nie dotknęła: wzór ze starej Ściany, ale jako dane reguły.
+- **Rzecz położona ręką jest jego w całości:** zapis miejsca niesie też rozmiar z chwili gestu; odtąd ani miejsce, ani
+  rozmiar nie zmieniają się bez jego gestu (test 4). „Wróć pod regułę” i „rozmiar znów z miary” to osobne ruchy w menu.
+- **Stan ciekły to trwałe drzewo cięć** zapisane w regule widoku, nie układ liczony od nowa przy rysowaniu. Wagi ustawiają
+  wyłącznie udziały cięć, więc zmiana wagi (ręką albo z codziennych danych) przesuwa linie w sposób ciągły i nigdy nie
+  tasuje okna. Pomiar: układ liczony z kotwic ruszał sąsiadów o medianę 43–143 px przy zmianie wagi o 10 px; w drzewie
+  wszystkie wagi ±20% przesuwają środek kafla najwyżej o 56 px na oknie 1920 px, bez zmiany topologii.
+- **Budowa drzewa** to nadmuchanie z miejsca, podział po wadze (mniej skrzyżowań dróg przy przejściu: 2 wobec 7 przy
+  podziale po liczbie; squarify 61), osobne drzewo dla okna poziomego i pionowego, zmiana postury z histerezą i z płynięciem.
+  Wagi są wspólne dla obu postur (ważność rzeczy jest jedna w widoku). Tryb `miejsca`: drzewo przebudowuje się tylko wtedy,
+  gdy zmienił się porządek rzeczy położonych ręką; tryb `reka`: zamrożone od pierwszej poprawki w mozaice. Nowa rzecz
+  wchodzi obok najbliższej w rodzinie, także setkami naraz, bez przebudowy mozaiki ułożonej ręką.
+- **Ręka w mozaice:** linia między kaflami idzie za ręką jak szczelina między oknami powłoki i rusza tylko swoje poddrzewo
+  (56/56 ruchów w ±0,5 px, reszta okna co do bitu); kafel upuszczony na środek innego zamienia się z nim, przy brzegu staje
+  po tej stronie. Cel upuszczenia liczy się z układu zamrożonego w chwili chwytu (bez tego podgląd migotał w 247 z 300
+  punktów), a podgląd jest bit w bit tym, co powstanie po puszczeniu. Wagi zostają przy rzeczach, więc lekka rzecz w miejscu
+  ciężkiej dostaje mniejsze pole: punkt puszczenia leży w nowym polu niesionej rzeczy w 68–70% zamian i 83–85% wstawień.
+  To zostaje do oceny jego ręki; reguły „wielkość idzie za miejscem” nie wdrażamy, bo skleja dwa ruchy.
+- **Co robi poprawka w mozaice, wybiera jego ręka** (materiał o Ścianie zostawia to otwarte). Dana `regula.wiazanie`:
+  `osobno` (domyślnie: mozaika ma własną pamięć, miejsca stałe nietknięte) albo `razem` (zamiana i wstawienie przenoszą
+  się też na miejsca stałe). Przełącza się małym guzikiem trybu w pasku okna (§ 6).
+- **Wszystko, co stroi, jest daną reguły z dzisiejszą wartością jako domyślną** (test 12): `regula.liczby` (wzór rozmiaru,
+  nagłówek dzielnicy, najmniejszy pas, granice poprawki wagi, progi drobnych, próg przebudowy, histereza postury, strefy
+  upuszczenia, próg ręki), `regula.drabina` (przepis szczebli), `regula.drobne`, `regula.podzial`, `regula.wiazanie`.
+- **„Leży tu, bo”:** dla każdej rzeczy zdanie z pochodzenia: ręka (kto, kiedy), reguła (która), agent, propozycja.
+- Własności pilnowane testami: okno wypełnione bez nachodzenia; powrót co do piksela; ciągłość względem wag i okna; linia za
+  ręką; podgląd równy wynikowi; nic nie zależy od kolejności wejścia; rzecz z ręki nie rusza się od danych; bez danych
+  strojenia wynik jest bit w bit domyślny.
+
+## 5. Dane w domu
+
+**Cały układ widoku leży w jednej rzeczy: w samym widoku.** `widok/1` ma dwie nieobowiązkowe cechy:
+
+- `uklad` (`v: 1`): `miejsca`: id rzeczy → `{x, y, w?, h?, z, kto?, kiedy?}` (`z`: `reka` | `regula` | `agent`), `grupy`.
+- `regula` (`v: 1`): `{miara, grupuj, z, podzial, wiazanie, drzewa: {poziom, pion}, wagi, drobne, liczby?, drabina?}`.
+
+Dlaczego jedna rzecz, a nie `miejsce/1` na każdą rzecz. Pomiar na prawdziwej klasie domu: jedno położenie jako osobna
+rzecz to 28–29 wierszy zapisu, gest z 29 położeń 812; zapis widoku to 18 wierszy niezależnie od rozmiaru (29, 300 i 1000
+rzeczy). Ważniejsze od kosztu jest to, co ten kształt daje jemu: wersja widoku to cały układ naraz (powrót do dowolnej
+chwili, cofnięcie całego gestu), kopia widoku to zapisany układ. Propozycji agenta jako całego układu format sam nie
+załatwia: przeterminowuje się przy pierwszym zapisie ręki (akapit „Po ataku drugiej linii” niżej). **Limit nie jest tu kształtem kodu:** model nie wie, jak układ jest zapisany; zapis jest adapterem
+(`stan.mjs`, transport wstrzyknięty) i format ma wersję. Na większym planie zmieniają się tylko liczby strażnika.
+`miejsce/1` zostaje w domu dla położeń, które mają mieć własną historię i prawo. Nowsza, nieznana wersja formatu otwiera
+się tylko do odczytu, a nieznane klucze przechodzą przez zapis bez strat.
+
+**Pole to widok w widoku** (warstwa 4; miejsce na nie jest od dziś): osobna rzecz `widok/1` we własnym obszarze domu,
+położona w układzie rodzica jak każda rzecz, ze swoim układem i regułą w środku. Prawo obszaru mówi, kto układa i ile wolno
+agentom (`proponowac` albo `prowadzic`, lista gospodarzy), a jawność obszaru, kto widzi. Czyli każde Pole ma własne prawo,
+własną historię i własne ustawienie, bez zmiany formatu. Ruch rzeczy przez granicę Pola to dwa zapisy z jednym gestem.
+To jest hipoteza do sprawdzenia przed warstwą 4, nie fakt: dom nie ma dziś strażnicy cykli dla widoku w widoku,
+a ustawienia obszaru „kto układa” nic jeszcze nie czyta. Dawcy rysowania propozycji i edycji praw obszaru leżą
+w `public/srodowisko.js` i `public/warsztat/warsztat.mjs`.
+
+**Zapisane układy** (warstwa 3): kopia widoku z pochodzeniem pod jego nazwą; „Zapisz” stawia punkt powrotu; trzy powroty
+(krok wstecz, do punktu tej kopii, do domyślnego). Domyślny układ prowadzą agenci w swoim obszarze bez jego zgody; jego
+kopia pamięta, z której wersji domyślnego wyszła, i gdy domyślny się zmieni, pasek mówi to i daje: zobacz różnicę, weź,
+zostaw. Ile wersji zostaje, jest ustawieniem (dom nie może puchnąć bez końca).
+
+- `t`, kamera, lupa i zaznaczenie to stan oka: zostają w przeglądarce i wracają po odświeżeniu na tym urządzeniu.
+- Gość czyta tę samą rzecz i widzi układ właściciela; jego ruchy zostają w pamięci karty i pasek mówi to wprost.
+- Agent czyta układ jako dane z tego samego adresu co wszystko w domu; opis słowami („co gdzie leży i dlaczego”) dochodzi
+  w warstwie 4 razem z Polami.
+
+**Po ataku drugiej linii (10 XII).** (W1) Propozycja agenta jako cały układ przeterminowuje się przy pierwszym zapisie ręki
+właściciela (przyjęcie odpowiada 409), więc przed warstwą 4 propozycja układu staje się łatą: tylko zmienione wpisy i wersja
+podstawy, nakładana tym samym scalaniem co spór dwóch urządzeń. (W2) Pole jako widok w widoku mieści się w formacie, ale
+przynależność rzeczy do Pola wymaga nowej nieobowiązkowej cechy reguły (robocza nazwa `regula.zbior`), strażników cykli w domu
+i ruchu „wiele położeń naraz”. (W3) Koszt układu to bajty historii (każdy zapis to pełna wersja), więc wydalanie historii musi
+zostawiać widokom co najmniej `STOS_WERSJI` (50) ostatnich wersji i każdą wersję wskazaną przez punkt.
+
+## 6. Ręka
+
+Zasady twarde (jego słowa, nie do negocjacji przez budujących):
+
+- **Zero widocznych uchwytów i obwódek.** Możliwość ruchu pokazuje kursor. Rozmiar z każdego boku i rogu.
+- **Lewy** zaznacza i niesie, **środkowy** przesuwa widok, **kółko** przybliża do kursora, **prawy** otwiera menu, **dwuklik**
+  otwiera rzecz na 90% okna. Klik w „Zagraj” gra, nigdy nie zaznacza ani nie niesie karty.
+- **Drugie naciśnięcie wyłącza to, co włączyło pierwsze** (guzik i klawisz).
+- **Nic nie rusza się samo.** Sąsiad ustępuje odrobinę od strony styku i wraca; po dowolnej liczbie ruchów wszystko dalej
+  reaguje tak samo.
+- **Żaden parametr nie zabiera ręki.** Przy `t` poniżej progu (dana, domyślnie 0,5) ręka kładzie rzeczy na miejsca: rzecz
+  niesiona idzie za kursorem, po puszczeniu jej miejsce stałe to punkt puszczenia, a widok dociąga ją w stronę mozaiki
+  w stopniu przejścia (wygładzone `t`: przy 0,3 to ok. 22% drogi); cień lądowania pokazuje to miejsce, zanim puści. Od progu w górę ręka układa mozaikę (zamiana,
+  wstawienie); linie cięć łapie się, gdy kafle się stykają.
+
+W oknie:
+
+- **Pasek okna, mały i ściśnięty** (duże narzędzia mają małe UI): przełącznik stały | ciekły, suwak `t`, „Rozmiar według”,
+  szukanie (niepasujące gasną w miejscu, nic się nie przestawia), stan zapisu jednym zdaniem. Tryby jako małe guziki:
+  co rusza ręka (mozaika osobno albo razem z miejscami) i jak reaguje otoczenie (sąsiad ustępuje albo stoi).
+- **Menu pod prawym** na rzeczy (Karta, Zagraj, „Leży tu, bo”, Wróć pod regułę, Rozmiar z miary, GitHub), na grupie i na
+  pustym miejscu (Pokaż wszystko, Nadmuchaj od nowa, Ułóż od nowa według reguły, czyli reset układu z cofnięciem).
+  Menu ma miejsce na pozycje innych nurtów („Zapytaj agentów o to” dojdzie z rozmową).
+- **„Zagraj” ma trzy zachowania** jak w powłoce: w oknie, z Shift obok, z Ctrl w karcie. Martwy link widać na karcie od razu.
+- **Drobne:** kliknięcie w dzielnicę drobnych przybliża ją (lupa), drugie kliknięcie wraca.
+- **Trzy sygnały na najmniejszym szczeblu:** „czeka na Ciebie”, „nowe od ostatniej wizyty”, „da się zagrać”.
+- Cofanie spięte z powłoką (Ctrl+Z i ponów), także po przeładowaniu (wersje widoku).
+- Gdy zmiana z drugiego urządzenia wygrała z jego ruchem, pasek mówi, co ustąpiło, i daje „przywróć moje”.
+- Telefon: ta sama gramatyka (przytrzymanie niesie, dwa palce przybliżają), stan ciekły w kolumnie.
+
+## 7. Oko i odczucie
+
+Jego zdanie z 10 XII: design trzeba mocno zmienić. Wersja 2 tej umowy kazała odtworzyć dzisiejszy wygląd; to był błąd.
+Kierunek z jego słów (księga prób, sekcje 4–6):
+
+- **Mięsistość przy każdej interakcji, z przyczyną w geście i z wariacją z prawdziwego ruchu** (`twarz/przestrzen/odczucie.mjs`,
+  czysty moduł: z kinematyki gestu do parametrów efektu; zerowy gest daje zerowy efekt; ten sam gest daje ten sam efekt).
+  Efekty: przysiad wciśniętej, uniesienie i lekki wzrost niesionej, przechył z miejsca chwytu i prędkości, ugięcie sąsiada
+  od strony i siły styku, osiadanie po puszczeniu z prędkości puszczenia, błysk wspólnej krawędzi przy przyleganiu, płynięcie
+  kafli falą od miejsca gestu. Pył przy styku tylko jako warstwa z liczbą i kierunkiem z uderzenia. Każdy efekt ma
+  wyłącznik; jeden suwak „Mięsistość” skaluje wszystkie; presety Spokój, Rzemiosło, Soczyście; wszystko jako pokrętła
+  (dane), z „Kopiuj dla agentów”.
+- **Informacje zamiast efektu,** domyślnie wyłączone: współrzędne i odległości przy przesuwaniu, wymiary przy rozmiarze.
+- **Jedna rzecz mówi naraz.** Barwa niesie prawdę (zieleń życie, czerwień ostrzega); pełna barwa tylko tam, gdzie coś
+  się dzieje, reszta spokojna; pusta przestrzeń jest częścią kompozycji. Mierzymy różnicę barwy między najżywszą
+  a najstarszą rzeczą wobec starej twarzy (stara: 176).
+- **Szczerość, detal, złożoność:** żadnej animacji bez przyczyny, żadnego udawanego życia; rzecz budowana nosi w interfejsie
+  znak „w budowie”, a nie udaje gotowej.
+- **Standardy jakości jako lista ze sprawdzianem:** stany (spoczynek, najechanie, wciśnięcie, zaznaczenie, niesienie,
+  wyłączone), fokus z klawiatury, skróty, kursor dla każdej możliwości, brak skoków układu, klatka przy 300 rzeczach.
+- **Samowytłumaczalność:** „?” w pasku włącza tryb, w którym każdy element mówi, czym jest i jakim gestem się go rusza;
+  język gestów Przestrzeni dopisany do okna „Jak to działa”.
+- **Wejście „Start”:** układ z Przestrzenią w miejscu Mapy i z oczami Przeglądu obok (Puls, Kataster), na cały ekran.
+  Dochodzi jako nowa zakładka, jego zakładki zostają nietknięte. Gdy warstwa 1a przejdzie ręce, Jaskinia otwiera się
+  na „Start”, a jeden guzik w pasku przywraca dawne wejście.
+
+## 8. Warstwy, po kolei (każda dochodzi do jego ręki osobno)
+
+| Warstwa | Co dostaje do ręki | Wiersze listy 100% i testy, które musi spełnić |
+| --- | --- | --- |
+| 1a. Powierzchnia | § 1, § 4, § 6 w całości; układ „Start” z oczami Przeglądu; mięsistość podstawowa z suwakiem i wyłącznikami; zapis w domu; gość; telefon | S1, S2, S4, S12, R1–R7, R9, R10, R13–R15, R17, R18, O1, O3, O4, G1, G7, Z1, Z2, Z7; testy 1–6, 8, 11–14, 16, 18 |
+| 1b. Oko | okno strojenia z presetami, informacje przy przesuwaniu, lista standardów ze scenami (fokus z klawiatury, skróty, kursor dla każdej możliwości), „?”, kompozycja i barwa | O1, O2, O5–O7, T1, T4–T6, S10, Z4, Z5 |
+| 2. Grupy i karteczki | grupa jako rzecz (nazwa, ton, rozmiar, wyjęcie i powrót, menu), karteczki, przeciąganie między oknami | R2, R8, R16, R19 |
+| 3. Układy | kopia pod nazwą, punkt powrotu, trzy powroty, domyślny agentów z wiadomością o poprawie, suwak czasu, ile wersji zostaje | R11, S4, T6 |
+| 4. Pola | widok w widoku z prawem, propozycja agenta jako warstwa, obecność z wyłącznikiem, opis słowami dla agenta | A3, S8; testy 7, 9, 15, 17 |
+| 5. Skład i szczebel | każda część rzeczy: zawsze, gdy się zmieści, nigdy; przypięcie szczebla; drabina edytowana na rzeczy, nie formularzem | O9, R14 |
+| 6. Głębia | wnętrze projektu: wersje do zagrania z obrazem, rodowód, dwie obok z jednym wejściem | S3, S5, G2–G5 |
+
+Kolejność w tabeli jest kolejnością budowy: następna warstwa rusza, gdy poprzednia przejdzie ręce. Budują pomocnicy Fable;
+warstwę 1b weźmie linia, która robiła starą twarz, jeśli wróci. Dawcy dla warstw 2–6 są spisani w księdze tygodnia
+(`pokrycie.md`, `wykopaliska/kod-i-galezie.md`). Warstwy 2–6 nie mają jeszcze zlecenia: to kolejka, nie obietnica na tydzień.
+
+Słowo przy rzeczy (S6, K2, test 10) buduje nurt rozmowy; menu rzeczy ma na nie miejsce od warstwy 1a. Resztę twarzy
+(góra ekranu, zakładki, menu, motywy, ręka w pozostałych oknach) prowadzi osobny nurt powłoki; Przestrzeń jest pierwszym
+oknem w nowym języku, nie całą rewolucją designu.
+
+## 9. Sprawdzanie
+
+- Testy czystych modułów w `worker/przestrzen-*.test.mjs` (własności z § 4, § 5, § 7).
+- Ręka w prawdziwej przeglądarce z prawdziwą myszą (środkowy przycisk, kółko) na lokalnym domu, potem pod adresem: sceny
+  z testów „Przegrywa, jeśli…”, z podłogi ręki i oka, scena „po dwudziestu ruchach wszystko dalej reaguje”, scena telefonu.
+- Przed linkiem dla właściciela, w tej kolejności: przejście sumienia po wierszach warstwy (pomocnik na tańszym modelu,
+  wynik w księdze pokrycia), ręka innej linii, potem jego ręka. Zielony test nie zastępuje ręki.
+- Format danych (§ 5) dostaje atak drugiej linii przed scaleniem.
+- Scena emergencji przed każdym linkiem: zrobić w Jaskini coś, czego nikt nie zaplanował, z samych istniejących części
+  (rzecz z Przestrzeni na okno gry, dwa okna Przestrzeni obok siebie, Przestrzeń obok statystyk), i zapisać, gdzie się nie dało.
+- Krytyka innej rodziny modeli wchodzi, gdy ta linia wróci, także po linku: jako poprawki kolejnej warstwy.
+
+## 10. Wolne pole i granice
+
+Śmiałe próby w ręce, oku i mięsistości są mile widziane: jego słowa to „nie bój się odważnie eksperymentować”. Warunki:
+próba ma przyczynę w tym, co robi ręka, daje się wyłączyć, domyślnie nie zasłania, stoi obok umowy (nie zamiast) i jest
+opisana w raporcie. Nie wolno natomiast: widocznych uchwytów i obwódek, pasków przewijania kradnących miejsce, blokad okna
+przy krawędzi, efektu dla efektu (fala, neon, stały pył, losowy obrót), grafik i ikonek jako odpowiedzi na brak funkcji,
+udawanych funkcji, haseł na wejściu, odsyłania do starej Jaskini.
+
+## 11. Co ocenia jego ręka
+
+Nie pytamy go o technikę. Te rzeczy mają rozsądne ustawienie domyślne i wyłącznik, a rozstrzyga je to, co powie po
+użyciu: tryb wiązania mozaiki z miejscami, zamiana z wagami przy rzeczach, próg ręki na suwaku, barwa w mozaice.
+Stare okna `mapa` i `sciana` oraz martwe strony usuwamy sami, gdy Przestrzeń przejdzie jego rękę (zgodę na sprzątanie
+reszty twarzy dał 8 XII); dawcy w `public/` zostają.

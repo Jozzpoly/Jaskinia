@@ -352,10 +352,15 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         stan_na: { typ: 'czas', wymagana: true },
         zrodlo: { typ: 'tekst', opis: 'skąd liczba pochodzi i jak ją powtórzyć' },
       } }),
-    k('widok', { dla: 'widok/1', tytul: 'nazwa', opis: 'Widok: nazwane ułożenie rzeczy w przestrzeni (np. Start). Sam widok nie trzyma położeń: każde położenie jest osobną rzeczą rodzaju miejsce, więc ma własną historię i autora. Widok leży w obszarze, a jego ustawienia mówią, kto może w nim układać.',
+    k('widok', { dla: 'widok/1', tytul: 'nazwa', opis: 'Widok: nazwane ułożenie rzeczy w przestrzeni (np. Start). Widok trzyma swój układ (cecha uklad) i regułę stanu ciekłego (cecha regula) jako jedną rzecz, więc jedna chwila pracy ręki to jeden zapis widoku, a historia widoku mówi, kto i kiedy zmieniał układ. Położenie, które ma mieć własną historię i własne prawo, jest osobną rzeczą rodzaju miejsce. Widok leży w obszarze, a jego ustawienia mówią, kto może w nim układać.',
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true },
         opis: { typ: 'tekst' },
+        // Przestrzeń (10 XII 2026, twarz/przestrzen/PROJEKT.md): układ i reguła jako dane widoku. Pomiar: zapis jednego
+        // położenia jako osobnej rzeczy kosztuje ok. 28 wierszy bazy, zapis widoku ok. 18 niezależnie od liczby rzeczy.
+        // Status: próba (TYMCZASOWE.md).
+        uklad: { typ: 'dowolne', opis: 'opcjonalny układ stanu stałego: {miejsca: {id rzeczy: {x, y, w?, h?, z, kto?, kiedy?}}, grupy: [{id, nazwa?, ton?, czlonkowie, gniazda?}]}; x, y to środek rzeczy w jednostkach świata (piksel przy przybliżeniu 1), w, h rozmiar z ręki (bez nich rozmiar daje miara), z mówi, skąd miejsce: reka, regula albo agent; rzecz bez wpisu układa reguła' },
+        regula: { typ: 'dowolne', opis: 'opcjonalna reguła stanu ciekłego jako dana: miara, grupowanie, drzewa cięć dla postury poziomej i pionowej, poprawki wag z ręki (wagi: {id rzeczy: mnożnik}), próg drobnych; bez niej stan ciekły liczy się z układu i miar' },
       } }),
     k('miejsce', { dla: 'miejsce/1', klucz: ['widok', 'rzecz'], uklad: true, lezy_z: 'widok', opis: 'Miejsce rzeczy w widoku: gdzie leży i jak duża jest z ręki. Jedna rzecz ma w jednym widoku jedno miejsce (klucz: widok i rzecz), więc każde przesunięcie jest nową wersją tego samego miejsca, a historia mówi, kto i kiedy ją tam położył. Rzecz bez miejsca leży w siatce domyślnej widoku. Miejsce leży zawsze w obszarze swojego widoku (lezy_z), więc to ustawienie tego obszaru mówi, czy agent układa sam, czy proponuje; to jest układanie, nie treść (uklad).',
       cechy: {

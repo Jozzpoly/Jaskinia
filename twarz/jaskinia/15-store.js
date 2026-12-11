@@ -17,8 +17,8 @@ const arr = x => Array.isArray(x) ? x : [];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 
 /* ---------- starting layouts ---------- */
-const PRESETS = { przeglad: 'Przegląd', granie: 'Granie', statystyki: 'Statystyki', projekt: 'Projekt', sciana: 'Ściana' };
-const PRESET_ICON = { przeglad: 't_mapa', granie: 't_gra', statystyki: 't_statystyki', projekt: 't_karta', sciana: 't_sciana' };
+const PRESETS = { przeglad: 'Przegląd', granie: 'Granie', statystyki: 'Statystyki', projekt: 'Projekt', sciana: 'Ściana', start: 'Start' };
+const PRESET_ICON = { przeglad: 't_mapa', granie: 't_gra', statystyki: 't_statystyki', projekt: 't_karta', sciana: 't_sciana', start: 't_przestrzen' };
 function allWinIds(st = store) { return new Set(st ? st.spaces.flatMap(sp => [...Object.keys(sp.L.wins), ...(sp.L.closed || []).map(c => c.id)]) : []); }
 function newWinId(taken) {
   const used = allWinIds();
@@ -36,6 +36,8 @@ function presetLayout(key) {
   else if (key === 'statystyki') tree = col(0.55, row(0.7, w('wykres'), w('zegar')), row(0.58, w('ranking'), w('rok')));
   else if (key === 'projekt') tree = row(0.5, w('karta', 0.9), col(0.56, w('galezie'), row(0.5, w('stan'), w('rytm'))));
   else if (key === 'sciana') tree = row(0.72, w('sciana'), w('karta', 0.85));
+  // Start (Przestrzeń, 10 Dec): the layout of Przegląd with the Przestrzeń where the parcel map was, its eyes beside it
+  else if (key === 'start') tree = row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
   else tree = w('wybor');
   return { tree, wins, floats: [], max: null, focus: null, stats: {} };
 }
@@ -43,7 +45,7 @@ const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zako�
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
   const prev = store; store = st; // newWinId looks at the store being built
-  for (const k of Object.keys(PRESETS)) st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
+  for (const k of Object.keys(PRESETS)) if (k !== 'start') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
   store = prev;
   return st;
 }
@@ -175,6 +177,17 @@ function loadStore() {
     }
   }
   const out = repair(st || freshStore());
+  // the tab „Start” comes ONCE to every browser (a fresh one too), at the end, without touching his tabs or the current one;
+  // whether Jaskinia opens on it is his button in the Przestrzeń (jaskinia:start:otwieraj)
+  if (lsGet('jaskinia:start:dolozony') !== '1') {
+    if (!out.spaces.some(sp => sp.preset === 'start')) {
+      const prev = store; store = out;
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', L: presetLayout('start') });
+      store = prev;
+    }
+    lsSet('jaskinia:start:dolozony', '1');
+  }
+  if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
   if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
   return out;

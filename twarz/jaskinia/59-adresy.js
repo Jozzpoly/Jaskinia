@@ -28,6 +28,12 @@ function route(hash, inner) {
     return true;
   }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
+    const sp = store.spaces.find(s => s.preset === 'start');
+    if (!sp) { jtoast(t('Nie ma zakładki „Start”.')); return false; }
+    setSpace(sp.id);
+    return true;
+  }
   if (k === 'uklad' && v) {
     const sp = store.spaces.find(s => s.id === v) || store.spaces.find(s => s.name.toLowerCase() === v.toLowerCase());
     if (!sp) { jtoast(t('Nie ma układu „{0}”.', v)); return false; }
