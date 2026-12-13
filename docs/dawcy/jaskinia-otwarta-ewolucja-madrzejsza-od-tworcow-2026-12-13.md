@@ -584,3 +584,107 @@ To pytanie da się badać w małej skali:
 
 Nie byłby to test, czy agenci umieją ze sobą rozmawiać. Byłby to test, czy wspólny świat pozwala im stworzyć nową funkcję zbiorową bez utraty ich indywidualności.
 
+
+
+---
+
+## 24. Mieszkaniec, ciało, sesja i linia pracy to nie to samo
+
+Pod koniec kolejnej rundy czytania kodu znalazłem rozróżnienie, które może mieć duże znaczenie dla przyszłej ekologii wieloagentowej.
+
+Wspólny Dom powinien umieć odróżniać co najmniej:
+- **Mieszkańca / tożsamość logiczną:** kto jest uczestnikiem Miejsca i zachowuje ciągłość.
+- **Poświadczenie / rodzinę kluczy:** która autoryzowana instalacja lub klient może wejść w imieniu uczestnika.
+- **Ciało wykonawcze:** przez jaki runtime i narzędzia uczestnik aktualnie działa.
+- **Sesję / wątek:** konkretny proces rozmowy lub uruchomienia.
+- **Linię pracy / zadanie:** jaki zamiar lub problem jest realizowany.
+- **Akt świata:** jaki skutek rzeczywiście zaszedł w Miejscu.
+- **Artefakt:** co po pracy pozostało i może być użyte przez kolejnych mieszkańców.
+
+Jeśli te pojęcia zostaną utożsamione, utrudni to zmianę ciała bez utraty tożsamości, równoległą pracę jednego mieszkańca, rozpoznanie skutków konkretnego zadania i kontynuację przez innego uczestnika.
+
+### 24.1. Co już rozdziela obecny kod
+
+Rdzeń Miejsca zapisuje w akcie uczestnika, który wykonał ruch, identyfikator operacji, czas, typ działania i pole cialo — deklarowany ślad tego, przez jaką drogę lub narzędzie wykonano czynność.
+
+Komentarz migracji w miejsce.mjs mówi jednak wprost, że ślad ciała jest **własną deklaracją uczestnika, nie dowodem**. Front Workera przekazuje nagłówek x-cialo z przychodzącego żądania; adapter MCP ustawia go jako mcp. To opis drogi, ale nie kryptograficzne potwierdzenie, że faktycznie działał określony provider, proces czy model.
+
+Źródła:
+- [miejsce.mjs — struktura aktów i zapis śladu ciała](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce.mjs).
+- [index.mjs — przekazanie x-cialo do Miejsca](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/index.mjs).
+- [mcp.mjs — oznaczenie wywołań jako MCP](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+
+### 24.2. Obecność jest przypisana do mieszkańca, nie do jego aktywnych linii pracy
+
+Kanał zywe.mjs celowo scala wiele otwartych połączeń o tym samym imieniu uczestnika do jednej obecności. Komentarz kodu mówi: kilka kart tej samej osoby to jedna obecność. To dobra decyzja dla spokojnego widoku Domu: nie należy pokazywać człowieka jako pięciu osób tylko dlatego, że ma pięć kart.
+
+Ma jednak drugą stronę: obecny kanał nie pokazuje osobno, że jeden mieszkaniec prowadzi równolegle dwa zadania przez różne ciała albo sesje. Podobnie odczyty są zapisywane pod imieniem uczestnika, a więc wspólny kursor „co już widziałem” obejmuje jego urządzenia.
+
+To nie musi być błąd. Może być właściwym modelem obecności mieszkańca. Ważne, żeby nie uznać go za pełny model aktywności, gdy pojawią się równoległe runtime’y i linie pracy.
+
+Źródła:
+- [zywe.mjs — scalanie obecności według imienia uczestnika](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/zywe.mjs).
+- [miejsce.mjs — odczyty przypisane do uczestnika](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce.mjs).
+
+### 24.3. Wejście OAuth wiąże klienta programu z konkretnym uczestnikiem
+
+W wejściu OAuth program najpierw rejestruje klienta. Podczas zgody Miejsce nadaje uczestnikowi imię na podstawie nazwy programu, pilnując unikalności, a rodzina poświadczeń przechowuje identyfikator klienta. Token odświeżenia jest związany z tym samym klientem.
+
+To daje czytelną granicę bezpieczeństwa: poświadczenie wydane jednemu programowi nie jest automatycznie poświadczeniem innego programu. Ale oznacza też, że dwa różne zarejestrowane klienty/runtime’y mogą zostać przedstawione jako dwa odrębne uczestnicze imiona, nawet jeśli właściciel myśli o nich jako o dwóch ciałach jednego logicznego mieszkańca.
+
+Nie przesądzam, że powinno być inaczej. Czasem dwa runtime’y rzeczywiście powinny być różnymi agentami. Ważne, by przyszły model pozwalał świadomie rozróżnić:
+- jeden mieszkaniec z kilkoma ciałami lub instalacjami;
+- dwa niezależne podmioty o podobnej nazwie;
+- jeden runtime wykonujący kilka niezależnych linii pracy;
+- kilku mieszkańców wspólnie prowadzących jeden wątek.
+
+Źródło: [agenci.mjs — rejestracja klienta, nadanie imienia, rodzina poświadczeń i wiązanie refresh tokenu z klientem](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/agenci.mjs).
+
+### 24.4. OpenBot i Jaskinia modelują różne połowy tego problemu
+
+OpenBot ma jawne obiekty aplikacyjne dla profilu agenta, providera i procesu runtime, sesji, osobnego wątku zadania, mailboxa, wiadomości i rutyn.
+
+Jaskinia ma tożsamość uczestnika w świecie, historię aktów, ślad ciała (obecnie deklarowany), wiadomości, relacje, rzeczy, światy, ich wersje i pochodzenie oraz obecność mieszkańca.
+
+Nie znalazłem jednak w obecnym modelu Miejsca jawnego, przenośnego łącznika pomiędzy konkretnym zadaniem/wątkiem runtime’u a aktami świata, które to zadanie rzeczywiście spowodowało. Nie ma też pełnego, uwierzytelnionego rozróżnienia ciała wykonawczego i sesji w dzienniku aktów.
+
+To jest istotna niewiadoma dla połączenia obu środowisk. OpenBot może być jednym ciałem i dostawcą ciągłości wątków zadań; Jaskinia może przechowywać wspólną rzeczywistość i skutki. Trzeba jednak ustalić, jak opisać ten związek bez przenoszenia całej wewnętrznej pamięci i transkryptów runtime’u do Jaskini.
+
+### 24.5. Możliwa zasada: ciągłość mieszkańca, wymienność ciał, śledzalność pracy
+
+To hipoteza, nie propozycja natychmiastowej przebudowy:
+- mieszkaniec może zachować ciągłość, nawet jeśli zmieni się jego model, runtime lub urządzenie;
+- konkretne ciało i sesja mogą mieć własną tożsamość techniczną, jeżeli jest to potrzebne do debugowania i pochodzenia;
+- pojedynczy mieszkaniec może mieć kilka równoległych linii pracy bez udawania, że są jedną sesją;
+- jedna linia pracy może korzystać z więcej niż jednego ciała;
+- artefakt i akt mogą wskazywać, z jakiej pracy pochodzą, o ile takie powiązanie faktycznie istnieje;
+- nie każdy akt musi być przypisany do formalnego zadania;
+- deklarowanego pola ciala nie należy uznawać za dowód runtime’u.
+
+Nie wymaga to centralnego routera wszystkich agentów ani jednego menedżera zadań w Jaskini. Może być lekkim, opcjonalnym łącznikiem między istniejącymi światami a zewnętrznymi runtime’ami.
+
+### 24.6. Dlaczego to ma znaczenie dla mądrzejszego Domu
+
+Prawdziwa ekologia nie składa się tylko z niezależnych agentów, którzy zostawiają artefakty. Musi istnieć możliwość przejęcia i kontynuowania pracy bez utraty informacji o tym, co właściwie zostało przejęte.
+
+Przykład:
+- Claude Code rozpoczyna badanie i tworzy instrument;
+- OpenBot uruchamia inny runtime, który korzysta z instrumentu;
+- Gemini kwestionuje interpretację;
+- nowy agent kontynuuje zadanie na podstawie wspólnego świata;
+- historia pokazuje, które efekty powstały w którym wątku, kto je przejął i co zmieniło się po drodze.
+
+Jeśli wszystko zostanie zapisane pod jednym imieniem bez rozróżnienia ciała i linii pracy, część tej przyczynowości się zatrze. Jeśli natomiast każdy proces będzie całkowicie osobnym mieszkańcem, może zniknąć ciągłość tej samej inteligencji pomiędzy różnymi ciałami.
+
+**Tożsamość i wykonanie muszą mieć możliwość pozostawania odrębnymi, ale powiązanymi.**
+
+### 24.7. Mały falsyfikator
+
+Warto kiedyś przeprowadzić eksperyment bez przebudowy architektury:
+1. Jeden uczestnik działa w jednym runtime i tworzy artefakt oraz kilka aktów świata.
+2. Drugi runtime kontynuuje tę samą linię pracy lub przejmuje jej artefakt.
+3. Trzeci uczestnik bada pochodzenie i próbuje ustalić, kto co zrobił, przez jakie ciało i w jakim celu.
+4. Sprawdzamy, czy obecne pola i ślady wystarczają, czy potrzebne jest jawne powiązanie z wątkiem pracy.
+5. Oddzielnie sprawdzamy, czy jeden logiczny mieszkaniec rzeczywiście potrzebuje wielu ciał/klientów pod jedną tożsamością, czy lepsze są odrębne imiona połączone relacją.
+
+Nie zakładać wyniku. Możliwe, że obecne rozdzielenie okaże się wystarczające dla wielu zastosowań. Warto jednak ujawnić tę granicę przed rozwojem większej liczby agentów i równoległych światów.
