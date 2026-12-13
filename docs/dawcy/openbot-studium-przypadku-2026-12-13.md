@@ -70,7 +70,7 @@ To nie jest jeszcze wspólny, swobodnie kształtowany świat. Są to powierzchni
 Źródła:
 - [Dashboard store](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f2ac1f8b3497ff6c27/src/backend/dashboard-store.ts)
 - [Dashboard page tools](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f2ac1f8b3497ff6c27/src/backend/agent/dashboard-page-tools.ts)
-- [Dashboard page store](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f3b107f2ac1f8b3497ff6c27/src/backend/dashboard-pages-store.ts)
+- [Dashboard page store](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f2ac1f8b3497ff6c27/src/backend/dashboard-pages-store.ts)
 - [Dashboard and pages protocol](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f2ac1f8b3497ff6c27/docs/architecture/servers.md)
 - [Backdrop tool](https://github.com/nightly-labs/openbot/blob/958b30a4c74274ddf3b107f2ac1f8b3497ff6c27/src/backend/openbot-tools.ts)
 
