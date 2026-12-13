@@ -183,8 +183,8 @@ W implementacji widać SQLite, indeksy dla aktów i zapisów, transakcje, wersj�
 **Zastrzeżenie:** sam plik oznacza ten rdzeń jako próbę w rejestrze TYMCZASOWE. Nie ma podstaw, aby ogłaszać go zatwierdzonym fundamentem całej Jaskini, choć jest to już poważna implementacja i wartościowy kandydat do dalszego falsyfikowania.
 
 Źródła:
-- [miejsce.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce.mjs) — **fadb885a017dd0a4faea393604eb41b0ec946f75**.
-- [Miejsce / Durable Object composition](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce-do.mjs) — **cddd5382be1c5c30eabc01fef66d5da4a4de5319**.
+- [miejsce.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/miejsce.mjs) — **fadb885a017dd0a4faea393604eb41b0ec946f75**.
+- [Miejsce / Durable Object composition](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/miejsce-do.mjs) — **cddd5382be1c5c30eabc01fef66d5da4a4de5319**.
 
 ### 3.2. Warstwa środowiska: świat opisany danymi
 
@@ -199,7 +199,7 @@ To jest **model praw wewnątrz świata**, a nie odpowiednik sandboxa procesu age
 W kodzie istnieje domyślne ustawienie **proponowac** dla ogólnego obszaru, ale świat może mieć inne wartości i jawnie nadane role/obszary. Ta domyślna wartość jest faktem o obecnym kodzie, nie argumentem, żeby obecne możliwości agentów redukować. Właściciel wyraźnie skorygował kierunek: głównym problemem operacyjnym jest obecnie niewystarczający dostęp i sprawczość. Trzeba więc sprawdzać, czy realna ścieżka dostępu jest używalna i czy agent może wykonać powierzoną mu pracę — nie traktować odmowy jako sukcesu architektury.
 
 Źródło:
-- [srodowisko.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/srodowisko.mjs) — **b592c4afffb8ce016bd2fcc39aa73e0bb6a7b3e5**.
+- [srodowisko.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/srodowisko.mjs) — **b592c4afffb8ce016bd2fcc39aa73e0bb6a7b3e5**.
 
 ### 3.3. Samoopis i czasowniki: środowisko może mówić, czym jest
 
@@ -210,8 +210,8 @@ To cenniejsze niż statyczna instrukcja „Jaskinia ma pięć endpointów”. Ag
 Istnieje jednak istotna uwaga implementacyjna: konwersja części deklaracji czasowników na schemat JSON jest oparta o własną warstwę interpretacji sygnatur. To wymaga testów na realnych, bardziej złożonych argumentach i nie powinno być uznawane za uniwersalny, ustabilizowany system schematów tylko dlatego, że proste narzędzia działają.
 
 Źródła:
-- [opis.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/opis.mjs) — **8be3db62a5a4287ddc1b8e0cc78083ffea602454**.
-- [mcp-narzedzia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp-narzedzia.mjs) — **1068305d9edfe218b1c760fd3f5d1fc22d6b8bab**.
+- [opis.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/opis.mjs) — **8be3db62a5a4287ddc1b8e0cc78083ffea602454**.
+- [mcp-narzedzia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/mcp-narzedzia.mjs) — **1068305d9edfe218b1c760fd3f5d1fc22d6b8bab**.
 
 ### 3.4. Agent może tworzyć okna i narzędzia — ważny, lecz nieukończony trop
 
@@ -228,10 +228,10 @@ Ale obecny kod i komentarze opisują także ograniczenia:
 To nie jest gotowy system samodzielnych agentów wewnątrz iframe. Jest to **zalążek świata, w którym mieszkańcy tworzą własne powierzchnie i narzędzia**. Warto go rozwijać badawczo, ale nie przypisywać mu jeszcze możliwości, których nie ma.
 
 Źródła:
-- [mcp-narzedzia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp-narzedzia.mjs).
-- [klocki-goscia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/klocki-goscia.mjs).
-- [index.mjs — kierowanie żądań i okna gości](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/index.mjs).
-- [klocki-goscia.test.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/klocki-goscia.test.mjs).
+- [mcp-narzedzia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/mcp-narzedzia.mjs).
+- [klocki-goscia.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/klocki-goscia.mjs).
+- [index.mjs — kierowanie żądań i okna gości](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/index.mjs).
+- [klocki-goscia.test.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/klocki-goscia.test.mjs).
 
 ### 3.5. Tożsamość agenta i droga wejścia do domu
 
@@ -244,9 +244,9 @@ W kodzie jest też ograniczenie trwałości: oczekujące prośby o zgodę są tr
 Ten mechanizm jest próbą i przeszedł dwie rundy niezależnych ataków, których wyniki i poprawki opisano w TYMCZASOWE.md. To dobry poziom staranności badawczej, ale nadal nie dowód, że realny przepływ jest bezproblemowy dla wszystkich providerów.
 
 Źródła:
-- [agenci.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/agenci.mjs) — **e55f025a257de4676a6c52801dac9f3dd5bb3870**.
-- [strona zgody](https://github.com/Jozzpoly/Jaskinia/blob/main/public/wejscie-agenta/wejscie-agenta.mjs) — **12de6dcdda3f4c52e61eb39ddaf880e154cc8e68**.
-- [TYMCZASOWE.md](https://github.com/Jozzpoly/Jaskinia/blob/main/TYMCZASOWE.md).
+- [agenci.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/agenci.mjs) — **e55f025a257de4676a6c52801dac9f3dd5bb3870**.
+- [strona zgody](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/public/wejscie-agenta/wejscie-agenta.mjs) — **12de6dcdda3f4c52e61eb39ddaf880e154cc8e68**.
+- [TYMCZASOWE.md](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/TYMCZASOWE.md).
 
 ### 3.6. MCP Jaskini: konkretna różnica transportowa, nie wyrok
 
@@ -272,7 +272,7 @@ Minimalna kwalifikacja powinna sprawdzić:
 Nie przebudowywać transportu z góry. Najpierw zobaczyć, czy konkretny klient naprawdę potrzebuje funkcji, których serwer nie ma.
 
 Źródła:
-- [mcp.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs) — **141de2d0bb1152196af0a6cb53221199f05dc443**.
+- [mcp.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/mcp.mjs) — **141de2d0bb1152196af0a6cb53221199f05dc443**.
 - [mcp-probe.ts w OpenBot](https://github.com/nightly-labs/openbot/blob/bb971a1782a3eead1c4a9b1765da181989a19a9a/src/backend/mcp-probe.ts).
 
 ### 3.7. Obecność i żywy kanał
@@ -286,7 +286,7 @@ To inny mechanizm niż OpenBotowa skrzynka wiadomości:
 Mogą się uzupełniać. Nie muszą być sprowadzone do jednego globalnego event busa.
 
 Źródło:
-- [zywe.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/zywe.mjs) — **236791e2f35cd20c336b9edddcceba40293e8131**.
+- [zywe.mjs](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/worker/zywe.mjs) — **236791e2f35cd20c336b9edddcceba40293e8131**.
 
 ### 3.8. Realna dojrzałość Jaskini: ważne zastrzeżenie
 
@@ -299,9 +299,9 @@ Właściciel zgłosił też 11 grudnia rzeczywisty przypadek, w którym agent pr
 Dla kolejnej linii najważniejszy wniosek jest praktyczny: nie wystarczy, że agent ma klucz, widzi narzędzie albo przechodzi test jednostkowy. Musi móc odnaleźć właściwą możliwość, zrozumieć ją, wykonać pracę, zobaczyć skutek i zostawić czytelny ślad. Dopóki to nie działa w realnym użyciu, agentowa sprawczość Jaskini pozostaje częściowo obietnicą.
 
 Źródła:
-- [proby/README.md](https://github.com/Jozzpoly/Jaskinia/blob/main/proby/README.md) — **38cde0c75c1094d39b9050adfb165cd72ac3fdd9**.
-- [TYMCZASOWE.md](https://github.com/Jozzpoly/Jaskinia/blob/main/TYMCZASOWE.md).
-- [AGENTS.md](https://github.com/Jozzpoly/Jaskinia/blob/main/AGENTS.md) — **c7fd2c78456e0d37860fd565acf58fcf9eeebb8d**.
+- [proby/README.md](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/proby/README.md) — **38cde0c75c1094d39b9050adfb165cd72ac3fdd9**.
+- [TYMCZASOWE.md](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/TYMCZASOWE.md).
+- [AGENTS.md](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/AGENTS.md) — **c7fd2c78456e0d37860fd565acf58fcf9eeebb8d**.
 
 ## 4. Medium — co z jego badań jest naprawdę użyteczne
 
@@ -332,10 +332,10 @@ Plik docs/WIEDZA.md (migawka 14 XI) zbiera 20 ustaleń i 45 wyników negatywnych
 **Quiet Presence jest hipotezą ekologiczną, nie gotową regułą.** Rozróżnienie istnienia, widoczności i przerwania uwagi jest ciekawe. Ale samo istnienie artefaktu lub wdrożony mechanizm ciszy nie dowodzą, że taka ekologia działa. Potrzeba obserwacji rzeczywistych zachowań agentów.
 
 Źródła:
-- [WIEDZA.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/main/docs/WIEDZA.md) — **047394ccba1a5a7b8941bd611fe9ca7f1ac11375**.
-- [NORTH_STAR.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/main/docs/NORTH_STAR.md) — **98902300612ab22e10b532679506935e426a3d43**.
-- [DESIGN_GUARDRAILS.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/main/docs/DESIGN_GUARDRAILS.md) — **11016d61c93050a28c04ad86cbe5e35f8a115593**.
-- [AGENTS.md Medium](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/main/AGENTS.md) — **ab463fbbe7eb4dce889503d8f60c57216616bf0d**.
+- [WIEDZA.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/09a288a625634f7c7ef680ae1635bb5866d890f2/docs/WIEDZA.md) — **047394ccba1a5a7b8941bd611fe9ca7f1ac11375**.
+- [NORTH_STAR.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/09a288a625634f7c7ef680ae1635bb5866d890f2/docs/NORTH_STAR.md) — **98902300612ab22e10b532679506935e426a3d43**.
+- [DESIGN_GUARDRAILS.md](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/09a288a625634f7c7ef680ae1635bb5866d890f2/docs/DESIGN_GUARDRAILS.md) — **11016d61c93050a28c04ad86cbe5e35f8a115593**.
+- [AGENTS.md Medium](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/09a288a625634f7c7ef680ae1635bb5866d890f2/AGENTS.md) — **ab463fbbe7eb4dce889503d8f60c57216616bf0d**.
 
 ### 4.3. Trzy otwarte PR-y to ważni dawcy, nie bieżący plan
 
@@ -343,7 +343,7 @@ Przejrzałem metadane i opisy trzech otwartych PR-ów Medium. Wszystkie są draf
 
 #### PR #26 — odzyskiwalny artefakt świata
 
-[Experiment: Kowal → Medium recoverable workpiece and portable authored world](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/26)
+[Experiment: Kowal → Medium recoverable workpiece and portable authored world](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/26) — migawka metadanych 13 XII: draft, 13 commitów, 6 plików; head **aa7a4a7eab4a150c2a1bd6275e7d22129bba1b41**.
 
 To nie jest tylko opis pomysłu. PR zawiera oryginalny HTML, pochodny wariant, zapis topologii i testową stronę regresji. Celem było umożliwienie kolejnemu agentowi odzyskania konkretnego, autorsko zmienionego świata bez kuriera w postaci rozmowy i plików od właściciela. Są opisane próby w Chromium, odczyt dokładnych bajtów i regresje edytora.
 
@@ -353,7 +353,7 @@ Jednocześnie PR jawnie zaznacza, czego nie udowodniono: nie ma trwałości cał
 
 #### PR #27 — jeden świat, wiele instrumentów, odłączana perspektywa i most Jaskini
 
-[One-click playable authored PRZESMYK descendant](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/27)
+[One-click playable authored PRZESMYK descendant](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/27) — migawka metadanych 13 XII: draft, 11 commitów, 6 plików; head **419b9c9dbf49301ed9fb9bf65e39de33d35f17bb**.
 
 Ten eksperyment rozwija ideę z PR #26. W jednej z wersji dwa instrumenty operują na tym samym autorytatywnym stanie symulacji; inna wersja odłącza drugą perspektywę do osobnego okna, ale nadal używa jednego źródła stanu. Jest też wariant „drugiego życia” tej samej topologii, gdzie inny mechanizm pokazuje inne zachowanie świata. Różne instrumenty nie muszą oznaczać dwóch kopii świata ani dwóch solverów.
 
@@ -363,7 +363,7 @@ PR opisuje również opcjonalny instrumentowany wariant ŚLAD, który wykorzystu
 
 #### PR #22 — obserwacja źródeł przez Cloudflare
 
-[Live Cloudflare source observation vs native GitHub](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/22)
+[Live Cloudflare source observation vs native GitHub](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/pull/22) — migawka metadanych 13 XII: draft, 45 commitów, 16 plików; head **4e5a4099caf992b10b3d311908041ba502194bdc**.
 
 To odizolowana próba porównania projekcji źródeł przez Worker z natywnym dostępem GitHuba. Ma testy parsera, źródeł przypiętych i ruchomych, cache oraz pochodzenia. Jednocześnie PR jawnie stwierdza, że nie wykazał przewagi Cloudflare dla realnych zadań agentów, lepszego doświadczenia właściciela, spontanicznej adopcji ani mniejszego kosztu orkiestracji. Nie wykazał też długoterminowej ekonomiki i globalnej atomowości świeżości.
 
@@ -490,7 +490,7 @@ Jednocześnie należy odróżniać cztery rzeczy:
 Nie wolno ich utożsamiać. OpenBot pokazuje, że można dać runtime’owi szeroką sprawczość i jednocześnie chronić inne granice aplikacji. Jaskinia może przyznać agentowi szerokie możliwości w świecie, nie przyznając mu przez to dostępu do obcego komputera ani subskrypcji.
 
 Poprzednia notatka w tym samym katalogu zawiera osobną analizę oficjalnych ograniczeń SIWC / użycia planu ChatGPT w aplikacjach lokalnych i self-hosted. To ograniczenia dotyczące **własności poświadczeń, źródła wywołań i rozliczania kont**, a nie ogólna zasada ograniczania agentowej autonomii:
-- [wcześniejsze studium OpenBot i SIWC](https://github.com/Jozzpoly/Jaskinia/blob/main/docs/dawcy/openbot-studium-przypadku-2026-12-13.md).
+- [wcześniejsze studium OpenBot i SIWC](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/docs/dawcy/openbot-studium-przypadku-2026-12-13.md).
 
 ## 8. Licencje i przenoszenie kodu
 
@@ -502,7 +502,7 @@ Zatem: inspiracja architektoniczna i porównanie przepływów — tak; mechanicz
 
 Źródła:
 - [OpenBot LICENSE](https://github.com/nightly-labs/openbot/blob/bb971a1782a3eead1c4a9b1765da181989a19a9a/LICENSE).
-- [Jaskinia README](https://github.com/Jozzpoly/Jaskinia/blob/main/README.md).
+- [Jaskinia README](https://github.com/Jozzpoly/Jaskinia/blob/f0f1bc261620f7c5168f93a66af226196b79f142/README.md).
 
 ## 9. Pytania i instrukcje dla linii Claude i Gemini
 
