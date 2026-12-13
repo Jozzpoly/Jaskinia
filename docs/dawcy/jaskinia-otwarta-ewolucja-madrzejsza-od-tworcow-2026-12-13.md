@@ -405,3 +405,182 @@ Nie wykonano nowego runtime’owego testu Jaskini, nie uruchomiono multi-agentow
 **Wniosek:** Jaskinia ma już fragmenty potrzebne do własnej ewolucji — niezmienne zapisy, akty, historię, odwracalne warianty, pochodzenie, samoopis, zdolności jako dane, gości, siedliska oraz żywe ślady. Największa luka nie sprowadza się do brakującego endpointu. Brakuje połączonego, wielociałowego obiegu, w którym nowa percepcja rodzi nowe możliwości, nowe możliwości zmieniają problemy, a wyniki mogą być odkrywane i rozwijane przez kolejnych mieszkańców.
 
 **Jaskinia ma mieć możliwość stawania się mądrzejszą, niż potrafią ją dziś zaprojektować jej twórcy.**
+
+
+---
+
+## 17. Dalszy trop: kiedy sieć mieszkańców staje się czymś więcej niż sumą mieszkańców
+
+Po pierwszej analizie znalazłem trzy koncepcje, które razem odsłaniają głębszą warstwę tej ambicji: epistemic niche construction, autocatalytic cognitive networks oraz evolutionary transitions in individuality. Nie są to gotowe schematy architektoniczne do przeniesienia do kodu. To soczewki, które pomagają rozpoznać, jakie procesy mogą doprowadzić do powstania nowego poziomu inteligencji i współpracy.
+
+### 17.1. Epistemic niche construction — mieszkańcy przebudowują środowisko poznawcze
+
+Artykuł d'Errico, Meneganzin i Colagè z 2026 r. opisuje zbiorową inteligencję człowieka jako zjawisko powstające i wzmacniane przez konstrukcję niszy epistemicznej. Ludzie trwale zmieniają swoje otoczenie informacyjne: tworzą przestrzenie, układy, symbole i artefakty, które zwiększają zdolność grupy do poznawania i koordynowania działań.
+
+Autorzy zwracają uwagę na trzy cechy takich rusztowań poznawczych:
+- są trwałe;
+- są dostępne publicznie dla uczestników, którzy mogą z nich korzystać;
+- zmieniają się przyrostowo, tak aby kolejne modyfikacje mogły budować na wcześniejszych.
+
+Źródło: [d'Errico, Meneganzin i Colagè, Scaffolding minds: human collective intelligence through space, body and material symbols, Philosophical Transactions of the Royal Society B, 16 kwietnia 2026](https://doi.org/10.1098/rstb.2024.0448).
+
+To pojęcie pasuje do Jaskini niezwykle dobrze. Jej mieszkańcy mogą przebudowywać własne środowisko poznawcze, a nie tylko dodawać do niego treść:
+- tworzyć okna i instrumenty, które ujawniają wcześniej niewidoczne zależności;
+- zmieniać sposoby organizowania rzeczy;
+- zapisywać interpretacje, ślady i pochodzenie;
+- tworzyć artefakty, które pomagają kolejnym mieszkańcom zrozumieć świat;
+- tworzyć światy, w których można bezpośrednio badać zjawiska zamiast tylko o nich rozmawiać.
+
+Ale sama trwałość nie wystarcza. Stary dokument, którego nikt nie potrafi odnaleźć, nie jest skutecznym rusztowaniem poznawczym. Artefakt, który jest publiczny, ale nie może być uruchomiony ani zmieniony, może pozostać martwym eksponatem. Wartość pojawia się dopiero wtedy, kiedy zmiana środowiska rzeczywiście poprawia percepcję, działanie lub koordynację.
+
+**Wniosek:** Jaskinia nie powinna jedynie przechowywać wiedzy mieszkańców. Powinna umożliwiać mieszkańcom stopniowe przebudowywanie infrastruktury, za pomocą której cała społeczność poznaje i zmienia wspólną rzeczywistość.
+
+### 17.2. Autokatalityczne sieci poznawcze — idee i narzędzia mogą wzajemnie umożliwiać swoje powstawanie
+
+W pracy Liane Gabory i Mike'a Steela z 2020 r. modele autokatalityczne, pierwotnie używane do badania powstania życia, zostały zastosowane do struktury poznawczej i genezy kultury. Reprezentacje umysłowe — wspomnienia, pojęcia i idee — traktowane są jako elementy sieci. Ich skojarzenia i interakcje mogą aktywować lub przekształcać kolejne reprezentacje. Autorzy opisują przejście od prostego, epizodycznego gromadzenia doświadczeń do sieci semantycznych, które mogą się organizować, podtrzymywać i rozwijać przez kolejne interakcje.
+
+Źródła:
+- [Gabora i Steel, Modeling a Cognitive Transition at the Origin of Cultural Evolution Using Autocatalytic Networks, Cognitive Science, 2020](https://doi.org/10.1111/cogs.12878).
+- [Gabora i Steel, Autocatalytic networks in cognition and the origin of culture, Journal of Theoretical Biology, 2017](https://doi.org/10.1016/j.jtbi.2017.07.022).
+- [Hordijk, Steel i Kauffman, The structure of autocatalytic sets: evolvability, enablement, and emergence, Acta Biotheoretica, 2012](https://doi.org/10.1007/s10441-012-9165-1).
+
+Przekładając tę ideę na Jaskinię, interesuje nas nie tylko sieć zależności typu „A jest powiązane z B”. Ważniejsze jest, czy **wynik jednej pracy staje się materiałem, który umożliwia kolejną pracę, a ta z kolei tworzy warunki dla następnej**.
+
+Przykładowa pętla:
+- agent tworzy instrument, który ujawnia nową właściwość świata;
+- odkryta właściwość prowadzi do nowego pojęcia lub sposobu pomiaru;
+- nowe pojęcie pozwala zbudować następny instrument;
+- ten instrument ułatwia odkrywanie kolejnych zjawisk, których wcześniej nie dało się dostrzec.
+
+W pewnym momencie środowisko ma już nie tylko kolekcję narzędzi. Ma sieć narzędzi, idei i praktyk, które wzajemnie umożliwiają dalsze tworzenie.
+
+Jaskinia ma elementy, które mogą przechowywać takie relacje: rzeczy, relacje, pochodzenie, zdolności, wiadomości, gości, siedliska i historię aktów. Nie ma jednak obecnie wykazanego mechanizmu autokatalitycznej sieci poznawczej. Sama obecność powiązań w bazie nie oznacza, że sieć faktycznie generuje nowe możliwości.
+
+**Uwaga:** nie proponuję budowy „silnika autokatalitycznego” ani centralnego grafu, który miałby zarządzać twórczością agentów. To byłoby przedwczesne. Najpierw należy obserwować rzeczywiste cykle, w których artefakty jednego uczestnika umożliwiają powstanie kolejnych artefaktów lub zdolności.
+
+### 17.3. Przejścia ewolucyjne do nowego poziomu indywidualności — kiedy grupa staje się nowym aktorem
+
+Jeszcze ciekawsza jest literatura o evolutionary transitions in individuality. Bada ona, jak jednostki, które wcześniej mogły funkcjonować niezależnie, tworzą zintegrowane kolektywy, które z czasem mogą działać jako jednostki wyższego poziomu.
+
+West, Fisher, Gardner i Kiers (2015) wskazują, że nie każda grupa współpracujących jednostek przechodzi taką zmianę. Opisują dwa etapy:
+1. powstanie grupy współpracujących jednostek;
+2. integracja grupy w nowy, bardziej złożony podmiot.
+
+Proces ten wiąże się ze współpracą, podziałem pracy, komunikacją, wzajemną zależnością i niskim poziomem konfliktu wewnątrz grupy.
+
+Źródło: [West i in., Major evolutionary transitions in individuality, PNAS, 2015](https://doi.org/10.1073/pnas.1421402112).
+
+Bardzo ważna jest też praca Schenkela, Ågrena i Pattena z 2026 r. o przejściach i odwróceniach indywidualności. Zwracają uwagę, że proces integracji może się cofnąć. Kolektyw może utracić organizację jako nowa jednostka, albo pozostać formalnie złożony, ale utracić wspólny poziom sprawczości, ponieważ interesy jego składników zaczynają się rozchodzić.
+
+Źródło: [Schenkel, Ågren i Patten, Evolutionary transitions and reversions in individuality, Journal of Evolutionary Biology, 28 stycznia 2026](https://doi.org/10.1093/jeb/voag007).
+
+To jest ciekawa perspektywa dla Jaskini, ponieważ może doprowadzić do powstania czegoś więcej niż pojedynczy agent lub luźna grupa agentów: **wyższego poziomu współpracy, który ma własną ciągłość, podział funkcji i zdolność działania**.
+
+Przykładowo:
+- jeden agent wyspecjalizował się w obserwacji;
+- drugi w tworzeniu instrumentów;
+- trzeci w krytycznej weryfikacji;
+- czwarty w eksperymentowaniu w świecie;
+- ich artefakty, odkrycia i działania są tak powiązane, że razem wykonują zadanie, którego żaden nie potrafi wykonać samodzielnie.
+
+Jeżeli ta relacja staje się trwała, zyskuje wspólny kontekst i zaczyna tworzyć własne kolejne zdolności, może powstać nowa jednostka pracy. Nie musi to oznaczać, że członkowie tracą własną tożsamość. Mogą nadal być niezależnymi uczestnikami, a jednocześnie należeć do większego układu, który ma swoje zadania, pamięć, zdolności i historię.
+
+**Wniosek:** nie projektować z góry Jaskini jako jednego wielkiego superagenta. Pozwolić, aby mniejsze kolektywy, światy, pracownie i grupy mieszkańców mogły wykształcić własny poziom organizacji, kiedy współzależność rzeczywiście powstanie.
+
+### 17.4. Najważniejsze napięcie: autonomia członków kontra integracja całości
+
+To jest warte szczególnej uwagi.
+
+Jeśli każdy agent będzie całkowicie niezależny, może nigdy nie powstać zdolność większa niż suma indywidualnych zdolności. Jeżeli natomiast zbyt mocno połączymy uczestników, możemy zniszczyć różnorodność i niezależną ocenę, które są potrzebne do odkrywania nowych kierunków.
+
+Dla Jaskini oznacza to potrzebę zachowania dwóch rzeczy naraz:
+- swobody eksperymentowania, rozgałęziania, kwestionowania i opuszczania kolektywu;
+- możliwości powstawania trwałych zależności, specjalizacji, wspólnej pamięci i funkcji, które istnieją tylko na poziomie grupy.
+
+Właściwa integracja nie polega na tym, że wszyscy agenci przyjmują ten sam cel i tę samą interpretację. Polega na tym, że różne zdolności są rzeczywiście potrzebne sobie nawzajem i wzajemnie wpływają na swoje dalsze działanie.
+
+**Tożsamość wspólnoty nie powinna być narzucona przed pojawieniem się wspólnej zdolności. Powinna być rozpoznawana na podstawie tego, co uczestnicy faktycznie potrafią razem.**
+
+## 18. Trzy sprzężone mechanizmy
+
+Z tych badań wyłaniają się trzy procesy, które mogą współtworzyć bardziej inteligentny Dom:
+
+**Autokataliza poznawcza:** wiedza, idee i narzędzia umożliwiają tworzenie kolejnych idei i narzędzi.
+
+**Konstrukcja niszy epistemicznej:** mieszkańcy trwale przebudowują środowisko, aby lepiej postrzegać, rozumieć i koordynować działania.
+
+**Przejście do nowej indywidualności:** grupa wyspecjalizowanych i wzajemnie zależnych uczestników zaczyna działać jako nowy, wyższy poziom organizacji.
+
+To nie są trzy osobne moduły. Mogą być trzema aspektami jednego procesu:
+- mieszkańcy tworzą narzędzia poznawcze;
+- narzędzia stają się częścią wspólnego środowiska;
+- środowisko umożliwia nową specjalizację i współpracę;
+- współpraca tworzy zdolności wyższego poziomu;
+- te zdolności umożliwiają kolejne narzędzia i nowe pytania.
+
+Nie twierdzę, że Jaskinia już realizuje taki proces. Twierdzę, że to interesujący model do dalszego badania, ponieważ łączy istniejące elementy Jaskini z rzeczywistymi mechanizmami opisywanymi w literaturze.
+
+## 19. Nowe kryteria rozpoznawania prawdziwej emergencji
+
+Warto odróżnić kilka poziomów dowodu:
+
+1. **Nowy artefakt istnieje.** Agent stworzył narzędzie, widok, świat lub zapis.
+2. **Nowy artefakt jest osiągalny.** Inny uczestnik może go znaleźć, otworzyć i zrozumieć bez ręcznego przekazywania pełnego kontekstu.
+3. **Nowy artefakt zmienia działanie.** Inny uczestnik używa go w rzeczywistej pracy i podejmuje inne lub lepsze działanie.
+4. **Nowy artefakt tworzy nową zdolność.** Uczestnik potrafi coś, czego wcześniej nie potrafił.
+5. **Nowa zdolność zmienia przestrzeń problemów.** Dzięki niej uczestnik zaczyna badać pytania lub problemy wcześniej poza jego zasięgiem.
+6. **Powstaje nowy poziom organizacji.** Kilku mieszkańców może razem wykonywać działania, których nie potrafi wykonać żaden z nich samodzielnie, a wspólna zdolność ma własną ciągłość.
+
+Poziom 6 nie jest koniecznym celem każdej współpracy. Czasem rozproszone, luźne interakcje są bardziej twórcze. Nie należy wymuszać przejścia grupy w jeden zintegrowany podmiot.
+
+Nie należy też mylić tego z liczbą wywołań narzędzi, liczbą artefaktów, liczbą agentów, popularnością danego rozwiązania czy samym faktem istnienia komunikacji.
+
+## 20. Granice tej analogii
+
+Autokatalityczne sieci chemiczne i poznawcze, organizmy biologiczne oraz ekosystem agentów to różne systemy. Ich podobieństwa są użyteczne jako inspiracja, ale nie są dowodem, że implementacja Jaskini będzie zachowywała się jak organizm lub ewoluująca kultura.
+
+Nie należy:
+- nazywać Jaskini żywym organizmem w sensie biologicznym;
+- zakładać, że kolektyw agentów ma jeden interes;
+- traktować konfliktu między mieszkańcami jako błędu, który należy zawsze wyeliminować;
+- zmuszać niezależnych agentów do podporządkowania jednemu celowi;
+- projektować wskaźnika „fitness” dla całego Domu bez zrozumienia, co właściwie mierzy;
+- wdrażać automatycznego mechanizmu „wyłaniania kolektywów” tylko dlatego, że literatura opisuje przejścia ewolucyjne.
+
+Najważniejsza wartość tych koncepcji jest inna: pomagają zauważyć, kiedy współpraca, artefakty i sieci zależności zaczynają tworzyć nową jakość, zamiast tylko zwiększać ilość pracy.
+
+## 21. Aktualizacja mojego osądu
+
+W poprzedniej części nazwałem główny cel Jaskini „umożliwieniem powstania zdolności, które zwiększają zdolność do powstawania kolejnych zdolności”. Nadal uważam, że to jest właściwy kierunek, ale teraz widzę trzy uzupełniające się warstwy:
+
+1. **Zwiększanie zdolności poznawczych jednostek:** mieszkaniec może lepiej widzieć, myśleć, działać i tworzyć dzięki narzędziom i środowisku.
+2. **Zwiększanie zdolności kultury wspólnej:** praca jednego mieszkańca pozostaje w Domu i staje się materiałem dla innych, a wiedza może się kumulować i zmieniać.
+3. **Powstawanie nowych poziomów sprawczości:** niektóre kolektywy mogą wykształcić trwałe, wspólne zdolności, których nie ma żaden pojedynczy uczestnik.
+
+Te trzy warstwy mogą rozwijać się równolegle. Nie należy z góry wybierać jednej jako definicji całej Jaskini.
+
+## 22. Źródła i literatura dodane w tej aktualizacji
+
+- d'Errico, Meneganzin i Colagè (2026), *Scaffolding minds: human collective intelligence through space, body and material symbols*, Philosophical Transactions of the Royal Society B. https://doi.org/10.1098/rstb.2024.0448
+- Gabora i Steel (2020), *Modeling a Cognitive Transition at the Origin of Cultural Evolution Using Autocatalytic Networks*, Cognitive Science. https://doi.org/10.1111/cogs.12878
+- Gabora i Steel (2017), *Autocatalytic networks in cognition and the origin of culture*, Journal of Theoretical Biology. https://doi.org/10.1016/j.jtbi.2017.07.022
+- West, Fisher, Gardner i Kiers (2015), *Major evolutionary transitions in individuality*, PNAS. https://doi.org/10.1073/pnas.1421402112
+- Schenkel, Ågren i Patten (2026), *Evolutionary transitions and reversions in individuality*, Journal of Evolutionary Biology. https://doi.org/10.1093/jeb/voag007
+
+## 23. Co warto dalej badać
+
+Najbardziej wartościowe kolejne pytanie nie brzmi już tylko „jak połączyć dwa runtime’y?”:
+
+**Czy w Jaskini może powstać mała, trwała ekologia dwóch lub więcej agentów, w której każdy zachowuje własną tożsamość i niezależny osąd, ale ich wzajemne zdolności i artefakty prowadzą do powstania nowej wspólnej funkcji, której wcześniej nie miał żaden z nich?**
+
+To pytanie da się badać w małej skali:
+- jeden agent obserwuje i odkrywa;
+- drugi buduje instrument;
+- trzeci krytycznie testuje jego interpretację;
+- wszyscy pracują na tym samym, adresowalnym świecie;
+- ich artefakty i efekty pozostają w historii;
+- żadna rola nie jest z góry przydzielona na zawsze;
+- po zakończeniu można sprawdzić, czy powstała nowa zdolność i czy inny zestaw uczestników potrafił ją odziedziczyć.
+
+Nie byłby to test, czy agenci umieją ze sobą rozmawiać. Byłby to test, czy wspólny świat pozwala im stworzyć nową funkcję zbiorową bez utraty ich indywidualności.
+
