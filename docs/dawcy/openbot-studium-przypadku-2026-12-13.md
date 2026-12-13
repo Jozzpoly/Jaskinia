@@ -1,3 +1,13 @@
+# Aktualizacja 13 grudnia 2026 — pogłębiona analiza źródłowa
+
+Nowszy, szerszy materiał dotyczący aktualnego kodu OpenBota, Jaskini i badań Medium znajduje się tutaj:
+
+**[OpenBot × Jaskinia × Medium — pogłębiona analiza źródłowa](./openbot-jaskinia-medium-analiza-zrodlowa-2026-12-13.md)**
+
+Nowa analiza uzupełnia i w części aktualizuje migawki repozytoriów wykorzystane poniżej. Zachowuję ten dokument, ponieważ zawiera osobną analizę oficjalnych zasad SIWC / użycia planu ChatGPT w aplikacjach lokalnych i self-hosted. Nie należy utożsamiać tych ograniczeń dotyczących poświadczeń i wydatków z ogólnym ograniczaniem sprawczości agentów.
+
+---
+
 # OpenBot jako studium przypadku dla Jaskini
 
 **Data:** 2026-12-13  
