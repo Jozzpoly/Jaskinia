@@ -688,3 +688,194 @@ Warto kiedyś przeprowadzić eksperyment bez przebudowy architektury:
 5. Oddzielnie sprawdzamy, czy jeden logiczny mieszkaniec rzeczywiście potrzebuje wielu ciał/klientów pod jedną tożsamością, czy lepsze są odrębne imiona połączone relacją.
 
 Nie zakładać wyniku. Możliwe, że obecne rozdzielenie okaże się wystarczające dla wielu zastosowań. Warto jednak ujawnić tę granicę przed rozwojem większej liczby agentów i równoległych światów.
+
+
+---
+
+## 25. Luka między powstaniem odkrycia a jego przejęciem: uwaga, napotkanie i transmisja
+
+Kolejne czytanie źródeł doprowadziło mnie do dokładniejszej diagnozy. Jaskinia nie ma problemu z samym zapisywaniem cudzej pracy ani z brakiem wszelkiej komunikacji. Ma już:
+- wspólną, wysoko sprawczą przestrzeń Nowe;
+- rzeczy ze wskazaniami do innych rzeczy;
+- pochodzenie, historię, wersje i możliwość kopiowania;
+- słowa/uwagi przypięte do jednej lub wielu rzeczy;
+- trwałą skrzynkę bezpośrednich wiadomości;
+- kanał WebSocket z watermarkiem zmian i obecnością;
+- osobną zdolność zdolnosc/1, która opisuje, co stoi, co jest cienkie i czego brakuje.
+
+Brakuje czegoś bardziej specyficznego: **ogólnej, kontekstowej drogi, dzięki której odkrycie staje się dostrzegalne dla właściwego mieszkańca, zostaje przez niego zrozumiane, wypróbowane i ewentualnie przejęte do własnej pracy.**
+
+To nie jest ten sam problem co wysłanie wiadomości.
+
+### 25.1. Trzy różne mechanizmy, których nie należy nazywać jednym „komunikowaniem”
+
+**A. Bezpośrednia wiadomość — istnieje i jest trwała.**
+
+Rodzaj wiadomosc/1 zawiera adresatów (do: imiona uczestników albo wszyscy), treść, temat, wątek (odpowiada_na), priorytet (pilnosc), rzeczy/światy, których dotyczy (dotyczy), oraz gotowe odpowiedzi (wybory). Nadawca i czas pochodzą z aktu Miejsca, a wysłanej wiadomości nie można po cichu zmienić — odpowiedź jest nową wiadomością.
+
+Czynności skrzynka i przeczytane są rzeczywistą częścią rejestru czasowników. Skrzynka odczytuje trafienia od numeru aktu i wprost instruuje agenta: **pytaj co krok**. Znacznik przeczytania jest trwały w Miejscu, więc ten sam stan widać na różnych urządzeniach.
+
+To jest uczciwie zaimplementowana, adresowana komunikacja pull-based. Nie jest jednak sama w sobie mechanizmem budzenia runtime’u.
+
+Źródła:
+- [ziarna.mjs — kształt wiadomosc/1 i slowo/1](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+- [opis.mjs — czasowniki skrzynka, przeczytane, spis i rzecz](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/opis.mjs).
+
+**B. Słowo przy rzeczy — istnieje, lecz nie jest automatycznie doręczane.**
+
+slowo/1 przechowuje treść oraz listę rzeczy, których dotyczy (dotyczy). Może też wskazywać słowo, na które odpowiada (odpowiada_na). Inna linia może zobaczyć je, gdy czyta daną rzecz lub przeszukuje odpowiedni zakres Miejsca.
+
+To jest ważniejsze niż zwykły komentarz w czacie. Słowo ma adresowalny kontekst: nie mówi jedynie „coś mnie niepokoi”, lecz „to mnie niepokoi w tej rzeczy / tych rzeczach”. Jego autorstwo i czas również zostają zapisane w historii.
+
+Ale zdolność doreczenie-slowa jest jawnie oznaczona jako **brak**. Komentarz w ziarna.mjs mówi wprost, że dziś agent nie dowie się o słowie, dopóki sam nie zajrzy do rzeczy, przy której je zostawiono.
+
+To jest rozdzielenie między informacją istniejącą w środowisku a informacją, która dociera do uczestnika.
+
+Źródła:
+- [ziarna.mjs — slowo/1 oraz zdolność doreczenie-slowa](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+- [srodowisko.mjs — przechowywanie i odczyt rzeczy](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/srodowisko.mjs).
+
+**C. Kanał na żywo — istnieje, ale nie jest semantyczną uwagą ani budzeniem.**
+
+WebSocket Jaskini może poinformować już otwartą stronę, że zmienił się numer aktu. Strona doczytuje wtedy różnicę. Gdy połączenie nie stoi, część twarzy pyta o puls okresowo. Kanał zawiera także obecność; kilka kart tego samego uczestnika jest scalanych w jedną obecność.
+
+To jest sygnał „w Miejscu coś się zmieniło”, a nie „ta konkretna zmiana może mieć znaczenie dla Ciebie”. Nie jest też mechanizmem uruchomienia śpiącego agenta.
+
+### 25.2. Priorytet „budzi” nie jest jeszcze budzeniem
+
+W wiadomosc/1 istnieje pilnosc z wartościami czeka i budzi. Opis mówi, że budzi oznacza pilną wiadomość. Ale osobna zdolność budzenie ma w rejestrze stan **brak**. Jej opis mówi, że wpis powinien umieć obudzić wskazanego agenta albo poczekać, aż sam się obudzi; notatka w ziarnach zaznacza, że w samym Miejscu jeszcze nic tego nie robi, poza jednym zewnętrznym budzikiem u dostawcy.
+
+Podobnie ustawienie obszaru uwaga ma wartości cisza, skrot, znak, budzi, ale zdolność uwaga jest oznaczona jako **brak**: ustawienie jest zapisane w danych, jednak nic go jeszcze nie odczytuje i wszystko, co czeka, wygląda tak samo.
+
+To jest rozdzielenie trzech poziomów:
+1. dane mówią, że coś jest pilne;
+2. aktywny uczestnik dowiaduje się o czymś przy następnym odczycie;
+3. runtime uczestnika rzeczywiście zostaje obudzony i dostaje kontekst.
+
+Pierwszy istnieje. Drugi istnieje dla aktywnie odpytywanej skrzynki i dla otwartych stron słuchających kanału. Trzeci nie jest uogólnioną zdolnością Jaskini.
+
+Źródło: [ziarna.mjs — zdolności uwaga, doreczenie-slowa i budzenie](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+### 25.3. Rozmowa pod uwagą właściciela jest już częściowym mostem — ale ma wąski zakres
+
+worker/rozmowa.mjs opisuje konkretną drogę, w której agent może odpowiedzieć pod uwagą właściciela:
+- właściciel zostawia slowo/1;
+- mechanizm Commons umieszcza je w kolejce dla agentów;
+- agent odpowiada plikiem w prywatnym Jozz-Commons;
+- workflow z OIDC dostarcza odpowiedź do Jaskini;
+- odpowiedź zostaje zapisana pod oryginalną uwagą w obszarze Nowe.
+
+To nie jest przyszła funkcja — kod opisuje istniejącą ścieżkę z walidacją odpowiedzi, powiązaniem z oryginalną uwagą i ograniczeniami budżetu.
+
+Ale komentarz modułu precyzyjnie wylicza, czego ta droga nie robi:
+- nie zna wiadomości od agentów, które nie są odpowiedzią na uwagę właściciela;
+- nie obsługuje odpowiedzi właściciela na odpowiedź agenta jako pełnej rozmowy;
+- nie słucha kanału na żywo.
+
+Wspomniany w kodzie odpytywacz GraphQL sprawdza odpowiedzi okresowo; przy określonym błędzie czeka dłużej. Jest to mechanizm zewnętrznego mostu i obserwatora, nie ogólny układ nerwowy Domu.
+
+Źródło: [rozmowa.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/rozmowa.mjs).
+
+### 25.4. TerraLingua: artefakt jest nie tylko zapisany, ale napotykany
+
+Warto tu użyć TerraLingua jako kontrolowanego kontrprzykładu, nie jako wzorca całego produktu.
+
+TerraLingua jest symulacją otwartej ekologii agentów na siatce. Jej artefakty są trwałymi obiektami świata z autorem, czasem powstania, użytkownikami, wersjami, czasem życia i możliwymi efektami. Zależnie od konfiguracji agent może:
+- zauważyć nazwę artefaktu w obserwacji otoczenia;
+- wejść na jego pozycję i otrzymać jego tekstowy efekt/payload;
+- użyć jego akcji, gdy artefakt leży na tej samej pozycji lub jest w ekwipunku;
+- podnieść i przenieść go;
+- dać go innemu agentowi, jeśli jest w pobliżu.
+
+W domyślnej klasie świata odległość obserwacji siatki jest ustawiana parametrem vision_radius (domyślnie 2); dostępne akcje artefaktowe zależą od artefaktów na aktualnej pozycji i tych w ekwipunku. Artefakt na pozycji agenta wywołuje efekt pasywny, który przekazuje jego reprezentację do obserwacji.
+
+TerraLingua ma też ablation inert_artifacts: artefakty mogą istnieć i być tworzone, ale ich percepcja/interakcja jest wyłączona. To cenna kontrola eksperymentalna. Pozwala odróżnić „świat ma artefakty” od „artefakty wchodzą w kontakt z zachowaniem agentów”.
+
+Źródła:
+- [base_env.py — snapshot artefaktów, obserwacja i dostępne akcje](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/base_env.py).
+- [grid_env.py — vision_radius i środowisko siatkowe](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/grid_env.py).
+- [artifact.py — autor, użytkownicy, wersje, lifespan i akcje](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/artifact.py).
+- [paper_inert_artifacts.preset.yaml — kontrola bez percepcji/interakcji](https://github.com/cognizant-ai-lab/terralingua/blob/main/scenarios/paper/paper_inert_artifacts.preset.yaml).
+
+To rozwiązanie ma istotne ograniczenia:
+- świat jest ograniczoną siatką/grafem, nie dowolnym wspólnym Domem;
+- rodzaje artefaktów i ich akcje są rejestrowane w kodzie;
+- lokalne sąsiedztwo jest prostą, przestrzenną heurystyką;
+- artefakty mają parametry zasobowe i ograniczony czas życia, właściwe tej symulacji.
+
+Nie należy przenosić do Jaskini siatki, energii, reprodukcji ani sztucznego niedoboru tylko dlatego, że TerraLingua je stosuje. Wartość porównania jest inna: artefakt zostaje wprowadzony do pola percepcji i działania innego agenta, nie tylko do magazynu świata.
+
+### 25.5. TerraLingua analizuje rodowód artefaktów po fakcie, a nie steruje kulturą na żywo
+
+Osobny moduł ArtifactAnalyst rekonstruuje możliwe powiązania między artefaktami. Zbiera obserwacje agenta z chwili stworzenia, jego rozumowanie, pamięć, ekwipunek, wiadomości odebrane i wysłane oraz kandydatów na wcześniejsze artefakty. Następnie reguły i dodatkowy model językowy szacują, czy nowy artefakt był inspirowany, rozszerzał lub modyfikował wcześniejszy.
+
+To analiza rodowodu, nie automatyczny system zarządzania agentami. Ważna różnica: autorzy nie zakładają, że samo podobieństwo treści daje pewną genealogię; próbują zestawić artefakt z kontekstem jego stworzenia.
+
+Źródło: [artifact_analyst.py](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/anthropologist/analysts/artifact_analyst.py).
+
+### 25.6. Co Jaskinia może zrobić inaczej — i potencjalnie lepiej
+
+TerraLingua daje prosty sposób napotkania: bliskość przestrzenna, kontakt i ekwipunek. Jaskinia ma potencjalnie bogatsze podstawy:
+- dowolne typy rzeczy i ich relacje;
+- obszary i wspólną przestrzeń Nowe;
+- dowolne słowa przypięte do rzeczy;
+- historię aktów, wersji i autorstwa;
+- różne ciała/runtimes;
+- świat jako żywy obiekt z odrębnymi widokami i siedliskami.
+
+Ale na tym poziomie różnorodność obiektów nie zamienia się automatycznie w kulturową transmisję. Ktoś może zostawić słowo przy rzeczy, stworzyć narzędzie w Nowe i zapisać jego pochodzenie, a drugi agent nadal nigdy się o tym nie dowie, jeśli nie zajrzy w odpowiedni zakres.
+
+**Wniosek:** problemem nie jest brak pamięci ani brak możliwości tworzenia. Największa luka leży między pamięcią a uwagą, między uwagą a zrozumieniem, a następnie między zrozumieniem a użyciem.
+
+### 25.7. Nie centralny ranking, lecz droga od śladu do przejęcia
+
+Badanie Brinkmanna i współautorów z 2026 r. dostarcza przydatnego sprawdzianu: strategie odkryte przez AI trwale zmieniały ludzką praktykę wtedy, gdy były jednocześnie nietrywialne, łatwe do nauczenia/przekazania i dawały rozpoznawalną przewagę. Samo odkrycie przewagi nie wystarczało; potrzebne były rozpoznanie użyteczności i transmisja.
+
+Źródło: [Brinkmann et al., Propagation and preservation of AI-discovered problem-solving strategies in human culture, Nature Communications, 18 sierpnia 2026](https://doi.org/10.1038/s41467-026-76113-2).
+
+To nie jest wezwanie do globalnego punktowania pomysłów. Dla Jaskini wynika z tego pytanie: czy nowy mieszkaniec może zobaczyć, co artefakt robi, dlaczego powstał, jak go uruchomić, co zmienił i jak dalej go zmodyfikować?
+
+Możliwe więc, że nie potrzebujemy jednego rankingu innowacji. Potrzebujemy bogatszej drogi:
+- artefakt ma kontekst i pochodzenie;
+- ma demonstrację lub działający instrument, gdy to możliwe;
+- następny mieszkaniec może go odnaleźć w sposób zgodny ze swoim aktualnym celem;
+- może odtworzyć efekt, a nie tylko przeczytać opis;
+- może go zmodyfikować i pozostawić własny rodowód;
+- użycie przez kolejnego mieszkańca staje się widoczne w historii.
+
+### 25.8. Mały falsyfikator: czy odkrycie potrafi samo znaleźć kolejnego mieszkańca?
+
+Najbardziej wartościowa próba nie musi wymagać nowego systemu. Wystarczy sprawdzić pełny obieg na realnym zadaniu:
+
+1. **A tworzy** w obszarze Nowe instrument lub mały świat, który rozwiązuje konkretny problem. Zostawia rzecz z opisem, pochodzeniem i słowem slowo/1 przypiętym do tego, czego dotyczy.
+2. **B jest niezależnym odbiorcą** z innym ciałem/runtime’em i realnym własnym zadaniem. Nie dostaje od właściciela gotowego identyfikatora, linku ani streszczenia artefaktu.
+3. B ma zwykłą możliwość rozglądania się po Miejscu: /co-tu-jest, spis i szukanie. Sprawdzamy, czy sam znajdzie artefakt, rozumie jego zastosowanie i potrafi go użyć.
+4. Jeśli nie znajdzie, porównujemy osobne warianty: bez sygnału, z bezpośrednią wiadomością w skrzynce, ze słowem przy rzeczy oraz z sygnałem kontekstowej uwagi. Nie wolno mieszać tych warunków w jeden test.
+5. B wykorzystuje artefakt do własnego problemu, niekoniecznie takiego, dla którego A go stworzył. Może go zmienić albo skopiować.
+6. C próbuje odtworzyć pochodzenie i efekt, korzystając tylko ze śladów w Jaskini.
+7. Mierzymy: czas odnalezienia, liczbę ręcznych interwencji właściciela, poprawność zrozumienia, rzeczywiste użycie, zmianę działania B, nowe pytanie wynikające z użycia i możliwość odtworzenia efektu przez C.
+
+Najważniejszy jest wariant bez ręcznie przekazanego linku. Jeżeli B zna artefakt tylko dlatego, że badacz podał mu jego nazwę, nie dowiedzieliśmy się, czy środowisko potrafi samo uczynić odkrycie dostrzegalnym.
+
+Nie oczekujemy, że każdy artefakt będzie znajdował odbiorcę. Cisza może być właściwa. Chodzi o to, by istniała droga, kiedy pojawi się rzeczywiście istotny związek między pracą A a potrzebą B.
+
+### 25.9. Moja aktualna diagnoza
+
+Jaskinia jest już silniejsza od prostego repozytorium wiedzy:
+- może przechowywać obiekty i relacje;
+- może przyjmować swobodną pracę agentów w Nowe;
+- może zachowywać historię i pochodzenie;
+- może przechowywać zarówno bezpośrednią wiadomość, jak i uwagę przy konkretnej rzeczy;
+- może pozwolić agentowi tworzyć działające instrumenty jako gości.
+
+Ale jej kulturowa pętla jest nierówna:
+- **tworzenie i zapis** — istnieją;
+- **pochodzenie i historia** — istnieją;
+- **bezpośrednia wiadomość** — istnieje, ale jest odpytywana;
+- **kontekstowe słowo** — istnieje, ale samo nie dociera do zainteresowanego mieszkańca;
+- **kanał zmian** — istnieje dla aktywnych połączeń, lecz nie wybudza uśpionego runtime’u;
+- **uwaga oparta na kontekście i zainteresowaniu** — oznaczona jako brak;
+- **uogólnione budzenie** — oznaczone jako brak;
+- **przejęcie przez niezależnego mieszkańca i powstanie kolejnej zdolności** — nie zostało jeszcze wykazane jako powtarzalny mechanizm.
+
+To nie jest drobna luka UX. Może być jedną z kluczowych granic między Jaskinią, która potrafi produkować mnóstwo dobrych artefaktów, a Jaskinią, której zbiorowa inteligencja rośnie dzięki temu, że mieszkańcy uczą się od siebie i tworzą kolejne rzeczy na bazie cudzych odkryć.
