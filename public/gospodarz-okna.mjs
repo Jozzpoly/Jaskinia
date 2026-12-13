@@ -43,7 +43,7 @@ function bezpiecznaNazwaEksportu(wartosc) {
   if (typeof wartosc !== 'string') return null;
   let nazwa;
   try { nazwa = wartosc.normalize('NFC'); } catch { nazwa = wartosc; }
-  nazwa = nazwa.split('/').join('_').split(String.fromCharCode(92)).join('_');
+  nazwa = nazwa.split('/').pop().split(String.fromCharCode(92)).pop();
   nazwa = Array.from(nazwa).filter((znak) => {
     const kod = znak.codePointAt(0);
     return kod >= 32 && kod !== 127;
