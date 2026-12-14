@@ -101,16 +101,24 @@ Gotowy GIF jest sprawdzany bajtowo (`GIF89a`, trailer `0x3b`, MIME i limit 64 Mi
 
 Próba integracyjna: `public/proby/gif-maker-gosc/index.html`. Uruchamia gościa w sandboxie bez `allow-downloads` i `allow-same-origin`; mock host odpowiada kontraktem `okno/2` i sprawdza odebrany Blob. W fixture działa `?selftest=1&hosttest=1`: gość sam tworzy trzy syntetyczne PNG i oczekuje ACK od gospodarza.
 
-## Odtwarzalność i test gościa — 14 XII 2026, 09:32 UTC
+## Odtwarzalność, importer i test gościa — 14 XII 2026, 12:36 UTC
 
-Generator `tools/buduj-gif-maker-gosc.mjs` zawiera teraz jawny, ograniczony bundler modułów używanych przez F1. Wygenerowany HTML ma jeden inline `<script type="module">` (wbudowany samosprawdzian używa top-level `await`), bez importów ESM, zewnętrznych skryptów/stylów, Workera i ruchu sieciowego. CSP pozostaje z `worker-src 'none'` oraz `connect-src 'none'`.
+Generator `tools/buduj-gif-maker-gosc.mjs` ma jawny, ograniczony bundler modułów F1. Wygenerowany HTML zawiera jeden inline `<script type="module">` (wbudowany samosprawdzian używa top-level `await`), bez importów ESM, zewnętrznych skryptów/stylów, Workera i ruchu sieciowego. CSP pozostaje z `worker-src 'none'` oraz `connect-src 'none'`. Test generatora porównuje wygenerowany HTML byte-for-byte z zapisanym `guest.html`.
 
-Test generatora porównuje wygenerowany HTML byte-for-byte z zapisanym `guest.html`. CI [49254899067](https://github.com/Jozzpoly/Jaskinia/actions/runs/49254899067) dla SHA `3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c` zakończyło się **1098/1098 PASS**, wraz ze strażnikiem drzewa, raportem DROGI i walidatorem ciągłości.
+### Import rozstrzyga bajtowa sygnatura
+
+Importer nie filtruje już plików po `File.type` ani rozszerzeniu i selektory nie ograniczają `accept` do `.png`. Każdy wybrany plik jest sprawdzany po ośmiu bajtach sygnatury PNG przed `createImageBitmap`. Nieprawidłowe wejścia pozostają widoczne jako błędne zamiast znikać bez śladu. Ręczna sekwencja mówi o wszystkich wybranych plikach, nie tylko o PNG.
+
+Regresja jest sprawdzana dwiema drogami:
+- Node: `hasPngFileSignature` akceptuje prawdziwy PNG z MIME `application/octet-stream` i rozszerzeniem `.frame`.
+- Opera: selftest tworzy trzy pliki `.frame` z MIME `application/octet-stream`, importuje je przez tę samą ścieżkę co użytkownik i sprawdza dekodowanie oraz wynik GIF.
+
+CI [49287258821](https://github.com/Jozzpoly/Jaskinia/actions/runs/49287258821) dla SHA `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`: **1099/1099 testów Node PASS**, strażnik drzewa PASS (1033 uwagi informacyjne przepuszczone), `DROGI.md` 29/29 PASS. Pierwszy workflow zakończył się błędem wyłącznie dlatego, że `KONTYNUACJA.json` nie obejmowała jeszcze pięciu zmienionych plików po starym anchorze; anchor został teraz przesunięty na ten SHA i pełne CI ma zostać powtórzone.
 
 W Operze na preview tej samej gałęzi:
-- standalone selftest: 17/17 PASS na trzech syntetycznych PNG 48×48;
-- fixture `/proby/gif-maker-gosc/`: PASS w sandboxie bez `allow-downloads` i `allow-same-origin`; handshake `hello/hi`, jeden Blob GIF89a, ACK gospodarza.
+- standalone selftest: **18/18 PASS** na trzech syntetycznych PNG 48×48, wszystkie `.frame` / `application/octet-stream`;
+- fixture `/proby/gif-maker-gosc/`: **PASS** w sandboxie bez `allow-downloads` i `allow-same-origin`; handshake `hello/hi`, jeden Blob GIF89a, ACK gospodarza; sam gość potwierdza `hostExportAcknowledged: OK`.
 
-**Produkcja:** Miejsce zawiera już rekord `gosc/1` GIF Maker (ID `vtr3h5gm8bk8x7a4s6vemdyygt`), wskazujący kod `6c8e55c2dc575358bc2debc748ada5f03b91a4615d55610d2d9fabeee5c116cb`. Produkcyjne `/api/zdrowie` potwierdza build z 14 XII 07:14:36 UTC. Nie potwierdziliśmy jednak, że zapisany produkcyjnie `kod/1` jest identyczny z najnowszym, odtwarzalnym artefaktem z SHA `3e0d3f67`; synchronizacja i test na prawdziwej twarzy produkcyjnej pozostają otwarte.
+**Produkcja:** Miejsce zawiera już rekord `gosc/1` GIF Maker (ID `vtr3h5gm8bk8x7a4s6vemdyygt`), wskazujący kod `6c8e55c2dc575358bc2debc748ada5f03b91a4615d55610d2d9fabeee5c116cb`. Produkcyjne `/api/zdrowie` ostatnio potwierdzało build z 14 XII 07:14:36 UTC. Nie potwierdziliśmy, że zapisany produkcyjnie `kod/1` jest identyczny z artefaktem z SHA `9b9743a9`; synchronizacja i test na prawdziwej twarzy produkcyjnej pozostają otwarte.
 
-**Ważne ograniczenia nadal obowiązują:** nie wykonano fizycznego pobrania z produkcyjnego paska na dysk, nie oceniono rzeczywistych renderów 3D, nie zmierzono dużych sekwencji i nie zaimplementowano MP4/WebM. Sam test syntetyczny nie jest akceptacją Właściciela.
+**Ograniczenia:** nie wykonano fizycznego pobrania z produkcyjnego paska na dysk, nie oceniono rzeczywistych renderów 3D, nie zmierzono dużych sekwencji i nie zaimplementowano MP4/WebM. Sam test syntetyczny nie jest akceptacją Właściciela.
