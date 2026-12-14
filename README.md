@@ -2,6 +2,8 @@
 
 Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budowany przez właściciela razem z agentami AI. W budowie.
 
+- **Wznawianie pracy:** [KONTYNUACJA.md](KONTYNUACJA.md) jest jednym aktualnym checkpointem operacyjnym; [protokół długich runów](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md) opisuje odzyskiwanie stanu, autonomię i dowody. Po przerwie zacznij od checkpointu, ale zweryfikuj go ze źródłami.
+
 - Kod jest jawny. Dane właściciela (notatki, werdykty, układy, materiały) żyją poza tym repo.
 - Na razie:
   - `tools/straznik.mjs`: strażnik granicy publiczne/prywatne, uruchamiany przed każdym commitem i w CI;
