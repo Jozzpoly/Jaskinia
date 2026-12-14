@@ -309,3 +309,14 @@ Nowy `sequence-names.test.mjs` obejmuje:
 - cztery nakładające się interpretacje numeracji, które powinny pozostać oznaczone jako niejednoznaczne, a nie być po cichu rozstrzygnięte.
 
 **Status po commicie:** implementacja i testy są na gałęzi `experiment/sequence-workbench-bridge`; pełne CI dla najnowszego commitu testowego `1ca4235eb5dcb9cbcd940fe9ff85e28bd5a0eb70` jest jeszcze do potwierdzenia. Samosprawdzian przeglądarkowy nowej strony przeszedł na poprzednim SHA implementacji manifestu `222b91a6fb09131e6a9ee356043c8400f337c3b7`.
+
+
+## Wpis 008 — synchronizacja artefaktu gościa po zmianie shared module (14 XII 2026)
+
+Zmiana `sequence-names.mjs` wpływa nie tylko na strony ESM. Jednoplikowy gość GIF Makera jest budowany przez `tools/buduj-gif-maker-gosc.mjs` i zawiera inline bundle tych modułów; test `tools/buduj-gif-maker-gosc.test.mjs` porównuje wygenerowany wynik z zapisanym `guest.html` byte-for-byte.
+
+Pierwszy CI po zmianie manifestu wykrył drift artefaktu: 1102/1103 testów przeszło, a jedynym błędem była rozbieżność wygenerowanego HTML z `guest.html`. Przyczyna była prawidłowa — dodany eksport `createSequenceManifest`, indeksy źródeł i bezpieczna projekcja nie mogły pojawić się w starym inline bundle.
+
+Zaktualizowano blok osadzonego modułu `sequence-names` w `guest.html` zgodnie z transformacją exportów z generatora. Nie zmieniano pozostałych modułów, CSS ani kontraktu hosta. Zmiana jest w commicie `9f10157b0229bee5781dfea7770a0df1b534363f`. **Nie nazywamy tego jeszcze potwierdzonym artefaktem generatora** — oczekujemy na test CI, który uruchamia rzeczywisty generator i porównuje cały plik byte-for-byte.
+
+To jest istotna właściwość ekosystemu narzędzi: wspólny moduł wymaga utrzymania wszystkich form dystrybucji, w tym bundle'ów samodzielnych, a nie tylko importów ESM w preview.
