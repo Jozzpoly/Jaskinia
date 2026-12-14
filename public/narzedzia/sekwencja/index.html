@@ -22,7 +22,7 @@
 <section class="panel"><h2>Wynik</h2><div id="status" class="muted" role="status">Oczekuję na materiał.</div><div id="results"></div></section>
 <footer>Rdzeń analizy: wspólny moduł sequence-names.mjs używany również przez GIF Maker. To eksperymentalny organ; analiza dotyczy nazw i ścieżek, nie zawartości obrazów.</footer>
 <script type="module">
-import { analyzeSequenceNames } from '../gif-maker/sequence-names.mjs?v=20261214-1';
+import { createSequenceManifest } from '../gif-maker/sequence-names.mjs?v=20261214-2';
 const $=id=>document.getElementById(id);
 let selected=[];
 function pathsFromText(){return $('paths').value.split(/\r?\n/u).map(s=>s.trim()).filter(Boolean)}
@@ -55,14 +55,14 @@ function render(data){
 function analyze(){
  const inputs=selected.length?selected:pathsFromText();
  $('source-count').textContent=inputs.length+' pozycji wejściowych'+(selected.length?' z lokalnego wyboru':' z tekstu');
- try{const data=analyzeSequenceNames(inputs);render(data);$('status').textContent='Analiza zakończona.'}catch(e){$('status').textContent='Błąd: '+e.message}
+ try{const data=createSequenceManifest(inputs);render(data);$('status').textContent='Analiza zakończona.'}catch(e){$('status').textContent='Błąd: '+e.message}
 }
 function setFiles(list){selected=Array.from(list).map(file=>({name:file.name,relativePath:file.webkitRelativePath||file.name,path:file.webkitRelativePath||file.name}));$('paths').value=selected.map(f=>f.path).join('\n');$('source-count').textContent=selected.length+' lokalnych ścieżek.'}
 $('files').addEventListener('change',e=>setFiles(e.target.files));
 $('folder').addEventListener('change',e=>setFiles(e.target.files));
 $('analyze').addEventListener('click',analyze);
 if(new URLSearchParams(location.search).has('selftest')){
- const data=analyzeSequenceNames(['turn_0001.png','turn_0002.png','turn_0004.png','notes.txt']);
+ const data=createSequenceManifest(['turn_0001.png','turn_0002.png','turn_0004.png','notes.txt']);
  const ok=data.candidates.length===1&&data.candidates[0].gaps.length===1&&data.unmatched.length===1;
  $('status').textContent=ok?'SELFTEST PASS':'SELFTEST FAIL';
  $('status').className=ok?'good':'warn';
