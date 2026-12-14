@@ -9,7 +9,7 @@
 - Gałąź robocza: `experiment/sequence-workbench-bridge`
 - Anchor stanu: `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T13:43:52.658Z
+- Zapisano: 2026-12-14T13:57:31.029Z
 
 ### Jawny zakres zmian po anchorze
 
@@ -138,22 +138,25 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Najnowszy CI run 49299764157 dla SHA b118869773c17c3872c90adfbdcc9bf22ed193d7 zakończył się SUCCESS: 1103/1103 testów Node, generator guest artifact byte-for-byte PASS (test 89), tree guard PASS, DROGI bez diffu i KONTYNUACJA --check PASS.
 - Świeży odczyt produkcyjnego Miejsca (akt 6387) wykazał nowy rekord Materiał (wyspa), id 8ky4kqpx14yj5s7x276c3fpm19, kod 387b20aee3b1db4d049693ca5fd68cbabe822fa1933b94dd6bdf22fa3bfe4e2d, opublikowany przez agent-muse-2 o 13:29:21Z. Opis deklaruje sygnaturowy import PNG i wyniki z rodowodem. Opera potwierdziła istnienie widoku/wyboru plików, ale nie przeprowadzono importu ani nie zobaczono wyniku; to obserwacja interfejsu, nie PASS funkcjonalny.
 - Zmapowano roboczą hipotezę łańcucha zdolności: Materiał (przyjęcie i inspekcja źródeł) → Sekwencja (porządek i ostrzeżenia) → Czas (indeks klatki z czasu i trybu) → GIF Maker (transformacja/eksport) → Przepis (opis procesu). Wszystkie te elementy istnieją jako rekordy/strony albo kod, ale przekazanie danych między nimi pozostaje nieudowodnione.
+- Dodano Wpis 011 do docs/uczenie-z-pracy-z-organami.md: rozdziela F1/GIF Maker, Studio R2, Jaskinia Materiały/Ruch, JURE, public/warsztat i zamrożone Feniks-Studio; potwierdza izolowany PASS R2 (CI 42878283069, 52/52 layout i 76/76 state); zapisuje krytyczną kolizję RigFrame vs AnimationFrame oraz szerokie kampanie Frame Maker Studio.
+- Przeanalizowano JURE main, HEAD d971b8b...: owner-tested rigging baseline, wyraźny podział SOURCE/AUTHOR/EVALUATED, BIND-00 potwierdzający pojedyncze wiązanie i falsyfikujący singleton jako model finalny. JURE pozostaje osobnym projektem wstrzymanym przed następną fazą; nie wykonano w nim zmian.
+- Sprawdzono nazwy TAKT/takt w dostępnych repozytoriach Jaskinia, Jozz-Cave-Workbench, JURE, FrameMatter-Lab, Jozz-Commons, Shared-Work-Medium-Lab i Feniks-Studio; nie znaleziono potwierdzonego repo/file/branch. Nie utożsamiać TAKT z Czas ani stoperem.
 
 ### Co pozostaje
 
-1. **material-organ-verification:** Uruchomić Materiał jako osadzony gość i przetestować rzeczywiste pliki: poprawny PNG z rozszerzeniem .data i MIME application/octet-stream, fałszywy plik .png oraz zwykły PNG. Sprawdzić wynik z sygnaturą, MIME, wymiarami i pochodzeniem.
+1. **material-organ-verification**: Uruchomić Materiał jako osadzony gość i przetestować rzeczywiste pliki: poprawny PNG z rozszerzeniem .data i MIME application/octet-stream, fałszywy plik .png oraz zwykły PNG. Sprawdzić wynik z sygnaturą, MIME, wymiarami i pochodzeniem.
    Kryterium: Rzeczywista próba potwierdza akceptację/odrzucenie po bajtach, widoczne błędy i stabilny opis wyjścia. Ustalić, czy wynik jest rzeczywiście możliwy do przekazania Sekwencji, czy to tylko ekran.
-2. **full-face-recipe-export:** Uruchomić Przepis wewnątrz pełnej twarzy Jaskini, potwierdzić że hi.umie zawiera export_file, nacisnąć Przekaż gospodarzowi i sprawdzić pojawienie się przycisku Pobierz w pasku gospodarza. Nie klikać Pobierz bez potrzeby.
+2. **full-face-recipe-export**: Uruchomić Przepis wewnątrz pełnej twarzy Jaskini, potwierdzić że hi.umie zawiera export_file, nacisnąć Przekaż gospodarzowi i sprawdzić pojawienie się przycisku Pobierz w pasku gospodarza. Nie klikać Pobierz bez potrzeby.
    Kryterium: W pełnym oknie, nie w top-level guest page, host przyjmuje JSON Blob i pokazuje go w toolbarze; gość odbiera result ACK. Zachować rozróżnienie między testem fixture a testem pełnej twarzy.
-3. **recipe-source-identity:** Połączyć przepis z jawnie wersjonowanym manifestem Sekwencji. Określić sposób rozpoznania/ponownego dostarczenia źródeł (hash, ścieżka, źródło-local ID lub artefakt) oraz brakujące parametry odtworzenia: timing, transformacje, kolor/alpha, exporter i wersję algorytmu.
+3. **recipe-source-identity**: Połączyć przepis z jawnie wersjonowanym manifestem Sekwencji. Określić sposób rozpoznania/ponownego dostarczenia źródeł (hash, ścieżka, źródło-local ID lub artefakt) oraz brakujące parametry odtworzenia: timing, transformacje, kolor/alpha, exporter i wersję algorytmu.
    Kryterium: Nowa sesja potrafi zweryfikować i odtworzyć źródła lub jasno raportuje, czego nie posiada; recipe nie obiecuje reprodukowalności na podstawie samych nazw plików.
-4. **second-consumer:** Zaprojektować minimalnego drugiego konsumenta analizatora z niezależnym celem; pierwsza hipoteza to contact sheet/storyboard dla turnaroundu, który porównuje ujęcia i orientacje bez eksportowania GIF-a. Zbudować dopiero po wykazaniu realnej użyteczności.
+4. **second-consumer**: Zaprojektować minimalnego drugiego konsumenta analizatora z niezależnym celem; pierwsza hipoteza to contact sheet/storyboard dla turnaroundu, który porównuje ujęcia i orientacje bez eksportowania GIF-a. Zbudować dopiero po wykazaniu realnej użyteczności.
    Kryterium: Drugi konsument używa wspólnego modułu lub jawnego kontraktu bez kopiowania algorytmu, rozwiązuje inną czynność niż GIF Maker, ma własny test i nie wymaga ogólnego edytora nodów.
-5. **guest-runtime-composition:** Zbadać, czy istnieje rzeczywisty mechanizm wywołania czasownika innego gościa albo wymiany typed payload przez gospodarza. Rozróżnić statyczne importy ESM, interfejsy samodzielnych wysp, host bridge export_file i RPC.
+5. **guest-runtime-composition**: Zbadać, czy istnieje rzeczywisty mechanizm wywołania czasownika innego gościa albo wymiany typed payload przez gospodarza. Rozróżnić statyczne importy ESM, interfejsy samodzielnych wysp, host bridge export_file i RPC.
    Kryterium: Wskazany dokładny kod i wykonany test end-to-end albo jednoznaczny dowód braku RPC; żadna deklaracja czasownika w metadanych nie jest mylona z implementacją.
-6. **owner-real-render:** Sprawdzić GIF Maker na rzeczywistym turnaroundzie 3D: import, prawdziwe pobranie z paska gospodarza, odtwarzanie pliku z dysku poza Jaskinią, dithering, gradienty, alpha i krawędzie. Potem telefon i profil dużej sekwencji.
+6. **owner-real-render**: Sprawdzić GIF Maker na rzeczywistym turnaroundzie 3D: import, prawdziwe pobranie z paska gospodarza, odtwarzanie pliku z dysku poza Jaskinią, dithering, gradienty, alpha i krawędzie. Potem telefon i profil dużej sekwencji.
    Kryterium: Rzeczywisty plik pobrany i odtworzony poprawnie, jawna ocena jakości oraz pomiar pamięci/czasu; bez uznawania syntetycznego selftestu za akceptację Właściciela.
-7. **video-export-research:** Po zamknięciu kosztów GIF zbadać realną drogę MP4/WebM i alternatywne enkodery, z uwzględnieniem ograniczeń przeglądarek, kodeków i pamięci.
+7. **video-export-research**: Po zamknięciu kosztów GIF zbadać realną drogę MP4/WebM i alternatywne enkodery, z uwzględnieniem ograniczeń przeglądarek, kodeków i pamięci.
    Kryterium: Porównanie z aktualną obsługą przeglądarek i konkretnym profilem turnaroundu; decyzja oparta o wynik, nie o samą listę formatów.
 
 ### Nierozstrzygnięte
@@ -171,6 +174,10 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Niezależna kontrola generatora guest.html po zmianie shared sequence-names.mjs pozostaje w CI; do czasu PASS nie uznawać wbudowanego artefaktu za zsynchronizowany.
 - Nowy organ Materiał jest opublikowany i ma interfejs wyboru plików, ale nie wykonano próby rzeczywistym PNG ani testu fałszywego .png; nie wiadomo jeszcze, czy jego wyjście można przekazać Sekwencji.
 - Hipotetyczny pipeline Materiał → Sekwencja → Czas → GIF Maker → Przepis nie ma wykazanego end-to-end transferu danych; obecnie to oddzielne interfejsy/rekordy i współdzielony kod tylko w branchowym preview.
+- Dokładna tożsamość i intencja linii TAKT pozostaje nieodzyskana w dostępnych repozytoriach; nie projektować jej na podstawie samej nazwy.
+- Frame Maker Studio nie występuje jako jedno kanoniczne repozytorium lub branch. R2, JURE, Ruch i F1 są odrębnymi dawcami; brak decyzji o wspólnym produkcie i pierwszym źródle testowym.
+- Studio R2 jest syntetycznym dowodem technicznym, nie Owner UX PASS; nie importowano jeszcze realnego modelu ani materiałów Właściciela.
+- JURE wymaga nowej fazy projektu reprezentacji/assembly dla wielu jednoczesnych bindingów; BIND-00 singleton jest sfalsyfikowany. Dokładny glTF z testu nie znajduje się w repo.
 
 ## Rejestr dowodów
 
@@ -430,7 +437,7 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T13:43:52.658Z
+Sprawdzone: 2026-12-14T13:57:31.029Z
 
 - **working_repository**: Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.
 - **working_branch**: experiment/sequence-workbench-bridge
@@ -462,6 +469,10 @@ Sprawdzone: 2026-12-14T13:43:52.658Z
 - **host_export**: Main commit af252d030e5872bda1954457027de3f08046d40a (PR #212) implements export_file; host-related source blob SHAs in main and branch are identical. Production /proby/export-file/ fixture passed in Opera 4/4. Full-face test with embedded Recipe remains pending. /api/zdrowie last reported Worker build 05b1ee2c... uploaded 2026-12-14T07:14:36Z; not used alone as proof that an opened Jaskinia page has refreshed assets.
 - **automation_limit**: TinyFish full-face automation request did not start because wallet balance was -0.28 USD; no click, file download or persistent change was performed. Opera was used only for direct read/screenshot and the fixture was allowed to run itself.
 - **chain_hypothesis**: Materiał -> Sekwencja -> Czas -> GIF Maker -> Przepis. Hypothesis for a coherent image-sequence workflow, not implemented runtime orchestration. Known real link: branch GIF Maker + branch Sequence page share ESM sequence-names.mjs; export_file transfers Blob to host toolbar, not to another island.
+- **studio_donor**: Jozzpoly/Jozz-Cave-Workbench branch experiment/browser-studio-r2-source-world-2026-11-10 HEAD 08d3599c624975529c8f0407d6a87c5b8cefa1c6; CI 42878283069 SUCCESS, native Jaskinia build + R2 source/world test + layout regressions 52/52 and state regressions 76/76. Experimental donor, do not merge into main; synthetic flame, no Owner assets.
+- **jure**: Jozzpoly/Jozz-Universal-Rig-Editor main HEAD d971b8bef5dd7c65b78884b6b449e1f5ab0e7425. README/STATUS: owner-tested rigid RigElement/RigFrame foundation; separate SOURCE provenance, authored truth, representation binding, evaluated motion/runtime. BIND-00 proved one exact binding and falsified singleton as final model. Next design phase paused. Do not equate RigFrame with animation frame.
+- **takt**: Search of accessible repo/file/branch references in Jaskinia, Jozz-Cave-Workbench, JURE, FrameMatter-Lab, Jozz-Commons, Shared-Work-Medium-Lab and Feniks-Studio found no confirmed TAKT line. Not the same as Czas by inference.
+- **frame_maker_studio**: No canonical Frame Maker Studio repo/branch found. Current evidence donors: F1 PNG sequence/GIF; Studio R2 hand-authored pixel animation + separate live simulation; Jaskinia v6.4 Materiały/Ruch 3D kinematics; JURE practical rig workbench; public/warsztat is a catalogue surface. Feniks-Studio remains frozen by prior Owner direction.
 
 ## Kontrakt odzyskiwania
 
