@@ -26,3 +26,9 @@ test('detects a PNG payload even when generic MIME is used',async()=>{
   const file = new Blob([signature],{type:'application/octet-stream'});
   assert.equal(await hasPngFileSignature(file),true);
 });
+
+
+test('recognizes PNG bytes with a generic MIME type and non-PNG extension',async()=>{
+  const file = new File([signature], 'turn_001.frame', { type: 'application/octet-stream' });
+  assert.equal(await hasPngFileSignature(file), true);
+});

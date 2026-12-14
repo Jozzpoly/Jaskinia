@@ -32,14 +32,14 @@
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
         <div class="drop-icon" aria-hidden="true">＋</div>
         <strong>Upuść tutaj pliki PNG</strong>
-        <span class="muted">Możesz wybrać wiele plików albo cały katalog</span>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Format sprawdzam po zawartości.</span>
         <div class="actions">
           <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
           <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
         </div>
       </div>
-      <input id="file-input" type="file" accept=".png,image/png" multiple hidden>
-      <input id="folder-input" type="file" accept=".png,image/png" webkitdirectory directory multiple hidden>
+      <input id="file-input" type="file" multiple hidden>
+      <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
       <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki PNG.</div>
       <div class="import-status selftest-status" id="selftest-state" role="status" aria-live="polite" hidden></div>
     </section>

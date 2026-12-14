@@ -23,6 +23,7 @@ test('guest generator emits a self-contained ES-module app', () => {
   assert.match(html, /type\s*:\s*["']export_file["']/);
   assert.match(html, /GIF89a/);
   assert.match(html, /hostExportAcknowledged/);
+  assert.match(html, /mimeAndExtensionAgnostic/);
 });
 
 test('checked-in guest artifact is exactly reproducible from current F1 sources', () => {

@@ -38,14 +38,14 @@ body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
         <div class="drop-icon" aria-hidden="true">＋</div>
         <strong>Upuść tutaj pliki PNG</strong>
-        <span class="muted">Możesz wybrać wiele plików albo cały katalog</span>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Format sprawdzam po zawartości.</span>
         <div class="actions">
           <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
           <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
         </div>
       </div>
-      <input id="file-input" type="file" accept=".png,image/png" multiple hidden>
-      <input id="folder-input" type="file" accept=".png,image/png" webkitdirectory directory multiple hidden>
+      <input id="file-input" type="file" multiple hidden>
+      <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
       <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki PNG.</div>
       <div class="import-status selftest-status" id="selftest-state" role="status" aria-live="polite" hidden></div>
     </section>
@@ -1998,12 +1998,7 @@ function filePath(file) {
   return file.webkitRelativePath || file.name;
 }
 
-function isPngCandidate(file) {
-  return file.type === 'image/png' || /\.png$/iu.test(file.name);
-}
-
 async function inspectFile(file) {
-  if (!isPngCandidate(file)) return { file, valid: false, error: 'Plik nie jest PNG.' };
   let bitmap;
   try {
     if (!await hasPngFileSignature(file)) {
@@ -2039,7 +2034,7 @@ function currentCandidate() {
 function selectManual() {
   ui.candidate.value = MANUAL;
   state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
-  $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie zaimportowane PNG. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
+  $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
   $('sequence-notice').className = 'notice warning';
   $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
 }
@@ -2076,7 +2071,7 @@ function updateCandidateList(analysis) {
   ui.candidate.replaceChildren();
   const manual = document.createElement('option');
   manual.value = MANUAL;
-  manual.textContent = 'Ręczna sekwencja — wszystkie PNG (' + state.files.length + ')';
+  manual.textContent = 'Ręczna sekwencja — wszystkie pliki (' + state.files.length + ')';
   ui.candidate.append(manual);
 
   for (const candidate of analysis.candidates) {
@@ -2299,11 +2294,9 @@ function updateControls() {
 async function importFiles(fileList) {
   const importToken = importGuard.begin();
   stopPlayback();
-  const incoming = [...fileList];
-  const files = incoming.filter(isPngCandidate);
-  const unsupported = incoming.length - files.length;
+  const files = [...fileList];
   if (!files.length) {
-    status(incoming.length ? 'Nie znaleziono plików PNG.' : 'Nie wybrano plików.', true);
+    status('Nie wybrano plików.', true);
     return;
   }
   state.files = [];
@@ -2312,7 +2305,7 @@ async function importFiles(fileList) {
   renderFrameList();
   updateControls();
   setPreviewEmpty('Sprawdzam pliki…');
-  status('Sprawdzam ' + files.length + ' plików PNG…');
+  status('Sprawdzam ' + files.length + ' plików pod kątem PNG…');
   try {
     const inspected = await inspectFiles(files, () => importGuard.isCurrent(importToken));
     if (!importGuard.isCurrent(importToken)) return;
@@ -2328,8 +2321,7 @@ async function importFiles(fileList) {
     const broken = state.files.length - valid;
     const notes = [];
     if (broken) notes.push('nieczytelne PNG: ' + broken);
-    if (unsupported) notes.push('pominięte pliki spoza PNG: ' + unsupported);
-    status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0 || unsupported > 0);
+    status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0);
   } catch (error) {
     if (!importGuard.isCurrent(importToken)) return;
     status('Import nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
@@ -2736,21 +2728,23 @@ if (new URLSearchParams(location.search).has('selftest')) {
     context.fillStyle = '#ffffff';
     context.fillRect(16, 16, 8, 8);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    return new File([blob], name, { type: 'image/png' });
+    return new File([blob], name, { type: 'application/octet-stream' });
   };
   const fixture = await Promise.all([
-    makePng('turn_003.png', '#a04d38'),
-    makePng('turn_001.png', '#476d9e'),
-    makePng('turn_002.png', '#62905a'),
+    makePng('turn_003.frame', '#a04d38'),
+    makePng('turn_001.frame', '#476d9e'),
+    makePng('turn_002.frame', '#62905a'),
   ]);
   const transfer = new DataTransfer();
   fixture.forEach((file) => transfer.items.add(file));
   ui.fileInput.files = transfer.files;
   await importFiles(ui.fileInput.files);
   const checks = {
-    recognized: state.frames.map((frame) => frame.file.name).join(',') === 'turn_001.png,turn_002.png,turn_003.png',
+    recognized: state.frames.map((frame) => frame.file.name).join(',') === 'turn_001.frame,turn_002.frame,turn_003.frame',
     decoded: state.frames.every((frame) => frame.valid && frame.width === 48 && frame.height === 48),
     fileCount: state.files.length === 3,
+    mimeAndExtensionAgnostic: fixture.every((file) => file.type === 'application/octet-stream' && !/\.png$/iu.test(file.name))
+      && state.files.length === fixture.length && state.files.every((item) => item.valid),
     reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 6,
     noExternalRequests: performance.getEntriesByType('resource').every((entry) => new URL(entry.name).origin === location.origin),
   };
