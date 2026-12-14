@@ -127,6 +127,7 @@ export function analyzeSequenceNames(inputs) {
       pattern: bucket.prefix + '{frame}' + bucket.suffix + bucket.extension,
       frameTokenPosition: bucket.members[0].tokenIndex,
       files: members.map(member => ({
+        sourceIndex: member.file.index,
         input: member.file.input,
         path: member.file.path,
         name: member.file.name,
@@ -180,11 +181,38 @@ export function analyzeSequenceNames(inputs) {
 
   const matchedIndexes = new Set(candidates.flatMap(candidate => candidate._sourceIndexes));
   return {
-    files: files.map(file => ({ path: file.path, name: file.name, hasNumber: file.tokens.length > 0, directoryKnown: file.directoryKnown })),
+    files: files.map(file => ({ sourceIndex: file.index, path: file.path, name: file.name, hasNumber: file.tokens.length > 0, directoryKnown: file.directoryKnown })),
     candidates: publicCandidates,
-    unmatched: files.filter(file => !matchedIndexes.has(file.index)).map(file => ({ path: file.path, input: file.input })),
+    unmatched: files.filter(file => !matchedIndexes.has(file.index)).map(file => ({ sourceIndex: file.index, path: file.path, input: file.input })),
     ambiguous: files
       .filter(file => (memberships.get(file.index)?.length || 0) > 1)
-      .map(file => ({ path: file.path, candidateCount: memberships.get(file.index).length })),
+      .map(file => ({ sourceIndex: file.index, path: file.path, candidateCount: memberships.get(file.index).length })),
+  };
+}
+
+
+/**
+ * Return an explicit, JSON-safe sequence analysis document.
+ *
+ * analyzeSequenceNames() intentionally preserves caller-owned input references
+ * for live UI use (for example File objects). This projection keeps only
+ * serializable path metadata and stable positions within the supplied input
+ * array. It does not claim that the source bytes are stored or recoverable.
+ */
+export function createSequenceManifest(inputs) {
+  const analysis = analyzeSequenceNames(inputs);
+  return {
+    schema: 'jaskinia.sequence-analysis',
+    version: 1,
+    files: analysis.files,
+    candidates: analysis.candidates.map(candidate => {
+      const { files: frames, ...metadata } = candidate;
+      return {
+        ...metadata,
+        files: frames.map(({ input, ...frame }) => frame),
+      };
+    }),
+    unmatched: analysis.unmatched.map(({ input, ...file }) => file),
+    ambiguous: analysis.ambiguous,
   };
 }
