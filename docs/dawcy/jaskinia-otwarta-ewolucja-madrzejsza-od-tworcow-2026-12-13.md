@@ -925,16 +925,58 @@ TAKT, Frame Maker i symulacja świata mogą wszystkie operować czasem, lecz nie
 
 Nie wolno sprowadzać ich do jednego pola `time`. Wspólna warstwa może rozumieć, że istnieje wielkość czasowa, jej jednostka i reguła konwersji; znaczenie i semantyka pozostają własnością domeny. Podobnie należy traktować przestrzeń: piksele obrazu, położenie okna, współrzędne płótna i współrzędne świata 3D nie są jedną geometrią.
 
-### 26.4. Czego uczą nas pierwsze organy
+### 26.4. Czego uczą nas pierwsze organy — i czym naprawdę jest Frame Maker Studio
 
-**TAKT** jest samodzielnym, lokalnym warsztatem czasu: stoperem, ręcznym przelicznikiem minut na godziny dziesiętne, dziennym bilansem i historią, z eksportem CSV i kopii JSON. Dane trzyma w `localStorage`, działa offline; w źródle nie ma importu JSON ani wspólnego kontraktu Jaskini. To nie wada, którą należy od razu naprawić. To ważna cecha autonomicznego narzędzia: potrafi być użyteczne bez Domu i nie musi oddawać mu całej swojej pamięci. Wpis historii jest dziś zapisem długości (`durationMs`), chwili dodania (`timestamp`), lokalnego dnia (`dateKey`), notatki i źródła (`stopwatch` albo `manual`), a nie pełnym przedziałem rozpoczęcia i zakończenia pracy. Eksport JSON zawiera wpisy, ale nie eksportuje bieżącego stanu stopera; stan stopera pozostaje w lokalnym zapisie przeglądarki. To ważne ograniczenie dla ewentualnego łączenia TAKT z projektem: możemy bezpiecznie powiązać wpis z kontekstem pracy, ale nie wolno udawać, że istnieje dokładna oś sesji, której obecny format nie zapisuje. Osobny problem pojawia się przy osadzeniu w Jaskini: gość jest uruchamiany w ramce z polityką `allow-scripts allow-pointer-lock`, bez `allow-same-origin` (`twarz/jaskinia/52-przyrzady.js`). Taka ramka ma odrębne, nieprzezroczyste pochodzenie, więc zwykły dostęp TAKT do `localStorage` powinien zakończyć się `SecurityError`; jego obecny kod łapie ten błąd, ale wtedy nie zachowa wpisów. Nie uruchomiłem jeszcze pełnego testu przeglądarkowego tego scenariusza, dlatego zapisuję to jako mocne ograniczenie wynikające z granicy piaskownicy, z obowiązkowym testem runtime przed integracją. Nie należy rozluźniać sandboxa przez `allow-same-origin` tylko po to, by zachować lokalną pamięć. Poprawną drogą będzie jawny, opcjonalny adapter do pamięci gospodarza, dopiero gdy jego umowa i prawa będą gotowe; tryb standalone TAKT pozostaje niezależny.
+**TAKT** jest samodzielnym, lokalnym warsztatem czasu: stoperem, ręcznym przelicznikiem minut na godziny dziesiętne, dziennym bilansem i historią, z eksportem CSV i kopii JSON. Dane trzyma w \`localStorage\`, działa offline; w źródle nie ma importu JSON ani wspólnego kontraktu Jaskini. Wpis historii zapisuje długość (\`durationMs\`), chwilę dodania (\`timestamp\`), lokalny dzień (\`dateKey\`), notatkę i źródło (\`stopwatch\` albo \`manual\`), a nie pełny przedział początku i końca. Eksport JSON nie obejmuje bieżącego stanu stopera. To nie wada, którą należy od razu naprawić — autonomia i użyteczność standalone są cenne.
 
-**Frame Maker Studio** traktuję jako pracownię autorstwa sekwencji obrazów/renderów, w tym obrotów modeli 3D i materiału do dalszej prezentacji. W tej rundzie nie odnalazłem jego aktualnego źródła ani formatu dokumentu w dostępnych repozytoriach lub bibliotece. Nie zamrażam więc żadnego adaptera ani schematu sekwencji na podstawie samej nazwy.
+Istnieje jednak istotna granica osadzenia: goście Jaskini działają w ramce \`sandbox="allow-scripts allow-pointer-lock"\`, bez \`allow-same-origin\`. Zwykły dostęp TAKT do \`localStorage\` powinien więc w takim kontekście odmówić dostępu; obecny kod łapie błąd, lecz nie zapewni wtedy trwałości wpisów. Nie mam jeszcze runtime PASS dla tej konkretnej kombinacji. Nie należy rozluźniać sandboxa dla wygody. Potencjalną drogą jest jawny, opcjonalny adapter do pamięci gospodarza, ale dopiero po zaprojektowaniu praw, zakresu i eksportowalności danych. Tryb standalone musi pozostać niezależny.
 
-**GIF Maker** rozwija obecnie inna linia współpracy z Muse. Nie znalazłem jej aktualnego źródła w dostępnych repozytoriach. Nie będę równolegle pisał drugiego konwertera ani zakładał, że najnowszy testowy gość nazwany „GIF Maker” jest właściwą aplikacją. Wspólny gospodarz eksportu może być dla tej pracy użytecznym szwem, ale to jeszcze nie dowód integracji z rzeczywistym GIF Makerem.
+**„Frame Maker Studio” nie jest nazwą jednego odnalezionego repozytorium ani jednego gotowego edytora.** Wpis 011 w [dzienniku uczenia z pracy z organami](https://github.com/Jozzpoly/Jaskinia/blob/experiment/sequence-workbench-bridge/docs/uczenie-z-pracy-z-organami.md) odzyskał kilka realnych, odrębnych linii. Nie wolno ich sklejać przez podobieństwo słowa „frame”:
 
-Wynika z tego pierwsza zasada: **autonomia narzędzia i jego komponowalność muszą rosnąć razem**. Nie odbieramy organowi własnej pamięci, formatu, sposobu pracy ani trybu standalone tylko po to, by łatwiej zmieścić go w Domu.
+1. **F1 — Warsztat sekwencji obrazów / GIF Maker.** Źródło znajduje się na gałęzi [\`experiment/sequence-workbench-bridge\`](https://github.com/Jozzpoly/Jaskinia/tree/experiment/sequence-workbench-bridge). Jego odpowiedzialność to lokalny import gotowych obrazów/renderów, rozpoznanie grup i kolejności, ujawnianie luk/duplikatów/niejednoznaczności, ręczna korekta sekwencji, podgląd według jawnego czasu i eksport. GIF jest jednym eksporterem; MP4/WebM pozostają niezaimplementowane. To nie jest edytor źródłowej animacji ani rig.
+2. **Studio R2 — źródło i żywy świat.** Dawca znajduje się w Jozz-Cave-Workbench na gałęzi \`experiment/browser-studio-r2-source-world-2026-11-10\`. Rozdziela ręcznie edytowany dokument klatkowy od osobnego okna/symulacji świata. Jego izolowane CI sprawdziło 52/52 przypadki układu i 76/76 stanu na prawdziwej powłoce Jaskini; scena była syntetyczna, więc nie jest to Owner UX PASS ani gotowy produkt.
+3. **Jaskinia Materiały / Ruch.** Linia pracy z rzeczywistymi modelami Blockbench/glTF, częściami, pivotami, osiami i ręcznie wskazywanym ruchem. Jest dawcą kinematycznego autorstwa na modelu 3D, nie gotowym fizycznym systemem animacji.
+4. **Jozz Universal Rig Editor (JURE).** Odrębny warsztat wizualnego rigowania rzeczywistych assetów, z owner-tested fundamentem. Rozdziela SOURCE, AUTHOR, reprezentację, ewaluację i runtime. Następna faza projektu jest świadomie zatrzymana; jego stan nie upoważnia do automatycznego łączenia go z innymi liniami.
+5. **Feniks-Studio.** Osobne repozytorium, wstrzymane na polecenie Właściciela. Nie reaktywować dawnego planu przez podobieństwo do obecnej nazwy.
 
+**Słowo „frame” ma tu co najmniej dwa niekompatybilne znaczenia.** Animation/Image Frame to obraz/stan w sekwencji, z kolejnością i czasem ekspozycji. RigFrame w JURE to sztywna lokalna rama geometryczna/pivot/mocowanie, z transformacją i właścicielem. Osobno istnieją Source Asset/Revision, authored motion, evaluated instance, rendered frame/export artifact oraz recipe/provenance. Nie wolno robić z nich jednego typu ani jednego schematu.
+
+Także zegary są odrębne: czas edycji/wyboru klatki, playback animacji, czas symulacji świata i czas renderowania/eksportu. Mogą być świadomie synchronizowane przez konkretne operacje, ale nie są jednym globalnym zegarem.
+
+#### F1 jako pierwszy rzeczywisty przypadek kompozycyjności
+
+F1 ma już materialne organy o różnych odpowiedzialnościach:
+
+- **Materiał** — przyjęcie plików i rozpoznawanie PNG po bajtach, a nie po etykiecie MIME lub rozszerzeniu.
+- **Sekwencja** — grupowanie klatek, kolejność, luki, duplikaty, wieloznaczności i niedopasowane wejścia. Wspólny moduł \`sequence-names.mjs\` importują zarówno GIF Maker, jak i oddzielny widok Sekwencji.
+- **Czas** — mapowanie czasu upływu na indeks klatki, niezależne od częstotliwości odświeżania UI, z trybami loop/reverse/ping-pong.
+- **Podgląd i enkoder** — prezentacja sekwencji oraz jej transformacja do GIF; GIF ma ograniczenia palety 256 kolorów i przezroczystości 1-bitowej.
+- **Przepis** — serializowany opis kolejności, FPS, trybu, pętli, eksportera i pochodzenia.
+
+To jest już konkretny wzorzec rozrostu: wewnętrzna zdolność została wyjęta do współdzielonego modułu, ma własny widok i może potencjalnie służyć innym odbiorcom. Ale poziomy dowodu trzeba rozdzielić:
+
+- **Udowodnione:** statyczne współdzielenie modułu ESM \`sequence-names.mjs\` przez GIF Maker i widok Sekwencji na gałęzi eksperymentalnej; wersjonowany, JSON-safe manifest \`jaskinia.sequence-analysis\` v1; testy jednostkowe; branchowy preview z selftestem; generator jednoplikowego gościa i test zgodności artefaktu byte-for-byte.
+- **Obserwowane, ale nie zaliczone jako pełny test organu:** osobne produkcyjne wyspy Materiał, Sekwencja, Czas i Przepis. W otwartych kartach były widoczne dane wejściowe/wyjściowe, lecz dokumentacja kampanii nadal słusznie oznacza rzeczywisty test wejścia Materiału i transfer Przepisu w pełnej twarzy jako otwarte.
+- **Nieudowodnione:** transfer danych Materiał → Sekwencja → Czas → GIF Maker → Przepis; wywołanie czasownika jednego gościa przez drugiego; drugi niezależny konsument o odrębnym celu; odtworzenie dzieła na nowym urządzeniu.
+- **Nadal ograniczone:** manifest Sekwencji zawiera metadane/pozycje wejściowe, nie bajty źródłowych PNG. Przepis oparty o nazwy/ścieżki nie gwarantuje, że źródła będzie można odzyskać. \`export_file\` przekazuje Blob do paska gospodarza, nie zapisuje go trwale w Miejscu i nie przekazuje automatycznie kolejnemu organowi.
+
+Najnowszy opis linii F1 wskazuje status próby, nie fundament. Pełne CI [49299764157](https://github.com/Jozzpoly/Jaskinia/actions/runs/49299764157) potwierdziło 1103/1103 testów Node, generator \`guest.html\` byte-for-byte, strażnik drzewa, DROGI i KONTYNUACJĘ dla SHA \`b118869773c17c3872c90adfbdcc9bf22ed193d7\`. To dowód repozytoryjny na tamtym checkpointcie, nie Owner UX PASS. W Operze istniał też oddzielny podgląd GIF Maker na 30 klatkach 1360×800, z wynikiem 30 klatek, 24 FPS i 7,79 MB; obserwacja istniejącego UI nie zastępuje testu fizycznego pobrania ani oceny jakości na materiale właściciela. W pełnej twarzy Jaskini osadzone okno GIF Maker pokazywało w chwili odczytu „Narzędzie nie przekazało pliku”. Izolowany fixture mostu Blob ma PASS, ale sam zaznacza, że nie testuje pełnego paska pobrania ani pobrania na dysk.
+
+**Wniosek:** F1 jest dziś najlepszym poligonem do badania przepływu materiału i kompozycji małych organów, ale nie jest całym Frame Maker Studio. Szerszą linię Studio trzeba badać poprzez granice między F1, R2, Materiały/Ruch i JURE, a nie przez zbudowanie jednego „edytora wszystkiego”.
+
+#### Kampanie odzyskanej linii Studio
+
+Kolejność robocza wynikająca z odzyskanego dziennika:
+
+- **FM0 — intencja i nazewnictwo:** rozdzielić realne zastosowania i dawców; nie reaktywować Feniks-Studio bez decyzji.
+- **FM1 — trzy prawdy, jeden warsztat:** wyprowadzić granicę SOURCE / AUTHOR / EVALUATED-WORLD, uwzględniając odrębne zegary i źródła.
+- **FM2 — rzeczywisty przepływ 3D → klatki:** wybrać jeden rzeczywisty asset i krótki, ręcznie kontrolowany ruch; autor zachowuje decyzje o pivotach, przebiegu i kamerze.
+- **FM3 — drugi rodzaj źródła:** zestawić źródłową animację 2D/pixel z importowanymi renderami 3D bez udawania identycznych formatów.
+- **FM4 — czas i semantyka instancji:** rozdzielić scrub/playback/retiming od czasu świata; sprawdzić, kiedy instancja śledzi zmienne źródło, a kiedy zachowuje snapshot.
+- **FM5 — zapis, pochodzenie i odtworzenie:** połączyć identyfikatory źródeł, hash/revision, rig, ruch, mapowania, kamerę, sekwencję, ustawienia renderu i wersje eksporterów — nie tylko nazwy plików.
+- **FM6 — dojrzewanie platformy:** dopiero po udowodnieniu przepływu przenosić potrzebne zdolności do wspólnych organów Jaskini i sprawdzać niezależne tworzenie/adopcję przez agentów.
+
+Najbliższą próbą nie jest uniwersalny node editor. Jest nią mały, rzeczywisty obieg: **model 3D → autorowany ruch → klatki renderu → Sekwencja → podgląd/czas → eksport → przepis, który rzeczywiście pozwala odtworzyć pracę**. Równolegle TAKT może dostarczyć odrębny kontekst ewidencji pracy, lecz jego czasu nie wolno utożsamiać z czasem animacji.
 ### 26.5. Zasada konstrukcyjna: wspólny język działania, różne języki twórczości
 
 Nie należy budować jednego modelu danych, do którego wszystko będzie tłumaczone. Wspólny rdzeń powinien być mniejszy i bardziej semantyczny:
