@@ -196,11 +196,22 @@ Oddzielne testy:
 
 Nie budować tego frameworka przed sprawdzeniem dwóch–trzech realnych organów i konsumentów.
 
-## 5. Rola linii TAKT
+## 5. Rola linii TAKT — źródło odzyskane, semantyka zachowana
 
-TAKT jest osobno wskazanym przez Właściciela kierunkiem i nie został jeszcze wiarygodnie odzyskany. Najbliższe potwierdzone pojęcia to różne zegary R2 i testy fixed-step/tick w innych laboratoriach, ale to tylko sąsiednie zjawiska. Nie oznaczają, że znamy TAKT.
+Korekta na podstawie oryginalnego artefaktu `takt-warsztat-czasu.html`, przekazanego w rozmowie Właściciela 14 XII 2026: **TAKT jest osobistym warsztatem pomiaru i rozliczania czasu pracy**, a nie edytorem timeline, zegarem symulacji ani narzędziem animacji.
 
-W FM0 należy szukać pierwotnego artefaktu, rozmowy lub definicji. Dopiero potem połączyć TAKT z ręcznym scrubem, globalnym playheadem, lokalnymi czasami sekwencji/warstw, rytmem symulacji/fixed-step, czasem instancji i zdarzeń oraz próbkowaniem/renderowaniem/eksportem. Możliwa jest wspólna matematyka czasu, ale nie wolno z tego wnioskować jednego globalnego zegara ani jednego interfejsu.
+Potwierdzone w źródle:
+- stoper z pauzą, wznowieniem, zerowaniem i zapisaniem sesji;
+- ręczne dodawanie czasu w minutach oraz konwersja na godziny dziesiętne;
+- dzienny bilans, historia wpisów, filtrowanie i usuwanie/cofanie;
+- lokalne przechowywanie danych w `localStorage`, działanie offline;
+- eksport CSV i kopia JSON. JSON jest eksportem kopii — źródło nie implementuje importu JSON.
+
+**Znaczenie dla Studio:** TAKT wnosi odmienny rodzaj czasu: czas rzeczywiście przepracowany, rejestrowany i rozliczany przez człowieka. To nie jest ten sam byt co czas ekspozycji klatki, playhead animacji, czas symulacji, tick fizyki czy czas renderowania. Nie należy przenosić interfejsu TAKT do Frame Maker ani zamieniać go w globalny timeline.
+
+Jego wartość dla szerszej ekologii jest inna: to mały, samodzielny organ z własną domeną, który może w przyszłości posłużyć jako **kontrpróba komponowalności poza grafiką** — np. czy inny instrument potrafi jawnie konsumować zestaw zapisanych sesji lub dzienny bilans bez poznawania wewnętrznego `localStorage` TAKT. Dziś nie ma takiego kontraktu ani importu; nie twierdzimy, że integracja istnieje.
+
+FM0 nie musi już szukać nazwy ani zgadywać funkcji TAKT. Pozostaje odzyskanie szerszego kontekstu jego pierwotnego użycia i ustalenie, czy ma być osobnym dawcą w kampanii narzędzi, czy tylko sąsiednim organem.
 
 ## 6. Koordynacja z Muse, Opusem i Astrą
 
