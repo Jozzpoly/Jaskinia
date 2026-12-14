@@ -145,19 +145,19 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 
 ### Co pozostaje
 
-1. **material-organ-verification**: Uruchomić Materiał jako osadzony gość i przetestować rzeczywiste pliki: poprawny PNG z rozszerzeniem .data i MIME application/octet-stream, fałszywy plik .png oraz zwykły PNG. Sprawdzić wynik z sygnaturą, MIME, wymiarami i pochodzeniem.
+1. **material-organ-verification:** Uruchomić Materiał jako osadzony gość i przetestować rzeczywiste pliki: poprawny PNG z rozszerzeniem .data i MIME application/octet-stream, fałszywy plik .png oraz zwykły PNG. Sprawdzić wynik z sygnaturą, MIME, wymiarami i pochodzeniem.
    Kryterium: Rzeczywista próba potwierdza akceptację/odrzucenie po bajtach, widoczne błędy i stabilny opis wyjścia. Ustalić, czy wynik jest rzeczywiście możliwy do przekazania Sekwencji, czy to tylko ekran.
-2. **full-face-recipe-export**: Uruchomić Przepis wewnątrz pełnej twarzy Jaskini, potwierdzić że hi.umie zawiera export_file, nacisnąć Przekaż gospodarzowi i sprawdzić pojawienie się przycisku Pobierz w pasku gospodarza. Nie klikać Pobierz bez potrzeby.
+2. **full-face-recipe-export:** Uruchomić Przepis wewnątrz pełnej twarzy Jaskini, potwierdzić że hi.umie zawiera export_file, nacisnąć Przekaż gospodarzowi i sprawdzić pojawienie się przycisku Pobierz w pasku gospodarza. Nie klikać Pobierz bez potrzeby.
    Kryterium: W pełnym oknie, nie w top-level guest page, host przyjmuje JSON Blob i pokazuje go w toolbarze; gość odbiera result ACK. Zachować rozróżnienie między testem fixture a testem pełnej twarzy.
-3. **recipe-source-identity**: Połączyć przepis z jawnie wersjonowanym manifestem Sekwencji. Określić sposób rozpoznania/ponownego dostarczenia źródeł (hash, ścieżka, źródło-local ID lub artefakt) oraz brakujące parametry odtworzenia: timing, transformacje, kolor/alpha, exporter i wersję algorytmu.
+3. **recipe-source-identity:** Połączyć przepis z jawnie wersjonowanym manifestem Sekwencji. Określić sposób rozpoznania/ponownego dostarczenia źródeł (hash, ścieżka, źródło-local ID lub artefakt) oraz brakujące parametry odtworzenia: timing, transformacje, kolor/alpha, exporter i wersję algorytmu.
    Kryterium: Nowa sesja potrafi zweryfikować i odtworzyć źródła lub jasno raportuje, czego nie posiada; recipe nie obiecuje reprodukowalności na podstawie samych nazw plików.
-4. **second-consumer**: Zaprojektować minimalnego drugiego konsumenta analizatora z niezależnym celem; pierwsza hipoteza to contact sheet/storyboard dla turnaroundu, który porównuje ujęcia i orientacje bez eksportowania GIF-a. Zbudować dopiero po wykazaniu realnej użyteczności.
+4. **second-consumer:** Zaprojektować minimalnego drugiego konsumenta analizatora z niezależnym celem; pierwsza hipoteza to contact sheet/storyboard dla turnaroundu, który porównuje ujęcia i orientacje bez eksportowania GIF-a. Zbudować dopiero po wykazaniu realnej użyteczności.
    Kryterium: Drugi konsument używa wspólnego modułu lub jawnego kontraktu bez kopiowania algorytmu, rozwiązuje inną czynność niż GIF Maker, ma własny test i nie wymaga ogólnego edytora nodów.
-5. **guest-runtime-composition**: Zbadać, czy istnieje rzeczywisty mechanizm wywołania czasownika innego gościa albo wymiany typed payload przez gospodarza. Rozróżnić statyczne importy ESM, interfejsy samodzielnych wysp, host bridge export_file i RPC.
+5. **guest-runtime-composition:** Zbadać, czy istnieje rzeczywisty mechanizm wywołania czasownika innego gościa albo wymiany typed payload przez gospodarza. Rozróżnić statyczne importy ESM, interfejsy samodzielnych wysp, host bridge export_file i RPC.
    Kryterium: Wskazany dokładny kod i wykonany test end-to-end albo jednoznaczny dowód braku RPC; żadna deklaracja czasownika w metadanych nie jest mylona z implementacją.
-6. **owner-real-render**: Sprawdzić GIF Maker na rzeczywistym turnaroundzie 3D: import, prawdziwe pobranie z paska gospodarza, odtwarzanie pliku z dysku poza Jaskinią, dithering, gradienty, alpha i krawędzie. Potem telefon i profil dużej sekwencji.
+6. **owner-real-render:** Sprawdzić GIF Maker na rzeczywistym turnaroundzie 3D: import, prawdziwe pobranie z paska gospodarza, odtwarzanie pliku z dysku poza Jaskinią, dithering, gradienty, alpha i krawędzie. Potem telefon i profil dużej sekwencji.
    Kryterium: Rzeczywisty plik pobrany i odtworzony poprawnie, jawna ocena jakości oraz pomiar pamięci/czasu; bez uznawania syntetycznego selftestu za akceptację Właściciela.
-7. **video-export-research**: Po zamknięciu kosztów GIF zbadać realną drogę MP4/WebM i alternatywne enkodery, z uwzględnieniem ograniczeń przeglądarek, kodeków i pamięci.
+7. **video-export-research:** Po zamknięciu kosztów GIF zbadać realną drogę MP4/WebM i alternatywne enkodery, z uwzględnieniem ograniczeń przeglądarek, kodeków i pamięci.
    Kryterium: Porównanie z aktualną obsługą przeglądarek i konkretnym profilem turnaroundu; decyzja oparta o wynik, nie o samą listę formatów.
 
 ### Nierozstrzygnięte
