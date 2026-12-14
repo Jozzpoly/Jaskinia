@@ -12,12 +12,18 @@ Piaskownica gościa nie dostaje `allow-downloads`. Nie należy dodawać tego upr
 
 Wiadomości mają pole `jaskinia: 1` i pole `type`. Przyrząd może zgłosić `hello`, `state`, `signals`, `event` i `flag`. Gospodarz może odesłać `hi`, `look`, odpowiedzi `result` i inne jawnie obsługiwane zdarzenia. Wiadomości przyrządu są deklaracjami samego przyrządu; Jaskinia pokazuje je jako dane, nie wykonuje jako kod.
 
+W `hi.umie` twarz wymienia zdolności, które udostępnia konkretnemu oknu. To deklaracja bieżącego gospodarza, nie kompletna lista możliwości całej Jaskini. Nowa funkcja nie jest użyteczna dla organu, dopóki nie pozna jej przez ten kontrakt. Obecna twarz próby ogłasza `look` i `export_file`.
+
 ## Odczyt i zapis
 
 - `okno/2` udostępnia wybrane odczyty z Miejsca.
 - `okno/3` może dodatkowo udostępnić wybrane ruchy, jeśli pozwalają na to prawa, klucz właściciela i konkretna twarz.
 - Odpowiedź na żądanie ma postać `{ type: 'result', id, ok, data? , error? }`.
 - `okno/3` nie oznacza automatycznie, że każda twarz pozwala pisać. Obecna twarz `/jaskinia/` ma `GOSC_PISZE = false`.
+
+## Wskazówka o zmianach: `changed`
+
+Niektóre organy mogą zadeklarować w `hello.wants` zainteresowanie zmianami w Miejscu (obecnie `rzeczy`). Gdy ich okno jest widoczne, twarz może wysłać `changed` z numerem najnowszego aktu, najwyżej raz na minutę. Okno schowane dostaje sygnał po ponownym pokazaniu. To opt-in, gruby sygnał „coś się zmieniło”; organ musi sam odczytać różnicę i ustalić, czy ma znaczenie. Nie jest to semantyczna uwaga skierowana do właściwego mieszkańca ani budzenie uśpionego runtime'u.
 
 ## Eksport pliku: `export_file`
 

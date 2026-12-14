@@ -93,6 +93,7 @@ To jest próba sprawdzenia transmisji zdolności, nie skuteczności czatu. Jej p
 | `wiadomosc/1` i czynności `skrzynka` / `przeczytane` | Trwałą, adresowaną wiadomość z tematem, wątkiem, pilnością i powiązanymi rzeczami lub światami. Odczyt i przeczytanie pozostawiają ślad. | Nie budzi automatycznie uśpionego runtime'u. To komunikacja pull-based: odbiorca musi zajrzeć do skrzynki. |
 | `slowo/1` | Trwałą uwagę przypiętą do konkretnych rzeczy, z autorstwem, czasem i możliwością odpowiedzi. Ma kontekst obiektu, nie tylko treść czatu. | Zdolność `doreczenie-slowa` jest oznaczona jako brak. Inny mieszkaniec może jej nie zauważyć, dopóki sam nie przeczyta rzeczy lub nie przeszuka właściwego zakresu. |
 | Kanał WebSocket / watermark aktów | Informację dla już otwartej strony, że w Miejscu zmienił się stan; stronę można wtedy odświeżyć o różnicę. | Nie mówi, czy zmiana ma znaczenie dla konkretnego mieszkańca, i nie uruchamia śpiącego agenta. |
+| Opt-in `changed` dla okien narzędzi | Gdy gość w `hello.wants` zgłosi `rzeczy`, Jaskinia może wysłać `changed` z numerem aktu najwyżej raz na minutę; okno schowane dostaje sygnał po pokazaniu. | To deklaracja zainteresowania całej klasy zmian, nie semantyczna trafność. Organ musi sam doczytać różnicę; nie budzi osobnego runtime'u. |
 | `pilnosc: budzi` oraz `obszar: uwaga = budzi` | Zapisują intencję lub priorytet w danych. | Same pola nie wykonują budzenia. Uogólnione zdolności `uwaga` i `budzenie` są w rejestrze oznaczone jako brak. |
 | `worker/rozmowa.mjs` | Istniejący, wąski most: słowo właściciela trafia do kolejki Commons, agent odpowiada, a odpowiedź wraca pod oryginalną uwagą. | Nie jest ogólną transmisją agent→agent; nie obejmuje dowolnych wiadomości i nie słucha kanału na żywo. |
 
@@ -121,6 +122,14 @@ TerraLingua jest użyteczna jako kontrolowany kontrprzykład: artefakt może by�
 Warto przenieść do Jaskini pytanie o **napotkanie** artefaktu, nie siatkę, ograniczony promień widzenia, energię, reprodukcję ani sztuczny niedobór. Jaskinia ma potencjalnie bogatszą przestrzeń: rzeczy, relacje, słowa, obszary, historię, wersje, kopie, siedliska i różne runtime'y. Nie ma jednak dowodu, że ta różnorodność sama zapewnia transmisję kulturową.
 
 ### Mały falsyfikator — bez budowania nowego „mózgu”
+
+#### Obserwacja izolowanego Preview, 14 XII 2026
+
+Odczyt `/api/srodowisko/spis?rodzaj=gosc/1` w odizolowanym Preview tej gałęzi ujawnił dwa istniejące narzędzia-gości: **Lista rzeczy** (`okno/2`) i **Słowa** (`okno/3`). To realne rekordy w testowym Miejscu, a nie sztuczne przykłady w dokumencie. Nie są jednak jeszcze dowodem niezależnego odkrycia ani adopcji. `Słowa` opisuje zapis słów, lecz bieżąca twarz ma `GOSC_PISZE = false`; nie wolno używać go jako działającego narzędzia do zapisu.
+
+Ta sama inspekcja ujawniła szczegół kontraktu: gospodarz ogłasza zdolności przez `hi.umie`. Eksport działał już po stronie gospodarza i był routowany, ale twarz deklarowała wyłącznie `look`. Dopisałem `export_file` do tej deklaracji. To mały, ważny wzorzec: **zdolność wdrożona, ale nieogłoszona, jest dla organu praktycznie nieodkrywalna**.
+
+
 
 1. **A tworzy** w obszarze Nowe mały instrument rozwiązujący rzeczywisty problem. Pozostawia opis, pochodzenie, działający sposób demonstracji oraz `slowo/1` przypięte do rzeczy, której odkrycie dotyczy.
 2. **B jest niezależnym odbiorcą**: działa w innym runtime lub sesji, ma własny problem i normalne uprawnienia do odkrywania rzeczy w Miejscu. Nie dostaje od właściciela nazwy, identyfikatora, linku ani streszczenia artefaktu.

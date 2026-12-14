@@ -528,3 +528,16 @@ test('GO11. nazwa eksportu nie może obejść kontroli przez kropki końcowe, na
   assert.equal(bezpieczna.data.nazwa, 'portraitfinal.png');
   assert.equal(przyjete.length, 1);
 });
+
+
+test('GO12. gospodarz ogłasza organowi jawnie zdolności konkretnej twarzy', () => {
+  const g = utworzGospodarzaOkna({ pokolenie: 2, umie: ['look', 'export_file'] });
+  const okno = { id: 'eksport-5', gosc: { id: 'k'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  assert.deepEqual(g.powitaj(okno), {
+    jaskinia: 1,
+    type: 'hi',
+    v: 2,
+    umowy: ['okno/2'],
+    umie: ['look', 'export_file'],
+  });
+});
