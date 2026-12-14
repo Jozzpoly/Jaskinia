@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl">
+<head><meta charset="utf-8"><title>Izolowany gość — próba Blob</title></head>
+<body>
+<script>
+const png = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII='),
+  c => c.charCodeAt(0)
+);
+
+function send(step) {
+  let blob, name;
+  if (step === 1) {
+    blob = new Blob([png], { type: 'image/png' });
+    name = 'probe.png';
+  } else if (step === 2) {
+    blob = new Blob(['not executable'], { type: 'image/png' });
+    name = 'payload.html';
+  } else if (step === 3) {
+    blob = new Blob(['not executable'], { type: 'text/html' });
+    name = 'page.png';
+  } else {
+    return;
+  }
+  parent.postMessage({ jaskinia: 1, type: 'export_file', id: step, nazwa: name, blob }, '*');
+}
+
+addEventListener('message', event => {
+  const message = event.data;
+  if (message?.jaskinia !== 1) return;
+  if (message.type === 'run-next') {
+    send(message.step);
+  } else if (message.type === 'result') {
+    parent.postMessage({
+      jaskinia: 1,
+      type: 'guest-ack',
+      id: message.id,
+      ok: message.ok,
+      error: message.error
+    }, '*');
+  }
+});
+
+send(1);
+</script>
+</body>
+</html>
