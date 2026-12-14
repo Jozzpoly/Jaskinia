@@ -493,6 +493,6 @@ Najbliższy mocny eksperyment to R3: bezpośrednia zmiana przyczyny zachowania �
 
 Dodano nadrzędną mapę i kampanie do [docs/frame-maker-studio/PLAN_KAMPANII.md](../docs/frame-maker-studio/PLAN_KAMPANII.md). Obejmuje ona FM0–FM7, odzyskanie TAKT, host/workspace, R3, A/B warstw kontra obiekt/relacja, rozdział zegarów, falsyfikację przez 3D/JURE/Coopege, odtwarzalność projektu i autorstwo organów.
 
-**TAKT pozostaje nierozpoznany.** Dotychczasowe przeszukanie repozytoriów i dostępnych dokumentów nie dało kanonicznego źródła. Nie utożsamiać go z wyspą Czas, timerem ani fixed-step. Kampania FM0 ma odzyskać pierwotny kontekst, zanim powstanie projekt techniczny o tej nazwie.
+**Korekta po odzyskaniu artefaktu:** poprzednie zdanie o nierozpoznanym TAKT jest nieaktualne. Plik `takt-warsztat-czasu.html` potwierdza osobisty warsztat czasu pracy: stoper, wpisy ręczne, dzienny bilans, historię oraz eksport CSV/JSON, z lokalnym zapisem offline. Nie ma importu JSON. TAKT pozostaje odrębnym organem czasu pracy; nie jest timeline animacji ani symulacji. Szczegóły i granice opisano w sekcji 5 planu kampanii.
 
 Zmiana zakresu: kolejne działania tej linii powinny priorytetowo służyć odzyskaniu TAKT, świeżemu audytowi hosta Jaskini i przygotowaniu R3. F1 pozostaje zachowanym dawcą i testem pipeline'u, ale nie jest już domyślną osią całego Studio.
