@@ -2,11 +2,11 @@
 
 > **Operacyjny checkpoint, nie źródło prawdy o wizji.** Zawsze zweryfikuj go z aktualnym repozytorium i środowiskiem. Aktualizuj ten plik zamiast tworzyć kolejne pliki handoff.
 
-**Ostatnia aktualizacja:** 2026-12-14, ok. 01:44 UTC  
+**Ostatnia aktualizacja:** 2026-12-14, ok. 01:49 UTC  
 **Repozytorium:** [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)  
 **Gałąź robocza:** [experiment/sequence-workbench-bridge](https://github.com/Jozzpoly/Jaskinia/tree/experiment/sequence-workbench-bridge)  
-**Ostatni zweryfikowany HEAD przed odświeżeniem checkpointu:** `24722c9c93e834ecfef0a9c088bfa821956c8ba6`.  
-**Baza:** `main`; 23 ahead / 0 behind przed tym odświeżeniem. `main` pozostaje nietknięty.
+**Ostatni zweryfikowany HEAD przed tym odświeżeniem:** `c61d4996fb5be51ad28fe2a2a0e8fd637c85b666`.  
+**Baza:** `main`; 28 ahead / 0 behind przed tym odświeżeniem. Zmiany po HEAD `24722c9...` dotyczyły checkpointu i dokumentacji. `main` pozostaje nietknięty.
 
 ## Cel nadrzędny
 
