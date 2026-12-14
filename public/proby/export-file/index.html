@@ -75,28 +75,10 @@ window.addEventListener('message', async ev => {
   }
 });
 
-const guestSource = `<!doctype html><meta charset="utf-8"><script>
-const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII='), c => c.charCodeAt(0));
-function send(step) {
-  let blob, name;
-  if (step === 1) { blob = new Blob([png], {type:'image/png'}); name = 'probe.png'; }
-  if (step === 2) { blob = new Blob(['not executable'], {type:'image/png'}); name = 'payload.html'; }
-  if (step === 3) { blob = new Blob(['not executable'], {type:'text/html'}); name = 'page.png'; }
-  parent.postMessage({jaskinia:1,type:'export_file',id:step,nazwa:name,blob}, '*');
-}
-addEventListener('message', ev => {
-  if (ev.data?.type === 'run-next') send(ev.data.step);
-  if (ev.data?.type === 'result') {
-    parent.postMessage({jaskinia:1,type:'guest-ack',id:ev.data.id,ok:ev.data.ok,error:ev.data.error}, '*');
-  }
-});
-send(1);
-<\/script>`;
-
 timer = setTimeout(() => {
   if (tests.length < 4) add('Timeout — brak pełnej odpowiedzi', false, 'odebrano ' + tests.length + ' z 4 oczekiwanych wyników');
 }, 8000);
-frame.srcdoc = guestSource;
+frame.src = '/proby/export-file/guest.html';
 </script>
 </body>
 </html>
