@@ -57,7 +57,7 @@ Na tym etapie nie ma dowodu, że inny mieszkaniec odnalazł lub wykorzystał rez
 
 `export_file` przekazuje Blob z okna gościa do gospodarza. Gospodarz sprawdza nadawcę, rozmiar, oczyszczoną nazwę i deklarowany typ MIME, a pasek przyrządu pokazuje przycisk pobrania. Typ MIME nie jest porównywany z sygnaturą bajtów; host nie skanuje zawartości. Pobranie wymaga kliknięcia użytkownika. Próba ogranicza się do jednego oczekującego pliku do 64 MiB; nie zapisuje go w Miejscu i nie wysyła do sieci.
 
-To nie jest zatwierdzony fundament. Testy jednostkowe i CI sprawdzają logikę gospodarza; pozostaje sprawdzenie komunikacji Blob przez rzeczywisty iframe, pobrania w przeglądarce, zachowania po zamknięciu okna i ergonomii.
+To nie jest zatwierdzony fundament. **14 XII 2026, Opera + branch preview: rzeczywisty transfer Blob przez izolowany iframe osiągnął 4/4 PASS (P2).** Gość przekazał 68-bajtowy PNG, gospodarz odesłał potwierdzenie, a próby `.html` i `text/html` zostały odrzucone. Harness używa osobnego `public/proby/export-file/guest.html`, sandboxu bez `allow-downloads` i bez `allow-same-origin`. Wynik potwierdza granicę ramka→gospodarz, nie pełny pasek UI ani pobrany plik. Pozostaje test pełnej twarzy Jaskini, rzeczywistego pobrania, zachowania po zamknięciu okna, niezależny atak na nazwy/rozmiar/MIME oraz ergonomia.
 
 ### Co mogłoby dać skrzydła kolejnym organom — hipotezy
 
