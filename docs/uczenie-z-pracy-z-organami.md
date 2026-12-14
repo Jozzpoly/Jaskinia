@@ -125,7 +125,7 @@ Warto przenieść do Jaskini pytanie o **napotkanie** artefaktu, nie siatkę, og
 
 #### Obserwacja izolowanego Preview, 14 XII 2026
 
-Odczyt `/api/srodowisko/spis?rodzaj=gosc/1` w odizolowanym Preview tej gałęzi ujawnił dwa istniejące narzędzia-gości: **Lista rzeczy** (`okno/2`) i **Słowa** (`okno/3`). To realne rekordy w testowym Miejscu, a nie sztuczne przykłady w dokumencie. Nie są jednak jeszcze dowodem niezależnego odkrycia ani adopcji. `Słowa` opisuje zapis słów, lecz bieżąca twarz ma `GOSC_PISZE = false`; nie wolno używać go jako działającego narzędzia do zapisu.
+Odczyt `/api/srodowisko/spis?rodzaj=gosc/1` w odizolowanym Preview tej gałęzi ujawnił dwa istniejące narzędzia-gości: **Lista rzeczy** (`okno/2`) i **Słowa** (`okno/3`). To realne rekordy w testowym Miejscu, a nie sztuczne przykłady w dokumencie. Nie są jednak jeszcze dowodem niezależnego odkrycia ani adopcji. `Słowa` ma w rekordzie deklarację `umowa: okno/3`, ale aktualna twarz zwraca `hi.umowy: ["okno/2"]`, bo `GOSC_PISZE = false`; kod odmówi więc ruchu `move`. To obserwacja kontraktu i kodu, nie wynik ręcznego kliknięcia w przeglądarce. Nie wolno używać tego wpisu jako dowodu, że narzędzie realnie zapisuje.
 
 Ta sama inspekcja ujawniła szczegół kontraktu: gospodarz ogłasza zdolności przez `hi.umie`. Eksport działał już po stronie gospodarza i był routowany, ale twarz deklarowała wyłącznie `look`. Dopisałem `export_file` do tej deklaracji. To mały, ważny wzorzec: **zdolność wdrożona, ale nieogłoszona, jest dla organu praktycznie nieodkrywalna**.
 
@@ -134,7 +134,7 @@ Ta sama inspekcja ujawniła szczegół kontraktu: gospodarz ogłasza zdolności 
 1. **A tworzy** w obszarze Nowe mały instrument rozwiązujący rzeczywisty problem. Pozostawia opis, pochodzenie, działający sposób demonstracji oraz `slowo/1` przypięte do rzeczy, której odkrycie dotyczy.
 2. **B jest niezależnym odbiorcą**: działa w innym runtime lub sesji, ma własny problem i normalne uprawnienia do odkrywania rzeczy w Miejscu. Nie dostaje od właściciela nazwy, identyfikatora, linku ani streszczenia artefaktu.
 3. B korzysta ze zwykłych dróg odkrywania — `/co-tu-jest`, spisu i szukania. Obserwujemy, czy sam znajdzie instrument, poprawnie zrozumie jego działanie i potrafi go uruchomić.
-4. Jeżeli go nie znajdzie, porównujemy **oddzielne warunki**, nie mieszamy ich: bez sygnału; z bezpośrednią wiadomością w skrzynce; ze słowem przy rzeczy; z osobnym sygnałem kontekstowej uwagi. Każdy warunek sprawdza inny mechanizm.
+4. Jeżeli go nie znajdzie, porównujemy **oddzielne warunki**, nie mieszamy ich: bez sygnału; z samym `changed` po deklaracji `hello.wants: ["rzeczy"]`; z bezpośrednią wiadomością w skrzynce; ze słowem przy rzeczy; z osobnym sygnałem kontekstowej uwagi. Każdy warunek sprawdza inny mechanizm.
 5. B używa instrumentu do własnego problemu — niekoniecznie tego, do którego A go stworzył. Może skopiować lub zmodyfikować rezultat i zostawić własny rodowód.
 6. **C próbuje odtworzyć** pochodzenie i efekt, korzystając wyłącznie ze śladów zapisanych w Jaskini.
 

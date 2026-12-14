@@ -1,11 +1,14 @@
 // Sprawdziany wspólnego gospodarza umowy okna (public/gospodarz-okna.mjs):
 //   GO1: pokolenia umowy (1: tylko słucha, 2: okno/2 czytanie, 3: okno/2 + okno/3), zwykły adres zagraj bez gościa (v: 1) i wyłączone siedlisko;
-//   GO2: jawne odmowy od razu (bez wiszenia na timeoucie) dla czytania, move, save_state, emit_event, pokolenia 1 i nieznanego typu z id;
+//   GO2: jawne odmowy od razu (bez wiszenia na timeoucie) dla read, move, save_state, emit_event, export_file, pokolenia 1 i nieznanego typu z id;
 //   GO3: mowa świata (state, signals, event, flag, hello, played) z cięciem ogromnego tekstu przed regexem i ochroną przed prototypem;
 //   GO4: czytanie spis/rzecz/ksztalty/ustawienia (deduplikacja Set, limit 200, wzorzec m.dla, nakładka, historia<=1000, cięcie błędów do 300);
 //   GO5: kubełek zapytań i mowy (limitPytan z ułamkiem, dławienie powodzi nieznanych id i mowy, czyszczenie przy spluczOkno);
 //   GO6: międzytwarzowa synchronizacja siedliska/1 na żywo między stroną gospodarza (/srodowisko/) a Startem (/start/, wolnoRuch: false, wolnoSiedlisko: true);
-//   GO7: granica zapisu z okna (move: klucz, okno/3, dozwolone co, wzorzec op, pola ruchu z do, powtorzone, poZapisie) oraz odporność na wyjątki (B1–B4).
+//   GO7: granica zapisu z okna (move: klucz, okno/3, dozwolone co, wzorzec op, pola ruchu z do, powtorzone, poZapisie) oraz odporność na wyjątki (B1–B4);
+//   GO8–GO10: eksport Blob, prawa, limity, odmowy i błędy odbiornika;
+//   GO11: nazwy plików Windows, rozszerzenia końcowe i znaki bidi;
+//   GO12: jawne ogłaszanie zdolności konkretnej twarzy przez hi.umie.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
