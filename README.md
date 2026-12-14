@@ -4,6 +4,7 @@ Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budow
 
 - **Ciągłość linii F1 (nie całej Jaskini):** [KONTYNUACJA.json](KONTYNUACJA.json) jest kanonicznym stanem warsztatu sekwencji obrazów; [KONTYNUACJA.md](KONTYNUACJA.md) to generowany widok. Ten pakiet opisuje narzędzie PNG → GIF/wideo, a Jaskinię traktuje jako medium/host. `node tools/kontynuacja.mjs --check` sprawdza spójność checkpointu i pochodzenie dowodów z właściwych gałęzi.
 
+- **Protokół długich runów F1:** [odzyskiwanie i ciągłość](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md); [pierwotny zakres F1](https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-first-probe/proby/f1-sekwencje-obrazu/README.md); [działający donor GIF Maker](https://github.com/Jozzpoly/Jaskinia/tree/probe/frame-maker-gif-now/public/narzedzia/gif-maker/). Jaskinia pozostaje medium/hostem, nie celem tej linii.
 - Kod jest jawny. Dane właściciela (notatki, werdykty, układy, materiały) żyją poza tym repo.
 - Na razie:
   - `tools/straznik.mjs`: strażnik granicy publiczne/prywatne, uruchamiany przed każdym commitem i w CI;
