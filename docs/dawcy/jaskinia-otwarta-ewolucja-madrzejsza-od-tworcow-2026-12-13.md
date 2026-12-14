@@ -1160,3 +1160,37 @@ Tryb dotyczy nowych cząstek, nie nadpisuje znaczenia już istniejących. Dzięk
 **Następny red-team po CI:** sprawdzić, czy uchwyty są łatwe do trafienia i nie zasłaniają twórcy obrazu; czy gest nie konkuruje z ruchem statku; czy cofnięcie jednej zmiany jest oczywiste; czy `live` i `snapshot` są zrozumiałe bez czytania implementacji. Jeżeli ten gest jest gorszy od inspektora parametrów, nie bronić go tylko dlatego, że jest bezpośredni.
 
 R3 jest **poligonem dla sprawczości**, nie jeszcze integracją z nowym Domem. Kolejna brama musi sprawdzić to samo doświadczenie w aktualnym hostcie Jaskini Opusa/Astry, bez przywracania starego window managera jako docelowej architektury. W razie braku kompatybilnego hosta należy zachować dowód gestu i odroczyć integrację — nie tworzyć drugiej Jaskini.
+
+
+### 26.15. Coopege jako kontrpróba: autorstwo, instancja, aktor i runtime
+
+Odzyskany kod Coopege dostarcza ważnego falsyfikatora dla zbyt prostego modelu R3. Jego aktualna linia rozdziela trzy warstwy:
+
+1. **`SpawnDefinition` — autorska definicja w projekcie.** Zawiera stabilne ID, piętro, typ potwora, współrzędne, liczbę instancji i czas respawnu.
+2. **`SpawnRuntimeState` — kanoniczny, serializowalny stan konkretnej instancji.** Zachowuje m.in. pozycję, HP, cooldown, respawnAtTick, threat, target, status i aktywne entity ID.
+3. **`MonsterActor` — żywy aktor runtime.** Jest materializowany leniwie wtedy, gdy symulacja go potrzebuje; nie musi istnieć jako aktywny obiekt przez cały czas.
+
+Instancja dostaje deterministyczne ID wynikające z authored spawn ID oraz indeksu (`<spawnId>.instance.<NNN>`). Stan pozostaje ważny także wtedy, gdy aktor śpi; cykl respawnu i symulacji nie zależy od kamery ani renderowania. Save v3 zachowuje kanoniczne stany instancji i odtwarza aktorów z tych stanów. [ADR-0013](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/docs/decisions/0013-authored-spawn-lifecycle-and-save-v3.md), [spawn-runtime.ts](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/gameplay/src/spawn-runtime.ts).
+
+To rozdzielenie jest podobne do potrzebnej nam granicy SOURCE/AUTHOR/EVALUATED, lecz ma inną domenową semantykę. **SpawnDefinition nie jest żywym aktorem**, a zmiana definicji nie jest automatycznie poleceniem przebudowania wszystkich istniejących instancji. Coopege pokazuje, że trzeba pytać osobno o przyszłe spawny, istniejące instancje, śpiący stan świata i materializację aktora.
+
+Równie ważny jest model czasu. `TextureFrameLayout.frameDurationMs` jest wyraźnie opisany jako czas wizualnej klatki i **nie steruje czasem symulacji gameplayu**. GameWorld ma własny deterministyczny tick 30 Hz. To konkretny dowód, że wspólny warsztat może prezentować różne zegary obok siebie, bez ich utożsamiania. [Schema types](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/schema/src/types.ts), [GameWorld](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/gameplay/src/game-world.ts).
+
+#### Co Coopege wnosi do eksperymentu authoringu
+
+- Map Editor operuje na autorskich danych projektu i ma osobne narzędzia `spawn`, `delete-spawn`, `inspect`, `pan`; inspekcja komórki jest nawigacyjna i nie zapisuje zmian.
+- Zmiany projektu przechodzą przez `ProjectCommand`/`CommandBus`, walidację, rewizje i jawne undo/redo. Historia może przechowywać pełne snapshoty albo odwracalne delty (`createReversibleProjectCommand`).
+- Zapis projektu i runtime nie muszą używać tego samego modelu: ProjectStore jest miejscem autorstwa, GameWorld interpretuje przygotowany runtime project i prowadzi własny stan wykonania. [Map Editor](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/apps/studio/src/map-editor.ts), [ProjectStore and CommandBus](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/project-store/src/index.ts).
+
+To nie oznacza, że Coopege rozwiązuje bezpośrednie gesty R3. Pokazuje raczej alternatywę i potrzebną ostrożność: nie każda autorska relacja ma być wiązana z instancjami na żywo; nie każda zmiana źródła ma powodować rebuild; nie każdy runtime object musi być zapisywany jako authored object.
+
+#### Kontrpróba FM5 — ta sama intencja, trzy różne konsekwencje
+
+Przy późniejszym przejściu na 3D lub Coopege porównać, czy bezpośrednie wskazanie i przeciągnięcie „kotwicy” oznacza:
+- **zmień definicję przyszłych instancji** — istniejące instancje zachowują własne authored/runtime state;
+- **zmień relację istniejących instancji** — wymagana jest jawna operacja migracji lub rebinding;
+- **zmień wyłącznie bieżącą instancję runtime** — bez zmiany definicji projektu.
+
+R3 bada wąski przypadek emitera z przełączanym LIVE/SNAPSHOT. Nie powinien z tego wynikać uniwersalny przełącznik dla całego Studio. W Coopege anchor respawnu drużyny jest dodatkowo czymś innym niż authored spawn position czy anchor emitera; ADR-0019 ustala jedną wspólną kotwicę checkpointu P1/P2 i normalizację starych save'ów. [ADR-0019](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/docs/decisions/0019-party-respawn-anchor-and-save-normalization.md).
+
+**Wniosek:** Coopege jest cennym dawcą trwałego rozdzielenia autorstwa, stanu instancji i materializacji runtime. Nie kopiujemy jego modelu do pixeli, rigów ani emitera. Użyjemy go, aby sprawdzić, czy nasze wspólne zasady potrafią zachować różne semantyki bez spłaszczania ich do jednego pojęcia „obiektu”.
