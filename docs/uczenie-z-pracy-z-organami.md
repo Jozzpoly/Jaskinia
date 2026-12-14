@@ -481,3 +481,18 @@ Z tego wynika też podział zegarów: czas edycji/wyboru klatki, playback animac
 5. Dopiero po takim teście określić, jaki wspólny obiekt projektu/timeline i jakie mosty są konieczne.
 
 **Zasada:** Frame Maker Studio powinno zwiększać sprawczość autora: precyzję, widoczność, możliwość cofania, eksperymentowania i ponownego użycia. Nie powinno zmuszać do wyboru między ręczną kontrolą a inteligentną pomocą, ani spłaszczać obrazu, geometrii, rigowania, ruchu i czasu do jednego pojęcia.
+
+
+## Wpis 012 — przywrócenie nadrzędnej linii Frame Maker Studio (14 XII 2026)
+
+Wcześniejsza praca F1 nad GIF Makerem, Sekwencją i manifestem była wartościowym eksperymentem reużywalności, ale nadmiernie przesunęła środek ciężkości na analizę sekwencji. Odzyskane źródła właścicielskie i Commons pokazują, że to nie jest główna linia Studio.
+
+**Nadrzędna decyzja pozostaje: nowy rdzeń Studio korzysta z Jaskini jako jednego Domu, ale wspiera wiele wyspecjalizowanych pracowni i domenowych modeli.** Nie budujemy drugiej Jaskini, nie kontynuujemy Asset Lab 02 jako produktu i nie zamrażamy uniwersalnego schematu klatek/rigów/światów. Najpierw należy dowieść jakościowo nowej sprawczości autora w realnym kontekście.
+
+Najbliższy mocny eksperyment to R3: bezpośrednia zmiana przyczyny zachowania — wskazanie i przeciągnięcie anchoru/direction emitera w widoku świata, przy zachowaniu niezależnego źródła, cofania gestu i jawnego porównania LIVE BINDING kontra SNAPSHOT AT EMISSION. Równolegle trzeba potwierdzić, że to rzeczywiście stanowisko pracy w natywnym Domu Jaskini, a nie osobna aplikacja z własnym window managerem.
+
+Dodano nadrzędną mapę i kampanie do [docs/frame-maker-studio/PLAN_KAMPANII.md](../docs/frame-maker-studio/PLAN_KAMPANII.md). Obejmuje ona FM0–FM7, odzyskanie TAKT, host/workspace, R3, A/B warstw kontra obiekt/relacja, rozdział zegarów, falsyfikację przez 3D/JURE/Coopege, odtwarzalność projektu i autorstwo organów.
+
+**TAKT pozostaje nierozpoznany.** Dotychczasowe przeszukanie repozytoriów i dostępnych dokumentów nie dało kanonicznego źródła. Nie utożsamiać go z wyspą Czas, timerem ani fixed-step. Kampania FM0 ma odzyskać pierwotny kontekst, zanim powstanie projekt techniczny o tej nazwie.
+
+Zmiana zakresu: kolejne działania tej linii powinny priorytetowo służyć odzyskaniu TAKT, świeżemu audytowi hosta Jaskini i przygotowaniu R3. F1 pozostaje zachowanym dawcą i testem pipeline'u, ale nie jest już domyślną osią całego Studio.
