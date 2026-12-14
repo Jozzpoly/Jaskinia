@@ -148,3 +148,15 @@ Run jest gotowy do przekazania dalej, gdy:
 - Właściciel dostaje jeden czytelny link do rezultatu, jeśli coś już działa.
 
 Nie kończ tylko dlatego, że powstał plan. Nie przedłużaj pracy, gdy następny krok nie wnosi wartości albo przekracza uprawnienia.
+
+## 13. Zapis wieloplikowych zmian przez API GitHuba
+
+Gdy lokalny checkout nie jest dostępny, GitHub API może być drogą do czytania, zapisu i uruchamiania CI. Trzeba jednak uwzględnić koszt historii:
+
+- Operacje `create_file` / `update_file` tworzą osobny commit dla każdego pliku. Kilka commitów dla jednej logicznej zmiany tworzy szum i utrudnia wskazanie jednego spójnego punktu.
+- Gdy dostępne są Git Database tools, przygotuj komplet zmian jako jeden tree na bazie aktualnego tree, utwórz jeden commit i przesuń gałąź przez `update_ref` z `expected_sha`. To ogranicza historię do jednej transakcji i chroni przed nadpisaniem równoległej pracy.
+- Nie używaj `force` do obejścia konfliktu. Po niezgodności `expected_sha` odczytaj nowy HEAD, zrozum cudze zmiany i nałóż własną pracę na aktualny stan.
+- Jeśli narzędzia nie obsługują transakcji wieloplikowej, osobne commity są dopuszczalne, ale trzymaj je w małych logicznych grupach i natychmiast synchronizuj checkpoint.
+- Nie przepisuj wstecz historii tylko po to, by zmniejszyć liczbę commitów. Nowy standard poprawia kolejne runy; nie ryzykuje już zapisanej pracy.
+- Gdy lokalny checkout jest dostępny, preferuj normalny workflow repozytorium i lokalne testy. GitHub API/CI są alternatywą, nie powodem, by ignorować dostępne środowisko.
+- Przy odczycie CI porównuj `head_sha` runu z HEAD gałęzi. Pusty wynik zapytania filtrowanego po jednym SHA nie dowodzi braku uruchomienia — sprawdź listę runów gałęzi.
