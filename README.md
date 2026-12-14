@@ -12,6 +12,7 @@ Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budow
   - `/dom/`: dzisiejszy Dom (stara Jaskinia z GitHub Pages) pod adresem Workera, jako most do czasu, aż nowa Jaskinia pokaże własne rzeczy;
   - podgląd każdej gałęzi: Workers Builds z `npx wrangler preview` (Worker Previews), a `main` przez `npx wrangler deploy`.
 - Co jest tymczasowe i kiedy do tego wracamy: [TYMCZASOWE.md](TYMCZASOWE.md).
+- Umowa przyrządów-gości i przekazywania plików: [docs/przyrzad/KONTRAKT.md](docs/przyrzad/KONTRAKT.md).
 - Dawcy, z których budujemy: [docs/dawcy/](docs/dawcy/stara-jaskinia.md) (na początek stara Jaskinia, moduł po module).
 - Szkic rdzenia zapisów, zanim cokolwiek z niego awansuje: [docs/rdzen-zapisow-szkic.md](docs/rdzen-zapisow-szkic.md).
 - Umowa kroku 1 (rzeczy, przestrzeń, słowo, cofnięcie): kształty danych, adresy i sprawdziany, pod które buduje się próbę: [docs/krok-1-umowa.md](docs/krok-1-umowa.md).
