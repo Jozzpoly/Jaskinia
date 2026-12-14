@@ -82,3 +82,7 @@ o zgodę numerem zgłoszenia na rzecz, o którą sam prosił miesiąc wcześniej
 3. **Jego „tak” jest potrzebne tam, gdzie skutek dociera do niego:** przełączenie używanej Jaskini (jego adres), jego
    dane, pieniądze, dostępy i rzeczy nieodwracalne. Prosimy o nie sceną: co zobaczy, sprawdzony link, co ma zrobić
    i dlaczego to ważne. Nigdy numerem zgłoszenia i nigdy pytaniem o technikę, którą zostawił nam.
+
+## Kierunek Właściciela dla wszystkich linii (14 XII 2026)
+
+Przed pracą nad nowymi zdolnościami, runtime'em, narzędziami, dostępem agentów lub przepływem pracy przeczytaj [kierunek Właściciela: otwarta wizja i skrzydła agentów](docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md) oraz [GitHub Issue #211](https://github.com/Jozzpoly/Jaskinia/issues/211). To nie jest backlog ani zgoda na zmianę fundamentu. Zachowaj pełną intencję otwartej Jaskini, badaj alternatywy zamiast zatrzymywać się na pierwszym ograniczeniu, a zarazem respektuj granice sekretów, zgód i nieodwracalnych działań.
