@@ -16,7 +16,7 @@ small{color:#91a2af}
 </head>
 <body>
 <h1>Próba mostu Blob: ramka gościa → gospodarz</h1>
-<p>Automatyczna próba w prawdziwej przeglądarce. Ramka ma sandbox bez allow-downloads i bez własnego originu. Sprawdzamy transfer Blob, odbiór przez gospodarza oraz odmowę niebezpiecznego rozszerzenia i MIME.</p>
+<p>Automatyczna próba w prawdziwej przeglądarce. Ramka ma sandbox bez allow-downloads i bez własnego originu. Sprawdzamy transfer Blob, odpowiedź gospodarza oraz odmowę niebezpiecznego rozszerzenia i MIME.</p>
 <div id="state">Uruchamianie…</div>
 <small>To test integracyjny samego kontraktu gospodarza. Nie testuje jeszcze paska pobierania w pełnej twarzy Jaskini ani zachowania pobierania na urządzeniu właściciela.</small>
 <iframe id="guest" sandbox="allow-scripts" title="Izolowany gość"></iframe>
@@ -26,10 +26,12 @@ import { utworzGospodarzaOkna } from '/gospodarz-okna.mjs';
 const out = document.querySelector('#state');
 const frame = document.querySelector('#guest');
 const tests = [];
+let timer;
 const show = () => {
   out.textContent = tests.map(x => (x.ok ? 'PASS' : 'FAIL') + ' — ' + x.name + (x.detail ? ': ' + x.detail : '')).join('\n') || 'Oczekiwanie na odpowiedź…';
-  out.className = tests.some(x => !x.ok) ? 'fail' : tests.length === 3 ? 'pass' : '';
+  out.className = tests.some(x => !x.ok) ? 'fail' : tests.length === 4 ? 'pass' : '';
 };
+const add = (name, ok, detail = '') => { tests.push({ name, ok: !!ok, detail }); show(); };
 const host = utworzGospodarzaOkna({
   pokolenie: 2,
   umie: ['export_file'],
@@ -39,28 +41,37 @@ const host = utworzGospodarzaOkna({
     const bytes = new Uint8Array(await plik.blob.arrayBuffer());
     const valid = plik.blob instanceof Blob && plik.typ === 'image/png' && plik.nazwa === 'probe.png' &&
       plik.rozmiar === bytes.length && bytes.length > 0 && bytes[0] === 137 && bytes[1] === 80;
-    tests.push({ name: 'Blob dotarł do callbacku gospodarza', ok: valid, detail: valid ? bytes.length + ' bajtów' : 'niezgodny Blob, typ, nazwa lub bajty' });
-    show();
+    add('Blob dotarł do callbacku gospodarza', valid, valid ? bytes.length + ' bajtów' : 'niezgodny Blob, typ, nazwa lub bajty');
     return { ok: true };
   },
 });
 const okno = { id: 'probe-window', ramka: frame, gosc: { id: '01234567890123456789012345', nazwa: 'Blob probe', umowa: 'okno/2' } };
+const original = host.obsluzWiadomosc.bind(host);
 
 window.addEventListener('message', async ev => {
   if (ev.source !== frame.contentWindow) return;
   const m = ev.data;
   if (!m || m.jaskinia !== 1 || typeof m.type !== 'string') return;
-  if (m.type === 'result' && m.id === 1) {
-    tests.push({ name: 'Gospodarz przyjął plik z ramki', ok: m.ok === true, detail: m.ok ? m.data.nazwa : m.error });
-    show();
+
+  if (m.type === 'export_file') {
+    await original(okno, m, reply => {
+      // Odpowiedź gospodarza idzie DO ramki. Ramka odsyła osobny ACK,
+      // dzięki czemu test sprawdza oba kierunki komunikacji.
+      frame.contentWindow.postMessage({ jaskinia: 1, ...reply }, '*');
+    });
+    return;
+  }
+
+  if (m.type !== 'guest-ack') return;
+  if (m.id === 1) {
+    add('Ramka otrzymała potwierdzenie przyjęcia', m.ok === true, m.ok ? 'gospodarz odesłał success' : (m.error || 'brak sukcesu'));
     frame.contentWindow.postMessage({ jaskinia: 1, type: 'run-next', step: 2 }, '*');
-  } else if (m.type === 'result' && m.id === 2) {
-    tests.push({ name: 'Odmowa rozszerzenia .html', ok: m.ok === false, detail: m.ok ? 'plik nie powinien przejść' : m.error });
-    show();
+  } else if (m.id === 2) {
+    add('Odmowa rozszerzenia .html', m.ok === false, m.ok ? 'plik nie powinien przejść' : (m.error || 'odrzucono'));
     frame.contentWindow.postMessage({ jaskinia: 1, type: 'run-next', step: 3 }, '*');
-  } else if (m.type === 'result' && m.id === 3) {
-    tests.push({ name: 'Odmowa aktywnego MIME text/html', ok: m.ok === false, detail: m.ok ? 'plik nie powinien przejść' : m.error });
-    show();
+  } else if (m.id === 3) {
+    add('Odmowa aktywnego MIME text/html', m.ok === false, m.ok ? 'plik nie powinien przejść' : (m.error || 'odrzucono'));
+    clearTimeout(timer);
   }
 });
 
@@ -73,20 +84,19 @@ function send(step) {
   if (step === 3) { blob = new Blob(['not executable'], {type:'text/html'}); name = 'page.png'; }
   parent.postMessage({jaskinia:1,type:'export_file',id:step,nazwa:name,blob}, '*');
 }
-addEventListener('message', ev => { if (ev.data?.type === 'run-next') send(ev.data.step); });
-send(1);
-<\/script>`;
-
-frame.addEventListener('load', () => {}, { once: true });
-frame.srcdoc = guestSource;
-const original = host.obsluzWiadomosc.bind(host);
-window.addEventListener('message', ev => {
-  if (ev.source !== frame.contentWindow) return;
-  const m = ev.data;
-  if (m?.jaskinia === 1 && m.type === 'export_file') {
-    original(okno, m, reply => frame.contentWindow.postMessage({ jaskinia: 1, ...reply }, '*'));
+addEventListener('message', ev => {
+  if (ev.data?.type === 'run-next') send(ev.data.step);
+  if (ev.data?.type === 'result') {
+    parent.postMessage({jaskinia:1,type:'guest-ack',id:ev.data.id,ok:ev.data.ok,error:ev.data.error}, '*');
   }
 });
+send(1);
+<\\/script>`;
+
+timer = setTimeout(() => {
+  if (tests.length < 4) add('Timeout — brak pełnej odpowiedzi', false, 'odebrano ' + tests.length + ' z 4 oczekiwanych wyników');
+}, 8000);
+frame.srcdoc = guestSource;
 </script>
 </body>
 </html>
