@@ -19,7 +19,8 @@
       "public/narzedzia/sekwencja/index.html",
       "public/narzedzia/gif-maker/sequence-names.mjs",
       "public/narzedzia/gif-maker/sequence-names.test.mjs",
-      "public/narzedzia/gif-maker/guest.html"
+      "public/narzedzia/gif-maker/guest.html",
+      "docs/frame-maker-studio/PLAN_KAMPANII.md"
     ]
   },
   "intent": {
