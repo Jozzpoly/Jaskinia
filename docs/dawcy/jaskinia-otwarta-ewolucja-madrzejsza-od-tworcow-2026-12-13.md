@@ -1034,3 +1034,54 @@ Największą przeszkodą nie jest dziś brak node editora ani brak uniwersalnego
 To właśnie ten obieg powinien być pierwszym przedmiotem kampanii. Jeśli się powiedzie, node editor, graph, mapa, rig, timeline czy edytor świata nie będą kolejnymi odizolowanymi aplikacjami. Będą różnymi pracowniami, które mogą oddawać sobie dzieła, zdolności i sposoby pracy — bez utraty własnej natury.
 
 Nie twierdzę jeszcze, że Jaskinia tak działa. Ustaliliśmy teraz konkretnie, co już jest, gdzie leżą szwy i jak zbudować próbę, która może nam powiedzieć „nie”.
+
+
+### 26.9. Zewnętrzni dawcy: standardy, które rozwiązują część podobnych problemów
+
+To nie jest lista bibliotek do instalacji. Sprawdzam je jako istniejące odpowiedzi na pytanie, jak wiele specjalistycznych narzędzi może współpracować bez udawania, że tworzą jeden program.
+
+**OpenAssetIO — wspólna brama do tożsamości i rozwiązywania zasobów.** Host i system zarządzający uzgadniają sposób rozwiązywania referencji, publikowania danych oraz odkrywania relacji. OpenAssetIO celowo nie definiuje hierarchii zasobów, formatu ich danych ani magazynu. To bardzo mocny wzorzec dla naszej hipotezy: wspólny sposób pytania o rzecz i jej pochodzenie, bez narzucania, czym ta rzecz jest. Nie zapewnia jednak wykonania zdolności jednego organu przez drugi ani kultury odkrywania i adopcji. [Dokumentacja OpenAssetIO](https://docs.openassetio.org/OpenAssetIO/).
+
+**OpenTimelineIO — czasowa kompozycja bez wchłaniania mediów.** Timeline, tracks, clips, gaps, transitions, markers i referencje do zewnętrznych mediów tworzą opis montażu; adaptery i media linkery pozwalają łączyć go z różnymi formatami i magazynami. OTIO nie jest kontenerem na sam obraz, dźwięk czy wideo. To cenna lekcja dla F1: sekwencja i jej rytm mogą być własnym dokumentem, podczas gdy obrazy pozostają osobnymi źródłami. To również dowód, że „czas” w jednej dziedzinie może mieć własną semantykę i nie powinien stawać się globalnym zegarem Jaskini. [Dokumentacja OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/main/docs/index.rst), [architektura i media linkers](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/main/docs/tutorials/architecture.md).
+
+**OpenUSD — składanie scen z zachowaniem źródeł.** USD nie jest tylko wymiennym plikiem sceny. Potrafi składać hierarchiczny, statyczny i próbkowany w czasie opis z warstw, referencji, wariantów i innych reguł kompozycji w widok Stage. Pozwala wnosić niedestrukcyjne nadpisania bez przepisywania źródłowych assetów. To ważny dawca dla przyszłego autorstwa światów i scen 3D: kompozycja nie musi oznaczać spłaszczenia wszystkich składników. Nie jest jednak sensownym wspólnym formatem dla TAKT, pikselowej sekwencji, ewidencji czasu pracy i całego Medium. [OpenUSD FAQ](https://openusd.org/release/usdfaq.html).
+
+**glTF — format dostarczania i uruchamiania scen 3D.** Jego model obejmuje hierarchię węzłów, transformacje, meshe, materiały, kamery i animacje, a sam format nie narzuca zachowania runtime. Jest więc ważnym formatem wejścia/wyjścia dla JURE i linii Materiały/Ruch, ale sam nie opisuje pełnego procesu autorstwa, pochodzenia i historii pracy. [Specyfikacja glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.pdf).
+
+Wspólny wniosek z tych dawców: **interoperacyjność najczęściej rośnie dzięki wyraźnym granicom odpowiedzialności, stabilnym referencjom, resolverom i adapterom — nie dzięki temu, że każdy uczestnik zapisuje wszystko w jednym formacie.** Każdy standard jest użyteczny dlatego, że dobrze rozwiązuje określoną dziedzinę. Żaden z nich sam nie tworzy emergentnego Domu, w którym agent potrafi znaleźć nieznaną mu zdolność, zrozumieć ją, ocenić jej uprawnienia i twórczo wykorzystać ją w nowym celu.
+
+### 26.10. Dwa różne problemy, które dotąd zbyt łatwo nazywaliśmy jednym
+
+**Kompozycyjność techniczna** odpowiada na pytanie: czy organ A może przekazać organowi B właściwy materiał, a B może zwrócić sprawdzalny rezultat?
+
+**Ekologia zdolności** odpowiada na pytanie: czy niezależny uczestnik potrafi stworzyć organ, pozostawić go w Domu, opisać jego możliwości, utrzymać go, a inny uczestnik potrafi go odnaleźć, zrozumieć, zaadoptować, zmienić lub świadomie odrzucić?
+
+Pierwsze może działać bez drugiego: mamy API i pipeline, ale nikt poza autorem nie wie, że warto go użyć. Drugie może istnieć bez pierwszego: mieszkaniec odkrywa dobry organ, lecz nie może przekazać mu materiału z własnej pracowni.
+
+Dlatego kampania platformowa powinna mieć oddzielny sprawdzian: agent inny niż autor narzędzia i inny niż jego pierwszy użytkownik otrzymuje zwykły dostęp do Domu, lecz nie dostaje ręcznie podanego ID, linku ani instrukcji. Ma znaleźć organ przez dostępne sposoby poznawania środowiska, ustalić jego działanie, prawa i ograniczenia, użyć go na własnym materiale, a następnie pozostawić informację o wyniku. Nie wolno wymuszać adopcji. Brak użycia może oznaczać brak potrzeby, zły opis, złą widoczność, ograniczenie dostępu albo po prostu brak jakości — te przyczyny trzeba rozróżnić.
+
+To jest inny eksperyment niż F1 i nie wolno obciążać nim Muse ani linii F1. Dziennik pracy z organami już rozdziela te odpowiedzialności: F1 buduje warsztat sekwencji; Jaskinia jako medium ma nauczyć się umożliwiać wielu niezależnym agentom tworzenie, publikowanie, odkrywanie i utrzymywanie organów. [Dziennik pracy z organami — wpisy 005, 010 i 011](https://github.com/Jozzpoly/Jaskinia/blob/experiment/sequence-workbench-bridge/docs/uczenie-z-pracy-z-organami.md).
+
+### 26.11. Kampania rozdzielona na trzy równoległe, lecz spotykające się linie
+
+**Linia A — F1, praca Muse.** Nie przejmować jej ani nie dublować. Aktualny handoff oznacza aktywny run `JASKINIA-F1-SIGNATURE-FIRST-IMPORT-20261214`. Jego następnym dowodem ma być rzeczywisty import PNG przez organ Materiał, później pełna twarz i eksport Przepisu, a następnie tożsamość źródeł i drugi niezależny konsument. Dotychczasowy CI 1103/1103 i selftest 18/18 pozostają dowodami na konkretnym checkpointcie, nie akceptacją pełnego produktu. Kolejny przegląd powinien ocenić rezultat Muse, nie pisać konkurencyjny importer.
+
+**Linia B — Frame Maker Studio jako przepływ autorstwa.** Nie tworzyć od razu jednego Studio. Najpierw zestawić źródło dokumentu, autorstwo, rig, ruch, ewaluację świata, render, sekwencję i wynik. Pierwszy pionowy przypadek powinien użyć jednego prawdziwego modelu i małej, ręcznie kontrolowanej sekwencji ruchu: model → authored motion/rig → evaluated instance → render klatek → Sekwencja → podgląd/eksport. Syntetyczny płomień z R2 jest dobrym testem zegara i modelu, ale nie może być zastępstwem dla prawdziwego assetu. Dokładny glTF wykorzystany w historycznej próbie JURE nie jest obecnie przechowywany w repozytorium, więc nie wolno udawać, że mamy go pod ręką.
+
+**Linia C — Jaskinia i Medium jako środowisko wzrostu.** Oddzielnie zbadać: utworzenie i aktualizację organu przez niezależnego agenta; rejestrację jego rzeczywistych zdolności; bezpieczne uprawnienia; odkrycie przez inną osobę lub agenta; użycie i pozostawienie pochodzenia; możliwość wycofania organu bez utraty dzieł. Przed zaprojektowaniem tego jako platformy trzeba ustalić, jakie etapy naprawdę są możliwe w aktualnym Domu, a które są dziś tylko opisane lub dostępne w testowym kontrakcie.
+
+Linie spotkają się dopiero na realnym materiale. Jeśli ten sam model lub sekwencja potrafi przejść przez F1, Studio R2/JURE i nowego konsumenta bez utraty autorstwa, a agent spoza zespołu twórców potrafi odkryć i wykorzystać tę zdolność, wtedy mamy coś więcej niż zestaw dobrych aplikacji.
+
+### 26.12. Najbliższy ruch i granice decyzji
+
+Nie zaczynamy od graph editora, uniwersalnego typu `Asset`, nowego RPC ani przebudowy Jaskini. Najpierw:
+
+1. Zachować obecne dowody F1 i poczekać na rzeczywisty wynik aktywnej próby Materiału; potem zrobić niezależny przegląd, który może ją odrzucić.
+2. Zestawić domenowe prawdy F1, R2, JURE, Materiały/Ruch i TAKT w jednej mapie: źródło, rewizja, wykonanie, wynik, referencje, zegary, przestrzenie i sposób odzyskania. Nie łączyć ich jeszcze w kodzie.
+3. Zidentyfikować dostępny, prawdziwy model 3D, który wolno wykorzystać jako wspólny przypadek. Jeżeli nie ma go w dostępnych źródłach, nie zastępować go udawanym assetem.
+4. Na tej podstawie wybrać jeden wąski transfer między dwiema pracowniami i jeden drugi, niezależny cel wykorzystujący ten sam materiał. Dopiero wtedy prototypować adapter.
+5. Osobno sprawdzić, czy inny agent może odkryć i użyć organu bez ręcznego instruktażu oraz czy twórca potrafi potem zachować lub poprawić jego działanie.
+
+**Co uznam za postęp:** nie liczbę organów ani diagramów, lecz to, że ktoś może zacząć od własnej intencji, dostać się do właściwego materiału i narzędzi, stworzyć coś sensownego, zobaczyć skutek, cofnąć błąd, zachować źródło i przekazać rezultat następnemu twórcy — a następny twórca potrafi nadać temu nowe, nieprzewidziane zastosowanie.
+
+To jest próg, na którym Jaskinia zaczyna być wspólnym Domem rzemieślników, a nie tylko miejscem, w którym stoją ich narzędzia.
