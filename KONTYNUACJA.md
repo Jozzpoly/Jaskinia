@@ -1,51 +1,127 @@
 # KONTYNUACJA — Jaskinia
 
-> **Operacyjny checkpoint, nie źródło prawdy o wizji.** Zawsze zweryfikuj go z aktualnym repozytorium i środowiskiem. Aktualizuj ten plik zamiast tworzyć kolejne pliki handoff.
+> Ten widok jest generowany z `KONTYNUACJA.json`. Edytuj JSON, a następnie uruchom `node tools/kontynuacja.mjs --render`. CI sprawdza zgodność obu plików i spójność punktu wznowienia.
 
-**Ostatnia aktualizacja:** 2026-12-14, ok. 01:49 UTC  
-**Repozytorium:** [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)  
-**Gałąź robocza:** [experiment/sequence-workbench-bridge](https://github.com/Jozzpoly/Jaskinia/tree/experiment/sequence-workbench-bridge)  
-**Ostatni zweryfikowany HEAD przed tym odświeżeniem:** `c61d4996fb5be51ad28fe2a2a0e8fd637c85b666`.  
-**Baza:** `main`; 28 ahead / 0 behind przed tym odświeżeniem. Zmiany po HEAD `24722c9...` dotyczyły checkpointu i dokumentacji. `main` pozostaje nietknięty.
+## Karta przekazania
 
-## Cel nadrzędny
+- Run: `JASKINIA-CONTINUITY-20261214-015139` (ACTIVE_WORK)
+- Repo: [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)
+- Gałąź źródłowa: `experiment/sequence-workbench-bridge`
+- Anchor stanu: `0aeda3deb1208a0eb3be282a4e480685cfb1299c`
+- Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
+- Zapisano: 2026-12-14T01:51:39Z
 
-Pracujemy nad Jaskinią jako otwartym Domem dla ludzi i agentów, który może rozwijać własne możliwości i swoich mieszkańców — nie jako panelem, czatem ani systemem o z góry ustalonym przeznaczeniu. Kierunek Właściciela jest zapisany w [dokumencie wizji i skrzydeł agentów](docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md) oraz [Issue #211](https://github.com/Jozzpoly/Jaskinia/issues/211).
+## Po co istnieje Jaskinia
 
-Aktualny metacel pracy: poprawić ciągłość długiej, autonomicznej pracy agentów i udowodnić działanie jednego konkretnego szwu narzędziowego, zamiast mnożyć opisy możliwości.
+Jaskinia od początku ma być czymś mądrzejszym od swoich twórców: otwartym wspólnym Domem dla ludzi i agentów, w którym mieszkańcy mogą żyć, poznawać się, tworzyć, badać, współpracować, rozwijać własne możliwości i odkrywać zastosowania, których twórcy nie przewidzieli. Ma ewoluować razem ze swoimi mieszkańcami; nie wolno jej spłaszczyć do panelu, czatu, marketplace'u ani katalogu dzisiejszych narzędzi.
 
-## Co jest potwierdzone
+**Model roboczy:** Narzędzia i przestrzeń problemów muszą współewoluować. Kluczowa pętla badawcza: mieszkaniec tworzy zdolność, inny mieszkaniec odnajduje ją bez ręcznego przekazania, rozumie, używa do własnego celu, modyfikuje lub łączy z kolejnymi zdolnościami, a pochodzenie i wpływ pozostają odtwarzalne.
 
-- GitHub API umożliwia odczyt i zapis na tej gałęzi. Gałąź była 23 commity przed `main`, bez zaległości; `main` pozostaje nietknięty.
-- Opera otwiera produkcyjną Jaskinię i branch preview. Produkcja zwróciła pięć narzędzi-gości; preview dwa („Lista rzeczy” i „Słowa”).
-- Preview `/api/zdrowie` zwróciło `miejsce:true`, `klucze:true`, `podglad:true`, ale `access:false`, `zmienneAccess:false`, `sekrety:false`. To ograniczony preview, nie produkcja.
-- Preview `/api/srodowisko/jaskinia` zwracało 503 / brak świeżego zasiewu obserwatora; widok strony zawierał starszy plik danych z 13 XII. Nie mieszaj tych dwóch ścieżek danych.
-- Test przeglądarkowy [public/proby/export-file/](public/proby/export-file/index.html) działa w branch preview: **4/4 PASS w Operze**. Izolowana ramka `sandbox=allow-scripts` bez `allow-downloads` i `allow-same-origin` przekazała PNG Blob (68 bajtów), dostała potwierdzenie gospodarza, a `.html` i MIME `text/html` zostały odrzucone. Gość ma osobny plik `public/proby/export-file/guest.html`.
-- Poziom dowodu: **P2 — integracja ramki z gospodarzem**, nie pełny E2E paska przyrządu ani rzeczywisty zapis pobranego pliku. To nie jest zatwierdzony fundament.
-- CI dla dokładnego HEAD `24722c9c93e834ecfef0a9c088bfa821956c8ba6` jest PASS: [run 49193363818 / CI 1389](https://github.com/Jozzpoly/Jaskinia/actions/runs/49193363818). `node --test`, strażnik drzewa, graf 28/28 i sprawdzenie niezmienionego `DROGI.md` przeszły. Starszy run [49191493976](https://github.com/Jozzpoly/Jaskinia/actions/runs/49193363818) był nieaktualny i zakończył się błędem samej synchronizacji raportu 25/26.
-- Poprzednia próba Browser connectora przy odczycie zawartości stron `chatgpt.com` została odrzucona przez politykę hosta. Nie próbuj osiągać tego samego przez inny konektor, Operę, surowe polecenia ani pośrednie odczyty. Do wcześniejszych rozmów używaj kontekstu tej rozmowy i jawnych dokumentów w repo.
-- Opera działa dla stron Jaskini. Wcześniejszy konektor Chrome zgłaszał brak originating browser context. Nie twierdź, że Chrome został sprawdzony.
-- W aktywnym środowisku kontenera nie znaleziono checkoutu Git (.git) w `/workspace`, `/workspaces` ani `/mnt/data`. To ograniczenie stanowiska agenta, nie Jaskini; obecna droga pracy to GitHub API + CI + Opera.
-- TinyFish wallet: `-0.28 USD`, auto-reload nieustawiony. Płatna automatyzacja TinyFish jest zablokowana; nie włączaj auto-reload ani nie inicjuj wydatku. Nie blokuje to pracy przez GitHub i Operę.
+### Decyzje i granice, których nie wolno zgubić
 
-## Najbliższe ruchy
+- Nie utożsamiaj deklaracji, rejestru, testu jednostkowego ani zielonego CI z działaniem produktu w użyciu.
+- Obserwacja Właściciela o nieudanym zachowaniu ma pierwszeństwo przed wewnętrznym PASS.
+- Zachowuj otwartość wizji; nie narzucaj centralnego planisty ani z góry zamkniętego katalogu możliwości bez dowodu konieczności.
+- Agenci mają inicjatywę i realną sprawczość w działaniach odwracalnych i powierzonych.
+- Nie obchodź zgód, sekretów, prywatności, dostępu, pieniędzy ani granic nieodwracalnych działań.
+- Każda istotna zmiana ma źródło, ślad, dokładny zakres dowodu i drogę cofnięcia.
 
-1. Przejdź do pełnej ścieżki UI: otwórz przyrząd przez prawdziwą twarz Jaskini, wyślij plik do paska przyrządu, uruchom rzeczywisty przycisk pobrania i zweryfikuj pobrane bajty, nazwę oraz MIME. Obecny harness P2 nie zastępuje tego testu.
-2. Zrób niezależny atak na granicę eksportu: spoofing nadawcy, brak uprawnionej umowy okna, rozmiar i limit, nazwy Unicode/Windows ADS, niezgodność MIME z bajtami, równoległe żądania i zamknięcie ramki. MIME jest deklaracją, nie sygnaturą.
-3. Dopiero po pełnym przepływie UI poproś Właściciela o konkretny test użyteczności; jego obserwacja ma pierwszeństwo przed testami.
-4. Wykonaj eksperyment adopcji: A tworzy zdolność, B ma własny problem i nie zna nazwy/linku, C rekonstruuje pochodzenie. Sprawdź odkrycie, zrozumienie, użycie i wpływ.
-5. Aktualizuj ten sam checkpoint po istotnej zmianie. Nie twórz kolejnych plików handoff.
+### Źródła intencji
 
-## Ważne linki
+- [Issue #211 — głos i feedback Właściciela](https://github.com/Jozzpoly/Jaskinia/issues/211) — Pierwotna intencja, autonomia agentów, rozróżnianie ograniczeń i granice zgód.
+- [Kierunek Właściciela](docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md) — Stały punkt orientacyjny dla wszystkich linii.
+- [Badanie otwartej ewolucji Jaskini](docs/dawcy/jaskinia-otwarta-ewolucja-madrzejsza-od-tworcow-2026-12-13.md) — Współewolucja narzędzi i przestrzeni problemów, bootstrapping poznawczy, droga od śladu do przejęcia.
+- [Dziennik tarć i zdolności](docs/uczenie-z-pracy-z-organami.md) — Wiedza z rzeczywistej pracy, nieudanych prób, ograniczeń i odkrytych szwów.
+- [AGENTS.md](AGENTS.md) — Reguły współpracy, uprawnień, prywatności, odwracalności i konsumpcji cudzej pracy.
 
-- [Protokół długich runów i odzyskiwania stanu](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md)
-- [Wizja Właściciela i skrzydła agentów](docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md)
-- [Issue #211 — wspólna dyskusja kierunku](https://github.com/Jozzpoly/Jaskinia/issues/211)
-- [Dziennik tarć i zdolności](docs/uczenie-z-pracy-z-organami.md)
-- [Rejestr prób tymczasowych](TYMCZASOWE.md)
-- [Preview harness](https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/export-file/)
-- [CI 1389 — PASS dla HEAD 24722c9](https://github.com/Jozzpoly/Jaskinia/actions/runs/49191493976)
+**Zakres międzyprojektowy:** To przekazanie dotyczy bieżącej pracy nad Jaskinią i ciągłości jej rozwoju. Nie oznacza samo przez się zmiany globalnych priorytetów pozostałych projektów Właściciela.
 
-## Reguła wznowienia
+## Aktywny run
 
-Najpierw odczytaj ten plik, [AGENTS.md](AGENTS.md) i [protokół długich runów](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md). Potem zweryfikuj wszystkie zmienne fakty. Podważ ten checkpoint, popraw go, jeśli jest nieaktualny, i kontynuuj najbliższy wartościowy ruch bez pytania Właściciela o informacje, które możesz odzyskać samodzielnie.
+- Faza: `stabilizacja-ciaglosci-i-odzyskiwania-pracy`
+- Status pracy: `ACTIVE`; status produktu: `PARTIAL`
+- Cel: Zastąpić kruche przekazywanie oparte na streszczeniu rozmowy weryfikowalnym, powtarzalnym procesem odzyskiwania kontekstu, stanu repozytorium, dowodów i następnego ruchu.
+
+### Co zostało zrobione
+
+- Zapisano wizję Właściciela i otwartą intencję Jaskini w Issue #211 oraz dokumencie dostępnym z repozytorium.
+- Zapisano protokół długich runów, autonomii, checkpointów, odmów narzędzi i niezależnego audytu.
+- Dodano checkpoint KONTYNUACJA.md; audyt wykazał, że ręcznie aktualizowany widok może zawierać rozjazdy.
+- W Operze osiągnięto 4/4 PASS dla integracji Blob przez izolowany iframe z gospodarzem; jest to P2, nie pełne pobranie z UI.
+- CI run 49194063134 (1395) przeszedł dla dokładnego anchor SHA 0aeda3deb1208a0eb3be282a4e480685cfb1299c.
+
+### Co pozostaje
+
+1. **ui-download-e2e:** Doprowadzić test export_file przez prawdziwą twarz Jaskini do kliknięcia przycisku Pobierz i sprawdzić faktycznie zapisane bajty, nazwę oraz MIME.
+   Kryterium: Dowód w przeglądarce obejmuje otwarcie gościa, przekazanie Blob, widoczny przycisk, gest pobrania i weryfikację rzeczywistego pliku. Sam P2 nie wystarcza.
+2. **independent-export-audit:** Przeprowadzić niezależny atak na granicę eksportu: nadawca, umowa okna, rozmiar, nazwy Unicode/Windows ADS, MIME kontra bajty, wyścigi i zamknięcie ramki.
+   Kryterium: Każda granica ma odtwarzalny test i zapisany wynik; deklarowany MIME nie jest mylony z sygnaturą pliku.
+3. **owner-usability:** Po niezależnym audycie i pełnym E2E przedstawić Właścicielowi działający link do oceny użyteczności.
+   Kryterium: Konkretny zakres testu i wynik obserwacji Właściciela zapisane oddzielnie od CI.
+4. **resident-adoption:** Sprawdzić pętlę A tworzy → B odkrywa bez linku → B używa do własnego celu → C odtwarza pochodzenie i wpływ.
+   Kryterium: Zmierzone odkrycie, zrozumienie, użycie, modyfikacja i odtworzenie pochodzenia; brak ręcznego podania artefaktu B.
+
+### Nierozstrzygnięte
+
+- Nie wykazano jeszcze pełnego E2E pobrania z prawdziwego paska przyrządu.
+- Nie wykazano jeszcze niezależnej adopcji narzędzia przez innego mieszkańca.
+- Nie wykazano jeszcze, że kolejna świeża rozmowa przeprowadza odzyskanie bez fałszywych założeń; nowy protokół ma wymusić i udokumentować taki test.
+
+## Rejestr dowodów
+
+### blob-iframe-p2 — PASS / P2
+- SHA dowodu: `24722c9c93e834ecfef0a9c088bfa821956c8ba6`
+- Sprawdzono: 2026-12-14T01:40:00Z
+- Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/export-file/
+- Zakres:
+  - PNG Blob o rozmiarze 68 bajtów dotarł z izolowanej ramki do callbacku gospodarza.
+  - Ramka otrzymała potwierdzenie gospodarza.
+  - Gospodarz odrzucił rozszerzenie .html.
+  - Gospodarz odrzucił deklarowany MIME text/html.
+- Granice: Dowód obejmuje transfer ramka→gospodarz, nie pełny pasek UI, kliknięcie Pobierz ani zawartość pliku na dysku. MIME jest deklaracją, nie skanem sygnatury.
+
+### ci-1395 — PASS / CI
+- SHA dowodu: `0aeda3deb1208a0eb3be282a4e480685cfb1299c`
+- Sprawdzono: 2026-12-14T01:51:00Z
+- Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49194063134
+- Zakres:
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+- Granice: CI nie potwierdza ręcznej użyteczności ani pełnego przepływu przeglądarkowego.
+
+## Ograniczenia środowiska w chwili zapisu
+
+Sprawdzone: 2026-12-14T01:51:39Z
+
+- **repo_access:** GitHub API read/write działa.
+- **local_checkout:** Nie znaleziono lokalnego checkoutu w środowisku roboczym tej sesji; lokalnych testów nie deklarujemy.
+- **opera:** Dostępna do nawigacji, odczytu strony i zrzutów; w tym przebiegu brak udostępnionego kliknięcia UI.
+- **chrome:** Konektor zgłosił brak originating browser context.
+- **previous_chat_transcripts:** Browser host jawnie zablokował odczyt stron chatgpt.com. Nie próbować obchodzić odmowy innym konektorem lub pośrednią ścieżką. Wykorzystano dostępne podsumowania kontekstu oraz źródła repozytorium; nie twierdzić, że przeczytano pełne transkrypty.
+- **tinyfish:** Saldo -0.28 USD; automatyzacja płatna niedostępna. Nie włączono auto-reload ani wydatków.
+
+## Kontrakt odzyskiwania
+
+Nowa rozmowa ma odczytać:
+
+- KONTYNUACJA.json
+- KONTYNUACJA.md
+- AGENTS.md
+- docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md
+- docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md
+- Issue #211
+
+Następnie ma zweryfikować:
+
+- Pobrać aktualny HEAD gałęzi i porównać go z state_anchor_sha oraz main.
+- Odczytać zmiany po anchorze; walidator CI ma odrzucać niezapisany drift poza dozwolonym pakietem przekazania.
+- Zweryfikować CI po dokładnym head_sha aktualnej gałęzi, nie po samym numerze ostatniego runu.
+- Sprawdzić aktualną wersję preview i dane runtime; historyczny PASS nie jest dowodem aktualnego stanu.
+- Odzyskać intencję z dokumentów źródłowych i odróżnić ją od hipotez oraz dawnych wniosków.
+- Przed zmianą kodu przedstawić krótki Recovery Certificate: źródła odczytane, SHA/branch, CI, runtime, otwarte ryzyka i następny krok.
+
+### Fraza wznowienia
+
+> Wznów Jaskinię przez pełny cold-start recovery. Nie ufaj samemu KONTYNUACJA.md: odczytaj KONTYNUACJA.json, AGENTS.md, protokół i źródła intencji; zweryfikuj aktualny branch/HEAD, zmiany po anchorze, CI dla dokładnego SHA oraz preview/runtime. Podważ checkpoint i odtwórz cel, dowody, ograniczenia i następny ruch. Najpierw przedstaw Recovery Certificate, dopiero potem zmieniaj kod. Nie pytaj mnie o informacje, które możesz odzyskać ze źródeł.

@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateState, renderMarkdown, unexpectedDrift } from './kontynuacja.mjs';
+
+const good = {
+  schema_version:1,
+  project:'Jozzpoly/Jaskinia',
+  handoff:{
+    run_id:'test-run',source_branch:'experiment/test',base_branch:'main',
+    base_sha:'4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9',
+    state_anchor_sha:'0aeda3deb1208a0eb3be282a4e480685cfb1299c',
+    recorded_at:'2026-12-14T01:51:39Z',handoff_kind:'ACTIVE_WORK'
+  },
+  intent:{
+    north_star:'An open shared home.',
+    working_model:'Tools and problem spaces co-evolve.',
+    non_negotiables:['Do not overclaim evidence.'],
+    source_documents:[{label:'Issue',ref:'https://github.com/Jozzpoly/Jaskinia/issues/211',purpose:'Owner intent.'}],
+    broader_scope_note:'A project-specific handoff.'
+  },
+  current_run:{
+    phase:'continuity',status:'ACTIVE',product_status:'PARTIAL',objective:'Test handoff validation.',
+    completed:['One fact'],next_steps:[{id:'next',action:'Do the next thing.',acceptance:'A concrete result.'}],
+    unresolved:['One unknown']
+  },
+  evidence:[{
+    id:'ci',kind:'github-actions',status:'PASS',level:'CI',
+    tested_sha:'0aeda3deb1208a0eb3be282a4e480685cfb1299c',
+    checked_at:'2026-12-14T01:51:00Z',
+    url:'https://github.com/Jozzpoly/Jaskinia/actions/runs/49194063134',
+    details:['Tests passed.'],limits:'No UI proof.'
+  }],
+  environment_snapshot:{checked_at:'2026-12-14T01:51:39Z',local_checkout:'Unavailable.'},
+  recovery_contract:{first_read:['KONTYNUACJA.json'],required_checks:['Check HEAD.'],resume_prompt:'Recover and verify first.'}
+};
+
+test('accepts a complete handoff state',()=>{
+  assert.deepEqual(validateState(good),[]);
+});
+
+test('rejects abbreviated or malformed commit identifiers',()=>{
+  const broken=structuredClone(good);
+  broken.handoff.state_anchor_sha='0aeda3';
+  assert.ok(validateState(broken).some(error=>error.includes('full 40-character SHA')));
+});
+
+test('rejects a handoff without a concrete next step',()=>{
+  const broken=structuredClone(good);
+  broken.current_run.next_steps=[];
+  assert.ok(validateState(broken).some(error=>error.includes('non-empty next_steps')));
+});
+
+test('renders a human-readable view from the canonical state',()=>{
+  const rendered=renderMarkdown(good);
+  assert.match(rendered,/generowany z/);
+  assert.match(rendered,/0aeda3deb1208a0eb3be282a4e480685cfb1299c/);
+  assert.match(rendered,/A concrete result/);
+});
+
+test('allows only known handoff files to differ after the state anchor',()=>{
+  assert.deepEqual(unexpectedDrift(['KONTYNUACJA.json','tools/kontynuacja.mjs']),[]);
+  assert.deepEqual(unexpectedDrift(['public/jaskinia/jaskinia.js']),['public/jaskinia/jaskinia.js']);
+});

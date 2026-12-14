@@ -159,3 +159,13 @@ Do eksperymentu A→B potrzebny będzie osobny, rzeczywiście dostępny w Miejsc
 - Nie nazywać wyniku adopcją, dopóki niezależny odbiorca nie wykorzysta artefaktu w swojej pracy i nie zostawi śladu pozwalającego ocenić wpływ.
 
 **Status:** hipoteza badawcza oparta na aktualnym kodzie i dokumencie źródłowym; brak jeszcze wykonanej próby A→B→C.
+
+## Wpis 003 — ciągłość jako weryfikowalny pakiet przekazania
+
+**Obserwacja:** sam checkpoint Markdown nie gwarantuje prawidłowego wznowienia. W audycie 14 XII plik zawierał stare punkty odniesienia, nieprecyzyjne powiązania wyników CI z kodem i błędny link do starszego runu. Problem nie był w braku kolejnego streszczenia, lecz w braku kontroli jego integralności.
+
+**Hipoteza:** nowa rozmowa powinna dostać nie tylko opis stanu, lecz pakiet, który potrafi zweryfikować. Stan kanoniczny jest maszynowo czytelnym JSON-em, Markdown jest generowanym widokiem, a Git zachowuje historię kolejnych wersji. Walidator sprawdza pełne SHA, relację anchor/base, dowody z przodków anchoru, brak niejawnego driftu kodu po anchorze, synchronizację widoku i czystość sprawdzanego checkoutu.
+
+**Granica:** walidator repozytorium nie weryfikuje sam z siebie aktualnego CI, preview ani pełnego zachowania produktu. Nowa rozmowa nadal musi sprawdzić remote CI po dokładnym SHA, runtime i stan narzędzi. Wynik `RECOVERABLE` oznacza integralność pakietu, nie ukończenie produktu ani odzyskanie wszystkich transkryptów.
+
+**Zasada:** ciągłość ma być podtrzymywana w trakcie pracy. Run powinien być bezpieczny do zatrzymania po każdym istotnym checkpointcie, nie dopiero wtedy, kiedy agent przewiduje koniec kontekstu.

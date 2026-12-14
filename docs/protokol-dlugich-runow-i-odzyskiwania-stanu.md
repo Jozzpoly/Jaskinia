@@ -175,3 +175,60 @@ Przed przekazaniem ważnego przepływu do ręki Właściciela:
 6. Dopiero po usunięciu blokerów przedstaw Właścicielowi działający link, jasny zakres testu i jednoznaczne kryterium tego, czego potrzebujesz od jego ręki.
 
 Nie uruchamiaj wieloagentowego rytuału dla kosmetycznych lub odwracalnych zmian. Niezależność jest potrzebna tam, gdzie stawka, bezpieczeństwo, fundament albo koszt błędnego werdyktu są istotne.
+
+
+## 15. Przekazanie jako pakiet z kontrolą integralności
+
+Samo streszczenie lub pojedynczy Markdown nie daje bezpiecznego handoffu. Wprowadzamy trzy warstwy o różnych rolach:
+
+1. **Intencja i zasady trwałe** — Issue #211, dokument kierunku i `AGENTS.md`. Nie zmieniają się przy każdym runie.
+2. **Stan operacyjny kanoniczny** — `KONTYNUACJA.json`. Zawiera identyfikator runu, gałąź źródłową, bazę, SHA-anchora, cel, zakończone fakty, nierozstrzygnięcia, następne kroki, dowody i snapshot ograniczeń narzędziowych. Nie wolno umieszczać w nim sekretów ani prywatnych danych Właściciela.
+3. **Widok dla człowieka** — `KONTYNUACJA.md`, generowany z JSON. Nie edytuj go ręcznie; uruchom `node tools/kontynuacja.mjs --render`.
+
+Git zachowuje historię poprzednich pakietów. Commit zawierający checkpoint jest trwałym punktem przekazania; nie nadpisuj historii, aby ukryć poprzedni stan.
+
+### 15.1. Co oznacza wynik walidatora
+
+`node tools/kontynuacja.mjs --check` oraz odpowiedni krok CI sprawdzają kompletność JSON, pełne SHA, relację anchor/base w historii Git, dowody pochodzące z przodków anchoru, brak niejawnego driftu kodu po anchorze, synchronizację Markdown i czystość sprawdzanego checkoutu.
+
+**`RECOVERABLE` oznacza wyłącznie integralność pakietu repozytorium.** Nie oznacza, że produkt jest ukończony, preview działa teraz, CI nadal jest zielone ani że odzyskano wszystkie transkrypty rozmów. Te fakty nowa rozmowa sprawdza ponownie.
+
+Jeżeli kod produktu zmienił się po anchorze, walidator ma przerwać z wynikiem invalid/provisional. Agent musi wtedy zapisać nowy stan, przeprowadzić testy dla aktualnego kodu, ustawić nowy anchor i ponownie uruchomić CI. Nie wolno po cichu przesuwać anchoru tylko po to, aby zielony był walidator.
+
+### 15.2. Cold-start recovery — test wejścia nowej rozmowy
+
+Nowa rozmowa ma przejść tę kolejność **przed zmianą kodu**:
+
+1. Odczytać kanoniczny JSON i sprawdzić jego widok Markdown.
+2. Pobrać aktualny HEAD gałęzi z GitHuba; porównać go z `state_anchor_sha`, bazą i ostatnim handoff commitem. Odczytać wszystkie zmiany po anchorze.
+3. Zweryfikować run CI po dokładnym `head_sha` aktualnej gałęzi. Sam najnowszy numer CI albo pusty wynik filtra SHA nie wystarcza.
+4. Sprawdzić aktualne preview/runtime i jego wersję. Historyczny wynik przeglądarkowy nie jest dowodem bieżącego stanu.
+5. Odczytać źródła intencji. Streszczenie modelu służy do orientacji, nie zastępuje źródeł. Nie twierdź, że przeczytałeś transkrypt, do którego host odmówił dostępu; nie obchodź takiej odmowy.
+6. Zestawić potwierdzone fakty, obserwacje Właściciela, testy, wnioski, hipotezy, niepewności i ograniczenia narzędzi.
+7. Dopiero wtedy złożyć **Recovery Certificate**.
+
+### 15.3. Recovery Certificate — co nowa rozmowa ma pokazać Właścicielowi
+
+Krótki, sprawdzalny raport ma zawierać:
+
+- **Intencja:** dwa–trzy zdania o nadrzędnym celu i źródła, z których ją odzyskano.
+- **Repo:** repozytorium, gałąź, aktualny HEAD, anchor, relacja do main i zmiany po anchorze.
+- **CI:** dokładny SHA, run ID, stan i zakończone kroki.
+- **Runtime:** aktualne preview/produkcja, wersja środowiska i zakres rzeczywiście wykonanej próby.
+- **Praca:** co jest ukończone, co otwarte, najbliższy ruch i kryterium sukcesu.
+- **Luki:** czego nie udało się odzyskać lub sprawdzić, w tym niedostępne rozmowy, konektory i lokalne środowisko.
+
+Certyfikat nie jest prośbą o zatwierdzenie planu. To dowód, że nowa rozmowa rozpoznała stan. Właściciel powinien móc szybko zauważyć rozjazd, zanim agent zacznie działać.
+
+### 15.4. Ciągłość bez czekania na koniec rozmowy
+
+- Checkpoint aktualizuj po zakończeniu istotnego eksperymentu, zmianie kierunku, nowym wyniku testu, zmianie środowiska, commicie, rozpoczęciu istotnego CI oraz przed spodziewaną utratą kontekstu.
+- Nie twórz checkpointu po każdej drobnej czynności. Zapisuj wtedy, gdy zmienił się fakt potrzebny następnemu agentowi.
+- Pracuj z myślą o **bezpiecznym punkcie zatrzymania w dowolnej chwili**, nie o jednorazowym „handoff na koniec”.
+- Nieprzekazane lokalne zmiany nie są częścią pakietu. Jeśli lokalny checkout ma niezapisane zmiany, opisz je i zabezpiecz w kontrolowany sposób przed przejściem; nigdy nie udawaj, że zostały przeniesione.
+- Jeśli run zostaje przerwany w stanie niepełnym, oznacz `ACTIVE/PROVISIONAL`, zapisz dokładnie niedokończony krok i jego skutki. Nie wstrzymuj tworzenia checkpointu do czasu, aż wszystko będzie zielone.
+- Jeżeli istnieje tylko jeden agent i nie ma niezależnej recenzji, nazwij kontrolę samo-audytem. Nie udawaj drugiej linii.
+
+### 15.5. Granice tego systemu
+
+System przechowuje źródła intencji, decyzje, fakty, stan kodu, dowody i otwarte sprawy. Nie obiecuje zachowania każdego zdania dawnych rozmów ani automatycznego odtworzenia kontekstu, którego żaden dostępny, dozwolony kanał nie udostępnia. Celem jest zachować to, co potrzebne do kontynuacji i wykryć to, czego nie udało się odtworzyć — zanim powstanie kolejna zmiana.

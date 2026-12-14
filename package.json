@@ -9,7 +9,8 @@
   "scripts": {
     "test": "node --test",
     "straznik": "node tools/straznik.mjs --tree HEAD",
-    "drogi": "node tools/drogi.mjs --raport DROGI.md"
+    "drogi": "node tools/drogi.mjs --raport DROGI.md",
+    "continuity": "node tools/kontynuacja.mjs --check"
   },
   "devDependencies": {
     "wrangler": "4.153.0"

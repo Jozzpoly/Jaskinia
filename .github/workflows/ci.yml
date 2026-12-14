@@ -18,3 +18,5 @@ jobs:
       # Druga linia pilnuje, żeby zapisany raport zgadzał się z tym, co naprawdę jest w repo.
       - run: node tools/drogi.mjs --raport DROGI.md
       - run: git diff --exit-code DROGI.md
+      # Handoff musi pozostać spójny i zakotwiczony w historii Git.
+      - run: node tools/kontynuacja.mjs --check

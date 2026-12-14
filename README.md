@@ -2,7 +2,7 @@
 
 Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budowany przez właściciela razem z agentami AI. W budowie.
 
-- **Wznawianie pracy:** [KONTYNUACJA.md](KONTYNUACJA.md) jest jednym aktualnym checkpointem operacyjnym; [protokół długich runów](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md) opisuje odzyskiwanie stanu, autonomię i dowody. Po przerwie zacznij od checkpointu, ale zweryfikuj go ze źródłami.
+- **Ciągłość pracy:** [KONTYNUACJA.json](KONTYNUACJA.json) jest kanonicznym stanem przekazania; [KONTYNUACJA.md](KONTYNUACJA.md) to generowany widok dla człowieka. `node tools/kontynuacja.mjs --check` weryfikuje schemat, anchor Git, dozwolone zmiany i zgodność widoku. [Protokół](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md) opisuje cold-start, Recovery Certificate i wznowienie.
 
 - Kod jest jawny. Dane właściciela (notatki, werdykty, układy, materiały) żyją poza tym repo.
 - Na razie:
