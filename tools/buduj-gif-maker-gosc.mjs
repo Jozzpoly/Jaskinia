@@ -35,6 +35,50 @@ function one(source, before, after, label) {
   if (first < 0 || source.indexOf(before, first + before.length) >= 0) throw new Error('Missing or repeated source marker: ' + label);
   return source.slice(0, first) + after + source.slice(first + before.length);
 }
+
+function bundleModule(file, originalSource) {
+  const moduleId = IDS[file];
+  if (!moduleId) throw new Error('Missing module ID: ' + file);
+  let source = originalSource;
+  const exported = [];
+  let hasDefaultExport = false;
+  source = source.replace(/^[ \t]*import\s+([\s\S]*?)\s+from\s+(["'])([^"']+)\2\s*;[ \t]*$/gm, (_statement, clause, _quote, specifier) => {
+    const clean = specifier.split('?')[0];
+    if (!clean.startsWith('.')) throw new Error('External import is forbidden: ' + specifier);
+    const parts = file.split('/'); parts.pop();
+    for (const part of clean.split('/')) { if (!part || part === '.') continue; if (part === '..') parts.pop(); else parts.push(part); }
+    const dependencyId = IDS[parts.join('/')];
+    if (!dependencyId) throw new Error('Unknown bundled dependency: ' + file + ' -> ' + specifier);
+    const named = (text) => {
+      const entries = text.split(',').map(x => x.trim()).filter(Boolean).map(part => {
+        const match = part.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+        if (!match) throw new Error('Unsupported named import: ' + part);
+        return match[2] ? match[1] + ': ' + match[2] : match[1];
+      });
+      if (!entries.length) throw new Error('Empty named import in ' + file);
+      return 'const { ' + entries.join(', ') + ' } = __mods[' + JSON.stringify(dependencyId) + '];';
+    };
+    const binding = clause.trim();
+    const both = binding.match(/^([A-Za-z_$][\w$]*)\s*,\s*\{([\s\S]*)\}$/);
+    if (both) return 'const ' + both[1] + ' = __mods[' + JSON.stringify(dependencyId) + '].default;\n' + named(both[2]);
+    if (/^\{[\s\S]*\}$/.test(binding)) return named(binding.slice(1, -1));
+    if (/^[A-Za-z_$][\w$]*$/.test(binding)) return 'const ' + binding + ' = __mods[' + JSON.stringify(dependencyId) + '].default;';
+    throw new Error('Unsupported import declaration in ' + file + ': ' + binding);
+  });
+  source = source.replace(/^[ \t]*export\s+default\s+async\s+function\s+([A-Za-z_$][\w$]*)\s*\(/gm, (_m, n) => { if (hasDefaultExport) throw new Error('Repeated default export'); hasDefaultExport = true; exported.push('__e.default = ' + n + ';'); return 'async function ' + n + '('; });
+  source = source.replace(/^[ \t]*export\s+default\s+function\s+([A-Za-z_$][\w$]*)\s*\(/gm, (_m, n) => { if (hasDefaultExport) throw new Error('Repeated default export'); hasDefaultExport = true; exported.push('__e.default = ' + n + ';'); return 'function ' + n + '('; });
+  source = source.replace(/^[ \t]*export\s+default\s*\{/gm, () => { if (hasDefaultExport) throw new Error('Repeated default export'); hasDefaultExport = true; exported.push('__e.default = __default;'); return 'const __default = {'; });
+  source = source.replace(/^[ \t]*export\s+default\s+([^;\n]+);[ \t]*$/gm, (_m, expr) => { if (hasDefaultExport) throw new Error('Repeated default export'); hasDefaultExport = true; exported.push('__e.default = ' + expr.trim() + ';'); return ''; });
+  source = source.replace(/^[ \t]*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm, (_m, a = '', n) => { exported.push('__e[' + JSON.stringify(n) + '] = ' + n + ';'); return (a || '') + 'function ' + n + '('; });
+  source = source.replace(/^[ \t]*export\s+(const|let|var|class)\s+([A-Za-z_$][\w$]*)\b/gm, (_m, kind, n) => { exported.push('__e[' + JSON.stringify(n) + '] = ' + n + ';'); return kind + ' ' + n; });
+  source = source.replace(/^[ \t]*export\s*\{([\s\S]*?)\};[ \t]*$/gm, (_m, list) => {
+    for (const entry of list.split(',').map(x => x.trim()).filter(Boolean)) { const match = entry.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/); if (!match) throw new Error('Unsupported export: ' + entry); exported.push('__e[' + JSON.stringify(match[2] || match[1]) + '] = ' + match[1] + ';'); }
+    return '';
+  });
+  if (/^[ \t]*export\s/m.test(source) || /^[ \t]*import\s/m.test(source)) throw new Error('Untransformed ESM syntax remains in ' + file);
+  return '{\nconst __e = Object.create(null);\n' + source.trimEnd() + '\n' + exported.join('\n') + '\n__mods[' + JSON.stringify(moduleId) + '] = __e;\n}';
+}
+
 function patchApp(source) {
   source = source.replace(/^import \{ hasPngFileSignature \} from '\.\/png-signature\.mjs[^']*';\s*\n/m, '');
   source = source.replace(/^import \{ createImportGuard \} from '\.\/import-guard\.mjs[^']*';\s*\n/m, '');
@@ -145,7 +189,7 @@ export function buildGuestHtml(root = ROOT) {
   html = one(html,'<p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>','<p class="eyebrow">PRZYRZĄD JASKINI · F1</p>','eyebrow');
   html = one(html,'<a id="download-link" class="button primary download-button" download="animacja.gif">Pobierz GIF</a>','<button id="download-link" class="button primary download-button" type="button" disabled>Pobierz GIF</button>','download control');
   html = one(html,'<footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>','<footer><span>JASKINIA · F1 · GIF MAKER</span><span>Pliki lokalne · Eksport przez gospodarza</span></footer>','footer');
-  html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script>\n__GUEST_BUNDLE__\n  </script>','script slot');
+  html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
   const css = read('public/narzedzia/gif-maker/styles.css')
     + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
     + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n';
@@ -159,7 +203,8 @@ export function buildGuestHtml(root = ROOT) {
   if(bundle.includes('new Worker('))throw new Error('Guest bundle attempts to create a Worker.');
   const result = html.replace('__GUEST_BUNDLE__',bundle);
   if(/<script[^>]+src=/i.test(result)||/<link[^>]+stylesheet/i.test(result))throw new Error('Guest HTML must be self-contained.');
-  if(!result.includes("worker-src 'none'")||!result.includes("type: 'export_file'"))throw new Error('Guest CSP or export bridge missing.');
+  if(!result.includes('<script type="module">'))throw new Error('Guest bundle must run as an ES module because its browser selftest uses top-level await.');
+  if(!result.includes("worker-src 'none'")||!/(?:type\s*:\s*["']export_file["'])/.test(result))throw new Error('Guest CSP or export bridge missing.');
   return result;
 }
 
