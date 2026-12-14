@@ -45,7 +45,7 @@ test('manifest is versioned, JSON-safe and maps frames to input positions', () =
   assert.deepEqual(JSON.parse(encoded), manifest);
 });
 
-test('manifest keeps ambiguity and duplicate warnings without hiding inputs', () => {
+test('manifest keeps same-named sequences in different directories separate', () => {
   const inputs = [
     { name: 'pose_001.png', relativePath: 'left/pose_001.png' },
     { name: 'pose_002.png', relativePath: 'left/pose_002.png' },
@@ -58,4 +58,21 @@ test('manifest keeps ambiguity and duplicate warnings without hiding inputs', ()
   assert.equal(manifest.candidates.length, 2);
   assert.equal(manifest.candidates.every(candidate => candidate.directoryKnown), true);
   assert.equal(manifest.unmatched.length, 0);
+});
+
+test('manifest exposes overlapping numeric interpretations instead of hiding ambiguity', () => {
+  const inputs = [
+    '001_001.png',
+    '002_001.png',
+    '001_002.png',
+    '002_002.png',
+  ];
+
+  const manifest = createSequenceManifest(inputs);
+  assert.equal(manifest.candidates.length, 4);
+  assert.equal(manifest.ambiguous.length, 4);
+  assert.deepEqual(
+    manifest.ambiguous.map(item => item.candidateCount),
+    [2, 2, 2, 2],
+  );
 });
