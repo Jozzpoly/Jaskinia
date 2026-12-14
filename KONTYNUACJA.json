@@ -2,28 +2,25 @@
   "schema_version": 1,
   "project": "Jozzpoly/Jaskinia",
   "handoff": {
-    "run_id": "JASKINIA-F1-GOSC-HTML-20261214",
+    "run_id": "JASKINIA-F1-GUEST-BUNDLE-REPRODUCIBLE-20261214",
     "source_branch": "experiment/sequence-workbench-bridge",
     "base_branch": "main",
     "base_sha": "4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9",
-    "state_anchor_sha": "9a92d946e1d928e2d00d4856ac422173e5036b17",
-    "recorded_at": "2026-12-14T07:20:00Z",
-    "anchor_scope": "Punkt wyjścia to zweryfikowany F1 baseline f4543499fc8e17a14ce563ec3a0985d2132a1b48. Ten ograniczony port dodaje jednoplikową wersję gościa, generator z testem i fixture sandbox. Nie zmienia produkcyjnego Miejsca ani sekretów. Po zielonym CI i teście Opery anchor trzeba przesunąć na commit gościa i wyzerować expected_changes.",
+    "state_anchor_sha": "3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c",
+    "recorded_at": "2026-12-14T09:32:00Z",
+    "anchor_scope": "Zweryfikowany punkt F1: źródła i jednoplikowy guest.html są zsynchronizowane deterministycznym generatorem; inline script jest ES module (top-level await), bez zewnętrznych importów/zasobów i bez Workera. CI 1098/1098 PASS dla exact SHA 3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c. Opera: selftest 17/17 na syntetycznych PNG oraz fixture izolowanej ramki PASS dla hello/hi, jednego Blob GIF89a i ACK. Po anchorze aktualizowany jest wyłącznie pakiet przekazania i dokumentacja F1; nie zmienia się kod aplikacji.",
     "handoff_kind": "ACTIVE_WORK",
     "expected_changes": [
       "KONTYNUACJA.json",
       "KONTYNUACJA.md",
-      "public/narzedzia/gif-maker/guest.html",
-      "public/proby/gif-maker-gosc/index.html",
       "proby/f1-sekwencje-obrazu/README.md",
-      "tools/buduj-gif-maker-gosc.mjs",
-      "tools/buduj-gif-maker-gosc.test.mjs",
-      "TYMCZASOWE.md"
+      "TYMCZASOWE.md",
+      "docs/uczenie-z-pracy-z-organami.md"
     ]
   },
   "intent": {
     "north_star": "Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obrazów — szczególnie rendery 3D i turnaroundy — w poprawnie uporządkowane, podglądane i taktowane animacje GIF, a następnie wideo. Ma zachować kontrolę nad niejednoznacznością, jakością obrazu, czasem i kosztami pamięci; nie może wymagać uploadu renderów.",
-    "working_model": "Pliki lokalne → analiza nazw/ścieżek i propozycje grup → jawna weryfikacja kolejności → wspólny model klatek i czasu → podgląd → eksport GIF (wideo jako otwarta, jeszcze niezaimplementowana ścieżka) → ponowne odczytanie i sprawdzenie pliku wynikowego.",
+    "working_model": "Lokalne pliki → Materiał (format, dekodowanie i rodowód) → Sekwencja jako jawna rzecz robocza (grupy, numeracja, luki, ręczna kolejność) → Czas (FPS i tryb odtwarzania) → podgląd → wymienny eksporter (GIF dziś; APNG/sprite sheet/wideo później) → wynik z przepisem, który pozwala odtworzyć operację. Nie utożsamiaj sekwencji z GIF-em.",
     "non_negotiables": [
       "Jaskinia jest medium/hostem, nie celem tej linii; głównym produktem jest warsztat sekwencji obrazów F1.",
       "Nie wysyłaj plików właściciela poza urządzenie; lokalność musi być sprawdzana, a nie tylko deklarowana.",
@@ -34,7 +31,9 @@
       "Nie dekoduj i nie przechowuj całej dużej sekwencji RGBA naraz; kontroluj pamięć, backpressure, anulowanie i zwalnianie zasobów.",
       "Nie przedstawiaj syntetycznego testu jako jakości na rzeczywistych renderach 3D ani jako testu ręki Właściciela.",
       "Nie twierdź, że MP4/WebM działa: obecny prototyp implementuje GIF; wideo pozostaje otwartą częścią F1.",
-      "Nie awansuj dawcy lub biblioteki do fundamentu tylko dlatego, że przechodzi testy."
+      "Nie awansuj dawcy lub biblioteki do fundamentu tylko dlatego, że przechodzi testy.",
+      "Sekwencja klatek jest podstawową rzeczą roboczą; GIF jest jednym eksporterem, nie źródłem prawdy sekwencji.",
+      "Rozdzielaj organy, gdy istnieje rzeczywisty kontrakt wejścia/wyjścia i sonda; nie buduj z góry uniwersalnego edytora nodów ani całego kernela emergencji."
     ],
     "source_documents": [
       {
@@ -91,10 +90,10 @@
     "broader_scope_note": "To przekazanie dotyczy wyłącznie F1 — warsztatu sekwencji obrazów. Jaskinia jest medium, w którym narzędzie może być hostowane lub uruchamiane. Wizja Jaskini i feedback o skrzydłach agentów zostały zapisane osobno dla linii platformowej; nie wolno przenosić ich na cel F1 ani przedstawiać tej linii jako odpowiedzialnej za rozwój Jaskini."
   },
   "current_run": {
-    "phase": "jednoplikowy-gosc-f1-z-testem-sandbox",
+    "phase": "guest-bundle-reproducible-and-p2-verified",
     "status": "ACTIVE",
-    "product_status": "GUEST_BUNDLE_PENDING_CI_AND_BROWSER",
-    "objective": "Dostarczyć F1 jako jednoplikowy, samowystarczalny przyrząd-gość Jaskini. Zachować źródłowy standalone GIF Maker, nie osłabiać CSP, eksportować Blob przez ogólny export_file i przygotować autoryzowaną publikację kod/1 + gosc/1.",
+    "product_status": "GUEST_SOURCE_REPRODUCIBLE_CI_PASS_P2_PREVIEW_PASS_NOT_OWNER_ACCEPTED",
+    "objective": "Doprowadzić F1 jako lokalny warsztat sekwencji do używalnego produktu, z zachowaniem samodzielności źródłowego GIF Makera i wersji gościa. Generator i sandboxowy przepływ Blob są już odtwarzalne i sprawdzone; następne są synchronizacja produkcyjnego kod/1 z dokładnym artefaktem, realny turnaround i fizyczne pobranie, pomiar dużych sekwencji oraz wyodrębnienie Sekwencji jako pierwszego rzeczywiście reużywalnego organu.",
     "completed": [
       "Odzyskano pierwotną specyfikację F1 z gałęzi probe/frame-maker-first-probe: lokalny import, analiza nazw i grup, jawna korekta kolejności, model czasu, podgląd, GIF i wideo, prywatność, pamięć i falsyfikatory.",
       "Odnaleziono późniejszy donor probe/frame-maker-gif-now z gotową statyczną stroną /narzedzia/gif-maker/ oraz modułami app, gif-engine, worker, playback, sequence-names i testami.",
@@ -112,41 +111,49 @@
       "Zaprojektowano postać gosc/1: pojedynczy HTML z wbudowanym silnikiem GIF, analizą sekwencji, playback i UI; bez zewnętrznych skryptów, arkuszy, CDN i żądań sieciowych.",
       "W wariancie gościa usunięto Worker i użyto istniejącego fallbacku encodeGif w głównym wątku, ponieważ CSP_GOSCIA ma worker-src 'none'.",
       "Dodano handshake okno/2: hello → hi, rozpoznawanie umiejętności export_file, walidację bajtów GIF89a i przekazanie Blob do paska gospodarza; sam gość nie ma allow-downloads.",
-      "Przygotowano fixture z sandboxem allow-scripts allow-pointer-lock, bez allow-downloads i allow-same-origin, z mock hostem sprawdzającym Blob oraz ACK."
+      "Przygotowano fixture z sandboxem allow-scripts allow-pointer-lock, bez allow-downloads i allow-same-origin, z mock hostem sprawdzającym Blob oraz ACK.",
+      "Naprawiono generator: dodano ograniczony bundler ESM oparty na jawnej mapie modułów/ID, z kontrolą nierozpoznanych importów i nieprzetworzonego ESM.",
+      "Generator emituje dokładnie jeden inline <script type=\"module\">; zachowuje top-level await samosprawdzianu i CSP gościa z worker-src 'none', connect-src 'none', bez zewnętrznych skryptów/stylów i bez Workera.",
+      "Test generatora porównuje wygenerowany HTML byte-for-byte z guest.html w repozytorium; sprawdza module script, brak import/export, brak Workerów i samowystarczalność.",
+      "CI 49254899067 PASS dla exact SHA 3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c: node --test 1098/1098, strażnik drzewa, raport DROGI, diff DROGI i walidator ciągłości.",
+      "Opera, preview gałęzi: samosprawdzian GIF Maker 17/17 PASS na trzech syntetycznych PNG 48×48; wynik 3 klatki, 24 FPS, około 1,4 KB.",
+      "Opera, fixture /proby/gif-maker-gosc/: PASS przy sandbox allow-scripts allow-pointer-lock, bez allow-downloads i allow-same-origin; handshake hello/hi, dokładnie jeden Blob image/gif z nagłówkiem GIF89a i trailerem 0x3b, ACK gospodarza.",
+      "Odczytano produkcyjne Miejsce: rekord gosc/1 GIF Maker istnieje (ID vtr3h5gm8bk8x7a4s6vemdyygt), ma deklarowany czasownik zloz-gif i kod SHA 6c8e55c2dc575358bc2debc748ada5f03b91a4615d55610d2d9fabeee5c116cb; produkcyjne /api/zdrowie zgłasza build z 14 XII 07:14:36Z."
     ],
     "next_steps": [
       {
-        "id": "guest-bundle-ci",
-        "action": "Potwierdzić CI i test odtwarzalności wygenerowanego guest.html z aktualnych modułów F1.",
-        "acceptance": "node --test i pełny CI przechodzą; builder nie pozostawia importów ESM, nie tworzy Workerów i nie dodaje sieci ani zewnętrznych zasobów."
+        "id": "production-source-sync",
+        "action": "Zsynchronizować produkcyjny kod/1 i istniejący gosc/1 z dokładnym guest.html wygenerowanym z commit 3e0d3f67; po zapisie odczytać rekord zwrotnie i otworzyć narzędzie w prawdziwej twarzy /jaskinia/.",
+        "acceptance": "Odcisk/kod/1 odpowiada dokładnemu artefaktowi z gałęzi; produkcyjne hi.umie zawiera export_file; w produkcyjnej ramce test przekazuje Blob do paska gospodarza. Sam istniejący rekord nie oznacza synchronizacji ze źródłem."
       },
       {
-        "id": "guest-browser-fixture",
-        "action": "Otworzyć /proby/gif-maker-gosc/ w Operze i wykonać hosttest=1.",
-        "acceptance": "Sandbox bez allow-downloads i allow-same-origin; 3 syntetyczne PNG; gość zgłasza hello, odbiera hi, wysyła prawidłowy Blob GIF89a, odbiera result ACK; fixture PASS."
+        "id": "real-turnaround-and-download",
+        "action": "Sprawdzić rzeczywisty folder turnaroundu/renderów 3D: import, grupowanie, kolejność, FPS, przezroczystość/dithering, przekazanie do paska i fizyczne pobranie.",
+        "acceptance": "Pobrany GIF otwiera się poza Jaskinią; liczba klatek, kolejność i czas zgadzają się; obraz jest oceniony na realnych renderach. Syntetyczne PNG nie zastępują tej próby."
       },
       {
-        "id": "production-host-deployment",
-        "action": "Sprawdzić, czy produkcyjny Worker wdrożył main merge af252d030e5872bda1954457027de3f08046d40a z export_file.",
-        "acceptance": "/api/zdrowie zgłasza nową wersję i prawdziwa produkcyjna twarz wysyła hi.umie zawierające export_file; preview CI nie wystarczy."
+        "id": "large-sequence-budget",
+        "action": "Zmierzyć czas, pamięć, responsywność i anulowanie przy rosnących rozdzielczościach/liczbie klatek w standalone i w wersji gościa.",
+        "acceptance": "Znane limity dla sekwencji; brak wyczerpania pamięci w ustalonym zakresie; anulowanie/restart nie zostawiają zadania ani zasobów; jawnie opisany koszt kodowania w głównym wątku gościa."
       },
       {
-        "id": "miejsce-publication",
-        "action": "Opublikować guest.html jako kod/1, następnie zapisać powiązany gosc/1 dla GIF Maker przez autoryzowany zapis Miejsce.",
-        "acceptance": "Po wejściu do https://jaskinia.jozzpoly.workers.dev/jaskinia/ przyrząd pojawia się w Narzędziach od agentów; rekord prowadzi do właściwego kodu i nie wymaga kluczy/secrets dla użytkownika."
+        "id": "sequence-as-reusable-organ",
+        "action": "Na podstawie realnego użycia wyodrębnić model Sekwencji z portami wejścia/wyjścia, rodowodem, przepisem i sondą. GIF pozostaje jednym eksporterem; nie projektować całej platformy nodów z góry.",
+        "acceptance": "Sekwencja może zasilić przynajmniej dwa różne wyniki albo konsumentów bez kopiowania analizy kolejności; kompatybilność i koszt są widoczne; istniejący GIF Maker nadal działa."
       },
       {
-        "id": "real-export-owner-quality",
-        "action": "Wykonać prawdziwy import folderu renderów 3D, przekazać GIF do paska gospodarza i fizycznie pobrać plik; ocenić jakość, duże sekwencje i responsywność.",
-        "acceptance": "Pobrany GIF otwiera się poza stroną; timing/liczba klatek się zgadzają; Właściciel może obejrzeć wynik na rzeczywistym materiale. Nie nazywaj syntetycznego fixture testem Właściciela."
+        "id": "video-export-research",
+        "action": "Po sprawdzeniu jakości i budżetu GIF przeprowadzić małą próbę MP4/WebM przez WebCodecs/Mediabunny lub porównać alternatywę.",
+        "acceptance": "Rzeczywisty plik odtwarza się poza narzędziem; sprawdzone kodeki, timing, alfa, licencje i fallback. Nie deklaruj MP4/WebM jako funkcji przed takim testem."
       }
     ],
     "unresolved": [
-      "Jednoplikowy guest.html i generator zostały przygotowane w tej zmianie, ale CI i rzeczywisty test Opery jeszcze ich nie zweryfikowały.",
-      "Nie zweryfikowano, czy produkcyjny Worker odświeżył się po merge main af252d030e5872bda1954457027de3f08046d40a; ostatni odczyt raportował stary build z 13 XII.",
-      "Nie opublikowano jeszcze kod/1 ani gosc/1 w produkcyjnym Miejscu: w tej sesji API raportowało access:false i zmienneAccess:false, a dostępne przeglądarki są tylko do odczytu.",
-      "Nie wykonano fizycznego pobrania pliku z paska gospodarza ani oceny na realnych renderach 3D.",
-      "Eksport MP4/WebM nadal pozostaje przyszłym etapem F1, nie funkcją gotową."
+      "Nie potwierdzono, że produkcyjny kod/1 (obecny identyfikator 6c8e55c2...) jest byte-for-byte identyczny z nowym guest.html z commitu 3e0d3f67; trzeba zsynchronizować źródło przez autoryzowaną ścieżkę Miejsca.",
+      "Nie wykonano fizycznego pobrania pliku z paska gospodarza na dysk ani odtworzenia pobranego pliku poza stroną.",
+      "Nie przetestowano rzeczywistych renderów 3D/turnaroundu właściciela, telefonu ani jakości ditheringu na gradiencie/cieniu/krawędzi.",
+      "Nie zmierzono pamięci i responsywności na dużych sekwencjach; gość koduje w głównym wątku z powodu worker-src 'none'.",
+      "MP4/WebM nie są zaimplementowane.",
+      "Deklarowany czasownik gosc/1 zloz-gif nadal nie jest wywoływalny programowo przez gospodarza; obecny przepływ gościa jest interaktywny, a export_file dotyczy jednego pliku i nie tworzy trwałego artefaktu w Miejscu."
     ]
   },
   "evidence": [
@@ -327,29 +334,86 @@
         "Samosprawdzian nie wykazał zewnętrznych żądań."
       ],
       "limits": "Nie kliknięto linku ani nie zweryfikowano pliku na dysku. To syntetyczne klatki 48×48, nie realny render 3D ani test Właściciela. Nie jest to dowód MP4/WebM."
+    },
+    {
+      "id": "guest-bundle-ci-1098",
+      "kind": "github-actions",
+      "status": "PASS",
+      "level": "CI-current-branch",
+      "tested_sha": "3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T09:31:45Z",
+      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49254899067",
+      "details": [
+        "node --test: 1098 tests, 1098 pass, 0 fail, 0 skipped.",
+        "tools/straznik.mjs --tree HEAD: success.",
+        "tools/drogi.mjs --raport DROGI.md and git diff --exit-code DROGI.md: success.",
+        "node tools/kontynuacja.mjs --check: success on this code commit before the checkpoint-only follow-up.",
+        "The added generator test verifies one inline ES-module script, no unresolved import/export, no Worker, no external scripts/styles and exact equality between generated and checked-in guest.html."
+      ],
+      "limits": "CI proves repository tests and generated-artifact reproducibility for this SHA. It does not prove real-render quality, physical disk download or production Miejsce record parity."
+    },
+    {
+      "id": "guest-selftest-preview-17",
+      "kind": "browser-selftest",
+      "status": "PASS",
+      "level": "P3-synthetic",
+      "tested_sha": "3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T09:31:30Z",
+      "url": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&hosttest=1",
+      "details": [
+        "Opera loaded the updated generated guest directly from the current branch preview.",
+        "Browser selftest reported 17/17 PASS on three synthetic PNG files 48×48 imported out of order.",
+        "GIF output was image/gif, 3 frames, 24 FPS, approximately 1.4 KB; sequence detection, preview, GIF header/trailer, decoded first frame, transparency and resource timing checks passed."
+      ],
+      "limits": "Standalone selftest was outside the sandbox (GUEST_MODE=false). It does not prove host bridge; that is recorded separately as P2. Synthetic files do not assess actual 3D render quality."
+    },
+    {
+      "id": "guest-hosttest-opera-p2",
+      "kind": "browser-integration",
+      "status": "PASS",
+      "level": "P2-preview-host-bridge",
+      "tested_sha": "3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T09:32:00Z",
+      "url": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/",
+      "details": [
+        "Opera fixture reported PASS with sandbox allow-scripts allow-pointer-lock, without allow-downloads and allow-same-origin.",
+        "The guest's hello was received; fixture returned hi with okno/2 and export_file.",
+        "Exactly one Blob was received; MIME was image/gif, bytes began GIF89a and ended with trailer 0x3b.",
+        "Host ACK was sent and received by the guest; fixture counted exactly one export request."
+      ],
+      "limits": "Preview integration test on three synthetic 48×48 PNGs. It proves guest-to-host Blob transfer and ACK in this fixture, not production deployment, physical disk download, real 3D quality or Owner acceptance."
     }
   ],
   "environment_snapshot": {
-    "checked_at": "2026-12-14T07:20:00Z",
+    "checked_at": "2026-12-14T09:32:00Z",
     "working_repository": "Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.",
     "working_branch": "experiment/sequence-workbench-bridge",
-    "working_head": "9a92d946e1d928e2d00d4856ac422173e5036b17",
+    "working_head": "3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c",
     "main_relation": "41 ahead / 0 behind before this checkpoint-only commit; main untouched.",
     "donor_gif_branch": "probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.",
     "donor_first_probe_branch": "probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.",
     "current_medium_preview": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/ — opened after hardening; selftest 17/17 PASS on the current branch.",
     "donor_tool_preview": "https://probe-frame-maker-gif-now-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/ — opened successfully in Opera.",
     "local_checkout": "No local checkout available in this session; no local test result is claimed.",
-    "opera": "Available for navigation, accessibility tree and screenshots. Verified hardening preview selftest 17/17, Blob and download link; the connector exposes no click action for verifying the saved file on disk.",
+    "opera": "Connected Opera inspected current preview directly. Browser accessibility tree of one earlier route returned no root node, but browser context on the live guest and fixture returned page state and PASS.",
     "chrome": "Browser connector returned no originating browser context.",
-    "tinyfish": "Balance -0.28 USD; paid browser automation unavailable. No auto-reload or spending was enabled.",
+    "tinyfish": "Used only for static HTML/endpoint inspection; no dynamic PASS claim was based on it.",
     "previous_chat_transcripts": "Prior host blocked access to chatgpt.com transcripts. No bypass attempted. This checkpoint relies on source docs, repository state and available conversation context; it does not claim full transcript recovery.",
     "working_head_before_port": "1e3e13fb70a82bce996981c65a4aa810a0829efc",
     "f1_working_branch": "experiment/sequence-workbench-bridge",
     "f1_anchor_before_guest": "f4543499fc8e17a14ce563ec3a0985d2132a1b48",
     "production_main_merge": "af252d030e5872bda1954457027de3f08046d40a",
     "production_host_export_status": "Merged and CI 1420 PASS; last production /api/zdrowie check still showed old Worker build (2026-12-13T22:03:43.877967Z), so live deployment is not confirmed.",
-    "miejsce_write_status": "Production API reports access:false and zmienneAccess:false in this session; no Miejsce write attempted."
+    "miejsce_write_status": "Production API reports access:false and zmienneAccess:false in this session; no Miejsce write attempted.",
+    "branch_relation_to_main": "44 ahead / 1 behind; branch diverged because main has merge commit af252d03 while feature branch retains its original base; main untouched by this run.",
+    "current_ci": "GitHub Actions run 49254899067, exact SHA 3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c, completed success; 1098/1098 Node tests and all remaining CI steps PASS.",
+    "preview": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/ — Opera fixture PASS; sandbox lacks allow-downloads and allow-same-origin; hello/hi, one valid GIF Blob and host ACK verified.",
+    "standalone_preview": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&hosttest=1 — Opera selftest 17/17 PASS on 3 synthetic PNG 48×48; not an owner quality test.",
+    "production": "Production /api/zdrowie: build id 05b1ee2c-c4e9-40e4-a1d4-ce4025e7f307, uploaded 2026-12-14T07:14:36.586383Z. Production Miejsce lists gosc/1 GIF Maker and code SHA 6c8e55c2..., but exact parity with current GitHub artifact is unverified.",
+    "place_write_access": "No Jaskinia/Miejsce write action is exposed in the connected tool set in this session. No access boundary was bypassed; production record was only read."
   },
   "recovery_contract": {
     "first_read": [

@@ -101,4 +101,16 @@ Gotowy GIF jest sprawdzany bajtowo (`GIF89a`, trailer `0x3b`, MIME i limit 64 Mi
 
 Próba integracyjna: `public/proby/gif-maker-gosc/index.html`. Uruchamia gościa w sandboxie bez `allow-downloads` i `allow-same-origin`; mock host odpowiada kontraktem `okno/2` i sprawdza odebrany Blob. W fixture działa `?selftest=1&hosttest=1`: gość sam tworzy trzy syntetyczne PNG i oczekuje ACK od gospodarza.
 
-**Ważne:** `guest.html` jest gotowym kodem do zapisu jako `kod/1`, ale nie jest jeszcze rekordem `gosc/1` w produkcyjnym Miejscu. Publikacja wymaga autoryzowanego zapisu Miejsce; nie zmienia się żadnych uprawnień ani sekretów.
+## Odtwarzalność i test gościa — 14 XII 2026, 09:32 UTC
+
+Generator `tools/buduj-gif-maker-gosc.mjs` zawiera teraz jawny, ograniczony bundler modułów używanych przez F1. Wygenerowany HTML ma jeden inline `<script type="module">` (wbudowany samosprawdzian używa top-level `await`), bez importów ESM, zewnętrznych skryptów/stylów, Workera i ruchu sieciowego. CSP pozostaje z `worker-src 'none'` oraz `connect-src 'none'`.
+
+Test generatora porównuje wygenerowany HTML byte-for-byte z zapisanym `guest.html`. CI [49254899067](https://github.com/Jozzpoly/Jaskinia/actions/runs/49254899067) dla SHA `3e0d3f67c678b0d0aa9dd0cfd5584eb6a815613c` zakończyło się **1098/1098 PASS**, wraz ze strażnikiem drzewa, raportem DROGI i walidatorem ciągłości.
+
+W Operze na preview tej samej gałęzi:
+- standalone selftest: 17/17 PASS na trzech syntetycznych PNG 48×48;
+- fixture `/proby/gif-maker-gosc/`: PASS w sandboxie bez `allow-downloads` i `allow-same-origin`; handshake `hello/hi`, jeden Blob GIF89a, ACK gospodarza.
+
+**Produkcja:** Miejsce zawiera już rekord `gosc/1` GIF Maker (ID `vtr3h5gm8bk8x7a4s6vemdyygt`), wskazujący kod `6c8e55c2dc575358bc2debc748ada5f03b91a4615d55610d2d9fabeee5c116cb`. Produkcyjne `/api/zdrowie` potwierdza build z 14 XII 07:14:36 UTC. Nie potwierdziliśmy jednak, że zapisany produkcyjnie `kod/1` jest identyczny z najnowszym, odtwarzalnym artefaktem z SHA `3e0d3f67`; synchronizacja i test na prawdziwej twarzy produkcyjnej pozostają otwarte.
+
+**Ważne ograniczenia nadal obowiązują:** nie wykonano fizycznego pobrania z produkcyjnego paska na dysk, nie oceniono rzeczywistych renderów 3D, nie zmierzono dużych sekwencji i nie zaimplementowano MP4/WebM. Sam test syntetyczny nie jest akceptacją Właściciela.
