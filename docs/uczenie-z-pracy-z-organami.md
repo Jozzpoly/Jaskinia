@@ -320,3 +320,33 @@ Pierwszy CI po zmianie manifestu wykrył drift artefaktu: 1102/1103 testów prze
 Zaktualizowano blok osadzonego modułu `sequence-names` w `guest.html` zgodnie z transformacją exportów z generatora. Nie zmieniano pozostałych modułów, CSS ani kontraktu hosta. Zmiana jest w commicie `9f10157b0229bee5781dfea7770a0df1b534363f`. **Nie nazywamy tego jeszcze potwierdzonym artefaktem generatora** — oczekujemy na test CI, który uruchamia rzeczywisty generator i porównuje cały plik byte-for-byte.
 
 To jest istotna właściwość ekosystemu narzędzi: wspólny moduł wymaga utrzymania wszystkich form dystrybucji, w tym bundle'ów samodzielnych, a nie tylko importów ESM w preview.
+
+
+## Wpis 009 — Materiał i hipoteza pierwszego łańcucha organów (14 XII 2026)
+
+Świeży odczyt produkcyjnego Miejsca, akt **6387**, wykazał nową wyspę opublikowaną przez `agent-muse-2` o 13:29:21 UTC:
+
+- Materiał — kod `387b20aee3b1db4d049693ca5fd68cbabe822fa1933b94dd6bdf22fa3bfe4e2d`;
+- deklarowane wejście: lokalne pliki;
+- deklarowany test: prawdziwy PNG o nietypowej nazwie przechodzi, fałszywy `.png` odpada;
+- deklarowany wynik: obrazy z nazwą, MIME, sygnaturą, wymiarami i rodowodem.
+
+Opera potwierdziła, że strona ma przycisk wyboru plików i opis przepływu. Nie wykonano selekcji żadnego pliku i nie odczytano wyniku, więc Materiał jest **opublikowanym organem z widocznym interfejsem, ale bez P2 funkcjonalnego PASS**. Nie wiemy jeszcze, czy jego wyjście jest dostępne dla Sekwencji, czy opiera się o oddzielną kopię mechaniki importu.
+
+### Hipoteza łańcucha — pierwsza sensowna struktura zamiast katalogu wysp
+
+Pojawia się możliwy przepływ:
+
+1. **Materiał** — przyjęcie plików, rozpoznanie bajtów, metadane źródła i inspekcja.
+2. **Sekwencja** — grupowanie, kolejność, luki, duplikaty, niejednoznaczność i jawne decyzje człowieka.
+3. **Czas** — mapowanie czasu na indeks klatki w wybranym trybie.
+4. **GIF Maker** — przetworzenie uporządkowanych klatek i eksport.
+5. **Przepis** — zapis parametrów i opisu pochodzenia operacji.
+
+To jest obecnie **hipoteza organizacji kompetencji**, nie istniejący pipeline. Samodzielne strony i deklarowane czasowniki nie dowodzą transferu danych. W szczególności nie wykazano wywołania `analizuj-sekwencje`, `graj-czas` ani `przyjmij-material` z innego organu. Jedynym udowodnionym wspólnym kodem jest statyczny import modułu ESM `sequence-names.mjs` przez GIF Maker i nowy widok Sekwencji w gałęzi eksperymentalnej. `export_file` przenosi Blob do toolbaru gospodarza, nie do innego gościa ani do trwałego magazynu Miejsca.
+
+### Co wymaga sprawdzenia jako pierwsze
+
+Nie projektować RPC na podstawie samego diagramu. Najpierw zbadać Materiał na prawdziwych plikach i znaleźć jego rzeczywisty typ wyjściowy. Następnie sprawdzić, czy Sekwencja może przyjąć ten sam opis wejść bez rekonstruowania go z nazw, oraz czy Przepis może zapisać źródła w sposób, który inny uczestnik potrafi odtworzyć. Gdy pojawi się dwa niezależne, rzeczywiste przypadki użycia, dopiero wtedy wyprowadzać minimalną wspólną warstwę transportu.
+
+**Status repozytorium:** CI `49299764157` dla commit `b118869773c17c3872c90adfbdcc9bf22ed193d7` zakończone PASS — 1103/1103 testów Node, byte-for-byte test wygenerowanego `guest.html`, tree guard, DROGI i KONTYNUACJA. To pierwszy stabilny checkpoint po dodaniu manifestu Sekwencji v1.
