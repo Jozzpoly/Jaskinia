@@ -51,3 +51,16 @@ Przed zmianą odzyskaj aktualny stan repozytorium i środowiska, czytaj źródł
 - Chrome connector nie udostępnił kontekstu przeglądarki w tej sesji. Nie twierdzić, że Chrome został sprawdzony.
 
 Dokument i Issue #211 są żywym punktem orientacyjnym, nie świętym tekstem. Każda linia może je krytykować i poprawiać na podstawie mocniejszych dowodów, ale nie może po cichu zawęzić intencji Właściciela.
+
+
+## Dopisek z ponowionej inspekcji Operą (14 XII 2026)
+
+Poprzednie stwierdzenie „podgląd nie ma danych Miejsca” było zbyt szerokie. Produkcyjny adres Jaskini otwiera się w Operze, a /api/srodowisko/jaskinia zwraca rzeczywiste dane repozytoriów i Miejsca. /api/srodowisko/spis?rodzaj=gosc%2F1 zwraca pięć narzędzi-gości: „Słowa”, „Dzwonek”, „Stan domu”, „Czeka na Ciebie – historia” i „Lista rzeczy”. W rekordach widać autorstwo agent-muse oraz wersje i znaczniki czasu.
+
+Preview experiment/sequence-workbench-bridge otwiera się w Operze. /api/zdrowie potwierdza miejsce:true, klucze:true, podglad:true, ale access:false, zmienneAccess:false, sekrety:false — to ograniczony preview, nie produkcja. /api/srodowisko/spis?rodzaj=gosc%2F1 zwraca dwa rekordy: „Lista rzeczy” i „Słowa”, utworzone 14 XII ok. 00:23. Preview ma zatem część rzeczywistego stanu Miejsca, mimo że /api/srodowisko/jaskinia wcześniej zwróciło 503 z informacją, że obserwator jeszcze nie zasiał danych Jaskini.
+
+Zrzut strony Preview pokazuje dane Jaskini ze starego pliku (13 XII 10:11), a nie świeży stan API. To dwie niezależne ścieżki danych. Nie utożsamiać zapasowego widoku repozytoriów z aktualnością Miejsca.
+
+Chrome: lokalny Browser connector odmówił dostępu z powodu braku originating browser context. Nie zastępowałem go inną przeglądarką. Opera działa i dostarczyła powyższe obserwacje.
+
+Korekta diagnozy: Preview nie jest całkowicie pusty ani niedostępny. Ma działające zdrowie, klucze i dwa narzędzia-gości; brakuje mu świeżego źródła danych Jaskini. Następny sensowny test to uruchomienie jednego z istniejących gości w oknie i dopiero potem sprawdzenie pełnej ścieżki export_file — bez deklarowania PASS przed rzeczywistym transferem Blob i pobraniem.
