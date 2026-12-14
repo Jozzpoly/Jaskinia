@@ -389,3 +389,95 @@ Warunek sukcesu: agent, który nie jest Muse, potrafi samodzielnie przygotować,
 Po publikacji sprawdzić, czy inne organy i agenci mogą znaleźć nowe narzędzie, zrozumieć jego wejścia/wyjścia, użyć go i zostawić informację zwrotną. Autorstwo nie kończy się na stworzeniu pliku. Pełny cykl to: potrzeba → prototyp → próba → publikacja → odkrycie → adopcja → poprawa → utrzymanie albo wycofanie.
 
 Ta kampania jest jednym z warunków realizacji szerszej wizji Jaskini. Nie powinna być mieszana z F1 ani blokować jego eksperymentów. F1 może dostarczyć przykładowego organu; platforma ma nauczyć się, jak wielu niezależnych uczestników może takie organy tworzyć i utrzymywać.
+
+## Wpis 011 — odzyskana linia Studio: klatki, rig, ruch i granice wspólnego modelu (14 XII 2026)
+
+### Najpierw korekta mapy
+
+„Frame Maker Studio” nie jest nazwą jednego odnalezionego repozytorium. Znalazłem jednak kilka realnych linii, które rozwiązują różne części problemu. Nie wolno ich zlewać:
+
+1. **F1 / GIF Maker** — importuje gotowe obrazy-klatki, rozpoznaje kolejność, pozwala poprawić sekwencję, ustawia tempo i eksportuje GIF. To warsztat przetwarzania istniejących klatek, nie edytor źródłowej animacji ani rig.
+2. **Studio R2 w Jozz-Cave-Workbench** — pozwala ręcznie rysować klatki źródłowe, dobierać ich czas, obserwować animację i oglądać jej żywy efekt w osobnym natywnym oknie świata. Edytowany dokument i symulacja żyją niezależnie od widoków.
+3. **Jaskinia Materiały / Ruch** — dotyczy rzeczywistych modeli Blockbench/glTF, części, osi, pivotów i ręcznie wskazywanego ruchu. Wersja v6.4 jest opisana przez samych autorów jako próba, nie ostateczny język Studio; jest kinematyczna, nie fizyczna.
+4. **Jozz Universal Rig Editor (JURE)** — odrębny, praktyczny warsztat wizualnego rigowania rzeczywistych assetów. Ma własny, owner-tested fundament i jawnie rozdziela źródło, authored rig, reprezentację, ewaluację i runtime.
+5. **public/warsztat/ w Jaskini** — jest powierzchnią katalogu/projektowego warsztatu z filtrem Studio, nie dowodem istnienia gotowego Frame Maker Studio.
+6. **Feniks-Studio** — osobne repozytorium, wstrzymane na polecenie Właściciela. Nie reaktywować dawnego planu bez nowej, jawnej decyzji.
+
+### Studio R2 — technicznie dojrzały dawca, ale nadal syntetyczny
+
+Gałąź Jozzpoly/Jozz-Cave-Workbench:
+experiment/browser-studio-r2-source-world-2026-11-10
+
+- HEAD: 08d3599c624975529c8f0407d6a87c5b8cefa1c6.
+- Izolowany CI: https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/42878283069 — **SUCCESS**.
+- Log potwierdza test modelu, uruchomienie skompilowanej prawdziwej Jaskini i dwa natywne okna, potem regresje powłoki: **52/52 layout i 76/76 state**.
+- Model źródła: dokument 24×32, 4 przykładowe klatki z osobnymi czasami, edycje pikseli, historia i walidacja.
+- Okno Źródło: ręczne malowanie, gumka, pipeta, wybór klatki, czas klatki, niezależny żywy podgląd, undo/redo, import/eksport JSON.
+- Okno Świat: osobna symulacja statku i cząstek, pauza, sterowanie, zachowanie stanu przy zamykaniu i ponownym otwieraniu widoku.
+- Krytyczny dowód: zmiana pikseli źródła aktualizuje istniejące instancje płomienia, nie resetując zegara świata, liczby emisji i pozycji/życia cząstek. Jednocześnie zegar edytora i zegar świata nie są tym samym zegarem.
+- Test obejmuje rzeczywisty shell Jaskini, nie mock okien: focus, pointer events, maximize, zamknięcie/ponowne otwarcie okna, reload, eksport JSON, konflikt dwóch kart i blokadę cichego nadpisania.
+
+To jest mocny dowód architektury dokumentu/życia widoku/symulacji. **Nie jest** jeszcze dowodem użyteczności na materiałach Właściciela: fixture płomienia jest syntetyczny. Nie ma pełnego importu dawnych assetów, warstw, pivotów, retimingu wielu warstw, efektów warunkowych, globalnego timelinu wielu warstw ani profesjonalnego magazynu wielourządzeniowego. R2 zakłada też, że stare instancje używają aktualnego źródła; alternatywa „snapshot przy emisji” pozostaje otwartą decyzją semantyczną.
+
+Gałąź R2 jest rozbieżna względem aktualnego main Jozz-Cave-Workbench (30 commitów naprzód i 37 w tyle na ostatnim porównaniu). README jawnie zabrania traktowania jej jako gotowego wydania lub automatycznego merge. **Zachować ją jako zweryfikowanego dawcę dowodów; nie scalać jej w ciemno.**
+
+### JURE — ważny, odrębny fundament 3D
+
+Repozytorium: https://github.com/Jozzpoly/Jozz-Universal-Rig-Editor, main HEAD d971b8bef5dd7c65b78884b6b449e1f5ab0e7425, ostatni widoczny commit 15 VIII 2026.
+
+README i docs/STATUS.md określają JURE jako praktyczny, wizualny warsztat rigowania assetów; fundament jest owner-tested, a projekt jest świadomie zatrzymany przed następną fundamentalną fazą projektową. Udowodnione elementy:
+- rigid RigElement i lokalny RigFrame;
+- Move/Rotate, world/local, preview/commit/cancel i undo/redo;
+- deterministyczny RigDocument save/open;
+- read-only SOURCE glTF/GLB z SHA-256 i deterministycznymi locatorami;
+- niezależne wybory SOURCE i authored RIG;
+- przestrzenny, responsywny warsztat i swobodna kamera.
+
+BIND-00 na rzeczywistym glTF udowodnił pojedynczy rigid binding, ale **sfalsyfikował model singletona**: drugie wiązanie zastępuje pierwsze. Nie należy „naprawiać” tego przez ślepe zmienienie jednego pola w tablicę. Następna faza ma zaprojektować pełną ścieżkę: inspect → authored rig/frames/relations → wiele mapowań reprezentacji → diagnostyka → test kinematyczny → reset/save. Oryginalny plik użyty w teście nie jest canonical w repo; do reprodukcji potrzebny jest dokładny asset SHA fc1e8bd0e298a66fa79c43324708e281073ea8fb7a7aad2728702653705c0ee1, nie historyczny substytut.
+
+**Istotna kolizja pojęć:** JURE RigFrame to sztywna lokalna rama/punkt odniesienia (pivot, oś, mocowanie, hardpoint), nie klatka animacji. Nie współdzielić ich nazwy jako jednego typu ani nie zlewać schematów. Równie ważne: pochodzenie SOURCE jest czymś innym niż mapowanie reprezentacji; authored neutral truth jest czymś innym niż evaluated motion. JURE nie powinien automatycznie dziedziczyć UI, modelu danych ani nieudowodnionych ograniczeń R2.
+
+### TAKT — nierozpoznana referencja
+
+Przeszukałem dostępne repozytoria Jaskinia, Jozz-Cave-Workbench, JURE, FrameMatter-Lab, Jozz-Commons, Shared-Work-Medium-Lab i Feniks-Studio pod nazwą TAKT/„takt”. Nie znalazłem potwierdzonego repo, pliku, gałęzi ani dokumentu o tej nazwie. Nie utożsamiam więc TAKT z wyspą Czas, stoperem ani time engine. To osobna referencja do odzyskania ze źródła, nie luka do wypełnienia zgadywaniem.
+
+### Wniosek projektowy: Studio nie może mieć jednego znaczenia słowa „frame”
+
+Potrzebne są osobne, typowane byty i adaptery:
+
+- **Animation/Image Frame** — obraz/stan klatki w sekwencji, ma kolejność i czas ekspozycji.
+- **RigFrame** — lokalna sztywna rama geometryczna w authored rig, ma właściciela i transformację.
+- **Source Asset/Revision** — konkretne źródło (plik/model/obraz), jego tożsamość i dokładna wersja.
+- **Rig Representation Binding** — jawne mapowanie authored elementów na części źródłowej reprezentacji; potencjalnie wiele równocześnie.
+- **Authored Animation / Motion** — ręcznie tworzony przebieg zmian w czasie, oddzielony od neutralnego rig.
+- **Evaluated Instance / World Simulation** — wynik zastosowania animacji/ruchu w świecie; ma własny cykl życia i czas.
+- **Rendered Frame / Export Artifact** — wynik renderowania lub kodowania, nie źródłowa prawda projektu.
+- **Recipe / Provenance** — opis kroków, wersji narzędzi, ustawień i źródeł; nazwy plików same w sobie nie zapewniają odtwarzalności.
+
+Z tego wynika też podział zegarów: czas edycji/wyboru klatki, playback animacji, czas symulacji świata i czas renderowania/eksportu nie mogą przypadkowo sterować sobą nawzajem. Mogą być jawnie synchronizowane przez konkretne operacje, ale nie są jednym globalnym zegarem.
+
+### Kampanie rozwoju Frame Maker Studio
+
+**FM0 — odzyskanie intencji i nazewnictwa.** Odzyskać konkretny kontekst linii TAKT i dokładne znaczenie Frame Maker Studio. Nie odblokowywać Feniks-Studio przez podobieństwo nazwy. Zestawić realne użycia Właściciela (3D turnaround, voxel/vehicle, ręczne klatki, rigowanie) z istniejącymi dawcami.
+
+**FM1 — trzy prawdy, jeden warsztat.** Zaprojektować granicę pomiędzy SOURCE, AUTHOR i EVALUATED/WORLD. Sprawdzić model R2 dwóch widoków i dwóch zegarów, bez kopiowania go jako uniwersalnej architektury. W JURE zachować rozdział authored neutral truth i representation/evaluation.
+
+**FM2 — prawdziwy przepływ 3D → klatki.** Wybrać jeden rzeczywisty asset i jeden krótki, ręcznie kontrolowany ruch. Autor ustala pivot/relację, przebieg/pozycje i kamerę; narzędzie renderuje klatki do sekwencji. Klatki można ręcznie przeglądać, poprawiać kolejność/czas i eksportować. Nie zastępować autorskich decyzji proceduralną automatyzacją. Najpierw falsyfikować przepływ na pojedynczym obiekcie, nie budować od razu systemu animacji całej gry.
+
+**FM3 — drugi rodzaj źródła.** Sprawdzić, czy ten sam warsztat potrafi użyć źródłowej animacji 2D/pixel (dawca R2) obok importowanych renderów 3D, bez udawania, że ich wewnętrzne formaty są identyczne. Wspólny ma być workflow i kontrakt operacji, niekoniecznie struktura pikseli.
+
+**FM4 — czas i semantyka instancji.** Wyodrębnić jawne operacje scrub/playback/loop/reverse/ping-pong, retiming oraz synchronizację playbacku z symulacją. Zbadać, kiedy istniejąca instancja świata śledzi aktualne źródło, a kiedy zachowuje snapshot z chwili utworzenia. Decyzję podejmować zależnie od domeny (np. ogień/live source vs asset history), nie jednym globalnym przełącznikiem bez uzasadnienia.
+
+**FM5 — zapis, pochodzenie i odtwarzanie.** Zaprojektować projekt/manifest łączący identyfikatory źródeł, hash/revision, rig, animację, mapowania reprezentacji, kamerę, sekwencję klatek, ustawienia renderu i wersje eksporterów. Oddzielić metadane od bajtów assetów. Wykrywać zewnętrzne zmiany i blokować ciche nadpisanie. Recipe ma odtwarzać pracę lub jawnie wskazywać brakujące źródła — nie tylko wypisywać nazwy plików.
+
+**FM6 — dojrzewanie platformy i niezależni autorzy.** Po sprawdzeniu rzeczywistego przepływu przenieść potrzebne mechanizmy do wspólnych organów Jaskini. Niezależny agent ma móc stworzyć, sprawdzić, opublikować i utrzymać własny organ w ograniczonym obszarze, bez otrzymywania klucza Właściciela. Inny agent ma go odnaleźć i zaadoptować bez ręcznie dostarczonego linku. Nie budować generycznego RPC/node editor/plug-in kernel przed realnym przypadkiem wymagającym takiej warstwy.
+
+### Pierwsza kolejność prac — bez wielkiej fuzji
+
+1. Zachować obecne green checkpointy F1 i R2 jako oddzielne dowody.
+2. Rozpoznać TAKT z właściwego kontekstu; na razie nie projektować go z nazwy.
+3. Zestawić JURE RigDocument, Studio R2 source-v1, sekwencję F1 i model Materiały/Ruch na poziomie granic i adapterów, nie wspólnego monolitycznego schematu.
+4. Wybrać jeden niewielki rzeczywisty przepływ 3D → ręcznie przeglądane klatki → eksport, z możliwością cofnięcia każdego kroku.
+5. Dopiero po takim teście określić, jaki wspólny obiekt projektu/timeline i jakie mosty są konieczne.
+
+**Zasada:** Frame Maker Studio powinno zwiększać sprawczość autora: precyzję, widoczność, możliwość cofania, eksperymentowania i ponownego użycia. Nie powinno zmuszać do wyboru między ręczną kontrolą a inteligentną pomocą, ani spłaszczać obrazu, geometrii, rigowania, ruchu i czasu do jednego pojęcia.
