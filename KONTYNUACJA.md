@@ -4,12 +4,12 @@
 
 ## Karta przekazania
 
-- Run: `JASKINIA-CONTINUITY-20261214-020245` (ACTIVE_WORK)
+- Run: `JASKINIA-F1-CONTINUITY-20261214-02` (ACTIVE_WORK)
 - Repozytorium medium: [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)
 - Gałąź robocza: `experiment/sequence-workbench-bridge`
-- Anchor stanu: `e6e865980874b860ac8ac718f454c02185975837`
+- Anchor stanu: `ae7e6848080100a0ed52378eaa1351d10ff6cabb`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T02:02:45Z
+- Zapisano: 2026-12-14T02:28:30Z
 
 ## Zakres tej linii
 
@@ -163,11 +163,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T02:14:00Z
+Sprawdzone: 2026-12-14T02:28:30Z
 
 - **working_repository**: Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.
 - **working_branch**: experiment/sequence-workbench-bridge
-- **working_head**: ae7e6848080100a0ed52378eaa1351d10ff6cabb
+- **working_head**: ae7e6848080100a0ed52378eaa1351d10ff6cabb — baseline medium before F1 handoff correction
 - **main_relation**: 34 ahead / 0 behind; main untouched at last verified comparison.
 - **donor_gif_branch**: probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.
 - **donor_first_probe_branch**: probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.

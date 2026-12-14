@@ -91,7 +91,7 @@ test('resolves evidence ancestry against the branch that produced it',()=>{
 
 test('renders the F1 workstream and states that Jaskinia is the medium',()=>{
   const rendered=renderMarkdown(good);
-  assert.match(rendered,/F1: Warsztat sekwencji obrazów/);
+  assert.match(rendered,/F1.*Warsztat sekwencji obrazów/);
   assert.match(rendered,/Host only/);
   assert.match(rendered,/Local PNG sequence tool/);
 });

@@ -95,13 +95,13 @@ export function renderMarkdown(state) {
     '- Zakres:',
     ...item.details.map(line => '  - ' + md(line)),
     '- Granice: ' + md(item.limits)
-  ].join('\\n')).join('\\n\\n');
+  ].join('\n')).join('\n\n');
 
-  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\\n');
-  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\\n   Kryterium: ' + md(x.acceptance)).join('\\n');
+  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\n');
+  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\n   Kryterium: ' + md(x.acceptance)).join('\n');
   const limitations = Object.entries(state.environment_snapshot)
     .filter(([key]) => key !== 'checked_at')
-    .map(([key, value]) => '- **' + md(key) + '**: ' + md(value)).join('\\n');
+    .map(([key, value]) => '- **' + md(key) + '**: ' + md(value)).join('\n');
 
   return [
     '# KONTYNUACJA — F1: Warsztat sekwencji obrazów',
@@ -190,7 +190,7 @@ export function renderMarkdown(state) {
     '',
     '> ' + state.recovery_contract.resume_prompt,
     ''
-  ].join('\\n');
+  ].join('\n');
 }
 
 export function evidenceRefCandidates(ref) {

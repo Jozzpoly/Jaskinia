@@ -2,13 +2,13 @@
   "schema_version": 1,
   "project": "Jozzpoly/Jaskinia",
   "handoff": {
-    "run_id": "JASKINIA-CONTINUITY-20261214-020245",
+    "run_id": "JASKINIA-F1-CONTINUITY-20261214-02",
     "source_branch": "experiment/sequence-workbench-bridge",
     "base_branch": "main",
     "base_sha": "4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9",
-    "state_anchor_sha": "e6e865980874b860ac8ac718f454c02185975837",
-    "recorded_at": "2026-12-14T02:02:45Z",
-    "anchor_scope": "Stan kodu, narzędzi przekazania i dokumentacji na commitcie e6e865980874b860ac8ac718f454c02185975837, dla którego CI 1399 przeszedł wszystkie kroki. Następna zmiana checkpointu może aktualizować wyłącznie KONTYNUACJA.json i generowany KONTYNUACJA.md. Zmiana kodu lub źródeł po anchorze unieważnia pakiet i wymaga ponownego zakotwiczenia oraz CI.",
+    "state_anchor_sha": "ae7e6848080100a0ed52378eaa1351d10ff6cabb",
+    "recorded_at": "2026-12-14T02:28:30Z",
+    "anchor_scope": "Kod i stan medium zweryfikowane dla anchoru ae7e6848080100a0ed52378eaa1351d10ff6cabb (CI 1400 PASS). Pakiet od tego anchoru opisuje wyłącznie linię F1 — warsztat sekwencji obrazów. Zmiany po anchorze w tym commicie obejmują dokumentację zakresu F1 i walidator przekazania; dalsza zmiana kodu produktu wymaga nowego anchoru oraz CI.",
     "handoff_kind": "ACTIVE_WORK"
   },
   "intent": {
@@ -208,10 +208,10 @@
     }
   ],
   "environment_snapshot": {
-    "checked_at": "2026-12-14T02:14:00Z",
+    "checked_at": "2026-12-14T02:28:30Z",
     "working_repository": "Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.",
     "working_branch": "experiment/sequence-workbench-bridge",
-    "working_head": "ae7e6848080100a0ed52378eaa1351d10ff6cabb",
+    "working_head": "ae7e6848080100a0ed52378eaa1351d10ff6cabb — baseline medium before F1 handoff correction",
     "main_relation": "34 ahead / 0 behind; main untouched at last verified comparison.",
     "donor_gif_branch": "probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.",
     "donor_first_probe_branch": "probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.",
