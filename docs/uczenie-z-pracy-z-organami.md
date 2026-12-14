@@ -539,3 +539,11 @@ Przygotować mały A/B na tym samym emiterze:
 - dodatkowa próba: obiekt w ruchu, bez globalnej pauzy, z jawnym pokazaniem układu odniesienia.
 
 Kryterium nie jest „mniej kliknięć”. Jest nim mniejszy koszt przejścia od zauważonego skutku do właściwej przyczyny, bez utraty orientacji w świecie i bez niejawnego resetowania symulacji.
+
+### R3b — stabilna referencja, żywy świat (próba w toku)
+
+Po pierwszym PASS zauważyłem, że globalna pauza była tylko sposobem obejścia problemu poruszającej się referencji. Na gałęzi Jozz-Cave-Workbench, SHA 50a9cde51bc956aa000326c845c2ee23fb84ea80, zmieniłem model: podczas transakcji kotwicy/kierunku faza ruchu statku zostaje chwilowo zamrożona, ale zegar symulacji i cząstki nadal ewoluują. Faza ruchu jest osobnym zegarem, który w zwykłym trybie nadal podąża za czasem świata także przy sterowaniu ręcznym; gest pauzuje tylko ten tor, żeby nie zmieniać dotychczasowej semantyki auto/manual.
+
+Interfejs jawnie komunikuje „EDYCJA RELACJI · OBIEKT STABILNY”, a test modelu sprawdza: czas świata rośnie, emisje trwają, referencja pozostaje stabilna i ruch automatyczny wraca po commit. Test natywny próbuje wykonać ten sam gest bez globalnej pauzy.
+
+CI [49403342946](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49403342946) jest w toku. Do czasu zakończenia: **PROVISIONAL — bez PASS**. Jeżeli test nie przejdzie, wracamy do konkretnego błędu; nie osłabiamy warunku „świat żyje podczas authoringu”.
