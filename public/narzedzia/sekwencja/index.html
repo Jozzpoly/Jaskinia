@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sekwencja — Jaskinia</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;background:#151513;color:#eee8dc;--muted:#aaa18f;--line:#454033;--accent:#d99a51}
+*{box-sizing:border-box}body{margin:0;padding:24px;max-width:980px;margin-inline:auto}header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}small,.muted{color:var(--muted)}h1{font-size:clamp(28px,5vw,42px);margin:8px 0}p{color:#c9c0b1}.panel{border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0;background:#201f1b}button,.pick{border:1px solid #6a5338;background:#3a2d20;color:#ffe0b5;padding:10px 14px;border-radius:8px;cursor:pointer;font:inherit}button:hover,.pick:hover{background:#4b3927}textarea{width:100%;min-height:180px;background:#171714;color:#eee8dc;border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.6 ui-monospace,monospace}input[type=file]{display:none}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#171714;border:1px solid var(--line);border-radius:8px;padding:14px;font:13px/1.55 ui-monospace,monospace;min-height:80px}.candidate{border-left:3px solid var(--accent);padding:10px 14px;margin:12px 0;background:#29251f}.candidate strong{display:block}.tag{color:#e6b477;font-size:12px}.good{color:#a8d4a0}.warn{color:#efb18f}footer{margin-top:30px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header><small>JASKINIA / ORGAN SEKWENCJI / WERSJA EKSPERYMENTALNA</small><h1>Sekwencja</h1><p>Analizuje nazwy i ścieżki plików, proponuje grupy klatek oraz ujawnia luki, duplikaty i niejednoznaczności. Niczego samodzielnie nie usuwa ani nie wybiera po cichu.</p></header>
+<section class="panel">
+<h2>Materiał wejściowy</h2>
+<p class="muted">Wybierz pliki lub katalog renderów. Możesz też wkleić po jednej ścieżce w wierszu. Analiza nazw nie wysyła plików ani ścieżek do serwera.</p>
+<div class="actions"><label class="pick" for="files">Wybierz pliki</label><label class="pick" for="folder">Wybierz katalog</label><button id="analyze">Analizuj ścieżki</button></div>
+<input id="files" type="file" multiple><input id="folder" type="file" webkitdirectory multiple>
+<textarea id="paths" spellcheck="false" aria-label="Ścieżki plików" placeholder="render_0001.png&#10;render_0002.png&#10;render_0003.png"></textarea>
+<div id="source-count" class="muted">Brak wejścia.</div>
+</section>
+<section class="panel"><h2>Wynik</h2><div id="status" class="muted" role="status">Oczekuję na materiał.</div><div id="results"></div></section>
+<footer>Rdzeń analizy: wspólny moduł sequence-names.mjs używany również przez GIF Maker. To eksperymentalny organ; analiza dotyczy nazw i ścieżek, nie zawartości obrazów.</footer>
+<script type="module">
+import { analyzeSequenceNames } from '../gif-maker/sequence-names.mjs?v=20261214-1';
+const $=id=>document.getElementById(id);
+let selected=[];
+function pathsFromText(){return $('paths').value.split(/\r?\n/u).map(s=>s.trim()).filter(Boolean)}
+function render(data){
+ const root=$('results');root.replaceChildren();
+ const summary=document.createElement('p');
+ summary.textContent='Plików: '+data.files.length+' · kandydatów: '+data.candidates.length+' · niedopasowanych: '+data.unmatched.length+' · niejednoznacznych: '+data.ambiguous.length;
+ root.append(summary);
+ for(const c of data.candidates){
+  const card=document.createElement('article');card.className='candidate';
+  const title=document.createElement('strong');title.textContent=c.pattern+' · '+c.frameCount+' plików';card.append(title);
+  const meta=document.createElement('div');meta.className=c.requiresReview?'warn':'good';
+  meta.textContent=(c.requiresReview?'Wymaga sprawdzenia':'Brak wykrytych ostrzeżeń')+' · zakres '+c.firstIndex+'–'+c.lastIndex;
+  card.append(meta);
+  const detail=document.createElement('div');detail.className='muted';
+  const notes=[];
+  if(c.gaps.length)notes.push('luki: '+c.gaps.map(g=>g.from===g.to?g.from:g.from+'–'+g.to).join(', '));
+  if(c.duplicateIndices.length)notes.push('duplikaty: '+c.duplicateIndices.join(', '));
+  if(c.inconsistentPadding)notes.push('różna liczba zer wiodących');
+  if(c.ambiguousPaths.length)notes.push('współdzielone pliki: '+c.ambiguousPaths.join(', '));
+  if(!c.directoryKnown)notes.push('nieznany katalog źródłowy');
+  detail.textContent=notes.length?notes.join(' · '):'Numeracja spójna.';
+  card.append(detail);
+  const files=document.createElement('div');files.className='muted';files.textContent=c.files.map(f=>f.name+' ['+f.frameNumber+']').join(' → ');card.append(files);
+  root.append(card);
+ }
+ if(data.unmatched.length){const h=document.createElement('h3');h.textContent='Poza rozpoznanymi grupami';root.append(h);const list=document.createElement('div');list.className='result';list.textContent=data.unmatched.map(f=>f.path).join('\n');root.append(list)}
+ if(!data.candidates.length&&!data.unmatched.length){const p=document.createElement('p');p.textContent='Brak materiału do analizy.';root.append(p)}
+}
+function analyze(){
+ const inputs=selected.length?selected:pathsFromText();
+ $('source-count').textContent=inputs.length+' pozycji wejściowych'+(selected.length?' z lokalnego wyboru':' z tekstu');
+ try{const data=analyzeSequenceNames(inputs);render(data);$('status').textContent='Analiza zakończona.'}catch(e){$('status').textContent='Błąd: '+e.message}
+}
+function setFiles(list){selected=Array.from(list).map(file=>({name:file.name,relativePath:file.webkitRelativePath||file.name,path:file.webkitRelativePath||file.name}));$('paths').value=selected.map(f=>f.path).join('\n');$('source-count').textContent=selected.length+' lokalnych ścieżek.'}
+$('files').addEventListener('change',e=>setFiles(e.target.files));
+$('folder').addEventListener('change',e=>setFiles(e.target.files));
+$('analyze').addEventListener('click',analyze);
+if(new URLSearchParams(location.search).has('selftest')){
+ const data=analyzeSequenceNames(['turn_0001.png','turn_0002.png','turn_0004.png','notes.txt']);
+ const ok=data.candidates.length===1&&data.candidates[0].gaps.length===1&&data.unmatched.length===1;
+ $('status').textContent=ok?'SELFTEST PASS':'SELFTEST FAIL';
+ $('status').className=ok?'good':'warn';
+ render(data);
+ document.documentElement.dataset.selftest=ok?'pass':'fail';
+}
+</script>
+</body></html>
