@@ -113,7 +113,7 @@ Regresja jest sprawdzana dwiema drogami:
 - Node: `hasPngFileSignature` akceptuje prawdziwy PNG z MIME `application/octet-stream` i rozszerzeniem `.frame`.
 - Opera: selftest tworzy trzy pliki `.frame` z MIME `application/octet-stream`, importuje je przez tę samą ścieżkę co użytkownik i sprawdza dekodowanie oraz wynik GIF.
 
-CI [49287258821](https://github.com/Jozzpoly/Jaskinia/actions/runs/49287258821) dla SHA `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`: **1099/1099 testów Node PASS**, strażnik drzewa PASS (1033 uwagi informacyjne przepuszczone), `DROGI.md` 29/29 PASS. Pierwszy workflow zakończył się błędem wyłącznie dlatego, że `KONTYNUACJA.json` nie obejmowała jeszcze pięciu zmienionych plików po starym anchorze; anchor został teraz przesunięty na ten SHA i pełne CI ma zostać powtórzone.
+CI [49287258821](https://github.com/Jozzpoly/Jaskinia/actions/runs/49287258821) dla SHA `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`: **1099/1099 testów Node PASS**, strażnik drzewa PASS (1033 uwagi informacyjne przepuszczone), `DROGI.md` 29/29 PASS. Pierwsze uruchomienie zatrzymało się wyłącznie na nieaktualnym anchorze checkpointu. Po jego przesunięciu pełny rerun [49287951437](https://github.com/Jozzpoly/Jaskinia/actions/runs/49287951437) dla SHA `2053e6013e305111410495acf1759bafcca5295a` zakończył się **SUCCESS**: wszystkie 1099 testów, strażnik, graf dokumentacji, raport DROGI i walidator KONTYNUACJA PASS.
 
 W Operze na preview tej samej gałęzi:
 - standalone selftest: **18/18 PASS** na trzech syntetycznych PNG 48×48, wszystkie `.frame` / `application/octet-stream`;

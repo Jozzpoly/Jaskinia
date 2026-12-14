@@ -9,7 +9,7 @@
 - Gałąź robocza: `experiment/sequence-workbench-bridge`
 - Anchor stanu: `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T12:36:00Z
+- Zapisano: 2026-12-14T12:40:00Z
 
 ### Jawny zakres zmian po anchorze
 
@@ -120,6 +120,7 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - GitHub Actions dla dokładnego SHA 9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda: node --test 1099/1099 PASS; strażnik drzewa PASS (1033 uwagi informacyjne przepuszczone); raport DROGI 29/29 i brak diffu DROGI PASS. Pierwsze uruchomienie zatrzymało się wyłącznie na walidatorze ciągłości, bo anchor nie obejmował pięciu nowych plików; checkpoint jest teraz przesunięty na ten SHA i uruchomi ponowne CI.
 - Opera, preview gałęzi: przeglądarkowy samosprawdzian 18/18 PASS na trzech PNG o rozszerzeniu .frame i MIME application/octet-stream; GIF 3 klatki, 24 FPS, około 1,4 KB.
 - Opera, fixture /proby/gif-maker-gosc/: PASS przy sandbox allow-scripts allow-pointer-lock, bez allow-downloads i allow-same-origin; hello/hi, poprawny Blob GIF89a, ACK gospodarza; gość zgłosił hostExportAcknowledged: OK.
+- Pełne CI 49287951437 PASS dla exact checkpoint SHA 2053e6013e305111410495acf1759bafcca5295a: node --test 1099/1099, strażnik drzewa PASS, raport DROGI 29/29, brak diffu DROGI i walidator ciągłości PASS.
 
 ### Co pozostaje
 
@@ -343,13 +344,25 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
   - Guest selftest also reported hostExportAcknowledged: OK.
 - Granice: Preview fixture with three synthetic images. Proves guest-to-host Blob transfer and ACK; it does not prove production parity, physical disk download or Owner acceptance.
 
+### signature-first-full-ci-1099 — PASS / CI-full-checkpoint
+- SHA dowodu: `2053e6013e305111410495acf1759bafcca5295a`
+- Ref dowodu: `experiment/sequence-workbench-bridge`
+- Sprawdzono: 2026-12-14T12:39:18Z
+- Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49287951437
+- Zakres:
+  - node --test: 1099 tests, 1099 pass, 0 fail, 0 skipped.
+  - tools/straznik.mjs --tree HEAD: success; 1033 informational warnings were explicitly permitted.
+  - tools/drogi.mjs --raport DROGI.md: all 29/29 documents reachable; git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success; anchor ancestry, expected doc-only changes, synchronized JSON/Markdown and clean working tree all passed.
+- Granice: CI proves repository tests, guardrails and continuity. It does not prove real 3D render quality, phone behavior, large-sequence memory, production Miejsce parity or physical disk download.
+
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T12:36:00Z
+Sprawdzone: 2026-12-14T12:40:00Z
 
 - **working_repository**: Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.
 - **working_branch**: experiment/sequence-workbench-bridge
-- **working_head**: 9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda
+- **working_head**: 2053e6013e305111410495acf1759bafcca5295a
 - **main_relation**: 41 ahead / 0 behind before this checkpoint-only commit; main untouched.
 - **donor_gif_branch**: probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.
 - **donor_first_probe_branch**: probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.
@@ -366,8 +379,8 @@ Sprawdzone: 2026-12-14T12:36:00Z
 - **production_main_merge**: af252d030e5872bda1954457027de3f08046d40a
 - **production_host_export_status**: Merged and CI 1420 PASS; last production /api/zdrowie check still showed old Worker build (2026-12-13T22:03:43.877967Z), so live deployment is not confirmed.
 - **miejsce_write_status**: Production API reports access:false and zmienneAccess:false in this session; no Miejsce write attempted.
-- **branch_relation_to_main**: 46 ahead / 1 behind; feature branch remains diverged because main has an independent merge commit; main is untouched.
-- **current_ci**: Run 49287258821 for exact SHA 9b9743a9: node --test 1099/1099 PASS; tools/straznik PASS (1033 informational warnings permitted); tools/drogi PASS (29/29) and git diff --exit-code DROGI.md PASS. Workflow's final continuation check initially failed solely because state anchor 3e0d3f67 did not list the five newly changed code files; this checkpoint advances anchor to 9b9743a9 and requests a fresh full CI.
+- **branch_relation_to_main**: 47 ahead / 1 behind; feature branch remains diverged because main has an independent merge commit; main is untouched.
+- **current_ci**: GitHub Actions run 49287951437 for exact SHA 2053e6013e305111410495acf1759bafcca5295a completed success at 2026-12-14T12:39:18Z: node --test 1099/1099, tools/straznik PASS (1033 informational warnings permitted), tools/drogi PASS (29/29), git diff --exit-code DROGI.md PASS, node tools/kontynuacja.mjs --check PASS.
 - **preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/ — Opera fixture PASS; sandbox lacks allow-downloads and allow-same-origin; hello/hi, one valid GIF Blob and host ACK verified.
 - **standalone_preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&rev=9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda — Opera selftest 18/18 PASS on 3 synthetic PNG 48×48 with .frame extension and application/octet-stream MIME; not an Owner quality test.
 - **production**: Production /api/zdrowie last observed build id 05b1ee2c-c4e9-40e4-a1d4-ce4025e7, uploaded 2026-12-14T07:14:36.586383Z. Production Miejsce lists gosc/1 GIF Maker and code SHA 6c8e55c2..., but exact parity with current GitHub artifact is unverified.
