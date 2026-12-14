@@ -192,3 +192,49 @@ Do eksperymentu A→B potrzebny będzie osobny, rzeczywiście dostępny w Miejsc
 **Reguła rozwoju:** najpierw użyteczny warsztat i rzeczywiste sekwencje, potem najmniejszy organ z rzeczywistym kontraktem oraz sondą; uogólnienie dopiero po drugim niezależnym konsumencie.
 
 **Dopisek — tożsamość Materiału (14 XII 2026):** rozszerzenie i MIME są etykietami od dostawcy pliku, nie dowodem formatu. Przy imporcie rozstrzyga podpis bajtów, potem dekoder, a następnie jawne metadane rzeczy (wymiary, nazwa/ścieżka i ewentualne ostrzeżenia). Nie należy usuwać źródeł, które nie weszły do aktualnej Sekwencji. To pierwszy konkretny kontrakt organu Materiał: przyjmuje dowolne pliki, klasyfikuje je na podstawie zawartości i zwraca jawny wynik poprawny/błędny, bez ukrywania wejścia.
+
+## Wpis 005 — kampanie organów i ekologia Jaskini (14 XII 2026)
+
+### Dwie skale, których nie wolno pomylić
+
+Jaskinia ma ambicję być czymś więcej niż katalogiem narzędzi: środowiskiem, w którym zdolności, narzędzia, wiedza i relacje mogą powstawać, być odkrywane, używane, przekształcane i przekazywane. Nie należy jednak utożsamiać tej wizji z konkretną linią F1. **F1 pozostaje warsztatem sekwencji obrazów; Jaskinia pozostaje medium i osobną linią platformową.** Wspólny eksperyment może dostarczyć platformie dowodów, ale nie przejmuje jej roadmapy.
+
+Robocza hipoteza nadrzędna: inteligencja środowiska nie wynika z liczby agentów ani liczby zapisanych narzędzi. Musi istnieć zamknięta pętla: potrzeba → powstanie zdolności → zrozumiały opis i pochodzenie → odkrycie przez innego uczestnika → użycie w jego własnej pracy → modyfikacja lub dalsze przekazanie → możliwość odtworzenia, skąd wziął się rezultat. Każde ogniwo wymaga osobnego dowodu.
+
+### Co dziś rzeczywiście wiemy
+
+- GIF Maker importuje istniejący moduł `sequence-names.mjs`; nowa strona `/narzedzia/sekwencja/` również importuje ten sam plik. To **współdzielenie źródła i funkcji przez statyczny import ESM**, nie wywoływanie jednego gościa przez drugiego.
+- Nowa strona Sekwencja została zapisana na gałęzi w commicie `fba40ceb84ceaba3bafe8b80e0f3b06578702892`. Jej adres zwrócił 404 podczas pierwszej kontroli preview. Nie ma jeszcze dowodu, że ten widok działa w przeglądarce; testy kodu nie zastępują tej kontroli.
+- Odczytane produkcyjne strony wysp Sekwencja i Czas pokazywały opis/placeholder, a nie działający przepływ wejście → wykonanie → wynik. Rekord z deklarowanym czasownikiem nie wystarcza do uznania zdolności za wykonaną.
+- `gospodarz-okna.mjs` implementuje m.in. powitanie, czytanie, stan, zdarzenia i `export_file`. W sprawdzonym kodzie nie znaleziono ogólnego wywołania czasownika innego gościa. Nie wolno deklarować RPC ani kompozycyjności runtime bez znalezienia i przetestowania konkretnej drogi.
+- `export_file` przekazuje pojedynczy Blob do gospodarza i kończy się gestem pobrania. Nie tworzy trwałej rzeczy w Miejscu, nie zapisuje przepisu i samo nie dowodzi transmisji wiedzy między mieszkańcami.
+
+Rozróżniamy zatem cztery poziomy: **(1) współdzielenie kodu, (2) wymianę danych według kontraktu, (3) wywoływanie zdolności w runtime, (4) niezależne odkrycie i adopcję przez innego uczestnika.** Przejście jednego poziomu nie dowodzi następnego.
+
+### Kampanie i bramki decyzyjne
+
+**K0 — integralność i odzyskiwalność.** Utrzymać jedną gałąź eksperymentalną, nie dotykać `main` bez potrzeby, wiązać każdy wynik z dokładnym SHA, testować nowy widok w rzeczywistej przeglądarce i nie awansować statusu na podstawie samego CI. Checkpoint ma być poprawny po każdej istotnej zmianie. Nie tworzyć kolejnych gałęzi-preview bez potrzeby: każda nowa przestrzeń ma koszt.
+
+**K1 — Sekwencja jako działający organ.** Doprowadzić nową stronę do działania na preview; sprawdzić pliki/katalogi, wejście tekstowe, grupowanie, luki, duplikaty, niejednoznaczności i niedopasowane wejścia. Rozdzielić czysty analizator od UI i ustalić stabilny, serializowalny wynik. Nie ukrywać plików nierozpoznanych. To ma być realny instrument, nie opis wyspy.
+
+**K2 — drugi niezależny konsument.** Dopiero po K1 zbudować małego konsumenta, który ma własny cel, ale używa tego samego analizatora/kontraktu. Najbardziej naturalna hipoteza do sprawdzenia to arkusz kontaktowy/storyboard dla turnaroundu: szybkie porównanie orientacji i klatek bez tworzenia GIF-a. To propozycja, nie założenie o wymaganiu Właściciela. Jeżeli nie daje realnej wartości, odrzucić ją zamiast produkować narzędzie dla samej abstrakcji. GIF Maker i ten konsument mają wykazać, że kodu analizy kolejności nie trzeba kopiować.
+
+**K3 — minimalny kontrakt i rodowód.** Z rzeczywistego użycia wyprowadzić wersjonowany kształt Sekwencji: źródła, ścieżki, kolejność i jej pochodzenie, ostrzeżenia, decyzje ręczne, metadane klatek oraz wersję analizatora. Dodać przepis operacji i sondę, która pozwala sprawdzić wynik. Oddzielić referencje do lokalnych File/Blob od serializowalnego opisu. Nie projektować uniwersalnego edytora nodów ani ogólnego kernela zanim drugi konsument nie wymusi konkretnych potrzeb.
+
+**K4 — kompozycyjność medium.** Osobno zbadać, jak Miejsce, rekord `gosc/1`, rekord `kod/1`, deklarowane czasowniki, ramka i gospodarz łączą się w wykonaniu. Odpowiedzieć dowodem na pytania: kto może uruchomić zdolność, jak przekazuje argumenty, gdzie odbiera wynik, jak obsługiwane są błędy/limity/uprawnienia i czy rezultat zostawia rodowód. Jeśli wywołanie gościa przez gościa nie istnieje, najpierw sprawdzić, czy wspólny moduł, jawny adapter lub przepływ przez gospodarza rozwiązuje prawdziwy przypadek. RPC jest jedną z hipotez, nie celem.
+
+**K5 — odkrywanie i adopcja.** Wykonać kontrolowaną próbę A→B→C z rzeczywistymi narzędziami i niezależnymi uczestnikami. A tworzy zdolność dla własnej potrzeby; B nie dostaje z góry nazwy, ID ani linku, tylko ma zwykłe możliwości odkrywania; C odtwarza pochodzenie i efekt z zapisanych śladów. Mierzyć odkrycie, zrozumienie, użycie, zmianę działania i koszt interwencji człowieka. Oddzielać brak odkrycia od braku potrzeby. Nie wymuszać adopcji ani nie tworzyć centralnego rankingu innowacji.
+
+**K6 — pętla uczenia i utrzymania.** Dopiero gdy K5 da dane, porównać mechanizmy sygnału, słowa, historii, uwagi i powiadomień. Zachować rozdział między kodem, artefaktem, pamięcią, historią i uprawnieniami. Uczyć się także z porażek: nieużywany instrument może być poprawny; znaleziony instrument może być niezrozumiały; użyty instrument może nie zmienić niczego.
+
+**K7 — F1 jako produkt użytkowy.** Równolegle, lecz bez mieszania odpowiedzialności platformowej, sprawdzić realny turnaround, fizyczne pobranie GIF, jakość ditheringu/przezroczystości, telefon oraz limity pamięci i anulowanie. Dopiero potem badać MP4/WebM i alternatywne enkodery. Akceptacja syntetyczna, CI i akceptacja Właściciela pozostają odrębnymi poziomami.
+
+### Rozdział pracy z Muse i niezależny audyt
+
+Muse powinien wnosić drugą linię myślenia, a nie tylko równoległą implementację. Najbardziej wartościowe zadania dla niego to: (a) niezależnie podważyć twierdzenia o działaniu produkcyjnych wysp i sposobie ich uruchamiania; (b) wskazać UX-owe braki na realnym procesie turnaroundu; (c) sprawdzić, czy drugi konsument ma rzeczywisty sens; (d) przed akceptacją wskazać błędy, których autor implementacji nie zauważył. Każdy wkład powinien zawierać źródło, dokładny artefakt/SHA, obserwację, ograniczenia i możliwy falsyfikator. Nie przypisujemy Muse wykonanych działań, dopóki nie pojawi się jego wynik.
+
+Podział roboczy: ta linia utrzymuje mapę zależności, prawdziwość kontraktów, checkpointy i integrację dowodów; Muse może niezależnie atakować architekturę, runtime i użyteczność. Przy rozbieżności nie głosujemy na autorytet agenta — odtwarzamy próbę u źródła.
+
+### Zasada przewodnia
+
+Nie budujemy najpierw infrastruktury dla wyobrażonego ekosystemu, ale też nie redukujemy Jaskini do kolejnych stron HTML. Każda kampania ma wytworzyć realną zdolność i dowód, który otwiera następne pytanie. Najpierw działający organ i drugi konsument; potem minimalny kontrakt; następnie rzeczywista kompozycja i niezależna adopcja. Architektura ma wyłaniać się z udokumentowanego użycia, a nie zastępować je.
