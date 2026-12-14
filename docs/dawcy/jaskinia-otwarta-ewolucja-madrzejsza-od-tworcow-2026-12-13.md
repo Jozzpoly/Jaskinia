@@ -1138,3 +1138,25 @@ Gospodarz wybiera backend według rodzaju danych dopiero po pomiarze. `localStor
 Na razie nie projektować publicznego formatu półki, nie podłączać całej biblioteki przeglądarkowej pod RPC i nie dodawać kolejnego trybu pamięci do umowy okna. Pierwszym produktem ma być dowód granicy prywatne ↔ lokalne ↔ wspólne, nie kolejny system magazynowania.
 
 **Dlaczego to może być ważne dla Domu:** narzędzie nie jest tylko widokiem i funkcją. Jest też relacją z materiałami, które ktoś mu powierzył. Jeśli Jaskinia nie umie zachować tej relacji bez zawłaszczania danych, rozsyłania ich do świata lub rozluźniania piaskownicy, nie jest jeszcze bezpieczną pracownią dla niezależnych rzemieślników.
+
+
+### 26.14. R3 — pierwszy eksperyment bezpośredniego autorstwa przyczyny
+
+**14 grudnia 2026 — rozpoczęto implementację na osobnej gałęzi w Jozz-Cave-Workbench.**  
+[Gałąź R3](https://github.com/Jozzpoly/Jozz-Cave-Workbench/tree/experiment/studio-r3-emitter-authoring-2026-12-14) bazuje na izolowanym R2 (`08d3599c624975529c8f0407d6a87c5b8cefa1c6`). To celowo nie jest zmiana `main` ani nowego repo Jaskinii.
+
+R3 bada jeden konkretny gest: autor może przeciągnąć kotwicę emitera względem statku oraz końcówkę strzałki kierunku emisji w żywym świecie. Każde przeciągnięcie ma być jedną transakcją, którą da się cofnąć i ponowić w całości. Przeciągnięcie poza uchwytami nadal przesuwa statek. Zmiana źródła obrazu nie ma resetować czasu ani historii świata.
+
+W tym samym eksperymencie porównywane są dwie semantyki dla nowych emisji:
+- `live` — istniejące cząstki korzystają z bieżącej rewizji źródła;
+- `snapshot` — każda cząstka zachowuje identyfikator rewizji źródła z chwili emisji.
+
+Tryb dotyczy nowych cząstek, nie nadpisuje znaczenia już istniejących. Dzięki temu w jednej symulacji mogą współistnieć stare migawki i nowe żywe wiązania.
+
+**Zakres kodu na gałęzi:** rozbudowano model świata R2 o stan i historię gestu emitera, rewizję źródła cząstki oraz tryb wiązania; podłączono uchwyty bezpośrednio do canvasu natywnego okna; dodano osobne testy modelu i test przeglądarkowy na prawdziwej powłoce Jaskini, a także izolowany workflow CI. Zmiany nie dotykają produkcyjnej gałęzi starej Jaskini ani nowego repozytorium Jaskinia.
+
+**Granica dowodu w chwili zapisu:** workflow [49373468549](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49373468549) został uruchomiony, ale wynik nie jest jeszcze potwierdzony. Nie ogłaszamy zatem PASS. Nawet zielone CI oznaczałoby tylko test modelu i Chromium w starej natywnej powłoce — nie test Opery, nie pracę na prawdziwym assetcie 3D i nie Owner UX PASS.
+
+**Następny red-team po CI:** sprawdzić, czy uchwyty są łatwe do trafienia i nie zasłaniają twórcy obrazu; czy gest nie konkuruje z ruchem statku; czy cofnięcie jednej zmiany jest oczywiste; czy `live` i `snapshot` są zrozumiałe bez czytania implementacji. Jeżeli ten gest jest gorszy od inspektora parametrów, nie bronić go tylko dlatego, że jest bezpośredni.
+
+R3 jest **poligonem dla sprawczości**, nie jeszcze integracją z nowym Domem. Kolejna brama musi sprawdzić to samo doświadczenie w aktualnym hostcie Jaskini Opusa/Astry, bez przywracania starego window managera jako docelowej architektury. W razie braku kompatybilnego hosta należy zachować dowód gestu i odroczyć integrację — nie tworzyć drugiej Jaskini.
