@@ -37,8 +37,9 @@ Bieżące ograniczenia próby:
 
 - maksymalnie **64 MiB** na plik;
 - najwyżej **jeden oczekujący plik** na stronę Jaskini; następny wymaga pobrania poprzedniego;
-- nazwa jest oczyszczana z separatorów ścieżek i znaków sterujących; aktywne rozszerzenia są odrzucane;
-- aktywne typy treści, między innymi HTML, JavaScript i SVG, są odrzucane;
+- nazwa jest oczyszczana z separatorów ścieżek, znaków sterujących i znaków kierunku tekstu; odrzucane są też końcowe kropki/spacje, nazwy urządzeń Windows i znane aktywne rozszerzenia;
+- deklarowane typy MIME HTML, JavaScript, SVG, WebAssembly i podobne są odrzucane;
+- **gospodarz nie analizuje sygnatur bajtów**: `Blob.type` jest deklaracją narzędzia, a nie dowodem formatu. Nie wolno używać tej kontroli jako skanera treści ani ufać rozszerzeniu przy imporcie;
 - gospodarz tworzy przycisk „Pobierz”; dopiero kliknięcie użytkownika inicjuje pobranie;
 - plik i sesja pozostają lokalne; nie ma zapisu do Miejsca ani wysyłania pliku do sieci.
 
@@ -48,6 +49,7 @@ To jest celowo wąski most. Nie jest jeszcze umową na wiele plików, katalogi, 
 
 - Rozszerzenie pliku nie jest dowodem jego formatu; przy imporcie należy rozpoznawać zawartość.
 - `Blob` to wyjście do przekazania, nie źródło prawdy edytowalnego projektu.
+- Nazwa i MIME są metadanymi podanymi przez nadawcę. Gospodarz je normalizuje i odrzuca znane niebezpieczne przypadki, ale nie dowodzi, jaki format zawierają bajty pliku.
 - Wynik testu jednostkowego nie potwierdza działania w prawdziwej ramce, telefonie ani ergonomii ręki właściciela.
 - Odmowa lub ograniczenie jednej twarzy nie musi oznaczać, że dana zdolność jest niemożliwa w całej Jaskini; najpierw ustal, gdzie leży granica i kto jest jej właścicielem.
 

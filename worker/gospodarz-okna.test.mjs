@@ -493,3 +493,38 @@ test('GO10. eksport podlega limitowi zapytań i jawnie odmawia po błędzie odbi
   assert.equal(blad[0].ok, false);
   assert.match(blad[0].error, /odbiornik nie działa/);
 });
+
+
+test('GO11. nazwa eksportu nie może obejść kontroli przez kropki końcowe, nazwy urządzeń ani znaki kierunku', async () => {
+  const przyjete = [];
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    naEksportPliku: (_o, plik) => { przyjete.push(plik); return { ok: true }; },
+  });
+  const okno = { id: 'eksport-4', gosc: { id: 'j'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  const blob = new Blob(['x'], { type: 'application/octet-stream' });
+  const wyslij = async (nazwa, id) => {
+    const odp = [];
+    await g.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id, nazwa, blob }, (w) => odp.push(w));
+    return odp[0];
+  };
+
+  for (const [id, nazwa] of [
+    [1, 'invoice.exe.'],
+    [2, 'report.html '],
+    [3, 'preview.svgz'],
+    [4, 'CON.txt'],
+    [5, 'NUL'],
+    [6, 'setup.msi...'],
+    [7, 'payload.png:launch.exe'],
+  ]) {
+    const wynik = await wyslij(nazwa, id);
+    assert.equal(wynik.ok, false, 'odmowa dla nazwy: ' + nazwa);
+  }
+
+  const rlo = String.fromCodePoint(0x202e);
+  const bezpieczna = await wyslij('folder' + String.fromCharCode(92) + 'portrait' + rlo + 'final.png', 8);
+  assert.equal(bezpieczna.ok, true);
+  assert.equal(bezpieczna.data.nazwa, 'portraitfinal.png');
+  assert.equal(przyjete.length, 1);
+});

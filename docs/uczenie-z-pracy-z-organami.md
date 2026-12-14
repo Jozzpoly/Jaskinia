@@ -41,6 +41,8 @@ Wpisy powinny również wskazywać, **czyje ograniczenie** opisują: wspólnej i
 | Ograniczenie | Skutek | Co z niego wynika |
 | --- | --- | --- |
 | Gość działa w ograniczonym iframe, bez `allow-downloads` i bez sieci. | Może lokalnie odczytać plik i wytworzyć Blob, ale sam nie może przekazać wyniku do pobrania. | Potrzebny jest kontrolowany most wyjściowy po stronie gospodarza, nie szersze uprawnienia każdej ramki. |
+| Nazwa pliku pochodzi od niezaufanego narzędzia. | Końcowe kropki, nazwy urządzeń Windows, separatory i znaki bidi mogą zmienić znaczenie nazwy po pobraniu. | Normalizować nazwę przed sprawdzeniem rozszerzenia; testować semantykę systemu plików, a nie tylko prostą listę sufiksów. |
+| `Blob.type` pochodzi od narzędzia i nie jest dowodem zawartości. | MIME może być niezgodny z bajtami. | Zapisywać ten fakt jako granicę dowodową; rozpoznawanie formatów należy do importera i wymaga badania bajtów. |
 | Gospodarz nie miał ogólnego odbiornika plików. | Eksport utknął na granicy między narzędziem a Jaskinią. | Dodać wąskie `export_file`, oddzielne od zapisu w Miejscu. |
 | Zapis z okna gościa w aktualnej twarzy jest wyłączony (`GOSC_PISZE = false`). | Sesja nie może zależeć od trwałego zapisu w Miejscu. | Ciężkie źródła pozostają lokalne; trwałość sesji to osobny problem. |
 | Plik miał mylące rozszerzenie. | Sama nazwa nie wystarcza do ustalenia formatu. | Importer powinien badać sygnaturę bajtów i strukturę. |
@@ -53,7 +55,7 @@ Na tym etapie nie ma dowodu, że inny mieszkaniec odnalazł lub wykorzystał rez
 
 ### Zdolność wspólna uruchomiona w tej próbie
 
-`export_file` przekazuje Blob z okna gościa do gospodarza. Gospodarz sprawdza nadawcę, rozmiar, nazwę i typ, a pasek przyrządu pokazuje przycisk pobrania. Pobranie wymaga kliknięcia użytkownika. Próba ogranicza się do jednego oczekującego pliku do 64 MiB; nie zapisuje go w Miejscu i nie wysyła do sieci.
+`export_file` przekazuje Blob z okna gościa do gospodarza. Gospodarz sprawdza nadawcę, rozmiar, oczyszczoną nazwę i deklarowany typ MIME, a pasek przyrządu pokazuje przycisk pobrania. Typ MIME nie jest porównywany z sygnaturą bajtów; host nie skanuje zawartości. Pobranie wymaga kliknięcia użytkownika. Próba ogranicza się do jednego oczekującego pliku do 64 MiB; nie zapisuje go w Miejscu i nie wysyła do sieci.
 
 To nie jest zatwierdzony fundament. Testy jednostkowe i CI sprawdzają logikę gospodarza; pozostaje sprawdzenie komunikacji Blob przez rzeczywisty iframe, pobrania w przeglądarce, zachowania po zamknięciu okna i ergonomii.
 
