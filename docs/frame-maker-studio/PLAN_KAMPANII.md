@@ -128,6 +128,10 @@ Nie ma jednej globalnej odpowiedzi. Porównanie ma ujawnić, co jest czytelne i 
 **Bramka:** autor zmienia przyczynę/relację bez technicznego panelu jako jedynej drogi; istniejący świat nie resetuje się ukradkiem; operację można cofnąć; źródło pozostaje edytowalne.  
 **Kontrpróba:** jeśli bezpośredni gest jest mniej czytelny niż jawny inspektor, zachować oba i nie fetyszyzować gesture-only.
 
+**Stan po pierwszej natywnej próbie (14 XII 2026):** eksperyment R3 przeszedł CI na gałęzi experiment/studio-r3-emitter-authoring-2026-12-14, SHA 767c6e61c64841be535e0448ebd24fe7751ebb3d, run [49377619455](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49377619455). Test uruchamia skompilowaną starą Jaskinię i dwa natywne okna; potwierdza bezpośrednią edycję kotwicy i kierunku emitera, pojedyncze undo/redo, zmianę źródła oraz semantykę LIVE/SNAPSHOT. Regresje R2 i starego układu powłoki również przeszły. To **P2 / techniczny native CI na syntetycznej scenie**, nie Owner UX, nie nowy host Jaskini i nie rzeczywisty model 3D.
+
+Istotne ograniczenie: test stabilizuje układ odniesienia przez pauzę całego świata na czas gestu, po czym wznawia symulację. Nie dowodzi jeszcze, że autor może wygodnie przeciągać kotwicę względem poruszającego się obiektu, gdy świat nadal żyje. To powinno być kolejną próbą, nie ukrytym założeniem.
+
 ### FM3 — model animacji i manipulacji: warstwy kontra obiekty/relacje
 
 **Pytanie badawcze:** czy problem rozwiązują niezależne bitmapy/cels, czy potrzebne są ruchome i zakotwiczone obiekty/części z własnymi sekwencjami?
