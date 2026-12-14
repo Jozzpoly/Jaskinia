@@ -1,0 +1,170 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MODULE_PATHS = [
+  'public/narzedzia/gif-maker/vendor/gifenc/constants.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/stream.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/rgb-packing.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/color.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/lzwEncode.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/palettize.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/pnnquant2.js',
+  'public/narzedzia/gif-maker/vendor/gifenc/index.js',
+  'public/narzedzia/gif-maker/gif-engine.mjs',
+  'public/narzedzia/gif-maker/sequence-names.mjs',
+  'public/narzedzia/gif-maker/playback.mjs',
+  'public/narzedzia/gif-maker/app.mjs',
+];
+const IDS = {
+  'public/narzedzia/gif-maker/vendor/gifenc/constants.js':'constants',
+  'public/narzedzia/gif-maker/vendor/gifenc/stream.js':'stream',
+  'public/narzedzia/gif-maker/vendor/gifenc/rgb-packing.js':'rgb-packing',
+  'public/narzedzia/gif-maker/vendor/gifenc/color.js':'color',
+  'public/narzedzia/gif-maker/vendor/gifenc/lzwEncode.js':'lzw-encode',
+  'public/narzedzia/gif-maker/vendor/gifenc/palettize.js':'palettize',
+  'public/narzedzia/gif-maker/vendor/gifenc/pnnquant2.js':'quantize',
+  'public/narzedzia/gif-maker/vendor/gifenc/index.js':'gifenc',
+  'public/narzedzia/gif-maker/gif-engine.mjs':'gif-engine',
+  'public/narzedzia/gif-maker/sequence-names.mjs':'sequence-names',
+  'public/narzedzia/gif-maker/playback.mjs':'playback',
+  'public/narzedzia/gif-maker/app.mjs':'app',
+};
+function one(source, before, after, label) {
+  const first = source.indexOf(before);
+  if (first < 0 || source.indexOf(before, first + before.length) >= 0) throw new Error('Missing or repeated source marker: ' + label);
+  return source.slice(0, first) + after + source.slice(first + before.length);
+}
+function patchApp(source) {
+  source = source.replace(/^import \{ hasPngFileSignature \} from '\.\/png-signature\.mjs[^']*';\s*\n/m, '');
+  source = source.replace(/^import \{ createImportGuard \} from '\.\/import-guard\.mjs[^']*';\s*\n/m, '');
+  const bridge = [
+    'async function hasPngFileSignature(file) {',
+    '  if (!file || typeof file.slice !== "function") return false;',
+    '  try { const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer()); const sig = [137,80,78,71,13,10,26,10]; return bytes.length === 8 && sig.every((value,index) => bytes[index] === value); }',
+    '  catch { return false; }',
+    '}',
+    'function createImportGuard() { let generation=0; return Object.freeze({begin(){generation+=1;return generation;},isCurrent(token){return Number.isSafeInteger(token)&&token===generation;}}); }',
+    'const GUEST_MODE = window.parent !== window;',
+    'const GUEST_HOST_TEST = new URLSearchParams(location.search).has("hosttest");',
+    'const hostCapabilities = new Set(); const hostRequests = new Map(); let nextHostRequestId = 0;',
+    'window.addEventListener("message", (event) => {',
+    '  if (event.source !== window.parent || !event.data || event.data.jaskinia !== 1) return;',
+    '  const message=event.data;',
+    '  if (message.type==="hi") { hostCapabilities.clear(); for (const capability of Array.isArray(message.umie)?message.umie:[]) if(typeof capability==="string") hostCapabilities.add(capability); return; }',
+    '  if (message.type!=="result" || !hostRequests.has(message.id)) return;',
+    '  const pending=hostRequests.get(message.id); hostRequests.delete(message.id); clearTimeout(pending.timer);',
+    '  if(message.ok) pending.resolve(message.data||{}); else pending.reject(new Error(message.error||"Gospodarz odmówił przyjęcia pliku."));',
+    '});',
+    'if(GUEST_MODE) window.parent.postMessage({jaskinia:1,type:"hello",name:"GIF Maker F1",version:"1.0",wants:[]},"*");',
+    'async function requestHostExport(blob,filename) {',
+    '  if(!GUEST_MODE) throw new Error("Eksport do paska Jaskini jest dostępny tylko w oknie gościa.");',
+    '  if(!(blob instanceof Blob)||blob.size<7||blob.size>64*1024*1024) throw new Error("Plik GIF jest pusty albo przekracza limit 64 MiB.");',
+    '  const head=new TextDecoder().decode(new Uint8Array(await blob.slice(0,6).arrayBuffer())); const tail=new Uint8Array(await blob.slice(blob.size-1).arrayBuffer())[0];',
+    '  if(blob.type!=="image/gif"||head!=="GIF89a"||tail!==0x3b) throw new Error("Wynik nie przechodzi kontroli sygnatury GIF89a.");',
+    '  const deadline=Date.now()+8000; while(!hostCapabilities.has("export_file")&&Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,50));',
+    '  if(!hostCapabilities.has("export_file")) throw new Error("Ta wersja Jaskini nie udostępnia jeszcze eksportu plików.");',
+    '  const id=++nextHostRequestId;',
+    '  return new Promise((resolve,reject)=>{ const timer=setTimeout(()=>{hostRequests.delete(id);reject(new Error("Gospodarz nie odpowiedział na przekazanie pliku."));},15000); hostRequests.set(id,{resolve,reject,timer});',
+    '    try { window.parent.postMessage({jaskinia:1,type:"export_file",id,nazwa:filename,blob},"*"); } catch(error) { clearTimeout(timer);hostRequests.delete(id);reject(error); }',
+    '  });',
+    '}',
+  ].join('\n');
+  source = one(source, 'const importGuard = createImportGuard();', 'const importGuard = createImportGuard();\n' + bridge, 'import guard');
+
+  const a = source.indexOf('function showResult(blob, filename, frameCount, fps) {');
+  const b = source.indexOf('\nfunction finishExport(jobId)', a);
+  if (a < 0 || b < 0) throw new Error('showResult region not found');
+  const show = [
+    'function showResult(blob, filename, frameCount, fps) {',
+    '  clearResult(); state.resultBlob=blob; state.resultUrl=URL.createObjectURL(blob);',
+    "  $('result-image').src=state.resultUrl; $('result-name').textContent=filename;",
+    '  const size=blob.size<1024*1024?(blob.size/1024).toFixed(1)+" KB":(blob.size/(1024*1024)).toFixed(2)+" MB";',
+    "  $('result-info').textContent=frameCount+' klatek · '+fps+' FPS · '+size;",
+    "  $('download-link').textContent=GUEST_MODE?'Przekaż plik do paska Jaskini':'Pobierz GIF'; $('download-link').disabled=false; $('result').hidden=false;",
+    '}',
+    '',
+  ].join('\n');
+  source = source.slice(0,a) + show + source.slice(b);
+
+  const x = source.indexOf('async function exportGif() {');
+  const y = source.indexOf('\nfunction cancelExport()',x);
+  if (x < 0 || y < 0) throw new Error('exportGif region not found');
+  const exportCode = [
+    'async function exportGif() {',
+    '  if(state.exporting||state.frames.length===0||state.frames.some(frame=>!frame.valid)) return;',
+    '  stopPlayback(); clearResult(); const settings=getExportSettings(); const orderedFrames=buildExportSequence(state.frames,settings.mode);',
+    '  const files=orderedFrames.map(frame=>frame.file); const filename=sanitizedFilename(); const jobId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);',
+    '  state.exporting=true; state.cancelRequested=false; state.jobId=jobId; ui.export.disabled=true; ui.candidate.disabled=true; ui.cancel.hidden=false;',
+    "  $('progress-wrap').hidden=false; $('progress-bar').value=0; $('progress-percent').textContent='0%'; $('progress-message').textContent='Przygotowuję eksport…';",
+    "  $('export-status').textContent=GUEST_MODE?'Koduję lokalnie w oknie Jaskini; większe sekwencje mogą reagować wolniej.':'Nie zamykaj karty podczas eksportu.';",
+    '  try { const blob=await runFallbackExport(files,settings,jobId); if(state.cancelRequested||state.jobId!==jobId)return;',
+    "    if(!(blob instanceof Blob)||blob.size===0)throw new Error('Eksport nie zwrócił pliku GIF.');",
+    '    showResult(blob,filename,files.length,settings.fps);',
+    "    $('export-status').textContent=GUEST_MODE?'GIF gotowy lokalnie. Przekaż go do paska gospodarza, aby pobrać.':'GIF gotowy.';",
+    "    $('progress-bar').value=100; $('progress-percent').textContent='100%'; $('progress-message').textContent='Zakończono.';",
+    '  } catch(error) { if(state.jobId!==jobId)return; $("export-status").textContent=error?.name==="AbortError"||state.cancelRequested?"Eksport anulowany.":"Eksport nie powiódł się: "+(error instanceof Error?error.message:"nieznany błąd");',
+    '  } finally { finishExport(jobId); }',
+    '}',
+    '',
+  ].join('\n');
+  source = source.slice(0,x) + exportCode + source.slice(y);
+
+  const listener = [
+    "ui.export.addEventListener('click', exportGif);",
+    "ui.cancel.addEventListener('click', cancelExport);",
+    "$('download-link').addEventListener('click', async (event) => {",
+    "  if(!state.resultBlob||!state.resultUrl)return; const action=$('download-link');",
+    "  if(!GUEST_MODE){const anchor=document.createElement('a');anchor.href=state.resultUrl;anchor.download=sanitizedFilename();anchor.click();return;}",
+    "  event.preventDefault();if(action.disabled)return;action.disabled=true;action.textContent='Przekazuję plik…';",
+    "  try{await requestHostExport(state.resultBlob,sanitizedFilename());action.textContent='Plik jest w pasku Jaskini';$('export-status').textContent='Plik przekazany. Kliknij „Pobierz” w pasku gospodarza Jaskini.';}",
+    "  catch(error){action.textContent='Ponów przekazanie do Jaskini';$('export-status').textContent=error instanceof Error?error.message:'Nie udało się przekazać pliku.';}",
+    "  finally{action.disabled=false;}",
+    "});",
+  ].join('\n');
+  source = one(source,
+    "ui.export.addEventListener('click', exportGif);\nui.cancel.addEventListener('click', cancelExport);",
+    listener,'download listener');
+  source = one(source,
+    "checks.downloadLink = $('download-link').href === state.resultUrl;",
+    "checks.downloadLink = $('download-link').tagName === 'BUTTON';",
+    'selftest download control');
+  source = source.replace(
+    "      }\n    }\n  }\n  document.documentElement.dataset.selftest",
+    "      }\n      if(GUEST_MODE&&GUEST_HOST_TEST){try{await requestHostExport(state.resultBlob,sanitizedFilename());checks.hostExportAcknowledged=true;}catch{checks.hostExportAcknowledged=false;}}\n    }\n  }\n  document.documentElement.dataset.selftest"
+  );
+  return source;
+}
+
+export function buildGuestHtml(root = ROOT) {
+  const read = (file) => readFileSync(path.join(root,file),'utf8');
+  let html = read('public/narzedzia/gif-maker/index.html');
+  html = html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*/,'\n');
+  html = html.replace(/\s*<link rel="stylesheet" href="\.\/styles\.css\?v=[^"]+">\s*/,'\n');
+  html = one(html,'<a class="brand" href="/" title="Wróć do Jaskini"><span class="brand-mark">J</span><span>Jaskinia</span></a>','<div class="brand" aria-label="Jaskinia"><span class="brand-mark">J</span><span>Jaskinia</span></div>','brand');
+  html = one(html,'<p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>','<p class="eyebrow">PRZYRZĄD JASKINI · F1</p>','eyebrow');
+  html = one(html,'<a id="download-link" class="button primary download-button" download="animacja.gif">Pobierz GIF</a>','<button id="download-link" class="button primary download-button" type="button" disabled>Pobierz GIF</button>','download control');
+  html = one(html,'<footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>','<footer><span>JASKINIA · F1 · GIF MAKER</span><span>Pliki lokalne · Eksport przez gospodarza</span></footer>','footer');
+  html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script>\n__GUEST_BUNDLE__\n  </script>','script slot');
+  const css = read('public/narzedzia/gif-maker/styles.css')
+    + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
+    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n';
+  html = html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; worker-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">\n<style>\n'+css+'\n</style>\n</head>');
+
+  const app = patchApp(read('public/narzedzia/gif-maker/app.mjs'));
+  const modules = Object.fromEntries(MODULE_PATHS.map(file=>[file,file.endsWith('/app.mjs')?app:read(file)]));
+  const bundle = '// Generated F1 guest bundle; gifenc is MIT-licensed. See vendor/gifenc/LICENSE.md in source tree.\nconst __mods=Object.create(null);\n'
+    + MODULE_PATHS.map(file=>bundleModule(file,modules[file])).join('\n');
+  if(/^\s*import\s/m.test(bundle))throw new Error('Guest bundle still contains ESM imports.');
+  if(bundle.includes('new Worker('))throw new Error('Guest bundle attempts to create a Worker.');
+  const result = html.replace('__GUEST_BUNDLE__',bundle);
+  if(/<script[^>]+src=/i.test(result)||/<link[^>]+stylesheet/i.test(result))throw new Error('Guest HTML must be self-contained.');
+  if(!result.includes("worker-src 'none'")||!result.includes("type: 'export_file'"))throw new Error('Guest CSP or export bridge missing.');
+  return result;
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const destination=path.join(ROOT,'public/narzedzia/gif-maker/guest.html');
+  writeFileSync(destination,buildGuestHtml(ROOT));
+  process.stdout.write('Zapisano '+destination+'\n');
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GIF Maker F1 — sandbox bridge test</title>
+  <style>
+    :root{font:14px system-ui;color:#eee;background:#17191f}body{margin:0;padding:24px;max-width:1000px}h1{font-size:22px}
+    .status{padding:12px;border:1px solid #525b6c;border-radius:8px;margin:12px 0;background:#222633}
+    iframe{width:100%;height:1000px;border:1px solid #566078;border-radius:8px;background:#111}
+    code{color:#a7e8ef}
+  </style>
+</head>
+<body>
+  <h1>GIF Maker F1 — test przyrządu-gościa</h1>
+  <p>Ramka ma <code>sandbox="allow-scripts allow-pointer-lock"</code>. Celowo nie ma <code>allow-downloads</code> ani <code>allow-same-origin</code>.</p>
+  <div id="status" class="status" role="status">Czekam na hello gościa…</div>
+  <iframe id="guest" title="GIF Maker F1 guest"
+    sandbox="allow-scripts allow-pointer-lock"
+    src="/narzedzia/gif-maker/guest.html?selftest=1&amp;hosttest=1"></iframe>
+<script>
+(() => {
+  const frame=document.getElementById('guest');
+  const status=document.getElementById('status');
+  const checks={
+    sandboxWithoutDownloads:!frame.sandbox.contains('allow-downloads'),
+    sandboxWithoutSameOrigin:!frame.sandbox.contains('allow-same-origin'),
+    hello:false,
+    blobAccepted:false,
+    validGif:false,
+    hostAckSent:false
+  };
+  let requests=0;
+  function show(){
+    const ok=Object.values(checks).every(Boolean)&&requests===1;
+    status.textContent=(ok?'PASS':'TESTING / FAIL')+' · '
+      +Object.entries(checks).map(([name,value])=>name+': '+(value?'OK':'…')).join(' · ')
+      +' · requests: '+requests;
+    status.dataset.result=ok?'pass':'pending';
+  }
+  window.addEventListener('message',async(event)=>{
+    if(event.source!==frame.contentWindow)return;
+    const message=event.data;
+    if(!message||message.jaskinia!==1)return;
+    if(message.type==='hello'){
+      checks.hello=message.name==='GIF Maker F1';
+      frame.contentWindow.postMessage({jaskinia:1,type:'hi',v:2,umowy:['okno/2'],umie:['look','export_file']},'*');
+      show();return;
+    }
+    if(message.type==='export_file'){
+      requests++;
+      const blob=message.blob;
+      checks.blobAccepted=blob instanceof Blob&&blob.size>40&&blob.type==='image/gif';
+      if(checks.blobAccepted){
+        const header=new TextDecoder().decode(new Uint8Array(await blob.slice(0,6).arrayBuffer()));
+        const trailer=new Uint8Array(await blob.slice(blob.size-1).arrayBuffer())[0];
+        checks.validGif=header==='GIF89a'&&trailer===0x3b;
+      }
+      frame.contentWindow.postMessage({
+        jaskinia:1,type:'result',id:message.id,ok:checks.blobAccepted&&checks.validGif,
+        data:{nazwa:message.nazwa,typ:blob?.type,rozmiar:blob?.size},
+        error:'Nieprawidłowy Blob GIF.'
+      },'*');
+      checks.hostAckSent=true;show();
+    }
+  });
+  setTimeout(()=>{
+    if(status.dataset.result!=='pass'){status.dataset.result='fail';status.textContent='FAIL · timeout lub nieprawidłowy host bridge · '+status.textContent;}
+  },25000);
+})();
+</script>
+</body>
+</html>

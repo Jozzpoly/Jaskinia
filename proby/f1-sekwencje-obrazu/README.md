@@ -85,3 +85,20 @@ Kod warsztatu został skopiowany selektywnie z gałęzi dawcy do `public/narzedz
 Strona jest dostępna pod `/narzedzia/gif-maker/`; root medium otrzymuje jawne wejście do przyrządu. Port obejmuje aplikację, silnik, worker, analizator nazw, zegar, testy i vendor `gifenc` z licencją MIT. Nie dodano zależności npm ani zewnętrznego CDN.
 
 **Status w chwili portu:** wynik CI dla nowej gałęzi i działanie jej preview są jeszcze do potwierdzenia. Historyczny selftest 17/17 wykonano na preview dawcy, nie na świeżym preview po przeniesieniu. MP4/WebM nadal nie są zaimplementowane.
+
+
+## Jednoplikowy przyrząd-gość Jaskini — 14 XII 2026
+
+Źródło do publikacji `kod/1` powstaje jako `public/narzedzia/gif-maker/guest.html`. Plik generuje skrypt `tools/buduj-gif-maker-gosc.mjs`: 
+
+```bash
+node tools/buduj-gif-maker-gosc.mjs
+```
+
+Wersja gościa jest jednym HTML: silnik GIF i analizator sekwencji są wbudowane, a przetwarzanie odbywa się w głównym wątku. To celowe — CSP gościa ma `worker-src 'none'`, więc zwykły `gif-worker.mjs` nie może być uruchomiony bez osłabiania izolacji.
+
+Gotowy GIF jest sprawdzany bajtowo (`GIF89a`, trailer `0x3b`, MIME i limit 64 MiB), po czym przekazywany przez `export_file` do paska gospodarza. Gość nie ma `allow-downloads`, nie zapisuje pliku sam i nie wysyła źródeł przez sieć. Użytkownik klika „Pobierz” w pasku Jaskini.
+
+Próba integracyjna: `public/proby/gif-maker-gosc/index.html`. Uruchamia gościa w sandboxie bez `allow-downloads` i `allow-same-origin`; mock host odpowiada kontraktem `okno/2` i sprawdza odebrany Blob. W fixture działa `?selftest=1&hosttest=1`: gość sam tworzy trzy syntetyczne PNG i oczekuje ACK od gospodarza.
+
+**Ważne:** `guest.html` jest gotowym kodem do zapisu jako `kod/1`, ale nie jest jeszcze rekordem `gosc/1` w produkcyjnym Miejscu. Publikacja wymaga autoryzowanego zapisu Miejsce; nie zmienia się żadnych uprawnień ani sekretów.
