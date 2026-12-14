@@ -18,6 +18,7 @@
 - proby/f1-sekwencje-obrazu/README.md
 - TYMCZASOWE.md
 - docs/uczenie-z-pracy-z-organami.md
+- docs/frame-maker-studio/PLAN_KAMPANII.md
 - public/narzedzia/sekwencja/index.html
 - public/narzedzia/gif-maker/sequence-names.mjs
 - public/narzedzia/gif-maker/sequence-names.test.mjs
