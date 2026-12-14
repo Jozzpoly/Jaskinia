@@ -1194,3 +1194,39 @@ Przy późniejszym przejściu na 3D lub Coopege porównać, czy bezpośrednie ws
 R3 bada wąski przypadek emitera z przełączanym LIVE/SNAPSHOT. Nie powinien z tego wynikać uniwersalny przełącznik dla całego Studio. W Coopege anchor respawnu drużyny jest dodatkowo czymś innym niż authored spawn position czy anchor emitera; ADR-0019 ustala jedną wspólną kotwicę checkpointu P1/P2 i normalizację starych save'ów. [ADR-0019](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/docs/decisions/0019-party-respawn-anchor-and-save-normalization.md).
 
 **Wniosek:** Coopege jest cennym dawcą trwałego rozdzielenia autorstwa, stanu instancji i materializacji runtime. Nie kopiujemy jego modelu do pixeli, rigów ani emitera. Użyjemy go, aby sprawdzić, czy nasze wspólne zasady potrafią zachować różne semantyki bez spłaszczania ich do jednego pojęcia „obiektu”.
+
+
+### 26.16. Benchmark R3 i bieżący stan dowodów — PixelOver oraz natywna próba
+
+Przed uznaniem gestu R3 za wartościowy porównałem go z oficjalną dokumentacją PixelOver. Nie twierdzę, że wykonałem w tej rundzie ręczną sesję w samym programie; to **benchmark dokumentacyjny**, nie użytecznościowy.
+
+PixelOver:
+- przypisuje system cząstek do obrazu, animowanego obrazu, kształtu lub modelu 3D;
+- domyślnie emituje z origin obiektu, a kierunek, kształt i diffusion angle ustawia w zakładce Particles;
+- ma transformację obiektów i ustawienie origin/offset, także niestandardowego;
+- oferuje animację obiektów przez tracks/keyframes i Rest/Pose, a jej klatki wizualne nie są tym samym co tick symulacji;
+- ma osobne 3D rotation export i automatyczne eksportowanie 4/8 kierunków.
+Źródła: [Particle systems](https://docs.pixelover.io/tutorials/particle_systems/), [Scene Objects](https://docs.pixelover.io/manual/scene/), [Animation](https://docs.pixelover.io/manual/animation/), [Export](https://docs.pixelover.io/manual/export/).
+
+**Wniosek G0:** sam emiter, jego origin i kierunek nie są nowym rodzajem funkcji. R3 może mieć sens tylko wtedy, gdy bezpośredni gest w widoku świata istotnie zmniejsza koszt przejścia od zauważonego błędu do jego przyczyny. Porównanie, które należy wykonać na identycznej scenie:
+- A — selekcja obiektu-emiterа, transformacja jego origin/położenia i kierunek przez istniejący panel/inspektor;
+- B — osobny uchwyt kotwicy oraz kierunku bezpośrednio w świecie;
+- w obu wariantach: ręczna zmiana źródła, obserwacja istniejących instancji, pojedyncze undo i brak resetu zegara.
+
+Nie wyciągam z dokumentacji wniosku, że PixelOver nie ma kierunkowego uchwytu w innych kontekstach. Potwierdzone jest tylko, że opisuje ustawianie kierunku w Particles i transformację/origin na obiekcie. Wartość R3 jest więc nadal hipotezą ergonomii.
+
+#### R3 — stan techniczny na 14 grudnia, ok. 20:45 CET
+
+Gałąź: [experiment/studio-r3-emitter-authoring-2026-12-14](https://github.com/Jozzpoly/Jozz-Cave-Workbench/tree/experiment/studio-r3-emitter-authoring-2026-12-14).
+
+Potwierdzone wyniki:
+- test modelu R2 przechodzi;
+- test modelu R3 przechodzi: transakcja kotwicy/kierunku, cancel/undo/redo i rozdzielenie rewizji `live`/`snapshot`;
+- kompilacja natywnej starej Jaskinii przechodzi;
+- natywny test R2 przechodzi: źródło + autonomiczny żywy świat, osobny czas, zmiana źródła bez resetu, prawdziwy cykl życia okien.
+
+Ostatni zakończony run [49375260800](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49375260800) zakończył się **FAIL w R3 native**: po przeciągnięciu test nie zobaczył jeszcze `canUndo=true`. Screenshot pokazał widoczny canvas, kotwicę i strzałkę, ale sam obraz nie dowodził przyczyny błędu. Następny run [49375793174](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49375793174) został rozszerzony o diagnostykę `elementFromPoint` oraz stanu rozpoczętego gestu; w chwili tego zapisu nadal jest `in_progress` na instalacji Chromium. Nie ogłaszamy PASS ani FAIL dla jego diagnostycznego testu.
+
+Jedno ważne rozdzielenie: zmiana offsetu mogła już nastąpić przed odczytem historii w DOM. Test sprawdza `canUndo` po `pointerup`, ale obserwator może zobaczyć poprzedni stan w czasie kolejnej klatki renderu. Jeśli diagnostyka potwierdzi, że gest wszedł i offset się zmienia, trzeba najpierw poczekać na odświeżenie wskaźnika historii; nie należy na tej podstawie zmieniać semantyki modelu. Jeśli diagnostyka wykaże, że pointerdown nie trafił w uchwyt, wracamy do geometrii/hit-testu. To dwa różne błędy.
+
+**Bramy nadal otwarte:** pełny red-team gestu, G0 porównanie A/B, test w Operze, prawdziwy asset/ruch 3D, test Właściciela, zapis edytowalnego projektu i zgodność z aktualnym hostem Jaskinii Opusa/Astry. R3 pozostaje małym dawcą sprawczości w starej powłoce, nie produkcyjnym Studio.
