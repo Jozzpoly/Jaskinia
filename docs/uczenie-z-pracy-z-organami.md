@@ -238,3 +238,43 @@ Podział roboczy: ta linia utrzymuje mapę zależności, prawdziwość kontrakt�
 ### Zasada przewodnia
 
 Nie budujemy najpierw infrastruktury dla wyobrażonego ekosystemu, ale też nie redukujemy Jaskini do kolejnych stron HTML. Każda kampania ma wytworzyć realną zdolność i dowód, który otwiera następne pytanie. Najpierw działający organ i drugi konsument; potem minimalny kontrakt; następnie rzeczywista kompozycja i niezależna adopcja. Architektura ma wyłaniać się z udokumentowanego użycia, a nie zastępować je.
+
+
+## Wpis 006 — korekta obrazu produkcyjnych wysp i pierwszy browser PASS Sekwencji (14 XII 2026)
+
+### Korekta wcześniejszego audytu
+
+Pierwszy odczyt stron wysp przez ekstraktor HTML pokazywał jedynie początkowy markup (np. „Gotowa.”), co doprowadziło do zbyt mocnego wniosku, że Sekwencja i Czas są placeholderami. Bezpośrednia inspekcja dynamicznego interfejsu w Operze skorygowała tę ocenę:
+
+- **Sekwencja produkcyjna** przyjęła nieuporządkowane nazwy `turn_003.png`, `turn_001.png`, `turn_002.png` oraz `notatka.txt`; wynik zawierał jeden uporządkowany kandydat `turn_{frame}.png`, a `notatka.txt` pozostawała niedopasowana.
+- **Czas produkcyjny** dla 30 klatek, 6 FPS i trybu loop wyświetlił mapowanie indeksów 0–11. Nie dowodzi to jeszcze integracji z GIF Makerem ani użycia tego samego modułu, ale jest działającą zdolnością UI.
+- **Przepis produkcyjny** generuje JSON zawierający typ przepisu, nazwy klatek, FPS, tryb, zapętlenie, listę eksporterów i opisowy rodowód.
+
+Nie należy zatem traktować istniejących wysp jako czystych placeholderów. Działają jako samodzielne, interaktywne przyrządy. Nadal nie ma dowodu, że jedna wyspa uruchamia czasownik drugiej w runtime.
+
+### Istotna granica przepisu
+
+Przepis jest obecnie serializowalnym opisem części ustawień, nie dowiedzionym, odtwarzalnym projektem. Same nazwy plików nie gwarantują, że inny uczestnik ma dostęp do źródłowych bajtów. Widoczny JSON nie obejmuje jeszcze dowiedzionej tożsamości treści źródeł, czasu per klatka, pełnych parametrów transformacji/koloru ani wersji algorytmu. `export_file` przekazuje Blob do toolbaru gospodarza; dokumentowany kontrakt nie zapisuje go w Miejscu. **„Przepis wygenerowany” ≠ „proces da się odtworzyć”.** To zadanie kampanii K3, nie powód do odrzucenia samej idei przepisu.
+
+### Eksperyment branchowy potwierdzony
+
+Strona `/narzedzia/sekwencja/` w gałęzi `experiment/sequence-workbench-bridge`, commit `fba40ceb84ceaba3bafe8b80e0f3b06578702892`, została otwarta w Operze na exact branch preview. Wbudowany samosprawdzian wyświetlił **SELFTEST PASS**: cztery pozycje wejściowe, jeden kandydat, luka numeracji 3, jeden unmatched `notes.txt`. To synthetic P3, nie ocena na plikach właściciela.
+
+GIF Maker i nowa strona Sekwencja importują ten sam `sequence-names.mjs`. To rzeczywista reużywalność na poziomie modułu ESM pomiędzy dwoma widokami/stronami. Nie jest to jeszcze drugi niezależny cel użytkowy, RPC ani uruchamianie wyspy przez wyspę. Produkcyjna Sekwencja ma osobny hash kodu Miejsca; nie twierdzimy, że jest byte-for-byte identyczna z modułem branchowym.
+
+### Most eksportu — oddzielić fixture od pełnej twarzy
+
+PR #212 (`af252d030e5872bda1954457027de3f08046d40a`) został scalony do `main` i dodaje kontrakt `export_file`. W Operze produkcyjny fixture `/proby/export-file/` wykazał **4/4 PASS**: Blob dotarł do callbacku gospodarza, gość otrzymał ACK, rozszerzenie `.html` oraz MIME `text/html` zostały odrzucone. Pliki gospodarza i integracji twarzy w `main` oraz eksperymentalnej gałęzi mają identyczne blob SHA.
+
+Przepis otwarty bezpośrednio jako top-level karta zwrócił „ta wersja Jaskini nie udostępnia export_file”. To oczekiwane: samodzielna karta nie ma gospodarza Jaskini. Nie wolno z tego wnioskować o błędzie mostu ani o działaniu mostu w pełnej twarzy. Test osadzonego Recipe w `/jaskinia/`, obejmujący `hi.umie`, przyjęcie Blob i pojawienie się przycisku `Pobierz`, pozostaje otwarty. Automatyzacja tego testu nie wystartowała z powodu niewystarczającego salda TinyFish; nie wykonano żadnych kliknięć w pełnej twarzy ani pobrań.
+
+### Zmiana kolejności kampanii
+
+1. **Najpierw pełna twarz i Przepis** — zweryfikować rzeczywiste ogłoszenie i przyjęcie `export_file` w oknie gospodarza. Fixture nie zamyka tej bramki.
+2. **Potem odtwarzalność przepisu** — ustalić, czy istnieją źródła, do których da się wrócić, i czy JSON zawiera wystarczający opis operacji.
+3. **Następnie drugi konsument** — wybrać rzeczywiście inny cel, np. contact sheet/storyboard turnaroundu, ale nie budować go wyłącznie po to, aby uzasadnić abstrakcję.
+4. **Dopiero z użycia wyprowadzać kompozycję runtime** — odróżnić współdzielenie modułu, wymianę danych, wywołanie czasownika i adopcję przez innego uczestnika.
+
+### Uwaga o ciągłości
+
+CI `49295691253` potwierdziło testy Node, strażnika drzewa i graf DROGI; jedyny błąd dotyczył różnicy białych znaków między ręcznie odtworzonym `KONTYNUACJA.md` i źródłowym rendererem `tools/kontynuacja.mjs`. Przy kolejnych aktualizacjach należy używać dokładnych wcięć źródłowego renderera, nie własnej parafrazy jego formatowania.
