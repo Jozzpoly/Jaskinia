@@ -1095,3 +1095,46 @@ Nie zaczynamy od graph editora, uniwersalnego typu `Asset`, nowego RPC ani przeb
 **Co uznam za postęp:** nie liczbę organów ani diagramów, lecz to, że ktoś może zacząć od własnej intencji, dostać się do właściwego materiału i narzędzi, stworzyć coś sensownego, zobaczyć skutek, cofnąć błąd, zachować źródło i przekazać rezultat następnemu twórcy — a następny twórca potrafi nadać temu nowe, nieprzewidziane zastosowanie.
 
 To jest próg, na którym Jaskinia zaczyna być wspólnym Domem rzemieślników, a nie tylko miejscem, w którym stoją ich narzędzia.
+
+
+### 26.13. Pamięć organu: prywatna, wspólna i przenośna to trzy różne rzeczy
+
+Audyt źródeł ujawnił, że w Jaskini już istnieją trzy mechanizmy przechowywania, których nie wolno nazywać jednym „storage”:
+
+1. **Pamięć powłoki Jaskini** — `twarz/jaskinia/15-store.js` zapisuje układy, okna, notatki, widoki, kopie i kosz w `localStorage` pod własnymi kluczami. Ma odzyskiwanie uszkodzonego zapisu, kopie bezpieczeństwa, migracje i scalanie zmian wielu kart. To lokalna pamięć warsztatu na tym urządzeniu i tej przeglądarce. Nie jest obecnie API dla gości.
+2. **Pamięć świata (`siedlisko/1`)** — `public/siedlisko-most.mjs` zapisuje stan świata do wspólnego Miejsca. Synchronizuje okna tego samego gościa w bieżącym urządzeniu przez pamięć procesu i `BroadcastChannel`; nie jest prywatną szufladą jednej osoby ani trwałą pamięcią dowolnego narzędzia. Pojedynczy stan/zdarzenie JSON ma limit 64 KiB, zapisy są dławione odstępami 60/120/300 sekund, a okno ma limit 120 zapisów w sesji. W aktualnej twarzy `/jaskinia/` gospodarz wystawia `wolnoSiedlisko: false`, zatem gość nie może z tej drogi skorzystać.
+3. **Pliki Miejsca (`plik/1` / `bajty/1`)** — trwałe, niezmienne bajty ze wspólną widocznością i kontrolą praw. Jeden plik ma limit 1 500 000 bajtów, lista MIME jest zamknięta; moduł sam mówi, że większe modele/buildy wymagają osobnego magazynu. To nie jest prywatny cache ani magazyn dużych renderów F1.
+
+**Wniosek korekcyjny:** wcześniejsze określenie „mostu pamięci” było zbyt szerokie. `save_state` już istnieje, ale zapisuje stan wspólnego świata, a nie prywatne dane użytkownika. Nie wolno używać go do dziennika pracy TAKT ani do plików źródłowych renderów tylko dlatego, że oba przypadki wymagają trwałości.
+
+#### Co naprawdę potrzebują TAKT i F1
+
+- **TAKT:** małe, strukturalne, osobiste dane — wpisy i stan stopera. Właściwa jest prywatna przestrzeń danych, z eksportem/backupem i zachowaniem trybu standalone. Współdzielenie dziennika z Miejscem powinno być oddzielną, świadomą czynnością.
+- **F1:** lokalne pliki źródłowe, ich tożsamość/hash, manifest sekwencji, przepis i ewentualnie wybrane cache/render-resulty. Źródła nie mają opuszczać urządzenia bez jawnej decyzji; nie da się zastąpić tego limitowanym `plik/1` ani stanem JSON. Przepis musi rozróżniać „odtworzę proces po wskazaniu tych samych plików” od „archiwum ma kopię bajtów i odtworzy proces bez oryginalnego folderu”.
+
+To dwa różne obciążenia: mały JSON i potencjalnie duże pliki binarne. Mogą korzystać z jednej bramy uprawnień, ale nie powinny być zmuszane do jednej metody przechowywania ani jednego modelu dokumentu.
+
+#### Hipoteza na pierwszy bezpieczny eksperyment
+
+Zbadać **prywatną półkę organu** jako opcjonalną zdolność gospodarza, nie jako nowe centrum danych i nie jako zastępstwo Miejsca. Organ w ramce nie dostałby bezpośredniego dostępu do całego `localStorage`, IndexedDB ani systemu plików gospodarza. Otrzymałby wąskie operacje na własnej, jawnie ograniczonej przestrzeni:
+
+- odczytaj / zapisz / usuń własny dokument lub element;
+- wypisz własne klucze/metadane, bez enumerowania danych innych organów;
+- otrzymaj wersję/rewizję i informację o konflikcie zamiast cichego nadpisania;
+- poznaj aktualne użycie, limit i przyczynę odmowy;
+- eksportuj/przenieś dane do pliku lub Miejsca tylko przez wyraźny gest i określony kontrakt.
+
+Gospodarz wybiera backend według rodzaju danych dopiero po pomiarze. `localStorage` jest dobry dla małych ustawień; jego limit wynosi około 5 MiB na origin. Dla większych struktur istnieją IndexedDB i Origin Private File System, ale ich limity zależą od przeglądarki, a domyślne best-effort dane mogą zostać usunięte przy presji na pamięć lub przez użytkownika. `navigator.storage.persist()` może poprosić przeglądarkę o trwalszy tryb; nie jest bezwarunkową gwarancją ani kopią poza urządzeniem. OPFS jest prywatny dla originu, ale nie jest normalnym, widocznym folderem użytkownika i znika wraz z wyczyszczeniem danych witryny. [MDN: storage quotas and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria), [MDN: OPFS](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system).
+
+#### Warunki testu — zanim powstanie wspólny API
+
+1. **Granica zaufania:** sandbox pozostaje bez `allow-same-origin`; każde żądanie jest wiązane z konkretną ramką i identyfikatorem gościa, a uprawnienie do własnej przestrzeni nie daje dostępu do innych organów ani do pamięci powłoki.
+2. **Rozdzielenie danych:** dwa testowe organy nie widzą wzajemnie swoich prywatnych wpisów; trzeci uczestnik z dostępem do Miejsca nie może odczytać lokalnego dziennika TAKT.
+3. **Trwałość i awarie:** odświeżenie, zamknięcie okna, ponowne otwarcie, dwie karty i konflikt równoległych zapisów nie powodują cichej utraty lub nadpisania.
+4. **Limity:** wyczerpanie kwoty, odmowa Storage API, brak OPFS/IndexedDB i tryb prywatny przeglądarki dają jasny wynik i zachowują możliwość eksportu/ratunku.
+5. **Przenoszenie zakresu:** prywatny dokument można świadomie wyeksportować; wspólny artefakt można jawnie opublikować; nie ma automatycznego awansu lokalnego materiału do wspólnego Miejsca.
+6. **Próba dwóch domen:** TAKT zapisuje/odtwarza wpisy i stan stopera; F1 zapisuje/odtwarza manifest i przepis oraz sprawdza ponowne wskazanie plików. Dopiero wtedy wiadomo, które operacje naprawdę są wspólne.
+
+Na razie nie projektować publicznego formatu półki, nie podłączać całej biblioteki przeglądarkowej pod RPC i nie dodawać kolejnego trybu pamięci do umowy okna. Pierwszym produktem ma być dowód granicy prywatne ↔ lokalne ↔ wspólne, nie kolejny system magazynowania.
+
+**Dlaczego to może być ważne dla Domu:** narzędzie nie jest tylko widokiem i funkcją. Jest też relacją z materiałami, które ktoś mu powierzył. Jeśli Jaskinia nie umie zachować tej relacji bez zawłaszczania danych, rozsyłania ich do świata lub rozluźniania piaskownicy, nie jest jeszcze bezpieczną pracownią dla niezależnych rzemieślników.
