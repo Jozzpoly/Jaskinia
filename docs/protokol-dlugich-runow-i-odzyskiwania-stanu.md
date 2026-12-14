@@ -1,8 +1,10 @@
-# Protokół długich runów i odzyskiwania ciągłości
+# Protokół długich runów i odzyskiwania ciągłości — F1
 
-**Cel:** umożliwić agentowi prowadzenie długiej, samodzielnej pracy nad Jaskinią bez ciągłego sterowania przez Właściciela, a po przerwaniu — wznowienie jej na podstawie sprawdzalnego stanu, nie pamięci rozmowy.
+**Zakres tego egzemplarza:** linia F1 — warsztat sekwencji obrazów. Agent odpowiada za narzędzie do lokalnego importu, porządkowania, podglądu i eksportu sekwencji PNG do animacji. Jaskinia jest medium/hostem, w którym narzędzie może być publikowane lub uruchamiane; nie jest celem rozwoju tej linii.
 
-To protokół pracy, nie nowa architektura Jaskini ani obowiązkowa ceremonia dla każdej drobnej poprawki. Ma zdejmować z Właściciela koszt pilnowania ciągłości, a nie dodawać mu administracji.
+**Cel protokołu:** umożliwić długą, samodzielną pracę nad warsztatem F1 bez ciągłego sterowania przez Właściciela, a po przerwaniu — wznowienie na podstawie sprawdzalnego stanu, nie pamięci rozmowy. Ten dokument nie ustanawia roadmapy Jaskini ani Medium.
+
+Protokół ma zdejmować z Właściciela koszt pilnowania ciągłości, a nie dodawać mu administracji.
 
 ## 1. Kolejność odzyskiwania prawdy
 
@@ -11,7 +13,7 @@ Po wejściu do pracy albo po przerwie agent zaczyna od źródeł, w tej kolejno�
 1. **Bieżące polecenie Właściciela** — określa aktualny cel i może zmienić wcześniejszy kierunek.
 2. **Rzeczywista obserwacja Właściciela** — jeżeli mówi, że coś w użyciu nie działa, status produktu pozostaje FAIL, choć testy wewnętrzne przechodzą.
 3. **Aktualny stan repozytorium i środowiska** — branch, HEAD, zmiany, CI, konfiguracja, działające adresy i rzeczywiste dane.
-4. **Jawne decyzje i intencja Właściciela** — [kierunek otwartej Jaskini](kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md) oraz [Issue #211](https://github.com/Jozzpoly/Jaskinia/issues/211).
+4. **Intencja i wymagania F1** — pierwotny dokument `proby/f1-sekwencje-obrazu/README.md`, aktualny prototyp GIF Maker i bieżące polecenia Właściciela. Issue #211 oraz kierunek otwartej Jaskini są kontekstem dla linii platformowej, nie nadrzędną specyfikacją F1.
 5. **Kontrakty, dzienniki i wcześniejsze checkpointy** — jako wskazówki do sprawdzenia, nie jako dowód aktualnego stanu.
 6. **Pamięć rozmowy i streszczenia modelu** — służą do odnalezienia tropów. Nie zastępują źródła, kodu ani odtworzenia kontekstu.
 
@@ -103,26 +105,32 @@ Wyższy poziom nie wynika automatycznie z niższego. „PASS” musi podawać: c
 
 ## 9. Ciągłość zapisu
 
-- [KONTYNUACJA.md](../KONTYNUACJA.md) jest **jednym aktualnym checkpointem operacyjnym**. Aktualizuj go zamiast tworzyć kolejne pliki „handoff”, „status-final2” i podobne.
-- W checkpointcie zapisuj tylko stan potrzebny do bezpiecznego wznowienia: cel, branch/HEAD, co się zmieniło, potwierdzone wyniki, nierozstrzygnięte fakty, aktywne runy/identyfikatory, ryzyka, najbliższy ruch i linki.
-- Historia decyzji i badań należy do istniejących dokumentów tematycznych; nie kopiuj jej całej do checkpointu.
-- Wartość checkpointu polega na tym, że po odczytaniu agent może kontynuować bez dopytywania Właściciela. Jeżeli checkpoint wymaga ręcznego odtwarzania kontekstu przez niego, jest źle napisany.
-- Przed zakończeniem runu zaktualizuj checkpoint, wypchnij go na współdzieloną gałąź i podaj link. Nie pozostawiaj jedynego stanu w czacie.
+- [KONTYNUACJA.json](../KONTYNUACJA.json) jest **kanonicznym stanem linii F1**. [KONTYNUACJA.md](../KONTYNUACJA.md) jest generowanym widokiem dla człowieka, a nie drugim źródłem prawdy.
+- Checkpoint ma obowiązkowe pole `workstream`: wskazuje, nad jakim narzędziem pracuje agent i jaką rolę pełni medium. W tej linii: **F1 — warsztat sekwencji obrazów; Jaskinia — medium/host**.
+- JSON zawiera anchor Git, cel F1, ukończone fakty, nierozstrzygnięcia, następne kroki, dowody z ich SHA i `tested_ref`, oraz snapshot ograniczeń. Nie umieszczaj w nim sekretów ani prywatnych danych Właściciela.
+- Po zmianie JSON uruchom `node tools/kontynuacja.mjs --render`. Następnie `node tools/kontynuacja.mjs --check` sprawdza strukturę, historię Git, drift po anchorze, synchronizację Markdown i pochodzenie dowodów.
+- Dowody mogą pochodzić z innych gałęzi niż gałąź integracyjna. W takim przypadku `tested_ref` musi wskazywać branch, z którego pochodzi SHA. Nie zakładaj, że każdy donor jest przodkiem aktualnego HEAD.
+- Historia poprzednich checkpointów pozostaje w historii Git. Nie twórz plików `handoff-final2`, `status-new` itd.; aktualizuj jedno źródło kanoniczne.
+- Historia decyzji i badań należy do dokumentów tematycznych; checkpoint wskazuje na te źródła, nie kopiuje ich całej treści.
+- Aktualizuj stan po istotnym wyniku, eksperymencie, zmianie kierunku, commicie, zmianie środowiska lub rozpoczęciu istotnego CI. Nie czekaj na przewidywany koniec rozmowy.
+- Nieprzekazane lokalne zmiany nie są częścią pakietu. Jeśli checkout ma niezapisane zmiany, zabezpiecz je i opisz przed przejściem; nigdy nie udawaj, że zostały przeniesione.
 
 ## 10. Utrata kontekstu i wznowienie w nowej rozmowie
 
-Nowa rozmowa nie zaczyna od planowania od zera. Agent:
+Nowa rozmowa nie zaczyna od planowania od zera i nie ufa checkpointowi bez kontroli. Wykonuje cold-start recovery **dla konkretnej linii F1**:
 
-1. czyta [KONTYNUACJA.md](../KONTYNUACJA.md), [AGENTS.md](../AGENTS.md) i ten protokół;
-2. czyta wskazany dokument kierunku oraz tylko te źródła tematyczne, które są potrzebne do decyzji;
-3. weryfikuje branch, HEAD, CI, preview, środowisko i aktywne runy;
-4. kwestionuje checkpoint: szuka zmian po nim, sprzeczności, błędów i niejawnych założeń;
-5. poprawia checkpoint, jeżeli jest nieaktualny;
-6. podejmuje najbliższy bezpieczny ruch i prowadzi run dalej — bez pytania Właściciela o dane już dostępne.
+1. czyta `KONTYNUACJA.json`, wygenerowany `KONTYNUACJA.md`, `AGENTS.md`, ten protokół i źródła F1;
+2. potwierdza właściwy podział odpowiedzialności: produktem jest warsztat sekwencji obrazów; Jaskinia jest środowiskiem/hostem;
+3. weryfikuje working branch/HEAD, anchor, donor branches, zmiany po anchorze oraz CI po dokładnych SHA dla każdej używanej gałęzi;
+4. sprawdza aktualny preview narzędzia i preview medium osobno; historyczny wynik przeglądarkowy nie jest dowodem bieżącego stanu;
+5. kwestionuje checkpoint, oddziela fakty, obserwacje Właściciela, testy, wnioski, hipotezy i luki;
+6. przed zmianą kodu przedstawia Recovery Certificate: zakres F1, rolę medium, źródła, SHA/ref, CI, runtime i najbliższy ruch;
+7. następnie kontynuuje najbliższy wartościowy, odwracalny ruch narzędziowy bez pytania Właściciela o dane, które da się odzyskać samodzielnie.
 
 **Fraza wznowienia dla Właściciela:**
 
-> Wznów pracę według KONTYNUACJA.md. Najpierw odzyskaj i zweryfikuj stan repozytorium, środowiska i aktywnych prób; podważ checkpoint oraz wcześniejsze założenia; odtwórz pełną intencję z dokumentów źródłowych. Następnie samodzielnie kontynuuj najbliższy wartościowy i odwracalny ruch, prowadząc checkpointy na bieżąco. Nie pytaj mnie o informacje, które możesz odzyskać z dostępnych źródeł.
+> Wznów F1 — warsztat sekwencji obrazów. Najpierw potwierdź, że celem tej linii jest lokalne narzędzie do importu i porządkowania sekwencji PNG, podglądu, poprawnego timingu oraz eksportu GIF, z dalszą ścieżką do wideo. Jaskinia jest medium/hostem, nie projektem, który masz tu rozwijać. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół i źródła F1. Zweryfikuj branch/HEAD, donor branches, CI dla dokładnych SHA i oba preview. Podważ checkpoint, pokaż Recovery Certificate, a następnie kontynuuj najbliższy wartościowy ruch narzędziowy. Nie przejmuj roadmapy Jaskini i nie pytaj mnie o informacje, które możesz odzyskać.
+
 
 ## 11. Rzeczywiste ograniczenia obecnych sesji ChatGPT
 
@@ -232,3 +240,13 @@ Certyfikat nie jest prośbą o zatwierdzenie planu. To dowód, że nowa rozmowa 
 ### 15.5. Granice tego systemu
 
 System przechowuje źródła intencji, decyzje, fakty, stan kodu, dowody i otwarte sprawy. Nie obiecuje zachowania każdego zdania dawnych rozmów ani automatycznego odtworzenia kontekstu, którego żaden dostępny, dozwolony kanał nie udostępnia. Celem jest zachować to, co potrzebne do kontynuacji i wykryć to, czego nie udało się odtworzyć — zanim powstanie kolejna zmiana.
+
+### 15.6. Pilnuj granicy między narzędziem a medium
+
+Pole `workstream` jest obowiązkową częścią pakietu przekazania, ponieważ samo repozytorium nie określa odpowiedzialności bieżącego agenta. Nowa rozmowa ma odpowiedzieć sobie przed kodem:
+
+- **Co jest produktem tej linii?** W tym przypadku F1 — warsztat sekwencji obrazów.
+- **Co jest medium?** Jaskinia: adres, host, kontrakt okna, możliwość udostępnienia i ewentualne mosty.
+- **Co jest tylko kontekstem sąsiedniej linii?** Wizja ewolucji Jaskini, system agentów i Issue #211. Mogą wpływać na decyzje o integracji, ale nie zastępują celu narzędzia.
+
+Jeżeli checkpoint sugeruje, że agent ma rozwijać medium zamiast wskazanego narzędzia, traktuj to jako błąd zakresu i popraw pakiet przed dalszą pracą. Zielony CI nie może zatwierdzić błędnej odpowiedzialności.

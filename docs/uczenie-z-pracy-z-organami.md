@@ -169,3 +169,18 @@ Do eksperymentu A→B potrzebny będzie osobny, rzeczywiście dostępny w Miejsc
 **Granica:** walidator repozytorium nie weryfikuje sam z siebie aktualnego CI, preview ani pełnego zachowania produktu. Nowa rozmowa nadal musi sprawdzić remote CI po dokładnym SHA, runtime i stan narzędzi. Wynik `RECOVERABLE` oznacza integralność pakietu, nie ukończenie produktu ani odzyskanie wszystkich transkryptów.
 
 **Zasada:** ciągłość ma być podtrzymywana w trakcie pracy. Run powinien być bezpieczny do zatrzymania po każdym istotnym checkpointcie, nie dopiero wtedy, kiedy agent przewiduje koniec kontekstu.
+
+
+## Wpis 004 — F1: warsztat sekwencji obrazów jako właściwy produkt tej linii
+
+**Korekta zakresu (14 XII 2026):** agent tej linii odpowiada za F1 — warsztat sekwencji obrazów. Jaskinia jest medium/hostem, nie celem rozwoju. Poprzedni checkpoint błędnie przeniósł nadrzędną wizję Jaskini na linię narzędziową; został skorygowany w `KONTYNUACJA.json` i protokole. Issue #211 pozostaje źródłem dla linii platformowej.
+
+**Pierwotny cel F1:** lokalne narzędzie, które przyjmuje wiele obrazów/renderów, analizuje możliwe grupy i kolejność, ujawnia luki, duplikaty i niejednoznaczności, pozwala ręcznie poprawić sekwencję, podglądać ją według jawnego modelu czasu i eksportować poprawnie taktowany GIF lub wideo. Pierwsze zastosowanie: turnaroundy i sekwencje renderów 3D. Bez uploadu źródeł, bez ukrytego zgadywania kolejności i bez trzymania całej dużej sekwencji w pamięci.
+
+**Co jest faktem w donorze `probe/frame-maker-gif-now`:** istnieje strona `/narzedzia/gif-maker/` z importem plików i folderu, analizą numeracji, sekwencją ręczną, podglądem/FPS/reverse/ping-pong oraz eksportem GIF przez Worker z lokalnym fallbackiem. Wykorzystuje vendoryzowany `gifenc 1.0.3` z licencją MIT.
+
+**Co sprawdziła Opera 14 XII:** `?selftest=1` osiągnęło 17/17 PASS na trzech syntetycznych PNG 48×48. Sprawdzono kolejność, dekodowanie, preview, strukturę GIF89a, liczbę klatek, transparent index i brak zewnętrznych żądań widzianych przez Resource Timing. To nie jest realny turnaround, test telefonu ani weryfikacja pobranego pliku poza stroną.
+
+**Granice prototypu:** MP4/WebM nie są zaimplementowane; wynikowy strumień GIF pozostaje w pamięci do Blob; jest limit 16 megapikseli na klatkę; GIF ma 256 kolorów i przezroczystość 1-bitową. Nie zmieniaj tych ograniczeń z opisu na obietnicę.
+
+**Następny kierunek:** przenieść selektywnie kod narzędzia do aktualnej gałęzi medium, bez scalania starej donor gałęzi (53 ahead / 253 behind względem main). Następnie zbadać rzeczywiste pobranie, jakość na renderach 3D, pamięć dużych sekwencji i anulowanie. Ścieżkę MP4/WebM badać dopiero jako osobny etap F1. Most `export_file` z wpisu 001 jest szwem medium; nie jest silnikiem GIF i nie jest dowodem, że obecny GIF Maker go używa.

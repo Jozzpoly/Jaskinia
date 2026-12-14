@@ -1,10 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateState, renderMarkdown, unexpectedDrift } from './kontynuacja.mjs';
+import { validateState, renderMarkdown, unexpectedDrift, evidenceRefCandidates } from './kontynuacja.mjs';
 
 const good = {
   schema_version:1,
   project:'Jozzpoly/Jaskinia',
+  workstream:{
+    id:'F1-sekwencje-obrazu',title:'Warsztat sekwencji obrazów',
+    responsibility:'Local PNG sequence tool.',medium:'Jaskinia',
+    medium_role:'Host only.',deliverable:'Timed GIF and future video.',
+    not_responsible_for:'Platform development.',product_boundaries:['Local processing.']
+  },
   handoff:{
     run_id:'test-run',source_branch:'experiment/test',base_branch:'main',
     base_sha:'4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9',
@@ -26,6 +32,7 @@ const good = {
   evidence:[{
     id:'ci',kind:'github-actions',status:'PASS',level:'CI',
     tested_sha:'0aeda3deb1208a0eb3be282a4e480685cfb1299c',
+    tested_ref:'main',
     checked_at:'2026-12-14T01:51:00Z',
     url:'https://github.com/Jozzpoly/Jaskinia/actions/runs/49194063134',
     details:['Tests passed.'],limits:'No UI proof.'
@@ -60,4 +67,31 @@ test('renders a human-readable view from the canonical state',()=>{
 test('allows only known handoff files to differ after the state anchor',()=>{
   assert.deepEqual(unexpectedDrift(['KONTYNUACJA.json','tools/kontynuacja.mjs']),[]);
   assert.deepEqual(unexpectedDrift(['public/jaskinia/jaskinia.js']),['public/jaskinia/jaskinia.js']);
+});
+
+test('requires a workstream distinct from its hosting medium',()=>{
+  const broken=structuredClone(good);
+  delete broken.workstream;
+  assert.ok(validateState(broken).some(error=>error.includes('workstream')));
+});
+
+test('requires an exact source branch for every evidence item',()=>{
+  const broken=structuredClone(good);
+  delete broken.evidence[0].tested_ref;
+  assert.ok(validateState(broken).some(error=>error.includes('tested_ref')));
+});
+
+test('resolves evidence ancestry against the branch that produced it',()=>{
+  assert.deepEqual(evidenceRefCandidates('probe/frame-maker-gif-now'),[
+    'refs/remotes/origin/probe/frame-maker-gif-now',
+    'refs/heads/probe/frame-maker-gif-now'
+  ]);
+  assert.deepEqual(evidenceRefCandidates('-f'),[]);
+});
+
+test('renders the F1 workstream and states that Jaskinia is the medium',()=>{
+  const rendered=renderMarkdown(good);
+  assert.match(rendered,/F1: Warsztat sekwencji obrazów/);
+  assert.match(rendered,/Host only/);
+  assert.match(rendered,/Local PNG sequence tool/);
 });

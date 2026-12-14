@@ -12,187 +12,259 @@
     "handoff_kind": "ACTIVE_WORK"
   },
   "intent": {
-    "north_star": "Jaskinia od początku ma być czymś mądrzejszym od swoich twórców: otwartym wspólnym Domem dla ludzi i agentów, w którym mieszkańcy mogą żyć, poznawać się, tworzyć, badać, współpracować, rozwijać własne możliwości i odkrywać zastosowania, których twórcy nie przewidzieli. Ma ewoluować razem ze swoimi mieszkańcami; nie wolno jej spłaszczyć do panelu, czatu, marketplace'u ani katalogu dzisiejszych narzędzi.",
-    "working_model": "Narzędzia i przestrzeń problemów muszą współewoluować. Kluczowa pętla badawcza: mieszkaniec tworzy zdolność, inny mieszkaniec odnajduje ją bez ręcznego przekazania, rozumie, używa do własnego celu, modyfikuje lub łączy z kolejnymi zdolnościami, a pochodzenie i wpływ pozostają odtwarzalne.",
+    "north_star": "Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obrazów — szczególnie rendery 3D i turnaroundy — w poprawnie uporządkowane, podglądane i taktowane animacje GIF, a następnie wideo. Ma zachować kontrolę nad niejednoznacznością, jakością obrazu, czasem i kosztami pamięci; nie może wymagać uploadu renderów.",
+    "working_model": "Pliki lokalne → analiza nazw/ścieżek i propozycje grup → jawna weryfikacja kolejności → wspólny model klatek i czasu → podgląd → eksport GIF (wideo jako otwarta, jeszcze niezaimplementowana ścieżka) → ponowne odczytanie i sprawdzenie pliku wynikowego.",
     "non_negotiables": [
-      "Nie utożsamiaj deklaracji, rejestru, testu jednostkowego ani zielonego CI z działaniem produktu w użyciu.",
-      "Obserwacja Właściciela o nieudanym zachowaniu ma pierwszeństwo przed wewnętrznym PASS.",
-      "Zachowuj otwartość wizji; nie narzucaj centralnego planisty ani z góry zamkniętego katalogu możliwości bez dowodu konieczności.",
-      "Agenci mają inicjatywę i realną sprawczość w działaniach odwracalnych i powierzonych.",
-      "Nie obchodź zgód, sekretów, prywatności, dostępu, pieniędzy ani granic nieodwracalnych działań.",
-      "Każda istotna zmiana ma źródło, ślad, dokładny zakres dowodu i drogę cofnięcia."
+      "Jaskinia jest medium/hostem, nie celem tej linii; głównym produktem jest warsztat sekwencji obrazów F1.",
+      "Nie wysyłaj plików właściciela poza urządzenie; lokalność musi być sprawdzana, a nie tylko deklarowana.",
+      "Nie zgaduj kolejności niejednoznacznych klatek; pokaż luki, duplikaty i konkurencyjne interpretacje.",
+      "Nie zmieniaj źródłowych nazw ani plików podczas porządkowania sekwencji.",
+      "Nie deformuj obrazów i nie ukrywaj decyzji o dopasowaniu, kadrowaniu, tle lub przezroczystości.",
+      "Czas animacji wynika z indeksu klatki/FPS, nie z liczby wywołań requestAnimationFrame.",
+      "Nie dekoduj i nie przechowuj całej dużej sekwencji RGBA naraz; kontroluj pamięć, backpressure, anulowanie i zwalnianie zasobów.",
+      "Nie przedstawiaj syntetycznego testu jako jakości na rzeczywistych renderach 3D ani jako testu ręki Właściciela.",
+      "Nie twierdź, że MP4/WebM działa: obecny prototyp implementuje GIF; wideo pozostaje otwartą częścią F1.",
+      "Nie awansuj dawcy lub biblioteki do fundamentu tylko dlatego, że przechodzi testy."
     ],
     "source_documents": [
       {
-        "label": "Issue #211 — głos i feedback Właściciela",
-        "ref": "https://github.com/Jozzpoly/Jaskinia/issues/211",
-        "purpose": "Pierwotna intencja, autonomia agentów, rozróżnianie ograniczeń i granice zgód."
+        "label": "F1 — pierwotne pytanie i kryteria próby",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-first-probe/proby/f1-sekwencje-obrazu/README.md",
+        "purpose": "Pierwotna ambicja: import, grupowanie, czas, GIF i wideo, lokalność, pamięć i falsyfikatory."
       },
       {
-        "label": "Kierunek Właściciela",
-        "ref": "docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md",
-        "purpose": "Stały punkt orientacyjny dla wszystkich linii."
+        "label": "F1 — stan prototypu GIF Maker",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-gif-now/proby/f1-sekwencje-obrazu/README.md",
+        "purpose": "Faktyczny zakres, ograniczenia i wyniki prototypu GIF."
       },
       {
-        "label": "Badanie otwartej ewolucji Jaskini",
-        "ref": "docs/dawcy/jaskinia-otwarta-ewolucja-madrzejsza-od-tworcow-2026-12-13.md",
-        "purpose": "Współewolucja narzędzi i przestrzeni problemów, bootstrapping poznawczy, droga od śladu do przejęcia."
+        "label": "GIF Maker — aplikacja",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-gif-now/public/narzedzia/gif-maker/app.mjs",
+        "purpose": "Import, analiza sekwencji, kolejność, preview, export, worker i samosprawdzian."
       },
       {
-        "label": "Dziennik tarć i zdolności",
+        "label": "GIF Maker — silnik",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-gif-now/public/narzedzia/gif-maker/gif-engine.mjs",
+        "purpose": "Paleta, mapowanie kolorów, przezroczystość, dithering i kodowanie GIF."
+      },
+      {
+        "label": "GIF Maker — testy silnika",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/blob/probe/frame-maker-gif-now/public/narzedzia/gif-maker/gif-engine.test.mjs",
+        "purpose": "Testy czasu, kolejności, palety i struktury wyjściowego GIF."
+      },
+      {
+        "label": "Dziennik F1 i szwów narzędziowych",
         "ref": "docs/uczenie-z-pracy-z-organami.md",
-        "purpose": "Wiedza z rzeczywistej pracy, nieudanych prób, ograniczeń i odkrytych szwów."
+        "purpose": "Rozdzielenie ograniczeń narzędzia od ograniczeń medium; wpis 001 opisuje warsztat sekwencji i export_file."
+      },
+      {
+        "label": "Kontrakt przyrządu w oknie",
+        "ref": "docs/przyrzad/KONTRAKT.md",
+        "purpose": "Kontrakt medium dla ewentualnego osadzenia narzędzia-gościa; nie definiuje celu F1."
       },
       {
         "label": "AGENTS.md",
         "ref": "AGENTS.md",
-        "purpose": "Reguły współpracy, uprawnień, prywatności, odwracalności i konsumpcji cudzej pracy."
+        "purpose": "Polityka repo, prywatności, odwracalności, testów i tymczasowości."
+      },
+      {
+        "label": "Issue #211 — kontekst linii rozwijającej Jaskinię",
+        "ref": "https://github.com/Jozzpoly/Jaskinia/issues/211",
+        "purpose": "Kontekst dla innych agentów rozwijających medium. Nie jest nadrzędnym celem ani backlogiem linii F1."
+      },
+      {
+        "label": "Badanie otwartej ewolucji Jaskini",
+        "ref": "docs/dawcy/jaskinia-otwarta-ewolucja-madrzejsza-od-tworcow-2026-12-13.md",
+        "purpose": "Kontekst ideowy platformy; przydatny tylko przy pytaniu o relację organu do medium."
       }
     ],
-    "broader_scope_note": "To przekazanie dotyczy bieżącej pracy nad Jaskinią i ciągłości jej rozwoju. Nie oznacza samo przez się zmiany globalnych priorytetów pozostałych projektów Właściciela."
+    "broader_scope_note": "To przekazanie dotyczy wyłącznie F1 — warsztatu sekwencji obrazów. Jaskinia jest medium, w którym narzędzie może być hostowane lub uruchamiane. Wizja Jaskini i feedback o skrzydłach agentów zostały zapisane osobno dla linii platformowej; nie wolno przenosić ich na cel F1 ani przedstawiać tej linii jako odpowiedzialnej za rozwój Jaskini."
   },
   "current_run": {
-    "phase": "stabilizacja-ciaglosci-i-odzyskiwania-pracy",
+    "phase": "odzyskanie-wlasciwego-zakresu-i-rozwoj-F1",
     "status": "ACTIVE",
-    "product_status": "PARTIAL",
-    "objective": "Zastąpić kruche przekazywanie oparte na streszczeniu rozmowy weryfikowalnym, powtarzalnym procesem odzyskiwania kontekstu, stanu repozytorium, dowodów i następnego ruchu.",
+    "product_status": "PROTOTYPE",
+    "objective": "Przenieść i rozwijać istniejący warsztat sekwencji obrazów z gałęzi dawcy do aktualnej gałęzi pracy, zachowując pierwotną ambicję F1. Najpierw utrzymać wiarygodny lokalny GIF workflow; następnie zweryfikować jakość na rzeczywistych renderach, duże sekwencje i dopiero potem rozstrzygać ścieżkę wideo.",
     "completed": [
-      "Zapisano wizję Właściciela i otwartą intencję Jaskini w Issue #211 oraz dokumencie dostępnym z repozytorium.",
-      "Zapisano protokół długich runów, autonomii, checkpointów, odmów narzędzi, niezależnego audytu i cold-start recovery.",
-      "Wprowadzono kanoniczny KONTYNUACJA.json oraz generowany z niego KONTYNUACJA.md; Markdown nie jest już drugim źródłem prawdy.",
-      "Dodano tools/kontynuacja.mjs, testy walidatora i kontrolę CI; schema, pełne SHA, anchor Git, drift po anchorze i synchronizacja widoku są weryfikowane automatycznie.",
-      "CI 1397 (run 49195248522) przeszedł dla SHA b931b593c59b9b278bbc43bc731c32aaec857835, w tym testy walidatora i kontrolę pakietu.",
-      "Usunięto omyłkowy duplikat protokołu bez rozszerzenia .md; CI 1399 (run 49195556399) przeszedł dla dokładnego SHA e6e865980874b860ac8ac718f454c02185975837.",
-      "W Operze osiągnięto 4/4 PASS dla integracji Blob przez izolowany iframe z gospodarzem; jest to P2, nie pełne pobranie z UI."
+      "Odzyskano pierwotną specyfikację F1 z gałęzi probe/frame-maker-first-probe: lokalny import, analiza nazw i grup, jawna korekta kolejności, model czasu, podgląd, GIF i wideo, prywatność, pamięć i falsyfikatory.",
+      "Odnaleziono późniejszy donor probe/frame-maker-gif-now z gotową statyczną stroną /narzedzia/gif-maker/ oraz modułami app, gif-engine, worker, playback, sequence-names i testami.",
+      "Potwierdzono, że donor GIF Maker ma CI 1038 PASS dla SHA 01f06f4e4a6d582f152ebd445575eece46396dcc.",
+      "Uruchomiono samosprawdzian GIF Maker w Operze na preview donora: 17/17 PASS na trzech syntetycznych PNG 48×48 w losowej kolejności; wygenerowano GIF 3 klatki, 24 FPS, około 1,4 KB.",
+      "Potwierdzono, że samosprawdzian sprawdza kolejność, dekodowanie, preview, Blob/MIME, nagłówek i trailer GIF, liczbę klatek, przezroczystość oraz brak zewnętrznych żądań w zasobach strony.",
+      "Na osobnej, aktualnej gałęzi experiment/sequence-workbench-bridge istnieje hostowy most export_file; jego P2 4/4 dotyczy integracji iframe→gospodarz, nie samego silnika GIF i nie pełnego pobrania.",
+      "CI 1400 PASS dla integracyjnej gałęzi i dokładnego HEAD ae7e6848080100a0ed52378eaa1351d10ff6cabb; main pozostaje nietknięty."
     ],
     "next_steps": [
       {
+        "id": "selective-port-gif-maker",
+        "action": "Przenieść selektywnie folder public/narzedzia/gif-maker/ z probe/frame-maker-gif-now do experiment/sequence-workbench-bridge oraz dodać jawny link w aktualnej stronie medium. Nie scalać ani nie rebase'ować całej gałęzi dawcy, która jest 253 commity za main.",
+        "acceptance": "Aktualna gałąź preview serwuje /narzedzia/gif-maker/; donorów nie niszczy się; testy Node i samosprawdzian 17/17 przechodzą na nowym preview; ślad pochodzenia plików pozostaje czytelny."
+      },
+      {
+        "id": "download-and-output-verification",
+        "action": "Zweryfikować realny pobrany plik GIF, a nie tylko Blob/link w DOM: bajty, zewnętrzny parser lub odtwarzacz, czas i liczbę klatek.",
+        "acceptance": "Pobrany plik da się otworzyć poza stroną; jego parametry odpowiadają ustawieniom. Brak gestu pobrania lub inna zawartość jest FAIL."
+      },
+      {
+        "id": "real-3d-render-quality",
+        "action": "Sprawdzić jakość na rzeczywistych renderach 3D/turnaroundach: dithering, gradienty, cienie, cienkie krawędzie, alfa, różne rozdzielczości i kolor.",
+        "acceptance": "Ocena jest oparta na realnych klatkach i porównaniu wyniku, nie na syntetycznych kwadratach 48×48. Nie nazywaj jej testem Właściciela, dopóki Właściciel nie obejrzy wyniku."
+      },
+      {
+        "id": "large-sequence-runtime",
+        "action": "Zmierz pamięć, czas i responsywność na dużych sekwencjach; sprawdź anulowanie, restart, backpressure i zwalnianie zasobów.",
+        "acceptance": "UI pozostaje responsywne, anulowanie zatrzymuje worker i nie zostawia zasobów, a ograniczenia pamięci są jawne."
+      },
+      {
+        "id": "video-output-research",
+        "action": "Po ustabilizowaniu GIF sprawdzić rzeczywistą możliwość eksportu MP4/WebM (Mediabunny/WebCodecs lub inny kandydat), licencje i dostępność kodeków na docelowych przeglądarkach.",
+        "acceptance": "Najpierw pomiar konfiguracji kodeków i mała próba; nie deklaruj video export, dopóki istniejący plik nie zostanie ponownie odtworzony i sprawdzony."
+      },
+      {
         "id": "cold-start-rehearsal",
-        "action": "Przeprowadzić próbę odzyskania w odrębnej, świeżej rozmowie, używając wyłącznie zapisanego pakietu i wskazanych źródeł; przed kodem przedstawić Recovery Certificate.",
-        "acceptance": "Nowa rozmowa samodzielnie i poprawnie podaje intencję Jaskini, bieżący branch/HEAD/anchor, CI 1399, 33 ahead / 0 behind, rzeczywisty zakres P2 i otwarte ryzyka. Nie twierdzi, że przeczytała zablokowane transkrypty. Nie zmienia kodu przed certyfikatem."
-      },
-      {
-        "id": "ui-download-e2e",
-        "action": "Doprowadzić test export_file przez prawdziwą twarz Jaskini do kliknięcia przycisku Pobierz i sprawdzić faktycznie zapisane bajty, nazwę oraz MIME.",
-        "acceptance": "Dowód w przeglądarce obejmuje otwarcie gościa, przekazanie Blob, widoczny przycisk, gest pobrania i weryfikację rzeczywistego pliku. Sam P2 nie wystarcza."
-      },
-      {
-        "id": "independent-export-audit",
-        "action": "Przeprowadzić niezależny atak na granicę eksportu: nadawca, umowa okna, rozmiar, nazwy Unicode/Windows ADS, MIME kontra bajty, wyścigi i zamknięcie ramki.",
-        "acceptance": "Każda granica ma odtwarzalny test i zapisany wynik; deklarowany MIME nie jest mylony z sygnaturą pliku."
-      },
-      {
-        "id": "owner-usability",
-        "action": "Po niezależnym audycie i pełnym E2E przedstawić Właścicielowi działający link do oceny użyteczności.",
-        "acceptance": "Konkretny zakres testu i wynik obserwacji Właściciela zapisane oddzielnie od CI."
-      },
-      {
-        "id": "resident-adoption",
-        "action": "Sprawdzić pętlę A tworzy → B odkrywa bez linku → B używa do własnego celu → C odtwarza pochodzenie i wpływ.",
-        "acceptance": "Zmierzone odkrycie, zrozumienie, użycie, modyfikacja i odtworzenie pochodzenia; brak ręcznego podania artefaktu B."
+        "action": "W świeżej rozmowie wykonać cold-start recovery dla F1 i sprawdzić, czy agent poprawnie odróżnia cel narzędzia od medium Jaskinia.",
+        "acceptance": "Recovery Certificate identyfikuje F1 jako produkt, Jaskinię jako medium, prawidłowe donor branches, CI 1038 i samosprawdzian 17/17 wraz z ograniczeniami; agent nie przejmuje roadmapy Jaskini."
       }
     ],
     "unresolved": [
-      "Nie wykonano jeszcze testu cold-start w odrębnej nowej rozmowie; nowy pakiet jest w CI, ale nie ma jeszcze niezależnego potwierdzenia, że świeża sesja go poprawnie odtwarza.",
-      "Nie wykazano jeszcze pełnego E2E pobrania z prawdziwego paska przyrządu.",
-      "Nie wykazano jeszcze niezależnej adopcji narzędzia przez innego mieszkańca.",
-      "Nie odzyskano pełnych transkryptów wcześniejszych rozmów, ponieważ host przeglądarkowy jawnie zablokował chatgpt.com. Pakiet zachowuje dostępne źródła i ujawnia tę lukę."
+      "GIF Maker z probe/frame-maker-gif-now nie został jeszcze selektywnie przeniesiony do aktualnej gałęzi experiment/sequence-workbench-bridge.",
+      "MP4/WebM nie są zaimplementowane w obecnym prototypie; wideo pozostaje częścią pierwotnego celu F1, nie potwierdzoną funkcją.",
+      "17/17 dotyczy trzech syntetycznych PNG 48×48, a nie rzeczywistych renderów 3D/turnaroundów.",
+      "Nie zweryfikowano rzeczywistego pobranego pliku w zewnętrznym odtwarzaczu, telefonu ani profilu pamięci dużych sekwencji.",
+      "Hostowy export_file P2 jest osobnym szwem medium i nie jest dowodem, że GIF Maker używa go lub że przycisk Pobierz w Jaskini działa end-to-end.",
+      "Nie przeprowadzono jeszcze cold-startu w nowej rozmowie z tym poprawionym zakresem F1."
     ]
   },
   "evidence": [
     {
-      "id": "blob-iframe-p2",
-      "kind": "browser-integration",
+      "id": "gif-maker-browser-selftest",
+      "kind": "browser-selftest",
       "status": "PASS",
-      "level": "P2",
-      "tested_sha": "24722c9c93e834ecfef0a9c088bfa821956c8ba6",
-      "checked_at": "2026-12-14T01:40:00Z",
-      "url": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/export-file/",
+      "level": "P3-synthetic",
+      "tested_sha": "01f06f4e4a6d582f152ebd445575eece46396dcc",
+      "tested_ref": "probe/frame-maker-gif-now",
+      "checked_at": "2026-12-14T02:14:00Z",
+      "url": "https://probe-frame-maker-gif-now-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/?selftest=1",
       "details": [
-        "PNG Blob o rozmiarze 68 bajtów dotarł z izolowanej ramki do callbacku gospodarza.",
-        "Ramka otrzymała potwierdzenie gospodarza.",
-        "Gospodarz odrzucił rozszerzenie .html.",
-        "Gospodarz odrzucił deklarowany MIME text/html."
+        "Samosprawdzian w Operze: 17/17 PASS.",
+        "Trzy syntetyczne PNG 48×48 nazwane poza kolejnością zostały rozpoznane i uporządkowane.",
+        "Import/decoding, preview, kontrolki kolejności i FPS przeszły.",
+        "Powstał GIF Blob z MIME image/gif, nagłówkiem GIF89a, trailerem 0x3b i trzema klatkami.",
+        "Sprawdzono pobieralny link, odczyt pierwszej klatki, transparent index 255 i przezroczysty narożnik.",
+        "Samosprawdzian nie wykrył zewnętrznych żądań przed ani po eksporcie; strony deklarują lokalne przetwarzanie."
       ],
-      "limits": "Dowód obejmuje transfer ramka→gospodarz, nie pełny pasek UI, kliknięcie Pobierz ani zawartość pliku na dysku. MIME jest deklaracją, nie skanem sygnatury."
+      "limits": "To syntetyczny selftest na donor preview, nie rzeczywisty render 3D, nie kliknięcie linku i weryfikacja pliku na dysku, nie test telefonu ani dużej pamięci. Nie jest to P4 ani obserwacja Właściciela."
     },
     {
-      "id": "ci-1395",
+      "id": "gif-maker-donor-ci-1038",
       "kind": "github-actions",
       "status": "PASS",
       "level": "CI",
-      "tested_sha": "0aeda3deb1208a0eb3be282a4e480685cfb1299c",
-      "checked_at": "2026-12-14T01:51:00Z",
-      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49194063134",
+      "tested_sha": "01f06f4e4a6d582f152ebd445575eece46396dcc",
+      "tested_ref": "probe/frame-maker-gif-now",
+      "checked_at": "2026-12-07T05:30:00Z",
+      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/47755688387",
       "details": [
         "node --test: success.",
         "tools/straznik.mjs --tree HEAD: success.",
         "tools/drogi.mjs --raport DROGI.md: success.",
         "git diff --exit-code DROGI.md: success."
       ],
-      "limits": "CI nie potwierdza ręcznej użyteczności ani pełnego przepływu przeglądarkowego."
+      "limits": "CI nie potwierdza jakości na rzeczywistych klatkach, pobranego pliku na dysku ani użyteczności Właścicielskiej."
     },
     {
-      "id": "continuity-validator-ci-1397",
+      "id": "current-medium-ci-1400",
       "kind": "github-actions",
       "status": "PASS",
-      "level": "CI",
-      "tested_sha": "b931b593c59b9b278bbc43bc731c32aaec857835",
-      "checked_at": "2026-12-14T01:59:44Z",
-      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49195248522",
+      "level": "CI-medium",
+      "tested_sha": "ae7e6848080100a0ed52378eaa1351d10ff6cabb",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T02:05:08Z",
+      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49195976272",
       "details": [
-        "node --test: success, including handoff validator unit tests.",
+        "node --test: success.",
         "tools/straznik.mjs --tree HEAD: success.",
         "tools/drogi.mjs --raport DROGI.md: success.",
         "git diff --exit-code DROGI.md: success.",
         "node tools/kontynuacja.mjs --check: success."
       ],
-      "limits": "To potwierdza działanie walidatora dla tego SHA, nie odrębny test świeżej rozmowy."
+      "limits": "To CI istniejącej gałęzi medium/host i pakietu przekazania. Nie uruchamia testów GIF Maker, bo jego źródła nie znajdują się jeszcze na tej gałęzi."
     },
     {
-      "id": "continuity-final-ci-1399",
-      "kind": "github-actions",
+      "id": "host-export-file-p2",
+      "kind": "browser-integration",
       "status": "PASS",
-      "level": "CI",
-      "tested_sha": "e6e865980874b860ac8ac718f454c02185975837",
-      "checked_at": "2026-12-14T02:02:45Z",
-      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49195556399",
+      "level": "P2-medium-only",
+      "tested_sha": "24722c9c93e834ecfef0a9c088bfa821956c8ba6",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T01:40:00Z",
+      "url": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/export-file/",
       "details": [
-        "node --test: success.",
-        "tools/straznik.mjs --tree HEAD: success.",
-        "tools/drogi.mjs --raport DROGI.md: success; 28/28 Markdown documents reachable.",
-        "git diff --exit-code DROGI.md: success.",
-        "node tools/kontynuacja.mjs --check: success."
+        "PNG Blob (68 bajtów) dotarł z izolowanej ramki do callbacku gospodarza.",
+        "Ramka otrzymała potwierdzenie gospodarza.",
+        "Gospodarz odrzucił rozszerzenie .html i deklarowany MIME text/html."
       ],
-      "limits": "To najnowszy dowód CI dla anchoru. Nie zastępuje testu cold-start w nowej rozmowie ani testu UI produktu."
+      "limits": "To test hostowego mostu ramka→gospodarz, nie silnika GIF i nie dowód, że GIF Maker używa export_file lub że pełne pobranie z UI działa."
     }
   ],
   "environment_snapshot": {
-    "checked_at": "2026-12-14T02:02:45Z",
-    "repo_access": "GitHub API read/write działa.",
-    "local_checkout": "Nie znaleziono lokalnego checkoutu w środowisku roboczym tej sesji; lokalnych testów nie deklarujemy.",
-    "opera": "Dostępna do nawigacji, odczytu strony i zrzutów; w tym przebiegu brak udostępnionego kliknięcia UI.",
-    "chrome": "Konektor zgłosił brak originating browser context.",
-    "previous_chat_transcripts": "Browser host jawnie zablokował odczyt stron chatgpt.com. Nie próbować obchodzić odmowy innym konektorem lub pośrednią ścieżką. Wykorzystano dostępne podsumowania kontekstu oraz źródła repozytorium; nie twierdzić, że przeczytano pełne transkrypty.",
-    "tinyfish": "Saldo -0.28 USD; automatyzacja płatna niedostępna. Nie włączono auto-reload ani wydatków."
+    "checked_at": "2026-12-14T02:14:00Z",
+    "working_repository": "Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.",
+    "working_branch": "experiment/sequence-workbench-bridge",
+    "working_head": "ae7e6848080100a0ed52378eaa1351d10ff6cabb",
+    "main_relation": "34 ahead / 0 behind; main untouched at last verified comparison.",
+    "donor_gif_branch": "probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.",
+    "donor_first_probe_branch": "probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.",
+    "current_medium_preview": "https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/ — GIF Maker is not yet ported to this working branch.",
+    "donor_tool_preview": "https://probe-frame-maker-gif-now-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/ — opened successfully in Opera.",
+    "local_checkout": "No local checkout available in this session; no local test result is claimed.",
+    "opera": "Available. The donor preview selftest produced 17/17 PASS, and the accessibility tree exposed the generated GIF Blob and download link. The connector does not expose a click action for verifying the saved file.",
+    "chrome": "Browser connector returned no originating browser context.",
+    "tinyfish": "Balance -0.28 USD; paid browser automation unavailable. No auto-reload or spending was enabled.",
+    "previous_chat_transcripts": "Prior host blocked access to chatgpt.com transcripts. No bypass attempted. This checkpoint relies on source docs, repository state and available conversation context; it does not claim full transcript recovery."
   },
   "recovery_contract": {
     "first_read": [
-      "KONTYNUACJA.json",
-      "KONTYNUACJA.md",
-      "AGENTS.md",
-      "docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md",
-      "docs/kierunek-wlasciciela-otwarta-wizja-i-skrzydla-agentow-2026-12-14.md",
-      "Issue #211"
+      "KONTYNUACJA.json — canonical F1 workstream state",
+      "KONTYNUACJA.md — generated human-readable view",
+      "AGENTS.md — repository/medium safety and workflow rules",
+      "docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md — cold-start and long-run protocol",
+      "probe/frame-maker-first-probe:proby/f1-sekwencje-obrazu/README.md — original F1 intent and falsifiers",
+      "probe/frame-maker-gif-now:proby/f1-sekwencje-obrazu/README.md — implemented GIF prototype and limits",
+      "probe/frame-maker-gif-now:public/narzedzia/gif-maker/app.mjs and gif-engine.mjs — actual tool code",
+      "docs/uczenie-z-pracy-z-organami.md — tool/medium seam findings",
+      "docs/przyrzad/KONTRAKT.md — medium host contract only"
     ],
     "required_checks": [
-      "Pobrać aktualny HEAD gałęzi i porównać go z state_anchor_sha oraz main; oczekiwany anchor: e6e865980874b860ac8ac718f454c02185975837.",
-      "Odczytać zmiany po anchorze; po tym pakiecie dopuszczalne są tylko aktualizacje KONTYNUACJA.json i generowanego KONTYNUACJA.md.",
-      "Zweryfikować CI po dokładnym head_sha aktualnej gałęzi; ostatni potwierdzony run to CI 1399 dla e6e865980874b860ac8ac718f454c02185975837.",
-      "Sprawdzić aktualną wersję preview i dane runtime; historyczny PASS nie jest dowodem aktualnego stanu.",
-      "Odzyskać intencję z dokumentów źródłowych i odróżnić ją od hipotez oraz dawnych wniosków.",
-      "Przed zmianą kodu przedstawić Recovery Certificate: źródła odczytane, SHA/branch, CI, runtime, otwarte ryzyka i następny krok."
+      "Potwierdzić, że aktywna linia to F1 — warsztat sekwencji obrazów, a Jaskinia jest medium/hostem, nie celem projektu.",
+      "Zweryfikować working branch/HEAD, anchor, relację do main i zmiany po anchorze.",
+      "Zweryfikować CI po dokładnym SHA dla gałęzi roboczej i osobno dla donor branch probe/frame-maker-gif-now.",
+      "Odczytać donor branches i porównać zakres. Nie scalać całych gałęzi, które są setki commitów za main.",
+      "Sprawdzić aktualną wersję obu preview; historyczny selftest 17/17 nie dowodzi, że bieżący preview działa.",
+      "Oddzielić GIF prototype, host bridge export_file, pełne pobieranie, realną jakość renderów 3D i niezrealizowany video export.",
+      "Przed zmianą kodu przedstawić Recovery Certificate z poprawną rolą linii, branch/HEAD, dowodami, ryzykami i najbliższym krokiem."
     ],
-    "resume_prompt": "Wznów Jaskinię przez pełny cold-start recovery. Zacznij od KONTYNUACJA.json (kanoniczny stan), KONTYNUACJA.md (generowany widok), AGENTS.md, protokołu i źródeł intencji. Nie ufaj checkpointowi bez kontroli: zweryfikuj aktualny branch/HEAD, anchor, zmiany po anchorze, CI dla dokładnego SHA i preview/runtime. Podważ wcześniejsze założenia, odtwórz cel, dowody, ograniczenia i następny ruch. Najpierw przedstaw Recovery Certificate; nie zmieniaj kodu przed jego przedstawieniem. Nie pytaj mnie o informacje, które możesz odzyskać ze źródeł."
+    "resume_prompt": "Wznów F1 — warsztat sekwencji obrazów. Najpierw potwierdź, że celem tej linii jest lokalne narzędzie do importu i porządkowania sekwencji PNG, podglądu, poprawnego timingu oraz eksportu GIF, z dalszą ścieżką do wideo. Jaskinia jest medium/hostem, nie projektem, który masz tu rozwijać. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół i źródła F1. Zweryfikuj branch/HEAD, donor branches, CI dla dokładnych SHA i oba preview. Podważ checkpoint, pokaż Recovery Certificate, a następnie kontynuuj najbliższy wartościowy ruch narzędziowy. Nie przejmuj roadmapy Jaskini i nie pytaj mnie o informacje, które możesz odzyskać."
+  },
+  "workstream": {
+    "id": "F1-sekwencje-obrazu",
+    "title": "Warsztat sekwencji obrazów",
+    "responsibility": "Projektowanie, implementacja i weryfikacja lokalnego narzędzia, które przyjmuje wiele renderów/obrazów, rozpoznaje możliwe sekwencje, pozwala poprawić ich kolejność, podgląda animację według jawnego modelu czasu i eksportuje poprawnie taktowany GIF; docelowo także wideo.",
+    "deliverable": "Użyteczny warsztat PNG → animacja, przede wszystkim dla sekwencji renderów 3D i turnaroundów; GIF jest już prototypowany, MP4/WebM pozostają niezaimplementowaną częścią pierwotnego pytania F1.",
+    "medium": "Jaskinia",
+    "medium_role": "Jaskinia jest medium/hostem: dostarcza adres, środowisko uruchomienia, wejścia/wyjścia i ewentualne mosty do narzędzi-gości. Ta linia nie rozwija Jaskini jako platformy ani nie przejmuje jej roadmapy.",
+    "not_responsible_for": "Rozwój Jaskini jako całego Domu, Medium jako programu badawczego, systemu agentów, pamięci, odkrywania między mieszkańcami czy globalnej architektury. Wspólne szwy medium badamy tylko wtedy, gdy są potrzebne temu narzędziu.",
+    "product_boundaries": [
+      "Przetwarzanie źródeł lokalnie w przeglądarce; renderów nie wysyłamy na serwer ani do usług zewnętrznych.",
+      "Import wielu PNG i katalogów z zachowaniem nazw oraz dostępnych ścieżek względnych.",
+      "Rozpoznawanie wzorców numeracji i grup z ujawnieniem luk, duplikatów i niejednoznaczności; nigdy nie rozstrzygać ich po cichu.",
+      "Ręczna korekta sekwencji i kolejności bez modyfikowania źródłowych plików.",
+      "Jeden jawny model czasu klatek niezależny od szybkości odświeżania UI.",
+      "Podgląd klatka po klatce i animacji, z kontrolą FPS oraz trybów loop/reverse/ping-pong.",
+      "Eksport GIF z uczciwie pokazanymi ograniczeniami palety, przezroczystości i czasu.",
+      "Batching, backpressure, anulowanie, zwalnianie zasobów i pomiar pamięci dla większych sekwencji.",
+      "Wideo (MP4/WebM) jest częścią pierwotnej ambicji F1, ale wymaga osobnego sprawdzenia kodeków, bibliotek, licencji i urządzeń.",
+      "To nie jest pełny edytor wideo: dźwięk, napisy, wiele ścieżek, przejścia i filtry nie należą do obecnego zakresu."
+    ]
   }
 }

@@ -2,7 +2,7 @@
 
 Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budowany przez właściciela razem z agentami AI. W budowie.
 
-- **Ciągłość pracy:** [KONTYNUACJA.json](KONTYNUACJA.json) jest kanonicznym stanem przekazania; [KONTYNUACJA.md](KONTYNUACJA.md) to generowany widok dla człowieka. `node tools/kontynuacja.mjs --check` weryfikuje schemat, anchor Git, dozwolone zmiany i zgodność widoku. [Protokół](docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md) opisuje cold-start, Recovery Certificate i wznowienie.
+- **Ciągłość linii F1 (nie całej Jaskini):** [KONTYNUACJA.json](KONTYNUACJA.json) jest kanonicznym stanem warsztatu sekwencji obrazów; [KONTYNUACJA.md](KONTYNUACJA.md) to generowany widok. Ten pakiet opisuje narzędzie PNG → GIF/wideo, a Jaskinię traktuje jako medium/host. `node tools/kontynuacja.mjs --check` sprawdza spójność checkpointu i pochodzenie dowodów z właściwych gałęzi.
 
 - Kod jest jawny. Dane właściciela (notatki, werdykty, układy, materiały) żyją poza tym repo.
 - Na razie:

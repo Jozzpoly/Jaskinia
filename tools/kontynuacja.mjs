@@ -43,6 +43,11 @@ export function validateState(state) {
     if (!iso(h.recorded_at)) errors.push('handoff.recorded_at must be an ISO timestamp');
   }
 
+  const workstream = state.workstream;
+  if (!workstream || !workstream.id || !workstream.title || !workstream.responsibility || !workstream.medium || !workstream.medium_role) {
+    errors.push('workstream must identify this line, its responsibility and its medium role');
+  }
+
   const intent = state.intent;
   if (!intent || typeof intent.north_star !== 'string' || !intent.north_star.trim()) errors.push('intent.north_star is required');
   if (!intent || !Array.isArray(intent.source_documents) || intent.source_documents.length === 0) errors.push('intent.source_documents must not be empty');
@@ -61,6 +66,7 @@ export function validateState(state) {
   if (Array.isArray(state.evidence)) state.evidence.forEach((item, i) => {
     if (!item.id || !item.kind || !item.status || !item.level || !item.url || !item.limits) errors.push('evidence[' + i + '] is missing required fields');
     if (typeof item.tested_sha !== 'string' || !SHA.test(item.tested_sha)) errors.push('evidence[' + i + '].tested_sha must be a full SHA');
+    if (typeof item.tested_ref !== 'string' || evidenceRefCandidates(item.tested_ref).length === 0) errors.push('evidence[' + i + '].tested_ref must be a valid branch ref');
     if (!iso(item.checked_at)) errors.push('evidence[' + i + '].checked_at must be an ISO timestamp');
     if (!Array.isArray(item.details) || item.details.length === 0) errors.push('evidence[' + i + '].details must not be empty');
   });
@@ -77,57 +83,75 @@ const list = values => values.map(value => '- ' + md(value)).join('\n');
 
 export function renderMarkdown(state) {
   const h = state.handoff;
+  const w = state.workstream;
   const r = state.current_run;
+  const code = value => String.fromCharCode(96) + value + String.fromCharCode(96);
   const evidence = state.evidence.map(item => [
     '### ' + item.id + ' — ' + item.status + ' / ' + item.level,
-    '- SHA dowodu: \`' + item.tested_sha + '\`',
+    '- SHA dowodu: ' + code(item.tested_sha),
+    '- Ref dowodu: ' + code(item.tested_ref),
     '- Sprawdzono: ' + item.checked_at,
     '- Źródło: ' + item.url,
     '- Zakres:',
     ...item.details.map(line => '  - ' + md(line)),
     '- Granice: ' + md(item.limits)
-  ].join('\n')).join('\n\n');
+  ].join('\\n')).join('\\n\\n');
 
-  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\n');
-  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\n   Kryterium: ' + md(x.acceptance)).join('\n');
+  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\\n');
+  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\\n   Kryterium: ' + md(x.acceptance)).join('\\n');
   const limitations = Object.entries(state.environment_snapshot)
     .filter(([key]) => key !== 'checked_at')
-    .map(([key, value]) => '- **' + md(key) + ':** ' + md(value)).join('\n');
+    .map(([key, value]) => '- **' + md(key) + '**: ' + md(value)).join('\\n');
 
   return [
-    '# KONTYNUACJA — Jaskinia',
+    '# KONTYNUACJA — F1: Warsztat sekwencji obrazów',
     '',
-    '> Ten widok jest generowany z \`KONTYNUACJA.json\`. Edytuj JSON, a następnie uruchom \`node tools/kontynuacja.mjs --render\`. CI sprawdza zgodność obu plików i spójność punktu wznowienia.',
+    '> Ten widok jest generowany z KONTYNUACJA.json. Edytuj JSON, a następnie uruchom node tools/kontynuacja.mjs --render. CI sprawdza zgodność obu plików i spójność punktu wznowienia.',
     '',
     '## Karta przekazania',
     '',
-    '- Run: \`' + h.run_id + '\` (' + h.handoff_kind + ')',
-    '- Repo: [' + state.project + '](https://github.com/' + state.project + ')',
-    '- Gałąź źródłowa: \`' + h.source_branch + '\`',
-    '- Anchor stanu: \`' + h.state_anchor_sha + '\`',
-    '- Baza: \`' + h.base_branch + '\` @ \`' + h.base_sha + '\`',
+    '- Run: ' + code(h.run_id) + ' (' + h.handoff_kind + ')',
+    '- Repozytorium medium: [' + state.project + '](https://github.com/' + state.project + ')',
+    '- Gałąź robocza: ' + code(h.source_branch),
+    '- Anchor stanu: ' + code(h.state_anchor_sha),
+    '- Baza: ' + code(h.base_branch) + ' @ ' + code(h.base_sha),
     '- Zapisano: ' + h.recorded_at,
     '',
-    '## Po co istnieje Jaskinia',
+    '## Zakres tej linii',
+    '',
+    '- ID: ' + code(w.id),
+    '- Linia: ' + w.title,
+    '- Medium: **' + w.medium + '**',
+    '- Rola medium: ' + w.medium_role,
+    '',
+    '## Cel F1 — warsztat sekwencji obrazów',
     '',
     state.intent.north_star,
     '',
-    '**Model roboczy:** ' + state.intent.working_model,
+    '**Model pracy:** ' + state.intent.working_model,
     '',
-    '### Decyzje i granice, których nie wolno zgubić',
+    '**Rezultat docelowy:** ' + w.deliverable,
+    '',
+    '### Granice narzędzia',
+    '',
+    list(w.product_boundaries),
+    '',
+    '### Zasady, których nie wolno zgubić',
     '',
     list(state.intent.non_negotiables),
     '',
-    '### Źródła intencji',
+    '### Źródła intencji F1 i kontekstu medium',
     '',
     sources,
     '',
-    '**Zakres międzyprojektowy:** ' + state.intent.broader_scope_note,
+    '**Czego ta linia nie przejmuje:** ' + w.not_responsible_for,
+    '',
+    '**Granica projektowa:** ' + state.intent.broader_scope_note,
     '',
     '## Aktywny run',
     '',
-    '- Faza: \`' + r.phase + '\`',
-    '- Status pracy: \`' + r.status + '\`; status produktu: \`' + r.product_status + '\`',
+    '- Faza: ' + code(r.phase),
+    '- Status pracy: ' + code(r.status) + '; status produktu: ' + code(r.product_status),
     '- Cel: ' + r.objective,
     '',
     '### Co zostało zrobione',
@@ -166,7 +190,12 @@ export function renderMarkdown(state) {
     '',
     '> ' + state.recovery_contract.resume_prompt,
     ''
-  ].join('\n');
+  ].join('\\n');
+}
+
+export function evidenceRefCandidates(ref) {
+  if (typeof ref !== 'string' || !ref.trim() || ref.startsWith('-') || ref.includes('\\\\')) return [];
+  return ['refs/remotes/origin/' + ref, 'refs/heads/' + ref];
 }
 
 export function unexpectedDrift(paths) {
@@ -214,8 +243,21 @@ function check() {
     if (!isAncestor(state.handoff.state_anchor_sha, head)) errors.push('state_anchor_sha is not an ancestor of current HEAD');
     if (!isAncestor(state.handoff.base_sha, state.handoff.state_anchor_sha)) errors.push('base_sha is not an ancestor of state_anchor_sha');
     for (const item of state.evidence) {
-      if (SHA.test(item.tested_sha) && !isAncestor(item.tested_sha, state.handoff.state_anchor_sha)) {
-        errors.push('evidence ' + item.id + ' points to a commit outside the recorded state ancestry');
+      if (!SHA.test(item.tested_sha)) continue;
+      const refs = evidenceRefCandidates(item.tested_ref);
+      let evidenceHead = null;
+      for (const ref of refs) {
+        try {
+          evidenceHead = git(['rev-parse', '--verify', ref + '^{commit}']);
+          break;
+        } catch {
+          // A detached checkout may expose the branch only as a local head.
+        }
+      }
+      if (!evidenceHead) {
+        errors.push('evidence ' + item.id + ' tested_ref is not available in this checkout: ' + item.tested_ref);
+      } else if (!isAncestor(item.tested_sha, evidenceHead)) {
+        errors.push('evidence ' + item.id + ' SHA is not an ancestor of tested_ref ' + item.tested_ref);
       }
     }
 
