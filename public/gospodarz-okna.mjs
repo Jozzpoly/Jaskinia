@@ -24,6 +24,61 @@ const WZOR_POKRETLA = /^[a-z0-9_.]{3,250}$/;
 const WZOR_ID = /^[0-9a-z]{26}$/;
 const WZOR_OP = /^[A-Za-z0-9_-]{8,80}$/;
 
+const LIMIT_EKSPORTU_DOMYSLNY = 64 * 1024 * 1024;
+const ZAKAZANE_ROZSZERZENIA_EKSPORTU = new Set([
+  'html', 'htm', 'xhtml', 'shtml', 'xht', 'svg', 'svgz', 'xml', 'xsl', 'xslt', 'mht', 'mhtml',
+  'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'jse',
+  'exe', 'dll', 'ocx', 'com', 'bat', 'cmd', 'scr', 'pif', 'ps1', 'psm1', 'psd1',
+  'vbs', 'vbe', 'wsf', 'wsh', 'sh', 'bash', 'zsh', 'fish',
+  'hta', 'msi', 'msp', 'mst', 'dmg', 'app', 'lnk', 'url', 'webloc', 'desktop', 'appref-ms',
+  'jar', 'crx', 'chm', 'cpl', 'msc', 'gadget', 'reg', 'wasm',
+]);
+const ZAKAZANE_NAZWY_URZADZEN_EKSPORTU = new Set([
+  'CON', 'PRN', 'AUX', 'NUL',
+  ...Array.from({ length: 9 }, (_, i) => 'COM' + (i + 1)),
+  ...Array.from({ length: 9 }, (_, i) => 'LPT' + (i + 1)),
+]);
+const ZAKAZANE_TYPY_EKSPORTU = new Set([
+  'text/html', 'application/xhtml+xml', 'image/svg+xml', 'image/svg+xml-compressed',
+  'text/javascript', 'application/javascript', 'application/x-javascript',
+  'text/ecmascript', 'application/ecmascript', 'application/wasm',
+  'application/hta', 'application/x-msdownload', 'application/x-executable',
+  'application/x-sh', 'application/x-bat', 'application/x-dosexec',
+  'application/vnd.microsoft.portable-executable', 'text/x-shellscript',
+]);
+
+function bezpiecznaNazwaEksportu(wartosc) {
+  if (typeof wartosc !== 'string') return null;
+  let nazwa;
+  try { nazwa = wartosc.normalize('NFC'); } catch { nazwa = wartosc; }
+  nazwa = nazwa.split('/').pop().split(String.fromCharCode(92)).pop();
+  // Remove control/format characters (including bidi overrides), then neutralize Windows path/ADS characters.
+  nazwa = Array.from(nazwa).filter((znak) => !/[\p{Cc}\p{Cf}]/u.test(znak)).join('');
+  nazwa = nazwa.replace(/[<>:"|?*]/g, '_').trim();
+  // Windows drops trailing dots/spaces when saving; strip them before checking the final extension.
+  nazwa = nazwa.replace(/[. ]+$/g, '');
+  while (nazwa.startsWith('.')) nazwa = nazwa.slice(1);
+  if (!nazwa) return null;
+  const rozszerzenie = nazwa.includes('.') ? nazwa.split('.').pop().toLowerCase() : '';
+  if (ZAKAZANE_ROZSZERZENIA_EKSPORTU.has(rozszerzenie)) return null;
+  const podstawa = nazwa.split('.')[0].trim().toUpperCase();
+  if (ZAKAZANE_NAZWY_URZADZEN_EKSPORTU.has(podstawa)) return null;
+  const skrocona = Array.from(nazwa).slice(0, 160).join('').replace(/[. ]+$/g, '');
+  if (!skrocona) return null;
+  const koncoweRozszerzenie = skrocona.includes('.') ? skrocona.split('.').pop().toLowerCase() : '';
+  if (ZAKAZANE_ROZSZERZENIA_EKSPORTU.has(koncoweRozszerzenie)) return null;
+  return skrocona;
+}
+
+// This is the sender-declared Blob MIME type. It is not proof of the bytes' actual format.
+function zadeklarowanyTypEksportu(blob) {
+  const surowy = typeof blob?.type === 'string' ? blob.type.trim().toLowerCase() : '';
+  const typ = (surowy.split(';', 1)[0] || 'application/octet-stream').slice(0, 127);
+  if (ZAKAZANE_TYPY_EKSPORTU.has(typ) ||
+      ['javascript', 'ecmascript', 'x-msdownload', 'x-executable', 'x-dosexec', 'portable-executable', 'shellscript'].some((fragment) => typ.includes(fragment))) return null;
+  return typ || 'application/octet-stream';
+}
+
 // Ciecie przed skladaniem bialych znakow: 100 MB tekstu od swiata nie zatrzyma watku strony w wyrazeniu regularnym.
 export function bezpiecznyTekstMowy(x, maxWynik = 240, maxWejscie = 960) {
   if (typeof x !== 'string') return '';
@@ -50,6 +105,8 @@ export function utworzGospodarzaOkna({
   naMowe = () => {},
   naUstawienia = () => {},
   naOdpowiedzProgramu = () => {},
+  naEksportPliku = () => ({ ok: false, error: 'ta twarz nie przyjmuje plików z okien narzędzi' }),
+  limitEksportu = LIMIT_EKSPORTU_DOMYSLNY,
   poZapisie: poZapisieSurowe = () => {},
   opcjeSiedliska = {},
 } = {}) {
@@ -57,6 +114,9 @@ export function utworzGospodarzaOkna({
     try { poZapisieSurowe(o, d, info); } catch { /* blad odswiezenia twarzy po zapisie nie wysyla drugiej odpowiedzi do swiata */ }
   };
   const zbiorCzytan = new Set(czytania);
+  const limitEksportuBajtow = Number.isSafeInteger(limitEksportu) && limitEksportu > 0
+    ? Math.min(limitEksportu, LIMIT_EKSPORTU_DOMYSLNY)
+    : LIMIT_EKSPORTU_DOMYSLNY;
   const kubelki = new Map(); // idOkna -> { od, ile, odmowy }
   const kubelkiMowy = new Map(); // idOkna -> { start, licznik }
 
@@ -208,7 +268,7 @@ export function utworzGospodarzaOkna({
 
     const pOkna = pokolenieOkna(okno);
 
-    if (m.type === 'read' || m.type === 'save_state' || m.type === 'emit_event' || m.type === 'move' || m.id !== undefined) {
+    if (m.type === 'read' || m.type === 'save_state' || m.type === 'emit_event' || m.type === 'move' || m.type === 'export_file' || m.id !== undefined) {
       if (!sprawdzKubelek(okno)) {
         if (czyWyslacOdmoweKubelka(okno)) {
           if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: 'za dużo pytań z okna naraz; spróbuj za chwilę' });
@@ -285,6 +345,41 @@ export function utworzGospodarzaOkna({
       } catch (blad) {
         odp({ type: 'result', id: m.id, ok: false, error: String((blad && blad.message) || blad).slice(0, 300) });
       }
+      return true;
+    }
+
+    if (m.type === 'export_file') {
+      const zle = (tekst) => {
+        if (m.id !== undefined && m.id !== null) odp({ type: 'result', id: m.id, ok: false, error: tekst });
+        return true;
+      };
+      if (pOkna < 2 || !okno.gosc || typeof okno.gosc.id !== 'string') {
+        return zle('to okno nie ma uprawnienia do przekazywania plików');
+      }
+      if (m.id === undefined || m.id === null) return true;
+      if (typeof Blob === 'undefined' || !(m.blob instanceof Blob)) {
+        return zle('eksport musi przekazywać prawdziwy plik Blob');
+      }
+      if (!Number.isSafeInteger(m.blob.size) || m.blob.size < 1) {
+        return zle('plik jest pusty albo ma nieprawidłowy rozmiar');
+      }
+      if (m.blob.size > limitEksportuBajtow) {
+        return zle('plik przekracza limit gospodarza (' + Math.round(limitEksportuBajtow / 1024 / 1024) + ' MiB)');
+      }
+      const nazwa = bezpiecznaNazwaEksportu(m.nazwa);
+      if (!nazwa) return zle('nazwa pliku jest pusta albo ma niedozwolone rozszerzenie');
+      const typ = zadeklarowanyTypEksportu(m.blob);
+      if (!typ) return zle('ten rodzaj pliku może zawierać aktywną treść i nie jest przekazywany');
+      let wynik;
+      try {
+        wynik = await naEksportPliku(okno, { blob: m.blob, nazwa, typ, rozmiar: m.blob.size });
+      } catch (blad) {
+        return zle('gospodarz nie przyjął pliku: ' + String((blad && blad.message) || blad).slice(0, 180));
+      }
+      if (!wynik || wynik.ok === false) {
+        return zle((wynik && wynik.error) || 'gospodarz nie przyjął pliku');
+      }
+      odp({ type: 'result', id: m.id, ok: true, data: { nazwa, typ, rozmiar: m.blob.size } });
       return true;
     }
 

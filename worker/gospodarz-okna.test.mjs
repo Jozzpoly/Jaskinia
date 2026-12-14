@@ -419,3 +419,112 @@ test('GO7. granica zapisu z okna (move) oraz odporność na wyjątki w poZapisie
   await g.obsluzWiadomosc(okno3, { jaskinia: 1, type: 'save_state', id: 8, stan: { k: 2 }, pilne: true }, (w) => odp.push(w));
   assert.deepEqual(odp.map((x) => x.ok), [true, true]);
 });
+
+
+test('GO8. eksport Blob z okna/2 trafia do gospodarza bez klucza właściciela; nazwa jest oczyszczana', async () => {
+  const przyjete = [];
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    wolnoRuch: false,
+    ktoCzyta: () => { throw new Error('eksport nie może pytać o klucz'); },
+    naEksportPliku: (okno, plik) => { przyjete.push({ id: okno.id, ...plik }); return { ok: true }; },
+  });
+  const okno = { id: 'eksport-1', gosc: { id: 'g'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  const blob = new Blob(['obraz'], { type: 'image/png' });
+  const odpowiedzi = [];
+
+  await g.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id: 1, nazwa: '../render.png', blob }, (w) => odpowiedzi.push(w));
+
+  assert.equal(odpowiedzi.length, 1);
+  assert.equal(odpowiedzi[0].ok, true);
+  assert.deepEqual(odpowiedzi[0].data, { nazwa: 'render.png', typ: 'image/png', rozmiar: blob.size });
+  assert.equal(przyjete.length, 1);
+  assert.equal(przyjete[0].blob, blob);
+  assert.equal(przyjete[0].id, 'eksport-1');
+});
+
+test('GO9. eksport odmawia obcym oknom, pokoleniu 1, aktywnym plikom i przekroczeniu rozmiaru', async () => {
+  const przyjete = [];
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    limitEksportu: 4,
+    naEksportPliku: (_o, plik) => { przyjete.push(plik); return { ok: true }; },
+  });
+  const okno = { id: 'eksport-2', gosc: { id: 'h'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  const wyslij = async (nadawca, wiadomosc, numer) => {
+    const odp = [];
+    await g.obsluzWiadomosc(nadawca, { jaskinia: 1, type: 'export_file', id: numer, ...wiadomosc }, (w) => odp.push(w));
+    return odp[0];
+  };
+
+  assert.equal((await wyslij(okno, { nazwa: 'duzy.png', blob: new Blob(['12345'], { type: 'image/png' }) }, 1)).ok, false);
+  assert.equal((await wyslij(okno, { nazwa: 'strona.txt', blob: new Blob(['<script>'], { type: 'text/html' }) }, 2)).ok, false);
+  assert.equal((await wyslij(okno, { nazwa: 'program.js', blob: new Blob(['x'], { type: 'application/octet-stream' }) }, 3)).ok, false);
+  assert.equal((await wyslij({ id: 'bez-goscia', gosc: null }, { nazwa: 'obraz.png', blob: new Blob(['x']) }, 4)).ok, false);
+
+  const g1 = utworzGospodarzaOkna({ pokolenie: 1, naEksportPliku: (_o, p) => { przyjete.push(p); return { ok: true }; } });
+  const odpowiedzi = [];
+  await g1.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id: 5, nazwa: 'obraz.png', blob: new Blob(['x']) }, (w) => odpowiedzi.push(w));
+
+  assert.equal(odpowiedzi[0].ok, false);
+  assert.equal(przyjete.length, 0);
+});
+
+test('GO10. eksport podlega limitowi zapytań i jawnie odmawia po błędzie odbiornika', async () => {
+  let przyjecia = 0;
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    limitPytan: { ile: 1, oknoMs: 60_000 },
+    naEksportPliku: () => { przyjecia++; return { ok: true }; },
+  });
+  const okno = { id: 'eksport-3', gosc: { id: 'i'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  const blob = new Blob(['x'], { type: 'application/octet-stream' });
+  const odpowiedzi = [];
+  for (const id of [1, 2]) {
+    await g.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id, nazwa: 'plik.bin', blob }, (w) => odpowiedzi.push(w));
+  }
+  assert.deepEqual(odpowiedzi.map((w) => w.ok), [true, false]);
+  assert.equal(przyjecia, 1);
+
+  const gBlad = utworzGospodarzaOkna({ pokolenie: 2, naEksportPliku: () => { throw new Error('odbiornik nie działa'); } });
+  const blad = [];
+  await gBlad.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id: 3, nazwa: 'plik.bin', blob }, (w) => blad.push(w));
+  assert.equal(blad.length, 1);
+  assert.equal(blad[0].ok, false);
+  assert.match(blad[0].error, /odbiornik nie działa/);
+});
+
+
+test('GO11. nazwa eksportu nie może obejść kontroli przez kropki końcowe, nazwy urządzeń ani znaki kierunku', async () => {
+  const przyjete = [];
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    naEksportPliku: (_o, plik) => { przyjete.push(plik); return { ok: true }; },
+  });
+  const okno = { id: 'eksport-4', gosc: { id: 'j'.repeat(26), nazwa: 'Warsztat', umowa: 'okno/2' } };
+  const blob = new Blob(['x'], { type: 'application/octet-stream' });
+  const wyslij = async (nazwa, id) => {
+    const odp = [];
+    await g.obsluzWiadomosc(okno, { jaskinia: 1, type: 'export_file', id, nazwa, blob }, (w) => odp.push(w));
+    return odp[0];
+  };
+
+  for (const [id, nazwa] of [
+    [1, 'invoice.exe.'],
+    [2, 'report.html '],
+    [3, 'preview.svgz'],
+    [4, 'CON.txt'],
+    [5, 'NUL'],
+    [6, 'setup.msi...'],
+    [7, 'payload.png:launch.exe'],
+  ]) {
+    const wynik = await wyslij(nazwa, id);
+    assert.equal(wynik.ok, false, 'odmowa dla nazwy: ' + nazwa);
+  }
+
+  const rlo = String.fromCodePoint(0x202e);
+  const bezpieczna = await wyslij('folder' + String.fromCharCode(92) + 'portrait' + rlo + 'final.png', 8);
+  assert.equal(bezpieczna.ok, true);
+  assert.equal(bezpieczna.data.nazwa, 'portraitfinal.png');
+  assert.equal(przyjete.length, 1);
+});

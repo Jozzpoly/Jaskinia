@@ -20,6 +20,7 @@ const LIVE = new Map();           // window id → the running page in that wind
 const liveSubs = new Set();       // signal windows and status bars that redraw when an instrument says something
 const LIVE_SPAN = 10 * 60e3, LIVE_PTS = 6000, LIVE_SIGS = 24, LIVE_EVS = 300, LIVE_DATA = 8192;
 const KEY_LIVE_RECENT = 'jaskinia:przyrzady';
+let pendingGuestExport = null; // jeden Blob oczekujący na jawny gest pobrania właściciela
 const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
 function smallData(v) {
   if (v === undefined || v === null) return null;
@@ -39,10 +40,14 @@ function liveChanged(e) {
 /* a renderer hands over the iframe it made; the entry lives as long as the window's content */
 function attachLive(c, frame, url, title, gosc) {
   const id = c.id, old = LIVE.get(id);
-  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null };
+  if (old?.exportFile && pendingGuestExport === old.exportFile) pendingGuestExport = null;
+  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
   frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
-  c.onDispose(() => { if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); } });
+  c.onDispose(() => {
+    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
+  });
   return e;
 }
 function trimSeries(s, now) {
@@ -168,11 +173,41 @@ function liveFrame(url, title, gosc) {
   return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
 }
 
+function pobierzEksportGoscia(e) {
+  const plik = e && e.exportFile;
+  if (!plik || LIVE.get(e.id) !== e || !plik.blob) return;
+  let adres = null;
+  let link = null;
+  try {
+    adres = URL.createObjectURL(plik.blob);
+    link = document.createElement('a');
+    link.href = adres;
+    link.download = plik.nazwa;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.append(link);
+    link.click();
+  } catch (blad) {
+    if (link) link.remove();
+    if (adres) URL.revokeObjectURL(adres);
+    jtoast(t('Nie udało się przekazać pliku do pobrania: {0}', String(blad && blad.message || blad).slice(0, 120)));
+    return;
+  }
+  link.remove();
+  // Nie odbieramy adresu od razu: przeglądarka może dopiero rozpoczynać zapis dużego pliku.
+  setTimeout(() => URL.revokeObjectURL(adres), 60_000);
+  e.exportFile = null;
+  if (pendingGuestExport === plik) pendingGuestExport = null;
+  liveChanged(e);
+  jtoast(t('Przekazano do pobrania: {0}', plik.nazwa));
+}
+
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer,
+  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
@@ -184,6 +219,10 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const plik = e.exportFile;
+    eksport.hidden = !plik;
+    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
+    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
     const g = e.newer;
     newer.hidden = !g;
     if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
@@ -289,7 +328,7 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
 let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
@@ -422,6 +461,21 @@ function guestHost() {
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
     limitPytan: { ile: 20, oknoMs: 2000 },
     limitMowy: { ile: 600, oknoMs: 2000 },
+    naEksportPliku: (okno, plik) => {
+      const e = LIVE.get(okno.id);
+      if (!e || e.frame !== okno.ramka || !e.gosc || !plik || !plik.blob) {
+        return { ok: false, error: 'okno narzędzia już nie jest otwarte' };
+      }
+      if (pendingGuestExport) {
+        return { ok: false, error: 'najpierw pobierz poprzedni plik z paska narzędzia' };
+      }
+      const rekord = { blob: plik.blob, nazwa: plik.nazwa, typ: plik.typ, rozmiar: plik.rozmiar };
+      pendingGuestExport = rekord;
+      e.exportFile = rekord;
+      liveChanged(e);
+      return { ok: true };
+    },
+    limitEksportu: 64 * 1024 * 1024,
   })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
