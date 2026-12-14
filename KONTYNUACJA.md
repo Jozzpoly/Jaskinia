@@ -9,7 +9,7 @@
 - Gałąź robocza: `experiment/sequence-workbench-bridge`
 - Anchor stanu: `9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T13:17:00Z
+- Zapisano: 2026-12-14T13:33:13.965Z
 
 ### Jawny zakres zmian po anchorze
 
@@ -84,8 +84,8 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 
 ## Aktywny run
 
-- Faza: `sequence-organ-added-awaiting-preview-verification-and-multi-campaign-execution`
-- Status pracy: `ACTIVE`; status produktu: `SIGNATURE_FIRST_IMPORT_CI_CODE_PASS_18_18_P2_PREVIEW_PASS_NOT_OWNER_ACCEPTED; SEQUENCE_PAGE_ADDED_BROWSER_UNVERIFIED`
+- Faza: `sequence-organ-browser-pass; host-composition-and-independent-consumer`
+- Status pracy: `ACTIVE`; status produktu: `SEQUENCE_STANDALONE_PREVIEW_SELFTEST_PASS_P3; PRODUCTION_SEQUENCE_AND_TIME_INTERACTIVE_UI_OBSERVED; RECIPE_JSON_GENERATION_OBSERVED; PRODUCTION_EXPORT_FILE_FIXTURE_4_OF_4_PASS; FULL_FACE_EXPORT_AND_OWNER_RENDER_ACCEPTANCE_PENDING`
 - Cel: Doprowadzić F1 jako lokalny warsztat sekwencji do używalnego produktu. Import ma rozpoznawać rzeczywisty format z zawartości, nie z etykiet pliku. Generator i izolowany przepływ Blob są odtwarzalne i sprawdzone; dalej: synchronizacja produkcyjnego kod/1, realny turnaround i fizyczne pobranie, pomiar dużych sekwencji oraz wyodrębnienie Sekwencji jako najmniejszego reużywalnego organu wynikającego z użycia.
 
 ### Co zostało zrobione
@@ -123,37 +123,40 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Opera, fixture /proby/gif-maker-gosc/: PASS przy sandbox allow-scripts allow-pointer-lock, bez allow-downloads i allow-same-origin; hello/hi, poprawny Blob GIF89a, ACK gospodarza; gość zgłosił hostExportAcknowledged: OK.
 - Pełne CI 49287951437 PASS dla exact checkpoint SHA 2053e6013e305111410495acf1759bafcca5295a: node --test 1099/1099, strażnik drzewa PASS, raport DROGI 29/29, brak diffu DROGI i walidator ciągłości PASS.
 - Dodano standalone /narzedzia/sekwencja/ jako pierwszy widok korzystający z tego samego sequence-names.mjs co GIF Maker; implementacja w commit fba40ceb84ceaba3bafe8b80e0f3b06578702892. Pierwsze CI potwierdziło testy Node, strażnik i raport DROGI; walidator ciągłości wykrył tylko brak ujęcia nowego pliku w expected_changes. Test przeglądarkowy adresu preview zwrócił 404, więc runtime PASS nie jest potwierdzony.
+- Opera na exact branch preview: /narzedzia/sekwencja/?selftest=1&rev=fba40ceb84ceaba3bafe8b80e0f3b06578702892 wyświetlił SELFTEST PASS. Cztery wejścia (turn_0001.png, turn_0002.png, turn_0004.png, notes.txt) dały jeden kandydat turn_{frame}.png, uporządkowane trzy klatki, wykrytą lukę 3 i jeden plik niedopasowany. To syntetyczny test organu, nie Owner acceptance.
+- Bezpośrednia obserwacja produkcyjnych wysp w Operze: Sekwencja (kod c.d. rekordu fd1192da...) przyjęła nieuporządkowane nazwy i zwróciła posortowany kandydat turn_{frame}.png oraz unmatched notatka.txt; Czas (58817a8c...) dla 30 klatek/6 FPS/loop zwrócił indeksy 0–11. Oba interfejsy wykonują obliczenia. Wcześniejszy odczyt HTML opisywał tylko bazowy markup i pominął dynamiczny JS.
+- Bezpośrednia obserwacja produkcyjnej wyspy Przepis (kod 75c9c389...): pola klatek/FPS/trybu i przycisk Zrób przepis generują JSON z listą klatek, FPS, trybem, pętlą, listą eksporterów i opisowym rodowodem. Test Przekaż gospodarzowi wykonany poza twarzą Jaskini zwrócił brak export_file, co jest oczekiwane dla top-level page bez nadrzędnego gospodarza; nie jest to dowód awarii hosta ani pełnej integracji.
+- Produkcjonalny fixture /proby/export-file/ w Operze: 4/4 PASS — Blob 68 bajtów dotarł do callbacku gospodarza, ramka otrzymała ACK, rozszerzenie .html i aktywny MIME text/html zostały odrzucone. Gospodarz/kontrakt z PR #212 jest na main; pliki public/gospodarz-okna.mjs, twarz/jaskinia/52-przyrzady.js, public/jaskinia/jaskinia.js i docs/przyrzad/KONTRAKT.md mają identyczne blob SHA na main i gałęzi eksperymentalnej. Nie jest to jeszcze test całej twarzy z gościem Recipe.
+- Rozstrzygnięcie architektoniczne: GIF Maker i nowa strona /narzedzia/sekwencja/ importują ten sam moduł ESM sequence-names.mjs w ramach preview branch. To potwierdza reużywalność kodu na poziomie statycznego modułu, nie RPC, wywołanie gościa przez gościa ani niezależnego drugiego celu użytkowego. Produkcyjna wyspa Sekwencja ma odrębny kod hashowany w Miejscu; nie ma dowodu, że jest to byte-for-byte ten sam moduł.
+- CI run 49295691253 na commit 2b55424...: testy Node, strażnik drzewa i raport DROGI PASS; jedyna odmowa to KONTYNUACJA.md is stale. Powodem był ręcznie renderowany Markdown, który nie zachował dokładnego wcięcia używanego przez tools/kontynuacja.mjs. Widok jest teraz generowany według źródłowego renderera; należy ponowić CI.
 
 ### Co pozostaje
 
-1. **sequence-organ-preview:** Wyjaśnić 404 nowej strony na branch preview, uzyskać preview zawierające exact page commit i uruchomić ?selftest=1 w rzeczywistej przeglądarce; sprawdzić także import współdzielonego modułu.
- Kryterium: Strona odpowiada bez 404; selftest wykazuje jeden kandydat, wykrytą lukę i jeden plik niedopasowany; ręczna analiza plików i folderu działa; źródła pozostają lokalne; wynik jest zapisany z exact SHA.
-2. **production-source-sync:** Zsynchronizować produkcyjny kod/1 i istniejący gosc/1 z dokładnym guest.html wygenerowanym z commitu 9b9743a9; po zapisie odczytać rekord zwrotnie i otworzyć narzędzie w prawdziwej twarzy /jaskinia/.
- Kryterium: Odcisk/kod/1 odpowiada exact artefaktowi z gałęzi; produkcyjne hi.umie zawiera export_file; prawdziwa produkcyjna ramka wykona import i przekaże Blob do paska gospodarza. Sam istniający rekord nie oznacza synchronizacji.
-3. **real-turnaround-and-download:** Sprawdzić rzeczywisty folder turnaroundu/renderów 3D: import, grupowanie, kolejność, FPS, przezroczystość/dithering, przekazanie do paska i fizyczne pobranie.
- Kryterium: Pobrany GIF otwiera się poza Jaskinią; liczba klatek, kolejność i czas zgadzają się; obraz jest oceniony na realnych renderach. Syntetyczne PNG nie zastępują tej próby.
-4. **large-sequence-budget:** Zmierzyć czas, pamięć, responsywność i anulowanie przy rosnących rozdzielczościach/liczbie klatek w standalone i w wersji gościa.
- Kryterium: Znane limity dla sekwencji; brak wyczerpania pamięci w ustalonym zakresie; anulowanie/restart nie zostawiają zadania ani zasobów; jawnie opisany koszt kodowania w głównym wątku gościa.
-5. **sequence-as-reusable-organ:** Na podstawie realnego użycia wyodrębnić model Sekwencji z portami wejścia/wyjścia, rodowodem, przepisem i sondą. GIF pozostaje jednym eksporterem; nie projektować całej platformy nodów z góry.
- Kryterium: Sekwencja może zasilić przynajmniej dwa różne wyniki albo konsumentów bez kopiowania analizy kolejności; kompatybilność i koszt są widoczne; istniejący GIF Maker nadal działa.
-6. **video-export-research:** Po sprawdzeniu jakości i budżetu GIF przeprowadzić małą próbę MP4/WebM przez WebCodecs/Mediabunny lub porównać alternatywę.
- Kryterium: Rzeczywisty plik odtwarza się poza narzędziem; sprawdzone kodeki, timing, alfa, licencje i fallback. Nie deklaruj MP4/WebM jako funkcji przed takim testem.
-7. **sequence-second-consumer:** Po browser PASS sprawdzić małego, niezależnego konsumenta analizatora — najpierw hipotezę arkusza kontaktowego/storyboardu turnaroundu. Nie budować go, jeżeli nie wnosi realnej wartości.
- Kryterium: Drugi konsument używa tego samego kontraktu bez kopiowania logiki, ma własny cel i testy; GIF Maker nadal przechodzi istniejące testy. Brak uzasadnienia kończy próbę bez abstrakcji.
-8. **guest-runtime-composition-audit:** Zmapować rzeczywiste połączenia Miejsce → kod/1 → gosc/1 → ramka → gospodarz oraz możliwości uruchamiania deklarowanych czasowników; odróżnić metadane, statyczny import, adapter i runtime RPC.
- Kryterium: Raport opiera się na konkretnych implementacjach i próbie w przeglądarce; wskazuje dokładny mechanizm albo dowodzi jego braku. Żadna funkcja nie jest nazywana kompozycyjną na podstawie samej deklaracji.
+1. **full-face-recipe-export:** Uruchomić wyspę Przepis wewnątrz pełnej twarzy Jaskini, potwierdzić że hi.umie zawiera export_file, nacisnąć Przekaż gospodarzowi i sprawdzić pojawienie się przycisku Pobierz w pasku gospodarza. Nie klikać Pobierz bez potrzeby.
+   Kryterium: W pełnym oknie, nie w top-level guest page, host przyjmuje JSON Blob i pokazuje go w toolbarze; gość odbiera result ACK. Zachować rozróżnienie między testem fixture a testem pełnej twarzy.
+2. **recipe-replayability-contract:** Ocenić Przepis jako rodowód operacji: sprawdzić, czy referencje do źródeł są rozwiązywalne poza lokalną sesją oraz czy zapis obejmuje kolejność, per-frame timing, transformacje, paletę/alfę, wersję algorytmu i eksport. Nie nazywać go odtwarzalnym workflow, dopóki źródła i ustawienia nie dają się odtworzyć.
+   Kryterium: Zapis JSON może być wczytany w nowej sesji i jednoznacznie odtworzyć ten sam wynik albo precyzyjnie deklaruje ograniczenia; brak źródeł/nieodtwarzalne ustawienia są jawnie wykazane.
+3. **second-consumer:** Zaprojektować minimalnego drugiego konsumenta analizatora z niezależnym celem; pierwsza hipoteza to contact sheet/storyboard dla turnaroundu, który porównuje ujęcia i orientacje bez eksportowania GIF-a. Zbudować dopiero po wykazaniu realnej użyteczności.
+   Kryterium: Drugi konsument używa wspólnego modułu lub jawnego kontraktu bez kopiowania algorytmu, rozwiązuje inną czynność niż GIF Maker, ma własny test i nie wymaga ogólnego edytora nodów.
+4. **guest-runtime-composition:** Zbadać, czy istnieje rzeczywisty mechanizm wywołania czasownika innego gościa albo wymiany typed payload przez gospodarza. Rozróżnić statyczne importy ESM, interfejsy samodzielnych wysp, host bridge export_file i RPC.
+   Kryterium: Wskazany dokładny kod i wykonany test end-to-end albo jednoznaczny dowód braku RPC; żadna deklaracja czasownika w metadanych nie jest mylona z implementacją.
+5. **owner-real-render:** Sprawdzić GIF Maker na rzeczywistym turnaroundzie 3D: import, prawdziwe pobranie z paska gospodarza, odtwarzanie pliku z dysku poza Jaskinią, dithering, gradienty, alpha i krawędzie. Potem telefon i profil dużej sekwencji.
+   Kryterium: Rzeczywisty plik pobrany i odtworzony poprawnie, jawna ocena jakości oraz pomiar pamięci/czasu; bez uznawania syntetycznego selftestu za akceptację Właściciela.
+6. **video-export-research:** Po zamknięciu kosztów GIF zbadać realną drogę MP4/WebM i alternatywne enkodery, z uwzględnieniem ograniczeń przeglądarek, kodeków i pamięci.
+   Kryterium: Porównanie z aktualną obsługą przeglądarek i konkretnym profilem turnaroundu; decyzja oparta o wynik, nie o samą listę formatów.
 
 ### Nierozstrzygnięte
 
-- Nie potwierdzono, że produkcyjny kod/1 (identyfikator 6c8e55c2...) jest byte-for-byte identyczny z guest.html z commitu 9b9743a9; trzeba zsynchronizować źródło przez autoryzowaną ścieżkę Miejsca.
+- Nie wykonano testu Przepis osadzonego w pełnej twarzy Jaskini; test samodzielnej karty nie ma hosta, więc brak export_file jest w tym kontekście oczekiwany. Automatyzacja pełnej twarzy nie wystartowała z powodu ujemnego salda TinyFish; nie wykonano interakcji.
 - Nie wykonano fizycznego pobrania pliku z paska gospodarza na dysk ani odtworzenia pobranego pliku poza stroną.
 - Nie przetestowano rzeczywistych renderów 3D/turnaroundu właściciela, telefonu ani jakości ditheringu na gradiencie/cieniu/krawędzi.
 - Nie zmierzono pamięci i responsywności na dużych sekwencjach; gość koduje w głównym wątku z powodu worker-src 'none'.
 - MP4/WebM nie są zaimplementowane.
-- Deklarowany czasownik gosc/1 zloz-gif nadal nie jest wywoływalny programowo przez gospodarza; obecny przepływ gościa jest interaktywny, a export_file dotyczy jednego pliku i nie tworzy trwałego artefaktu w Miejscu.
-- Nowa strona /narzedzia/sekwencja/ zwróciła 404 na branch preview po commicie fba40ceb; nie ustalono jeszcze, czy przyczyną jest brak deployu preview, routing czy publikacja assetów.
-- Nie wykazano jeszcze, że dwa goście mogą wywoływać swoje czasowniki w runtime; obecny postęp dotyczy współdzielenia modułu ESM między stronami, a nie RPC.
-- Nie ma jeszcze drugiego niezależnego konsumenta analizatora, niezależnej adopcji artefaktu ani Owner acceptance nowej strony.
+- Nie wykazano wywołania czasownika jednego gościa z runtime drugiego gościa. export_file jest jednokierunkowym transferem Blob do paska gospodarza, nie trwałym zapisem w Miejscu ani wspólną pamięcią.
+- Nowy branchowy widok i GIF Maker współdzielą moduł ESM, ale nie istnieje jeszcze drugi niezależny konsument o odrębnym celu użytkowym.
+- Przepis tworzy serializowalny JSON z nazwami plików i częścią ustawień, ale brak dowodu, że źródłowe obrazy są trwale dostępne lub że recipe zawiera wystarczające parametry do wiernego odtworzenia całego eksportu.
+- Produkcjne wyspy Sekwencja i Czas działają w UI, ale nie ustalono, czy ich kod jest dokładnie współdzielony z branchowym sequence-names.mjs i playback.mjs.
+- Brak Owner acceptance nowego branchowego widoku i brak rzeczywistej oceny F1 na materiałach właściciela.
 
 ## Rejestr dowodów
 
@@ -163,12 +166,12 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:14:00Z
 - Źródło: https://probe-frame-maker-gif-now-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/?selftest=1
 - Zakres:
- - Samosprawdzian w Operze: 17/17 PASS.
- - Trzy syntetyczne PNG 48×48 nazwane poza kolejnością zostały rozpoznane i uporządkowane.
- - Import/decoding, preview, kontrolki kolejności i FPS przeszły.
- - Powstał GIF Blob z MIME image/gif, nagłówkiem GIF89a, trailerem 0x3b i trzema klatkami.
- - Sprawdzono pobieralny link, odczyt pierwszej klatki, transparent index 255 i przezroczysty narożnik.
- - Samosprawdzian nie wykrył zewnętrznych żądań przed ani po eksporcie; strony deklarują lokalne przetwarzanie.
+  - Samosprawdzian w Operze: 17/17 PASS.
+  - Trzy syntetyczne PNG 48×48 nazwane poza kolejnością zostały rozpoznane i uporządkowane.
+  - Import/decoding, preview, kontrolki kolejności i FPS przeszły.
+  - Powstał GIF Blob z MIME image/gif, nagłówkiem GIF89a, trailerem 0x3b i trzema klatkami.
+  - Sprawdzono pobieralny link, odczyt pierwszej klatki, transparent index 255 i przezroczysty narożnik.
+  - Samosprawdzian nie wykrył zewnętrznych żądań przed ani po eksporcie; strony deklarują lokalne przetwarzanie.
 - Granice: To syntetyczny selftest na donor preview, nie rzeczywisty render 3D, nie kliknięcie linku i weryfikacja pliku na dysku, nie test telefonu ani dużej pamięci. Nie jest to P4 ani obserwacja Właściciela.
 
 ### gif-maker-donor-ci-1038 — PASS / CI
@@ -177,10 +180,10 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-07T05:30:00Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/47755688387
 - Zakres:
- - node --test: success.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
 - Granice: CI nie potwierdza jakości na rzeczywistych klatkach, pobranego pliku na dysku ani użyteczności Właścicielskiej.
 
 ### current-medium-ci-1400 — PASS / CI-medium
@@ -189,11 +192,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:05:08Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49195976272
 - Zakres:
- - node --test: success.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success.
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
 - Granice: To CI istniejącej gałęzi medium/host i pakietu przekazania. Nie uruchamia testów GIF Maker, bo jego źródła nie znajdują się jeszcze na tej gałęzi.
 
 ### host-export-file-p2 — PASS / P2-medium-only
@@ -202,9 +205,9 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T01:40:00Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/export-file/
 - Zakres:
- - PNG Blob (68 bajtów) dotarł z izolowanej ramki do callbacku gospodarza.
- - Ramka otrzymała potwierdzenie gospodarza.
- - Gospodarz odrzucił rozszerzenie .html i deklarowany MIME text/html.
+  - PNG Blob (68 bajtów) dotarł z izolowanej ramki do callbacku gospodarza.
+  - Ramka otrzymała potwierdzenie gospodarza.
+  - Gospodarz odrzucił rozszerzenie .html i deklarowany MIME text/html.
 - Granice: To test hostowego mostu ramka→gospodarz, nie silnika GIF i nie dowód, że GIF Maker używa export_file lub że pełne pobranie z UI działa.
 
 ### integration-medium-ci-1404 — PASS / CI-medium
@@ -213,11 +216,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:40:29.813Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49199182677
 - Zakres:
- - node --test: success.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success.
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
 - Granice: To bazowe CI medium i pakietu F1 przed portem; nie obejmuje jeszcze kodu GIF Makera, który wchodzi do następnego commitu.
 
 ### integration-gif-ci-1405 — PASS / CI-tool-port
@@ -226,11 +229,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:41:54Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49200041911
 - Zakres:
- - node --test: success.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success.
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
 - Granice: CI potwierdza testy i strukturę na exact port SHA; nie potwierdza jakości na rzeczywistych renderach ani pobrania pliku na dysk.
 
 ### integration-gif-preview-selftest — PASS / P3-synthetic-on-port-preview
@@ -239,11 +242,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:44:25.093Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/?selftest=1
 - Zakres:
- - Opera otworzyła świeży preview narzędzia na aktualnej gałęzi.
- - 17/17 kontroli selftest: recognized, decoded, fileCount, reorderControls, noExternalRequests, preview, resultCreated, gifMime, gifHeader, gifTrailer, gifSize, gifFrames, downloadLink, gifDecoded, transparentFlag, transparentCorner i noExternalRequestsAfterExport — wszystkie OK.
- - Odczytano 3/3 obrazy; wygenerowany GIF ma 3 klatki, 24 FPS i około 1,4 KB.
- - Strona pokazała Blob image/gif i link „Pobierz GIF”.
- - Selftest nie wykazał zewnętrznych żądań przed ani po eksporcie.
+  - Opera otworzyła świeży preview narzędzia na aktualnej gałęzi.
+  - 17/17 kontroli selftest: recognized, decoded, fileCount, reorderControls, noExternalRequests, preview, resultCreated, gifMime, gifHeader, gifTrailer, gifSize, gifFrames, downloadLink, gifDecoded, transparentFlag, transparentCorner i noExternalRequestsAfterExport — wszystkie OK.
+  - Odczytano 3/3 obrazy; wygenerowany GIF ma 3 klatki, 24 FPS i około 1,4 KB.
+  - Strona pokazała Blob image/gif i link „Pobierz GIF”.
+  - Selftest nie wykazał zewnętrznych żądań przed ani po eksporcie.
 - Granice: Trzy syntetyczne PNG 48×48. Katalog źródłowy był nieznany, więc grupa została oznaczona „wymaga sprawdzenia; niczego nie usunięto”. Accessibility tree potwierdził Blob i link, ale nie kliknięcie linku ani rzeczywisty zapis pliku na dysku. Nie jest to realny render 3D ani test Właściciela.
 
 ### integration-f1-baseline-ci-1406 — PASS / CI-checkpoint
@@ -252,11 +255,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T03:00:00Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49200477297
 - Zakres:
- - node --test: success.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success.
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
 - Granice: To CI potwierdza checkpoint po porcie F1; następna poprawka importu jest oddzielnym, jeszcze niezweryfikowanym commitem.
 
 ### integration-f1-import-hardening-ci-1407 — PASS / CI-tool-hardening
@@ -265,11 +268,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:53:13.697Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49200903572
 - Zakres:
- - node --test: success, including PNG signature tests and import-generation guard tests.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md: success.
- - git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success.
+  - node --test: success, including PNG signature tests and import-generation guard tests.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
 - Granice: CI potwierdza testy i strukturę na exact SHA. Nie zastępuje testu fizycznego pobrania ani jakości na rzeczywistych renderach.
 
 ### integration-f1-import-hardening-preview — PASS / P3-synthetic-after-hardening
@@ -278,11 +281,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T02:53:13.697Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/?selftest=1
 - Zakres:
- - Opera otworzyła preview GIF Maker na aktualnej gałęzi po hardeningu.
- - Selftest: 17/17 PASS — recognized, decoded, fileCount, reorderControls, noExternalRequests, preview, resultCreated, gifMime, gifHeader, gifTrailer, gifSize, gifFrames, downloadLink, gifDecoded, transparentFlag, transparentCorner oraz noExternalRequestsAfterExport.
- - Odczytano 3/3 syntetyczne PNG 48×48; wygenerowano GIF 3 klatki / 24 FPS / około 1,4 KB.
- - Strona pokazała Blob image/gif i link „Pobierz GIF”.
- - Samosprawdzian nie wykazał zewnętrznych żądań.
+  - Opera otworzyła preview GIF Maker na aktualnej gałęzi po hardeningu.
+  - Selftest: 17/17 PASS — recognized, decoded, fileCount, reorderControls, noExternalRequests, preview, resultCreated, gifMime, gifHeader, gifTrailer, gifSize, gifFrames, downloadLink, gifDecoded, transparentFlag, transparentCorner oraz noExternalRequestsAfterExport.
+  - Odczytano 3/3 syntetyczne PNG 48×48; wygenerowano GIF 3 klatki / 24 FPS / około 1,4 KB.
+  - Strona pokazała Blob image/gif i link „Pobierz GIF”.
+  - Samosprawdzian nie wykazał zewnętrznych żądań.
 - Granice: Nie kliknięto linku ani nie zweryfikowano pliku na dysku. To syntetyczne klatki 48×48, nie realny render 3D ani test Właściciela. Nie jest to dowód MP4/WebM.
 
 ### guest-bundle-ci-1098 — PASS / CI-current-branch
@@ -291,11 +294,11 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T09:31:45Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49254899067
 - Zakres:
- - node --test: 1098 tests, 1098 pass, 0 fail, 0 skipped.
- - tools/straznik.mjs --tree HEAD: success.
- - tools/drogi.mjs --raport DROGI.md and git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success on this code commit before the checkpoint-only follow-up.
- - The added generator test verifies one inline ES-module script, no unresolved import/export, no Worker, no external scripts/styles and exact equality between generated and checked-in guest.html.
+  - node --test: 1098 tests, 1098 pass, 0 fail, 0 skipped.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md and git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success on this code commit before the checkpoint-only follow-up.
+  - The added generator test verifies one inline ES-module script, no unresolved import/export, no Worker, no external scripts/styles and exact equality between generated and checked-in guest.html.
 - Granice: CI proves repository tests and generated-artifact reproducibility for this SHA. It does not prove real-render quality, physical disk download or production Miejsce record parity.
 
 ### guest-selftest-preview-17 — PASS / P3-synthetic
@@ -304,9 +307,9 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T09:31:30Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&hosttest=1
 - Zakres:
- - Opera loaded the updated generated guest directly from the current branch preview.
- - Browser selftest reported 17/17 PASS on three synthetic PNG files 48×48 imported out of order.
- - GIF output was image/gif, 3 frames, 24 FPS, approximately 1.4 KB; sequence detection, preview, GIF header/trailer, decoded first frame, transparency and resource timing checks passed.
+  - Opera loaded the updated generated guest directly from the current branch preview.
+  - Browser selftest reported 17/17 PASS on three synthetic PNG files 48×48 imported out of order.
+  - GIF output was image/gif, 3 frames, 24 FPS, approximately 1.4 KB; sequence detection, preview, GIF header/trailer, decoded first frame, transparency and resource timing checks passed.
 - Granice: Standalone selftest was outside the sandbox (GUEST_MODE=false). It does not prove host bridge; that is recorded separately as P2. Synthetic files do not assess actual 3D render quality.
 
 ### guest-hosttest-opera-p2 — PASS / P2-preview-host-bridge
@@ -315,10 +318,10 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T09:32:00Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/
 - Zakres:
- - Opera fixture reported PASS with sandbox allow-scripts allow-pointer-lock, without allow-downloads and allow-same-origin.
- - The guest's hello was received; fixture returned hi with okno/2 and export_file.
- - Exactly one Blob was received; MIME was image/gif, bytes began GIF89a and ended with trailer 0x3b.
- - Host ACK was sent and received by the guest; fixture counted exactly one export request.
+  - Opera fixture reported PASS with sandbox allow-scripts allow-pointer-lock, without allow-downloads and allow-same-origin.
+  - The guest's hello was received; fixture returned hi with okno/2 and export_file.
+  - Exactly one Blob was received; MIME was image/gif, bytes began GIF89a and ended with trailer 0x3b.
+  - Host ACK was sent and received by the guest; fixture counted exactly one export request.
 - Granice: Preview integration test on three synthetic 48×48 PNGs. It proves guest-to-host Blob transfer and ACK in this fixture, not production deployment, physical disk download, real 3D quality or Owner acceptance.
 
 ### signature-first-ci-code-1099 — PARTIAL_PASS / CI-code
@@ -327,10 +330,10 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T12:35:53Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49287258821
 - Zakres:
- - node --test: 1099 tests, 1099 pass, 0 fail, 0 skipped.
- - tools/straznik.mjs --tree HEAD: success; it emitted 1033 informational warnings, which the project guard explicitly permits.
- - tools/drogi.mjs --raport DROGI.md: all 29/29 documents reachable; git diff --exit-code DROGI.md: success.
- - The final tools/kontynuacja.mjs --check rejected five code files as uncheckpointed drift because the old anchor was still 3e0d3f67; the current checkpoint advances the anchor to this exact tested SHA.
+  - node --test: 1099 tests, 1099 pass, 0 fail, 0 skipped.
+  - tools/straznik.mjs --tree HEAD: success; it emitted 1033 informational warnings, which the project guard explicitly permits.
+  - tools/drogi.mjs --raport DROGI.md: all 29/29 documents reachable; git diff --exit-code DROGI.md: success.
+  - The final tools/kontynuacja.mjs --check rejected five code files as uncheckpointed drift because the old anchor was still 3e0d3f67; the current checkpoint advances the anchor to this exact tested SHA.
 - Granice: This run is not a full workflow PASS. All code/tests/guard/docs steps passed; only the stale handoff anchor failed. A new CI run is required after this checkpoint commit.
 
 ### signature-first-selftest-18 — PASS / P3-synthetic
@@ -339,9 +342,9 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T12:35:00Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&rev=9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda
 - Zakres:
- - Opera loaded preview containing the exact source changes from this SHA.
- - Browser selftest reported 18/18 PASS on three synthetic PNGs, each named with .frame rather than .png and carrying MIME application/octet-stream.
- - Importer accepted and decoded all 3 files from their PNG byte signatures; sequence sorted correctly; output GIF was image/gif, 3 frames, 24 FPS, approximately 1.4 KB.
+  - Opera loaded preview containing the exact source changes from this SHA.
+  - Browser selftest reported 18/18 PASS on three synthetic PNGs, each named with .frame rather than .png and carrying MIME application/octet-stream.
+  - Importer accepted and decoded all 3 files from their PNG byte signatures; sequence sorted correctly; output GIF was image/gif, 3 frames, 24 FPS, approximately 1.4 KB.
 - Granice: Synthetic 48×48 PNGs. This validates the import gate and GIF selftest, not real render quality, phone behavior, large-memory behavior or physical disk download.
 
 ### signature-first-hosttest-p2 — PASS / P2-preview-host-bridge
@@ -350,9 +353,9 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T12:36:00Z
 - Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/?rev=9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda
 - Zakres:
- - Opera fixture reported PASS with sandbox allow-scripts allow-pointer-lock, without allow-downloads and allow-same-origin.
- - Outer host received hello, returned hi with okno/2 and export_file, accepted one Blob whose MIME was image/gif and bytes began GIF89a and ended with trailer 0x3b, then sent ACK.
- - Guest selftest also reported hostExportAcknowledged: OK.
+  - Opera fixture reported PASS with sandbox allow-scripts allow-pointer-lock, without allow-downloads and allow-same-origin.
+  - Outer host received hello, returned hi with okno/2 and export_file, accepted one Blob whose MIME was image/gif and bytes began GIF89a and ended with trailer 0x3b, then sent ACK.
+  - Guest selftest also reported hostExportAcknowledged: OK.
 - Granice: Preview fixture with three synthetic images. Proves guest-to-host Blob transfer and ACK; it does not prove production parity, physical disk download or Owner acceptance.
 
 ### signature-first-full-ci-1099 — PASS / CI-full-checkpoint
@@ -361,19 +364,41 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Sprawdzono: 2026-12-14T12:39:18Z
 - Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49287951437
 - Zakres:
- - node --test: 1099 tests, 1099 pass, 0 fail, 0 skipped.
- - tools/straznik.mjs --tree HEAD: success; 1033 informational warnings were explicitly permitted.
- - tools/drogi.mjs --raport DROGI.md: all 29/29 documents reachable; git diff --exit-code DROGI.md: success.
- - node tools/kontynuacja.mjs --check: success; anchor ancestry, expected doc-only changes, synchronized JSON/Markdown and clean working tree all passed.
+  - node --test: 1099 tests, 1099 pass, 0 fail, 0 skipped.
+  - tools/straznik.mjs --tree HEAD: success; 1033 informational warnings were explicitly permitted.
+  - tools/drogi.mjs --raport DROGI.md: all 29/29 documents reachable; git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success; anchor ancestry, expected doc-only changes, synchronized JSON/Markdown and clean working tree all passed.
 - Granice: CI proves repository tests, guardrails and continuity. It does not prove real 3D render quality, phone behavior, large-sequence memory, production Miejsce parity or physical disk download.
+
+### sequence-organ-selftest — PASS / P3-synthetic
+- SHA dowodu: `fba40ceb84ceaba3bafe8b80e0f3b06578702892`
+- Ref dowodu: `experiment/sequence-workbench-bridge`
+- Sprawdzono: 2026-12-14T13:33:13.965Z
+- Źródło: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/sekwencja/?selftest=1&rev=fba40ceb84ceaba3bafe8b80e0f3b06578702892
+- Zakres:
+  - Opera screenshot on exact branch preview showed SELFTEST PASS.
+  - Four inputs produced one ordered candidate with the expected missing index 3 and one unmatched notes.txt.
+  - The same sequence-names.mjs source is imported by GIF Maker and the standalone Sequence page.
+- Granice: Synthetic names only, not a file-content import test, not a second independent consumer, not a cross-guest RPC test and not Owner acceptance.
+
+### production-export-file-fixture — PASS / P2-production-host-fixture
+- SHA dowodu: `af252d030e5872bda1954457027de3f08046d40a`
+- Ref dowodu: `main`
+- Sprawdzono: 2026-12-14T13:33:13.965Z
+- Źródło: https://jaskinia.jozzpoly.workers.dev/proby/export-file/
+- Zakres:
+  - Opera observed 4/4 PASS in the production Worker sandbox fixture.
+  - A valid 68-byte Blob reached the host callback and the guest received an ACK.
+  - The host rejected .html active extension and text/html active MIME.
+- Granice: The fixture uses its own host implementation; it does not prove that the current full Jaskinia face sends export_file in hi.umie, that Recipe is embedded successfully, or that a user completed a physical disk download.
 
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T13:17:00Z
+Sprawdzone: 2026-12-14T13:33:13.965Z
 
 - **working_repository**: Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.
 - **working_branch**: experiment/sequence-workbench-bridge
-- **working_head**: fba40ceb84ceaba3bafe8b80e0f3b06578702892
+- **working_head**: fba40ceb84ceaba3bafe8b80e0f3b06578702892 (ostatni commit kodu; dokumentacja/checkpoint była aktualizowana później)
 - **main_relation**: 41 ahead / 0 behind before this checkpoint-only commit; main untouched.
 - **donor_gif_branch**: probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.
 - **donor_first_probe_branch**: probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.
@@ -391,12 +416,15 @@ Sprawdzone: 2026-12-14T13:17:00Z
 - **production_host_export_status**: Merged and CI 1420 PASS; last production /api/zdrowie check still showed old Worker build (2026-12-13T22:03:43.877967Z), so live deployment is not confirmed.
 - **miejsce_write_status**: Production API reports access:false and zmienneAccess:false in this session; no Miejsce write attempted.
 - **branch_relation_to_main**: 47 ahead / 1 behind; feature branch remains diverged because main has an independent merge commit; main is untouched.
-- **current_ci**: GitHub Actions run 49294562567 dla exact SHA fba40ceb84ceaba3bafe8b80e0f3b06578702892 zakończony failure tylko na node tools/kontynuacja.mjs --check: uncheckpointed drift after state anchor = public/narzedzia/sekwencja/index.html. Node tests, tree guard, DROGI 29/29 i brak diffu DROGI przeszły. Po dodaniu pliku do jawnego expected_changes trzeba ponowić CI.
+- **current_ci**: Run 49295691253 on HEAD 2b55424fd1fbdda0d7cc44baab72802f8196fec7: Node tests, tree guard and DROGI passed; continuity check failed because manually rendered KONTYNUACJA.md differed from tools/kontynuacja.mjs whitespace indentation. KONTYNUACJA.md is now regenerated using exact source rules; rerun CI.
 - **preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/proby/gif-maker-gosc/ — Opera fixture PASS; sandbox lacks allow-downloads and allow-same-origin; hello/hi, one valid GIF Blob and host ACK verified.
 - **standalone_preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/guest?selftest=1&rev=9b9743a9ba3dbe7f3cb3d451cfa1aab1c0ebafda — Opera selftest 18/18 PASS on 3 synthetic PNG 48×48 with .frame extension and application/octet-stream MIME; not an Owner quality test.
 - **production**: Production /api/zdrowie last observed build id 05b1ee2c-c4e9-40e4-a1d4-ce4025e7, uploaded 2026-12-14T07:14:36.586383Z. Production Miejsce lists gosc/1 GIF Maker and code SHA 6c8e55c2..., but exact parity with current GitHub artifact is unverified.
 - **place_write_access**: No Jaskinia/Miejsce write action is exposed in the connected tool set in this session. No access boundary was bypassed; production record was only read.
-- **sequence_preview**: 14 XII 13:15 UTC: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/sekwencja/?selftest=1&rev=fba40ceb84ceaba3bafe8b80e0f3b06578702892 zwrócił 404 przez TinyFish; brak jeszcze próby dynamicznej w Operze. Nie przypisywać tej stronie runtime PASS.
+- **sequence_preview**: Opera, 14 XII 2026: dokładny branch preview /narzedzia/sekwencja/?selftest=1&rev=fba40ceb84ceaba3bafe8b80e0f3b06578702892 wyświetlił SELFTEST PASS. HTTP 404 z pierwszego odczytu nie powtórzył się; strona i moduł załadowały się. Wynik syntetyczny: 4 wejścia, 1 kandydat, wykryta luka 3, 1 unmatched.
+- **production_islands**: Miejsce /api/srodowisko/spis snapshot: akt 6360; GIF Maker v4 kod c4d18a6b... modified by agent-muse-2 2026-12-14T13:12:47Z; Recipe new gosc/1 q0h3428aeva0qstr6fqbg2w3js code 75c9c389... created 13:13:00Z; Sequence nm9... code fd1192da...; Time 5y... code 58817a8c...; no kod/1 records listed. Opera directly observed dynamic analysis output in Sequence, time→frame output in Czas, and Recipe JSON generation. Production host fixture /proby/export-file/: 4/4 PASS.
+- **host_export**: Main commit af252d030e5872bda1954457027de3f08046d40a (PR #212) implements export_file; host-related source blob SHAs in main and branch are identical. Production /proby/export-file/ fixture passed in Opera 4/4. Full-face test with embedded Recipe remains pending. /api/zdrowie last reported Worker build 05b1ee2c... uploaded 2026-12-14T07:14:36Z; not used alone as proof that an opened Jaskinia page has refreshed assets.
+- **automation_limit**: TinyFish full-face automation request did not start because wallet balance was -0.28 USD; no click, file download or persistent change was performed. Opera was used only for direct read/screenshot and the fixture was allowed to run itself.
 
 ## Kontrakt odzyskiwania
 
