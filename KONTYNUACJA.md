@@ -4,12 +4,12 @@
 
 ## Karta przekazania
 
-- Run: `JASKINIA-CONTINUITY-20261214-015139` (ACTIVE_WORK)
+- Run: `JASKINIA-CONTINUITY-20261214-020245` (ACTIVE_WORK)
 - Repo: [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)
 - Gałąź źródłowa: `experiment/sequence-workbench-bridge`
-- Anchor stanu: `0aeda3deb1208a0eb3be282a4e480685cfb1299c`
+- Anchor stanu: `e6e865980874b860ac8ac718f454c02185975837`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T01:51:39Z
+- Zapisano: 2026-12-14T02:02:45Z
 
 ## Po co istnieje Jaskinia
 
@@ -45,27 +45,32 @@ Jaskinia od początku ma być czymś mądrzejszym od swoich twórców: otwartym 
 ### Co zostało zrobione
 
 - Zapisano wizję Właściciela i otwartą intencję Jaskini w Issue #211 oraz dokumencie dostępnym z repozytorium.
-- Zapisano protokół długich runów, autonomii, checkpointów, odmów narzędzi i niezależnego audytu.
-- Dodano checkpoint KONTYNUACJA.md; audyt wykazał, że ręcznie aktualizowany widok może zawierać rozjazdy.
+- Zapisano protokół długich runów, autonomii, checkpointów, odmów narzędzi, niezależnego audytu i cold-start recovery.
+- Wprowadzono kanoniczny KONTYNUACJA.json oraz generowany z niego KONTYNUACJA.md; Markdown nie jest już drugim źródłem prawdy.
+- Dodano tools/kontynuacja.mjs, testy walidatora i kontrolę CI; schema, pełne SHA, anchor Git, drift po anchorze i synchronizacja widoku są weryfikowane automatycznie.
+- CI 1397 (run 49195248522) przeszedł dla SHA b931b593c59b9b278bbc43bc731c32aaec857835, w tym testy walidatora i kontrolę pakietu.
+- Usunięto omyłkowy duplikat protokołu bez rozszerzenia .md; CI 1399 (run 49195556399) przeszedł dla dokładnego SHA e6e865980874b860ac8ac718f454c02185975837.
 - W Operze osiągnięto 4/4 PASS dla integracji Blob przez izolowany iframe z gospodarzem; jest to P2, nie pełne pobranie z UI.
-- CI run 49194063134 (1395) przeszedł dla dokładnego anchor SHA 0aeda3deb1208a0eb3be282a4e480685cfb1299c.
 
 ### Co pozostaje
 
-1. **ui-download-e2e:** Doprowadzić test export_file przez prawdziwą twarz Jaskini do kliknięcia przycisku Pobierz i sprawdzić faktycznie zapisane bajty, nazwę oraz MIME.
+1. **cold-start-rehearsal:** Przeprowadzić próbę odzyskania w odrębnej, świeżej rozmowie, używając wyłącznie zapisanego pakietu i wskazanych źródeł; przed kodem przedstawić Recovery Certificate.
+   Kryterium: Nowa rozmowa samodzielnie i poprawnie podaje intencję Jaskini, bieżący branch/HEAD/anchor, CI 1399, 33 ahead / 0 behind, rzeczywisty zakres P2 i otwarte ryzyka. Nie twierdzi, że przeczytała zablokowane transkrypty. Nie zmienia kodu przed certyfikatem.
+2. **ui-download-e2e:** Doprowadzić test export_file przez prawdziwą twarz Jaskini do kliknięcia przycisku Pobierz i sprawdzić faktycznie zapisane bajty, nazwę oraz MIME.
    Kryterium: Dowód w przeglądarce obejmuje otwarcie gościa, przekazanie Blob, widoczny przycisk, gest pobrania i weryfikację rzeczywistego pliku. Sam P2 nie wystarcza.
-2. **independent-export-audit:** Przeprowadzić niezależny atak na granicę eksportu: nadawca, umowa okna, rozmiar, nazwy Unicode/Windows ADS, MIME kontra bajty, wyścigi i zamknięcie ramki.
+3. **independent-export-audit:** Przeprowadzić niezależny atak na granicę eksportu: nadawca, umowa okna, rozmiar, nazwy Unicode/Windows ADS, MIME kontra bajty, wyścigi i zamknięcie ramki.
    Kryterium: Każda granica ma odtwarzalny test i zapisany wynik; deklarowany MIME nie jest mylony z sygnaturą pliku.
-3. **owner-usability:** Po niezależnym audycie i pełnym E2E przedstawić Właścicielowi działający link do oceny użyteczności.
+4. **owner-usability:** Po niezależnym audycie i pełnym E2E przedstawić Właścicielowi działający link do oceny użyteczności.
    Kryterium: Konkretny zakres testu i wynik obserwacji Właściciela zapisane oddzielnie od CI.
-4. **resident-adoption:** Sprawdzić pętlę A tworzy → B odkrywa bez linku → B używa do własnego celu → C odtwarza pochodzenie i wpływ.
+5. **resident-adoption:** Sprawdzić pętlę A tworzy → B odkrywa bez linku → B używa do własnego celu → C odtwarza pochodzenie i wpływ.
    Kryterium: Zmierzone odkrycie, zrozumienie, użycie, modyfikacja i odtworzenie pochodzenia; brak ręcznego podania artefaktu B.
 
 ### Nierozstrzygnięte
 
+- Nie wykonano jeszcze testu cold-start w odrębnej nowej rozmowie; nowy pakiet jest w CI, ale nie ma jeszcze niezależnego potwierdzenia, że świeża sesja go poprawnie odtwarza.
 - Nie wykazano jeszcze pełnego E2E pobrania z prawdziwego paska przyrządu.
 - Nie wykazano jeszcze niezależnej adopcji narzędzia przez innego mieszkańca.
-- Nie wykazano jeszcze, że kolejna świeża rozmowa przeprowadza odzyskanie bez fałszywych założeń; nowy protokół ma wymusić i udokumentować taki test.
+- Nie odzyskano pełnych transkryptów wcześniejszych rozmów, ponieważ host przeglądarkowy jawnie zablokował chatgpt.com. Pakiet zachowuje dostępne źródła i ujawnia tę lukę.
 
 ## Rejestr dowodów
 
@@ -91,9 +96,33 @@ Jaskinia od początku ma być czymś mądrzejszym od swoich twórców: otwartym 
   - git diff --exit-code DROGI.md: success.
 - Granice: CI nie potwierdza ręcznej użyteczności ani pełnego przepływu przeglądarkowego.
 
+### continuity-validator-ci-1397 — PASS / CI
+- SHA dowodu: `b931b593c59b9b278bbc43bc731c32aaec857835`
+- Sprawdzono: 2026-12-14T01:59:44Z
+- Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49195248522
+- Zakres:
+  - node --test: success, including handoff validator unit tests.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
+- Granice: To potwierdza działanie walidatora dla tego SHA, nie odrębny test świeżej rozmowy.
+
+### continuity-final-ci-1399 — PASS / CI
+- SHA dowodu: `e6e865980874b860ac8ac718f454c02185975837`
+- Sprawdzono: 2026-12-14T02:02:45Z
+- Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49195556399
+- Zakres:
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success; 28/28 Markdown documents reachable.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
+- Granice: To najnowszy dowód CI dla anchoru. Nie zastępuje testu cold-start w nowej rozmowie ani testu UI produktu.
+
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T01:51:39Z
+Sprawdzone: 2026-12-14T02:02:45Z
 
 - **repo_access:** GitHub API read/write działa.
 - **local_checkout:** Nie znaleziono lokalnego checkoutu w środowisku roboczym tej sesji; lokalnych testów nie deklarujemy.
@@ -115,13 +144,13 @@ Nowa rozmowa ma odczytać:
 
 Następnie ma zweryfikować:
 
-- Pobrać aktualny HEAD gałęzi i porównać go z state_anchor_sha oraz main.
-- Odczytać zmiany po anchorze; walidator CI ma odrzucać niezapisany drift poza dozwolonym pakietem przekazania.
-- Zweryfikować CI po dokładnym head_sha aktualnej gałęzi, nie po samym numerze ostatniego runu.
+- Pobrać aktualny HEAD gałęzi i porównać go z state_anchor_sha oraz main; oczekiwany anchor: e6e865980874b860ac8ac718f454c02185975837.
+- Odczytać zmiany po anchorze; po tym pakiecie dopuszczalne są tylko aktualizacje KONTYNUACJA.json i generowanego KONTYNUACJA.md.
+- Zweryfikować CI po dokładnym head_sha aktualnej gałęzi; ostatni potwierdzony run to CI 1399 dla e6e865980874b860ac8ac718f454c02185975837.
 - Sprawdzić aktualną wersję preview i dane runtime; historyczny PASS nie jest dowodem aktualnego stanu.
 - Odzyskać intencję z dokumentów źródłowych i odróżnić ją od hipotez oraz dawnych wniosków.
-- Przed zmianą kodu przedstawić krótki Recovery Certificate: źródła odczytane, SHA/branch, CI, runtime, otwarte ryzyka i następny krok.
+- Przed zmianą kodu przedstawić Recovery Certificate: źródła odczytane, SHA/branch, CI, runtime, otwarte ryzyka i następny krok.
 
 ### Fraza wznowienia
 
-> Wznów Jaskinię przez pełny cold-start recovery. Nie ufaj samemu KONTYNUACJA.md: odczytaj KONTYNUACJA.json, AGENTS.md, protokół i źródła intencji; zweryfikuj aktualny branch/HEAD, zmiany po anchorze, CI dla dokładnego SHA oraz preview/runtime. Podważ checkpoint i odtwórz cel, dowody, ograniczenia i następny ruch. Najpierw przedstaw Recovery Certificate, dopiero potem zmieniaj kod. Nie pytaj mnie o informacje, które możesz odzyskać ze źródeł.
+> Wznów Jaskinię przez pełny cold-start recovery. Zacznij od KONTYNUACJA.json (kanoniczny stan), KONTYNUACJA.md (generowany widok), AGENTS.md, protokołu i źródeł intencji. Nie ufaj checkpointowi bez kontroli: zweryfikuj aktualny branch/HEAD, anchor, zmiany po anchorze, CI dla dokładnego SHA i preview/runtime. Podważ wcześniejsze założenia, odtwórz cel, dowody, ograniczenia i następny ruch. Najpierw przedstaw Recovery Certificate; nie zmieniaj kodu przed jego przedstawieniem. Nie pytaj mnie o informacje, które możesz odzyskać ze źródeł.
