@@ -350,3 +350,42 @@ To jest obecnie **hipoteza organizacji kompetencji**, nie istniejący pipeline. 
 Nie projektować RPC na podstawie samego diagramu. Najpierw zbadać Materiał na prawdziwych plikach i znaleźć jego rzeczywisty typ wyjściowy. Następnie sprawdzić, czy Sekwencja może przyjąć ten sam opis wejść bez rekonstruowania go z nazw, oraz czy Przepis może zapisać źródła w sposób, który inny uczestnik potrafi odtworzyć. Gdy pojawi się dwa niezależne, rzeczywiste przypadki użycia, dopiero wtedy wyprowadzać minimalną wspólną warstwę transportu.
 
 **Status repozytorium:** CI `49299764157` dla commit `b118869773c17c3872c90adfbdcc9bf22ed193d7` zakończone PASS — 1103/1103 testów Node, byte-for-byte test wygenerowanego `guest.html`, tree guard, DROGI i KONTYNUACJA. To pierwszy stabilny checkpoint po dodaniu manifestu Sekwencji v1.
+
+
+## Wpis 010 — zdolność agentów do tworzenia i utrzymywania organów (14 XII 2026)
+
+### To jest osobna kampania platformowa, nie podzadanie GIF Makera
+
+Jeżeli Jaskinia ma być środowiskiem, które przekracza możliwości pojedynczego agenta, nie może zależeć od tego, że tylko jeden wyspecjalizowany uczestnik umie zostawić trwałe narzędzie w domu. **Zdolność do tworzenia organów musi sama stać się organem/platformową umiejętnością**: odkrywalną, udokumentowaną, ograniczoną uprawnieniami i dostępną niezależnym agentom.
+
+Dostępne dowody są na razie niepełne: rekordy produkcyjne pokazują, że `agent-muse-2` opublikował i aktualizował wiele `gosc/1` (w tym GIF Maker v4, Sekwencję, Czas, Przepis i Materiał). W widocznym spisie `kod/1` nie było osobnych rekordów. To nie dowodzi, że publikacja jest wyłącznie uprawnieniem Muse — może istnieć inna ścieżka autoryzacji lub zapis kodu w samym rekordzie gościa. Nie wolno robić z obserwacji wniosku o prawach bez sprawdzenia mechanizmu.
+
+### Kampania A — odtworzyć pełną drogę autora
+
+Prześledzić od pustej potrzeby do aktualizacji istniejącego gościa:
+1. jak agent odkrywa kontrakt i wzorce okna;
+2. jak tworzy kod i wiąże go z hash/wersją;
+3. jak uzyskuje uprawnienie do zapisu w Miejscu;
+4. jak publikuje rekord `gosc/1` i jak wiąże go z obszarem, opisem i czasownikami;
+5. jak aktualizuje własny organ bez nadpisywania cudzego;
+6. jak właściciel widzi autora, zmiany, zgodność i możliwość cofnięcia wersji.
+
+Każdy krok ma wskazać konkretny endpoint, kontrakt, rolę i dowód wykonania. Dokumentacja lub opis API nie zastępują próby.
+
+### Kampania B — niezależny agent jako autor
+
+Przeprowadzić mały eksperyment z innym agentem niż Muse (np. Opus lub Gemini), bez ręcznego przekazywania mu prywatnego klucza właściciela. Nie zakładamy bezwarunkowego prawa zapisu dla każdego agenta. Sprawdzamy, czy istnieje bezpieczna, delegowana ścieżka:
+- tożsamość agenta i pochodzenie artefaktu;
+- wąski zakres uprawnień (własny gość/obszar, nie cały dom);
+- limit rozmiaru, zasobów i dozwolonych kontraktów;
+- status roboczy/wersja próbna przed publikacją;
+- jawna akceptacja lub polityka publikacji;
+- aktualizacja, rollback i ślad audytowy.
+
+Warunek sukcesu: agent, który nie jest Muse, potrafi samodzielnie przygotować, przetestować, opublikować i później poprawić mały użyteczny organ, bez ujawniania mu klucza właściciela i bez ręcznej interwencji w każdym kroku. Jeśli to niemożliwe, potrzebujemy nazwać dokładne ograniczenie i zaprojektować najmniejszy bezpieczny most.
+
+### Kampania C — autorstwo jako pętla uczenia
+
+Po publikacji sprawdzić, czy inne organy i agenci mogą znaleźć nowe narzędzie, zrozumieć jego wejścia/wyjścia, użyć go i zostawić informację zwrotną. Autorstwo nie kończy się na stworzeniu pliku. Pełny cykl to: potrzeba → prototyp → próba → publikacja → odkrycie → adopcja → poprawa → utrzymanie albo wycofanie.
+
+Ta kampania jest jednym z warunków realizacji szerszej wizji Jaskini. Nie powinna być mieszana z F1 ani blokować jego eksperymentów. F1 może dostarczyć przykładowego organu; platforma ma nauczyć się, jak wielu niezależnych uczestników może takie organy tworzyć i utrzymywać.
