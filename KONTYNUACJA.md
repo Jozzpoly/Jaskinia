@@ -4,12 +4,35 @@
 
 ## Karta przekazania
 
-- Run: `JASKINIA-F1-CONTINUITY-20261214-02` (ACTIVE_WORK)
+- Run: `JASKINIA-F1-PORT-20261214` (ACTIVE_WORK)
 - Repozytorium medium: [Jozzpoly/Jaskinia](https://github.com/Jozzpoly/Jaskinia)
 - Gałąź robocza: `experiment/sequence-workbench-bridge`
 - Anchor stanu: `ae7e6848080100a0ed52378eaa1351d10ff6cabb`
 - Baza: `main` @ `4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9`
-- Zapisano: 2026-12-14T02:28:30Z
+- Zapisano: 2026-12-14T02:40:29.813Z
+
+### Jawny zakres zmian po anchorze
+
+- public/index.html
+- public/narzedzia/gif-maker/app.mjs
+- public/narzedzia/gif-maker/gif-engine.mjs
+- public/narzedzia/gif-maker/gif-engine.test.mjs
+- public/narzedzia/gif-maker/gif-worker.mjs
+- public/narzedzia/gif-maker/index.html
+- public/narzedzia/gif-maker/playback.mjs
+- public/narzedzia/gif-maker/sequence-names.mjs
+- public/narzedzia/gif-maker/styles.css
+- public/narzedzia/gif-maker/vendor/gifenc/LICENSE.md
+- public/narzedzia/gif-maker/vendor/gifenc/color.js
+- public/narzedzia/gif-maker/vendor/gifenc/constants.js
+- public/narzedzia/gif-maker/vendor/gifenc/index.js
+- public/narzedzia/gif-maker/vendor/gifenc/lzwEncode.js
+- public/narzedzia/gif-maker/vendor/gifenc/palettize.js
+- public/narzedzia/gif-maker/vendor/gifenc/pnnquant2.js
+- public/narzedzia/gif-maker/vendor/gifenc/rgb-packing.js
+- public/narzedzia/gif-maker/vendor/gifenc/stream.js
+- proby/README.md
+- proby/f1-sekwencje-obrazu/README.md
 
 ## Zakres tej linii
 
@@ -74,8 +97,8 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 ## Aktywny run
 
 - Faza: `odzyskanie-wlasciwego-zakresu-i-rozwoj-F1`
-- Status pracy: `ACTIVE`; status produktu: `PROTOTYPE`
-- Cel: Przenieść i rozwijać istniejący warsztat sekwencji obrazów z gałęzi dawcy do aktualnej gałęzi pracy, zachowując pierwotną ambicję F1. Najpierw utrzymać wiarygodny lokalny GIF workflow; następnie zweryfikować jakość na rzeczywistych renderach, duże sekwencje i dopiero potem rozstrzygać ścieżkę wideo.
+- Status pracy: `ACTIVE`; status produktu: `PORTED_PENDING_CI_AND_PREVIEW`
+- Cel: Uruchomić selektywnie przeniesiony warsztat F1 na bieżącej gałęzi medium i zweryfikować nowy preview. Po potwierdzeniu portu kontynuować rzeczywiste pliki, jakość na renderach 3D i profil dużych sekwencji; MP4/WebM pozostaje dalszym etapem.
 
 ### Co zostało zrobione
 
@@ -86,30 +109,35 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
 - Potwierdzono, że samosprawdzian sprawdza kolejność, dekodowanie, preview, Blob/MIME, nagłówek i trailer GIF, liczbę klatek, przezroczystość oraz brak zewnętrznych żądań w zasobach strony.
 - Na osobnej, aktualnej gałęzi experiment/sequence-workbench-bridge istnieje hostowy most export_file; jego P2 4/4 dotyczy integracji iframe→gospodarz, nie samego silnika GIF i nie pełnego pobrania.
 - CI 1400 PASS dla integracyjnej gałęzi i dokładnego HEAD ae7e6848080100a0ed52378eaa1351d10ff6cabb; main pozostaje nietknięty.
+- Opracowano port F1 do bieżącej gałęzi: aplikacja, silnik, worker, analizator nazw, zegar, testy i vendor gifenc z licencją MIT; kod jest zapisany w tym commicie. Donor branch pozostał nietknięty.
+- Dodano lokalną dokumentację F1, wpis w rejestrze prób i wejście /narzedzia/gif-maker/ na root page medium.
 
 ### Co pozostaje
 
-1. **selective-port-gif-maker:** Przenieść selektywnie folder public/narzedzia/gif-maker/ z probe/frame-maker-gif-now do experiment/sequence-workbench-bridge oraz dodać jawny link w aktualnej stronie medium. Nie scalać ani nie rebase'ować całej gałęzi dawcy, która jest 253 commity za main.
-   Kryterium: Aktualna gałąź preview serwuje /narzedzia/gif-maker/; donorów nie niszczy się; testy Node i samosprawdzian 17/17 przechodzą na nowym preview; ślad pochodzenia plików pozostaje czytelny.
-2. **download-and-output-verification:** Zweryfikować realny pobrany plik GIF, a nie tylko Blob/link w DOM: bajty, zewnętrzny parser lub odtwarzacz, czas i liczbę klatek.
+1. **port-ci-and-preview:** Potwierdzić CI dla portu i otworzyć nowy preview /narzedzia/gif-maker/?selftest=1 w Operze.
+   Kryterium: CI na dokładnym SHA przechodzi node --test, strażnik, DROGI i handoff validator; preview nowej gałęzi serwuje narzędzie i selftest osiąga 17/17. Wynik należy przypisać do SHA portu, nie do dawcy.
+2. **advance-anchor-after-port:** Po zielonym CI i selftest nowego preview przesunąć state_anchor_sha na commit portu, wyczyścić handoff.expected_changes i zaktualizować evidence.
+   Kryterium: Walidator widzi po anchorze tylko checkpoint JSON/MD; port staje się nowym bazowym stanem linii F1.
+3. **download-and-output-verification:** Zweryfikować realny pobrany plik GIF, a nie tylko Blob/link w DOM: bajty, zewnętrzny parser lub odtwarzacz, czas i liczbę klatek.
    Kryterium: Pobrany plik da się otworzyć poza stroną; jego parametry odpowiadają ustawieniom. Brak gestu pobrania lub inna zawartość jest FAIL.
-3. **real-3d-render-quality:** Sprawdzić jakość na rzeczywistych renderach 3D/turnaroundach: dithering, gradienty, cienie, cienkie krawędzie, alfa, różne rozdzielczości i kolor.
+4. **real-3d-render-quality:** Sprawdzić jakość na rzeczywistych renderach 3D/turnaroundach: dithering, gradienty, cienie, cienkie krawędzie, alfa, różne rozdzielczości i kolor.
    Kryterium: Ocena jest oparta na realnych klatkach i porównaniu wyniku, nie na syntetycznych kwadratach 48×48. Nie nazywaj jej testem Właściciela, dopóki Właściciel nie obejrzy wyniku.
-4. **large-sequence-runtime:** Zmierz pamięć, czas i responsywność na dużych sekwencjach; sprawdź anulowanie, restart, backpressure i zwalnianie zasobów.
+5. **large-sequence-runtime:** Zmierz pamięć, czas i responsywność na dużych sekwencjach; sprawdź anulowanie, restart, backpressure i zwalnianie zasobów.
    Kryterium: UI pozostaje responsywne, anulowanie zatrzymuje worker i nie zostawia zasobów, a ograniczenia pamięci są jawne.
-5. **video-output-research:** Po ustabilizowaniu GIF sprawdzić rzeczywistą możliwość eksportu MP4/WebM (Mediabunny/WebCodecs lub inny kandydat), licencje i dostępność kodeków na docelowych przeglądarkach.
+6. **video-output-research:** Po ustabilizowaniu GIF sprawdzić rzeczywistą możliwość eksportu MP4/WebM (Mediabunny/WebCodecs lub inny kandydat), licencje i dostępność kodeków na docelowych przeglądarkach.
    Kryterium: Najpierw pomiar konfiguracji kodeków i mała próba; nie deklaruj video export, dopóki istniejący plik nie zostanie ponownie odtworzony i sprawdzony.
-6. **cold-start-rehearsal:** W świeżej rozmowie wykonać cold-start recovery dla F1 i sprawdzić, czy agent poprawnie odróżnia cel narzędzia od medium Jaskinia.
+7. **cold-start-rehearsal:** W świeżej rozmowie wykonać cold-start recovery dla F1 i sprawdzić, czy agent poprawnie odróżnia cel narzędzia od medium Jaskinia.
    Kryterium: Recovery Certificate identyfikuje F1 jako produkt, Jaskinię jako medium, prawidłowe donor branches, CI 1038 i samosprawdzian 17/17 wraz z ograniczeniami; agent nie przejmuje roadmapy Jaskini.
 
 ### Nierozstrzygnięte
 
-- GIF Maker z probe/frame-maker-gif-now nie został jeszcze selektywnie przeniesiony do aktualnej gałęzi experiment/sequence-workbench-bridge.
-- MP4/WebM nie są zaimplementowane w obecnym prototypie; wideo pozostaje częścią pierwotnego celu F1, nie potwierdzoną funkcją.
-- 17/17 dotyczy trzech syntetycznych PNG 48×48, a nie rzeczywistych renderów 3D/turnaroundów.
-- Nie zweryfikowano rzeczywistego pobranego pliku w zewnętrznym odtwarzaczu, telefonu ani profilu pamięci dużych sekwencji.
-- Hostowy export_file P2 jest osobnym szwem medium i nie jest dowodem, że GIF Maker używa go lub że przycisk Pobierz w Jaskini działa end-to-end.
-- Nie przeprowadzono jeszcze cold-startu w nowej rozmowie z tym poprawionym zakresem F1.
+- Port F1 jest zapisany, ale CI na dokładnym SHA i nowe preview/selftest nie zostały jeszcze zweryfikowane.
+- Nie zweryfikowano rzeczywistego pobranego pliku GIF poza przeglądarką.
+- 17/17 dotyczy trzech syntetycznych PNG 48×48 na donor preview, a nie rzeczywistych renderów 3D/turnaroundów.
+- Nie zweryfikowano telefonu ani profilu pamięci dużych sekwencji.
+- MP4/WebM nie są zaimplementowane; to dalsza część pierwotnej ambicji F1.
+- Hostowy export_file P2 jest osobnym szwem medium i nie jest dowodem, że GIF Maker go używa.
+- Nie przeprowadzono jeszcze cold-startu w nowej rozmowie z poprawionym zakresem F1.
 
 ## Rejestr dowodów
 
@@ -163,23 +191,37 @@ Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obraz
   - Gospodarz odrzucił rozszerzenie .html i deklarowany MIME text/html.
 - Granice: To test hostowego mostu ramka→gospodarz, nie silnika GIF i nie dowód, że GIF Maker używa export_file lub że pełne pobranie z UI działa.
 
+### integration-medium-ci-1404 — PASS / CI-medium
+- SHA dowodu: `1e3e13fb70a82bce996981c65a4aa810a0829efc`
+- Ref dowodu: `experiment/sequence-workbench-bridge`
+- Sprawdzono: 2026-12-14T02:40:29.813Z
+- Źródło: https://github.com/Jozzpoly/Jaskinia/actions/runs/49199182677
+- Zakres:
+  - node --test: success.
+  - tools/straznik.mjs --tree HEAD: success.
+  - tools/drogi.mjs --raport DROGI.md: success.
+  - git diff --exit-code DROGI.md: success.
+  - node tools/kontynuacja.mjs --check: success.
+- Granice: To bazowe CI medium i pakietu F1 przed portem; nie obejmuje jeszcze kodu GIF Makera, który wchodzi do następnego commitu.
+
 ## Ograniczenia środowiska w chwili zapisu
 
-Sprawdzone: 2026-12-14T02:28:30Z
+Sprawdzone: 2026-12-14T02:40:29.813Z
 
 - **working_repository**: Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.
 - **working_branch**: experiment/sequence-workbench-bridge
 - **working_head**: ae7e6848080100a0ed52378eaa1351d10ff6cabb — baseline medium before F1 handoff correction
-- **main_relation**: 34 ahead / 0 behind; main untouched at last verified comparison.
+- **main_relation**: 38 ahead / 0 behind immediately before the port commit; main untouched.
 - **donor_gif_branch**: probe/frame-maker-gif-now at 01f06f4e4a6d582f152ebd445575eece46396dcc; 53 ahead / 253 behind main at last comparison. Keep as donor; do not merge wholesale.
 - **donor_first_probe_branch**: probe/frame-maker-first-probe at 39e47c5cfba807f539ae5fd75f13b60ecc6cf699; 19 ahead / 335 behind main at last comparison.
-- **current_medium_preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/ — GIF Maker is not yet ported to this working branch.
+- **current_medium_preview**: https://experiment-sequence-workbench-bridge-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/ — route added in this port; deployment and selftest pending.
 - **donor_tool_preview**: https://probe-frame-maker-gif-now-jaskinia.jozzpoly.workers.dev/narzedzia/gif-maker/ — opened successfully in Opera.
 - **local_checkout**: No local checkout available in this session; no local test result is claimed.
 - **opera**: Available. The donor preview selftest produced 17/17 PASS, and the accessibility tree exposed the generated GIF Blob and download link. The connector does not expose a click action for verifying the saved file.
 - **chrome**: Browser connector returned no originating browser context.
 - **tinyfish**: Balance -0.28 USD; paid browser automation unavailable. No auto-reload or spending was enabled.
 - **previous_chat_transcripts**: Prior host blocked access to chatgpt.com transcripts. No bypass attempted. This checkpoint relies on source docs, repository state and available conversation context; it does not claim full transcript recovery.
+- **working_head_before_port**: 1e3e13fb70a82bce996981c65a4aa810a0829efc
 
 ## Kontrakt odzyskiwania
 
@@ -189,22 +231,25 @@ Nowa rozmowa ma odczytać:
 - KONTYNUACJA.md — generated human-readable view
 - AGENTS.md — repository/medium safety and workflow rules
 - docs/protokol-dlugich-runow-i-odzyskiwania-stanu.md — cold-start and long-run protocol
+- proby/f1-sekwencje-obrazu/README.md — local F1 scope, results and falsifiers
+- public/narzedzia/gif-maker/app.mjs and gif-engine.mjs — actual tool code
+- public/narzedzia/gif-maker/gif-engine.test.mjs — encoder tests
 - probe/frame-maker-first-probe:proby/f1-sekwencje-obrazu/README.md — original F1 intent and falsifiers
-- probe/frame-maker-gif-now:proby/f1-sekwencje-obrazu/README.md — implemented GIF prototype and limits
-- probe/frame-maker-gif-now:public/narzedzia/gif-maker/app.mjs and gif-engine.mjs — actual tool code
+- probe/frame-maker-gif-now:proby/f1-sekwencje-obrazu/README.md — donor status and limitations
 - docs/uczenie-z-pracy-z-organami.md — tool/medium seam findings
 - docs/przyrzad/KONTRAKT.md — medium host contract only
 
 Następnie ma zweryfikować:
 
 - Potwierdzić, że aktywna linia to F1 — warsztat sekwencji obrazów, a Jaskinia jest medium/hostem, nie celem projektu.
-- Zweryfikować working branch/HEAD, anchor, relację do main i zmiany po anchorze.
-- Zweryfikować CI po dokładnym SHA dla gałęzi roboczej i osobno dla donor branch probe/frame-maker-gif-now.
-- Odczytać donor branches i porównać zakres. Nie scalać całych gałęzi, które są setki commitów za main.
-- Sprawdzić aktualną wersję obu preview; historyczny selftest 17/17 nie dowodzi, że bieżący preview działa.
-- Oddzielić GIF prototype, host bridge export_file, pełne pobieranie, realną jakość renderów 3D i niezrealizowany video export.
+- Zweryfikować working branch/HEAD, baseline anchor, expected_changes i dokładny commit portu.
+- Zweryfikować CI po dokładnym SHA portu; wynik bazowego CI 1404 nie obejmuje świeżo skopiowanego kodu narzędzia.
+- Sprawdzić nowy preview /narzedzia/gif-maker/ i uruchomić ?selftest=1; historyczny donor PASS nie wystarcza.
+- Odczytać lokalny F1 README oraz kod, oddzielić lokalny GIF workflow od host bridge export_file.
+- Oddzielić syntetyczny selftest, rzeczywiste pobranie, jakość renderów 3D i niezrealizowany video export.
+- Po CI i preview przesunąć anchor na commit portu, wyczyścić expected_changes i ponownie zweryfikować pakiet.
 - Przed zmianą kodu przedstawić Recovery Certificate z poprawną rolą linii, branch/HEAD, dowodami, ryzykami i najbliższym krokiem.
 
 ### Fraza wznowienia
 
-> Wznów F1 — warsztat sekwencji obrazów. Najpierw potwierdź, że celem tej linii jest lokalne narzędzie do importu i porządkowania sekwencji PNG, podglądu, poprawnego timingu oraz eksportu GIF, z dalszą ścieżką do wideo. Jaskinia jest medium/hostem, nie projektem, który masz tu rozwijać. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół i źródła F1. Zweryfikuj branch/HEAD, donor branches, CI dla dokładnych SHA i oba preview. Podważ checkpoint, pokaż Recovery Certificate, a następnie kontynuuj najbliższy wartościowy ruch narzędziowy. Nie przejmuj roadmapy Jaskini i nie pytaj mnie o informacje, które możesz odzyskać.
+> Wznów F1 — warsztat sekwencji obrazów. Jaskinia jest medium/hostem, nie projektem, który masz tu rozwijać. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół, lokalny proby/f1-sekwencje-obrazu/README.md i kod public/narzedzia/gif-maker/. Zweryfikuj aktualny branch/HEAD, jawny diff portu po anchorze, CI dla dokładnego SHA i nowy preview /narzedzia/gif-maker/?selftest=1. Nie używaj donor PASS jako dowodu portu. Podważ checkpoint, pokaż Recovery Certificate, a następnie kontynuuj najbliższy wartościowy ruch narzędziowy. Nie przejmuj roadmapy Jaskini i nie pytaj mnie o informacje, które możesz odzyskać.

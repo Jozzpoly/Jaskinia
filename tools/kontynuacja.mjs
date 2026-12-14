@@ -23,6 +23,10 @@ export const ALLOWED_HANDOFF_DRIFT = new Set([
 ]);
 
 const SHA = /^[0-9a-f]{40}$/i;
+export function isSafeRepoRelativePath(path) {
+  if (typeof path !== 'string' || path.length === 0 || path.startsWith('/') || path.includes('\\')) return false;
+  return path.split('/').every(segment => segment && segment !== '.' && segment !== '..');
+}
 const iso = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
 export function validateState(state) {
@@ -41,6 +45,16 @@ export function validateState(state) {
       if (typeof h[field] !== 'string' || !SHA.test(h[field])) errors.push('handoff.' + field + ' must be a full 40-character SHA');
     }
     if (!iso(h.recorded_at)) errors.push('handoff.recorded_at must be an ISO timestamp');
+    if (!Array.isArray(h.expected_changes)) {
+      errors.push('handoff.expected_changes must be an array');
+    } else {
+      const seen = new Set();
+      h.expected_changes.forEach((path, i) => {
+        if (!isSafeRepoRelativePath(path)) errors.push('handoff.expected_changes[' + i + '] must be a safe repository-relative path');
+        if (seen.has(path)) errors.push('handoff.expected_changes contains duplicate path: ' + path);
+        seen.add(path);
+      });
+    }
   }
 
   const workstream = state.workstream;
@@ -116,6 +130,10 @@ export function renderMarkdown(state) {
     '- Anchor stanu: ' + code(h.state_anchor_sha),
     '- Baza: ' + code(h.base_branch) + ' @ ' + code(h.base_sha),
     '- Zapisano: ' + h.recorded_at,
+    '',
+    '### Jawny zakres zmian po anchorze',
+    '',
+    list(h.expected_changes.length ? h.expected_changes : ['(brak dodatkowych plików)']),
     '',
     '## Zakres tej linii',
     '',
@@ -200,8 +218,14 @@ export function evidenceRefCandidates(ref) {
   return ['refs/remotes/origin/' + ref, 'refs/heads/' + ref];
 }
 
-export function unexpectedDrift(paths) {
-  return paths.filter(path => !ALLOWED_HANDOFF_DRIFT.has(path));
+export function unexpectedDrift(paths, expectedChanges = []) {
+  const expected = new Set(expectedChanges);
+  return paths.filter(path => !ALLOWED_HANDOFF_DRIFT.has(path) && !expected.has(path));
+}
+
+export function missingExpectedChanges(paths, expectedChanges = []) {
+  const actual = new Set(paths);
+  return expectedChanges.filter(path => !actual.has(path));
 }
 
 function git(args) {
@@ -264,8 +288,10 @@ function check() {
     }
 
     const changed = git(['diff', '--name-only', state.handoff.state_anchor_sha + '..HEAD']).split('\n').filter(Boolean);
-    const unexpected = unexpectedDrift(changed);
+    const unexpected = unexpectedDrift(changed, state.handoff.expected_changes);
+    const missingExpected = missingExpectedChanges(changed, state.handoff.expected_changes);
     if (unexpected.length) errors.push('uncheckpointed drift after state anchor: ' + unexpected.join(', '));
+    if (missingExpected.length) errors.push('declared handoff changes are missing from the diff: ' + missingExpected.join(', '));
 
     const dirty = git(['status', '--porcelain']);
     if (dirty) errors.push('working tree is not clean: ' + dirty.split('\n').slice(0, 8).join(', '));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateState, renderMarkdown, unexpectedDrift, evidenceRefCandidates } from './kontynuacja.mjs';
+import { validateState, renderMarkdown, unexpectedDrift, evidenceRefCandidates, missingExpectedChanges, isSafeRepoRelativePath } from './kontynuacja.mjs';
 
 const good = {
   schema_version:1,
@@ -15,7 +15,7 @@ const good = {
     run_id:'test-run',source_branch:'experiment/test',base_branch:'main',
     base_sha:'4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9',
     state_anchor_sha:'0aeda3deb1208a0eb3be282a4e480685cfb1299c',
-    recorded_at:'2026-12-14T01:51:39Z',handoff_kind:'ACTIVE_WORK'
+    recorded_at:'2026-12-14T01:51:39Z',handoff_kind:'ACTIVE_WORK',expected_changes:[]
   },
   intent:{
     north_star:'An open shared home.',
@@ -94,4 +94,32 @@ test('renders the F1 workstream and states that Jaskinia is the medium',()=>{
   assert.match(rendered,/F1.*Warsztat sekwencji obrazów/);
   assert.match(rendered,/Host only/);
   assert.match(rendered,/Local PNG sequence tool/);
+});
+
+test('declares exact one-run code changes without opening a permanent wildcard',()=>{
+  const declared=['public/narzedzia/gif-maker/app.mjs'];
+  const actual=[...declared,'KONTYNUACJA.json'];
+  assert.deepEqual(unexpectedDrift(actual,declared),[]);
+  assert.deepEqual(missingExpectedChanges(actual,declared),[]);
+  assert.deepEqual(unexpectedDrift([...actual,'worker/index.mjs'],declared),['worker/index.mjs']);
+});
+
+test('rejects stale expected-change declarations',()=>{
+  assert.deepEqual(missingExpectedChanges(['KONTYNUACJA.json'],['public/narzedzia/gif-maker/app.mjs']),['public/narzedzia/gif-maker/app.mjs']);
+});
+
+test('rejects unsafe or duplicate expected-change paths',()=>{
+  const broken=structuredClone(good);
+  broken.handoff.expected_changes=['../private/file','public/index.html','public/index.html','/tmp/file','bad\\\\path'];
+  const errors=validateState(broken);
+  assert.ok(errors.some(error=>error.includes('safe repository-relative path')));
+  assert.ok(errors.some(error=>error.includes('duplicate path')));
+  assert.equal(isSafeRepoRelativePath('public/narzedzia/gif-maker/app.mjs'),true);
+  assert.equal(isSafeRepoRelativePath('../outside.md'),false);
+});
+
+test('renders the declared transition scope in the recovery document',()=>{
+  const copy=structuredClone(good);
+  copy.handoff.expected_changes=['public/narzedzia/gif-maker/app.mjs'];
+  assert.ok(renderMarkdown(copy).includes('public/narzedzia/gif-maker/app.mjs'));
 });
