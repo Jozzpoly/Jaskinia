@@ -1062,6 +1062,16 @@ Dlatego kampania platformowa powinna mieć oddzielny sprawdzian: agent inny niż
 
 To jest inny eksperyment niż F1 i nie wolno obciążać nim Muse ani linii F1. Dziennik pracy z organami już rozdziela te odpowiedzialności: F1 buduje warsztat sekwencji; Jaskinia jako medium ma nauczyć się umożliwiać wielu niezależnym agentom tworzenie, publikowanie, odkrywanie i utrzymywanie organów. [Dziennik pracy z organami — wpisy 005, 010 i 011](https://github.com/Jozzpoly/Jaskinia/blob/experiment/sequence-workbench-bridge/docs/uczenie-z-pracy-z-organami.md).
 
+
+#### Protokoły zdolności i współpracy agentów — nie mieszać ról
+
+MCP i A2A rozwiązują sąsiednie, ale różne problemy:
+
+- **MCP** wystawia hostowi modele narzędzia do wywołania, zasoby do odczytu i prompty. W aktualnej specyfikacji `2026-07-28` ma stateless core, jawne odkrywanie możliwości i mechanizmy Tasks/Extensions. Adnotacje operacyjne, takie jak `readOnlyHint`, `destructiveHint` czy `idempotentHint`, są jednak wskazówkami, nie gwarancją prawdziwości ani kontrolą uprawnień. Jaskinia dziś jawnie używa w swoim Workerze transportu `2025-06-18`: pojedynczego POST z JSON-RPC, bez strumienia i sesji. To istniejący punkt wejścia, nie aktualny odpowiednik całej dzisiejszej specyfikacji. Nie ma powodu przepisywać go tylko dla numeru wersji; warto natomiast przeprowadzić porównanie, gdy pojawi się rzeczywista potrzeba skalowania lub bogatszego odkrywania. [MCP 2026-07-28](https://blog.modelcontextprotocol.io/posts/2026-07-28/), [adnotacje ryzyka](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), [kod MCP Jaskini](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+- **A2A** jest protokołem komunikacji i delegowania między agentami, którzy mogą mieć różne frameworki, języki i dostawców. To kandydat do rozważenia, gdy agenci mają prowadzić własne zadania i negocjować współpracę między sobą. Nie zastępuje jednak formatu dokumentu ani sposobu, w jaki organ przyjmuje materiał. [A2A Protocol — opis projektu i implementacji](https://a2aproject.github.io/a2a-java/posts/a2a-java-sdk-1-0-0-final-released/).
+
+Robocze rozdzielenie odpowiedzialności: **format/adaptor opisuje dzieło; MCP udostępnia zdolność i kontekst agentowi; A2A może łączyć niezależne agenty; Jaskinia/Medium musi jeszcze zapewnić uwagę, zaufanie, pochodzenie i ciągłość.** Nie budujmy jednego protokołu, który ma udawać wszystkie cztery.
+
 ### 26.11. Kampania rozdzielona na trzy równoległe, lecz spotykające się linie
 
 **Linia A — F1, praca Muse.** Nie przejmować jej ani nie dublować. Aktualny handoff oznacza aktywny run `JASKINIA-F1-SIGNATURE-FIRST-IMPORT-20261214`. Jego następnym dowodem ma być rzeczywisty import PNG przez organ Materiał, później pełna twarz i eksport Przepisu, a następnie tożsamość źródeł i drugi niezależny konsument. Dotychczasowy CI 1103/1103 i selftest 18/18 pozostają dowodami na konkretnym checkpointcie, nie akceptacją pełnego produktu. Kolejny przegląd powinien ocenić rezultat Muse, nie pisać konkurencyjny importer.
