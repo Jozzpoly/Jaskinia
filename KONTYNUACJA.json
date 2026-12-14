@@ -2,15 +2,22 @@
   "schema_version": 1,
   "project": "Jozzpoly/Jaskinia",
   "handoff": {
-    "run_id": "JASKINIA-F1-PORT-VERIFIED-20261214",
+    "run_id": "JASKINIA-F1-IMPORT-INTEGRITY-20261214",
     "source_branch": "experiment/sequence-workbench-bridge",
     "base_branch": "main",
     "base_sha": "4a23da4596b154e9f7f672fa3c0c0bb354fd6ab9",
     "state_anchor_sha": "056c3264c2bd6f18114648594219dc90cd3352ab",
-    "recorded_at": "2026-12-14T02:44:25.093Z",
-    "anchor_scope": "Kod F1 został selektywnie przeniesiony na tę gałąź i zweryfikowany: CI 1405 PASS dla dokładnego SHA 056c3264c2bd6f18114648594219dc90cd3352ab oraz 17/17 samosprawdzian w preview tej gałęzi. To teraz bazowy stan linii F1. Po tym anchorze dozwolone są wyłącznie aktualizacje KONTYNUACJA.json i generowanego KONTYNUACJA.md, aż do kolejnej jawnej transakcji zmian.",
+    "recorded_at": "2026-12-14T02:48:06.040Z",
+    "anchor_scope": "Punkt wyjścia to zweryfikowany port F1 056c3264c2bd6f18114648594219dc90cd3352ab. Ten kontrolowany patch poprawia sprawdzanie bajtów PNG, unieważnianie starszych importów i identyfikację wersji silnika w Workerze. Po anchorze dozwolone są wyłącznie dokładne ścieżki z expected_changes; checkpoint przejdzie na nowy anchor po zielonym CI.",
     "handoff_kind": "ACTIVE_WORK",
-    "expected_changes": []
+    "expected_changes": [
+      "public/narzedzia/gif-maker/app.mjs",
+      "public/narzedzia/gif-maker/gif-worker.mjs",
+      "public/narzedzia/gif-maker/png-signature.mjs",
+      "public/narzedzia/gif-maker/png-signature.test.mjs",
+      "public/narzedzia/gif-maker/import-guard.mjs",
+      "public/narzedzia/gif-maker/import-guard.test.mjs"
+    ]
   },
   "intent": {
     "north_star": "Zbudować sprawny, lokalny warsztat, który zamienia rzeczywiste sekwencje obrazów — szczególnie rendery 3D i turnaroundy — w poprawnie uporządkowane, podglądane i taktowane animacje GIF, a następnie wideo. Ma zachować kontrolę nad niejednoznacznością, jakością obrazu, czasem i kosztami pamięci; nie może wymagać uploadu renderów.",
@@ -84,7 +91,7 @@
   "current_run": {
     "phase": "odzyskanie-wlasciwego-zakresu-i-rozwoj-F1",
     "status": "ACTIVE",
-    "product_status": "PORTED_SYNTHETIC_VALIDATED",
+    "product_status": "PORTED_SYNTHETIC_VALIDATED_WITH_IMPORT_HARDENING_PENDING",
     "objective": "Dalszy rozwój warsztatu F1 po udanym porcie: zweryfikować rzeczywiste pobranie GIF na dysk, jakość na prawdziwych renderach 3D/turnaroundach, limity pamięci i responsywność na dużych sekwencjach; później rozstrzygnąć eksport MP4/WebM.",
     "completed": [
       "Odzyskano pierwotną specyfikację F1 z gałęzi probe/frame-maker-first-probe: lokalny import, analiza nazw i grup, jawna korekta kolejności, model czasu, podgląd, GIF i wideo, prywatność, pamięć i falsyfikatory.",
@@ -94,33 +101,41 @@
       "Selektywnie przeniesiono aplikację, silnik GIF, Worker, playback, analizator nazw, testy i vendor gifenc z licencją MIT do public/narzedzia/gif-maker/ na gałąź experiment/sequence-workbench-bridge. Donor branch pozostał nietknięty.",
       "Dodano stronę narzędzia pod /narzedzia/gif-maker/ oraz wejście z root strony medium.",
       "CI 1405 PASS dla dokładnego port SHA 056c3264c2bd6f18114648594219dc90cd3352ab: node --test, strażnik, graf dokumentacji, raport DROGI i walidator przekazania przeszły.",
-      "Na preview aktualnej gałęzi uruchomiono ?selftest=1: 17/17 kontroli PASS; odczytano 3/3 syntetyczne PNG, wykonano GIF 3 klatki / 24 FPS / 1,4 KB, utworzono Blob image/gif oraz link pobrania. Resource Timing nie wykazał zewnętrznych żądań w zakresie selftestu."
+      "Na preview aktualnej gałęzi uruchomiono ?selftest=1: 17/17 kontroli PASS; odczytano 3/3 syntetyczne PNG, wykonano GIF 3 klatki / 24 FPS / 1,4 KB, utworzono Blob image/gif oraz link pobrania. Resource Timing nie wykazał zewnętrznych żądań w zakresie selftestu.",
+      "Niezależny przegląd wskazał, że MIME/nazwa nie potwierdza formatu bajtów PNG; dodawana jest kontrola sygnatury PNG przed createImageBitmap.",
+      "Niezależny przegląd wskazał możliwość wyścigu nakładających się importów; dodawany jest token generacji, aby starszy import nie nadpisywał nowszego.",
+      "Ujednolicana jest wersja cache-bust silnika GIF w Workerze i aplikacji, aby uniknąć potencjalnego ładowania niezgodnych wersji."
     ],
     "next_steps": [
       {
+        "id": "import-hardening-ci",
+        "action": "Potwierdzić CI i testy dla sprawdzania sygnatury PNG, tokenu importu i wersji Worker engine.",
+        "acceptance": "Testy odrzucają JPEG pod MIME image/png, akceptują poprawny PNG pod MIME ogólnym, potwierdzają invalidację starszego importu i cały CI przechodzi."
+      },
+      {
         "id": "download-and-output-verification",
-        "action": "Zweryfikować realny pobrany plik GIF, a nie tylko Blob/link w DOM: pobranie, bajty, zewnętrzny parser lub odtwarzacz, czas i liczbę klatek.",
-        "acceptance": "Plik faktycznie zapisany przez przeglądarkę otwiera się poza stroną; jego parametry odpowiadają ustawieniom. Obecny dostępny konektor Opery nie umożliwiał kliknięcia linku, więc potrzebna jest inna dozwolona ścieżka weryfikacji. Nie ogłaszaj PASS na podstawie samego linku."
+        "action": "Zweryfikować realny pobrany plik GIF na dysku i w zewnętrznym parserze/odtwarzaczu.",
+        "acceptance": "Plik faktycznie zapisany przez przeglądarkę otwiera się poza stroną; parametry odpowiadają ustawieniom."
       },
       {
         "id": "real-3d-render-quality",
-        "action": "Sprawdzić jakość na rzeczywistych renderach 3D/turnaroundach: dithering, gradienty, cienie, cienkie krawędzie, alfa, różne rozdzielczości i kolor.",
-        "acceptance": "Ocena jest oparta na realnych klatkach i porównaniu wyniku, nie na syntetycznych kwadratach 48×48. Nie nazywaj jej testem Właściciela, dopóki Właściciel nie obejrzy wyniku."
+        "action": "Sprawdzić jakość na rzeczywistych renderach 3D/turnaroundach.",
+        "acceptance": "Realne klatki i porównanie wyniku; bez nazywania tego testem Właściciela przed jego oględzinami."
       },
       {
         "id": "large-sequence-runtime",
-        "action": "Zmierz pamięć, czas i responsywność na dużych sekwencjach; sprawdź anulowanie, restart, backpressure i zwalnianie zasobów.",
-        "acceptance": "UI pozostaje responsywne, anulowanie zatrzymuje worker i nie zostawia zasobów, a ograniczenia pamięci są jawne."
+        "action": "Zmierz pamięć, czas i responsywność na dużych sekwencjach; sprawdź anulowanie, restart i zwalnianie zasobów.",
+        "acceptance": "UI pozostaje responsywne, anulowanie kończy zadanie, limity są jawne."
       },
       {
         "id": "video-output-research",
-        "action": "Po ustabilizowaniu GIF sprawdzić rzeczywistą możliwość eksportu MP4/WebM (Mediabunny/WebCodecs lub inny kandydat), licencje i dostępność kodeków na docelowych przeglądarkach.",
-        "acceptance": "Najpierw pomiar konfiguracji kodeków i mała próba; nie deklaruj video export, dopóki istniejący plik nie zostanie ponownie odtworzony i sprawdzony."
+        "action": "Po ustabilizowaniu GIF sprawdzić eksport MP4/WebM i kodeki.",
+        "acceptance": "Mała próba na docelowych przeglądarkach, licencje i rzeczywisty plik do odtworzenia."
       },
       {
         "id": "cold-start-rehearsal",
-        "action": "W świeżej rozmowie wykonać cold-start recovery dla F1 i sprawdzić, czy agent poprawnie odróżnia cel narzędzia od medium Jaskinia.",
-        "acceptance": "Recovery Certificate identyfikuje F1 jako produkt, Jaskinię jako medium, prawidłowe donor branches, CI 1405 oraz selftest 17/17 na nowym preview wraz z ograniczeniami; agent nie przejmuje roadmapy Jaskini."
+        "action": "W świeżej rozmowie wykonać cold-start recovery F1.",
+        "acceptance": "Nowa rozmowa identyfikuje F1 jako produkt, Jaskinię jako medium i odzyskuje dokładny stan z dowodami."
       }
     ],
     "unresolved": [
@@ -257,10 +272,28 @@
         "Selftest nie wykazał zewnętrznych żądań przed ani po eksporcie."
       ],
       "limits": "Trzy syntetyczne PNG 48×48. Katalog źródłowy był nieznany, więc grupa została oznaczona „wymaga sprawdzenia; niczego nie usunięto”. Accessibility tree potwierdził Blob i link, ale nie kliknięcie linku ani rzeczywisty zapis pliku na dysku. Nie jest to realny render 3D ani test Właściciela."
+    },
+    {
+      "id": "integration-f1-baseline-ci-1406",
+      "kind": "github-actions",
+      "status": "PASS",
+      "level": "CI-checkpoint",
+      "tested_sha": "b7958d4983c491973157720a352ef01d594a41e4",
+      "tested_ref": "experiment/sequence-workbench-bridge",
+      "checked_at": "2026-12-14T03:00:00Z",
+      "url": "https://github.com/Jozzpoly/Jaskinia/actions/runs/49200477297",
+      "details": [
+        "node --test: success.",
+        "tools/straznik.mjs --tree HEAD: success.",
+        "tools/drogi.mjs --raport DROGI.md: success.",
+        "git diff --exit-code DROGI.md: success.",
+        "node tools/kontynuacja.mjs --check: success."
+      ],
+      "limits": "To CI potwierdza checkpoint po porcie F1; następna poprawka importu jest oddzielnym, jeszcze niezweryfikowanym commitem."
     }
   ],
   "environment_snapshot": {
-    "checked_at": "2026-12-14T02:44:25.093Z",
+    "checked_at": "2026-12-14T02:48:06.040Z",
     "working_repository": "Jozzpoly/Jaskinia — repository serving as medium; not the tool's conceptual goal.",
     "working_branch": "experiment/sequence-workbench-bridge",
     "working_head": "056c3264c2bd6f18114648594219dc90cd3352ab",
@@ -291,15 +324,15 @@
       "docs/przyrzad/KONTRAKT.md — medium host contract only"
     ],
     "required_checks": [
-      "Potwierdzić, że aktywna linia to F1 — warsztat sekwencji obrazów, a Jaskinia jest medium/hostem, nie celem projektu.",
-      "Zweryfikować aktualny branch/HEAD, anchor 056c3264c2bd6f18114648594219dc90cd3352ab, relację do main i brak niejawnego driftu po anchorze.",
-      "Zweryfikować CI po dokładnym SHA 056c3264c2bd6f18114648594219dc90cd3352ab; ostatni run CI 1405 to 49200041911 i powinien być PASS.",
-      "Sprawdzić aktualny preview /narzedzia/gif-maker/ i uruchomić ?selftest=1; historyczny donor PASS nie wystarcza.",
-      "Odczytać lokalny F1 README oraz kod, oddzielić lokalny GIF workflow od host bridge export_file.",
-      "Oddzielić syntetyczny selftest, rzeczywiste pobranie, jakość renderów 3D, folder source warning i niezrealizowany video export.",
-      "Przed zmianą kodu przedstawić Recovery Certificate z poprawną rolą linii, branch/HEAD, dowodami, ryzykami i najbliższym krokiem."
+      "Potwierdzić, że aktywna linia to F1 — warsztat sekwencji obrazów, a Jaskinia jest medium/hostem.",
+      "Zweryfikować branch/HEAD, anchor 056c3264c2bd6f18114648594219dc90cd3352ab i expected_changes tej próby.",
+      "Uruchomić CI dla dokładnego SHA poprawki importu.",
+      "Sprawdzić nowe preview /narzedzia/gif-maker/ i selftest po zmianach.",
+      "Zweryfikować, że import odrzuca złą sygnaturę PNG i że starsze operacje importu nie nadpisują nowszych.",
+      "Rozdzielić syntetyczny selftest, rzeczywiste pobranie, jakość renderów 3D i video export.",
+      "Po zielonym CI zaktualizować anchor do commitu poprawki i wyczyścić expected_changes."
     ],
-    "resume_prompt": "Wznów F1 — warsztat sekwencji obrazów. Jaskinia jest medium/hostem, nie projektem, który masz tu rozwijać. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół, lokalny proby/f1-sekwencje-obrazu/README.md i kod public/narzedzia/gif-maker/. Zweryfikuj branch/HEAD, anchor, CI 1405 dla dokładnego SHA, relację do main i nowe preview /narzedzia/gif-maker/?selftest=1. Podważ checkpoint, pokaż Recovery Certificate, a następnie kontynuuj najbliższy wartościowy ruch narzędziowy. Nie twierdź, że plik został pobrany na dysk — tego jeszcze nie sprawdzono. Nie przejmuj roadmapy Jaskini i nie pytaj mnie o informacje, które możesz odzyskać."
+    "resume_prompt": "Wznów F1 — warsztat sekwencji obrazów. Jaskinia jest medium/hostem, nie celem tej linii. Odczytaj KONTYNUACJA.json, KONTYNUACJA.md, AGENTS.md, protokół, F1 README i kod public/narzedzia/gif-maker/. Zweryfikuj branch/HEAD, anchor, expected_changes, CI dla dokładnego SHA i preview. Sprawdź dowody sprawdzania sygnatury PNG i ochrony przed wyścigiem importów. Następnie zajmij się rzeczywistym pobraniem GIF i oceną na renderach 3D. Nie nazywaj syntetycznego selftestu testem Właściciela. Nie przejmuj roadmapy Jaskini."
   },
   "workstream": {
     "id": "F1-sekwencje-obrazu",

@@ -1,4 +1,4 @@
-import { encodeGif } from './gif-engine.mjs?v=20261207-2';
+import { encodeGif } from './gif-engine.mjs?v=20261207-5';
 
 let cancelRequested = false;
 let activeJob = null;

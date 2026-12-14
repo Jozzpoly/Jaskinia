@@ -1,6 +1,10 @@
 import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-5';
 import { frameAtTime } from './playback.mjs?v=20261207-5';
 import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
+import { hasPngFileSignature } from './png-signature.mjs?v=20261214-1';
+import { createImportGuard } from './import-guard.mjs?v=20261214-1';
+
+const importGuard = createImportGuard();
 
 const $ = (id) => document.getElementById(id);
 const MANUAL = '__manual__';
@@ -48,14 +52,17 @@ function filePath(file) {
   return file.webkitRelativePath || file.name;
 }
 
-function isPng(file) {
+function isPngCandidate(file) {
   return file.type === 'image/png' || /\.png$/iu.test(file.name);
 }
 
 async function inspectFile(file) {
-  if (!isPng(file)) return { file, valid: false, error: 'Plik nie jest PNG.' };
+  if (!isPngCandidate(file)) return { file, valid: false, error: 'Plik nie jest PNG.' };
   let bitmap;
   try {
+    if (!await hasPngFileSignature(file)) {
+      return { file, valid: false, error: 'Sygnatura bajtów nie jest PNG — MIME lub nazwa pliku są mylące.' };
+    }
     bitmap = await createImageBitmap(file);
     return { file, valid: true, width: bitmap.width, height: bitmap.height };
   } catch (error) {
@@ -65,11 +72,12 @@ async function inspectFile(file) {
   }
 }
 
-async function inspectFiles(files) {
+async function inspectFiles(files, isCurrent = () => true) {
   const results = new Array(files.length);
   let next = 0;
   async function runner() {
     while (true) {
+      if (!isCurrent()) return;
       const index = next++;
       if (index >= files.length) return;
       results[index] = await inspectFile(files[index]);
@@ -78,7 +86,6 @@ async function inspectFiles(files) {
   await Promise.all(Array.from({ length: Math.min(2, files.length) }, runner));
   return results;
 }
-
 function currentCandidate() {
   return state.candidates.find((candidate) => candidate.id === ui.candidate.value) || null;
 }
@@ -344,9 +351,10 @@ function updateControls() {
 }
 
 async function importFiles(fileList) {
+  const importToken = importGuard.begin();
   stopPlayback();
   const incoming = [...fileList];
-  const files = incoming.filter(isPng);
+  const files = incoming.filter(isPngCandidate);
   const unsupported = incoming.length - files.length;
   if (!files.length) {
     status(incoming.length ? 'Nie znaleziono plików PNG.' : 'Nie wybrano plików.', true);
@@ -356,10 +364,13 @@ async function importFiles(fileList) {
   state.frames = [];
   state.candidates = [];
   renderFrameList();
+  updateControls();
   setPreviewEmpty('Sprawdzam pliki…');
   status('Sprawdzam ' + files.length + ' plików PNG…');
   try {
-    state.files = await inspectFiles(files);
+    const inspected = await inspectFiles(files, () => importGuard.isCurrent(importToken));
+    if (!importGuard.isCurrent(importToken)) return;
+    state.files = inspected;
     const valid = state.files.filter((item) => item.valid).length;
     const analysis = analyzeSequenceNames(state.files.map((item) => item.file));
     state.candidates = analysis.candidates;
@@ -374,10 +385,10 @@ async function importFiles(fileList) {
     if (unsupported) notes.push('pominięte pliki spoza PNG: ' + unsupported);
     status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0 || unsupported > 0);
   } catch (error) {
+    if (!importGuard.isCurrent(importToken)) return;
     status('Import nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
   }
 }
-
 function getExportSettings() {
   const fps = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
   return {
@@ -431,7 +442,8 @@ function showResult(blob, filename, frameCount, fps) {
   $('result').hidden = false;
 }
 
-function finishExport() {
+function finishExport(jobId) {
+  if (state.jobId !== jobId) return;
   state.exporting = false;
   state.cancelRequested = false;
   state.rejectExport = null;
@@ -531,13 +543,14 @@ async function exportGif() {
     $('progress-percent').textContent = '100%';
     $('progress-message').textContent = 'Zakończono.';
   } catch (error) {
+    if (state.jobId !== jobId) return;
     if (error?.name === 'AbortError' || state.cancelRequested) {
       $('export-status').textContent = 'Eksport anulowany.';
     } else {
       $('export-status').textContent = 'Eksport nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd');
     }
   } finally {
-    finishExport();
+    finishExport(jobId);
   }
 }
 
