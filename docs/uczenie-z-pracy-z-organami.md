@@ -278,3 +278,34 @@ Przepis otwarty bezpośrednio jako top-level karta zwrócił „ta wersja Jaskin
 ### Uwaga o ciągłości
 
 CI `49295691253` potwierdziło testy Node, strażnika drzewa i graf DROGI; jedyny błąd dotyczył różnicy białych znaków między ręcznie odtworzonym `KONTYNUACJA.md` i źródłowym rendererem `tools/kontynuacja.mjs`. Przy kolejnych aktualizacjach należy używać dokładnych wcięć źródłowego renderera, nie własnej parafrazy jego formatowania.
+
+
+## Wpis 007 — manifest danych sekwencji v1 (14 XII 2026)
+
+### Dlaczego rozdzielamy analizę od transportu
+
+Audyt `sequence-names.mjs` ujawnił świadomy, ale dotąd niewyodrębniony kompromis. `analyzeSequenceNames(inputs)` zachowuje `input` w każdym rozpoznanym/niedopasowanym elemencie. GIF Maker przekazuje tam natywne obiekty `File`; dzięki temu UI może odszukać oryginalny obiekt i dekodować jego bajty bez odtwarzania mapowania po samych nazwach. Jest to dobre dla lokalnego wykonania, ale nie jest stabilnym formatem przekazywania wyniku między narzędziami.
+
+Dodano `createSequenceManifest(inputs)`, który wywołuje ten sam analizator, a następnie projektuje osobny, czysty dokument:
+
+- `schema: "jaskinia.sequence-analysis"`, `version: 1`;
+- `files`, `candidates`, `unmatched`, `ambiguous` jako serializowalne dane;
+- `sourceIndex` łączy klatkę z pozycją w pierwotnej liście wejściowej;
+- brak caller-owned `input`, natywnych File i Blob w manifeście.
+
+Dotychczasowy `analyzeSequenceNames()` zachowuje referencje dla wewnętrznego UI. Nowa strona `/narzedzia/sekwencja/` używa już manifestu; GIF Maker nadal korzysta z bogatszego wyniku roboczego.
+
+### Co ten dokument gwarantuje — i czego nie
+
+Manifest odtwarza **interpretację nazw i kolejności w ramach tej konkretnej listy wejściowej**. Nie przechowuje źródłowych bajtów, nie gwarantuje rozwiązywalności ścieżki na innym urządzeniu, nie uwierzytelnia źródła i nie opisuje jeszcze kompletnego render pipeline. `sourceIndex` jest referencją pozycyjną, więc bez zachowania listy źródeł nie jest globalną tożsamością pliku. To transport manifestu v1, nie archiwum projektu ani pełny przepis renderowania.
+
+### Sprawdziany dodane w repo
+
+Nowy `sequence-names.test.mjs` obejmuje:
+- sortowanie numerowanej sekwencji, wykrycie luki i zachowanie wejścia poza grupami;
+- zachowanie referencji do obiektu wejściowego w wyniku roboczym;
+- JSON round-trip manifestu bez przecieku obiektów caller-owned;
+- odrębność sekwencji z różnych katalogów;
+- cztery nakładające się interpretacje numeracji, które powinny pozostać oznaczone jako niejednoznaczne, a nie być po cichu rozstrzygnięte.
+
+**Status po commicie:** implementacja i testy są na gałęzi `experiment/sequence-workbench-bridge`; pełne CI dla najnowszego commitu testowego `1ca4235eb5dcb9cbcd940fe9ff85e28bd5a0eb70` jest jeszcze do potwierdzenia. Samosprawdzian przeglądarkowy nowej strony przeszedł na poprzednim SHA implementacji manifestu `222b91a6fb09131e6a9ee356043c8400f337c3b7`.
