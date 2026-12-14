@@ -72,8 +72,8 @@ export function validateState(state) {
   return errors;
 }
 
-const md = value => String(value ?? '').replaceAll('|', '\\\\|');
-const list = values => values.map(value => '- ' + md(value)).join('\\n');
+const md = value => String(value ?? '').replaceAll('|', '\\|');
+const list = values => values.map(value => '- ' + md(value)).join('\n');
 
 export function renderMarkdown(state) {
   const h = state.handoff;
@@ -86,13 +86,13 @@ export function renderMarkdown(state) {
     '- Zakres:',
     ...item.details.map(line => '  - ' + md(line)),
     '- Granice: ' + md(item.limits)
-  ].join('\\n')).join('\\n\\n');
+  ].join('\n')).join('\n\n');
 
-  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\\n');
-  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\\n   Kryterium: ' + md(x.acceptance)).join('\\n');
+  const sources = state.intent.source_documents.map(x => '- [' + md(x.label) + '](' + x.ref + ') — ' + md(x.purpose)).join('\n');
+  const next = r.next_steps.map((x, i) => (i + 1) + '. **' + md(x.id) + ':** ' + md(x.action) + '\n   Kryterium: ' + md(x.acceptance)).join('\n');
   const limitations = Object.entries(state.environment_snapshot)
     .filter(([key]) => key !== 'checked_at')
-    .map(([key, value]) => '- **' + md(key) + ':** ' + md(value)).join('\\n');
+    .map(([key, value]) => '- **' + md(key) + ':** ' + md(value)).join('\n');
 
   return [
     '# KONTYNUACJA — Jaskinia',
@@ -166,7 +166,7 @@ export function renderMarkdown(state) {
     '',
     '> ' + state.recovery_contract.resume_prompt,
     ''
-  ].join('\\n');
+  ].join('\n');
 }
 
 export function unexpectedDrift(paths) {
@@ -197,7 +197,13 @@ function check() {
     return;
   }
 
-  errors.push(...validateState(state));
+  const schemaErrors = validateState(state);
+  if (schemaErrors.length) {
+    console.error('HANDOFF INVALID / PROVISIONAL');
+    for (const error of schemaErrors) console.error('- ' + error);
+    process.exitCode = 1;
+    return;
+  }
   const rendered = renderMarkdown(state);
   const currentMarkdown = readFileSync(MD_PATH, 'utf8');
   if (rendered !== currentMarkdown) errors.push('KONTYNUACJA.md is stale; run node tools/kontynuacja.mjs --render');
@@ -213,12 +219,12 @@ function check() {
       }
     }
 
-    const changed = git(['diff', '--name-only', state.handoff.state_anchor_sha + '..HEAD']).split('\\n').filter(Boolean);
+    const changed = git(['diff', '--name-only', state.handoff.state_anchor_sha + '..HEAD']).split('\n').filter(Boolean);
     const unexpected = unexpectedDrift(changed);
     if (unexpected.length) errors.push('uncheckpointed drift after state anchor: ' + unexpected.join(', '));
 
     const dirty = git(['status', '--porcelain']);
-    if (dirty) errors.push('working tree is not clean: ' + dirty.split('\\n').slice(0, 8).join(', '));
+    if (dirty) errors.push('working tree is not clean: ' + dirty.split('\n').slice(0, 8).join(', '));
   } catch (error) {
     errors.push('git verification failed: ' + error.message);
   }
@@ -246,7 +252,7 @@ function main() {
     const state = JSON.parse(readFileSync(JSON_PATH, 'utf8'));
     const errors = validateState(state);
     if (errors.length) {
-      console.error(errors.join('\\n'));
+      console.error(errors.join('\n'));
       process.exitCode = 1;
       return;
     }
