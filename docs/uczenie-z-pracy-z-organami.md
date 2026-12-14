@@ -496,3 +496,46 @@ Dodano nadrzędną mapę i kampanie do [docs/frame-maker-studio/PLAN_KAMPANII.md
 **Korekta po odzyskaniu artefaktu:** poprzednie zdanie o nierozpoznanym TAKT jest nieaktualne. Plik `takt-warsztat-czasu.html` potwierdza osobisty warsztat czasu pracy: stoper, wpisy ręczne, dzienny bilans, historię oraz eksport CSV/JSON, z lokalnym zapisem offline. Nie ma importu JSON. TAKT pozostaje odrębnym organem czasu pracy; nie jest timeline animacji ani symulacji. Szczegóły i granice opisano w sekcji 5 planu kampanii.
 
 Zmiana zakresu: kolejne działania tej linii powinny priorytetowo służyć odzyskaniu TAKT, świeżemu audytowi hosta Jaskini i przygotowaniu R3. F1 pozostaje zachowanym dawcą i testem pipeline'u, ale nie jest już domyślną osią całego Studio.
+
+
+## Wpis 013 — R3: pierwszy natywny PASS i nierozstrzygnięta ergonomia ruchomej referencji (14 XII 2026)
+
+### Co zostało sprawdzone
+
+Repozytorium dawcy: Jozzpoly/Jozz-Cave-Workbench  
+Gałąź: experiment/studio-r3-emitter-authoring-2026-12-14  
+HEAD: 767c6e61c64841be535e0448ebd24fe7751ebb3d  
+CI: [49377619455 — SUCCESS](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49377619455)
+
+Log dokładnego runu potwierdza:
+- testy składni i modelu źródła;
+- kompilację prawdziwej starej Jaskini;
+- natywną regresję Studio R2;
+- natywny test R3: bezpośrednie authoring kotwicy i kierunku emitera, undo jednym gestem, semantyka LIVE vs SNAPSHOT;
+- regresje układu i stanu starej powłoki;
+- archiwizację zrzutów CI.
+
+**Poziom dowodu:** P2 — syntetyczny scenariusz E2E w skompilowanym, natywnym shellu starej Jaskini. Nie jest to P3 na aktualnym produkcyjnym Domu, test Opery ani P4 Owner acceptance. Nie ma jeszcze porównania z inspektorem ani próby na rzeczywistym modelu 3D.
+
+### Co naprawdę rozstrzygnęliśmy
+
+Bezpośredni gest nie jest już tylko obrazkiem na canvasie: test potwierdza rozpoczęcie i zakończenie transakcji, zmianę kotwicy/kierunku oraz cofnięcie i ponowienie. Źródło i żywy świat pozostają odrębne; zmiana źródła nie ma prawa po cichu resetować świata, a LIVE/SNAPSHOT jest jawną semantyką istniejących emisji.
+
+### Czego jeszcze nie wiemy
+
+Test zatrzymuje cały świat na czas przeciągania, aby statek nie poruszał się pod wskaźnikiem. To uczciwy sposób ustabilizowania układu odniesienia w teście, ale może być zbyt kosztowny jako codzienny gest autora. Nie wiemy jeszcze, czy:
+- autor powinien móc przypiąć/ustabilizować tylko ramę odniesienia obiektu, pozostawiając cząstki i zegar symulacji w ruchu;
+- lepszy jest uchwyt kotwicy/kierunku, czy transformacja obiektu i jego origin plus inspektor;
+- gest w widoku świata pozostaje czytelny, gdy obiekt porusza się, obraca albo ma więcej niż jedną relację.
+
+Nie wdrażać automatycznie „zamrażania tylko referencji”. Najpierw porównać warianty na identycznej scenie i rozdzielić: ruch obiektu, ruch wskaźnika, transformację lokalną, preview gestu oraz commit transakcji. To nowa hipoteza ergonomii, nie wynik obecnego CI.
+
+### Następny ruch
+
+Przygotować mały A/B na tym samym emiterze:
+- A: wybór obiektu → edycja origin/transform → jawny parametr kierunku;
+- B: bezpośrednie uchwyty kotwicy i kierunku;
+- oba: jeden gest, natychmiastowy preview, jeden undo, brak utraty źródła, obserwacja istniejących instancji;
+- dodatkowa próba: obiekt w ruchu, bez globalnej pauzy, z jawnym pokazaniem układu odniesienia.
+
+Kryterium nie jest „mniej kliknięć”. Jest nim mniejszy koszt przejścia od zauważonego skutku do właściwej przyczyny, bez utraty orientacji w świecie i bez niejawnego resetowania symulacji.
