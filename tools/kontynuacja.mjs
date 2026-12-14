@@ -128,6 +128,8 @@ export function renderMarkdown(state) {
     '',
     state.intent.north_star,
     '',
+    '**Odpowiedzialność linii:** ' + w.responsibility,
+    '',
     '**Model pracy:** ' + state.intent.working_model,
     '',
     '**Rezultat docelowy:** ' + w.deliverable,
