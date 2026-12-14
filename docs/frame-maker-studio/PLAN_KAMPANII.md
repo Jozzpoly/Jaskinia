@@ -132,6 +132,8 @@ Nie ma jednej globalnej odpowiedzi. Porównanie ma ujawnić, co jest czytelne i 
 
 Istotne ograniczenie: test stabilizuje układ odniesienia przez pauzę całego świata na czas gestu, po czym wznawia symulację. Nie dowodzi jeszcze, że autor może wygodnie przeciągać kotwicę względem poruszającego się obiektu, gdy świat nadal żyje. To powinno być kolejną próbą, nie ukrytym założeniem.
 
+Istotne ograniczenie pierwszego PASS pozostaje prawdziwe dla SHA 767c6e6: tam test stabilizował układ odniesienia przez pauzę całego świata. **Następna próba R3b** zmienia to założenie w kodzie dawcy: podczas gestu zatrzymuje się wyłącznie faza ruchu obiektu odniesienia, natomiast czas świata, emisja i ruch istniejących cząstek trwają. Po gestach faza automatycznego ruchu ma wznowić się płynnie. Implementacja i testy są na gałęzi Jozz-Cave-Workbench, SHA 50a9cde51bc956aa000326c845c2ee23fb84ea80; CI [49403342946](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49403342946) jest uruchomiony. **Nie zaliczamy jeszcze R3b** — czekamy na model, natywny shell i regresje.
+
 ### FM3 — model animacji i manipulacji: warstwy kontra obiekty/relacje
 
 **Pytanie badawcze:** czy problem rozwiązują niezależne bitmapy/cels, czy potrzebne są ruchome i zakotwiczone obiekty/części z własnymi sekwencjami?
