@@ -879,3 +879,115 @@ Ale jej kulturowa pętla jest nierówna:
 - **przejęcie przez niezależnego mieszkańca i powstanie kolejnej zdolności** — nie zostało jeszcze wykazane jako powtarzalny mechanizm.
 
 To nie jest drobna luka UX. Może być jedną z kluczowych granic między Jaskinią, która potrafi produkować mnóstwo dobrych artefaktów, a Jaskinią, której zbiorowa inteligencja rośnie dzięki temu, że mieszkańcy uczą się od siebie i tworzą kolejne rzeczy na bazie cudzych odkryć.
+
+
+---
+
+## 26. Organy, pracownie i dzieła: audyt rzeczywistej kompozycyjności
+
+**Data:** 14 grudnia 2026  
+**Punkt odniesienia kodu:** Jaskinia `main`, commit `af252d030e5872bda1954457027de3f08046d40a`.  
+**Status:** audyt źródeł i propozycja falsyfikowalnej kampanii. Nie jest specyfikacją ani zgodą na awans prób do fundamentu.
+
+To badanie zaczęło się od TAKT i Frame Maker Studio, ale aktualny kod Jaskini odsłania głębszy problem: mamy już kilka sposobów, by wprowadzić do Domu narzędzie, zachować jego tożsamość i uruchomić je w oknie. Nie mamy jeszcze pełnego obiegu, w którym narzędzie potrafi ujawnić swoje zdolności, przyjąć materiał od innego organu, przekazać wynik dalej, a kolejny mieszkaniec może tę relację odkryć i przejąć.
+
+### 26.1. Co już istnieje — i nie należy tego budować drugi raz
+
+**Organ jako gość.** Rodzaj `gosc/1` przechowuje nazwę, opis, kod albo adres, generację umowy okna oraz opisane czasowniki. Kod zapisany w Domu jest niezmiennym zapisem jednej strony HTML i uruchamia się w piaskownicy. Organ zachowuje własną postać i może działać poza Jaskinią; Dom nie musi przejmować jego kodu ani stawać się jego właściwym środowiskiem. Źródło: [`worker/ziarna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+**Organ jako czynność agenta.** `worker/mcp-narzedzia.mjs` wyprowadza narzędzia MCP z rejestru czasowników `worker/opis.mjs`, czyli z tego samego opisu, z którego korzysta samo środowisko. To dobry kierunek: człowiek i agent nie powinni utrzymywać dwóch niespójnych list tego, co Dom umie. Zewnętrzny `/mcp` ma już drogę OAuth 2.1 i tę samą granicę praw co zwykłe drzwi. Jest jednak oznaczony jako próba, a nie gotowy, zamrożony kontrakt. Źródła: [`worker/mcp-narzedzia.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp-narzedzia.mjs), [`worker/mcp.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+
+**Organ jako okno w pracowni.** Wspólny gospodarz okien rozumie odczyt, zapis stanu, zdarzenia, ruchy i przekazywanie pliku. Widoki oraz położenia mają własne rodzaje danych (`widok/1`, `miejsce/1`, `grupa/1`, `okno/2`, `chwila/1`). To ważny zalążek oddzielenia dzieła od pulpitu, na którym ktoś nad nim pracuje. Źródła: [`public/gospodarz-okna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/public/gospodarz-okna.mjs), [`worker/ziarna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+**Dzieło jako trwały plik.** `plik/1` wskazuje niezmienne bajty zapisane pod odciskiem `bajty/1`. To już daje trwałą tożsamość pliku i kontrolę dostępu. Nie jest jednak ogólnym magazynem dużych zasobów: limit jednego pliku wynosi obecnie 1,5 MB, a typy są ograniczone. Źródło: [`worker/pliki.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/pliki.mjs).
+
+Te elementy są wartościowymi dawcami. Nie dowodzą jeszcze, że dowolny organ można z dowolnym innym organem połączyć bez indywidualnej pracy integracyjnej.
+
+### 26.2. Najważniejsze szwy, które obecnie nie są domknięte
+
+Audyt aktualnej twarzy `/jaskinia/` i umowy okna ujawnia kilka konkretnych granic:
+
+1. **Czynności gościa są opisane, ale jeszcze nie są wywoływalne jako czynności agenta.** Pole `czasowniki` w `gosc/1` przechowuje nazwę, opis, wejście i wynik. To deklaracja, nie działający interfejs wywołania. Sama zdolność `czasowniki` w ziarnach mówi, że czasowniki gości są tylko wypisane i nie można ich jeszcze wołać.
+2. **Gość nie otrzymuje ogólnego wejścia do materiałów Domu.** Bieżąca twarz pozwala mu czytać spis, rzecz, kształty, tożsamość i ustawienia. Nie wystawia mu odczytu bajtów `plik/1`, więc sam identyfikator pliku nie oznacza jeszcze, że organ może załadować jego treść.
+3. **Zapis z okna jest przygotowany niżej, ale wyłączony w tej twarzy.** `GOSC_PISZE` ma wartość `false`; `wolnoSiedlisko` również jest wyłączone. Nie należy opisywać kontraktu `okno/3` tak, jakby bieżąca Pracownia już dawała gościom pełną pamięć i zapis.
+4. **Eksport pliku nie jest przekazaniem dzieła do Domu.** `export_file` oddaje Blob gospodarzowi, który waliduje go i pokazuje ręczny przycisk „Pobierz”. To lokalny transfer na urządzenie, maksymalnie jeden oczekujący plik do 64 MiB. To osobna droga od trwałego `plik/1`; nie ma jeszcze automatycznego importu, przypięcia do rzeczy ani przekazania bezpośrednio drugiemu organowi.
+5. **Dowód eksportu jest węższy niż pełny test produktu.** Commit `af252d0` ma zielone CI (w tym `node --test`, strażnika drzewa i kontrolę dróg dokumentacji), ale sam sprawdzian `public/proby/export-file/` zaznacza, że nie testuje paska pobierania w pełnej twarzy ani rzeczywistego pobrania na urządzeniu właściciela. Techniczne PASS nie jest Owner UX PASS.
+
+Nie są to zarzuty wobec dotychczasowej pracy. To mapa miejsc, w których nie wolno nam jeszcze dopowiadać sobie brakującego zachowania.
+
+### 26.3. Trzy bardzo różne znaczenia czasu
+
+TAKT, Frame Maker i symulacja świata mogą wszystkie operować czasem, lecz nie tym samym czasem:
+
+- **TAKT:** czas upływu i ewidencja pracy — pomiar sesji, ręczne wpisy minut, dzienny bilans.
+- **Frame Maker:** czas autorstwa — kolejność obrazów, długość ujęcia lub klatki, rytm i cykl prezentacji.
+- **Symulacja:** czas wykonania modelu — krok stały lub zmienny, stan świata, pauza, tempo i synchronizacja.
+
+Nie wolno sprowadzać ich do jednego pola `time`. Wspólna warstwa może rozumieć, że istnieje wielkość czasowa, jej jednostka i reguła konwersji; znaczenie i semantyka pozostają własnością domeny. Podobnie należy traktować przestrzeń: piksele obrazu, położenie okna, współrzędne płótna i współrzędne świata 3D nie są jedną geometrią.
+
+### 26.4. Czego uczą nas pierwsze organy
+
+**TAKT** jest samodzielnym, lokalnym warsztatem czasu: stoperem, ręcznym przelicznikiem minut na godziny dziesiętne, dziennym bilansem i historią, z eksportem CSV i kopii JSON. Dane trzyma w `localStorage`, działa offline; w źródle nie ma importu JSON ani wspólnego kontraktu Jaskini. To nie wada, którą należy od razu naprawić. To ważna cecha autonomicznego narzędzia: potrafi być użyteczne bez Domu i nie musi oddawać mu całej swojej pamięci.
+
+**Frame Maker Studio** traktuję jako pracownię autorstwa sekwencji obrazów/renderów, w tym obrotów modeli 3D i materiału do dalszej prezentacji. W tej rundzie nie odnalazłem jego aktualnego źródła ani formatu dokumentu w dostępnych repozytoriach lub bibliotece. Nie zamrażam więc żadnego adaptera ani schematu sekwencji na podstawie samej nazwy.
+
+**GIF Maker** rozwija obecnie inna linia współpracy z Muse. Nie znalazłem jej aktualnego źródła w dostępnych repozytoriach. Nie będę równolegle pisał drugiego konwertera ani zakładał, że najnowszy testowy gość nazwany „GIF Maker” jest właściwą aplikacją. Wspólny gospodarz eksportu może być dla tej pracy użytecznym szwem, ale to jeszcze nie dowód integracji z rzeczywistym GIF Makerem.
+
+Wynika z tego pierwsza zasada: **autonomia narzędzia i jego komponowalność muszą rosnąć razem**. Nie odbieramy organowi własnej pamięci, formatu, sposobu pracy ani trybu standalone tylko po to, by łatwiej zmieścić go w Domu.
+
+### 26.5. Zasada konstrukcyjna: wspólny język działania, różne języki twórczości
+
+Nie należy budować jednego modelu danych, do którego wszystko będzie tłumaczone. Wspólny rdzeń powinien być mniejszy i bardziej semantyczny:
+
+- adresowalny organ, dzieło lub zdolność wraz z wersją i pochodzeniem;
+- deklaracja czynności: co robi, jakich danych wymaga, co zwraca, jakie ma skutki, prawa i ograniczenia;
+- jawny kontrakt materiału wejściowego i rezultatu, z informacją o możliwej utracie;
+- odwracalna historia zmian i rozdzielenie źródła od wyniku pochodnego;
+- kontekst pracy: na czym, w jakim widoku i z jakim stanem roboczym ktoś pracuje;
+- droga odkrycia, uruchomienia, zrozumienia i przejęcia przez innego mieszkańca.
+
+To nie oznacza jednego grafu ani jednego edytora. Graf może być właściwy dla zależności, drzewo dla hierarchii, timeline dla animacji, mapa dla geografii, scena dla 3D, a swobodna powierzchnia dla pracowni. Czasem najlepszą kompozycją będzie połączenie kilku takich reprezentacji.
+
+Należy też rozdzielić cztery rzeczy, które zbyt łatwo zlać:
+1. **Źródło/dokument domenowy** — co autor rzeczywiście stworzył.
+2. **Pracownia/układ** — jak dana osoba rozłożyła okna, płótna i narzędzia.
+3. **Wykonanie** — aktualny stan odtwarzania, obliczeń lub symulacji.
+4. **Wynik pochodny** — eksport, render, GIF, wideo, raport albo paczka.
+
+Zapisany układ pracowni nie może udawać dokumentu. Eksport nie może po cichu zastępować źródła. Stan wykonania nie jest tym samym co autorstwo.
+
+### 26.6. Kampania: najpierw sprawdzić szew, potem wyprowadzać z niego regułę
+
+Nie zaczynać od budowy „uniwersalnego silnika narzędzi”. Pierwsza kampania ma udowodnić lub obalić niewielki obieg między niezależnymi organami.
+
+**Próba A — odkrycie organu.** Mieszkaniec ma odnaleźć narzędzie w Domu, rozpoznać, co umie i czego potrzebuje, bez ręcznie przekazanego mu identyfikatora oraz bez czytania instrukcji przygotowanej specjalnie dla niego. Oddzielnie zapisujemy, co było widoczne dla człowieka, a co dla agenta.
+
+**Próba B — materiał w obie strony.** Jeden organ publikuje własne dzieło lub materiał wejściowy. Drugi potrafi go odczytać i użyć bez utraty istotnych informacji domenowych. Wynik wraca jako nowy artefakt pochodny, powiązany ze źródłem. Oryginał pozostaje edytowalny i nietknięty.
+
+**Próba C — ponowne użycie.** Trzeci uczestnik odkrywa już istniejącą kompozycję, używa jej w innym celu i potrafi zmienić jej część bez rozmontowania reszty. To sprawdza, czy powstał instrument, a nie jednorazowy łańcuch operacji.
+
+**Próba D — odzyskanie pracowni.** Po zamknięciu i ponownym otwarciu Domu wracają źródło, powiązania, potrzebne okna i zapisany kontekst. To, co powinno być prywatne lub lokalne, nie zostaje przypadkiem wypchnięte do wspólnego świata.
+
+Dopiero po znalezieniu aktualnych źródeł Frame Maker i GIF Maker należy wykonać tę próbę na ich rzeczywistych dokumentach. Wcześniej można użyć niewielkiego materiału testowego, lecz wynik takiej próby nie będzie dowodem integracji tych produktów.
+
+### 26.7. Warunki zaliczenia i falsyfikatory
+
+Kompozycja nie zalicza próby, jeśli:
+- wymaga ręcznego przekazywania identyfikatorów i instrukcji przez właściciela przy każdym użyciu;
+- spłaszcza dokument źródłowy do eksportu lub traci informację o sekwencji;
+- wymaga, by agent udawał człowieka i klikał interfejs zamiast wywołać semantyczną czynność;
+- działa wyłącznie w jednym oknie albo na jednym urządzeniu, mimo że deklaruje trwałość;
+- nie da się ustalić, który organ stworzył wejście, który wykonał transformację i skąd pochodzi wynik;
+- integracja wymaga przebudowy każdego narzędzia od zera lub podporządkowania go jednej ontologii.
+
+Mierzyć należy nie liczbę narzędzi, tylko koszt i niezawodność przejścia: czas odkrycia, liczbę ręcznych interwencji, zachowanie danych, możliwość odtworzenia wyniku, zrozumiałość pochodzenia oraz to, czy kolejny uczestnik potrafi zmienić kompozycję.
+
+Dowody trzymamy warstwami: test jednostkowy, test kontraktu w ramce, test pełnej twarzy, rzeczywiste użycie przez agenta, a na końcu ocena właściciela w normalnej pracy. Żaden poziom nie podszywa się pod następny.
+
+### 26.8. Aktualny osąd
+
+Największą przeszkodą nie jest dziś brak node editora ani brak uniwersalnego formatu. Jest nią **nieciągłość między organem, jego rzeczywistymi czynnościami, materiałem, który może przyjąć, i możliwością przejęcia go przez następnego mieszkańca**.
+
+To właśnie ten obieg powinien być pierwszym przedmiotem kampanii. Jeśli się powiedzie, node editor, graph, mapa, rig, timeline czy edytor świata nie będą kolejnymi odizolowanymi aplikacjami. Będą różnymi pracowniami, które mogą oddawać sobie dzieła, zdolności i sposoby pracy — bez utraty własnej natury.
+
+Nie twierdzę jeszcze, że Jaskinia tak działa. Ustaliliśmy teraz konkretnie, co już jest, gdzie leżą szwy i jak zbudować próbę, która może nam powiedzieć „nie”.
