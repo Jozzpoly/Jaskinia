@@ -160,3 +160,18 @@ Gdy lokalny checkout nie jest dostępny, GitHub API może być drogą do czytani
 - Nie przepisuj wstecz historii tylko po to, by zmniejszyć liczbę commitów. Nowy standard poprawia kolejne runy; nie ryzykuje już zapisanej pracy.
 - Gdy lokalny checkout jest dostępny, preferuj normalny workflow repozytorium i lokalne testy. GitHub API/CI są alternatywą, nie powodem, by ignorować dostępne środowisko.
 - Przy odczycie CI porównuj `head_sha` runu z HEAD gałęzi. Pusty wynik zapytania filtrowanego po jednym SHA nie dowodzi braku uruchomienia — sprawdź listę runów gałęzi.
+
+## 14. Niezależny przegląd przed testem Właściciela
+
+Test Właściciela jest drogim źródłem prawdy o użyteczności i zachowaniu w realnym kontekście. Nie wolno zużywać go na sprawdzanie podstaw, które agent może wcześniej obalić sam albo z pomocą drugiej linii.
+
+Przed przekazaniem ważnego przepływu do ręki Właściciela:
+
+1. Zbierz dokładny zakres zmiany, kontrakt, diff, testy, środowisko i deklarowany poziom dowodu.
+2. Poproś inną linię/agentа o krytyczny przegląd, jeśli jest dostępna i wnosi niezależność. Nie dawaj mu tylko raportu autora — pokaż źródło, warunki i kryteria akceptacji. Zadanie recenzenta: znaleźć sposób, by wynik był fałszywy, wskazać luki i spróbować odtworzyć krytyczne ścieżki.
+3. Recenzent powinien sprawdzić m.in. niejawne założenia, odmowy i negatywne ścieżki, stan po błędzie, uprawnienia, wyścigi, granice danych oraz to, czy test naprawdę pokrywa deklarowany przepływ.
+4. Zapisz osobno znalezione problemy, poprawki i ponowne wyniki. „Druga linia zatwierdziła” bez zakresu i dowodu nie jest wynikiem.
+5. Jeśli niezależny agent jest niedostępny, wykonaj osobny, odseparowany krytyczny przegląd po przerwie/kontekstowym resecie. Oznacz go jako samo-audyt, nie jako niezależną recenzję.
+6. Dopiero po usunięciu blokerów przedstaw Właścicielowi działający link, jasny zakres testu i jednoznaczne kryterium tego, czego potrzebujesz od jego ręki.
+
+Nie uruchamiaj wieloagentowego rytuału dla kosmetycznych lub odwracalnych zmian. Niezależność jest potrzebna tam, gdzie stawka, bezpieczeństwo, fundament albo koszt błędnego werdyktu są istotne.
