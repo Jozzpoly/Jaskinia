@@ -133,6 +133,7 @@ export async function podlaczPamiecPracowni({
   stol,
   getStolLokalny = () => stol,
   getLicznikZmianLokalnych = () => 0,
+  czyLokalnyZapisIstnial = true,
   przywroc,
   stanLokalny = lokalnyMagazyn(),
   onStatus = () => {},
@@ -269,7 +270,7 @@ export async function podlaczPamiecPracowni({
     }
     return true;
   };
-  if (poczatkowa && !lokalnieZmienionoPodczasStartu && lokalnaTresc && lokalnaTresc !== zdalnaTresc) {
+  if (poczatkowa && czyLokalnyZapisIstnial && !lokalnieZmienionoPodczasStartu && lokalnaTresc && lokalnaTresc !== zdalnaTresc) {
     // Starszy lokalny stół może zawierać pracę z okresu bez wejścia albo sprzed uruchomienia synchronizacji.
     // Nie przykrywamy go zapisem z drugiego urządzenia (ani odwrotnie): właściciel wybiera świadomie.
     wymagaWyboruLokalnegoZdalnego = true;
