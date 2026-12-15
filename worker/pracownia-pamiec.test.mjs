@@ -1,0 +1,375 @@
+// Pionowy test FM1a: nowa Pracownia zapisuje tylko kompozycję do prywatnego widoku właściciela.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { podlaczPamiecPracowni } from '../public/pracownia/pamiec.mjs';
+import * as U from '../public/pracownia/uklad.mjs';
+
+const OBSZAR = '0123456789abcdefghjkmnpqrs';
+const WIDOK = '1123456789abcdefghjkmnpqrs';
+
+function odpowiedz(status, dane, koszt = null) {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { get: (n) => n === 'x-koszt' ? koszt : null },
+    json: async () => dane,
+  };
+}
+
+function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, widok: poczatkowyWidok = null } = {}) {
+  let view = poczatkowyWidok;
+  let akt = 0;
+  const ruchy = [];
+  const odczyty = [];
+  const lokal = new Map();
+  const timery = [];
+  const zadania = [];
+  const KLUCZ_TESTOWY = 'stary-klucz-testowy';
+  let bearerUniewazniony = false;
+  const opisObszarow = obszary || [
+    { id: OBSZAR, nazwa: 'Twoja Jaskinia', glowny: false },
+    { id: null, nazwa: 'Miejsce', glowny: true },
+  ];
+  const poprzednie = new Map();
+  for (const k of ['localStorage', 'document', 'fetch', 'addEventListener', 'setInterval', 'clearInterval']) {
+    poprzednie.set(k, Object.getOwnPropertyDescriptor(globalThis, k));
+  }
+  globalThis.localStorage = {
+    getItem: (k) => lokal.get(k) ?? null,
+    setItem: (k, v) => lokal.set(k, v),
+    removeItem: (k) => lokal.delete(k),
+  };
+  globalThis.document = {
+    visibilityState: 'visible',
+    getElementById: (id) => id === 'obszar' ? { getBoundingClientRect: () => ({ width: 1200, height: 800 }) } : null,
+    addEventListener: () => {},
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.setInterval = () => 1;
+  globalThis.clearInterval = () => {};
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    const authorization = opts.headers?.authorization || null;
+    zadania.push({ url: u, authorization, credentials: opts.credentials || null, method: opts.method || 'GET', body: opts.body || null });
+    odczyty.push(u);
+    if (bearerUniewazniony && authorization === 'Bearer ' + KLUCZ_TESTOWY) {
+      return odpowiedz(401, { ok: false, blad: 'nieznany klucz' });
+    }
+    if (u.includes('/api/srodowisko/opis?')) {
+      const odp = odpowiedz(200, {
+        ok: true,
+        czytasz_jako: { rola, imie: rola === 'wlasciciel' ? 'jozz' : 'agent', pewnosc: 'klucz' },
+        obszary: opisObszarow,
+      });
+      if (uniewaznijPo === 'opis' && authorization === 'Bearer ' + KLUCZ_TESTOWY) bearerUniewazniony = true;
+      return odp;
+    }
+    if (u.includes('/api/srodowisko/spis?rodzaj=widok/1')) {
+      const odp = odpowiedz(200, { ok: true, rzeczy: view ? [{ ...view, utworzono: '2026-12-15T05:00:00.000Z' }] : [], akt });
+      if (uniewaznijPo === 'spis' && authorization === 'Bearer ' + KLUCZ_TESTOWY) bearerUniewazniony = true;
+      return odp;
+    }
+    if (u.endsWith('/api/srodowisko/ruch') && opts.method === 'POST') {
+      const body = JSON.parse(opts.body);
+      ruchy.push(body);
+      if (body.rodzaj === 'widok/1' && !view) {
+        view = {
+          id: WIDOK, rodzaj: 'widok/1', wersja: 1, cechy: body.cechy,
+          obszar: body.obszar, zmieniono: '2026-12-15T05:00:00.000Z',
+        };
+        akt += 2;
+        return odpowiedz(200, { ok: true, skutek: 'zapisano', wersja: 1 });
+      }
+      if (body.rodzaj === 'widok/1' && body.rzecz === WIDOK) {
+        if (body.wersja !== view.wersja) return odpowiedz(409, { ok: false, blad: 'wersja zmieniona' });
+        view = { ...view, wersja: view.wersja + 1, cechy: body.cechy, zmieniono: '2026-12-15T05:01:00.000Z' };
+        akt += 2;
+        return odpowiedz(200, { ok: true, skutek: 'zapisano', wersja: view.wersja }, 'wiersze-zapisane=25');
+      }
+      return odpowiedz(400, { ok: false, blad: 'nieoczekiwany ruch' });
+    }
+    if (u.includes('/api/srodowisko/puls')) return odpowiedz(200, { ok: true, akt });
+    if (u.includes('/api/srodowisko/rzecz?id=')) {
+      return view ? odpowiedz(200, { ok: true, rzecz: view }) : odpowiedz(404, { ok: false });
+    }
+    return odpowiedz(404, { ok: false, blad: 'nieznana trasa testowa: ' + u });
+  };
+  return {
+    ruchy, odczyty, timery, zadania, kluczTestowy: KLUCZ_TESTOWY, get view() { return view; },
+    async sprzataj() {
+      for (const [k, d] of poprzednie) {
+        if (d) Object.defineProperty(globalThis, k, d);
+        else delete globalThis[k];
+      }
+    },
+  };
+}
+
+test('FM1a: potwierdzony właściciel tworzy prywatny widok i zapisuje drzewo przez stanPrzestrzeni', async (t) => {
+  const mock = srodowisko();
+  t.after(() => mock.sprzataj());
+  const stol = {
+    wersja: 1,
+    aktywny: 'uklad-a',
+    uklady: [{
+      id: 'uklad-a', nazwa: 'Przegląd', start: 'przeglad',
+      drzewo: { okno: U.noweOkno('pusty') }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const statusy = [];
+  const handle = await podlaczPamiecPracowni({
+    stol,
+    getStolLokalny: () => stol,
+    getLicznikZmianLokalnych: () => 0,
+    przywroc: () => {},
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: (fn, ms) => { mock.timery.push({ fn, ms }); return fn; },
+    odwolaj: () => {},
+  });
+
+  assert.ok(handle);
+  assert.equal(mock.ruchy.length, 1, 'powstaje tylko jeden widok');
+  assert.equal(mock.ruchy[0].obszar, OBSZAR, 'widok leży w Twojej Jaskini, nie w obszarze głównym');
+  assert.equal(mock.ruchy[0].cechy.nazwa, 'Pracownia');
+  assert.equal(mock.ruchy[0].cechy.opis, 'frame-maker-pracownia/1', 'marker utworzenia i wyszukiwania jest identyczny');
+
+  const noweOkno = U.noweOkno('swiat', { projekt: 'projekt-a', adres: 'https://nie-zapisuj.example/' });
+  const nowyStol = {
+    ...stol,
+    uklady: [{
+      ...stol.uklady[0],
+      drzewo: { podzial: 'obok', udzial: 0.5, a: stol.uklady[0].drzewo, b: { okno: noweOkno } },
+    }],
+  };
+  handle.zapisz(nowyStol);
+  assert.ok(handle.silnik.dokument.uklad.pracownia, 'lokalna kompozycja trafiła do dokumentu widoku');
+  while (mock.timery.length) {
+    const timer = mock.timery.shift();
+    await timer.fn();
+  }
+
+  assert.ok(mock.view.cechy.uklad.pracownia, 'drzewo zostało zapisane w Miejscu');
+  assert.equal(mock.view.cechy.uklad.pracownia.uklady[0].drzewo.b.okno.projekt, 'projekt-a');
+  assert.equal(mock.view.cechy.uklad.pracownia.uklady[0].drzewo.b.okno.adres, undefined,
+    'adres URL nie jest wynoszony do prywatnego dokumentu');
+  assert.ok(mock.ruchy.some((r) => r.rzecz === WIDOK && r.wersja === 1), 'aktualizacja używa wersji odczytanej z Miejsca');
+  assert.equal(statusy.at(-1).tryb, 'w-domu');
+});
+
+test('FM1a: agent i niejednoznaczny obszar nie tworzą ani nie zmieniają widoku', async (t) => {
+  const agent = srodowisko({ rola: 'agent' });
+  t.after(() => agent.sprzataj());
+  const local = { wersja: 1, aktywny: 'u', uklady: [U.ukladStartowy('przeglad')] };
+  const statusAgent = [];
+  const wynik = await podlaczPamiecPracowni({
+    stol: local, przywroc: () => {}, onStatus: (s) => statusAgent.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0), zaplanuj: () => 1, odwolaj: () => {},
+  });
+  assert.equal(wynik, null);
+  assert.equal(agent.ruchy.length, 0);
+  assert.equal(agent.odczyty.some((x) => x.includes('spis?')), false);
+  assert.equal(statusAgent.at(-1).powod, 'nie-wlasciciel');
+
+  await agent.sprzataj();
+  const duplikat = srodowisko({ obszary: [
+    { id: OBSZAR, nazwa: 'Twoja Jaskinia', glowny: false },
+    { id: WIDOK, nazwa: 'Twoja Jaskinia', glowny: false },
+  ] });
+  t.after(() => duplikat.sprzataj());
+  const statusDuplikat = [];
+  const drugi = await podlaczPamiecPracowni({
+    stol: local, przywroc: () => {}, onStatus: (s) => statusDuplikat.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0), zaplanuj: () => 1, odwolaj: () => {},
+  });
+  assert.equal(drugi, null);
+  assert.equal(duplikat.ruchy.length, 0);
+  assert.equal(duplikat.odczyty.some((x) => x.includes('spis?')), false);
+  assert.equal(statusDuplikat.at(-1).powod, 'brak-prywatnego-obszaru');
+});
+
+
+test('FM1a: 401 starego klucza odzyskuje sesję same-origin i ponawia odczyt', async (t) => {
+  const mock = srodowisko({ uniewaznijPo: 'opis' });
+  t.after(() => mock.sprzataj());
+  localStorage.setItem('jaskinia:srodowisko:klucz', mock.kluczTestowy);
+  const handle = await podlaczPamiecPracowni({
+    stol: { uklady: [U.ukladStartowy('przeglad')] },
+    przywroc: () => {},
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  const probySpisu = mock.zadania.filter((x) => x.url.includes('/spis?rodzaj=widok/1'));
+  assert.equal(probySpisu.length, 3, 'jedno żądanie z 401, jedno ponowienie i późniejszy odczyt po utworzeniu widoku');
+  assert.equal(probySpisu[0].authorization, 'Bearer ' + mock.kluczTestowy);
+  assert.equal(probySpisu[1].authorization, null, 'ponowienie używa sesji przeglądarki, nie starego klucza');
+  assert.equal(probySpisu[1].credentials, 'same-origin');
+  assert.equal(probySpisu[2].authorization, null, 'kolejny odczyt nadal korzysta z sesji przeglądarki');
+  assert.equal(localStorage.getItem('jaskinia:srodowisko:klucz'), null);
+});
+
+test('FM1a: 401 przy POST ponawia tę samą czynność tylko raz przez sesję same-origin', async (t) => {
+  const mock = srodowisko({ uniewaznijPo: 'spis' });
+  t.after(() => mock.sprzataj());
+  localStorage.setItem('jaskinia:srodowisko:klucz', mock.kluczTestowy);
+  const handle = await podlaczPamiecPracowni({
+    stol: { uklady: [U.ukladStartowy('przeglad')] },
+    przywroc: () => {},
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  const probyRuchu = mock.zadania.filter((x) => x.method === 'POST' && x.url.endsWith('/api/srodowisko/ruch'));
+  assert.equal(probyRuchu.length, 2, 'żądanie po 401 zostało ponowione dokładnie raz');
+  assert.equal(probyRuchu[0].authorization, 'Bearer ' + mock.kluczTestowy);
+  assert.equal(probyRuchu[1].authorization, null);
+  assert.equal(probyRuchu[1].credentials, 'same-origin');
+  assert.deepEqual(JSON.parse(probyRuchu[0].body), JSON.parse(probyRuchu[1].body),
+    'ponowienie niesie ten sam op i tę samą treść ruchu');
+  assert.equal(mock.ruchy.length, 1, 'Miejsce przyjęło tylko jeden zapis');
+  assert.equal(localStorage.getItem('jaskinia:srodowisko:klucz'), null);
+});
+
+
+test('FM1a: lokalny układ sprzed wejścia i zapis Miejsca nie nadpisują się bez wyboru właściciela', async (t) => {
+  const zdalnyStol = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ z Miejsca', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const zdalnyView = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalnyStol } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok: zdalnyView });
+  t.after(() => mock.sprzataj());
+  let lokalnyStol = {
+    wersja: 1, aktywny: 'lokalny', uklady: [{
+      id: 'lokalny', nazwa: 'Układ z tego urządzenia', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  let przywrocono = null;
+  const statusy = [];
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: (fn, ms) => { mock.timery.push({ fn, ms }); return fn; },
+    odwolaj: () => {},
+  });
+
+  assert.ok(handle);
+  assert.equal(przywrocono, null, 'żaden z układów nie jest automatycznie wybrany');
+  assert.equal(statusy.at(-1).powod, 'rozne-kompozycje');
+  assert.equal(typeof statusy.at(-1).odzyskaj, 'function');
+  assert.equal(typeof statusy.at(-1).przyjmij, 'function');
+  assert.equal(mock.ruchy.length, 0, 'porównanie nie tworzy i nie nadpisuje rzeczy');
+
+  lokalnyStol = {
+    ...lokalnyStol,
+    aktywny: 'lokalny-nowszy',
+    uklady: [{
+      ...lokalnyStol.uklady[0],
+      id: 'lokalny-nowszy',
+      nazwa: 'Układ zmieniony podczas wyboru',
+    }],
+  };
+  handle.zapisz(lokalnyStol);
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, 'zdalny',
+    'gest nie może sam rozstrzygnąć konfliktu w tle');
+  assert.equal(mock.ruchy.length, 0, 'lokalny gest czeka na świadomy wybór');
+
+  assert.equal(await statusy.at(-1).odzyskaj(), true, 'właściciel może zachować lokalną kompozycję');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, 'lokalny-nowszy');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].drzewo.okno.id, 'panel-lokalny');
+  assert.equal(mock.ruchy.filter((r) => r.rzecz === WIDOK).length, 1, 'lokalna kompozycja trafia do istniejącego widoku jako jedna aktualizacja');
+  assert.equal(mock.view.cechy.uklad.pracownia.uklady[0].id, 'lokalny-nowszy');
+});
+
+
+test('FM1a: świeże urządzenie bez lokalnego zapisu odtwarza kompozycję z Miejsca bez fałszywego konfliktu', async (t) => {
+  const zdalna = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ właściciela', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalna } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  const domyslnyUklad = U.ukladStartowy('przeglad');
+  const lokalnyStol = { wersja: 1, aktywny: domyslnyUklad.id, uklady: [domyslnyUklad] };
+  let przywrocono = null;
+  const statusy = [];
+
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    czyLokalnyZapisIstnial: false,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+
+  assert.ok(handle);
+  assert.equal(przywrocono?.aktywny, 'zdalny', 'świeże urządzenie powinno odtworzyć zapis Miejsca');
+  assert.equal(przywrocono?.uklady[0]?.nazwa, 'Układ właściciela');
+  assert.equal(statusy.some((s) => s.powod === 'rozne-kompozycje'), false,
+    'wygenerowany układ startowy nie jest pracą lokalną');
+  assert.equal(statusy.at(-1)?.powod, 'gotowe');
+  assert.equal(mock.ruchy.length, 0, 'odtworzenie nie tworzy ani nie nadpisuje zapisu');
+});
+
+test('FM1a: właściciel może wybrać istniejącą kompozycję z Miejsca bez jej przepisywania', async (t) => {
+  const zdalny = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  const lokalnyStol = { wersja: 1, aktywny: 'lokalny', uklady: [{
+    id: 'lokalny', nazwa: 'Lokalny', start: 'przeglad',
+    drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+  }] };
+  let przywrocono = null;
+  const statusy = [];
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  assert.equal(przywrocono, null);
+  assert.equal(statusy.at(-1).powod, 'rozne-kompozycje');
+  assert.equal(await statusy.at(-1).przyjmij(), true);
+  assert.equal(przywrocono.aktywny, 'zdalny');
+  assert.equal(przywrocono.uklady[0].nazwa, 'Układ w Miejscu');
+  assert.equal(mock.ruchy.length, 0, 'wybór wersji Miejsca nie tworzy nowego zapisu');
+});

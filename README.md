@@ -12,6 +12,7 @@ Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budow
   - `/dom/`: dzisiejszy Dom (stara Jaskinia z GitHub Pages) pod adresem Workera, jako most do czasu, aż nowa Jaskinia pokaże własne rzeczy;
   - podgląd każdej gałęzi: Workers Builds z `npx wrangler preview` (Worker Previews), a `main` przez `npx wrangler deploy`.
 - Co jest tymczasowe i kiedy do tego wracamy: [TYMCZASOWE.md](TYMCZASOWE.md).
+- Bieżący checkpoint natywnej Pracowni (FM1a, zapis kompozycji w prywatnym `widok/1`, bez awansu do `okno/2`): [FM1A_NATIVE_PRACOWNIA_2026-12-15.md](docs/frame-maker-studio/FM1A_NATIVE_PRACOWNIA_2026-12-15.md).
 - Umowa przyrządów-gości i przekazywania plików: [docs/przyrzad/KONTRAKT.md](docs/przyrzad/KONTRAKT.md).
 - Dawcy, z których budujemy: [spisu dawców i badań](docs/dawcy/README.md) (na początek stara Jaskinia, moduł po module).
 - Szkic rdzenia zapisów, zanim cokolwiek z niego awansuje: [docs/rdzen-zapisow-szkic.md](docs/rdzen-zapisow-szkic.md).

@@ -4,8 +4,8 @@
 // przy wejściu (twarz/ladowanie.mjs, twarz/dane-starej.mjs). Kolejność skryptów, kroje, style i otoczka strony są jak
 // w starej, żeby jej kod okien działał bez zmian.
 //
-//   node tools/twarz-zbuduj.mjs            # pisze public/jaskinia/
-//   node tools/twarz-zbuduj.mjs --sprawdz  # nic nie pisze; kod 1, gdy public/jaskinia/ nie odpowiada źródłom
+//   node tools/twarz-zbuduj.mjs            # pisze public/jaskinia/ oraz public/wspolne/
+//   node tools/twarz-zbuduj.mjs --sprawdz  # sprawdza oba zbiory bez zapisu
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,18 +93,35 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   };
 }
 
+// Moduły widoku współdzielone przez nowe twarze (np. /pracownia/): ten sam czysty silnik stanu, ale pod adresem
+// niezależnym od odziedziczonej ścieżki /jaskinia/. Źródłem pozostaje twarz/przestrzen/stan.mjs.
+export function zbudujWspolne() {
+  return { 'stan-widoku.mjs': czytaj(T('przestrzen', 'stan.mjs')) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sprawdz = process.argv.includes('--sprawdz');
   // przy sprawdzaniu czas budowy bierzemy z już zbudowanej strony: porównujemy treść, nie chwilę budowy
   const stara = sprawdz && existsSync(join(CEL, 'index.html')) ? (readFileSync(join(CEL, 'index.html'), 'utf8').match(/data-build="[^ "]+ ([^"]+)"/) || [])[1] : null;
   const pliki = zbuduj({ zbudowana: stara || null });
+  const wspolne = zbudujWspolne();
+  const CEL_WSPOLNE = join(KORZEN, 'public', 'wspolne');
   if (sprawdz) {
     const rozne = Object.entries(pliki).filter(([n, t]) => !existsSync(join(CEL, n)) || readFileSync(join(CEL, n), 'utf8') !== t).map(([n]) => n);
-    if (rozne.length) { console.error('public/jaskinia/ nie odpowiada źródłom w twarz/: ' + rozne.join(', ') + ' (uruchom: node tools/twarz-zbuduj.mjs)'); process.exit(1); }
-    console.log('public/jaskinia/ odpowiada źródłom');
+    const rozneWspolne = Object.entries(wspolne).filter(([n, t]) => !existsSync(join(CEL_WSPOLNE, n)) || readFileSync(join(CEL_WSPOLNE, n), 'utf8') !== t).map(([n]) => n);
+    if (rozne.length || rozneWspolne.length) {
+      if (rozne.length) console.error('public/jaskinia/ nie odpowiada źródłom w twarz/: ' + rozne.join(', '));
+      if (rozneWspolne.length) console.error('public/wspolne/ nie odpowiada źródłom w twarz/: ' + rozneWspolne.join(', '));
+      console.error('uruchom: node tools/twarz-zbuduj.mjs');
+      process.exit(1);
+    }
+    console.log('public/jaskinia/ i public/wspolne/ odpowiadają źródłom');
   } else {
     mkdirSync(CEL, { recursive: true });
     for (const [n, t] of Object.entries(pliki)) { mkdirSync(dirname(join(CEL, n)), { recursive: true }); writeFileSync(join(CEL, n), t); }
+    mkdirSync(CEL_WSPOLNE, { recursive: true });
+    for (const [n, t] of Object.entries(wspolne)) writeFileSync(join(CEL_WSPOLNE, n), t);
     console.log(Object.entries(pliki).map(([n, t]) => `${n} ${(Buffer.byteLength(t) / 1024).toFixed(0)} KB`).join(' · '));
+    console.log('wspólne: ' + Object.entries(wspolne).map(([n, t]) => `${n} ${(Buffer.byteLength(t) / 1024).toFixed(0)} KB`).join(' · '));
   }
 }

@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as U from '../public/pracownia/uklad.mjs';
+import { zapiszKompozycje, odtworzKompozycje } from '../public/pracownia/uklad-widoku.mjs';
+import { obszarPrywatnyId, wybierzWidokPracowni } from '../public/pracownia/pamiec.mjs';
 import { zbudujDane, kiedyLudzko, swiezosc, sumaDni } from '../public/pracownia/dane.mjs';
 
 const R = { x: 0, y: 0, w: 1000, h: 600 };
@@ -255,4 +257,86 @@ test('G7 „link tysiąca przestał działać (…) tylko dzięki jaskini”: sp
   assert.deepEqual(jakSprawdzicGre('/gosc/abc/'), { adres: 'https://jaskinia.jozzpoly.workers.dev/gosc/abc/', tryb: 'same-origin', prawda: true });
   assert.equal(jakSprawdzicGre('http://example.com/'), null);
   assert.equal(jakSprawdzicGre(''), null);
+});
+
+
+test('FM1a: zapisuje zakładki, podziały i proporcje okien; nie wynosi treści prywatnych pól', () => {
+  const ekran = { szer: 1200, wys: 800 };
+  const tab = U.ukladStartowy('przeglad');
+  const gra = U.noweOkno('swiat', { projekt: 'projekt-abc', adres: 'https://gra.example/', sekret: 'nie zapisuj' });
+  const notatki = U.noweOkno('notatki', { tekst: 'PRYWATNA_NOTATKA', szkic: 'PRYWATNY_SZKIC' });
+  const uwagi = U.noweOkno('uwagi', { chwila: 'chwila-lokalna', szkic: 'PRYWATNY_SZKIC_UWAGI' });
+  const pierwsze = U.oknaDrzewa(tab.drzewo)[0];
+  let zmieniony = U.podziel(tab, pierwsze.id, 'obok', gra, { udzial: 0.42 });
+  zmieniony = U.dodajPlywajace(zmieniony, notatki, { x: 120, y: 80, w: 400, h: 240 });
+  zmieniony = U.dodajPlywajace(zmieniony, uwagi, { x: 600, y: 120, w: 400, h: 240 });
+  const stol = { wersja: 1, uklady: [zmieniony], aktywny: zmieniony.id };
+
+  const zapis = zapiszKompozycje(stol, ekran);
+  assert.equal(zapis.ok, true, JSON.stringify(zapis));
+  assert.equal(zapis.wartosc.v, 1);
+  assert.equal(zapis.wartosc.aktywny, zmieniony.id);
+  const calosc = JSON.stringify(zapis.wartosc);
+  for (const prywatne of ['PRYWATNA_NOTATKA', 'PRYWATNY_SZKIC', 'PRYWATNY_SZKIC_UWAGI', 'chwila-lokalna', 'https://gra.example/', 'nie zapisuj']) {
+    assert.equal(calosc.includes(prywatne), false, prywatne + ' nie może trafić do wspólnego widoku');
+  }
+  const graZapisana = U.oknaUkladu(zapis.wartosc.uklady[0]).find((o) => o.id === gra.id);
+  assert.deepEqual([graZapisana.rodzaj, graZapisana.projekt], ['swiat', 'projekt-abc']);
+  assert.equal(graZapisana.adres, undefined);
+  assert.equal(stol.uklady[0].plywajace.find((p) => p.okno.id === notatki.id).okno.tekst, 'PRYWATNA_NOTATKA',
+    'adapter nie mutuje lokalnego stołu');
+
+  const odtworzony = odtworzKompozycje(zapis.wartosc, { szer: 600, wys: 400 }, {
+    adresProjektu: (id) => id === 'projekt-abc' ? '/gosc/projekt-abc/' : null,
+  });
+  assert.equal(odtworzony.ok, true, JSON.stringify(odtworzony));
+  const okna = U.oknaUkladu(odtworzony.stol.uklady[0]);
+  const graOdtworzona = okna.find((o) => o.id === gra.id);
+  assert.equal(graOdtworzona.adres, '/gosc/projekt-abc/');
+  const notatkiOdtworzone = okna.find((o) => o.id === notatki.id);
+  assert.equal(notatkiOdtworzone.tekst, undefined, 'zdalny widok nie niesie tekstu notatek');
+  const odtworzonyLokalnie = odtworzKompozycje(zapis.wartosc, { szer: 600, wys: 400 }, { stanLokalny: stol });
+  assert.equal(odtworzonyLokalnie.ok, true);
+  const notatkaLokalna = U.oknaUkladu(odtworzonyLokalnie.stol.uklady[0]).find((o) => o.id === notatki.id);
+  assert.equal(notatkaLokalna.tekst, 'PRYWATNA_NOTATKA', 'ten sam sprzęt odzyskuje swój prywatny szkic z lokalnego źródła');
+  const plywajaceNotatki = odtworzony.stol.uklady[0].plywajace.find((p) => p.okno.id === notatki.id);
+  assert.deepEqual(plywajaceNotatki.rect, { x: 60, y: 40, w: 200, h: 120 });
+  assert.equal(odtworzony.stol.aktywny, stol.aktywny);
+});
+
+test('FM1a: kompozycja o nieznanej wersji lub błędnym wymiarze nie jest odtwarzana jako nowy układ', () => {
+  const tab = U.ukladStartowy('przeglad');
+  const stol = { wersja: 1, uklady: [tab], aktywny: tab.id };
+  assert.deepEqual(zapiszKompozycje(stol, { szer: 0, wys: 800 }), { ok: false, powod: 'brak-wymiarow-ekranu' });
+  assert.deepEqual(odtworzKompozycje({ ...stol, v: 2 }, { szer: 1000, wys: 800 }),
+    { ok: false, powod: 'nieznana-lub-bledna-kompozycja' });
+  const zly = { v: 1, aktywny: tab.id, uklady: [{ id: tab.id, nazwa: tab.nazwa, drzewo: null, plywajace: [] }] };
+  assert.deepEqual(odtworzKompozycje(zly, { szer: 1000, wys: 800 }),
+    { ok: false, powod: 'bledne-drzewo' });
+});
+
+
+test('FM1a: zapis prywatnej Pracowni wymaga jednego jawnego obszaru właściciela', () => {
+  const id = '0123456789abcdefghjkmnpqrs';
+  assert.equal(obszarPrywatnyId({ obszary: [{ id, nazwa: 'Twoja Jaskinia', glowny: false }] }), id);
+  assert.equal(obszarPrywatnyId({ obszary: [{ id, nazwa: 'Twoja Jaskinia', glowny: true }] }), null);
+  assert.equal(obszarPrywatnyId({ obszary: [{ id: null, nazwa: 'Twoja Jaskinia', glowny: true }] }), null);
+  assert.equal(obszarPrywatnyId({ obszary: [
+    { id, nazwa: 'Twoja Jaskinia', glowny: false },
+    { id: '1123456789abcdefghjkmnpqrs', nazwa: 'Twoja Jaskinia', glowny: false },
+  ] }), null, 'niejednoznaczność nie wybiera losowego obszaru');
+  assert.equal(obszarPrywatnyId({ obszary: [{ id, nazwa: 'Jaskinia', glowny: false }] }), null);
+});
+
+test('FM1a: Pracownia rozpoznaje wyłącznie swój widok z dokładnym markerem', () => {
+  const widok = (id, opis, utworzono, odlozone = false) => ({
+    id, rodzaj: 'widok/1', utworzono, odlozone, cechy: { nazwa: 'Pracownia', opis },
+  });
+  const inne = widok('inny', 'czyjaś prywatna rzecz', '2026-12-01T00:00:00.000Z');
+  const staryMarker = widok('marker-stary', 'Frame Maker Studio', '2026-12-02T00:00:00.000Z');
+  const odlozony = widok('odlozony', 'frame-maker-pracownia/1', '2026-12-03T00:00:00.000Z', true);
+  const najstarszy = widok('pracownia-a', 'frame-maker-pracownia/1', '2026-12-04T00:00:00.000Z');
+  const nowszy = widok('pracownia-b', 'frame-maker-pracownia/1', '2026-12-05T00:00:00.000Z');
+  assert.equal(wybierzWidokPracowni([inne, staryMarker, odlozony, nowszy, najstarszy]).id, 'pracownia-a');
+  assert.equal(wybierzWidokPracowni([inne, staryMarker, odlozony]), null);
 });
