@@ -244,9 +244,9 @@ Każdy wynik powinien oddzielać: obserwację, fakt ze źródła, hipotezę, tes
 
 1. **Zakończyć odzyskiwanie TAKT** z oryginalnej rozmowy/artefaktu. Nie projektować go z domysłu.
 2. **Odświeżyć aktualne kontrakty Jaskini** i pracę Opusa/Astry. R1/R2 w starej Jaskini są dawcami, nie nakazem wdrożenia do nowej.
-3. **Przygotować mały R3 red-team:** bezpośrednia edycja anchoru/relacji emitera w świecie, undo jednej czynności, LIVE vs SNAPSHOT. Użyć syntetycznego materiału publicznego w CI; zachować prawdziwe assety Właściciela prywatnie.
-4. **Równolegle sprawdzić ergonomię stanowiska:** dwa natywne widoki jednego dokumentu w rzeczywistym hostcie Jaskini; układ, focus i przywrócenie.
-5. **Porównać semantykę A/B warstw kontra obiekt/relacja**, ale tylko w takim zakresie, w jakim rozstrzyga realny gest R3.
+3. **R3/R3b — zamknięty techniczny checkpoint P2:** natywne authoring kotwicy/kierunku, LIVE vs SNAPSHOT, undo oraz stabilizacja samej referencji przy żywym zegarze i cząstkach. CI 49403342946 SUCCESS; bez Owner UX PASS.
+4. **R3c — w toku:** porównanie bezpośrednich uchwytów (B) z inspektorem liczbowym relacji (A) na tej samej scenie. Oba edytują tę samą relację i historię; test ma potwierdzić żywy świat, stabilną referencję, jeden commit/undo i walidację wejścia. Gałąź dawcy `experiment/studio-r3c-inspector-ab-2026-12-15`, Draft PR #24; CI 49458643385 jeszcze w toku.
+5. **Po R3c:** jeśli A/B ma sens, sprawdzić ergonomię dwóch natywnych widoków i przywracania w aktualnym hoście Jaskini. Następnie użyć rzeczywistego 3D/JURE jako falsyfikatora, nie jako automatycznej fuzji.
 6. **Przetestować 3D jako falsyfikator**, nie jako automatyczną fuzję z JURE. Ruch v6.4 zaczyna od Owner FAIL.
 7. Dopiero po tych próbach rozstrzygać większy model dokumentów, timeline, provenance i automatyczną kompozycję organów.
 
