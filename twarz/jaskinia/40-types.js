@@ -90,7 +90,7 @@ function renderState(box, c) {
   const fs = r.findings || [];
   box.append(pad(
     h('section', { class: 'panel' }, h('h2', { text: t('Stan według repo') }),
-      r.state ? B.stateNote(r) : h('p', { class: 'hint', text: r.empty ? t('Repo nie ma commitów.') : t('Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…).') })),
+      r.state ? B.stateNote(r) : h('p', { class: 'hint', text: r.projekt ? t('Ten projekt nie ma jeszcze repozytorium: zaczął się w Jaskini.') : r.empty ? t('Repo nie ma commitów.') : t('Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…).') })),
     h('section', { class: 'panel' }, h('h2', { text: t('Ustalenia') }),
       fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => B.findingItem(f, false))) : h('p', { class: 'faint', text: t('Reguły nie znalazły tu nic do zgłoszenia.') })),
     B.prPanel(r)));

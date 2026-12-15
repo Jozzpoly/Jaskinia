@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-15T20:33Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-15T20:50Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -5190,7 +5190,7 @@ function kDetail(r) {
   const finds = fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
   const links = h('div', { class: 'klinks' },
     h('a', { class: 'btn', href: routeFor(r.name), text: 'Karta świata →' }),
-    h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }),
+    r.url ? h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }) : null,
     r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn ghost' }, playIcon(), 'Zagraj') : null);
   return [grid, stateNote(r), h('h5', { class: 'ksub', text: 'Ustalenia' }), finds,
     r.branches.length ? h('h5', { class: 'ksub', text: 'Gałęzie' }) : null, r.branches.length ? branchTable(r, 300) : null, links].filter(Boolean);
@@ -5277,7 +5277,7 @@ function katasterSection(opts = {}) {
       const n = D.repos.filter(r => r.life === l).length;
       return n ? h('button', { class: 'kc' + (st.life === l ? ' on' : ''), type: 'button', 'aria-pressed': String(st.life === l),
         onclick: () => { st.life = st.life === l ? 'all' : l; selects.life.value = st.life; save(); draw(); } }, lifeBadge(l), h('b', { text: n })) : null;
-    }));
+    }).filter(Boolean)); // replaceChildren would write "null" for a kind of life no project has
     body.replaceChildren();
     if (!rs.length) { body.append(h('p', { class: 'kempty', text: 'Nic nie pasuje do filtrów.' })); return; }
     if (st.sort === 'fam') {
@@ -5355,13 +5355,14 @@ function repoView(r) {
     h('div', { style: { minWidth: 0 } },
       h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
       h('div', { class: 'sub' },
-        h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r),
+        // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
+        r.projekt ? h('span', { class: 'chip new', text: r.pages ? 'projekt z Jaskini' : 'nowy projekt, jeszcze bez wersji' }) : [h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r)],
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : h('span', { class: 'chip', text: 'publiczne' }),
         h('span', { text: `nr ${r.no} w kolejności założenia` }),
         live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu: ' + ago(live.pushed[r.name]) }) : null),
       h('div', { class: 'acts' },
         r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn hot' }, playIcon(), HOSTED ? 'Zagraj' : 'Zagraj na Pages') : null,
-        h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }),
+        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }) : null,
         cap.comments ? h('button', { class: 'btn', type: 'button', onclick: async e => {
           const b = e.currentTarget;
           try { await cap.comments.openComposer({ element: header }); }
@@ -5369,8 +5370,8 @@ function repoView(r) {
         }, text: 'Skomentuj' }) : null,
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), h('small', { text: 'propozycja Claude' })),
-          (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), h('small', { text: r.projekt ? 'zapisane przy założeniu' : 'propozycja Claude' })),
+          (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
         r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, r.readme.lead)) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
 
@@ -5379,6 +5380,13 @@ function repoView(r) {
     h('a', { href: '#fam-' + r.family, onclick: e => { e.preventDefault(); go('#panorama'); setTimeout(() => document.getElementById('fam-' + r.family)?.scrollIntoView({ block: 'start' }), 80); }, text: fam?.name }),
     h('span', { text: '/' }), h('span', { text: r.short }));
 
+  if (r.projekt) { // zeros of commits and branches say nothing about an idea; what comes next does
+    v.append(h('div', { class: 'wrap' }, crumbs, header, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
+      r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
+        : h('p', { text: 'To zdanie leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
+      h('p', { class: 'hint', text: 'Następne słowo zostawisz przy nim skrótem Ctrl+. albo prawym klikiem.' }))));
+    return v;
+  }
   const K = r.ci.def;
   const numbers = h('section', { class: 'panel', 'aria-labelledby': 'h-num' },
     h('h2', { id: 'h-num', text: 'Liczby' }),
@@ -5910,7 +5918,7 @@ function agentsView() {
       return h('p', null, h('b', { text: r.name }), ` (${f.name}${r.private ? ', prywatne' : ''}). ${senseText(r)} [${st ? SENSE_WORD[st.status] : 'hipoteza'}]. Ostatni commit ${ago(r.last_ts)}. ${pl(r.commits, 'commit', 'commity', 'commitów')}, ${pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}, ${prOpenTxt(r)}. `,
         decl.length ? ['Dokumenty wskazują: ', decl.map((d, i) => [i ? ', ' : '', h('code', { text: d })]), '. '] : null,
         r.docs.length ? ['Wejście: ', r.docs.slice(0, 4).map((d, i) => [i ? ', ' : '', h('code', { text: d.p })]), '. '] : null,
-        h('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.url }));
+        r.url ? h('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.url }) : 'Projekt bez repozytorium.');
     })))));
   return v;
 }
@@ -7150,6 +7158,19 @@ const EN = {
   'Nic nie jest zaznaczone.': 'Nothing is selected.',
   'Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.': 'This thing has no id in the house yet, so a word has nothing to lie at.',
   'Słowo do agentów': 'A word for the agents',
+  'Nowy projekt…': 'New project…',
+  'Nowy projekt': 'New project',
+  'nazwa i jedno zdanie; stanie między Twoimi projektami': 'a name and one sentence; it stands among your projects',
+  'Nazwa projektu': 'Project name',
+  'Nazwa, choćby robocza': 'A name, a working one is fine',
+  'Co to ma być?': 'What is it to be?',
+  'Co to ma być? Jedno zdanie wystarczy. Pójdzie do agentów jako Twoje słowo.': 'What is it to be? One sentence is enough. It goes to the agents as your word.',
+  'Rodzina': 'Family',
+  'Zacznij projekt': 'Start the project',
+  'Stanie między Twoimi projektami. Widzi go każdy, kto ogląda Twoją Jaskinię.': 'It will stand among your projects. Everyone who looks at your Jaskinia sees it.',
+  'Daj mu nazwę, choćby roboczą.': 'Give it a name, a working one is fine.',
+  'Zakładam…': 'Starting it…',
+  'Stoi. Szukam go w oknach…': 'It stands. Finding it in the windows…',
   'Słowo': 'Word',
   'Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)': 'A word for the agents about what runs here (inside an agent\'s tool Ctrl+. opens it too)',
   '{0} (w domu leży przy: {1})': '{0} (in the house it lies at: {1})',
@@ -9274,7 +9295,7 @@ function renderWall(box, c) {
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
         r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
         r.pages && r.life !== 'zakończone' && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
-        { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) },
+        r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
         { sep: true },
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
         picked.size > 1 ? { label: t('Ramka wokół zaznaczonych'), icon: 'frame', act: () => addFrame() } : { label: t('Ramka wokół tej karty'), icon: 'frame', act: () => addFrame() },
@@ -9462,7 +9483,7 @@ function renderState(box, c) {
   const fs = r.findings || [];
   box.append(pad(
     h('section', { class: 'panel' }, h('h2', { text: t('Stan według repo') }),
-      r.state ? B.stateNote(r) : h('p', { class: 'hint', text: r.empty ? t('Repo nie ma commitów.') : t('Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…).') })),
+      r.state ? B.stateNote(r) : h('p', { class: 'hint', text: r.projekt ? t('Ten projekt nie ma jeszcze repozytorium: zaczął się w Jaskini.') : r.empty ? t('Repo nie ma commitów.') : t('Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…).') })),
     h('section', { class: 'panel' }, h('h2', { text: t('Ustalenia') }),
       fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => B.findingItem(f, false))) : h('p', { class: 'faint', text: t('Reguły nie znalazły tu nic do zgłoszenia.') })),
     B.prPanel(r)));
@@ -11437,6 +11458,8 @@ function addSpace(name, layout, preset, after, purpose = '') {
 function newSpaceMenu(anchor) {
   const saved = store.saved.filter(x => x.kind === 'space').slice(0, 8);
   openMenu(anchor, [
+    hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
+    hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },
@@ -11894,7 +11917,13 @@ function attachLive(c, frame, url, title, gosc) {
   if (old?.exportFile && pendingGuestExport === old.exportFile) pendingGuestExport = null;
   const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
-  frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
+  frame.addEventListener('load', () => {
+    // a page says hello while it is still loading, so a hello that came just before this moment is its own; only one from
+    // a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent)
+    if (e.loads && !(e.hello && Date.now() - e.helloT < 3000)) { e.hello = null; e.state = null; }
+    e.loads = (e.loads || 0) + 1;
+    e.since = Date.now(); greetLive(e); liveChanged(e);
+  });
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
     if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
@@ -11915,6 +11944,7 @@ addEventListener('message', ev => {
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
+    e.helloT = now;
     e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
@@ -14087,6 +14117,107 @@ Object.assign(TYPES, {
   rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa',
     desc: 'Wszystkie rozmowy o Twoich rzeczach w jednym oknie: kto napisał, przy czym i co czeka na Ciebie. Odpisujesz na dole, Enter wysyła.', render: renderRozmowa },
 });
+
+/* ---------- a new project, started in the Jaskinia (15 Dec 2026) ----------
+   The owner, 16 Nov, about giving birth to new projects together with the Jaskinia: "To jest dla mnie w chuj ważne!", and
+   today 17:23: it is forged so that his worlds can be built "własnie w jaskini". Until now a project could only come from
+   GitHub, so an idea had no place here. Now a name and one sentence are enough: the house keeps it as a thing projekt/1,
+   gives it to every window in the shape the old Jaskinia already had for "a place left for an idea" (worker/jaskinia-dane.mjs,
+   rekordProjektu), and the sentence goes to the agents as his word at this project, so it enters the same loop as any
+   remark: someone takes it, a version comes, he plays it in a window and speaks on.
+   He sees where it stands at once: the project gets selected in every window, its card opens, and the Przestrzeń shows it. */
+const KEY_NP = 'jaskinia:nowy-projekt:szkic';
+const npSzkic = () => { try { const x = JSON.parse(lsGet(KEY_NP) || 'null'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+const npOp = k => 'jk-' + k + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+function npRuch(cialo) {
+  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000) })
+    .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d || d.ok === false) throw new Error((d && d.blad) || t('dom odpowiedział: {0}', r.status)); return d; });
+}
+/* the project in this page's data: the house rings when its document changes; a page without the channel asks once itself */
+function npDoczekaj(id) {
+  const jest = () => { const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}; const n = Object.keys(ids).find(k => ids[k] === id); return n && R[n] ? n : null; };
+  const sam = () => fetch(new URL('/api/srodowisko/jaskinia', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    .then(r => (r.ok ? r.json() : null)).then(d => { if (d && !jest()) window.__JASK_DANE.przyjmij(d); }).catch(() => {});
+  return new Promise(res => {
+    let pytal = false; const t0 = Date.now();
+    (function raz() {
+      const n = jest();
+      if (n) { res(n); return; }
+      if (Date.now() - t0 > 20e3) { res(null); return; }
+      if (!pytal && Date.now() - t0 > 3000) { pytal = true; sam(); }
+      setTimeout(raz, 200);
+    })();
+  });
+}
+function npPokaz(name, id) {
+  select(name, 'picker');
+  if (typeof pokazRzecz === 'function') { try { pokazRzecz(id); } catch (e) { console.error(e); } }
+  if (!allIds().some(k => L.wins[k].type === 'karta' && !L.wins[k].pin)) openWinOfType('karta', { free: true });
+}
+/* at: a point on the screen (a right click in the Przestrzeń); anchor: the button that opened it */
+function nowyProjekt(at, anchor) {
+  if (!hasMiejsce()) { jtoast(t('Ta kopia Jaskini nie ma za sobą domu, więc nowy projekt nie ma gdzie stanąć.')); return; }
+  const s = npSzkic();
+  const nazwa = h('input', { class: 'jk-in', type: 'text', maxlength: 60, autocomplete: 'off', spellcheck: 'false', 'aria-label': t('Nazwa projektu'), placeholder: t('Nazwa, choćby robocza') });
+  const zdanie = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co to ma być?'), placeholder: t('Co to ma być? Jedno zdanie wystarczy. Pójdzie do agentów jako Twoje słowo.') });
+  const rodzina = h('select', { class: 'jk-in', 'aria-label': t('Rodzina') }, (D.families || []).map(f => h('option', { value: f.id, text: f.name || f.id, selected: (s.rodzina || 'nowe') === f.id })));
+  nazwa.value = s.nazwa || ''; zdanie.value = s.zdanie || '';
+  const stan = h('p', { class: 'np-stan', role: 'status' });
+  const zapiszB = h('button', { class: 'btn hot', type: 'button', text: t('Zacznij projekt') });
+  const wejdzB = h('button', { class: 'btn', type: 'button', text: t('Wejdź jako właściciel'), hidden: true });
+  let close = null, trwa = false;
+  const szkic = () => lsSet(KEY_NP, JSON.stringify({ nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value }));
+  for (const el of [nazwa, zdanie, rodzina]) el.addEventListener('input', szkic);
+  // only his hand starts his project; a guest keeps the text and hears what to do, never "saved" when it is not
+  const ktoJestem = () => {
+    const gosc = miejsceJa === false;
+    zapiszB.disabled = trwa || gosc;
+    wejdzB.hidden = !(gosc && typeof wejdzJakoWlasciciel === 'function');
+    if (!trwa) stan.textContent = gosc ? t('Jesteś tu jako gość, a projekt może zacząć tylko właściciel. Wejdź swoim linkiem-zaproszeniem; to, co tu wpiszesz, poczeka w tej przeglądarce.') : '';
+  };
+  wejdzB.addEventListener('click', () => wejdzJakoWlasciciel().then(ktoJestem).catch(e => { stan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); }));
+  const ok = async () => {
+    const n = nazwa.value.trim(), z = zdanie.value.trim();
+    if (trwa || miejsceJa !== true) { ktoJestem(); return; }
+    if (!n) { stan.textContent = t('Daj mu nazwę, choćby roboczą.'); nazwa.focus(); return; }
+    trwa = true; zapiszB.disabled = true; stan.textContent = t('Zakładam…');
+    let id;
+    try {
+      const w = await npRuch({ op: npOp('np'), co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: n, ...(z ? { opis: z } : {}), ...(rodzina.value ? { rodzina: rodzina.value } : {}) } });
+      id = w.rzecz;
+    } catch (e) { trwa = false; ktoJestem(); stan.textContent = t('Nie stanął: {0}. Tekst zostaje tutaj.', String(e && e.message || e).slice(0, 200)); return; }
+    lsSet(KEY_NP, '');
+    // his sentence is also a word to the agents, at the new project; when it does not go, he hears it and the project still stands
+    let slowo = !z;
+    if (z) {
+      try {
+        const akt = Number.isInteger(D.estate.zrodla.akt) ? D.estate.zrodla.akt : 0;
+        await npRuch({ op: npOp('nps'), co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: z, dotyczy: [id], oko: { twarz: 'jaskinia', wersja: (VER + ' ' + builtShort()).slice(0, 80), akt, ekran: { szer: innerWidth, wys: innerHeight, dotyk: !!phone }, stan: { projekt: n, okno: 'Nowy projekt' } } } });
+        slowo = true;
+      } catch { slowo = false; }
+    }
+    logEv(t('nowy projekt: {0}', n));
+    stan.textContent = t('Stoi. Szukam go w oknach…');
+    const name = await npDoczekaj(id);
+    close();
+    if (name) npPokaz(name, id);
+    // each sentence says only what happened: where it stands, whether the windows show it, whether the agents have his words
+    jtoast([name ? t('Projekt „{0}” stoi między Twoimi projektami.', n) : t('Projekt „{0}” jest w domu, ale ta strona go jeszcze nie pokazuje. Przeładuj ją za chwilę.', n),
+      !z ? null : slowo ? t('Zdanie poszło do agentów; gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”.') : t('Zdanie nie doszło do agentów: zostaw je jeszcze raz słowem przy tym projekcie.')].filter(Boolean).join(' '),
+      name ? null : { label: t('Przeładuj'), act: () => location.reload() }, 12000);
+  };
+  zapiszB.addEventListener('click', ok);
+  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga jk-np', role: 'dialog', 'aria-label': t('Nowy projekt') },
+    h('h3', { text: t('Nowy projekt') }),
+    h('p', { class: 'uw-dokad', text: t('Stanie między Twoimi projektami. Widzi go każdy, kto ogląda Twoją Jaskinię.') }),
+    nazwa, zdanie, h('label', { class: 'np-r' }, h('span', { text: t('Rodzina') }), rodzina), stan,
+    h('div', { class: 'jk-row' }, zapiszB, wejdzB, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }), h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
+  el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target === nazwa)) { e.preventDefault(); if (e.target === nazwa && !(e.ctrlKey || e.metaKey)) zdanie.focus(); else ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  close = showPopover(el, anchor || bar.querySelector('.jk-tab-add') || bar, at || null);
+  ktoJestem();
+  if (miejsceJa === null) askDoor().then(() => { if (el.isConnected) ktoJestem(); });
+  nazwa.focus();
+}
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
    One three.js for the whole page (src/vendor/swiat3d.js: carried inside the build, started only when a 3D window first
