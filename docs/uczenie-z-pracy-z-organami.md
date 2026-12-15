@@ -721,3 +721,59 @@ Najmniejszym sensownym wejściem jest organ źródłowy 2D/sekwencji z ręcznym 
 ### Poziom dowodu
 
 To audyt kodu i dokumentacji na exact SHA; nie wykonano w tej rundzie nowego testu przeglądarkowego Przestrzeni ani Owner UX. Status Przestrzeni pozostaje `próba`; PR #214 pozostaje Draft; `main` nie zmieniono.
+
+## Wpis 018 — pierwszy pionowy eksperyment FM1/F1: jeden dokument Sekwencji, dwa natywne widoki (15 XII 2026)
+
+### Dlaczego właśnie Sekwencja
+
+To realny organ i realny przypadek twórczy, nie nowy abstrakcyjny edytor:
+
+- public/narzedzia/sekwencja/index.html na tej gałęzi (blob 6a38cc1c42787aba1522bf80a3c0482d8464cf9f) analizuje pliki i ścieżki, proponuje grupy numeracji, ujawnia luki, duplikaty, wieloznaczności i niedopasowane wejścia. Zachowuje wejścia, nie wybiera niejednoznacznej interpretacji po cichu.
+- Wspólny silnik public/narzedzia/gif-maker/sequence-names.mjs (blob c656209bbf0adbc20fbc62e3116f4a4580351b88) tworzy JSON-safe manifest jaskinia.sequence-analysis/1. Manifest celowo nie przechowuje bajtów. sourceIndex jest pozycją w danej tablicy wejściowej, a nie trwałą tożsamością źródła — nie wolno używać go jako ID dokumentu lub pliku.
+- public/narzedzia/gif-maker/app.mjs (blob 7fce82bb5b5e2b472fe3f5003243d6732be72db0) ma już techniczne wzorce dla prawdziwego importu lokalnego: sygnatura PNG przed dekodowaniem, ograniczona równoległość inspekcji, ręczna zmiana kolejności, pomijanie błędnej klatki bez usuwania źródła, podgląd, scrub, FPS oraz playback oparty o czas, nie o liczbę odświeżeń. Są to dawcy logiki; nie należy kopiować monolitycznego DOM aplikacji do nowego okna.
+- Obecny organ Sekwencja i GIF Maker są osobnymi stronami/wyspami. Ten eksperyment nie może wprowadzić ich własnego menedżera okien do powłoki.
+
+### Minimalna semantyka dokumentu
+
+**Dokument Sekwencji** powinien rozdzielać:
+
+1. **Źródła:** stabilny identyfikator treści (SHA-256), pierwotna ścieżka względna/nazwa, rozmiar, wykryty format, wymiary, status dekodowania i ostrzeżenia. Identyczne bajty mogą mieć ten sam hash; powtórzenie pliku na liście sekwencji może być świadomym powtórzeniem, więc sama lista źródeł i lista klatek nie są tym samym.
+2. **Analizę:** propozycje wzorców numeracji, grupy, luki, duplikaty, wieloznaczności i unmatched. Analiza jest dowodem/diagnozą, nie automatycznym autorstwem kolejności.
+3. **Autorowanie:** jawna tablica kolejności źródłowych ID, decyzje włączenia/pominięcia, ręczne korekty i parametry sekwencji. Zmiana kolejności jest jedną zmianą dokumentu i powinna dać się cofnąć; oryginalne źródła pozostają nietknięte.
+4. **Czas:** FPS/tryb/zapętlenie należą do definicji odtwarzania dokumentu, ale bieżący playhead i aktywny playback są stanem widoku. Tick odtwarzania i scrub nie mogą produkować nowych rewizji dokumentu ani przestawiać kolejności.
+5. **Pochodzenie:** wersja analizatora, wersje reguł i źródeł, hash wejścia, ręczne decyzje autora i dokładny wynikowy manifest.
+
+Nie należy wciskać wszystkich tych prawd do widok/1: widok stanowiska nie jest dokumentem Sekwencji. Nie należy też używać samej nazwy pliku lub indeksu w tablicy jako tożsamości źródła.
+
+### Dwa natywne widoki
+
+- **Sekwencja / Author:** wybór lokalnych plików lub katalogu; pełna lista wejść; analiza jako propozycja; ręczna kolejność; jasne oddzielenie błędnych i unmatched źródeł. Żadnego cichego usuwania.
+- **Podgląd / Preview:** drugi rodzaj natywnego okna z documentId, pokazujący bieżącą sekwencję; własny playhead, scrub, pauzę i playback. Powinien odświeżać się po zmianie dokumentu, ale nie powinien być przebudowywany ani resetowany przez gest w drugim oknie.
+
+Oba okna są rodzajami w istniejącym TYPES powłoki /jaskinia/, używają 50-shell.js do split/floating/focus/disposal i nie mają własnego drzewa okien. Zamknięcie jednego widoku nie usuwa dokumentu ani nie niszczy drugiego. W pierwszej próbie nie tworzymy globalnego API ani RPC: mały, jawny dokument i jeden adapter wystarczą.
+
+### Źródła i granice odzyskania
+
+- Lokalne bajty renderów zostają lokalne — pierwsza próba nie wysyła PNG do Miejsca.
+- Dokument może zapisywać manifest źródeł, hash, kolejność i ustawienia, ale sam manifest nie odzyskuje bajtów. Po nowej sesji autor ponownie wskazuje katalog/pliki; narzędzie dopasowuje je po hashach, ujawnia brakujące/zmienione i nie przypina innego pliku pod starą tożsamością.
+- Jeśli nie ma lokalnego źródła, dokument ma nadal dać się otworzyć jako edytowalna struktura z jawnym statusem missing-source, nie udawać pełnej rekonstrukcji.
+- plik/1 PLK1 z PR #216 może czytać małe, jawnie udostępnione pliki Miejsca, ale limit 1,5 MB nie jest magazynem renderów/assetów. Nie rozwijać go w taki magazyn na potrzeby tej próby.
+- Trwały zapis manifestu do Miejsca i odtworzenie dokumentu jest osobną bramką. Trzeba użyć rzeczywistej tożsamości sekwencja/1 (lub innego prawidłowego modelu domenowego), a nie nadużywać widok/1 ani projekt/1.
+
+### Bramka testowa przed Owner UX
+
+1. Wczytać zestaw PNG z realnymi nazwami — do testów automatycznych można użyć fixture; nie deklarować Owner PASS.
+2. Pokazać kandydaty oraz wszystkie wejścia nierozpoznane; sprawdzić, że błędny plik nie znika.
+3. Ręcznie zmienić kolejność, wykonać undo/redo i sprawdzić, że źródłowe pliki/bajty są nietknięte.
+4. Otworzyć podgląd z tego samego documentId; zmiana kolejności w Author musi zmienić Preview.
+5. Podczas playbacku Preview zmiana ustawień/układu okna Author nie może resetować zegara Preview. Scrub zmienia playhead, nie rewizję dokumentu.
+6. Zamknąć Author: Preview nadal działa. Zamknąć Preview: dokument i historia nie znikają. Otworzyć nowy widok tego samego dokumentu.
+7. Reload/reopen: odtworzyć manifest, poprosić o relink źródeł, hash-matchować, pokazać brakujące i zmienione bez cichej podmiany.
+8. Dopiero po niezależnym przeglądzie kodu i testach w realnym shellu dopuścić próbę Właściciela.
+
+**Nie zalicza:** sam import, analiza nazw, odtwarzanie GIF, test dwóch osobnych stron, dwa niezależne zestawy File lub manifest, którego nie można bezpiecznie powiązać z rzeczywistymi bajtami.
+
+### Decyzja o kolejności
+
+Najpierw natywny pionowy przepływ **import → analiza → ręczna kolejność → drugi widok → preview**. Dopiero po nim trwale zapisać model dokumentu i pochodzenie. Nie rozszerzać osobnej /pracownia/, nie scalać jej menedżera okien i nie budować ogólnego systemu assetów. PR #214 pozostaje eksperymentem/dawcą adaptera; PR #216 pozostaje niezależną próbą wąskiego odczytu pliku-gościa. Żaden z nich sam nie zamyka FM1.
+
