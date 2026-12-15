@@ -371,9 +371,10 @@ export async function podlaczPamiecPracowni({
     if (!aktualna || !odtworz(aktualna)) return false;
     wymagaWyboruLokalnegoZdalnego = false;
     ostatniaKompozycja = JSON.stringify(aktualna);
-    const utracone = ustapioneKompozycji(silnik.stan().ustapione);
-    if (utracone.reszta.length) silnik.zapomnijUstapione(utracone);
     onStatus({ tryb: 'w-domu', powod: 'przyjeto-zapis-z-domu', opis: 'Użyto najnowszej kompozycji z prywatnego Miejsca.' });
+    // Konflikt lokalny/zdalny to osobna decyzja. Nie może po cichu skasować
+    // dziennika starszej, przegranej kompozycji z poprzedniej sesji.
+    pokazOdzyskaneUstapienia();
     return true;
   };
   const zachowajLokalnaKompozycje = async () => {
