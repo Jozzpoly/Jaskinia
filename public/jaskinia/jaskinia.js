@@ -9373,7 +9373,7 @@ function wallCtx(c) {
    fill: fills the window without scrolling
    noZoom: the window's content zoom does not apply (the content has its own view)
    Names and descriptions are Polish source strings; t() shows them in the interface language. */
-const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['stat', 'Statystyki'], ['misc', 'Inne']];
+const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['stat', 'Statystyki'], ['studio', 'Studio'], ['misc', 'Inne']];
 
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
 /* what the colours mean: life as of the snapshot, calm when old, red only for what needs attention */
