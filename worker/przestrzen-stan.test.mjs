@@ -341,6 +341,50 @@ test('PS12. cofanie: niewysłane cofają się bez domu; potem ruch cofnij widoku
   assert.equal((await c.st.cofnijWersje()).powod, 'zmienione-po-zapisie');
 });
 
+test('PS12b. cofanie: wpis stosu niesie licznik ruchów i godzinę; stary wpis bez pól czyta się jako nieznana liczba; zdania', async () => {
+  const lokalny = pamiec();
+  const dom = new Atrapa();
+  const a = zbuduj({ dom, lokalny });
+  await a.st.start();
+  a.st.aktReki([m('a', 1, 1)]); a.st.aktReki([m('b', 2, 2)]); a.st.aktReki([m('c', 3, 3)]); await a.z.minie(40000);
+  a.st.aktReki([m('a', 9, 9)]); await a.z.minie(40000);
+  assert.deepEqual(a.st.wersje.map((w) => w.ruchow), [3, 1]);
+  assert.ok(a.st.wersje.every((w) => typeof w.kiedy === 'string'));
+  const b = zbuduj({ dom, lokalny });
+  await b.st.start();
+  const w1 = await b.st.cofnijWersje();
+  assert.deepEqual([w1.ok, w1.ruchow], [true, 1]);
+  assert.match(b.st.zdanieCofniecia(w1), /^Cofnięty ostatni ruch \(zapis układu z \d\d:\d\d\)$/);
+  const w3 = await b.st.cofnijWersje();
+  assert.equal(w3.ruchow, 3);
+  assert.match(b.st.zdanieCofniecia(w3), /^Cofnięty zapis układu z \d\d:\d\d: wróciło 3 ruchów naraz$/);
+  assert.equal((await b.st.cofnijWersje()).powod, 'pusto');
+  // stary wpis (pamięć sprzed tej zmiany): { przed, po } bez ruchow, kiedy
+  const stary = pamiec();
+  const domS = new Atrapa();
+  const x = zbuduj({ dom: domS, lokalny: stary });
+  await x.st.start();
+  x.st.aktReki([m('q', 1, 1)]); await x.z.minie(40000);
+  const k0 = [...stary.m.keys()][0];
+  const surowy = JSON.parse(stary.m.get(k0));
+  surowy.wersje = surowy.wersje.map(({ przed, po }) => ({ przed, po }));
+  delete surowy.ruchy;
+  stary.m.set(k0, JSON.stringify(surowy));
+  const y = zbuduj({ dom: domS, lokalny: stary });
+  await y.st.start();
+  assert.equal(y.st.wersje.length, 1);
+  assert.equal(y.st.wersje[0].ruchow, undefined);
+  const wy = await y.st.cofnijWersje();
+  assert.deepEqual([wy.ok, wy.ruchow, wy.kiedy], [true, null, null]);
+  assert.equal(y.st.zdanieCofniecia(wy), 'Cofnięty poprzedni zapis układu (mógł mieć więcej niż jeden ruch)');
+  // niezapisane ruchy cofane bez domu niosą liczbę
+  const l = zbuduj({ dom: new Atrapa() });
+  await l.st.start();
+  l.st.aktReki([m('a', 1, 1)]); l.st.aktReki([m('b', 2, 2)]);
+  const wl = await l.st.cofnijWersje();
+  assert.deepEqual([wl.lokalnie, wl.ruchow], [true, 2]);
+});
+
 test('PS13. schowanie karty: od razu, keepalive, bez czekania na ciszę i odstęp; za duży dokument zostaje lokalnie', async () => {
   const { st, dom, z } = zbuduj();
   await st.start();
