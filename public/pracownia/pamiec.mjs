@@ -243,15 +243,27 @@ export async function podlaczPamiecPracowni({
   const widok = znalezienie.widok;
   const lokal = stanLokalny || lokalnyMagazynSesji(widok.id);
   let silnik;
-  const odzyskajMoje = () => {
+  const odswiezStanZDomu = async () => {
+    const puls = await get('puls');
+    if (puls.status !== 200 || puls.odp.ok === false || !Number.isInteger(puls.odp.akt)) return false;
+    await silnik.dogon(puls.odp.akt);
+    return true;
+  };
+  const odzyskajMoje = async () => {
+    if (!(await odswiezStanZDomu())) return 0;
     const utracone = ustapioneKompozycji(silnik?.stan?.().ustapione);
+    if (!utracone.reszta.length) {
+      onStatus({ tryb: 'w-domu', powod: 'ustapienia-rozwiazane', opis: 'Konflikt został już rozstrzygnięty w Miejscu.' });
+      return 0;
+    }
     const ile = silnik?.przywrocMoje?.(utracone) || 0;
     const wlasne = silnik?.dokument?.uklad?.pracownia;
     if (wlasne) odtworz(wlasne);
     onStatus({ tryb: 'w-domu', powod: 'odzyskano', opis: ile ? 'Przywrócono Twoją kompozycję; zapisuję ją w prywatnym widoku.' : 'Nie ma już zmian do odzyskania.' });
     return ile;
   };
-  const przyjmijNowsze = () => {
+  const przyjmijNowsze = async () => {
+    if (!(await odswiezStanZDomu())) return false;
     const biezace = silnik?.dokument?.uklad?.pracownia;
     if (!biezace || !odtworz(biezace)) return false;
     const utracone = ustapioneKompozycji(silnik?.stan?.().ustapione);
