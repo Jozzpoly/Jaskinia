@@ -38,6 +38,8 @@ export const NAJWIEKSZA_TRESC = 4000;
 // UDZIAL_AUTOMATU; 8 XII pierwsze liczenie commitów zjadło go wieczorem i odpowiedź czekałaby do północy UTC), ale stają,
 // zanim dom dojdzie do tej części dobowego limitu, więc ostatnia piąta zostaje zawsze jego ręce.
 export const ODPOWIEDZI_DO = 0.8;
+// Stan jego słowa, który niesie odpowiedź: kto je wziął, że zrobione, albo że ktoś nie bierze i dlaczego.
+export const STANY = ['biore', 'zrobione', 'nie-biore'];
 const NAJWIECEJ_UWAG = 50;
 const ID = /^[0-9a-z]{26}$/;
 const SCIEZKA = /^jaskinia\/slowa\/[A-Za-z0-9._-]{1,120}\.md$/;
@@ -50,7 +52,7 @@ const ZAPYTANIE = `query($owner: String!, $nazwa: String!, $wyrazenie: String!) 
   }
 }`;
 
-// Plik odpowiedzi: nagłówek między liniami „---” (odpowiada_na, od), potem treść. Zwraca { odpowiada_na, od, tresc } albo
+// Plik odpowiedzi: nagłówek między liniami „---” (odpowiada_na, od, stan?), potem treść („biorę” może być bez niej). Zwraca { odpowiada_na, od, tresc } albo
 // { blad } z powodem; nic, co nie przejdzie, nie trafia do domu. `od` to podpis agenta w ASCII (litery, cyfry, spacja, . _ -),
 // więc nie da się w nim schować znaków podobnych do liter właściciela.
 export function czytajPlik(tekst) {
@@ -67,10 +69,12 @@ export function czytajPlik(tekst) {
   if (!ID.test(odpowiada_na)) return { blad: 'odpowiada_na: identyfikator uwagi (26 znaków)' };
   const od = (pola.od || '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!od) return { blad: 'od: kto odpowiada (np. Fable, Opus Code)' };
-  const tresc = m[2].trim();
+  const stan = (pola.stan || '').toLowerCase().replace(/ę/g, 'e').replace(/\s+/g, '-');
+  if (stan && !STANY.includes(stan)) return { blad: `stan: ${STANY.join(', ')} (albo bez tego pola)` };
+  const tresc = m[2].trim() || (stan === 'biore' ? 'Biorę to.' : '');
   if (!tresc) return { blad: 'pusta treść' };
   if (tresc.length > NAJWIEKSZA_TRESC) return { blad: `treść ponad ${NAJWIEKSZA_TRESC} znaków` };
-  return { odpowiada_na, od, tresc };
+  return { odpowiada_na, od, tresc, ...(stan ? { stan } : {}) };
 }
 
 const czytajMeta = (rdzen, klucz) => { try { return JSON.parse(rdzen.meta(klucz) || 'null'); } catch { return null; } };
@@ -106,7 +110,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
     let w;
     try {
       w = await srod.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: 'slowo/1', ...(obszar ? { obszar } : {}),
-        cechy: { tresc: o.tresc, dotyczy: Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [], odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka } }, { slad: 'rozmowa' });
+        cechy: { tresc: o.tresc, dotyczy: Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [], odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka, ...(o.stan ? { stan: o.stan } : {}) } }, { slad: 'rozmowa' });
     } catch (e) { w = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
     if (w && w.ok && !w.powtorzone) nowych++;
     else if (!w || !w.ok) odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' });
@@ -186,6 +190,11 @@ export function rozmowa(m, kto = null) {
   for (const s of slowa) if (s.cechy.odpowiada_na && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
   const stan = (u) => (u.cechy.oko && typeof u.cechy.oko === 'object' && u.cechy.oko.stan && typeof u.cechy.oko.stan === 'object' ? u.cechy.oko.stan : {});
   const podpis = (s) => (s.utworzyl === OBSERWATOR ? (s.cechy.od || 'agent') : s.utworzyl === wlasciciel ? 'Ty' : s.utworzyl);
+  // co się dzieje z jego słowem: najnowsza odpowiedź, która niesie stan (jego własne dopiski stanu nie zmieniają)
+  const stanSlowa = (u) => {
+    const z = pod.get(u.id).filter((s) => STANY.includes(s.cechy.stan) && s.utworzyl !== wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1)).pop();
+    return z ? { co: z.cechy.stan, od: podpis(z), kiedy: z.utworzono, odpowiedz: z.id } : null;
+  };
   // dla gościa tylko to, czy i kiedy dom ostatnio przyjął odpowiedzi; nazwy plików i przebiegi widzi właściciel
   const krotko = (x) => (x && !jego ? { kiedy: x.kiedy, ok: x.ok } : x);
   return {
@@ -193,8 +202,9 @@ export function rozmowa(m, kto = null) {
     uwagi: uwagi.map((u) => ({
       id: u.id, tresc: u.cechy.tresc, kiedy: u.utworzono, dotyczy: u.cechy.dotyczy || [],
       projekt: stan(u).projekt || null, uklad: stan(u).uklad || null, okno: stan(u).okno || null,
+      stan: stanSlowa(u),
       odpowiedzi: pod.get(u.id).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1))
-        .map((s) => ({ id: s.id, od: podpis(s), kto: s.utworzyl, tresc: s.cechy.tresc, kiedy: s.utworzono })),
+        .map((s) => ({ id: s.id, od: podpis(s), kto: s.utworzyl, tresc: s.cechy.tresc, kiedy: s.utworzono, ...(STANY.includes(s.cechy.stan) ? { stan: s.cechy.stan } : {}) })),
     })),
     pobrano: krotko(czytajMeta(m.rdzen, KLUCZ_POBRANIA)),
     z_akcji: krotko(czytajMeta(m.rdzen, KLUCZ_Z_AKCJI)),
