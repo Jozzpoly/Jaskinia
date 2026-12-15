@@ -12458,6 +12458,8 @@ async function readFileForGuestNow(o, rzecz, odcisk) {
   url.searchParams.set('rzecz', rzecz);
   url.searchParams.set('odcisk', odcisk);
   const r = await fetch(url.href, { headers: { accept: '*/*', 'x-gosc': o.gosc.id }, cache: 'no-store', signal });
+  const kosztWierszy = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
+  guestRows += kosztWierszy ? Number(kosztWierszy[1]) : 50;
   if (!r.ok) {
     const d = await r.json().catch(() => null);
     throw new Error((d && (d.blad || d.error)) || t('Miejsce odmówiło bajtów pliku: {0}', r.status));
@@ -12465,8 +12467,6 @@ async function readFileForGuestNow(o, rzecz, odcisk) {
   const typ = (r.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
   const etag = (r.headers.get('etag') || '').replace(/^"(.*)"$/, '$1');
   if (!GOSC_TYPY_PLIKOW.has(typ) || etag !== odcisk) throw new Error(t('Miejsce zwróciło niezgodny typ albo odcisk pliku'));
-  const kosztWierszy = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
-  guestRows += kosztWierszy ? Number(kosztWierszy[1]) : 50;
   const bajty = await r.arrayBuffer();
   if (bajty.byteLength < 1 || bajty.byteLength > 1_500_000) throw new Error(t('plik jest pusty albo przekracza 1 500 000 bajtów'));
   if (guestBytesRead + bajty.byteLength > GOSC_BAJTY_BUDZET) throw new Error(t('odczyt przekroczył wspólny limit 12 MiB plików tej strony'));
