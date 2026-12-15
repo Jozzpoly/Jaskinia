@@ -253,6 +253,13 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     });
   }
 
+  function include(id, sourceId) {
+    return transact(id, document => {
+      if (!document.sources.some(source => source.id === sourceId) || document.order.includes(sourceId)) return;
+      document.order.push(sourceId);
+    });
+  }
+
   function setFps(id, fps) {
     const value = Number(fps);
     if (!Number.isFinite(value)) return { changed: false, persisted: persistenceState(id) };
@@ -298,5 +305,5 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     };
   }
 
-  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, setFps, undo, redo, historyState };
+  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, undo, redo, historyState };
 }
