@@ -88,6 +88,20 @@ test('manifest backup can be imported on another device without carrying source 
   assert.equal(repeated.conflict, false);
 });
 
+test('manifest import size is bounded before persistence', () => {
+  const repo = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'large' });
+  const oversized = {
+    schema: 'jaskinia.frame-sequence',
+    version: 2,
+    id: 'large-manifest',
+    title: 'x'.repeat(8 * 1024 * 1024),
+  };
+  const result = repo.importDocument(oversized);
+  assert.equal(result.imported, false);
+  assert.match(result.error, /8 MiB/);
+  assert.equal(repo.get('large-manifest'), null);
+});
+
 test('manifest import refuses to overwrite a different document with the same ID', () => {
   const storage = memoryStorage();
   const repo = createSequenceRepository({ storage, idFactory: prefix => prefix + 'collision' });
