@@ -296,6 +296,8 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo' },
         // Dwie cechy od 9 XII 2026 (rozmowa pod uwagą, worker/rozmowa.mjs): niewymagane, więc to ten sam rodzaj w tym samym pokoleniu.
         od: { typ: 'tekst', opis: 'kto odpowiada, gdy słowo przyniósł automat (np. Fable, Opus Code); bez tej cechy mówi autor aktu' },
+        // 15 XII 2026 (pętla „mówię przy rzeczy, ktoś bierze”): najnowsza odpowiedź ze stanem mówi, co się dzieje z jego słowem
+        stan: { typ: 'wybor', wartosci: ['biore', 'zrobione', 'nie-biore'], opis: 'przy odpowiedzi: biore (ktoś wziął to słowo), zrobione (wskaż w treści, co i gdzie) albo nie-biore (z powodem)' },
         zrodlo: { typ: 'tekst', opis: 'skąd automat przyniósł to słowo (ścieżka pliku w Commons, np. jaskinia/slowa/…); jeden plik to jedno słowo' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),

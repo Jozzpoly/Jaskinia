@@ -177,11 +177,12 @@ function czekaWiersz(m, p, c, odlozona) {
    leads to its project and to the layout of the moment it was written in */
 function czekaRozmowa(c) {
   if (!miejsceJa || !rozmowaDomu || !Array.isArray(rozmowaDomu.uwagi)) return [];
-  const odp = [], bez = [];
+  const odp = [], bez = [], robi = [], zrobione = [];
   for (const u of rozmowaDomu.uwagi) {
-    const o = arr(u.odpowiedzi);
-    if (o.length) for (const x of o) odp.push({ u, o: x });
-    else bez.push(u);
+    const o = arr(u.odpowiedzi), st = u.stan && u.stan.co;
+    // whoever took his word stands at the top with the time; an answer that only says "biorę" is not repeated below
+    if (st === 'biore') robi.push(u); else if (st === 'zrobione') zrobione.push(u); else if (!o.length) bez.push(u);
+    for (const x of o) if (x.stan !== 'biore') odp.push({ u, o: x });
   }
   odp.sort((a, b) => Date.parse(b.o.kiedy) - Date.parse(a.o.kiedy));
   bez.sort((a, b) => Date.parse(b.kiedy) - Date.parse(a.kiedy));
@@ -193,6 +194,11 @@ function czekaRozmowa(c) {
       sp && sp !== space ? h('button', { class: 'jk-tb', type: 'button', text: t('Układ „{0}” z tej chwili', u.uklad), onclick: () => setSpace(sp.id) }) : null);
   };
   const sekcje = [];
+  const zStanem = (tytul, lista, klasa, tekst) => h('section', { class: 'cz-s' }, h('h4', { text: t(tytul) }),
+    h('ul', { class: 'set-list cz-list' }, lista.slice().sort((a, b) => Date.parse(b.stan.kiedy) - Date.parse(a.stan.kiedy)).slice(0, 6).map(u => h('li', null, h('div', { class: 'sl-main' },
+      h('b', { text: noteTitle(u.tresc) }), h('small', null, h('span', { class: 'cz-stan ' + klasa, text: t(tekst, u.stan.od) + ' · ' + kiedy(u.stan.kiedy) })), dokad(u))))));
+  if (robi.length) sekcje.push(zStanem('Twoje słowa, które ktoś wziął', robi, 'cz-biore', 'Wzięte: {0}'));
+  if (zrobione.length) sekcje.push(zStanem('Zrobione po Twoim słowie', zrobione, 'cz-zrob', 'Zrobione: {0}'));
   if (odp.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Ostatnie odpowiedzi na Twoje uwagi') }),
     h('ul', { class: 'set-list cz-list' }, odp.slice(0, 5).map(({ u, o }) => h('li', null, h('div', { class: 'sl-main' },
       h('b', { text: t('{0}: {1}', o.od, noteTitle(o.tresc)) }),
@@ -200,7 +206,7 @@ function czekaRozmowa(c) {
       h('p', { class: 'uw-ans', text: o.tresc }), dokad(u)))))));
   if (bez.length) sekcje.push(h('section', { class: 'cz-s' }, h('h4', { text: t('Twoje uwagi czekają na odpowiedź') }),
     h('ul', { class: 'set-list cz-list' }, bez.slice(0, 5).map(u => h('li', null, h('div', { class: 'sl-main' },
-      h('b', { text: noteTitle(u.tresc) }), h('small', { text: [t('w domu od {0}', kiedy(u.kiedy)), t('agenci ją widzą')].filter(Boolean).join(' · ') }), dokad(u)))))));
+      h('b', { text: noteTitle(u.tresc) }), h('small', { text: [t('w domu od {0}', kiedy(u.kiedy)), t('nikt jeszcze nie wziął')].filter(Boolean).join(' · ') }), dokad(u)))))));
   return sekcje;
 }
 function renderCzeka(box, c) {

@@ -106,7 +106,7 @@ function patchApp(source) {
     '// Plik idzie na pasek od razu po zrobieniu: dwa kliknięcia (Zrób GIF, Pobierz), a pobranie zostaje jego gestem w pasku gospodarza.',
     'async function oddajNaPasek(blob, filename) {',
     '  const a=$("download-link"); a.disabled=true; a.textContent="Oddaję plik na pasek…";',
-    '  try { await requestHostExport(blob, filename); a.textContent="Plik czeka na pasku pod oknem"; $("export-status").textContent="Gotowe: "+filename+" ("+opisRozmiaru(blob.size)+"). Kliknij „Pobierz” na pasku pod oknem."; }',
+    '  try { await requestHostExport(blob, filename); a.classList.remove("primary"); a.classList.add("secondary"); a.textContent="Oddaj jeszcze raz"; $("export-status").textContent="Gotowe: "+filename+" ("+opisRozmiaru(blob.size)+"). Kliknij „Pobierz” na pasku pod oknem."; }',
     '  catch (error) { a.textContent="Oddaj na pasek jeszcze raz"; $("export-status").textContent=error instanceof Error?error.message:"Nie udało się oddać pliku."; }',
     '  finally { a.disabled=false; }',
     '}',
@@ -193,14 +193,15 @@ export function buildGuestHtml(root = ROOT) {
   let html = read('public/narzedzia/gif-maker/index.html');
   html = html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>\s*/,'\n');
   html = html.replace(/\s*<link rel="stylesheet" href="\.\/styles\.css\?v=[^"]+">\s*/,'\n');
-  html = one(html,'<a class="brand" href="/" title="Wróć do Jaskini"><span class="brand-mark">J</span><span>Jaskinia</span></a>','<div class="brand" aria-label="Jaskinia"><span class="brand-mark">J</span><span>Jaskinia</span></div>','brand');
-  html = one(html,'<p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>','<p class="eyebrow">PRZYRZĄD JASKINI · F1</p>','eyebrow');
+  // w oknie Jaskini nazwę mówi pasek okna, więc własny nagłówek i nadtytuł tylko zabierały miejsce (ręka 15 XII: „Zrób GIF” 500 px pod krawędzią)
+  html = html.replace(/\s*<header class="topbar">[\s\S]*?<\/header>\s*/, '\n');
+  html = one(html,'<p class="eyebrow">LOKALNY PRZYRZĄD · PRÓBA F1</p>','','eyebrow');
   html = one(html,'<a id="download-link" class="button primary download-button" download="animacja.gif">Pobierz GIF</a>','<button id="download-link" class="button primary download-button" type="button" disabled>Pobierz GIF</button>','download control');
   html = one(html,'<footer><span>JASKINIA · FRAME MAKER · F1</span><span>Przetwarzanie lokalne · Bez CDN · Bez analityki</span></footer>','<footer><span>JASKINIA · F1 · GIF MAKER</span><span>Pliki lokalne · Eksport przez gospodarza</span></footer>','footer');
   html = one(html,'  <script type="module" src="./app.mjs?v=20261207-5"></script>','  <script type="module">\n__GUEST_BUNDLE__\n  </script>','script slot');
   const css = read('public/narzedzia/gif-maker/styles.css')
     + '\n:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}\n'
-    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n';
+    + 'body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}\n.download-button:disabled{opacity:.55;cursor:wait}\n.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}\n';
   html = html.replace('</head>','<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; worker-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">\n<style>\n'+css+'\n</style>\n</head>');
 
   const app = patchApp(read('public/narzedzia/gif-maker/app.mjs'));
