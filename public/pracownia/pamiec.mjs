@@ -133,6 +133,7 @@ export async function podlaczPamiecPracowni({
   stol,
   getStolLokalny = () => stol,
   getLicznikZmianLokalnych = () => 0,
+  licznikZmianPrzyWejsciu = null,
   czyLokalnyZapisIstnial = true,
   przywroc,
   stanLokalny = lokalnyMagazyn(),
@@ -143,7 +144,11 @@ export async function podlaczPamiecPracowni({
   odwolaj = (uchwyt) => clearTimeout(uchwyt),
 } = {}) {
   if (typeof przywroc !== 'function') throw new Error('Pracownia potrzebuje funkcji przywracania kompozycji.');
-  const licznikNaStarcie = Number(getLicznikZmianLokalnych()) || 0;
+  // Domyślnie zachowujemy dotychczasowe zachowanie adaptera. Powłoka może jednak
+  // przekazać licznik z chwili uruchomienia modułu, przed własnymi await-ami.
+  const licznikNaStarcie = Number.isFinite(licznikZmianPrzyWejsciu)
+    ? licznikZmianPrzyWejsciu
+    : (Number(getLicznikZmianLokalnych()) || 0);
   let opis;
   try {
     const wynik = await get('opis?czesci=czytasz_jako,obszary');
