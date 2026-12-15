@@ -18,20 +18,21 @@ function without(n, id) {
   if (!b) return a;
   return a === n.a && b === n.b ? n : { ...n, a, b };
 }
-/* put a new window `id` on one side of the node that `match` finds; share = the new window's part */
-function wrap(old, side, id, share) {
-  const NEW = leaf(id);
+/* put a new part (one window or several) on one side of the node that `match` finds; share = the new part's share */
+function wrapNode(old, side, NEW, share) {
   if (side === 'left') return row(share, NEW, old);
   if (side === 'right') return row(1 - share, old, NEW);
   if (side === 'top') return col(share, NEW, old);
   return col(1 - share, old, NEW);
 }
-function wrapWhere(n, match, side, id, share) {
-  if (match(n)) return wrap(n, side, id, share);
+function wrap(old, side, id, share) { return wrapNode(old, side, leaf(id), share); }
+function wrapNodeWhere(n, match, side, NEW, share) {
+  if (match(n)) return wrapNode(n, side, NEW, share);
   if (n.t === 'w') return n;
-  const a = wrapWhere(n.a, match, side, id, share), b = wrapWhere(n.b, match, side, id, share);
+  const a = wrapNodeWhere(n.a, match, side, NEW, share), b = wrapNodeWhere(n.b, match, side, NEW, share);
   return a === n.a && b === n.b ? n : { ...n, a, b };
 }
+function wrapWhere(n, match, side, id, share) { return wrapNodeWhere(n, match, side, leaf(id), share); }
 const splitAt = (tree, target, side, id, share = 0.5) => wrapWhere(tree, n => n.t === 'w' && n.id === target, side, id, share);
 function mapLeaves(n, f) { return n.t === 'w' ? f(n) : { ...n, a: mapLeaves(n.a, f), b: mapLeaves(n.b, f) }; }
 const swapLeaves = (n, x, y) => mapLeaves(n, l => l.id === x ? leaf(y) : l.id === y ? leaf(x) : l);
@@ -140,6 +141,38 @@ function anchorOf(tree, id) {
     go(n.a); go(n.b);
   })(tree);
   return res;
+}
+/* The same for a part of the layout, one window or several (the owner, 15 Nov 13:48 and 15 Dec 21:10: a border pushed all
+   the way puts what it squeezed to sleep, like the side panels in Blender, and it comes back as it was) */
+function nodeOf(tree, ids) {
+  let res = null;
+  (function go(n) { if (!n || res) return; if (sameSet(leafIds(n), ids)) { res = n; return; } if (n.t === 's') { go(n.a); go(n.b); } })(tree);
+  return res;
+}
+function anchorOfPart(tree, ids) {
+  let res = null;
+  (function go(n) {
+    if (!n || n.t === 'w' || res) return;
+    if (sameSet(leafIds(n.a), ids)) { res = { leaves: leafIds(n.b), side: n.d === 'row' ? 'left' : 'top', share: n.r }; return; }
+    if (sameSet(leafIds(n.b), ids)) { res = { leaves: leafIds(n.a), side: n.d === 'row' ? 'right' : 'bottom', share: 1 - n.r }; return; }
+    go(n.a); go(n.b);
+  })(tree);
+  return res;
+}
+/* the part as it stood, with only the windows in `keep` (some of an old part may be gone) */
+function prunePart(node, keep) { let t = node; for (const id of leafIds(node)) if (!keep.has(id)) t = without(t, id); return t; }
+/* back beside the same neighbours on the same side with the same share; if they are gone, beside the biggest window */
+function putPartBack(L, node, a) {
+  if (!node) return false;
+  const share = clamp((a && a.share) || 0.3, 0.05, 0.95), ids = leafIds(L.tree);
+  if (a && a.leaves && a.leaves.length && a.leaves.every(x => ids.includes(x))) {
+    const before = L.tree;
+    L.tree = wrapNodeWhere(L.tree, n => sameSet(leafIds(n), a.leaves), a.side, node, share);
+    if (L.tree !== before) return true;
+  }
+  const still = (a && a.leaves ? a.leaves.find(x => ids.includes(x)) : null) || biggestLeaf(L.tree);
+  L.tree = wrapNodeWhere(L.tree, n => n.t === 'w' && n.id === still, (a && a.side) || 'right', node, share);
+  return true;
 }
 function floatOut(L, id, rect) {
   if (!hasLeaf(L.tree, id) || leafIds(L.tree).length < 2) return false;
