@@ -660,7 +660,7 @@ test('FM1a: właściciel może wybrać istniejącą kompozycję z Miejsca bez je
 });
 
 
-async function przygotujPrzegranaKompozycje(t) {
+async function przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem = false } = {}) {
   const zdalny = {
     v: 1, aktywny: 'zdalny', uklady: [{
       id: 'zdalny', nazwa: 'Układ początkowy', start: 'przeglad',
@@ -696,6 +696,21 @@ async function przygotujPrzegranaKompozycje(t) {
   });
   assert.ok(pierwsza);
 
+  let stolDrugiejKarty = JSON.parse(JSON.stringify(stol));
+  const drugaKarta = drugaKartaPrzedKonfliktem ? await podlaczPamiecPracowni({
+    stol: stolDrugiejKarty,
+    stolPrzedStartem: stolDrugiejKarty,
+    getStolLokalny: () => stolDrugiejKarty,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (nowy) => {
+      stolDrugiejKarty = nowy;
+      localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stolDrugiejKarty));
+    },
+    teraz: () => Date.UTC(2026, 11, 15, 5, 5, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  }) : null;
+
   const przegrana = {
     wersja: 1, aktywny: 'lokalna-przegrana', uklady: [{
       id: 'lokalna-przegrana', nazwa: 'Moja przegrana kompozycja', start: 'przeglad',
@@ -723,6 +738,7 @@ async function przygotujPrzegranaKompozycje(t) {
   return {
     mock,
     pierwsza,
+    drugaKarta,
     get stol() { return stol; },
     ustawStol(nowy) {
       stol = nowy;
@@ -893,4 +909,18 @@ test('FM1a: wybór kompozycji z Miejsca nie kasuje osobnego dziennika przegranej
     'dziennik starszej przegranej kompozycji pozostał zachowany');
   assert.equal(statusy.some((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function'), true,
     'po rozstrzygnięciu pierwszej rozbieżności właściciel dostaje osobny wybór dla dziennika');
+});
+
+test('FM1a: zapis karty bez dziennika nie usuwa konfliktu zachowanego przez drugą kartę', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem: true });
+  const { mock, drugaKarta } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  assert.ok(drugaKarta, 'druga karta wystartowała przed powstaniem dziennika');
+  assert.equal(mock.lokalneWpisy.has(klucz), true, 'pierwsza karta zachowała przegraną kompozycję');
+  assert.equal(drugaKarta.silnik.stan().ustapione, undefined,
+    'druga karta nie ma jeszcze własnej wiedzy o tym konflikcie');
+
+  assert.equal(drugaKarta.silnik.ustawPoleUkladu('inna_karta', { lokalna: true }), true);
+  assert.equal(mock.lokalneWpisy.has(klucz), true,
+    'zwykły zapis drugiej karty nie kasuje dziennika pierwszej karty');
 });
