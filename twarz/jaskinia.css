@@ -1247,6 +1247,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 /* skala rytmu słowami: ile dni i ile commitów (11 XII) */
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .jk .prz-wk:not([hidden]) ~ .prz-stopka { margin-top: 0; }
+/* obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką */
+.jk .prz-obraz { flex: none; margin-top: auto; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
+.jk .prz-obraz:not([hidden]) ~ .prz-wk, .jk .prz-obraz:not([hidden]) ~ .prz-stopka { margin-top: 0; }
+.jk .prz-obraz > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
 .jk .prz-wks { width: 100%; height: 100%; display: block; }
 .jk .prz-wks .os { fill: currentColor; opacity: .18; }
 /* rytm (11 XII): linia w tuszu płyty, pole pod nią ledwie widać; grubość linii nie zależy od rozmiaru rzeczy */

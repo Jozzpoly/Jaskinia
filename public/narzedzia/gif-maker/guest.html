@@ -1,0 +1,3783 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+<title>GIF Maker — Jaskinia</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#eee9df;background:#151513;font-synthesis:none;text-rendering:optimizeLegibility;--bg:#151513;--panel:#201f1b;--panel2:#282720;--line:#3a382f;--muted:#a19b8e;--accent:#d99a51;--accent2:#f0bb78;--danger:#e18b76;--ok:#9dc29e;color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-width:320px;background:radial-gradient(ellipse at 50% -20%,#373027 0,transparent 55%),var(--bg)}button,input,select{font:inherit}.shell{max-width:1180px;margin:0 auto;padding:24px 24px 28px}.topbar{display:flex;align-items:center;gap:12px;padding:0 2px 18px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:8px;color:#e8e1d6;text-decoration:none;font-size:13px;font-weight:700}.brand-mark{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#503a25;color:#f1bd7b;font-size:14px}.top-separator{color:#655e52}.tool-name{font-size:13px;color:#c5b9a6}.spacer{flex:1}.local-badge{display:flex;align-items:center;gap:7px;color:var(--ok);font-size:11px;border:1px solid #40563e;border-radius:20px;padding:7px 10px}.local-badge span{width:7px;height:7px;border-radius:50%;background:#83b47a;box-shadow:0 0 8px #83b47a66}.intro{padding:30px 2px 23px}.eyebrow,.step,.frame-list-heading,footer{font-size:10px;font-weight:750;letter-spacing:.14em;color:var(--accent);margin:0 0 7px}.intro h1{font-size:clamp(30px,4vw,46px);line-height:1.04;margin:0;font-weight:760;letter-spacing:-.05em}.intro h1 span{color:var(--accent)}.intro>p:last-child{color:var(--muted);margin:10px 0 0;font-size:13px}.panel{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 40%),var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 14px 32px rgba(0,0,0,.13)}.import-panel{margin-bottom:16px}.section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:16px}.section-heading h2{margin:0;font-size:19px;letter-spacing:-.025em}.section-heading .step{margin-bottom:5px}.muted{color:var(--muted);font-size:11px}.dropzone{min-height:145px;border:1px dashed #6b5b43;border-radius:12px;background:rgba(217,154,81,.045);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;transition:.15s ease;outline:none}.dropzone:focus-visible,.dropzone.drag-over{border-color:var(--accent2);background:rgba(217,154,81,.11);box-shadow:inset 0 0 0 1px var(--accent)}.drop-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#433426;color:var(--accent2);font-size:22px;line-height:1}.dropzone strong{font-size:14px}.dropzone .muted{font-size:11px}.actions{display:flex;gap:8px;margin-top:7px}.button,.icon-button{border:1px solid transparent;border-radius:8px;cursor:pointer;transition:background .15s ease,border .15s ease;color:#211b14;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.button{padding:9px 13px;font-size:12px;font-weight:700}.button.primary{background:var(--accent);color:#211a12}.button.primary:hover:not(:disabled){background:var(--accent2)}.button.secondary{background:#38352e;border-color:#514b40;color:#e5ddcf}.button.secondary:hover:not(:disabled){background:#454136}.button.danger{background:#3a2521;border-color:#70453c;color:#f0b2a1}.button:disabled,.icon-button:disabled{opacity:.35;cursor:not-allowed}.import-status{font-size:11px;color:var(--muted);margin-top:11px;min-height:16px}.workspace{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:16px;align-items:stretch}.sequence-panel,.preview-panel{min-width:0}.field-label{display:block;color:var(--muted);font-size:11px;margin:0 0 6px}.sequence-panel select,.setting input:not([type=checkbox]):not([type=color]),.setting select{width:100%;border:1px solid #4a463c;border-radius:7px;background:#171714;color:#e8e1d6;padding:8px 9px;font-size:12px;min-width:0;min-height:35px}.sequence-panel select:disabled{opacity:.55}.notice{font-size:11px;line-height:1.45;color:#c5b99f;background:#302a20;border-left:2px solid var(--accent);padding:9px 10px;margin:12px 0 15px;border-radius:0 6px 6px 0;min-height:38px}.notice.warning{color:#e7ad98;background:#38251f;border-color:var(--danger)}.notice.good{color:#b4d2ae;background:#233024;border-color:var(--ok)}.frame-list-heading{display:flex;justify-content:space-between;color:#8f897e;font-size:9px;margin:0 0 7px}.frame-list{padding:0;margin:0;list-style:none;max-height:328px;overflow:auto;border-top:1px solid var(--line)}.frame-row.current{background:rgba(217,154,81,.09);box-shadow:inset 2px 0 0 var(--accent)}.frame-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 2px;border-bottom:1px solid #333129;min-height:44px}.frame-index{font-variant-numeric:tabular-nums;color:var(--accent2);font-size:11px;text-align:center}.frame-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.frame-meta{font-size:9px;color:var(--muted);margin-top:2px}.frame-tools{display:flex;gap:4px}.tiny-button{border:1px solid #494438;background:#2c2a23;color:#d4ccbd;border-radius:5px;width:25px;height:25px;cursor:pointer;font-size:11px}.tiny-button:disabled{opacity:.3;cursor:not-allowed}.empty{color:var(--muted);font-size:12px;padding:16px 3px}.stage{aspect-ratio:16/10;width:100%;border:1px solid #3b3931;border-radius:10px;overflow:hidden;position:relative;background-color:#22221f;background-image:linear-gradient(45deg,#30302b 25%,transparent 25%),linear-gradient(-45deg,#30302b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#30302b 75%),linear-gradient(-45deg,transparent 75%,#30302b 75%);background-size:22px 22px;background-position:0 0,0 11px,11px -11px,-11px 0;display:grid;place-items:center}.stage img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;image-rendering:auto}.stage-empty{display:flex;flex-direction:column;align-items:center;gap:7px;color:#c0b7a7}.stage-empty span{display:grid;place-items:center;border:1px solid #54483a;width:38px;height:38px;border-radius:50%;font-size:14px;color:var(--accent)}.stage-empty strong{font-size:12px;font-weight:650}.stage-empty small{font-size:10px;color:var(--muted)}.transport{display:flex;align-items:center;gap:8px;margin-top:13px}.icon-button{width:34px;height:32px;background:#39362e;border-color:#514b40;color:#e9dfcf;font-size:22px;line-height:1}.play-button{min-width:94px}.frame-position{margin-left:auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.frame-position strong{color:#f3e7d4}.seek{display:block;width:100%;margin:12px 0 16px;accent-color:var(--accent)}.settings-row{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px}.setting{display:flex;flex-direction:column;gap:5px;min-width:0}.setting>span:first-child{font-size:10px;color:var(--muted)}.preview-footnote,.technical-note{font-size:10px;color:#8f897e;line-height:1.5;margin:12px 0 0}.export-panel{margin-top:16px}.format-chip{font-size:10px;color:var(--accent2);border:1px solid #57442e;border-radius:20px;padding:5px 9px}.export-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.color-setting{display:flex;align-items:center;gap:8px;background:#171714;border:1px solid #4a463c;border-radius:7px;padding:4px 8px;height:35px;color:#cfc6b8;font-size:11px}.color-setting input{width:28px;height:24px;padding:0;border:0;background:transparent;cursor:pointer}.option-row{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;padding:12px 0;border-top:1px solid #37342c;border-bottom:1px solid #37342c}.check-option{display:flex;align-items:center;gap:7px;color:#d7cfc2;font-size:11px;cursor:pointer}.check-option input{accent-color:var(--accent);width:14px;height:14px}.export-actions{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}.export-button{min-width:130px;min-height:39px}.export-actions .muted{flex:1;min-width:180px}.progress-wrap{margin-top:14px}.progress-label{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px;margin-bottom:6px}progress{width:100%;height:8px;border:0;border-radius:20px;overflow:hidden;accent-color:var(--accent)}progress::-webkit-progress-bar{background:#37342c;border-radius:20px}progress::-webkit-progress-value{background:var(--accent);border-radius:20px}.result{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:15px;align-items:center;margin-top:16px;padding:12px;border:1px solid #4b493c;border-radius:10px;background:#1a1b16}.result-preview{aspect-ratio:16/10;background-color:#242424;background-image:linear-gradient(45deg,#30302b 25%,transparent 25%),linear-gradient(-45deg,#30302b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#30302b 75%),linear-gradient(-45deg,transparent 75%,#30302b 75%);background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0;display:grid;place-items:center;border-radius:6px;overflow:hidden}.result-preview img{max-width:100%;max-height:100%;object-fit:contain}.result-details{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}.result-details strong{font-size:13px;overflow-wrap:anywhere}.download-button{margin-top:4px;min-width:120px}footer{display:flex;justify-content:space-between;gap:12px;margin-top:22px;color:#746e63;font-size:9px}@media(max-width:850px){.export-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.shell{padding:18px 13px 22px}.workspace{grid-template-columns:1fr}.frame-list{max-height:230px}.local-badge{font-size:9px}.option-row{gap:12px}.result{grid-template-columns:130px 1fr}}@media(max-width:460px){.topbar{gap:7px}.local-badge{font-size:0;padding:8px}.local-badge span{width:8px;height:8px}.panel{padding:15px}.intro{padding:22px 2px}.actions{flex-wrap:wrap;justify-content:center}.button{font-size:11px;padding:9px 10px}.settings-row{grid-template-columns:92px minmax(0,1fr)}.option-row{display:grid;grid-template-columns:1fr;gap:10px}.export-grid{grid-template-columns:1fr 1fr;gap:9px}.result{grid-template-columns:1fr}.result-preview{max-height:170px}footer{display:block;line-height:1.9}}
+/* 15 XII 2026: w oknie Jaskini narzędzie jest niższe, a ustawienia rzadkie zwijają się pod „Więcej ustawień” */
+.intro{padding:16px 2px 14px}.intro h1{font-size:clamp(22px,2.4vw,30px)}
+.settings-row{grid-template-columns:130px 110px minmax(0,1fr)}
+.odczyt{display:flex;align-items:center;min-height:35px;font-size:14px;font-weight:650;color:var(--accent2)}
+.export-grid.glowne{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 120px}
+.wiecej{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.wiecej summary{cursor:pointer;color:var(--muted);font-size:12px}.wiecej[open] summary{margin-bottom:12px}
+@media(max-width:560px){.settings-row{grid-template-columns:1fr 1fr}.export-grid.glowne{grid-template-columns:1fr}}
+[hidden]{display:none!important} /* napis „Podgląd pojawi się tutaj” zostawał nad obrazem: display:flex wygrywał z hidden */
+.import-panel.zaladowane .dropzone{min-height:0;flex-direction:row;flex-wrap:wrap;padding:10px 14px;gap:10px}.import-panel.zaladowane .dropzone .drop-icon,.import-panel.zaladowane .dropzone .muted{display:none}.import-panel.zaladowane .actions{margin:0}
+
+:root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}
+body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
+.download-button:disabled{opacity:.55;cursor:wait}
+.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}
+
+</style>
+</head>
+<body>
+  <main class="shell">
+<section class="intro">
+      
+      <h1>PNG <span>→</span> GIF</h1>
+      <p>Wrzuć klatki renderu, zobacz ruch, weź GIF. Wszystko zostaje na Twoim urządzeniu.</p>
+    </section>
+
+    <section class="panel import-panel">
+      <div class="section-heading">
+        <div><p class="step">01 / MATERIAŁ</p><h2>Dodaj klatki</h2></div>
+        <span class="muted" id="file-count">Brak plików</span>
+      </div>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Przeciągnij PNG lub naciśnij Enter, aby wybrać pliki">
+        <div class="drop-icon" aria-hidden="true">＋</div>
+        <strong>Upuść tutaj pliki PNG</strong>
+        <span class="muted">Możesz wybrać wiele plików albo cały katalog. Format sprawdzam po zawartości.</span>
+        <div class="actions">
+          <button class="button primary" id="choose-files" type="button">Wybierz pliki</button>
+          <button class="button secondary" id="choose-folder" type="button">Wybierz katalog</button>
+        </div>
+      </div>
+      <input id="file-input" type="file" multiple hidden>
+      <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
+      <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki PNG.</div>
+      <div class="import-status selftest-status" id="selftest-state" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="workspace">
+      <section class="panel sequence-panel">
+        <div class="section-heading">
+          <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
+          <span class="muted" id="sequence-count">0 klatek</span>
+        </div>
+        <label class="field-label" for="candidate-select">Rozpoznane grupy</label>
+        <select id="candidate-select" disabled><option>Najpierw dodaj pliki</option></select>
+        <div id="sequence-notice" class="notice">Automatyka proponuje kolejność. Niejasne przypadki oznaczamy do sprawdzenia.</div>
+        <div class="frame-list-heading"><span>KOLEJNOŚĆ ODTWARZANIA</span><span id="sort-state">—</span></div>
+        <ol class="frame-list" id="frame-list"><li class="empty">Tutaj pojawią się klatki.</li></ol>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="section-heading">
+          <div><p class="step">03 / PODGLĄD</p><h2>Animacja</h2></div>
+          <span class="muted" id="preview-state">Nie załadowano</span>
+        </div>
+        <div class="stage" id="stage">
+          <div class="stage-empty" id="stage-empty"><span>▶</span><strong>Podgląd pojawi się tutaj</strong><small>Dodaj sekwencję PNG, aby rozpocząć.</small></div>
+          <img id="preview-image" alt="Aktualna klatka animacji" hidden>
+        </div>
+        <div class="transport">
+          <button class="icon-button" id="previous-frame" type="button" aria-label="Poprzednia klatka" disabled>‹</button>
+          <button class="button primary play-button" id="play-button" type="button" disabled>Odtwórz</button>
+          <button class="icon-button" id="next-frame" type="button" aria-label="Następna klatka" disabled>›</button>
+          <div class="frame-position"><strong id="current-frame">—</strong><span id="total-frames">/ —</span></div>
+        </div>
+        <input id="frame-seek" class="seek" type="range" min="0" max="0" value="0" disabled aria-label="Pozycja klatki">
+        <div class="settings-row">
+          <label class="setting"><span>Klatek na sekundę</span><input id="fps-input" type="number" min="1" max="60" step="1" value="6" disabled></label>
+          <div class="setting"><span>Długość</span><output id="loop-length" class="odczyt">—</output></div>
+          <label class="setting"><span>Odtwarzanie</span><select id="playback-mode" disabled><option value="loop">Zapętlenie</option><option value="reverse">Od tyłu</option><option value="pingpong">Ping-pong</option></select></label>
+        </div>
+        <p class="preview-footnote">Podgląd korzysta z czasu, nie z liczby odświeżeń ekranu.</p>
+      </section>
+    </section>
+
+    <section class="panel export-panel">
+      <div class="section-heading">
+        <div><p class="step">04 / EKSPORT</p><h2>Utwórz GIF</h2></div>
+        <span class="format-chip">GIF 89a</span>
+      </div>
+      <div class="export-grid glowne">
+        <label class="setting"><span>Jakość</span><select id="quality-select"><option value="ladna">Ładna: wierne kolory, mniej szumu</option><option value="lekka">Lekka: dużo mniejszy plik</option><option value="dotychczas">Jak dotychczas</option></select></label>
+        <label class="setting"><span>Nazwa pliku</span><input id="filename-input" type="text" value="animacja" maxlength="80" autocomplete="off"></label>
+        <div class="setting"><span>Plik będzie miał</span><output id="size-estimate" class="odczyt">—</output></div>
+      </div>
+      <details class="wiecej">
+        <summary>Więcej ustawień</summary>
+        <div class="export-grid">
+          <label class="setting"><span>Rozmiar obrazu</span><select id="scale-select"><option value="1">100% · oryginalny</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.25">25%</option></select></label>
+          <label class="setting"><span>Dopasowanie obrazu</span><select id="fit-select"><option value="contain">Cały obraz</option><option value="cover">Wypełnij, przytnij brzegi</option><option value="stretch">Rozciągnij</option></select></label>
+          <label class="setting"><span>Tło zamiast przezroczystości</span><span class="color-setting"><input id="background-input" type="color" value="#242424"><span id="background-value">#242424</span></span></label>
+        </div>
+        <div class="option-row">
+          <label class="check-option"><input id="transparent-check" type="checkbox"><span>Przezroczyste tło (wykrywam z plików)</span></label>
+          <label class="check-option"><input id="dither-check" type="checkbox" checked><span>Wygładzanie przejść barw (dithering)</span></label>
+          <label class="check-option"><input id="loop-check" type="checkbox" checked><span>Zapętlaj</span></label>
+        </div>
+        <p class="technical-note">GIF ma najwyżej 256 kolorów na klatkę i przezroczystość w pełni albo wcale.</p>
+      </details>
+      <div class="export-actions">
+        <button id="export-button" class="button primary export-button" type="button" disabled>Zrób GIF</button>
+        <button id="cancel-button" class="button danger" type="button" hidden>Anuluj</button>
+        <span id="export-status" class="muted" role="status" aria-live="polite">Dodaj klatki, aby rozpocząć eksport.</span>
+      </div>
+      <div class="progress-wrap" id="progress-wrap" hidden>
+        <div class="progress-label"><span id="progress-message">Przygotowuję…</span><span id="progress-percent">0%</span></div>
+        <progress id="progress-bar" max="100" value="0"></progress>
+      </div>
+      <div class="result" id="result" hidden>
+        <div class="result-preview"><img id="result-image" alt="Gotowa animacja GIF"></div>
+        <div class="result-details">
+          <strong id="result-name">animacja.gif</strong>
+          <span id="result-info" class="muted">Gotowy plik</span>
+          <button id="download-link" class="button primary download-button" type="button" disabled>Pobierz GIF</button>
+        </div>
+      </div>
+    </section>
+
+    <footer><span>JASKINIA · F1 · GIF MAKER</span><span>Pliki lokalne · Eksport przez gospodarza</span></footer>
+  </main>
+  <script type="module">
+// Generated F1 guest bundle; gifenc is MIT-licensed. See vendor/gifenc/LICENSE.md in source tree.
+const __mods=Object.create(null);
+{
+const __e = Object.create(null);
+const __default = {
+  signature: "GIF",
+  version: "89a",
+  trailer: 0x3b,
+  extensionIntroducer: 0x21,
+  applicationExtensionLabel: 0xff,
+  graphicControlExtensionLabel: 0xf9,
+  imageSeparator: 0x2c,
+  // Header
+  signatureSize: 3,
+  versionSize: 3,
+  globalColorTableFlagMask: 0b10000000,
+  colorResolutionMask: 0b01110000,
+  sortFlagMask: 0b00001000,
+  globalColorTableSizeMask: 0b00000111,
+  // Application extension
+  applicationIdentifierSize: 8,
+  applicationAuthCodeSize: 3,
+  // Graphic control extension
+  disposalMethodMask: 0b00011100,
+  userInputFlagMask: 0b00000010,
+  transparentColorFlagMask: 0b00000001,
+  // Image descriptor
+  localColorTableFlagMask: 0b10000000,
+  interlaceFlagMask: 0b01000000,
+  idSortFlagMask: 0b00100000,
+  localColorTableSizeMask: 0b00000111,
+};
+__e.default = __default;
+__mods["constants"] = __e;
+}
+{
+const __e = Object.create(null);
+function createStream(initialCapacity = 256) {
+  let cursor = 0;
+  let contents = new Uint8Array(initialCapacity);
+
+  return {
+    get buffer() {
+      return contents.buffer;
+    },
+    reset() {
+      cursor = 0;
+    },
+    bytesView() {
+      return contents.subarray(0, cursor);
+    },
+    bytes() {
+      return contents.slice(0, cursor);
+    },
+    writeByte(byte) {
+      expand(cursor + 1);
+      contents[cursor] = byte;
+      cursor++;
+    },
+    writeBytes(data, offset = 0, byteLength = data.length) {
+      expand(cursor + byteLength);
+      for (let i = 0; i < byteLength; i++) {
+        contents[cursor++] = data[i + offset];
+      }
+    },
+    writeBytesView(data, offset = 0, byteLength = data.byteLength) {
+      expand(cursor + byteLength);
+      contents.set(data.subarray(offset, offset + byteLength), cursor);
+      cursor += byteLength;
+    },
+  };
+
+  function expand(newCapacity) {
+    var prevCapacity = contents.length;
+    if (prevCapacity >= newCapacity) return; // No need to expand, the storage was already large enough.
+    // Don't expand strictly to the given requested limit if it's only a very small increase, but instead geometrically grow capacity.
+    // For small filesizes (<1MB), perform size*2 geometric increase, but for large sizes, do a much more conservative size*1.125 increase to
+    // avoid overshooting the allocation cap by a very large margin.
+    var CAPACITY_DOUBLING_MAX = 1024 * 1024;
+    newCapacity = Math.max(
+      newCapacity,
+      (prevCapacity * (prevCapacity < CAPACITY_DOUBLING_MAX ? 2.0 : 1.125)) >>>
+        0,
+    );
+    if (prevCapacity != 0) newCapacity = Math.max(newCapacity, 256); // At minimum allocate 256b for each file when expanding.
+    const oldContents = contents;
+    contents = new Uint8Array(newCapacity); // Allocate new storage.
+    if (cursor > 0) contents.set(oldContents.subarray(0, cursor), 0);
+  }
+}
+__e.default = createStream;
+__mods["stream"] = __e;
+}
+{
+const __e = Object.create(null);
+function uint32_to_rgba(color) {
+  var a = (color >> 24) & 0xff;
+  var b = (color >> 16) & 0xff;
+  var g = (color >> 8) & 0xff;
+  var r = color & 0xff;
+  return [r, g, b, a];
+}
+
+function rgba_to_uint32(r, g, b, a) {
+  return (a << 24) | (b << 16) | (g << 8) | r;
+}
+
+function rgb888_to_rgb565(r, g, b) {
+  return ((r << 8) & 0xf800) | ((g << 2) & 0x03e0) | (b >> 3);
+}
+
+function rgba8888_to_rgba4444(r, g, b, a) {
+  return (r >> 4) | (g & 0xf0) | ((b & 0xf0) << 4) | ((a & 0xf0) << 8);
+}
+
+function rgb888_to_rgb444(r, g, b) {
+  return ((r >> 4) << 8) | (g & 0xf0) | (b >> 4);
+}
+
+// Alternative 565 ?
+// return ((r & 0xf8) << 8) + ((g & 0xfc) << 3) + (b >> 3);
+
+// Alternative 4444 ?
+// ((a & 0xf0) << 8) | ((r & 0xf0) << 4) | (g & 0xf0) | (b >> 4);
+__e["uint32_to_rgba"] = uint32_to_rgba;
+__e["rgba_to_uint32"] = rgba_to_uint32;
+__e["rgb888_to_rgb565"] = rgb888_to_rgb565;
+__e["rgba8888_to_rgba4444"] = rgba8888_to_rgba4444;
+__e["rgb888_to_rgb444"] = rgb888_to_rgb444;
+__mods["rgb-packing"] = __e;
+}
+{
+const __e = Object.create(null);
+function rgb2y(r, g, b) {
+  return r * 0.29889531 + g * 0.58662247 + b * 0.11448223;
+}
+function rgb2i(r, g, b) {
+  return r * 0.59597799 - g * 0.2741761 - b * 0.32180189;
+}
+function rgb2q(r, g, b) {
+  return r * 0.21147017 - g * 0.52261711 + b * 0.31114694;
+}
+
+function colorDifferenceYIQSquared(yiqA, yiqB) {
+  const y = yiqA[0] - yiqB[0];
+  const i = yiqA[1] - yiqB[1];
+  const q = yiqA[2] - yiqB[2];
+  const a = alpha(yiqA) - alpha(yiqB);
+  return y * y * 0.5053 + i * i * 0.299 + q * q * 0.1957 + a * a;
+}
+
+function alpha(array) {
+  return array[3] != null ? array[3] : 0xff;
+}
+
+function colorDifferenceYIQ(yiqA, yiqB) {
+  return Math.sqrt(colorDifferenceYIQSquared(yiqA, yiqB));
+}
+
+function colorDifferenceRGBToYIQSquared(rgb1, rgb2) {
+  const [r1, g1, b1] = rgb1;
+  const [r2, g2, b2] = rgb2;
+  const y = rgb2y(r1, g1, b1) - rgb2y(r2, g2, b2),
+    i = rgb2i(r1, g1, b1) - rgb2i(r2, g2, b2),
+    q = rgb2q(r1, g1, b1) - rgb2q(r2, g2, b2);
+  const a = alpha(rgb1) - alpha(rgb2);
+  return y * y * 0.5053 + i * i * 0.299 + q * q * 0.1957 + a * a;
+}
+
+function colorDifferenceRGBToYIQ(rgb1, rgb2) {
+  return Math.sqrt(colorDifferenceRGBToYIQSquared(rgb1, rgb2));
+}
+
+function euclideanDistanceSquared(a, b) {
+  var sum = 0;
+  var n;
+  for (n = 0; n < a.length; n++) {
+    const dx = a[n] - b[n];
+    sum += dx * dx;
+  }
+  return sum;
+}
+
+function euclideanDistance(a, b) {
+  return Math.sqrt(euclideanDistanceSquared(a, b));
+}
+__e["colorDifferenceYIQSquared"] = colorDifferenceYIQSquared;
+__e["colorDifferenceYIQ"] = colorDifferenceYIQ;
+__e["colorDifferenceRGBToYIQSquared"] = colorDifferenceRGBToYIQSquared;
+__e["colorDifferenceRGBToYIQ"] = colorDifferenceRGBToYIQ;
+__e["euclideanDistanceSquared"] = euclideanDistanceSquared;
+__e["euclideanDistance"] = euclideanDistance;
+__mods["color"] = __e;
+}
+{
+const __e = Object.create(null);
+/*
+  LZWEncoder.js
+  Authors
+  Kevin Weiner (original Java version - kweiner@fmsware.com)
+  Thibault Imbert (AS3 version - bytearray.org)
+  Johan Nordberg (JS version - code@johan-nordberg.com)
+  Acknowledgements
+  GIFCOMPR.C - GIF Image compression routines
+  Lempel-Ziv compression based on 'compress'. GIF modifications by
+  David Rowley (mgardi@watdcsu.waterloo.edu)
+  GIF Image compression - modified 'compress'
+  Based on: compress.c - File compression ala IEEE Computer, June 1984.
+  By Authors: Spencer W. Thomas (decvax!harpo!utah-cs!utah-gr!thomas)
+  Jim McKie (decvax!mcvax!jim)
+  Steve Davies (decvax!vax135!petsd!peora!srd)
+  Ken Turkowski (decvax!decwrl!turtlevax!ken)
+  James A. Woods (decvax!ihnp4!ames!jaw)
+  Joe Orost (decvax!vax135!petsd!joe)
+  Matt DesLauriers (@mattdesl - V8/JS optimizations)
+  Mathieu Henri (@p01 - JS optimization)
+*/
+
+const createStream = __mods["stream"].default;
+
+const EOF = -1;
+const BITS = 12;
+const DEFAULT_HSIZE = 5003; // 80% occupancy
+const MASKS = [
+  0x0000, 0x0001, 0x0003, 0x0007, 0x000f, 0x001f, 0x003f, 0x007f, 0x00ff,
+  0x01ff, 0x03ff, 0x07ff, 0x0fff, 0x1fff, 0x3fff, 0x7fff, 0xffff,
+];
+
+function lzwEncode(
+  width,
+  height,
+  pixels,
+  colorDepth,
+  outStream = createStream(512),
+  accum = new Uint8Array(256),
+  htab = new Int32Array(DEFAULT_HSIZE),
+  codetab = new Int32Array(DEFAULT_HSIZE),
+) {
+  const hsize = htab.length;
+  const initCodeSize = Math.max(2, colorDepth);
+
+  accum.fill(0);
+  codetab.fill(0);
+  htab.fill(-1);
+
+  let cur_accum = 0;
+  let cur_bits = 0;
+
+  // Algorithm: use open addressing double hashing (no chaining) on the
+  // prefix code / next character combination. We do a variant of Knuth's
+  // algorithm D (vol. 3, sec. 6.4) along with G. Knott's relatively-prime
+  // secondary probe. Here, the modular division first probe is gives way
+  // to a faster exclusive-or manipulation. Also do block compression with
+  // an adaptive reset, whereby the code table is cleared when the compression
+  // ratio decreases, but after the table fills. The variable-length output
+  // codes are re-sized at this point, and a special CLEAR code is generated
+  // for the decompressor. Late addition: construct the table according to
+  // file size for noticeable speed improvement on small files. Please direct
+  // questions about this implementation to ames!jaw.
+
+  // compress and write the pixel data
+  const init_bits = initCodeSize + 1;
+
+  // Set up the globals: g_init_bits - initial number of bits
+  const g_init_bits = init_bits;
+
+  // Set up the necessary values
+
+  // block compression parameters -- after all codes are used up,
+  // and compression rate changes, start over.
+  let clear_flg = false;
+  let n_bits = g_init_bits;
+  let maxcode = (1 << n_bits) - 1;
+
+  const ClearCode = 1 << (init_bits - 1);
+  const EOFCode = ClearCode + 1;
+  let free_ent = ClearCode + 2;
+  let a_count = 0; // clear packet
+
+  let ent = pixels[0];
+
+  let hshift = 0;
+  for (let fcode = hsize; fcode < 65536; fcode *= 2) {
+    ++hshift;
+  }
+  hshift = 8 - hshift; // set hash code range bound
+
+  outStream.writeByte(initCodeSize); // write "initial code size" byte
+
+  output(ClearCode);
+
+  const length = pixels.length;
+  for (let idx = 1; idx < length; idx++) {
+    next_block: {
+      const c = pixels[idx];
+      const fcode = (c << BITS) + ent;
+      let i = (c << hshift) ^ ent; // xor hashing
+      if (htab[i] === fcode) {
+        ent = codetab[i];
+        break next_block;
+      }
+
+      const disp = i === 0 ? 1 : hsize - i; // secondary hash (after G. Knott)
+      while (htab[i] >= 0) {
+        // non-empty slot
+        i -= disp;
+        if (i < 0) i += hsize;
+        if (htab[i] === fcode) {
+          ent = codetab[i];
+          break next_block;
+        }
+      }
+      output(ent);
+      ent = c;
+      if (free_ent < 1 << BITS) {
+        codetab[i] = free_ent++; // code -> hashtable
+        htab[i] = fcode;
+      } else {
+        // Clear out the hash table
+        // table clear for block compress
+        htab.fill(-1);
+        free_ent = ClearCode + 2;
+        clear_flg = true;
+        output(ClearCode);
+      }
+    }
+  }
+
+  // Put out the final code.
+  output(ent);
+  output(EOFCode);
+
+  outStream.writeByte(0); // write block terminator
+  return outStream.bytesView();
+
+  function output(code) {
+    cur_accum &= MASKS[cur_bits];
+
+    if (cur_bits > 0) cur_accum |= code << cur_bits;
+    else cur_accum = code;
+
+    cur_bits += n_bits;
+
+    while (cur_bits >= 8) {
+      // Add a character to the end of the current packet, and if it is 254
+      // characters, flush the packet to disk.
+      accum[a_count++] = cur_accum & 0xff;
+      if (a_count >= 254) {
+        outStream.writeByte(a_count);
+        outStream.writeBytesView(accum, 0, a_count);
+        a_count = 0;
+      }
+      cur_accum >>= 8;
+      cur_bits -= 8;
+    }
+
+    // If the next entry is going to be too big for the code size,
+    // then increase it, if possible.
+    if (free_ent > maxcode || clear_flg) {
+      if (clear_flg) {
+        n_bits = g_init_bits;
+        maxcode = (1 << n_bits) - 1;
+        clear_flg = false;
+      } else {
+        ++n_bits;
+        maxcode = n_bits === BITS ? 1 << n_bits : (1 << n_bits) - 1;
+      }
+    }
+
+    if (code == EOFCode) {
+      // At EOF, write the rest of the buffer.
+      while (cur_bits > 0) {
+        // Add a character to the end of the current packet, and if it is 254
+        // characters, flush the packet to disk.
+        accum[a_count++] = cur_accum & 0xff;
+        if (a_count >= 254) {
+          outStream.writeByte(a_count);
+          outStream.writeBytesView(accum, 0, a_count);
+          a_count = 0;
+        }
+        cur_accum >>= 8;
+        cur_bits -= 8;
+      }
+      // Flush the packet to disk, and reset the accumulator
+      if (a_count > 0) {
+        outStream.writeByte(a_count);
+        outStream.writeBytesView(accum, 0, a_count);
+        a_count = 0;
+      }
+    }
+  }
+}
+__e.default = lzwEncode;
+__mods["lzw-encode"] = __e;
+}
+{
+const __e = Object.create(null);
+const { rgb888_to_rgb444, rgb888_to_rgb565, rgba8888_to_rgba4444 } = __mods["rgb-packing"];
+
+const { euclideanDistanceSquared } = __mods["color"];
+
+function roundStep(byte, step) {
+  return step > 1 ? Math.round(byte / step) * step : byte;
+}
+
+function prequantize(
+  rgba,
+  { roundRGB = 5, roundAlpha = 10, oneBitAlpha = null } = {},
+) {
+  const data = new Uint32Array(rgba.buffer);
+  for (let i = 0; i < data.length; i++) {
+    const color = data[i];
+    let a = (color >> 24) & 0xff;
+    let b = (color >> 16) & 0xff;
+    let g = (color >> 8) & 0xff;
+    let r = color & 0xff;
+
+    a = roundStep(a, roundAlpha);
+    if (oneBitAlpha) {
+      const threshold = typeof oneBitAlpha === "number" ? oneBitAlpha : 127;
+      a = a <= threshold ? 0x00 : 0xff;
+    }
+    r = roundStep(r, roundRGB);
+    g = roundStep(g, roundRGB);
+    b = roundStep(b, roundRGB);
+
+    data[i] = (a << 24) | (b << 16) | (g << 8) | (r << 0);
+  }
+}
+
+function applyPalette(rgba, palette, format = "rgb565") {
+  if (!rgba || !rgba.buffer) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (!(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (palette.length > 256) {
+    throw new Error("applyPalette() only works with 256 colors or less");
+  }
+
+  const data = new Uint32Array(rgba.buffer);
+  const length = data.length;
+  const bincount = format === "rgb444" ? 4096 : 65536;
+  const index = new Uint8Array(length);
+  const cache = new Array(bincount);
+  const hasAlpha = format === "rgba4444";
+
+  // Some duplicate code below due to very hot code path
+  // Introducing branching/conditions shows some significant impact
+  if (format === "rgba4444") {
+    for (let i = 0; i < length; i++) {
+      const color = data[i];
+      const a = (color >> 24) & 0xff;
+      const b = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const r = color & 0xff;
+      const key = rgba8888_to_rgba4444(r, g, b, a);
+      const idx =
+        key in cache
+          ? cache[key]
+          : (cache[key] = nearestColorIndexRGBA(r, g, b, a, palette));
+      index[i] = idx;
+    }
+  } else {
+    const rgb888_to_key =
+      format === "rgb444" ? rgb888_to_rgb444 : rgb888_to_rgb565;
+    for (let i = 0; i < length; i++) {
+      const color = data[i];
+      const b = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const r = color & 0xff;
+      const key = rgb888_to_key(r, g, b);
+      const idx =
+        key in cache
+          ? cache[key]
+          : (cache[key] = nearestColorIndexRGB(r, g, b, palette));
+      index[i] = idx;
+    }
+  }
+
+  return index;
+}
+
+function nearestColorIndexRGBA(r, g, b, a, palette) {
+  let k = 0;
+  let mindist = 1e100;
+  for (let i = 0; i < palette.length; i++) {
+    const px2 = palette[i];
+    const a2 = px2[3];
+    let curdist = sqr(a2 - a);
+    if (curdist > mindist) continue;
+    const r2 = px2[0];
+    curdist += sqr(r2 - r);
+    if (curdist > mindist) continue;
+    const g2 = px2[1];
+    curdist += sqr(g2 - g);
+    if (curdist > mindist) continue;
+    const b2 = px2[2];
+    curdist += sqr(b2 - b);
+    if (curdist > mindist) continue;
+    mindist = curdist;
+    k = i;
+  }
+  return k;
+}
+
+function nearestColorIndexRGB(r, g, b, palette) {
+  let k = 0;
+  let mindist = 1e100;
+  for (let i = 0; i < palette.length; i++) {
+    const px2 = palette[i];
+    const r2 = px2[0];
+    let curdist = sqr(r2 - r);
+    if (curdist > mindist) continue;
+    const g2 = px2[1];
+    curdist += sqr(g2 - g);
+    if (curdist > mindist) continue;
+    const b2 = px2[2];
+    curdist += sqr(b2 - b);
+    if (curdist > mindist) continue;
+    mindist = curdist;
+    k = i;
+  }
+  return k;
+}
+
+function snapColorsToPalette(palette, knownColors, threshold = 5) {
+  if (!palette.length || !knownColors.length) return;
+
+  const paletteRGB = palette.map((p) => p.slice(0, 3));
+  const thresholdSq = threshold * threshold;
+  const dim = palette[0].length;
+  for (let i = 0; i < knownColors.length; i++) {
+    let color = knownColors[i];
+    if (color.length < dim) {
+      // palette is RGBA, known is RGB
+      color = [color[0], color[1], color[2], 0xff];
+    } else if (color.length > dim) {
+      // palette is RGB, known is RGBA
+      color = color.slice(0, 3);
+    } else {
+      // make sure we always copy known colors
+      color = color.slice();
+    }
+    const r = nearestColorIndexWithDistance(
+      paletteRGB,
+      color.slice(0, 3),
+      euclideanDistanceSquared,
+    );
+    const idx = r[0];
+    const distanceSq = r[1];
+    if (distanceSq > 0 && distanceSq <= thresholdSq) {
+      palette[idx] = color;
+    }
+  }
+}
+
+function sqr(a) {
+  return a * a;
+}
+
+function nearestColorIndex(
+  colors,
+  pixel,
+  distanceFn = euclideanDistanceSquared,
+) {
+  let minDist = Infinity;
+  let minDistIndex = -1;
+  for (let j = 0; j < colors.length; j++) {
+    const paletteColor = colors[j];
+    const dist = distanceFn(pixel, paletteColor);
+    if (dist < minDist) {
+      minDist = dist;
+      minDistIndex = j;
+    }
+  }
+  return minDistIndex;
+}
+
+function nearestColorIndexWithDistance(
+  colors,
+  pixel,
+  distanceFn = euclideanDistanceSquared,
+) {
+  let minDist = Infinity;
+  let minDistIndex = -1;
+  for (let j = 0; j < colors.length; j++) {
+    const paletteColor = colors[j];
+    const dist = distanceFn(pixel, paletteColor);
+    if (dist < minDist) {
+      minDist = dist;
+      minDistIndex = j;
+    }
+  }
+  return [minDistIndex, minDist];
+}
+
+function nearestColor(
+  colors,
+  pixel,
+  distanceFn = euclideanDistanceSquared,
+) {
+  return colors[nearestColorIndex(colors, pixel, distanceFn)];
+}
+__e["prequantize"] = prequantize;
+__e["applyPalette"] = applyPalette;
+__e["snapColorsToPalette"] = snapColorsToPalette;
+__e["nearestColorIndex"] = nearestColorIndex;
+__e["nearestColorIndexWithDistance"] = nearestColorIndexWithDistance;
+__e["nearestColor"] = nearestColor;
+__mods["palettize"] = __e;
+}
+{
+const __e = Object.create(null);
+// Modified from:
+// https://github.com/mcychan/PnnQuant.js/blob/master/src/pnnquant.js
+
+/* Fast pairwise nearest neighbor based algorithm for multilevel thresholding
+Copyright (C) 2004-2019 Mark Tyler and Dmitry Groshev
+Copyright (c) 2018-2021 Miller Cy Chan
+* error measure; time used is proportional to number of bins squared - WJ */
+
+const { rgb888_to_rgb565, rgb888_to_rgb444, rgba8888_to_rgba4444 } = __mods["rgb-packing"];
+
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+
+function sqr(value) {
+  return value * value;
+}
+
+function find_nn(bins, idx, hasAlpha) {
+  var nn = 0;
+  var err = 1e100;
+
+  const bin1 = bins[idx];
+  const n1 = bin1.cnt;
+  const wa = bin1.ac;
+  const wr = bin1.rc;
+  const wg = bin1.gc;
+  const wb = bin1.bc;
+  for (var i = bin1.fw; i != 0; i = bins[i].fw) {
+    const bin = bins[i];
+    const n2 = bin.cnt;
+    const nerr2 = (n1 * n2) / (n1 + n2);
+    if (nerr2 >= err) continue;
+
+    var nerr = 0;
+    if (hasAlpha) {
+      nerr += nerr2 * sqr(bin.ac - wa);
+      if (nerr >= err) continue;
+    }
+
+    nerr += nerr2 * sqr(bin.rc - wr);
+    if (nerr >= err) continue;
+
+    nerr += nerr2 * sqr(bin.gc - wg);
+    if (nerr >= err) continue;
+
+    nerr += nerr2 * sqr(bin.bc - wb);
+    if (nerr >= err) continue;
+    err = nerr;
+    nn = i;
+  }
+  bin1.err = err;
+  bin1.nn = nn;
+}
+
+function create_bin() {
+  return {
+    ac: 0,
+    rc: 0,
+    gc: 0,
+    bc: 0,
+    cnt: 0,
+    nn: 0,
+    fw: 0,
+    bk: 0,
+    tm: 0,
+    mtm: 0,
+    err: 0,
+  };
+}
+
+function bin_add_rgb(bin, r, g, b) {
+  bin.rc += r;
+  bin.gc += g;
+  bin.bc += b;
+  bin.cnt++;
+}
+
+function create_bin_list(data, format) {
+  const bincount = format === "rgb444" ? 4096 : 65536;
+  const bins = new Array(bincount);
+  const size = data.length;
+
+  /* Build histogram */
+  // Note: Instead of introducing branching/conditions
+  // within a very hot per-pixel iteration, we just duplicate the code
+  // for each new condition
+  if (format === "rgba4444") {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const a = (color >> 24) & 0xff;
+      const b = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const r = color & 0xff;
+
+      // reduce to rgb4444 16-bit uint
+      const index = rgba8888_to_rgba4444(r, g, b, a);
+      let bin = index in bins ? bins[index] : (bins[index] = create_bin());
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.ac += a;
+      bin.cnt++;
+    }
+  } else if (format === "rgb444") {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const b = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const r = color & 0xff;
+
+      // reduce to rgb444 12-bit uint
+      const index = rgb888_to_rgb444(r, g, b);
+      let bin = index in bins ? bins[index] : (bins[index] = create_bin());
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.cnt++;
+    }
+  } else {
+    for (let i = 0; i < size; ++i) {
+      const color = data[i];
+      const b = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const r = color & 0xff;
+
+      // reduce to rgb565 16-bit uint
+      const index = rgb888_to_rgb565(r, g, b);
+      let bin = index in bins ? bins[index] : (bins[index] = create_bin());
+      bin.rc += r;
+      bin.gc += g;
+      bin.bc += b;
+      bin.cnt++;
+    }
+  }
+  return bins;
+}
+
+function quantize(rgba, maxColors, opts = {}) {
+  const {
+    format = "rgb565",
+    clearAlpha = true,
+    clearAlphaColor = 0x00,
+    clearAlphaThreshold = 0,
+    oneBitAlpha = false,
+  } = opts;
+
+  if (!rgba || !rgba.buffer) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+  if (!(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) {
+    throw new Error("quantize() expected RGBA Uint8Array data");
+  }
+
+  const data = new Uint32Array(rgba.buffer);
+
+  let useSqrt = opts.useSqrt !== false;
+
+  // format can be:
+  // rgb565 (default)
+  // rgb444
+  // rgba4444
+
+  const hasAlpha = format === "rgba4444";
+  const bins = create_bin_list(data, format);
+  const bincount = bins.length;
+  const bincountMinusOne = bincount - 1;
+  const heap = new Uint32Array(bincount + 1);
+
+  /* Cluster nonempty bins at one end of array */
+  var maxbins = 0;
+  for (var i = 0; i < bincount; ++i) {
+    const bin = bins[i];
+    if (bin != null) {
+      var d = 1.0 / bin.cnt;
+      if (hasAlpha) bin.ac *= d;
+      bin.rc *= d;
+      bin.gc *= d;
+      bin.bc *= d;
+      bins[maxbins++] = bin;
+    }
+  }
+
+  if (sqr(maxColors) / maxbins < 0.022) {
+    useSqrt = false;
+  }
+
+  var i = 0;
+  for (; i < maxbins - 1; ++i) {
+    bins[i].fw = i + 1;
+    bins[i + 1].bk = i;
+    if (useSqrt) bins[i].cnt = Math.sqrt(bins[i].cnt);
+  }
+  if (useSqrt) bins[i].cnt = Math.sqrt(bins[i].cnt);
+
+  var h, l, l2;
+  /* Initialize nearest neighbors and build heap of them */
+  for (i = 0; i < maxbins; ++i) {
+    find_nn(bins, i, false);
+    /* Push slot on heap */
+    var err = bins[i].err;
+    for (l = ++heap[0]; l > 1; l = l2) {
+      l2 = l >> 1;
+      if (bins[(h = heap[l2])].err <= err) break;
+      heap[l] = h;
+    }
+    heap[l] = i;
+  }
+
+  /* Merge bins which increase error the least */
+  var extbins = maxbins - maxColors;
+  for (i = 0; i < extbins; ) {
+    var tb;
+    /* Use heap to find which bins to merge */
+    for (;;) {
+      var b1 = heap[1];
+      tb = bins[b1]; /* One with least error */
+      /* Is stored error up to date? */
+      if (tb.tm >= tb.mtm && bins[tb.nn].mtm <= tb.tm) break;
+      if (tb.mtm == bincountMinusOne)
+        /* Deleted node */ b1 = heap[1] = heap[heap[0]--];
+      /* Too old error value */ else {
+        find_nn(bins, b1, false);
+        tb.tm = i;
+      }
+      /* Push slot down */
+      var err = bins[b1].err;
+      for (l = 1; (l2 = l + l) <= heap[0]; l = l2) {
+        if (l2 < heap[0] && bins[heap[l2]].err > bins[heap[l2 + 1]].err) l2++;
+        if (err <= bins[(h = heap[l2])].err) break;
+        heap[l] = h;
+      }
+      heap[l] = b1;
+    }
+
+    /* Do a merge */
+    var nb = bins[tb.nn];
+    var n1 = tb.cnt;
+    var n2 = nb.cnt;
+    var d = 1.0 / (n1 + n2);
+    if (hasAlpha) tb.ac = d * (n1 * tb.ac + n2 * nb.ac);
+    tb.rc = d * (n1 * tb.rc + n2 * nb.rc);
+    tb.gc = d * (n1 * tb.gc + n2 * nb.gc);
+    tb.bc = d * (n1 * tb.bc + n2 * nb.bc);
+    tb.cnt += nb.cnt;
+    tb.mtm = ++i;
+
+    /* Unchain deleted bin */
+    bins[nb.bk].fw = nb.fw;
+    bins[nb.fw].bk = nb.bk;
+    nb.mtm = bincountMinusOne;
+  }
+
+  // let palette = new Uint32Array(maxColors);
+  let palette = [];
+
+  /* Fill palette */
+  var k = 0;
+  for (i = 0; ; ++k) {
+    let r = clamp(Math.round(bins[i].rc), 0, 0xff);
+    let g = clamp(Math.round(bins[i].gc), 0, 0xff);
+    let b = clamp(Math.round(bins[i].bc), 0, 0xff);
+
+    let a = 0xff;
+    if (hasAlpha) {
+      a = clamp(Math.round(bins[i].ac), 0, 0xff);
+      if (oneBitAlpha) {
+        const threshold = typeof oneBitAlpha === "number" ? oneBitAlpha : 127;
+        a = a <= threshold ? 0x00 : 0xff;
+      }
+      if (clearAlpha && a <= clearAlphaThreshold) {
+        r = g = b = clearAlphaColor;
+        a = 0x00;
+      }
+    }
+
+    const color = hasAlpha ? [r, g, b, a] : [r, g, b];
+    const exists = existsInPalette(palette, color);
+    if (!exists) palette.push(color);
+    if ((i = bins[i].fw) == 0) break;
+  }
+
+  return palette;
+}
+
+function existsInPalette(palette, color) {
+  for (let i = 0; i < palette.length; i++) {
+    const p = palette[i];
+    let matchesRGB =
+      p[0] === color[0] && p[1] === color[1] && p[2] === color[2];
+    let matchesAlpha =
+      p.length >= 4 && color.length >= 4 ? p[3] === color[3] : true;
+    if (matchesRGB && matchesAlpha) return true;
+  }
+  return false;
+}
+
+// TODO: Further 'clean' palette by merging nearly-identical colors?
+__e.default = quantize;
+__mods["quantize"] = __e;
+}
+{
+const __e = Object.create(null);
+const constants = __mods["constants"].default;
+const lzwEncode = __mods["lzw-encode"].default;
+const createStream = __mods["stream"].default;
+const quantize = __mods["quantize"].default;
+
+const { prequantize, applyPalette, nearestColorIndex, nearestColor, nearestColorIndexWithDistance, snapColorsToPalette } = __mods["palettize"];
+
+function GIFEncoder(opt = {}) {
+  const { initialCapacity = 4096, auto = true } = opt;
+
+  // Stream all encoded data into this buffer
+  const stream = createStream(initialCapacity);
+
+  // Shared array data across all frames
+  const HSIZE = 5003; // 80% occupancy
+  const accum = new Uint8Array(256);
+  const htab = new Int32Array(HSIZE);
+  const codetab = new Int32Array(HSIZE);
+
+  let hasInit = false;
+
+  return {
+    reset() {
+      stream.reset();
+      hasInit = false;
+    },
+    finish() {
+      stream.writeByte(constants.trailer);
+    },
+    bytes() {
+      return stream.bytes();
+    },
+    bytesView() {
+      return stream.bytesView();
+    },
+    get buffer() {
+      return stream.buffer;
+    },
+    get stream() {
+      return stream;
+    },
+    writeHeader,
+    writeFrame(index, width, height, opts = {}) {
+      const {
+        transparent = false,
+        transparentIndex = 0x00,
+        delay = 0,
+        palette = null,
+        repeat = 0, // -1=once, 0=forever, >0=count
+        colorDepth = 8,
+        dispose = -1,
+        backgroundColorIndex = 0,
+      } = opts;
+
+      let first = false;
+      if (auto) {
+        // In 'auto' mode, the first time we write a frame
+        // we will write LSD/GCT/EXT
+        if (!hasInit) {
+          // have not yet init, we can consider this our first frame
+          first = true;
+          // in 'auto' mode, we also encode a header on first frame
+          // this is different than manual mode where you must encode
+          // header yoursef (or perhaps not write header altogether)
+          writeHeader();
+          hasInit = true;
+        }
+      } else {
+        // in manual mode, the first frame is determined by the options only
+        first = Boolean(opts.first);
+      }
+
+      width = Math.max(0, Math.floor(width));
+      height = Math.max(0, Math.floor(height));
+
+      // Write pre-frame details such as repeat count and global palette
+      if (first) {
+        if (!palette) {
+          throw new Error("First frame must include a { palette } option");
+        }
+        encodeLogicalScreenDescriptor(
+          stream,
+          width,
+          height,
+          palette,
+          colorDepth,
+          backgroundColorIndex,
+        );
+        encodeColorTable(stream, palette);
+        if (repeat >= 0) {
+          encodeNetscapeExt(stream, repeat);
+        }
+      }
+
+      const delayTime = Math.round(delay / 10);
+      encodeGraphicControlExt(
+        stream,
+        dispose,
+        delayTime,
+        transparent,
+        transparentIndex,
+      );
+
+      const useLocalColorTable = Boolean(palette) && !first;
+      encodeImageDescriptor(
+        stream,
+        width,
+        height,
+        useLocalColorTable ? palette : null,
+      );
+      if (useLocalColorTable) encodeColorTable(stream, palette);
+      encodePixels(
+        stream,
+        index,
+        width,
+        height,
+        colorDepth,
+        accum,
+        htab,
+        codetab,
+      );
+    },
+  };
+
+  function writeHeader() {
+    writeUTFBytes(stream, "GIF89a");
+  }
+}
+
+function encodeGraphicControlExt(
+  stream,
+  dispose,
+  delay,
+  transparent,
+  transparentIndex,
+) {
+  stream.writeByte(0x21); // extension introducer
+  stream.writeByte(0xf9); // GCE label
+  stream.writeByte(4); // data block size
+
+  if (transparentIndex < 0) {
+    transparentIndex = 0x00;
+    transparent = false;
+  }
+
+  var transp, disp;
+  if (!transparent) {
+    transp = 0;
+    disp = 0; // dispose = no action
+  } else {
+    transp = 1;
+    disp = 2; // force clear if using transparent color
+  }
+
+  if (dispose >= 0) {
+    disp = dispose & 7; // user override
+  }
+
+  disp <<= 2;
+
+  const userInput = 0;
+
+  // packed fields
+  stream.writeByte(
+    0 | // 1:3 reserved
+      disp | // 4:6 disposal
+      userInput | // 7 user input - 0 = none
+      transp, // 8 transparency flag
+  );
+
+  writeUInt16(stream, delay); // delay x 1/100 sec
+  stream.writeByte(transparentIndex || 0x00); // transparent color index
+  stream.writeByte(0); // block terminator
+}
+
+function encodeLogicalScreenDescriptor(
+  stream,
+  width,
+  height,
+  palette,
+  colorDepth = 8,
+  backgroundColorIndex = 0,
+) {
+  const globalColorTableFlag = 1;
+  const sortFlag = 0;
+  const globalColorTableSize = colorTableSize(palette.length) - 1;
+  const fields =
+    (globalColorTableFlag << 7) |
+    ((colorDepth - 1) << 4) |
+    (sortFlag << 3) |
+    globalColorTableSize;
+  const pixelAspectRatio = 0;
+  writeUInt16(stream, width);
+  writeUInt16(stream, height);
+  stream.writeBytes([fields, backgroundColorIndex, pixelAspectRatio]);
+}
+
+function encodeNetscapeExt(stream, repeat) {
+  stream.writeByte(0x21); // extension introducer
+  stream.writeByte(0xff); // app extension label
+  stream.writeByte(11); // block size
+  writeUTFBytes(stream, "NETSCAPE2.0"); // app id + auth code
+  stream.writeByte(3); // sub-block size
+  stream.writeByte(1); // loop sub-block id
+  writeUInt16(stream, repeat); // loop count (extra iterations, 0=repeat forever)
+  stream.writeByte(0); // block terminator
+}
+
+function encodeColorTable(stream, palette) {
+  const colorTableLength = 1 << colorTableSize(palette.length);
+  for (let i = 0; i < colorTableLength; i++) {
+    let color = [0, 0, 0];
+    if (i < palette.length) {
+      color = palette[i];
+    }
+    stream.writeByte(color[0]);
+    stream.writeByte(color[1]);
+    stream.writeByte(color[2]);
+  }
+}
+
+function encodeImageDescriptor(stream, width, height, localPalette) {
+  stream.writeByte(0x2c); // image separator
+
+  writeUInt16(stream, 0); // x position
+  writeUInt16(stream, 0); // y position
+  writeUInt16(stream, width); // image size
+  writeUInt16(stream, height);
+
+  if (localPalette) {
+    const interlace = 0;
+    const sorted = 0;
+    const palSize = colorTableSize(localPalette.length) - 1;
+    // local palette
+    stream.writeByte(
+      0x80 | // 1 local color table 1=yes
+        interlace | // 2 interlace - 0=no
+        sorted | // 3 sorted - 0=no
+        0 | // 4-5 reserved
+        palSize, // 6-8 size of color table
+    );
+  } else {
+    // global palette
+    stream.writeByte(0);
+  }
+}
+
+function encodePixels(
+  stream,
+  index,
+  width,
+  height,
+  colorDepth = 8,
+  accum,
+  htab,
+  codetab,
+) {
+  lzwEncode(width, height, index, colorDepth, stream, accum, htab, codetab);
+}
+
+// Utilities
+
+function writeUInt16(stream, short) {
+  stream.writeByte(short & 0xff);
+  stream.writeByte((short >> 8) & 0xff);
+}
+
+function writeUTFBytes(stream, text) {
+  for (var i = 0; i < text.length; i++) {
+    stream.writeByte(text.charCodeAt(i));
+  }
+}
+
+function colorTableSize(length) {
+  return Math.max(Math.ceil(Math.log2(length)), 1);
+}
+__e.default = GIFEncoder;
+__e["GIFEncoder"] = GIFEncoder;
+__e["quantize"] = quantize;
+__e["prequantize"] = prequantize;
+__e["applyPalette"] = applyPalette;
+__e["nearestColorIndex"] = nearestColorIndex;
+__e["nearestColor"] = nearestColor;
+__e["nearestColorIndexWithDistance"] = nearestColorIndexWithDistance;
+__e["snapColorsToPalette"] = snapColorsToPalette;
+__mods["gifenc"] = __e;
+}
+{
+const __e = Object.create(null);
+const { GIFEncoder, quantize, applyPalette } = __mods["gifenc"];
+const createStream = __mods["stream"].default;
+
+const GIF_TRANSPARENT_INDEX = 255;
+const SAMPLE_EDGE = 64;
+const MAX_PALETTE_SAMPLES = 64;
+const MAX_OUTPUT_PIXELS = 16_777_216;
+
+// Tryby jakości. `dotychczas` to pierwotny koder: jedna paleta na cały plik, każda klatka w całości.
+// `ladna` i `lekka` dają każdej klatce własną paletę, zapisują tylko to, co się ruszyło, i pozwalają odejść od
+// najbliższego koloru o kilka poziomów (z 255), jeśli dzięki temu powtórzy się dłuższy kawałek, który już stoi w pliku.
+// Liczby dobrane pomiarem na prawdziwych renderach: proby/gif-jakosc/pomiar.mjs.
+const GIF_QUALITIES = Object.freeze(['ladna', 'lekka', 'dotychczas']);
+const QUALITY_SETTINGS = {
+  ladna: {
+    colors: 256,
+    smooth: 1, contrast: 0.05, texture: 2, // ile poziomów wolno odejść: w gładkim miejscu, w fakturze (część kontrastu), najwyżej
+    price: 6,                              // ile dozwolonych błędów piksela jest wart jeden kod mniej w pliku
+    diffusion: 0.5,                        // jaka część błędu wiersza wraca w następnym
+    smoothing: 0,                          // o ile wolno wygładzić ziarno renderu
+    grainy: 0.4,                           // o ile luźniej, gdy render jest ziarnisty (część zmierzonego ziarna)
+    still: 0.75, stillPeak: 8,             // kwadrat stoi: średnia zmiana i największa zmiana piksela
+  },
+  lekka: {
+    colors: 224,
+    smooth: 1.25, contrast: 0.45, texture: 20,
+    price: 6,
+    diffusion: 0,
+    smoothing: 2,
+    grainy: 0.6,
+    still: 1.25, stillPeak: 12,
+  },
+};
+
+function frameDelayCentiseconds(index, fps) {
+  if (!Number.isInteger(index) || index < 0) throw new RangeError('index must be a non-negative integer');
+  if (!Number.isFinite(fps) || fps < 1 || fps > 60) throw new RangeError('fps must be between 1 and 60');
+  const start = Math.round(index * 100 / fps);
+  const end = Math.round((index + 1) * 100 / fps);
+  return Math.max(1, end - start);
+}
+
+function buildExportSequence(frames, mode = 'loop') {
+  if (!Array.isArray(frames)) throw new TypeError('frames must be an array');
+  if (mode === 'reverse') return [...frames].reverse();
+  if (mode === 'pingpong') {
+    if (frames.length < 3) return [...frames];
+    return [...frames, ...frames.slice(1, -1).reverse()];
+  }
+  if (mode === 'loop') return [...frames];
+  throw new RangeError('Unsupported sequence mode');
+}
+
+function clampByte(value) {
+  return value < 0 ? 0 : value > 255 ? 255 : value;
+}
+
+function isTransparent(data, pixelIndex, threshold) {
+  return data[pixelIndex * 4 + 3] <= threshold;
+}
+
+function createPaletteFromSamples(sampleFrames, transparent = false, alphaThreshold = 127) {
+  if (!Array.isArray(sampleFrames)) throw new TypeError('sampleFrames must be an array');
+
+  let total = 0;
+  for (const sample of sampleFrames) total += sample.length;
+
+  const opaque = new Uint8Array(total);
+  let cursor = 0;
+  for (const sample of sampleFrames) {
+    for (let offset = 0; offset < sample.length; offset += 4) {
+      if (transparent && sample[offset + 3] <= alphaThreshold) continue;
+      opaque[cursor++] = sample[offset];
+      opaque[cursor++] = sample[offset + 1];
+      opaque[cursor++] = sample[offset + 2];
+      opaque[cursor++] = 255;
+    }
+  }
+
+  const paletteInput = cursor === 0
+    ? new Uint8Array([0, 0, 0, 255])
+    : opaque.subarray(0, cursor);
+
+  const palette = quantize(paletteInput, transparent ? 255 : 256, { format: 'rgb565' });
+  if (!palette.length) palette.push([0, 0, 0]);
+
+  if (transparent) {
+    // gifenc pads its color table to the next power of two. At least 129
+    // palette entries are required for slot 255 to exist in a 256-entry table.
+    while (palette.length < 255) palette.push([...palette[palette.length - 1]]);
+  }
+  return palette;
+}
+
+function distinctPalette(palette) {
+  const colors = [];
+  const seen = new Set();
+  for (const color of palette) {
+    const key = color[0] + ',' + color[1] + ',' + color[2];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    colors.push(color);
+  }
+  return colors;
+}
+
+function createColorLookup(palette) {
+  // 255 z miejscem na przezroczystość, 256 bez niej: oba mieszczą się w Uint8Array.
+  if (!Array.isArray(palette) || palette.length < 1 || palette.length > 256) {
+    throw new RangeError('palette must contain between 1 and 256 opaque colors');
+  }
+  const activeColors = distinctPalette(palette);
+  const lookup = new Uint8Array(65_536);
+
+  for (let key = 0; key < 65_536; key++) {
+    const r5 = (key >> 11) & 31;
+    const g6 = (key >> 5) & 63;
+    const b5 = key & 31;
+    const r = Math.round(r5 * 255 / 31);
+    const g = Math.round(g6 * 255 / 63);
+    const b = Math.round(b5 * 255 / 31);
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+
+    for (let i = 0; i < activeColors.length; i++) {
+      const color = activeColors[i];
+      const dr = r - color[0];
+      const dg = g - color[1];
+      const db = b - color[2];
+      const distance = dr * dr + dg * dg + db * db;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+        if (distance === 0) break;
+      }
+    }
+    lookup[key] = bestIndex;
+  }
+  return lookup;
+}
+
+function addError(buffer, index, error, weight, eligible) {
+  if (eligible) buffer[index] += error * weight / 16;
+}
+
+function mapPixelsToPalette(rgba, width, height, palette, options = {}) {
+  const {
+    dither = true,
+    transparent = false,
+    alphaThreshold = 127,
+    lookup = null,
+  } = options;
+
+  if (!(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) {
+    throw new TypeError('rgba must be a Uint8Array or Uint8ClampedArray');
+  }
+  if (rgba.length !== width * height * 4) throw new RangeError('rgba length does not match dimensions');
+
+  // The encoder palette is padded for GIF's 256-slot global table. Color
+  // mapping only needs real colors: repeating the final palette entry up to
+  // slot 254 would multiply per-pixel search work without changing the result.
+  const activePalette = distinctPalette(palette);
+  const indices = dither
+    ? new Uint8Array(width * height)
+    : applyPalette(rgba, activePalette, 'rgb565');
+
+  if (!dither) {
+    if (transparent) {
+      for (let i = 0, pixel = 0; pixel < indices.length; pixel++, i += 4) {
+        if (rgba[i + 3] <= alphaThreshold) indices[pixel] = GIF_TRANSPARENT_INDEX;
+      }
+    }
+    return indices;
+  }
+
+  const table = lookup || createColorLookup(palette);
+  const currentR = new Float32Array(width + 2);
+  const currentG = new Float32Array(width + 2);
+  const currentB = new Float32Array(width + 2);
+  let nextR = new Float32Array(width + 2);
+  let nextG = new Float32Array(width + 2);
+  let nextB = new Float32Array(width + 2);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pixel = y * width + x;
+      const offset = pixel * 4;
+      const errorSlot = x + 1;
+
+      if (transparent && rgba[offset + 3] <= alphaThreshold) {
+        indices[pixel] = GIF_TRANSPARENT_INDEX;
+        currentR[errorSlot] = 0;
+        currentG[errorSlot] = 0;
+        currentB[errorSlot] = 0;
+        continue;
+      }
+
+      const r = clampByte(rgba[offset] + currentR[errorSlot]);
+      const g = clampByte(rgba[offset + 1] + currentG[errorSlot]);
+      const b = clampByte(rgba[offset + 2] + currentB[errorSlot]);
+      const key = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+      const paletteIndex = table[key];
+      indices[pixel] = paletteIndex;
+
+      const color = palette[paletteIndex];
+      const er = r - color[0];
+      const eg = g - color[1];
+      const eb = b - color[2];
+
+      const hasRight = x + 1 < width && (!transparent || !isTransparent(rgba, pixel + 1, alphaThreshold));
+      const hasDownLeft = y + 1 < height && x > 0 && (!transparent || !isTransparent(rgba, pixel + width - 1, alphaThreshold));
+      const hasDown = y + 1 < height && (!transparent || !isTransparent(rgba, pixel + width, alphaThreshold));
+      const hasDownRight = y + 1 < height && x + 1 < width && (!transparent || !isTransparent(rgba, pixel + width + 1, alphaThreshold));
+
+      addError(currentR, errorSlot + 1, er, 7, hasRight);
+      addError(currentG, errorSlot + 1, eg, 7, hasRight);
+      addError(currentB, errorSlot + 1, eb, 7, hasRight);
+
+      addError(nextR, errorSlot - 1, er, 3, hasDownLeft);
+      addError(nextG, errorSlot - 1, eg, 3, hasDownLeft);
+      addError(nextB, errorSlot - 1, eb, 3, hasDownLeft);
+
+      addError(nextR, errorSlot, er, 5, hasDown);
+      addError(nextG, errorSlot, eg, 5, hasDown);
+      addError(nextB, errorSlot, eb, 5, hasDown);
+
+      addError(nextR, errorSlot + 1, er, 1, hasDownRight);
+      addError(nextG, errorSlot + 1, eg, 1, hasDownRight);
+      addError(nextB, errorSlot + 1, eb, 1, hasDownRight);
+    }
+
+    currentR.set(nextR);
+    currentG.set(nextG);
+    currentB.set(nextB);
+    nextR.fill(0);
+    nextG.fill(0);
+    nextB.fill(0);
+  }
+
+  return indices;
+}
+
+function drawImageFitted(context, bitmap, width, height, settings) {
+  context.clearRect(0, 0, width, height);
+  if (!settings.transparent) {
+    context.fillStyle = settings.background || '#ffffff';
+    context.fillRect(0, 0, width, height);
+  }
+
+  if (settings.fit === 'stretch') {
+    context.drawImage(bitmap, 0, 0, width, height);
+    return;
+  }
+
+  const contain = settings.fit !== 'cover';
+  const scale = contain
+    ? Math.min(width / bitmap.width, height / bitmap.height)
+    : Math.max(width / bitmap.width, height / bitmap.height);
+  const drawWidth = bitmap.width * scale;
+  const drawHeight = bitmap.height * scale;
+  const x = (width - drawWidth) / 2;
+  const y = (height - drawHeight) / 2;
+  context.drawImage(bitmap, x, y, drawWidth, drawHeight);
+}
+
+function checkCancelled(isCancelled) {
+  if (isCancelled?.()) {
+    const error = new Error('Eksport został anulowany.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
+
+function report(progress, stage, current, total, message) {
+  progress?.({ stage, current, total, message });
+}
+
+async function encodeGif(files, settings = {}, hooks = {}) {
+  if (typeof hooks.createCanvas !== 'function') throw new TypeError('createCanvas hook is required');
+  if (!Array.isArray(files) || files.length < 1) throw new RangeError('Dodaj przynajmniej jeden plik PNG.');
+  const quality = settings.jakosc ?? 'ladna';
+  if (!GIF_QUALITIES.includes(quality)) throw new RangeError('Nieznana jakość GIF-a: ' + quality);
+
+  const fps = Math.max(1, Math.min(60, Math.round(Number(settings.fps) || 24)));
+  const transparent = Boolean(settings.transparent);
+  const alphaThreshold = Math.max(0, Math.min(255, Math.round(Number(settings.alphaThreshold ?? 127))));
+  const scale = Math.max(0.1, Math.min(1, Number(settings.scale) || 1));
+  const firstBitmap = await createImageBitmap(files[0]);
+  const width = Math.max(1, Math.round(firstBitmap.width * scale));
+  const height = Math.max(1, Math.round(firstBitmap.height * scale));
+  firstBitmap.close?.();
+
+  if (width > 65_535 || height > 65_535) throw new RangeError('GIF nie obsługuje tak dużego wymiaru obrazu.');
+  if (width * height > MAX_OUTPUT_PIXELS) {
+    throw new RangeError('Wyjściowy obraz przekracza 16 megapikseli. Zmniejsz skalę eksportu.');
+  }
+
+  const job = { width, height, fps, transparent, alphaThreshold };
+  return quality === 'dotychczas'
+    ? encodeWithSharedPalette(files, settings, hooks, job)
+    : encodeWithFramePalettes(files, settings, hooks, job, QUALITY_SETTINGS[quality]);
+}
+
+async function encodeWithSharedPalette(files, settings, hooks, job) {
+  const { createCanvas, progress, isCancelled } = hooks;
+  const { width, height, fps, transparent, alphaThreshold } = job;
+  const sampleCanvas = createCanvas(SAMPLE_EDGE, SAMPLE_EDGE);
+  const sampleContext = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  const samples = [];
+  const visible = new Uint8Array(SAMPLE_EDGE * SAMPLE_EDGE * 4);
+  const sampleCount = Math.min(files.length, MAX_PALETTE_SAMPLES);
+  const sampleIndices = new Set(
+    Array.from({ length: sampleCount }, (_, index) =>
+      sampleCount === 1 ? 0 : Math.round(index * (files.length - 1) / (sampleCount - 1)),
+    ),
+  );
+
+  report(progress, 'palette', 0, sampleCount, 'Zbieram próbki kolorów…');
+  let sampled = 0;
+  for (let i = 0; i < files.length; i++) {
+    if (!sampleIndices.has(i)) continue;
+    checkCancelled(isCancelled);
+    const bitmap = await createImageBitmap(files[i]);
+    try {
+      drawImageFitted(sampleContext, bitmap, SAMPLE_EDGE, SAMPLE_EDGE, settings);
+      const pixels = sampleContext.getImageData(0, 0, SAMPLE_EDGE, SAMPLE_EDGE).data;
+      let used = 0;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (transparent && pixels[offset + 3] <= alphaThreshold) continue;
+        visible[used++] = pixels[offset];
+        visible[used++] = pixels[offset + 1];
+        visible[used++] = pixels[offset + 2];
+        visible[used++] = 255;
+      }
+      if (used > 0) samples.push(visible.slice(0, used));
+    } finally {
+      bitmap.close?.();
+    }
+    sampled++;
+    report(progress, 'palette', sampled, sampleCount, 'Próbki kolorów: ' + sampled + '/' + sampleCount);
+  }
+  checkCancelled(isCancelled);
+
+  const palette = createPaletteFromSamples(samples, transparent, alphaThreshold);
+  const colorLookup = settings.dither ? createColorLookup(palette) : null;
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Nie można utworzyć kontekstu Canvas 2D.');
+
+  const gif = GIFEncoder({ initialCapacity: Math.max(65_536, width * height / 2) });
+  report(progress, 'encode', 0, files.length, 'Koduję klatki…');
+
+  for (let i = 0; i < files.length; i++) {
+    checkCancelled(isCancelled);
+    const bitmap = await createImageBitmap(files[i]);
+    let rgba;
+    try {
+      drawImageFitted(context, bitmap, width, height, settings);
+      rgba = context.getImageData(0, 0, width, height).data;
+    } finally {
+      bitmap.close?.();
+    }
+
+    const indices = mapPixelsToPalette(rgba, width, height, palette, {
+      dither: Boolean(settings.dither),
+      transparent,
+      alphaThreshold,
+      lookup: colorLookup,
+    });
+    const delay = frameDelayCentiseconds(i, fps) * 10;
+    gif.writeFrame(indices, width, height, {
+      palette: i === 0 ? palette : undefined,
+      transparent,
+      transparentIndex: transparent ? GIF_TRANSPARENT_INDEX : 0,
+      delay,
+      repeat: i === 0 && settings.loop === false ? -1 : 0,
+      dispose: transparent ? 2 : 1,
+      backgroundColorIndex: transparent ? GIF_TRANSPARENT_INDEX : 0,
+      colorDepth: 8,
+    });
+    report(progress, 'encode', i + 1, files.length, 'Koduję klatkę ' + (i + 1) + '/' + files.length);
+  }
+
+  checkCancelled(isCancelled);
+  gif.finish();
+  const output = gif.bytesView();
+  if (!output.length) throw new Error('Enkoder nie zwrócił pliku GIF.');
+  return new Blob([output], { type: 'image/gif' });
+}
+
+
+// ---------------------------------------------------------------------------------------------------------
+// Tryby `ladna` i `lekka`: paleta osobna dla każdej klatki, zapis tylko tego, co się zmieniło, LZW z tolerancją.
+// ---------------------------------------------------------------------------------------------------------
+
+const BLOCK = 4;                 // ruch i faktura liczone w kwadratach 4x4
+const CALM = 6;                  // rozstęp zieleni w kwadracie, do którego miejsce jest gładkie...
+const SWING = 24;                // ...i o ile większy ma pełna faktura
+const GRAIN_LIMIT = 16;          // mocniejszego ziarna nie wygładzamy dalej, bo zniknąłby obraz
+const BUSY_WEIGHT = 0.35;        // udział pikseli faktury w palecie: w gładkim niebie oko widzi każdy brakujący odcień
+const CROWD = 0.9;               // rzadkie kolory liczą się trochę mocniej: wielkie tło nie zabiera odcieni małym rzeczom
+const PALETTE_SAMPLES = 300_000; // ile mniej więcej pikseli klatki buduje paletę
+const PALETTE_ROUNDS = 3;
+const FAR = 4096;                // współrzędne koloru "przezroczysty": dalej niż jakakolwiek tolerancja
+const LZW_LIMIT = 4096;
+const SEARCH_BUDGET = 200;       // ile ślepych zaułków słownika wolno odwiedzić, szukając jednej frazy
+
+async function encodeWithFramePalettes(files, settings, hooks, job, quality) {
+  const { createCanvas, progress, isCancelled } = hooks;
+  const { width, height, fps, transparent, alphaThreshold } = job;
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Nie można utworzyć kontekstu Canvas 2D.');
+
+  const encoder = createFrameEncoder({
+    width, height, transparent, alphaThreshold, quality,
+    frameCount: files.length,
+    loop: settings.loop !== false,
+    diffusion: settings.dither ? quality.diffusion : 0,
+  });
+  const load = async (index) => {
+    checkCancelled(isCancelled);
+    const bitmap = await createImageBitmap(files[index]);
+    try {
+      drawImageFitted(context, bitmap, width, height, settings);
+      return context.getImageData(0, 0, width, height).data;
+    } finally {
+      bitmap.close?.();
+    }
+  };
+
+  reportShare(progress, 0, files.length, 'Koduję klatki…');
+  let current = await load(0);
+  for (let i = 0; i < files.length; i++) {
+    const isLast = i + 1 === files.length;
+    // Przy przezroczystości klatka musi wiedzieć, czy następna odsłania coś, co ta zamalowała.
+    const following = transparent && !isLast ? await load(i + 1) : null;
+    encoder.addFrame(current, frameDelayCentiseconds(i, fps), following);
+    reportShare(progress, i + 1, files.length, 'Koduję klatkę ' + (i + 1) + '/' + files.length);
+    if (!isLast) current = following || await load(i + 1);
+  }
+  checkCancelled(isCancelled);
+  return new Blob([encoder.finish()], { type: 'image/gif' });
+}
+
+// Okno rysuje etap `palette` jako pierwsze 40% paska, a `encode` jako resztę. Tu jest jeden przebieg,
+// więc dzielimy go w tym samym miejscu i pasek idzie równo od zera.
+function reportShare(progress, done, total, message) {
+  const share = done / total;
+  if (share <= 0.4) report(progress, 'palette', share, 0.4, message);
+  else report(progress, 'encode', share - 0.4, 0.6, message);
+}
+
+function createFrameEncoder({ width, height, transparent, alphaThreshold, quality, frameCount, loop, diffusion }) {
+  const pixelCount = width * height;
+  const out = createStream(Math.max(65_536, pixelCount >> 1));
+  const blocksX = Math.ceil(width / BLOCK);
+  const blocksY = Math.ceil(height / BLOCK);
+  const tolerance = new Float32Array(blocksX * blocksY);
+  const weight = new Float32Array(blocksX * blocksY);
+  const still = new Uint8Array(blocksX * blocksY);
+  const range = new Uint8Array(blocksX * blocksY);
+  const ranges = new Int32Array(256);
+  // Kolor źródła w chwili, gdy piksel był ostatnio zapisany (0 = nic tam nie ma). Porównujemy z nim, a nie
+  // z poprzednią klatką, żeby powolna zmiana nie uzbierała się niezauważona.
+  const written = frameCount > 1 ? new Uint32Array(pixelCount) : null;
+  const buildPalette = createPaletteBuilder(width, blocksX);
+  const writePixels = createPixelWriter(out, width, height, blocksX);
+  let index = 0;
+  let blank = true;         // na ekranie nic nie ma: pierwsza klatka albo poprzednia po sobie posprzątała
+  let firstHasHoles = false;
+
+  // Dla każdego kwadratu: ile wolno zgubić, ile waży w palecie i czy stoi. Zwraca prostokąt do zapisania.
+  function analyse(rgba, wholeSubject) {
+    let left = width, top = height, right = 0, bottom = 0, holes = false;
+    const drawn = written, compare = !blank, peak = quality.stillPeak;
+    let filled = 0;
+    ranges.fill(0);
+    for (let by = 0; by < blocksY; by++) {
+      const y0 = by * BLOCK, y1 = Math.min(height, y0 + BLOCK);
+      for (let bx = 0; bx < blocksX; bx++) {
+        const x0 = bx * BLOCK, x1 = Math.min(width, x0 + BLOCK);
+        let low = 255, high = 0, opaque = 0, moved = false, sumR = 0, sumG = 0, sumB = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0, pixel = y * width + x0, o = pixel * 4; x < x1; x++, pixel++, o += 4) {
+            if (transparent && rgba[o + 3] <= alphaThreshold) {
+              holes = true;
+              continue;
+            }
+            const g = rgba[o + 1];
+            if (g < low) low = g;
+            if (g > high) high = g;
+            opaque++;
+            if (!compare || moved) continue;
+            const before = drawn[pixel];
+            if (before === 0) { moved = true; continue; }
+            const dr = rgba[o] - ((before >> 16) & 255);
+            const dg = g - ((before >> 8) & 255);
+            const db = rgba[o + 2] - (before & 255);
+            if (dr > peak || dr < -peak || dg > peak || dg < -peak || db > peak || db < -peak) { moved = true; continue; }
+            sumR += dr;
+            sumG += dg;
+            sumB += db;
+          }
+        }
+        const block = by * blocksX + bx;
+        const drift = quality.still * opaque;
+        range[block] = high > low ? high - low : 0;
+        const stays = opaque === 0 || (!blank && !moved
+          && sumR <= drift && sumR >= -drift && sumG <= drift && sumG >= -drift && sumB <= drift && sumB >= -drift);
+        still[block] = stays ? 1 : 0;
+        if (opaque === 0) continue;
+        ranges[range[block]]++;
+        filled++;
+        if (stays && !wholeSubject) continue;
+        if (x0 < left) left = x0;
+        if (x1 > right) right = x1;
+        if (y0 < top) top = y0;
+        if (y1 > bottom) bottom = y1;
+      }
+    }
+    const grain = measureGrain(filled);
+    const calm = Math.max(CALM, grain * 1.75); // tyle ma dziewięć na dziesięć kwadratów samego szumu
+    weigh(calm, grain);
+    return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top), holes, calm, grain };
+  }
+
+  // Ziarno renderu: kontrast, jaki mają nawet najspokojniejsze kwadraty. Szum poznajemy po tym, że jest wszędzie podobny:
+  // kwadrat spokojniejszy od 95% i spokojniejszy od 75% różnią się najwyżej o połowę, w liściach ponad dwa razy.
+  function measureGrain(filled) {
+    const calmest = (share) => {
+      let level = 0;
+      for (let seen = ranges[0]; seen < filled * share && level < 255; seen += ranges[level]) level++;
+      return level;
+    };
+    return calmest(0.25) <= calmest(0.05) * 1.7 + 1 ? Math.min(GRAIN_LIMIT, calmest(0.1)) : 0;
+  }
+
+  // Faktura ukrywa błąd, samotna krawędź na gładkim tle go odsłania. Dlatego liczy się najmniejszy z trzech kontrastów:
+  // własny, większy z sąsiadów poziomych i większy z pionowych.
+  function weigh(calm, grain) {
+    const { contrast, texture } = quality;
+    const smooth = Math.max(quality.smooth, grain * quality.grainy);
+    for (let by = 0, block = 0; by < blocksY; by++) {
+      for (let bx = 0; bx < blocksX; bx++, block++) {
+        const own = range[block];
+        const across = Math.max(bx > 0 ? range[block - 1] : own, bx + 1 < blocksX ? range[block + 1] : own);
+        const along = Math.max(by > 0 ? range[block - blocksX] : own, by + 1 < blocksY ? range[block + blocksX] : own);
+        const busy = Math.min(own, across, along);
+        tolerance[block] = Math.max(smooth, Math.min(texture, busy * contrast));
+        weight[block] = 1 - (1 - BUSY_WEIGHT) * Math.max(0, Math.min(1, (busy - calm) / SWING));
+      }
+    }
+  }
+
+  // GIF nie umie skasować pojedynczego piksela: odsłonięcie tła wymaga wyczyszczenia całego prostokąta klatki.
+  function uncovers(rgba, following) {
+    for (let alpha = 3; alpha < rgba.length; alpha += 4) {
+      if (following[alpha] <= alphaThreshold && rgba[alpha] > alphaThreshold) return true;
+    }
+    return false;
+  }
+
+  return {
+    addFrame(rgba, delay, following) {
+      const first = index === 0;
+      const last = index === frameCount - 1;
+      const clearAfter = following ? uncovers(rgba, following) : last && !first && firstHasHoles;
+      let area = analyse(rgba, clearAfter);
+      const { calm, grain } = area;
+      if (first) {
+        firstHasHoles = area.holes;
+        area = { left: 0, top: 0, width, height };
+      }
+      const empty = area.width === 0 || area.height === 0;
+      if (empty) area = { left: 0, top: 0, width: 1, height: 1 };
+
+      const needsHoles = !first || firstHasHoles;
+      const palette = empty
+        ? { r: [0], g: [0], b: [0], size: 1 }
+        : buildPalette(rgba, area, { still, weight, limit: Math.min(quality.colors, needsHoles ? 255 : 256), transparent, alphaThreshold });
+      let bits = 1;
+      while ((1 << bits) < palette.size + (needsHoles ? 1 : 0)) bits++;
+      // Pierwsza klatka z przezroczystością trzyma umowę narzędzia: przezroczysty jest indeks 255.
+      if (first && needsHoles) bits = 8;
+      const hole = needsHoles ? (1 << bits) - 1 : -1;
+
+      if (first) writeScreenHeader(out, width, height, bits, palette, hole, loop);
+      writeFrameHeader(out, area, { delay, clearAfter, hole, bits, palette: first ? null : palette });
+      writePixels(rgba, area, {
+        palette, hole, bits, still, range, calm, tolerance, diffusion, written, transparent, alphaThreshold,
+        price: quality.price,
+        smoothing: quality.smoothing && Math.max(quality.smoothing, grain >> 1),
+      });
+
+      blank = clearAfter;
+      if (clearAfter) written.fill(0);
+      index++;
+    },
+    finish() {
+      out.writeByte(0x3b);
+      return out.bytesView();
+    },
+  };
+}
+
+function writeShort(out, value) {
+  out.writeByte(value & 255);
+  out.writeByte((value >> 8) & 255);
+}
+
+function writeColorTable(out, palette, bits) {
+  for (let i = 0; i < 1 << bits; i++) {
+    out.writeByte(i < palette.size ? palette.r[i] : 0);
+    out.writeByte(i < palette.size ? palette.g[i] : 0);
+    out.writeByte(i < palette.size ? palette.b[i] : 0);
+  }
+}
+
+function writeScreenHeader(out, width, height, bits, palette, hole, loop) {
+  for (const char of 'GIF89a') out.writeByte(char.charCodeAt(0));
+  writeShort(out, width);
+  writeShort(out, height);
+  out.writeByte(0x80 | (7 << 4) | (bits - 1));
+  out.writeByte(hole < 0 ? 0 : hole);
+  out.writeByte(0);
+  writeColorTable(out, palette, bits);
+  if (!loop) return;
+  out.writeBytes([0x21, 0xff, 11]);
+  for (const char of 'NETSCAPE2.0') out.writeByte(char.charCodeAt(0));
+  out.writeBytes([3, 1, 0, 0, 0]);
+}
+
+function writeFrameHeader(out, area, { delay, clearAfter, hole, bits, palette }) {
+  out.writeBytes([0x21, 0xf9, 4, ((clearAfter ? 2 : 1) << 2) | (hole < 0 ? 0 : 1)]);
+  writeShort(out, delay);
+  out.writeByte(hole < 0 ? 0 : hole);
+  out.writeByte(0);
+  out.writeByte(0x2c);
+  writeShort(out, area.left);
+  writeShort(out, area.top);
+  writeShort(out, area.width);
+  writeShort(out, area.height);
+  out.writeByte(palette ? 0x80 | (bits - 1) : 0);
+  if (palette) writeColorTable(out, palette, bits);
+}
+
+// Paleta klatki: najwyżej `limit` kolorów z pikseli, które naprawdę zapiszemy. Gdy kolorów jest tyle albo mniej,
+// wchodzą co do jednego. Inaczej: histogram 6 bitów na kanał, podział najgorszej grupy wzdłuż jej najdłuższej osi,
+// potem kilka rund k-średnich.
+function createPaletteBuilder(width, blocksX) {
+  const slots = new Int32Array(1 << 18);
+  const seen = new Int32Array(1024);
+
+  function exact(rgba, area, options) {
+    const { still, limit, transparent, alphaThreshold } = options;
+    const colors = [];
+    seen.fill(0);
+    for (let y = area.top; y < area.top + area.height; y++) {
+      const row = (y >> 2) * blocksX;
+      for (let x = area.left, o = (y * width + x) * 4; x < area.left + area.width; x++, o += 4) {
+        if (still[row + (x >> 2)] || (transparent && rgba[o + 3] <= alphaThreshold)) continue;
+        const key = ((rgba[o] << 16) | (rgba[o + 1] << 8) | rgba[o + 2]) + 1;
+        let at = Math.imul(key, 0x9e3779b1) >>> 22;
+        while (seen[at] !== 0 && seen[at] !== key) at = (at + 1) & 1023;
+        if (seen[at] === key) continue;
+        if (colors.length === limit) return null;
+        seen[at] = key;
+        colors.push(key - 1);
+      }
+    }
+    if (!colors.length) colors.push(0);
+    return toPalette(colors.map((color) => [color >> 16, (color >> 8) & 255, color & 255]));
+  }
+
+  function histogram(rgba, area, options) {
+    const { still, weight, transparent, alphaThreshold } = options;
+    const step = Math.max(1, Math.round(Math.sqrt(area.width * area.height / PALETTE_SAMPLES)));
+    const keys = [], count = [], red = [], green = [], blue = [];
+    for (let y = area.top, line = 0; y < area.top + area.height; y += step, line++) {
+      const row = (y >> 2) * blocksX;
+      for (let x = area.left + (step > 1 && (line & 1) ? step >> 1 : 0); x < area.left + area.width; x += step) {
+        const block = row + (x >> 2);
+        const o = (y * width + x) * 4;
+        if (still[block] || (transparent && rgba[o + 3] <= alphaThreshold)) continue;
+        const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2], w = weight[block];
+        const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+        let slot = slots[key];
+        if (slot === 0) {
+          keys.push(key);
+          count.push(0);
+          red.push(0);
+          green.push(0);
+          blue.push(0);
+          slot = slots[key] = keys.length;
+        }
+        slot--;
+        count[slot] += w;
+        red[slot] += w * r;
+        green[slot] += w * g;
+        blue[slot] += w * b;
+      }
+    }
+    const size = keys.length;
+    const bins = { size, count: Float64Array.from(count), r: new Float64Array(size), g: new Float64Array(size), b: new Float64Array(size) };
+    for (let i = 0; i < size; i++) {
+      slots[keys[i]] = 0;
+      bins.r[i] = red[i] / count[i];
+      bins.g[i] = green[i] / count[i];
+      bins.b[i] = blue[i] / count[i];
+      bins.count[i] = Math.pow(count[i], CROWD);
+    }
+    return bins;
+  }
+
+  return (rgba, area, options) => {
+    const palette = exact(rgba, area, options);
+    if (palette) return palette;
+    const bins = histogram(rgba, area, options);
+    return refine(bins, split(bins, options.limit));
+  };
+}
+
+// Uporządkowana po zieleni: na tym opiera się szukanie najbliższego koloru.
+function toPalette(colors) {
+  colors.sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2]);
+  return { size: colors.length, r: colors.map((c) => c[0]), g: colors.map((c) => c[1]), b: colors.map((c) => c[2]) };
+}
+
+function split(bins, limit) {
+  const { size, count, r, g, b } = bins;
+  const order = new Int32Array(size);
+  for (let i = 0; i < size; i++) order[i] = i;
+
+  const measure = (from, to) => {
+    let total = 0, R = 0, G = 0, B = 0;
+    for (let k = from; k < to; k++) {
+      const i = order[k], w = count[i];
+      total += w;
+      R += w * r[i];
+      G += w * g[i];
+      B += w * b[i];
+    }
+    R /= total;
+    G /= total;
+    B /= total;
+    let rr = 0, gg = 0, bb = 0, rg = 0, rb = 0, gb = 0;
+    for (let k = from; k < to; k++) {
+      const i = order[k], w = count[i], x = r[i] - R, y = g[i] - G, z = b[i] - B;
+      rr += w * x * x;
+      gg += w * y * y;
+      bb += w * z * z;
+      rg += w * x * y;
+      rb += w * x * z;
+      gb += w * y * z;
+    }
+    // oś najdłuższej rozpiętości: kilka kroków metody potęgowej
+    let ax = rr >= gg && rr >= bb ? 1 : 0.3, ay = gg > rr && gg >= bb ? 1 : 0.3, az = bb > rr && bb > gg ? 1 : 0.3, spread = 0;
+    for (let step = 0; step < 7; step++) {
+      const x = rr * ax + rg * ay + rb * az, y = rg * ax + gg * ay + gb * az, z = rb * ax + gb * ay + bb * az;
+      spread = Math.sqrt(x * x + y * y + z * z);
+      if (spread === 0) break;
+      ax = x / spread;
+      ay = y / spread;
+      az = z / spread;
+    }
+    return { from, to, R, G, B, ax, ay, az, spread: to - from > 1 ? spread : 0 };
+  };
+
+  const groups = [measure(0, size)];
+  while (groups.length < limit) {
+    let worst = -1, most = 0;
+    for (let i = 0; i < groups.length; i++) if (groups[i].spread > most) { most = groups[i].spread; worst = i; }
+    if (worst < 0) break;
+    const group = groups[worst];
+    const border = group.ax * group.R + group.ay * group.G + group.az * group.B;
+    let low = group.from, high = group.to - 1;
+    while (low <= high) {
+      const i = order[low];
+      if (group.ax * r[i] + group.ay * g[i] + group.az * b[i] <= border) low++;
+      else {
+        order[low] = order[high];
+        order[high--] = i;
+      }
+    }
+    if (low === group.from || low === group.to) { group.spread = 0; continue; }
+    groups[worst] = measure(group.from, low);
+    groups.push(measure(low, group.to));
+  }
+  return groups;
+}
+
+function refine(bins, groups) {
+  const size = groups.length;
+  let centers = groups.map((group) => [group.R, group.G, group.B]);
+  for (let round = 0; round < PALETTE_ROUNDS; round++) {
+    // posortowane po zieleni: szukanie najbliższego idzie w obie strony i urywa się, gdy sama zieleń jest już za daleko
+    centers.sort((a, b) => a[1] - b[1]);
+    const cr = Float64Array.from(centers, (c) => c[0]), cg = Float64Array.from(centers, (c) => c[1]), cb = Float64Array.from(centers, (c) => c[2]);
+    const total = new Float64Array(size), R = new Float64Array(size), G = new Float64Array(size), B = new Float64Array(size);
+    for (let i = 0; i < bins.size; i++) {
+      const x = bins.r[i], y = bins.g[i], z = bins.b[i], w = bins.count[i];
+      let low = 0, high = size;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (cg[middle] < y) low = middle + 1;
+        else high = middle;
+      }
+      let best = Infinity, winner = 0, down = low - 1, up = low;
+      while (down >= 0 || up < size) {
+        if (up < size) {
+          const dy = cg[up] - y;
+          if (dy * dy >= best) up = size;
+          else {
+            const dx = cr[up] - x, dz = cb[up] - z, d = dx * dx + dy * dy + dz * dz;
+            if (d < best) { best = d; winner = up; }
+            up++;
+          }
+        }
+        if (down >= 0) {
+          const dy = cg[down] - y;
+          if (dy * dy >= best) down = -1;
+          else {
+            const dx = cr[down] - x, dz = cb[down] - z, d = dx * dx + dy * dy + dz * dz;
+            if (d < best) { best = d; winner = down; }
+            down--;
+          }
+        }
+      }
+      total[winner] += w;
+      R[winner] += w * x;
+      G[winner] += w * y;
+      B[winner] += w * z;
+    }
+    centers = centers.map((center, i) => total[i] > 0 ? [R[i] / total[i], G[i] / total[i], B[i] / total[i]] : center);
+  }
+  return toPalette(centers.map((center) => center.map((value) => Math.max(0, Math.min(255, Math.round(value))))));
+}
+
+// Dokładnie najbliższy kolor palety (uporządkowanej po zieleni). Kostka 8x8x8 przestrzeni barw pamięta listę kolorów,
+// które w ogóle mogą wygrać gdzieś w jej wnętrzu, a wynik zapamiętujemy z dokładnością do 7 bitów na kanał.
+function createColorMatcher() {
+  const memo = new Uint16Array(1 << 21);
+  const start = new Int32Array(1 << 15);
+  const length = new Int32Array(1 << 15);
+  const stamp = new Int32Array(1 << 15);
+  const reach = new Int32Array(256);
+  let lists = new Uint8Array(1 << 16);
+  let used = 0, generation = 0, stampNow = 0, size = 0, colors = null;
+
+  function openCube(cube) {
+    const r0 = (cube >> 10) << 3, g0 = ((cube >> 5) & 31) << 3, b0 = (cube & 31) << 3;
+    let low = 0, high = size;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (colors[middle * 4 + 1] < g0) low = middle + 1;
+      else high = middle;
+    }
+    // w obie strony od zieleni kostki, dopóki sama zieleń nie wyklucza koloru
+    let bound = 0x7fffffff, down = low - 1, up = low;
+    const look = (i) => {
+      const x = colors[i * 4] - r0, y = colors[i * 4 + 1] - g0, z = colors[i * 4 + 2] - b0;
+      const nx = x < 0 ? -x : x > 7 ? x - 7 : 0, ny = y < 0 ? -y : y > 7 ? y - 7 : 0, nz = z < 0 ? -z : z > 7 ? z - 7 : 0;
+      if (ny * ny > bound) return false;
+      const fx = x > 3 ? x : 7 - x, fy = y > 3 ? y : 7 - y, fz = z > 3 ? z : 7 - z;
+      reach[i] = nx * nx + ny * ny + nz * nz;
+      const far = fx * fx + fy * fy + fz * fz;
+      if (far < bound) bound = far;
+      return true;
+    };
+    while (down >= 0 || up < size) {
+      if (up < size && !look(up++)) { up--; break; }
+      if (down >= 0 && !look(down--)) { down++; break; }
+    }
+    while (up < size && look(up)) up++;
+    while (down >= 0 && look(down)) down--;
+    if (used + size > lists.length) {
+      const bigger = new Uint8Array(lists.length * 2);
+      bigger.set(lists);
+      lists = bigger;
+    }
+    start[cube] = used;
+    for (let i = down + 1; i < up; i++) if (reach[i] <= bound) lists[used++] = i;
+    length[cube] = used - start[cube];
+    stamp[cube] = stampNow;
+  }
+
+  return {
+    memo,
+    use(palette, count) {
+      colors = palette;
+      size = count;
+      used = 0;
+      stampNow++;
+      if (++generation > 255) { memo.fill(0); generation = 1; }
+      return generation;
+    },
+    open(cube) {
+      if (stamp[cube] !== stampNow) openCube(cube);
+      return start[cube];
+    },
+    lengthOf: (cube) => length[cube],
+    list: () => lists,
+    // Wołający zagląda najpierw do `memo`; tu liczymy tylko to, czego tam jeszcze nie ma.
+    nearest(r, g, b) {
+      const cube = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      if (stamp[cube] !== stampNow) openCube(cube);
+      let best = 0x7fffffff, winner = 0;
+      for (let at = start[cube], end = at + length[cube]; at < end; at++) {
+        const i = lists[at], dr = colors[i * 4] - r, dg = colors[i * 4 + 1] - g, db = colors[i * 4 + 2] - b;
+        const d = dr * dr + dg * dg + db * db;
+        if (d < best) { best = d; winner = i; }
+      }
+      memo[((r >> 1) << 14) | ((g >> 1) << 7) | (b >> 1)] = (generation << 8) | winner;
+      return winner;
+    },
+  };
+}
+
+// Zapis pikseli prostokąta. LZW powtarza kawałki, które już widział. Wolno mu wziąć kawałek, w którym każdy piksel jest
+// nie dalej niż (odległość najbliższego koloru + tolerancja miejsca), a wygrywa najtańszy na piksel: błędy liczone
+// w ułamkach dozwolonego plus `price` za sam zapis kodu. Najdłuższy kawałek nie zawsze wygrywa: kilka pikseli długości
+// kupionych dużym błędem robiło na gładkim niebie poziome pasy. Błąd wiersza może iść do następnego wiersza (diffusion),
+// nigdy w bok, bo to rwałoby powtórzenia.
+function createPixelWriter(out, width, height, blocksX) {
+  const matcher = createColorMatcher();
+  // Węzeł słownika w jednej liczbie: znak (8 bitów), następny brat (12), pierwsze dziecko (12). Zero znaczy "brak",
+  // bo kod 0 jest zawsze pojedynczym znakiem, nigdy dzieckiem.
+  const memory = {
+    nodes: new Uint32Array(LZW_LIMIT),
+    parent: new Uint16Array(LZW_LIMIT),
+    below: new Uint16Array(LZW_LIMIT),  // ile znaków ma najdłuższa fraza poniżej węzła: po tym odcinamy szukanie
+    walk: new Int32Array(LZW_LIMIT + 1),
+    walkCost: new Float64Array(LZW_LIMIT + 1),
+    colors: new Int32Array(256 * 4),
+    want: new Int32Array(width * 4),    // r, g, b celu i największy dozwolony kwadrat odległości
+    near: new Uint8Array(width),
+    chosen: new Uint8Array(width),
+    error: new Int32Array((width + 2) * 3),
+    packet: new Uint8Array(255),
+  };
+
+  // Błąd wiersza trafia pod spód: połowa wprost, po ćwiartce na boki (suma wag 4, dzielimy przy użyciu).
+  function spread(columns, hole) {
+    const { want, colors, chosen, error } = memory;
+    let leftR = 0, leftG = 0, leftB = 0, midR = 0, midG = 0, midB = 0;
+    for (let x = 0, w = 0, e = 0; x <= columns; x++, w += 4, e += 3) {
+      let r = 0, g = 0, b = 0;
+      if (x < columns && chosen[x] !== hole) {
+        const s = chosen[x] * 4;
+        r = want[w] - colors[s];
+        g = want[w + 1] - colors[s + 1];
+        b = want[w + 2] - colors[s + 2];
+      }
+      error[e] = leftR + 2 * midR + r;
+      error[e + 1] = leftG + 2 * midG + g;
+      error[e + 2] = leftB + 2 * midB + b;
+      leftR = midR;
+      leftG = midG;
+      leftB = midB;
+      midR = r;
+      midG = g;
+      midB = b;
+    }
+  }
+
+  // Wiersz przed zapisem: dla każdego piksela cel, najbliższy kolor i to, jak daleko wolno od celu odejść.
+  function prepareRow(rgba, area, y, options, share, generation) {
+    const { hole, still, range, calm, smoothing, tolerance, written, transparent, alphaThreshold } = options;
+    const { colors, want, near, error } = memory;
+    const memo = matcher.memo, columns = area.width;
+    const rowStart = y * width + area.left, blockRow = (y >> 2) * blocksX, inner = y > 0 && y < height - 1;
+    for (let x = 0, w = 0; x < columns; x++, w += 4) {
+      const pixel = rowStart + x, o = pixel * 4, block = blockRow + ((area.left + x) >> 2);
+      if (hole >= 0 && (still[block] || (transparent && rgba[o + 3] <= alphaThreshold))) {
+        want[w] = want[w + 1] = want[w + 2] = FAR;
+        want[w + 3] = 0;
+        near[x] = hole;
+        continue;
+      }
+      let r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      if (written) written[pixel] = 0x1000000 | (r << 16) | (g << 8) | b;
+      if (smoothing > 0 && range[block] <= calm && inner && area.left + x > 0 && area.left + x < width - 1) {
+        // Ziarno renderu rwie powtórzenia, a oko go prawie nie widzi: średnia z sąsiadów, najwyżej o `smoothing` od oryginału.
+        const u = o - width * 4, d = o + width * 4;
+        const mr = ((rgba[u - 4] + 2 * rgba[u] + rgba[u + 4] + 2 * rgba[o - 4] + 2 * rgba[o + 4] + rgba[d - 4] + 2 * rgba[d] + rgba[d + 4] - 12 * r + 8) >> 4);
+        const mg = ((rgba[u - 3] + 2 * rgba[u + 1] + rgba[u + 5] + 2 * rgba[o - 3] + 2 * rgba[o + 5] + rgba[d - 3] + 2 * rgba[d + 1] + rgba[d + 5] - 12 * g + 8) >> 4);
+        const mb = ((rgba[u - 2] + 2 * rgba[u + 2] + rgba[u + 6] + 2 * rgba[o - 2] + 2 * rgba[o + 6] + rgba[d - 2] + 2 * rgba[d + 2] + rgba[d + 6] - 12 * b + 8) >> 4);
+        r += mr > smoothing ? smoothing : mr < -smoothing ? -smoothing : mr;
+        g += mg > smoothing ? smoothing : mg < -smoothing ? -smoothing : mg;
+        b += mb > smoothing ? smoothing : mb < -smoothing ? -smoothing : mb;
+      }
+      if (share > 0) {
+        const e = x * 3 + 3;
+        r += (error[e] * share + 128) >> 8;
+        g += (error[e + 1] * share + 128) >> 8;
+        b += (error[e + 2] * share + 128) >> 8;
+        r = r < 0 ? 0 : r > 255 ? 255 : r;
+        g = g < 0 ? 0 : g > 255 ? 255 : g;
+        b = b < 0 ? 0 : b > 255 ? 255 : b;
+      }
+      const known = memo[((r >> 1) << 14) | ((g >> 1) << 7) | (b >> 1)];
+      const i = known >> 8 === generation ? known & 255 : matcher.nearest(r, g, b);
+      const dr = r - colors[i * 4], dg = g - colors[i * 4 + 1], db = b - colors[i * 4 + 2];
+      const limit = Math.sqrt(dr * dr + dg * dg + db * db) + tolerance[block];
+      want[w] = r;
+      want[w + 1] = g;
+      want[w + 2] = b;
+      want[w + 3] = limit * limit;
+      near[x] = i;
+    }
+  }
+
+  return (rgba, area, options) => {
+    const { palette, hole, diffusion, price } = options;
+    // Tablice w zmiennych lokalnych, nie w domknięciu: w tych pętlach to 2-3 razy szybciej.
+    const { nodes, parent, below, walk, walkCost, colors, want, near, chosen, error, packet } = memory;
+    const minimum = Math.max(2, options.bits);
+    const clearCode = 1 << minimum, endCode = clearCode + 1;
+    const share = Math.round(diffusion * 64); // ułamek błędu w 1/256, podzielony przez sumę wag
+    let free = endCode + 1, codeSize = minimum + 1, acc = 0, accBits = 0, filled = 0;
+    let before = -1, beforeFirst = 0;
+
+    const put = (code) => {
+      acc |= code << accBits;
+      accBits += codeSize;
+      while (accBits >= 8) {
+        packet[filled++] = acc & 255;
+        acc >>>= 8;
+        accBits -= 8;
+        if (filled === 255) { out.writeByte(255); out.writeBytesView(packet, 0, 255); filled = 0; }
+      }
+    };
+    const resetDictionary = () => {
+      for (let i = 0; i < clearCode; i++) nodes[i] = i << 24;
+      below.fill(0);
+      free = endCode + 1;
+      codeSize = minimum + 1;
+    };
+
+    for (let i = 0; i < palette.size; i++) {
+      colors[i * 4] = palette.r[i];
+      colors[i * 4 + 1] = palette.g[i];
+      colors[i * 4 + 2] = palette.b[i];
+    }
+    if (hole >= 0) colors[hole * 4] = colors[hole * 4 + 1] = colors[hole * 4 + 2] = FAR;
+    const generation = matcher.use(colors, palette.size);
+    error.fill(0);
+    out.writeByte(minimum);
+    resetDictionary();
+    put(clearCode);
+
+    const columns = area.width;
+    for (let line = 0; line < area.height; line++) {
+      prepareRow(rgba, area, area.top + line, options, share, generation);
+
+      let x0 = 0;
+      while (x0 < columns) {
+        // Wpis "poprzednia fraza + pierwszy znak tej" powstaje dopiero teraz. Na czas szukania wisi ze znakiem,
+        // od którego zaczynała się poprzednia fraza: tylko w tym przypadku wolno go użyć od razu.
+        const joining = before >= 0 && free < LZW_LIMIT;
+        if (joining) {
+          const node = nodes[before];
+          parent[free] = before;
+          nodes[free] = (beforeFirst << 24) | ((node & 0xfff) << 12);
+          nodes[before] = (node & 0xfffff000) | free;
+          for (let up = before, reach = 1; below[up] < reach; up = parent[up], reach++) {
+            below[up] = reach;
+            if (up < clearCode) break;
+          }
+        }
+
+        const w0 = x0 * 4, r0 = want[w0], g0 = want[w0 + 1], b0 = want[w0 + 2], firstAllowed = want[w0 + 3], first = near[x0];
+        let from = 0, to = 0, lists = null;
+        if (first !== hole) {
+          const cube = ((r0 >> 3) << 10) | ((g0 >> 3) << 5) | (b0 >> 3);
+          from = matcher.open(cube);
+          to = from + matcher.lengthOf(cube);
+          lists = matcher.list();
+        }
+        let bestLength = 0, bestRate = Infinity, bestNode = first, budget = SEARCH_BUDGET;
+        for (let at = from - 1; at < to && budget > 0; at++) {
+          const root = at < from ? first : lists[at];
+          if (at >= from && (root === first || price / (1 + below[root]) >= bestRate)) continue;
+          const dr = r0 - colors[root * 4], dg = g0 - colors[root * 4 + 1], db = b0 - colors[root * 4 + 2];
+          const d = dr * dr + dg * dg + db * db;
+          if (at >= from && d > firstAllowed) continue; // najbliższy wchodzi zawsze, inaczej pętla nie ruszyłaby z miejsca
+          let depth = 0, next = nodes[root] & 0xfff, cost = price + d / (firstAllowed + 1);
+          if (cost < bestRate) { bestLength = 1; bestRate = cost; bestNode = root; }
+          walkCost[0] = cost;
+          for (;;) {
+            // next: kolejny kandydat na piksel x0 + depth + 1
+            const w = w0 + (depth + 1) * 4;
+            if (next === 0 || x0 + depth + 1 >= columns) {
+              if (depth === 0 || budget <= 0) break;
+              next = walk[depth--];
+              cost = walkCost[depth];
+              continue;
+            }
+            const node = nodes[next], brother = (node >>> 12) & 0xfff;
+            if (cost / (depth + 2 + below[next]) >= bestRate) { next = brother; continue; }
+            const s = (node >>> 24) * 4;
+            const er = want[w] - colors[s], eg = want[w + 1] - colors[s + 1], eb = want[w + 2] - colors[s + 2];
+            const e = er * er + eg * eg + eb * eb;
+            if (e > want[w + 3]) {
+              next = --budget > 0 ? brother : 0;
+              continue;
+            }
+            depth++;
+            walk[depth] = brother;
+            walkCost[depth] = cost += e / (want[w + 3] + 1);
+            if (cost < bestRate * (depth + 1)) {
+              bestLength = depth + 1;
+              bestRate = cost / bestLength;
+              bestNode = next;
+            } else budget--;
+            next = node & 0xfff;
+          }
+        }
+
+        let up = bestNode;
+        for (let k = bestLength - 1; k > 0; k--) {
+          chosen[x0 + k] = nodes[up] >>> 24;
+          up = parent[up];
+        }
+        chosen[x0] = up;
+        if (joining) {
+          if (up !== beforeFirst) nodes[free] = (nodes[free] & 0xffffff) | (up << 24);
+          if (free === (1 << codeSize) && codeSize < 12) codeSize++;
+          free++;
+        }
+        put(bestNode);
+        before = bestNode;
+        beforeFirst = up;
+
+        x0 += bestLength;
+
+        // Pełny słownik czyścimy od razu: obraz zmienia się wiersz po wierszu i stare kawałki przestają pasować.
+        if (free >= LZW_LIMIT) {
+          put(clearCode);
+          resetDictionary();
+          before = -1;
+        }
+      }
+      if (share > 0) spread(columns, hole);
+    }
+
+    if (free < LZW_LIMIT && free === (1 << codeSize) && codeSize < 12) codeSize++;
+    put(endCode);
+    if (accBits > 0) packet[filled++] = acc & 255;
+    if (filled > 0) { out.writeByte(filled); out.writeBytesView(packet, 0, filled); }
+    out.writeByte(0);
+  };
+}
+__e["frameDelayCentiseconds"] = frameDelayCentiseconds;
+__e["buildExportSequence"] = buildExportSequence;
+__e["createPaletteFromSamples"] = createPaletteFromSamples;
+__e["createColorLookup"] = createColorLookup;
+__e["mapPixelsToPalette"] = mapPixelsToPalette;
+__e["encodeGif"] = encodeGif;
+__e["GIF_TRANSPARENT_INDEX"] = GIF_TRANSPARENT_INDEX;
+__e["GIF_QUALITIES"] = GIF_QUALITIES;
+__mods["gif-engine"] = __e;
+}
+{
+const __e = Object.create(null);
+const numericCollator = new Intl.Collator('en', {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+function rawTieBreak(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function naturalCompare(left, right) {
+  const a = String(left).normalize('NFC');
+  const b = String(right).normalize('NFC');
+  return numericCollator.compare(a, b) || rawTieBreak(a, b);
+}
+
+function describePath(input, index) {
+  const source = typeof input === 'string'
+    ? { path: input, value: input }
+    : { ...input, path: input.relativePath || input.webkitRelativePath || input.path || input.name || '' };
+  const originalPath = String(source.path);
+  const normalizedPath = originalPath.replaceAll('\\', '/').normalize('NFC');
+  const slash = normalizedPath.lastIndexOf('/');
+  const directory = slash >= 0 ? normalizedPath.slice(0, slash) : '';
+  const normalizedName = slash >= 0 ? normalizedPath.slice(slash + 1) : normalizedPath;
+  const originalName = typeof input === 'object' && input !== null && typeof input.name === 'string'
+    ? input.name
+    : originalPath.replaceAll('\\', '/').split('/').at(-1);
+  const name = originalName;
+  const normalizedExtensionMatch = /\.[^.]+$/u.exec(normalizedName);
+  const extension = normalizedExtensionMatch ? normalizedExtensionMatch[0].toLocaleLowerCase('en') : '';
+  const stem = normalizedExtensionMatch ? normalizedName.slice(0, -normalizedExtensionMatch[0].length) : normalizedName;
+  const tokens = [...stem.matchAll(/\d+/gu)].map(match => ({
+    raw: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+    value: BigInt(match[0]),
+  }));
+  return {
+    index,
+    input,
+    path: originalPath,
+    directory,
+    directoryKnown: slash >= 0,
+    name,
+    extension,
+    stem,
+    tokens,
+  };
+}
+
+function findGaps(sortedValues) {
+  const gaps = [];
+  for (let i = 1; i < sortedValues.length; i++) {
+    const previous = sortedValues[i - 1];
+    const current = sortedValues[i];
+    if (current - previous > 1n) {
+      gaps.push({ from: (previous + 1n).toString(), to: (current - 1n).toString() });
+    }
+  }
+  return gaps;
+}
+
+function compareBigInt(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Proposes image sequences from file paths. It never silently chooses one
+ * interpretation when a file belongs to multiple plausible sequences.
+ *
+ * Input items may be strings or objects carrying path/name/relativePath and
+ * any additional caller-owned metadata (for example a File reference).
+ */
+function analyzeSequenceNames(inputs) {
+  if (!Array.isArray(inputs)) throw new TypeError('inputs must be an array');
+
+  const files = inputs.map(describePath);
+  const buckets = new Map();
+
+  for (const file of files) {
+    for (let tokenIndex = 0; tokenIndex < file.tokens.length; tokenIndex++) {
+      const token = file.tokens[tokenIndex];
+      const prefix = file.stem.slice(0, token.start);
+      const suffix = file.stem.slice(token.end);
+      // Directory and extension are deliberately part of the key. Similar
+      // basenames in separate folders are separate material until selected.
+      const key = JSON.stringify([file.directoryKnown, file.directory, file.extension, prefix, suffix]);
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { key, directory: file.directory, directoryKnown: file.directoryKnown, extension: file.extension, prefix, suffix, members: [] };
+        buckets.set(key, bucket);
+      }
+      bucket.members.push({ file, token, tokenIndex });
+    }
+  }
+
+  const candidates = [];
+  for (const bucket of buckets.values()) {
+    const distinct = new Map();
+    for (const member of bucket.members) {
+      const key = member.token.value.toString();
+      const list = distinct.get(key) || [];
+      list.push(member);
+      distinct.set(key, list);
+    }
+    // Repeated numbers alone are not a sequence; keep them visible as
+    // unmatched input rather than inventing a frame order.
+    if (distinct.size < 2) continue;
+
+    const sortedValues = [...distinct.keys()].map(BigInt).sort(compareBigInt);
+    const members = [...bucket.members].sort((a, b) =>
+      compareBigInt(a.token.value, b.token.value)
+      || naturalCompare(a.file.path, b.file.path)
+      || a.file.index - b.file.index,
+    );
+    const duplicateIndices = [...distinct.entries()]
+      .filter(([, list]) => list.length > 1)
+      .map(([value]) => value);
+    const widths = [...new Set(bucket.members.map(member => member.token.raw.length))].sort((a, b) => a - b);
+    const id = bucket.key;
+
+    candidates.push({
+      id,
+      directory: bucket.directory,
+      directoryKnown: bucket.directoryKnown,
+      extension: bucket.extension,
+      pattern: bucket.prefix + '{frame}' + bucket.suffix + bucket.extension,
+      frameTokenPosition: bucket.members[0].tokenIndex,
+      files: members.map(member => ({
+        sourceIndex: member.file.index,
+        input: member.file.input,
+        path: member.file.path,
+        name: member.file.name,
+        frameNumber: member.token.value.toString(),
+        originalNumber: member.token.raw,
+      })),
+      frameCount: members.length,
+      distinctFrameCount: distinct.size,
+      duplicateIndices,
+      gaps: findGaps(sortedValues),
+      inconsistentPadding: widths.length > 1,
+      widths,
+      firstIndex: sortedValues[0].toString(),
+      lastIndex: sortedValues.at(-1).toString(),
+      _sourceIndexes: [...new Set(members.map(member => member.file.index))],
+    });
+  }
+
+  candidates.sort((a, b) =>
+    b.distinctFrameCount - a.distinctFrameCount
+    || b.frameCount - a.frameCount
+    || naturalCompare(a.pattern, b.pattern),
+  );
+
+  const memberships = new Map();
+  for (const candidate of candidates) {
+    for (const index of candidate._sourceIndexes) {
+      const list = memberships.get(index) || [];
+      list.push(candidate.id);
+      memberships.set(index, list);
+    }
+  }
+
+  const publicCandidates = candidates.map(candidate => {
+    const ambiguousPaths = candidate._sourceIndexes
+      .filter(index => (memberships.get(index)?.length || 0) > 1)
+      .map(index => files[index].path);
+    const requiresReview = candidate.duplicateIndices.length > 0
+      || candidate.gaps.length > 0
+      || candidate.inconsistentPadding
+      || ambiguousPaths.length > 0
+      || candidate.distinctFrameCount < 3
+      || !candidate.directoryKnown;
+    const { _sourceIndexes, ...result } = candidate;
+    return {
+      ...result,
+      ambiguousPaths: [...new Set(ambiguousPaths)],
+      requiresReview,
+    };
+  });
+
+  const matchedIndexes = new Set(candidates.flatMap(candidate => candidate._sourceIndexes));
+  return {
+    files: files.map(file => ({ sourceIndex: file.index, path: file.path, name: file.name, hasNumber: file.tokens.length > 0, directoryKnown: file.directoryKnown })),
+    candidates: publicCandidates,
+    unmatched: files.filter(file => !matchedIndexes.has(file.index)).map(file => ({ sourceIndex: file.index, path: file.path, input: file.input })),
+    ambiguous: files
+      .filter(file => (memberships.get(file.index)?.length || 0) > 1)
+      .map(file => ({ sourceIndex: file.index, path: file.path, candidateCount: memberships.get(file.index).length })),
+  };
+}
+
+
+/**
+ * Return an explicit, JSON-safe sequence analysis document.
+ *
+ * analyzeSequenceNames() intentionally preserves caller-owned input references
+ * for live UI use (for example File objects). This projection keeps only
+ * serializable path metadata and stable positions within the supplied input
+ * array. It does not claim that the source bytes are stored or recoverable.
+ */
+function createSequenceManifest(inputs) {
+  const analysis = analyzeSequenceNames(inputs);
+  return {
+    schema: 'jaskinia.sequence-analysis',
+    version: 1,
+    files: analysis.files,
+    candidates: analysis.candidates.map(candidate => {
+      const { files: frames, ...metadata } = candidate;
+      return {
+        ...metadata,
+        files: frames.map(({ input, ...frame }) => frame),
+      };
+    }),
+    unmatched: analysis.unmatched.map(({ input, ...file }) => file),
+    ambiguous: analysis.ambiguous,
+  };
+}
+__e["naturalCompare"] = naturalCompare;
+__e["analyzeSequenceNames"] = analyzeSequenceNames;
+__e["createSequenceManifest"] = createSequenceManifest;
+__mods["sequence-names"] = __e;
+}
+{
+const __e = Object.create(null);
+/**
+ * Maps elapsed wall-clock time to a frame index.
+ * It deliberately does not know about requestAnimationFrame or a display refresh rate.
+ */
+function frameAtTime({ elapsedMs, fps, frameCount, mode = 'loop', startFrame = 0 }) {
+  if (!Number.isFinite(elapsedMs)) throw new TypeError('elapsedMs must be finite');
+  if (!Number.isFinite(fps) || fps <= 0) throw new RangeError('fps must be a positive finite number');
+  if (!Number.isInteger(frameCount) || frameCount < 1) throw new RangeError('frameCount must be a positive integer');
+  if (!Number.isInteger(startFrame) || startFrame < 0 || startFrame >= frameCount) throw new RangeError('startFrame must identify a frame in the sequence');
+  if (!['loop', 'reverse', 'pingpong'].includes(mode)) throw new RangeError('unsupported playback mode');
+
+  const step = Math.floor(Math.max(0, elapsedMs) * fps / 1000);
+  if (frameCount === 1) return 0;
+  if (mode === 'reverse') return (startFrame - (step % frameCount) + frameCount) % frameCount;
+  if (mode === 'pingpong') {
+    const period = frameCount * 2 - 2;
+    const position = (startFrame + step) % period;
+    return position < frameCount ? position : period - position;
+  }
+  return (startFrame + (step % frameCount)) % frameCount;
+}
+__e["frameAtTime"] = frameAtTime;
+__mods["playback"] = __e;
+}
+{
+const __e = Object.create(null);
+// Rachunki GIF Makera: czyste funkcje bez DOM (15 XII 2026, Opus Code).
+// Powód: Jozz zrobił tym narzędziem prawdziwą animację (13 XII: 30 renderów z MagicaVoxel, 6 klatek na sekundę, 8,2 MB),
+// a ręka na jego klatkach (Commons, powrot-15xii, raport H1) znalazła cztery zgrzyty: domyślne 24 klatki (obrót w pół
+// sekundy), brak rozmiaru przed zrobieniem, fałszywe „Wymaga sprawdzenia” przy zwykłych plikach i trzy kliknięcia do pliku.
+// Tu mieszkają rachunki pierwszych trzech; czwarty rozwiązuje strona (app.mjs) i generator gościa (tools/).
+
+// Tempo na start: pętla ok. 5 sekund, nigdy wolniej niż jego 6 klatek na sekundę i nigdy szybciej niż 24.
+const FPS_NAJMNIEJ = 6;
+const FPS_NAJWIECEJ = 24;
+function fpsNaStart(klatek) {
+  if (!Number.isInteger(klatek) || klatek < 2) return FPS_NAJMNIEJ;
+  return Math.max(FPS_NAJMNIEJ, Math.min(FPS_NAJWIECEJ, Math.round(klatek / 5)));
+}
+
+function klatekWPetli(klatek, tryb = 'loop') {
+  if (!Number.isInteger(klatek) || klatek < 1) return 0;
+  return tryb === 'pingpong' && klatek >= 3 ? 2 * klatek - 2 : klatek;
+}
+
+function opisPetli(klatek, fps, tryb = 'loop') {
+  const n = klatekWPetli(klatek, tryb);
+  if (!n) return '—';
+  const f = Math.max(1, Math.min(60, Math.round(Number(fps)) || FPS_NAJMNIEJ));
+  const s = n / f;
+  return 'pętla ' + s.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
+}
+
+// Co w grupie klatek naprawdę wymaga oka. Brak katalogu źródłowego sam w sobie nie wymaga: przeglądarka nie podaje go
+// przy „Wybierz pliki”, a kolejność i tak wynika z numerów. Zgłaszamy tylko to, co może zmienić kolejność albo treść.
+function doSprawdzenia(grupa) {
+  if (!grupa) return [];
+  const uwagi = [];
+  const luki = grupa.gaps || [];
+  if (luki.length) uwagi.push('brakuje numerów: ' + luki.map((g) => (g.from === g.to ? g.from : g.from + '–' + g.to)).join(', '));
+  if ((grupa.duplicateIndices || []).length) uwagi.push('powtórzone numery: ' + grupa.duplicateIndices.join(', '));
+  if (grupa.inconsistentPadding) uwagi.push('różna liczba zer wiodących');
+  if ((grupa.ambiguousPaths || []).length) uwagi.push('dwa różne sposoby numerowania');
+  if (Number.isInteger(grupa.distinctFrameCount) && grupa.distinctFrameCount < 3) uwagi.push('mniej niż trzy różne numery');
+  return uwagi;
+}
+
+// Rozmiar przed zrobieniem: prawdziwe zakodowanie kilku klatek zamiast wzoru. `pierwsza`: GIF z jednej klatki,
+// `przyrosty`: o ile bajtów rośnie plik po dołożeniu następnej klatki (zmierzone w dwóch miejscach animacji).
+function oszacujRozmiar({ pierwsza, przyrosty = [], klatek }) {
+  if (!Number.isFinite(pierwsza) || pierwsza <= 0 || !Number.isInteger(klatek) || klatek < 1) return null;
+  const dobre = przyrosty.filter((x) => Number.isFinite(x) && x > 0);
+  if (klatek === 1 || !dobre.length) return Math.round(pierwsza * Math.max(1, klatek === 1 ? 1 : klatek));
+  const sredni = dobre.reduce((a, b) => a + b, 0) / dobre.length;
+  return Math.round(pierwsza + (klatek - 1) * sredni);
+}
+
+function opisRozmiaru(bajty) {
+  if (!Number.isFinite(bajty) || bajty <= 0) return '—';
+  const mb = bajty / (1024 * 1024);
+  if (mb >= 10) return Math.round(mb) + ' MB';
+  if (mb >= 1) return mb.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB';
+  return Math.max(1, Math.round(bajty / 1024)) + ' KB';
+}
+__e["fpsNaStart"] = fpsNaStart;
+__e["klatekWPetli"] = klatekWPetli;
+__e["opisPetli"] = opisPetli;
+__e["doSprawdzenia"] = doSprawdzenia;
+__e["oszacujRozmiar"] = oszacujRozmiar;
+__e["opisRozmiaru"] = opisRozmiaru;
+__e["FPS_NAJMNIEJ"] = FPS_NAJMNIEJ;
+__e["FPS_NAJWIECEJ"] = FPS_NAJWIECEJ;
+__mods["rachunki"] = __e;
+}
+{
+const __e = Object.create(null);
+const { analyzeSequenceNames, naturalCompare } = __mods["sequence-names"];
+const { frameAtTime } = __mods["playback"];
+const { buildExportSequence, encodeGif } = __mods["gif-engine"];
+const { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } = __mods["rachunki"];
+
+const importGuard = createImportGuard();
+async function hasPngFileSignature(file) {
+  if (!file || typeof file.slice !== "function") return false;
+  try { const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer()); const sig = [137,80,78,71,13,10,26,10]; return bytes.length === 8 && sig.every((value,index) => bytes[index] === value); }
+  catch { return false; }
+}
+function createImportGuard() { let generation=0; return Object.freeze({begin(){generation+=1;return generation;},isCurrent(token){return Number.isSafeInteger(token)&&token===generation;}}); }
+const GUEST_MODE = window.parent !== window;
+const GUEST_HOST_TEST = new URLSearchParams(location.search).has("hosttest");
+const hostCapabilities = new Set(); const hostRequests = new Map(); let nextHostRequestId = 0;
+window.addEventListener("message", (event) => {
+  if (event.source !== window.parent || !event.data || event.data.jaskinia !== 1) return;
+  const message=event.data;
+  if (message.type==="hi") { hostCapabilities.clear(); for (const capability of Array.isArray(message.umie)?message.umie:[]) if(typeof capability==="string") hostCapabilities.add(capability); return; }
+  if (message.type!=="result" || !hostRequests.has(message.id)) return;
+  const pending=hostRequests.get(message.id); hostRequests.delete(message.id); clearTimeout(pending.timer);
+  if(message.ok) pending.resolve(message.data||{}); else pending.reject(new Error(message.error||"Gospodarz odmówił przyjęcia pliku."));
+});
+if(GUEST_MODE) window.parent.postMessage({jaskinia:1,type:"hello",name:"GIF Maker F1",version:"1.0",wants:[]},"*");
+// Plik idzie na pasek od razu po zrobieniu: dwa kliknięcia (Zrób GIF, Pobierz), a pobranie zostaje jego gestem w pasku gospodarza.
+async function oddajNaPasek(blob, filename) {
+  const a=$("download-link"); a.disabled=true; a.textContent="Oddaję plik na pasek…";
+  try { await requestHostExport(blob, filename); a.classList.remove("primary"); a.classList.add("secondary"); a.textContent="Oddaj jeszcze raz"; $("export-status").textContent="Gotowe: "+filename+" ("+opisRozmiaru(blob.size)+"). Kliknij „Pobierz” na pasku pod oknem."; }
+  catch (error) { a.textContent="Oddaj na pasek jeszcze raz"; $("export-status").textContent=error instanceof Error?error.message:"Nie udało się oddać pliku."; }
+  finally { a.disabled=false; }
+}
+async function requestHostExport(blob,filename) {
+  if(!GUEST_MODE) throw new Error("Eksport do paska Jaskini jest dostępny tylko w oknie gościa.");
+  if(!(blob instanceof Blob)||blob.size<7||blob.size>64*1024*1024) throw new Error("Plik GIF jest pusty albo przekracza limit 64 MiB.");
+  const head=new TextDecoder().decode(new Uint8Array(await blob.slice(0,6).arrayBuffer())); const tail=new Uint8Array(await blob.slice(blob.size-1).arrayBuffer())[0];
+  if(blob.type!=="image/gif"||head!=="GIF89a"||tail!==0x3b) throw new Error("Wynik nie przechodzi kontroli sygnatury GIF89a.");
+  const deadline=Date.now()+8000; while(!hostCapabilities.has("export_file")&&Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,50));
+  if(!hostCapabilities.has("export_file")) throw new Error("Ta wersja Jaskini nie udostępnia jeszcze eksportu plików.");
+  const id=++nextHostRequestId;
+  return new Promise((resolve,reject)=>{ const timer=setTimeout(()=>{hostRequests.delete(id);reject(new Error("Gospodarz nie odpowiedział na przekazanie pliku."));},15000); hostRequests.set(id,{resolve,reject,timer});
+    try { window.parent.postMessage({jaskinia:1,type:"export_file",id,nazwa:filename,blob},"*"); } catch(error) { clearTimeout(timer);hostRequests.delete(id);reject(error); }
+  });
+}
+
+const $ = (id) => document.getElementById(id);
+const MANUAL = '__manual__';
+const state = {
+  files: [],
+  candidates: [],
+  frames: [],
+  currentIndex: 0,
+  playing: false,
+  startedAt: 0,
+  startFrame: 0,
+  raf: 0,
+  previewToken: 0,
+  previewUrl: null,
+  resultUrl: null,
+  resultBlob: null,
+  worker: null,
+  rejectExport: null,
+  jobId: null,
+  exporting: false,
+  cancelRequested: false,
+};
+
+const ui = {
+  fileInput: $('file-input'),
+  folderInput: $('folder-input'),
+  candidate: $('candidate-select'),
+  frameList: $('frame-list'),
+  preview: $('preview-image'),
+  stageEmpty: $('stage-empty'),
+  fps: $('fps-input'),
+  mode: $('playback-mode'),
+  play: $('play-button'),
+  seek: $('frame-seek'),
+  export: $('export-button'),
+  cancel: $('cancel-button'),
+};
+
+function status(message, error = false) {
+  $('import-status').textContent = message;
+  $('import-status').className = error ? 'import-status error' : 'import-status';
+}
+
+function filePath(file) {
+  return file.webkitRelativePath || file.name;
+}
+
+async function inspectFile(file) {
+  let bitmap;
+  try {
+    if (!await hasPngFileSignature(file)) {
+      return { file, valid: false, error: 'Sygnatura bajtów nie jest PNG — MIME lub nazwa pliku są mylące.' };
+    }
+    bitmap = await createImageBitmap(file);
+    return { file, valid: true, width: bitmap.width, height: bitmap.height, alpha: maAlfe(bitmap) };
+  } catch (error) {
+    return { file, valid: false, error: error instanceof Error ? error.message : 'Nie można odczytać obrazu.' };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+// Przezroczystość wykrywamy z obrazu, nie zgadujemy: rendery z pełnym tłem (MagicaVoxel) dostawały domyślnie
+// przezroczystość, której nie miały, a w GIF kosztuje ona rozmiar i postrzępione krawędzie.
+function maAlfe(bitmap) {
+  const c = noweCanvas(48, 48);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return false;
+  x.clearRect(0, 0, 48, 48);
+  x.drawImage(bitmap, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+
+function noweCanvas(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+async function inspectFiles(files, isCurrent = () => true) {
+  const results = new Array(files.length);
+  let next = 0;
+  async function runner() {
+    while (true) {
+      if (!isCurrent()) return;
+      const index = next++;
+      if (index >= files.length) return;
+      results[index] = await inspectFile(files[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(2, files.length) }, runner));
+  return results;
+}
+function currentCandidate() {
+  return state.candidates.find((candidate) => candidate.id === ui.candidate.value) || null;
+}
+
+function selectManual() {
+  ui.candidate.value = MANUAL;
+  state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
+  $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
+  $('sequence-notice').className = 'notice warning';
+  $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
+}
+
+function selectCandidate(candidate) {
+  if (!candidate) return;
+  ui.candidate.value = candidate.id;
+  const byFile = new Map(state.files.map((item) => [item.file, item]));
+  state.frames = candidate.files.map((entry) => byFile.get(entry.input)).filter(Boolean);
+  const warnings = doSprawdzenia(candidate); // rachunki.mjs: tylko to, co może zmienić kolejność albo treść
+  const included = new Set(candidate.files.map((entry) => entry.input));
+  const outsideCount = state.files.filter((item) => !included.has(item.file)).length;
+  if (outsideCount) warnings.push(outsideCount + ' plików poza tą grupą — wybierz sekwencję ręczną, aby je dołączyć');
+
+  const notice = $('sequence-notice');
+  if (warnings.length) {
+    notice.textContent = 'Wymaga sprawdzenia: ' + warnings.join(' · ') + '. Niczego nie usunięto.';
+    notice.className = 'notice warning';
+    $('sort-state').textContent = 'WYMAGA SPRAWDZENIA';
+  } else {
+    notice.textContent = 'Rozpoznałem ' + candidate.frameCount + ' klatek po numerach i ułożyłem je po kolei.';
+    notice.className = 'notice good';
+    $('sort-state').textContent = 'NUMERACJA';
+  }
+}
+
+function updateCandidateList(analysis) {
+  ui.candidate.replaceChildren();
+  const manual = document.createElement('option');
+  manual.value = MANUAL;
+  manual.textContent = 'Ręczna sekwencja — wszystkie pliki (' + state.files.length + ')';
+  ui.candidate.append(manual);
+
+  for (const candidate of analysis.candidates) {
+    const option = document.createElement('option');
+    option.value = candidate.id;
+    option.textContent = candidate.pattern + ' · ' + candidate.frameCount + ' plików' + (doSprawdzenia(candidate).length ? ' · sprawdź' : '');
+    ui.candidate.append(option);
+  }
+  ui.candidate.disabled = state.files.length === 0;
+  if (analysis.candidates.length) selectCandidate(analysis.candidates[0]);
+  else selectManual();
+}
+
+function setPreviewEmpty(message) {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = null;
+  ui.preview.removeAttribute('src');
+  ui.preview.hidden = true;
+  ui.stageEmpty.hidden = false;
+  ui.stageEmpty.querySelector('small').textContent = message;
+  $('preview-state').textContent = 'Brak klatki';
+}
+
+function showFrame(index) {
+  const frame = state.frames[index];
+  const token = ++state.previewToken;
+  if (!frame) {
+    setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+    return;
+  }
+  if (!frame.valid) {
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+    ui.preview.removeAttribute('src');
+    ui.preview.hidden = true;
+    ui.stageEmpty.hidden = false;
+    ui.stageEmpty.querySelector('small').textContent = 'Pomiń lub zastąp nieczytelny plik.';
+    $('preview-state').textContent = 'Błędny plik';
+    return;
+  }
+  const url = URL.createObjectURL(frame.file);
+  const probe = new Image();
+  probe.onload = () => {
+    if (token !== state.previewToken) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const previousUrl = state.previewUrl;
+    state.previewUrl = url;
+    ui.preview.src = url;
+    ui.preview.hidden = false;
+    ui.stageEmpty.hidden = true;
+    $('preview-state').textContent = frame.width + ' × ' + frame.height;
+    $('current-frame').textContent = String(index + 1);
+    ui.seek.value = String(index);
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+  };
+  probe.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (token === state.previewToken) {
+      $('preview-state').textContent = 'Błąd dekodowania';
+      status('Nie można wyświetlić ' + frame.file.name + '.', true);
+    }
+  };
+  probe.src = url;
+}
+
+function renderFrameList() {
+  ui.frameList.replaceChildren();
+  $('sequence-count').textContent = state.frames.length + ' klatek';
+  $('total-frames').textContent = '/ ' + (state.frames.length || '—');
+  $('file-count').textContent = state.files.length + ' plików';
+  if (!state.frames.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'Brak poprawnych klatek w tej sekwencji.';
+    ui.frameList.append(empty);
+    return;
+  }
+
+  state.frames.forEach((frame, index) => {
+    const row = document.createElement('li');
+    row.className = 'frame-row';
+
+    const number = document.createElement('span');
+    number.className = 'frame-index';
+    number.textContent = String(index + 1).padStart(2, '0');
+
+    const text = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'frame-name';
+    name.title = filePath(frame.file);
+    name.textContent = frame.file.name;
+    const meta = document.createElement('div');
+    meta.className = 'frame-meta';
+    meta.textContent = frame.valid ? frame.width + ' × ' + frame.height : 'BŁĄD: ' + frame.error;
+    text.append(name, meta);
+
+    const tools = document.createElement('div');
+    tools.className = 'frame-tools';
+    for (const [label, delta, disabled] of [['↑', -1, index === 0], ['↓', 1, index === state.frames.length - 1]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tiny-button';
+      button.textContent = label;
+      button.title = delta < 0 ? 'Przenieś wyżej' : 'Przenieś niżej';
+      button.disabled = disabled;
+      button.addEventListener('click', () => moveFrame(index, index + delta));
+      tools.append(button);
+    }
+    if (!frame.valid) {
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'tiny-button';
+      skip.textContent = '×';
+      skip.title = 'Pomiń w sekwencji, bez usuwania źródła';
+      skip.addEventListener('click', () => skipFrame(index));
+      tools.append(skip);
+    }
+
+    row.append(number, text, tools);
+    row.addEventListener('click', (event) => {
+      if (event.target instanceof HTMLButtonElement) return;
+      stopPlayback();
+      state.currentIndex = index;
+      showFrame(index);
+      updateControls();
+    });
+    ui.frameList.append(row);
+  });
+}
+
+function moveFrame(from, to) {
+  if (to < 0 || to >= state.frames.length) return;
+  const [frame] = state.frames.splice(from, 1);
+  state.frames.splice(to, 0, frame);
+  state.currentIndex = to;
+  stopPlayback();
+  renderFrameList();
+  showFrame(to);
+  updateControls();
+  $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
+  $('sequence-notice').className = 'notice';
+  $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+}
+
+function skipFrame(index) {
+  const frame = state.frames[index];
+  if (!frame || frame.valid) return;
+  state.frames.splice(index, 1);
+  state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.frames.length - 1));
+  stopPlayback();
+  renderFrameList();
+  updateControls();
+  showFrame(state.currentIndex);
+  $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
+  $('sequence-notice').className = 'notice';
+}
+
+function stopPlayback() {
+  state.playing = false;
+  cancelAnimationFrame(state.raf);
+  ui.play.textContent = 'Odtwórz';
+}
+
+function playbackTick(now) {
+  if (!state.playing) return;
+  const fps = Math.max(1, Math.min(60, Number(ui.fps.value) || 24));
+  const index = frameAtTime({
+    elapsedMs: now - state.startedAt,
+    fps,
+    frameCount: state.frames.length,
+    mode: ui.mode.value,
+    startFrame: state.startFrame,
+  });
+  if (index !== state.currentIndex) {
+    state.currentIndex = index;
+    showFrame(index);
+    highlightCurrentFrame(index);
+  }
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function highlightCurrentFrame(index) {
+  const rows = ui.frameList.querySelectorAll('.frame-row');
+  rows.forEach((row, i) => row.classList.toggle('current', i === index));
+}
+
+function startPlayback() {
+  if (state.frames.length < 2 || state.frames.some((frame) => !frame.valid)) return;
+  if (state.playing) return;
+  state.playing = true;
+  state.startedAt = performance.now();
+  state.startFrame = state.currentIndex;
+  ui.play.textContent = 'Pauza';
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function updateControls() {
+  const hasInvalid = state.frames.some((frame) => !frame.valid);
+  const count = state.frames.length;
+  ui.play.disabled = count < 2 || hasInvalid;
+  ui.seek.disabled = count < 1;
+  ui.seek.max = String(Math.max(0, count - 1));
+  ui.fps.disabled = count < 1 || hasInvalid;
+  ui.mode.disabled = count < 1 || hasInvalid;
+  $('previous-frame').disabled = count < 2;
+  $('next-frame').disabled = count < 2;
+  ui.export.disabled = count < 1 || hasInvalid || state.exporting;
+  if (hasInvalid) {
+    const notice = $('sequence-notice');
+    if (!notice.textContent.includes('Pomiń nieczytelne')) {
+      notice.textContent += ' Pomiń nieczytelne pliki, aby odtwarzać i eksportować.';
+      notice.className = 'notice warning';
+    }
+  }
+  ui.candidate.disabled = state.files.length === 0 || state.exporting;
+}
+
+async function importFiles(fileList) {
+  const importToken = importGuard.begin();
+  stopPlayback();
+  const files = [...fileList];
+  if (!files.length) {
+    status('Nie wybrano plików.', true);
+    return;
+  }
+  state.files = [];
+  state.frames = [];
+  state.candidates = [];
+  renderFrameList();
+  updateControls();
+  setPreviewEmpty('Sprawdzam pliki…');
+  status('Sprawdzam ' + files.length + ' plików pod kątem PNG…');
+  try {
+    const inspected = await inspectFiles(files, () => importGuard.isCurrent(importToken));
+    if (!importGuard.isCurrent(importToken)) return;
+    state.files = inspected;
+    const valid = state.files.filter((item) => item.valid).length;
+    const analysis = analyzeSequenceNames(state.files.map((item) => item.file));
+    state.candidates = analysis.candidates;
+    updateCandidateList(analysis);
+    state.currentIndex = 0;
+    renderFrameList();
+    updateControls();
+    showFrame(state.currentIndex);
+    poImporcie();
+    const broken = state.files.length - valid;
+    const notes = [];
+    if (broken) notes.push('nieczytelne PNG: ' + broken);
+    status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0);
+  } catch (error) {
+    if (!importGuard.isCurrent(importToken)) return;
+    status('Import nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
+  }
+}
+// Po imporcie: tempo na start, przezroczystość z plików, długość pętli i rozmiar, zanim cokolwiek zrobisz.
+function poImporcie() {
+  if (!state.fpsReczny) ui.fps.value = String(fpsNaStart(state.frames.length));
+  $('transparent-check').checked = state.frames.some((frame) => frame.alpha);
+  $('background-input').disabled = $('transparent-check').checked;
+  document.querySelector('.import-panel').classList.toggle('zaladowane', state.frames.length > 0); // klatki są: pole wrzucania robi się wąskie
+  odswiezPetle();
+  zaplanujSzacunek();
+}
+
+function odswiezPetle() {
+  $('loop-length').textContent = state.frames.length ? opisPetli(state.frames.length, ui.fps.value, ui.mode.value) : '—';
+}
+
+// Rozmiar przed zrobieniem: koduje prawdziwie kilka klatek z początku i ze środka, a nie zgaduje wzorem.
+let szacunekNr = 0, szacunekZa = 0;
+function anulujSzacunek() { szacunekNr++; clearTimeout(szacunekZa); }
+function zaplanujSzacunek() {
+  anulujSzacunek();
+  $('size-estimate').textContent = state.frames.length ? 'liczę…' : '—';
+  szacunekZa = setTimeout(policzSzacunek, 350);
+}
+async function policzSzacunek() {
+  const nr = ++szacunekNr, pole = $('size-estimate'), klatki = state.frames;
+  if (!klatki.length || klatki.some((frame) => !frame.valid) || state.exporting) { pole.textContent = '—'; return; }
+  const ustawienia = getExportSettings(), f = klatki.map((frame) => frame.file), m = Math.floor((f.length - 1) / 2);
+  const waga = async (pliki) => (await encodeGif(pliki, ustawienia, { createCanvas: noweCanvas, isCancelled: () => nr !== szacunekNr })).size;
+  try {
+    const pierwsza = await waga([f[0]]), przyrosty = [];
+    if (f.length > 1) przyrosty.push((await waga([f[0], f[1]])) - pierwsza);
+    if (m > 0 && m + 1 < f.length) przyrosty.push((await waga([f[m], f[m + 1]])) - (await waga([f[m]])));
+    if (nr !== szacunekNr) return;
+    const wynik = oszacujRozmiar({ pierwsza, przyrosty, klatek: klatekWPetli(f.length, ustawienia.mode) });
+    pole.textContent = wynik ? 'ok. ' + opisRozmiaru(wynik) : '—';
+  } catch (blad) { if (nr === szacunekNr) { pole.textContent = '—'; console.warn('GIF Maker: rozmiar przed zrobieniem nie wyszedł', blad); } }
+}
+
+function getExportSettings() {
+  const fps = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  return {
+    fps,
+    mode: ui.mode.value,
+    scale: Number($('scale-select').value) || 1,
+    fit: $('fit-select').value,
+    transparent: $('transparent-check').checked,
+    dither: $('dither-check').checked,
+    loop: $('loop-check').checked,
+    background: $('background-input').value,
+    alphaThreshold: 127,
+    jakosc: $('quality-select').value, // ladna, lekka, dotychczas (gif-engine.mjs)
+  };
+}
+
+function sanitizedFilename() {
+  const raw = $('filename-input').value.trim().replace(/\.gif$/iu, '');
+  const cleaned = raw.replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-').replace(/\s+/gu, ' ').slice(0, 80).trim();
+  return (cleaned || 'animacja') + '.gif';
+}
+
+function setProgress(stage, current, total, message) {
+  const ratio = total ? Math.max(0, Math.min(1, current / total)) : 0;
+  const percent = stage === 'palette' ? Math.round(ratio * 40) : Math.round(40 + ratio * 60);
+  $('progress-bar').value = percent;
+  $('progress-percent').textContent = percent + '%';
+  $('progress-message').textContent = message || (stage === 'palette' ? 'Zbieram paletę…' : 'Koduję klatki…');
+}
+
+function clearResult() {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultUrl = null;
+  state.resultBlob = null;
+  $('result').hidden = true;
+  $('result-image').removeAttribute('src');
+  $('download-link').removeAttribute('href');
+}
+
+function showResult(blob, filename, frameCount, fps) {
+  clearResult(); state.resultBlob=blob; state.resultUrl=URL.createObjectURL(blob);
+  $('result-image').src=state.resultUrl; $('result-name').textContent=filename;
+  const size=blob.size<1024*1024?(blob.size/1024).toFixed(1)+" KB":(blob.size/(1024*1024)).toFixed(2)+" MB";
+  $('result-info').textContent=frameCount+' klatek · '+fps+' FPS · '+size;
+  $('download-link').textContent=GUEST_MODE?'Przekaż plik do paska Jaskini':'Pobierz GIF'; $('download-link').disabled=false; $('result').hidden=false;
+}
+
+function finishExport(jobId) {
+  if (state.jobId !== jobId) return;
+  state.exporting = false;
+  state.cancelRequested = false;
+  state.rejectExport = null;
+  state.jobId = null;
+  if (state.worker) {
+    state.worker.terminate();
+    state.worker = null;
+  }
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  ui.cancel.hidden = true;
+}
+
+function handleExportProgress(data) {
+  const { stage, current, total, message } = data;
+  setProgress(stage, current, total, message);
+}
+
+async function runFallbackExport(files, settings, jobId) {
+  if (state.cancelRequested) return;
+  $('export-status').textContent = 'Pracuję w głównym wątku; przy dużych renderach karta może reagować wolniej.';
+  return encodeGif(files, settings, {
+    createCanvas(width, height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    },
+    isCancelled: () => state.cancelRequested || state.jobId !== jobId,
+    progress: handleExportProgress,
+  });
+}
+
+async function exportGif() {
+  if(state.exporting||state.frames.length===0||state.frames.some(frame=>!frame.valid)) return;
+  anulujSzacunek(); stopPlayback(); clearResult(); const settings=getExportSettings(); const orderedFrames=buildExportSequence(state.frames,settings.mode);
+  const files=orderedFrames.map(frame=>frame.file); const filename=sanitizedFilename(); const jobId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+  state.exporting=true; state.cancelRequested=false; state.jobId=jobId; ui.export.disabled=true; ui.candidate.disabled=true; ui.cancel.hidden=false;
+  $('progress-wrap').hidden=false; $('progress-bar').value=0; $('progress-percent').textContent='0%'; $('progress-message').textContent='Przygotowuję eksport…';
+  $('export-status').textContent=GUEST_MODE?'Koduję lokalnie w oknie Jaskini; większe sekwencje mogą reagować wolniej.':'Nie zamykaj karty podczas eksportu.';
+  try { const blob=await runFallbackExport(files,settings,jobId); if(state.cancelRequested||state.jobId!==jobId)return;
+    if(!(blob instanceof Blob)||blob.size===0)throw new Error('Eksport nie zwrócił pliku GIF.');
+    showResult(blob,filename,files.length,settings.fps);
+    $('export-status').textContent=GUEST_MODE?'GIF gotowy lokalnie. Przekaż go do paska gospodarza, aby pobrać.':'GIF gotowy.';
+    $('progress-bar').value=100; $('progress-percent').textContent='100%'; $('progress-message').textContent='Zakończono.';
+    if(GUEST_MODE) void oddajNaPasek(blob,filename);
+  } catch(error) { if(state.jobId!==jobId)return; $("export-status").textContent=error?.name==="AbortError"||state.cancelRequested?"Eksport anulowany.":"Eksport nie powiódł się: "+(error instanceof Error?error.message:"nieznany błąd");
+  } finally { finishExport(jobId); }
+}
+
+function cancelExport() {
+  if (!state.exporting) return;
+  state.cancelRequested = true;
+  if (state.rejectExport) {
+    const reject = state.rejectExport;
+    state.rejectExport = null;
+    const error = new Error('Eksport anulowany.');
+    error.name = 'AbortError';
+    reject(error);
+  }
+  if (state.worker) {
+    state.worker.postMessage({ type: 'cancel', jobId: state.jobId });
+    state.worker.terminate();
+    state.worker = null;
+  }
+  state.exporting = false;
+  state.jobId = null;
+  ui.cancel.hidden = true;
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  $('export-status').textContent = 'Eksport anulowany.';
+  $('progress-message').textContent = 'Anulowano.';
+  $('progress-wrap').hidden = true;
+}
+
+$('choose-files').addEventListener('click', () => ui.fileInput.click());
+$('choose-folder').addEventListener('click', () => ui.folderInput.click());
+ui.fileInput.addEventListener('change', () => {
+  const files = [...ui.fileInput.files];
+  ui.fileInput.value = '';
+  importFiles(files);
+});
+ui.folderInput.addEventListener('change', () => {
+  const files = [...ui.folderInput.files];
+  ui.folderInput.value = '';
+  importFiles(files);
+});
+ui.candidate.addEventListener('change', () => {
+  stopPlayback();
+  if (ui.candidate.value === MANUAL) selectManual();
+  else selectCandidate(currentCandidate());
+  state.currentIndex = 0;
+  renderFrameList();
+  updateControls();
+  showFrame(0);
+  odswiezPetle();
+  zaplanujSzacunek();
+});
+
+$('dropzone').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    ui.fileInput.click();
+  }
+});
+for (const type of ['dragenter', 'dragover']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.add('drag-over');
+  });
+}
+for (const type of ['dragleave', 'drop']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.remove('drag-over');
+  });
+}
+$('dropzone').addEventListener('drop', (event) => importFiles(event.dataTransfer.files));
+
+ui.play.addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
+ui.seek.addEventListener('input', () => {
+  stopPlayback();
+  state.currentIndex = Number(ui.seek.value);
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('previous-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex - 1 + state.frames.length) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('next-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex + 1) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+ui.fps.addEventListener('change', () => {
+  const value = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  ui.fps.value = String(value);
+  state.fpsReczny = true; // jego tempo wygrywa z podpowiedzią do końca tej strony
+  odswiezPetle();
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+ui.mode.addEventListener('change', () => {
+  odswiezPetle();
+  zaplanujSzacunek();
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+$('background-input').addEventListener('input', () => $('background-value').textContent = $('background-input').value);
+$('transparent-check').addEventListener('change', () => {
+  $('background-input').disabled = $('transparent-check').checked;
+  zaplanujSzacunek();
+});
+// w trybie lekkim wygładzanie barw nie ma czego zmieniać: pole mówi to samo, zamiast udawać, że działa
+function odswiezWygladzanie() { const l = $('quality-select').value === 'lekka'; $('dither-check').disabled = l; $('dither-check').closest('label').title = l ? 'Tryb lekki ma własny sposób na przejścia barw' : ''; }
+$('quality-select').addEventListener('change', odswiezWygladzanie);
+for (const id of ['quality-select', 'scale-select', 'fit-select', 'dither-check', 'background-input']) $(id).addEventListener('change', zaplanujSzacunek);
+ui.export.addEventListener('click', exportGif);
+ui.cancel.addEventListener('click', cancelExport);
+$('download-link').addEventListener('click', async (event) => {
+  if(!state.resultBlob||!state.resultUrl)return; const action=$('download-link');
+  if(!GUEST_MODE){const anchor=document.createElement('a');anchor.href=state.resultUrl;anchor.download=sanitizedFilename();anchor.click();return;}
+  event.preventDefault();if(action.disabled)return;await oddajNaPasek(state.resultBlob,sanitizedFilename());
+});
+
+window.addEventListener('pagehide', () => {
+  stopPlayback();
+  if (state.worker) state.worker.terminate();
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+});
+
+$('background-input').disabled = $('transparent-check').checked;
+updateControls();
+setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+
+function decodeGifLzw(data, minimumCodeSize, expectedPixels) {
+  const clearCode = 1 << minimumCodeSize;
+  const endCode = clearCode + 1;
+  let codeSize = minimumCodeSize + 1;
+  let nextCode = endCode + 1;
+  let bitOffset = 0;
+  let dictionary = [];
+  const reset = () => {
+    dictionary = Array.from({ length: clearCode }, (_, index) => [index]);
+    dictionary[clearCode] = null;
+    dictionary[endCode] = null;
+    codeSize = minimumCodeSize + 1;
+    nextCode = endCode + 1;
+  };
+  const readCode = () => {
+    if (bitOffset + codeSize > data.length * 8) return null;
+    let value = 0;
+    for (let bit = 0; bit < codeSize; bit++) {
+      const absolute = bitOffset + bit;
+      value |= ((data[absolute >> 3] >> (absolute & 7)) & 1) << bit;
+    }
+    bitOffset += codeSize;
+    return value;
+  };
+  const output = new Uint8Array(expectedPixels);
+  let outputOffset = 0;
+  let previous = null;
+  reset();
+  while (outputOffset < expectedPixels) {
+    const code = readCode();
+    if (code === null) break;
+    if (code === clearCode) {
+      reset();
+      previous = null;
+      continue;
+    }
+    if (code === endCode) break;
+    let entry;
+    if (code < nextCode && dictionary[code]) entry = dictionary[code];
+    else if (code === nextCode && previous) entry = [...previous, previous[0]];
+    else throw new Error('Niepoprawny kod LZW w GIF.');
+    for (const value of entry) {
+      if (outputOffset < expectedPixels) output[outputOffset++] = value;
+    }
+    if (previous && nextCode < 4096) {
+      dictionary[nextCode++] = [...previous, entry[0]];
+      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+    }
+    previous = entry;
+  }
+  if (outputOffset !== expectedPixels) throw new Error('Niepełna pierwsza klatka GIF.');
+  return output;
+}
+
+function readFirstGifFrame(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) throw new Error('Plik GIF jest za krótki.');
+  const signature = new TextDecoder().decode(bytes.subarray(0, 6));
+  if (signature !== 'GIF87a' && signature !== 'GIF89a') throw new Error('Niepoprawny nagłówek GIF.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const logicalWidth = view.getUint16(6, true);
+  const logicalHeight = view.getUint16(8, true);
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  let transparent = false;
+  let transparentIndex = null;
+
+  const readSubBlocks = () => {
+    const chunks = [];
+    let total = 0;
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) {
+        const joined = new Uint8Array(total);
+        let cursor = 0;
+        for (const chunk of chunks) { joined.set(chunk, cursor); cursor += chunk.length; }
+        return joined;
+      }
+      if (offset + size > bytes.length) throw new Error('Ucięty blok danych GIF.');
+      const chunk = bytes.subarray(offset, offset + size);
+      chunks.push(chunk);
+      total += size;
+      offset += size;
+    }
+    throw new Error('Brak końca bloków danych GIF.');
+  };
+
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) break;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) throw new Error('Ucięte rozszerzenie GIF.');
+      const label = bytes[offset++];
+      if (label === 0xf9) {
+        const size = bytes[offset++];
+        if (size !== 4 || offset + 5 > bytes.length) throw new Error('Niepoprawna kontrola klatki GIF.');
+        const packed = bytes[offset];
+        transparent = Boolean(packed & 1);
+        transparentIndex = bytes[offset + 3];
+        offset += 4;
+        if (bytes[offset++] !== 0) throw new Error('Brak końca kontroli klatki GIF.');
+      } else {
+        readSubBlocks();
+      }
+      continue;
+    }
+    if (marker !== 0x2c) throw new Error('Nieznany blok GIF.');
+    if (offset + 9 > bytes.length) throw new Error('Ucięty opis klatki GIF.');
+    const left = view.getUint16(offset, true);
+    const top = view.getUint16(offset + 2, true);
+    const width = view.getUint16(offset + 4, true);
+    const height = view.getUint16(offset + 6, true);
+    const imagePacked = bytes[offset + 8];
+    offset += 9;
+    if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+    if (offset >= bytes.length) throw new Error('Brak kodu LZW klatki GIF.');
+    const minimumCodeSize = bytes[offset++];
+    const compressed = readSubBlocks();
+    const pixels = decodeGifLzw(compressed, minimumCodeSize, width * height);
+    return { logicalWidth, logicalHeight, left, top, width, height, transparent, transparentIndex, firstPixel: pixels[0], pixelCount: pixels.length };
+  }
+  throw new Error('Plik GIF nie zawiera klatki.');
+}
+
+function countGifFrames(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) return -1;
+  if (new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF87a' && new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF89a') return -1;
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  const skipSubBlocks = () => {
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) return true;
+      offset += size;
+      if (offset > bytes.length) return false;
+    }
+    return false;
+  };
+  let frames = 0;
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) return frames;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      continue;
+    }
+    if (marker === 0x2c) {
+      if (offset + 9 > bytes.length) return -1;
+      const imagePacked = bytes[offset + 8];
+      offset += 9;
+      if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      frames++;
+      continue;
+    }
+    return -1;
+  }
+  return -1;
+}
+
+// Deterministic browser fixture: open with ?selftest=1. It creates local PNGs
+// in memory, imports them through the same file picker path and reports checks.
+if (new URLSearchParams(location.search).has('selftest')) {
+  const makePng = async (name, colour) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const context = canvas.getContext('2d');
+    context.fillStyle = colour;
+    context.fillRect(8, 8, 32, 32);
+    context.fillStyle = '#ffffff';
+    context.fillRect(16, 16, 8, 8);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return new File([blob], name, { type: 'application/octet-stream' });
+  };
+  const fixture = await Promise.all([
+    makePng('turn_003.frame', '#a04d38'),
+    makePng('turn_001.frame', '#476d9e'),
+    makePng('turn_002.frame', '#62905a'),
+  ]);
+  const transfer = new DataTransfer();
+  fixture.forEach((file) => transfer.items.add(file));
+  ui.fileInput.files = transfer.files;
+  await importFiles(ui.fileInput.files);
+  const checks = {
+    recognized: state.frames.map((frame) => frame.file.name).join(',') === 'turn_001.frame,turn_002.frame,turn_003.frame',
+    decoded: state.frames.every((frame) => frame.valid && frame.width === 48 && frame.height === 48),
+    fileCount: state.files.length === 3,
+    mimeAndExtensionAgnostic: fixture.every((file) => file.type === 'application/octet-stream' && !/\.png$/iu.test(file.name))
+      && state.files.length === fixture.length && state.files.every((item) => item.valid),
+    reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 6,
+    noExternalRequests: performance.getEntriesByType('resource').every((entry) => new URL(entry.name).origin === location.origin),
+  };
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  checks.preview = !ui.preview.hidden && ui.preview.complete && ui.preview.naturalWidth === 48;
+  if (Object.values(checks).every(Boolean)) {
+    await exportGif();
+    checks.resultCreated = !$('result').hidden && Boolean(state.resultUrl) && state.resultBlob instanceof Blob;
+    if (state.resultBlob) {
+      const resultBlob = state.resultBlob;
+      const bytes = new Uint8Array(await resultBlob.arrayBuffer());
+      checks.gifMime = resultBlob.type === 'image/gif';
+      checks.gifHeader = new TextDecoder().decode(bytes.subarray(0, 6)) === 'GIF89a';
+      checks.gifTrailer = bytes.at(-1) === 0x3b;
+      checks.gifSize = bytes.length > 40;
+      checks.gifFrames = countGifFrames(bytes) === 3;
+      checks.downloadLink = $('download-link').tagName === 'BUTTON';
+      try {
+        const firstFrame = readFirstGifFrame(bytes);
+        checks.gifDecoded = firstFrame.logicalWidth === 48 && firstFrame.logicalHeight === 48
+          && firstFrame.width === 48 && firstFrame.height === 48
+          && firstFrame.pixelCount === 48 * 48;
+        checks.transparentFlag = firstFrame.transparent && firstFrame.transparentIndex === 255;
+        checks.transparentCorner = firstFrame.firstPixel === 255;
+        checks.noExternalRequestsAfterExport = performance.getEntriesByType('resource')
+          .every((entry) => new URL(entry.name).origin === location.origin);
+      } catch {
+        checks.gifDecoded = false;
+        checks.transparentFlag = false;
+        checks.transparentCorner = false;
+      }
+      if(GUEST_MODE&&GUEST_HOST_TEST){try{await requestHostExport(state.resultBlob,sanitizedFilename());checks.hostExportAcknowledged=true;}catch{checks.hostExportAcknowledged=false;}}
+    }
+  }
+  document.documentElement.dataset.selftest = Object.values(checks).every(Boolean) ? 'pass' : 'fail';
+  const testState = $('selftest-state');
+  const summary = 'Test przeglądarkowy: ' + document.documentElement.dataset.selftest.toUpperCase() + ' · ' + Object.entries(checks).map(([name, ok]) => name + ': ' + (ok ? 'OK' : 'BŁĄD')).join(' · ');
+  if (testState) {
+    testState.hidden = false;
+    testState.textContent = summary;
+  } else {
+    $('import-status').textContent = summary;
+  }
+  $('export-status').textContent = 'SELFTEST ' + document.documentElement.dataset.selftest;
+}
+
+__mods["app"] = __e;
+}
+  </script>
+</body>
+</html>

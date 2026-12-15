@@ -2,3 +2,5 @@
 # `node tools/twarz-zbuduj.mjs --sprawdz` porównują ją bajt w bajt z budową. Na Windows (core.autocrlf=true) git wydawał te pliki
 # z CRLF i sprawdzian był czerwony bez powodu po każdym pobraniu (karta twarzy Fable H-B, 10 XII 2026; potwierdzone tego dnia).
 public/jaskinia/** text eol=lf
+# GIF Maker: gość budowany na LF; sprawdzian porównuje go bajt w bajt także na Windows
+public/narzedzia/gif-maker/** text eol=lf
