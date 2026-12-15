@@ -323,6 +323,55 @@ test('drzwi HTTP: tekst, dane, ruch i kod gościa z nagłówkiem piaskownicy', a
   assert.equal(puls.akt, s.ostatniNr());
 });
 
+test('drzwi HTTP: okno widzi tylko bajty pliku dostępne jednocześnie gościowi i otwierającemu', async () => {
+  const { s } = await swiat();
+  const zapiszBajty = async (label, tekst) => {
+    const bajty = new TextEncoder().encode(tekst);
+    const zapis = await s.bajty('jozz', bajty, { op: op(), slad: label });
+    assert.equal(zapis.ok, true, JSON.stringify(zapis));
+    return { bajty, zapis };
+  };
+  const publiczne = await zapiszBajty('plik-publiczny', 'widoczne bajty');
+  const publicznyRuch = await s.ruch('jozz', {
+    op: op(), co: 'poloz', rodzaj: 'plik/1',
+    cechy: { nazwa: 'publiczny.png', typ: 'image/png', rozmiar: publiczne.bajty.byteLength, tresc: publiczne.zapis.zapis },
+  });
+  assert.equal(publicznyRuch.ok, true, JSON.stringify(publicznyRuch));
+
+  const prywatne = await zapiszBajty('plik-prywatny', 'sekretne bajty');
+  const prywatnyRuch = await s.ruch('jozz', {
+    op: op(), co: 'poloz', rodzaj: 'plik/1', obszar: s.r.meta('obszar_twarzy'),
+    cechy: { nazwa: 'prywatny.png', typ: 'image/png', rozmiar: prywatne.bajty.byteLength, tresc: prywatne.zapis.zapis },
+  });
+  assert.equal(prywatnyRuch.ok, true, JSON.stringify(prywatnyRuch));
+
+  const gosc = s.spis({ rodzaj: 'gosc/1' })[0];
+  assert.ok(gosc && gosc.id);
+  const zap = (id, odcisk, { jakoGosc = true } = {}) => obsluzSrodowisko(
+    s,
+    new Request('https://przyklad.test/api/srodowisko/bajty?rzecz=' + encodeURIComponent(id) + '&odcisk=' + encodeURIComponent(odcisk), {
+      headers: { 'x-kto': 'jozz', ...(jakoGosc ? { 'x-gosc': gosc.id } : {}) },
+    }),
+    { podglad: true, kluczProbny: 'k' },
+  );
+
+  const widoczne = await zap(publicznyRuch.rzecz, publiczne.zapis.zapis);
+  assert.equal(widoczne.status, 200);
+  assert.equal(widoczne.headers.get('content-type'), 'image/png');
+  assert.equal(widoczne.headers.get('etag'), '"' + publiczne.zapis.zapis + '"');
+  assert.deepEqual(new Uint8Array(await widoczne.arrayBuffer()), publiczne.bajty);
+
+  const niedostepne = await zap(prywatnyRuch.rzecz, prywatne.zapis.zapis);
+  assert.equal(niedostepne.status, 404, 'owner privilege must not leak through X-Gosc to a guest');
+
+  const wlasciciel = await zap(prywatnyRuch.rzecz, prywatne.zapis.zapis, { jakoGosc: false });
+  assert.equal(wlasciciel.status, 200, 'the owner still reads their own private file outside a guest window');
+
+  const zlyOdcisk = await zap(publicznyRuch.rzecz, 'b'.repeat(64));
+  assert.equal(zlyOdcisk.status, 404, 'a guessed but non-matching digest must not return bytes');
+});
+
+
 // --- Druga noc (17 XI 2026): poprawki po niezależnym ataku i po psuciu (plan budowy, par. 0b) -----------------------
 
 test('op jest osobny dla każdego uczestnika: ten sam napis u dwóch agentów to dwie czynności', async () => {
