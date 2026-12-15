@@ -16,7 +16,7 @@ Oba okna są rodzajami `TYPES` wspólnego shellu `50-shell.js`. Nie tworzą wła
 
 Kod: `public/narzedzia/sekwencja/dokument.mjs`.
 
-Dokument `jaskinia.frame-sequence/1` oddziela:
+Dokument `jaskinia.frame-sequence/2` oddziela:
 
 - **sources** — stabilne ID, nazwa/ścieżka, rozmiar, hash SHA-256, wymiary, status dekodowania i ostrzeżenia;
 - **proposals** — proponowane grupy numeracji, luki, duplikaty i wieloznaczności;
@@ -31,8 +31,9 @@ Kolejność początkowa jest kolejnością wejścia. Analizator tylko proponuje 
 ## Pliki i odzyskiwanie
 
 - Surowe obiekty `File` i ich bajty pozostają w pamięci bieżącej karty. Nie są wysyłane do serwera i nie są serializowane w manifeście.
-- Lokalnie trwały jest wyłącznie mały manifest dokumentu, pod kluczem `jaskinia:sekwencja:v1:<id>`, z limitem 1,5 MB. Przekroczenie limitu albo odmowa `localStorage` jest jawnie pokazywana jako tryb „tylko ta karta”.
+- Lokalnie trwały jest wyłącznie mały manifest dokumentu, pod kluczem `jaskinia:sekwencja:v2:<id>`, z limitem 1,5 MB. Przekroczenie limitu albo odmowa `localStorage` jest jawnie pokazywana jako tryb „tylko ta karta”.
 - Manifest można ponownie znaleźć przez listę „Zapisane dokumenty” po otwarciu nowego okna Sekwencji.
+- Ręczny backup manifestu jest eksportowany do JSON i może być zaimportowany w innej przeglądarce/na innym urządzeniu. Import nigdy nie nadpisuje dokumentu o tym samym ID; konflikt wymaga osobnej decyzji. JSON nie zawiera bajtów źródłowych.
 - Po przeładowaniu źródła trzeba ponownie wskazać. Łączenie używa SHA-256 oraz ścieżki jako rozstrzygnięcia dla identycznych treści. Niejednoznaczny hash nie jest przypinany automatycznie; brakujące źródła pozostają jawne.
 - Hash liczymy dla plików do 128 MiB. Większe pliki mogą być użyte w bieżącej sesji, ale nie otrzymują w tej próbie odcisku do relinkowania.
 - Importer sprawdza bajtową sygnaturę PNG i nagłówek IHDR; nie ufa MIME ani rozszerzeniu. Limit dekodowania wynosi 16 megapikseli na klatkę. Pliki niebędące prawidłowym PNG zostają w źródłach z błędem, ale nie wchodzą do automatycznych propozycji.
@@ -42,7 +43,7 @@ To **nie jest jeszcze zapis projektu, archiwum bajtów ani synchronizacja międz
 ## Kod
 
 - `twarz/jaskinia/60-sekwencja.js` — dwa natywne typy okien i adapter do shellu;
-- `public/narzedzia/sekwencja/dokument.mjs` — dokument, historia, lokalny zapis, subskrypcje, relink;
+- `public/narzedzia/sekwencja/dokument.mjs` — dokument v2, historia, lokalny zapis, bezpieczny import/eksport manifestu, subskrypcje, relink;
 - `public/narzedzia/sekwencja/sequence-names.mjs` — analizator i JSON-safe manifest analizy, selektywnie przejęty z eksperymentu F1;
 - `public/narzedzia/sekwencja/png-inspect.mjs` — kontrola sygnatury i wymiarów PNG przed dekodowaniem;
 - pliki `*.test.mjs` obok modułów — regresje dokumentu, analizatora i inspekcji PNG.
