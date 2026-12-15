@@ -1,6 +1,6 @@
 // Pamięć nowej Pracowni: wyłącznie kompozycja stanowiska w prywatnym obszarze właściciela.
 // Nie przejmuje treści domenowych organów ani prywatnych szkiców paneli.
-import { stanPrzestrzeni, losowyOp, KLUCZ, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
+import { stanPrzestrzeni, losowyOp, KLUCZ as KLUCZ_STANU_PRZESTRZENI, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
 import { ZnaneAkty } from '../warsztat/doganianie.mjs';
 import { zapiszKompozycje, odtworzKompozycje } from './uklad-widoku.mjs';
 
@@ -91,7 +91,7 @@ function ustapioneKompozycji(ustapione) {
 
 function lokalnyMagazynSesji(widok) {
   const sesja = new Map();
-  const kluczDokumentu = KLUCZ(widok);
+  const kluczDokumentu = KLUCZ_STANU_PRZESTRZENI(widok);
   const odczytajDziennik = () => {
     try {
       const zapis = JSON.parse(localStorage.getItem(kluczDokumentu) || 'null');
