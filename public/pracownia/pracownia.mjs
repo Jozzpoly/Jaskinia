@@ -1508,7 +1508,7 @@ setInterval(() => { if (document.visibilityState === 'visible') wczytajDane(); }
 setInterval(opiszDane, 30000);
 addEventListener('pagehide', zapiszSciane);
 
-function przywrocStolZMiejsca(nowy) {
+function przywrocStolZMiejsca(nowy, { wymagajTrwalegoZapisu = false } = {}) {
   const przywracany = U.naprawStol(nowy);
   let trwaleZapisano = false;
   try {
@@ -1516,7 +1516,7 @@ function przywrocStolZMiejsca(nowy) {
     localStorage.setItem(KLUCZ_STOLU, tresc);
     trwaleZapisano = localStorage.getItem(KLUCZ_STOLU) === tresc;
   } catch { /* bez trwałego zapisu zachowujemy dotychczasowy stół i dziennik odzyskiwania */ }
-  if (!trwaleZapisano) return false;
+  if (wymagajTrwalegoZapisu && !trwaleZapisano) return false;
   stan.stol = przywracany;
   stan.wstecz = [];
   stan.naprzod = [];
