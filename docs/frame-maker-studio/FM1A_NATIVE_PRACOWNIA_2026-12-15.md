@@ -88,6 +88,10 @@ Nieznana, nowsza wersja dokumentu widoku pozostaje tylko do odczytu. API `ustawP
 - Nie sprawdzono jeszcze zachowania przy realnym limicie budżetu, konflikcie dwóch prawdziwych sesji oraz awarii sieci w trakcie zapisu.
 - Nie wykonano merge ani deploy; `main` pozostał nietknięty.
 
+### Pierwsze uruchomienie na kolejnym urządzeniu
+
+Jeżeli urządzenie nie ma jeszcze lokalnie zapisanego stołu Pracowni, domyślny układ startowy nie jest traktowany jako konkurencyjna praca. Istniejąca kompozycja z prywatnego Miejsca jest odtwarzana bez fałszywego konfliktu. Konflikt lokalny/zdalny pokazujemy dopiero wtedy, gdy urządzenie ma własny zapis kompozycji albo użytkownik zmienił układ podczas inicjalizacji.
+
 ## Warunek następnego etapu
 
 Przed podniesieniem statusu do Owner UX PASS trzeba wykonać ręczny odbiór w prawdziwej przeglądarce i na drugim urządzeniu:
