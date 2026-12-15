@@ -597,11 +597,19 @@ function renderSequencePreview(box, c) {
     play.textContent = 'Odtwórz';
   }
 
+  function clearFrame(message, sourceId = null) {
+    imageToken++;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    image.removeAttribute('src');
+    image.hidden = true;
+    shownSource = sourceId;
+    info.textContent = message;
+  }
+
   function showFrame(index) {
     if (!latest || !latest.order.length) {
-      image.hidden = true;
-      info.textContent = 'Brak aktywnych klatek.';
-      shownSource = null;
+      clearFrame('Brak aktywnych klatek.');
       return;
     }
     currentIndex = Math.max(0, Math.min(latest.order.length - 1, index));
@@ -610,22 +618,16 @@ function renderSequencePreview(box, c) {
     seek.value = String(currentIndex);
     position.textContent = (currentIndex + 1) + ' / ' + latest.order.length;
     if (!source) {
-      image.hidden = true;
-      info.textContent = 'Brak źródła w dokumencie.';
-      shownSource = sourceId;
+      clearFrame('Brak źródła w dokumencie.', sourceId);
       return;
     }
     if (!source.valid) {
-      image.hidden = true;
-      info.textContent = source.name + ' · ' + (source.error || 'niepoprawny obraz');
-      shownSource = sourceId;
+      clearFrame(source.name + ' · ' + (source.error || 'niepoprawny obraz'), sourceId);
       return;
     }
     const file = services.repo.file(documentId, sourceId);
     if (!file) {
-      image.hidden = true;
-      info.textContent = source.name + ' · brak lokalnych bajtów. W oknie Sekwencja użyj „Połącz ponownie”.';
-      shownSource = null;
+      clearFrame(source.name + ' · brak lokalnych bajtów. W oknie Sekwencja użyj „Połącz ponownie”.');
       return;
     }
     if (shownSource === sourceId && imageUrl) {
@@ -644,6 +646,9 @@ function renderSequencePreview(box, c) {
     image.onerror = () => {
       if (token !== imageToken) { URL.revokeObjectURL(nextUrl); return; }
       URL.revokeObjectURL(nextUrl);
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = null;
+      image.removeAttribute('src');
       image.hidden = true;
       shownSource = sourceId;
       info.textContent = source.name + ' · przeglądarka nie może wyświetlić źródła.';
