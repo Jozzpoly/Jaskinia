@@ -924,3 +924,45 @@ test('FM1a: zapis karty bez dziennika nie usuwa konfliktu zachowanego przez drug
   assert.equal(mock.lokalneWpisy.has(klucz), true,
     'zwykły zapis drugiej karty nie kasuje dziennika pierwszej karty');
 });
+
+test('FM1a: zwykłe odtworzenie z Miejsca działa w pamięci, gdy localStorage odmawia zapisu', async (t) => {
+  const zdalna = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalna } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  let stol = {
+    wersja: 1, aktywny: 'lokalny-start', uklady: [{
+      id: 'lokalny-start', nazwa: 'Start lokalny', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-start', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const handle = await podlaczPamiecPracowni({
+    stol,
+    stolPrzedStartem: stol,
+    getStolLokalny: () => stol,
+    czyLokalnyZapisIstnial: false,
+    przywroc: (nowy, { wymagajTrwalegoZapisu } = {}) => {
+      stol = nowy;
+      assert.equal(wymagajTrwalegoZapisu, false,
+        'zwykłe odtworzenie nie żąda trwałego zapisu jako warunku wyświetlenia');
+      return false;
+    },
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  assert.equal(stol.uklady[0].id, zdalna.aktywny,
+    'odtworzenie z Miejsca działa mimo braku trwałego magazynu');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, zdalna.aktywny);
+});
