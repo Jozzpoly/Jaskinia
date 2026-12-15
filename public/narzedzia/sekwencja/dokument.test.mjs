@@ -139,6 +139,19 @@ test('proposals are explicit, unmatched sources survive and exclusion is reversi
   assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'frame-a']);
 });
 
+test('excluded sources can be restored without reimporting or deleting the source', () => {
+  const repo = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'include' });
+  const created = repo.create({ sources: sources(), proposals: proposals() });
+  repo.exclude(created.document.id, 'frame-a');
+  assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'note']);
+  assert.equal(repo.include(created.document.id, 'frame-a').changed, true);
+  assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'note', 'frame-a']);
+  assert.equal(repo.get(created.document.id).sources.length, 3);
+  assert.equal(repo.include(created.document.id, 'frame-a').changed, false, 'a duplicate include is a no-op');
+  repo.undo(created.document.id);
+  assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'note']);
+});
+
 test('playback FPS is constrained and independent of the order history', () => {
   const repo = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'fps' });
   const created = repo.create({ sources: sources(), proposals: proposals() });
