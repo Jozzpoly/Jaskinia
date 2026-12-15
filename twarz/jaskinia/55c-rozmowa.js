@@ -387,7 +387,9 @@ function renderRozmowa(box, c) {
     stan.scroll = tok ? tok.scrollTop : null;
     const watki = rzWatki();
     rzDoczytajNazwy(watki.map(w => w.k).filter(k => k !== 'bez'));
-    const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : null;
+    // szerokie okno nie zostawia pustej połowy: bez wyboru pokazuje najnowszą rozmowę (kropka „nowe” zostaje, dopóki jej nie kliknie)
+    const naj = root.clientWidth >= 640 && watki.length ? watki.reduce((x, y) => (y.ost.utworzono > x.ost.utworzono ? y : x)) : null;
+    const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null;
     // a thread seen for the first time in this window (also after a reload, when the words arrive) opens at its end
     const ileTeraz = k ? watki.find(w => w.k === k).slowa.length : 0;
     if (k && (stan.ostKlucz !== k || !stan.ostIle)) stan.przewin = true;
@@ -433,6 +435,6 @@ function renderRozmowa(box, c) {
 Object.assign(TYPES, {
   // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key. live: the window keeps its own state (the
   // open thread, a draft, the scroll) and is not rebuilt when the library's data change; it reads the house itself
-  rozmowa: { group: 'misc', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa',
+  rozmowa: { group: 'all', key: 'rozmowa', live: true, liveKey: () => ['rozmowa'], fill: true, noZoom: true, name: 'Rozmowa', glyph: 't_rozmowa',
     desc: 'Wszystkie rozmowy o Twoich rzeczach w jednym oknie: kto napisał, przy czym i co czeka na Ciebie. Odpisujesz na dole, Enter wysyła.', render: renderRozmowa },
 });
