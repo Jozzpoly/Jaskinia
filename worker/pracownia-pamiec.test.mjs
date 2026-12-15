@@ -832,3 +832,29 @@ test('FM1a: świadome przyjęcie nowszego układu usuwa dziennik przegranej komp
     'przyjęcie nowszej wersji świadomie odrzuca zachowany dziennik');
   assert.equal(przygotowanie.stol.uklady[0].id, najnowsza.aktywny);
 });
+
+test('FM1a: odmowa trwałego zapisu lokalnego nie usuwa dziennika odzyskiwania', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t);
+  const { mock } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  const statusy = [];
+  const druga = await podlaczPamiecPracowni({
+    stol: przygotowanie.stol,
+    stolPrzedStartem: przygotowanie.stol,
+    getStolLokalny: () => przygotowanie.stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: () => false,
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 13, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(druga);
+  const odzyskane = statusy.findLast((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function');
+  assert.ok(odzyskane);
+  assert.equal(await odzyskane.odzyskaj(), 0);
+  assert.equal(statusy.some((s) => s.powod === 'lokalny-zapis-odrzucony'), true,
+    'adapter zgłasza brak potwierdzenia lokalnego zapisu');
+  assert.equal(mock.lokalneWpisy.has(klucz), true,
+    'przegrana kompozycja pozostaje w dzienniku i może zostać odzyskana później');
+});
