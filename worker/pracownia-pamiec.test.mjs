@@ -295,6 +295,47 @@ test('FM1a: lokalny układ sprzed wejścia i zapis Miejsca nie nadpisują się b
   assert.equal(mock.view.cechy.uklad.pracownia.uklady[0].id, 'lokalny-nowszy');
 });
 
+
+test('FM1a: świeże urządzenie bez lokalnego zapisu odtwarza kompozycję z Miejsca bez fałszywego konfliktu', async (t) => {
+  const zdalna = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ właściciela', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalna } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  const domyslnyUklad = U.ukladStartowy('przeglad');
+  const lokalnyStol = { wersja: 1, aktywny: domyslnyUklad.id, uklady: [domyslnyUklad] };
+  let przywrocono = null;
+  const statusy = [];
+
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    czyLokalnyZapisIstnial: false,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+
+  assert.ok(handle);
+  assert.equal(przywrocono?.aktywny, 'zdalny', 'świeże urządzenie powinno odtworzyć zapis Miejsca');
+  assert.equal(przywrocono?.uklady[0]?.nazwa, 'Układ właściciela');
+  assert.equal(statusy.some((s) => s.powod === 'rozne-kompozycje'), false,
+    'wygenerowany układ startowy nie jest pracą lokalną');
+  assert.equal(statusy.at(-1)?.powod, 'gotowe');
+  assert.equal(mock.ruchy.length, 0, 'odtworzenie nie tworzy ani nie nadpisuje zapisu');
+});
+
 test('FM1a: właściciel może wybrać istniejącą kompozycję z Miejsca bez jej przepisywania', async (t) => {
   const zdalny = {
     v: 1, aktywny: 'zdalny', uklady: [{
