@@ -15,7 +15,10 @@
 
 import { utworzMostSiedliska } from './siedlisko-most.mjs';
 
-const ZNANE_CZYTANIA = ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia', 'siedlisko'];
+const ZNANE_CZYTANIA = ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia', 'siedlisko', 'plik'];
+const DOMYSLNE_CZYTANIA = ZNANE_CZYTANIA.filter((co) => co !== 'plik');
+const TYPY_PLIKOW_CZYTANIA = new Set(['font/woff2', 'font/woff', 'font/ttf', 'font/otf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'application/octet-stream']);
+const LIMIT_PLIKU_CZYTANIA = 1_500_000;
 const DOZWOLONE_CO = ['poloz', 'odloz', 'przywroc', 'cofnij'];
 const POLA_RUCHU = ['rodzaj', 'cechy', 'rzecz', 'wersja', 'obszar', 'powod', 'do'];
 const POZIOMY = Object.assign(Object.create(null), { info: 'info', uwaga: 'warn', warn: 'warn', blad: 'error', error: 'error', flag: 'flag' });
@@ -89,11 +92,12 @@ const losowyOp = () => 'okno-' + Date.now().toString(36) + '-' + Math.random().t
 
 export function utworzGospodarzaOkna({
   czytajSciezke,
+  czytajBajty = null,
   zapiszRuch,
   ktoCzyta = () => ({ uczestnik: null, maKlucz: false }),
   pokolenie = 3,
   umie = [],
-  czytania = ZNANE_CZYTANIA,
+  czytania = DOMYSLNE_CZYTANIA,
   wolnoRuch = true,
   wolnoSiedlisko = pokolenie >= 3,
   tylkoSluchajBezGoscia = false,
@@ -162,7 +166,7 @@ export function utworzGospodarzaOkna({
       type: 'hi',
       v: 2,
       umowy,
-      ...(Array.isArray(umie) && umie.length ? { umie: [...umie] } : {}),
+      ...(Array.isArray(umie) && umie.length ? { umie: [...umie, ...(zbiorCzytan.has('plik') && typeof czytajBajty === 'function' && !umie.includes('read_file') ? ['read_file'] : [])] } : (zbiorCzytan.has('plik') && typeof czytajBajty === 'function' ? { umie: ['read_file'] } : {})),
     };
   }
 
@@ -338,6 +342,19 @@ export function utworzGospodarzaOkna({
           const d = await czytajSciezke(okno, sciezka);
           dane = { wartosci: d.wartosci, akt: d.akt, format: d.format };
           naUstawienia(okno, { nazwy: unikalne, dla: dlaPodane, dane });
+        } else if (co === 'plik') {
+          if (typeof czytajBajty !== 'function') throw new Error('ta twarz nie udostępnia bajtów plików w tym oknie');
+          if (typeof m.rzecz !== 'string' || !WZOR_ID.test(m.rzecz) || typeof m.odcisk !== 'string' || !/^[0-9a-f]{64}$/.test(m.odcisk)) {
+            throw new Error('plik wymaga identyfikatora rzeczy i dokładnego odcisku 64 znaków szesnastkowych');
+          }
+          const plik = await czytajBajty(okno, m.rzecz, m.odcisk);
+          if (!plik || !(plik.bajty instanceof ArrayBuffer) || plik.bajty.byteLength < 1 || plik.bajty.byteLength > LIMIT_PLIKU_CZYTANIA) {
+            throw new Error('gospodarz otrzymał nieprawidłowe bajty pliku albo plik przekracza 1 500 000 bajtów');
+          }
+          if (typeof plik.typ !== 'string' || !TYPY_PLIKOW_CZYTANIA.has(plik.typ) || plik.odcisk !== m.odcisk) {
+            throw new Error('typ albo odcisk odebranych bajtów nie zgadza się z niezmiennym plikiem');
+          }
+          dane = { rzecz: m.rzecz, odcisk: plik.odcisk, typ: plik.typ, bajty: plik.bajty };
         } else if (co === 'siedlisko') {
           dane = await mostSiedliska.czytajSiedlisko(okno, m, odp);
         }
