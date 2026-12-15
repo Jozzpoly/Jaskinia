@@ -99,6 +99,9 @@ const projekt = (id) => stan.dane.projekty.find((p) => p.id === id) || null;
 const uklad = () => stan.stol.uklady.find((u) => u.id === stan.stol.aktywny) || stan.stol.uklady[0];
 let pamiecPracowni = null;
 let licznikZmianStolu = 0;
+// Punkt odniesienia musi powstać przed pierwszym await-em (wczytajDane), bo użytkownik
+// może już wtedy zmieniać układ. Adapter porówna później, czy od tego momentu zaszły gesty.
+const LICZNIK_ZMIAN_STOLU_PRZY_WEJSCIU = licznikZmianStolu;
 function stanPamieciPracowni(w) {
   const etykieta = $('stan-pracowni');
   if (etykieta) {
@@ -1519,6 +1522,7 @@ async function polaczPamiecPracowni() {
       stol: stan.stol,
       getStolLokalny: () => stan.stol,
       getLicznikZmianLokalnych: () => licznikZmianStolu,
+      licznikZmianPrzyWejsciu: LICZNIK_ZMIAN_STOLU_PRZY_WEJSCIU,
       czyLokalnyZapisIstnial: STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM,
       przywroc: przywrocStolZMiejsca,
       adresProjektu: (id) => projekt(id)?.gra || null,
