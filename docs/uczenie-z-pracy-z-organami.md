@@ -569,9 +569,9 @@ R3b pokazało technicznie, że można stabilizować lokalny obiekt odniesienia b
 
 Repozytorium: [Jozz-Cave-Workbench](https://github.com/Jozzpoly/Jozz-Cave-Workbench)  
 Gałąź: `experiment/studio-r3c-inspector-ab-2026-12-15`  
-HEAD w chwili wpisu: `80b840b4753988fb9846327a33f7620bc36854ec`  
+HEAD w chwili wpisu: `48fb2e138d89200095cb73d58e976a27b2f017fb`  
 Draft PR: [#24 — direct handles vs numeric relation inspector](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24)  
-CI: [49458643385](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49458643385) — **IN PROGRESS**.
+CI: [49458802887](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49458802887) — **IN PROGRESS**.
 
 Dodano inspektor liczbowy kotwicy i kierunku obok bezpośrednich uchwytów. Oba sposoby modyfikują tę samą relację emitera, używają tej samej transakcji i historii undo. Edycja inspektora ma roboczy preview; zatwierdzenie zapisuje jeden gest, anulowanie przywraca stan. Podczas edycji świat ma pozostać żywy, a sam obiekt odniesienia stabilny. Wejście liczbowe jest walidowane; pointer gesture nie może połączyć się z aktywnym szkicem inspektora.
 
