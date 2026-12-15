@@ -8,6 +8,7 @@ function memoryStorage() {
     values,
     get(key) { return values.get(key) ?? null; },
     set(key, value) { values.set(key, value); },
+    keys(prefix) { return [...values.keys()].filter(key => key.startsWith(prefix)); },
   };
 }
 
@@ -59,6 +60,8 @@ test('a second repository recovers the manifest but not the original File refere
   const afterReload = createSequenceRepository({ storage });
   const restored = afterReload.get(created.document.id);
   assert.deepEqual(restored.order, ['frame-a', 'frame-b', 'note']);
+  assert.equal(afterReload.list().length, 1, 'a new Author window can discover the saved local manifest');
+  assert.equal(afterReload.list()[0].id, created.document.id);
   assert.equal(afterReload.file(created.document.id, 'frame-a'), null, 'the browser session owns File references');
   assert.equal(afterReload.persistenceState(created.document.id), true);
 });
