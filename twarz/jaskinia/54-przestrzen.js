@@ -85,20 +85,28 @@ function slowoPowod(mod, ids) {
   if (w.ok) return null;
   return w.powod === 'nic' ? t('Nic nie jest zaznaczone.') : t('Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.');
 }
-function slowoOpt(mod, zp, inst, ids) {
-  const p = mod.slowo.przyRzeczach({ ids, nazwa: przNazwa() }), a = inst.api;
+function slowoOpt(mod, zp, inst, ids, at) {
+  const a = inst.api;
   const dod = mod.slowo.okoPrzestrzeni({ widok: zp.bezDomu ? null : zp.widok, t: a.t, kamera: a.kamera(), lupa: a.lupa, zaznaczone: a.zaznaczone });
-  return { dotyczy: p.dotyczy, nazwy: p.nazwy, przy: mod.slowo.napisPrzy(p.nazwy), pominiete: p.pominiete.length ? p.pominiete.join(', ') : '', dolozOko: oko => mod.slowo.dolozOko(oko, dod) };
+  const dolozOko = oko => mod.slowo.dolozOko(oko, dod);
+  // bez zaznaczenia (puste miejsce, Ctrl+. nad Przestrzenią): słowo o tym widoku; w domu leży przy rzeczy widoku
+  if (!ids.length) {
+    const w = zp.bezDomu ? null : zp.widok, nazwa = t('widok „{0}”', 'Start');
+    return { dotyczy: w && mod.slowo.JEST_ID_DOMU.test(w) ? [w] : [], nazwy: [nazwa], przy: nazwa, pominiete: '', dolozOko, at };
+  }
+  const p = mod.slowo.przyRzeczach({ ids, nazwa: przNazwa() });
+  return { dotyczy: p.dotyczy, nazwy: p.nazwy, przy: mod.slowo.napisPrzy(p.nazwy), pominiete: p.pominiete.length ? p.pominiete.join(', ') : '', dolozOko, at };
 }
-/* Ctrl+. nad Przestrzenią (kursor albo fokus w jej oknie) z zaznaczeniem: słowo przy zaznaczonych zamiast uwagi o chwili */
+/* Ctrl+. nad Przestrzenią (kursor albo fokus w jej oknie): zawsze to samo okno słowa (R2, 15 XII: Muse raz dostał stare okno
+   „To mnie uwiera”); przy zaznaczonych, a bez zaznaczenia przy widoku; okno staje przy kursorze */
 function przSlowoZKlawisza() {
   for (const [id, p] of PRZ) {
     const a = p.inst && p.inst.api, box = p.box;
     if (!a || !box || !przModuly || !przSlowoMod) continue;
     if (!(box.matches(':hover') || box.contains(document.activeElement))) continue;
-    const z = a.zaznaczone;
-    if (!Array.isArray(z) || !z.length || slowoPowod(przSlowoMod, z)) continue;
-    return { box, opt: slowoOpt(przSlowoMod, p.zp, p.inst, z) };
+    const z = Array.isArray(a.zaznaczone) ? a.zaznaczone : [];
+    const ids = z.length && !slowoPowod(przSlowoMod, z) ? z : [];
+    return { box, opt: slowoOpt(przSlowoMod, p.zp, p.inst, ids, a.punkt || null) };
   }
   return null;
 }
@@ -143,10 +151,14 @@ function renderPrzestrzen(box, c) {
       powiedz: s0 => jtoast(s0),
       zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); },
       // słowo prosto z serca (zlecenie W): „Zostaw słowo przy …” z menu rzeczy, rodziny i pustego miejsca; okno pisania jest to samo co pod Ctrl+. (55-feedback.js)
-      slowoMozna: ids => (mod.slowo ? slowoPowod(mod, ids) : t('Słowo z serca się nie wczytało.')),
-      slowo: ids => { const o = inst && mod.slowo ? slowoOpt(mod, zp, inst, ids) : null; if (o) uwagaPop(box, null, o); },
+      slowoMozna: ids => (!mod.slowo ? t('Słowo z serca się nie wczytało.') : ids.length ? slowoPowod(mod, ids) : null),
+      // at: punkt na ekranie (prawy klik albo kursor), przy którym staje okno pisania
+      slowo: (ids, rodzaj, at) => { const o = inst && mod.slowo ? slowoOpt(mod, zp, inst, ids, at) : null; if (o) uwagaPop(box, null, o); },
       // the menu line says where the word goes: the owner's to the house and the agents, a guest's stays in this browser (as the dialog says)
-      slowoOpis: () => (miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : t('gość: zostanie w tej przeglądarce')),
+      slowoOpis: () => (miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce')),
+      // napis „gość: tylko w tej karcie” w pasku prowadzi do tych samych drzwi co okno słowa
+      wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
+        .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
     };
     const od = mod.odczucie && mod.odczucie.utworzOdczucie ? mod.odczucie.utworzOdczucie({ pokretlo: powloka.pokretlo }) : null;

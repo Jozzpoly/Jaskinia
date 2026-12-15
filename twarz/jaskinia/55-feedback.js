@@ -246,9 +246,35 @@ function domStanStart() {
   }).catch(e => logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))));
 }
 
-/* ---------- "to mnie uwiera": one line now, pinned to this second ---------- */
-/* opt: słowo z serca Przestrzeni ({dotyczy, nazwy, przy, pominiete, dolozOko}); to samo okno pisania, ale mówi, przy czym piszesz.
-   Ctrl+. (bez przycisku i bez przyrządu) nad Przestrzenią z zaznaczeniem otwiera je właśnie tak. */
+/* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------
+   11 XII Jozz pisał w sercu jako gość, nie wiedząc o tym: jego pochwała została w przeglądarce, a komunikat mówił „Uwaga
+   zapisana”. Drzwi to te same dwa gesty co na stronie Miejsca (public/drzwi.js, wczytywane dopiero tutaj, gdy są potrzebne):
+   przeglądarka podpisuje poświadczeniem, które już u niej leży; błąd przeglądarki pokazujemy dosłownie. */
+let drzwiSkrypt = null;
+function wczytajDrzwi() {
+  if (window.Drzwi) return Promise.resolve(window.Drzwi);
+  if (!drzwiSkrypt) drzwiSkrypt = new Promise((tak, nie) => {
+    const s = document.createElement('script');
+    s.src = new URL('/drzwi.js', location.href).href;
+    s.onload = () => (window.Drzwi ? tak(window.Drzwi) : nie(new Error(t('drzwi się nie wczytały'))));
+    s.onerror = () => { drzwiSkrypt = null; nie(new Error(t('drzwi się nie wczytały'))); };
+    document.head.append(s);
+  });
+  return drzwiSkrypt;
+}
+function wejdzJakoWlasciciel() {
+  return wczytajDrzwi()
+    .then(D0 => { if (!D0.umieDotkniecie()) throw new Error(t('ta przeglądarka nie umie wejść dotknięciem; wejdź linkiem-zaproszeniem')); return D0.wejdzDotknieciem(); })
+    .then(() => askDoor())
+    .then(ja => { if (!ja) throw new Error(t('drzwi wpuściły, ale dom nie widzi Twojej sesji')); logEv(t('wejście jako właściciel')); document.dispatchEvent(new CustomEvent('jk:wlasciciel')); return true; });
+}
+// skąd słowo idzie, jednym zdaniem: dla okna pisania i dla komunikatu po zapisie
+const slowoGosc = () => hasMiejsce() && !miejsceJa;
+
+/* ---------- słowo do agentów: jedno okno pisania, przypięte do tej sekundy ---------- */
+/* opt: słowo z serca Przestrzeni ({dotyczy, nazwy, przy, pominiete, dolozOko, at}); bez opt słowo o chwili i zaznaczonym
+   projekcie. Od 15 XII (R2) to jedno okno pod każdą drogą (flaga, Ctrl+., menu Przestrzeni): ten sam tytuł, zawsze
+   wiersz „przy:”, i mówi wprost, czy słowo dojdzie. Ctrl+. nad Przestrzenią mówi przy zaznaczonych albo przy widoku. */
 function uwagaPop(anchor, liveId, opt) {
   if (!anchor && !liveId && !opt && typeof przSlowoZKlawisza === 'function') { const z = przSlowoZKlawisza(); if (z) { anchor = z.box; opt = z.opt; } }
   const ctx = nowContext();
@@ -260,10 +286,20 @@ function uwagaPop(anchor, liveId, opt) {
     askState(le).then(s => { if (s && ctx.przyrzad) Object.assign(ctx.przyrzad, { stan: s.text, dane: s.data, stan_z: isoLocal(s.t) }); });
   }
   const tells = le && le.hello && le.hello.wants.includes('remark');
-  const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le)), !opt && ctx.projekt && t('projekt {0}', ctx.projekt)].filter(Boolean).join(' · ')
+  const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le))].filter(Boolean).join(' · ')
     + (tells ? ' · ' + t('przyrząd też ją dostanie') : '');
+  const przy = opt ? opt.przy : le ? t('przyrząd „{0}”', liveName(le)) : ctx.projekt ? t('projekt {0}', ctx.projekt) : t('ta chwila');
   let close = null;
-  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co Cię uwiera?'), placeholder: opt ? t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') : t('Co Cię uwiera albo cieszy? Jedno zdanie wystarczy.') });
+  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
+  const pokaz = { label: t('Pokaż'), act: () => openSettings('uwagi') };
+  // po zapisie zawsze jedno z dwóch: „doszło” albo „zostało tylko tutaj”; gość dostaje drzwi i to samo słowo idzie po wejściu
+  const doDomu = (text, gotowe) => slowoDoMiejsca(ctx, text, opt).then(sent => {
+    if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
+    if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), pokaz, 9000); }
+    else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).'), pokaz, 9000);
+    else jtoast(t('Nie doszło: ta rzecz nie ma jeszcze miejsca w domu, więc słowo zostało tylko w tej przeglądarce.'), pokaz, 9000);
+    gotowe?.();
+  });
   const ok = () => {
     const text = inp.value.trim();
     close();
@@ -272,27 +308,48 @@ function uwagaPop(anchor, liveId, opt) {
     const saved = saveUwagi();
     if (le) remarkToLive(le, text, ctx.t);
     logEv(t('uwaga: {0}', noteTitle(text)));
-    const local = () => jtoast(saved ? t('Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Uwagi i paczka.', uwagi.length) : t('Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Uwagi i paczka.'),
-      { label: t('Pokaż'), act: () => openSettings('uwagi') });
-    if (!miejsceJa) { local(); return; }
-    slowoDoMiejsca(ctx, text, opt).then(sent => {
-      if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
-      if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t(opt ? 'Słowo zapisane w domu i wysłane do agentów (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.' : 'Uwaga zapisana w domu i wysłana do agentów (przy projekcie {0}). Ich odpowiedź pojawi się pod nią: Ustawienia → Uwagi.', ctx.projekt || '?'), { label: t('Pokaż'), act: () => openSettings('uwagi') }); }
-      else if (sent === false) jtoast(t('Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Uwagi i paczka).'), { label: t('Pokaż'), act: () => openSettings('uwagi') });
-      else local();
-    });
+    if (!saved && !miejsceJa) { jtoast(t('Nie doszło i nie zapisało się nawet tutaj: ta przeglądarka nie daje miejsca. Skopiuj słowo, zanim zamkniesz kartę.'), pokaz, 12000); return; }
+    if (miejsceJa) { doDomu(text); return; }
+    if (!hasMiejsce()) { jtoast(t('Zostało tylko w tej przeglądarce: ta strona nie ma domu, więc do agentów nie poszło.'), pokaz, 9000); return; }
+    jtoast(t('Zostało tylko w tej przeglądarce: jesteś tu gościem, więc do agentów nie poszło.'),
+      { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', String(e && e.message || e).slice(0, 160)), pokaz, 12000)) }, 15000);
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
-  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': opt ? t('Słowo do agentów') : t('To mnie uwiera') },
-    h('h3', { text: opt ? t('Słowo do agentów') : t('To mnie uwiera') }),
-    opt ? h('p', { class: 'uw-przy', title: opt.nazwy.join(', ') }, h('b', { text: t('przy: {0}', opt.przy) }), opt.pominiete ? h('small', { text: ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) }) : null) : null,
-    h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
+  // gość widzi to na górze, dużym zwykłym zdaniem, z drzwiami obok; tekst w polu czeka, a po wejściu to samo okno wysyła do domu
+  const dokad = h('p', { class: 'uw-dokad' });
+  const goscZd = h('p', { class: 'uw-gosc-z' });
+  const goscStan = h('small', { class: 'uw-gosc-s', role: 'status' });
+  const drzwiB = h('button', { class: 'btn uw-drzwi', type: 'button', text: t('Wejdź jako właściciel'), onclick: () => {
+    drzwiB.disabled = true; goscStan.textContent = t('Przeglądarka pyta o odcisk albo PIN…');
+    wejdzJakoWlasciciel().then(() => { rysujDokad(); inp.focus(); }).catch(e => { drzwiB.disabled = false; goscStan.textContent = t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)); });
+  } });
+  const gosc = h('div', { class: 'uw-gosc', hidden: true }, goscZd, h('div', { class: 'jk-row' }, drzwiB, goscStan));
+  function rysujDokad() {
+    const g = slowoGosc();
+    gosc.hidden = !g && hasMiejsce();
+    drzwiB.hidden = !hasMiejsce();
+    goscZd.textContent = hasMiejsce() ? t('Jesteś tu jako gość: to słowo nie dojdzie do agentów, zostanie tylko w tej przeglądarce.') : t('Ta strona nie ma domu: słowo zostanie tylko w tej przeglądarce.');
+    if (!hasMiejsce()) gosc.hidden = false;
     // where the remark goes (10 Dec: a guest was not told it stays in his browser; the owner's goes to the house and the agents)
-    h('p', { class: 'uw-dokad', text: miejsceJa ? t('Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.') : t('Zostanie tylko w tej przeglądarce.') }),
+    dokad.textContent = miejsceJa ? t('Pójdzie do domu i do agentów; zostanie też w tej przeglądarce.') : '';
+    dokad.hidden = !miejsceJa;
+    pomin.hidden = !miejsceJa; // gość i tak pisze tylko tutaj: „pominięte” przy nim nic nie mówi
+  }
+  const pomin = h('small', { text: opt && opt.pominiete ? ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) : '' });
+  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Słowo do agentów') },
+    h('h3', { text: t('Słowo do agentów') }),
+    gosc,
+    h('p', { class: 'uw-przy', title: opt ? opt.nazwy.join(', ') : przy }, h('b', { text: t('przy: {0}', przy) }), pomin),
+    h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
+    dokad,
     inp,
     h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
-  close = showPopover(el, anchor || bar.querySelector('.jk-uw-b') || bar);
+  rysujDokad();
+  // nie wiemy jeszcze, czyja to przeglądarka (drzwi nie były pytane): pytamy teraz, okno poprawia zdanie, gdy przyjdzie odpowiedź
+  if (miejsceJa === null && hasMiejsce()) askDoor().then(() => { if (el.isConnected) rysujDokad(); });
+  // okno staje przy kursorze albo przy rzeczy (opt.at, współrzędne ekranu), a nie w rogu okna Przestrzeni; showPopover trzyma je w ekranie
+  close = showPopover(el, anchor || bar.querySelector('.jk-uw-b') || bar, opt && opt.at ? opt.at : null);
   inp.focus();
 }
 
@@ -436,6 +493,27 @@ SET_SECTIONS.uwagi = (c, draw) => {
       jlog.length ? h('div', { class: 'set-acts' }, h('button', { class: 'btn ghost', type: 'button', onclick: e => askPop(e.currentTarget, { text: t('Wyczyścić dziennik ({0} wpisów)? Uwagi zostają.', jlog.length), ok: t('Wyczyść'), okClass: 'warn' }, () => { jlog = []; saveLog(); draw(); }) }, icon('trash', 14), t('Wyczyść dziennik'))) : null));
 };
 SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwagi', 'Uwagi i paczka', 'flag']);
+
+/* ---------- cofanie mówi jednym wierszem, który się odświeża (R2, 15 XII 2026, linia Fable) ----------
+   11 XII sześć Ctrl+Z dało w nagraniu Jozza stos „Cofnięte: …”, nachodzących na siebie i uciętych u góry. Komunikat cofania
+   i ponawiania zastępuje teraz poprzedni z tej samej serii (z licznikiem), zamiast dokładać nowy wiersz. Właściwe miejsce
+   to jtoast w 50-shell.js; tu tylko nakładka, bo tamten plik prowadzą dziś inne linie. Inne komunikaty bez zmian. */
+{
+  const jtoast0 = jtoast;
+  const SERIA = /^(Cofnięt|Ponowion|Undone|Redone|Last move undone|Layout saved at|Nie ma czego|Nothing to)/;
+  let seria = null;
+  jtoast = function (msg, action, ms) {
+    if (!SERIA.test(String(msg || ''))) return jtoast0(msg, action, ms);
+    const n = seria && seria.el.isConnected ? seria.n + 1 : 1;
+    if (n > 1) seria.el.remove();
+    jtoast0(msg, action, ms);
+    const el = toastBox && toastBox.lastElementChild;
+    if (!el) { seria = null; return; }
+    el.classList.add('jk-toast-seria');
+    if (n > 1) { const s = el.querySelector('span'); if (s) s.textContent = msg + '  ·  ' + t('{0}. z rzędu', n); }
+    seria = { el, n };
+  };
+}
 
 /* ---------- what gets logged without anyone asking ---------- */
 addEventListener('error', e => logEv(t('błąd: {0}', (e.message || '?') + (e.filename ? '' : ''))));

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-15T19:47Z">
+<html lang="pl" data-build="8.0 2026-12-15T20:05Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T19%3A47Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T20%3A05Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1073,6 +1073,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-uwaga .uw-ctx { margin: 0 0 8px; font-size: 11.5px; color: var(--ink-3); font-family: var(--font-code); font-variation-settings: "MONO" 1; }
 .jk-uwaga textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .jk-uwaga .uw-hint { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+/* gość: duże zwykłe zdanie na górze, drzwi obok (R2, 15 XII) */
+.jk-uwaga .uw-gosc { margin: 2px 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--hand) 55%, transparent); background: color-mix(in srgb, var(--hand) 10%, transparent); }
+.jk-uwaga .uw-gosc[hidden] { display: none; }
+.jk-uwaga .uw-gosc-z { margin: 0 0 8px; font-size: 15px; line-height: 1.35; font-weight: 650; color: var(--ink); }
+.jk-uwaga .uw-gosc .jk-row { align-items: center; flex-wrap: wrap; gap: 8px; }
+.jk-uwaga .uw-gosc-s { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.jk-uwaga .uw-dokad[hidden] { display: none; }
+.jk-toast-seria span { font-variant-numeric: tabular-nums; }
 .set-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); margin: 4px 0 10px; cursor: pointer; }
 .set-log { list-style: none; margin: 6px 0 10px; padding: 8px 10px; max-height: 260px; overflow: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--ground-2); font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 11.5px; line-height: 1.55; }
 .set-log li { display: flex; gap: 10px; color: var(--ink-2); }
@@ -2191,6 +2199,11 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .prz-szukaj { width: 84px; font-size: 11.5px; padding: 1px 5px; background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }
 .jk .prz-zapis { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .jk.phone .prz-zapis, .jk.phone .prz-start { display: none; }
+/* R2 (15 XII): „gość: tylko w tej karcie” prowadzi do drzwi; wieść w pasku mówi, co się właśnie stało, i gaśnie */
+.jk .prz-zapis.drzwi { cursor: pointer; color: var(--hand); text-decoration: underline dotted; text-underline-offset: 3px; }
+.jk .prz-wiesc { font-size: 12px; color: var(--ink); background: color-mix(in srgb, var(--hand) 14%, transparent); border: 1px solid color-mix(in srgb, var(--hand) 45%, transparent); border-radius: 999px; padding: 1px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; max-width: 52%; transition: opacity .35s; }
+.jk .prz-wiesc[hidden] { display: none; }
+.jk .prz-wiesc.gasnie { opacity: 0; }
 /* "Czeka na Ciebie" (55b-czeka.js, 10 Dec 2026): the count in the bar and the window */
 .jk-cz-b { display: inline-flex; align-items: center; gap: 3px; height: var(--ib); padding: 0 6px; border: 0; border-radius: 6px; background: var(--plate-2); color: var(--hand); cursor: pointer; flex: none; font: inherit; font-size: 12px; font-weight: 600; }
 .jk-cz-b[hidden] { display: none; }
