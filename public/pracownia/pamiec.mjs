@@ -278,7 +278,7 @@ export async function podlaczPamiecPracowni({
       dokument.uklad[x.klucz] = x.nasze;
     }
     const odzyskanaKompozycja = dokument.uklad.pracownia;
-    if (!odzyskanaKompozycja || !odtworz(odzyskanaKompozycja)) return 0;
+    if (!odzyskanaKompozycja || !odtworz(odzyskanaKompozycja, { wymagajTrwalegoZapisu: true })) return 0;
 
     // Lokalny stół został już zapisany. Teraz można bezpiecznie zatwierdzić
     // odzyskanie w silniku i usunąć minimalny dziennik konfliktu.
@@ -343,7 +343,7 @@ export async function podlaczPamiecPracowni({
   let poprawnieZainicjowano = true;
   let ostatniaKompozycja = null;
   let wymagaWyboruLokalnegoZdalnego = false;
-  const odtworz = (wartosc) => {
+  const odtworz = (wartosc, { wymagajTrwalegoZapisu = false } = {}) => {
     if (!wartosc) return false;
     const ekran = ekranTeraz();
     if (!ekran) return false;
@@ -353,10 +353,10 @@ export async function podlaczPamiecPracowni({
       onStatus({ tryb: 'problem', powod: wynik.powod, opis: 'Zapisana kompozycja ma nieznany albo uszkodzony format. Lokalnego układu nie nadpisuję.' });
       return false;
     }
-    // Powłoka może zweryfikować trwały zapis lokalnego stołu. Odmowa oznacza,
-    // że nie wolno usuwać dziennika odzyskiwania.
-    const trwalePrzywrocono = przywroc(wynik.stol);
-    if (trwalePrzywrocono === false) {
+    // Zwykłe odtwarzanie może działać także w pamięci, gdy localStorage jest niedostępny.
+    // Tylko odzyskanie przegranej pracy wymaga potwierdzenia trwałego zapisu przed usunięciem dziennika.
+    const trwalePrzywrocono = przywroc(wynik.stol, { wymagajTrwalegoZapisu });
+    if (wymagajTrwalegoZapisu && trwalePrzywrocono === false) {
       onStatus({ tryb: 'problem', powod: 'lokalny-zapis-odrzucony', opis: 'Nie udało się potwierdzić trwałego zapisu lokalnego układu. Zachowuję dziennik odzyskiwania.' });
       return false;
     }
