@@ -1509,17 +1509,19 @@ setInterval(opiszDane, 30000);
 addEventListener('pagehide', zapiszSciane);
 
 function przywrocStolZMiejsca(nowy) {
-  stan.stol = U.naprawStol(nowy);
-  stan.wstecz = [];
-  stan.naprzod = [];
+  const przywracany = U.naprawStol(nowy);
   let trwaleZapisano = false;
   try {
-    const tresc = JSON.stringify(stan.stol);
+    const tresc = JSON.stringify(przywracany);
     localStorage.setItem(KLUCZ_STOLU, tresc);
     trwaleZapisano = localStorage.getItem(KLUCZ_STOLU) === tresc;
-  } catch { /* lokalny stół działa w pamięci, ale dziennika odzyskiwania nie wolno jeszcze kasować */ }
+  } catch { /* bez trwałego zapisu zachowujemy dotychczasowy stół i dziennik odzyskiwania */ }
+  if (!trwaleZapisano) return false;
+  stan.stol = przywracany;
+  stan.wstecz = [];
+  stan.naprzod = [];
   rysuj();
-  return trwaleZapisano;
+  return true;
 }
 async function polaczPamiecPracowni() {
   try {
