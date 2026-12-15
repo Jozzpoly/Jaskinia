@@ -21,21 +21,14 @@
 :root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}
 body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
 .download-button:disabled{opacity:.55;cursor:wait}
+.shell{padding-top:12px}.intro{padding:4px 2px 10px}.frame-list{max-height:210px}
 
 </style>
 </head>
 <body>
   <main class="shell">
-    <header class="topbar">
-      <div class="brand" aria-label="Jaskinia"><span class="brand-mark">J</span><span>Jaskinia</span></div>
-      <span class="top-separator">/</span>
-      <span class="tool-name">GIF Maker</span>
-      <span class="spacer"></span>
-      <span class="local-badge"><span></span> Pliki zostają na Twoim urządzeniu</span>
-    </header>
-
-    <section class="intro">
-      <p class="eyebrow">PRZYRZĄD JASKINI · F1</p>
+<section class="intro">
+      
       <h1>PNG <span>→</span> GIF</h1>
       <p>Wrzuć klatki renderu, zobacz ruch, weź GIF. Wszystko zostaje na Twoim urządzeniu.</p>
     </section>
@@ -2865,7 +2858,7 @@ if(GUEST_MODE) window.parent.postMessage({jaskinia:1,type:"hello",name:"GIF Make
 // Plik idzie na pasek od razu po zrobieniu: dwa kliknięcia (Zrób GIF, Pobierz), a pobranie zostaje jego gestem w pasku gospodarza.
 async function oddajNaPasek(blob, filename) {
   const a=$("download-link"); a.disabled=true; a.textContent="Oddaję plik na pasek…";
-  try { await requestHostExport(blob, filename); a.textContent="Plik czeka na pasku pod oknem"; $("export-status").textContent="Gotowe: "+filename+" ("+opisRozmiaru(blob.size)+"). Kliknij „Pobierz” na pasku pod oknem."; }
+  try { await requestHostExport(blob, filename); a.classList.remove("primary"); a.classList.add("secondary"); a.textContent="Oddaj jeszcze raz"; $("export-status").textContent="Gotowe: "+filename+" ("+opisRozmiaru(blob.size)+"). Kliknij „Pobierz” na pasku pod oknem."; }
   catch (error) { a.textContent="Oddaj na pasek jeszcze raz"; $("export-status").textContent=error instanceof Error?error.message:"Nie udało się oddać pliku."; }
   finally { a.disabled=false; }
 }
