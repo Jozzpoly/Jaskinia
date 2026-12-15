@@ -3,6 +3,7 @@ const VERSION = 2;
 const STORAGE_PREFIX = 'jaskinia:sekwencja:v2:';
 const HISTORY_LIMIT = 50;
 const DOCUMENT_LIMIT_BYTES = 1_500_000;
+const MANIFEST_IMPORT_LIMIT_BYTES = 8 * 1024 * 1024;
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const normalPath = value => String(value || '').split(String.fromCharCode(92)).join('/').normalize('NFC');
@@ -188,7 +189,17 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
   }
 
   function importDocument(value) {
-    const imported = clone(value);
+    let encoded;
+    try { encoded = JSON.stringify(value); } catch {
+      return { imported: false, conflict: false, error: 'Manifest nie daje się zapisać jako JSON.' };
+    }
+    if (typeof encoded !== 'string' || byteLength(encoded) > MANIFEST_IMPORT_LIMIT_BYTES) {
+      return { imported: false, conflict: false, error: 'Manifest przekracza limit importu 8 MiB.' };
+    }
+    let imported;
+    try { imported = JSON.parse(encoded); } catch {
+      return { imported: false, conflict: false, error: 'Manifest nie jest poprawnym JSON.' };
+    }
     const id = imported && imported.id;
     if (!validDocument(imported, id)) {
       return { imported: false, conflict: false, error: 'Manifest nie ma obsługiwanego schematu albo jest niekompletny.' };
