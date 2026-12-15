@@ -17,7 +17,7 @@
    Cost of opening (x-koszt at his address, 15 Dec): the words (spis rodzaj=slowo/1, ile=300) 49 to 69 rows read for 22
    words, the participants about 15; names of things come from what the face already holds (projects, agents' tools) and,
    for the rest, one read per thing at most once per browser (kept in localStorage). Later reads: when the house's channel
-   says a new act (at most once per 20 s), when the tab comes back and at most
+   says a new act (at most once per 6 s), when the tab comes back and at most
    every two minutes while the window is open; each time the whole list (asking only for what changed costs more, see
    rzCzytaj).
    Writing: only through the owner's door (as everywhere in this face). His answer is a slowo/1 at the same things, with
@@ -362,7 +362,7 @@ function renderRozmowa(box, c) {
     for (const x of zeSlowa.get(s.id) || []) el.append(h('button', { class: 'rz-odnoga', type: 'button', onclick: () => otworz(x.k) }, h('span', { text: '↳' }), h('b', { text: x.tytul }), h('small', { text: tn(x.slowa.length, 'słowo', 'słowa', 'słów') })));
     return el;
   }
-  function rysujWatek(w) {
+  function rysujWatek(w, zostawPole) {
     if (!w) {
       watek.replaceChildren(h('div', { class: 'rz-pusto' }, RZ.slowa.size
         ? [h('b', { text: t('Wybierz rozmowę z listy.') }), ' ', t('Każda rozmowa to jedna rzecz, przy której leżą słowa: projekt, narzędzie albo dom.')]
@@ -400,7 +400,8 @@ function renderRozmowa(box, c) {
       jeden ? h('button', { class: 'rz-chip rz-schowaj', type: 'button', title: t('Schowaj czat'), 'aria-label': t('Schowaj czat'), text: '×', onclick: () => c.schowaj() }) : null,
       jeden || w.wszyscy || w.nowy ? null : h('button', { class: 'rz-chip rz-pinb', type: 'button', 'aria-pressed': pin ? 'true' : 'false', title: pin ? t('Odepnij tę rozmowę') : t('Przypnij tę rozmowę na górze listy'), 'aria-label': pin ? t('Odepnij') : t('Przypnij'),
         onclick: () => { const p = { ...przypiete() }; if (pin) delete p[w.k]; else p[w.k] = 1; ustaw({ przypiete: p }); stan.przewin = false; rysuj(); } }, icon('pin', 13), h('span', { text: pin ? t('Odepnij') : t('Przypnij') })));
-    watek.replaceChildren(gl, tok, pole(w));
+    const byly = zostawPole ? ['.rz-gl', '.rz-tok', '.rz-pisz'].map(x => watek.querySelector(':scope > ' + x)) : [];
+    if (byly.length && byly.every(Boolean)) { byly[0].replaceWith(gl); byly[1].replaceWith(tok); } else watek.replaceChildren(gl, tok, pole(w));
     if (stan.przewin) requestAnimationFrame(() => { tok.scrollTop = tok.scrollHeight; });
     else if (stan.scroll != null) tok.scrollTop = stan.scroll;
   }
@@ -468,11 +469,11 @@ function renderRozmowa(box, c) {
       h('div', { class: 'rz-wiersz' }, ta, wy), kom);
   }
   function rysuj() {
-    // never under his hand: a redraw while he types waits until he leaves the field (the draft is kept anyway)
+    // never under his hand: while the field has the cursor only the words and the list are drawn again, the field itself stays
+    // (15 Dec: the whole redraw used to wait until he left the field, so an answer he was waiting for never came up)
     const a = document.activeElement;
-    if (a && root.contains(a) && a.classList.contains('rz-in') && !stan.wymus) { stan.czeka = true; return; }
-    const bylFokus = !!(a && root.contains(a) && a.classList.contains('rz-in'));
-    stan.wymus = false; stan.czeka = false;
+    const bylFokus = !!(a && root.contains(a) && a.classList.contains('rz-in')), podReka = bylFokus && !stan.wymus;
+    stan.wymus = false;
     const tok = watek.querySelector('.rz-tok');
     stan.scroll = tok ? tok.scrollTop : null;
     if (jeden) { const z = jeden(), kk = rzKlucz(z.dotyczy); if (z.dotyczy.length && !RZ.puste.has(kk)) RZ.puste.set(kk, { k: kk, dotyczy: z.dotyczy }); stan.domyslny = z.dotyczy.length ? kk : null; }
@@ -486,18 +487,17 @@ function renderRozmowa(box, c) {
     const dom0 = rzWszyscyId(), naj = jeden ? watki.find(w => w.k === stan.domyslny) : root.clientWidth >= 640 ? watki.find(w => w.k === dom0) || watki.find(w => w.ost) || null : null;
     const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null;
     // a thread seen for the first time in this window (also after a reload, when the words arrive) opens at its end
-    const ileTeraz = k ? watki.find(w => w.k === k).slowa.length : 0;
+    const ileTeraz = k ? watki.find(w => w.k === k).slowa.length : 0, zostaw = podReka && stan.ostKlucz === k;
+    if (zostaw && ileTeraz > (stan.ostIle || 0)) stan.przewin = true; // nowe słowo w rozmowie, którą ma otwartą
     if (k && (stan.ostKlucz !== k || !stan.ostIle)) stan.przewin = true;
     stan.ostKlucz = k; stan.ostIle = ileTeraz;
     root.classList.toggle('otwarty', !!k);
     if (!jeden) rysujListe(watki, k);
-    rysujWatek(watki.find(w => w.k === k) || null);
+    rysujWatek(watki.find(w => w.k === k) || null, zostaw);
     stan.przewin = false;
     if (stan.blysk) { const b = stan.blysk; stan.blysk = null; requestAnimationFrame(() => { const el = watek.querySelector('#rz-' + CSS.escape(b)); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('blysk'); } }); }
-    if (bylFokus) { const ta = watek.querySelector('.rz-in'); if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+    if (bylFokus && !zostaw) { const ta = watek.querySelector('.rz-in'); if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } }
   }
-  // a new word while he types: the list and the thread are drawn again when he leaves the field or sends
-  root.addEventListener('focusout', () => setTimeout(() => { if (stan.czeka && !root.contains(document.activeElement)) rysuj(); }, 0));
   const rysujZDomu = () => { if (c.win.st.watek) oznaczPrzeczytane(c.win.st.watek); rysuj(); };
   szukaj.addEventListener('input', () => { c.win.st.szukaj = szukaj.value; c.save(); rysujListe(rzWatki(), c.win.st.watek || null); });
   szukaj.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowDown') { e.preventDefault(); lista.querySelector('.rz-r')?.focus(); } else if (e.key === 'Escape' && szukaj.value) { e.preventDefault(); szukaj.value = ''; c.win.st.szukaj = ''; c.save(); rysujListe(rzWatki(), c.win.st.watek || null); } });
@@ -511,13 +511,16 @@ function renderRozmowa(box, c) {
   const ro = new ResizeObserver(() => { const w0 = root.clientWidth; const was = root.classList.contains('waski'); root.classList.toggle('waski', !!jeden || (w0 > 0 && w0 < 640)); if (was !== root.classList.contains('waski')) { stan.wymus = true; rysuj(); } });
   ro.observe(root);
   RZ.rysuj.add(rysujZDomu);
-  const naAkt = () => { clearTimeout(stan.aktT); stan.aktT = setTimeout(() => rzCzytaj(20e3), 1500); /* the channel says every act of the house: at most one read per 20 s */ };
+  // the channel says every act of the house: at most one read per 6 s, and an act that comes sooner waits its turn instead of
+  // being lost until the next round (15 Dec: an answer did not come up for two minutes)
+  const naAkt = () => { if (stan.aktT) return; stan.aktT = setTimeout(() => { stan.aktT = 0; rzCzytaj(5500); }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) rzCzytaj(); };
   const naRozmowe = () => rysuj();
   document.addEventListener('jk:akt', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
-  const co = setInterval(() => { if (!document.hidden) rzCzytaj(); }, RZ_CO_ILE);
+  // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
+  const co = setInterval(() => { if (document.hidden) return; if (miejsceJa) askRozmowa(); rzCzytaj(); }, RZ_CO_ILE + 1500);
   const czekaDraw = () => rysujListe(rzWatki(), c.win.st.watek || null);
   CZ.rysuj.add(czekaDraw);
   c.onDispose(() => { RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
