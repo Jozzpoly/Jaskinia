@@ -119,17 +119,31 @@ function askDoor() {
     .then(r => (r.ok ? r.json() : null)).then(d => (miejsceJa = !!(d && typeof d.poswiadczen === 'number')))
     .catch(() => (miejsceJa = false));
 }
+/* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
+   jadą z nim nigdy. liveAdres(e) z 52-przyrzady.js (Opus Code), gdy jest; ten skrawek i tak tnie to, co po `?` i `#`.
+   Sprawdzian: worker/feedback-slowo.test.mjs wycina tę funkcję z pliku i sprawdza ją w Node. */
+function adresBezSekretow(a) {
+  if (typeof a !== 'string' || !a) return null;
+  const i = a.search(/[?#]/);
+  return (i < 0 ? a : a.slice(0, i)).slice(0, 300) || null;
+}
+// Słowo bez zaznaczonego projektu i bez opt leży przy Jaskini (Fable, 15 XII: żadne jego słowo nie zostaje bez miejsca).
+function slowoPrzyDomyslnie() {
+  const ids = D.estate && D.estate.zrodla && D.estate.zrodla.repo_id || {};
+  const sel = store && store.sel && ids[store.sel] ? store.sel : null;
+  return sel ? { nazwa: R[sel]?.short || sel, id: ids[sel] } : ids.Jaskinia ? { nazwa: 'Jaskinia', id: ids.Jaskinia } : { nazwa: 'Jaskinia', id: null };
+}
 // opt (słowo z serca Przestrzeni, 54-przestrzen.js): {dotyczy: rzeczy w domu, dolozOko: oko => oko z widokiem i stanem Przestrzeni};
-// bez opt wszystko jak było: słowo przy zaznaczonym projekcie
-function slowoDoMiejsca(ctx, text, opt) {
-  const id = store && store.sel && D.estate.zrodla && D.estate.zrodla.repo_id ? D.estate.zrodla.repo_id[store.sel] : null;
+// bez opt: słowo przy zaznaczonym projekcie, a bez zaznaczenia przy Jaskini. le: przyrząd, który jedzie ze słowem (adres bez sekretów)
+function slowoDoMiejsca(ctx, text, opt, le) {
+  const id = slowoPrzyDomyslnie().id;
   const dotyczy = opt ? opt.dotyczy : id ? [id] : [];
   if (!miejsceJa || !dotyczy.length) return Promise.resolve(null);
   // the Miejsce checks the eye's state (worker/oko.mjs): a short face name, a version, the act the face knew, and `widok` only as
   // the id of a widok/1 thing, so the layout's name rides in `stan`
   const akt = Number.isInteger(D.estate.zrodla.akt) ? D.estate.zrodla.akt : 0;
   let oko = { twarz: 'jaskinia', wersja: (VER + ' ' + builtShort()).slice(0, 80), akt, ekran: { szer: innerWidth, wys: innerHeight, dotyk: !!phone },
-    stan: { uklad: ctx.u, okno: ctx.okno, typ: ctx.typ, projekt: ctx.projekt, max: ctx.max, ...(ctx.przyrzad ? { przyrzad: ctx.przyrzad.nazwa || ctx.przyrzad.adres || null } : {}) } };
+    stan: { uklad: ctx.u, okno: ctx.okno, typ: ctx.typ, projekt: ctx.projekt, max: ctx.max, ...(ctx.przyrzad ? { przyrzad: ctx.przyrzad.nazwa || adresBezSekretow(le && typeof liveAdres === 'function' ? liveAdres(le) : ctx.przyrzad.adres) || null } : {}) } };
   if (JSON.stringify(oko).length > 2000) oko.stan = { uklad: ctx.u, projekt: ctx.projekt };
   if (opt && opt.dolozOko) oko = opt.dolozOko(oko); // widok i stan.przestrzen; samo pilnuje 2000 znaków
   const op = 'jk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
@@ -147,6 +161,8 @@ function slowoDoMiejsca(ctx, text, opt) {
    minutes, and says once, quietly, when a new answer came. A remark knows its thing in the house by u.dom (set when it
    was sent); remarks from before, or from the other device, are matched by text and moment. */
 const KEY_ROZ = 'jaskinia:rozmowa:widziane';
+// „Pokaż” przy słowie i przy nowych odpowiedziach: okno „Rozmowa” (gałąź fable/okno-rozmowa), gdy już jest; inaczej ustawienia jak dotąd
+const pokazRozmowe = () => { if (typeof TYPES !== 'undefined' && TYPES.rozmowa) location.hash = '#rozmowa'; else openSettings('uwagi'); };
 let rozmowaDomu = null, rozmowaT = 0;
 const widziane = () => { try { return new Set(arr(JSON.parse(lsGet(KEY_ROZ) || '[]'))); } catch { return new Set(); } };
 function askRozmowa(force) {
@@ -163,7 +179,7 @@ function askRozmowa(force) {
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
         jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
-          { label: t('Pokaż'), act: () => openSettings('uwagi') }, 12000);
+          { label: t('Pokaż'), act: pokazRozmowe }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
       }
@@ -288,12 +304,12 @@ function uwagaPop(anchor, liveId, opt) {
   const tells = le && le.hello && le.hello.wants.includes('remark');
   const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le))].filter(Boolean).join(' · ')
     + (tells ? ' · ' + t('przyrząd też ją dostanie') : '');
-  const przy = opt ? opt.przy : le ? t('przyrząd „{0}”', liveName(le)) : ctx.projekt ? t('projekt {0}', ctx.projekt) : t('ta chwila');
+  const przy = opt ? opt.przy : le ? t('przyrząd „{0}”', liveName(le)) : slowoPrzyDomyslnie().nazwa;
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
-  const pokaz = { label: t('Pokaż'), act: () => openSettings('uwagi') };
+  const pokaz = { label: t('Pokaż'), act: pokazRozmowe };
   // po zapisie zawsze jedno z dwóch: „doszło” albo „zostało tylko tutaj”; gość dostaje drzwi i to samo słowo idzie po wejściu
-  const doDomu = (text, gotowe) => slowoDoMiejsca(ctx, text, opt).then(sent => {
+  const doDomu = (text, gotowe) => slowoDoMiejsca(ctx, text, opt, le).then(sent => {
     if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
     if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), pokaz, 9000); }
     else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).'), pokaz, 9000);
