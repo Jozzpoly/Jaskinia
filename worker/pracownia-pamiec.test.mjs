@@ -22,6 +22,7 @@ function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, 
   let akt = 0;
   const ruchy = [];
   const odczyty = [];
+  const operacjeMagazynu = [];
   const lokal = new Map();
   const timery = [];
   const zadania = [];
@@ -37,8 +38,14 @@ function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, 
   }
   globalThis.localStorage = {
     getItem: (k) => lokal.get(k) ?? null,
-    setItem: (k, v) => lokal.set(k, v),
-    removeItem: (k) => lokal.delete(k),
+    setItem: (k, v) => {
+      operacjeMagazynu.push({ rodzaj: 'zapis', klucz: k, wartosc: String(v) });
+      lokal.set(k, v);
+    },
+    removeItem: (k) => {
+      operacjeMagazynu.push({ rodzaj: 'usun', klucz: k });
+      lokal.delete(k);
+    },
   };
   globalThis.document = {
     visibilityState: 'visible',
@@ -98,6 +105,7 @@ function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, 
   return {
     ruchy, odczyty, timery, zadania, kluczTestowy: KLUCZ_TESTOWY,
     ustawZdalnyWidok(nowy) { view = nowy; akt += 2; },
+    get operacjeMagazynu() { return operacjeMagazynu.slice(); },
     get lokalneWpisy() { return new Map(lokal); }, get view() { return view; },
     async sprzataj() {
       for (const [k, d] of poprzednie) {
@@ -770,6 +778,14 @@ test('FM1a: przegrana kompozycja przeżywa przeładowanie jako sam dziennik odzy
   });
   assert.equal(await odzyskane.odzyskaj(), 1,
     'odzyskiwanie najpierw pobiera najnowszy akt z Miejsca');
+  const operacje = mock.operacjeMagazynu;
+  const zapisOdzyskanejKompozycji = operacje.findLastIndex((x) =>
+    x.rodzaj === 'zapis' && x.klucz === 'jaskinia:pracownia:stol:v1'
+      && JSON.parse(x.wartosc).uklady?.[0]?.id === przegrana.aktywny);
+  const usuniecieDziennika = operacje.findLastIndex((x) => x.rodzaj === 'usun' && x.klucz === klucz);
+  assert.ok(zapisOdzyskanejKompozycji >= 0, 'odzyskana kompozycja trafia do trwałego magazynu Pracowni');
+  assert.ok(usuniecieDziennika > zapisOdzyskanejKompozycji,
+    'dziennik jest usuwany dopiero po trwałym zapisie odzyskanej kompozycji');
   assert.equal(przygotowanie.stol.uklady[0].id, przegrana.aktywny,
     'odzyskanie przywraca przegraną kompozycję do stołu i pamięci silnika');
   assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, przegrana.aktywny);
