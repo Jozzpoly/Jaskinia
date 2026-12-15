@@ -37,6 +37,7 @@ Kolejność początkowa jest kolejnością wejścia. Analizator tylko proponuje 
 - Po przeładowaniu źródła trzeba ponownie wskazać. Łączenie używa SHA-256 oraz ścieżki jako rozstrzygnięcia dla identycznych treści. Niejednoznaczny hash nie jest przypinany automatycznie; brakujące źródła pozostają jawne.
 - Hash liczymy dla plików do 128 MiB. Większe pliki mogą być użyte w bieżącej sesji, ale nie otrzymują w tej próbie odcisku do relinkowania.
 - Importer sprawdza bajtową sygnaturę PNG i nagłówek IHDR; nie ufa MIME ani rozszerzeniu. Limit dekodowania wynosi 16 megapikseli na klatkę. Pliki niebędące prawidłowym PNG zostają w źródłach z błędem, ale nie wchodzą do automatycznych propozycji.
+- Eksport GIF bierze aktywną kolejność i FPS/tryb dokumentu z migawki chwili uruchomienia; podgląd ma osobny zegar i nie jest zatrzymywany. Wynik wymaga jawnego kliknięcia „Pobierz GIF”. Limit eksperymentu: 500 klatek, 250 mln pikseli wynikowych łącznie i 16 MP na klatkę; skala wyjścia 12,5–100%.
 
 To **nie jest jeszcze zapis projektu, archiwum bajtów ani synchronizacja między urządzeniami**. Sam manifest nie potrafi odtworzyć źródłowych renderów.
 
@@ -46,6 +47,7 @@ To **nie jest jeszcze zapis projektu, archiwum bajtów ani synchronizacja międz
 - `public/narzedzia/sekwencja/dokument.mjs` — dokument v2, historia, lokalny zapis, bezpieczny import/eksport manifestu, subskrypcje, relink;
 - `public/narzedzia/sekwencja/sequence-names.mjs` — analizator i JSON-safe manifest analizy, selektywnie przejęty z eksperymentu F1;
 - `public/narzedzia/sekwencja/png-inspect.mjs` — kontrola sygnatury i wymiarów PNG przed dekodowaniem;
+- `public/narzedzia/sekwencja/gif-engine.mjs` oraz `vendor/gifenc/` — lokalny enkoder GIF z zachowaną licencją MIT, przejęty selektywnie z dawcy F1; `gif-worker.mjs` używa OffscreenCanvas, z fallbackiem w karcie.
 - pliki `*.test.mjs` obok modułów — regresje dokumentu, analizatora i inspekcji PNG.
 
 Serwowany `public/jaskinia/jaskinia.js` jest generowany z uporządkowanych plików `twarz/jaskinia/*.js`; test `worker/twarz-zbudowana.test.mjs` wymaga zgodności bundle ze źródłami.
