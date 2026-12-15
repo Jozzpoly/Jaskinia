@@ -653,7 +653,7 @@ R3e: Owner UX A/B na dostępnym, odizolowanym preview. Dopiero po faktycznej oce
 
 Przyrząd jest stroną w `iframe`, a nie natywnym typem okna z dostępem do DOM/workspace gospodarza. Gość z Miejsca używa `sandbox="allow-scripts allow-pointer-lock"`: bez `allow-same-origin`, bez `allow-downloads` i bez dostępu do pamięci/DOM strony gospodarza. Okno może pozostać załadowane podczas zmiany układu, ale to tylko żywy runtime w bieżącej sesji, nie trwały dokument projektu.
 
-Obecna twarz `/jaskinia/` ma w kodzie `GOSC_PISZE = false`, uruchamia gospodarza w pokoleniu 2 i deklaruje `umie: ['look', 'export_file']`. Gość może korzystać z ograniczonych odczytów `okno/2`. Wspólny host zna także `okno/3`/ruchy, lecz twarz nie daje ich tej ścieżce. Nie zakładać, że istnienie `move` w gospodarzu oznacza dostępność zapisu w każdym oknie.
+Obecna twarz `/jaskinia/` ma w kodzie `GOSC_PISZE = false`, uruchamia gospodarza w pokoleniu 2, ustawia `wolnoSiedlisko: false` i deklaruje `umie: ['look', 'export_file']`. Gość może korzystać z ograniczonych odczytów `okno/2`. Wspólny host zna również `move` oraz `save_state` (przez `mostSiedliska.zapiszStan`), ale bieżąca konfiguracja twarzy odmawia obu ścieżek: ruchu nie dopuszcza `wolnoRuch`, a zapis siedliska jest wyłączony przez `wolnoSiedlisko:false`/pokolenie 2. Nie zakładać, że istnienie handlera w gospodarzu oznacza dostępność zapisu w każdym oknie.
 
 ### Dlaczego export_file nie wystarcza dla Studio
 
