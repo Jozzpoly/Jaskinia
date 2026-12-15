@@ -666,3 +666,58 @@ R3 z `Jozz-Cave-Workbench` jest eksperymentem w starej, natywnej powłoce Jaskin
 Następny szew jest po stronie platformy: albo natywny, pierwszostronny sposób uruchomienia pracowni w oknach Jaskini, albo jawna, wąska zdolność dokumentu/projektu z tożsamością, rewizją, kontrolą uprawnień i zapisem/odtworzeniem. Nie projektować obu naraz i nie tworzyć plugin kernela. Wyprowadzić minimalny kontrakt z jednego realnego przypadku: ten sam dokument źródłowy, drugi widok świata, odwracalna zmiana relacji, zamknięcie/ponowne otwarcie i odzyskanie pracy. To wymaganie przekazać linii Opus/Astra jako granicę hosta; nie implementować w tej gałęzi konkurencyjnego gospodarza.
 
 Owner UX trial R3e pozostaje wstrzymany, dopóki nie ma odizolowanego preview w rzeczywistym nowym hoście. P2 native CI starej powłoki nie zastępuje tego testu.
+
+
+## Wpis 017 — krytyczny audyt podstawy FM1: Pracownia / Przestrzeń / natywny shell (15 XII 2026)
+
+### Pytanie
+
+Czy FM1a w `/pracownia/` rozwija jedno stanowisko twórcze w istniejącym Domu, czy tworzy drugi menedżer okien obok istniejącego shellu Jaskini?
+
+### Fakty z kodu nowej Jaskini — exact `main` `af252d030e5872bda1954457027de3f08046d40a`
+
+**Natywna Przestrzeń istnieje naprawdę w istniejącym shellu.**
+
+- `twarz/jaskinia/40-types.js` deklaruje bazowe `TYPES`, a `twarz/jaskinia/54-przestrzen.js` rozszerza je przez `Object.assign(TYPES, ...)`. Ten porządek jest celowy: plik 54 musi wykonać się po 40, bo wcześniejszy dostęp do `const TYPES` trafiłby w temporal dead zone.
+- `twarz/jaskinia/50-shell.js` zapewnia Przestrzeni ten sam cykl życia co pozostałym oknom: `renderWin`, `dispose`, `onDispose`, `onSt`, `busy`, `openType`, split/floating/focus i wspólny zapis powłoki. Przestrzeń nie ma własnego drzewa podziałów okien.
+- `twarz/jaskinia/54-przestrzen.js` ładuje model, stan, DOM, istniejącą Rękę i jej wskaźnik; rejestruje `przestrzen` jako rodzaj okna. `twarz/przestrzen/dom.mjs` rysuje i obsługuje rękę; `model.mjs` jest bez DOM i bez sieci; `stan.mjs` utrzymuje dokument widoku.
+- Przestrzeń korzysta z jednego `widok/1` o nazwie `Start`; jej położenia, grupy i reguła są jedną wersjonowaną treścią widoku. Zapis ma scalanie trójstronne, jawne ustąpienia oraz lokalną kopię awaryjną. To są fakty implementacyjne, nie Owner UX PASS.
+
+**Ważne ograniczenia Przestrzeni:**
+
+- Karta `Start` powłoki jest dokładana lokalnie raz do `jaskinia:v3` (`jaskinia:start:dolozony`), a decyzja, czy Jaskinia otwiera się na tej zakładce, też jest lokalna. To nie jest jeszcze zdalny zapis całej kompozycji okien powłoki.
+- Adapter `przZapisStart` szuka już istniejącego `widok/1` o nazwie `Start`. Jeżeli go nie znajdzie, uruchamia `bezDomu`: układ Przestrzeni zostaje lokalny, bez zapisu do Miejsca. Ten kod nie zakłada nowego widoku. Nie sprawdzono tutaj, czy prywatny rekord `Start` istnieje w aktualnym Miejscu Właściciela.
+- Dokument i okna są oddzielone: zewnętrzny shell zarządza oknami, a `widok/1` przechowuje układ rzeczy wewnątrz okna Przestrzeni.
+- `dom.mjs` ma jawny komunikat „w budowie: warstwy 1a i 1b”. W `TYMCZASOWE.md` pozostaje próba: cofanie po przeładowaniu przez `stan.cofnijWersje` jest opisane jako niepodłączone; rysowanie DOM przy setkach rzeczy i przeciąganie między oknami są dalszą pracą. Strojenie Przestrzeni nadal informuje, że jego ustawienia żyją w localStorage, nie w Domu.
+- Sama obecność typu `przestrzen` w shellu nie oznacza jeszcze natywnego warsztatu animacji, rigowania ani edycji źródeł. Przestrzeń jest dziś powierzchnią projektów i ich układu, nie gotowym Frame Maker Studio.
+
+### Fakty z osobnej Pracowni — PR #214
+
+- `/pracownia/` ma własny `uklad.mjs`, drzewo podziałów, okna pływające, własne rodzaje paneli i własny model życia okien. To niezależny menedżer wewnątrz osobnej strony.
+- FM1a zapisuje tę kompozycję do prywatnego `widok/1` przez adapter `pamiec.mjs`; poprawka świeżego urządzenia i regresja są w Draft PR [#214](https://github.com/Jozzpoly/Jaskinia/pull/214).
+- CI dla HEAD `5ccb2fcd530268d2e1bc3d039ecd7b34f661b3b1` przeszedł, a preview się renderowało. Nie wykonano jednak odczytu/zapisu prywatnego widoku Właściciela, zamknięcia/odtworzenia ani testu dwóch prawdziwych urządzeń. Owner UX PASS: NIE.
+- FM1a może być poprawnym eksperymentem nad trwałością kompozycji strony `/pracownia/`, lecz sam w sobie nie jest dowodem spełnienia warunku FM1 z planu: „prawdziwy host Jaskini”, „jeden document context ma kilka widoków” i „nie powstaje drugi window manager”.
+
+### Decyzja architektoniczna
+
+**Nie rozwijać dalej drugiego menedżera okien jako domyślnej podstawy FMS.** Zostawić PR #214 Draft jako eksperyment/dawca adaptera i zachować jego kod oraz testy. Nie scalać ani nie przenosić automatycznie całego `uklad.mjs` do głównego shellu.
+
+Właściwa hipoteza dla dalszej pracy: specjalistyczne okna twórcze powinny być rodzajami okien istniejącej twarzy Jaskini, korzystając z jej split/floating/focus/disposal i jednej kompozycji stanowiska. Wspólna Przestrzeń może być powierzchnią do odkrywania i układania rzeczy, ale nie jest automatycznie dokumentem edytora. Źródło, model domenowy, widoki i wynik ewaluacji muszą pozostać odrębnymi prawdami.
+
+Ta decyzja nie oznacza, że należy teraz portować starą powłokę albo stare API `window.Jaskinia v1` jako nowy kontrakt. `58-api.js` i biblioteka Materiałów są dawcami możliwości oraz testów; goście nowej twarzy pozostają odizolowani, a stary Ruch v6.4 ma Owner FAIL.
+
+### Następny rozstrzygający eksperyment
+
+Zamiast dodawać kolejne funkcje do `/pracownia/`, wybrać jeden rzeczywisty przypadek FMS i wykazać go w istniejącym shellu:
+1. jeden źródłowy asset/dokument o jawnej tożsamości i rewizji;
+2. dwa natywne okna tego samego dokumentu, np. źródło + widok wyniku;
+3. zmiana w jednym widoku aktualizuje drugi bez zamknięcia/utraty czasu i stanu jego własnego podglądu;
+4. close/reopen przywraca dokument i stanowisko, a nie tylko jego wygląd;
+5. jedna czynność autora daje jeden odwracalny akt;
+6. test na rzeczywistym materiale, nie tylko syntetyczny fixture.
+
+Najmniejszym sensownym wejściem jest organ źródłowy 2D/sekwencji z ręcznym wyborem klatek, ponieważ jego rzeczywiste wejścia już istnieją w F1. Nie należy jednak zaczynać od ogólnego modelu dokumentu ani od kolejnego API. Najpierw należy wskazać konkretny asset i drugi widok, a następnie wydzielić tylko stan wspólny, który ten eksperyment faktycznie wymusi.
+
+### Poziom dowodu
+
+To audyt kodu i dokumentacji na exact SHA; nie wykonano w tej rundzie nowego testu przeglądarkowego Przestrzeni ani Owner UX. Status Przestrzeni pozostaje `próba`; PR #214 pozostaje Draft; `main` nie zmieniono.
