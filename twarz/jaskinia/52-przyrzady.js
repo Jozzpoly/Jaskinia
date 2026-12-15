@@ -221,6 +221,8 @@ function liveBar(c, e, extUrl) {
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
+    // the button says what it gives: the file's name and its size (15 Dec)
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
     eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
     const g = e.newer;
@@ -415,6 +417,10 @@ function guestSection(c, mode) { // 'first': the first eight and a way to the re
   const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
+    // what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight
+    // demo islands under "i jeszcze 7"); then the newest
+    const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
+    list = list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
     fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
@@ -466,7 +472,9 @@ function guestHost() {
       if (!e || e.frame !== okno.ramka || !e.gosc || !plik || !plik.blob) {
         return { ok: false, error: 'okno narzędzia już nie jest otwarte' };
       }
-      if (pendingGuestExport) {
+      // a newer file from the same window takes the place of its own file not downloaded yet (15 Dec: "Zrób GIF" again
+      // after a change of quality was refused with "najpierw pobierz poprzedni plik"); another window still waits
+      if (pendingGuestExport && pendingGuestExport !== e.exportFile) {
         return { ok: false, error: 'najpierw pobierz poprzedni plik z paska narzędzia' };
       }
       const rekord = { blob: plik.blob, nazwa: plik.nazwa, typ: plik.typ, rozmiar: plik.rozmiar };

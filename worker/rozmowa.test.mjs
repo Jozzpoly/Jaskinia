@@ -268,6 +268,25 @@ test('RZ10. odpowiedzi nie czekają, gdy obserwator zużył swój udział w dobi
   assert.equal(o.budzet.przekroczony(), false, 'właściciel ma jeszcze swoją piątą');
 });
 
+test('RZ12. „ktoś bierze i to widać”: odpowiedź ze stanem mówi przy jego słowie, kto je wziął; najnowszy stan wygrywa, zły stan odpada', async () => {
+  const { o, uwaga } = await przygotuj();
+  const zStanem = (nazwa, od, stan, tresc = '') => ({ sciezka: `jaskinia/slowa/${nazwa}.md`, tekst: `---\nodpowiada_na: ${uwaga}\nod: ${od}\nstan: ${stan}\n---\n${tresc}\n` });
+  assert.deepEqual(rozmowa(o, 'jozz').uwagi[0].stan, null, 'nikt jeszcze nie wziął');
+  const b = await zapiszOdpowiedzi(o, [zStanem('rz12-biore', 'Fable', 'biorę')]);
+  assert.equal(b.nowych, 1, JSON.stringify(b));
+  let u = rozmowa(o, 'jozz').uwagi[0];
+  assert.equal(u.stan.co, 'biore');
+  assert.equal(u.stan.od, 'Fable');
+  assert.equal(u.odpowiedzi[0].tresc, 'Biorę to.', '„biorę” nie wymaga treści');
+  const z = await zapiszOdpowiedzi(o, [zStanem('rz12-zrobione', 'Fable', 'zrobione', 'Stoi w zakładce Start: menu na pustym miejscu.')]);
+  assert.equal(z.nowych, 1, JSON.stringify(z));
+  u = rozmowa(o, 'jozz').uwagi[0];
+  assert.equal(u.stan.co, 'zrobione', 'najnowszy stan wygrywa');
+  assert.equal(u.odpowiedzi.length, 2);
+  assert.equal(czytajPlik(`---\nodpowiada_na: ${uwaga}\nod: Fable\nstan: moze\n---\nx`).blad, 'stan: biore, zrobione, nie-biore (albo bez tego pola)');
+  assert.match(czytajPlik(`---\nodpowiada_na: ${uwaga}\nod: Fable\nstan: zrobione\n---\n`).blad, /pusta treść/);
+});
+
 test('RZ11. słowo przyjęte z cudzej propozycji nie jest jego uwagą: nie stoi w uwagach, nie dostaje odpowiedzi z pliku; słowo z cechą od też nie', async () => {
   const { o, repo, uwaga } = await przygotuj();
   const ruchAgenta = (op, cechy) => o.fetch(new Request(ADRES + '/api/srodowisko/ruch', { method: 'POST',
