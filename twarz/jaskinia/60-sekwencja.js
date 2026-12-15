@@ -10,9 +10,9 @@ function fmsSeqServices() {
   if (FMS_SEQ_SERVICES) return Promise.resolve(FMS_SEQ_SERVICES);
   if (!FMS_SEQ_SERVICES_PROMISE) {
     FMS_SEQ_SERVICES_PROMISE = Promise.all([
-      import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-2'),
-      import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-2'),
-      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-2'),
+      import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-3'),
+      import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-3'),
+      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-3'),
     ]).then(([names, model, png]) => {
       const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V2';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
