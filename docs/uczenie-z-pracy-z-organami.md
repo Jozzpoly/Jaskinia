@@ -638,3 +638,31 @@ Nie każda operacja może być po prostu globalnym stanem edytora. Gdy kilka wid
 ### Następny krok
 
 R3e: Owner UX A/B na dostępnym, odizolowanym preview. Dopiero po faktycznej ocenie ergonomii zdecydować, czy utrzymać oba kanały, zmienić ich hierarchię czy odrzucić jeden. R4/3D pozostaje oddzielną kontrpróbą; JURE exact source nie jest kanonicznie obecny w repo i wymaga SHA-verified retrieval.
+
+
+## Wpis 016 — audyt granicy nowej Jaskini dla Frame Maker Studio (15 XII 2026)
+
+### Źródła i exact stan
+
+- Nowa Jaskinia `main`: HEAD `af252d030e5872bda1954457027de3f08046d40a`.
+- `docs/przyrzad/KONTRAKT.md`: blob `c5fd27e88aace6c9f3bbad993488184558149cd6`.
+- `twarz/jaskinia/52-przyrzady.js`: blob `026e7c3afc5d078f63583c80819cfba269dd7370`.
+- `public/gospodarz-okna.mjs`: blob `b7898f18379b2ee5ecf86432c77bfa81052c2df2`.
+
+### Co obecna twarz naprawdę udostępnia
+
+Przyrząd jest stroną w `iframe`, a nie natywnym typem okna z dostępem do DOM/workspace gospodarza. Gość z Miejsca używa `sandbox="allow-scripts allow-pointer-lock"`: bez `allow-same-origin`, bez `allow-downloads` i bez dostępu do pamięci/DOM strony gospodarza. Okno może pozostać załadowane podczas zmiany układu, ale to tylko żywy runtime w bieżącej sesji, nie trwały dokument projektu.
+
+Obecna twarz `/jaskinia/` ma w kodzie `GOSC_PISZE = false`, uruchamia gospodarza w pokoleniu 2 i deklaruje `umie: ['look', 'export_file']`. Gość może korzystać z ograniczonych odczytów `okno/2`. Wspólny host zna także `okno/3`/ruchy, lecz twarz nie daje ich tej ścieżce. Nie zakładać, że istnienie `move` w gospodarzu oznacza dostępność zapisu w każdym oknie.
+
+### Dlaczego export_file nie wystarcza dla Studio
+
+`export_file` przyjmuje Blob do paska gospodarza i kończy się jawnym gestem pobrania. Limit próby: 64 MiB, jeden oczekujący plik na całą twarz; wynik nie jest zapisywany w Miejscu i nie wraca do przyrządu. Gospodarz normalizuje nazwę i sprawdza deklarowany MIME, ale nie analizuje sygnatur bajtów. To dobry wąski most dla eksportu GIF/obrazu, lecz nie zapis źródłowego dokumentu, nie historia rewizji, nie wspólna sesja dwóch widoków i nie odzyskiwanie pracy po odświeżeniu.
+
+### Decyzja dla linii R3 / Frame Maker Studio
+
+R3 z `Jozz-Cave-Workbench` jest eksperymentem w starej, natywnej powłoce Jaskini. Nie można go „opublikować” jako zwykłego gościa i twierdzić, że zachowano jego semantykę: guest iframe nie ma wspólnego runtime/DOM, a obecna twarz nie daje mu trwałego zapisu. Nie dodawać `allow-same-origin` ani `allow-downloads` jako obejścia.
+
+Następny szew jest po stronie platformy: albo natywny, pierwszostronny sposób uruchomienia pracowni w oknach Jaskini, albo jawna, wąska zdolność dokumentu/projektu z tożsamością, rewizją, kontrolą uprawnień i zapisem/odtworzeniem. Nie projektować obu naraz i nie tworzyć plugin kernela. Wyprowadzić minimalny kontrakt z jednego realnego przypadku: ten sam dokument źródłowy, drugi widok świata, odwracalna zmiana relacji, zamknięcie/ponowne otwarcie i odzyskanie pracy. To wymaganie przekazać linii Opus/Astra jako granicę hosta; nie implementować w tej gałęzi konkurencyjnego gospodarza.
+
+Owner UX trial R3e pozostaje wstrzymany, dopóki nie ma odizolowanego preview w rzeczywistym nowym hoście. P2 native CI starej powłoki nie zastępuje tego testu.

@@ -1,6 +1,6 @@
 # Frame Maker Studio — mapa intencji i kampanii R&D
 
-**Stan rozpoznania: 14 grudnia 2026.**  
+**Stan rozpoznania: 15 grudnia 2026.**  
 **Status:** plan badawczy oparty na odzyskanych źródłach właścicielskich i repozytoriach. Nie jest zatwierdzonym GDD, finalnym modelem danych ani zgodą na merge/deploy. Nowsze decyzje Właściciela oraz aktualne wyniki Opusa, Astry i Muse mają pierwszeństwo.
 
 ## 0. Rozstrzygnięcie nadrzędne
@@ -243,11 +243,11 @@ Każdy wynik powinien oddzielać: obserwację, fakt ze źródła, hipotezę, tes
 ## 8. Najbliższa kolejność ruchów
 
 1. **TAKT — semantyka odzyskana.** Oryginalny `takt-warsztat-czasu.html` potwierdza osobny organ pomiaru czasu pracy. Nie jest to blokada dla Studio ani globalny timeline; integrację rozważać dopiero przy rzeczywistym konsumencie poza TAKT.
-2. **Odświeżyć aktualne kontrakty Jaskini** i pracę Opusa/Astry. R1/R2/R3 w starej Jaskini pozostają dawcami, nie nakazem wdrożenia do nowej.
+2. **Nowy host Jaskini — granica jest węższa niż stary donor R3.** Na `main` HEAD `af252d030e5872bda1954457027de3f08046d40a` przyrząd-gość działa w sandboxowanym iframe (`allow-scripts allow-pointer-lock`, bez własnego originu i dostępu do storage gospodarza). Aktualna twarz ustawia `GOSC_PISZE = false`, pokolenie 2 i `umie: ['look', 'export_file']`: wybrane odczyty oraz eksport Blob, bez zapisu ruchów do Miejsca. `export_file` to najwyżej jeden oczekujący plik do 64 MiB i jawne pobranie przez osobę; Blob nie staje się trwałym dokumentem. **Nie portować starego R3 jako kolejnego gościa ani nie dawać ramce szerszych uprawnień, żeby ominąć tę granicę.**
 3. **R3/R3b — zamknięty techniczny checkpoint P2:** natywne authoring kotwicy/kierunku, LIVE vs SNAPSHOT, undo oraz stabilizacja samej referencji przy żywym zegarze i cząstkach. CI 49403342946 SUCCESS; bez Owner UX PASS.
-4. **R3c — techniczny P2 PASS; UX nierozstrzygnięte:** bezpośrednie uchwyty (B) i inspektor liczbowy relacji (A) edytują tę samą relację i historię. Pełny workflow native CI `49459460318` zakończył się SUCCESS na HEAD `7a4f75534764a0afc19df747a7cbb9d64a407112`. Test potwierdza parytet techniczny ścieżek, żywy świat, stabilną referencję, commit/undo i LIVE/SNAPSHOT. Nie mierzy ergonomii ani preferencji autora.
-5. **R3d — techniczny P2 PASS; własność transakcji sprawdzona w obu kierunkach.** Pełny workflow CI `49463001361` SUCCESS na HEAD `bc6609e7cc408f5532fa5be2431329d97a653cad`: testy modelu/składni, kompilacja starej Jaskini, R2/R3 native, R3d native, legacy layout/state i archiwizacja. W teście nie-właścicielskie okno zamyka się bez naruszenia szkicu właściciela; zamknięcie właściciela anuluje transakcję, przywraca poprzednią relację i oddaje edytowalność pozostałemu widokowi. Są także puste pola, zerowy wektor, blokada commitu, cancel i undo. To nadal P2, nie Owner UX PASS ani nowy host.
-6. **R3e — następna bramka to ergonomia na dostępnym, odizolowanym preview.** Porównać gest i inspektor na tej samej scenie, a także zachowanie przy fokusie, wąskim oknie i dwóch widokach. Nie wysyłać Właściciela do testu, dopóki nie istnieje rzeczywiście dostępny preview nowej implementacji; nie zastępować tej bramki kolejnym screenshotem CI.
+4. **R3c — techniczny P2 PASS; UX nierozstrzygnięte:** bezpośrednie uchwyty (B) i inspektor liczbowy relacji (A) edytują tę samą relację i historię. Pełny workflow native CI `49459460318` SUCCESS na HEAD `7a4f75534764a0afc19df747a7cbb9d64a407112`. Test potwierdza parytet techniczny ścieżek, żywy świat, stabilną referencję, commit/undo i LIVE/SNAPSHOT. Nie mierzy ergonomii ani preferencji autora.
+5. **R3d — techniczny P2 PASS; własność transakcji sprawdzona w obu kierunkach.** Pełny workflow CI `49463001361` SUCCESS na HEAD `bc6609e7cc408f5532fa5be2431329d97a653cad`: model/składnia, kompilacja starej Jaskini, R2/R3 native, R3d native, legacy layout/state i archiwizacja. Zamknięcie nie-właścicielskiego widoku zachowuje szkic właściciela; zamknięcie właściciela anuluje transakcję, przywraca poprzednią relację i oddaje edytowalność pozostałemu widokowi. Sprawdzono też niepoprawne pola/wektor, blokadę commitu, cancel i undo. To nadal P2, nie Owner UX PASS ani nowy host.
+6. **R3e — najpierw znaleźć właściwy szew nowego hosta.** Przed Owner trial ustalić z linią Opus/Astra, jak natywna pracownia ma współdzielić dokument, wiele widoków, historię/undo, stan runtime i uprawnienia bez budowania drugiego window managera. Obecny guest contract nie zapewnia tej ciągłości. Najmniejszy adapter powinien rozwiązać jeden prawdziwy dokument/świat, nie uniwersalny plugin kernel. Owner UX porównanie A/B ma sens dopiero w realnym, odizolowanym preview nowego hosta.
 7. **R4 — 3D jako falsyfikator, nie automatyczna fuzja z JURE.** Najpierw ustalić drogę do exact assetu JURE i zweryfikować SHA. Do tego czasu można projektować/testować wyłącznie jawnie syntetyczny adapter; nie używać historycznej geometrii jako substytutu. Ruch v6.4 pozostaje Owner FAIL.
 8. Dopiero po tych próbach rozstrzygać większy model dokumentów, timeline, provenance i automatyczną kompozycję organów.
 
@@ -258,6 +258,7 @@ Każdy wynik powinien oddzielać: obserwację, fakt ze źródła, hipotezę, tes
 - Nie mergować donorowych gałęzi R2 ani JURE.
 - Nie odblokowywać Feniks-Studio.
 - Nie budować globalnego timeline, node graphu, RPC ani plugin kernela „na zapas”.
+- Nie portować starej powłoki R3 jako sandboxowanego gościa i nie rozszerzać uprawnień iframe tylko po to, aby uzyskać localStorage lub download.
 - Nie publikować prywatnych assetów, nagrań ani dokumentów Właściciela.
 - Nie ogłaszać Owner PASS na podstawie CI, screenshotu lub testu syntetycznego.
 
