@@ -43,7 +43,13 @@ function attachLive(c, frame, url, title, gosc) {
   if (old?.exportFile && pendingGuestExport === old.exportFile) pendingGuestExport = null;
   const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
-  frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
+  frame.addEventListener('load', () => {
+    // a page says hello while it is still loading, so a hello that came just before this moment is its own; only one from
+    // a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent)
+    if (e.loads && !(e.hello && Date.now() - e.helloT < 3000)) { e.hello = null; e.state = null; }
+    e.loads = (e.loads || 0) + 1;
+    e.since = Date.now(); greetLive(e); liveChanged(e);
+  });
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
     if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
@@ -64,6 +70,7 @@ addEventListener('message', ev => {
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
+    e.helloT = now;
     e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
