@@ -114,6 +114,20 @@ test('rejects active extensions and active MIME types before accepting a Blob', 
   assert.equal(przyjete.length, 0);
 });
 
+test('ucina typ po średniku i odrzuca ogromne nazwy, zanim zaczną zajmować stronę', async () => {
+  const { host, okno, przyjete } = makeHost();
+  for (const typ of ['text/html ;charset=utf-8', 'text/html ; x', ' TEXT/HTML']) {
+    const w = await send(host, okno, { nazwa: 'raport', blob: new Blob(['<b>x</b>'], { type: typ }) });
+    assert.equal(w.ok, false, typ);
+  }
+  const t0 = Date.now();
+  const dluga = await send(host, okno, { nazwa: 'a'.repeat(60_000_000), blob: new Blob(['x'], { type: 'image/gif' }) });
+  assert.equal(dluga.ok, false);
+  assert.match(dluga.error, /za długa/);
+  assert.ok(Date.now() - t0 < 1000, 'nazwa 60 MB nie zatrzymuje strony');
+  assert.equal(przyjete.length, 0);
+});
+
 test('rejects malformed, missing, or empty filenames', async () => {
   const { host, okno, przyjete } = makeHost();
   const blob = new Blob(['GIF89a'], { type: 'image/gif' });

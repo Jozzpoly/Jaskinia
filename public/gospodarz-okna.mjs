@@ -73,7 +73,8 @@ function bezpiecznaNazwaEksportu(wartosc) {
 // This is the sender-declared Blob MIME type. It is not proof of the bytes' actual format.
 function zadeklarowanyTypEksportu(blob) {
   const surowy = typeof blob?.type === 'string' ? blob.type.trim().toLowerCase() : '';
-  const typ = (surowy.split(';', 1)[0] || 'application/octet-stream').slice(0, 127);
+  // obcięcie po średniku: 'text/html ;' (ze spacją) omijał listę zakazanych typów i zapisywał się jako strona (atak 15 XII)
+  const typ = (surowy.split(';', 1)[0].trim() || 'application/octet-stream').slice(0, 127).trim();
   if (ZAKAZANE_TYPY_EKSPORTU.has(typ) ||
       ['javascript', 'ecmascript', 'x-msdownload', 'x-executable', 'x-dosexec', 'portable-executable', 'shellscript'].some((fragment) => typ.includes(fragment))) return null;
   return typ || 'application/octet-stream';
@@ -366,6 +367,8 @@ export function utworzGospodarzaOkna({
       if (m.blob.size > limitEksportuBajtow) {
         return zle('plik przekracza limit gospodarza (' + Math.round(limitEksportuBajtow / 1024 / 1024) + ' MiB)');
       }
+      // nazwa 60 MB zamrażała stronę na ok. 7 s, zanim cokolwiek ją skróciło (atak 15 XII)
+      if (typeof m.nazwa === 'string' && m.nazwa.length > 1000) return zle('nazwa pliku jest za długa (najwyżej 1000 znaków)');
       const nazwa = bezpiecznaNazwaEksportu(m.nazwa);
       if (!nazwa) return zle('nazwa pliku jest pusta albo ma niedozwolone rozszerzenie');
       const typ = zadeklarowanyTypEksportu(m.blob);
