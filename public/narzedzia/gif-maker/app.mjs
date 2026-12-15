@@ -1,0 +1,971 @@
+import { analyzeSequenceNames, naturalCompare } from './sequence-names.mjs?v=20261207-5';
+import { frameAtTime } from './playback.mjs?v=20261207-5';
+import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
+import { hasPngFileSignature } from './png-signature.mjs?v=20261214-1';
+import { createImportGuard } from './import-guard.mjs?v=20261214-1';
+import { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } from './rachunki.mjs?v=20261215-1';
+
+const importGuard = createImportGuard();
+
+const $ = (id) => document.getElementById(id);
+const MANUAL = '__manual__';
+const state = {
+  files: [],
+  candidates: [],
+  frames: [],
+  currentIndex: 0,
+  playing: false,
+  startedAt: 0,
+  startFrame: 0,
+  raf: 0,
+  previewToken: 0,
+  previewUrl: null,
+  resultUrl: null,
+  resultBlob: null,
+  worker: null,
+  rejectExport: null,
+  jobId: null,
+  exporting: false,
+  cancelRequested: false,
+};
+
+const ui = {
+  fileInput: $('file-input'),
+  folderInput: $('folder-input'),
+  candidate: $('candidate-select'),
+  frameList: $('frame-list'),
+  preview: $('preview-image'),
+  stageEmpty: $('stage-empty'),
+  fps: $('fps-input'),
+  mode: $('playback-mode'),
+  play: $('play-button'),
+  seek: $('frame-seek'),
+  export: $('export-button'),
+  cancel: $('cancel-button'),
+};
+
+function status(message, error = false) {
+  $('import-status').textContent = message;
+  $('import-status').className = error ? 'import-status error' : 'import-status';
+}
+
+function filePath(file) {
+  return file.webkitRelativePath || file.name;
+}
+
+async function inspectFile(file) {
+  let bitmap;
+  try {
+    if (!await hasPngFileSignature(file)) {
+      return { file, valid: false, error: 'Sygnatura bajtów nie jest PNG — MIME lub nazwa pliku są mylące.' };
+    }
+    bitmap = await createImageBitmap(file);
+    return { file, valid: true, width: bitmap.width, height: bitmap.height, alpha: maAlfe(bitmap) };
+  } catch (error) {
+    return { file, valid: false, error: error instanceof Error ? error.message : 'Nie można odczytać obrazu.' };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+// Przezroczystość wykrywamy z obrazu, nie zgadujemy: rendery z pełnym tłem (MagicaVoxel) dostawały domyślnie
+// przezroczystość, której nie miały, a w GIF kosztuje ona rozmiar i postrzępione krawędzie.
+function maAlfe(bitmap) {
+  const c = noweCanvas(48, 48);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return false;
+  x.clearRect(0, 0, 48, 48);
+  x.drawImage(bitmap, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+
+function noweCanvas(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+async function inspectFiles(files, isCurrent = () => true) {
+  const results = new Array(files.length);
+  let next = 0;
+  async function runner() {
+    while (true) {
+      if (!isCurrent()) return;
+      const index = next++;
+      if (index >= files.length) return;
+      results[index] = await inspectFile(files[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(2, files.length) }, runner));
+  return results;
+}
+function currentCandidate() {
+  return state.candidates.find((candidate) => candidate.id === ui.candidate.value) || null;
+}
+
+function selectManual() {
+  ui.candidate.value = MANUAL;
+  state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
+  $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
+  $('sequence-notice').className = 'notice warning';
+  $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
+}
+
+function selectCandidate(candidate) {
+  if (!candidate) return;
+  ui.candidate.value = candidate.id;
+  const byFile = new Map(state.files.map((item) => [item.file, item]));
+  state.frames = candidate.files.map((entry) => byFile.get(entry.input)).filter(Boolean);
+  const warnings = doSprawdzenia(candidate); // rachunki.mjs: tylko to, co może zmienić kolejność albo treść
+  const included = new Set(candidate.files.map((entry) => entry.input));
+  const outsideCount = state.files.filter((item) => !included.has(item.file)).length;
+  if (outsideCount) warnings.push(outsideCount + ' plików poza tą grupą — wybierz sekwencję ręczną, aby je dołączyć');
+
+  const notice = $('sequence-notice');
+  if (warnings.length) {
+    notice.textContent = 'Wymaga sprawdzenia: ' + warnings.join(' · ') + '. Niczego nie usunięto.';
+    notice.className = 'notice warning';
+    $('sort-state').textContent = 'WYMAGA SPRAWDZENIA';
+  } else {
+    notice.textContent = 'Rozpoznałem ' + candidate.frameCount + ' klatek po numerach i ułożyłem je po kolei.';
+    notice.className = 'notice good';
+    $('sort-state').textContent = 'NUMERACJA';
+  }
+}
+
+function updateCandidateList(analysis) {
+  ui.candidate.replaceChildren();
+  const manual = document.createElement('option');
+  manual.value = MANUAL;
+  manual.textContent = 'Ręczna sekwencja — wszystkie pliki (' + state.files.length + ')';
+  ui.candidate.append(manual);
+
+  for (const candidate of analysis.candidates) {
+    const option = document.createElement('option');
+    option.value = candidate.id;
+    option.textContent = candidate.pattern + ' · ' + candidate.frameCount + ' plików' + (doSprawdzenia(candidate).length ? ' · sprawdź' : '');
+    ui.candidate.append(option);
+  }
+  ui.candidate.disabled = state.files.length === 0;
+  if (analysis.candidates.length) selectCandidate(analysis.candidates[0]);
+  else selectManual();
+}
+
+function setPreviewEmpty(message) {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = null;
+  ui.preview.removeAttribute('src');
+  ui.preview.hidden = true;
+  ui.stageEmpty.hidden = false;
+  ui.stageEmpty.querySelector('small').textContent = message;
+  $('preview-state').textContent = 'Brak klatki';
+}
+
+function showFrame(index) {
+  const frame = state.frames[index];
+  const token = ++state.previewToken;
+  if (!frame) {
+    setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+    return;
+  }
+  if (!frame.valid) {
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+    ui.preview.removeAttribute('src');
+    ui.preview.hidden = true;
+    ui.stageEmpty.hidden = false;
+    ui.stageEmpty.querySelector('small').textContent = 'Pomiń lub zastąp nieczytelny plik.';
+    $('preview-state').textContent = 'Błędny plik';
+    return;
+  }
+  const url = URL.createObjectURL(frame.file);
+  const probe = new Image();
+  probe.onload = () => {
+    if (token !== state.previewToken) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const previousUrl = state.previewUrl;
+    state.previewUrl = url;
+    ui.preview.src = url;
+    ui.preview.hidden = false;
+    ui.stageEmpty.hidden = true;
+    $('preview-state').textContent = frame.width + ' × ' + frame.height;
+    $('current-frame').textContent = String(index + 1);
+    ui.seek.value = String(index);
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+  };
+  probe.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (token === state.previewToken) {
+      $('preview-state').textContent = 'Błąd dekodowania';
+      status('Nie można wyświetlić ' + frame.file.name + '.', true);
+    }
+  };
+  probe.src = url;
+}
+
+function renderFrameList() {
+  ui.frameList.replaceChildren();
+  $('sequence-count').textContent = state.frames.length + ' klatek';
+  $('total-frames').textContent = '/ ' + (state.frames.length || '—');
+  $('file-count').textContent = state.files.length + ' plików';
+  if (!state.frames.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'Brak poprawnych klatek w tej sekwencji.';
+    ui.frameList.append(empty);
+    return;
+  }
+
+  state.frames.forEach((frame, index) => {
+    const row = document.createElement('li');
+    row.className = 'frame-row';
+
+    const number = document.createElement('span');
+    number.className = 'frame-index';
+    number.textContent = String(index + 1).padStart(2, '0');
+
+    const text = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'frame-name';
+    name.title = filePath(frame.file);
+    name.textContent = frame.file.name;
+    const meta = document.createElement('div');
+    meta.className = 'frame-meta';
+    meta.textContent = frame.valid ? frame.width + ' × ' + frame.height : 'BŁĄD: ' + frame.error;
+    text.append(name, meta);
+
+    const tools = document.createElement('div');
+    tools.className = 'frame-tools';
+    for (const [label, delta, disabled] of [['↑', -1, index === 0], ['↓', 1, index === state.frames.length - 1]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tiny-button';
+      button.textContent = label;
+      button.title = delta < 0 ? 'Przenieś wyżej' : 'Przenieś niżej';
+      button.disabled = disabled;
+      button.addEventListener('click', () => moveFrame(index, index + delta));
+      tools.append(button);
+    }
+    if (!frame.valid) {
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'tiny-button';
+      skip.textContent = '×';
+      skip.title = 'Pomiń w sekwencji, bez usuwania źródła';
+      skip.addEventListener('click', () => skipFrame(index));
+      tools.append(skip);
+    }
+
+    row.append(number, text, tools);
+    row.addEventListener('click', (event) => {
+      if (event.target instanceof HTMLButtonElement) return;
+      stopPlayback();
+      state.currentIndex = index;
+      showFrame(index);
+      updateControls();
+    });
+    ui.frameList.append(row);
+  });
+}
+
+function moveFrame(from, to) {
+  if (to < 0 || to >= state.frames.length) return;
+  const [frame] = state.frames.splice(from, 1);
+  state.frames.splice(to, 0, frame);
+  state.currentIndex = to;
+  stopPlayback();
+  renderFrameList();
+  showFrame(to);
+  updateControls();
+  $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
+  $('sequence-notice').className = 'notice';
+  $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+}
+
+function skipFrame(index) {
+  const frame = state.frames[index];
+  if (!frame || frame.valid) return;
+  state.frames.splice(index, 1);
+  state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.frames.length - 1));
+  stopPlayback();
+  renderFrameList();
+  updateControls();
+  showFrame(state.currentIndex);
+  $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
+  $('sequence-notice').className = 'notice';
+}
+
+function stopPlayback() {
+  state.playing = false;
+  cancelAnimationFrame(state.raf);
+  ui.play.textContent = 'Odtwórz';
+}
+
+function playbackTick(now) {
+  if (!state.playing) return;
+  const fps = Math.max(1, Math.min(60, Number(ui.fps.value) || 24));
+  const index = frameAtTime({
+    elapsedMs: now - state.startedAt,
+    fps,
+    frameCount: state.frames.length,
+    mode: ui.mode.value,
+    startFrame: state.startFrame,
+  });
+  if (index !== state.currentIndex) {
+    state.currentIndex = index;
+    showFrame(index);
+    highlightCurrentFrame(index);
+  }
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function highlightCurrentFrame(index) {
+  const rows = ui.frameList.querySelectorAll('.frame-row');
+  rows.forEach((row, i) => row.classList.toggle('current', i === index));
+}
+
+function startPlayback() {
+  if (state.frames.length < 2 || state.frames.some((frame) => !frame.valid)) return;
+  if (state.playing) return;
+  state.playing = true;
+  state.startedAt = performance.now();
+  state.startFrame = state.currentIndex;
+  ui.play.textContent = 'Pauza';
+  state.raf = requestAnimationFrame(playbackTick);
+}
+
+function updateControls() {
+  const hasInvalid = state.frames.some((frame) => !frame.valid);
+  const count = state.frames.length;
+  ui.play.disabled = count < 2 || hasInvalid;
+  ui.seek.disabled = count < 1;
+  ui.seek.max = String(Math.max(0, count - 1));
+  ui.fps.disabled = count < 1 || hasInvalid;
+  ui.mode.disabled = count < 1 || hasInvalid;
+  $('previous-frame').disabled = count < 2;
+  $('next-frame').disabled = count < 2;
+  ui.export.disabled = count < 1 || hasInvalid || state.exporting;
+  if (hasInvalid) {
+    const notice = $('sequence-notice');
+    if (!notice.textContent.includes('Pomiń nieczytelne')) {
+      notice.textContent += ' Pomiń nieczytelne pliki, aby odtwarzać i eksportować.';
+      notice.className = 'notice warning';
+    }
+  }
+  ui.candidate.disabled = state.files.length === 0 || state.exporting;
+}
+
+async function importFiles(fileList) {
+  const importToken = importGuard.begin();
+  stopPlayback();
+  const files = [...fileList];
+  if (!files.length) {
+    status('Nie wybrano plików.', true);
+    return;
+  }
+  state.files = [];
+  state.frames = [];
+  state.candidates = [];
+  renderFrameList();
+  updateControls();
+  setPreviewEmpty('Sprawdzam pliki…');
+  status('Sprawdzam ' + files.length + ' plików pod kątem PNG…');
+  try {
+    const inspected = await inspectFiles(files, () => importGuard.isCurrent(importToken));
+    if (!importGuard.isCurrent(importToken)) return;
+    state.files = inspected;
+    const valid = state.files.filter((item) => item.valid).length;
+    const analysis = analyzeSequenceNames(state.files.map((item) => item.file));
+    state.candidates = analysis.candidates;
+    updateCandidateList(analysis);
+    state.currentIndex = 0;
+    renderFrameList();
+    updateControls();
+    showFrame(state.currentIndex);
+    poImporcie();
+    const broken = state.files.length - valid;
+    const notes = [];
+    if (broken) notes.push('nieczytelne PNG: ' + broken);
+    status('Odczytano ' + valid + '/' + files.length + ' obrazów.' + (notes.length ? ' ' + notes.join('; ') : ''), broken > 0);
+  } catch (error) {
+    if (!importGuard.isCurrent(importToken)) return;
+    status('Import nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
+  }
+}
+// Po imporcie: tempo na start, przezroczystość z plików, długość pętli i rozmiar, zanim cokolwiek zrobisz.
+function poImporcie() {
+  if (!state.fpsReczny) ui.fps.value = String(fpsNaStart(state.frames.length));
+  $('transparent-check').checked = state.frames.some((frame) => frame.alpha);
+  $('background-input').disabled = $('transparent-check').checked;
+  document.querySelector('.import-panel').classList.toggle('zaladowane', state.frames.length > 0); // klatki są: pole wrzucania robi się wąskie
+  odswiezPetle();
+  zaplanujSzacunek();
+}
+
+function odswiezPetle() {
+  $('loop-length').textContent = state.frames.length ? opisPetli(state.frames.length, ui.fps.value, ui.mode.value) : '—';
+}
+
+// Rozmiar przed zrobieniem: koduje prawdziwie kilka klatek z początku i ze środka, a nie zgaduje wzorem.
+let szacunekNr = 0, szacunekZa = 0;
+function anulujSzacunek() { szacunekNr++; clearTimeout(szacunekZa); }
+function zaplanujSzacunek() {
+  anulujSzacunek();
+  $('size-estimate').textContent = state.frames.length ? 'liczę…' : '—';
+  szacunekZa = setTimeout(policzSzacunek, 350);
+}
+async function policzSzacunek() {
+  const nr = ++szacunekNr, pole = $('size-estimate'), klatki = state.frames;
+  if (!klatki.length || klatki.some((frame) => !frame.valid) || state.exporting) { pole.textContent = '—'; return; }
+  const ustawienia = getExportSettings(), f = klatki.map((frame) => frame.file), m = Math.floor((f.length - 1) / 2);
+  const waga = async (pliki) => (await encodeGif(pliki, ustawienia, { createCanvas: noweCanvas, isCancelled: () => nr !== szacunekNr })).size;
+  try {
+    const pierwsza = await waga([f[0]]), przyrosty = [];
+    if (f.length > 1) przyrosty.push((await waga([f[0], f[1]])) - pierwsza);
+    if (m > 0 && m + 1 < f.length) przyrosty.push((await waga([f[m], f[m + 1]])) - (await waga([f[m]])));
+    if (nr !== szacunekNr) return;
+    const wynik = oszacujRozmiar({ pierwsza, przyrosty, klatek: klatekWPetli(f.length, ustawienia.mode) });
+    pole.textContent = wynik ? 'ok. ' + opisRozmiaru(wynik) : '—';
+  } catch (blad) { if (nr === szacunekNr) { pole.textContent = '—'; console.warn('GIF Maker: rozmiar przed zrobieniem nie wyszedł', blad); } }
+}
+
+function getExportSettings() {
+  const fps = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  return {
+    fps,
+    mode: ui.mode.value,
+    scale: Number($('scale-select').value) || 1,
+    fit: $('fit-select').value,
+    transparent: $('transparent-check').checked,
+    dither: $('dither-check').checked,
+    loop: $('loop-check').checked,
+    background: $('background-input').value,
+    alphaThreshold: 127,
+    jakosc: $('quality-select').value, // ladna, lekka, dotychczas (gif-engine.mjs)
+  };
+}
+
+function sanitizedFilename() {
+  const raw = $('filename-input').value.trim().replace(/\.gif$/iu, '');
+  const cleaned = raw.replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-').replace(/\s+/gu, ' ').slice(0, 80).trim();
+  return (cleaned || 'animacja') + '.gif';
+}
+
+function setProgress(stage, current, total, message) {
+  const ratio = total ? Math.max(0, Math.min(1, current / total)) : 0;
+  const percent = stage === 'palette' ? Math.round(ratio * 40) : Math.round(40 + ratio * 60);
+  $('progress-bar').value = percent;
+  $('progress-percent').textContent = percent + '%';
+  $('progress-message').textContent = message || (stage === 'palette' ? 'Zbieram paletę…' : 'Koduję klatki…');
+}
+
+function clearResult() {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultUrl = null;
+  state.resultBlob = null;
+  $('result').hidden = true;
+  $('result-image').removeAttribute('src');
+  $('download-link').removeAttribute('href');
+}
+
+function showResult(blob, filename, frameCount, fps) {
+  clearResult();
+  state.resultBlob = blob;
+  state.resultUrl = URL.createObjectURL(blob);
+  $('result-image').src = state.resultUrl;
+  $('result-name').textContent = filename;
+  const size = blob.size < 1024 * 1024
+    ? (blob.size / 1024).toFixed(1) + ' KB'
+    : (blob.size / (1024 * 1024)).toFixed(2) + ' MB';
+  $('result-info').textContent = frameCount + ' klatek · ' + fps + ' FPS · ' + size;
+  $('download-link').href = state.resultUrl;
+  $('download-link').download = filename;
+  $('result').hidden = false;
+}
+
+function finishExport(jobId) {
+  if (state.jobId !== jobId) return;
+  state.exporting = false;
+  state.cancelRequested = false;
+  state.rejectExport = null;
+  state.jobId = null;
+  if (state.worker) {
+    state.worker.terminate();
+    state.worker = null;
+  }
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  ui.cancel.hidden = true;
+}
+
+function handleExportProgress(data) {
+  const { stage, current, total, message } = data;
+  setProgress(stage, current, total, message);
+}
+
+async function runFallbackExport(files, settings, jobId) {
+  if (state.cancelRequested) return;
+  $('export-status').textContent = 'Pracuję w głównym wątku; przy dużych renderach karta może reagować wolniej.';
+  return encodeGif(files, settings, {
+    createCanvas(width, height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    },
+    isCancelled: () => state.cancelRequested || state.jobId !== jobId,
+    progress: handleExportProgress,
+  });
+}
+
+async function exportGif() {
+  if (state.exporting || state.frames.length === 0 || state.frames.some((frame) => !frame.valid)) return;
+  anulujSzacunek();
+  stopPlayback();
+  clearResult();
+
+  const settings = getExportSettings();
+  const orderedFrames = buildExportSequence(state.frames, settings.mode);
+  const files = orderedFrames.map((frame) => frame.file);
+  const filename = sanitizedFilename();
+  const jobId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+  state.exporting = true;
+  state.cancelRequested = false;
+  state.jobId = jobId;
+  ui.export.disabled = true;
+  ui.candidate.disabled = true;
+  ui.cancel.hidden = false;
+  $('progress-wrap').hidden = false;
+  $('progress-bar').value = 0;
+  $('progress-percent').textContent = '0%';
+  $('progress-message').textContent = 'Przygotowuję eksport…';
+  $('export-status').textContent = 'Nie zamykaj karty podczas eksportu.';
+
+  try {
+    let blob;
+    if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
+      try {
+        state.worker = new Worker(new URL('./gif-worker.mjs?v=20261207-5', import.meta.url), { type: 'module', name: 'jaskinia-gif-encoder' });
+        blob = await new Promise((resolve, reject) => {
+          const worker = state.worker;
+          state.rejectExport = reject;
+          worker.onmessage = (event) => {
+            const message = event.data || {};
+            if (message.jobId !== jobId) return;
+            if (message.type === 'progress') handleExportProgress(message.progress);
+            else if (message.type === 'done') resolve(message.blob);
+            else if (message.type === 'error') {
+              const error = new Error(message.message || 'Błąd eksportu.');
+              error.name = message.name || 'Error';
+              reject(error);
+            }
+          };
+          worker.onerror = (event) => reject(new Error(event.message || 'Worker eksportu GIF nie uruchomił się.'));
+          worker.postMessage({ type: 'encode', jobId, files, settings });
+        });
+      } catch (error) {
+        if (state.cancelRequested) throw error;
+        if (state.worker) {
+          state.worker.terminate();
+          state.worker = null;
+        }
+        $('export-status').textContent = 'Worker niedostępny — uruchamiam bezpośrednio w karcie.';
+        blob = await runFallbackExport(files, settings, jobId);
+      }
+    } else {
+      blob = await runFallbackExport(files, settings, jobId);
+    }
+
+    if (state.cancelRequested || state.jobId !== jobId) return;
+    if (!(blob instanceof Blob) || blob.size === 0) throw new Error('Eksport nie zwrócił pliku GIF.');
+    showResult(blob, filename, files.length, settings.fps);
+    $('export-status').textContent = 'GIF gotowy.';
+    $('progress-bar').value = 100;
+    $('progress-percent').textContent = '100%';
+    $('progress-message').textContent = 'Zakończono.';
+  } catch (error) {
+    if (state.jobId !== jobId) return;
+    if (error?.name === 'AbortError' || state.cancelRequested) {
+      $('export-status').textContent = 'Eksport anulowany.';
+    } else {
+      $('export-status').textContent = 'Eksport nie powiódł się: ' + (error instanceof Error ? error.message : 'nieznany błąd');
+    }
+  } finally {
+    finishExport(jobId);
+  }
+}
+
+function cancelExport() {
+  if (!state.exporting) return;
+  state.cancelRequested = true;
+  if (state.rejectExport) {
+    const reject = state.rejectExport;
+    state.rejectExport = null;
+    const error = new Error('Eksport anulowany.');
+    error.name = 'AbortError';
+    reject(error);
+  }
+  if (state.worker) {
+    state.worker.postMessage({ type: 'cancel', jobId: state.jobId });
+    state.worker.terminate();
+    state.worker = null;
+  }
+  state.exporting = false;
+  state.jobId = null;
+  ui.cancel.hidden = true;
+  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.candidate.disabled = state.files.length === 0;
+  $('export-status').textContent = 'Eksport anulowany.';
+  $('progress-message').textContent = 'Anulowano.';
+  $('progress-wrap').hidden = true;
+}
+
+$('choose-files').addEventListener('click', () => ui.fileInput.click());
+$('choose-folder').addEventListener('click', () => ui.folderInput.click());
+ui.fileInput.addEventListener('change', () => {
+  const files = [...ui.fileInput.files];
+  ui.fileInput.value = '';
+  importFiles(files);
+});
+ui.folderInput.addEventListener('change', () => {
+  const files = [...ui.folderInput.files];
+  ui.folderInput.value = '';
+  importFiles(files);
+});
+ui.candidate.addEventListener('change', () => {
+  stopPlayback();
+  if (ui.candidate.value === MANUAL) selectManual();
+  else selectCandidate(currentCandidate());
+  state.currentIndex = 0;
+  renderFrameList();
+  updateControls();
+  showFrame(0);
+  odswiezPetle();
+  zaplanujSzacunek();
+});
+
+$('dropzone').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    ui.fileInput.click();
+  }
+});
+for (const type of ['dragenter', 'dragover']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.add('drag-over');
+  });
+}
+for (const type of ['dragleave', 'drop']) {
+  $('dropzone').addEventListener(type, (event) => {
+    event.preventDefault();
+    $('dropzone').classList.remove('drag-over');
+  });
+}
+$('dropzone').addEventListener('drop', (event) => importFiles(event.dataTransfer.files));
+
+ui.play.addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
+ui.seek.addEventListener('input', () => {
+  stopPlayback();
+  state.currentIndex = Number(ui.seek.value);
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('previous-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex - 1 + state.frames.length) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+$('next-frame').addEventListener('click', () => {
+  stopPlayback();
+  state.currentIndex = (state.currentIndex + 1) % state.frames.length;
+  showFrame(state.currentIndex);
+  highlightCurrentFrame(state.currentIndex);
+});
+ui.fps.addEventListener('change', () => {
+  const value = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
+  ui.fps.value = String(value);
+  state.fpsReczny = true; // jego tempo wygrywa z podpowiedzią do końca tej strony
+  odswiezPetle();
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+ui.mode.addEventListener('change', () => {
+  odswiezPetle();
+  zaplanujSzacunek();
+  if (state.playing) {
+    state.startFrame = state.currentIndex;
+    state.startedAt = performance.now();
+  }
+});
+$('background-input').addEventListener('input', () => $('background-value').textContent = $('background-input').value);
+$('transparent-check').addEventListener('change', () => {
+  $('background-input').disabled = $('transparent-check').checked;
+  zaplanujSzacunek();
+});
+// w trybie lekkim wygładzanie barw nie ma czego zmieniać: pole mówi to samo, zamiast udawać, że działa
+function odswiezWygladzanie() { const l = $('quality-select').value === 'lekka'; $('dither-check').disabled = l; $('dither-check').closest('label').title = l ? 'Tryb lekki ma własny sposób na przejścia barw' : ''; }
+$('quality-select').addEventListener('change', odswiezWygladzanie);
+for (const id of ['quality-select', 'scale-select', 'fit-select', 'dither-check', 'background-input']) $(id).addEventListener('change', zaplanujSzacunek);
+ui.export.addEventListener('click', exportGif);
+ui.cancel.addEventListener('click', cancelExport);
+
+window.addEventListener('pagehide', () => {
+  stopPlayback();
+  if (state.worker) state.worker.terminate();
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+});
+
+$('background-input').disabled = $('transparent-check').checked;
+updateControls();
+setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+
+function decodeGifLzw(data, minimumCodeSize, expectedPixels) {
+  const clearCode = 1 << minimumCodeSize;
+  const endCode = clearCode + 1;
+  let codeSize = minimumCodeSize + 1;
+  let nextCode = endCode + 1;
+  let bitOffset = 0;
+  let dictionary = [];
+  const reset = () => {
+    dictionary = Array.from({ length: clearCode }, (_, index) => [index]);
+    dictionary[clearCode] = null;
+    dictionary[endCode] = null;
+    codeSize = minimumCodeSize + 1;
+    nextCode = endCode + 1;
+  };
+  const readCode = () => {
+    if (bitOffset + codeSize > data.length * 8) return null;
+    let value = 0;
+    for (let bit = 0; bit < codeSize; bit++) {
+      const absolute = bitOffset + bit;
+      value |= ((data[absolute >> 3] >> (absolute & 7)) & 1) << bit;
+    }
+    bitOffset += codeSize;
+    return value;
+  };
+  const output = new Uint8Array(expectedPixels);
+  let outputOffset = 0;
+  let previous = null;
+  reset();
+  while (outputOffset < expectedPixels) {
+    const code = readCode();
+    if (code === null) break;
+    if (code === clearCode) {
+      reset();
+      previous = null;
+      continue;
+    }
+    if (code === endCode) break;
+    let entry;
+    if (code < nextCode && dictionary[code]) entry = dictionary[code];
+    else if (code === nextCode && previous) entry = [...previous, previous[0]];
+    else throw new Error('Niepoprawny kod LZW w GIF.');
+    for (const value of entry) {
+      if (outputOffset < expectedPixels) output[outputOffset++] = value;
+    }
+    if (previous && nextCode < 4096) {
+      dictionary[nextCode++] = [...previous, entry[0]];
+      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+    }
+    previous = entry;
+  }
+  if (outputOffset !== expectedPixels) throw new Error('Niepełna pierwsza klatka GIF.');
+  return output;
+}
+
+function readFirstGifFrame(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) throw new Error('Plik GIF jest za krótki.');
+  const signature = new TextDecoder().decode(bytes.subarray(0, 6));
+  if (signature !== 'GIF87a' && signature !== 'GIF89a') throw new Error('Niepoprawny nagłówek GIF.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const logicalWidth = view.getUint16(6, true);
+  const logicalHeight = view.getUint16(8, true);
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  let transparent = false;
+  let transparentIndex = null;
+
+  const readSubBlocks = () => {
+    const chunks = [];
+    let total = 0;
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) {
+        const joined = new Uint8Array(total);
+        let cursor = 0;
+        for (const chunk of chunks) { joined.set(chunk, cursor); cursor += chunk.length; }
+        return joined;
+      }
+      if (offset + size > bytes.length) throw new Error('Ucięty blok danych GIF.');
+      const chunk = bytes.subarray(offset, offset + size);
+      chunks.push(chunk);
+      total += size;
+      offset += size;
+    }
+    throw new Error('Brak końca bloków danych GIF.');
+  };
+
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) break;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) throw new Error('Ucięte rozszerzenie GIF.');
+      const label = bytes[offset++];
+      if (label === 0xf9) {
+        const size = bytes[offset++];
+        if (size !== 4 || offset + 5 > bytes.length) throw new Error('Niepoprawna kontrola klatki GIF.');
+        const packed = bytes[offset];
+        transparent = Boolean(packed & 1);
+        transparentIndex = bytes[offset + 3];
+        offset += 4;
+        if (bytes[offset++] !== 0) throw new Error('Brak końca kontroli klatki GIF.');
+      } else {
+        readSubBlocks();
+      }
+      continue;
+    }
+    if (marker !== 0x2c) throw new Error('Nieznany blok GIF.');
+    if (offset + 9 > bytes.length) throw new Error('Ucięty opis klatki GIF.');
+    const left = view.getUint16(offset, true);
+    const top = view.getUint16(offset + 2, true);
+    const width = view.getUint16(offset + 4, true);
+    const height = view.getUint16(offset + 6, true);
+    const imagePacked = bytes[offset + 8];
+    offset += 9;
+    if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+    if (offset >= bytes.length) throw new Error('Brak kodu LZW klatki GIF.');
+    const minimumCodeSize = bytes[offset++];
+    const compressed = readSubBlocks();
+    const pixels = decodeGifLzw(compressed, minimumCodeSize, width * height);
+    return { logicalWidth, logicalHeight, left, top, width, height, transparent, transparentIndex, firstPixel: pixels[0], pixelCount: pixels.length };
+  }
+  throw new Error('Plik GIF nie zawiera klatki.');
+}
+
+function countGifFrames(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 14) return -1;
+  if (new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF87a' && new TextDecoder().decode(bytes.subarray(0, 6)) !== 'GIF89a') return -1;
+  let offset = 13;
+  const screenPacked = bytes[10];
+  if (screenPacked & 0x80) offset += 3 * (1 << ((screenPacked & 0x07) + 1));
+  const skipSubBlocks = () => {
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (size === 0) return true;
+      offset += size;
+      if (offset > bytes.length) return false;
+    }
+    return false;
+  };
+  let frames = 0;
+  while (offset < bytes.length) {
+    const marker = bytes[offset++];
+    if (marker === 0x3b) return frames;
+    if (marker === 0x21) {
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      continue;
+    }
+    if (marker === 0x2c) {
+      if (offset + 9 > bytes.length) return -1;
+      const imagePacked = bytes[offset + 8];
+      offset += 9;
+      if (imagePacked & 0x80) offset += 3 * (1 << ((imagePacked & 0x07) + 1));
+      if (offset >= bytes.length) return -1;
+      offset++;
+      if (!skipSubBlocks()) return -1;
+      frames++;
+      continue;
+    }
+    return -1;
+  }
+  return -1;
+}
+
+// Deterministic browser fixture: open with ?selftest=1. It creates local PNGs
+// in memory, imports them through the same file picker path and reports checks.
+if (new URLSearchParams(location.search).has('selftest')) {
+  const makePng = async (name, colour) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const context = canvas.getContext('2d');
+    context.fillStyle = colour;
+    context.fillRect(8, 8, 32, 32);
+    context.fillStyle = '#ffffff';
+    context.fillRect(16, 16, 8, 8);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return new File([blob], name, { type: 'application/octet-stream' });
+  };
+  const fixture = await Promise.all([
+    makePng('turn_003.frame', '#a04d38'),
+    makePng('turn_001.frame', '#476d9e'),
+    makePng('turn_002.frame', '#62905a'),
+  ]);
+  const transfer = new DataTransfer();
+  fixture.forEach((file) => transfer.items.add(file));
+  ui.fileInput.files = transfer.files;
+  await importFiles(ui.fileInput.files);
+  const checks = {
+    recognized: state.frames.map((frame) => frame.file.name).join(',') === 'turn_001.frame,turn_002.frame,turn_003.frame',
+    decoded: state.frames.every((frame) => frame.valid && frame.width === 48 && frame.height === 48),
+    fileCount: state.files.length === 3,
+    mimeAndExtensionAgnostic: fixture.every((file) => file.type === 'application/octet-stream' && !/\.png$/iu.test(file.name))
+      && state.files.length === fixture.length && state.files.every((item) => item.valid),
+    reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 6,
+    noExternalRequests: performance.getEntriesByType('resource').every((entry) => new URL(entry.name).origin === location.origin),
+  };
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  checks.preview = !ui.preview.hidden && ui.preview.complete && ui.preview.naturalWidth === 48;
+  if (Object.values(checks).every(Boolean)) {
+    await exportGif();
+    checks.resultCreated = !$('result').hidden && Boolean(state.resultUrl) && state.resultBlob instanceof Blob;
+    if (state.resultBlob) {
+      const resultBlob = state.resultBlob;
+      const bytes = new Uint8Array(await resultBlob.arrayBuffer());
+      checks.gifMime = resultBlob.type === 'image/gif';
+      checks.gifHeader = new TextDecoder().decode(bytes.subarray(0, 6)) === 'GIF89a';
+      checks.gifTrailer = bytes.at(-1) === 0x3b;
+      checks.gifSize = bytes.length > 40;
+      checks.gifFrames = countGifFrames(bytes) === 3;
+      checks.downloadLink = $('download-link').href === state.resultUrl;
+      try {
+        const firstFrame = readFirstGifFrame(bytes);
+        checks.gifDecoded = firstFrame.logicalWidth === 48 && firstFrame.logicalHeight === 48
+          && firstFrame.width === 48 && firstFrame.height === 48
+          && firstFrame.pixelCount === 48 * 48;
+        checks.transparentFlag = firstFrame.transparent && firstFrame.transparentIndex === 255;
+        checks.transparentCorner = firstFrame.firstPixel === 255;
+        checks.noExternalRequestsAfterExport = performance.getEntriesByType('resource')
+          .every((entry) => new URL(entry.name).origin === location.origin);
+      } catch {
+        checks.gifDecoded = false;
+        checks.transparentFlag = false;
+        checks.transparentCorner = false;
+      }
+    }
+  }
+  document.documentElement.dataset.selftest = Object.values(checks).every(Boolean) ? 'pass' : 'fail';
+  const testState = $('selftest-state');
+  const summary = 'Test przeglądarkowy: ' + document.documentElement.dataset.selftest.toUpperCase() + ' · ' + Object.entries(checks).map(([name, ok]) => name + ': ' + (ok ? 'OK' : 'BŁĄD')).join(' · ');
+  if (testState) {
+    testState.hidden = false;
+    testState.textContent = summary;
+  } else {
+    $('import-status').textContent = summary;
+  }
+  $('export-status').textContent = 'SELFTEST ' + document.documentElement.dataset.selftest;
+}
