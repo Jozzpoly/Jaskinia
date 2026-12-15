@@ -22,7 +22,7 @@ function sources() {
 
 function proposals() {
   return [
-    { id: 'turns', pattern: 'turn_{frame}.png', frameIds: ['frame-b', 'frame-a'], gaps: [], requiresReview: false },
+    { id: 'turns', pattern: 'turn_{frame}.png', frameIds: ['frame-b', 'frame-a'], frameCount: 2, gaps: [], duplicateIndices: [], ambiguousPaths: [], requiresReview: false },
   ];
 }
 
@@ -115,6 +115,10 @@ test('manifest import refuses to overwrite a different document with the same ID
   assert.equal(result.conflict, true);
   assert.deepEqual(repo.get(original.id), before);
   assert.equal(repo.importDocument({ schema: 'wrong', version: 2, id: 'bad' }).imported, false);
+
+  const malformedHistory = JSON.parse(JSON.stringify(original));
+  malformedHistory.history.past.push({ order: ['frame-a', 'frame-a'], fps: 24, mode: 'loop' });
+  assert.equal(repo.importDocument(malformedHistory).imported, false, 'duplicate history frames are rejected');
 });
 
 test('partial relinking preserves File references already connected in this session', () => {
@@ -152,8 +156,8 @@ test('relink uses exact hashes, prefers original paths and refuses ambiguous mat
 
   const duplicateDoc = repo.create({
     sources: [
-      { id: 'left', path: 'left/frame.png', hash: 'd'.repeat(64) },
-      { id: 'right', path: 'right/frame.png', hash: 'd'.repeat(64) },
+      { id: 'left', name: 'frame.png', path: 'left/frame.png', hash: 'd'.repeat(64), size: 12, type: 'image/png', width: 1, height: 1, valid: true },
+      { id: 'right', name: 'frame.png', path: 'right/frame.png', hash: 'd'.repeat(64), size: 12, type: 'image/png', width: 1, height: 1, valid: true },
     ],
   });
   const ambiguous = repo.relink(duplicateDoc.document.id, [
