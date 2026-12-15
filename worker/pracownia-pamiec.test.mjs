@@ -422,6 +422,108 @@ test('FM1a: po przeładowaniu nie ma drugiej kopii dokumentu, która zapisze si�
     'bez zapisu nie ma jeszcze licznika kosztu; licznik zachowuje się osobno przy udanych zapisach');
 });
 
+
+test('FM1a: gest podczas startu nie ukrywa wcześniejszej rozbieżności lokalne–Miejsce', async (t) => {
+  const zdalny = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const lokalnyPrzedStartem = {
+    v: 1, aktywny: 'lokalny', uklady: [{
+      id: 'lokalny', nazwa: 'Starszy układ lokalny', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-stary', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const lokalnyPoGescie = {
+    v: 1, aktywny: 'lokalny-po-zmianie', uklady: [{
+      id: 'lokalny-po-zmianie', nazwa: 'Układ zmieniony podczas ładowania', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-nowy', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  let przywrocono = null;
+  const statusy = [];
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyPoGescie,
+    stolPrzedStartem: lokalnyPrzedStartem,
+    getStolLokalny: () => lokalnyPoGescie,
+    getLicznikZmianLokalnych: () => 1,
+    licznikZmianPrzyWejsciu: 0,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 10, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  assert.equal(przywrocono, null, 'nie wybieramy automatycznie żadnej wersji');
+  assert.equal(statusy.at(-1)?.powod, 'rozne-kompozycje');
+  assert.equal(typeof statusy.at(-1)?.odzyskaj, 'function');
+  assert.equal(typeof statusy.at(-1)?.przyjmij, 'function');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, 'zdalny');
+  assert.equal(mock.ruchy.length, 0, 'gest podczas startu nie omija wyboru');
+});
+
+test('FM1a: gdy lokalny zapis był zgodny z Miejscem, nowy gest podczas startu może być przyjęty', async (t) => {
+  const zdalny = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Zgodny układ', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  const lokalnyPoGescie = {
+    wersja: 1, aktywny: 'nowy', uklady: [{
+      id: 'nowy', nazwa: 'Nowy gest', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-nowy', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  let przywrocono = null;
+  const statusy = [];
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyPoGescie,
+    stolPrzedStartem: {
+      wersja: 1, aktywny: 'zdalny', uklady: [{
+        id: 'zdalny', nazwa: 'Zgodny układ', start: 'przeglad',
+        drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+      }],
+    },
+    getStolLokalny: () => lokalnyPoGescie,
+    getLicznikZmianLokalnych: () => 1,
+    licznikZmianPrzyWejsciu: 0,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 10, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  assert.equal(statusy.some((s) => s.powod === 'rozne-kompozycje'), false,
+    'nie ma konfliktu, jeśli zapis na wejściu był zgodny ze źródłem w Miejscu');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, 'nowy',
+    'nowy gest pozostaje lokalną zmianą do zapisania');
+  assert.equal(przywrocono, null);
+  assert.equal(mock.ruchy.length, 0, 'zapis nadal czeka na zwykłą ciszę');
+});
+
 test('FM1a: świeże urządzenie bez lokalnego zapisu odtwarza kompozycję z Miejsca bez fałszywego konfliktu', async (t) => {
   const zdalna = {
     v: 1, aktywny: 'zdalny', uklady: [{
