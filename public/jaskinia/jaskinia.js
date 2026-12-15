@@ -16541,7 +16541,7 @@ function renderSequenceAuthor(box, c) {
   }
 
   function refreshActionButtons(document = lastDoc) {
-    const locked = importing;
+    const locked = importing || exporting;
     newFiles.disabled = locked || !services;
     newFolder.disabled = locked || !services;
     relinkFiles.disabled = locked || exporting || !services || !document || document.sources.every(source => services.repo.isLinked(document.id, source.id));
@@ -16585,12 +16585,12 @@ function renderSequenceAuthor(box, c) {
     if (active) {
       const from = doc.order.indexOf(source.id);
       actions.append(
-        fmsSeqButton('↑', () => services.repo.move(doc.id, from, Math.max(0, from - 1)), importing || from <= 0, 'Przenieś wyżej'),
-        fmsSeqButton('↓', () => services.repo.move(doc.id, from, Math.min(doc.order.length - 1, from + 1)), importing || from < 0 || from >= doc.order.length - 1, 'Przenieś niżej'),
-        fmsSeqButton('Poza', () => services.repo.exclude(doc.id, source.id), importing, 'Wyłącz z sekwencji, nie usuwaj źródła'),
+        fmsSeqButton('↑', () => services.repo.move(doc.id, from, Math.max(0, from - 1)), importing || exporting || from <= 0, 'Przenieś wyżej'),
+        fmsSeqButton('↓', () => services.repo.move(doc.id, from, Math.min(doc.order.length - 1, from + 1)), importing || exporting || from < 0 || from >= doc.order.length - 1, 'Przenieś niżej'),
+        fmsSeqButton('Poza', () => services.repo.exclude(doc.id, source.id), importing || exporting, 'Wyłącz z sekwencji, nie usuwaj źródła'),
       );
     } else {
-      actions.append(fmsSeqButton('Dodaj', () => services.repo.include(doc.id, source.id), importing, 'Dodaj zachowane źródło do kolejności'));
+      actions.append(fmsSeqButton('Dodaj', () => services.repo.include(doc.id, source.id), importing || exporting, 'Dodaj zachowane źródło do kolejności'));
     }
     row.append(actions);
     return row;
@@ -16612,8 +16612,8 @@ function renderSequenceAuthor(box, c) {
     relinkFolder.disabled = importing || missing === 0;
     undoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canUndo;
     redoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canRedo;
-    fpsInput.disabled = importing;
-    modeSelect.disabled = importing;
+    fpsInput.disabled = importing || exporting;
+    modeSelect.disabled = importing || exporting;
     fpsInput.value = String(document.fps);
     modeSelect.value = document.mode || 'loop';
     if (!persisted) setStatus('Manifest nie został zapisany w localStorage (limit lub odmowa przeglądarki). Dokument żyje tylko w tej karcie — wyeksportuj kopię przed zamknięciem.', 'warn');
@@ -16704,6 +16704,10 @@ function renderSequenceAuthor(box, c) {
 
   async function exportGif() {
     if (!alive || !services?.gif || importing || exporting || !lastDoc) return;
+    if (typeof createImageBitmap !== 'function') {
+      setStatus('Ta przeglądarka nie obsługuje createImageBitmap, którego wymaga obecny enkoder GIF.', 'warn');
+      return;
+    }
     const snapshot = services.repo.get(lastDoc.id);
     if (!snapshot || !snapshot.order.length) return;
     const sources = snapshot.order.map(id => snapshot.sources.find(source => source.id === id));
@@ -16739,6 +16743,7 @@ function renderSequenceAuthor(box, c) {
     };
     exporting = true;
     refreshActionButtons(snapshot);
+    renderDocument(snapshot);
     setStatus('Eksportuję migawkę dokumentu · rewizja ' + snapshot.revision + ' · ' + files.length + ' klatek…');
     c.busy(true);
 
@@ -16754,6 +16759,8 @@ function renderSequenceAuthor(box, c) {
       return canvas;
     };
 
+    let finishedMessage = null;
+    let finishedKind = '';
     try {
       let blob = null;
       if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
@@ -16809,12 +16816,16 @@ function renderSequenceAuthor(box, c) {
       const safeName = String(snapshot.title || snapshot.id).normalize('NFC')
         .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || snapshot.id;
       gifDownload.href = exportUrl;
-      gifDownload.download = safeName + '.gif';
+      gifDownload.download = safeName + '-' + snapshot.id + '.gif';
+      gifDownload.textContent = 'Pobierz GIF · r.' + snapshot.revision;
+      gifDownload.title = 'Wynik migawki dokumentu ' + snapshot.id + ', rewizja ' + snapshot.revision;
       gifDownload.hidden = false;
-      setStatus('GIF gotowy · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.', 'good');
+      finishedMessage = 'GIF gotowy · migawka rewizji ' + snapshot.revision + ' · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.';
+      finishedKind = 'good';
     } catch (error) {
       if (alive && token === exportToken) {
-        setStatus(error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error)), 'warn');
+        finishedMessage = error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error));
+        finishedKind = 'warn';
       }
     } finally {
       if (exportWorker && exportJobId === jobId) exportWorker.terminate();
@@ -16826,7 +16837,18 @@ function renderSequenceAuthor(box, c) {
         exportReject = null;
         exporting = false;
         c.busy(false);
+        if (lastDoc) renderDocument(lastDoc);
         refreshActionButtons();
+        if (finishedMessage) setStatus(finishedMessage, finishedKind);
+      } else if (exporting) {
+        // The main-thread fallback cannot be terminated mid-frame; wait for its cancellation check.
+        exporting = false;
+        if (alive) {
+          c.busy(false);
+          if (lastDoc) renderDocument(lastDoc);
+          refreshActionButtons();
+          setStatus('Eksport anulowany. Enkoder zwolnił zasoby.', 'warn');
+        }
       }
     }
   }
@@ -16835,7 +16857,8 @@ function renderSequenceAuthor(box, c) {
     if (!exporting) return;
     const jobId = exportJobId;
     exportToken++;
-    if (exportWorker && jobId) {
+    const hadWorker = !!(exportWorker && jobId);
+    if (hadWorker) {
       try { exportWorker.postMessage({ type: 'cancel', jobId }); } catch { /* worker may already be gone */ }
       exportWorker.terminate();
       exportWorker = null;
@@ -16848,8 +16871,15 @@ function renderSequenceAuthor(box, c) {
       error.name = 'AbortError';
       reject(error);
     }
+    if (!hadWorker && !exportReject) {
+      // The fallback checks its cancellation token after the current frame; keep the UI locked until then.
+      gifCancelButton.disabled = true;
+      if (alive) setStatus('Przerywam po bieżącej klatce i zwalniam zasoby…', 'warn');
+      return;
+    }
     exporting = false;
     c.busy(false);
+    if (alive && lastDoc) renderDocument(lastDoc);
     refreshActionButtons();
     if (alive) setStatus('Eksport anulowany. Poprzedni gotowy plik pozostaje dostępny.', 'warn');
   }
