@@ -37,9 +37,8 @@ const czytaj = (k, domyslnie = null) => { try { const v = localStorage.getItem(k
 const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bez pamięci przeglądarki: do przeładowania */ } };
 const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
 // Brak lokalnego zapisu oznacza świeże urządzenie, nie konkurencyjną kompozycję do ochrony.
-const STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM = (() => {
-  try { return localStorage.getItem(KLUCZ_STOLU) !== null; } catch { return false; }
-})();
+const STOL_PRZED_STARTEM = czytaj(KLUCZ_STOLU);
+const STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM = (() => { try { return localStorage.getItem(KLUCZ_STOLU) !== null; } catch { return false; } })();
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
 const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
 const KLUCZ_KARTECZEK = 'jaskinia:pracownia:karteczki:v1';
@@ -99,6 +98,9 @@ const projekt = (id) => stan.dane.projekty.find((p) => p.id === id) || null;
 const uklad = () => stan.stol.uklady.find((u) => u.id === stan.stol.aktywny) || stan.stol.uklady[0];
 let pamiecPracowni = null;
 let licznikZmianStolu = 0;
+// Punkt odniesienia musi powstać przed pierwszym await-em (wczytajDane), bo użytkownik
+// może już wtedy zmieniać układ. Adapter porówna później, czy od tego momentu zaszły gesty.
+const LICZNIK_ZMIAN_STOLU_PRZY_WEJSCIU = licznikZmianStolu;
 function stanPamieciPracowni(w) {
   const etykieta = $('stan-pracowni');
   if (etykieta) {
@@ -1517,8 +1519,10 @@ async function polaczPamiecPracowni() {
   try {
     pamiecPracowni = await podlaczPamiecPracowni({
       stol: stan.stol,
+      stolPrzedStartem: STOL_PRZED_STARTEM || stan.stol,
       getStolLokalny: () => stan.stol,
       getLicznikZmianLokalnych: () => licznikZmianStolu,
+      licznikZmianPrzyWejsciu: LICZNIK_ZMIAN_STOLU_PRZY_WEJSCIU,
       czyLokalnyZapisIstnial: STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM,
       przywroc: przywrocStolZMiejsca,
       adresProjektu: (id) => projekt(id)?.gra || null,

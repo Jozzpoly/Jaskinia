@@ -53,6 +53,9 @@ Obecny scalacz `stanPrzestrzeni` rozumie mapy `miejsca` i `grupy`, a nieznane po
 
 ## Konflikty i ciągłość lokalna
 
+Trwała kopia lokalna układu należy do Pracowni (`jaskinia:pracownia:stol:v1`). Adapter nie utrwala drugiego, niezależnego dokumentu w cache ogólnego silnika `stanPrzestrzeni`; jego kopia robocza jest sesyjna. To celowe: po awarii lub przeładowaniu porównujemy lokalny stół z rzeczywistym widokiem w Miejscu i pokazujemy wybór. Nie pozwalamy, aby stary cache silnika automatycznie rozstrzygnął konflikt i wysłał zapis, zanim właściciel zobaczy obie wersje. Licznik dziennego budżetu silnika pozostaje trwały.
+
+
 Są dwa różne przypadki i oba wymagają jawnego wyboru:
 
 1. **Równoległa zmiana już synchronizowanej kompozycji:** stan Przestrzeni zachowuje przegraną wartość. UI udostępnia „Użyj nowszego” i „Przywróć moje”.

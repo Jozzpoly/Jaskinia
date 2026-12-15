@@ -1,6 +1,6 @@
 // Pamięć nowej Pracowni: wyłącznie kompozycja stanowiska w prywatnym obszarze właściciela.
 // Nie przejmuje treści domenowych organów ani prywatnych szkiców paneli.
-import { stanPrzestrzeni, losowyOp } from '../wspolne/stan-widoku.mjs';
+import { stanPrzestrzeni, losowyOp, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
 import { ZnaneAkty } from '../warsztat/doganianie.mjs';
 import { zapiszKompozycje, odtworzKompozycje } from './uklad-widoku.mjs';
 
@@ -73,10 +73,27 @@ function ekranTeraz() {
   return { szer: Math.round(r.width), wys: Math.round(r.height) };
 }
 
-function lokalnyMagazyn() {
+// Dokument Pracowni ma już własną, trwałą kopię lokalną (jaskinia:pracownia:stol:v1).
+// Nie utrwalamy drugi raz dokumentu silnika pod jaskinia:przestrzen:<widok>: po ponownym
+// otwarciu ta kopia mogłaby zostać automatycznie scalona i wysłana, zanim autor rozstrzygnie
+// różnicę między stołem na urządzeniu a kompozycją w Miejscu. Pamięć silnika jest sesyjna;
+// trwały pozostaje tylko licznik budżetu, który ma sens między przeładowaniami.
+function lokalnyMagazynSesji() {
+  const sesja = new Map();
   return {
-    czytaj(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    pisz(k, v) { try { localStorage.setItem(k, v); } catch { /* cache jest wygodą, nie warunkiem prawdy */ } },
+    czytaj(k) {
+      if (k === KLUCZ_BUDZETU) {
+        try { return localStorage.getItem(k); } catch { return null; }
+      }
+      return sesja.get(k) ?? null;
+    },
+    pisz(k, v) {
+      if (k === KLUCZ_BUDZETU) {
+        try { localStorage.setItem(k, v); } catch { /* licznik jest pomocniczy */ }
+        return;
+      }
+      sesja.set(k, v);
+    },
   };
 }
 
@@ -131,11 +148,13 @@ async function znajdzLubUtworzWidok(obszar) {
 
 export async function podlaczPamiecPracowni({
   stol,
+  stolPrzedStartem = stol,
   getStolLokalny = () => stol,
   getLicznikZmianLokalnych = () => 0,
+  licznikZmianPrzyWejsciu = null,
   czyLokalnyZapisIstnial = true,
   przywroc,
-  stanLokalny = lokalnyMagazyn(),
+  stanLokalny = lokalnyMagazynSesji(),
   onStatus = () => {},
   adresProjektu = () => null,
   teraz = () => Date.now(),
@@ -143,7 +162,11 @@ export async function podlaczPamiecPracowni({
   odwolaj = (uchwyt) => clearTimeout(uchwyt),
 } = {}) {
   if (typeof przywroc !== 'function') throw new Error('Pracownia potrzebuje funkcji przywracania kompozycji.');
-  const licznikNaStarcie = Number(getLicznikZmianLokalnych()) || 0;
+  // Domyślnie zachowujemy dotychczasowe zachowanie adaptera. Powłoka może jednak
+  // przekazać licznik z chwili uruchomienia modułu, przed własnymi await-ami.
+  const licznikNaStarcie = Number.isFinite(licznikZmianPrzyWejsciu)
+    ? licznikZmianPrzyWejsciu
+    : (Number(getLicznikZmianLokalnych()) || 0);
   let opis;
   try {
     const wynik = await get('opis?czesci=czytasz_jako,obszary');
@@ -176,7 +199,7 @@ export async function podlaczPamiecPracowni({
   }
 
   const widok = znalezienie.widok;
-  const lokal = stanLokalny || lokalnyMagazyn();
+  const lokal = stanLokalny || lokalnyMagazynSesji();
   let silnik;
   const odzyskajMoje = () => {
     const ile = silnik?.przywrocMoje?.() || 0;
@@ -239,6 +262,8 @@ export async function podlaczPamiecPracowni({
   const lokalnyStol = getStolLokalny() || stol;
   const lokalnaKompozycja = zapiszKompozycje(lokalnyStol, ekranTeraz());
   const lokalnaTresc = lokalnaKompozycja.ok ? JSON.stringify(lokalnaKompozycja.wartosc) : null;
+  const lokalnaKompozycjaPrzedStartem = zapiszKompozycje(stolPrzedStartem || stol, ekranTeraz());
+  const lokalnaTrescPrzedStartem = lokalnaKompozycjaPrzedStartem.ok ? JSON.stringify(lokalnaKompozycjaPrzedStartem.wartosc) : null;
   const zdalnaTresc = poczatkowa ? JSON.stringify(poczatkowa) : null;
   let wyborLokalnyZdalny = null;
   const przyjmijZdalnaKompozycje = async () => {
@@ -270,7 +295,8 @@ export async function podlaczPamiecPracowni({
     }
     return true;
   };
-  if (poczatkowa && czyLokalnyZapisIstnial && !lokalnieZmienionoPodczasStartu && lokalnaTresc && lokalnaTresc !== zdalnaTresc) {
+  const lokalnyBylRoznyPrzedStartem = czyLokalnyZapisIstnial && lokalnaTrescPrzedStartem && lokalnaTrescPrzedStartem !== zdalnaTresc;
+  if (poczatkowa && lokalnyBylRoznyPrzedStartem && lokalnaTresc) {
     // Starszy lokalny stół może zawierać pracę z okresu bez wejścia albo sprzed uruchomienia synchronizacji.
     // Nie przykrywamy go zapisem z drugiego urządzenia (ani odwrotnie): właściciel wybiera świadomie.
     wymagaWyboruLokalnegoZdalnego = true;
