@@ -36,6 +36,10 @@ function el(tag, cechy = {}, ...dzieci) {
 const czytaj = (k, domyslnie = null) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : domyslnie; } catch { return domyslnie; } };
 const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bez pamięci przeglądarki: do przeładowania */ } };
 const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
+// Brak lokalnego zapisu oznacza świeże urządzenie, nie konkurencyjną kompozycję do ochrony.
+const STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM = (() => {
+  try { return localStorage.getItem(KLUCZ_STOLU) !== null; } catch { return false; }
+})();
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
 const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
 const KLUCZ_KARTECZEK = 'jaskinia:pracownia:karteczki:v1';
@@ -1515,6 +1519,7 @@ async function polaczPamiecPracowni() {
       stol: stan.stol,
       getStolLokalny: () => stan.stol,
       getLicznikZmianLokalnych: () => licznikZmianStolu,
+      czyLokalnyZapisIstnial: STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM,
       przywroc: przywrocStolZMiejsca,
       adresProjektu: (id) => projekt(id)?.gra || null,
       onStatus: stanPamieciPracowni,
