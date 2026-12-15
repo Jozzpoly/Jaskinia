@@ -245,6 +245,9 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     }
     documents.set(id, document);
     files.set(id, new Map());
+    if (!validDocument(document, id)) {
+      throw new TypeError('Dokument sekwencji nie spełnia schematu v2.');
+    }
     const persisted = save(document);
     notify(id);
     return { document: clone(document), persisted };
