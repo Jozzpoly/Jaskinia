@@ -736,6 +736,9 @@ test('FM1a: przegrana kompozycja przeżywa przeładowanie jako sam dziennik odzy
     'trwały zapis nie zawiera drugiej kopii dokumentu ani przodka');
   assert.equal(dziennik.ustapione.reszta[0].gdzie, 'uklad');
   assert.equal(dziennik.ustapione.reszta[0].klucz, 'pracownia');
+  assert.equal(dziennik.ustapione.reszta[0].ich, undefined,
+    'dziennik nie dubluje zwycięskiej kompozycji, którą odtwarzamy z Miejsca');
+  assert.equal(dziennik.ustapione.reszta[0].nasze.uklady[0].id, 'lokalna-przegrana');
 
   const statusy = [];
   const druga = await podlaczPamiecPracowni({
