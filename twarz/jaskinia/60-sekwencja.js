@@ -180,7 +180,7 @@ function fmsSeqAddBaseStyles() {
     '.fms-sq-transport input[type="range"]{flex:1;min-width:80px}',
     '.fms-sq-info{font-size:12px;color:var(--ink-2);min-height:18px}',
     '@media(max-width:520px){.fms-sq{padding:8px}.fms-sq-row{align-items:flex-start}.fms-sq-row-actions{flex-wrap:wrap}}',
-  ].join('\\n');
+  ].join('\n');
   document.head.append(style);
 }
 
@@ -216,6 +216,7 @@ function renderSequenceAuthor(box, c) {
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
   tools.append(newFiles, newFolder, relinkFiles, relinkFolder, previewButton, undoButton, redoButton);
+  newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
   const fpsInput = fmsSeqEl('input');
@@ -360,7 +361,7 @@ function renderSequenceAuthor(box, c) {
 
   async function beginImport(fileList) {
     const files = Array.from(fileList || []);
-    if (!files.length || !alive) return;
+    if (!files.length || !alive || !services) return;
     if (importing) return;
     try {
       setImporting(true);
@@ -389,7 +390,7 @@ function renderSequenceAuthor(box, c) {
   async function relink(fileList) {
     const files = Array.from(fileList || []);
     const id = c.win.st && c.win.st.documentId;
-    if (!files.length || !id || !alive) return;
+    if (!files.length || !id || !alive || !services) return;
     if (importing) return;
     try {
       setImporting(true);
