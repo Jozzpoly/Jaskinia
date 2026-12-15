@@ -654,13 +654,11 @@ test('FM1a: właściciel może wybrać istniejącą kompozycję z Miejsca bez je
 
 async function przygotujPrzegranaKompozycje(t) {
   const zdalny = {
-    v: 1, aktivny: 'zdalny', uklady: [{
+    v: 1, aktywny: 'zdalny', uklady: [{
       id: 'zdalny', nazwa: 'Układ początkowy', start: 'przeglad',
       drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
     }],
   };
-  zdalny.aktywny = zdalny.aktivny;
-  delete zdalny.aktivny;
   const widok = {
     id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
     cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
