@@ -1019,10 +1019,39 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const k = tnij(Math.min((okno.w - 48) / (x1 - x0), (okno.h - 72) / (y1 - y0)), reka.u.kMin || 0.05, 4);
     kameraDo({ k, x: (x0 + x1) / 2 - okno.w / 2 / k, y: (y0 + y1) / 2 - okno.h / 2 / k + 10 / k });
   }
+  // „Pokaż, gdzie to stoi” (15 XII: nowy projekt, rozmowa o rzeczy): widok jedzie do rzeczy i rzecz błyska ramką.
+  // false, gdy tej rzeczy tu nie ma; wołający pokazuje ją wtedy inaczej (karta projektu).
+  function pokazRzecz(id) {
+    if (!poId.has(id) || !(okno.w > 0)) return false;
+    if (t >= 0.5 && ck) {
+      const q = ck.prostokaty.get(id);
+      if (!q) return false;
+      const k = q.w < 140 || q.h < 80 ? tnij(Math.max(180 / q.w, 110 / q.h), 1, 5) : lupa.k; // drobny kafel podjeżdża bliżej
+      if (k > 1) ustawLupeAnim({ k, x: q.x + q.w / 2 - okno.w / (2 * k), y: q.y + q.h / 2 - okno.h / (2 * k) });
+    } else {
+      const r = reka && reka.rzeczy.get(id);
+      if (!r) return false;
+      const k = tnij(Math.max(reka.kam.k, 0.9), 0.05, Math.min(okno.w / r.w, okno.h / r.h) * 0.6);
+      kameraDo({ k, x: r.x + r.w / 2 - okno.w / 2 / k, y: r.y + r.h / 2 - okno.h / 2 / k });
+    }
+    setTimeout(() => {
+      const el = karty.get(id)?.el;
+      if (!el || !el.isConnected) return;
+      const ramka = h('span', { class: 'prz-wskaz', 'aria-hidden': 'true' });
+      ramka.style.cssText = 'position:absolute;inset:0;border:4px solid var(--hand,#ffb02e);border-radius:inherit;pointer-events:none;z-index:9';
+      el.append(ramka);
+      const spokojnie = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const a = ramka.animate(spokojnie ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }, { opacity: 0 }], { duration: 2400, easing: 'ease-in-out' });
+      a.onfinish = a.oncancel = () => ramka.remove();
+    }, 360);
+    return true;
+  }
   function menuPustego() {
     const zazn = zaznaczenie();
     return [
       pozycjaSlowa(zazn, 'zaznaczone'),
+      // Z6: projekt zaczyna się tu, gdzie kliknął; okno daje powłoka (55d-nowy-projekt.js), bez niej pozycji nie ma
+      P.mozeNowyProjekt && P.mozeNowyProjekt() ? { label: t_('Zacznij tu nowy projekt…'), desc: t_('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => P.nowyProjekt(punktMenu) } : null,
       { label: t_('Pokaż wszystko'), hint: 'Home', act: () => pokazWszystko() },
       { label: t_('Mozaika od nowa z moich miejsc'), desc: t_('kafle ułożą się tak, jak leżą karty w stanie stałym; Ctrl+Z oddaje mozaikę'), act: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); } },
       { label: t_('Ułóż od nowa według reguły'), desc: t_('wszystkie miejsca z ręki wracają pod regułę; Ctrl+Z oddaje układ'), act: () => {
@@ -1183,7 +1212,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     miejsca: () => Object.fromEntries(zapis.miejsca()),
     kamera: () => ({ ...reka.kam }), reka: () => reka, zapis: () => zapis.stan(), licznik: () => zapis.licznik,
     klatki: () => klatki.slice(), czysc: () => { klatki.length = 0; },
-    przelacz, ustawT, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
+    przelacz, ustawT, pokazRzecz, odczucie: od, nazwy: () => Object.fromEntries(rzeczy.map((r) => [r.id, r.nazwa])),
     wezly: () => karty.size, pokazWszystko, nadmuchajOdNowa: () => { regula = M.nadmuchajOdNowa(regula, kont()); przeliczCiekly(); poZmianieUkladu(t_('nadmuchanie od nowa'), { reguleJuzMam: true }); }, kameraDo: (c) => kameraDo(c, 1),
     paryNachodzace: () => { const L0 = [...wyswietlane]; let n = 0; for (let i = 0; i < L0.length; i++) for (let j = i + 1; j < L0.length; j++) { const a0 = L0[i][1], b0 = L0[j][1]; if (Math.min(a0.x + a0.w, b0.x + b0.w) - Math.max(a0.x, b0.x) > 1 && Math.min(a0.y + a0.h, b0.y + b0.h) - Math.max(a0.y, b0.y) > 1) n++; } return n; },
     // sąsiedztwo kafli (komórki stykające się bokiem) przy wszystkich wagach ×(0,8–1,2): czy topologia stoi

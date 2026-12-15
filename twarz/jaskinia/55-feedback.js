@@ -306,7 +306,8 @@ function uwagaPop(anchor, liveId, opt) {
   const tells = le && le.hello && le.hello.wants.includes('remark');
   const where = [ctx.u && t('układ „{0}”', ctx.u), ctx.okno && t('okno „{0}”', ctx.okno), le && t('przyrząd „{0}”', liveName(le))].filter(Boolean).join(' · ')
     + (tells ? ' · ' + t('przyrząd też ją dostanie') : '');
-  const przy = opt ? opt.przy : le ? t('przyrząd „{0}”', liveName(le)) : slowoPrzyDomyslnie().nazwa;
+  // „przy” mówi zawsze to miejsce, do którego słowo naprawdę idzie (slowoDoMiejsca); przyrząd działający obok stoi w wierszu niżej
+  const przy = opt ? opt.przy : slowoPrzyDomyslnie().nazwa;
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
   // słowo, które nie doszło, leży w tej przeglądarce (Ustawienia → Uwagi); to, które doszło, w oknie „Rozmowa”

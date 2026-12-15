@@ -789,6 +789,7 @@ const EN = {
   'drzwi wpuściły, ale dom nie widzi Twojej sesji': 'the door let you in, but the house does not see your session', 'wejście jako właściciel': 'came in as the owner',
   'Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Odpowiedź przyjdzie pod nim w oknie „Rozmowa”.': 'Arrived: the word is in the house and the agents see it (at: {0}). Their answer will come under it in the “Conversation” window.',
   'słowo': ['word', 'words'],
+  'Zacznij tu nowy projekt…': 'Start a new project here…', 'nazwa i jedno zdanie; stanie między pozostałymi': 'a name and one sentence; it will stand among the others',
   'rodzina': 'family', 'kilka rzeczy': 'several things', '{0} i jeszcze {1}': '{0} and {1} more',
   'Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.': 'Arrived: the word is in the house and the agents see it (at: {0}). Their answer will appear under it: Settings → Remarks.',
   'Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).': 'Did not arrive: the house did not take it. The word stays only in this browser (Settings → Remarks and package).',

@@ -110,6 +110,17 @@ function przSlowoZKlawisza() {
   }
   return null;
 }
+/* „Pokaż, gdzie to stoi”: serce na ekranie jedzie do rzeczy (nazwa repozytorium albo identyfikator z domu) i rzecz błyska.
+   false, gdy serca nie widać albo tej rzeczy w nim nie ma. Wołają: nowy projekt (Opus Code) i okno „Rozmowa”. */
+function pokazRzecz(co) {
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  for (const p of PRZ.values()) {
+    const a = p.inst && p.inst.api;
+    if (!a || !a.pokazRzecz || !p.box.isConnected || !p.box.clientWidth) continue;
+    if ((ids[co] && a.pokazRzecz(ids[co])) || a.pokazRzecz(co)) return true;
+  }
+  return false;
+}
 let przSlowoMod = null;
 const PRZ_START = 'jaskinia:start:otwieraj';
 function renderPrzestrzen(box, c) {
@@ -156,6 +167,9 @@ function renderPrzestrzen(box, c) {
       slowo: (ids, rodzaj, at) => { const o = inst && mod.slowo ? slowoOpt(mod, zp, inst, ids, at) : null; if (o) uwagaPop(box, null, o); },
       // the menu line says where the word goes: the owner's to the house and the agents, a guest's stays in this browser (as the dialog says)
       slowoOpis: () => (miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce')),
+      // „Zacznij tu nowy projekt…” w menu pustego miejsca: zapala się, gdy okno nowego projektu jest (55d-nowy-projekt.js, Opus Code)
+      mozeNowyProjekt: () => typeof nowyProjekt === 'function',
+      nowyProjekt: at => nowyProjekt(at),
       // napis „gość: tylko w tej karcie” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
         .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
