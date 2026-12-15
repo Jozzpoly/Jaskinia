@@ -199,7 +199,7 @@ export async function podlaczPamiecPracowni({
   }
 
   const widok = znalezienie.widok;
-  const lokal = stanLokalny || lokalnyMagazyn();
+  const lokal = stanLokalny || lokalnyMagazynSesji();
   let silnik;
   const odzyskajMoje = () => {
     const ile = silnik?.przywrocMoje?.() || 0;
