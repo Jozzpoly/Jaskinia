@@ -207,7 +207,9 @@ function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport,
+  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
+    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
@@ -221,6 +223,7 @@ function liveBar(c, e, extUrl) {
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
+    odrzuc.hidden = !plik;
     // the button says what it gives: the file's name and its size (15 Dec)
     eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
@@ -472,11 +475,8 @@ function guestHost() {
       if (!e || e.frame !== okno.ramka || !e.gosc || !plik || !plik.blob) {
         return { ok: false, error: 'okno narzędzia już nie jest otwarte' };
       }
-      // a newer file from the same window takes the place of its own file not downloaded yet (15 Dec: "Zrób GIF" again
-      // after a change of quality was refused with "najpierw pobierz poprzedni plik"); another window still waits
-      if (pendingGuestExport && pendingGuestExport !== e.exportFile) {
-        return { ok: false, error: 'najpierw pobierz poprzedni plik z paska narzędzia' };
-      }
+      // each window keeps at most one file waiting, and a newer one takes its place (15 Dec): one file waiting in one
+      // window no longer blocks every other tool, and the × beside the button throws a waiting file away
       const rekord = { blob: plik.blob, nazwa: plik.nazwa, typ: plik.typ, rozmiar: plik.rozmiar };
       pendingGuestExport = rekord;
       e.exportFile = rekord;
