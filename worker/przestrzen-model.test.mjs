@@ -602,13 +602,16 @@ test('12. zAktuReki: przesunięcie dwóch rzeczy, zmiana rozmiaru i grupowanie z
 // --- „leży tu, bo” -----------------------------------------------------------------------------------------------------
 test('„Leży tu, bo”: jedno zdanie po polsku z pochodzenia (ręka z kim i kiedy, agent, propozycja, reguła, stan ciekły)', () => {
   const r = PROJEKTY[0];
-  assert.equal(M.lezyTuBo(r, { x: 1, y: 2, kto: 'u1', kiedy: '2026-12-09T20:00:00Z' }, null, { nazwa: () => 'Jozz' }), 'Położył ją tu Jozz 9 XII 2026.');
-  assert.match(M.lezyTuBo(r, { x: 1, y: 2, zrodlo: 'agent', kto: 'Muse' }, null), /^Położył ją tu agent Muse\.$/);
+  assert.equal(M.lezyTuBo(r, { x: 1, y: 2, kto: 'u1', kiedy: '2026-12-09T20:00:00Z' }, null, { nazwa: () => 'Jozz' }), 'W stanie stałym: położył ją tu Jozz 9 XII 2026.');
+  assert.match(M.lezyTuBo(r, { x: 1, y: 2, zrodlo: 'agent', kto: 'Muse' }, null), /^W stanie stałym: położył ją tu agent Muse\.$/);
   assert.match(M.lezyTuBo(r, { x: 1, y: 2, zrodlo: 'propozycja', kto: 'Fable' }, null), /proponuje Fable; czeka na decyzję/);
-  assert.match(M.lezyTuBo(r, null, null), /Nikt jej jeszcze nie położył/);
+  assert.match(M.lezyTuBo(r, null, null), /nikt jej jeszcze nie położył/);
   assert.match(M.lezyTuBo(r, null, null, { odsunieta: true }), /odsunęła/);
   assert.match(M.lezyTuBo(r, null, { miara: 'c', z: 'reka', wagi: { p01: 2 } }, { stan: 'ciekly' }), /układ okna ułożyła ręka, a ręka zmieniła jej wielkość/);
   for (const s of [M.lezyTuBo(r, null, { miara: 'eq' }, { stan: 'ciekly' }), M.lezyTuBo(r, null, null)]) assert.ok(s.length < 140 && /\.$/.test(s));
+  // R2 (15 XII): każde zdanie mówi, o którym stanie jest, więc dwa stany nie brzmią jak sprzeczność o całej rzeczy
+  assert.match(M.lezyTuBo(r, null, null, { stan: 'ciekly' }), /^W stanie ciekłym \(mozaika\): wypełnia okno/);
+  assert.match(M.lezyTuBo(r, null, null, { stan: 'staly' }), /^W stanie stałym: nikt jej jeszcze nie położył ręką/);
 });
 
 // --- czas ---------------------------------------------------------------------------------------------------------------

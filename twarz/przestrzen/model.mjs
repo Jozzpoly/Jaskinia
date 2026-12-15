@@ -17,6 +17,8 @@
 //   m.ukladStaly({rzeczy, miejsca, rodziny, miara, proporcje})
 //        → {prostokaty: Map id→{x,y,w,h} (świat, lewy górny), skad: Map id→{zrodlo, kto?, kiedy?, od?, odsunieta?},
 //           ramki: [{klucz, nazwa, x, y, w, h, czlonkowie}], granice}
+//   m.wolneMiejsce(prostokat, zajete, liczby?) → najbliższe miejsce bez nachodzenia (odstęp liczby.polkiOdstep); ręka stanu
+//        stałego odsuwa nim kartę, na którą położono inną (dom.mjs, R2 15 XII)
 //   Stan ciekły (drzewo w regula.drzewa[postura], postura 'poziom' gdy okno szersze niż wyższe, inaczej 'pion'):
 //   m.postura(okno, poprzednia?)             histereza: z poziomu na pion dopiero przy szer/wys < 0,9, z pionu na poziom przy > 1,1
 //   m.zbudujDrzewo({rzeczy, staly, grupuj, grupy, okno, miara, wagi, drobne, naglowek, nazwyRodzin, poprzednie})
@@ -1009,7 +1011,13 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     return ` ${d.getUTCDate()} ${MIES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   };
   const NAZWY_MIAR = { a28: 'aktywności z 28 dni', a90: 'aktywności z 90 dni', c: 'liczby commitów', br: 'liczby gałęzi', eq: 'po równo' };
-  function lezyTuBo(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, odsunieta = false, przeniesiona = false } = {}) {
+  // Zdanie zaczyna się od stanu, o którym mówi (R2, 15 XII: Muse czytał „Wypełnia okno…” i „Nikt jej jeszcze nie położył…”
+  // jako sprzeczność, bo oba brzmiały jak prawda o całej rzeczy).
+  function lezyTuBo(rzecz, miejsce, regula, opcje = {}) {
+    const s = lezyTuBoGole(rzecz, miejsce, regula, opcje);
+    return (opcje.stan === 'ciekly' ? 'W stanie ciekłym (mozaika): ' : 'W stanie stałym: ') + s.charAt(0).toLocaleLowerCase('pl') + s.slice(1);
+  }
+  function lezyTuBoGole(rzecz, miejsce, regula, { stan = 'staly', nazwa = (k) => k, odsunieta = false, przeniesiona = false } = {}) {
     const R = regula || {};
     const id = rzecz && rzecz.id;
     const kto = (k) => (k ? nazwa(k) || k : 'ktoś');
@@ -1027,8 +1035,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const m = miejsce || null;
     if (!m || !ok(m.x) || !ok(m.y)) {
       return odsunieta
-        ? 'Nikt jej jeszcze nie położył: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.'
-        : 'Nikt jej jeszcze nie położył: reguła trzyma rodziny razem, większe wyżej.';
+        ? 'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, a tę odsunęła spod rzeczy położonej ręką.'
+        : 'Nikt jej jeszcze nie położył ręką: reguła trzyma rodziny razem, większe wyżej.';
     }
     const kiedy = kiedyTekst(m.kiedy);
     const od = m.od && m.od !== m.kto ? `, a miejsce wymyślił ${kto(m.od)}` : '';
@@ -1085,7 +1093,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
 
   return {
     STALE, MIARY, rozmiarZMiary, maxMiary, wagaRzeczy, rozmiarRzeczy, zSrodka, doSrodka,
-    ukladStaly, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek,
+    ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek,
     ciecieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia,
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
