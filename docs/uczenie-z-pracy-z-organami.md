@@ -557,3 +557,28 @@ Na identycznej scenie porównać:
 - **B — bezpośrednie uchwyty:** przeciąganie kotwicy i kierunku w widoku świata.
 
 Oba warianty muszą zachować: żywy czas świata i cząstki, widoczny układ odniesienia, natychmiastowy preview, jedną odwracalną transakcję, brak utraty źródła i czytelne rozróżnienie ruchu obiektu od zmiany relacji. Nie optymalizujemy liczby kliknięć. Rozstrzygamy, który język pozwala szybciej i pewniej przejść od zauważonego skutku do właściwej przyczyny. Możliwe, że najlepszy warsztat zachowa oba sposoby, jeśli służą różnym skalom precyzji.
+
+
+## Wpis 014 — R3c: bezpośrednie uchwyty kontra inspektor relacji (15 XII 2026)
+
+### Intencja
+
+R3b pokazało technicznie, że można stabilizować lokalny obiekt odniesienia bez zatrzymywania zegara świata i istniejących cząstek. Nie rozstrzygnęło jednak, czy bezpośredni gest jest najlepszym językiem authoringu. R3c sprawdza alternatywę bez zmiany modelu domenowego.
+
+### Implementacja na gałęzi dawcy
+
+Repozytorium: [Jozz-Cave-Workbench](https://github.com/Jozzpoly/Jozz-Cave-Workbench)  
+Gałąź: `experiment/studio-r3c-inspector-ab-2026-12-15`  
+HEAD w chwili wpisu: `80b840b4753988fb9846327a33f7620bc36854ec`  
+Draft PR: [#24 — direct handles vs numeric relation inspector](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24)  
+CI: [49458643385](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49458643385) — **IN PROGRESS**.
+
+Dodano inspektor liczbowy kotwicy i kierunku obok bezpośrednich uchwytów. Oba sposoby modyfikują tę samą relację emitera, używają tej samej transakcji i historii undo. Edycja inspektora ma roboczy preview; zatwierdzenie zapisuje jeden gest, anulowanie przywraca stan. Podczas edycji świat ma pozostać żywy, a sam obiekt odniesienia stabilny. Wejście liczbowe jest walidowane; pointer gesture nie może połączyć się z aktywnym szkicem inspektora.
+
+### Zakres dowodu i ograniczenia
+
+Na razie istnieje implementacja i rozszerzony test natywnego shellu starej Jaskini. CI jest w toku, więc nie przypisujemy jeszcze PASS. Nawet po sukcesie będzie to P2: syntetyczny test E2E w starej powłoce, nie Owner UX PASS, nie aktualny host Jaskini i nie rzeczywisty przypadek 3D.
+
+### Kryterium rozstrzygnięcia
+
+Nie chodzi o wybór jednego zwycięzcy na siłę. Bezpośrednie uchwyty mogą być lepsze do intuicyjnego, przestrzennego kształtowania relacji; inspektor może być lepszy do precyzyjnego strojenia, powtarzalności i dostępności. Pytanie brzmi, czy oba są komplementarne, czy inspektor dodaje jedynie techniczne pola, których autor nie potrzebuje.
