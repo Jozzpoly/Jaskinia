@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
 import { zbuduj } from '../tools/twarz-zbuduj.mjs';
 import { ADRES_PLIKU, SPIS_REPO, ADRES_DOMU } from '../twarz/dane-starej.mjs';
 
@@ -27,6 +28,11 @@ test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.
   assert.match(lad, /pobierz\(ADRES_PLIKU, \d+\), pobierz\(SPIS_REPO, \d+\)/);
   assert.ok(lad.includes("s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');"), 'skrypt z data-build');
   assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');
+});
+
+test('wygenerowany shell /jaskinia/ jest poprawnym skryptem JavaScript', () => {
+  const script = readFileSync(new URL('../public/jaskinia/jaskinia.js', import.meta.url), 'utf8');
+  assert.doesNotThrow(() => new Script(script, { filename: 'public/jaskinia/jaskinia.js' }));
 });
 
 test('public/jaskinia/ odpowiada źródłom w twarz/ (node tools/twarz-zbuduj.mjs)', () => {
