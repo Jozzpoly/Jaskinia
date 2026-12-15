@@ -635,6 +635,15 @@ function renderSequenceAuthor(box, c) {
         if (lastDoc) renderDocument(lastDoc);
         refreshActionButtons();
         if (finishedMessage) setStatus(finishedMessage, finishedKind);
+      } else if (exporting) {
+        // The main-thread fallback cannot be terminated mid-frame; wait for its cancellation check.
+        exporting = false;
+        if (alive) {
+          c.busy(false);
+          if (lastDoc) renderDocument(lastDoc);
+          refreshActionButtons();
+          setStatus('Eksport anulowany. Enkoder zwolnił zasoby.', 'warn');
+        }
       }
     }
   }
@@ -643,7 +652,8 @@ function renderSequenceAuthor(box, c) {
     if (!exporting) return;
     const jobId = exportJobId;
     exportToken++;
-    if (exportWorker && jobId) {
+    const hadWorker = !!(exportWorker && jobId);
+    if (hadWorker) {
       try { exportWorker.postMessage({ type: 'cancel', jobId }); } catch { /* worker may already be gone */ }
       exportWorker.terminate();
       exportWorker = null;
@@ -655,6 +665,12 @@ function renderSequenceAuthor(box, c) {
       const error = new Error('Eksport anulowany.');
       error.name = 'AbortError';
       reject(error);
+    }
+    if (!hadWorker && !exportReject) {
+      // The fallback checks its cancellation token after the current frame; keep the UI locked until then.
+      gifCancelButton.disabled = true;
+      if (alive) setStatus('Przerywam po bieżącej klatce i zwalniam zasoby…', 'warn');
+      return;
     }
     exporting = false;
     c.busy(false);
