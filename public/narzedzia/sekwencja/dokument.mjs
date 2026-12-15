@@ -1,6 +1,6 @@
 const SCHEMA = 'jaskinia.frame-sequence';
-const VERSION = 1;
-const STORAGE_PREFIX = 'jaskinia:sekwencja:v1:';
+const VERSION = 2;
+const STORAGE_PREFIX = 'jaskinia:sekwencja:v2:';
 const HISTORY_LIMIT = 50;
 const DOCUMENT_LIMIT_BYTES = 1_500_000;
 
@@ -39,10 +39,15 @@ function defaultStorage() {
 function validDocument(value, id) {
   if (!value || value.schema !== SCHEMA || value.version !== VERSION || value.id !== id) return false;
   if (!Array.isArray(value.sources) || !Array.isArray(value.order) || !Array.isArray(value.proposals)) return false;
-  const sourceIds = new Set(value.sources.map(source => source && source.id).filter(Boolean));
+  const sourceIds = new Set(value.sources.map(source => source && source.id).filter(id => typeof id === 'string' && id));
   if (sourceIds.size !== value.sources.length) return false;
-  if (!value.order.every(frameId => sourceIds.has(frameId))) return false;
-  return Number.isInteger(value.fps) && value.fps >= 1 && value.fps <= 60;
+  const ordered = new Set(value.order);
+  if (ordered.size !== value.order.length || !value.order.every(frameId => sourceIds.has(frameId))) return false;
+  if (!Number.isInteger(value.fps) || value.fps < 1 || value.fps > 60) return false;
+  if (!['loop', 'once'].includes(value.mode)) return false;
+  if (!value.provenance || !Array.isArray(value.provenance.sourceHashes) || !Array.isArray(value.provenance.decisions)) return false;
+  if (!value.history || !Array.isArray(value.history.past) || !Array.isArray(value.history.future)) return false;
+  return true;
 }
 
 function viewState(document) {
@@ -106,7 +111,15 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     }
   }
 
-  function transact(id, change) {
+  function recordDecision(document, decision) {
+    if (!decision) return;
+    document.provenance ||= { analyzer: null, sourceHashes: [], decisions: [] };
+    document.provenance.decisions ||= [];
+    document.provenance.decisions.push({ at: Date.now(), revision: document.revision, ...decision });
+    if (document.provenance.decisions.length > 200) document.provenance.decisions.splice(0, document.provenance.decisions.length - 200);
+  }
+
+  function transact(id, change, decision) {
     const document = load(id);
     if (!document) return { changed: false, persisted: false };
     const before = viewState(document);
@@ -119,12 +132,13 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     document.history.future = [];
     document.revision = (document.revision || 0) + 1;
     document.updatedAt = Date.now();
+    recordDecision(document, typeof decision === 'function' ? decision(document, before) : decision);
     const persisted = save(document);
     notify(id);
     return { changed: true, persisted };
   }
 
-  function create({ title = 'Nowa sekwencja', sources, proposals = [], fps = 24, mode = 'loop' }) {
+  function create({ title = 'Nowa sekwencja', sources, order = null, proposals = [], fps = 24, mode = 'loop', analyzer = null }) {
     if (!Array.isArray(sources) || !sources.length) throw new TypeError('Dokument sekwencji wymaga co najmniej jednego źródła.');
     const ids = new Set(sources.map(source => source && source.id));
     if (ids.size !== sources.length || sources.some(source => !source || typeof source.id !== 'string' || !source.id)) {
@@ -141,12 +155,22 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
       createdAt: now,
       updatedAt: now,
       sources: clone(sources),
-      order: sources.map(source => source.id),
+      order: order == null ? sources.map(source => source.id) : [...order],
       proposals: clone(proposals),
+      provenance: {
+        analyzer: analyzer ? { name: String(analyzer.name || 'unknown'), version: Number(analyzer.version) || 1 } : null,
+        sourceHashes: sources.map(source => ({ sourceId: source.id, path: source.path || '', sha256: source.hash || null })),
+        decisions: [],
+      },
       fps: Math.max(1, Math.min(60, Math.round(Number(fps) || 24))),
       mode: mode === 'once' ? 'once' : 'loop',
       history: { past: [], future: [] },
     };
+    const validOrder = new Set(document.order);
+    const validSourceIds = new Set(sources.map(source => source.id));
+    if (validOrder.size !== document.order.length || [...validOrder].some(sourceId => !validSourceIds.has(sourceId))) {
+      throw new TypeError('Kolejność zawiera nieznane albo powtórzone źródło.');
+    }
     documents.set(id, document);
     files.set(id, new Map());
     const persisted = save(document);
@@ -200,7 +224,7 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     if (!document) return { linked: 0, missing: 0, extras: [], ambiguous: [] };
     const available = document.sources.filter(source => typeof source.hash === 'string' && source.hash);
     const used = new Set();
-    const linked = new Map();
+    const linked = new Map(files.get(id) || []);
     const extras = [];
     const ambiguous = [];
 
@@ -254,7 +278,7 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
       if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= document.order.length || to >= document.order.length || from === to) return;
       const [frame] = document.order.splice(from, 1);
       document.order.splice(to, 0, frame);
-    });
+    }, (document, before) => ({ kind: 'manual-reorder', sourceId: before.order[from], from, to }));
   }
 
   function applyProposal(id, proposalId) {
@@ -263,32 +287,34 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
       if (!proposal || !Array.isArray(proposal.frameIds)) return;
       const known = new Set(document.sources.map(source => source.id));
       if (proposal.frameIds.some(frameId => !known.has(frameId))) return;
+      const unique = new Set(proposal.frameIds);
+      if (unique.size !== proposal.frameIds.length) return;
       document.order = [...proposal.frameIds];
-    });
+    }, { kind: 'accept-analysis-proposal', proposalId });
   }
 
   function exclude(id, sourceId) {
     return transact(id, document => {
       document.order = document.order.filter(frameId => frameId !== sourceId);
-    });
+    }, { kind: 'exclude-source-from-order', sourceId });
   }
 
   function include(id, sourceId) {
     return transact(id, document => {
       if (!document.sources.some(source => source.id === sourceId) || document.order.includes(sourceId)) return;
       document.order.push(sourceId);
-    });
+    }, { kind: 'restore-source-to-order', sourceId });
   }
 
   function setFps(id, fps) {
     const value = Number(fps);
     if (!Number.isFinite(value)) return { changed: false, persisted: persistenceState(id) };
-    return transact(id, document => { document.fps = Math.max(1, Math.min(60, Math.round(value))); });
+    return transact(id, document => { document.fps = Math.max(1, Math.min(60, Math.round(value))); }, { kind: 'set-fps', fps: Math.max(1, Math.min(60, Math.round(value))) });
   }
 
   function setMode(id, mode) {
     const value = mode === 'once' ? 'once' : 'loop';
-    return transact(id, document => { document.mode = value; });
+    return transact(id, document => { document.mode = value; }, { kind: 'set-playback-mode', mode: value });
   }
 
   function undo(id) {
@@ -301,6 +327,7 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     restoreViewState(document, previous);
     document.revision = (document.revision || 0) + 1;
     document.updatedAt = Date.now();
+    recordDecision(document, { kind: 'undo' });
     const persisted = save(document);
     notify(id);
     return { changed: true, persisted };
@@ -317,6 +344,7 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     restoreViewState(document, next);
     document.revision = (document.revision || 0) + 1;
     document.updatedAt = Date.now();
+    recordDecision(document, { kind: 'redo' });
     const persisted = save(document);
     notify(id);
     return { changed: true, persisted };
