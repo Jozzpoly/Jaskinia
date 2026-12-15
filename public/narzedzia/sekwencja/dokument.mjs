@@ -1,0 +1,302 @@
+const SCHEMA = 'jaskinia.frame-sequence';
+const VERSION = 1;
+const STORAGE_PREFIX = 'jaskinia:sekwencja:v1:';
+const HISTORY_LIMIT = 50;
+const DOCUMENT_LIMIT_BYTES = 1_500_000;
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const normalPath = value => String(value || '').replaceAll('\\\\', '/').normalize('NFC');
+const byteLength = value => new TextEncoder().encode(value).length;
+
+function defaultId(prefix) {
+  if (!globalThis.crypto?.randomUUID) throw new Error('Ta przeglądarka nie udostępnia bezpiecznego generatora identyfikatorów.');
+  return prefix + globalThis.crypto.randomUUID().replaceAll('-', '');
+}
+
+function defaultStorage() {
+  return {
+    get(key) {
+      try { return globalThis.localStorage?.getItem(key) ?? null; }
+      catch { return null; }
+    },
+    set(key, value) {
+      if (!globalThis.localStorage) throw new Error('localStorage jest niedostępny.');
+      globalThis.localStorage.setItem(key, value);
+    },
+  };
+}
+
+function validDocument(value, id) {
+  if (!value || value.schema !== SCHEMA || value.version !== VERSION || value.id !== id) return false;
+  if (!Array.isArray(value.sources) || !Array.isArray(value.order) || !Array.isArray(value.proposals)) return false;
+  const sourceIds = new Set(value.sources.map(source => source && source.id).filter(Boolean));
+  if (sourceIds.size !== value.sources.length) return false;
+  if (!value.order.every(frameId => sourceIds.has(frameId))) return false;
+  return Number.isInteger(value.fps) && value.fps >= 1 && value.fps <= 60;
+}
+
+function viewState(document) {
+  return {
+    order: [...document.order],
+    fps: document.fps,
+    mode: document.mode,
+  };
+}
+
+function restoreViewState(document, state) {
+  const validIds = new Set(document.sources.map(source => source.id));
+  document.order = (Array.isArray(state.order) ? state.order : []).filter(id => validIds.has(id));
+  document.fps = Math.max(1, Math.min(60, Math.round(Number(state.fps) || 24)));
+  document.mode = state.mode === 'once' ? 'once' : 'loop';
+}
+
+export function createSequenceRepository({ storage = defaultStorage(), idFactory = defaultId } = {}) {
+  const documents = new Map();
+  const files = new Map();
+  const listeners = new Map();
+  const persistence = new Map();
+
+  function storageKey(id) { return STORAGE_PREFIX + id; }
+
+  function load(id) {
+    if (documents.has(id)) return documents.get(id);
+    let value = null;
+    try {
+      const raw = storage.get(storageKey(id));
+      if (raw) value = JSON.parse(raw);
+    } catch { value = null; }
+    if (!validDocument(value, id)) return null;
+    documents.set(id, value);
+    persistence.set(id, true);
+    return value;
+  }
+
+  function save(document) {
+    const raw = JSON.stringify(document);
+    if (byteLength(raw) > DOCUMENT_LIMIT_BYTES) {
+      persistence.set(document.id, false);
+      return false;
+    }
+    try {
+      storage.set(storageKey(document.id), raw);
+      persistence.set(document.id, true);
+      return true;
+    } catch {
+      persistence.set(document.id, false);
+      return false;
+    }
+  }
+
+  function notify(id) {
+    const document = load(id);
+    if (!document) return;
+    const snapshot = clone(document);
+    for (const listener of listeners.get(id) || []) {
+      try { listener(snapshot); } catch { /* jeden widok nie blokuje pozostałych */ }
+    }
+  }
+
+  function transact(id, change) {
+    const document = load(id);
+    if (!document) return { changed: false, persisted: false };
+    const before = viewState(document);
+    change(document);
+    const after = viewState(document);
+    if (JSON.stringify(before) === JSON.stringify(after)) return { changed: false, persisted: persistence.get(id) !== false };
+    document.history ||= { past: [], future: [] };
+    document.history.past.push(before);
+    document.history.past = document.history.past.slice(-HISTORY_LIMIT);
+    document.history.future = [];
+    document.revision = (document.revision || 0) + 1;
+    document.updatedAt = Date.now();
+    const persisted = save(document);
+    notify(id);
+    return { changed: true, persisted };
+  }
+
+  function create({ title = 'Nowa sekwencja', sources, proposals = [], fps = 24, mode = 'loop' }) {
+    if (!Array.isArray(sources) || !sources.length) throw new TypeError('Dokument sekwencji wymaga co najmniej jednego źródła.');
+    const ids = new Set(sources.map(source => source && source.id));
+    if (ids.size !== sources.length || sources.some(source => !source || typeof source.id !== 'string' || !source.id)) {
+      throw new TypeError('Każde źródło musi mieć własny, niepusty identyfikator.');
+    }
+    const now = Date.now();
+    const id = idFactory('seq_');
+    const document = {
+      schema: SCHEMA,
+      version: VERSION,
+      id,
+      title: String(title).slice(0, 120),
+      revision: 0,
+      createdAt: now,
+      updatedAt: now,
+      sources: clone(sources),
+      order: sources.map(source => source.id),
+      proposals: clone(proposals),
+      fps: Math.max(1, Math.min(60, Math.round(Number(fps) || 24))),
+      mode: mode === 'once' ? 'once' : 'loop',
+      history: { past: [], future: [] },
+    };
+    documents.set(id, document);
+    files.set(id, new Map());
+    const persisted = save(document);
+    notify(id);
+    return { document: clone(document), persisted };
+  }
+
+  function get(id) {
+    const document = load(id);
+    return document ? clone(document) : null;
+  }
+
+  function subscribe(id, listener) {
+    if (typeof listener !== 'function') throw new TypeError('listener musi być funkcją.');
+    if (!load(id)) return () => {};
+    if (!listeners.has(id)) listeners.set(id, new Set());
+    const group = listeners.get(id);
+    group.add(listener);
+    listener(clone(load(id)));
+    return () => {
+      group.delete(listener);
+      if (!group.size) listeners.delete(id);
+    };
+  }
+
+  function attachCreated(id, entries) {
+    const document = load(id);
+    if (!document) return { linked: 0, missing: 0 };
+    const allowed = new Set(document.sources.map(source => source.id));
+    const map = new Map();
+    for (const entry of entries || []) {
+      if (allowed.has(entry?.sourceId) && entry.file) map.set(entry.sourceId, entry.file);
+    }
+    files.set(id, map);
+    notify(id);
+    return { linked: map.size, missing: document.sources.length - map.size };
+  }
+
+  function relink(id, entries) {
+    const document = load(id);
+    if (!document) return { linked: 0, missing: 0, extras: [], ambiguous: [] };
+    const available = document.sources.filter(source => typeof source.hash === 'string' && source.hash);
+    const used = new Set();
+    const linked = new Map();
+    const extras = [];
+    const ambiguous = [];
+
+    for (const entry of entries || []) {
+      if (!entry || !entry.file || typeof entry.hash !== 'string' || !entry.hash) {
+        extras.push(entry?.path || entry?.name || 'nieznany plik');
+        continue;
+      }
+      const candidates = available.filter(source => !used.has(source.id) && source.hash === entry.hash);
+      const exactPath = candidates.filter(source => normalPath(source.path) === normalPath(entry.path));
+      let match = null;
+      if (exactPath.length === 1) match = exactPath[0];
+      else if (exactPath.length > 1 || candidates.length > 1) {
+        ambiguous.push({ path: entry.path || entry.name, sourceIds: candidates.map(source => source.id) });
+        continue;
+      } else if (candidates.length === 1) match = candidates[0];
+
+      if (!match) {
+        extras.push(entry.path || entry.name || 'nieznany plik');
+        continue;
+      }
+      used.add(match.id);
+      linked.set(match.id, entry.file);
+    }
+
+    files.set(id, linked);
+    notify(id);
+    return {
+      linked: linked.size,
+      missing: document.sources.length - linked.size,
+      extras,
+      ambiguous,
+    };
+  }
+
+  function file(id, sourceId) {
+    return files.get(id)?.get(sourceId) || null;
+  }
+
+  function isLinked(id, sourceId) {
+    return !!file(id, sourceId);
+  }
+
+  function persistenceState(id) {
+    if (persistence.has(id)) return persistence.get(id) !== false;
+    return !!load(id);
+  }
+
+  function move(id, from, to) {
+    return transact(id, document => {
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= document.order.length || to >= document.order.length || from === to) return;
+      const [frame] = document.order.splice(from, 1);
+      document.order.splice(to, 0, frame);
+    });
+  }
+
+  function applyProposal(id, proposalId) {
+    return transact(id, document => {
+      const proposal = document.proposals.find(item => item.id === proposalId);
+      if (!proposal || !Array.isArray(proposal.frameIds)) return;
+      const known = new Set(document.sources.map(source => source.id));
+      if (proposal.frameIds.some(frameId => !known.has(frameId))) return;
+      document.order = [...proposal.frameIds];
+    });
+  }
+
+  function exclude(id, sourceId) {
+    return transact(id, document => {
+      document.order = document.order.filter(frameId => frameId !== sourceId);
+    });
+  }
+
+  function setFps(id, fps) {
+    const value = Number(fps);
+    if (!Number.isFinite(value)) return { changed: false, persisted: persistenceState(id) };
+    return transact(id, document => { document.fps = Math.max(1, Math.min(60, Math.round(value))); });
+  }
+
+  function undo(id) {
+    const document = load(id);
+    if (!document) return { changed: false, persisted: false };
+    const previous = document.history?.past?.pop();
+    if (!previous) return { changed: false, persisted: persistenceState(id) };
+    document.history.future ||= [];
+    document.history.future.push(viewState(document));
+    restoreViewState(document, previous);
+    document.revision = (document.revision || 0) + 1;
+    document.updatedAt = Date.now();
+    const persisted = save(document);
+    notify(id);
+    return { changed: true, persisted };
+  }
+
+  function redo(id) {
+    const document = load(id);
+    if (!document) return { changed: false, persisted: false };
+    const next = document.history?.future?.pop();
+    if (!next) return { changed: false, persisted: persistenceState(id) };
+    document.history.past ||= [];
+    document.history.past.push(viewState(document));
+    document.history.past = document.history.past.slice(-HISTORY_LIMIT);
+    restoreViewState(document, next);
+    document.revision = (document.revision || 0) + 1;
+    document.updatedAt = Date.now();
+    const persisted = save(document);
+    notify(id);
+    return { changed: true, persisted };
+  }
+
+  function historyState(id) {
+    const document = load(id);
+    return {
+      canUndo: !!document?.history?.past?.length,
+      canRedo: !!document?.history?.future?.length,
+    };
+  }
+
+  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, setFps, undo, redo, historyState };
+}
