@@ -2,6 +2,7 @@
    One domain document, two native shell views. File bytes stay in this tab; only the small manifest is local.
    Sequence-name analysis proposes orders; the author explicitly accepts or edits them. */
 const FMS_SEQ_MAX_HASH_BYTES = 128 * 1024 * 1024;
+const FMS_SEQ_MAX_PIXELS = 64_000_000;
 const FMS_SEQ_MODULES_URL = '/narzedzia/sekwencja/';
 let FMS_SEQ_SERVICES = null;
 let FMS_SEQ_SERVICES_PROMISE = null;
@@ -56,6 +57,18 @@ async function fmsSeqIsPng(file) {
   return expected.every((value, i) => head[i] === value);
 }
 
+async function fmsSeqPngDimensions(file) {
+  const header = new Uint8Array(await file.slice(0, 24).arrayBuffer());
+  if (header.length !== 24 || header[12] !== 73 || header[13] !== 72 || header[14] !== 68 || header[15] !== 82) {
+    throw new Error('PNG nie zawiera prawidłowego nagłówka IHDR.');
+  }
+  const read32 = offset => ((header[offset] * 0x1000000) + (header[offset + 1] << 16) + (header[offset + 2] << 8) + header[offset + 3]) >>> 0;
+  const width = read32(16), height = read32(20);
+  if (!width || !height) throw new Error('PNG ma zerowy wymiar.');
+  if (width * height > FMS_SEQ_MAX_PIXELS) throw new Error('PNG przekracza limit 64 megapikseli na klatkę.');
+  return { width, height };
+}
+
 async function fmsSeqDimensions(file) {
   if (typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(file);
@@ -84,11 +97,12 @@ async function fmsSeqInspect(file, index, report) {
     const png = await fmsSeqIsPng(file);
     if (!png) error = 'Sygnatura bajtów nie jest PNG. Plik pozostaje na liście wejść.';
     else {
-      const dimensions = await fmsSeqDimensions(file);
-      width = dimensions.width;
-      height = dimensions.height;
-      valid = width > 0 && height > 0;
-      if (!valid) error = 'PNG nie ma prawidłowych wymiarów.';
+      const header = await fmsSeqPngDimensions(file);
+      width = header.width;
+      height = header.height;
+      const decoded = await fmsSeqDimensions(file);
+      valid = decoded.width === width && decoded.height === height;
+      if (!valid) error = 'Wymiary dekodera nie zgadzają się z nagłówkiem PNG.';
     }
   } catch (e) {
     error = e && e.message ? e.message : 'Nie można odczytać pliku.';
@@ -226,6 +240,14 @@ function renderSequenceAuthor(box, c) {
   const fpsInput = fmsSeqEl('input');
   fpsInput.type = 'number'; fpsInput.min = '1'; fpsInput.max = '60'; fpsInput.step = '1'; fpsInput.value = '24';
   fpsLabel.append(fpsInput);
+  const modeLabel = fmsSeqEl('label', 'fms-sq-fps', 'Odtwarzanie');
+  const modeSelect = fmsSeqEl('select');
+  for (const [value, label] of [['loop', 'Pętla'], ['once', 'Jednorazowo']]) {
+    const option = fmsSeqEl('option', '', label);
+    option.value = value;
+    modeSelect.append(option);
+  }
+  modeLabel.append(modeSelect);
 
   const status = fmsSeqEl('div', 'fms-sq-status', 'Wybierz pliki lub katalog renderów, aby utworzyć dokument.');
   const proposalPanel = fmsSeqEl('section', 'fms-sq-panel');
@@ -243,7 +265,7 @@ function renderSequenceAuthor(box, c) {
   const outsideList = fmsSeqEl('ul', 'fms-sq-list');
   outsidePanel.append(outsideList);
 
-  root.append(head, tools, fpsLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput);
+  root.append(head, tools, fpsLabel, modeLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput);
   box.append(root);
 
   let alive = true;
@@ -318,6 +340,7 @@ function renderSequenceAuthor(box, c) {
     undoButton.disabled = !services.repo.historyState(document.id).canUndo;
     redoButton.disabled = !services.repo.historyState(document.id).canRedo;
     fpsInput.value = String(document.fps);
+    modeSelect.value = document.mode || 'loop';
     if (!persisted) setStatus('Manifest nie został zapisany w localStorage (limit lub odmowa przeglądarki). Dokument żyje tylko w tej karcie — wyeksportuj kopię przed zamknięciem.', 'warn');
     else if (missing) setStatus('Dokument ' + document.id + ' · rewizja ' + document.revision + ' · połączone źródła ' + linked + '/' + document.sources.length + '. Brakujące bajty trzeba wskazać ponownie i dopasować SHA-256.', 'warn');
     else setStatus('Dokument ' + document.id + ' · rewizja ' + document.revision + ' · wszystkie źródła są dostępne w tej karcie.', 'good');
@@ -410,6 +433,10 @@ function renderSequenceAuthor(box, c) {
   fpsInput.addEventListener('change', () => {
     const id = c.win.st && c.win.st.documentId;
     if (id && services) services.repo.setFps(id, fpsInput.value);
+  });
+  modeSelect.addEventListener('change', () => {
+    const id = c.win.st && c.win.st.documentId;
+    if (id && services) services.repo.setMode(id, modeSelect.value);
   });
 
   fmsSeqServices().then(ready => {
