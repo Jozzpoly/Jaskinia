@@ -242,13 +242,14 @@ Każdy wynik powinien oddzielać: obserwację, fakt ze źródła, hipotezę, tes
 
 ## 8. Najbliższa kolejność ruchów
 
-1. **Zakończyć odzyskiwanie TAKT** z oryginalnej rozmowy/artefaktu. Nie projektować go z domysłu.
-2. **Odświeżyć aktualne kontrakty Jaskini** i pracę Opusa/Astry. R1/R2 w starej Jaskini są dawcami, nie nakazem wdrożenia do nowej.
+1. **TAKT — semantyka odzyskana.** Oryginalny `takt-warsztat-czasu.html` potwierdza osobny organ pomiaru czasu pracy. Nie jest to blokada dla Studio ani globalny timeline; integrację rozważać dopiero przy rzeczywistym konsumencie poza TAKT.
+2. **Odświeżyć aktualne kontrakty Jaskini** i pracę Opusa/Astry. R1/R2/R3 w starej Jaskini pozostają dawcami, nie nakazem wdrożenia do nowej.
 3. **R3/R3b — zamknięty techniczny checkpoint P2:** natywne authoring kotwicy/kierunku, LIVE vs SNAPSHOT, undo oraz stabilizacja samej referencji przy żywym zegarze i cząstkach. CI 49403342946 SUCCESS; bez Owner UX PASS.
-4. **R3c — techniczny P2 PASS; UX nierozstrzygnięte:** bezpośrednie uchwyty (B) i inspektor liczbowy relacji (A) edytują tę samą relację i historię. Pełny workflow native CI `49459460318` zakończył się SUCCESS na HEAD `7a4f75534764a0afc19df747a7cbb9d64a407112`: testy modelu/składni, kompilacja, R2 native, R3c native, legacy layout/state i archiwizacja. Test potwierdza parytet techniczny obu ścieżek, żywy świat, stabilną referencję, commit/undo i LIVE/SNAPSHOT. Nie mierzy subiektywnej ergonomii, nie jest Owner UX PASS i nie wybiera zwycięzcy. [Draft PR #24](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24) pozostaje izolowany; bez merge/deploy.
-5. **R3d — krytyczny review i uzupełnienie ergonomii:** sprawdzić walidację, cancel/undo, fokus i zachowanie w wąskim oknie; dopiero potem zdecydować, czy przygotować Owner trial w dostępnym środowisku. Nie przedstawiać obecnego CI jako takiego trialu. Następnie przygotować mały 3D adapter-test, ale oddzielić syntetyczny fixture od próby na rzeczywistym assetcie JURE.
-6. **Przetestować 3D jako falsyfikator**, nie jako automatyczną fuzję z JURE. Ruch v6.4 zaczyna od Owner FAIL.
-7. Dopiero po tych próbach rozstrzygać większy model dokumentów, timeline, provenance i automatyczną kompozycję organów.
+4. **R3c — techniczny P2 PASS; UX nierozstrzygnięte:** bezpośrednie uchwyty (B) i inspektor liczbowy relacji (A) edytują tę samą relację i historię. Pełny workflow native CI `49459460318` zakończył się SUCCESS na HEAD `7a4f75534764a0afc19df747a7cbb9d64a407112`. Test potwierdza parytet techniczny ścieżek, żywy świat, stabilną referencję, commit/undo i LIVE/SNAPSHOT. Nie mierzy ergonomii ani preferencji autora.
+5. **R3d — techniczny P2 PASS; własność transakcji sprawdzona w obu kierunkach.** Pełny workflow CI `49463001361` SUCCESS na HEAD `bc6609e7cc408f5532fa5be2431329d97a653cad`: testy modelu/składni, kompilacja starej Jaskini, R2/R3 native, R3d native, legacy layout/state i archiwizacja. W teście nie-właścicielskie okno zamyka się bez naruszenia szkicu właściciela; zamknięcie właściciela anuluje transakcję, przywraca poprzednią relację i oddaje edytowalność pozostałemu widokowi. Są także puste pola, zerowy wektor, blokada commitu, cancel i undo. To nadal P2, nie Owner UX PASS ani nowy host.
+6. **R3e — następna bramka to ergonomia na dostępnym, odizolowanym preview.** Porównać gest i inspektor na tej samej scenie, a także zachowanie przy fokusie, wąskim oknie i dwóch widokach. Nie wysyłać Właściciela do testu, dopóki nie istnieje rzeczywiście dostępny preview nowej implementacji; nie zastępować tej bramki kolejnym screenshotem CI.
+7. **R4 — 3D jako falsyfikator, nie automatyczna fuzja z JURE.** Najpierw ustalić drogę do exact assetu JURE i zweryfikować SHA. Do tego czasu można projektować/testować wyłącznie jawnie syntetyczny adapter; nie używać historycznej geometrii jako substytutu. Ruch v6.4 pozostaje Owner FAIL.
+8. Dopiero po tych próbach rozstrzygać większy model dokumentów, timeline, provenance i automatyczną kompozycję organów.
 
 ### Nie robić teraz
 
