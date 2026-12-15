@@ -1,6 +1,6 @@
 // Pamięć nowej Pracowni: wyłącznie kompozycja stanowiska w prywatnym obszarze właściciela.
 // Nie przejmuje treści domenowych organów ani prywatnych szkiców paneli.
-import { stanPrzestrzeni, losowyOp } from '../wspolne/stan-widoku.mjs';
+import { stanPrzestrzeni, losowyOp, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
 import { ZnaneAkty } from '../warsztat/doganianie.mjs';
 import { zapiszKompozycje, odtworzKompozycje } from './uklad-widoku.mjs';
 
@@ -73,10 +73,27 @@ function ekranTeraz() {
   return { szer: Math.round(r.width), wys: Math.round(r.height) };
 }
 
-function lokalnyMagazyn() {
+// Dokument Pracowni ma już własną, trwałą kopię lokalną (jaskinia:pracownia:stol:v1).
+// Nie utrwalamy drugi raz dokumentu silnika pod jaskinia:przestrzen:<widok>: po ponownym
+// otwarciu ta kopia mogłaby zostać automatycznie scalona i wysłana, zanim autor rozstrzygnie
+// różnicę między stołem na urządzeniu a kompozycją w Miejscu. Pamięć silnika jest sesyjna;
+// trwały pozostaje tylko licznik budżetu, który ma sens między przeładowaniami.
+function lokalnyMagazynSesji() {
+  const sesja = new Map();
   return {
-    czytaj(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    pisz(k, v) { try { localStorage.setItem(k, v); } catch { /* cache jest wygodą, nie warunkiem prawdy */ } },
+    czytaj(k) {
+      if (k === KLUCZ_BUDZETU) {
+        try { return localStorage.getItem(k); } catch { return null; }
+      }
+      return sesja.get(k) ?? null;
+    },
+    pisz(k, v) {
+      if (k === KLUCZ_BUDZETU) {
+        try { localStorage.setItem(k, v); } catch { /* licznik jest pomocniczy */ }
+        return;
+      }
+      sesja.set(k, v);
+    },
   };
 }
 
@@ -136,7 +153,7 @@ export async function podlaczPamiecPracowni({
   licznikZmianPrzyWejsciu = null,
   czyLokalnyZapisIstnial = true,
   przywroc,
-  stanLokalny = lokalnyMagazyn(),
+  stanLokalny = lokalnyMagazynSesji(),
   onStatus = () => {},
   adresProjektu = () => null,
   teraz = () => Date.now(),
