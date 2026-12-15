@@ -46,6 +46,10 @@ function validDocument(value, id) {
   if (!Number.isInteger(value.fps) || value.fps < 1 || value.fps > 60) return false;
   if (!['loop', 'once'].includes(value.mode)) return false;
   if (!value.provenance || !Array.isArray(value.provenance.sourceHashes) || !Array.isArray(value.provenance.decisions)) return false;
+  const hashes = new Map(value.provenance.sourceHashes.map(item => [item?.sourceId, item?.sha256]));
+  if (hashes.size !== sourceIds.size || [...sourceIds].some(sourceId => !hashes.has(sourceId))) return false;
+  if ([...hashes.values()].some(hash => hash !== null && !/^[a-f0-9]{64}$/.test(hash))) return false;
+  if (value.provenance.analyzer !== null && (!value.provenance.analyzer || typeof value.provenance.analyzer.name !== 'string' || !Number.isInteger(value.provenance.analyzer.version))) return false;
   if (!value.history || !Array.isArray(value.history.past) || !Array.isArray(value.history.future)) return false;
   return true;
 }
@@ -181,6 +185,30 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
   function get(id) {
     const document = load(id);
     return document ? clone(document) : null;
+  }
+
+  function importDocument(value) {
+    const imported = clone(value);
+    const id = imported && imported.id;
+    if (!validDocument(imported, id)) {
+      return { imported: false, conflict: false, error: 'Manifest nie ma obsługiwanego schematu albo jest niekompletny.' };
+    }
+    const existing = load(id);
+    if (existing) {
+      const same = JSON.stringify(existing) === JSON.stringify(imported);
+      return {
+        imported: false,
+        conflict: !same,
+        same,
+        document: clone(existing),
+        persisted: persistenceState(id),
+      };
+    }
+    documents.set(id, imported);
+    files.set(id, new Map());
+    const persisted = save(imported);
+    notify(id);
+    return { imported: true, conflict: false, same: false, document: clone(imported), persisted };
   }
 
   function list() {
@@ -358,5 +386,5 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     };
   }
 
-  return { create, get, list, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, setMode, undo, redo, historyState };
+  return { create, get, importDocument, list, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, setMode, undo, redo, historyState };
 }
