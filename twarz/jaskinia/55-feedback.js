@@ -162,7 +162,9 @@ function slowoDoMiejsca(ctx, text, opt, le) {
    was sent); remarks from before, or from the other device, are matched by text and moment. */
 const KEY_ROZ = 'jaskinia:rozmowa:widziane';
 // „Pokaż” przy słowie i przy nowych odpowiedziach: okno „Rozmowa” (gałąź fable/okno-rozmowa), gdy już jest; inaczej ustawienia jak dotąd
-const pokazRozmowe = () => { if (typeof TYPES !== 'undefined' && TYPES.rozmowa) location.hash = '#rozmowa'; else openSettings('uwagi'); };
+// (wprost, nie przez adres: drugie „Pokaż” przy tym samym #rozmowa nie robiło nic); z id słowa otwiera się dokładnie na nim
+const jestRozmowa = () => typeof TYPES !== 'undefined' && !!TYPES.rozmowa;
+const pokazRozmowe = (id) => { if (!jestRozmowa()) { openSettings('uwagi'); return; } openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); if (typeof rzPokazSlowo === 'function') rzPokazSlowo(id); };
 let rozmowaDomu = null, rozmowaT = 0;
 const widziane = () => { try { return new Set(arr(JSON.parse(lsGet(KEY_ROZ) || '[]'))); } catch { return new Set(); } };
 function askRozmowa(force) {
@@ -179,7 +181,7 @@ function askRozmowa(force) {
       if (nowe.length) {
         const { u, o } = nowe[nowe.length - 1];
         jtoast(nowe.length === 1 ? t('{0} odpowiada na Twoją uwagę „{1}”: {2}', o.od, noteTitle(u.tresc), noteTitle(o.tresc)) : t('{0} nowe odpowiedzi na Twoje uwagi; ostatnia od {1}.', nowe.length, o.od),
-          { label: t('Pokaż'), act: pokazRozmowe }, 12000);
+          { label: t('Pokaż'), act: () => pokazRozmowe(o.id) }, 12000);
         logEv(t('odpowiedź na uwagę od {0}', o.od));
         lsSet(KEY_ROZ, JSON.stringify([...byly, ...nowe.map(x => x.o.id)].slice(-500)));
       }
@@ -307,11 +309,13 @@ function uwagaPop(anchor, liveId, opt) {
   const przy = opt ? opt.przy : le ? t('przyrząd „{0}”', liveName(le)) : slowoPrzyDomyslnie().nazwa;
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
-  const pokaz = { label: t('Pokaż'), act: pokazRozmowe };
+  // słowo, które nie doszło, leży w tej przeglądarce (Ustawienia → Uwagi); to, które doszło, w oknie „Rozmowa”
+  const pokaz = { label: t('Pokaż'), act: () => openSettings('uwagi') };
   // po zapisie zawsze jedno z dwóch: „doszło” albo „zostało tylko tutaj”; gość dostaje drzwi i to samo słowo idzie po wejściu
   const doDomu = (text, gotowe) => slowoDoMiejsca(ctx, text, opt, le).then(sent => {
     if (typeof sent === 'string') { const u = uwagi.find(x => uwKey(x) === String(ctx.t)); if (u) { u.dom = sent; saveUwagi(); } }
-    if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), pokaz, 9000); }
+    if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(jestRozmowa() ? t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Odpowiedź przyjdzie pod nim w oknie „Rozmowa”.', przy)
+      : t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), { label: t('Pokaż'), act: () => pokazRozmowe(sent) }, 9000); }
     else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).'), pokaz, 9000);
     else jtoast(t('Nie doszło: ta rzecz nie ma jeszcze miejsca w domu, więc słowo zostało tylko w tej przeglądarce.'), pokaz, 9000);
     gotowe?.();
