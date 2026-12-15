@@ -1274,3 +1274,38 @@ F1 GIF Maker i widok Sekwencji są odzyskane w gałęzi `experiment/sequence-wor
 R3, R2 i część JURE pozostają dawcami zachowań i eksperymentów ze starego Workbencha. Nie są bazą nowego Studio. W szczególności nie wolno przenosić całej starej powłoki tylko dlatego, że potrafi już wyświetlić eksperyment.
 
 **Decyzja robocza:** nowa Jaskinia dostarcza prawdę, prawa, historię i tożsamość; Pracownia jest kandydatem interfejsu; wyspecjalizowane organy zachowują własne modele domenowe; źródła, wykonanie i wyniki pozostają odrębnymi rzeczami. Nie awansować żadnej z tych prób do fundamentu przed przejściem testu FM1 w rzeczywistym użyciu.
+
+### 26.18. Kontrakt FM1: nie każde okno Pracowni jest organem-gościem
+
+Audyt kodu `/pracownia/` ujawnia, że jej słowo „okno” obejmuje kilka różnych bytów: panel wbudowany (`sciana`, `karta`, `lista`, `puls`, `notatki`, `uwagi`), pusty slot oraz ramkę świata (`swiat`). Jej układ jest drzewem podziałów `{podzial, udzial, a, b}`; okna pływające mają prostokąty w pikselach obszaru. Zakładki są osobnymi układami z własnymi drzewami. To dobrze określa zachowanie interfejsu, ale nie jest tym samym co rzecz `okno/2`.
+
+#### Granice pojęć
+
+- **Panel wbudowany** jest częścią twarzy Pracowni. Nie ma `gosc/1`, nie powinien więc udawać `okno/2`. Jego rodzaj, ustawienia i miejsce w drzewie należą do dokumentu układu Pracowni.
+- **Organ-gość** jest osobną rzeczą `gosc/1`, z własną wersją i umową. Dopiero jego konkretna instancja na konkretnym widoku może być `okno/2` (`czyje`, `gosc`, `widok`, `rola`). `okno/2` nie opisuje kodu ani całej zawartości organu.
+- **Ramka świata z adresem projektu** nie zawsze jest organem-gościem. Jeśli adres nie wskazuje rzeczy `gosc/1`, nie tworzymy fałszywej rzeczy tylko po to, żeby pasowała do `okno/2`.
+- **Drzewo podziałów** ma własną topologię. Prostokąty `x/y/szer/wys` z `okno/2` nie odtwarzają same z siebie informacji, że dwa panele dzielą wspólny rodzic i proporcję podziału. Nie wolno spłaszczyć drzewa do listy prostokątów i uznać, że zachowaliśmy intencję układu.
+
+Robocze przypisanie odpowiedzialności:
+
+1. Każda zakładka Pracowni staje się własnym nazwanym `widok/1` — tożsamość zakładki nie jest już wyłącznie losowym lokalnym `id`.
+2. Dokument `widok/1.uklad` otrzymuje wersjonowaną przestrzeń nazw Pracowni (roboczo `uklad.pracownia`), przechowującą drzewo podziałów, identyfikatory paneli, ich rodzaje i stan potrzebny do odbudowania kompozycji. Węzły drzewa zachowują `podzial` i `udzial`; prostokąty pływające należy normalizować względem obszaru, a nie zapisywać jako nieprzenośne piksele.
+3. Wbudowane panele pozostają wpisami dokumentu Pracowni. Rzeczywiste instancje `gosc/1` są powiązane z rzeczami `okno/2`; ich tożsamość i wersja narzędzia nie mogą zależeć od tekstowego URL ani lokalnego identyfikatora DOM.
+4. Prywatne szkice, notatki i lokalne preferencje nie awansują automatycznie do wspólnego `widok/1`. Najpierw rozdzielamy: kompozycję stanowiska, stan domenowy organu, osobiste dane i opublikowane artefakty.
+
+#### Co obecne mechanizmy rozwiązują — i czego nie
+
+- `twarz/przestrzen/stan.mjs` może zachować nieznane klucze w `widok/1.uklad`, więc może przenieść dokument Pracowni bez przepisywania go na model `miejsce/1`.
+- Obecne scalanie trójstronne rozbija mapy `miejsca` i `grupy` po identyfikatorach, ale **nieznane klucze układu scala jako całość**. Równoległe zmiany `uklad.pracownia` dadzą jeden jawny konflikt/ustąpienie całego drzewa, nie inteligentne scalanie pojedynczych okien. Na pierwszy eksperyment to uczciwy, konserwatywny kontrakt, pod warunkiem pokazania konfliktu i udostępnienia `przywrocMoje`; nie wolno obiecywać merge per-panel.
+- `chwila/1` nie jest pełnym snapshotem drzewa podziałów. `worker/srodowisko.mjs::_przywrocUklad` odtwarza historyczne rzeczy `miejsce/1`, `grupa/1` i własne `okno/2` (położenie, rozmiar, zwinięcie oraz regułę, że powrót nie zamyka okna). Nie cofa samej treści `widok/1.uklad`. Topologia drzewa musi wracać z wersji dokumentu widoku, przez historię tego widoku; `chwila` jest uzupełnieniem dla przestrzennego położenia rzeczy.
+- `/pracownia/` dziś nie ma drogi zapisu do Miejsca ani wejścia właściciela. W jej HTML pomoc obiecuje, że wszystko wraca w tej przeglądarce; `pracownia.mjs` rozdziela lokalny stół, Ścianę, uwagi, karteczki i grupy na osobne klucze `localStorage`. Nie wolno po cichu zmienić tej obietnicy na synchronizację danych wspólnych.
+
+#### Bezpieczna kolejność implementacji
+
+**FM1a — jeden widok, bez gości:** wprowadzić jawne rozpoznanie uczestnika i uprawnienia do zapisu; utworzyć lub odnaleźć jeden własny `widok/1`; przenieść wyłącznie drzewo paneli i jego zakładkową tożsamość do wersjonowanego dokumentu widoku. Zachować localStorage jako cache/offline i ścieżkę odzysku. Notatki i karteczki pozostają lokalne do czasu osobnej decyzji o prywatnej półce. Zmiany bez klucza pozostają lokalne/tylko do odczytu, nie próbują pisać.
+
+**FM1b — organ-gość:** dopiero po zaliczeniu FM1a otworzyć w Pracowni jeden rzeczywisty `gosc/1` jako instancję `okno/2`, z wersją gościa i identyfikatorem widoku. Nie przepisywać wbudowanych paneli na gości.
+
+**FM1c — odzyskanie i spór:** po zamknięciu/odświeżeniu odtworzyć drzewo, aktywną zakładkę i instancje organów; na drugim urządzeniu uzyskać ten sam układ; w dwóch kartach równolegle zmienić drzewo i sprawdzić, czy konflikt jest widoczny, zachowuje obie wersje i pozwala świadomie przywrócić przegraną. `chwila/1` testować oddzielnie jako przywracanie położeń, nie jako pełne cofnięcie drzewa.
+
+**Warunek stopu:** dopóki nie ma jasnej granicy klucza właściciela, prywatnych danych i wspólnej kompozycji, nie dodawać automatycznego zapisu wszystkich kluczy `localStorage` do Miejsca. To byłoby nie tylko błędne technicznie, ale też nieuprawnione poszerzenie zakresu danych udostępnianych Domowi.
