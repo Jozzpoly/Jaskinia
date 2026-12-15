@@ -84,7 +84,13 @@ function ustapioneKompozycji(ustapione) {
     drzewa: [],
     wagi: [],
     reszta: Array.isArray(ustapione?.reszta)
-      ? ustapione.reszta.filter((x) => x && x.gdzie === 'uklad' && x.klucz === 'pracownia')
+      ? ustapione.reszta
+        .filter((x) => x && x.gdzie === 'uklad' && x.klucz === 'pracownia')
+        .map((x) => ({
+          gdzie: 'uklad',
+          klucz: 'pracownia',
+          ...(Object.hasOwn(x, 'nasze') ? { nasze: x.nasze } : {}),
+        }))
       : [],
   };
 }
