@@ -1,6 +1,6 @@
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
-export const MAX_PNG_PIXELS = 64_000_000;
+export const MAX_PNG_PIXELS = 16_000_000;
 
 export async function inspectPng(file, { maxPixels = MAX_PNG_PIXELS } = {}) {
   if (!file || typeof file.slice !== 'function' || !Number.isFinite(file.size) || file.size < 24) {
