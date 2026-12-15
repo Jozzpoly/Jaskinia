@@ -1508,12 +1508,20 @@ setInterval(() => { if (document.visibilityState === 'visible') wczytajDane(); }
 setInterval(opiszDane, 30000);
 addEventListener('pagehide', zapiszSciane);
 
-function przywrocStolZMiejsca(nowy) {
-  stan.stol = U.naprawStol(nowy);
+function przywrocStolZMiejsca(nowy, { wymagajTrwalegoZapisu = false } = {}) {
+  const przywracany = U.naprawStol(nowy);
+  let trwaleZapisano = false;
+  try {
+    const tresc = JSON.stringify(przywracany);
+    localStorage.setItem(KLUCZ_STOLU, tresc);
+    trwaleZapisano = localStorage.getItem(KLUCZ_STOLU) === tresc;
+  } catch { /* bez trwałego zapisu zachowujemy dotychczasowy stół i dziennik odzyskiwania */ }
+  if (wymagajTrwalegoZapisu && !trwaleZapisano) return false;
+  stan.stol = przywracany;
   stan.wstecz = [];
   stan.naprzod = [];
-  pisz(KLUCZ_STOLU, stan.stol);
   rysuj();
+  return true;
 }
 async function polaczPamiecPracowni() {
   try {

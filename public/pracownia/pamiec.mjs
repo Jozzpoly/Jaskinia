@@ -1,6 +1,6 @@
 // Pamięć nowej Pracowni: wyłącznie kompozycja stanowiska w prywatnym obszarze właściciela.
 // Nie przejmuje treści domenowych organów ani prywatnych szkiców paneli.
-import { stanPrzestrzeni, losowyOp, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
+import { stanPrzestrzeni, losowyOp, KLUCZ as KLUCZ_STANU_PRZESTRZENI, KLUCZ_BUDZETU } from '../wspolne/stan-widoku.mjs';
 import { ZnaneAkty } from '../warsztat/doganianie.mjs';
 import { zapiszKompozycje, odtworzKompozycje } from './uklad-widoku.mjs';
 
@@ -73,26 +73,82 @@ function ekranTeraz() {
   return { szer: Math.round(r.width), wys: Math.round(r.height) };
 }
 
-// Dokument Pracowni ma już własną, trwałą kopię lokalną (jaskinia:pracownia:stol:v1).
-// Nie utrwalamy drugi raz dokumentu silnika pod jaskinia:przestrzen:<widok>: po ponownym
-// otwarciu ta kopia mogłaby zostać automatycznie scalona i wysłana, zanim autor rozstrzygnie
-// różnicę między stołem na urządzeniu a kompozycją w Miejscu. Pamięć silnika jest sesyjna;
-// trwały pozostaje tylko licznik budżetu, który ma sens między przeładowaniami.
-function lokalnyMagazynSesji() {
+// Jedyna trwała kopia bieżącej kompozycji należy do Pracowni (jaskinia:pracownia:stol:v1).
+// Cache silnika jest sesyjny: po restarcie nie może sam wznowić starego zapisu. Wyjątkiem jest
+// dziennik przegranej kompozycji układ.pracownia: to nie jest drugi dokument, tylko minimalna
+// wartość potrzebna do jawnego odzyskania konfliktu po zamknięciu karty.
+function ustapioneKompozycji(ustapione) {
+  return {
+    miejsca: [],
+    grupy: [],
+    drzewa: [],
+    wagi: [],
+    reszta: Array.isArray(ustapione?.reszta)
+      ? ustapione.reszta
+        .filter((x) => x && x.gdzie === 'uklad' && x.klucz === 'pracownia')
+        .map((x) => ({
+          gdzie: 'uklad',
+          klucz: 'pracownia',
+          ...(Object.hasOwn(x, 'nasze') ? { nasze: x.nasze } : {}),
+        }))
+      : [],
+  };
+}
+
+function lokalnyMagazynSesji(widok) {
   const sesja = new Map();
+  const kluczDokumentu = KLUCZ_STANU_PRZESTRZENI(widok);
+  const odczytajDziennik = () => {
+    try {
+      const zapis = JSON.parse(localStorage.getItem(kluczDokumentu) || 'null');
+      const ustapione = ustapioneKompozycji(zapis?.ustapione);
+      return zapis?.v === 2 && ustapione.reszta.length
+        ? JSON.stringify({ v: 2, ustapione })
+        : null;
+    } catch { return null; }
+  };
   return {
     czytaj(k) {
       if (k === KLUCZ_BUDZETU) {
         try { return localStorage.getItem(k); } catch { return null; }
       }
-      return sesja.get(k) ?? null;
+      if (sesja.has(k)) return sesja.get(k) ?? null;
+      // Po restarcie odtwarzamy wyłącznie dziennik konfliktu. Nigdy nie odtwarzamy
+      // przodka, bieżącego dokumentu, kolejki ani opu z poprzedniej sesji.
+      return k === kluczDokumentu ? odczytajDziennik() : null;
     },
     pisz(k, v) {
       if (k === KLUCZ_BUDZETU) {
         try { localStorage.setItem(k, v); } catch { /* licznik jest pomocniczy */ }
         return;
       }
+      const poprzedni = sesja.get(k);
       sesja.set(k, v);
+      if (k !== kluczDokumentu) return;
+      try {
+        const poprzedniZapis = JSON.parse(poprzedni || 'null');
+        const zapis = JSON.parse(v || 'null');
+        const poprzednie = ustapioneKompozycji(poprzedniZapis?.ustapione).reszta;
+        const ustapione = ustapioneKompozycji(zapis?.ustapione);
+        const obecne = ustapioneKompozycji(JSON.parse(odczytajDziennik() || 'null')?.ustapione).reszta;
+        const podpis = (lista) => JSON.stringify(lista);
+        const poprzedniPodpis = podpis(poprzednie);
+        const obecnyPodpis = podpis(obecne);
+        if (zapis?.v === 2 && ustapione.reszta.length) {
+          // Trwały dziennik jest jednym nierozstrzygniętym wyborem. Żadna karta nie
+          // zastępuje go inną przegraną kompozycją; nowa praca pozostaje w jedynym
+          // trwałym stole Pracowni, a wrapper dogon() nie przykrywa jej zwycięzcą z Miejsca.
+          // Nie pozwalamy też starej karcie wskrzesić wpisu, który ktoś już rozstrzygnął.
+          if (obecne.length && obecnyPodpis !== podpis(ustapione.reszta)) return;
+          if (!obecne.length && obecnyPodpis !== poprzedniPodpis
+            && podpis(ustapione.reszta) === poprzedniPodpis) return;
+          if (!obecne.length) localStorage.setItem(k, JSON.stringify({ v: 2, ustapione }));
+        } else if (poprzednie.length && obecnyPodpis === poprzedniPodpis) {
+          // Usuwamy tylko dziennik, który ta karta sama widziała i rozstrzygnęła.
+          // Zwykły zapis z innej karty nie może skasować cudzego odzyskiwania.
+          localStorage.removeItem(k);
+        }
+      } catch { /* przy błędzie parsowania zachowujemy ostatni trwały dziennik */ }
     },
   };
 }
@@ -154,7 +210,7 @@ export async function podlaczPamiecPracowni({
   licznikZmianPrzyWejsciu = null,
   czyLokalnyZapisIstnial = true,
   przywroc,
-  stanLokalny = lokalnyMagazynSesji(),
+  stanLokalny = null,
   onStatus = () => {},
   adresProjektu = () => null,
   teraz = () => Date.now(),
@@ -199,19 +255,64 @@ export async function podlaczPamiecPracowni({
   }
 
   const widok = znalezienie.widok;
-  const lokal = stanLokalny || lokalnyMagazynSesji();
+  const lokal = stanLokalny || lokalnyMagazynSesji(widok.id);
   let silnik;
-  const odzyskajMoje = () => {
-    const ile = silnik?.przywrocMoje?.() || 0;
-    const wlasne = silnik?.dokument?.uklad?.pracownia;
-    if (wlasne) odtworz(wlasne);
-    onStatus({ tryb: 'w-domu', powod: 'odzyskano', opis: ile ? 'Przywrócono Twoją kompozycję; zapisuję ją w prywatnym widoku.' : 'Nie ma już zmian do odzyskania.' });
+  const odswiezStanZDomu = async () => {
+    const puls = await get('puls');
+    if (puls.status !== 200 || puls.odp.ok === false || !Number.isInteger(puls.odp.akt)) return false;
+    await silnik.dogon(puls.odp.akt);
+    return true;
+  };
+  const odzyskajMoje = async () => {
+    if (!(await odswiezStanZDomu())) return 0;
+    const utracone = ustapioneKompozycji(silnik?.stan?.().ustapione);
+    if (!utracone.reszta.length) {
+      onStatus({ tryb: 'w-domu', powod: 'ustapienia-rozwiazane', opis: 'Konflikt został już rozstrzygnięty w Miejscu.' });
+      return 0;
+    }
+    // Najpierw zapisujemy odzyskaną kompozycję w jej właściwym, lokalnym magazynie.
+    // Dopiero potem silnik usuwa dziennik. Przerwanie między tymi krokami nie może
+    // pozostawić strony bez lokalnego układu i bez jedynej kopii przegranej pracy.
+    const dokument = silnik.dokument;
+    for (const x of utracone.reszta) {
+      if (!Object.hasOwn(x, 'nasze') || x.nasze === undefined) {
+        onStatus({ tryb: 'problem', powod: 'odzyskanie-niepelne', opis: 'Przegrana zmiana usuwała całą kompozycję. Dziennik pozostaje zachowany; wybierz układ z Miejsca albo odzyskaj go po przywróceniu lokalnej kompozycji.' });
+        return 0;
+      }
+      dokument.uklad[x.klucz] = x.nasze;
+    }
+    const odzyskanaKompozycja = dokument.uklad.pracownia;
+    if (!odzyskanaKompozycja || !odtworz(odzyskanaKompozycja, { wymagajTrwalegoZapisu: true })) return 0;
+
+    // Lokalny stół został już zapisany. Teraz można bezpiecznie zatwierdzić
+    // odzyskanie w silniku i usunąć minimalny dziennik konfliktu.
+    const ile = silnik?.przywrocMoje?.(utracone) || 0;
+    if (!ile) {
+      onStatus({ tryb: 'problem', powod: 'odzyskanie-niepotwierdzone', opis: 'Lokalna kompozycja została odtworzona, ale silnik nie potwierdził odzyskania. Zachowuję możliwość ponowienia.' });
+      return 0;
+    }
+    onStatus({ tryb: 'w-domu', powod: 'odzyskano', opis: 'Przywrócono Twoją kompozycję; zapisuję ją w prywatnym widoku.' });
     return ile;
   };
-  const przyjmijNowsze = () => {
+  const przyjmijNowsze = async () => {
+    if (!(await odswiezStanZDomu())) return false;
     const biezace = silnik?.dokument?.uklad?.pracownia;
     if (!biezace || !odtworz(biezace)) return false;
+    const utracone = ustapioneKompozycji(silnik?.stan?.().ustapione);
+    if (utracone.reszta.length) silnik.zapomnijUstapione(utracone);
     onStatus({ tryb: 'w-domu', powod: 'przyjeto-nowsze', opis: 'Przyjęto aktualną kompozycję z Miejsca.' });
+    return true;
+  };
+  const pokazOdzyskaneUstapienia = () => {
+    const utracone = ustapioneKompozycji(silnik?.stan?.().ustapione);
+    if (!utracone.reszta.length) return false;
+    onStatus({
+      tryb: 'problem',
+      powod: 'ustapione',
+      odzyskaj: odzyskajMoje,
+      przyjmij: przyjmijNowsze,
+      opis: 'Po poprzedniej sesji zachowano Twoją przegraną kompozycję. Możesz ją przywrócić albo świadomie przyjąć układ z Miejsca.',
+    });
     return true;
   };
   silnik = stanPrzestrzeni({
@@ -225,24 +326,28 @@ export async function podlaczPamiecPracowni({
     wlasciciel: true,
     ja: opis.czytasz_jako.imie || 'właściciel',
     dawcy: { ZnaneAkty },
-    powiedz: (kod, szczegoly) => onStatus({
-      tryb: kod === 'odczyt' || kod === 'siec' || kod === 'ustapione' ? 'problem' : 'uwaga',
-      powod: kod,
-      odzyskaj: kod === 'ustapione' ? odzyskajMoje : null,
-      przyjmij: kod === 'ustapione' ? przyjmijNowsze : null,
-      opis: kod === 'kolizja' ? 'Kompozycja zmieniła się na innym urządzeniu; sprawdzam obie wersje.' :
-        kod === 'ustapione' ? 'Równoległa zmiana kompozycji ustąpiła nowszemu zapisowi. Możesz wybrać nowszy układ albo odzyskać swój.' :
-        kod === 'odczyt' ? ('Nie udało się odczytać widoku: ' + String(szczegoly?.message || 'Miejsce nie odpowiedziało prawidłowo.')) :
-        kod === 'siec' ? ('Problem z połączeniem z Miejscem: ' + String(szczegoly?.message || 'spróbuję ponownie.')) :
-        kod === 'odmowa' ? (szczegoly?.odp?.blad || 'Miejsce odmówiło zapisu.') : String(kod),
-    }),
+    powiedz: (kod, szczegoly) => {
+      const utracone = ustapioneKompozycji(szczegoly);
+      if (kod === 'ustapione' && !utracone.reszta.length) return;
+      onStatus({
+        tryb: kod === 'odczyt' || kod === 'siec' || kod === 'ustapione' ? 'problem' : 'uwaga',
+        powod: kod,
+        odzyskaj: kod === 'ustapione' ? odzyskajMoje : null,
+        przyjmij: kod === 'ustapione' ? przyjmijNowsze : null,
+        opis: kod === 'kolizja' ? 'Kompozycja zmieniła się na innym urządzeniu; sprawdzam obie wersje.' :
+          kod === 'ustapione' ? 'Równoległa zmiana kompozycji ustąpiła nowszemu zapisowi. Możesz wybrać nowszy układ albo odzyskać swój.' :
+          kod === 'odczyt' ? ('Nie udało się odczytać widoku: ' + String(szczegoly?.message || 'Miejsce nie odpowiedziało prawidłowo.')) :
+          kod === 'siec' ? ('Problem z połączeniem z Miejscem: ' + String(szczegoly?.message || 'spróbuję ponownie.')) :
+          kod === 'odmowa' ? (szczegoly?.odp?.blad || 'Miejsce odmówiło zapisu.') : String(kod),
+      });
+    },
   });
 
   await silnik.start();
   let poprawnieZainicjowano = true;
   let ostatniaKompozycja = null;
   let wymagaWyboruLokalnegoZdalnego = false;
-  const odtworz = (wartosc) => {
+  const odtworz = (wartosc, { wymagajTrwalegoZapisu = false } = {}) => {
     if (!wartosc) return false;
     const ekran = ekranTeraz();
     if (!ekran) return false;
@@ -252,8 +357,14 @@ export async function podlaczPamiecPracowni({
       onStatus({ tryb: 'problem', powod: wynik.powod, opis: 'Zapisana kompozycja ma nieznany albo uszkodzony format. Lokalnego układu nie nadpisuję.' });
       return false;
     }
+    // Zwykłe odtwarzanie może działać także w pamięci, gdy localStorage jest niedostępny.
+    // Tylko odzyskanie przegranej pracy wymaga potwierdzenia trwałego zapisu przed usunięciem dziennika.
+    const trwalePrzywrocono = przywroc(wynik.stol, { wymagajTrwalegoZapisu });
+    if (wymagajTrwalegoZapisu && trwalePrzywrocono === false) {
+      onStatus({ tryb: 'problem', powod: 'lokalny-zapis-odrzucony', opis: 'Nie udało się potwierdzić trwałego zapisu lokalnego układu. Zachowuję dziennik odzyskiwania.' });
+      return false;
+    }
     ostatniaKompozycja = JSON.stringify(wartosc);
-    przywroc(wynik.stol);
     return true;
   };
 
@@ -275,6 +386,9 @@ export async function podlaczPamiecPracowni({
     wymagaWyboruLokalnegoZdalnego = false;
     ostatniaKompozycja = JSON.stringify(aktualna);
     onStatus({ tryb: 'w-domu', powod: 'przyjeto-zapis-z-domu', opis: 'Użyto najnowszej kompozycji z prywatnego Miejsca.' });
+    // Konflikt lokalny/zdalny to osobna decyzja. Nie może po cichu skasować
+    // dziennika starszej, przegranej kompozycji z poprzedniej sesji.
+    pokazOdzyskaneUstapienia();
     return true;
   };
   const zachowajLokalnaKompozycje = async () => {
@@ -293,6 +407,7 @@ export async function podlaczPamiecPracowni({
     } else {
       onStatus({ tryb: 'w-domu', powod: 'zachowano-lokalna-kompozycje', opis: 'Zachowano kompozycję z tego urządzenia w prywatnym Miejscu.' });
     }
+    pokazOdzyskaneUstapienia();
     return true;
   };
   const lokalnyBylRoznyPrzedStartem = czyLokalnyZapisIstnial && lokalnaTrescPrzedStartem && lokalnaTrescPrzedStartem !== zdalnaTresc;
@@ -363,7 +478,11 @@ export async function podlaczPamiecPracowni({
       const wynik = await silnik.dogon(puls.odp.akt);
       if (wynik?.zmieniony || wynik?.scalono) {
         const nowa = silnik.dokument.uklad.pracownia;
-        if (nowa && JSON.stringify(nowa) !== ostatniaKompozycja) odtworz(nowa);
+        const maPrzegranaKompozycje = ustapioneKompozycji(silnik.stan()?.ustapione).reszta.length > 0;
+        // Silnik zna już zwycięski stan Miejsca, ale dopóki właściciel nie rozstrzygnie
+        // przegranego układu, lokalny stół nadal jest jedyną trwałą kopią pracy tej karty.
+        // Nie przykrywamy go automatycznie zwycięską kompozycją z drugiej karty.
+        if (!maPrzegranaKompozycje && nowa && JSON.stringify(nowa) !== ostatniaKompozycja) odtworz(nowa);
       }
     } catch (e) {
       onStatus({ tryb: 'problem', powod: 'siec', opis: 'Nie udało się pobrać zmian Pracowni z Miejsca: ' + String(e?.message || e) });
@@ -390,6 +509,7 @@ export async function podlaczPamiecPracowni({
   } else if (stanPoStarcie.tryb === 'tylko-odczyt' && poprawnieZainicjowano) {
     onStatus({ tryb: 'problem', powod: 'widok-tylko-do-odczytu', opis: 'Miejsce udostępniło nowszą wersję dokumentu. Pracownia niczego w niej nie nadpisze.' });
   }
+  if (!wymagaWyboruLokalnegoZdalnego) pokazOdzyskaneUstapienia();
 
   return {
     widok: widok.id, silnik, zapisz, dogon, odtworz,
