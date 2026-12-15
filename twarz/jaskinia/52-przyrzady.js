@@ -89,8 +89,9 @@ addEventListener('message', ev => {
     if (e.evT.length < 4) { e.evT.push(now); logEv(t('przyrząd {0}: {1}', e.hello ? e.hello.name : hostOf(e.url), text), { przyrzad: e.hello ? e.hello.name : null }); }
     else e.quiet++; // a burst: kept in the instrument's own list, not in the log
   } else if (d.type === 'flag') {
-    e.last = now;
-    uwagaPop(null, e.id);
+    if (now - (e.flagT || 0) < 500) return; // the tool's own Ctrl+. and the one the house puts into its code answer one press
+    e.flagT = e.last = now;
+    slowoZOkna(e);
   } else return;
   liveChanged(e);
 });
@@ -131,6 +132,66 @@ function liveCtxOf(e) {
   if (!e) return null;
   return { okno: e.id, nazwa: e.hello ? e.hello.name : null, wersja: e.hello ? e.hello.version : null, adres: e.url, rozmawia: !!e.hello,
     stan: e.state ? e.state.text : null, dane: e.state ? e.state.data : null, stan_z: e.state ? isoLocal(e.state.t) : null };
+}
+/* ---------- a word left from a running window (15 Dec 2026) ----------
+   His loop: he speaks at a thing, someone takes it, a new version comes, he plays it in a window and speaks on. A word said
+   from a game's or a tool's window went to the project selected somewhere else, and with nothing selected it never left
+   this browser, although the dialog promised the house and the agents. Now the window says what the word is about: the
+   agent's tool that runs in it, the project of a "Gra" window or of a page from the project list, or the project the
+   address belongs to. A page the house does not know goes with the selected project, else with the Jaskinia itself. With
+   the word goes which version was under his hand: the tool's code, or the page's address without what may be private. */
+/* <slowo-z-okna> (worker/slowo-z-okna.test.mjs runs this part by itself) */
+const LIVE_PARAMY = /^(seed|ziarno|v|ver|wersja|build|scena|scene|swiat|world|mapa|map|level|poziom|tryb|mode|view|profile)$/i;
+function liveAdres(e) { // an address for the house, whose words every guest can read: no tokens from "?", no paths of his disk
+  let u; try { u = new URL(e.url); } catch { return String(e.url || '').slice(0, 60); }
+  if (u.protocol === 'file:') return 'plik ' + decodeURIComponent(u.pathname.split('/').pop() || '');
+  const q = [...u.searchParams].filter(([k, v]) => LIVE_PARAMY.test(k) && /^[\w.,:-]{1,40}$/.test(v)).map(([k, v]) => k + '=' + v);
+  return (u.origin + u.pathname).replace(/\/+$/, '') + (q.length ? '?' + q.join('&') : '');
+}
+function liveProjekt(e) {
+  const w = L.wins[e.id], n = w && (w.type === 'gra' ? w.pin || store.sel : w.st && w.st.project);
+  if (n && R[n]) return R[n];
+  const a = String(e.url || '').split(/[?#]/)[0].replace(/\/*$/, '/');
+  return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
+}
+function liveSlowo(e) {
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
+  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
+  const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
+  // a page that neither speaks nor belongs to a project has no name but its address
+  const wersja = [e.hello || e.gosc || r || e.title ? mowi : null, kod ? 'kod ' + kod[1] : liveAdres(e)].filter(Boolean).join(' · ').slice(0, 240);
+  return { dotyczy: dom ? [dom] : [], nazwy: [nazwa], pominiete: '',
+    przy: swoje || !dom ? nazwa : t('{0} (w domu leży przy: {1})', nazwa, (R[przyInnym] && R[przyInnym].short) || przyInnym),
+    dolozOko: oko => {
+      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja } };
+      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja } };
+    } };
+}
+/* </slowo-z-okna> */
+/* the dialog stands at the strip of that window, and when it closes the keys go back to the game */
+function slowoZOkna(e, anchor) {
+  const open = () => {
+    if (LIVE.get(e.id) !== e) return;
+    uwagaPop(anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null, e.id, liveSlowo(e));
+    const el = openPop && openPop.el;
+    if (!el) return;
+    const mo = new MutationObserver(() => {
+      if (el.isConnected) return;
+      mo.disconnect();
+      if (LIVE.get(e.id) === e && !openPop && (!document.activeElement || document.activeElement === document.body)) focusGame(e.id);
+    });
+    mo.observe(document.body, { childList: true });
+  };
+  if (document.fullscreenElement) document.exitFullscreen().then(open, open); else open(); // a fullscreen game would cover the dialog
+}
+/* the flag in the top bar, the line in its menu and Ctrl+.: while he is in a running window, the word is about what runs there */
+function slowoTeraz(anchor) {
+  const id = phone ? phoneCurrent() : L.focus, e = id ? LIVE.get(id) : null;
+  if (e && !(!anchor && typeof przSlowoZKlawisza === 'function' && przSlowoZKlawisza())) { touchLive(e.id); slowoZOkna(e, anchor || null); return; }
+  uwagaPop(anchor);
 }
 function remarkToLive(e, text, at) {
   if (!e) return;
@@ -215,7 +276,7 @@ function liveBar(c, e, extUrl) {
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
-    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
+    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
   const draw = () => {
     const on = !!e.hello;

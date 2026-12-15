@@ -45,9 +45,37 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   assert.ok(reguly.length >= 15);
   for (const r of reguly) assert.match(r, /^:where\(/, 'reguła bez :where(): ' + r.slice(0, 60));
   assert.doesNotMatch(css, /url\(|@import|https?:/i, 'klocki nie sięgają sieci (piaskownica i tak by je zatrzymała)');
-  assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|postMessage|importScripts|document\.cookie/);
+  assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
+  // jedno jedyne słowo do twarzy: prośba o okno „Słowo do agentów” po Ctrl+. (KG6)
+  assert.equal(ile(js, 'postMessage'), 1);
+  assert.match(js, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
-  assert.ok(WSTAWKA_KLOCKOW.length < 4500, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
+  assert.ok(WSTAWKA_KLOCKOW.length < 5000, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
 });
 
+
+test('KG6. Ctrl+. w oknie narzędzia prosi twarz o okno słowa; własna obsługa narzędzia wygrywa, sama kropka nic nie robi', () => {
+  const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1];
+  const uruchom = () => {
+    const sluchacze = {}, wyslane = [], czeka = [];
+    const okno = {}, rodzic = { postMessage: (d, cel) => wyslane.push([d, cel]) };
+    const dok = { documentElement: { style: { setProperty() {} } }, pointerLockElement: null, zdjete: 0, exitPointerLock() { dok.zdjete++; } };
+    new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', js)(okno, rodzic, dok, (typ, f) => { (sluchacze[typ] ||= []).push(f); }, (f) => czeka.push(f));
+    const klawisz = (e, potem = () => {}) => { const x = { key: '.', ctrlKey: true, metaKey: false, altKey: false, repeat: false, defaultPrevented: false, ...e }; for (const f of sluchacze.keydown) f(x); potem(x); for (const f of czeka.splice(0)) f(); };
+    return { klawisz, wyslane, dok };
+  };
+  const a = uruchom();
+  a.klawisz({});
+  assert.deepEqual(a.wyslane, [[{ jaskinia: 1, type: 'flag' }, '*']]);
+  a.klawisz({ ctrlKey: false, metaKey: true });
+  assert.equal(a.wyslane.length, 2, 'na Macu Cmd+.');
+  for (const e of [{ ctrlKey: false }, { key: ',' }, { altKey: true }, { repeat: true }]) a.klawisz(e);
+  assert.equal(a.wyslane.length, 2, 'kropka bez Ctrl, inny klawisz, AltGr i przytrzymanie nic nie wysyłają');
+  a.klawisz({}, (x) => { x.defaultPrevented = true; });
+  assert.equal(a.wyslane.length, 2, 'narzędzie, które użyło skrótu po swojemu, zostaje przy swoim');
+  a.dok.pointerLockElement = {};
+  a.klawisz({});
+  assert.equal(a.dok.zdjete, 1, 'gra oddaje mysz, zanim stanie okno pisania');
+  assert.equal(a.wyslane.length, 3);
+});
