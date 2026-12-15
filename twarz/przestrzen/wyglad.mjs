@@ -252,8 +252,34 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     zam({ co: 'opis', miara: zam({ szer: 1, wys: 1.3 }), od: 165, do: 195 }),
   ]) });
   const IMIE_KARTY_DO = 17;
+  // Wcięcie rodziny w stanie ciekłym (15 XII, Opus czatu): kafel, który stoi na brzegu swojej dzielnicy, jest rysowany
+  // o WCIECIE px dalej od tego brzegu. Odstęp między rodzinami robi się większy niż między kaflami jednej rodziny, a taca
+  // rodziny (rysujDzielnice) czyta się jak pudełko rodziny na starej mapie działek. To wygląd, nie układ: komórki modelu,
+  // z których korzysta ręka (chwyt, upuszczanie), zostają bez zmian. Brzeg poznajemy po prostokącie modelu, nie po
+  // pozycji na ekranie, więc w przejściu wcięcie rośnie płynnie z t.
+  const WCIECIE = 4;
+  let brzegiDla = null, brzegiMapa = null;
+  function brzegiRodzin(ck) {
+    if (!ck) return null;
+    if (brzegiDla === ck) return brzegiMapa;
+    const m = new Map(), tol = 3.6;
+    for (const D of ck.dzielnice || []) {
+      const P0 = D.prostokat; if (!P0) continue;
+      const x0 = P0.x, x1 = P0.x + P0.w, y0 = P0.y + (D.naglowek ? D.naglowek.h : 0), y1 = P0.y + P0.h;
+      for (const id of D.czlonkowie || []) {
+        const q = ck.prostokaty && ck.prostokaty.get(id); if (!q) continue;
+        const e = { l: Math.abs(q.x - x0) <= tol ? 1 : 0, p: Math.abs(x1 - (q.x + q.w)) <= tol ? 1 : 0,
+          g: !D.naglowek && Math.abs(q.y - y0) <= tol ? 1 : 0, d: Math.abs(y1 - (q.y + q.h)) <= tol ? 1 : 0 };
+        if (e.l || e.p || e.g || e.d) m.set(id, e);
+      }
+    }
+    brzegiDla = ck; brzegiMapa = m;
+    return m;
+  }
+
   function rysujKarty(czas) {
-    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno } = stan();
+    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno, ck } = stan();
+    const brzegi = t > 0 ? brzegiRodzin(ck) : null;
     const rs = reka.stan();
     const stanR = new Map(rs.rzeczy.map((r) => [r.id, r]));
     const zazn = t === 0 ? new Set(rs.zaznaczone) : zaznaczone;
@@ -281,9 +307,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         zakryte.set(pod, (zakryte.get(pod) || 0) + ix * iy);
       }
     }
-    for (const [id, p] of wyswietlane) {
+    for (const [id, p0] of wyswietlane) {
       const r = poId.get(id);
       if (!r) continue;
+      const e0 = brzegi && brzegi.get(id), dW = WCIECIE * t;
+      const p = e0 ? { x: p0.x + dW * e0.l, y: p0.y + dW * e0.g, w: p0.w - dW * (e0.l + e0.p), h: p0.h - dW * (e0.g + e0.d) } : p0;
       let k = karty.get(id);
       if (!k) { k = nowaKarta(r); karty.set(id, k); warstwaKart.append(k.el); }
       const sw = Math.max(1, p.w), sh = Math.max(1, p.h);
@@ -575,7 +603,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
-        if (R) { const g = 3; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
+        // taca leży 2 px w głąb dzielnicy: między tacami sąsiednich rodzin zostaje szczelina, a kafle stoją od jej brzegu
+        // o wcięcie i pół odstępu (rysujKarty)
+        if (R) { const g = -2; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
         f.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)`;
         f.style.width = fw.toFixed(1) + 'px'; f.style.height = fh.toFixed(1) + 'px';
         f.style.opacity = R ? '1' : String(aP); // bez dzielnicy w stanie ciekłym (cała rodzina w drobnych) pole gaśnie jak dawniej
