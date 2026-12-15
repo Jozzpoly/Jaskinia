@@ -16215,11 +16215,11 @@ function fmsSeqServices() {
   if (FMS_SEQ_SERVICES) return Promise.resolve(FMS_SEQ_SERVICES);
   if (!FMS_SEQ_SERVICES_PROMISE) {
     FMS_SEQ_SERVICES_PROMISE = Promise.all([
-      import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-1'),
-      import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-1'),
-      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-1'),
+      import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-2'),
+      import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-2'),
+      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-2'),
     ]).then(([names, model, png]) => {
-      const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V1';
+      const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V2';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
       FMS_SEQ_SERVICES = { names, model, png, repo };
       return FMS_SEQ_SERVICES;
@@ -16410,17 +16410,21 @@ function renderSequenceAuthor(box, c) {
   relinkInput.type = 'file'; relinkInput.multiple = true; relinkInput.hidden = true;
   const relinkFolderInput = fmsSeqEl('input');
   relinkFolderInput.type = 'file'; relinkFolderInput.multiple = true; relinkFolderInput.hidden = true; relinkFolderInput.setAttribute('webkitdirectory', '');
+  const manifestInput = fmsSeqEl('input');
+  manifestInput.type = 'file'; manifestInput.accept = '.json,application/json'; manifestInput.hidden = true;
   const newFiles = fmsSeqButton('Nowa sekwencja · pliki', () => fileInput.click());
   const newFolder = fmsSeqButton('Nowa sekwencja · katalog', () => folderInput.click());
   const relinkFiles = fmsSeqButton('Połącz ponownie · pliki', () => relinkInput.click());
   const relinkFolder = fmsSeqButton('Połącz ponownie · katalog', () => relinkFolderInput.click());
+  const importManifestButton = fmsSeqButton('Import manifestu', () => manifestInput.click(), true);
+  const exportManifestButton = fmsSeqButton('Eksport manifestu', () => exportManifest(), true);
   const previewButton = fmsSeqButton('Otwórz podgląd', () => {
     const id = c.win.st && c.win.st.documentId;
     if (id) c.openType('sekwencja_podglad', { free: true, fresh: true, st: { documentId: id } });
   }, true);
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
-  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, previewButton, undoButton, redoButton);
+  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, previewButton, undoButton, redoButton);
   newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
@@ -16457,7 +16461,7 @@ function renderSequenceAuthor(box, c) {
   const outsideList = fmsSeqEl('ul', 'fms-sq-list');
   outsidePanel.append(outsideList);
 
-  root.append(head, tools, fpsLabel, modeLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput);
+  root.append(head, tools, fpsLabel, modeLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput, manifestInput);
   box.append(root);
 
   let alive = true;
@@ -16510,6 +16514,8 @@ function renderSequenceAuthor(box, c) {
     relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
     relinkFolder.disabled = relinkFiles.disabled;
     previewButton.disabled = importing || !lastDoc;
+    exportManifestButton.disabled = importing || !lastDoc;
+    importManifestButton.disabled = importing || !services;
     openSaved.disabled = importing || !savedSelect.value;
   }
 
@@ -16555,6 +16561,8 @@ function renderSequenceAuthor(box, c) {
     const persisted = services.repo.persistenceState(document.id);
     summary.textContent = persisted ? 'MANIFEST LOKALNY' : 'TYLKO TA KARTA';
     previewButton.disabled = importing;
+    exportManifestButton.disabled = importing;
+    importManifestButton.disabled = importing;
     relinkFiles.disabled = importing || missing === 0;
     relinkFolder.disabled = importing || missing === 0;
     undoButton.disabled = importing || !services.repo.historyState(document.id).canUndo;
@@ -16613,7 +16621,7 @@ function renderSequenceAuthor(box, c) {
       const analysisEntries = inspected.map((item, sourceIndex) => ({ item, sourceIndex })).filter(entry => entry.item.valid);
       const analysis = services.names.createSequenceManifest(analysisEntries.map(({ item }) => ({ name: item.name, relativePath: item.path })));
       const proposals = analysis.candidates.map((candidate, i) => fmsSeqProposal(candidate, sources, analysisEntries, i));
-      const created = services.repo.create({ title: 'Sekwencja', sources, proposals });
+      const created = services.repo.create({ title: 'Sekwencja', sources, proposals, analyzer: { name: 'jaskinia.sequence-names', version: 1 } });
       services.repo.attachCreated(created.document.id, inspected.map((item, i) => ({ sourceId: sources[i].id, file: item.file })));
       c.win.st.documentId = created.document.id;
       c.save();
@@ -16623,6 +16631,64 @@ function renderSequenceAuthor(box, c) {
       if (!created.persisted) setStatus('Sekwencja została utworzona, ale manifest nie zmieścił się w localStorage. Pozostaje dostępna w tej karcie.', 'warn');
     } catch (error) {
       setStatus('Import przerwany: ' + (error && error.message ? error.message : String(error)), 'warn');
+    } finally {
+      if (alive) { setImporting(false); c.busy(false); }
+    }
+  }
+
+  async function exportManifest() {
+    const id = c.win.st && c.win.st.documentId;
+    const manifest = id && services ? services.repo.get(id) : null;
+    if (!manifest) return;
+    try {
+      const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = fmsSeqEl('a');
+      link.href = url;
+      link.download = 'sekwencja-' + id + '.json';
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus('Wyeksportowano manifest i historię dokumentu. Pliki źródłowe nie są częścią tego JSON.', 'good');
+    } catch (error) {
+      setStatus('Nie udało się wyeksportować manifestu: ' + (error?.message || String(error)), 'warn');
+    }
+  }
+
+  async function importManifest(fileList) {
+    const file = Array.from(fileList || [])[0];
+    if (!file || importing || !services || !alive) return;
+    if (file.size > 1_500_000) {
+      setStatus('Manifest przekracza limit 1,5 MB. Nie został zaimportowany.', 'warn');
+      return;
+    }
+    try {
+      setImporting(true);
+      c.busy(true);
+      const parsed = JSON.parse(await file.text());
+      if (!alive) return;
+      const result = services.repo.importDocument(parsed);
+      if (result.conflict) {
+        setStatus('Istnieje już inny dokument o tym ID. Nie nadpisałem ani nie połączyłem żadnej wersji.', 'warn');
+        return;
+      }
+      if (!result.imported && !result.same) {
+        setStatus(result.error || 'Manifest odrzucony. Nie tworzę pustego zamiennika.', 'warn');
+        return;
+      }
+      c.win.st.documentId = result.document.id;
+      c.save();
+      watchDocument(result.document.id);
+      renderDocument(result.document);
+      setStatus(
+        (result.same ? 'Ten manifest był już zapisany.' : 'Zaimportowano manifest.') +
+        (result.persisted ? ' Wskaż ponownie pliki źródłowe — JSON nie zawiera bajtów.' : ' Nie udało się go trwale zapisać w tej przeglądarce.'),
+        result.persisted ? 'good' : 'warn',
+      );
+    } catch (error) {
+      setStatus('Manifest nie został zaimportowany: ' + (error?.message || String(error)), 'warn');
     } finally {
       if (alive) { setImporting(false); c.busy(false); }
     }
@@ -16653,6 +16719,7 @@ function renderSequenceAuthor(box, c) {
   folderInput.addEventListener('change', () => { const files = [...folderInput.files]; folderInput.value = ''; void beginImport(files); });
   relinkInput.addEventListener('change', () => { const files = [...relinkInput.files]; relinkInput.value = ''; void relink(files); });
   relinkFolderInput.addEventListener('change', () => { const files = [...relinkFolderInput.files]; relinkFolderInput.value = ''; void relink(files); });
+  manifestInput.addEventListener('change', () => { const files = [...manifestInput.files]; manifestInput.value = ''; void importManifest(files); });
   fpsInput.addEventListener('change', () => {
     const id = c.win.st && c.win.st.documentId;
     if (id && services) services.repo.setFps(id, fpsInput.value);
