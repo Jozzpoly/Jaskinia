@@ -163,6 +163,20 @@ test('playback FPS is constrained and independent of the order history', () => {
   assert.equal(repo.get(created.document.id).fps, 1);
 });
 
+test('playback mode is document state with undo and redo', () => {
+  const repo = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'mode' });
+  const created = repo.create({ sources: sources(), proposals: proposals() });
+  assert.equal(repo.get(created.document.id).mode, 'loop');
+  assert.equal(repo.setMode(created.document.id, 'once').changed, true);
+  assert.equal(repo.get(created.document.id).mode, 'once');
+  repo.undo(created.document.id);
+  assert.equal(repo.get(created.document.id).mode, 'loop');
+  repo.redo(created.document.id);
+  assert.equal(repo.get(created.document.id).mode, 'once');
+  assert.equal(repo.setMode(created.document.id, 'invalid').changed, true);
+  assert.equal(repo.get(created.document.id).mode, 'loop');
+});
+
 test('storage quota failures remain explicit while the current session can continue', () => {
   const storage = {
     get() { return null; },
