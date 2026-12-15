@@ -540,10 +540,20 @@ Przygotować mały A/B na tym samym emiterze:
 
 Kryterium nie jest „mniej kliknięć”. Jest nim mniejszy koszt przejścia od zauważonego skutku do właściwej przyczyny, bez utraty orientacji w świecie i bez niejawnego resetowania symulacji.
 
-### R3b — stabilna referencja, żywy świat (próba w toku)
+### R3b — stabilna referencja, żywy świat (CI PASS; Owner UX nierozstrzygnięte)
 
-Po pierwszym PASS zauważyłem, że globalna pauza była tylko sposobem obejścia problemu poruszającej się referencji. Na gałęzi Jozz-Cave-Workbench, SHA 50a9cde51bc956aa000326c845c2ee23fb84ea80, zmieniłem model: podczas transakcji kotwicy/kierunku faza ruchu statku zostaje chwilowo zamrożona, ale zegar symulacji i cząstki nadal ewoluują. Faza ruchu jest osobnym zegarem, który w zwykłym trybie nadal podąża za czasem świata także przy sterowaniu ręcznym; gest pauzuje tylko ten tor, żeby nie zmieniać dotychczasowej semantyki auto/manual.
+Po pierwszym PASS globalna pauza okazała się zbyt topornym sposobem stabilizacji układu odniesienia. Na gałęzi Jozz-Cave-Workbench, SHA `50a9cde51bc956aa000326c845c2ee23fb84ea80`, zmieniono model: podczas transakcji kotwicy/kierunku faza ruchu statku zostaje chwilowo zamrożona, ale zegar symulacji, emisja i ruch istniejących cząstek nadal trwają. Faza ruchu jest osobnym zegarem; w zwykłym trybie podąża za czasem świata także przy sterowaniu ręcznym, a gest pauzuje wyłącznie ten tor, zachowując dotychczasową semantykę auto/manual.
 
-Interfejs jawnie komunikuje „EDYCJA RELACJI · OBIEKT STABILNY”, a test modelu sprawdza: czas świata rośnie, emisje trwają, referencja pozostaje stabilna i ruch automatyczny wraca po commit. Test natywny próbuje wykonać ten sam gest bez globalnej pauzy.
+Interfejs komunikuje „EDYCJA RELACJI · OBIEKT STABILNY”. Test modelu sprawdza wzrost czasu świata, trwające emisje, stabilność referencji i wznowienie ruchu automatycznego po commicie. Test natywny wykonuje gest bez globalnej pauzy.
 
-CI [49403342946](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49403342946) jest w toku. Do czasu zakończenia: **PROVISIONAL — bez PASS**. Jeżeli test nie przejdzie, wracamy do konkretnego błędu; nie osłabiamy warunku „świat żyje podczas authoringu”.
+CI [49403342946](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49403342946) zakończyło się **SUCCESS**; jedyny job `verify` również ma `success`. To **P2 — syntetyczny test modelu i natywnego shellu starej Jaskini**. Nie jest to Owner UX PASS, próba w nowym hostcie ani transfer na rzeczywisty model 3D.
+
+**Wniosek:** można utrzymać stabilną referencję bez zatrzymywania całego świata. Nie wiemy jeszcze, czy „obiekt stabilny podczas gestu” jest naturalnym modelem interakcji dla autora, czy tylko technicznym obejściem. Nie wolno uznać samego zielonego CI za rozstrzygnięcie UX.
+
+### Następny eksperyment — bezpośredni uchwyt kontra origin/inspektor
+
+Na identycznej scenie porównać:
+- **A — obiekt/origin/inspektor:** wybór obiektu, edycja origin/transform i jawna zmiana relacji/kierunku;
+- **B — bezpośrednie uchwyty:** przeciąganie kotwicy i kierunku w widoku świata.
+
+Oba warianty muszą zachować: żywy czas świata i cząstki, widoczny układ odniesienia, natychmiastowy preview, jedną odwracalną transakcję, brak utraty źródła i czytelne rozróżnienie ruchu obiektu od zmiany relacji. Nie optymalizujemy liczby kliknięć. Rozstrzygamy, który język pozwala szybciej i pewniej przejść od zauważonego skutku do właściwej przyczyny. Możliwe, że najlepszy warsztat zachowa oba sposoby, jeśli służą różnym skalom precyzji.
