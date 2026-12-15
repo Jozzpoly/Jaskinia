@@ -8,6 +8,7 @@ import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { coTuJest, stronaRzeczy, stronaRodzaju, listaRzeczy, umowaOkna, opisDane } from './opis.mjs';
 import { obsluzSrodowisko, CSP_GOSCIA } from './srodowisko-http.mjs';
+import { utworzGospodarzaOkna } from '../public/gospodarz-okna.mjs';
 
 let n = 0;
 const op = () => 'sprawdzian-' + String(++n).padStart(6, '0');
@@ -793,4 +794,69 @@ test('AR3. drzwi mówią to, co robią po Torze 3: trasa rzecz i umowa okna znaj
   const strona = stronaRzeczy(s, k.rzecz, { kto: 'jozz' });
   assert.match(strona, /lezy_z: dom/);
   assert.doesNotMatch(strona, /lezy_z \[cecha spoza kształtu\]/, 'kształt kształtów zna cechę lezy_z');
+});
+
+
+test('PLK1 integra: przyrząd pobiera prawdziwy plik przez gospodarza i nie dziedziczy prywatnego widoku właściciela', async () => {
+  const { s } = await swiat();
+  const dodajPlik = async (nazwa, tekst, obszar = null) => {
+    const bajty = new TextEncoder().encode(tekst);
+    const zapis = await s.bajty('jozz', bajty, { op: op(), slad: 'plk1-integration' });
+    assert.equal(zapis.ok, true, JSON.stringify(zapis));
+    const rzecz = await s.ruch('jozz', {
+      op: op(), co: 'poloz', rodzaj: 'plik/1', obszar,
+      cechy: { nazwa, typ: 'application/octet-stream', rozmiar: bajty.byteLength, tresc: zapis.zapis },
+    });
+    assert.equal(rzecz.ok, true, JSON.stringify(rzecz));
+    return { id: rzecz.rzecz, odcisk: zapis.zapis, bajty };
+  };
+  const jawny = await dodajPlik('wejscie.bin', 'rzeczywisty materiał wejściowy');
+  const prywatny = await dodajPlik('sekret.bin', 'materiał właściciela', s.r.meta('obszar_twarzy'));
+  const goscRzecz = s.spis({ rodzaj: 'gosc/1' }).find(x => x.cechy?.umowa === 'okno/2') || s.spis({ rodzaj: 'gosc/1' })[0];
+  assert.ok(goscRzecz?.id, 'fixture musi mieć rzeczywistego gościa');
+
+  const host = utworzGospodarzaOkna({
+    pokolenie: 2,
+    umie: ['look'],
+    czytania: ['plik'],
+    czytajBajty: async (okno, rzecz, odcisk) => {
+      const odpowiedz = await obsluzSrodowisko(
+        s,
+        new Request('https://przyklad.test/api/srodowisko/bajty?rzecz=' + encodeURIComponent(rzecz) + '&odcisk=' + encodeURIComponent(odcisk), {
+          headers: { 'x-kto': 'jozz', 'x-gosc': okno.gosc.id },
+        }),
+        { podglad: true, kluczProbny: 'test' },
+      );
+      if (!odpowiedz.ok) {
+        const d = await odpowiedz.json().catch(() => null);
+        throw new Error(d?.blad || 'Miejsce odmówiło bajtów: ' + odpowiedz.status);
+      }
+      const etag = (odpowiedz.headers.get('etag') || '').replace(/^"(.*)"$/, '$1');
+      return { bajty: await odpowiedz.arrayBuffer(), typ: odpowiedz.headers.get('content-type'), odcisk: etag };
+    },
+  });
+  const okno = {
+    id: 'plk1-real-window',
+    gosc: { id: goscRzecz.id, nazwa: goscRzecz.cechy.nazwa, umowa: 'okno/2' },
+  };
+  assert.ok(host.powitaj(okno).umie.includes('read_file'), 'host announces only the enabled file-read capability');
+
+  const pytaj = async (id, plik) => {
+    const odpowiedzi = [];
+    await host.obsluzWiadomosc(okno, {
+      jaskinia: 1, type: 'read', what: 'plik', id,
+      rzecz: plik.id, odcisk: plik.odcisk,
+    }, w => odpowiedzi.push(w));
+    return odpowiedzi.at(-1);
+  };
+
+  const odczyt = await pytaj(1, jawny);
+  assert.equal(odczyt?.ok, true, JSON.stringify(odczyt));
+  assert.deepEqual(new Uint8Array(odczyt.data.bajty), jawny.bajty);
+  assert.equal(odczyt.data.odcisk, jawny.odcisk);
+  assert.equal(odczyt.data.typ, 'application/octet-stream');
+
+  const odmowa = await pytaj(2, prywatny);
+  assert.equal(odmowa?.ok, false, 'a guest cannot read an owner-only file through the owner page');
+  assert.match(odmowa.error, /nie ma pliku|Miejsce odmówiło|nie istnieje/i);
 });
