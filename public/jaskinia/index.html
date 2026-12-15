@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-15T20:38Z">
+<html lang="pl" data-build="8.0 2026-12-15T20:47Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T20%3A38Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T20%3A47Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1093,6 +1093,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.zasypia { opacity: .4; }
 .win.niesione.zasypia { opacity: .5; }
 .win.jedzie { transition: transform .18s ease-in, opacity .18s ease-in; }
+.win.wysuwa { transition: transform .14s ease-out, opacity .14s ease-out; }
 .win.flash { animation: jk-flash .7s ease-out; }
 @keyframes jk-flash { 0% { box-shadow: 0 0 0 3px var(--hand); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .whead { flex: none; height: var(--head-h); display: flex; align-items: center; gap: 6px; padding: 0 3px 0 4px; background: var(--plate); border-bottom: 1px solid var(--rule); cursor: grab; touch-action: none; min-width: 0; }
@@ -1168,6 +1169,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-ghost { position: fixed; z-index: 120; pointer-events: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--plate-3); border: 1px solid var(--hand); box-shadow: var(--shadow); max-width: 280px; color: var(--ink); }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
+.jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
 .jk-compass { position: absolute; z-index: 55; display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 4px; pointer-events: none; }
 .jk-compass i { display: grid; place-items: center; border-radius: 7px; border: 1.5px solid var(--hand); background: color-mix(in srgb, var(--plate) 90%, transparent); color: var(--hand); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .jk-compass i[data-z="top"] { grid-area: 1 / 2; } .jk-compass i[data-z="top"] svg { transform: rotate(180deg); }

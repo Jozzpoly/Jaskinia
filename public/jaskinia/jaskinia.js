@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-15T20:38Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-15T20:47Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6887,6 +6887,7 @@ const EN = {
   'uśpienie okna {0}': 'putting window {0} to sleep',
   'Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.': 'Asleep at the edge: {0}. The button on the edge brings it back.',
   'puść: okno zaśnie przy tej krawędzi': 'let go: the window falls asleep at this edge',
+  'z Shiftem: wstaw wzdłuż całej krawędzi': 'with Shift: put it along the whole edge',
   'uśpienie okien „{0}”': 'putting the windows “{0}” to sleep',
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
@@ -7654,6 +7655,33 @@ function putPartBack(L, node, a) {
   const still = (a && a.leaves ? a.leaves.find(x => ids.includes(x)) : null) || biggestLeaf(L.tree);
   L.tree = wrapNodeWhere(L.tree, n => n.t === 'w' && n.id === still, (a && a.side) || 'right', node, share);
   return true;
+}
+/* where a part (one window or several) stood among the windows now in `tree`: in the layout from before its sleep, cut
+   down to the windows still here; else beside its own old neighbours when all are here (else what is known, or null) */
+function anchorFor(tree, before, ids, a) {
+  const here = leafIds(tree);
+  const pr = before ? prunePart(before, new Set([...here, ...ids])) : null;
+  const b = pr && pr.t === 's' ? anchorOfPart(pr, leafIds(pr).filter(x => ids.includes(x))) : null;
+  if (b && b.leaves.length && b.leaves.every(x => here.includes(x))) return b;
+  return a && a.leaves && a.leaves.length && a.leaves.every(x => here.includes(x)) ? a : (b || a || null);
+}
+/* the layout as it would stand with the windows asleep at its edges back in place, the latest first: what a window going
+   to sleep now remembers as „before”, so several asleep come back to the same layout in any order */
+function withAsleep(tree, closed) {
+  let t = tree;
+  const list = Array.isArray(closed) ? closed : [], done = new Set();
+  for (const c of [...list].reverse()) {
+    if (!c || c.float || done.has(c.grp || c.key)) continue;
+    done.add(c.grp || c.key);
+    const ids = c.grp ? list.filter(x => x.grp === c.grp).map(x => x.id) : [c.id];
+    if (ids.some(x => leafIds(t).includes(x))) continue;
+    const node = c.grp ? (c.tree ? prunePart(c.tree, new Set(ids)) : null) : leaf(c.id);
+    if (!node) continue;
+    const L0 = { tree: t };
+    putPartBack(L0, node, anchorFor(t, c.before, ids, c.anchor));
+    t = L0.tree;
+  }
+  return t;
 }
 function floatOut(L, id, rect) {
   if (!hasLeaf(L.tree, id) || leafIds(L.tree).length < 2) return false;
@@ -10597,7 +10625,7 @@ function closedEntry(id, side0, pos0) {
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
   return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
-    anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
+    anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
 /* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
    out of the document reloads it), and the button brings back the same page, the game where it was (10 Dec: it came back
@@ -10624,8 +10652,9 @@ function restoreClosed(key) {
     if (inPlace) { /* already in the layout */ }
     else if (c.float) L.floats.push({ id, ...c.float });
     else {
-      // back among the same neighbours on the same side with the same share; if they are gone, beside the biggest window
-      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
+      // back among the same neighbours on the same side with the same share; if some are asleep or gone, where it stood
+      // among those still here in the layout from before (several asleep come back in any order); else beside the biggest
+      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: anchorFor(L.tree, c.before, [c.id], c.anchor) });
       dockBack(L, id);
     }
   });
@@ -10654,8 +10683,8 @@ function restorePart(grp) {
     const part = mem[0].tree ? prunePart(mem[0].tree, new Set(mem.map(c => c.id))) : null;
     if (!part) return false;
     const node = mapLeaves(part, l => leaf(map[l.id] || l.id));
-    const anchor = mem[0].anchor ? { ...mem[0].anchor, leaves: (mem[0].anchor.leaves || []).map(x => map[x] || x) } : null;
-    putPartBack(L, node, anchor);
+    // where the part stood among the windows still here, in the layout from before (several asleep, any order)
+    putPartBack(L, node, anchorFor(L.tree, mem[0].before, mem.map(c => c.id), mem[0].anchor));
   });
   if (!ok) return null;
   const first = map[mem[0].id];
@@ -10860,7 +10889,10 @@ function winBeside(anchor, nid, side, share) {
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
    of that size it goes to sleep when let go, into a button on the edge it was pushed to, like Blender's side panels (the
    owner, 15 Nov 13:48; 9 Dec 00:59: „to uspienie mialo byc gdy okno przesuwam całkowice az zniknie”; 15 Dec 21:10: „nadal
-   nie mogę przesunąć okna całkowicie aż zniknie”). Let go between half and the smallest size, it stands at the smallest. */
+   nie mogę przesunąć okna całkowicie aż zniknie”). Pushed more than SQUEEZE px under its smallest size it sleeps when let
+   go; just under it, it stands at the smallest (a blind hand, 15 Dec: with half the size as the line, a panel let go at
+   85-170 px came back to 170 px, the „4 centymetry” he never wanted hanging). */
+const SQUEEZE = 24;
 function divDown(e, el) {
   if (e.button !== 0) return;
   e.preventDefault();
@@ -10870,6 +10902,7 @@ function divDown(e, el) {
   root.classList.add('dragging', dv0.d === 'row' ? 'cur-ew' : 'cur-ns');
   el.classList.add('on');
   const sr = stageRect(), axis = dv0.d === 'row' ? 'w' : 'h';
+  try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
   let squeeze = null; // { part: 'a' | 'b', ids, asleep } while a part is pushed under its smallest size
   const mark = ids => { for (const [id, rt] of RT) rt.el.classList.toggle('zasypia', !!ids && ids.includes(id)); };
   const move = ev => {
@@ -10878,8 +10911,8 @@ function divDown(e, el) {
     const ma = minSize(n.a, axis), mb = minSize(n.b, axis);
     let r;
     squeeze = null;
-    if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma / 2 }; }
-    else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb / 2 }; }
+    if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma - SQUEEZE }; }
+    else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb - SQUEEZE }; }
     else r = shareAt(dv, p);
     if (r !== n.r) { n.r = r; apply(); }
     mark(squeeze && squeeze.asleep ? squeeze.ids : null);
@@ -10930,12 +10963,13 @@ function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
   if (L.max === id) return;
-  // the bar's empty space and the window's name are both handles; a click on the name still opens its menu
-  if (!e.target.closest('.wtype') && e.target.closest('button, select, input, a, textarea, label')) return;
+  // the whole bar is a handle, its buttons too: a press that moves carries the window, a press that stays is a click
+  // (a blind hand, 15 Dec: at 1366 px the Kataster bar had 4 px free between its buttons)
+  if (e.target.closest('select, input, textarea, [contenteditable="true"]')) return;
   const rt = RT.get(id), fl = isFloat(id);
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
   const before = clone(L);
-  let started = false, target = null, zone = null, sleep = null, dx = 0, dy = 0;
+  let started = false, target = null, zone = null, sleep = null, dx = 0, dy = 0, shift = e.shiftKey, lastEv = e, out = [0, 0], slideT = 0;
   const f = fl ? L.floats.find(x => x.id === id) : null, f0 = f ? { ...f } : null;
   const r0 = fl ? null : { ...(rects.wins[id] || rt.rect) };
   let hint = null;
@@ -10946,23 +10980,48 @@ function headDown(e, id) {
     try { rt.head.setPointerCapture(pid); } catch { /* fine */ }
     root.classList.add('dragging');
     rt.el.classList.add('niesione');
-    hint = h('div', { class: 'jk-ghost', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('puść: okno zaśnie przy tej krawędzi') }));
+    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+    hint = h('div', { class: 'jk-ghost', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('puść: okno zaśnie przy tej krawędzi') }),
+      fl ? null : h('span', { class: 'jk-ghost-alt', text: t('z Shiftem: wstaw wzdłuż całej krawędzi') }));
     document.body.append(hint);
+    addEventListener('keydown', onShift, true); addEventListener('keyup', onShift, true);
   };
+  const onShift = ev => { if (ev.key !== 'Shift' || shift === (ev.type === 'keydown')) return; shift = ev.type === 'keydown'; if (started && lastEv) { showZone(lastEv); place2(); } };
   // where the window is now, carried: a float by its own place, a tiled one by where it stood plus the hand's way
   const nowRect = () => fl ? floatPx(f, W(), Hh()) : { x: r0.x + dx, y: r0.y + dy, w: r0.w, h: r0.h };
-  // carried past the edge (see sleepW): how far past each edge the hand went, or the window itself when at most a fifth is left
+  /* Carried out (see sleepW): the hand within the last strip of the stage or past it, or the window more than half out.
+     The edge belongs to sleep, so a window stopped just short of it does not land along it by surprise (a blind hand,
+     15 Dec: let go 4-20 px from the edge, it docked as a whole column); with Shift the edge takes it along its length,
+     as the old did. */
+  const BAND = 18;
   const sleepAt = ev => {
     const sr = stageRect(), w = W(), hh = Hh(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
-    const over = { left: Math.max(-px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - w, ev.clientX >= innerWidth - 3 ? 1 : -1e9),
-      top: Math.max(-py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - hh, ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
+    if (shift && !fl) return null; // Shift: the edges take the window along their length, nothing sleeps
+    const over = { left: Math.max(BAND - px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - (w - BAND), ev.clientX >= innerWidth - 3 ? 1 : -1e9),
+      top: Math.max(BAND - py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - (hh - BAND), ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
     const r = nowRect();
     const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
-    if (vis <= 0.2 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
+    if (vis <= 0.5 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
     const side = Object.keys(over).reduce((a, b) => (over[b] > over[a] ? b : a));
     if (!(over[side] > 0)) return null;
     const vert = side === 'left' || side === 'right', c = vert ? r.y + r.h / 2 : r.x + r.w / 2;
     return { side, pos: clamp(c / (vert ? hh : w), 0, 1) };
+  };
+  /* while it is set to sleep the window already slides out, all but a strip of it, so the hand sees it going before it
+     lets go; back from the edge, it comes back under the hand */
+  const SLIVER = 36;
+  const outBy = () => {
+    if (!sleep) return [0, 0];
+    const r = nowRect(), w = W(), hh = Hh(), s0 = sleep.side;
+    return [s0 === 'right' ? Math.max(0, w - SLIVER - r.x) : s0 === 'left' ? Math.min(0, SLIVER - r.x - r.w) : 0,
+      s0 === 'bottom' ? Math.max(0, hh - SLIVER - r.y) : s0 === 'top' ? Math.min(0, SLIVER - r.y - r.h) : 0];
+  };
+  const place2 = () => {
+    const o = outBy(), moved = o[0] !== out[0] || o[1] !== out[1];
+    if (moved && (!o[0] && !o[1]) !== (!out[0] && !out[1])) { rt.el.classList.add('wysuwa'); clearTimeout(slideT); slideT = setTimeout(() => rt.el.classList.remove('wysuwa'), 170); }
+    out = o;
+    const bx = (fl ? 0 : dx) + o[0], by = (fl ? 0 : dy) + o[1];
+    rt.el.style.transform = bx || by ? `translate(${Math.round(bx)}px, ${Math.round(by)}px)` : '';
   };
   const showZone = ev => {
     const sr = stageRect(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
@@ -11006,10 +11065,11 @@ function headDown(e, id) {
     if (ev.pointerId !== pid) return;
     pointer.x = ev.clientX; pointer.y = ev.clientY;
     if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
-    dx = ev.clientX - sx; dy = ev.clientY - sy;
+    dx = ev.clientX - sx; dy = ev.clientY - sy; lastEv = ev;
+    if (ev.shiftKey !== shift) shift = ev.shiftKey;
     if (fl) { f.x = f0.x + dx / W(); f.y = f0.y + dy / Hh(); apply(); }
-    else rt.el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
     showZone(ev);
+    place2();
   };
   // the window's way to its end: past the edge it went out through, or home; then `then`
   const glide = (to, then) => {
@@ -11023,9 +11083,10 @@ function headDown(e, id) {
     el.addEventListener('transitionend', end);
     setTimeout(() => end(), 260);
   };
-  const settle = () => { rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie'); };
+  const settle = () => { clearTimeout(slideT); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
   const finish = (ev, cancel) => {
     document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
     try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
     root.classList.remove('dragging');
     hint?.remove(); showDrop(null); compassEl.hidden = true;
@@ -11039,7 +11100,7 @@ function headDown(e, id) {
       // bring it back there
       const r = nowRect(), w = W(), hh = Hh(), s0 = sleep;
       const ox = s0.side === 'left' ? -(r.x + r.w) - 8 : s0.side === 'right' ? w - r.x + 8 : 0, oy = s0.side === 'top' ? -(r.y + r.h) - 8 : s0.side === 'bottom' ? hh - r.y + 8 : 0;
-      const base = fl ? [0, 0] : [dx, dy];
+      const base = fl ? [0, 0] : [dx, dy]; // the slide out so far (outBy) is part of the way to the end
       glide(`translate(${Math.round(base[0] + ox)}px, ${Math.round(base[1] + oy)}px)`, () => {
         if (fl) { f.x = f0.x; f.y = f0.y; }
         if (!sleepW(id, s0.side, s0.pos)) apply();

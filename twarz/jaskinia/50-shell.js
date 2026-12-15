@@ -565,7 +565,7 @@ function closedEntry(id, side0, pos0) {
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
   return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
-    anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
+    anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
 /* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
    out of the document reloads it), and the button brings back the same page, the game where it was (10 Dec: it came back
@@ -592,8 +592,9 @@ function restoreClosed(key) {
     if (inPlace) { /* already in the layout */ }
     else if (c.float) L.floats.push({ id, ...c.float });
     else {
-      // back among the same neighbours on the same side with the same share; if they are gone, beside the biggest window
-      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
+      // back among the same neighbours on the same side with the same share; if some are asleep or gone, where it stood
+      // among those still here in the layout from before (several asleep come back in any order); else beside the biggest
+      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: anchorFor(L.tree, c.before, [c.id], c.anchor) });
       dockBack(L, id);
     }
   });
@@ -622,8 +623,8 @@ function restorePart(grp) {
     const part = mem[0].tree ? prunePart(mem[0].tree, new Set(mem.map(c => c.id))) : null;
     if (!part) return false;
     const node = mapLeaves(part, l => leaf(map[l.id] || l.id));
-    const anchor = mem[0].anchor ? { ...mem[0].anchor, leaves: (mem[0].anchor.leaves || []).map(x => map[x] || x) } : null;
-    putPartBack(L, node, anchor);
+    // where the part stood among the windows still here, in the layout from before (several asleep, any order)
+    putPartBack(L, node, anchorFor(L.tree, mem[0].before, mem.map(c => c.id), mem[0].anchor));
   });
   if (!ok) return null;
   const first = map[mem[0].id];
@@ -828,7 +829,10 @@ function winBeside(anchor, nid, side, share) {
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
    of that size it goes to sleep when let go, into a button on the edge it was pushed to, like Blender's side panels (the
    owner, 15 Nov 13:48; 9 Dec 00:59: „to uspienie mialo byc gdy okno przesuwam całkowice az zniknie”; 15 Dec 21:10: „nadal
-   nie mogę przesunąć okna całkowicie aż zniknie”). Let go between half and the smallest size, it stands at the smallest. */
+   nie mogę przesunąć okna całkowicie aż zniknie”). Pushed more than SQUEEZE px under its smallest size it sleeps when let
+   go; just under it, it stands at the smallest (a blind hand, 15 Dec: with half the size as the line, a panel let go at
+   85-170 px came back to 170 px, the „4 centymetry” he never wanted hanging). */
+const SQUEEZE = 24;
 function divDown(e, el) {
   if (e.button !== 0) return;
   e.preventDefault();
@@ -838,6 +842,7 @@ function divDown(e, el) {
   root.classList.add('dragging', dv0.d === 'row' ? 'cur-ew' : 'cur-ns');
   el.classList.add('on');
   const sr = stageRect(), axis = dv0.d === 'row' ? 'w' : 'h';
+  try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
   let squeeze = null; // { part: 'a' | 'b', ids, asleep } while a part is pushed under its smallest size
   const mark = ids => { for (const [id, rt] of RT) rt.el.classList.toggle('zasypia', !!ids && ids.includes(id)); };
   const move = ev => {
@@ -846,8 +851,8 @@ function divDown(e, el) {
     const ma = minSize(n.a, axis), mb = minSize(n.b, axis);
     let r;
     squeeze = null;
-    if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma / 2 }; }
-    else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb / 2 }; }
+    if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma - SQUEEZE }; }
+    else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb - SQUEEZE }; }
     else r = shareAt(dv, p);
     if (r !== n.r) { n.r = r; apply(); }
     mark(squeeze && squeeze.asleep ? squeeze.ids : null);
@@ -898,12 +903,13 @@ function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
   if (L.max === id) return;
-  // the bar's empty space and the window's name are both handles; a click on the name still opens its menu
-  if (!e.target.closest('.wtype') && e.target.closest('button, select, input, a, textarea, label')) return;
+  // the whole bar is a handle, its buttons too: a press that moves carries the window, a press that stays is a click
+  // (a blind hand, 15 Dec: at 1366 px the Kataster bar had 4 px free between its buttons)
+  if (e.target.closest('select, input, textarea, [contenteditable="true"]')) return;
   const rt = RT.get(id), fl = isFloat(id);
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
   const before = clone(L);
-  let started = false, target = null, zone = null, sleep = null, dx = 0, dy = 0;
+  let started = false, target = null, zone = null, sleep = null, dx = 0, dy = 0, shift = e.shiftKey, lastEv = e, out = [0, 0], slideT = 0;
   const f = fl ? L.floats.find(x => x.id === id) : null, f0 = f ? { ...f } : null;
   const r0 = fl ? null : { ...(rects.wins[id] || rt.rect) };
   let hint = null;
@@ -914,23 +920,48 @@ function headDown(e, id) {
     try { rt.head.setPointerCapture(pid); } catch { /* fine */ }
     root.classList.add('dragging');
     rt.el.classList.add('niesione');
-    hint = h('div', { class: 'jk-ghost', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('puść: okno zaśnie przy tej krawędzi') }));
+    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+    hint = h('div', { class: 'jk-ghost', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('puść: okno zaśnie przy tej krawędzi') }),
+      fl ? null : h('span', { class: 'jk-ghost-alt', text: t('z Shiftem: wstaw wzdłuż całej krawędzi') }));
     document.body.append(hint);
+    addEventListener('keydown', onShift, true); addEventListener('keyup', onShift, true);
   };
+  const onShift = ev => { if (ev.key !== 'Shift' || shift === (ev.type === 'keydown')) return; shift = ev.type === 'keydown'; if (started && lastEv) { showZone(lastEv); place2(); } };
   // where the window is now, carried: a float by its own place, a tiled one by where it stood plus the hand's way
   const nowRect = () => fl ? floatPx(f, W(), Hh()) : { x: r0.x + dx, y: r0.y + dy, w: r0.w, h: r0.h };
-  // carried past the edge (see sleepW): how far past each edge the hand went, or the window itself when at most a fifth is left
+  /* Carried out (see sleepW): the hand within the last strip of the stage or past it, or the window more than half out.
+     The edge belongs to sleep, so a window stopped just short of it does not land along it by surprise (a blind hand,
+     15 Dec: let go 4-20 px from the edge, it docked as a whole column); with Shift the edge takes it along its length,
+     as the old did. */
+  const BAND = 18;
   const sleepAt = ev => {
     const sr = stageRect(), w = W(), hh = Hh(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
-    const over = { left: Math.max(-px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - w, ev.clientX >= innerWidth - 3 ? 1 : -1e9),
-      top: Math.max(-py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - hh, ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
+    if (shift && !fl) return null; // Shift: the edges take the window along their length, nothing sleeps
+    const over = { left: Math.max(BAND - px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - (w - BAND), ev.clientX >= innerWidth - 3 ? 1 : -1e9),
+      top: Math.max(BAND - py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - (hh - BAND), ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
     const r = nowRect();
     const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
-    if (vis <= 0.2 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
+    if (vis <= 0.5 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
     const side = Object.keys(over).reduce((a, b) => (over[b] > over[a] ? b : a));
     if (!(over[side] > 0)) return null;
     const vert = side === 'left' || side === 'right', c = vert ? r.y + r.h / 2 : r.x + r.w / 2;
     return { side, pos: clamp(c / (vert ? hh : w), 0, 1) };
+  };
+  /* while it is set to sleep the window already slides out, all but a strip of it, so the hand sees it going before it
+     lets go; back from the edge, it comes back under the hand */
+  const SLIVER = 36;
+  const outBy = () => {
+    if (!sleep) return [0, 0];
+    const r = nowRect(), w = W(), hh = Hh(), s0 = sleep.side;
+    return [s0 === 'right' ? Math.max(0, w - SLIVER - r.x) : s0 === 'left' ? Math.min(0, SLIVER - r.x - r.w) : 0,
+      s0 === 'bottom' ? Math.max(0, hh - SLIVER - r.y) : s0 === 'top' ? Math.min(0, SLIVER - r.y - r.h) : 0];
+  };
+  const place2 = () => {
+    const o = outBy(), moved = o[0] !== out[0] || o[1] !== out[1];
+    if (moved && (!o[0] && !o[1]) !== (!out[0] && !out[1])) { rt.el.classList.add('wysuwa'); clearTimeout(slideT); slideT = setTimeout(() => rt.el.classList.remove('wysuwa'), 170); }
+    out = o;
+    const bx = (fl ? 0 : dx) + o[0], by = (fl ? 0 : dy) + o[1];
+    rt.el.style.transform = bx || by ? `translate(${Math.round(bx)}px, ${Math.round(by)}px)` : '';
   };
   const showZone = ev => {
     const sr = stageRect(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
@@ -974,10 +1005,11 @@ function headDown(e, id) {
     if (ev.pointerId !== pid) return;
     pointer.x = ev.clientX; pointer.y = ev.clientY;
     if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
-    dx = ev.clientX - sx; dy = ev.clientY - sy;
+    dx = ev.clientX - sx; dy = ev.clientY - sy; lastEv = ev;
+    if (ev.shiftKey !== shift) shift = ev.shiftKey;
     if (fl) { f.x = f0.x + dx / W(); f.y = f0.y + dy / Hh(); apply(); }
-    else rt.el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
     showZone(ev);
+    place2();
   };
   // the window's way to its end: past the edge it went out through, or home; then `then`
   const glide = (to, then) => {
@@ -991,9 +1023,10 @@ function headDown(e, id) {
     el.addEventListener('transitionend', end);
     setTimeout(() => end(), 260);
   };
-  const settle = () => { rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie'); };
+  const settle = () => { clearTimeout(slideT); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
   const finish = (ev, cancel) => {
     document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
     try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
     root.classList.remove('dragging');
     hint?.remove(); showDrop(null); compassEl.hidden = true;
@@ -1007,7 +1040,7 @@ function headDown(e, id) {
       // bring it back there
       const r = nowRect(), w = W(), hh = Hh(), s0 = sleep;
       const ox = s0.side === 'left' ? -(r.x + r.w) - 8 : s0.side === 'right' ? w - r.x + 8 : 0, oy = s0.side === 'top' ? -(r.y + r.h) - 8 : s0.side === 'bottom' ? hh - r.y + 8 : 0;
-      const base = fl ? [0, 0] : [dx, dy];
+      const base = fl ? [0, 0] : [dx, dy]; // the slide out so far (outBy) is part of the way to the end
       glide(`translate(${Math.round(base[0] + ox)}px, ${Math.round(base[1] + oy)}px)`, () => {
         if (fl) { f.x = f0.x; f.y = f0.y; }
         if (!sleepW(id, s0.side, s0.pos)) apply();

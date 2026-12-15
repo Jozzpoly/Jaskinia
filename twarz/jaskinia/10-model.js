@@ -174,6 +174,33 @@ function putPartBack(L, node, a) {
   L.tree = wrapNodeWhere(L.tree, n => n.t === 'w' && n.id === still, (a && a.side) || 'right', node, share);
   return true;
 }
+/* where a part (one window or several) stood among the windows now in `tree`: in the layout from before its sleep, cut
+   down to the windows still here; else beside its own old neighbours when all are here (else what is known, or null) */
+function anchorFor(tree, before, ids, a) {
+  const here = leafIds(tree);
+  const pr = before ? prunePart(before, new Set([...here, ...ids])) : null;
+  const b = pr && pr.t === 's' ? anchorOfPart(pr, leafIds(pr).filter(x => ids.includes(x))) : null;
+  if (b && b.leaves.length && b.leaves.every(x => here.includes(x))) return b;
+  return a && a.leaves && a.leaves.length && a.leaves.every(x => here.includes(x)) ? a : (b || a || null);
+}
+/* the layout as it would stand with the windows asleep at its edges back in place, the latest first: what a window going
+   to sleep now remembers as „before”, so several asleep come back to the same layout in any order */
+function withAsleep(tree, closed) {
+  let t = tree;
+  const list = Array.isArray(closed) ? closed : [], done = new Set();
+  for (const c of [...list].reverse()) {
+    if (!c || c.float || done.has(c.grp || c.key)) continue;
+    done.add(c.grp || c.key);
+    const ids = c.grp ? list.filter(x => x.grp === c.grp).map(x => x.id) : [c.id];
+    if (ids.some(x => leafIds(t).includes(x))) continue;
+    const node = c.grp ? (c.tree ? prunePart(c.tree, new Set(ids)) : null) : leaf(c.id);
+    if (!node) continue;
+    const L0 = { tree: t };
+    putPartBack(L0, node, anchorFor(t, c.before, ids, c.anchor));
+    t = L0.tree;
+  }
+  return t;
+}
 function floatOut(L, id, rect) {
   if (!hasLeaf(L.tree, id) || leafIds(L.tree).length < 2) return false;
   const anchor = anchorOf(L.tree, id);

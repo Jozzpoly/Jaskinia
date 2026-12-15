@@ -517,6 +517,7 @@ const EN = {
   'uśpienie okna {0}': 'putting window {0} to sleep',
   'Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.': 'Asleep at the edge: {0}. The button on the edge brings it back.',
   'puść: okno zaśnie przy tej krawędzi': 'let go: the window falls asleep at this edge',
+  'z Shiftem: wstaw wzdłuż całej krawędzi': 'with Shift: put it along the whole edge',
   'uśpienie okien „{0}”': 'putting the windows “{0}” to sleep',
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
