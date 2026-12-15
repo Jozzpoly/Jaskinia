@@ -159,13 +159,13 @@ function fmsSeqAddBaseStyles() {
     '.fms-sq-sub{font-size:12px;color:var(--ink-2);margin:0}',
     '.fms-sq-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
     '.fms-sq-button{min-height:28px;padding:4px 9px}',
-    '.fms-sq-panel{border:1px solid var(--line);border-radius:8px;padding:10px;margin:9px 0;background:var(--plate)}',
+    '.fms-sq-panel{border:1px solid var(--line,rgba(128,128,128,.35));border-radius:8px;padding:10px;margin:9px 0;background:var(--plate)}',
     '.fms-sq-panel h3{font-size:13px;font-weight:650;margin:0 0 8px}',
     '.fms-sq-status{font-size:12px;color:var(--ink-2);padding:7px 9px;border-radius:6px;background:var(--plate-2);margin:8px 0}',
     '.fms-sq-status[data-kind="warn"]{color:var(--warn,var(--ink))}',
     '.fms-sq-status[data-kind="good"]{color:var(--good,var(--ink))}',
     '.fms-sq-list{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}',
-    '.fms-sq-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--ground,var(--plate-2))}',
+    '.fms-sq-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid var(--line,rgba(128,128,128,.35));border-radius:6px;background:var(--ground,var(--plate-2))}',
     '.fms-sq-row-main{flex:1;min-width:0}',
     '.fms-sq-row-name{font-size:12px;font-weight:600;overflow-wrap:anywhere}',
     '.fms-sq-row-meta{font-size:11px;color:var(--ink-2);overflow-wrap:anywhere}',
@@ -203,13 +203,13 @@ function renderSequenceAuthor(box, c) {
 
   const tools = fmsSeqEl('div', 'fms-sq-tools');
   const fileInput = fmsSeqEl('input');
-  fileInput.type = 'file'; fileInput.multiple = true; fileInput.accept = 'image/png'; fileInput.hidden = true;
+  fileInput.type = 'file'; fileInput.multiple = true; fileInput.hidden = true;
   const folderInput = fmsSeqEl('input');
-  folderInput.type = 'file'; folderInput.multiple = true; folderInput.accept = 'image/png'; folderInput.hidden = true; folderInput.setAttribute('webkitdirectory', '');
+  folderInput.type = 'file'; folderInput.multiple = true; folderInput.hidden = true; folderInput.setAttribute('webkitdirectory', '');
   const relinkInput = fmsSeqEl('input');
-  relinkInput.type = 'file'; relinkInput.multiple = true; relinkInput.accept = 'image/png'; relinkInput.hidden = true;
+  relinkInput.type = 'file'; relinkInput.multiple = true; relinkInput.hidden = true;
   const relinkFolderInput = fmsSeqEl('input');
-  relinkFolderInput.type = 'file'; relinkFolderInput.multiple = true; relinkFolderInput.accept = 'image/png'; relinkFolderInput.hidden = true; relinkFolderInput.setAttribute('webkitdirectory', '');
+  relinkFolderInput.type = 'file'; relinkFolderInput.multiple = true; relinkFolderInput.hidden = true; relinkFolderInput.setAttribute('webkitdirectory', '');
   const newFiles = fmsSeqButton('Nowa sekwencja · pliki', () => fileInput.click());
   const newFolder = fmsSeqButton('Nowa sekwencja · katalog', () => folderInput.click());
   const relinkFiles = fmsSeqButton('Połącz ponownie · pliki', () => relinkInput.click());
@@ -250,11 +250,26 @@ function renderSequenceAuthor(box, c) {
   let services = null;
   let unsubscribe = null;
   let lastDoc = null;
+  let importing = false;
   c.onDispose(() => { alive = false; unsubscribe?.(); });
 
   function setStatus(message, kind = '') {
     status.textContent = message;
     status.dataset.kind = kind;
+  }
+
+  function setImporting(on) {
+    importing = !!on;
+    newFiles.disabled = importing;
+    newFolder.disabled = importing;
+    relinkFiles.disabled = importing || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
+    relinkFolder.disabled = relinkFiles.disabled;
+    previewButton.disabled = importing || !lastDoc;
+  }
+
+  function watchDocument(id) {
+    unsubscribe?.();
+    unsubscribe = services.repo.subscribe(id, renderDocument);
   }
 
   function openPreview() {
@@ -297,7 +312,7 @@ function renderSequenceAuthor(box, c) {
     const missing = document.sources.length - linked;
     const persisted = services.repo.persistenceState(document.id);
     summary.textContent = persisted ? 'MANIFEST LOKALNY' : 'TYLKO TA KARTA';
-    previewButton.disabled = false;
+    previewButton.disabled = importing;
     relinkFiles.disabled = missing === 0;
     relinkFolder.disabled = missing === 0;
     undoButton.disabled = !services.repo.historyState(document.id).canUndo;
@@ -318,6 +333,12 @@ function renderSequenceAuthor(box, c) {
       proposalList.append(card);
     }
 
+    const recognized = new Set(document.proposals.flatMap(proposal => proposal.frameIds));
+    const unmatched = document.sources.filter(source => !recognized.has(source.id));
+    if (unmatched.length) {
+      proposalList.append(fmsSeqEl('p', 'fms-sq-empty', 'Poza rozpoznanymi wzorcami: ' + unmatched.map(source => source.name).join(', ') + '. Te wejścia pozostają zachowane i widoczne poniżej.'));
+    }
+
     const byId = new Map(document.sources.map(source => [source.id, source]));
     orderList.replaceChildren();
     if (!document.order.length) orderList.append(fmsSeqEl('li', 'fms-sq-empty', 'Sekwencja nie ma aktywnych klatek.'));
@@ -336,7 +357,9 @@ function renderSequenceAuthor(box, c) {
   async function beginImport(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length || !alive) return;
+    if (importing) return;
     try {
+      setImporting(true);
       c.busy(true);
       setStatus('Inspekcja ' + files.length + ' lokalnych wejść. Odczytuję sygnaturę, dekoduję obraz i liczę SHA-256...', '');
       const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive);
@@ -348,13 +371,14 @@ function renderSequenceAuthor(box, c) {
       services.repo.attachCreated(created.document.id, inspected.map((item, i) => ({ sourceId: sources[i].id, file: item.file })));
       c.win.st.documentId = created.document.id;
       c.save();
+      watchDocument(created.document.id);
       const doc = services.repo.get(created.document.id);
       renderDocument(doc);
       if (!created.persisted) setStatus('Sekwencja została utworzona, ale manifest nie zmieścił się w localStorage. Pozostaje dostępna w tej karcie.', 'warn');
     } catch (error) {
       setStatus('Import przerwany: ' + (error && error.message ? error.message : String(error)), 'warn');
     } finally {
-      if (alive) c.busy(false);
+      if (alive) { setImporting(false); c.busy(false); }
     }
   }
 
@@ -362,7 +386,9 @@ function renderSequenceAuthor(box, c) {
     const files = Array.from(fileList || []);
     const id = c.win.st && c.win.st.documentId;
     if (!files.length || !id || !alive) return;
+    if (importing) return;
     try {
+      setImporting(true);
       c.busy(true);
       setStatus('Porównuję lokalne pliki z zapisanym manifestem po SHA-256...', '');
       const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Weryfikacja źródeł: ' + at + '/' + total + '…'), () => alive);
@@ -373,7 +399,7 @@ function renderSequenceAuthor(box, c) {
     } catch (error) {
       setStatus('Łączenie źródeł nie powiodło się: ' + (error && error.message ? error.message : String(error)), 'warn');
     } finally {
-      if (alive) c.busy(false);
+      if (alive) { setImporting(false); c.busy(false); }
     }
   }
 
@@ -392,7 +418,7 @@ function renderSequenceAuthor(box, c) {
     const id = c.win.st && c.win.st.documentId;
     const document = id ? services.repo.get(id) : null;
     if (document) {
-      unsubscribe = services.repo.subscribe(id, renderDocument);
+      watchDocument(id);
       renderDocument(document);
     } else if (id) {
       setStatus('Nie odnaleziono dokumentu ' + id + ' w lokalnym manifeście. Nie tworzę pustego zamiennika.', 'warn');
@@ -566,10 +592,6 @@ function renderSequencePreview(box, c) {
     unsubscribe = services.repo.subscribe(documentId, renderDocument);
     renderDocument(document);
   }).catch(error => { info.textContent = 'Podgląd nie uruchomił się: ' + (error?.message || String(error)); });
-}
-
-function togglePlayback() {
-  // Kept as a private symbol for renderSequencePreview's closure; the closure owns its own clock.
 }
 
 ICONS.t_sekwencja = 'M2 3h12v10H2z M5 5.5h6 M5 8h6 M5 10.5h3';
