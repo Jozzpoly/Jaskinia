@@ -222,6 +222,11 @@ function renderSequenceAuthor(box, c) {
   const fpsInput = fmsSeqEl('input');
   fpsInput.type = 'number'; fpsInput.min = '1'; fpsInput.max = '60'; fpsInput.step = '1'; fpsInput.value = '24';
   fpsLabel.append(fpsInput);
+  const savedSelect = fmsSeqEl('select');
+  savedSelect.setAttribute('aria-label', 'Zapisane dokumenty Sekwencji');
+  const openSaved = fmsSeqButton('Otwórz zapisany', () => openSavedDocument(), true);
+  tools.append(savedSelect, openSaved);
+
   const modeLabel = fmsSeqEl('label', 'fms-sq-fps', 'Odtwarzanie');
   const modeSelect = fmsSeqEl('select');
   for (const [value, label] of [['loop', 'Pętla'], ['once', 'Jednorazowo']]) {
@@ -262,6 +267,37 @@ function renderSequenceAuthor(box, c) {
     status.dataset.kind = kind;
   }
 
+  function refreshSavedDocuments(selectedId = null) {
+    if (!services) return;
+    const documents = services.repo.list();
+    savedSelect.replaceChildren();
+    const empty = fmsSeqEl('option', '', documents.length ? 'Wybierz zapisany dokument…' : 'Brak zapisanych dokumentów');
+    empty.value = '';
+    savedSelect.append(empty);
+    for (const document of documents) {
+      const when = document.updatedAt ? new Date(document.updatedAt).toLocaleString() : '';
+      const option = fmsSeqEl('option', '', (document.title || 'Sekwencja') + ' · ' + document.sources.length + ' źr. · ' + when);
+      option.value = document.id;
+      savedSelect.append(option);
+    }
+    if (selectedId && documents.some(document => document.id === selectedId)) savedSelect.value = selectedId;
+    openSaved.disabled = importing || !savedSelect.value;
+  }
+
+  function openSavedDocument() {
+    if (importing || !services || !savedSelect.value) return;
+    const document = services.repo.get(savedSelect.value);
+    if (!document) {
+      setStatus('Nie można odczytać wybranego manifestu. Nie tworzę pustego zamiennika.', 'warn');
+      refreshSavedDocuments();
+      return;
+    }
+    c.win.st.documentId = document.id;
+    c.save();
+    watchDocument(document.id);
+    renderDocument(document);
+  }
+
   function setImporting(on) {
     importing = !!on;
     newFiles.disabled = importing || !services;
@@ -269,6 +305,7 @@ function renderSequenceAuthor(box, c) {
     relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
     relinkFolder.disabled = relinkFiles.disabled;
     previewButton.disabled = importing || !lastDoc;
+    openSaved.disabled = importing || !savedSelect.value;
   }
 
   function watchDocument(id) {
@@ -312,6 +349,7 @@ function renderSequenceAuthor(box, c) {
   function renderDocument(document) {
     if (!alive || !services || !document) return;
     lastDoc = document;
+    refreshSavedDocuments(document.id);
     const linked = document.sources.filter(source => services.repo.isLinked(document.id, source.id)).length;
     const missing = document.sources.length - linked;
     const persisted = services.repo.persistenceState(document.id);
@@ -423,10 +461,14 @@ function renderSequenceAuthor(box, c) {
     const id = c.win.st && c.win.st.documentId;
     if (id && services) services.repo.setMode(id, modeSelect.value);
   });
+  savedSelect.addEventListener('change', () => {
+    openSaved.disabled = importing || !services || !savedSelect.value;
+  });
 
   fmsSeqServices().then(ready => {
     if (!alive) return;
     services = ready;
+    refreshSavedDocuments(c.win.st && c.win.st.documentId);
     setImporting(false);
     const id = c.win.st && c.win.st.documentId;
     const document = id ? services.repo.get(id) : null;
