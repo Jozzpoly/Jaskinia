@@ -604,3 +604,37 @@ Po poprawkach pełny CI `49459460318` przeszedł. Rozwiązane problemy testu nie
 W PR [#24](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24) utrzymano Draft, bez merge i bez deploy. `main` pozostaje nietknięty. Brak Owner UX PASS.
 
 **3D/JURE:** odczytane README/STATUS/ARCHITECTURE JURE potwierdzają owner-tested rigid rig foundation i BIND-00, które wykazało działanie jednego exact glTF skin-joint binding oraz sfalsyfikowało singleton jako architekturę wielu reprezentacji. Źródłowy asset `OneSided_Steering_Suspension_Rig.gltf` o SHA-256 `fc1e8bd0e298a66fa79c43324708e281073ea8fb7a7aad2728702653705c0ee1` nie jest w repo JURE. Bez exact assetu nie wolno ogłaszać realnej reprodukcji ani używać historycznej geometrii jako substytutu. Można przygotować syntetyczny test interakcji/adaptera, ale musi pozostać oznaczony jako synthetic; prawdziwa falsyfikacja wymaga dokładnego źródła i SHA. W tej linii JURE pozostaje read-only.
+
+
+## Wpis 015 — R3d: własność transakcji i cykl życia widoku (15 XII 2026)
+
+### Dlaczego ten test był konieczny
+
+R3c wykazało, że inspektor i gest bezpośredni mogą edytować tę samą relację. R3d bierze na cel mniej widoczny, ale fundamentalny problem stanowiska: transakcja ma właściciela. Zamknięcie jednego widoku nie może anulować cudzej pracy ani pozostawić osieroconego szkicu, który blokuje kolejne widoki.
+
+### Zmiana i zakres testu
+
+Repo: [Jozzpoly/Jozz-Cave-Workbench](https://github.com/Jozzpoly/Jozz-Cave-Workbench)  
+Gałąź: `experiment/studio-r3c-inspector-ab-2026-12-15`  
+HEAD: `bc6609e7cc408f5532fa5be2431329d97a653cad`  
+Draft PR: [#24 — direct handles vs numeric relation inspector](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24)  
+CI: [49463001361 — SUCCESS](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49463001361).
+
+Test natywny sprawdza oba kierunki własności:
+- właściciel szkicu otwiera drugie okno; jego pola inspektora są zablokowane;
+- zamknięcie nie-właścicielskiego okna pozostawia szkic, wartość roboczą i kontrolki właściciela;
+- zamknięcie właściwego właściciela anuluje szkic, przywraca poprzednią relację i odblokowuje pozostały widok.
+
+Dodatkowo testuje puste pola, zerowy wektor, brak możliwości commitu niepoprawnego szkicu, anulowanie, undo, LIVE/SNAPSHOT, żywy czas świata i stabilną referencję. Pełny CI przeszedł: model/składnia, kompilacja starej Jaskini, R2 native, R3d native, legacy layout/state i archiwizacja.
+
+### Granice dowodu
+
+To **P2 — syntetyczne E2E w natywnym shellu starej Jaskini**. Nie jest Owner UX PASS, nowym hostem ani realnym 3D. Zrzut końcowy pokazuje źródło i toast zamknięcia okna, nie panel inspektora; za działanie inspektora i cykl życia odpowiadają asercje testu, nie obrazek. PR #24 pozostaje Draft, bez merge/deploy. `main` jest nietknięty.
+
+### Wniosek
+
+Nie każda operacja może być po prostu globalnym stanem edytora. Gdy kilka widoków współdzieli jeden dokument/świat, trzeba oddzielić: kto posiada szkic, kto może go zatwierdzić/anulować i co oznacza disposal widoku. To nadal lokalny kontrakt eksperymentu, nie uogólnione API całej Jaskini. Uogólniać dopiero wtedy, gdy kolejny niezależny organ wykaże tę samą potrzebę.
+
+### Następny krok
+
+R3e: Owner UX A/B na dostępnym, odizolowanym preview. Dopiero po faktycznej ocenie ergonomii zdecydować, czy utrzymać oba kanały, zmienić ich hierarchię czy odrzucić jeden. R4/3D pozostaje oddzielną kontrpróbą; JURE exact source nie jest kanonicznie obecny w repo i wymaga SHA-verified retrieval.
