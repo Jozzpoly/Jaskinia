@@ -95,7 +95,8 @@ function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, 
     return odpowiedz(404, { ok: false, blad: 'nieznana trasa testowa: ' + u });
   };
   return {
-    ruchy, odczyty, timery, zadania, kluczTestowy: KLUCZ_TESTOWY, get view() { return view; },
+    ruchy, odczyty, timery, zadania, kluczTestowy: KLUCZ_TESTOWY,
+    get lokalneWpisy() { return new Map(lokal); }, get view() { return view; },
     async sprzataj() {
       for (const [k, d] of poprzednie) {
         if (d) Object.defineProperty(globalThis, k, d);
@@ -346,6 +347,79 @@ test('FM1a: świeży profil zachowuje gest wykonany przed podłączeniem pamięc
   assert.equal(mock.ruchy.length, 0, 'test sprawdza odzyskanie przed wykonaniem zaplanowanego POST');
   assert.ok(statusy.some((s) => s.powod === 'gotowe' || s.powod === 'zapisuje-lokalna-kompozycje'),
     'adapter pozostaje aktywny po zachowaniu lokalnej kompozycji');
+});
+
+
+test('FM1a: po przeładowaniu nie ma drugiej kopii dokumentu, która zapisze się przed wyborem lokalne–Miejsce', async (t) => {
+  const zdalny = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+
+  let lokalnyStol = {
+    wersja: 1, aktywny: 'lokalny', uklady: [{
+      id: 'lokalny', nazwa: 'Układ roboczy', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const statusy = [];
+  const pierwsza = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    czyLokalnyZapisIstnial: false,
+    przywroc: (stol) => { lokalnyStol = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 10, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(pierwsza);
+  assert.equal(lokalnyStol.uklady[0].id, 'zdalny', 'pierwsze urządzenie przyjęło istniejący widok');
+
+  // Ręczna zmiana zachodzi offline: stół Pracowni zapisuje ją trwale, a kopia
+  // robocza silnika ma niewysłaną wersję w pamięci bieżącej sesji.
+  lokalnyStol = {
+    ...lokalnyStol,
+    aktywny: 'lokalny',
+    uklady: [{ ...lokalnyStol.uklady[0], id: 'lokalny', nazwa: 'Moja lokalna wersja' }],
+  };
+  pierwsza.zapisz(lokalnyStol);
+  localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(lokalnyStol));
+
+  // Nagłe zamknięcie: pamięć sesyjna silnika znika, trwały stół Pracowni zostaje.
+  // Drugi start musi zapytać właściciela, a nie odtworzyć i automatycznie wysłać
+  // starą kopię dokumentu silnika.
+  mock.timery.length = 0;
+  const ponowneStatusy = [];
+  const druga = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (stol) => { lokalnyStol = stol; },
+    onStatus: (s) => ponowneStatusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 11, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(druga);
+  assert.equal(ponowneStatusy.at(-1)?.powod, 'rozne-kompozycje');
+  assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, 'zdalny',
+    'silnik rozpoczyna od rzeczywistej wersji w Miejscu, nie od drugiej lokalnej kopii');
+  assert.equal(mock.ruchy.length, 0, 'porównanie i wyświetlenie wyboru nie wykonują POST');
+  assert.equal(mock.lokalneWpisy.has('jaskinia:przestrzen:' + WIDOK), false,
+    'dokument silnika nie jest dublowany w trwałym localStorage');
+  assert.equal(mock.lokalneWpisy.has('jaskinia:przestrzen:budzet'), false,
+    'bez zapisu nie ma jeszcze licznika kosztu; licznik zachowuje się osobno przy udanych zapisach');
 });
 
 test('FM1a: świeże urządzenie bez lokalnego zapisu odtwarza kompozycję z Miejsca bez fałszywego konfliktu', async (t) => {
