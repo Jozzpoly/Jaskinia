@@ -30,6 +30,13 @@ test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.
   assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');
 });
 
+test('natywne okna Studio są widoczne w grupie wyboru typów powłoki', () => {
+  const { 'jaskinia.js': script } = zbuduj({ zbudowana: '2026-12-08T13:15Z' });
+  assert.match(script, /\['studio', 'Studio'\]/, 'chooser renders a dedicated Studio group');
+  assert.match(script, /sekwencja_podglad:/, 'preview window type is registered');
+  assert.match(script, /sekwencja:/, 'author window type is registered');
+});
+
 test('wygenerowany shell /jaskinia/ jest poprawnym skryptem JavaScript', () => {
   const script = readFileSync(new URL('../public/jaskinia/jaskinia.js', import.meta.url), 'utf8');
   assert.doesNotThrow(() => new Script(script, { filename: 'public/jaskinia/jaskinia.js' }));
