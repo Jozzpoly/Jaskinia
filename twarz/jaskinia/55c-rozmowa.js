@@ -524,7 +524,7 @@ function renderRozmowa(box, c) {
   if (jeden) c.rysuj = () => { odp = null; stan.komunikat = null; stan.wymus = true; stan.przewin = true; rysuj(); };
   stan.wymus = true; rysuj();
   rzUczestnicy();
-  rzCzytaj();
+  rzCzytaj(3000); // świeżo otwarte okno nie pokazuje listy sprzed minuty
   czytajCzeka();
   readGuests().then(() => { stan.wymus = !document.activeElement || !root.contains(document.activeElement); rysuj(); });
   (miejsceJa === null ? askDoor() : Promise.resolve(miejsceJa)).then(() => { if (miejsceJa) askRozmowa(); stan.wymus = !root.contains(document.activeElement); rysuj(); });
