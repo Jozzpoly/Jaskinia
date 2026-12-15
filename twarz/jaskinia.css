@@ -245,8 +245,13 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win { position: absolute; display: flex; flex-direction: column; background: var(--ground-2); border: 1px solid var(--rule); border-radius: var(--win-r); overflow: hidden; container: frame / inline-size; isolation: isolate; }
 .win.float { border-color: var(--rule-2); box-shadow: var(--shadow), 0 0 0 1px rgba(0, 0, 0, .25); }
 .win.behind, .win.off { visibility: hidden; pointer-events: none; }
-.win.lifted { opacity: .42; }
-.win.zasypia { opacity: .25; outline: 1px dashed var(--ink-3); outline-offset: -1px; }
+/* a window carried by its bar goes with the hand, above the rest, a little see-through so the place under it shows;
+   carried out far enough to sleep, it fades; let go, it slides out or glides home (50-shell.js, headDown) */
+.win.niesione { z-index: 40 !important; opacity: .82; box-shadow: 0 34px 70px -24px rgba(0, 0, 0, .7), 0 0 0 1px var(--rule-2); }
+.win.zasypia { opacity: .4; }
+.win.niesione.zasypia { opacity: .5; }
+.win.jedzie { transition: transform .18s ease-in, opacity .18s ease-in; }
+.win.wysuwa { transition: transform .14s ease-out, opacity .14s ease-out; }
 .win.flash { animation: jk-flash .7s ease-out; }
 @keyframes jk-flash { 0% { box-shadow: 0 0 0 3px var(--hand); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .whead { flex: none; height: var(--head-h); display: flex; align-items: center; gap: 6px; padding: 0 3px 0 4px; background: var(--plate); border-bottom: 1px solid var(--rule); cursor: grab; touch-action: none; min-width: 0; }
@@ -290,7 +295,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .fh-ne, .fh-nw, .fh-se, .fh-sw { width: 14px; height: 14px; }
 .fh-ne { top: 0; right: 0; cursor: nesw-resize; } .fh-sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .fh-nw { top: 0; left: 0; cursor: nwse-resize; } .fh-se { bottom: 0; right: 0; cursor: nwse-resize; }
-.win.float .fh-se::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); border-radius: 0 0 2px 0; }
+/* no corner mark: every edge and corner of a float stretches, and the cursor alone says so (the owner, 8 Dec 05:32) */
 @media (pointer: coarse) { .fh-n, .fh-s { height: 14px; } .fh-e, .fh-w { width: 14px; } .fh-ne, .fh-nw, .fh-se, .fh-sw { width: 26px; height: 26px; } }
 /* the header's buttons sit above the stretching edges: the top-right corner covered the middle of the close button in a
    compact floating window (Astra on PR #4, 21 Oct); the corner still stretches outside the button */
@@ -316,10 +321,13 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
 .jk-drop.swap { border-style: dashed; }
+.jk-drop.sen { border-radius: 0; border-width: 0; background: color-mix(in srgb, var(--hand) 55%, transparent); }
+.jk-drop.sen span { display: none; }
 .jk-drop span { font-family: var(--font-code); font-variation-settings: "MONO" 1; font-size: 12px; letter-spacing: .03em; color: var(--ink); background: var(--plate); border: 1px solid var(--hand); padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
 .jk-ghost { position: fixed; z-index: 120; pointer-events: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--plate-3); border: 1px solid var(--hand); box-shadow: var(--shadow); max-width: 280px; color: var(--ink); }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
+.jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
 .jk-compass { position: absolute; z-index: 55; display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 4px; pointer-events: none; }
 .jk-compass i { display: grid; place-items: center; border-radius: 7px; border: 1.5px solid var(--hand); background: color-mix(in srgb, var(--plate) 90%, transparent); color: var(--hand); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .jk-compass i[data-z="top"] { grid-area: 1 / 2; } .jk-compass i[data-z="top"] svg { transform: rotate(180deg); }
@@ -335,6 +343,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.has-lens .win.maxed { box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75); border-radius: 10px; }
 .jk-closed { position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0; margin: 0; border: 1px solid var(--rule-2); background: var(--plate-2); color: var(--ink-3); opacity: .72; cursor: pointer; }
 .jk-closed:hover, .jk-closed:focus-visible { opacity: 1; color: var(--ink); background: var(--plate); }
+/* the button a window has just gone to sleep into answers once, so the eye finds where it went */
+.jk-closed.swiezy { animation: jk-swiezy 1.4s ease-out; }
+@keyframes jk-swiezy { 0%, 35% { opacity: 1; color: var(--ground); background: var(--hand); border-color: var(--hand); } 100% { } }
+@media (prefers-reduced-motion: reduce) { .jk-closed.swiezy { animation: none; } }
 /* 10 Dec: 12×34 px was nearly invisible; now a tab with the kind's icon, and its name slides out under the hand */
 .jk-closed svg { width: 14px; height: 14px; }
 .jk-closed.right { right: 0; width: 22px; height: 40px; border-right: 0; border-radius: 7px 0 0 7px; }
@@ -1384,3 +1396,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .cz-stan { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--rule-2); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--ink-2); }
 .cz-stan.cz-biore { border-color: var(--hand); color: var(--hand); }
 .cz-stan.cz-zrob { border-color: var(--ok); color: var(--ok); }
+/* nowy projekt (15 XII 2026): to samo okno co słowo do agentów, z nazwą i rodziną */
+.jk-np { width: min(380px, calc(100vw - 24px)); }
+.jk-np .jk-in { margin-bottom: 8px; }
+.jk-np .np-r { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
+.jk-np .np-r select { flex: 1; margin: 0; }
+.jk-np .np-stan { min-height: 1.3em; margin: 8px 0; font-size: 12.5px; color: var(--ink-2); }

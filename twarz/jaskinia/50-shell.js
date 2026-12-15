@@ -293,7 +293,13 @@ function makeWin(id) {
   }
   head.addEventListener('pointerdown', e => headDown(e, id));
   head.addEventListener('contextmenu', e => { if (e.target.closest('input, textarea, select')) return; e.preventDefault(); winMenu(id, null, { x: e.clientX, y: e.clientY }); });
-  head.addEventListener('dblclick', e => { if (!phone && !e.target.closest('button, select, input, a, label')) toggleMax(id); });
+  // a double click anywhere on the bar, the window's name included, takes it to the whole screen and back (a blind hand,
+  // 15 Dec: on the name it did nothing, so the same gesture worked or not by where it landed); the menu the name's first
+  // click opened has closed again on the second
+  head.addEventListener('dblclick', e => {
+    if (phone || (!e.target.closest('.wtype') && e.target.closest('button, select, input, a, label'))) return;
+    closeMenus(); toggleMax(id);
+  });
   el.addEventListener('pointerdown', e => {
     const was = L.focus === id, ty = L.wins[id]?.type;
     focusWin(id); if (isFloat(id)) raiseFloat(id);
@@ -521,9 +527,34 @@ function sleepW(id, side, pos) {
     L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
     if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX);
   });
-  if (ok) jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() });
+  if (ok) { freshAsleep(back.key); jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() }); }
   return ok;
 }
+/* A part of the layout squeezed to nothing by a border (several windows side by side) sleeps as one: one button, and it
+   comes back whole, beside the same neighbours with the share it had before the squeeze. Each window keeps its own entry
+   (the store counts windows), tied by `grp`; the part's shape and place ride on every entry, so any of them brings it back. */
+function sleepPart(ids, side, pos) {
+  if (ids.length === 1) return sleepW(ids[0], side, pos);
+  const node = nodeOf(L.tree, ids);
+  if (!node || sameSet(leafIds(L.tree), ids)) return false;
+  const grp = uid('g'), shape = clone(node), anchor = anchorOfPart(L.tree, ids), names = ids.map(winTitle).join(' + ');
+  const entries = ids.map(id => closedEntry(id, side, pos)).filter(Boolean);
+  for (const e of entries) Object.assign(e, { grp, tree: shape, anchor });
+  const ok = commit(t('uśpienie okien „{0}”', names), () => {
+    for (const id of ids) {
+      L.tree = without(L.tree, id); delete L.wins[id];
+      if (L.max === id) L.max = null;
+      if (L.focus === id) L.focus = null;
+    }
+    L.closed = (L.closed || []).filter(c => !ids.includes(c.id)).concat(entries);
+    if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX);
+  });
+  if (ok && entries.length) { freshAsleep(entries[0].key); jtoast(t('Uśpione przy krawędzi: „{0}”. Guzik na krawędzi je przywróci.', names), { label: t('Cofnij'), act: () => undo() }); }
+  return ok;
+}
+/* the button a window just went to sleep into answers once, so the eye finds where it went */
+let freshKey = null, freshT = 0;
+function freshAsleep(key) { freshKey = key; clearTimeout(freshT); freshT = setTimeout(() => { freshKey = null; }, 1600); apply(); }
 function closedEntry(id, side0, pos0) {
   const w = L.wins[id], rt = RT.get(id), W = stage.clientWidth, Hh = stage.clientHeight;
   if (!w || w.type === 'wybor' || phone || !W || !Hh) return null;
@@ -535,7 +566,7 @@ function closedEntry(id, side0, pos0) {
   const pos = pos0 != null ? pos0 : side === 'left' || side === 'right' ? (r.y + r.h / 2) / Hh : (r.x + r.w / 2) / W;
   return { key: uid('c'), id, at: Date.now(), win: clone(w), side, pos: clamp(pos, 0, 1),
     float: f ? { x: f.x, y: f.y, w: f.w, h: f.h, anchor: f.anchor || null } : null,
-    anchor: f ? null : anchorOf(L.tree, id), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
+    anchor: f ? null : anchorOf(L.tree, id), before: f ? null : withAsleep(clone(L.tree), L.closed), scroll: rt ? [Math.round(rt.body.scrollLeft), Math.round(rt.body.scrollTop)] : null };
 }
 /* A game or a tool asleep at the edge keeps its running page: the window stays in the document, hidden (taking an iframe
    out of the document reloads it), and the button brings back the same page, the game where it was (10 Dec: it came back
@@ -543,10 +574,14 @@ function closedEntry(id, side0, pos0) {
    a reload or another device end it for real; the cross still closes (only Undo brings such a window back, loaded anew). */
 const keepsAsleep = w => !!w && (w.type === 'gra' || w.type === 'przyrzad');
 const asleepHere = id => (L.closed || []).some(c => c.id === id && keepsAsleep(c.win));
-function closedName(c) { return c.win.title || t(typeOf(c.win).name); }
+function closedName(c) {
+  if (c.grp) return (L.closed || []).filter(x => x.grp === c.grp).map(x => x.win.title || t(typeOf(x.win).name)).join(' + ');
+  return c.win.title || t(typeOf(c.win).name);
+}
 function restoreClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
   if (!c) return null;
+  if (c.grp) return restorePart(c.grp);
   // the last window of a layout is emptied, not removed: it takes its content back where it stands
   const inPlace = L.wins[c.id] && L.wins[c.id].type === 'wybor';
   const kept = !L.wins[c.id] && RT.has(c.id) && RT.get(c.id).space === space.id; // asleep with its page still running
@@ -558,8 +593,9 @@ function restoreClosed(key) {
     if (inPlace) { /* already in the layout */ }
     else if (c.float) L.floats.push({ id, ...c.float });
     else {
-      // back among the same neighbours on the same side with the same share; if they are gone, beside the biggest window
-      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: c.anchor || null });
+      // back among the same neighbours on the same side with the same share; if some are asleep or gone, where it stood
+      // among those still here in the layout from before (several asleep come back in any order); else beside the biggest
+      L.floats.push({ id, x: 0, y: 0, w: 0.4, h: 0.4, anchor: anchorFor(L.tree, c.before, [c.id], c.anchor) });
       dockBack(L, id);
     }
   });
@@ -570,12 +606,45 @@ function restoreClosed(key) {
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
   return id;
 }
+/* a part asleep as one comes back as one: the same shape, beside the same neighbours (sleepPart) */
+function restorePart(grp) {
+  const mem = (L.closed || []).filter(x => x.grp === grp);
+  if (!mem.length) return null;
+  const map = {}, taken = new Set();
+  for (const c of mem) {
+    const kept = !L.wins[c.id] && RT.has(c.id) && RT.get(c.id).space === space.id; // asleep with its page still running
+    const id = kept || !(L.wins[c.id] || RT.has(c.id)) ? c.id : newWinId(taken);
+    if (id !== c.id && store.views[c.id]) store.views[id] = clone(store.views[c.id]);
+    map[c.id] = id;
+  }
+  const name = closedName(mem[0]);
+  const ok = commit(t('przywrócenie okien „{0}”', name), () => {
+    L.closed = L.closed.filter(x => x.grp !== grp);
+    for (const c of mem) L.wins[map[c.id]] = clone(c.win);
+    const part = mem[0].tree ? prunePart(mem[0].tree, new Set(mem.map(c => c.id))) : null;
+    if (!part) return false;
+    const node = mapLeaves(part, l => leaf(map[l.id] || l.id));
+    // where the part stood among the windows still here, in the layout from before (several asleep, any order)
+    putPartBack(L, node, anchorFor(L.tree, mem[0].before, mem.map(c => c.id), mem[0].anchor));
+  });
+  if (!ok) return null;
+  const first = map[mem[0].id];
+  focusWin(first);
+  for (const c of mem) {
+    const rt = RT.get(map[c.id]);
+    if (!rt) continue;
+    rt.el.classList.add('flash'); setTimeout(() => RT.get(map[c.id])?.el.classList.remove('flash'), 700);
+    if (c.scroll) setTimeout(() => { const r2 = RT.get(map[c.id]); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
+  }
+  return first;
+}
 function forgetClosed(key) {
   const c = (L.closed || []).find(x => x.key === key);
-  if (c) commit(t('zapomnienie zamkniętego okna „{0}”', closedName(c)), () => { L.closed = L.closed.filter(x => x.key !== key); });
+  if (c) commit(t('zapomnienie zamkniętego okna „{0}”', closedName(c)), () => { L.closed = L.closed.filter(x => x.key !== key && !(c.grp && x.grp === c.grp)); });
 }
 function drawClosed(W, Hh) {
-  const list = phone || L.max ? [] : (L.closed || []);
+  // a part asleep as one has one button (its first window's entry speaks for all)
+  const list = phone || L.max ? [] : (L.closed || []).filter((c, i, all) => !c.grp || all.findIndex(x => x.grp === c.grp) === i);
   const LEN = 40, GAP = 4, used = { left: [], right: [], top: [], bottom: [] };
   fill(closedBox, list.map(c => {
     const vert = c.side === 'left' || c.side === 'right', span = vert ? Hh : W;
@@ -583,8 +652,8 @@ function drawClosed(W, Hh) {
     // two on the same spot of one edge stand next to each other
     for (let n = 0; n < 40 && used[c.side].some(b => Math.abs(b - a) < LEN + GAP); n++) a = Math.min(a + LEN + GAP, span - LEN - 4) === a ? a - LEN - GAP : a + LEN + GAP;
     used[c.side].push(a);
-    const b = h('button', { class: 'jk-closed ' + c.side, type: 'button', title: t('Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
-      'aria-label': t('Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon(typeOf(c.win).glyph, 14), h('span', { class: 'jk-closed-n', 'aria-hidden': 'true', text: closedName(c) }));
+    const b = h('button', { class: 'jk-closed ' + c.side + (c.key === freshKey ? ' swiezy' : ''), type: 'button', title: t(c.grp ? 'Przywróć okna „{0}” (prawy klik: zapomnij)' : 'Przywróć okno „{0}” (prawy klik: zapomnij)', closedName(c)),
+      'aria-label': t(c.grp ? 'Przywróć okna „{0}”' : 'Przywróć okno „{0}”', closedName(c)), style: vert ? `top:${Math.round(a)}px` : `left:${Math.round(a)}px`, onclick: () => restoreClosed(c.key) }, icon(typeOf(c.win).glyph, 14), h('span', { class: 'jk-closed-n', 'aria-hidden': 'true', text: closedName(c) }));
     b.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(b, [{ head: closedName(c) }, { label: t('Przywróć'), icon: 'restore', act: () => restoreClosed(c.key) }, { label: t('Zapomnij'), icon: 'close', act: () => forgetClosed(c.key) }], { x: e.clientX, y: e.clientY }); });
     return b;
   }));
@@ -757,7 +826,14 @@ function winBeside(anchor, nid, side, share) {
   L.tree = splitAt(L.tree, anchor, side, nid, share);
 }
 
-/* ---------- gestures: borders ---------- */
+/* ---------- gestures: borders ----------
+   A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
+   of that size it goes to sleep when let go, into a button on the edge it was pushed to, like Blender's side panels (the
+   owner, 15 Nov 13:48; 9 Dec 00:59: „to uspienie mialo byc gdy okno przesuwam całkowice az zniknie”; 15 Dec 21:10: „nadal
+   nie mogę przesunąć okna całkowicie aż zniknie”). Pushed more than SQUEEZE px under its smallest size it sleeps when let
+   go; just under it, it stands at the smallest (a blind hand, 15 Dec: with half the size as the line, a panel let go at
+   85-170 px came back to 170 px, the „4 centymetry” he never wanted hanging). */
+const SQUEEZE = 24;
 function divDown(e, el) {
   if (e.button !== 0) return;
   e.preventDefault();
@@ -766,78 +842,139 @@ function divDown(e, el) {
   el.setPointerCapture(e.pointerId);
   root.classList.add('dragging', dv0.d === 'row' ? 'cur-ew' : 'cur-ns');
   el.classList.add('on');
-  const sr = stageRect();
+  const sr = stageRect(), axis = dv0.d === 'row' ? 'w' : 'h';
+  try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+  let squeeze = null; // { part: 'a' | 'b', ids, asleep } while a part is pushed under its smallest size
+  const mark = ids => { for (const [id, rt] of RT) rt.el.classList.toggle('zasypia', !!ids && ids.includes(id)); };
   const move = ev => {
-    const dv = el._dv;
-    const p = dv.d === 'row' ? ev.clientX - sr.left - dv.x0 : ev.clientY - sr.top - dv.y0;
-    const r = shareAt(dv, p - GAP / 2);
-    if (r !== dv.node.r) { dv.node.r = r; apply(); }
+    const dv = el._dv, n = dv.node, room = dv.span - GAP;
+    const p = (dv.d === 'row' ? ev.clientX - sr.left - dv.x0 : ev.clientY - sr.top - dv.y0) - GAP / 2;
+    const ma = minSize(n.a, axis), mb = minSize(n.b, axis);
+    let r;
+    squeeze = null;
+    if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma - SQUEEZE }; }
+    else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb - SQUEEZE }; }
+    else r = shareAt(dv, p);
+    if (r !== n.r) { n.r = r; apply(); }
+    mark(squeeze && squeeze.asleep ? squeeze.ids : null);
+    if (squeeze && squeeze.asleep) {
+      const w = stage.clientWidth, hh = stage.clientHeight, B = 14, side = squeezeSide(dv, squeeze.part);
+      showDrop(side === 'left' ? { x: 0, y: 0, w: B, h: hh } : side === 'right' ? { x: w - B, y: 0, w: B, h: hh } : side === 'top' ? { x: 0, y: 0, w, h: B } : { x: 0, y: hh - B, w, h: B }, 'sen');
+    } else showDrop(null);
   };
   const done = (ev, cancel) => {
     el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
     try { el.releasePointerCapture(ev.pointerId); } catch { /* gone */ }
     root.classList.remove('dragging', 'cur-ew', 'cur-ns'); el.classList.remove('on');
+    mark(null); showDrop(null);
     drag = null;
     if (cancel) { replaceL(before); return; }
+    if (squeeze && squeeze.asleep) {
+      // it sleeps from the layout before this push, so the button and Undo both bring it back with the share it had
+      const ids = squeeze.ids, side = squeezeSide(el._dv, squeeze.part), pos = partPos(ids, side);
+      replaceL(before);
+      if (!sleepPart(ids, side, pos)) apply();
+      hintDone();
+      return;
+    }
+    if (squeeze) { const dv = el._dv; dv.node.r = shareAt(dv, squeeze.part === 'a' ? 0 : dv.span); apply(); } // let go above half: the smallest size
     if (JSON.stringify(before.tree) !== JSON.stringify(L.tree)) { pushUndo(t('zmiana proporcji okien'), before); persist(); hintDone(); }
   };
   const up = ev => done(ev, false);
   el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   drag = { cancel: () => done({ pointerId: e.pointerId }, true) };
 }
+/* the edge a squeezed part goes to: the way it was pushed */
+const squeezeSide = (dv, part) => dv.d === 'row' ? (part === 'a' ? 'left' : 'right') : (part === 'a' ? 'top' : 'bottom');
+/* where along that edge its button stands: the middle of the part as it stood */
+function partPos(ids, side) {
+  const rs = ids.map(id => rects.wins[id]).filter(Boolean), W = stage.clientWidth || 1, Hh = stage.clientHeight || 1;
+  if (!rs.length) return 0.5;
+  const x0 = Math.min(...rs.map(r => r.x)), x1 = Math.max(...rs.map(r => r.x + r.w)), y0 = Math.min(...rs.map(r => r.y)), y1 = Math.max(...rs.map(r => r.y + r.h));
+  return side === 'left' || side === 'right' ? (y0 + y1) / 2 / Hh : (x0 + x1) / 2 / W;
+}
 
-/* ---------- gestures: carrying a window by its bar (on a phone: swiping to the next window) ---------- */
+/* ---------- gestures: carrying a window by its bar (on a phone: swiping to the next window) ----------
+   The window itself goes with the hand, tiled or floating (the owner, 15 Dec 21:10: „nadal nie mogę przesunąć okna
+   całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
+   the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
+   button on that edge (sleepW); let go anywhere else, it glides back to its place. */
+const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
   if (L.max === id) return;
-  // the bar's empty space and the window's name are both handles; a click on the name still opens its menu
-  if (!e.target.closest('.wtype') && e.target.closest('button, select, input, a, textarea, label')) return;
+  // the whole bar is a handle, its buttons too: a press that moves carries the window, a press that stays is a click
+  // (a blind hand, 15 Dec: at 1366 px the Kataster bar had 4 px free between its buttons)
+  if (e.target.closest('select, input, textarea, [contenteditable="true"]')) return;
   const rt = RT.get(id), fl = isFloat(id);
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
   const before = clone(L);
-  let started = false, target = null, zone = null, sleep = null;
+  let started = false, target = null, zone = null, sleep = null, dx = 0, dy = 0, shift = e.shiftKey, lastEv = e, out = [0, 0], slideT = 0;
   const f = fl ? L.floats.find(x => x.id === id) : null, f0 = f ? { ...f } : null;
-  let ghost = null;
+  const r0 = fl ? null : { ...(rects.wins[id] || rt.rect) };
+  let hint = null;
   const W = () => stage.clientWidth, Hh = () => stage.clientHeight;
   const begin = () => {
     started = true;
     closeMenus();
     try { rt.head.setPointerCapture(pid); } catch { /* fine */ }
     root.classList.add('dragging');
-    if (!fl) {
-      rt.el.classList.add('lifted');
-      const T = typeOf(L.wins[id]);
-      ghost = h('div', { class: 'jk-ghost' }, icon(T.glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('upuść przy krawędzi innego okna albo na jego środku') }));
-      document.body.append(ghost);
-    }
+    rt.el.classList.add('niesione');
+    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+    hint = h('div', { class: 'jk-ghost', hidden: true }, icon(typeOf(L.wins[id]).glyph, 15), h('b', { text: winTitle(id) }), h('span', { text: t('puść: okno zaśnie przy tej krawędzi') }),
+      fl ? null : h('span', { class: 'jk-ghost-alt', text: t('z Shiftem: wstaw wzdłuż całej krawędzi') }));
+    document.body.append(hint);
+    addEventListener('keydown', onShift, true); addEventListener('keyup', onShift, true);
   };
-  // carried past the edge (see sleepW): how far past each edge the hand went, or the float itself when at most a fifth is left
+  const onShift = ev => { if (ev.key !== 'Shift' || shift === (ev.type === 'keydown')) return; shift = ev.type === 'keydown'; if (started && lastEv) { showZone(lastEv); place2(); } };
+  // where the window is now, carried: a float by its own place, a tiled one by where it stood plus the hand's way
+  const nowRect = () => fl ? floatPx(f, W(), Hh()) : { x: r0.x + dx, y: r0.y + dy, w: r0.w, h: r0.h };
+  /* Carried out (see sleepW): the hand within the last strip of the stage or past it, or the window more than half out.
+     The edge belongs to sleep, so a window stopped just short of it does not land along it by surprise (a blind hand,
+     15 Dec: let go 4-20 px from the edge, it docked as a whole column); with Shift the edge takes it along its length,
+     as the old did. */
+  const BAND = 18;
   const sleepAt = ev => {
     const sr = stageRect(), w = W(), hh = Hh(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
-    const over = { left: Math.max(-px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - w, ev.clientX >= innerWidth - 3 ? 1 : -1e9),
-      top: Math.max(-py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - hh, ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
-    const r = fl ? floatPx(f, w, hh) : null;
-    if (r) {
-      const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
-      if (vis <= 0.2 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
-    }
+    if (shift && !fl) return null; // Shift: the edges take the window along their length, nothing sleeps
+    const over = { left: Math.max(BAND - px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - (w - BAND), ev.clientX >= innerWidth - 3 ? 1 : -1e9),
+      top: Math.max(BAND - py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - (hh - BAND), ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
+    const r = nowRect();
+    const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
+    if (vis <= 0.5 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
     const side = Object.keys(over).reduce((a, b) => (over[b] > over[a] ? b : a));
     if (!(over[side] > 0)) return null;
-    const vert = side === 'left' || side === 'right', c = r ? (vert ? r.y + r.h / 2 : r.x + r.w / 2) : (vert ? py : px);
+    const vert = side === 'left' || side === 'right', c = vert ? r.y + r.h / 2 : r.x + r.w / 2;
     return { side, pos: clamp(c / (vert ? hh : w), 0, 1) };
+  };
+  /* while it is set to sleep the window already slides out, all but a strip of it, so the hand sees it going before it
+     lets go; back from the edge, it comes back under the hand */
+  const SLIVER = 36;
+  const outBy = () => {
+    if (!sleep) return [0, 0];
+    const r = nowRect(), w = W(), hh = Hh(), s0 = sleep.side;
+    return [s0 === 'right' ? Math.max(0, w - SLIVER - r.x) : s0 === 'left' ? Math.min(0, SLIVER - r.x - r.w) : 0,
+      s0 === 'bottom' ? Math.max(0, hh - SLIVER - r.y) : s0 === 'top' ? Math.min(0, SLIVER - r.y - r.h) : 0];
+  };
+  const place2 = () => {
+    const o = outBy(), moved = o[0] !== out[0] || o[1] !== out[1];
+    if (moved && (!o[0] && !o[1]) !== (!out[0] && !out[1])) { rt.el.classList.add('wysuwa'); clearTimeout(slideT); slideT = setTimeout(() => rt.el.classList.remove('wysuwa'), 170); }
+    out = o;
+    const bx = (fl ? 0 : dx) + o[0], by = (fl ? 0 : dy) + o[1];
+    rt.el.style.transform = bx || by ? `translate(${Math.round(bx)}px, ${Math.round(by)}px)` : '';
   };
   const showZone = ev => {
     const sr = stageRect(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
     target = null; zone = null;
     sleep = sleepAt(ev);
     rt.el.classList.toggle('zasypia', !!sleep);
-    if (ghost) ghost.lastChild.textContent = sleep ? t('puść: okno zaśnie przy tej krawędzi') : t('upuść przy krawędzi innego okna albo na jego środku');
+    hint.hidden = !sleep;
     if (sleep) {
       const w = W(), hh = Hh(), s = sleep.side, B = 14;
       compassEl.hidden = true;
       showDrop(s === 'left' ? { x: 0, y: 0, w: B, h: hh } : s === 'right' ? { x: w - B, y: 0, w: B, h: hh } : s === 'top' ? { x: 0, y: 0, w, h: B } : { x: 0, y: hh - B, w, h: B }, 'sen');
-      if (ghost) { ghost.style.left = Math.min(ev.clientX + 14, innerWidth - ghost.offsetWidth - 8) + 'px'; ghost.style.top = Math.min(ev.clientY + 14, innerHeight - ghost.offsetHeight - 8) + 'px'; }
+      hint.style.left = clamp(ev.clientX + 14, 8, innerWidth - hint.offsetWidth - 8) + 'px'; hint.style.top = clamp(ev.clientY + 14, 8, innerHeight - hint.offsetHeight - 8) + 'px';
       return;
     }
     if (!fl) {
@@ -849,8 +986,6 @@ function headDown(e, id) {
       if (z.startsWith('root-') || target) zone = z;
       if (zone && !zone.startsWith('root-') && !target) zone = null;
       showDrop(zone ? zoneRect(target ? rects.wins[target] : null, zone, W(), Hh()) : null, zone);
-      ghost.style.left = Math.min(ev.clientX + 14, innerWidth - ghost.offsetWidth - 8) + 'px';
-      ghost.style.top = Math.min(ev.clientY + 14, innerHeight - ghost.offsetHeight - 8) + 'px';
     } else {
       // a floating window docks only on the five squares that appear over the window beneath it
       for (const [wid, r] of Object.entries(rects.wins)) if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { target = wid; break; }
@@ -858,8 +993,8 @@ function headDown(e, id) {
         const r = rects.wins[target], cx = r.x + r.w / 2, cy = r.y + r.h / 2, cell = 38, gap = 4;
         compassEl.hidden = false;
         compassEl.style.left = (cx - cell * 1.5 - gap) + 'px'; compassEl.style.top = (cy - cell * 1.5 - gap) + 'px';
-        const dx = px - cx, dy = py - cy, half = cell / 2;
-        const inCell = (ox, oy) => Math.abs(dx - ox) <= half && Math.abs(dy - oy) <= half;
+        const ddx = px - cx, ddy = py - cy, half = cell / 2;
+        const inCell = (ox, oy) => Math.abs(ddx - ox) <= half && Math.abs(ddy - oy) <= half;
         const step = cell + gap;
         zone = inCell(0, 0) ? 'center' : inCell(-step, 0) ? 'left' : inCell(step, 0) ? 'right' : inCell(0, -step) ? 'top' : inCell(0, step) ? 'bottom' : null;
         for (const i of compassEl.children) i.classList.toggle('on', i.dataset.z === zone);
@@ -871,37 +1006,59 @@ function headDown(e, id) {
     if (ev.pointerId !== pid) return;
     pointer.x = ev.clientX; pointer.y = ev.clientY;
     if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
-    if (fl) {
-      f.x = f0.x + (ev.clientX - sx) / W();
-      f.y = f0.y + (ev.clientY - sy) / Hh();
-      apply();
-    }
+    dx = ev.clientX - sx; dy = ev.clientY - sy; lastEv = ev;
+    if (ev.shiftKey !== shift) shift = ev.shiftKey;
+    if (fl) { f.x = f0.x + dx / W(); f.y = f0.y + dy / Hh(); apply(); }
     showZone(ev);
+    place2();
   };
+  // the window's way to its end: past the edge it went out through, or home; then `then`
+  const glide = (to, then) => {
+    const el = rt.el;
+    if (slowMotion() || !el.isConnected) { then(); return; }
+    let ended = false;
+    // only the window's own move ends it (a transition inside the window bubbles up here too)
+    const end = ev => { if (ended || (ev && (ev.target !== el || ev.propertyName !== 'transform'))) return; ended = true; el.removeEventListener('transitionend', end); el.classList.remove('jedzie'); then(); };
+    el.classList.add('jedzie');
+    requestAnimationFrame(() => { if (!ended) el.style.transform = to; });
+    el.addEventListener('transitionend', end);
+    setTimeout(() => end(), 260);
+  };
+  const settle = () => { clearTimeout(slideT); rt.el.style.transform = ''; rt.el.classList.remove('niesione', 'zasypia', 'jedzie', 'wysuwa'); };
   const finish = (ev, cancel) => {
     document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    removeEventListener('keydown', onShift, true); removeEventListener('keyup', onShift, true);
     try { rt.head.releasePointerCapture(pid); } catch { /* gone */ }
-    root.classList.remove('dragging'); rt.el.classList.remove('lifted', 'zasypia');
-    ghost?.remove(); showDrop(null); compassEl.hidden = true;
+    root.classList.remove('dragging');
+    hint?.remove(); showDrop(null); compassEl.hidden = true;
     drag = null;
-    if (!started) return;
+    if (!started) { settle(); return; }
     swallowClick();
-    if (cancel) { replaceL(before); return; }
+    if (cancel) { settle(); replaceL(before); return; }
     hintDone(); // the first real carry of a window: the hint has done its job
     if (sleep && closedEntry(id)) {
-      // it falls asleep from where it stood before this carry, so the button and Undo both bring it back there
-      if (fl) { f.x = f0.x; f.y = f0.y; }
-      sleepW(id, sleep.side, sleep.pos);
+      // it slides the rest of the way out, then sleeps from where it stood before this carry, so the button and Undo both
+      // bring it back there
+      const r = nowRect(), w = W(), hh = Hh(), s0 = sleep;
+      const ox = s0.side === 'left' ? -(r.x + r.w) - 8 : s0.side === 'right' ? w - r.x + 8 : 0, oy = s0.side === 'top' ? -(r.y + r.h) - 8 : s0.side === 'bottom' ? hh - r.y + 8 : 0;
+      const base = fl ? [0, 0] : [dx, dy]; // the slide out so far (outBy) is part of the way to the end
+      glide(`translate(${Math.round(base[0] + ox)}px, ${Math.round(base[1] + oy)}px)`, () => {
+        if (fl) { f.x = f0.x; f.y = f0.y; }
+        if (!sleepW(id, s0.side, s0.pos)) apply();
+        settle();
+      });
       return;
     }
     if (fl) {
+      settle();
       // the undo step goes back to where the float was before this drag
       if (target && zone && dockFloat(L, id, target, zone)) { pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }
       else if (f.x !== f0.x || f.y !== f0.y) { pushUndo(t('przesunięcie pływającego okna {0}', tname(id)), before); persist(); }
     } else if (zone) {
+      settle();
       const label = zone === 'center' ? t('zamiana miejscami: {0} i {1}', tname(id), tname(target)) : t('przeniesienie okna {0}', tname(id));
       commit(label, () => moveTiled(L, id, target, zone));
-    }
+    } else glide('translate(0px, 0px)', settle); // nowhere to land: home
   };
   const up = ev => { if (ev.pointerId === pid) finish(ev, false); };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
@@ -943,6 +1100,7 @@ function showDrop(r, zone) {
     'root-left': 'wstaw wzdłuż całej lewej krawędzi', 'root-right': 'wstaw wzdłuż całej prawej krawędzi', 'root-top': 'wstaw wzdłuż całej górnej krawędzi', 'root-bottom': 'wstaw wzdłuż całej dolnej krawędzi' }[zone] || '';
   dropEl.firstChild.textContent = t(tx);
   dropEl.classList.toggle('swap', zone === 'center');
+  dropEl.classList.toggle('sen', zone === 'sen');
 }
 
 /* ---------- gestures: stretching a floating window from any edge ---------- */
@@ -1034,6 +1192,10 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
   logEv(t('menu: {0}', head0 ? head0.head : (() => { const it = items.find(x => x && x.label); return it ? it.log || it.label : '…'; })()));
   const btns = [];
   let close = null;
+  // the second click of a double click never picks an item: a menu opened by the first click may stand right under the
+  // pointer (at 1366×768 a double click on a window's name chose „Statystyki: wszystko” and changed the window); the
+  // anchor's double-click act runs instead (the window's name: the whole screen)
+  const openedAt = performance.now();
   for (const it of items) {
     if (!it) continue;
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
@@ -1047,6 +1209,8 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
       it.hint ? h('kbd', { class: 'mi-h', text: it.hint }) : it.sub ? icon('arrowR', 13, 'mi-sub') : null);
     btns.push(b); el.append(b);
   }
+  // anywhere in the menu (an item, a group's title, the margin): caught before it reaches what it landed on
+  el.addEventListener('click', ev => { if (ev.detail > 1 && performance.now() - openedAt < 700) { ev.stopPropagation(); ev.preventDefault(); close(); opts.onDouble?.(); } }, true);
   el.addEventListener('keydown', e => {
     const i = btns.indexOf(document.activeElement);
     const nav = d => { let j = i; for (let k = 0; k < btns.length; k++) { j = (j + d + btns.length) % btns.length; if (!btns[j].disabled) { btns[j].focus(); break; } } };
@@ -1084,7 +1248,8 @@ function typeMenu(id, anchor) {
   if (!w) return;
   // tools agents put in the Miejsce close the menu, as in an empty window (52-przyrzady.js): any window can run one
   const c = { get win() { return L.wins[id]; }, commit: (label, fn) => commit(label, fn), setType: k => setType(id, k) };
-  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types');
+  const fromName = !!(anchor && anchor.classList && anchor.classList.contains('wtype'));
+  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
 }
 function winMenu(id, anchor, at) {
   const w = L.wins[id];
@@ -1218,7 +1383,8 @@ function jtoast(msg, action, ms) {
   const el = h('div', { class: 'jk-toast', role: 'status' }, h('span', { text: msg }),
     action ? h('button', { class: 'jk-toast-b', type: 'button', text: action.label, onclick: () => { el.remove(); action.act(); } }) : null);
   toastBox.append(el);
-  while (toastBox.children.length > 3) toastBox.firstChild.remove();
+  // one voice at a time: a new word replaces the one before (the bar's Undo and Ctrl+Z keep every step)
+  while (toastBox.children.length > 1) toastBox.firstChild.remove();
   setTimeout(() => el.remove(), ms || (action ? 7000 : 2800));
 }
 
@@ -1228,6 +1394,10 @@ function mainMenu(anchor) {
   openMenu(anchor, [
     { head: 'Jaskinia' },
     { label: t('Ustawienia'), desc: t('wygląd, motywy, język, zachowanie'), icon: 'gear', hint: 'Ctrl+,', act: () => openSettings('wyglad') },
+    // the whole of Jaskinia on the whole screen and back, as one window is with ⛶ (the owner's R3, 8 Dec 00:20: „mam miec
+    // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
+    document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
+      act: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => jtoast(t('Przeglądarka nie pozwoliła na pełny ekran; F11 robi to samo.'))); } } : null,
     { sep: true },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
@@ -1445,6 +1615,8 @@ function addSpace(name, layout, preset, after, purpose = '') {
 function newSpaceMenu(anchor) {
   const saved = store.saved.filter(x => x.kind === 'space').slice(0, 8);
   openMenu(anchor, [
+    hasMiejsce() ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między Twoimi projektami'), icon: 'plus', act: () => nowyProjekt(null, anchor) } : null,
+    hasMiejsce() ? { sep: true } : null,
     { head: t('Nowy układ') },
     { label: t('Pusty: jedno okno do wypełnienia'), icon: 't_wybor', act: () => addSpace(t('Mój układ'), presetLayout('pusty')) },
     { label: t('Kopia układu „{0}”', spaceName(space)), icon: 'copy', act: () => addSpace(spaceName(space) + ' ' + t('(kopia)'), remapLayout(L, new Set(), store.views), space.preset, space.id, space.purpose) },

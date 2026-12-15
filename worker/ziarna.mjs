@@ -339,6 +339,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         opis: { typ: 'tekst' },
         zrodlo: { typ: 'adres', opis: 'gdzie leży źródło, np. repozytorium' },
         zagraj: { typ: 'adres', opis: 'adres, pod którym da się to uruchomić' },
+        rodzina: { typ: 'tekst', opis: 'identyfikator rodziny projektów w Jaskini (np. materia); bez niej stoi w „Bez rodziny”' },
         zycie: { typ: 'czas', opis: 'ostatnia zmiana u źródła' },
         stan_na: { typ: 'czas', opis: 'kiedy te fakty zebrano' },
       } }),

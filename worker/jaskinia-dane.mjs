@@ -122,7 +122,32 @@ export function polaZGitHuba(r, c, { potwierdzone = null, zb, listy = null }) {
   }
 }
 
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null } = {}) {
+// Projekt bez repozytorium (15 XII 2026). Jozz 16 XI o rodzeniu nowych projektów razem z Jaskinią: „To jest dla mnie w chuj ważne!”,
+// a 15 XII 17:23: kujemy ją po to, żeby światy budować „własnie w jaskini”. Do dziś twarz znała tylko repozytoria, więc
+// pomysł nie miał w niej gdzie stanąć. Stara ma już na to kształt: puste repozytorium MinecraftLike, opisane jako „miejsce zostawione
+// na pomysł”. Dom daje w tym samym kształcie każdą rzecz projekt/1, którą położył właściciel (sam albo przyjmując propozycję), więc
+// projekt staje między innymi we wszystkich oknach. Rzecz agenta położona w Nowym nie wchodzi między jego projekty bez jego ręki.
+// `projekt` w rekordzie to identyfikator rzeczy w domu; po nim twarz wie, że tu nie ma GitHuba.
+const slimak = (s) => String(s).replace(/[łŁ]/g, (z) => (z === 'ł' ? 'l' : 'L')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 60);
+export const RODZINA_NOWYCH = 'nowe';
+export function rekordProjektu(p, { zajete = new Set(), rodziny = new Set() } = {}) {
+  const c = (p && p.cechy) || {}, nazwa = String(c.nazwa || '').trim().slice(0, 80);
+  if (!p || p.rodzaj !== 'projekt/1' || p.odlozone || !nazwa || typeof p.id !== 'string') return null;
+  const podstawa = slimak(nazwa) || 'projekt-' + p.id.slice(0, 6);
+  let name = podstawa;
+  for (let i = 2; zajete.has(name); i++) name = podstawa + '-' + i;
+  const opis = typeof c.opis === 'string' && c.opis.trim() ? c.opis.trim() : null;
+  return { name, short: nazwa, family: typeof c.rodzina === 'string' && rodziny.has(c.rodzina) ? c.rodzina : rodziny.has(RODZINA_NOWYCH) ? RODZINA_NOWYCH : null,
+    projekt: p.id, private: false, desc: opis, identity: opis || 'Nowy projekt, jeszcze bez opisu.', stated: [], readme: { lead: null }, url: null,
+    pages: typeof c.zagraj === 'string' ? c.zagraj : null, tab: false, wejscie: null, created: p.utworzono || null, pushed: null, default: null, empty: true,
+    last_ts: null, age: null, heat: -1, feniks: false, commits: 0, merges: 0, first_ts: null, active_days: 0, days: {}, hours: null, weekdays: null,
+    authors: null, coauthors: null, max_day: null, branches: [], alias_groups: [], stems: [], mix: { aktywne: 0, swieze: 0, stare: 0, wchloniete: 0, domyslna: 0 },
+    prs: { total: 0, open: 0, draft: 0, merged: 0, closed: 0, first: null, open_list: [] }, ci: { runs: 0, def: null, any: null }, issues: [],
+    api: true, api_gaps: [], api_fetched: null, tree: { files: null, md: null, dated_md: null, code_kb: null, md_kb: null, workflows: null, root_index_html: null, big_files: [] },
+    state: null, head_sha: null, stack: [], langs: [], docs: [], pkg: null, lessons_out: [], lessons_in: [], life: 'puste', findings: [], score: 0 };
+}
+
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, projekty = [] } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
@@ -197,6 +222,19 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
       zDomu.set(r.name, zb);
     }
     if (dane.estate.totals) dane.estate.totals.feniks = feniks;
+  }
+  // projekty bez repozytorium na końcu: nie mają commitów, więc nie ruszają żadnej sumy policzonej wyżej
+  const rodziny = new Map((Array.isArray(dane.families) ? dane.families : []).filter((f) => typeof f.id === 'string').map((f) => [f.id, f]));
+  const zajete = new Set((dane.repos || []).map((r) => r.name));
+  for (const p of [...(Array.isArray(projekty) ? projekty : [])].filter(Boolean).sort((a, b) => (String(a.utworzono) < String(b.utworzono) ? -1 : 1))) {
+    const r = rekordProjektu(p, { zajete, rodziny });
+    if (!r) continue;
+    zajete.add(r.name);
+    dane.repos.push(r);
+    dane.estate.zrodla.repo_id[r.name] = p.id;
+    const f = rodziny.get(r.family);
+    if (f) f.repos = [...(Array.isArray(f.repos) ? f.repos : []), r.name];
+    zDomu.set(r.name, new Set(POLA_REPO.map(([klucz]) => klucz)));
   }
   dane.estate.zrodla.pola = pochodzeniePol(dane, zDomu, { calosc: !!(wlasne && wlasne.size), chwila: T > 0, pr: prRazem > 0 && prDom === prRazem });
   return dane;
@@ -345,7 +383,9 @@ export class DaneJaskini {
         // chwile potwierdzeń GraphQL (obserwator.mjs): od nich zależy, czy głowa, języki, CI i liczby PR są z domu (polaZGitHuba)
         let czasy = null;
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
-        const dane = zlozWidok(plik, repo, { wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
+        // tylko projekty, które położył właściciel: ręka agenta nie dokłada mu projektu bez jego zgody
+        const projekty = srod.dla(null).wszystkie({ rodzaj: 'projekt/1' }).filter((p) => p.utworzyl === rdzen.wlasciciel);
+        const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;
