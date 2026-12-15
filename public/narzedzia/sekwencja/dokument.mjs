@@ -23,6 +23,16 @@ function defaultStorage() {
       if (!globalThis.localStorage) throw new Error('localStorage jest niedostępny.');
       globalThis.localStorage.setItem(key, value);
     },
+    keys(prefix) {
+      try {
+        const keys = [];
+        for (let i = 0; i < globalThis.localStorage.length; i++) {
+          const key = globalThis.localStorage.key(i);
+          if (typeof key === 'string' && key.startsWith(prefix)) keys.push(key);
+        }
+        return keys;
+      } catch { return []; }
+    },
   };
 }
 
@@ -147,6 +157,16 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
   function get(id) {
     const document = load(id);
     return document ? clone(document) : null;
+  }
+
+  function list() {
+    const ids = new Set(documents.keys());
+    try {
+      for (const key of storage.keys?.(STORAGE_PREFIX) || []) {
+        if (typeof key === 'string' && key.startsWith(STORAGE_PREFIX)) ids.add(key.slice(STORAGE_PREFIX.length));
+      }
+    } catch { /* lista z pamięci nadal zostaje dostępna */ }
+    return [...ids].map(id => get(id)).filter(Boolean).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }
 
   function subscribe(id, listener) {
@@ -310,5 +330,5 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     };
   }
 
-  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, setMode, undo, redo, historyState };
+  return { create, get, list, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, setMode, undo, redo, historyState };
 }
