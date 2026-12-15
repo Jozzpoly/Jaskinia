@@ -2,7 +2,6 @@
    One domain document, two native shell views. File bytes stay in this tab; only the small manifest is local.
    Sequence-name analysis proposes orders; the author explicitly accepts or edits them. */
 const FMS_SEQ_MAX_HASH_BYTES = 128 * 1024 * 1024;
-const FMS_SEQ_MAX_PIXELS = 64_000_000;
 const FMS_SEQ_MODULES_URL = '/narzedzia/sekwencja/';
 let FMS_SEQ_SERVICES = null;
 let FMS_SEQ_SERVICES_PROMISE = null;
@@ -13,10 +12,11 @@ function fmsSeqServices() {
     FMS_SEQ_SERVICES_PROMISE = Promise.all([
       import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-1'),
       import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-1'),
-    ]).then(([names, model]) => {
+      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-1'),
+    ]).then(([names, model, png]) => {
       const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V1';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
-      FMS_SEQ_SERVICES = { names, model, repo };
+      FMS_SEQ_SERVICES = { names, model, png, repo };
       return FMS_SEQ_SERVICES;
     });
   }
@@ -50,25 +50,6 @@ async function fmsSeqHash(file) {
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function fmsSeqIsPng(file) {
-  const expected = [137, 80, 78, 71, 13, 10, 26, 10];
-  if (!file || file.size < expected.length) return false;
-  const head = new Uint8Array(await file.slice(0, expected.length).arrayBuffer());
-  return expected.every((value, i) => head[i] === value);
-}
-
-async function fmsSeqPngDimensions(file) {
-  const header = new Uint8Array(await file.slice(0, 24).arrayBuffer());
-  if (header.length !== 24 || header[12] !== 73 || header[13] !== 72 || header[14] !== 68 || header[15] !== 82) {
-    throw new Error('PNG nie zawiera prawidłowego nagłówka IHDR.');
-  }
-  const read32 = offset => ((header[offset] * 0x1000000) + (header[offset + 1] << 16) + (header[offset + 2] << 8) + header[offset + 3]) >>> 0;
-  const width = read32(16), height = read32(20);
-  if (!width || !height) throw new Error('PNG ma zerowy wymiar.');
-  if (width * height > FMS_SEQ_MAX_PIXELS) throw new Error('PNG przekracza limit 64 megapikseli na klatkę.');
-  return { width, height };
-}
-
 async function fmsSeqDimensions(file) {
   if (typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(file);
@@ -87,25 +68,25 @@ async function fmsSeqDimensions(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-async function fmsSeqInspect(file, index, report) {
+async function fmsSeqInspect(file, index, report, pngModule) {
   const path = String(file.webkitRelativePath || file.name || 'plik ' + (index + 1)).replaceAll('\\', '/');
   let hash = null, valid = false, error = null, warning = null, width = null, height = null;
+  try {
+    const header = await pngModule.inspectPng(file);
+    width = header.width;
+    height = header.height;
+    const decoded = await fmsSeqDimensions(file);
+    valid = decoded.width === width && decoded.height === height;
+    if (!valid) error = 'Wymiary dekodera nie zgadzają się z nagłówkiem PNG.';
+  } catch (e) {
+    error = e && e.message ? e.message : 'Nie można odczytać pliku.';
+  }
   try {
     if (file.size > FMS_SEQ_MAX_HASH_BYTES) warning = 'Plik przekracza 128 MiB — nie otrzyma odcisku do ponownego łączenia.';
     else hash = await fmsSeqHash(file);
     if (!hash && !warning) warning = 'Nie udało się policzyć SHA-256 w tej przeglądarce.';
-    const png = await fmsSeqIsPng(file);
-    if (!png) error = 'Sygnatura bajtów nie jest PNG. Plik pozostaje na liście wejść.';
-    else {
-      const header = await fmsSeqPngDimensions(file);
-      width = header.width;
-      height = header.height;
-      const decoded = await fmsSeqDimensions(file);
-      valid = decoded.width === width && decoded.height === height;
-      if (!valid) error = 'Wymiary dekodera nie zgadzają się z nagłówkiem PNG.';
-    }
-  } catch (e) {
-    error = e && e.message ? e.message : 'Nie można odczytać pliku.';
+  } catch {
+    warning = 'Nie udało się policzyć SHA-256 w tej przeglądarce.';
   }
   if (report) report(index + 1);
   return {
@@ -123,11 +104,11 @@ async function fmsSeqInspect(file, index, report) {
   };
 }
 
-async function fmsSeqInspectAll(files, onProgress, alive) {
+async function fmsSeqInspectAll(files, onProgress, alive, pngModule) {
   const out = [];
   for (let i = 0; i < files.length; i++) {
     if (alive && !alive()) throw new Error('Okno zamknięto podczas importu.');
-    const source = await fmsSeqInspect(files[i], i, n => onProgress?.(n, files.length));
+    const source = await fmsSeqInspect(files[i], i, n => onProgress?.(n, files.length), pngModule);
     source.file = files[i];
     out.push(source);
   }
@@ -282,9 +263,9 @@ function renderSequenceAuthor(box, c) {
 
   function setImporting(on) {
     importing = !!on;
-    newFiles.disabled = importing;
-    newFolder.disabled = importing;
-    relinkFiles.disabled = importing || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
+    newFiles.disabled = importing || !services;
+    newFolder.disabled = importing || !services;
+    relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
     relinkFolder.disabled = relinkFiles.disabled;
     previewButton.disabled = importing || !lastDoc;
   }
@@ -385,7 +366,7 @@ function renderSequenceAuthor(box, c) {
       setImporting(true);
       c.busy(true);
       setStatus('Inspekcja ' + files.length + ' lokalnych wejść. Odczytuję sygnaturę, dekoduję obraz i liczę SHA-256...', '');
-      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive);
+      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive, services.png);
       if (!alive) return;
       const sources = inspected.map(({ file, ...metadata }) => metadata);
       const analysis = services.names.createSequenceManifest(inspected.map(item => ({ name: item.name, relativePath: item.path })));
@@ -414,7 +395,7 @@ function renderSequenceAuthor(box, c) {
       setImporting(true);
       c.busy(true);
       setStatus('Porównuję lokalne pliki z zapisanym manifestem po SHA-256...', '');
-      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Weryfikacja źródeł: ' + at + '/' + total + '…'), () => alive);
+      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Weryfikacja źródeł: ' + at + '/' + total + '…'), () => alive, services.png);
       if (!alive) return;
       const result = services.repo.relink(id, inspected.map(item => ({ path: item.path, name: item.name, hash: item.hash, file: item.file })));
       const message = 'Połączono ' + result.linked + ' · brakujące ' + result.missing + ' · dodatkowe ' + result.extras.length + ' · niejednoznaczne ' + result.ambiguous.length + '.';
@@ -442,6 +423,7 @@ function renderSequenceAuthor(box, c) {
   fmsSeqServices().then(ready => {
     if (!alive) return;
     services = ready;
+    setImporting(false);
     const id = c.win.st && c.win.st.documentId;
     const document = id ? services.repo.get(id) : null;
     if (document) {
