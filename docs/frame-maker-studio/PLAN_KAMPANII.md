@@ -113,6 +113,11 @@ Próby:
 **Bramka:** używany jest prawdziwy host Jaskini; jeden document context ma kilka widoków; nie powstaje drugi window manager; powrót do stanowiska nie wymaga odtwarzania go przez agenta.  
 R1/R2 dowodzą części technicznych szwów w starym shellu, ale nie dowodzą jeszcze Owner UX dla docelowej przestrzeni ani aktualnej kompatybilności z nowym Domem.
 
+**Doprecyzowanie po audycie kodu, 15 XII 2026:** `/pracownia/` z PR #214 ma własny `uklad.mjs`, drzewo podziałów i cykl życia okien. FM1a zapisuje tę kompozycję do prywatnego `widok/1`, ale nie używa natywnego menedżera okien twarzy `/jaskinia/`; pozostaje eksperymentem nad trwałością osobnej strony, nie zaliczeniem bramki FM1. W istniejącym shellu natywny typ `przestrzen` jest już rejestrowany w `twarz/jaskinia/54-przestrzen.js` i korzysta z `50-shell.js`, lecz jego `widok/1` zapisuje układ rzeczy wewnątrz jednego okna, nie zewnętrzny układ okien powłoki. Przestrzeń również pozostaje próbą i nie jest jeszcze edytorem FMS. Pełny audyt: Wpis 017 w `docs/uczenie-z-pracy-z-organami.md` na tej gałęzi, commit `7c0af0996e33e1aaa37de7ca89b6cefc5a2e518c`.
+
+**Wybrany pierwszy pionowy eksperyment FMS:** w istniejącym shellu Jaskini otworzyć jeden dokument Sekwencji w dwóch natywnych oknach: autorowanie źródła/kolejności oraz niezależny podgląd. Ręczna zmiana kolejności jest zmianą dokumentu i jedną transakcją; scrub i odtwarzanie należą do widoku/preview i nie tworzą rewizji dokumentu. Oba okna wskazują ten sam `documentId`, ale mają własny cykl życia. Import nie usuwa wejść, także nierozpoznanych; analiza numeracji jest propozycją, nie prawdą dokumentu. Manifest zapisuje ścieżki, hash i metadane źródeł, nie same bajty. Pierwsza próba nie wysyła lokalnych renderów do serwera: po ponownym otwarciu brakujące pliki muszą być jawnie ponownie wskazane i zweryfikowane odciskiem. Dopiero rzeczywiste użycie rozstrzygnie, czy i gdzie potrzebny jest trwalszy magazyn bajtów.
+
+
 ### FM2 — nowa bezpośrednia sprawczość: edycja przyczyny zachowania (R3)
 
 **Pierwszy pionowy eksperyment o dużej wartości.**
