@@ -16518,11 +16518,6 @@ function renderSequenceAuthor(box, c) {
     unsubscribe = services.repo.subscribe(id, renderDocument);
   }
 
-  function openPreview() {
-    const id = c.win.st && c.win.st.documentId;
-    if (id) c.openType('sekwencja_podglad', { free: true, fresh: true, st: { documentId: id } });
-  }
-
   function sourceLine(source, index, active, doc) {
     const row = fmsSeqEl('li', 'fms-sq-row');
     const main = fmsSeqEl('div', 'fms-sq-row-main');
@@ -16540,12 +16535,12 @@ function renderSequenceAuthor(box, c) {
     if (active) {
       const from = doc.order.indexOf(source.id);
       actions.append(
-        fmsSeqButton('↑', () => services.repo.move(doc.id, from, Math.max(0, from - 1)), from <= 0, 'Przenieś wyżej'),
-        fmsSeqButton('↓', () => services.repo.move(doc.id, from, Math.min(doc.order.length - 1, from + 1)), from < 0 || from >= doc.order.length - 1, 'Przenieś niżej'),
-        fmsSeqButton('Poza', () => services.repo.exclude(doc.id, source.id), false, 'Wyłącz z sekwencji, nie usuwaj źródła'),
+        fmsSeqButton('↑', () => services.repo.move(doc.id, from, Math.max(0, from - 1)), importing || from <= 0, 'Przenieś wyżej'),
+        fmsSeqButton('↓', () => services.repo.move(doc.id, from, Math.min(doc.order.length - 1, from + 1)), importing || from < 0 || from >= doc.order.length - 1, 'Przenieś niżej'),
+        fmsSeqButton('Poza', () => services.repo.exclude(doc.id, source.id), importing, 'Wyłącz z sekwencji, nie usuwaj źródła'),
       );
     } else {
-      actions.append(fmsSeqButton('Dodaj', () => services.repo.include(doc.id, source.id), false, 'Dodaj zachowane źródło do kolejności'));
+      actions.append(fmsSeqButton('Dodaj', () => services.repo.include(doc.id, source.id), importing, 'Dodaj zachowane źródło do kolejności'));
     }
     row.append(actions);
     return row;
