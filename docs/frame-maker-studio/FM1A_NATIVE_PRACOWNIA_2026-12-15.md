@@ -53,7 +53,9 @@ Obecny scalacz `stanPrzestrzeni` rozumie mapy `miejsca` i `grupy`, a nieznane po
 
 ## Konflikty i ciągłość lokalna
 
-Trwała kopia lokalna układu należy do Pracowni (`jaskinia:pracownia:stol:v1`). Adapter nie utrwala drugiego, niezależnego dokumentu w cache ogólnego silnika `stanPrzestrzeni`; jego kopia robocza jest sesyjna. To celowe: po awarii lub przeładowaniu porównujemy lokalny stół z rzeczywistym widokiem w Miejscu i pokazujemy wybór. Nie pozwalamy, aby stary cache silnika automatycznie rozstrzygnął konflikt i wysłał zapis, zanim właściciel zobaczy obie wersje. Licznik dziennego budżetu silnika pozostaje trwały.
+Trwała kopia bieżącego układu należy do Pracowni (`jaskinia:pracownia:stol:v1`). Adapter nie utrwala drugiego, niezależnego dokumentu w cache ogólnego silnika `stanPrzestrzeni`; pełna kopia robocza i kolejka zapisu są sesyjne. To celowe: po awarii lub przeładowaniu silnik nie może sam odtworzyć starego dokumentu i wysłać go przed porównaniem ze stanem w Miejscu.
+
+Jest jeden wąski wyjątek: przegrana wartość konfliktu dla rozszerzenia `uklad.pracownia` pozostaje w localStorage jako dziennik odzyskiwania (`v: 2` + `ustapione.reszta`). Nie zawiera bieżącego dokumentu, przodka, wersji ani kolejki. Po ponownym uruchomieniu silnik najpierw pobiera aktualny dokument z Miejsca, a właściciel dostaje jawne „Przywróć moje” albo „Użyj nowszego”. Każda z tych decyzji usuwa dziennik dopiero po wykonaniu wybranej operacji. Licznik dziennego budżetu silnika również pozostaje trwały.
 
 
 Są dwa różne przypadki i oba wymagają jawnego wyboru:
@@ -79,6 +81,7 @@ Nieznana, nowsza wersja dokumentu widoku pozostaje tylko do odczytu. API `ustawP
 - Adapter kompozycji wykonano w izolowanym runtime: prywatne teksty i URL-e zostały usunięte; geometria pływająca wróciła w proporcjach innego ekranu; referencja projektu rozwiązała się do adresu wynikającego z Miejsca.
 - Adapter pamięci uruchomiono w izolowanym runtime z rzeczywistym `stanPrzestrzeni`: utworzył widok w wskazanym obszarze prywatnym, zapisał rozszerzenie kompozycji i odczytał stan.
 - Scenariusze lokalny/zdalny uruchomiono w izolowanym runtime z rzeczywistym `stanPrzestrzeni`: przed wyborem brak POST; zachowanie lokalnej wersji zapisało ją jako jedną aktualizację; przyjęcie zdalnej wersji odtworzyło ją bez zapisu.
+- Dziennik przegranej kompozycji przetrwał nową sesję bez kopii bieżącego dokumentu; po ponownym wejściu działa jawne odzyskanie oraz jawne odrzucenie dziennika.
 - Sprawdzono składnię 12 zmienionych modułów/testów przez parser V8 po usunięciu składni import/export do próby parsowania.
 - `twarz/przestrzen/stan.mjs`, `public/jaskinia/przestrzen/stan.mjs` i `public/wspolne/stan-widoku.mjs` były byte-for-byte identyczne przy ostatnim porównaniu.
 - GitHub Actions run `49493725941` na commicie `839844a714a27279c679801d2a5df22132b009c9`: `node --test` — 1085/1085 PASS; `node tools/straznik.mjs --tree HEAD` — PASS; `node tools/drogi.mjs --raport DROGI.md` — 26/26 dokumentów osiągalnych; `git diff --exit-code DROGI.md` — PASS.
