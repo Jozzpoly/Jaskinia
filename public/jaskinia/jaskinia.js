@@ -16207,6 +16207,8 @@ Object.assign(TYPES, {
    One domain document, two native shell views. File bytes stay in this tab; only the small manifest is local.
    Sequence-name analysis proposes orders; the author explicitly accepts or edits them. */
 const FMS_SEQ_MAX_HASH_BYTES = 128 * 1024 * 1024;
+const FMS_SEQ_GIF_MAX_FRAMES = 500;
+const FMS_SEQ_GIF_MAX_TOTAL_PIXELS = 250_000_000;
 const FMS_SEQ_MODULES_URL = '/narzedzia/sekwencja/';
 let FMS_SEQ_SERVICES = null;
 let FMS_SEQ_SERVICES_PROMISE = null;
@@ -16425,6 +16427,14 @@ function renderSequenceAuthor(box, c) {
   const gifCancelButton = fmsSeqButton('Anuluj eksport', () => cancelGifExport(), true);
   const gifDownload = fmsSeqEl('a', 'jk-tb fms-sq-button fms-sq-download', 'Pobierz GIF');
   gifDownload.hidden = true;
+  const gifScaleLabel = fmsSeqEl('label', 'fms-sq-fps', 'Skala GIF');
+  const gifScaleSelect = fmsSeqEl('select');
+  for (const [value, label] of [['1', '100%'], ['0.75', '75%'], ['0.5', '50%'], ['0.25', '25%'], ['0.125', '12,5%']]) {
+    const option = fmsSeqEl('option', '', label);
+    option.value = value;
+    gifScaleSelect.append(option);
+  }
+  gifScaleLabel.append(gifScaleSelect);
   gifDownload.setAttribute('aria-label', 'Pobierz wyeksportowany plik GIF');
   const previewButton = fmsSeqButton('Otwórz podgląd', () => {
     const id = c.win.st && c.win.st.documentId;
@@ -16432,7 +16442,7 @@ function renderSequenceAuthor(box, c) {
   }, true);
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
-  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, gifExportButton, gifCancelButton, gifDownload, previewButton, undoButton, redoButton);
+  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, gifScaleLabel, gifExportButton, gifCancelButton, gifDownload, previewButton, undoButton, redoButton);
   newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
@@ -16541,6 +16551,7 @@ function renderSequenceAuthor(box, c) {
     importManifestButton.disabled = locked || !services;
     openSaved.disabled = locked || exporting || !savedSelect.value;
     gifCancelButton.disabled = !exporting;
+    gifScaleSelect.disabled = locked || exporting;
     const activeSources = document ? document.order.map(id => document.sources.find(source => source.id === id)) : [];
     const canExport = !!services?.gif && activeSources.length > 0 && activeSources.every(source => source && source.valid && services.repo.isLinked(document.id, source.id));
     gifExportButton.disabled = locked || exporting || !canExport;
@@ -16701,12 +16712,26 @@ function renderSequenceAuthor(box, c) {
       return;
     }
     const files = sources.map(source => services.repo.file(snapshot.id, source.id));
+    if (files.length > FMS_SEQ_GIF_MAX_FRAMES) {
+      setStatus('Eksport GIF obsługuje maksymalnie ' + FMS_SEQ_GIF_MAX_FRAMES + ' klatek w tej próbie.', 'warn');
+      return;
+    }
+    const scale = Number(gifScaleSelect.value) || 1;
+    const outputWidth = Math.max(1, Math.round(sources[0].width * scale));
+    const outputHeight = Math.max(1, Math.round(sources[0].height * scale));
+    const totalPixels = outputWidth * outputHeight * files.length;
+    if (totalPixels > FMS_SEQ_GIF_MAX_TOTAL_PIXELS) {
+      const maximumScale = Math.sqrt(FMS_SEQ_GIF_MAX_TOTAL_PIXELS / (sources[0].width * sources[0].height * files.length));
+      const supported = [1, 0.75, 0.5, 0.25, 0.125].filter(value => value <= maximumScale).sort((a, b) => b - a)[0];
+      setStatus('Eksport przekracza limit 250 mln pikseli łącznie. Zmniejsz skalę do ' + Math.floor(maximumScale * 100) + '% lub niżej' + (supported ? ' (np. ' + Math.round(supported * 100) + '%).' : '.') , 'warn');
+      return;
+    }
     const token = ++exportToken;
     const jobId = 'seq-' + snapshot.id + '-' + token;
     const settings = {
       fps: snapshot.fps,
       loop: snapshot.mode === 'loop',
-      scale: 1,
+      scale,
       fit: 'contain',
       background: '#ffffff',
       transparent: false,
