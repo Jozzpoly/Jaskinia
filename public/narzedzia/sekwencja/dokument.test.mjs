@@ -31,12 +31,14 @@ test('document and manifest are separate from live File references', () => {
   const repo = createSequenceRepository({ storage, idFactory: prefix => prefix + 'doc-1' });
   const aFile = { fake: 'File A' };
   const bFile = { fake: 'File B' };
-  const created = repo.create({ sources: sources(), proposals: proposals() });
+  const created = repo.create({ sources: sources(), proposals: proposals(), analyzer: { name: 'sequence-names', version: 1 } });
 
   assert.equal(created.document.id, 'seq_doc-1');
+  assert.deepEqual(created.document.provenance.analyzer, { name: 'sequence-names', version: 1 });
+  assert.deepEqual(created.document.provenance.sourceHashes.map(source => source.sha256), ['a'.repeat(64), 'b'.repeat(64), 'c'.repeat(64)]);
   assert.equal(created.persisted, true);
   assert.deepEqual(created.document.order, ['frame-a', 'frame-b', 'note']);
-  assert.ok(storage.values.has('jaskinia:sekwencja:v1:seq_doc-1'));
+  assert.ok(storage.values.has('jaskinia:sekwencja:v2:seq_doc-1'));
   assert.equal(repo.file(created.document.id, 'frame-a'), null, 'manifest never contains live File objects');
 
   const attached = repo.attachCreated(created.document.id, [
@@ -112,15 +114,25 @@ test('two views subscribe to one document; manual order is one undoable transact
   assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'frame-a', 'note']);
   assert.deepEqual(authorChanges.at(-1), ['frame-b', 'frame-a', 'note']);
   assert.deepEqual(previewChanges.at(-1), ['frame-b', 'frame-a', 'note']);
+  assert.deepEqual(repo.get(created.document.id).provenance.decisions.at(-1), {
+    at: repo.get(created.document.id).provenance.decisions.at(-1).at,
+    revision: 1,
+    kind: 'manual-reorder',
+    sourceId: 'frame-a',
+    from: 0,
+    to: 1,
+  });
 
   const undone = repo.undo(created.document.id);
   assert.equal(undone.changed, true);
   assert.deepEqual(repo.get(created.document.id).order, ['frame-a', 'frame-b', 'note']);
   assert.equal(repo.historyState(created.document.id).canRedo, true);
+  assert.equal(repo.get(created.document.id).provenance.decisions.at(-1).kind, 'undo');
 
   const redone = repo.redo(created.document.id);
   assert.equal(redone.changed, true);
   assert.deepEqual(repo.get(created.document.id).order, ['frame-b', 'frame-a', 'note']);
+  assert.equal(repo.get(created.document.id).provenance.decisions.at(-1).kind, 'redo');
   closeAuthor();
   closePreview();
   const length = authorChanges.length;
