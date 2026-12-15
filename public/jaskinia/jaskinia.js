@@ -16217,10 +16217,11 @@ function fmsSeqServices() {
     FMS_SEQ_SERVICES_PROMISE = Promise.all([
       import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-1'),
       import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-1'),
-    ]).then(([names, model]) => {
+      import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-1'),
+    ]).then(([names, model, png]) => {
       const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V1';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
-      FMS_SEQ_SERVICES = { names, model, repo };
+      FMS_SEQ_SERVICES = { names, model, png, repo };
       return FMS_SEQ_SERVICES;
     });
   }
@@ -16254,13 +16255,6 @@ async function fmsSeqHash(file) {
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function fmsSeqIsPng(file) {
-  const expected = [137, 80, 78, 71, 13, 10, 26, 10];
-  if (!file || file.size < expected.length) return false;
-  const head = new Uint8Array(await file.slice(0, expected.length).arrayBuffer());
-  return expected.every((value, i) => head[i] === value);
-}
-
 async function fmsSeqDimensions(file) {
   if (typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(file);
@@ -16279,24 +16273,25 @@ async function fmsSeqDimensions(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-async function fmsSeqInspect(file, index, report) {
+async function fmsSeqInspect(file, index, report, pngModule) {
   const path = String(file.webkitRelativePath || file.name || 'plik ' + (index + 1)).replaceAll('\\', '/');
   let hash = null, valid = false, error = null, warning = null, width = null, height = null;
+  try {
+    const header = await pngModule.inspectPng(file);
+    width = header.width;
+    height = header.height;
+    const decoded = await fmsSeqDimensions(file);
+    valid = decoded.width === width && decoded.height === height;
+    if (!valid) error = 'Wymiary dekodera nie zgadzają się z nagłówkiem PNG.';
+  } catch (e) {
+    error = e && e.message ? e.message : 'Nie można odczytać pliku.';
+  }
   try {
     if (file.size > FMS_SEQ_MAX_HASH_BYTES) warning = 'Plik przekracza 128 MiB — nie otrzyma odcisku do ponownego łączenia.';
     else hash = await fmsSeqHash(file);
     if (!hash && !warning) warning = 'Nie udało się policzyć SHA-256 w tej przeglądarce.';
-    const png = await fmsSeqIsPng(file);
-    if (!png) error = 'Sygnatura bajtów nie jest PNG. Plik pozostaje na liście wejść.';
-    else {
-      const dimensions = await fmsSeqDimensions(file);
-      width = dimensions.width;
-      height = dimensions.height;
-      valid = width > 0 && height > 0;
-      if (!valid) error = 'PNG nie ma prawidłowych wymiarów.';
-    }
-  } catch (e) {
-    error = e && e.message ? e.message : 'Nie można odczytać pliku.';
+  } catch {
+    warning = 'Nie udało się policzyć SHA-256 w tej przeglądarce.';
   }
   if (report) report(index + 1);
   return {
@@ -16314,22 +16309,22 @@ async function fmsSeqInspect(file, index, report) {
   };
 }
 
-async function fmsSeqInspectAll(files, onProgress, alive) {
+async function fmsSeqInspectAll(files, onProgress, alive, pngModule) {
   const out = [];
   for (let i = 0; i < files.length; i++) {
     if (alive && !alive()) throw new Error('Okno zamknięto podczas importu.');
-    const source = await fmsSeqInspect(files[i], i, n => onProgress?.(n, files.length));
+    const source = await fmsSeqInspect(files[i], i, n => onProgress?.(n, files.length), pngModule);
     source.file = files[i];
     out.push(source);
   }
   return out;
 }
 
-function fmsSeqProposal(candidate, sources, index) {
+function fmsSeqProposal(candidate, sources, analysisEntries, index) {
   return {
     id: 'proposal_' + index,
     pattern: candidate.pattern,
-    frameIds: candidate.files.map(frame => sources[frame.sourceIndex].id),
+    frameIds: candidate.files.map(frame => sources[analysisEntries[frame.sourceIndex].sourceIndex].id),
     frameCount: candidate.frameCount,
     firstIndex: candidate.firstIndex,
     lastIndex: candidate.lastIndex,
@@ -16390,7 +16385,7 @@ function fmsSeqAddBaseStyles() {
     '.fms-sq-transport input[type="range"]{flex:1;min-width:80px}',
     '.fms-sq-info{font-size:12px;color:var(--ink-2);min-height:18px}',
     '@media(max-width:520px){.fms-sq{padding:8px}.fms-sq-row{align-items:flex-start}.fms-sq-row-actions{flex-wrap:wrap}}',
-  ].join('\\n');
+  ].join('\n');
   document.head.append(style);
 }
 
@@ -16426,11 +16421,25 @@ function renderSequenceAuthor(box, c) {
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
   tools.append(newFiles, newFolder, relinkFiles, relinkFolder, previewButton, undoButton, redoButton);
+  newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
   const fpsInput = fmsSeqEl('input');
   fpsInput.type = 'number'; fpsInput.min = '1'; fpsInput.max = '60'; fpsInput.step = '1'; fpsInput.value = '24';
   fpsLabel.append(fpsInput);
+  const savedSelect = fmsSeqEl('select');
+  savedSelect.setAttribute('aria-label', 'Zapisane dokumenty Sekwencji');
+  const openSaved = fmsSeqButton('Otwórz zapisany', () => openSavedDocument(), true);
+  tools.append(savedSelect, openSaved);
+
+  const modeLabel = fmsSeqEl('label', 'fms-sq-fps', 'Odtwarzanie');
+  const modeSelect = fmsSeqEl('select');
+  for (const [value, label] of [['loop', 'Pętla'], ['once', 'Jednorazowo']]) {
+    const option = fmsSeqEl('option', '', label);
+    option.value = value;
+    modeSelect.append(option);
+  }
+  modeLabel.append(modeSelect);
 
   const status = fmsSeqEl('div', 'fms-sq-status', 'Wybierz pliki lub katalog renderów, aby utworzyć dokument.');
   const proposalPanel = fmsSeqEl('section', 'fms-sq-panel');
@@ -16448,7 +16457,7 @@ function renderSequenceAuthor(box, c) {
   const outsideList = fmsSeqEl('ul', 'fms-sq-list');
   outsidePanel.append(outsideList);
 
-  root.append(head, tools, fpsLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput);
+  root.append(head, tools, fpsLabel, modeLabel, status, proposalPanel, orderPanel, outsidePanel, fileInput, folderInput, relinkInput, relinkFolderInput);
   box.append(root);
 
   let alive = true;
@@ -16463,13 +16472,45 @@ function renderSequenceAuthor(box, c) {
     status.dataset.kind = kind;
   }
 
+  function refreshSavedDocuments(selectedId = null) {
+    if (!services) return;
+    const documents = services.repo.list();
+    savedSelect.replaceChildren();
+    const empty = fmsSeqEl('option', '', documents.length ? 'Wybierz zapisany dokument…' : 'Brak zapisanych dokumentów');
+    empty.value = '';
+    savedSelect.append(empty);
+    for (const document of documents) {
+      const when = document.updatedAt ? new Date(document.updatedAt).toLocaleString() : '';
+      const option = fmsSeqEl('option', '', (document.title || 'Sekwencja') + ' · ' + document.sources.length + ' źr. · ' + when);
+      option.value = document.id;
+      savedSelect.append(option);
+    }
+    if (selectedId && documents.some(document => document.id === selectedId)) savedSelect.value = selectedId;
+    openSaved.disabled = importing || !savedSelect.value;
+  }
+
+  function openSavedDocument() {
+    if (importing || !services || !savedSelect.value) return;
+    const document = services.repo.get(savedSelect.value);
+    if (!document) {
+      setStatus('Nie można odczytać wybranego manifestu. Nie tworzę pustego zamiennika.', 'warn');
+      refreshSavedDocuments();
+      return;
+    }
+    c.win.st.documentId = document.id;
+    c.save();
+    watchDocument(document.id);
+    renderDocument(document);
+  }
+
   function setImporting(on) {
     importing = !!on;
-    newFiles.disabled = importing;
-    newFolder.disabled = importing;
-    relinkFiles.disabled = importing || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
+    newFiles.disabled = importing || !services;
+    newFolder.disabled = importing || !services;
+    relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
     relinkFolder.disabled = relinkFiles.disabled;
     previewButton.disabled = importing || !lastDoc;
+    openSaved.disabled = importing || !savedSelect.value;
   }
 
   function watchDocument(id) {
@@ -16513,16 +16554,20 @@ function renderSequenceAuthor(box, c) {
   function renderDocument(document) {
     if (!alive || !services || !document) return;
     lastDoc = document;
+    refreshSavedDocuments(document.id);
     const linked = document.sources.filter(source => services.repo.isLinked(document.id, source.id)).length;
     const missing = document.sources.length - linked;
     const persisted = services.repo.persistenceState(document.id);
     summary.textContent = persisted ? 'MANIFEST LOKALNY' : 'TYLKO TA KARTA';
     previewButton.disabled = importing;
-    relinkFiles.disabled = missing === 0;
-    relinkFolder.disabled = missing === 0;
-    undoButton.disabled = !services.repo.historyState(document.id).canUndo;
-    redoButton.disabled = !services.repo.historyState(document.id).canRedo;
+    relinkFiles.disabled = importing || missing === 0;
+    relinkFolder.disabled = importing || missing === 0;
+    undoButton.disabled = importing || !services.repo.historyState(document.id).canUndo;
+    redoButton.disabled = importing || !services.repo.historyState(document.id).canRedo;
+    fpsInput.disabled = importing;
+    modeSelect.disabled = importing;
     fpsInput.value = String(document.fps);
+    modeSelect.value = document.mode || 'loop';
     if (!persisted) setStatus('Manifest nie został zapisany w localStorage (limit lub odmowa przeglądarki). Dokument żyje tylko w tej karcie — wyeksportuj kopię przed zamknięciem.', 'warn');
     else if (missing) setStatus('Dokument ' + document.id + ' · rewizja ' + document.revision + ' · połączone źródła ' + linked + '/' + document.sources.length + '. Brakujące bajty trzeba wskazać ponownie i dopasować SHA-256.', 'warn');
     else setStatus('Dokument ' + document.id + ' · rewizja ' + document.revision + ' · wszystkie źródła są dostępne w tej karcie.', 'good');
@@ -16561,17 +16606,18 @@ function renderSequenceAuthor(box, c) {
 
   async function beginImport(fileList) {
     const files = Array.from(fileList || []);
-    if (!files.length || !alive) return;
+    if (!files.length || !alive || !services) return;
     if (importing) return;
     try {
       setImporting(true);
       c.busy(true);
       setStatus('Inspekcja ' + files.length + ' lokalnych wejść. Odczytuję sygnaturę, dekoduję obraz i liczę SHA-256...', '');
-      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive);
+      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive, services.png);
       if (!alive) return;
       const sources = inspected.map(({ file, ...metadata }) => metadata);
-      const analysis = services.names.createSequenceManifest(inspected.map(item => ({ name: item.name, relativePath: item.path })));
-      const proposals = analysis.candidates.map((candidate, i) => fmsSeqProposal(candidate, sources, i));
+      const analysisEntries = inspected.map((item, sourceIndex) => ({ item, sourceIndex })).filter(entry => entry.item.valid);
+      const analysis = services.names.createSequenceManifest(analysisEntries.map(({ item }) => ({ name: item.name, relativePath: item.path })));
+      const proposals = analysis.candidates.map((candidate, i) => fmsSeqProposal(candidate, sources, analysisEntries, i));
       const created = services.repo.create({ title: 'Sekwencja', sources, proposals });
       services.repo.attachCreated(created.document.id, inspected.map((item, i) => ({ sourceId: sources[i].id, file: item.file })));
       c.win.st.documentId = created.document.id;
@@ -16590,13 +16636,13 @@ function renderSequenceAuthor(box, c) {
   async function relink(fileList) {
     const files = Array.from(fileList || []);
     const id = c.win.st && c.win.st.documentId;
-    if (!files.length || !id || !alive) return;
+    if (!files.length || !id || !alive || !services) return;
     if (importing) return;
     try {
       setImporting(true);
       c.busy(true);
       setStatus('Porównuję lokalne pliki z zapisanym manifestem po SHA-256...', '');
-      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Weryfikacja źródeł: ' + at + '/' + total + '…'), () => alive);
+      const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Weryfikacja źródeł: ' + at + '/' + total + '…'), () => alive, services.png);
       if (!alive) return;
       const result = services.repo.relink(id, inspected.map(item => ({ path: item.path, name: item.name, hash: item.hash, file: item.file })));
       const message = 'Połączono ' + result.linked + ' · brakujące ' + result.missing + ' · dodatkowe ' + result.extras.length + ' · niejednoznaczne ' + result.ambiguous.length + '.';
@@ -16616,10 +16662,19 @@ function renderSequenceAuthor(box, c) {
     const id = c.win.st && c.win.st.documentId;
     if (id && services) services.repo.setFps(id, fpsInput.value);
   });
+  modeSelect.addEventListener('change', () => {
+    const id = c.win.st && c.win.st.documentId;
+    if (id && services) services.repo.setMode(id, modeSelect.value);
+  });
+  savedSelect.addEventListener('change', () => {
+    openSaved.disabled = importing || !services || !savedSelect.value;
+  });
 
   fmsSeqServices().then(ready => {
     if (!alive) return;
     services = ready;
+    refreshSavedDocuments(c.win.st && c.win.st.documentId);
+    setImporting(false);
     const id = c.win.st && c.win.st.documentId;
     const document = id ? services.repo.get(id) : null;
     if (document) {
@@ -16815,7 +16870,6 @@ Object.assign(TYPES, {
     render: renderSequencePreview,
   },
 });
-
 boot();
 
 })();
