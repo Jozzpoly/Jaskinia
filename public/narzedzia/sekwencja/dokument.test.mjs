@@ -14,9 +14,9 @@ function memoryStorage() {
 
 function sources() {
   return [
-    { id: 'frame-a', name: 'turn_001.png', path: 'renders/turn_001.png', hash: 'a'.repeat(64), size: 12, valid: true },
-    { id: 'frame-b', name: 'turn_002.png', path: 'renders/turn_002.png', hash: 'b'.repeat(64), size: 13, valid: true },
-    { id: 'note', name: 'notes.txt', path: 'renders/notes.txt', hash: 'c'.repeat(64), size: 4, valid: false, error: 'nie jest PNG' },
+    { id: 'frame-a', name: 'turn_001.png', path: 'renders/turn_001.png', hash: 'a'.repeat(64), size: 12, type: 'image/png', width: 1, height: 1, valid: true },
+    { id: 'frame-b', name: 'turn_002.png', path: 'renders/turn_002.png', hash: 'b'.repeat(64), size: 13, type: 'image/png', width: 1, height: 1, valid: true },
+    { id: 'note', name: 'notes.txt', path: 'renders/notes.txt', hash: 'c'.repeat(64), size: 4, type: 'text/plain', width: null, height: null, valid: false, error: 'nie jest PNG' },
   ];
 }
 
