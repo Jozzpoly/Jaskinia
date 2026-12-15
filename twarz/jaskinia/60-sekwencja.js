@@ -486,6 +486,144 @@ function renderSequenceAuthor(box, c) {
     }
   }
 
+  async function exportGif() {
+    if (!alive || !services?.gif || importing || exporting || !lastDoc) return;
+    const snapshot = services.repo.get(lastDoc.id);
+    if (!snapshot || !snapshot.order.length) return;
+    const sources = snapshot.order.map(id => snapshot.sources.find(source => source.id === id));
+    if (sources.some(source => !source || !source.valid || !services.repo.file(snapshot.id, source.id))) {
+      setStatus('Eksport wymaga prawidłowych i podłączonych plików dla każdej aktywnej klatki.', 'warn');
+      return;
+    }
+    const files = sources.map(source => services.repo.file(snapshot.id, source.id));
+    const token = ++exportToken;
+    const jobId = 'seq-' + snapshot.id + '-' + token;
+    const settings = {
+      fps: snapshot.fps,
+      loop: snapshot.mode === 'loop',
+      scale: 1,
+      fit: 'contain',
+      background: '#ffffff',
+      transparent: false,
+      dither: false,
+    };
+    exporting = true;
+    refreshActionButtons(snapshot);
+    setStatus('Eksportuję migawkę dokumentu · rewizja ' + snapshot.revision + ' · ' + files.length + ' klatek…');
+    c.busy(true);
+
+    const progress = item => {
+      if (alive && token === exportToken && item?.message) {
+        setStatus(item.message + ' · migawka rewizji ' + snapshot.revision);
+      }
+    };
+    const makeCanvas = (width, height) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    };
+
+    try {
+      let blob = null;
+      if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
+        try {
+          blob = await new Promise((resolve, reject) => {
+            const worker = new Worker(FMS_SEQ_MODULES_URL + 'gif-worker.mjs?v=20261215-1', {
+              type: 'module',
+              name: 'jaskinia-sequence-gif',
+            });
+            exportWorker = worker;
+            exportJobId = jobId;
+            exportReject = reject;
+            worker.onmessage = event => {
+              const message = event.data || {};
+              if (message.jobId !== jobId || token !== exportToken) return;
+              if (message.type === 'progress') progress(message.progress);
+              else if (message.type === 'done') {
+                exportReject = null;
+                resolve(message.blob);
+              } else if (message.type === 'error') {
+                exportReject = null;
+                const error = new Error(message.message || 'Eksport GIF nie powiódł się.');
+                error.name = message.name || 'Error';
+                reject(error);
+              }
+            };
+            worker.onerror = event => {
+              exportReject = null;
+              reject(new Error(event.message || 'Worker eksportu GIF nie uruchomił się.'));
+            };
+            worker.postMessage({ type: 'encode', jobId, files, settings });
+          });
+        } catch (error) {
+          if (token !== exportToken || error?.name === 'AbortError') throw error;
+          exportWorker?.terminate();
+          exportWorker = null;
+          exportJobId = null;
+          exportReject = null;
+          setStatus('Worker GIF niedostępny — kontynuuję lokalnie w karcie.');
+        }
+      }
+      if (!blob) {
+        blob = await services.gif.encodeGif(files, settings, {
+          createCanvas: makeCanvas,
+          isCancelled: () => !alive || token !== exportToken,
+          progress,
+        });
+      }
+      if (!alive || token !== exportToken) return;
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('Enkoder nie zwrócił pliku GIF.');
+      if (exportUrl) URL.revokeObjectURL(exportUrl);
+      exportUrl = URL.createObjectURL(blob);
+      const safeName = String(snapshot.title || snapshot.id).normalize('NFC')
+        .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || snapshot.id;
+      gifDownload.href = exportUrl;
+      gifDownload.download = safeName + '.gif';
+      gifDownload.hidden = false;
+      setStatus('GIF gotowy · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.', 'good');
+    } catch (error) {
+      if (alive && token === exportToken) {
+        setStatus(error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error)), 'warn');
+      }
+    } finally {
+      if (exportWorker && exportJobId === jobId) exportWorker.terminate();
+      if (exportJobId === jobId) {
+        exportWorker = null;
+        exportJobId = null;
+      }
+      if (token === exportToken) {
+        exportReject = null;
+        exporting = false;
+        c.busy(false);
+        refreshActionButtons();
+      }
+    }
+  }
+
+  function cancelGifExport() {
+    if (!exporting) return;
+    const jobId = exportJobId;
+    exportToken++;
+    if (exportWorker && jobId) {
+      try { exportWorker.postMessage({ type: 'cancel', jobId }); } catch { /* worker may already be gone */ }
+      exportWorker.terminate();
+      exportWorker = null;
+      exportJobId = null;
+    }
+    if (exportReject) {
+      const reject = exportReject;
+      exportReject = null;
+      const error = new Error('Eksport anulowany.');
+      error.name = 'AbortError';
+      reject(error);
+    }
+    exporting = false;
+    c.busy(false);
+    refreshActionButtons();
+    if (alive) setStatus('Eksport anulowany. Poprzedni gotowy plik pozostaje dostępny.', 'warn');
+  }
+
   async function importManifest(fileList) {
     const file = Array.from(fileList || [])[0];
     if (!file || importing || !services || !alive) return;
