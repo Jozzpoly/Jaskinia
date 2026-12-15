@@ -419,3 +419,54 @@ test('GO7. granica zapisu z okna (move) oraz odporność na wyjątki w poZapisie
   await g.obsluzWiadomosc(okno3, { jaskinia: 1, type: 'save_state', id: 8, stan: { k: 2 }, pilne: true }, (w) => odp.push(w));
   assert.deepEqual(odp.map((x) => x.ok), [true, true]);
 });
+
+
+test('GO8. read plik returns only bounded, pinned bytes when the face explicitly grants the file capability', async () => {
+  const rzecz = 'f'.repeat(26), odcisk = 'a'.repeat(64), bajty = new Uint8Array([71, 73, 70, 56, 57, 97]).buffer;
+  let odczyty = 0;
+  const g = utworzGospodarzaOkna({
+    pokolenie: 2,
+    czytania: ['plik'],
+    czytajBajty: async (_okno, id, digest) => {
+      odczyty++;
+      assert.equal(id, rzecz);
+      assert.equal(digest, odcisk);
+      return { bajty, typ: 'image/gif', odcisk };
+    },
+  });
+  const okno = { id: 'plik-window', gosc: { id: 'g'.repeat(26), nazwa: 'Viewer', umowa: 'okno/2' } };
+  const odpowiedzi = [];
+  assert.deepEqual(g.powitaj(okno).umie, ['read_file'], 'the host advertises the capability only when configured');
+  await g.obsluzWiadomosc(okno, { jaskinia: 1, type: 'read', what: 'plik', id: 1, rzecz, odcisk }, w => odpowiedzi.push(w));
+  assert.equal(odpowiedzi[0].ok, true);
+  assert.deepEqual(odpowiedzi[0].data, { rzecz, odcisk, typ: 'image/gif', bajty });
+  assert.equal(odczyty, 1);
+});
+
+test('GO9. file reads fail closed for bad digests, absent face permission, oversized bytes and active MIME types', async () => {
+  const rzecz = 'f'.repeat(26), odcisk = 'a'.repeat(64);
+  const okno = { id: 'plik-window', gosc: { id: 'g'.repeat(26), nazwa: 'Viewer', umowa: 'okno/2' } };
+  const disabled = utworzGospodarzaOkna({ pokolenie: 2, czytajBajty: async () => ({ bajty: new ArrayBuffer(1), typ: 'image/png', odcisk }) });
+  const denied = [];
+  await disabled.obsluzWiadomosc(okno, { jaskinia: 1, type: 'read', what: 'plik', id: 1, rzecz, odcisk }, w => denied.push(w));
+  assert.equal(denied[0].ok, false);
+  assert.match(denied[0].error, /nie udostępnia czytania/);
+
+  const malformed = utworzGospodarzaOkna({ pokolenie: 2, czytania: ['plik'], czytajBajty: async () => ({ bajty: new ArrayBuffer(1), typ: 'image/png', odcisk }) });
+  const badDigest = [];
+  await malformed.obsluzWiadomosc(okno, { jaskinia: 1, type: 'read', what: 'plik', id: 2, rzecz, odcisk: 'not-a-digest' }, w => badDigest.push(w));
+  assert.equal(badDigest[0].ok, false);
+  assert.equal(badDigest[0].error.includes('odcisku'), true);
+
+  const oversized = utworzGospodarzaOkna({ pokolenie: 2, czytania: ['plik'], czytajBajty: async () => ({ bajty: new ArrayBuffer(1_500_001), typ: 'image/png', odcisk }) });
+  const tooLarge = [];
+  await oversized.obsluzWiadomosc(okno, { jaskinia: 1, type: 'read', what: 'plik', id: 3, rzecz, odcisk }, w => tooLarge.push(w));
+  assert.equal(tooLarge[0].ok, false);
+  assert.match(tooLarge[0].error, /1 500 000/);
+
+  const active = utworzGospodarzaOkna({ pokolenie: 2, czytania: ['plik'], czytajBajty: async () => ({ bajty: new ArrayBuffer(10), typ: 'text/html', odcisk }) });
+  const unsafe = [];
+  await active.obsluzWiadomosc(okno, { jaskinia: 1, type: 'read', what: 'plik', id: 4, rzecz, odcisk }, w => unsafe.push(w));
+  assert.equal(unsafe[0].ok, false);
+  assert.match(unsafe[0].error, /typ albo odcisk/);
+});
