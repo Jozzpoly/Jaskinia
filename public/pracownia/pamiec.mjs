@@ -148,6 +148,7 @@ async function znajdzLubUtworzWidok(obszar) {
 
 export async function podlaczPamiecPracowni({
   stol,
+  stolPrzedStartem = stol,
   getStolLokalny = () => stol,
   getLicznikZmianLokalnych = () => 0,
   licznikZmianPrzyWejsciu = null,
@@ -261,6 +262,8 @@ export async function podlaczPamiecPracowni({
   const lokalnyStol = getStolLokalny() || stol;
   const lokalnaKompozycja = zapiszKompozycje(lokalnyStol, ekranTeraz());
   const lokalnaTresc = lokalnaKompozycja.ok ? JSON.stringify(lokalnaKompozycja.wartosc) : null;
+  const lokalnaKompozycjaPrzedStartem = zapiszKompozycje(stolPrzedStartem || stol, ekranTeraz());
+  const lokalnaTrescPrzedStartem = lokalnaKompozycjaPrzedStartem.ok ? JSON.stringify(lokalnaKompozycjaPrzedStartem.wartosc) : null;
   const zdalnaTresc = poczatkowa ? JSON.stringify(poczatkowa) : null;
   let wyborLokalnyZdalny = null;
   const przyjmijZdalnaKompozycje = async () => {
@@ -292,7 +295,8 @@ export async function podlaczPamiecPracowni({
     }
     return true;
   };
-  if (poczatkowa && czyLokalnyZapisIstnial && !lokalnieZmienionoPodczasStartu && lokalnaTresc && lokalnaTresc !== zdalnaTresc) {
+  const lokalnyBylRoznyPrzedStartem = czyLokalnyZapisIstnial && lokalnaTrescPrzedStartem && lokalnaTrescPrzedStartem !== zdalnaTresc;
+  if (poczatkowa && lokalnyBylRoznyPrzedStartem && lokalnaTresc) {
     // Starszy lokalny stół może zawierać pracę z okresu bez wejścia albo sprzed uruchomienia synchronizacji.
     // Nie przykrywamy go zapisem z drugiego urządzenia (ani odwrotnie): właściciel wybiera świadomie.
     wymagaWyboruLokalnegoZdalnego = true;
