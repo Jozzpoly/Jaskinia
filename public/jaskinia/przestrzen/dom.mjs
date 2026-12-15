@@ -492,8 +492,18 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const opozn = new Map();
     for (const id of wyswietlane.keys()) { const o = od.dla(id, czas).opoznienie; if (o > 0) opozn.set(id, o); }
     if (opozn.size) { tAnim.opozn = opozn; tAnim.ile0 = tAnim.ile; }
+    // pierwsze wejście w stan stały w tym oknie pokazuje wszystko, jeśli zapisana kamera ucina karty (R2, 15 XII: Muse widział
+    // uciętą górną kartę; scena r2-skok: po przeładowaniu z kamerą 149% 14 kart poza oknem); kolejne K zostawiają kamerę ręki
+    if (doT === 0 && !bylStaly && reka && okno.w > 0) {
+      const kam = reka.kam, k = kam.k;
+      const ucina = [...reka.rzeczy.values()].some((r) => (r.x - kam.x) * k < -1 || (r.y - kam.y) * k < -1 || (r.x + r.w - kam.x) * k > okno.w + 1 || (r.y + r.h - kam.y) * k > okno.h + 1);
+      const c = ucina ? celPokazWszystko() : null;
+      if (c) kameraDo(c, Math.max(1, tAnim.ile));
+    }
+    if (doT === 0) bylStaly = true;
     popros(); rysujPasek();
   }
+  let bylStaly = t === 0;
   function ustawT(v) {
     tAnim = null; suwakCzas = performance.now();
     const n = tnij(v, 0, 1);
