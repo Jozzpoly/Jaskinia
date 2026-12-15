@@ -122,19 +122,29 @@ function lokalnyMagazynSesji(widok) {
         try { localStorage.setItem(k, v); } catch { /* licznik jest pomocniczy */ }
         return;
       }
+      const poprzedni = sesja.get(k);
       sesja.set(k, v);
       if (k !== kluczDokumentu) return;
       try {
+        const poprzedniZapis = JSON.parse(poprzedni || 'null');
         const zapis = JSON.parse(v || 'null');
+        const poprzednie = ustapioneKompozycji(poprzedniZapis?.ustapione).reszta;
         const ustapione = ustapioneKompozycji(zapis?.ustapione);
+        const obecne = ustapioneKompozycji(JSON.parse(odczytajDziennik() || 'null')?.ustapione).reszta;
+        const podpis = (lista) => JSON.stringify(lista);
+        const poprzedniPodpis = podpis(poprzednie);
+        const obecnyPodpis = podpis(obecne);
         if (zapis?.v === 2 && ustapione.reszta.length) {
+          // Karta z nieaktualnym stanem sesyjnym nie może odtworzyć dziennika,
+          // który inna karta świadomie już skasowała albo zastąpiła.
+          if (poprzednie.length && podpis(ustapione.reszta) === poprzedniPodpis && obecnyPodpis !== poprzedniPodpis) return;
           localStorage.setItem(k, JSON.stringify({ v: 2, ustapione }));
-        } else {
+        } else if (poprzednie.length && obecnyPodpis === poprzedniPodpis) {
+          // Usuwamy tylko dziennik, który ta karta sama widziała i rozstrzygnęła.
+          // Zwykły zapis z innej karty nie może skasować cudzego odzyskiwania.
           localStorage.removeItem(k);
         }
-      } catch {
-        try { localStorage.removeItem(k); } catch { /* dziennik jest pomocniczy */ }
-      }
+      } catch { /* przy błędzie parsowania zachowujemy ostatni trwały dziennik */ }
     },
   };
 }
