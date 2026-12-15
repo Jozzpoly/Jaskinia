@@ -617,7 +617,7 @@ async function readFileForGuestNow(o, rzecz, odcisk) {
   const typ = (r.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
   const etag = (r.headers.get('etag') || '').replace(/^"(.*)"$/, '$1');
   if (!GOSC_TYPY_PLIKOW.has(typ) || etag !== odcisk) throw new Error(t('Miejsce zwróciło niezgodny typ albo odcisk pliku'));
-  const kosztWierszy = /wiersze-czytane=(\\d+)/.exec(r.headers.get('x-koszt') || '');
+  const kosztWierszy = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += kosztWierszy ? Number(kosztWierszy[1]) : 50;
   const bajty = await r.arrayBuffer();
   if (bajty.byteLength < 1 || bajty.byteLength > 1_500_000) throw new Error(t('plik jest pusty albo przekracza 1 500 000 bajtów'));
