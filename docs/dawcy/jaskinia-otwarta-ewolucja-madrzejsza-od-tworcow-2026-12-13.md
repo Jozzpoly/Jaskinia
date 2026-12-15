@@ -1230,3 +1230,47 @@ Ostatni zakończony run [49375260800](https://github.com/Jozzpoly/Jozz-Cave-Work
 Jedno ważne rozdzielenie: zmiana offsetu mogła już nastąpić przed odczytem historii w DOM. Test sprawdza `canUndo` po `pointerup`, ale obserwator może zobaczyć poprzedni stan w czasie kolejnej klatki renderu. Jeśli diagnostyka potwierdzi, że gest wszedł i offset się zmienia, trzeba najpierw poczekać na odświeżenie wskaźnika historii; nie należy na tej podstawie zmieniać semantyki modelu. Jeśli diagnostyka wykaże, że pointerdown nie trafił w uchwyt, wracamy do geometrii/hit-testu. To dwa różne błędy.
 
 **Bramy nadal otwarte:** pełny red-team gestu, G0 porównanie A/B, test w Operze, prawdziwy asset/ruch 3D, test Właściciela, zapis edytowalnego projektu i zgodność z aktualnym hostem Jaskinii Opusa/Astry. R3 pozostaje małym dawcą sprawczości w starej powłoce, nie produkcyjnym Studio.
+
+
+### 26.17. Korekta fundamentu pracowni: nowy Dom, nie stary Workbench
+
+**Punkt odniesienia:** nowa Jaskinia, gałąź main, commit bazowy PR #213: `af252d030e5872bda1954457027de3f08046d40a`. Ten rozdział koryguje wcześniejsze rozpoznanie oparte zbyt mocno na podobieństwie interfejsów.
+
+Najważniejsze rozróżnienie: `Jozzpoly/Jozz-Cave-Workbench` jest dawcą historii, zachowań i eksperymentów. Nie jest bazą nowego Studio. Nowe Studio ma powstać w repozytorium `Jozzpoly/Jaskinia`, na rzeczach, prawach, wersjach i historii nowego Miejsca. Nie przenosimy tam starego menedżera okien ani jego monolitycznej architektury.
+
+#### Trzy obecne twarze, trzy różne statusy
+
+1. **`/jaskinia/` — działająca twarz na nowym Domu, lecz z odziedziczonym modelem stanu.** Kod twarzy został przeniesiony ze starej Jaskini v6.4.1 na nowy Worker. Stan właściciela jest już synchronizowany przez `stan-jaskini/1` między urządzeniami; `localStorage` pełni rolę szybkiej pamięci i cache. To ważne: nie wolno twierdzić, że cała twarz jest wyłącznie lokalna. Jednocześnie do Miejsca trafia nadal cały dokument `jaskinia:v3` — układy, okna, zapisy i kopie w jednym legacy-shaped blobie. Nie jest to jeszcze natywny model pracowni rozłożony na rzeczy Domu.
+2. **`/pracownia/` — nowa próba interfejsu, nie stara powłoka przeniesiona do nowej ścieżki.** Jej kod używa nowego silnika ręki `Reka`, nowej geometrii okien i własnego modelu podziałów; zachowanie starej powłoki jest inspiracją, nie jej kodem. Pracownia czyta dane Miejsca różnicą, ale jej stół, Ściana, grupy, karteczki, uwagi i widoki są nadal zapisywane pod osobnymi kluczami `localStorage`. Nie zapisuje jeszcze układu do Miejsca. Jest najlepszym obecnym dawcą ergonomii nowego stanowiska, ale nie jest ukończonym fundamentem.
+3. **`/warsztat/` i natywna Przestrzeń — dawcze mechanizmy na nowym modelu.** `widok/1` przechowuje układ i regułę, `miejsce/1` oraz `grupa/1` opisują elementy na widoku, a `twarz/przestrzen/stan.mjs` ma lokalną pracę bez zatrzymywania, oszczędny zapis do Miejsca, scalanie trójstronne, raport przegranych zmian i ograniczenia budżetu. To cenniejsza podstawa modelu niż kopiowanie starego okna; pozostaje jednak próbą wymagającą testu w pełnym stanowisku.
+
+#### Co nowy Dom już rozumie
+
+- `widok/1` — nazwany widok z własnym dokumentem układu i regułą.
+- `miejsce/1` oraz `grupa/1` — położenia i grupy jako rzeczy z historią oraz prawami.
+- `okno/2` — instancja narzędzia-gościa na konkretnym widoku i w konkretnej roli; ma własne położenie, rozmiar, stan otwarcia i wersję gościa.
+- `chwila/1` — zapamiętany akt widoku, z którego można przywrócić układ przez `przywroc-uklad`.
+- `siedlisko/1` — odrębna, trwała instancja uruchomionego świata. Nie należy jej mylić z dokumentem źródłowym ani stanem całej pracowni.
+
+Testy `worker/okno-2.test.mjs` dowodzą kształtu i semantyki `okno/2` w jądrze: tożsamości okien, ról A/B, przywracania układu i izolacji okien różnych uczestników. Nie dowodzą jeszcze, że `/pracownia/` zapisuje i odtwarza swoje prawdziwe okna przez ten model.
+
+#### Pierwsza próba nowego Studio
+
+Nie zaczynać od transferu plików, nowego RPC ani kolejnego menedżera okien. Najpierw należy przeprowadzić jeden pionowy, odwracalny test ciągłości stanowiska na `/pracownia/`:
+
+1. Utworzyć własny widok stanowiska w Miejscu.
+2. Otworzyć w nim dwa różne organy jako osobne instancje z własną tożsamością i wersją.
+3. Zmienić ich rozmieszczenie i rozmiar, zapisać układ, zamknąć kartę i wrócić.
+4. Otworzyć ten sam widok na drugim urządzeniu i sprawdzić, czy wraca ta sama kompozycja, bez skopiowania prywatnego stanu roboczego organów.
+5. Zmienić układ równolegle na dwóch urządzeniach; konflikt ma być widoczny i rozstrzygalny, bez cichej utraty pracy.
+6. Zamknąć jedno okno i potwierdzić, że nie znika ani rzecz narzędzia, ani dokument, ani żywy świat, który to okno tylko przedstawia.
+
+To jest falsyfikator FM1: **czy stanowisko jest trwałą, osobistą kompozycją rzeczy Domu, a nie zrzutem pamięci jednej strony?** Dopiero po jego przejściu warto testować przekaz źródłowego pliku między organami. Dla tego późniejszego kroku istnieją już `plik/1`, `bajty/1` i bezpieczne pobieranie bajtów oczami czytającego; aktualna lista odczytów dostępna oknu gościa nie obejmuje jednak jeszcze trasy bajtów.
+
+#### F1 odzyskany, ale nie scalony
+
+F1 GIF Maker i widok Sekwencji są odzyskane w gałęzi `experiment/sequence-workbench-bridge` repozytorium nowej Jaskini. To potwierdza odzyskanie konkretnej pracowni sekwencji obrazów, nie całego Frame Maker Studio i nie jej integrację z nowym stanowiskiem. Gałąź była rozbieżna względem `main` (100 commitów do przodu i 1 do tyłu w porównaniu wykonanym 15 grudnia); nie wolno scalać jej w całości. Należy przenosić wyłącznie konkretne, niezależnie sprawdzone części, gdy będą potrzebne.
+
+R3, R2 i część JURE pozostają dawcami zachowań i eksperymentów ze starego Workbencha. Nie są bazą nowego Studio. W szczególności nie wolno przenosić całej starej powłoki tylko dlatego, że potrafi już wyświetlić eksperyment.
+
+**Decyzja robocza:** nowa Jaskinia dostarcza prawdę, prawa, historię i tożsamość; Pracownia jest kandydatem interfejsu; wyspecjalizowane organy zachowują własne modele domenowe; źródła, wykonanie i wyniki pozostają odrębnymi rzeczami. Nie awansować żadnej z tych prób do fundamentu przed przejściem testu FM1 w rzeczywistym użyciu.
