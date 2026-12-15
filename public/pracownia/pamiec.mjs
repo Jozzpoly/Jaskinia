@@ -135,12 +135,14 @@ function lokalnyMagazynSesji(widok) {
         const poprzedniPodpis = podpis(poprzednie);
         const obecnyPodpis = podpis(obecne);
         if (zapis?.v === 2 && ustapione.reszta.length) {
-          // Karta może zmienić trwały dziennik tylko wtedy, gdy nadal odpowiada on
-          // ostatniemu stanowi, który ta karta widziała. Chroni to także przed kartą,
-          // która wystartowała bez konfliktu, a potem próbuje zapisać własny konflikt
-          // nad dziennikiem utworzonym już przez inną kartę.
-          if (obecnyPodpis !== poprzedniPodpis) return;
-          localStorage.setItem(k, JSON.stringify({ v: 2, ustapione }));
+          // Trwały dziennik jest jednym nierozstrzygniętym wyborem. Żadna karta nie
+          // zastępuje go inną przegraną kompozycją; nowa praca pozostaje w jedynym
+          // trwałym stole Pracowni, a wrapper dogon() nie przykrywa jej zwycięzcą z Miejsca.
+          // Nie pozwalamy też starej karcie wskrzesić wpisu, który ktoś już rozstrzygnął.
+          if (obecne.length && obecnyPodpis !== podpis(ustapione.reszta)) return;
+          if (!obecne.length && obecnyPodpis !== poprzedniPodpis
+            && podpis(ustapione.reszta) === poprzedniPodpis) return;
+          if (!obecne.length) localStorage.setItem(k, JSON.stringify({ v: 2, ustapione }));
         } else if (poprzednie.length && obecnyPodpis === poprzedniPodpis) {
           // Usuwamy tylko dziennik, który ta karta sama widziała i rozstrzygnęła.
           // Zwykły zapis z innej karty nie może skasować cudzego odzyskiwania.
