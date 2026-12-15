@@ -182,10 +182,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const u = h('span', { class: 'prz-u' }), nowe = h('i', { class: 'prz-nowe', title: t_('nowe od ostatniej wizyty') });
     const syg = h('div', { class: 'prz-syg' }, nowe, u);
     const blask = h('i', { class: 'prz-blask', 'aria-hidden': 'true' });
-    kb.append(blask, pas, glowa, czesci.opis, czesci.cytat, czesci.czeka, czesci.ostatni, czesci.krok, czesci.pr, czesci.autorzy, czesci.rodzina, czesci.wykres, stopka);
+    // obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką
+    const obraz = h('div', { class: 'prz-obraz', hidden: true, 'aria-hidden': 'true' });
+    kb.append(blask, pas, glowa, czesci.opis, czesci.cytat, czesci.czeka, czesci.ostatni, czesci.krok, czesci.pr, czesci.autorzy, czesci.rodzina, obraz, czesci.wykres, stopka);
     // sygnały leżą poza płytą (w rzeczy): w kaflu w rogu płyty, w karcie na jej narożniku jak na starej Ścianie
     el.append(kb, syg);
-    const k = { el, kb, pas, blask, glowa, kol, znak, kropka, zyT, imieBox, imie: [imieA, imieB], ia: 0, linie: '', czesci, liczby, nr, stopka, syg, u, nowe, zagraj, zagrajNapis, ostatnie: '', r };
+    const k = { el, kb, pas, blask, glowa, kol, znak, kropka, zyT, imieBox, imie: [imieA, imieB], ia: 0, linie: '', czesci, liczby, nr, stopka, syg, u, nowe, zagraj, zagrajNapis, obraz, obrazSrc: '', ostatnie: '', r };
     wypelnij(k);
     return k;
   }
@@ -198,6 +200,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.ash = !!(rp && rp.life === 'zakończone');
     k.dni = rp && P.wiekDni ? P.wiekDni(rp) : null;
     k.stopien = k.ash ? null : stopienZ(k.dni);
+    // obraz najnowszej wersji: adres w polu `obraz` rzeczy albo jej repo (napis albo { src }); tylko http(s) albo ścieżka
+    // domu. Kto kładzie zdjęcia wersji (linia wersji z obrazem), kładzie tam adres; bez niego rzecz zostaje bez okna, nie udaje
+    const ob = (r.obraz && (r.obraz.src || r.obraz)) || (rp && rp.obraz && (rp.obraz.src || rp.obraz)) || '';
+    const src = typeof ob === 'string' && /^(https?:\/\/|\/)/.test(ob) ? ob : '';
+    if (src !== k.obrazSrc) { k.obrazSrc = src; k.obraz.replaceChildren(); k.obraz.hidden = true; }
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
@@ -252,8 +259,34 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     zam({ co: 'opis', miara: zam({ szer: 1, wys: 1.3 }), od: 165, do: 195 }),
   ]) });
   const IMIE_KARTY_DO = 17;
+  // Wcięcie rodziny w stanie ciekłym (15 XII, Opus czatu): kafel, który stoi na brzegu swojej dzielnicy, jest rysowany
+  // o WCIECIE px dalej od tego brzegu. Odstęp między rodzinami robi się większy niż między kaflami jednej rodziny, a taca
+  // rodziny (rysujDzielnice) czyta się jak pudełko rodziny na starej mapie działek. To wygląd, nie układ: komórki modelu,
+  // z których korzysta ręka (chwyt, upuszczanie), zostają bez zmian. Brzeg poznajemy po prostokącie modelu, nie po
+  // pozycji na ekranie, więc w przejściu wcięcie rośnie płynnie z t.
+  const WCIECIE = 4;
+  let brzegiDla = null, brzegiMapa = null;
+  function brzegiRodzin(ck) {
+    if (!ck) return null;
+    if (brzegiDla === ck) return brzegiMapa;
+    const m = new Map(), tol = 3.6;
+    for (const D of ck.dzielnice || []) {
+      const P0 = D.prostokat; if (!P0) continue;
+      const x0 = P0.x, x1 = P0.x + P0.w, y0 = P0.y + (D.naglowek ? D.naglowek.h : 0), y1 = P0.y + P0.h;
+      for (const id of D.czlonkowie || []) {
+        const q = ck.prostokaty && ck.prostokaty.get(id); if (!q) continue;
+        const e = { l: Math.abs(q.x - x0) <= tol ? 1 : 0, p: Math.abs(x1 - (q.x + q.w)) <= tol ? 1 : 0,
+          g: !D.naglowek && Math.abs(q.y - y0) <= tol ? 1 : 0, d: Math.abs(y1 - (q.y + q.h)) <= tol ? 1 : 0 };
+        if (e.l || e.p || e.g || e.d) m.set(id, e);
+      }
+    }
+    brzegiDla = ck; brzegiMapa = m;
+    return m;
+  }
+
   function rysujKarty(czas) {
-    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno } = stan();
+    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno, ck } = stan();
+    const brzegi = t > 0 ? brzegiRodzin(ck) : null;
     const rs = reka.stan();
     const stanR = new Map(rs.rzeczy.map((r) => [r.id, r]));
     const zazn = t === 0 ? new Set(rs.zaznaczone) : zaznaczone;
@@ -281,9 +314,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         zakryte.set(pod, (zakryte.get(pod) || 0) + ix * iy);
       }
     }
-    for (const [id, p] of wyswietlane) {
+    for (const [id, p0] of wyswietlane) {
       const r = poId.get(id);
       if (!r) continue;
+      const e0 = brzegi && brzegi.get(id), dW = WCIECIE * t;
+      const p = e0 ? { x: p0.x + dW * e0.l, y: p0.y + dW * e0.g, w: p0.w - dW * (e0.l + e0.p), h: p0.h - dW * (e0.g + e0.d) } : p0;
       let k = karty.get(id);
       if (!k) { k = nowaKarta(r); karty.set(id, k); warstwaKart.append(k.el); }
       const sw = Math.max(1, p.w), sh = Math.max(1, p.h);
@@ -479,7 +514,15 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
-    if (P2.wykres.alfa > 0.99) { const reszta = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0); if (reszta > 0) P2.wykres.wys += Math.min(reszta, Math.max(0, sh * 0.3 - P2.wykres.wys)); }
+    // wolne miejsce, którego nic nie wzięło: gdy rzecz ma obraz najnowszej wersji, idzie najpierw w obraz (okno do jej świata
+    // w brzuchu dużego kafla i dużej karty, najwyżej 4:3 szerokości), a rytm zostaje w swojej wysokości; bez obrazu rytm jest
+    // sprężysty jak dotąd (15 XII)
+    let wolne = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0), obrazH = 0;
+    if (k.obrazSrc && wolne >= 48 && sw - padL - padX >= 64) { obrazH = Math.min(wolne - 4, (sw - padL - padX) * 0.75); wolne -= obrazH + 4; }
+    if (!obrazH && P2.wykres.alfa > 0.99 && wolne > 0) P2.wykres.wys += Math.min(wolne, Math.max(0, sh * 0.3 - P2.wykres.wys));
+    if (obrazH && !k.obraz.firstChild) k.obraz.append(h('img', { src: k.obrazSrc, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }));
+    k.obraz.hidden = !obrazH;
+    if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
     // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
     if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
     if (k.wykresSvg) {
@@ -575,7 +618,9 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
-        if (R) { const g = 3; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
+        // taca leży 2 px w głąb dzielnicy: między tacami sąsiednich rodzin zostaje szczelina, a kafle stoją od jej brzegu
+        // o wcięcie i pół odstępu (rysujKarty)
+        if (R) { const g = -2; fx += (R.x - g - fx) * t; fy += (R.y - g - fy) * t; fw += (R.w + 2 * g - fw) * t; fh += (R.h + 2 * g - fh) * t; }
         f.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)`;
         f.style.width = fw.toFixed(1) + 'px'; f.style.height = fh.toFixed(1) + 'px';
         f.style.opacity = R ? '1' : String(aP); // bez dzielnicy w stanie ciekłym (cała rodzina w drobnych) pole gaśnie jak dawniej
