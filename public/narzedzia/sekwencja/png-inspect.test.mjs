@@ -36,5 +36,5 @@ test('rejects a malformed IHDR and zero dimensions before image decoding', async
 
 test('rejects excessive pixel counts before allocating a decoded bitmap', async () => {
   await assert.rejects(inspectPng(pngHeader(5000, 5000)), /16 megapikseli/i);
-  assert.deepEqual(await inspectPng(pngHeader(4000, 4000)), { width: 8000, height: 8000 });
+  assert.deepEqual(await inspectPng(pngHeader(4000, 4000)), { width: 4000, height: 4000 });
 });
