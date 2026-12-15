@@ -33,7 +33,7 @@ Kolejność początkowa jest kolejnością wejścia. Analizator tylko proponuje 
 - Surowe obiekty `File` i ich bajty pozostają w pamięci bieżącej karty. Nie są wysyłane do serwera i nie są serializowane w manifeście.
 - Lokalnie trwały jest wyłącznie mały manifest dokumentu, pod kluczem `jaskinia:sekwencja:v2:<id>`, z limitem 1,5 MB. Przekroczenie limitu albo odmowa `localStorage` jest jawnie pokazywana jako tryb „tylko ta karta”.
 - Manifest można ponownie znaleźć przez listę „Zapisane dokumenty” po otwarciu nowego okna Sekwencji.
-- Ręczny backup manifestu jest eksportowany do JSON i może być zaimportowany w innej przeglądarce/na innym urządzeniu. Import nigdy nie nadpisuje dokumentu o tym samym ID; konflikt wymaga osobnej decyzji. JSON nie zawiera bajtów źródłowych.
+- Ręczny backup manifestu jest eksportowany do JSON i może być zaimportowany w innej przeglądarce/na innym urządzeniu. Import nigdy nie nadpisuje dokumentu o tym samym ID; konflikt wymaga osobnej decyzji. JSON nie zawiera bajtów źródłowych. Import pliku JSON ma limit 8 MiB; trwały zapis w `localStorage` nadal ma limit 1,5 MB, więc większy manifest może działać tylko w bieżącej karcie.
 - Po przeładowaniu źródła trzeba ponownie wskazać. Łączenie używa SHA-256 oraz ścieżki jako rozstrzygnięcia dla identycznych treści. Niejednoznaczny hash nie jest przypinany automatycznie; brakujące źródła pozostają jawne.
 - Hash liczymy dla plików do 128 MiB. Większe pliki mogą być użyte w bieżącej sesji, ale nie otrzymują w tej próbie odcisku do relinkowania.
 - Importer sprawdza bajtową sygnaturę PNG i nagłówek IHDR; nie ufa MIME ani rozszerzeniu. Limit dekodowania wynosi 16 megapikseli na klatkę. Pliki niebędące prawidłowym PNG zostają w źródłach z błędem, ale nie wchodzą do automatycznych propozycji.
