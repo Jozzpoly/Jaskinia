@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { podlaczPamiecPracowni } from '../public/pracownia/pamiec.mjs';
 import * as U from '../public/pracownia/uklad.mjs';
+import { KLUCZ_BUDZETU } from '../public/wspolne/stan-widoku.mjs';
 
 const OBSZAR = '0123456789abcdefghjkmnpqrs';
 const WIDOK = '1123456789abcdefghjkmnpqrs';
@@ -297,6 +298,53 @@ test('FM1a: lokalny układ sprzed wejścia i zapis Miejsca nie nadpisują się b
 });
 
 
+
+
+test('FM1a: cache silnika nie dubluje lokalnego dokumentu, ale zachowuje licznik budżetu', async (t) => {
+  const zdalny = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  let stol = {
+    wersja: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const handle = await podlaczPamiecPracowni({
+    stol,
+    getStolLokalny: () => stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (nowy) => { stol = nowy; },
+    teraz: () => Date.UTC(2026, 11, 15, 5, 10, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(handle);
+  stol = {
+    ...stol, aktywny: 'lokalny', uklady: [{
+      id: 'lokalny', nazwa: 'Nowa kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  handle.zapisz(stol);
+  assert.equal(await handle.silnik.wyslij(), 'zapisane');
+  assert.equal(mock.lokalneWpisy.has(KLUCZ_BUDZETU), true,
+    'dzienny licznik kosztu zostaje w localStorage między sesjami');
+  assert.equal(mock.lokalneWpisy.has('jaskinia:przestrzen:' + WIDOK), false,
+    'dokument Pracowni nie ma drugiej trwałej kopii pod kluczem ogólnej Przestrzeni');
+  assert.equal(mock.ruchy.length, 1, 'wspólny dokument został zapisany dokładnie raz');
+});
 
 test('FM1a: świeży profil zachowuje gest wykonany przed podłączeniem pamięci', async (t) => {
   const zdalna = {
