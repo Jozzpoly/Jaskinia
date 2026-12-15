@@ -182,10 +182,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const u = h('span', { class: 'prz-u' }), nowe = h('i', { class: 'prz-nowe', title: t_('nowe od ostatniej wizyty') });
     const syg = h('div', { class: 'prz-syg' }, nowe, u);
     const blask = h('i', { class: 'prz-blask', 'aria-hidden': 'true' });
-    kb.append(blask, pas, glowa, czesci.opis, czesci.cytat, czesci.czeka, czesci.ostatni, czesci.krok, czesci.pr, czesci.autorzy, czesci.rodzina, czesci.wykres, stopka);
+    // obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką
+    const obraz = h('div', { class: 'prz-obraz', hidden: true, 'aria-hidden': 'true' });
+    kb.append(blask, pas, glowa, czesci.opis, czesci.cytat, czesci.czeka, czesci.ostatni, czesci.krok, czesci.pr, czesci.autorzy, czesci.rodzina, obraz, czesci.wykres, stopka);
     // sygnały leżą poza płytą (w rzeczy): w kaflu w rogu płyty, w karcie na jej narożniku jak na starej Ścianie
     el.append(kb, syg);
-    const k = { el, kb, pas, blask, glowa, kol, znak, kropka, zyT, imieBox, imie: [imieA, imieB], ia: 0, linie: '', czesci, liczby, nr, stopka, syg, u, nowe, zagraj, zagrajNapis, ostatnie: '', r };
+    const k = { el, kb, pas, blask, glowa, kol, znak, kropka, zyT, imieBox, imie: [imieA, imieB], ia: 0, linie: '', czesci, liczby, nr, stopka, syg, u, nowe, zagraj, zagrajNapis, obraz, obrazSrc: '', ostatnie: '', r };
     wypelnij(k);
     return k;
   }
@@ -198,6 +200,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     k.ash = !!(rp && rp.life === 'zakończone');
     k.dni = rp && P.wiekDni ? P.wiekDni(rp) : null;
     k.stopien = k.ash ? null : stopienZ(k.dni);
+    // obraz najnowszej wersji: adres w polu `obraz` rzeczy albo jej repo (napis albo { src }); tylko http(s) albo ścieżka
+    // domu. Kto kładzie zdjęcia wersji (linia wersji z obrazem), kładzie tam adres; bez niego rzecz zostaje bez okna, nie udaje
+    const ob = (r.obraz && (r.obraz.src || r.obraz)) || (rp && rp.obraz && (rp.obraz.src || rp.obraz)) || '';
+    const src = typeof ob === 'string' && /^(https?:\/\/|\/)/.test(ob) ? ob : '';
+    if (src !== k.obrazSrc) { k.obrazSrc = src; k.obraz.replaceChildren(); k.obraz.hidden = true; }
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
@@ -507,7 +514,15 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const P2 = M.przydzialMiejsca(czesci, wys, dostepne);
     // wykres jest sprężysty: miejsce, którego nic już nie wzięło, idzie w jego wysokość (do 30% rzeczy), więc duży kafel
     // nie zostaje pustą płytą, a wykres w dużym ma rozdzielczość, nie większy krój
-    if (P2.wykres.alfa > 0.99) { const reszta = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0); if (reszta > 0) P2.wykres.wys += Math.min(reszta, Math.max(0, sh * 0.3 - P2.wykres.wys)); }
+    // wolne miejsce, którego nic nie wzięło: gdy rzecz ma obraz najnowszej wersji, idzie najpierw w obraz (okno do jej świata
+    // w brzuchu dużego kafla i dużej karty, najwyżej 4:3 szerokości), a rytm zostaje w swojej wysokości; bez obrazu rytm jest
+    // sprężysty jak dotąd (15 XII)
+    let wolne = dostepne - Object.values(P2).reduce((s0, q) => s0 + q.wys, 0), obrazH = 0;
+    if (k.obrazSrc && wolne >= 48 && sw - padL - padX >= 64) { obrazH = Math.min(wolne - 4, (sw - padL - padX) * 0.75); wolne -= obrazH + 4; }
+    if (!obrazH && P2.wykres.alfa > 0.99 && wolne > 0) P2.wykres.wys += Math.min(wolne, Math.max(0, sh * 0.3 - P2.wykres.wys));
+    if (obrazH && !k.obraz.firstChild) k.obraz.append(h('img', { src: k.obrazSrc, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }));
+    k.obraz.hidden = !obrazH;
+    if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
     // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
     if (P2.wykres.wys > 0.5 && !k.wykresSvg) { const w0 = wykres(r); k.wykresSvg = w0.svg; k.wykresV = w0.v; k.wykresPodpis = h('span', { class: 'prz-wkp' }); k.czesci.wykres.replaceChildren(k.wykresSvg, k.wykresPodpis); }
     if (k.wykresSvg) {
