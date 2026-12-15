@@ -577,13 +577,13 @@ Dodano inspektor liczbowy kotwicy i kierunku obok bezpośrednich uchwytów. Oba 
 
 ### Zakres dowodu i ograniczenia
 
-Na razie istnieje implementacja i rozszerzony test natywnego shellu starej Jaskini. W CI `49459460318` testy modelu/składni, kompilacja, R2 native i R3c native przeszły; pełny workflow czeka jeszcze na regresje layout/state. Po zakończeniu pełny status będzie P2: syntetyczny test E2E w starej powłoce, nie Owner UX PASS, nie aktualny host Jaskini i nie rzeczywisty przypadek 3D.
+CI [49459460318](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49459460318) zakończyło się **SUCCESS** dla HEAD `7a4f75534764a0afc19df747a7cbb9d64a407112`. Wszystkie kroki: model/składnia, kompilacja starej Jaskini, R2 native, R3c native, legacy layout/state i archiwizacja — `success`. Poziom dowodu: **P2 — syntetyczny test E2E w natywnym shellu starej Jaskini**. Nie jest Owner UX PASS, nie dotyczy aktualnego hosta Jaskini ani rzeczywistego assetu 3D.
 
 Pierwsza próba ujawniła, że inspektor został wstawiony pod płótnem i nachodził na obszar uchwytu kierunku; po przeniesieniu do układu obok sceny gest znów jest dostępny. Kolejny błąd testu wynikał z odwołania do zmiennej Node z predykatu uruchamianego w kontekście strony; przekazano wartość jako argument Playwright. Następna awaria dotyczyła testu LIVE: zmieniał on pojedynczy piksel wyłącznie w klatce 1, choć cząstki mogły w danym momencie wyświetlać inne klatki. Test aktualizuje teraz ten sam punkt we wszystkich czterech klatkach. Te awarie nie zostały zamaskowane — każda doprowadziła do korekty kompozycji lub scenariusza testowego.
 
 ### Kryterium rozstrzygnięcia
 
-Nie chodzi o wybór jednego zwycięzcy na siłę. Bezpośrednie uchwyty mogą być lepsze do intuicyjnego, przestrzennego kształtowania relacji; inspektor może być lepszy do precyzyjnego strojenia, powtarzalności i dostępności. Pytanie brzmi, czy oba są komplementarne, czy inspektor dodaje jedynie techniczne pola, których autor nie potrzebuje.
+Nie chodzi o wybór jednego zwycięzcy na siłę. Bezpośrednie uchwyty mogą być lepsze do intuicyjnego, przestrzennego kształtowania relacji; inspektor może być lepszy do precyzyjnego strojenia, powtarzalności i dostępności. Obecny test dowodzi tylko, że oba kanały technicznie edytują tę samą relację i historię. Nie mierzy kosztu poznawczego, intuicyjności ani preferencji autora; te pytania pozostają otwarte. Draft [PR #24](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24) zachowuje to rozróżnienie.
 
 
 ### Granica dalszego transferu do 3D — JURE (odczyt 15 XII 2026)
@@ -593,3 +593,14 @@ JURE pozostaje osobnym, świadomie wstrzymanym projektem; w tej linii odczytano 
 Ważna blokada dowodowa: dokładny glTF użyty w owner-tested BIND-00 (OneSided_Steering_Suspension_Rig.gltf, SHA-256 `fc1e8bd0e298a66fa79c43324708e281073ea8fb7a7aad2728702653705c0ee1`) nie jest przechowywany kanonicznie w repo JURE. Repo wymaga uzyskania dokładnego assetu ze źródła Właściciela i weryfikacji SHA; nie wolno podmieniać go historycznym modelem JV. `src/fixtures/synthetic-rig.ts` jest tylko syntetycznym dokumentem rig, nie zastępuje źródłowej geometrii.
 
 Dlatego kolejny transfer do 3D ma dwie odrębne ścieżki: (1) można przygotować syntetyczny adapter/test interakcji bez udawania realnego assetu; (2) realną falsyfikację na JURE wolno zaliczyć dopiero po uzyskaniu dokładnego źródła i weryfikacji SHA. Nie modyfikować JURE ani nie „naprawiać” BIND-00 przez zamianę singletona na tablicę. Najpierw porównać kompletną ścieżkę SOURCE → authored frames/relations → wiele mapowań → evaluated view → reset/save.
+
+
+### R3c — domknięcie checkpointu i ścieżka do 3D (15 XII 2026)
+
+Po poprawkach pełny CI `49459460318` przeszedł. Rozwiązane problemy testu nie zostały ukryte: inspektor przeniesiono z obszaru nachodzącego na płótno do układu obok sceny; argument predykatu Playwright jawnie przekazuje wartość z kontekstu Node; test LIVE zmienia wspólny piksel we wszystkich czterech klatkach, by nie zależeć od przypadkowego wieku cząstek. Dodano też walidację pustych pól i niezerowego kierunku; niepoprawny szkic pozostaje widoczny, blokuje commit i może być anulowany.
+
+**Ważna korekta interpretacji:** to nie jest pełne A/B UX obiektu/origin kontra gest. A jest inspektorem liczbowym relacji emitera, B bezpośrednimi uchwytami kotwicy/kierunku. Test bada ich techniczny parytet na tej samej relacji, nie to, która metoda jest łatwiejsza dla człowieka. Ostateczny wybór pozostaje otwarty.
+
+W PR [#24](https://github.com/Jozzpoly/Jozz-Cave-Workbench/pull/24) utrzymano Draft, bez merge i bez deploy. `main` pozostaje nietknięty. Brak Owner UX PASS.
+
+**3D/JURE:** odczytane README/STATUS/ARCHITECTURE JURE potwierdzają owner-tested rigid rig foundation i BIND-00, które wykazało działanie jednego exact glTF skin-joint binding oraz sfalsyfikowało singleton jako architekturę wielu reprezentacji. Źródłowy asset `OneSided_Steering_Suspension_Rig.gltf` o SHA-256 `fc1e8bd0e298a66fa79c43324708e281073ea8fb7a7aad2728702653705c0ee1` nie jest w repo JURE. Bez exact assetu nie wolno ogłaszać realnej reprodukcji ani używać historycznej geometrii jako substytutu. Można przygotować syntetyczny test interakcji/adaptera, ale musi pozostać oznaczony jako synthetic; prawdziwa falsyfikacja wymaga dokładnego źródła i SHA. W tej linii JURE pozostaje read-only.
