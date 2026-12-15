@@ -208,7 +208,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (!rp) return;
     const kiedy = P.kiedy ? P.kiedy(rp.last_ts) : '';
     const ile = P.ile ? P.ile(rp.commits || 0, 'commit', 'commity', 'commitów') : `${rp.commits || 0} ${t_('commitów')}`;
-    const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
+    const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : rp.projekt ? t_('nowy projekt') : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
     k.zyT.replaceChildren(h('span', { class: 'prz-zy-a', text: zyA }), ...(zyB ? [h('span', { class: 'prz-zy-s', text: ' · ' }), h('span', { class: 'prz-zy-b', text: zyB })] : []));
     k.dlZycia = [zyA.length, zyB.length];
     const lead = rp.readme && rp.readme.lead ? String(rp.readme.lead) : '';
