@@ -697,6 +697,7 @@ async function przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem = fal
   assert.ok(pierwsza);
 
   let stolDrugiejKarty = JSON.parse(JSON.stringify(stol));
+  const statusyDrugiejKarty = [];
   const drugaKarta = drugaKartaPrzedKonfliktem ? await podlaczPamiecPracowni({
     stol: stolDrugiejKarty,
     stolPrzedStartem: stolDrugiejKarty,
@@ -706,6 +707,7 @@ async function przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem = fal
       stolDrugiejKarty = nowy;
       localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stolDrugiejKarty));
     },
+    onStatus: (s) => statusyDrugiejKarty.push(s),
     teraz: () => Date.UTC(2026, 11, 15, 5, 5, 0),
     zaplanuj: () => 1,
     odwolaj: () => {},
@@ -956,7 +958,9 @@ test('FM1a: karta ze starszym stanem nie nadpisuje dziennika innej przegranej ko
     cechy: { ...mock.view.cechy, uklad: { ...mock.view.cechy.uklad, pracownia: trzeciaZwycieska } },
     zmieniono: '2026-12-15T05:30:00.000Z',
   });
-  await drugaKarta.silnik.dogon(100);
+  // Wywołujemy pełny adapter Pracowni, a nie sam silnik: jego wrapper po dogonieniu
+  // normalnie odtwarza zwycięski układ Miejsca do lokalnego stołu.
+  await drugaKarta.dogon();
 
   const utraconeDrugiejKarty = drugaKarta.silnik.stan().ustapione?.reszta?.find((x) =>
     x.gdzie === 'uklad' && x.klucz === 'pracownia');
@@ -967,7 +971,9 @@ test('FM1a: karta ze starszym stanem nie nadpisuje dziennika innej przegranej ko
     'nowy konflikt ze starszej karty nie zastępuje dziennika zapisanego wcześniej przez inną kartę');
   const zachowanyStol = JSON.parse(localStorage.getItem('jaskinia:pracownia:stol:v1') || 'null');
   assert.equal(zachowanyStol.uklady[0].id, drugaPrzegrana.aktywny,
-    'druga kompozycja pozostaje w jedynym trwałym magazynie stołu jako osobny wybór lokalny');
+    'warstwa Pracowni nie przykrywa lokalnej pracy zwycięskim zapisem Miejsca, dopóki konflikt jest nierozstrzygnięty');
+  assert.equal(statusyDrugiejKarty.some((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function'), true,
+    'właściciel dostaje jawne odzyskanie przegranej kompozycji w tej karcie');
 });
 
 test('FM1a: zwykłe odtworzenie z Miejsca działa w pamięci, gdy localStorage odmawia zapisu', async (t) => {
