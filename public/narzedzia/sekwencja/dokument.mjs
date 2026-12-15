@@ -266,6 +266,11 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     return transact(id, document => { document.fps = Math.max(1, Math.min(60, Math.round(value))); });
   }
 
+  function setMode(id, mode) {
+    const value = mode === 'once' ? 'once' : 'loop';
+    return transact(id, document => { document.mode = value; });
+  }
+
   function undo(id) {
     const document = load(id);
     if (!document) return { changed: false, persisted: false };
@@ -305,5 +310,5 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     };
   }
 
-  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, undo, redo, historyState };
+  return { create, get, subscribe, attachCreated, relink, file, isLinked, persistenceState, move, applyProposal, exclude, include, setFps, setMode, undo, redo, historyState };
 }
