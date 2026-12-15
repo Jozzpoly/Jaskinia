@@ -476,7 +476,11 @@ export async function podlaczPamiecPracowni({
       const wynik = await silnik.dogon(puls.odp.akt);
       if (wynik?.zmieniony || wynik?.scalono) {
         const nowa = silnik.dokument.uklad.pracownia;
-        if (nowa && JSON.stringify(nowa) !== ostatniaKompozycja) odtworz(nowa);
+        const maPrzegranaKompozycje = ustapioneKompozycji(silnik.stan()?.ustapione).reszta.length > 0;
+        // Silnik zna już zwycięski stan Miejsca, ale dopóki właściciel nie rozstrzygnie
+        // przegranego układu, lokalny stół nadal jest jedyną trwałą kopią pracy tej karty.
+        // Nie przykrywamy go automatycznie zwycięską kompozycją z drugiej karty.
+        if (!maPrzegranaKompozycje && nowa && JSON.stringify(nowa) !== ostatniaKompozycja) odtworz(nowa);
       }
     } catch (e) {
       onStatus({ tryb: 'problem', powod: 'siec', opis: 'Nie udało się pobrać zmian Pracowni z Miejsca: ' + String(e?.message || e) });
