@@ -115,11 +115,11 @@ async function fmsSeqInspectAll(files, onProgress, alive, pngModule) {
   return out;
 }
 
-function fmsSeqProposal(candidate, sources, index) {
+function fmsSeqProposal(candidate, sources, analysisEntries, index) {
   return {
     id: 'proposal_' + index,
     pattern: candidate.pattern,
-    frameIds: candidate.files.map(frame => sources[frame.sourceIndex].id),
+    frameIds: candidate.files.map(frame => sources[analysisEntries[frame.sourceIndex].sourceIndex].id),
     frameCount: candidate.frameCount,
     firstIndex: candidate.firstIndex,
     lastIndex: candidate.lastIndex,
@@ -317,10 +317,12 @@ function renderSequenceAuthor(box, c) {
     const persisted = services.repo.persistenceState(document.id);
     summary.textContent = persisted ? 'MANIFEST LOKALNY' : 'TYLKO TA KARTA';
     previewButton.disabled = importing;
-    relinkFiles.disabled = missing === 0;
-    relinkFolder.disabled = missing === 0;
-    undoButton.disabled = !services.repo.historyState(document.id).canUndo;
-    redoButton.disabled = !services.repo.historyState(document.id).canRedo;
+    relinkFiles.disabled = importing || missing === 0;
+    relinkFolder.disabled = importing || missing === 0;
+    undoButton.disabled = importing || !services.repo.historyState(document.id).canUndo;
+    redoButton.disabled = importing || !services.repo.historyState(document.id).canRedo;
+    fpsInput.disabled = importing;
+    modeSelect.disabled = importing;
     fpsInput.value = String(document.fps);
     modeSelect.value = document.mode || 'loop';
     if (!persisted) setStatus('Manifest nie został zapisany w localStorage (limit lub odmowa przeglądarki). Dokument żyje tylko w tej karcie — wyeksportuj kopię przed zamknięciem.', 'warn');
@@ -370,8 +372,9 @@ function renderSequenceAuthor(box, c) {
       const inspected = await fmsSeqInspectAll(files, (at, total) => setStatus('Inspekcja plików: ' + at + '/' + total + '…'), () => alive, services.png);
       if (!alive) return;
       const sources = inspected.map(({ file, ...metadata }) => metadata);
-      const analysis = services.names.createSequenceManifest(inspected.map(item => ({ name: item.name, relativePath: item.path })));
-      const proposals = analysis.candidates.map((candidate, i) => fmsSeqProposal(candidate, sources, i));
+      const analysisEntries = inspected.map((item, sourceIndex) => ({ item, sourceIndex })).filter(entry => entry.item.valid);
+      const analysis = services.names.createSequenceManifest(analysisEntries.map(({ item }) => ({ name: item.name, relativePath: item.path })));
+      const proposals = analysis.candidates.map((candidate, i) => fmsSeqProposal(candidate, sources, analysisEntries, i));
       const created = services.repo.create({ title: 'Sekwencja', sources, proposals });
       services.repo.attachCreated(created.document.id, inspected.map((item, i) => ({ sourceId: sources[i].id, file: item.file })));
       c.win.st.documentId = created.document.id;
