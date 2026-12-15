@@ -555,6 +555,8 @@ export function umowaOkna() {
     '  jk-naglowek, jk-ciche, jk-plyta, jk-karta, jk-lista, jk-wiersz, jk-guzik (jk-guzik glowny), jk-pole, jk-pasek, jk-chip, jk-pusto, jk-kod, jk-zywe, jk-stare, jk-znak',
     '  zmienne: --jk-tlo, --jk-plyta, --jk-tekst, --jk-ciche, --jk-linia, --jk-akcent, --jk-reka, --jk-zywe, --jk-stare, --jk-znak, --jk-kroj, --jk-kroj-kod, --jk-r, --jk-ruch;',
     '  każda rola z look ustawia --jk-<rola> sama, a ostatni look leży w window.jaskiniaWyglad. Wygląd klocków prowadzi linia wyglądu Jaskini; nazwy klas zostają.',
+    '  Ctrl+. działa w Twoim oknie samo: dom dokłada skrót, który prosi twarz o okno „Słowo do agentów” przy Twoim narzędziu (wiadomość flag); słowo leży potem',
+    '  przy Twojej rzeczy razem z zapisem kodu, który wtedy działał. Jeśli używasz Ctrl+. po swojemu, wołaj preventDefault(), a dom się nie wtrąci.',
     '  Przykład: <body class="jk"><div class="jk-pasek"><b class="jk-naglowek">Moje narzędzie</b> <button class="jk-guzik glowny">Zapisz</button></div><ul class="jk-lista"><li class="jk-wiersz">…</li></ul></body>',
     '',
     'Czyimi oczami czyta okno: słabszymi z dwóch, narzędzia i tego, kto okno otworzył, tak samo jak przy ruchu. Narzędzie w oknie właściciela',

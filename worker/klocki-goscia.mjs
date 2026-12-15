@@ -2,12 +2,15 @@
 // Jozz o narzędziu agenta w swoim oknie: „wygląda w chuj słabo, jakby nie pasowało do reszty”, „w chuj nie ergonomiczne”
 // (Commons glos-jozza/2026-12-11-0438-…). Narzędzie żyje w piaskownicy bez sieci (CSP_GOSCIA), więc nie dosięgnie ani
 // arkusza stylów twarzy, ani jej krojów. Dlatego dom sam dokłada do każdego kodu gościa, który wydaje pod /gosc/<zapis>,
-// dwie małe rzeczy na początku <head>:
+// trzy małe rzeczy na początku <head>:
 //   1. style klocków: zmienne --jk-* (role palety z komunikatu look umowy okna) i klasy jk-* (płyta, karta, lista,
 //      wiersz, guzik, pole, pasek, chip, puste miejsce). Wszystko w :where(), czyli o zerowej szczegółowości: własny
 //      styl narzędzia zawsze wygrywa, a narzędzie, które klocków nie używa, wygląda dokładnie tak jak wcześniej;
 //   2. kilkanaście wierszy skryptu, który zamienia komunikat look od gospodarza na zmienne --jk-*, więc klocki idą za
-//      motywem Jaskini (jasny, ciemny, ciepły) bez przeładowania okna.
+//      motywem Jaskini (jasny, ciemny, ciepły) bez przeładowania okna;
+//   3. skrót Ctrl+. (15 XII 2026): klawisze wciśnięte w ramce nie dochodzą do twarzy, więc w oknie narzędzia skrót „słowo do
+//      agentów” nie działał. Skrypt prosi o to okno komunikatem flag umowy okna, który narzędzie i tak może wysłać samo;
+//      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim.
 // Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
 // motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
@@ -57,7 +60,10 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
   + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
   + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
-  + 'window.jaskiniaWyglad=d;});})();';
+  + 'window.jaskiniaWyglad=d;});'
+  + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
+  + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
+  + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
 
