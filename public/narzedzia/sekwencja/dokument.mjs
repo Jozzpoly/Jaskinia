@@ -5,7 +5,7 @@ const HISTORY_LIMIT = 50;
 const DOCUMENT_LIMIT_BYTES = 1_500_000;
 
 const clone = value => JSON.parse(JSON.stringify(value));
-const normalPath = value => String(value || '').replaceAll('\\\\', '/').normalize('NFC');
+const normalPath = value => String(value || '').split(String.fromCharCode(92)).join('/').normalize('NFC');
 const byteLength = value => new TextEncoder().encode(value).length;
 
 function defaultId(prefix) {
