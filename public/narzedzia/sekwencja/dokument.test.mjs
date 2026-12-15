@@ -68,6 +68,56 @@ test('a second repository recovers the manifest but not the original File refere
   assert.equal(afterReload.persistenceState(created.document.id), true);
 });
 
+test('manifest backup can be imported on another device without carrying source bytes', () => {
+  const first = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'export' });
+  const created = first.create({ sources: sources(), proposals: proposals(), analyzer: { name: 'sequence-names', version: 1 } });
+  first.move(created.document.id, 0, 1);
+  const manifest = first.get(created.document.id);
+
+  const second = createSequenceRepository({ storage: memoryStorage() });
+  const result = second.importDocument(manifest);
+  assert.equal(result.imported, true);
+  assert.equal(result.persisted, true);
+  assert.deepEqual(second.get(manifest.id).order, ['frame-b', 'frame-a', 'note']);
+  assert.equal(second.file(manifest.id, 'frame-a'), null);
+  assert.equal(second.get(manifest.id).provenance.decisions.at(-1).kind, 'manual-reorder');
+
+  const repeated = second.importDocument(manifest);
+  assert.equal(repeated.imported, false);
+  assert.equal(repeated.same, true);
+  assert.equal(repeated.conflict, false);
+});
+
+test('manifest import refuses to overwrite a different document with the same ID', () => {
+  const storage = memoryStorage();
+  const repo = createSequenceRepository({ storage, idFactory: prefix => prefix + 'collision' });
+  const original = repo.create({ sources: sources(), proposals: proposals() }).document;
+  const other = JSON.parse(JSON.stringify(original));
+  other.title = 'Different document';
+  const before = repo.get(original.id);
+
+  const result = repo.importDocument(other);
+  assert.equal(result.imported, false);
+  assert.equal(result.conflict, true);
+  assert.deepEqual(repo.get(original.id), before);
+  assert.equal(repo.importDocument({ schema: 'wrong', version: 2, id: 'bad' }).imported, false);
+});
+
+test('partial relinking preserves File references already connected in this session', () => {
+  const repo = createSequenceRepository({ storage: memoryStorage(), idFactory: prefix => prefix + 'partial' });
+  const created = repo.create({ sources: sources(), proposals: proposals() });
+  const keep = { file: 'already linked' };
+  const add = { file: 'just relinked' };
+  repo.attachCreated(created.document.id, [{ sourceId: 'frame-a', file: keep }]);
+  const result = repo.relink(created.document.id, [
+    { hash: 'b'.repeat(64), path: 'new-folder/turn_002.png', file: add },
+  ]);
+  assert.equal(result.linked, 2);
+  assert.equal(result.missing, 1);
+  assert.equal(repo.file(created.document.id, 'frame-a'), keep);
+  assert.equal(repo.file(created.document.id, 'frame-b'), add);
+});
+
 test('relink uses exact hashes, prefers original paths and refuses ambiguous matches', () => {
   const storage = memoryStorage();
   const repo = createSequenceRepository({ storage, idFactory: prefix => prefix + 'relink' });
