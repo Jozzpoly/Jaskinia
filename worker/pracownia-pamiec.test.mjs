@@ -756,7 +756,20 @@ test('FM1a: przegrana kompozycja przeżywa przeładowanie jako sam dziennik odzy
   const odzyskane = statusy.findLast((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function');
   assert.ok(odzyskane, 'po przeładowaniu właściciel nadal widzi wybór odzyskania lub przyjęcia nowszego');
   assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, zwycieska.aktywny);
-  assert.equal(await odzyskane.odzyskaj(), 1);
+  const najnowsza = {
+    v: 1, aktywny: 'zdalna-po-starcie', uklady: [{
+      id: 'zdalna-po-starcie', nazwa: 'Jeszcze nowsza kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-po-starcie', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  mock.ustawZdalnyWidok({
+    ...mock.view,
+    wersja: 9,
+    cechy: { ...mock.view.cechy, uklad: { ...mock.view.cechy.uklad, pracownia: najnowsza } },
+    zmieniono: '2026-12-15T05:14:00.000Z',
+  });
+  assert.equal(await odzyskane.odzyskaj(), 1,
+    'odzyskiwanie najpierw pobiera najnowszy akt z Miejsca');
   assert.equal(przygotowanie.stol.uklady[0].id, przegrana.aktywny,
     'odzyskanie przywraca przegraną kompozycję do stołu i pamięci silnika');
   assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, przegrana.aktywny);
@@ -785,8 +798,21 @@ test('FM1a: świadome przyjęcie nowszego układu usuwa dziennik przegranej komp
   assert.ok(druga);
   const odzyskane = statusy.findLast((s) => s.powod === 'ustapione' && typeof s.przyjmij === 'function');
   assert.ok(odzyskane);
-  assert.equal(await odzyskane.przyjmij(), true);
+  const najnowsza = {
+    v: 1, aktywny: 'zdalna-po-starcie', uklady: [{
+      id: 'zdalna-po-starcie', nazwa: 'Jeszcze nowsza kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-po-starcie', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  mock.ustawZdalnyWidok({
+    ...mock.view,
+    wersja: 9,
+    cechy: { ...mock.view.cechy, uklad: { ...mock.view.cechy.uklad, pracownia: najnowsza } },
+    zmieniono: '2026-12-15T05:14:00.000Z',
+  });
+  assert.equal(await odzyskane.przyjmij(), true,
+    'przyjęcie nowszej wersji najpierw pobiera aktualny akt z Miejsca');
   assert.equal(mock.lokalneWpisy.has(klucz), false,
     'przyjęcie nowszej wersji świadomie odrzuca zachowany dziennik');
-  assert.equal(przygotowanie.stol.uklady[0].id, 'zdalna-zwycieska');
+  assert.equal(przygotowanie.stol.uklady[0].id, najnowsza.aktywny);
 });
