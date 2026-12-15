@@ -256,10 +256,28 @@ export async function podlaczPamiecPracowni({
       onStatus({ tryb: 'w-domu', powod: 'ustapienia-rozwiazane', opis: 'Konflikt został już rozstrzygnięty w Miejscu.' });
       return 0;
     }
+    // Najpierw zapisujemy odzyskaną kompozycję w jej właściwym, lokalnym magazynie.
+    // Dopiero potem silnik usuwa dziennik. Przerwanie między tymi krokami nie może
+    // pozostawić strony bez lokalnego układu i bez jedynej kopii przegranej pracy.
+    const dokument = silnik.dokument;
+    for (const x of utracone.reszta) {
+      if (!Object.hasOwn(x, 'nasze') || x.nasze === undefined) {
+        onStatus({ tryb: 'problem', powod: 'odzyskanie-niepelne', opis: 'Przegrana zmiana usuwała całą kompozycję. Dziennik pozostaje zachowany; wybierz układ z Miejsca albo odzyskaj go po przywróceniu lokalnej kompozycji.' });
+        return 0;
+      }
+      dokument.uklad[x.klucz] = x.nasze;
+    }
+    const odzyskanaKompozycja = dokument.uklad.pracownia;
+    if (!odzyskanaKompozycja || !odtworz(odzyskanaKompozycja)) return 0;
+
+    // Lokalny stół został już zapisany. Teraz można bezpiecznie zatwierdzić
+    // odzyskanie w silniku i usunąć minimalny dziennik konfliktu.
     const ile = silnik?.przywrocMoje?.(utracone) || 0;
-    const wlasne = silnik?.dokument?.uklad?.pracownia;
-    if (wlasne) odtworz(wlasne);
-    onStatus({ tryb: 'w-domu', powod: 'odzyskano', opis: ile ? 'Przywrócono Twoją kompozycję; zapisuję ją w prywatnym widoku.' : 'Nie ma już zmian do odzyskania.' });
+    if (!ile) {
+      onStatus({ tryb: 'problem', powod: 'odzyskanie-niepotwierdzone', opis: 'Lokalna kompozycja została odtworzona, ale silnik nie potwierdził odzyskania. Zachowuję możliwość ponowienia.' });
+      return 0;
+    }
+    onStatus({ tryb: 'w-domu', powod: 'odzyskano', opis: 'Przywrócono Twoją kompozycję; zapisuję ją w prywatnym widoku.' });
     return ile;
   };
   const przyjmijNowsze = async () => {
