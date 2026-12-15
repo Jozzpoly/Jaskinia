@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-15T21:08Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-15T21:12Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6898,6 +6898,12 @@ const EN = {
   'Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.': 'Asleep at the edge: {0}. The button on the edge brings it back.',
   'puść: okno zaśnie przy tej krawędzi': 'let go: the window falls asleep at this edge',
   'z Shiftem: wstaw wzdłuż całej krawędzi': 'with Shift: put it along the whole edge',
+  'puść: zagraj tu w {0}': 'let go: play {0} here',
+  '{0} nie gra w oknie': '{0} does not play in a window',
+  'puść: Karta projektu {0} w tym oknie': 'let go: the project card of {0} in this window',
+  'puść: to okno pokaże {0}': 'let go: this window shows {0}',
+  'puść: zaznacz {0}': 'let go: select {0}',
+  'Karta projektu {0} w pustym oknie': 'the project card of {0} in an empty window',
   'uśpienie okien „{0}”': 'putting the windows “{0}” to sleep',
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
@@ -9128,6 +9134,9 @@ function renderWall(box, c) {
   el.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') lastTouch = Date.now();
     if (e.target.closest('a, button:not(.w2-handle), select, textarea, input')) return;
+    // the right button is the menu's (contextmenu below): it never holds a pointer here, or on systems that open the
+    // menu on the press (Linux, macOS) the held pointer kept the menu shut (a blind hand, 15 Dec)
+    if (e.pointerType === 'mouse' && e.button === 2) return;
     const p = localXY(e);
     ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
     if (ptrs.size === 2 && [...ptrs.values()].every(q => q.type === 'touch')) { startPinch(); e.preventDefault(); return; }
@@ -9177,7 +9186,7 @@ function renderWall(box, c) {
     // przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania”); a finger still pans, it has no wheel button
     else if (g.type === 'press-empty') { if (dist > 4) { if (g.touch) g.type = 'pan'; else { g.type = 'band'; g.add = false; } } }
     if (g.type === 'pan') { cam.cx = g.cam0.cx - dx / cam.z; cam.cy = g.cam0.cy - dy / cam.z; paint(); }
-    else if (g.type === 'move') moveTo(dx, dy, p);
+    else if (g.type === 'move') moveTo(dx, dy, p, e);
     else if (g.type === 'resize') resizeTo(dx, dy, p);
     else if (g.type === 'band') bandTo(p);
     else if (g.type === 'mini') miniJump(p);
@@ -9195,7 +9204,7 @@ function renderWall(box, c) {
     else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }); }
     else if (gg.type === 'press-empty') { if (!cancel) clickEmpty(gg, e); }
     else if (gg.type === 'pan' || gg.type === 'mini') saveCam();
-    else if (gg.type === 'move') endMove(gg, cancel);
+    else if (gg.type === 'move') endMove(gg, cancel, e);
     else if (gg.type === 'resize') endResize(gg, cancel);
     else if (gg.type === 'band') endBand(gg);
     readout.hidden = true;
@@ -9242,11 +9251,16 @@ function renderWall(box, c) {
     els.get(g.k)?.el.classList.remove('lifted');
     el.classList.add('moving');
   }
-  function moveTo(dx, dy, p) {
+  /* one card carried out past the wall's window, over another window: that window says what letting go does there
+     (the owner's R16; ctx.dropOver / ctx.drop in the shell), and the wall stops scrolling after the hand */
+  const outOne = (gg, p) => gg.items.length === 1 && gg.k.startsWith('c:') && (p.x < -6 || p.y < -6 || p.x > W + 6 || p.y > H + 6);
+  function moveTo(dx, dy, p, e) {
     const dwx = dx / cam.z, dwy = dy / cam.z;
     for (const it of g.items) live.set(it.k, { x: it.x0 + dwx, y: it.y0 + dwy, w: it.w, h: it.h });
     g.dwx = dwx; g.dwy = dwy;
     const main = itemByKey(g.k);
+    if (e && c.dropOver && outOne(g, p)) { readout.hidden = true; c.dropOver(g.k.slice(2), e.clientX, e.clientY); paint(); return; }
+    c.dropOver?.(null);
     readout.hidden = false;
     readout.textContent = g.items.length > 1 ? t('Przesuwasz: {0}', tn(g.items.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Przesuwasz: {0}', main?.r ? main.r.short : main?.kind === 'n' ? t('notatkę') : t('ramkę'));
     Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 220) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
@@ -9260,8 +9274,11 @@ function renderWall(box, c) {
     if (!ddx && !ddy) return;
     cam.cx += ddx; cam.cy += ddy; g.sx -= ddx * cam.z; g.sy -= ddy * cam.z;
   }
-  function endMove(gg, cancel) {
+  function endMove(gg, cancel, e) {
     el.classList.remove('moving');
+    // let go over another window: the card goes back to its place on the wall and that window takes the project
+    if (!cancel && e && c.drop && outOne(gg, localXY(e)) && c.drop(gg.k.slice(2), e.clientX, e.clientY)) { live.clear(); paint(); return; }
+    c.dropOver?.(null);
     const moves = gg.items.map(it => ({ k: it.k, x: Math.round(it.x0 + (gg.dwx || 0)), y: Math.round(it.y0 + (gg.dwy || 0)) }));
     live.clear();
     if (cancel || (!gg.dwx && !gg.dwy)) { paint(); return; }
@@ -10547,6 +10564,9 @@ function ctxFor(id, size, repoName) {
     onDispose: fn => { if (rt) rt.disposers.push(fn); },
     openType: (type, opts) => openWinOfType(type, opts),
     rerender: () => { if (rt) { rt.key = null; refreshWin(id); } },
+    // a thing carried out of this window over another one, and let go there (dropThing)
+    dropOver: (name, x, y) => dropOver(name, x, y, id),
+    drop: (name, x, y) => dropThing(name, x, y, id),
   };
 }
 function renderWin(id, key) {
@@ -10987,6 +11007,59 @@ function winBeside(anchor, nid, side, share) {
   }
   if (L.max) L.max = null;
   L.tree = splitAt(L.tree, anchor, side, nid, share);
+}
+
+/* ---------- a thing carried out of its window and let go over another ----------
+   The owner's R16 (21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”): a project card or tile
+   let go over another window does there what that window does with a project. The game window plays it, an empty window
+   becomes its Karta, a window pinned to a project takes this one, and any other window shows the selection. While the
+   hand carries it, the window under it is tinted and a word by the hand says what letting go will do. A window offers
+   this through its context (ctx.dropOver, ctx.drop); a page of its own (the Przestrzeń) through B.HOOK.nadOknem and
+   B.HOOK.upusc. */
+function winAt(x, y, except) {
+  for (const n of document.elementsFromPoint(x, y)) {
+    const w = n.closest && n.closest('section.win');
+    if (!w) continue;
+    const id = w.dataset.id;
+    if (id && id !== except && L.wins[id] && !w.hidden && !w.classList.contains('behind') && !w.classList.contains('off')) return id;
+    if (id === except) continue;
+  }
+  return null;
+}
+function dropWhat(id, name) {
+  const w = L.wins[id], r = R[name];
+  if (!w || !r) return null;
+  if (w.type === 'gra') return r.pages && !r.tab && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
+  if (w.type === 'wybor') return { kind: 'karta', label: t('puść: Karta projektu {0} w tym oknie', r.short) };
+  if (typeOf(w).follows && w.pin) return { kind: 'pin', label: t('puść: to okno pokaże {0}', r.short) };
+  return { kind: 'sel', label: t('puść: zaznacz {0}', r.short) };
+}
+let dropHover = null, dropHint = null;
+function dropOver(name, x, y, from) {
+  const id = name ? winAt(x, y, from) : null, what = id ? dropWhat(id, name) : null;
+  const on = what && what.kind ? id : null;
+  if (dropHover !== on) { if (dropHover) RT.get(dropHover)?.el.classList.remove('cel'); if (on) RT.get(on)?.el.classList.add('cel'); dropHover = on; }
+  if (!what) { dropHint?.remove(); dropHint = null; return null; }
+  if (!dropHint) { dropHint = h('div', { class: 'jk-ghost jk-cel-hint' }, h('b'), h('span')); document.body.append(dropHint); }
+  dropHint.firstChild.textContent = winTitle(id);
+  dropHint.lastChild.textContent = what.label;
+  dropHint.classList.toggle('nie', !what.kind);
+  dropHint.style.left = clamp(x + 16, 8, innerWidth - dropHint.offsetWidth - 8) + 'px';
+  dropHint.style.top = clamp(y + 16, 8, innerHeight - dropHint.offsetHeight - 8) + 'px';
+  return what.label;
+}
+function dropThing(name, x, y, from) {
+  const id = winAt(x, y, from), what = id ? dropWhat(id, name) : null;
+  dropOver(null);
+  if (!what || !what.kind) return false;
+  const w = L.wins[id], r = R[name];
+  if (what.kind === 'gra') { B.HOOK.play(r, { into: id }); return true; }
+  if (what.kind === 'karta') { if (commit(t('Karta projektu {0} w pustym oknie', r.short), () => { w.type = 'karta'; w.st = {}; w.pin = name; })) rememberType('karta'); }
+  else if (what.kind === 'pin') commit(t('przypięcie okna {0} do {1}', tname(id), r.short), () => { w.pin = name; });
+  else select(name, 'drop');
+  focusWin(id);
+  RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700);
+  return true;
 }
 
 /* ---------- gestures: borders ----------
@@ -12104,6 +12177,9 @@ function boot() {
     if (!route(a.getAttribute('href'), true)) logEv(t('link bez celu: {0}', a.getAttribute('href')));
   });
   B.HOOK.go = hash => route(hash, true); // the Library's own links and clicks inside windows
+  // a thing carried out of a window of its own (the Przestrzeń's tiles): from = that window's id (section.win[data-id])
+  B.HOOK.nadOknem = (name, x, y, from) => dropOver(name, x, y, from);
+  B.HOOK.upusc = (name, x, y, from) => dropThing(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
@@ -12118,10 +12194,11 @@ function boot() {
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };
-    const same = games.find(shows);
+    const same = o.into ? null : games.find(shows);
     if (same && !o.beside) { select(r.name); bring(same); return true; }
     if (!o.beside && games.length) {
-      const target = games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
+      // o.into: the game window a thing was let go over (dropThing)
+      const target = games.includes(o.into) ? o.into : games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
       commit(t('gra w oknie: {0}', r.short), () => { pinOthers(target); L.wins[target].pin = r.name; });
       select(r.name);
       bring(target);

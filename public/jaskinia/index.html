@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-15T21:08Z">
+<html lang="pl" data-build="8.0 2026-12-15T21:12Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T21%3A08Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-15T21%3A12Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1101,6 +1101,10 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .win.zasypia { opacity: .4; }
 .win.niesione.zasypia { opacity: .5; }
 .win.jedzie { transition: transform .18s ease-in, opacity .18s ease-in; }
+/* the window a carried thing would land in: a tint, no outline (R16; the owner, 8 Dec 05:32, on outlines) */
+.win.cel::after { content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit; background: color-mix(in srgb, var(--hand) 13%, transparent); }
+.jk-cel-hint.nie { border-color: var(--rule-2); }
+.jk-cel-hint.nie span { color: var(--ink-3); }
 .win.wysuwa { transition: transform .14s ease-out, opacity .14s ease-out; }
 .win.flash { animation: jk-flash .7s ease-out; }
 @keyframes jk-flash { 0% { box-shadow: 0 0 0 3px var(--hand); } 100% { box-shadow: 0 0 0 0 transparent; } }

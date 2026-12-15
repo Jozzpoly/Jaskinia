@@ -384,6 +384,9 @@ function ctxFor(id, size, repoName) {
     onDispose: fn => { if (rt) rt.disposers.push(fn); },
     openType: (type, opts) => openWinOfType(type, opts),
     rerender: () => { if (rt) { rt.key = null; refreshWin(id); } },
+    // a thing carried out of this window over another one, and let go there (dropThing)
+    dropOver: (name, x, y) => dropOver(name, x, y, id),
+    drop: (name, x, y) => dropThing(name, x, y, id),
   };
 }
 function renderWin(id, key) {
@@ -824,6 +827,59 @@ function winBeside(anchor, nid, side, share) {
   }
   if (L.max) L.max = null;
   L.tree = splitAt(L.tree, anchor, side, nid, share);
+}
+
+/* ---------- a thing carried out of its window and let go over another ----------
+   The owner's R16 (21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”): a project card or tile
+   let go over another window does there what that window does with a project. The game window plays it, an empty window
+   becomes its Karta, a window pinned to a project takes this one, and any other window shows the selection. While the
+   hand carries it, the window under it is tinted and a word by the hand says what letting go will do. A window offers
+   this through its context (ctx.dropOver, ctx.drop); a page of its own (the Przestrzeń) through B.HOOK.nadOknem and
+   B.HOOK.upusc. */
+function winAt(x, y, except) {
+  for (const n of document.elementsFromPoint(x, y)) {
+    const w = n.closest && n.closest('section.win');
+    if (!w) continue;
+    const id = w.dataset.id;
+    if (id && id !== except && L.wins[id] && !w.hidden && !w.classList.contains('behind') && !w.classList.contains('off')) return id;
+    if (id === except) continue;
+  }
+  return null;
+}
+function dropWhat(id, name) {
+  const w = L.wins[id], r = R[name];
+  if (!w || !r) return null;
+  if (w.type === 'gra') return r.pages && !r.tab && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
+  if (w.type === 'wybor') return { kind: 'karta', label: t('puść: Karta projektu {0} w tym oknie', r.short) };
+  if (typeOf(w).follows && w.pin) return { kind: 'pin', label: t('puść: to okno pokaże {0}', r.short) };
+  return { kind: 'sel', label: t('puść: zaznacz {0}', r.short) };
+}
+let dropHover = null, dropHint = null;
+function dropOver(name, x, y, from) {
+  const id = name ? winAt(x, y, from) : null, what = id ? dropWhat(id, name) : null;
+  const on = what && what.kind ? id : null;
+  if (dropHover !== on) { if (dropHover) RT.get(dropHover)?.el.classList.remove('cel'); if (on) RT.get(on)?.el.classList.add('cel'); dropHover = on; }
+  if (!what) { dropHint?.remove(); dropHint = null; return null; }
+  if (!dropHint) { dropHint = h('div', { class: 'jk-ghost jk-cel-hint' }, h('b'), h('span')); document.body.append(dropHint); }
+  dropHint.firstChild.textContent = winTitle(id);
+  dropHint.lastChild.textContent = what.label;
+  dropHint.classList.toggle('nie', !what.kind);
+  dropHint.style.left = clamp(x + 16, 8, innerWidth - dropHint.offsetWidth - 8) + 'px';
+  dropHint.style.top = clamp(y + 16, 8, innerHeight - dropHint.offsetHeight - 8) + 'px';
+  return what.label;
+}
+function dropThing(name, x, y, from) {
+  const id = winAt(x, y, from), what = id ? dropWhat(id, name) : null;
+  dropOver(null);
+  if (!what || !what.kind) return false;
+  const w = L.wins[id], r = R[name];
+  if (what.kind === 'gra') { B.HOOK.play(r, { into: id }); return true; }
+  if (what.kind === 'karta') { if (commit(t('Karta projektu {0} w pustym oknie', r.short), () => { w.type = 'karta'; w.st = {}; w.pin = name; })) rememberType('karta'); }
+  else if (what.kind === 'pin') commit(t('przypięcie okna {0} do {1}', tname(id), r.short), () => { w.pin = name; });
+  else select(name, 'drop');
+  focusWin(id);
+  RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700);
+  return true;
 }
 
 /* ---------- gestures: borders ----------
@@ -1941,6 +1997,9 @@ function boot() {
     if (!route(a.getAttribute('href'), true)) logEv(t('link bez celu: {0}', a.getAttribute('href')));
   });
   B.HOOK.go = hash => route(hash, true); // the Library's own links and clicks inside windows
+  // a thing carried out of a window of its own (the Przestrzeń's tiles): from = that window's id (section.win[data-id])
+  B.HOOK.nadOknem = (name, x, y, from) => dropOver(name, x, y, from);
+  B.HOOK.upusc = (name, x, y, from) => dropThing(name, x, y, from);
   B.HOOK.refresh = () => { for (const id of allIds()) { const rt = RT.get(id); if (rt && !typeOf(L.wins[id]).live) rt.key = null; refreshWin(id); } }; // a theme change never restarts a running lab
   /* "Zagraj" (the owner's note, 18 Oct): the plain click changes the game in the game window he is using, so he can try
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
@@ -1955,10 +2014,11 @@ function boot() {
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };
-    const same = games.find(shows);
+    const same = o.into ? null : games.find(shows);
     if (same && !o.beside) { select(r.name); bring(same); return true; }
     if (!o.beside && games.length) {
-      const target = games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
+      // o.into: the game window a thing was let go over (dropThing)
+      const target = games.includes(o.into) ? o.into : games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
       commit(t('gra w oknie: {0}', r.short), () => { pinOthers(target); L.wins[target].pin = r.name; });
       select(r.name);
       bring(target);
