@@ -97,6 +97,7 @@ function srodowisko({ rola = 'wlasciciel', obszary = null, uniewaznijPo = null, 
   };
   return {
     ruchy, odczyty, timery, zadania, kluczTestowy: KLUCZ_TESTOWY,
+    ustawZdalnyWidok(nowy) { view = nowy; akt += 2; },
     get lokalneWpisy() { return new Map(lokal); }, get view() { return view; },
     async sprzataj() {
       for (const [k, d] of poprzednie) {
@@ -648,4 +649,143 @@ test('FM1a: właściciel może wybrać istniejącą kompozycję z Miejsca bez je
   assert.equal(przywrocono.aktywny, 'zdalny');
   assert.equal(przywrocono.uklady[0].nazwa, 'Układ w Miejscu');
   assert.equal(mock.ruchy.length, 0, 'wybór wersji Miejsca nie tworzy nowego zapisu');
+});
+
+
+async function przygotujPrzegranaKompozycje(t) {
+  const zdalny = {
+    v: 1, aktivny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ początkowy', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  zdalny.aktywny = zdalny.aktivny;
+  delete zdalny.aktivny;
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalny } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+  let stol = {
+    wersja: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ początkowy', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const pierwsza = await podlaczPamiecPracowni({
+    stol,
+    stolPrzedStartem: stol,
+    getStolLokalny: () => stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (nowy) => {
+      stol = nowy;
+      localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stol));
+    },
+    teraz: () => Date.UTC(2026, 11, 15, 5, 10, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(pierwsza);
+
+  const przegrana = {
+    wersja: 1, aktywny: 'lokalna-przegrana', uklady: [{
+      id: 'lokalna-przegrana', nazwa: 'Moja przegrana kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  stol = przegrana;
+  localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stol));
+  pierwsza.zapisz(stol);
+
+  const zwycieska = {
+    v: 1, aktywny: 'zdalna-zwycieska', uklady: [{
+      id: 'zdalna-zwycieska', nazwa: 'Nowsza kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-nowszy', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  mock.ustawZdalnyWidok({
+    ...widok,
+    wersja: 8,
+    cechy: { ...widok.cechy, uklad: { ...widok.cechy.uklad, pracownia: zwycieska } },
+    zmieniono: '2026-12-15T05:12:00.000Z',
+  });
+  await pierwsza.dogon();
+
+  return {
+    mock,
+    pierwsza,
+    get stol() { return stol; },
+    ustawStol(nowy) {
+      stol = nowy;
+      localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stol));
+    },
+    zwycieska,
+    przegrana,
+  };
+}
+
+test('FM1a: przegrana kompozycja przeżywa przeładowanie jako sam dziennik odzyskiwania', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t);
+  const { mock, zwycieska, przegrana } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  assert.equal(przygotowanie.stol.uklady[0].id, 'zdalna-zwycieska',
+    'bieżący stół może przyjąć zwycięską wersję z Miejsca');
+  const dziennik = JSON.parse(mock.lokalneWpisy.get(klucz) || 'null');
+  assert.deepEqual(Object.keys(dziennik || {}).sort(), ['ustapione', 'v'],
+    'trwały zapis nie zawiera drugiej kopii dokumentu ani przodka');
+  assert.equal(dziennik.ustapione.reszta[0].gdzie, 'uklad');
+  assert.equal(dziennik.ustapione.reszta[0].klucz, 'pracownia');
+
+  const statusy = [];
+  const druga = await podlaczPamiecPracowni({
+    stol: przygotowanie.stol,
+    stolPrzedStartem: przygotowanie.stol,
+    getStolLokalny: () => przygotowanie.stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: przygotowanie.ustawStol,
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 13, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(druga);
+  const odzyskane = statusy.findLast((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function');
+  assert.ok(odzyskane, 'po przeładowaniu właściciel nadal widzi wybór odzyskania lub przyjęcia nowszego');
+  assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, zwycieska.aktywny);
+  assert.equal(await odzyskane.odzyskaj(), 1);
+  assert.equal(przygotowanie.stol.uklady[0].id, przegrana.aktywny,
+    'odzyskanie przywraca przegraną kompozycję do stołu i pamięci silnika');
+  assert.equal(druga.silnik.dokument.uklad.pracownia.uklady[0].id, przegrana.aktywny);
+  assert.equal(mock.lokalneWpisy.has(klucz), false,
+    'po świadomym odzyskaniu dziennik znika, a nowa praca jest już bieżącą kompozycją');
+  assert.equal(await druga.silnik.wyslij(), 'zapisane');
+  assert.equal(mock.view.cechy.uklad.pracownia.uklady[0].id, przegrana.aktywny);
+});
+
+test('FM1a: świadome przyjęcie nowszego układu usuwa dziennik przegranej kompozycji', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t);
+  const { mock } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  const statusy = [];
+  const druga = await podlaczPamiecPracowni({
+    stol: przygotowanie.stol,
+    stolPrzedStartem: przygotowanie.stol,
+    getStolLokalny: () => przygotowanie.stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: przygotowanie.ustawStol,
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 13, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(druga);
+  const odzyskane = statusy.findLast((s) => s.powod === 'ustapione' && typeof s.przyjmij === 'function');
+  assert.ok(odzyskane);
+  assert.equal(await odzyskane.przyjmij(), true);
+  assert.equal(mock.lokalneWpisy.has(klucz), false,
+    'przyjęcie nowszej wersji świadomie odrzuca zachowany dziennik');
+  assert.equal(przygotowanie.stol.uklady[0].id, 'zdalna-zwycieska');
 });
