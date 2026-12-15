@@ -1128,6 +1128,84 @@ test('FM1a: karta uruchomiona po dzienniku nie zastępuje go nową przegraną ko
     'nowy konflikt jest widoczny w aktywnej karcie');
 });
 
+test('FM1a: po odzyskaniu drugiego konfliktu wcześniejszy dziennik wraca po przeładowaniu jako osobny wybór', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem: true });
+  const { mock, drugaKarta, statusyDrugiejKarty, przegrana } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  assert.ok(drugaKarta);
+
+  const drugaPrzegrana = {
+    v: 1, aktywny: 'druga-przegrana-odzyskiwanie', uklady: [{
+      id: 'druga-przegrana-odzyskiwanie', nazwa: 'Druga przegrana kompozycja', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-druga-przegrana', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  assert.equal(drugaKarta.silnik.ustawPoleUkladu('pracownia', drugaPrzegrana), true);
+  localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify({
+    wersja: 1, aktywny: drugaPrzegrana.aktywny, uklady: drugaPrzegrana.uklady,
+  }));
+  mock.ustawZdalnyWidok({
+    ...mock.view,
+    wersja: 9,
+    cechy: { ...mock.view.cechy, uklad: { ...mock.view.cechy.uklad, pracownia: {
+      v: 1, aktywny: 'trzecia-zwycieska-odzyskiwanie', uklady: [{
+        id: 'trzecia-zwycieska-odzyskiwanie', nazwa: 'Trzecia kompozycja', start: 'przeglad',
+        drzewo: { okno: { id: 'panel-trzecia-zwycieska', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+      }],
+    } } },
+    zmieniono: '2026-12-15T05:30:00.000Z',
+  });
+  await drugaKarta.dogon();
+
+  const odzyskajDruga = statusyDrugiejKarty.findLast((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function');
+  assert.ok(odzyskajDruga, 'drugi konflikt ma jawny wybór odzyskania w aktywnej karcie');
+  assert.equal(await odzyskajDruga.odzyskaj(), 1);
+  const staryDziennik = JSON.parse(mock.lokalneWpisy.get(klucz) || 'null');
+  assert.equal(staryDziennik.ustapione.reszta[0].nasze.uklady[0].id, 'lokalna-przegrana',
+    'odzyskanie drugiej kompozycji nie usuwa pierwszego trwałego dziennika');
+  assert.equal(JSON.parse(localStorage.getItem('jaskinia:pracownia:stol:v1')).uklady[0].id, drugaPrzegrana.aktywny,
+    'druga przegrana kompozycja jest najpierw trwale odzyskana do lokalnego stołu');
+
+  // Symulujemy pełne ponowne wejście. Lokalny stół (druga kompozycja) różni się
+  // od Miejsca, a pierwszy dziennik musi pozostać osobną decyzją po tym wyborze.
+  let stolPoReloadzie = JSON.parse(localStorage.getItem('jaskinia:pracownia:stol:v1'));
+  const statusyPoReloadzie = [];
+  const poReloadzie = await podlaczPamiecPracowni({
+    stol: stolPoReloadzie,
+    stolPrzedStartem: stolPoReloadzie,
+    getStolLokalny: () => stolPoReloadzie,
+    czyLokalnyZapisIstnial: true,
+    przywroc: (nowy) => {
+      stolPoReloadzie = nowy;
+      localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify(stolPoReloadzie));
+    },
+    onStatus: (s) => statusyPoReloadzie.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 40, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(poReloadzie);
+  const wyborLokalnyZdalny = statusyPoReloadzie.findLast((s) =>
+    s.powod === 'rozne-kompozycje' && typeof s.odzyskaj === 'function');
+  assert.ok(wyborLokalnyZdalny,
+    'po przeładowaniu najpierw trzeba świadomie rozstrzygnąć drugą kompozycję');
+  assert.equal(await wyborLokalnyZdalny.odzyskaj(), true,
+    'właściciel zachowuje drugą kompozycję jako bieżący układ w Miejscu');
+  const odzyskajPierwsza = statusyPoReloadzie.findLast((s) =>
+    s.powod === 'ustapione' && typeof s.odzyskaj === 'function');
+  assert.ok(odzyskajPierwsza,
+    'po wyborze lokalnej kompozycji pierwszy dziennik wraca jako osobna decyzja');
+  assert.equal(JSON.parse(mock.lokalneWpisy.get(klucz) || 'null').ustapione.reszta[0].nasze.uklady[0].id,
+    'lokalna-przegrana');
+
+  assert.equal(await odzyskajPierwsza.odzyskaj(), 1,
+    'pierwszą kompozycję można odzyskać dopiero jako osobny, kolejny gest');
+  assert.equal(stolPoReloadzie.uklady[0].id, przegrana.aktywny,
+    'pierwsza przegrana kompozycja wraca do lokalnego stołu');
+  assert.equal(mock.lokalneWpisy.has(klucz), false,
+    'dopiero jawne rozstrzygnięcie pierwszego dziennika usuwa jego trwały wpis');
+});
+
 test('FM1a: zwykłe odtworzenie z Miejsca działa w pamięci, gdy localStorage odmawia zapisu', async (t) => {
   const zdalna = {
     v: 1, aktywny: 'zdalny', uklady: [{
