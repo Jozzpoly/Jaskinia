@@ -37,21 +37,82 @@ function defaultStorage() {
   };
 }
 
+function isRecord(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validViewState(state, sourceIds) {
+  if (!isRecord(state) || !Array.isArray(state.order)) return false;
+  const seen = new Set();
+  if (state.order.some(id => {
+    if (typeof id !== 'string' || !sourceIds.has(id) || seen.has(id)) return true;
+    seen.add(id);
+    return false;
+  })) return false;
+  return Number.isInteger(state.fps) && state.fps >= 1 && state.fps <= 60
+    && (state.mode === 'loop' || state.mode === 'once');
+}
+
 function validDocument(value, id) {
-  if (!value || value.schema !== SCHEMA || value.version !== VERSION || value.id !== id) return false;
+  if (!isRecord(value) || value.schema !== SCHEMA || value.version !== VERSION || value.id !== id || typeof id !== 'string' || !id) return false;
+  if (typeof value.title !== 'string' || value.title.length > 120 || !Number.isInteger(value.revision) || value.revision < 0) return false;
+  if (!Number.isFinite(value.createdAt) || !Number.isFinite(value.updatedAt)) return false;
   if (!Array.isArray(value.sources) || !Array.isArray(value.order) || !Array.isArray(value.proposals)) return false;
-  const sourceIds = new Set(value.sources.map(source => source && source.id).filter(id => typeof id === 'string' && id));
-  if (sourceIds.size !== value.sources.length) return false;
+
+  const sourceIds = new Set();
+  for (const source of value.sources) {
+    if (!isRecord(source) || typeof source.id !== 'string' || !source.id || sourceIds.has(source.id)) return false;
+    if (typeof source.name !== 'string' || typeof source.path !== 'string' || typeof source.valid !== 'boolean') return false;
+    if (!Number.isFinite(source.size) || source.size < 0) return false;
+    if (source.hash !== null && (typeof source.hash !== 'string' || !/^[a-f0-9]{64}$/.test(source.hash))) return false;
+    if (source.width !== null && (!Number.isInteger(source.width) || source.width < 1)) return false;
+    if (source.height !== null && (!Number.isInteger(source.height) || source.height < 1)) return false;
+    if (source.type !== undefined && typeof source.type !== 'string') return false;
+    if (source.error !== undefined && source.error !== null && typeof source.error !== 'string') return false;
+    if (source.warning !== undefined && source.warning !== null && typeof source.warning !== 'string') return false;
+    sourceIds.add(source.id);
+  }
+
   const ordered = new Set(value.order);
-  if (ordered.size !== value.order.length || !value.order.every(frameId => sourceIds.has(frameId))) return false;
+  if (ordered.size !== value.order.length || !value.order.every(frameId => typeof frameId === 'string' && sourceIds.has(frameId))) return false;
   if (!Number.isInteger(value.fps) || value.fps < 1 || value.fps > 60) return false;
-  if (!['loop', 'once'].includes(value.mode)) return false;
-  if (!value.provenance || !Array.isArray(value.provenance.sourceHashes) || !Array.isArray(value.provenance.decisions)) return false;
-  const hashes = new Map(value.provenance.sourceHashes.map(item => [item?.sourceId, item?.sha256]));
-  if (hashes.size !== sourceIds.size || [...sourceIds].some(sourceId => !hashes.has(sourceId))) return false;
-  if ([...hashes.values()].some(hash => hash !== null && !/^[a-f0-9]{64}$/.test(hash))) return false;
-  if (value.provenance.analyzer !== null && (!value.provenance.analyzer || typeof value.provenance.analyzer.name !== 'string' || !Number.isInteger(value.provenance.analyzer.version))) return false;
-  if (!value.history || !Array.isArray(value.history.past) || !Array.isArray(value.history.future)) return false;
+  if (value.mode !== 'loop' && value.mode !== 'once') return false;
+
+  for (const proposal of value.proposals) {
+    if (!isRecord(proposal) || typeof proposal.id !== 'string' || typeof proposal.pattern !== 'string') return false;
+    if (!Array.isArray(proposal.frameIds) || !Number.isInteger(proposal.frameCount) || proposal.frameCount !== proposal.frameIds.length) return false;
+    const proposalIds = new Set(proposal.frameIds);
+    if (proposalIds.size !== proposal.frameIds.length || !proposal.frameIds.every(frameId => typeof frameId === 'string' && sourceIds.has(frameId))) return false;
+    for (const field of ['gaps', 'duplicateIndices', 'ambiguousPaths']) {
+      if (proposal[field] !== undefined && !Array.isArray(proposal[field])) return false;
+    }
+    if (proposal.gaps && proposal.gaps.some(gap => !isRecord(gap) || typeof gap.from !== 'string' || typeof gap.to !== 'string')) return false;
+    if (proposal.duplicateIndices && proposal.duplicateIndices.some(index => typeof index !== 'string')) return false;
+    if (proposal.ambiguousPaths && proposal.ambiguousPaths.some(path => typeof path !== 'string')) return false;
+    if (proposal.requiresReview !== undefined && typeof proposal.requiresReview !== 'boolean') return false;
+  }
+
+  const provenance = value.provenance;
+  if (!isRecord(provenance) || !Array.isArray(provenance.sourceHashes) || !Array.isArray(provenance.decisions)) return false;
+  if (provenance.sourceHashes.length !== sourceIds.size) return false;
+  const hashes = new Map();
+  for (const item of provenance.sourceHashes) {
+    if (!isRecord(item) || typeof item.sourceId !== 'string' || !sourceIds.has(item.sourceId) || hashes.has(item.sourceId)) return false;
+    if (item.sha256 !== null && (typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256))) return false;
+    if (item.path !== undefined && typeof item.path !== 'string') return false;
+    hashes.set(item.sourceId, item.sha256);
+  }
+  if ([...sourceIds].some(sourceId => !hashes.has(sourceId))) return false;
+  if (provenance.analyzer !== null && (!isRecord(provenance.analyzer) || typeof provenance.analyzer.name !== 'string' || !Number.isInteger(provenance.analyzer.version) || provenance.analyzer.version < 1)) return false;
+  if (provenance.decisions.length > 200 || provenance.decisions.some(decision =>
+    !isRecord(decision) || typeof decision.kind !== 'string' || !Number.isFinite(decision.at)
+    || !Number.isInteger(decision.revision) || decision.revision < 0
+  )) return false;
+
+  const history = value.history;
+  if (!isRecord(history) || !Array.isArray(history.past) || !Array.isArray(history.future)) return false;
+  if (history.past.length > HISTORY_LIMIT || history.future.length > HISTORY_LIMIT) return false;
+  if (history.past.some(state => !validViewState(state, sourceIds)) || history.future.some(state => !validViewState(state, sourceIds))) return false;
   return true;
 }
 
@@ -65,9 +126,15 @@ function viewState(document) {
 
 function restoreViewState(document, state) {
   const validIds = new Set(document.sources.map(source => source.id));
-  document.order = (Array.isArray(state.order) ? state.order : []).filter(id => validIds.has(id));
-  document.fps = Math.max(1, Math.min(60, Math.round(Number(state.fps) || 24)));
-  document.mode = state.mode === 'once' ? 'once' : 'loop';
+  const seen = new Set();
+  const proposed = isRecord(state) && Array.isArray(state.order) ? state.order : [];
+  document.order = proposed.filter(id => {
+    if (!validIds.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  document.fps = Math.max(1, Math.min(60, Math.round(Number(state?.fps) || 24)));
+  document.mode = state?.mode === 'once' ? 'once' : 'loop';
 }
 
 export function createSequenceRepository({ storage = defaultStorage(), idFactory = defaultId } = {}) {
