@@ -243,11 +243,11 @@ export function createSequenceRepository({ storage = defaultStorage(), idFactory
     if (validOrder.size !== document.order.length || [...validOrder].some(sourceId => !validSourceIds.has(sourceId))) {
       throw new TypeError('Kolejność zawiera nieznane albo powtórzone źródło.');
     }
-    documents.set(id, document);
-    files.set(id, new Map());
     if (!validDocument(document, id)) {
       throw new TypeError('Dokument sekwencji nie spełnia schematu v2.');
     }
+    documents.set(id, document);
+    files.set(id, new Map());
     const persisted = save(document);
     notify(id);
     return { document: clone(document), persisted };
