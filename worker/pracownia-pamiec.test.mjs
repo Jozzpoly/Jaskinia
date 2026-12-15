@@ -925,6 +925,51 @@ test('FM1a: zapis karty bez dziennika nie usuwa konfliktu zachowanego przez drug
     'zwykły zapis drugiej karty nie kasuje dziennika pierwszej karty');
 });
 
+test('FM1a: karta ze starszym stanem nie nadpisuje dziennika innej przegranej kompozycji', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t, { drugaKartaPrzedKonfliktem: true });
+  const { mock, drugaKarta } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  assert.ok(drugaKarta);
+  const pierwotnyDziennik = JSON.parse(mock.lokalneWpisy.get(klucz) || 'null');
+  assert.equal(pierwotnyDziennik.ustapione.reszta[0].nasze.uklady[0].id, 'lokalna-przegrana');
+
+  const drugaPrzegrana = {
+    v: 1, aktywny: 'druga-karta-przegrana', uklady: [{
+      id: 'druga-karta-przegrana', nazwa: 'Praca drugiej karty', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-drugiej-karty', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  assert.equal(drugaKarta.silnik.ustawPoleUkladu('pracownia', drugaPrzegrana), true);
+  localStorage.setItem('jaskinia:pracownia:stol:v1', JSON.stringify({
+    wersja: 1, aktywny: drugaPrzegrana.aktywny, uklady: drugaPrzegrana.uklady,
+  }));
+
+  const trzeciaZwycieska = {
+    v: 1, aktywny: 'trzecia-zwycieska', uklady: [{
+      id: 'trzecia-zwycieska', nazwa: 'Nowsza praca w Miejscu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-trzeci', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  mock.ustawZdalnyWidok({
+    ...mock.view,
+    wersja: 9,
+    cechy: { ...mock.view.cechy, uklad: { ...mock.view.cechy.uklad, pracownia: trzeciaZwycieska } },
+    zmieniono: '2026-12-15T05:30:00.000Z',
+  });
+  await drugaKarta.silnik.dogon(100);
+
+  const utraconeDrugiejKarty = drugaKarta.silnik.stan().ustapione?.reszta?.find((x) =>
+    x.gdzie === 'uklad' && x.klucz === 'pracownia');
+  assert.equal(utraconeDrugiejKarty?.nasze?.aktywny, drugaPrzegrana.aktywny,
+    'druga karta rzeczywiście wytworzyła własną przegraną wartość');
+  const zachowanyDziennik = JSON.parse(mock.lokalneWpisy.get(klucz) || 'null');
+  assert.equal(zachowanyDziennik.ustapione.reszta[0].nasze.uklady[0].id, 'lokalna-przegrana',
+    'nowy konflikt ze starszej karty nie zastępuje dziennika zapisanego wcześniej przez inną kartę');
+  const zachowanyStol = JSON.parse(localStorage.getItem('jaskinia:pracownia:stol:v1') || 'null');
+  assert.equal(zachowanyStol.uklady[0].id, drugaPrzegrana.aktywny,
+    'druga kompozycja pozostaje w jedynym trwałym magazynie stołu jako osobny wybór lokalny');
+});
+
 test('FM1a: zwykłe odtworzenie z Miejsca działa w pamięci, gdy localStorage odmawia zapisu', async (t) => {
   const zdalna = {
     v: 1, aktywny: 'zdalny', uklady: [{
