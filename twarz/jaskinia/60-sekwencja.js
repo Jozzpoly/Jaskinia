@@ -13,10 +13,11 @@ function fmsSeqServices() {
       import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-3'),
       import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-3'),
       import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-3'),
-    ]).then(([names, model, png]) => {
+      import(FMS_SEQ_MODULES_URL + 'gif-engine.mjs?v=20261215-1'),
+    ]).then(([names, model, png, gif]) => {
       const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V2';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
-      FMS_SEQ_SERVICES = { names, model, png, repo };
+      FMS_SEQ_SERVICES = { names, model, png, gif, repo };
       return FMS_SEQ_SERVICES;
     });
   }
@@ -154,6 +155,8 @@ function fmsSeqAddBaseStyles() {
     '.fms-sq-sub{font-size:12px;color:var(--ink-2);margin:0}',
     '.fms-sq-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
     '.fms-sq-button{min-height:28px;padding:4px 9px}',
+    '.fms-sq-download{display:inline-flex;align-items:center;text-decoration:none;color:inherit}',
+    '.fms-sq-download[hidden]{display:none}',
     '.fms-sq-panel{border:1px solid var(--line,rgba(128,128,128,.35));border-radius:8px;padding:10px;margin:9px 0;background:var(--plate)}',
     '.fms-sq-panel h3{font-size:13px;font-weight:650;margin:0 0 8px}',
     '.fms-sq-status{font-size:12px;color:var(--ink-2);padding:7px 9px;border-radius:6px;background:var(--plate-2);margin:8px 0}',
@@ -213,13 +216,18 @@ function renderSequenceAuthor(box, c) {
   const relinkFolder = fmsSeqButton('Połącz ponownie · katalog', () => relinkFolderInput.click());
   const importManifestButton = fmsSeqButton('Import manifestu', () => manifestInput.click(), true);
   const exportManifestButton = fmsSeqButton('Eksport manifestu', () => exportManifest(), true);
+  const gifExportButton = fmsSeqButton('Eksport GIF', () => { void exportGif(); }, true);
+  const gifCancelButton = fmsSeqButton('Anuluj eksport', () => cancelGifExport(), true);
+  const gifDownload = fmsSeqEl('a', 'jk-tb fms-sq-button fms-sq-download', 'Pobierz GIF');
+  gifDownload.hidden = true;
+  gifDownload.setAttribute('aria-label', 'Pobierz wyeksportowany plik GIF');
   const previewButton = fmsSeqButton('Otwórz podgląd', () => {
     const id = c.win.st && c.win.st.documentId;
     if (id) c.openType('sekwencja_podglad', { free: true, fresh: true, st: { documentId: id } });
   }, true);
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
-  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, previewButton, undoButton, redoButton);
+  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, gifExportButton, gifCancelButton, gifDownload, previewButton, undoButton, redoButton);
   newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
@@ -264,7 +272,22 @@ function renderSequenceAuthor(box, c) {
   let unsubscribe = null;
   let lastDoc = null;
   let importing = false;
-  c.onDispose(() => { alive = false; unsubscribe?.(); });
+  let exporting = false;
+  let exportToken = 0;
+  let exportWorker = null;
+  let exportReject = null;
+  let exportJobId = null;
+  let exportUrl = null;
+  c.onDispose(() => {
+    alive = false;
+    unsubscribe?.();
+    exportToken++;
+    if (exportReject) { const error = new Error('Okno zamknięte podczas eksportu.'); error.name = 'AbortError'; exportReject(error); exportReject = null; }
+    exportWorker?.terminate();
+    exportWorker = null;
+    if (exportUrl) URL.revokeObjectURL(exportUrl);
+    exportUrl = null;
+  });
 
   function setStatus(message, kind = '') {
     status.textContent = message;
@@ -302,16 +325,26 @@ function renderSequenceAuthor(box, c) {
     renderDocument(document);
   }
 
+  function refreshActionButtons(document = lastDoc) {
+    const locked = importing;
+    newFiles.disabled = locked || !services;
+    newFolder.disabled = locked || !services;
+    relinkFiles.disabled = locked || exporting || !services || !document || document.sources.every(source => services.repo.isLinked(document.id, source.id));
+    relinkFolder.disabled = relinkFiles.disabled;
+    previewButton.disabled = locked || !document;
+    exportManifestButton.disabled = locked || !document;
+    importManifestButton.disabled = locked || !services;
+    openSaved.disabled = locked || exporting || !savedSelect.value;
+    gifCancelButton.disabled = !exporting;
+    const activeSources = document ? document.order.map(id => document.sources.find(source => source.id === id)) : [];
+    const canExport = !!services?.gif && activeSources.length > 0 && activeSources.every(source => source && source.valid && services.repo.isLinked(document.id, source.id));
+    gifExportButton.disabled = locked || exporting || !canExport;
+    gifExportButton.textContent = exporting ? 'Eksportuję GIF…' : 'Eksport GIF';
+  }
+
   function setImporting(on) {
     importing = !!on;
-    newFiles.disabled = importing || !services;
-    newFolder.disabled = importing || !services;
-    relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
-    relinkFolder.disabled = relinkFiles.disabled;
-    previewButton.disabled = importing || !lastDoc;
-    exportManifestButton.disabled = importing || !lastDoc;
-    importManifestButton.disabled = importing || !services;
-    openSaved.disabled = importing || !savedSelect.value;
+    refreshActionButtons();
   }
 
   function watchDocument(id) {
@@ -351,6 +384,7 @@ function renderSequenceAuthor(box, c) {
     if (!alive || !services || !document) return;
     lastDoc = document;
     refreshSavedDocuments(document.id);
+    refreshActionButtons(document);
     const linked = document.sources.filter(source => services.repo.isLinked(document.id, source.id)).length;
     const missing = document.sources.length - linked;
     const persisted = services.repo.persistenceState(document.id);
@@ -360,8 +394,8 @@ function renderSequenceAuthor(box, c) {
     importManifestButton.disabled = importing;
     relinkFiles.disabled = importing || missing === 0;
     relinkFolder.disabled = importing || missing === 0;
-    undoButton.disabled = importing || !services.repo.historyState(document.id).canUndo;
-    redoButton.disabled = importing || !services.repo.historyState(document.id).canRedo;
+    undoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canUndo;
+    redoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canRedo;
     fpsInput.disabled = importing;
     modeSelect.disabled = importing;
     fpsInput.value = String(document.fps);
