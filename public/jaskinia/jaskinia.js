@@ -16660,8 +16660,8 @@ function renderSequenceAuthor(box, c) {
   async function importManifest(fileList) {
     const file = Array.from(fileList || [])[0];
     if (!file || importing || !services || !alive) return;
-    if (file.size > 1_500_000) {
-      setStatus('Manifest przekracza limit 1,5 MB. Nie został zaimportowany.', 'warn');
+    if (file.size > 8 * 1024 * 1024) {
+      setStatus('Manifest przekracza limit importu 8 MiB. Nie został zaimportowany.', 'warn');
       return;
     }
     try {
