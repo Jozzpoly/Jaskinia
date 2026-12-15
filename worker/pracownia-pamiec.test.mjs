@@ -296,6 +296,58 @@ test('FM1a: lokalny układ sprzed wejścia i zapis Miejsca nie nadpisują się b
 });
 
 
+
+test('FM1a: świeży profil zachowuje gest wykonany przed podłączeniem pamięci', async (t) => {
+  const zdalna = {
+    v: 1, aktywny: 'zdalny', uklady: [{
+      id: 'zdalny', nazwa: 'Układ z Miejsca', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-zdalny', rodzaj: 'lista' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  const widok = {
+    id: WIDOK, rodzaj: 'widok/1', wersja: 7, obszar: OBSZAR,
+    cechy: { nazwa: 'Pracownia', opis: 'frame-maker-pracownia/1',
+      uklad: { v: 1, miejsca: {}, grupy: [], pracownia: zdalna } },
+    zmieniono: '2026-12-15T05:00:00.000Z',
+  };
+  const mock = srodowisko({ widok });
+  t.after(() => mock.sprzataj());
+
+  // Na wejściu strony nie ma zapisu lokalnego. Po pierwszym renderze, ale zanim
+  // zakończy się początkowe wczytanie danych, właściciel zmienia układ.
+  const licznikPrzyWejsciuStrony = 0;
+  let licznikBiezacy = 1;
+  const lokalnyStol = {
+    wersja: 1, aktywny: 'lokalny', uklady: [{
+      id: 'lokalny', nazwa: 'Układ wykonany od razu', start: 'przeglad',
+      drzewo: { okno: { id: 'panel-lokalny', rodzaj: 'sciana' } }, plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  let przywrocono = null;
+  const statusy = [];
+
+  const handle = await podlaczPamiecPracowni({
+    stol: lokalnyStol,
+    getStolLokalny: () => lokalnyStol,
+    getLicznikZmianLokalnych: () => licznikBiezacy,
+    licznikZmianPrzyWejsciu: licznikPrzyWejsciuStrony,
+    czyLokalnyZapisIstnial: false,
+    przywroc: (stol) => { przywrocono = stol; },
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 0, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+
+  assert.ok(handle);
+  assert.equal(przywrocono, null, 'zdalny widok nie może zastąpić lokalnego gestu');
+  assert.equal(handle.silnik.dokument.uklad.pracownia.uklady[0].id, 'lokalny',
+    'lokalna kompozycja staje się zmianą do zapisania, nie jest traktowana jak domyślny układ');
+  assert.equal(mock.ruchy.length, 0, 'test sprawdza odzyskanie przed wykonaniem zaplanowanego POST');
+  assert.ok(statusy.some((s) => s.powod === 'gotowe' || s.powod === 'zapisuje-lokalna-kompozycje'),
+    'adapter pozostaje aktywny po zachowaniu lokalnej kompozycji');
+});
+
 test('FM1a: świeże urządzenie bez lokalnego zapisu odtwarza kompozycję z Miejsca bez fałszywego konfliktu', async (t) => {
   const zdalna = {
     v: 1, aktywny: 'zdalny', uklady: [{
