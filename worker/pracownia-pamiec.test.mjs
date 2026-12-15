@@ -858,3 +858,39 @@ test('FM1a: odmowa trwałego zapisu lokalnego nie usuwa dziennika odzyskiwania',
   assert.equal(mock.lokalneWpisy.has(klucz), true,
     'przegrana kompozycja pozostaje w dzienniku i może zostać odzyskana później');
 });
+
+test('FM1a: wybór kompozycji z Miejsca nie kasuje osobnego dziennika przegranej pracy', async (t) => {
+  const przygotowanie = await przygotujPrzegranaKompozycje(t);
+  const { mock } = przygotowanie;
+  const klucz = 'jaskinia:przestrzen:' + WIDOK;
+  const lokalny = {
+    wersja: 1, aktywny: 'inna-lokalna-praca', uklady: [{
+      id: 'inna-lokalna-praca', nazwa: 'Lokalna praca niezależna od konfliktu',
+      start: 'przeglad', drzewo: { okno: { id: 'panel-inny-lokalny', rodzaj: 'notatki', tekst: 'zostaje lokalnie' } },
+      plywajace: [], zwiniete: [], pelne: null,
+    }],
+  };
+  przygotowanie.ustawStol(lokalny);
+  const statusy = [];
+  const druga = await podlaczPamiecPracowni({
+    stol: lokalny,
+    stolPrzedStartem: lokalny,
+    getStolLokalny: () => przygotowanie.stol,
+    czyLokalnyZapisIstnial: true,
+    przywroc: przygotowanie.ustawStol,
+    onStatus: (s) => statusy.push(s),
+    teraz: () => Date.UTC(2026, 11, 15, 5, 13, 0),
+    zaplanuj: () => 1,
+    odwolaj: () => {},
+  });
+  assert.ok(druga);
+  const wybor = statusy.findLast((s) => s.powod === 'rozne-kompozycje' && typeof s.przyjmij === 'function');
+  assert.ok(wybor, 'lokalna rozbieżność nadal wymaga osobnego wyboru');
+  assert.equal(await wybor.przyjmij(), true);
+  assert.equal(przygotowanie.stol.uklady[0].id, 'zdalna-zwycieska',
+    'wybór przyjął stan lokalny/zdalny bez automatycznego odzyskiwania starszego konfliktu');
+  assert.equal(mock.lokalneWpisy.has(klucz), true,
+    'dziennik starszej przegranej kompozycji pozostał zachowany');
+  assert.equal(statusy.some((s) => s.powod === 'ustapione' && typeof s.odzyskaj === 'function'), true,
+    'po rozstrzygnięciu pierwszej rozbieżności właściciel dostaje osobny wybór dla dziennika');
+});
