@@ -1512,8 +1512,14 @@ function przywrocStolZMiejsca(nowy) {
   stan.stol = U.naprawStol(nowy);
   stan.wstecz = [];
   stan.naprzod = [];
-  pisz(KLUCZ_STOLU, stan.stol);
+  let trwaleZapisano = false;
+  try {
+    const tresc = JSON.stringify(stan.stol);
+    localStorage.setItem(KLUCZ_STOLU, tresc);
+    trwaleZapisano = localStorage.getItem(KLUCZ_STOLU) === tresc;
+  } catch { /* lokalny stół działa w pamięci, ale dziennika odzyskiwania nie wolno jeszcze kasować */ }
   rysuj();
+  return trwaleZapisano;
 }
 async function polaczPamiecPracowni() {
   try {
