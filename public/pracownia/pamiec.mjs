@@ -135,9 +135,11 @@ function lokalnyMagazynSesji(widok) {
         const poprzedniPodpis = podpis(poprzednie);
         const obecnyPodpis = podpis(obecne);
         if (zapis?.v === 2 && ustapione.reszta.length) {
-          // Karta z nieaktualnym stanem sesyjnym nie może odtworzyć dziennika,
-          // który inna karta świadomie już skasowała albo zastąpiła.
-          if (poprzednie.length && podpis(ustapione.reszta) === poprzedniPodpis && obecnyPodpis !== poprzedniPodpis) return;
+          // Karta może zmienić trwały dziennik tylko wtedy, gdy nadal odpowiada on
+          // ostatniemu stanowi, który ta karta widziała. Chroni to także przed kartą,
+          // która wystartowała bez konfliktu, a potem próbuje zapisać własny konflikt
+          // nad dziennikiem utworzonym już przez inną kartę.
+          if (obecnyPodpis !== poprzedniPodpis) return;
           localStorage.setItem(k, JSON.stringify({ v: 2, ustapione }));
         } else if (poprzednie.length && obecnyPodpis === poprzedniPodpis) {
           // Usuwamy tylko dziennik, który ta karta sama widziała i rozstrzygnęła.
