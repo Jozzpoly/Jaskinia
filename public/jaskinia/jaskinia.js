@@ -16218,10 +16218,11 @@ function fmsSeqServices() {
       import(FMS_SEQ_MODULES_URL + 'sequence-names.mjs?v=20261215-3'),
       import(FMS_SEQ_MODULES_URL + 'dokument.mjs?v=20261215-3'),
       import(FMS_SEQ_MODULES_URL + 'png-inspect.mjs?v=20261215-3'),
-    ]).then(([names, model, png]) => {
+      import(FMS_SEQ_MODULES_URL + 'gif-engine.mjs?v=20261215-1'),
+    ]).then(([names, model, png, gif]) => {
       const key = '__JASKINIA_FMS_SEQUENCE_REPOSITORY_V2';
       const repo = window[key] || (window[key] = model.createSequenceRepository());
-      FMS_SEQ_SERVICES = { names, model, png, repo };
+      FMS_SEQ_SERVICES = { names, model, png, gif, repo };
       return FMS_SEQ_SERVICES;
     });
   }
@@ -16359,6 +16360,8 @@ function fmsSeqAddBaseStyles() {
     '.fms-sq-sub{font-size:12px;color:var(--ink-2);margin:0}',
     '.fms-sq-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
     '.fms-sq-button{min-height:28px;padding:4px 9px}',
+    '.fms-sq-download{display:inline-flex;align-items:center;text-decoration:none;color:inherit}',
+    '.fms-sq-download[hidden]{display:none}',
     '.fms-sq-panel{border:1px solid var(--line,rgba(128,128,128,.35));border-radius:8px;padding:10px;margin:9px 0;background:var(--plate)}',
     '.fms-sq-panel h3{font-size:13px;font-weight:650;margin:0 0 8px}',
     '.fms-sq-status{font-size:12px;color:var(--ink-2);padding:7px 9px;border-radius:6px;background:var(--plate-2);margin:8px 0}',
@@ -16418,13 +16421,18 @@ function renderSequenceAuthor(box, c) {
   const relinkFolder = fmsSeqButton('Połącz ponownie · katalog', () => relinkFolderInput.click());
   const importManifestButton = fmsSeqButton('Import manifestu', () => manifestInput.click(), true);
   const exportManifestButton = fmsSeqButton('Eksport manifestu', () => exportManifest(), true);
+  const gifExportButton = fmsSeqButton('Eksport GIF', () => { void exportGif(); }, true);
+  const gifCancelButton = fmsSeqButton('Anuluj eksport', () => cancelGifExport(), true);
+  const gifDownload = fmsSeqEl('a', 'jk-tb fms-sq-button fms-sq-download', 'Pobierz GIF');
+  gifDownload.hidden = true;
+  gifDownload.setAttribute('aria-label', 'Pobierz wyeksportowany plik GIF');
   const previewButton = fmsSeqButton('Otwórz podgląd', () => {
     const id = c.win.st && c.win.st.documentId;
     if (id) c.openType('sekwencja_podglad', { free: true, fresh: true, st: { documentId: id } });
   }, true);
   const undoButton = fmsSeqButton('Cofnij', () => { const id = c.win.st?.documentId; if (id) services.repo.undo(id); }, true);
   const redoButton = fmsSeqButton('Ponów', () => { const id = c.win.st?.documentId; if (id) services.repo.redo(id); }, true);
-  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, previewButton, undoButton, redoButton);
+  tools.append(newFiles, newFolder, relinkFiles, relinkFolder, importManifestButton, exportManifestButton, gifExportButton, gifCancelButton, gifDownload, previewButton, undoButton, redoButton);
   newFiles.disabled = newFolder.disabled = relinkFiles.disabled = relinkFolder.disabled = true;
 
   const fpsLabel = fmsSeqEl('label', 'fms-sq-fps', 'FPS');
@@ -16469,7 +16477,22 @@ function renderSequenceAuthor(box, c) {
   let unsubscribe = null;
   let lastDoc = null;
   let importing = false;
-  c.onDispose(() => { alive = false; unsubscribe?.(); });
+  let exporting = false;
+  let exportToken = 0;
+  let exportWorker = null;
+  let exportReject = null;
+  let exportJobId = null;
+  let exportUrl = null;
+  c.onDispose(() => {
+    alive = false;
+    unsubscribe?.();
+    exportToken++;
+    if (exportReject) { const error = new Error('Okno zamknięte podczas eksportu.'); error.name = 'AbortError'; exportReject(error); exportReject = null; }
+    exportWorker?.terminate();
+    exportWorker = null;
+    if (exportUrl) URL.revokeObjectURL(exportUrl);
+    exportUrl = null;
+  });
 
   function setStatus(message, kind = '') {
     status.textContent = message;
@@ -16507,16 +16530,26 @@ function renderSequenceAuthor(box, c) {
     renderDocument(document);
   }
 
+  function refreshActionButtons(document = lastDoc) {
+    const locked = importing;
+    newFiles.disabled = locked || !services;
+    newFolder.disabled = locked || !services;
+    relinkFiles.disabled = locked || exporting || !services || !document || document.sources.every(source => services.repo.isLinked(document.id, source.id));
+    relinkFolder.disabled = relinkFiles.disabled;
+    previewButton.disabled = locked || !document;
+    exportManifestButton.disabled = locked || !document;
+    importManifestButton.disabled = locked || !services;
+    openSaved.disabled = locked || exporting || !savedSelect.value;
+    gifCancelButton.disabled = !exporting;
+    const activeSources = document ? document.order.map(id => document.sources.find(source => source.id === id)) : [];
+    const canExport = !!services?.gif && activeSources.length > 0 && activeSources.every(source => source && source.valid && services.repo.isLinked(document.id, source.id));
+    gifExportButton.disabled = locked || exporting || !canExport;
+    gifExportButton.textContent = exporting ? 'Eksportuję GIF…' : 'Eksport GIF';
+  }
+
   function setImporting(on) {
     importing = !!on;
-    newFiles.disabled = importing || !services;
-    newFolder.disabled = importing || !services;
-    relinkFiles.disabled = importing || !services || !lastDoc || lastDoc.sources.every(source => services.repo.isLinked(lastDoc.id, source.id));
-    relinkFolder.disabled = relinkFiles.disabled;
-    previewButton.disabled = importing || !lastDoc;
-    exportManifestButton.disabled = importing || !lastDoc;
-    importManifestButton.disabled = importing || !services;
-    openSaved.disabled = importing || !savedSelect.value;
+    refreshActionButtons();
   }
 
   function watchDocument(id) {
@@ -16556,6 +16589,7 @@ function renderSequenceAuthor(box, c) {
     if (!alive || !services || !document) return;
     lastDoc = document;
     refreshSavedDocuments(document.id);
+    refreshActionButtons(document);
     const linked = document.sources.filter(source => services.repo.isLinked(document.id, source.id)).length;
     const missing = document.sources.length - linked;
     const persisted = services.repo.persistenceState(document.id);
@@ -16565,8 +16599,8 @@ function renderSequenceAuthor(box, c) {
     importManifestButton.disabled = importing;
     relinkFiles.disabled = importing || missing === 0;
     relinkFolder.disabled = importing || missing === 0;
-    undoButton.disabled = importing || !services.repo.historyState(document.id).canUndo;
-    redoButton.disabled = importing || !services.repo.historyState(document.id).canRedo;
+    undoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canUndo;
+    redoButton.disabled = importing || exporting || !services.repo.historyState(document.id).canRedo;
     fpsInput.disabled = importing;
     modeSelect.disabled = importing;
     fpsInput.value = String(document.fps);
@@ -16655,6 +16689,144 @@ function renderSequenceAuthor(box, c) {
     } catch (error) {
       setStatus('Nie udało się wyeksportować manifestu: ' + (error?.message || String(error)), 'warn');
     }
+  }
+
+  async function exportGif() {
+    if (!alive || !services?.gif || importing || exporting || !lastDoc) return;
+    const snapshot = services.repo.get(lastDoc.id);
+    if (!snapshot || !snapshot.order.length) return;
+    const sources = snapshot.order.map(id => snapshot.sources.find(source => source.id === id));
+    if (sources.some(source => !source || !source.valid || !services.repo.file(snapshot.id, source.id))) {
+      setStatus('Eksport wymaga prawidłowych i podłączonych plików dla każdej aktywnej klatki.', 'warn');
+      return;
+    }
+    const files = sources.map(source => services.repo.file(snapshot.id, source.id));
+    const token = ++exportToken;
+    const jobId = 'seq-' + snapshot.id + '-' + token;
+    const settings = {
+      fps: snapshot.fps,
+      loop: snapshot.mode === 'loop',
+      scale: 1,
+      fit: 'contain',
+      background: '#ffffff',
+      transparent: false,
+      dither: false,
+    };
+    exporting = true;
+    refreshActionButtons(snapshot);
+    setStatus('Eksportuję migawkę dokumentu · rewizja ' + snapshot.revision + ' · ' + files.length + ' klatek…');
+    c.busy(true);
+
+    const progress = item => {
+      if (alive && token === exportToken && item?.message) {
+        setStatus(item.message + ' · migawka rewizji ' + snapshot.revision);
+      }
+    };
+    const makeCanvas = (width, height) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    };
+
+    try {
+      let blob = null;
+      if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
+        try {
+          blob = await new Promise((resolve, reject) => {
+            const worker = new Worker(FMS_SEQ_MODULES_URL + 'gif-worker.mjs?v=20261215-1', {
+              type: 'module',
+              name: 'jaskinia-sequence-gif',
+            });
+            exportWorker = worker;
+            exportJobId = jobId;
+            exportReject = reject;
+            worker.onmessage = event => {
+              const message = event.data || {};
+              if (message.jobId !== jobId || token !== exportToken) return;
+              if (message.type === 'progress') progress(message.progress);
+              else if (message.type === 'done') {
+                exportReject = null;
+                resolve(message.blob);
+              } else if (message.type === 'error') {
+                exportReject = null;
+                const error = new Error(message.message || 'Eksport GIF nie powiódł się.');
+                error.name = message.name || 'Error';
+                reject(error);
+              }
+            };
+            worker.onerror = event => {
+              exportReject = null;
+              reject(new Error(event.message || 'Worker eksportu GIF nie uruchomił się.'));
+            };
+            worker.postMessage({ type: 'encode', jobId, files, settings });
+          });
+        } catch (error) {
+          if (token !== exportToken || error?.name === 'AbortError') throw error;
+          exportWorker?.terminate();
+          exportWorker = null;
+          exportJobId = null;
+          exportReject = null;
+          setStatus('Worker GIF niedostępny — kontynuuję lokalnie w karcie.');
+        }
+      }
+      if (!blob) {
+        blob = await services.gif.encodeGif(files, settings, {
+          createCanvas: makeCanvas,
+          isCancelled: () => !alive || token !== exportToken,
+          progress,
+        });
+      }
+      if (!alive || token !== exportToken) return;
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('Enkoder nie zwrócił pliku GIF.');
+      if (exportUrl) URL.revokeObjectURL(exportUrl);
+      exportUrl = URL.createObjectURL(blob);
+      const safeName = String(snapshot.title || snapshot.id).normalize('NFC')
+        .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || snapshot.id;
+      gifDownload.href = exportUrl;
+      gifDownload.download = safeName + '.gif';
+      gifDownload.hidden = false;
+      setStatus('GIF gotowy · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.', 'good');
+    } catch (error) {
+      if (alive && token === exportToken) {
+        setStatus(error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error)), 'warn');
+      }
+    } finally {
+      if (exportWorker && exportJobId === jobId) exportWorker.terminate();
+      if (exportJobId === jobId) {
+        exportWorker = null;
+        exportJobId = null;
+      }
+      if (token === exportToken) {
+        exportReject = null;
+        exporting = false;
+        c.busy(false);
+        refreshActionButtons();
+      }
+    }
+  }
+
+  function cancelGifExport() {
+    if (!exporting) return;
+    const jobId = exportJobId;
+    exportToken++;
+    if (exportWorker && jobId) {
+      try { exportWorker.postMessage({ type: 'cancel', jobId }); } catch { /* worker may already be gone */ }
+      exportWorker.terminate();
+      exportWorker = null;
+      exportJobId = null;
+    }
+    if (exportReject) {
+      const reject = exportReject;
+      exportReject = null;
+      const error = new Error('Eksport anulowany.');
+      error.name = 'AbortError';
+      reject(error);
+    }
+    exporting = false;
+    c.busy(false);
+    refreshActionButtons();
+    if (alive) setStatus('Eksport anulowany. Poprzedni gotowy plik pozostaje dostępny.', 'warn');
   }
 
   async function importManifest(fileList) {
