@@ -343,8 +343,14 @@ export async function podlaczPamiecPracowni({
       onStatus({ tryb: 'problem', powod: wynik.powod, opis: 'Zapisana kompozycja ma nieznany albo uszkodzony format. Lokalnego układu nie nadpisuję.' });
       return false;
     }
+    // Powłoka może zweryfikować trwały zapis lokalnego stołu. Odmowa oznacza,
+    // że nie wolno usuwać dziennika odzyskiwania.
+    const trwalePrzywrocono = przywroc(wynik.stol);
+    if (trwalePrzywrocono === false) {
+      onStatus({ tryb: 'problem', powod: 'lokalny-zapis-odrzucony', opis: 'Nie udało się potwierdzić trwałego zapisu lokalnego układu. Zachowuję dziennik odzyskiwania.' });
+      return false;
+    }
     ostatniaKompozycja = JSON.stringify(wartosc);
-    przywroc(wynik.stol);
     return true;
   };
 
