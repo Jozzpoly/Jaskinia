@@ -2520,7 +2520,9 @@ export class Srodowisko {
     if (typeof zapis !== 'string' || !ZAPIS.test(zapis)) return null;
     const z = this.q(`SELECT rodzaj, tresc FROM zapisy WHERE id = ?`, zapis)[0];
     if (!z || z.rodzaj !== 'kod/1') return null;
-    const wskazany = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE substr(r.rodzaj, 1, 5) = 'gosc/' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis).length > 0;
+    // Zakres po rodzaju ('gosc/' do 'gosc0', następny znak po ukośniku) idzie indeksem rzeczy_rodzaj; substr() kazał czytać
+    // całą tabelę rzeczy przy każdym otwarciu narzędzia w oknie (15 XII pod adresem: ok. 800 wierszy na jedno otwarcie).
+    const wskazany = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'gosc/' AND r.rodzaj < 'gosc0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis).length > 0;
     return wskazany ? z.tresc : null;
   }
 
