@@ -82,7 +82,7 @@ Nieznana, nowsza wersja dokumentu widoku pozostaje tylko do odczytu. API `ustawP
 - Adapter pamięci uruchomiono w izolowanym runtime z rzeczywistym `stanPrzestrzeni`: utworzył widok w wskazanym obszarze prywatnym, zapisał rozszerzenie kompozycji i odczytał stan.
 - Scenariusze lokalny/zdalny uruchomiono w izolowanym runtime z rzeczywistym `stanPrzestrzeni`: przed wyborem brak POST; zachowanie lokalnej wersji zapisało ją jako jedną aktualizację; przyjęcie zdalnej wersji odtworzyło ją bez zapisu.
 - Dziennik przegranej kompozycji przetrwał nową sesję bez kopii bieżącego dokumentu; po ponownym wejściu działa jawne odzyskanie oraz jawne odrzucenie dziennika. Odzyskanie najpierw zapisuje i weryfikuje lokalny stół, dopiero potem usuwa dziennik; odmowa zapisu go zachowuje. Wybór między lokalnym stołem a Miejscem nie kasuje równoległego dziennika — właściciel rozstrzyga te dwie sprawy osobno.
-- Testy wielokartowe obejmują kartę uruchomioną przed powstaniem dziennika oraz kartę uruchomioną już po nim. Żaden zapis zwykłego pola ani nowa przegrana kompozycja nie może skasować lub zastąpić nierozstrzygniętego wpisu. Przy zajętym slocie aktywna przegrana kompozycja zostaje w lokalnym stole, a wrapper `dogon()` nie nadpisuje jej zwycięską kompozycją z Miejsca.
+- Testy wielokartowe obejmują adaptery pamięci uruchomione przed powstaniem dziennika i już po nim. Sprawdzają ochronę slotu odzyskiwania oraz zachowanie kompozycji w magazynie stołu; nie uruchamiają dwóch pełnych instancji DOM Pracowni.
 - Druga kompozycja po przeładowaniu wraca jako jawna rozbieżność lokalny stół–Miejsce; po wyborze tej strony wcześniejszy dziennik pozostaje osobną decyzją. Test cyklu idzie dalej: odzyskuje drugą kompozycję, symuluje kolejne wejście, zachowuje ją w Miejscu, a następnie odzyskuje pierwszą kompozycję i potwierdza usunięcie jej dziennika dopiero po osobnym geście. To pojedynczy slot odzyskiwania, nie kolejka wielu niezależnych dzienników.
 - `localStorage` nie zapewnia compare-and-swap ani transakcji obejmującej odczyt i zapis, więc testy nie dowodzą bezpieczeństwa dwóch idealnie równoczesnych pierwszych zapisów. Zwykłe odtwarzanie z Miejsca nadal działa przy odmowie trwałego zapisu lokalnego; tylko odzyskiwanie przegranej wartości wymaga potwierdzonego zapisu.
 - Sprawdzono składnię 12 zmienionych modułów/testów przez parser V8 po usunięciu składni import/export do próby parsowania.
@@ -93,7 +93,8 @@ Nieznana, nowsza wersja dokumentu widoku pozostaje tylko do odczytu. API `ustawP
 
 ## Czego NIE wykonano
 
-- Nie wykonano testu w prawdziwej przeglądarce ani na drugim urządzeniu.
+- Nie wykonano testu w prawdziwej przeglądarce ani na drugim urządzeniu; CI i izolowany runtime nie zastępują ręcznego Owner UX PASS.
+- Testy adaptera nie są testem dwóch jednocześnie używanych, pełnych okien Pracowni w tej samej przeglądarce. `pracownia.mjs` przechowuje bieżący stół pod jednym kluczem `jaskinia:pracownia:stol:v1`, a `zapiszStol()` zapisuje całą kopię trzymaną w pamięci karty. Nie znaleziono obsługi zdarzenia `storage` synchronizującej drugą otwartą kartę. Wniosek z przeglądu źródła: starsza karta może przy następnym zapisie zastąpić nowszy lokalny stół; to osobne ryzyko wielokartowe, którego ten PR nie rozwiązuje.
 - Nie uzyskano ręcznego Owner UX PASS.
 - Nie sprawdzono jeszcze zachowania przy realnym limicie budżetu, konflikcie dwóch prawdziwych sesji oraz awarii sieci w trakcie zapisu.
 - Nie wykonano merge ani deploy; `main` pozostał nietknięty.
