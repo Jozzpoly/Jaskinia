@@ -3519,6 +3519,9 @@ $('transparent-check').addEventListener('change', () => {
   $('background-input').disabled = $('transparent-check').checked;
   zaplanujSzacunek();
 });
+// w trybie lekkim wygładzanie barw nie ma czego zmieniać: pole mówi to samo, zamiast udawać, że działa
+function odswiezWygladzanie() { const l = $('quality-select').value === 'lekka'; $('dither-check').disabled = l; $('dither-check').closest('label').title = l ? 'Tryb lekki ma własny sposób na przejścia barw' : ''; }
+$('quality-select').addEventListener('change', odswiezWygladzanie);
 for (const id of ['quality-select', 'scale-select', 'fit-select', 'dither-check', 'background-input']) $(id).addEventListener('change', zaplanujSzacunek);
 ui.export.addEventListener('click', exportGif);
 ui.cancel.addEventListener('click', cancelExport);
