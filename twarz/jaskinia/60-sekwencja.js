@@ -538,6 +538,7 @@ function renderSequenceAuthor(box, c) {
     };
     exporting = true;
     refreshActionButtons(snapshot);
+    renderDocument(snapshot);
     setStatus('Eksportuję migawkę dokumentu · rewizja ' + snapshot.revision + ' · ' + files.length + ' klatek…');
     c.busy(true);
 
@@ -553,6 +554,8 @@ function renderSequenceAuthor(box, c) {
       return canvas;
     };
 
+    let finishedMessage = null;
+    let finishedKind = '';
     try {
       let blob = null;
       if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
@@ -612,10 +615,12 @@ function renderSequenceAuthor(box, c) {
       gifDownload.textContent = 'Pobierz GIF · r.' + snapshot.revision;
       gifDownload.title = 'Wynik migawki dokumentu ' + snapshot.id + ', rewizja ' + snapshot.revision;
       gifDownload.hidden = false;
-      setStatus('GIF gotowy · migawka rewizji ' + snapshot.revision + ' · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.', 'good');
+      finishedMessage = 'GIF gotowy · migawka rewizji ' + snapshot.revision + ' · ' + files.length + ' klatek · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MiB. Kliknij „Pobierz GIF”.';
+      finishedKind = 'good';
     } catch (error) {
       if (alive && token === exportToken) {
-        setStatus(error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error)), 'warn');
+        finishedMessage = error?.name === 'AbortError' ? 'Eksport anulowany.' : 'Eksport GIF nie powiódł się: ' + (error?.message || String(error));
+        finishedKind = 'warn';
       }
     } finally {
       if (exportWorker && exportJobId === jobId) exportWorker.terminate();
@@ -627,7 +632,9 @@ function renderSequenceAuthor(box, c) {
         exportReject = null;
         exporting = false;
         c.busy(false);
+        if (lastDoc) renderDocument(lastDoc);
         refreshActionButtons();
+        if (finishedMessage) setStatus(finishedMessage, finishedKind);
       }
     }
   }
@@ -651,6 +658,7 @@ function renderSequenceAuthor(box, c) {
     }
     exporting = false;
     c.busy(false);
+    if (alive && lastDoc) renderDocument(lastDoc);
     refreshActionButtons();
     if (alive) setStatus('Eksport anulowany. Poprzedni gotowy plik pozostaje dostępny.', 'warn');
   }
