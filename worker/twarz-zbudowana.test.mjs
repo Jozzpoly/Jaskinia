@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { zbuduj } from '../tools/twarz-zbuduj.mjs';
+import { zbuduj, zbudujWspolne } from '../tools/twarz-zbuduj.mjs';
 import { ADRES_PLIKU, SPIS_REPO, ADRES_DOMU } from '../twarz/dane-starej.mjs';
 
 // Strona prosi o dane i kod okien już w <head>; przeglądarka użyje tego, co ściągnęła, tylko gdy ladowanie.mjs poprosi
@@ -38,4 +38,12 @@ test('public/jaskinia/ odpowiada źródłom w twarz/ (node tools/twarz-zbuduj.mj
     const jest = readFileSync(new URL('../public/jaskinia/' + nazwa, import.meta.url), 'utf8');
     assert.ok(jest === tresc, `public/jaskinia/${nazwa} nie odpowiada źródłom w twarz/: uruchom node tools/twarz-zbuduj.mjs`);
   }
+});
+
+
+test('public/wspolne/ publikuje czysty stan widoku z tego samego źródła co /jaskinia/', () => {
+  const wspolne = zbudujWspolne();
+  assert.deepEqual(Object.keys(wspolne), ['stan-widoku.mjs']);
+  const zbudowany = readFileSync(new URL('../public/wspolne/stan-widoku.mjs', import.meta.url), 'utf8');
+  assert.equal(zbudowany, wspolne['stan-widoku.mjs'], 'wspólny moduł nie odpowiada źródłu twarz/przestrzen/stan.mjs');
 });

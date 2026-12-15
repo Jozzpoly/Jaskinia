@@ -415,6 +415,30 @@ export function stanPrzestrzeni(o) {
     poZmianie();
     return true;
   }
+  // Rozszerzenie widoku przez niezależny organ (np. uklad.pracownia). Każde nazwane pole jest jedną
+  // jednostką scalania: równoległa zmiana tego samego pola daje jawne ustąpienie całej wartości w ustapione.reszta.
+  // Nie używamy tego do v, miejsca ani grupy, które mają własne semantyki i scalanie po identyfikatorach.
+  function ustawPoleUkladu(nazwa, wartosc) {
+    if (s.tryb === 'tylko-odczyt' || s.tryb === 'czeka-na-wejscie') return false;
+    if (typeof nazwa !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(nazwa)
+      || ['v', 'miejsca', 'grupy'].includes(nazwa) || Object.hasOwn(Object.prototype, nazwa)) return false;
+    const ma = Object.hasOwn(s.nasz.uklad, nazwa);
+    if (wartosc === undefined && !ma) return false;
+    let nastepna;
+    if (wartosc !== undefined) {
+      try {
+        const tekst = JSON.stringify(wartosc);
+        if (typeof tekst !== 'string' || bajtow(tekst) > 48 * 1024) return false;
+        nastepna = JSON.parse(tekst);
+      } catch { return false; }
+    }
+    const poprzednia = ma ? s.nasz.uklad[nazwa] : undefined;
+    if (ma === (nastepna !== undefined) && (!ma || rowne(poprzednia, nastepna))) return false;
+    if (nastepna === undefined) delete s.nasz.uklad[nazwa];
+    else s.nasz.uklad[nazwa] = nastepna;
+    poZmianie();
+    return true;
+  }
   function poZmianie() {
     s.lokalnieKiedy = iso();
     s.zmienionoMs = teraz();
@@ -611,6 +635,6 @@ export function stanPrzestrzeni(o) {
   }
   function naZmiane(fn) { s.sluchacze.add(fn); return () => s.sluchacze.delete(fn); }
 
-  return { start, aktReki, regula, wyslij, schowaj, wszedl, dogon, cofnijWersje, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
+  return { start, aktReki, regula, ustawPoleUkladu, wyslij, schowaj, wszedl, dogon, cofnijWersje, przywrocMoje, zapomnijUstapione, stan, naZmiane, obraz, miejsca, grupy,
     get dokument() { return kopia(s.nasz); }, get licznik() { return { ...s.licznik }; }, get wersje() { return kopia(s.wersje); } };
 }

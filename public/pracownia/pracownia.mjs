@@ -7,7 +7,7 @@
 // i wrócić. Zakładki-układy jak w Photoshopie: startowe od agentów, jego kopie, powrót do startowego.
 // Podłoga to zachowanie powłoki starej Jaskini, nie jej kod (N8). Z nowego biorę silnik ręki (reka-silnik.mjs),
 // łącznik (reka-wskaznik.mjs), geometrię okien (okna-swiatow.mjs) i Miejsce (spis rzeczy).
-// Tymczasowe (TYMCZASOWE.md): układ okien, Ściana i notatki żyją w pamięci tej przeglądarki; do Miejsca nic nie pisze.
+// FM1a: kompozycja okien i zakładek może żyć jako prywatny widok/1 w „Twojej Jaskini”; treść notatek i szkiców zostaje lokalna.
 
 import { Reka } from '../reka-silnik.mjs';
 import { podepnijReke } from '../reka-wskaznik.mjs';
@@ -17,6 +17,7 @@ import { zbudujDane, kiedyLudzko, swiezosc, sumaDni, jakSprawdzicGre } from './d
 import { KARTECZKA, naprawKarteczki, jestIdKarteczki, pierwszaLinia, karteczkiNaBok } from './karteczki.mjs';
 // Doganianie Miejsca różnicą i spis stronami: ten sam moduł co w Warsztacie (#147), czyste funkcje bez DOM.
 import { calySpis, powodCalosci, wlozRoznice, listaJakSpis } from '../warsztat/doganianie.mjs';
+import { podlaczPamiecPracowni } from './pamiec.mjs';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cechy = {}, ...dzieci) {
@@ -92,7 +93,45 @@ const jestKarteczka = (id) => jestIdKarteczki(id) && !!stan.karteczki[id];
 const TELEFON = matchMedia('(max-width: 700px)');
 const projekt = (id) => stan.dane.projekty.find((p) => p.id === id) || null;
 const uklad = () => stan.stol.uklady.find((u) => u.id === stan.stol.aktywny) || stan.stol.uklady[0];
-const zapiszStol = () => pisz(KLUCZ_STOLU, stan.stol);
+let pamiecPracowni = null;
+let licznikZmianStolu = 0;
+function stanPamieciPracowni(w) {
+  const etykieta = $('stan-pracowni');
+  if (etykieta) {
+    etykieta.textContent = w?.opis || (w?.tryb === 'w-domu' ? 'Układ prywatny w Miejscu' : 'Układ tylko w tej przeglądarce');
+    etykieta.title = w?.powod ? String(w.powod) : '';
+    etykieta.dataset.tryb = w?.tryb || 'lokalnie';
+  }
+  const wejscie = $('wejdz-pracownia');
+  if (wejscie) wejscie.hidden = !(w?.tryb === 'lokalnie' && ['nie-wlasciciel', 'brak-wejscia'].includes(w?.powod) && window.Drzwi?.umieDotkniecie?.());
+  const odzyskaj = $('przywroc-pracownia');
+  if (odzyskaj) {
+    odzyskaj.hidden = typeof w?.odzyskaj !== 'function';
+    odzyskaj.textContent = w?.odzyskajNazwa || 'Przywróć moje';
+    odzyskaj.onclick = typeof w?.odzyskaj === 'function' ? async () => {
+      odzyskaj.disabled = true;
+      try { await w.odzyskaj(); } catch (e) { komunikat('Nie udało się odzyskać układu: ' + String(e?.message || e)); }
+      finally { odzyskaj.disabled = false; }
+    } : null;
+  }
+  const przyjmij = $('przyjmij-pracownia');
+  if (przyjmij) {
+    przyjmij.hidden = typeof w?.przyjmij !== 'function';
+    przyjmij.textContent = w?.przyjmijNazwa || 'Użyj nowszego';
+    przyjmij.onclick = typeof w?.przyjmij === 'function' ? async () => {
+      przyjmij.disabled = true;
+      try {
+        if (!(await w.przyjmij())) komunikat('Nie udało się przyjąć nowszego układu.');
+      } catch (e) { komunikat('Nie udało się przyjąć nowszego układu: ' + String(e?.message || e)); }
+      finally { przyjmij.disabled = false; }
+    } : null;
+  }
+}
+const zapiszStol = () => {
+  licznikZmianStolu++;
+  pisz(KLUCZ_STOLU, stan.stol);
+  pamiecPracowni?.zapisz(stan.stol);
+};
 
 // Zmiana układu: nowy układ zastępuje aktywny, stary idzie na stos cofania (o ile zmiana coś zmieniła).
 function zmienUklad(nowy, { doHistorii = true } = {}) {
@@ -1446,11 +1485,47 @@ $('guzik-pelny').addEventListener('click', pelnyEkran);
 $('guzik-pomoc').addEventListener('click', przelaczPomoc);
 $('guzik-uwaga').addEventListener('click', () => toMnieUwiera());
 $('stan-danych').addEventListener('click', () => wczytajDane());
+$('wejdz-pracownia')?.addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  if (!window.Drzwi?.umieDotkniecie?.()) return komunikat('Ta przeglądarka nie udostępnia wejścia dotknięciem.');
+  b.disabled = true;
+  try {
+    await window.Drzwi.wejdzDotknieciem();
+    location.reload();
+  } catch (blad) {
+    komunikat('Nie udało się wejść: ' + String(blad?.message || blad));
+  } finally { if (b.isConnected) b.disabled = false; }
+});
 document.addEventListener('fullscreenchange', () => $('guzik-pelny').classList.toggle('aktywny', !!document.fullscreenElement));
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - stan.wczytano > 120000) wczytajDane(); });
 setInterval(() => { if (document.visibilityState === 'visible') wczytajDane(); }, 5 * 60000);
 setInterval(opiszDane, 30000);
 addEventListener('pagehide', zapiszSciane);
 
+function przywrocStolZMiejsca(nowy) {
+  stan.stol = U.naprawStol(nowy);
+  stan.wstecz = [];
+  stan.naprzod = [];
+  pisz(KLUCZ_STOLU, stan.stol);
+  rysuj();
+}
+async function polaczPamiecPracowni() {
+  try {
+    pamiecPracowni = await podlaczPamiecPracowni({
+      stol: stan.stol,
+      getStolLokalny: () => stan.stol,
+      getLicznikZmianLokalnych: () => licznikZmianStolu,
+      przywroc: przywrocStolZMiejsca,
+      adresProjektu: (id) => projekt(id)?.gra || null,
+      onStatus: stanPamieciPracowni,
+    });
+  } catch (e) {
+    stanPamieciPracowni({ tryb: 'problem', powod: 'inicjalizacja', opis: 'Nie udało się podłączyć prywatnej pamięci: ' + String(e?.message || e) });
+  }
+}
+
 rysuj();
-wczytajDane();
+void (async () => {
+  await wczytajDane();
+  await polaczPamiecPracowni();
+})();

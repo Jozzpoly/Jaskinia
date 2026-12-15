@@ -15,6 +15,10 @@
     <nav class="zakladki" id="zakladki" aria-label="Układy okien"></nav>
     <span class="rozporka"></span>
     <button type="button" class="stan-danych" id="stan-danych" title="Odśwież dane z Miejsca">Wczytuję Miejsce…</button>
+    <span class="stan-pracowni" id="stan-pracowni" data-tryb="lokalnie" aria-live="polite">Układ tylko w tej przeglądarce</span>
+    <button type="button" class="pg" id="wejdz-pracownia" hidden title="Wejdź do swojego Miejsca tym samym passkey co w nowej Jaskini">Wejdź</button>
+    <button type="button" class="pg" id="przyjmij-pracownia" hidden title="Przyjmij nowszą kompozycję z innego urządzenia">Użyj nowszego</button>
+    <button type="button" class="pg" id="przywroc-pracownia" hidden title="Przywróć wersję kompozycji, która ustąpiła zmianie z innego urządzenia">Przywróć moje</button>
     <button type="button" class="pg uwaga" id="guzik-uwaga" title="To mnie uwiera (Ctrl+.): uwaga przypięta do tej chwili, dla agentów">✎ Uwaga</button>
     <button type="button" class="pg" id="guzik-pomoc" title="Jak to działa (?)">?</button>
     <button type="button" class="pg" id="guzik-pelny" title="Cała Jaskinia na pełny ekran; drugie naciśnięcie albo Esc wraca">⛶</button>
@@ -68,11 +72,12 @@
       <h3>Układy</h3>
       <ul>
         <li>Zakładki u góry to układy okien. <b>+</b> dodaje nowy. <b>Dwuklik</b> zmienia nazwę. <b>Prawy</b> daje menu: powiel, przywróć startowy, usuń.</li>
-        <li>Wszystko zapisuje się samo w tej przeglądarce i wraca po odświeżeniu.</li>
+        <li>Po wejściu jako właściciel kompozycja okien i zakładek zapisuje się prywatnie w „Twojej Jaskini” i wraca na drugim urządzeniu. Tekst Notatek, szkice Uwag i lokalne preferencje zostają na tym urządzeniu. Bez wejścia układ pozostaje lokalny.</li>
       </ul>
     </section>
   </aside>
 
+  <script src="/drzwi.js" defer></script>
   <script type="module" src="./pracownia.mjs"></script>
 </body>
 </html>

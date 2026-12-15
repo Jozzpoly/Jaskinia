@@ -509,6 +509,73 @@ test('PS22. liczby granic jako dane: obiekt liczby z kleju, domyślne jak dotąd
   assert.equal(b.dom.zapisy.length, 1, 'cisza z liczb');
 });
 
+test('PS25. nieznana wersja widoku blokuje także rozszerzenia organów', async () => {
+  const { st, dom, powiedziane } = zbuduj();
+  dom.widok.cechy.uklad = { v: WERSJA_UKLADU + 1, miejsca: {}, grupy: [], pracownia: { v: 9, uklady: [] } };
+  const obraz = await st.start();
+  assert.equal(st.stan().tryb, 'tylko-odczyt');
+  assert.equal(st.ustawPoleUkladu('pracownia', { v: 1, uklady: [] }), false,
+    'organ nie może modyfikować dokumentu widoku, którego wersji nie rozumie');
+  assert.deepEqual(st.dokument.uklad.pracownia, { v: 9, uklady: [] });
+  assert.equal(dom.zapisy.length, 0);
+  assert.ok(powiedziane.some(([kod]) => kod === 'nowsza-wersja'));
+  assert.ok(obraz);
+});
+
+test('PS23. nazwane pole rozszerzenia widoku: local cache, zapis i odczyt; pola rdzenia, prototypy i nadmiar odpadają', async () => {
+  const { st, z, dom } = zbuduj();
+  await st.start();
+  const pracownia = { v: 1, aktywny: 'widok-a', widoki: [
+    { id: 'widok-a', nazwa: 'Przegląd', drzewo: { podzial: 'obok', udzial: 0.6,
+      a: { okno: { id: 'panel-a', rodzaj: 'sciana' } }, b: { okno: { id: 'panel-b', rodzaj: 'lista' } } } },
+  ] };
+  assert.equal(st.ustawPoleUkladu('pracownia', pracownia), true);
+  assert.equal(st.ustawPoleUkladu('pracownia', pracownia), false, 'ta sama wartość nie tworzy zapisu');
+  assert.equal(st.ustawPoleUkladu('probe', null), true, 'null jest wartością, nie brakiem pola');
+  assert.equal(Object.hasOwn(st.dokument.uklad, 'probe'), true);
+  assert.equal(st.ustawPoleUkladu('probe', undefined), true, 'undefined jawnie usuwa pole');
+  assert.equal(Object.hasOwn(st.dokument.uklad, 'probe'), false);
+  assert.equal(st.ustawPoleUkladu('miejsca', {}), false, 'miejsce ma własną semantykę');
+  assert.equal(st.ustawPoleUkladu('grupy', []), false, 'grupa ma własną semantykę');
+  assert.equal(st.ustawPoleUkladu('v', 2), false, 'wersja dokumentu nie jest polem organu');
+  assert.equal(st.ustawPoleUkladu('toString', {}), false, 'nazwy z prototypu nie wchodzą do dokumentu');
+  assert.equal(st.ustawPoleUkladu('pracownia', 'x'.repeat(48 * 1024 + 1)), false, 'pojedyncze pole ma granicę 48 KiB');
+  assert.deepEqual(st.dokument.uklad.pracownia, pracownia, 'odmowy nie nadpisały lokalnej treści');
+  await z.minie(10000);
+  assert.deepEqual(dom.widok.cechy.uklad.pracownia, pracownia, 'pole zapisane w widok/1');
+
+  const ponownie = zbuduj({ dom });
+  await ponownie.st.start();
+  assert.deepEqual(ponownie.st.dokument.uklad.pracownia, pracownia, 'nowa karta odczytuje to samo pole');
+  assert.equal(ponownie.st.ustawPoleUkladu('pracownia', undefined), true, 'jawne usunięcie pola');
+  await ponownie.z.minie(10000);
+  assert.equal(Object.hasOwn(dom.widok.cechy.uklad, 'pracownia'), false);
+});
+
+test('PS24. rozszerzenie jest jedną jednostką konfliktu; ustąpiona wersja całego drzewa daje się przywrócić', async () => {
+  const dom = new Atrapa();
+  const a = zbuduj({ dom, z: zegar(Date.UTC(2026, 11, 10, 12, 0, 0)) });
+  const b = zbuduj({ dom, z: zegar(Date.UTC(2026, 11, 10, 12, 0, 5)) });
+  await a.st.start(); await b.st.start();
+  const A = { v: 1, nazwa: 'Drzewo A', drzewo: { okno: { id: 'a', rodzaj: 'lista' } } };
+  const B = { v: 1, nazwa: 'Drzewo B', drzewo: { podzial: 'pod', udzial: 0.4,
+    a: { okno: { id: 'b1', rodzaj: 'sciana' } }, b: { okno: { id: 'b2', rodzaj: 'puls' } } } };
+  a.st.ustawPoleUkladu('pracownia', A);
+  b.st.ustawPoleUkladu('pracownia', B);
+  await a.z.minie(10000); // A trafia do domu
+  dom.widok.zmieniono = '2026-12-10T12:00:10.000Z'; // znacznik czasu zapisu domu wobec zegara drugiego urządzenia
+  await b.z.minie(10000); // B dostaje 409, a potem jawnie ustępuje nowszemu A
+  assert.deepEqual(dom.widok.cechy.uklad.pracownia, A);
+  const ustapione = b.st.stan().ustapione.reszta.find((x) => x.gdzie === 'uklad' && x.klucz === 'pracownia');
+  assert.ok(ustapione, 'konflikt całego pola jest nazwany, nie ginie');
+  assert.deepEqual([ustapione.nasze.nazwa, ustapione.ich.nazwa], ['Drzewo B', 'Drzewo A']);
+  b.z.t = Date.UTC(2026, 11, 10, 12, 0, 20);
+  assert.equal(b.st.przywrocMoje(), 1, 'właściciel odzyskuje dokładnie jedną utraconą część układu');
+  await b.z.minie(30000); // poprzednia próba B (409) rozpoczęła odstęp 30 s; odzyskana treść czeka na ten sam limit.
+  assert.deepEqual(dom.widok.cechy.uklad.pracownia, B, 'przywrócona kompozycja zapisuje się do domu');
+  assert.equal(b.st.stan().ustapione, undefined);
+});
+
 // --- część 2: prawdziwe jądro domu ---------------------------------------------------------------------------------
 async function domPrawdziwy() {
   let t = Date.UTC(2026, 11, 10, 9, 0, 0);
@@ -645,6 +712,25 @@ test('PD6. dom, który już stoi: zasiew odświeża kształt widoku sam; zapis u
   assert.ok(zrobione.includes('ksztalt-widok (odświeżone)'), JSON.stringify(zrobione));
   assert.equal(s.ksztaltDla('widok/1').cechy.uklad.typ, 'dowolne');
   assert.deepEqual(await s.zasiej(ziarna({ wlasciciel: 'jozz' })), []);
+});
+
+
+test('PD8. prawdziwe jądro: rozszerzenie Pracowni jest cechą widok/1 i przeżywa ponowny odczyt', async () => {
+  const d = await domPrawdziwy();
+  const { st, z } = naPrawdziwym(d, 'jozz');
+  await st.start();
+  const przed = d.s.ostatniNr();
+  const pracownia = { v: 1, aktywny: 'tab-przeglad', widoki: [
+    { id: 'tab-przeglad', nazwa: 'Przegląd', drzewo: { okno: { id: 'panel-s', rodzaj: 'sciana' } }, plywajace: [] },
+  ] };
+  assert.equal(st.ustawPoleUkladu('pracownia', pracownia), true);
+  await z.minie(10000);
+  const w = d.s.rzecz(d.widok.id);
+  assert.deepEqual(w.cechy.uklad.pracownia, pracownia);
+  assert.equal(d.s.ostatniNr(), przed + 2, 'jeden zapis widoku, bez tworzenia fałszywych miejsc i okien');
+  const drugi = naPrawdziwym(d, 'jozz');
+  await drugi.st.start();
+  assert.deepEqual(drugi.st.dokument.uklad.pracownia, pracownia);
 });
 
 test('PD7. prawdziwe jądro: dwa urządzenia ruszają tę samą rzecz; przegrany widzi ustapione, przywrocMoje → w domu jego wersja', async () => {

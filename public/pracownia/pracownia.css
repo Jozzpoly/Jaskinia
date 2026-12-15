@@ -51,6 +51,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .stan-danych { height: 22px; padding: 0 8px; border: 0; background: transparent; color: var(--ciche); font: 500 11px/1 var(--mono); cursor: pointer; white-space: nowrap; }
 .stan-danych:hover { color: var(--tekst); }
 .stan-danych.ostrzezenie { color: var(--ostrz); }
+.stan-pracowni { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ciche); font: 500 10px/1 var(--mono); }
+.stan-pracowni[data-tryb="problem"] { color: var(--ostrz); }
+.stan-pracowni[data-tryb="w-domu"] { color: var(--zywe); }
 .pg { height: 22px; min-width: 24px; padding: 0 6px; border: 1px solid var(--linia); border-radius: 4px; background: var(--plyta); color: var(--opis); cursor: pointer; }
 .pg:hover, .pg.aktywny { border-color: var(--akcent); color: var(--akcent); }
 
@@ -283,7 +286,7 @@ body.telefon .obszar { bottom: calc(46px + env(safe-area-inset-bottom, 0px)); }
 body.telefon .komunikat { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); } /* nad przełącznikiem okien, nie na nim */
 @media (max-width: 700px) {
   .ng-przyciski { opacity: 1; }
-  .stan-danych, .zakladka.plus { display: none; }
+  .stan-danych, .stan-pracowni, .zakladka.plus { display: none; }
   .pg.uwaga { font-size: 0; }
   .pg.uwaga::before { content: '✎'; font-size: 12px; }
 }
