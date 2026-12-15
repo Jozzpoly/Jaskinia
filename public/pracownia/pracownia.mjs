@@ -37,9 +37,8 @@ const czytaj = (k, domyslnie = null) => { try { const v = localStorage.getItem(k
 const pisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bez pamięci przeglądarki: do przeładowania */ } };
 const KLUCZ_STOLU = 'jaskinia:pracownia:stol:v1';
 // Brak lokalnego zapisu oznacza świeże urządzenie, nie konkurencyjną kompozycję do ochrony.
-const STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM = (() => {
-  try { return localStorage.getItem(KLUCZ_STOLU) !== null; } catch { return false; }
-})();
+const STOL_PRZED_STARTEM = (() => { try { const v = czytaj(KLUCZ_STOLU); return v ? structuredClone(v) : null; } catch { return null; } })();
+const STOL_MIAL_LOKALNY_ZAPIS_PRZED_STARTEM = STOL_PRZED_STARTEM !== null;
 const KLUCZ_SCIANY = 'jaskinia:pracownia:sciana:v1';
 const KLUCZ_UWAG = 'jaskinia:pracownia:uwagi:v1';
 const KLUCZ_KARTECZEK = 'jaskinia:pracownia:karteczki:v1';
@@ -1520,6 +1519,7 @@ async function polaczPamiecPracowni() {
   try {
     pamiecPracowni = await podlaczPamiecPracowni({
       stol: stan.stol,
+      stolPrzedStartem: STOL_PRZED_STARTEM || stan.stol,
       getStolLokalny: () => stan.stol,
       getLicznikZmianLokalnych: () => licznikZmianStolu,
       licznikZmianPrzyWejsciu: LICZNIK_ZMIAN_STOLU_PRZY_WEJSCIU,
