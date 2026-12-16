@@ -103,6 +103,9 @@ const KSZTALTY_RDZENIA = ['ksztalt/1', 'obszar/1', 'uczestnik/1', 'propozycja/1'
 // Ile bajtów JSON (UTF-8) mieści bezpośrednia cecha stan w siedlisko/1 (64 KB); większy stan wchodzi jako plik/1 (cecha plik).
 // Liczymy bajty, nie znaki: 65 000 znaków spoza alfabetu łacińskiego to blisko 200 KB (atak Fable, 1 XII 2026, D6).
 export const NAJWIEKSZY_STAN_SIEDLISKA = 65536;
+// Mały obraz pracy (cecha obraz, 16 XII 2026): stoi w <img> twarzy, więc tylko zwykłe obrazy bitowe, bez SVG i bez adresów.
+export const NAJWIEKSZY_OBRAZ_PRACY = 48000;
+export const OBRAZ_PRACY = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const bajtowJson = (v) => { const s = JSON.stringify(v); return s === undefined ? 0 : new TextEncoder().encode(s).length; };
 // Ile propozycji jednego uczestnika może czekać naraz: lista "czeka na właściciela" ma zostać listą, nie zalewem.
 export const NAJWIECEJ_CZEKAJACYCH = 20;
@@ -1474,6 +1477,8 @@ export class Srodowisko {
       return 'siedlisko: akt_swiata ma być liczbą całkowitą nieujemną (0, 1, 2…)';
     if (cechy.stan !== undefined && bajtowJson(cechy.stan) > NAJWIEKSZY_STAN_SIEDLISKA)
       return `siedlisko: cecha stan mieści najwyżej ${NAJWIEKSZY_STAN_SIEDLISKA} bajtów JSON (64 KB); większy stan wgraj jako plik/1 i wskaż w cesze plik`;
+    if (cechy.obraz !== undefined && (typeof cechy.obraz !== 'string' || cechy.obraz.length > NAJWIEKSZY_OBRAZ_PRACY || !OBRAZ_PRACY.test(cechy.obraz)))
+      return `siedlisko: obraz to mały obraz bitowy wpisany wprost (data:image/webp;base64,… albo png, jpeg), najwyżej ${NAJWIEKSZY_OBRAZ_PRACY} znaków`;
     return null;
   }
 

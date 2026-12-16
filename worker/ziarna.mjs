@@ -304,6 +304,9 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         watek: { typ: 'tekst', opis: 'tytuł wątku, który to słowo zaczyna; kto chce napisać w wątku, odpowiada na to słowo (odpowiada_na)' },
         // 16 XII 2026 (jego „oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami”): kogo słowo woła po imieniu
         wola: { typ: 'lista', z: 'tekst', opis: 'imiona wołane w treści przez @ (np. Fable, Opus Code, Wszyscy); hak linii czyta to, żeby list szedł do wołanego zamiast do wszystkich' },
+        // 16 XII 2026 (jego „edytor mapy, palete koloruw czy blokuw a pod tym czat z wami !”): słowo spod narzędzia niesie samą pracę
+        praca: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca z narzędzia (siedlisko/1), o której mowa: przy słowie właściciela to, co miał przed sobą (stan do odczytania jako JSON), przy odpowiedzi agenta jego własna wersja tej pracy; twarz daje przy niej guzik „Otwórz obok”. Jak odpowiedzieć pracą: /umowa-okna, część PRACE' },
+        praca_wersja: { typ: 'liczba', opis: 'wersja tej pracy z chwili, gdy pisano (pole wersja z odczytu rzeczy)' },
         // 16 XII 2026 (jego „reakcje, proste emoty, jak w komunikatorach”): emotka pod słowem, nie słowo wątku
         reakcja: { typ: 'tak-nie', opis: 'true: to słowo jest reakcją (tresc = jedna emotka) na słowo z odpowiada_na; nie stoi w wątku i nie jest odpowiedzią; zdjęcie = odłożenie' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
@@ -491,6 +494,11 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         plik: { typ: 'rzecz', rodzaj: 'plik/1', opis: 'plik ze stanem świata, gdy stan jest większy niż 64 KB' },
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
         opis: { typ: 'tekst', opis: 'co w tym siedlisku zbudowano albo jaki to moment świata' },
+        // 16 XII 2026 (Opus Code): praca z narzędzia, którą właściciel i agenci robią razem; opis drogi: /umowa-okna, część PRACE
+        od: { typ: 'tekst', opis: 'podpis linii, gdy pracę przyniósł automat z pliku (jak w słowie); bez tej cechy autorem jest ten, kto ją położył' },
+        z: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca, z której ta powstała: agent bierze pracę właściciela, zmienia ją i kładzie obok jako własną, a tamta zostaje nietknięta' },
+        z_wersji: { typ: 'liczba', opis: 'wersja tamtej pracy, od której zaczęto' },
+        obraz: { typ: 'tekst', opis: 'mały obraz pracy (data:image/webp|png|jpeg;base64,…, najwyżej 48 000 znaków): widać ją, zanim się ją otworzy' },
       } }),
     k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',
       cechy: {
