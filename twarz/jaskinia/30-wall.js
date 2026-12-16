@@ -938,7 +938,9 @@ function renderWall(box, c) {
   el.addEventListener('wheel', e => {
     e.preventDefault();
     const p = localXY(e);
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+    // a wheel that counts in lines or in pages counts as pixels, as in the windows and in the Przestrzeń (pages were left
+    // out here: a second line on a letter, 16 Dec)
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, dy = e.deltaY * k, dx = e.deltaX * k;
     if (e.ctrlKey || (prefs.wheel === 'zoom' && !e.shiftKey)) zoomPlynnie(zoomDokad() * Math.exp(-clamp(dy, -160, 160) * 0.0016), p.x, p.y);
     else { cam.cx += (e.shiftKey && !dx ? dy : dx) / cam.z; cam.cy += (e.shiftKey && !dx ? 0 : dy) / cam.z; paint(); saveCam(); }
   }, { passive: false });
