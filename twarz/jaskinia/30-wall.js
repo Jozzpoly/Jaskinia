@@ -805,6 +805,8 @@ function renderWall(box, c) {
       for (const q of rosna) { const f = st.frames.find(x => x.id === q.id); if (f) Object.assign(f, { x: q.x, y: q.y, w: q.w, h: q.h }); }
     });
     c.save();
+    // a crowded wall: a neighbour with nowhere to go stays under the card, and that is said (second line Muse, 16 Dec: silence)
+    if (ustap.zostaly) jtoast(t('Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.', tn(ustap.zostaly, 'karta została', 'karty zostały', 'kart zostało')));
     // the neighbours glide to their new places instead of jumping (the next paint moves them)
     if (ustap.length && prefs.motion !== 'less') {
       for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
@@ -830,6 +832,7 @@ function renderWall(box, c) {
     const nach = (a, b, m) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y;
     const ramki = st.showFrames === false ? [] : st.frames.map(f => ({ id: f.id, x: f.x, y: f.y, w: f.w, h: f.h }));
     const out = [], rosna = new Map();
+    let zostaly = 0; // neighbours with no free place within reach: they stay under the card, and the hand is told
     for (const r of karty) {
       if (moved.has(r.k) || !niesione.some(n => nach(r, n, -1))) continue;
       const wolne = p => !zajete.some(b => b.k !== r.k && nach(p, b, GAP - 1));
@@ -843,8 +846,12 @@ function renderWall(box, c) {
       for (const b of niesione) if (nach(r, b, -1)) kand.push({ x: b.x - r.w - GAP, y: r.y }, { x: b.x + b.w + GAP, y: r.y }, { x: r.x, y: b.y - r.h - GAP }, { x: r.x, y: b.y + b.h + GAP });
       for (let ring = 1; ring <= 30; ring++) { const d = ring * 20; for (let i = -ring; i <= ring; i++) kand.push({ x: r.x + i * 20, y: r.y - d }, { x: r.x + i * 20, y: r.y + d }, { x: r.x - d, y: r.y + i * 20 }, { x: r.x + d, y: r.y + i * 20 }); }
       const miejsca = kand.sort((a, b) => odl(a) - odl(b)).map(p => ({ ...r, ...p }));
-      const cel = miejsca.find(q => wolne(q) && wewnatrz(q)) || miejsca.find(wolne) || null;
-      if (!cel) continue;
+      // the nearest free place in its frame, unless it is much farther than the nearest free place at all: then that small
+      // step wins and the frame grows a little round it („odrobinę”; second line Muse, 16 Dec: a neighbour went 205 px
+      // down under the card to stay in its frame; pod adresem the same day: 98 px sideways instead of 25 px up)
+      const blisko = miejsca.find(wolne) || null, wRamce = fr ? miejsca.find(q => wolne(q) && wewnatrz(q)) : blisko;
+      const cel = blisko && wRamce && odl(wRamce) <= Math.max(odl(blisko) * 2, odl(blisko) + 40) ? wRamce : blisko;
+      if (!cel) { zostaly++; continue; }
       const m = { k: r.k, x: Math.round(cel.x), y: Math.round(cel.y), ustap: true };
       out.push(m);
       const i0 = zajete.findIndex(b => b.k === r.k);
@@ -856,6 +863,7 @@ function renderWall(box, c) {
       }
     }
     out.ramki = [...rosna.values()];
+    out.zostaly = zostaly;
     return out;
   }
   function resizeTo(dx, dy, p) {
@@ -1117,6 +1125,8 @@ function renderWall(box, c) {
     tIn.replaceChildren(
       h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
       ...SKLAD.map(([k, name]) => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(name) }), seg(k))),
+      // close up a card becomes the project's whole card (O4), and these rules end there (second line Muse, 16 Dec)
+      h('p', { class: 'wt-tip', text: t('Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.') }),
       h('button', { class: 'wt-b wt-reset', type: 'button', disabled: !st.sklad, onclick: () => { c.commit(t('karty: jak na początku'), () => { delete st.sklad; }); c.save(); paint(); drawT(); } }, icon('reset', 14), h('span', { text: t('Wszystko „gdy się zmieści”') })),
       h('h3', { class: 'wt-h', text: t('Ściana') }),
       narz('note', t('Nowa notatka'), t('dwuklik'), () => addNote()),
