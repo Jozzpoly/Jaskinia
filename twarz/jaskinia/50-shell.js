@@ -1930,6 +1930,7 @@ function openHelp(anchor) {
         li(t('Okno wyniesione za krawędź'), t('aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
+        li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
@@ -2226,9 +2227,14 @@ function showNotices() {
 /* ---------- keys ---------- */
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
+let klawiszeGryPowiedziane = false;
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
-  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || ty === 'przyrzad')); }
+  let ma = false;
+  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || ty === 'przyrzad'); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
+  // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
+  // and a finger has no tip)
+  if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }
 }
 function bindKeys() {
   // read a moment later: while focus moves between the page and a frame, the page still names the old place

@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T10:31Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T10:55Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6276,7 +6276,7 @@ function sanitizePrefs(p) {
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
     const o = {};
     for (const [k, v] of Object.entries(p.stroj).slice(0, 24)) {
-      if (!/^[a-z]{2,16}:(dark|light)$/.test(k) || !v || typeof v !== 'object') continue;
+      if (!/^[a-z]{2,16}$/.test(k) || !v || typeof v !== 'object') continue;
       const w = {};
       for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi);
       if (Object.keys(w).length) o[k] = w;
@@ -7202,7 +7202,7 @@ const EN = {
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
-  'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.': 'The game has the keyboard now: Ctrl+Space and Esc go to it, not to the Cave. Click here or anywhere outside the game to give the keys back to the Cave. A click in the game gives them to the game.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
+  'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.': 'The game has the keyboard now: Ctrl+Space and Esc go to it. A click outside the game or on “The game has the keys” on its bar gives the keys back to the Cave.', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself and the sliders move its colours; a held slider shows the Cave behind the window. Each theme has its own tuning, the same in light and dark; it saves itself. Red stays for what needs attention. Now: {0}.', 'Kolory pod siebie:': 'Your own colours:', 'Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.': 'Settings (Ctrl+,) → Appearance → “Your own colours”. The sliders move the theme’s colours; a held slider shows the Cave behind the window.', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.': 'The game has the keyboard now: Ctrl+Space and Esc go to it, not to the Cave. Click here or anywhere outside the game to give the keys back to the Cave. A click in the game gives them to the game.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
   'Jak w Blenderze i Photoshopie': 'As in Blender and Photoshop', 'panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa': 'the selected project’s card in a panel on the right of the window (Map, Kataster, List, Pulse, Wall, Game); N again hides it', 'lewy panel tam, gdzie okno go ma (Rozmowa)': 'the left panel where the window has one (Conversation)', 'na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)': 'on the wall: bring what is selected to the whole window (nothing selected: everything)', 'na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor': 'on the wall: add (a note, a frame) where the cursor is', 'zmień nazwę: zaznaczonej ramki, a bez niej okna': 'rename: the selected frame, otherwise the window', 'przeciągnij': 'drag', 'przesuń widok (ściana, Przestrzeń)': 'move the view (wall, Space)', 'cała Jaskinia na pełnym ekranie (też guzik w pasku)': 'the whole Jaskinia on the full screen (also a button in the bar)', 'zostaw słowo agentom przy tym, na co patrzysz': 'leave a word for the agents at what you are looking at',
   'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'stan albo opis': 'state or description', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
   'Panel N: karta projektu': 'Panel N: the project card', 'Zaznacz projekt, a tu stanie jego karta.': 'Select a project and its card will stand here.', 'Schowaj panel z kartą': 'Hide the card panel', 'Panel z kartą projektu': 'Panel with the project card', 'Panel z kartą projektu (N)': 'Panel with the project card (N)',
@@ -10595,8 +10595,9 @@ function importReplace(o) {
    His words, 27 Oct: „gdyby dodać większą kontrolę nad kolorami (…) inni ewentualni ludzie bedą mogli to dostosowywać
    z agentami i osobiście, suwakami pod siebie”; 16 Nov: „to że mogę to konfigurować to jest bomba”. A blind hand, 16 Dec
    (S10): „Suwaków barw »pod siebie« nie ma, tylko wybór z listy”.
-   A theme stays itself. The tuning is a small piece of data over it (prefs.stroj, one per theme and brightness, so the
-   paper Kataster and the dark Jaskinia each keep their own), applied as the theme's own colour tokens moved in OKLCH:
+   A theme stays itself. The tuning is a small piece of data over it (prefs.stroj, one per theme, shared by its light and
+   dark: a blind hand, 16 Dec, found tuning twice for one theme a chore), applied as the theme's own colour tokens moved
+   in OKLCH:
    the accent's hue; the background's hue, colourfulness and lightness; the text's contrast; the life colours' hue and
    colourfulness. Nothing moves until a slider does, and „Jak w motywie” takes the layer off. */
 const STROJ = {
@@ -10616,10 +10617,7 @@ const STROJ_SUWAKI = [
   ['zh', 'Odcień życia', 'w którą stronę idą kolory życia (zieleń albo żar)', -180, 180, 1, 0],
   ['zc', 'Barwność życia', 'jak mocne są kolory życia', 0, 1.8, 0.02, 1],
 ];
-const strojKlucz = () => {
-  const de = document.documentElement;
-  return (de.dataset.jk || 'jaskinia') + ':' + (de.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-};
+const strojKlucz = () => document.documentElement.dataset.jk || 'jaskinia';
 const strojTu = () => (prefs.stroj || {})[strojKlucz()] || {};
 
 /* sRGB (0..255) to OKLCH (Björn Ottosson's OKLab) */
@@ -10637,6 +10635,15 @@ function strojOklch(r, g, b) {
 /* the theme's own colours (read with the tuning taken off): a token may be a colour, var() or color-mix(), so a hidden
    probe resolves it to a colour and a 1×1 canvas turns that into numbers */
 let strojSonda = null, strojPedzel = null;
+/* the attention colour's hue (--att), read like the others */
+function strojAtt() {
+  if (!strojSonda || !strojSonda.isConnected || !strojPedzel) return null;
+  strojSonda.style.color = ''; strojSonda.style.color = 'var(--att)';
+  const c = getComputedStyle(strojSonda).color, g = strojPedzel;
+  g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1);
+  const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
+  return a < 250 ? null : strojOklch(r, gg, b).h;
+}
 function strojCzytaj() {
   if (!strojSonda || !strojSonda.isConnected) {
     strojSonda = document.createElement('span');
@@ -10658,6 +10665,13 @@ function strojCzytaj() {
   }
   return out;
 }
+/* red stays for what needs attention (sto-procent O3; a blind hand, 16 Dec: the life hue turned towards red made the
+   living projects and „Zagraj” red): a moved hue that falls near the attention colour's is pushed to the band's edge */
+function strojBezCzerwieni(h, hAtt) {
+  if (hAtt == null) return h;
+  const d = ((h - hAtt + 540) % 360) - 180, PAS = 32;
+  return Math.abs(d) >= PAS ? h : hAtt + (d < 0 ? -PAS : PAS);
+}
 const strojBarwa = (L, C, h) => `oklch(${clamp(L, 0, 1).toFixed(4)} ${Math.max(0, C).toFixed(4)} ${(((h % 360) + 360) % 360).toFixed(2)})`;
 /* the layer on: called after every change of the look (applyLook) and of a slider */
 function strojZastosuj() {
@@ -10665,15 +10679,16 @@ function strojZastosuj() {
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
   const s = strojTu();
   if (!Object.keys(s).length) return;
-  const b = strojCzytaj(), plate = b['--plate'];
+  const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
   const th = s.th || 0, tc = s.tc ?? 1, tl = s.tl || 0, k = s.k ?? 1, zh = s.zh || 0, zc = s.zc ?? 1;
   // (a grey given colourfulness starts from a hint of colour, so the slider tints it smoothly)
   if (th || tc !== 1 || tl) for (const n of STROJ.tlo) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L + tl, c.C * tc + (c.C < 0.004 ? 0.01 * Math.max(0, tc - 1) : 0), (c.C > 0.004 ? c.h : hTla) + th)); }
   if (plate && (k !== 1 || tl)) for (const n of STROJ.tekst) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(plate.L + tl + (c.L - plate.L) * k, c.C, c.h)); }
-  if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), s.ah)); }
-  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.h + zh)); }
+  if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
+  // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
+  if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -10697,40 +10712,63 @@ function strojAkcentMotywu() {
 const strojPokaz = (k, v) => k === 'tl' ? (v > 0 ? '+' : '') + Math.round(v * 100) : k === 'ah' || k === 'th' || k === 'zh' ? Math.round(v) + '°' : '×' + (+v).toFixed(2).replace(/0$/, '');
 /* the card in Settings → Wygląd */
 function strojKarta(draw) {
-  const s = strojTu(), ah0 = strojAkcentMotywu();
-  const [jk, jasnosc] = strojKlucz().split(':');
+  const s = strojTu(), ah0 = strojAkcentMotywu(), jk = strojKlucz();
+  // the buttons follow the sliders at once (a blind hand, 16 Dec: „Wszystko jak w motywie” and „Zapisz” stayed grey
+  // until the page was reloaded)
+  const odswiez = () => {
+    const ma = Object.keys(strojTu()).length > 0;
+    for (const b of karta.querySelectorAll('[data-gdy-stroj]')) b.disabled = !ma;
+    for (const b of karta.querySelectorAll('[data-reset]')) b.hidden = strojTu()[b.dataset.reset] == null;
+  };
+  /* while a slider is held the settings window goes see-through and only that slider stays, so the colours are seen on
+     the Jaskinia behind it (a blind hand, 16 Dec: „chcę widzieć mapę, kiedy ruszam suwakiem”) */
+  const trzyma = (wiersz0, on) => {
+    const win = karta.closest('.win');
+    win?.classList.toggle('stroj-widok', on);
+    wiersz0.classList.toggle('stj-trzymany', on);
+  };
   const wiersz = ([k, label, desc, min, max, step, zero]) => {
     const v0 = s[k] ?? (k === 'ah' ? ah0 : zero);
     const out = h('output', { text: strojPokaz(k, v0) });
     const r = h('input', { type: 'range', min, max, step, value: v0, 'aria-label': t(label), 'data-stroj': k });
-    r.addEventListener('input', () => { out.textContent = strojPokaz(k, +r.value); strojUstaw(k, +r.value); });
-    return setRow(t(label), t(desc), h('div', { class: 'set-range stj' }, r, out,
-      s[k] != null ? h('button', { class: 'jk-tb', type: 'button', title: t('Jak w motywie'), onclick: () => { strojUstaw(k, null); draw(); } }, icon('reset', 13)) : null));
+    r.addEventListener('input', () => { out.textContent = strojPokaz(k, +r.value); strojUstaw(k, +r.value); odswiez(); });
+    const reset = h('button', { class: 'jk-tb', type: 'button', title: t('Jak w motywie'), 'data-reset': k, hidden: s[k] == null, onclick: () => { strojUstaw(k, null); draw(); } }, icon('reset', 13));
+    const row = setRow(t(label), t(desc), h('div', { class: 'set-range stj' }, r, out, reset));
+    r.addEventListener('pointerdown', () => {
+      trzyma(row, true);
+      const pusc = () => { trzyma(row, false); removeEventListener('pointerup', pusc, true); removeEventListener('pointercancel', pusc, true); };
+      addEventListener('pointerup', pusc, true); addEventListener('pointercancel', pusc, true);
+    });
+    return row;
   };
   const plik = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
   plik.addEventListener('change', async () => {
     const f = plik.files && plik.files[0];
     if (!f) return;
     try {
-      const o = JSON.parse(await f.text()), w = o && (o.stroj || o);
-      const ok = sanitizePrefs({ stroj: { [strojKlucz()]: w } }).stroj?.[strojKlucz()];
-      if (!ok) throw new Error('pusty');
-      prefs.stroj = { ...(prefs.stroj || {}), [strojKlucz()]: ok };
+      const o = JSON.parse(await f.text());
+      // a file with every theme's tuning (o.stroje), or one tuning for the theme in use (o.stroj, or the bare numbers)
+      const nowe = o && o.stroje && typeof o.stroje === 'object' ? sanitizePrefs({ stroj: o.stroje }).stroj : (() => { const w = sanitizePrefs({ stroj: { [strojKlucz()]: (o && o.stroj) || o } }).stroj?.[strojKlucz()]; return w ? { [strojKlucz()]: w } : null; })();
+      if (!nowe || !Object.keys(nowe).length) throw new Error('pusty');
+      prefs.stroj = { ...(prefs.stroj || {}), ...nowe };
       savePrefs(); strojZastosuj(); draw();
       jtoast(t('Wczytany strój: {0}', f.name));
     } catch { jtoast(t('Ten plik nie jest strojem Jaskini.')); }
   });
   const ma = Object.keys(s).length > 0;
-  return setCard(t('Pod siebie: kolory'),
-    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.', t(THEMES[jk]?.name || jk), jasnosc === 'light' ? t('jasna') : t('ciemna')) }),
+  const karta = setCard(t('Pod siebie: kolory'),
+    h('p', { class: 'set-note', text: t('Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.', t(THEMES[jk]?.name || jk)) }),
     ...STROJ_SUWAKI.map(wiersz),
     h('div', { class: 'stj-akcje' },
-      h('button', { class: 'jk-tb', type: 'button', disabled: !ma, onclick: () => { const all = { ...(prefs.stroj || {}) }; delete all[strojKlucz()]; prefs.stroj = all; if (!Object.keys(all).length) delete prefs.stroj; savePrefs(); strojZastosuj(); draw(); } }, icon('reset', 13), h('span', { text: t('Wszystko jak w motywie') })),
-      h('button', { class: 'jk-tb', type: 'button', disabled: !ma, onclick: async () => {
-        const text = JSON.stringify({ jaskinia: 'stroj/1', motyw: strojKlucz(), stroj: s }, null, 2);
-        if (!(await saveFile(`stroj-${strojKlucz().replace(':', '-')}.json`, text))) { try { await navigator.clipboard.writeText(text); jtoast(t('Strój skopiowany do schowka (JSON).')); } catch { jtoast(text); } }
+      h('button', { class: 'jk-tb', type: 'button', 'data-gdy-stroj': '1', disabled: !ma, onclick: () => { const all = { ...(prefs.stroj || {}) }; delete all[strojKlucz()]; prefs.stroj = all; if (!Object.keys(all).length) delete prefs.stroj; savePrefs(); strojZastosuj(); draw(); } }, icon('reset', 13), h('span', { text: t('Wszystko jak w motywie') })),
+      h('button', { class: 'jk-tb', type: 'button', 'data-gdy-stroj': '1', disabled: !ma, onclick: async () => {
+        // every theme's tuning in one file, to keep or to give someone
+        const text = JSON.stringify({ jaskinia: 'stroj/2', stroje: prefs.stroj || {} }, null, 2);
+        if (!(await saveFile('stroj-jaskini.json', text))) { try { await navigator.clipboard.writeText(text); jtoast(t('Strój skopiowany do schowka (JSON).')); } catch { jtoast(text); } }
       } }, icon('download', 13), h('span', { text: t('Zapisz strój do pliku') })),
       h('button', { class: 'jk-tb', type: 'button', onclick: () => plik.click() }, icon('upload', 13), h('span', { text: t('Wczytaj strój') })), plik));
+  karta.classList.add('stj-karta');
+  return karta;
 }
 // a system switching between light and dark changes which tuning applies when the theme follows the system
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => strojZastosuj()); } catch { /* old browsers */ }
@@ -12752,6 +12790,7 @@ function openHelp(anchor) {
         li(t('Okno wyniesione za krawędź'), t('aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
+        li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
     // after the owner's door his state rides to the house too (55-feedback.js, domStanStart); a guest's stays here
@@ -13048,9 +13087,14 @@ function showNotices() {
 /* ---------- keys ---------- */
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
+let klawiszeGryPowiedziane = false;
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
-  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || ty === 'przyrzad')); }
+  let ma = false;
+  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || ty === 'przyrzad'); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
+  // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
+  // and a finger has no tip)
+  if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }
 }
 function bindKeys() {
   // read a moment later: while focus moves between the page and a frame, the page still names the old place
