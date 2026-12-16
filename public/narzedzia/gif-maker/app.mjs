@@ -4,7 +4,7 @@ import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
 import { hasPngFileSignature } from './png-signature.mjs?v=20261214-1';
 import { createImportGuard } from './import-guard.mjs?v=20261214-1';
 import { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } from './rachunki.mjs?v=20261215-1';
-import { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs?v=20261216-1';
+import { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs?v=20261216-1';
 
 const importGuard = createImportGuard();
 

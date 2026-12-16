@@ -17,10 +17,6 @@ export function dobryStan(stan) {
     && stan.kolejnosc.every((i) => Number.isInteger(i) && i >= 0 && i < ile);
 }
 
-export function razemBajtow(pliki) {
-  return pliki.reduce((suma, p) => suma + (p?.dane?.size || 0), 0);
-}
-
 function odmiana(n, jedna, kilka, wiele) {
   if (n === 1) return jedna;
   return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele;
