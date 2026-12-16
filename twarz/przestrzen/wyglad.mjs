@@ -645,8 +645,15 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const R = dzR.get(ram.klucz);
         e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
         e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
-        e.style.transform = `translate(${(x0 - m).toFixed(1)}px, ${(y0 - m - nag).toFixed(1)}px)`;
-        e.style.maxWidth = Math.max(40, x1 - x0 + 2 * m) + 'px';
+        // nazwa zostaje w oknie, dopóki widać rodzinę (Fable, 15 XII 22:14: karta wypchnięta do góry wynosiła nazwę rodziny
+        // nad okno); przyklejona do brzegu stoi nad kartami i ma płytkę, żeby dało się ją czytać
+        const nx0 = x0 - m, ny0 = y0 - m - nag;
+        const nx = x1 - 40 < 2 ? nx0 : Math.max(nx0, 2), ny = y1 - nag - 2 < 2 ? ny0 : Math.max(ny0, 2);
+        // płytka i miejsce nad kartami dopiero wtedy, gdy nazwa wchodzi na karty; drobne przesunięcie przy brzegu jest ciche
+        const przyklejona = ny > ny0 + m;
+        e.classList.toggle('przyklejona', przyklejona); // jaskinia.css: płytka i miejsce nad leżącymi kartami
+        e.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
+        e.style.maxWidth = Math.max(40, x1 + m - nx) + 'px';
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;
