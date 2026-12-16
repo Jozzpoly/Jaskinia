@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T15:58Z">
+<html lang="pl" data-build="8.0 2026-12-16T16:01Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T15%3A58Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T16%3A01Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1194,6 +1194,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* borders between windows */
 .jk-div { position: absolute; z-index: 5; touch-action: none; }
 .jk-div.jk-dv { cursor: col-resize; } .jk-div.jk-dh { cursor: row-resize; }
+.jk-div.kz { cursor: move; } /* where two borders meet: both move (50-shell.js, krzyzowka) */
 .jk-div::after { content: ""; position: absolute; border-radius: 2px; background: var(--hand); opacity: 0; transition: opacity .12s; }
 .jk-div.jk-dv::after { left: calc(50% - 1px); width: 2px; top: 8px; bottom: 8px; }
 .jk-div.jk-dh::after { top: calc(50% - 1px); height: 2px; left: 8px; right: 8px; }
@@ -1210,6 +1211,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.dragging .parcel, .jk.dragging .play-tile, .jk.dragging .play-tile * { cursor: grabbing; }
 .jk.cur-ew, .jk.cur-ew * { cursor: col-resize !important; }
 .jk.cur-ns, .jk.cur-ns * { cursor: row-resize !important; }
+.jk.cur-move, .jk.cur-move * { cursor: move !important; }
 
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
