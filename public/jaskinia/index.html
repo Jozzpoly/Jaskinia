@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T08:49Z">
+<html lang="pl" data-build="8.0 2026-12-16T08:51Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T08%3A49Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T08%3A51Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1065,6 +1065,16 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-uw-b { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer; padding: 0; flex: none; }
 .jk-uw-b:hover { color: var(--hand); background: var(--plate-2); }
 .jk.phone .jk-uw-b { display: none; }
+.jk.phone .jk-fs-b { display: none; }
+/* a float's edges also just outside it (50-shell.js: ringFor) */
+.fring { position: absolute; pointer-events: none; }
+.fring > .fr { position: absolute; pointer-events: auto; touch-action: none; }
+.fr-n, .fr-s { left: 6px; right: 6px; height: 6px; cursor: ns-resize; } .fr-n { top: 0; } .fr-s { bottom: 0; }
+.fr-e, .fr-w { top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; } .fr-e { right: 0; } .fr-w { left: 0; }
+.fr-ne, .fr-nw, .fr-se, .fr-sw { width: 14px; height: 14px; }
+.fr-ne { top: 0; right: 0; cursor: nesw-resize; } .fr-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.fr-nw { top: 0; left: 0; cursor: nwse-resize; } .fr-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.jk.phone .fring, .jk.has-max .fring { display: none; }
 .jk-uwaga { width: min(440px, calc(100vw - 24px)); }
 .jk-uwaga h3 { margin: 0 0 4px; }
 .jk-uwaga .uw-dokad { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
