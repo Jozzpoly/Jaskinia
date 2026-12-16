@@ -1236,7 +1236,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
   :root[data-density="zwarta"]:not([data-jk="kataster"]) .jk-brand b { font-size: 14px; }
   :root[data-density="zwarta"] .jk-brand .mark { width: 10px; height: 10px; box-shadow: none; }
   :root[data-density="zwarta"] .jk-brand .jk-ver { font-size: 9.5px; }
-  :root[data-density="zwarta"] .jk-snap { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px; }
+  /* a narrow window or the phone layout hides the snapshot age (rules above); the compact line must not bring it back */
+  @media (min-width: 901px) { :root[data-density="zwarta"] .jk:not(.phone) .jk-snap { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px; } }
   :root[data-density="zwarta"] .jk-snap b { font-size: 11px; font-weight: 500; color: var(--ink-3); }
   :root[data-density="zwarta"] .jk-tabs { padding-block: 0; align-self: stretch; }
   :root[data-density="zwarta"] .jk-tab { font-weight: 600; color: var(--ink-3); border-radius: 5px; }

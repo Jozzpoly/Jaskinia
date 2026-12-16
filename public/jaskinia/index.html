@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T07:59Z">
+<html lang="pl" data-build="8.0 2026-12-16T08:04Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T07%3A59Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T08%3A04Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -2086,7 +2086,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
   :root[data-density="zwarta"]:not([data-jk="kataster"]) .jk-brand b { font-size: 14px; }
   :root[data-density="zwarta"] .jk-brand .mark { width: 10px; height: 10px; box-shadow: none; }
   :root[data-density="zwarta"] .jk-brand .jk-ver { font-size: 9.5px; }
-  :root[data-density="zwarta"] .jk-snap { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px; }
+  /* a narrow window or the phone layout hides the snapshot age (rules above); the compact line must not bring it back */
+  @media (min-width: 901px) { :root[data-density="zwarta"] .jk:not(.phone) .jk-snap { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px; } }
   :root[data-density="zwarta"] .jk-snap b { font-size: 11px; font-weight: 500; color: var(--ink-3); }
   :root[data-density="zwarta"] .jk-tabs { padding-block: 0; align-self: stretch; }
   :root[data-density="zwarta"] .jk-tab { font-weight: 600; color: var(--ink-3); border-radius: 5px; }
