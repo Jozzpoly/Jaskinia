@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T01:35Z">
+<html lang="pl" data-build="8.0 2026-12-16T07:35Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T01%3A35Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T07%3A35Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1185,6 +1185,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
 .jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
+/* a passage selected in a window, told to the agents (58b-zaznacz.js): a small pill above the selection */
+.jk-zazn { position: fixed; z-index: 95; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--hand); background: var(--plate-3); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); user-select: none; -webkit-user-select: none; animation: jk-zazn-in .12s ease-out; }
+.jk-zazn:hover { background: color-mix(in srgb, var(--hand) 14%, var(--plate-3)); }
+.jk-zazn:focus-visible { outline: 2px solid var(--hand); outline-offset: 2px; }
+.jk-zazn svg { color: var(--hand); flex: none; }
+@media (pointer: coarse) { .jk-zazn { padding: 9px 14px 9px 12px; font-size: 14px; } }
+@keyframes jk-zazn-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .jk-zazn { animation: none; } }
 .jk-compass { position: absolute; z-index: 55; display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 4px; pointer-events: none; }
 .jk-compass i { display: grid; place-items: center; border-radius: 7px; border: 1.5px solid var(--hand); background: color-mix(in srgb, var(--plate) 90%, transparent); color: var(--hand); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .jk-compass i[data-z="top"] { grid-area: 1 / 2; } .jk-compass i[data-z="top"] svg { transform: rotate(180deg); }
@@ -1367,6 +1375,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .ch-tile .ic { grid-row: span 2; color: var(--hand); margin-top: 1px; }
 .ch-tile b { font-family: var(--font-display); font-weight: 740; font-size: 14.5px; line-height: 1.2; }
 .ch-tile span { font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+/* a tool's long id in its description wraps inside the tile, never past it (a blind hand, 16 Dec: „(vtr3h5gm8bk8…)” ran out) */
+.ch-tile b, .ch-tile span { overflow-wrap: anywhere; min-width: 0; }
 .chooser.small { padding: 12px; gap: 10px; align-content: start; }
 .chooser.small .ch-lead { font-size: 16px; }
 .ch-pick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
@@ -1600,6 +1610,11 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc:focus-visible .wc-box { border-color: var(--hand); }
 .wc.lifted .wc-box { transform: scale(1.05); box-shadow: 0 0 0 2px var(--hand), 0 24px 44px -14px rgba(0, 0, 0, .85); }
 .wc.live .wc-box { opacity: .94; box-shadow: 0 0 0 1px var(--hand), 0 26px 46px -16px rgba(0, 0, 0, .9); }
+/* a card that just changed its level of detail: its new content fades in instead of jumping (R14); the box itself stays
+   still, nothing blinks (R18); „Animacje: mniej” and the system's reduced motion turn it off */
+.wc.lod-nowy .wc-box > * { animation: jk-lod-in .18s ease-out both; }
+@keyframes jk-lod-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wc.lod-nowy .wc-box > * { animation: none; } }
 .wc.lod-D .wc-box { border-radius: 5px; border: 0; background: color-mix(in srgb, var(--life) 72%, var(--ink-3)); box-shadow: none; }
 .wc.lod-D .wc-box::before { display: none; }
 .wc-dot { display: none; }
@@ -1884,7 +1899,8 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 /* a guest's tool changed or left in the Miejsce: said in the strip, never by reloading under the hand */
 .lv-newer { display: inline-flex; align-items: center; flex: none; }
 .lv-newer .lv-gone { color: var(--warn); font-size: 12px; }
-.ch-guests .ch-more { margin-top: 8px; }
+/* „i jeszcze N…” takes its own row at its own width (a blind hand, 16 Dec: in a 205 px cell its words ran past the pill) */
+.ch-guests .ch-more { margin-top: 8px; grid-column: 1 / -1; justify-self: start; max-width: 100%; }
 .lv-bar .jk-tb { flex: none; padding: 1px 7px; font-size: 11.5px; }
 .lv-bar .lv-flag { padding: 1px 5px; }
 .lv-bar .jk-game-ext { flex: none; }

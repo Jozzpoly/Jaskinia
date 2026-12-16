@@ -307,11 +307,15 @@ function makeWin(id) {
     if (was && (ty === 'gra' || ty === 'przyrzad') && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
   }, true);
   el.addEventListener('wheel', e => {
-    if (!e.ctrlKey) return;
     const w = L.wins[id];
     if (!w || typeOf(w).noZoom) return; // the wall zooms its own view
+    // over the map the wheel itself zooms, to the hand, as on the wall (R6, his words 16 Nov: „kółko przybliża do kursora”;
+    // a blind hand, 16 Dec: the wall and the map had two rules for one hand); over the rest it scrolls, Ctrl+wheel zooms
+    const reka = !e.ctrlKey && typeOf(w).wheelZoom;
+    if (!e.ctrlKey && !reka) return;
     e.preventDefault();
-    setZoom(id, w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011), true);
+    const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
+    zoomToHand(id, reka ? Math.max(1, z) : z, e.clientX, e.clientY);
   }, { passive: false });
   // two fingers over a window zoom its content, like Ctrl + wheel on the desk (the page itself never zooms: 05_MOBILE 01:03)
   let pin = null;
@@ -387,6 +391,8 @@ function ctxFor(id, size, repoName) {
     // a thing carried out of this window over another one, and let go there (dropThing)
     dropOver: (name, x, y) => dropOver(name, x, y, id),
     drop: (name, x, y) => dropThing(name, x, y, id),
+    // another window stands over this one at that point (a floating „Gra” over the wall: the hand is already there)
+    overOther: (x, y) => { const top = topWinAt(x, y); return !!top && top !== id; },
   };
 }
 function renderWin(id, key) {
@@ -742,6 +748,27 @@ function setZoom(id, z, quiet) {
   persist();
 }
 const zoomBy = (id, d) => setZoom(id, (L.wins[id]?.z || 1) + d);
+/* zoom that keeps under the hand what was under it: the window scrolls by what the zoom moved (the content point under the
+   pointer, in unzoomed pixels, stays under the pointer; once more after the window is drawn anew at its new size) */
+function zoomToHand(id, z, x, y) {
+  const rt = RT.get(id), w = L.wins[id];
+  if (!rt || !w) return;
+  const b = rt.body, br = b.getBoundingClientRect(), z0 = zEff(w);
+  const px = (b.scrollLeft + x - br.left) / z0, py = (b.scrollTop + y - br.top) / z0;
+  // a window drawn anew at its new size lays its content out again (the map's family headers keep their height), so the
+  // project under the hand is the anchor: the same point of the same project comes back under the pointer
+  const pod = document.elementFromPoint(x, y)?.closest('[data-repo]'), pr = pod && rt.el.contains(pod) ? pod.getBoundingClientRect() : null;
+  const kotwica = pr && pr.width && pr.height ? { repo: pod.dataset.repo, fx: (x - pr.left) / pr.width, fy: (y - pr.top) / pr.height } : null;
+  setZoom(id, z, true);
+  const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]); r2.body.scrollLeft = px * z1 - (x - br.left); r2.body.scrollTop = py * z1 - (y - br.top); };
+  const naKotwicy = () => {
+    const r2 = RT.get(id), e = kotwica && r2 && r2.body.querySelector(`[data-repo="${CSS.escape(kotwica.repo)}"]`);
+    if (!e) return put();
+    const q = e.getBoundingClientRect();
+    r2.body.scrollLeft += q.left + kotwica.fx * q.width - x; r2.body.scrollTop += q.top + kotwica.fy * q.height - y;
+  };
+  put(); setTimeout(naKotwicy, 220);
+}
 function togglePin(id) {
   const w = L.wins[id];
   if (!w) return;
@@ -847,6 +874,14 @@ function winBeside(anchor, nid, side, share) {
    hand carries it, the window under it is tinted and a word by the hand says what letting go will do. A window offers
    this through its context (ctx.dropOver, ctx.drop); a page of its own (the Przestrzeń) through B.HOOK.nadOknem and
    B.HOOK.upusc. */
+// the window the eye sees at that point: the first one from the top (a floating window over a tiled one wins)
+function topWinAt(x, y) {
+  for (const n of document.elementsFromPoint(x, y)) {
+    const w = n.closest && n.closest('section.win');
+    if (w && w.dataset.id && L.wins[w.dataset.id] && !w.hidden && !w.classList.contains('behind') && !w.classList.contains('off')) return w.dataset.id;
+  }
+  return null;
+}
 function winAt(x, y, except) {
   for (const n of document.elementsFromPoint(x, y)) {
     const w = n.closest && n.closest('section.win');
@@ -892,6 +927,114 @@ function dropThing(name, x, y, from) {
   RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700);
   return true;
 }
+
+/* ---------- a word at projects, and a project's own menu wherever it stands in a list or on the map ----------
+   A word to the agents at projects: the same window as the flag and Ctrl+. (55-feedback.js), pinned in the house to those
+   projects, standing where the hand right-clicked (the Przestrzeń has it at its tiles and families; the wall and the lists
+   did not: Opus Code's hands and a blind hand, 16 Dec). rodzaj: 'rzecz', 'zaznaczone' or 'ramka'. */
+function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
+  if (typeof uwagaPop !== 'function' || !names.length) return null;
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
+  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+  const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
+  return { label, desc, icon: 'flag', act: () => {
+    if (names.length === 1) (wybierz || (n => select(n, 'menu')))(names[0]);
+    uwagaPop(null, null, { dotyczy: names.filter(n => ids[n]).map(n => ids[n]), nazwy, przy: nazwy.length <= 5 ? nazwy.join(', ') : nazwy.slice(0, 5).join(', ') + ' +' + (nazwy.length - 5), pominiete: bez.join(', '), at });
+  } };
+}
+/* the right button on a project in the Kataster, the Spis, a statistics table or the map: that project's menu, the same as
+   a card's on the wall (R17; the old Jaskinia had it; a blind hand, 16 Dec: there was no menu at all) */
+function projektMenu(name, at) {
+  const r = R[name];
+  if (!r) return;
+  const gra = r.pages && r.life !== 'zakończone';
+  openMenu(null, [
+    { head: r.short },
+    { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
+    gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
+    gra && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    slowoPrzyProjektach([name], 'rzecz', at),
+    r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
+  ], at);
+}
+document.addEventListener('contextmenu', e => {
+  if (e.defaultPrevented || !e.target.closest) return;
+  const el = e.target.closest(NIESIONE), name = el && el.closest('[data-repo]')?.dataset.repo;
+  if (!el || !name || !R[name] || !el.closest('section.win') || e.target.closest('input, textarea, select')) return;
+  e.preventDefault();
+  projektMenu(name, { x: e.clientX, y: e.clientY });
+});
+
+/* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
+   His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
+   (30-wall.js), the Przestrzeń its tiles (dom.mjs, through B.HOOK.nadOknem / B.HOOK.upusc); a row of the Kataster or the
+   Spis, a row of a statistics table and a parcel of the map had no hand for it (16 Dec: a Kataster row let go on the „Gra”
+   did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
+   project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
+   scrolls lists, so this is for the mouse and the pen. */
+const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
+let niesie = null;
+function niesieStop(n) {
+  n.ghost?.remove();
+  if (n.armed && n.tips !== undefined) { B.HOOK.noTips = n.tips; n.tips = undefined; }
+  if (n.armed) root.classList.remove('dragging');
+  if (n.on) dropOver(null);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
+  const el = e.target.closest(NIESIONE);
+  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job
+  const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
+  if (!el || (inner && inner !== el && !inner.matches('.spis-b'))) return;
+  const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
+  if (!win || !name || !R[name]) return;
+  niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
+}, true);
+document.addEventListener('pointermove', e => {
+  const n = niesie;
+  if (!n || e.pointerId !== n.pid || n.cancelled) return;
+  if (!n.armed) {
+    if (Math.hypot(e.clientX - n.x, e.clientY - n.y) < 8) return;
+    // past a few pixels the hand holds the row: a game's frame on the way must not swallow the pointer (and its release)
+    n.armed = true; root.classList.add('dragging');
+    // a parcel's tip must not ride along with the hand (a second line, 16 Dec): hidden, and no new one while carrying
+    n.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
+    try { n.el.setPointerCapture(n.pid); } catch { /* the row is gone */ }
+    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+  }
+  const top = topWinAt(e.clientX, e.clientY);
+  if (!n.on) {
+    if (!top || top === n.from) return;
+    n.on = true;
+  }
+  // over its own window again, or over nothing that takes it: the project still rides by the hand
+  const said = top && top !== n.from ? dropOver(n.name, e.clientX, e.clientY, n.from) : dropOver(null);
+  if (!said) {
+    if (!n.ghost) { n.ghost = h('div', { class: 'jk-ghost' }, h('b', { text: R[n.name].short }), h('span', { text: t('puść na inne okno') })); document.body.append(n.ghost); }
+    n.ghost.hidden = false;
+    n.ghost.style.left = clamp(e.clientX + 16, 8, innerWidth - n.ghost.offsetWidth - 8) + 'px';
+    n.ghost.style.top = clamp(e.clientY + 16, 8, innerHeight - n.ghost.offsetHeight - 8) + 'px';
+  } else if (n.ghost) n.ghost.hidden = true;
+}, true);
+document.addEventListener('pointerup', e => {
+  const n = niesie;
+  if (!n || e.pointerId !== n.pid) return;
+  niesie = null;
+  if (!n.armed) return; // a plain click: the row's own
+  const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
+  if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
+  niesieStop(n);
+  // a shaky click that never left its window stays a click (a second line, 16 Dec: 10 px of a hand lost the click);
+  // the click after a carry over another window, or an Esc, is not a click on the row
+  if (!n.on && !n.cancelled) return;
+  const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener('click', stop, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener('click', stop, true), 0);
+}, true);
+document.addEventListener('pointercancel', e => { const n = niesie; if (n && e.pointerId === n.pid) { niesie = null; niesieStop(n); } }, true);
+// Esc lets the project go back; the release that follows is still the carry's, so its click does not reach the row
+addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.armed && !niesie.cancelled) { e.preventDefault(); e.stopPropagation(); niesie.cancelled = true; niesieStop(niesie); } }, true); // only the carry: a maximized window stays
 
 /* ---------- gestures: borders ----------
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
@@ -1231,13 +1374,16 @@ function showPopover(el, anchor, at, opts = {}) {
   // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
   // 10 Dec: the flag, „?”, the logo menu and the project picker opened again instead)
   const ev = window.event, again = !!(anchor && openPop && openPop.anchor === anchor && ev && (ev.type === 'keydown' ? ev.key === openPop.key : ev.target instanceof Node && anchor.contains(ev.target)));
+  // a submenu's anchor is an item of the menu closed right below: its place is read first (16 Dec: „Ułóż…” on the wall
+  // and every other submenu opened in the screen's top left corner, at the rectangle of an item no longer on the page)
+  const ar = !at && anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
   closeMenus();
   if (again) return () => {};
   const asSheet = phone && opts.sheet !== false;
   if (asSheet) { el.classList.add('sheet'); guardBack(); }
   document.body.append(el);
   if (!asSheet) {
-    const r = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y } : anchor.getBoundingClientRect();
+    const r = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y } : ar || anchor.getBoundingClientRect();
     const w = el.offsetWidth, hh = el.offsetHeight;
     let x = r.left, y = r.bottom + 4;
     if (x + w > innerWidth - 8) x = Math.max(8, r.right - w);
@@ -1629,11 +1775,13 @@ function openHelp(anchor) {
         li(t('Nazwa okna'), t('(np. „Mapa działek ▾”): wybierasz, co okno pokazuje. F2 albo menu okna: własna nazwa.')),
         li(t('Przyciski na pasku:'), t('podziel obok, podziel pod spodem, wyjmij (okno pływa), na cały ekran, menu, zamknij. Prawy klik na pasku otwiera to samo menu.')),
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
+        li(t('Cała Jaskinia na pełnym ekranie:'), t('F11 albo menu pod logo. Esc wraca.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
+        li(t('Kółko nad mapą działek:'), t('przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),
         li(t('Środkowy przycisk myszy:'), t('przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.')),
         li(t('Wyjęte okno'), t('jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.')),
-        li(t('Zamknięte okno'), t('zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.')),
+        li(t('Okno wyniesione za krawędź'), t('aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
@@ -1952,7 +2100,7 @@ function bindKeys() {
     }
     if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrent(); return; }
     if (mod && e.key === ',') { e.preventDefault(); openSettings('wyglad'); return; }
-    if (mod && e.key === '.') { e.preventDefault(); slowoTeraz(); return; }
+    if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
     if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
