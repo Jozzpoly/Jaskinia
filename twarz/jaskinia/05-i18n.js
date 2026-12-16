@@ -807,6 +807,7 @@ const EN = {
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
+  'Panel N: karta projektu': 'Panel N: the project card', 'Zaznacz projekt, a tu stanie jego karta.': 'Select a project and its card will stand here.', 'Schowaj panel z kartą': 'Hide the card panel', 'Panel z kartą projektu': 'Panel with the project card', 'Panel z kartą projektu (N)': 'Panel with the project card (N)',
   'Cała Jaskinia na pełnym ekranie (F11). Esc wraca.': 'The whole Jaskinia on the full screen (F11). Esc goes back.', 'Wyjdź z pełnego ekranu (Esc)': 'Leave the full screen (Esc)',
   'Zminimalizuj': 'Minimise', 'zaśnie przy najbliższej krawędzi; guzik tam je przywróci': 'it sleeps at the nearest edge; the button there brings it back',
   'Zagraj coś z tej rodziny': 'Play something from this family', 'losowy projekt z grą, w oknie gry': 'a random project with a game, in the game window',
