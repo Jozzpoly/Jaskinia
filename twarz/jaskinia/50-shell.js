@@ -307,11 +307,15 @@ function makeWin(id) {
     if (was && (ty === 'gra' || ty === 'przyrzad') && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
   }, true);
   el.addEventListener('wheel', e => {
-    if (!e.ctrlKey) return;
     const w = L.wins[id];
     if (!w || typeOf(w).noZoom) return; // the wall zooms its own view
+    // over the map the wheel itself zooms, to the hand, as on the wall (R6, his words 16 Nov: „kółko przybliża do kursora”;
+    // a blind hand, 16 Dec: the wall and the map had two rules for one hand); over the rest it scrolls, Ctrl+wheel zooms
+    const reka = !e.ctrlKey && typeOf(w).wheelZoom;
+    if (!e.ctrlKey && !reka) return;
     e.preventDefault();
-    setZoom(id, w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011), true);
+    const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
+    zoomToHand(id, reka ? Math.max(1, z) : z, e.clientX, e.clientY);
   }, { passive: false });
   // two fingers over a window zoom its content, like Ctrl + wheel on the desk (the page itself never zooms: 05_MOBILE 01:03)
   let pin = null;
@@ -744,6 +748,27 @@ function setZoom(id, z, quiet) {
   persist();
 }
 const zoomBy = (id, d) => setZoom(id, (L.wins[id]?.z || 1) + d);
+/* zoom that keeps under the hand what was under it: the window scrolls by what the zoom moved (the content point under the
+   pointer, in unzoomed pixels, stays under the pointer; once more after the window is drawn anew at its new size) */
+function zoomToHand(id, z, x, y) {
+  const rt = RT.get(id), w = L.wins[id];
+  if (!rt || !w) return;
+  const b = rt.body, br = b.getBoundingClientRect(), z0 = zEff(w);
+  const px = (b.scrollLeft + x - br.left) / z0, py = (b.scrollTop + y - br.top) / z0;
+  // a window drawn anew at its new size lays its content out again (the map's family headers keep their height), so the
+  // project under the hand is the anchor: the same point of the same project comes back under the pointer
+  const pod = document.elementFromPoint(x, y)?.closest('[data-repo]'), pr = pod && rt.el.contains(pod) ? pod.getBoundingClientRect() : null;
+  const kotwica = pr && pr.width && pr.height ? { repo: pod.dataset.repo, fx: (x - pr.left) / pr.width, fy: (y - pr.top) / pr.height } : null;
+  setZoom(id, z, true);
+  const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]); r2.body.scrollLeft = px * z1 - (x - br.left); r2.body.scrollTop = py * z1 - (y - br.top); };
+  const naKotwicy = () => {
+    const r2 = RT.get(id), e = kotwica && r2 && r2.body.querySelector(`[data-repo="${CSS.escape(kotwica.repo)}"]`);
+    if (!e) return put();
+    const q = e.getBoundingClientRect();
+    r2.body.scrollLeft += q.left + kotwica.fx * q.width - x; r2.body.scrollTop += q.top + kotwica.fy * q.height - y;
+  };
+  put(); setTimeout(naKotwicy, 220);
+}
 function togglePin(id) {
   const w = L.wins[id];
   if (!w) return;
@@ -952,6 +977,7 @@ const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
 let niesie = null;
 function niesieStop(n) {
   n.ghost?.remove();
+  if (n.armed && n.tips !== undefined) { B.HOOK.noTips = n.tips; n.tips = undefined; }
   if (n.armed) root.classList.remove('dragging');
   if (n.on) dropOver(null);
 }
@@ -972,6 +998,8 @@ document.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - n.x, e.clientY - n.y) < 8) return;
     // past a few pixels the hand holds the row: a game's frame on the way must not swallow the pointer (and its release)
     n.armed = true; root.classList.add('dragging');
+    // a parcel's tip must not ride along with the hand (a second line, 16 Dec): hidden, and no new one while carrying
+    n.tips = B.HOOK.noTips; B.HOOK.noTips = true; B.untip?.();
     try { n.el.setPointerCapture(n.pid); } catch { /* the row is gone */ }
     try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
   }
@@ -997,14 +1025,16 @@ document.addEventListener('pointerup', e => {
   const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
   if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
   niesieStop(n);
-  // the click after a carried row is not a click on it (no folding it open, no picking)
+  // a shaky click that never left its window stays a click (a second line, 16 Dec: 10 px of a hand lost the click);
+  // the click after a carry over another window, or an Esc, is not a click on the row
+  if (!n.on && !n.cancelled) return;
   const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
   document.addEventListener('click', stop, { capture: true, once: true });
   setTimeout(() => document.removeEventListener('click', stop, true), 0);
 }, true);
 document.addEventListener('pointercancel', e => { const n = niesie; if (n && e.pointerId === n.pid) { niesie = null; niesieStop(n); } }, true);
 // Esc lets the project go back; the release that follows is still the carry's, so its click does not reach the row
-addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.armed && !niesie.cancelled) { niesie.cancelled = true; niesieStop(niesie); } }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.armed && !niesie.cancelled) { e.preventDefault(); e.stopPropagation(); niesie.cancelled = true; niesieStop(niesie); } }, true); // only the carry: a maximized window stays
 
 /* ---------- gestures: borders ----------
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
@@ -1745,11 +1775,13 @@ function openHelp(anchor) {
         li(t('Nazwa okna'), t('(np. „Mapa działek ▾”): wybierasz, co okno pokazuje. F2 albo menu okna: własna nazwa.')),
         li(t('Przyciski na pasku:'), t('podziel obok, podziel pod spodem, wyjmij (okno pływa), na cały ekran, menu, zamknij. Prawy klik na pasku otwiera to samo menu.')),
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
+        li(t('Cała Jaskinia na pełnym ekranie:'), t('F11 albo menu pod logo. Esc wraca.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
+        li(t('Kółko nad mapą działek:'), t('przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),
         li(t('Środkowy przycisk myszy:'), t('przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.')),
         li(t('Wyjęte okno'), t('jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.')),
-        li(t('Zamknięte okno'), t('zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.')),
+        li(t('Okno wyniesione za krawędź'), t('aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),

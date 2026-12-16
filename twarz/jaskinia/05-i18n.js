@@ -532,6 +532,9 @@ const EN = {
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
   'puść na inne okno': 'let go on another window',
+  'Cała Jaskinia na pełnym ekranie:': 'All of Jaskinia on the full screen:', 'F11 albo menu pod logo. Esc wraca.': 'F11 or the menu under the logo. Esc comes back.',
+  'Kółko nad mapą działek:': 'The wheel over the plot map:', 'przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.': 'zooms to the pointer, as on the Wall; the middle button moves it.',
+  'Okno wyniesione za krawędź': 'A window carried past the edge', 'aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).': 'until it is gone leaves a small button at that edge. A click brings it back as it was; right click: forget it. The cross closes (Undo stays for a moment).',
   // a selected passage told to the agents (58b-zaznacz.js)
   'Powiedz agentom': 'Tell the agents',
   'Powiedz agentom o zaznaczonym fragmencie (Ctrl+.)': 'Tell the agents about the selected passage (Ctrl+.)',
@@ -606,8 +609,6 @@ const EN = {
   'przesuwa treść okna. Pasków przewijania nie ma; kółko też przewija.': 'moves the content of a window. There are no scroll bars; the wheel scrolls too.',
   'Wyjęte okno': 'A floating window',
   'jedzie, gdzie chcesz, także za krawędź ekranu. Wybierz ten sam rodzaj okna, a wróci na ekran; Ctrl+Z też.': 'goes wherever you take it, past the edge of the screen too. Pick the same kind of window and it comes back on screen; Ctrl+Z does too.',
-  'Zamknięte okno': 'A closed window',
-  'zostawia mały guzik przy krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij.': 'leaves a small button at the edge. A click brings it back as it was; right click: forget it.',
   'przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).': 'drag a card to move it; the left button on empty space selects with a band, the middle one pans the view; the wheel zooms; a side or corner of the picked card resizes it (the cursor shows it).',
   'cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.': 'undoes and redoes layout changes. It never undoes notes: they live apart.',
   'zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).': 'saves the current layout under its name and time (Jaskinia menu → Saved layouts).',
