@@ -21,7 +21,8 @@ const fmt = n => NF.format(n);
 const DAY = 86400;
 let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// inside Jaskinia its own setting decides (data-motion, jaskinia/00-base.js); elsewhere the system
+const REDUCED = () => document.documentElement.dataset.motion ? document.documentElement.dataset.motion === 'less' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 // no ancestor: R['constructor'] must mean "no such project", not a function every object carries (attack of 16 Dec 2026)
 const R = Object.assign(Object.create(null), Object.fromEntries(D.repos.map(r => [r.name, r])));
 const FAM = Object.assign(Object.create(null), Object.fromEntries(D.families.map(f => [f.id, f])));
@@ -517,7 +518,7 @@ function fitParcelLabels(svg) {
 let embersStop = null;
 function startEmbers(hero, canvas, word, parcels) {
   if (embersStop) embersStop();
-  if (REDUCED) return;
+  if (REDUCED()) return;
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1, raf = 0, running = true, visible = true;
   const parts = [];
@@ -684,7 +685,7 @@ function panoramaView() {
   const v = h('div', { class: 'view panorama' });
   const snapAge = ago(SNAP);
   const meter = h('button', { class: 'meaning-meter', id: 'meter', type: 'button', title: 'Przejdź do rodzin i zdań o sensie',
-    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }) });
+    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED() ? 'auto' : 'smooth', block: 'start' }) });
   const updMeter = () => {
     const keys = [...D.repos.map(r => 'repo:' + r.name), ...D.families.map(f => 'fam:' + f.id)];
     const done = keys.filter(k => sense[k]).length;

@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T13:30Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T13:47Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -4158,7 +4158,8 @@ const fmt = n => NF.format(n);
 const DAY = 86400;
 let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// inside Jaskinia its own setting decides (data-motion, jaskinia/00-base.js); elsewhere the system
+const REDUCED = () => document.documentElement.dataset.motion ? document.documentElement.dataset.motion === 'less' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 // no ancestor: R['constructor'] must mean "no such project", not a function every object carries (attack of 16 Dec 2026)
 const R = Object.assign(Object.create(null), Object.fromEntries(D.repos.map(r => [r.name, r])));
 const FAM = Object.assign(Object.create(null), Object.fromEntries(D.families.map(f => [f.id, f])));
@@ -4654,7 +4655,7 @@ function fitParcelLabels(svg) {
 let embersStop = null;
 function startEmbers(hero, canvas, word, parcels) {
   if (embersStop) embersStop();
-  if (REDUCED) return;
+  if (REDUCED()) return;
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1, raf = 0, running = true, visible = true;
   const parts = [];
@@ -4821,7 +4822,7 @@ function panoramaView() {
   const v = h('div', { class: 'view panorama' });
   const snapAge = ago(SNAP);
   const meter = h('button', { class: 'meaning-meter', id: 'meter', type: 'button', title: 'Przejdź do rodzin i zdań o sensie',
-    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }) });
+    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED() ? 'auto' : 'smooth', block: 'start' }) });
   const updMeter = () => {
     const keys = [...D.repos.map(r => 'repo:' + r.name), ...D.families.map(f => 'fam:' + f.id)];
     const done = keys.filter(k => sense[k]).length;
@@ -6265,11 +6266,11 @@ const PREF_CHOICES = {
   density: ['auto', 'zwarta', 'srednia', 'duza'],
   lang: ['pl', 'en'],
   wheel: ['zoom', 'pan'],
-  motion: ['full', 'less'],
+  motion: ['auto', 'full', 'less'],
   games: ['auto', 'okno', 'karta'],
   pixels: ['ostre', 'gladkie'],
 };
-const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'full', games: 'auto', pixels: 'ostre', pv: 2 };
+const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', games: 'auto', pixels: 'ostre', pv: 3 };
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -6290,8 +6291,17 @@ function sanitizePrefs(p) {
   return out;
 }
 /* pv 2 (v6.1): the size of the interface became "auto" (compact with a mouse, larger on touch). Preferences written before
-   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. */
-const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. pv 3 (16 Dec): the same
+   for motion, whose old default „full” was saved without a choice and did nothing where the system asks for less. */
+const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; if (raw && !(raw.pv >= 3) && raw.motion === 'full') raw.motion = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+/* Motion (16 Dec 2026). The owner's Windows has its animations off, so his browser asks every page for less motion, and for
+   weeks Jaskinia stood still for him while the settings said „Animacje: Pełne”: the stylesheet listened to the system, not
+   to him. Now one place decides and everything else asks it (data-motion on the root for CSS, ruchMniej() for scripts,
+   `ruch` in the look for tools in windows): „Pełne” is full, „Oszczędne” is little, „Jak w systemie” follows the system.
+   A fresh browser follows the system, so a guest who asked for less motion gets less. The owner's browser is set to „Pełne”
+   once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
+const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
+function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */
@@ -6665,7 +6675,9 @@ const EN = {
   'Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.': 'Tooltips over the map, the chart and the branch forest. Never on touch.',
   'Dymki': 'Tooltips',
   'Animacje': 'Animations',
-  'Płynne przejścia kart i stref upuszczania.': 'Smooth transitions of cards and drop zones.',
+  'Ruch okien, kart i świateł, także w narzędziach.': 'Motion of windows, cards and lights, in tools too.',
+  'Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.': 'Motion of windows, cards and lights, in tools too. Your system has animations off; “Full” shows them here anyway.',
+  'Jak w systemie': 'As the system',
   'Język interfejsu': 'Interface language',
   'Język': 'Language',
   'Po angielsku jest na razie sama Jaskinia: paski, menu, okna, ustawienia, statystyki i ściana. Wnętrza paneli z Biblioteki (karta projektu, kataster, ustalenia, wiedza) są jeszcze po polsku, tak jak dane z repozytoriów.': 'For now only Jaskinia itself is in English: bars, menus, windows, settings, statistics and the wall. The panels that come from the Library (project card, cadastre, findings, knowledge) are still in Polish, like the data from the repositories.',
@@ -9119,7 +9131,7 @@ function renderWall(box, c) {
     zCel = null;
     const to = fitCam(all);
     fitBy = { ...to, all };
-    if (!animate || prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (!animate || ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);
@@ -9137,7 +9149,7 @@ function renderWall(box, c) {
      adds to where it is going. Measured with narzedzia/oko on 40 notches in and out: 17 jumps during the move → 0–1. */
   let zCel = null, zKlatka = 0;
   function zoomPlynnie(z, px = W / 2, py = H / 2) {
-    if (prefs.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches) { zoomAt(z, px, py); return; }
+    if (ruchMniej()) { zoomAt(z, px, py); return; }
     zCel = { z: clamp(z, WZMIN, WZMAX), px, py };
     if (!zKlatka) zKlatka = requestAnimationFrame(zoomKrok);
   }
@@ -9558,7 +9570,7 @@ function renderWall(box, c) {
     // a crowded wall: a neighbour with nowhere to go stays under the card, and that is said (second line Muse, 16 Dec: silence)
     if (ustap.zostaly) jtoast(t('Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.', tn(ustap.zostaly, 'karta została', 'karty zostały', 'kart zostało')));
     // the neighbours glide to their new places instead of jumping (the next paint moves them)
-    if (ustap.length && prefs.motion !== 'less') {
+    if (ustap.length && !ruchMniej()) {
       for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
       setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
     }
@@ -9947,7 +9959,7 @@ function renderWall(box, c) {
     zCel = null;
     const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);
     const to = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, z };
-    if (prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);
@@ -10425,13 +10437,21 @@ function applyLook() {
   else delete de.dataset.theme;
   de.dataset.life = prefs.life;
   de.dataset.density = prefs.density === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'srednia' : 'zwarta') : prefs.density;
-  de.dataset.motion = prefs.motion;
+  de.dataset.motion = ruchMniej() ? 'less' : 'full'; // what really happens, not the name of the choice
   de.lang = prefs.lang === 'en' ? 'en' : 'pl';
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
   if (typeof strojZastosuj === 'function') strojZastosuj(); // his colour tuning over the theme (46-stroj.js)
   requestAnimationFrame(() => { B.redrawSigils(); lookToGuests(); }); // tools from the Miejsce follow the new look (52-przyrzady.js)
+}
+ruchSystemu.addEventListener?.('change', () => applyLook());
+/* the owner's browser moves in full from the first entry through his door, once: a later choice of his is never undone */
+const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
+function ruchWlasciciela() {
+  if (lsGet(KEY_RUCH_WL) === '1') return;
+  lsSet(KEY_RUCH_WL, '1');
+  if (prefs.motion === 'auto') setPref('motion', 'full');
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
@@ -10538,7 +10558,7 @@ const SET_SECTIONS = {
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
-        setRow(t('Animacje'), t('Płynne przejścia kart i stref upuszczania.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne']], v => { setPref('motion', v); draw(); }))));
+        setRow(t('Animacje'), ruchSystemu.matches ? t('Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.') : t('Ruch okien, kart i świateł, także w narzędziach.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne'], ['auto', 'Jak w systemie']], v => { setPref('motion', v); draw(); }))));
   },
   jezyk(c, draw) {
     return h('div', { class: 'set-body' },
@@ -11883,7 +11903,7 @@ function zoomPlynnieOkno(id, z, x, y, min = 1) {
     const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
   };
   const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
-  if (prefs.motion === 'less') { koniec(); return; }
+  if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
     const r1 = RT.get(id), w1 = L.wins[id];
@@ -12337,7 +12357,7 @@ function partPos(ids, side) {
    całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
    the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
    button on that edge (sleepW); let go anywhere else, it glides back to its place. */
-const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slowMotion = () => ruchMniej();
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
@@ -14205,7 +14225,7 @@ function guestLook() {
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
-  const ruch = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  const ruch = ruchMniej() ? 0 : 1;
   return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
@@ -14883,7 +14903,7 @@ let miejsceJa = null; // null: not asked yet; false: not his session here; true:
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => (r.ok ? r.json() : null)).then(d => (miejsceJa = !!(d && typeof d.poswiadczen === 'number')))
+    .then(r => (r.ok ? r.json() : null)).then(d => { miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); return miejsceJa; })
     .catch(() => (miejsceJa = false));
 }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie

@@ -861,7 +861,7 @@ function zoomPlynnieOkno(id, z, x, y, min = 1) {
     const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
   };
   const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
-  if (prefs.motion === 'less') { koniec(); return; }
+  if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
     const r1 = RT.get(id), w1 = L.wins[id];
@@ -1315,7 +1315,7 @@ function partPos(ids, side) {
    całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
    the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
    button on that edge (sleepW); let go anywhere else, it glides back to its place. */
-const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slowMotion = () => ruchMniej();
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
