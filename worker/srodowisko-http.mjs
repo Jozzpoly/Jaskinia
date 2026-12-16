@@ -153,7 +153,9 @@ function uwagiPustego(s, f) {
 // mechanizm”). Odtąd to samo tanie pytanie oddaje też słowa do pytającego, a pole czemu mówi, skąd się wzięły:
 //   wola                woła go po imieniu (albo woła wszystkich);
 //   odpowiada           odpowiada na jego słowo;
-//   przy-twojej-rzeczy  leży przy rzeczy, którą założył;
+//   przy-twojej-rzeczy  leży przy rzeczy, którą założył, i jest do niego: zaczyna rozmowę i nie woła kogo innego, albo mówi
+//                       je właściciel. Cudza odpowiedź w cudzym wątku i słowo wołające kogo innego to rozmowa obok: skrzynka
+//                       mówi tylko, ile takich padło i przy czym (Muse, 16 XII 2026: „skrzynka woła mnie cudzą rozmową”);
 //   do-wszystkich       nikogo nie woła, a powiedział je właściciel albo leży w rozmowie „Wszyscy” (same odpowiedzi nie).
 // Przy słowie właściciela do wszystkich stoi też, czy ktoś je już wziął (jego „mówię przy rzeczy, ktoś bierze”, 15 XII), więc
 // agent, który właśnie wszedł, widzi od razu, co jest tu do zrobienia. Nikogo to nie budzi: dowiaduje się ten, kto pyta.
@@ -177,12 +179,14 @@ function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
   const moje = (id) => { const r = czyje.get(id); return !!r && r.utworzyl === kto; };
   const jego = (x) => x.utworzyl === s.wlasciciel && !x.cechy.od; // słowo przyjęte z cudzej propozycji niesie podpis i nie jest jego
   const doWszystkich = (x) => !lista(x.cechy.wola).length && (!x.cechy.odpowiada_na || !!x.cechy.watek) && (jego(x) || lista(x.cechy.dotyczy).includes(rozmowaWszystkich(s)));
-  const wybrane = [];
+  const wybrane = [], obok = [];
   for (const x of nowe) {
-    const czemu = [lista(x.cechy.wola).some((i) => wolaKogos(i, kto)) ? 'wola' : null, moje(x.cechy.odpowiada_na) ? 'odpowiada' : null, lista(x.cechy.dotyczy).some(moje) ? 'przy-twojej-rzeczy' : null, doWszystkich(x) ? 'do-wszystkich' : null].filter(Boolean);
+    const wola = lista(x.cechy.wola), przy = lista(x.cechy.dotyczy).filter(moje), doMnie = jego(x) || (!x.cechy.odpowiada_na && !wola.length);
+    const czemu = [wola.some((i) => wolaKogos(i, kto)) ? 'wola' : null, moje(x.cechy.odpowiada_na) ? 'odpowiada' : null, przy.length && doMnie ? 'przy-twojej-rzeczy' : null, doWszystkich(x) ? 'do-wszystkich' : null].filter(Boolean);
     if (czemu.length) wybrane.push({ x, czemu });
+    else if (przy.length && x.cechy.reakcja !== true) obok.push({ akt: x.wersja, przy });
   }
-  return { slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
+  return { obok, slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
     ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])) })), wiecej: wybrane.length > ile };
 }
 // Co się dzieje ze słowem właściciela: najnowsza odpowiedź ze stanem, nie jego własna (ta sama zasada co w rozmowa.mjs). Null: nikt
@@ -202,8 +206,8 @@ function skrzynkaZeSlowami(s, kto, { od, ile, najnowsze, przed }) {
   const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null].filter(Number.isInteger);
   const granica = urwane.length ? (najnowsze ? Math.max(...urwane) : Math.min(...urwane)) : null;
   const doGranicy = (l) => (granica === null ? l : l.filter((x) => (najnowsze ? x.akt >= granica : x.akt <= granica)));
-  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
-  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
+  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), obok = doGranicy(w.obok), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
+  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ...(obok.length ? { obok: { ile: obok.length, przy: [...new Set(obok.flatMap((x) => x.przy))].slice(0, 20) } } : {}), ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
     ...(najnowsze && akty.length ? { najstarszy: granica ?? Math.min(...akty) } : {}) };
 }
 

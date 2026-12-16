@@ -36,6 +36,8 @@ test('PR1. plik z pracą: nazwa w nagłówku i blok JSON na końcu; brak jednego
   assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x', '{"v":1,')).blad, /nie jest poprawnym JSON-em/);
   assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x', '7')).blad, /obiekt albo lista JSON/);
   assert.equal(czytajPlik(plik(id, 'praca: Wy\u202espa\u0007\n', 'x', MAPA)).praca.nazwa, 'Wyspa', 'bez znaków odwracających pismo i sterujących');
+  assert.equal(czytajPlik(plik(id, 'praca: Wyspa\nopis: Działki 3 na 3: wolna (24, 19).\n', 'x', MAPA)).praca.opis, 'Działki 3 na 3: wolna (24, 19).');
+  assert.match(czytajPlik(plik(id, `praca: Wyspa\nopis: ${'o'.repeat(601)}\n`, 'x', MAPA)).blad, /najwyżej 600/);
 });
 
 test('PR2. wersja agenta leży obok w Nowym, z podpisem i pochodzeniem, a praca właściciela zostaje nietknięta', async () => {
@@ -52,13 +54,16 @@ test('PR2. wersja agenta leży obok w Nowym, z podpisem i pochodzeniem, a praca 
   assert.equal(p.utworzyl, OBSERWATOR);
   assert.deepEqual([p.cechy.nazwa, p.cechy.od, p.cechy.gosc, p.cechy.z, p.cechy.z_wersji], ['Wyspa z mostem', 'Opus Code', gosc, praca.rzecz, praca.wersja]);
   assert.deepEqual(p.cechy.stan, zMostem);
+  assert.equal(p.cechy.opis, undefined, 'list do właściciela nie udaje opisu pracy (Muse, 16 XII 2026)');
+  const zOpisem = await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/opis.md', tekst: plik(slowo, 'praca: Z działkami\nopis: Wolna działka: (24, 19).\n', 'Masz to.', MAPA) }]);
+  assert.equal(zOpisem.nowych, 1); const dz = o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).find((x) => x.cechy.nazwa === 'Z działkami'); assert.equal(dz.cechy.opis, 'Wolna działka: (24, 19).');
   assert.equal(odp.cechy.praca_wersja, p.wersja);
   assert.deepEqual(odp.cechy.dotyczy, [gosc], 'rozmowa zostaje przy narzędziu');
   assert.equal(JSON.stringify(o.srod.rzecz(praca.rzecz)), przed);
   // ten sam plik drugi raz, także poprawiony, nie kładzie drugiej wersji
   await zapiszOdpowiedzi(o, pliki);
   await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/most.md', tekst: plik(slowo, 'praca: Inna nazwa\n', 'poprawka', MAPA) }]);
-  assert.equal(o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).length, 2);
+  assert.equal(o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).length, 3);
   const r = rozmowa(o, null);
   assert.equal(r.uwagi[0].praca, praca.rzecz);
   assert.equal(r.uwagi[0].odpowiedzi[0].praca, p.id);

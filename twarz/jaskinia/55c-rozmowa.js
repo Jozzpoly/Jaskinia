@@ -63,13 +63,18 @@ function rzUczestnicy() {
   }).catch(() => { RZ.ucz = new Map(); }).finally(() => { RZ.uczWait = null; rzRysuj(); });
 }
 const rzWlasciciel = (kto) => !!(RZ.ucz && RZ.ucz.get(kto) === 'wlasciciel');
+/* the name a resident is called by: every word of a known name stands in the login (agent-gemini-neon-rodzynek is Neon) */
+function rzZnane(kto) {
+  const slowa = x => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean), u = slowa(kto);
+  return WL_STALI.find(n => n !== 'Wszyscy' && slowa(n).every(s => u.includes(s))) || null;
+}
 /* the name a word is signed with: an agent's own signature (od) when an automat or an accepted proposal brought it, else
    the one who put it; his own words say "Ty" in his browser and "Jozz" elsewhere */
 function rzAutor(s) {
   if (s.cechy.od) return { imie: lstr(s.cechy.od, 40), ja: false, rola: 'agent', pelne: s.utworzyl };
   if (rzWlasciciel(s.utworzyl)) return { imie: miejsceJa ? t('Ty') : 'Jozz', ja: true, rola: 'wlasciciel', pelne: s.utworzyl };
   const rola = RZ.ucz ? RZ.ucz.get(s.utworzyl) || '' : '';
-  const imie = String(s.utworzyl || '?').replace(/^agent-/, '').replace(/-\d+$/, '').replace(/^gosc-.*/, t('narzędzie')).replace(/^./, c => c.toUpperCase());
+  const imie = rzZnane(s.utworzyl) || String(s.utworzyl || '?').replace(/^agent-/, '').replace(/-\d+$/, '').replace(/^gosc-.*/, t('narzędzie')).replace(/^./, c => c.toUpperCase());
   return { imie, ja: false, rola, pelne: s.utworzyl };
 }
 const rzBarwa = (n) => { let x = 7; for (const c of String(n)) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };

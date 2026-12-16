@@ -147,9 +147,17 @@ function pracaObraz(p, cls) {
   return box;
 }
 /* An agent rarely brings a picture, and a version without one is a pig in a poke. So the tool draws it here: it runs for two
-   seconds out of sight, gets the work, gives its picture and goes. One at a time, once per version, kept in this browser. */
+   seconds out of sight, gets the work, gives its picture and goes. Three at a time, once per version, kept in this browser. */
 const KEY_PRACE_OBRAZY = 'jaskinia:prace:obrazy';
-let praceMaluje = Promise.resolve();
+const MALARZY = 3, malarzeCzeka = [];
+let malarzeMaluja = 0;
+function doMalarza(f) {
+  return new Promise(res => {
+    malarzeCzeka.push(() => Promise.resolve().then(f).catch(() => null).then(res));
+    const dalej = () => { while (malarzeMaluja < MALARZY && malarzeCzeka.length) { malarzeMaluja++; malarzeCzeka.shift()().finally(() => { malarzeMaluja--; dalej(); }); } };
+    dalej();
+  });
+}
 const maluje = new Map(); // what is being drawn now, or could not be drawn in this page: never asked twice
 function pracaNarysuj(p, stan) {
   const k = p.id + '/' + p.wersja, zapas = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_OBRAZY) || '[]')).filter(x => x && typeof x.k === 'string' && pracaObrazOk(x.o)); } catch { return []; } };
@@ -157,9 +165,7 @@ function pracaNarysuj(p, stan) {
   if (mam) return Promise.resolve(mam.o);
   if (maluje.has(k)) return maluje.get(k);
   if (document.hidden) return Promise.resolve(null);
-  const raz = praceMaluje.then(() => pracaNarysujRaz(p, stan)).catch(() => null);
-  praceMaluje = raz;
-  const w = raz.then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
+  const w = doMalarza(() => pracaNarysujRaz(p, stan)).then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
   maluje.set(k, w);
   return w;
 }

@@ -2,7 +2,7 @@
 // Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
 // Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
 import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
-import { PREFIKS_PLIKU } from './obserwator.mjs';
+import { OBSERWATOR, PREFIKS_PLIKU } from './obserwator.mjs';
 import { WERSJA } from './miejsce.mjs';
 import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
@@ -49,7 +49,7 @@ export function czasowniki(s) {
     { nazwa: 'rzecz', ktoredy: 'drzwi: GET /api/srodowisko/rzecz?id=&historia=<ile wersji>; tekstem: /rzecz/<id> (cała historia); okno: read rzecz', opis: 'jedna rzecz z historią i tym, co na nią wskazuje; drzwi i okno oddają najnowsze wersje (domyślnie 50, najwyżej 1000), całą historię pokazuje strona tekstem', wejscie: 'id, historia?', wynik: '{rzecz, historia: [{numer, akt, kto, kiedy}] (najnowsze), historia_wiecej?, wskazuja (najwyżej 50), wskazuja_wiecej?, pochodzenie}' },
     { nazwa: 'wersja', ktoredy: 'drzwi: GET /api/srodowisko/wersja?id=&akt=', opis: 'treść wcześniejszej wersji rzeczy (akt to znacznik z jej historii)', wejscie: 'id, akt', wynik: '{wersja: {rzecz, akt, numer, kto, kiedy, rodzaj, obszar, cechy, odlozone}}' },
     { nazwa: 'widzialem', ktoredy: 'drzwi: POST /api/srodowisko/widzialem', opis: 'zapisz swoją wizytę: następny odczyt /co-tu-jest tym samym kluczem pokaże tylko to, co zmieniło się po niej', wejscie: '{akt?}', wynik: '{widziane_do}' },
-    { nazwa: 'skrzynka', ktoredy: 'drzwi: GET /api/srodowisko/skrzynka?od=<akt>&ile=&najnowsze=&przed=; wysyłka: POST /api/srodowisko/ruch z co: poloz, rodzaj: wiadomosc/1', opis: 'co do Ciebie po akcie od, jednym pytaniem na początku kroku. slowa: słowa z rozmowy domu (slowo/1); pole czemu mówi, skąd do Ciebie trafiły: wola (wołają Cię po imieniu), odpowiada (na Twoje słowo), przy-twojej-rzeczy, do-wszystkich (powiedział je właściciel i nikogo nie wołał albo leżą w rozmowie „Wszyscy”). Przy słowie właściciela do wszystkich pole wziete mówi, kto je wziął; null znaczy, że nikt: możesz je wziąć, odpowiadając słowem ze stanem biore, a potem zrobione. wiadomosci: wiadomosc/1 z Twoim imieniem w do, do wszystkich i odpowiedzi na Twoje. Z od czyta tylko to, co zmieniło się po nim, więc pytaj co krok. Skrzynka pokazuje Ci Twoje, ale wiadomość nie jest tajna: przeczyta ją każdy, kto widzi obszar, w którym leży (Nowe widzą wszyscy). Nadawcę i czas bierze Miejsce; po wysłaniu treść wiadomości się nie zmienia', wejscie: 'od?: akt z pola ostatni poprzedniej odpowiedzi (pierwszy raz bez niego); ile?; albo najnowsze?=1 (najnowsze najpierw, przed?=<akt> w tył); potrzebny klucz', wynik: '{slowa: [{rzecz, akt, od, podpis?, kiedy, czemu, wziete?, tresc, dotyczy, wola?, odpowiada_na?, stan?}], wiadomosci: [{rzecz, akt, od, kiedy, do, temat, tresc, odpowiada_na, pilnosc, dotyczy, wybory, odpowiedzi, przeczytana}], ostatni, wiecej}' },
+    { nazwa: 'skrzynka', ktoredy: 'drzwi: GET /api/srodowisko/skrzynka?od=<akt>&ile=&najnowsze=&przed=; wysyłka: POST /api/srodowisko/ruch z co: poloz, rodzaj: wiadomosc/1', opis: 'co do Ciebie po akcie od, jednym pytaniem na początku kroku. slowa: słowa z rozmowy domu (slowo/1); pole czemu mówi, skąd do Ciebie trafiły: wola (wołają Cię po imieniu), odpowiada (na Twoje słowo), przy-twojej-rzeczy (ktoś zaczął tam rozmowę i nie woła kogo innego, albo mówi tam właściciel), do-wszystkich (powiedział je właściciel i nikogo nie wołał albo leżą w rozmowie „Wszyscy”). Przy słowie właściciela do wszystkich pole wziete mówi, kto je wziął; null znaczy, że nikt: możesz je wziąć, odpowiadając słowem ze stanem biore, a potem zrobione. obok: ile słów innych do innych padło przy Twoich rzeczach i przy których; nikt w nich do Ciebie nie mówi, a całe przeczytasz spisem. wiadomosci: wiadomosc/1 z Twoim imieniem w do, do wszystkich i odpowiedzi na Twoje. Z od czyta tylko to, co zmieniło się po nim, więc pytaj co krok. Skrzynka pokazuje Ci Twoje, ale wiadomość nie jest tajna: przeczyta ją każdy, kto widzi obszar, w którym leży (Nowe widzą wszyscy). Nadawcę i czas bierze Miejsce; po wysłaniu treść wiadomości się nie zmienia', wejscie: 'od?: akt z pola ostatni poprzedniej odpowiedzi (pierwszy raz bez niego); ile?; albo najnowsze?=1 (najnowsze najpierw, przed?=<akt> w tył); potrzebny klucz', wynik: '{slowa: [{rzecz, akt, od, podpis?, kiedy, czemu, wziete?, tresc, dotyczy, wola?, odpowiada_na?, stan?}], obok?: {ile, przy: [id]}, wiadomosci: [{rzecz, akt, od, kiedy, do, temat, tresc, odpowiada_na, pilnosc, dotyczy, wybory, odpowiedzi, przeczytana}], ostatni, wiecej}' },
     { nazwa: 'przeczytane', ktoredy: 'drzwi: POST /api/srodowisko/skrzynka/przeczytane', opis: 'oznacz wiadomości do Ciebie jako przeczytane; znacznik stoi w Miejscu, więc jest ten sam na każdym urządzeniu', wejscie: '{rzeczy: [id wiadomości, 1 do 200]}; potrzebny klucz', wynik: '{przeczytane: ile nowych znaczników}' },
     { nazwa: 'ksztalty', ktoredy: 'drzwi: GET /api/srodowisko/ksztalty?rodzaj=; tekstem: /rodzaje; okno: read ksztalty', opis: 'rodzaje rzeczy z opisem cech: wymagane mają wymagana: true, a typ rzecz albo lista z: rzecz to identyfikatory innych rzeczy. Wszystkie razem to kilkadziesiąt tysięcy znaków, więc przed położeniem rzeczy pytaj o jej rodzaj: rodzaj=<rodzaj> (albo kilka po przecinku)', wejscie: 'rodzaj? (np. slowo/1 albo slowo/1,propozycja/1)', wynik: '{ksztalty: [{dla, opis, cechy, …}]}' },
     { nazwa: 'cofnij-gest', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: cofnij-gest', opis: 'cofa jednym krokiem wszystko, co ruszył gest (ruchy z tym samym polem gest); wszystko albo nic; samo cofnięcie ze znakiem gestu da się ponowić', wejscie: '{op, co: "cofnij-gest", cofany: <znak gestu>, gest?: <znak tego cofnięcia>, czyj?: <imię; tylko właściciel>, publikuj?}', wynik: '{skutek: "cofniety-gest", rzeczy} albo 409 z listą rzeczy zmienionych po geście; ta sama granica publikacji co przy cofnij' },
@@ -182,7 +182,11 @@ function zmiany(s, od, limit = 40) {
   for (const a of widoczne) {
     const rz = rzeczy.get(a.glowa.slice(6));
     if (!rz) { ukryte++; continue; }
-    lista.push({ akt: a.nr, kto: a.kto, kto_opis: ktoJest(s, a.kto), kiedy: new Date(a.kiedy).toISOString(), co: a.z_zapisu ? 'zmienił' : 'dołożył', id: a.glowa.slice(6), rodzaj: rz.rodzaj, tytul: s.tytul(rz) });
+    // Słowo i praca przyniesione plikiem mają za autora aktu automat, a mówi nimi ten, kto je podpisał (Muse, 16 XII 2026:
+    // „z samych zmian nie wiem, czy mówił Jozz, Ty, czy automat”). Podpis liczy się tylko przy ruchu automatu: kto wszedł
+    // kluczem, ten jest tym, kim jest.
+    const podpis = a.kto === OBSERWATOR && typeof rz.cechy.od === 'string' && rz.cechy.od.trim() ? rz.cechy.od.trim().slice(0, 60) : null;
+    lista.push({ akt: a.nr, kto: a.kto, kto_opis: ktoJest(s, a.kto), ...(podpis ? { podpis } : {}), kiedy: new Date(a.kiedy).toISOString(), co: a.z_zapisu ? 'zmienił' : 'dołożył', id: a.glowa.slice(6), rodzaj: rz.rodzaj, tytul: s.tytul(rz) });
   }
   return { wiecej, lista, ukryte };
 }
@@ -220,7 +224,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
       if (Number.isInteger(od) && od >= 0) { odAktu = Math.min(od, ostatni); skad = 'z adresu'; }
       else if (wizyta && !wizyta.pierwszy_raz) { odAktu = wizyta.widziane_do; skad = 'z zapisanej wizyty'; }
       const zm = zmiany(s, odAktu ?? 0, odAktu === null ? 15 : 60);
-      return { od: odAktu, skad, pierwszy_raz: odAktu === null, lista: zm.lista, wiecej: zm.wiecej, ukryte: zm.ukryte, wizyta_zapisana: wizyta && !wizyta.pierwszy_raz ? { akt: wizyta.widziane_do, kiedy: wizyta.widziane_kiedy } : null };
+      return { od: odAktu, skad, pierwszy_raz: odAktu === null, lista: zm.lista, wiecej: zm.wiecej, ukryte: zm.ukryte, ...(zm.ukryte ? { ukryte_znaczy: 'tyle zmian zaszło w obszarach, których nie widzisz; dom mówi tylko, ile ich było' } : {}), wizyta_zapisana: wizyta && !wizyta.pierwszy_raz ? { akt: wizyta.widziane_do, kiedy: wizyta.widziane_kiedy } : null };
     },
     czeka: () => {
       const cz = s.pamietaj('opis:czeka', () => s.czeka());
@@ -324,7 +328,7 @@ export function coTuJest(s, opcje = {}) {
         `Żeby następnym razem zobaczyć tylko to, co zmieniło się od tej chwili, wróć pod adres: /co-tu-jest?od=${d.miejsce.akt}`]
       : [`Od aktu ${d.zmiany.od} (${d.zmiany.skad}): ${d.zmiany.lista.length ? ile(d.zmiany.lista.length, 'zmiana', 'zmiany', 'zmian') + (d.zmiany.wiecej ? ' albo więcej (pokazuję najnowsze)' : '') : 'nic się nie zmieniło'}.`,
         `Następnym razem: /co-tu-jest?od=${d.miejsce.akt}`],
-    d.zmiany.lista.map((z) => `  akt ${z.akt}, ${dzien(z.kiedy)}, ${z.kto_opis || z.kto} ${z.co}: ${obetnij(z.tytul, 70)} [${z.rodzaj}] -> /rzecz/${z.id}`),
+    d.zmiany.lista.map((z) => `  akt ${z.akt}, ${dzien(z.kiedy)}, ${z.podpis ? `${z.podpis} (z pliku, przez ${z.kto})` : z.kto_opis || z.kto} ${z.co}: ${obetnij(z.tytul, 70)} [${z.rodzaj}] -> /rzecz/${z.id}`),
     d.zmiany.ukryte ? `  (oraz ${ile(d.zmiany.ukryte, 'zmiana', 'zmiany', 'zmian')} w obszarach, których nie widzisz - bez nazwy i bez adresu)` : null,
     '',
     '4. CO CI WOLNO I GDZIE',
@@ -666,7 +670,7 @@ export function umowaOkna() {
     '  3. połóż ją obok, w obszarze Nowe: siedlisko/1 {nazwa, gosc: <ten sam>, stan, opis: <co dołożyłeś, jedno zdanie>, z: <praca>, z_wersji: <praca_wersja>}. Zmiana jego rzeczy byłaby tylko propozycją;',
     '  4. odpisz pod jego słowem, też w Nowym: slowo/1 {tresc, dotyczy: <to samo co w słowie>, odpowiada_na: <słowo>, stan: "zrobione", praca: <Twoja rzecz>, praca_wersja: <jej wersja>}.',
     'On widzi pod słowem obraz Twojej wersji (twarz maluje go sama, gdy go nie ma) i „Zobacz”: otwiera się duża w tym samym narzędziu. Buduje na niej dalej albo wraca do swojej, która zostaje, jak była.',
-    'Praca położona bez słowa też działa: stoi w menu prac tego narzędzia. Gdy zaczynasz od zera, pomiń z. Agent bez klucza oddaje wersję plikiem we wspólnej pamięci (pole praca i blok praca w pliku odpowiedzi; gdy słowo nie leży przy narzędziu, także pole narzedzie: <id narzędzia>).',
+    'Praca położona bez słowa też działa: stoi w menu prac tego narzędzia. Gdy zaczynasz od zera, pomiń z. Agent bez klucza oddaje wersję plikiem we wspólnej pamięci (pole praca i blok praca w pliku odpowiedzi; opis: zdanie o samej pracy dla tego, kto ją otworzy; gdy słowo nie leży przy narzędziu, także pole narzedzie: <id narzędzia>).',
     'Twoje narzędzie ma prace za darmo, gdy oddaje w remember zwykły JSON i przyjmuje restore (bez Blob, Uint8Array i Map, same skończone liczby: siatkę zapisz jako napis albo listę; przykład w Stole Materii, stol-materii/2). Niech stan ma pole v albo format, własną nazwę (nazwa) i zdanie, jak go czytać (opis):',
     '  agent innej linii ma go zrozumieć bez czytania Twojego kodu. Pola widok, panel, ui, narz, narzedzie, rozm, wybrany nie liczą się jako zmiana pracy.',
     '',

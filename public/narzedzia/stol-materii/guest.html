@@ -1,0 +1,2141 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stół Materii — TEstProject</title>
+<style>
+  :root {
+    --tlo: var(--jk-tlo, #0e1118);
+    --plyta: var(--jk-plyta, #161b26);
+    --tekst: var(--jk-tekst, #e8ecf5);
+    --ciche: var(--jk-ciche, #8c95ab);
+    --linia: var(--jk-linia, #293247);
+    --akcent: var(--jk-akcent, #f0a84b);
+    --zywe: var(--jk-zywe, #4ec981);
+    --font: var(--jk-kroj, system-ui, -apple-system, "Segoe UI", sans-serif);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--tlo); color: var(--tekst); font: 13px/1.35 var(--font);
+  }
+  .app {
+    position: relative;
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    width: 100%; height: 100%;
+  }
+  .panel {
+    grid-row: 1 / 2; grid-column: 1 / 2;
+    width: 196px; padding: 9px 8px; overflow-y: auto;
+    background: var(--plyta); border-right: 1px solid var(--linia);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .sekcja { display: flex; flex-direction: column; gap: 5px; }
+  .etykieta {
+    font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--ciche); font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+  }
+  .siatka { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .siatka3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  button.btn {
+    appearance: none; border: 1px solid var(--linia); background: color-mix(in srgb, var(--tlo) 60%, var(--plyta));
+    color: var(--tekst); border-radius: 7px; padding: 6px 7px; cursor: pointer;
+    font: 600 11.5px/1.15 var(--font); text-align: left;
+    display: flex; align-items: center; gap: 6px; transition: border-color .1s, background .1s, transform .06s;
+    touch-action: manipulation;
+  }
+  button.btn:hover { border-color: var(--ciche); background: color-mix(in srgb, var(--plyta) 60%, var(--tekst) 8%); }
+  button.btn:active { transform: translateY(1px); }
+  button.btn:disabled { opacity: .4; cursor: default; }
+  button.btn.on {
+    border-color: var(--akcent);
+    background: color-mix(in srgb, var(--akcent) 18%, var(--plyta));
+    color: var(--tekst);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--akcent) 35%, transparent);
+  }
+  button.btn.cent { justify-content: center; text-align: center; padding: 5px 4px; }
+  .kropka { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+  .klawisz { margin-left: auto; font-size: 10px; color: var(--ciche); font-weight: 500; }
+  .suwak-w { display: flex; align-items: center; gap: 7px; }
+  input[type="range"] { flex: 1; accent-color: var(--akcent); margin: 0; cursor: pointer; }
+  .wartosc { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--ciche); min-width: 26px; text-align: right; }
+
+  .scena-wrap {
+    grid-row: 1 / 2; grid-column: 2 / 3;
+    position: relative; overflow: hidden;
+    background: var(--tlo);
+    display: grid; place-items: center;
+  }
+  canvas#swiat {
+    display: block;
+    image-rendering: pixelated; cursor: crosshair; touch-action: none;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--linia) 55%, transparent);
+  }
+  .uchwyty-lewe {
+    position: absolute; top: 8px; left: 8px; z-index: 4;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .uchwyt-t {
+    border: 1px solid var(--linia); background: color-mix(in srgb, var(--plyta) 86%, transparent);
+    color: var(--tekst); border-radius: 7px; padding: 4px 8px; cursor: pointer;
+    font: 600 11px var(--font); backdrop-filter: blur(4px);
+    opacity: .86; transition: opacity .12s, border-color .12s;
+    touch-action: manipulation;
+  }
+  .uchwyt-t:hover { opacity: 1; border-color: var(--akcent); }
+  .uchwyt-t:disabled { opacity: .35; cursor: default; }
+  .odznaka-g {
+    position: absolute; top: 8px; right: 10px; z-index: 4;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--linia); background: color-mix(in srgb, var(--plyta) 86%, transparent);
+    font: 700 11px var(--font); color: var(--akcent); letter-spacing: .03em;
+    pointer-events: none; backdrop-filter: blur(4px);
+  }
+  .baner-wersji {
+    position: absolute; left: 50%; bottom: 10px; z-index: 5;
+    transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+    max-width: calc(100% - 20px); padding: 5px 12px; border-radius: 999px;
+    background: color-mix(in srgb, var(--plyta) 94%, transparent);
+    border: 1px solid var(--akcent); color: var(--tekst);
+    font: 600 12px/1.3 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .18s, transform .18s;
+  }
+  .baner-wersji.on { opacity: 1; transform: translate(-50%, 0); }
+  .panel [hidden] { display: none !important; }
+  .podglad-png {
+    position: absolute; inset: 16px; z-index: 9;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: color-mix(in srgb, var(--tlo) 90%, transparent); backdrop-filter: blur(6px);
+    border: 1px solid var(--linia); border-radius: 10px; padding: 14px;
+  }
+  .podglad-png.on { display: flex; }
+  .podglad-png img { max-width: 100%; max-height: calc(100% - 48px); border-radius: 6px; border: 1px solid var(--linia); }
+  .podglad-png .pod-bar { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ciche); }
+
+  .pasek {
+    grid-row: 2 / 3; grid-column: 1 / 3;
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 10px;
+    padding: 4px 10px; border-top: 1px solid var(--linia);
+    background: var(--plyta); font-size: 11px; color: var(--ciche);
+    font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+  }
+  .pasek b { color: var(--tekst); font-weight: 700; }
+  .pasek .sp { flex: 1; min-width: 6px; }
+  .pasek .podpowiedz { overflow: hidden; text-overflow: ellipsis; }
+  .komunikat { color: var(--zywe); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (max-width: 720px) {
+    .baner-wersji { white-space: normal; text-align: center; border-radius: 12px; width: max-content; }
+    .pasek .podpowiedz, .pasek .sp { display: none; }
+    .pasek { gap: 8px; font-size: 10.5px; }
+  }
+  /* Pionowy telefon (w domu panel schodzi na dół przez klocki-panele.mjs; sam plik też układa go zwarto na dole):
+     wszystkie 10 narzędzi w 2 rzędach × 5, grawitacja w 1 rzędzie — zero przewijania, maksimum płótna! */
+  @media (max-width: 560px) and (orientation: portrait) {
+    .panel { gap: 6px; padding: 7px 8px 8px; width: auto; border-right: 0; border-top: 1px solid var(--linia); }
+    .panel .etykieta { display: none; }
+    .panel .klawisz { display: none; }
+    #narzedzia { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    #narzedzia button.btn {
+      flex-direction: column; justify-content: center; text-align: center;
+      gap: 3px; padding: 6px 2px; min-height: 40px; font-size: 10.5px;
+    }
+    #grawitacje { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    #grawitacje button.btn { grid-column: auto !important; padding: 6px 2px; min-height: 32px; font-size: 10.5px; }
+    .panel-dol-rzad { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+    .sceny-i-akcje { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .sceny-i-akcje button.btn { padding: 6px 2px; min-height: 32px; font-size: 10.5px; }
+    .uchwyt-t { min-height: 32px; padding: 4px 10px; }
+    #sekcjaOrbita button.btn { min-height: 32px; padding: 6px 8px; font-size: 10.5px; }
+  }
+  @media (pointer: coarse) {
+    .klawisz { display: none; }
+    .uchwyt-t { min-height: 34px; padding: 4px 10px; }
+  }
+  @media (max-width: 320px) {
+    .uchwyt-t { padding: 3px 6px; font-size: 10px; }
+    .odznaka-g { top: 38px; left: 8px; right: auto; font-size: 10px; padding: 2px 7px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="panel" id="panel" data-jk-panel="lewy" data-jk-nazwa="Narzędzia" data-jk-rozmiar="196" aria-label="Narzędzia Stołu Materii">
+    <div class="sekcja">
+      <div class="etykieta"><span>Narzędzie</span><span>1–0</span></div>
+      <div class="siatka" id="narzedzia"></div>
+    </div>
+    <div class="sekcja panel-dol-rzad">
+      <div class="etykieta"><span>Promień (kółko)</span><span class="wartosc" id="rVal">7</span></div>
+      <div class="suwak-w">
+        <input type="range" id="rIn" min="2" max="20" step="1" value="7" aria-label="Promień pędzla">
+      </div>
+    </div>
+    <div class="sekcja">
+      <div class="etykieta"><span>Grawitacja</span><span>G</span></div>
+      <div class="siatka" id="grawitacje"></div>
+    </div>
+    <div class="sekcja" id="sekcjaOrbita" hidden>
+      <button class="btn" id="bPomoc" type="button" title="Kula pchnięta w bok nie spada przy pierwszym okrążeniu. Rzut prosto w planetę zostaje rzutem w planetę."><span>Pomoc w orbicie</span><span class="klawisz">O</span></button>
+    </div>
+    <div class="sekcja">
+      <div class="etykieta"><span>Scena i akcje</span><span>R / Ctrl+Z</span></div>
+      <div class="siatka3 sceny-i-akcje" id="sceny"></div>
+    </div>
+    <div class="sekcja" id="sekcjaAkcje">
+      <div class="siatka">
+        <button class="btn cent" id="bPauza" type="button" title="Spacja">Pauza</button>
+        <button class="btn cent" id="bEksport" type="button" title="Zapisz lub pokaż klatkę PNG">Klatka PNG</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="scena-wrap" id="wrap">
+    <div class="uchwyty-lewe">
+      <button class="uchwyt-t" id="bCofnij" type="button" title="Cofnij ostatni ruch (Ctrl+Z)" disabled>Cofnij</button>
+      <button class="uchwyt-t" id="bPngSzybki" type="button" title="Wyślij klatkę PNG (albo pokaż podgląd)">PNG</button>
+    </div>
+    <div class="odznaka-g" id="odznakaG">1G · Ziemia</div>
+    <canvas id="swiat"></canvas>
+    <div class="baner-wersji" id="banerWersji" role="status"></div>
+    <div class="podglad-png" id="podgladPng" role="dialog" aria-label="Podgląd klatki PNG">
+      <img id="podgladImg" alt="Zrzut Stołu Materii">
+      <div class="pod-bar">
+        <span>Prawy klik lub przytrzymaj obraz → Zapisz grafikę…</span>
+        <button class="btn cent" id="bZamknijPod" type="button">Zamknij</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pasek">
+    <span>FPS <b id="sFps">60</b></span>
+    <span>Woda <b id="sWoda">0</b></span>
+    <span>Piasek <b id="sPiasek">0</b></span>
+    <span>Para <b id="sPara">0</b></span>
+    <span>Bryły <b id="sBryly">0</b></span>
+    <span id="sOrbityW" hidden>Na orbicie <b id="sOrbity">0</b></span>
+    <span class="komunikat" id="sKom"></span>
+    <span class="sp"></span>
+    <span class="podpowiedz"><span id="sPodp">Chwyć głaz lewym (Ręka) lub prawym</span> · <b>Ctrl+Z</b> cofnij · <b>G</b> grawitacja · <b>T</b> panel · <b>Spacja</b> pauza</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- Kontrakt okna Jaskini (okno/2 + PRACE #269: czysty JSON RLE < 4 KB, jkPortret, restore.praca, nowa) ---
+  const NAZWA = 'Stół Materii';
+  const WERSJA = '1.3 (TEstProject)';
+  const wyslijDoJaskini = (msg) => {
+    try { window.parent && window.parent !== window && window.parent.postMessage({ jaskinia: 1, ...msg }, '*'); } catch {}
+  };
+  let ciemnyMotyw = true;
+  let tloRGB = [14, 18, 28];
+  let akcentCss = '#f0a84b';
+  let umieEksport = false;
+  let umiePamiec = false;
+  let widoczneOkno = true;
+  let poPowitaniu = false;
+
+  const sondaCv = document.createElement('canvas');
+  sondaCv.width = sondaCv.height = 1;
+  const sondaCtx = sondaCv.getContext('2d', { willReadFrequently: true });
+  const kolorNaRgb = (css) => {
+    const s = String(css || '').trim();
+    if (!s || !sondaCtx) return null;
+    sondaCtx.clearRect(0, 0, 1, 1);
+    sondaCtx.fillStyle = '#000';
+    sondaCtx.fillStyle = s;
+    sondaCtx.fillRect(0, 0, 1, 1);
+    const d = sondaCtx.getImageData(0, 0, 1, 1).data;
+    return d[3] > 200 ? [d[0], d[1], d[2]] : null;
+  };
+
+  function zastosujLook(d) {
+    const root = document.documentElement.style;
+    if (typeof d.ciemny === 'boolean') ciemnyMotyw = d.ciemny;
+    let rgb = null;
+    const k = d && d.kolory;
+    if (k && typeof k === 'object') {
+      for (const [rola, varName] of [['tlo', '--tlo'], ['plyta', '--plyta'], ['tekst', '--tekst'], ['ciche', '--ciche'], ['linia', '--linia'], ['akcent', '--akcent'], ['zywe', '--zywe']]) {
+        if (typeof k[rola] === 'string' && k[rola].trim()) root.setProperty(varName, k[rola].trim());
+      }
+      if (k.tlo) rgb = kolorNaRgb(k.tlo);
+      if (typeof k.akcent === 'string' && k.akcent.trim()) akcentCss = k.akcent.trim();
+    }
+    tloRGB = rgb || (ciemnyMotyw ? [14, 18, 28] : [236, 232, 222]);
+    if (d.kroj && d.kroj.tekst && typeof d.kroj.tekst.rodzina === 'string') {
+      root.setProperty('--font', d.kroj.tekst.rodzina);
+    }
+  }
+
+  // --- Rdzeń symulacji: siatka materii 240×150 + bryły sztywne (stały krok 60 Hz) ---
+  const W = 240, H = 150, N = W * H;
+  // GLINA = ubita ziemia/wał (stoi stabilnie jako tama, ale mocny cios głazem, ręką lub silny nurt ją kruszy w mokry piasek!)
+  const PUSTE = 0, PIASEK = 1, MOKRY = 2, WODA = 3, SKALA = 4, OGIEN = 5, PARA = 6, GLINA = 7;
+
+  // Czytelny kod znakowy dla formatu JSON RLE (stol-materii/2):
+  // '.'=puste, 'p'=piasek, 'm'=mokry piasek, 'w'=woda, 's'=skała, 'o'=ogień, 'r'=para, 'g'=glina
+  const ZNAKI_TYPU = '.pmwsorg';
+  const TYP_Z_ZNAKU = Object.assign(Object.create(null), { '.': 0, p: 1, m: 2, w: 3, s: 4, o: 5, r: 6, g: 7 });
+  const TYP_Z_NAZWY = Object.assign(Object.create(null), {
+    puste: 0, powietrze: 0, piasek: 1, mokry: 2, woda: 3, skala: 4, kamien: 4, ogien: 5, para: 6, glina: 7,
+  });
+  const NAZWY_SCEN = { tama: 'Tama', planeta: 'Planeta', pusty: 'Pusty stół' };
+
+  const typ = new Uint8Array(N);
+  const wariant = new Uint8Array(N);
+  const wiek = new Uint8Array(N);
+  const vx = new Float32Array(N);
+  const vy = new Float32Array(N);
+  const krokZnak = new Uint8Array(N);
+  let numerKroku = 1;
+
+  const MAT_BRYL = {
+    bazalt:  { nazwa: 'Głaz', gestosc: 2.9, sprezystosc: 0.25, tarcie: 0.90, promien: 8.0 },
+    boja:    { nazwa: 'Boja', gestosc: 0.48, sprezystosc: 0.40, tarcie: 0.88, promien: 6.8 },
+    kauczuk: { nazwa: 'Kula', gestosc: 1.25, sprezystosc: 0.88, tarcie: 0.97, promien: 6.0 },
+  };
+  let bryly = [];
+  let nastIdBryly = 1;
+
+  const GRAWITACJE = [
+    { id: 'ziemia',  nazwa: '1G · Ziemia',     krotko: 'Ziemia',  gx: 0, gy: 0.34,   tryb: 'lin' },
+    { id: 'ksiezyc', nazwa: '0.18G · Księżyc', krotko: 'Księżyc', gx: 0, gy: 0.0612, tryb: 'lin' },
+    { id: 'zero',    nazwa: '0G · Nieważkość', krotko: 'Zero-G',  gx: 0, gy: 0,      tryb: 'zero' },
+    { id: 'planeta', nazwa: 'Planeta · Rdzeń', krotko: 'Planeta', gx: 0, gy: 0,      tryb: 'planeta' },
+    { id: 'sufit',   nazwa: '-1G · Sufit',     krotko: 'Sufit',   gx: 0, gy: -0.34,  tryb: 'lin' },
+  ];
+  let gIdx = 0;
+  let pauza = false;
+  let obecnaScena = 'tama';
+  let nazwaPracy = 'Tama';
+  let narzedzie = 'reka';
+  let promien = 7;
+
+  const mysz = { x: W / 2, y: H / 2, px: W / 2, py: H / 2, wcisnieta: false, przycisk: 0, nad: false, ruch: [] };
+  let chwycona = null;
+
+  const idx = (x, y) => y * W + x;
+  const wGranicach = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+  const los = () => Math.random();
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+
+  // --- Planeta: ciążenie, tor i pomoc przy rzucie ---
+  // Jozz, 16 XII 2026: „próbowałem w trybie planety nadać kulom orbitę planetarną, ale zbyt trudne, bo albo uderzało o sufit,
+  // albo zaraz w planetę”. Pomiar na v1.2: 40 rzutów w bok, żadnego pełnego okrążenia. Winne były trzy rzeczy: ciąg jednakowy
+  // przy każdej odległości, opór zabierający czwartą część prędkości co sekundę i ściany stołu tuż za planetą.
+  // Teraz w Planecie bryły lecą bez oporu i bez ścian, a ciąg słabnie z kwadratem odległości, więc tor zamyka się w elipsę.
+  const SX = W * 0.5, SY = H * 0.5;
+  const R_POLA = 39;                  // promień planety ze sceny; głębiej ciąg maleje do zera, jak we wnętrzu kuli
+  const GM = 0.42 * R_POLA * R_POLA;  // przy powierzchni ciągnie trochę mocniej niż „Ziemia” (0.34)
+  const ciag = (d) => (d < R_POLA ? GM / (R_POLA * R_POLA * R_POLA) : GM / (d * d * d)); // razy wektor do środka
+  const predkoscKola = (d) => Math.sqrt(ciag(d)) * d;                                     // z taką prędkością leci się po kole
+  const DALEKO = 420, NAJDALEJ = 1200;
+  let pomoc = true;
+  let rPlanety = 0; // do jakiej odległości od środka leży dziś zwarta materia
+
+  const odSrodka = new Uint8Array(N), pierscien = new Int32Array(160), pelne = new Int32Array(160);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.round(Math.hypot(x - SX, y - SY)); odSrodka[y * W + x] = d; pierscien[d]++; }
+  function zmierzPlanete() {
+    pelne.fill(0);
+    for (let i = 0; i < N; i++) { const c = typ[i]; if (c !== PUSTE && c !== OGIEN && c !== PARA) pelne[odSrodka[i]]++; }
+    rPlanety = 0;
+    for (let d = 110; d > 0; d--) if (pierscien[d] && pelne[d] >= pierscien[d] * 0.4) { rPlanety = d; break; }
+  }
+
+  const KIER8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
+  function dotyka(x, y, r) {
+    if (x < -r || y < -r || x > W + r || y > H + r) return false;
+    for (const [kx, ky] of KIER8) {
+      const cx = Math.round(x + kx * r * 0.9), cy = Math.round(y + ky * r * 0.9);
+      if (!wGranicach(cx, cy)) continue;
+      const c = typ[idx(cx, cy)];
+      if (c !== PUSTE && c !== OGIEN && c !== PARA) return true;
+    }
+    return false;
+  }
+
+  // Zapowiedź toru liczy dokładnie ten sam krok co lot, więc mówi prawdę, dopóki kula w nic nie uderzy.
+  // los: orbita (okrąża i wraca), spadnie, ucieknie, leci (za daleko, żeby doliczyć do końca).
+  function torLotu(x, y, vx, vy, r) {
+    const pkt = [x, y];
+    let los = 'leci', obieg = 0, dalX = Math.abs(x - SX), dalY = Math.abs(y - SY);
+    for (let k = 1; k <= 1500; k++) {
+      let dx = SX - x, dy = SY - y, d = Math.hypot(dx, dy);
+      const c = ciag(d);
+      vx += dx * c; vy += dy * c;
+      const px0 = -dx, py0 = -dy;
+      x += vx; y += vy;
+      dx = x - SX; dy = y - SY;
+      obieg += Math.atan2(px0 * dy - py0 * dx, px0 * dx + py0 * dy);
+      if (dalX < Math.abs(dx)) dalX = Math.abs(dx);
+      if (dalY < Math.abs(dy)) dalY = Math.abs(dy);
+      if (k % 2 === 0) pkt.push(x, y);
+      if (dotyka(x, y, r)) { los = 'spadnie'; pkt.push(x, y); break; }
+      if (Math.abs(obieg) >= Math.PI * 2) { los = 'orbita'; pkt.push(x, y); break; }
+      d = Math.hypot(dx, dy);
+      if (d > DALEKO && (vx * vx + vy * vy) / 2 - GM / d >= 0) { los = 'ucieknie'; break; }
+    }
+    return { pkt, los, dalX: dalX + r, dalY: dalY + r };
+  }
+
+  // Pomoc przy rzucie: najmniejsza zmiana prędkości, po której kula nie zawadza o planetę i nie odlatuje. Oddaje null, gdy
+  // rzut sam wchodzi na orbitę, gdy ręka puściła bez rozpędu i gdy celuje prosto w planetę albo prosto w kosmos.
+  // Po stuknięciu (obrot: w którą stronę kula krążyła) nikt w nic nie celował, więc kula wraca na orbitę zawsze.
+  function poprawRzut(x, y, vx, vy, r, obrot = 0) {
+    const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy), v = Math.hypot(vx, vy), vk = predkoscKola(d);
+    if (rPlanety < 8 || d < rPlanety + r + 1 || (!obrot && v < vk * 0.3)) return null;
+    const ux = dx / d, uy = dy / d, wGore = vx * ux + vy * uy;
+    let wBok = vy * ux - vx * uy;
+    if (obrot && Math.abs(wBok) < vk * 0.1) wBok = obrot * vk * 0.1;
+    let kat = Math.atan2(wGore, Math.abs(wBok)); // 0 = w bok, dodatni = od planety, ujemny = w planetę
+    if (kat < -1.05 || kat > 1.2) { if (!obrot) return null; kat = kat < 0 ? -1.05 : 1.2; }
+    const dol = Math.min(rPlanety + r + 6, d * 0.985), gora = Math.max(150, d * 1.55);
+    // dla prędkości q (w prędkościach koła) i kąta: najbliżej i najdalej od środka planety
+    const zakres = (q, k) => { const a = 1 / (2 - q * q), c = Math.cos(k), e = Math.sqrt(Math.max(0, 1 - q * q * c * c / a)); return [a * (1 - e) * d, a * (1 + e) * d]; };
+    const q0 = v / vk;
+    if (q0 < 1.38) { const [bl, dal] = zakres(q0, kat); if (bl >= dol && dal <= Math.max(230, gora)) return null; }
+    let naj = null, koszt = Infinity;
+    for (let i = 0; i <= 24; i++) {
+      const k = kat * (1 - i / 24);
+      for (let j = 0; j <= 38; j++) {
+        const q = 0.62 + j * 0.02, [bl, dal] = zakres(q, k);
+        if (bl < dol || dal > gora) continue;
+        const ile = ((q - q0) / 0.5) ** 2 + ((k - kat) / 0.7) ** 2;
+        if (ile < koszt) { koszt = ile; naj = [q * vk, k]; }
+      }
+    }
+    if (!naj) return null;
+    const [vn, kn] = naj, bok = Math.cos(kn) * vn * (wBok < 0 ? -1 : 1), gr = Math.sin(kn) * vn;
+    return [ux * gr - uy * bok, uy * gr + ux * bok];
+  }
+
+  // --- Materia w locie (tylko Planeta) ---
+  // Ziarno piasku albo kropla wody poza planetą leci jak kula: po elipsie, aż w coś trafi. Stąd pierścień z piasku sypanego
+  // w bok i krater po uderzeniu. Gdy ziarno dotknie planety, staje się z powrotem zwykłą komórką stołu.
+  const NAJWIECEJ_ZIAREN = 2400;
+  const zx = new Float32Array(NAJWIECEJ_ZIAREN), zy = new Float32Array(NAJWIECEJ_ZIAREN), zvx = new Float32Array(NAJWIECEJ_ZIAREN), zvy = new Float32Array(NAJWIECEJ_ZIAREN), zt = new Uint8Array(NAJWIECEJ_ZIAREN);
+  let ziaren = 0;
+  const przeszkoda = (c) => c !== PUSTE && c !== OGIEN && c !== PARA;
+  function dodajZiarno(x, y, vx, vy, t) {
+    if (ziaren >= NAJWIECEJ_ZIAREN) return false;
+    zx[ziaren] = x; zy[ziaren] = y; zvx[ziaren] = vx; zvy[ziaren] = vy; zt[ziaren] = t; ziaren++;
+    return true;
+  }
+  function zabierzZiarno(i) { ziaren--; zx[i] = zx[ziaren]; zy[i] = zy[ziaren]; zvx[i] = zvx[ziaren]; zvy[i] = zvy[ziaren]; zt[i] = zt[ziaren]; }
+  // pierwsze puste miejsce od punktu na zewnątrz planety
+  function pustoNad(x, y, ile) {
+    const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy) || 1;
+    for (let k = 0; k <= ile; k++) {
+      const cx = Math.round(x + dx / d * k), cy = Math.round(y + dy / d * k);
+      if (!wGranicach(cx, cy)) return null;
+      if (typ[idx(cx, cy)] === PUSTE) return [cx, cy];
+    }
+    return null;
+  }
+  function krokZiaren() {
+    for (let i = ziaren - 1; i >= 0; i--) {
+      const x = zx[i], y = zy[i], dx = SX - x, dy = SY - y, d = Math.hypot(dx, dy), c = ciag(d);
+      const vx0 = zvx[i] + dx * c, vy0 = zvy[i] + dy * c;
+      zvx[i] = vx0; zvy[i] = vy0;
+      let stop = false;
+      for (const u of [0.5, 1]) { // w połowie kroku też, żeby szybkie ziarno nie przeleciało przez cienką warstwę
+        const cx = Math.round(x + vx0 * u), cy = Math.round(y + vy0 * u);
+        if (wGranicach(cx, cy) && przeszkoda(typ[idx(cx, cy)])) { stop = true; const m = pustoNad(cx, cy, 14); if (m) { postawKomorke(m[0], m[1], zt[i]); zabierzZiarno(i); } else { zvx[i] = -dx / d * 0.8; zvy[i] = -dy / d * 0.8; } break; }
+      }
+      if (stop) continue;
+      zx[i] = x + vx0; zy[i] = y + vy0;
+      if (d > NAJDALEJ || (d > DALEKO && (vx0 * vx0 + vy0 * vy0) / 2 >= GM / d)) zabierzZiarno(i);
+    }
+  }
+  // Uderzenie wybija komórkę w kosmos: od planety i na boki, tym mocniej, im szybsza była kula.
+  function wybij(i, x, y, sila) {
+    const m = pustoNad(x, y, 16);
+    if (!m) return false;
+    const dx = m[0] - SX, dy = m[1] - SY, d = Math.hypot(dx, dy) || 1, gr = sila * (0.25 + los() * 0.6), bok = sila * (los() - 0.5) * 1.1;
+    if (!dodajZiarno(m[0], m[1], dx / d * gr - dy / d * bok, dy / d * gr + dx / d * bok, typ[i])) return false;
+    typ[i] = PUSTE;
+    return true;
+  }
+  // Pierwsze zetknięcie szybkiej kuli z planetą: korona z tego, co leżało pod spodem, i dziura, którą ocean zaleje sam.
+  function krater(b, sila) {
+    const zas = b.r + 2 + sila * 3, zas2 = zas * zas, s = Math.min(4.9, 1.6 + sila * 0.85); // 5.7 to już ucieczka z planety
+    for (let y = Math.max(0, Math.floor(b.y - zas)); y <= Math.min(H - 1, Math.ceil(b.y + zas)); y++) for (let x = Math.max(0, Math.floor(b.x - zas)); x <= Math.min(W - 1, Math.ceil(b.x + zas)); x++) {
+      const dx = x - b.x, dy = y - b.y, d2 = dx * dx + dy * dy, i = idx(x, y), t = typ[i];
+      if (d2 > zas2 || (t !== WODA && t !== PIASEK && t !== MOKRY)) continue;
+      const blisko = 1 - Math.sqrt(d2) / zas;
+      if (los() > 0.25 + blisko * 0.6) continue;
+      const m = pustoNad(x, y, 34);
+      if (!m) continue;
+      const ux0 = m[0] - SX, uy0 = m[1] - SY, d = Math.hypot(ux0, uy0) || 1, ux = ux0 / d, uy = uy0 / d;
+      const strona = dy * ux - dx * uy >= 0 ? 1 : -1; // w bok od miejsca uderzenia
+      const gr = s * (0.5 + 0.5 * los()) * (0.8 + blisko * 0.2), bok = strona * s * (0.04 + los() * 0.34);
+      if (!dodajZiarno(m[0], m[1], ux * gr - uy * bok, uy * gr + ux * bok, t)) return;
+      typ[i] = PUSTE;
+    }
+  }
+  // Wyjście z Planety: co leciało, spada na stół tam, gdzie jest, a spoza stołu z jego brzegu.
+  function osadzZiarna() {
+    for (let i = 0; i < ziaren; i++) {
+      const cx = Math.max(1, Math.min(W - 2, Math.round(zx[i]))), cy = Math.max(1, Math.min(H - 2, Math.round(zy[i])));
+      for (let k = 0; k < 60; k++) { const a = k * 2.4, r = Math.sqrt(k) * 1.3, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r); if (wGranicach(x, y) && typ[idx(x, y)] === PUSTE) { postawKomorke(x, y, zt[i]); break; } }
+    }
+    ziaren = 0;
+  }
+  // zapis: w jednej liczbie całkowitej położenie razy 10 albo prędkość razy 100, po cztery na ziarno
+  const LITERY_ZIAREN = { p: PIASEK, m: MOKRY, w: WODA };
+  function zapiszZiarna() {
+    const w = { opis: 'materia w locie, po cztery liczby: x*10, y*10, vx*100, vy*100', p: [], m: [], w: [] }, co = Math.max(1, Math.ceil(ziaren / 1500));
+    for (let i = 0; i < ziaren; i += co) for (const [l, t] of Object.entries(LITERY_ZIAREN)) if (zt[i] === t) w[l].push(Math.round(zx[i] * 10), Math.round(zy[i] * 10), Math.round(zvx[i] * 100), Math.round(zvy[i] * 100));
+    return w;
+  }
+  function wczytajZiarna(o) {
+    ziaren = 0;
+    if (!o || typeof o !== 'object') return;
+    for (const [l, t] of Object.entries(LITERY_ZIAREN)) { const a = Array.isArray(o[l]) ? o[l] : []; for (let i = 0; i + 3 < a.length; i += 4) if ([0, 1, 2, 3].every((k) => Number.isFinite(a[i + k]))) dodajZiarno(a[i] / 10, a[i + 1] / 10, a[i + 2] / 100, a[i + 3] / 100, t); }
+  }
+
+  // Ręka porusza się zwykle dwa razy szybciej, niż trzeba na orbitę, więc rzut tłumaczy się z siły, nie wprost: lekkie
+  // pchnięcie daje niski tor, zwykłe prawie koło, a bardzo mocne wyrzuca kulę w kosmos (pomiar: bez tego 38 z 40 rzutów
+  // gołą ręką uciekało). Liczy się ruch z ostatnich 90 ms: kto zatrzymał rękę przed puszczeniem, ten kulę upuszcza.
+  function predkoscReki() {
+    const t = performance.now(), r = mysz.ruch;
+    while (r.length && t - r[0][0] > 90) r.shift();
+    if (r.length < 2) return [0, 0];
+    const a = r[0], b = r[r.length - 1], kroki = Math.max(1, (t - a[0]) / KROK_MS);
+    return [(b[1] - a[1]) / kroki, (b[2] - a[2]) / kroki];
+  }
+  function predkoscRzutuW(x, y, r) {
+    const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(x - SX, y - SY)));
+    if (h < vk * 0.12) return [0, 0];
+    const v = vk * 1.5 * Math.tanh(h / vk / 2.2), rzut = [hx / h * v, hy / h * v];
+    return (pomoc && poprawRzut(x, y, rzut[0], rzut[1], r)) || rzut;
+  }
+  const predkoscRzutu = (b) => predkoscRzutuW(b.x, b.y, b.r);
+
+  function postawKomorke(x, y, t, vvx = 0, vvy = 0) {
+    if (!wGranicach(x, y)) return;
+    const i = idx(x, y);
+    typ[i] = t;
+    wariant[i] = (Math.random() * 255) | 0;
+    wiek[i] = t === OGIEN ? (36 + ((Math.random() * 36) | 0)) : t === PARA ? (160 + ((Math.random() * 100) | 0)) : 0;
+    vx[i] = vvx;
+    vy[i] = vvy;
+  }
+
+  function zamien(i, j) {
+    const t = typ[i]; typ[i] = typ[j]; typ[j] = t;
+    const w = wariant[i]; wariant[i] = wariant[j]; wariant[j] = w;
+    const wk = wiek[i]; wiek[i] = wiek[j]; wiek[j] = wk;
+    const ax = vx[i]; vx[i] = vx[j]; vx[j] = ax;
+    const ay = vy[i]; vy[i] = vy[j]; vy[j] = ay;
+    krokZnak[i] = numerKroku;
+    krokZnak[j] = numerKroku;
+  }
+
+  function obrysKamienia(seed, r) {
+    const pkt = [];
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const sz = Math.sin(seed * 13.7 + i * 2.9) * 0.14 + Math.cos(seed * 7.3 + i * 4.1) * 0.08;
+      const rr = r * (0.94 + sz);
+      pkt.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+    }
+    return pkt;
+  }
+
+  function dodajBryle(rodzaj, x, y, bvx = 0, bvy = 0) {
+    if (bryly.length >= 28) bryly.shift();
+    const m = MAT_BRYL[rodzaj] || MAT_BRYL.bazalt;
+    const r = m.promien;
+    const id = nastIdBryly++;
+    const masa = Math.PI * r * r * m.gestosc * 0.04;
+    bryly.push({
+      id, rodzaj, x, y, vx: bvx, vy: bvy, r, masa,
+      kat: (id * 0.9) % (Math.PI * 2), omega: (los() - 0.5) * 0.04,
+      wWodzie: 0, uderzenie: 0,
+      obrys: rodzaj === 'bazalt' ? obrysKamienia(id, r) : null,
+    });
+  }
+  // Kula na torze: odległość od środka, kąt i prędkość w prędkościach koła (1 = dokładnie po kole)
+  function dodajNaOrbicie(rodzaj, d, kat, q = 1) {
+    const v = predkoscKola(d) * q;
+    dodajBryle(rodzaj, SX + Math.cos(kat) * d, SY + Math.sin(kat) * d, -Math.sin(kat) * v, Math.cos(kat) * v);
+  }
+
+  function wyczysc() {
+    typ.fill(0); wariant.fill(0); wiek.fill(0); vx.fill(0); vy.fill(0);
+    bryly = []; chwycona = null; ziaren = 0;
+  }
+
+  // --- Kodowanie i dekodowanie czystego JSON RLE (stol-materii/2) ---
+  function zakodujWiersze() {
+    const wiersze = new Array(H);
+    for (let y = 0; y < H; y++) {
+      const b = y * W;
+      let koniec = W - 1;
+      while (koniec >= 0 && typ[b + koniec] === 0) koniec--;
+      if (koniec < 0) { wiersze[y] = ''; continue; }
+      let out = '', x = 0;
+      while (x <= koniec) {
+        const t = typ[b + x];
+        let k = 1;
+        while (x + k <= koniec && typ[b + x + k] === t) k++;
+        const ch = ZNAKI_TYPU[t] || '.';
+        out += k === 1 ? ch : (k === 2 ? ch + ch : k + ch);
+        x += k;
+      }
+      wiersze[y] = out;
+    }
+    return wiersze;
+  }
+
+  function dekodujWiersze(wiersze) {
+    typ.fill(0);
+    const limY = Math.min(H, wiersze.length);
+    for (let y = 0; y < limY; y++) {
+      const s = typeof wiersze[y] === 'string' ? wiersze[y] : '';
+      if (!s) continue;
+      let x = 0, i = 0;
+      const len = s.length;
+      while (i < len && x < W) {
+        let count = 0;
+        while (i < len && s.charCodeAt(i) >= 48 && s.charCodeAt(i) <= 57) {
+          count = count * 10 + (s.charCodeAt(i) - 48);
+          i++;
+        }
+        if (i >= len) break;
+        const ch = s[i++];
+        const t = TYP_Z_ZNAKU[ch];
+        const ile = count > 0 ? Math.min(count, W - x) : 1;
+        if (t !== undefined && t !== 0) {
+          for (let k = 0; k < ile; k++) postawKomorke(x + k, y, t);
+        }
+        x += ile;
+      }
+    }
+    // Deterministyczna tekstura ziarna po wczytaniu (zgodna między urządzeniami!)
+    for (let i = 0; i < N; i++) {
+      wariant[i] = ((i * 73) ^ (i >> 3)) & 255;
+      if (typ[i] === OGIEN) wiek[i] = 48;
+      else if (typ[i] === PARA) wiek[i] = 180;
+      else wiek[i] = 0;
+    }
+    vx.fill(0); vy.fill(0);
+  }
+
+  // Opcjonalne `dodatki` w JSON agenta: prostokat, kolo, linia (np. kamienny akwedukt, zapora, zbiornik wody!)
+  function zastosujDodatki(dodatki) {
+    if (!Array.isArray(dodatki)) return;
+    for (const d of dodatki.slice(0, 64)) {
+      if (!d || typeof d !== 'object') continue;
+      const t = typeof d.typ === 'number' ? d.typ : TYP_Z_NAZWY[String(d.typ || '').toLowerCase()];
+      if (t === undefined || t < 0 || t > 7) continue;
+      const ks = String(d.ksztalt || 'prostokat').toLowerCase();
+      if (ks === 'prostokat' || ks === 'rect') {
+        const x0 = Math.max(0, Math.floor(Number(d.x) || 0));
+        const y0 = Math.max(0, Math.floor(Number(d.y) || 0));
+        const x1 = Math.min(W, Math.ceil(x0 + (Number(d.w) || 0)));
+        const y1 = Math.min(H, Math.ceil(y0 + (Number(d.h) || 0)));
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) postawKomorke(x, y, t);
+      } else if (ks === 'kolo' || ks === 'circle') {
+        const cx = Number(d.x) || 0, cy = Number(d.y) || 0, r = Math.max(1, Math.min(80, Number(d.r) || 4));
+        const r2 = r * r;
+        for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, Math.ceil(cy + r)); y++) {
+          for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, Math.ceil(cx + r)); x++) {
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) postawKomorke(x, y, t);
+          }
+        }
+      } else if (ks === 'linia' || ks === 'line') {
+        const x1 = Number(d.x1) || 0, y1 = Number(d.y1) || 0, x2 = Number(d.x2) || 0, y2 = Number(d.y2) || 0;
+        const r = Math.max(1, Math.min(20, Number(d.r) || 2)), r2 = r * r;
+        const kroki = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1)));
+        for (let k = 0; k <= kroki; k++) {
+          const px0 = x1 + ((x2 - x1) * k) / kroki, py0 = y1 + ((y2 - y1) * k) / kroki;
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy <= r2) postawKomorke(Math.round(px0 + dx), Math.round(py0 + dy), t);
+          }
+        }
+      }
+    }
+  }
+
+  let expId = 0;
+  const oczekujace = new Map();
+  let zapisTimer = 0;
+  let zaczetaNowa = false;
+  let przywrocono = false;
+  let banerTimer = 0;
+
+  function pokazBaner(txt, ms = 5500) {
+    const el = document.getElementById('banerWersji');
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.add('on');
+    clearTimeout(banerTimer);
+    banerTimer = setTimeout(() => el.classList.remove('on'), ms);
+  }
+
+  // Zrzut stanu: 100% czysty JSON (~1.5–3 KB!), w pełni zgodny z siedlisko/1 (PR #269) i czytelny dla agentów!
+  function zrzutStanu() {
+    const G = GRAWITACJE[gIdx];
+    return {
+      v: 2,
+      format: 'stol-materii/2',
+      nazwa: nazwaPracy || NAZWY_SCEN[obecnaScena] || 'Stół Materii',
+      W, H,
+      scena: obecnaScena,
+      grawitacja: G.id,
+      gIdx,
+      legenda: '. puste, p piasek, m mokry, w woda, s skala, o ogien, r para, g glina',
+      wiersze: zakodujWiersze(),
+      bryly: bryly.map((b) => ({
+        rodzaj: b.rodzaj,
+        x: r1(b.x), y: r1(b.y),
+        // na orbicie różnica jednej dziesiątej decyduje, czy kula wróci, więc tam prędkość idzie dokładniej
+        vx: G.tryb === 'planeta' ? r3(b.vx) : r1(b.vx), vy: G.tryb === 'planeta' ? r3(b.vy) : r1(b.vy),
+        r: r1(b.r),
+        kat: r1(b.kat),
+      })),
+      ...(ziaren ? { w_locie: zapiszZiarna() } : {}),
+      // Pola UI (ignorowane przez pracaSlad w Jaskini, więc zmiana narzędzia nie udaje nowej pracy)
+      narzedzie,
+      ui: { promien, pauza, pomoc },
+    };
+  }
+
+  function odtworzStan(st, pracaInfo) {
+    if (!st || typeof st !== 'object') return false;
+    if (st.v === 2 && Array.isArray(st.wiersze)) {
+      dekodujWiersze(st.wiersze);
+      if (Array.isArray(st.dodatki)) zastosujDodatki(st.dodatki);
+    } else if (st.v === 1 && st.W === W && st.H === H) {
+      // Wsteczna zgodność ze starszym stanem v1.1 (Uint8Array z tej przeglądarki)
+      const tArr = st.typ instanceof Uint8Array ? st.typ : (st.typ instanceof ArrayBuffer ? new Uint8Array(st.typ) : null);
+      if (!tArr || tArr.length !== N) return false;
+      typ.set(tArr);
+      const wArr = st.wariant instanceof Uint8Array ? st.wariant : (st.wariant instanceof ArrayBuffer ? new Uint8Array(st.wariant) : null);
+      if (wArr && wArr.length === N) wariant.set(wArr); else for (let i = 0; i < N; i++) wariant[i] = (i * 73) & 255;
+      const kArr = st.wiek instanceof Uint8Array ? st.wiek : (st.wiek instanceof ArrayBuffer ? new Uint8Array(st.wiek) : null);
+      if (kArr && kArr.length === N) wiek.set(kArr); else wiek.fill(0);
+      vx.fill(0); vy.fill(0);
+    } else {
+      return false;
+    }
+
+    chwycona = null;
+    // w Planecie bryły żyją także poza stołem; w innych grawitacjach wracają w jego granice
+    const kosmos = (typeof st.grawitacja === 'string' ? st.grawitacja : (GRAWITACJE[st.gIdx] || {}).id) === 'planeta' ? NAJDALEJ : 0;
+    if (Array.isArray(st.bryly)) {
+      bryly = st.bryly.slice(0, 28).map((b) => {
+        const rodz = MAT_BRYL[b.rodzaj] ? b.rodzaj : 'bazalt';
+        const m = MAT_BRYL[rodz];
+        const r = Number.isFinite(b.r) ? Math.max(3, Math.min(20, b.r)) : m.promien;
+        const id = Number.isInteger(b.id) ? b.id : nastIdBryly++;
+        if (id >= nastIdBryly) nastIdBryly = id + 1;
+        return {
+          id, rodzaj: rodz,
+          x: Number.isFinite(b.x) ? Math.max(r - kosmos, Math.min(W - r + kosmos, b.x)) : W * 0.5,
+          y: Number.isFinite(b.y) ? Math.max(r - kosmos, Math.min(H - r + kosmos, b.y)) : H * 0.5,
+          vx: Number.isFinite(b.vx) ? b.vx : 0, vy: Number.isFinite(b.vy) ? b.vy : 0,
+          r, masa: Number.isFinite(b.masa) ? b.masa : Math.PI * r * r * m.gestosc * 0.04,
+          kat: Number.isFinite(b.kat) ? b.kat : 0, omega: Number.isFinite(b.omega) ? b.omega : 0,
+          wWodzie: 0, uderzenie: 0,
+          obrys: rodz === 'bazalt' ? obrysKamienia(id, r) : null,
+        };
+      });
+    }
+    wczytajZiarna(kosmos ? st.w_locie : null);
+    if (typeof st.scena === 'string') {
+      obecnaScena = st.scena;
+      for (const b of scenEl.querySelectorAll('button[data-scena]')) b.classList.toggle('on', b.dataset.scena === obecnaScena);
+    }
+    if (typeof st.nazwa === 'string' && st.nazwa.trim()) nazwaPracy = st.nazwa.trim().slice(0, 60);
+    if (pracaInfo && typeof pracaInfo.nazwa === 'string' && pracaInfo.nazwa.trim()) nazwaPracy = pracaInfo.nazwa.trim().slice(0, 60);
+    if (typeof st.grawitacja === 'string') {
+      const gi = GRAWITACJE.findIndex((g) => g.id === st.grawitacja);
+      if (gi >= 0) ustawGrawitacje(gi, true);
+    } else if (Number.isInteger(st.gIdx)) {
+      ustawGrawitacje(st.gIdx, true);
+    }
+    if (typeof st.narzedzie === 'string') ustawNarzedzie(st.narzedzie);
+    const uiObj = st.ui && typeof st.ui === 'object' ? st.ui : st;
+    if (Number.isFinite(uiObj.promien)) ustawPromien(uiObj.promien);
+    if (typeof uiObj.pomoc === 'boolean') ustawPomoc(uiObj.pomoc);
+    if (typeof uiObj.pauza === 'boolean' && uiObj.pauza !== pauza) {
+      pauza = uiObj.pauza;
+      bPauza.classList.toggle('on', pauza);
+      bPauza.textContent = pauza ? 'Wznów' : 'Pauza';
+    }
+    stosCofnij.length = 0;
+    odswiezCofnij();
+    przywrocono = true;
+    rysuj();
+    wyslijStan();
+    if (pracaInfo && pracaInfo.od) {
+      pokazBaner(`Wersja: „${nazwaPracy}” (${String(pracaInfo.od).slice(0, 40)})`, 7000);
+      pokazKom(`Wersja od ${String(pracaInfo.od).slice(0, 32)}`);
+    } else if (pracaInfo) {
+      pokazBaner(`Wróciła Twoja praca „${nazwaPracy}” z Jaskini`, 4200);
+      pokazKom(`Wróciła: ${nazwaPracy}`);
+    } else {
+      pokazKom('Wrócił Twój świat');
+    }
+    return true;
+  }
+
+  function zapiszPamiecTeraz() {
+    clearTimeout(zapisTimer); zapisTimer = 0;
+    if (!umiePamiec) return;
+    const nowa = zaczetaNowa;
+    zaczetaNowa = false;
+    wyslijDoJaskini({ type: 'remember', id: 'rem-' + (++expId), state: zrzutStanu(), ...(nowa ? { nowa: true } : {}) });
+  }
+  function zaplanujZapis(ms = 900, jakoNowa = false) {
+    if (jakoNowa) zaczetaNowa = true;
+    if (!umiePamiec) return;
+    clearTimeout(zapisTimer);
+    zapisTimer = setTimeout(zapiszPamiecTeraz, ms);
+  }
+
+  // Własny portret pracy dla Jaskini (PR #269, klocki-goscia.mjs): czysta, ostra klatka WebP bez nakładek HUD i kursora pędzla
+  window.jkPortret = () => new Promise((res) => {
+    try {
+      const bylNad = mysz.nad;
+      mysz.nad = false;
+      rysuj();
+      mysz.nad = bylNad;
+      const k = Math.min(1, 720 / Math.max(1, cv.width));
+      const m = document.createElement('canvas');
+      m.width = Math.max(240, Math.round(cv.width * k));
+      m.height = Math.max(150, Math.round(cv.height * k));
+      const mg = m.getContext('2d', { alpha: false });
+      mg.drawImage(cv, 0, 0, m.width, m.height);
+      m.toBlob((b) => {
+        if (b) res(b);
+        else m.toBlob((b2) => res(b2 || null), 'image/png');
+      }, 'image/webp', 0.86);
+    } catch { res(null); }
+  });
+
+  // Stos Cofnij (12 kroków w pamięci jako lekkie migawki RLE ~2 KB każda)
+  const stosCofnij = [];
+  const bCofnij = document.getElementById('bCofnij');
+  function odswiezCofnij() { if (bCofnij) bCofnij.disabled = stosCofnij.length === 0; }
+  function zapamietajKrok() {
+    stosCofnij.push(zrzutStanu());
+    if (stosCofnij.length > 12) stosCofnij.shift();
+    odswiezCofnij();
+  }
+  function cofnijKrok() {
+    if (!stosCofnij.length) return;
+    const pop = stosCofnij.pop();
+    odswiezCofnij();
+    if (pop && pop.v === 2 && Array.isArray(pop.wiersze)) {
+      dekodujWiersze(pop.wiersze);
+      if (Array.isArray(pop.bryly)) {
+        bryly = pop.bryly.map((b) => {
+          const rodz = MAT_BRYL[b.rodzaj] ? b.rodzaj : 'bazalt';
+          const m = MAT_BRYL[rodz], r = b.r || m.promien, id = nastIdBryly++;
+          return { id, rodzaj: rodz, x: b.x, y: b.y, vx: b.vx || 0, vy: b.vy || 0, r, masa: Math.PI * r * r * m.gestosc * 0.04, kat: b.kat || 0, omega: 0, wWodzie: 0, uderzenie: 0, obrys: rodz === 'bazalt' ? obrysKamienia(id, r) : null };
+        });
+      }
+      ziaren = 0;
+      if (Number.isInteger(pop.gIdx)) ustawGrawitacje(pop.gIdx, true);
+      if (wPlanecie()) wczytajZiarna(pop.w_locie);
+      rysuj();
+      pokazKom('Cofnięto ruch');
+      zaplanujZapis(500);
+    }
+  }
+  if (bCofnij) bCofnij.onclick = cofnijKrok;
+
+  window.addEventListener('message', (ev) => {
+    if (window.parent && ev.source !== window.parent) return;
+    const d = ev.data;
+    if (!d || typeof d !== 'object' || d.jaskinia !== 1) return;
+    if (d.type === 'hi') {
+      umieEksport = Array.isArray(d.umie) ? d.umie.includes('export_file') : (typeof d.v === 'number' && d.v >= 2);
+      umiePamiec = Array.isArray(d.umie) && d.umie.includes('remember');
+    } else if (d.type === 'restore') {
+      if (d.state) odtworzStan(d.state, d.praca || null);
+    } else if (d.type === 'look') {
+      zastosujLook(d);
+    } else if (d.type === 'visible' && typeof d.visible === 'boolean') {
+      widoczneOkno = d.visible;
+      if (widoczneOkno) { ostCzas = performance.now(); akum = 0; }
+      else if (zapisTimer) zapiszPamiecTeraz();
+    } else if (d.type === 'remark') {
+      const txt = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+      if (txt) pokazKom('Słowo: ' + txt);
+    } else if (d.type === 'state?') {
+      wyslijStan();
+    } else if (d.type === 'result' && d.id && oczekujace.has(d.id)) {
+      const fn = oczekujace.get(d.id); oczekujace.delete(d.id); fn(d);
+    }
+  });
+
+  function zaladujScene(nazwa) {
+    obecnaScena = nazwa;
+    nazwaPracy = NAZWY_SCEN[nazwa] || 'Stół Materii';
+    for (const b of scenEl.querySelectorAll('button[data-scena]')) b.classList.toggle('on', b.dataset.scena === nazwa);
+    wyczysc();
+    if (nazwa === 'pusty') {
+      ustawGrawitacje(0, true);
+      return;
+    }
+    if (nazwa === 'planeta') {
+      ustawGrawitacje(3, true); // Planeta · Rdzeń
+      const cx = W * 0.5, cy = H * 0.5;
+      for (let y = 8; y < H - 8; y++) {
+        for (let x = 16; x < W - 16; x++) {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d < 17) postawKomorke(x, y, SKALA);
+          else if (d < 29) postawKomorke(x, y, PIASEK);
+          else if (d < 39) postawKomorke(x, y, WODA);
+        }
+      }
+      zmierzPlanete();
+      dodajNaOrbicie('bazalt', 112, 2.8);
+      dodajNaOrbicie('boja', 86, 0.4);
+      dodajNaOrbicie('kauczuk', 60, -1.7, 1.03);
+      return;
+    }
+    // Scena „Tama”: wysoki zbiornik czystej wody po lewej, szczelny wał z ubitej gliny, sucha piaszczysta dolina po prawej, 2 boje i 2 głazy na półce!
+    ustawGrawitacje(0, true);
+    for (let x = 0; x < W; x++) {
+      const wysDna = x < 98 ? 132 : x < 130 ? 132 + Math.floor((x - 98) * 0.34) : 143;
+      for (let y = wysDna; y < H; y++) postawKomorke(x, y, SKALA);
+    }
+    for (let y = 38; y < H; y++) for (let x = 0; x < 7; x++) postawKomorke(x, y, SKALA);
+    for (let x = 186; x < 236; x++) for (let y = 70; y < 76; y++) postawKomorke(x, y, SKALA);
+    for (let y = 60; y < H; y++) {
+      const grub = Math.floor(8 + Math.max(0, y - 60) * 0.14);
+      for (let dx = 0; dx < grub; dx++) {
+        const xx = 93 + dx;
+        if (wGranicach(xx, y) && typ[idx(xx, y)] === PUSTE) postawKomorke(xx, y, GLINA);
+      }
+    }
+    for (let y = 68; y < 132; y++) {
+      for (let x = 7; x < 93; x++) {
+        if (typ[idx(x, y)] === PUSTE) postawKomorke(x, y, WODA);
+      }
+    }
+    for (let x = 136; x < 194; x++) {
+      const szczyt = 123 + Math.floor(Math.abs(x - 165) * 0.65);
+      for (let y = szczyt; y < 143; y++) if (typ[idx(x, y)] === PUSTE) postawKomorke(x, y, PIASEK);
+    }
+    dodajBryle('boja', 34, 65, 0.15, 0);
+    dodajBryle('boja', 64, 65, -0.15, 0);
+    dodajBryle('bazalt', 200, 60, 0, 0);
+    dodajBryle('bazalt', 222, 60, 0, 0);
+    dodajBryle('kauczuk', 165, 108, 0.3, 0);
+  }
+
+  function znajdzBrylePod(x, y, palec = false) {
+    // oddalony widok nie może robić z łapania celowania igłą: pod palcem i pod myszą jest zawsze tyle samo ekranu
+    const naEkranie = widok.sx / Math.min(2, window.devicePixelRatio || 1);
+    let best = null, bestD = Math.max(9, (palec ? 26 : 15) / Math.max(0.1, naEkranie));
+    for (const b of bryly) {
+      let d = Math.hypot(b.x - x, b.y - y) - b.r;
+      // Lecącej kuli ręka jest zawsze trochę spóźniona, więc liczy się też to, gdzie kula była przed chwilą (ćwierć sekundy
+      // smugi); sama kula ma pierwszeństwo przed smugą innej.
+      if (b.smuga) for (let i = Math.max(0, b.smuga.length - 16); i < b.smuga.length; i += 2) d = Math.min(d, Math.hypot(b.smuga[i] - x, b.smuga[i + 1] - y) - b.r * 0.5 + 2);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    return best;
+  }
+
+  function skruszGline(x, y, r, bvx, bvy) {
+    const r2 = r * r;
+    const x0 = Math.max(1, Math.floor(x - r)), x1 = Math.min(W - 2, Math.ceil(x + r));
+    const y0 = Math.max(1, Math.floor(y - r)), y1 = Math.min(H - 2, Math.ceil(y + r));
+    for (let yy = y0; yy <= y1; yy++) {
+      for (let xx = x0; xx <= x1; xx++) {
+        if ((xx - x) * (xx - x) + (yy - y) * (yy - y) > r2) continue;
+        const i = idx(xx, yy);
+        if (typ[i] === GLINA) {
+          typ[i] = MOKRY;
+          vx[i] = bvx * 0.45 + (los() - 0.5) * 1.4;
+          vy[i] = bvy * 0.45 - 0.6 + (los() - 0.5) * 1.0;
+        }
+      }
+    }
+  }
+
+  // W Planecie garść piasku albo wody leci z rozpędem ręki: zatrzymana ręka sypie w dół, ruch w bok robi pierścień.
+  // Sama ręka zagarnia to, co leży z wierzchu planety, i ciska tym tak samo.
+  function sypWKosmosie() {
+    // cała garść ma minąć planetę, nie tylko jej środek, więc pomoc liczy ją jak kulę wielkości pędzla
+    const [rx, ry] = predkoscRzutuW(mysz.x, mysz.y, 3 + promien * 0.9);
+    const d0 = Math.hypot(mysz.x - SX, mysz.y - SY) || 1, vk0 = predkoscKola(d0) || 1;
+    const u0x = (mysz.x - SX) / d0, u0y = (mysz.y - SY) / d0, gr = (rx * u0x + ry * u0y) / vk0, bok = (ry * u0x - rx * u0y) / vk0;
+    const lec = (x, y, t) => { const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy) || 1, vk = predkoscKola(d), ux = dx / d, uy = dy / d, s = 0.97 + los() * 0.06; return dodajZiarno(x, y, (ux * gr - uy * bok) * vk * s, (uy * gr + ux * bok) * vk * s, t); };
+    if (narzedzie === 'reka') {
+      if (Math.hypot(rx, ry) < vk0 * 0.35) return;
+      const zas = promien + 5;
+      for (let k = 0; k < 14; k++) {
+        const a = los() * Math.PI * 2, q = Math.sqrt(los()) * zas, x = Math.round(mysz.x + Math.cos(a) * q), y = Math.round(mysz.y + Math.sin(a) * q);
+        if (!wGranicach(x, y)) continue;
+        const i = idx(x, y), t = typ[i];
+        if (t === GLINA && los() < 0.3) { typ[i] = MOKRY; continue; }
+        if (t !== PIASEK && t !== MOKRY && t !== WODA) continue;
+        // woda i piasek spod ręki pryskają też w górę, inaczej od razu kładłyby się z powrotem
+        const m = pustoNad(x, y, 4), d = Math.hypot(x - SX, y - SY) || 1, wGore = vk0 * (0.35 + los() * 0.45);
+        if (m && lec(m[0], m[1], t)) { typ[i] = PUSTE; zvx[ziaren - 1] += (x - SX) / d * wGore; zvy[ziaren - 1] += (y - SY) / d * wGore; }
+      }
+      return;
+    }
+    const t = narzedzie === 'woda' ? WODA : PIASEK, ile = 2 + Math.round(promien * 0.9);
+    for (let k = 0; k < ile; k++) {
+      const a = los() * Math.PI * 2, q = Math.sqrt(los()) * promien, u = los(), x = mysz.px + (mysz.x - mysz.px) * u + Math.cos(a) * q, y = mysz.py + (mysz.y - mysz.py) * u + Math.sin(a) * q;
+      const cx = Math.round(x), cy = Math.round(y);
+      if (wGranicach(cx, cy) && typ[idx(cx, cy)] !== PUSTE) continue;
+      // Pierścień ma granicę (miejsce na kratery zostaje wolne). Gdy jest pełny, dosypywanie strąca z niego przypadkowe
+      // ziarna na planetę, więc zawsze da się sypać dalej, a materia nie znika.
+      if (ziaren < NAJWIECEJ_ZIAREN - 400) lec(x, y, t);
+      else { const j = (los() * ziaren) | 0; zvx[j] *= 0.5; zvy[j] *= 0.5; }
+    }
+  }
+
+  function zastosujPedzel() {
+    if (!mysz.wcisnieta || chwycona) return;
+    const mx = mysz.x, my = mysz.y;
+    const dmx = mx - mysz.px, dmy = my - mysz.py;
+    const kroki = Math.max(1, Math.ceil(Math.hypot(dmx, dmy) / 2));
+
+    if (wPlanecie() && (narzedzie === 'piasek' || narzedzie === 'woda' || narzedzie === 'reka') && mysz.przycisk !== 2) { sypWKosmosie(); return; }
+
+    if (narzedzie === 'reka' || mysz.przycisk === 2) {
+      const zas = promien + 5, r2 = zas * zas;
+      const ix0 = Math.max(1, Math.floor(mx - zas)), ix1 = Math.min(W - 2, Math.ceil(mx + zas));
+      const iy0 = Math.max(1, Math.floor(my - zas)), iy1 = Math.min(H - 2, Math.ceil(my + zas));
+      const pVx = Math.max(-5, Math.min(5, dmx * 0.55));
+      const pVy = Math.max(-5, Math.min(5, dmy * 0.55));
+      const ruchSila = Math.hypot(dmx, dmy);
+      for (let y = iy0; y <= iy1; y++) {
+        for (let x = ix0; x <= ix1; x++) {
+          const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
+          if (d2 > r2) continue;
+          const i = idx(x, y), t = typ[i];
+          if (t === PUSTE || t === SKALA) continue;
+          if (t === GLINA) {
+            if (ruchSila > 1.2 && los() < 0.32) { typ[i] = MOKRY; vx[i] = pVx; vy[i] = pVy - 0.5; }
+            continue;
+          }
+          const s = 1 - Math.sqrt(d2) / zas;
+          vx[i] = Math.max(-6, Math.min(6, vx[i] * 0.5 + pVx * (0.6 + s) + (dx / (Math.sqrt(d2) + 1)) * 0.45));
+          vy[i] = Math.max(-6, Math.min(6, vy[i] * 0.5 + pVy * (0.6 + s) + (dy / (Math.sqrt(d2) + 1)) * 0.45 - 0.3));
+          if (t === MOKRY && ruchSila > 2.0 && los() < 0.25) typ[i] = PIASEK;
+        }
+      }
+      return;
+    }
+
+    if (narzedzie === 'bazalt' || narzedzie === 'boja' || narzedzie === 'kauczuk') return;
+    const mapaTypu = { piasek: PIASEK, woda: WODA, skala: SKALA, glina: GLINA, ogien: OGIEN, gumka: PUSTE };
+    const cel = mapaTypu[narzedzie];
+    if (cel === undefined) return;
+
+    if (cel === PUSTE) for (let i = ziaren - 1; i >= 0; i--) if (Math.hypot(zx[i] - mx, zy[i] - my) < promien + 1) zabierzZiarno(i);
+    for (let k = 0; k <= kroki; k++) {
+      const cx = mysz.px + (dmx * k) / kroki, cy = mysz.py + (dmy * k) / kroki;
+      const r = promien;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r) continue;
+          const x = Math.round(cx + dx), y = Math.round(cy + dy);
+          if (!wGranicach(x, y)) continue;
+          const ci = idx(x, y), cur = typ[ci];
+          if (cel === PUSTE) postawKomorke(x, y, PUSTE);
+          else if (cel === SKALA || cel === GLINA) {
+            if (cur === PUSTE || cur === OGIEN || cur === PARA) postawKomorke(x, y, cel);
+          } else if (cel === OGIEN) {
+            if (cur === PUSTE && los() < 0.45) {
+              postawKomorke(x, y, OGIEN, dmx * 0.2 + (los() - 0.5) * 0.6, -0.5 + dmy * 0.2);
+            } else if (cur === WODA && los() < 0.32) {
+              typ[ci] = PARA; wiek[ci] = 190 + ((los() * 70) | 0);
+              vx[ci] = (los() - 0.5) * 0.8; vy[ci] = -1.1;
+            } else if (cur === MOKRY && los() < 0.25) {
+              typ[ci] = PIASEK;
+            }
+          } else if (cur === PUSTE && los() < (cel === WODA ? 0.55 : 0.48)) {
+            postawKomorke(x, y, cel, dmx * 0.25 + (los() - 0.5) * 0.6, dmy * 0.25 + (los() - 0.5) * 0.4);
+          }
+        }
+      }
+    }
+  }
+
+  const SASIAD8 = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+
+  function krokMaterii() {
+    numerKroku = (numerKroku % 250) + 1;
+    const G = GRAWITACJE[gIdx];
+    const wGore = G.tryb === 'lin' && G.gy < 0;
+    const ksiezyc = G.id === 'ksiezyc';
+    const bezGraw = G.tryb === 'zero';
+    const planeta = G.tryb === 'planeta';
+    const cx = W * 0.5, cy = H * 0.5;
+
+    const yStart = wGore ? 0 : H - 1;
+    const yEnd = wGore ? H : -1;
+    const yStep = wGore ? 1 : -1;
+    const lewoPrawo = (numerKroku & 1) === 0;
+
+    for (let y = yStart; y !== yEnd; y += yStep) {
+      const xStart = lewoPrawo ? 0 : W - 1;
+      const xEnd = lewoPrawo ? W : -1;
+      const xStep = lewoPrawo ? 1 : -1;
+      for (let x = xStart; x !== xEnd; x += xStep) {
+        const i = idx(x, y);
+        const t = typ[i];
+        if (t === PUSTE || t === SKALA || krokZnak[i] === numerKroku) continue;
+
+        if (t === GLINA) {
+          if (!bezGraw && !planeta) {
+            const podY = y + (wGore ? -1 : 1);
+            const maPodpore = (xx, yy) => !wGranicach(xx, yy) || typ[idx(xx, yy)] === GLINA || typ[idx(xx, yy)] === SKALA;
+            const d0 = maPodpore(x, podY), dL = maPodpore(x - 1, podY), dR = maPodpore(x + 1, podY);
+            if (!d0 && !dL && !dR) {
+              typ[i] = MOKRY; vy[i] = wGore ? -0.4 : 0.4; continue;
+            }
+            if (!d0 && (!dL || !dR) && los() < 0.28) {
+              typ[i] = MOKRY; vy[i] = wGore ? -0.3 : 0.3; continue;
+            }
+          }
+          if (los() < 0.03) {
+            let szybkaWoda = 0, pusteObok = 0;
+            for (const [ox, oy] of [[1,0],[-1,0],[0,-1],[0,1]]) {
+              const nx = x + ox, ny = y + oy;
+              if (!wGranicach(nx, ny)) continue;
+              const ni = idx(nx, ny);
+              if (typ[ni] === WODA && (Math.abs(vx[ni]) + Math.abs(vy[ni]) > 0.6)) szybkaWoda++;
+              else if (typ[ni] === PUSTE) pusteObok++;
+            }
+            if (szybkaWoda >= 1 && pusteObok >= 1) typ[i] = MOKRY;
+          }
+          continue;
+        }
+
+        if (t === OGIEN) {
+          if (wiek[i] <= 1) { typ[i] = PUSTE; continue; }
+          wiek[i]--;
+          for (const [ox, oy] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+            const nx = x + ox, ny = y + oy;
+            if (!wGranicach(nx, ny)) continue;
+            const ni = idx(nx, ny);
+            if (typ[ni] === WODA) {
+              typ[ni] = PARA; wiek[ni] = 190 + ((los() * 60) | 0); vy[ni] = -0.8;
+              typ[i] = PUSTE; break;
+            } else if (typ[ni] === MOKRY && los() < 0.25) {
+              typ[ni] = PIASEK;
+            }
+          }
+          if (typ[i] !== OGIEN) continue;
+          const dx = los() < 0.5 ? -1 : 1, ny = y - 1;
+          if (wGranicach(x, ny) && typ[idx(x, ny)] === PUSTE) zamien(i, idx(x, ny));
+          else if (wGranicach(x + dx, ny) && typ[idx(x + dx, ny)] === PUSTE) zamien(i, idx(x + dx, ny));
+          continue;
+        }
+
+        if (t === PARA) {
+          if (wiek[i] > 1) wiek[i]--;
+          if ((y <= 2 && los() < 0.04) || (wiek[i] <= 1 && los() < 0.08)) {
+            typ[i] = WODA; wiek[i] = 0; vx[i] = 0; vy[i] = 0.4; continue;
+          }
+          const dx = los() < 0.34 ? -1 : los() < 0.5 ? 1 : 0;
+          const dy = bezGraw ? (los() < 0.5 ? -1 : 1) : (wGore ? 1 : -1);
+          const nx = x + dx, ny = y + dy;
+          if (wGranicach(nx, ny) && typ[idx(nx, ny)] === PUSTE) zamien(i, idx(nx, ny));
+          else if (wGranicach(x + (dx || 1), y) && typ[idx(x + (dx || 1), y)] === PUSTE) zamien(i, idx(x + (dx || 1), y));
+          continue;
+        }
+
+        if (planeta) {
+          const d2Cur = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+          let bestI = -1, bestD2 = d2Cur - 0.15;
+          let bestSw = -1, bestSwD2 = d2Cur - 0.15;
+          const off = (numerKroku + x + y) & 7;
+          for (let k = 0; k < 8; k++) {
+            const [ox, oy] = SASIAD8[(k + off) & 7];
+            const nx = x + ox, ny = y + oy;
+            if (!wGranicach(nx, ny)) continue;
+            const d2 = (nx - cx) * (nx - cx) + (ny - cy) * (ny - cy);
+            const ni = idx(nx, ny), nt = typ[ni];
+            if (nt === PUSTE && d2 < bestD2) { bestD2 = d2; bestI = ni; }
+            else if ((t === PIASEK || t === MOKRY) && nt === WODA && d2 < bestSwD2) { bestSwD2 = d2; bestSw = ni; }
+          }
+          if (bestI !== -1) { zamien(i, bestI); continue; }
+          if (bestSw !== -1) { if (t === PIASEK) typ[i] = MOKRY; zamien(i, bestSw); continue; }
+          if (t === WODA) {
+            const dCur = Math.sqrt(d2Cur) || 1;
+            const tx = -(y - cy) / dCur, ty = (x - cx) / dCur;
+            const kier = los() < 0.5 ? 1 : -1;
+            for (const sgn of [kier, -kier]) {
+              for (let krok = 1; krok <= 4; krok++) {
+                const nx = Math.round(x + tx * sgn * krok), ny = Math.round(y + ty * sgn * krok);
+                if (!wGranicach(nx, ny) || (nx === x && ny === y)) continue;
+                const d2 = (nx - cx) * (nx - cx) + (ny - cy) * (ny - cy);
+                const ni = idx(nx, ny);
+                if (typ[ni] === PUSTE && d2 <= d2Cur + 1.5) { zamien(i, ni); break; }
+                if (typ[ni] !== WODA) break;
+              }
+            }
+          }
+          continue;
+        }
+
+        if (bezGraw) {
+          vx[i] *= 0.996; vy[i] *= 0.996;
+        } else {
+          vx[i] *= 0.87;
+          vy[i] = vy[i] * 0.87 + G.gy * (ksiezyc ? 0.4 : 0.6);
+        }
+
+        const maPed = Math.abs(vx[i]) > 0.65 || Math.abs(vy[i]) > 0.65;
+        if (bezGraw || maPed) {
+          const tx = Math.round(x + Math.max(-3, Math.min(3, vx[i])));
+          const ty = Math.round(y + Math.max(-3, Math.min(3, vy[i])));
+          if (tx !== x || ty !== y) {
+            if (!wGranicach(tx, ty)) {
+              if (tx < 0 || tx >= W) vx[i] *= -0.72;
+              if (ty < 0 || ty >= H) vy[i] *= -0.72;
+            } else {
+              const ti = idx(tx, ty);
+              if (typ[ti] === PUSTE) { zamien(i, ti); continue; }
+              if ((t === PIASEK || t === MOKRY) && typ[ti] === WODA) {
+                if (t === PIASEK) typ[i] = MOKRY;
+                vx[i] *= 0.55; vy[i] *= 0.55; zamien(i, ti); continue;
+              }
+              if (bezGraw) {
+                vx[i] = -vx[i] * 0.62 + (los() - 0.5) * 0.35;
+                vy[i] = -vy[i] * 0.62 + (los() - 0.5) * 0.35;
+                continue;
+              }
+              vx[i] *= 0.25; vy[i] *= 0.25;
+            }
+          }
+          if (bezGraw) continue;
+        }
+
+        if (ksiezyc && los() < 0.45) continue;
+        const dirY = wGore ? -1 : 1;
+        const ny = y + dirY;
+
+        if (t === PIASEK || t === MOKRY) {
+          if (t === PIASEK) {
+            if ((wGranicach(x, ny) && typ[idx(x, ny)] === WODA) ||
+                (wGranicach(x + 1, y) && typ[idx(x + 1, y)] === WODA) ||
+                (wGranicach(x - 1, y) && typ[idx(x - 1, y)] === WODA)) typ[i] = MOKRY;
+          }
+          if (wGranicach(x, ny)) {
+            const pod = idx(x, ny);
+            if (typ[pod] === PUSTE) { zamien(i, pod); continue; }
+            if (typ[pod] === WODA) { typ[i] = MOKRY; zamien(i, pod); continue; }
+          }
+          if (t === MOKRY && los() < 0.55) continue;
+          const s1 = los() < 0.5 ? -1 : 1;
+          for (const sx of [s1, -s1]) {
+            const nx = x + sx;
+            if (wGranicach(nx, ny)) {
+              const skos = idx(nx, ny);
+              if (typ[skos] === PUSTE || typ[skos] === WODA) {
+                if (typ[skos] === WODA) typ[i] = MOKRY;
+                zamien(i, skos); break;
+              }
+            }
+          }
+          continue;
+        }
+
+        if (t === WODA) {
+          if (wGranicach(x, ny) && typ[idx(x, ny)] === PUSTE) { vy[i] = dirY * 1.1; zamien(i, idx(x, ny)); continue; }
+          const s1 = los() < 0.5 ? -1 : 1;
+          let ruszona = false;
+          for (const sx of [s1, -s1]) {
+            if (wGranicach(x + sx, ny) && typ[idx(x + sx, ny)] === PUSTE) {
+              vx[i] = sx * 0.7; vy[i] = dirY * 0.9; zamien(i, idx(x + sx, ny)); ruszona = true; break;
+            }
+          }
+          if (ruszona) continue;
+          const zasieg = 6;
+          for (const kier of [s1, -s1]) {
+            for (let dist = 1; dist <= zasieg; dist++) {
+              const nx = x + kier * dist;
+              if (!wGranicach(nx, y)) break;
+              const ni = idx(nx, y);
+              if (typ[ni] === PUSTE) { vx[i] = kier * 0.8; zamien(i, ni); ruszona = true; break; }
+              if (typ[ni] !== WODA) break;
+            }
+            if (ruszona) break;
+          }
+        }
+      }
+    }
+  }
+
+  function krokBryl() {
+    const G = GRAWITACJE[gIdx];
+    for (const b of bryly) {
+      const m = MAT_BRYL[b.rodzaj];
+      b.uderzenie *= 0.85;
+
+      const planeta = G.tryb === 'planeta';
+      if (G.tryb === 'lin') { b.vx += G.gx; b.vy += G.gy; }
+      else if (planeta) {
+        const dx = SX - b.x, dy = SY - b.y, c = ciag(Math.hypot(dx, dy));
+        b.vx += dx * c; b.vy += dy * c;
+      }
+
+      if (chwycona === b) {
+        const dx = mysz.x - b.x, dy = mysz.y - b.y;
+        const k = 0.24 / Math.sqrt(m.gestosc);
+        b.vx = b.vx * 0.78 + dx * k;
+        b.vy = b.vy * 0.78 + dy * k;
+        const sp = Math.hypot(b.vx, b.vy);
+        // W Planecie kula jest ciężka: ciągnie się za ręką jak na gumie, najwyżej półtora raza szybciej, niż leci się tu
+        // po orbicie, więc po puszczeniu nie ma szarpnięcia.
+        const naj = planeta ? Math.max(2.6, predkoscKola(Math.max(R_POLA, Math.hypot(b.x - SX, b.y - SY))) * 1.5) : 10.5;
+        if (sp > naj) { b.vx = (b.vx / sp) * naj; b.vy = (b.vy / sp) * naj; }
+      }
+
+      const r = b.r;
+      const x0 = Math.max(0, Math.floor(b.x - r - 1)), x1 = Math.min(W - 1, Math.ceil(b.x + r + 1));
+      const y0 = Math.max(0, Math.floor(b.y - r - 1)), y1 = Math.min(H - 1, Math.ceil(b.y + r + 1));
+      let nWoda = 0, nPiasek = 0, nTwarde = 0, sxT = 0, syT = 0, nGlina = 0, wybite = 0;
+      const predkosc = Math.hypot(b.vx, b.vy);
+
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const dx = x - b.x, dy = y - b.y, d2 = dx * dx + dy * dy;
+          if (d2 > r * r) continue;
+          const i = idx(x, y), t = typ[i];
+          if (t === PUSTE) continue;
+          if (planeta && predkosc > 1.6 && wybite < 26 && (t === WODA || t === PIASEK || t === MOKRY)) {
+            if (t === WODA) nWoda++; else nPiasek++;
+            if (los() < Math.min(0.6, (predkosc - 1.4) * 0.25) && wybij(i, x, y, predkosc)) wybite++;
+            continue;
+          }
+          if (t === SKALA) { nTwarde++; sxT += dx; syT += dy; }
+          else if (t === GLINA) {
+            if (predkosc * m.gestosc > 4.2) {
+              typ[i] = MOKRY;
+              const d = Math.sqrt(d2) || 1;
+              vx[i] = (dx / d) * (1.5 + predkosc * 0.5) + b.vx * 0.4;
+              vy[i] = (dy / d) * (1.5 + predkosc * 0.5) + b.vy * 0.4 - 0.6;
+              nGlina++;
+            } else {
+              nTwarde++; sxT += dx; syT += dy;
+            }
+          } else if (t === WODA) {
+            nWoda++;
+            const d = Math.sqrt(d2) || 1;
+            const nx = Math.round(b.x + (dx / d) * (r + 2.3)), ny = Math.round(b.y + (dy / d) * (r + 2.3));
+            if (wGranicach(nx, ny) && typ[idx(nx, ny)] === PUSTE) {
+              vx[i] = (dx / d) * (1.2 + predkosc * 0.7) + b.vx * 0.42;
+              vy[i] = (dy / d) * (1.2 + predkosc * 0.7) + b.vy * 0.42 - (G.tryb === 'lin' ? 0.9 : 0);
+              zamien(i, idx(nx, ny));
+            }
+          } else if (t === PIASEK || t === MOKRY) {
+            nPiasek++;
+            const sila = predkosc * m.gestosc;
+            if (sila > 1.6 || (chwycona === b && predkosc > 0.8)) {
+              const d = Math.sqrt(d2) || 1;
+              const nx = Math.round(b.x + (dx / d) * (r + 2)), ny = Math.round(b.y + (dy / d) * (r + 2));
+              if (wGranicach(nx, ny) && typ[idx(nx, ny)] === PUSTE) {
+                if (t === MOKRY && sila > 3.0) typ[i] = PIASEK;
+                vx[i] = (dx / d) * (1.1 + predkosc * 0.55) + b.vx * 0.45;
+                vy[i] = (dy / d) * (1.1 + predkosc * 0.55) + b.vy * 0.45 - 0.5;
+                zamien(i, idx(nx, ny));
+              }
+            }
+          }
+        }
+      }
+
+      if (planeta) {
+        const wMaterii = nWoda + nPiasek > 0;
+        if (wMaterii && !b.wMaterii && predkosc > 1.9 && chwycona !== b) { krater(b, predkosc); b.uderzenie = 1; }
+        b.wMaterii = wMaterii;
+      }
+      if (nGlina > 0) {
+        skruszGline(b.x + b.vx * 0.5, b.y + b.vy * 0.5, r + 3.5, b.vx, b.vy);
+        b.vx *= 0.72; b.vy *= 0.72;
+        b.uderzenie = 1;
+      }
+
+      const pole = Math.PI * r * r;
+      const ulamekWody = Math.min(1, nWoda / (pole * 0.72));
+      const ulamekPiasku = Math.min(1, nPiasek / (pole * 0.65));
+      b.wWodzie = ulamekWody;
+
+      if (ulamekWody > 0.02) {
+        const wypor = (1.0 / m.gestosc) * ulamekWody;
+        if (G.tryb === 'lin') b.vy -= G.gy * wypor * 1.16;
+        else if (planeta) {
+          const dx = SX - b.x, dy = SY - b.y, c = ciag(Math.hypot(dx, dy)) * wypor;
+          b.vx -= dx * c; b.vy -= dy * c;
+        }
+        const opor = 1 - 0.095 * ulamekWody;
+        b.vx *= opor; b.vy *= opor; b.omega *= 0.92;
+      }
+
+      if (ulamekPiasku > 0.05 && planeta) {
+        // to samo grzęźnięcie co na Ziemi, tylko „w dół” znaczy tu do środka planety
+        const d = Math.hypot(b.x - SX, b.y - SY) || 1, ux = (b.x - SX) / d, uy = (b.y - SY) / d;
+        let gr = b.vx * ux + b.vy * uy, bok = b.vy * ux - b.vx * uy;
+        if (gr < 0) gr *= Math.max(0.25, 1 - ulamekPiasku * 0.65);
+        bok *= Math.max(0.6, 1 - ulamekPiasku * 0.35);
+        if (ulamekPiasku > 0.25 && Math.abs(gr) < 0.35 && Math.abs(bok) < 0.15) { gr *= 0.25; bok *= 0.25; }
+        b.vx = ux * gr - uy * bok; b.vy = uy * gr + ux * bok;
+        b.omega *= 0.85;
+      } else if (ulamekPiasku > 0.05) {
+        if (G.tryb === 'lin' && G.gy > 0 && b.vy > 0) b.vy *= Math.max(0.25, 1 - ulamekPiasku * 0.65);
+        b.vx *= Math.max(0.6, 1 - ulamekPiasku * 0.35);
+        if (ulamekPiasku > 0.25 && Math.abs(b.vy) < 0.35 && Math.abs(b.vx) < 0.15) { b.vy *= 0.25; b.vx *= 0.25; }
+        b.omega *= 0.85;
+      }
+
+      if (nTwarde > 0) {
+        const len = Math.hypot(sxT, syT) || 1;
+        const nx = -sxT / len, ny = -syT / len;
+        const push = Math.min(4.8, Math.sqrt(nTwarde) * 0.56);
+        b.x += nx * push; b.y += ny * push;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          const odb = Math.abs(vn) < 1.15 || chwycona === b ? 0 : m.sprezystosc;
+          b.vx -= (1 + odb) * vn * nx;
+          b.vy -= (1 + odb) * vn * ny;
+          if (Math.abs(vn) > 0.8) b.omega += (b.vx * ny - b.vy * nx) * 0.015;
+          if (Math.abs(vn) > 2.2) b.uderzenie = Math.min(1, (Math.abs(vn) - 1.6) * 0.28);
+        }
+        if (chwycona === b) { b.vx *= 0.65; b.vy *= 0.65; }
+        if (planeta) {
+          const bok = b.vy * nx - b.vx * ny, ubytek = bok * (1 - m.tarcie); // tarcie działa wzdłuż skały, nie w poziomie ekranu
+          b.vx += ny * ubytek; b.vy -= nx * ubytek;
+          if (Math.hypot(b.vx, b.vy) < 0.5) { b.vx *= 0.2; b.vy *= 0.2; b.omega *= 0.6; }
+        } else b.vx *= m.tarcie;
+        if (!planeta && Math.abs(b.vx) < 0.08 && Math.abs(b.vy) < 0.95 && ny < -0.5) { b.vy = 0; b.vx = 0; b.omega *= 0.6; }
+      }
+
+      const opor = planeta ? 1 : G.tryb === 'zero' ? 0.998 : 0.995; // w kosmosie nic nie hamuje
+      b.vx *= opor; b.vy *= opor;
+      const px0 = b.x - SX, py0 = b.y - SY;
+      b.x += b.vx; b.y += b.vy; b.kat += b.omega;
+
+      if (planeta) {
+        if (nWoda + nPiasek + nTwarde + nGlina > 0 || chwycona === b) { b.obieg = 0; b.tor = null; }
+        else {
+          const qx = b.x - SX, qy = b.y - SY, bylo = Math.floor(Math.abs(b.obieg || 0) / (Math.PI * 2));
+          b.obieg = (b.obieg || 0) + Math.atan2(px0 * qy - py0 * qx, px0 * qx + py0 * qy);
+          if (bylo === 0 && Math.abs(b.obieg) >= Math.PI * 2 && b.rzucona) { b.rzucona = false; pokazKom('Pełne okrążenie!'); wyslijDoJaskini({ type: 'event', level: 'info', text: `${m.nazwa} na orbicie: pełne okrążenie` }); }
+        }
+        if (chwycona === b) b.smuga = []; // smuga pokazuje lot, nie wodzenie ręką
+        else if ((numerKroku & 1) === 0) { (b.smuga ||= []).push(b.x, b.y); if (b.smuga.length > 72) b.smuga.splice(0, 2); }
+        continue;
+      }
+      if (b.smuga) { b.smuga = null; b.tor = null; b.obieg = 0; }
+
+      // Bryła, która wraca z kosmosu po zmianie grawitacji, wsuwa się na stół; zwykłe odbicie od ściany zostaje odbiciem.
+      const lewa = r + 1 - b.x, prawa = b.x - (W - r - 1), gorna = r + 1 - b.y, dolna = b.y - (H - r - 1);
+      if (lewa > 14) { b.x += lewa * 0.16; b.vx = 0; } else if (lewa > 0) { b.x = r + 1; b.vx = Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
+      if (prawa > 14) { b.x -= prawa * 0.16; b.vx = 0; } else if (prawa > 0) { b.x = W - r - 1; b.vx = -Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
+      if (gorna > 14) { b.y += gorna * 0.16; b.vy = 0; } else if (gorna > 0) { b.y = r + 1; b.vy = Math.abs(b.vy) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vy) * 0.2); }
+      if (dolna > 14) { b.y -= dolna * 0.16; b.vy = 0; } else if (dolna > 0) { b.y = H - r - 1; b.vy = -Math.abs(b.vy) * m.sprezystosc; b.vx *= m.tarcie; }
+    }
+    if (G.tryb === 'planeta') {
+      const zostaje = bryly.filter((b) => {
+        const d = Math.hypot(b.x - SX, b.y - SY);
+        return b === chwycona || d < DALEKO || (d < NAJDALEJ && (b.vx * b.vx + b.vy * b.vy) / 2 < GM / d);
+      });
+      if (zostaje.length !== bryly.length) { bryly = zostaje; pokazKom('Kula uciekła w kosmos (Ctrl+Z cofa rzut)'); zaplanujZapis(500); }
+      if (numerKroku % 15 === 0) zmierzPlanete();
+    }
+
+    for (let i = 0; i < bryly.length; i++) {
+      for (let j = i + 1; j < bryly.length; j++) {
+        const a = bryly[i], b = bryly[j];
+        const dx = b.x - a.x, dy = b.y - a.y, minD = a.r + b.r, d2 = dx * dx + dy * dy;
+        if (d2 >= minD * minD) continue;
+        const d = d2 < 0.0001 ? 0.01 : Math.sqrt(d2);
+        const nx = d2 < 0.0001 ? 1 : dx / d, ny = d2 < 0.0001 ? 0 : dy / d, overlap = minD - d;
+        const invA = 1 / a.masa, invB = 1 / b.masa, sum = invA + invB;
+        a.x -= nx * overlap * (invA / sum); a.y -= ny * overlap * (invA / sum);
+        b.x += nx * overlap * (invB / sum); b.y += ny * overlap * (invB / sum);
+        const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (vn < 0) {
+          const e = Math.min(MAT_BRYL[a.rodzaj].sprezystosc, MAT_BRYL[b.rodzaj].sprezystosc);
+          const imp = -(1 + e) * vn / sum;
+          a.vx -= imp * invA * nx; a.vy -= imp * invA * ny;
+          b.vx += imp * invB * nx; b.vy += imp * invB * ny;
+          a.omega += (los() - 0.5) * 0.08; b.omega += (los() - 0.5) * 0.08;
+          const u = Math.min(1, Math.abs(vn) * 0.28);
+          a.uderzenie = Math.max(a.uderzenie, u); b.uderzenie = Math.max(b.uderzenie, u);
+          for (const c of [a, b]) { c.tor0 = !!c.tor && (c.tor.los === 'orbita' || c.tor.los === 'leci'); c.tor = null; }
+          // Z pomocą stuknięcie zmienia tor obu kul, ale żadnej nie strąca: układ księżyców trwa, aż ktoś go ruszy ręką.
+          if (pomoc && vn < -0.25 && GRAWITACJE[gIdx].tryb === 'planeta') for (const c of [a, b]) {
+            const p = c === chwycona || !c.tor0 ? null : poprawRzut(c.x, c.y, c.vx, c.vy, c.r, c.obieg < 0 ? -1 : 1);
+            if (p) { c.vx = p[0]; c.vy = p[1]; }
+          }
+        }
+      }
+    }
+  }
+
+  // --- Renderowanie ---
+  const cv = document.getElementById('swiat');
+  const ctx = cv.getContext('2d', { alpha: false });
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const octx = off.getContext('2d'); // w Planecie puste miejsca są przezroczyste, żeby było widać kosmos pod spodem
+  const img = octx.createImageData(W, H);
+  const px = img.data;
+
+  let licznikWoda = 0, licznikPiasek = 0, licznikPara = 0;
+
+  // Kamera. W Planecie płótno zajmuje całe okno, a widok oddala się tak, żeby zmieścił się cały tor każdej kuli: patrzymy
+  // na orbity, nie na kule, więc obraz stoi, gdy one krążą. Gdy kula jest w ręce, kamera stoi w miejscu. W innych
+  // grawitacjach stół wypełnia płótno jak dotąd.
+  const widok = { k: 1, ox: 0, oy: 0, sx: 1, sy: 1 };
+  const wPlanecie = () => GRAWITACJE[gIdx].tryb === 'planeta';
+  function ustawWidok(plynnie = true) {
+    const cw = cv.width, ch = cv.height;
+    if (!wPlanecie()) { widok.k = 1; widok.sx = cw / W; widok.sy = ch / H; widok.ox = widok.oy = 0; return; }
+    const s0 = Math.min(cw / W, ch / H), zapas = 16 * Math.min(2, window.devicePixelRatio || 1);
+    if (!chwycona) {
+      let cel = Math.min(1, (ch / 2) / (124 * s0), (cw / 2) / (116 * s0));
+      for (const b of bryly) if (b.tor && b.tor.los !== 'ucieknie') cel = Math.min(cel, (cw / 2 - zapas) / (b.tor.dalX * s0), (ch / 2 - zapas) / (b.tor.dalY * s0));
+      cel = Math.max(0.24, cel);
+      widok.k = plynnie ? widok.k + (cel - widok.k) * 0.06 : cel;
+    }
+    widok.sx = widok.sy = s0 * widok.k;
+    widok.ox = cw / 2 - SX * widok.sx; widok.oy = ch / 2 - SY * widok.sy;
+  }
+  const ulamek = (n) => n - Math.floor(n);
+  const GWIAZDY = Array.from({ length: 110 }, (_, i) => [ulamek(Math.sin(i * 12.9898 + 1) * 43758.5453) - 0.5, ulamek(Math.sin(i * 78.233 + 2) * 12543.123) - 0.5, ulamek(Math.sin(i * 37.719 + 3) * 9631.77)]);
+  const KOLOR_BRYL = { bazalt: '155, 166, 191', boja: '214, 148, 88', kauczuk: '232, 106, 90' };
+  const LOS_RZUTU = { orbita: ['orbita', '#4ec981'], spadnie: ['spadnie', '#ff9d42'], ucieknie: ['ucieknie', '#7fb4ff'], leci: ['daleki tor', '#4ec981'] };
+
+  function rysuj() {
+    let wodaN = 0, piasekN = 0, paraN = 0;
+    const bgR = tloRGB[0], bgG = tloRGB[1], bgB = tloRGB[2];
+    const G = GRAWITACJE[gIdx];
+    const planeta = G.tryb === 'planeta';
+
+    for (let i = 0; i < N; i++) {
+      const t = typ[i];
+      const p = i << 2;
+      if (t === PUSTE) {
+        if (planeta) { px[p + 3] = 0; continue; }
+        const y = (i / W) | 0;
+        const d = (y / H) * (ciemnyMotyw ? 14 : -10);
+        px[p]     = Math.max(0, Math.min(255, bgR + d));
+        px[p + 1] = Math.max(0, Math.min(255, bgG + d + (ciemnyMotyw ? 4 : -2)));
+        px[p + 2] = Math.max(0, Math.min(255, bgB + d + (ciemnyMotyw ? 10 : -4)));
+        px[p + 3] = 255;
+        continue;
+      }
+      const v = wariant[i];
+      const szum = ((v & 31) - 16);
+      let goraPusta = i >= W && typ[i - W] === PUSTE;
+      if (planeta) { // „góra” na planecie to strona od środka: brzeg świeci dookoła, nie tylko u szczytu
+        const gx = (i % W) - SX, gy = ((i / W) | 0) - SY;
+        const s = Math.abs(gx) > Math.abs(gy) ? (gx > 0 ? 1 : -1) : (gy > 0 ? W : -W);
+        goraPusta = i + s >= 0 && i + s < N && typ[i + s] === PUSTE;
+      }
+      const cienGory = goraPusta ? 18 : 0;
+
+      if (t === PIASEK) {
+        piasekN++;
+        px[p]     = Math.min(255, 224 + (szum >> 1) + cienGory);
+        px[p + 1] = Math.min(255, 184 + (szum >> 1) + cienGory);
+        px[p + 2] = Math.min(255, 114 + (szum >> 2) + (cienGory >> 1));
+      } else if (t === MOKRY) {
+        piasekN++;
+        px[p]     = Math.min(255, 146 + (szum >> 2) + (cienGory >> 1));
+        px[p + 1] = Math.min(255, 108 + (szum >> 2) + (cienGory >> 1));
+        px[p + 2] = Math.min(255, 64  + (szum >> 3));
+      } else if (t === GLINA) {
+        const pas = (((i / W) | 0) % 5 === 0) ? -10 : 0;
+        px[p]     = Math.min(255, 134 + pas + (szum >> 1) + cienGory);
+        px[p + 1] = Math.min(255, 88  + pas + (szum >> 2) + (cienGory >> 1));
+        px[p + 2] = Math.min(255, 58  + (szum >> 3));
+      } else if (t === WODA) {
+        wodaN++;
+        const gleb = planeta ? (odSrodka[i] < rPlanety - 8 ? -22 : odSrodka[i] < rPlanety - 3 ? -10 : 0) : (i >= W * 10 && typ[i - W * 10] === WODA) ? -22 : (i >= W * 4 && typ[i - W * 4] === WODA) ? -10 : 0;
+        const piana = Math.min(68, (Math.abs(vx[i]) + Math.abs(vy[i])) * 18 + (goraPusta ? 34 : 0));
+        px[p]     = Math.max(0, Math.min(255, 36 + gleb * 0.5 + piana + (szum >> 3)));
+        px[p + 1] = Math.max(0, Math.min(255, 142 + gleb * 0.7 + piana * 0.9 + (szum >> 2)));
+        px[p + 2] = Math.max(0, Math.min(255, 224 + gleb * 0.4 + piana * 0.35));
+      } else if (t === SKALA) {
+        const warstwa = (((i / W) | 0) % 7 === 0) ? 11 : 0;
+        px[p]     = Math.min(255, 62 + warstwa + (szum >> 1) + cienGory);
+        px[p + 1] = Math.min(255, 69 + warstwa + (szum >> 1) + cienGory);
+        px[p + 2] = Math.min(255, 84 + warstwa + (szum >> 1) + cienGory);
+      } else if (t === OGIEN) {
+        const f = wiek[i] / 72;
+        px[p]     = 255;
+        px[p + 1] = Math.min(255, Math.floor(92 + f * 155));
+        px[p + 2] = Math.floor(f * 68);
+      } else if (t === PARA) {
+        paraN++;
+        const a = Math.min(0.72, wiek[i] / 210 + 0.18);
+        const pR = ciemnyMotyw ? 222 : 118;
+        const pG = ciemnyMotyw ? 232 : 138;
+        const pB = ciemnyMotyw ? 248 : 164;
+        px[p]     = bgR + (pR - bgR) * a;
+        px[p + 1] = bgG + (pG - bgG) * a;
+        px[p + 2] = bgB + (pB - bgB) * a;
+      }
+      px[p + 3] = 255;
+    }
+
+    licznikWoda = wodaN; licznikPiasek = piasekN; licznikPara = paraN;
+    octx.putImageData(img, 0, 0);
+
+    const cw = cv.width, ch = cv.height, gest = Math.min(2, window.devicePixelRatio || 1);
+    if (planeta) { let wolno = 3; for (const b of bryly) if (b !== chwycona && !b.tor && wolno > 0) { b.tor = torLotu(b.x, b.y, b.vx, b.vy, b.r); wolno--; } }
+    ustawWidok();
+    const { sx, sy, ox, oy } = widok, sc = Math.min(sx, sy);
+    ctx.imageSmoothingEnabled = false;
+    if (!planeta) ctx.drawImage(off, 0, 0, cw, ch);
+    else {
+      ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`;
+      ctx.fillRect(0, 0, cw, ch);
+      const glebia = 0.82 + 0.5 * widok.k, bok = Math.max(cw, ch) * 1.25; // gwiazdy są daleko: przy oddalaniu ruszają się mniej niż planeta
+      ctx.fillStyle = ciemnyMotyw ? '#dfe6ff' : '#5b6478';
+      for (const [gx, gy, j] of GWIAZDY) { ctx.globalAlpha = (ciemnyMotyw ? 0.16 : 0.1) + j * j * (ciemnyMotyw ? 0.5 : 0.28); const w = (j > 0.8 ? 2 : 1) * gest; ctx.fillRect(Math.round(cw / 2 + gx * bok * glebia), Math.round(ch / 2 + gy * bok * glebia), w, w); }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(off, ox, oy, W * sx, H * sy);
+      rysujZiarna(ox, oy, sc, gest);
+      rysujTory(ox, oy, sc, gest);
+    }
+
+    for (const b of bryly) {
+      const bx = ox + b.x * sx, by = oy + b.y * sy, br = b.r * sc;
+      if (planeta && (bx < -br || by < -br || bx > cw + br || by > ch + br)) { // poza widokiem: strzałka na brzegu mówi, gdzie jest
+        const kx = Math.max(14 * gest, Math.min(cw - 14 * gest, bx)), ky = Math.max(14 * gest, Math.min(ch - 14 * gest, by));
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(Math.atan2(by - ky, bx - kx)); ctx.fillStyle = `rgba(${KOLOR_BRYL[b.rodzaj]}, 0.9)`;
+        ctx.beginPath(); ctx.moveTo(8 * gest, 0); ctx.lineTo(-5 * gest, -5 * gest); ctx.lineTo(-5 * gest, 5 * gest); ctx.closePath(); ctx.fill(); ctx.restore();
+        continue;
+      }
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(b.kat);
+
+      if (b.rodzaj === 'bazalt' && b.obrys) {
+        ctx.beginPath();
+        b.obrys.forEach(([ox, oy], k) => { if (k === 0) ctx.moveTo(ox * sc, oy * sc); else ctx.lineTo(ox * sc, oy * sc); });
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(-br, -br, br, br);
+        grad.addColorStop(0, '#9ba6bf');
+        grad.addColorStop(0.55, '#667085');
+        grad.addColorStop(1, '#3b4252');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        const ob = b.obrys;
+        ctx.beginPath();
+        ctx.moveTo(ob[5][0] * sc, ob[5][1] * sc);
+        ctx.lineTo(ob[6][0] * sc, ob[6][1] * sc);
+        ctx.lineTo(ob[7][0] * sc, ob[7][1] * sc);
+        ctx.lineTo(ob[8][0] * sc, ob[8][1] * sc);
+        ctx.lineTo(0, -br * 0.08);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(225, 235, 255, 0.16)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(ob[1][0] * sc, ob[1][1] * sc);
+        ctx.lineTo(ob[2][0] * sc, ob[2][1] * sc);
+        ctx.lineTo(ob[3][0] * sc, ob[3][1] * sc);
+        ctx.lineTo(0, br * 0.14);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(15, 19, 28, 0.28)';
+        ctx.fill();
+        ctx.beginPath();
+        ob.forEach(([ox, oy], k) => { if (k === 0) ctx.moveTo(ox * sc, oy * sc); else ctx.lineTo(ox * sc, oy * sc); });
+        ctx.closePath();
+        ctx.lineWidth = Math.max(1.4, br * 0.09);
+        ctx.strokeStyle = b.uderzenie > 0.25 ? '#ffe7b3' : (chwycona === b ? '#f0a84b' : '#262c38');
+        ctx.stroke();
+      } else if (b.rodzaj === 'boja') {
+        ctx.beginPath();
+        ctx.arc(0, 0, br, 0, Math.PI * 2);
+        const grad = ctx.createRadialGradient(-br * 0.28, -br * 0.28, br * 0.1, 0, 0, br);
+        grad.addColorStop(0, '#e6ae6c');
+        grad.addColorStop(0.65, '#b87638');
+        grad.addColorStop(1, '#7a491e');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(68, 36, 12, 0.48)';
+        ctx.lineWidth = Math.max(1.2, br * 0.09);
+        ctx.beginPath(); ctx.arc(0, 0, br * 0.58, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-br * 0.85, 0); ctx.lineTo(br * 0.85, 0); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(1.8, br * 0.12);
+        ctx.strokeStyle = chwycona === b ? '#f0a84b' : '#4a2e16';
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, br, 0, Math.PI * 2);
+        const grad = ctx.createRadialGradient(-br * 0.3, -br * 0.32, br * 0.08, 0, 0, br);
+        grad.addColorStop(0, '#ff988a');
+        grad.addColorStop(0.55, '#dc5648');
+        grad.addColorStop(1, '#8c2820');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, br * 0.11);
+        ctx.strokeStyle = b.uderzenie > 0.2 ? '#fff4d6' : (chwycona === b ? '#f0a84b' : '#5e1a14');
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-br * 0.28, -br * 0.28, br * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (planeta) rysujLos(ox, oy, sc, gest);
+
+    if (chwycona) {
+      const bx = ox + chwycona.x * sx, by = oy + chwycona.y * sy;
+      const mx = ox + mysz.x * sx, my = oy + mysz.y * sy;
+      const rozciag = Math.hypot(mx - bx, my - by);
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(mx, my);
+      ctx.strokeStyle = rozciag > 40 ? '#ff9d42' : '#f0c36d';
+      ctx.lineWidth = Math.max(2, Math.min(4.5, 2 + rozciag * 0.02));
+      ctx.setLineDash([6, 4]); ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = akcentCss; ctx.fill();
+      ctx.restore();
+    } else if (mysz.nad && narzedzie === 'reka' && !mysz.wcisnieta && (podReka = znajdzBrylePod(mysz.x, mysz.y))) {
+      // ta bryła pójdzie za ręką, gdy teraz naciśniesz
+      ctx.save();
+      ctx.beginPath(); ctx.arc(ox + podReka.x * sx, oy + podReka.y * sy, podReka.r * sc + 5 * gest, 0, Math.PI * 2);
+      ctx.strokeStyle = akcentCss; ctx.globalAlpha = 0.9; ctx.lineWidth = 2 * gest; ctx.stroke();
+      ctx.restore();
+    } else if (mysz.nad) {
+      const mx = ox + mysz.x * sx, my = oy + mysz.y * sy;
+      const rr = (narzedzie === 'reka' ? promien + 5 : narzedzie === 'bazalt' || narzedzie === 'boja' || narzedzie === 'kauczuk' ? MAT_BRYL[narzedzie].promien : promien) * sc;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(mx, my, rr, 0, Math.PI * 2);
+      ctx.strokeStyle = akcentCss; ctx.globalAlpha = 0.72; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  const KOLOR_ZIARNA = { [PIASEK]: ['#e6bf78', '#c99c56'], [MOKRY]: ['#9a7244', '#7d5a34'], [WODA]: ['#62b6f5', '#2f8fe0'] };
+  function rysujZiarna(ox, oy, s, gest) {
+    const b = Math.max(1.4 * gest, s * 1.05);
+    for (const t of [PIASEK, MOKRY, WODA]) for (let odc = 0; odc < 2; odc++) {
+      ctx.fillStyle = KOLOR_ZIARNA[t][odc];
+      for (let i = 0; i < ziaren; i++) if (zt[i] === t && (i & 1) === odc) ctx.fillRect(ox + (zx[i] - 0.5) * s, oy + (zy[i] - 0.5) * s, b, b);
+    }
+    for (let i = 0; i < ziaren; i++) if (zt[i] === WODA) licznikWoda++; else licznikPiasek++;
+  }
+
+  // Smuga za kulą, jej orbita i, gdy kula jest w ręce, tor, którym poleci po puszczeniu.
+  const kreska = (pkt, ox, oy, s, od = 0) => { ctx.beginPath(); for (let i = od; i < pkt.length; i += 2) { const x = ox + pkt[i] * s, y = oy + pkt[i + 1] * s; if (i === od) ctx.moveTo(x, y); else ctx.lineTo(x, y); } };
+  function ogon(pkt, szer, ox, oy, s, kolor) { // zwęża się ku końcowi, jedna figura, więc nic się na sobie nie ciemni
+    const n = pkt.length / 2, lewy = [], prawy = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1) * 2, c = Math.min(n - 1, i + 1) * 2, dx = pkt[c] - pkt[a], dy = pkt[c + 1] - pkt[a + 1], l = Math.hypot(dx, dy) || 1, w = szer * i / (n - 1);
+      const x = ox + pkt[i * 2] * s, y = oy + pkt[i * 2 + 1] * s;
+      lewy.push(x - dy / l * w, y + dx / l * w); prawy.push(x + dy / l * w, y - dx / l * w);
+    }
+    ctx.beginPath(); ctx.moveTo(lewy[0], lewy[1]);
+    for (let i = 2; i < lewy.length; i += 2) ctx.lineTo(lewy[i], lewy[i + 1]);
+    for (let i = prawy.length - 2; i >= 0; i -= 2) ctx.lineTo(prawy[i], prawy[i + 1]);
+    ctx.closePath(); ctx.fillStyle = kolor; ctx.fill();
+  }
+  let podReka = null; // bryła, którą ręka złapie po naciśnięciu
+  let wRece = null; // { los } zapowiedź z ostatniej klatki z kulą w ręce
+  let poRzucie = null; // { b, los, do } krótka odpowiedź po puszczeniu
+  function rysujTory(ox, oy, s, gest) {
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const b of bryly) {
+      const kolor = KOLOR_BRYL[b.rodzaj];
+      if (b !== chwycona && b.tor && (b.tor.los === 'orbita' || b.tor.los === 'leci')) {
+        kreska(b.tor.pkt, ox, oy, s); ctx.strokeStyle = `rgba(${kolor}, 0.3)`; ctx.lineWidth = 1.2 * gest; ctx.stroke();
+      }
+      if (b.smuga && b.smuga.length > 6) ogon([...b.smuga, b.x, b.y], b.r * 0.8 * s, ox, oy, s, `rgba(${kolor}, 0.26)`);
+    }
+    wRece = null;
+    if (chwycona) {
+      const b = chwycona, [vx0, vy0] = predkoscRzutu(b), t = torLotu(b.x, b.y, vx0, vy0, b.r);
+      wRece = { los: t.los };
+      kreska(t.pkt, ox, oy, s); ctx.strokeStyle = LOS_RZUTU[t.los][1]; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.8 * gest; ctx.setLineDash([6 * gest, 5 * gest]); ctx.stroke(); ctx.setLineDash([]);
+      if (t.los === 'spadnie') { const n = t.pkt.length, x = ox + t.pkt[n - 2] * s, y = oy + t.pkt[n - 1] * s, w = 4.5 * gest; ctx.beginPath(); ctx.moveTo(x - w, y - w); ctx.lineTo(x + w, y + w); ctx.moveTo(x + w, y - w); ctx.lineTo(x - w, y + w); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  function rysujLos(ox, oy, s, gest) {
+    const teraz = performance.now();
+    if (poRzucie && (teraz > poRzucie.do || poRzucie.b.wMaterii || !bryly.includes(poRzucie.b))) poRzucie = null; // już spadła: nie ma czego zapowiadać
+    const b = chwycona || (poRzucie && poRzucie.b), los = chwycona ? wRece && wRece.los : poRzucie && poRzucie.los;
+    if (!b || !los) return;
+    const [napis, kolor] = LOS_RZUTU[los], x = ox + b.x * s, y = oy + b.y * s - b.r * s - 12 * gest;
+    ctx.save(); ctx.font = `600 ${12 * gest}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(napis).width + 14 * gest, kx = Math.max(w / 2 + 4, Math.min(cv.width - w / 2 - 4, x)), ky = Math.max(14 * gest, y);
+    ctx.globalAlpha = chwycona ? 0.95 : Math.min(0.95, (poRzucie.do - teraz) / 400);
+    ctx.fillStyle = `rgba(${tloRGB[0]}, ${tloRGB[1]}, ${tloRGB[2]}, 0.82)`; ctx.beginPath(); ctx.roundRect(kx - w / 2, ky - 10 * gest, w, 20 * gest, 10 * gest); ctx.fill();
+    ctx.fillStyle = kolor; ctx.fillText(napis, kx, ky + 0.5 * gest); ctx.restore();
+  }
+
+  // --- Interfejs i zdarzenia ---
+  const NARZEDZIA = [
+    { id: 'reka',    nazwa: 'Ręka',   klaw: '1', kolor: '#f0a84b' },
+    { id: 'piasek',  nazwa: 'Piasek', klaw: '2', kolor: '#deb670' },
+    { id: 'woda',    nazwa: 'Woda',   klaw: '3', kolor: '#3fa2eb' },
+    { id: 'glina',   nazwa: 'Glina',  klaw: '4', kolor: '#9e6840' },
+    { id: 'skala',   nazwa: 'Skała',  klaw: '5', kolor: '#6c758a' },
+    { id: 'ogien',   nazwa: 'Ogień',  klaw: '6', kolor: '#ff6e2b' },
+    { id: 'bazalt',  nazwa: 'Głaz',   klaw: '7', kolor: '#8c97b0' },
+    { id: 'boja',    nazwa: 'Boja',   klaw: '8', kolor: '#c98a4a' },
+    { id: 'kauczuk', nazwa: 'Kula',   klaw: '9', kolor: '#dc5648' },
+    { id: 'gumka',   nazwa: 'Gumka',  klaw: '0', kolor: '#353c4d' },
+  ];
+
+  const narzEl = document.getElementById('narzedzia');
+  const grawEl = document.getElementById('grawitacje');
+  const scenEl = document.getElementById('sceny');
+  const rIn = document.getElementById('rIn');
+  const rVal = document.getElementById('rVal');
+  const odzG = document.getElementById('odznakaG');
+  const bPauza = document.getElementById('bPauza');
+  const sKom = document.getElementById('sKom');
+
+  let komTimer = 0;
+  function pokazKom(txt) {
+    sKom.textContent = txt;
+    clearTimeout(komTimer);
+    if (txt) komTimer = setTimeout(() => { sKom.textContent = ''; }, 3500);
+  }
+
+  function podpowiedz() {
+    document.getElementById('sPodp').textContent = !wPlanecie() ? 'Chwyć głaz lewym (Ręka) lub prawym'
+      : narzedzie === 'piasek' || narzedzie === 'woda' ? 'Syp w ruchu, w bok planety: zostanie pierścień' : 'Złap kulę i pchnij ją w bok: poleci dookoła planety';
+  }
+  function ustawNarzedzie(id) {
+    narzedzie = id;
+    podpowiedz();
+    for (const b of narzEl.querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === id);
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  }
+  function ustawGrawitacje(i, cicho = false) {
+    const poprzedni = gIdx;
+    gIdx = ((i % GRAWITACJE.length) + GRAWITACJE.length) % GRAWITACJE.length;
+    const G = GRAWITACJE[gIdx];
+    odzG.textContent = G.nazwa;
+    if ((GRAWITACJE[poprzedni].tryb === 'planeta') !== (G.tryb === 'planeta')) { dopasujRozmiar(); ustawWidok(false); }
+    const wKosmosie = G.tryb === 'planeta';
+    if (wKosmosie) zmierzPlanete(); else if (ziaren) osadzZiarna();
+    document.getElementById('sekcjaOrbita').hidden = !wKosmosie;
+    document.getElementById('sOrbityW').hidden = !wKosmosie;
+    podpowiedz();
+    for (const b of grawEl.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.i) === gIdx);
+    if (!cicho && G.tryb === 'zero' && poprzedni !== gIdx) {
+      for (const b of bryly) { b.vy -= 0.9 + los() * 0.7; b.vx += (los() - 0.5) * 1.1; }
+      for (let k = 0; k < N; k++) if (typ[k] === PIASEK || typ[k] === WODA || typ[k] === MOKRY) { vy[k] -= 0.4 + los() * 0.5; vx[k] += (los() - 0.5) * 0.7; }
+    }
+    if (!cicho && poPowitaniu) {
+      wyslijDoJaskini({ type: 'event', text: `Grawitacja: ${G.nazwa}`, level: 'info' });
+      wyslijStan();
+      zaplanujZapis(500);
+    }
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  }
+  function ustawPomoc(v) {
+    pomoc = !!v;
+    const b = document.getElementById('bPomoc');
+    b.classList.toggle('on', pomoc); b.setAttribute('aria-pressed', String(pomoc));
+  }
+  document.getElementById('bPomoc').onclick = () => { ustawPomoc(!pomoc); pokazKom(pomoc ? 'Pomoc w orbicie włączona' : 'Pomoc wyłączona: liczy się sama ręka'); zaplanujZapis(500); document.activeElement && document.activeElement.blur && document.activeElement.blur(); };
+  function ustawPromien(v) {
+    promien = Math.max(2, Math.min(20, Math.round(v)));
+    rIn.value = String(promien); rVal.textContent = String(promien);
+  }
+
+  for (const n of NARZEDZIA) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.dataset.id = n.id;
+    b.innerHTML = `<span class="kropka" style="background:${n.kolor}"></span><span>${n.nazwa}</span><span class="klawisz">${n.klaw}</span>`;
+    b.onclick = () => ustawNarzedzie(n.id);
+    narzEl.append(b);
+  }
+  GRAWITACJE.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn cent'; b.dataset.i = String(i);
+    if (i === GRAWITACJE.length - 1 && GRAWITACJE.length % 2 === 1) b.style.gridColumn = '1 / -1';
+    b.textContent = g.krotko; b.onclick = () => ustawGrawitacje(i);
+    grawEl.append(b);
+  });
+  for (const [id, lab] of [['tama', 'Tama'], ['planeta', 'Planeta'], ['pusty', 'Pusty']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn cent'; b.dataset.scena = id; b.textContent = lab;
+    b.onclick = () => {
+      zapamietajKrok();
+      zaladujScene(id);
+      pokazKom('Scena: ' + lab);
+      if (id === 'planeta') pokazBaner('Złap kulę i pchnij ją w bok planety. Nową kulę rzucisz narzędziem Kula.', 7000);
+      zaplanujZapis(400, true);
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    };
+    scenEl.append(b);
+  }
+
+  const podgladEl = document.getElementById('podgladPng');
+  const podgladImg = document.getElementById('podgladImg');
+  document.getElementById('bZamknijPod').onclick = () => podgladEl.classList.remove('on');
+
+  rIn.addEventListener('input', () => ustawPromien(Number(rIn.value)));
+  bPauza.onclick = () => { pauza = !pauza; bPauza.classList.toggle('on', pauza); bPauza.textContent = pauza ? 'Wznów' : 'Pauza'; zaplanujZapis(400); };
+  const eksportujKlatke = () => {
+    const nazwaPliku = `stol-materii-${obecnaScena}-${GRAWITACJE[gIdx].id}.png`;
+    const pokazPodglad = () => {
+      try {
+        podgladImg.src = cv.toDataURL('image/png');
+        podgladEl.classList.add('on');
+        pokazKom('Klatka PNG gotowa (prawy klik → Zapisz)');
+      } catch { pokazKom('Nie udało się wyrenderować PNG'); }
+    };
+    if (!umieEksport) { pokazPodglad(); return; }
+    cv.toBlob((blob) => {
+      if (!blob) { pokazPodglad(); return; }
+      const id = 'exp-' + (++expId);
+      oczekujace.set(id, (res) => {
+        if (res.ok) pokazKom('Klatka PNG gotowa w pasku Jaskini!');
+        else pokazPodglad();
+      });
+      wyslijDoJaskini({ type: 'export_file', id, nazwa: nazwaPliku, blob });
+      setTimeout(() => { if (oczekujace.has(id)) { oczekujace.delete(id); pokazPodglad(); } }, 2000);
+    }, 'image/png');
+  };
+  document.getElementById('bEksport').onclick = eksportujKlatke;
+  document.getElementById('bPngSzybki').onclick = eksportujKlatke;
+
+  function punktZ(ev) {
+    const r = cv.getBoundingClientRect();
+    if (wPlanecie()) { // poza stołem też jest miejsce: kulę można tam złapać, przenieść i rzucić
+      const x = (((ev.clientX - r.left) / Math.max(1, r.width)) * cv.width - widok.ox) / widok.sx;
+      const y = (((ev.clientY - r.top) / Math.max(1, r.height)) * cv.height - widok.oy) / widok.sy;
+      return [Math.max(-DALEKO, Math.min(W + DALEKO, x)), Math.max(-DALEKO, Math.min(H + DALEKO, y))];
+    }
+    return [
+      Math.max(0, Math.min(W - 1, ((ev.clientX - r.left) / Math.max(1, r.width)) * W)),
+      Math.max(0, Math.min(H - 1, ((ev.clientY - r.top) / Math.max(1, r.height)) * H)),
+    ];
+  }
+
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('pointerenter', () => { mysz.nad = true; });
+  cv.addEventListener('pointerleave', () => { mysz.nad = false; });
+  cv.addEventListener('pointerdown', (e) => {
+    try { window.focus(); } catch {}
+    zapamietajKrok();
+    const [x, y] = punktZ(e);
+    mysz.x = mysz.px = x; mysz.y = mysz.py = y;
+    mysz.ruch = [[performance.now(), x, y]]; // rozpęd ręki liczy się od naciśnięcia
+    mysz.wcisnieta = true; mysz.przycisk = e.button; mysz.nad = true;
+    cv.setPointerCapture(e.pointerId);
+    if (narzedzie === 'reka' || e.button === 2) {
+      const b = znajdzBrylePod(x, y, e.pointerType === 'touch');
+      if (b) { chwycona = b; return; }
+    }
+    if (e.button === 0 && (narzedzie === 'bazalt' || narzedzie === 'boja' || narzedzie === 'kauczuk')) {
+      dodajBryle(narzedzie, x, y, 0, 0);
+      chwycona = bryly[bryly.length - 1];
+      zaplanujZapis(600);
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const [x, y] = punktZ(e);
+    mysz.x = x; mysz.y = y; mysz.nad = true;
+    if (mysz.wcisnieta) { mysz.ruch.push([performance.now(), x, y]); if (mysz.ruch.length > 64) mysz.ruch.shift(); }
+  });
+  const pusc = () => {
+    const bylo = mysz.wcisnieta || !!chwycona, b = chwycona;
+    mysz.wcisnieta = false; chwycona = null;
+    if (b && wPlanecie()) {
+      [b.vx, b.vy] = predkoscRzutu(b);
+      b.tor = torLotu(b.x, b.y, b.vx, b.vy, b.r); b.obieg = 0; b.rzucona = true;
+      poRzucie = { b, los: b.tor.los, do: performance.now() + 1800 };
+    }
+    if (bylo) zaplanujZapis(700);
+  };
+  cv.addEventListener('pointerup', pusc);
+  cv.addEventListener('pointercancel', pusc);
+  cv.addEventListener('lostpointercapture', pusc);
+  window.addEventListener('blur', pusc);
+  let wheelAkum = 0;
+  cv.addEventListener('wheel', (e) => {
+    if (!e.deltaY) return;
+    e.preventDefault();
+    wheelAkum += Math.max(-120, Math.min(120, e.deltaY));
+    if (Math.abs(wheelAkum) >= 40) {
+      ustawPromien(promien + (wheelAkum < 0 ? 1 : -1));
+      wheelAkum = 0;
+    }
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && podgladEl.classList.contains('on')) { e.preventDefault(); podgladEl.classList.remove('on'); return; }
+    if (e.ctrlKey && e.key === '.') { pusc(); wyslijDoJaskini({ type: 'flag' }); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); cofnijKrok(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'g') { e.preventDefault(); ustawGrawitacje(gIdx + 1); }
+    else if (k === 'o' && wPlanecie()) { e.preventDefault(); document.getElementById('bPomoc').click(); }
+    else if (k === 'r') { e.preventDefault(); zapamietajKrok(); zaladujScene(obecnaScena); pokazKom('Reset sceny'); zaplanujZapis(400, true); }
+    else if (k === ' ') { e.preventDefault(); bPauza.click(); }
+    else { const n = NARZEDZIA.find((x) => x.klaw === k); if (n) ustawNarzedzie(n.id); }
+  });
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden && zapisTimer) zapiszPamiecTeraz(); });
+
+  function dopasujRozmiar() {
+    const r = document.getElementById('wrap').getBoundingClientRect();
+    const dostW = Math.max(120, r.width);
+    const dostH = Math.max(80, r.height);
+    const skala = Math.min(dostW / W, dostH / H);
+    const kosmos = wPlanecie(); // w Planecie płótno bierze całe okno, w innych grawitacjach zostaje kształt stołu
+    const cssW = kosmos ? Math.floor(dostW) : Math.max(120, Math.floor(W * skala));
+    const cssH = kosmos ? Math.floor(dostH) : Math.max(75, Math.floor(H * skala));
+    cv.style.width = cssW + 'px';
+    cv.style.height = cssH + 'px';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const nw = Math.max(240, Math.round(cssW * dpr));
+    const nh = Math.max(150, Math.round(cssH * dpr));
+    if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; }
+  }
+  new ResizeObserver(dopasujRozmiar).observe(document.getElementById('wrap'));
+  window.addEventListener('resize', dopasujRozmiar);
+
+  const KROK_MS = 1000 / 60;
+  let ostCzas = performance.now(), akum = 0;
+  let klatki = 0, czasFps = ostCzas, fps = 60, ostatniSyg = 0, ostatniStanT = 0, ostatniStanTxt = '';
+  const sFps = document.getElementById('sFps');
+  const sWoda = document.getElementById('sWoda');
+  const sPiasek = document.getElementById('sPiasek');
+  const sPara = document.getElementById('sPara');
+  const sBryly = document.getElementById('sBryly');
+
+  function ruchBryl() {
+    let e = 0;
+    for (const b of bryly) e += 0.5 * b.masa * (b.vx * b.vx + b.vy * b.vy);
+    return Math.round(e * 10) / 10;
+  }
+
+  // na orbicie jest kula, której tor się zamyka, a ona sama już nic nie dotyka
+  const naOrbitach = () => (wPlanecie() ? bryly.filter((b) => b !== chwycona && b.tor && b.tor.los === 'orbita').length : 0);
+
+  function wodaPoPrawej() {
+    let n = 0;
+    for (let y = 0; y < H; y++) for (let x = 112; x < W; x++) if (typ[idx(x, y)] === WODA) n++;
+    return n;
+  }
+
+  function wyslijStan() {
+    const G = GRAWITACJE[gIdx];
+    wyslijDoJaskini({
+      type: 'state',
+      text: `${G.nazwa} · woda ${licznikWoda}, piasek ${licznikPiasek}, bryły ${bryly.length}, ${fps} FPS`,
+      data: {
+        format: 'stol-materii/2',
+        nazwa: nazwaPracy,
+        scena: obecnaScena,
+        grawitacja: G.id,
+        woda: licznikWoda, piasek: licznikPiasek, para: licznikPara, bryly: bryly.length,
+        fps, ruch_bryl: ruchBryl(),
+        ...(wPlanecie() ? { na_orbicie: naOrbitach() } : {}),
+      },
+    });
+  }
+
+  function tik(teraz) {
+    requestAnimationFrame(tik);
+    if (!widoczneOkno) return;
+    try {
+      const dt = Math.min(50, Math.max(0, teraz - ostCzas));
+      ostCzas = teraz;
+      if (!pauza) {
+        akum += dt;
+        let krokow = 0;
+        while (akum >= KROK_MS && krokow < 2) {
+          zastosujPedzel();
+          krokMaterii();
+          if (ziaren) krokZiaren();
+          krokBryl();
+          mysz.px = mysz.x; mysz.py = mysz.y;
+          akum -= KROK_MS;
+          krokow++;
+        }
+        if (akum > KROK_MS * 2) akum = 0;
+      }
+      rysuj();
+      klatki++;
+      if (teraz - czasFps >= 400) {
+        fps = Math.round((klatki * 1000) / (teraz - czasFps));
+        klatki = 0; czasFps = teraz;
+        sFps.textContent = String(fps);
+        sWoda.textContent = String(licznikWoda);
+        sPiasek.textContent = String(licznikPiasek);
+        sPara.textContent = String(licznikPara);
+        sBryly.textContent = String(bryly.length);
+        if (wPlanecie()) document.getElementById('sOrbity').textContent = String(naOrbitach());
+      }
+      if (teraz - ostatniSyg >= 350) {
+        ostatniSyg = teraz;
+        wyslijDoJaskini({
+          type: 'signals',
+          values: { fps, woda: licznikWoda, piasek: licznikPiasek, para: licznikPara, ruch_bryl: ruchBryl() },
+        });
+      }
+      if (teraz - ostatniStanT >= 1400) {
+        ostatniStanT = teraz;
+        const G = GRAWITACJE[gIdx];
+        const txt = `${G.nazwa} · woda ${licznikWoda}, piasek ${licznikPiasek}, bryły ${bryly.length}, ${fps} FPS`;
+        if (txt !== ostatniStanTxt) { ostatniStanTxt = txt; wyslijStan(); }
+      }
+    } catch (err) {
+      wyslijDoJaskini({ type: 'event', level: 'blad', text: String(err && err.message || err).slice(0, 120) });
+    }
+  }
+
+  window.__STOL = {
+    stan: () => ({
+      scena: obecnaScena, nazwa: nazwaPracy, grawitacja: GRAWITACJE[gIdx].id,
+      woda: licznikWoda, wodaPoPrawej: wodaPoPrawej(), piasek: licznikPiasek, para: licznikPara,
+      bryly: bryly.map(b => ({ id: b.id, rodzaj: b.rodzaj, r: b.r, x: +b.x.toFixed(2), y: +b.y.toFixed(2), vx: +b.vx.toFixed(3), vy: +b.vy.toFixed(3), los: b.tor ? b.tor.los : null, okrazenia: +(Math.abs(b.obieg || 0) / Math.PI / 2).toFixed(2) })),
+      pomoc, rPlanety, w_locie: ziaren, widok: +widok.k.toFixed(3),
+      fps, ruch_bryl: ruchBryl(), przywrocono,
+    }),
+    zrzutStanu,
+    zapiszPamiecTeraz,
+    // dla sprawdzianów z prawdziwą ręką: gdzie na ekranie leży punkt stołu
+    naEkran: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + (widok.ox + x * widok.sx) / cv.width * r.width, r.top + (widok.oy + y * widok.sy) / cv.height * r.height]; },
+    ustaw: (o) => { if (typeof o.pomoc === 'boolean') ustawPomoc(o.pomoc); },
+  };
+
+  ustawNarzedzie('reka');
+  ustawPromien(7);
+  ustawPomoc(true);
+  zaladujScene('tama');
+  dopasujRozmiar();
+  rysuj();
+  wyslijDoJaskini({ type: 'hello', name: NAZWA, version: WERSJA, wants: ['remark'] });
+  poPowitaniu = true;
+  wyslijStan();
+  pokazKom('Chwyć głaz i rzuć w tamę!');
+  requestAnimationFrame(tik);
+})();
+</script>
+</body>
+</html>
