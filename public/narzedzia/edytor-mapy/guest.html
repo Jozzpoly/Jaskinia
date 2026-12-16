@@ -39,6 +39,7 @@ html:has(jk-rama) aside h2{display:none}
 #paleta button[aria-pressed=true]{border-color:var(--jk-akcent,#2ef2ff);box-shadow:inset 0 0 0 1px var(--jk-akcent,#2ef2ff)}
 #paleta canvas{width:46px;height:43px;pointer-events:none}
 #paleta kbd{position:absolute;left:5px;top:3px;margin:0}
+#paleta{transition:opacity .15s}#paleta.obok{opacity:.5} /* gumka i teren nie biorą klocka z palety */
 .wiersz{display:flex;align-items:center;gap:4px}
 .wiersz span{flex:1;color:var(--jk-ciche,#a3abd6)}
 .ciche{color:var(--jk-ciche,#a3abd6);font-size:12px;margin:0}
@@ -52,7 +53,7 @@ html:has(jk-rama) aside h2{display:none}
 textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-monospace,Consolas,monospace);color:inherit;background:var(--jk-tlo,#0b0e1a);border:1px solid var(--jk-linia,#2c3570);border-radius:var(--jk-r,6px);padding:7px}
 .glowny,.glowny:hover{background:var(--jk-akcent,#2ef2ff);color:var(--jk-tlo,#0b0e1a);font-weight:650}
 /* Im mniej miejsca, tym krócej: najpierw znikają klawisze, potem cztery guziki mapy chowają się pod jednym, na końcu z narzędzi zostają znaki. */
-@container pole (max-width:1150px){.grupa kbd{display:none}}
+@container pole (max-width:1130px){.grupa kbd{display:none}}
 @container pole (max-width:1010px){
   #mapa{display:inline-flex}
   .lista{display:none;position:absolute;right:-1px;top:calc(100% + 5px);z-index:2;padding:3px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570)}
@@ -111,7 +112,7 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
   <h2>Klocki</h2>
   <div id="paleta"></div>
   <div class="wiersz"><span>Pędzel</span><button data-r="1" title="Mniejszy: [">1</button><button data-r="3">3</button><button data-r="5" title="Większy: ]">5</button></div>
-  <p class="ciche" id="skroty"><b>Lewy</b> kładzie, <b>prawy</b> zdejmuje, <b>kółko</b> przybliża, <b>środkowy</b> albo <b>Spacja</b> przesuwa, <b>Alt</b> bierze klocek z mapy, <b>Q</b> i <b>E</b> obracają świat, <b>[</b> i <b>]</b> zmieniają pędzel, <b>Home</b> pokazuje całość.</p>
+  <p class="ciche" id="skroty"><b id="imie"></b><span id="opis"></span> <b>Kółko</b> przybliża, <b>środkowy</b> albo <b>Spacja</b> przesuwa, <b>Alt</b> bierze klocek z mapy, <b>Q</b> i <b>E</b> obracają świat, <b>[</b> i <b>]</b> zmieniają pędzel, <b>Home</b> pokazuje całość.</p>
 </aside>
 <script>
 'use strict';
@@ -120,8 +121,8 @@ const $ = id => document.getElementById(id), N = 28, MAX = 16, K = .86, START = 
 const KLOCKI = [['t', 'Trawa', '#83c95c'], ['z', 'Ziemia', '#a87a50'], ['p', 'Piasek', '#efdaa2'], ['k', 'Kamień', '#a0a8b8'], ['w', 'Woda', '#48b4de'], ['d', 'Deski', '#cf9a5f'], ['c', 'Cegła', '#cf6350'], ['s', 'Śnieg', '#f4f8ff'], ['l', 'Drzewo', '#5cb356'], ['i', 'Świerk', '#3c9576'], ['f', 'Kwiaty', '#ff8db4'], ['o', 'Latarnia', '#ffd877']];
 const K_ = Object.fromEntries(KLOCKI.map(k => [k[0], { nazwa: k[1], b: k[2] }]));
 const DEKOR = { l: 1.9, i: 2.2, f: .35, o: 1.15 }; // rzecz stojąca i jej wysokość
-const NARZ = [['pedzel', 'Pędzel', 'B', 'kładzie klocek z palety'], ['zamien', 'Zamiana', 'R', 'zmienia wierzch na klocek z palety'], ['wypelnij', 'Wypełnienie', 'G', 'zmienia cały równy kawałek'], ['gumka', 'Gumka', 'X', 'zdejmuje klocki'],
-  ['wzgorze', 'Wzgórze', 'W', 'trzymaj i ciągnij, a teren rośnie; prawy guzik go obniża'], ['dolina', 'Dolina', 'D', 'trzymaj i ciągnij, a teren opada, aż wejdzie woda; prawy guzik go podnosi']];
+const NARZ = [['pedzel', 'Pędzel', 'B', 'lewy kładzie klocek z palety, prawy zdejmuje'], ['zamien', 'Zamiana', 'R', 'zmienia wierzch na klocek z palety, drzewo zostaje'], ['wypelnij', 'Wypełnienie', 'G', 'zmienia cały równy kawałek, z Shiftem dokłada na wierzch'], ['gumka', 'Gumka', 'X', 'zdejmuje klocki'],
+  ['wzgorze', 'Wzgórze', 'W', 'trzymaj i ciągnij, a teren rośnie, prawy go obniża'], ['dolina', 'Dolina', 'D', 'trzymaj i ciągnij, a teren opada, aż wejdzie woda, prawy go podnosi']];
 const ZNAKI = {
   pedzel: 'M20 4c-4.2 1.2-8.8 5-10.8 8.6l2.2 2.2C15 12.8 18.8 8.2 20 4zM8.6 13.6c-2.4 0-3.9 1.5-3.9 3.8 0 1.3-.6 2.2-1.7 2.6 1.1.7 2.4 1 3.8 1 2.7 0 4.6-1.7 4.6-4.4', zamien: 'M4 8.5h14M14.5 5L18 8.5 14.5 12M20 15.5H6M9.5 12L6 15.5 9.5 19',
   wypelnij: 'M9 3l10 10-6.6 6.6a2 2 0 0 1-2.8 0L4 14a2 2 0 0 1 0-2.8l6.5-6.7M3.6 12.5H18.5M20.5 16.5c.9 1.3 1.4 2.2 1.4 2.9a1.4 1.4 0 0 1-2.8 0c0-.7.5-1.6 1.4-2.9z', gumka: 'M9 19.5l-5-5a1.9 1.9 0 0 1 0-2.7L12.3 3.5a1.9 1.9 0 0 1 2.7 0l5.5 5.5a1.9 1.9 0 0 1 0 2.7L12.7 19.5M9 19.5h11.5M8.2 7.8l8 8',
@@ -415,7 +416,8 @@ function zamknij(opis, nazwy) {
 function krok(z, d, ktory) {
   const r = z.pop(); if (!r || gest) return r && z.push(r); const t = performance.now() / 1000, nowe = new Map(r.zm.map(e => [e[0], e[ktory]]));
   for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (nowe.has(idx(u, v))) wpisz(u, v, nowe.get(idx(u, v)), t);
-  if (r.nazwy) nazwa = r.nazwy[ktory - 1]; d.push(r); policz(); ostatnio = (ktory === 1 ? 'cofnięto ruch ' : 'ponowiono ruch ') + '(' + r.opis + ')'; stan(); pamietaj(); guziki();
+  // cała mapa naraz (nowa, wczytana): po cofnięciu to znowu poprzednia praca, po ponowieniu znowu nowa
+  if (r.nazwy) { nazwa = r.nazwy[ktory - 1]; zaczeta = ktory === 2; } d.push(r); policz(); ostatnio = (ktory === 1 ? 'cofnięto ruch ' : 'ponowiono ruch ') + '(' + r.opis + ')'; stan(); pamietaj(); guziki();
 }
 const cofnij = () => krok(historia, cofniete, 1), ponow = () => krok(cofniete, historia, 2);
 function calosc(m, opis, n = 'Wyspa') { const nazwy = [nazwa, n]; gest = { przed: mapa }; mapa = m; nazwa = n; spada.clear(); policz(); zamknij(opis, nazwy); brudne = true; }
@@ -487,9 +489,13 @@ function obroc(o, px = W / 2, py = H / 2) { // ćwierć obrotu wokół punktu, n
   if (gest) return; const a = (px - cel.x) / cel.a, b = (py - cel.y) / cel.a, u = b + a / 2, v = b - a / 2, [p, q] = o > 0 ? [N - v, u] : [v, N - u];
   obrot = (obrot + o + 4) % 4; spada.clear(); okruchy = []; policz(); kursor = trzyma = null; brudne = true; cel.x = px - (p - q) * cel.a; cel.y = py - (p + q) * cel.a / 2; if (samo) cala(true); else { kx = cel.x; ky = cel.y; ka = cel.a; } pamietaj();
 }
+function obrys() { // najwyższy i najniższy punkt tego, co stoi, dla każdej połówki kafla szerokości (w kaflach, od rogu świata)
+  const g = new Float32Array(2 * N).fill(99), d = new Float32Array(2 * N).fill(-99);
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) for (const b of [u - v + N - 1, u - v + N]) { g[b] = Math.min(g[b], (u + v) / 2 - cienW[v * N + u] * K); d[b] = Math.max(d[b], (u + v) / 2 + 1 + .55 * K); }
+  return [g, d];
+}
 function cala(od) { // cała mapa, największa, jaka mieści się w oknie i nie wchodzi pod żaden guzik
-  samo = true; const M = Math.max(6, Math.min(W, H) * .018), g = new Float32Array(2 * N).fill(99), d = new Float32Array(2 * N).fill(-99), r = pole.getBoundingClientRect();
-  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) for (const b of [u - v + N - 1, u - v + N]) { g[b] = Math.min(g[b], (u + v) / 2 - cienW[v * N + u] * K); d[b] = Math.max(d[b], (u + v) / 2 + 1 + .55 * K); } // obrys tego, co stoi, w połówkach kafla
+  samo = true; const M = Math.max(6, Math.min(W, H) * .018), [g, d] = obrys(), r = pole.getBoundingClientRect();
   const guz = [...pole.querySelectorAll('.grupa')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.left - r.left - M, q.right - r.left + M, q.top - r.top - M, q.bottom - r.top + M]);
   const miejsce = (a, cx, omijaj) => { let mn = -1e9, mx = 1e9; for (let b = 0; b < 2 * N; b++) { const x = cx + (b - N) * a; let od = M, po = H - M; if (omijaj) for (const [l, p, t, n] of guz) if (p > x && l < x + a) (t + n) / 2 < H / 2 ? od = Math.max(od, n) : po = Math.min(po, t); mn = Math.max(mn, od - g[b] * a); mx = Math.min(mx, po - d[b] * a); } return [mn, mx]; };
   const naj = (cx, omijaj) => { let lo = 1, hi = Math.max(1, (Math.min(cx, W - cx) - M) / N); for (let i = 0; i < 20; i++) { const a = i ? (lo + hi) / 2 : hi, [mn, mx] = miejsce(a, cx, omijaj); if (mn <= mx) { lo = a; if (!i) break; } else hi = a; } return lo; };
@@ -499,13 +505,13 @@ function cala(od) { // cała mapa, największa, jaka mieści się w oknie i nie 
 }
 const pisze = e => /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
 addEventListener('keydown', e => {
-  if (pisze(e)) { if (e.key === 'Escape') zamknijWczyt(); return; } const k = e.key.toLowerCase();
+  if (pisze(e)) { if (e.key === 'Escape') { e.preventDefault(); zamknijWczyt(); } return; } const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? ponow() : cofnij(); } else if (k === 'y') { e.preventDefault(); ponow(); } return; }
   if (e.key === 'Alt') return e.preventDefault(); if (e.altKey) return;
   if (e.code === 'Space') { e.preventDefault(); spacja = true; pole.classList.add('reka'); return; }
   if (/^[0-9]$/.test(k)) return wybierz(KLOCKI[k === '0' ? 9 : k - 1][0]);
   const n = NARZ.find(q => q[2].toLowerCase() === k); if (n) return narzedzie(n[0]);
-  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, biezacy() - 2)); else if (k === ']') pedzel(Math.min(5, biezacy() + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') { zamknijWczyt(); menu(false); }
+  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, biezacy() - 2)); else if (k === ']') pedzel(Math.min(5, biezacy() + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') { if (!$('wczyt').hidden || $('mapowe').classList.contains('otwarte')) e.preventDefault(); zamknijWczyt(); menu(false); } // Escape, którego edytor nie użył, należy do Jaskini
 });
 addEventListener('keyup', e => { if (e.code === 'Space') { spacja = false; pole.classList.remove('reka'); } if (e.key === 'Alt') e.preventDefault(); });
 addEventListener('blur', () => { spacja = false; pole.classList.remove('reka'); });
@@ -521,7 +527,10 @@ KLOCKI.forEach(([k, n], i) => {
   [kx, ky, ka] = stare;
 });
 function wybierz(k) { wybrany = k; for (const b of $('paleta').children) b.setAttribute('aria-pressed', b.dataset.k === k); if (narz === 'gumka' || teren()) narzedzie('pedzel'); zywe = true; stan(); pamietaj(); }
-function narzedzie(n) { narz = n; for (const b of $('narzedzia').children) b.setAttribute('aria-pressed', b.dataset.n === n); pedzel(biezacy()); }
+function narzedzie(n) { narz = n; for (const b of $('narzedzia').children) b.setAttribute('aria-pressed', b.dataset.n === n); $('paleta').classList.toggle('obok', n === 'gumka' || !!teren()); pedzel(biezacy());
+  const [, imie, , opis] = NARZ.find(q => q[0] === n); $('imie').textContent = imie; $('opis').textContent = ': ' + opis + '.'; if (gotowe && teren() && !poznane.has(n)) { poznane.add(n); mow('Trzymaj i ciągnij, a teren ' + (teren() > 0 ? 'rośnie.' : 'opada, aż wejdzie woda.')); }
+}
+const poznane = new Set(); // o trzymaniu i ciąganiu wystarczy powiedzieć raz
 const biezacy = () => teren() ? rozmT : rozm; // klocki i teren pamiętają każde swój rozmiar pędzla
 function pedzel(r) { if (teren()) rozmT = r; else rozm = r; for (const b of document.querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', +b.dataset.r === r); zywe = true; }
 for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => pedzel(+b.dataset.r);
@@ -535,7 +544,7 @@ function menu(o) { $('mapowe').classList.toggle('otwarte', o); $('mapa').setAttr
 $('mapa').onclick = () => menu(!$('mapowe').classList.contains('otwarte')); $('wlewo').onclick = () => obroc(-1); $('wprawo').onclick = () => obroc(1); $('calosc').onclick = () => { cala(); pamietaj(); };
 function zamknijWczyt() { $('wczyt').hidden = true; $('otworz').setAttribute('aria-expanded', false); }
 $('cofnij').onclick = cofnij; $('ponow').onclick = ponow;
-$('nowa').onclick = () => { calosc(wyspa(1 + Math.floor(Math.random() * 9999)), 'nowa wyspa'); cala(); mow('Nowa wyspa.', ['Wróć do poprzedniej', cofnij]); };
+$('nowa').onclick = () => { calosc(wyspa(1 + Math.floor(Math.random() * 9999)), 'nowa wyspa'); zaczeta = true; cala(); mow('Nowa wyspa.', ['Wróć do poprzedniej', cofnij]); };
 $('otworz').onclick = () => { const o = $('wczyt').hidden; $('wczyt').hidden = !o; $('otworz').setAttribute('aria-expanded', o); if (o) $('wklej').focus(); };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'mapa') menu(false); if (b && !b.closest('#wczyt') && b.id !== 'otworz') plotno.focus({ preventScroll: true }); });
 
@@ -549,7 +558,7 @@ function rozpakuj(d) {
 }
 function wczytaj(txt) {
   try {
-    const { m, obce, nazwa: n } = rozpakuj(JSON.parse(txt)); calosc(m, 'wczytano mapę', n); cala(); zamknijWczyt(); $('wklej').value = '';
+    const { m, obce, nazwa: n } = rozpakuj(JSON.parse(txt)); calosc(m, 'wczytano mapę', n); zaczeta = true; cala(); zamknijWczyt(); $('wklej').value = '';
     mow('Wczytano mapę „' + nazwa + '”' + (obce ? ', pominięto nieznane klocki: ' + obce : '') + '.', ['Wróć do poprzedniej', cofnij]);
   } catch (e) { mow('Nie wczytano: ' + (e instanceof SyntaxError ? 'zapis jest niepełny albo to nie JSON' : e.message) + '.'); }
 }
@@ -558,16 +567,17 @@ $('plik').onchange = async e => { const f = e.target.files[0]; if (f) wczytaj(aw
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) wczytaj(await f.text()); });
 addEventListener('paste', e => { if (pisze(e)) return; const s = e.clipboardData.getData('text'); if (s.includes('mapa-klockow/')) wczytaj(s); });
-function obrazek() {
-  const stare = [kx, ky, ka, W, H], c = document.createElement('canvas'); ka = 30; W = (N * 2 + 4) * ka; H = (N + 9) * ka; kx = W / 2; ky = ka * 6.5; c.width = W; c.height = H;
-  const g = c.getContext('2d'); spada.clear(); niebo(g, W, H); swiat(g, 0); ruchWody(g, 2); [kx, ky, ka, W, H] = stare; brudne = true; return new Promise(r => c.toBlob(r, 'image/png'));
+function obrazek(szer = 960) { // cała wyspa od brzegu do brzegu, niezależnie od tego, na co patrzy okno
+  const stare = [kx, ky, ka, W, H], c = document.createElement('canvas'), [g, d] = obrys(), od = Math.min(...g), po = Math.max(...d); ka = szer / (2 * N + 3); W = szer; H = Math.round((po - od + 2.6) * ka); kx = W / 2; ky = (1.3 - od) * ka; c.width = W; c.height = H;
+  const q = c.getContext('2d'); niebo(q, W, H); swiat(q, 1e9); ruchWody(q, 2); [kx, ky, ka, W, H] = stare; brudne = true; return new Promise(r => c.toBlob(r, 'image/png')); // 1e9: wszystko już dawno stoi na swoim miejscu
 }
+window.jkPortret = obrazek; // Jaskinia prosi o ten obraz, gdy robi z mapy kartę pracy
 const plikNazwa = k => (nazwa.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'mapa') + '.' + k;
 async function oddaj(blob, n) {
   if (gospodarz) { try { await popros({ type: 'export_file', nazwa: n, blob }); mow('Plik ' + n + ' czeka na pasku pod oknem: kliknij Pobierz.'); } catch (e) { mow('Nie oddano pliku: ' + e.message + '.'); } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); mow('Zapisano ' + n + '.');
 }
-$('obraz').onclick = async () => oddaj(await obrazek(), plikNazwa('png'));
+$('obraz').onclick = async () => oddaj(await obrazek(1800), plikNazwa('png'));
 $('zapisz').onclick = () => oddaj(new Blob([JSON.stringify(zapis(), null, 1)], { type: 'application/json' }), plikNazwa('json'));
 
 /* ---- rozmowa z Jaskinią (umowa okna) ---- */
@@ -576,13 +586,14 @@ const powiedz = m => gospodarz && gospodarz.postMessage({ jaskinia: 1, ...m }, '
 function popros(m) { return new Promise((tak, nie) => { if (umie && !umie.includes(m.type)) return nie(new Error('ta Jaskinia nie odbiera jeszcze plików z okien')); const id = ++nr; czeka.set(id, { tak, nie }); powiedz({ ...m, id }); setTimeout(() => { if (czeka.delete(id)) nie(new Error('Jaskinia nie odpowiedziała')); }, 15000); }); }
 const hello = () => powiedz({ type: 'hello', name: 'Edytor mapy', version: '1' });
 /* Pamięć karty: po zmianie oddajemy całość Jaskini (najwyżej raz na sekundę), a po otwarciu wraca to, co było. Tylko gdy gospodarz mówi, że umie pamiętać. */
+let zaczeta = false; // człowiek zaczął coś nowego (nowa wyspa, wczytana mapa): mówi o tym najbliższa wiadomość, żeby Jaskinia nie nadpisała poprzedniej pracy
 let gotowe = false, ruszone = false, zegarPam = 0, kiedyPam = -1e4, brakPam = false;
 const pamieta = () => !!umie && umie.includes('remember'), BOK = document.querySelector('[data-jk-panel]');
 addEventListener('jk:panel', () => pamietaj()); // szerokość i zwinięcie palety wracają razem z mapą
 function pamietaj() { if (!gotowe) return; ruszone = true; if (pamieta() && !zegarPam) zegarPam = setTimeout(oddajPamieci, Math.max(250, 1000 - (performance.now() - kiedyPam))); }
 function oddajPamieci() {
-  clearTimeout(zegarPam); zegarPam = 0; kiedyPam = performance.now(); const x = (W / 2 - cel.x) / cel.a, y = (H / 2 - cel.y) / cel.a;
-  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot, samo }, wybrany, narz, rozm, rozmT, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } } }).then(() => { brakPam = false; }, e => { if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
+  clearTimeout(zegarPam); zegarPam = 0; kiedyPam = performance.now(); const nowa = zaczeta; zaczeta = false; const x = (W / 2 - cel.x) / cel.a, y = (H / 2 - cel.y) / cel.a;
+  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot, samo, teren: rozmT }, wybrany, narz, rozm, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } }, ...(nowa ? { nowa } : {}) }).then(() => { brakPam = false; }, e => { if (nowa) zaczeta = true; if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
 }
 function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wyspa na start
   if (!d || d.v !== 1 || !d.mapa || ruszone) return false;
@@ -591,8 +602,12 @@ function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wy
     const sam = w.samo ?? (Math.abs(w.u - w.v) < .001 && Math.abs(w.u - (N / 2 - 1.2 - 26 / w.a)) < .01);
     if (!sam && w.a >= 3 && w.a <= 70 && isFinite(w.u + w.v)) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } else cala(true);
     if (d.panel) { if (d.panel.r > 0) BOK.dataset.jkRozmiar = d.panel.r; BOK.toggleAttribute('data-jk-zwiniety', !!d.panel.z); }
-    if (K_[d.wybrany]) wybierz(d.wybrany); if (NARZ.some(n => n[0] === d.narz)) narzedzie(d.narz); if ([1, 3, 5].includes(d.rozm)) rozm = d.rozm; if ([1, 3, 5].includes(d.rozmT)) rozmT = d.rozmT; pedzel(biezacy());
+    if (K_[d.wybrany]) wybierz(d.wybrany); if (NARZ.some(n => n[0] === d.narz)) narzedzie(d.narz); if ([1, 3, 5].includes(d.rozm)) rozm = d.rozm; if ([1, 3, 5].includes(w.teren)) rozmT = w.teren; pedzel(biezacy());
     ostatnio = 'wróciła mapa z poprzedniego razu'; stan(); brudne = true; return true; } catch { return false; } finally { gotowe = true; }
+}
+function wrocila(p) { // praca z Jaskini mówi, jak się nazywa i czyja to wersja; bez niej to mapa z tej przeglądarki
+  const n = p && String(p.nazwa || nazwa).slice(0, 80); if (p && p.od) return mow('Wersja: ' + n + ' (' + String(p.od).slice(0, 40) + ')', null, 7000);
+  mow(p ? 'Wróciła Twoja mapa „' + n + '” z Jaskini.' : 'Wróciła Twoja mapa z poprzedniego razu.', ['Zacznij od nowa', odNowa]);
 }
 function odNowa() { calosc(wyspa(START), 'od nowa'); cala(); clearTimeout(zegarPam); zegarPam = 0; if (pamieta()) popros({ type: 'remember', state: null }).catch(() => {}); mow('Wyspa od nowa.', ['Wróć do poprzedniej', cofnij]); }
 let zst; function stan() { clearTimeout(zst); zst = setTimeout(() => { // agent po drugiej stronie czatu widzi z tego, co jest na mapie i co się przed chwilą zmieniło
@@ -605,7 +620,7 @@ function ubierz() { tlo = getComputedStyle(document.documentElement).getProperty
 addEventListener('message', e => {
   const m = e.data; if (!gospodarz || e.source !== gospodarz || !m || m.jaskinia !== 1) return;
   if (m.type === 'hi') { umie = m.umie || []; hello(); stan(); } else if (m.type === 'look') { ruch = m.ruch !== 0; setTimeout(ubierz, 60); } else if (m.type === 'visible') { schowane = !m.visible; brudne = true; if (schowane && zegarPam) oddajPamieci(); }
-  else if (m.type === 'restore') { if (przywroc(m.state)) mow('Wróciła Twoja mapa z poprzedniego razu.', ['Zacznij od nowa', odNowa]); }
+  else if (m.type === 'restore') { if (przywroc(m.state)) wrocila(m.praca); }
   else if (m.type === 'result') { const c = czeka.get(m.id); if (c) { czeka.delete(m.id); m.ok ? c.tak(m.data) : c.nie(new Error(m.error || 'odmowa')); } }
 });
 
