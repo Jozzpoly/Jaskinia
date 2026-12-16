@@ -300,7 +300,16 @@ function renderWall(box, c) {
   // when the view holds nothing (a pinch that landed in empty space: 05_MOBILE 02:19), say so and offer the way back
   const emptyEl = h('button', { class: 'w2-empty', type: 'button', hidden: true, onclick: () => fit(true) }, icon('fit', 15), h('span', { text: t('Tu nic nie ma · pokaż wszystko') }));
   el.append(grid, lFrames, links, lItems, selBoxEl, band, readout, mini, zbar, emptyEl);
-  box.append(el);
+  /* T: the wall's left panel, as in Blender (his 15 Dec 23:28: „w blenderze (…) przycisk "t" lewy panel”): what the cards
+     show (O9) at one glance, every part with its three choices, and the wall's own tools. Closed, it leaves nothing on
+     screen; T, the view menu or the window menu open it; its border is pulled by the hand (Fable's panelOkna). */
+  const tIn = h('div', { class: 'wpn-in' }), tBox = h('aside', { class: 'wpn-l', 'aria-label': t('Panel T: skład kart i narzędzia ściany') }, tIn);
+  const wrap = h('div', { class: 'wall-wrap' }, tBox, el);
+  box.append(wrap);
+  // closed until he opens it, read from the live window every time (undo and the store replace the window's objects, so a
+  // default written once into this drawing's copy was lost and the first T then „closed” an already closed panel)
+  const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
+  const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
 
   let W = 0, H = 0;
   let cam = (c.view() && c.view().cam) || null;
@@ -925,11 +934,29 @@ function renderWall(box, c) {
     c.commit(t('kolor'), () => { const it = itemByKey(k); if (it?.n) it.n.tone = v; if (it?.f) it.f.tone = v; });
     c.save(); paint();
   }
+  function drawT() {
+    if (tBox.classList.contains('zw')) { tIn.replaceChildren(); return; }
+    const seg = k => h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(SKLAD.find(x => x[0] === k)[1]) },
+      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: () => skladUstaw(k, v) }, t(label))));
+    const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
+    tIn.replaceChildren(
+      h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
+      ...SKLAD.map(([k, name]) => h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t(name) }), seg(k))),
+      h('button', { class: 'wt-b wt-reset', type: 'button', disabled: !st.sklad, onclick: () => { c.commit(t('karty: jak na początku'), () => { delete st.sklad; }); c.save(); paint(); drawT(); } }, icon('reset', 14), h('span', { text: t('Wszystko „gdy się zmieści”') })),
+      h('h3', { class: 'wt-h', text: t('Ściana') }),
+      narz('note', t('Nowa notatka'), t('dwuklik'), () => addNote()),
+      narz('frame', t('Nowa ramka'), null, () => addFrame()),
+      narz('fit', t('Pokaż wszystko'), 'Home', () => fit(true)),
+      narz('plus', t('Przybliż zaznaczone'), 'F', () => zoomToPicked()),
+      h('p', { class: 'wt-tip', text: t('Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel') }));
+  }
+  if (typeof MutationObserver === 'function') new MutationObserver(drawT).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+  drawT();
   // one part's rule for every card of this wall (O9): an undo step, then every card on screen is drawn again
   function skladUstaw(k, v) {
     const name = t(SKLAD.find(x => x[0] === k)?.[1] || k), label = t(SKLAD_STAN.find(x => x[0] === v)?.[1] || v);
     c.commit(t('karty: {0} — {1}', name, label), () => { const sk = (st.sklad ||= {}); if (v === 'miesci') delete sk[k]; else sk[k] = v; if (!Object.keys(sk).length) delete st.sklad; });
-    c.save(); paint();
+    c.save(); paint(); drawT();
   }
   function itemMenu(k, anchor, at, czesc) {
     const it = itemByKey(k);
@@ -1012,7 +1039,7 @@ function renderWall(box, c) {
     ], at);
   }
 
-  const api = { sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
+  const api = { panelT: () => panelT?.przelacz(), sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
   WALLS.set(c.id, api);
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
   const ro = new ResizeObserver(() => {
@@ -1059,6 +1086,7 @@ function wallViewMenu(anchor, c) {
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
     { label: t('Mapka w rogu'), checked: st.mini !== false, act: () => flip('mini', st.mini !== false ? t('ukrycie mapki') : t('pokazanie mapki')) },
+    { label: t('Panel z lewej: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
     { label: t('Co pokazują karty…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo'), sub: b => openMenu(b, [
       { head: t('Co pokazują karty') },
       ...SKLAD.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(st.sklad, k))[1]), sub: b2 => openMenu(b2, skladMenu(st.sklad, k, (k1, v) => api?.sklad(k1, v))) })),
