@@ -85,7 +85,7 @@ function czatPostaw(id, rt) {
 function czatStyl() {
   if (document.getElementById('wczat-styl')) return;
   document.head.append(h('style', { id: 'wczat-styl', text: `
-.wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}
+.wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}.jk.phone .wcz{width:44px;height:40px}.jk.phone .wczat-u{height:18px;margin-top:-9px}
 .wczat{flex:none;display:flex;flex-direction:column;min-height:0;position:relative;border-top:1px solid var(--rule-2);background:var(--ground-2)}
 .wczat-u{flex:none;height:9px;margin-top:-5px;cursor:ns-resize;position:relative;z-index:3;touch-action:none}
 .wczat-u::after{content:"";position:absolute;left:50%;top:4px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:var(--rule-2)}.wczat-u:hover::after{background:var(--hand)}
