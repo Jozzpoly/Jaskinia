@@ -783,15 +783,74 @@ function renderWall(box, c) {
     live.clear();
     if (cancel || (!gg.dwx && !gg.dwy)) { paint(); return; }
     const one = moves.length === 1 ? itemByKey(moves[0].k) : null;
-    const label = one ? (one.r ? t('przesunięcie karty {0}', one.r.short) : one.kind === 'n' ? t('przesunięcie notatki') : t('przesunięcie ramki')) : t('przesunięcie {0}', tn(moves.length, 'rzeczy', 'rzeczy', 'rzeczy'));
+    const label0 = one ? (one.r ? t('przesunięcie karty {0}', one.r.short) : one.kind === 'n' ? t('przesunięcie notatki') : t('przesunięcie ramki')) : t('przesunięcie {0}', tn(moves.length, 'rzeczy', 'rzeczy', 'rzeczy'));
+    // the cards it was put down on step aside, in the same undo step (R9 below)
+    const ustap = st.ustepuje === false ? [] : ustapienia(moves);
+    moves.push(...ustap);
+    const rosna = ustap.ramki || [];
+    const label = ustap.length ? t('{0}; sąsiad ustąpił ({1})', label0, ustap.length) : label0;
     c.commit(label, () => {
       for (const m of moves) {
-        if (m.k.startsWith('c:')) { const n = m.k.slice(2), sz = wallSizeOf(st, R[n], vm()), c0 = st.cards[n]; c0.x = m.x + sz.w / 2; c0.y = m.y + sz.h / 2; delete c0.nowe; }
+        if (m.k.startsWith('c:')) { const n = m.k.slice(2), sz = wallSizeOf(st, R[n], vm()), c0 = st.cards[n]; c0.x = m.x + sz.w / 2; c0.y = m.y + sz.h / 2; if (!m.ustap) delete c0.nowe; }
         else if (m.k.startsWith('n:')) { const n = st.notes.find(x => x.id === m.k.slice(2)); if (n) { n.x = m.x; n.y = m.y; } }
         else { const f = st.frames.find(x => x.id === m.k.slice(2)); if (f) { f.x = m.x; f.y = m.y; } }
       }
+      // a family frame grows round a neighbour that had to step out of it (R9 below)
+      for (const q of rosna) { const f = st.frames.find(x => x.id === q.id); if (f) Object.assign(f, { x: q.x, y: q.y, w: q.w, h: q.h }); }
     });
     c.save();
+    // the neighbours glide to their new places instead of jumping (the next paint moves them)
+    if (ustap.length && prefs.motion !== 'less') {
+      for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
+      setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
+    }
+  }
+  /* R9 „Sąsiad ustępuje”. His words 16 Nov: „dotykam inny lekko od jego dołu, to ten zamiast przesunąć się dorobine w gurę
+     to leci w chuj dół pod ten moj, bez sensu, kontrintuicyjne”; sto-procent R9: „sąsiad reaguje odrobinę i sensownie”,
+     „nic nie rusza się samo”. A card put down on other cards moves each of them to the nearest free place, the smallest
+     step out of the way (a touch from below moves it a little up); nothing else moves, the notes stay where they are,
+     and it is one undo step with the move. The Przestrzeń has the same rule under the same name; „Sąsiad stoi” lets
+     cards lie on each other. A card in a family frame stays in it when there is room there; when there is not, the
+     frame grows round its new place (a blind hand, 16 Dec: a card put down hard pushed its neighbour out under the frame,
+     and the frame stayed as it was). */
+  function ustapienia(moves) {
+    const moved = new Map(moves.filter(m => m.k.startsWith('c:')).map(m => [m.k, m]));
+    if (!moved.size) return [];
+    const rect = k => { const it = itemByKey(k); if (!it) return null; const m = moved.get(k); return { k, x: m ? m.x : it.x, y: m ? m.y : it.y, w: it.w, h: it.h }; };
+    const karty = REPOS.filter(placed).map(r => rect('c:' + r.name)).filter(Boolean);
+    const niesione = karty.filter(a => moved.has(a.k));
+    const zajete = [...karty, ...st.notes.map(n => ({ k: 'n:' + n.id, x: n.x, y: n.y, w: n.w, h: n.h }))];
+    const GAP = 10;
+    const nach = (a, b, m) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y;
+    const ramki = st.showFrames === false ? [] : st.frames.map(f => ({ id: f.id, x: f.x, y: f.y, w: f.w, h: f.h }));
+    const out = [], rosna = new Map();
+    for (const r of karty) {
+      if (moved.has(r.k) || !niesione.some(n => nach(r, n, -1))) continue;
+      const wolne = p => !zajete.some(b => b.k !== r.k && nach(p, b, GAP - 1));
+      const odl = p => Math.hypot(p.x - r.x, p.y - r.y);
+      // the family frame it stood in (the smallest one round its middle), and „inside it”, below the frame's name
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      const fr = ramki.filter(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+      const wewnatrz = q => !fr || (q.x >= fr.x + 8 && q.y >= fr.y + 40 && q.x + q.w <= fr.x + fr.w - 8 && q.y + q.h <= fr.y + fr.h - 8);
+      // every place to try, nearest first: the smallest steps out of the card put down, then rings round the old place
+      const kand = [];
+      for (const b of niesione) if (nach(r, b, -1)) kand.push({ x: b.x - r.w - GAP, y: r.y }, { x: b.x + b.w + GAP, y: r.y }, { x: r.x, y: b.y - r.h - GAP }, { x: r.x, y: b.y + b.h + GAP });
+      for (let ring = 1; ring <= 30; ring++) { const d = ring * 20; for (let i = -ring; i <= ring; i++) kand.push({ x: r.x + i * 20, y: r.y - d }, { x: r.x + i * 20, y: r.y + d }, { x: r.x - d, y: r.y + i * 20 }, { x: r.x + d, y: r.y + i * 20 }); }
+      const miejsca = kand.sort((a, b) => odl(a) - odl(b)).map(p => ({ ...r, ...p }));
+      const cel = miejsca.find(q => wolne(q) && wewnatrz(q)) || miejsca.find(wolne) || null;
+      if (!cel) continue;
+      const m = { k: r.k, x: Math.round(cel.x), y: Math.round(cel.y), ustap: true };
+      out.push(m);
+      const i0 = zajete.findIndex(b => b.k === r.k);
+      if (i0 >= 0) zajete[i0] = { ...zajete[i0], x: m.x, y: m.y };
+      if (fr && !wewnatrz({ ...r, x: m.x, y: m.y })) {
+        const x0 = Math.min(fr.x, m.x - 22), y0 = Math.min(fr.y, m.y - 58), x1 = Math.max(fr.x + fr.w, m.x + r.w + 22), y1 = Math.max(fr.y + fr.h, m.y + r.h + 22);
+        Object.assign(fr, { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
+        rosna.set(fr.id, fr);
+      }
+    }
+    out.ramki = [...rosna.values()];
+    return out;
   }
   function resizeTo(dx, dy, p) {
     const it = g.it0, z = cam.z, d = g.dir || 'se';
@@ -1034,6 +1093,11 @@ function renderWall(box, c) {
       h('h3', { class: 'wt-h', text: t('Ściana') }),
       narz('note', t('Nowa notatka'), t('dwuklik'), () => addNote()),
       narz('frame', t('Nowa ramka'), null, () => addFrame()),
+      h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }),
+        h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
+          h('button', { type: 'button', role: 'radio', 'aria-checked': String((st.ustepuje !== false) === v), class: (st.ustepuje !== false) === v ? 'on' : '',
+            title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'),
+            onclick: () => { if ((st.ustepuje !== false) === v) return; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); drawT(); } }, t(label))))),
       narz('fit', t('Pokaż wszystko'), 'Home', () => fit(true)),
       narz('plus', t('Przybliż zaznaczone'), 'F', () => zoomToPicked()),
       h('p', { class: 'wt-tip', text: t('Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel') }));
@@ -1180,6 +1244,7 @@ function wallViewMenu(anchor, c) {
     { sep: true },
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
+    { label: t('Sąsiad ustępuje'), desc: t('karta położona na innej odsuwa ją na najbliższe wolne miejsce'), checked: st.ustepuje !== false, act: () => { const v = st.ustepuje === false; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); } },
     { label: t('Mapka w rogu'), checked: st.mini !== false, act: () => flip('mini', st.mini !== false ? t('ukrycie mapki') : t('pokazanie mapki')) },
     { label: t('Panel z lewej: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
     { label: t('Co pokazują karty…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo'), sub: b => openMenu(b, [
