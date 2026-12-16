@@ -1376,4 +1376,5 @@ const EN = {
   'Tworzenie': 'Making',
   'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.': 'The place for making things: your works, versions from the agents and the tools to start new ones with.',
   'wersja od agenta': ['version from an agent', 'versions from agents'],
+  'woła:': 'calls:',
 };

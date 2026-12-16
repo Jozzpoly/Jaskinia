@@ -31,3 +31,11 @@ test('kawałki do rysowania', () => {
   assert.deepEqual(wlKawalki('a @Fable b', IM), ['a ', { wola: '@Fable' }, ' b']);
   assert.deepEqual(wlKawalki('bez wołania', IM), ['bez wołania']);
 });
+test('kogo słowo woła samą cechą, bez „@” w treści, stoi pod nim; to, co jest w treści, nie powtarza się', () => {
+  const tx = (n) => (typeof n === 'string' ? n : n.dz.map(tx).join(' '));
+  const h = (_, o = {}, ...dz) => ({ dz: [...(o.text ? [o.text] : []), ...dz.filter(Boolean)] });
+  const { wlPozaTrescia } = new Function('h', 't', src + '\nreturn { wlPozaTrescia };')(h, (x) => x);
+  assert.equal(tx(wlPozaTrescia({ cechy: { tresc: 'audyt, dla @Fable też', wola: ['Opus Code', 'Fable', 7, ' '] } })), 'woła: Opus Code');
+  assert.equal(wlPozaTrescia({ cechy: { tresc: 'hej @opus code', wola: ['Opus Code'] } }), null);
+  assert.equal(wlPozaTrescia({ cechy: { tresc: 'bez wołania', wola: 'Fable' } }), null);
+});

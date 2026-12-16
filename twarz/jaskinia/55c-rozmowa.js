@@ -373,6 +373,8 @@ function renderRozmowa(box, c) {
     if (na && poprzednie !== na.id) el.append(h('button', { class: 'rz-q', type: 'button', title: t('Pokaż słowo, na które to odpowiada'), text: '↪ ' + rzAutor(na).imie + ': ' + String(na.cechy.tresc).replace(/\s+/g, ' ').slice(0, 160),
       onclick: () => { const cel = watek.querySelector('#rz-' + na.id); if (cel) { cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } } }));
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    const kogo = wlPozaTrescia(s); // 55f-wolanie.js
+    if (kogo) el.append(kogo);
     const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
     if (praca) el.append(praca);
     const ak = h('div', { class: 'rz-ak' });
