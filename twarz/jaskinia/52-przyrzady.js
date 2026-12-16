@@ -535,7 +535,8 @@ function guestHost() {
     // reads and never writes
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
-    czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
+    czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia', 'plik'],
+    czytajBajty: readFileForGuest,
     umie: ['look', 'export_file'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
@@ -667,6 +668,44 @@ function readForGuest(o, path) {
   guestQueue = run.catch(() => {});
   return run;
 }
+const GOSC_BAJTY_BUDZET = 12 * 1024 * 1024;
+const GOSC_TYPY_PLIKOW = new Set(['font/woff2', 'font/woff', 'font/ttf', 'font/otf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'application/octet-stream']);
+let guestBytesRead = 0;
+
+function readFileForGuest(o, rzecz, odcisk) {
+  const run = guestQueue.then(() => readFileForGuestNow(o, rzecz, odcisk));
+  guestQueue = run.catch(() => {});
+  return run;
+}
+
+async function readFileForGuestNow(o, rzecz, odcisk) {
+  if (!o?.gosc?.id || !/^[0-9a-z]{26}$/.test(String(o.gosc.id))) throw new Error(t('to okno nie ma tożsamości narzędzia'));
+  if (typeof rzecz !== 'string' || !/^[0-9a-z]{26}$/.test(rzecz) || typeof odcisk !== 'string' || !/^[0-9a-f]{64}$/.test(odcisk)) {
+    throw new Error(t('plik wymaga identyfikatora i dokładnego odcisku'));
+  }
+  if (guestRows >= GOSC_BUDZET) throw new Error(t('narzędzia w oknach osiągnęły budżet odczytu Miejsca; przeładuj stronę, jeśli to celowe'));
+  if (guestBytesRead >= GOSC_BAJTY_BUDZET) throw new Error(t('narzędzia w oknach odczytały już 12 MiB plików od otwarcia tej strony; przeładuj stronę, jeśli to celowe'));
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const url = new URL('/api/srodowisko/bajty', location.href);
+  url.searchParams.set('rzecz', rzecz);
+  url.searchParams.set('odcisk', odcisk);
+  const r = await fetch(url.href, { headers: { accept: '*/*', 'x-gosc': o.gosc.id }, cache: 'no-store', signal });
+  const kosztWierszy = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
+  guestRows += kosztWierszy ? Number(kosztWierszy[1]) : 50;
+  if (!r.ok) {
+    const d = await r.json().catch(() => null);
+    throw new Error((d && (d.blad || d.error)) || t('Miejsce odmówiło bajtów pliku: {0}', r.status));
+  }
+  const typ = (r.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+  const etag = (r.headers.get('etag') || '').replace(/^"(.*)"$/, '$1');
+  if (!GOSC_TYPY_PLIKOW.has(typ) || etag !== odcisk) throw new Error(t('Miejsce zwróciło niezgodny typ albo odcisk pliku'));
+  const bajty = await r.arrayBuffer();
+  if (bajty.byteLength < 1 || bajty.byteLength > 1_500_000) throw new Error(t('plik jest pusty albo przekracza 1 500 000 bajtów'));
+  if (guestBytesRead + bajty.byteLength > GOSC_BAJTY_BUDZET) throw new Error(t('odczyt przekroczył wspólny limit 12 MiB plików tej strony'));
+  guestBytesRead += bajty.byteLength;
+  return { bajty, typ, odcisk: etag };
+}
+
 async function readForGuestNow(o, path) {
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }

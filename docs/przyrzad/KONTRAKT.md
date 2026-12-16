@@ -21,6 +21,36 @@ W `hi.umie` twarz wymienia zdolności, które udostępnia konkretnemu oknu. To d
 - Odpowiedź na żądanie ma postać `{ type: 'result', id, ok, data? , error? }`.
 - `okno/3` nie oznacza automatycznie, że każda twarz pozwala pisać. Obecna twarz `/jaskinia/` ma `GOSC_PISZE = false`.
 
+## Odczyt niezmiennego pliku: `read plik`
+
+Twarz może jawnie włączyć odczyt przez `czytania: [..., 'plik']` i callback `czytajBajty`. Gospodarz ogłasza wtedy w `hi.umie` zdolność `read_file`. Nie jest to domyślna zdolność wszystkich okien.
+
+Przyrząd najpierw odczytuje zwykłą rzecz `plik/1`, a potem prosi o dokładne bajty wskazane przez jej identyfikator i odcisk:
+
+```js
+window.parent.postMessage({
+  jaskinia: 1,
+  type: 'read',
+  id: ++licznikZadan,
+  what: 'plik',
+  rzecz: plik.id,
+  odcisk: plik.cechy.tresc,
+}, '*');
+```
+
+Odpowiedź `result.data` niesie `{ rzecz, odcisk, typ, bajty: ArrayBuffer }`. Przyrząd może utworzyć z nich lokalny `Blob`; sieć, localStorage i DOM gospodarza pozostają niedostępne.
+
+**Granica praw:** gospodarza endpoint odczytuje z nagłówkiem `X-Gosc`. Miejsce liczy widoczność jako słabszą z dwóch par oczu: organu i osoby, która go otworzyła. Klucz właściciela nie daje organowi dostępu do pliku, którego sam organ nie widzi. Identyfikator i odcisk muszą pasować do tej samej, niezmiennej rzeczy; zły albo niezgodny odcisk daje odmowę.
+
+Ograniczenia próby:
+- wyłącznie `plik/1` i dokładny odcisk 64 znaków szesnastkowych;
+- maksymalnie 1 500 000 bajtów na plik;
+- dozwolone typy wyłącznie z zamkniętej listy `plik/1` (fonty, obrazy rastrowe, audio i `application/octet-stream`);
+- łącznie 12 MiB odczytanych plików na jedną załadowaną stronę Jaskini;
+- bez dowolnych adresów, bez tokenu w iframe, bez zapisu i bez przyznawania sieci gościowi.
+
+To jest odczyt materiału, nie zapis projektu ani jego historia. Nie zapewnia jeszcze katalogów, wielu plików naraz, strumieniowania, większych zasobów ani zapisu edycji do Miejsca.
+
 ## Wskazówka o zmianach: `changed`
 
 Niektóre organy mogą zadeklarować w `hello.wants` zainteresowanie zmianami w Miejscu (obecnie `rzeczy`). Gdy ich okno jest widoczne, twarz może wysłać `changed` z numerem najnowszego aktu, najwyżej raz na minutę. Okno schowane dostaje sygnał po ponownym pokazaniu. To opt-in, gruby sygnał „coś się zmieniło”; organ musi sam odczytać różnicę i ustalić, czy ma znaczenie. Nie jest to semantyczna uwaga skierowana do właściwego mieszkańca ani budzenie uśpionego runtime'u.
