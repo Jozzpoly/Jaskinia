@@ -15,8 +15,9 @@
 //   siatki():  tor siatki, w którym stał sam panel, znika (gdy reszta układa się sama) albo ma 0 px (gdy stoi na numerach
 //              linii lub nazwanych polach). Liczone od nowa, gdy zmieni się okno albo zestaw paneli, więc reguły @media żyją;
 //   niskie():  element wysoki dokładnie na całe okno dostaje to okno bez dolnego panelu.
-// W małym oknie środek ma zostać do pracy (80 px): panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno
+// Środek zostaje do pracy (200 px, w małym oknie 35% okna): panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno
 // urośnie. Jego zapisany stan się nie zmienia, a panel otwarty ręką albo klawiszem ma pierwszeństwo przed resztą.
+// Panel z hidden znika razem z ramą i oddaje miejsce.
 // Stan żyje w atrybutach samego panelu (data-jk-rozmiar, data-jk-zwiniety): narzędzie czyta je i wpisuje, kiedy chce, także
 // później, gdy gospodarz odda mu zapisany stan. Po geście człowieka na panelu idzie CustomEvent „jk:panel” (bąbelkuje).
 // Pasek i uchwyt są osobnym elementem <jk-rama> z własnym cieniem: style narzędzia ich nie psują, a przerysowanie wnętrza
@@ -65,7 +66,7 @@ function rama(p){
 var r=D.createElement("jk-rama"),c=r.attachShadow({mode:"open"}),d=null;c.innerHTML=${JSON.stringify(CIEN)};
 var u=c.querySelector(".u");r.b=c.querySelector("b");r.k=c.querySelector("button");r.u=u;r.t=u.firstChild;
 r.k.onclick=function(){przelacz([p]);};
-u.onpointerdown=function(e){if(e.button)return;e.preventDefault();u.setPointerCapture(e.pointerId);u.className="u c";d={x:e.clientX,y:e.clientY,g:r.g,r:roz(p),z:r.z};};
+u.onpointerdown=function(e){if(e.button)return;u.setPointerCapture(e.pointerId);u.className="u c";d={x:e.clientX,y:e.clientY,g:r.g,r:roz(p),z:r.z};};
 u.onpointermove=function(e){if(!d)return;var s=str(p),q=s==="lewy"?e.clientX-d.x:s==="prawy"?d.x-e.clientX:d.y-e.clientY;
 if(!d.m&&Math.abs(q)<4)return;d.m=1;var g=Math.round(Math.min(d.g+q,r.x));if(g<MIN[s])stan(p,1,d.r);else{if(r.z)ost=p;stan(p,0,g);}};
 u.onpointerup=u.onpointercancel=function(e){var t=d;d=null;u.className="u";if(!t)return;if(t.m)powiedz(p);else if(t.z&&e.type==="pointerup")przelacz([p]);};
@@ -90,17 +91,18 @@ o+=v+d;});});
 plan.forEach(function(k,g){Object.keys(k).forEach(function(n){var e=k[n],t=e.t.map(function(x,i){return e.i.indexOf(i)<0?x:e.auto?"":"0px";}).join(" ").trim();g.style.setProperty(n,t||"none");G.push([g,n]);});});
 return function(){l.forEach(function(p,i){p.scrollTop=y[i];});};}
 function niskie(l,dol){
-N.forEach(function(e){e.style.maxHeight="";});N=[];if(!dol)return;
+N.forEach(function(e){e[0].style.removeProperty(e[1]);});N=[];if(!dol)return;
 var k=[].slice.call(D.body.children);l.forEach(function(p){for(var e=p.parentNode;e&&e!==D.body;e=e.parentNode)k.push(e);});
-N=k.filter(function(e){return l.indexOf(e)<0&&e.tagName!=="JK-RAMA"&&Math.abs(e.offsetHeight-innerHeight)<2;});N.forEach(function(e){e.style.maxHeight="calc(100vh - "+dol+"px)";});}
+k.forEach(function(e){if(l.indexOf(e)<0&&e.tagName!=="JK-RAMA"&&Math.abs(e.offsetHeight-innerHeight)<2)N.push([e,parseFloat(getComputedStyle(e).minHeight)>innerHeight-2?"min-height":"max-height"]);});
+N.forEach(function(e){e[0].style.setProperty(e[1],"calc(100vh - "+dol+"px)");});}
 function uklad(){
 czeka=0;var b=D.body;if(!b)return;
-var l=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return MIN[str(p)]||str(p)==="srodek";});
+var l=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return !p.hidden&&(MIN[str(p)]||str(p)==="srodek");});
 if(!l.length&&!byl)return;
 P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delete(p);daj(p,{});}});
 var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),wroc=kl!==klucz&&siatki(l);klucz=kl;
 if(szer!==innerWidth){szer=innerWidth;ost=null;}
-var pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth-80,innerHeight-80];pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
+var pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth,innerHeight].map(function(x){return Math.round(x-Math.min(200,x*.35));});pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
 pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;
 r.z=zw(p)||x<MIN[s]&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
 Object.keys(m).forEach(function(s){pan.forEach(function(p){if(str(p)!==s)return;
@@ -127,7 +129,7 @@ if(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||t.tagName==="INPU
 setTimeout(function(){if(!e.defaultPrevented)przelacz([].slice.call(D.querySelectorAll("[data-jk-panel="+s+"]")));},0);
 });
 addEventListener("resize",uklad);
-new MutationObserver(function(){if(!czeka){czeka=1;requestAnimationFrame(uklad);}}).observe(D,{childList:true,subtree:true,attributes:true,attributeFilter:["data-jk-panel","data-jk-nazwa","data-jk-rozmiar","data-jk-zwiniety"]});
+new MutationObserver(function(){if(!czeka){czeka=1;requestAnimationFrame(uklad);}}).observe(D,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","data-jk-panel","data-jk-nazwa","data-jk-rozmiar","data-jk-zwiniety"]});
 })();`.replace(/\n/g, '');
 
 export const WSTAWKA_PANELI = `<style id="jaskinia-panele">${STYL}</style><script id="jaskinia-panele-skrypt">${SKRYPT}</script>`;

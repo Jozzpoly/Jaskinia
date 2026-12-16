@@ -161,7 +161,10 @@ test('KG8. T przełącza lewy, N prawy; reszta narzędzia dostaje miejsce; klawi
   assert.equal(odstep()[1], '18px', 'po ruszeniu suwaka N dalej działa');
 
   prawy.removeAttribute('data-jk-zwiniety'); prawy.setAttribute('data-jk-rozmiar', 5000); s.klatka();
-  assert.equal(odstep()[1], '660px', 'za duży zapis zostawia środkowi 80 px');
+  assert.equal(odstep()[1], '540px', 'za duży zapis zostawia środkowi 200 px');
+  prawy.hidden = true; s.klatka();
+  assert.deepEqual([s.ramy().length, odstep()[1]], [2, ''], 'hidden chowa panel razem z ramą i oddaje miejsce');
+  prawy.hidden = false; s.klatka();
   for (const p of [lewy, prawy, dolny]) p.remove();
   s.klatka();
   assert.deepEqual([s.ramy().length, ...odstep()], [0, '', '', undefined], 'bez paneli nie zostaje po nich nic');
@@ -172,11 +175,11 @@ test('KG9. małe okno: panel bez miejsca staje się uchwytem, nie traci zapisu, 
   const lewy = s.panel('lewy'), prawy = s.panel('prawy');
   s.klatka();
   const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight];
-  assert.deepEqual(odstep(), ['260px', '18px'], 'oba się nie mieszczą: drugi czeka jako uchwyt');
+  assert.deepEqual(odstep(), ['242px', '18px'], 'oba się nie mieszczą: drugi czeka jako uchwyt');
   assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu zostaje: otwarty');
   s.klawisz('n');
-  assert.deepEqual(odstep(), ['18px', '260px'], 'N otwiera prawy, a lewy ustępuje');
+  assert.deepEqual(odstep(), ['18px', '242px'], 'N otwiera prawy, a lewy ustępuje');
   assert.equal('data-jk-zwiniety' in lewy.at, false);
   s.klawisz('n');
-  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['260px', '18px', ''], 'N zwija prawy, lewy wraca sam');
+  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['242px', '18px', ''], 'N zwija prawy, lewy wraca sam');
 });
