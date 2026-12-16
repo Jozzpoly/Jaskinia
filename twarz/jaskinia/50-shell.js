@@ -362,7 +362,8 @@ function makeWin(id) {
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
     // one stop of any wheel counts the same: a wheel that counts in lines or pages (Firefox) gave a stop of 3 that the
-    // rounding swallowed; the wall and Przestrzeń count it so already (Muse's second line on #260, 16 Dec)
+    // rounding swallowed (Muse's second line on #260, 16 Dec); the Przestrzeń counts so, and the wall too (it counted only
+    // lines until a second line on a letter found it, the same day)
     const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), -120, 120), f = Math.exp(-dy * 0.0011);
     // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
     // the wheel over the map glides
