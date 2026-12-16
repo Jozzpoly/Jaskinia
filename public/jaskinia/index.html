@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T09:07Z">
+<html lang="pl" data-build="8.0 2026-12-16T09:12Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T09%3A07Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T09%3A12Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1084,6 +1084,9 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* the card inside answers to the panel's width, as it does in a narrow Karta window (container „win”, like .wz) */
 .win > .wpn > .wpn-in { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; container: win / inline-size; }
 .wtools .b-pn.on { color: var(--hand); }
+/* the border of a chat under a window says it stretches by the cursor, like the borders between windows; the grip bar
+   shows only under the hand (8 Dec: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”) */
+@media (pointer: fine) { .jk .wczat-u::after { opacity: 0; transition: opacity .12s; } .jk .wczat-u:hover::after, .jk .wczat-u:active::after { opacity: 1; } }
 .jk-uwaga { width: min(440px, calc(100vw - 24px)); }
 .jk-uwaga h3 { margin: 0 0 4px; }
 .jk-uwaga .uw-dokad { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
@@ -2104,6 +2107,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
   :root[data-density="zwarta"] .wtools > :not(.b-more) { opacity: 0; transition: opacity .12s; }
   :root[data-density="zwarta"] .whead:hover .wtools > *, :root[data-density="zwarta"] .whead:focus-within .wtools > *,
   :root[data-density="zwarta"] .win.zoomed .wtools > .wzoom { opacity: 1; }
+  /* the chat bubble beside the tools keeps as quiet as they do (a blind hand, 16 Dec: four or five bubbles at once, one in
+     every header; the old had none); an open chat keeps its bubble lit, as the way to close it */
+  :root[data-density="zwarta"] .whead > .wcz:not(.on) { opacity: 0; transition: opacity .12s; }
+  :root[data-density="zwarta"] .whead:hover > .wcz, :root[data-density="zwarta"] .whead:focus-within > .wcz { opacity: 1; }
   :root[data-density="zwarta"] .wback { padding: 1px 9px 1px 6px; font-size: 11.5px; }
   :root[data-density="zwarta"] .jk-bar { gap: 6px; padding-inline: 4px 8px; }
   :root[data-density="zwarta"] .jk-brand { padding: 3px 6px; gap: 6px; border-radius: 6px; }
