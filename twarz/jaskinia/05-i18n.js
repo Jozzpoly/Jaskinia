@@ -976,7 +976,7 @@ const EN = {
   '{0} temu': '{0} ago',
   'sprawdzone {0}': 'checked {0}',
   'na żywo': 'live',
-  'bez połączenia': 'offline',
+  'bez połączenia z domem': 'no connection to the house', 'dom dawno nie potwierdził danych': 'the house has not confirmed the data for long',
   '{0} (w {1} z {2} repo)': '{0} (in {1} of {2} repos)',
   'Ta strona słucha domu na żywo: nowe commity i zmiany pojawiają się w oknach bez odświeżania.': 'This page listens to the house live: new commits and changes appear in the windows without a reload.',
   'Połączenie na żywo z domem jest teraz zerwane; strona próbuje je odnowić, a do tego czasu nowe dane pokaże odświeżenie.': 'The live connection to the house is broken right now; the page keeps trying, and until then a reload shows new data.',

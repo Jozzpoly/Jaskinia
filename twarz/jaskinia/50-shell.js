@@ -152,19 +152,21 @@ function renderSnap() {
   const age = snapAgeDays();
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
-  const zyw = kanalStan === 'na-zywo' ? ' · ' + t('na żywo') : kanalStan === 'zerwany' ? ' · ' + t('bez połączenia') : '';
   const spr = Date.parse((Z && Z.sprawdzone) || '');
   if (Number.isFinite(spr)) {
     const wiek = (Date.now() - spr) / 864e5;
-    fill(el, h('small', { text: skad + ' · ' + t('sprawdzone {0}', agoShort(spr)) + zyw }), h('b', { text: dshort(new Date(spr)) }));
-    // the house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
-    el.classList.toggle('stale', wiek > 20 / 1440);
+    // a dot and how long ago: words and amber only when something is wrong (the list of 16 Dec, position 9: an amber sentence stood
+    // there every day). The house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
+    const stare = wiek > 20 / 1440;
+    fill(el, h('i', { class: 'snap-k' + (kanalStan === 'na-zywo' ? ' zywe' : ''), 'aria-hidden': 'true' }), h('b', { text: agoShort(spr) }),
+      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : t('dom dawno nie potwierdził danych') }) : null);
+    el.classList.toggle('stale', stare);
     el.classList.toggle('old', wiek > 1);
-    el.title = t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
+    el.title = skad + '. ' + t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr)))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
     return;
   }
-  fill(el, h('small', { text: skad + ' · ' + snapAgeText() + zyw }), h('b', { text: dshort(new Date(SNAP * 1000)) }));
+  fill(el, h('i', { class: 'snap-k', 'aria-hidden': 'true' }), h('b', { text: snapAgeText() }), h('small', { text: skad }));
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
