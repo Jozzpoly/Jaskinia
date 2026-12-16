@@ -179,14 +179,23 @@ async function npWroc(co, id, wersja, zgadza) {
 }
 /* The key of such a project is made of its name (worker/jaskinia-dane.mjs, rekordProjektu), so a new name is a new key. Whatever
    held the old key takes the new one before the windows draw, in every layout and also when the name was changed on another
-   device: the selection, pinned windows, tools opened for it, its card on the wall. All keys move at once, so two projects that
-   trade names do not run into each other. A selected project that was put away gives the selection to the latest one; windows
-   pinned to it wait for it. */
-let npKlucze = null;
+   device: the selection, pinned windows, tools opened for it, its card on the wall and its tile in the Przestrzeń. All keys move
+   at once, so two projects that trade names do not run into each other. A selected project that was put away gives the selection
+   to the latest one; windows pinned to it wait for it. */
+let npKlucze = null, npRodziny = null;
 function npPoDanych() {
   const teraz = new Map(Object.entries(npIdy()).map(([k, id]) => [id, k])), byly = npKlucze;
-  npKlucze = teraz;
+  const rodziny = new Map(REPOS.filter(r => r.projekt).map(r => [r.projekt, r.family])), bylyR = npRodziny;
+  npKlucze = teraz; npRodziny = rodziny;
   if (!byly || !store || !L) return;
+  // the Przestrzeń never moves a tile for new data, so a project that got another family leaves it and comes back in one go: it
+  // lies down among its new family instead of staying under the old heading
+  const inne = new Set([...rodziny].filter(([id, f]) => bylyR.has(id) && bylyR.get(id) !== f).map(([id]) => id));
+  if (inne.size) {
+    const wszystkie = REPOS.slice();
+    REPOS.splice(0, REPOS.length, ...wszystkie.filter(r => !inne.has(r.projekt)));
+    try { for (const p of PRZ.values()) p.inst?.naDane(); } finally { REPOS.splice(0, REPOS.length, ...wszystkie); }
+  }
   const m = new Map([...byly].filter(([id, k]) => teraz.has(id) && teraz.get(id) !== k).map(([id, k]) => [k, teraz.get(id)]));
   const na = k => (m.has(k) ? m.get(k) : k), sel = store.sel;
   if (m.size) {
@@ -199,6 +208,7 @@ function npPoDanych() {
       if (c && typeof c === 'object') { const ida = Object.keys(c).filter(k => m.has(k)).map(k => [m.get(k), c[k]]); for (const k of m.keys()) delete c[k]; for (const [k, v] of ida) c[k] = v; }
     }
     store.sel = na(store.sel);
+    for (const el of document.querySelectorAll('.prz-k[data-repo]')) el.dataset.repo = na(el.dataset.repo); // a tile lives by id and keeps the key it was born with
   }
   if (store.sel && !R[store.sel] && [...byly.values()].includes(store.sel)) store.sel = (D.repos.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0))[0] || {}).name || store.sel;
   if (store.sel !== sel) { updateSelStyle(); setAddress('#repo~' + store.sel); }
