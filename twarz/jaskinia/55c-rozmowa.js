@@ -26,7 +26,7 @@
 ICONS.t_rozmowa = 'M2.5 3h8.5v6H6l-2.5 2.2V9h-1z M11 5.5h2.5v6h-1v2l-2.3-2H7v-2';
 const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=300';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=cechy.imie,cechy.rola&ile=100';
-const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 8;
+const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho';
 const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
@@ -106,7 +106,7 @@ function rzDoczytajNazwy(ids) {
   for (const id of brak) RZ.pytane.add(id);
   Promise.all(brak.map(id => rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(id)).then(({ d }) => {
     const r = d && (d.rzecz || d);
-    if (r && r.id === id) RZ.nazwy[id] = { rodzaj: String(r.rodzaj || ''), tytul: lstr(r.tytul || (r.cechy && (r.cechy.nazwa || r.cechy.dla)) || id.slice(0, 8), 60) };
+    if (r && r.id === id) RZ.nazwy[id] = { rodzaj: String(r.rodzaj || ''), tytul: lstr(r.tytul || (r.cechy && (r.cechy.nazwa || r.cechy.imie || r.cechy.dla)) || id.slice(0, 8), 60) };
   }).catch(() => {}))).then(() => { lsSet(KEY_RZ_NAZWY, JSON.stringify(RZ.nazwy)); rzRysuj(); });
 }
 /* <rozmowa-watki> (worker/rozmowa-watki.test.mjs runs this part by itself)

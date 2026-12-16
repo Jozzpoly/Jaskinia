@@ -75,7 +75,7 @@ function czatPostaw(id, rt) {
   let kl = rzKlucz(czatRzecz(id).dotyczy);
   const co = setInterval(() => {
     if (RT.get(id) !== rt || !rt.el.isConnected) { czatZdejmij(id); return; }
-    if (document.hidden) return;
+    if (document.hidden || rt.el.hidden) return; // uśpione okno nie tyka (Neon, 16 XII)
     const k = rzKlucz(czatRzecz(id).dotyczy), ta = box.querySelector('.rz-in');
     if (k === kl || (ta && ta === document.activeElement && ta.value.trim())) return;
     kl = k; st.watek = null; c.rysuj();
