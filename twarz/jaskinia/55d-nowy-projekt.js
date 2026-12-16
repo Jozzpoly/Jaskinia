@@ -77,14 +77,15 @@ function nowyProjekt(at, anchor, zm) {
   };
   const zmien = async () => {
     trwa = true; zapiszB.disabled = true; stan.textContent = t('Zapisuję…');
-    let w, n, z;
+    let w, n, z, nowaR;
     try {
       if (!rz) await wczytaj();
       n = nazwa.value.trim(); z = zdanie.value.trim();
       if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina) { close(); return; }
       const cechy = { ...rz.cechy, nazwa: n, opis: z };
       if (!z) delete cechy.opis;
-      if (rodzina.value !== baza.rodzina) cechy.rodzina = rodzina.value;
+      nowaR = rodzina.value !== baza.rodzina ? rodzina.value : null;
+      if (nowaR) cechy.rodzina = nowaR;
       w = await npRuch({ op: npOp('npz'), co: 'poloz', rzecz: zm.projekt, wersja: rz.wersja, rodzaj: 'projekt/1', cechy });
     } catch (e) {
       let co = t('Nie zapisałem: {0}. Tekst zostaje tutaj.', String(e && e.message || e).slice(0, 200));
@@ -93,9 +94,11 @@ function nowyProjekt(at, anchor, zm) {
     }
     logEv(t('zmieniony projekt: {0}', n));
     stan.textContent = t('Zapisane. Czekam, aż okna to pokażą…');
-    const name = await npDoczekaj(zm.projekt, r => r.short === n && (r.desc || '') === z);
+    const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR);
+    const name = await npDoczekaj(zm.projekt, jakZapisany);
     close();
-    if (name) jtoast(t('Zapisane: „{0}”.', n), { label: t('Cofnij'), act: () => npWroc('cofnij', zm.projekt, w.wersja, r => r.short !== n || (r.desc || '') !== z || r.family !== rodzina.value) });
+    if (name && nowaR) pokazRzecz(zm.projekt); // another family is another place in the Przestrzeń: it shows where
+    if (name) jtoast(t('Zapisane: „{0}”.', n), { label: t('Cofnij'), act: () => npWroc('cofnij', zm.projekt, w.wersja, r => !jakZapisany(r)) }, 12000);
     else jtoast(t('Zapisane w domu, ale ta strona pokazuje jeszcze starą wersję. Przeładuj ją za chwilę.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000);
   };
   const ok = async () => {
@@ -174,14 +177,15 @@ async function npWroc(co, id, wersja, zgadza) {
   try { await npRuch({ op: npOp('npw'), co, rzecz: id, wersja }); }
   catch (e) { jtoast(e && e.status === 409 ? t('Nie cofnąłem: ktoś zmienił ten projekt po Tobie.') : t('Nie cofnąłem: {0}', String(e && e.message || e).slice(0, 200)), null, 8000); return; }
   const name = await npDoczekaj(id, zgadza);
-  if (name) { select(name, 'picker'); jtoast(t('Cofnięte: „{0}” jest jak przedtem.', R[name].short)); }
+  if (name) { select(name, 'picker'); pokazRzecz(id); jtoast(t('Cofnięte: „{0}” jest jak przedtem.', R[name].short)); }
   else jtoast(t('Cofnięte w domu, ale ta strona jeszcze tego nie pokazuje. Przeładuj ją za chwilę.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000);
 }
 /* The key of such a project is made of its name (worker/jaskinia-dane.mjs, rekordProjektu), so a new name is a new key. Whatever
    held the old key takes the new one before the windows draw, in every layout and also when the name was changed on another
-   device: the selection, pinned windows, tools opened for it, its card on the wall and its tile in the Przestrzeń. All keys move
-   at once, so two projects that trade names do not run into each other. A selected project that was put away gives the selection
-   to the latest one; windows pinned to it wait for it. */
+   device: the selection, pinned windows, tools opened for it, its card on the wall and its tile in the Przestrzeń; saved layouts,
+   the trash and the steps of Ctrl+Z too, so going back never brings a dead key. All keys move at once, so two projects that trade
+   names do not run into each other. A selected project that was put away gives the selection to the latest one; windows pinned to
+   it wait for it. */
 let npKlucze = null, npRodziny = null;
 function npPoDanych() {
   const teraz = new Map(Object.entries(npIdy()).map(([k, id]) => [id, k])), byly = npKlucze;
@@ -199,14 +203,15 @@ function npPoDanych() {
   const m = new Map([...byly].filter(([id, k]) => teraz.has(id) && teraz.get(id) !== k).map(([id, k]) => [k, teraz.get(id)]));
   const na = k => (m.has(k) ? m.get(k) : k), sel = store.sel;
   if (m.size) {
-    for (const sp of store.spaces) for (const w of [...Object.values((sp.L && sp.L.wins) || {}), ...((sp.L && sp.L.closed) || []).map(x => x && x.win)]) {
-      if (!w) continue;
+    const okno = w => {
       if (w.pin) w.pin = na(w.pin);
       if (w.lost && w.lost.pin) w.lost.pin = na(w.lost.pin);
-      if (w.st && w.st.project) w.st.project = na(w.st.project);
-      const c = w.st && w.st.cards;
+      if (w.st.project) w.st.project = na(w.st.project);
+      const c = w.st.cards;
       if (c && typeof c === 'object') { const ida = Object.keys(c).filter(k => m.has(k)).map(k => [m.get(k), c[k]]); for (const k of m.keys()) delete c[k]; for (const [k, v] of ida) c[k] = v; }
-    }
+    };
+    const przejdz = x => { if (!x || typeof x !== 'object') return; if (typeof x.type === 'string' && x.st && typeof x.st === 'object') okno(x); else for (const v of Object.values(x)) przejdz(v); };
+    przejdz([store.spaces, store.saved, store.trash, hist]);
     store.sel = na(store.sel);
     for (const el of document.querySelectorAll('.prz-k[data-repo]')) el.dataset.repo = na(el.dataset.repo); // a tile lives by id and keeps the key it was born with
   }
