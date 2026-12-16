@@ -75,6 +75,7 @@ const ICONS = {
   close: 'M4 4l8 8 M12 4l-8 8',
   plus: 'M8 3v10 M3 8h10',
   minus: 'M3 8h10',
+  minim: 'M4 12.5h8',
   chev: 'M4.5 6.5 8 10l3.5-3.5',
   more: 'M3.5 8h.01 M8 8h.01 M12.5 8h.01',
   pin: 'M6 2.5h4 M7 2.5v3.8L4.6 9h6.8L9 6.3V2.5 M8 9v4.5',
