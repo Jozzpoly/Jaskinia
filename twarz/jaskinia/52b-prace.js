@@ -45,7 +45,7 @@ function pracaJson(stan) {
     if (x === null || typeof x !== 'object') { if (typeof x === 'bigint' || typeof x === 'function' || typeof x === 'symbol' || (typeof x === 'number' && !Number.isFinite(x))) return { ok: false, powod: 'ksztalt' }; continue; }
     if (naDrodze.has(x)) return { ok: false, powod: 'ksztalt' };
     const p = Object.getPrototypeOf(x), lista = Array.isArray(x);
-    if (!lista && p !== Object.prototype && p !== null) return { ok: false, powod: 'pliki' };
+    if (!lista && p !== Object.prototype && p !== null) return { ok: false, powod: (typeof Blob === 'function' && x instanceof Blob) || (typeof FileList === 'function' && x instanceof FileList) ? 'pliki' : 'binarne' };
     if (++ile > 200000) return { ok: false, powod: 'duza' };
     naDrodze.add(x); stos.push([x, true]);
     if (lista) for (let i = 0; i < x.length; i++) { if (x[i] === undefined) return { ok: false, powod: 'ksztalt' }; stos.push([x[i], false]); }
@@ -412,20 +412,21 @@ function portretOkna(e, ms = 1600) {
 /* a picture from the sandbox is decoded and drawn again here, so the house keeps only pixels, and few of them */
 async function malyObraz(b) {
   if (!(b instanceof Blob) || !/^image\/(png|webp|jpeg)$/.test(b.type) || b.size > 12e6) return null;
+  let bmp = null;
   try {
-    const bmp = await createImageBitmap(b);
+    bmp = await createImageBitmap(b);
     for (const [szer, q] of [[480, 0.78], [400, 0.66], [320, 0.5]]) {
       const k = Math.min(1, szer / bmp.width, (szer * 0.7) / bmp.height), cv = h('canvas', { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
       cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
       const u = cv.toDataURL('image/webp', q);
       if (u.length <= PRACA_OBRAZ && pracaObrazOk(u)) return u;
     }
-  } catch { /* no picture, the work goes without it */ }
+  } catch { /* no picture, the work goes without it */ } finally { bmp?.close?.(); }
   return null;
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
 const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', binarne: 'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -636,7 +637,7 @@ function pracaPrzyPolu(id) {
     if (k === byl) return;
     byl = k;
     if (!jest) { fill(box); return; }
-    const napis = nie === 'brak' ? t('samo słowo: praca się nie wczytała') : nie === 'duza' ? t('samo słowo: ta praca jest za duża dla domu') : nie === 'ksztalt' ? t('samo słowo: tej pracy dom nie zapisałby wiernie') : nie ? t('samo słowo: praca z plikami zostaje w tej przeglądarce') : bez ? t('samo słowo, bez pracy') : p ? t('razem z pracą: {0}', p.nazwa) : t('razem z tym, co tu zbudowałeś');
+    const napis = nie === 'brak' ? t('samo słowo: praca się nie wczytała') : nie === 'duza' ? t('samo słowo: ta praca jest za duża dla domu') : nie === 'ksztalt' || nie === 'binarne' ? t('samo słowo: tej pracy dom nie zapisałby wiernie') : nie ? t('samo słowo: praca z plikami zostaje w tej przeglądarce') : bez ? t('samo słowo, bez pracy') : p ? t('razem z pracą: {0}', p.nazwa) : t('razem z tym, co tu zbudowałeś');
     fill(box, nie ? h('span', { class: 'pr-zeslowem bez nieda', title: nie === 'brak' ? '' : t(PRACA_POWODY[nie]) }, icon('t_praca', 12), h('span', { text: napis }))
       : h('button', { class: 'pr-zeslowem' + (bez ? ' bez' : ''), type: 'button', 'aria-pressed': String(!bez), title: t('Agenci dostaną razem ze słowem to, co widzisz w tym oknie. Kliknij, żeby to zmienić.'),
         onclick: () => { if (w.st.bezPracy) delete w.st.bezPracy; else w.st.bezPracy = 1; persist(); rysuj(); } }, icon('t_praca', 12), h('span', { text: napis })));

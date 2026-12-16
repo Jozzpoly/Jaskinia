@@ -1381,6 +1381,8 @@ const EN = {
   'samo słowo: ta praca jest za duża dla domu': 'the word alone: this work is too big for the house',
   'samo słowo: praca z plikami zostaje w tej przeglądarce': 'the word alone: a work with files stays in this browser',
   'Zdejmij z półki': 'Take off the shelf',
+  'To narzędzie trzyma pracę w postaci, której dom jeszcze nie przyjmuje (dane binarne zamiast zwykłego JSON-a). Zostaje w tej przeglądarce.': 'This tool keeps its work in a form the house does not take yet (binary data instead of plain JSON). It stays in this browser.',
+  'Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, w „Niezapisanych”.': 'The previous work stayed in this browser: {0} It lies in the Workshop, under “Not saved”.',
   'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.': 'There is a value in this work the house would not keep faithfully (infinity, for one). It stays in this browser.',
   'samo słowo: tej pracy dom nie zapisałby wiernie': 'the word alone: the house would not keep this work faithfully',
   'Zbudowałeś tu coś na cudzej wersji. Wybierz pod spodem: buduj dalej na tej albo wróć.': 'You built something on somebody’s version. Choose below: build on this one, or go back.',

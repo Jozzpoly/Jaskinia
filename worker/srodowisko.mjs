@@ -2570,7 +2570,7 @@ export class Srodowisko {
     // Gra przyjęta do projektu wskazuje dokładnie tę wersję kodu (projekt/1, zagraj: …/gosc/<zapis>). Gdy autor wydaje nową wersję
     // narzędzia, gosc/1 przestaje wskazywać starą, a gra, którą właściciel przyjął, znikała mu z 404 (Neon, 16 XII 2026, na żywym
     // domu przy „Stole Materii”). Pytanie idzie tylko wtedy, gdy żadne narzędzie kodu nie wskazuje; projektów jest kilkadziesiąt.
-    const wProjekcie = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.zagraj') LIKE ? LIMIT 1`, '%/gosc/' + zapis + '%').length > 0;
+    const wProjekcie = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND (json_extract(t.tresc, '$.cechy.zagraj') LIKE ? OR json_extract(t.tresc, '$.cechy.zagraj') LIKE ? OR json_extract(t.tresc, '$.cechy.zagraj') LIKE ?) LIMIT 1`, '%/gosc/' + zapis, '%/gosc/' + zapis + '?%', '%/gosc/' + zapis + '#%').length > 0;
     return wProjekcie ? z.tresc : null;
   }
 

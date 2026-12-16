@@ -27,14 +27,14 @@ async function oknoZamiast(id, typ, st, przed = null) { // przed(id of the new w
   if (e && e.gosc && e.pracaZmieniona && miejsceJa === true) {
     const r = await zostawPrace(e);
     if (r.ok && !r.bezZmian) jtoast(t('„{0}” zapisana w Jaskini.', r.nazwa), null, 4000);
-    else if (!r.ok) jtoast(t('Poprzednia praca została w tej przeglądarce: {0} Ctrl+Z ją przywraca.', r.powod), null, 9000);
+    else if (!r.ok) jtoast(phone ? t('Poprzednia praca została w tej przeglądarce: {0} Leży w Warsztacie, w „Niezapisanych”.', r.powod) : t('Poprzednia praca została w tej przeglądarce: {0} Ctrl+Z ją przywraca.', r.powod), null, 9000);
   }
   if (!L.wins[id]) return null;
   const nid = newWinId();
   if (przed) { await przed(nid); if (!L.wins[id]) return null; }
   const ok = commit(st && st.praca ? t('praca: {0}', st.praca.nazwa) : st ? t('narzędzie: {0}', st.title || '') : p ? t('do warsztatu z „{0}”', p.nazwa) : t('do warsztatu'), () => {
     const w = L.wins[id], f = L.floats.find(x => x.id === id);
-    L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(typ === 'przyrzad' && (w.czat || czatOdRazu(st)) ? { czat: w.czat || { h: 230 } } : {}) };
+    L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(typ === 'przyrzad' && (w.czat || czatOdRazu(st)) ? { czat: w.czat || { h: clamp(Math.round(innerHeight * 0.27), 165, 230) } } : {}) };
     if (f) f.id = nid; else L.tree = podmienLisc(L.tree, id, nid);
     if (L.max === id) L.max = nid;
     delete L.wins[id];
@@ -48,7 +48,7 @@ async function oknoZamiast(id, typ, st, przed = null) { // przed(id of the new w
    chat under it at once, for the owner and where there is room. Once he hides it, the next one opens without it, and back */
 function czatOdRazu(st) {
   const g = st && st.gosc && R_narzedzie(st.gosc.id);
-  return !!g && miejsceJa === true && !phone && prefs.czatNarz !== 0 && innerHeight >= 720 && polkaNarzedzia(g) === 'tworzenie';
+  return !!g && miejsceJa === true && !phone && prefs.czatNarz !== 0 && innerHeight >= 600 && polkaNarzedzia(g) === 'tworzenie';
 }
 const doWarsztatu = id => oknoZamiast(id, 'warsztat', null);
 function narzedzieSt(g, p) {

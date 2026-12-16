@@ -77,8 +77,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
-  // only a key pressed in this very tool, a moment ago: the keyboard stands in its frame. A tool does not take the screen by itself
-  if (d.type === 'skrot' && (document.activeElement !== e.frame || (navigator.userActivation && !navigator.userActivation.isActive))) return;
+  if (d.type === 'skrot' && document.activeElement !== e.frame) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);

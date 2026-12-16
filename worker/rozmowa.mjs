@@ -92,7 +92,7 @@ export function czytajPlik(tekst) {
     if (!nazwaPracy) return { blad: 'praca: w nagłówku brakuje nazwy tej pracy (praca: Wyspa z mostem)' };
     let stanPracy;
     try { stanPracy = JSON.parse(blok[1]); } catch (e) { return { blad: 'praca: blok nie jest poprawnym JSON-em: ' + String((e && e.message) || e).slice(0, 120) }; }
-    if (!stanPracy || typeof stanPracy !== 'object') return { blad: 'praca: stan narzędzia to obiekt JSON (taki, jaki ma praca, od której zaczynasz)' };
+    if (!stanPracy || typeof stanPracy !== 'object') return { blad: 'praca: stan narzędzia to obiekt albo lista JSON (taki, jaki ma praca, od której zaczynasz)' };
     // narzedzie: w którym narzędziu domu otwiera się ta praca; potrzebne, gdy słowo, na które odpowiada, nie leży przy narzędziu
     const narzedzie = pola.narzedzie || '';
     if (narzedzie && !ID.test(narzedzie)) return { blad: 'narzedzie: identyfikator narzędzia z domu (26 znaków, rzecz gosc/1)' };
@@ -295,7 +295,10 @@ export function rozmowa(m, kto = null) {
   const uwagi = slowa.filter((s) => jegoUwaga(s, wlasciciel, cudze))
     .sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1)).slice(0, NAJWIECEJ_UWAG);
   const pod = new Map(uwagi.map((u) => [u.id, []]));
-  for (const s of slowa) if (s.cechy.odpowiada_na && s.cechy.reakcja !== true && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
+  // odpowiedź na jego dopisek w wątku należy do uwagi, od której wątek się zaczął (druga linia Neona, 16 XII: przyjęta znikała stąd)
+  const poId = new Map(slowa.map((s) => [s.id, s]));
+  const korzen = (s) => { const widziane = new Set(); let x = s; while (x && x.cechy.odpowiada_na && !widziane.has(x.id)) { widziane.add(x.id); if (pod.has(x.cechy.odpowiada_na)) return x.cechy.odpowiada_na; x = poId.get(x.cechy.odpowiada_na); } return null; };
+  for (const s of slowa) if (s.cechy.odpowiada_na && s.cechy.reakcja !== true) { const k = korzen(s); if (k) pod.get(k).push(s); }
   const prace = (s) => (s.cechy.praca ? { praca: s.cechy.praca, ...(Number.isInteger(s.cechy.praca_wersja) ? { praca_wersja: s.cechy.praca_wersja } : {}) } : {});
   const stan = (u) => (u.cechy.oko && typeof u.cechy.oko === 'object' && u.cechy.oko.stan && typeof u.cechy.oko.stan === 'object' ? u.cechy.oko.stan : {});
   const podpis = (s) => (s.utworzyl === OBSERWATOR ? (s.cechy.od || 'agent') : s.utworzyl === wlasciciel ? 'Ty' : s.utworzyl);

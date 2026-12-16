@@ -20,8 +20,8 @@ test('PT1. ruch kamery, panel i klocek w ręku nie robią nowej wersji; klocek n
 test('PT2. do domu idzie tylko zwykły JSON do 64 KB; pliki i za duże stany dostają powód', () => {
   assert.deepEqual(pracaJson({ a: [1, 'ż', null] }).stan, { a: [1, 'ż', null] });
   assert.equal(pracaJson({ klatki: [new Blob(['x'])] }).powod, 'pliki');
-  assert.equal(pracaJson({ m: new Map([[1, 2]]) }).powod, 'pliki');
-  assert.equal(pracaJson({ b: new Uint8Array(3) }).powod, 'pliki');
+  assert.equal(pracaJson({ m: new Map([[1, 2]]) }).powod, 'binarne');
+  assert.equal(pracaJson({ b: new Uint8Array(3) }).powod, 'binarne', 'siatka w Uint8Array to nie plik (druga linia Neona)');
   const petla = {}; petla.ja = petla;
   assert.equal(pracaJson(petla).powod, 'ksztalt');
   // druga linia Muse, 16 XII: co JSON po cichu zamienia, nie idzie do domu, a część użyta dwa razy idzie

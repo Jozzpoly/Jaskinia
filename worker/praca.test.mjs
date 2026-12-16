@@ -34,7 +34,7 @@ test('PR1. plik z pracą: nazwa w nagłówku i blok JSON na końcu; brak jednego
   assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x')).blad, /brak bloku/);
   assert.match(czytajPlik(plik(id, '', 'x', MAPA)).blad, /brakuje nazwy/);
   assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x', '{"v":1,')).blad, /nie jest poprawnym JSON-em/);
-  assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x', '7')).blad, /obiekt JSON/);
+  assert.match(czytajPlik(plik(id, 'praca: Wyspa\n', 'x', '7')).blad, /obiekt albo lista JSON/);
   assert.equal(czytajPlik(plik(id, 'praca: Wy\u202espa\u0007\n', 'x', MAPA)).praca.nazwa, 'Wyspa', 'bez znaków odwracających pismo i sterujących');
 });
 
@@ -144,6 +144,15 @@ test('PR9. praca pod słowem, które nie leży przy narzędziu: plik mówi w nag
   assert.equal((await jeden('n5', 'narzedzie: ' + gosc + '\n')).nowych, 1);
   const p = o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).find((x) => x.cechy.nazwa === 'Wyspa z jeziorem');
   assert.deepEqual([p.cechy.gosc, p.cechy.z, p.cechy.od], [gosc, undefined, 'Opus Code'], 'nowa praca, nie wersja czyjejś');
+});
+
+test('PR11. odpowiedź na jego dopisek w wątku widać przy uwadze, od której wątek się zaczął, razem ze stanem; pętla w danych nie zatrzymuje', async () => {
+  const { o, R, ok, slowo, gosc } = await swiat();
+  const dopisek = ok(await R('jozz', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'i jeszcze latarnia', dotyczy: [gosc], odpowiada_na: slowo } })).rzecz;
+  assert.equal((await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/latarnia.md', tekst: plik(dopisek, 'stan: zrobione\npraca: Z latarnią\n', 'Stoi na końcu mostu.', MAPA) }])).nowych, 1);
+  const u = rozmowa(o, 'jozz').uwagi.find((x) => x.id === slowo);
+  assert.deepEqual(u.odpowiedzi.map((x) => x.tresc), ['i jeszcze latarnia', 'Stoi na końcu mostu.']);
+  assert.deepEqual([u.stan.co, u.stan.od, typeof u.odpowiedzi[1].praca], ['zrobione', 'Opus Code', 'string']);
 });
 
 test('PR10. jedna praca wielu rąk: pracę położoną plikiem inny mieszkaniec zmienia od razu, każda ręka zostawia wersję, a spóźniona dowiaduje się o konflikcie', async () => {
