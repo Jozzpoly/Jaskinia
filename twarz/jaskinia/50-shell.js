@@ -1213,6 +1213,18 @@ function przyblizRodzineMapy(id, famId) {
     r2.body.scrollLeft += f2.left - b2.left - 6; r2.body.scrollTop += f2.top - b2.top - 6;
   }, 220);
 }
+/* the middle button takes over from a zoom still gliding: the zoom stays where it has come, rounded and saved, and the
+   hand moves the view at once (a blind hand, 16 Dec: the first drag right after the wheel did nothing; the map was still
+   gliding, so its window did not scroll yet, and the glide set the scroll under the hand on every frame). Registered
+   before the middle button's own drag (51-srodkowy.js), so that one finds a window that scrolls. */
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 1 || !doZoomu.size) return;
+  const id = e.target.closest?.('section.win')?.dataset.id;
+  if (!id || !doZoomu.has(id)) return;
+  przerwijZoom(id);
+  const w = L.wins[id];
+  if (w) setZoom(id, w.z, true, true);
+}, true);
 
 /* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
    His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
