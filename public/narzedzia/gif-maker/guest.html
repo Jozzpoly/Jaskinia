@@ -17,6 +17,15 @@
 @media(max-width:560px){.settings-row{grid-template-columns:1fr 1fr}.export-grid.glowne{grid-template-columns:1fr}}
 [hidden]{display:none!important} /* napis „Podgląd pojawi się tutaj” zostawał nad obrazem: display:flex wygrywał z hidden */
 .import-panel.zaladowane .dropzone{min-height:0;flex-direction:row;flex-wrap:wrap;padding:10px 14px;gap:10px}.import-panel.zaladowane .dropzone .drop-icon,.import-panel.zaladowane .dropzone .muted{display:none}.import-panel.zaladowane .actions{margin:0}
+/* 16 XII 2026: jedno spokojne zdanie o pracy, która wróciła z pamięci okna (pamiec.mjs) */
+.pamiec{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;font-size:12px}.pamiec.zle{border-left-color:var(--danger)}.pamiec .button{padding:6px 10px;font-size:11px}
+.import-status:empty{display:none}
+/* 16 XII 2026: w oknie Jaskini klatki i eksport są bocznymi panelami (data-jk-panel; granicę, zwijanie i klawisze T i N dokłada klocek domu,
+   który ustawia panelowi position:fixed). Bez klocka żadna z tych reguł nie działa. */
+.export-panel[style*="fixed"]{container-type:inline-size}.sequence-panel[style*="fixed"] .frame-list{max-height:none}
+@container (max-width:440px){.export-grid,.export-grid.glowne{grid-template-columns:minmax(0,1fr)}.option-row{display:grid;gap:10px}.export-actions .muted{min-width:0}.export-button{width:100%}.result{grid-template-columns:minmax(0,1fr)}}
+html[style*="--jk-lewo"] .preview-panel{container-type:inline-size}
+@container (max-width:400px){.settings-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 :root{--bg:var(--jk-tlo,#151513);--panel:var(--jk-plyta,#201f1b);--panel2:var(--jk-plyta,#282720);--line:var(--jk-linia,#3a382f);--muted:var(--jk-ciche,#a19b8e);--accent:var(--jk-akcent,#d99a51);--accent2:var(--jk-reka,#f0bb78)}
 body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
@@ -50,11 +59,12 @@ body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe
       <input id="file-input" type="file" multiple hidden>
       <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
       <div class="import-status" id="import-status" role="status" aria-live="polite">Oczekuję na pliki PNG.</div>
+      <div class="pamiec" id="pamiec" role="status" aria-live="polite" hidden><span id="pamiec-zdanie"></span><button class="button secondary" id="pamiec-ruch" type="button" hidden></button></div>
       <div class="import-status selftest-status" id="selftest-state" role="status" aria-live="polite" hidden></div>
     </section>
 
     <section class="workspace">
-      <section class="panel sequence-panel">
+      <section class="panel sequence-panel" data-jk-panel="lewy" data-jk-nazwa="Klatki" data-jk-rozmiar="280">
         <div class="section-heading">
           <div><p class="step">02 / KOLEJNOŚĆ</p><h2>Sekwencja</h2></div>
           <span class="muted" id="sequence-count">0 klatek</span>
@@ -91,7 +101,7 @@ body{font-family:var(--jk-kroj,system-ui,-apple-system,BlinkMacSystemFont,"Segoe
       </section>
     </section>
 
-    <section class="panel export-panel">
+    <section class="panel export-panel" data-jk-panel="prawy" data-jk-nazwa="Eksport" data-jk-rozmiar="280">
       <div class="section-heading">
         <div><p class="step">04 / EKSPORT</p><h2>Utwórz GIF</h2></div>
         <span class="format-chip">GIF 89a</span>
@@ -2831,10 +2841,101 @@ __mods["rachunki"] = __e;
 }
 {
 const __e = Object.create(null);
+// Pamięć GIF Makera (16 XII 2026, pomocnik Opusa Code): klatki, ich kolejność i ustawienia wracają po zamknięciu okna.
+// Powód: narzędzie w oknie Jaskini żyje w piaskownicy bez localStorage, więc 34 klatki ginęły razem z kartą. Stan trzyma
+// gospodarz (strona Jaskini, w tej przeglądarce), a rozmowa ma trzy słowa: remember, result, restore. Gospodarz, który nie
+// powie w „hi”, że umie remember, nie dostaje nic i narzędzie nic nie obiecuje.
+// Tu są kształt stanu, tempo wysyłania i zdania, bez DOM; app.mjs składa stan z ekranu i kładzie go z powrotem.
+// Gotowego GIF-a nie pamiętamy: z tych samych klatek i ustawień wychodzi bajt w bajt ten sam plik.
+
+const WERSJA_STANU = 1;
+const LIMIT_PAMIECI = 64 * 1024 * 1024;
+
+// Nieznany albo uszkodzony stan odrzucamy w całości: połowa czyjejś pracy udająca całość jest gorsza niż jej brak.
+function dobryStan(stan) {
+  if (!stan || typeof stan !== 'object' || stan.v !== WERSJA_STANU || !Array.isArray(stan.pliki) || !stan.pliki.length) return false;
+  if (!stan.pliki.every((p) => p && typeof p.nazwa === 'string' && (p.dane instanceof Blob || typeof p.blad === 'string'))) return false;
+  const ile = stan.pliki.length;
+  return Array.isArray(stan.kolejnosc) && new Set(stan.kolejnosc).size === stan.kolejnosc.length
+    && stan.kolejnosc.every((i) => Number.isInteger(i) && i >= 0 && i < ile);
+}
+
+function razemBajtow(pliki) {
+  return pliki.reduce((suma, p) => suma + (p?.dane?.size || 0), 0);
+}
+
+function odmiana(n, jedna, kilka, wiele) {
+  if (n === 1) return jedna;
+  return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele;
+}
+
+function opisKlatek(n) {
+  return n + ' ' + odmiana(n, 'klatka', 'klatki', 'klatek');
+}
+
+// „z dzisiaj, 9:05”, „z wczoraj, 21:14”, „z 13 grudnia, 21:14”; zły albo brakujący czas nie psuje zdania
+function opisChwili(kiedy, teraz = new Date()) {
+  const d = new Date(kiedy ?? NaN);
+  if (Number.isNaN(d.getTime())) return 'z poprzedniej pracy';
+  const dni = Math.round((new Date(teraz.getFullYear(), teraz.getMonth(), teraz.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  const dzien = dni === 0 ? 'z dzisiaj' : dni === 1 ? 'z wczoraj'
+    : 'z ' + d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', ...(d.getFullYear() === teraz.getFullYear() ? {} : { year: 'numeric' }) });
+  return dzien + ', ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function zdanieWrocilo(klatek, kiedy, teraz) {
+  return odmiana(klatek, 'Wróciła ', 'Wróciły ', 'Wróciło ') + opisKlatek(klatek) + ' ' + opisChwili(kiedy, teraz) + '.';
+}
+
+function zdanieZaDuzo(bajty, limit = LIMIT_PAMIECI) {
+  const mb = (b) => (Math.ceil(b / 1048576 * 10) / 10).toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' MB';
+  return 'Tej pracy Jaskinia nie zapamięta: klatki mają razem ' + mb(bajty) + ', a mieści się ' + mb(limit) + '. Pracuj dalej, tylko pobierz GIF, zanim zamkniesz okno.';
+}
+
+// Wysyłanie: pierwsza zmiana po ciszy idzie prawie od razu (kto zaraz zamknie kartę, też odzyska pracę), następne najwyżej
+// raz na sekundę. Ostatni stan wygrywa, a składanie (kopiowanie klatek) starszego stanu przegrywa z nowszym. `zloz` oddaje stan, null (nie ma czego pamiętać) albo rzuca zdanie dla człowieka.
+function utworzPamiec({ wyslij, zloz, naWynik = () => {}, coIle = 1000, zegar = setTimeout, stopZegar = clearTimeout, czas = () => performance.now() }) {
+  let umie = false, brudne = false, czeka = null, nr = 0, ostatni = null, poszlo = -Infinity;
+  const poslij = (state) => { ostatni = 'pamiec-' + (++nr); poszlo = czas(); wyslij({ type: 'remember', id: ostatni, state }); };
+  async function teraz() {
+    czeka = null;
+    const moj = ++nr;
+    let stan;
+    try { stan = await zloz(); } catch (blad) { if (moj === nr) naWynik({ ok: false, zdanie: blad instanceof Error ? blad.message : String(blad) }); return; }
+    if (moj !== nr || !stan) return;
+    brudne = false;
+    poslij(stan);
+  }
+  const zaplanuj = () => { if (umie && czeka === null) czeka = zegar(teraz, Math.max(50, poszlo + coIle - czas())); };
+  return Object.freeze({
+    get umie() { return umie; },
+    powitanie(lista) { umie = Array.isArray(lista) && lista.includes('remember'); if (brudne) zaplanuj(); },
+    zmiana() { brudne = true; zaplanuj(); },
+    zapomnij() { if (czeka !== null) stopZegar(czeka); czeka = null; brudne = false; nr++; if (umie) poslij(null); },
+    wynik(w) {
+      if (!w || w.id !== ostatni) return;
+      naWynik(w.ok ? { ok: true } : { ok: false, zdanie: 'Jaskinia nie zapamiętała tej pracy: ' + (typeof w.error === 'string' && w.error ? w.error : 'nie powiedziała dlaczego') });
+    },
+  });
+}
+__e["dobryStan"] = dobryStan;
+__e["razemBajtow"] = razemBajtow;
+__e["opisKlatek"] = opisKlatek;
+__e["opisChwili"] = opisChwili;
+__e["zdanieWrocilo"] = zdanieWrocilo;
+__e["zdanieZaDuzo"] = zdanieZaDuzo;
+__e["utworzPamiec"] = utworzPamiec;
+__e["WERSJA_STANU"] = WERSJA_STANU;
+__e["LIMIT_PAMIECI"] = LIMIT_PAMIECI;
+__mods["pamiec"] = __e;
+}
+{
+const __e = Object.create(null);
 const { analyzeSequenceNames, naturalCompare } = __mods["sequence-names"];
 const { frameAtTime } = __mods["playback"];
 const { buildExportSequence, encodeGif } = __mods["gif-engine"];
 const { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } = __mods["rachunki"];
+const { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } = __mods["pamiec"];
 
 const importGuard = createImportGuard();
 async function hasPngFileSignature(file) {
@@ -3076,11 +3177,16 @@ function showFrame(index) {
   probe.src = url;
 }
 
+function pokazLiczbePlikow() {
+  $('file-count').textContent = state.files.length + ' plików' + (state.zapamietane ? ' · zapamiętane' : '');
+  $('file-count').title = state.zapamietane ? 'Te klatki wrócą, gdy zamkniesz to okno i otworzysz je znowu w tej przeglądarce.' : '';
+}
+
 function renderFrameList() {
   ui.frameList.replaceChildren();
   $('sequence-count').textContent = state.frames.length + ' klatek';
   $('total-frames').textContent = '/ ' + (state.frames.length || '—');
-  $('file-count').textContent = state.files.length + ' plików';
+  pokazLiczbePlikow();
   if (!state.frames.length) {
     const empty = document.createElement('li');
     empty.className = 'empty';
@@ -3150,6 +3256,11 @@ function moveFrame(from, to) {
   renderFrameList();
   showFrame(to);
   updateControls();
+  powiedzRecznaKolejnosc();
+  pamiec.zmiana();
+}
+
+function powiedzRecznaKolejnosc() {
   $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
   $('sequence-notice').className = 'notice';
   $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
@@ -3166,6 +3277,7 @@ function skipFrame(index) {
   showFrame(state.currentIndex);
   $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
   $('sequence-notice').className = 'notice';
+  pamiec.zmiana();
 }
 
 function stopPlayback() {
@@ -3236,6 +3348,10 @@ async function importFiles(fileList) {
     status('Nie wybrano plików.', true);
     return;
   }
+  ruszone = true;
+  state.zapamietane = false;
+  poprzednia = null; // nowy materiał zastępuje to, co wróciło z pamięci
+  powiedzPamiec('');
   state.files = [];
   state.frames = [];
   state.candidates = [];
@@ -3256,6 +3372,7 @@ async function importFiles(fileList) {
     updateControls();
     showFrame(state.currentIndex);
     poImporcie();
+    pamiec.zmiana();
     const broken = state.files.length - valid;
     const notes = [];
     if (broken) notes.push('nieczytelne PNG: ' + broken);
@@ -3269,7 +3386,14 @@ async function importFiles(fileList) {
 function poImporcie() {
   if (!state.fpsReczny) ui.fps.value = String(fpsNaStart(state.frames.length));
   $('transparent-check').checked = state.frames.some((frame) => frame.alpha);
+  poZmianieKlatek();
+}
+// To samo po imporcie, po powrocie z pamięci i po „Zacznij od nowa”: tu ustawień już nie zgadujemy.
+function poZmianieKlatek() {
   $('background-input').disabled = $('transparent-check').checked;
+  $('background-value').textContent = $('background-input').value;
+  odswiezWygladzanie();
+  if (!state.exporting && $('result').hidden) $('export-status').textContent = state.frames.length ? '' : 'Dodaj klatki, aby rozpocząć eksport.'; // prosił o klatki, które już są
   document.querySelector('.import-panel').classList.toggle('zaladowane', state.frames.length > 0); // klatki są: pole wrzucania robi się wąskie
   odswiezPetle();
   zaplanujSzacunek();
@@ -3448,6 +3572,7 @@ ui.candidate.addEventListener('change', () => {
   showFrame(0);
   odswiezPetle();
   zaplanujSzacunek();
+  pamiec.zmiana();
 });
 
 $('dropzone').addEventListener('keydown', (event) => {
@@ -3534,6 +3659,158 @@ window.addEventListener('pagehide', () => {
 $('background-input').disabled = $('transparent-check').checked;
 updateControls();
 setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+
+// ---------- Pamięć pracy (pamiec.mjs): tylko w oknie, którego gospodarz umie „remember”. Plik otwarty sam działa jak dotąd. ----------
+const POLA = { fps: 'fps-input', tryb: 'playback-mode', jakosc: 'quality-select', nazwa: 'filename-input', skala: 'scale-select', dopasowanie: 'fit-select',
+  tlo: 'background-input', przezroczyste: 'transparent-check', wygladzanie: 'dither-check', petla: 'loop-check' };
+const NAPISY = ['sequence-notice', 'sort-state', 'file-count', 'import-status', 'export-status'].map((id) => [$(id), $(id).textContent, $(id).className]);
+const kopie = new WeakMap(); // plik z dysku -> jego bajty w przeglądarce: zapis nie zależy od tego, co stanie się z plikiem później
+let poprzednia = null; // { stan, kiedy }: praca, którą można jeszcze przywrócić
+let wraca = false;
+let ruszone = false; // zrobił już coś w tym oknie: pamięć niczego mu wtedy nie podmienia
+// Boczne panele (data-jk-panel, klocek domu) zostawiają w środku miejsce na podgląd tylko w szerokim oknie; w wąskim wraca układ jeden pod drugim.
+const boki = [...document.querySelectorAll('[data-jk-panel]')].map((panel) => [panel, panel.dataset.jkPanel]), szeroko = matchMedia('(min-width: 900px)');
+function ulozBoki() { for (const [panel, strona] of boki) { if (szeroko.matches) panel.dataset.jkPanel = strona; else panel.removeAttribute('data-jk-panel'); } }
+szeroko.addEventListener('change', ulozBoki);
+ulozBoki();
+document.addEventListener('jk:panel', () => pamiec.zmiana()); // przeciągnięta granica albo zwinięcie: też jego układ pracy
+const pamiec = utworzPamiec({
+  zloz: stanDoPamieci,
+  wyslij: (wiadomosc) => window.parent.postMessage({ jaskinia: 1, ...wiadomosc }, '*'),
+  naWynik: ({ ok, zdanie }) => {
+    if (!ok) powiedzPamiec(zdanie, null, true);
+    else if ($('pamiec').classList.contains('zle')) powiedzPamiec('');
+    state.zapamietane = ok && state.files.length > 0;
+    if (state.files.length) pokazLiczbePlikow();
+  },
+});
+
+async function stanDoPamieci() {
+  if (!state.files.some((item) => item.valid)) return null; // same ustawienia albo upuszczony nie ten plik nie nadpisują zapamiętanej pracy
+  const pliki = [...state.files], miejsce = new Map(pliki.map((item, i) => [item, i]));
+  const ustawienia = Object.fromEntries(Object.entries(POLA).map(([klucz, id]) => [klucz, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
+  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia,
+    panele: Object.fromEntries(boki.map(([panel, strona]) => [strona, { rozmiar: Number(panel.dataset.jkRozmiar) || null, zwiniety: panel.hasAttribute('data-jk-zwiniety') }])) };
+  const razem = pliki.reduce((suma, item) => suma + (item.valid ? item.file.size : 0), 0);
+  if (razem > LIMIT_PAMIECI) throw new Error(zdanieZaDuzo(razem));
+  stan.pliki = [];
+  for (const { file, valid, error } of pliki) {
+    const opis = { nazwa: file.name, sciezka: filePath(file), typ: file.type, zmieniony: file.lastModified };
+    if (!valid) { stan.pliki.push({ ...opis, blad: String(error || 'Nie można odczytać obrazu.') }); continue; }
+    if (!kopie.has(file)) {
+      try { kopie.set(file, new Blob([await file.arrayBuffer()], { type: file.type })); }
+      catch { throw new Error('Tej pracy Jaskinia nie zapamięta: plik ' + file.name + ' zmienił się na dysku. Wrzuć klatki jeszcze raz.'); }
+    }
+    stan.pliki.push({ ...opis, dane: kopie.get(file) });
+  }
+  return stan;
+}
+
+function plikZPamieci({ nazwa, sciezka, typ, zmieniony, dane }) {
+  const plik = new File(dane ? [dane] : [], nazwa, { type: String(typ || ''), lastModified: Number(zmieniony) || 0 });
+  if (sciezka && sciezka !== nazwa) Object.defineProperty(plik, 'webkitRelativePath', { value: String(sciezka) }); // katalog rozróżnia grupy klatek
+  if (dane) kopie.set(plik, dane);
+  return plik;
+}
+
+async function przywroc({ stan, kiedy }) {
+  const token = importGuard.begin();
+  wraca = true;
+  status('Wraca poprzednia praca…');
+  try {
+    const pliki = stan.pliki.map(plikZPamieci);
+    const czytelne = await inspectFiles(pliki.filter((_, i) => stan.pliki[i].dane), () => importGuard.isCurrent(token));
+    if (!importGuard.isCurrent(token)) return; // w tej chwili wrzucił coś nowego: jego ruch wygrywa
+    const poPliku = new Map(czytelne.map((item) => [item.file, item]));
+    stopPlayback();
+    clearResult();
+    state.files = pliki.map((file, i) => poPliku.get(file) || { file, valid: false, error: stan.pliki[i].blad });
+    const analysis = analyzeSequenceNames(pliki);
+    state.candidates = analysis.candidates;
+    updateCandidateList(analysis);
+    if (stan.grupa === MANUAL) selectManual();
+    else selectCandidate(state.candidates.find((candidate) => candidate.id === stan.grupa));
+    const klatki = stan.kolejnosc.map((i) => state.files[i]);
+    if (klatki.length !== state.frames.length || klatki.some((frame, i) => frame !== state.frames[i])) { state.frames = klatki; powiedzRecznaKolejnosc(); }
+    for (const [klucz, id] of Object.entries(POLA)) {
+      const pole = $(id), wartosc = stan.ustawienia?.[klucz];
+      if (pole.type === 'checkbox') { if (typeof wartosc === 'boolean') pole.checked = wartosc; }
+      else if (typeof wartosc === 'string' && (pole.tagName !== 'SELECT' || [...pole.options].some((o) => o.value === wartosc))) pole.value = wartosc;
+    }
+    state.fpsReczny = stan.fpsReczny === true;
+    state.zapamietane = true;
+    document.querySelector('.wiecej').open = stan.wiecej === true;
+    for (const [panel, strona] of boki) {
+      const p = stan.panele?.[strona];
+      if (Number.isFinite(p?.rozmiar)) panel.dataset.jkRozmiar = String(p.rozmiar);
+      if (typeof p?.zwiniety === 'boolean') panel.toggleAttribute('data-jk-zwiniety', p.zwiniety);
+    }
+    state.currentIndex = Math.max(0, Math.min(Number.isInteger(stan.klatka) ? stan.klatka : 0, state.frames.length - 1));
+    renderFrameList();
+    updateControls();
+    showFrame(state.currentIndex);
+    highlightCurrentFrame(state.currentIndex);
+    poZmianieKlatek();
+    const zle = state.files.filter((item) => !item.valid).length;
+    status(zle ? 'Nieczytelne PNG: ' + zle : '', zle > 0);
+    poprzednia = { stan, kiedy };
+    powiedzPamiec(zdanieWrocilo(state.frames.length, kiedy), ['Zacznij od nowa', zacznijOdNowa]);
+  } catch (error) {
+    if (importGuard.isCurrent(token)) status('Poprzednia praca nie wróciła: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
+  } finally { wraca = false; }
+}
+
+// Zaczęcie od nowa czyści też pamięć gospodarza, ale do następnego importu da się je cofnąć jednym kliknięciem.
+function zacznijOdNowa() {
+  if (state.exporting) cancelExport();
+  const byla = poprzednia;
+  importGuard.begin();
+  stopPlayback();
+  clearResult();
+  Object.assign(state, { files: [], frames: [], candidates: [], currentIndex: 0, fpsReczny: false, zapamietane: false });
+  for (const id of Object.values(POLA)) {
+    const pole = $(id);
+    if (pole.tagName === 'SELECT') pole.selectedIndex = Math.max(0, [...pole.options].findIndex((o) => o.defaultSelected));
+    else { pole.value = pole.defaultValue; pole.checked = pole.defaultChecked; }
+  }
+  ui.candidate.replaceChildren(new Option('Najpierw dodaj pliki'));
+  renderFrameList();
+  ui.frameList.firstElementChild.textContent = 'Tutaj pojawią się klatki.';
+  updateControls();
+  showFrame(0);
+  poZmianieKlatek();
+  for (const [pole, napis, klasa] of NAPISY) { pole.textContent = napis; pole.className = klasa; }
+  $('progress-wrap').hidden = true;
+  $('current-frame').textContent = '—';
+  pamiec.zapomnij();
+  powiedzPamiec('Zaczynasz od nowa.', byla && ['Przywróć poprzednią pracę', async () => { await przywroc(byla); pamiec.zmiana(); }]);
+}
+
+function powiedzPamiec(zdanie, ruch = null, zle = false) {
+  const guzik = $('pamiec-ruch');
+  $('pamiec-zdanie').textContent = zdanie;
+  $('pamiec').hidden = !zdanie;
+  $('pamiec').classList.toggle('zle', zle);
+  guzik.hidden = !ruch;
+  guzik.textContent = ruch ? ruch[0] : '';
+  guzik.onclick = ruch ? ruch[1] : null;
+}
+
+if (window.parent !== window) window.addEventListener('message', (event) => {
+  const wiadomosc = event.data;
+  if (event.source !== window.parent || !wiadomosc || wiadomosc.jaskinia !== 1) return;
+  if (wiadomosc.type === 'hi') pamiec.powitanie(wiadomosc.umie);
+  else if (wiadomosc.type === 'result') pamiec.wynik(wiadomosc);
+  else if (wiadomosc.type === 'restore' && !poprzednia && !wraca) {
+    if (!dobryStan(wiadomosc.state)) { console.warn('GIF Maker: zapamiętany stan ma nieznany kształt, zostaje nietknięty'); return; }
+    const dawna = { stan: wiadomosc.state, kiedy: wiadomosc.at };
+    if (!ruszone) { void przywroc(dawna); return; }
+    // już coś robi: nic mu nie podmieniamy, tylko mówimy, że tamta praca czeka
+    poprzednia = dawna;
+    powiedzPamiec('Czeka poprzednia praca: ' + opisKlatek(dawna.stan.kolejnosc.length) + ' ' + opisChwili(dawna.kiedy) + '.', ['Przywróć', async () => { await przywroc(dawna); pamiec.zmiana(); }]);
+  }
+});
+for (const id of Object.values(POLA)) for (const typ of ['input', 'change']) $(id).addEventListener(typ, () => { ruszone = true; pamiec.zmiana(); });
 
 function decodeGifLzw(data, minimumCodeSize, expectedPixels) {
   const clearCode = 1 << minimumCodeSize;
