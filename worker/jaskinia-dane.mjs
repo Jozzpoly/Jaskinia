@@ -386,7 +386,10 @@ export class DaneJaskini {
         let czasy = null;
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
         // tylko projekty, które położył właściciel: ręka agenta nie dokłada mu projektu bez jego zgody
-        const projekty = srod.dla(null).wszystkie({ rodzaj: 'projekt/1' }).filter((p) => p.utworzyl === rdzen.wlasciciel);
+        const projekty = srod.dla(null).wszystkie({ rodzaj: 'projekt/1' }).filter((p) => p.utworzyl === rdzen.wlasciciel)
+          // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
+          // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
+          .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }));
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;

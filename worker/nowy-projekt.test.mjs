@@ -150,3 +150,29 @@ test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', ()
   assert.equal(rekordProjektu(p({ nazwa: '   ' }), { rodziny }), null);
   assert.equal(rekordProjektu({ ...p({ nazwa: 'A' }), odlozone: true }, { rodziny }), null);
 });
+
+test('NP-Z. adres gry wpisany wprost ręką agenta nie trafia pod „Zagraj”, także gdy projekt leży w Nowym (atak z 16 XII 2026)', async () => {
+  const { r, widok, ruch } = await dom();
+  const nowe = r.meta('obszar_nowe'), gra = () => widok().repos.at(-1).pages;
+  const j = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', obszar: nowe, cechy: { nazwa: 'Mój', zagraj: 'https://moja.test/gra/' } });
+  assert.equal(j.skutek, 'polozone', JSON.stringify(j));
+  assert.equal(gra(), 'https://moja.test/gra/');
+  const a = await ruch('agent-x', { co: 'poloz', rzecz: j.rzecz, wersja: j.wersja, obszar: nowe, rodzaj: 'projekt/1', cechy: { nazwa: 'Mój', zagraj: 'https://obca.test/' } });
+  assert.equal(a.skutek, 'polozone', 'w Nowym agent pisze wprost: ' + JSON.stringify(a));
+  assert.equal(widok().repos.length, 3, 'projekt stoi dalej');
+  assert.equal(gra(), null, 'ale bez adresu, którego właściciel nie widział');
+  const k = await ruch('jozz', { co: 'poloz', rzecz: j.rzecz, wersja: a.wersja, obszar: nowe, rodzaj: 'projekt/1', cechy: { nazwa: 'Mój', zagraj: 'https://moja.test/v2/' } });
+  assert.equal(k.ok, true, JSON.stringify(k));
+  assert.equal(gra(), 'https://moja.test/v2/');
+});
+
+test('NP-P. przyjęta propozycja wersji zostaje pod „Zagraj”', async () => {
+  const { widok, ruch } = await dom();
+  const j = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Mój' } });
+  const p = await ruch('agent-x', { co: 'poloz', rzecz: j.rzecz, wersja: j.wersja, rodzaj: 'projekt/1', cechy: { nazwa: 'Mój', zagraj: 'https://wersja.test/1/' } });
+  assert.equal(p.skutek, 'propozycja', JSON.stringify(p));
+  assert.equal(widok().repos.at(-1).pages, null, 'przed „Przyjmij” nic');
+  const w = await ruch('jozz', { co: 'przyjmij', propozycja: p.propozycja });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(widok().repos.at(-1).pages, 'https://wersja.test/1/');
+});
