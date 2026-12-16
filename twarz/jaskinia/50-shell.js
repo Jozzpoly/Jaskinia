@@ -284,6 +284,9 @@ function drawDividers(divs) {
     if (!el || !el.isConnected) {
       el = h('div', { class: 'jk-div', role: 'separator', tabindex: 0, 'aria-label': t('Granica między oknami. Przeciągnij, żeby zmienić proporcje; dwuklik wyrównuje; strzałki przesuwają.') });
       el.addEventListener('pointerdown', e => divDown(e, el));
+      // the cursor tells a crossing before the press: both ways
+      el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !drag) el.classList.toggle('kz', !!krzyzowka(el, e.clientX, e.clientY)); });
+      el.addEventListener('pointerleave', () => el.classList.remove('kz'));
       el.addEventListener('dblclick', () => { const n = el._dv.node; commit(t('wyrównanie dwóch części'), () => { n.r = 0.5; }); });
       el.addEventListener('keydown', e => {
         const dv0 = el._dv, k = e.key, step = e.shiftKey ? 0.1 : 0.02;
@@ -1330,13 +1333,27 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.ar
    go; just under it, it stands at the smallest (a blind hand, 15 Dec: with half the size as the line, a panel let go at
    85-170 px came back to 170 px, the „4 centymetry” he never wanted hanging). */
 const SQUEEZE = 24;
+/* where two borders meet (four windows, or a border ending on another), the press takes both, and the cursor says so before
+   the press (a blind hand, 16 Dec: where four windows met, the cursor said one way and one border moved; a grid of panes
+   elsewhere moves both, VS Code among them). The other border: the nearest one across, a few pixels from the hand. */
+function krzyzowka(el, x, y) {
+  const d0 = el._dv?.d, m = 5;
+  if (!d0) return null;
+  for (const o of stage.querySelectorAll('.jk-div')) {
+    if (o === el || !o._dv || o._dv.d === d0) continue;
+    const r = o.getBoundingClientRect();
+    if (x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m) return o;
+  }
+  return null;
+}
 function divDown(e, el) {
   if (e.button !== 0) return;
   e.preventDefault();
   closeMenus();
-  const before = clone(L), dv0 = el._dv;
+  const before = clone(L), dv0 = el._dv, el2 = coarse.matches ? null : krzyzowka(el, e.clientX, e.clientY);
   el.setPointerCapture(e.pointerId);
-  root.classList.add('dragging', dv0.d === 'row' ? 'cur-ew' : 'cur-ns');
+  root.classList.add('dragging', el2 ? 'cur-move' : dv0.d === 'row' ? 'cur-ew' : 'cur-ns');
+  el2?.classList.add('on');
   el.classList.add('on');
   const sr = stageRect(), axis = dv0.d === 'row' ? 'w' : 'h';
   try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
@@ -1351,7 +1368,10 @@ function divDown(e, el) {
     if (room > ma + mb && p < ma) { r = clamp(p, 0, ma) / room; squeeze = { part: 'a', ids: leafIds(n.a), asleep: p < ma - SQUEEZE }; }
     else if (room > ma + mb && p > room - mb) { r = clamp(p, room - mb, room) / room; squeeze = { part: 'b', ids: leafIds(n.b), asleep: room - p < mb - SQUEEZE }; }
     else r = shareAt(dv, p);
-    if (r !== n.r) { n.r = r; apply(); }
+    // the border across moves with the hand's other coordinate (without the squeeze: only the pressed one puts a part to sleep)
+    let r2 = null;
+    if (el2 && el2._dv) { const d2 = el2._dv, p2 = (d2.d === 'row' ? ev.clientX - sr.left - d2.x0 : ev.clientY - sr.top - d2.y0) - GAP / 2; r2 = shareAt(d2, p2); if (r2 === d2.node.r) r2 = null; }
+    if (r !== n.r || r2 != null) { n.r = r; if (r2 != null) el2._dv.node.r = r2; apply(); }
     mark(squeeze && squeeze.asleep ? squeeze.ids : null);
     if (squeeze && squeeze.asleep) {
       const w = stage.clientWidth, hh = stage.clientHeight, B = 14, side = squeezeSide(dv, squeeze.part);
@@ -1361,7 +1381,7 @@ function divDown(e, el) {
   const done = (ev, cancel) => {
     el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
     try { el.releasePointerCapture(ev.pointerId); } catch { /* gone */ }
-    root.classList.remove('dragging', 'cur-ew', 'cur-ns'); el.classList.remove('on');
+    root.classList.remove('dragging', 'cur-ew', 'cur-ns', 'cur-move'); el.classList.remove('on'); el2?.classList.remove('on');
     mark(null); showDrop(null);
     drag = null;
     if (cancel) { replaceL(before); return; }

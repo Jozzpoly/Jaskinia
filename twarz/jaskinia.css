@@ -344,6 +344,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 /* borders between windows */
 .jk-div { position: absolute; z-index: 5; touch-action: none; }
 .jk-div.jk-dv { cursor: col-resize; } .jk-div.jk-dh { cursor: row-resize; }
+.jk-div.kz { cursor: move; } /* where two borders meet: both move (50-shell.js, krzyzowka) */
 .jk-div::after { content: ""; position: absolute; border-radius: 2px; background: var(--hand); opacity: 0; transition: opacity .12s; }
 .jk-div.jk-dv::after { left: calc(50% - 1px); width: 2px; top: 8px; bottom: 8px; }
 .jk-div.jk-dh::after { top: calc(50% - 1px); height: 2px; left: 8px; right: 8px; }
@@ -360,6 +361,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.dragging .parcel, .jk.dragging .play-tile, .jk.dragging .play-tile * { cursor: grabbing; }
 .jk.cur-ew, .jk.cur-ew * { cursor: col-resize !important; }
 .jk.cur-ns, .jk.cur-ns * { cursor: row-resize !important; }
+.jk.cur-move, .jk.cur-move * { cursor: move !important; }
 
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
