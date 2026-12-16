@@ -445,6 +445,10 @@ function fitParcelLabels(svg) {
     const t = $('text.pname', p);
     const metas = $$('text.pmeta', p);
     if (!t) continue;
+    // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
+    // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
+    const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
+    znaki.forEach(z => { z.style.display = ''; });
     const d = t.dataset, maxw = +d.maxw, maxh = +d.maxh, x0 = +d.x0, y0 = +d.y0, fs0 = +d.fs0, name = d.name;
     t.style.display = ''; t.removeAttribute('transform');
     const set = (lines, fs, st) => {
@@ -453,23 +457,20 @@ function fitParcelLabels(svg) {
     };
     const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
-    let rot = null;
-    if (maxw < 60 && maxh > maxw * 2.4) {
-      const along = maxh - (+d.nob ? 24 : 6), across = maxw + 16 - 12;
-      for (const st of [100, 88, 76]) {
-        set([name], 20, st);
-        const fs = Math.min(26, across * 0.95, 20 * along / widest());
-        if (!rot || fs > rot.fs) rot = { fs, st };
-      }
-    }
-    if (rot && rot.fs >= 12) {
-      const fs = Math.floor(rot.fs * 2) / 2, bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob ? 22 : 8);
+    let rot = null, rotBezNr = null;
+    const across = maxw + 16 - 12;
+    const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
+    const obroc = (r0, bezNr) => {
+      if (bezNr) znaki.forEach(z => { z.style.display = 'none'; });
+      const fs = Math.floor(r0.fs * 2) / 2, bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
       t.replaceChildren(s('tspan', { x: bx, y: by, text: name }));
-      t.setAttribute('font-size', fs); t.style.fontStretch = rot.st + '%';
+      t.setAttribute('font-size', fs); t.style.fontStretch = r0.st + '%';
       t.setAttribute('transform', `rotate(-90 ${bx.toFixed(1)} ${by.toFixed(1)})`);
       metas.forEach(m => { m.style.display = 'none'; });
-      continue;
-    }
+    };
+    const waska = maxw < 60 && maxh > maxw * 2.4;
+    if (waska) rot = probuj(maxh - (+d.nob ? 24 : 6));
+    if (rot && rot.fs >= 12) { obroc(rot, false); continue; }
     const words = name.split(/\s+/).filter(Boolean);
     const splits = [[name]];
     if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
@@ -489,12 +490,15 @@ function fitParcelLabels(svg) {
         if (!best || score > best.score) best = { lines, fs, st, score };
       }
     }
+    // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the name,
+    // and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
+    if (!best && waska && +d.nob) { rotBezNr = probuj(maxh - 6); if (rotBezNr.fs >= 12) { obroc(rotBezNr, true); continue; } }
     if (!best) { // last resort: one line, condensed hard, down to 10px
       set([name], fs0, 52);
       const fs = fs0 * maxw / widest();
       if (fs >= 10 && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
     }
-    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); continue; }
+    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); znaki.forEach(z => { z.style.display = 'none'; }); continue; }
     set(best.lines, Math.floor(best.fs * 2) / 2, best.st);
     // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
     let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
