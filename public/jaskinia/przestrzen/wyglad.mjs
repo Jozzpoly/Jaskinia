@@ -191,6 +191,25 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     wypelnij(k);
     return k;
   }
+  // Kafel mówi po ludzku (16 XII, Fable ST5): duży kafel to pierwszy ekran Jozza, który nie jest programistą. Reguła dla
+  // wszystkich projektów, nie ręczne opisy: z tytułu zmiany bierzemy ludzką część (zwykle to, co w nawiasie), a zdanie, w
+  // którym zostaje technika (numer zgłoszenia, plik, gałąź, scalenie, commit), znika z kafla. Puste miejsce jest lepsze
+  // niż żargon; pełny tekst zostaje w podpowiedzi i w karcie projektu.
+  const TECH = /#\d|\b(main|master|merge[ds]?|commit\w*|PR|pull request|branch\w*|remote|revert|rebase|README|AGENTS|CI|workflow|gh-pages|HEAD)\b|scal\w*|gałę\w*|gałąź|\b[\w-]+\.(md|mjs|js|ts|json|yml|yaml|py|html|css)\b|\w\/\w|`|\[!/i;
+  function poLudzku(s0) {
+    let s = String(s0 || '').trim();
+    if (!s) return '';
+    const naw = s.match(/\(([^()]{12,})\)\s*$/);
+    if (naw && (TECH.test(s.slice(0, naw.index)) || /^\s*(scalenie|merge)/i.test(s))) s = naw[1].trim();
+    s = s.replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, (m0) => (/^(feat|fix|chore|docs|refactor|style|test|perf|build)\b/i.test(m0) ? '' : m0));
+    if (TECH.test(s)) return '';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function pierwszeZdanie(s0) {
+    const s = String(s0 || '').trim();
+    const m = s.match(/^.{20,}?[.!?](\s|$)/);
+    return m ? m[0].trim() : s;
+  }
   // treść rzeczy z danych (przy wejściu i przy danych żywych); rysowanie zmienia tylko alfę i miejsce
   function wypelnij(k) {
     const { wizyta } = stan();
@@ -211,36 +230,49 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const zyA = k.ash ? t_('zakończone') : rp.last_ts ? kiedy : rp.projekt ? t_('nowy projekt') : t_('pusto: bez commitów'), zyB = k.ash || rp.last_ts ? ile : '';
     k.zyT.replaceChildren(h('span', { class: 'prz-zy-a', text: zyA }), ...(zyB ? [h('span', { class: 'prz-zy-s', text: ' · ' }), h('span', { class: 'prz-zy-b', text: zyB })] : []));
     k.dlZycia = [zyA.length, zyB.length];
-    const lead = rp.readme && rp.readme.lead ? String(rp.readme.lead) : '';
+    // co to jest: opis z repo, a pierwsze zdanie README tylko wtedy, gdy samo nie jest techniką (notatki „[!IMPORTANT]” itp.)
+    const lead0 = rp.readme && rp.readme.lead ? pierwszeZdanie(rp.readme.lead) : '';
+    const lead = lead0 && !TECH.test(lead0) ? lead0 : '';
     k.czesci.opis.textContent = rp.desc && lead && !lead.toLowerCase().startsWith(String(rp.desc).toLowerCase()) && rp.desc.length < 40 ? `${rp.desc}: ${lead}` : rp.desc || lead;
+    k.czesci.opis.title = rp.readme && rp.readme.lead && rp.readme.lead !== lead ? String(rp.readme.lead).slice(0, 600) : '';
+    // co się ostatnio zmieniło: ludzka część tytułu zmiany; technika (gałąź, autorzy, zgłoszenia) w podpowiedzi
     const gd = (rp.branches || []).find((b) => b && b.n === rp.default) || (rp.branches || [])[0];
-    k.czesci.ostatni.textContent = gd && gd.s ? `↳ ${gd.s}` : '';
-    k.czesci.ostatni.title = gd && gd.s ? t_('Ostatni commit na {0}', gd.n) : '';
     const au = (rp.authors || []).filter((x) => Array.isArray(x) && x[0]);
-    k.czesci.autorzy.textContent = au.length ? `${au.slice(0, 3).map((x) => x[0]).join(' · ')}${au.length > 3 ? ' +' + (au.length - 3) : ''}` : '';
-    k.czesci.autorzy.title = au.length ? au.map((x) => `${x[0]}: ${x[1]}`).join('\n') : '';
     const prs = (rp.prs && rp.prs.open_list) || [];
-    k.czesci.pr.replaceChildren(...prs.slice(0, 3).map((x) => h('div', { class: 'prz-prz', text: `#${x.n} ${x.t || ''}` })));
+    const zmiana = gd && gd.s ? poLudzku(gd.s) : '';
+    k.czesci.ostatni.textContent = zmiana ? `${t_('Ostatnio:')} ${zmiana}` : '';
+    k.czesci.ostatni.title = gd && gd.s ? [t_('Ostatni commit na {0}', gd.n) + ': ' + gd.s, ...(au.length ? ['', ...au.map((x) => `${x[0]}: ${x[1]}`)] : [])].join('\n') : '';
+    k.czesci.autorzy.textContent = '';
+    k.czesci.autorzy.title = au.length ? au.map((x) => `${x[0]}: ${x[1]}`).join('\n') : '';
+    const prL = prs.map((x) => poLudzku(x.t)).filter(Boolean).slice(0, 3);
+    k.czesci.pr.replaceChildren(...prL.map((x) => h('div', { class: 'prz-prz', text: `${t_('W drodze:')} ${x}` })));
+    k.czesci.pr.title = prs.length ? prs.map((x) => `#${x.n} ${x.t || ''}`).join('\n') : '';
     const st = rp.state || {};
-    k.czesci.cytat.textContent = st.status ? `„${st.status}”` : '';
-    k.czesci.cytat.title = st.status ? t_('Stan według notatki w repo') : '';
-    k.czesci.krok.textContent = st.next && st.next.length && st.next[0].t ? '→ ' + st.next[0].t : '';
+    const stL = poLudzku(st.status);
+    k.czesci.cytat.textContent = stL ? `„${stL}”` : '';
+    k.czesci.cytat.title = st.status ? t_('Stan według notatki w repo') + (stL ? '' : ': ' + st.status) : '';
+    const krokL = st.next && st.next.length && st.next[0].t ? poLudzku(st.next[0].t) : '';
+    k.czesci.krok.textContent = krokL ? '→ ' + krokL : '';
     const br = Array.isArray(rp.branches) ? rp.branches.length : 0;
     const pr = rp.api === false ? '?' : rp.prs ? rp.prs.open || 0 : 0;
-    k.liczby.textContent = `${P.ile ? P.ile(br, 'gałąź', 'gałęzie', 'gałęzi') : br + ' ' + t_('gałęzi')} · ${pr} PR`;
+    k.liczby.textContent = '';
+    k.liczby.title = `${P.ile ? P.ile(br, 'gałąź', 'gałęzie', 'gałęzi') : br + ' ' + t_('gałęzi')} · ${pr} PR`;
     k.nr.textContent = rp.no != null ? 'nr ' + rp.no : '';
     const U = k.ust;
     k.u.textContent = U.czeka ? String(U.czeka) : '';
     k.u.classList.toggle('hi', !!U.wysokie);
     k.u.title = U.czeka ? t_('{0} do Twojej decyzji', P.ile ? P.ile(U.czeka, 'ustalenie', 'ustalenia', 'ustaleń') : U.czeka) + (U.zdecydowane ? ' · ' + t_('{0} zdecydowanych', U.zdecydowane) : '') : '';
-    k.czesci.czeka.replaceChildren(...(U.zdania || []).slice(0, 4).map((z) => h('div', { class: 'prz-czz' + (z.wysokie ? ' hi' : ''), text: z.tekst })));
+    // co na mnie czeka: ustalenia, które da się powiedzieć po ludzku; techniczne liczą się w znaczku i stoją w podpowiedzi
+    const zdL = (U.zdania || []).map((z) => ({ ...z, tekst: poLudzku(z.tekst) })).filter((z) => z.tekst);
+    k.czesci.czeka.replaceChildren(...zdL.slice(0, 4).map((z) => h('div', { class: 'prz-czz' + (z.wysokie ? ' hi' : ''), text: z.tekst })));
+    k.czesci.czeka.title = (U.zdania || []).map((z) => z.tekst).join('\n');
     const v = P.aktywnosc ? P.aktywnosc(rp, DNI_WYKRESU) : [];
     const w = { suma: v.slice(-DNI_MIN).reduce((a0, b0) => a0 + b0, 0), sumaWsz: v.reduce((a0, b0) => a0 + b0, 0) };
     if (k.wykresSvg) { k.wykresSvg.remove(); k.wykresSvg = null; if (k.wykresPodpis) { k.wykresPodpis.remove(); k.wykresPodpis = null; } }
     k.czesci.wykres.title = t_('Aktywność z {0} dni: {1}', DNI_MIN, P.ile ? P.ile(w.suma, 'commit', 'commity', 'commitów') : w.suma);
-    k.pusty = { ostatni: !k.czesci.ostatni.textContent, autorzy: !k.czesci.autorzy.textContent, pr: !prs.length, opis: !k.czesci.opis.textContent, cytat: !k.czesci.cytat.textContent, krok: !k.czesci.krok.textContent, czeka: !(U.zdania && U.zdania.length), wykres: !w.sumaWsz, rodzina: !k.czesci.rodzina.textContent };
-    k.ileZdan = Math.min(4, (U.zdania || []).length);
-    k.ilePr = Math.min(3, prs.length);
+    k.pusty = { ostatni: !k.czesci.ostatni.textContent, autorzy: !k.czesci.autorzy.textContent, pr: !prL.length, opis: !k.czesci.opis.textContent, cytat: !k.czesci.cytat.textContent, krok: !k.czesci.krok.textContent, czeka: !zdL.length, wykres: !w.sumaWsz, rodzina: !k.czesci.rodzina.textContent };
+    k.ileZdan = Math.min(4, zdL.length);
+    k.ilePr = Math.min(3, prL.length);
     k.dlOpisu = k.czesci.opis.textContent.length; k.dlCytatu = k.czesci.cytat.textContent.length;
     k.ostatnie = '';
   }
