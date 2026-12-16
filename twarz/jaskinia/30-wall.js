@@ -356,6 +356,7 @@ function renderWall(box, c) {
     // a second press right after the first shows the whole wall even on a tall screen
     if (!all && Date.now() - lastFit < 1500) all = true;
     lastFit = Date.now();
+    zCel = null;
     const to = fitCam(all);
     fitBy = { ...to, all };
     if (!animate || prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
@@ -364,10 +365,32 @@ function renderWall(box, c) {
     requestAnimationFrame(step);
   }
   function zoomAt(z, px = W / 2, py = H / 2) {
+    zCel = null;
     z = clamp(z, WZMIN, WZMAX);
     const ax = wx(px), ay = wy(py);
     cam.z = z; cam.cx = ax - (px - W / 2) / z; cam.cy = ay - (py - H / 2) / z;
     paint(); saveCam();
+  }
+  /* R14, his words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”; 17 Nov: „możliwość gładkiego
+     kontrolowanego przejscia jako level of detail też mógły być dobry”. One notch of the wheel was a 15% jump in one
+     frame; now the camera goes there over a few frames (the point under the hand stays under it) and the next notch
+     adds to where it is going. Measured with narzedzia/oko on 40 notches in and out: 17 jumps during the move → 0–1. */
+  let zCel = null, zKlatka = 0;
+  function zoomPlynnie(z, px = W / 2, py = H / 2) {
+    if (prefs.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches) { zoomAt(z, px, py); return; }
+    zCel = { z: clamp(z, WZMIN, WZMAX), px, py };
+    if (!zKlatka) zKlatka = requestAnimationFrame(zoomKrok);
+  }
+  const zoomDokad = () => (zCel ? zCel.z : cam.z);
+  function zoomKrok() {
+    zKlatka = 0;
+    if (!zCel || !cam) return;
+    const { z, px, py } = zCel, l0 = Math.log(cam.z), l1 = Math.log(z);
+    const nz = Math.abs(l1 - l0) < 0.004 ? z : Math.exp(l0 + (l1 - l0) * 0.38);
+    const ax = wx(px), ay = wy(py);
+    cam.z = nz; cam.cx = ax - (px - W / 2) / nz; cam.cy = ay - (py - H / 2) / nz;
+    paintNow(); saveCam();
+    if (nz === z) zCel = null; else zKlatka = requestAnimationFrame(zoomKrok);
   }
 
   /* ---- what is on the wall right now (world rects, top-left) ---- */
@@ -397,7 +420,7 @@ function renderWall(box, c) {
     grid.style.backgroundSize = gs >= 6 ? `${gs}px ${gs}px` : '0 0';
     grid.style.backgroundPosition = `${(W / 2 - cam.cx * z) % gs}px ${(H / 2 - cam.cy * z) % gs}px`;
     const seen = new Set(), skKey = st.sklad ? SKLAD.map(([k]) => skl(st.sklad, k)[0]).join('') : '';
-    let onScreen = 0;
+    let onScreen = 0, budzet = 6, zalegle = false;
     const inView = it => sx(it.x + it.w) >= 0 && sx(it.x) <= W && sy(it.y + it.h) >= 0 && sy(it.y) <= H;
     // frames (below everything)
     for (const f of st.showFrames === false ? [] : st.frames) {
@@ -430,7 +453,11 @@ function renderWall(box, c) {
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
       const key = `${lod}|${lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
       let e = els.get(it.k);
-      if (!e || e.k !== key) {
+      // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
+      // whole wall crossing the same size at once is drawn over a few frames instead of in one long one
+      if (e && e.k !== key && !e.el.hidden && budzet <= 0) zalegle = true;
+      else if (!e || e.k !== key) {
+        if (e && !e.el.hidden) budzet--;
         const lvl = r.life === 'zakończone' ? -2 : heatOf(r.last_ts);
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
@@ -439,9 +466,8 @@ function renderWall(box, c) {
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
-        // a new level of detail comes in softly, not with a jump (his words 16 Nov: „level of detail działa jakoś nie
-        // płynnnie, bardzo skokowo”; a blind hand, 16 Dec: still in steps); the same level at another size just redraws
-        if (e && e.k.split('|')[0] !== lod) ne.classList.add('lod-nowy');
+        /* no fade on a new drawing any more (R14, measured with narzedzia/oko): with the camera easing, a fade from a lower
+           opacity read as a flicker on every card changing its level (17–28 jumps on 40 notches, without it 0–1) */
         if (e) { ne.hidden = false; e.el.replaceWith(ne); } else lItems.append(ne);
         e = { el: ne, k: key }; els.set(it.k, e);
       }
@@ -471,6 +497,7 @@ function renderWall(box, c) {
       e.el.classList.toggle('live', live.has(k));
     }
     for (const [k, e] of els) if (!seen.has(k)) { e.el.remove(); els.delete(k); }
+    if (zalegle) paint();
     emptyEl.hidden = onScreen > 0 || !seen.size || !!g;
     paintLinks(z);
     paintSel(z);
@@ -822,6 +849,7 @@ function renderWall(box, c) {
     const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const z = clamp(g.cam0.z * d / g.d0, WZMIN, WZMAX);
     const ax = (g.m0.x - W / 2) / g.cam0.z + g.cam0.cx, ay = (g.m0.y - H / 2) / g.cam0.z + g.cam0.cy; // world point that started under the fingers
+    zCel = null;
     cam = { z, cx: ax - (m.x - W / 2) / z, cy: ay - (m.y - H / 2) / z };
     paint();
   }
@@ -829,7 +857,7 @@ function renderWall(box, c) {
     e.preventDefault();
     const p = localXY(e);
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
-    if (e.ctrlKey || (prefs.wheel === 'zoom' && !e.shiftKey)) zoomAt(cam.z * Math.exp(-clamp(dy, -160, 160) * 0.0016), p.x, p.y);
+    if (e.ctrlKey || (prefs.wheel === 'zoom' && !e.shiftKey)) zoomPlynnie(zoomDokad() * Math.exp(-clamp(dy, -160, 160) * 0.0016), p.x, p.y);
     else { cam.cx += (e.shiftKey && !dx ? dy : dx) / cam.z; cam.cy += (e.shiftKey && !dx ? 0 : dy) / cam.z; paint(); saveCam(); }
   }, { passive: false });
   el.addEventListener('contextmenu', e => {
@@ -914,8 +942,8 @@ function renderWall(box, c) {
       }
     }
     if (k === '9') { e.preventDefault(); fit(true, true); return; }
-    if (k === '+' || k === '=') { e.preventDefault(); zoomAt(cam.z * 1.25); return; }
-    if (k === '-' || k === '_') { e.preventDefault(); zoomAt(cam.z / 1.25); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); zoomPlynnie(zoomDokad() * 1.25); return; }
+    if (k === '-' || k === '_') { e.preventDefault(); zoomPlynnie(zoomDokad() / 1.25); return; }
     if (k === 'Escape' && picked.size) { picked.clear(); paint(); return; }
     if ((k === 'Delete' || k === 'Backspace') && picked.size) { e.preventDefault(); removePicked(); return; }
     if (k === 'Enter') { const card = e.target.closest('.wc'); if (card) clickItem(card.dataset.k, false); return; }
@@ -1054,6 +1082,7 @@ function renderWall(box, c) {
   const wordAt = (names, rodzaj, at) => slowoPrzyProjektach(names, rodzaj, at, n => c.select(n));
   // a frame (a family) brought to the whole window, as the Przestrzeń's „Przybliż tę rodzinę”
   function zoomToRect(b) {
+    zCel = null;
     const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);
     const to = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, z };
     if (prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
