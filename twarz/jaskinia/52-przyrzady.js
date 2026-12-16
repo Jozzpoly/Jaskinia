@@ -649,7 +649,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function hostWindow(e) {
   let o = guestHosts.get(e);
   if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
-    get tylkoSwoje() { return !!pracaOkna(e.id); }, zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
+    // a window with a work from the house, or one opened for a new thing (52c-warsztat.js), takes only its own memory
+    get tylkoSwoje() { return !!pracaOkna(e.id) || !!L.wins[e.id]?.st.nowa; }, zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }
 /* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */

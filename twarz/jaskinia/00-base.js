@@ -43,6 +43,7 @@ function sanitizePrefs(p) {
   for (const [k, list] of Object.entries(PREF_CHOICES)) if (list.includes(p[k])) out[k] = p[k];
   if (Number.isFinite(+p.cz)) out.cz = clamp(Math.round(+p.cz * 100) / 100, 0.6, 1.8);
   if (typeof p.tips === 'boolean') out.tips = p.tips;
+  if (p.czatNarz === 0 || p.czatNarz === 1) out.czatNarz = p.czatNarz; // the chat under a tool opened to make something (52c-warsztat.js)
   // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
   if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
     const o = {};

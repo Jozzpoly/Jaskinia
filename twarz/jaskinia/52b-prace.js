@@ -249,6 +249,16 @@ function praceBaza(id, w) {
   lsSet(KEY_PRACE_BAZA, JSON.stringify({ ...Object.fromEntries(zywe), [id]: w }));
   return w;
 }
+/* Which states of a tool already lie in the house: a tool opened for a new thing gives the last unsaved work back, because
+   nobody else has it, but a map that stands on his shelf does not come again as a „new” one (hand, 16 Dec) */
+const KEY_PRACE_W_DOMU = 'jaskinia:prace:w-domu';
+const praceWDomu = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_W_DOMU) || '[]')).filter(x => typeof x === 'string'); } catch { return []; } };
+function pracaWDomu(gosc, slad) { const k = gosc + ':' + slad, s = praceWDomu(); if (s[0] !== k) lsSet(KEY_PRACE_W_DOMU, JSON.stringify([k, ...s.filter(x => x !== k)].slice(0, 120))); }
+async function ostatniaPraca(g) { // null: nothing here; { wDomu }: the last state of this tool in this browser, and whether the house has it
+  await loadGuestMemory();
+  const ost = guestMemory ? await guestMemory.ostatni({ id: 'nowe-okno', gosc: { id: g.id, nazwa: g.tytul, umowa: g.umowa } }).catch(() => null) : null;
+  return ost && ost.state ? { wDomu: praceWDomu().includes(g.id + ':' + pracaSlad(ost.state)) } : null;
+}
 /* the host asks twice (gospodarz-okna.mjs, przypomnij): „najpierw”, before this browser's memory, and „potem”, when it has none */
 async function pracaZDomu(e, kiedy) {
   const id = e.id, p = pracaOkna(id), w = L.wins[id];
@@ -266,7 +276,7 @@ async function pracaZDomu(e, kiedy) {
   if (!stan) { if (kiedy === 'potem') jtoast(t('Dom nie oddał pracy „{0}”. Uruchom narzędzie od nowa, żeby spróbować jeszcze raz.', p.nazwa)); return null; }
   const slad = pracaSlad(stan);
   if (w && w.st.praca && w.st.praca.id === p.id) { w.st.praca.slad = slad; persist(); }
-  praceBaza(id, { w: p.wersja, s: slad });
+  praceBaza(id, { w: p.wersja, s: slad }); pracaWDomu(p.gosc, slad);
   return { state: stan, at: r.zmieniono || null, praca: { nazwa: p.nazwa, ...(p.moja ? {} : { od: pracaAutor(p) }) } }; // the tool may say whose it is
 }
 /* a work came back into the tool (from this browser or from the house): the strip knows whether it is saved */
@@ -338,6 +348,7 @@ async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
   if (r.status < 200 || r.status > 299 || r.d.ok === false || typeof r.d.rzecz !== 'string') return { ok: false, powod: t('Dom nie przyjął pracy: {0}', String(r.d.blad || r.status).slice(0, 160)) };
   const wersja = Number.isInteger(r.d.wersja) ? r.d.wersja : 0;
   if (L.wins[e.id]) { L.wins[e.id].st.praca = { id: r.d.rzecz, wersja, nazwa: cechy.nazwa, gosc: e.gosc.id, moja: true, slad, z: cechy.z || null, z_wersji: cechy.z_wersji || null, o: Date.now() }; persist(); praceBaza(e.id, { w: wersja, s: slad }); }
+  pracaWDomu(e.gosc.id, slad);
   e.pracaZmieniona = false;
   logEv(t('praca w domu: {0}', cechy.nazwa));
   praceCzytaj(true);

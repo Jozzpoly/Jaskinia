@@ -33,7 +33,7 @@ async function oknoZamiast(id, typ, st) {
   const nid = newWinId();
   const ok = commit(st && st.praca ? t('praca: {0}', st.praca.nazwa) : st ? t('narzędzie: {0}', st.title || '') : p ? t('do warsztatu z „{0}”', p.nazwa) : t('do warsztatu'), () => {
     const w = L.wins[id], f = L.floats.find(x => x.id === id);
-    L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(w.czat && typ === 'przyrzad' ? { czat: w.czat } : {}) };
+    L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(typ === 'przyrzad' && (w.czat || czatOdRazu(st)) ? { czat: w.czat || { h: 230 } } : {}) };
     if (f) f.id = nid; else L.tree = podmienLisc(L.tree, id, nid);
     if (L.max === id) L.max = nid;
     delete L.wins[id];
@@ -42,6 +42,12 @@ async function oknoZamiast(id, typ, st) {
   focusWin(nid);
   if (phone) phoneSwitch(nid);
   return nid;
+}
+/* „mieć edytor mapy, palete koloruw czy blokuw a pod tym czat z wami !” (Jozz, 15 Dec): a tool opened to make something has the
+   chat under it at once, for the owner and where there is room. Once he hides it, the next one opens without it, and back */
+function czatOdRazu(st) {
+  const g = st && st.gosc && R_narzedzie(st.gosc.id);
+  return !!g && miejsceJa === true && !phone && prefs.czatNarz !== 0 && innerHeight >= 720 && polkaNarzedzia(g) === 'tworzenie';
 }
 const doWarsztatu = id => oknoZamiast(id, 'warsztat', null);
 function narzedzieSt(g, p) {
@@ -71,8 +77,11 @@ function renderWarsztat(box, c) {
   function kartaNarzedzia(g) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_przyrzad', 24));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
-    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)); } },
-      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+    // the last thing he made here and never left in the house comes back; what already stands on the shelf does not
+    const znak = h('span', { class: 'wr-w', hidden: true, text: t('niezapisana praca') });
+    ostatniaPraca(g).then(o => { znak.hidden = !(o && !o.wDomu); });
+    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: async () => { rememberLive(g.url, g.tytul, null, g); const o = await ostatniaPraca(g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), ...(o && o.wDomu ? { nowa: 1 } : {}) }); } },
+      ob, znak, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
   }
   // a kind of window of this house that also makes things (Materiały: his models and textures)
   const kartaOkna = T => h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
