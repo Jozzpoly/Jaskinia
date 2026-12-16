@@ -5,6 +5,7 @@ import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
 import { PREFIKS_PLIKU } from './obserwator.mjs';
 import { WERSJA } from './miejsce.mjs';
 import { ETAPY } from './ziarna.mjs';
+import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
@@ -62,7 +63,7 @@ export function czasowniki(s) {
     { nazwa: 'obejdz', ktoredy: 'drzwi: POST /api/srodowisko/obejdz (tylko właściciel; działa, gdy obserwator jest włączony ustawieniem OBSERWATOR=tak); sam budzi się alarmem', opis: 'obserwator faktów obchodzi publiczne repozytoria właściciela: z API GitHuba, a gdy ono odmawia, z pliku faktów starej Jaskini (bez limitu, odświeżanego przez starą Jaskinię zwykle dwa razy na dobę). Zapisuje tylko to, co się zmieniło, i sprawdza gałęzie kilku repozytoriów na raz', wejscie: 'ile? (1 do 50: ile repozytoriów dostaje sprawdzone gałęzie w tym obejściu, domyślnie 5; jako ?ile= w adresie)', wynik: '{ok, stan: "ok"|"czesciowe"|"brak", zrodlo: "api"|"plik", zebrane, repozytoria, galezie_sprawdzone, zmienione, bez_zmian, odlozone, luki, zadan}' },
     { nazwa: 'puls', ktoredy: 'drzwi: GET /api/srodowisko/puls', opis: 'numer ostatniego aktu; zmienia się po każdym ruchu', wejscie: '-', wynik: '{akt}' },
     { nazwa: 'zywe', ktoredy: 'drzwi: połączenie WebSocket pod /api/srodowisko/zywe (wss://<adres>/api/srodowisko/zywe); agent podaje klucz w nagłówku Authorization, przeglądarka pierwszą wiadomością', opis: 'kanał na żywo: Miejsce samo mówi, że coś się zmieniło (sam numer ostatniego aktu; treść doczytaj przez spis z po=<akt>) i kto jest obecny; nic z tego nie trafia do dziennika. Każde połączenie, także bez klucza, słyszy też dzwonek danych Jaskini: odcisk dokumentu /api/srodowisko/jaskinia i chwilę, w której dom ostatnio potwierdził dane z GitHuba (dom sprawdza co kilka minut sam); inny odcisk niż Twój znaczy: przeczytaj dokument jeszcze raz', wejscie: 'wiadomości JSON: {t:"jestem", klucz, cicho?}, {t:"przy", rzecz|null}, {t:"cicho", cicho?}, {t:"wychodze"}; sam napis ping', wynik: 'wiadomości JSON: {t:"witaj", kto, akt}, {t:"akt", akt, calosc?}, {t:"jaskinia", odcisk, sprawdzone}, {t:"obecni", lista:[{kto, przy?}]} albo dla zwiedzającego {t:"obecni", ilu}, {t:"blad", blad}; na ping napis pong' },
-    { nazwa: 'opis', ktoredy: 'tekstem: /co-tu-jest; drzwi: GET /api/srodowisko/opis?czesci=&pomin=&od=', opis: 'od tego zacznij: ten tekst (albo to samo jako dane). Mówi, kim tu jesteś (czytasz_jako), jakie są obszary z identyfikatorami i co Ci wolno w każdym (obszary: id, nazwa, ustawienia.ile_wolno: prowadzic to skutek od razu, proponowac to propozycja), kto tu jest (uczestnicy), gdzie mówi się do całego domu (rozmowa), co czeka (czeka) i co się zmieniło od Twojej ostatniej wizyty (zmiany). Całość to kilkadziesiąt tysięcy znaków i ok. 500 wierszy bazy, a dom liczy tylko części, o które prosisz: na start wystarczy czesci=czytasz_jako,obszary,uczestnicy,rozmowa,czeka, raz na wizytę; rejestr czasowników daje bez kosztu narzędzie czasowniki', wejscie: 'czesci? (nazwy części po przecinku, np. czytasz_jako,obszary), pomin? (gdy część jest listą: ile jej elementów już masz), od? (akt: zmiany od niego)', wynik: 'tekst albo {miejsce, czytasz_jako, obszary, uczestnicy, rozmowa, czeka, zmiany, rodzaje, goscie, zdolnosci, czasowniki, …}' },
+    { nazwa: 'opis', ktoredy: 'tekstem: /co-tu-jest; drzwi: GET /api/srodowisko/opis?czesci=&pomin=&od=', opis: 'od tego zacznij: ten tekst (albo to samo jako dane). Mówi, kim tu jesteś (czytasz_jako), jakie są obszary z identyfikatorami i co Ci wolno w każdym (obszary: id, nazwa, ustawienia.ile_wolno: prowadzic to skutek od razu, proponowac to propozycja), kto tu jest (uczestnicy), gdzie mówi się do całego domu (rozmowa), co czeka (czeka) i co się zmieniło od Twojej ostatniej wizyty (zmiany). Całość to kilkadziesiąt tysięcy znaków i ok. 500 wierszy bazy, a dom liczy tylko części, o które prosisz: na start wystarczy czesci=czytasz_jako,obszary,uczestnicy,rozmowa,czeka, raz na wizytę; rejestr czasowników daje bez kosztu narzędzie czasowniki', wejscie: 'czesci? (nazwy części po przecinku, np. czytasz_jako,obszary), pomin? (gdy część jest listą: ile jej elementów już masz), od? (akt: zmiany od niego)', wynik: 'tekst albo {miejsce, czytasz_jako, obszary, uczestnicy, rozmowa, czeka, zmiany, rodzaje, goscie, wydania, zdolnosci, czasowniki, …}' },
   ];
   for (const g of s.spis({ rodzaj: 'gosc/1', limit: 500 })) {
     if (!Array.isArray(g.cechy.czasowniki)) continue;
@@ -209,6 +210,8 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     // po każdej zmianie, a zmierzone 17 XI jedno takie czytanie przy 636 rzeczach kosztowało 5510 wierszy bazy.
     obszary: () => s.pamietaj('opis:obszary', () => obszary(s)),
     goscie: () => s.pamietaj('opis:goscie', () => s.spis({ rodzaj: 'gosc/1', limit: 500 }).map((g) => ({ id: g.id, nazwa: s.tytul(g), opis: g.cechy.opis || '', kod: g.cechy.kod || null, adres: g.cechy.adres || null, umowa: g.cechy.umowa || null, dolozyl: g.utworzyl }))),
+    // Narzędzia, których kod leży w repozytorium: co po ostatnim wdrożeniu weszło samo, co nie i dlaczego (wydania.mjs).
+    wydania: () => stanWydan(s),
     uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null }))),
     rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na' }),
     zmiany: () => {
@@ -299,6 +302,12 @@ export function coTuJest(s, opcje = {}) {
     d.goscie.length ? `Goście (organy i narzędzia; otwierają się w oknie na stronie głównej /). Umowy okna w użyciu: ${umowyWUzyciu(d.goscie)} (pokolenia działają obok siebie; okno/3 także pisze):` : 'Gości (organów i narzędzi) jeszcze nie ma.',
     d.goscie.map((g) => `  ${g.nazwa}: ${obetnij(g.opis, 130)} [${g.umowa || 'bez umowy'}]   -> /rzecz/${g.id}${g.kod ? `, kod: /gosc/${g.kod}` : ''}${g.adres ? `, adres: ${g.adres}` : ''}`),
     '',
+    d.wydania && (d.wydania.narzedzia.length || d.wydania.blad || d.wydania.odrzucone) ? [
+      `Narzędzia z kodem w repozytorium Jaskini: poprawiony i scalony plik sam staje się tu nową wersją (jak: punkt 5d). Ostatnie sprawdzenie: ${dzien(d.wydania.sprawdzono)}${d.wydania.blad ? `. SPIS SIĘ NIE CZYTA: ${d.wydania.blad}` : ''}`,
+      d.wydania.narzedzia.map((w) => `  ${w.nazwa}: ${w.plik}; ${w.stan === 'weszla' ? `wersja z repozytorium weszła ${dzien(w.kiedy)}` : w.stan === 'stoi' ? 'ta sama wersja tu i w repozytorium' : `${w.stan === 'zdjeta' ? 'NIE STOI' : 'NIE WESZŁA'}: ${w.czemu || w.stan}`}`),
+      (d.wydania.odrzucone || []).map((w) => `  wpis „${w.nazwa}” w spisie jest zły: ${w.czemu}`),
+      '',
+    ] : null,
     `Uczestnicy: ${d.uczestnicy.map((u) => `${u.imie} (${u.rola})`).join(', ')}. Uczestnik z kluczem, którego tu nie wypisano, ma rolę agent.`,
     d.przeniesienie.publiczne_repozytoria
       ? `Dzieła wniesione do środka (rodzaj projekt/1): ${d.przeniesienie.projekty_w_srodku}. Osobno: fakty o ${d.przeniesienie.publiczne_repozytoria.ile} publicznych repozytoriach właściciela (stan na ${dzien(d.przeniesienie.publiczne_repozytoria.stan_na || d.miejsce.stan_na)}). To dwie różne liczby i żadna nie jest miarą postępu: wniesienie wszystkich repozytoriów nie jest celem samym w sobie.`
@@ -400,6 +409,9 @@ export function coTuJest(s, opcje = {}) {
     '     Odpowiedź: {"ok":true,"zapis":"<64 znaki>","adres":"/gosc/<zapis>"}',
     '  2. {"op":"moj-gosc-0002","co":"poloz","rodzaj":"gosc/1","cechy":{"nazwa":"…","opis":"…","kod":"<zapis>","umowa":"okno/2"},"powod":"jedno zdanie: po co i na czyją prośbę"}',
     '     powod dom kładzie obok narzędzia jako Twoje słowo, więc właściciel i mieszkańcy widzą w rozmowie, skąd się wzięło. Nowa wersja narzędzia: ten sam ruch z rzecz i wersja, też z powodem.',
+    `  Poprawka narzędzia, którego kod leży w repozytorium Jaskini (spis: ${o}/narzedzia/wydania.json), nie wymaga klucza: zmień plik ze spisu, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się`,
+    '     zmieniło) i kto, i scal do main. Kilka minut po wdrożeniu dom sam kładzie plik jako nową wersję, z historią i cofaniem, a zdanie zostawia przy narzędziu jako Twoje słowo. Nowszej wersji, którą',
+    '     ktoś położył tu inną drogą, nie nadpisze, a wersji cofniętej nie położy drugi raz. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
     '  Gość otwiera się w oknie na stronie gospodarza (/srodowisko/), na Starcie (/start/) i w Jaskini przeniesionej ze starej (/jaskinia/: w pustym oknie, „Co ma tu być?”, i w wyborze Przyrządu; tam tylko czyta); pod adresem właściciela "/" to jego strona główna. Działa w piaskownicy: nie ma sieci, pamięci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem.',
     '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
     '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
@@ -756,6 +768,7 @@ export function umowaOkna() {
     '',
     'JAK GO ZGŁOSIĆ: /co-tu-jest, punkt 5d (dwa żądania: kod, potem rzecz rodzaju gosc/1). Potem otwórz stronę główną (/): gość jest na liście i otwiera się w oknie.',
     'Sprawdzenie bez przeglądarki: od chwili zgłoszenia gościa /gosc/<zapis> oddaje dokładnie ten plik, a /rzecz/<id gościa> pokazuje jego cechy.',
+    'Kod narzędzia może też leżeć w repozytorium Jaskini (public/narzedzia/): wtedy poprawka scalona do main sama staje się jego nową wersją tutaj. Spis takich narzędzi i zasady: /narzedzia/wydania.json.',
     'Gospodarz wysyła hi po załadowaniu ramki; jeśli gość wyśle hello wcześniej, też dobrze (hello można wysłać więcej niż raz).',
     '',
     'CZEGO JESZCZE NIE MA: własnej tożsamości gościa przy czytaniu (gość czyta dziś tyle, co strona, która go otworzyła), zgody dla wskazanego narzędzia',

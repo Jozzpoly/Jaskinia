@@ -321,6 +321,9 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     if (sciezka.startsWith('/gosc/')) {
       const kod = w.kodGoscia(sciezka.slice(6));
       if (kod === null) return tekst('Nie ma takiego kodu gościa (kod wychodzi pod adresem dopiero wtedy, gdy wskazuje go rzecz rodzaju gosc).\n', 404);
+      // ?surowy=1: kod dokładnie taki, jaki leży w domu, jako tekst, bez klocków. Kto łączy wersję z domu z plikiem w repozytorium
+      // (wydania.mjs), potrzebuje tych bajtów, z których liczy się kod; do 16 XII 2026 zdejmował klocki własnym skryptem.
+      if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
       return new Response(zKlockami(kod), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });

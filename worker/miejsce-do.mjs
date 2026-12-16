@@ -21,6 +21,7 @@ const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini, KLUCZ_SPRAWDZONE } from './jaskinia-dane.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
+import { wydajNarzedzia } from './wydania.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
@@ -282,6 +283,16 @@ export class Miejsce {
     return ile;
   }
 
+  // Narzędzia, których kod leży w repozytorium (wydania.mjs, 16 XII 2026): po każdym wdrożeniu dom raz porównuje ich pliki z tym,
+  // co w nim stoi, i kładzie te, które się zmieniły. Bez wiązania z wersją kodu albo z plikami wdrożenia nic się nie dzieje.
+  // Zwraca true, gdy naprawdę sprawdzał. Żaden błąd stąd nie zatrzymuje obserwatora ani budzika.
+  async _wydania() {
+    const w = this.env.WERSJA_KODU, wersja = w && typeof w.id === 'string' && w.id ? w.id : null;
+    if (!wersja || !this.env.ASSETS) return false;
+    try { return !!(await wydajNarzedzia(this, { assets: this.env.ASSETS, wersja })); }
+    catch (e) { console.error('wydania narzędzi: ' + String((e && e.message) || e).slice(0, 200)); return false; }
+  }
+
   // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
   // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
   async alarm() {
@@ -296,10 +307,13 @@ export class Miejsce {
     const zywy = this._zywyDom();
     try {
       await this._zasiew();
+      // Po sprawdzeniu wydań obserwator idzie dopiero następnym obudzeniem, za minutę: podżądania jednego wywołania są policzone
+      // (NAJWIECEJ_PODZADAN w obserwator.mjs), a pliki narzędzi też nimi są.
+      if (await this._wydania()) zaMs = MINUTA_MS;
       // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
-      if (!this.budzet.automatMaDosc()) {
+      else if (!this.budzet.automatMaDosc()) {
         if (zywy) zaMs = await this._rytmZywy();
         else {
           const w = await this._obejdz();
@@ -333,7 +347,7 @@ export class Miejsce {
       if (spi) {
         this.alarmSprawdzony = false;
       } else {
-        const coMs = zywy && zaMs != null && !rzadko ? zaMs
+        const coMs = zaMs != null && !rzadko ? zaMs
           : (liczy ? KOLO_LICZENIA_MIN : rzadko ? Math.max(this._coMinut(), SPOKOJNE_KOLO_MIN) : zywy ? this._coMinutRzutu() : this._coMinut()) * MINUTA_MS;
         try { await this.ctx.storage?.setAlarm?.(Date.now() + coMs); } catch { /* następne wejście ustawi alarm od nowa */ }
       }

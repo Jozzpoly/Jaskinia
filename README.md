@@ -9,6 +9,7 @@ Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budow
   - [`proby/`](proby/README.md): próby, które sprawdzają założenia. Żadna z nich nie jest jeszcze fundamentem;
   - `wrangler.jsonc`, `public/`, `worker/`: szkielet wdrożenia na Cloudflare Workers. Pusty podgląd i `/api/zdrowie`, które mówi, czy ustawienia są na miejscu, bez pokazywania sekretów.
   - `/api/fakty` i lista na stronie: publiczne repo właściciela prosto z API GitHuba, z wiekiem faktów i luką zamiast zera (próba);
+  - `public/narzedzia/`: narzędzia, które działają w oknach Jaskini. Poprawka pliku scalona do `main` sama wchodzi do domu jako nowa wersja, z historią i cofaniem; które narzędzie bierze kod z którego pliku i co dopisać przy zmianie, mówi [`wydania.json`](public/narzedzia/wydania.json);
   - `/dom/`: dzisiejszy Dom (stara Jaskinia z GitHub Pages) pod adresem Workera, jako most do czasu, aż nowa Jaskinia pokaże własne rzeczy;
   - podgląd każdej gałęzi: Workers Builds z `npx wrangler preview` (Worker Previews), a `main` przez `npx wrangler deploy`.
 - Co jest tymczasowe i kiedy do tego wracamy: [TYMCZASOWE.md](TYMCZASOWE.md).
