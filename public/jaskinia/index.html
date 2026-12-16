@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T10:10Z">
+<html lang="pl" data-build="8.0 2026-12-16T10:28Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T10%3A10Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T10%3A28Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1823,6 +1823,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .set-range { display: flex; align-items: center; gap: 10px; }
 .set-range input { width: 180px; accent-color: var(--hand); }
 .set-range output { font-family: var(--font-code); font-size: 12px; min-width: 42px; }
+/* „Pod siebie: kolory” (46-stroj.js): a slider per colour, the theme's own value until moved */
+.set-range.stj input { width: auto; flex: 1 1 170px; min-width: 120px; }
+.stj-akcje { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.stj-akcje .jk-tb { display: inline-flex; align-items: center; gap: 6px; }
 .set-keys { border-collapse: collapse; font-size: 13px; width: 100%; }
 .set-keys td { padding: 6px 8px; border-top: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
 .set-keys td:first-child { white-space: nowrap; width: 1%; }

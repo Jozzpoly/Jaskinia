@@ -973,6 +973,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .set-range { display: flex; align-items: center; gap: 10px; }
 .set-range input { width: 180px; accent-color: var(--hand); }
 .set-range output { font-family: var(--font-code); font-size: 12px; min-width: 42px; }
+/* „Pod siebie: kolory” (46-stroj.js): a slider per colour, the theme's own value until moved */
+.set-range.stj input { width: auto; flex: 1 1 170px; min-width: 120px; }
+.stj-akcje { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.stj-akcje .jk-tb { display: inline-flex; align-items: center; gap: 6px; }
 .set-keys { border-collapse: collapse; font-size: 13px; width: 100%; }
 .set-keys td { padding: 6px 8px; border-top: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
 .set-keys td:first-child { white-space: nowrap; width: 1%; }
