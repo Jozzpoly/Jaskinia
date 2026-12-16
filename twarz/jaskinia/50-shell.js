@@ -369,6 +369,9 @@ function makeWin(id) {
     // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
     // the wheel over the map glides
     if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over the map glides too from 100% up (a blind hand, 16 Dec: Ctrl + wheel stepped 14% in one frame, his
+    // „bardzo skokowo”); below 100% the map is drawn anew for each zoom, so there it steps, with the project under the hand
+    if (typeOf(w).wheelZoom && celZoomu(id) * f >= 1 && (w.z || 1) >= 1) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY); return; }
     // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
     // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
     if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
@@ -839,6 +842,7 @@ function setZoom(id, z, quiet, reka) {
   w.z = z;
   const rt = RT.get(id);
   rt.zoomer.style.zoom = zEff(w);
+  rt.zoomer.dispatchEvent(new Event('jk-zoom')); // what is drawn for the zoom sets itself again (the map's names, 40-types.js)
   updateHead(id);
   clearTimeout(rt.timer);
   rt.timer = setTimeout(() => refreshWin(id), quiet ? 160 : 0);

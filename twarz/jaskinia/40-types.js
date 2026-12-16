@@ -207,19 +207,33 @@ function renderWhen(box, c) {
 /* the parcel map: zooming in magnifies it (the window scrolls), zooming out gives each parcel more room */
 function renderMap(box, c) {
   const z = c.z, k = Math.max(1, z);
-  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - 52);
+  // the legend first, and the map takes the room it leaves: at 1366 the legend runs onto two lines, and a map sized for
+  // one pushed the second under the window's edge, where a fill window at 100% does not scroll (a blind hand, 16 Dec:
+  // „100%” came back 24 px off the start). A window not on the screen measures nothing: then one line, as before.
+  const wrap = h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, lifeLegend());
+  box.append(wrap);
+  const pod = Math.ceil(wrap.getBoundingClientRect().height / (z || 1)) + 8; // its padding, the legend and the gap
+  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - (pod > 38 ? pod : 52));
   const { svg } = B.parcelMap(Math.max(240, W), Math.max(140, Hh));
   /* the map always has its size in pixels, so the window's zoom grows it at once, under the hand (R14 on the map, his
      words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): with width 100% a map drawn at 100% did
      not grow while the wheel turned and jumped to the new size only when the wheel stopped (measured: 12 jumps in 40
      notches in, 23 out, frames up to 367 ms). Magnified, the window scrolls. */
   Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' });
-  box.append(h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, svg, lifeLegend()));
+  wrap.prepend(svg);
   /* The names are set by measuring them (getComputedTextLength). A map drawn on a hidden tab (start on #start, then
      „Przegląd”) measures every name as 0 px, so all of them stay at full size: horizontal ones run under the next plot
      („Box3D Na”, „PROJECT ANVI”), vertical ones pile up („Cognitive Ecology” over „Gloopipelago”; blind hand 15 Dec).
      Showing the tab does not draw the window again (same key), so the map sets its names again itself once it is seen. */
-  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg); };
+  // the names are set for the window's zoom: up close a plot too small for its name at 100% gets it (app.js,
+  // fitParcelLabels), set again when a zoom ends (50-shell.js, setZoom: „jk-zoom”), as the map is not drawn anew from 100% up
+  const zNow = () => (typeof zEff === 'function' ? zEff(c.win) : 1);
+  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow()); };
+  // after a zoom only the names without room at 100% are set again, once a frame at most (a full pass is a long frame)
+  let poZoomie = 0;
+  const poZoom = () => { if (poZoomie) return; poZoomie = requestAnimationFrame(() => { poZoomie = 0; if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow(), true); }); };
+  box.addEventListener('jk-zoom', poZoom);
+  c.onDispose?.(() => { box.removeEventListener('jk-zoom', poZoom); cancelAnimationFrame(poZoomie); });
   return () => {
     fit(); document.fonts?.ready?.then(fit);
     if (typeof ResizeObserver !== 'function') return;

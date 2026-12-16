@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T15:16Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T15:22Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -4565,89 +4565,109 @@ const PARCEL_CAP = () => (JASK && document.documentElement.dataset.density === '
    reasonably wide (Anybody's width axis does the squeezing), otherwise broken onto 2–3 lines; never below 11px.
    Measured at the base size, then scaled linearly (SVG text length is linear in font-size). */
 const LH = 1.0;
-function fitDistrictLabels(svg) {
+function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
   for (const t of $$('text.district-label', svg)) {
+    // after a zoom only the names that had no room at 100% are set again: the rest stand as they were (a full pass is
+    // 150 ms on the map; after every wheel stop that was a long frame, 16 Dec)
+    if (tylkoBraki && t.dataset.brak !== '1') continue;
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
     if (t.getComputedTextLength() <= maxw) continue;
     if (q) q.textContent = '';
+    // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
     while (t.getComputedTextLength() > maxw && fs > 9.5) { fs -= 0.5; t.setAttribute('font-size', fs); }
+    if (!tylkoBraki) t.dataset.brak = t.getComputedTextLength() > maxw ? '1' : '';
+    while (blisko > 1 && t.getComputedTextLength() > maxw && fs > 9.5 / blisko) { fs = Math.max(9.5 / blisko, fs - 0.5); t.setAttribute('font-size', fs.toFixed(2)); }
     if (t.getComputedTextLength() > maxw) t.style.display = 'none';
   }
 }
-function fitParcelLabels(svg) {
-  fitDistrictLabels(svg);
+/* z: the window's zoom. Up close a plot too small for its name at 100% gets it (R14 on the map, his words 16 Nov: „level
+   of detail działa jakoś nie płynnnie, bardzo skokowo”; a blind hand, 16 Dec: at 250% a small plot was a blank white
+   box). The smallest sizes count on the screen then, so a name of 4.4 here is 11 on the screen at 250%. A name that fits
+   at 100% keeps its size and its place at every zoom: only names that had no room come in, and go again on the way back. */
+function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
+  const blisko = Math.max(1, +z || 1);
+  fitDistrictLabels(svg, blisko, tylkoBraki);
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
     const metas = $$('text.pmeta', p);
-    if (!t) continue;
+    if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
     // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
     // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
     const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
-    znaki.forEach(z => { z.style.display = ''; });
+    znaki.forEach(x => { x.style.display = ''; });
     const d = t.dataset, maxw = +d.maxw, maxh = +d.maxh, x0 = +d.x0, y0 = +d.y0, fs0 = +d.fs0, name = d.name;
     t.style.display = ''; t.removeAttribute('transform');
+    // sizes from 11 up are rounded to a half as they always were; the small ones of a close look more finely
+    const okragle = fs => fs >= 11 ? Math.floor(fs * 2) / 2 : Math.floor(fs * 8) / 8;
     const set = (lines, fs, st) => {
       t.replaceChildren(...lines.map((ln, i) => s('tspan', { x: x0, y: (y0 + fs * 0.9 + i * fs * LH).toFixed(1), text: ln })));
-      t.setAttribute('font-size', fs.toFixed(1)); t.style.fontStretch = st + '%';
+      t.setAttribute('font-size', fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3)); t.style.fontStretch = st + '%';
     };
     const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
-    let rot = null, rotBezNr = null;
     const across = maxw + 16 - 12;
     const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
     const obroc = (r0, bezNr) => {
-      if (bezNr) znaki.forEach(z => { z.style.display = 'none'; });
-      const fs = Math.floor(r0.fs * 2) / 2, bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
+      if (bezNr) znaki.forEach(x => { x.style.display = 'none'; });
+      const fs = okragle(r0.fs), bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
       t.replaceChildren(s('tspan', { x: bx, y: by, text: name }));
       t.setAttribute('font-size', fs); t.style.fontStretch = r0.st + '%';
       t.setAttribute('transform', `rotate(-90 ${bx.toFixed(1)} ${by.toFixed(1)})`);
       metas.forEach(m => { m.style.display = 'none'; });
     };
     const waska = maxw < 60 && maxh > maxw * 2.4;
-    if (waska) rot = probuj(maxh - (+d.nob ? 24 : 6));
-    if (rot && rot.fs >= 12) { obroc(rot, false); continue; }
     const words = name.split(/\s+/).filter(Boolean);
     const splits = [[name]];
     if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
     if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
       splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     const room = metas.length && maxh > 52 ? maxh - 18 : maxh; // keep a line for "kiedy" when the plot is tall enough
-    let best = null;
-    for (const lines of splits) {
-      for (const st of [112, 100, 88, 76, 64]) {
-        set(lines, fs0, st);
-        const len = widest();
-        const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
-        const fs = Math.min(fs0, fsW, fsH);
-        if (fs < 11) continue;
-        // score: big type wins; narrow widths and extra lines cost a little
-        const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
-        if (!best || score > best.score) best = { lines, fs, st, score };
+    // m: the smallest sizes, 1 at 100%; up close 1/zoom
+    const umiesc = m => {
+      const rot = waska ? probuj(maxh - (+d.nob ? 24 : 6)) : null;
+      if (rot && rot.fs >= 12 * m) { obroc(rot, false); return true; }
+      let best = null;
+      for (const lines of splits) {
+        for (const st of [112, 100, 88, 76, 64]) {
+          set(lines, fs0, st);
+          const len = widest();
+          const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
+          const fs = Math.min(fs0, fsW, fsH);
+          if (fs < 11 * m) continue;
+          // score: big type wins; narrow widths and extra lines cost a little
+          const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
+          if (!best || score > best.score) best = { lines, fs, st, score };
+        }
       }
-    }
-    // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the name,
-    // and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
-    if (!best && waska && +d.nob) { rotBezNr = probuj(maxh - 6); if (rotBezNr.fs >= 12) { obroc(rotBezNr, true); continue; } }
-    if (!best) { // last resort: one line, condensed hard, down to 10px
-      set([name], fs0, 52);
-      const fs = fs0 * maxw / widest();
-      if (fs >= 10 && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
-    }
-    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); znaki.forEach(z => { z.style.display = 'none'; }); continue; }
-    set(best.lines, Math.floor(best.fs * 2) / 2, best.st);
-    // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
-    let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
-    const bottom = +d.bottom - 6, right = +d.right;
-    for (const m of metas) {
-      m.style.display = '';
-      m.setAttribute('y', yy.toFixed(1));
-      const clash = +d.nob && yy > bottom - 14 && x0 + m.getComputedTextLength() > right - 62;
-      if (yy > bottom || clash || m.getComputedTextLength() > maxw + 2) m.style.display = 'none'; // never spill over the plot's edge
-      yy += 15.5;
-    }
+      // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the
+      // name, and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
+      if (!best && waska && +d.nob) { const r2 = probuj(maxh - 6); if (r2.fs >= 12 * m) { obroc(r2, true); return true; } }
+      if (!best) { // last resort: one line, condensed hard, down to 10px
+        set([name], fs0, 52);
+        const fs = fs0 * maxw / widest();
+        if (fs >= 10 * m && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
+      }
+      if (!best) return false;
+      set(best.lines, okragle(best.fs), best.st);
+      // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
+      let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
+      const bottom = +d.bottom - 6, right = +d.right;
+      for (const mt of metas) {
+        mt.style.display = '';
+        mt.setAttribute('y', yy.toFixed(1));
+        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 62;
+        if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
+        yy += 15.5;
+      }
+      return true;
+    };
+    // a full pass marks the names that have no room at 100% (brak); after a zoom only those are tried again
+    if (!tylkoBraki) { const jest = umiesc(1); t.dataset.brak = jest ? '' : '1'; if (jest) continue; }
+    if (blisko > 1 && umiesc(1 / blisko)) continue;
+    t.style.display = 'none'; metas.forEach(mt => { mt.style.display = 'none'; }); znaki.forEach(x => { x.style.display = 'none'; });
   }
 }
 
@@ -10282,19 +10302,33 @@ function renderWhen(box, c) {
 /* the parcel map: zooming in magnifies it (the window scrolls), zooming out gives each parcel more room */
 function renderMap(box, c) {
   const z = c.z, k = Math.max(1, z);
-  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - 52);
+  // the legend first, and the map takes the room it leaves: at 1366 the legend runs onto two lines, and a map sized for
+  // one pushed the second under the window's edge, where a fill window at 100% does not scroll (a blind hand, 16 Dec:
+  // „100%” came back 24 px off the start). A window not on the screen measures nothing: then one line, as before.
+  const wrap = h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, lifeLegend());
+  box.append(wrap);
+  const pod = Math.ceil(wrap.getBoundingClientRect().height / (z || 1)) + 8; // its padding, the legend and the gap
+  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - (pod > 38 ? pod : 52));
   const { svg } = B.parcelMap(Math.max(240, W), Math.max(140, Hh));
   /* the map always has its size in pixels, so the window's zoom grows it at once, under the hand (R14 on the map, his
      words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): with width 100% a map drawn at 100% did
      not grow while the wheel turned and jumped to the new size only when the wheel stopped (measured: 12 jumps in 40
      notches in, 23 out, frames up to 367 ms). Magnified, the window scrolls. */
   Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' });
-  box.append(h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, svg, lifeLegend()));
+  wrap.prepend(svg);
   /* The names are set by measuring them (getComputedTextLength). A map drawn on a hidden tab (start on #start, then
      „Przegląd”) measures every name as 0 px, so all of them stay at full size: horizontal ones run under the next plot
      („Box3D Na”, „PROJECT ANVI”), vertical ones pile up („Cognitive Ecology” over „Gloopipelago”; blind hand 15 Dec).
      Showing the tab does not draw the window again (same key), so the map sets its names again itself once it is seen. */
-  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg); };
+  // the names are set for the window's zoom: up close a plot too small for its name at 100% gets it (app.js,
+  // fitParcelLabels), set again when a zoom ends (50-shell.js, setZoom: „jk-zoom”), as the map is not drawn anew from 100% up
+  const zNow = () => (typeof zEff === 'function' ? zEff(c.win) : 1);
+  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow()); };
+  // after a zoom only the names without room at 100% are set again, once a frame at most (a full pass is a long frame)
+  let poZoomie = 0;
+  const poZoom = () => { if (poZoomie) return; poZoomie = requestAnimationFrame(() => { poZoomie = 0; if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow(), true); }); };
+  box.addEventListener('jk-zoom', poZoom);
+  c.onDispose?.(() => { box.removeEventListener('jk-zoom', poZoom); cancelAnimationFrame(poZoomie); });
   return () => {
     fit(); document.fonts?.ready?.then(fit);
     if (typeof ResizeObserver !== 'function') return;
@@ -11424,6 +11458,9 @@ function makeWin(id) {
     // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
     // the wheel over the map glides
     if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over the map glides too from 100% up (a blind hand, 16 Dec: Ctrl + wheel stepped 14% in one frame, his
+    // „bardzo skokowo”); below 100% the map is drawn anew for each zoom, so there it steps, with the project under the hand
+    if (typeOf(w).wheelZoom && celZoomu(id) * f >= 1 && (w.z || 1) >= 1) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY); return; }
     // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
     // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
     if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
@@ -11894,6 +11931,7 @@ function setZoom(id, z, quiet, reka) {
   w.z = z;
   const rt = RT.get(id);
   rt.zoomer.style.zoom = zEff(w);
+  rt.zoomer.dispatchEvent(new Event('jk-zoom')); // what is drawn for the zoom sets itself again (the map's names, 40-types.js)
   updateHead(id);
   clearTimeout(rt.timer);
   rt.timer = setTimeout(() => refreshWin(id), quiet ? 160 : 0);
