@@ -301,6 +301,8 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         zrodlo: { typ: 'tekst', opis: 'skąd automat przyniósł to słowo (ścieżka pliku w Commons, np. jaskinia/slowa/…); jeden plik to jedno słowo' },
         // 15 XII 2026 (jego „tworzyć dodatkowe wątki”, 21:50): wątek to słowo z tytułem; odpowiedzi na nie leżą w tym wątku
         watek: { typ: 'tekst', opis: 'tytuł wątku, który to słowo zaczyna; kto chce napisać w wątku, odpowiada na to słowo (odpowiada_na)' },
+        // 16 XII 2026 (jego „reakcje, proste emoty, jak w komunikatorach”): emotka pod słowem, nie słowo wątku
+        reakcja: { typ: 'dowolne', opis: 'true: to słowo jest reakcją (tresc = jedna emotka) na słowo z odpowiada_na; nie stoi w wątku i nie jest odpowiedzią; zdjęcie = odłożenie' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
     // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
