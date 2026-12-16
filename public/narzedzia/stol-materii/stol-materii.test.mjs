@@ -1,5 +1,6 @@
 // Stół Materii: prawdziwy kod z guest.html na najmniejszej stronie, jakiej potrzebuje (bez przeglądarki), z czasem i losem
 // w ręku sprawdzianu. SM1-SM7: Planeta i orbity (słowo Jozza z 16 XII 2026: „próbowałem w trybie planety nadać kulom orbitę”).
+// SM8-SM11: materia w locie, czyli pierścień z sypanego piasku i krater po uderzeniu.
 // Wygląd, prawdziwą mysz i palec sprawdza ręka w Edge (opis w zmianie).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { readFileSync } from 'node:fs';
 const HTML = readFileSync(new URL('./guest.html', import.meta.url), 'utf8');
 const KLATKA = 1000 / 60 + 1e-7; // o włos dłużej niż krok symulacji: jedna klatka to zawsze dokładnie jeden krok
 // wnętrze wystawione tylko tutaj: sprawdzian porównuje zapowiedź toru z prawdziwym lotem
-const KOD = /<script>([\s\S]*?)<\/script>/.exec(HTML)[1].replace(/\}\)\(\);\s*$/, 'window.__WNETRZE = { torLotu, poprawRzut, get bryly() { return bryly; }, get rPlanety() { return rPlanety; }, SX, SY, W, H };\n})();');
+const KOD = /<script>([\s\S]*?)<\/script>/.exec(HTML)[1].replace(/\}\)\(\);\s*$/, 'window.__WNETRZE = { torLotu, poprawRzut, typ, get ziaren() { return ziaren; }, zx, zy, zt, get bryly() { return bryly; }, get rPlanety() { return rPlanety; }, SX, SY, W, H };\n})();');
 
 function otworz({ okno: [szer, wys] = [984, 696], ziarno = 11 } = {}) {
   const czas = { teraz: 1000 }, klatki = [], zegary = new Map(), glob = {}, wyslane = []; let nr = 0;
@@ -43,6 +44,11 @@ function otworz({ okno: [szer, wys] = [984, 696], ziarno = 11 } = {}) {
   };
   return { S, E, minelo, klatka, mysz, scena, gosc, rzut, wyslane, el: (id) => wedlugId.get(id), grawitacja: (i) => wedlugId.get('grawitacje').dzieci[i].onclick() };
 }
+const narzedzie = (o, id) => o.el('narzedzia').dzieci.find((b) => b.dataset.id === id).onclick();
+// ile jest wszystkiego: 1 piasek, 2 mokry piasek, 3 woda; w komórkach stołu i w locie razem
+const materia = (o) => { let n = 0; for (const t of o.E.typ) if (t === 1 || t === 2 || t === 3) n++; return n + o.E.ziaren; };
+// ręka jedzie po kole wokół planety: promień w komórkach, od kąta, o kąt (radiany), w tylu klatkach
+const poKole = (o, r, od, oIle, klatek) => { const p = (k) => o.S.naEkran(o.E.SX + Math.cos(k) * r, o.E.SY + Math.sin(k) * r); o.mysz('pointerdown', ...p(od)); for (let i = 1; i <= klatek; i++) { o.mysz('pointermove', ...p(od + oIle * i / klatek)); o.klatka(); } o.mysz('pointerup', ...p(od + oIle)); };
 const odSrodka = (o, b) => Math.hypot(b.x - o.E.SX, b.y - o.E.SY);
 const bezInnych = (o, b) => { o.E.bryly.splice(0, o.E.bryly.length, b); return b; };
 
@@ -97,6 +103,35 @@ test('SM6. zmiana grawitacji zabiera kule z kosmosu z powrotem na stół', () =>
   o.grawitacja(0); o.minelo(2);
   for (const k of o.E.bryly) assert.ok(k.x >= k.r && k.x <= o.E.W - k.r && k.y >= k.r && k.y <= o.E.H - k.r, `${k.rodzaj}: ${k.x.toFixed(0)}, ${k.y.toFixed(0)}`);
   assert.equal(o.el('sekcjaOrbita').hidden, true);
+});
+
+test('SM8. piasek sypany w bok zostaje pierścieniem, a sypany ręką, która stoi, spada na planetę', () => {
+  const o = otworz(); o.scena('planeta'); o.E.bryly.length = 0; narzedzie(o, 'piasek');
+  poKole(o, 70, 0, 2, 50); const nasypane = o.E.ziaren; assert.ok(nasypane > 250, `${nasypane} ziaren`);
+  o.minelo(25); assert.ok(o.E.ziaren > nasypane * 0.7, `po 25 s leci ${o.E.ziaren} z ${nasypane}`);
+  const katy = new Set(); for (let i = 0; i < o.E.ziaren; i++) { assert.ok(Math.hypot(o.E.zx[i] - o.E.SX, o.E.zy[i] - o.E.SY) > o.E.rPlanety); katy.add(Math.floor((Math.atan2(o.E.zy[i] - o.E.SY, o.E.zx[i] - o.E.SX) + Math.PI) / (Math.PI / 6))); }
+  assert.ok(katy.size >= 11, `pierścień otacza planetę: ${katy.size} z 12 części koła`);
+  const s = otworz(); s.scena('planeta'); s.E.bryly.length = 0; narzedzie(s, 'piasek'); poKole(s, 70, 0, 0, 30); assert.ok(s.E.ziaren > 100); s.minelo(4); assert.equal(s.E.ziaren, 0);
+});
+
+test('SM9. uderzenie wybija koronę, a materii nie ubywa ani nie przybywa', () => {
+  const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[0]), ile = materia(o); o.klatka();
+  o.rzut(b, 1, 90, 1400); let najwiecej = 0, najwyzej = 0;
+  for (let i = 0; i < 240; i++) { o.klatka(); najwiecej = Math.max(najwiecej, o.E.ziaren); for (let k = 0; k < o.E.ziaren; k++) najwyzej = Math.max(najwyzej, Math.hypot(o.E.zx[k] - o.E.SX, o.E.zy[k] - o.E.SY)); assert.equal(materia(o), ile, `klatka ${i}`); }
+  assert.ok(najwiecej > 60, `w powietrzu najwyżej ${najwiecej}`); assert.ok(najwyzej > o.E.rPlanety + 15, `do ${najwyzej.toFixed(0)} od środka`);
+  o.minelo(6); assert.equal(o.E.ziaren, 0, 'wszystko spadło');
+});
+
+test('SM10. ręka bez kuli zagarnia ocean i ciska wodą', () => {
+  const o = otworz(); o.scena('planeta'); o.E.bryly.length = 0; const ile = materia(o);
+  poKole(o, 40, 0, 1.2, 14); assert.ok(o.E.ziaren > 10, `${o.E.ziaren} kropli`); assert.equal(materia(o), ile);
+});
+
+test('SM11. pierścień wraca z pamięci, mieści się w zapisie, a po wyjściu z Planety spada na stół', () => {
+  const o = otworz(); o.scena('planeta'); narzedzie(o, 'piasek'); for (let i = 0; i < 6; i++) poKole(o, 60 + i * 8, i, 3, 60); o.minelo(1);
+  const zapis = JSON.parse(JSON.stringify(o.S.zrzutStanu())), rozmiar = JSON.stringify(zapis).length; assert.ok(o.E.ziaren > 1200, `leci ${o.E.ziaren}`); assert.ok(rozmiar < 60000, `${rozmiar} znaków`);
+  const n = otworz(); n.gosc({ type: 'restore', state: zapis }); assert.ok(n.E.ziaren >= Math.min(1200, o.E.ziaren / 2 - 2), `wróciło ${n.E.ziaren} z ${o.E.ziaren}`);
+  n.minelo(5); assert.ok(n.E.ziaren > 500); n.grawitacja(0); assert.equal(n.E.ziaren, 0); n.minelo(1);
 });
 
 test('SM7. stuknięcie w kosmosie zmienia tor, ale z pomocą żadnej kuli nie strąca', () => {
