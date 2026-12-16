@@ -255,13 +255,20 @@ const TYPES = {
       c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
       const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
       const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
+      // moved as nodes, so the search keeps what is typed; the keyboard goes back where it was (second line Muse, 16 Dec:
+      // the move lost the search field's focus; only the tools were checked, the counts alone never moved)
       const przenies = () => {
-        const otw = !tBox.classList.contains('zw');
+        const otw = !tBox.classList.contains('zw'), pierwszy = domy[0]?.[0];
         wrap.classList.toggle('t-otwarty', otw);
-        if (otw && tools && tools.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
-        if (!otw && tools && tools.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (!pierwszy) return;
+        const ae = document.activeElement, wrocic = ae && domy.some(d => d[0].contains(ae)) ? ae : null;
+        if (otw && pierwszy.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
+        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (wrocic && document.activeElement !== wrocic) wrocic.focus({ preventScroll: true });
       };
-      new MutationObserver(przenies).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+      const moT = new MutationObserver(przenies);
+      moT.observe(tBox, { attributes: true, attributeFilter: ['class'] });
+      c.onDispose(() => moT.disconnect());
       przenies();
       // the panel stands still while the list scrolls: as tall as the window's visible part, under its zoom
       requestAnimationFrame(() => {
@@ -269,7 +276,10 @@ const TYPES = {
         if (!body || typeof ResizeObserver !== 'function') return;
         const wys = () => wrap.style.setProperty('--kat-h', Math.round(body.clientHeight / (parseFloat(zoomer?.style.zoom) || 1)) + 'px');
         const ro = new ResizeObserver(wys); ro.observe(body); wys();
-        c.onDispose(() => ro.disconnect());
+        // the window's own zoom changes the panel's height too, without changing the window's size (second line Muse, 16 Dec)
+        const moZ = zoomer ? new MutationObserver(wys) : null;
+        moZ?.observe(zoomer, { attributes: true, attributeFilter: ['style'] });
+        c.onDispose(() => { ro.disconnect(); moZ?.disconnect(); });
       });
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },

@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T12:03Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T12:26Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6931,7 +6931,7 @@ const EN = {
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
   'puść na inne okno': 'let go on another window',
-  'Cała Jaskinia na pełnym ekranie:': 'All of Jaskinia on the full screen:', 'F11 albo menu pod logo. Esc wraca.': 'F11 or the menu under the logo. Esc comes back.',
+  'Cała Jaskinia na pełnym ekranie:': 'All of Jaskinia on the full screen:', 'guzik w pasku albo menu pod logo; Esc wraca. Z pełnego ekranu przeglądarki (F11) wychodzi tylko F11.': 'the button in the bar or the menu under the logo; Esc goes back. Only F11 leaves the browser’s own full screen (F11).',
   'Kółko nad mapą działek:': 'The wheel over the plot map:', 'przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.': 'zooms to the pointer, as on the Wall; the middle button moves it.',
   'Okno wyniesione za krawędź': 'A window carried past the edge', 'aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).': 'until it is gone leaves a small button at that edge. A click brings it back as it was; right click: forget it. The cross closes (Undo stays for a moment).',
   // a selected passage told to the agents (58b-zaznacz.js)
@@ -7210,7 +7210,7 @@ const EN = {
   'Jak w Blenderze i Photoshopie': 'As in Blender and Photoshop', 'panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa': 'the selected project’s card in a panel on the right of the window (Map, Kataster, List, Pulse, Wall, Game); N again hides it', 'lewy panel tam, gdzie okno go ma (Ściana, Kataster, Rozmowa)': 'the left panel where the window has one (Wall, Kataster, Conversation)', 'na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)': 'on the wall: bring what is selected to the whole window (nothing selected: everything)', 'na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor': 'on the wall: add (a note, a frame) where the cursor is', 'zmień nazwę: zaznaczonej ramki, a bez niej okna': 'rename: the selected frame, otherwise the window', 'przeciągnij': 'drag', 'przesuń widok (ściana, Przestrzeń)': 'move the view (wall, Space)', 'cała Jaskinia na pełnym ekranie (też guzik w pasku)': 'the whole Jaskinia on the full screen (also a button in the bar)', 'zostaw słowo agentom przy tym, na co patrzysz': 'leave a word for the agents at what you are looking at',
   'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'stan albo opis': 'state or description', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
   'Panel N: karta projektu': 'Panel N: the project card', 'Zaznacz projekt, a tu stanie jego karta.': 'Select a project and its card will stand here.', 'Schowaj panel z kartą': 'Hide the card panel', 'Panel z kartą projektu': 'Panel with the project card', 'Panel z kartą projektu (N)': 'Panel with the project card (N)',
-  'Cała Jaskinia na pełnym ekranie (F11). Esc wraca.': 'The whole Jaskinia on the full screen (F11). Esc goes back.', 'Wyjdź z pełnego ekranu (Esc)': 'Leave the full screen (Esc)',
+  'Cała Jaskinia na pełnym ekranie. Esc wraca.': 'The whole Jaskinia on the full screen. Esc goes back.', 'Wyjdź z pełnego ekranu (Esc)': 'Leave the full screen (Esc)',
   'Zminimalizuj': 'Minimise', 'zaśnie przy najbliższej krawędzi; guzik tam je przywróci': 'it sleeps at the nearest edge; the button there brings it back',
   'Zagraj coś z tej rodziny': 'Play something from this family', 'losowy projekt z grą, w oknie gry': 'a random project with a game, in the game window',
   'Przybliż tę rodzinę': 'Zoom to this family', 'okno przybliża się do niej; 100% w pasku okna wraca': 'the window zooms to it; 100% in the window bar goes back',
@@ -8764,6 +8764,9 @@ function statFacts(m) {
    Arranging happens only on request (Ułóż…), and every change is one step of undo. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
+// a choice made with the keyboard in a wall's T panel: the wall is drawn anew by the change, and the keyboard finds the same
+// choice in the new panel (second line Muse, 16 Dec: it fell to the page)
+const WALL_T_FOKUS = new Map();
 const WALL_PICK = new Map(); // window id -> picked item keys ('c:repo', 'n:id', 'f:id'), kept across redraws
 const WZMIN = 0.12, WZMAX = 4, WGAP = 18;
 const TONES = ['zolty', 'mieta', 'roz', 'niebo', 'papier'];
@@ -8953,7 +8956,8 @@ const SKLAD = [
   ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
 ];
 const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
-const skl = (sk, k) => (sk && sk[k]) || 'miesci';
+// a value from an old or broken state counts as „when it fits” (second line Muse, 16 Dec: a broken rule broke the View menu)
+const skl = (sk, k) => { const v = sk && sk[k]; return v === 'zawsze' || v === 'nigdy' ? v : 'miesci'; };
 // which part of a card the hand points at (a right click on it sets that part's rule)
 function skladPod(target) {
   const m = [['.wc-sp, .wc-in svg', 'wykres'], ['.wc-nums', 'liczby'], ['.wc-play', 'zagraj'], ['.wc-st', 'stan'], ['.wc-next', 'dalej'],
@@ -9023,7 +9027,8 @@ function wallCardInner(r, lod, sw, sh, sk) {
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
   const quoteAll = (big && ma('stan')) || zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
-  const zawStan = zaw('stan') && quoteAll && room >= LINE + GAPV;
+  // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
+  const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
   const showSpark = ma('wykres') && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
@@ -9450,7 +9455,7 @@ function renderWall(box, c) {
     const cancel = e.type === 'pointercancel';
     if (gg.type === 'press') { if (!cancel) clickItem(gg.k, gg.shift); }
     else if (gg.type === 'hold') { if (!cancel) clickItem(gg.k, false); }
-    else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }); }
+    else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }, skladPod(document.elementFromPoint(e.clientX, e.clientY) || e.target)); } // a finger gets the part's rule too (second line Muse, 16 Dec)
     else if (gg.type === 'press-empty') { if (!cancel) clickEmpty(gg, e); }
     else if (gg.type === 'pan' || gg.type === 'mini') saveCam();
     else if (gg.type === 'move') endMove(gg, cancel, e);
@@ -9709,7 +9714,7 @@ function renderWall(box, c) {
     const w = pod?.closest('.win');
     return !w || w === el.closest('.win');
   };
-  const naSpacje = e => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && moje(e)) { e.preventDefault(); spacjaZ(true); } };
+  const naSpacje = e => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && moje(e)) { e.preventDefault(); spacjaZ(true); } };
   const poSpacji = e => { if (e.code === 'Space') spacjaZ(false); };
   const bezSpacji = () => spacjaZ(false);
   document.addEventListener('keydown', naSpacje, true);
@@ -9742,6 +9747,10 @@ function renderWall(box, c) {
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (k === 'a' || k === 'A')) { e.preventDefault(); wszystko(true); return; }
     // Photoshop's Ctrl+1: true size, where the hand is
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === '1') { e.preventDefault(); zoomAt(1, ptr?.x, ptr?.y); return; }
+    // the rest is the wall's only without Ctrl, Cmd or Alt: with them the keys stay the browser's and the shell's (second line
+    // Muse, 16 Dec: over the wall Ctrl+0 fitted the wall instead of the page's zoom, Ctrl+Backspace removed the picked notes,
+    // Alt+← moved cards instead of going back)
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === '0' || k === 'Home') { e.preventDefault(); fit(true); return; }
     /* Blender and Photoshop under the hand (his 15 Dec 23:28: „takie sprytne hotkeye i czesto uzywane warto inspirować się
        od blendera, photoshopa, ilustratora”): F or . brings what is picked to the whole window, Shift+A opens „add” where
@@ -9757,7 +9766,20 @@ function renderWall(box, c) {
       if (k === 'F2' && picked.size === 1) {
         const one = [...picked][0];
         if (one.startsWith('f:')) { e.preventDefault(); e.stopPropagation(); renameFrame(one.slice(2)); return; }
-        if (one.startsWith('n:')) { const ta = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`); if (ta) { e.preventDefault(); e.stopPropagation(); ta.focus(); return; } }
+        if (one.startsWith('n:')) {
+          e.preventDefault(); e.stopPropagation();
+          const ta = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`);
+          if (ta) { ta.focus(); return; }
+          // a note too small to write in: brought up to a size that writes, round its middle, then written in (second line
+          // Muse, 16 Dec: F2 on a small note renamed the window)
+          const it = itemByKey(one);
+          if (it) { const z1 = Math.max(cam.z, 96 / it.w, 68 / it.h); zoomAt(z1, sx(it.x + it.w / 2), sy(it.y + it.h / 2)); }
+          // notes are drawn anew within a few frames (a budget per frame, R14): the text field is waited for
+          let proby = 12;
+          const pisz = () => { const t1 = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`); if (t1) t1.focus(); else if (--proby > 0) requestAnimationFrame(pisz); };
+          requestAnimationFrame(pisz);
+          return;
+        }
       }
     }
     if (k === '9') { e.preventDefault(); fit(true, true); return; }
@@ -9834,8 +9856,13 @@ function renderWall(box, c) {
   }
   function drawT() {
     if (tBox.classList.contains('zw')) { tIn.replaceChildren(); return; }
+    // the control holding the keyboard is found again after the panel is drawn anew (second line Muse, 16 Dec: a choice
+    // made with the keyboard lost the keyboard)
+    const bylo = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || WALL_T_FOKUS.get(c.id) || null;
+    WALL_T_FOKUS.delete(c.id);
+    const klawiatura = e => { if (document.activeElement === e.currentTarget && e.currentTarget.dataset.f) WALL_T_FOKUS.set(c.id, e.currentTarget.dataset.f); };
     const seg = k => h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(SKLAD.find(x => x[0] === k)[1]) },
-      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: () => skladUstaw(k, v) }, t(label))));
+      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: e => { klawiatura(e); skladUstaw(k, v); } }, t(label))));
     const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
     tIn.replaceChildren(
       h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
@@ -9846,14 +9873,15 @@ function renderWall(box, c) {
       narz('frame', t('Nowa ramka'), null, () => addFrame()),
       h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }),
         h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
-          h('button', { type: 'button', role: 'radio', 'aria-checked': String((st.ustepuje !== false) === v), class: (st.ustepuje !== false) === v ? 'on' : '',
+          h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String((st.ustepuje !== false) === v), class: (st.ustepuje !== false) === v ? 'on' : '',
             title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'),
-            onclick: () => { if ((st.ustepuje !== false) === v) return; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); drawT(); } }, t(label))))),
+            onclick: e => { if ((st.ustepuje !== false) === v) return; klawiatura(e); c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); drawT(); } }, t(label))))),
       narz('fit', t('Pokaż wszystko'), 'Home', () => fit(true)),
       narz('plus', t('Przybliż zaznaczone'), 'F', () => zoomToPicked()),
       h('p', { class: 'wt-tip', text: t('Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel') }));
+    if (bylo) requestAnimationFrame(() => { if (tIn.isConnected) tIn.querySelector(`[data-f="${CSS.escape(bylo)}"]`)?.focus({ preventScroll: true }); });
   }
-  if (typeof MutationObserver === 'function') new MutationObserver(drawT).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+  if (typeof MutationObserver === 'function') { const moT = new MutationObserver(drawT); moT.observe(tBox, { attributes: true, attributeFilter: ['class'] }); c.onDispose(() => moT.disconnect()); }
   drawT();
   // one part's rule for every card of this wall (O9): an undo step, then every card on screen is drawn again
   function skladUstaw(k, v) {
@@ -10276,13 +10304,20 @@ const TYPES = {
       c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
       const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
       const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
+      // moved as nodes, so the search keeps what is typed; the keyboard goes back where it was (second line Muse, 16 Dec:
+      // the move lost the search field's focus; only the tools were checked, the counts alone never moved)
       const przenies = () => {
-        const otw = !tBox.classList.contains('zw');
+        const otw = !tBox.classList.contains('zw'), pierwszy = domy[0]?.[0];
         wrap.classList.toggle('t-otwarty', otw);
-        if (otw && tools && tools.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
-        if (!otw && tools && tools.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (!pierwszy) return;
+        const ae = document.activeElement, wrocic = ae && domy.some(d => d[0].contains(ae)) ? ae : null;
+        if (otw && pierwszy.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
+        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (wrocic && document.activeElement !== wrocic) wrocic.focus({ preventScroll: true });
       };
-      new MutationObserver(przenies).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+      const moT = new MutationObserver(przenies);
+      moT.observe(tBox, { attributes: true, attributeFilter: ['class'] });
+      c.onDispose(() => moT.disconnect());
       przenies();
       // the panel stands still while the list scrolls: as tall as the window's visible part, under its zoom
       requestAnimationFrame(() => {
@@ -10290,7 +10325,10 @@ const TYPES = {
         if (!body || typeof ResizeObserver !== 'function') return;
         const wys = () => wrap.style.setProperty('--kat-h', Math.round(body.clientHeight / (parseFloat(zoomer?.style.zoom) || 1)) + 'px');
         const ro = new ResizeObserver(wys); ro.observe(body); wys();
-        c.onDispose(() => ro.disconnect());
+        // the window's own zoom changes the panel's height too, without changing the window's size (second line Muse, 16 Dec)
+        const moZ = zoomer ? new MutationObserver(wys) : null;
+        moZ?.observe(zoomer, { attributes: true, attributeFilter: ['style'] });
+        c.onDispose(() => { ro.disconnect(); moZ?.disconnect(); });
       });
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
@@ -11055,7 +11093,8 @@ function buildChrome() {
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
   // the whole Jaskinia on the full screen, where the eye looks for it (R3; a blind hand, 16 Dec, did not find it in the menu
   // under the logo); the same as F11 and the menu line
-  fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
+  // not „F11”: the browser's F11 is another full screen, Esc does not end it (second line Muse, 16 Dec)
+  fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, brand, snap, spaceBtn, tabsW,
     h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
@@ -11191,7 +11230,7 @@ document.addEventListener('fullscreenchange', () => {
   if (!fsBtn) return;
   const on = !!document.fullscreenElement;
   fsBtn.replaceChildren(icon(on ? 'restore' : 'max'));
-  fsBtn.title = on ? t('Wyjdź z pełnego ekranu (Esc)') : t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.');
+  fsBtn.title = on ? t('Wyjdź z pełnego ekranu (Esc)') : t('Cała Jaskinia na pełnym ekranie. Esc wraca.');
   fsBtn.setAttribute('aria-label', fsBtn.title);
 });
 function phoneCurrent() { const ids = allIds(); return ids.includes(L.focus) ? L.focus : ids[0]; }
@@ -11219,7 +11258,9 @@ function ringFor(id, rt) {
   rt.ring = h('div', { class: 'fring', 'aria-hidden': 'true' });
   for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const s = h('i', { class: 'fr fr-' + d });
-    s.addEventListener('pointerdown', e => resizeDown(e, id, d));
+    // the hand on the ring takes the window as on its edges inside: it comes to the top and gets the keyboard (second line
+    // Muse, 16 Dec: a covered window could be stretched from under another, the keyboard stayed elsewhere)
+    s.addEventListener('pointerdown', e => { if (e.button === 0 && L.wins[id]) { focusWin(id); if (isFloat(id)) raiseFloat(id); } resizeDown(e, id, d); });
     rt.ring.append(s);
   }
   stage.append(rt.ring);
@@ -11545,10 +11586,13 @@ function closeW(id) {
    window let go with the hand beyond the stage or pressed into the last pixels of the browser window): on the edge it
    went out through, where it went out. A click brings it back to the same place, size and content, scroll included.
    Empty windows leave nothing. Right click: forget it. */
-function sleepW(id, side, pos) {
+function sleepW(id, side, pos, naCalym) {
   if (L.wins[id] && L.wins[id].type === 'wybor') return sleepPart([id], side, pos); // empty: it just goes
   const name = tname(id), back = closedEntry(id, side, pos);
   if (!back) return false;
+  // a window put to sleep from the whole screen wakes on the whole screen (R5: „odtwarza te okno do czasu przed
+  // zamkniecia”; second line Muse, 16 Dec: it came back into the layout)
+  if (naCalym) back.max = true;
   const ok = commit(t('uśpienie okna {0}', name), () => {
     if (!closeWin(L, id)) return false;
     L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
@@ -11638,6 +11682,7 @@ function restoreClosed(key) {
   });
   if (!ok) return null;
   focusWin(id); if (isFloat(id)) raiseFloat(id);
+  if (c.max && !phone && L.max !== id) toggleMax(id);
   const rt = RT.get(id);
   if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
@@ -12607,7 +12652,7 @@ function winMenu(id, anchor, at) {
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
-    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { if (L.max === id) toggleMax(id); sleepW(id); } } : null,
+    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
       : { label: t('Wyjmij: niech pływa nad resztą'), icon: 'float', disabled: leafIds(L.tree).length < 2, act: () => floatWin(id) }) : null,
     T.follows ? { label: w.pin ? t('Odepnij od {0}', R[w.pin]?.short) : t('Przypnij do {0}', R[store.sel]?.short), icon: 'pin', act: () => togglePin(id) } : null,
@@ -12896,7 +12941,7 @@ function openHelp(anchor) {
         li(t('Nazwa okna'), t('(np. „Mapa działek ▾”): wybierasz, co okno pokazuje. F2 albo menu okna: własna nazwa.')),
         li(t('Przyciski na pasku:'), t('podziel obok, podziel pod spodem, wyjmij (okno pływa), na cały ekran, menu, zamknij. Prawy klik na pasku otwiera to samo menu.')),
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
-        li(t('Cała Jaskinia na pełnym ekranie:'), t('F11 albo menu pod logo. Esc wraca.')),
+        li(t('Cała Jaskinia na pełnym ekranie:'), t('guzik w pasku albo menu pod logo; Esc wraca. Z pełnego ekranu przeglądarki (F11) wychodzi tylko F11.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
         li(t('Kółko nad mapą działek:'), t('przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),

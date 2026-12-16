@@ -14,6 +14,9 @@
    Arranging happens only on request (Ułóż…), and every change is one step of undo. */
 const WALL_DRV = [['a28', 'aktywność 28 dni'], ['a90', 'aktywność 90 dni'], ['c', 'wszystkie commity'], ['br', 'liczba gałęzi'], ['eq', 'równo']];
 const WALLS = new Map();     // window id -> live wall (for the header buttons)
+// a choice made with the keyboard in a wall's T panel: the wall is drawn anew by the change, and the keyboard finds the same
+// choice in the new panel (second line Muse, 16 Dec: it fell to the page)
+const WALL_T_FOKUS = new Map();
 const WALL_PICK = new Map(); // window id -> picked item keys ('c:repo', 'n:id', 'f:id'), kept across redraws
 const WZMIN = 0.12, WZMAX = 4, WGAP = 18;
 const TONES = ['zolty', 'mieta', 'roz', 'niebo', 'papier'];
@@ -203,7 +206,8 @@ const SKLAD = [
   ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
 ];
 const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
-const skl = (sk, k) => (sk && sk[k]) || 'miesci';
+// a value from an old or broken state counts as „when it fits” (second line Muse, 16 Dec: a broken rule broke the View menu)
+const skl = (sk, k) => { const v = sk && sk[k]; return v === 'zawsze' || v === 'nigdy' ? v : 'miesci'; };
 // which part of a card the hand points at (a right click on it sets that part's rule)
 function skladPod(target) {
   const m = [['.wc-sp, .wc-in svg', 'wykres'], ['.wc-nums', 'liczby'], ['.wc-play', 'zagraj'], ['.wc-st', 'stan'], ['.wc-next', 'dalej'],
@@ -273,7 +277,8 @@ function wallCardInner(r, lod, sw, sh, sk) {
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
   const quoteAll = (big && ma('stan')) || zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
-  const zawStan = zaw('stan') && quoteAll && room >= LINE + GAPV;
+  // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
+  const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
   const showSpark = ma('wykres') && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
@@ -700,7 +705,7 @@ function renderWall(box, c) {
     const cancel = e.type === 'pointercancel';
     if (gg.type === 'press') { if (!cancel) clickItem(gg.k, gg.shift); }
     else if (gg.type === 'hold') { if (!cancel) clickItem(gg.k, false); }
-    else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }); }
+    else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }, skladPod(document.elementFromPoint(e.clientX, e.clientY) || e.target)); } // a finger gets the part's rule too (second line Muse, 16 Dec)
     else if (gg.type === 'press-empty') { if (!cancel) clickEmpty(gg, e); }
     else if (gg.type === 'pan' || gg.type === 'mini') saveCam();
     else if (gg.type === 'move') endMove(gg, cancel, e);
@@ -959,7 +964,7 @@ function renderWall(box, c) {
     const w = pod?.closest('.win');
     return !w || w === el.closest('.win');
   };
-  const naSpacje = e => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && moje(e)) { e.preventDefault(); spacjaZ(true); } };
+  const naSpacje = e => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && moje(e)) { e.preventDefault(); spacjaZ(true); } };
   const poSpacji = e => { if (e.code === 'Space') spacjaZ(false); };
   const bezSpacji = () => spacjaZ(false);
   document.addEventListener('keydown', naSpacje, true);
@@ -992,6 +997,10 @@ function renderWall(box, c) {
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (k === 'a' || k === 'A')) { e.preventDefault(); wszystko(true); return; }
     // Photoshop's Ctrl+1: true size, where the hand is
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === '1') { e.preventDefault(); zoomAt(1, ptr?.x, ptr?.y); return; }
+    // the rest is the wall's only without Ctrl, Cmd or Alt: with them the keys stay the browser's and the shell's (second line
+    // Muse, 16 Dec: over the wall Ctrl+0 fitted the wall instead of the page's zoom, Ctrl+Backspace removed the picked notes,
+    // Alt+← moved cards instead of going back)
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === '0' || k === 'Home') { e.preventDefault(); fit(true); return; }
     /* Blender and Photoshop under the hand (his 15 Dec 23:28: „takie sprytne hotkeye i czesto uzywane warto inspirować się
        od blendera, photoshopa, ilustratora”): F or . brings what is picked to the whole window, Shift+A opens „add” where
@@ -1007,7 +1016,20 @@ function renderWall(box, c) {
       if (k === 'F2' && picked.size === 1) {
         const one = [...picked][0];
         if (one.startsWith('f:')) { e.preventDefault(); e.stopPropagation(); renameFrame(one.slice(2)); return; }
-        if (one.startsWith('n:')) { const ta = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`); if (ta) { e.preventDefault(); e.stopPropagation(); ta.focus(); return; } }
+        if (one.startsWith('n:')) {
+          e.preventDefault(); e.stopPropagation();
+          const ta = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`);
+          if (ta) { ta.focus(); return; }
+          // a note too small to write in: brought up to a size that writes, round its middle, then written in (second line
+          // Muse, 16 Dec: F2 on a small note renamed the window)
+          const it = itemByKey(one);
+          if (it) { const z1 = Math.max(cam.z, 96 / it.w, 68 / it.h); zoomAt(z1, sx(it.x + it.w / 2), sy(it.y + it.h / 2)); }
+          // notes are drawn anew within a few frames (a budget per frame, R14): the text field is waited for
+          let proby = 12;
+          const pisz = () => { const t1 = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`); if (t1) t1.focus(); else if (--proby > 0) requestAnimationFrame(pisz); };
+          requestAnimationFrame(pisz);
+          return;
+        }
       }
     }
     if (k === '9') { e.preventDefault(); fit(true, true); return; }
@@ -1084,8 +1106,13 @@ function renderWall(box, c) {
   }
   function drawT() {
     if (tBox.classList.contains('zw')) { tIn.replaceChildren(); return; }
+    // the control holding the keyboard is found again after the panel is drawn anew (second line Muse, 16 Dec: a choice
+    // made with the keyboard lost the keyboard)
+    const bylo = (tIn.contains(document.activeElement) ? document.activeElement.dataset.f : null) || WALL_T_FOKUS.get(c.id) || null;
+    WALL_T_FOKUS.delete(c.id);
+    const klawiatura = e => { if (document.activeElement === e.currentTarget && e.currentTarget.dataset.f) WALL_T_FOKUS.set(c.id, e.currentTarget.dataset.f); };
     const seg = k => h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t(SKLAD.find(x => x[0] === k)[1]) },
-      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: () => skladUstaw(k, v) }, t(label))));
+      SKLAD_STAN.map(([v, label]) => h('button', { type: 'button', role: 'radio', 'data-f': k + ':' + v, 'aria-checked': String(skl(st.sklad, k) === v), class: skl(st.sklad, k) === v ? 'on' : '', onclick: e => { klawiatura(e); skladUstaw(k, v); } }, t(label))));
     const narz = (ic, label, hint, act) => h('button', { class: 'wt-b', type: 'button', onclick: act }, icon(ic, 14), h('span', { text: label }), hint ? h('kbd', { text: hint }) : null);
     tIn.replaceChildren(
       h('h3', { class: 'wt-h', text: t('Co pokazują karty') }),
@@ -1096,14 +1123,15 @@ function renderWall(box, c) {
       narz('frame', t('Nowa ramka'), null, () => addFrame()),
       h('div', { class: 'wt-row' }, h('span', { class: 'wt-l', text: t('Sąsiad') }),
         h('div', { class: 'wt-seg', role: 'radiogroup', 'aria-label': t('Sąsiad') }, [[true, 'ustępuje'], [false, 'stoi']].map(([v, label]) =>
-          h('button', { type: 'button', role: 'radio', 'aria-checked': String((st.ustepuje !== false) === v), class: (st.ustepuje !== false) === v ? 'on' : '',
+          h('button', { type: 'button', role: 'radio', 'data-f': 'sasiad:' + v, 'aria-checked': String((st.ustepuje !== false) === v), class: (st.ustepuje !== false) === v ? 'on' : '',
             title: v ? t('Karta położona na innej odsuwa ją na najbliższe wolne miejsce.') : t('Karty mogą na siebie nachodzić.'),
-            onclick: () => { if ((st.ustepuje !== false) === v) return; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); drawT(); } }, t(label))))),
+            onclick: e => { if ((st.ustepuje !== false) === v) return; klawiatura(e); c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); drawT(); } }, t(label))))),
       narz('fit', t('Pokaż wszystko'), 'Home', () => fit(true)),
       narz('plus', t('Przybliż zaznaczone'), 'F', () => zoomToPicked()),
       h('p', { class: 'wt-tip', text: t('Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel') }));
+    if (bylo) requestAnimationFrame(() => { if (tIn.isConnected) tIn.querySelector(`[data-f="${CSS.escape(bylo)}"]`)?.focus({ preventScroll: true }); });
   }
-  if (typeof MutationObserver === 'function') new MutationObserver(drawT).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+  if (typeof MutationObserver === 'function') { const moT = new MutationObserver(drawT); moT.observe(tBox, { attributes: true, attributeFilter: ['class'] }); c.onDispose(() => moT.disconnect()); }
   drawT();
   // one part's rule for every card of this wall (O9): an undo step, then every card on screen is drawn again
   function skladUstaw(k, v) {

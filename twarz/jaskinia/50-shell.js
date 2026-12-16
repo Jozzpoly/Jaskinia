@@ -87,7 +87,8 @@ function buildChrome() {
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
   // the whole Jaskinia on the full screen, where the eye looks for it (R3; a blind hand, 16 Dec, did not find it in the menu
   // under the logo); the same as F11 and the menu line
-  fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
+  // not „F11”: the browser's F11 is another full screen, Esc does not end it (second line Muse, 16 Dec)
+  fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, brand, snap, spaceBtn, tabsW,
     h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
@@ -223,7 +224,7 @@ document.addEventListener('fullscreenchange', () => {
   if (!fsBtn) return;
   const on = !!document.fullscreenElement;
   fsBtn.replaceChildren(icon(on ? 'restore' : 'max'));
-  fsBtn.title = on ? t('Wyjdź z pełnego ekranu (Esc)') : t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.');
+  fsBtn.title = on ? t('Wyjdź z pełnego ekranu (Esc)') : t('Cała Jaskinia na pełnym ekranie. Esc wraca.');
   fsBtn.setAttribute('aria-label', fsBtn.title);
 });
 function phoneCurrent() { const ids = allIds(); return ids.includes(L.focus) ? L.focus : ids[0]; }
@@ -251,7 +252,9 @@ function ringFor(id, rt) {
   rt.ring = h('div', { class: 'fring', 'aria-hidden': 'true' });
   for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
     const s = h('i', { class: 'fr fr-' + d });
-    s.addEventListener('pointerdown', e => resizeDown(e, id, d));
+    // the hand on the ring takes the window as on its edges inside: it comes to the top and gets the keyboard (second line
+    // Muse, 16 Dec: a covered window could be stretched from under another, the keyboard stayed elsewhere)
+    s.addEventListener('pointerdown', e => { if (e.button === 0 && L.wins[id]) { focusWin(id); if (isFloat(id)) raiseFloat(id); } resizeDown(e, id, d); });
     rt.ring.append(s);
   }
   stage.append(rt.ring);
@@ -577,10 +580,13 @@ function closeW(id) {
    window let go with the hand beyond the stage or pressed into the last pixels of the browser window): on the edge it
    went out through, where it went out. A click brings it back to the same place, size and content, scroll included.
    Empty windows leave nothing. Right click: forget it. */
-function sleepW(id, side, pos) {
+function sleepW(id, side, pos, naCalym) {
   if (L.wins[id] && L.wins[id].type === 'wybor') return sleepPart([id], side, pos); // empty: it just goes
   const name = tname(id), back = closedEntry(id, side, pos);
   if (!back) return false;
+  // a window put to sleep from the whole screen wakes on the whole screen (R5: „odtwarza te okno do czasu przed
+  // zamkniecia”; second line Muse, 16 Dec: it came back into the layout)
+  if (naCalym) back.max = true;
   const ok = commit(t('uśpienie okna {0}', name), () => {
     if (!closeWin(L, id)) return false;
     L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
@@ -670,6 +676,7 @@ function restoreClosed(key) {
   });
   if (!ok) return null;
   focusWin(id); if (isFloat(id)) raiseFloat(id);
+  if (c.max && !phone && L.max !== id) toggleMax(id);
   const rt = RT.get(id);
   if (rt) { rt.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); }
   if (c.scroll && rt) setTimeout(() => { const r2 = RT.get(id); if (r2) { r2.body.scrollLeft = c.scroll[0]; r2.body.scrollTop = c.scroll[1]; } }, 60);
@@ -1639,7 +1646,7 @@ function winMenu(id, anchor, at) {
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
-    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { if (L.max === id) toggleMax(id); sleepW(id); } } : null,
+    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
       : { label: t('Wyjmij: niech pływa nad resztą'), icon: 'float', disabled: leafIds(L.tree).length < 2, act: () => floatWin(id) }) : null,
     T.follows ? { label: w.pin ? t('Odepnij od {0}', R[w.pin]?.short) : t('Przypnij do {0}', R[store.sel]?.short), icon: 'pin', act: () => togglePin(id) } : null,
@@ -1928,7 +1935,7 @@ function openHelp(anchor) {
         li(t('Nazwa okna'), t('(np. „Mapa działek ▾”): wybierasz, co okno pokazuje. F2 albo menu okna: własna nazwa.')),
         li(t('Przyciski na pasku:'), t('podziel obok, podziel pod spodem, wyjmij (okno pływa), na cały ekran, menu, zamknij. Prawy klik na pasku otwiera to samo menu.')),
         li(t('Dwuklik na pasku albo Ctrl+Spacja:'), t('okno na cały ekran i z powrotem do układu. Esc też wraca.')),
-        li(t('Cała Jaskinia na pełnym ekranie:'), t('F11 albo menu pod logo. Esc wraca.')),
+        li(t('Cała Jaskinia na pełnym ekranie:'), t('guzik w pasku albo menu pod logo; Esc wraca. Z pełnego ekranu przeglądarki (F11) wychodzi tylko F11.')),
         li(t('Ctrl + kółko myszy nad oknem:'), t('przybliża tylko to okno. Klik na procentach wraca do 100%.')),
         li(t('Kółko nad mapą działek:'), t('przybliża do kursora, jak na Ścianie; środkowy przycisk przesuwa.')),
         li(t('Zakładki u góry'), t('to Twoje układy. Dwuklik zmienia nazwę, prawy klik: zapisz, przywróć, powiel, usuń (do kosza). Przestawiasz je przeciągając.')),
