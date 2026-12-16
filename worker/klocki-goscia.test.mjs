@@ -1,7 +1,7 @@
 // Klocki Jaskini dla narzędzi agentów (worker/klocki-goscia.mjs): gdzie dom je wstawia, czego nie zmieniają i czego nie robią.
 // KG1-KG4: miejsce wstawki (po <head>, po doctype, na początku fragmentu, nie w <header>), jeden raz.
 // KG5: style mają zerową szczegółowość i nie sięgają sieci; skrypt słucha tylko look od rodzica i niczego nie pyta.
-// KG7-KG12: panele (klocki-panele.mjs): narzędzie bez oznaczonych elementów zostaje nietknięte, klawisze T i N, granica,
+// KG7-KG13: panele (klocki-panele.mjs): narzędzie bez oznaczonych elementów zostaje nietknięte, klawisze T i N, granica,
 // zwijanie i powrót do rozmiaru, telefon (boki schodzą na dół), siatka narzędzia bez dziury także w starszej przeglądarce.
 // Prawdziwa mysz, dotyk i układ strony: próba w Edge bez okna (opis w zmianie).
 // Trasę /gosc/<zapis> (kod z klockami w tej samej piaskownicy) sprawdza srodowisko.test.mjs przy kodzie gościa z zasiewu.
@@ -176,18 +176,18 @@ test('KG8. T przełącza lewy, N prawy; reszta narzędzia dostaje miejsce; klawi
   assert.deepEqual([s.ramy().length, ...odstep()], [0, '', '', undefined], 'bez paneli nie zostaje po nich nic');
 });
 
-test('KG9. małe okno: panel bez miejsca staje się uchwytem, nie traci zapisu, a otwarty klawiszem ma pierwszeństwo', () => {
-  const s = stronaDlaPaneli(400, 300);
+test('KG9. wąskie okno desktopowe: panel bez miejsca staje się uchwytem, nie traci zapisu, a otwarty klawiszem ma pierwszeństwo', () => {
+  const s = stronaDlaPaneli(540, 400);
   const lewy = s.panel('lewy'), prawy = s.panel('prawy');
   s.klatka();
   const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight];
-  assert.deepEqual(odstep(), ['182px', '18px'], 'pracy zostaje połowa okna; oba się nie mieszczą, więc drugi czeka jako uchwyt');
+  assert.deepEqual(odstep(), ['260px', '18px'], 'oba się nie mieszczą: drugi czeka jako uchwyt');
   assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu zostaje: otwarty');
   s.klawisz('n');
-  assert.deepEqual(odstep(), ['18px', '242px'], 'N otwiera prawy, a lewy ustępuje; ręka może ścisnąć pracę bardziej (do 35%) niż panel sam z siebie');
+  assert.deepEqual(odstep(), ['18px', '260px'], 'N otwiera prawy, a lewy ustępuje');
   assert.equal('data-jk-zwiniety' in lewy.at, false);
   s.klawisz('n');
-  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['182px', '18px', ''], 'N zwija prawy, lewy wraca sam');
+  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['260px', '18px', ''], 'N zwija prawy, lewy wraca sam');
 });
 
 test('KG10. telefon: boczny panel schodzi na dół, bierze tyle, ile ma treści, pracy zostaje ponad połowa; w szerokim oknie wraca na bok z tą samą szerokością', () => {
@@ -240,4 +240,17 @@ test('KG12. palec ciągnie granicę panelu: krawędź idzie za nim, sąsiedni pa
   ciagnij(404, 300, 100);
   assert.deepEqual([...wys(), praca()], [135, 342, 295], 'dalej niż 35% wysokości ręka pracy nie ściśnie');
   assert.equal(prawy.at['data-jk-rozmiar'], undefined, 'szerokość z szerokiego okna nietknięta');
+});
+
+test('KG13. małe okno poziome (węższe niż 520 px): panel boczny czeka jako uchwyt i oddaje pracy prawie całe okno, a ręka otwiera go jednym ruchem', () => {
+  // zasada i pomiar Neona z #264; na telefonie w pionie ten sam panel schodzi na dół (KG10), bo tam mieści się i praca, i panel
+  const s = stronaDlaPaneli(400, 300);
+  const prawy = s.panel('prawy', { 'data-jk-nazwa': 'Klocki' });
+  s.klatka();
+  assert.equal(s.html.style.paddingRight, '18px', 'panel nie zasłania pracy przy starcie');
+  assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu nie jest nadpisany');
+  s.klawisz('n');
+  assert.equal(s.html.style.paddingRight, '220px', 'otwarty ręką zostawia pracy 45% okna');
+  s.klawisz('n');
+  assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe okno');
 });

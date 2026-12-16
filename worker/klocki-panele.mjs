@@ -19,7 +19,8 @@
 //              zanim przeglądarka cokolwiek narysuje. Jedna droga dla wszystkich: computedStyleMap miał Firefox dopiero od 161;
 //   niskie():  element wysoki dokładnie na całe okno dostaje to okno bez dolnego panelu.
 // Środek zostaje do pracy: 200 px, a w małym oknie 55% okna. Ręka, która panel otworzy albo pociągnie za granicę, może ścisnąć
-// pracę do 35%. Panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno urośnie. Jego zapisany stan się nie
+// pracę do 35%. Okno węższe niż 520 px (Neon, 16 XII, #264) zaczyna od samej pracy: boczny panel czeka jako uchwyt, aż ktoś go
+// otworzy, i wtedy zostawia jej 45%. Panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno urośnie. Jego zapisany stan się nie
 // zmienia, a panel otwarty ręką albo klawiszem ma pierwszeństwo przed resztą. Sąsiad, który już stoi otworem, zostaje przy swoim,
 // dopóki ręka ciągnąca drugi panel nie dojdzie do tych 35%: inaczej zwijałby się w połowie ruchu, a granica uciekałaby spod palca.
 // Telefon i każde wąskie, wysokie okno (poniżej 560 px, wyższe niż szersze): boczne panele schodzą na dół, bo obok siebie nie
@@ -122,11 +123,11 @@ if(!l.length&&!byl)return;
 P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delete(p);daj(p,{});}});
 var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),nowe=kl!==klucz,wroc=(nowe||l.some(function(p){return MIN[str(p)]&&!P.has(p);}))&&siatki(l);klucz=kl;
 if(szer!==innerWidth){szer=innerWidth;ost=null;}
-var pan=l.filter(function(p){return MIN[str(p)];}),ile=function(f){return [innerWidth,innerHeight].map(function(x){return Math.round(x-(wsk?x*f:Math.min(200,x*f)));});},wol=ile(.35),sam=ile(.55).map(function(x,i){return wol[i]-x;});
+var pan=l.filter(function(p){return MIN[str(p)];}),ile=function(f){return [innerWidth,innerHeight].map(function(x,i){return Math.round(x-(wsk?x*f:Math.min(200,x*(!i&&x<520?Math.max(f,.45):f))));});},wol=ile(.35),sam=ile(.55).map(function(x,i){return wol[i]-x;});
 pan.forEach(function(p){var r=P.get(p);if(!r)P.set(p,r=rama(p));if(r.parentNode!==b)b.appendChild(r);wol[+(str(p)==="dolny")]-=PAS;if(nowe)r.w=0;if(str(p)===atr(p)||zw(p))return;
 if(!r.w)daj(p,{position:"fixed",left:"0px",right:"0px",width:"auto",height:"1px",margin:"0",border:"0","box-sizing":"border-box",overflow:"hidden"});r.w=Math.max(r.w,p.scrollHeight+GL);});
 pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;if(p!==ost)x=Math.max(x-sam[i],nowe||r.z!==false?0:Math.min(r.g,x));
-r.z=zw(p)||x<MIN[s]&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
+r.z=zw(p)||(x<MIN[s]||!wsk&&!i&&innerWidth<520)&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
 Object.keys(m).forEach(function(s){pan.forEach(function(p){if(str(p)!==s)return;
 var r=P.get(p),bok=s!=="dolny",z=r.z,g=r.g,o=m[s],n=naz(p),sk=atr(p)==="prawy"?" (N)":atr(p)==="lewy"?" (T)":"";
 r.x=Math.max(MIN[s],g+wol[+!bok]);m[s]+=g;

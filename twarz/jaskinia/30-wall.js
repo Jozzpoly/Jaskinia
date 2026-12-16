@@ -369,7 +369,7 @@ function renderWall(box, c) {
     zCel = null;
     const to = fitCam(all);
     fitBy = { ...to, all };
-    if (!animate || prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (!animate || ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);
@@ -387,7 +387,7 @@ function renderWall(box, c) {
      adds to where it is going. Measured with narzedzia/oko on 40 notches in and out: 17 jumps during the move → 0–1. */
   let zCel = null, zKlatka = 0;
   function zoomPlynnie(z, px = W / 2, py = H / 2) {
-    if (prefs.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches) { zoomAt(z, px, py); return; }
+    if (ruchMniej()) { zoomAt(z, px, py); return; }
     zCel = { z: clamp(z, WZMIN, WZMAX), px, py };
     if (!zKlatka) zKlatka = requestAnimationFrame(zoomKrok);
   }
@@ -808,7 +808,7 @@ function renderWall(box, c) {
     // a crowded wall: a neighbour with nowhere to go stays under the card, and that is said (second line Muse, 16 Dec: silence)
     if (ustap.zostaly) jtoast(t('Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.', tn(ustap.zostaly, 'karta została', 'karty zostały', 'kart zostało')));
     // the neighbours glide to their new places instead of jumping (the next paint moves them)
-    if (ustap.length && prefs.motion !== 'less') {
+    if (ustap.length && !ruchMniej()) {
       for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
       setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
     }
@@ -1197,7 +1197,7 @@ function renderWall(box, c) {
     zCel = null;
     const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);
     const to = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, z };
-    if (prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);

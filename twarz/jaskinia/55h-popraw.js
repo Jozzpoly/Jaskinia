@@ -27,19 +27,29 @@ function rzPoprawGuziki(s, a, o) {
     const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
     const ta = h('textarea', { class: 'rz-in rz-pop-in', rows: 3, style: 'width:100%;box-sizing:border-box;min-height:64px', 'aria-label': t('Popraw swoje słowo') });
     ta.value = s.cechy.tresc;
+    if (typeof wlPole === 'function') wlPole(ta);
     const zdejmij = () => { ta.blur(); o.rysuj(); };
+    const bZap = h('button', { type: 'button', class: 'btn mini hot', text: t('Zapisz') });
+    const bAn = h('button', { type: 'button', class: 'btn mini', text: t('Anuluj'), onclick: zdejmij });
+    const zapisz = () => {
+      const nowa = ta.value.trim();
+      if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
+      const zm = { tresc: nowa };
+      if (typeof wlWolane === 'function' && typeof wlImiona === 'function') {
+        const w = wlWolane(nowa, wlImiona());
+        zm.wola = w.length ? w.slice(0, 20) : undefined;
+      }
+      ta.disabled = bZap.disabled = bAn.disabled = true;
+      rzZmienSlowo(s, zm).then(b => { ta.disabled = bZap.disabled = bAn.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
+    };
+    bZap.onclick = zapisz;
     ta.addEventListener('keydown', e => {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); zdejmij(); }
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        const nowa = ta.value.trim();
-        if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
-        ta.disabled = true;
-        rzZmienSlowo(s, { tresc: nowa }).then(b => { ta.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
-      }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zapisz(); }
     });
-    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:4px;max-width:720px' }, ta, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') })));
+    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:6px;max-width:720px' }, ta,
+      h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:6px' }, bZap, bAn, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') }))));
     requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   } }));
   o.ak.append(h('button', { type: 'button', 'aria-haspopup': 'menu', text: t('Przenieś do…'), onclick: e => {
