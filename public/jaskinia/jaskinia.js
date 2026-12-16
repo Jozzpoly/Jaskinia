@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T13:47Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T13:53Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -10127,9 +10127,11 @@ function renderGame(box, c) {
   }
   if (gamesInWindow() && !r.tab) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
-    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it speaks the contract it says what is happening.
-    const frame = liveFrame(r.pages, `${r.short}: gra`);
-    const e = attachLive(c, frame, r.pages, r.short);
+    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
+    // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
+    const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
+    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
+    const e = attachLive(c, frame, r.pages, r.short, gosc);
     // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
@@ -10853,12 +10855,18 @@ function strojBezCzerwieni(h, hAtt) {
   return Math.abs(d) >= PAS ? h : hAtt + (d < 0 ? -PAS : PAS);
 }
 const strojBarwa = (L, C, h) => `oklch(${clamp(L, 0, 1).toFixed(4)} ${Math.max(0, C).toFixed(4)} ${(((h % 360) + 360) % 360).toFixed(2)})`;
+/* notify open guest tools and /gosc/ games when sliders, reset or file import move the palette (coalesced per frame) */
+let strojLookRaf = 0;
+function strojDoGosci() {
+  if (strojLookRaf || typeof lookToGuests !== 'function') return;
+  strojLookRaf = requestAnimationFrame(() => { strojLookRaf = 0; lookToGuests(); });
+}
 /* the layer on: called after every change of the look (applyLook) and of a slider */
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
   const s = strojTu();
-  if (!Object.keys(s).length) return;
+  if (!Object.keys(s).length) { strojDoGosci(); return; }
   const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
@@ -10869,6 +10877,7 @@ function strojZastosuj() {
   if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
   if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
+  strojDoGosci();
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -11029,7 +11038,7 @@ function panelOkna(c, o) {
   u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
   // klawisz: tylko w oknie z fokusem, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
   const naKlawisz = e => {
-    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== klaw) return;
+    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
     const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
     if (!root.isConnected || !root.closest('.win.focused') || !aktywny()) return;
     e.preventDefault(); przelacz();
@@ -13751,10 +13760,11 @@ function liveProjekt(e) {
   return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
 }
 function liveSlowo(e) {
-  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
-  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
-  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
-  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const w = L.wins[e.id], jestGra = !!(w && w.type === 'gra');
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = !jestGra && e.gosc ? guestNow(e.gosc.id) : null;
+  const r = jestGra || !e.gosc ? liveProjekt(e) : null, zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = !jestGra && e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = !jestGra && e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
   const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
@@ -13897,7 +13907,7 @@ function liveBar(c, e, extUrl) {
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
     const gNow = e.gosc ? guestNow(e.gosc.id) : null;
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
-    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
+    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : '';
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -14079,7 +14089,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc) continue;
+    if (!e.gosc || e.gosc.gra) continue;
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
     const key = now && now !== 'gone' ? now.url : now;
@@ -14206,13 +14216,40 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) } }; guestHosts.set(e, o); }
   return o;
+}
+/* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
+/* A project whose zagraj points to a guest of this house (/gosc/<kod>, e.g. TEstProject → Stół Materii) runs in the
+   same sandbox and gets the same window contract (hi v:2, look, remember/restore, export_file) as Przyrząd. When
+   guests.list knows a matching gosc/1 for that code, both share its real gosc.id; otherwise it gets a stable local
+   handle keyed on the project's house id (local look/remember/export_file work, server reads are refused cleanly). */
+function guestForUrl(url, title, projectName) {
+  if (!guestPath(url)) return null;
+  let norm = '';
+  try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
+  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true };
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
+  const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
+  return { id: pid || ('gra:' + (projectName || kod.slice(0, 12))), nazwa: lstr(title, 60) || null, umowa: 'okno/2', gra: true, zAdresu: !guests.tried, tylkoLokalne: true };
+}
+/* </gosc-z-gry> */
+async function resolveGuestForGame(e) {
+  if (!e || !e.gosc || !e.gosc.zAdresu) return;
+  if (!guests.tried) await readGuests();
+  if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
+  let norm = '';
+  try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
+  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
+  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -14231,7 +14268,7 @@ function guestLook() {
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
-  guestHost().then(go => {
+  resolveGuestForGame(e).then(() => guestHost()).then(go => {
     if (LIVE.get(e.id) !== e) return;
     if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
@@ -14314,6 +14351,9 @@ function readForGuest(o, path) {
   return run;
 }
 async function readForGuestNow(o, path) {
+  if (!o || !o.gosc || o.gosc.tylkoLokalne || !GOSC_ID.test(o.gosc.id)) {
+    throw new Error(t('Ta wersja gry działa jako przypięty kod projektu bez osobnego wpisu narzędzia w Miejscu, więc nie czyta spisu Miejsca.'));
+  }
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
@@ -16483,7 +16523,7 @@ function czatStyl() {
 /* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
    jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
    wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
 function wlImiona() {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
@@ -16544,9 +16584,9 @@ function wlWyroznij(nodes) {
 function wlStyl() {
   if (document.getElementById('wl-styl')) return;
   document.head.append(h('style', { id: 'wl-styl', text: `
-.wl-wola{background:color-mix(in srgb,var(--acc,#5865f2) 22%,transparent);color:var(--acc,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
+.wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
-.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--acc,#5865f2) 20%,transparent)}
+.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
 }
 /* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the
@@ -16619,15 +16659,16 @@ function rzReakcjeStyl() {
   if (document.getElementById('rz-re-styl')) return;
   document.head.append(h('style', { id: 'rz-re-styl', text: `
 .rz-re{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
-.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--line,#8884);background:var(--bg2,#8881);color:inherit;cursor:pointer}
-.rz-re button.rz-kap.moja{border-color:var(--acc,#6aa0ff);background:color-mix(in srgb,var(--acc,#6aa0ff) 18%,transparent)}
+.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate-2,transparent);color:var(--ink,inherit);cursor:pointer}
+.rz-re button.rz-kap.moja{border-color:var(--hand,#6aa0ff);background:color-mix(in srgb,var(--hand,#6aa0ff) 18%,transparent)}
 .rz-re button.rz-kap b{font-weight:600;margin-left:3px}
 .rz-s{position:relative}
-.rz-s .rz-re-g{position:absolute;top:2px;right:4px;opacity:0;transition:opacity .12s;font-size:13px;padding:0 6px;border-radius:9px;border:1px solid var(--line,#8884);background:var(--bg,#222);color:inherit;cursor:pointer}
+.rz-s .rz-re-g{position:absolute;top:-11px;right:6px;z-index:2;opacity:0;transition:opacity .12s;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink-2,inherit);box-shadow:var(--shadow,0 2px 8px #0003);cursor:pointer}
+.rz-s .rz-re-g:hover{color:var(--ink,inherit);border-color:var(--hand,#6aa0ff)}
 .rz-s:hover .rz-re-g,.rz-s .rz-re-g:focus-visible,.rz-s.rz-wybor .rz-re-g{opacity:1}
-.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--line,#8884);background:var(--bg,#222);width:max-content;box-shadow:0 4px 14px #0004}
+.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink,inherit);width:max-content;box-shadow:var(--shadow,0 4px 14px #0004)}
 .rz-wyb button{font-size:18px;line-height:24px;width:30px;border:0;background:none;cursor:pointer;border-radius:8px}
-.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--bg2,#8883)}
+.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--plate-2,#8883)}
 ` }));
 }
 function rzReaguj(s, emotka, moja) {
@@ -16701,19 +16742,29 @@ function rzPoprawGuziki(s, a, o) {
     const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
     const ta = h('textarea', { class: 'rz-in rz-pop-in', rows: 3, style: 'width:100%;box-sizing:border-box;min-height:64px', 'aria-label': t('Popraw swoje słowo') });
     ta.value = s.cechy.tresc;
+    if (typeof wlPole === 'function') wlPole(ta);
     const zdejmij = () => { ta.blur(); o.rysuj(); };
+    const bZap = h('button', { type: 'button', class: 'btn mini hot', text: t('Zapisz') });
+    const bAn = h('button', { type: 'button', class: 'btn mini', text: t('Anuluj'), onclick: zdejmij });
+    const zapisz = () => {
+      const nowa = ta.value.trim();
+      if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
+      const zm = { tresc: nowa };
+      if (typeof wlWolane === 'function' && typeof wlImiona === 'function') {
+        const w = wlWolane(nowa, wlImiona());
+        zm.wola = w.length ? w.slice(0, 20) : undefined;
+      }
+      ta.disabled = bZap.disabled = bAn.disabled = true;
+      rzZmienSlowo(s, zm).then(b => { ta.disabled = bZap.disabled = bAn.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
+    };
+    bZap.onclick = zapisz;
     ta.addEventListener('keydown', e => {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); zdejmij(); }
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        const nowa = ta.value.trim();
-        if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
-        ta.disabled = true;
-        rzZmienSlowo(s, { tresc: nowa }).then(b => { ta.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
-      }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zapisz(); }
     });
-    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:4px;max-width:720px' }, ta, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') })));
+    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:6px;max-width:720px' }, ta,
+      h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:6px' }, bZap, bAn, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') }))));
     requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   } }));
   o.ak.append(h('button', { type: 'button', 'aria-haspopup': 'menu', text: t('Przenieś do…'), onclick: e => {
