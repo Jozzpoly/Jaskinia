@@ -87,10 +87,11 @@ test('N2. agent przez stdio: przywitanie, lista narzędzi, położenie rzeczy i 
     const p = await k.pytaj('tools/call', { name: 'jaskinia_poloz', arguments: { rodzaj: 'notatka/1', cechy: { tytul: 'z MCP', tekst: 'ręka agenta w Jaskini' } } });
     assert.equal(p.result.isError, undefined, p.result.content[0].text);
     assert.match(p.result.content[0].text, /"skutek": "polozone"/);
-    assert.match(p.result.content[0].text, /op: mcp-/, 'narzędzie nadało op i oddało go w wyniku');
+    // od 16 XII stopka jest osobnym kawałkiem wyniku, a pierwszy to sama odpowiedź domu (worker/mcp-narzedzia.test.mjs MN5)
+    assert.match(p.result.content[1].text, /op: mcp-/, 'narzędzie nadało op i oddało go w wyniku');
     const s = await k.pytaj('tools/call', { name: 'jaskinia_spis', arguments: { rodzaj: 'notatka/1' } });
     assert.match(s.result.content[0].text, /z MCP/);
-    assert.match(s.result.content[0].text, /koszt: wiersze-czytane=1/);
+    assert.match(s.result.content[1].text, /koszt: wiersze-czytane=1/);
     const zle = await k.pytaj('tools/call', { name: 'jaskinia_nie_ma_takiego', arguments: {} });
     assert.equal(zle.error.code, -32602);
     const cz = await k.pytaj('tools/call', { name: 'jaskinia_czasowniki', arguments: {} });
@@ -130,7 +131,7 @@ test('N3. ten sam op dwa razy to jedna czynność; bez klucza ruch dostaje odmow
 
 test('N4. narzędzia zapisu wypisują swoje pola z rejestru (S132-2: klienci ze ścisłym schematem wycinają resztę)', () => {
   const n = Object.fromEntries(narzedziaZRejestru().map((x) => [x.name, x.inputSchema]));
-  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'obszar', 'op', 'rodzaj', 'rzecz', 'wersja']);
+  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'gest', 'obszar', 'op', 'powod', 'rodzaj', 'rzecz', 'wersja']);
   assert.deepEqual(n.jaskinia_poloz.required, ['rodzaj', 'cechy']);
   assert.equal(n.jaskinia_poloz.properties.cechy.type, 'object');
   assert.equal(n.jaskinia_poloz.properties.wersja.type, 'integer');
