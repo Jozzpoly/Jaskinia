@@ -831,9 +831,6 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc.live .wc-box { opacity: .94; box-shadow: 0 0 0 1px var(--hand), 0 26px 46px -16px rgba(0, 0, 0, .9); }
 /* a card that just changed its level of detail: its new content fades in instead of jumping (R14); the box itself stays
    still, nothing blinks (R18); „Animacje: mniej” and the system's reduced motion turn it off */
-.wc.lod-nowy .wc-box > * { animation: jk-lod-in .18s ease-out both; }
-@keyframes jk-lod-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .wc.lod-nowy .wc-box > * { animation: none; } }
 .wc.lod-D .wc-box { border-radius: 5px; border: 0; background: color-mix(in srgb, var(--life) 72%, var(--ink-3)); box-shadow: none; }
 .wc.lod-D .wc-box::before { display: none; }
 .wc-dot { display: none; }
