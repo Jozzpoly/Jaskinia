@@ -66,6 +66,8 @@ test('CZ-Z. projekt: przed „Przyjmij” widać, dokąd poprowadzi „Zagraj”
   assert.match(dokadZagraj(p({ zagraj: 'https://jаskinia.test/' }), dom), /https:\/\/xn--/, 'cyrylica w nazwie hosta wychodzi na jaw');
   const dlugi = dokadZagraj(p({ zagraj: 'https://obca.test/' + 'a'.repeat(900) }), dom);
   assert.ok(dlugi.startsWith(' „Zagraj” otworzy stronę spoza Jaskini: https://obca.test/') && dlugi.length < 320, dlugi.length);
+  const login = dokadZagraj(p({ zagraj: 'https://dom.test%2Fgosc%2F' + 'a'.repeat(180) + '@obca.test/gra' }), dom);
+  assert.ok(login.startsWith(' „Zagraj” otworzy stronę spoza Jaskini: https://obca.test/gra'), login);
   assert.equal(coZmieni(p({}), {}, dom).includes('Zagraj'), false, 'projekt bez gry nic o niej nie mówi');
   assert.equal(coZmieni(p({ zagraj: 'https://obca.test/' }, { co: 'odloz' }), {}, dom).includes('Zagraj'), false);
   const d = dane(p({ opis: 'Ładny opis. '.repeat(700), zagraj: 'https://obca.test/gra/' }));

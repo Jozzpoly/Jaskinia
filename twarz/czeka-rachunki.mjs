@@ -49,7 +49,8 @@ export function dokadZagraj(p, dom = typeof location === 'object' ? location.ori
   if (p.rodzaj !== 'projekt/1' || p.co === 'odloz' || p.co === 'cofnij' || typeof p.cechy.zagraj !== 'string' || !p.cechy.zagraj) return '';
   let u; try { u = new URL(p.cechy.zagraj); } catch { return ' „Zagraj” nie zadziała: adres gry jest nieczytelny.'; }
   if (dom && u.origin === dom && /^\/gosc\/[0-9a-f]{64}$/.test(u.pathname)) return ` „Zagraj” uruchomi grę zapisaną w tym domu, w piaskownicy bez sieci (kod ${u.pathname.slice(6, 18)}).`;
-  const a = u.href;
+  // bez loginu z adresu (https://jaskinia…@obca/): długi login wypychał prawdziwy host za ucięcie (drugi atak, 16 XII 2026)
+  const a = u.origin + u.pathname + u.search + u.hash;
   return ` „Zagraj” otworzy ${dom && u.origin === dom ? 'stronę tego domu' : 'stronę spoza Jaskini'}: ${a.length > 200 ? a.slice(0, 200) + `… (adres ma ${a.length} znaków)` : a}`;
 }
 
