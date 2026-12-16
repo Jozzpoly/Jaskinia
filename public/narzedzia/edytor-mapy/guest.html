@@ -135,14 +135,15 @@ function bar(hex, f, m = 0) { // barwa razy światło, a m domieszka chłodnego 
   return r;
 }
 const X = (u, v) => kx + (u - v) * ka, Y = (u, v, z) => ky + (u + v) * ka / 2 - z * K * ka;
-function sc(c, f, p, szew = 1.15) { // szew: zakładka tej samej barwy, bez niej wygładzanie krawędzi zostawia siatkę między polami
-  c.fillStyle = f; c.beginPath();
-  for (let i = 0; i < p.length; i += 3) { const x = X(p[i], p[i + 1]), y = Y(p[i], p[i + 1], p[i + 2]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
-  c.closePath(); c.fill(); if (szew) { c.strokeStyle = f; c.lineWidth = szew; c.stroke(); }
+const PX = [], PY = [], strona = d => d > .01 ? 1 : d < -.01 ? -1 : 0;
+function sc(c, f, p, zakl = 1) { // zakl: ściana zachodzi na sąsiadki o ułamek piksela, bez tego wygładzanie krawędzi zostawia siatkę między polami
+  const n = p.length / 3; let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += PX[i] = X(p[i * 3], p[i * 3 + 1]); sy += PY[i] = Y(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); } sx /= n; sy /= n;
+  c.fillStyle = f; c.beginPath(); for (let i = 0; i < n; i++) { const x = PX[i] + strona(PX[i] - sx) * zakl, y = PY[i] + strona(PY[i] - sy) * zakl * .5; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); c.fill();
 }
 const gora = (c, f, u, v, z, a = 0, b = 0, d = 1, e = 1, s) => sc(c, f, [u + a, v + b, z, u + d, v + b, z, u + d, v + e, z, u + a, v + e, z], s);
-const lewa = (c, f, u, v, z0, z1, a = 0, b = 1, s) => sc(c, f, [u + a, v + 1, z1, u + b, v + 1, z1, u + b, v + 1, z0, u + a, v + 1, z0], s);
-const prawa = (c, f, u, v, z0, z1, a = 0, b = 1, s) => sc(c, f, [u + 1, v + a, z1, u + 1, v + b, z1, u + 1, v + b, z0, u + 1, v + a, z0], s);
+// boczne ściany zachodzą na siebie wzdłuż krawędzi, żeby brzeg świata został prosty
+const lewa = (c, f, u, v, z0, z1, a = 0, b = 1, s = 1) => { const e = s * .8 / ka; sc(c, f, [u + a - e, v + 1, z1, u + b + e, v + 1, z1, u + b + e, v + 1, z0 - e, u + a - e, v + 1, z0 - e], 0); };
+const prawa = (c, f, u, v, z0, z1, a = 0, b = 1, s = 1) => { const e = s * .8 / ka; sc(c, f, [u + 1, v + a - e, z1, u + 1, v + b + e, z1, u + 1, v + b + e, z0 - e, u + 1, v + a - e, z0 - e], 0); };
 function pudlo(c, hex, u, v, r, z0, z1, m = 0) {
   const a = u + .5 - r, b = v + .5 - r, d = u + .5 + r, e = v + .5 + r;
   sc(c, bar(hex, .8, m), [a, e, z1, d, e, z1, d, e, z0, a, e, z0]); sc(c, bar(hex, .66, m + .07), [d, e, z1, d, b, z1, d, b, z0, d, e, z0]); sc(c, bar(hex, 1.06, m), [a, b, z1, d, b, z1, d, e, z1, a, e, z1]);
@@ -217,7 +218,7 @@ function woda(c, u, v, z, i, j, m, dno) { // barwa wody już wymieszana z dnem, 
   const g = z + .76, d = Math.min(1, Math.max(0, (brzeg[j] - 1) / 2.6)), f = (los(i, 91) - .5) * 9, n = parseInt(dno.slice(1), 16), kr = .72 + .28 * d, b = [[96 - 58 * d - m * 60, n >> 16], [205 - 70 * d - m * 90, n >> 8 & 255], [222 - 12 * d - m * 60, n & 255]].map(([w, q]) => Math.round((w + f) * kr + q * (1 - m) * (1 - kr))).join();
   const bok = (q, jest, sciana, cien) => { // przy krawędzi świata i nad niższym sąsiadem widać bok wody; nad niższą wodą to wodospad
     if (jest && lustro[q] > z) return; const l = jest ? lustro[q] : 0, wodny = jest && l > pelna[q], z0 = wodny ? l - .24 : z;
-    sciana(c, `rgb(${b})`, u, v, z0, g, 0, 1, wodny ? 0 : 1.15); if (cien) sciana(c, 'rgba(12,30,90,.2)', u, v, z0, g, 0, 1, 0);
+    sciana(c, `rgb(${b.split(',').map(q => Math.round(q * (cien ? .8 : .91)))})`, u, v, z0, g);
     if (wodny) { sciana(c, 'rgba(224,247,255,.34)', u, v, z0, g, 0, 1, 0); for (let n = 0; n < 4; n++) sciana(c, 'rgba(255,255,255,.3)', u, v, z0, g, .04 + n * .25 + los(i, n + 97) * .08, .12 + n * .25 + los(i, n + 97) * .08, 0); sciana(c, 'rgba(255,255,255,.55)', u, v, z0, z0 + .16, 0, 1, 0); sciana(c, 'rgba(255,255,255,.5)', u, v, g - .07, g, 0, 1, 0); }
     if (wodny && widac(u + (cien ? 1 : .5), v + (cien ? .5 : 1), (z0 + g) / 2)) spady.push([sciana, u, v, z0, g, i]);
   };
