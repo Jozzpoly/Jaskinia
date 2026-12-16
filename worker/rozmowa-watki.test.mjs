@@ -63,3 +63,8 @@ test('zmiana w domu w trakcie czytania nie ginie: po tym czytaniu idzie jeszcze 
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(wolan, 2, 'bez nowego aktu nie ma trzeciego');
 });
+test('słowo położone przy innym słowie (dotyczy[0]) bez odpowiada_na jest odpowiedzią na nie, nie osobną rozmową', () => {
+  const w = rzZloz([slowo('a', ['dom']), slowo('b', ['a'])], 'dom', []);
+  assert.deepEqual(mapa(w), { dom: ['a', 'b'] });
+  assert.deepEqual(mapa(rzZloz([slowo('c', ['c'])], 'dom', [])), { c: ['c'], dom: [] }, 'słowo przy sobie samym nie pętli');
+});
