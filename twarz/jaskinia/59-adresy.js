@@ -34,6 +34,11 @@ function route(hash, inner) {
     setSpace(sp.id);
     return true;
   }
+  if (k === 'tworzenie' || k === 'warsztat') { // the tab where he makes things (16 Dec); closed, it comes back
+    const sp = store.spaces.find(s => s.preset === 'tworzenie');
+    if (sp) setSpace(sp.id); else addSpace(t(PRESETS.tworzenie), presetLayout('tworzenie'), 'tworzenie');
+    return true;
+  }
   if (k === 'uklad' && v) {
     const sp = store.spaces.find(s => s.id === v) || store.spaces.find(s => s.name.toLowerCase() === v.toLowerCase());
     if (!sp) { jtoast(t('Nie ma układu „{0}”.', v)); return false; }

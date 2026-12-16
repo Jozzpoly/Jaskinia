@@ -107,21 +107,25 @@ const pracaObrazOk = (o) => typeof o === 'string' && o.length <= 48000 && /^data
 function pracaObraz(p, cls) {
   const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, icon('t_praca', 20));
   const daj = o => { if (pracaObrazOk(o)) fill(box, h('img', { src: o, alt: '', decoding: 'async' })); };
-  pracaPelna(p.id, p.wersja).then(r => { if (!r || !r.cechy) return; if (pracaObrazOk(r.cechy.obraz)) daj(r.cechy.obraz); else pracaNarysuj(p, r.cechy.stan).then(daj); });
+  pracaPelna(p.id, p.wersja).then(r => { if (!r || !r.cechy) return; if (pracaObrazOk(r.cechy.obraz)) daj(r.cechy.obraz); else if (r.cechy.stan) pracaNarysuj(p, r.cechy.stan).then(daj); });
   return box;
 }
 /* An agent rarely brings a picture, and a version without one is a pig in a poke. So the tool draws it here: it runs for two
    seconds out of sight, gets the work, gives its picture and goes. One at a time, once per version, kept in this browser. */
 const KEY_PRACE_OBRAZY = 'jaskinia:prace:obrazy';
 let praceMaluje = Promise.resolve();
+const maluje = new Map(); // what is being drawn now, or could not be drawn in this page: never asked twice
 function pracaNarysuj(p, stan) {
   const k = p.id + '/' + p.wersja, zapas = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_OBRAZY) || '[]')).filter(x => x && typeof x.k === 'string' && pracaObrazOk(x.o)); } catch { return []; } };
   const mam = zapas().find(x => x.k === k);
   if (mam) return Promise.resolve(mam.o);
-  if (!stan || document.hidden) return Promise.resolve(null);
+  if (maluje.has(k)) return maluje.get(k);
+  if (document.hidden) return Promise.resolve(null);
   const raz = praceMaluje.then(() => pracaNarysujRaz(p, stan)).catch(() => null);
   praceMaluje = raz;
-  return raz.then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 24))); return o; });
+  const w = raz.then(o => { if (o) lsSet(KEY_PRACE_OBRAZY, JSON.stringify([{ k, o }, ...zapas().filter(x => x.k !== k)].slice(0, 32))); return o; });
+  maluje.set(k, w);
+  return w;
 }
 async function pracaNarysujRaz(p, stan) {
   await readGuests();
@@ -139,7 +143,7 @@ async function pracaNarysujRaz(p, stan) {
   };
   addEventListener('message', slucham);
   frame.addEventListener('load', () => {
-    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); mow({ type: 'restore', state: stan, at: null });
+    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
     setTimeout(() => mow({ type: 'portret?' }), 1300);
   });
   document.body.append(kadr); // out of sight, but on the screen: a browser stops drawing frames that are off it
@@ -226,9 +230,10 @@ function pracaOgladEl(e) {
     const w = L.wins[e.id], o = w && w.st.oglad;
     box.hidden = !o;
     if (!o || box.childElementCount) return;
-    fill(box, h('button', { class: 'btn mini hot', type: 'button', title: o.z ? t('Ta wersja stanie w miejscu Twojego okna. Twoja praca zostaje w domu pod swoją nazwą.') : t('Zostaje jako zwykłe okno'), onclick: () => dalejNaTej(e.id) }, t('Buduj dalej na tej')),
-      o.z && L.wins[o.z] ? h('button', { class: 'btn mini ghost', type: 'button', title: t('Obie na pół ekranu'), onclick: () => obokMojej(e.id) }, t('Obok mojej')) : null,
-      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, o.z ? t('Wróć do mojej') : t('Zamknij')));
+    const zPracy = !!(o.z && L.wins[o.z] && pracaOkna(o.z)) || !!(o.z && LIVE.get(o.z)?.gosc); // he came from his own work, not from the shelves
+    fill(box, h('button', { class: 'btn mini hot', type: 'button', title: zPracy ? t('Ta wersja stanie w miejscu Twojego okna. Twoja praca zostaje w domu pod swoją nazwą.') : t('Otwiera się do pracy; tamta wersja zostaje, jak jest'), onclick: () => dalejNaTej(e.id) }, t('Buduj dalej na tej')),
+      zPracy ? h('button', { class: 'btn mini ghost', type: 'button', title: t('Obie na pół ekranu'), onclick: () => obokMojej(e.id) }, t('Obok mojej')) : null,
+      h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : t('Wróć')));
   } };
 }
 /* Which version of the work this browser's own memory of a window grew from: { window: { w: version, s: mark } }. The layout
@@ -408,6 +413,7 @@ function pracaMenu(id, reszta = []) {
     inne.length ? { sep: true } : null,
     inne.length ? { head: t('Inne prace z tego narzędzia') } : null,
     ...inne.slice(0, 8).map(x => ({ label: x.nazwa, desc: (x.jego ? (wlasciciel ? t('Ty') : 'Jozz') : x.od) + ' · ' + ago(Math.round(x.kiedy / 1000)), icon: 't_praca', act: () => obejrzyjPrace(x, id) })),
+    L.wins[id]?.st.oglad || !TYPES.warsztat ? null : { label: t('Warsztat: wszystkie prace i narzędzia'), icon: 't_warsztat', act: () => doWarsztatu(id) },
     reszta.length ? { sep: true } : null,
     ...reszta,
   ].filter(Boolean);

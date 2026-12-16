@@ -1576,3 +1576,24 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .pr-zeslowem.bez svg { color: var(--ink-3); }
 .pr-zeslowem:hover { background: var(--plate-2); } .pr-zeslowem:focus-visible { outline: 2px solid var(--hand); outline-offset: 1px; }
 .jk.phone .pr-ob.mala { width: 74px; height: 50px; } .jk.phone .pr-zeslowem { padding-block: 5px; }
+
+/* ---------- Warsztat (52c-warsztat.js) ---------- */
+.wr { height: 100%; overflow: auto; box-sizing: border-box; padding: 18px clamp(14px, 2.4vw, 34px) 40px; container-type: inline-size; }
+.wr-wstep { max-width: 62ch; margin: 2px 0 20px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+.wr-d { margin: 0 0 26px; }
+.wr-d h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font: 800 17px var(--font-display); letter-spacing: .01em; }
+.wr-d h3 small { font: 400 13px var(--font-text, inherit); color: var(--ink-3); letter-spacing: 0; }
+.wr-s { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 14px; }
+.wr-k { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; border-radius: 12px; overflow: hidden; background: var(--plate); border: 1px solid var(--rule); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.wr-k:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--hand) 60%, var(--rule)); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .7); }
+.wr-k:active { transform: translateY(-1px) scale(.992); }
+.wr-k:focus-visible { outline: 2px solid var(--hand); outline-offset: 2px; }
+.pr-ob.duza { width: 100%; aspect-ratio: 16 / 10; border-radius: 0; }
+.pr-ob.duza img { transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
+.wr-k:hover .pr-ob.duza img { transform: scale(1.045); }
+.wr-t { display: grid; gap: 2px; padding: 9px 12px 11px; min-width: 0; }
+.wr-t b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-t small { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wr-w { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ground); background: var(--hand); }
+.wr-reszta summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 13px; padding: 4px 0; } .wr-reszta summary:hover { color: var(--ink); } .wr-reszta .jk-chips { margin-top: 8px; }
+@container (max-width: 520px) { .wr-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .wr-t { padding: 7px 9px 9px; } .wr-k.narz .wr-t small { display: none; } }

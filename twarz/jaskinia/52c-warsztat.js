@@ -1,0 +1,117 @@
+/* ---------- Warsztat: the place where he makes things (16 Dec 2026, Opus Code) ----------
+   Jozz, 15 Nov: „Tryb tworzenia mógłby byc z różnymi narzędziami edytorami, studiami, jako inna rodzina zakładek (…) któryś raz
+   mi wraca, w głowie i w potrzebie częściej niż wam wspominałem”. On 16 Dec the map editor had stood in the house for ten
+   hours and a blind hand looking for it wrote „żadnego śladu”: it was the 37th item at the bottom of a list that names window
+   kinds. A tool without a door is not there. So one tab, „Tworzenie”, beside „Granie”, and in it one window: what he started,
+   what agents added, and what to start a new thing with, all with pictures (drawn by the tools themselves, 52b-prace.js).
+   The window is the place, like a desk: a work opened here takes it whole, and „Warsztat” in the work's menu brings the
+   shelves back. Every opening is a window with an id of its own, so this browser's memory of one work never falls under
+   another, and Ctrl+Z gives the last one back. Nothing here writes to the house by itself, except one thing: leaving a work
+   with unsaved changes saves it first, and says so. */
+ICONS.t_warsztat = 'M2.5 12.5h11 M4 12.5V8h8v4.5 M6 8V5.5h4V8 M8 5.5v-3 M6.5 2.5h3';
+/* which shelf a tool stands on: its author says so (cecha polka); without that its name does. Parts of other tools and views
+   into the house are real, but they are not what he comes here for */
+const WR_POLKI = ['tworzenie', 'swiat', 'podglad', 'czesc'];
+/* <warsztat-polki> (worker/prace-twarz.test.mjs) */
+function polkaNarzedzia(g) {
+  if (g.polka) return g.polka;
+  if (/\((?:wyspa|kompozycja)\)\s*$/i.test(g.tytul)) return 'czesc';
+  if (g.kto === 'srodowisko' || /^(?:Dzwonek|Stan domu|Czeka na|Lista rzeczy|Słowa)(?=$|\W)/.test(g.tytul)) return 'podglad';
+  return 'tworzenie';
+}
+/* </warsztat-polki> */
+
+/* another content in the place of this window: the work he leaves is saved first (the owner) or kept by this browser (a guest) */
+async function oknoZamiast(id, typ, st) {
+  const e = LIVE.get(id), p = pracaOkna(id);
+  if (e && e.gosc && e.pracaZmieniona && miejsceJa === true) {
+    const r = await zostawPrace(e);
+    if (r.ok && !r.bezZmian) jtoast(t('„{0}” zapisana w Jaskini.', r.nazwa), null, 4000);
+    else if (!r.ok) jtoast(t('Poprzednia praca została w tej przeglądarce: {0} Ctrl+Z ją przywraca.', r.powod), null, 9000);
+  }
+  if (!L.wins[id]) return null;
+  const nid = newWinId();
+  const ok = commit(st && st.praca ? t('praca: {0}', st.praca.nazwa) : st ? t('narzędzie: {0}', st.title || '') : p ? t('do warsztatu z „{0}”', p.nazwa) : t('do warsztatu'), () => {
+    const w = L.wins[id], f = L.floats.find(x => x.id === id);
+    L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(w.czat && typ === 'przyrzad' ? { czat: w.czat } : {}) };
+    if (f) f.id = nid; else L.tree = podmienLisc(L.tree, id, nid);
+    if (L.max === id) L.max = nid;
+    delete L.wins[id];
+  });
+  if (!ok) return null;
+  focusWin(nid);
+  if (phone) phoneSwitch(nid);
+  return nid;
+}
+const doWarsztatu = id => oknoZamiast(id, 'warsztat', null);
+function narzedzieSt(g, p) {
+  return { url: g.url, title: g.tytul, gosc: goscSt(g), ...(p ? { praca: { id: p.id, wersja: p.wersja, nazwa: p.nazwa, gosc: p.gosc, moja: !!p.jego && miejsceJa === true, od: p.jego ? (miejsceJa === true ? null : 'Jozz') : p.od } } : {}) };
+}
+
+/* ---------- the window ---------- */
+function renderWarsztat(box, c) {
+  const root = h('div', { class: 'wr' });
+  box.append(root);
+  let zywe = true;
+  const st = c.win.st;
+  const obraz = (el) => h('span', { class: 'wr-ob' }, el);
+  const podpis = p => [(R_narzedzie(p.gosc) || {}).tytul, ago(Math.round(p.kiedy / 1000))].filter(Boolean).join(' · ');
+  function kartaPracy(p, wersje) {
+    const moja = p.jego && miejsceJa === true;
+    return h('button', { class: 'wr-k' + (moja ? ' moja' : ''), type: 'button', 'data-praca': p.id, title: p.opis || p.nazwa,
+      onclick: () => {
+        const g = R_narzedzie(p.gosc);
+        if (!g) { jtoast(t('Nie otworzę „{0}”: narzędzia, w którym powstała, nie ma już w Miejscu.', p.nazwa)); return; }
+        if (moja || phone) { pracaWidziana(p.id); oknoZamiast(c.id, 'przyrzad', narzedzieSt(g, p)); } else obejrzyjPrace(p, c.id);
+      } },
+      pracaObraz(p, 'duza'),
+      h('span', { class: 'wr-t' }, h('b', { text: p.nazwa }), h('small', { text: moja ? podpis(p) : t('{0}: {1}', p.jego ? 'Jozz' : p.od, podpis(p)) })),
+      wersje ? h('span', { class: 'wr-w', text: tn(wersje, 'wersja od agenta', 'wersje od agentów', 'wersji od agentów') }) : null);
+  }
+  function kartaNarzedzia(g) {
+    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_przyrzad', 24));
+    obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
+    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+  }
+  const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
+  function rysuj() {
+    if (!zywe) return;
+    const wl = miejsceJa === true, prace = praceLista().filter(p => R_narzedzie(p.gosc));
+    const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
+    const ileWersji = p => cudze.filter(x => x.z === p.id).length;
+    // what he used stands first, then the newest
+    const uzyte = liveRecent().map(x => x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? 99 : i; };
+    const narz = (guests.list || []).slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const polka = n => narz.filter(g => polkaNarzedzia(g) === n);
+    const reszta = [...polka('podglad'), ...polka('czesc')];
+    const top = root.scrollTop;
+    root.replaceChildren(...[
+      !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
+      dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
+      dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
+      !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
+      dzial(prace.length ? t('Zacznij coś nowego') : t('Narzędzia'), null, [...polka('tworzenie'), ...polka('swiat')].map(kartaNarzedzia), 'n'),
+      reszta.length ? h('details', { class: 'wr-reszta', open: !!st.reszta, ontoggle: ev => { if (ev.target.open) st.reszta = 1; else delete st.reszta; c.save(); } },
+        h('summary', { text: t('Podglądy domu i części narzędzi ({0})', reszta.length) }),
+        h('div', { class: 'jk-chips' }, reszta.map(g => h('button', { class: 'jk-chip', type: 'button', title: guestTip(g), onclick: () => oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)) }, icon('t_przyrzad', 13), g.tytul)))) : null,
+    ].filter(Boolean));
+    root.scrollTop = top;
+  }
+  PRACE.rysuj.add(rysuj);
+  c.onDispose(() => { zywe = false; PRACE.rysuj.delete(rysuj); });
+  rysuj();
+  readGuests().then(rysuj);
+  praceCzytaj(Date.now() - PRACE.t > 8000);
+  (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
+}
+const R_narzedzie = id => (guests.list || []).find(g => g.id === id) || null;
+/* the picture of a tool is what it shows when it opens; kept in this browser until the tool changes */
+function obrazNarzedzia(g) {
+  if (!/\/gosc\//.test(g.url)) return Promise.resolve(null);
+  return pracaNarysuj({ id: 'n-' + g.id, wersja: g.url.split('/').pop().slice(0, 16), gosc: g.id }, null);
+}
+Object.assign(TYPES, {
+  warsztat: { key: 'warsztat', group: 'live', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
+    desc: 'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.', render: renderWarsztat },
+});
