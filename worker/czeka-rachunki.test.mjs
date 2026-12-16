@@ -56,3 +56,17 @@ test('CZ4. prawo do ignorowania: odłożone stoją osobno i nie liczą się w pa
   assert.equal(ileWPasku(lista, new Set()), 3);
   assert.equal(ileWPasku([], pozniej), 0);
 });
+
+test('CZ5. propozycja z podpisem linii (z pliku przez obserwatora) i polem zagraj pokazuje prawdziwe imię linii oraz adres do grania', () => {
+  const surowa = {
+    id: ID(9), rodzaj: 'propozycja/1', obszar: null, utworzono: '2026-12-16T00:50:00.000Z',
+    cechy: { od: 'obserwator', podpis: 'Fable', co: 'poloz', rodzaj: 'projekt/1', rzecz: ID(5), stan: 'czeka',
+      tresc: { obszar: null, cechy: { nazwa: 'TEstProject', opis: 'Zobaczymy ;p', zagraj: 'https://fable.example/v1/' } } },
+  };
+  const p = propozycjaZ(surowa);
+  assert.equal(p.od, 'Fable', 'właściciel widzi podpis linii, nie słowo obserwator');
+  assert.equal(p.podpis, 'Fable');
+  assert.equal(p.kto, 'obserwator');
+  assert.match(czemuTy(p), /agent Fable może tylko proponować/);
+  assert.match(coZmieni(p), /adres do grania \(https:\/\/fable\.example\/v1\/\).*przycisk „Zagraj”/);
+});
