@@ -8,3 +8,6 @@
 @media(max-width:560px){.settings-row{grid-template-columns:1fr 1fr}.export-grid.glowne{grid-template-columns:1fr}}
 [hidden]{display:none!important} /* napis „Podgląd pojawi się tutaj” zostawał nad obrazem: display:flex wygrywał z hidden */
 .import-panel.zaladowane .dropzone{min-height:0;flex-direction:row;flex-wrap:wrap;padding:10px 14px;gap:10px}.import-panel.zaladowane .dropzone .drop-icon,.import-panel.zaladowane .dropzone .muted{display:none}.import-panel.zaladowane .actions{margin:0}
+/* 16 XII 2026: jedno spokojne zdanie o pracy, która wróciła z pamięci okna (pamiec.mjs) */
+.pamiec{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:0 8px 8px 0;font-size:12px}.pamiec.zle{border-left-color:var(--danger)}.pamiec .button{padding:6px 10px;font-size:11px}
+.import-status:empty{display:none}

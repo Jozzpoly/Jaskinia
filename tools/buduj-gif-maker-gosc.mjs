@@ -15,6 +15,7 @@ const MODULE_PATHS = [
   'public/narzedzia/gif-maker/sequence-names.mjs',
   'public/narzedzia/gif-maker/playback.mjs',
   'public/narzedzia/gif-maker/rachunki.mjs',
+  'public/narzedzia/gif-maker/pamiec.mjs',
   'public/narzedzia/gif-maker/app.mjs',
 ];
 const IDS = {
@@ -30,6 +31,7 @@ const IDS = {
   'public/narzedzia/gif-maker/sequence-names.mjs':'sequence-names',
   'public/narzedzia/gif-maker/playback.mjs':'playback',
   'public/narzedzia/gif-maker/rachunki.mjs':'rachunki',
+  'public/narzedzia/gif-maker/pamiec.mjs':'pamiec',
   'public/narzedzia/gif-maker/app.mjs':'app',
 };
 function one(source, before, after, label) {

@@ -4,6 +4,7 @@ import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
 import { hasPngFileSignature } from './png-signature.mjs?v=20261214-1';
 import { createImportGuard } from './import-guard.mjs?v=20261214-1';
 import { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } from './rachunki.mjs?v=20261215-1';
+import { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs?v=20261216-1';
 
 const importGuard = createImportGuard();
 
@@ -282,6 +283,11 @@ function moveFrame(from, to) {
   renderFrameList();
   showFrame(to);
   updateControls();
+  powiedzRecznaKolejnosc();
+  pamiec.zmiana();
+}
+
+function powiedzRecznaKolejnosc() {
   $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
   $('sequence-notice').className = 'notice';
   $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
@@ -298,6 +304,7 @@ function skipFrame(index) {
   showFrame(state.currentIndex);
   $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
   $('sequence-notice').className = 'notice';
+  pamiec.zmiana();
 }
 
 function stopPlayback() {
@@ -368,6 +375,9 @@ async function importFiles(fileList) {
     status('Nie wybrano plików.', true);
     return;
   }
+  ruszone = true;
+  poprzednia = null; // nowy materiał zastępuje to, co wróciło z pamięci
+  powiedzPamiec('');
   state.files = [];
   state.frames = [];
   state.candidates = [];
@@ -388,6 +398,7 @@ async function importFiles(fileList) {
     updateControls();
     showFrame(state.currentIndex);
     poImporcie();
+    pamiec.zmiana();
     const broken = state.files.length - valid;
     const notes = [];
     if (broken) notes.push('nieczytelne PNG: ' + broken);
@@ -401,7 +412,13 @@ async function importFiles(fileList) {
 function poImporcie() {
   if (!state.fpsReczny) ui.fps.value = String(fpsNaStart(state.frames.length));
   $('transparent-check').checked = state.frames.some((frame) => frame.alpha);
+  poZmianieKlatek();
+}
+// To samo po imporcie, po powrocie z pamięci i po „Zacznij od nowa”: tu ustawień już nie zgadujemy.
+function poZmianieKlatek() {
   $('background-input').disabled = $('transparent-check').checked;
+  $('background-value').textContent = $('background-input').value;
+  odswiezWygladzanie();
   document.querySelector('.import-panel').classList.toggle('zaladowane', state.frames.length > 0); // klatki są: pole wrzucania robi się wąskie
   odswiezPetle();
   zaplanujSzacunek();
@@ -648,6 +665,7 @@ ui.candidate.addEventListener('change', () => {
   showFrame(0);
   odswiezPetle();
   zaplanujSzacunek();
+  pamiec.zmiana();
 });
 
 $('dropzone').addEventListener('keydown', (event) => {
@@ -729,6 +747,140 @@ window.addEventListener('pagehide', () => {
 $('background-input').disabled = $('transparent-check').checked;
 updateControls();
 setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+
+// ---------- Pamięć pracy (pamiec.mjs): tylko w oknie, którego gospodarz umie „remember”. Plik otwarty sam działa jak dotąd. ----------
+const POLA = { fps: 'fps-input', tryb: 'playback-mode', jakosc: 'quality-select', nazwa: 'filename-input', skala: 'scale-select', dopasowanie: 'fit-select',
+  tlo: 'background-input', przezroczyste: 'transparent-check', wygladzanie: 'dither-check', petla: 'loop-check' };
+const NAPISY = ['sequence-notice', 'sort-state', 'file-count', 'import-status', 'export-status'].map((id) => [$(id), $(id).textContent, $(id).className]);
+const kopie = new WeakMap(); // plik z dysku -> jego bajty w przeglądarce: zapis nie zależy od tego, co stanie się z plikiem później
+let poprzednia = null; // { stan, kiedy }: praca, którą można jeszcze przywrócić
+let wraca = false;
+let ruszone = false; // zrobił już coś w tym oknie: pamięć niczego mu wtedy nie podmienia
+const pamiec = utworzPamiec({
+  zloz: stanDoPamieci,
+  wyslij: (wiadomosc) => window.parent.postMessage({ jaskinia: 1, ...wiadomosc }, '*'),
+  naWynik: ({ ok, zdanie }) => { if (!ok) powiedzPamiec(zdanie, null, true); else if ($('pamiec').classList.contains('zle')) powiedzPamiec(''); },
+});
+
+async function stanDoPamieci() {
+  if (!state.files.length) return null; // same ustawienia bez klatek nie nadpisują zapamiętanej pracy
+  const pliki = [...state.files], miejsce = new Map(pliki.map((item, i) => [item, i]));
+  const ustawienia = Object.fromEntries(Object.entries(POLA).map(([klucz, id]) => [klucz, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
+  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia };
+  const razem = pliki.reduce((suma, item) => suma + (item.valid ? item.file.size : 0), 0);
+  if (razem > LIMIT_PAMIECI) throw new Error(zdanieZaDuzo(razem));
+  stan.pliki = [];
+  for (const { file, valid, error } of pliki) {
+    const opis = { nazwa: file.name, sciezka: filePath(file), typ: file.type, zmieniony: file.lastModified };
+    if (!valid) { stan.pliki.push({ ...opis, blad: String(error || 'Nie można odczytać obrazu.') }); continue; }
+    if (!kopie.has(file)) {
+      try { kopie.set(file, new Blob([await file.arrayBuffer()], { type: file.type })); }
+      catch { throw new Error('Tej pracy Jaskinia nie zapamięta: plik ' + file.name + ' zmienił się na dysku. Wrzuć klatki jeszcze raz.'); }
+    }
+    stan.pliki.push({ ...opis, dane: kopie.get(file) });
+  }
+  return stan;
+}
+
+function plikZPamieci({ nazwa, sciezka, typ, zmieniony, dane }) {
+  const plik = new File(dane ? [dane] : [], nazwa, { type: String(typ || ''), lastModified: Number(zmieniony) || 0 });
+  if (sciezka && sciezka !== nazwa) Object.defineProperty(plik, 'webkitRelativePath', { value: String(sciezka) }); // katalog rozróżnia grupy klatek
+  if (dane) kopie.set(plik, dane);
+  return plik;
+}
+
+async function przywroc({ stan, kiedy }) {
+  const token = importGuard.begin();
+  wraca = true;
+  status('Wraca poprzednia praca…');
+  try {
+    const pliki = stan.pliki.map(plikZPamieci);
+    const czytelne = await inspectFiles(pliki.filter((_, i) => stan.pliki[i].dane), () => importGuard.isCurrent(token));
+    if (!importGuard.isCurrent(token)) return; // w tej chwili wrzucił coś nowego: jego ruch wygrywa
+    const poPliku = new Map(czytelne.map((item) => [item.file, item]));
+    stopPlayback();
+    clearResult();
+    state.files = pliki.map((file, i) => poPliku.get(file) || { file, valid: false, error: stan.pliki[i].blad });
+    const analysis = analyzeSequenceNames(pliki);
+    state.candidates = analysis.candidates;
+    updateCandidateList(analysis);
+    if (stan.grupa === MANUAL) selectManual();
+    else selectCandidate(state.candidates.find((candidate) => candidate.id === stan.grupa));
+    const klatki = stan.kolejnosc.map((i) => state.files[i]);
+    if (klatki.length !== state.frames.length || klatki.some((frame, i) => frame !== state.frames[i])) { state.frames = klatki; powiedzRecznaKolejnosc(); }
+    for (const [klucz, id] of Object.entries(POLA)) {
+      const pole = $(id), wartosc = stan.ustawienia?.[klucz];
+      if (pole.type === 'checkbox') { if (typeof wartosc === 'boolean') pole.checked = wartosc; }
+      else if (typeof wartosc === 'string' && (pole.tagName !== 'SELECT' || [...pole.options].some((o) => o.value === wartosc))) pole.value = wartosc;
+    }
+    state.fpsReczny = stan.fpsReczny === true;
+    document.querySelector('.wiecej').open = stan.wiecej === true;
+    state.currentIndex = Math.max(0, Math.min(Number.isInteger(stan.klatka) ? stan.klatka : 0, state.frames.length - 1));
+    renderFrameList();
+    updateControls();
+    showFrame(state.currentIndex);
+    highlightCurrentFrame(state.currentIndex);
+    poZmianieKlatek();
+    const zle = state.files.filter((item) => !item.valid).length;
+    status(zle ? 'Nieczytelne PNG: ' + zle : '', zle > 0);
+    poprzednia = { stan, kiedy };
+    powiedzPamiec(zdanieWrocilo(state.frames.length, kiedy), ['Zacznij od nowa', zacznijOdNowa]);
+  } catch (error) {
+    if (importGuard.isCurrent(token)) status('Poprzednia praca nie wróciła: ' + (error instanceof Error ? error.message : 'nieznany błąd'), true);
+  } finally { wraca = false; }
+}
+
+// Zaczęcie od nowa czyści też pamięć gospodarza, ale do następnego importu da się je cofnąć jednym kliknięciem.
+function zacznijOdNowa() {
+  if (state.exporting) cancelExport();
+  const byla = poprzednia;
+  importGuard.begin();
+  stopPlayback();
+  clearResult();
+  Object.assign(state, { files: [], frames: [], candidates: [], currentIndex: 0, fpsReczny: false });
+  for (const id of Object.values(POLA)) {
+    const pole = $(id);
+    if (pole.tagName === 'SELECT') pole.selectedIndex = Math.max(0, [...pole.options].findIndex((o) => o.defaultSelected));
+    else { pole.value = pole.defaultValue; pole.checked = pole.defaultChecked; }
+  }
+  ui.candidate.replaceChildren(new Option('Najpierw dodaj pliki'));
+  renderFrameList();
+  ui.frameList.firstElementChild.textContent = 'Tutaj pojawią się klatki.';
+  updateControls();
+  showFrame(0);
+  poZmianieKlatek();
+  for (const [pole, napis, klasa] of NAPISY) { pole.textContent = napis; pole.className = klasa; }
+  $('progress-wrap').hidden = true;
+  $('current-frame').textContent = '—';
+  pamiec.zapomnij();
+  powiedzPamiec('Zaczynasz od nowa.', byla && ['Przywróć poprzednią pracę', async () => { await przywroc(byla); pamiec.zmiana(); }]);
+}
+
+function powiedzPamiec(zdanie, ruch = null, zle = false) {
+  const guzik = $('pamiec-ruch');
+  $('pamiec-zdanie').textContent = zdanie;
+  $('pamiec').hidden = !zdanie;
+  $('pamiec').classList.toggle('zle', zle);
+  guzik.hidden = !ruch;
+  guzik.textContent = ruch ? ruch[0] : '';
+  guzik.onclick = ruch ? ruch[1] : null;
+}
+
+if (window.parent !== window) window.addEventListener('message', (event) => {
+  const wiadomosc = event.data;
+  if (event.source !== window.parent || !wiadomosc || wiadomosc.jaskinia !== 1) return;
+  if (wiadomosc.type === 'hi') pamiec.powitanie(wiadomosc.umie);
+  else if (wiadomosc.type === 'result') pamiec.wynik(wiadomosc);
+  else if (wiadomosc.type === 'restore' && !poprzednia && !wraca) {
+    if (!dobryStan(wiadomosc.state)) { console.warn('GIF Maker: zapamiętany stan ma nieznany kształt, zostaje nietknięty'); return; }
+    const dawna = { stan: wiadomosc.state, kiedy: wiadomosc.at };
+    if (!ruszone) { void przywroc(dawna); return; }
+    // już coś robi: nic mu nie podmieniamy, tylko mówimy, że tamta praca czeka
+    poprzednia = dawna;
+    powiedzPamiec('Czeka poprzednia praca: ' + opisKlatek(dawna.stan.kolejnosc.length) + ' ' + opisChwili(dawna.kiedy) + '.', ['Przywróć', async () => { await przywroc(dawna); pamiec.zmiana(); }]);
+  }
+});
+for (const id of Object.values(POLA)) for (const typ of ['input', 'change']) $(id).addEventListener(typ, () => { ruszone = true; pamiec.zmiana(); });
 
 function decodeGifLzw(data, minimumCodeSize, expectedPixels) {
   const clearCode = 1 << minimumCodeSize;
