@@ -166,6 +166,7 @@ function npGuziki(r) {
 }
 B.projektGuziki = npGuziki;
 function npOdloz(r, anchor) {
+  if (phone) toastBox.replaceChildren(); // on a phone an older message would lie over the question
   askPop(anchor, { title: t('Odłożyć „{0}”?', r.short), text: t('Projekt zniknie z okien, ale zostaje w domu razem ze słowami i historią. Zaraz po tym cofniesz to jednym kliknięciem, a później wystarczy powiedzieć agentom.'), ok: t('Odłóż'), okClass: 'hot' }, async () => {
     let w;
     try { const rz = await npRzecz(r.projekt); w = await npRuch({ op: npOp('npo'), co: 'odloz', rzecz: r.projekt, wersja: rz.wersja }); }
