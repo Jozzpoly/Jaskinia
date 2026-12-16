@@ -522,11 +522,13 @@ function renderWall(box, c) {
     el.focus({ preventScroll: true });
     if (what.kind === 'mini') { begin(e, { type: 'mini' }); miniJump(p); return; }
     if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', dir: what.dir, k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
-    if (what.kind === 'noteBody') { pick(what.k, e.shiftKey); return; }
+    // Ctrl (Cmd) adds to the picked ones too, as Shift does (a blind hand, 16 Dec: Ctrl+click picked only the last card)
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (what.kind === 'noteBody') { pick(what.k, add); return; }
     if (what.kind === 'item') {
       const touch = e.pointerType === 'touch', grip = e.target.closest('[data-grip]');
       if (touch && !grip) { begin(e, { type: 'hold', k: what.k, sx: p.x, sy: p.y, cam0: { ...cam }, timer: setTimeout(() => arm(), 380) }); return; }
-      begin(e, { type: 'press', k: what.k, sx: p.x, sy: p.y, shift: e.shiftKey });
+      begin(e, { type: 'press', k: what.k, sx: p.x, sy: p.y, shift: add });
       return;
     }
     // empty wall
@@ -608,7 +610,7 @@ function renderWall(box, c) {
     const now = Date.now(), p = { x: gg.sx, y: gg.sy };
     if (!lastTap.k && now - lastTap.t < 400 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 24) { lastTap.t = 0; addNote(wx(p.x), wy(p.y)); return; }
     lastTap = { t: now, x: p.x, y: p.y, k: '' };
-    if (gg.frame) { pick(gg.frame, e.shiftKey); return; }
+    if (gg.frame) { pick(gg.frame, e.shiftKey || e.ctrlKey || e.metaKey); return; }
     if (picked.size) { picked.clear(); paint(); }
   }
   /* what moves with what: picked cards together; a frame carries what lies inside it */
@@ -786,7 +788,10 @@ function renderWall(box, c) {
     c.save();
     picked.clear(); picked.add('n:' + id);
     paint();
-    requestAnimationFrame(() => els.get('n:' + id)?.el.querySelector('textarea')?.focus());
+    // the new note takes the typing at once (a blind hand, 16 Dec: its first words were lost): found by its key in the page,
+    // because the wall may be drawn anew by the step that put the note in
+    const focusNew = (tries = 8) => { const ta = document.querySelector(`.wall2 [data-k="n:${id}"] textarea`); if (ta) ta.focus({ preventScroll: true }); else if (tries > 0) requestAnimationFrame(() => focusNew(tries - 1)); };
+    requestAnimationFrame(() => focusNew());
   }
   function addFrame(x, y) {
     const ks = [...picked].map(itemByKey).filter(it => it && it.kind !== 'f');
@@ -866,17 +871,7 @@ function renderWall(box, c) {
   /* a word to the agents at projects on the wall: the same window as the flag and Ctrl+. (55-feedback.js), pinned in the
      house to those projects, standing where the hand right-clicked; the Przestrzeń has it at its tiles and families, the
      wall did not (Opus Code's hands, 16 Dec) */
-  function wordAt(names, rodzaj, at) {
-    if (typeof uwagaPop !== 'function' || !names.length) return null;
-    const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
-    const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
-    const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
-    const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
-    return { label, desc, icon: 'flag', act: () => {
-      if (names.length === 1) c.select(names[0]);
-      uwagaPop(null, null, { dotyczy: names.filter(n => ids[n]).map(n => ids[n]), nazwy, przy: nazwy.length <= 5 ? nazwy.join(', ') : nazwy.slice(0, 5).join(', ') + ' +' + (nazwy.length - 5), pominiete: bez.join(', '), at });
-    } };
-  }
+  const wordAt = (names, rodzaj, at) => slowoPrzyProjektach(names, rodzaj, at, n => c.select(n));
   // a frame (a family) brought to the whole window, as the Przestrzeń's „Przybliż tę rodzinę”
   function zoomToRect(b) {
     const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);

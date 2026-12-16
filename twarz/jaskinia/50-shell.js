@@ -903,6 +903,109 @@ function dropThing(name, x, y, from) {
   return true;
 }
 
+/* ---------- a word at projects, and a project's own menu wherever it stands in a list or on the map ----------
+   A word to the agents at projects: the same window as the flag and Ctrl+. (55-feedback.js), pinned in the house to those
+   projects, standing where the hand right-clicked (the Przestrzeń has it at its tiles and families; the wall and the lists
+   did not: Opus Code's hands and a blind hand, 16 Dec). rodzaj: 'rzecz', 'zaznaczone' or 'ramka'. */
+function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
+  if (typeof uwagaPop !== 'function' || !names.length) return null;
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
+  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+  const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
+  return { label, desc, icon: 'flag', act: () => {
+    if (names.length === 1) (wybierz || (n => select(n, 'menu')))(names[0]);
+    uwagaPop(null, null, { dotyczy: names.filter(n => ids[n]).map(n => ids[n]), nazwy, przy: nazwy.length <= 5 ? nazwy.join(', ') : nazwy.slice(0, 5).join(', ') + ' +' + (nazwy.length - 5), pominiete: bez.join(', '), at });
+  } };
+}
+/* the right button on a project in the Kataster, the Spis, a statistics table or the map: that project's menu, the same as
+   a card's on the wall (R17; the old Jaskinia had it; a blind hand, 16 Dec: there was no menu at all) */
+function projektMenu(name, at) {
+  const r = R[name];
+  if (!r) return;
+  const gra = r.pages && r.life !== 'zakończone';
+  openMenu(null, [
+    { head: r.short },
+    { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
+    gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
+    gra && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    slowoPrzyProjektach([name], 'rzecz', at),
+    r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
+  ], at);
+}
+document.addEventListener('contextmenu', e => {
+  if (e.defaultPrevented || !e.target.closest) return;
+  const el = e.target.closest(NIESIONE), name = el && el.closest('[data-repo]')?.dataset.repo;
+  if (!el || !name || !R[name] || !el.closest('section.win') || e.target.closest('input, textarea, select')) return;
+  e.preventDefault();
+  projektMenu(name, { x: e.clientX, y: e.clientY });
+});
+
+/* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
+   His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
+   (30-wall.js), the Przestrzeń its tiles (dom.mjs, through B.HOOK.nadOknem / B.HOOK.upusc); a row of the Kataster or the
+   Spis, a row of a statistics table and a parcel of the map had no hand for it (16 Dec: a Kataster row let go on the „Gra”
+   did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
+   project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
+   scrolls lists, so this is for the mouse and the pen. */
+const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
+let niesie = null;
+function niesieStop(n) {
+  n.ghost?.remove();
+  if (n.armed) root.classList.remove('dragging');
+  if (n.on) dropOver(null);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
+  const el = e.target.closest(NIESIONE);
+  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job
+  const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
+  if (!el || (inner && inner !== el && !inner.matches('.spis-b'))) return;
+  const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
+  if (!win || !name || !R[name]) return;
+  niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
+}, true);
+document.addEventListener('pointermove', e => {
+  const n = niesie;
+  if (!n || e.pointerId !== n.pid || n.cancelled) return;
+  if (!n.armed) {
+    if (Math.hypot(e.clientX - n.x, e.clientY - n.y) < 8) return;
+    // past a few pixels the hand holds the row: a game's frame on the way must not swallow the pointer (and its release)
+    n.armed = true; root.classList.add('dragging');
+    try { n.el.setPointerCapture(n.pid); } catch { /* the row is gone */ }
+    try { getSelection()?.removeAllRanges(); } catch { /* nothing selected */ }
+  }
+  const top = topWinAt(e.clientX, e.clientY);
+  if (!n.on) {
+    if (!top || top === n.from) return;
+    n.on = true;
+  }
+  // over its own window again, or over nothing that takes it: the project still rides by the hand
+  const said = top && top !== n.from ? dropOver(n.name, e.clientX, e.clientY, n.from) : dropOver(null);
+  if (!said) {
+    if (!n.ghost) { n.ghost = h('div', { class: 'jk-ghost' }, h('b', { text: R[n.name].short }), h('span', { text: t('puść na inne okno') })); document.body.append(n.ghost); }
+    n.ghost.hidden = false;
+    n.ghost.style.left = clamp(e.clientX + 16, 8, innerWidth - n.ghost.offsetWidth - 8) + 'px';
+    n.ghost.style.top = clamp(e.clientY + 16, 8, innerHeight - n.ghost.offsetHeight - 8) + 'px';
+  } else if (n.ghost) n.ghost.hidden = true;
+}, true);
+document.addEventListener('pointerup', e => {
+  const n = niesie;
+  if (!n || e.pointerId !== n.pid) return;
+  niesie = null;
+  if (!n.armed) return; // a plain click: the row's own
+  const top = n.on && !n.cancelled ? topWinAt(e.clientX, e.clientY) : null;
+  if (top && top !== n.from) dropThing(n.name, e.clientX, e.clientY, n.from);
+  niesieStop(n);
+  // the click after a carried row is not a click on it (no folding it open, no picking)
+  const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener('click', stop, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener('click', stop, true), 0);
+}, true);
+document.addEventListener('pointercancel', e => { const n = niesie; if (n && e.pointerId === n.pid) { niesie = null; niesieStop(n); } }, true);
+// Esc lets the project go back; the release that follows is still the carry's, so its click does not reach the row
+addEventListener('keydown', e => { if (e.key === 'Escape' && niesie && niesie.armed && !niesie.cancelled) { niesie.cancelled = true; niesieStop(niesie); } }, true);
+
 /* ---------- gestures: borders ----------
    A border goes where the hand takes it. Past the smallest size the squeezed part keeps following the hand, and under half
    of that size it goes to sleep when let go, into a button on the edge it was pushed to, like Blender's side panels (the

@@ -531,6 +531,7 @@ const EN = {
   'uśpienie okien „{0}”': 'putting the windows “{0}” to sleep',
   'Wyjdź z pełnego ekranu': 'Leave full screen',
   'Cała Jaskinia na pełnym ekranie': 'All of Jaskinia on the full screen',
+  'puść na inne okno': 'let go on another window',
   // a selected passage told to the agents (58b-zaznacz.js)
   'Powiedz agentom': 'Tell the agents',
   'Powiedz agentom o zaznaczonym fragmencie (Ctrl+.)': 'Tell the agents about the selected passage (Ctrl+.)',
