@@ -40,6 +40,7 @@ test('miejsce otwarte do pisania istnieje przed pierwszym słowem i ustępuje pr
 test('reakcja (słowo z reakcja: true) nie stoi w wątku i nie zmienia ostatniego słowa ani nie zakłada rozmowy', () => {
   const w = rzZloz([slowo('a', ['gif']), slowo('b', ['gif'], { odpowiada_na: 'a', reakcja: true, tresc: '👍' }), slowo('c', ['inne'], { reakcja: true })], 'dom', []);
   assert.deepEqual(mapa(w), { gif: ['a'], dom: [] });
+});
 test('odpowiedź trafia do wątku niezależnie od kolejności czasu; pętla i rodzic spoza listy zostawiają słowo przy rzeczy', () => {
   const korzen = slowo('b', ['gif'], { watek: 'Wątek' });
   const wczesniej = { ...slowo('c', ['gif'], { odpowiada_na: 'b' }), utworzono: '2026-12-15T19:00:00Z' };
