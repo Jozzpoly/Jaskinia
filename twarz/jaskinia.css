@@ -504,7 +504,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 /* the page never pinch-zooms inside Jaskinia on a phone: two fingers zoom the window's own content (or the wall's view) */
 .jk.phone { touch-action: pan-x pan-y; }
 .jk.phone .jk-tabs-w, .jk.phone .jk-snap, .jk.phone .jk-help-b, .jk.phone .jk-sep, .jk.phone .jk-selplay, .jk.phone .jk-brand b { display: none; }
-.jk.phone .jk-spacebtn { display: inline-flex; }
+.jk.phone .jk-spacebtn { display: inline-flex; padding: 6px 4px; gap: 4px; } /* „Tworzenie” mieści się w całości na 390 px */
 .jk.phone .jk-bar { gap: 4px; padding-inline: 4px 8px; padding-top: env(safe-area-inset-top, 0px); }
 .jk.phone .jk-selb { padding: 2px 8px 2px 3px; }
 .jk.phone .jk-selb b { max-width: 11ch; }
