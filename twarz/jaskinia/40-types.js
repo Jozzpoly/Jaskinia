@@ -207,7 +207,11 @@ function renderMap(box, c) {
   const z = c.z, k = Math.max(1, z);
   const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - 52);
   const { svg } = B.parcelMap(Math.max(240, W), Math.max(140, Hh));
-  if (z > 1) Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' }); // magnified: the window scrolls
+  /* the map always has its size in pixels, so the window's zoom grows it at once, under the hand (R14 on the map, his
+     words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): with width 100% a map drawn at 100% did
+     not grow while the wheel turned and jumped to the new size only when the wheel stopped (measured: 12 jumps in 40
+     notches in, 23 out, frames up to 367 ms). Magnified, the window scrolls. */
+  Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' });
   box.append(h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, svg, lifeLegend()));
   /* The names are set by measuring them (getComputedTextLength). A map drawn on a hidden tab (start on #start, then
      „Przegląd”) measures every name as 0 px, so all of them stay at full size: horizontal ones run under the next plot

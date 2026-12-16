@@ -361,8 +361,10 @@ function makeWin(id) {
     const reka = !e.ctrlKey && typeOf(w).wheelZoom;
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
+    // the wheel over the map glides, Ctrl + wheel over a window steps as before
+    if (reka) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, Math.max(1, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011)), e.clientX, e.clientY); return; }
     const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
-    zoomToHand(id, reka ? Math.max(1, z) : z, e.clientX, e.clientY);
+    zoomToHand(id, z, e.clientX, e.clientY);
   }, { passive: false });
   // two fingers over a window zoom its content, like Ctrl + wheel on the desk (the page itself never zooms: 05_MOBILE 01:03)
   let pin = null;
@@ -395,8 +397,11 @@ function wantKey(id) {
   // a running page is rebuilt only when what it runs changes, never for the language, the zoom or the window's size
   if (T.live) return JSON.stringify([w.type, repo, T.liveKey ? T.liveKey(w.st) : w.st]);
   let sz = '';
-  if (T.sized) { const s0 = innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
-  return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? zEff(w) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
+  // a window that draws itself for its zoom (the map) draws the same picture at every zoom from 100% up, only bigger: the
+  // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
+  const zw = T.zoomKey ? zEff(w) : 0, rosnie = T.zoomKey && zw >= 1;
+  if (T.sized) { const s0 = rosnie && rt ? { w: rt.body.clientWidth, h: rt.body.clientHeight } : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
+  return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? (rosnie ? 1 : zw) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
 }
 function refreshWin(id) {
   const rt = RT.get(id), w = L.wins[id];
@@ -810,14 +815,16 @@ const zoomBy = (id, d) => setZoom(id, (L.wins[id]?.z || 1) + d);
 function zoomToHand(id, z, x, y) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
-  const b = rt.body, br = b.getBoundingClientRect(), z0 = zEff(w);
-  const px = (b.scrollLeft + x - br.left) / z0, py = (b.scrollTop + y - br.top) / z0;
+  // the content point under the hand, measured from where the zoomed content really starts (the window's padding stays
+  // unzoomed: counted from the body's edge, the point drifted by the padding times the zoom, 16 Dec)
+  const z0 = zEff(w), zr0 = rt.zoomer.getBoundingClientRect();
+  const px = (x - zr0.left) / z0, py = (y - zr0.top) / z0;
   // a window drawn anew at its new size lays its content out again (the map's family headers keep their height), so the
   // project under the hand is the anchor: the same point of the same project comes back under the pointer
   const pod = document.elementFromPoint(x, y)?.closest('[data-repo]'), pr = pod && rt.el.contains(pod) ? pod.getBoundingClientRect() : null;
   const kotwica = pr && pr.width && pr.height ? { repo: pod.dataset.repo, fx: (x - pr.left) / pr.width, fy: (y - pr.top) / pr.height } : null;
   setZoom(id, z, true);
-  const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]); r2.body.scrollLeft = px * z1 - (x - br.left); r2.body.scrollTop = py * z1 - (y - br.top); };
+  const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + px * z1 - x; r2.body.scrollTop += q.top + py * z1 - y; };
   const naKotwicy = () => {
     const r2 = RT.get(id), e = kotwica && r2 && r2.body.querySelector(`[data-repo="${CSS.escape(kotwica.repo)}"]`);
     if (!e) return put();
@@ -825,6 +832,37 @@ function zoomToHand(id, z, x, y) {
     r2.body.scrollLeft += q.left + kotwica.fx * q.width - x; r2.body.scrollTop += q.top + kotwica.fy * q.height - y;
   };
   put(); setTimeout(naKotwicy, 220);
+}
+/* R14 on the map (his words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): one stop of the wheel is
+   not a jump. The zoom goes there over a few frames, the point under the hand stays under it, and the next stop adds to
+   where it is going, as on the wall (30-wall.js, zoomPlynnie). The map draws the same picture at every zoom from 100% up
+   (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. */
+const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }
+function zoomPlynnieOkno(id, z, x, y) {
+  const w = L.wins[id], rt = RT.get(id);
+  if (!w || !rt) return;
+  let a = doZoomu.get(id);
+  if (!a) { a = { cel: w.z || 1, raf: 0 }; doZoomu.set(id, a); }
+  // the content point under the hand, taken once while the hand stands (read again each frame, rounded scrolling made it
+  // drift a few pixels in a long turn)
+  if (a.px == null || Math.hypot(x - a.x, y - a.y) > 2) { const q = rt.zoomer.getBoundingClientRect(), z0 = zEff(w); a.px = (x - q.left) / z0; a.py = (y - q.top) / z0; }
+  a.cel = clamp(z, 1, 2.5); a.x = x; a.y = y;
+  const naReke = () => { const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return; const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y; };
+  const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
+  if (prefs.motion === 'less') { koniec(); return; }
+  if (a.raf) return;
+  const krok = () => {
+    const r1 = RT.get(id), w1 = L.wins[id];
+    if (!r1 || !w1) { doZoomu.delete(id); return; }
+    const zl = Math.log(w1.z || 1), cl = Math.log(a.cel);
+    if (Math.abs(cl - zl) < 0.006) { koniec(); return; } // the last step: rounded and saved as any zoom
+    // one frame: the exact zoom, and the window scrolls so the same point of the content stays under the hand
+    w1.z = Math.exp(zl + (cl - zl) * 0.38);
+    r1.zoomer.style.zoom = zEff(w1);
+    naReke();
+    a.raf = requestAnimationFrame(krok);
+  };
+  a.raf = requestAnimationFrame(krok);
 }
 function togglePin(id) {
   const w = L.wins[id];
