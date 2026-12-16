@@ -1,0 +1,108 @@
+// Stół Materii: prawdziwy kod z guest.html na najmniejszej stronie, jakiej potrzebuje (bez przeglądarki), z czasem i losem
+// w ręku sprawdzianu. SM1-SM7: Planeta i orbity (słowo Jozza z 16 XII 2026: „próbowałem w trybie planety nadać kulom orbitę”).
+// Wygląd, prawdziwą mysz i palec sprawdza ręka w Edge (opis w zmianie).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const HTML = readFileSync(new URL('./guest.html', import.meta.url), 'utf8');
+const KLATKA = 1000 / 60 + 1e-7; // o włos dłużej niż krok symulacji: jedna klatka to zawsze dokładnie jeden krok
+// wnętrze wystawione tylko tutaj: sprawdzian porównuje zapowiedź toru z prawdziwym lotem
+const KOD = /<script>([\s\S]*?)<\/script>/.exec(HTML)[1].replace(/\}\)\(\);\s*$/, 'window.__WNETRZE = { torLotu, poprawRzut, get bryly() { return bryly; }, get rPlanety() { return rPlanety; }, SX, SY, W, H };\n})();');
+
+function otworz({ okno: [szer, wys] = [984, 696], ziarno = 11 } = {}) {
+  const czas = { teraz: 1000 }, klatki = [], zegary = new Map(), glob = {}, wyslane = []; let nr = 0;
+  const rysunek = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'getImageData' ? () => ({ data: [14, 18, 28, 255] }) : k === 'measureText' ? () => ({ width: 40 }) : () => ({ addColorStop() {} })), set: (o, k, v) => { o[k] = v; return true; } });
+  const element = (tag = 'div') => {
+    const sluch = {}, klasy = new Set(), e = { tagName: tag.toUpperCase(), style: { setProperty() {} }, dataset: {}, dzieci: [], sluch, klasy, hidden: false, disabled: false, textContent: '', value: '', width: 0, height: 0,
+      classList: { add: (k) => klasy.add(k), remove: (k) => klasy.delete(k), contains: (k) => klasy.has(k), toggle: (k, w = !klasy.has(k)) => { if (w) klasy.add(k); else klasy.delete(k); return w; } },
+      append: (...d) => e.dzieci.push(...d), setAttribute() {}, focus() {}, blur() {}, setPointerCapture() {}, addEventListener: (t, f) => { (sluch[t] ||= []).push(f); }, click: () => e.onclick && e.onclick(),
+      querySelectorAll: () => e.dzieci, getBoundingClientRect: () => (e.naEkranie ? e.naEkranie() : { left: 0, top: 0, width: szer, height: wys }), toDataURL: () => 'data:,', toBlob: (f) => f(null) };
+    const r = rysunek(); e.getContext = () => r; return e;
+  };
+  const wedlugId = new Map([...HTML.matchAll(/<(\w+)[^>]*\sid="([\w-]+)"/g)].map(([, t, id]) => [id, element(t)]));
+  const cv = wedlugId.get('swiat'); cv.naEkranie = () => ({ left: 0, top: 0, width: parseFloat(cv.style.width), height: parseFloat(cv.style.height) });
+  const okno = { devicePixelRatio: 1, focus() {}, addEventListener: (t, f) => { (glob[t] ||= []).push(f); } };
+  okno.parent = { postMessage: (m) => wyslane.push(m) };
+  const dok = { hidden: false, activeElement: null, documentElement: element('html'), getElementById: (id) => wedlugId.get(id), createElement: element, addEventListener() {} };
+  const matma = Object.create(Math); matma.random = () => (ziarno = (ziarno * 16807) % 2147483647) / 2147483647;
+  new Function('window', 'document', 'Math', 'performance', 'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'ResizeObserver', KOD)(
+    okno, dok, matma, { now: () => czas.teraz }, (f) => klatki.push(f), (f, ms = 0) => { zegary.set(++nr, [czas.teraz + ms, f]); return nr; }, (n) => zegary.delete(n), class { observe() {} });
+  const S = okno.__STOL, E = okno.__WNETRZE;
+  const klatka = () => { czas.teraz += KLATKA; for (const [n, [k, f]] of [...zegary]) if (k <= czas.teraz) { zegary.delete(n); f(); } for (const f of klatki.splice(0)) f(czas.teraz); };
+  const minelo = (s) => { for (let i = 0; i < Math.round(s * 60); i++) klatka(); };
+  const mysz = (typ, x, y) => { for (const f of cv.sluch[typ] || []) f({ clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', preventDefault() {}, ...(typ === 'pointerup' ? { buttons: 0 } : { buttons: 1 }) }); };
+  const scena = (id) => wedlugId.get('sceny').dzieci.find((b) => b.dataset.scena === id).onclick();
+  const gosc = (m) => { for (const f of glob.message) f({ source: okno.parent, data: { jaskinia: 1, ...m } }); };
+  // ręka: łapie kulę tam, gdzie jest, i pcha ją pod kątem odch (stopnie od kierunku „w bok”) z prędkością w punktach ekranu na sekundę
+  const rzut = (b, strona, odch, predk, trwaKlatek = 10) => {
+    let [x, y] = S.naEkran(b.x, b.y); const kat = Math.atan2(b.y - E.SY, b.x - E.SX) + strona * (Math.PI / 2) + odch * Math.PI / 180;
+    mysz('pointerdown', x, y); klatka(); klatka();
+    for (let i = 1; i <= trwaKlatek; i++) { const v = predk * Math.min(1, i / trwaKlatek * 2.2) / 60; x += Math.cos(kat) * v; y += Math.sin(kat) * v; mysz('pointermove', x, y); klatka(); }
+    mysz('pointerup', x, y);
+  };
+  return { S, E, minelo, klatka, mysz, scena, gosc, rzut, wyslane, el: (id) => wedlugId.get(id), grawitacja: (i) => wedlugId.get('grawitacje').dzieci[i].onclick() };
+}
+const odSrodka = (o, b) => Math.hypot(b.x - o.E.SX, b.y - o.E.SY);
+const bezInnych = (o, b) => { o.E.bryly.splice(0, o.E.bryly.length, b); return b; };
+
+test('SM1. scena Planeta: trzy księżyce krążą minutę i żaden nie spada ani nie odlatuje', () => {
+  const o = otworz(); o.scena('planeta');
+  const przed = o.E.bryly.map((b) => odSrodka(o, b)); o.minelo(60);
+  assert.equal(o.E.bryly.length, 3);
+  o.E.bryly.forEach((b, i) => { assert.ok(Math.abs(b.obieg) > 2 * Math.PI * 7, `${b.rodzaj}: ${(Math.abs(b.obieg) / 2 / Math.PI).toFixed(1)} okrążeń`); assert.ok(Math.abs(odSrodka(o, b) - przed[i]) < przed[i] * 0.16); });
+});
+
+test('SM2. kula pchnięta w bok wchodzi na orbitę: różne kąty, siły i strony, z pomocą włączoną od początku', () => {
+  const o = otworz(); let ile = 0;
+  for (const odch of [-40, -20, 0, 20, 40]) for (const predk of [500, 900, 1600]) for (const strona of [1, -1]) {
+    o.scena('planeta'); const b = bezInnych(o, o.E.bryly[1]), opis = `odchył ${odch}, ${predk} px/s, strona ${strona}`; o.klatka();
+    o.rzut(b, strona, odch, predk); assert.equal(b.tor.los, 'orbita', opis); ile++;
+    for (let i = 0; i < b.tor.pkt.length; i += 2) assert.ok(Math.hypot(b.tor.pkt[i] - o.E.SX, b.tor.pkt[i + 1] - o.E.SY) > o.E.rPlanety + b.r, opis + ': nie zawadza o planetę');
+  }
+  assert.equal(ile, 30);
+});
+
+test('SM3. zapowiedź mówi prawdę: kula leci dokładnie torem, który był narysowany przy puszczeniu', () => {
+  const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[2]); o.klatka();
+  o.rzut(b, 1, 12, 900); const tor = b.tor.pkt.slice(), start = { x: b.x, y: b.y };
+  assert.deepEqual([tor[0], tor[1]], [start.x, start.y]);
+  for (let k = 1; k <= 60; k++) { o.klatka(); o.klatka(); assert.ok(Math.hypot(b.x - tor[2 * k], b.y - tor[2 * k + 1]) < 1e-6, `krok ${2 * k}`); }
+});
+
+test('SM4. pomoc nie wyręcza: puszczona bez rozpędu spada, rzucona prosto w planetę trafia w planetę, a bez pomocy liczy się sama ręka', () => {
+  for (const [odch, predk] of [[0, 0], [90, 1200]]) { // strona +1 i 90 stopni: prosto do środka
+    const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[1]); o.klatka();
+    o.rzut(b, 1, odch, predk, predk ? 10 : 14); assert.equal(b.tor.los, 'spadnie');
+    o.minelo(6); assert.ok(odSrodka(o, b) < o.E.rPlanety + b.r + 2, 'leży na planecie');
+  }
+  const o = otworz(); o.scena('planeta'); o.el('bPomoc').onclick(); assert.equal(o.S.stan().pomoc, false);
+  const b = bezInnych(o, o.E.bryly[1]); o.klatka(); o.rzut(b, 1, 0, 3200); assert.equal(b.tor.los, 'ucieknie');
+  o.minelo(12); assert.equal(o.E.bryly.length, 0, 'uciekła w kosmos');
+});
+
+test('SM5. orbita wraca z pamięci: zapis w JSON, nowe okno i kule krążą dalej tymi samymi torami, także poza stołem', () => {
+  const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[0]); o.klatka(); o.rzut(b, -1, 0, 1500);
+  for (let i = 0; i < 900 && b.y > -b.r && b.y < o.E.H + b.r && b.x > -b.r && b.x < o.E.W + b.r; i++) o.klatka();
+  assert.ok(b.x < 0 || b.x > o.E.W || b.y < 0 || b.y > o.E.H, 'jest poza stołem');
+  const zapis = JSON.parse(JSON.stringify(o.S.zrzutStanu())), bylo = odSrodka(o, b);
+  const n = otworz(); n.gosc({ type: 'restore', state: zapis });
+  const c = n.E.bryly[0]; assert.ok(Math.abs(odSrodka(n, c) - bylo) < 0.2); n.minelo(30);
+  assert.equal(c.tor.los, 'orbita'); assert.ok(Math.abs(c.obieg) > 2 * Math.PI);
+  assert.ok(JSON.stringify(zapis).length < 65536);
+});
+
+test('SM6. zmiana grawitacji zabiera kule z kosmosu z powrotem na stół', () => {
+  const o = otworz(); o.scena('planeta'); const b = o.E.bryly[0]; b.x = -260; b.y = 400; b.vx = b.vy = 0; b.tor = null;
+  o.grawitacja(0); o.minelo(2);
+  for (const k of o.E.bryly) assert.ok(k.x >= k.r && k.x <= o.E.W - k.r && k.y >= k.r && k.y <= o.E.H - k.r, `${k.rodzaj}: ${k.x.toFixed(0)}, ${k.y.toFixed(0)}`);
+  assert.equal(o.el('sekcjaOrbita').hidden, true);
+});
+
+test('SM7. stuknięcie w kosmosie zmienia tor, ale z pomocą żadnej kuli nie strąca', () => {
+  const o = otworz(); o.scena('planeta'); const [a, b] = o.E.bryly; o.E.bryly.length = 2; o.klatka();
+  // naprzeciw siebie na tym samym kole
+  const v = Math.hypot(b.vx, b.vy); a.x = o.E.SX + 86; a.y = o.E.SY; a.vx = 0; a.vy = -v; a.tor = null; b.x = o.E.SX - 86; b.y = o.E.SY; b.vx = 0; b.vy = -v; b.tor = null;
+  o.minelo(40);
+  for (const k of [a, b]) { assert.equal(k.tor.los, 'orbita', k.rodzaj); assert.ok(odSrodka(o, k) > o.E.rPlanety + k.r); }
+});
