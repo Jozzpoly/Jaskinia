@@ -72,6 +72,11 @@ test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', ()
   assert.equal(rekordProjektu(p({ nazwa: 'Żółw "x"/..' }), { rodziny }).name, 'Zolw-x');
   assert.equal(rekordProjektu(p({ nazwa: 'A', rodzina: 'nie-ma-takiej' }), { rodziny }).family, 'nowe');
   assert.equal(rekordProjektu(p({ nazwa: 'A', zagraj: 'https://przyklad.test/gra/' }), { rodziny }).pages, 'https://przyklad.test/gra/');
+  for (const n of ['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty']) {
+    const r = rekordProjektu(p({ nazwa: n }), { rodziny });
+    assert.equal(r.name in {}, false, n + ': klucz nie może być tym, co ma każdy obiekt');
+    assert.equal(r.short, n, 'nazwa na ekranie zostaje jego');
+  }
   assert.equal(rekordProjektu(p({ nazwa: '   ' }), { rodziny }), null);
   assert.equal(rekordProjektu({ ...p({ nazwa: 'A' }), odlozone: true }, { rodziny }), null);
 });

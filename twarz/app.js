@@ -22,8 +22,9 @@ const DAY = 86400;
 let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const R = Object.fromEntries(D.repos.map(r => [r.name, r]));
-const FAM = Object.fromEntries(D.families.map(f => [f.id, f]));
+// no ancestor: R['constructor'] must mean "no such project", not a function every object carries (attack of 16 Dec 2026)
+const R = Object.assign(Object.create(null), Object.fromEntries(D.repos.map(r => [r.name, r])));
+const FAM = Object.assign(Object.create(null), Object.fromEntries(D.families.map(f => [f.id, f])));
 const LESSON = Object.fromEntries(D.lessons.map(l => [l.id, l]));
 
 function h(tag, attrs, ...kids) {

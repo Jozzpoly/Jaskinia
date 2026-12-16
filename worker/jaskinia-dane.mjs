@@ -133,7 +133,9 @@ export const RODZINA_NOWYCH = 'nowe';
 export function rekordProjektu(p, { zajete = new Set(), rodziny = new Set() } = {}) {
   const c = (p && p.cechy) || {}, nazwa = String(c.nazwa || '').trim().slice(0, 80);
   if (!p || p.rodzaj !== 'projekt/1' || p.odlozone || !nazwa || typeof p.id !== 'string') return null;
-  const podstawa = slimak(nazwa) || 'projekt-' + p.id.slice(0, 6);
+  // „constructor”, „toString”, „__proto__”: te klucze ma każdy obiekt JS, więc twarz brała odłożony projekt o takiej nazwie za
+  // istniejący i nie wstawała przy żadnym następnym otwarciu (atak z 16 XII 2026)
+  const slim = slimak(nazwa) || 'projekt-' + p.id.slice(0, 6), podstawa = slim in {} ? slim + '-projekt' : slim;
   let name = podstawa;
   for (let i = 2; zajete.has(name); i++) name = podstawa + '-' + i;
   const opis = typeof c.opis === 'string' && c.opis.trim() ? c.opis.trim() : null;
