@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T08:04Z">
+<html lang="pl" data-build="8.0 2026-12-16T08:29Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T08%3A04Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T08%3A29Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1185,6 +1185,11 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
 .jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
+.jk-ghost .znak { display: grid; place-items: center; width: 22px; height: 22px; } .jk-ghost .znak:empty { display: none; }
+/* a project shown in its window after it was let go there (its row, its plot): one short light, then nothing */
+.jk [data-repo].flash { animation: jk-row-flash .9s ease-out; }
+@keyframes jk-row-flash { 0%, 35% { background-color: color-mix(in srgb, var(--hand) 26%, transparent); outline: 2px solid var(--hand); outline-offset: -2px; } 100% { background-color: transparent; outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .jk [data-repo].flash { animation: none; outline: 2px solid var(--hand); outline-offset: -2px; } }
 /* a passage selected in a window, told to the agents (58b-zaznacz.js): a small pill above the selection */
 .jk-zazn { position: fixed; z-index: 95; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--hand); background: var(--plate-3); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); user-select: none; -webkit-user-select: none; animation: jk-zazn-in .12s ease-out; }
 .jk-zazn:hover { background: color-mix(in srgb, var(--hand) 14%, var(--plate-3)); }
