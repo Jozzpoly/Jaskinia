@@ -443,12 +443,12 @@ let naWierzch = false; // Shift przy wypełnieniu kładzie na wierzch, zamiast z
 plotno.addEventListener('pointerdown', e => {
   plotno.focus({ preventScroll: true }); zamknijWczyt(); menu(false); cicho(); const [x, y] = gdzie(e); plotno.setPointerCapture(e.pointerId); naWierzch = e.shiftKey;
   if (e.pointerType === 'touch') return palecWDol(e.pointerId, x, y); if (gest || przesuw || palce.size) return;
-  if (e.button === 1 || spacja && e.button === 0) { e.preventDefault(); samo = false; przesuw = { x, y, kx, ky }; cel.a = ka; pole.classList.add('ciagnie'); return; }
+  if (e.button === 1 || spacja && e.button === 0) { e.preventDefault(); przesuw = { x, y, kx, ky }; cel.a = ka; pole.classList.add('ciagnie'); return; }
   if (e.altKey && e.button === 0) return wez(x, y); if (e.button === 0 || e.button === 2) zacznij(x, y, e.button === 2);
 });
 function rusz(e) {
   const [x, y] = gdzie(e); if (e.pointerType === 'touch' && palecRuszyl(e.pointerId, x, y)) return;
-  if (przesuw) { kx = cel.x = przesuw.kx + x - przesuw.x; ky = cel.y = przesuw.ky + y - przesuw.y; brudne = true; return; }
+  if (przesuw) { samo = false; kx = cel.x = przesuw.kx + x - przesuw.x; ky = cel.y = przesuw.ky + y - przesuw.y; brudne = true; return; }
   if (gest && gest.teren) { const w = wskaz(x, y, gest.przed), k = gest.kres; if (w) { if (k) rzezb(w, Math.min(1, Math.hypot(w.u - k.u, w.v - k.v) * .5 / PROMIEN[rozmT])); gest.kres = w; } zywe = true; return; } // szybkie pociągnięcie też zostawia ślad
   if (gest && !blisko(x, y)) { trzyma = null; const [a, b] = gest.ost, n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / (ka * .45))); for (let q = 1; q <= n; q++) maluj(a + (x - a) * q / n, b + (y - b) * q / n); gest.ost = [x, y]; }
   kursor = gest ? wskaz(x, y, gest.przed) : celuj(x, y); zywe = true;
@@ -486,10 +486,10 @@ function palecWGore(id, x, y) {
 }
 function wycofaj() { mapa = gest.przed; gest = trzyma = null; spada.clear(); okruchy = []; policz(); brudne = true; }
 const para = () => { const [[a, b], [c, d]] = [...palce.values()]; return { x: (a + c) / 2, y: (b + d) / 2, d: Math.max(24, Math.hypot(c - a, d - b)), k: Math.atan2(d - b, c - a) }; };
-function zlap() { szczypta = { ...para(), kx: cel.x, ky: cel.y, ka: cel.a }; samo = false; }
+function zlap() { szczypta = { ...para(), kx: cel.x, ky: cel.y, ka: cel.a }; }
 function prowadz() {
   const s = szczypta, p = para(), a = Math.min(70, Math.max(3, s.ka * p.d / s.d)), f = a / s.ka, k = Math.atan2(Math.sin(p.k - s.k), Math.cos(p.k - s.k));
-  kx = cel.x = p.x - (s.x - s.kx) * f; ky = cel.y = p.y - (s.y - s.ky) * f; ka = cel.a = a; brudne = true; if (Math.abs(k) > .65) { obroc(Math.sign(k), p.x, p.y); zlap(); }
+  samo = false; kx = cel.x = p.x - (s.x - s.kx) * f; ky = cel.y = p.y - (s.y - s.ky) * f; ka = cel.a = a; brudne = true; if (Math.abs(k) > .65) { obroc(Math.sign(k), p.x, p.y); zlap(); }
 }
 
 /* ---- widok ---- */

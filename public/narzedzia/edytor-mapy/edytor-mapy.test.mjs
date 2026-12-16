@@ -94,7 +94,7 @@ test('EM3. mapa dopasowuje się sama po zmianie okna; kółko i przesunięcie na
   for (const [w, h] of [[640, 600], [300, 160], [1180, 900]]) { o.okienko(w, h); assert.deepEqual(srodek(), reka, 'widok ręki: to samo przybliżenie i ten sam punkt w środku'); }
   o.klawisz('Home'); o.klatka(60); o.okienko(640, 600); o.okienko(1180, 900);
   assert.equal(o.E.stan.ka, pelne, 'Home znaczy „pokazuj całość”, więc okno znowu samo dopasowuje mapę');
-  o.naPlotnie('pointerdown', { x: 600, y: 400, button: 1 }); o.naPlotnie('pointermove', { x: 690, y: 440, button: 1 }); o.naPlotnie('pointerup', { x: 690, y: 440, button: 1 });
+  o.naPlotnie('pointerdown', { x: 600, y: 400, button: 1 }); assert.equal(o.E.stan.samo, true, 'wciśnięcie bez ruchu niczego jeszcze nie ustawia'); o.naPlotnie('pointermove', { x: 690, y: 440, button: 1 }); o.naPlotnie('pointerup', { x: 690, y: 440, button: 1 });
   assert.equal(o.E.stan.samo, false, 'przesunięcie też należy do ręki');
 });
 
