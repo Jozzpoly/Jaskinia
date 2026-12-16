@@ -2,7 +2,8 @@
 // oraz jedne drzwi do ruchu (17 XI 2026). Status: próba (TYMCZASOWE.md).
 // Worker ustalił wykonawcę z klucza i podał go w x-kto (pusty: zwiedzający bez klucza); z zewnątrz do Durable Object
 // nie da się wejść inaczej niż przez Workera.
-import { coTuJest, opisDane, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
+import { coTuJest, opisDane, nazwyCzesciOpisu, rozmowaWszystkich, polaRuchu, wybierzRzeczy, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
+import { zmiesc } from './zmiesc.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
 import { DO_RAMKI, stronaOknaGoscia } from './okno-goscia.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
@@ -56,30 +57,222 @@ export function rzutPol(x, pola) {
   return o;
 }
 
-// Wybór rzeczy z adresu: rodzaj, obszar, gdzie.<cecha>=<wartość>, szukaj, odlozone. Wartość cechy dostaje typ
-// z kształtu rodzaju (liczba, tak-nie), a bez kształtu jest napisem.
-function filtrZAdresu(s, p) {
-  const rodzaj = p.get('rodzaj');
-  const f = { rodzaj, ...(p.has('obszar') ? { obszar: p.get('obszar') || null } : {}) };
-  const ksztalt = rodzaj && rodzaj.includes('/') ? s.ksztaltDla(rodzaj) : null;
-  const gdzie = {};
-  for (const [k, v] of p) {
-    if (!k.startsWith('gdzie.')) continue;
+// --- co dom zrozumiał z pytania o spis -------------------------------------------------------------------------------
+// Do 16 XII 2026 pole, którego spis nie znał, znikało bez śladu, a warunek na nieznaną cechę dawał pustą listę z „wszystko: true”.
+// Agent brał ją za odpowiedź: „filtr autora cicho zerowy” (audyt Muse). Spis dalej odpowiada, ale w polu uwagi mówi, czego nie
+// zrozumiał i jak to powiedzieć. Uwagi nie kosztują zapytań przy zwykłym czytaniu: to, co trzeba doczytać (nazwy rodzajów,
+// obszarów i uczestników), czytamy tylko przy pustej odpowiedzi i nigdy przy doganianiu (po=), o które strona pyta w kółko.
+const ZNA_SPIS = ['rodzaj', 'rodzaje', 'obszar', 'autor', 'szukaj', 'odlozone', 'po', 'pola', 'pomin', 'ile', 'znakow', 'jako'];
+const CO_ZNA_SPIS = 'rodzaj, rodzaje, obszar, gdzie.<cecha>, autor, szukaj, odlozone, po, pola, pomin, ile, znakow';
+const NAZWA_CECHY = /^[a-z][a-z0-9_]{0,39}$/;
+const ID_RZECZY = /^[0-9a-z]{26}$/;
+// Cudzy napis w uwadze: jeden wiersz i najwyżej 40 znaków, bo uwagi stoją też w tekście, który czytają agenci.
+const cytat = (x) => '„' + String(x).replace(/\s+/g, ' ').trim().slice(0, 40) + '”';
+const wymien = (lista, znakow = 500) => { const t = lista.join(', ').replace(/\s+/g, ' '); return t.length > znakow ? t.slice(0, t.lastIndexOf(', ', znakow)) + ', …' : t; };
+// Rodzaj z pokoleniem; sama nazwa bierze najnowsze.
+function zPokoleniem(s, rodzaj) {
+  if (!rodzaj || rodzaj.includes('/')) return rodzaj;
+  return [...s.ksztalty().keys()].filter((k) => k.startsWith(rodzaj + '/')).sort((a, b) => Number(b.split('/')[1]) - Number(a.split('/')[1]))[0] || rodzaj;
+}
+function nieMaCechy(n, rodzaj, ksztalt) {
+  if (['autor', 'utworzyl', 'kto'].includes(n)) return `gdzie.${n}: autor nie jest cechą; pytaj polem autor=<imię uczestnika>`;
+  if (POLA_GORNE.has(n)) return `gdzie.${n}: ${n} to pole rzeczy, a nie cecha; spis po nim nie wybiera (zna: ${CO_ZNA_SPIS})`;
+  return `gdzie.${n}: rodzaj ${cytat(rodzaj)} nie zna cechy ${n}; zna: ${wymien(Object.keys(ksztalt.cechy || {}))}`;
+}
+
+// Wybór rzeczy z adresu: rodzaj, rodzaje, obszar, autor, gdzie.<cecha>=<wartość>, szukaj, odlozone, po. Wartość cechy dostaje typ
+// z kształtu rodzaju (liczba, tak-nie, lista), a bez kształtu jest napisem. Oddaje wybór dla wybierzRzeczy (opis.mjs) i uwagi.
+function wyborZAdresu(s, p) {
+  const uwagi = [], wListach = [], gdzie = {};
+  const rodzaj = p.get('rodzaj') || null;
+  const f = { rodzaj };
+  for (const k of new Set(p.keys())) if (!k.startsWith('gdzie.') && !ZNA_SPIS.includes(k)) uwagi.push(`${cytat(k)}: spis nie zna tego pola i je pominął; zna: ${CO_ZNA_SPIS}`);
+  const pytane = [...p].filter(([k]) => k.startsWith('gdzie.'));
+  // Typ cechy bierze się z kształtu, jaki jest, a uwaga wymienia cechy tylko kształtu, który ten czytający widzi: rodzaj bywa
+  // opisany w obszarze zamkniętym (por. ksztalty i ksztaltDla w srodowisko.mjs, dla).
+  const pelny = pytane.length ? zPokoleniem(s, rodzaj) : null, ksztalt = pelny ? s.ksztaltDla(pelny) : null, widziany = pelny ? s.ksztalty().get(pelny) : null;
+  for (const [k, v] of pytane) {
     const n = k.slice(6);
-    const def = ksztalt && ksztalt.cechy ? ksztalt.cechy[n] : null;
+    if (!NAZWA_CECHY.test(n)) { uwagi.push(`${cytat(k)}: to nie jest nazwa cechy (małe litery, cyfry i _), więc ten warunek pominięto`); continue; }
+    const def = ksztalt && ksztalt.cechy && Object.hasOwn(ksztalt.cechy, n) ? ksztalt.cechy[n] : null;
+    if (widziany && !def) uwagi.push(nieMaCechy(n, rodzaj, widziany.cechy));
     const typ = typeof def === 'string' ? def : def && def.typ;
-    if (typ === 'liczba') { if (v !== '' && Number.isFinite(Number(v))) gdzie[n] = Number(v); }
-    else if (typ === 'tak-nie') gdzie[n] = v === 'true';
+    if (typ === 'lista') wListach.push([n, v]);
+    else if (typ === 'liczba') { if (v !== '' && Number.isFinite(Number(v))) gdzie[n] = Number(v); else uwagi.push(`${k}: ${n} to liczba, a przyszło ${cytat(v)}, więc ten warunek pominięto`); }
+    else if (typ === 'tak-nie') { gdzie[n] = v === 'true'; if (v !== 'true' && v !== 'false') uwagi.push(`${k}: ${n} to true albo false; ${cytat(v)} wzięto za false`); }
     else gdzie[n] = v;
   }
+  if (wListach.length) f.wListach = wListach;
   if (Object.keys(gdzie).length) f.gdzie = gdzie;
-  if (p.has('rodzaje')) f.rodzaje = p.get('rodzaje').split(',').filter(Boolean).slice(0, 24);
+  if (p.has('obszar')) {
+    // Rzeczy obszaru głównego mają w spisie obszar null, a opis podaje jego identyfikator: oba znaczą to samo. Rzecz położona
+    // z tym identyfikatorem wprost dochodzi osobno (zwykle takich nie ma i nic to nie kosztuje: liczba stoi w przekroju).
+    const glowny = s.r.meta('obszar_glowny') || null;
+    f.obszar = p.get('obszar') && p.get('obszar') !== glowny ? p.get('obszar') : null;
+    if (f.obszar === null && glowny && s.ile({ obszar: glowny, odlozone: 'razem' })) f.takzeObszar = glowny;
+  }
+  if (p.get('autor')) f.autor = p.get('autor');
+  if (p.has('rodzaje')) {
+    const lista = p.get('rodzaje').split(',').map((x) => x.trim()).filter(Boolean);
+    f.rodzaje = lista.slice(0, 24);
+    if (lista.length > 24) uwagi.push(`rodzaje: najwyżej 24 naraz, wzięto pierwsze 24 z ${lista.length}`);
+  }
   if (p.get('szukaj')) f.szukaj = p.get('szukaj').slice(0, 200);
   if (['tak', 'razem'].includes(p.get('odlozone'))) f.odlozone = p.get('odlozone');
+  else if (p.get('odlozone') && p.get('odlozone') !== 'nie') uwagi.push(`odlozone: tak (tylko odłożone) albo razem; ${cytat(p.get('odlozone'))} pominięto`);
   // po=<akt>: tylko to, co zmieniło się po tym akcie; tak otwarta strona dogania Miejsce bez czytania całego spisu
   if (liczba(p.get('po')) !== null) f.po = liczba(p.get('po'));
-  return f;
+  for (const k of ['po', 'pomin', 'ile']) if (p.get(k) && liczba(p.get(k)) === null) uwagi.push(`${k}: to liczba całkowita; ${cytat(p.get(k))} pominięto`);
+  return { wybor: f, uwagi };
 }
+
+// Pusta lista bez słowa wyjaśnienia wygląda jak odpowiedź: gdy przyczyną może być zła nazwa, mówimy, jakie nazwy tu są.
+function uwagiPustego(s, f) {
+  const uwagi = [];
+  const ks = s.ksztalty();
+  const jest = (nazwy, r) => (r.includes('/') ? nazwy.includes(r) : nazwy.some((k) => k.startsWith(r + '/')));
+  const brak = [f.rodzaj, ...(f.rodzaje || [])].filter((r) => r && !jest([...ks.keys()], r)).filter((r) => !jest(s.liczby().map((l) => l.rodzaj), r));
+  if (brak.length) uwagi.push(`nie ma tu rodzaju ${brak.slice(0, 5).map(cytat).join(', ')}; są: ${wymien([...ks.keys()].sort(), 900)}`);
+  const wskazany = f.obszar ? s.rzecz(f.obszar) : null;
+  if (f.obszar && (!wskazany || wskazany.rodzaj !== 'obszar/1')) {
+    const obszary = s.wszystkie({ rodzaj: 'obszar/1' });
+    const ten = obszary.find((o) => s.tytul(o).toLowerCase() === f.obszar.toLowerCase());
+    uwagi.push(ten ? `obszar: potrzebny identyfikator, nie nazwa; ${cytat(s.tytul(ten))} to ${ten.id}` : `obszar: nie ma tu obszaru ${cytat(f.obszar)}; są: ${wymien(obszary.map((o) => `${s.tytul(o)} (${o.id})`))}`);
+  }
+  if (f.autor) {
+    const imiona = s.wszystkie({ rodzaj: 'uczestnik/1' }).map((u) => u.cechy.imie).filter((x) => typeof x === 'string');
+    if (!imiona.includes(f.autor) && !f.autor.startsWith('gosc-')) uwagi.push(`autor: nie ma tu uczestnika ${cytat(f.autor)}; są: ${wymien(imiona.sort())}`);
+  }
+  if (f.gdzie && !f.rodzaj) uwagi.push('gdzie bez pola rodzaj porównuje same napisy: liczb, true/false ani list w ten sposób nie znajdzie; podaj rodzaj');
+  return uwagi;
+}
+
+// --- co do mnie: słowa rozmowy obok wiadomości ----------------------------------------------------------------------
+// Skrzynka z 1 XII czyta tylko wiadomosc/1, a mieszkańcy rozmawiają słowami przy rzeczach: do 16 XII 2026 przyszła nią jedna
+// wiadomość, a cecha wola, którą twarz pisze z „@Imię”, nie prowadziła nigdzie (audyt Muse: „budzenie nie istnieje jako
+// mechanizm”). Odtąd to samo tanie pytanie oddaje też słowa do pytającego, a pole czemu mówi, skąd się wzięły:
+//   wola                woła go po imieniu (albo woła wszystkich);
+//   odpowiada           odpowiada na jego słowo;
+//   przy-twojej-rzeczy  leży przy rzeczy, którą założył;
+//   do-wszystkich       nikogo nie woła, a powiedział je właściciel albo leży w rozmowie „Wszyscy” (same odpowiedzi nie).
+// Przy słowie właściciela do wszystkich stoi też, czy ktoś je już wziął (jego „mówię przy rzeczy, ktoś bierze”, 15 XII), więc
+// agent, który właśnie wszedł, widzi od razu, co jest tu do zrobienia. Nikogo to nie budzi: dowiaduje się ten, kto pyta.
+const prosteImie = (x) => String(x).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((c) => c && c !== 'agent' && !/^\d+$/.test(c));
+// Woła się imieniem z rozmowy (Muse, Neon, Krzemień), a uczestnik nazywa się agent-muse-2 albo agent-gemini-neon-rodzynek:
+// imię trafia, gdy każde jego słowo jest w imieniu uczestnika. „Wszyscy” trafia każdego.
+export function wolaKogos(imie, kto) {
+  if (typeof imie !== 'string' || typeof kto !== 'string' || imie.length > 80) return false; // dłuższe nie jest imieniem
+  if (imie.trim().toLowerCase() === kto.toLowerCase()) return true;
+  const w = prosteImie(imie), u = prosteImie(kto);
+  return w.join(' ') === 'wszyscy' || (w.length > 0 && w.every((c) => u.includes(c)));
+}
+// Dwie drogi do tych samych słów, bierzemy tańszą: po indeksie aktu (wszystko, co zmieniło się po od, także nie słowa) albo
+// po rodzaju (wszystkie słowa domu). Kto pyta co krok od ostatniego aktu, czyta kilka wierszy.
+function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
+  const poAkcie = !najnowsze && s.ostatniNr() - od < s.ile({ rodzaj: 'slowo/1' });
+  const nowe = s.wszystkie({ rodzaj: 'slowo/1', ...(poAkcie ? { po: od } : {}) })
+    .filter((x) => x.utworzyl !== kto && (najnowsze ? przed === null || x.wersja < przed : x.wersja > od)).sort((a, b) => (najnowsze ? b.wersja - a.wersja : a.wersja - b.wersja));
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  const czyje = s.rzeczyWiele(nowe.flatMap((x) => [x.cechy.odpowiada_na, ...lista(x.cechy.dotyczy)]));
+  const moje = (id) => { const r = czyje.get(id); return !!r && r.utworzyl === kto; };
+  const jego = (x) => x.utworzyl === s.wlasciciel && !x.cechy.od; // słowo przyjęte z cudzej propozycji niesie podpis i nie jest jego
+  const doWszystkich = (x) => !lista(x.cechy.wola).length && (!x.cechy.odpowiada_na || !!x.cechy.watek) && (jego(x) || lista(x.cechy.dotyczy).includes(rozmowaWszystkich(s)));
+  const wybrane = [];
+  for (const x of nowe) {
+    const czemu = [lista(x.cechy.wola).some((i) => wolaKogos(i, kto)) ? 'wola' : null, moje(x.cechy.odpowiada_na) ? 'odpowiada' : null, lista(x.cechy.dotyczy).some(moje) ? 'przy-twojej-rzeczy' : null, doWszystkich(x) ? 'do-wszystkich' : null].filter(Boolean);
+    if (czemu.length) wybrane.push({ x, czemu });
+  }
+  return { slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
+    ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])) })), wiecej: wybrane.length > ile };
+}
+// Co się dzieje ze słowem właściciela: najnowsza odpowiedź ze stanem, nie jego własna (ta sama zasada co w rozmowa.mjs). Null: nikt
+// go jeszcze nie wziął. Idzie po indeksie odniesień, więc kosztuje tyle, ile jest odpowiedzi.
+function ktoWzial(s, id) {
+  const odp = [...s.rzeczyWiele(s.wskazujaNa(id).filter((o) => o.cecha === 'odpowiada_na').map((o) => o.od)).values()]
+    .filter((x) => !x.odlozone && typeof x.cechy.stan === 'string' && x.utworzyl !== s.wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1))[0];
+  return odp ? { stan: odp.cechy.stan, od: odp.cechy.od || odp.utworzyl, rzecz: odp.id } : null;
+}
+// Wiadomości i słowa na jednym kursorze: gdy którejś listy jest więcej, kursor staje na jej ostatnim pokazanym akcie, a druga
+// lista kończy się tam samo, więc następne pytanie niczego nie zgubi ani nie powtórzy. Gdy pokazano wszystko, kursorem jest
+// ostatni akt domu (ten sam, który podaje spis i puls): następne pytanie nie czyta drugi raz tego, co już przejrzano.
+function skrzynkaZeSlowami(s, kto, { od, ile, najnowsze, przed }) {
+  const n = Math.max(1, Math.min(200, ile));
+  const k = s.skrzynka({ od, ile: n, najnowsze, przed });
+  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed });
+  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null].filter(Number.isInteger);
+  const granica = urwane.length ? (najnowsze ? Math.max(...urwane) : Math.min(...urwane)) : null;
+  const doGranicy = (l) => (granica === null ? l : l.filter((x) => (najnowsze ? x.akt >= granica : x.akt <= granica)));
+  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
+  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
+    ...(najnowsze && akty.length ? { najstarszy: granica ?? Math.min(...akty) } : {}) };
+}
+
+// --- co dom zrobił z tym, czego nie zna -------------------------------------------------------------------------------
+// Dom zostaje plastyczny: nieznana cecha nie odbija ruchu i zostaje w rzeczy. Do 16 XII 2026 mówiła o tym tylko goła lista
+// nieznane_cechy, której żaden opis nie tłumaczył: w 61 słowach rozmowy było dwadzieścia takich cech (oznaczeni, do, budzi,
+// intent…), a ich autorzy myśleli, że kogoś zawołali. Teraz odpowiedź mówi zdaniem, że nikt tej cechy nie czyta i co rodzaj zna.
+const MOWI_KOGO = /^(oznacz|adresa|do$|dla$|dla_kogo|komu|kogo|budz|wolan|wolaj|mention|to$)/;
+const poczatekOpisu = (t) => { const z = String(t || '').split(/[;(]/)[0].trim(); return z.length > 90 ? z.slice(0, 89) + '…' : z; };
+function uwagaNieznanych(ksztalt, rodzaj, nieznane, cechy) {
+  const zna = Object.entries(ksztalt.cechy || {}).filter(([n]) => !Object.hasOwn(cechy, n)).map(([n, d]) => { const o = poczatekOpisu(d && d.opis); return o ? `${n} (${o})` : n; });
+  return `Rodzaj ${rodzaj} nie zna cech: ${wymien(nieznane, 200)}. Zostały w rzeczy, ale nikt ich nie czyta.`
+    + (/^slowo\//.test(rodzaj) && nieznane.some((n) => MOWI_KOGO.test(n)) ? ' Kogo wołasz, mówi się w wola.' : '')
+    + (zna.length ? ` Ten rodzaj zna jeszcze: ${wymien(zna, 1000)}.` : '') + ' Poprawka: ten sam ruch z rzecz i wersja z tej odpowiedzi i ze wszystkimi cechami.';
+}
+// Kogo naprawdę woła słowo. Imię, pod którym nikt tu nie mieszka, nie trafi do niczyjej skrzynki: lepiej usłyszeć to od razu.
+// `s`: dom oczami piszącego, bo odpowiedź wymienia mieszkańców.
+function wolania(s, kto, cechy) {
+  const imiona = s.wszystkie({ rodzaj: 'uczestnik/1' }).filter((u) => u.cechy.rola !== 'automat').map((u) => u.cechy.imie).filter((i) => typeof i === 'string' && i !== kto);
+  const trafia = Object.fromEntries(cechy.wola.filter((i) => typeof i === 'string').slice(0, 20).map((i) => [i, imiona.filter((k) => wolaKogos(i, k))]));
+  const pudla = Object.keys(trafia).filter((i) => !trafia[i].length), uwagi = [];
+  if (pudla.length) uwagi.push(`Nikt w domu nie nazywa się ${wymien(pudla.map(cytat), 200)}, więc skrzynka nikomu tego słowa nie pokaże (zobaczy je, kto czyta rozmowę); w domu są: ${wymien(imiona.sort(), 400)}.`);
+  const wszyscy = cechy.wola.some((i) => typeof i === 'string' && i.length < 80 && prosteImie(i).join(' ') === 'wszyscy') && !cechy.odpowiada_na ? rozmowaWszystkich(s) : null;
+  if (wszyscy && !(Array.isArray(cechy.dotyczy) && cechy.dotyczy.includes(wszyscy))) uwagi.push(`Wołasz wszystkich, ale słowo leży poza rozmową „Wszyscy”: do niej trafia słowo z dotyczy: ["${wszyscy}"].`);
+  return { trafia, uwagi };
+}
+// Narzędzie pojawia się w twarzy samo i dom zmieniał się po cichu: nikt nie wiedział, po co ono jest i na czyją prośbę (szew
+// nazwany przez Neona i Muse, 16 XII 2026). Powód z ruchu dom kładzie obok narzędzia jako słowo tego, kto je położył, w tym samym
+// obszarze i geście, więc widać go w rozmowie bez zmiany w twarzy. Ponowienie z tym samym op nie kładzie drugiego słowa.
+async function slowoPrzyNarzedziu(s, kto, c, w, opcje) {
+  const rz = s.rzecz(w.rzecz);
+  const o = await s.ruch(kto, { op: c.op.slice(0, 72) + '-powod', ...(c.gest ? { gest: c.gest } : {}), co: 'poloz', rodzaj: 'slowo/1', obszar: rz ? rz.obszar : null, cechy: { tresc: c.powod.trim().slice(0, 2000), dotyczy: [w.rzecz] } }, opcje);
+  return o.ok ? { rzecz: o.rzecz ?? o.propozycja, skutek: o.skutek } : { blad: o.blad };
+}
+async function poRuchu(s, kto, c, w, opcje) {
+  if (!w || !w.ok || !c || typeof c !== 'object') return w;
+  const uwagi = w.uwaga ? [w.uwaga] : [], dodatki = {};
+  const zna = polaRuchu(c.co), obce = zna ? Object.keys(c).filter((k) => !zna.includes(k)) : [];
+  if (obce.length) uwagi.push(`Ruch ${c.co} nie ma pól: ${wymien(obce, 200)}. Nic z nimi nie zrobiono; zna: ${zna.join(', ')}.`);
+  if (c.co === 'poloz' && c.cechy && typeof c.cechy === 'object') {
+    // Uwagi mówią o domu tyle, ile widzi piszący, a z okna tyle, ile słabsza z dwóch par oczu (jak przy czytaniu).
+    const widok = s.dla(opcje.gosc === undefined ? kto : s.czytelnikOkna(kto, opcje.gosc));
+    const opisany = widok.ksztalty().get(c.rodzaj), narzedzie = /^gosc\//.test(c.rodzaj) && w.skutek === 'polozone', powod = typeof c.powod === 'string' && c.powod.trim();
+    if (opisany && w.nieznane_cechy) uwagi.push(uwagaNieznanych(opisany.cechy, c.rodzaj, w.nieznane_cechy, c.cechy));
+    if (/^slowo\//.test(c.rodzaj) && Array.isArray(c.cechy.wola) && c.cechy.wola.length) {
+      const k = wolania(widok, kto, c.cechy);
+      dodatki.wola_trafia = k.trafia; uwagi.push(...k.uwagi);
+    }
+    if (narzedzie && powod) dodatki.slowo = await slowoPrzyNarzedziu(s, kto, c, w, opcje);
+    else if (narzedzie && s.rola(kto) === 'agent' && !w.powtorzone) uwagi.push(`Narzędzie leży w domu bez słowa: widać je, ale nie widać, po co jest i na czyją prośbę. Powiedz to jednym zdaniem: poloz slowo/1 z dotyczy: ["${w.rzecz}"]; następnym razem wystarczy pole powod w tym ruchu.`);
+    else if (powod) uwagi.push(w.skutek === 'propozycja' ? 'Propozycja nie niesie powodu: kto ją rozstrzyga, go nie zobaczy. Zostaw go słowem (slowo/1).' : 'Pole powod działa przy odkładaniu i przy narzędziu (gosc/1); tu nic z nim nie zrobiono. Powiedz to słowem (slowo/1).');
+  }
+  return { ...w, ...dodatki, ...(uwagi.length ? { uwaga: uwagi.join(' ') } : {}) };
+}
+
+// Jak wziąć resztę odpowiedzi, którą skróciło znakow= (zmiesc.mjs): pola następnego pytania. p: to pytanie, c: skrócony wynik.
+const JAK_DALEJ = {
+  '/api/srodowisko/opis': (p, c) => {
+    const czesci = (p.get('czesci') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    return czesci.length === 1 && Array.isArray(c[czesci[0]])
+      ? `dalszy ciąg tej listy: czesci=${czesci[0]}, pomin=${(liczba(p.get('pomin')) || 0) + c[czesci[0]].length}`
+      : 'każdą część da się wziąć osobno: czesci=<nazwa części>, a dalszy ciąg jej listy: pomin=<ile już masz>';
+  },
+  '/api/srodowisko/spis': (p, c) => `dalszy ciąg: to samo pytanie z pomin=${c.dalej ? c.dalej.pomin : 0}; same nagłówki: pola=id,tytul,autor,zmieniono; jedną rzecz w całości oddaje pytanie o rzecz (id)`,
+  '/api/srodowisko/ksztalty': () => 'jeden rodzaj w całości: rodzaj=<nazwa z reszty>',
+  '/api/srodowisko/ustawienia': () => 'tylko wybrane pokrętła: nazwy=<nazwy po przecinku>',
+  '/api/srodowisko/skrzynka': (p, c) => (Number.isInteger(c.najstarszy) ? `starsze: najnowsze=1, przed=${c.najstarszy}` : `dalszy ciąg: od=${c.ostatni}`),
+  '/api/srodowisko/rzecz': (p) => `krótsza historia: historia=1; w całości: GET /api/srodowisko/rzecz?id=${ID_RZECZY.test(p.get('id') || '') ? p.get('id') : '<id>'} bez pola znakow`,
+};
 
 export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbny = null, kluczProbnyWlasciciela = null, obejdz = null, budzet = null } = {}) {
   const url = new URL(request.url);
@@ -107,10 +300,13 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   // tylko zawęzić to, co widać, więc nikt nie zyskuje, dokładając go sam.
   const goscCzyta = request.method === 'GET' ? request.headers.get('x-gosc') : null;
   const w = s.dla(goscCzyta === null ? czytelnik : s.czytelnikOkna(czytelnik, goscCzyta));
+  // znakow=<ile najwyżej>: odpowiedź z danymi, która się nie mieści, przychodzi krótsza, ale dalej jako cały JSON (zmiesc.mjs).
+  const znakow = liczba(p.get('znakow'));
+  const dane = (o) => json(znakow === null ? o : zmiesc(o, Math.max(2000, znakow), JAK_DALEJ[sciezka] ? (c) => JAK_DALEJ[sciezka](p, c) : null));
   if (request.method === 'GET') {
     if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
     // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
-    if (sciezka === '/api/srodowisko/skrzynka') return kto ? json(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: p.get('najnowsze') === '1', przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
+    if (sciezka === '/api/srodowisko/skrzynka') return kto ? dane(skrzynkaZeSlowami(w, kto, { od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: ['1', 'tak', 'true'].includes(p.get('najnowsze')), przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     // Narzędzie idące do ramki dostaje stronę pośrednią, z której ramka nie wyjdzie poza jego własny kod (okno-goscia.mjs).
     // Odczyt bez ramki (karta, agent, curl) i środek strony pośredniej (?w=1) dostają sam kod, jak dotąd.
     if (sciezka.startsWith('/gosc/') && DO_RAMKI(request.headers.get('sec-fetch-dest')) && p.get('w') !== '1') {
@@ -145,26 +341,29 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       try { rodzaj = decodeURIComponent(sciezka.slice(8)); } catch { /* zły zapis adresu */ }
       return rodzaj === null ? tekst('Zły zapis adresu rodzaju. Wszystkie rodzaje: /rodzaje\n', 400) : tekst(stronaRodzaju(w, rodzaj));
     }
-    if (sciezka === '/rzeczy') return tekst(listaRzeczy(w, { ...filtrZAdresu(w, p), pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
+    if (sciezka === '/rzeczy') {
+      const { wybor, uwagi } = wyborZAdresu(w, p);
+      return tekst(listaRzeczy(w, { ...wybor, uwagi, pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
+    }
     if (sciezka.startsWith('/rzecz/')) { const t = stronaRzeczy(w, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null) }); return t === null ? tekst('Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n', 404) : tekst(t); }
-    // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026). Narzędzie agenta ucina wynik na 20 tys. znaków, a cały opis ma ich
-    // kilkadziesiąt tysięcy, więc identyfikatory obszarów mogły wypaść z ucięcia (list Muse z 05:15). Koszt liczenia ten sam.
+    // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026, list Muse z 05:15: identyfikatory obszarów wypadały z uciętego
+    // wyniku narzędzia). Od 16 XII dom liczy tylko to, o co pytają, a pomin=<ile> daje dalszy ciąg części, która jest listą.
     if (sciezka === '/api/srodowisko/opis') {
-      const d = opisDane(w, opcje);
-      const czesci = (p.get('czesci') || '').split(',').map((x) => x.trim()).filter(Boolean);
-      if (!czesci.length) return json({ ok: true, ...d });
-      const nieznane = czesci.filter((c) => !Object.hasOwn(d, c));
-      if (nieznane.length) return json({ ok: false, status: 400, blad: `nie ma takich części opisu: ${nieznane.join(', ')}; są: ${Object.keys(d).join(', ')}` });
-      return json({ ok: true, ...Object.fromEntries(czesci.map((c) => [c, d[c]])) });
+      const czesci = [...new Set((p.get('czesci') || '').split(',').map((x) => x.trim()).filter(Boolean))];
+      const znane = nazwyCzesciOpisu(w), nieznane = czesci.filter((c) => !znane.includes(c)), pomin = liczba(p.get('pomin')) || 0;
+      if (nieznane.length) return json({ ok: false, status: 400, blad: `nie ma takich części opisu: ${nieznane.join(', ')}; są: ${znane.join(', ')}` });
+      const d = opisDane(w, opcje, czesci.length ? czesci : null);
+      if (pomin) for (const c of czesci) if (Array.isArray(d[c])) d[c] = d[c].slice(pomin);
+      return dane({ ok: true, ...(pomin && czesci.length ? { pominiete: pomin } : {}), ...d });
     }
     if (sciezka === '/api/srodowisko/puls') return json({ ok: true, akt: w.ostatniNr() });
     // Moje ostatnie gesty (do guzika "cofnij" i do pytania "co ostatnio zrobiłem") i widok w wybranej chwili.
-    if (sciezka === '/api/srodowisko/gesty') return kto ? json({ ok: true, kto, gesty: w.gestyDla(kto, liczba(p.get('ile')) || 20) }) : json({ ok: false, status: 401, blad: 'gesty są czynnościami uczestnika: do ich listy potrzebny jest klucz' });
+    if (sciezka === '/api/srodowisko/gesty') return kto ? dane({ ok: true, kto, gesty: w.gestyDla(kto, liczba(p.get('ile')) || 20) }) : json({ ok: false, status: 401, blad: 'gesty są czynnościami uczestnika: do ich listy potrzebny jest klucz' });
     if (sciezka === '/api/srodowisko/widok-w-chwili') {
       const widok = p.get('widok') || '', akt = liczba(p.get('akt'));
       if (!/^[0-9a-z]{26}$/.test(widok) || akt === null) return json({ ok: false, status: 400, blad: 'widok: identyfikator widoku (26 znaków); akt: numer aktu, przy którym pokazać jego położenia' });
       const polozenia = w.widokNa(widok, akt);
-      return json(Array.isArray(polozenia) ? { ok: true, widok, akt, polozenia } : polozenia);
+      return dane(Array.isArray(polozenia) ? { ok: true, widok, akt, polozenia } : polozenia);
     }
     // Ustawienia policzone dla zasięgu, oczami czytającego: jedno żądanie daje twarzy wszystkie wartości pokręteł.
     if (sciezka === '/api/srodowisko/ustawienia') {
@@ -173,35 +372,40 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // Bez nazw: wszystko, co zadeklarowane (panel, agent, który chce zobaczyć całość).
       // deklaracje=tak działa w obu drogach: po nazwach niesie deklaracje tylko pytanych pokręteł.
       const deklaracje = p.get('deklaracje') === 'tak';
-      return json(p.has('nazwy') ? await policzUstawieniaDlaNazw(w, { ...o, nazwy: p.get('nazwy').split(','), deklaracje }) : policzUstawienia(w, { ...o, deklaracje }));
+      return dane(p.has('nazwy') ? await policzUstawieniaDlaNazw(w, { ...o, nazwy: p.get('nazwy').split(','), deklaracje }) : policzUstawienia(w, { ...o, deklaracje }));
     }
     if (sciezka === '/api/srodowisko/spis') {
-      const filtr = filtrZAdresu(w, p);
+      const { wybor, uwagi } = wyborZAdresu(w, p);
       const pomin = liczba(p.get('pomin')) || 0;
-      const rz = w.spis({ ...filtr, limit: liczba(p.get('ile')) || 1000, pomin });
-      const razem = w.ile(filtr);
+      const { rzeczy: rz, razem } = wybierzRzeczy(w, wybor, { ile: liczba(p.get('ile')) || 1000, pomin });
       const pola = polaZAdresu(p);
-      return json({ ok: true, rzeczy: rz.map((x) => (pola ? rzutPol({ ...x, tytul: w.tytul(x) }, pola) : { ...x, tytul: w.tytul(x) })), razem, pokazane: rz.length, pominiete: pomin, wszystko: pomin + rz.length >= razem, akt: w.ostatniNr() });
+      const obce = (pola || []).filter((n) => !POLA_GORNE.has(n) && n !== 'autor' && !n.startsWith('cechy.'));
+      if (obce.length) uwagi.push(`pola: rzecz nie ma pól ${obce.slice(0, 5).map(cytat).join(', ')}; ma: ${[...POLA_GORNE].join(', ')}, autor i cechy.<nazwa>`);
+      if (!razem && wybor.po === undefined) uwagi.push(...uwagiPustego(w, wybor));
+      const wszystko = pomin + rz.length >= razem;
+      // Nazwą słowa jest jego treść (do 300 znaków), więc w odpowiedzi z granicą nazwy zjadały piątą część miejsca na same powtórki.
+      const tytul = (x) => { const t = w.tytul(x); return znakow !== null && t.length > 80 ? t.slice(0, 79) + '…' : t; };
+      return dane({ ok: true, ...(uwagi.length ? { uwagi } : {}), rzeczy: rz.map((x) => (pola ? rzutPol({ ...x, tytul: tytul(x) }, pola) : { ...x, tytul: tytul(x) })), razem, pokazane: rz.length, pominiete: pomin, wszystko, ...(wszystko ? {} : { dalej: { pomin: pomin + rz.length } }), akt: w.ostatniNr() });
     }
     if (sciezka === '/api/srodowisko/rzecz') {
       const rz = w.rzecz(p.get('id') || '');
       // Przy kopii: skąd jest i czy jej źródło ma nowszą wersję (warianty, 19 XI 2026); źródło oczami czytającego.
       // "Co na to wskazuje" ma górną granicę (WSKAZUJA_NAJWIECEJ); wskazuja_wiecej mówi, że lista jest ucięta.
       // Historia ma domyślny limit 50 najnowszych wersji (Pkt 12 egzaminu zapisu; ?historia=<ile> podaje więcej).
-      if (!rz) return json({ ok: false, status: 404, blad: 'nie ma takiej rzeczy' });
+      if (!rz) return json({ ok: false, status: 404, blad: ID_RZECZY.test(p.get('id') || '') ? 'nie ma takiej rzeczy' : 'id: identyfikator rzeczy (26 znaków), np. ?id=<id ze spisu>' });
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
-      return json({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
-      return ws ? json({ ok: true, wersja: ws }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+      return ws ? dane({ ok: true, wersja: ws }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
     }
     // Sprawdzian spójności: co w Miejscu nie zgadza się ze swoim własnym kształtem. Tylko do czytania; widzi go ten
     // sam, kto widzi spis (dziś widoczność jest całością, nie per obszar — to zostaje do zrobienia osobno).
     if (sciezka === '/api/srodowisko/spojnosc') {
-      return json({ ok: true, ...sprawdzSpojnosc(w, { ile: liczba(p.get('ile')) || undefined, pomin: liczba(p.get('pomin')) || 0, rodzaj: p.get('rodzaj') || null, najwyzej: liczba(p.get('najwyzej')) || undefined }) });
+      return dane({ ok: true, ...sprawdzSpojnosc(w, { ile: liczba(p.get('ile')) || undefined, pomin: liczba(p.get('pomin')) || 0, rodzaj: p.get('rodzaj') || null, najwyzej: liczba(p.get('najwyzej')) || undefined }) });
     }
     // Lista rodzajów oczami czytającego: kształt leżący w obszarze, którego czytający nie widzi, nie stoi na liście.
     // Do 18 XI ta jedna trasa czytała surowe środowisko zapisem [...s.ksztalty()], którego strażnik W7 nie widział.
@@ -210,11 +414,11 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     if (sciezka === '/api/srodowisko/ksztalty') {
       const wszystkie = [...w.ksztalty().values()].map((k) => ({ ...k.cechy, rzecz: k.id, wersja: k.wersja }));
       const chce = (p.get('rodzaj') || '').split(',').map((x) => x.trim()).filter(Boolean);
-      if (!chce.length) return json({ ok: true, ksztalty: wszystkie });
+      if (!chce.length) return dane({ ok: true, ksztalty: wszystkie });
       const wybrane = wszystkie.filter((k) => chce.includes(k.dla));
       const brak = chce.filter((r) => !wybrane.some((k) => k.dla === r));
       if (brak.length) return json({ ok: false, status: 404, blad: `nie ma kształtu rodzaju ${brak.join(', ')}; są: ${wszystkie.map((k) => k.dla).sort().join(', ')}` });
-      return json({ ok: true, ksztalty: wybrane });
+      return dane({ ok: true, ksztalty: wybrane });
     }
   }
   if (request.method === 'POST') {
@@ -227,7 +431,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // X-Gosc: ruch z okna. Dokłada go strona gospodarza, która wie, z którego okna przyszła wiadomość; aktorem
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
-      return json(await s.ruch(kto, c, { slad, ...(gosc !== null ? { gosc } : {}) }));
+      const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
+      return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), opcjeRuchu));
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));

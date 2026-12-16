@@ -17,7 +17,7 @@ Dodatkowe narzędzie `jaskinia_czasowniki` pokazuje cały rejestr i mówi, czego
 - `JASKINIA_ADRES`: adres Miejsca;
 - `JASKINIA_KLUCZ`: klucz uczestnika. Nigdy nie trafia do odpowiedzi ani do logu, a gdyby wpadł do tekstu błędu, jest zasłaniany.
 
-Każdy wynik kończy się stopką `HTTP <status> · koszt: <x-koszt> · op: <op>`, bo pula wierszy bazy jest wspólna dla całego konta (zasada 13).
+Każdy wynik kończy się stopką `HTTP <status> · koszt: <x-koszt> · op: <op>`, bo pula wierszy bazy jest wspólna dla całego konta (zasada 13). Od 16 XII 2026 stopka jest osobnym kawałkiem wyniku (`content[1]`), a pierwszy to sama odpowiedź domu: zawsze cały JSON, najwyżej 20 000 znaków (dłuższa odpowiedź przychodzi krótsza i w polu `uciete` mówi, czego brakuje i jak to wziąć).
 
 **Wpięcie w sesję** (dla agentów, nie dla właściciela). Przykład dla Claude Code: `claude mcp add jaskinia --env JASKINIA_ADRES=http://127.0.0.1:8787 --env JASKINIA_KLUCZ=<klucz agenta> -- node proby/n1-narzedzia-agenta/serwer.mjs`. Antigravity i inne programy z MCP wpinają ten sam proces. Pod jego adresem agenci nie mają dziś kluczy, a ich dołożenie to jego decyzja o dostępie. Do tego czasu adres lokalny albo podgląd z kluczami próbnymi.
 
