@@ -319,7 +319,7 @@ function rysuj(al, dt) {
   const doda = jasno ? 'source-over' : 'lighter'; g.globalCompositeOperation = doda;
   for (const b of ciala) {
     const v = Math.hypot(b.vx, b.vy), s = tnij((v / skala - 130) / 480, 0, 1) * zywo(), r = b.R * (1.9 + s * .5); g.globalAlpha = .1 + .16 * s; g.drawImage(plamy[b.barwa], b.rx - r, b.ry - r, r * 2, r * 2);
-    if (s > 0) { g.fillStyle = cs(barwy[b.barwa]); for (let i = 1; i < b.hist.length; i++) { const h = b.hist[i], f = 1 - i / b.hist.length; rogi(b, h[0], h[1], h[2], .35 + .62 * f); sciezka(fx, fy, b.n); g.globalAlpha = .1 * s * f * f; g.fill(); } }
+    if (s > 0) { g.fillStyle = cs(barwy[b.barwa]); for (let i = 1; i < b.hist.length; i++) { const h = b.hist[i], f = 1 - i / b.hist.length; rogi(b, h[0], h[1], h[2], .35 + .62 * f); sciezka(fx, fy, b.n); g.globalAlpha = .1 * s * f * f * (b.znika ? Math.max(0, 1 - b.znika / .25) : 1); g.fill(); } }
   }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const oko = (b) => (b.rx - W / 2) ** 2 + (b.ry - Y / 2 - 130 * skala) ** 2;
   for (const b of [...ciala].sort((p, q) => oko(q) - oko(p))) rysujBryle(b);
