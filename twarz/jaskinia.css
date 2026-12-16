@@ -225,9 +225,19 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .fr-ne { top: 0; right: 0; cursor: nesw-resize; } .fr-sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .fr-nw { top: 0; left: 0; cursor: nwse-resize; } .fr-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .jk.phone .fring, .jk.has-max .fring { display: none; }
+<<<<<<< HEAD
 /* the border of a chat under a window says it stretches by the cursor, like the borders between windows; the grip bar
    shows only under the hand (8 Dec: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze mogę przesuwać”) */
 @media (pointer: fine) { .jk .wczat-u::after { opacity: 0; transition: opacity .12s; } .jk .wczat-u:hover::after, .jk .wczat-u:active::after { opacity: 1; } }
+=======
+/* N: a window's side panel with the card of the selected project (50-shell.js: panelNStart). Closed, nothing shows. */
+.win > .wpn { position: absolute; top: var(--head-h); right: 0; bottom: 0; width: var(--pn-r, 320px); background: var(--ground-2); border-left: 1px solid var(--rule); z-index: 3; }
+.win:not(.ma-pn) > .wpn { display: none; }
+.win.ma-pn > .wbody { margin-right: var(--pn-r, 320px); }
+/* the card inside answers to the panel's width, as it does in a narrow Karta window (container „win”, like .wz) */
+.win > .wpn > .wpn-in { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; container: win / inline-size; }
+.wtools .b-pn.on { color: var(--hand); }
+>>>>>>> origin/main
 .jk-uwaga { width: min(440px, calc(100vw - 24px)); }
 .jk-uwaga h3 { margin: 0 0 4px; }
 .jk-uwaga .uw-dokad { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
