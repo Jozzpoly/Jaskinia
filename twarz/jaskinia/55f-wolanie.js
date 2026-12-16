@@ -1,7 +1,7 @@
 /* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
    jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
    wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
 function wlImiona() {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
@@ -62,9 +62,9 @@ function wlWyroznij(nodes) {
 function wlStyl() {
   if (document.getElementById('wl-styl')) return;
   document.head.append(h('style', { id: 'wl-styl', text: `
-.wl-wola{background:color-mix(in srgb,var(--acc,#5865f2) 22%,transparent);color:var(--acc,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
+.wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
-.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--acc,#5865f2) 20%,transparent)}
+.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
 }
 /* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the

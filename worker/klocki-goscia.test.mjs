@@ -170,16 +170,28 @@ test('KG8. T przełącza lewy, N prawy; reszta narzędzia dostaje miejsce; klawi
   assert.deepEqual([s.ramy().length, ...odstep()], [0, '', '', undefined], 'bez paneli nie zostaje po nich nic');
 });
 
-test('KG9. małe okno: panel bez miejsca staje się uchwytem, nie traci zapisu, a otwarty klawiszem ma pierwszeństwo', () => {
-  const s = stronaDlaPaneli(400, 300);
+test('KG9. wąskie okno desktopowe: panel bez miejsca staje się uchwytem, nie traci zapisu, a otwarty klawiszem ma pierwszeństwo', () => {
+  const s = stronaDlaPaneli(540, 400);
   const lewy = s.panel('lewy'), prawy = s.panel('prawy');
   s.klatka();
   const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight];
-  assert.deepEqual(odstep(), ['242px', '18px'], 'oba się nie mieszczą: drugi czeka jako uchwyt');
+  assert.deepEqual(odstep(), ['260px', '18px'], 'oba się nie mieszczą: drugi czeka jako uchwyt');
   assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu zostaje: otwarty');
   s.klawisz('n');
-  assert.deepEqual(odstep(), ['18px', '242px'], 'N otwiera prawy, a lewy ustępuje');
+  assert.deepEqual(odstep(), ['18px', '260px'], 'N otwiera prawy, a lewy ustępuje');
   assert.equal('data-jk-zwiniety' in lewy.at, false);
   s.klawisz('n');
-  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['242px', '18px', ''], 'N zwija prawy, lewy wraca sam');
+  assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['260px', '18px', ''], 'N zwija prawy, lewy wraca sam');
+});
+
+test('KG10. telefon (390×844): panel boczny startuje zwinięty oddając płótnu 95% ekranu, a po otwarciu mieści się w 55%', () => {
+  const s = stronaDlaPaneli(390, 844);
+  const prawy = s.panel('prawy', { 'data-jk-nazwa': 'Klocki' });
+  s.klatka();
+  assert.equal(s.html.style.paddingRight, '18px', 'na telefonie panel nie zasłania płótna przy starcie');
+  assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu nie jest nadpisany');
+  s.klawisz('n');
+  assert.equal(s.html.style.paddingRight, '214px', 'otwarty panel zostawia 45% (176 px) płótnu');
+  s.klawisz('n');
+  assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe płótno');
 });
