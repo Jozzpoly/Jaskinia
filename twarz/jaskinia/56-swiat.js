@@ -386,7 +386,10 @@ function swWalk(stage, o = {}) {
   let inside = true; // the last press was in this window (keys then belong to the walk)
   const onDocDown = e => { inside = host.contains(e.target); };
   document.addEventListener('pointerdown', onDocDown, true);
-  const active = () => locked() || (inside && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || ''));
+  // with the pointer over another window the keys are that window's, as everywhere (keys under the hand, 16 Dec; the
+  // second line: the walk took A, F and Space from the Ściana under the hand); a held mouse (pointer lock) keeps them here
+  const podInnym = () => { const w = document.elementFromPoint(pointer.x, pointer.y)?.closest('.win'); return !!w && !w.contains(host); };
+  const active = () => locked() || (inside && !podInnym() && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || ''));
   const onKey = e => {
     if (e.key === 'Escape' && (locked() || inside)) {
       // the first Esc lets go of the mouse (the browser usually does it itself), the next one leaves
