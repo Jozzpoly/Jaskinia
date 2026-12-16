@@ -225,6 +225,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .fr-ne { top: 0; right: 0; cursor: nesw-resize; } .fr-sw { bottom: 0; left: 0; cursor: nesw-resize; }
 .fr-nw { top: 0; left: 0; cursor: nwse-resize; } .fr-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .jk.phone .fring, .jk.has-max .fring { display: none; }
+/* Space held over the wall: the hand (30-wall.js) */
+.wall2.spacja, .wall2.spacja * { cursor: grab !important; }
 /* N: a window's side panel with the card of the selected project (50-shell.js: panelNStart). Closed, nothing shows. */
 .win > .wpn { position: absolute; top: var(--head-h); right: 0; bottom: 0; width: var(--pn-r, 320px); background: var(--ground-2); border-left: 1px solid var(--rule); z-index: 3; }
 .win:not(.ma-pn) > .wpn { display: none; }
