@@ -77,3 +77,18 @@ test('PT7. umowa okna mówi agentowi całą drogę: skąd wziąć pracę, gdzie 
   const tekst = typeof umowaOkna === 'function' ? umowaOkna({}) : readFileSync(new URL('./opis.mjs', import.meta.url), 'utf8');
   for (const m of [/PRACE: to, co właściciel buduje/, /cechy\.stan/, /w obszarze Nowe/, /z: <praca>/, /praca_wersja/, /window\.jkPortret/]) assert.match(tekst, m);
 });
+
+test('PT8. w menu okna narzędzia do tworzenia stoją zaraz po Warsztacie, użyte najpierw; podglądy domu i części narzędzi czekają w Warsztacie', () => {
+  const W = T('52c-warsztat.js'), P52 = T('52-przyrzady.js'), wytnij = (t, od, doKad) => t.slice(t.indexOf(od), t.indexOf(doKad, t.indexOf(od)));
+  const polka = wytnij(W, 'function polkaNarzedzia', '/* </warsztat-polki> */');
+  const wybor = wytnij(P52, 'function wKolejnosciUzycia', '/* the same tools in the menu');
+  const naj = (uzyte) => new Function('liveRecent', polka + '\n' + wybor + '\nreturn narzedziaDoPracy;')(() => uzyte.map((id) => ({ gosc: { id } })));
+  const n = (id, tytul, kiedy, inne = {}) => ({ id, tytul, kiedy, kto: 'agent', ...inne });
+  const lista = [n('e', 'Edytor mapy', 5), n('d', 'Dzwonek: co czeka', 9), n('w', 'Zegar (wyspa)', 8), n('g', 'GIF Maker', 3), n('s', 'Stan', 7, { kto: 'srodowisko' }), n('m', 'Świat w kuli', 6, { polka: 'swiat' }), n('p', 'Pomocniczy', 10, { polka: 'podglad' })];
+  assert.deepEqual(naj([])(lista).map((g) => g.id), ['m', 'e', 'g']);
+  assert.deepEqual(naj(['g'])(lista).map((g) => g.id), ['g', 'm', 'e'], 'to, czego użył, stoi pierwsze');
+  const S50 = T('50-shell.js'), typy = wytnij(S50, 'function typeItems', 'function typeMenu');
+  const menu = (dom) => new Function('GROUPS', 'TYPES', 't', 'hasMiejsce', typy + '\nreturn typeItems;')([['tworz', 'Tworzenie'], ['misc', 'Inne']], { notatki: { key: 'notatki', group: 'misc', name: 'Notatki' }, materialy: { key: 'materialy', group: 'tworz', name: 'Materiały' }, warsztat: { key: 'warsztat', group: 'tworz', name: 'Warsztat' } }, (x) => x, () => dom)(null, () => {}, [{ label: 'Edytor mapy' }]).map((x) => x.head || x.label);
+  assert.deepEqual(menu(true), ['Tworzenie', 'Materiały', 'Warsztat', 'Edytor mapy', 'Inne', 'Notatki']);
+  assert.deepEqual(menu(false), ['Inne', 'Notatki'], 'kopia bez domu nie ma ani prac, ani narzędzi');
+});

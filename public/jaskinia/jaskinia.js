@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:33Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:39Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -7783,7 +7783,7 @@ const EN = {
   'Zacznij coś nowego': 'Start something new',
   'Narzędzia': 'Tools',
   'Podglądy domu i części narzędzi ({0})': 'Views into the house and parts of tools ({0})',
-  'Warsztat': 'Workshop',
+  'Warsztat': 'Workshop', 'Twoje prace, wersje od agentów i wszystkie narzędzia.': 'Your works, versions from agents and all the tools.', 'i jeszcze {0}: w Warsztacie': 'and {0} more: in the Workshop',
   'Tworzenie': 'Making',
   'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.': 'The place for making things: your works, versions from the agents and the tools to start new ones with.',
   'wersja od agenta': ['version from an agent', 'versions from agents'],
@@ -10510,7 +10510,7 @@ function chooser(c) {
   const tile = T => h('button', { class: 'ch-tile', type: 'button', 'data-type': T.key, onclick: () => c.setType(T.key) }, icon(T.glyph, 22), h('b', { text: t(T.name) }), h('span', { text: t(T.desc) }));
   if (small) {
     readGuests(); // tools agents put in the Miejsce close the menu below (52-przyrzady.js)
-    const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, [...typeItems(null, k => c.setType(k)), ...guestMenuItems(c)], null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
+    const pick = h('button', { class: 'btn ch-pick', type: 'button', onclick: e => openMenu(e.currentTarget, typeItems(null, k => c.setType(k), guestMenuItems(c)), null, 'types') }, icon('t_wybor', 16), t('Wybierz, co pokazać'), icon('chev', 12));
     return h('div', { class: 'chooser small' }, h('p', { class: 'ch-lead', text: t('Co ma tu być?') }), pick,
       recent.length ? h('div', { class: 'ch-recent' }, recent.map(k => h('button', { class: 'ch-mini', type: 'button', title: t(TYPES[k].desc), onclick: () => c.setType(k) }, icon(TYPES[k].glyph, 16), h('span', { text: t(TYPES[k].name) })))) : null);
   }
@@ -10518,7 +10518,7 @@ function chooser(c) {
     h('p', { class: 'ch-lead', text: t('Co ma pokazywać to okno?') }),
     recent.length ? h('section', { class: 'ch-g' }, h('h4', { text: t('Ostatnio wybierane') }), h('div', { class: 'ch-grid' }, recent.map(k => tile(TYPES[k])))) : null,
     guestSection(c, 'first'), // tools agents put in the Miejsce (52-przyrzady.js); hidden while there are none
-    GROUPS.map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
+    GROUPS.filter(([g]) => g !== 'tworz').map(([g, label]) => h('section', { class: 'ch-g' }, h('h4', { text: t(label) }),
       h('div', { class: 'ch-grid' }, Object.values(TYPES).filter(T => T.group === g).map(tile)))));
 }
 
@@ -12824,7 +12824,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
     if (it.head) { el.append(h('div', { class: 'mi-head', text: it.head })); continue; }
     if (it.note) { el.append(h('p', { class: 'mi-note', text: it.note })); continue; }
-    const b = h('button', { class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
+    const b = h('button', { title: cls === 'types' ? it.desc : null, class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
       role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null,
       onclick: () => { if (it.sub) { it.sub(b); return; } logEv(t('wybrane: {0}', it.log || it.label)); close(); it.act?.(); } },
       h('span', { class: 'mi-i' }, it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
@@ -12858,21 +12858,23 @@ function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zosta
   el.querySelector('.btn.ghost').focus();
   return close;
 }
-function typeItems(cur, act) {
+function typeItems(cur, act, narz = []) {
   const items = [];
   for (const [g, label] of GROUPS) {
+    if (g === 'tworz' && !hasMiejsce()) continue; // a copy without the house has no tools and no works
     items.push({ head: t(label) });
     for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
+    if (g === 'tworz') items.splice(items.findIndex(x => x.label === t(TYPES.warsztat.name)) + 1, 0, ...narz); // the tools he makes things with stand right after the workshop (52-przyrzady.js)
   }
   return items;
 }
 function typeMenu(id, anchor) {
   const w = L.wins[id];
   if (!w) return;
-  // tools agents put in the Miejsce close the menu, as in an empty window (52-przyrzady.js): any window can run one
+  // the tools stand right under „Warsztat”, at the top (16 Dec: the map editor was the 37th item, below the edge of the screen)
   const c = { get win() { return L.wins[id]; }, commit: (label, fn) => commit(label, fn), setType: k => setType(id, k) };
   const fromName = !!(anchor && anchor.classList && anchor.classList.contains('wtype'));
-  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
+  openMenu(anchor, typeItems(w.type, k => setType(id, k), guestMenuItems(c)), null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
 }
 function winMenu(id, anchor, at) {
   const w = L.wins[id];
@@ -14285,17 +14287,15 @@ function openGuest(c, g) {
 function guestSection(c, mode) { // 'first': the first eight and a way to the rest ("Co ma tu być?"); 'all': every guest (Przyrząd)
   const first = mode === 'first';
   const grid = h('div', { class: 'ch-grid' });
-  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
+  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: first ? t('Tworzenie') : t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    // what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight
-    // demo islands under "i jeszcze 7"); then the newest
-    const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
-    list = list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const ile = list.length;
+    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
-    fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
+    fill(grid, first ? h('button', { class: 'ch-tile', type: 'button', 'data-type': 'warsztat', onclick: () => c.setType('warsztat') }, icon('t_warsztat', 22), h('b', { text: t('Warsztat') }), h('span', { text: t('Twoje prace, wersje od agentów i wszystkie narzędzia.') })) : null, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
-      first && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
+      first && ile > Math.min(list.length, GOSC_NA_LISCIE) ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('warsztat') }, t('i jeszcze {0}: w Warsztacie', ile - Math.min(list.length, GOSC_NA_LISCIE))) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -14313,11 +14313,18 @@ function guestsForAgents() {
   readGuests().then(draw);
   return box;
 }
-/* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
+/* what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight demo
+   islands under "i jeszcze 7"); then the newest */
+function wKolejnosciUzycia(list) {
+  const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
+  return list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+}
+/* the tools he makes something with; views into the house and parts of other tools wait in the Warsztat (52c-warsztat.js).
+   Neon, 16 Dec: „12 starych wysp demo w Przyrządzie przykrywa realne narzędzia i światy” */
+const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+/* the same tools in the menu under a window's name, right below „Warsztat” */
 function guestMenuItems(c) {
-  const list = guests.list || [];
-  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) })),
-    list.length > GOSC_NA_LISCIE ? { label: t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE), icon: 't_przyrzad', act: () => c.setType('przyrzad') } : null].filter(Boolean) : [];
+  return narzedziaDoPracy(guests.list || []).slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {
@@ -15191,6 +15198,9 @@ function renderWarsztat(box, c) {
     return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)); } },
       ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
   }
+  // a kind of window of this house that also makes things (Materiały: his models and textures)
+  const kartaOkna = T => h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
+    h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon(T.glyph, 24)), h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) })));
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
   function rysuj() {
     if (!zywe) return;
@@ -15208,7 +15218,7 @@ function renderWarsztat(box, c) {
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
-      dzial(prace.length ? t('Zacznij coś nowego') : t('Narzędzia'), null, [...polka('tworzenie'), ...polka('swiat')].map(kartaNarzedzia), 'n'),
+      dzial(prace.length ? t('Zacznij coś nowego') : t('Narzędzia'), null, [...[...polka('tworzenie'), ...polka('swiat')].map(kartaNarzedzia), ...Object.values(TYPES).filter(T => T.group === 'tworz' && T.key !== 'warsztat').map(kartaOkna)], 'n'),
       reszta.length ? h('details', { class: 'wr-reszta', open: !!st.reszta, ontoggle: ev => { if (ev.target.open) st.reszta = 1; else delete st.reszta; c.save(); } },
         h('summary', { text: t('Podglądy domu i części narzędzi ({0})', reszta.length) }),
         h('div', { class: 'jk-chips' }, reszta.map(g => h('button', { class: 'jk-chip', type: 'button', title: guestTip(g), onclick: () => oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)) }, icon('t_przyrzad', 13), g.tytul)))) : null,
@@ -15229,8 +15239,9 @@ function obrazNarzedzia(g) {
   return pracaNarysuj({ id: 'n-' + g.id, wersja: g.url.split('/').pop().slice(0, 16), gosc: g.id }, null);
 }
 TYPES.gra.ctx = graZPraca; // 52b-prace.js
+GROUPS.unshift(['tworz', 'Tworzenie']);
 Object.assign(TYPES, {
-  warsztat: { key: 'warsztat', group: 'live', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
+  warsztat: { key: 'warsztat', group: 'tworz', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
     desc: 'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.', render: renderWarsztat },
 });
 
@@ -19141,9 +19152,8 @@ ICONS.t_piksele = 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z M8.5 2.5h5v5h-5z M2.5 8.5h5
 ICONS.t_obrot = 'M12.8 6.2A5 5 0 1 0 13 9.5 M13.2 3v3.4H9.8';
 if (!ICONS.plus) ICONS.plus = 'M8 3v10 M3 8h10';
 if (!ICONS.trash) ICONS.trash = 'M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.7 9h5.6l.7-9';
-GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['studio', 'Studio']);
 Object.assign(TYPES, {
-  materialy: { key: 'materialy', group: 'studio', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy',
+  materialy: { key: 'materialy', group: 'tworz', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy',
     desc: 'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.', render: renderMaterialy },
 });
 matDropAnywhere();
@@ -19955,14 +19965,14 @@ ICONS.stop = 'M4.5 4.5h7v7h-7z';
 const JASKINIA_API = {
   v: 1,
   build: JASK_BUILD,
-  /* register a window type. def: { name, glyph?, desc?, group? ('studio' by default), render(box, c), ctx?(c), live?, liveKey?, fill?, noZoom? }
+  /* register a window type. def: { name, glyph?, desc?, group? ('tworz' by default: „Tworzenie”, 52c-warsztat.js), render(box, c), ctx?(c), live?, liveKey?, fill?, noZoom? }
      Windows of this type saved earlier (kept aside as "lost" by a build that did not know it) come back. */
   ext: {
     type(key, def) {
       if (!/^[a-z][a-z0-9_-]{1,31}$/.test(key)) throw new Error('Jaskinia.ext.type: key must be a short lowercase name');
       if (TYPES[key] && !TYPES[key].ext) throw new Error('Jaskinia.ext.type: "' + key + '" is a built-in window type');
       if (typeof def?.render !== 'function') throw new Error('Jaskinia.ext.type: render(box, c) is required');
-      TYPES[key] = { group: 'studio', glyph: 't_wybor', desc: '', ...def, key, ext: true };
+      TYPES[key] = { glyph: 't_wybor', desc: '', ...def, group: !def.group || def.group === 'studio' ? 'tworz' : def.group, key, ext: true };
       if (typeof store !== 'undefined' && store) {
         let back = 0;
         for (const sp of store.spaces) for (const w of Object.values(sp.L.wins)) if (w.type === 'wybor' && w.lost && w.lost.type === key) { w.type = key; delete w.lost.type; if (!w.lost.pin) delete w.lost; back++; }

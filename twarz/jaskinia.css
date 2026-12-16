@@ -427,6 +427,12 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .mi-sep { height: 1px; background: var(--rule); margin: 5px 6px; }
 .jk-menu.types { width: min(720px, calc(100vw - 16px)); max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; align-items: start; }
 .jk-menu.types .mi-head, .jk-menu.types .mi-sep { grid-column: 1 / -1; }
+/* every kind of window seen at once, without scrolling: one line of what it is for, the whole sentence under the pointer (16 Dec) */
+@media (min-width: 1000px) {
+  .jk-menu.types:not(.sheet) { width: min(1080px, calc(100vw - 16px)); grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: calc(100vh - 60px); }
+  .jk-menu.types:not(.sheet) .mi-l { min-width: 0; }
+  .jk-menu.types:not(.sheet) .mi-l small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .jk-menu.spaces { min-width: 280px; }
 @media (max-width: 760px) { .jk-menu.types { grid-template-columns: minmax(0, 1fr); } }
 .jk-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 78vh; border-radius: 18px 18px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: minmax(0, 1fr); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }

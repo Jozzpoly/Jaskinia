@@ -5,14 +5,14 @@
 const JASKINIA_API = {
   v: 1,
   build: JASK_BUILD,
-  /* register a window type. def: { name, glyph?, desc?, group? ('studio' by default), render(box, c), ctx?(c), live?, liveKey?, fill?, noZoom? }
+  /* register a window type. def: { name, glyph?, desc?, group? ('tworz' by default: „Tworzenie”, 52c-warsztat.js), render(box, c), ctx?(c), live?, liveKey?, fill?, noZoom? }
      Windows of this type saved earlier (kept aside as "lost" by a build that did not know it) come back. */
   ext: {
     type(key, def) {
       if (!/^[a-z][a-z0-9_-]{1,31}$/.test(key)) throw new Error('Jaskinia.ext.type: key must be a short lowercase name');
       if (TYPES[key] && !TYPES[key].ext) throw new Error('Jaskinia.ext.type: "' + key + '" is a built-in window type');
       if (typeof def?.render !== 'function') throw new Error('Jaskinia.ext.type: render(box, c) is required');
-      TYPES[key] = { group: 'studio', glyph: 't_wybor', desc: '', ...def, key, ext: true };
+      TYPES[key] = { glyph: 't_wybor', desc: '', ...def, group: !def.group || def.group === 'studio' ? 'tworz' : def.group, key, ext: true };
       if (typeof store !== 'undefined' && store) {
         let back = 0;
         for (const sp of store.spaces) for (const w of Object.values(sp.L.wins)) if (w.type === 'wybor' && w.lost && w.lost.type === key) { w.type = key; delete w.lost.type; if (!w.lost.pin) delete w.lost; back++; }

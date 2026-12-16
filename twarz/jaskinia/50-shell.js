@@ -1670,7 +1670,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
     if (it.head) { el.append(h('div', { class: 'mi-head', text: it.head })); continue; }
     if (it.note) { el.append(h('p', { class: 'mi-note', text: it.note })); continue; }
-    const b = h('button', { class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
+    const b = h('button', { title: cls === 'types' ? it.desc : null, class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
       role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null,
       onclick: () => { if (it.sub) { it.sub(b); return; } logEv(t('wybrane: {0}', it.log || it.label)); close(); it.act?.(); } },
       h('span', { class: 'mi-i' }, it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
@@ -1704,21 +1704,23 @@ function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zosta
   el.querySelector('.btn.ghost').focus();
   return close;
 }
-function typeItems(cur, act) {
+function typeItems(cur, act, narz = []) {
   const items = [];
   for (const [g, label] of GROUPS) {
+    if (g === 'tworz' && !hasMiejsce()) continue; // a copy without the house has no tools and no works
     items.push({ head: t(label) });
     for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
+    if (g === 'tworz') items.splice(items.findIndex(x => x.label === t(TYPES.warsztat.name)) + 1, 0, ...narz); // the tools he makes things with stand right after the workshop (52-przyrzady.js)
   }
   return items;
 }
 function typeMenu(id, anchor) {
   const w = L.wins[id];
   if (!w) return;
-  // tools agents put in the Miejsce close the menu, as in an empty window (52-przyrzady.js): any window can run one
+  // the tools stand right under „Warsztat”, at the top (16 Dec: the map editor was the 37th item, below the edge of the screen)
   const c = { get win() { return L.wins[id]; }, commit: (label, fn) => commit(label, fn), setType: k => setType(id, k) };
   const fromName = !!(anchor && anchor.classList && anchor.classList.contains('wtype'));
-  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
+  openMenu(anchor, typeItems(w.type, k => setType(id, k), guestMenuItems(c)), null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
 }
 function winMenu(id, anchor, at) {
   const w = L.wins[id];

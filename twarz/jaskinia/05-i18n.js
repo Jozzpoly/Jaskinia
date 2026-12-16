@@ -1372,7 +1372,7 @@ const EN = {
   'Zacznij coś nowego': 'Start something new',
   'Narzędzia': 'Tools',
   'Podglądy domu i części narzędzi ({0})': 'Views into the house and parts of tools ({0})',
-  'Warsztat': 'Workshop',
+  'Warsztat': 'Workshop', 'Twoje prace, wersje od agentów i wszystkie narzędzia.': 'Your works, versions from agents and all the tools.', 'i jeszcze {0}: w Warsztacie': 'and {0} more: in the Workshop',
   'Tworzenie': 'Making',
   'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.': 'The place for making things: your works, versions from the agents and the tools to start new ones with.',
   'wersja od agenta': ['version from an agent', 'versions from agents'],

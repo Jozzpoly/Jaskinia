@@ -866,9 +866,8 @@ ICONS.t_piksele = 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z M8.5 2.5h5v5h-5z M2.5 8.5h5
 ICONS.t_obrot = 'M12.8 6.2A5 5 0 1 0 13 9.5 M13.2 3v3.4H9.8';
 if (!ICONS.plus) ICONS.plus = 'M8 3v10 M3 8h10';
 if (!ICONS.trash) ICONS.trash = 'M3 4.5h10 M6.5 4.5V3h3v1.5 M4.5 4.5l.7 9h5.6l.7-9';
-GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['studio', 'Studio']);
 Object.assign(TYPES, {
-  materialy: { key: 'materialy', group: 'studio', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy',
+  materialy: { key: 'materialy', group: 'tworz', live: true, liveKey: () => ['m'], fill: true, noZoom: true, name: 'Materiały', glyph: 't_materialy',
     desc: 'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.', render: renderMaterialy },
 });
 matDropAnywhere();

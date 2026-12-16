@@ -553,17 +553,15 @@ function openGuest(c, g) {
 function guestSection(c, mode) { // 'first': the first eight and a way to the rest ("Co ma tu być?"); 'all': every guest (Przyrząd)
   const first = mode === 'first';
   const grid = h('div', { class: 'ch-grid' });
-  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
+  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: first ? t('Tworzenie') : t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    // what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight
-    // demo islands under "i jeszcze 7"); then the newest
-    const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
-    list = list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const ile = list.length;
+    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
-    fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
+    fill(grid, first ? h('button', { class: 'ch-tile', type: 'button', 'data-type': 'warsztat', onclick: () => c.setType('warsztat') }, icon('t_warsztat', 22), h('b', { text: t('Warsztat') }), h('span', { text: t('Twoje prace, wersje od agentów i wszystkie narzędzia.') })) : null, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
-      first && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
+      first && ile > Math.min(list.length, GOSC_NA_LISCIE) ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('warsztat') }, t('i jeszcze {0}: w Warsztacie', ile - Math.min(list.length, GOSC_NA_LISCIE))) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -581,11 +579,18 @@ function guestsForAgents() {
   readGuests().then(draw);
   return box;
 }
-/* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
+/* what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight demo
+   islands under "i jeszcze 7"); then the newest */
+function wKolejnosciUzycia(list) {
+  const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
+  return list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+}
+/* the tools he makes something with; views into the house and parts of other tools wait in the Warsztat (52c-warsztat.js).
+   Neon, 16 Dec: „12 starych wysp demo w Przyrządzie przykrywa realne narzędzia i światy” */
+const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+/* the same tools in the menu under a window's name, right below „Warsztat” */
 function guestMenuItems(c) {
-  const list = guests.list || [];
-  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) })),
-    list.length > GOSC_NA_LISCIE ? { label: t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE), icon: 't_przyrzad', act: () => c.setType('przyrzad') } : null].filter(Boolean) : [];
+  return narzedziaDoPracy(guests.list || []).slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {

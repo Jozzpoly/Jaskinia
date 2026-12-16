@@ -145,3 +145,16 @@ test('PR9. praca pod słowem, które nie leży przy narzędziu: plik mówi w nag
   const p = o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).find((x) => x.cechy.nazwa === 'Wyspa z jeziorem');
   assert.deepEqual([p.cechy.gosc, p.cechy.z, p.cechy.od], [gosc, undefined, 'Opus Code'], 'nowa praca, nie wersja czyjejś');
 });
+
+test('PR10. jedna praca wielu rąk: pracę położoną plikiem inny mieszkaniec zmienia od razu, każda ręka zostawia wersję, a spóźniona dowiaduje się o konflikcie', async () => {
+  const { o, R, ok, slowo } = await swiat();
+  assert.equal((await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/wyspa.md', tekst: plik(slowo, 'praca: Wyspa mieszkańców\n', 'Są wolne działki.', MAPA) }])).nowych, 1);
+  const p = o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).find((x) => x.cechy.nazwa === 'Wyspa mieszkańców');
+  const dalej = { ...MAPA, mapa: { ...MAPA.mapa, nazwa: 'Wyspa mieszkańców', wiersze: ['c c', 't t'] } };
+  const w = ok(await R('agent-a', { co: 'poloz', rzecz: p.id, wersja: p.wersja, rodzaj: 'siedlisko/1', cechy: { ...p.cechy, stan: dalej, opis: 'Dom z cegły na działce przy plaży.' } }));
+  assert.equal(w.skutek, 'polozone', 'w Nowym bez propozycji i bez czekania');
+  const po = o.srod.rzecz(p.id);
+  assert.deepEqual([po.zmienil, po.cechy.od, po.cechy.stan.mapa.wiersze[0]], ['agent-a', 'Opus Code', 'c c']);
+  const spozniony = await R('agent-a', { co: 'poloz', rzecz: p.id, wersja: p.wersja, rodzaj: 'siedlisko/1', cechy: { ...p.cechy, opis: 'na starej wersji' } });
+  assert.deepEqual([spozniony.ok, spozniony.status], [false, 409], 'nikt nie nadpisuje cudzej ręki w ciemno: ' + JSON.stringify(spozniony).slice(0, 200));
+});
