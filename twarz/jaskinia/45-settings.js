@@ -257,7 +257,7 @@ const SET_SECTIONS = {
         k([t('dwuklik na pustym')], t('nowa notatka')), k(['0'], t('pokaż wszystko')), k(['+', '−'], t('przybliż, oddal')), k([t('strzałki')], t('przesuń zaznaczone karty'))))),
       setCard(t('Jak w Blenderze i Photoshopie'), h('table', { class: 'set-keys' }, h('tbody', null,
         k(['N'], t('panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa')),
-        k(['T'], t('lewy panel tam, gdzie okno go ma (Rozmowa)')),
+        k(['T'], t('lewy panel tam, gdzie okno go ma (Ściana, Kataster, Rozmowa)')),
         k(['F'], t('na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)')),
         k(['Home'], t('pokaż wszystko')),
         k(['Shift', 'A'], t('na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor')),

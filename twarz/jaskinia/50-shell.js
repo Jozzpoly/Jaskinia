@@ -1933,7 +1933,8 @@ function openHelp(anchor) {
         li(t('Okno wyniesione za krawędź'), t('aż zniknie, zostawia mały guzik przy tej krawędzi. Klik przywraca je takie, jakie było; prawy klik: zapomnij. Krzyżyk zamyka (przez chwilę jest „Cofnij”).')),
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
-        li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej (Ściana: co pokazują karty; Kataster: filtry). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
+        li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
+        li(t('Gra w oknie:'), t('pierwszy klik w grę, która nie ma klawiatury, daje jej klawiaturę (gra tego kliku nie dostaje; następne już tak). Wtedy na pasku okna stoi „Klawisze ma gra”. Klik poza grą oddaje klawisze Jaskini.')),
         li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
@@ -2239,6 +2240,28 @@ function klawiszeGry() {
   // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
   // and a finger has no tip)
   if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }
+}
+/* The first click in a game that has not got the keyboard gives it the keyboard. His words, 13 Nov: „potrzebny jest
+   focus, gdy klikne na ui jvweb to juz działa normalnie”; a blind hand, 16 Dec: a click on the picture of JV Web gave
+   the game nothing, W and the arrows went to the Jaskinia, the car stood, and Ctrl+Space then put another window on the
+   whole screen. A game that blocks its own mousedown (JV Web does: Chrome 158, its canvas) never takes the keyboard
+   from a click inside it, and a click inside a frame from another site never reaches this page. So a pane lies over
+   a game without the keyboard: its press gives the game the keyboard and the pane steps away (CSS: .gra-ma-klawisze)
+   until the keyboard comes back to the Jaskinia. That first press does not reach the game; the next ones do. */
+function ramkaZTarcza(frame) {
+  const tz = h('div', { class: 'jk-tarcza', title: t('Kliknij, a klawisze dostanie gra') }, h('span', { class: 'jk-tarcza-p', 'aria-hidden': 'true', text: t('Klik: klawisze dla gry') }));
+  tz.addEventListener('pointerdown', e => {
+    e.preventDefault(); // the press itself would take the keyboard back to the page after the game got it
+    const id = tz.closest('.win')?.dataset.id;
+    if (!id || !L.wins[id]) return;
+    focusWin(id);
+    setTimeout(() => focusGame(id), 0);
+  });
+  tz.addEventListener('contextmenu', e => e.preventDefault()); // a right press wakes the game too, without the page's menu
+  // a game drawn anew (another project, a new layout) is a new frame: read again who has the keys once it stands
+  setTimeout(klawiszeGry, 0);
+  frame.addEventListener('load', () => setTimeout(klawiszeGry, 0));
+  return h('div', { class: 'jk-ramka' }, frame, tz);
 }
 function bindKeys() {
   // read a moment later: while focus moves between the page and a frame, the page still names the old place

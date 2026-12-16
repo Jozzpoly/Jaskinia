@@ -445,6 +445,10 @@ function fitParcelLabels(svg) {
     const t = $('text.pname', p);
     const metas = $$('text.pmeta', p);
     if (!t) continue;
+    // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
+    // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
+    const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
+    znaki.forEach(z => { z.style.display = ''; });
     const d = t.dataset, maxw = +d.maxw, maxh = +d.maxh, x0 = +d.x0, y0 = +d.y0, fs0 = +d.fs0, name = d.name;
     t.style.display = ''; t.removeAttribute('transform');
     const set = (lines, fs, st) => {
@@ -494,7 +498,7 @@ function fitParcelLabels(svg) {
       const fs = fs0 * maxw / widest();
       if (fs >= 10 && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
     }
-    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); continue; }
+    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); znaki.forEach(z => { z.style.display = 'none'; }); continue; }
     set(best.lines, Math.floor(best.fs * 2) / 2, best.st);
     // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
     let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;

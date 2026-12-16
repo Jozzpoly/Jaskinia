@@ -59,7 +59,8 @@ function renderGame(box, c) {
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it speaks the contract it says what is happening.
     const frame = liveFrame(r.pages, `${r.short}: gra`);
     const e = attachLive(c, frame, r.pages, r.short);
-    box.append(h('div', { class: 'jk-game' }, frame, liveBar(c, e)));
+    // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
+    box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
   }
   const ch = (B.CH?.moved || []).find(m => m.repo === r.name);
