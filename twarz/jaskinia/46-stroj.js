@@ -155,7 +155,9 @@ function strojKarta(draw) {
     try {
       const o = JSON.parse(await f.text());
       // a file with every theme's tuning (o.stroje), or one tuning for the theme in use (o.stroj, or the bare numbers)
-      const nowe = o && o.stroje && typeof o.stroje === 'object' ? sanitizePrefs({ stroj: o.stroje }).stroj : (() => { const w = sanitizePrefs({ stroj: { [strojKlucz()]: (o && o.stroj) || o } }).stroj?.[strojKlucz()]; return w ? { [strojKlucz()]: w } : null; })();
+      // a single tuning that names its theme goes to that theme, not to the one in use (second line Muse, 16 Dec)
+      const kl = o && typeof o.motyw === 'string' && /^[a-z]{2,16}$/.test(o.motyw) ? o.motyw : strojKlucz();
+      const nowe = o && o.stroje && typeof o.stroje === 'object' ? sanitizePrefs({ stroj: o.stroje }).stroj : (() => { const w = sanitizePrefs({ stroj: { [kl]: (o && o.stroj) || o } }).stroj?.[kl]; return w ? { [kl]: w } : null; })();
       if (!nowe || !Object.keys(nowe).length) throw new Error('pusty');
       prefs.stroj = { ...(prefs.stroj || {}), ...nowe };
       savePrefs(); strojZastosuj(); draw();

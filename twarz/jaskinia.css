@@ -866,6 +866,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
    small card cut it from the middle) */
 .wc.lod-S .wc-box { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 5px; padding: 6px 6px 6px 10px; }
 /* O4: close up a wall card is the project's own card (30-wall.js, level XXL), laid out by its width like the N panel */
+/* close up the whole project card is cut at the card's bottom: a fade says there is more (double click: all of it; second
+   line Muse, 16 Dec: cut without a sign) */
+.wc-in.xxl { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent); }
 .wc-in.xxl { position: absolute; inset: 0; overflow: hidden; container: win / inline-size; padding: 0; display: block; }
 .wc.lod-XXL .wc-box { cursor: default; }
 /* the parts set to „zawsze” on a small card: one short line each under the name */
