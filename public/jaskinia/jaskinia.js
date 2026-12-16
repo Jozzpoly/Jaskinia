@@ -10129,9 +10129,11 @@ function renderGame(box, c) {
   }
   if (gamesInWindow() && !r.tab) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
-    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it speaks the contract it says what is happening.
-    const frame = liveFrame(r.pages, `${r.short}: gra`);
-    const e = attachLive(c, frame, r.pages, r.short);
+    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
+    // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
+    const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
+    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
+    const e = attachLive(c, frame, r.pages, r.short, gosc);
     // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
@@ -10855,12 +10857,18 @@ function strojBezCzerwieni(h, hAtt) {
   return Math.abs(d) >= PAS ? h : hAtt + (d < 0 ? -PAS : PAS);
 }
 const strojBarwa = (L, C, h) => `oklch(${clamp(L, 0, 1).toFixed(4)} ${Math.max(0, C).toFixed(4)} ${(((h % 360) + 360) % 360).toFixed(2)})`;
+/* notify open guest tools and /gosc/ games when sliders, reset or file import move the palette (coalesced per frame) */
+let strojLookRaf = 0;
+function strojDoGosci() {
+  if (strojLookRaf || typeof lookToGuests !== 'function') return;
+  strojLookRaf = requestAnimationFrame(() => { strojLookRaf = 0; lookToGuests(); });
+}
 /* the layer on: called after every change of the look (applyLook) and of a slider */
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
   const s = strojTu();
-  if (!Object.keys(s).length) return;
+  if (!Object.keys(s).length) { strojDoGosci(); return; }
   const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
@@ -10871,6 +10879,7 @@ function strojZastosuj() {
   if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
   if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
+  strojDoGosci();
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -11031,7 +11040,7 @@ function panelOkna(c, o) {
   u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
   // klawisz: tylko w oknie z fokusem, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
   const naKlawisz = e => {
-    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== klaw) return;
+    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
     const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
     if (!root.isConnected || !root.closest('.win.focused') || !aktywny()) return;
     e.preventDefault(); przelacz();
@@ -13755,10 +13764,11 @@ function liveProjekt(e) {
   return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
 }
 function liveSlowo(e) {
-  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
-  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
-  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
-  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const w = L.wins[e.id], jestGra = !!(w && w.type === 'gra');
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = !jestGra && e.gosc ? guestNow(e.gosc.id) : null;
+  const r = jestGra || !e.gosc ? liveProjekt(e) : null, zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = !jestGra && e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = !jestGra && e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
   const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
@@ -13901,7 +13911,7 @@ function liveBar(c, e, extUrl) {
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
     const gNow = e.gosc ? guestNow(e.gosc.id) : null;
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
-    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
+    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : '';
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -14083,7 +14093,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc) continue;
+    if (!e.gosc || e.gosc.gra) continue;
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
     const key = now && now !== 'gone' ? now.url : now;
@@ -14210,13 +14220,40 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) } }; guestHosts.set(e, o); }
   return o;
+}
+/* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
+/* A project whose zagraj points to a guest of this house (/gosc/<kod>, e.g. TEstProject → Stół Materii) runs in the
+   same sandbox and gets the same window contract (hi v:2, look, remember/restore, export_file) as Przyrząd. When
+   guests.list knows a matching gosc/1 for that code, both share its real gosc.id; otherwise it gets a stable local
+   handle keyed on the project's house id (local look/remember/export_file work, server reads are refused cleanly). */
+function guestForUrl(url, title, projectName) {
+  if (!guestPath(url)) return null;
+  let norm = '';
+  try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
+  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true };
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
+  const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
+  return { id: pid || ('gra:' + (projectName || kod.slice(0, 12))), nazwa: lstr(title, 60) || null, umowa: 'okno/2', gra: true, zAdresu: !guests.tried, tylkoLokalne: true };
+}
+/* </gosc-z-gry> */
+async function resolveGuestForGame(e) {
+  if (!e || !e.gosc || !e.gosc.zAdresu) return;
+  if (!guests.tried) await readGuests();
+  if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
+  let norm = '';
+  try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
+  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
+  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -14235,7 +14272,7 @@ function guestLook() {
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
-  guestHost().then(go => {
+  resolveGuestForGame(e).then(() => guestHost()).then(go => {
     if (LIVE.get(e.id) !== e) return;
     if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
@@ -14318,6 +14355,9 @@ function readForGuest(o, path) {
   return run;
 }
 async function readForGuestNow(o, path) {
+  if (!o || !o.gosc || o.gosc.tylkoLokalne || !GOSC_ID.test(o.gosc.id)) {
+    throw new Error(t('Ta wersja gry działa jako przypięty kod projektu bez osobnego wpisu narzędzia w Miejscu, więc nie czyta spisu Miejsca.'));
+  }
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
@@ -16487,7 +16527,7 @@ function czatStyl() {
 /* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
    jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
    wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
 function wlImiona() {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
@@ -16548,9 +16588,9 @@ function wlWyroznij(nodes) {
 function wlStyl() {
   if (document.getElementById('wl-styl')) return;
   document.head.append(h('style', { id: 'wl-styl', text: `
-.wl-wola{background:color-mix(in srgb,var(--acc,#5865f2) 22%,transparent);color:var(--acc,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
+.wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
-.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--acc,#5865f2) 20%,transparent)}
+.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
 }
 /* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the
@@ -16623,15 +16663,16 @@ function rzReakcjeStyl() {
   if (document.getElementById('rz-re-styl')) return;
   document.head.append(h('style', { id: 'rz-re-styl', text: `
 .rz-re{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
-.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--line,#8884);background:var(--bg2,#8881);color:inherit;cursor:pointer}
-.rz-re button.rz-kap.moja{border-color:var(--acc,#6aa0ff);background:color-mix(in srgb,var(--acc,#6aa0ff) 18%,transparent)}
+.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate-2,transparent);color:var(--ink,inherit);cursor:pointer}
+.rz-re button.rz-kap.moja{border-color:var(--hand,#6aa0ff);background:color-mix(in srgb,var(--hand,#6aa0ff) 18%,transparent)}
 .rz-re button.rz-kap b{font-weight:600;margin-left:3px}
 .rz-s{position:relative}
-.rz-s .rz-re-g{position:absolute;top:2px;right:4px;opacity:0;transition:opacity .12s;font-size:13px;padding:0 6px;border-radius:9px;border:1px solid var(--line,#8884);background:var(--bg,#222);color:inherit;cursor:pointer}
+.rz-s .rz-re-g{position:absolute;top:-11px;right:6px;z-index:2;opacity:0;transition:opacity .12s;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink-2,inherit);box-shadow:var(--shadow,0 2px 8px #0003);cursor:pointer}
+.rz-s .rz-re-g:hover{color:var(--ink,inherit);border-color:var(--hand,#6aa0ff)}
 .rz-s:hover .rz-re-g,.rz-s .rz-re-g:focus-visible,.rz-s.rz-wybor .rz-re-g{opacity:1}
-.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--line,#8884);background:var(--bg,#222);width:max-content;box-shadow:0 4px 14px #0004}
+.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink,inherit);width:max-content;box-shadow:var(--shadow,0 4px 14px #0004)}
 .rz-wyb button{font-size:18px;line-height:24px;width:30px;border:0;background:none;cursor:pointer;border-radius:8px}
-.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--bg2,#8883)}
+.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--plate-2,#8883)}
 ` }));
 }
 function rzReaguj(s, emotka, moja) {
@@ -16705,19 +16746,29 @@ function rzPoprawGuziki(s, a, o) {
     const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
     const ta = h('textarea', { class: 'rz-in rz-pop-in', rows: 3, style: 'width:100%;box-sizing:border-box;min-height:64px', 'aria-label': t('Popraw swoje słowo') });
     ta.value = s.cechy.tresc;
+    if (typeof wlPole === 'function') wlPole(ta);
     const zdejmij = () => { ta.blur(); o.rysuj(); };
+    const bZap = h('button', { type: 'button', class: 'btn mini hot', text: t('Zapisz') });
+    const bAn = h('button', { type: 'button', class: 'btn mini', text: t('Anuluj'), onclick: zdejmij });
+    const zapisz = () => {
+      const nowa = ta.value.trim();
+      if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
+      const zm = { tresc: nowa };
+      if (typeof wlWolane === 'function' && typeof wlImiona === 'function') {
+        const w = wlWolane(nowa, wlImiona());
+        zm.wola = w.length ? w.slice(0, 20) : undefined;
+      }
+      ta.disabled = bZap.disabled = bAn.disabled = true;
+      rzZmienSlowo(s, zm).then(b => { ta.disabled = bZap.disabled = bAn.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
+    };
+    bZap.onclick = zapisz;
     ta.addEventListener('keydown', e => {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); zdejmij(); }
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        const nowa = ta.value.trim();
-        if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
-        ta.disabled = true;
-        rzZmienSlowo(s, { tresc: nowa }).then(b => { ta.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
-      }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zapisz(); }
     });
-    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:4px;max-width:720px' }, ta, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') })));
+    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:6px;max-width:720px' }, ta,
+      h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:6px' }, bZap, bAn, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') }))));
     requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   } }));
   o.ak.append(h('button', { type: 'button', 'aria-haspopup': 'menu', text: t('Przenieś do…'), onclick: e => {

@@ -140,3 +140,36 @@ test('SO11. gra spoza domu ma wszystko, czego potrzebuje, poza jednym: nie podmi
   for (const u of ['https://[', 'data:text/html,x', 'javascript:alert(1)']) assert.equal(f(u), GOSC, u + ': najwęższa, bo działałaby z prawami tej strony');
   assert.equal((zrodlo.match(/h\('iframe'/g) || []).length, 2, 'każda nowa ramka przyrządu ma przejść przez piaskownicaRamki');
 });
+
+test('SO12. okno „Gra” z adresem /gosc/<kod> dostaje kontrakt gościa (guestForUrl), a Ctrl+. nadal przypina słowo do projektu', () => {
+  const cz = /\/\* <gosc-z-gry>[^\n]*\n([\s\S]*?)\/\* <\/gosc-z-gry> \*\//.exec(zrodlo);
+  assert.ok(cz, 'część <gosc-z-gry> stoi w pliku');
+  const location = { href: 'https://dom.test/jaskinia/', origin: 'https://dom.test' };
+  const guestPath = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } };
+  const GOSC_ID = /^[0-9a-z]{26}$/;
+  const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  const goscSt = (g) => ({ id: g.id, nazwa: lstr(g.nazwa ?? g.tytul, 60) || null, umowa: g.umowa || null });
+  const zbuduj = (guests) => new Function('location', 'guestPath', 'guests', 'goscSt', 'D', 'GOSC_ID', 'lstr', cz[1] + '\nreturn guestForUrl;')(
+    location, guestPath, guests, goscSt, { estate: { zrodla: { repo_id: IDY } } }, GOSC_ID, lstr);
+
+  const adresGoscia = 'https://dom.test/gosc/' + KOD;
+  const zListy = zbuduj({ list: [{ id: GOSC, url: adresGoscia, tytul: 'Stół Materii', umowa: 'okno/2' }], tried: true });
+  assert.deepEqual(zListy(adresGoscia, 'Planeta', 'PlanetMatter'), { id: GOSC, nazwa: 'Stół Materii', umowa: 'okno/2', gra: true });
+  assert.equal(zListy('https://jozzpoly.github.io/gra/', 'JV', 'PlanetMatter'), null, 'zewnętrzna strona nie dostaje kontraktu gościa');
+
+  const przypiety = zbuduj({ list: [], tried: true });
+  const lok = przypiety(adresGoscia, 'Planeta', 'PlanetMatter');
+  assert.equal(lok.id, IDY.PlanetMatter, 'starsza przypięta wersja kluczy się na id projektu');
+  assert.equal(lok.gra, true);
+  assert.equal(lok.tylkoLokalne, true);
+  assert.equal(lok.zAdresu, false);
+
+  const przedSpisem = zbuduj({ list: null, tried: false })(adresGoscia, 'Planeta', 'PlanetMatter');
+  assert.equal(przedSpisem.zAdresu, true, 'przed wczytaniem spisu oznacza, że greetLive ma dopytać listę gości');
+
+  // Słowo z okna Gra (Ctrl+.) dalej leży przy projekcie, nawet gdy e.gosc jest ustawione
+  const gra = twarz({ okna: { o1: { type: 'gra', pin: 'PlanetMatter', st: {} } }, goscie: [{ id: GOSC, tytul: 'Stół Materii' }] })
+    .liveSlowo({ id: 'o1', url: adresGoscia, title: 'Planeta', gosc: { id: GOSC, nazwa: 'Stół Materii', gra: true } });
+  assert.deepEqual(gra.dotyczy, [IDY.PlanetMatter]);
+  assert.equal(gra.przy, 'Planeta');
+});
