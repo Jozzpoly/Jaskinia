@@ -22,7 +22,7 @@ export const PREFLIGHT = {
   'access-control-max-age': '86400',
 };
 const CIALO_MCP_NAJWYZEJ = 1024 * 1024;
-const WERSJA = '0.2.0-wejscie-agentow';
+const WERSJA = '0.3.0-caly-json';
 
 async function tekstZGranica(request, granica) {
   const dl = Number(request.headers.get('content-length'));

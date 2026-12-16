@@ -8,7 +8,8 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
-import { utworzSerwer, NAJPIERW } from './mcp-narzedzia.mjs';
+import { utworzSerwer, stronami, NAJPIERW, NAJWIECEJ_ZNAKOW_WYNIKU } from './mcp-narzedzia.mjs';
+import { umowaOkna } from './opis.mjs';
 
 async function swiat() {
   let t = Date.UTC(2026, 11, 10, 6, 0, 0);
@@ -113,4 +114,123 @@ test('MN4. agent przez MCP kładzie w domu własne narzędzie: kod (plik HTML) i
   const zly = await wolaj('jaskinia_kod', { html: '  ' });
   assert.equal(zly.isError, true);
   assert.match(zly.content[0].text, /html: cały plik HTML/);
+});
+
+// --- po audycie Muse, 16 XII 2026: wynik, który da się przeczytać, i pytanie, które mówi, czego nie zrozumiano ---------------
+// Wtyczka przy domu w pamięci, pod wskazanym imieniem; `pytania` zbiera adresy, o które zapytała dom.
+function wtyczka(s, kto = 'agent-a') {
+  const pytania = [];
+  const srv = utworzSerwer({ adres: 'https://proba.example', klucz: 'klucz-agenta-a-0123', kto, fetchFn: async (url, init) => {
+    pytania.push(String(url));
+    const o = await obsluzSrodowisko(s, new Request(url, { method: init.method, headers: { ...init.headers, 'x-kto': kto }, body: init.body }));
+    return new Response(await o.text(), { status: o.status, headers: { 'x-koszt': 'wiersze-czytane=1; wiersze-zapisane=0' } });
+  } });
+  const wolaj = async (name, args = {}) => { const r = (await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result; return { ...r, d: (() => { try { return JSON.parse(r.content[0].text); } catch { return null; } })(), tekst: r.content.map((c) => c.text).join('\n') }; };
+  return { srv, wolaj, pytania };
+}
+async function swiatZeSlowami(ile = 60) {
+  const s = await swiat();
+  const p = await s.ruch('agent-a', { op: 'slowa-projekt-1', co: 'poloz', rodzaj: 'projekt/1', obszar: s.r.meta('obszar_nowe'), cechy: { nazwa: 'Świat próby' } });
+  for (let i = 0; i < ile; i++) await s.ruch(i % 3 ? 'agent-a' : 'jozz', { op: 'slowo-nr-' + String(i).padStart(4, '0'), co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: `Słowo ${i}: ` + 'zażółć „gęślą” jaźń '.repeat(60), dotyczy: [p.rzecz] } });
+  return { s, projekt: p.rzecz };
+}
+
+test('MN5. wynik jest zawsze całym JSON-em do 20 000 znaków, a stopka z kosztem osobnym kawałkiem; kursor dochodzi do końca listy', async () => {
+  const { s } = await swiatZeSlowami();
+  const { wolaj, pytania } = wtyczka(s);
+  const opis = await wolaj('jaskinia_opis');
+  assert.ok(opis.d, 'opis całego domu parsuje się (do 16 XII urywał się w połowie)');
+  assert.ok(opis.content[0].text.length <= NAJWIECEJ_ZNAKOW_WYNIKU);
+  assert.match(opis.content[1].text, /^HTTP 200 · koszt: wiersze-czytane=1/);
+  assert.equal(opis.d.czytasz_jako.imie, 'agent-a', 'małe części stoją w całości');
+  assert.ok(opis.d.uciete.czego_brakuje.zdolnosci.razem > 40, 'a o dużych wiadomo, ile ich jest');
+  assert.match(opis.d.uciete.jak_dalej, /czesci=/);
+  assert.match(pytania[0], /znakow=20000/, 'skraca dom, nie wtyczka');
+  // część dłuższa niż granica: dalszy ciąg przez pomin, bez dziur i powtórek
+  const zdolnosci = [];
+  for (let kroki = 0; kroki < 10; kroki++) {
+    const r = await wolaj('jaskinia_opis', { czesci: 'zdolnosci', pomin: zdolnosci.length });
+    zdolnosci.push(...r.d.zdolnosci.map((z) => z.id));
+    if (!r.d.uciete) break;
+    assert.match(r.d.uciete.jak_dalej, new RegExp(`czesci=zdolnosci, pomin=${zdolnosci.length}$`));
+  }
+  assert.deepEqual([zdolnosci.length, new Set(zdolnosci).size], [s.ile({ rodzaj: 'zdolnosc/1' }), zdolnosci.length]);
+  // spis: to samo pytanie z tym, co podaje dalej, aż wszystko będzie true
+  const slowa = [];
+  let dalej = {}, krokow = 0;
+  for (; krokow < 30; krokow++) {
+    const r = await wolaj('jaskinia_spis', { rodzaj: 'slowo/1', ...dalej });
+    assert.ok(r.d, 'każdy kawałek jest JSON-em');
+    assert.equal(r.d.pokazane, r.d.rzeczy.length, 'licznik mówi o tym, co agent dostał');
+    slowa.push(...r.d.rzeczy.map((x) => x.id));
+    if (r.d.wszystko) break;
+    assert.deepEqual(r.d.dalej, { pomin: slowa.length });
+    dalej = r.d.dalej;
+  }
+  assert.ok(krokow > 1, 'próba naprawdę nie mieściła się w jednym wyniku');
+  assert.deepEqual([slowa.length, new Set(slowa).size], [60, 60], 'wszystkie słowa, każde raz');
+});
+
+test('MN6. schemat pytań mówi całą prawdę: kursor, autor i wymagane pola stoją w nim, a dom zna każde pole, które schemat podaje', async () => {
+  const s = await swiat();
+  const { srv } = wtyczka(s);
+  const n = Object.fromEntries(srv.narzedzia.map((x) => [x.name, x.inputSchema]));
+  const spis = n.jaskinia_spis.properties;
+  for (const k of ['pomin', 'ile', 'po']) assert.equal(spis[k]?.type, 'integer', k);
+  assert.equal(spis.autor.type, 'string');
+  assert.match(spis.gdzie.description, /\{"wola": "Muse"\}/);
+  assert.deepEqual(Object.fromEntries(srv.narzedzia.filter((x) => x.drzwi?.metoda === 'GET').map((x) => [x.name, x.inputSchema.required || []]).filter(([, r]) => r.length)),
+    { jaskinia_rzecz: ['id'], jaskinia_wersja: ['id', 'akt'], 'jaskinia_widok-w-chwili': ['widok', 'akt'] }, 'wymagane tylko to, bez czego pytanie nie ma sensu');
+  assert.deepEqual(n.jaskinia_przeczytane.required, ['rzeczy']);
+  assert.deepEqual([n.jaskinia_przeczytane.properties.rzeczy.type, n.jaskinia_przeczytane.properties.rzeczy.items], ['array', { type: 'string' }]);
+  for (const [nazwa, schemat] of Object.entries(n)) for (const [pole, o] of Object.entries(schemat.properties)) if (srv.narzedzia.find((x) => x.name === nazwa).drzwi?.metoda === 'GET') assert.ok(o.description, `${nazwa}.${pole} ma jedno zdanie opisu`);
+  const u = (await (await zad(s, '/api/srodowisko/spis?' + Object.keys(spis).filter((k) => k !== 'gdzie').map((k) => `${k}=`).join('&'))).json()).uwagi || [];
+  assert.deepEqual(u.filter((x) => /nie zna tego pola/.test(x)), [], 'dom zna każde pole ze schematu spisu');
+  const lista = (await srv.obsluz({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).result.tools;
+  assert.deepEqual([lista.find((x) => x.name === 'jaskinia_spis').annotations, lista.find((x) => x.name === 'jaskinia_odloz').annotations], [{ readOnlyHint: true }, { readOnlyHint: false, destructiveHint: false }]);
+});
+
+test('MN7. pole, którego nikt nie czyta, dostaje odpowiedź, a nie inne dane; puste pola, rzecz zamiast id i obiekt jako napis przechodzą', async () => {
+  const { s, projekt } = await swiatZeSlowami(3);
+  const { wolaj, pytania } = wtyczka(s);
+  const obce = await wolaj('jaskinia_spis', { rodzaj: 'slowo/1', kto: 'agent-a' });
+  assert.equal(obce.isError, true);
+  assert.match(obce.tekst, /jaskinia_spis nie zna pól: kto\. Zna: rodzaj, .*autor.*Dom nie został zapytany/);
+  assert.match((await wolaj('jaskinia_wersja', { id: projekt })).tekst, /wymaga pól: akt/);
+  assert.equal(pytania.length, 0, 'takie pytanie nic nie kosztuje');
+  // pole na niby w narzędziu bez pól (robią to niektórzy klienci) nie zamyka drogi
+  assert.ok(Number.isInteger((await wolaj('jaskinia_puls', { random_string: 'x' })).d.akt));
+  // klient, który wysyła wszystkie pola schematu: puste znaczy niepodane, także obszar
+  const puste = await wolaj('jaskinia_spis', { rodzaj: 'slowo/1', obszar: '', autor: null, szukaj: '', gdzie: {} });
+  assert.equal(puste.d.razem, 3);
+  assert.equal((await wolaj('jaskinia_rzecz', { rzecz: projekt })).d.rzecz.id, projekt, 'w ruchach identyfikator nazywa się rzecz');
+  assert.equal((await wolaj('jaskinia_spis', { rodzaj: 'slowo/1', gdzie: JSON.stringify({ dotyczy: projekt }) })).d.razem, 3, 'gdzie jako napis z JSON-em');
+  const ruch = await wolaj('jaskinia_poloz', { rodzaj: 'slowo/1', cechy: JSON.stringify({ tresc: 'z napisu', dotyczy: [projekt] }), rzecz: null, wersja: null, obszar: s.r.meta('obszar_nowe'), gest: '' });
+  assert.equal(ruch.d.skutek, 'polozone', ruch.tekst);
+});
+
+test('MN8. umowę okna da się przeczytać z samej listy narzędzi: cała, stronami, bez pytania domu', async () => {
+  const s = await swiat();
+  const { wolaj, pytania } = wtyczka(s);
+  const strony = [];
+  for (let nr = 1; nr < 10; nr++) {
+    const r = await wolaj('jaskinia_umowa', { strona: nr });
+    strony.push(r.content[0].text);
+    if (!/dalej: strona=/.test(r.content[1].text)) break;
+  }
+  assert.equal(strony.join('\n\n'), umowaOkna(), 'żaden wiersz nie ginie');
+  assert.ok(strony.every((x) => x.length <= NAJWIECEJ_ZNAKOW_WYNIKU));
+  assert.equal(pytania.length, 0);
+  assert.deepEqual(stronami('a\n\nbb\n\nccc', 5), ['a\n\nbb', 'ccc'], 'strona kończy się na pustym wierszu');
+  assert.deepEqual(stronami('x'.repeat(12), 5).join(''), 'x'.repeat(12), 'akapit dłuższy niż strona też przechodzi cały');
+});
+
+test('MN9. klucz nie wychodzi także z napisu, który skrócił dom: zostaje zasłonięty początek klucza przed wielokropkiem', async () => {
+  const klucz = 'jsk_tajny-klucz-agenta-0123456789';
+  for (const n of [6, 14, klucz.length - 1]) {
+    const srv = utworzSerwer({ adres: 'https://proba.example', klucz, fetchFn: async () => new Response(JSON.stringify({ ok: true, tresc: 'to mój klucz: ' + klucz.slice(0, n) + '…', cala: klucz })) });
+    const t = JSON.stringify((await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'jaskinia_puls' } })).result);
+    assert.ok(!t.includes(klucz.slice(0, 6)), t);
+    assert.match(t, /to mój klucz: \[klucz\]…/);
+  }
 });

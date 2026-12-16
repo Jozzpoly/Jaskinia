@@ -32,22 +32,23 @@ export function czasowniki(s) {
   const lista = [
     // Opisy poloz, ksztalty i opis mówią, od czego zacząć i skąd wziąć wymagane cechy oraz identyfikatory obszarów (10 XII 2026, list
     // Muse z 05:15: pierwszy zapis agenta odbił się 422 „dotyczy: cecha wymagana”, bo lista narzędzi nie mówiła, gdzie są kształty).
-    { nazwa: 'poloz', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'dołóż nową rzecz albo zmień istniejącą. Cechy zależą od rodzaju: wymagane podaje ksztalty z rodzaj=<rodzaj> (np. slowo/1 wymaga tresc i dotyczy, czyli listy identyfikatorów rzeczy, o których mówi). Obszar: identyfikator z opisu (obszary, pole id); null to obszar główny Miejsca; bez pola nowa rzecz agenta trafia do obszaru Nowe, a właściciela do głównego. W obszarze, w którym agent może tylko proponować, ruch staje się propozycją do przyjęcia (skutek: propozycja). Zmiana istniejącej rzeczy: rzecz i wersja z rzecz albo spis', wejscie: '{op, co:"poloz", rodzaj, cechy, obszar?, rzecz?, wersja?}', wynik: '{skutek: "polozone"|"propozycja", rzecz|propozycja, wersja, numer, adres}' },
+    { nazwa: 'poloz', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'dołóż nową rzecz albo zmień istniejącą. Cechy zależą od rodzaju: wymagane podaje ksztalty z rodzaj=<rodzaj> (np. slowo/1 wymaga tresc i dotyczy, czyli listy identyfikatorów rzeczy, o których mówi). Obszar: identyfikator z opisu (obszary, pole id); null to obszar główny Miejsca; bez pola nowa rzecz agenta trafia do obszaru Nowe, a właściciela do głównego. W obszarze, w którym agent może tylko proponować, ruch staje się propozycją do przyjęcia (skutek: propozycja). Zmiana istniejącej rzeczy: rzecz i wersja z rzecz albo spis', wejscie: '{op, co:"poloz", rodzaj: <z pokoleniem, np. slowo/1>, cechy: <obiekt według kształtu rodzaju; przy zmianie wszystkie cechy, nie tylko zmienione>, obszar?: <identyfikator obszaru; null to główny; bez pola Nowe>, rzecz?: <identyfikator zmienianej rzeczy; bez pola powstaje nowa>, wersja?: <przy zmianie: liczba z pola wersja ostatniego odczytu>, gest?: <znak wspólny dla kilku ruchów, 8 do 24 znaków: cofniesz je potem razem (cofnij-gest)>}', wynik: '{skutek: "polozone"|"propozycja", rzecz|propozycja, wersja, numer, adres}' },
     { nazwa: 'odloz', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'odłóż rzecz: znika z list, zostaje pod swoim adresem i w historii, da się ją przywrócić', wejscie: '{op, co:"odloz", rzecz, wersja, powod?}', wynik: '{skutek: "odlozone"|"propozycja", rzecz, wersja, numer}' },
     { nazwa: 'przywroc', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'przywróć odłożoną rzecz', wejscie: '{op, co:"przywroc", rzecz, wersja}', wynik: '{skutek: "przywrocone"|"propozycja", rzecz, wersja, numer}' },
     { nazwa: 'cofnij', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'cofnij rzecz do wcześniejszej wersji (bez pola do: do poprzedniej); cofnięcie jest nową wersją, więc da się cofnąć także je', wejscie: '{op, co:"cofnij", rzecz, wersja, do?, publikuj?}', wynik: '{skutek: "cofniete"|"propozycja", rzecz, wersja, numer, z_wersji}; gdy po cofnięciu coś zobaczy więcej osób niż dotąd: agent 403, właściciel 409 z potwierdz: "publikuj" (powtórz z publikuj: true)' },
     { nazwa: 'kopiuj', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'kopia dowolnej rzeczy razem z jej pochodzeniem (pochodzenie/1), jednym gestem; pochodzenia nie kładzie się ręką', wejscie: '{op, co:"kopiuj", rzecz, nazwa?, obszar?, zmien?, publikuj?}', wynik: '{skutek: "skopiowane", rzecz, z, wersja_zrodla, pochodzenie}; kopia tam, gdzie widzi ją więcej osób niż źródło: agent 403, właściciel 409 z potwierdz: "publikuj"' },
-    { nazwa: 'domyslny', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'rzecz wraca do wersji domyślnej: kopia do dzisiejszej treści źródła (nazwa zostaje), rzecz z ziarna do najnowszej wersji z kodu albo do ostatniej wersji automatu', wejscie: '{op, co:"domyslny", rzecz, publikuj?}', wynik: '{skutek: "domyslny-ze-zrodla"|"przyjeta"|"cofniete", rzecz}' },
+    { nazwa: 'domyslny', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'rzecz wraca do wersji domyślnej: kopia do dzisiejszej treści źródła (nazwa zostaje), rzecz z ziarna do najnowszej wersji z kodu albo do ostatniej wersji automatu', wejscie: '{op, co:"domyslny", rzecz, wersja?, powod?, publikuj?}', wynik: '{skutek: "domyslny-ze-zrodla"|"przyjeta"|"cofniete", rzecz}' },
     { nazwa: 'wroc-do-punktu', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'rzecz wraca do wersji zapamiętanej w punkcie zapisu (punkt/1: nazwa, czego, wersja); pod spodem cofnięcie z tym samym prawem i tą samą granicą publikacji', wejscie: '{op, co:"wroc-do-punktu", punkt, publikuj?}', wynik: '{skutek: "cofniete", rzecz, wersja, numer, z_wersji}' },
-    { nazwa: 'przyjmij', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'przyjmij czekającą propozycję (zmiana wchodzi w życie); ta sama granica publikacji co przy cofnij, liczona w chwili przyjęcia', wejscie: '{op, co:"przyjmij", propozycja, publikuj?}', wynik: '{skutek: "przyjeta", rzecz, adres}; gdy po przyjęciu coś zobaczy więcej osób niż dotąd: uczestnik 403, właściciel 409 z potwierdz: "publikuj"' },
+    { nazwa: 'przyjmij', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'przyjmij czekającą propozycję (zmiana wchodzi w życie); ta sama granica publikacji co przy cofnij, liczona w chwili przyjęcia', wejscie: '{op, co:"przyjmij", propozycja, publikuj?, mimo_zmian?}', wynik: '{skutek: "przyjeta", rzecz, adres}; gdy po przyjęciu coś zobaczy więcej osób niż dotąd: uczestnik 403, właściciel 409 z potwierdz: "publikuj"' },
     { nazwa: 'odrzuc', ktoredy: 'drzwi: POST /api/srodowisko/ruch', opis: 'odrzuć czekającą propozycję; autor tym samym ruchem wycofuje własną', wejscie: '{op, co:"odrzuc", propozycja, powod?}', wynik: '{skutek: "odrzucona"|"wycofana"}' },
+    { nazwa: 'umowa', ktoredy: 'tekstem: /umowa-okna', opis: 'umowa okna: jak narzędzie (gosc/1) rozmawia z Jaskinią, czego mu nie wolno w piaskownicy, klocki wyglądu i panele, najmniejszy działający przykład do skopiowania; przeczytaj, zanim napiszesz kod', wejscie: '-', wynik: 'tekst' },
     { nazwa: 'kod', ktoredy: 'drzwi: POST /api/srodowisko/kod?op=…', opis: 'zapisz kod gościa (jeden plik HTML jako ciało żądania)', wejscie: 'tekst HTML', wynik: '{zapis, adres: "/gosc/<zapis>", adres_zyje, uwaga?}: adres ożywa, gdy wskaże go rzecz gosc/1' },
     { nazwa: 'ruch-z-okna', ktoredy: 'okno: {type: "move", id, move}; w drzwiach to POST /api/srodowisko/ruch z nagłówkiem X-Gosc: <id gościa>, który dokłada strona gospodarza', opis: 'ruch narzędzia otwartego w oknie: zapisuje się pod imieniem gościa (gosc-<id>), z prawem nie większym niż prawo agenta w obszarze i tego, kto okno otworzył; tylko gość zgłoszony z umową okno/3', wejscie: '{co: "poloz"|"odloz"|"przywroc"|"cofnij", rodzaj, cechy, rzecz?, wersja?, obszar?}', wynik: '{skutek, rzecz|propozycja, wersja, numer, powod?}' },
-    { nazwa: 'spis', ktoredy: 'drzwi: GET /api/srodowisko/spis?rodzaj=&rodzaje=&obszar=&gdzie.<cecha>=&szukaj=&odlozone=&po=<akt>&pola=; tekstem: /rzeczy z tymi samymi dodatkami; okno: read spis', opis: 'lista rzeczy: jednego albo kilku rodzajów, z jednego obszaru, o danej wartości cechy albo z danym słowem; odłożone tylko na życzenie (odlozone=tak albo razem); rodzaje= to kilka rodzajów po przecinku; pola= oddaje z każdej rzeczy tylko wybrane pola (np. pola=id,rodzaj,tytul,obszar,zmieniono,autor,cechy.nazwa): wierszy bazy tyle samo, bajtów dużo mniej', wejscie: 'rodzaj?, rodzaje?, obszar?, gdzie?, szukaj?, odlozone?, po?, pola?, pomin?, ile?', wynik: '{rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, …}], razem, pokazane, wszystko}' },
+    { nazwa: 'spis', ktoredy: 'drzwi: GET /api/srodowisko/spis?rodzaj=&rodzaje=&obszar=&gdzie.<cecha>=&autor=&szukaj=&odlozone=&po=<akt>&pola=&pomin=&ile=; tekstem: /rzeczy z tymi samymi dodatkami; okno: read spis', opis: 'lista rzeczy, od ostatnio zmienionej: jednego albo kilku rodzajów, z jednego obszaru, jednego autora, o danej wartości cechy albo z danym słowem. Cecha, która jest listą, pasuje, gdy ma tę wartość: rodzaj=slowo/1 z gdzie.dotyczy=<id> to wszystko, co powiedziano przy rzeczy, a z gdzie.wola=Muse słowa, które wołają Muse. Odłożone tylko na życzenie (odlozone=tak albo razem); rodzaje= to kilka rodzajów po przecinku; pola= oddaje z każdej rzeczy tylko wybrane pola (np. pola=id,rodzaj,tytul,obszar,zmieniono,autor,cechy.nazwa): wierszy bazy tyle samo, bajtów dużo mniej. Gdy to nie koniec listy, wszystko jest false, a dalej podaje, co dopisać do tego samego pytania (pomin). Pole uwagi mówi, czego w pytaniu dom nie zrozumiał', wejscie: 'rodzaj?, rodzaje?, obszar?, gdzie?, autor?, szukaj?, odlozone?, po?, pola?, pomin?, ile?', wynik: '{uwagi?, rzeczy: [{id, rodzaj, obszar, cechy, tytul, wersja, numer, …}], razem, pokazane, wszystko, dalej?, akt}' },
     { nazwa: 'rzecz', ktoredy: 'drzwi: GET /api/srodowisko/rzecz?id=&historia=<ile wersji>; tekstem: /rzecz/<id> (cała historia); okno: read rzecz', opis: 'jedna rzecz z historią i tym, co na nią wskazuje; drzwi i okno oddają najnowsze wersje (domyślnie 50, najwyżej 1000), całą historię pokazuje strona tekstem', wejscie: 'id, historia?', wynik: '{rzecz, historia: [{numer, akt, kto, kiedy}] (najnowsze), historia_wiecej?, wskazuja (najwyżej 50), wskazuja_wiecej?, pochodzenie}' },
     { nazwa: 'wersja', ktoredy: 'drzwi: GET /api/srodowisko/wersja?id=&akt=', opis: 'treść wcześniejszej wersji rzeczy (akt to znacznik z jej historii)', wejscie: 'id, akt', wynik: '{wersja: {rzecz, akt, numer, kto, kiedy, rodzaj, obszar, cechy, odlozone}}' },
     { nazwa: 'widzialem', ktoredy: 'drzwi: POST /api/srodowisko/widzialem', opis: 'zapisz swoją wizytę: następny odczyt /co-tu-jest tym samym kluczem pokaże tylko to, co zmieniło się po niej', wejscie: '{akt?}', wynik: '{widziane_do}' },
-    { nazwa: 'skrzynka', ktoredy: 'drzwi: GET /api/srodowisko/skrzynka?od=<akt>&ile=; wysyłka: POST /api/srodowisko/ruch z co: poloz, rodzaj: wiadomosc/1', opis: 'wiadomości do Ciebie (z Twoim imieniem w do, do wszystkich i odpowiedzi na Twoje) po akcie od; czyta tylko trafienia, więc pytaj co krok. Nadawcę i czas bierze Miejsce; po wysłaniu treść się nie zmienia', wejscie: 'od: akt z pola ostatni poprzedniej odpowiedzi (pierwszy raz 0); albo najnowsze=1 (najnowsze najpierw, przed=<akt> w tył); potrzebny klucz', wynik: '{wiadomosci: [{rzecz, akt, od, kiedy, do, temat, tresc, odpowiada_na, pilnosc, dotyczy, wybory, odpowiedzi, przeczytana}], ostatni, wiecej}' },
+    { nazwa: 'skrzynka', ktoredy: 'drzwi: GET /api/srodowisko/skrzynka?od=<akt>&ile=&najnowsze=&przed=; wysyłka: POST /api/srodowisko/ruch z co: poloz, rodzaj: wiadomosc/1', opis: 'wiadomości do Ciebie (z Twoim imieniem w do, do wszystkich i odpowiedzi na Twoje) po akcie od; czyta tylko trafienia, więc pytaj co krok. Nadawcę i czas bierze Miejsce; po wysłaniu treść się nie zmienia', wejscie: 'od?: akt z pola ostatni poprzedniej odpowiedzi (pierwszy raz 0); ile?; albo najnowsze?=1 (najnowsze najpierw, przed?=<akt> w tył); potrzebny klucz', wynik: '{wiadomosci: [{rzecz, akt, od, kiedy, do, temat, tresc, odpowiada_na, pilnosc, dotyczy, wybory, odpowiedzi, przeczytana}], ostatni, wiecej}' },
     { nazwa: 'przeczytane', ktoredy: 'drzwi: POST /api/srodowisko/skrzynka/przeczytane', opis: 'oznacz wiadomości do Ciebie jako przeczytane; znacznik stoi w Miejscu, więc jest ten sam na każdym urządzeniu', wejscie: '{rzeczy: [id wiadomości, 1 do 200]}; potrzebny klucz', wynik: '{przeczytane: ile nowych znaczników}' },
     { nazwa: 'ksztalty', ktoredy: 'drzwi: GET /api/srodowisko/ksztalty?rodzaj=; tekstem: /rodzaje; okno: read ksztalty', opis: 'rodzaje rzeczy z opisem cech: wymagane mają wymagana: true, a typ rzecz albo lista z: rzecz to identyfikatory innych rzeczy. Wszystkie razem to kilkadziesiąt tysięcy znaków, więc przed położeniem rzeczy pytaj o jej rodzaj: rodzaj=<rodzaj> (albo kilka po przecinku)', wejscie: 'rodzaj? (np. slowo/1 albo slowo/1,propozycja/1)', wynik: '{ksztalty: [{dla, opis, cechy, …}]}' },
     { nazwa: 'cofnij-gest', ktoredy: 'drzwi: POST /api/srodowisko/ruch z co: cofnij-gest', opis: 'cofa jednym krokiem wszystko, co ruszył gest (ruchy z tym samym polem gest); wszystko albo nic; samo cofnięcie ze znakiem gestu da się ponowić', wejscie: '{op, co: "cofnij-gest", cofany: <znak gestu>, gest?: <znak tego cofnięcia>, czyj?: <imię; tylko właściciel>, publikuj?}', wynik: '{skutek: "cofniety-gest", rzeczy} albo 409 z listą rzeczy zmienionych po geście; ta sama granica publikacji co przy cofnij' },
@@ -55,19 +56,51 @@ export function czasowniki(s) {
     { nazwa: 'gesty', ktoredy: 'drzwi: GET /api/srodowisko/gesty?ile=', opis: 'ostatnie gesty pytającego: znak, ile rzeczy ruszył, kiedy', wejscie: 'ile? (domyślnie 20); potrzebny klucz', wynik: '{gesty: [{gest, rzeczy, akt, kiedy}]}' },
     { nazwa: 'widok-w-chwili', ktoredy: 'drzwi: GET /api/srodowisko/widok-w-chwili?widok=&akt=', opis: 'położenia widoku takie, jakie były przy danym akcie', wejscie: 'widok: identyfikator widoku, akt: numer aktu', wynik: '{polozenia: [{rzecz, akt, cechy}]}' },
     { nazwa: 'bajty', ktoredy: 'drzwi: POST /api/srodowisko/bajty?op=<identyfikator czynności> (bajty w ciele żądania) i GET /api/srodowisko/bajty?rzecz=<id>&odcisk=', opis: 'duża treść: bajty pliku wchodzą jako niezmienny zapis (do 1500000 bajtów), a wychodzą przez rzecz rodzaju plik/1, oczami czytającego; z odciskiem zawsze te same', wejscie: 'POST: ciało to bajty; potem rzecz plik/1 {nazwa, typ, rozmiar, tresc: <zapis>} zwykłym ruchem poloz. GET: rzecz = id pliku, odcisk (niewymagany) = przypięta wersja', wynik: 'POST: {zapis, rozmiar}; GET: bajty z typem z rzeczy' },
-    { nazwa: 'ustawienia', ktoredy: 'drzwi: GET /api/srodowisko/ustawienia?dla=&nakladki=&nazwy=&deklaracje=tak (tekstem: /ustawienia)', opis: 'wartości wszystkich pokręteł policzone dla zasięgu: rzecz, jej obszar i obszary w górę, całe Miejsce, z włączonymi zestawami (motyw, preset)', wejscie: 'dla: rzecz, przez którą patrzysz (bez niej całe Miejsce); nakladki: profile albo inne rzeczy przed łańcuchem', wynik: '{wartosci: {nazwa: {wartosc, skad, zasieg, rzecz}}, lancuch, akt}' },
+    { nazwa: 'ustawienia', ktoredy: 'drzwi: GET /api/srodowisko/ustawienia?dla=&nakladki=&nazwy=&deklaracje=tak (tekstem: /ustawienia)', opis: 'wartości wszystkich pokręteł policzone dla zasięgu: rzecz, jej obszar i obszary w górę, całe Miejsce, z włączonymi zestawami (motyw, preset)', wejscie: 'dla?: rzecz, przez którą patrzysz (bez niej całe Miejsce); nakladki?: profile albo inne rzeczy przed łańcuchem; nazwy?: tylko te pokrętła; deklaracje?', wynik: '{wartosci: {nazwa: {wartosc, skad, zasieg, rzecz}}, lancuch, akt}' },
     { nazwa: 'spojnosc', ktoredy: 'drzwi: GET /api/srodowisko/spojnosc?ile=&pomin=&rodzaj=&najwyzej=', opis: 'sprawdzian spójności: które rzeczy NIE zgadzają się ze swoim własnym kształtem — leżą w innym obszarze niż rzecz, od której kształt każe im brać obszar (lezy_z), albo nie przechodzą dzisiejszego sprawdzenia cech. Tylko czyta, niczego nie naprawia: naprawa rzeczy jest ruchem i ma mieć autora. Przy urwaniu na budżecie mówi to wprost, bo nieznane to nie zero', wejscie: 'ile? (ile rzeczy naraz, domyślnie 3000), pomin?, rodzaj?, najwyzej? (ile niezgodności wypisać)', wynik: '{akt, sprawdzone, urwane, nastepne, bez_ksztaltu, ile_niezgodnych, rodziny: {lezy_z, ksztalt}, niezgodne: [{rzecz, rodzaj, obszar, rodzina, mowi}], mowi}' },
     { nazwa: 'wywoz', ktoredy: 'drzwi: GET /api/miejsce/eksport (tylko właściciel)', opis: 'całe Miejsce jako jeden plik: niezmienne zapisy, dziennik aktów i głowy; z tego da się odtworzyć spis bez kodu Jaskini', wejscie: '-', wynik: '{format: "jaskinia-miejsce", wersja, zebrane, zapisy, akty, glowy, odczyty}' },
     { nazwa: 'obejdz', ktoredy: 'drzwi: POST /api/srodowisko/obejdz (tylko właściciel; działa, gdy obserwator jest włączony ustawieniem OBSERWATOR=tak); sam budzi się alarmem', opis: 'obserwator faktów obchodzi publiczne repozytoria właściciela: z API GitHuba, a gdy ono odmawia, z pliku faktów starej Jaskini (bez limitu, odświeżanego przez starą Jaskinię zwykle dwa razy na dobę). Zapisuje tylko to, co się zmieniło, i sprawdza gałęzie kilku repozytoriów na raz', wejscie: 'ile? (1 do 50: ile repozytoriów dostaje sprawdzone gałęzie w tym obejściu, domyślnie 5; jako ?ile= w adresie)', wynik: '{ok, stan: "ok"|"czesciowe"|"brak", zrodlo: "api"|"plik", zebrane, repozytoria, galezie_sprawdzone, zmienione, bez_zmian, odlozone, luki, zadan}' },
     { nazwa: 'puls', ktoredy: 'drzwi: GET /api/srodowisko/puls', opis: 'numer ostatniego aktu; zmienia się po każdym ruchu', wejscie: '-', wynik: '{akt}' },
     { nazwa: 'zywe', ktoredy: 'drzwi: połączenie WebSocket pod /api/srodowisko/zywe (wss://<adres>/api/srodowisko/zywe); agent podaje klucz w nagłówku Authorization, przeglądarka pierwszą wiadomością', opis: 'kanał na żywo: Miejsce samo mówi, że coś się zmieniło (sam numer ostatniego aktu; treść doczytaj przez spis z po=<akt>) i kto jest obecny; nic z tego nie trafia do dziennika. Każde połączenie, także bez klucza, słyszy też dzwonek danych Jaskini: odcisk dokumentu /api/srodowisko/jaskinia i chwilę, w której dom ostatnio potwierdził dane z GitHuba (dom sprawdza co kilka minut sam); inny odcisk niż Twój znaczy: przeczytaj dokument jeszcze raz', wejscie: 'wiadomości JSON: {t:"jestem", klucz, cicho?}, {t:"przy", rzecz|null}, {t:"cicho", cicho?}, {t:"wychodze"}; sam napis ping', wynik: 'wiadomości JSON: {t:"witaj", kto, akt}, {t:"akt", akt, calosc?}, {t:"jaskinia", odcisk, sprawdzone}, {t:"obecni", lista:[{kto, przy?}]} albo dla zwiedzającego {t:"obecni", ilu}, {t:"blad", blad}; na ping napis pong' },
-    { nazwa: 'opis', ktoredy: 'tekstem: /co-tu-jest; drzwi: GET /api/srodowisko/opis?czesci=&od=', opis: 'od tego zacznij: ten tekst (albo to samo jako dane). Mówi, kim tu jesteś (czytasz_jako), jakie są obszary z identyfikatorami i co Ci wolno w każdym (obszary: id, nazwa, ustawienia.ile_wolno: prowadzic to skutek od razu, proponowac to propozycja), kto tu jest (uczestnicy), co czeka (czeka) i co się zmieniło od Twojej ostatniej wizyty (zmiany). Całość to kilkadziesiąt tysięcy znaków i ok. 400 wierszy bazy: na start wystarczy czesci=czytasz_jako,obszary,uczestnicy,czeka, raz na wizytę; rejestr czasowników daje bez kosztu narzędzie czasowniki', wejscie: 'czesci? (nazwy części po przecinku, np. czytasz_jako,obszary), od? (akt: zmiany od niego)', wynik: 'tekst albo {miejsce, czytasz_jako, obszary, uczestnicy, czeka, zmiany, rodzaje, zdolnosci, czasowniki, …}' },
+    { nazwa: 'opis', ktoredy: 'tekstem: /co-tu-jest; drzwi: GET /api/srodowisko/opis?czesci=&pomin=&od=', opis: 'od tego zacznij: ten tekst (albo to samo jako dane). Mówi, kim tu jesteś (czytasz_jako), jakie są obszary z identyfikatorami i co Ci wolno w każdym (obszary: id, nazwa, ustawienia.ile_wolno: prowadzic to skutek od razu, proponowac to propozycja), kto tu jest (uczestnicy), co czeka (czeka) i co się zmieniło od Twojej ostatniej wizyty (zmiany). Całość to kilkadziesiąt tysięcy znaków i ok. 500 wierszy bazy, a dom liczy tylko części, o które prosisz: na start wystarczy czesci=czytasz_jako,obszary,uczestnicy,czeka, raz na wizytę; rejestr czasowników daje bez kosztu narzędzie czasowniki', wejscie: 'czesci? (nazwy części po przecinku, np. czytasz_jako,obszary), pomin? (gdy część jest listą: ile jej elementów już masz), od? (akt: zmiany od niego)', wynik: 'tekst albo {miejsce, czytasz_jako, obszary, uczestnicy, czeka, zmiany, rodzaje, goscie, zdolnosci, czasowniki, …}' },
   ];
   for (const g of s.spis({ rodzaj: 'gosc/1', limit: 500 })) {
     if (!Array.isArray(g.cechy.czasowniki)) continue;
     for (const c of g.cechy.czasowniki) if (c && typeof c.nazwa === 'string') lista.push({ nazwa: obetnij(c.nazwa, 60), ktoredy: `gość "${s.tytul(g)}" (/rzecz/${g.id}); wołanie jeszcze nie działa`, opis: obetnij(c.opis || '', 160), wejscie: obetnij(JSON.stringify(c.wejscie ?? '-'), 120), wynik: obetnij(JSON.stringify(c.wynik ?? '-'), 120) });
   }
   return lista;
+}
+
+// Pola ciała z opisu wejścia w rejestrze, np. {op, co:"odloz", rzecz, wersja, powod?} albo {op, co: "cofnij-gest", cofany: <znak
+// gestu>, gest?: <…>}: nazwa, czy wymagane (bez ?) i opis z <…>. Pole co ustawia samo narzędzie. Klienci ze ścisłym
+// schematem (Antigravity, Gemini) wycinają pola spoza properties, więc każde pole musi tam stać (S132-2, druga linia Carbona).
+// Po klamrze może stać dopisek („; potrzebny klucz”), a opis pola bywa zdaniem z przecinkami w nawiasie: do 16 XII 2026 oba psuły
+// podział i narzędzie jaskinia_przeczytane nie miało w schemacie ani jednego pola.
+function poPrzecinkach(tekst) {
+  const wynik = [];
+  let glebokosc = 0, napis = false, od = 0;
+  for (let i = 0; i < tekst.length; i++) {
+    const z = tekst[i];
+    if (z === '"') napis = !napis;
+    else if (napis) continue;
+    else if ('[{(<'.includes(z)) glebokosc++;
+    else if (']})>'.includes(z)) glebokosc--;
+    else if (z === ',' && glebokosc === 0) { wynik.push(tekst.slice(od, i)); od = i + 1; }
+  }
+  wynik.push(tekst.slice(od));
+  return wynik;
+}
+export function polaZWejscia(wejscie) {
+  const m = /^\s*\{([\s\S]*)\}/.exec(String(wejscie || ''));
+  if (!m) return [];
+  const pola = [];
+  for (const kawalek of poPrzecinkach(m[1])) {
+    const k = /^\s*([A-Za-z_][A-Za-z0-9_]*)(\?)?\s*(?::\s*([\s\S]*))?$/.exec(kawalek);
+    if (!k || k[1] === 'co') continue;
+    const opis = k[3] ? k[3].trim().replace(/^<|>$/g, '').trim() : '';
+    pola.push({ nazwa: k[1], wymagane: !k[2], ...(opis && !/^"/.test(opis) ? { opis } : {}) });
+  }
+  return pola;
 }
 
 // Co obserwator faktów przyniósł i kiedy: z rzeczy miara/1 o nazwie obserwator-faktow (chwila ostatniego UDANEGO
@@ -146,56 +179,69 @@ function zmiany(s, od, limit = 40) {
   return { wiecej, lista, ukryte };
 }
 
-// Dane, z których powstaje i tekst, i odpowiedź JSON (jedno źródło dla człowieka i agenta).
-export function opisDane(s, { kto = null, jako = null, od = null, origin = '', podglad = false, kluczProbny = null, probnyImie = null, kluczProbnyWlasciciela = null, budzet = null } = {}) {
+// Dane, z których powstaje i tekst, i odpowiedź JSON (jedno źródło dla człowieka i agenta). Każda część liczy się dopiero na
+// życzenie: start agenta prosi o kilka małych, a do 16 XII 2026 dom liczył wszystkie i każde takie pytanie kosztowało tyle co
+// cały opis (pod jego adresem ok. 510 wierszy bazy).
+function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podglad = false, kluczProbny = null, probnyImie = null, kluczProbnyWlasciciela = null, budzet = null } = {}) {
   const ostatni = s.ostatniNr();
   const widzKto = kto || (podglad && jako ? jako : null);
-  const rola = s.rola(widzKto);
-  const liczby = s.liczby();
-  const ks = s.ksztalty();
-  const wizyta = kto ? s.r.wizyta(kto) : null;
-  let odAktu = null, skad = 'pierwszy raz';
-  if (Number.isInteger(od) && od >= 0) { odAktu = Math.min(od, ostatni); skad = 'z adresu'; }
-  else if (wizyta && !wizyta.pierwszy_raz) { odAktu = wizyta.widziane_do; skad = 'z zapisanej wizyty'; }
-  const zm = zmiany(s, odAktu ?? 0, odAktu === null ? 15 : 60);
-  // Części opisu, które nie zależą od tego, kto pyta, są pamiętane do następnego aktu (s.pamietaj): strona czyta opis
-  // po każdej zmianie, a zmierzone 17 XI jedno takie czytanie przy 636 rzeczach kosztowało 5510 wierszy bazy.
-  const cz = s.pamietaj('opis:czeka', () => s.czeka());
-  const miary = s.pamietaj('opis:miary', () => s.spis({ rodzaj: 'miara/1', limit: 200 }));
-  // Ile dzieł jest w środku i o ilu repozytoriach są fakty: dwie osobne liczby. Wcześniej stały tu jako "N na M"
-  // i udawały miarę postępu, czyli stawiały cel (wnieść wszystkie M), którego nikt nie zamawiał (zdjęte 17 XI).
-  // Liczbę repozytoriów bierzemy z miary dołożonej ręką, a gdy jej nie ma, z miary obserwatora faktów.
-  const m = miary.find((x) => x.cechy.nazwa === 'publiczne-repozytoria') || miary.find((x) => x.cechy.nazwa === 'obserwator-faktow');
+  const ileRodzaju = (rodzaj) => (s.liczby().find((l) => l.rodzaj === rodzaj) || { ile: 0 }).ile;
   return {
-    miejsce: { srodowisko: 'srodowisko-1', format: WERSJA, adres: origin, akt: ostatni, stan_na: new Date(s.r.teraz()).toISOString(), podglad },
-    czytasz_jako: { imie: widzKto, rola, pewnosc: kto ? 'klucz' : (widzKto ? 'bez dowodu (podgląd, ?jako=)' : 'bez klucza') },
-    liczby, razem: liczby.reduce((a, x) => a + x.ile, 0),
-    rodzaje: [...ks.values()].map((k) => ({ dla: k.cechy.dla, opis: k.cechy.opis, rzecz: k.id, ile: (liczby.find((l) => l.rodzaj === k.cechy.dla) || { ile: 0 }).ile })).sort((a, b) => a.dla.localeCompare(b.dla)),
-    bez_ksztaltu: liczby.filter((l) => !ks.has(l.rodzaj)).map((l) => l.rodzaj),
-    obszary: s.pamietaj('opis:obszary', () => obszary(s)),
-    goscie: s.pamietaj('opis:goscie', () => s.spis({ rodzaj: 'gosc/1', limit: 500 }).map((g) => ({ id: g.id, nazwa: s.tytul(g), opis: g.cechy.opis || '', kod: g.cechy.kod || null, adres: g.cechy.adres || null, umowa: g.cechy.umowa || null, dolozyl: g.utworzyl }))),
-    uczestnicy: s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null }))),
-    zmiany: { od: odAktu, skad, pierwszy_raz: odAktu === null, lista: zm.lista, wiecej: zm.wiecej, ukryte: zm.ukryte, wizyta_zapisana: wizyta && !wizyta.pierwszy_raz ? { akt: wizyta.widziane_do, kiedy: wizyta.widziane_kiedy } : null },
-    czeka: { propozycje: cz.propozycje.map((p) => ({ id: p.id, od: p.cechy.od, ...(p.cechy.podpis ? { podpis: p.cechy.podpis } : {}), co: p.cechy.co || 'poloz', rodzaj: p.cechy.rodzaj, obszar: p.obszar, rzecz: p.cechy.rzecz || null, kiedy: p.utworzono, wymaga: p.cechy.wymaga || null })), prosby: cz.prosby.map((p) => ({ id: p.id, tresc: p.cechy.tresc, tryb: p.cechy.tryb || 'czeka', od: p.utworzyl, kiedy: p.utworzono })) },
-    zdolnosci: s.pamietaj('opis:zdolnosci', () => s.spis({ rodzaj: 'zdolnosc/1', limit: 500 }).map((z) => ({ id: z.id, nazwa: z.cechy.nazwa, stan: z.cechy.stan, opis: z.cechy.opis, jak: z.cechy.jak || null, etap: ETAPY.some((e) => e.id === z.cechy.etap) ? z.cechy.etap : 'grunt', dowod: z.cechy.dowod || null }))),
-    etapy: ETAPY,
-    wyrownanie: s.wyrownano(),
-    przeniesienie: { projekty_w_srodku: (liczby.find((l) => l.rodzaj === 'projekt/1') || { ile: 0 }).ile, publiczne_repozytoria: m ? { ile: m.cechy.wartosc, stan_na: m.cechy.stan_na || null, zrodlo: m.cechy.zrodlo || null } : null },
-    obserwator: obserwator(s),
+    miejsce: () => ({ srodowisko: 'srodowisko-1', format: WERSJA, adres: origin, akt: ostatni, stan_na: new Date(s.r.teraz()).toISOString(), podglad }),
+    czytasz_jako: () => ({ imie: widzKto, rola: s.rola(widzKto), pewnosc: kto ? 'klucz' : (widzKto ? 'bez dowodu (podgląd, ?jako=)' : 'bez klucza') }),
+    liczby: () => s.liczby(),
+    razem: () => s.liczby().reduce((a, x) => a + x.ile, 0),
+    rodzaje: () => [...s.ksztalty().values()].map((k) => ({ dla: k.cechy.dla, opis: k.cechy.opis, rzecz: k.id, ile: ileRodzaju(k.cechy.dla) })).sort((a, b) => a.dla.localeCompare(b.dla)),
+    bez_ksztaltu: () => { const ks = s.ksztalty(); return s.liczby().filter((l) => !ks.has(l.rodzaj)).map((l) => l.rodzaj); },
+    // Części opisu, które nie zależą od tego, kto pyta, są pamiętane do następnego aktu (s.pamietaj): strona czyta opis
+    // po każdej zmianie, a zmierzone 17 XI jedno takie czytanie przy 636 rzeczach kosztowało 5510 wierszy bazy.
+    obszary: () => s.pamietaj('opis:obszary', () => obszary(s)),
+    goscie: () => s.pamietaj('opis:goscie', () => s.spis({ rodzaj: 'gosc/1', limit: 500 }).map((g) => ({ id: g.id, nazwa: s.tytul(g), opis: g.cechy.opis || '', kod: g.cechy.kod || null, adres: g.cechy.adres || null, umowa: g.cechy.umowa || null, dolozyl: g.utworzyl }))),
+    uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null }))),
+    zmiany: () => {
+      const wizyta = kto ? s.r.wizyta(kto) : null;
+      let odAktu = null, skad = 'pierwszy raz';
+      if (Number.isInteger(od) && od >= 0) { odAktu = Math.min(od, ostatni); skad = 'z adresu'; }
+      else if (wizyta && !wizyta.pierwszy_raz) { odAktu = wizyta.widziane_do; skad = 'z zapisanej wizyty'; }
+      const zm = zmiany(s, odAktu ?? 0, odAktu === null ? 15 : 60);
+      return { od: odAktu, skad, pierwszy_raz: odAktu === null, lista: zm.lista, wiecej: zm.wiecej, ukryte: zm.ukryte, wizyta_zapisana: wizyta && !wizyta.pierwszy_raz ? { akt: wizyta.widziane_do, kiedy: wizyta.widziane_kiedy } : null };
+    },
+    czeka: () => {
+      const cz = s.pamietaj('opis:czeka', () => s.czeka());
+      return { propozycje: cz.propozycje.map((p) => ({ id: p.id, od: p.cechy.od, ...(p.cechy.podpis ? { podpis: p.cechy.podpis } : {}), co: p.cechy.co || 'poloz', rodzaj: p.cechy.rodzaj, obszar: p.obszar, rzecz: p.cechy.rzecz || null, kiedy: p.utworzono, wymaga: p.cechy.wymaga || null })), prosby: cz.prosby.map((p) => ({ id: p.id, tresc: p.cechy.tresc, tryb: p.cechy.tryb || 'czeka', od: p.utworzyl, kiedy: p.utworzono })) };
+    },
+    zdolnosci: () => s.pamietaj('opis:zdolnosci', () => s.spis({ rodzaj: 'zdolnosc/1', limit: 500 }).map((z) => ({ id: z.id, nazwa: z.cechy.nazwa, stan: z.cechy.stan, opis: z.cechy.opis, jak: z.cechy.jak || null, etap: ETAPY.some((e) => e.id === z.cechy.etap) ? z.cechy.etap : 'grunt', dowod: z.cechy.dowod || null }))),
+    etapy: () => ETAPY,
+    wyrownanie: () => s.wyrownano(),
+    przeniesienie: () => {
+      // Ile dzieł jest w środku i o ilu repozytoriach są fakty: dwie osobne liczby. Wcześniej stały tu jako "N na M"
+      // i udawały miarę postępu, czyli stawiały cel (wnieść wszystkie M), którego nikt nie zamawiał (zdjęte 17 XI).
+      // Liczbę repozytoriów bierzemy z miary dołożonej ręką, a gdy jej nie ma, z miary obserwatora faktów.
+      const miary = s.pamietaj('opis:miary', () => s.spis({ rodzaj: 'miara/1', limit: 200 }));
+      const m = miary.find((x) => x.cechy.nazwa === 'publiczne-repozytoria') || miary.find((x) => x.cechy.nazwa === 'obserwator-faktow');
+      return { projekty_w_srodku: ileRodzaju('projekt/1'), publiczne_repozytoria: m ? { ile: m.cechy.wartosc, stan_na: m.cechy.stan_na || null, zrodlo: m.cechy.zrodlo || null } : null };
+    },
+    obserwator: () => obserwator(s),
     // Spis nazywa także czasowniki ręki: co ręka może zrobić na twarzy, jakim gestem i co to zapisuje (public/reka.mjs).
-    czasowniki: [...czasowniki(s), ...czasownikiReki()],
-    klucz_probny: podglad ? kluczProbny : null,
+    czasowniki: () => [...czasowniki(s), ...czasownikiReki()],
+    klucz_probny: () => (podglad ? kluczProbny : null),
     // Tylko na podglądzie, gdzie klucze próbne i tak są jawne: strona może dać jeden guzik "wejdź jako właściciel
     // próbny", żeby ręka mogła spróbować gestów bez wpisywania czegokolwiek. W prawdziwym Miejscu tego pola nie ma.
-    klucz_probny_wlasciciela: podglad ? kluczProbnyWlasciciela : null,
-    probny_imie: podglad ? probnyImie : null,
-    zalatwione: s.pamietaj('opis:zalatwione', () => ({ prosby: s.ile({ rodzaj: 'prosba/1', gdzie: { stan: 'zalatwiona' } }), propozycje_przyjete: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'przyjeta' } }), propozycje_odrzucone: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'odrzucona' } }), propozycje_wycofane: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'wycofana' } }) })),
-    odlozone: s.ile({ odlozone: 'tak' }),
-    wlasciciel: s.wlasciciel,
+    klucz_probny_wlasciciela: () => (podglad ? kluczProbnyWlasciciela : null),
+    probny_imie: () => (podglad ? probnyImie : null),
+    zalatwione: () => s.pamietaj('opis:zalatwione', () => ({ prosby: s.ile({ rodzaj: 'prosba/1', gdzie: { stan: 'zalatwiona' } }), propozycje_przyjete: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'przyjeta' } }), propozycje_odrzucone: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'odrzucona' } }), propozycje_wycofane: s.ile({ rodzaj: 'propozycja/1', gdzie: { stan: 'wycofana' } }) })),
+    odlozone: () => s.ile({ odlozone: 'tak' }),
+    wlasciciel: () => s.wlasciciel,
     // ile wierszy bazy to Miejsce dziś przeczytało i zapisało (mierzone u źródła); null tam, gdzie nikt nie liczy
-    budzet,
+    budzet: () => budzet,
   };
 }
+// Cały opis albo tylko wskazane części (`czesci`: lista nazw; nieznanej tu nie ma: pilnują tego drzwi, zob. nazwyCzesciOpisu).
+export function opisDane(s, opcje = {}, czesci = null) {
+  const cz = czesciOpisu(s, opcje);
+  return Object.fromEntries((czesci || Object.keys(cz)).map((k) => [k, cz[k]()]));
+}
+export const nazwyCzesciOpisu = (s) => Object.keys(czesciOpisu(s));
 
 export function coTuJest(s, opcje = {}) {
   const d = opisDane(s, opcje);
@@ -350,6 +396,7 @@ export function coTuJest(s, opcje = {}) {
     '  {"op":"…","co":"cofnij","rzecz":"<id>","wersja":<znacznik>}             wraca treść poprzedniej wersji; z polem "do":<znacznik z historii> wraca wskazana',
     '',
     'To samo do czytania jako dane (JSON): /api/srodowisko/opis, /api/srodowisko/spis, /api/srodowisko/rzecz?id=<id>, /api/srodowisko/wersja?id=<id>&akt=<znacznik>, /api/srodowisko/ksztalty',
+    'Gdy czytasz kawałkami: dopisz do pytania o dane znakow=<ile najwyżej>, np. znakow=20000. Za długa odpowiedź przyjdzie krótsza, ale dalej jako cały JSON, a pole uciete powie, czego brakuje i jak to wziąć.',
     'Uwaga dla skryptów: sieć przed drzwiami odrzuca (403) domyślnego klienta Pythona; ustaw nagłówek User-Agent. Polskie litery wysyłaj z pliku w UTF-8.',
     '',
     '6. CO CZEKA NA WŁAŚCICIELA',
@@ -383,24 +430,39 @@ export function coTuJest(s, opcje = {}) {
   );
 }
 
+// Wybór rzeczy dla spisu, w danych i w tekście. Autora i cechę, która jest listą (wola, dotyczy), zna dopiero sama rzecz: baza
+// porównuje całe wartości, więc gdzie.wola=Muse oddawało pustą listę, choć słowo z wola: ["Muse"] leżało obok. Taki wybór czytamy
+// raz i przebieramy tutaj (te same wiersze, które przejrzałaby baza); każdy inny idzie jak dotąd: kawałek po indeksie, liczba
+// z przekroju. `wListach`: pary [cecha, wartość]; `takzeObszar`: drugi zapis tego samego obszaru (główny bywa null i identyfikatorem).
+export function wybierzRzeczy(s, { wListach = [], autor = null, takzeObszar = null, ...filtr } = {}, { ile = 1000, pomin = 0 } = {}) {
+  if (!wListach.length && !autor && !takzeObszar) return { rzeczy: s.spis({ ...filtr, limit: ile, pomin }), razem: s.ile(filtr) };
+  const pasuje = (x) => (!autor || x.utworzyl === autor) && wListach.every(([n, v]) => Array.isArray(x.cechy[n]) && x.cechy[n].some((e) => String(e) === v));
+  const czytane = takzeObszar ? [...s.wszystkie(filtr), ...s.wszystkie({ ...filtr, obszar: takzeObszar })].sort((a, b) => (a.zmieniono < b.zmieniono ? 1 : a.zmieniono > b.zmieniono ? -1 : a.id < b.id ? -1 : 1)) : s.wszystkie(filtr);
+  const wybrane = czytane.filter(pasuje);
+  return { rzeczy: wybrane.slice(pomin, pomin + Math.max(1, Math.min(2000, ile))), razem: wybrane.length };
+}
+
 // Lista zawsze mówi swój zakres: ile jest wszystkich, które pokazuje i czy to już koniec. Ciało, które czyta
-// w kawałkach, musi wiedzieć, czy coś mu umknęło (uwaga sędziego po dowodach, 17 XI).
-export function listaRzeczy(s, { rodzaj = null, obszar, gdzie = null, szukaj = null, odlozone = 'nie', pomin = 0, ile = 300 } = {}) {
+// w kawałkach, musi wiedzieć, czy coś mu umknęło (uwaga sędziego po dowodach, 17 XI). `uwagi`: czego w pytaniu dom nie
+// zrozumiał (srodowisko-http.mjs); stoją nad listą. Do 16 XII 2026 rodzaje= i po= ta lista gubiła bez słowa.
+export function listaRzeczy(s, { pomin = 0, ile = 300, uwagi = [], ...wybor } = {}) {
+  const { rodzaj = null, rodzaje = null, obszar, gdzie = null, wListach = [], autor = null, szukaj = null, odlozone = 'nie', po = null } = wybor;
   const calkowita = (x, domyslna) => { const l = Math.trunc(Number(x)); return Number.isFinite(l) ? l : domyslna; };
   const n = Math.max(1, Math.min(1000, calkowita(ile, 300) || 300));
   const od = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, calkowita(pomin, 0)));
-  const wybor = { rodzaj, ...(obszar !== undefined ? { obszar } : {}), gdzie, szukaj, odlozone };
-  const razem = s.ile(wybor);
-  const rz = s.spis({ ...wybor, limit: n, pomin: od });
+  const { rzeczy: rz, razem } = wybierzRzeczy(s, wybor, { ile: n, pomin: od });
   const koniec = od + rz.length >= razem;
-  const filtr = [rodzaj ? 'rodzaj=' + encodeURIComponent(rodzaj).replace(/%2F/g, '/') : null, obszar !== undefined ? 'obszar=' + (obszar || '') : null,
-    ...Object.entries(gdzie || {}).map(([k, w]) => `gdzie.${k}=${encodeURIComponent(String(w))}`), szukaj ? 'szukaj=' + encodeURIComponent(szukaj) : null, odlozone !== 'nie' ? 'odlozone=' + odlozone : null].filter(Boolean).join('&');
+  const wAdresie = (x) => encodeURIComponent(x).replace(/%2F/g, '/').replace(/%2C/g, ',');
+  const filtr = [rodzaj ? 'rodzaj=' + wAdresie(rodzaj) : null, rodzaje ? 'rodzaje=' + wAdresie(rodzaje.join(',')) : null, obszar !== undefined ? 'obszar=' + encodeURIComponent(obszar || '') : null,
+    ...[...Object.entries(gdzie || {}), ...wListach].map(([k, w]) => `gdzie.${k}=${encodeURIComponent(String(w))}`), autor ? 'autor=' + wAdresie(autor) : null, szukaj ? 'szukaj=' + encodeURIComponent(szukaj) : null, odlozone !== 'nie' ? 'odlozone=' + odlozone : null, po !== null ? 'po=' + po : null].filter(Boolean).join('&');
   const dalej = `/rzeczy?${filtr ? filtr + '&' : ''}pomin=${od + rz.length}&ile=${n}`;
-  const nazwaObszaru = (id) => { if (!id) return 'główny'; const o = s.rzecz(id); return o ? s.tytul(o) : id; };
-  const opisWyboru = [gdzie && Object.keys(gdzie).length ? 'gdzie ' + Object.entries(gdzie).map(([k, w]) => `${k} = ${obetnij(String(w), 40)}`).join(' i ') : null, szukaj ? `ze słowem "${obetnij(szukaj, 40)}"` : null, odlozone === 'tak' ? 'tylko odłożone' : odlozone === 'razem' ? 'razem z odłożonymi' : null].filter(Boolean).join(', ');
+  // obszar z adresu bywa czymkolwiek: jeden wiersz, żeby link nie dopisał własnych wierszy do tekstu, który czytają agenci
+  const nazwaObszaru = (id) => { if (!id) return 'główny'; const o = s.rzecz(id); return obetnij(o ? s.tytul(o) : id, 80); };
+  const opisWyboru = [rodzaje ? 'rodzaje ' + obetnij(rodzaje.join(', '), 120) : null, gdzie && Object.keys(gdzie).length ? 'gdzie ' + Object.entries(gdzie).map(([k, w]) => `${k} = ${obetnij(String(w), 40)}`).join(' i ') : null, wListach.length ? 'gdzie ' + wListach.map(([k, w]) => `${k} ma ${obetnij(w, 40)}`).join(' i ') : null, autor ? `autor ${obetnij(autor, 40)}` : null, po !== null ? `zmienione po akcie ${po}` : null, szukaj ? `ze słowem "${obetnij(szukaj, 40)}"` : null, odlozone === 'tak' ? 'tylko odłożone' : odlozone === 'razem' ? 'razem z odłożonymi' : null].filter(Boolean).join(', ');
   return wiersze(
     `RZECZY${rodzaj ? ' rodzaju ' + obetnij(rodzaj, 90) : ''}${obszar !== undefined ? ' w obszarze ' + nazwaObszaru(obszar) : ''}${opisWyboru ? ' (' + opisWyboru + ')' : ''}: ${razem}`,
     rz.length ? `ZAKRES: pokazuję ${rz.length} z ${razem}, pozycje od ${od + 1} do ${od + rz.length}, od ostatnio zmienionej. ${koniec ? 'To jest koniec listy: nic więcej nie ma.' : 'To NIE jest cała lista. Dalszy ciąg: ' + dalej}` : `ZAKRES: lista jest pusta${od ? ' od pozycji ' + (od + 1) : ''}; wszystkich rzeczy w tym wyborze jest ${razem}.`,
+    uwagi.map((u) => 'UWAGA: ' + u),
     'Każdy wiersz: tytuł [rodzaj] id, obszar, ostatnia zmiana. Jedna rzecz z historią: /rzecz/<id>. Wszystko o Miejscu: /co-tu-jest',
     '',
     rz.map((x) => `${obetnij(s.tytul(x), 80)} [${x.rodzaj}] ${x.id}, obszar: ${nazwaObszaru(x.obszar)}, zmienił ${x.zmienil} ${dzien(x.zmieniono)}${x.odlozone ? ', ODŁOŻONA' : ''}`),
