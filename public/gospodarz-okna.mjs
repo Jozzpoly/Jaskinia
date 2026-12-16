@@ -12,6 +12,8 @@
 // 4. Jeden most siedlisk (utworzMostSiedliska): importowany statycznie (koniec wyscigu "most siedliska jeszcze sie laduje",
 //    szew RB0 Neona) i dzielacy nazwe BroadcastChannel po gosc.id, wiec otwarcie tego samego swiata na /start/ i na
 //    /srodowisko/ synchronizuje zdarzenia i stany na zywo w obrebie urzadzenia przy zerowym koszcie bazy.
+// 5. Praca narzędzia w tej przeglądarce (remember, restore; 16 XII 2026): twarz podaje pamięć z pamiec-okna.mjs, a moduł pilnuje
+//    umowy: kto może, co odpowiedzieć i że restore idzie raz na uruchomienie strony.
 
 import { utworzMostSiedliska } from './siedlisko-most.mjs';
 
@@ -108,6 +110,8 @@ export function utworzGospodarzaOkna({
   naOdpowiedzProgramu = () => {},
   naEksportPliku = () => ({ ok: false, error: 'ta twarz nie przyjmuje plików z okien narzędzi' }),
   limitEksportu = LIMIT_EKSPORTU_DOMYSLNY,
+  // praca narzędzia w tej przeglądarce (pamiec-okna.mjs): { zapisz(okno, stan), wczytaj(okno) }; twarz bez niej odmawia remember od razu
+  pamiec = null,
   poZapisie: poZapisieSurowe = () => {},
   opcjeSiedliska = {},
 } = {}) {
@@ -120,6 +124,9 @@ export function utworzGospodarzaOkna({
     : LIMIT_EKSPORTU_DOMYSLNY;
   const kubelki = new Map(); // idOkna -> { od, ile, odmowy }
   const kubelkiMowy = new Map(); // idOkna -> { start, licznik }
+  const biegi = new WeakMap(); // okno -> { bieg, ruszone }: jedno uruchomienie strony narzędzia
+  // "remember" mówi tylko ten, kto pamięta: twarz nie zapowie go bez pamięci ani nie przemilczy, gdy ją ma
+  const zdolnosci = [...(Array.isArray(umie) ? umie : []).filter((x) => x !== 'remember'), ...(pamiec ? ['remember'] : [])];
 
   const czyWolnoRuch = (okno) => (typeof wolnoRuch === 'function' ? !!wolnoRuch(okno) : !!wolnoRuch);
   const czyWolnoSiedlisko = (okno) => (typeof wolnoSiedlisko === 'function' ? !!wolnoSiedlisko(okno) : !!wolnoSiedlisko) && pokolenie >= 3;
@@ -163,8 +170,26 @@ export function utworzGospodarzaOkna({
       type: 'hi',
       v: 2,
       umowy,
-      ...(Array.isArray(umie) && umie.length ? { umie: [...umie] } : {}),
+      ...(zdolnosci.length ? { umie: [...zdolnosci] } : {}),
     };
+  }
+
+  const maPamiec = (okno) => !!(pamiec && okno && okno.gosc && typeof okno.gosc.id === 'string' && pokolenieOkna(okno) >= 2);
+
+  // Zaraz po hi: zapamiętana praca wraca do narzędzia jednym restore na uruchomienie strony. `bieg` to numer tego uruchomienia
+  // (twarz liczy wczytania ramki); drugie powitanie w tym samym biegu nic nie wysyła. Nic nie wysyła też wtedy, gdy narzędzie
+  // zdążyło już coś zapamiętać, zanim stan się wczytał: ręka była pierwsza.
+  async function przypomnij(okno, bieg, wyslij) {
+    if (!maPamiec(okno)) return false;
+    const byl = biegi.get(okno);
+    if (byl && bieg !== undefined && byl.bieg === bieg) return false;
+    const ten = { bieg, ruszone: false };
+    biegi.set(okno, ten);
+    let w = null;
+    try { w = await pamiec.wczytaj(okno); } catch { return false; }
+    if (!w || ten.ruszone || biegi.get(okno) !== ten) return false;
+    (wyslij || domyslneWyslij(okno))({ type: 'restore', state: w.state, at: w.at });
+    return true;
   }
 
   function podlaczOkno(okno, wyslij) {
@@ -268,6 +293,18 @@ export function utworzGospodarzaOkna({
     }
 
     const pOkna = pokolenieOkna(okno);
+
+    // Poza kubełkiem pytań, bo ostatni stan ma dojść zawsze: pamięć sama łączy zapisy i pilnuje tempa, rozmiaru i kształtu.
+    if (m.type === 'remember' && maPamiec(okno)) {
+      let w;
+      if (m.state === undefined) w = { ok: false, error: 'remember wymaga pola state: stan do zapamiętania albo null, który czyści zapis' };
+      else {
+        const b = biegi.get(okno); if (b) b.ruszone = true; else biegi.set(okno, { bieg: undefined, ruszone: true });
+        try { w = await pamiec.zapisz(okno, m.state); } catch (blad) { w = { ok: false, error: 'zapis w tej przeglądarce nie doszedł do skutku: ' + String((blad && blad.message) || blad).slice(0, 200) }; }
+      }
+      if (m.id !== undefined) odp({ type: 'result', id: m.id, ...(w && w.ok ? { ok: true, data: { at: w.at } } : { ok: false, error: (w && w.error) || 'ta przeglądarka nie zapisała pracy narzędzia' }) });
+      return true;
+    }
 
     if (m.type === 'read' || m.type === 'save_state' || m.type === 'emit_event' || m.type === 'move' || m.type === 'export_file' || m.id !== undefined) {
       if (!sprawdzKubelek(okno)) {
@@ -386,6 +423,11 @@ export function utworzGospodarzaOkna({
       return true;
     }
 
+    if (m.type === 'remember') {
+      if (m.id !== undefined) odp({ type: 'result', id: m.id, ok: false, error: pamiec ? 'to okno nie ma uprawnienia do zapamiętywania pracy' : 'ta twarz nie pamięta pracy narzędzi: po zamknięciu karty stan ginie' });
+      return true;
+    }
+
     if (m.type === 'save_state') {
       if (!mostSiedliska || !czyWolnoSiedlisko(okno) || pOkna < 3) {
         odp({ type: 'result', id: m.id, ok: false, error: 'ta twarz nie zapisuje stanu siedliska tego okna' });
@@ -485,6 +527,8 @@ export function utworzGospodarzaOkna({
 
   return {
     powitaj,
+    przypomnij,
+    maPamiec,
     podlaczOkno,
     obsluzWiadomosc,
     spluczOkno,
