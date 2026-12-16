@@ -44,10 +44,7 @@ function attachLive(c, frame, url, title, gosc) {
   const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
   frame.addEventListener('load', () => {
-    // a page says hello while it is still loading, so a hello that came just before this moment is its own; only one from
-    // a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent)
-    if (e.loads && !(e.hello && Date.now() - e.helloT < 3000)) { e.hello = null; e.state = null; }
-    e.loads = (e.loads || 0) + 1;
+    przyLoad(e, Date.now());
     e.since = Date.now(); greetLive(e); liveChanged(e);
   });
   c.onDispose(() => {
@@ -56,6 +53,19 @@ function attachLive(c, frame, url, title, gosc) {
   });
   return e;
 }
+/* <powitanie> */
+/* A page says hello while it is still loading, so a hello that came before this load but after the navigation began is its
+   own; one from a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent).
+   When the shell itself starts the navigation (e.navT set: "Uruchom od nowa") the rule is exact: a hello older than that moment
+   is the old page's. Where it cannot know (the first load; a link followed inside the page) it keeps a hello from the last 3 s. */
+function przyLoad(e, now) {
+  const znamy = e.navT != null;
+  const swoje = !!e.hello && (znamy ? e.helloT >= e.navT : now - e.helloT < 3000);
+  if (e.loads && !swoje) { e.hello = null; e.state = null; }
+  e.navT = null;
+  e.loads = (e.loads || 0) + 1;
+}
+/* </powitanie> */
 function trimSeries(s, now) {
   let cut = s.t.length - LIVE_PTS;
   while (cut < s.t.length && (cut < 0 ? now - s.t[0] > LIVE_SPAN : now - s.t[cut] > LIVE_SPAN)) cut = Math.max(cut, 0) + 1;
@@ -179,16 +189,19 @@ function liveSlowo(e) {
 }
 /* </slowo-z-okna> */
 /* the dialog stands at the strip of that window, and when it closes the keys go back to the game */
+/* keys go back to the game only when nobody took them on purpose: focus on the body, or still on the button that opened the dialog (Esc) */
+function klawiszeDoGry(aktywny, opener) { return !aktywny || aktywny === document.body || (!!opener && aktywny === opener); }
 function slowoZOkna(e, anchor) {
   const open = () => {
     if (LIVE.get(e.id) !== e) return;
     uwagaPop(anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null, e.id, liveSlowo(e));
     const el = openPop && openPop.el;
     if (!el) return;
+    const opener = anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null;
     const mo = new MutationObserver(() => {
       if (el.isConnected) return;
       mo.disconnect();
-      if (LIVE.get(e.id) === e && !openPop && (!document.activeElement || document.activeElement === document.body)) focusGame(e.id);
+      if (LIVE.get(e.id) === e && !openPop && klawiszeDoGry(document.activeElement, opener)) focusGame(e.id);
     });
     mo.observe(document.body, { childList: true });
   };
@@ -379,7 +392,7 @@ function liveHeadCtx(c) {
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
     { label: t('Uruchom tu coś innego…'), icon: 'swap', act: () => c.commit(t('przyrząd: zmiana'), () => { c.win.st = {}; }) },
-    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.frame.src = ramkaGoscia(ee.url); logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
+    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.navT = Date.now(); ee.frame.src = ramkaGoscia(ee.url); logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
   ]) }, icon('t_przyrzad', 13), h('span', { text: e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
