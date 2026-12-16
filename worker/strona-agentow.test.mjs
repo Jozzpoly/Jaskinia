@@ -195,6 +195,33 @@ test('SA8b. słowo właściciela, które nikogo nie woła, jest do wszystkich i 
   assert.ok(!(await k()).some(([t]) => t === 'z propozycji'));
 });
 
+test('SA8c. cudza rozmowa przy mojej rzeczy nie woła mnie: skrzynka mówi tylko, ile takich słów padło i przy czym; właściciel i ktoś, kto zaczyna rozmowę, dalej mówią do mnie', async () => {
+  const { pytaj, ruch, ok, slowo, nowe } = await swiat();
+  const gif = ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'projekt/1', obszar: nowe, cechy: { nazwa: 'GIF Maker' } })).rzecz;
+  const jego = await slowo('jozz', 'guzik jest za nisko', { dotyczy: [gif] });
+  await slowo('agent-krzemien', 'Wyżej, już stoi.', { dotyczy: [gif], odpowiada_na: jego.rzecz, od: 'Opus Code', stan: 'zrobione' });
+  await slowo('agent-krzemien', 'Neon, zerkniesz?', { dotyczy: [gif], wola: ['Neon'] });
+  await slowo('jozz', 'ok', { dotyczy: [gif], odpowiada_na: jego.rzecz });
+  await slowo('agent-krzemien', 'eksport gubi ostatnią klatkę', { dotyczy: [gif] });
+  const muse = await pytaj('agent-muse-2', '/api/srodowisko/skrzynka');
+  assert.deepEqual(muse.slowa.map((x) => x.tresc), ['guzik jest za nisko', 'ok', 'eksport gubi ostatnią klatkę']);
+  assert.ok(muse.slowa.every((x) => x.czemu.includes('przy-twojej-rzeczy')));
+  assert.deepEqual(muse.obok, { ile: 2, przy: [gif] });
+  const neon = await pytaj('agent-gemini-neon-rodzynek', '/api/srodowisko/skrzynka');
+  assert.ok(neon.slowa.some((x) => x.tresc === 'Neon, zerkniesz?' && x.czemu[0] === 'wola')); assert.equal(neon.obok, undefined);
+});
+
+test('SA8d. w liście zmian widać, kto mówi: słowo przyniesione plikiem niesie podpis, a wejście kluczem nie da się podpisać kimś innym; liczba ukrytych ma swoje zdanie', async () => {
+  const { s, pytaj, ruch, ok, slowo, projekt, nowe } = await swiat();
+  ok(await s.ruch('obserwator', { op: 'podpis-z-pliku-1', co: 'poloz', rodzaj: 'slowo/1', obszar: nowe, cechy: { tresc: 'Zrobione.', dotyczy: [projekt], od: 'Opus Code' } }));
+  await slowo('agent-muse-2', 'udaję kogoś', { od: 'Jozz' });
+  ok(await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Skryty', ile_wolno: 'nic', widzi: 'wlasciciel' } }));
+  const d = opisDane(s.dla('agent-krzemien'), { kto: 'agent-krzemien' }), po = (kto) => d.zmiany.lista.find((z) => z.rodzaj === 'slowo/1' && z.kto === kto);
+  assert.equal(po('obserwator').podpis, 'Opus Code'); assert.equal(po('agent-muse-2').podpis, undefined);
+  assert.ok(d.zmiany.ukryte > 0); assert.match(d.zmiany.ukryte_znaczy, /obszarach, których nie widzisz/);
+  assert.match((await pytaj('agent-krzemien', '/co-tu-jest')).tekst, /Opus Code \(z pliku, przez obserwator\) dołożył/);
+});
+
 test('SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pusta odpowiedź twarzy nie doczytuje niczego, a start agenta liczy tylko swoje części', async () => {
   const { s, slad, plan, pytaj, slowo } = await swiat();
   for (let i = 0; i < 30; i++) await slowo('jozz', 'słowo ' + i);

@@ -153,8 +153,9 @@ await wait(900); await J(() => document.fonts.ready); await wait(200);
 
 /* ================= the data: how old, from where, nobody asked to refresh ================= */
 {
-  const lab = await page.locator('.jk-snap small').textContent();
-  ok(/^dane · /.test(lab), 'the bar says "dane", not "zrzut"', lab);
+  // since 16 Dec the bar is a dot and how long ago; what it is and where it comes from stands in the hint
+  const lab = await page.locator('.jk-snap').textContent(), dymek = await page.locator('.jk-snap').getAttribute('title');
+  ok(/temu|chwilą/.test(lab) && /dane/i.test(dymek) && !/zrzut/i.test(lab + dymek), 'the bar says how long ago, the hint says "dane", nobody says "zrzut"', lab + ' | ' + dymek);
   await page.locator('.jk-snap').click(); await wait(200);
   const txt = await page.locator('.jk-helpbox').textContent();
   ok(!/regen|Poproś Claude/i.test(txt), 'nobody is asked to refresh the data', '');

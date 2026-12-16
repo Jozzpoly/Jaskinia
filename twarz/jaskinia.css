@@ -169,6 +169,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-brand b { font-family: var(--font-display); font-weight: 820; font-stretch: 122%; font-size: 18px; letter-spacing: .01em; }
 .jk-brand .cv { color: var(--ink-3); }
 .jk-snap { border: 0; background: transparent; display: grid; line-height: 1.1; text-align: left; color: var(--ink-3); font: inherit; padding: 3px 6px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.jk-snap .snap-k { align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); } .jk-snap .snap-k.zywe { background: var(--g5); } .jk-snap.stale .snap-k { background: var(--warn); }
 .jk-snap small { font-size: 10px; } .jk-snap b { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
 .jk-snap:hover { background: var(--plate-2); }
 .jk-snap.stale small { color: var(--warn); }

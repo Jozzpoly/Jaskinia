@@ -96,7 +96,11 @@ export function czytajPlik(tekst) {
     // narzedzie: w którym narzędziu domu otwiera się ta praca; potrzebne, gdy słowo, na które odpowiada, nie leży przy narzędziu
     const narzedzie = pola.narzedzie || '';
     if (narzedzie && !ID.test(narzedzie)) return { blad: 'narzedzie: identyfikator narzędzia z domu (26 znaków, rzecz gosc/1)' };
-    praca = { nazwa: nazwaPracy, stan: stanPracy, ...(narzedzie ? { narzedzie } : {}) };
+    // opis: zdanie o samej pracy, dla każdego, kto ją otworzy. Bez niego praca nie ma opisu: do 16 XII 2026 dom brał początek
+    // listu do właściciela i urywał go w pół zdania (Muse: „to początek Twojego słowa do Jozza, nie instrukcja działki”).
+    const opis = (pola.opis || '').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+    if (opis.length > 600) return { blad: `opis: ${opis.length} znaków, a opis pracy to najwyżej 600` };
+    praca = { nazwa: nazwaPracy, stan: stanPracy, ...(opis ? { opis } : {}), ...(narzedzie ? { narzedzie } : {}) };
     reszta = reszta.slice(0, blok.index);
   }
   const tresc = reszta.trim() || (stan === 'biore' ? 'Biorę to.' : '');
@@ -172,7 +176,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
       let wp;
       try {
         wp = await srod.ruch(OBSERWATOR, { op: 'rozmowa-praca-' + (await skrot(p.sciezka + '|' + JSON.stringify(o.praca))).slice(0, 40), co: 'poloz', rodzaj: 'siedlisko/1', ...(obszar ? { obszar } : {}),
-          cechy: { nazwa: o.praca.nazwa, stan: o.praca.stan, opis: o.tresc.replace(/\s+/g, ' ').slice(0, 200), od: o.od, ...zr } }, { slad: 'rozmowa' });
+          cechy: { nazwa: o.praca.nazwa, stan: o.praca.stan, ...(o.praca.opis ? { opis: o.praca.opis } : {}), od: o.od, ...zr } }, { slad: 'rozmowa' });
       } catch (e) { wp = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
       if (!wp || !wp.ok || !wp.rzecz) { odrzucone.push({ plik: nazwa, blad: 'praca: ' + ((wp && wp.blad) || 'zapis się nie udał') }); continue; }
       praca = { praca: wp.rzecz, ...(Number.isInteger(wp.wersja) ? { praca_wersja: wp.wersja } : {}) };
