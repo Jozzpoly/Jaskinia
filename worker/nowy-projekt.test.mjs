@@ -64,6 +64,44 @@ test('NP2. projekt agenta nie wchodzi między jego projekty bez jego ręki; przy
   assert.equal(widok().repos.length, 2);
 });
 
+// Zmiana i odłożenie z karty projektu (16 XII 2026, twarz/jaskinia/55d-nowy-projekt.js): te same ruchy, które wysyła okno.
+test('NP4. zmiana nazwy, zdania i rodziny: ta sama rzecz pod nowym kluczem, cecha spoza okna zostaje, spóźniony zapis dostaje 409 i niczego nie nadpisuje', async () => {
+  const { widok, ruch, s } = await dom();
+  const gra = 'https://przyklad.test/gra/';
+  const w = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'TEstProject', opis: 'próba', rodzina: 'nowe', zagraj: gra } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  const odczyt = s.rzecz(w.rzecz);
+  assert.equal(odczyt.wersja, w.wersja, 'okno dostaje znacznik z odczytu rzeczy');
+  const z = await ruch('jozz', { co: 'poloz', rzecz: w.rzecz, wersja: odczyt.wersja, rodzaj: 'projekt/1', cechy: { ...odczyt.cechy, nazwa: 'Świat z gliny', opis: 'Planeta, którą lepię palcem.', rodzina: 'materia' } });
+  assert.equal(z.ok, true, JSON.stringify(z));
+  assert.equal(z.rzecz, w.rzecz, 'to nadal ta sama rzecz');
+  const po = widok(), p = po.repos.filter((r) => r.projekt === w.rzecz);
+  assert.equal(p.length, 1, 'stara nazwa nie zostaje obok nowej');
+  assert.deepEqual([p[0].name, p[0].short, p[0].identity, p[0].family, p[0].pages], ['Swiat-z-gliny', 'Świat z gliny', 'Planeta, którą lepię palcem.', 'materia', gra]);
+  assert.deepEqual([po.estate.zrodla.repo_id['Swiat-z-gliny'], po.estate.zrodla.repo_id.TEstProject], [w.rzecz, undefined], 'po identyfikatorze okna znajdują nowy klucz');
+  assert.deepEqual(po.families.find((f) => f.id === 'materia').repos, ['Planeta', 'Swiat-z-gliny']);
+  const pozno = await ruch('jozz', { co: 'poloz', rzecz: w.rzecz, wersja: odczyt.wersja, rodzaj: 'projekt/1', cechy: { ...odczyt.cechy, nazwa: 'Spóźniona' } });
+  assert.equal(pozno.ok, false); assert.equal(pozno.status, 409, JSON.stringify(pozno));
+  assert.equal(widok().repos.at(-1).short, 'Świat z gliny');
+});
+
+test('NP5. odłożony projekt znika z okien, ale rzecz zostaje; „Cofnij” oddaje go takiego samego, a po cudzej zmianie odmawia', async () => {
+  const { widok, ruch, s } = await dom();
+  const cechy = { nazwa: 'Świat z gliny', opis: 'Planeta.', rodzina: 'materia', zagraj: 'https://przyklad.test/gra/' };
+  const w = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy });
+  const przed = widok().repos.at(-1);
+  const o = await ruch('jozz', { co: 'odloz', rzecz: w.rzecz, wersja: w.wersja });
+  assert.equal(o.ok, true, JSON.stringify(o));
+  assert.equal(widok().repos.some((r) => r.projekt === w.rzecz), false);
+  assert.equal(widok().estate.zrodla.repo_id['Swiat-z-gliny'], undefined);
+  assert.equal(s.rzecz(w.rzecz).odlozone, true, 'zostaje w domu');
+  assert.equal((await ruch('jozz', { co: 'przywroc', rzecz: w.rzecz, wersja: w.wersja })).status, 409, 'znacznik sprzed odłożenia nie wystarcza');
+  const p = await ruch('jozz', { co: 'przywroc', rzecz: w.rzecz, wersja: o.wersja });
+  assert.equal(p.ok, true, JSON.stringify(p));
+  assert.deepEqual(widok().repos.at(-1), przed, 'wraca ten sam, z adresem do grania i w swojej rodzinie');
+  assert.deepEqual(s.rzecz(w.rzecz).cechy, cechy);
+});
+
 test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', () => {
   const p = (cechy, id = 'a1'.repeat(13)) => ({ id, rodzaj: 'projekt/1', utworzono: '2026-12-15T20:00:00.000Z', cechy });
   const rodziny = new Map([['materia', {}], ['nowe', {}]]);

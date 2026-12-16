@@ -1244,9 +1244,11 @@ function repoView(r) {
     h('span', { text: '/' }), h('span', { text: r.short }));
 
   if (r.projekt) { // zeros of commits and branches say nothing about an idea; what comes next does
+    // the owner's "Zmień" and "Odłóż" (jaskinia/55d-nowy-projekt.js): the shell knows the door, this file does not
+    if (JASK && window.__BIB.projektGuziki) header.querySelector('.acts').append(...window.__BIB.projektGuziki(r));
     v.append(h('div', { class: 'wrap' }, crumbs, header, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
       r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
-        : h('p', { text: 'To zdanie leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
+        : h('p', { text: 'Zdanie, od którego zacząłeś, leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
       h('p', { class: 'hint', text: 'Następne słowo zostawisz przy nim skrótem Ctrl+. albo prawym klikiem.' }))));
     return v;
   }
