@@ -111,6 +111,7 @@ function obrazNarzedzia(g) {
   if (!/\/gosc\//.test(g.url)) return Promise.resolve(null);
   return pracaNarysuj({ id: 'n-' + g.id, wersja: g.url.split('/').pop().slice(0, 16), gosc: g.id }, null);
 }
+TYPES.gra.ctx = graZPraca; // 52b-prace.js
 Object.assign(TYPES, {
   warsztat: { key: 'warsztat', group: 'live', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
     desc: 'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.', render: renderWarsztat },

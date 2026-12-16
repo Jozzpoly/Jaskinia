@@ -65,6 +65,8 @@ function pracaSt(p, gosc) {
 }
 /* </prace> */
 
+/* a tool of the house with a thing of its own there; a project's game pinned straight to a code has none (Neon, guestForUrl) */
+const pracaMozna = (e) => !!(e && e.gosc && !e.gosc.tylkoLokalne && GOSC_ID.test(e.gosc.id));
 const pracaOkna = (id) => { const w = L.wins[id], e = LIVE.get(id); return w && w.st && e && e.gosc ? pracaSt(w.st.praca, e.gosc.id) : null; };
 const pracaAutor = (p) => p.moja ? t('Ty') : p.od || t('agent');
 function pracaZ(r) {
@@ -310,7 +312,7 @@ function zostawPrace(e, opcje = {}) {
   return p;
 }
 async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
-  if (!e.gosc || !guestMemory) return { ok: false, powod: t(PRACA_POWODY.pusto) };
+  if (!pracaMozna(e) || !guestMemory) return { ok: false, powod: t(PRACA_POWODY.pusto) };
   if (miejsceJa !== true) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
   const ost = await guestMemory.ostatni(hostWindow(e)), w = L.wins[e.id];
   const byla = pracaOkna(e.id);
@@ -350,7 +352,7 @@ async function zostawGuzikiem(e, opcje) {
 }
 /* the word he sends from under a tool takes the work with it, as it is at this second; the word never waits longer than 7 s */
 function pracaDoSlowa(e) {
-  if (!e || !e.gosc || miejsceJa !== true || !guestMemory || L.wins[e.id]?.st.bezPracy) return Promise.resolve(null);
+  if (!pracaMozna(e) || miejsceJa !== true || !guestMemory || L.wins[e.id]?.st.bezPracy) return Promise.resolve(null);
   return Promise.race([zostawPrace(e), new Promise(r => setTimeout(() => r({ ok: false, pozno: true }), 7000))])
     .then(r => (r.ok ? { id: r.id, wersja: r.wersja, nazwa: r.nazwa } : null));
 }
@@ -358,7 +360,7 @@ function pracaDoSlowa(e) {
 function pracaRuszona(e, d) {
   e.pamieta = d.state !== null;
   const w = L.wins[e.id];
-  if (w && w.st.praca && (d.state === null || d.nowa === true)) { delete w.st.praca; persist(); updateHead(e.id); }
+  if (w && pracaOkna(e.id) && (d.state === null || d.nowa === true)) { delete w.st.praca; persist(); updateHead(e.id); }
   const p = pracaOkna(e.id);
   e.pracaZmieniona = d.state === null ? false : !p || p.slad !== pracaSlad(d.state);
   liveChanged(e);
@@ -371,7 +373,7 @@ function pracaGuzik(e) {
   const b = h('button', { class: 'jk-tb pr-b', type: 'button', hidden: true, onclick: () => zostawGuzikiem(e) }, icon('t_praca', 13), h('span'));
   return { el: b, rysuj: () => {
     const p = pracaOkna(e.id), robi = PRACE.robi.has(e.id), zmiana = e.pracaZmieniona === true;
-    b.hidden = !(miejsceJa === true && e.gosc && !L.wins[e.id]?.st.oglad && (e.pamieta || p) && (zmiana || robi || (p && p.moja)));
+    b.hidden = !(miejsceJa === true && pracaMozna(e) && !L.wins[e.id]?.st.oglad && (e.pamieta || p) && (zmiana || robi || (p && p.moja)));
     b.disabled = robi;
     b.classList.toggle('czeka', zmiana && !robi);
     b.lastChild.textContent = robi ? t('Zapisuję…') : p && p.moja ? (zmiana ? t('Zapisz zmiany') : t('w Jaskini {0}', pracaGodzina(p.o))) : t('Zostaw w Jaskini');
@@ -418,6 +420,13 @@ function pracaMenu(id, reszta = []) {
     ...reszta,
   ].filter(Boolean);
 }
+/* a game of a project that is a tool of the house (TEstProject → „Stół Materii”) has works too: the same chip in its bar */
+function graZPraca(c) {
+  const e = LIVE.get(c.id), p = pracaOkna(c.id);
+  if (!pracaMozna(e) || !(e.pamieta || p)) return [];
+  return [h('button', { class: 'jk-tb lv-head pr-chip', type: 'button', title: t('Praca w tym oknie i inne prace'), onclick: ev => openMenu(ev.currentTarget, pracaMenu(c.id).filter(x => x.icon !== 't_warsztat')) },
+    icon('t_praca', 13), h('span', { text: p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : t('nowa praca') }), icon('chev', 12))];
+}
 /* under a word: the work it carries, with its picture and the way to it */
 function pracaPodSlowem(s, gdzie) {
   const id = s.cechy.praca;
@@ -434,7 +443,7 @@ function pracaPodSlowem(s, gdzie) {
 /* in the chat under a tool, above the field: his word takes the work along; one click and it goes without it */
 function pracaPrzyPolu(id) {
   const e = LIVE.get(id), w = L.wins[id];
-  if (!e || !e.gosc || miejsceJa !== true || !(e.pamieta || pracaOkna(id)) || !w) return null;
+  if (!pracaMozna(e) || miejsceJa !== true || !(e.pamieta || pracaOkna(id)) || !w) return null;
   const bez = !!w.st.bezPracy, p = pracaOkna(id);
   return h('button', { class: 'pr-zeslowem' + (bez ? ' bez' : ''), type: 'button', 'aria-pressed': String(!bez), title: t('Agenci dostaną razem ze słowem to, co widzisz w tym oknie. Kliknij, żeby to zmienić.'),
     onclick: ev => { if (w.st.bezPracy) delete w.st.bezPracy; else w.st.bezPracy = 1; persist(); ev.currentTarget.replaceWith(pracaPrzyPolu(id)); } },

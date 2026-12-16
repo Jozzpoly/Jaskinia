@@ -864,7 +864,7 @@ function zoomPlynnieOkno(id, z, x, y, min = 1) {
     const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
   };
   const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
-  if (prefs.motion === 'less') { koniec(); return; }
+  if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
     const r1 = RT.get(id), w1 = L.wins[id];
@@ -1182,7 +1182,8 @@ function przyblizRodzineMapy(id, famId) {
    did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
    project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
    scrolls lists, so this is for the mouse and the pen. */
-const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
+// „Do zagrania” too: a game's tile carried onto the game's window plays there (16 Dec: its tiles were links and stayed put)
+const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel, .play-tile';
 let niesie = null;
 function niesieStop(n) {
   n.ghost?.remove();
@@ -1193,9 +1194,10 @@ function niesieStop(n) {
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
   const el = e.target.closest(NIESIONE);
-  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job
+  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job, but
+  // a game's tile is carried by any of its parts (its links still take a click: the carry starts only past a few pixels)
   const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
-  if (!el || (inner && inner !== el && !inner.matches('.spis-b'))) return;
+  if (!el || (inner && inner !== el && !inner.matches('.spis-b') && !el.matches('.play-tile'))) return;
   const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
   if (!win || !name || !R[name]) return;
   niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
@@ -1318,7 +1320,7 @@ function partPos(ids, side) {
    całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
    the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
    button on that edge (sleepW); let go anywhere else, it glides back to its place. */
-const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slowMotion = () => ruchMniej();
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }

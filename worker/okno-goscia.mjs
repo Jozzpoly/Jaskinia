@@ -27,7 +27,7 @@ const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementB
 // Kod narzędzia osadzony stąd ma ?w=1: ten sam plik, ale adres mówi, że ramka już jest zamknięta (bez pętli przekierowań).
 export function stronaOknaGoscia(zapis, origin) {
   const adres = new URL('/gosc/' + zapis, origin).href;
-  const html = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Narzędzie</title>'
+  const html = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Narzędzie</title>'
     + '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>'
     + `<body><iframe id="g" title="Narzędzie" sandbox="allow-scripts allow-pointer-lock" allow="${POZWOLENIA}" allowfullscreen referrerpolicy="no-referrer" src="/gosc/${zapis}?w=1"></iframe>`
     + `<script>${SKRYPT}</script></body></html>`;

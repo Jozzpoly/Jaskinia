@@ -56,16 +56,11 @@ function renderGame(box, c) {
   }
   if (gamesInWindow() && !r.tab) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
-    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it speaks the contract it says what is happening.
-    // a version an agent made right here (/gosc/<kod>) is a tool of the house like any other: look, export, memory, works
-    if (guestPath(r.pages) && !guests.list && !guests.tried) {
-      box.append(pad(h('p', { class: 'jk-sub', text: t('Sprawdzam w Miejscu wersję narzędzia…') })));
-      readGuests().then(() => { if (L.wins[c.id] && L.wins[c.id].type === 'gra') c.rerender(); });
-      return;
-    }
-    const g = guestPath(r.pages) && guests.list ? guests.list.find(x => x.url === new URL(r.pages, location.href).href) : null;
-    const frame = liveFrame(r.pages, `${r.short}: gra`);
-    const e = attachLive(c, frame, r.pages, r.short, g ? goscSt(g) : null);
+    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
+    // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
+    const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
+    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
+    const e = attachLive(c, frame, r.pages, r.short, gosc);
     // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;

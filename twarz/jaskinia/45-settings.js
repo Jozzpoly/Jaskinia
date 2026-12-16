@@ -18,13 +18,21 @@ function applyLook() {
   else delete de.dataset.theme;
   de.dataset.life = prefs.life;
   de.dataset.density = prefs.density === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'srednia' : 'zwarta') : prefs.density;
-  de.dataset.motion = prefs.motion;
+  de.dataset.motion = ruchMniej() ? 'less' : 'full'; // what really happens, not the name of the choice
   de.lang = prefs.lang === 'en' ? 'en' : 'pl';
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
   if (typeof strojZastosuj === 'function') strojZastosuj(); // his colour tuning over the theme (46-stroj.js)
   requestAnimationFrame(() => { B.redrawSigils(); lookToGuests(); }); // tools from the Miejsce follow the new look (52-przyrzady.js)
+}
+ruchSystemu.addEventListener?.('change', () => applyLook());
+/* the owner's browser moves in full from the first entry through his door, once: a later choice of his is never undone */
+const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
+function ruchWlasciciela() {
+  if (lsGet(KEY_RUCH_WL) === '1') return;
+  lsSet(KEY_RUCH_WL, '1');
+  if (prefs.motion === 'auto') setPref('motion', 'full');
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
@@ -131,7 +139,7 @@ const SET_SECTIONS = {
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
-        setRow(t('Animacje'), t('Płynne przejścia kart i stref upuszczania.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne']], v => { setPref('motion', v); draw(); }))));
+        setRow(t('Animacje'), ruchSystemu.matches ? t('Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.') : t('Ruch okien, kart i świateł, także w narzędziach.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne'], ['auto', 'Jak w systemie']], v => { setPref('motion', v); draw(); }))));
   },
   jezyk(c, draw) {
     return h('div', { class: 'set-body' },
