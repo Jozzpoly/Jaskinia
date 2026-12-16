@@ -781,7 +781,7 @@ const pamiec = utworzPamiec({
 });
 
 async function stanDoPamieci() {
-  if (!state.files.length) return null; // same ustawienia bez klatek nie nadpisują zapamiętanej pracy
+  if (!state.files.some((item) => item.valid)) return null; // same ustawienia albo upuszczony nie ten plik nie nadpisują zapamiętanej pracy
   const pliki = [...state.files], miejsce = new Map(pliki.map((item, i) => [item, i]));
   const ustawienia = Object.fromEntries(Object.entries(POLA).map(([klucz, id]) => [klucz, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
   const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia,
