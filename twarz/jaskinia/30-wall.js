@@ -508,6 +508,29 @@ function renderWall(box, c) {
     return { kind: 'item', k };
   }
   let lastTouch = 0;
+  /* a frame (a family) changes size from any side or corner, and the cursor says where before the press: no handle on top
+     (his words 8 Dec 05:32: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora (…) takich guwien jest cała masa”;
+     R8 „zmienić rozmiar”; a blind hand, 16 Dec: a frame's corner pulled did nothing unless the frame was picked first) */
+  const EDGE = 7, CUR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
+  function frameEdge(e) {
+    if (st.showFrames === false || !e.target.closest || e.target.closest('.wc, .wn, [data-grip], [data-rz], .w2-zbar, .w2-mini')) return null;
+    let best = null;
+    for (const f of st.frames) {
+      const fe = els.get('f:' + f.id)?.el;
+      if (!fe || !fe.isConnected) continue;
+      const r = fe.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+      if (r.width < 40 || x < r.left - EDGE || x > r.right + EDGE || y < r.top - EDGE || y > r.bottom + EDGE) continue;
+      const dir = (Math.abs(y - r.top) <= EDGE ? 'n' : Math.abs(y - r.bottom) <= EDGE ? 's' : '') + (Math.abs(x - r.left) <= EDGE ? 'w' : Math.abs(x - r.right) <= EDGE ? 'e' : '');
+      if (dir) best = { k: 'f:' + f.id, dir }; // the one drawn last (on top) wins
+    }
+    return best;
+  }
+  el.addEventListener('pointermove', e => {
+    if (g || e.buttons || e.pointerType === 'touch') return;
+    const fe = frameEdge(e), cur = fe ? CUR[fe.dir] : '';
+    if (el.style.cursor !== cur) el.style.cursor = cur;
+  });
+  el.addEventListener('pointerleave', () => { if (!g) el.style.cursor = ''; });
   el.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') lastTouch = Date.now();
     if (e.target.closest('a, button:not(.w2-handle), select, textarea, input')) return;
@@ -523,6 +546,11 @@ function renderWall(box, c) {
     if (e.pointerType === 'mouse' && e.button === 1) { e.preventDefault(); begin(e, { type: 'pan', cam0: { ...cam }, sx: p.x, sy: p.y }); return; }
     if (e.button !== 0) return;
     el.focus({ preventScroll: true });
+    // a frame's side or corner under the hand: its size, at once, without picking it first
+    if (e.pointerType !== 'touch' && !(e.shiftKey || e.ctrlKey || e.metaKey)) {
+      const fe = frameEdge(e), it = fe && itemByKey(fe.k);
+      if (it) { picked.clear(); picked.add(fe.k); begin(e, { type: 'resize', dir: fe.dir, k: fe.k, it0: { ...it }, sx: p.x, sy: p.y }); paint(); return; }
+    }
     if (what.kind === 'mini') { begin(e, { type: 'mini' }); miniJump(p); return; }
     if (what.kind === 'handle') { const k = [...picked][0], it = itemByKey(k); if (!it) return; begin(e, { type: 'resize', dir: what.dir, k, it0: { ...it }, sx: p.x, sy: p.y }); return; }
     // Ctrl (Cmd) adds to the picked ones too, as Shift does (a blind hand, 16 Dec: Ctrl+click picked only the last card)
