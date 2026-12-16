@@ -103,6 +103,7 @@
     transition: opacity .18s, transform .18s;
   }
   .baner-wersji.on { opacity: 1; transform: translate(-50%, 0); }
+  .panel [hidden] { display: none !important; }
   .podglad-png {
     position: absolute; inset: 16px; z-index: 9;
     display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -146,6 +147,7 @@
     .sceny-i-akcje { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
     .sceny-i-akcje button.btn { padding: 6px 2px; min-height: 32px; font-size: 10.5px; }
     .uchwyt-t { min-height: 32px; padding: 4px 10px; }
+    #sekcjaOrbita button.btn { min-height: 32px; padding: 6px 8px; font-size: 10.5px; }
   }
   @media (pointer: coarse) {
     .klawisz { display: none; }
@@ -173,6 +175,9 @@
     <div class="sekcja">
       <div class="etykieta"><span>Grawitacja</span><span>G</span></div>
       <div class="siatka" id="grawitacje"></div>
+    </div>
+    <div class="sekcja" id="sekcjaOrbita" hidden>
+      <button class="btn" id="bPomoc" type="button" title="Kula pchnięta w bok nie spada przy pierwszym okrążeniu. Rzut prosto w planetę zostaje rzutem w planetę."><span>Pomoc w orbicie</span><span class="klawisz">O</span></button>
     </div>
     <div class="sekcja">
       <div class="etykieta"><span>Scena i akcje</span><span>R / Ctrl+Z</span></div>
@@ -209,9 +214,10 @@
     <span>Piasek <b id="sPiasek">0</b></span>
     <span>Para <b id="sPara">0</b></span>
     <span>Bryły <b id="sBryly">0</b></span>
+    <span id="sOrbityW" hidden>Na orbicie <b id="sOrbity">0</b></span>
     <span class="komunikat" id="sKom"></span>
     <span class="sp"></span>
-    <span class="podpowiedz">Chwyć głaz lewym (Ręka) lub prawym · <b>Ctrl+Z</b> cofnij · <b>G</b> grawitacja · <b>T</b> panel · <b>Spacja</b> pauza</span>
+    <span class="podpowiedz"><span id="sPodp">Chwyć głaz lewym (Ręka) lub prawym</span> · <b>Ctrl+Z</b> cofnij · <b>G</b> grawitacja · <b>T</b> panel · <b>Spacja</b> pauza</span>
   </footer>
 </div>
 
@@ -221,7 +227,7 @@
 
   // --- Kontrakt okna Jaskini (okno/2 + PRACE #269: czysty JSON RLE < 4 KB, jkPortret, restore.praca, nowa) ---
   const NAZWA = 'Stół Materii';
-  const WERSJA = '1.2 (TEstProject)';
+  const WERSJA = '1.3 (TEstProject)';
   const wyslijDoJaskini = (msg) => {
     try { window.parent && window.parent !== window && window.parent.postMessage({ jaskinia: 1, ...msg }, '*'); } catch {}
   };
@@ -309,13 +315,121 @@
   let narzedzie = 'reka';
   let promien = 7;
 
-  const mysz = { x: W / 2, y: H / 2, px: W / 2, py: H / 2, wcisnieta: false, przycisk: 0, nad: false };
+  const mysz = { x: W / 2, y: H / 2, px: W / 2, py: H / 2, wcisnieta: false, przycisk: 0, nad: false, ruch: [] };
   let chwycona = null;
 
   const idx = (x, y) => y * W + x;
   const wGranicach = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
   const los = () => Math.random();
   const r1 = (n) => Math.round(n * 10) / 10;
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+
+  // --- Planeta: ciążenie, tor i pomoc przy rzucie ---
+  // Jozz, 16 XII 2026: „próbowałem w trybie planety nadać kulom orbitę planetarną, ale zbyt trudne, bo albo uderzało o sufit,
+  // albo zaraz w planetę”. Pomiar na v1.2: 40 rzutów w bok, żadnego pełnego okrążenia. Winne były trzy rzeczy: ciąg jednakowy
+  // przy każdej odległości, opór zabierający czwartą część prędkości co sekundę i ściany stołu tuż za planetą.
+  // Teraz w Planecie bryły lecą bez oporu i bez ścian, a ciąg słabnie z kwadratem odległości, więc tor zamyka się w elipsę.
+  const SX = W * 0.5, SY = H * 0.5;
+  const R_POLA = 39;                  // promień planety ze sceny; głębiej ciąg maleje do zera, jak we wnętrzu kuli
+  const GM = 0.42 * R_POLA * R_POLA;  // przy powierzchni ciągnie trochę mocniej niż „Ziemia” (0.34)
+  const ciag = (d) => (d < R_POLA ? GM / (R_POLA * R_POLA * R_POLA) : GM / (d * d * d)); // razy wektor do środka
+  const predkoscKola = (d) => Math.sqrt(ciag(d)) * d;                                     // z taką prędkością leci się po kole
+  const DALEKO = 420, NAJDALEJ = 1200;
+  let pomoc = true;
+  let rPlanety = 0; // do jakiej odległości od środka leży dziś zwarta materia
+
+  const odSrodka = new Uint8Array(N), pierscien = new Int32Array(160), pelne = new Int32Array(160);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.round(Math.hypot(x - SX, y - SY)); odSrodka[y * W + x] = d; pierscien[d]++; }
+  function zmierzPlanete() {
+    pelne.fill(0);
+    for (let i = 0; i < N; i++) { const c = typ[i]; if (c !== PUSTE && c !== OGIEN && c !== PARA) pelne[odSrodka[i]]++; }
+    rPlanety = 0;
+    for (let d = 110; d > 0; d--) if (pierscien[d] && pelne[d] >= pierscien[d] * 0.4) { rPlanety = d; break; }
+  }
+
+  const KIER8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
+  function dotyka(x, y, r) {
+    if (x < -r || y < -r || x > W + r || y > H + r) return false;
+    for (const [kx, ky] of KIER8) {
+      const cx = Math.round(x + kx * r * 0.9), cy = Math.round(y + ky * r * 0.9);
+      if (!wGranicach(cx, cy)) continue;
+      const c = typ[idx(cx, cy)];
+      if (c !== PUSTE && c !== OGIEN && c !== PARA) return true;
+    }
+    return false;
+  }
+
+  // Zapowiedź toru liczy dokładnie ten sam krok co lot, więc mówi prawdę, dopóki kula w nic nie uderzy.
+  // los: orbita (okrąża i wraca), spadnie, ucieknie, leci (za daleko, żeby doliczyć do końca).
+  function torLotu(x, y, vx, vy, r) {
+    const pkt = [x, y];
+    let los = 'leci', obieg = 0, dalX = Math.abs(x - SX), dalY = Math.abs(y - SY);
+    for (let k = 1; k <= 1500; k++) {
+      let dx = SX - x, dy = SY - y, d = Math.hypot(dx, dy);
+      const c = ciag(d);
+      vx += dx * c; vy += dy * c;
+      const px0 = -dx, py0 = -dy;
+      x += vx; y += vy;
+      dx = x - SX; dy = y - SY;
+      obieg += Math.atan2(px0 * dy - py0 * dx, px0 * dx + py0 * dy);
+      if (dalX < Math.abs(dx)) dalX = Math.abs(dx);
+      if (dalY < Math.abs(dy)) dalY = Math.abs(dy);
+      if (k % 2 === 0) pkt.push(x, y);
+      if (dotyka(x, y, r)) { los = 'spadnie'; pkt.push(x, y); break; }
+      if (Math.abs(obieg) >= Math.PI * 2) { los = 'orbita'; pkt.push(x, y); break; }
+      d = Math.hypot(dx, dy);
+      if (d > DALEKO && (vx * vx + vy * vy) / 2 - GM / d >= 0) { los = 'ucieknie'; break; }
+    }
+    return { pkt, los, dalX: dalX + r, dalY: dalY + r };
+  }
+
+  // Pomoc przy rzucie: najmniejsza zmiana prędkości, po której kula nie zawadza o planetę i nie odlatuje. Oddaje null, gdy
+  // rzut sam wchodzi na orbitę, gdy ręka puściła bez rozpędu i gdy celuje prosto w planetę albo prosto w kosmos.
+  // Po stuknięciu (obrot: w którą stronę kula krążyła) nikt w nic nie celował, więc kula wraca na orbitę zawsze.
+  function poprawRzut(x, y, vx, vy, r, obrot = 0) {
+    const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy), v = Math.hypot(vx, vy), vk = predkoscKola(d);
+    if (rPlanety < 8 || d < rPlanety + r + 1 || (!obrot && v < vk * 0.3)) return null;
+    const ux = dx / d, uy = dy / d, wGore = vx * ux + vy * uy;
+    let wBok = vy * ux - vx * uy;
+    if (obrot && Math.abs(wBok) < vk * 0.1) wBok = obrot * vk * 0.1;
+    let kat = Math.atan2(wGore, Math.abs(wBok)); // 0 = w bok, dodatni = od planety, ujemny = w planetę
+    if (kat < -1.05 || kat > 1.2) { if (!obrot) return null; kat = kat < 0 ? -1.05 : 1.2; }
+    const dol = Math.min(rPlanety + r + 6, d * 0.985), gora = Math.max(150, d * 1.55);
+    // dla prędkości q (w prędkościach koła) i kąta: najbliżej i najdalej od środka planety
+    const zakres = (q, k) => { const a = 1 / (2 - q * q), c = Math.cos(k), e = Math.sqrt(Math.max(0, 1 - q * q * c * c / a)); return [a * (1 - e) * d, a * (1 + e) * d]; };
+    const q0 = v / vk;
+    if (q0 < 1.38) { const [bl, dal] = zakres(q0, kat); if (bl >= dol && dal <= Math.max(230, gora)) return null; }
+    let naj = null, koszt = Infinity;
+    for (let i = 0; i <= 24; i++) {
+      const k = kat * (1 - i / 24);
+      for (let j = 0; j <= 38; j++) {
+        const q = 0.62 + j * 0.02, [bl, dal] = zakres(q, k);
+        if (bl < dol || dal > gora) continue;
+        const ile = ((q - q0) / 0.5) ** 2 + ((k - kat) / 0.7) ** 2;
+        if (ile < koszt) { koszt = ile; naj = [q * vk, k]; }
+      }
+    }
+    if (!naj) return null;
+    const [vn, kn] = naj, bok = Math.cos(kn) * vn * (wBok < 0 ? -1 : 1), gr = Math.sin(kn) * vn;
+    return [ux * gr - uy * bok, uy * gr + ux * bok];
+  }
+
+  // Ręka porusza się zwykle dwa razy szybciej, niż trzeba na orbitę, więc rzut tłumaczy się z siły, nie wprost: lekkie
+  // pchnięcie daje niski tor, zwykłe prawie koło, a bardzo mocne wyrzuca kulę w kosmos (pomiar: bez tego 38 z 40 rzutów
+  // gołą ręką uciekało). Liczy się ruch z ostatnich 90 ms: kto zatrzymał rękę przed puszczeniem, ten kulę upuszcza.
+  function predkoscReki() {
+    const t = performance.now(), r = mysz.ruch;
+    while (r.length && t - r[0][0] > 90) r.shift();
+    if (r.length < 2) return [0, 0];
+    const a = r[0], b = r[r.length - 1], kroki = Math.max(1, (t - a[0]) / KROK_MS);
+    return [(b[1] - a[1]) / kroki, (b[2] - a[2]) / kroki];
+  }
+  function predkoscRzutu(b) {
+    const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(b.x - SX, b.y - SY)));
+    if (h < vk * 0.12) return [0, 0];
+    const v = vk * 1.45 * Math.tanh(h / vk / 2.2), rzut = [hx / h * v, hy / h * v];
+    return (pomoc && poprawRzut(b.x, b.y, rzut[0], rzut[1], b.r)) || rzut;
+  }
 
   function postawKomorke(x, y, t, vvx = 0, vvy = 0) {
     if (!wGranicach(x, y)) return;
@@ -361,6 +475,11 @@
       wWodzie: 0, uderzenie: 0,
       obrys: rodzaj === 'bazalt' ? obrysKamienia(id, r) : null,
     });
+  }
+  // Kula na torze: odległość od środka, kąt i prędkość w prędkościach koła (1 = dokładnie po kole)
+  function dodajNaOrbicie(rodzaj, d, kat, q = 1) {
+    const v = predkoscKola(d) * q;
+    dodajBryle(rodzaj, SX + Math.cos(kat) * d, SY + Math.sin(kat) * d, -Math.sin(kat) * v, Math.cos(kat) * v);
   }
 
   function wyczysc() {
@@ -492,13 +611,14 @@
       bryly: bryly.map((b) => ({
         rodzaj: b.rodzaj,
         x: r1(b.x), y: r1(b.y),
-        vx: r1(b.vx), vy: r1(b.vy),
+        // na orbicie różnica jednej dziesiątej decyduje, czy kula wróci, więc tam prędkość idzie dokładniej
+        vx: G.tryb === 'planeta' ? r3(b.vx) : r1(b.vx), vy: G.tryb === 'planeta' ? r3(b.vy) : r1(b.vy),
         r: r1(b.r),
         kat: r1(b.kat),
       })),
       // Pola UI (ignorowane przez pracaSlad w Jaskini, więc zmiana narzędzia nie udaje nowej pracy)
       narzedzie,
-      ui: { promien, pauza },
+      ui: { promien, pauza, pomoc },
     };
   }
 
@@ -522,6 +642,8 @@
     }
 
     chwycona = null;
+    // w Planecie bryły żyją także poza stołem; w innych grawitacjach wracają w jego granice
+    const kosmos = (typeof st.grawitacja === 'string' ? st.grawitacja : (GRAWITACJE[st.gIdx] || {}).id) === 'planeta' ? NAJDALEJ : 0;
     if (Array.isArray(st.bryly)) {
       bryly = st.bryly.slice(0, 28).map((b) => {
         const rodz = MAT_BRYL[b.rodzaj] ? b.rodzaj : 'bazalt';
@@ -531,8 +653,8 @@
         if (id >= nastIdBryly) nastIdBryly = id + 1;
         return {
           id, rodzaj: rodz,
-          x: Number.isFinite(b.x) ? Math.max(r, Math.min(W - r, b.x)) : W * 0.5,
-          y: Number.isFinite(b.y) ? Math.max(r, Math.min(H - r, b.y)) : H * 0.5,
+          x: Number.isFinite(b.x) ? Math.max(r - kosmos, Math.min(W - r + kosmos, b.x)) : W * 0.5,
+          y: Number.isFinite(b.y) ? Math.max(r - kosmos, Math.min(H - r + kosmos, b.y)) : H * 0.5,
           vx: Number.isFinite(b.vx) ? b.vx : 0, vy: Number.isFinite(b.vy) ? b.vy : 0,
           r, masa: Number.isFinite(b.masa) ? b.masa : Math.PI * r * r * m.gestosc * 0.04,
           kat: Number.isFinite(b.kat) ? b.kat : 0, omega: Number.isFinite(b.omega) ? b.omega : 0,
@@ -556,6 +678,7 @@
     if (typeof st.narzedzie === 'string') ustawNarzedzie(st.narzedzie);
     const uiObj = st.ui && typeof st.ui === 'object' ? st.ui : st;
     if (Number.isFinite(uiObj.promien)) ustawPromien(uiObj.promien);
+    if (typeof uiObj.pomoc === 'boolean') ustawPomoc(uiObj.pomoc);
     if (typeof uiObj.pauza === 'boolean' && uiObj.pauza !== pauza) {
       pauza = uiObj.pauza;
       bPauza.classList.toggle('on', pauza);
@@ -687,9 +810,10 @@
           else if (d < 39) postawKomorke(x, y, WODA);
         }
       }
-      dodajBryle('bazalt', cx - 64, cy - 18, 0.25, 1.85);
-      dodajBryle('boja', cx + 52, cy + 12, -0.25, -1.65);
-      dodajBryle('kauczuk', cx + 10, cy - 56, 1.95, 0.15);
+      zmierzPlanete();
+      dodajNaOrbicie('bazalt', 112, 2.8);
+      dodajNaOrbicie('boja', 86, 0.4);
+      dodajNaOrbicie('kauczuk', 60, -1.7, 1.03);
       return;
     }
     // Scena „Tama”: wysoki zbiornik czystej wody po lewej, szczelny wał z ubitej gliny, sucha piaszczysta dolina po prawej, 2 boje i 2 głazy na półce!
@@ -723,10 +847,15 @@
     dodajBryle('kauczuk', 165, 108, 0.3, 0);
   }
 
-  function znajdzBrylePod(x, y) {
-    let best = null, bestD = 9;
+  function znajdzBrylePod(x, y, palec = false) {
+    // oddalony widok nie może robić z łapania celowania igłą: pod palcem i pod myszą jest zawsze tyle samo ekranu
+    const naEkranie = widok.sx / Math.min(2, window.devicePixelRatio || 1);
+    let best = null, bestD = Math.max(9, (palec ? 26 : 15) / Math.max(0.1, naEkranie));
     for (const b of bryly) {
-      const d = Math.hypot(b.x - x, b.y - y) - b.r;
+      let d = Math.hypot(b.x - x, b.y - y) - b.r;
+      // Lecącej kuli ręka jest zawsze trochę spóźniona, więc liczy się też to, gdzie kula była przed chwilą (ćwierć sekundy
+      // smugi); sama kula ma pierwszeństwo przed smugą innej.
+      if (b.smuga) for (let i = Math.max(0, b.smuga.length - 16); i < b.smuga.length; i += 2) d = Math.min(d, Math.hypot(b.smuga[i] - x, b.smuga[i + 1] - y) - b.r * 0.5 + 2);
       if (d < bestD) { bestD = d; best = b; }
     }
     return best;
@@ -1029,10 +1158,11 @@
       const m = MAT_BRYL[b.rodzaj];
       b.uderzenie *= 0.85;
 
+      const planeta = G.tryb === 'planeta';
       if (G.tryb === 'lin') { b.vx += G.gx; b.vy += G.gy; }
-      else if (G.tryb === 'planeta') {
-        const dx = W * 0.5 - b.x, dy = H * 0.5 - b.y, d = Math.hypot(dx, dy) + 6;
-        b.vx += (dx / d) * 0.24; b.vy += (dy / d) * 0.24;
+      else if (planeta) {
+        const dx = SX - b.x, dy = SY - b.y, c = ciag(Math.hypot(dx, dy));
+        b.vx += dx * c; b.vy += dy * c;
       }
 
       if (chwycona === b) {
@@ -1041,7 +1171,10 @@
         b.vx = b.vx * 0.78 + dx * k;
         b.vy = b.vy * 0.78 + dy * k;
         const sp = Math.hypot(b.vx, b.vy);
-        if (sp > 10.5) { b.vx = (b.vx / sp) * 10.5; b.vy = (b.vy / sp) * 10.5; }
+        // W Planecie kula jest ciężka: ciągnie się za ręką jak na gumie, najwyżej półtora raza szybciej, niż leci się tu
+        // po orbicie, więc po puszczeniu nie ma szarpnięcia.
+        const naj = planeta ? Math.max(2.6, predkoscKola(Math.max(R_POLA, Math.hypot(b.x - SX, b.y - SY))) * 1.5) : 10.5;
+        if (sp > naj) { b.vx = (b.vx / sp) * naj; b.vy = (b.vy / sp) * naj; }
       }
 
       const r = b.r;
@@ -1107,15 +1240,24 @@
       if (ulamekWody > 0.02) {
         const wypor = (1.0 / m.gestosc) * ulamekWody;
         if (G.tryb === 'lin') b.vy -= G.gy * wypor * 1.16;
-        else if (G.tryb === 'planeta') {
-          const dx = W * 0.5 - b.x, dy = H * 0.5 - b.y, d = Math.hypot(dx, dy) + 6;
-          b.vx -= (dx / d) * 0.24 * wypor; b.vy -= (dy / d) * 0.24 * wypor;
+        else if (planeta) {
+          const dx = SX - b.x, dy = SY - b.y, c = ciag(Math.hypot(dx, dy)) * wypor;
+          b.vx -= dx * c; b.vy -= dy * c;
         }
         const opor = 1 - 0.095 * ulamekWody;
         b.vx *= opor; b.vy *= opor; b.omega *= 0.92;
       }
 
-      if (ulamekPiasku > 0.05) {
+      if (ulamekPiasku > 0.05 && planeta) {
+        // to samo grzęźnięcie co na Ziemi, tylko „w dół” znaczy tu do środka planety
+        const d = Math.hypot(b.x - SX, b.y - SY) || 1, ux = (b.x - SX) / d, uy = (b.y - SY) / d;
+        let gr = b.vx * ux + b.vy * uy, bok = b.vy * ux - b.vx * uy;
+        if (gr < 0) gr *= Math.max(0.25, 1 - ulamekPiasku * 0.65);
+        bok *= Math.max(0.6, 1 - ulamekPiasku * 0.35);
+        if (ulamekPiasku > 0.25 && Math.abs(gr) < 0.35 && Math.abs(bok) < 0.15) { gr *= 0.25; bok *= 0.25; }
+        b.vx = ux * gr - uy * bok; b.vy = uy * gr + ux * bok;
+        b.omega *= 0.85;
+      } else if (ulamekPiasku > 0.05) {
         if (G.tryb === 'lin' && G.gy > 0 && b.vy > 0) b.vy *= Math.max(0.25, 1 - ulamekPiasku * 0.65);
         b.vx *= Math.max(0.6, 1 - ulamekPiasku * 0.35);
         if (ulamekPiasku > 0.25 && Math.abs(b.vy) < 0.35 && Math.abs(b.vx) < 0.15) { b.vy *= 0.25; b.vx *= 0.25; }
@@ -1136,18 +1278,46 @@
           if (Math.abs(vn) > 2.2) b.uderzenie = Math.min(1, (Math.abs(vn) - 1.6) * 0.28);
         }
         if (chwycona === b) { b.vx *= 0.65; b.vy *= 0.65; }
-        b.vx *= m.tarcie;
-        if (Math.abs(b.vx) < 0.08 && Math.abs(b.vy) < 0.95 && ny < -0.5) { b.vy = 0; b.vx = 0; b.omega *= 0.6; }
+        if (planeta) {
+          const bok = b.vy * nx - b.vx * ny, ubytek = bok * (1 - m.tarcie); // tarcie działa wzdłuż skały, nie w poziomie ekranu
+          b.vx += ny * ubytek; b.vy -= nx * ubytek;
+          if (Math.hypot(b.vx, b.vy) < 0.5) { b.vx *= 0.2; b.vy *= 0.2; b.omega *= 0.6; }
+        } else b.vx *= m.tarcie;
+        if (!planeta && Math.abs(b.vx) < 0.08 && Math.abs(b.vy) < 0.95 && ny < -0.5) { b.vy = 0; b.vx = 0; b.omega *= 0.6; }
       }
 
-      b.vx *= (G.tryb === 'zero' ? 0.998 : 0.995);
-      b.vy *= (G.tryb === 'zero' ? 0.998 : 0.995);
+      const opor = planeta ? 1 : G.tryb === 'zero' ? 0.998 : 0.995; // w kosmosie nic nie hamuje
+      b.vx *= opor; b.vy *= opor;
+      const px0 = b.x - SX, py0 = b.y - SY;
       b.x += b.vx; b.y += b.vy; b.kat += b.omega;
 
-      if (b.x < r + 1) { b.x = r + 1; b.vx = Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
-      if (b.x > W - r - 1) { b.x = W - r - 1; b.vx = -Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
-      if (b.y < r + 1) { b.y = r + 1; b.vy = Math.abs(b.vy) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vy) * 0.2); }
-      if (b.y > H - r - 1) { b.y = H - r - 1; b.vy = -Math.abs(b.vy) * m.sprezystosc; b.vx *= m.tarcie; }
+      if (planeta) {
+        if (nWoda + nPiasek + nTwarde + nGlina > 0 || chwycona === b) { b.obieg = 0; b.tor = null; }
+        else {
+          const qx = b.x - SX, qy = b.y - SY, bylo = Math.floor(Math.abs(b.obieg || 0) / (Math.PI * 2));
+          b.obieg = (b.obieg || 0) + Math.atan2(px0 * qy - py0 * qx, px0 * qx + py0 * qy);
+          if (bylo === 0 && Math.abs(b.obieg) >= Math.PI * 2 && b.rzucona) { b.rzucona = false; pokazKom('Pełne okrążenie!'); wyslijDoJaskini({ type: 'event', level: 'info', text: `${m.nazwa} na orbicie: pełne okrążenie` }); }
+        }
+        if (chwycona === b) b.smuga = []; // smuga pokazuje lot, nie wodzenie ręką
+        else if ((numerKroku & 1) === 0) { (b.smuga ||= []).push(b.x, b.y); if (b.smuga.length > 72) b.smuga.splice(0, 2); }
+        continue;
+      }
+      if (b.smuga) { b.smuga = null; b.tor = null; b.obieg = 0; }
+
+      // Bryła, która wraca z kosmosu po zmianie grawitacji, wsuwa się na stół; zwykłe odbicie od ściany zostaje odbiciem.
+      const lewa = r + 1 - b.x, prawa = b.x - (W - r - 1), gorna = r + 1 - b.y, dolna = b.y - (H - r - 1);
+      if (lewa > 14) { b.x += lewa * 0.16; b.vx = 0; } else if (lewa > 0) { b.x = r + 1; b.vx = Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
+      if (prawa > 14) { b.x -= prawa * 0.16; b.vx = 0; } else if (prawa > 0) { b.x = W - r - 1; b.vx = -Math.abs(b.vx) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vx) * 0.2); }
+      if (gorna > 14) { b.y += gorna * 0.16; b.vy = 0; } else if (gorna > 0) { b.y = r + 1; b.vy = Math.abs(b.vy) * m.sprezystosc; b.uderzenie = Math.max(b.uderzenie, Math.abs(b.vy) * 0.2); }
+      if (dolna > 14) { b.y -= dolna * 0.16; b.vy = 0; } else if (dolna > 0) { b.y = H - r - 1; b.vy = -Math.abs(b.vy) * m.sprezystosc; b.vx *= m.tarcie; }
+    }
+    if (G.tryb === 'planeta') {
+      const zostaje = bryly.filter((b) => {
+        const d = Math.hypot(b.x - SX, b.y - SY);
+        return b === chwycona || d < DALEKO || (d < NAJDALEJ && (b.vx * b.vx + b.vy * b.vy) / 2 < GM / d);
+      });
+      if (zostaje.length !== bryly.length) { bryly = zostaje; pokazKom('Kula uciekła w kosmos (Ctrl+Z cofa rzut)'); zaplanujZapis(500); }
+      if (numerKroku % 15 === 0) zmierzPlanete();
     }
 
     for (let i = 0; i < bryly.length; i++) {
@@ -1169,6 +1339,12 @@
           a.omega += (los() - 0.5) * 0.08; b.omega += (los() - 0.5) * 0.08;
           const u = Math.min(1, Math.abs(vn) * 0.28);
           a.uderzenie = Math.max(a.uderzenie, u); b.uderzenie = Math.max(b.uderzenie, u);
+          for (const c of [a, b]) { c.tor0 = !!c.tor && (c.tor.los === 'orbita' || c.tor.los === 'leci'); c.tor = null; }
+          // Z pomocą stuknięcie zmienia tor obu kul, ale żadnej nie strąca: układ księżyców trwa, aż ktoś go ruszy ręką.
+          if (pomoc && vn < -0.25 && GRAWITACJE[gIdx].tryb === 'planeta') for (const c of [a, b]) {
+            const p = c === chwycona || !c.tor0 ? null : poprawRzut(c.x, c.y, c.vx, c.vy, c.r, c.obieg < 0 ? -1 : 1);
+            if (p) { c.vx = p[0]; c.vy = p[1]; }
+          }
         }
       }
     }
@@ -1179,21 +1355,46 @@
   const ctx = cv.getContext('2d', { alpha: false });
   const off = document.createElement('canvas');
   off.width = W; off.height = H;
-  const octx = off.getContext('2d', { alpha: false });
+  const octx = off.getContext('2d'); // w Planecie puste miejsca są przezroczyste, żeby było widać kosmos pod spodem
   const img = octx.createImageData(W, H);
   const px = img.data;
 
   let licznikWoda = 0, licznikPiasek = 0, licznikPara = 0;
 
+  // Kamera. W Planecie płótno zajmuje całe okno, a widok oddala się tak, żeby zmieścił się cały tor każdej kuli: patrzymy
+  // na orbity, nie na kule, więc obraz stoi, gdy one krążą. Gdy kula jest w ręce, kamera stoi w miejscu. W innych
+  // grawitacjach stół wypełnia płótno jak dotąd.
+  const widok = { k: 1, ox: 0, oy: 0, sx: 1, sy: 1 };
+  const wPlanecie = () => GRAWITACJE[gIdx].tryb === 'planeta';
+  function ustawWidok(plynnie = true) {
+    const cw = cv.width, ch = cv.height;
+    if (!wPlanecie()) { widok.k = 1; widok.sx = cw / W; widok.sy = ch / H; widok.ox = widok.oy = 0; return; }
+    const s0 = Math.min(cw / W, ch / H), zapas = 16 * Math.min(2, window.devicePixelRatio || 1);
+    if (!chwycona) {
+      let cel = Math.min(1, (ch / 2) / (124 * s0), (cw / 2) / (116 * s0));
+      for (const b of bryly) if (b.tor && b.tor.los !== 'ucieknie') cel = Math.min(cel, (cw / 2 - zapas) / (b.tor.dalX * s0), (ch / 2 - zapas) / (b.tor.dalY * s0));
+      cel = Math.max(0.24, cel);
+      widok.k = plynnie ? widok.k + (cel - widok.k) * 0.06 : cel;
+    }
+    widok.sx = widok.sy = s0 * widok.k;
+    widok.ox = cw / 2 - SX * widok.sx; widok.oy = ch / 2 - SY * widok.sy;
+  }
+  const ulamek = (n) => n - Math.floor(n);
+  const GWIAZDY = Array.from({ length: 110 }, (_, i) => [ulamek(Math.sin(i * 12.9898 + 1) * 43758.5453) - 0.5, ulamek(Math.sin(i * 78.233 + 2) * 12543.123) - 0.5, ulamek(Math.sin(i * 37.719 + 3) * 9631.77)]);
+  const KOLOR_BRYL = { bazalt: '155, 166, 191', boja: '214, 148, 88', kauczuk: '232, 106, 90' };
+  const LOS_RZUTU = { orbita: ['orbita', '#4ec981'], spadnie: ['spadnie', '#ff9d42'], ucieknie: ['ucieknie', '#7fb4ff'], leci: ['daleki tor', '#4ec981'] };
+
   function rysuj() {
     let wodaN = 0, piasekN = 0, paraN = 0;
     const bgR = tloRGB[0], bgG = tloRGB[1], bgB = tloRGB[2];
     const G = GRAWITACJE[gIdx];
+    const planeta = G.tryb === 'planeta';
 
     for (let i = 0; i < N; i++) {
       const t = typ[i];
       const p = i << 2;
       if (t === PUSTE) {
+        if (planeta) { px[p + 3] = 0; continue; }
         const y = (i / W) | 0;
         const d = (y / H) * (ciemnyMotyw ? 14 : -10);
         px[p]     = Math.max(0, Math.min(255, bgR + d));
@@ -1204,7 +1405,12 @@
       }
       const v = wariant[i];
       const szum = ((v & 31) - 16);
-      const goraPusta = i >= W && typ[i - W] === PUSTE;
+      let goraPusta = i >= W && typ[i - W] === PUSTE;
+      if (planeta) { // „góra” na planecie to strona od środka: brzeg świeci dookoła, nie tylko u szczytu
+        const gx = (i % W) - SX, gy = ((i / W) | 0) - SY;
+        const s = Math.abs(gx) > Math.abs(gy) ? (gx > 0 ? 1 : -1) : (gy > 0 ? W : -W);
+        goraPusta = i + s >= 0 && i + s < N && typ[i + s] === PUSTE;
+      }
       const cienGory = goraPusta ? 18 : 0;
 
       if (t === PIASEK) {
@@ -1224,7 +1430,7 @@
         px[p + 2] = Math.min(255, 58  + (szum >> 3));
       } else if (t === WODA) {
         wodaN++;
-        const gleb = (i >= W * 10 && typ[i - W * 10] === WODA) ? -22 : (i >= W * 4 && typ[i - W * 4] === WODA) ? -10 : 0;
+        const gleb = planeta ? (odSrodka[i] < rPlanety - 8 ? -22 : odSrodka[i] < rPlanety - 3 ? -10 : 0) : (i >= W * 10 && typ[i - W * 10] === WODA) ? -22 : (i >= W * 4 && typ[i - W * 4] === WODA) ? -10 : 0;
         const piana = Math.min(68, (Math.abs(vx[i]) + Math.abs(vy[i])) * 18 + (goraPusta ? 34 : 0));
         px[p]     = Math.max(0, Math.min(255, 36 + gleb * 0.5 + piana + (szum >> 3)));
         px[p + 1] = Math.max(0, Math.min(255, 142 + gleb * 0.7 + piana * 0.9 + (szum >> 2)));
@@ -1255,24 +1461,31 @@
     licznikWoda = wodaN; licznikPiasek = piasekN; licznikPara = paraN;
     octx.putImageData(img, 0, 0);
 
-    const cw = cv.width, ch = cv.height;
-    const sx = cw / W, sy = ch / H, sc = Math.min(sx, sy);
+    const cw = cv.width, ch = cv.height, gest = Math.min(2, window.devicePixelRatio || 1);
+    if (planeta) { let wolno = 3; for (const b of bryly) if (b !== chwycona && !b.tor && wolno > 0) { b.tor = torLotu(b.x, b.y, b.vx, b.vy, b.r); wolno--; } }
+    ustawWidok();
+    const { sx, sy, ox, oy } = widok, sc = Math.min(sx, sy);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, cw, ch);
-
-    if (G.tryb === 'planeta') {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(240, 168, 75, 0.22)';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([4, 6]);
-      ctx.beginPath();
-      ctx.arc(W * 0.5 * sx, H * 0.5 * sy, 56 * sc, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    if (!planeta) ctx.drawImage(off, 0, 0, cw, ch);
+    else {
+      ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`;
+      ctx.fillRect(0, 0, cw, ch);
+      const glebia = 0.82 + 0.5 * widok.k, bok = Math.max(cw, ch) * 1.25; // gwiazdy są daleko: przy oddalaniu ruszają się mniej niż planeta
+      ctx.fillStyle = ciemnyMotyw ? '#dfe6ff' : '#5b6478';
+      for (const [gx, gy, j] of GWIAZDY) { ctx.globalAlpha = (ciemnyMotyw ? 0.16 : 0.1) + j * j * (ciemnyMotyw ? 0.5 : 0.28); const w = (j > 0.8 ? 2 : 1) * gest; ctx.fillRect(Math.round(cw / 2 + gx * bok * glebia), Math.round(ch / 2 + gy * bok * glebia), w, w); }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(off, ox, oy, W * sx, H * sy);
+      rysujTory(ox, oy, sc, gest);
     }
 
     for (const b of bryly) {
-      const bx = b.x * sx, by = b.y * sy, br = b.r * sc;
+      const bx = ox + b.x * sx, by = oy + b.y * sy, br = b.r * sc;
+      if (planeta && (bx < -br || by < -br || bx > cw + br || by > ch + br)) { // poza widokiem: strzałka na brzegu mówi, gdzie jest
+        const kx = Math.max(14 * gest, Math.min(cw - 14 * gest, bx)), ky = Math.max(14 * gest, Math.min(ch - 14 * gest, by));
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(Math.atan2(by - ky, bx - kx)); ctx.fillStyle = `rgba(${KOLOR_BRYL[b.rodzaj]}, 0.9)`;
+        ctx.beginPath(); ctx.moveTo(8 * gest, 0); ctx.lineTo(-5 * gest, -5 * gest); ctx.lineTo(-5 * gest, 5 * gest); ctx.closePath(); ctx.fill(); ctx.restore();
+        continue;
+      }
       ctx.save();
       ctx.translate(bx, by);
       ctx.rotate(b.kat);
@@ -1348,9 +1561,11 @@
       ctx.restore();
     }
 
+    if (planeta) rysujLos(ox, oy, sc, gest);
+
     if (chwycona) {
-      const bx = chwycona.x * sx, by = chwycona.y * sy;
-      const mx = mysz.x * sx, my = mysz.y * sy;
+      const bx = ox + chwycona.x * sx, by = oy + chwycona.y * sy;
+      const mx = ox + mysz.x * sx, my = oy + mysz.y * sy;
       const rozciag = Math.hypot(mx - bx, my - by);
       ctx.save();
       ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(mx, my);
@@ -1360,14 +1575,68 @@
       ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = akcentCss; ctx.fill();
       ctx.restore();
+    } else if (mysz.nad && narzedzie === 'reka' && !mysz.wcisnieta && (podReka = znajdzBrylePod(mysz.x, mysz.y))) {
+      // ta bryła pójdzie za ręką, gdy teraz naciśniesz
+      ctx.save();
+      ctx.beginPath(); ctx.arc(ox + podReka.x * sx, oy + podReka.y * sy, podReka.r * sc + 5 * gest, 0, Math.PI * 2);
+      ctx.strokeStyle = akcentCss; ctx.globalAlpha = 0.9; ctx.lineWidth = 2 * gest; ctx.stroke();
+      ctx.restore();
     } else if (mysz.nad) {
-      const mx = mysz.x * sx, my = mysz.y * sy;
+      const mx = ox + mysz.x * sx, my = oy + mysz.y * sy;
       const rr = (narzedzie === 'reka' ? promien + 5 : narzedzie === 'bazalt' || narzedzie === 'boja' || narzedzie === 'kauczuk' ? MAT_BRYL[narzedzie].promien : promien) * sc;
       ctx.save();
       ctx.beginPath(); ctx.arc(mx, my, rr, 0, Math.PI * 2);
       ctx.strokeStyle = akcentCss; ctx.globalAlpha = 0.72; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.restore();
     }
+  }
+
+  // Smuga za kulą, jej orbita i, gdy kula jest w ręce, tor, którym poleci po puszczeniu.
+  const kreska = (pkt, ox, oy, s, od = 0) => { ctx.beginPath(); for (let i = od; i < pkt.length; i += 2) { const x = ox + pkt[i] * s, y = oy + pkt[i + 1] * s; if (i === od) ctx.moveTo(x, y); else ctx.lineTo(x, y); } };
+  function ogon(pkt, szer, ox, oy, s, kolor) { // zwęża się ku końcowi, jedna figura, więc nic się na sobie nie ciemni
+    const n = pkt.length / 2, lewy = [], prawy = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1) * 2, c = Math.min(n - 1, i + 1) * 2, dx = pkt[c] - pkt[a], dy = pkt[c + 1] - pkt[a + 1], l = Math.hypot(dx, dy) || 1, w = szer * i / (n - 1);
+      const x = ox + pkt[i * 2] * s, y = oy + pkt[i * 2 + 1] * s;
+      lewy.push(x - dy / l * w, y + dx / l * w); prawy.push(x + dy / l * w, y - dx / l * w);
+    }
+    ctx.beginPath(); ctx.moveTo(lewy[0], lewy[1]);
+    for (let i = 2; i < lewy.length; i += 2) ctx.lineTo(lewy[i], lewy[i + 1]);
+    for (let i = prawy.length - 2; i >= 0; i -= 2) ctx.lineTo(prawy[i], prawy[i + 1]);
+    ctx.closePath(); ctx.fillStyle = kolor; ctx.fill();
+  }
+  let podReka = null; // bryła, którą ręka złapie po naciśnięciu
+  let wRece = null; // { los } zapowiedź z ostatniej klatki z kulą w ręce
+  let poRzucie = null; // { b, los, do } krótka odpowiedź po puszczeniu
+  function rysujTory(ox, oy, s, gest) {
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const b of bryly) {
+      const kolor = KOLOR_BRYL[b.rodzaj];
+      if (b !== chwycona && b.tor && (b.tor.los === 'orbita' || b.tor.los === 'leci')) {
+        kreska(b.tor.pkt, ox, oy, s); ctx.strokeStyle = `rgba(${kolor}, 0.3)`; ctx.lineWidth = 1.2 * gest; ctx.stroke();
+      }
+      if (b.smuga && b.smuga.length > 6) ogon([...b.smuga, b.x, b.y], b.r * 0.8 * s, ox, oy, s, `rgba(${kolor}, 0.26)`);
+    }
+    wRece = null;
+    if (chwycona) {
+      const b = chwycona, [vx0, vy0] = predkoscRzutu(b), t = torLotu(b.x, b.y, vx0, vy0, b.r);
+      wRece = { los: t.los };
+      kreska(t.pkt, ox, oy, s); ctx.strokeStyle = LOS_RZUTU[t.los][1]; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.8 * gest; ctx.setLineDash([6 * gest, 5 * gest]); ctx.stroke(); ctx.setLineDash([]);
+      if (t.los === 'spadnie') { const n = t.pkt.length, x = ox + t.pkt[n - 2] * s, y = oy + t.pkt[n - 1] * s, w = 4.5 * gest; ctx.beginPath(); ctx.moveTo(x - w, y - w); ctx.lineTo(x + w, y + w); ctx.moveTo(x + w, y - w); ctx.lineTo(x - w, y + w); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  function rysujLos(ox, oy, s, gest) {
+    const teraz = performance.now();
+    if (poRzucie && (teraz > poRzucie.do || !bryly.includes(poRzucie.b))) poRzucie = null;
+    const b = chwycona || (poRzucie && poRzucie.b), los = chwycona ? wRece && wRece.los : poRzucie && poRzucie.los;
+    if (!b || !los) return;
+    const [napis, kolor] = LOS_RZUTU[los], x = ox + b.x * s, y = oy + b.y * s - b.r * s - 12 * gest;
+    ctx.save(); ctx.font = `600 ${12 * gest}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(napis).width + 14 * gest, kx = Math.max(w / 2 + 4, Math.min(cv.width - w / 2 - 4, x)), ky = Math.max(14 * gest, y);
+    ctx.globalAlpha = chwycona ? 0.95 : Math.min(0.95, (poRzucie.do - teraz) / 400);
+    ctx.fillStyle = `rgba(${tloRGB[0]}, ${tloRGB[1]}, ${tloRGB[2]}, 0.82)`; ctx.beginPath(); ctx.roundRect(kx - w / 2, ky - 10 * gest, w, 20 * gest, 10 * gest); ctx.fill();
+    ctx.fillStyle = kolor; ctx.fillText(napis, kx, ky + 0.5 * gest); ctx.restore();
   }
 
   // --- Interfejs i zdarzenia ---
@@ -1410,6 +1679,12 @@
     gIdx = ((i % GRAWITACJE.length) + GRAWITACJE.length) % GRAWITACJE.length;
     const G = GRAWITACJE[gIdx];
     odzG.textContent = G.nazwa;
+    if ((GRAWITACJE[poprzedni].tryb === 'planeta') !== (G.tryb === 'planeta')) { dopasujRozmiar(); ustawWidok(false); }
+    const wKosmosie = G.tryb === 'planeta';
+    if (wKosmosie) zmierzPlanete();
+    document.getElementById('sekcjaOrbita').hidden = !wKosmosie;
+    document.getElementById('sOrbityW').hidden = !wKosmosie;
+    document.getElementById('sPodp').textContent = wKosmosie ? 'Złap kulę i pchnij ją w bok: poleci dookoła planety' : 'Chwyć głaz lewym (Ręka) lub prawym';
     for (const b of grawEl.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.i) === gIdx);
     if (!cicho && G.tryb === 'zero' && poprzedni !== gIdx) {
       for (const b of bryly) { b.vy -= 0.9 + los() * 0.7; b.vx += (los() - 0.5) * 1.1; }
@@ -1422,6 +1697,12 @@
     }
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
+  function ustawPomoc(v) {
+    pomoc = !!v;
+    const b = document.getElementById('bPomoc');
+    b.classList.toggle('on', pomoc); b.setAttribute('aria-pressed', String(pomoc));
+  }
+  document.getElementById('bPomoc').onclick = () => { ustawPomoc(!pomoc); pokazKom(pomoc ? 'Pomoc w orbicie włączona' : 'Pomoc wyłączona: liczy się sama ręka'); zaplanujZapis(500); document.activeElement && document.activeElement.blur && document.activeElement.blur(); };
   function ustawPromien(v) {
     promien = Math.max(2, Math.min(20, Math.round(v)));
     rIn.value = String(promien); rVal.textContent = String(promien);
@@ -1448,6 +1729,7 @@
       zapamietajKrok();
       zaladujScene(id);
       pokazKom('Scena: ' + lab);
+      if (id === 'planeta') pokazBaner('Złap kulę i pchnij ją w bok planety. Nową kulę rzucisz narzędziem Kula.', 7000);
       zaplanujZapis(400, true);
       document.activeElement && document.activeElement.blur && document.activeElement.blur();
     };
@@ -1486,6 +1768,11 @@
 
   function punktZ(ev) {
     const r = cv.getBoundingClientRect();
+    if (wPlanecie()) { // poza stołem też jest miejsce: kulę można tam złapać, przenieść i rzucić
+      const x = (((ev.clientX - r.left) / Math.max(1, r.width)) * cv.width - widok.ox) / widok.sx;
+      const y = (((ev.clientY - r.top) / Math.max(1, r.height)) * cv.height - widok.oy) / widok.sy;
+      return [Math.max(-DALEKO, Math.min(W + DALEKO, x)), Math.max(-DALEKO, Math.min(H + DALEKO, y))];
+    }
     return [
       Math.max(0, Math.min(W - 1, ((ev.clientX - r.left) / Math.max(1, r.width)) * W)),
       Math.max(0, Math.min(H - 1, ((ev.clientY - r.top) / Math.max(1, r.height)) * H)),
@@ -1500,10 +1787,11 @@
     zapamietajKrok();
     const [x, y] = punktZ(e);
     mysz.x = mysz.px = x; mysz.y = mysz.py = y;
+    mysz.ruch = [[performance.now(), x, y]];
     mysz.wcisnieta = true; mysz.przycisk = e.button; mysz.nad = true;
     cv.setPointerCapture(e.pointerId);
     if (narzedzie === 'reka' || e.button === 2) {
-      const b = znajdzBrylePod(x, y);
+      const b = znajdzBrylePod(x, y, e.pointerType === 'touch');
       if (b) { chwycona = b; return; }
     }
     if (e.button === 0 && (narzedzie === 'bazalt' || narzedzie === 'boja' || narzedzie === 'kauczuk')) {
@@ -1515,10 +1803,16 @@
   cv.addEventListener('pointermove', (e) => {
     const [x, y] = punktZ(e);
     mysz.x = x; mysz.y = y; mysz.nad = true;
+    if (chwycona) mysz.ruch.push([performance.now(), x, y]);
   });
   const pusc = () => {
-    const bylo = mysz.wcisnieta || !!chwycona;
+    const bylo = mysz.wcisnieta || !!chwycona, b = chwycona;
     mysz.wcisnieta = false; chwycona = null;
+    if (b && wPlanecie()) {
+      [b.vx, b.vy] = predkoscRzutu(b);
+      b.tor = torLotu(b.x, b.y, b.vx, b.vy, b.r); b.obieg = 0; b.rzucona = true;
+      poRzucie = { b, los: b.tor.los, do: performance.now() + 1800 };
+    }
     if (bylo) zaplanujZapis(700);
   };
   cv.addEventListener('pointerup', pusc);
@@ -1543,6 +1837,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const k = e.key.toLowerCase();
     if (k === 'g') { e.preventDefault(); ustawGrawitacje(gIdx + 1); }
+    else if (k === 'o' && wPlanecie()) { e.preventDefault(); document.getElementById('bPomoc').click(); }
     else if (k === 'r') { e.preventDefault(); zapamietajKrok(); zaladujScene(obecnaScena); pokazKom('Reset sceny'); zaplanujZapis(400, true); }
     else if (k === ' ') { e.preventDefault(); bPauza.click(); }
     else { const n = NARZEDZIA.find((x) => x.klaw === k); if (n) ustawNarzedzie(n.id); }
@@ -1555,8 +1850,9 @@
     const dostW = Math.max(120, r.width);
     const dostH = Math.max(80, r.height);
     const skala = Math.min(dostW / W, dostH / H);
-    const cssW = Math.max(120, Math.floor(W * skala));
-    const cssH = Math.max(75, Math.floor(H * skala));
+    const kosmos = wPlanecie(); // w Planecie płótno bierze całe okno, w innych grawitacjach zostaje kształt stołu
+    const cssW = kosmos ? Math.floor(dostW) : Math.max(120, Math.floor(W * skala));
+    const cssH = kosmos ? Math.floor(dostH) : Math.max(75, Math.floor(H * skala));
     cv.style.width = cssW + 'px';
     cv.style.height = cssH + 'px';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1582,6 +1878,9 @@
     return Math.round(e * 10) / 10;
   }
 
+  // na orbicie jest kula, której tor się zamyka, a ona sama już nic nie dotyka
+  const naOrbitach = () => (wPlanecie() ? bryly.filter((b) => b !== chwycona && b.tor && b.tor.los === 'orbita').length : 0);
+
   function wodaPoPrawej() {
     let n = 0;
     for (let y = 0; y < H; y++) for (let x = 112; x < W; x++) if (typ[idx(x, y)] === WODA) n++;
@@ -1600,6 +1899,7 @@
         grawitacja: G.id,
         woda: licznikWoda, piasek: licznikPiasek, para: licznikPara, bryly: bryly.length,
         fps, ruch_bryl: ruchBryl(),
+        ...(wPlanecie() ? { na_orbicie: naOrbitach() } : {}),
       },
     });
   }
@@ -1633,6 +1933,7 @@
         sPiasek.textContent = String(licznikPiasek);
         sPara.textContent = String(licznikPara);
         sBryly.textContent = String(bryly.length);
+        if (wPlanecie()) document.getElementById('sOrbity').textContent = String(naOrbitach());
       }
       if (teraz - ostatniSyg >= 350) {
         ostatniSyg = teraz;
@@ -1656,15 +1957,20 @@
     stan: () => ({
       scena: obecnaScena, nazwa: nazwaPracy, grawitacja: GRAWITACJE[gIdx].id,
       woda: licznikWoda, wodaPoPrawej: wodaPoPrawej(), piasek: licznikPiasek, para: licznikPara,
-      bryly: bryly.map(b => ({ rodzaj: b.rodzaj, x: Math.round(b.x), y: Math.round(b.y), vx: +b.vx.toFixed(2), vy: +b.vy.toFixed(2) })),
+      bryly: bryly.map(b => ({ id: b.id, rodzaj: b.rodzaj, r: b.r, x: +b.x.toFixed(2), y: +b.y.toFixed(2), vx: +b.vx.toFixed(3), vy: +b.vy.toFixed(3), los: b.tor ? b.tor.los : null, okrazenia: +(Math.abs(b.obieg || 0) / Math.PI / 2).toFixed(2) })),
+      pomoc, rPlanety, widok: +widok.k.toFixed(3),
       fps, ruch_bryl: ruchBryl(), przywrocono,
     }),
     zrzutStanu,
     zapiszPamiecTeraz,
+    // dla sprawdzianów z prawdziwą ręką: gdzie na ekranie leży punkt stołu
+    naEkran: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + (widok.ox + x * widok.sx) / cv.width * r.width, r.top + (widok.oy + y * widok.sy) / cv.height * r.height]; },
+    ustaw: (o) => { if (typeof o.pomoc === 'boolean') ustawPomoc(o.pomoc); },
   };
 
   ustawNarzedzie('reka');
   ustawPromien(7);
+  ustawPomoc(true);
   zaladujScene('tama');
   dopasujRozmiar();
   rysuj();
