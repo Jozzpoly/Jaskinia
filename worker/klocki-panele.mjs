@@ -10,12 +10,19 @@
 // Skąd to miejsce dla reszty narzędzia: panel staje na brzegu (position:fixed), a strona dostaje odstęp tej samej grubości
 // (html z lewej i prawej, body na dole), więc zwykły układ się przesuwa. Kto liczy rozmiar w skrypcie, dostaje zwykłe
 // zdarzenie resize, a w stylu ma --jk-lewo, --jk-prawo i --jk-dol.
+// Stare narzędzia (Stół Materii, GIF Maker i prawie każde „bok + praca”) trzymają boki w siatce CSS albo w ramie na 100vh.
+// Samo wyjęcie panelu zostawiłoby tam pustą kolumnę albo wepchnęło płótno w wąską, a dół schowałby pod panelem. Dlatego:
+//   siatki():  tor siatki, w którym stał sam panel, znika (gdy reszta układa się sama) albo ma 0 px (gdy stoi na numerach
+//              linii lub nazwanych polach). Liczone od nowa, gdy zmieni się okno albo zestaw paneli, więc reguły @media żyją;
+//   niskie():  element wysoki dokładnie na całe okno dostaje to okno bez dolnego panelu.
+// W małym oknie środek ma zostać do pracy (80 px): panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno
+// urośnie. Jego zapisany stan się nie zmienia, a panel otwarty ręką albo klawiszem ma pierwszeństwo przed resztą.
 // Stan żyje w atrybutach samego panelu (data-jk-rozmiar, data-jk-zwiniety): narzędzie czyta je i wpisuje, kiedy chce, także
 // później, gdy gospodarz odda mu zapisany stan. Po geście człowieka na panelu idzie CustomEvent „jk:panel” (bąbelkuje).
 // Pasek i uchwyt są osobnym elementem <jk-rama> z własnym cieniem: style narzędzia ich nie psują, a przerysowanie wnętrza
-// panelu (innerHTML) ich nie kasuje. Bez oznaczonych elementów skrypt nie dodaje nic i nie rusza żadnego stylu.
+// panelu (innerHTML) ich nie kasuje. Narzędzie, którego kod nie wspomina o panelach, nie dostaje nawet tego skryptu.
 
-export const STYL_PANELI = ':where([data-jk-panel=lewy],[data-jk-panel=prawy],[data-jk-panel=dolny])'
+const STYL = ':where([data-jk-panel=lewy],[data-jk-panel=prawy],[data-jk-panel=dolny])'
   + '{background:var(--jk-plyta);color:var(--jk-tekst);padding:10px 12px}';
 
 const CIEN = '<style>'
@@ -40,12 +47,12 @@ const CIEN = '<style>'
   + '</style><div class=g><b></b><button>–</button></div><div class=u tabindex=0 role=separator><span></span></div>';
 
 // Wiersze są dla czytającego: przy wczytaniu modułu sklejają się w jeden (każdy kończy się znakiem, po którym wolno skleić).
-export const SKRYPT_PANELI = `
+const SKRYPT = `
 (function(){
 if(window.__jkPanele)return;window.__jkPanele=1;
 var D=document,H=D.documentElement,P=new Map(),byl="",czeka=0,PAS=18,GL=28;
 var MIN={lewy:120,prawy:120,dolny:80},DOM={lewy:260,prawy:260,dolny:200},KL={n:"prawy",t:"lewy"};
-var WL=["position","top","right","bottom","left","width","height","margin","box-sizing","overflow","z-index","min-width","max-width","min-height","max-height","display"];
+var WL=["position","top","right","bottom","left","width","height","margin","box-sizing","overflow","z-index","min-width","max-width","min-height","max-height","border","border-radius","box-shadow","display"],G=[],N=[],klucz="",szer=0,ost=null;
 function str(p){return p.getAttribute("data-jk-panel");}
 function zw(p){var v=p.getAttribute("data-jk-zwiniety");return v!==null&&!/^(0|false|nie)$/.test(v);}
 function roz(p){return parseFloat(p.getAttribute("data-jk-rozmiar"))||DOM[str(p)];}
@@ -53,39 +60,63 @@ function naz(p){return p.getAttribute("data-jk-nazwa")||p.getAttribute("aria-lab
 function daj(p,o){WL.forEach(function(k){if(k in o)p.style.setProperty(k,o[k]);else p.style.removeProperty(k);});}
 function stan(p,z,g){if(z)p.setAttribute("data-jk-zwiniety","");else p.removeAttribute("data-jk-zwiniety");if(g)p.setAttribute("data-jk-rozmiar",g);uklad();}
 function powiedz(p){p.dispatchEvent(new CustomEvent("jk:panel",{bubbles:true,detail:{strona:str(p),nazwa:naz(p),rozmiar:roz(p),zwiniety:zw(p)}}));}
-function przelacz(l){var z=l.some(function(p){return !zw(p);});l.forEach(function(p){if(zw(p)!==z){stan(p,z);powiedz(p);}});}
+function przelacz(l){l=l.filter(function(p){return P.has(p);});var z=l.some(function(p){return !P.get(p).z;});l.forEach(function(p){if(P.get(p).z!==z){if(!z)ost=p;stan(p,z);powiedz(p);}});}
 function rama(p){
 var r=D.createElement("jk-rama"),c=r.attachShadow({mode:"open"}),d=null;c.innerHTML=${JSON.stringify(CIEN)};
 var u=c.querySelector(".u");r.b=c.querySelector("b");r.k=c.querySelector("button");r.u=u;r.t=u.firstChild;
 r.k.onclick=function(){przelacz([p]);};
-u.onpointerdown=function(e){if(e.button)return;e.preventDefault();u.setPointerCapture(e.pointerId);u.className="u c";d={x:e.clientX,y:e.clientY,g:r.g,r:roz(p),z:zw(p)};};
+u.onpointerdown=function(e){if(e.button)return;e.preventDefault();u.setPointerCapture(e.pointerId);u.className="u c";d={x:e.clientX,y:e.clientY,g:r.g,r:roz(p),z:r.z};};
 u.onpointermove=function(e){if(!d)return;var s=str(p),q=s==="lewy"?e.clientX-d.x:s==="prawy"?d.x-e.clientX:d.y-e.clientY;
-if(!d.m&&Math.abs(q)<4)return;d.m=1;var g=Math.round(Math.min(d.g+q,r.x));if(g<MIN[s])stan(p,1,d.r);else stan(p,0,g);};
+if(!d.m&&Math.abs(q)<4)return;d.m=1;var g=Math.round(Math.min(d.g+q,r.x));if(g<MIN[s])stan(p,1,d.r);else{if(r.z)ost=p;stan(p,0,g);}};
 u.onpointerup=u.onpointercancel=function(e){var t=d;d=null;u.className="u";if(!t)return;if(t.m)powiedz(p);else if(t.z&&e.type==="pointerup")przelacz([p]);};
-u.ondblclick=function(){if(!zw(p))przelacz([p]);};
+u.ondblclick=function(){if(!r.z)przelacz([p]);};
 u.onkeydown=function(e){var s=str(p),q={ArrowLeft:s==="prawy"?1:-1,ArrowRight:s==="prawy"?-1:1,ArrowUp:1,ArrowDown:-1}[e.key];
-if(e.key==="Enter")przelacz([p]);else if(q&&/Up|Down/.test(e.key)===(s==="dolny")&&!zw(p)){stan(p,0,Math.max(MIN[s],Math.min(r.g+q*16,r.x)));powiedz(p);}else return;e.preventDefault();};
+if(e.key==="Enter")przelacz([p]);else if(q&&/Up|Down/.test(e.key)===(s==="dolny")&&!r.z){stan(p,0,Math.max(MIN[s],Math.min(r.g+q*16,r.x)));powiedz(p);}else return;e.preventDefault();};
 return r;}
+function tory(s){var w=[],d=0,t="",i;for(i=0;i<s.length;i++){var c=s[i];d+=c==="("?1:c===")"?-1:0;if(c===" "&&!d){w.push(t);t="";}else t+=c;}w.push(t);
+return [].concat.apply([],w.map(function(x){var m=/^repeat[(]([0-9]+), *(.*)[)]$/.exec(x),a=[];if(!m)return x;for(var n=+m[1];n--;)a=a.concat(tory(m[2]));return a;}));}
+function siatki(l){
+G.forEach(function(g){g[0].style.removeProperty(g[1]);});G=[];
+l=l.filter(function(p){return MIN[str(p)];});var y=l.map(function(p){return p.scrollTop;});l.forEach(function(p){daj(p,{});});
+var plan=new Map();l.forEach(function(p){
+var g=p.parentNode,c=getComputedStyle(g),w=str(p)==="dolny",a=w?"top":"left",z=w?"bottom":"right",n="grid-template-"+(w?"rows":"columns");
+if(!/grid/.test(c.display)||/abs|fix/.test(getComputedStyle(p).position)||!g.computedStyleMap)return;
+var px=c.getPropertyValue(n).split(" ").map(parseFloat),t=tory(String(g.computedStyleMap().get(n))),q=p.getBoundingClientRect(),s=(q[a]+q[z])/2,d=parseFloat(w?c.rowGap:c.columnGap)||0;
+if(px.length<2||px.length!==t.length||!q.width)return;
+var o=g.getBoundingClientRect()[a]+parseFloat(c["border-"+a+"-width"])+parseFloat(c["padding-"+a]),inne=[].filter.call(g.children,function(x){var k=getComputedStyle(x);return l.indexOf(x)<0&&k.display!=="none"&&!/abs|fix/.test(k.position);});
+px.forEach(function(v,i){if(s>=o&&s<=o+v&&q[z]-q[a]<=v+2&&!inne.some(function(x){var r=x.getBoundingClientRect();return r[a]>=o-1&&r[z]<=o+v+1;})){
+var k=plan.get(g)||{};plan.set(g,k);k=k[n]=k[n]||{t:t,i:[],auto:inne.some(function(x){return getComputedStyle(x)[w?"gridRowStart":"gridColumnStart"]==="auto";})};k.i.push(i);}
+o+=v+d;});});
+plan.forEach(function(k,g){Object.keys(k).forEach(function(n){var e=k[n],t=e.t.map(function(x,i){return e.i.indexOf(i)<0?x:e.auto?"":"0px";}).join(" ").trim();g.style.setProperty(n,t||"none");G.push([g,n]);});});
+return function(){l.forEach(function(p,i){p.scrollTop=y[i];});};}
+function niskie(l,dol){
+N.forEach(function(e){e.style.maxHeight="";});N=[];if(!dol)return;
+var k=[].slice.call(D.body.children);l.forEach(function(p){for(var e=p.parentNode;e&&e!==D.body;e=e.parentNode)k.push(e);});
+N=k.filter(function(e){return l.indexOf(e)<0&&e.tagName!=="JK-RAMA"&&Math.abs(e.offsetHeight-innerHeight)<2;});N.forEach(function(e){e.style.maxHeight="calc(100vh - "+dol+"px)";});}
 function uklad(){
 czeka=0;var b=D.body;if(!b)return;
 var l=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return MIN[str(p)]||str(p)==="srodek";});
 if(!l.length&&!byl)return;
 P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delete(p);daj(p,{});}});
-var m={lewy:0,prawy:0,dolny:0};
-Object.keys(m).forEach(function(s){l.forEach(function(p){if(str(p)!==s)return;
-var r=P.get(p),bok=s!=="dolny",z=zw(p),o=m[s],n=naz(p),sk=s==="prawy"?" (N)":s==="lewy"?" (T)":"";if(!r)P.set(p,r=rama(p));if(r.parentNode!==b)b.appendChild(r);
-r.x=Math.max(MIN[s],(bok?innerWidth-m.lewy-m.prawy:innerHeight-m.dolny)-80);
-var g=r.g=z?PAS:Math.max(MIN[s],Math.min(roz(p),r.x));m[s]+=g;
+var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),wroc=kl!==klucz&&siatki(l);klucz=kl;
+if(szer!==innerWidth){szer=innerWidth;ost=null;}
+var pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth-80,innerHeight-80];pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
+pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;
+r.z=zw(p)||x<MIN[s]&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
+Object.keys(m).forEach(function(s){pan.forEach(function(p){if(str(p)!==s)return;
+var r=P.get(p),bok=s!=="dolny",z=r.z,g=r.g,o=m[s],n=naz(p),sk=s==="prawy"?" (N)":s==="lewy"?" (T)":"";if(r.parentNode!==b)b.appendChild(r);
+r.x=Math.max(MIN[s],g+wol[+!bok]);m[s]+=g;
 var w=bok?{top:"0px",bottom:"0px",width:g+"px"}:{left:m.lewy+"px",right:m.prawy+"px",height:g+"px"};w[s==="dolny"?"bottom":s==="lewy"?"left":"right"]=o+"px";
 r.style.cssText="all:initial;display:block;position:fixed;pointer-events:none;z-index:51;"+Object.keys(w).map(function(k){return k+":"+w[k];}).join(";");
 r.setAttribute("s",s);r.toggleAttribute("z",z);r.b.textContent=r.t.textContent=n;r.k.title="Zwiń"+sk;r.u.title=z?"Rozwiń: "+n+sk:"Ciągnij, żeby zmienić rozmiar. Dwuklik zwija.";
 r.u.setAttribute("aria-label",n);r.u.setAttribute("aria-orientation",bok?"vertical":"horizontal");
 if(bok)w.top=GL+"px";else w.height=g-GL+"px";
-w.position="fixed";w.margin="0";w.overflow="auto";w["box-sizing"]="border-box";w["z-index"]="50";w["min-width"]=w["min-height"]="0";w["max-width"]=w["max-height"]="none";if(z)w.display="none";daj(p,w);
+w.position="fixed";w.margin="0";w.overflow="auto";w["box-sizing"]="border-box";w["z-index"]="50";w["min-width"]=w["min-height"]="0";w["max-width"]=w["max-height"]="none";w.border=w["border-radius"]="0";w["box-shadow"]="none";if(z)w.display="none";daj(p,w);
 });});
 l.forEach(function(p){if(str(p)==="srodek")daj(p,{position:"fixed",top:"0px",left:m.lewy+"px",width:"calc(100vw - "+(m.lewy+m.prawy)+"px)",height:"calc(100vh - "+m.dolny+"px)",margin:"0","box-sizing":"border-box"});});
 var hs=H.style,bs=b.style;hs.paddingLeft=m.lewy?m.lewy+"px":"";hs.paddingRight=m.prawy?m.prawy+"px":"";
 bs.paddingBottom=bs.boxSizing="";if(m.dolny){bs.paddingBottom="calc("+getComputedStyle(b).paddingBottom+" + "+m.dolny+"px)";bs.boxSizing="border-box";}
+niskie(l,m.dolny);if(wroc)wroc();
 [["lewo","lewy"],["prawo","prawy"],["dol","dolny"]].forEach(function(k){if(l.length)hs.setProperty("--jk-"+k[0],m[k[1]]+"px");else hs.removeProperty("--jk-"+k[0]);});
 var t=l.length?[m.lewy,m.prawy,m.dolny].join():"";if(t!==byl){byl=t;dispatchEvent(new Event("resize"));}
 }
@@ -98,3 +129,9 @@ setTimeout(function(){if(!e.defaultPrevented)przelacz([].slice.call(D.querySelec
 addEventListener("resize",uklad);
 new MutationObserver(function(){if(!czeka){czeka=1;requestAnimationFrame(uklad);}}).observe(D,{childList:true,subtree:true,attributes:true,attributeFilter:["data-jk-panel","data-jk-nazwa","data-jk-rozmiar","data-jk-zwiniety"]});
 })();`.replace(/\n/g, '');
+
+export const WSTAWKA_PANELI = `<style id="jaskinia-panele">${STYL}</style><script id="jaskinia-panele-skrypt">${SKRYPT}</script>`;
+
+// Dom dokłada panele tylko do kodu, który w ogóle o nich mówi (atrybut w HTML albo dataset.jkPanel w skrypcie), więc
+// narzędzie bez paneli dostaje bajt w bajt to, co dotąd.
+export const maPanele = (html) => /data-jk-panel|jkPanel/.test(html);
