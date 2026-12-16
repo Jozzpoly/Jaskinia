@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T15:22Z">
+<html lang="pl" data-build="8.0 2026-12-16T15:29Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T15%3A22Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T15%3A29Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1201,6 +1201,13 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-div:focus-visible { outline: none; }
 .jk.dragging .wbody, .jk.dragging iframe { pointer-events: none; }
 .jk.dragging, .jk.dragging .whead { cursor: grabbing; }
+/* what can be carried onto another window says so under the hand, as the wall's cards do: a plot of the map and a tile of
+   „Do zagrania” (its sign too) show the open hand (his 8 Dec 05:32: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze
+   mogę przesuwać (…) takich guwien jest cała masa”; blind hand I, 16 Dec: they said only „click”). A row of a list keeps
+   „click”: its click opens it; so do the tile's name and its „Zagraj”. While carried, the closed hand */
+.jk .parcel, .jk .play-tile, .jk .play-tile .pt-sig { cursor: grab; }
+.jk .play-tile .pt-name, .jk .play-tile .pt-play { cursor: pointer; }
+.jk.dragging .parcel, .jk.dragging .play-tile, .jk.dragging .play-tile * { cursor: grabbing; }
 .jk.cur-ew, .jk.cur-ew * { cursor: col-resize !important; }
 .jk.cur-ns, .jk.cur-ns * { cursor: row-resize !important; }
 

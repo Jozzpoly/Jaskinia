@@ -351,6 +351,13 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-div:focus-visible { outline: none; }
 .jk.dragging .wbody, .jk.dragging iframe { pointer-events: none; }
 .jk.dragging, .jk.dragging .whead { cursor: grabbing; }
+/* what can be carried onto another window says so under the hand, as the wall's cards do: a plot of the map and a tile of
+   „Do zagrania” (its sign too) show the open hand (his 8 Dec 05:32: „najezdzam na bok sciany, wtedy zmienia mi się wygląd kursora i wiem ze
+   mogę przesuwać (…) takich guwien jest cała masa”; blind hand I, 16 Dec: they said only „click”). A row of a list keeps
+   „click”: its click opens it; so do the tile's name and its „Zagraj”. While carried, the closed hand */
+.jk .parcel, .jk .play-tile, .jk .play-tile .pt-sig { cursor: grab; }
+.jk .play-tile .pt-name, .jk .play-tile .pt-play { cursor: pointer; }
+.jk.dragging .parcel, .jk.dragging .play-tile, .jk.dragging .play-tile * { cursor: grabbing; }
 .jk.cur-ew, .jk.cur-ew * { cursor: col-resize !important; }
 .jk.cur-ns, .jk.cur-ns * { cursor: row-resize !important; }
 
