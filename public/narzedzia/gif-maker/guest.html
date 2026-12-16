@@ -2860,10 +2860,6 @@ function dobryStan(stan) {
     && stan.kolejnosc.every((i) => Number.isInteger(i) && i >= 0 && i < ile);
 }
 
-function razemBajtow(pliki) {
-  return pliki.reduce((suma, p) => suma + (p?.dane?.size || 0), 0);
-}
-
 function odmiana(n, jedna, kilka, wiele) {
   if (n === 1) return jedna;
   return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? kilka : wiele;
@@ -2919,7 +2915,6 @@ function utworzPamiec({ wyslij, zloz, naWynik = () => {}, coIle = 1000, zegar = 
   });
 }
 __e["dobryStan"] = dobryStan;
-__e["razemBajtow"] = razemBajtow;
 __e["opisKlatek"] = opisKlatek;
 __e["opisChwili"] = opisChwili;
 __e["zdanieWrocilo"] = zdanieWrocilo;
@@ -2935,7 +2930,7 @@ const { analyzeSequenceNames, naturalCompare } = __mods["sequence-names"];
 const { frameAtTime } = __mods["playback"];
 const { buildExportSequence, encodeGif } = __mods["gif-engine"];
 const { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } = __mods["rachunki"];
-const { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } = __mods["pamiec"];
+const { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } = __mods["pamiec"];
 
 const importGuard = createImportGuard();
 async function hasPngFileSignature(file) {

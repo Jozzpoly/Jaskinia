@@ -1,7 +1,7 @@
 // Pamięć GIF Makera (pamiec.mjs): tempo wysyłania, kształt stanu i zdania, które on czyta.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, opisChwili, zdanieWrocilo, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs';
+import { LIMIT_PAMIECI, dobryStan, opisKlatek, opisChwili, zdanieWrocilo, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs';
 
 const spokoj = async () => { for (let i = 0; i < 5; i++) await null; };
 function proba(zloz) {
@@ -72,7 +72,6 @@ test('P5. odmowa gospodarza i za duża praca mówią to zdaniem, cudza odpowied�
 
 test('P6. stan o nieznanym kształcie odpada w całości', () => {
   assert.equal(dobryStan(stan()), true);
-  assert.equal(razemBajtow(stan().pliki), 3);
   for (const zly of [null, 'x', [], stan({ v: 2 }), stan({ pliki: [] }), stan({ pliki: [{ nazwa: 'a' }] }), stan({ pliki: [{ dane: new Blob([]) }] }), stan({ kolejnosc: [2] }), stan({ kolejnosc: [0, 0] }), stan({ kolejnosc: undefined })]) assert.equal(dobryStan(zly), false);
 });
 
