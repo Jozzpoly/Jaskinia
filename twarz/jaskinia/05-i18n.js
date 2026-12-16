@@ -170,6 +170,8 @@ const EN = {
   'Kolor: życie projektu w chwili danych': 'Colour: the project\'s life at the moment of the data',
   'Ostatni commit (w chwili danych):': 'Last commit (at the moment of the data):',
   'ustalenia do decyzji': 'findings waiting for a decision',
+  'Ostatnio:': 'Lately:',
+  'W drodze:': 'On the way:',
   'Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.': 'Select a project: click it on the map, in the cadastre, in the list, or pick it at the top.',
   'Szukaj projektu': 'Search for a project',
   'puste': 'empty',
