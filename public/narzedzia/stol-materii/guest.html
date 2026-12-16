@@ -427,7 +427,7 @@
   function predkoscRzutu(b) {
     const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(b.x - SX, b.y - SY)));
     if (h < vk * 0.12) return [0, 0];
-    const v = vk * 1.45 * Math.tanh(h / vk / 2.2), rzut = [hx / h * v, hy / h * v];
+    const v = vk * 1.5 * Math.tanh(h / vk / 2.2), rzut = [hx / h * v, hy / h * v];
     return (pomoc && poprawRzut(b.x, b.y, rzut[0], rzut[1], b.r)) || rzut;
   }
 
