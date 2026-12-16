@@ -807,6 +807,10 @@ const EN = {
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
+  'Zagraj coś z tej rodziny': 'Play something from this family', 'losowy projekt z grą, w oknie gry': 'a random project with a game, in the game window',
+  'Przybliż tę rodzinę': 'Zoom to this family', 'okno przybliża się do niej; 100% w pasku okna wraca': 'the window zooms to it; 100% in the window bar goes back',
+  'Zagraj coś losowego': 'Play something at random', 'jeden z {0} projektów z grą, w oknie gry': 'one of {0} projects with a game, in the game window',
+  'Cała mapa w oknie': 'Whole map in the window', 'przybliżenie 100%': 'zoom 100%', 'Menu okna…': 'Window menu…', 'Los padł na: {0}': 'The dice chose: {0}',
   'Zostaw słowo przy zaznaczonych ({0})': 'Leave a word at the selected ({0})',
   'Zostaw słowo przy tym': 'Leave a word at this',
   // R2 (15 Dec): the guest is told the word will not arrive, with the owner's door next to it; one writing window everywhere

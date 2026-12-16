@@ -347,7 +347,7 @@ function parcelMap(width, height) {
   svg.append(defs);
   const parcels = [];
   for (const d of districts) {
-    const g = s('g', { class: 'district' });
+    const g = s('g', { class: 'district', 'data-fam': d.f.id });
     const pad = 5, top = 22;
     g.append(s('rect', { class: 'district-rule', x: d.x + 1.5, y: d.y + 1.5, width: Math.max(0, d.w - 3), height: Math.max(0, d.h - 3), rx: 3 }));
     const lab = s('text', { class: 'district-label', x: d.x + 9, y: d.y + 16, 'data-maxw': Math.max(0, d.w - 16) });
@@ -1092,7 +1092,7 @@ function kRow(r, open, onOpen) {
 function famGroup(f, rs, open, filtered, onOpen) {
   const key = 'fam:' + f.id, st = senseOf(key);
   const q = st?.status === 'fix' && st.text ? st.text : f.question;
-  return h('section', { class: 'fam', id: 'fam-' + f.id, 'aria-labelledby': 'h-' + f.id },
+  return h('section', { class: 'fam', id: 'fam-' + f.id, 'data-fam': f.id, 'aria-labelledby': 'h-' + f.id },
     h('div', { class: 'fam-h' },
       h('div', null, h('h3', { id: 'h-' + f.id, text: f.name }), h('p', { class: 'q', text: q }), senseBlock(key, f.question, () => render())),
       h('div', { class: 'meta' }, filtered ? `${rs.length} z ${f.repos.length} ${plural(f.repos.length, 'świata', 'światów', 'światów')}` : pl(rs.length, 'świat', 'światy', 'światów'), h('br'),
