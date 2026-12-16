@@ -267,6 +267,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
       cechy: {
         od: { typ: 'tekst', wymagana: true, opis: 'kto proponuje' },
         przez: { typ: 'tekst', opis: 'gdy proponuje gość z okna: kto otworzył to okno' },
+        podpis: { typ: 'tekst', opis: 'kto naprawdę proponuje, gdy propozycję wniósł automat z pliku (np. Fable, Opus Code); pozwala rozróżnić linie pod wspólnym aktorem' },
         co: { typ: 'wybor', wartosci: ['poloz', 'odloz', 'przywroc', 'cofnij'], wymagana: true },
         rodzaj: { typ: 'tekst', wymagana: true, opis: 'rodzaj rzeczy, której dotyczy ruch' },
         tresc: { typ: 'dowolne', wymagana: true, opis: '{obszar, cechy}: to, co ruch chciał zapisać' },

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { OBSERWATOR } from './obserwator.mjs';
+import { TYLKO_PROPOZYCJA } from './srodowisko.mjs';
 import { czytajPlik, dociagnij, rozmowa, zapiszOdpowiedzi, ADRES_ROZMOWY, CO_ILE_MS, KLUCZ_POBRANIA, REPO_ROZMOWY } from './rozmowa.mjs';
 
 const ADRES = 'https://jaskinia.przyklad.test';
@@ -305,4 +306,160 @@ test('RZ11. słowo przyjęte z cudzej propozycji nie jest jego uwagą: nie stoi 
   const odp = await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/rz11.md', tekst: plik(w.rzecz, 'Fable', 'odpowiedź pod cudzym słowem') }]);
   assert.equal(odp.nowych, 0);
   assert.match(odp.odrzucone[0].blad, /nie wskazuje jawnej uwagi/);
+});
+
+async function przygotujProjekt(obszar = null) {
+  const o = miejsce();
+  await o.fetch(zad('/api/drzwi/stan'));
+  const proj = await o.srod.ruch('jozz', { op: 'rz-proj-0001', co: 'poloz', rodzaj: 'projekt/1', ...(obszar ? { obszar } : {}),
+    cechy: { nazwa: 'TEstProject', opis: 'Zobaczymy ;p', rodzina: 'nowe' } });
+  assert.equal(proj.ok, true, JSON.stringify(proj));
+  const uwaga = await o.srod.ruch('jozz', { op: 'rz-proj-uw01', co: 'poloz', rodzaj: 'slowo/1',
+    cechy: { tresc: 'Zobaczymy ;p', dotyczy: [proj.rzecz], oko } });
+  assert.equal(uwaga.ok, true, JSON.stringify(uwaga));
+  return { o, proj: proj.rzecz, uwaga: uwaga.rzecz };
+}
+const plikZagraj = (odpowiada_na, od, zagraj, tresc, stan = 'zrobione') =>
+  `---\nodpowiada_na: ${odpowiada_na}\nod: ${od}\nstan: ${stan}\nzagraj: ${zagraj}\n---\n${tresc}\n`;
+
+test('RZ13. pole zagraj: NIGDY nie zmienia projektu bez ręki właściciela (nawet gdy projekt leży w obszarze z prawem prowadzenia); zachowuje cechy i wpuszcza tylko https', async () => {
+  // 1. Walidacja adresu zagraj w czytajPlik
+  const id = 'a'.repeat(26);
+  assert.equal(czytajPlik(plikZagraj(id, 'Fable', 'https://gra.example/v1/', 'Pierwsza wersja.')).zagraj, 'https://gra.example/v1/');
+  for (const zly of ['http://bez-s.example/', 'javascript:alert(1)', 'data:text/html,<h1>x</h1>', '/gosc/abcd', 'https://zla spacja.example/', 'https://user:pass@evil.example/']) {
+    assert.match(czytajPlik(plikZagraj(id, 'Fable', zly, 'x')).blad, /zagraj:/, zly);
+  }
+  // 2. Projekt w głównym obszarze: plik z zagraj kładzie słowo i propozycję (wymaga: wlasciciel), nie zmienia samego projektu!
+  const { o, proj, uwaga } = await przygotujProjekt();
+  const przed = o.srod.rzecz(proj);
+  const w = await zapiszOdpowiedzi(o, [{ sciezka: 'jaskinia/slowa/rz13-fable.md', tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v1/', 'Pierwsza gra do kliknięcia.') }]);
+  assert.equal(w.nowych, 1, JSON.stringify(w));
+  assert.equal(w.propozycji, 1, JSON.stringify(w));
+  assert.equal(o.srod.rzecz(proj).wersja, przed.wersja, 'projekt nie został zmieniony bez ręki właściciela');
+  assert.equal(o.srod.rzecz(proj).cechy.zagraj, undefined);
+  const props = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 });
+  assert.equal(props.length, 1);
+  assert.equal(props[0].cechy.od, OBSERWATOR);
+  assert.equal(props[0].cechy.podpis, 'Fable');
+  assert.equal(props[0].cechy.wymaga, 'wlasciciel');
+  assert.deepEqual(props[0].cechy.tresc.cechy, { nazwa: 'TEstProject', opis: 'Zobaczymy ;p', rodzina: 'nowe', zagraj: 'https://fable.example/v1/' });
+  // Obserwator ani inny agent NIE może przyjąć propozycji; dopiero właściciel ją przyjmuje
+  const obsPrzyjm = await o.srod.ruch(OBSERWATOR, { op: 'rz13-obs-pr1', co: 'przyjmij', propozycja: props[0].id });
+  assert.equal(obsPrzyjm.ok, false);
+  await o.srod.ruch('jozz', { op: 'rz13-ucz-ag1', co: 'poloz', rodzaj: 'uczestnik/1', cechy: { imie: 'agent-b', rola: 'agent' } });
+  const agPrzyjm = await o.srod.ruch('agent-b', { op: 'rz13-ag-pr01', co: 'przyjmij', propozycja: props[0].id });
+  assert.equal(agPrzyjm.ok, false);
+  const jozzPrzyjm = await o.srod.ruch('jozz', { op: 'rz13-jozz-p1', co: 'przyjmij', propozycja: props[0].id });
+  assert.equal(jozzPrzyjm.ok, true, JSON.stringify(jozzPrzyjm));
+  assert.deepEqual(o.srod.rzecz(proj).cechy, { nazwa: 'TEstProject', opis: 'Zobaczymy ;p', rodzina: 'nowe', zagraj: 'https://fable.example/v1/' });
+  // 3. Nawet gdy projekt leży w obszarze „Nowe” (gdzie agenci/automat prowadzą), TYLKO_PROPOZYCJA nadal tworzy propozycję i blokuje przyjęcie przez agenta!
+  const o2 = miejsce();
+  await o2.fetch(zad('/api/drzwi/stan'));
+  const nowe = o2.rdzen.meta('obszar_nowe');
+  const pNowe = await o2.srod.ruch('jozz', { op: 'rz13-pnowe01', co: 'poloz', rodzaj: 'projekt/1', obszar: nowe, cechy: { nazwa: 'WNowym', opis: 'x' } });
+  const uNowe = await o2.srod.ruch('jozz', { op: 'rz13-unowe01', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'zrób', dotyczy: [pNowe.rzecz] } });
+  await o2.srod.ruch('jozz', { op: 'rz13-ag-n001', co: 'poloz', rodzaj: 'uczestnik/1', cechy: { imie: 'agent-c', rola: 'agent' } });
+  const wn = await zapiszOdpowiedzi(o2, [{ sciezka: 'jaskinia/slowa/rz13-nowe.md', tekst: plikZagraj(uNowe.rzecz, 'Fable', 'https://nowe.example/gra/', 'Gra w Nowym.') }]);
+  assert.equal(wn.propozycji, 1, JSON.stringify(wn));
+  assert.equal(o2.srod.rzecz(pNowe.rzecz).cechy.zagraj, undefined, 'w obszarze Nowe też nie zmienia bez ręki właściciela');
+  const prNowe = o2.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: pNowe.rzecz }, limit: 10 })[0];
+  assert.equal(prNowe.cechy.wymaga, 'wlasciciel');
+  const agNowe = await o2.srod.ruch('agent-c', { op: 'rz13-ag-prn1', co: 'przyjmij', propozycja: prNowe.id });
+  assert.equal(agNowe.ok, false, 'agent nie przyjmie propozycji z wymaga: wlasciciel nawet w obszarze Nowe');
+  assert.equal(agNowe.status, 403);
+  // 4. Uwaga, która NIE dotyczy projekt/1, odrzuca plik z zagraj zanim położy słowo
+  const { o: o3, uwaga: uNotatka } = await przygotuj();
+  const bezProj = await zapiszOdpowiedzi(o3, [{ sciezka: 'jaskinia/slowa/rz13-bezproj.md', tekst: plikZagraj(uNotatka, 'Fable', 'https://x.example/', 'x') }]);
+  assert.equal(bezProj.nowych, 0);
+  assert.match(bezProj.odrzucone[0].blad, /projekt\/1/);
+});
+
+test('RZ14. odrzucona propozycja z zagraj: NIE wraca przy ponownym czytaniu tego samego pliku, nawet po edycji projektu przez właściciela', async () => {
+  const { o, proj, uwaga } = await przygotujProjekt();
+  const pl = [{ sciezka: 'jaskinia/slowa/rz14-fable.md', tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/odrzuc/', 'Spróbuj to.') }];
+  const w1 = await zapiszOdpowiedzi(o, pl);
+  assert.equal(w1.nowych, 1);
+  assert.equal(w1.propozycji, 1);
+  const pr = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 })[0];
+  const odrz = await o.srod.ruch('jozz', { op: 'rz14-odrzuc1', co: 'odrzuc', propozycja: pr.id, powod: 'nie ten kierunek' });
+  assert.equal(odrz.ok, true, JSON.stringify(odrz));
+  // Właściciel zmienia opis projektu w międzyczasie
+  const rz = o.srod.rzecz(proj);
+  await o.srod.ruch('jozz', { op: 'rz14-ed-0001', co: 'poloz', rzecz: proj, rodzaj: 'projekt/1', wersja: rz.wersja, cechy: { ...rz.cechy, opis: 'Inny opis po odrzuceniu' } });
+  // Ponowne wczytanie tego samego pliku: zero nowych, zero odrzuceń, zero wracającej propozycji!
+  const w2 = await zapiszOdpowiedzi(o, pl);
+  assert.equal(w2.nowych, 0, JSON.stringify(w2));
+  assert.equal(w2.propozycji, undefined);
+  assert.equal(w2.odrzucone, undefined);
+  assert.equal(o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 }).length, 0);
+});
+
+test('RZ15. dwie linie (Fable i Opus czatu) nie kolidują przez od: obserwator (brak 409), nowszy plik tej samej linii wycofuje jej starszą, a ponowny przebieg niczego nie cofa; TYLKO_PROPOZYCJA nie wzmacnia odmowy', async () => {
+  const { o, proj, uwaga } = await przygotujProjekt();
+  const pF1 = { sciezka: 'jaskinia/slowa/rz15-1-fable-v1.md', tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v1/', 'Fable v1') };
+  const pO1 = { sciezka: 'jaskinia/slowa/rz15-2-opus-v1.md', tekst: plikZagraj(uwaga, 'Opus czatu', 'https://opus.example/v1/', 'Opus v1') };
+  const w1 = await zapiszOdpowiedzi(o, [pF1, pO1]);
+  assert.equal(w1.nowych, 2, JSON.stringify(w1));
+  assert.equal(w1.propozycji, 2, JSON.stringify(w1));
+  let czekaja = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 });
+  assert.deepEqual(czekaja.map((x) => x.cechy.podpis).sort(), ['Fable', 'Opus czatu'], 'obie linie czekają równolegle bez 409');
+  const idF1 = czekaja.find((x) => x.cechy.podpis === 'Fable').id;
+  const idO1 = czekaja.find((x) => x.cechy.podpis === 'Opus czatu').id;
+  // Nowszy plik od Fable wycofuje starszą propozycję Fable i kładzie v2; propozycja Opusa czatu nietknięta!
+  const pF2 = { sciezka: 'jaskinia/slowa/rz15-3-fable-v2.md', tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v2/', 'Fable v2') };
+  const w2 = await zapiszOdpowiedzi(o, [pF1, pO1, pF2]);
+  assert.equal(w2.nowych, 1, JSON.stringify(w2));
+  assert.equal(w2.propozycji, 1, JSON.stringify(w2));
+  assert.equal(o.srod.rzecz(idF1).cechy.stan, 'wycofana', 'starsza propozycja Fable wycofana');
+  assert.equal(o.srod.rzecz(idO1).cechy.stan, 'czeka', 'propozycja Opusa czatu zostaje nietknięta');
+  czekaja = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 });
+  assert.equal(czekaja.length, 2);
+  assert.equal(czekaja.find((x) => x.cechy.podpis === 'Fable').cechy.tresc.cechy.zagraj, 'https://fable.example/v2/');
+  // Ponowny przebieg całej listy [pF1, pO1, pF2]: stare pF1 NIE cofa nowszego pF2!
+  const w3 = await zapiszOdpowiedzi(o, [pF1, pO1, pF2]);
+  assert.equal(w3.nowych, 0, JSON.stringify(w3));
+  assert.equal(o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 }).length, 2);
+  // TYLKO_PROPOZYCJA nie wzmacnia odmowy (np. uczestnik bez prawa / zamknięty obszar z ile_wolno: nic)
+  const zamk = await o.srod.ruch('jozz', { op: 'rz15-obs-nic', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'TylkoJozz', ile_wolno: 'nic', widzi: 'wszyscy' } });
+  const pNic = await o.srod.ruch('jozz', { op: 'rz15-p-nic01', co: 'poloz', rodzaj: 'projekt/1', obszar: zamk.rzecz, cechy: { nazwa: 'Tajny' } });
+  await o.srod.ruch('jozz', { op: 'rz15-ucz-ag2', co: 'poloz', rodzaj: 'uczestnik/1', cechy: { imie: 'agent-nic', rola: 'agent' } });
+  const odm = await o.srod.ruch('agent-nic', { op: 'rz15-odm-001', co: 'poloz', rzecz: pNic.rzecz, rodzaj: 'projekt/1', obszar: zamk.rzecz, wersja: pNic.wersja, cechy: { nazwa: 'Tajny', zagraj: 'https://x.example/' } }, { slad: 'proba', tylkoPropozycja: TYLKO_PROPOZYCJA, podpis: 'Fable' });
+  assert.equal(odm.ok, false, 'TYLKO_PROPOZYCJA nie zamienia odmowy w propozycję');
+  assert.equal(odm.status, 403);
+});
+
+test('RZ16. druga linia #236: poprawiony plik z nowym zagraj zastępuje stary, URL kanonizuje cyrylicę i BiDi, rozszerzone zakazane podpisy, TYLKO_PROPOZYCJA blokuje kopiuj/przyjmij, opis nie myli z prawami', async () => {
+  // 1. Kanonizacja URL (punycode + procentowe BiDi RLO)
+  const id = 'a'.repeat(26);
+  const cyr = czytajPlik(plikZagraj(id, 'Fable', 'https://j\u0430skinia.test/\u202Egra', 'x'));
+  assert.match(cyr.zagraj, /^https:\/\/xn--.*\/%E2%80%AEgra$/, cyr.zagraj);
+  // 2. Zakazane podpisy (J0zz, Wlasciciel domu, Twoja Jaskinia, srodowisko, dom)
+  const { o, proj, uwaga } = await przygotujProjekt();
+  for (const zlyOd of ['J0zz', 'Wlasciciel domu', 'Twoja Jaskinia', 'srodowisko', 'dom', 'system']) {
+    const r = await zapiszOdpowiedzi(o, [{ sciezka: `jaskinia/slowa/rz16-od-${zlyOd.replace(/\s+/g, '')}.md`, tekst: plikZagraj(uwaga, zlyOd, 'https://a.example/', 'x') }]);
+    assert.equal(r.nowych, 0, zlyOd);
+    assert.match(r.odrzucone[0].blad, /podpis agenta/, zlyOd);
+  }
+  // 3. Poprawiony ten sam plik (nowy adres zagraj w tym samym pliku) wycofuje starą i kładzie nową; poprzedni wycofany adres nie wraca
+  const sciezka = 'jaskinia/slowa/rz16-edit.md';
+  const w1 = await zapiszOdpowiedzi(o, [{ sciezka, tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v1/', 'v1') }]);
+  assert.equal(w1.nowych, 1);
+  assert.equal(w1.propozycji, 1);
+  const w2 = await zapiszOdpowiedzi(o, [{ sciezka, tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v2/', 'v2') }]);
+  assert.equal(w2.nowych, 0, 'słowo z tego pliku już leży');
+  assert.equal(w2.propozycji, 1, 'nowy adres z poprawionego pliku składa propozycję');
+  const czekaja = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 });
+  assert.equal(czekaja.length, 1);
+  assert.equal(czekaja[0].cechy.tresc.cechy.zagraj, 'https://fable.example/v2/');
+  // 4. Opis (/co-tu-jest) pokazuje podpis z pliku i nie mówi „ZMIENIA PRAWA ALBO UCZESTNIKÓW” dla projekt/1
+  const tekst = await o.fetch(zad('/co-tu-jest', { kto: 'jozz' })).then((r) => r.text());
+  assert.match(tekst, /Fable \(podpis z pliku, przez obserwator\) \[przyjmuje tylko właściciel\]/);
+  assert.doesNotMatch(tekst, /ZMIENIA PRAWA ALBO UCZESTNIKÓW/);
+  // 5. TYLKO_PROPOZYCJA odmawia dla co innych niż poloz/odloz/przywroc/cofnij (np. kopiuj, przyjmij)
+  const kop = await o.srod.ruch('jozz', { op: 'rz16-kop-001', co: 'kopiuj', rzecz: proj }, { slad: 'proba', tylkoPropozycja: TYLKO_PROPOZYCJA });
+  assert.equal(kop.ok, false);
+  assert.equal(kop.status, 403);
+  const prz = await o.srod.ruch('jozz', { op: 'rz16-prz-001', co: 'przyjmij', propozycja: czekaja[0].id }, { slad: 'proba', tylkoPropozycja: TYLKO_PROPOZYCJA });
+  assert.equal(prz.ok, false);
+  assert.equal(prz.status, 403);
 });

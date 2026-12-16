@@ -1463,8 +1463,8 @@
           const r = ja ? ruchyPropozycji(p.id, co, 'odm:' + p.id) : null;
           return el('li', {}, el('div', {}, el('a', { href: '/rzecz/' + p.id, tekst: co }),
             // propozycja, która zmienia prawa albo uczestników, ma inną wagę niż zmiana nazwy: mówi to od razu
-            p.wymaga === 'wlasciciel' ? el('span', { klasa: 'nowe', tekst: ' zmienia prawa albo uczestników' }) : null,
-            el('span', { klasa: 'bok', tekst: ` propozycja od ${p.od} · ${kiedy(p.kiedy)}` }), r ? r.pudlo : null),
+            p.wymaga === 'wlasciciel' ? el('span', { klasa: 'nowe', tekst: p.rodzaj === 'obszar/1' || p.rodzaj === 'uczestnik/1' ? ' zmienia prawa albo uczestników' : ' przyjmuje tylko właściciel' }) : null,
+            el('span', { klasa: 'bok', tekst: ` propozycja od ${p.podpis ? `${p.podpis} (podpis z pliku)` : p.od} · ${kiedy(p.kiedy)}` }), r ? r.pudlo : null),
             r ? r.ruchy : null);
         })),
       ja ? null : el('p', { klasa: 'ciche', tekst: 'Rozstrzyga właściciel. Jeśli to Ty: wejdź guzikiem na górze strony.' })));

@@ -38,6 +38,12 @@ const przezZ = (x) => (x && typeof x === 'object' && typeof x.przez === 'string'
 // odłożone urządzenie albo cofnąć wyjście, i wtedy odłożenie ani wyjście nie zamykały już skradzionego ciastka.
 export const Z_DRZWI = Symbol('drzwi');
 const zDrzwi = (x) => !!x && typeof x === 'object' && x.zDrzwi === Z_DRZWI;
+// Znak „tylko propozycja” (16 XII 2026): wewnętrzne drogi automatu (np. pole zagraj: z pliku odpowiedzi w rozmowa.mjs)
+// dokładają ten symbol, żeby ruch NIGDY nie wykonał się ze skutkiem nawet ręką automatu z prawem prowadzenia. Symbol
+// nie przejdzie przez HTTP ani JSON i może wyłącznie osłabić prawo (ze skutku na propozycję dla właściciela), nigdy wzmocnić.
+export const TYLKO_PROPOZYCJA = Symbol('tylko-propozycja');
+const tylkoPropozycja = (x) => !!x && typeof x === 'object' && x.tylkoPropozycja === TYLKO_PROPOZYCJA;
+const podpisZ = (x) => (tylkoPropozycja(x) && typeof x.podpis === 'string' && x.podpis.trim() ? x.podpis.trim().slice(0, 60) : null);
 const DRZWI_ZAMKNIETE = 'obszar Drzwi zmieniają tylko drzwi i zasiew: ręką, także właściciela, nie da się go otworzyć, przenieść, odłożyć ani zmienić (inaczej sesja właściciela, także skradziona, wystawiłaby obcym identyfikatory jego urządzeń)';
 const TYLKO_DRZWI = 'poświadczenie do drzwi zakładają i zmieniają tylko drzwi (/api/drzwi/); ręką, także właściciela, wolno je tylko odłożyć, a odłożonego nie da się przywrócić ani cofnąć (inaczej odłożenie urządzenia albo wyjście dałoby się odwrócić cudzą ręką z sesją właściciela)';
 
@@ -1240,7 +1246,7 @@ export class Srodowisko {
   }
 
   // --- ruchy ----------------------------------------------------------------------------------------------------
-  async ruch(kto, cialo, { slad = null, gosc = null, drzwi = null } = {}) {
+  async ruch(kto, cialo, { slad = null, gosc = null, drzwi = null, tylkoPropozycja: tp = null, podpis = null } = {}) {
     if (kto && !poprawneImie(kto)) return blad(401, 'nieznany wykonawca');
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (kto && kto.startsWith(PRZEDROSTEK_GOSCIA)) return blad(403, `imiona zaczynające się od ${PRZEDROSTEK_GOSCIA} należą do gości w oknach; uczestnik z kluczem nie działa pod takim imieniem`);
@@ -1258,7 +1264,14 @@ export class Srodowisko {
     // Ruch z okna: aktorem jest gość (gosc-<id jego rzeczy>), a ten, kto otworzył okno, zostaje przy akcie jako kontekst.
     // Dziennik nie mówi wtedy, że uczestnik zrobił coś, co zrobiło narzędzie w jego oknie. Prawo liczy się dla obu
     // i wygrywa słabsze (w _zmien); okno, którego nikt nie otworzył kluczem, nie pisze wcale.
-    let aktor = kto, ctx = drzwi === Z_DRZWI ? { slad, zDrzwi: Z_DRZWI } : slad;
+    let aktor = kto;
+    let ctx = drzwi === Z_DRZWI || tp === TYLKO_PROPOZYCJA
+      ? {
+          slad,
+          ...(drzwi === Z_DRZWI ? { zDrzwi: Z_DRZWI } : {}),
+          ...(tp === TYLKO_PROPOZYCJA ? { tylkoPropozycja: TYLKO_PROPOZYCJA, ...(typeof podpis === 'string' && podpis.trim() ? { podpis: podpis.trim().slice(0, 60) } : {}) } : {}),
+        }
+      : slad;
     if (gosc !== null && gosc !== undefined) {
       if (!kto) return blad(401, 'okno pisze tylko wtedy, gdy ten, kto je otworzył, wszedł kluczem');
       if (typeof gosc !== 'string' || !ID.test(gosc)) return blad(400, 'gosc: identyfikator rzeczy rodzaju gosc (26 znaków)');
@@ -1283,7 +1296,10 @@ export class Srodowisko {
       // ślad ciała zostaje tylko wtedy, gdy mieści się w tym, co jądro przyjmuje (drukowalne znaki ASCII); to, w czyim
       // oknie pisał gość, zostaje przy akcie zawsze
       const czysty = typeof slad === 'string' && /^[ -~]{1,60}$/.test(slad) ? slad : null;
-      ctx = { slad: ('okno:' + kto + (czysty ? ' ' + czysty : '')).slice(0, 80), przez: kto };
+      ctx = { slad: ('okno:' + kto + (czysty ? ' ' + czysty : '')).slice(0, 80), przez: kto, ...(tp === TYLKO_PROPOZYCJA ? { tylkoPropozycja: TYLKO_PROPOZYCJA } : {}) };
+    }
+    if (tp === TYLKO_PROPOZYCJA && !['poloz', 'odloz', 'przywroc', 'cofnij'].includes(co)) {
+      return blad(403, 'ruch oznaczony jako tylko propozycja może dotyczyć tylko poloz, odloz, przywroc albo cofnij');
     }
     if (co === 'poloz') return this._wKolejce(() => this._poloz(aktor, cialo, ctx));
     if (co === 'odloz' || co === 'przywroc' || co === 'cofnij') return this._wKolejce(() => this._przestaw(aktor, cialo, ctx));
@@ -2215,6 +2231,13 @@ export class Srodowisko {
       const jego = this.ocen(przez, { stara, rodzaj, obszar, cechy });
       if (jego.tryb === 'odmowa' || (jego.tryb === 'propozycja' && ocena.tryb === 'skutek')) ocena = jego;
     }
+    // Trzecie osłabienie: wewnętrzny znak TYLKO_PROPOZYCJA sprowadza skutek do propozycji wymagającej właściciela
+    // (a gdy ruch już był propozycją, dokłada wymaga: wlasciciel; odmowy nigdy nie wzmacnia).
+    if (tylkoPropozycja(slad) && ocena.tryb !== 'odmowa') {
+      ocena = ocena.tryb === 'skutek'
+        ? { tryb: 'propozycja', wymaga: 'wlasciciel', powod: 'ta droga zawsze tylko proponuje: zmienia dopiero przyjęcie właściciela' }
+        : { ...ocena, wymaga: 'wlasciciel' };
+    }
     if (ocena.tryb === 'odmowa') return blad(ocena.status, ocena.powod);
     // Nowa wiadomość nie czeka na przyjęcie: przyjęta propozycja zapisuje rzecz ręką przyjmującego, więc wiadomość agenta
     // wychodziła podpisana jego imieniem, a do jego skrzynki nie trafiała wcale (atak Carbona S113-A1, 5 XII 2026).
@@ -2228,10 +2251,14 @@ export class Srodowisko {
     }
     // Propozycja kosztuje uwagę właściciela, więc jeden uczestnik nie może ich mnożyć bez końca: jedna czekająca na
     // rzecz i najwyżej NAJWIECEJ_CZEKAJACYCH naraz (uwaga drugiej linii do PR 35: agent w pętli zalałby listę "czeka").
+    // Gdy propozycję wnosi automat z podpisem konkretnej linii (np. rozmowa.mjs z polem zagraj:), podpis rozdziela
+    // kolizję na rzecz i limit czekających osobno dla każdej linii.
+    const podpis = podpisZ(slad);
     if (stara) {
       // przy ruchu z okna "ta sama propozycja" to ta sama rzecz, ten sam gość i ten sam otwierający: gość jest wspólny
       // dla wszystkich, którzy otwierają to okno
-      const juz = this.spis({ rodzaj: 'propozycja/1', gdzie: { od: kto, stan: 'czeka', rzecz: stara.id, ...(przez ? { przez } : {}) }, limit: 1 })[0];
+      const juz = this.spis({ rodzaj: 'propozycja/1', gdzie: { od: kto, stan: 'czeka', rzecz: stara.id, ...(przez ? { przez } : {}) }, limit: 100 })
+        .find((x) => (x.cechy.podpis || null) === (podpis || null));
       if (juz) return blad(409, `masz już czekającą propozycję zmiany tej rzeczy (${juz.id}); wycofaj ją (co: odrzuc) albo poczekaj na rozstrzygnięcie`, { propozycja: juz.id });
     }
     // Jeden licznik na uczestnika: jego propozycje złożone wprost i te z okien, które otworzył, razem. Przy ruchu
@@ -2239,14 +2266,22 @@ export class Srodowisko {
     // pozwalał jednemu uczestnikowi zająć limit całego narzędzia (okno właściciela dostawało 429), a dwa osobne
     // liczniki dawały jednemu uczestnikowi dwa limity naraz (niezależny atak, 17 XI 2026).
     const czyja = przez || kto;
-    const czeka = this.ile({ rodzaj: 'propozycja/1', gdzie: { od: czyja, stan: 'czeka' } }) + this.ile({ rodzaj: 'propozycja/1', gdzie: { przez: czyja, stan: 'czeka' } });
+    const czeka = podpis && !przez
+      ? this.ile({ rodzaj: 'propozycja/1', gdzie: { od: kto, podpis, stan: 'czeka' } })
+      : this.ile({ rodzaj: 'propozycja/1', gdzie: { od: czyja, stan: 'czeka' } }) + this.ile({ rodzaj: 'propozycja/1', gdzie: { przez: czyja, stan: 'czeka' } });
     if (czeka >= NAJWIECEJ_CZEKAJACYCH) return blad(429, przez
       ? `z ruchów uczestnika ${przez} i z okien, które otworzył, czeka już ${NAJWIECEJ_CZEKAJACYCH} propozycji; najpierw trzeba je rozstrzygnąć`
-      : `masz już ${NAJWIECEJ_CZEKAJACYCH} czekających propozycji (razem z tymi z okien, które otworzyłeś); wycofaj którąś (co: odrzuc) albo poczekaj, aż zostaną rozstrzygnięte`);
+      : podpis
+        ? `dla linii ${podpis} czeka już ${NAJWIECEJ_CZEKAJACYCH} propozycji; najpierw trzeba je rozstrzygnąć`
+        : `masz już ${NAJWIECEJ_CZEKAJACYCH} czekających propozycji (razem z tymi z okien, które otworzyłeś); wycofaj którąś (co: odrzuc) albo poczekaj, aż zostaną rozstrzygnięte`);
+    // Bezpiecznik zbiorczy dla podpisanych propozycji pod wspólnym aktorem: pętla z nowymi nazwami `podpis` nie zaleje listy.
+    if (podpis && !przez && this.ile({ rodzaj: 'propozycja/1', gdzie: { od: kto, stan: 'czeka' } }) >= NAJWIECEJ_CZEKAJACYCH * 4) {
+      return blad(429, `od ${kto} czeka już ${NAJWIECEJ_CZEKAJACYCH * 4} propozycji wszystkich linii razem; najpierw trzeba je rozstrzygnąć`);
+    }
     // propozycja: leży tam, gdzie leży rzecz, której dotyczy (albo tam, gdzie miała powstać nowa)
     const propId = await idZ('propozycja', kto, op);
     const obszarProp = stara ? stara.obszar : obszar;
-    const cp = { od: kto, ...(przez ? { przez } : {}), co, rodzaj, tresc: { obszar: obszar ?? null, cechy, ...(odlozone ? { odlozone: true, ...(powod ? { powod } : {}) } : {}) },
+    const cp = { od: kto, ...(przez ? { przez } : {}), ...(podpis ? { podpis } : {}), co, rodzaj, tresc: { obszar: obszar ?? null, cechy, ...(odlozone ? { odlozone: true, ...(powod ? { powod } : {}) } : {}) },
       ...(stara ? { rzecz: stara.id, wersja } : { nowa: id }), stan: 'czeka', ...(ocena.wymaga === 'wlasciciel' ? { wymaga: 'wlasciciel' } : {}), ...this._przypiete(rodzaj, cechy) };
     const p = await this.r.przygotujPolozenie({ op, rodzaj: 'propozycja/1', tresc: trescRzeczy({ obszar: obszarProp, cechy: cp }), glowa: 'rzecz:' + propId, wersja: null });
     if (!p.ok) return p;
@@ -2349,6 +2384,9 @@ export class Srodowisko {
     // propozycji poświadczenia nie przyjmuje nikt, także właściciel: przyjęcie zapisuje rzecz z pominięciem drzwi
     if (pr.cechy.rodzaj === 'poswiadczenie/1' || (stara && stara.rodzaj === 'poswiadczenie/1')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: TYLKO_DRZWI } };
     if (stara && stara.id === this.r.meta('obszar_drzwi')) return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: DRZWI_ZAMKNIETE } };
+    if (pr.cechy.wymaga === 'wlasciciel' && this.rola(kto) !== 'wlasciciel') {
+      return { t, cechy, zn, obszar, stara, sam: { tryb: 'odmowa', status: 403, powod: 'tę propozycję przyjmuje tylko właściciel' } };
+    }
     const sam = this.rola(kto) === 'wlasciciel' ? { tryb: 'skutek' } : this.ocen(kto, { stara: stara || null, rodzaj: pr.cechy.rodzaj, obszar, cechy });
     return { t, cechy, zn, obszar, stara, sam };
   }

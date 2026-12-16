@@ -19,7 +19,9 @@ export function propozycjaZ(r) {
   const c = obiekt(r.cechy);
   if (c.stan !== 'czeka') return null;
   const tr = obiekt(c.tresc), cechy = obiekt(tr.cechy);
-  return { id: r.id, od: napis(c.od, 60) || '?', co: napis(c.co, 20) || 'poloz', rodzaj: napis(c.rodzaj, 40),
+  const podpis = napis(c.podpis, 60);
+  const kto = napis(c.od, 60) || '?';
+  return { id: r.id, od: podpis ? `${podpis} (podpis z pliku)` : kto, ...(podpis ? { podpis, kto } : {}), co: napis(c.co, 20) || 'poloz', rodzaj: napis(c.rodzaj, 40),
     rzecz: typeof c.rzecz === 'string' && ID.test(c.rzecz) ? c.rzecz : null,
     obszar: 'obszar' in tr ? (typeof tr.obszar === 'string' ? tr.obszar : null) : (typeof r.obszar === 'string' ? r.obszar : null),
     cechy, powod: napis(tr.powod, 400), kiedy: Date.parse(r.utworzono || r.zmieniono) || 0 };

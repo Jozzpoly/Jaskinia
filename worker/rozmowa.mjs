@@ -24,6 +24,7 @@ import { zapytaj } from './graf.mjs';
 import { OBSERWATOR } from './obserwator.mjs';
 import { skrot } from './miejsce.mjs';
 import { sprawdzToken, zuzyjJti } from './oidc.mjs';
+import { TYLKO_PROPOZYCJA } from './srodowisko.mjs';
 
 export const ADRES_ROZMOWY = '/api/srodowisko/jaskinia/rozmowa';
 export const REPO_ROZMOWY = { owner: 'Jozzpoly', nazwa: 'Jozz-Commons', katalog: 'jaskinia/slowa' };
@@ -52,7 +53,12 @@ const ZAPYTANIE = `query($owner: String!, $nazwa: String!, $wyrazenie: String!) 
   }
 }`;
 
-// Plik odpowiedzi: nagłówek między liniami „---” (odpowiada_na, od, stan?), potem treść („biorę” może być bez niej). Zwraca { odpowiada_na, od, tresc } albo
+function poprawnyZagraj(w) {
+  if (typeof w !== 'string' || !w || w.length > 2000 || /[\s\u0000-\u001f\u007f]/.test(w) || !/^https:\/\//i.test(w)) return false;
+  try { const u = new URL(w); return u.protocol === 'https:' && !!u.hostname && !u.username && !u.password; } catch { return false; }
+}
+
+// Plik odpowiedzi: nagłówek między liniami „---” (odpowiada_na, od, stan?, zagraj?), potem treść („biorę” może być bez niej). Zwraca { odpowiada_na, od, tresc } albo
 // { blad } z powodem; nic, co nie przejdzie, nie trafia do domu. `od` to podpis agenta w ASCII (litery, cyfry, spacja, . _ -),
 // więc nie da się w nim schować znaków podobnych do liter właściciela.
 export function czytajPlik(tekst) {
@@ -71,10 +77,12 @@ export function czytajPlik(tekst) {
   if (!od) return { blad: 'od: kto odpowiada (np. Fable, Opus Code)' };
   const stan = (pola.stan || '').toLowerCase().replace(/ę/g, 'e').replace(/\s+/g, '-');
   if (stan && !STANY.includes(stan)) return { blad: `stan: ${STANY.join(', ')} (albo bez tego pola)` };
+  const zagraj = pola.zagraj || '';
+  if (zagraj && !poprawnyZagraj(zagraj)) return { blad: 'zagraj: pełny adres https://… (bez spacji, do 2000 znaków)' };
   const tresc = m[2].trim() || (stan === 'biore' ? 'Biorę to.' : '');
   if (!tresc) return { blad: 'pusta treść' };
   if (tresc.length > NAJWIEKSZA_TRESC) return { blad: `treść ponad ${NAJWIEKSZA_TRESC} znaków` };
-  return { odpowiada_na, od, tresc, ...(stan ? { stan } : {}) };
+  return { odpowiada_na, od, tresc, ...(stan ? { stan } : {}), ...(zagraj ? { zagraj: new URL(zagraj).href } : {}) };
 }
 
 const czytajMeta = (rdzen, klucz) => { try { return JSON.parse(rdzen.meta(klucz) || 'null'); } catch { return null; } };
@@ -93,6 +101,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
     return { plikow: pliki.length, nowych: 0, odrzucone: [{ plik: '*', blad: `dom doszedł do ${Math.round(ODPOWIEDZI_DO * 100)}% dobowego limitu zapisów; ostatnia piąta zostaje dla właściciela, odpowiedzi poczekają do północy UTC` }] };
   }
   let nowych = 0;
+  let propozycji = 0;
   const odrzucone = [];
   let cudze = null; // słowa przyjęte z cudzych propozycji: czytane raz, przy pierwszym pliku, który ich potrzebuje
   for (const p of pliki) {
@@ -101,21 +110,63 @@ export async function zapiszOdpowiedzi(m, pliki) {
     const o = typeof p.tekst === 'string' ? czytajPlik(p.tekst) : { blad: 'plik za duży albo bez treści' };
     if (o.blad) { odrzucone.push({ plik: nazwa, blad: o.blad }); continue; }
     const z = zwyczajnie(o.od);
-    if (!z || z.includes(zwyczajnie(wlasciciel)) || ['wlasciciel', 'owner', 'ty', 'you', OBSERWATOR].includes(z)) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
+    if (!z || z.replace(/0/g, 'o').includes(zwyczajnie(wlasciciel)) || ['ty', 'you', 'dom'].includes(z) || ['wlasciciel', 'owner', 'srodowisko', 'jaskinia', 'system', OBSERWATOR].some((x) => z.includes(x))) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
     // uwaga oczami gościa: odpowiedź jest jawna, więc nie może stać pod uwagą, której gość nie widzi
     const uwaga = gosc.rzecz(o.odpowiada_na);
     if (!uwaga || uwaga.rodzaj !== 'slowo/1' || !jegoUwaga(uwaga, wlasciciel, cudze ??= slowaZCudzychPropozycji(gosc))) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje jawnej uwagi właściciela' }); continue; }
+    const dotyczy = Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [];
+    // Jeśli odpowiedź niesie adres do grania (zagraj:), musi dotyczyć jawnego, czynnego projektu (projekt/1).
+    let projekt = null;
+    if (o.zagraj) {
+      projekt = dotyczy.map((id) => gosc.rzecz(id)).find((r) => r && !r.odlozone && r.rodzaj === 'projekt/1') || null;
+      if (!projekt) { odrzucone.push({ plik: nazwa, blad: 'zagraj: uwaga nie wskazuje projektu (projekt/1)' }); continue; }
+    }
     if (nowych >= NOWYCH_NA_RAZ) { odrzucone.push({ plik: nazwa, blad: `najwyżej ${NOWYCH_NA_RAZ} nowych odpowiedzi naraz; ta przyjdzie przy następnym przebiegu` }); continue; }
-    const op = 'rozmowa-' + (await skrot(p.sciezka)).slice(0, 40);
+    const skrotSciezki = (await skrot(p.sciezka)).slice(0, 40);
+    const op = 'rozmowa-' + skrotSciezki;
     let w;
     try {
       w = await srod.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: 'slowo/1', ...(obszar ? { obszar } : {}),
-        cechy: { tresc: o.tresc, dotyczy: Array.isArray(uwaga.cechy.dotyczy) ? uwaga.cechy.dotyczy : [], odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka, ...(o.stan ? { stan: o.stan } : {}) } }, { slad: 'rozmowa' });
+        cechy: { tresc: o.tresc, dotyczy, odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka, ...(o.stan ? { stan: o.stan } : {}) } }, { slad: 'rozmowa' });
     } catch (e) { w = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
-    if (w && w.ok && !w.powtorzone) nowych++;
-    else if (!w || !w.ok) odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' });
+    const slowoBylo = !!(w && (w.powtorzone || (w.status === 409 && w.rzecz)));
+    if (!w || (!w.ok && !(slowoBylo && o.zagraj && projekt))) { odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' }); continue; }
+    if (!slowoBylo) nowych++;
+    else if (!o.zagraj || !projekt || projekt.cechy.zagraj === o.zagraj || srod.spis({ rodzaj: 'propozycja/1', gdzie: { od: OBSERWATOR, podpis: o.od, rzecz: projekt.id }, odlozone: 'razem', limit: 100 }).some((x) => x.cechy.tresc?.cechy?.zagraj === o.zagraj)) continue;
+    // Pole zagraj: składa ZAWSZE jawną propozycję (symbol TYLKO_PROPOZYCJA), nigdy nie zmienia projektu bez ręki właściciela.
+    // Ponowny przebieg pliku z tym samym adresem (czy czekającym, czy odrzuconym/przyjętym/wycofanym) nic nie ponawia;
+    // ale poprawienie pliku na nowy adres albo zwolnienie limitu po odrzuceniu 429 pozwala złożyć nową propozycję.
+    if (o.zagraj && projekt) {
+      const opZagraj = (await skrot(p.sciezka + '|' + o.zagraj)).slice(0, 40);
+      const akt = gosc.rzecz(projekt.id);
+      if (!akt || akt.odlozone) { odrzucone.push({ plik: nazwa, blad: 'propozycja zagraj: projekt zniknął' }); continue; }
+      const stareProp = srod.spis({ rodzaj: 'propozycja/1', gdzie: { od: OBSERWATOR, stan: 'czeka', rzecz: projekt.id }, limit: 100 })
+        .filter((pr) => pr.cechy.podpis === o.od);
+      for (let i = 0; i < stareProp.length; i++) {
+        await srod.ruch(OBSERWATOR, {
+          op: 'rozmowa-wyc-' + opZagraj.slice(0, 32) + '-' + i,
+          co: 'odrzuc',
+          propozycja: stareProp[i].id,
+          powod: `zastąpiona nowszą propozycją ${o.od} (${nazwa})`,
+        }, { slad: 'rozmowa' }).catch(() => null);
+      }
+      let wp;
+      try {
+        wp = await srod.ruch(OBSERWATOR, {
+          op: 'rozmowa-zagraj-' + opZagraj,
+          co: 'poloz',
+          rzecz: akt.id,
+          rodzaj: 'projekt/1',
+          obszar: akt.obszar,
+          wersja: akt.wersja,
+          cechy: { ...akt.cechy, zagraj: o.zagraj },
+        }, { slad: 'rozmowa', tylkoPropozycja: TYLKO_PROPOZYCJA, podpis: o.od });
+      } catch (e) { wp = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
+      if (wp && wp.ok && !wp.powtorzone) propozycji++;
+      else if (!wp || !wp.ok) odrzucone.push({ plik: nazwa, blad: 'propozycja zagraj: ' + ((wp && wp.blad) || 'zapis się nie udał') });
+    }
   }
-  return { plikow: pliki.length, nowych, ...(odrzucone.length ? { odrzucone: odrzucone.slice(0, 10) } : {}) };
+  return { plikow: pliki.length, nowych, ...(propozycji ? { propozycji } : {}), ...(odrzucone.length ? { odrzucone: odrzucone.slice(0, 10) } : {}) };
 }
 
 // Pliki wysłane przez workflow Commons z tokenem OIDC. `odbiorca`: adres tego domu. { status, ...odpowiedź }.
