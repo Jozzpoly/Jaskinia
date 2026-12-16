@@ -335,6 +335,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk-ghost b { font-family: var(--font-display); font-weight: 760; font-size: 13.5px; }
 .jk-ghost span { grid-column: 1 / -1; font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
 .jk-ghost span.jk-ghost-alt { margin-top: 1px; opacity: .8; }
+/* a passage selected in a window, told to the agents (58b-zaznacz.js): a small pill above the selection */
+.jk-zazn { position: fixed; z-index: 95; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--hand); background: var(--plate-3); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); user-select: none; -webkit-user-select: none; animation: jk-zazn-in .12s ease-out; }
+.jk-zazn:hover { background: color-mix(in srgb, var(--hand) 14%, var(--plate-3)); }
+.jk-zazn:focus-visible { outline: 2px solid var(--hand); outline-offset: 2px; }
+.jk-zazn svg { color: var(--hand); flex: none; }
+@media (pointer: coarse) { .jk-zazn { padding: 9px 14px 9px 12px; font-size: 14px; } }
+@keyframes jk-zazn-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .jk-zazn { animation: none; } }
 .jk-compass { position: absolute; z-index: 55; display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 4px; pointer-events: none; }
 .jk-compass i { display: grid; place-items: center; border-radius: 7px; border: 1.5px solid var(--hand); background: color-mix(in srgb, var(--plate) 90%, transparent); color: var(--hand); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .jk-compass i[data-z="top"] { grid-area: 1 / 2; } .jk-compass i[data-z="top"] svg { transform: rotate(180deg); }

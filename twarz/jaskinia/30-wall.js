@@ -627,13 +627,15 @@ function renderWall(box, c) {
   }
   /* one card carried out past the wall's window, over another window: that window says what letting go does there
      (the owner's R16; ctx.dropOver / ctx.drop in the shell), and the wall stops scrolling after the hand */
-  const outOne = (gg, p) => gg.items.length === 1 && gg.k.startsWith('c:') && (p.x < -6 || p.y < -6 || p.x > W + 6 || p.y > H + 6);
+  // out: past the wall's edge, or over a window that stands above the wall there (a floating „Gra” over it: Opus Code's
+  // hands, 16 Dec, carried a card onto it and nothing happened, because the hand was still inside the wall's rectangle)
+  const outOne = (gg, p, e) => gg.items.length === 1 && gg.k.startsWith('c:') && (p.x < -6 || p.y < -6 || p.x > W + 6 || p.y > H + 6 || !!(e && c.overOther?.(e.clientX, e.clientY)));
   function moveTo(dx, dy, p, e) {
     const dwx = dx / cam.z, dwy = dy / cam.z;
     for (const it of g.items) live.set(it.k, { x: it.x0 + dwx, y: it.y0 + dwy, w: it.w, h: it.h });
     g.dwx = dwx; g.dwy = dwy;
     const main = itemByKey(g.k);
-    if (e && c.dropOver && outOne(g, p)) { readout.hidden = true; c.dropOver(g.k.slice(2), e.clientX, e.clientY); paint(); return; }
+    if (e && c.dropOver && outOne(g, p, e)) { readout.hidden = true; c.dropOver(g.k.slice(2), e.clientX, e.clientY); paint(); return; }
     c.dropOver?.(null);
     readout.hidden = false;
     readout.textContent = g.items.length > 1 ? t('Przesuwasz: {0}', tn(g.items.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Przesuwasz: {0}', main?.r ? main.r.short : main?.kind === 'n' ? t('notatkę') : t('ramkę'));
@@ -651,7 +653,7 @@ function renderWall(box, c) {
   function endMove(gg, cancel, e) {
     el.classList.remove('moving');
     // let go over another window: the card goes back to its place on the wall and that window takes the project
-    if (!cancel && e && c.drop && outOne(gg, localXY(e)) && c.drop(gg.k.slice(2), e.clientX, e.clientY)) { live.clear(); paint(); return; }
+    if (!cancel && e && c.drop && outOne(gg, localXY(e), e) && c.drop(gg.k.slice(2), e.clientX, e.clientY)) { live.clear(); paint(); return; }
     c.dropOver?.(null);
     const moves = gg.items.map(it => ({ k: it.k, x: Math.round(it.x0 + (gg.dwx || 0)), y: Math.round(it.y0 + (gg.dwy || 0)) }));
     live.clear();
@@ -748,6 +750,8 @@ function renderWall(box, c) {
     if (g || ptrs.size || lastTouch > Date.now() - 900) return; // a finger holding a card: its own menu comes on release
     const what = classify(e.target), p = localXY(e);
     if (what.kind === 'item' || what.kind === 'noteBody') { if (!picked.has(what.k)) pick(what.k, false); itemMenu(what.k, null, { x: e.clientX, y: e.clientY }); }
+    // inside a frame (a family, after „Ułóż według rodzin”): that frame's menu, not the bare wall's (Opus Code's hands, 16 Dec)
+    else if (what.frame) frameHereMenu(what.frame, { x: e.clientX, y: e.clientY }, wx(p.x), wy(p.y));
     else wallHereMenu(null, { x: e.clientX, y: e.clientY }, wx(p.x), wy(p.y));
   });
   /* keys: 0 fits, + and − zoom, arrows nudge what is picked (one undo step per burst), Delete removes notes and frames */
@@ -834,6 +838,8 @@ function renderWall(box, c) {
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
         r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
         r.pages && r.life !== 'zakończone' && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+        // as at the Przestrzeń's tiles: a right click in a picked card speaks of all the picked ones
+        picked.size > 1 && picked.has(k) ? wordAt([...picked].filter(x => x.startsWith('c:')).map(x => x.slice(2)), 'zaznaczone', at) : wordAt([r.name], 'rzecz', at),
         r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
         { sep: true },
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
@@ -856,6 +862,49 @@ function renderWall(box, c) {
     for (const it of inside) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
     c.commit(t('ramka dopasowana'), () => Object.assign(f, { x: Math.round(x0 - 22), y: Math.round(y0 - 58), w: Math.round(x1 - x0 + 44), h: Math.round(y1 - y0 + 80) }));
     c.save(); paint();
+  }
+  /* a word to the agents at projects on the wall: the same window as the flag and Ctrl+. (55-feedback.js), pinned in the
+     house to those projects, standing where the hand right-clicked; the Przestrzeń has it at its tiles and families, the
+     wall did not (Opus Code's hands, 16 Dec) */
+  function wordAt(names, rodzaj, at) {
+    if (typeof uwagaPop !== 'function' || !names.length) return null;
+    const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+    const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
+    const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+    const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
+    return { label, desc, icon: 'flag', act: () => {
+      if (names.length === 1) c.select(names[0]);
+      uwagaPop(null, null, { dotyczy: names.filter(n => ids[n]).map(n => ids[n]), nazwy, przy: nazwy.length <= 5 ? nazwy.join(', ') : nazwy.slice(0, 5).join(', ') + ' +' + (nazwy.length - 5), pominiete: bez.join(', '), at });
+    } };
+  }
+  // a frame (a family) brought to the whole window, as the Przestrzeń's „Przybliż tę rodzinę”
+  function zoomToRect(b) {
+    const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);
+    const to = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, z };
+    if (prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    const from = { ...cam }, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
+    requestAnimationFrame(step);
+  }
+  // a right click inside a frame: what is in it, then the wall's own things at that point
+  function frameHereMenu(k, at, x, y) {
+    const it = itemByKey(k);
+    if (!it) { wallHereMenu(null, at, x, y); return; }
+    const f = it.f, b = frameRect(f);
+    const inside = REPOS.filter(placed).map(cardRect).filter(cr => { const cx = cr.x + cr.w / 2, cy = cr.y + cr.h / 2; return cx > b.x && cx < b.x + b.w && cy > b.y && cy < b.y + b.h; });
+    openMenu(null, [
+      { head: (f.label || t('Ramka')) + (inside.length ? ' · ' + inside.length : '') },
+      inside.length ? { label: t('Zaznacz wszystko w ramce'), desc: t('potem ciągnięcie niesie je razem'), act: () => { picked.clear(); for (const cr of inside) picked.add(cr.k); paint(); } } : null,
+      inside.length ? { label: t('Przybliż tę ramkę'), desc: t('0 wraca do całości'), icon: 'fit', act: () => zoomToRect(b) } : null,
+      inside.length ? wordAt(inside.map(cr => cr.r.name), 'ramka', at) : null,
+      { sep: true },
+      { label: t('Nowa notatka tutaj'), icon: 'note', hint: t('dwuklik'), act: () => addNote(x, y) },
+      { label: t('Zmień nazwę ramki'), icon: 'pencil', act: () => renameFrame(f.id) },
+      { label: t('Dopasuj ramkę do zawartości'), icon: 'fit', act: () => fitFrame(f) },
+      { label: t('Kolor i usuwanie ramki…'), icon: 'frame', sub: bb => itemMenu(k, bb) },
+      { sep: true },
+      { label: t('Pokaż wszystko'), icon: 'fit', hint: '0', act: () => fit(true) },
+    ], at);
   }
   function wallHereMenu(anchor, at, x, y) {
     openMenu(anchor, [
