@@ -343,7 +343,7 @@ function liveBar(c, e, extUrl) {
     newer.hidden = !g;
     if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
     else if (g) fill(newer, h('button', { class: 'jk-tb lv-upd', type: 'button', title: guestTip(g),
-      onclick: () => c.commit(t('narzędzie {0}: nowa wersja z Miejsca', g.tytul), () => { Object.assign(c.win.st, { url: g.url, title: g.tytul, gosc: goscSt(g) }); }) }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') })));
+      onclick: () => c.rerender() }, icon('reset', 13), h('span', { text: t('nowa wersja: wczytaj') }))); // drawing takes the version of the day (renderLive); no undo step, the house no longer serves the old one
   };
   const sub = x => { if (x === e) draw(); };
   liveSubs.add(sub);
@@ -360,14 +360,17 @@ function renderLive(box, c) {
   if (st.gosc) {
     if (!goscSt(st.gosc)) st.gosc = null;
     else {
-      const g = guestNow(st.gosc.id);
       // first the Miejsce says which version is current, so an old one never flashes up in the window (or a code the
-      // Miejsce no longer serves); without an answer the window runs what it held
-      if (g === undefined && !guests.tried) {
+      // Miejsce no longer serves); without an answer the window runs what it held. A list read a moment ago may be too old for
+      // that: a tool fixed in the repository changes in the house by itself (worker/wydania.mjs), and a window opened from the old
+      // list said only „Nie ma takiego kodu gościa” (hand, 16 Dec)
+      if (guestsStale()) {
         box.append(pad(h('p', { class: 'jk-sub', text: t('Sprawdzam w Miejscu wersję narzędzia…') })));
-        readGuests().then(() => { if (L.wins[c.id] && L.wins[c.id].st === st) c.rerender(); });
+        const id = st.gosc.id;
+        readGuests(true).then(() => { const w = L.wins[c.id]; if (w && w.st && w.st.gosc && w.st.gosc.id === id && !LIVE.has(c.id)) c.rerender(); });
         return;
       }
+      const g = guestNow(st.gosc.id);
       if (g === null) { box.append(guestGone(c)); return; }
       // a new version an agent placed is what the window runs the next time it is drawn (13 XI: a new build never
       // reached Jaskinia); while it runs, the strip under it offers the new one (settleGuests)
@@ -411,10 +414,17 @@ function livePicker(c) {
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
-function restartLive(e) {
+async function restartLive(e) {
   if (!e || LIVE.get(e.id) !== e) return;
-  e.navT = Date.now(); e.frame.src = ramkaGoscia(e.url);
   logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
+  // the house serves only the code a tool points to now: when that one is newer, starting again means drawing the window anew
+  if (e.gosc && !e.gosc.gra) {
+    await readGuests(true);
+    if (LIVE.get(e.id) !== e) return;
+    const g = guestNow(e.gosc.id), rt = RT.get(e.id);
+    if (rt && (g === null || (g && g.url !== e.url))) { rt.key = null; refreshWin(e.id); return; } // a window in another layout is drawn when he comes back to it
+  }
+  e.navT = Date.now(); e.frame.src = ramkaGoscia(e.url);
 }
 /* "Zacznij od czysta": what this window remembers of the tool's work steps aside and the tool starts again; "Cofnij" in the
    word that follows brings the work back the same way. Nothing is thrown away under the hand. */
@@ -473,7 +483,9 @@ const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
 const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
-const guests = { t: 0, list: null, wait: null, tried: false };
+const guests = { t: 0, list: null, wait: null, tried: false, asked: 0 };
+const GOSC_OTWARCIE = 10e3; // how old the list may be when a window is about to run a tool from it
+const guestsStale = () => hasMiejsce() && Date.now() - Math.max(guests.t, guests.asked) > GOSC_OTWARCIE;
 let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0, guestMemory = null;
 const guestHosts = new WeakMap(); // live entry → the window as the host sees it
 function goscSt(g) {
@@ -509,11 +521,20 @@ function readGuests(force) {
       return guests.list;
     })
     .catch(() => guests.list)
-    .finally(() => { guests.wait = null; guests.tried = true; setTimeout(settleGuests, 0); });
+    .finally(() => { guests.wait = null; guests.tried = true; guests.asked = Date.now(); setTimeout(settleGuests, 0); });
   return guests.wait;
 }
 /* undefined: the list is not here yet; null: the Miejsce has no such guest any more; else the guest as it is now */
 function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) || null : undefined; }
+/* <klucz-okna> (worker/wydania-okno.test.mjs runs this part by itself) */
+/* The layout remembers the address of the tool too, and that memory travels: another tab, his phone or an undone step bring an older
+   or a newer one. It tells what exists, never what runs on this screen, so a window in which this very tool runs is not drawn
+   again for it: a second tab opened after a new version took the running game out of the first one (16 Dec). */
+function liveKlucz(st, e) {
+  const id = st.gosc && typeof st.gosc === 'object' ? st.gosc.id : null;
+  return e && e.gosc && !e.gosc.gra && id && e.gosc.id === id ? ['gosc', id, e.url] : [st.url || ''];
+}
+/* </klucz-okna> */
 /* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
@@ -526,11 +547,27 @@ function settleGuests() {
   }
 }
 /* while a guest runs and the tab is in sight, the list is asked again every ten minutes, and when the tab comes back
-   after five; a new version then shows in the strip under the window */
+   after five; a new version then shows in the strip under the window. When the layout names another address for a tool that runs
+   here (another tab or his phone has another version already), it is asked at once, one time for each such address */
 const GOSC_W_OKNIE = 10 * 60e3;
+/* <pytanie-o-narzedzia> (worker/wydania-okno.test.mjs runs this part by itself) */
 function guestsAgain(age) {
-  if (document.visibilityState === 'visible' && [...LIVE.values()].some(e => e.gosc) && Date.now() - guests.t > age) readGuests(true);
+  if (document.visibilityState !== 'visible') return;
+  const tu = [...LIVE.values()].filter(e => e.gosc);
+  let obcy = false;
+  for (const e of tu) { const st = oknoStan(e.id)?.st; if (!e.gosc.gra && st && st.url && st.url !== e.url && st.url !== e.obcy) { e.obcy = st.url; obcy = true; } }
+  if (obcy || (tu.length && Date.now() - Math.max(guests.t, guests.asked) > age)) readGuests(true);
 }
+/* A word somebody left beside a tool that runs here often says that its new version came („Nowa wersja: …”, worker/wydania.mjs).
+   Then the list is asked too, once for each word, so the strip offers the version together with the word, not ten minutes later */
+let slowaZnane = null;
+function guestsPoSlowach(slowa) {
+  const pierwsze = !slowaZnane, znane = slowaZnane ||= new Set(), nowe = slowa.filter(s => !znane.has(s.id));
+  for (const s of nowe) znane.add(s.id);
+  const tu = [...LIVE.values()].filter(e => e.gosc).map(e => e.gosc.id);
+  if (!pierwsze && nowe.some(s => !rzWlasciciel(s.utworzyl) && arr(s.cechy.dotyczy).some(id => tu.includes(id)))) readGuests(true);
+}
+/* </pytanie-o-narzedzia> */
 setInterval(() => guestsAgain(GOSC_W_OKNIE), 60e3);
 document.addEventListener('visibilitychange', () => guestsAgain(GOSC_SWIEZE));
 function guestGone(c) {
@@ -550,6 +587,8 @@ function openGuest(c, g) {
     if (!w) return false;
     w.type = 'przyrzad'; w.st = { url: g.url, title: g.tytul, gosc: goscSt(g) }; delete w.lost; w.pin = null;
   });
+  const e = LIVE.get(c.id);
+  if (e && e.gosc && e.gosc.id === g.id && e.url !== g.url) c.rerender(); // the same tool chosen again, by his hand: its new version
 }
 /* the guests as a section: tiles in "Co ma tu być?", chips in the Przyrząd picker; hidden while there is nothing to show */
 function guestSection(c, mode) { // 'first': the first eight and a way to the rest ("Co ma tu być?"); 'all': every guest (Przyrząd)
@@ -937,7 +976,7 @@ function fmtNum(v) {
 /* ---------- the types ---------- */
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
-  przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: st => [st.url || ''], nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
+  przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: (st, id) => liveKlucz(st, LIVE.get(id)), nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
     desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: liveHeadCtx },
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
