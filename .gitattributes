@@ -4,3 +4,6 @@
 public/jaskinia/** text eol=lf
 # GIF Maker: gość budowany na LF; sprawdzian porównuje go bajt w bajt także na Windows
 public/narzedzia/gif-maker/** text eol=lf
+# narzędzia w jednym pliku: zapis w domu to odcisk treści, więc te same bajty na każdym systemie
+public/narzedzia/edytor-mapy/** text eol=lf
+public/narzedzia/bryla/** text eol=lf

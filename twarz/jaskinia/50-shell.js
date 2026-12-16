@@ -73,7 +73,7 @@ function buildChrome() {
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   tabsEl.addEventListener('scroll', () => tabArrows(), { passive: true });
-  const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: t('Nowy układ'), 'aria-label': t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
+  const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
   tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') },
     ibtn('arrowL', t('Przewiń układy w lewo'), () => { tabsEl.scrollBy({ left: -tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr l'),
     tabsEl,

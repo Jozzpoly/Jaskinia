@@ -78,3 +78,65 @@ test('SO5. do domu, którego słowa czyta każdy gość, nie idą tokeny z adres
   assert.ok(JSON.stringify(dlugi).length <= 2000, 'oko mieści się w tym, co przyjmie dom');
   assert.match(dlugi.stan.przyrzad, /obca\.example/);
 });
+
+// --- powitanie przy przeładowaniu i klawisze po zamknięciu okna słowa (16 XII 2026) ---
+const powitanie = /\/\* <powitanie> \*\/\n([\s\S]*?)\/\* <\/powitanie> \*\//.exec(zrodlo);
+const przyLoad = new Function(powitanie[1] + '\nreturn przyLoad;')();
+const hello = (e, t) => { e.hello = { name: 'Gra' }; e.helloT = t; e.state = { t }; };
+
+test('SO6. powitanie przed pierwszym load zostaje', () => {
+  const e = { hello: null, state: null }; hello(e, 1000); przyLoad(e, 1000 + 5000);
+  assert.ok(e.hello, 'pierwszy load niczego nie zapomina, choćby powitanie było stare');
+  assert.equal(e.loads, 1);
+});
+
+test('SO7. przeładowanie przez powłokę (znamy moment): milcząca strona zapomina stare powitanie, także w ciągu 3 s', () => {
+  const e = { hello: null, state: null, loads: 1 }; hello(e, 10000);
+  e.navT = 10500; przyLoad(e, 11000); // 0,5 s po powitaniu poprzedniej: reguła trzech sekund by je zostawiła
+  assert.equal(e.hello, null); assert.equal(e.state, null); assert.equal(e.navT, null);
+});
+
+test('SO8. przeładowanie przez powłokę: strona, która przedstawiła się po starcie nawigacji, a przed load, zachowuje nowe', () => {
+  const e = { hello: null, state: null, loads: 1 }; hello(e, 10000);
+  e.navT = 20000; hello(e, 20400); przyLoad(e, 20500);
+  assert.ok(e.hello);
+});
+
+test('SO9. przejście, którego moment nieznany (link w stronie): zostaje powitanie z ostatnich 3 s, starsze znika', () => {
+  const nowe = { hello: null, loads: 1 }; hello(nowe, 50000); przyLoad(nowe, 50900);
+  assert.ok(nowe.hello);
+  const stare = { hello: null, loads: 1 }; hello(stare, 50000); przyLoad(stare, 53500);
+  assert.equal(stare.hello, null);
+  // granica reguły, której nie da się domknąć bez sygnału o starcie nawigacji: milcząca strona w 3 s od powitania poprzedniej
+  const szybka = { hello: null, loads: 1 }; hello(szybka, 50000); przyLoad(szybka, 51000);
+  assert.ok(szybka.hello, 'znane ograniczenie: tylko przeładowanie przez powłokę (navT) jest tu dokładne');
+});
+
+const klawisze = new Function('document', /function klawiszeDoGry[^\n]*/.exec(zrodlo)[0] + '\nreturn klawiszeDoGry;')({ body: 'BODY' });
+
+test('SO10. klawisze wracają do gry po Esc (fokus na guziku otwierającym), ale nie wyrywamy ich spod świadomego kliknięcia', () => {
+  assert.equal(klawisze(null, 'GUZIK'), true, 'nic nie ma fokusu');
+  assert.equal(klawisze('BODY', 'GUZIK'), true, 'body');
+  assert.equal(klawisze('GUZIK', 'GUZIK'), true, 'Esc: fokus zostaje na guziku, który otworzył okno');
+  assert.equal(klawisze('POLE', 'GUZIK'), false, 'pole wyszukiwania');
+  assert.equal(klawisze('INNY', null), false, 'brak guzika otwierającego: tylko body lub nic');
+});
+
+test('SO11. gra spoza domu ma wszystko, czego potrzebuje, poza jednym: nie podmieni całej karty Jaskini (atak z 16 XII 2026)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const zrodlo = readFileSync(new URL('../twarz/jaskinia/52-przyrzady.js', import.meta.url), 'utf8');
+  const kod = /\/\* <piaskownica> \*\/([\s\S]*?)\/\* <\/piaskownica> \*\//.exec(zrodlo)[1];
+  const GOSC = 'allow-scripts allow-pointer-lock', location = { href: 'https://dom.test/jaskinia/', origin: 'https://dom.test' };
+  const guestPath = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } };
+  const f = new Function('location', 'guestPath', 'GOSC_PIASKOWNICA', kod + '; return piaskownicaRamki;')(location, guestPath, GOSC);
+  assert.equal(f('/gosc/' + 'ab'.repeat(32)), GOSC);
+  assert.equal(f('https://obca.test/gra/', { id: 'x' }), GOSC, 'narzędzie z domu zawsze w wąskiej piaskownicy');
+  for (const u of ['https://jozzpoly.github.io/gra/', 'https://dom.test.obca.pl/jaskinia/', 'http://dom.test/jaskinia/']) {
+    const s = String(f(u)).split(' ');
+    assert.ok(s.includes('allow-scripts') && s.includes('allow-same-origin') && s.includes('allow-pointer-lock'), u);
+    assert.ok(!s.some((x) => x.startsWith('allow-top-navigation')), u);
+  }
+  assert.equal(f('/srodowisko/'), null, 'własne strony domu jak dotąd');
+  for (const u of ['https://[', 'data:text/html,x', 'javascript:alert(1)']) assert.equal(f(u), GOSC, u + ': najwęższa, bo działałaby z prawami tej strony');
+  assert.equal((zrodlo.match(/h\('iframe'/g) || []).length, 2, 'każda nowa ramka przyrządu ma przejść przez piaskownicaRamki');
+});

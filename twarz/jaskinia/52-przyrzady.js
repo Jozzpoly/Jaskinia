@@ -44,18 +44,29 @@ function attachLive(c, frame, url, title, gosc) {
   const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
   frame.addEventListener('load', () => {
-    // a page says hello while it is still loading, so a hello that came just before this moment is its own; only one from
-    // a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent)
-    if (e.loads && !(e.hello && Date.now() - e.helloT < 3000)) { e.hello = null; e.state = null; }
-    e.loads = (e.loads || 0) + 1;
+    przyLoad(e, Date.now());
     e.since = Date.now(); greetLive(e); liveChanged(e);
   });
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (e.gosc) guestMemory?.splucz(id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
     if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
   });
   return e;
 }
+/* <powitanie> */
+/* A page says hello while it is still loading, so a hello that came before this load but after the navigation began is its
+   own; one from a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent).
+   When the shell itself starts the navigation (e.navT set: "Uruchom od nowa") the rule is exact: a hello older than that moment
+   is the old page's. Where it cannot know (the first load; a link followed inside the page) it keeps a hello from the last 3 s. */
+function przyLoad(e, now) {
+  const znamy = e.navT != null;
+  const swoje = !!e.hello && (znamy ? e.helloT >= e.navT : now - e.helloT < 3000);
+  if (e.loads && !swoje) { e.hello = null; e.state = null; }
+  e.navT = null;
+  e.loads = (e.loads || 0) + 1;
+}
+/* </powitanie> */
 function trimSeries(s, now) {
   let cut = s.t.length - LIVE_PTS;
   while (cut < s.t.length && (cut < 0 ? now - s.t[0] > LIVE_SPAN : now - s.t[cut] > LIVE_SPAN)) cut = Math.max(cut, 0) + 1;
@@ -179,16 +190,19 @@ function liveSlowo(e) {
 }
 /* </slowo-z-okna> */
 /* the dialog stands at the strip of that window, and when it closes the keys go back to the game */
+/* keys go back to the game only when nobody took them on purpose: focus on the body, or still on the button that opened the dialog (Esc) */
+function klawiszeDoGry(aktywny, opener) { return !aktywny || aktywny === document.body || (!!opener && aktywny === opener); }
 function slowoZOkna(e, anchor) {
   const open = () => {
     if (LIVE.get(e.id) !== e) return;
     uwagaPop(anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null, e.id, liveSlowo(e));
     const el = openPop && openPop.el;
     if (!el) return;
+    const opener = anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null;
     const mo = new MutationObserver(() => {
       if (el.isConnected) return;
       mo.disconnect();
-      if (LIVE.get(e.id) === e && !openPop && (!document.activeElement || document.activeElement === document.body)) focusGame(e.id);
+      if (LIVE.get(e.id) === e && !openPop && klawiszeDoGry(document.activeElement, opener)) focusGame(e.id);
     });
     mo.observe(document.body, { childList: true });
   };
@@ -238,11 +252,25 @@ function guestPath(u) { try { const x = new URL(u, location.href); return x.orig
    for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
 const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
+/* <piaskownica> */
+/* What a framed page may do. A tool from the house: scripts only (GOSC_PIASKOWNICA). A page from elsewhere (his games, the first
+   version an agent proposed for a project): everything a game needs, its own storage included, except one thing: it cannot
+   replace the whole tab. Without this a game accepted into a project swapped the Jaskinia for its own page on the first click
+   (attack of 16 Dec 2026). allow-same-origin is safe there, because the page keeps ITS origin, not this one; for an address of
+   this very house it would mean nothing, so the house's own pages stay as they were. */
+const STRONA_PIASKOWNICA = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-orientation-lock';
+function piaskownicaRamki(url, gosc) {
+  if (gosc || guestPath(url)) return GOSC_PIASKOWNICA;
+  let u; try { u = new URL(url, location.href); } catch { return GOSC_PIASKOWNICA; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return GOSC_PIASKOWNICA; // javascript: and data: would run with this page's own rights
+  return u.origin === location.origin ? null : STRONA_PIASKOWNICA;
+}
+/* </piaskownica> */
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
 }
 
 function pobierzEksportGoscia(e) {
@@ -372,6 +400,26 @@ function livePicker(c) {
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
+function restartLive(e) {
+  if (!e || LIVE.get(e.id) !== e) return;
+  e.navT = Date.now(); e.frame.src = ramkaGoscia(e.url);
+  logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
+}
+/* "Zacznij od czysta": what this window remembers of the tool's work steps aside and the tool starts again; "Cofnij" in the
+   word that follows brings the work back the same way. Nothing is thrown away under the hand. */
+async function cleanStart(id) {
+  const e = LIVE.get(id);
+  if (!e || !e.gosc || !guestMemory) return;
+  const name = liveName(e), w = await guestMemory.wyczysc(hostWindow(e));
+  if (!w.ok) { jtoast(t('Nie udało się wyczyścić: {0}', w.error)); return; }
+  restartLive(LIVE.get(id));
+  jtoast(t('„{0}” zaczyna od czysta.', name), { label: t('Cofnij'), act: async () => {
+    const r = await w.cofnij();
+    if (!r.ok) { jtoast(t('Nie udało się cofnąć: {0}', r.error)); return; }
+    restartLive(LIVE.get(id));
+    jtoast(t('„{0}”: wróciła poprzednia praca.', name));
+  } }, 12000);
+}
 function liveHeadCtx(c) {
   const st = c.win.st;
   if (!st.url || !liveSafeUrl(st.url)) return [];
@@ -379,7 +427,8 @@ function liveHeadCtx(c) {
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
     { label: t('Uruchom tu coś innego…'), icon: 'swap', act: () => c.commit(t('przyrząd: zmiana'), () => { c.win.st = {}; }) },
-    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.frame.src = ramkaGoscia(ee.url); logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
+    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => restartLive(LIVE.get(c.id)) },
+    e && e.gosc && guestMemory ? { label: t('Zacznij od czysta'), desc: t('wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć'), icon: 'trash', act: () => cleanStart(c.id) } : null,
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
   ]) }, icon('t_przyrzad', 13), h('span', { text: e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
@@ -405,10 +454,10 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
-let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
+let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0, guestMemory = null;
 const guestHosts = new WeakMap(); // live entry → the window as the host sees it
 function goscSt(g) {
   if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !GOSC_ID.test(g.id)) return null;
@@ -528,7 +577,8 @@ function guestHost() {
   // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
   if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
   // the door is asked before the host is made, so a tool's first "read ja" already says whether this window writes
-  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
+  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), loadGuestMemory(), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
+    pamiec: guestMemory,
     czytajSciezke: readForGuest,
     zapiszRuch: writeForGuest,
     // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
@@ -559,6 +609,23 @@ function guestHost() {
   })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
+/* The tool's own work, kept in this browser (16 Dec 2026): a tool in the sandbox has no storage, so everything he did in GIF
+   Maker was gone with the tab. /pamiec-okna.mjs keeps the last state each tool gives (remember) and the host hands it back
+   (restore). A browser without IndexedDB gets a host without it: tools then hear so at once and work as before. */
+async function loadGuestMemory() {
+  if (guestMemory || typeof indexedDB === 'undefined' || !indexedDB) return;
+  try {
+    const m = await import(new URL('/pamiec-okna.mjs', location.href).href);
+    let sesja = null; try { sesja = sessionStorage; } catch { /* a page without a session gets the window's newest state */ }
+    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => !!L.wins[id] || store.spaces.some(sp => !!sp.L.wins[id]) });
+  } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
+}
+const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
+// beforeunload comes while this page still stands waiting for the next one, so a state with Blobs has time to reach the disk;
+// at pagehide the browser dropped it on a reload (hand, 16 Dec). It asks nothing and stops nobody.
+addEventListener('beforeunload', flushGuests);
+addEventListener('pagehide', flushGuests);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
   if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
@@ -566,7 +633,8 @@ function hostWindow(e) {
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); });
+  const run = e.loads; // one restore for each time the tool's page loads
+  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its

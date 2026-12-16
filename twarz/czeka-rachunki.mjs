@@ -42,8 +42,23 @@ export function gdzie(p, obszary = {}) {
   return o && o.nazwa ? `w obszarze „${napis(o.nazwa, 60)}”` : 'w obszarze, którego nazwy nie znam';
 }
 
+/* Dokąd poprowadzi „Zagraj” po przyjęciu projektu. Atak na nowy projekt (16 XII 2026): agent mógł podmienić adres gry, a okno
+   mówiło tylko „dostanie nową wersję”, więc właściciel przyjmował w ciemno. Adres idzie przez URL, żeby był cały w ASCII
+   (host z obcymi literami widać jako xn--…), a host stoi zawsze na początku, także gdy reszta jest długa. */
+export function dokadZagraj(p, dom = typeof location === 'object' ? location.origin : '') {
+  if (p.rodzaj !== 'projekt/1' || p.co === 'odloz' || p.co === 'cofnij' || typeof p.cechy.zagraj !== 'string' || !p.cechy.zagraj) return '';
+  let u; try { u = new URL(p.cechy.zagraj); } catch { return ' „Zagraj” nie zadziała: adres gry jest nieczytelny.'; }
+  if (dom && u.origin === dom && /^\/gosc\/[0-9a-f]{64}$/.test(u.pathname)) return ` „Zagraj” uruchomi grę zapisaną w tym domu, w piaskownicy bez sieci (kod ${u.pathname.slice(6, 18)}).`;
+  // bez loginu z adresu (https://jaskinia…@obca/): długi login wypychał prawdziwy host za ucięcie (drugi atak, 16 XII 2026)
+  const a = u.origin + u.pathname + u.search + u.hash;
+  return ` „Zagraj” otworzy ${dom && u.origin === dom ? 'stronę tego domu' : 'stronę spoza Jaskini'}: ${a.length > 200 ? a.slice(0, 200) + `… (adres ma ${a.length} znaków)` : a}`;
+}
+
 /* co przyjęcie zmieni, słowami człowieka (on nie jest programistą: surowe dane stoją obok, nie zamiast) */
-export function coZmieni(p, obszary = {}) {
+export function coZmieni(p, obszary = {}, dom = undefined) {
+  return coZmieniRzecz(p, obszary) + dokadZagraj(p, dom);
+}
+function coZmieniRzecz(p, obszary) {
   const r = nazwaRodzaju(p), g = gdzie(p, obszary);
   if (p.rodzaj === 'slowo/1' && !p.rzecz) return `Słowo pojawi się ${g}, podpisane imieniem ${p.od}; zobaczy je każdy, kto widzi ten obszar.`;
   if (p.rodzaj === 'gosc/1' && !p.rzecz) return `Narzędzie pojawi się ${g} i w menu okien („Narzędzia od agentów”); uruchamia się w piaskownicy, bez sieci.`;
@@ -58,9 +73,11 @@ export function coZmieni(p, obszary = {}) {
 export const czemuTy = (p, obszary = {}, wlasciciel = true) => `${wlasciciel ? 'Czeka na Ciebie' : 'Czeka na właściciela'}, bo ${gdzie(p, obszary)} agent ${p.od} może tylko proponować, a rozstrzyga właściciel.`;
 export const coJesliNic = () => 'Jeśli nic nie zrobisz, w domu nic się nie zmieni: propozycja leży, a agent widzi, że czeka.';
 
-/* pełna treść do wglądu: słowo całe, inny rodzaj jako jego cechy; dłuższe niż granica mówi, że jest ucięte */
+/* pełna treść do wglądu: słowo całe, inny rodzaj jako jego cechy; dłuższe niż granica mówi, że jest ucięte. Krótkie cechy idą
+   pierwsze, żeby długi opis nie wypchnął za granicę adresu (atak z 16 XII 2026) */
+const krotkieNaprzod = (c) => (c && typeof c === 'object' && !Array.isArray(c) ? Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v, (JSON.stringify(v) || '').length]).sort((a, b) => (a[2] > 300) - (b[2] > 300) || (a[2] > 300 ? a[2] - b[2] : 0)).map(([k, v]) => [k, v])) : c);
 export function dane(p, granica = 6000) {
-  const pelne = p.rodzaj === 'slowo/1' || p.rodzaj === 'wiadomosc/1' ? String(p.cechy.tresc || '') : JSON.stringify(p.cechy, null, 1);
+  const pelne = p.rodzaj === 'slowo/1' || p.rodzaj === 'wiadomosc/1' ? String(p.cechy.tresc || '') : JSON.stringify(krotkieNaprzod(p.cechy), null, 1);
   return pelne.length > granica ? { tekst: pelne.slice(0, granica), uciete: true, znakow: pelne.length } : { tekst: pelne, uciete: false, znakow: pelne.length };
 }
 

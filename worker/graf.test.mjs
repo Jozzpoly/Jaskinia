@@ -448,3 +448,72 @@ test('G18. obejście z tokenem kładzie listy PR i zgłoszeń w pamięci domu z 
   const w2 = await obejdz(s, { fetchFn, token: TOKEN, owner: WLAS, teraz: T0 + 1800 * 1000 });
   assert.equal(w2.pr.zapytan, 0);
 });
+
+// --- stan PR-a gałęzi nie zostaje „otwarty”, gdy zgłoszenie nie jest już otwarte (16 XII 2026, znalezisko Muse z 23:21) ----------
+// Wcześniej `pr` brany był z tego, co leżało (stary.pr), gdy w obejściu nie było szczegółów GraphQL dla tego commita: scalone
+// zgłoszenia #230, #222, #220 i #127 wisiały jako „otwarty”, a każda zmiana innej cechy dawała im nową datę.
+const bezSzczegolow = (fetchFn, { podsumowanie = null, awariaPodsumowania = false } = {}) => async (url, opcje = {}) => {
+  if (String(url) === ADRES_GRAFU) {
+    const q = JSON.parse(opcje.body).query;
+    if (/refs\(refPrefix/.test(q)) return odp({ message: 'Bad Gateway' }, 502);
+    if (!/pullRequest\(number/.test(q)) {
+      if (awariaPodsumowania) return odp({ message: 'Bad Gateway' }, 502);
+      if (podsumowanie) return odp({ data: { r0: { ...JASKINIA, ...podsumowanie } } });
+    }
+  }
+  return fetchFn(url, opcje);
+};
+const gifG = (s) => s.wszystkie({ rodzaj: 'galaz/1', gdzie: { repo: repoJ(s).id } }).find((x) => x.cechy.nazwa === 'probe/gif');
+
+test('P1. plik tego samego commita, w którym gałąź nie ma już PR-a: „szkic” nie zostaje, stan to „nieotwarty”, a obejście bez zmian nie robi wersji', async () => {
+  const { s } = await swiat();
+  const o = (plik, t) => OPCJE(swiatZPlikiem({ plik }), t);
+  const bezTokenu = (x) => ({ ...x, token: null });
+  await obejdz(s, bezTokenu(o(plikStarej('2026-12-07T13:52:00Z'), T0)));
+  assert.deepEqual(gifG(s).cechy.pr, { n: 7, stan: 'szkic', tytul: 'GIF' });
+  const bez = (generated) => plikStarej(generated, { branches: [{ n: 'probe/gif', sha: '01f06f4e4a', ts: 1796620891, a: 53, b: 0, s: 'temat probe/gif' }] });
+  await obejdz(s, bezTokenu(o(bez(new Date(T0 + 3600 * 1000).toISOString()), T0 + 5400 * 1000)));
+  assert.deepEqual(gifG(s).cechy.pr, { n: 7, stan: 'nieotwarty', tytul: 'GIF' });
+  const wersja = gifG(s).wersja;
+  await obejdz(s, bezTokenu(o(bez(new Date(T0 + 3600 * 1000).toISOString()), T0 + 7200 * 1000)));
+  assert.equal(gifG(s).wersja, wersja, 'gałąź bez zmian nie dostaje nowej wersji');
+});
+
+test('P2. pełna lista otwartych z GraphQL nie zawiera PR-a gałęzi, a szczegółów gałęzi brak: stan „nieotwarty”; lista niepełna albo cisza GraphQL to niewiedza', async () => {
+  const { s } = await swiat();
+  const c = caly();
+  await obejdz(s, { fetchFn: c.fetchFn, token: TOKEN, owner: WLAS, teraz: T0 });
+  assert.equal(gifG(s).cechy.pr.stan, 'szkic');
+  const wersja = gifG(s).wersja, nowaData = gifG(s).cechy.stan_na;
+  const pusta = { otwarteLista: { nodes: [] } };
+  const T1 = T0 + 3600 * 1000;
+  // niewiedza 1: GraphQL milczy w całości
+  await obejdz(s, { fetchFn: bezSzczegolow(c.fetchFn, { awariaPodsumowania: true }), token: TOKEN, owner: WLAS, teraz: T1 });
+  assert.equal(gifG(s).cechy.pr.stan, 'szkic', 'cisza to niewiedza');
+  // niewiedza 2: lista otwartych ucięta (łącznie 13, w liście 12 bez naszego PR-a)
+  const ucieta = { otwarte: { totalCount: 13, nodes: [] }, otwarteLista: { nodes: Array.from({ length: 12 }, (_, i) => ({ number: 100 + i, title: 'x', isDraft: false, headRefName: 'g' + i, updatedAt: '2026-12-07T10:00:00Z' })) } };
+  await obejdz(s, { fetchFn: bezSzczegolow(c.fetchFn, { podsumowanie: ucieta }), token: TOKEN, owner: WLAS, teraz: T1 + 1000 });
+  assert.equal(gifG(s).cechy.pr.stan, 'szkic', 'niepełna lista to niewiedza');
+  assert.equal(gifG(s).wersja, wersja, 'niewiedza nie robi wersji ani nowej daty');
+  assert.equal(gifG(s).cechy.stan_na, nowaData);
+  // wiedza: pełna lista (0 otwartych) bez tego PR-a
+  await obejdz(s, { fetchFn: bezSzczegolow(c.fetchFn, { podsumowanie: { otwarte: { totalCount: 0, nodes: [] }, ...pusta } }), token: TOKEN, owner: WLAS, teraz: T1 + 2000 });
+  assert.deepEqual(gifG(s).cechy.pr, { n: 7, stan: 'nieotwarty', tytul: 'GIF' });
+  const w2 = gifG(s).wersja;
+  await obejdz(s, { fetchFn: bezSzczegolow(c.fetchFn, { podsumowanie: { otwarte: { totalCount: 0, nodes: [] }, ...pusta } }), token: TOKEN, owner: WLAS, teraz: T1 + 3000 });
+  assert.equal(gifG(s).wersja, w2, 'powtórzenie bez zmian nie robi wersji');
+});
+
+test('P3. plik zebrany, gdy GitHub nie odpowiadał (api: false albo luki), nie jest dowodem: brak PR-a gałęzi zostawia stan, jaki był', async () => {
+  for (const luka of [{ api: false }, { api: true, api_gaps: ['pulls'] }]) {
+    const { s } = await swiat();
+    const o = (plik, t) => ({ ...OPCJE(swiatZPlikiem({ plik }), t), token: null });
+    await obejdz(s, o(plikStarej('2026-12-07T13:52:00Z'), T0));
+    const bez = plikStarej(new Date(T0 + 3600 * 1000).toISOString(), { branches: [{ n: 'probe/gif', sha: '01f06f4e4a', ts: 1796620891, a: 53, b: 0, s: 'temat probe/gif' }], ...luka });
+    await obejdz(s, o(bez, T0 + 5400 * 1000));
+    assert.deepEqual(gifG(s).cechy.pr, { n: 7, stan: 'szkic', tytul: 'GIF' }, JSON.stringify(luka));
+    const wersja = gifG(s).wersja;
+    await obejdz(s, o(bez, T0 + 7200 * 1000));
+    assert.equal(gifG(s).wersja, wersja, 'ta sama niewiedza drugi raz nie robi nowej wersji');
+  }
+});
