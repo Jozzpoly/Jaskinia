@@ -137,10 +137,12 @@ test('EM6. wzgórze i dolina: natura bierze się z wysokości, cudze wierzchy zo
   o.klawisz('d'); trzymaj(14, 12, 70);
   assert.ok(o.E.stan.mapa.some((k, j) => k === 'pw' && przed[j] !== 'pw'), 'w dolinę weszła woda');
   trzymaj(6, 17, 70); // tuż przy domu
+  o.klawisz('w'); trzymaj(24, 14, 200);
+  assert.ok(o.E.grunt(o.E.stan.mapa[o.E.idx(27, 14)]) <= 3 && o.E.grunt(o.E.stan.mapa[o.E.idx(24, 14)]) > 5, 'na samej krawędzi świata teren zostaje niski, a góra rośnie dalej od niej');
   assert.deepEqual(domy.map((j) => o.E.stan.mapa[j]), domy.map((j) => przed[j]), 'dom i pomost stoją');
   assert.ok(o.E.stan.mapa.every(poprawna), 'każda kolumna mieści się w formacie');
-  assert.equal(o.E.stan.historia, 3, 'jedno pociągnięcie to jeden krok cofania');
-  for (let n = 0; n < 3; n++) o.E.cofnij();
+  assert.equal(o.E.stan.historia, 4, 'jedno pociągnięcie to jeden krok cofania');
+  for (let n = 0; n < 4; n++) o.E.cofnij();
   assert.deepEqual(o.E.stan.mapa, przed);
   o.klawisz('w'); const p = o.nad(23, 5); o.naPlotnie('pointerdown', p); o.naPlotnie('pointerup', p);
   assert.notDeepEqual(o.E.stan.mapa, przed, 'samo stuknięcie też coś robi');
