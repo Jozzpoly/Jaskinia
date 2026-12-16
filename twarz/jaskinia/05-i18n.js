@@ -887,6 +887,7 @@ const EN = {
   'Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.': 'You are in as the owner: words now go to the agents. The Space layout starts saving to the house after a page reload.',
   'Przeładuj': 'Reload', 'Kliknij: wejdź jako właściciel': 'Click: come in as the owner', '{0}. z rzędu': '{0} in a row',
   'Zamienione miejscami: {0} ↔ {1}. Ctrl+Z cofa.': 'Swapped: {0} ↔ {1}. Ctrl+Z undoes.', '{0} stoi teraz {1}. Ctrl+Z cofa.': '{0} now stands {1}. Ctrl+Z undoes.',
+  'Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.': 'That window does not take this thing, so it went back to its place.',
   'nad {0}': 'above {0}', 'pod {0}': 'below {0}', 'z prawej od {0}': 'right of {0}', 'z lewej od {0}': 'left of {0}', 'obok {0}': 'next to {0}',
   'Przyszły nowe dane: „{0}” ma teraz większy kafel (miara {1}).': 'New data came: “{0}” has a bigger tile now (measure {1}).',
   'Przyszły nowe dane: „{0}” ma teraz mniejszy kafel (miara {1}).': 'New data came: “{0}” has a smaller tile now (measure {1}).',
