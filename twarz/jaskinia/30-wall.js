@@ -386,6 +386,9 @@ function renderWall(box, c) {
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
+        // a new level of detail comes in softly, not with a jump (his words 16 Nov: „level of detail działa jakoś nie
+        // płynnnie, bardzo skokowo”; a blind hand, 16 Dec: still in steps); the same level at another size just redraws
+        if (e && e.k.split('|')[0] !== lod) ne.classList.add('lod-nowy');
         if (e) { ne.hidden = false; e.el.replaceWith(ne); } else lItems.append(ne);
         e = { el: ne, k: key }; els.set(it.k, e);
       }
