@@ -12,6 +12,8 @@
 // już przy wczytywaniu, więc ta strona sprawdza go też, gdy narzędzie się wczyta. Oddaje dwa razy, bo twarz woła focus() na
 // ramce i zaraz potem na jej oknie, a to drugie zabiera klawisze z powrotem; hasFocus() pilnuje, żeby nie wyrwać ich z okna
 // pisania, do którego ręka zdążyła przejść.
+// Viewport: w oknie Jaskini rozmiar daje ramka i przeglądarka pomija ten znacznik. Liczy się, gdy ktoś otworzy ten adres wprost
+// na telefonie: bez niego strona ma 980 px zamiast 390 i całe narzędzie jest malutkie (zmierzone 16 XII 2026).
 
 const RAMKA = ['iframe', 'frame', 'embed', 'object'];
 export const DO_RAMKI = (naglowek) => RAMKA.includes(String(naglowek || '').toLowerCase());
