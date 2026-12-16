@@ -130,11 +130,11 @@ function ciagnij(r) {
   if (j > jm) { jx *= jm / j; jy *= jm / j; }
   b.vx += jx * b.im; b.vy += jy * b.im; b.w = (b.w + (rx * jy - ry * jx) * b.ii) * .988;
 }
-const PALEC = 12, CHWYTAK = 34; // zapas chwytu w pikselach przy skali 1
+const PALEC = 12, CHWYTAK = 26; // zapas chwytu w pikselach przy skali 1
 function podReka(x, y, z0) {
   let naj = null, nd = 1e9;
   for (let i = ciala.length - 1; i >= 0; i--) {
-    const b = ciala[i], zapas = z0 * skala + Math.min(26 * skala, Math.hypot(b.vx, b.vy) * .035); if (b.znika || Math.hypot(b.x - x, b.y - y) > b.R + zapas) continue;
+    const b = ciala[i], zapas = z0 * skala + Math.min(18 * skala, Math.hypot(b.vx, b.vy) * .025); if (b.znika || Math.hypot(b.x - x, b.y - y) > b.R + zapas) continue;
     let d = -1e9; for (let k = 0; k < b.n; k++) d = Math.max(d, (x - b.wx[k]) * b.nx[k] + (y - b.wy[k]) * b.ny[k]);
     if (d <= 0) return b; if (d < zapas && d < nd) { nd = d; naj = b; }
   }
@@ -150,8 +150,8 @@ function zlap(r, zapas) {
   if (l && l.od !== r.id && czas - l.t > .08 && Math.hypot(r.x - l.x, r.y - l.y) > 100 * skala) podanie(hx, hy); // z ręki do ręki z daleka, a nie przekazanie
   $('podp').classList.add('cicho'); return true;
 }
-function zamach(h) { // najszybsza chwila dłoni tuż przed puszczeniem: zatrzymanie na mgnienie nie gubi rzutu, odłożenie nie rzuca
-  const t1 = performance.now(); let naj = null, nv = 0;
+function zamach(h, t1) { // najszybsza chwila dłoni tuż przed puszczeniem: zatrzymanie na mgnienie nie gubi rzutu, odłożenie nie rzuca
+  let naj = null, nv = 0;
   for (let j = h.length - 1; j > 0; j--) {
     const wiek = t1 - h[j][0], waga = tnij((150 - wiek) / 60, 0, 1); if (!waga) break;
     for (let i = j - 1; i >= 0; i--) {
@@ -162,7 +162,7 @@ function zamach(h) { // najszybsza chwila dłoni tuż przed puszczeniem: zatrzym
   return naj;
 }
 function wyrzuc(r, b) {
-  const h = r.slad ? zamach(r.slad) : [r.vx, r.vy], v = h ? Math.hypot(h[0], h[1]) : 0, ile = tnij((v / skala - 90) / 160, 0, 1); if (!ile) return;
+  const h = r.slad ? zamach(r.slad, r.puszczono || performance.now()) : [r.vx, r.vy], v = h ? Math.hypot(h[0], h[1]) : 0, ile = tnij((v / skala - 90) / 160, 0, 1); if (!ile) return;
   const c = Math.cos(b.a), s = Math.sin(b.a), rx = c * r.lx - s * r.ly, ry = s * r.lx + c * r.ly, m = tnij(1.14 - b.m / (skala * skala) * .013, .9, 1.12);
   b.vx += (h[0] * m - b.vx) * ile; b.vy += (h[1] * m - b.vy) * ile; b.w = tnij(b.w + (rx * h[1] - ry * h[0]) / (b.R * b.R) * .4 * ile, -OBR_MAX, OBR_MAX);
 }
@@ -187,9 +187,9 @@ function krok() {
   B.x = tnij(B.x + B.vx * KROK, 8, W - 8); B.y = tnij(B.y + B.vy * KROK, 8, Y - 8);
   if (B.uzbrojona > 0 && !B.b) { if (zlap(B, CHWYTAK)) B.uzbrojona = 0; else if (!klaw.chwyt) B.uzbrojona -= KROK; }
   if (rece.A.uzbrojona && !rece.A.b && zlap(rece.A, PALEC)) rece.A.uzbrojona = false; // wciśnięta mysz czeka na bryłę, która nadlatuje
-  const pisz = ++kroki % 2 === 0;
+  kroki++;
   for (const b of ciala) {
-    b.px = b.x; b.py = b.y; b.pa = b.a; b.wiek += KROK; if (pisz) { b.hist.unshift([b.x, b.y, b.a]); if (b.hist.length > 15) b.hist.pop(); }
+    b.px = b.x; b.py = b.y; b.pa = b.a; b.wiek += KROK; b.hist.unshift([b.x, b.y, b.a]); if (b.hist.length > 30) b.hist.pop();
     if (grawitacja) b.vy += G * KROK;
     const tl = Math.exp(-(.012 + Math.hypot(b.vx, b.vy) * .00011) * KROK); b.vx *= tl; b.vy *= tl; b.w *= Math.exp(-(.03 + Math.abs(b.w) * .035) * KROK);
   }
@@ -319,7 +319,7 @@ function rysuj(al, dt) {
   const doda = jasno ? 'source-over' : 'lighter'; g.globalCompositeOperation = doda;
   for (const b of ciala) {
     const v = Math.hypot(b.vx, b.vy), s = tnij((v / skala - 130) / 480, 0, 1) * zywo(), r = b.R * (1.9 + s * .5); g.globalAlpha = .1 + .16 * s; g.drawImage(plamy[b.barwa], b.rx - r, b.ry - r, r * 2, r * 2);
-    if (s > 0) { g.fillStyle = cs(barwy[b.barwa]); for (let i = 1; i < b.hist.length; i++) { const h = b.hist[i], f = 1 - i / b.hist.length; rogi(b, h[0], h[1], h[2], .35 + .62 * f); sciezka(fx, fy, b.n); g.globalAlpha = .2 * s * f * f; g.fill(); } }
+    if (s > 0) { g.fillStyle = cs(barwy[b.barwa]); for (let i = 1; i < b.hist.length; i++) { const h = b.hist[i], f = 1 - i / b.hist.length; rogi(b, h[0], h[1], h[2], .35 + .62 * f); sciezka(fx, fy, b.n); g.globalAlpha = .1 * s * f * f; g.fill(); } }
   }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const oko = (b) => (b.rx - W / 2) ** 2 + (b.ry - Y / 2 - 130 * skala) ** 2;
   for (const b of [...ciala].sort((p, q) => oko(q) - oko(p))) rysujBryle(b);
@@ -328,7 +328,7 @@ function rysuj(al, dt) {
   for (const id of ['A', 'B']) { const r = rece[id], b = r.b; if (!b) continue; const c = Math.cos(b.ra), s = Math.sin(b.ra), hx = b.rx + c * r.lx - s * r.ly, hy = b.ry + s * r.lx + c * r.ly, k = id === 'A' ? P.tekst : P.zywe;
     g.strokeStyle = cs(k, .5); g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(r.x, r.y); g.stroke(); g.fillStyle = cs(k, .95); g.beginPath(); g.arc(hx, hy, 3.5, 0, TAU); g.fill(); }
   g.globalCompositeOperation = doda;
-  for (let i = iskry.length - 1; i >= 0; i--) { const k = iskry[i]; k.t += dt; const f = 1 - k.t / (.14 + .16 * k.s); if (f <= 0) { iskry.splice(i, 1); continue; } const r = (16 + 80 * k.s) * skala * (1.15 - .3 * f); g.globalAlpha = f * f * (.22 + .6 * k.s) * zywo(); g.drawImage(plamy[k.barwa], k.x - r, k.y - r, r * 2, r * 2); g.drawImage(blask, k.x - r * .36, k.y - r * .36, r * .72, r * .72); }
+  for (let i = iskry.length - 1; i >= 0; i--) { const k = iskry[i]; k.t += dt; const f = 1 - k.t / (.14 + .16 * k.s); if (f <= 0) { iskry.splice(i, 1); continue; } const r = (16 + 80 * k.s) * skala * (1.15 - .3 * f); g.globalAlpha = f * f * (.16 + .4 * k.s) * zywo() / Math.sqrt(Math.max(1, iskry.length / 3)); g.drawImage(plamy[k.barwa], k.x - r, k.y - r, r * 2, r * 2); g.drawImage(blask, k.x - r * .36, k.y - r * .36, r * .72, r * .72); }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   const B = rece.B, rr = (B.b ? 11 : B.uzbrojona > 0 ? 25 : 19) * Math.max(.8, skala);
   g.strokeStyle = cs(P.zywe, B.uzyta ? .95 : .42); g.lineWidth = B.b ? 3 : 2; for (let i = 0; i < 4; i++) { const f = i * TAU / 4 + (B.b ? .785 : 0), q = B.b ? .62 : .46; g.beginPath(); g.arc(B.x, B.y, rr, f - q, f + q); g.stroke(); }
@@ -367,7 +367,7 @@ plotno.addEventListener('pointerdown', (e) => { if (palec !== null || e.button) 
 plotno.addEventListener('pointerleave', () => { A.nad = false; });
 const koniecChwytu = () => { palec = null; A.uzbrojona = false; pusc(A); kursor(); };
 plotno.addEventListener('pointermove', (e) => { if (palec !== null && e.pointerId !== palec) return; if (palec !== null && e.pointerType === 'mouse' && !(e.buttons & 1)) koniecChwytu(); gdzie(e); kursor(); });
-for (const t of ['pointerup', 'pointercancel']) plotno.addEventListener(t, (e) => { if (e.pointerId === palec) koniecChwytu(); });
+for (const t of ['pointerup', 'pointercancel']) plotno.addEventListener(t, (e) => { if (e.pointerId === palec) { A.puszczono = e.timeStamp; koniecChwytu(); A.puszczono = 0; } });
 for (const [id, f] of [['nowa', nowa], ['graw', () => ustawGraw(!grawitacja)], ['sprz', sprzataj], ['dzw', () => ustawDzw(!dzwiek)]]) $(id).addEventListener('click', (e) => { obudzDzwiek(); f(); if (e.detail) $(id).blur(); });
 
 // ---------- okno Jaskini: hello, hi, look, visible, state ----------
