@@ -13,6 +13,8 @@ function npRuch(cialo) {
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000) })
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d || d.ok === false) throw Object.assign(new Error((d && d.blad) || t('dom odpowiedział: {0}', r.status)), { status: r.status }); return d; });
 }
+// the browser says a dead connection in English ("Failed to fetch"); he hears it in his own words
+const npPowod = e => { const x = String(e && e.message || e); return (e && e.name === 'TimeoutError') || /failed to fetch|networkerror|load failed/i.test(x) ? t('dom nie odpowiada, sprawdź połączenie') : x.slice(0, 200); };
 /* the thing itself, as the house holds it now: its features and the act number a change has to name */
 function npRzecz(id) {
   return fetch(new URL('/api/srodowisko/rzecz?id=' + encodeURIComponent(id), location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) })
@@ -90,7 +92,7 @@ function nowyProjekt(at, anchor, zm) {
       if (nowaR) cechy.rodzina = nowaR;
       w = await npRuch({ op: npOp('npz'), co: 'poloz', rzecz: zm.projekt, wersja: rz.wersja, rodzaj: 'projekt/1', cechy });
     } catch (e) {
-      let co = t('Nie zapisałem: {0}. Tekst zostaje tutaj.', String(e && e.message || e).slice(0, 200));
+      let co = t('Nie zapisałem: {0}. Tekst zostaje tutaj.', npPowod(e));
       if (e && e.status === 409) { rz = null; try { await wczytaj(); co = t('Ktoś zmienił ten projekt w międzyczasie. Twój tekst został; „Zapisz” położy go na nowszej wersji.'); } catch { /* the house's own words say it */ } }
       trwa = false; ktoJestem(); stan.textContent = co; return;
     }
@@ -114,7 +116,7 @@ function nowyProjekt(at, anchor, zm) {
     try {
       const w = await npRuch({ op: npOp('np'), co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: n, ...(z ? { opis: z } : {}), ...(rodzina.value ? { rodzina: rodzina.value } : {}) } });
       id = w.rzecz;
-    } catch (e) { trwa = false; ktoJestem(); stan.textContent = t('Nie stanął: {0}. Tekst zostaje tutaj.', String(e && e.message || e).slice(0, 200)); return; }
+    } catch (e) { trwa = false; ktoJestem(); stan.textContent = t('Nie stanął: {0}. Tekst zostaje tutaj.', npPowod(e)); return; }
     lsSet(KEY_NP, '');
     // his sentence is also a word to the agents, at the new project; when it does not go, he hears it and the project still stands
     let slowo = !z;
@@ -167,7 +169,7 @@ function npOdloz(r, anchor) {
   askPop(anchor, { title: t('Odłożyć „{0}”?', r.short), text: t('Projekt zniknie z okien, ale zostaje w domu razem ze słowami i historią. Zaraz po tym cofniesz to jednym kliknięciem, a później wystarczy powiedzieć agentom.'), ok: t('Odłóż'), okClass: 'hot' }, async () => {
     let w;
     try { const rz = await npRzecz(r.projekt); w = await npRuch({ op: npOp('npo'), co: 'odloz', rzecz: r.projekt, wersja: rz.wersja }); }
-    catch (e) { jtoast(t('Nie odłożyłem: {0}', String(e && e.message || e).slice(0, 200)), null, 8000); return; }
+    catch (e) { jtoast(t('Nie odłożyłem: {0}', npPowod(e)), null, 8000); return; }
     logEv(t('odłożony projekt: {0}', r.short));
     await npCzekaj(() => !npKlucz(r.projekt));
     jtoast(t('Odłożony: „{0}”. Zostaje w domu.', r.short), { label: t('Cofnij'), act: () => npWroc('przywroc', r.projekt, w.wersja) }, 20000);
@@ -177,7 +179,7 @@ function npOdloz(r, anchor) {
    change by someone else is never undone by his click */
 async function npWroc(co, id, wersja, zgadza) {
   try { await npRuch({ op: npOp('npw'), co, rzecz: id, wersja }); }
-  catch (e) { jtoast(e && e.status === 409 ? t('Nie cofnąłem: ktoś zmienił ten projekt po Tobie.') : t('Nie cofnąłem: {0}', String(e && e.message || e).slice(0, 200)), null, 8000); return; }
+  catch (e) { jtoast(e && e.status === 409 ? t('Nie cofnąłem: ktoś zmienił ten projekt po Tobie.') : t('Nie cofnąłem: {0}', npPowod(e)), null, 8000); return; }
   const name = await npDoczekaj(id, zgadza);
   if (name) { select(name, 'picker'); pokazRzecz(id); jtoast(t('Cofnięte: „{0}” jest jak przedtem.', R[name].short)); }
   else jtoast(t('Cofnięte w domu, ale ta strona jeszcze tego nie pokazuje. Przeładuj ją za chwilę.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000);

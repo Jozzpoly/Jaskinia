@@ -902,6 +902,7 @@ const EN = {
   'Zdanie poszło do agentów; gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”.': 'The sentence went to the agents; when someone takes it, you will see it in “Waiting for you”.',
   'Zdanie nie doszło do agentów: zostaw je jeszcze raz słowem przy tym projekcie.': 'The sentence did not reach the agents: leave it once more as a word at this project.',
   'dom odpowiedział: {0}': 'the house answered: {0}',
+  'dom nie odpowiada, sprawdź połączenie': 'the house does not answer, check the connection',
   'Nie odłożyłem: {0}': 'Not put away: {0}',
   'odłożony projekt: {0}': 'project put away: {0}',
   'Odłożony: „{0}”. Zostaje w domu.': 'Put away: “{0}”. It stays in the house.',
