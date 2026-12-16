@@ -208,7 +208,23 @@ function renderMap(box, c) {
   const { svg } = B.parcelMap(Math.max(240, W), Math.max(140, Hh));
   if (z > 1) Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' }); // magnified: the window scrolls
   box.append(h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, svg, lifeLegend()));
-  return () => { B.fitParcelLabels(svg); document.fonts?.ready?.then(() => B.fitParcelLabels(svg)); };
+  /* The names are set by measuring them (getComputedTextLength). A map drawn on a hidden tab (start on #start, then
+     „Przegląd”) measures every name as 0 px, so all of them stay at full size: horizontal ones run under the next plot
+     („Box3D Na”, „PROJECT ANVI”), vertical ones pile up („Cognitive Ecology” over „Gloopipelago”; blind hand 15 Dec).
+     Showing the tab does not draw the window again (same key), so the map sets its names again itself once it is seen. */
+  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg); };
+  return () => {
+    fit(); document.fonts?.ready?.then(fit);
+    if (typeof ResizeObserver !== 'function') return;
+    let seen = svg.getClientRects().length > 0;
+    const ro = new ResizeObserver(() => {
+      if (!svg.isConnected) { ro.disconnect(); return; } // the window drew something else: let go
+      const now = svg.getClientRects().length > 0;
+      if (now && !seen) fit();
+      seen = now;
+    });
+    ro.observe(svg);
+  };
 }
 
 const TYPES = {

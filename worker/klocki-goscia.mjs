@@ -10,11 +10,16 @@
 //      motywem Jaskini (jasny, ciemny, ciepły) bez przeładowania okna;
 //   3. skrót Ctrl+. (15 XII 2026): klawisze wciśnięte w ramce nie dochodzą do twarzy, więc w oknie narzędzia skrót „słowo do
 //      agentów” nie działał. Skrypt prosi o to okno komunikatem flag umowy okna, który narzędzie i tak może wysłać samo;
-//      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim.
+//      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim;
+//   4. panele jak okna (16 XII 2026, klocki-panele.mjs): element z data-jk-panel="lewy|prawy|dolny" dostaje pasek z nazwą,
+//      granicę do ciągnięcia, zwijanie i klawisze T i N. Idzie tylko do kodu, który mówi o panelach; reszta narzędzi nie
+//      dostaje ani bajtu więcej.
 // Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
 // motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
 // zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
+
+import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -71,12 +76,13 @@ export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJ
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
+  const wstawka = maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW;
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;
-    return html.slice(0, i) + WSTAWKA_KLOCKOW + html.slice(i);
+    return html.slice(0, i) + wstawka + html.slice(i);
   }
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  if (doctype) return doctype[0] + WSTAWKA_KLOCKOW + html.slice(doctype[0].length);
-  return WSTAWKA_KLOCKOW + html;
+  if (doctype) return doctype[0] + wstawka + html.slice(doctype[0].length);
+  return wstawka + html;
 }

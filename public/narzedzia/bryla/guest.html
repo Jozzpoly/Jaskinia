@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bryła</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--jk-tlo,#0b0e1a);color:var(--jk-tekst,#e9ecff);font:13px/1.35 var(--jk-kroj,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#wynik{position:fixed;left:18px;top:14px;color:var(--jk-ciche,#a3abd6);pointer-events:none;transition:opacity .4s;opacity:.55}
+#wynik b{font-size:22px;font-weight:600;color:var(--jk-tekst,#e9ecff);margin-right:5px;font-variant-numeric:tabular-nums}
+#wynik.gra{opacity:1}
+#podp{position:fixed;left:0;right:0;top:calc(50% + 118px);text-align:center;color:var(--jk-ciche,#a3abd6);font-size:15px;pointer-events:none;transition:opacity .5s}
+#podp.cicho{opacity:0}
+#pasek{position:fixed;right:14px;top:14px;display:flex;gap:4px;opacity:.78;transition:opacity .2s;white-space:nowrap}
+#pasek:hover,#pasek:focus-within{opacity:1}
+#pasek button{font:inherit;font-size:12.5px;color:var(--jk-ciche,#a3abd6);background:color-mix(in srgb,var(--jk-plyta,#11152a) 90%,transparent);border:1px solid var(--jk-linia,#2c3570);border-radius:var(--jk-r,6px);padding:6px 10px;cursor:pointer}
+#pasek button:hover{color:var(--jk-tekst,#e9ecff)}
+#pasek button:focus-visible{outline:2px solid var(--jk-akcent,#2ef2ff);outline-offset:2px}
+#pasek button[aria-pressed=true]{color:var(--jk-tekst,#e9ecff);border-color:var(--jk-akcent,#2ef2ff)}
+#pasek kbd{font:inherit;font-size:11px;opacity:.65;margin-left:6px}
+@media (max-width:700px){#pasek button{padding:5px 8px}#pasek button span{display:none}#pasek kbd{margin:0;opacity:1}#podp{font-size:13px;top:calc(50% + 76px)}#wynik{left:12px;top:10px}#pasek{right:10px;top:10px}}
+</style></head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="Bryły w pokoju bez grawitacji"></canvas>
+<div id="wynik"><b>0</b> <span>podań</span></div>
+<div id="podp">Złap i rzuć</div>
+<div id="pasek">
+<button id="nowa" type="button" title="Nowa bryła (spacja)"><span>Nowa bryła</span><kbd>spacja</kbd></button>
+<button id="graw" type="button" aria-pressed="false" title="Grawitacja (G)"><span>Grawitacja</span><kbd>G</kbd></button>
+<button id="sprz" type="button" title="Posprzątaj (R)"><span>Posprzątaj</span><kbd>R</kbd></button>
+<button id="dzw" type="button" aria-pressed="true" title="Dźwięk (M)"><span>Dźwięk</span><kbd>M</kbd></button>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id), plotno = $('c'), g = plotno.getContext('2d', { alpha: false });
+const KROK = 1 / 120, MAKS = 16, OBR_MAX = 14, G = 1500, los = Math.random, TAU = Math.PI * 2;
+const tnij = (x, a, b) => x < a ? a : x > b ? b : x;
+let W = 0, Y = 0, dpr = 1, skala = 1, vMax = 2600, grawitacja = false, dzwiek = true, czas = 0, kroki = 0;
+let ruch = 1; // z look; 0 przychodzi też wtedy, gdy Windows ma wyłączone animacje. Ślad i błysk są skutkiem rzutu gracza, nie ozdobą, więc przy 0 zostają, tylko spokojniejsze
+const zywo = () => .55 + .45 * ruch;
+const ciala = [], iskry = [], znaki = [];
+
+// ---------- bryła: wielokąt wypukły, masa i bezwładność z pola ----------
+function wielokat() {
+  const r = (38 + los() * 34) * skala, t = los(), p = [];
+  if (t < .2) { const a = r * (1.2 + los() * .45), b = r * (.38 + los() * .2); p.push([-a, -b], [a, -b], [a, b], [-a, b]); }
+  else { // punkty na elipsie, więc zawsze wypukły
+    const n = t < .38 ? 3 : t < .52 ? 4 : 5 + Math.floor(los() * 4), sx = .95 + los() * .35, f = los() * TAU;
+    for (let i = 0; i < n; i++) { const a = f + (i + (los() - .5) * .55) / n * TAU; p.push([Math.cos(a) * r * sx, Math.sin(a) * r]); }
+  }
+  return p;
+}
+let ostBarwa = -1;
+function bryla(x, y) {
+  const p = wielokat(), n = p.length; let pole = 0, cx = 0, cy = 0, I = 0;
+  const kr = (i) => { const q = p[i], s = p[(i + 1) % n]; return q[0] * s[1] - s[0] * q[1]; };
+  for (let i = 0; i < n; i++) { const k = kr(i), q = p[i], s = p[(i + 1) % n]; pole += k / 2; cx += (q[0] + s[0]) * k; cy += (q[1] + s[1]) * k; }
+  cx /= 6 * pole; cy /= 6 * pole; for (const q of p) { q[0] -= cx; q[1] -= cy; }
+  for (let i = 0; i < n; i++) { const k = kr(i), q = p[i], s = p[(i + 1) % n]; I += k * (q[0] * q[0] + q[0] * s[0] + s[0] * s[0] + q[1] * q[1] + q[1] * s[1] + s[1] * s[1]) / 12; }
+  const m = pole * .001; I *= .001;
+  const b = { n, lx: p.map((q) => q[0]), ly: p.map((q) => q[1]), lnx: [], lny: [], wx: new Float64Array(n), wy: new Float64Array(n), nx: new Float64Array(n), ny: new Float64Array(n),
+    x, y, a: los() * TAU, vx: (los() - .5) * 40, vy: (los() - .5) * 40, w: (los() < .5 ? -1 : 1) * (.25 + los() * .5), m, im: 1 / m, ii: 1 / I, I, R: 0, hist: [], lot: null, wiek: 0, znika: 0, cisza: 0, dotyk: -1 };
+  for (let i = 0; i < n; i++) { const q = p[i], s = p[(i + 1) % n], ex = s[0] - q[0], ey = s[1] - q[1], d = Math.hypot(ex, ey); b.lnx.push(ey / d); b.lny.push(-ex / d); b.R = Math.max(b.R, Math.hypot(q[0], q[1])); }
+  let c; do c = Math.floor(los() * 5); while (c === ostBarwa); ostBarwa = c; b.barwa = c;
+  b.px = x; b.py = y; b.pa = b.a; odswiez(b); return b;
+}
+function przeskaluj(b, q) { // okno zmieniło rozmiar: bryły rosną i maleją razem z pokojem
+  for (let i = 0; i < b.n; i++) { b.lx[i] *= q; b.ly[i] *= q; } b.R *= q; b.m *= q * q; b.I *= q ** 4; b.im = 1 / b.m; b.ii = 1 / b.I; b.vx *= q; b.vy *= q;
+  for (const r of [rece.A, rece.B]) if (r.b === b) { r.lx *= q; r.ly *= q; }
+}
+function odswiez(b) {
+  const c = Math.cos(b.a), s = Math.sin(b.a);
+  for (let i = 0; i < b.n; i++) {
+    b.wx[i] = b.x + c * b.lx[i] - s * b.ly[i]; b.wy[i] = b.y + s * b.lx[i] + c * b.ly[i];
+    b.nx[i] = c * b.lnx[i] - s * b.lny[i]; b.ny[i] = s * b.lnx[i] + c * b.lny[i];
+  }
+}
+
+// ---------- zderzenia: SAT, odcięcie krawędzi, do dwóch punktów styku ----------
+let sciana = 0;
+function rozdziel(a, b) {
+  let naj = -1e9;
+  for (let i = 0; i < a.n; i++) {
+    const nx = a.nx[i], ny = a.ny[i], px = a.wx[i], py = a.wy[i]; let min = 1e9;
+    for (let j = 0; j < b.n; j++) { const d = (b.wx[j] - px) * nx + (b.wy[j] - py) * ny; if (d < min) min = d; }
+    if (min > naj) { naj = min; sciana = i; if (min > 0) return min; }
+  }
+  return naj;
+}
+function styki(A, B, out) {
+  const s1 = rozdziel(A, B), i1 = sciana; if (s1 > 0) return;
+  const s2 = rozdziel(B, A), i2 = sciana; if (s2 > 0) return;
+  const odw = s2 > s1 + .05, r = odw ? B : A, q = odw ? A : B, i = odw ? i2 : i1, nx = r.nx[i], ny = r.ny[i];
+  let j = 0, min = 1e9; for (let k = 0; k < q.n; k++) { const d = q.nx[k] * nx + q.ny[k] * ny; if (d < min) { min = d; j = k; } }
+  const i3 = (i + 1) % r.n, j2 = (j + 1) % q.n, tx = -ny, ty = nx, ax = r.wx[i], ay = r.wy[i], dl = (r.wx[i3] - ax) * tx + (r.wy[i3] - ay) * ty;
+  let x1 = q.wx[j], y1 = q.wy[j], x2 = q.wx[j2], y2 = q.wy[j2];
+  const lo = Math.min(0, dl), hi = Math.max(0, dl), u1 = (x1 - ax) * tx + (y1 - ay) * ty, u2 = (x2 - ax) * tx + (y2 - ay) * ty, du = u2 - u1;
+  if (Math.abs(du) > 1e-9) {
+    const t1 = (tnij(u1, lo, hi) - u1) / du, t2 = (tnij(u2, lo, hi) - u1) / du, dx = x2 - x1, dy = y2 - y1, ox = x1, oy = y1;
+    x1 = ox + dx * t1; y1 = oy + dy * t1; x2 = ox + dx * t2; y2 = oy + dy * t2;
+  }
+  const zn = odw ? -1 : 1;
+  for (let k = 0; k < 2; k++) {
+    const x = k ? x2 : x1, y = k ? y2 : y1, d = (x - ax) * nx + (y - ay) * ny;
+    if (d <= 0) out.push({ a: A, b: B, nx: nx * zn, ny: ny * zn, x, y, d, jn: 0, jt: 0 });
+  }
+}
+const SCIANY = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+function przyScianie(b, out) {
+  for (let s = 0; s < 4; s++) {
+    const nx = SCIANY[s][0], ny = SCIANY[s][1], lim = s === 1 ? W : s === 3 ? Y : 0;
+    if (b.x * nx + b.y * ny + b.R < lim - .5) continue;
+    let i1 = -1, i2 = -1, d1 = -.5, d2 = -.5;
+    for (let i = 0; i < b.n; i++) { const d = b.wx[i] * nx + b.wy[i] * ny - lim; if (d > d1) { i2 = i1; d2 = d1; i1 = i; d1 = d; } else if (d > d2) { i2 = i; d2 = d; } }
+    if (i1 >= 0) out.push({ a: b, b: null, nx, ny, x: b.wx[i1], y: b.wy[i1], d: -d1, jn: 0, jt: 0 });
+    if (i2 >= 0) out.push({ a: b, b: null, nx, ny, x: b.wx[i2], y: b.wy[i2], d: -d2, jn: 0, jt: 0 });
+  }
+}
+const ruchu = (b) => .5 * b.m * (b.vx * b.vx + b.vy * b.vy) + .5 * b.I * b.w * b.w;
+function energia() { let e = 0; for (const b of ciala) e += ruchu(b) + (grawitacja ? b.m * G * (Y - b.y) : 0); return e; }
+
+// ---------- ręce: miękka sprężyna w punkcie chwytu ----------
+const rece = { A: { id: 'A', x: 0, y: 0, b: null, lx: 0, ly: 0, slad: [], uzbrojona: false, nad: false }, B: { id: 'B', x: 0, y: 0, vx: 0, vy: 0, b: null, lx: 0, ly: 0, uzbrojona: 0, uzyta: false } };
+function ciagnij(r) {
+  const b = r.b, c = Math.cos(b.a), s = Math.sin(b.a), rx = c * r.lx - s * r.ly, ry = s * r.lx + c * r.ly;
+  const om = TAU * tnij(12 / Math.pow(b.m / (skala * skala) / 5, .25), 8, 14), k = b.m * om * om, d = 1.8 * b.m * om;
+  const ga = 1 / (KROK * (d + KROK * k)), be = KROK * k * ga;
+  const k11 = b.im + b.ii * ry * ry + ga, k12 = -b.ii * rx * ry, k22 = b.im + b.ii * rx * rx + ga, det = k11 * k22 - k12 * k12;
+  const ux = b.vx - b.w * ry + (b.x + rx - r.x) * be, uy = b.vy + b.w * rx + (b.y + ry - r.y) * be;
+  let jx = -(k22 * ux - k12 * uy) / det, jy = -(k11 * uy - k12 * ux) / det; const j = Math.hypot(jx, jy), jm = b.m * 90000 * KROK;
+  if (j > jm) { jx *= jm / j; jy *= jm / j; }
+  b.vx += jx * b.im; b.vy += jy * b.im; b.w = (b.w + (rx * jy - ry * jx) * b.ii) * .988;
+}
+const PALEC = 12, CHWYTAK = 26; // zapas chwytu w pikselach przy skali 1
+function podReka(x, y, z0) {
+  let naj = null, nd = 1e9;
+  for (let i = ciala.length - 1; i >= 0; i--) {
+    const b = ciala[i], zapas = z0 * skala + Math.min(18 * skala, Math.hypot(b.vx, b.vy) * .025); if (b.znika || Math.hypot(b.x - x, b.y - y) > b.R + zapas) continue;
+    let d = -1e9; for (let k = 0; k < b.n; k++) d = Math.max(d, (x - b.wx[k]) * b.nx[k] + (y - b.wy[k]) * b.ny[k]);
+    if (d <= 0) return b; if (d < zapas && d < nd) { nd = d; naj = b; }
+  }
+  return naj;
+}
+function zlap(r, zapas) {
+  const b = podReka(r.x, r.y, zapas); if (!b) return false;
+  let hx = r.x, hy = r.y; // chwyt tuż obok bryły: przesuń punkt do wnętrza
+  for (let k = 0; k < b.n; k++) { const d = (hx - b.wx[k]) * b.nx[k] + (hy - b.wy[k]) * b.ny[k]; if (d > -2) { hx -= b.nx[k] * (d + 2); hy -= b.ny[k] * (d + 2); } }
+  const c = Math.cos(b.a), s = Math.sin(b.a), dx = hx - b.x, dy = hy - b.y;
+  r.b = b; r.lx = c * dx + s * dy; r.ly = -s * dx + c * dy;
+  const l = b.lot; b.lot = null;
+  if (l && l.od !== r.id && czas - l.t > .08 && Math.hypot(r.x - l.x, r.y - l.y) > 100 * skala) podanie(hx, hy); // z ręki do ręki z daleka, a nie przekazanie
+  $('podp').classList.add('cicho'); return true;
+}
+function zamach(h, t1) { // najszybsza chwila dłoni tuż przed puszczeniem: zatrzymanie na mgnienie nie gubi rzutu, odłożenie nie rzuca
+  let naj = null, nv = 0;
+  for (let j = h.length - 1; j > 0; j--) {
+    const wiek = t1 - h[j][0], waga = tnij((150 - wiek) / 60, 0, 1); if (!waga) break;
+    for (let i = j - 1; i >= 0; i--) {
+      const dt = h[j][0] - h[i][0]; if (dt < 34) continue; if (dt > 110) break;
+      const vx = (h[j][1] - h[i][1]) / dt * 1000 * waga, vy = (h[j][2] - h[i][2]) / dt * 1000 * waga, v = Math.hypot(vx, vy); if (v > nv) { nv = v; naj = [vx, vy]; } break;
+    }
+  }
+  return naj;
+}
+function wyrzuc(r, b) {
+  const h = r.slad ? zamach(r.slad, r.puszczono || performance.now()) : [r.vx, r.vy], v = h ? Math.hypot(h[0], h[1]) : 0, ile = tnij((v / skala - 90) / 160, 0, 1); if (!ile) return;
+  const c = Math.cos(b.a), s = Math.sin(b.a), rx = c * r.lx - s * r.ly, ry = s * r.lx + c * r.ly, m = tnij(1.14 - b.m / (skala * skala) * .013, .9, 1.12);
+  b.vx += (h[0] * m - b.vx) * ile; b.vy += (h[1] * m - b.vy) * ile; b.w = tnij(b.w + (rx * h[1] - ry * h[0]) / (b.R * b.R) * .4 * ile, -OBR_MAX, OBR_MAX);
+}
+function pusc(r) {
+  const b = r.b; if (!b) return; r.b = null; if (rece.A.b !== b && rece.B.b !== b) wyrzuc(r, b);
+  if (rece.A.b !== b && rece.B.b !== b) { b.lot = { od: r.id, t: czas, x: r.x, y: r.y }; wGrze = b; }
+}
+let seria = 0, rekord = 0, wGrze = null; // w grze jest ostatnio puszczona bryła: tylko jej ściana przerywa serię
+const odmiana = (n) => n === 1 ? 'podanie' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'podania' : 'podań';
+function pokazWynik() {
+  $('wynik').firstChild.textContent = seria; $('wynik').lastChild.textContent = odmiana(seria) + (rekord ? ' · najwięcej ' + rekord : '');
+  $('wynik').className = seria ? 'gra' : ''; stan();
+}
+function podanie(x, y) { seria++; rekord = Math.max(rekord, seria); znaki.push({ x, y, t: 0, n: seria }); pokazWynik(); dzwonek(seria); }
+
+// ---------- krok ----------
+const st = [], klaw = Object.create(null);
+function krok() {
+  czas += KROK; const B = rece.B;
+  const sx = (klaw.ArrowRight ? 1 : 0) - (klaw.ArrowLeft ? 1 : 0), sy = (klaw.ArrowDown ? 1 : 0) - (klaw.ArrowUp ? 1 : 0), norm = sx && sy ? .7071 : 1, vr = .78 * Math.max(W * .8, Y);
+  B.vx += (sx * norm * vr - B.vx) * (sx ? 8 : 15) * KROK; B.vy += (sy * norm * vr - B.vy) * (sy ? 8 : 15) * KROK;
+  B.x = tnij(B.x + B.vx * KROK, 8, W - 8); B.y = tnij(B.y + B.vy * KROK, 8, Y - 8);
+  if (B.uzbrojona > 0 && !B.b) { if (zlap(B, CHWYTAK)) B.uzbrojona = 0; else if (!klaw.chwyt) B.uzbrojona -= KROK; }
+  if (rece.A.uzbrojona && !rece.A.b && zlap(rece.A, PALEC)) rece.A.uzbrojona = false; // wciśnięta mysz czeka na bryłę, która nadlatuje
+  kroki++;
+  for (const b of ciala) {
+    b.px = b.x; b.py = b.y; b.pa = b.a; b.wiek += KROK; b.hist.unshift([b.x, b.y, b.a]); if (b.hist.length > 30) b.hist.pop();
+    if (grawitacja) b.vy += G * KROK;
+    const tl = Math.exp(-(.012 + Math.hypot(b.vx, b.vy) * .00011) * KROK); b.vx *= tl; b.vy *= tl; b.w *= Math.exp(-(.03 + Math.abs(b.w) * .035) * KROK);
+  }
+  if (rece.A.b) ciagnij(rece.A); if (B.b) ciagnij(B);
+  for (const b of ciala) { const v = Math.hypot(b.vx, b.vy); if (v > vMax) { b.vx *= vMax / v; b.vy *= vMax / v; } b.w = tnij(b.w, -OBR_MAX, OBR_MAX); odswiez(b); }
+  st.length = 0;
+  for (let i = 0; i < ciala.length; i++) {
+    const a = ciala[i]; przyScianie(a, st);
+    for (let j = i + 1; j < ciala.length; j++) { const b = ciala[j], dx = b.x - a.x, dy = b.y - a.y, r = a.R + b.R; if (dx * dx + dy * dy < r * r) styki(a, b, st); }
+  }
+  rozwiaz();
+  if (grawitacja) for (const b of ciala) { // leżący stos ma leżeć, a nie drżeć
+    if (b.dotyk === czas && Math.hypot(b.vx, b.vy) < 22 && Math.abs(b.w) < .3) { if ((b.cisza += KROK) > .25) { b.vx *= .6; b.vy *= .6; b.w *= .6; } } else b.cisza = 0;
+  }
+  for (const b of ciala) { b.x += b.vx * KROK; b.y += b.vy * KROK; b.a += b.w * KROK; }
+  for (const s of st) { // wypchnięcie samą pozycją: nie dodaje prędkości, więc nie dodaje energii
+    const gl = -s.d - .4; if (gl <= 0 || !s.b) continue; const p = Math.min(gl * .22, 5) / (s.a.im + s.b.im);
+    s.a.x -= s.nx * p * s.a.im; s.a.y -= s.ny * p * s.a.im; s.b.x += s.nx * p * s.b.im; s.b.y += s.ny * p * s.b.im;
+  }
+  for (const b of ciala) { // ściana jest twarda: po kroku żaden róg nie zostaje za nią
+    odswiez(b); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < b.n; i++) { x0 = Math.min(x0, b.wx[i]); x1 = Math.max(x1, b.wx[i]); y0 = Math.min(y0, b.wy[i]); y1 = Math.max(y1, b.wy[i]); }
+    const dx = x0 < 0 ? -x0 : x1 > W ? W - x1 : 0, dy = y0 < 0 ? -y0 : y1 > Y ? Y - y1 : 0;
+    if (dx || dy) { b.x += dx; b.y += dy; odswiez(b); }
+  }
+}
+function rozwiaz() {
+  if (!st.length) return;
+  const spr = grawitacja ? .42 : .92, prog = grawitacja ? -45 : -4, tar = grawitacja ? .42 : .2, ha = rece.A.b, hb = rece.B.b, dot = new Set(); let przed = 0, po = 0;
+  for (const s of st) {
+    const { a, b, nx, ny } = s; dot.add(a); a.dotyk = czas; if (b) { dot.add(b); b.dotyk = czas; }
+    s.ax = s.x - a.x; s.ay = s.y - a.y; s.bx = b ? s.x - b.x : 0; s.by = b ? s.y - b.y : 0;
+    const an = s.ax * ny - s.ay * nx, bn = s.bx * ny - s.by * nx, at = s.ax * nx + s.ay * ny, bt = s.bx * nx + s.by * ny;
+    s.mn = 1 / (a.im + a.ii * an * an + (b ? b.im + b.ii * bn * bn : 0)); s.mt = 1 / (a.im + a.ii * at * at + (b ? b.im + b.ii * bt * bt : 0));
+    const v = (b ? b.vx - b.w * s.by : 0) - a.vx + a.w * s.ay, u = (b ? b.vy + b.w * s.bx : 0) - a.vy - a.w * s.ax;
+    s.v0 = v * nx + u * ny; const wReku = a === ha || a === hb || b && (b === ha || b === hb); s.cel = s.v0 < (wReku ? -70 : prog) ? -(wReku ? Math.min(.4, spr) : spr) * s.v0 : 0;
+  }
+  for (const b of dot) przed += ruchu(b);
+  for (let it = 0; it < 10; it++) for (const s of st) {
+    const { a, b, nx, ny } = s, tx = -ny, ty = nx;
+    let v = (b ? b.vx - b.w * s.by : 0) - a.vx + a.w * s.ay, u = (b ? b.vy + b.w * s.bx : 0) - a.vy - a.w * s.ax;
+    const jm = tar * s.jn; let j = s.jt; s.jt = tnij(j - s.mt * (v * tx + u * ty), -jm, jm); j = s.jt - j; pchnij(s, tx * j, ty * j);
+    v = (b ? b.vx - b.w * s.by : 0) - a.vx + a.w * s.ay; u = (b ? b.vy + b.w * s.bx : 0) - a.vy - a.w * s.ax;
+    j = s.jn; s.jn = Math.max(0, j - s.mn * (v * nx + u * ny - s.cel)); j = s.jn - j; pchnij(s, nx * j, ny * j);
+  }
+  for (const b of dot) po += ruchu(b);
+  if (po > przed) { const f = Math.sqrt(przed / po); for (const b of dot) { b.vx *= f; b.vy *= f; b.w *= f; } } // zderzenie nigdy nie dodaje energii
+  for (const s of st) {
+    if (!s.b && s.jn > 0 && s.a.lot) { s.a.lot = null; if (seria && s.a === wGrze) { seria = 0; pokazWynik(); } }
+    if (s.v0 < -70 && s.jn > 0) uderzenie(s.x, s.y, -s.v0, s.b ? Math.min(s.a.m, s.b.m) : s.a.m, s.a.barwa);
+  }
+}
+function pchnij(s, jx, jy) {
+  const { a, b } = s; a.vx -= jx * a.im; a.vy -= jy * a.im; a.w -= (s.ax * jy - s.ay * jx) * a.ii;
+  if (b) { b.vx += jx * b.im; b.vy += jy * b.im; b.w += (s.bx * jy - s.by * jx) * b.ii; }
+}
+
+// ---------- dźwięk: dopiero po pierwszym ruchu gracza ----------
+let au = null, glosno = null, ostDzw = 0;
+function obudzDzwiek() {
+  if (au) { if (au.state === 'suspended') au.resume(); return; }
+  const K = window.AudioContext || window.webkitAudioContext; if (!K) return;
+  try { au = new K(); glosno = au.createGain(); glosno.gain.value = dzwiek ? .9 : 0; glosno.connect(au.destination); } catch { au = null; }
+}
+function ton(f, ile, sila, typ, f2, po = 0) {
+  const t = au.currentTime + po, o = au.createOscillator(), w = au.createGain(); o.type = typ; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + ile);
+  w.gain.setValueAtTime(.0001, t); w.gain.exponentialRampToValueAtTime(sila, t + .004); w.gain.exponentialRampToValueAtTime(.0001, t + ile); o.connect(w); w.connect(glosno); o.start(t); o.stop(t + ile + .02);
+}
+function uderzenie(x, y, v, m, barwa) {
+  const s = tnij(v / 1300, .05, 1); if (iskry.length < 40) iskry.push({ x, y, t: 0, s, barwa });
+  if (!au || !dzwiek || au.state !== 'running' || au.currentTime - ostDzw < .03) return; ostDzw = au.currentTime;
+  const f = tnij(620 / Math.sqrt(m / 2.5), 130, 900); ton(f, .05 + .09 * s, .2 * s + .015, 'sine', f * .62); ton(f * 2.7, .03, .06 * s, 'triangle');
+}
+function dzwonek(n) { if (!au || !dzwiek || au.state !== 'running') return; const f = 440 * Math.pow(2, [0, 2, 4, 7, 9][(n - 1) % 5] / 12 + Math.min(1, Math.floor((n - 1) / 5))); ton(f, .28, .09, 'sine'); ton(f * 1.5, .34, .07, 'sine', 0, .07); }
+
+// ---------- barwy z Jaskini, światło, obraz ----------
+const P = {}, pr = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); pr.canvas.width = pr.canvas.height = 1;
+const rgb = (css, zap) => { pr.fillStyle = zap; pr.fillStyle = css || zap; pr.clearRect(0, 0, 1, 1); pr.fillRect(0, 0, 1, 1); return [...pr.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const cs = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+let barwy = [], plamy = [], tlo = null, jasno = false, cien = null, blask = null;
+function plama(c) { const k = document.createElement('canvas'); k.width = k.height = 128; const q = k.getContext('2d'), r = q.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, cs(c, 1)); r.addColorStop(.35, cs(c, .5)); r.addColorStop(.7, cs(c, .12)); r.addColorStop(1, cs(c, 0)); q.fillStyle = r; q.fillRect(0, 0, 128, 128); return k; }
+function paleta() {
+  const s = getComputedStyle(document.documentElement), w = (n, z) => rgb(s.getPropertyValue('--jk-' + n).trim(), z);
+  P.tlo = w('tlo', '#0b0e1a'); P.plyta = w('plyta', '#11152a'); P.tekst = w('tekst', '#e9ecff'); P.ciche = w('ciche', '#a3abd6'); P.linia = w('linia', '#2c3570'); P.akcent = w('akcent', '#2ef2ff'); P.zywe = w('zywe', '#39ff9f'); P.stare = w('stare', '#2b5bb0'); P.znak = w('znak', '#ff4d6d');
+  jasno = P.tlo[0] * .3 + P.tlo[1] * .59 + P.tlo[2] * .11 > 140;
+  P.mrok = jasno ? P.tekst : P.tlo; const mat = [128, 134, 165]; barwy = [mix(P.akcent, mat, .42), mix(P.znak, mat, .34), mix(P.zywe, mat, .5), mix(P.stare, [150, 170, 255], .42), mix([255, 190, 92], mat, .3)];
+  plamy = barwy.map(plama); cien = plama([0, 0, 0]); blask = plama(mix(P.tekst, [255, 255, 255], .6)); malujTlo();
+}
+const GLEB = .1;
+function malujTlo() {
+  if (!W || !P.tlo) return; tlo = document.createElement('canvas'); tlo.width = Math.round(W * dpr); tlo.height = Math.round(Y * dpr);
+  const q = tlo.getContext('2d'); q.scale(dpr, dpr); q.fillStyle = cs(P.tlo); q.fillRect(0, 0, W, Y);
+  const ix = W * GLEB / 2, iy = Y * GLEB / 2, sc = (p, t) => { q.beginPath(); p.forEach((v, i) => i ? q.lineTo(v[0], v[1]) : q.moveTo(v[0], v[1])); q.closePath(); q.fillStyle = cs(mix(P.tlo, P.plyta, t)); q.fill(); };
+  const a = [0, 0], b = [W, 0], c = [W, Y], d = [0, Y], A = [ix, iy], B = [W - ix, iy], C = [W - ix, Y - iy], D = [ix, Y - iy];
+  sc([a, b, B, A], .25); sc([a, d, D, A], .6); sc([b, c, C, B], .6); sc([d, c, C, D], 1);
+  q.fillStyle = cs(mix(P.tlo, P.plyta, .5)); q.fillRect(ix, iy, W - 2 * ix, Y - 2 * iy);
+  const s = q.createRadialGradient(W * .42, Y * .3, 0, W * .42, Y * .3, Math.hypot(W, Y) * .62); s.addColorStop(0, cs(mix(P.stare, P.tekst, .25), jasno ? .1 : .2)); s.addColorStop(.5, cs(P.stare, jasno ? .03 : .06)); s.addColorStop(1, cs(P.stare, 0)); q.fillStyle = s; q.fillRect(0, 0, W, Y);
+  q.fillStyle = cs(P.ciche, .13); const o = 46; for (let x = W / 2 % o; x < W - ix; x += o) for (let y = Y / 2 % o; y < Y - iy; y += o) if (x > ix && y > iy) q.fillRect(x - .75, y - .75, 1.5, 1.5);
+  q.strokeStyle = cs(P.linia, .55); q.lineWidth = 1; q.strokeRect(ix, iy, W - 2 * ix, Y - 2 * iy); q.beginPath(); for (const [u, v] of [[a, A], [b, B], [c, C], [d, D]]) { q.moveTo(u[0], u[1]); q.lineTo(v[0], v[1]); } q.stroke();
+}
+const SX = -.52, SY = -.854, fx = new Float64Array(16), fy = new Float64Array(16);
+function sciezka(x, y, n) { g.beginPath(); g.moveTo(x[0], y[0]); for (let i = 1; i < n; i++) g.lineTo(x[i], y[i]); g.closePath(); }
+function rogi(b, x, y, a, z) { const c = Math.cos(a) * z, s = Math.sin(a) * z; for (let i = 0; i < b.n; i++) { fx[i] = x + c * b.lx[i] - s * b.ly[i]; fy[i] = y + s * b.lx[i] + c * b.ly[i]; } }
+function czworo(x1, y1, x2, y2, x3, y3, x4, y4, k) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.lineTo(x4, y4); g.closePath(); g.fillStyle = k; g.fill(); g.strokeStyle = k; g.lineWidth = .7; g.stroke(); }
+function rysujBryle(b) {
+  const x = b.rx, y = b.ry, a = b.ra, z = (b.wiek < .22 ? 1 - Math.pow(1 - b.wiek / .22, 3) : 1) * (b.znika ? Math.max(0, 1 - b.znika / .25) : 1); if (z <= .01) return;
+  const c = barwy[b.barwa], cx = W / 2, cy = Y / 2, gr = 13 * skala * z;
+  rogi(b, x, y, a, z);
+  const co = Math.cos(a), si = Math.sin(a), ciemny = mix(c, P.mrok, jasno ? .5 : .62);
+  for (let i = 0; i < b.n; i++) { // boki: ta sama perspektywa co pokój
+    const j = (i + 1) % b.n, nx = co * b.lnx[i] - si * b.lny[i], ny = si * b.lnx[i] + co * b.lny[i], dx = (cx - fx[i]) * GLEB, dy = (cy - fy[i]) * GLEB + gr, ex = (cx - fx[j]) * GLEB, ey = (cy - fy[j]) * GLEB + gr;
+    if (nx * (dx + ex) + ny * (dy + ey) <= 0) continue;
+    czworo(fx[i], fy[i], fx[j], fy[j], fx[j] + ex, fy[j] + ey, fx[i] + dx, fy[i] + dy, cs(mix(ciemny, c, tnij(.18 + .5 * (nx * SX + ny * SY), 0, .6))));
+  }
+  for (let i = 0; i < b.n; i++) { // ścięta krawędź łapie światło
+    const j = (i + 1) % b.n, nx = co * b.lnx[i] - si * b.lny[i], ny = si * b.lnx[i] + co * b.lny[i], l = nx * SX + ny * SY, q = .84;
+    czworo(fx[i], fy[i], fx[j], fy[j], x + (fx[j] - x) * q, y + (fy[j] - y) * q, x + (fx[i] - x) * q, y + (fy[i] - y) * q, cs(l > 0 ? mix(c, [255, 255, 255], .1 + .5 * l) : mix(c, P.mrok, .12 - .36 * l)));
+  }
+  g.beginPath(); for (let i = 0; i < b.n; i++) { const u = x + (fx[i] - x) * .84, v = y + (fy[i] - y) * .84; i ? g.lineTo(u, v) : g.moveTo(u, v); } g.closePath();
+  const R = b.R * z, w = g.createLinearGradient(x + SX * R, y + SY * R, x - SX * R, y - SY * R); w.addColorStop(0, cs(mix(c, [255, 255, 255], .24))); w.addColorStop(.5, cs(c)); w.addColorStop(1, cs(mix(c, P.mrok, jasno ? .16 : .3))); g.fillStyle = w; g.fill();
+}
+let kroj = 'sans-serif';
+function rysuj(al, dt) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (tlo) g.drawImage(tlo, 0, 0, W, Y);
+  for (const b of ciala) { b.rx = b.px + (b.x - b.px) * al; b.ry = b.py + (b.y - b.py) * al; b.ra = b.pa + (b.a - b.pa) * al; const r = b.R * 1.75; g.globalAlpha = jasno ? .22 : .5; g.drawImage(cien, b.rx + (W / 2 - b.rx) * .16 - r, b.ry + (Y / 2 - b.ry) * .16 + 30 * skala - r, r * 2, r * 2); }
+  const doda = jasno ? 'source-over' : 'lighter'; g.globalCompositeOperation = doda;
+  for (const b of ciala) {
+    const v = Math.hypot(b.vx, b.vy), s = tnij((v / skala - 130) / 480, 0, 1) * zywo(), r = b.R * (1.9 + s * .5); g.globalAlpha = .1 + .16 * s; g.drawImage(plamy[b.barwa], b.rx - r, b.ry - r, r * 2, r * 2);
+    if (s > 0) { g.fillStyle = cs(barwy[b.barwa]); for (let i = 1; i < b.hist.length; i++) { const h = b.hist[i], f = 1 - i / b.hist.length; rogi(b, h[0], h[1], h[2], .35 + .62 * f); sciezka(fx, fy, b.n); g.globalAlpha = .1 * s * f * f * (b.znika ? Math.max(0, 1 - b.znika / .25) : 1); g.fill(); } }
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const oko = (b) => (b.rx - W / 2) ** 2 + (b.ry - Y / 2 - 130 * skala) ** 2;
+  for (const b of [...ciala].sort((p, q) => oko(q) - oko(p))) rysujBryle(b);
+  for (const id of ['A', 'B']) { const r = rece[id]; if (r.b || id === 'A' && !r.nad || id === 'B' && !r.uzyta) continue; const b = podReka(r.x, r.y, id === 'A' ? PALEC : CHWYTAK); if (!b) continue; // ta bryła da się teraz złapać
+    rogi(b, b.rx, b.ry, b.ra, 1); sciezka(fx, fy, b.n); g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = cs(id === 'A' ? P.tekst : P.zywe, .85); g.stroke(); }
+  for (const id of ['A', 'B']) { const r = rece[id], b = r.b; if (!b) continue; const c = Math.cos(b.ra), s = Math.sin(b.ra), hx = b.rx + c * r.lx - s * r.ly, hy = b.ry + s * r.lx + c * r.ly, k = id === 'A' ? P.tekst : P.zywe;
+    g.strokeStyle = cs(k, .5); g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(r.x, r.y); g.stroke(); g.fillStyle = cs(k, .95); g.beginPath(); g.arc(hx, hy, 3.5, 0, TAU); g.fill(); }
+  g.globalCompositeOperation = doda;
+  for (let i = iskry.length - 1; i >= 0; i--) { const k = iskry[i]; k.t += dt; const f = 1 - k.t / (.14 + .16 * k.s); if (f <= 0) { iskry.splice(i, 1); continue; } const r = (16 + 80 * k.s) * skala * (1.15 - .3 * f); g.globalAlpha = f * f * (.16 + .4 * k.s) * zywo() / Math.sqrt(Math.max(1, iskry.length / 3)); g.drawImage(plamy[k.barwa], k.x - r, k.y - r, r * 2, r * 2); g.drawImage(blask, k.x - r * .36, k.y - r * .36, r * .72, r * .72); }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  const B = rece.B, rr = (B.b ? 11 : B.uzbrojona > 0 ? 25 : 19) * Math.max(.8, skala);
+  g.strokeStyle = cs(P.zywe, B.uzyta ? .95 : .42); g.lineWidth = B.b ? 3 : 2; for (let i = 0; i < 4; i++) { const f = i * TAU / 4 + (B.b ? .785 : 0), q = B.b ? .62 : .46; g.beginPath(); g.arc(B.x, B.y, rr, f - q, f + q); g.stroke(); }
+  if (A.uzbrojona) { g.strokeStyle = cs(P.tekst, .6); g.lineWidth = 1.5; g.beginPath(); g.arc(A.x, A.y, 15 * Math.max(.8, skala), 0, TAU); g.stroke(); }
+  g.textAlign = 'center'; if (!B.uzyta) { g.fillStyle = cs(P.ciche, .75); g.font = '12px ' + kroj; g.fillText('druga osoba: strzałki i Enter', tnij(B.x, 90, W - 90), B.y + rr + 18); }
+  for (let i = znaki.length - 1; i >= 0; i--) { const k = znaki[i]; k.t += dt; const f = 1 - k.t / .9; if (f <= 0) { znaki.splice(i, 1); continue; } g.globalAlpha = f; g.strokeStyle = cs(P.zywe); g.lineWidth = 2; g.beginPath(); g.arc(k.x, k.y, 20 + 70 * (1 - f * f), 0, TAU); g.stroke(); g.fillStyle = cs(P.tekst); g.font = '600 26px ' + kroj; g.fillText(k.n, k.x, k.y - 34 - 26 * (1 - f)); }
+  g.globalAlpha = 1;
+}
+
+// ---------- rzeczy gracza ----------
+function nowa() {
+  const sa = ciala.filter((b) => !b.znika); if (sa.length >= MAKS) { const s = sa.find((b) => b !== rece.A.b && b !== rece.B.b); if (s) s.znika = 1e-6; }
+  const b = bryla(W / 2 + (los() - .5) * 30, Y / 2 + (los() - .5) * 30); ciala.push(b); stan(); return b;
+}
+function sprzataj() { pusc(rece.A); pusc(rece.B); for (const b of ciala) b.znika = b.znika || 1e-6; seria = 0; pokazWynik(); nowa(); }
+function ustawGraw(v) { // wyłączenie grawitacji widać od razu: leżące bryły lekko się odrywają
+  if (grawitacja && !v) for (const b of ciala) { b.vy -= (25 + los() * 45) * skala; b.vx += (los() - .5) * 30 * skala; b.w += (los() - .5) * .7; }
+  grawitacja = v; $('graw').setAttribute('aria-pressed', v); stan(); }
+function ustawDzw(v) { dzwiek = v; $('dzw').setAttribute('aria-pressed', v); if (glosno) glosno.gain.setTargetAtTime(v ? .9 : 0, au.currentTime, .02); }
+function chwytB() { const B = rece.B; B.uzyta = true; if (B.b) { pusc(B); B.uzbrojona = 0; } else if (!zlap(B, CHWYTAK)) B.uzbrojona = .35; }
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return; obudzDzwiek();
+  const guzik = e.target && e.target.tagName === 'BUTTON';
+  if (e.key.startsWith('Arrow')) { klaw[e.key] = true; rece.B.uzyta = true; e.preventDefault(); }
+  else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !guzik || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) { klaw.chwyt = true; chwytB(); } }
+  else if (e.code === 'Space' && !guzik) { e.preventDefault(); if (!e.repeat) nowa(); }
+  else if (!e.repeat && e.code === 'KeyG') ustawGraw(!grawitacja);
+  else if (!e.repeat && e.code === 'KeyR') sprzataj();
+  else if (!e.repeat && e.code === 'KeyM') ustawDzw(!dzwiek);
+});
+addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) klaw[e.key] = false; if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ShiftRight') klaw.chwyt = false; });
+addEventListener('blur', () => { for (const k in klaw) klaw[k] = false; });
+let palec = null; const A = rece.A, gdzie = (e) => { A.x = e.clientX; A.y = e.clientY; A.nad = true; const h = A.slad; h.push([e.timeStamp, A.x, A.y]); if (h.length > 40) h.shift(); };
+const kursor = () => { const k = A.b ? 'grabbing' : podReka(A.x, A.y, PALEC) ? 'grab' : 'default'; if (plotno.style.cursor !== k) plotno.style.cursor = k; };
+plotno.addEventListener('pointerdown', (e) => { if (palec !== null || e.button) return; obudzDzwiek(); plotno.focus({ preventScroll: true }); A.slad.length = 0; gdzie(e); palec = e.pointerId; plotno.setPointerCapture(palec); A.uzbrojona = !zlap(A, e.pointerType === 'touch' ? 26 : PALEC); kursor(); });
+plotno.addEventListener('pointerleave', () => { A.nad = false; });
+const koniecChwytu = () => { palec = null; A.uzbrojona = false; pusc(A); kursor(); };
+plotno.addEventListener('pointermove', (e) => { if (palec !== null && e.pointerId !== palec) return; if (palec !== null && e.pointerType === 'mouse' && !(e.buttons & 1)) koniecChwytu(); gdzie(e); kursor(); });
+for (const t of ['pointerup', 'pointercancel']) plotno.addEventListener(t, (e) => { if (e.pointerId === palec) { A.puszczono = e.timeStamp; koniecChwytu(); A.puszczono = 0; } });
+for (const [id, f] of [['nowa', nowa], ['graw', () => ustawGraw(!grawitacja)], ['sprz', sprzataj], ['dzw', () => ustawDzw(!dzwiek)]]) $(id).addEventListener('click', (e) => { obudzDzwiek(); f(); if (e.detail) $(id).blur(); });
+
+// ---------- okno Jaskini: hello, hi, look, visible, state ----------
+const gosp = window.parent !== window ? window.parent : null, powiedz = (m) => { if (gosp) gosp.postMessage({ jaskinia: 1, ...m }, '*'); };
+let spi = false, stanCzeka = 0, stanBylo = '';
+function stan() { if (stanCzeka) return; stanCzeka = setTimeout(() => { stanCzeka = 0; const n = ciala.filter((b) => !b.znika).length, t = `brył: ${n}${grawitacja ? ', z grawitacją' : ''} · podań z rzędu: ${seria}, najwięcej ${rekord}`; if (t !== stanBylo) powiedz({ type: 'state', text: stanBylo = t, data: { bryly: n, grawitacja, seria, rekord } }); }, 700); }
+const hello = () => powiedz({ type: 'hello', name: 'Bryła', version: '1', wants: [] });
+addEventListener('message', (e) => {
+  const m = e.data; if (!gosp || e.source !== gosp || !m || m.jaskinia !== 1) return;
+  if (m.type === 'hi') { hello(); stanBylo = ''; stan(); }
+  else if (m.type === 'visible') { spi = m.visible === false; if (au) spi ? au.suspend() : au.resume(); }
+  else if (m.type === 'look') {
+    const k = document.documentElement.style; for (const r in m.kolory || {}) if (/^[a-z0-9-]{1,30}$/.test(r) && CSS.supports('color', m.kolory[r])) k.setProperty('--jk-' + r, m.kolory[r]);
+    const t = m.kroj && m.kroj.tekst && m.kroj.tekst.rodzina; if (typeof t === 'string' && CSS.supports('font-family', t)) { k.setProperty('--jk-kroj', t); kroj = t; }
+    if (typeof m.ruch === 'number') ruch = tnij(m.ruch, 0, 1); paleta();
+  }
+});
+
+// ---------- pętla ----------
+function rozmiar() {
+  const w = Math.max(160, innerWidth), y = Math.max(120, innerHeight), d = Math.min(2, devicePixelRatio || 1); if (w === W && y === Y && d === dpr) return;
+  if (W) { for (const b of ciala) { b.x = b.px = b.x * w / W; b.y = b.py = b.y * y / Y; b.hist.length = 0; } rece.B.x *= w / W; rece.B.y *= y / Y; } else { rece.B.x = w * .8; rece.B.y = y * .62; }
+  W = w; Y = y; dpr = d; const sk = tnij(Math.min(W, Y) / 620, .5, 1.3); if (ciala.length) for (const b of ciala) przeskaluj(b, sk / skala); skala = sk; vMax = 2000 * skala; plotno.width = Math.round(W * dpr); plotno.height = Math.round(Y * dpr); malujTlo();
+}
+let ost = 0, zapas = 0; const pomiar = { klatki: 0, suma: 0, max: 0 };
+function klatka(t) { // rozmiar sprawdzany co klatkę: w ramce bywa znany dopiero po starcie
+  requestAnimationFrame(klatka); if (t - ost < 5.5) return; // ekran 240 Hz dostaje 120 obrazów: tyle samo co kroków fizyki, za połowę pracy
+  if (Math.max(160, innerWidth) !== W || Math.max(120, innerHeight) !== Y) rozmiar(); const dt = Math.min(.05, (t - ost) / 1000 || 0); ost = t; if (spi) return;
+  const p0 = performance.now(); if (A.nad && !(kroki & 7)) kursor(); zapas += dt; let ile = 0; while (zapas >= KROK && ile < 7) { krok(); zapas -= KROK; ile++; } if (ile === 7) zapas = 0;
+  for (let i = ciala.length - 1; i >= 0; i--) if (ciala[i].znika && (ciala[i].znika += dt) > .25) { for (const r of [rece.A, rece.B]) if (r.b === ciala[i]) r.b = null; ciala.splice(i, 1); }
+  rysuj(zapas / KROK, dt); const c = performance.now() - p0; pomiar.klatki++; pomiar.suma += c; pomiar.max = Math.max(pomiar.max, c);
+}
+addEventListener('resize', rozmiar); rozmiar(); paleta(); kroj = getComputedStyle(document.body).fontFamily; ciala.push(bryla(W / 2, Y / 2)); pokazWynik(); hello(); requestAnimationFrame(klatka);
+window.__BRYLA = { ciala, rece, krok, energia, nowa, pomiar, get wynik() { return { seria, rekord }; }, get pokoj() { return [W, Y]; }, get graw() { return grawitacja; }, dzwiek: () => au && au.state, spij: (v) => { spi = v; } };
+})();
+</script></body></html>

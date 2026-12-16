@@ -427,3 +427,39 @@ test('RZ15. dwie linie (Fable i Opus czatu) nie kolidują przez od: obserwator (
   assert.equal(odm.ok, false, 'TYLKO_PROPOZYCJA nie zamienia odmowy w propozycję');
   assert.equal(odm.status, 403);
 });
+
+test('RZ16. druga linia #236: poprawiony plik z nowym zagraj zastępuje stary, URL kanonizuje cyrylicę i BiDi, rozszerzone zakazane podpisy, TYLKO_PROPOZYCJA blokuje kopiuj/przyjmij, opis nie myli z prawami', async () => {
+  // 1. Kanonizacja URL (punycode + procentowe BiDi RLO)
+  const id = 'a'.repeat(26);
+  const cyr = czytajPlik(plikZagraj(id, 'Fable', 'https://j\u0430skinia.test/\u202Egra', 'x'));
+  assert.match(cyr.zagraj, /^https:\/\/xn--.*\/%E2%80%AEgra$/, cyr.zagraj);
+  // 2. Zakazane podpisy (J0zz, Wlasciciel domu, Twoja Jaskinia, srodowisko, dom)
+  const { o, proj, uwaga } = await przygotujProjekt();
+  for (const zlyOd of ['J0zz', 'Wlasciciel domu', 'Twoja Jaskinia', 'srodowisko', 'dom', 'system']) {
+    const r = await zapiszOdpowiedzi(o, [{ sciezka: `jaskinia/slowa/rz16-od-${zlyOd.replace(/\s+/g, '')}.md`, tekst: plikZagraj(uwaga, zlyOd, 'https://a.example/', 'x') }]);
+    assert.equal(r.nowych, 0, zlyOd);
+    assert.match(r.odrzucone[0].blad, /podpis agenta/, zlyOd);
+  }
+  // 3. Poprawiony ten sam plik (nowy adres zagraj w tym samym pliku) wycofuje starą i kładzie nową; poprzedni wycofany adres nie wraca
+  const sciezka = 'jaskinia/slowa/rz16-edit.md';
+  const w1 = await zapiszOdpowiedzi(o, [{ sciezka, tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v1/', 'v1') }]);
+  assert.equal(w1.nowych, 1);
+  assert.equal(w1.propozycji, 1);
+  const w2 = await zapiszOdpowiedzi(o, [{ sciezka, tekst: plikZagraj(uwaga, 'Fable', 'https://fable.example/v2/', 'v2') }]);
+  assert.equal(w2.nowych, 0, 'słowo z tego pliku już leży');
+  assert.equal(w2.propozycji, 1, 'nowy adres z poprawionego pliku składa propozycję');
+  const czekaja = o.srod.spis({ rodzaj: 'propozycja/1', gdzie: { stan: 'czeka', rzecz: proj }, limit: 10 });
+  assert.equal(czekaja.length, 1);
+  assert.equal(czekaja[0].cechy.tresc.cechy.zagraj, 'https://fable.example/v2/');
+  // 4. Opis (/co-tu-jest) pokazuje podpis z pliku i nie mówi „ZMIENIA PRAWA ALBO UCZESTNIKÓW” dla projekt/1
+  const tekst = await o.fetch(zad('/co-tu-jest', { kto: 'jozz' })).then((r) => r.text());
+  assert.match(tekst, /Fable \(podpis z pliku, przez obserwator\) \[przyjmuje tylko właściciel\]/);
+  assert.doesNotMatch(tekst, /ZMIENIA PRAWA ALBO UCZESTNIKÓW/);
+  // 5. TYLKO_PROPOZYCJA odmawia dla co innych niż poloz/odloz/przywroc/cofnij (np. kopiuj, przyjmij)
+  const kop = await o.srod.ruch('jozz', { op: 'rz16-kop-001', co: 'kopiuj', rzecz: proj }, { slad: 'proba', tylkoPropozycja: TYLKO_PROPOZYCJA });
+  assert.equal(kop.ok, false);
+  assert.equal(kop.status, 403);
+  const prz = await o.srod.ruch('jozz', { op: 'rz16-prz-001', co: 'przyjmij', propozycja: czekaja[0].id }, { slad: 'proba', tylkoPropozycja: TYLKO_PROPOZYCJA });
+  assert.equal(prz.ok, false);
+  assert.equal(prz.status, 403);
+});

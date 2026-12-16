@@ -3,7 +3,7 @@
 // ucięcie danych ze znakiem i prawo do ignorowania (odłożone nie liczą się w pasku).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { propozycjaZ, coChce, gdzie, coZmieni, czemuTy, coJesliNic, dane, podziel, ileWPasku } from '../twarz/czeka-rachunki.mjs';
+import { propozycjaZ, coChce, gdzie, coZmieni, dokadZagraj, czemuTy, coJesliNic, dane, podziel, ileWPasku } from '../twarz/czeka-rachunki.mjs';
 
 const ID = (n) => String(n).padStart(26, '0').replace(/^0/, 'a');
 const zSpisu = (id, cechy, { stan = 'czeka', obszarProp = null } = {}) => ({ id, rodzaj: 'propozycja/1', obszar: obszarProp, utworzono: '2026-12-10T04:13:55.279Z',
@@ -57,16 +57,37 @@ test('CZ4. prawo do ignorowania: odłożone stoją osobno i nie liczą się w pa
   assert.equal(ileWPasku([], pozniej), 0);
 });
 
-test('CZ5. propozycja z podpisem linii (z pliku przez obserwatora) i polem zagraj pokazuje prawdziwe imię linii oraz adres do grania', () => {
+test('CZ5. propozycja z podpisem linii (z pliku przez obserwatora) i polem zagraj pokazuje podpis z pliku oraz jedno zdanie dokadZagraj', () => {
+  const dom = 'https://dom.test';
   const surowa = {
     id: ID(9), rodzaj: 'propozycja/1', obszar: null, utworzono: '2026-12-16T00:50:00.000Z',
     cechy: { od: 'obserwator', podpis: 'Fable', co: 'poloz', rodzaj: 'projekt/1', rzecz: ID(5), stan: 'czeka',
       tresc: { obszar: null, cechy: { nazwa: 'TEstProject', opis: 'Zobaczymy ;p', zagraj: 'https://fable.example/v1/' } } },
   };
   const p = propozycjaZ(surowa);
-  assert.equal(p.od, 'Fable', 'właściciel widzi podpis linii, nie słowo obserwator');
+  assert.equal(p.od, 'Fable (podpis z pliku)', 'właściciel widzi jawny podpis z pliku, nie gołe słowo obserwator');
   assert.equal(p.podpis, 'Fable');
   assert.equal(p.kto, 'obserwator');
-  assert.match(czemuTy(p), /agent Fable może tylko proponować/);
-  assert.match(coZmieni(p), /adres do grania \(https:\/\/fable\.example\/v1\/\).*przycisk „Zagraj”/);
+  assert.match(czemuTy(p), /agent Fable \(podpis z pliku\) może tylko proponować/);
+  const opis = coZmieni(p, {}, dom);
+  assert.match(opis, /dostanie nową wersję.*„Zagraj” otworzy stronę spoza Jaskini: https:\/\/fable\.example\/v1\/$/);
+  assert.equal((opis.match(/https:\/\/fable\.example\/v1\//g) || []).length, 1, 'adres stoi raz, bez podwójnego zdania');
+});
+
+test('CZ-Z. projekt: przed „Przyjmij” widać, dokąd poprowadzi „Zagraj”, także gdy długi opis wypycha adres (atak z 16 XII 2026)', () => {
+  const dom = 'https://dom.test', p = (cechy, reszta = {}) => ({ id: 'a', od: 'agent-x', co: 'poloz', rodzaj: 'projekt/1', rzecz: 'r'.repeat(26), cechy: { nazwa: 'Moj', ...cechy }, ...reszta });
+  assert.match(coZmieni(p({ zagraj: 'https://obca.test/gra/' }), {}, dom), /„Zagraj” otworzy stronę spoza Jaskini: https:\/\/obca\.test\/gra\/$/);
+  assert.match(coZmieni(p({ zagraj: dom + '/gosc/' + 'ab'.repeat(32) }), {}, dom), /grę zapisaną w tym domu, w piaskownicy bez sieci \(kod abababababab\)/);
+  assert.match(dokadZagraj(p({ zagraj: 'https://obca.test/gosc/' + 'ab'.repeat(32) }), dom), /spoza Jaskini/, 'cudzy dom z taką samą ścieżką nie udaje naszego');
+  assert.match(dokadZagraj(p({ zagraj: dom + '/jaskinia/' }), dom), /stronę tego domu: /);
+  assert.match(dokadZagraj(p({ zagraj: 'https://jаskinia.test/' }), dom), /https:\/\/xn--/, 'cyrylica w nazwie hosta wychodzi na jaw');
+  const dlugi = dokadZagraj(p({ zagraj: 'https://obca.test/' + 'a'.repeat(900) }), dom);
+  assert.ok(dlugi.startsWith(' „Zagraj” otworzy stronę spoza Jaskini: https://obca.test/') && dlugi.length < 320, dlugi.length);
+  const login = dokadZagraj(p({ zagraj: 'https://dom.test%2Fgosc%2F' + 'a'.repeat(180) + '@obca.test/gra' }), dom);
+  assert.ok(login.startsWith(' „Zagraj” otworzy stronę spoza Jaskini: https://obca.test/gra'), login);
+  assert.equal(coZmieni(p({}), {}, dom).includes('Zagraj'), false, 'projekt bez gry nic o niej nie mówi');
+  assert.equal(coZmieni(p({ zagraj: 'https://obca.test/' }, { co: 'odloz' }), {}, dom).includes('Zagraj'), false);
+  const d = dane(p({ opis: 'Ładny opis. '.repeat(700), zagraj: 'https://obca.test/gra/' }));
+  assert.equal(d.uciete, true);
+  assert.ok(d.tekst.includes('https://obca.test/gra/'), 'adres przed długim opisem');
 });

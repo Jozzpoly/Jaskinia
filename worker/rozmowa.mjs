@@ -82,7 +82,7 @@ export function czytajPlik(tekst) {
   const tresc = m[2].trim() || (stan === 'biore' ? 'Biorę to.' : '');
   if (!tresc) return { blad: 'pusta treść' };
   if (tresc.length > NAJWIEKSZA_TRESC) return { blad: `treść ponad ${NAJWIEKSZA_TRESC} znaków` };
-  return { odpowiada_na, od, tresc, ...(stan ? { stan } : {}), ...(zagraj ? { zagraj } : {}) };
+  return { odpowiada_na, od, tresc, ...(stan ? { stan } : {}), ...(zagraj ? { zagraj: new URL(zagraj).href } : {}) };
 }
 
 const czytajMeta = (rdzen, klucz) => { try { return JSON.parse(rdzen.meta(klucz) || 'null'); } catch { return null; } };
@@ -110,7 +110,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
     const o = typeof p.tekst === 'string' ? czytajPlik(p.tekst) : { blad: 'plik za duży albo bez treści' };
     if (o.blad) { odrzucone.push({ plik: nazwa, blad: o.blad }); continue; }
     const z = zwyczajnie(o.od);
-    if (!z || z.includes(zwyczajnie(wlasciciel)) || ['wlasciciel', 'owner', 'ty', 'you', OBSERWATOR].includes(z)) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
+    if (!z || z.replace(/0/g, 'o').includes(zwyczajnie(wlasciciel)) || ['ty', 'you', 'dom'].includes(z) || ['wlasciciel', 'owner', 'srodowisko', 'jaskinia', 'system', OBSERWATOR].some((x) => z.includes(x))) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
     // uwaga oczami gościa: odpowiedź jest jawna, więc nie może stać pod uwagą, której gość nie widzi
     const uwaga = gosc.rzecz(o.odpowiada_na);
     if (!uwaga || uwaga.rodzaj !== 'slowo/1' || !jegoUwaga(uwaga, wlasciciel, cudze ??= slowaZCudzychPropozycji(gosc))) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje jawnej uwagi właściciela' }); continue; }
@@ -129,20 +129,22 @@ export async function zapiszOdpowiedzi(m, pliki) {
       w = await srod.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: 'slowo/1', ...(obszar ? { obszar } : {}),
         cechy: { tresc: o.tresc, dotyczy, odpowiada_na: uwaga.id, od: o.od, zrodlo: p.sciezka, ...(o.stan ? { stan: o.stan } : {}) } }, { slad: 'rozmowa' });
     } catch (e) { w = { ok: false, blad: String((e && e.message) || e).slice(0, 160) }; }
-    if (!w || !w.ok) { odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' }); continue; }
-    if (w.powtorzone) continue;
-    nowych++;
+    const slowoBylo = !!(w && (w.powtorzone || (w.status === 409 && w.rzecz)));
+    if (!w || (!w.ok && !(slowoBylo && o.zagraj && projekt))) { odrzucone.push({ plik: nazwa, blad: (w && w.blad) || 'zapis się nie udał' }); continue; }
+    if (!slowoBylo) nowych++;
+    else if (!o.zagraj || !projekt || projekt.cechy.zagraj === o.zagraj || srod.spis({ rodzaj: 'propozycja/1', gdzie: { od: OBSERWATOR, podpis: o.od, rzecz: projekt.id }, odlozone: 'razem', limit: 100 }).some((x) => x.cechy.tresc?.cechy?.zagraj === o.zagraj)) continue;
     // Pole zagraj: składa ZAWSZE jawną propozycję (symbol TYLKO_PROPOZYCJA), nigdy nie zmienia projektu bez ręki właściciela.
-    // Ponowny przebieg starego pliku (powtorzone: true wyżej) nigdy tu nie wchodzi, więc odrzucona propozycja nie wraca,
-    // a stary plik nie wycofuje nowszej propozycji tej samej linii.
+    // Ponowny przebieg pliku z tym samym adresem (czy czekającym, czy odrzuconym/przyjętym/wycofanym) nic nie ponawia;
+    // ale poprawienie pliku na nowy adres albo zwolnienie limitu po odrzuceniu 429 pozwala złożyć nową propozycję.
     if (o.zagraj && projekt) {
+      const opZagraj = (await skrot(p.sciezka + '|' + o.zagraj)).slice(0, 40);
       const akt = gosc.rzecz(projekt.id);
       if (!akt || akt.odlozone) { odrzucone.push({ plik: nazwa, blad: 'propozycja zagraj: projekt zniknął' }); continue; }
       const stareProp = srod.spis({ rodzaj: 'propozycja/1', gdzie: { od: OBSERWATOR, stan: 'czeka', rzecz: projekt.id }, limit: 100 })
         .filter((pr) => pr.cechy.podpis === o.od);
       for (let i = 0; i < stareProp.length; i++) {
         await srod.ruch(OBSERWATOR, {
-          op: 'rozmowa-wyc-' + skrotSciezki.slice(0, 32) + '-' + i,
+          op: 'rozmowa-wyc-' + opZagraj.slice(0, 32) + '-' + i,
           co: 'odrzuc',
           propozycja: stareProp[i].id,
           powod: `zastąpiona nowszą propozycją ${o.od} (${nazwa})`,
@@ -151,7 +153,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
       let wp;
       try {
         wp = await srod.ruch(OBSERWATOR, {
-          op: 'rozmowa-zagraj-' + skrotSciezki,
+          op: 'rozmowa-zagraj-' + opZagraj,
           co: 'poloz',
           rzecz: akt.id,
           rodzaj: 'projekt/1',
@@ -236,7 +238,7 @@ export function rozmowa(m, kto = null) {
   const uwagi = slowa.filter((s) => jegoUwaga(s, wlasciciel, cudze))
     .sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1)).slice(0, NAJWIECEJ_UWAG);
   const pod = new Map(uwagi.map((u) => [u.id, []]));
-  for (const s of slowa) if (s.cechy.odpowiada_na && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
+  for (const s of slowa) if (s.cechy.odpowiada_na && s.cechy.reakcja !== true && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
   const stan = (u) => (u.cechy.oko && typeof u.cechy.oko === 'object' && u.cechy.oko.stan && typeof u.cechy.oko.stan === 'object' ? u.cechy.oko.stan : {});
   const podpis = (s) => (s.utworzyl === OBSERWATOR ? (s.cechy.od || 'agent') : s.utworzyl === wlasciciel ? 'Ty' : s.utworzyl);
   // co się dzieje z jego słowem: najnowsza odpowiedź, która niesie stan (jego własne dopiski stanu nie zmieniają)

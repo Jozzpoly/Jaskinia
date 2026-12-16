@@ -37,3 +37,38 @@ test('miejsce otwarte do pisania istnieje przed pierwszym słowem i ustępuje pr
   assert.deepEqual(mapa(w), { gif: ['a'], dom: [], 'nowy:1': [] });
   assert.equal(w.find((x) => x.k === 'nowy:1').nowy, true);
 });
+test('reakcja (słowo z reakcja: true) nie stoi w wątku i nie zmienia ostatniego słowa ani nie zakłada rozmowy', () => {
+  const w = rzZloz([slowo('a', ['gif']), slowo('b', ['gif'], { odpowiada_na: 'a', reakcja: true, tresc: '👍' }), slowo('c', ['inne'], { reakcja: true })], 'dom', []);
+  assert.deepEqual(mapa(w), { gif: ['a'], dom: [] });
+});
+test('odpowiedź trafia do wątku niezależnie od kolejności czasu; pętla i rodzic spoza listy zostawiają słowo przy rzeczy', () => {
+  const korzen = slowo('b', ['gif'], { watek: 'Wątek' });
+  const wczesniej = { ...slowo('c', ['gif'], { odpowiada_na: 'b' }), utworzono: '2026-12-15T19:00:00Z' };
+  const rowno = { ...slowo('d', ['gif'], { odpowiada_na: 'c' }), utworzono: korzen.utworzono };
+  assert.deepEqual(mapa(rzZloz([wczesniej, korzen, rowno], 'dom', [])), { 'w:b': ['c', 'b', 'd'], dom: [] });
+  assert.equal(rzZloz([wczesniej, korzen], 'dom', []).find((x) => x.k === 'w:b').tytul, 'Wątek', 'korzeń nazywa wątek, choć odpowiedź była pierwsza');
+  const petla = rzZloz([slowo('p', ['gif'], { odpowiada_na: 'q' }), slowo('q', ['gif'], { odpowiada_na: 'p' })], 'dom', []);
+  assert.deepEqual(mapa(petla), { gif: ['p', 'q'], dom: [] });
+  assert.deepEqual(mapa(rzZloz([slowo('z', ['x'], { odpowiada_na: 'nie-ma' })], 'dom', [])), { x: ['z'], dom: [] });
+});
+test('zmiana w domu w trakcie czytania nie ginie: po tym czytaniu idzie jeszcze jedno, i tylko jedno', async () => {
+  const kod = plik.slice(plik.indexOf('function rzCzytaj'), plik.indexOf('/* who is who'));
+  let wolan = 0; const czeka = [];
+  const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, rysuj: new Set() };
+  const rzGet = () => { wolan++; return new Promise((r) => czeka.push(r)); };
+  const rzCzytaj = new Function('RZ', 'rzGet', 'hasMiejsce', 'RZ_SPIS', 'RZ_CO_ILE', 't', 'rzRysuj', kod + '\nreturn rzCzytaj;')(RZ, rzGet, () => true, '/x', 1000, (s) => s, () => {});
+  rzCzytaj(true);
+  rzCzytaj(5500); rzCzytaj(5500); // dwa akty w trakcie
+  assert.equal(wolan, 1);
+  czeka.shift()({ status: 200, d: { rzeczy: [], akt: 1 } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(wolan, 2, 'po czytaniu z aktem w trakcie idzie drugie');
+  czeka.shift()({ status: 200, d: { rzeczy: [], akt: 2 } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(wolan, 2, 'bez nowego aktu nie ma trzeciego');
+});
+test('słowo położone przy innym słowie (dotyczy[0]) bez odpowiada_na jest odpowiedzią na nie, nie osobną rozmową', () => {
+  const w = rzZloz([slowo('a', ['dom']), slowo('b', ['a'])], 'dom', []);
+  assert.deepEqual(mapa(w), { dom: ['a', 'b'] });
+  assert.deepEqual(mapa(rzZloz([slowo('c', ['c'])], 'dom', [])), { c: ['c'], dom: [] }, 'słowo przy sobie samym nie pętli');
+});

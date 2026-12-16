@@ -326,6 +326,8 @@ export async function zBiblioteki({ fetchFn = fetch, adres, teraz = Date.now() }
           }))
         : [];
       wynik.repos.push({
+        // false, gdy przy zbieraniu pliku GitHub nie odpowiedział: brak PR-a gałęzi nic wtedy nie znaczy
+        pr_znane: x.api !== false && !(Array.isArray(x.api_gaps) && x.api_gaps.length),
         nazwa: x.name, ladna: tekstLubNull(x.short, 200), rodzina: typeof x.family === 'string' && znane.has(x.family) ? x.family : null,
         tozsamosc: tekstLubNull(x.identity, 1000), opis: tekstLubNull(x.desc, 2000), adres: adresOk(x.url) ? x.url : null, strona: adresOk(x.pages) ? x.pages : null,
         utworzone: czasLubNull(x.created), ostatni_push: czasLubNull(x.pushed), zycie: tekstLubNull(x.life, 80),
@@ -899,7 +901,19 @@ async function obejdzRaz(s, { fetchFn = fetch, token = null, owner = WLASCICIEL,
         const temat = zG && dg.temat ? dg.temat : zP && pg.temat ? pg.temat : stary.temat;
         const przed = zG && dg.przed !== undefined ? dg.przed : zP && pg.przed !== null && pg.przed !== undefined ? pg.przed : stary.przed;
         const za = zG && dg.za !== undefined ? dg.za : zP && pg.za !== null && pg.za !== undefined ? pg.za : stary.za;
-        const pr = zG ? (dg.pr || undefined) : zP && pg.pr ? pg.pr : stary.pr;
+        let pr = zG ? (dg.pr || undefined) : zP && pg.pr ? pg.pr : stary.pr;
+        // Zgłoszenie, które było otwarte (albo szkicem), a dziś nie jest, nie zostaje „otwarte” tylko dlatego, że nikt nie
+        // powiedział nic nowego (16 XII 2026: #230, #222, #220 i #127). Dowód bywa dwojaki: plik tego samego commita nie zna już
+        // PR-a gałęzi (i GitHub naprawdę odpowiedział, gdy plik powstawał) albo PEŁNA lista otwartych z GraphQL (pewna odpowiedź, wszystkie otwarte w liście) go nie zawiera. Czy
+        // scalone, czy zamknięte bez scalenia, tego tu nie wiemy, więc stan to „nieotwarty”. Brak dowodu (cisza źródeł, lista
+        // ucięta, brak tokenu bez pliku) to niewiedza: zostaje, co było, bez nowej daty.
+        if (!zG && pr && (pr.stan === 'otwarty' || pr.stan === 'szkic')) {
+          const gf = zGrafu(chciane.get(pelna).nazwa);
+          const otw = gf && graf.pewne.has(String(chciane.get(pelna).nazwa).toLowerCase()) ? gf.pr_liczby && gf.pr_liczby.otwarte : null;
+          const listaPelna = Array.isArray(gf && gf.pr_lista) && Number.isInteger(otw) && gf.pr_lista.length >= otw;
+          const plikNieZna = zP && zPliku.pr_znane && !pg.pr && !(bylo && Date.parse(bylo.cechy.stan_na) > Date.parse(plik.zebrane));
+          if (plikNieZna || (listaPelna && !gf.pr_lista.some((x) => x.n === pr.n))) pr = { ...pr, stan: 'nieotwarty' };
+        }
         const jestDomyslna = domyslnaG ? b.nazwa === domyslnaG : (zgodny && pg.domyslna ? true : false);
         const nowe = {
           repo: repoId, nazwa: b.nazwa,

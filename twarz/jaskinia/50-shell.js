@@ -73,7 +73,7 @@ function buildChrome() {
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   tabsEl.addEventListener('scroll', () => tabArrows(), { passive: true });
-  const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: t('Nowy układ'), 'aria-label': t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
+  const addBtn = h('button', { class: 'jk-tab-add', type: 'button', title: hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), 'aria-label': hasMiejsce() ? t('Nowy projekt albo układ') : t('Nowy układ'), onclick: e => newSpaceMenu(e.currentTarget) }, icon('plus', 14));
   tabsW = h('nav', { class: 'jk-tabs-w', 'aria-label': t('Układy') },
     ibtn('arrowL', t('Przewiń układy w lewo'), () => { tabsEl.scrollBy({ left: -tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr l'),
     tabsEl,
@@ -523,12 +523,13 @@ function closeW(id) {
    went out through, where it went out. A click brings it back to the same place, size and content, scroll included.
    Empty windows leave nothing. Right click: forget it. */
 function sleepW(id, side, pos) {
+  if (L.wins[id] && L.wins[id].type === 'wybor') return sleepPart([id], side, pos); // empty: it just goes
   const name = tname(id), back = closedEntry(id, side, pos);
   if (!back) return false;
   const ok = commit(t('uśpienie okna {0}', name), () => {
     if (!closeWin(L, id)) return false;
     L.closed = (L.closed || []).filter(c => c.id !== back.id); L.closed.push(back);
-    if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX);
+    trimClosed(L);
   });
   if (ok) { freshAsleep(back.key); jtoast(t('Uśpione przy krawędzi: {0}. Guzik na krawędzi je przywróci.', name), { label: t('Cofnij'), act: () => undo() }); }
   return ok;
@@ -537,6 +538,16 @@ function sleepW(id, side, pos) {
    comes back whole, beside the same neighbours with the share it had before the squeeze. Each window keeps its own entry
    (the store counts windows), tied by `grp`; the part's shape and place ride on every entry, so any of them brings it back. */
 function sleepPart(ids, side, pos) {
+  // empty windows leave no button: pushed all the way they simply go (a second line, 16 Dec: a squeezed empty window came
+  // back to its old share, as if the gesture had not happened)
+  if (ids.every(id => L.wins[id] && L.wins[id].type === 'wybor')) {
+    const n0 = ids.length;
+    return commit(n0 > 1 ? t('zamknięcie pustych okien') : t('zamknięcie okna {0}', tname(ids[0])), () => {
+      let n = 0;
+      for (const id of ids) if (L.wins[id] && allIds().length > 1 && closeWin(L, id)) n++;
+      return n ? undefined : false;
+    });
+  }
   if (ids.length === 1) return sleepW(ids[0], side, pos);
   const node = nodeOf(L.tree, ids);
   if (!node || sameSet(leafIds(L.tree), ids)) return false;
@@ -550,7 +561,7 @@ function sleepPart(ids, side, pos) {
       if (L.focus === id) L.focus = null;
     }
     L.closed = (L.closed || []).filter(c => !ids.includes(c.id)).concat(entries);
-    if (L.closed.length > CLOSED_MAX) L.closed.splice(0, L.closed.length - CLOSED_MAX);
+    trimClosed(L);
   });
   if (ok && entries.length) { freshAsleep(entries[0].key); jtoast(t('Uśpione przy krawędzi: „{0}”. Guzik na krawędzi je przywróci.', names), { label: t('Cofnij'), act: () => undo() }); }
   return ok;
@@ -963,6 +974,10 @@ function headDown(e, id) {
   // the whole bar is a handle, its buttons too: a press that moves carries the window, a press that stays is a click
   // (a blind hand, 15 Dec: at 1366 px the Kataster bar had 4 px free between its buttons)
   if (e.target.closest('select, input, textarea, [contenteditable="true"]')) return;
+  // a press on a button carries only after a longer move, so a click that slips stays a click (a second line, 16 Dec:
+  // the cross at the right edge, pressed with a 9 px slip, put the window to sleep instead of closing it)
+  const onBtn = !e.target.closest('.wtype') && !!e.target.closest('button, a, label');
+  const START = onBtn ? 14 : 6;
   const rt = RT.get(id), fl = isFloat(id);
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
   const before = clone(L);
@@ -990,12 +1005,17 @@ function headDown(e, id) {
      The edge belongs to sleep, so a window stopped just short of it does not land along it by surprise (a blind hand,
      15 Dec: let go 4-20 px from the edge, it docked as a whole column); with Shift the edge takes it along its length,
      as the old did. */
-  const BAND = 18;
+  const BAND = 18, bandFree = {};
   const sleepAt = ev => {
     const sr = stageRect(), w = W(), hh = Hh(), px = ev.clientX - sr.left, py = ev.clientY - sr.top;
     if (shift && !fl) return null; // Shift: the edges take the window along their length, nothing sleeps
-    const over = { left: Math.max(BAND - px, ev.clientX <= 2 ? 1 : -1e9), right: Math.max(px - (w - BAND), ev.clientX >= innerWidth - 3 ? 1 : -1e9),
-      top: Math.max(BAND - py, ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(py - (hh - BAND), ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
+    // the strip at an edge counts only for a hand that came to it: a press that began in the strip (a cross at the right
+    // edge, the bar under the tab bar) has to leave it once first
+    for (const [k, inBand] of Object.entries({ left: px < BAND, right: px > w - BAND, top: py < BAND, bottom: py > hh - BAND })) if (!inBand) bandFree[k] = true;
+    // past the stage edge always counts; the strip inside it only once the hand came to it
+    const edge = (k, inside, beyond) => (beyond > 0 ? beyond : bandFree[k] ? inside : -1e9);
+    const over = { left: Math.max(edge('left', BAND - px, -px), ev.clientX <= 2 ? 1 : -1e9), right: Math.max(edge('right', px - (w - BAND), px - w), ev.clientX >= innerWidth - 3 ? 1 : -1e9),
+      top: Math.max(edge('top', BAND - py, -py), ev.clientY <= 2 ? 1 : -1e9), bottom: Math.max(edge('bottom', py - (hh - BAND), py - hh), ev.clientY >= innerHeight - 3 ? 1 : -1e9) };
     const r = nowRect();
     const vis = Math.max(0, Math.min(r.x + r.w, w) - Math.max(r.x, 0)) * Math.max(0, Math.min(r.y + r.h, hh) - Math.max(r.y, 0));
     if (vis <= 0.5 * r.w * r.h) for (const [k, v] of Object.entries({ left: -r.x, right: r.x + r.w - w, top: -r.y, bottom: r.y + r.h - hh })) over[k] = Math.max(over[k], v);
@@ -1061,7 +1081,7 @@ function headDown(e, id) {
   const move = ev => {
     if (ev.pointerId !== pid) return;
     pointer.x = ev.clientX; pointer.y = ev.clientY;
-    if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
+    if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < START) return; begin(); }
     dx = ev.clientX - sx; dy = ev.clientY - sy; lastEv = ev;
     if (ev.shiftKey !== shift) shift = ev.shiftKey;
     if (fl) { f.x = f0.x + dx / W(); f.y = f0.y + dy / Hh(); apply(); }
@@ -1092,7 +1112,7 @@ function headDown(e, id) {
     swallowClick();
     if (cancel) { settle(); replaceL(before); return; }
     hintDone(); // the first real carry of a window: the hint has done its job
-    if (sleep && closedEntry(id)) {
+    if (sleep && (closedEntry(id) || L.wins[id]?.type === 'wybor')) {
       // it slides the rest of the way out, then sleeps from where it stood before this carry, so the button and Undo both
       // bring it back there
       const r = nowRect(), w = W(), hh = Hh(), s0 = sleep;

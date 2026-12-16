@@ -1298,6 +1298,9 @@ export class Srodowisko {
       const czysty = typeof slad === 'string' && /^[ -~]{1,60}$/.test(slad) ? slad : null;
       ctx = { slad: ('okno:' + kto + (czysty ? ' ' + czysty : '')).slice(0, 80), przez: kto, ...(tp === TYLKO_PROPOZYCJA ? { tylkoPropozycja: TYLKO_PROPOZYCJA } : {}) };
     }
+    if (tp === TYLKO_PROPOZYCJA && !['poloz', 'odloz', 'przywroc', 'cofnij'].includes(co)) {
+      return blad(403, 'ruch oznaczony jako tylko propozycja może dotyczyć tylko poloz, odloz, przywroc albo cofnij');
+    }
     if (co === 'poloz') return this._wKolejce(() => this._poloz(aktor, cialo, ctx));
     if (co === 'odloz' || co === 'przywroc' || co === 'cofnij') return this._wKolejce(() => this._przestaw(aktor, cialo, ctx));
     if (co === 'przyjmij' || co === 'odrzuc') return this._wKolejce(() => this._rozstrzygnij(aktor, cialo, ctx));

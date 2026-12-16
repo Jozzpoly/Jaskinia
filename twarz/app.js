@@ -22,8 +22,9 @@ const DAY = 86400;
 let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const R = Object.fromEntries(D.repos.map(r => [r.name, r]));
-const FAM = Object.fromEntries(D.families.map(f => [f.id, f]));
+// no ancestor: R['constructor'] must mean "no such project", not a function every object carries (attack of 16 Dec 2026)
+const R = Object.assign(Object.create(null), Object.fromEntries(D.repos.map(r => [r.name, r])));
+const FAM = Object.assign(Object.create(null), Object.fromEntries(D.families.map(f => [f.id, f])));
 const LESSON = Object.fromEntries(D.lessons.map(l => [l.id, l]));
 
 function h(tag, attrs, ...kids) {
@@ -1189,7 +1190,9 @@ let playerOpen = false;
 function openPlayer(r) {
   if (playerOpen) return; playerOpen = true;
   const back = document.activeElement;
-  const frame = h('iframe', { class: 'pframe', src: r.pages, title: `${r.short}: gra`, allowfullscreen: '', referrerpolicy: 'no-referrer',
+  // a page from elsewhere may do all a game needs, but not replace this tab (attack of 16 Dec 2026; 52-przyrzady.js, piaskownicaRamki)
+  const obca = (() => { try { return new URL(r.pages, location.href).origin !== location.origin; } catch { return true; } })();
+  const frame = h('iframe', { class: 'pframe', sandbox: obca ? 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-orientation-lock' : null, src: r.pages, title: `${r.short}: gra`, allowfullscreen: '', referrerpolicy: 'no-referrer',
     allow: 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock' });
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   const close = () => { scrim.remove(); box.remove(); playerOpen = false; document.removeEventListener('keydown', onKey, true); back?.focus?.({ preventScroll: true }); };
@@ -1233,7 +1236,7 @@ function repoView(r) {
         }, text: 'Skomentuj' }) : null,
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zapisane przy założeniu' : 'propozycja Claude' })),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
         r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, r.readme.lead)) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
@@ -1244,9 +1247,11 @@ function repoView(r) {
     h('span', { text: '/' }), h('span', { text: r.short }));
 
   if (r.projekt) { // zeros of commits and branches say nothing about an idea; what comes next does
+    // the owner's "Zmień" and "Odłóż" (jaskinia/55d-nowy-projekt.js): the shell knows the door, this file does not
+    if (JASK && window.__BIB.projektGuziki) header.querySelector('.acts').append(...window.__BIB.projektGuziki(r));
     v.append(h('div', { class: 'wrap' }, crumbs, header, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
       r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
-        : h('p', { text: 'To zdanie leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
+        : h('p', { text: 'Zdanie, od którego zacząłeś, leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
       h('p', { class: 'hint', text: 'Następne słowo zostawisz przy nim skrótem Ctrl+. albo prawym klikiem.' }))));
     return v;
   }

@@ -289,6 +289,27 @@ function validLayout(L, known) {
   L.stats = L.stats && typeof L.stats === 'object' ? L.stats : {};
   // closed windows waiting at the edge with their way back (the owner, 15 Nov 13:48); one of a kind this build does not know stays out
   L.closed = Array.isArray(L.closed) ? L.closed.filter(c => c && typeof c.key === 'string' && typeof c.id === 'string' && c.win && typeof c.win === 'object' && known[c.win.type]
-    && ['left', 'right', 'top', 'bottom'].includes(c.side) && Number.isFinite(c.pos)).slice(-CLOSED_MAX) : [];
+    && ['left', 'right', 'top', 'bottom'].includes(c.side) && Number.isFinite(c.pos)) : [];
+  // what a sleep remembers of the layout (the part's shape, the layout before) must be a layout, or it is dropped and the
+  // window comes back as one, beside its neighbours
+  for (const c of L.closed) {
+    if (c.tree !== undefined && !treeOk(c.tree)) { delete c.tree; delete c.grp; }
+    if (c.before !== undefined && !treeOk(c.before)) delete c.before;
+    if (c.grp !== undefined && (typeof c.grp !== 'string' || !c.tree)) delete c.grp;
+  }
+  trimClosed(L);
   return true;
+}
+function treeOk(n, depth = 0) {
+  if (!n || typeof n !== 'object' || depth > 40) return false;
+  if (n.t === 'w') return typeof n.id === 'string';
+  return n.t === 's' && (n.d === 'row' || n.d === 'col') && Number.isFinite(n.r) && treeOk(n.a, depth + 1) && treeOk(n.b, depth + 1);
+}
+/* at most CLOSED_MAX asleep, the oldest go first, and a part asleep as one goes as one (a second line, 16 Dec: the limit
+   cut a part in half) */
+function trimClosed(L) {
+  while (L.closed.length > CLOSED_MAX) {
+    const c = L.closed[0];
+    L.closed = c.grp ? L.closed.filter(x => x.grp !== c.grp) : L.closed.slice(1);
+  }
 }
