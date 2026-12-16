@@ -973,6 +973,8 @@ const EN = {
   'Chwila {0}': 'Moment {0}',
   'paczka dla Claude\'a': 'package for Claude',
   'Gotowe: {0}. Wyślij ten plik Claude\'owi (albo GPT) razem z nagraniem.': 'Done: {0}. Send this file to Claude (or GPT) together with the recording.',
+  'Kogo wołasz': 'Who are you calling',
+  'każdy w domu': 'everyone in the house',
   'Paczka do skopiowania': 'Package to copy',
   'Ta przeglądarka nie pozwala tu zapisać pliku. Skopiuj paczkę i wklej ją do rozmowy (albo zapisz jako plik .json).': 'This browser does not allow saving a file here. Copy the package and paste it into the conversation (or save it as a .json file).',
   'Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).': 'A quick remark pinned to the moment: it keeps the time to the second, the layout, the window, the project and the screen size. The flag button at the top or Ctrl+. (on a phone: the menu under the logo).',
