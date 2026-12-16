@@ -41,8 +41,8 @@ function wallSizeOf(st, r, vmax) {
 }
 /* level of detail from the size ON SCREEN */
 /* a narrow card stays a named badge as long as it has room for a name (02_PC 03:52: a strip-shaped ReflexBrain became a nameless dot) */
-const wallLod = (sw, sh) => (sw < 36 && sh < 36) || sw < 16 || sh < 16 ? 'D' : sw < 150 || sh < 92 ? 'S' : sw < 240 || sh < 150 ? 'M' : sw < 340 || sh < 222 ? 'L' : 'XL';
-const LOD_NAME = { D: 'kropka', S: 'znaczek', M: 'karta', L: 'karta ze stanem', XL: 'pełna karta' };
+const wallLod = (sw, sh) => (sw < 36 && sh < 36) || sw < 16 || sh < 16 ? 'D' : sw < 150 || sh < 92 ? 'S' : sw < 240 || sh < 150 ? 'M' : sw < 340 || sh < 222 ? 'L' : sw < 520 || sh < 340 ? 'XL' : 'XXL';
+const LOD_NAME = { D: 'kropka', S: 'znaczek', M: 'karta', L: 'karta ze stanem', XL: 'pełna karta', XXL: 'karta projektu' };
 
 /* ---- arranging (only when asked) ---- */
 function shelfPack(items, maxW, gap) {
@@ -226,6 +226,10 @@ function wallAtt(r, lod, sk) {
 function wallCardInner(r, lod, sw, sh, sk) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
+  /* close up the card becomes the project's whole card, the same as the Karta window and the N panel (sto-procent O4,
+     „z bliska więcej treści, nie większa karta”; before this the largest level only grew): what does not fit is cut,
+     a double click opens it whole */
+  if (lod === 'XXL' && B.repoView) return [h('div', { class: 'wc-in xxl' }, B.repoView(r)), null];
   const ma = k => skl(sk, k) !== 'nigdy', zaw = k => skl(sk, k) === 'zawsze';
   if (lod === 'S') {
     // a tall strip writes its name upright, like a narrow parcel on the map
@@ -451,7 +455,7 @@ function renderWall(box, c) {
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
       const lod = wallLod(sw, sh);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
+      const key = `${lod}|${lod === 'XXL' ? 'x' : lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
       let e = els.get(it.k);
       // a few drawings per frame: a card on screen waiting for its turn keeps its drawing a frame or two longer, so a
       // whole wall crossing the same size at once is drawn over a few frames instead of in one long one

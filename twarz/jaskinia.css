@@ -839,6 +839,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc.lod-D .wc-box::before { display: none; }
 .wc-dot { display: none; }
 .wc.lod-S .wc-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 6px 6px 10px; }
+/* O4: close up a wall card is the project's own card (30-wall.js, level XXL), laid out by its width like the N panel */
+.wc-in.xxl { position: absolute; inset: 0; overflow: hidden; container: win / inline-size; padding: 0; display: block; }
+.wc.lod-XXL .wc-box { cursor: default; }
 /* the parts set to „zawsze” on a small card: one short line each under the name */
 .wc-sx { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; min-width: 0; flex: none; }
 .wc-sx > .wc-sx-l { display: block; max-width: 100%; font-size: 10px; line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; -webkit-line-clamp: unset; }
