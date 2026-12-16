@@ -4,3 +4,5 @@
 /        /jaskinia/  302
 /start   /jaskinia/  302
 /start/  /jaskinia/  302
+# Znak domu dla każdej strony, która sama go nie podaje: przeglądarka pyta wtedy o /favicon.ico.
+/favicon.ico  /znak.svg  302

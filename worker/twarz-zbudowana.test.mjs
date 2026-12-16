@@ -29,6 +29,13 @@ test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.
   assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');
 });
 
+test('karta przeglądarki ma znak domu: strona go podaje, plik istnieje, a pozostałe strony dostają go przez /favicon.ico', () => {
+  const { 'index.html': html } = zbuduj({ zbudowana: '2026-12-16T19:00Z' });
+  assert.ok(html.slice(0, html.indexOf('</head>')).includes('<link rel="icon" type="image/svg+xml" href="/znak.svg">'));
+  assert.match(readFileSync(new URL('../public/znak.svg', import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 32 32">/);
+  assert.match(readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8'), /^\/favicon\.ico\s+\/znak\.svg\s+302\r?$/m);
+});
+
 test('public/jaskinia/ odpowiada źródłom w twarz/ (node tools/twarz-zbuduj.mjs)', () => {
   const html = readFileSync(new URL('../public/jaskinia/index.html', import.meta.url), 'utf8');
   const czas = (html.match(/data-build="[^ "]+ ([^"]+)"/) || [])[1];

@@ -73,7 +73,8 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   // przeglądarka ściągnie je dwa razy (sprawdza worker/twarz-zbudowana.test.mjs)
   // Od 8 XII wieczorem pierwszy jest dokument z domu; plik starej i spis to zapas po 503 albo błędzie (ladowanie.mjs), więc
   // nie mają preloadu: przy żywym domu każde wejście ściągałoby 428 KB pliku starej na darmo.
-  const wczesniej = '<link rel="preload" as="fetch" crossorigin href="' + ADRES_DOMU + '">\n' +
+  // znak domu w karcie przeglądarki (16 XII 2026): bez niego karta Jaskini miała pustą ikonkę i ginęła między innymi
+  const wczesniej = '<link rel="icon" type="image/svg+xml" href="/znak.svg">\n<link rel="preload" as="fetch" crossorigin href="' + ADRES_DOMU + '">\n' +
     '<link rel="modulepreload" href="./dane-starej.mjs">\n' +
     '<link rel="preload" as="script" href="./jaskinia.js?v=' + encodeURIComponent(wersja + ' ' + zbudowana) + '">\n';
   strona = '<!doctype html>\n<html lang="pl" data-build="' + wersja + ' ' + zbudowana + '">\n<head>\n<meta charset="utf-8">\n' +
