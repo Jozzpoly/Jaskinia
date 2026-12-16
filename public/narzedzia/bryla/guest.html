@@ -168,9 +168,9 @@ function wyrzuc(r, b) {
 }
 function pusc(r) {
   const b = r.b; if (!b) return; r.b = null; if (rece.A.b !== b && rece.B.b !== b) wyrzuc(r, b);
-  if (rece.A.b !== b && rece.B.b !== b) b.lot = { od: r.id, t: czas, x: r.x, y: r.y };
+  if (rece.A.b !== b && rece.B.b !== b) { b.lot = { od: r.id, t: czas, x: r.x, y: r.y }; wGrze = b; }
 }
-let seria = 0, rekord = 0;
+let seria = 0, rekord = 0, wGrze = null; // w grze jest ostatnio puszczona bryła: tylko jej ściana przerywa serię
 const odmiana = (n) => n === 1 ? 'podanie' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'podania' : 'podań';
 function pokazWynik() {
   $('wynik').firstChild.textContent = seria; $('wynik').lastChild.textContent = odmiana(seria) + (rekord ? ' · najwięcej ' + rekord : '');
@@ -238,7 +238,7 @@ function rozwiaz() {
   for (const b of dot) po += ruchu(b);
   if (po > przed) { const f = Math.sqrt(przed / po); for (const b of dot) { b.vx *= f; b.vy *= f; b.w *= f; } } // zderzenie nigdy nie dodaje energii
   for (const s of st) {
-    if (!s.b && s.jn > 0 && s.a.lot) { s.a.lot = null; if (seria) { seria = 0; pokazWynik(); } }
+    if (!s.b && s.jn > 0 && s.a.lot) { s.a.lot = null; if (seria && s.a === wGrze) { seria = 0; pokazWynik(); } }
     if (s.v0 < -70 && s.jn > 0) uderzenie(s.x, s.y, -s.v0, s.b ? Math.min(s.a.m, s.b.m) : s.a.m, s.a.barwa);
   }
 }
@@ -394,7 +394,8 @@ function rozmiar() {
 }
 let ost = 0, zapas = 0; const pomiar = { klatki: 0, suma: 0, max: 0 };
 function klatka(t) { // rozmiar sprawdzany co klatkę: w ramce bywa znany dopiero po starcie
-  requestAnimationFrame(klatka); if (Math.max(160, innerWidth) !== W || Math.max(120, innerHeight) !== Y) rozmiar(); const dt = Math.min(.05, (t - ost) / 1000 || 0); ost = t; if (spi) return;
+  requestAnimationFrame(klatka); if (t - ost < 5.5) return; // ekran 240 Hz dostaje 120 obrazów: tyle samo co kroków fizyki, za połowę pracy
+  if (Math.max(160, innerWidth) !== W || Math.max(120, innerHeight) !== Y) rozmiar(); const dt = Math.min(.05, (t - ost) / 1000 || 0); ost = t; if (spi) return;
   const p0 = performance.now(); if (A.nad && !(kroki & 7)) kursor(); zapas += dt; let ile = 0; while (zapas >= KROK && ile < 7) { krok(); zapas -= KROK; ile++; } if (ile === 7) zapas = 0;
   for (let i = ciala.length - 1; i >= 0; i--) if (ciala[i].znika && (ciala[i].znika += dt) > .25) { for (const r of [rece.A, rece.B]) if (r.b === ciala[i]) r.b = null; ciala.splice(i, 1); }
   rysuj(zapas / KROK, dt); const c = performance.now() - p0; pomiar.klatki++; pomiar.suma += c; pomiar.max = Math.max(pomiar.max, c);
