@@ -101,8 +101,8 @@ ok(await J(() => !!(document.getElementById('lib-data')?.textContent || '').incl
 /* ================= the guests show where windows are chosen ================= */
 const big = await J(() => __JASK.openWinOfType('wybor', { free: true, w: 0.72, h: 0.8 }));
 await page.waitForSelector(`.win[data-id="${big}"] .ch-guests:not([hidden]) .ch-tile`, { timeout: 8000 }).catch(() => {});
-const tiles = await J(id => [...document.querySelectorAll(`.win[data-id="${id}"] .ch-guests .ch-tile`)].map(b => ({ id: b.dataset.gosc, text: b.innerText.replace(/\s+/g, ' '), tip: b.title })), big);
-ok(await J(id => document.querySelector(`.win[data-id="${id}"] .ch-guests h4`)?.textContent, big) === 'Narzędzia od agentów', 'an empty window has a section "Narzędzia od agentów"');
+const tiles = await J(id => [...document.querySelectorAll(`.win[data-id="${id}"] .ch-guests .ch-tile[data-gosc]`)].map(b => ({ id: b.dataset.gosc, text: b.innerText.replace(/\s+/g, ' '), tip: b.title })), big);
+ok(await J(id => document.querySelector(`.win[data-id="${id}"] .ch-guests h4`)?.textContent, big) === 'Tworzenie', 'an empty window has a section "Tworzenie" with the workshop and the tools');
 ok(tiles.length === 2 && tiles[0].id === GA && tiles[1].id === GB, 'its tiles are the guests of the Miejsce, the newest first', JSON.stringify(tiles.map(t0 => t0.id.slice(0, 3))));
 ok(/Czyta spis/.test(tiles[0]?.text || '') && /agent-probny/.test(tiles[0]?.tip || ''), 'a tile says what the tool does and who put it there', JSON.stringify(tiles[0]));
 ok(served.list === 1, 'the list of guests was read once', String(served.list));
@@ -155,8 +155,8 @@ await wait(500);
 await page.click(`.win[data-id="${small}"] .ch-pick`);
 await wait(300);
 const menu = await J(() => [...document.querySelectorAll('.mi-head, .mi .mi-l > span')].map(e => e.textContent));
-const at = menu.indexOf('Narzędzia od agentów');
-ok(at >= 0 && menu.slice(at + 1).includes('Pisarz'), 'a small empty window has the guests at the end of its menu', JSON.stringify(menu.slice(at)));
+const at = menu.indexOf('Warsztat');
+ok(at >= 0 && menu.slice(at + 1, at + 4).includes('Pisarz'), 'a small empty window has the tools at the top of its menu, right after the workshop', JSON.stringify(menu.slice(at)));
 await page.locator('.mi', { hasText: 'Pisarz' }).click();
 await wait(800);
 ok(await J(id => __JASK.L.wins[id].type === 'przyrzad' && __JASK.L.wins[id].st.gosc?.id, small) === GB, 'the menu runs the guest in that window');
@@ -177,13 +177,13 @@ const agText = await J(id => document.querySelector(`.win[data-id="${id}"] .wbod
 ok(/Narzędzia od agentów/.test(agText) && agText.includes('Lista próbna (' + GA) && agText.includes('Pisarz (' + GB) && agText.includes(SRV.base + '/co-tu-jest, punkt 5d') && agText.includes(SRV.base + '/umowa-okna'), '"Dla agentów" tells agents the route with full addresses and lists the tools in the Miejsce', agText.split('Narzędzia od agentów')[1]?.replace(/\s+/g, ' ').slice(0, 160));
 await J(id => __JASK.closeW(id), ag); await wait(200);
 
-/* ================= any window's menu ends with the guests ================= */
+/* ================= any window's menu starts with the workshop and the tools (16 Dec 2026) ================= */
 const sp = await J(() => __JASK.openWinOfType('spis', { free: true, w: 0.4, h: 0.5 }));
 await wait(500);
 await page.click(`.win[data-id="${sp}"] .wtype`); await wait(300);
 const menu2 = await J(() => [...document.querySelectorAll('.mi-head, .mi .mi-l > span')].map(e => e.textContent));
-const at2 = menu2.indexOf('Narzędzia od agentów');
-ok(at2 >= 0 && menu2.slice(at2 + 1).includes('Lista próbna'), 'a window that shows something has the guests at the end of its own menu', JSON.stringify(menu2.slice(at2, at2 + 3)));
+const at2 = menu2.indexOf('Warsztat');
+ok(at2 >= 0 && menu2.slice(at2 + 1, at2 + 4).includes('Lista próbna'), 'a window that shows something has the tools at the top of its own menu', JSON.stringify(menu2.slice(at2, at2 + 3)));
 await page.locator('.mi', { hasText: 'Lista próbna' }).click(); await wait(900);
 ok(await J(id => __JASK.L.wins[id].type === 'przyrzad' && __JASK.L.wins[id].st.gosc?.id, sp) === GA, 'choosing one there runs it in that window');
 await J(() => __JASK.undo()); await wait(300);

@@ -77,6 +77,13 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
+  if (d.type === 'skrot' && document.activeElement !== e.frame) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
+  if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
+    if (e.gosc && d.co === 'calosc') toggleMax(e.id);
+    else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
+    return;
+  }
+  if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
@@ -310,17 +317,20 @@ function liveBar(c, e, extUrl) {
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc,
+  const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
-    e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
+    e.url === DEMO_URL || e.gosc ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
   const draw = () => {
     const on = !!e.hello;
     bar.classList.toggle('on', on);
+    praca.rysuj(); nowina.rysuj(); oglad.rysuj();
+    bar.querySelector('.lv-sig').hidden = !e.sigs.size; // a tool without numbers has nothing to show there (the window's menu still has it)
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
     const gNow = e.gosc ? guestNow(e.gosc.id) : null;
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
-    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : '';
+    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : ''; // a silent page is nothing to report to him (the list of 16 Dec, position 12); the tooltip says why
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -411,12 +421,14 @@ function restartLive(e) {
 async function cleanStart(id) {
   const e = LIVE.get(id);
   if (!e || !e.gosc || !guestMemory) return;
-  const name = liveName(e), w = await guestMemory.wyczysc(hostWindow(e));
+  const name = liveName(e), w = await guestMemory.wyczysc(hostWindow(e)), win = L.wins[id], byla = win && win.st.praca;
   if (!w.ok) { jtoast(t('Nie udało się wyczyścić: {0}', w.error)); return; }
+  if (byla) { delete win.st.praca; persist(); } // a clean start is a new work; the one in the house stays there
   restartLive(LIVE.get(id));
   jtoast(t('„{0}” zaczyna od czysta.', name), { label: t('Cofnij'), act: async () => {
     const r = await w.cofnij();
     if (!r.ok) { jtoast(t('Nie udało się cofnąć: {0}', r.error)); return; }
+    if (byla && L.wins[id]) { L.wins[id].st.praca = byla; persist(); }
     restartLive(LIVE.get(id));
     jtoast(t('„{0}”: wróciła poprzednia praca.', name));
   } }, 12000);
@@ -424,15 +436,19 @@ async function cleanStart(id) {
 function liveHeadCtx(c) {
   const st = c.win.st;
   if (!st.url || !liveSafeUrl(st.url)) return [];
-  const e = LIVE.get(c.id);
-  return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
+  const e = LIVE.get(c.id), gosc = !!goscSt(st.gosc), p = gosc ? pracaOkna(c.id) : null;
+  if (gosc && PRACE.lista === null) praceCzytaj();
+  if (gosc && e) queueMicrotask(() => pracaSprawdz(e)); // the layout may have brought a newer version from another device
+  // a tool's window is named after the tool (TYPES.przyrzad.nazwa); beside the name stands the work open in it, like a file
+  return [h('button', { class: 'jk-tb lv-head' + (gosc ? ' pr-chip' : ''), type: 'button', title: gosc ? t('Praca w tym oknie, inne prace i narzędzie') : st.url, onclick: ev => openMenu(ev.currentTarget, [
+    ...(gosc ? pracaMenu(c.id) : []), gosc ? { sep: true } : null,
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
     { label: t('Uruchom tu coś innego…'), icon: 'swap', act: () => c.commit(t('przyrząd: zmiana'), () => { c.win.st = {}; }) },
     { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => restartLive(LIVE.get(c.id)) },
     e && e.gosc && guestMemory ? { label: t('Zacznij od czysta'), desc: t('wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć'), icon: 'trash', act: () => cleanStart(c.id) } : null,
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
-  ]) }, icon('t_przyrzad', 13), h('span', { text: e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
+  ].filter(Boolean)) }, icon(gosc ? 't_praca' : 't_przyrzad', 13), h('span', { text: gosc ? (p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : t('nowa praca')) : e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
 }
 
 /* ---------- tools agents put in the Miejsce: the route of a tool into this Jaskinia ----------
@@ -472,7 +488,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -539,17 +555,15 @@ function openGuest(c, g) {
 function guestSection(c, mode) { // 'first': the first eight and a way to the rest ("Co ma tu być?"); 'all': every guest (Przyrząd)
   const first = mode === 'first';
   const grid = h('div', { class: 'ch-grid' });
-  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
+  const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: first ? t('Tworzenie') : t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
-    // what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight
-    // demo islands under "i jeszcze 7"); then the newest
-    const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
-    list = list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const ile = list.length;
+    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
-    fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
+    fill(grid, first ? h('button', { class: 'ch-tile', type: 'button', 'data-type': 'warsztat', onclick: () => c.setType('warsztat') }, icon('t_warsztat', 22), h('b', { text: t('Warsztat') }), h('span', { text: t('Twoje prace, wersje od agentów i wszystkie narzędzia.') })) : null, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
-      first && list.length > GOSC_NA_LISCIE ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('przyrzad') }, t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE)) : null);
+      first && ile > Math.min(list.length, GOSC_NA_LISCIE) ? h('button', { class: 'btn mini ch-more', type: 'button', onclick: () => c.setType('warsztat') }, t('i jeszcze {0}: w Warsztacie', ile - Math.min(list.length, GOSC_NA_LISCIE))) : null);
     sec.hidden = false;
   };
   if (guests.list) show(guests.list);
@@ -567,11 +581,18 @@ function guestsForAgents() {
   readGuests().then(draw);
   return box;
 }
-/* in a small empty window: the guests at the end of the "Wybierz, co pokazać" menu */
+/* what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight demo
+   islands under "i jeszcze 7"); then the newest */
+function wKolejnosciUzycia(list) {
+  const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
+  return list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+}
+/* the tools he makes something with; views into the house and parts of other tools wait in the Warsztat (52c-warsztat.js).
+   Neon, 16 Dec: „12 starych wysp demo w Przyrządzie przykrywa realne narzędzia i światy” */
+const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+/* the same tools in the menu under a window's name, right below „Warsztat” */
 function guestMenuItems(c) {
-  const list = guests.list || [];
-  return list.length ? [{ head: t('Narzędzia od agentów') }, ...list.slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis.length > 80 ? g.opis.slice(0, 78) + '…' : g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) })),
-    list.length > GOSC_NA_LISCIE ? { label: t('i jeszcze {0}: wszystkie w wyborze Przyrządu', list.length - GOSC_NA_LISCIE), icon: 't_przyrzad', act: () => c.setType('przyrzad') } : null].filter(Boolean) : [];
+  return narzedziaDoPracy(guests.list || []).slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {
@@ -618,7 +639,7 @@ async function loadGuestMemory() {
   try {
     const m = await import(new URL('/pamiec-okna.mjs', location.href).href);
     let sesja = null; try { sesja = sessionStorage; } catch { /* a page without a session gets the window's newest state */ }
-    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => !!L.wins[id] || store.spaces.some(sp => !!sp.L.wins[id]) });
+    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => allWinIds().has(id) }); // a window closed with the cross still has a way back (L.closed)
   } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
 }
 const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
@@ -629,7 +650,12 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) } }; guestHosts.set(e, o); }
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
+    // a window with a work from the house, or one opened for a new thing (52c-warsztat.js), takes only its own memory
+    get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
+    // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
+    get znak() { return e.baza || null; }, get slad() { return e.sladTeraz || null; },
+    zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }
 /* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
@@ -662,7 +688,16 @@ async function resolveGuestForGame(e) {
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
+  e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
+  const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
+  resolveGuestForGame(e).then(() => guestHost()).then(async go => {
+    if (!moja()) return;
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook());
+    let dostal = null;
+    const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
+    if (!moja()) return;
+    if (wrocilo && dostal) await pracaWrocila(e, dostal); else pracaNiePrzyszla(e);
+  }).catch(err => console.error(err)).finally(() => { odslon(); if (e.loads === run) { e.pracaCzeka = false; pracaSprawdz(e); } });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -681,6 +716,7 @@ function guestLook() {
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
+  if (d.type === 'remember' && d.state !== undefined) pracaRuszona(e, d);
   resolveGuestForGame(e).then(() => guestHost()).then(go => {
     if (LIVE.get(e.id) !== e) return;
     if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
@@ -901,7 +937,7 @@ function fmtNum(v) {
 /* ---------- the types ---------- */
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
-  przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: st => [st.url || ''],
+  przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: st => [st.url || ''], nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
     desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: liveHeadCtx },
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },

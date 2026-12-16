@@ -1,8 +1,9 @@
 // Klocki Jaskini dla narzędzi agentów (worker/klocki-goscia.mjs): gdzie dom je wstawia, czego nie zmieniają i czego nie robią.
 // KG1-KG4: miejsce wstawki (po <head>, po doctype, na początku fragmentu, nie w <header>), jeden raz.
 // KG5: style mają zerową szczegółowość i nie sięgają sieci; skrypt słucha tylko look od rodzica i niczego nie pyta.
-// KG7-KG8: panele (klocki-panele.mjs): narzędzie bez oznaczonych elementów zostaje nietknięte, klawisze T i N, granica,
-// zwijanie i powrót do rozmiaru. Prawdziwa mysz, dotyk i układ strony: próba w Edge bez okna (opis w zmianie).
+// KG7-KG13: panele (klocki-panele.mjs): narzędzie bez oznaczonych elementów zostaje nietknięte, klawisze T i N, granica,
+// zwijanie i powrót do rozmiaru, telefon (boki schodzą na dół), siatka narzędzia bez dziury także w starszej przeglądarce.
+// Prawdziwa mysz, dotyk i układ strony: próba w Edge bez okna (opis w zmianie).
 // Trasę /gosc/<zapis> (kod z klockami w tej samej piaskownicy) sprawdza srodowisko.test.mjs przy kodzie gościa z zasiewu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,9 +50,10 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   for (const r of reguly) assert.match(r, /^:where\(/, 'reguła bez :where(): ' + r.slice(0, 60));
   assert.doesNotMatch(css, /url\(|@import|https?:/i, 'klocki nie sięgają sieci (piaskownica i tak by je zatrzymała)');
   assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
-  // jedno jedyne słowo do twarzy: prośba o okno „Słowo do agentów” po Ctrl+. (KG6)
-  assert.equal(ile(js, 'postMessage'), 1);
-  assert.match(js, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/);
+  // trzy słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11) i obraz,
+  // ale tylko zapytany (KG12)
+  assert.equal(ile(js, 'postMessage'), 3);
+  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
   assert.ok(WSTAWKA_KLOCKOW.length < 5000, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
@@ -84,14 +86,15 @@ test('KG6. Ctrl+. w oknie narzędzia prosi twarz o okno słowa; własna obsługa
 });
 
 // Najmniejsza strona, jakiej potrzebują panele: drzewo z atrybutami, style z licznikiem zapisów i ręcznie puszczane klatki.
-function stronaDlaPaneli(szer = 1000, wys = 700) {
-  const zapisy = [], sluchacze = {}, klatki = [], czeka = [], zdarzenia = [];
+// Okno da się zmienić w trakcie (okno.w, okno.h), a element może mieć własny styl obliczony (css) i wysokość treści (tresc).
+function stronaDlaPaneli(szer = 1000, wys = 700, { palec = false } = {}) {
+  const zapisy = [], sluchacze = {}, klatki = [], czeka = [], zdarzenia = [], wymiar = { w: szer, h: wys };
   const styl = (kto) => new Proxy({ d: {} }, {
-    get: (o, k) => k === 'setProperty' ? (n, v) => { zapisy.push(kto + ' ' + n); o.d[n] = v; } : k === 'removeProperty' ? (n) => { delete o.d[n]; } : k === 'wez' ? o.d : o.d[k] ?? '',
+    get: (o, k) => k === 'setProperty' ? (n, v) => { zapisy.push(kto + ' ' + n); o.d[n] = v; } : k === 'removeProperty' ? (n) => { delete o.d[n]; } : k === 'getPropertyValue' ? (n) => o.d[n] ?? '' : k === 'getPropertyPriority' ? () => '' : k === 'wez' ? o.d : o.d[k] ?? '',
     set: (o, k, v) => { if (v !== '') zapisy.push(kto + ' ' + String(k)); o.d[k] = v; return true; },
   });
   const element = (tag) => {
-    const e = { tagName: tag.toUpperCase(), at: {}, dzieci: [], get children() { return e.dzieci; }, offsetHeight: 0, parentNode: null, style: styl(tag),
+    const e = { tagName: tag.toUpperCase(), at: {}, dzieci: [], get children() { return e.dzieci; }, offsetHeight: 0, tresc: 0, get scrollHeight() { return e.tresc; }, parentNode: null, style: styl(tag),
       getAttribute: (n) => n in e.at ? e.at[n] : null, setAttribute: (n, v) => { e.at[n] = String(v); }, removeAttribute: (n) => { delete e.at[n]; },
       toggleAttribute: (n, v) => { if (v) e.at[n] = ''; else delete e.at[n]; },
       appendChild: (d) => { e.dzieci.push(d); d.parentNode = e; return d; }, remove: () => { if (e.parentNode) e.parentNode.dzieci.splice(e.parentNode.dzieci.indexOf(e), 1); e.parentNode = null; },
@@ -104,14 +107,17 @@ function stronaDlaPaneli(szer = 1000, wys = 700) {
   const dok = { documentElement: html, body, createElement: element, querySelectorAll: szukaj };
   const okno = {}; let obserwator = null;
   const js = /<script id="jaskinia-panele-skrypt">([\s\S]*?)<\/script>/.exec(WSTAWKA_PANELI)[1];
-  new Function('window', 'document', 'addEventListener', 'setTimeout', 'requestAnimationFrame', 'MutationObserver', 'getComputedStyle', 'dispatchEvent', 'CustomEvent', 'Event', 'innerWidth', 'innerHeight', js)(
-    okno, dok, (t, f) => { (sluchacze[t] ||= []).push(f); }, (f) => czeka.push(f), (f) => klatki.push(f), function (f) { obserwator = f; this.observe = () => {}; }, () => ({ paddingBottom: '0px', display: 'block', position: 'static' }),
-    (z) => zdarzenia.push(z), class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, class { constructor(type) { this.type = type; } }, szer, wys);
+  const matchMedia = () => ({ matches: palec }); if (palec) okno.matchMedia = matchMedia;
+  new Function('srodowisko', 'with (srodowisko) {' + js + '}')({
+    window: okno, document: dok, matchMedia, addEventListener: (t, f) => { (sluchacze[t] ||= []).push(f); }, setTimeout: (f) => czeka.push(f), requestAnimationFrame: (f) => klatki.push(f),
+    MutationObserver: function (f) { obserwator = f; this.observe = () => {}; }, getComputedStyle: (e) => (e.css ? e.css(e) : { paddingBottom: '0px', display: 'block', position: 'static' }), dispatchEvent: (z) => zdarzenia.push(z),
+    CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, Event: class { constructor(type) { this.type = type; } }, get innerWidth() { return wymiar.w; }, get innerHeight() { return wymiar.h; } });
   const klatka = () => { obserwator(); for (const f of klatki.splice(0)) f(); };
   const klawisz = (key, e = {}, potem = () => {}) => { const x = { key, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, cel: body, ...e }; x.composedPath = () => [x.cel]; for (const f of sluchacze.keydown) f(x); potem(x); for (const f of czeka.splice(0)) f(); };
   const panel = (strona, at = {}) => { const p = element('aside'); p.at = { 'data-jk-panel': strona, ...at }; return body.appendChild(p); };
   const ramy = () => body.dzieci.filter((d) => d.tagName === 'JK-RAMA');
-  return { html, body, zapisy, zdarzenia, klatka, klawisz, panel, ramy, element, sluchacze };
+  const rozmiar = (w, h) => { wymiar.w = w; wymiar.h = h; for (const f of sluchacze.resize) f(); };
+  return { html, body, zapisy, zdarzenia, klatka, klawisz, panel, ramy, element, sluchacze, rozmiar };
 }
 
 test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w bajt to, co dotąd; skrypt bez elementów niczego nie rusza', () => {
@@ -123,7 +129,8 @@ test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w
   }
   assert.match(WSTAWKA_PANELI, /^<style id="jaskinia-panele">:where\(/);
   assert.doesNotMatch(WSTAWKA_PANELI, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie|postMessage|url\(|https?:/, 'panele nie pytają sieci, nie piszą w pamięci przeglądarki i nie mówią do twarzy');
-  assert.ok(WSTAWKA_PANELI.length < 11500, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
+  // 16 XII: 10,7 kB urosło do 12,2 kB, bo boki schodzą na dół na telefonie, a uchwyty są na palec; więcej niż 12,5 kB to już osobna rozmowa
+  assert.ok(WSTAWKA_PANELI.length < 12500, 'panele mają zostać małe: ' + WSTAWKA_PANELI.length);
   const s = stronaDlaPaneli();
   s.body.appendChild(s.element('aside'));
   for (let i = 0; i < 3; i++) s.klatka();
@@ -184,14 +191,103 @@ test('KG9. wąskie okno desktopowe: panel bez miejsca staje się uchwytem, nie t
   assert.deepEqual([...odstep(), prawy.at['data-jk-zwiniety']], ['260px', '18px', ''], 'N zwija prawy, lewy wraca sam');
 });
 
-test('KG10. telefon (390×844): panel boczny startuje zwinięty oddając płótnu 95% ekranu, a po otwarciu mieści się w 55%', () => {
-  const s = stronaDlaPaneli(390, 844);
+test('KG10. telefon: boczny panel schodzi na dół, bierze tyle, ile ma treści, pracy zostaje ponad połowa; w szerokim oknie wraca na bok z tą samą szerokością', () => {
+  const s = stronaDlaPaneli(390, 844, { palec: true });
+  const prawy = s.panel('prawy', { 'data-jk-nazwa': 'Klocki', 'data-jk-rozmiar': '300' }); prawy.tresc = 200;
+  s.klatka();
+  const odstep = () => [s.html.style.paddingLeft, s.html.style.paddingRight, s.html.style.wez['--jk-dol']];
+  assert.deepEqual(odstep(), ['', '', '236px'], 'cała szerokość dla pracy; panel: 200 treści i 36 paska na palec');
+  assert.deepEqual([prawy.style.wez.left, prawy.style.wez.right, prawy.style.wez.bottom, prawy.style.wez.width, prawy.style.wez.height], ['0px', '0px', '0px', 'auto', '200px'], 'własna szerokość narzędzia nie zostawia słupka na dole');
+  assert.deepEqual([prawy.at['data-jk-panel'], prawy.at['data-jk-rozmiar']], ['prawy', '300'], 'narzędzie widzi to samo, co napisało');
+
+  prawy.tresc = 900; s.klatka();
+  assert.equal(odstep()[2], '380px', 'długa treść przewija się w panelu, a pracy zostaje 55% wysokości');
+  s.klawisz('n');
+  assert.equal(odstep()[2], '30px', 'zwinięty panel to uchwyt na palec');
+  assert.deepEqual(s.zdarzenia.filter((z) => z.type === 'jk:panel').map((z) => z.detail), [{ strona: 'prawy', nazwa: 'Klocki', rozmiar: 300, zwiniety: true }], 'wiadomość mówi o stronie i szerokości z umowy, nie o wysokości na telefonie');
+  s.klawisz('n');
+
+  s.rozmiar(1200, 800);
+  assert.deepEqual(odstep(), ['', '300px', '0px'], 'szerokie okno: znowu z boku, szerokość sprzed telefonu');
+  assert.deepEqual([prawy.style.wez.right, prawy.style.wez.left, prawy.style.wez.height], ['0px', undefined, 'auto']);
+  s.rozmiar(844, 390);
+  assert.equal(odstep()[1], '300px', 'telefon położony na bok ma miejsce obok siebie');
+});
+
+test('KG11. siatka narzędzia nie zostawia dziury po panelach także tam, gdzie nie ma computedStyleMap (Firefox przed 161), a display wraca', () => {
+  const s = stronaDlaPaneli(1000, 700);
+  const uklad = s.body.appendChild(s.element('div')), prosto = (l, t, w, h) => () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h });
+  // tak odpowiada przeglądarka: siatka oddaje piksele, a ten sam element jako blok oddaje zapis torów
+  uklad.css = () => { const blok = uklad.style.wez.display === 'block', tory = blok ? '240px minmax(0px, 1fr) 300px' : '240px 460px 300px'; return { display: blok ? 'block' : 'grid', position: 'static', paddingBottom: '0px', columnGap: '0px', rowGap: '0px', 'border-left-width': '0px', 'padding-left': '0px', getPropertyValue: (n) => (n === 'grid-template-columns' ? tory : '') }; };
+  uklad.getBoundingClientRect = prosto(0, 0, 1000, 700);
+  const dodaj = (at, l, w) => { const e = s.element('section'); e.at = at; e.css = () => ({ display: 'block', position: 'static', gridColumnStart: 'auto' }); e.getBoundingClientRect = prosto(l, 0, w, 700); return uklad.appendChild(e); };
+  dodaj({ 'data-jk-panel': 'lewy' }, 0, 240); dodaj({}, 240, 460); dodaj({ 'data-jk-panel': 'prawy' }, 700, 300);
+  s.klatka();
+  assert.equal(uklad.style.wez['grid-template-columns'], 'minmax(0px, 1fr)', 'po obu panelach nie zostaje pusta kolumna');
+  assert.equal(uklad.style.wez.display, undefined, 'po pytaniu o tory element znów jest siatką');
+});
+
+test('KG12. palec ciągnie granicę panelu: krawędź idzie za nim, sąsiedni panel stoi, a pracy zostaje co najmniej 35%', () => {
+  const s = stronaDlaPaneli(390, 844, { palec: true });
+  const lewy = s.panel('lewy', { 'data-jk-nazwa': 'Lista' }), prawy = s.panel('prawy', { 'data-jk-nazwa': 'Ustawienia' }); lewy.tresc = 135; prawy.tresc = 319;
+  s.klatka();
+  const wys = () => [lewy, prawy].map((p) => (p.style.wez.display === 'none' ? 0 : parseInt(p.style.wez.height)));
+  const praca = () => 844 - parseInt(s.html.style.wez['--jk-dol']);
+  assert.deepEqual([...wys(), praca()], [135, 173, 464]);
+  const uchwyt = s.ramy().find((r) => r.b.textContent === 'Ustawienia').u;
+  const ciagnij = (...y) => { uchwyt.onpointerdown({ button: 0, pointerId: 1, clientX: 195, clientY: y[0] }); for (const q of y) uchwyt.onpointermove({ clientX: 195, clientY: q }); uchwyt.onpointerup({ type: 'pointerup' }); };
+  ciagnij(464, 440, 404);
+  assert.deepEqual([...wys(), praca()], [135, 233, 404], '60 px w górę: panel rośnie o 60, sąsiad nie drga');
+  ciagnij(404, 300, 100);
+  assert.deepEqual([...wys(), praca()], [135, 342, 295], 'dalej niż 35% wysokości ręka pracy nie ściśnie');
+  assert.equal(prawy.at['data-jk-rozmiar'], undefined, 'szerokość z szerokiego okna nietknięta');
+});
+
+test('KG13. małe okno poziome (węższe niż 520 px): panel boczny czeka jako uchwyt i oddaje pracy prawie całe okno, a ręka otwiera go jednym ruchem', () => {
+  // zasada i pomiar Neona z #264; na telefonie w pionie ten sam panel schodzi na dół (KG10), bo tam mieści się i praca, i panel
+  const s = stronaDlaPaneli(400, 300);
   const prawy = s.panel('prawy', { 'data-jk-nazwa': 'Klocki' });
   s.klatka();
-  assert.equal(s.html.style.paddingRight, '18px', 'na telefonie panel nie zasłania płótna przy starcie');
+  assert.equal(s.html.style.paddingRight, '18px', 'panel nie zasłania pracy przy starcie');
   assert.equal('data-jk-zwiniety' in prawy.at, false, 'zapisany stan panelu nie jest nadpisany');
   s.klawisz('n');
-  assert.equal(s.html.style.paddingRight, '214px', 'otwarty panel zostawia 45% (176 px) płótnu');
+  assert.equal(s.html.style.paddingRight, '220px', 'otwarty ręką zostawia pracy 45% okna');
   s.klawisz('n');
-  assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe płótno');
+  assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe okno');
+});
+
+// Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
+function ramka({ okno = {}, plotna = [] } = {}) {
+  const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1];
+  const sluchacze = {}, wyslane = [], czeka = [], rodzic = { postMessage: (d) => wyslane.push(d) };
+  const dok = { documentElement: { style: { setProperty() {} } }, pointerLockElement: null, exitPointerLock() {}, querySelectorAll: () => plotna,
+    createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(plotna[0]?.puste ? 0 : 255) }) }), toBlob: (f) => f('obraz') }) };
+  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', 'requestAnimationFrame', js)(okno, rodzic, dok, (typ, f) => { (sluchacze[typ] ||= []).push(f); }, (f) => czeka.push(f), (f) => f());
+  const puls = () => { for (const f of czeka.splice(0)) f(); };
+  return { wyslane, puls, rodzic, klawisz: (e) => { const x = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, zatrzymany: false, preventDefault() { x.zatrzymany = true; }, ...e }; for (const f of sluchacze.keydown) f(x); puls(); return x; },
+    powiedz: (data, source = rodzic) => { for (const f of sluchacze.message) f({ data, source }); } };
+}
+
+test('KG11. Ctrl+Spacja i wolny Esc wracają do okna; zwykła spacja i Esc wzięty przez narzędzie zostają w nim', () => {
+  const r = ramka();
+  assert.equal(r.klawisz({ key: ' ', code: 'Space', ctrlKey: true }).zatrzymany, true);
+  assert.equal(r.klawisz({ key: ' ', code: 'Space' }).zatrzymany, false, 'spacja należy do narzędzia');
+  r.klawisz({ key: 'Escape', code: 'Escape' });
+  r.klawisz({ key: 'Escape', code: 'Escape', defaultPrevented: true });
+  r.klawisz({ key: ' ', code: 'Space', ctrlKey: true, repeat: true });
+  assert.deepEqual(r.wyslane.map((d) => [d.type, d.co]), [['skrot', 'calosc'], ['skrot', 'wroc']]);
+});
+
+test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a puste płótno mówi „nie ma”', async () => {
+  const duze = { width: 800, height: 500 }, male = { width: 100, height: 60 };
+  let r = ramka({ plotna: [male, duze] });
+  r.powiedz({ jaskinia: 1, type: 'portret?' }, { obcy: true });
+  assert.equal(r.wyslane.length, 0, 'obce okno niczego nie dostaje');
+  r.powiedz({ jaskinia: 1, type: 'portret?' });
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'obraz' }]);
+  r = ramka({ plotna: [{ ...duze, puste: true }] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: null }]);
+  r = ramka({ okno: { jkPortret: async () => 'wlasny' }, plotna: [duze] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
+  await new Promise((res) => setTimeout(res, 5));
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'wlasny' }]);
 });

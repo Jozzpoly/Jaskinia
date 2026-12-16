@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T15:55Z">
+<html lang="pl" data-build="8.0 2026-12-16T16:01Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T15%3A55Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T16%3A01Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1286,6 +1286,12 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .mi-sep { height: 1px; background: var(--rule); margin: 5px 6px; }
 .jk-menu.types { width: min(720px, calc(100vw - 16px)); max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; align-items: start; }
 .jk-menu.types .mi-head, .jk-menu.types .mi-sep { grid-column: 1 / -1; }
+/* every kind of window seen at once, without scrolling: one line of what it is for, the whole sentence under the pointer (16 Dec) */
+@media (min-width: 1000px) {
+  .jk-menu.types:not(.sheet) { width: min(1080px, calc(100vw - 16px)); grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: calc(100vh - 60px); }
+  .jk-menu.types:not(.sheet) .mi-l { min-width: 0; }
+  .jk-menu.types:not(.sheet) .mi-l small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .jk-menu.spaces { min-width: 280px; }
 @media (max-width: 760px) { .jk-menu.types { grid-template-columns: minmax(0, 1fr); } }
 .jk-menu.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 78vh; border-radius: 18px 18px 0 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); grid-template-columns: minmax(0, 1fr); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }
@@ -2410,6 +2416,63 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk-np .np-r { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
 .jk-np .np-r select { flex: 1; margin: 0; }
 .jk-np .np-stan { min-height: 1.3em; margin: 8px 0; font-size: 12.5px; color: var(--ink-2); }
+
+/* ---------- prace z narzędzi (52b-prace.js) ---------- */
+.lv-bar .pr-b.czeka { color: var(--hand); border-color: color-mix(in srgb, var(--hand) 55%, var(--rule-2)); font-weight: 650; }
+.lv-bar .pr-nowa { color: var(--ground); background: var(--hand); border-color: var(--hand); font-weight: 700; max-width: 46%; } .lv-bar .pr-nowa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the painter: a tool drawing the picture of a work, unseen, under everything (52b-prace.js) */
+.pr-malarz { position: fixed; left: 0; top: 0; width: 760px; height: 500px; opacity: 0; z-index: -1; pointer-events: none; overflow: hidden; } .pr-malarz iframe { width: 100%; height: 100%; border: 0; }
+/* over a tool while its work is on the way from the house: nothing under the hand, a word only when it takes long */
+/* works built and closed without leaving them in the house (Warsztat, „Niezapisane”) */
+.wr-kb { position: relative; display: grid; } .wr-kb .wr-k { width: 100%; } .wr-k.bezzapisu { border-style: dashed; }
+.wr-x { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--rule-2); border-radius: 50%; background: var(--plate); color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.wr-kb:hover .wr-x, .wr-x:focus-visible, .jk.phone .wr-x { opacity: 1; }
+.pr-zeslowem.bez.nieda { cursor: default; text-decoration: none; } .pr-pole { justify-self: start; display: inline-flex; } .pr-pole:empty { display: none; }
+.jk-live { position: relative; }
+.pr-czeka { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; cursor: progress; }
+.pr-czeka span { opacity: 0; animation: pr-czeka .2s .45s forwards; background: var(--plate); color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 9px; padding: 8px 14px; font-size: 13px; }
+@keyframes pr-czeka { to { opacity: 1; } }
+.pr-oglad .btn.blysk { animation: pr-blysk 1s; } @keyframes pr-blysk { 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hand) 55%, transparent); } }
+.pr-oglad { flex: none; display: inline-flex; gap: 6px; align-items: center; } .pr-oglad[hidden] { display: none; }
+.lv-bar .pr-b:disabled { opacity: .7; cursor: progress; }
+.pr-chip svg:first-child { color: var(--hand); }
+.pr-karta { display: flex; align-items: center; gap: 10px; max-width: 440px; margin: 6px 0 4px; padding: 6px 8px 6px 6px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--plate); }
+.pr-karta.jego { background: transparent; }
+.pr-karta.pusta { color: var(--ink-3); font-size: 12.5px; padding: 6px 10px; }
+.pr-op { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pr-op b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-op small { font-size: 12px; color: var(--ink-3); line-height: 1.35; }
+.pr-karta .btn { flex: none; }
+.pr-ob { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: var(--ground-2); color: var(--ink-3); }
+.pr-ob img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pr-ob.mala { width: 92px; height: 60px; }
+.pr-zeslowem { all: unset; justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hand) 40%, var(--rule-2)); }
+.pr-zeslowem svg { color: var(--hand); }
+.pr-zeslowem.bez { color: var(--ink-3); border-color: var(--rule-2); text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.pr-zeslowem.bez svg { color: var(--ink-3); }
+.pr-zeslowem:hover { background: var(--plate-2); } .pr-zeslowem:focus-visible { outline: 2px solid var(--hand); outline-offset: 1px; }
+.jk.phone .pr-ob.mala { width: 74px; height: 50px; } .jk.phone .pr-zeslowem { padding-block: 5px; }
+
+/* ---------- Warsztat (52c-warsztat.js) ---------- */
+.wr { height: 100%; overflow: auto; box-sizing: border-box; padding: 18px clamp(14px, 2.4vw, 34px) 40px; container-type: inline-size; }
+.wr-wstep { max-width: 62ch; margin: 2px 0 20px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+.wr-d { margin: 0 0 26px; }
+.wr-d h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font: 800 17px var(--font-display); letter-spacing: .01em; }
+.wr-d h3 small { font: 400 13px var(--font-text, inherit); color: var(--ink-3); letter-spacing: 0; }
+.wr-s { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 14px; }
+.wr-k { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; border-radius: 12px; overflow: hidden; background: var(--plate); border: 1px solid var(--rule); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.wr-k:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--hand) 60%, var(--rule)); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .7); }
+.wr-k:active { transform: translateY(-1px) scale(.992); }
+.wr-k:focus-visible { outline: 2px solid var(--hand); outline-offset: 2px; }
+.pr-ob.duza { width: 100%; aspect-ratio: 16 / 10; border-radius: 0; }
+.pr-ob.duza img { transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
+.wr-k:hover .pr-ob.duza img { transform: scale(1.045); }
+.wr-t { display: grid; gap: 2px; padding: 9px 12px 11px; min-width: 0; }
+.wr-t b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-t small { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wr-w { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ground); background: var(--hand); }
+.wr-reszta summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 13px; padding: 4px 0; } .wr-reszta summary:hover { color: var(--ink); } .wr-reszta .jk-chips { margin-top: 8px; }
+@container (max-width: 520px) { .wr-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .wr-t { padding: 7px 9px 9px; } .wr-k.narz .wr-t small { display: none; } }
 
 </style>
 <div id="layer"></div>

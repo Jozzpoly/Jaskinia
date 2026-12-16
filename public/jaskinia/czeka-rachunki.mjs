@@ -63,7 +63,7 @@ export function coZmieni(p, obszary = {}, dom = undefined) {
 function coZmieniRzecz(p, obszary) {
   const r = nazwaRodzaju(p), g = gdzie(p, obszary);
   if (p.rodzaj === 'slowo/1' && !p.rzecz) return `Słowo pojawi się ${g}, podpisane imieniem ${p.od}; zobaczy je każdy, kto widzi ten obszar.`;
-  if (p.rodzaj === 'gosc/1' && !p.rzecz) return `Narzędzie pojawi się ${g} i w menu okien („Narzędzia od agentów”); uruchamia się w piaskownicy, bez sieci.`;
+  if (p.rodzaj === 'gosc/1' && !p.rzecz) return `Narzędzie pojawi się ${g} i w menu okien, pod „Tworzeniem”; uruchamia się w piaskownicy, bez sieci.`;
   if (p.co === 'odloz') return `Rzecz (${r}) zostanie odłożona ${g}; dom trzyma jej historię i da się ją przywrócić.`;
   if (p.co === 'cofnij') return `Rzecz (${r}) wróci do wcześniejszej wersji; obecna zostaje w historii.`;
   if (p.rzecz) return `Rzecz (${r}) dostanie nową wersję ${g}; poprzednia zostaje w historii i da się do niej wrócić.`;

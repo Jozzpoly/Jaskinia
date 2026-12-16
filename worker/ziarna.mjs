@@ -307,6 +307,9 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         // 16 XII 2026 (jego „oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami”): kogo słowo woła po imieniu. Pierwszy
         // opis mówił, że czyta to hak linii; nie czytał tego wtedy nikt. Odtąd czyta to skrzynka domu (srodowisko-http.mjs).
         wola: { typ: 'lista', z: 'tekst', opis: 'kogo wołasz po imieniu: lista, np. ["Muse"], ["Opus Code"] albo ["Wszyscy"]; jedyne pole adresata w słowie (twarz wypełnia je z @Imię w treści), a wołany znajdzie słowo w swojej skrzynce: GET /api/srodowisko/skrzynka' },
+        // 16 XII 2026 (jego „edytor mapy, palete koloruw czy blokuw a pod tym czat z wami !”): słowo spod narzędzia niesie samą pracę
+        praca: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca z narzędzia (siedlisko/1), o której mowa: przy słowie właściciela to, co miał przed sobą (stan do odczytania jako JSON), przy odpowiedzi agenta jego własna wersja tej pracy; twarz daje przy niej guzik „Zobacz”. Jak odpowiedzieć pracą: /umowa-okna, część PRACE' },
+        praca_wersja: { typ: 'liczba', opis: 'wersja tej pracy z chwili, gdy pisano (pole wersja z odczytu rzeczy)' },
         // 16 XII 2026 (jego „reakcje, proste emoty, jak w komunikatorach”): emotka pod słowem, nie słowo wątku
         reakcja: { typ: 'tak-nie', opis: 'true: to słowo jest reakcją (tresc = jedna emotka) na słowo z odpowiada_na; nie stoi w wątku i nie jest odpowiedzią; zdjęcie = odłożenie' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
@@ -327,6 +330,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true },
         opis: { typ: 'tekst', wymagana: true, opis: 'co ten gość pokazuje albo robi' },
+        polka: { typ: 'wybor', wartosci: ['tworzenie', 'swiat', 'podglad', 'czesc'], opis: 'na której półce Warsztatu stoi (zakładka „Tworzenie”): tworzenie (człowiek coś w tym robi), swiat (żyje, można się bawić), podglad (pokazuje coś z domu), czesc (część innego narzędzia, próbka); dwie ostatnie stoją zwinięte na dole' },
         kod: { typ: 'zapis', rodzaj: 'kod/1', opis: 'zapis rodzaju kod/1 z jednym plikiem HTML; powstaje przez POST /api/srodowisko/kod' },
         adres: { typ: 'adres', opis: 'adres strony, która żyje poza Jaskinią (np. gra)' },
         umowa: { typ: 'tekst', opis: 'pokolenie umowy okna, którym gość mówi: okno/2 (czyta rzeczy) albo okno/3 (czyta i pisze: ruch z okna pod własnym imieniem gościa)' },
@@ -494,6 +498,11 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         plik: { typ: 'rzecz', rodzaj: 'plik/1', opis: 'plik ze stanem świata, gdy stan jest większy niż 64 KB' },
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
         opis: { typ: 'tekst', opis: 'co w tym siedlisku zbudowano albo jaki to moment świata' },
+        // 16 XII 2026 (Opus Code): praca z narzędzia, którą właściciel i agenci robią razem; opis drogi: /umowa-okna, część PRACE
+        od: { typ: 'tekst', opis: 'podpis linii, gdy pracę przyniósł automat z pliku (jak w słowie); bez tej cechy autorem jest ten, kto ją położył' },
+        z: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca, z której ta powstała: agent bierze pracę właściciela, zmienia ją i kładzie obok jako własną, a tamta zostaje nietknięta' },
+        z_wersji: { typ: 'liczba', opis: 'wersja tamtej pracy, od której zaczęto' },
+        obraz: { typ: 'tekst', opis: 'mały obraz pracy (data:image/webp|png|jpeg;base64,…, najwyżej 48 000 znaków): widać ją, zanim się ją otworzy' },
       } }),
     k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',
       cechy: {

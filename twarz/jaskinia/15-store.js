@@ -17,8 +17,8 @@ const arr = x => Array.isArray(x) ? x : [];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 
 /* ---------- starting layouts ---------- */
-const PRESETS = { przeglad: 'Przegląd', granie: 'Granie', statystyki: 'Statystyki', projekt: 'Projekt', sciana: 'Ściana', start: 'Start' };
-const PRESET_ICON = { przeglad: 't_mapa', granie: 't_gra', statystyki: 't_statystyki', projekt: 't_karta', sciana: 't_sciana', start: 't_przestrzen' };
+const PRESETS = { przeglad: 'Przegląd', granie: 'Granie', statystyki: 'Statystyki', projekt: 'Projekt', sciana: 'Ściana', start: 'Start', tworzenie: 'Tworzenie' };
+const PRESET_ICON = { przeglad: 't_mapa', granie: 't_gra', statystyki: 't_statystyki', projekt: 't_karta', sciana: 't_sciana', start: 't_przestrzen', tworzenie: 't_warsztat' };
 function allWinIds(st = store) { return new Set(st ? st.spaces.flatMap(sp => [...Object.keys(sp.L.wins), ...(sp.L.closed || []).map(c => c.id)]) : []); }
 function newWinId(taken) {
   const used = allWinIds();
@@ -38,6 +38,7 @@ function presetLayout(key) {
   else if (key === 'sciana') tree = row(0.72, w('sciana'), w('karta', 0.85));
   // Start (Przestrzeń, 10 Dec): the layout of Przegląd with the Przestrzeń where the parcel map was, its eyes beside it
   else if (key === 'start') tree = row(0.7, col(0.78, w('przestrzen'), w('puls')), col(0.5, w('kataster'), w('karta', 0.9)));
+  else if (key === 'tworzenie') tree = w('warsztat'); // one desk: the shelves, or the work taken from them (52c-warsztat.js)
   else tree = w('wybor');
   return { tree, wins, floats: [], max: null, focus: null, stats: {} };
 }
@@ -45,7 +46,7 @@ const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zako�
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
   const prev = store; store = st; // newWinId looks at the store being built
-  for (const k of Object.keys(PRESETS)) if (k !== 'start') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
+  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
   store = prev;
   return st;
 }
@@ -150,6 +151,24 @@ function repair(st) {
   for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
+/* A work he is only looking at (52b-prace.js) belongs to this screen: it is never written down, so neither a reload, nor another tab,
+   nor his other device sees it, and none of them can close it (attack, 16 Dec: opening a second tab took the first one's) */
+function bezOgladania(st) {
+  const ma = sp => Object.values(sp.L.wins).some(w => w && w.st && w.st.oglad);
+  if (!st.spaces.some(ma)) return st;
+  return { ...st, spaces: st.spaces.map(sp => {
+    if (!ma(sp)) return sp;
+    const L1 = { ...sp.L, floats: sp.L.floats.slice(), wins: { ...sp.L.wins } };
+    for (const [id, w] of Object.entries(L1.wins)) {
+      const o = w && w.st && w.st.oglad;
+      if (!o || !L1.floats.some(f => f.id === id)) continue;
+      L1.floats = L1.floats.filter(f => f.id !== id); delete L1.wins[id];
+      if (L1.max === id) { L1.max = o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
+      if (L1.focus === id) L1.focus = null;
+    }
+    return { ...sp, L: L1 };
+  }) };
+}
 function loadStore() {
   let st = null;
   const raw = lsGet(KEY);
@@ -186,6 +205,16 @@ function loadStore() {
       store = prev;
     }
     lsSet('jaskinia:start:dolozony', '1');
+  }
+  out.spaces = bezOgladania(out).spaces;
+  // „Tworzenie” comes the same way, once, at the end (16 Dec: the tools had no door; 52c-warsztat.js). Closed, it stays closed
+  if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
+    if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
+      const prev = store; store = out;
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', L: presetLayout('tworzenie') });
+      store = prev;
+    }
+    lsSet('jaskinia:tworzenie:dolozone', '1');
   }
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
@@ -337,10 +366,10 @@ function persistNow() {
   const now = lsGet(KEY);
   if (now != null && now !== lastText && onForeign) onForeign(now); // another tab wrote first: merge, then write
   store.par = store.rev || null; store.rev = uid('r'); // this state, grown from the one this tab last shared
-  const txt = JSON.stringify(store);
+  const zapis = bezOgladania(store), txt = JSON.stringify(zapis);
   let ok = lsSet(KEY, txt) === true;
   if (!ok) { trimBackups(Math.max(1, Math.floor(readBackups().length / 2))); ok = lsSet(KEY, txt) === true; }
-  if (ok) { synced(txt, store); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
+  if (ok) { synced(txt, zapis); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
   const p = ok ? null : 'full';
   if (p !== saveProblem) { saveProblem = p; onSaveProblem?.(p); }
 }

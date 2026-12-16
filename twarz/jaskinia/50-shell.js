@@ -57,7 +57,8 @@ function updateUndoUI() {
 const allIds = () => [...leafIds(L.tree), ...L.floats.map(f => f.id)];
 const isFloat = id => L.floats.some(f => f.id === id);
 const typeOf = w => TYPES[w && w.type] || TYPES.wybor;
-const winTitle = id => { const w = L.wins[id]; return (w && w.title) || t(typeOf(w).name); };
+// a window that runs something is named after it, when its type can say (a tool: „Edytor mapy”, not „Przyrząd”)
+const winTitle = id => { const w = L.wins[id], T = typeOf(w); return (w && w.title) || (w && T.nazwa && T.nazwa(w)) || t(T.name); };
 const tname = id => '„' + winTitle(id) + '”';
 const zEff = w => typeOf(w).noZoom ? 1 : Math.round((w.z || 1) * prefs.cz * 100) / 100;
 function innerSize(rt, w) { const z = zEff(w); return { w: rt.body.clientWidth / z, h: rt.body.clientHeight / z }; }
@@ -600,6 +601,7 @@ function closeEmpty() {
 /* The cross closes, and that is all (Undo stays for a moment). The owner's remark in the Jaskinia, 9 Dec 00:59: the cross
    is to close; falling asleep was meant for a window carried all the way off until it disappears. */
 function closeW(id) {
+  if (L.wins[id]?.st?.oglad) { koniecOgladania(id); return; }
   const name = tname(id);
   if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
     jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
@@ -783,6 +785,7 @@ function raiseFloat(id) {
 }
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
+  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
@@ -1729,7 +1732,7 @@ function openMenu(anchor, items, at, cls = '', opts = {}) {
     if (it.sep) { el.append(h('div', { class: 'mi-sep', role: 'separator' })); continue; }
     if (it.head) { el.append(h('div', { class: 'mi-head', text: it.head })); continue; }
     if (it.note) { el.append(h('p', { class: 'mi-note', text: it.note })); continue; }
-    const b = h('button', { class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
+    const b = h('button', { title: cls === 'types' ? it.desc : null, class: 'mi' + (it.checked ? ' on' : '') + (it.danger ? ' danger' : '') + (it.sub ? ' has-sub' : ''), type: 'button', disabled: !!it.disabled,
       role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null,
       onclick: () => { if (it.sub) { it.sub(b); return; } logEv(t('wybrane: {0}', it.log || it.label)); close(); it.act?.(); } },
       h('span', { class: 'mi-i' }, it.icon ? icon(it.icon, 15) : it.checked ? icon('check', 15) : null),
@@ -1763,21 +1766,23 @@ function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zosta
   el.querySelector('.btn.ghost').focus();
   return close;
 }
-function typeItems(cur, act) {
+function typeItems(cur, act, narz = []) {
   const items = [];
   for (const [g, label] of GROUPS) {
+    if (g === 'tworz' && !hasMiejsce()) continue; // a copy without the house has no tools and no works
     items.push({ head: t(label) });
     for (const T of Object.values(TYPES).filter(x => x.group === g)) items.push({ label: t(T.name), desc: t(T.desc), icon: T.glyph, checked: cur === T.key, act: () => act(T.key) });
+    if (g === 'tworz') items.splice(items.findIndex(x => x.label === t(TYPES.warsztat.name)) + 1, 0, ...narz); // the tools he makes things with stand right after the workshop (52-przyrzady.js)
   }
   return items;
 }
 function typeMenu(id, anchor) {
   const w = L.wins[id];
   if (!w) return;
-  // tools agents put in the Miejsce close the menu, as in an empty window (52-przyrzady.js): any window can run one
+  // the tools stand right under „Warsztat”, at the top (16 Dec: the map editor was the 37th item, below the edge of the screen)
   const c = { get win() { return L.wins[id]; }, commit: (label, fn) => commit(label, fn), setType: k => setType(id, k) };
   const fromName = !!(anchor && anchor.classList && anchor.classList.contains('wtype'));
-  openMenu(anchor, [...typeItems(w.type, k => setType(id, k)), ...guestMenuItems(c)], null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
+  openMenu(anchor, typeItems(w.type, k => setType(id, k), guestMenuItems(c)), null, 'types', fromName ? { onDouble: () => { if (!phone) toggleMax(id); } } : {});
 }
 function winMenu(id, anchor, at) {
   const w = L.wins[id];
@@ -2393,9 +2398,10 @@ function showNotices() {
 /* ---------- keys ---------- */
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
+// A tool of the house (przyrzad with gosc) gives Ctrl+Space and, over a work looked at, Esc back by itself (worker/klocki-goscia.mjs).
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
-  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || ty === 'przyrzad')); }
+  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc))); }
   // no note on the screen for it any more: the keys follow the hand, and a note over the content the first time the hand
   // crossed a game covered what was there (a blind hand, 16 Dec: „zostaje na ekranie i zasłania treść”); the chip says it
 }

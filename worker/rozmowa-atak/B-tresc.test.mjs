@@ -104,15 +104,20 @@ test('B5. HTML i skrypt w treści zostają napisem: GET rozmowy oddaje JSON, /rz
   t.diagnostic('dla twarzy: tresc niesie surowe <script>, javascript:, U+202E i U+200B; od jest czyste; zrodlo z POST pasuje do [A-Za-z0-9._-]');
 });
 
-test('B6. odpowiedź tylko pod uwagą właściciela: jego notatka, jego własna odpowiedź, słowo agenta, rzecz automatu środowiska i nieistniejące id odpadają', async () => {
+// Od 16 XII 2026 (Opus Code) jego słowo w wątku też jest słowem, na które się odpisuje; do tego dnia dom przyjmował plik tylko pod
+// tym, które wątek zaczęło, więc słowo z wątku docierało do agentów bez drogi powrotnej.
+test('B6. odpowiedź tylko pod słowem właściciela (także w wątku): jego notatka, jego emotka, słowo agenta, rzecz automatu środowiska i nieistniejące id odpadają', async () => {
   const { o, uwaga, repo, wyslij } = await dom();
   const jegoOdp = await o.srod.ruch('jozz', { op: 'b6-jego-0001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'moja odpowiedź', dotyczy: [], odpowiada_na: uwaga } });
+  const emotka = await o.srod.ruch('jozz', { op: 'b6-emot-0001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: '👍', dotyczy: [], odpowiada_na: uwaga, reakcja: true } });
+  assert.equal(emotka.ok, true, JSON.stringify(emotka));
   const agenta = await o.srod.ruch(OBSERWATOR, { op: 'b6-obs-00001', co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'słowo automatu', dotyczy: [repo] } });
   const obszarGlowny = o.rdzen.meta('obszar_glowny');
-  const cele = { 'notatka-jego': repo, 'odpowiedz-jego': jegoOdp.rzecz, 'slowo-automatu': agenta.rzecz, 'obszar-zasiany': obszarGlowny, nieistniejace: 'z'.repeat(26) };
+  const cele = { 'notatka-jego': repo, 'odpowiedz-jego': jegoOdp.rzecz, 'emotka-jego': emotka.rzecz, 'slowo-automatu': agenta.rzecz, 'obszar-zasiany': obszarGlowny, nieistniejace: 'z'.repeat(26) };
   const w = await wyslij(Object.entries(cele).map(([n, id]) => ({ sciezka: `jaskinia/slowa/b6-${n}.md`, tekst: plik(id, 'Fable', 'x') })));
-  assert.equal(w.nowych, 0, JSON.stringify(w));
-  assert.equal(w.odrzucone.length, 5);
+  assert.equal(w.nowych, 1, JSON.stringify(w));
+  assert.deepEqual(w.odrzucone.map((x) => x.plik).sort(), ['b6-emotka-jego.md', 'b6-nieistniejace.md', 'b6-notatka-jego.md', 'b6-obszar-zasiany.md', 'b6-slowo-automatu.md']);
+  assert.deepEqual(odpowiedziPod(o, jegoOdp.rzecz).map((r) => [r.cechy.od, r.utworzyl]), [['Fable', OBSERWATOR]], 'staje pod jego słowem w wątku');
 });
 
 test('B7. nagłówek pliku nie wybiera obszaru, rodzaju, op ani prototypu: obszar:, rodzaj:, op:, __proto__:, constructor: są ignorowane', async () => {

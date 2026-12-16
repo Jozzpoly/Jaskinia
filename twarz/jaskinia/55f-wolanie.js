@@ -38,6 +38,12 @@ function wlKawalki(tekst, imiona) {
   if (od < s.length) out.push(s.slice(od));
   return out;
 }
+/* names an agent calls only in the feature wola, without „@” in the words: he sees whom the word is for all the same (16 Dec) */
+function wlPozaTrescia(s) {
+  const tx = String(s.cechy.tresc || '').toLowerCase();
+  const w = (Array.isArray(s.cechy.wola) ? s.cechy.wola : []).filter(i => typeof i === 'string' && i.trim() && i.length < 80 && !tx.includes('@' + i.toLowerCase()));
+  return w.length ? h('div', { class: 'wl-kogo' }, h('small', { text: t('woła:') }), ...w.slice(0, 8).map(i => h('span', { class: 'wl-wola', text: i }))) : null;
+}
 /* a word sent: the calls go to the house as the feature wola (only when there is one) */
 function wlCechy(cechy) {
   const w = wlWolane(cechy.tresc, wlImiona());
@@ -62,6 +68,7 @@ function wlWyroznij(nodes) {
 function wlStyl() {
   if (document.getElementById('wl-styl')) return;
   document.head.append(h('style', { id: 'wl-styl', text: `
+.wl-kogo{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-top:3px;font-size:12px}.wl-kogo small{color:var(--ink-3)}
 .wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
 .wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}

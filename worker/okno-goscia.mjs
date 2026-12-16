@@ -12,6 +12,11 @@
 // już przy wczytywaniu, więc ta strona sprawdza go też, gdy narzędzie się wczyta. Oddaje dwa razy, bo twarz woła focus() na
 // ramce i zaraz potem na jej oknie, a to drugie zabiera klawisze z powrotem; hasFocus() pilnuje, żeby nie wyrwać ich z okna
 // pisania, do którego ręka zdążyła przejść.
+// Ctrl+Spacja i Esc wciśnięte, gdy fokus stoi jeszcze tu, a nie w narzędziu, też idą do twarzy (druga linia Neona, 16 XII 2026:
+// Esc nie kończył oglądania). Jeden wyjątek od głupoty przekazu: prośba narzędzia o cały ekran przechodzi tylko chwilę po
+// klawiszu albo kliku w nim samym. Tylko ta strona to wie: pobudzenie idzie z ramki w górę, a klik w Jaskini w dół nie schodzi.
+// Viewport: w oknie Jaskini rozmiar daje ramka i przeglądarka pomija ten znacznik. Liczy się, gdy ktoś otworzy ten adres wprost
+// na telefonie: bez niego strona ma 980 px zamiast 390 i całe narzędzie jest malutkie (zmierzone 16 XII 2026).
 
 const RAMKA = ['iframe', 'frame', 'embed', 'object'];
 export const DO_RAMKI = (naglowek) => RAMKA.includes(String(naglowek || '').toLowerCase());
@@ -20,8 +25,9 @@ const POZWOLENIA = 'fullscreen *; xr-spatial-tracking *; gamepad *; autoplay *; 
 const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementById("g"),gotowe=false,czeka=[];'
   + 'function daj(){if(!document.hasFocus())return;g.focus();g.contentWindow.focus()}function oddaj(){daj();setTimeout(daj,60)}'
   + 'g.addEventListener("load",function(){gotowe=true;czeka.splice(0).forEach(function(d){g.contentWindow.postMessage(d,"*")});oddaj()});'
-  + 'addEventListener("message",function(e){if(e.source===g.contentWindow)parent.postMessage(e.data,"*");'
+  + 'addEventListener("message",function(e){if(e.source===g.contentWindow){var d=e.data,a=navigator.userActivation;if(d&&d.type==="skrot"&&d.co==="calosc"&&a&&!a.isActive)return;parent.postMessage(d,"*")}'
   + 'else if(e.source===parent){if(gotowe)g.contentWindow.postMessage(e.data,"*");else if(czeka.length<200)czeka.push(e.data)}});'
+  + 'addEventListener("keydown",function(e){var c=e.repeat?"":e.code==="Space"&&(e.ctrlKey||e.metaKey)?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;e.preventDefault();parent.postMessage({jaskinia:1,type:"skrot",co:c},"*")});'
   + 'addEventListener("focus",oddaj);})();';
 
 // Kod narzędzia osadzony stąd ma ?w=1: ten sam plik, ale adres mówi, że ramka już jest zamknięta (bez pętli przekierowań).
