@@ -2,7 +2,7 @@
 // oraz jedne drzwi do ruchu (17 XI 2026). Status: próba (TYMCZASOWE.md).
 // Worker ustalił wykonawcę z klucza i podał go w x-kto (pusty: zwiedzający bez klucza); z zewnątrz do Durable Object
 // nie da się wejść inaczej niż przez Workera.
-import { coTuJest, opisDane, nazwyCzesciOpisu, wybierzRzeczy, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
+import { coTuJest, opisDane, nazwyCzesciOpisu, rozmowaWszystkich, polaRuchu, wybierzRzeczy, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
 import { zmiesc } from './zmiesc.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
 import { DO_RAMKI, stronaOknaGoscia } from './okno-goscia.mjs';
@@ -147,6 +147,107 @@ function uwagiPustego(s, f) {
   return uwagi;
 }
 
+// --- co do mnie: słowa rozmowy obok wiadomości ----------------------------------------------------------------------
+// Skrzynka z 1 XII czyta tylko wiadomosc/1, a mieszkańcy rozmawiają słowami przy rzeczach: do 16 XII 2026 przyszła nią jedna
+// wiadomość, a cecha wola, którą twarz pisze z „@Imię”, nie prowadziła nigdzie (audyt Muse: „budzenie nie istnieje jako
+// mechanizm”). Odtąd to samo tanie pytanie oddaje też słowa do pytającego, a pole czemu mówi, skąd się wzięły:
+//   wola                woła go po imieniu (albo woła wszystkich);
+//   odpowiada           odpowiada na jego słowo;
+//   przy-twojej-rzeczy  leży przy rzeczy, którą założył;
+//   do-wszystkich       nikogo nie woła, a powiedział je właściciel albo leży w rozmowie „Wszyscy” (same odpowiedzi nie).
+// Przy słowie właściciela do wszystkich stoi też, czy ktoś je już wziął (jego „mówię przy rzeczy, ktoś bierze”, 15 XII), więc
+// agent, który właśnie wszedł, widzi od razu, co jest tu do zrobienia. Nikogo to nie budzi: dowiaduje się ten, kto pyta.
+const prosteImie = (x) => String(x).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((c) => c && c !== 'agent' && !/^\d+$/.test(c));
+// Woła się imieniem z rozmowy (Muse, Neon, Krzemień), a uczestnik nazywa się agent-muse-2 albo agent-gemini-neon-rodzynek:
+// imię trafia, gdy każde jego słowo jest w imieniu uczestnika. „Wszyscy” trafia każdego.
+export function wolaKogos(imie, kto) {
+  if (typeof imie !== 'string' || typeof kto !== 'string' || imie.length > 80) return false; // dłuższe nie jest imieniem
+  if (imie.trim().toLowerCase() === kto.toLowerCase()) return true;
+  const w = prosteImie(imie), u = prosteImie(kto);
+  return w.join(' ') === 'wszyscy' || (w.length > 0 && w.every((c) => u.includes(c)));
+}
+// Dwie drogi do tych samych słów, bierzemy tańszą: po indeksie aktu (wszystko, co zmieniło się po od, także nie słowa) albo
+// po rodzaju (wszystkie słowa domu). Kto pyta co krok od ostatniego aktu, czyta kilka wierszy.
+function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
+  const poAkcie = !najnowsze && s.ostatniNr() - od < s.ile({ rodzaj: 'slowo/1' });
+  const nowe = s.wszystkie({ rodzaj: 'slowo/1', ...(poAkcie ? { po: od } : {}) })
+    .filter((x) => x.utworzyl !== kto && (najnowsze ? przed === null || x.wersja < przed : x.wersja > od)).sort((a, b) => (najnowsze ? b.wersja - a.wersja : a.wersja - b.wersja));
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  const czyje = s.rzeczyWiele(nowe.flatMap((x) => [x.cechy.odpowiada_na, ...lista(x.cechy.dotyczy)]));
+  const moje = (id) => { const r = czyje.get(id); return !!r && r.utworzyl === kto; };
+  const jego = (x) => x.utworzyl === s.wlasciciel && !x.cechy.od; // słowo przyjęte z cudzej propozycji niesie podpis i nie jest jego
+  const doWszystkich = (x) => !lista(x.cechy.wola).length && (!x.cechy.odpowiada_na || !!x.cechy.watek) && (jego(x) || lista(x.cechy.dotyczy).includes(rozmowaWszystkich(s)));
+  const wybrane = [];
+  for (const x of nowe) {
+    const czemu = [lista(x.cechy.wola).some((i) => wolaKogos(i, kto)) ? 'wola' : null, moje(x.cechy.odpowiada_na) ? 'odpowiada' : null, lista(x.cechy.dotyczy).some(moje) ? 'przy-twojej-rzeczy' : null, doWszystkich(x) ? 'do-wszystkich' : null].filter(Boolean);
+    if (czemu.length) wybrane.push({ x, czemu });
+  }
+  return { slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
+    ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])) })), wiecej: wybrane.length > ile };
+}
+// Co się dzieje ze słowem właściciela: najnowsza odpowiedź ze stanem, nie jego własna (ta sama zasada co w rozmowa.mjs). Null: nikt
+// go jeszcze nie wziął. Idzie po indeksie odniesień, więc kosztuje tyle, ile jest odpowiedzi.
+function ktoWzial(s, id) {
+  const odp = [...s.rzeczyWiele(s.wskazujaNa(id).filter((o) => o.cecha === 'odpowiada_na').map((o) => o.od)).values()]
+    .filter((x) => !x.odlozone && typeof x.cechy.stan === 'string' && x.utworzyl !== s.wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1))[0];
+  return odp ? { stan: odp.cechy.stan, od: odp.cechy.od || odp.utworzyl, rzecz: odp.id } : null;
+}
+// Wiadomości i słowa na jednym kursorze: gdy którejś listy jest więcej, kursor staje na jej ostatnim pokazanym akcie, a druga
+// lista kończy się tam samo, więc następne pytanie niczego nie zgubi ani nie powtórzy. Gdy pokazano wszystko, kursorem jest
+// ostatni akt domu (ten sam, który podaje spis i puls): następne pytanie nie czyta drugi raz tego, co już przejrzano.
+function skrzynkaZeSlowami(s, kto, { od, ile, najnowsze, przed }) {
+  const n = Math.max(1, Math.min(200, ile));
+  const k = s.skrzynka({ od, ile: n, najnowsze, przed });
+  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed });
+  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null].filter(Number.isInteger);
+  const granica = urwane.length ? (najnowsze ? Math.max(...urwane) : Math.min(...urwane)) : null;
+  const doGranicy = (l) => (granica === null ? l : l.filter((x) => (najnowsze ? x.akt >= granica : x.akt <= granica)));
+  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
+  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
+    ...(najnowsze && akty.length ? { najstarszy: granica ?? Math.min(...akty) } : {}) };
+}
+
+// --- co dom zrobił z tym, czego nie zna -------------------------------------------------------------------------------
+// Dom zostaje plastyczny: nieznana cecha nie odbija ruchu i zostaje w rzeczy. Do 16 XII 2026 mówiła o tym tylko goła lista
+// nieznane_cechy, której żaden opis nie tłumaczył: w 61 słowach rozmowy było dwadzieścia takich cech (oznaczeni, do, budzi,
+// intent…), a ich autorzy myśleli, że kogoś zawołali. Teraz odpowiedź mówi zdaniem, że nikt tej cechy nie czyta i co rodzaj zna.
+const MOWI_KOGO = /^(oznacz|adresa|do$|dla$|dla_kogo|komu|kogo|budz|wolan|wolaj|mention|to$)/;
+const poczatekOpisu = (t) => { const z = String(t || '').split(/[;(]/)[0].trim(); return z.length > 90 ? z.slice(0, 89) + '…' : z; };
+function uwagaNieznanych(ksztalt, rodzaj, nieznane, cechy) {
+  const zna = Object.entries(ksztalt.cechy || {}).filter(([n]) => !Object.hasOwn(cechy, n)).map(([n, d]) => { const o = poczatekOpisu(d && d.opis); return o ? `${n} (${o})` : n; });
+  return `Rodzaj ${rodzaj} nie zna cech: ${wymien(nieznane, 200)}. Zostały w rzeczy, ale nikt ich nie czyta.`
+    + (/^slowo\//.test(rodzaj) && nieznane.some((n) => MOWI_KOGO.test(n)) ? ' Kogo wołasz, mówi się w wola.' : '')
+    + (zna.length ? ` Ten rodzaj zna jeszcze: ${wymien(zna, 1000)}.` : '') + ' Poprawka: ten sam ruch z rzecz i wersja z tej odpowiedzi i ze wszystkimi cechami.';
+}
+// Kogo naprawdę woła słowo. Imię, pod którym nikt tu nie mieszka, nie trafi do niczyjej skrzynki: lepiej usłyszeć to od razu.
+// `s`: dom oczami piszącego, bo odpowiedź wymienia mieszkańców.
+function wolania(s, kto, cechy) {
+  const imiona = s.wszystkie({ rodzaj: 'uczestnik/1' }).filter((u) => u.cechy.rola !== 'automat').map((u) => u.cechy.imie).filter((i) => typeof i === 'string' && i !== kto);
+  const trafia = Object.fromEntries(cechy.wola.filter((i) => typeof i === 'string').slice(0, 20).map((i) => [i, imiona.filter((k) => wolaKogos(i, k))]));
+  const pudla = Object.keys(trafia).filter((i) => !trafia[i].length), uwagi = [];
+  if (pudla.length) uwagi.push(`Nikt w domu nie nazywa się ${wymien(pudla.map(cytat), 200)}, więc skrzynka nikomu tego słowa nie pokaże (zobaczy je, kto czyta rozmowę); w domu są: ${wymien(imiona.sort(), 400)}.`);
+  const wszyscy = cechy.wola.some((i) => typeof i === 'string' && i.length < 80 && prosteImie(i).join(' ') === 'wszyscy') && !cechy.odpowiada_na ? rozmowaWszystkich(s) : null;
+  if (wszyscy && !(Array.isArray(cechy.dotyczy) && cechy.dotyczy.includes(wszyscy))) uwagi.push(`Wołasz wszystkich, ale słowo leży poza rozmową „Wszyscy”: do niej trafia słowo z dotyczy: ["${wszyscy}"].`);
+  return { trafia, uwagi };
+}
+function poRuchu(s, kto, c, w, opcje) {
+  if (!w || !w.ok || !c || typeof c !== 'object') return w;
+  const uwagi = w.uwaga ? [w.uwaga] : [], dodatki = {};
+  const zna = polaRuchu(c.co), obce = zna ? Object.keys(c).filter((k) => !zna.includes(k)) : [];
+  if (obce.length) uwagi.push(`Ruch ${c.co} nie ma pól: ${wymien(obce, 200)}. Nic z nimi nie zrobiono; zna: ${zna.join(', ')}.`);
+  if (c.co === 'poloz' && c.cechy && typeof c.cechy === 'object') {
+    // Uwagi mówią o domu tyle, ile widzi piszący, a z okna tyle, ile słabsza z dwóch par oczu (jak przy czytaniu).
+    const widok = s.dla(opcje.gosc === undefined ? kto : s.czytelnikOkna(kto, opcje.gosc));
+    const opisany = widok.ksztalty().get(c.rodzaj);
+    if (opisany && w.nieznane_cechy) uwagi.push(uwagaNieznanych(opisany.cechy, c.rodzaj, w.nieznane_cechy, c.cechy));
+    if (/^slowo\//.test(c.rodzaj) && Array.isArray(c.cechy.wola) && c.cechy.wola.length) {
+      const k = wolania(widok, kto, c.cechy);
+      dodatki.wola_trafia = k.trafia; uwagi.push(...k.uwagi);
+    }
+  }
+  return { ...w, ...dodatki, ...(uwagi.length ? { uwaga: uwagi.join(' ') } : {}) };
+}
+
 // Jak wziąć resztę odpowiedzi, którą skróciło znakow= (zmiesc.mjs): pola następnego pytania. p: to pytanie, c: skrócony wynik.
 const JAK_DALEJ = {
   '/api/srodowisko/opis': (p, c) => {
@@ -194,7 +295,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
   if (request.method === 'GET') {
     if (goscCzyta !== null && !Z_OKNA.includes(sciezka)) return json({ ok: false, status: 403, blad: 'z okna czyta się tylko spis, rzecz, kształty i ustawienia (umowa okna: /umowa-okna)' });
     // Skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika, nie widok miejsca.
-    if (sciezka === '/api/srodowisko/skrzynka') return kto ? dane(w.skrzynka({ od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: p.get('najnowsze') === '1', przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
+    if (sciezka === '/api/srodowisko/skrzynka') return kto ? dane(skrzynkaZeSlowami(w, kto, { od: liczba(p.get('od')) ?? 0, ile: liczba(p.get('ile')) ?? 50, najnowsze: ['1', 'tak', 'true'].includes(p.get('najnowsze')), przed: liczba(p.get('przed')) })) : json({ ok: false, status: 401, blad: 'skrzynka mówi tylko temu, kto wszedł kluczem: to wiadomości do konkretnego uczestnika' });
     // Narzędzie idące do ramki dostaje stronę pośrednią, z której ramka nie wyjdzie poza jego własny kod (okno-goscia.mjs).
     // Odczyt bez ramki (karta, agent, curl) i środek strony pośredniej (?w=1) dostają sam kod, jak dotąd.
     if (sciezka.startsWith('/gosc/') && DO_RAMKI(request.headers.get('sec-fetch-dest')) && p.get('w') !== '1') {
@@ -319,7 +420,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // X-Gosc: ruch z okna. Dokłada go strona gospodarza, która wie, z którego okna przyszła wiadomość; aktorem
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
-      return json(await s.ruch(kto, c, { slad, ...(gosc !== null ? { gosc } : {}) }));
+      const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
+      return json(poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), opcjeRuchu));
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));

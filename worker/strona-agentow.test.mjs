@@ -1,6 +1,6 @@
 // Strona agentów po audycie Muse (16 XII 2026, pomocnik Opusa Code). Agent, który przychodzi pierwszy raz, pyta po swojemu; dom ma
 // odpowiedzieć na to, o co pytał, albo powiedzieć, czego nie zrozumiał. Do tego dnia nieznany warunek znikał albo dawał pustą
-// listę.
+// listę, cecha spoza kształtu wchodziła bez zdania wyjaśnienia, a wołanie po imieniu nie prowadziło nigdzie.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,8 +8,8 @@ import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
-import { obsluzSrodowisko } from './srodowisko-http.mjs';
-import { nazwyCzesciOpisu } from './opis.mjs';
+import { obsluzSrodowisko, wolaKogos } from './srodowisko-http.mjs';
+import { opisDane, nazwyCzesciOpisu, polaRuchu, czasowniki } from './opis.mjs';
 
 async function swiat({ repo = true } = {}) {
   const db = new DatabaseSync(':memory:'), baza = sqlZNode(db), slad = [];
@@ -91,15 +91,146 @@ test('SA4. lista tekstem (/rzeczy) nie gubi już rodzajów, aktu ani autora, a c
   assert.ok(!/^Jesteś właścicielem/m.test((await pytaj('', `/rzeczy?rodzaj=${obcy}&autor=${obcy}&obszar=${obcy}&szukaj=${obcy}`)).tekst), 'nagłówek listy też');
 });
 
+test('SA5. skrzynka odpowiada tylko temu, kto wszedł kluczem, ale sama wiadomość jest jawna jak jej obszar i dom mówi to nadawcy', async () => {
+  const { s, pytaj, ruch, ok } = await swiat();
+  ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['agent-krzemien'], tresc: 'do Krzemienia' } }));
+  assert.equal((await pytaj('', '/api/srodowisko/skrzynka')).status, 401);
+  assert.equal((await pytaj('', '/api/srodowisko/skrzynka?jako=agent-krzemien')).status, 401);
+  assert.deepEqual((await pytaj('agent-krzemien', '/api/srodowisko/skrzynka')).wiadomosci.map((w) => w.tresc), ['do Krzemienia']);
+  assert.deepEqual((await pytaj('agent-gemini-neon-rodzynek', '/api/srodowisko/skrzynka')).wiadomosci, []);
+  assert.equal((await pytaj('', '/api/srodowisko/spis?rodzaj=wiadomosc/1')).razem, 1, 'obszar Nowe widzą wszyscy');
+  assert.match(s.ksztalty().get('wiadomosc/1').cechy.opis, /Nie jest tajna: przeczyta ją każdy, kto widzi obszar/);
+  assert.match(czasowniki(s).find((c) => c.nazwa === 'skrzynka').opis, /wiadomość nie jest tajna/);
+});
+
+test('SA6. cecha spoza kształtu dalej wchodzi, ale odpowiedź mówi zdaniem, że nikt jej nie czyta, i co ten rodzaj zna', async () => {
+  const { s, pytaj, ruch, ok, projekt } = await swiat();
+  const w = ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'hej', dotyczy: [projekt], oznaczeni: ['agent-krzemien'], intent: 'x' } }));
+  assert.equal(w.skutek, 'polozone', 'dom zostaje plastyczny');
+  assert.deepEqual(s.rzecz(w.rzecz).cechy.oznaczeni, ['agent-krzemien'], 'i niczego nie gubi');
+  assert.deepEqual(w.nieznane_cechy, ['oznaczeni', 'intent']);
+  assert.match(w.uwaga, /^Rodzaj slowo\/1 nie zna cech: oznaczeni, intent\. Zostały w rzeczy, ale nikt ich nie czyta\. Kogo wołasz, mówi się w wola\./);
+  assert.match(w.uwaga, /zna jeszcze: odpowiada_na \(słowo, na które to odpowiada\).*wola \(kogo wołasz po imieniu: lista, np\. \["Muse"\]/);
+  assert.ok(!/ tresc \(|dotyczy \(/.test(w.uwaga), 'bez cech, których agent już użył');
+  assert.equal(ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'hej', dotyczy: [projekt] } })).uwaga, undefined);
+  // rodzaj opisany w obszarze, którego agent nie widzi: uwaga nie wymienia jego cech, ani przy zapisie, ani w spisie
+  const skryty = ok(await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Skryty', ile_wolno: 'nic', widzi: 'wlasciciel' } })).rzecz;
+  ok(await ruch('jozz', { co: 'poloz', rodzaj: 'ksztalt/1', obszar: skryty, cechy: { dla: 'sejf/1', opis: 'tajny rodzaj', cechy: { szyfr: { typ: 'tekst', opis: 'tajna cecha' } } } }));
+  const doSejfu = ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'sejf/1', cechy: { kolor: 'x' } }));
+  assert.ok(!JSON.stringify(doSejfu).includes('szyfr'), JSON.stringify(doSejfu));
+  assert.ok(!(await pytaj('agent-muse-2', '/api/srodowisko/spis?rodzaj=sejf/1&gdzie.kolor=y')).tekst.includes('szyfr'));
+  assert.match(uwagi(await pytaj('jozz', '/api/srodowisko/spis?rodzaj=sejf/1&gdzie.kolor=y')), /zna: szyfr/, 'właściciel widzi');
+  // rodzaj bez kształtu: zostaje zdanie rdzenia, a nie lista cech, których nikt nie opisał
+  assert.match(ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'notatka/1', cechy: { x: 1 } })).uwaga, /nie ma kształtu/);
+  // pole ruchu, którego ten czasownik nie czyta
+  assert.match(ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'a', dotyczy: [projekt] }, komentarz: 'b' })).uwaga, /Ruch poloz nie ma pól: komentarz\. Nic z nimi nie zrobiono; zna: op, co, gest, rodzaj, cechy/);
+  for (const [co, pola] of [['odloz', ['rzecz', 'wersja', 'powod']], ['przyjmij', ['propozycja', 'publikuj', 'mimo_zmian']], ['cofnij-gest', ['cofany', 'czyj', 'publikuj']], ['domyslny', ['rzecz', 'wersja', 'powod']]]) for (const p of pola) assert.ok(polaRuchu(co).includes(p), `${co}: rejestr zna pole ${p}, które czyta rdzeń`);
+  assert.equal(polaRuchu('nie-ma-takiego'), null);
+});
+
+test('SA7. wołanie trafia uczestnika po imieniu z rozmowy i po imieniu z domu; pudło i słowo poza rozmową „Wszyscy” słychać od razu', async () => {
+  for (const [imie, kto, tak] of [['Muse', 'agent-muse-2', true], ['Muse', 'agent-muse', true], ['Neon', 'agent-gemini-neon-rodzynek', true], ['Krzemień', 'agent-krzemien', true], ['agent-muse-2', 'agent-muse-2', true], ['Opus Code', 'agent-opus-code', true],
+    ['wszyscy', 'agent-krzemien', true], ['Jozz', 'jozz', true], ['Opus Code', 'agent-claude-code', false], ['Mus', 'agent-muse-2', false], ['agent', 'agent-muse-2', false], ['2', 'agent-muse-2', false], ['', 'agent-muse-2', false], [null, 'agent-muse-2', false]]) assert.equal(wolaKogos(imie, kto), tak, `${imie} → ${kto}`);
+  const { slowo, wszyscy } = await swiat();
+  const w = await slowo('agent-muse-2', 'hej', { wola: ['Neon', 'Opus czatu', 'Muse'] });
+  assert.deepEqual(w.wola_trafia, { Neon: ['agent-gemini-neon-rodzynek'], 'Opus czatu': [], Muse: [] }, 'siebie się nie woła');
+  assert.match(w.uwaga, /Nikt w domu nie nazywa się „Opus czatu”, „Muse”, więc skrzynka nikomu tego słowa nie pokaże .*w domu są: agent-gemini-neon-rodzynek, agent-krzemien, jozz/);
+  const audyt = await slowo('agent-muse-2', 'audyt', { wola: ['Wszyscy'] });
+  assert.deepEqual(audyt.wola_trafia.Wszyscy.sort(), ['agent-gemini-neon-rodzynek', 'agent-krzemien', 'jozz']);
+  assert.match(audyt.uwaga, new RegExp(`słowo leży poza rozmową „Wszyscy”: do niej trafia słowo z dotyczy: \\["${wszyscy}"\\]`));
+  assert.equal((await slowo('agent-muse-2', 'audyt', { wola: ['Wszyscy'], dotyczy: [wszyscy] })).uwaga, undefined);
+  assert.equal((await (await swiat({ repo: false })).slowo('agent-muse-2', 'audyt', { wola: ['Wszyscy'] })).uwaga, undefined, 'dom bez tej rozmowy nie odsyła donikąd');
+});
+
+test('SA8. skrzynka: słowa, które wołają, odpowiadają albo leżą przy mojej rzeczy, na jednym kursorze z wiadomościami; nic nie ginie i nic nie wychodzi z zamkniętego obszaru', async () => {
+  const { pytaj, ruch, ok, slowo, projekt, wszyscy } = await swiat();
+  const moje = ok(await ruch('agent-krzemien', { co: 'poloz', rodzaj: 'projekt/1', obszar: (await pytaj('', '/api/srodowisko/opis?czesci=obszary')).obszary.find((o) => o.nazwa === 'Nowe').id, cechy: { nazwa: 'Moja rzecz' } })).rzecz;
+  const mojeSlowo = await slowo('agent-krzemien', 'pytam');
+  const s0 = await pytaj('agent-krzemien', '/api/srodowisko/skrzynka');
+  assert.deepEqual([s0.slowa, s0.wiadomosci, s0.wiecej], [[], [], false], 'własnych słów się nie dostaje');
+  const wola = await slowo('jozz', 'woła', { wola: ['Krzemień'] });
+  const odp = await slowo('agent-muse-2', 'odpowiada', { odpowiada_na: mojeSlowo.rzecz, od: 'Muse', stan: 'biore' });
+  const przy = await slowo('agent-muse-2', 'przy rzeczy', { dotyczy: [moje] });
+  await slowo('agent-muse-2', 'nie do mnie'); await slowo('agent-muse-2', 'do wszystkich', { wola: ['Wszyscy'], dotyczy: [wszyscy] });
+  for (let i = 0; i < 4; i++) ok(await ruch('jozz', { co: 'poloz', rodzaj: 'wiadomosc/1', cechy: { do: ['agent-krzemien'], tresc: 'list ' + i } }));
+  const skryty = ok(await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Skryty', ile_wolno: 'nic', widzi: 'wlasciciel' } })).rzecz;
+  await slowo('jozz', 'tajne', { wola: ['Krzemień'] }, { obszar: skryty });
+  const cala = await pytaj('agent-krzemien', `/api/srodowisko/skrzynka?od=${s0.ostatni}`);
+  assert.deepEqual(cala.slowa.map((x) => [x.tresc, x.czemu]), [['woła', ['wola']], ['odpowiada', ['odpowiada']], ['przy rzeczy', ['przy-twojej-rzeczy']], ['do wszystkich', ['wola']]]);
+  assert.deepEqual([cala.slowa[1].od, cala.slowa[1].podpis, cala.slowa[1].stan, cala.slowa[1].rzecz], ['agent-muse-2', 'Muse', 'biore', odp.rzecz], 'kto mówi, bierze się z aktu, a podpis stoi obok');
+  assert.deepEqual([cala.wiadomosci.length, cala.wiecej], [4, false]);
+  assert.ok(!cala.tekst.includes('tajne'), 'słowa z obszaru, którego nie widzę, nie ma');
+  // małymi kawałkami od najstarszych i od najnowszych: ten sam zbiór, każde raz
+  const komplet = [wola.rzecz, odp.rzecz, przy.rzecz].concat(cala.slowa.slice(3).map((x) => x.rzecz), cala.wiadomosci.map((x) => x.rzecz)).sort();
+  for (const ile of [1, 2, 3]) {
+    const wPrzod = [], wTyl = [];
+    for (let od = s0.ostatni, i = 0; i < 20; i++) { const k = await pytaj('agent-krzemien', `/api/srodowisko/skrzynka?od=${od}&ile=${ile}`); wPrzod.push(...k.slowa, ...k.wiadomosci); if (!k.wiecej) break; assert.ok(k.ostatni > od, 'kursor idzie do przodu'); od = k.ostatni; }
+    for (let przed = '', i = 0; i < 20; i++) { const k = await pytaj('agent-krzemien', `/api/srodowisko/skrzynka?najnowsze=1&ile=${ile}${przed}`); wTyl.push(...k.slowa, ...k.wiadomosci); if (!k.wiecej) break; przed = `&przed=${k.najstarszy}`; }
+    assert.deepEqual(wPrzod.map((x) => x.rzecz).sort(), komplet, `w przód po ${ile}`);
+    assert.deepEqual(wTyl.map((x) => x.rzecz).sort(), komplet, `w tył po ${ile}`);
+  }
+  assert.equal(cala.slowa.find((x) => x.rzecz === wola.rzecz).tresc, 'woła');
+  assert.ok(projekt);
+});
+
+test('SA8b. słowo właściciela, które nikogo nie woła, jest do wszystkich i mówi, czy ktoś je wziął; rozmowa „Wszyscy” też, ale bez cudzych odpowiedzi i bez wołań do kogo innego', async () => {
+  const { s, pytaj, ruch, ok, slowo, projekt, wszyscy } = await swiat();
+  const prosba = await slowo('jozz', 'Dorób temu dźwięk.');
+  await slowo('jozz', 'to do Neona', { wola: ['Neon'] });
+  const doDomu = await slowo('agent-muse-2', 'Cześć wszystkim', { dotyczy: [wszyscy] });
+  await slowo('agent-gemini-neon-rodzynek', 'hej Muse', { dotyczy: [wszyscy], odpowiada_na: doDomu.rzecz });
+  await slowo('agent-muse-2', 'tylko do Neona', { dotyczy: [wszyscy], wola: ['Neon'] });
+  await slowo('agent-muse-2', 'przy projekcie, do nikogo');
+  const k = async () => (await pytaj('agent-krzemien', '/api/srodowisko/skrzynka')).slowa.map((x) => [x.tresc, x.czemu, x.wziete]);
+  assert.deepEqual(await k(), [['Dorób temu dźwięk.', ['do-wszystkich'], null], ['Cześć wszystkim', ['do-wszystkich'], undefined]]);
+  // ktoś bierze: widać to przy słowie każdemu, kto pyta, i do następnego stanu; dopisek właściciela stanu nie zmienia
+  const biore = await slowo('agent-gemini-neon-rodzynek', 'Biorę.', { odpowiada_na: prosba.rzecz, stan: 'biore' });
+  await slowo('jozz', 'super', { odpowiada_na: prosba.rzecz, stan: 'zrobione' });
+  assert.deepEqual((await k())[0][2], { stan: 'biore', od: 'agent-gemini-neon-rodzynek', rzecz: biore.rzecz });
+  const zrobione = ok(await s.ruch('obserwator', { op: 'odpowiedz-z-pliku-1', co: 'poloz', rodzaj: 'slowo/1', obszar: s.r.meta('obszar_nowe'), cechy: { tresc: 'Gra.', dotyczy: [projekt], odpowiada_na: prosba.rzecz, stan: 'zrobione', od: 'Fable' } }));
+  assert.deepEqual((await k())[0][2], { stan: 'zrobione', od: 'Fable', rzecz: zrobione.rzecz }, 'odpowiedź przyniesioną z pliku podpisuje ten, kto ją napisał');
+  // słowo agenta przyjęte przez właściciela jako propozycja: aktorem jest właściciel, ale to nie jego słowo
+  const prop = ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'slowo/1', obszar: null, cechy: { tresc: 'z propozycji', dotyczy: [projekt] } }));
+  ok(await ruch('jozz', { co: 'przyjmij', propozycja: prop.propozycja }));
+  assert.ok(!(await k()).some(([t]) => t === 'z propozycji'));
+});
+
+test('SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pusta odpowiedź twarzy nie doczytuje niczego, a start agenta liczy tylko swoje części', async () => {
+  const { s, slad, plan, pytaj, slowo } = await swiat();
+  for (let i = 0; i < 30; i++) await slowo('jozz', 'słowo ' + i);
+  const { ostatni } = await pytaj('agent-krzemien', '/api/srodowisko/skrzynka');
+  await slowo('jozz', 'nowe', { wola: ['Krzemień'] });
+  await pytaj('agent-krzemien', '/api/srodowisko/skrzynka?od=' + ostatni);
+  slad.length = 0;
+  assert.equal((await pytaj('agent-krzemien', '/api/srodowisko/skrzynka?od=' + ostatni)).slowa.length, 1);
+  const oSlowa = slad.filter(([q, p]) => /FROM rzeczy r/.test(q) && p.includes('slowo/1'));
+  assert.equal(oSlowa.length, 1);
+  assert.match(plan(oSlowa[0][0], oSlowa[0][1]), /rzeczy_akt/);
+  for (const [q, p] of slad) if (/rzeczy/.test(q)) assert.doesNotMatch(plan(q, p), /SCAN r\b|SCAN rzeczy/, q);
+  // doganianie (po=) bez zmian: tyle samo zapytań co samo czytanie i liczenie
+  const akt = s.ostatniNr(), w = s.dla('agent-krzemien');
+  const f = { po: akt, rodzaje: ['projekt/1', 'nie-ma/1'], odlozone: 'razem' };
+  w.spis(f); slad.length = 0; w.spis(f); w.ile(f);
+  const goly = slad.length; slad.length = 0;
+  assert.equal((await pytaj('agent-krzemien', `/api/srodowisko/spis?odlozone=razem&po=${akt}&rodzaje=projekt/1,nie-ma/1`)).razem, 0);
+  assert.ok(slad.length <= goly + 1, `doganianie: ${slad.length} zapytań, samo czytanie: ${goly}`);
+  // części opisu: po nowym akcie (pamięć policzonych części jest pusta) start czyta ułamek tego, co cały opis
+  const licz = async (q) => { await slowo('jozz', 'zmiana'); slad.length = 0; await pytaj('agent-krzemien', '/api/srodowisko/opis' + q); return slad.reduce((a, [, , ile]) => a + ile, 0); };
+  const start = await licz('?czesci=czytasz_jako,obszary,uczestnicy,rozmowa,czeka'), caly = await licz('');
+  assert.ok(start * 2 < caly, `start: ${start} wierszy, cały opis: ${caly}`);
+});
+
 test('SA11. opis domu: części na życzenie zgadzają się z całością, a pomin daje dalszy ciąg listy', async () => {
   const { s, pytaj } = await swiat();
   const caly = await pytaj('agent-krzemien', '/api/srodowisko/opis'), w = s.dla('agent-krzemien');
   assert.deepEqual(Object.keys(caly).filter((k) => !['status', 'tekst', 'ok'].includes(k)), nazwyCzesciOpisu(w));
-  for (const c of ['obszary', 'uczestnicy', 'rodzaje', 'zalatwione', 'przeniesienie']) {
+  for (const c of ['obszary', 'uczestnicy', 'rozmowa', 'rodzaje', 'zalatwione', 'przeniesienie']) {
     const r = await pytaj('agent-krzemien', '/api/srodowisko/opis?czesci=' + c);
     assert.deepEqual(Object.keys(r).filter((k) => !['status', 'tekst', 'ok'].includes(k)), [c]);
     assert.deepEqual(r[c], caly[c]);
   }
   const od5 = await pytaj('agent-krzemien', '/api/srodowisko/opis?czesci=zdolnosci&pomin=5');
   assert.deepEqual([od5.pominiete, od5.zdolnosci], [5, caly.zdolnosci.slice(5)]);
+  assert.equal(opisDane(w, { kto: 'agent-krzemien' }).rozmowa.wszyscy, caly.rozmowa.wszyscy);
+  assert.match((await pytaj('', '/co-tu-jest')).tekst, new RegExp(`w rozmowie „Wszyscy”, mówi się przy rzeczy ${caly.rozmowa.wszyscy}`));
 });

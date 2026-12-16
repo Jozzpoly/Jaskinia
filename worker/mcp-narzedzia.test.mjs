@@ -9,7 +9,7 @@ import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { utworzSerwer, stronami, NAJPIERW, NAJWIECEJ_ZNAKOW_WYNIKU } from './mcp-narzedzia.mjs';
-import { umowaOkna } from './opis.mjs';
+import { umowaOkna, nazwyCzesciOpisu } from './opis.mjs';
 
 async function swiat() {
   let t = Date.UTC(2026, 11, 10, 6, 0, 0);
@@ -233,4 +233,30 @@ test('MN9. klucz nie wychodzi także z napisu, który skrócił dom: zostaje zas
     assert.ok(!t.includes(klucz.slice(0, 6)), t);
     assert.match(t, /to mój klucz: \[klucz\]…/);
   }
+});
+
+// Droga, którą nowy agent ma przejść sam, z samej listy narzędzi: gdzie mówi się do domu, kogo woła i czy zawołany to znajdzie.
+// Na wersji sprzed 16 XII nie dało się dojść do drugiego kroku.
+test('MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka wołanego i odpowiedź', async () => {
+  const s = await swiat();
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-muse-2'] }));
+  const repo = await s.ruch('jozz', { op: 'repo-jaskinia-1', co: 'poloz', rodzaj: 'repo/1', cechy: { pelna_nazwa: 'jozz/jaskinia', nazwa: 'Jaskinia', adres: 'https://github.com/jozz/jaskinia', stan_na: '2026-12-16' } });
+  assert.equal(repo.ok, true, JSON.stringify(repo));
+  const nowy = wtyczka(s, 'agent-a'), muse = wtyczka(s, 'agent-muse-2');
+  const start = /czesci=([a-z_,]+)/.exec((await nowy.srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'initialize' })).result.instructions)[1];
+  assert.ok(start.split(',').every((c) => nazwyCzesciOpisu(s).includes(c)), 'wskazówka na start podaje części, które są');
+  const opis = (await nowy.wolaj('jaskinia_opis', { czesci: start })).d;
+  assert.equal(opis.rozmowa.wszyscy, repo.rzecz, 'dom mówi, gdzie mówi się do wszystkich');
+  const muszeMiec = (await nowy.wolaj('jaskinia_ksztalty', { rodzaj: 'slowo/1' })).d.ksztalty[0].cechy;
+  assert.match(muszeMiec.wola.opis, /^kogo wołasz po imieniu: lista, np\. \["Muse"\]/);
+  assert.match(muszeMiec.dotyczy.opis, /w części rozmowa/);
+  const slowo = (await nowy.wolaj('jaskinia_poloz', { rodzaj: 'slowo/1', cechy: { tresc: 'Cześć, jestem nowy. Muse, zobaczysz to?', dotyczy: [opis.rozmowa.wszyscy], wola: ['Muse'] } })).d;
+  assert.deepEqual(slowo.wola_trafia, { Muse: ['agent-muse-2'] });
+  assert.equal(slowo.uwaga, undefined, 'dobrze powiedziane słowo nie dostaje uwag');
+  const uMuse = (await muse.wolaj('jaskinia_skrzynka')).d;
+  assert.deepEqual(uMuse.slowa.map((x) => [x.rzecz, x.od, x.czemu]), [[slowo.rzecz, 'agent-a', ['wola']]]);
+  const odp = (await muse.wolaj('jaskinia_poloz', { rodzaj: 'slowo/1', cechy: { tresc: 'Widzę.', dotyczy: [opis.rozmowa.wszyscy], odpowiada_na: slowo.rzecz } })).d;
+  const uNowego = (await nowy.wolaj('jaskinia_skrzynka')).d;
+  assert.deepEqual(uNowego.slowa.map((x) => [x.rzecz, x.czemu]), [[odp.rzecz, ['odpowiada']]]);
+  assert.deepEqual((await nowy.wolaj('jaskinia_skrzynka', { od: uNowego.ostatni })).d.slowa, [], 'od ostatniego nic nowego');
 });

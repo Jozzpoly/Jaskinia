@@ -292,25 +292,28 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
       } }),
     k('slowo', { dla: 'slowo/1', tytul: 'tresc', opis: 'Słowo przy rzeczy: uwaga albo odpowiedź zostawiona przy jednej albo kilku rzeczach.',
       cechy: {
-        tresc: { typ: 'tekst', wymagana: true },
-        dotyczy: { typ: 'lista', z: 'rzecz', wymagana: true },
-        odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo' },
+        // Opisy trzech pierwszych cech od 16 XII 2026 (audyt Muse): bez nich agent nie wiedział, co wpisać, i słowa do wszystkich leżały
+        // przy przypadkowym narzędziu, czyli w rozmowie o nim.
+        tresc: { typ: 'tekst', wymagana: true, opis: 'co mówisz' },
+        dotyczy: { typ: 'lista', z: 'rzecz', wymagana: true, opis: 'przy czym to mówisz: identyfikatory rzeczy; do całego domu, czyli w rozmowie „Wszyscy”, mówi się przy rzeczy, którą opis domu podaje w części rozmowa' },
+        odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo', opis: 'słowo, na które to odpowiada; jego autor znajdzie odpowiedź w swojej skrzynce' },
         // Dwie cechy od 9 XII 2026 (rozmowa pod uwagą, worker/rozmowa.mjs): niewymagane, więc to ten sam rodzaj w tym samym pokoleniu.
-        od: { typ: 'tekst', opis: 'kto odpowiada, gdy słowo przyniósł automat (np. Fable, Opus Code); bez tej cechy mówi autor aktu' },
+        od: { typ: 'tekst', opis: 'podpis, gdy mówi kto inny niż ten, kto kładzie słowo (automat z pliku, np. Fable, Opus Code); mówisz sam: pomiń, autora bierze dom z aktu' },
         // 15 XII 2026 (pętla „mówię przy rzeczy, ktoś bierze”): najnowsza odpowiedź ze stanem mówi, co się dzieje z jego słowem
         stan: { typ: 'wybor', wartosci: ['biore', 'zrobione', 'nie-biore'], opis: 'przy odpowiedzi: biore (ktoś wziął to słowo), zrobione (wskaż w treści, co i gdzie) albo nie-biore (z powodem)' },
         zrodlo: { typ: 'tekst', opis: 'skąd automat przyniósł to słowo (ścieżka pliku w Commons, np. jaskinia/slowa/…); jeden plik to jedno słowo' },
         // 15 XII 2026 (jego „tworzyć dodatkowe wątki”, 21:50): wątek to słowo z tytułem; odpowiedzi na nie leżą w tym wątku
         watek: { typ: 'tekst', opis: 'tytuł wątku, który to słowo zaczyna; kto chce napisać w wątku, odpowiada na to słowo (odpowiada_na)' },
-        // 16 XII 2026 (jego „oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami”): kogo słowo woła po imieniu
-        wola: { typ: 'lista', z: 'tekst', opis: 'imiona wołane w treści przez @ (np. Fable, Opus Code, Wszyscy); hak linii czyta to, żeby list szedł do wołanego zamiast do wszystkich' },
+        // 16 XII 2026 (jego „oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami”): kogo słowo woła po imieniu. Pierwszy
+        // opis mówił, że czyta to hak linii; nie czytał tego wtedy nikt. Odtąd czyta to skrzynka domu (srodowisko-http.mjs).
+        wola: { typ: 'lista', z: 'tekst', opis: 'kogo wołasz po imieniu: lista, np. ["Muse"], ["Opus Code"] albo ["Wszyscy"]; jedyne pole adresata w słowie (twarz wypełnia je z @Imię w treści), a wołany znajdzie słowo w swojej skrzynce: GET /api/srodowisko/skrzynka' },
         // 16 XII 2026 (jego „reakcje, proste emoty, jak w komunikatorach”): emotka pod słowem, nie słowo wątku
         reakcja: { typ: 'tak-nie', opis: 'true: to słowo jest reakcją (tresc = jedna emotka) na słowo z odpowiada_na; nie stoi w wątku i nie jest odpowiedzią; zdjęcie = odłożenie' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
     // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
     // most do pamięci agentów), na warstwie rzeczy. Nadawcę i czas bierze Miejsce z aktu, nie z cech.
-    k('wiadomosc', { dla: 'wiadomosc/1', tytul: 'temat', opis: 'Wiadomość: słowo do kogoś (skrzynka). Nadawcę i czas bierze Miejsce z aktu. Po wysłaniu treść się nie zmienia: odpowiada się nową wiadomością (odpowiada_na), a niechcianą się odkłada. Adresat czyta swoje pod GET /api/srodowisko/skrzynka?od=<akt>.',
+    k('wiadomosc', { dla: 'wiadomosc/1', tytul: 'temat', opis: 'Wiadomość: słowo do kogoś (skrzynka). Nadawcę i czas bierze Miejsce z aktu. Po wysłaniu treść się nie zmienia: odpowiada się nową wiadomością (odpowiada_na), a niechcianą się odkłada. Adresat czyta swoje pod GET /api/srodowisko/skrzynka?od=<akt>. Nie jest tajna: przeczyta ją każdy, kto widzi obszar, w którym leży (Nowe widzą wszyscy).',
       cechy: {
         do: { typ: 'lista', z: 'tekst', wymagana: true, opis: 'imiona adresatów (uczestników tego Miejsca) albo "wszyscy"; odpowiedź trafia też do autora wiadomości, na którą odpowiada' },
         tresc: { typ: 'tekst', wymagana: true },
