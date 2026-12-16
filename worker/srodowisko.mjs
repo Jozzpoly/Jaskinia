@@ -664,7 +664,7 @@ export class Srodowisko {
         else if (typeof w === 'number' || typeof w === 'string') { war.push(`json_extract(z.tresc, ?) = ?`); par.push('$.cechy.' + n, w); }
       }
     }
-    if (typeof szukaj === 'string' && szukaj.trim()) { war.push(`r.szukane LIKE ? ESCAPE '\\'`); par.push('%' + szukaj.trim().toLocaleLowerCase('pl').replace(/[\\%_]/g, '\\$&') + '%'); }
+    if (typeof szukaj === 'string' && szukaj.trim()) { war.push('instr(r.szukane, ?) > 0'); par.push(szukaj.trim().toLocaleLowerCase('pl')); } // instr, nie LIKE: wzorzec ponad 50 bajtów jest pod adresem błędem, a tu wkleja się całe zdania
     // INDEXED BY zamiast nadziei na planistę: gdyby indeksu aktu zabrakło, zapytanie padnie głośno (i sprawdziany
     // z nim), zamiast po cichu wrócić do czytania całego wycinka przy każdej zmianie w każdej otwartej stronie.
     const zrodlo = poAkcie ? 'rzeczy r INDEXED BY rzeczy_akt' : 'rzeczy r';
@@ -2570,7 +2570,10 @@ export class Srodowisko {
     // Gra przyjęta do projektu wskazuje dokładnie tę wersję kodu (projekt/1, zagraj: …/gosc/<zapis>). Gdy autor wydaje nową wersję
     // narzędzia, gosc/1 przestaje wskazywać starą, a gra, którą właściciel przyjął, znikała mu z 404 (Neon, 16 XII 2026, na żywym
     // domu przy „Stole Materii”). Pytanie idzie tylko wtedy, gdy żadne narzędzie kodu nie wskazuje; projektów jest kilkadziesiąt.
-    const wProjekcie = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND (json_extract(t.tresc, '$.cechy.zagraj') LIKE ? OR json_extract(t.tresc, '$.cechy.zagraj') LIKE ? OR json_extract(t.tresc, '$.cechy.zagraj') LIKE ?) LIMIT 1`, '%/gosc/' + zapis, '%/gosc/' + zapis + '?%', '%/gosc/' + zapis + '#%').length > 0;
+    // instr, nie LIKE: baza Cloudflare przyjmuje wzorzec do 50 bajtów, a sam kod ma 64 znaki. Od 16 XII 17:06 do wieczora każde takie
+    // pytanie kończyło się pod adresem błędem, więc nikt nie mógł wgrać nowego kodu narzędzia (granice: sql-node.mjs).
+    const wProjekcie = this.q(`SELECT json_extract(t.tresc, '$.cechy.zagraj') AS zagraj FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND instr(json_extract(t.tresc, '$.cechy.zagraj'), ?) > 0`, '/gosc/' + zapis)
+      .some((p) => /^(?:[?#]|$)/.test(String(p.zagraj).split('/gosc/' + zapis).pop()));
     return wProjekcie ? z.tresc : null;
   }
 
