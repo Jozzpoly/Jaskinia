@@ -325,6 +325,7 @@ function renderWall(box, c) {
   // default written once into this drawing's copy was lost and the first T then „closed” an already closed panel)
   const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
   const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
+  if (panelT) c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
 
   let W = 0, H = 0;
   let cam = (c.view() && c.view().cam) || null;
