@@ -433,16 +433,19 @@ function zostawPrace(e, opcje = {}) {
   PRACE.robi.set(e.id, p); liveChanged(e);
   return p;
 }
+/* A tool speaks at most once a second and its word takes a moment to get here: the block put down just before the click comes along
+   (attack, 16 Dec: a word sent a tenth of a second after a block carried the map without it) */
+const osiadz = (e) => new Promise(r => setTimeout(r, LIVE.get(e.id) !== e ? 0 : clamp((e.ruszonaT || 0) + 1080 - Date.now(), 220, 1080)));
 async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
   if (!pracaMozna(e) || !guestMemory || !oknoStan(e.id)) return { ok: false, powod: t(PRACA_POWODY.pusto) };
   if (miejsceJa !== true) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
   const byla = pracaOkna(e.id), taSama = () => (byla && e.baza && e.baza.id === byla.id ? e.baza : null);
   const bezZmian = (b) => ({ ok: true, id: byla.id, wersja: b ? b.w : byla.wersja, nazwa: byla.nazwa, bezZmian: true });
   const stoi = (slad) => taSama() && taSama().s === slad && !jakoNowa && (!nazwa || nazwa === byla.nazwa);
+  await osiadz(e);
   let tresc = await pracaTresc(e);
   if (e.pracaBrak || !tresc) return byla && !nazwa ? bezZmian(null) : { ok: false, powod: t(PRACA_POWODY.pusto) }; // nothing built here: the work is the one in the house
-  if (stoi(pracaSlad(tresc)) && Date.now() - (e.ruszonaT || 0) > 1300) return bezZmian(taSama());
-  // the picture first: a tool speaks at most once a second, so this is also the time for its last block to arrive
+  if (stoi(pracaSlad(tresc))) return bezZmian(taSama());
   const obraz = await portretOkna(e);
   let j, slad;
   for (let i = 0; ; i++) { // a block put down this very moment is on its way to this browser's memory
