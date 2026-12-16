@@ -131,3 +131,17 @@ test('PR8. gra przyjęta do projektu zostaje, gdy autor wyda nową wersję narz�
   ok(await R('jozz', { co: 'odloz', rzecz: projekt.rzecz, wersja: projekt.wersja }));
   assert.equal(o.srod.kodGoscia(v1), null, 'bez projektu i bez narzędzia kod nie wychodzi');
 });
+
+test('PR9. praca pod słowem, które nie leży przy narzędziu: plik mówi w nagłówku, w czym się otwiera; nieistniejące albo odłożone narzędzie odpada', async () => {
+  const { o, R, ok, gosc } = await swiat();
+  const projekt = ok(await R('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Rozmowa', opis: 'x', rodzina: 'nowe' } })).rzecz;
+  const s = ok(await R('jozz', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'zróbcie mi jakąś wyspę', dotyczy: [projekt] } })).rzecz;
+  const jeden = (nazwa, naglowek) => zapiszOdpowiedzi(o, [{ sciezka: `jaskinia/slowa/${nazwa}.md`, tekst: plik(s, 'praca: Wyspa z jeziorem\n' + naglowek, 'Jest.', MAPA) }]);
+  assert.match((await jeden('n1', '')).odrzucone[0].blad, /dopisz w nagłówku narzedzie/);
+  assert.match((await jeden('n2', 'narzedzie: ' + 'z'.repeat(26) + '\n')).odrzucone[0].blad, /nie ma takiego czynnego narzędzia/);
+  assert.match((await jeden('n3', 'narzedzie: ' + projekt + '\n')).odrzucone[0].blad, /nie ma takiego czynnego narzędzia/, 'projekt to nie narzędzie');
+  assert.match((await jeden('n4', 'narzedzie: ../gosc\n')).odrzucone[0].blad, /identyfikator narzędzia/);
+  assert.equal((await jeden('n5', 'narzedzie: ' + gosc + '\n')).nowych, 1);
+  const p = o.srod.spis({ rodzaj: 'siedlisko/1', limit: 50 }).find((x) => x.cechy.nazwa === 'Wyspa z jeziorem');
+  assert.deepEqual([p.cechy.gosc, p.cechy.z, p.cechy.od], [gosc, undefined, 'Opus Code'], 'nowa praca, nie wersja czyjejś');
+});

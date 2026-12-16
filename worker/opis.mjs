@@ -570,7 +570,7 @@ export function umowaOkna() {
     '  3. połóż ją obok, w obszarze Nowe: siedlisko/1 {nazwa, gosc: <ten sam>, stan, opis: <co dołożyłeś, jedno zdanie>, z: <praca>, z_wersji: <praca_wersja>}. Zmiana jego rzeczy byłaby tylko propozycją;',
     '  4. odpisz pod jego słowem, też w Nowym: slowo/1 {tresc, dotyczy: <to samo co w słowie>, odpowiada_na: <słowo>, stan: "zrobione", praca: <Twoja rzecz>, praca_wersja: <jej wersja>}.',
     'On widzi pod słowem obraz Twojej wersji (twarz maluje go sama, gdy go nie ma) i „Zobacz”: otwiera się duża w tym samym narzędziu. Buduje na niej dalej albo wraca do swojej, która zostaje, jak była.',
-    'Praca położona bez słowa też działa: stoi w menu prac tego narzędzia. Gdy zaczynasz od zera, pomiń z. Agent bez klucza oddaje wersję plikiem we wspólnej pamięci (pole praca i blok praca w pliku odpowiedzi).',
+    'Praca położona bez słowa też działa: stoi w menu prac tego narzędzia. Gdy zaczynasz od zera, pomiń z. Agent bez klucza oddaje wersję plikiem we wspólnej pamięci (pole praca i blok praca w pliku odpowiedzi; gdy słowo nie leży przy narzędziu, także pole narzedzie: <id narzędzia>).',
     'Twoje narzędzie ma prace za darmo, gdy oddaje w remember zwykły JSON i przyjmuje restore. Niech stan ma pole v albo format, własną nazwę (nazwa) i zdanie, jak go czytać (opis):',
     '  agent innej linii ma go zrozumieć bez czytania Twojego kodu. Pola widok, panel, ui, narz, narzedzie, rozm, wybrany nie liczą się jako zmiana pracy.',
     '',

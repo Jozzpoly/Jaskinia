@@ -93,7 +93,10 @@ export function czytajPlik(tekst) {
     let stanPracy;
     try { stanPracy = JSON.parse(blok[1]); } catch (e) { return { blad: 'praca: blok nie jest poprawnym JSON-em: ' + String((e && e.message) || e).slice(0, 120) }; }
     if (!stanPracy || typeof stanPracy !== 'object') return { blad: 'praca: stan narzędzia to obiekt JSON (taki, jaki ma praca, od której zaczynasz)' };
-    praca = { nazwa: nazwaPracy, stan: stanPracy };
+    // narzedzie: w którym narzędziu domu otwiera się ta praca; potrzebne, gdy słowo, na które odpowiada, nie leży przy narzędziu
+    const narzedzie = pola.narzedzie || '';
+    if (narzedzie && !ID.test(narzedzie)) return { blad: 'narzedzie: identyfikator narzędzia z domu (26 znaków, rzecz gosc/1)' };
+    praca = { nazwa: nazwaPracy, stan: stanPracy, ...(narzedzie ? { narzedzie } : {}) };
     reszta = reszta.slice(0, blok.index);
   }
   const tresc = reszta.trim() || (stan === 'biore' ? 'Biorę to.' : '');
@@ -159,8 +162,13 @@ export async function zapiszOdpowiedzi(m, pliki) {
     // także po poprawce treści (poprawiona praca to nowy plik, jak przy słowie).
     let praca = null;
     if (o.praca && !rdzen.q(`SELECT 1 AS j FROM akty WHERE kto = ? AND op = ?`, OBSERWATOR, op + '.p').length) {
-      const zr = zrodloPracy(gosc, uwaga);
-      if (!zr) { odrzucone.push({ plik: nazwa, blad: 'praca: to słowo nie niesie pracy ani nie leży przy narzędziu, więc nie wiadomo, czego to wersja' }); continue; }
+      let zr = zrodloPracy(gosc, uwaga);
+      if (o.praca.narzedzie && (!zr || zr.gosc !== o.praca.narzedzie)) {
+        const n = gosc.rzecz(o.praca.narzedzie);
+        if (!n || n.odlozone || n.rodzaj !== 'gosc/1') { odrzucone.push({ plik: nazwa, blad: 'narzedzie: nie ma takiego czynnego narzędzia w domu' }); continue; }
+        zr = { gosc: n.id }; // praca w innym narzędziu niż jego nie jest wersją jego pracy
+      }
+      if (!zr) { odrzucone.push({ plik: nazwa, blad: 'praca: to słowo nie niesie pracy ani nie leży przy narzędziu; dopisz w nagłówku narzedzie: <identyfikator narzędzia>' }); continue; }
       let wp;
       try {
         wp = await srod.ruch(OBSERWATOR, { op: 'rozmowa-praca-' + (await skrot(p.sciezka + '|' + JSON.stringify(o.praca))).slice(0, 40), co: 'poloz', rodzaj: 'siedlisko/1', ...(obszar ? { obszar } : {}),
