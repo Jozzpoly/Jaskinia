@@ -10,6 +10,7 @@
 //    nadpisują: każde uruchomienie strony pisze pod własnym kluczem i dopiero wtedy zdejmuje zapis, z którego wyszło.
 // 3. Zapis jest "na ślepo" (same put, bez czytania): zlecenie i commit() idą w tym samym kroku, więc splucz() wystarczy zawołać,
 //    gdy strona znika. Twarz woła go już w beforeunload: w pagehide stan z Blobami nie zdążał przy przeładowaniu (ręka 16 XII).
+//    Granica: przeładowanie w trakcie zapisu dużego stanu (24 MiB w Blobie) przerywa ten zapis; wraca wtedy stan poprzedni, cały.
 // 4. Stan przychodzi z piaskownicy: rozmiar liczymy sami (Bloby, bufory, teksty), a kształt z limitem części, nim cokolwiek
 //    zapiszemy. Ostatni stan wygrywa; większy stan zapisuje się rzadziej, a reszta czeka w pamięci strony do spłukania.
 
@@ -17,8 +18,9 @@ export const LIMIT_STANU = 64 * 1024 * 1024;
 export const LIMIT_RAZEM = 512 * 1024 * 1024;
 export const LIMIT_CZESCI = 1_000_000;
 const KOSZ_MS = 24 * 3600e3; // zapis zdjęty ("Zacznij od czysta", zastąpiony) leży jeszcze dobę
-const NA_SEKUNDE = 12 * 1024 * 1024; // tempo zapisu jednego okna na dysk
-const ODSTEP_MIN = 60, ODSTEP_MAX = 4000, CZEKAJACYCH = 64, NAJWIEKSZA_LICZBA = 2n ** 4096n;
+// Tempo zapisu jednego okna. Odstęp liczy się od początku poprzedniego zapisu i nie przekracza sekundy, więc narzędzie, które
+// trzyma się umowy (raz na sekundę), ma każdy stan pisany od razu: stan czekający w kolejce to stan, który może zginąć.
+const NA_SEKUNDE = 48 * 1024 * 1024, ODSTEP_MIN = 60, ODSTEP_MAX = 1000, CZEKAJACYCH = 64, NAJWIEKSZA_LICZBA = 2n ** 4096n;
 
 const mib = (b) => String(Math.round((b / 1024 / 1024) * 10) / 10).replace('.', ',');
 const iso = (ms) => new Date(ms).toISOString();
@@ -172,7 +174,7 @@ export function utworzPamiecOkien({
   function wpis(okno) {
     const rzecz = okno.gosc.id, id = rzecz + '/' + okno.id;
     let w = wpisy.get(id);
-    if (!w) { w = { id, rzecz, okno: okno.id, klucz: nowyKlucz(), przodek: null, czeka: null, pisze: 0, numer: 0, zegar: 0, koniec: 0, odstep: 0, gluchy: false, wTrakcie: Promise.resolve() }; wpisy.set(id, w); }
+    if (!w) { w = { id, rzecz, okno: okno.id, klucz: nowyKlucz(), przodek: null, czeka: null, pisze: 0, numer: 0, zegar: 0, start: 0, odstep: 0, gluchy: false, wTrakcie: Promise.resolve() }; wpisy.set(id, w); }
     return w;
   }
 
@@ -189,7 +191,7 @@ export function utworzPamiecOkien({
   }
   function rusz(w) {
     if (!w.czeka || w.pisze || w.zegar) return;
-    const zaIle = w.koniec + w.odstep - teraz();
+    const zaIle = w.start + w.odstep - teraz();
     if (zaIle > 0 && zaIle <= ODSTEP_MAX) { w.zegar = zaChwile(() => { w.zegar = 0; rusz(w); }, zaIle); return; }
     pisz(w);
   }
@@ -198,13 +200,15 @@ export function utworzPamiecOkien({
     const kiedy = teraz(), pusty = stan === null, numer = ++w.numer, klucz = w.klucz, przodek = w.przodek;
     const oddaj = (r) => { for (const f of kto) f(r); };
     const m = pusty ? { ok: true, bajty: 0 } : zmierzStan(stan, { limit });
-    if (!m.ok) { w.koniec = kiedy; w.odstep = ODSTEP_MIN; oddaj({ ok: false, error: m.error }); return; }
+    w.start = kiedy;
+    if (!m.ok) { w.odstep = ODSTEP_MIN; oddaj({ ok: false, error: m.error }); return; }
     const zmiany = {
       stany: pusty ? [] : [[klucz, stan]],
       opisy: [{ klucz, rzecz: w.rzecz, okno: w.okno, kiedy, rozmiar: m.bajty, ...(pusty ? { pusty: true } : {}) }, ...(przodek && !pusty ? [{ ...przodek, zdjety: kiedy }] : [])],
       usun: przodek && pusty ? [przodek.klucz] : [],
       usunStany: pusty ? [klucz] : [],
     };
+    w.odstep = Math.min(ODSTEP_MAX, Math.max(ODSTEP_MIN, (m.bajty / NA_SEKUNDE) * 1000));
     w.pisze++; pamietajKlucz(w); // od razu: gdy strona znika, nikt już nie doczeka odpowiedzi bazy
     w.wTrakcie = sklad.zapisz(zmiany).catch(async (blad) => {
       if (!blad || blad.name !== 'QuotaExceededError' || numer !== w.numer) throw blad;
@@ -215,7 +219,7 @@ export function utworzPamiecOkien({
       oddaj({ ok: true, at: iso(kiedy) });
       if (!sprzatane) { sprzatane = true; zaChwile(() => { posprzataj().catch(() => {}); }, 5000); }
     }, (blad) => oddaj({ ok: false, error: zdanie(blad) })).then(() => {
-      w.pisze--; w.koniec = teraz(); w.odstep = Math.min(ODSTEP_MAX, Math.max(ODSTEP_MIN, (m.bajty / NA_SEKUNDE) * 1000));
+      w.pisze--;
       rusz(w);
     });
   }
