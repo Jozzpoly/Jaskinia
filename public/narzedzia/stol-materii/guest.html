@@ -415,6 +415,91 @@
     return [ux * gr - uy * bok, uy * gr + ux * bok];
   }
 
+  // --- Materia w locie (tylko Planeta) ---
+  // Ziarno piasku albo kropla wody poza planetą leci jak kula: po elipsie, aż w coś trafi. Stąd pierścień z piasku sypanego
+  // w bok i krater po uderzeniu. Gdy ziarno dotknie planety, staje się z powrotem zwykłą komórką stołu.
+  const NAJWIECEJ_ZIAREN = 2400;
+  const zx = new Float32Array(NAJWIECEJ_ZIAREN), zy = new Float32Array(NAJWIECEJ_ZIAREN), zvx = new Float32Array(NAJWIECEJ_ZIAREN), zvy = new Float32Array(NAJWIECEJ_ZIAREN), zt = new Uint8Array(NAJWIECEJ_ZIAREN);
+  let ziaren = 0;
+  const przeszkoda = (c) => c !== PUSTE && c !== OGIEN && c !== PARA;
+  function dodajZiarno(x, y, vx, vy, t) {
+    if (ziaren >= NAJWIECEJ_ZIAREN) return false;
+    zx[ziaren] = x; zy[ziaren] = y; zvx[ziaren] = vx; zvy[ziaren] = vy; zt[ziaren] = t; ziaren++;
+    return true;
+  }
+  function zabierzZiarno(i) { ziaren--; zx[i] = zx[ziaren]; zy[i] = zy[ziaren]; zvx[i] = zvx[ziaren]; zvy[i] = zvy[ziaren]; zt[i] = zt[ziaren]; }
+  // pierwsze puste miejsce od punktu na zewnątrz planety
+  function pustoNad(x, y, ile) {
+    const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy) || 1;
+    for (let k = 0; k <= ile; k++) {
+      const cx = Math.round(x + dx / d * k), cy = Math.round(y + dy / d * k);
+      if (!wGranicach(cx, cy)) return null;
+      if (typ[idx(cx, cy)] === PUSTE) return [cx, cy];
+    }
+    return null;
+  }
+  function krokZiaren() {
+    for (let i = ziaren - 1; i >= 0; i--) {
+      const x = zx[i], y = zy[i], dx = SX - x, dy = SY - y, d = Math.hypot(dx, dy), c = ciag(d);
+      const vx0 = zvx[i] + dx * c, vy0 = zvy[i] + dy * c;
+      zvx[i] = vx0; zvy[i] = vy0;
+      let stop = false;
+      for (const u of [0.5, 1]) { // w połowie kroku też, żeby szybkie ziarno nie przeleciało przez cienką warstwę
+        const cx = Math.round(x + vx0 * u), cy = Math.round(y + vy0 * u);
+        if (wGranicach(cx, cy) && przeszkoda(typ[idx(cx, cy)])) { stop = true; const m = pustoNad(cx, cy, 14); if (m) { postawKomorke(m[0], m[1], zt[i]); zabierzZiarno(i); } else { zvx[i] = -dx / d * 0.8; zvy[i] = -dy / d * 0.8; } break; }
+      }
+      if (stop) continue;
+      zx[i] = x + vx0; zy[i] = y + vy0;
+      if (d > NAJDALEJ || (d > DALEKO && (vx0 * vx0 + vy0 * vy0) / 2 >= GM / d)) zabierzZiarno(i);
+    }
+  }
+  // Uderzenie wybija komórkę w kosmos: od planety i na boki, tym mocniej, im szybsza była kula.
+  function wybij(i, x, y, sila) {
+    const m = pustoNad(x, y, 16);
+    if (!m) return false;
+    const dx = m[0] - SX, dy = m[1] - SY, d = Math.hypot(dx, dy) || 1, gr = sila * (0.25 + los() * 0.6), bok = sila * (los() - 0.5) * 1.1;
+    if (!dodajZiarno(m[0], m[1], dx / d * gr - dy / d * bok, dy / d * gr + dx / d * bok, typ[i])) return false;
+    typ[i] = PUSTE;
+    return true;
+  }
+  // Pierwsze zetknięcie szybkiej kuli z planetą: korona z tego, co leżało pod spodem, i dziura, którą ocean zaleje sam.
+  function krater(b, sila) {
+    const zas = b.r + 2 + sila * 3, zas2 = zas * zas, s = Math.min(4.9, 1.6 + sila * 0.85); // 5.7 to już ucieczka z planety
+    for (let y = Math.max(0, Math.floor(b.y - zas)); y <= Math.min(H - 1, Math.ceil(b.y + zas)); y++) for (let x = Math.max(0, Math.floor(b.x - zas)); x <= Math.min(W - 1, Math.ceil(b.x + zas)); x++) {
+      const dx = x - b.x, dy = y - b.y, d2 = dx * dx + dy * dy, i = idx(x, y), t = typ[i];
+      if (d2 > zas2 || (t !== WODA && t !== PIASEK && t !== MOKRY)) continue;
+      const blisko = 1 - Math.sqrt(d2) / zas;
+      if (los() > 0.25 + blisko * 0.6) continue;
+      const m = pustoNad(x, y, 34);
+      if (!m) continue;
+      const ux0 = m[0] - SX, uy0 = m[1] - SY, d = Math.hypot(ux0, uy0) || 1, ux = ux0 / d, uy = uy0 / d;
+      const strona = dy * ux - dx * uy >= 0 ? 1 : -1; // w bok od miejsca uderzenia
+      const gr = s * (0.5 + 0.5 * los()) * (0.8 + blisko * 0.2), bok = strona * s * (0.04 + los() * 0.34);
+      if (!dodajZiarno(m[0], m[1], ux * gr - uy * bok, uy * gr + ux * bok, t)) return;
+      typ[i] = PUSTE;
+    }
+  }
+  // Wyjście z Planety: co leciało, spada na stół tam, gdzie jest, a spoza stołu z jego brzegu.
+  function osadzZiarna() {
+    for (let i = 0; i < ziaren; i++) {
+      const cx = Math.max(1, Math.min(W - 2, Math.round(zx[i]))), cy = Math.max(1, Math.min(H - 2, Math.round(zy[i])));
+      for (let k = 0; k < 60; k++) { const a = k * 2.4, r = Math.sqrt(k) * 1.3, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r); if (wGranicach(x, y) && typ[idx(x, y)] === PUSTE) { postawKomorke(x, y, zt[i]); break; } }
+    }
+    ziaren = 0;
+  }
+  // zapis: w jednej liczbie całkowitej położenie razy 10 albo prędkość razy 100, po cztery na ziarno
+  const LITERY_ZIAREN = { p: PIASEK, m: MOKRY, w: WODA };
+  function zapiszZiarna() {
+    const w = { opis: 'materia w locie, po cztery liczby: x*10, y*10, vx*100, vy*100', p: [], m: [], w: [] }, co = Math.max(1, Math.ceil(ziaren / 1500));
+    for (let i = 0; i < ziaren; i += co) for (const [l, t] of Object.entries(LITERY_ZIAREN)) if (zt[i] === t) w[l].push(Math.round(zx[i] * 10), Math.round(zy[i] * 10), Math.round(zvx[i] * 100), Math.round(zvy[i] * 100));
+    return w;
+  }
+  function wczytajZiarna(o) {
+    ziaren = 0;
+    if (!o || typeof o !== 'object') return;
+    for (const [l, t] of Object.entries(LITERY_ZIAREN)) { const a = Array.isArray(o[l]) ? o[l] : []; for (let i = 0; i + 3 < a.length; i += 4) if ([0, 1, 2, 3].every((k) => Number.isFinite(a[i + k]))) dodajZiarno(a[i] / 10, a[i + 1] / 10, a[i + 2] / 100, a[i + 3] / 100, t); }
+  }
+
   // Ręka porusza się zwykle dwa razy szybciej, niż trzeba na orbitę, więc rzut tłumaczy się z siły, nie wprost: lekkie
   // pchnięcie daje niski tor, zwykłe prawie koło, a bardzo mocne wyrzuca kulę w kosmos (pomiar: bez tego 38 z 40 rzutów
   // gołą ręką uciekało). Liczy się ruch z ostatnich 90 ms: kto zatrzymał rękę przed puszczeniem, ten kulę upuszcza.
@@ -425,12 +510,13 @@
     const a = r[0], b = r[r.length - 1], kroki = Math.max(1, (t - a[0]) / KROK_MS);
     return [(b[1] - a[1]) / kroki, (b[2] - a[2]) / kroki];
   }
-  function predkoscRzutu(b) {
-    const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(b.x - SX, b.y - SY)));
+  function predkoscRzutuW(x, y, r) {
+    const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(x - SX, y - SY)));
     if (h < vk * 0.12) return [0, 0];
     const v = vk * 1.5 * Math.tanh(h / vk / 2.2), rzut = [hx / h * v, hy / h * v];
-    return (pomoc && poprawRzut(b.x, b.y, rzut[0], rzut[1], b.r)) || rzut;
+    return (pomoc && poprawRzut(x, y, rzut[0], rzut[1], r)) || rzut;
   }
+  const predkoscRzutu = (b) => predkoscRzutuW(b.x, b.y, b.r);
 
   function postawKomorke(x, y, t, vvx = 0, vvy = 0) {
     if (!wGranicach(x, y)) return;
@@ -485,7 +571,7 @@
 
   function wyczysc() {
     typ.fill(0); wariant.fill(0); wiek.fill(0); vx.fill(0); vy.fill(0);
-    bryly = []; chwycona = null;
+    bryly = []; chwycona = null; ziaren = 0;
   }
 
   // --- Kodowanie i dekodowanie czystego JSON RLE (stol-materii/2) ---
@@ -617,6 +703,7 @@
         r: r1(b.r),
         kat: r1(b.kat),
       })),
+      ...(ziaren ? { w_locie: zapiszZiarna() } : {}),
       // Pola UI (ignorowane przez pracaSlad w Jaskini, więc zmiana narzędzia nie udaje nowej pracy)
       narzedzie,
       ui: { promien, pauza, pomoc },
@@ -664,6 +751,7 @@
         };
       });
     }
+    wczytajZiarna(kosmos ? st.w_locie : null);
     if (typeof st.scena === 'string') {
       obecnaScena = st.scena;
       for (const b of scenEl.querySelectorAll('button[data-scena]')) b.classList.toggle('on', b.dataset.scena === obecnaScena);
@@ -758,7 +846,9 @@
           return { id, rodzaj: rodz, x: b.x, y: b.y, vx: b.vx || 0, vy: b.vy || 0, r, masa: Math.PI * r * r * m.gestosc * 0.04, kat: b.kat || 0, omega: 0, wWodzie: 0, uderzenie: 0, obrys: rodz === 'bazalt' ? obrysKamienia(id, r) : null };
         });
       }
+      ziaren = 0;
       if (Number.isInteger(pop.gIdx)) ustawGrawitacje(pop.gIdx, true);
+      if (wPlanecie()) wczytajZiarna(pop.w_locie);
       rysuj();
       pokazKom('Cofnięto ruch');
       zaplanujZapis(500);
@@ -879,11 +969,48 @@
     }
   }
 
+  // W Planecie garść piasku albo wody leci z rozpędem ręki: zatrzymana ręka sypie w dół, ruch w bok robi pierścień.
+  // Sama ręka zagarnia to, co leży z wierzchu planety, i ciska tym tak samo.
+  function sypWKosmosie() {
+    // cała garść ma minąć planetę, nie tylko jej środek, więc pomoc liczy ją jak kulę wielkości pędzla
+    const [rx, ry] = predkoscRzutuW(mysz.x, mysz.y, 3 + promien * 0.9);
+    const d0 = Math.hypot(mysz.x - SX, mysz.y - SY) || 1, vk0 = predkoscKola(d0) || 1;
+    const u0x = (mysz.x - SX) / d0, u0y = (mysz.y - SY) / d0, gr = (rx * u0x + ry * u0y) / vk0, bok = (ry * u0x - rx * u0y) / vk0;
+    const lec = (x, y, t) => { const dx = x - SX, dy = y - SY, d = Math.hypot(dx, dy) || 1, vk = predkoscKola(d), ux = dx / d, uy = dy / d, s = 0.97 + los() * 0.06; return dodajZiarno(x, y, (ux * gr - uy * bok) * vk * s, (uy * gr + ux * bok) * vk * s, t); };
+    if (narzedzie === 'reka') {
+      if (Math.hypot(rx, ry) < vk0 * 0.35) return;
+      const zas = promien + 5;
+      for (let k = 0; k < 14; k++) {
+        const a = los() * Math.PI * 2, q = Math.sqrt(los()) * zas, x = Math.round(mysz.x + Math.cos(a) * q), y = Math.round(mysz.y + Math.sin(a) * q);
+        if (!wGranicach(x, y)) continue;
+        const i = idx(x, y), t = typ[i];
+        if (t === GLINA && los() < 0.3) { typ[i] = MOKRY; continue; }
+        if (t !== PIASEK && t !== MOKRY && t !== WODA) continue;
+        // woda i piasek spod ręki pryskają też w górę, inaczej od razu kładłyby się z powrotem
+        const m = pustoNad(x, y, 4), d = Math.hypot(x - SX, y - SY) || 1, wGore = vk0 * (0.35 + los() * 0.45);
+        if (m && lec(m[0], m[1], t)) { typ[i] = PUSTE; zvx[ziaren - 1] += (x - SX) / d * wGore; zvy[ziaren - 1] += (y - SY) / d * wGore; }
+      }
+      return;
+    }
+    const t = narzedzie === 'woda' ? WODA : PIASEK, ile = 2 + Math.round(promien * 0.9);
+    for (let k = 0; k < ile; k++) {
+      const a = los() * Math.PI * 2, q = Math.sqrt(los()) * promien, u = los(), x = mysz.px + (mysz.x - mysz.px) * u + Math.cos(a) * q, y = mysz.py + (mysz.y - mysz.py) * u + Math.sin(a) * q;
+      const cx = Math.round(x), cy = Math.round(y);
+      if (wGranicach(cx, cy) && typ[idx(cx, cy)] !== PUSTE) continue;
+      // Pierścień ma granicę (miejsce na kratery zostaje wolne). Gdy jest pełny, dosypywanie strąca z niego przypadkowe
+      // ziarna na planetę, więc zawsze da się sypać dalej, a materia nie znika.
+      if (ziaren < NAJWIECEJ_ZIAREN - 400) lec(x, y, t);
+      else { const j = (los() * ziaren) | 0; zvx[j] *= 0.5; zvy[j] *= 0.5; }
+    }
+  }
+
   function zastosujPedzel() {
     if (!mysz.wcisnieta || chwycona) return;
     const mx = mysz.x, my = mysz.y;
     const dmx = mx - mysz.px, dmy = my - mysz.py;
     const kroki = Math.max(1, Math.ceil(Math.hypot(dmx, dmy) / 2));
+
+    if (wPlanecie() && (narzedzie === 'piasek' || narzedzie === 'woda' || narzedzie === 'reka') && mysz.przycisk !== 2) { sypWKosmosie(); return; }
 
     if (narzedzie === 'reka' || mysz.przycisk === 2) {
       const zas = promien + 5, r2 = zas * zas;
@@ -916,6 +1043,7 @@
     const cel = mapaTypu[narzedzie];
     if (cel === undefined) return;
 
+    if (cel === PUSTE) for (let i = ziaren - 1; i >= 0; i--) if (Math.hypot(zx[i] - mx, zy[i] - my) < promien + 1) zabierzZiarno(i);
     for (let k = 0; k <= kroki; k++) {
       const cx = mysz.px + (dmx * k) / kroki, cy = mysz.py + (dmy * k) / kroki;
       const r = promien;
@@ -1181,7 +1309,7 @@
       const r = b.r;
       const x0 = Math.max(0, Math.floor(b.x - r - 1)), x1 = Math.min(W - 1, Math.ceil(b.x + r + 1));
       const y0 = Math.max(0, Math.floor(b.y - r - 1)), y1 = Math.min(H - 1, Math.ceil(b.y + r + 1));
-      let nWoda = 0, nPiasek = 0, nTwarde = 0, sxT = 0, syT = 0, nGlina = 0;
+      let nWoda = 0, nPiasek = 0, nTwarde = 0, sxT = 0, syT = 0, nGlina = 0, wybite = 0;
       const predkosc = Math.hypot(b.vx, b.vy);
 
       for (let y = y0; y <= y1; y++) {
@@ -1190,6 +1318,11 @@
           if (d2 > r * r) continue;
           const i = idx(x, y), t = typ[i];
           if (t === PUSTE) continue;
+          if (planeta && predkosc > 1.6 && wybite < 26 && (t === WODA || t === PIASEK || t === MOKRY)) {
+            if (t === WODA) nWoda++; else nPiasek++;
+            if (los() < Math.min(0.6, (predkosc - 1.4) * 0.25) && wybij(i, x, y, predkosc)) wybite++;
+            continue;
+          }
           if (t === SKALA) { nTwarde++; sxT += dx; syT += dy; }
           else if (t === GLINA) {
             if (predkosc * m.gestosc > 4.2) {
@@ -1227,6 +1360,11 @@
         }
       }
 
+      if (planeta) {
+        const wMaterii = nWoda + nPiasek > 0;
+        if (wMaterii && !b.wMaterii && predkosc > 1.9 && chwycona !== b) { krater(b, predkosc); b.uderzenie = 1; }
+        b.wMaterii = wMaterii;
+      }
       if (nGlina > 0) {
         skruszGline(b.x + b.vx * 0.5, b.y + b.vy * 0.5, r + 3.5, b.vx, b.vy);
         b.vx *= 0.72; b.vy *= 0.72;
@@ -1476,6 +1614,7 @@
       for (const [gx, gy, j] of GWIAZDY) { ctx.globalAlpha = (ciemnyMotyw ? 0.16 : 0.1) + j * j * (ciemnyMotyw ? 0.5 : 0.28); const w = (j > 0.8 ? 2 : 1) * gest; ctx.fillRect(Math.round(cw / 2 + gx * bok * glebia), Math.round(ch / 2 + gy * bok * glebia), w, w); }
       ctx.globalAlpha = 1;
       ctx.drawImage(off, ox, oy, W * sx, H * sy);
+      rysujZiarna(ox, oy, sc, gest);
       rysujTory(ox, oy, sc, gest);
     }
 
@@ -1592,6 +1731,16 @@
     }
   }
 
+  const KOLOR_ZIARNA = { [PIASEK]: ['#e6bf78', '#c99c56'], [MOKRY]: ['#9a7244', '#7d5a34'], [WODA]: ['#62b6f5', '#2f8fe0'] };
+  function rysujZiarna(ox, oy, s, gest) {
+    const b = Math.max(1.4 * gest, s * 1.05);
+    for (const t of [PIASEK, MOKRY, WODA]) for (let odc = 0; odc < 2; odc++) {
+      ctx.fillStyle = KOLOR_ZIARNA[t][odc];
+      for (let i = 0; i < ziaren; i++) if (zt[i] === t && (i & 1) === odc) ctx.fillRect(ox + (zx[i] - 0.5) * s, oy + (zy[i] - 0.5) * s, b, b);
+    }
+    for (let i = 0; i < ziaren; i++) if (zt[i] === WODA) licznikWoda++; else licznikPiasek++;
+  }
+
   // Smuga za kulą, jej orbita i, gdy kula jest w ręce, tor, którym poleci po puszczeniu.
   const kreska = (pkt, ox, oy, s, od = 0) => { ctx.beginPath(); for (let i = od; i < pkt.length; i += 2) { const x = ox + pkt[i] * s, y = oy + pkt[i + 1] * s; if (i === od) ctx.moveTo(x, y); else ctx.lineTo(x, y); } };
   function ogon(pkt, szer, ox, oy, s, kolor) { // zwęża się ku końcowi, jedna figura, więc nic się na sobie nie ciemni
@@ -1629,7 +1778,7 @@
   }
   function rysujLos(ox, oy, s, gest) {
     const teraz = performance.now();
-    if (poRzucie && (teraz > poRzucie.do || !bryly.includes(poRzucie.b))) poRzucie = null;
+    if (poRzucie && (teraz > poRzucie.do || poRzucie.b.wMaterii || !bryly.includes(poRzucie.b))) poRzucie = null; // już spadła: nie ma czego zapowiadać
     const b = chwycona || (poRzucie && poRzucie.b), los = chwycona ? wRece && wRece.los : poRzucie && poRzucie.los;
     if (!b || !los) return;
     const [napis, kolor] = LOS_RZUTU[los], x = ox + b.x * s, y = oy + b.y * s - b.r * s - 12 * gest;
@@ -1670,8 +1819,13 @@
     if (txt) komTimer = setTimeout(() => { sKom.textContent = ''; }, 3500);
   }
 
+  function podpowiedz() {
+    document.getElementById('sPodp').textContent = !wPlanecie() ? 'Chwyć głaz lewym (Ręka) lub prawym'
+      : narzedzie === 'piasek' || narzedzie === 'woda' ? 'Syp w ruchu, w bok planety: zostanie pierścień' : 'Złap kulę i pchnij ją w bok: poleci dookoła planety';
+  }
   function ustawNarzedzie(id) {
     narzedzie = id;
+    podpowiedz();
     for (const b of narzEl.querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === id);
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
@@ -1682,10 +1836,10 @@
     odzG.textContent = G.nazwa;
     if ((GRAWITACJE[poprzedni].tryb === 'planeta') !== (G.tryb === 'planeta')) { dopasujRozmiar(); ustawWidok(false); }
     const wKosmosie = G.tryb === 'planeta';
-    if (wKosmosie) zmierzPlanete();
+    if (wKosmosie) zmierzPlanete(); else if (ziaren) osadzZiarna();
     document.getElementById('sekcjaOrbita').hidden = !wKosmosie;
     document.getElementById('sOrbityW').hidden = !wKosmosie;
-    document.getElementById('sPodp').textContent = wKosmosie ? 'Złap kulę i pchnij ją w bok: poleci dookoła planety' : 'Chwyć głaz lewym (Ręka) lub prawym';
+    podpowiedz();
     for (const b of grawEl.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.i) === gIdx);
     if (!cicho && G.tryb === 'zero' && poprzedni !== gIdx) {
       for (const b of bryly) { b.vy -= 0.9 + los() * 0.7; b.vx += (los() - 0.5) * 1.1; }
@@ -1788,7 +1942,7 @@
     zapamietajKrok();
     const [x, y] = punktZ(e);
     mysz.x = mysz.px = x; mysz.y = mysz.py = y;
-    mysz.ruch = [[performance.now(), x, y]];
+    mysz.ruch = [[performance.now(), x, y]]; // rozpęd ręki liczy się od naciśnięcia
     mysz.wcisnieta = true; mysz.przycisk = e.button; mysz.nad = true;
     cv.setPointerCapture(e.pointerId);
     if (narzedzie === 'reka' || e.button === 2) {
@@ -1804,7 +1958,7 @@
   cv.addEventListener('pointermove', (e) => {
     const [x, y] = punktZ(e);
     mysz.x = x; mysz.y = y; mysz.nad = true;
-    if (chwycona) mysz.ruch.push([performance.now(), x, y]);
+    if (mysz.wcisnieta) { mysz.ruch.push([performance.now(), x, y]); if (mysz.ruch.length > 64) mysz.ruch.shift(); }
   });
   const pusc = () => {
     const bylo = mysz.wcisnieta || !!chwycona, b = chwycona;
@@ -1917,6 +2071,7 @@
         while (akum >= KROK_MS && krokow < 2) {
           zastosujPedzel();
           krokMaterii();
+          if (ziaren) krokZiaren();
           krokBryl();
           mysz.px = mysz.x; mysz.py = mysz.y;
           akum -= KROK_MS;
@@ -1959,7 +2114,7 @@
       scena: obecnaScena, nazwa: nazwaPracy, grawitacja: GRAWITACJE[gIdx].id,
       woda: licznikWoda, wodaPoPrawej: wodaPoPrawej(), piasek: licznikPiasek, para: licznikPara,
       bryly: bryly.map(b => ({ id: b.id, rodzaj: b.rodzaj, r: b.r, x: +b.x.toFixed(2), y: +b.y.toFixed(2), vx: +b.vx.toFixed(3), vy: +b.vy.toFixed(3), los: b.tor ? b.tor.los : null, okrazenia: +(Math.abs(b.obieg || 0) / Math.PI / 2).toFixed(2) })),
-      pomoc, rPlanety, widok: +widok.k.toFixed(3),
+      pomoc, rPlanety, w_locie: ziaren, widok: +widok.k.toFixed(3),
       fps, ruch_bryl: ruchBryl(), przywrocono,
     }),
     zrzutStanu,
