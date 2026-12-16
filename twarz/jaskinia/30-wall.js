@@ -444,7 +444,12 @@ function renderWall(box, c) {
       place(e.el, it, z);
       if (inView(it)) onScreen++;
       e.el.style.setProperty('--fz', String(clamp(z * 1.4, 0.45, 1.12)));
-      e.el.style.setProperty('--fbig', Math.round(clamp(Math.min(sw / Math.max(4, (f.label || '').length) * 1.3, sh * 0.16), 11, 30)) + 'px');
+      /* far away the frame writes its name across itself, in a size its longest word fits (a blind hand, 16 Dec: at 17%
+         „Gry ze znajomymi” ran over „Feniks”); a frame too small for any readable name keeps it for the hover */
+      const slowo = Math.max(3, ...(f.label || '').split(/\s+/).map(x => x.length)), fb = Math.min((sw - 16) / (slowo * 0.66), sh * 0.16, 30);
+      e.el.style.setProperty('--fbig', Math.round(Math.max(fb, 7)) + 'px');
+      e.el.classList.toggle('bez-nazwy', far && fb < 7);
+      if (far && fb < 7) e.el.title = f.label || ''; else e.el.removeAttribute('title');
       e.el.classList.toggle('picked', picked.has(k));
     }
     // cards and notes
