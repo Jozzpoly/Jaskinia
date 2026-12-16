@@ -188,6 +188,14 @@ function loadStore() {
     }
     lsSet('jaskinia:start:dolozony', '1');
   }
+  // a work he was only looking at (52b-prace.js) leaves no window: after a reload, or on his other device, he is back where he was
+  for (const sp of out.spaces) for (const [id, w] of Object.entries(sp.L.wins)) {
+    const o = w && w.st && w.st.oglad;
+    if (!o || !sp.L.floats.some(f => f.id === id)) continue;
+    sp.L.floats = sp.L.floats.filter(f => f.id !== id); delete sp.L.wins[id];
+    if (sp.L.max === id) { sp.L.max = o.max && sp.L.wins[o.z] ? o.z : null; sp.L.lens = false; }
+    if (sp.L.focus === id) sp.L.focus = null;
+  }
   // „Tworzenie” comes the same way, once, at the end (16 Dec: the tools had no door; 52c-warsztat.js). Closed, it stays closed
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {

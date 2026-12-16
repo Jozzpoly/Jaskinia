@@ -118,3 +118,16 @@ test('PR7. prawa: agent kładzie własną wersję w Nowym od razu, a zmiana prac
   assert.equal(zmiana.skutek, 'propozycja', JSON.stringify(zmiana));
   assert.deepEqual(o.srod.rzecz(praca.rzecz).cechy.stan, MAPA);
 });
+
+test('PR8. gra przyjęta do projektu zostaje, gdy autor wyda nową wersję narzędzia; kod, którego nic nie wskazuje, nie wychodzi', async () => {
+  const { o, R, ok } = await swiat();
+  const kod = async (t, n) => ok(await o.srod.kod('jozz', '<!doctype html><title>' + t + '</title>', { op: 'praca-kod-' + n })).zapis;
+  const v1 = await kod('Stół 1.0', '1001'), v2 = await kod('Stół 1.1', '1002');
+  const stol = ok(await R('agent-a', { co: 'poloz', rodzaj: 'gosc/1', obszar: o.rdzen.meta('obszar_nowe'), cechy: { nazwa: 'Stół', opis: 'świat', kod: v1, umowa: 'okno/2' } }));
+  const projekt = ok(await R('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'TEstProject', opis: 'x', rodzina: 'nowe', zagraj: ADRES + '/gosc/' + v1 } }));
+  ok(await R('agent-a', { co: 'poloz', rzecz: stol.rzecz, wersja: stol.wersja, rodzaj: 'gosc/1', cechy: { nazwa: 'Stół', opis: 'świat', kod: v2, umowa: 'okno/2' } }));
+  assert.match(String(o.srod.kodGoscia(v2)), /Stół 1\.1/);
+  assert.match(String(o.srod.kodGoscia(v1)), /Stół 1\.0/, 'przyjęta wersja dalej się otwiera');
+  ok(await R('jozz', { co: 'odloz', rzecz: projekt.rzecz, wersja: projekt.wersja }));
+  assert.equal(o.srod.kodGoscia(v1), null, 'bez projektu i bez narzędzia kod nie wychodzi');
+});

@@ -49,9 +49,10 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   for (const r of reguly) assert.match(r, /^:where\(/, 'reguła bez :where(): ' + r.slice(0, 60));
   assert.doesNotMatch(css, /url\(|@import|https?:/i, 'klocki nie sięgają sieci (piaskownica i tak by je zatrzymała)');
   assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
-  // jedno jedyne słowo do twarzy: prośba o okno „Słowo do agentów” po Ctrl+. (KG6)
-  assert.equal(ile(js, 'postMessage'), 1);
-  assert.match(js, /parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/);
+  // trzy słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11) i obraz,
+  // ale tylko zapytany (KG12)
+  assert.equal(ile(js, 'postMessage'), 3);
+  for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
   assert.ok(WSTAWKA_KLOCKOW.length < 5000, 'wstawka ma zostać mała: ' + WSTAWKA_KLOCKOW.length);
@@ -194,4 +195,40 @@ test('KG10. telefon (390×844): panel boczny startuje zwinięty oddając płótn
   assert.equal(s.html.style.paddingRight, '214px', 'otwarty panel zostawia 45% (176 px) płótnu');
   s.klawisz('n');
   assert.equal(s.html.style.paddingRight, '18px', 'ponowne zwinięcie oddaje całe płótno');
+});
+
+// Skrypt domu w sztucznej ramce: nasłuchy, rodzic, zegar i klatka pod ręką.
+function ramka({ okno = {}, plotna = [] } = {}) {
+  const js = /<script id="jaskinia-wyglad">([\s\S]*?)<\/script>/.exec(WSTAWKA_KLOCKOW)[1];
+  const sluchacze = {}, wyslane = [], czeka = [], rodzic = { postMessage: (d) => wyslane.push(d) };
+  const dok = { documentElement: { style: { setProperty() {} } }, pointerLockElement: null, exitPointerLock() {}, querySelectorAll: () => plotna,
+    createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(plotna[0]?.puste ? 0 : 255) }) }), toBlob: (f) => f('obraz') }) };
+  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', 'requestAnimationFrame', js)(okno, rodzic, dok, (typ, f) => { (sluchacze[typ] ||= []).push(f); }, (f) => czeka.push(f), (f) => f());
+  const puls = () => { for (const f of czeka.splice(0)) f(); };
+  return { wyslane, puls, rodzic, klawisz: (e) => { const x = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, zatrzymany: false, preventDefault() { x.zatrzymany = true; }, ...e }; for (const f of sluchacze.keydown) f(x); puls(); return x; },
+    powiedz: (data, source = rodzic) => { for (const f of sluchacze.message) f({ data, source }); } };
+}
+
+test('KG11. Ctrl+Spacja i wolny Esc wracają do okna; zwykła spacja i Esc wzięty przez narzędzie zostają w nim', () => {
+  const r = ramka();
+  assert.equal(r.klawisz({ key: ' ', code: 'Space', ctrlKey: true }).zatrzymany, true);
+  assert.equal(r.klawisz({ key: ' ', code: 'Space' }).zatrzymany, false, 'spacja należy do narzędzia');
+  r.klawisz({ key: 'Escape', code: 'Escape' });
+  r.klawisz({ key: 'Escape', code: 'Escape', defaultPrevented: true });
+  r.klawisz({ key: ' ', code: 'Space', ctrlKey: true, repeat: true });
+  assert.deepEqual(r.wyslane.map((d) => [d.type, d.co]), [['skrot', 'calosc'], ['skrot', 'wroc']]);
+});
+
+test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej największe płótno, a puste płótno mówi „nie ma”', async () => {
+  const duze = { width: 800, height: 500 }, male = { width: 100, height: 60 };
+  let r = ramka({ plotna: [male, duze] });
+  r.powiedz({ jaskinia: 1, type: 'portret?' }, { obcy: true });
+  assert.equal(r.wyslane.length, 0, 'obce okno niczego nie dostaje');
+  r.powiedz({ jaskinia: 1, type: 'portret?' });
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'obraz' }]);
+  r = ramka({ plotna: [{ ...duze, puste: true }] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: null }]);
+  r = ramka({ okno: { jkPortret: async () => 'wlasny' }, plotna: [duze] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
+  await new Promise((res) => setTimeout(res, 5));
+  assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'wlasny' }]);
 });

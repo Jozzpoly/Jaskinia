@@ -2566,7 +2566,12 @@ export class Srodowisko {
     // Zakres po rodzaju ('gosc/' do 'gosc0', następny znak po ukośniku) idzie indeksem rzeczy_rodzaj; substr() kazał czytać
     // całą tabelę rzeczy przy każdym otwarciu narzędzia w oknie (15 XII pod adresem: ok. 800 wierszy na jedno otwarcie).
     const wskazany = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'gosc/' AND r.rodzaj < 'gosc0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis).length > 0;
-    return wskazany ? z.tresc : null;
+    if (wskazany) return z.tresc;
+    // Gra przyjęta do projektu wskazuje dokładnie tę wersję kodu (projekt/1, zagraj: …/gosc/<zapis>). Gdy autor wydaje nową wersję
+    // narzędzia, gosc/1 przestaje wskazywać starą, a gra, którą właściciel przyjął, znikała mu z 404 (Neon, 16 XII 2026, na żywym
+    // domu przy „Stole Materii”). Pytanie idzie tylko wtedy, gdy żadne narzędzie kodu nie wskazuje; projektów jest kilkadziesiąt.
+    const wProjekcie = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'projekt/' AND r.rodzaj < 'projekt0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.zagraj') LIKE ? LIMIT 1`, '%/gosc/' + zapis + '%').length > 0;
+    return wProjekcie ? z.tresc : null;
   }
 
   // --- skrzynka: co do mnie od aktu N (1 XII 2026, krok 1) --------------------------------------------------------
