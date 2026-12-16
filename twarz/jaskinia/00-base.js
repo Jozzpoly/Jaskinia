@@ -43,6 +43,17 @@ function sanitizePrefs(p) {
   for (const [k, list] of Object.entries(PREF_CHOICES)) if (list.includes(p[k])) out[k] = p[k];
   if (Number.isFinite(+p.cz)) out.cz = clamp(Math.round(+p.cz * 100) / 100, 0.6, 1.8);
   if (typeof p.tips === 'boolean') out.tips = p.tips;
+  // the colour tuning per theme and brightness (46-stroj.js): numbers in their ranges, nothing else
+  if (p.stroj && typeof p.stroj === 'object' && !Array.isArray(p.stroj)) {
+    const o = {};
+    for (const [k, v] of Object.entries(p.stroj).slice(0, 24)) {
+      if (!/^[a-z]{2,16}$/.test(k) || !v || typeof v !== 'object') continue;
+      const w = {};
+      for (const [n, lo, hi] of [['ah', 0, 360], ['th', -180, 180], ['tc', 0, 4], ['tl', -0.15, 0.15], ['k', 0.6, 1.4], ['zh', -180, 180], ['zc', 0, 1.8]]) if (v[n] != null && Number.isFinite(+v[n])) w[n] = clamp(+v[n], lo, hi);
+      if (Object.keys(w).length) o[k] = w;
+    }
+    if (Object.keys(o).length) out.stroj = o;
+  }
   return out;
 }
 /* pv 2 (v6.1): the size of the interface became "auto" (compact with a mouse, larger on touch). Preferences written before

@@ -978,6 +978,15 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .set-range { display: flex; align-items: center; gap: 10px; }
 .set-range input { width: 180px; accent-color: var(--hand); }
 .set-range output { font-family: var(--font-code); font-size: 12px; min-width: 42px; }
+/* „Pod siebie: kolory” (46-stroj.js): a slider per colour, the theme's own value until moved */
+.set-range.stj input { width: auto; flex: 1 1 170px; min-width: 120px; }
+.stj-akcje { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.stj-akcje .jk-tb { display: inline-flex; align-items: center; gap: 6px; }
+/* a held tuning slider: the settings window goes see-through, only that slider stays over the Jaskinia it tunes */
+.win.stroj-widok { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+.win.stroj-widok > .whead, .win.stroj-widok .set-nav, .win.stroj-widok .set-h, .win.stroj-widok .set-card:not(.stj-karta), .win.stroj-widok .stj-karta > :not(.set-row), .win.stroj-widok .stj-karta > .set-row:not(.stj-trzymany) { visibility: hidden; }
+.win.stroj-widok .set, .win.stroj-widok .set-pane, .win.stroj-widok .wbody, .win.stroj-widok .stj-karta { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.win.stroj-widok .stj-trzymany { background: var(--plate); border-radius: 10px; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .55); padding: 8px 10px; }
 .set-keys { border-collapse: collapse; font-size: 13px; width: 100%; }
 .set-keys td { padding: 6px 8px; border-top: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
 .set-keys td:first-child { white-space: nowrap; width: 1%; }
