@@ -469,6 +469,7 @@ test('pytanie po cechach i szukanie; lista nie myli podkreślnika z dżokerem', 
   assert.equal(s.czeka().prosby.length, 1);
   assert.equal(s.spis({ szukaj: 'żółwia' }).length, 1, 'szukanie nie patrzy na wielkość liter, także polskich');
   assert.equal(s.spis({ szukaj: '100%_pewne' }).length, 0);
+  assert.equal(s.spis({ szukaj: 'całe zdanie wklejone do wyszukiwania, dłuższe niż pięćdziesiąt bajtów wzorca' }).length, 0, 'długi tekst szuka, a nie pada (baza Cloudflare przyjmuje wzorzec LIKE do 50 bajtów)');
   await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'a_b/1', cechy: { x: 1 } });
   await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'axb/1', cechy: { x: 1 } });
   assert.equal(s.ile({ rodzaj: 'a_b' }), 1);

@@ -2,7 +2,13 @@
 // zwracające kursor z toArray(). Ten sam dialekt SQLite po obu stronach.
 import { DatabaseSync } from 'node:sqlite';
 
+// Granice bazy w Durable Object (dokumentacja Cloudflare, „SQL storage limits”), dużo ciaśniejsze niż w Node. Bez nich sprawdzian
+// przechodził, a żywy dom odpowiadał błędem: 16 XII 2026 wzorzec LIKE z 64-znakowym kodem narzędzia zatrzymał wejście nowych wersji
+// narzędzi („LIKE or GLOB pattern too complex”), bo Cloudflare przyjmuje najwyżej 50 bajtów, a Node 50 000.
+export const GRANICE_CLOUDFLARE = { likePatternLength: 50, variableNumber: 100, functionArg: 32, column: 100, sqlLength: 100000, length: 2000000 };
+
 export function sqlZNode(db = new DatabaseSync(':memory:')) {
+  if (db.limits) Object.assign(db.limits, GRANICE_CLOUDFLARE); // starszy Node nie ma tego pokrętła; CI chodzi na Node 24, który ma
   let nr = 0;
   return {
     exec: (q, ...p) => {
