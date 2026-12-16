@@ -17,7 +17,8 @@
 //   niskie():  element wysoki dokładnie na całe okno dostaje to okno bez dolnego panelu.
 // Środek zostaje do pracy (200 px, w małym oknie 35% okna): panel, który się nie mieści, sam staje się uchwytem i wraca, gdy okno
 // urośnie. Jego zapisany stan się nie zmienia, a panel otwarty ręką albo klawiszem ma pierwszeństwo przed resztą.
-// Panel z hidden znika razem z ramą i oddaje miejsce.
+// Panel z hidden znika razem z ramą i oddaje miejsce. Własne chowanie boku klasą (opacity, transform) ustępuje zwijaniu domu,
+// a narzędzie, które samo obsługuje T albo N i woła preventDefault(), zostaje przy swoim: przyjmując panele, zdejmuje swoje.
 // Stan żyje w atrybutach samego panelu (data-jk-rozmiar, data-jk-zwiniety): narzędzie czyta je i wpisuje, kiedy chce, także
 // później, gdy gospodarz odda mu zapisany stan. Po geście człowieka na panelu idzie CustomEvent „jk:panel” (bąbelkuje).
 // Pasek i uchwyt są osobnym elementem <jk-rama> z własnym cieniem: style narzędzia ich nie psują, a przerysowanie wnętrza
@@ -53,7 +54,7 @@ const SKRYPT = `
 if(window.__jkPanele)return;window.__jkPanele=1;
 var D=document,H=D.documentElement,P=new Map(),byl="",czeka=0,PAS=18,GL=28;
 var MIN={lewy:120,prawy:120,dolny:80},DOM={lewy:260,prawy:260,dolny:200},KL={n:"prawy",t:"lewy"};
-var WL=["position","top","right","bottom","left","width","height","margin","box-sizing","overflow","z-index","min-width","max-width","min-height","max-height","border","border-radius","box-shadow","display"],G=[],N=[],klucz="",szer=0,ost=null;
+var WL=["position","top","right","bottom","left","width","height","margin","box-sizing","overflow","z-index","min-width","max-width","min-height","max-height","border","border-radius","box-shadow","transition","transform","opacity","pointer-events","display"],G=[],N=[],klucz="",szer=0,ost=null;
 function str(p){return p.getAttribute("data-jk-panel");}
 function zw(p){var v=p.getAttribute("data-jk-zwiniety");return v!==null&&!/^(0|false|nie)$/.test(v);}
 function roz(p){return parseFloat(p.getAttribute("data-jk-rozmiar"))||DOM[str(p)];}
@@ -100,7 +101,7 @@ czeka=0;var b=D.body;if(!b)return;
 var l=[].filter.call(D.querySelectorAll("[data-jk-panel]"),function(p){return !p.hidden&&(MIN[str(p)]||str(p)==="srodek");});
 if(!l.length&&!byl)return;
 P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delete(p);daj(p,{});}});
-var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),wroc=kl!==klucz&&siatki(l);klucz=kl;
+var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),wroc=(kl!==klucz||l.some(function(p){return MIN[str(p)]&&!P.has(p);}))&&siatki(l);klucz=kl;
 if(szer!==innerWidth){szer=innerWidth;ost=null;}
 var pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth,innerHeight].map(function(x){return Math.round(x-Math.min(200,x*.35));});pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
 pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;
@@ -113,7 +114,7 @@ r.style.cssText="all:initial;display:block;position:fixed;pointer-events:none;z-
 r.setAttribute("s",s);r.toggleAttribute("z",z);r.b.textContent=r.t.textContent=n;r.k.title="Zwiń"+sk;r.u.title=z?"Rozwiń: "+n+sk:"Ciągnij, żeby zmienić rozmiar. Dwuklik zwija.";
 r.u.setAttribute("aria-label",n);r.u.setAttribute("aria-orientation",bok?"vertical":"horizontal");
 if(bok)w.top=GL+"px";else w.height=g-GL+"px";
-w.position="fixed";w.margin="0";w.overflow="auto";w["box-sizing"]="border-box";w["z-index"]="50";w["min-width"]=w["min-height"]="0";w["max-width"]=w["max-height"]="none";w.border=w["border-radius"]="0";w["box-shadow"]="none";if(z)w.display="none";daj(p,w);
+w.position="fixed";w.margin="0";w.overflow="auto";w["box-sizing"]="border-box";w["z-index"]="50";w["min-width"]=w["min-height"]="0";w["max-width"]=w["max-height"]="none";w.border=w["border-radius"]="0";w["box-shadow"]=w.transition=w.transform="none";w.opacity="1";w["pointer-events"]="auto";if(z)w.display="none";daj(p,w);
 });});
 l.forEach(function(p){if(str(p)==="srodek")daj(p,{position:"fixed",top:"0px",left:m.lewy+"px",width:"calc(100vw - "+(m.lewy+m.prawy)+"px)",height:"calc(100vh - "+m.dolny+"px)",margin:"0","box-sizing":"border-box"});});
 var hs=H.style,bs=b.style;hs.paddingLeft=m.lewy?m.lewy+"px":"";hs.paddingRight=m.prawy?m.prawy+"px":"";
