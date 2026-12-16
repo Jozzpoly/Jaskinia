@@ -37,3 +37,7 @@ test('miejsce otwarte do pisania istnieje przed pierwszym słowem i ustępuje pr
   assert.deepEqual(mapa(w), { gif: ['a'], dom: [], 'nowy:1': [] });
   assert.equal(w.find((x) => x.k === 'nowy:1').nowy, true);
 });
+test('reakcja (słowo z reakcja: true) nie stoi w wątku i nie zmienia ostatniego słowa ani nie zakłada rozmowy', () => {
+  const w = rzZloz([slowo('a', ['gif']), slowo('b', ['gif'], { odpowiada_na: 'a', reakcja: true, tresc: '👍' }), slowo('c', ['inne'], { reakcja: true })], 'dom', []);
+  assert.deepEqual(mapa(w), { gif: ['a'], dom: [] });
+});
