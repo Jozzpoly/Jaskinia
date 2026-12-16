@@ -123,12 +123,12 @@ P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delet
 var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),nowe=kl!==klucz,wroc=(nowe||l.some(function(p){return MIN[str(p)]&&!P.has(p);}))&&siatki(l);klucz=kl;
 if(szer!==innerWidth){szer=innerWidth;ost=null;}
 var pan=l.filter(function(p){return MIN[str(p)];}),ile=function(f){return [innerWidth,innerHeight].map(function(x){return Math.round(x-(wsk?x*f:Math.min(200,x*f)));});},wol=ile(.35),sam=ile(.55).map(function(x,i){return wol[i]-x;});
-pan.forEach(function(p){var r=P.get(p);if(!r)P.set(p,r=rama(p));wol[+(str(p)==="dolny")]-=PAS;if(nowe)r.w=0;if(str(p)===atr(p)||zw(p))return;
+pan.forEach(function(p){var r=P.get(p);if(!r)P.set(p,r=rama(p));if(r.parentNode!==b)b.appendChild(r);wol[+(str(p)==="dolny")]-=PAS;if(nowe)r.w=0;if(str(p)===atr(p)||zw(p))return;
 if(!r.w)daj(p,{position:"fixed",left:"0px",right:"0px",width:"auto",height:"1px",margin:"0",border:"0","box-sizing":"border-box",overflow:"hidden"});r.w=Math.max(r.w,p.scrollHeight+GL);});
 pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;if(p!==ost)x=Math.max(x-sam[i],nowe||r.z!==false?0:Math.min(r.g,x));
 r.z=zw(p)||x<MIN[s]&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
 Object.keys(m).forEach(function(s){pan.forEach(function(p){if(str(p)!==s)return;
-var r=P.get(p),bok=s!=="dolny",z=r.z,g=r.g,o=m[s],n=naz(p),sk=atr(p)==="prawy"?" (N)":atr(p)==="lewy"?" (T)":"";if(r.parentNode!==b)b.appendChild(r);
+var r=P.get(p),bok=s!=="dolny",z=r.z,g=r.g,o=m[s],n=naz(p),sk=atr(p)==="prawy"?" (N)":atr(p)==="lewy"?" (T)":"";
 r.x=Math.max(MIN[s],g+wol[+!bok]);m[s]+=g;
 var w=bok?{top:"0px",bottom:"0px",width:g+"px",height:"auto"}:{left:m.lewy+"px",right:m.prawy+"px",height:g+"px",width:"auto"};w[s==="dolny"?"bottom":s==="lewy"?"left":"right"]=o+"px";
 r.style.cssText="all:initial;display:block;position:fixed;pointer-events:none;z-index:51;"+Object.keys(w).map(function(k){return k+":"+w[k];}).join(";");

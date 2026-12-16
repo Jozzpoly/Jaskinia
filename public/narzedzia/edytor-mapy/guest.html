@@ -9,25 +9,31 @@
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;overflow:hidden;background:var(--jk-tlo,#0b0e1a);color:var(--jk-tekst,#e9ecff);font:13.5px/1.4 var(--jk-kroj,system-ui,"Segoe UI",sans-serif);-webkit-user-select:none;user-select:none}
-main{position:relative;flex:1;min-width:0;min-height:0}
+body{display:flex;overflow:hidden;background:var(--jk-tlo,#0b0e1a);color:var(--jk-tekst,#e9ecff);font:13.5px/1.4 var(--jk-kroj,system-ui,"Segoe UI",sans-serif);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+main{position:relative;flex:1;min-width:0;min-height:0;container:pole/size}
 canvas#swiat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:crosshair}
 main.reka canvas#swiat{cursor:grab}
 main.ciagnie canvas#swiat{cursor:grabbing}
-.pasek{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+/* Mapa jest rombem, więc rogi okna są wolne: guziki stoją w rogach, a mapa dopasowuje się do miejsca, które zostawią (funkcja cala). */
+.pasek{position:absolute;inset:10px 10px auto;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;pointer-events:none}
 .grupa{display:flex;gap:2px;padding:3px;border-radius:calc(var(--jk-r,6px) + 4px);background:color-mix(in srgb,var(--jk-plyta,#11152a) 88%,transparent);border:1px solid var(--jk-linia,#2c3570);pointer-events:auto}
-.grupa.konce{margin-left:auto}
-button{font:inherit;color:inherit;border:1px solid transparent;background:none;border-radius:var(--jk-r,6px);padding:4px 9px;min-height:30px;cursor:pointer;white-space:nowrap}
+#widok{position:absolute;left:10px;bottom:10px}
+#mapowe{position:relative;margin-left:auto}
+#mapa{display:none}
+.lista{display:contents}
+button{font:inherit;color:inherit;border:1px solid transparent;background:none;border-radius:var(--jk-r,6px);padding:4px 9px;min-height:30px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.grupa button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 button:hover{background:color-mix(in srgb,var(--jk-tekst,#e9ecff) 9%,transparent)}
 button:focus-visible{outline:2px solid var(--jk-akcent,#2ef2ff);outline-offset:1px}
 button[aria-pressed=true]{background:color-mix(in srgb,var(--jk-akcent,#2ef2ff) 18%,transparent);border-color:var(--jk-akcent,#2ef2ff)}
 button:disabled{opacity:.35;cursor:default}
-kbd{font:600 10.5px var(--jk-kroj-kod,ui-monospace,Consolas,monospace);color:var(--jk-ciche,#a3abd6);margin-left:5px}
+kbd{font:600 10.5px var(--jk-kroj-kod,ui-monospace,Consolas,monospace);color:var(--jk-ciche,#a3abd6)}
 aside{width:200px;flex:none;display:flex;flex-direction:column;gap:10px;padding:10px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--jk-linia,#2c3570) transparent;background:var(--jk-plyta,#11152a);border-left:1px solid var(--jk-linia,#2c3570)}
 aside h2{margin:0;font-size:13.5px;font-weight:650}
 /* w oknie Jaskini nazwę panelu pisze pasek, który dokłada dom */
 html:has(jk-rama) aside h2{display:none}
-#paleta{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:5px}
+#paleta{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
 #paleta button{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 0 3px;font-size:12px;border-color:var(--jk-linia,#2c3570)}
 #paleta button[aria-pressed=true]{border-color:var(--jk-akcent,#2ef2ff);box-shadow:inset 0 0 0 1px var(--jk-akcent,#2ef2ff)}
 #paleta canvas{width:46px;height:43px;pointer-events:none}
@@ -36,15 +42,50 @@ html:has(jk-rama) aside h2{display:none}
 .wiersz span{flex:1;color:var(--jk-ciche,#a3abd6)}
 .ciche{color:var(--jk-ciche,#a3abd6);font-size:12px;margin:0}
 .ciche b{color:var(--jk-tekst,#e9ecff);font-weight:600}
-#mowi{position:absolute;left:50%;bottom:14px;transform:translate(-50%,8px);max-width:calc(100% - 28px);padding:7px 12px;border-radius:calc(var(--jk-r,6px) + 4px);background:color-mix(in srgb,var(--jk-plyta,#11152a) 94%,transparent);border:1px solid var(--jk-linia,#2c3570);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;text-align:center}
+#mowi{position:absolute;left:50%;bottom:14px;transform:translate(-50%,8px);width:max-content;max-width:min(560px,100% - 250px);padding:7px 12px;border-radius:calc(var(--jk-r,6px) + 4px);background:color-mix(in srgb,var(--jk-plyta,#11152a) 94%,transparent);border:1px solid var(--jk-linia,#2c3570);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;text-align:center}
 #mowi.jest{opacity:1;transform:translate(-50%,0)}
-#mowi.zguzikiem{pointer-events:auto;padding:4px 4px 4px 12px}
+#mowi.zguzikiem.jest{pointer-events:auto;padding:4px 4px 4px 12px}
 #mowi button{margin-left:10px;border-color:var(--jk-linia,#2c3570)}
-#wczyt{position:absolute;right:10px;top:56px;width:min(340px,calc(100% - 20px));padding:12px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570);display:grid;gap:8px}
+#wczyt{position:absolute;right:10px;top:56px;width:min(340px,100% - 20px);max-height:calc(100% - 66px);overflow:auto;padding:12px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570);display:grid;gap:8px}
 #wczyt[hidden]{display:none}
 textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-monospace,Consolas,monospace);color:inherit;background:var(--jk-tlo,#0b0e1a);border:1px solid var(--jk-linia,#2c3570);border-radius:var(--jk-r,6px);padding:7px}
 .glowny,.glowny:hover{background:var(--jk-akcent,#2ef2ff);color:var(--jk-tlo,#0b0e1a);font-weight:650}
-@media(max-width:720px){aside{width:146px;padding:8px}.grupa button{padding:3px 6px;min-height:26px;font-size:12px}.grupa button kbd,#skroty{display:none}aside .wiersz{flex-wrap:wrap}aside .wiersz span{flex:1 0 100%}.pasek .konce{position:absolute;left:0;top:calc(100vh - 54px);margin:0}#mowi{bottom:50px}#wczyt{top:46px}}
+/* Im mniej miejsca, tym krócej: najpierw znikają klawisze, potem cztery guziki mapy chowają się pod jednym, na końcu z narzędzi zostają znaki. */
+@container pole (max-width:1150px){.grupa kbd{display:none}}
+@container pole (max-width:1010px){
+  #mapa{display:inline-flex}
+  .lista{display:none;position:absolute;right:-1px;top:calc(100% + 5px);z-index:2;padding:3px;border-radius:calc(var(--jk-r,6px) + 4px);background:var(--jk-plyta,#11152a);border:1px solid var(--jk-linia,#2c3570)}
+  .otwarte .lista{display:grid}
+  .lista button{justify-content:flex-start}
+}
+@container pole (max-width:720px){#narzedzia span,#mapa span{display:none}.grupa button{padding:4px 6px}.lista button{padding:4px 9px}#mowi{bottom:56px;max-width:calc(100% - 20px)}}
+@container pole (max-width:400px){.pasek{inset:6px 6px auto;gap:5px}#widok{left:6px;bottom:6px}.grupa{gap:0}.grupa button{padding:4px 5px}.lista button{padding:4px 9px}}
+/* niskie okno (Jaskinia otwiera narzędzia także w oknie 590 na 170): brakuje wysokości, nie szerokości, więc narzędzia stają w dwóch kolumnach po lewej */
+@container pole (max-height:240px){
+  .pasek{inset:5px 5px auto;flex-direction:column;gap:5px}#narzedzia{display:grid;grid-template-columns:1fr 1fr}#mapowe{position:absolute;right:0;top:0}#widok{left:auto;right:5px;bottom:5px}
+  .grupa{gap:0}.grupa button{min-height:26px;padding:2px 5px}button svg{width:16px;height:16px}.lista button{padding:2px 9px}
+  #mowi{left:70px;right:5px;bottom:5px;width:auto;max-width:none;padding:4px 8px;font-size:12px;line-height:1.3;transform:translateY(8px)}#mowi.jest{transform:none}#mowi.zguzikiem.jest{padding:3px 3px 3px 8px}#mowi button{min-height:24px;padding:1px 7px}
+  #wczyt{top:5px;right:5px;width:min(340px,100% - 10px);max-height:calc(100% - 10px);padding:8px;gap:6px}textarea{height:56px}
+}
+@media(max-height:480px){#skroty{display:none}}
+@media(max-height:260px){
+  aside{gap:6px;padding:7px 8px}aside .wiersz button{min-height:24px;padding:1px 9px}
+  #paleta{grid-template-columns:repeat(auto-fill,minmax(35px,1fr));gap:4px}#paleta button{min-height:0;padding:1px 0}#paleta span,#paleta kbd{display:none}#paleta canvas{width:34px;height:31px}
+}
+/* palec zamiast myszy: guziki na palec, nazwy narzędzi zostają pod znakami, klawisze znikają */
+@media(pointer:coarse){
+  kbd,#skroty{display:none}
+  .grupa button,.wiersz button,#mowi button{min-height:42px;min-width:42px}
+  #paleta button{padding:5px 0 4px}
+  @container pole (max-width:720px){
+    #narzedzia{flex:1 1 100%;justify-content:space-between}
+    #narzedzia button{flex-direction:column;gap:2px;padding:5px 3px 3px;font-size:11px;min-height:48px}
+    #narzedzia span{display:inline}#mapa span{display:inline}#mapa{padding:4px 10px}
+    #mowi{bottom:66px}
+  }
+}
+/* sam plik, bez domu, na telefonie: paleta pod mapą */
+@media(max-width:560px) and (orientation:portrait){body{flex-direction:column}aside{width:auto;max-height:45%;border-left:0;border-top:1px solid var(--jk-linia,#2c3570)}}
 </style>
 </head>
 <body>
@@ -52,9 +93,11 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
   <canvas id="swiat" tabindex="0" aria-label="Mapa z klocków"></canvas>
   <div class="pasek">
     <div class="grupa" id="narzedzia"></div>
-    <div class="grupa"><button id="cofnij" title="Cofnij (Ctrl+Z)">Cofnij</button><button id="ponow" title="Ponów (Ctrl+Shift+Z)">Ponów</button></div>
-    <div class="grupa konce"><button id="nowa" title="Losuje nową wyspę. Poprzednią odzyskasz przez Ctrl+Z.">Nowa wyspa</button><button id="obraz">Zapisz obraz</button><button id="zapisz">Zapisz mapę</button><button id="otworz" aria-expanded="false">Wczytaj</button></div>
+    <div class="grupa"><button id="cofnij" data-znak="cofnij" title="Cofnij (Ctrl+Z)" aria-label="Cofnij"></button><button id="ponow" data-znak="ponow" title="Ponów (Ctrl+Shift+Z)" aria-label="Ponów"></button></div>
+    <div class="grupa" id="mapowe"><button id="mapa" data-znak="mapa" title="Nowa wyspa, zapis i wczytanie mapy" aria-label="Mapa" aria-expanded="false"><span>Mapa</span></button>
+      <div class="lista"><button id="nowa" title="Losuje nową wyspę. Poprzednia wraca guzikiem Cofnij.">Nowa wyspa</button><button id="obraz">Zapisz obraz</button><button id="zapisz">Zapisz mapę</button><button id="otworz" aria-expanded="false">Wczytaj</button></div></div>
   </div>
+  <div class="grupa" id="widok"><button id="wlewo" data-znak="lewo" title="Obróć świat w lewo (Q)" aria-label="Obróć świat w lewo"></button><button id="wprawo" data-znak="prawo" title="Obróć świat w prawo (E)" aria-label="Obróć świat w prawo"></button><button id="calosc" data-znak="calosc" title="Cała mapa (Home)" aria-label="Cała mapa"></button></div>
   <div id="wczyt" hidden>
     <b>Wczytaj mapę</b>
     <textarea id="wklej" placeholder="Wklej tu zapis mapy (JSON)" spellcheck="false"></textarea>
@@ -76,20 +119,31 @@ const $ = id => document.getElementById(id), N = 28, MAX = 16, K = .86, START = 
 const KLOCKI = [['t', 'Trawa', '#83c95c'], ['z', 'Ziemia', '#a87a50'], ['p', 'Piasek', '#efdaa2'], ['k', 'Kamień', '#a0a8b8'], ['w', 'Woda', '#48b4de'], ['d', 'Deski', '#cf9a5f'], ['c', 'Cegła', '#cf6350'], ['s', 'Śnieg', '#f4f8ff'], ['l', 'Drzewo', '#5cb356'], ['i', 'Świerk', '#3c9576'], ['f', 'Kwiaty', '#ff8db4'], ['o', 'Latarnia', '#ffd877']];
 const K_ = Object.fromEntries(KLOCKI.map(k => [k[0], { nazwa: k[1], b: k[2] }]));
 const DEKOR = { l: 1.9, i: 2.2, f: .35, o: 1.15 }; // rzecz stojąca i jej wysokość
-const NARZ = [['pedzel', 'Pędzel', 'B'], ['zamien', 'Zamiana', 'R'], ['wypelnij', 'Wypełnienie', 'G'], ['gumka', 'Gumka', 'X']];
-let mapa = [], nazwa = 'Wyspa', wybrany = 't', narz = 'pedzel', rozm = 1, obrot = 0;
+const NARZ = [['pedzel', 'Pędzel', 'B', 'kładzie klocek z palety'], ['zamien', 'Zamiana', 'R', 'zmienia wierzch na klocek z palety'], ['wypelnij', 'Wypełnienie', 'G', 'zmienia cały równy kawałek'], ['gumka', 'Gumka', 'X', 'zdejmuje klocki'],
+  ['wzgorze', 'Wzgórze', 'W', 'trzymaj i ciągnij, a teren rośnie; prawy guzik go obniża'], ['dolina', 'Dolina', 'D', 'trzymaj i ciągnij, a teren opada, aż wejdzie woda; prawy guzik go podnosi']];
+const ZNAKI = {
+  pedzel: 'M20 4c-4.2 1.2-8.8 5-10.8 8.6l2.2 2.2C15 12.8 18.8 8.2 20 4zM8.6 13.6c-2.4 0-3.9 1.5-3.9 3.8 0 1.3-.6 2.2-1.7 2.6 1.1.7 2.4 1 3.8 1 2.7 0 4.6-1.7 4.6-4.4', zamien: 'M4 8.5h14M14.5 5L18 8.5 14.5 12M20 15.5H6M9.5 12L6 15.5 9.5 19',
+  wypelnij: 'M9 3l10 10-6.6 6.6a2 2 0 0 1-2.8 0L4 14a2 2 0 0 1 0-2.8l6.5-6.7M3.6 12.5H18.5M20.5 16.5c.9 1.3 1.4 2.2 1.4 2.9a1.4 1.4 0 0 1-2.8 0c0-.7.5-1.6 1.4-2.9z', gumka: 'M9 19.5l-5-5a1.9 1.9 0 0 1 0-2.7L12.3 3.5a1.9 1.9 0 0 1 2.7 0l5.5 5.5a1.9 1.9 0 0 1 0 2.7L12.7 19.5M9 19.5h11.5M8.2 7.8l8 8',
+  wzgorze: 'M2.5 20L9.5 8.5 16.5 20zM14.2 16.2L16.5 12.5 21.5 20h-5M18.5 8.5v-6M16 5l2.5-2.5L21 5', dolina: 'M2.5 9.5h3.7L12 19.5l5.8-10h3.7M12 2.5v8M9.5 8L12 10.5 14.5 8',
+  cofnij: 'M8 4.5L3.5 9 8 13.5M3.5 9h11a5.5 5.5 0 0 1 0 11H10', ponow: 'M16 4.5L20.5 9 16 13.5M20.5 9h-11a5.5 5.5 0 0 0 0 11H14', lewo: 'M4 4.5v5h5M4.6 9.5a8 8 0 1 1-.5 4.5', prawo: 'M20 4.5v5h-5M19.4 9.5a8 8 0 1 0 .5 4.5',
+  calosc: 'M3.5 8V4.5H7M17 4.5h3.5V8M20.5 16v3.5H17M7 19.5H3.5V16M12 8l6 4-6 4-6-4z', mapa: 'M3.5 6.5L9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20' };
+function znak(n) { const r = 'http://www.w3.org/2000/svg', o = document.createElementNS(r, 'svg'), d = document.createElementNS(r, 'path'); o.setAttribute('viewBox', '0 0 24 24'); o.setAttribute('aria-hidden', true); d.setAttribute('d', ZNAKI[n]); o.append(d); return o; }
+let mapa = [], nazwa = 'Wyspa', wybrany = 't', narz = 'pedzel', rozm = 1, rozmT = 3, obrot = 0; // rozm: pędzel klocków, rozmT: pędzel terenu
 let kx = 0, ky = 0, ka = 16; // kamera: gdzie leży róg świata i ile pikseli ma połowa kafla
 const cel = { x: 0, y: 0, a: 16 };
 const pole = $('pole'), plotno = $('swiat'), C = plotno.getContext('2d');
 const warstwa = document.createElement('canvas'), S = warstwa.getContext('2d'); // świat bez ruchu; na plotno idzie razem z falami i podglądem
 let W = 1, H = 1, dpr = 1, brudne = true, zywe = true, schowane = false, ruch = true, ustawiony = false, tlo = '#0b0e1a';
+let samo = true; // widok pilnuje się sam (cała mapa w wolnym miejscu), dopóki ręka nie ustawi go kółkiem, przesunięciem albo palcami
 const los = (i, s = 0) => { let h = Math.imul(i + 1, 374761393) + Math.imul(s + 11, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const idx = (u, v) => { const m = N - 1; return obrot === 0 ? v * N + u : obrot === 1 ? (m - u) * N + v : obrot === 2 ? (m - v) * N + m - u : u * N + m - v; };
 
+const gl = t => t * t * (3 - 2 * t);
+function szum(x, y, s) { const X = Math.floor(x), Y = Math.floor(y), a = gl(x - X), b = gl(y - Y), q = (i, j) => los((Y + j + 50) * 211 + X + i + 50, s); return (q(0, 0) * (1 - a) + q(1, 0) * a) * (1 - b) + (q(0, 1) * (1 - a) + q(1, 1) * a) * b; }
+
 /* ---- świat na start: wyspa z ziarna ---- */
 function wyspa(z) {
-  const gl = t => t * t * (3 - 2 * t);
-  const w = (x, y, s) => { const X = Math.floor(x), Y = Math.floor(y), a = gl(x - X), b = gl(y - Y), q = (i, j) => los((Y + j + 50) * 211 + X + i + 50, s + z * 17); return (q(0, 0) * (1 - a) + q(1, 0) * a) * (1 - b) + (q(0, 1) * (1 - a) + q(1, 1) * a) * b; };
+  const w = (x, y, s) => szum(x, y, s + z * 17);
   const h = new Array(N * N), m = new Array(N * N), gx = N * (.33 + los(z, 1) * .08), gy = N * (.33 + los(z, 2) * .08);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = Math.hypot((x + .5) / N * 2 - 1, (y + .5) / N * 2 - 1), n = w(x / 7, y / 7, 1) * .62 + w(x / 3.2, y / 3.2, 2) * .24, g = Math.max(0, 1 - Math.hypot(x - gx, y - gy) / 5.6);
@@ -186,8 +240,9 @@ function klocek(c, k, u, v, z, i, o) { // o: które ściany widać (lw, pr, gr),
   else if (k === 'd') for (let q = 1; q < 3; q++) gora(c, 'rgba(70,35,10,.25)', u, v, z + 1, 0, q / 3 - .015, 1, q / 3 + .015, 0);
 }
 // pomocnicze pola w układzie widoku: wysokość klocków, lustro (z wodą), to, co rzuca cień, i odległość wody od brzegu
-const pelna = new Int8Array(N * N), lustro = new Int8Array(N * N), cienW = new Float32Array(N * N), brzeg = new Float32Array(N * N);
-const spada = new Map(); let okruchy = [], fale = [], spady = []; // fale, spady: widoczne lustra wody i ściany wodospadów
+const pelna = new Int8Array(N * N), lustro = new Int8Array(N * N), cienW = new Float32Array(N * N), brzeg = new Float32Array(N * N), wstaje = new Uint8Array(N * N); // wstaje: kolumna właśnie wychodzi spod ziemi, więc ściany za nią jeszcze widać
+const spada = new Map(); // kiedy ruszył klocek na wierzchu: z plusem spada z góry, z minusem wstaje spod ziemi
+let okruchy = [], fale = [], spady = []; // fale, spady: widoczne lustra wody i ściany wodospadów
 function widac(x, y, g) { for (let q = .12; q < (MAX + 2 - g) * K; q += .3) { const a = Math.floor(x + q), b = Math.floor(y + q); if (a >= N || b >= N) return true; if (cienW[b * N + a] > g + q / K) return false; } return true; }
 function policz() {
   for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const k = mapa[idx(u, v)], e = k.at(-1), j = v * N + u; pelna[j] = k.length - (e === 'w' || DEKOR[e] ? 1 : 0); lustro[j] = k.length - (DEKOR[e] ? 1 : 0); cienW[j] = pelna[j] + (DEKOR[e] && e !== 'f' ? DEKOR[e] * .8 : 0); }
@@ -195,13 +250,14 @@ function policz() {
 }
 function swiat(c, t) {
   fale = []; spady = []; sc(c, '#2b2a4d', [0, 0, 0, N, 0, 0, N, N, 0, 0, N, 0]); sc(c, '#4b4570', [0, N, 0, N, N, 0, N, N, -.55, 0, N, -.55]); sc(c, '#38335c', [N, N, 0, N, 0, 0, N, 0, -.55, N, N, -.55]);
+  wstaje.fill(0); if (spada.size) for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (spada.get(idx(u, v)) < 0) wstaje[v * N + u] = 1;
   for (let s = 0; s < 2 * N - 1; s++) for (let u = Math.max(0, s - N + 1); u <= Math.min(N - 1, s); u++) {
     const v = s - u, i = idx(u, v), kol = mapa[i], n = kol.length, j = v * N + u; if (!n) continue;
     const x = X(u + .5, v + .5); if (x < -ka * 3 || x > W + ka * 3 || Y(u, v, n + 3) > H || Y(u + 1, v + 1, 0) < 0) continue;
-    const hl = v + 1 < N ? pelna[j + N] : 0, hp = u + 1 < N ? pelna[j + 1] : 0, sp = spada.get(i);
+    const hl = v + 1 < N ? pelna[j + N] - wstaje[j + N] : 0, hp = u + 1 < N ? pelna[j + 1] - wstaje[j + 1] : 0, sp = spada.get(i);
     for (let z = 0; z < n; z++) {
       const k = kol[z], nad = kol[z + 1]; let zz = z, m = 0;
-      if (sp !== undefined && z === n - 1 && k !== 'w') { const q = Math.max(0, Math.min(1, (t - sp) / .16)); zz = z + (1 - q) * (1 - q) * .8; }
+      if (sp !== undefined && z === n - 1 && k !== 'w') { const q = Math.max(0, Math.min(1, (t - Math.abs(sp)) / .16)); zz = z + Math.sign(sp) * (1 - q) * (1 - q) * .8; }
       for (let q = 1; q < 6 && u - q >= 0; q++) if (cienW[j - q] - q * .9 > z + (DEKOR[k] ? 0 : 1) + .02) { m = .19; break; }
       if (DEKOR[k]) { dekor(c, k, u, v, zz, i, m * .8, t); continue; }
       if (k === 'w') { woda(c, u, v, z, i, j, m, z ? K_[kol[z - 1]].b : '#2b2a4d'); continue; }
@@ -219,7 +275,7 @@ function swiat(c, t) {
 function woda(c, u, v, z, i, j, m, dno) { // barwa wody już wymieszana z dnem, które przez nią widać: płycizna nad piaskiem jaśnieje
   const g = z + .76, d = Math.min(1, Math.max(0, (brzeg[j] - 1) / 2.6)), f = (los(i, 91) - .5) * 9, n = parseInt(dno.slice(1), 16), kr = .72 + .28 * d, b = [[96 - 58 * d - m * 60, n >> 16], [205 - 70 * d - m * 90, n >> 8 & 255], [222 - 12 * d - m * 60, n & 255]].map(([w, q]) => Math.round((w + f) * kr + q * (1 - m) * (1 - kr))).join();
   const bok = (q, jest, sciana, cien) => { // przy krawędzi świata i nad niższym sąsiadem widać bok wody; nad niższą wodą to wodospad
-    if (jest && lustro[q] > z) return; const l = jest ? lustro[q] : 0, wodny = jest && l > pelna[q], z0 = wodny ? l - .24 : z;
+    if (jest && lustro[q] - wstaje[q] > z) return; const l = jest ? lustro[q] : 0, wodny = jest && l > pelna[q], z0 = wodny ? l - .24 : z;
     sciana(c, `rgb(${b.split(',').map(q => Math.round(q * (cien ? .8 : .91)))})`, u, v, z0, g);
     if (wodny) { sciana(c, 'rgba(224,247,255,.34)', u, v, z0, g, 0, 1, 0); for (let n = 0; n < 4; n++) sciana(c, 'rgba(255,255,255,.3)', u, v, z0, g, .04 + n * .25 + los(i, n + 97) * .08, .12 + n * .25 + los(i, n + 97) * .08, 0); sciana(c, 'rgba(255,255,255,.55)', u, v, z0, z0 + .16, 0, 1, 0); sciana(c, 'rgba(255,255,255,.5)', u, v, g - .07, g, 0, 1, 0); }
     if (wodny && widac(u + (cien ? 1 : .5), v + (cien ? .5 : 1), (z0 + g) / 2)) spady.push([sciana, u, v, z0, g, i]);
@@ -245,7 +301,15 @@ function niebo(c, w, h) {
 function obrys(c, u, v, z, b) { c.strokeStyle = b; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); c.moveTo(X(u, v), Y(u, v, z)); c.lineTo(X(u + 1, v), Y(u + 1, v, z)); c.lineTo(X(u + 1, v + 1), Y(u + 1, v + 1, z)); c.lineTo(X(u, v + 1), Y(u, v + 1, z)); c.closePath(); c.stroke(); }
 let kursor = null;
 function duch(c, t) { // podgląd: dokładnie to, co położy się albo zniknie po kliknięciu
-  if (!kursor || przesuw || gest) return; const zd = narz === 'gumka';
+  const tr = teren(); if (tr && !przesuw && !gest && kursor) { // pędzel terenu: im jaśniej, tym mocniej, a obrys pokazuje, dokąd sięga
+    const { u: a, v: b } = kursor, R = PROMIEN[rozmT], kolor = tr > 0 ? '255,255,255' : '150,220,255', sila = (u, v) => 1 - ((u - a) ** 2 + (v - b) ** 2) / (R * R), brzegi = [];
+    for (let v = Math.max(0, Math.ceil(b - R)); v <= Math.min(N - 1, b + R); v++) for (let u = Math.max(0, Math.ceil(a - R)); u <= Math.min(N - 1, a + R); u++) {
+      const q = sila(u, v), j = v * N + u, g = lustro[j] - (lustro[j] > pelna[j] ? .24 : 0); if (q <= 0 || !widac(u + .5, v + .5, g + .05)) continue; if (!/[dc]/.test(mapa[idx(u, v)])) gora(c, `rgba(${kolor},${(.08 + .26 * q).toFixed(2)})`, u, v, g, .04, .04, .96, .96, 0);
+      for (const [p, r, x, y, s, t] of [[u - 1, v, u, v, u, v + 1], [u + 1, v, u + 1, v, u + 1, v + 1], [u, v - 1, u, v, u + 1, v], [u, v + 1, u, v + 1, u + 1, v + 1]]) if (sila(p, r) <= 0) brzegi.push([X(x, y), Y(x, y, g), X(s, t), Y(s, t, g)]);
+    }
+    c.strokeStyle = `rgba(${kolor},.85)`; c.lineWidth = 1.5; c.lineCap = 'round'; c.beginPath(); for (const [x, y, s, t] of brzegi) { c.moveTo(x, y); c.lineTo(s, t); } c.stroke();
+  }
+  if (!kursor || przesuw || gest || tr) return; const zd = narz === 'gumka';
   if (narz === 'wypelnij') for (const [u, v] of obszar(kursor)) { const k = mapa[idx(u, v)], e = k.at(-1), g = e === 'w' ? k.length - .24 : k.length - (DEKOR[e] ? 1 : 0); if (widac(u + .5, v + .5, g + .05)) gora(c, 'rgba(255,255,255,.26)', u, v, g, .06, .06, .94, .94, 0); }
   for (const [u, v] of slad(kursor, zd)) {
     const i = idx(u, v), kol = mapa[i]; if (zd) { obrys(c, u, v, pelna[v * N + u], '#ff6b7d'); continue; }
@@ -254,12 +318,13 @@ function duch(c, t) { // podgląd: dokładnie to, co położy się albo zniknie 
     obrys(c, u, v, DEKOR[po.at(-1)] ? z : po.at(-1) === 'w' ? z + .78 : po.length, 'rgba(255,255,255,.9)');
   }
 }
-let ostatnia = 0;
-function klatka(ms) {
-  requestAnimationFrame(klatka); if (schowane || !ustawiony) return; const t = ms / 1000;
+let ostatnia = 0, poprzednia = 0;
+function klatka(ms) { requestAnimationFrame(klatka); if (!schowane && ustawiony) rysuj(ms / 1000); }
+function rysuj(t) {
+  const dt = Math.min(.05, Math.max(0, t - poprzednia)); poprzednia = t; if (gest && gest.teren && gest.kres) rzezb(gest.kres, dt * 5.5); // trzymana ręka: pięć i pół klocka na sekundę
   const d = Math.abs(cel.x - kx) + Math.abs(cel.y - ky) + Math.abs(cel.a - ka) * 20;
   if (d > .3) { kx += (cel.x - kx) * .28; ky += (cel.y - ky) * .28; ka += (cel.a - ka) * .28; brudne = true; } else if (d) { kx = cel.x; ky = cel.y; ka = cel.a; brudne = true; }
-  for (const [i, s] of spada) if (t - s > .17) { spada.delete(i); brudne = true; }
+  for (const [i, s] of spada) if (t - Math.abs(s) > .17) { spada.delete(i); brudne = true; }
   if (spada.size) brudne = true; if (okruchy.length) zywe = true;
   if (brudne) { S.setTransform(dpr, 0, 0, dpr, 0, 0); niebo(S, W, H); swiat(S, t); brudne = false; zywe = true; }
   if (!zywe && !(ruch && t - ostatnia > .045)) return; ostatnia = t; zywe = false;
@@ -279,6 +344,26 @@ function zmien(k, b, n) { // zamiana wierzchu: drzewo zostaje, zmienia się grun
   if (n !== 'zamien' && n !== 'wypelnij' || DEKOR[b] || !k) return poloz(k, b);
   const e = k.at(-1), d = DEKOR[e] ? e : '', p = d ? k.slice(0, -1) : k; return p.slice(0, -1) + b + (b === 'w' ? '' : d);
 }
+/* ---- teren: wzgórza i doliny ---- */
+// Ręka umie to samo co wyspa na start: woda, plaża, łąka, skała i śnieg biorą się z wysokości. Kolumna, którą ktoś ułożył po swojemu,
+// zachowuje swój wierzch, drzewa jadą w górę razem z ziemią, a domów, murów i pomostów (deski, cegła) pędzel terenu nie rusza.
+const SZCZYT = 12, PROMIEN = { 1: 1.9, 3: 3.7, 5: 5.8 }, teren = () => narz === 'wzgorze' ? 1 : narz === 'dolina' ? -1 : 0;
+const grunt = k => k.length - (k.at(-1) === 'w' || DEKOR[k.at(-1)] ? 1 : 0); // ile klocków ma sama ziemia, bez wody i drzewa na wierzchu
+const stroj = h => h < 2 ? 'pw' : h === 2 ? 'pp' : h < 6 ? 'p' + 'z'.repeat(h - 2) + 't' : h < 8 ? 'pz' + 'k'.repeat(h - 2) : 'pz' + 'k'.repeat(h - 3) + 's';
+function przebierz(k, h) { // ta sama kolumna, ale z ziemią wysoką na h klocków
+  const e = k.at(-1), d = DEKOR[e] ? e : '', c = d ? k.slice(0, -1) : k; if (/[dc]/.test(c) || h === grunt(k)) return k;
+  if (!grunt(c) || c === stroj(grunt(c))) return stroj(h) + (h > 1 ? d : ''); if (h < 2) return c[0] + 'w';
+  const p = c.slice(0, -1), wierzch = c.at(-1), g = wierzch === 'w' ? p.at(-1) : wierzch, n = h - (wierzch === 'w' ? 0 : 1); return p.slice(0, n).padEnd(n, { t: 'z', s: 'k' }[g] || g) + wierzch + d;
+}
+function rzezb(w, ile) { // teren rośnie albo opada pod pędzlem, najmocniej pośrodku i trochę nierówno, jak w naturze
+  const i0 = idx(w.u, w.v), x0 = i0 % N, y0 = i0 / N | 0, R = PROMIEN[rozmT], { f, stoi, przed, teren: zn } = gest, t = performance.now() / 1000;
+  const ustaw = (i, h) => { if (!stoi[i]) f[i] = zn > 0 ? Math.max(f[i], Math.min(SZCZYT, h)) : Math.min(f[i], Math.max(1, h)); };
+  for (let y = Math.max(0, Math.ceil(y0 - R)); y <= Math.min(N - 1, y0 + R); y++) for (let x = Math.max(0, Math.ceil(x0 - R)); x <= Math.min(N - 1, x0 + R); x++) { const q = 1 - ((x - x0) ** 2 + (y - y0) ** 2) / (R * R), i = y * N + x; if (q > 0) ustaw(i, f[i] + zn * ile * q * q * (.75 + .5 * szum(x / 2.3, y / 2.3, 5))); }
+  // zbocze się osypuje: przytrzymana góra rośnie też na boki, u dołu łagodnie (plaża), wyżej stromo. Rusza tylko to, co rusza ta ręka.
+  for (let i = 0; i < N * N; i++) if (Math.abs(f[i] - gest.f0[i]) >= .5) { const x = i % N, y = i / N | 0, s = f[i] - zn * (1.5 + 1.3 * los(i, 41)) * Math.max(.5, Math.min(1.2, f[i] / 6.5)); if (x) ustaw(i - 1, s); if (x < N - 1) ustaw(i + 1, s); if (y) ustaw(i - N, s); if (y < N - 1) ustaw(i + N, s); }
+  let zmiana = false; for (let i = 0; i < N * N; i++) { const h = Math.round(f[i]); if (h === gest.h[i]) continue; gest.h[i] = h; mapa[i] = przebierz(przed[i], h); zmiana = true; if (ruch) spada.set(i, -zn * t); }
+  if (zmiana) { policz(); brudne = true; }
+}
 // co leży pod kursorem: idziemy wzdłuż promienia wzroku od góry i patrzymy, którą ścianą wchodzi w kolumnę
 function wskaz(px, py, skad = mapa) {
   const wx = (px - kx) / ka, wy = (py - ky) / ka; let pu = null, pv = null;
@@ -296,7 +381,7 @@ function wskaz(px, py, skad = mapa) {
 const srodek = (w, zd) => { const b = !zd && narz === 'pedzel' ? w.bok : null; return { u: w.u + (b === 'p' ? 1 : 0), v: w.v + (b === 'l' ? 1 : 0), bok: null }; };
 // po kliknięciu celujemy dalej w tę samą kolumnę, dopóki kursor nie odjedzie: wieża rośnie pod palcem, a dół się pogłębia
 let trzyma = null;
-const kadr = () => [kx, ky, ka, obrot].join('/'), blisko = (x, y) => !!trzyma && trzyma.k === kadr() && Math.hypot(x - trzyma.x, y - trzyma.y) < 6;
+const kadr = () => [kx, ky, ka, obrot].join('/'), blisko = (x, y) => !!trzyma && trzyma.k === kadr() && Math.hypot(x - trzyma.x, y - trzyma.y) < trzyma.luz;
 const celuj = (x, y) => blisko(x, y) ? trzyma.w : (trzyma = null, wskaz(x, y));
 function slad(w, zd) { // kolumny pod pędzlem
   const { u, v } = srodek(w, zd), r = narz === 'wypelnij' && !zd ? 0 : (rozm - 1) / 2, o = [];
@@ -336,31 +421,81 @@ function calosc(m, opis, n = 'Wyspa') { const nazwy = [nazwa, n]; gest = { przed
 
 /* ---- mysz i klawisze ---- */
 const gdzie = e => { const r = plotno.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function zacznij(x, y, prawy, luz = 6) { // ręka zaczyna budować w tym miejscu
+  const w = celuj(x, y), t = teren(); gest = { przed: mapa.slice(), ruszone: new Set(), zd: !t && (prawy || narz === 'gumka'), ost: [x, y], od: performance.now() };
+  if (t) { trzyma = null; const f = Float32Array.from(mapa, grunt); Object.assign(gest, { teren: prawy ? -t : t, kres: w, f, f0: f.slice(), h: Int8Array.from(f), stoi: mapa.map(k => /[dc]/.test(k)) }); if (w) rzezb(w, .8); return; }
+  if (!gest.zd && narz === 'wypelnij') { if (w) wypelnij(w, naWierzch); zamknij('wypełniono klockiem ' + K_[wybrany].nazwa); return; }
+  if (w) trzyma = { x, y, luz, k: kadr(), w: srodek(w, gest.zd) }; maluj(x, y, w);
+}
+function wez(x, y) { const w = celuj(x, y), b = w && mapa[idx(w.u, w.v)].at(-1); if (b) { wybierz(b); mow('W ręku: ' + K_[b].nazwa); } }
+let naWierzch = false; // Shift przy wypełnieniu kładzie na wierzch, zamiast zmieniać to, co leży
 plotno.addEventListener('pointerdown', e => {
-  plotno.focus({ preventScroll: true }); zamknijWczyt(); cicho(); if (gest || przesuw) return; const [x, y] = gdzie(e); plotno.setPointerCapture(e.pointerId);
-  if (e.button === 1 || spacja && e.button === 0) { e.preventDefault(); przesuw = { x, y, kx, ky }; cel.a = ka; pole.classList.add('ciagnie'); return; }
-  const w = celuj(x, y);
-  if (e.altKey && e.button === 0) { const b = w && mapa[idx(w.u, w.v)].at(-1); if (b) { wybierz(b); mow('W ręku: ' + K_[b].nazwa); } return; }
-  if (e.button !== 0 && e.button !== 2) return;
-  gest = { przed: mapa.slice(), ruszone: new Set(), zd: e.button === 2 || narz === 'gumka', ost: [x, y] };
-  if (!gest.zd && narz === 'wypelnij') { if (w) wypelnij(w, e.shiftKey); zamknij('wypełniono klockiem ' + K_[wybrany].nazwa); return; }
-  if (w) trzyma = { x, y, k: kadr(), w: srodek(w, gest.zd) }; maluj(x, y, w);
+  plotno.focus({ preventScroll: true }); zamknijWczyt(); menu(false); cicho(); const [x, y] = gdzie(e); plotno.setPointerCapture(e.pointerId); naWierzch = e.shiftKey;
+  if (e.pointerType === 'touch') return palecWDol(e.pointerId, x, y); if (gest || przesuw || palce.size) return;
+  if (e.button === 1 || spacja && e.button === 0) { e.preventDefault(); samo = false; przesuw = { x, y, kx, ky }; cel.a = ka; pole.classList.add('ciagnie'); return; }
+  if (e.altKey && e.button === 0) return wez(x, y); if (e.button === 0 || e.button === 2) zacznij(x, y, e.button === 2);
 });
 function rusz(e) {
-  const [x, y] = gdzie(e); if (przesuw) { kx = cel.x = przesuw.kx + x - przesuw.x; ky = cel.y = przesuw.ky + y - przesuw.y; brudne = true; return; }
+  const [x, y] = gdzie(e); if (e.pointerType === 'touch' && palecRuszyl(e.pointerId, x, y)) return;
+  if (przesuw) { kx = cel.x = przesuw.kx + x - przesuw.x; ky = cel.y = przesuw.ky + y - przesuw.y; brudne = true; return; }
+  if (gest && gest.teren) { const w = wskaz(x, y, gest.przed), k = gest.kres; if (w) { if (k) rzezb(w, Math.min(1.2, Math.hypot(w.u - k.u, w.v - k.v) * .16)); gest.kres = w; } zywe = true; return; } // szybkie pociągnięcie też zostawia ślad
   if (gest && !blisko(x, y)) { trzyma = null; const [a, b] = gest.ost, n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / (ka * .45))); for (let q = 1; q <= n; q++) maluj(a + (x - a) * q / n, b + (y - b) * q / n); gest.ost = [x, y]; }
   kursor = gest ? wskaz(x, y, gest.przed) : celuj(x, y); zywe = true;
 }
-function pusc() { if (przesuw) { przesuw = null; pole.classList.remove('ciagnie'); pamietaj(); } else if (gest) zamknij(gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa); zywe = true; }
+function pusc() { if (przesuw) { przesuw = null; pole.classList.remove('ciagnie'); pamietaj(); } else if (gest) zamknij(gest.teren ? (gest.teren > 0 ? 'usypano wzgórze' : 'wykopano dolinę') : gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa); zywe = true; }
+function podnies(x, y) { if (gest && gest.kres && !gest.teren) trzyma = { x, y, luz: trzyma ? trzyma.luz : 6, k: kadr(), w: gest.kres }; pusc(); }
 plotno.addEventListener('pointermove', rusz);
-plotno.addEventListener('pointerup', e => { const [x, y] = gdzie(e); if (gest && gest.kres) trzyma = { x, y, k: kadr(), w: gest.kres }; pusc(); rusz(e); });
-plotno.addEventListener('pointercancel', pusc);
+plotno.addEventListener('pointerup', e => { const [x, y] = gdzie(e); if (e.pointerType === 'touch') return palecWGore(e.pointerId, x, y); podnies(x, y); rusz(e); });
+plotno.addEventListener('pointercancel', e => { if (e.pointerType === 'touch') palecWGore(e.pointerId); else pusc(); });
 plotno.addEventListener('pointerleave', () => { if (!gest) { kursor = null; zywe = true; } });
 plotno.addEventListener('contextmenu', e => e.preventDefault());
 plotno.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
-plotno.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = gdzie(e), a = Math.min(70, Math.max(5, cel.a * Math.exp(-Math.sign(e.deltaY) * Math.min(.2, Math.abs(e.deltaY) * .0016)))), f = a / cel.a; cel.x = x - (x - cel.x) * f; cel.y = y - (y - cel.y) * f; cel.a = a; pamietaj(); }, { passive: false });
-function obroc(o) { if (gest) return; obrot = (obrot + o + 4) % 4; spada.clear(); okruchy = []; policz(); kursor = null; brudne = true; pamietaj(); }
-function cala(od) { cel.a = Math.max(5, Math.min(W / (N * 2 + 3), (H - 64) / (N + 7))); cel.x = W / 2; cel.y = H / 2 + 26 - (N / 2 - 1.2) * cel.a; if (od) { kx = cel.x; ky = cel.y; ka = cel.a; } brudne = true; }
+plotno.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = gdzie(e), d = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? .006 : .0016); przybliz(x, y, cel.a * Math.exp(-Math.max(-.2, Math.min(.2, d)))); pamietaj(); }, { passive: false });
+function przybliz(x, y, a) { a = Math.min(70, Math.max(3, a)); const f = a / cel.a; cel.x = x - (x - cel.x) * f; cel.y = y - (y - cel.y) * f; cel.a = a; samo = false; }
+
+/* ---- palce ---- */
+// Jeden palec buduje: stuknięcie kładzie, ciągnięcie maluje, przytrzymanie bierze klocek z mapy (a w terenie od razu wypiętrza).
+// Dwa palce prowadzą widok: przesuwają, przybliżają, a skręcone obracają świat o ćwierć. Dopóki nie wiadomo, czy dojdzie drugi palec,
+// nic się nie kładzie; gdy dojdzie tuż po pierwszym, to, co pierwszy zdążył zrobić, znika.
+const palce = new Map(); let dotyk = null, szczypta = null, zegarDotyku = 0;
+function palecWDol(id, x, y) {
+  palce.set(id, [x, y]); clearTimeout(zegarDotyku);
+  if (palce.size > 1) { dotyk = kursor = null; if (palce.size > 2) return; if (gest) performance.now() - gest.od < 300 ? wycofaj() : pusc(); return zlap(); }
+  dotyk = [x, y]; kursor = celuj(x, y); zywe = true; // podgląd pod palcem, zanim coś się stanie
+  zegarDotyku = setTimeout(() => { dotyk = null; if (teren()) zacznij(x, y, false); else { kursor = null; wez(x, y); } zywe = true; }, teren() ? 130 : 480);
+}
+function palecRuszyl(id, x, y) { // prawda: ruch już obsłużony
+  if (!palce.has(id)) return true; palce.set(id, [x, y]); if (szczypta) { prowadz(); return true; }
+  if (dotyk) { const [a, b] = dotyk; if (Math.hypot(x - a, y - b) < 8) return true; clearTimeout(zegarDotyku); dotyk = null; zacznij(a, b, false, 18); }
+  return !gest;
+}
+function palecWGore(id, x, y) {
+  clearTimeout(zegarDotyku); palce.delete(id); if (szczypta) { if (palce.size < 2) { szczypta = null; pamietaj(); } else zlap(); return; }
+  if (dotyk && x !== undefined) { const [a, b] = dotyk; dotyk = null; zacznij(a, b, false, 18); podnies(a, b); } else if (gest) podnies(x ?? gest.ost[0], y ?? gest.ost[1]); dotyk = kursor = null; zywe = true;
+}
+function wycofaj() { mapa = gest.przed; gest = trzyma = null; spada.clear(); okruchy = []; policz(); brudne = true; }
+const para = () => { const [[a, b], [c, d]] = [...palce.values()]; return { x: (a + c) / 2, y: (b + d) / 2, d: Math.max(24, Math.hypot(c - a, d - b)), k: Math.atan2(d - b, c - a) }; };
+function zlap() { szczypta = { ...para(), kx: cel.x, ky: cel.y, ka: cel.a }; samo = false; }
+function prowadz() {
+  const s = szczypta, p = para(), a = Math.min(70, Math.max(3, s.ka * p.d / s.d)), f = a / s.ka, k = Math.atan2(Math.sin(p.k - s.k), Math.cos(p.k - s.k));
+  kx = cel.x = p.x - (s.x - s.kx) * f; ky = cel.y = p.y - (s.y - s.ky) * f; ka = cel.a = a; brudne = true; if (Math.abs(k) > .65) { obroc(Math.sign(k), p.x, p.y); zlap(); }
+}
+
+/* ---- widok ---- */
+function obroc(o, px = W / 2, py = H / 2) { // ćwierć obrotu wokół punktu, na który patrzysz; cała mapa zostaje cała
+  if (gest) return; const a = (px - cel.x) / cel.a, b = (py - cel.y) / cel.a, u = b + a / 2, v = b - a / 2, [p, q] = o > 0 ? [N - v, u] : [v, N - u];
+  obrot = (obrot + o + 4) % 4; spada.clear(); okruchy = []; policz(); kursor = trzyma = null; brudne = true; cel.x = px - (p - q) * cel.a; cel.y = py - (p + q) * cel.a / 2; if (samo) cala(true); else { kx = cel.x; ky = cel.y; ka = cel.a; } pamietaj();
+}
+function cala(od) { // cała mapa, największa, jaka mieści się w oknie i nie wchodzi pod żaden guzik
+  samo = true; const M = Math.max(6, Math.min(W, H) * .018), g = new Float32Array(2 * N).fill(99), d = new Float32Array(2 * N).fill(-99), r = pole.getBoundingClientRect();
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) for (const b of [u - v + N - 1, u - v + N]) { g[b] = Math.min(g[b], (u + v) / 2 - cienW[v * N + u] * K); d[b] = Math.max(d[b], (u + v) / 2 + 1 + .55 * K); } // obrys tego, co stoi, w połówkach kafla
+  const guz = [...pole.querySelectorAll('.grupa')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.left - r.left - M, q.right - r.left + M, q.top - r.top - M, q.bottom - r.top + M]);
+  const miejsce = (a, cx, omijaj) => { let mn = -1e9, mx = 1e9; for (let b = 0; b < 2 * N; b++) { const x = cx + (b - N) * a; let od = M, po = H - M; if (omijaj) for (const [l, p, t, n] of guz) if (p > x && l < x + a) (t + n) / 2 < H / 2 ? od = Math.max(od, n) : po = Math.min(po, t); mn = Math.max(mn, od - g[b] * a); mx = Math.min(mx, po - d[b] * a); } return [mn, mx]; };
+  const naj = (cx, omijaj) => { let lo = 1, hi = Math.max(1, (Math.min(cx, W - cx) - M) / N); for (let i = 0; i < 20; i++) { const a = i ? (lo + hi) / 2 : hi, [mn, mx] = miejsce(a, cx, omijaj); if (mn <= mx) { lo = a; if (!i) break; } else hi = a; } return lo; };
+  let cx = W / 2, a = naj(cx, true), omijaj = true; for (let i = -12; i <= 12; i++) { const x = W / 2 + i * W / 50, q = naj(x, true); if (q > a * 1.04) { a = q; cx = x; } } // środek, chyba że obok jest wyraźnie więcej miejsca
+  const luzem = naj(W / 2, false); if (a < luzem * .6) { a = luzem * .8; cx = W / 2; omijaj = false; } // okno tak małe, że omijanie guzików zrobiłoby z mapy znaczek
+  const [mn, mx] = miejsce(a, cx, omijaj), y = (H - (Math.min(...g) + Math.max(...d)) * a) / 2; cel.a = a; cel.x = cx; cel.y = mn <= mx ? Math.min(mx, Math.max(mn, y)) : y; if (od) { kx = cel.x; ky = cel.y; ka = cel.a; } brudne = true;
+}
 const pisze = e => /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
 addEventListener('keydown', e => {
   if (pisze(e)) { if (e.key === 'Escape') zamknijWczyt(); return; } const k = e.key.toLowerCase();
@@ -369,35 +504,39 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); spacja = true; pole.classList.add('reka'); return; }
   if (/^[0-9]$/.test(k)) return wybierz(KLOCKI[k === '0' ? 9 : k - 1][0]);
   const n = NARZ.find(q => q[2].toLowerCase() === k); if (n) return narzedzie(n[0]);
-  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, rozm - 2)); else if (k === ']') pedzel(Math.min(5, rozm + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') zamknijWczyt();
+  if (k === 'q') obroc(-1); else if (k === 'e') obroc(1); else if (k === '[') pedzel(Math.max(1, biezacy() - 2)); else if (k === ']') pedzel(Math.min(5, biezacy() + 2)); else if (k === 'home') { cala(); pamietaj(); } else if (k === 'escape') { zamknijWczyt(); menu(false); }
 });
 addEventListener('keyup', e => { if (e.code === 'Space') { spacja = false; pole.classList.remove('reka'); } if (e.key === 'Alt') e.preventDefault(); });
 addEventListener('blur', () => { spacja = false; pole.classList.remove('reka'); });
 
 /* ---- guziki i paleta ---- */
-for (const [id, n, k] of NARZ) { const b = document.createElement('button'), s = document.createElement('kbd'); b.dataset.n = id; s.textContent = k; b.append(n, s); b.onclick = () => narzedzie(id); $('narzedzia').append(b); }
+for (const b of document.querySelectorAll('[data-znak]')) b.prepend(znak(b.dataset.znak));
+for (const [id, n, k, opis] of NARZ) { const b = document.createElement('button'), m = document.createElement('span'), s = document.createElement('kbd'); b.dataset.n = id; b.title = n + ': ' + opis + ' (' + k + ')'; b.setAttribute('aria-label', n); m.textContent = n; s.textContent = k; b.append(znak(id), m, s); b.onclick = () => narzedzie(id); $('narzedzia').append(b); }
 KLOCKI.forEach(([k, n], i) => {
-  const b = document.createElement('button'), c = document.createElement('canvas'); b.dataset.k = k; c.width = 108; c.height = 100; b.append(c, n); if (i < 10) { const s = document.createElement('kbd'); s.textContent = (i + 1) % 10; b.append(s); } b.onclick = () => wybierz(k); $('paleta').append(b);
+  const b = document.createElement('button'), c = document.createElement('canvas'), m = document.createElement('span'); b.dataset.k = k; c.width = 108; c.height = 100; m.textContent = n; b.title = n; b.setAttribute('aria-label', n); b.append(c, m); if (i < 10) { const s = document.createElement('kbd'); s.textContent = (i + 1) % 10; b.append(s); } b.onclick = () => wybierz(k); $('paleta').append(b);
   const g = c.getContext('2d'), stare = [kx, ky, ka], d = !!DEKOR[k]; [kx, ky, ka] = d ? [54, k === 'f' ? 38 : 58, k === 'f' ? 42 : 36] : [54, 44, 40];
   if (k === 'w') { klocek(g, 'p', 0, 0, -.6, 3, { lw: 1, pr: 1, gr: 1, m: 0 }); lewa(g, 'rgba(70,176,216,.86)', 0, 0, .1, .9); prawa(g, 'rgba(44,126,186,.9)', 0, 0, .1, .9); gora(g, '#62cbe2', 0, 0, .9); gora(g, 'rgba(255,255,255,.5)', 0, 0, .9, .2, .4, .62, .48, 0); }
   else if (d) { gora(g, '#83c95c', 0, 0, 0); dekor(g, k, 0, 0, 0, 3, 0, -1); } else klocek(g, k, 0, 0, 0, 3, { lw: 1, pr: 1, gr: 1, m: 0 });
   [kx, ky, ka] = stare;
 });
-function wybierz(k) { wybrany = k; for (const b of $('paleta').children) b.setAttribute('aria-pressed', b.dataset.k === k); if (narz === 'gumka') narzedzie('pedzel'); zywe = true; stan(); pamietaj(); }
-function narzedzie(n) { narz = n; for (const b of $('narzedzia').children) b.setAttribute('aria-pressed', b.dataset.n === n); zywe = true; }
-function pedzel(r) { rozm = r; for (const b of document.querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', +b.dataset.r === r); zywe = true; }
+function wybierz(k) { wybrany = k; for (const b of $('paleta').children) b.setAttribute('aria-pressed', b.dataset.k === k); if (narz === 'gumka' || teren()) narzedzie('pedzel'); zywe = true; stan(); pamietaj(); }
+function narzedzie(n) { narz = n; for (const b of $('narzedzia').children) b.setAttribute('aria-pressed', b.dataset.n === n); pedzel(biezacy()); }
+const biezacy = () => teren() ? rozmT : rozm; // klocki i teren pamiętają każde swój rozmiar pędzla
+function pedzel(r) { if (teren()) rozmT = r; else rozm = r; for (const b of document.querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', +b.dataset.r === r); zywe = true; }
 for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => pedzel(+b.dataset.r);
 function guziki() { $('cofnij').disabled = !historia.length; $('ponow').disabled = !cofniete.length; }
-let zegar; function mow(s, guzik) {
-  const o = $('mowi'); o.textContent = s; if (guzik) { const b = document.createElement('button'); b.textContent = guzik[0]; b.onclick = guzik[1]; o.append(b); }
-  o.classList.toggle('zguzikiem', !!guzik); o.classList.add('jest'); clearTimeout(zegar); zegar = setTimeout(cicho, guzik ? 14000 : 3600);
+let zegar; function mow(s, guzik, ms) {
+  const o = $('mowi'); o.textContent = s; if (guzik) { const b = document.createElement('button'); b.textContent = guzik[0]; b.onclick = () => { cicho(); guzik[1](); }; o.append(b); }
+  o.classList.toggle('zguzikiem', !!guzik); o.classList.add('jest'); clearTimeout(zegar); zegar = setTimeout(cicho, ms || (guzik ? 14000 : 3600));
 }
-const cicho = () => $('mowi').classList.remove('jest', 'zguzikiem');
+const cicho = () => $('mowi').classList.remove('jest');
+function menu(o) { $('mapowe').classList.toggle('otwarte', o); $('mapa').setAttribute('aria-expanded', o); }
+$('mapa').onclick = () => menu(!$('mapowe').classList.contains('otwarte')); $('wlewo').onclick = () => obroc(-1); $('wprawo').onclick = () => obroc(1); $('calosc').onclick = () => { cala(); pamietaj(); };
 function zamknijWczyt() { $('wczyt').hidden = true; $('otworz').setAttribute('aria-expanded', false); }
 $('cofnij').onclick = cofnij; $('ponow').onclick = ponow;
-$('nowa').onclick = () => { calosc(wyspa(1 + Math.floor(Math.random() * 9999)), 'nowa wyspa'); cala(); mow('Nowa wyspa. Poprzednią odzyskasz przez Ctrl+Z.'); };
+$('nowa').onclick = () => { calosc(wyspa(1 + Math.floor(Math.random() * 9999)), 'nowa wyspa'); cala(); mow('Nowa wyspa.', ['Wróć do poprzedniej', cofnij]); };
 $('otworz').onclick = () => { const o = $('wczyt').hidden; $('wczyt').hidden = !o; $('otworz').setAttribute('aria-expanded', o); if (o) $('wklej').focus(); };
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#wczyt') && b.id !== 'otworz') plotno.focus({ preventScroll: true }); });
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'mapa') menu(false); if (b && !b.closest('#wczyt') && b.id !== 'otworz') plotno.focus({ preventScroll: true }); });
 
 /* ---- zapis i odczyt ---- */
 function zapis() { const wiersze = []; for (let y = 0; y < N; y++) wiersze.push(mapa.slice(y * N, y * N + N).map(k => k || '.').join(' ')); return { format: 'mapa-klockow/1', nazwa, rozmiar: N, opis: 'Każdy wiersz to rząd kolumn; kolumna to litery klocków od dołu do góry, kropka to puste miejsce.', klocki: Object.fromEntries(KLOCKI.map(k => [k[0], k[1]])), wiersze }; }
@@ -410,7 +549,7 @@ function rozpakuj(d) {
 function wczytaj(txt) {
   try {
     const { m, obce, nazwa: n } = rozpakuj(JSON.parse(txt)); calosc(m, 'wczytano mapę', n); cala(); zamknijWczyt(); $('wklej').value = '';
-    mow('Wczytano mapę „' + nazwa + '”' + (obce ? ', pominięto nieznane klocki: ' + obce : '') + '. Poprzednią odzyskasz przez Ctrl+Z.');
+    mow('Wczytano mapę „' + nazwa + '”' + (obce ? ', pominięto nieznane klocki: ' + obce : '') + '.', ['Wróć do poprzedniej', cofnij]);
   } catch (e) { mow('Nie wczytano: ' + (e instanceof SyntaxError ? 'zapis jest niepełny albo to nie JSON' : e.message) + '.'); }
 }
 $('wczytaj').onclick = () => wczytaj($('wklej').value); $('zplik').onclick = () => $('plik').click();
@@ -442,24 +581,26 @@ addEventListener('jk:panel', () => pamietaj()); // szerokość i zwinięcie pale
 function pamietaj() { if (!gotowe) return; ruszone = true; if (pamieta() && !zegarPam) zegarPam = setTimeout(oddajPamieci, Math.max(250, 1000 - (performance.now() - kiedyPam))); }
 function oddajPamieci() {
   clearTimeout(zegarPam); zegarPam = 0; kiedyPam = performance.now(); const x = (W / 2 - cel.x) / cel.a, y = (H / 2 - cel.y) / cel.a;
-  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot }, wybrany, narz, rozm, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } } }).then(() => { brakPam = false; }, e => { if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
+  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot, samo }, wybrany, narz, rozm, rozmT, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } } }).then(() => { brakPam = false; }, e => { if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
 }
 function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wyspa na start
   if (!d || d.v !== 1 || !d.mapa || ruszone) return false;
   try { const r = rozpakuj(d.mapa), w = d.widok || {}; gotowe = false; mapa = r.m; nazwa = r.nazwa; obrot = [0, 1, 2, 3].includes(w.obrot) ? w.obrot : 0; spada.clear(); policz();
-    if (w.a >= 5 && w.a <= 70 && isFinite(w.u + w.v)) { ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } else cala(true);
+    // stan sprzed pola samo: widok, którego ręka nie ruszyła, poznaję po liczbach, które dawało dawne „pokaż całość”
+    const sam = w.samo ?? (Math.abs(w.u - w.v) < .001 && Math.abs(w.u - (N / 2 - 1.2 - 26 / w.a)) < .01);
+    if (!sam && w.a >= 3 && w.a <= 70 && isFinite(w.u + w.v)) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } else cala(true);
     if (d.panel) { if (d.panel.r > 0) BOK.dataset.jkRozmiar = d.panel.r; BOK.toggleAttribute('data-jk-zwiniety', !!d.panel.z); }
-    if (K_[d.wybrany]) wybierz(d.wybrany); if (NARZ.some(n => n[0] === d.narz)) narzedzie(d.narz); if ([1, 3, 5].includes(d.rozm)) pedzel(d.rozm);
+    if (K_[d.wybrany]) wybierz(d.wybrany); if (NARZ.some(n => n[0] === d.narz)) narzedzie(d.narz); if ([1, 3, 5].includes(d.rozm)) rozm = d.rozm; if ([1, 3, 5].includes(d.rozmT)) rozmT = d.rozmT; pedzel(biezacy());
     ostatnio = 'wróciła mapa z poprzedniego razu'; stan(); brudne = true; return true; } catch { return false; } finally { gotowe = true; }
 }
-function odNowa() { calosc(wyspa(START), 'od nowa'); cala(); clearTimeout(zegarPam); zegarPam = 0; if (pamieta()) popros({ type: 'remember', state: null }).catch(() => {}); mow('Wyspa od nowa. Poprzednią mapę odzyskasz przez Ctrl+Z.'); }
+function odNowa() { calosc(wyspa(START), 'od nowa'); cala(); clearTimeout(zegarPam); zegarPam = 0; if (pamieta()) popros({ type: 'remember', state: null }).catch(() => {}); mow('Wyspa od nowa.', ['Wróć do poprzedniej', cofnij]); }
 let zst; function stan() { clearTimeout(zst); zst = setTimeout(() => { // agent po drugiej stronie czatu widzi z tego, co jest na mapie i co się przed chwilą zmieniło
   const l = {}, wierzch = [], wysokosc = [];
   for (let y = 0; y < N; y++) { let a = '', b = ''; for (let x = 0; x < N; x++) { const k = mapa[y * N + x], e = k.at(-1); a += e || '.'; b += k.length.toString(36); if (e) l[K_[e].nazwa] = (l[K_[e].nazwa] || 0) + 1; } wierzch.push(a); wysokosc.push(b); }
   const top = Object.entries(l).sort((a, b) => b[1] - a[1]), z = zapis(), data = { format: 'mapa-klockow/stan/1', nazwa, rozmiar: N, klocki: z.klocki, wierzch, wysokosc, na_wierzchu: l, w_reku: K_[wybrany].nazwa, ostatnio }, pelny = { ...data, opis: z.opis, wiersze: z.wiersze };
   powiedz({ type: 'state', text: `Mapa „${nazwa}”, ${N} na ${N}: ${top.slice(0, 5).map(([n, c]) => n.toLowerCase() + ' ' + c).join(', ')}. Ostatnio: ${ostatnio}. W ręku: ${K_[wybrany].nazwa}.`.slice(0, 240), data: new Blob([JSON.stringify(pelny)]).size < 7800 ? pelny : data });
 }, 350); }
-function ubierz() { tlo = getComputedStyle(document.documentElement).getPropertyValue('--jk-tlo').trim() || '#0b0e1a'; brudne = true; }
+function ubierz() { tlo = getComputedStyle(document.documentElement).getPropertyValue('--jk-tlo').trim() || '#0b0e1a'; brudne = true; if (samo && ustawiony) cala(true); } // strój zmienia krój, więc i szerokość guzików
 addEventListener('message', e => {
   const m = e.data; if (!gospodarz || e.source !== gospodarz || !m || m.jaskinia !== 1) return;
   if (m.type === 'hi') { umie = m.umie || []; hello(); stan(); } else if (m.type === 'look') { ruch = m.ruch !== 0; setTimeout(ubierz, 60); } else if (m.type === 'visible') { schowane = !m.visible; brudne = true; if (schowane && zegarPam) oddajPamieci(); }
@@ -472,8 +613,10 @@ if (matchMedia('(prefers-reduced-motion:reduce)').matches) ruch = false;
 mapa = wyspa(START); policz(); ubierz(); wybierz('t'); narzedzie('pedzel'); pedzel(1); guziki(); gotowe = true;
 new ResizeObserver(() => {
   const r = pole.getBoundingClientRect(), w = W, h = H; W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); plotno.width = warstwa.width = W * dpr; plotno.height = warstwa.height = H * dpr;
-  if (!ustawiony) { ustawiony = true; cala(true); } else { const a = (W - w) / 2, b = (H - h) / 2; kx += a; cel.x += a; ky += b; cel.y += b; } brudne = true;
+  if (samo) { ustawiony = true; cala(true); } else { const a = (W - w) / 2, b = (H - h) / 2; kx += a; cel.x += a; ky += b; cel.y += b; } // widok ustawiony ręką zostaje: środek i przybliżenie te same
+  brudne = true; if (!schowane) rysuj(performance.now() / 1000); // od razu, bo zmiana rozmiaru czyści płótno i przy ciąganiu okna mapa by mrugała
 }).observe(pole);
+if (matchMedia('(pointer:coarse)').matches) setTimeout(() => { if (!ruszone && !$('mowi').classList.contains('jest')) mow('Palec buduje, dwa palce przesuwają, przybliżają i obracają. Przytrzymany palec bierze klocek z mapy.', null, 8000); }, 1200);
 requestAnimationFrame(klatka); hello();
 </script>
 </body>
