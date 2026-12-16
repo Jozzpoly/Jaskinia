@@ -187,7 +187,7 @@ export function rozmowa(m, kto = null) {
   const uwagi = slowa.filter((s) => jegoUwaga(s, wlasciciel, cudze))
     .sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1)).slice(0, NAJWIECEJ_UWAG);
   const pod = new Map(uwagi.map((u) => [u.id, []]));
-  for (const s of slowa) if (s.cechy.odpowiada_na && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
+  for (const s of slowa) if (s.cechy.odpowiada_na && s.cechy.reakcja !== true && pod.has(s.cechy.odpowiada_na)) pod.get(s.cechy.odpowiada_na).push(s);
   const stan = (u) => (u.cechy.oko && typeof u.cechy.oko === 'object' && u.cechy.oko.stan && typeof u.cechy.oko.stan === 'object' ? u.cechy.oko.stan : {});
   const podpis = (s) => (s.utworzyl === OBSERWATOR ? (s.cechy.od || 'agent') : s.utworzyl === wlasciciel ? 'Ty' : s.utworzyl);
   // co się dzieje z jego słowem: najnowsza odpowiedź, która niesie stan (jego własne dopiski stanu nie zmieniają)

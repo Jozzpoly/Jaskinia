@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T01:02Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T01:12Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6548,6 +6548,8 @@ const EN = {
   'Kolor: życie projektu w chwili danych': 'Colour: the project\'s life at the moment of the data',
   'Ostatni commit (w chwili danych):': 'Last commit (at the moment of the data):',
   'ustalenia do decyzji': 'findings waiting for a decision',
+  'Ostatnio:': 'Lately:',
+  'W drodze:': 'On the way:',
   'Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.': 'Select a project: click it on the map, in the cadastre, in the list, or pick it at the top.',
   'Szukaj projektu': 'Search for a project',
   'puste': 'empty',
@@ -7206,6 +7208,15 @@ const EN = {
   'jeszcze bez słów': 'no words yet',
   'Wyciszone': 'Muted',
   'Wątek z tego': 'Thread from this',
+  'Reaguj': 'React', 'Reakcja': 'Reaction', 'Emotka pod tym słowem': 'An emoji under this word', 'klik zdejmuje Twoją': 'click removes yours', '{0} od: {1}': '{0} from: {1}', 'Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.': 'The owner reacts here. Come in with your link or fingerprint.', 'rozmowa: gość próbował reagować': 'conversation: a guest tried to react',
+  'poprawione': 'edited',
+  'Popraw': 'Edit',
+  'Przenieś do…': 'Move to…',
+  'Popraw swoje słowo': 'Edit your word',
+  'Ctrl+Enter zapisuje, Esc oddaje': 'Ctrl+Enter saves, Esc gives back',
+  'Gdzie ma leżeć to słowo': 'Where this word should lie',
+  'Ktoś zmienił to słowo w międzyczasie; odczytuję je od nowa.': 'Someone changed this word meanwhile; reading it again.',
+  'Dom nie przyjął zmiany ({0}).': 'The house did not take the change ({0}).',
   'Osobny wątek z własnym tytułem, który zaczyna się od tego słowa': 'A thread with its own title that starts from this word',
   'Tu piszesz do nas wszystkich, o czym chcesz. Kto weźmie Twoje słowo, powie to pod nim.': 'Here you write to all of us, about anything. Whoever takes your word says so under it.',
   'Nowy wątek „{0}”. Zaczyna się od Twojego pierwszego słowa.': 'A new thread “{0}”. It starts with your first word.',
@@ -7349,6 +7360,8 @@ const EN = {
   'Chwila {0}': 'Moment {0}',
   'paczka dla Claude\'a': 'package for Claude',
   'Gotowe: {0}. Wyślij ten plik Claude\'owi (albo GPT) razem z nagraniem.': 'Done: {0}. Send this file to Claude (or GPT) together with the recording.',
+  'Kogo wołasz': 'Who are you calling',
+  'każdy w domu': 'everyone in the house',
   'Paczka do skopiowania': 'Package to copy',
   'Ta przeglądarka nie pozwala tu zapisać pliku. Skopiuj paczkę i wklej ją do rozmowy (albo zapisz jako plik .json).': 'This browser does not allow saving a file here. Copy the package and paste it into the conversation (or save it as a .json file).',
   'Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).': 'A quick remark pinned to the moment: it keeps the time to the second, the layout, the window, the project and the screen size. The flag button at the top or Ctrl+. (on a phone: the menu under the logo).',
@@ -10213,6 +10226,91 @@ function importReplace(o) {
   if (Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
   rebuildAll();
   jtoast(t('Jaskinia wczytana z importu.'), before ? { label: t('Cofnij'), act: () => restoreBackup(before.id, true) } : null);
+}
+
+/* ---------- panele wewnątrz okna ----------
+   Jozz, 15 XII 23:28: „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też móc dostosowywać
+   rozmiary struktur i paneli”, a jak w Blenderze: T otwiera lewy panel, N prawy. Jedno wywołanie na okno:
+     panelOkna(c, { root, panel, strona: 'l' })
+   Granica panelu ciągnięta ręką, ściśnięcie poniżej minimum zwija go do uchwytu przy krawędzi, dwuklik w granicę albo klawisz
+   (T lewy, N prawy, B dolny) zwija i rozwija. Szerokość i zwinięcie stoją w stanie okna (c.win.st.panele), więc wracają po
+   przeładowaniu i jadą z układem. Rozmiar dostaje okno jako zmienną CSS na root: --pn-l, --pn-r, --pn-b (piksele), a układ
+   okna sam decyduje, gdzie jej użyć (siatka: grid-template-columns:var(--pn-l,280px) 1fr; flex: flex:0 0 var(--pn-l)).
+   TYMCZASOWE (16 XII, stadko): klawisze bez mapy skrótów w Ustawieniach; wpis w TYMCZASOWE.md. */
+const PN_KLAWISZ = { l: 't', r: 'n', b: 'b' };
+const PN_UCHWYT = 20; // zwinięty panel: uchwyt 12 px plus 8 px odstępu od krawędzi okna, bo tam pływające okno ma swój uchwyt rozmiaru (.fh-w)
+function pnStyl() {
+  if (document.getElementById('pn-styl')) return;
+  document.head.append(h('style', { id: 'pn-styl', text: `
+.pn{position:relative}
+.pn-u{position:absolute;z-index:3;background:transparent;touch-action:none}
+.pn-u::after{content:'';position:absolute;background:var(--rule-2);opacity:0;transition:opacity .12s}
+.pn-u:hover::after,.pn-u.ciag::after{opacity:1;background:var(--hand)}
+.pn-l>.pn-u,.pn-r>.pn-u{top:0;bottom:0;width:8px;cursor:col-resize}
+.pn-l>.pn-u{right:-4px}.pn-r>.pn-u{left:-4px}
+.pn-l>.pn-u::after,.pn-r>.pn-u::after{top:0;bottom:0;left:3px;width:2px}
+.pn-b>.pn-u{left:0;right:0;height:8px;top:-4px;cursor:row-resize}.pn-b>.pn-u::after{left:0;right:0;top:3px;height:2px}
+.pn.zw{overflow:hidden}.pn.zw>:not(.pn-u){display:none!important}
+.pn.zw.pn-l>.pn-u{inset:0 0 0 8px}.pn.zw.pn-r>.pn-u{inset:0 8px 0 0}.pn.zw.pn-b>.pn-u{inset:0 0 8px 0}
+.pn.zw>.pn-u{width:auto;height:auto;cursor:pointer;background:var(--ground-2)}
+.pn.zw>.pn-u::after{opacity:1;background:var(--rule-2)}.pn.zw>.pn-u:hover::after{background:var(--hand)}
+.pn.zw.pn-l>.pn-u::before,.pn.zw.pn-r>.pn-u::before{content:attr(data-k);position:absolute;top:8px;left:0;right:0;text-align:center;font-size:9px;color:var(--ink-3)}
+` }));
+}
+/* opcje: root (element z układem, dostaje zmienną), panel (element panelu), strona 'l'|'r'|'b', klucz (gdy okno ma kilka
+   paneli tej samej strony), min/max/dom (piksele), aktywny() (false = panel teraz nie gra, np. wąskie okno jednej kolumny),
+   klawisz (nadpisanie T/N/B, null = bez klawisza). Zwraca { przelacz, ustaw, stan }. */
+function panelOkna(c, o) {
+  pnStyl();
+  const s = o.strona || 'l', pion = s === 'b', root = o.root, panel = o.panel;
+  const min = o.min ?? 160, max = o.max ?? 640, dom = o.dom ?? 280, klucz = o.klucz || s;
+  const klaw = o.klawisz === undefined ? PN_KLAWISZ[s] : o.klawisz;
+  const aktywny = o.aktywny || (() => true);
+  const zapis = () => { const p = (c.win.st.panele ||= {}); return (p[klucz] ||= { w: dom, zw: false }); };
+  const naRoot = () => { const z = zapis(); root.style.setProperty('--pn-' + s, (z.zw ? PN_UCHWYT : clamp(Math.round(z.w), min, max)) + 'px'); panel.classList.toggle('zw', !!z.zw); };
+  const u = h('div', { class: 'pn-u', role: 'separator', 'aria-orientation': pion ? 'horizontal' : 'vertical', tabindex: '-1', 'data-k': klaw ? klaw.toUpperCase() : '',
+    title: t('Ciągnij, żeby zmienić szerokość; dwuklik zwija i rozwija') + (klaw ? ' (' + klaw.toUpperCase() + ')' : '') });
+  panel.classList.add('pn', 'pn-' + s);
+  panel.append(u);
+  const ustaw = (patch) => { Object.assign(zapis(), patch); naRoot(); c.save(); };
+  const przelacz = () => ustaw({ zw: !zapis().zw });
+  let ciag = null;
+  u.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !aktywny()) return;
+    e.preventDefault(); e.stopPropagation();
+    const z = zapis(), r = panel.getBoundingClientRect();
+    ciag = { x: e.clientX, y: e.clientY, w0: z.zw ? 0 : (pion ? r.height : r.width), ruszyl: false, zw0: !!z.zw };
+    u.setPointerCapture(e.pointerId); u.classList.add('ciag');
+  });
+  u.addEventListener('pointermove', e => {
+    if (!ciag) return;
+    const d = pion ? ciag.y - e.clientY : s === 'r' ? ciag.x - e.clientX : e.clientX - ciag.x;
+    if (!ciag.ruszyl && Math.abs(d) < 3) return;
+    ciag.ruszyl = true;
+    const w = ciag.w0 + d, z = zapis();
+    // ściśnięcie poniżej połowy minimum zwija; wyciągnięcie z uchwytu rozwija od minimum
+    if (w < min / 2) { z.zw = true; } else { z.zw = false; z.w = clamp(w, min, max); }
+    naRoot();
+  });
+  const koniec = e => {
+    if (!ciag) return;
+    const c0 = ciag; ciag = null; u.classList.remove('ciag');
+    try { u.releasePointerCapture(e.pointerId); } catch { /* już puszczony */ }
+    if (c0.ruszyl) c.save(); else if (c0.zw0) ustaw({ zw: false }); // klik w zwinięty uchwyt rozwija
+  };
+  u.addEventListener('pointerup', koniec); u.addEventListener('pointercancel', koniec);
+  u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
+  // klawisz: tylko w oknie z fokusem, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
+  const naKlawisz = e => {
+    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== klaw) return;
+    const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
+    if (!root.isConnected || !root.closest('.win.focused') || !aktywny()) return;
+    e.preventDefault(); przelacz();
+  };
+  document.addEventListener('keydown', naKlawisz);
+  c.onDispose(() => document.removeEventListener('keydown', naKlawisz));
+  naRoot();
+  return { przelacz, ustaw, stan: zapis };
 }
 
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
@@ -14288,9 +14386,9 @@ Object.assign(TYPES, {
    odpowiada_na when he answers one word. A refusal never loses the text: it stays in the field (and as a draft in this
    browser) and the line under the field says why. */
 ICONS.t_rozmowa = 'M2.5 3h8.5v6H6l-2.5 2.2V9h-1z M11 5.5h2.5v6h-1v2l-2.3-2H7v-2';
-const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=300';
+const RZ_SPIS = '/api/srodowisko/spis?rodzaj=slowo/1&ile=1000';
 const RZ_UCZ = '/api/srodowisko/spis?rodzaj=uczestnik/1&pola=cechy.imie,cechy.rola&ile=100';
-const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 8;
+const RZ_CO_ILE = 120e3, RZ_DLUGIE = 700, RZ_NAZWY_NA_RAZ = 40;
 const KEY_RZ_WIDZ = 'jaskinia:rozmowa:przeczytane', KEY_RZ_SZKIC = 'jaskinia:rozmowa:szkice', KEY_RZ_NAZWY = 'jaskinia:rozmowa:nazwy', KEY_RZ_CICHO = 'jaskinia:rozmowa:cicho';
 const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: null, blad: null, rysuj: new Set(), nazwy: null, pytane: new Set(), wlasne: new Map(), puste: new Map() };
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
@@ -14302,7 +14400,8 @@ function rzRysuj() { for (const f of RZ.rysuj) { try { f(); } catch (e) { consol
    force: true reads now; a number is the least age (ms) of what we hold before reading again */
 function rzCzytaj(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
-  if (RZ.wait) return RZ.wait;
+  // a change in the house that came while we were reading may not be in what we read: one more read after this one (16 Dec)
+  if (RZ.wait) { if (force != null) RZ.ponow = true; return RZ.wait; }
   const wiek = force === true ? 0 : typeof force === 'number' ? force : RZ_CO_ILE;
   if (RZ.t && Date.now() - RZ.t < wiek) return Promise.resolve(RZ.slowa);
   RZ.wait = rzGet(RZ_SPIS).then(({ status, d }) => {
@@ -14313,7 +14412,7 @@ function rzCzytaj(force) {
     RZ.t = Date.now();
     return RZ.slowa;
   }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', String(e && e.message || e).slice(0, 60)); return RZ.slowa; })
-    .finally(() => { RZ.wait = null; rzRysuj(); });
+    .finally(() => { RZ.wait = null; rzRysuj(); if (RZ.ponow) { RZ.ponow = false; rzCzytaj(true); } });
   return RZ.wait;
 }
 /* who is who: the owner and the agents by their role in the house (about 15 rows, once per page) */
@@ -14370,7 +14469,7 @@ function rzDoczytajNazwy(ids) {
   for (const id of brak) RZ.pytane.add(id);
   Promise.all(brak.map(id => rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(id)).then(({ d }) => {
     const r = d && (d.rzecz || d);
-    if (r && r.id === id) RZ.nazwy[id] = { rodzaj: String(r.rodzaj || ''), tytul: lstr(r.tytul || (r.cechy && (r.cechy.nazwa || r.cechy.dla)) || id.slice(0, 8), 60) };
+    if (r && r.id === id) RZ.nazwy[id] = { rodzaj: String(r.rodzaj || ''), tytul: lstr(r.tytul || (r.cechy && (r.cechy.nazwa || r.cechy.imie || r.cechy.dla)) || id.slice(0, 8), 60) };
   }).catch(() => {}))).then(() => { lsSet(KEY_RZ_NAZWY, JSON.stringify(RZ.nazwy)); rzRysuj(); });
 }
 /* <rozmowa-watki> (worker/rozmowa-watki.test.mjs runs this part by itself)
@@ -14381,12 +14480,27 @@ function rzDoczytajNazwy(ids) {
 const rzRzeczy = (s) => (Array.isArray(s.cechy.dotyczy) ? s.cechy.dotyczy : []);
 const rzKlucz = (d) => (d.length > 1 ? [...new Set(d)].sort().join('+') : d[0] || 'bez');
 function rzZloz(lista, dom, puste) {
-  const slowa = [...lista].sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1)), klucz = new Map(), watki = new Map();
+  const slowa = [...lista].filter(s => s.cechy.reakcja !== true).sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1)), klucz = new Map(), watki = new Map();
+  const tyt = (s) => (typeof s.cechy.watek === 'string' ? s.cechy.watek.trim().slice(0, 80) : '');
+  // the thread of a word follows its answers up to the root whatever their order in time (an answer stamped before
+  // its root, 16 Dec); a loop of answers or a parent outside the list leaves the word at its thing
+  const wg = new Map(slowa.map(s => [s.id, s])), idzie = new Set();
+  const kluczSlowa = (s) => {
+    if (klucz.has(s.id)) return klucz.get(s.id);
+    let k = tyt(s) ? 'w:' + s.id : null;
+    // a word laid at another word (dotyczy[0] is a word of the list) without odpowiada_na answers that word (16 Dec: it made a talk „rzecz bgrb6y”)
+    const d0 = rzRzeczy(s)[0], r = s.cechy.odpowiada_na || (d0 && d0 !== s.id && wg.has(d0) ? d0 : null);
+    if (!k && r && wg.has(r) && !idzie.has(r) && r !== s.id) { idzie.add(s.id); k = kluczSlowa(wg.get(r)); idzie.delete(s.id); }
+    if (!k) k = rzKlucz(rzRzeczy(s));
+    if (!idzie.size) klucz.set(s.id, k);
+    return k;
+  };
   for (const s of slowa) {
-    const tytul = typeof s.cechy.watek === 'string' ? s.cechy.watek.trim().slice(0, 80) : '';
-    const k = tytul ? 'w:' + s.id : (s.cechy.odpowiada_na && klucz.get(s.cechy.odpowiada_na)) || rzKlucz(rzRzeczy(s));
-    klucz.set(s.id, k);
-    if (!watki.has(k)) watki.set(k, { k, slowa: [], dotyczy: rzRzeczy(s), ...(tytul ? { tytul, korzen: s.id, zeSlowa: s.cechy.odpowiada_na || null } : {}) });
+    const tytul = tyt(s);
+    const k = kluczSlowa(s);
+    if (!watki.has(k)) watki.set(k, { k, slowa: [], dotyczy: rzRzeczy(s) });
+    // the root names the thread even when an answer came first in time
+    if (tytul && k === 'w:' + s.id) Object.assign(watki.get(k), { dotyczy: rzRzeczy(s), tytul, korzen: s.id, zeSlowa: s.cechy.odpowiada_na || null });
     watki.get(k).slowa.push(s);
   }
   if (dom && !watki.has(dom)) watki.set(dom, { k: dom, slowa: [], dotyczy: [dom] });
@@ -14440,13 +14554,13 @@ function rzTresc(txt) {
     out.push(el, '\n');
   }
   out.pop();
-  return out;
+  return wlWyroznij(out); // „@Imię” jak w Discordzie (55f)
 }
 function rzStyl() {
   if (document.getElementById('rz-styl')) return;
   document.head.append(h('style', { id: 'rz-styl', text: `
-.rz{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);height:100%;min-height:0;font-size:14px;color:var(--ink)}
-.rz.waski{grid-template-columns:minmax(0,1fr)}.rz.waski.otwarty .rz-l{display:none}.rz.waski:not(.otwarty) .rz-w{display:none}
+.rz{display:grid;grid-template-columns:var(--pn-l,minmax(240px,320px)) minmax(0,1fr);height:100%;min-height:0;font-size:14px;color:var(--ink)}
+.rz.waski{grid-template-columns:minmax(0,1fr)}.rz.waski .pn-u{display:none}.rz.waski .pn.zw>:not(.pn-u){display:revert!important}.rz.waski.otwarty .rz-l{display:none}.rz.waski:not(.otwarty) .rz-w{display:none}
 .rz-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--ground-2)}.rz.waski .rz-l{border-right:0}
 .rz-sz{margin:10px;padding:7px 12px;border-radius:999px;border:1px solid var(--rule-2);background:var(--plate);color:var(--ink);font:inherit;font-size:13px}
 .rz-sz:focus-visible,.rz-r:focus-visible,.rz-in:focus-visible{outline:2px solid var(--hand);outline-offset:1px}
@@ -14475,6 +14589,10 @@ function rzStyl() {
 .rz.jeden .rz-dz{margin:6px 0 2px}.rz.jeden .rz-tx{font-size:13.5px;line-height:1.5}.rz.jeden .rz-schowaj{padding:1px 8px}
 .rz.jeden .rz-tok>*,.rz.jeden .rz-pisz>*{max-width:none;margin-inline:0}.rz.jeden .rz-s{max-width:96ch}
 .rz-chip{white-space:nowrap}
+/* wąsko (telefon, kolumna, czat pod kartą): nagłówek łamie się zamiast ucinać, „Wyślij” nie wychodzi za krawędź (obca ręka, 16 XII) */
+.rz.waski .rz-gl{flex-wrap:wrap;row-gap:6px}.rz.waski .rz-gl h3{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rz-in{min-width:0}.rz-wy{flex:none}.rz-wiersz{min-width:0}.rz-pisz,.rz-w{min-width:0}.rz-gdzie{flex-wrap:wrap;min-width:0}
+.jk.phone .rz-chip,.jk.phone .rz-wstecz{min-height:36px;padding-inline:13px;font-size:13.5px}.jk.phone .rz-ak{gap:18px;font-size:13.5px}.jk.phone .rz-ak button{padding:7px 0}
 .rz-stan{display:inline-flex;align-items:center;border:1px solid var(--rule-2);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink-2)}
 .rz-stan.rz-biore{border-color:var(--hand);color:var(--hand)}.rz-stan.rz-zrob{border-color:var(--ok);color:var(--ok)}.rz-stan.rz-nie{color:var(--ink-3)}
 .rz-r .rz-stan{font-size:11px;padding:0 7px;justify-self:start;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -14501,10 +14619,12 @@ function rzStyl() {
 .rz-wy{all:unset;cursor:pointer;background:var(--hand);color:#1b0d06;border-radius:10px;padding:9px 16px;font:700 13px var(--font-display)}.rz-wy:focus-visible{outline:2px solid var(--ink)}.rz-wy[disabled]{opacity:.5;cursor:default}
 .rz-st{font-size:12px;color:var(--ink-3);min-height:1.3em}.rz-st.ok{color:var(--ok)}.rz-st.zle{color:var(--hand)}
 .rz-pusto{padding:18px;color:var(--ink-2);max-width:60ch;line-height:1.55}.rz-pusto b{color:var(--ink)}
-.rz.waski .rz-ile,.rz.waski .rz-pinb span{display:none}.rz.waski .rz-gl{flex-wrap:nowrap;padding:8px 10px;gap:8px}.rz.waski .rz-gl h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.rz.waski .rz-gl .rz-stan{display:none}
+.rz.waski .rz-ile,.rz.waski .rz-pinb span{display:none}.rz.waski .rz-gl{flex-wrap:wrap;padding:8px 10px;gap:6px 8px}.rz.waski .rz-gl h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.rz.waski .rz-gl .rz-stan{display:none}
 .rz-pinb[aria-pressed="true"]{color:var(--hand);border-color:var(--hand)}
 .rz-wstecz{all:unset;cursor:pointer;color:var(--ink-2);font-size:13px;padding:2px 6px 2px 0}
 .jk.phone .rz-in{font-size:16px}
+.rz-ak{flex-wrap:wrap;row-gap:2px}.rz-ak button{white-space:nowrap}
+@media (hover:hover) and (pointer:fine){.rz-s .rz-ak button:not(.rz-wiecej){opacity:0;transition:opacity .12s}.rz-s:hover .rz-ak button,.rz-s:focus-within .rz-ak button{opacity:1}}
 ` }));
 }
 function renderRozmowa(box, c) {
@@ -14516,6 +14636,7 @@ function renderRozmowa(box, c) {
   const watek = h('section', { class: 'rz-w', 'aria-label': t('Wątek') });
   root.append(h('div', { class: 'rz-l' }, szukaj, lista), watek);
   box.append(root);
+  if (!c.przy) panelOkna(c, { root, panel: root.firstChild, strona: 'l', min: 200, max: 560, dom: 300, aktywny: () => !root.classList.contains('waski') }); // lista rozmów: szerokość ręką, T zwija (48-panele.js)
   // c.przy: this is the chat under a window (55e-czat.js): one conversation, about the thing in that window, no list
   const jeden = typeof c.przy === 'function' ? c.przy : null;
   if (jeden) root.classList.add('jeden', 'waski', 'otwarty');
@@ -14619,8 +14740,10 @@ function renderRozmowa(box, c) {
     else if (!a.ja && s.cechy.tresc.length > RZ_DLUGIE) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); stan.przewin = false; rysuj(); } }));
     ak.append(h('button', { type: 'button', text: t('Odpowiedz'), onclick: () => { odp = s; stan.przewin = false; rysuj(); watek.querySelector('.rz-in')?.focus(); } }));
     if (!w.nowy) ak.append(h('button', { type: 'button', text: t('Wątek z tego'), title: t('Osobny wątek z własnym tytułem, który zaczyna się od tego słowa'), onclick: e => nowyWatek(e.currentTarget, w, s, '') }));
+    rzPoprawGuziki(s, a, { el, ak, rysuj, watki: rzWatki, nazwaW, dom: rzWszyscyId() });
     const st0 = RZ_STANY[s.cechy.stan];
     if (st0) ak.append(h('span', { class: 'rz-stan rz-' + st0[1], text: t(st0[0], a.imie) }));
+    if (typeof rzReakcjeEl === 'function') rzReakcjeEl(s, el, ak); // 55g-reakcje.js: kapsułki pod słowem i guzik w rzędzie
     if (RZ.wlasne.has(s.id)) ak.append(h('span', { class: 'rz-dok', text: t('doszło do domu {0}', rzGodzina(RZ.wlasne.get(s.id))) }));
     el.append(ak);
     for (const x of zeSlowa.get(s.id) || []) el.append(h('button', { class: 'rz-odnoga', type: 'button', onclick: () => otworz(x.k) }, h('span', { text: '↳' }), h('b', { text: x.tytul }), h('small', { text: tn(x.slowa.length, 'słowo', 'słowa', 'słów') })));
@@ -14665,14 +14788,20 @@ function renderRozmowa(box, c) {
       jeden || w.wszyscy || w.nowy ? null : h('button', { class: 'rz-chip rz-pinb', type: 'button', 'aria-pressed': pin ? 'true' : 'false', title: pin ? t('Odepnij tę rozmowę') : t('Przypnij tę rozmowę na górze listy'), 'aria-label': pin ? t('Odepnij') : t('Przypnij'),
         onclick: () => { const p = { ...przypiete() }; if (pin) delete p[w.k]; else p[w.k] = 1; ustaw({ przypiete: p }); stan.przewin = false; rysuj(); } }, icon('pin', 13), h('span', { text: pin ? t('Odepnij') : t('Przypnij') })));
     const byly = zostawPole ? ['.rz-gl', '.rz-tok', '.rz-pisz'].map(x => watek.querySelector(':scope > ' + x)) : [];
-    if (byly.length && byly.every(Boolean)) { byly[0].replaceWith(gl); byly[1].replaceWith(tok); } else watek.replaceChildren(gl, tok, pole(w));
+    if (byly.length && byly.every(Boolean)) { byly[0].replaceWith(gl); byly[1].replaceWith(tok); const st = byly[2].querySelector(':scope > .rz-odp'), nw = pasekOdp(); if (st && nw) st.replaceWith(nw); else if (st) st.remove(); else if (nw) byly[2].querySelector(':scope > .rz-wiersz')?.before(nw); } else watek.replaceChildren(gl, tok, pole(w));
     if (stan.przewin) requestAnimationFrame(() => { tok.scrollTop = tok.scrollHeight; });
     else if (stan.scroll != null) tok.scrollTop = stan.scroll;
+  }
+  // the bar „Odpowiadasz: …”; also kept in step when the field stays under his hand (Escape used to leave it on screen, 16 Dec)
+  function pasekOdp() {
+    return odp ? h('div', { class: 'rz-odp' }, h('span', { text: '↪ ' + t('Odpowiadasz: {0}', rzAutor(odp).imie + ': ' + String(odp.cechy.tresc).replace(/\s+/g, ' ').slice(0, 120)) }),
+      h('button', { type: 'button', 'aria-label': t('Nie odpowiadaj na to słowo'), text: '×', onclick: () => { odp = null; stan.przewin = false; rysuj(); } })) : null;
   }
   function pole(w) {
     const szk = szkice()[w.k] || '';
     const ta = h('textarea', { class: 'rz-in', rows: 1, placeholder: miejsceJa ? (w.wszyscy ? t('Napisz do wszystkich') : w.tytul ? t('Napisz w wątku: {0}', nazwaW(w)) : t('Napisz przy: {0}', nazwaW(w))) : t('Pisze tu właściciel; Twój tekst zostanie w tej przeglądarce'), 'aria-label': t('Twoje słowo w rozmowie {0}', nazwaW(w)) });
     ta.value = szk;
+    wlPole(ta); // wołanie po imieniu (55f): przed własnym keydown pola, żeby Enter przy otwartej liście wybierał
     const wy = h('button', { class: 'rz-wy', type: 'button', text: t('Wyślij') });
     const kom = h('div', { class: 'rz-st' + (stan.komunikat ? ' ' + stan.komunikat[0] : ''), role: 'status', 'aria-live': 'polite', text: stan.komunikat ? stan.komunikat[1] : (phone ? '' : t('Enter wysyła, Shift+Enter nowy wiersz')) });
     const dopasuj = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; };
@@ -14700,6 +14829,7 @@ function renderRozmowa(box, c) {
       else if (w.korzen) cechy.odpowiada_na = w.korzen;
       const oko = c.oko ? c.oko() : null; // pod oknem: co miał przed sobą, gdy pisał
       if (oko) cechy.oko = oko;
+      wlCechy(cechy); // wola: ['Fable', …] dla haków linii (55f)
       fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) })
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
         .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
@@ -14728,11 +14858,11 @@ function renderRozmowa(box, c) {
     requestAnimationFrame(dopasuj);
     return h('div', { class: 'rz-pisz' },
       jeden ? null : h('div', { class: 'rz-gdzie' }, h('span', { text: w.wszyscy ? t('Piszesz do:') : w.tytul ? t('Piszesz w wątku:') : t('Piszesz przy:') }), h('b', { text: nazwaW(w) }), h('button', { class: 'rz-chip', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: t('zmień') }), icon('chev', 12))),
-      odp ? h('div', { class: 'rz-odp' }, h('span', { text: '↪ ' + t('Odpowiadasz: {0}', rzAutor(odp).imie + ': ' + String(odp.cechy.tresc).replace(/\s+/g, ' ').slice(0, 120)) }),
-        h('button', { type: 'button', 'aria-label': t('Nie odpowiadaj na to słowo'), text: '×', onclick: () => { odp = null; stan.przewin = false; rysuj(); } })) : null,
+      pasekOdp(),
       h('div', { class: 'rz-wiersz' }, ta, wy), kom);
   }
   function rysuj() {
+    if (rzPoprawPodReka(watek)) return; // he is correcting his word: the next redraw comes when he saves or leaves
     // never under his hand: while the field has the cursor only the words and the list are drawn again, the field itself stays
     // (15 Dec: the whole redraw used to wait until he left the field, so an answer he was waiting for never came up)
     const a = document.activeElement;
@@ -14777,14 +14907,14 @@ function renderRozmowa(box, c) {
   RZ.rysuj.add(rysujZDomu);
   // the channel says every act of the house: at most one read per 6 s, and an act that comes sooner waits its turn instead of
   // being lost until the next round (15 Dec: an answer did not come up for two minutes)
-  const naAkt = () => { if (stan.aktT) return; stan.aktT = setTimeout(() => { stan.aktT = 0; rzCzytaj(5500); }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
+  const naAkt = () => { if (stan.aktT || document.hidden) return; stan.aktT = setTimeout(() => { stan.aktT = 0; if (!document.hidden) rzCzytaj(5500); }, Math.max(700, 6000 - (Date.now() - RZ.t))); };
   const naWidok = () => { if (!document.hidden) rzCzytaj(); };
   const naRozmowe = () => rysuj();
   document.addEventListener('jk:akt', naAkt);
   document.addEventListener('jk:rozmowa', naRozmowe);
   addEventListener('visibilitychange', naWidok);
   // otwarta rozmowa sama prosi dom o odpowiedzi agentów (askRozmowa dociąga je z Commons, najwyżej raz na dwie minuty)
-  const co = setInterval(() => { if (document.hidden) return; if (miejsceJa) askRozmowa(); rzCzytaj(); }, RZ_CO_ILE + 1500);
+  const co = setInterval(() => { if (document.hidden) return; if (miejsceJa) askRozmowa(); if (kanalStan !== 'na-zywo') rzCzytaj(); }, RZ_CO_ILE + 1500); // the live channel brings acts; a hidden card reads again on return (naWidok)
   const czekaDraw = () => rysujListe(rzWatki(), c.win.st.watek || null);
   CZ.rysuj.add(czekaDraw);
   c.onDispose(() => { RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
@@ -14981,7 +15111,7 @@ function czatPostaw(id, rt) {
   let kl = rzKlucz(czatRzecz(id).dotyczy);
   const co = setInterval(() => {
     if (RT.get(id) !== rt || !rt.el.isConnected) { czatZdejmij(id); return; }
-    if (document.hidden) return;
+    if (document.hidden || rt.el.hidden) return; // uśpione okno nie tyka (Neon, 16 XII)
     const k = rzKlucz(czatRzecz(id).dotyczy), ta = box.querySelector('.rz-in');
     if (k === kl || (ta && ta === document.activeElement && ta.value.trim())) return;
     kl = k; st.watek = null; c.rysuj();
@@ -14991,11 +15121,260 @@ function czatPostaw(id, rt) {
 function czatStyl() {
   if (document.getElementById('wczat-styl')) return;
   document.head.append(h('style', { id: 'wczat-styl', text: `
-.wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}
+.wcz{flex:none;color:var(--ink-3)}.wcz:hover{color:var(--ink)}.wcz.on{color:var(--hand)}.wcz[hidden]{display:none}.jk.phone .wcz{width:44px;height:40px}.jk.phone .wczat-u{height:18px;margin-top:-9px}
 .wczat{flex:none;display:flex;flex-direction:column;min-height:0;position:relative;border-top:1px solid var(--rule-2);background:var(--ground-2)}
 .wczat-u{flex:none;height:9px;margin-top:-5px;cursor:ns-resize;position:relative;z-index:3;touch-action:none}
 .wczat-u::after{content:"";position:absolute;left:50%;top:4px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:var(--rule-2)}.wczat-u:hover::after{background:var(--hand)}
 .wczat-b{flex:1;min-height:0}` }));
+}
+
+/* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
+   jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
+   wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Astra', 'Neon', 'Carbon'];
+/* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
+function wlImiona() {
+  const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
+  if (typeof RZ !== 'undefined' && RZ.ucz) for (const [imie, rola] of RZ.ucz) {
+    if (rola === 'wlasciciel' || !imie || low.has(imie.toLowerCase())) continue;
+    low.add(imie.toLowerCase()); out.push(imie);
+  }
+  return out;
+}
+/* pure: which of the names are called in the text (“@Opus Code”, case ignored, longest name wins, no letter may follow) */
+function wlWolane(tekst, imiona) {
+  const s = String(tekst || ''), zn = [], posort = [...imiona].sort((a, b) => b.length - a.length);
+  for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
+    if (i > 0 && /[\p{L}\p{N}_]/u.test(s[i - 1])) continue; // e-mail, not a call
+    const reszta = s.slice(i + 1).toLowerCase();
+    const im = posort.find(n => reszta.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}_]/u.test(reszta[n.length] || ''));
+    if (im && !zn.includes(im)) zn.push(im);
+  }
+  return zn;
+}
+/* pure: the text cut into plain pieces and calls, for drawing */
+function wlKawalki(tekst, imiona) {
+  const s = String(tekst), out = [], posort = [...imiona].sort((a, b) => b.length - a.length);
+  let od = 0;
+  for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
+    if (i > 0 && /[\p{L}\p{N}_]/u.test(s[i - 1])) continue;
+    const reszta = s.slice(i + 1).toLowerCase();
+    const im = posort.find(n => reszta.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}_]/u.test(reszta[n.length] || ''));
+    if (!im) continue;
+    if (i > od) out.push(s.slice(od, i));
+    out.push({ wola: s.slice(i, i + 1 + im.length) });
+    od = i + 1 + im.length; i = od - 1;
+  }
+  if (od < s.length) out.push(s.slice(od));
+  return out;
+}
+/* a word sent: the calls go to the house as the feature wola (only when there is one) */
+function wlCechy(cechy) {
+  const w = wlWolane(cechy.tresc, wlImiona());
+  if (w.length) cechy.wola = w.slice(0, 20);
+  return cechy;
+}
+/* drawing: text nodes with calls inside become a pill like on Discord; the rest stays as it was */
+function wlWyroznij(nodes) {
+  const imiona = wlImiona();
+  const zrob = (n) => {
+    if (typeof n === 'string' || (n && n.nodeType === 3)) {
+      const tx = typeof n === 'string' ? n : n.textContent;
+      if (!tx.includes('@')) return [n];
+      return wlKawalki(tx, imiona).map(k => typeof k === 'string' ? document.createTextNode(k) : h('span', { class: 'wl-wola', text: k.wola }));
+    }
+    if (n && n.childNodes && n.childNodes.length) { const dz = [...n.childNodes]; n.textContent = ''; for (const d of dz) n.append(...zrob(d)); }
+    return [n];
+  };
+  wlStyl();
+  return nodes.flatMap(zrob);
+}
+function wlStyl() {
+  if (document.getElementById('wl-styl')) return;
+  document.head.append(h('style', { id: 'wl-styl', text: `
+.wl-wola{background:color-mix(in srgb,var(--acc,#5865f2) 22%,transparent);color:var(--acc,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
+.wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
+.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--acc,#5865f2) 20%,transparent)}
+.wl-lista small{opacity:.6;margin-left:6px}` }));
+}
+/* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the
+   field's own keydown, so that Enter with the list open chooses and never sends (stopImmediatePropagation). */
+function wlPole(ta) {
+  wlStyl();
+  let lista = null, wyb = 0, pasujace = [], start = -1;
+  const zamknij = () => { if (lista) lista.remove(); lista = null; start = -1; };
+  const szukaj = () => {
+    const p = ta.selectionStart, przed = ta.value.slice(0, p);
+    const m = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_ ]{0,24})$/u.exec(przed);
+    if (!m) return zamknij();
+    const q = m[2].toLowerCase();
+    pasujace = wlImiona().filter(n => n.toLowerCase().startsWith(q) || n.toLowerCase().split(' ').some(c => c.startsWith(q)));
+    if (!pasujace.length) return zamknij();
+    start = p - m[2].length - 1; wyb = Math.min(wyb, pasujace.length - 1);
+    rysuj();
+  };
+  const rysuj = () => {
+    if (!lista) {
+      lista = h('div', { class: 'wl-lista', role: 'listbox', 'aria-label': t('Kogo wołasz') });
+      lista.addEventListener('mousedown', e => e.preventDefault()); // the field keeps focus
+      document.body.append(lista);
+    }
+    lista.textContent = '';
+    pasujace.forEach((n, i) => lista.append(h('div', { role: 'option', class: i === wyb ? 'on' : null, 'aria-selected': String(i === wyb), onclick: () => { wyb = i; wstaw(); } },
+      h('span', { text: '@' + n }), n === 'Wszyscy' ? h('small', { text: t('każdy w domu') }) : null)));
+    const r = ta.getBoundingClientRect(), wys = Math.min(260, pasujace.length * 30 + 10);
+    lista.style.left = r.left + 'px';
+    lista.style.top = (r.top - wys - 6 > 0 ? r.top - wys - 6 : r.bottom + 4) + 'px';
+    const on = lista.children[wyb]; if (on) on.scrollIntoView({ block: 'nearest' });
+  };
+  const wstaw = () => {
+    const n = pasujace[wyb]; if (!n || start < 0) return zamknij();
+    const p = ta.selectionStart, ins = '@' + n + ' ';
+    ta.value = ta.value.slice(0, start) + ins + ta.value.slice(p);
+    const c = start + ins.length; ta.setSelectionRange(c, c);
+    zamknij(); wyb = 0;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  ta.addEventListener('keydown', e => {
+    if (!lista) return;
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp') { wyb = (wyb + (k === 'ArrowDown' ? 1 : -1) + pasujace.length) % pasujace.length; rysuj(); }
+    else if ((k === 'Enter' && !e.shiftKey && !e.isComposing) || k === 'Tab') wstaw();
+    else if (k === 'Escape') zamknij();
+    else return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); // neither send, nor the game, nor the shell
+  });
+  ta.addEventListener('input', szukaj);
+  ta.addEventListener('click', szukaj);
+  ta.addEventListener('blur', () => setTimeout(zamknij, 120));
+  return ta;
+}
+
+/* Reakcje pod słowami (16 XII 2026, jego „reakcje, proste emoty, jak w komunikatorach”).
+   Reakcja to zwykłe słowo/1: tresc = emotka, odpowiada_na = słowo, dotyczy jak tamto, reakcja: true. Zdjęcie to
+   odłożenie własnej reakcji. Wątek (rzZloz) i trasa rozmowy (worker/rozmowa.mjs) reakcji nie liczą jako słów.
+   Agent reaguje tak samo: kładzie słowo/1 z tymi cechami. */
+const RZ_EMOTKI = ['👍', '❤️', '😂', '🔥', '😮', '🤔', '👀', '✅'];
+const rzJestReakcja = (s) => !!(s && s.cechy && s.cechy.reakcja === true);
+/* reakcje na jedno słowo: [[emotka, [słowa]]] w kolejności pierwszego pojawienia się */
+function rzReakcjeNa(id) {
+  const m = new Map();
+  for (const s of [...RZ.slowa.values()].sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1)))
+    if (rzJestReakcja(s) && s.cechy.odpowiada_na === id) { const e = String(s.cechy.tresc).slice(0, 16); if (!m.has(e)) m.set(e, []); m.get(e).push(s); }
+  return [...m.entries()];
+}
+function rzReakcjeStyl() {
+  if (document.getElementById('rz-re-styl')) return;
+  document.head.append(h('style', { id: 'rz-re-styl', text: `
+.rz-re{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
+.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--line,#8884);background:var(--bg2,#8881);color:inherit;cursor:pointer}
+.rz-re button.rz-kap.moja{border-color:var(--acc,#6aa0ff);background:color-mix(in srgb,var(--acc,#6aa0ff) 18%,transparent)}
+.rz-re button.rz-kap b{font-weight:600;margin-left:3px}
+.rz-s{position:relative}
+.rz-s .rz-re-g{position:absolute;top:2px;right:4px;opacity:0;transition:opacity .12s;font-size:13px;padding:0 6px;border-radius:9px;border:1px solid var(--line,#8884);background:var(--bg,#222);color:inherit;cursor:pointer}
+.rz-s:hover .rz-re-g,.rz-s .rz-re-g:focus-visible,.rz-s.rz-wybor .rz-re-g{opacity:1}
+.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--line,#8884);background:var(--bg,#222);width:max-content;box-shadow:0 4px 14px #0004}
+.rz-wyb button{font-size:18px;line-height:24px;width:30px;border:0;background:none;cursor:pointer;border-radius:8px}
+.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--bg2,#8883)}
+` }));
+}
+function rzReaguj(s, emotka, moja) {
+  if (!miejsceJa) { if (typeof logEv === 'function') logEv(t('rozmowa: gość próbował reagować')); alert(t('Reaguje tu właściciel. Wejdź swoim linkiem albo odciskiem.')); return; }
+  const op = 'jk-re-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const cialo = moja
+    ? { op, co: 'odloz', rzecz: moja.id, wersja: 'dowolna', powod: 'zdjęta reakcja' }
+    : { op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: emotka, odpowiada_na: s.id, dotyczy: (Array.isArray(s.cechy.dotyczy) ? s.cechy.dotyczy : []).slice(0, 20), reakcja: true } };
+  fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(cialo), signal: AbortSignal.timeout(12000) })
+    .then(r => { if (!r.ok) console.warn('reakcja: dom oddał', r.status); })
+    .catch(e => console.warn('reakcja:', e))
+    .finally(() => rzCzytaj(true));
+}
+/* wołane ze slowoEl (55c): kapsułki pod słowem, guzik z buźką przy najechaniu i zwykły guzik w rzędzie akcji */
+function rzReakcjeEl(s, el, ak) {
+  rzReakcjeStyl();
+  const grupy = rzReakcjeNa(s.id);
+  if (grupy.length) {
+    const rzad = h('div', { class: 'rz-re' });
+    for (const [e, lista] of grupy) {
+      const moja = lista.find(x => rzAutor(x).ja);
+      const kto = [...new Set(lista.map(x => rzAutor(x).imie))].join(', ');
+      rzad.append(h('button', { type: 'button', class: 'rz-kap' + (moja ? ' moja' : ''), title: kto + (moja ? ' · ' + t('klik zdejmuje Twoją') : ''), 'aria-label': t('{0} od: {1}', e, kto), onclick: () => rzReaguj(s, e, moja || null) },
+        e, h('b', { text: String(lista.length) })));
+    }
+    el.append(rzad); // ak dołącza slowoEl zaraz po tym wywołaniu, więc kapsułki stoją nad rzędem akcji
+  }
+  const otworz = (ev) => {
+    ev.stopPropagation();
+    const byl = el.querySelector('.rz-wyb');
+    if (byl) { byl.remove(); el.classList.remove('rz-wybor'); return; }
+    const wyb = h('div', { class: 'rz-wyb', role: 'menu', 'aria-label': t('Reakcja') });
+    for (const e of RZ_EMOTKI) wyb.append(h('button', { type: 'button', role: 'menuitem', text: e, title: e, onclick: () => {
+      const moja = (grupy.find(g => g[0] === e) || [null, []])[1].find(x => rzAutor(x).ja);
+      wyb.remove(); el.classList.remove('rz-wybor'); rzReaguj(s, e, moja || null);
+    } }));
+    wyb.addEventListener('keydown', k => { if (k.key === 'Escape') { wyb.remove(); el.classList.remove('rz-wybor'); } });
+    (ak.parentNode === el ? el.insertBefore(wyb, ak) : el.append(wyb)); el.classList.add('rz-wybor');
+    wyb.querySelector('button').focus();
+  };
+  el.append(h('button', { type: 'button', class: 'rz-re-g', title: t('Reakcja'), 'aria-hidden': 'true', tabindex: '-1', text: '☺+', onclick: otworz }));
+  ak.append(h('button', { type: 'button', class: 'rz-re-ak', text: t('Reaguj'), title: t('Emotka pod tym słowem'), onclick: otworz }));
+}
+
+/* „Popraw” i „Przenieś do…” przy własnym słowie w oknie „Rozmowa” (16 Dec; Jozz 15 Dec, 23:28: „znacznie większa swoboda
+   sprawczość i edytowalność”). Only at the owner's words and only in his browser (miejsceJa): the house takes the change
+   as an ordinary laying of the same thing with the version we read (co: 'poloz', rzecz, wersja), so a change made meanwhile
+   elsewhere answers 409 instead of being overwritten. The old text stays in the house's acts. */
+const rzPoprawPodReka = (root) => { const a = document.activeElement; return !!(a && root.contains(a) && a.classList.contains('rz-pop-in')); };
+function rzZmienSlowo(s, zmiana) {
+  const cechy = { ...s.cechy, ...zmiana, poprawione: new Date().toISOString() };
+  for (const k of Object.keys(cechy)) if (cechy[k] === undefined) delete cechy[k];
+  const op = 'jk-rzp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const body = { op, co: 'poloz', rzecz: s.id, rodzaj: s.rodzaj || 'slowo/1', cechy, ...(Number.isInteger(s.wersja) ? { wersja: s.wersja } : {}) };
+  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) })
+    .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
+    .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
+    .then(({ status, d }) => {
+      const ok = status >= 200 && status < 300 && d && d.ok !== false;
+      if (ok) RZ.slowa.set(s.id, { ...s, cechy, ...(Number.isInteger(d.wersja) ? { wersja: d.wersja } : {}) });
+      rzCzytaj(true);
+      return ok ? null : status === 409 ? t('Ktoś zmienił to słowo w międzyczasie; odczytuję je od nowa.') : t('Dom nie przyjął zmiany ({0}).', status);
+    });
+}
+/* the buttons under a word; `o`: { el, ak, rysuj, watki, nazwaW, dom } from the window */
+function rzPoprawGuziki(s, a, o) {
+  if (s.cechy.poprawione) o.ak.append(h('span', { class: 'rz-pop', style: 'color:var(--ink-3);font-style:italic', title: rzGodzina(s.cechy.poprawione), text: t('poprawione') }));
+  if (!a.ja || !miejsceJa) return;
+  const blad = (tx) => { o.el.querySelector('.rz-pop-bl')?.remove(); if (tx) o.ak.append(h('span', { class: 'rz-pop-bl', role: 'status', style: 'color:var(--bad, #e66)', text: tx })); };
+  o.ak.append(h('button', { type: 'button', text: t('Popraw'), onclick: () => {
+    const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
+    const ta = h('textarea', { class: 'rz-in rz-pop-in', rows: 3, style: 'width:100%;box-sizing:border-box;min-height:64px', 'aria-label': t('Popraw swoje słowo') });
+    ta.value = s.cechy.tresc;
+    const zdejmij = () => { ta.blur(); o.rysuj(); };
+    ta.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); zdejmij(); }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        const nowa = ta.value.trim();
+        if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
+        ta.disabled = true;
+        rzZmienSlowo(s, { tresc: nowa }).then(b => { ta.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
+      }
+    });
+    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:4px;max-width:720px' }, ta, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') })));
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  } }));
+  o.ak.append(h('button', { type: 'button', 'aria-haspopup': 'menu', text: t('Przenieś do…'), onclick: e => {
+    const W = o.watki(), tu = W.find(x => x.slowa.some(y => y.id === s.id));
+    const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, sel = store && store.sel && ids[store.sel];
+    const inne = W.filter(x => x !== tu && x.k !== 'bez' && !x.nowy && (x.k === o.dom || x.ost)).slice(0, 10);
+    const idz = (x) => rzZmienSlowo(s, x.korzen ? { dotyczy: x.dotyczy, odpowiada_na: x.korzen } : { dotyczy: x.dotyczy, odpowiada_na: undefined }).then(b => { if (b) blad(b); });
+    openMenu(e.currentTarget, [
+      { head: t('Gdzie ma leżeć to słowo') },
+      ...inne.map(x => ({ label: x.k === o.dom ? t('Wszyscy') : o.nazwaW(x), act: () => idz(x) })),
+      sel && !inne.some(x => x.k === sel) && (!tu || tu.k !== sel) ? { label: R[store.sel].short || store.sel, desc: t('zaznaczony projekt'), act: () => idz({ dotyczy: [sel] }) } : null,
+    ], null);
+  } }));
 }
 
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
