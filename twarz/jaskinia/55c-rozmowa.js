@@ -261,6 +261,8 @@ function rzStyl() {
 .rz-pinb[aria-pressed="true"]{color:var(--hand);border-color:var(--hand)}
 .rz-wstecz{all:unset;cursor:pointer;color:var(--ink-2);font-size:13px;padding:2px 6px 2px 0}
 .jk.phone .rz-in{font-size:16px}
+.rz-ak{flex-wrap:wrap;row-gap:2px}.rz-ak button{white-space:nowrap}
+@media (hover:hover) and (pointer:fine){.rz-s .rz-ak button:not(.rz-wiecej){opacity:0;transition:opacity .12s}.rz-s:hover .rz-ak button,.rz-s:focus-within .rz-ak button{opacity:1}}
 ` }));
 }
 function renderRozmowa(box, c) {
