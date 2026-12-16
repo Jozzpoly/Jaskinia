@@ -464,6 +464,7 @@ function renderRozmowa(box, c) {
         return;
       }
       stan.pisze = true; wy.disabled = true; pokaz('', t('Wysyłam do domu…'));
+      let bezPracy = null;
       const op = 'jk-rz-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
       const cechy = { tresc: tekst, dotyczy: (odp && Array.isArray(odp.cechy.dotyczy) && odp.cechy.dotyczy.length ? odp.cechy.dotyczy : w.dotyczy).slice(0, 20) };
       if (odp) cechy.odpowiada_na = odp.id;
@@ -473,7 +474,7 @@ function renderRozmowa(box, c) {
       if (oko) cechy.oko = oko;
       wlCechy(cechy); // wola: ['Fable', …] dla haków linii (55f)
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
-      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
+      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
         .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
         .then(({ status, d }) => {
@@ -483,7 +484,7 @@ function renderRozmowa(box, c) {
             if (id) RZ.wlasne.set(id, new Date().toISOString());
             if (w.nowy) { RZ.puste.delete(w.k); if (id) ustaw({ watek: 'w:' + id }); } else RZ.puste.delete(w.k);
             zapiszSzkic(w.k, ''); odp = null; stan.przewin = true;
-            stan.komunikat = ['ok', t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))];
+            stan.komunikat = bezPracy ? ['zle', t('Doszło samo słowo ({0}). Praca nie poszła: {1}', rzGodzina(new Date().toISOString()), bezPracy)] : ['ok', t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))];
             logEv(t('rozmowa: słowo przy {0}', nazwaW(w)));
             stan.wymus = true;
             return rzCzytaj(true);

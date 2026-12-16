@@ -22,7 +22,7 @@ function polkaNarzedzia(g) {
 /* </warsztat-polki> */
 
 /* another content in the place of this window: the work he leaves is saved first (the owner) or kept by this browser (a guest) */
-async function oknoZamiast(id, typ, st) {
+async function oknoZamiast(id, typ, st, przed = null) { // przed(id of the new window): what must be ready before it opens
   const e = LIVE.get(id), p = pracaOkna(id);
   if (e && e.gosc && e.pracaZmieniona && miejsceJa === true) {
     const r = await zostawPrace(e);
@@ -31,6 +31,7 @@ async function oknoZamiast(id, typ, st) {
   }
   if (!L.wins[id]) return null;
   const nid = newWinId();
+  if (przed) { await przed(nid); if (!L.wins[id]) return null; }
   const ok = commit(st && st.praca ? t('praca: {0}', st.praca.nazwa) : st ? t('narzędzie: {0}', st.title || '') : p ? t('do warsztatu z „{0}”', p.nazwa) : t('do warsztatu'), () => {
     const w = L.wins[id], f = L.floats.find(x => x.id === id);
     L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(typ === 'przyrzad' && (w.czat || czatOdRazu(st)) ? { czat: w.czat || { h: 230 } } : {}) };
@@ -58,7 +59,7 @@ function narzedzieSt(g, p) {
 function renderWarsztat(box, c) {
   const root = h('div', { class: 'wr' });
   box.append(root);
-  let zywe = true;
+  let zywe = true, bezZapisu = [];
   const st = c.win.st;
   const obraz = (el) => h('span', { class: 'wr-ob' }, el);
   const podpis = p => [(R_narzedzie(p.gosc) || {}).tytul, ago(Math.round(p.kiedy / 1000))].filter(Boolean).join(' · ');
@@ -77,11 +78,16 @@ function renderWarsztat(box, c) {
   function kartaNarzedzia(g) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_przyrzad', 24));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
-    // the last thing he made here and never left in the house comes back; what already stands on the shelf does not
-    const znak = h('span', { class: 'wr-w', hidden: true, text: t('niezapisana praca') });
-    ostatniaPraca(g).then(o => { znak.hidden = !(o && !o.wDomu); });
-    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: async () => { rememberLive(g.url, g.tytul, null, g); const o = await ostatniaPraca(g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), ...(o && o.wDomu ? { nowa: 1 } : {}) }); } },
-      ob, znak, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+  }
+  // built here, left nowhere: it opens in the window it came from, with everything it remembers
+  function kartaNiezapisana(x) {
+    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_praca', 24));
+    if (x.stan) pracaNarysuj({ id: 'l-' + x.okno, wersja: x.slad, gosc: x.g.id }, x.stan).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
+    return h('div', { class: 'wr-kb' }, h('button', { class: 'wr-k bezzapisu', type: 'button', onclick: () => { rememberLive(x.g.url, x.g.tytul, null, x.g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(x.g), nid => guestMemory.przenies(x.klucz, nid)); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: x.nazwa }), h('small', { text: [x.g.tytul, ago(Math.round(x.kiedy / 1000))].join(' · ') }))),
+      h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => guestMemory.zapomnij(x.klucz).then(odswiez) }, icon('close', 12)));
   }
   // a kind of window of this house that also makes things (Materiały: his models and textures)
   const kartaOkna = T => h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
@@ -89,7 +95,8 @@ function renderWarsztat(box, c) {
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
   function rysuj() {
     if (!zywe) return;
-    const wl = miejsceJa === true, prace = praceLista().filter(p => R_narzedzie(p.gosc));
+    // his own work stays on the shelf also when its tool is gone from the house: the click says what happened (kartaPracy)
+    const wl = miejsceJa === true, prace = praceLista().filter(p => p.jego || R_narzedzie(p.gosc));
     const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
     const ileWersji = p => cudze.filter(x => x.z === p.id).length;
     // what he used stands first, then the newest
@@ -100,6 +107,7 @@ function renderWarsztat(box, c) {
     const top = root.scrollTop;
     root.replaceChildren(...[
       !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
+      dzial(t('Niezapisane'), t('tylko w tej przeglądarce'), bezZapisu.map(kartaNiezapisana)),
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
@@ -110,10 +118,11 @@ function renderWarsztat(box, c) {
     ].filter(Boolean));
     root.scrollTop = top;
   }
+  const odswiez = () => praceNiezapisane().then(x => { bezZapisu = x; rysuj(); });
   PRACE.rysuj.add(rysuj);
   c.onDispose(() => { zywe = false; PRACE.rysuj.delete(rysuj); });
   rysuj();
-  readGuests().then(rysuj);
+  readGuests().then(odswiez);
   praceCzytaj(Date.now() - PRACE.t > 8000);
   (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
 }

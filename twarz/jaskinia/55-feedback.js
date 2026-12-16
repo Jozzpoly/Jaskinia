@@ -155,8 +155,9 @@ function slowoDoMiejsca(ctx, text, opt, le) {
   const cechy = { tresc: text, dotyczy, oko };
   if (typeof wlCechy === 'function') wlCechy(cechy); // „@Fable” calls Fable from here too (Opus czatu, 16 Dec 02:35)
   // a word about a tool of the house takes the work in its window along (52b-prace.js)
-  const zPraca = le && typeof pracaDoSlowa === 'function' ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
-  return zPraca.then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+  // a word about something else takes no work, though a tool runs beside (attack, 16 Dec: a word about JV Web put his map in the house)
+  const zPraca = le && le.gosc && dotyczy.includes(le.gosc.id) ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
+  return zPraca.then(p => { if (p && p.brak) jtoast(t('Słowo poszło bez pracy: {0}', p.brak), null, 9000); return p && p.id ? p : null; }).then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: p ? { ...cechy, praca: p.id, praca_wersja: p.wersja } : cechy }), signal: AbortSignal.timeout(10000) }))
     .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
@@ -304,6 +305,9 @@ const slowoGosc = () => hasMiejsce() && !miejsceJa;
    wiersz „przy:”, i mówi wprost, czy słowo dojdzie. Ctrl+. nad Przestrzenią mówi przy zaznaczonych albo przy widoku. */
 function uwagaPop(anchor, liveId, opt) {
   if (!anchor && !liveId && !opt && typeof przSlowoZKlawisza === 'function') { const z = przSlowoZKlawisza(); if (z) { anchor = z.box; opt = z.opt; } }
+  // Ctrl+. in a window with a tool of the house is a word about that tool, like the chat under it
+  const podReka = !anchor && !liveId && !opt && L.focus ? LIVE.get(L.focus) : null;
+  if (podReka && pracaMozna(podReka) && L.wins[podReka.id]?.type === 'przyrzad') { liveId = podReka.id; opt = liveSlowo(podReka); anchor = RT.get(podReka.id)?.el.querySelector('.lv-flag') || null; }
   const ctx = nowContext();
   if (opt) ctx.projekt = opt.przy.slice(0, 120);
   // the lab Jozz is using rides along: what it is, and its state at this second (asked for now, never waited on)

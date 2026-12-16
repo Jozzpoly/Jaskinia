@@ -7,12 +7,14 @@ import { utworzPamiecOkien, wybierzZapis } from '../public/pamiec-okna.mjs';
 
 const T = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const P = T('52b-prace.js'), od = P.indexOf('/* <prace>'), doKad = P.indexOf('/* </prace> */');
-const { pracaSlad, pracaJson, pracaNazwa, pracaSt } = new Function('PRACA_NAJWIECEJ', P.slice(od, doKad) + '\nreturn { pracaSlad, pracaJson, pracaNazwa, pracaSt };')(65536);
+const { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad } = new Function('PRACA_NAJWIECEJ', P.slice(od, doKad) + '\nreturn { pracaSlad, pracaJson, pracaNazwa, pracaSt, pracaSkad };')(65536);
 
 test('PT1. ruch kamery, panel i klocek w ręku nie robią nowej wersji; klocek na mapie robi', () => {
   const a = { v: 1, mapa: { wiersze: ['w w'] }, widok: { u: 1 }, panel: { r: 260 }, wybrany: 't', narz: 'pedzel', rozm: 1 };
   assert.equal(pracaSlad(a), pracaSlad({ ...a, widok: { u: 9 }, panel: { r: 100 }, wybrany: 'd', rozm: 5 }));
   assert.notEqual(pracaSlad(a), pracaSlad({ ...a, mapa: { wiersze: ['w d'] } }));
+  assert.equal(pracaSlad({ m: { a: 1, b: [1, 2] }, n: 2 }), pracaSlad({ n: 2, m: { b: [1, 2], a: 1 } }), 'kolejność kluczy to nie zmiana');
+  assert.notEqual(pracaSlad({ b: [1, 2] }), pracaSlad({ b: [2, 1] }), 'kolejność na liście to zmiana');
 });
 
 test('PT2. do domu idzie tylko zwykły JSON do 64 KB; pliki i za duże stany dostają powód', () => {
@@ -21,7 +23,11 @@ test('PT2. do domu idzie tylko zwykły JSON do 64 KB; pliki i za duże stany dos
   assert.equal(pracaJson({ m: new Map([[1, 2]]) }).powod, 'pliki');
   assert.equal(pracaJson({ b: new Uint8Array(3) }).powod, 'pliki');
   const petla = {}; petla.ja = petla;
-  assert.equal(pracaJson(petla).powod, 'pliki');
+  assert.equal(pracaJson(petla).powod, 'ksztalt');
+  // druga linia Muse, 16 XII: co JSON po cichu zamienia, nie idzie do domu, a część użyta dwa razy idzie
+  for (const zle of [{ x: NaN }, { x: [1, Infinity] }, { x: [1, undefined] }, { x: 1n }]) assert.equal(pracaJson(zle).powod, 'ksztalt');
+  assert.deepEqual(pracaJson({ a: 1, brak: undefined }).stan, { a: 1 });
+  const kolor = { r: 1 }; assert.deepEqual(pracaJson({ dom: kolor, dach: kolor, lista: [kolor, kolor] }).stan, { dom: { r: 1 }, dach: { r: 1 }, lista: [{ r: 1 }, { r: 1 }] });
   assert.equal(pracaJson({ x: 'ż'.repeat(40000) }).powod, 'duza', 'liczą się bajty, nie znaki');
   assert.equal(pracaJson(null).powod, 'pusto');
 });
@@ -91,4 +97,89 @@ test('PT8. w menu okna narzędzia do tworzenia stoją zaraz po Warsztacie, użyt
   const menu = (dom) => new Function('GROUPS', 'TYPES', 't', 'hasMiejsce', typy + '\nreturn typeItems;')([['tworz', 'Tworzenie'], ['misc', 'Inne']], { notatki: { key: 'notatki', group: 'misc', name: 'Notatki' }, materialy: { key: 'materialy', group: 'tworz', name: 'Materiały' }, warsztat: { key: 'warsztat', group: 'tworz', name: 'Warsztat' } }, (x) => x, () => dom)(null, () => {}, [{ label: 'Edytor mapy' }]).map((x) => x.head || x.label);
   assert.deepEqual(menu(true), ['Tworzenie', 'Materiały', 'Warsztat', 'Edytor mapy', 'Inne', 'Notatki']);
   assert.deepEqual(menu(false), ['Inne', 'Notatki'], 'kopia bez domu nie ma ani prac, ani narzędzi');
+});
+
+// Znalezione atakiem 16 XII 2026: wersja bazowa leżała obok treści (w układzie i w localStorage), więc druga karta albo drugie
+// urządzenie podkładały jej cudze pochodzenie, a zapis kładł starszą mapę na nowszą. Teraz znak leży w jednym zapisie z treścią.
+test('PT9. czyja treść staje w oknie: nic niezapisanego nie ginie, a niczego starszego nie kładzie się na nowsze', () => {
+  const P = 'p'.repeat(26), Q = 'q'.repeat(26), p = (wersja, slad) => ({ id: P, wersja, slad }), z = (id, w, s) => ({ id, w, s });
+  const co = (tu, pr) => { const r = pracaSkad(tu, pr); return [r.co, r.baza ? r.baza.w : null, r.osobna ? 'osobna' : r.nowsza ? 'nowsza' : r.inna ? 'inna' : '']; };
+  assert.deepEqual(co(null, p(3, 'a')), ['dom', null, ''], 'świeże urządzenie bierze z domu');
+  assert.deepEqual(co({ slad: 'a', znak: z(P, 3, 'a') }, p(3, 'a')), ['tu', 3, '']);
+  assert.deepEqual(co({ slad: 'b', znak: z(P, 3, 'a') }, p(3, 'a')), ['tu', 3, ''], 'niezapisane zmiany na tej samej wersji wracają');
+  assert.deepEqual(co({ slad: 'a', znak: z(P, 3, 'a') }, p(5, 'c')), ['dom', null, ''], 'telefon zapisał nowszą, tu nic niezapisanego');
+  assert.deepEqual(co({ slad: 'b', znak: z(P, 3, 'a') }, p(5, 'c')), ['tu', 3, 'nowsza'], 'telefon zapisał nowszą, a tu jest coś niezapisanego: zapis pójdzie przeciw wersji 3 i dom odpowie 409');
+  assert.deepEqual(co({ slad: 'b', znak: z(P, 5, 'c') }, p(3, 'a')), ['tu', 5, ''], 'cofnięty krok układu nie cofa pracy');
+  assert.deepEqual(co({ slad: 'b', znak: null }, p(3, 'a')), ['tu', null, 'osobna'], 'zbudowane tu, zanim układ z innego urządzenia podłożył temu oknu pracę');
+  assert.deepEqual(co({ slad: 'a', znak: null }, p(3, 'a')), ['tu', 3, ''], 'strona znikła zaraz po zapisie: treść jest tą wersją');
+  assert.deepEqual(co({ slad: 'b', znak: z(Q, 7, 'x') }, p(3, 'a')), ['tu', 7, 'inna'], 'niezapisana praca Q nie idzie do pracy P');
+  assert.deepEqual(co({ slad: 'x', znak: z(Q, 7, 'x') }, p(3, 'a')), ['dom', null, '']);
+  assert.deepEqual(co({ slad: 'b', znak: { id: 'zly', w: 1 } }, p(3, 'a')), ['tu', null, 'osobna'], 'zepsuty znak to brak znaku');
+  assert.deepEqual(co({ slad: 'b', znak: z(P, 3, 'a') }, null), ['tu', 3, '']);
+});
+
+test('PT10. znak pochodzenia leży razem z treścią: zapisuje się z nią, wraca z nią i zmienia się po zapisie w domu, a treść zostaje', async () => {
+  const s = sklad(), gosc = { id: 'g', nazwa: 'E', umowa: 'okno/2' }, a = { id: 'w1', gosc, znak: null }, P = 'p'.repeat(26);
+  let zegar = 1e12; // każdy zapis ma swoją kolej od razu
+  const karta = () => utworzPamiecOkien({ sklad: s, zaChwile: () => 0, teraz: () => (zegar += 5000) });
+  const k1 = karta();
+  await k1.zapisz(a, { m: 1 });
+  assert.deepEqual([(await k1.ostatni(a)).state, (await k1.ostatni(a)).znak], [{ m: 1 }, null]);
+  assert.equal(await k1.oznacz(a, { id: P, w: 4, s: 'x' }), true);
+  assert.deepEqual([(await k1.ostatni(a)).state, (await k1.ostatni(a)).znak], [{ m: 1 }, { id: P, w: 4, s: 'x' }]);
+  a.znak = { id: P, w: 4, s: 'x' };
+  await k1.zapisz(a, { m: 2 });
+  const po = await karta().wczytaj({ id: 'w1', gosc });
+  assert.deepEqual([po.state, po.znak.w], [{ m: 2 }, 4], 'po przeładowaniu strona wie, z czego to wyrosło');
+  assert.equal(await k1.oznacz({ id: 'inne', gosc }, { id: P, w: 9, s: 'y' }), false, 'okno bez własnego zapisu niczego nie oznacza, także cudzego');
+  assert.equal((await k1.ostatni(a)).znak.w, 4);
+});
+
+test('PT11. niezapisane: praca po zamkniętym oknie jest do odzyskania, a kopie tego, co leży w domu, ani jej nie zasłaniają, ani nie wypychają', async () => {
+  const s = sklad(), gosc = { id: 'g', nazwa: 'E', umowa: 'okno/2' }, zywe = new Set(['otwarte']);
+  let zegar = 1e12;
+  const pamiec = utworzPamiecOkien({ sklad: s, zaChwile: () => 0, teraz: () => (zegar += 5000), zyje: (id) => zywe.has(id) });
+  const okno = (id, slad, znak = null) => ({ id, gosc, slad, znak });
+  await pamiec.zapisz(okno('zgubione', 'a'), { m: 'moja' });
+  await pamiec.zapisz(okno('otwarte', 'b'), { m: 'w pracy' });
+  for (let i = 0; i < 6; i++) await pamiec.zapisz(okno('kopia' + i, 'z' + i, { id: 'p'.repeat(26), w: 3, s: 'z' + i }), { m: 'z domu ' + i });
+  await pamiec.zapisz(okno('zmieniona', 'nowe', { id: 'p'.repeat(26), w: 3, s: 'stare' }), { m: 'z domu, zmieniona' });
+  const ile = async () => (await pamiec.niezapisane()).map((o) => o.okno);
+  assert.deepEqual(await ile(), ['zmieniona', 'zgubione']);
+  await pamiec.posprzataj();
+  assert.deepEqual(await ile(), ['zmieniona', 'zgubione'], 'sprzątanie zabiera kopie, nie ją');
+  assert.deepEqual((await pamiec.ostatni({ id: 'zgubione', gosc, tylkoSwoje: true })).state, { m: 'moja' });
+  await pamiec.zapomnij((await pamiec.niezapisane())[1].klucz);
+  assert.deepEqual(await ile(), ['zmieniona'], 'zdjęta ręką schodzi z półki');
+  assert.equal(await pamiec.przenies((await pamiec.niezapisane())[0].klucz, 'nowe-okno'), true);
+  assert.deepEqual((await pamiec.ostatni({ id: 'nowe-okno', gosc, tylkoSwoje: true })).state, { m: 'z domu, zmieniona' }, 'otwarta z półki jest w nowym oknie cała');
+  assert.deepEqual((await pamiec.niezapisane((id, rzecz) => id === 'nowe-okno' && rzecz === 'g')).map((o) => o.okno), ['otwarte'], 'pytający mówi, które okna ją pokazują');
+  await pamiec.przenies((await pamiec.niezapisane())[0].klucz, 'zmieniona');
+  zywe.add('zmieniona');
+  assert.deepEqual(await ile(), [], 'otwarta w oknie nie jest zgubiona');
+});
+
+test('PT12. oglądanie należy do tego ekranu: zapisany układ go nie zna, więc druga karta go nie zamknie, a po przeładowaniu stoi to, co było', () => {
+  const S15 = T('15-store.js'), kod = S15.slice(S15.indexOf('function bezOgladania'), S15.indexOf('function loadStore'));
+  const bez = new Function(kod + '\nreturn bezOgladania;')();
+  const L = { tree: { t: 'w', id: 'a' }, floats: [{ id: 'f' }, { id: 'o' }], max: 'o', lens: true, focus: 'o', wins: { a: { type: 'przyrzad', st: {} }, f: { type: 'puls', st: {} }, o: { type: 'przyrzad', st: { oglad: { z: 'a', max: true } } } } };
+  const st = { cur: 's', spaces: [{ id: 's', L }, { id: 'inna', L: { tree: null, floats: [], wins: {} } }] }, przed = JSON.stringify(st), w = bez(st);
+  assert.deepEqual([Object.keys(w.spaces[0].L.wins), w.spaces[0].L.floats.map((f) => f.id), w.spaces[0].L.max, w.spaces[0].L.lens, w.spaces[0].L.focus], [['a', 'f'], ['f'], 'a', false, null]);
+  assert.equal(JSON.stringify(st), przed, 'ekran się nie zmienia');
+  assert.equal(bez(w), w, 'bez oglądania nic nie kopiuje');
+});
+
+test('PT13. „Nowa wyspa” nie zabiera poprzedniej: to, co stało w oknie, dostaje własne miejsce na półce, a okno pisze dalej pod nowym kluczem', async () => {
+  const s = sklad(), gosc = { id: 'g', nazwa: 'E', umowa: 'okno/2' }, w1 = { id: 'w1', gosc, slad: 'a', znak: null };
+  let zegar = 1e12;
+  const p = utworzPamiecOkien({ sklad: s, zaChwile: () => 0, teraz: () => (zegar += 5000), zyje: (id) => id === 'w1' });
+  await p.zapisz(w1, { m: 'pięć klocków' });
+  const odlozenie = p.odloz(w1, 'odlozona'); // w tym samym kroku przychodzi już nowa wyspa
+  const nowa = p.zapisz({ ...w1, slad: 'b' }, { m: 'nowa wyspa' });
+  assert.equal(await odlozenie, true); await nowa;
+  assert.deepEqual((await p.ostatni(w1)).state, { m: 'nowa wyspa' });
+  assert.deepEqual((await p.niezapisane()).map((o) => o.okno), ['odlozona']);
+  assert.deepEqual((await p.ostatni({ id: 'odlozona', gosc, tylkoSwoje: true })).state, { m: 'pięć klocków' });
+  const po = utworzPamiecOkien({ sklad: s, zaChwile: () => 0, teraz: () => (zegar += 5000), zyje: (id) => id === 'w1' });
+  assert.deepEqual((await po.wczytaj(w1)).state, { m: 'nowa wyspa' }, 'po przeładowaniu w oknie stoi nowa');
 });

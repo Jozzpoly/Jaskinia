@@ -77,6 +77,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
+  if (d.type === 'skrot' && navigator.userActivation && !navigator.userActivation.isActive) return; // only under his hand: a tool does not take the screen by itself
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
@@ -437,6 +438,7 @@ function liveHeadCtx(c) {
   if (!st.url || !liveSafeUrl(st.url)) return [];
   const e = LIVE.get(c.id), gosc = !!goscSt(st.gosc), p = gosc ? pracaOkna(c.id) : null;
   if (gosc && PRACE.lista === null) praceCzytaj();
+  if (gosc && e) queueMicrotask(() => pracaSprawdz(e)); // the layout may have brought a newer version from another device
   // a tool's window is named after the tool (TYPES.przyrzad.nazwa); beside the name stands the work open in it, like a file
   return [h('button', { class: 'jk-tb lv-head' + (gosc ? ' pr-chip' : ''), type: 'button', title: gosc ? t('Praca w tym oknie, inne prace i narzędzie') : st.url, onclick: ev => openMenu(ev.currentTarget, [
     ...(gosc ? pracaMenu(c.id) : []), gosc ? { sep: true } : null,
@@ -637,7 +639,7 @@ async function loadGuestMemory() {
   try {
     const m = await import(new URL('/pamiec-okna.mjs', location.href).href);
     let sesja = null; try { sesja = sessionStorage; } catch { /* a page without a session gets the window's newest state */ }
-    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => !!L.wins[id] || store.spaces.some(sp => !!sp.L.wins[id]) });
+    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => allWinIds().has(id) }); // a window closed with the cross still has a way back (L.closed)
   } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
 }
 const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
@@ -650,7 +652,10 @@ function hostWindow(e) {
   let o = guestHosts.get(e);
   if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
     // a window with a work from the house, or one opened for a new thing (52c-warsztat.js), takes only its own memory
-    get tylkoSwoje() { return !!pracaOkna(e.id) || !!L.wins[e.id]?.st.nowa; }, zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
+    get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
+    // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
+    get znak() { return e.baza || null; }, get slad() { return e.sladTeraz || null; },
+    zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }
 /* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
@@ -683,7 +688,16 @@ async function resolveGuestForGame(e) {
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)).then(wrocilo => { if (wrocilo) pracaWrocila(e); }); });
+  e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
+  const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
+  resolveGuestForGame(e).then(() => guestHost()).then(async go => {
+    if (!moja()) return;
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook());
+    let dostal = null;
+    const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
+    if (!moja()) return;
+    if (wrocilo && dostal) await pracaWrocila(e, dostal); else pracaNiePrzyszla(e);
+  }).catch(err => console.error(err)).finally(() => { odslon(); if (e.loads === run) { e.pracaCzeka = false; pracaSprawdz(e); } });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its

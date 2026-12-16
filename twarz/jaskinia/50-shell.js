@@ -777,7 +777,7 @@ function raiseFloat(id) {
 }
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
-  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id); return; } // a work he only looked at leaves no window (52b-prace.js)
+  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));

@@ -598,7 +598,7 @@ let zaczeta = false; // człowiek zaczął coś nowego (nowa wyspa, wczytana map
 let gotowe = false, ruszone = false, zegarPam = 0, kiedyPam = -1e4, brakPam = false;
 const pamieta = () => !!umie && umie.includes('remember'), BOK = document.querySelector('[data-jk-panel]');
 addEventListener('jk:panel', () => pamietaj()); // szerokość i zwinięcie palety wracają razem z mapą
-function pamietaj() { if (!gotowe) return; ruszone = true; if (pamieta() && !zegarPam) zegarPam = setTimeout(oddajPamieci, Math.max(250, 1000 - (performance.now() - kiedyPam))); }
+function pamietaj() { if (!gotowe) return; ruszone = true; if (pamieta() && !zegarPam) zegarPam = setTimeout(oddajPamieci, Math.max(30, 1000 - (performance.now() - kiedyPam))); }
 function oddajPamieci() {
   clearTimeout(zegarPam); zegarPam = 0; kiedyPam = performance.now(); const nowa = zaczeta; zaczeta = false; const x = (W / 2 - cel.x) / cel.a, y = (H / 2 - cel.y) / cel.a;
   popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot, samo, teren: rozmT }, wybrany, narz, rozm, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } }, ...(nowa ? { nowa } : {}) }).then(() => { brakPam = false; }, e => { if (nowa) zaczeta = true; if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });

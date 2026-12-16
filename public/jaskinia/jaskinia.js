@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:48Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T15:34Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -7710,7 +7710,6 @@ const EN = {
   'to okno tylko maluje obraz': 'this window only draws a picture',
   'Nie otworzę „{0}”: narzędzia, w którym powstała, nie ma już w Miejscu.': 'I cannot open “{0}”: the tool it was made in is no longer in the Place.',
   'praca otwarta: {0}': 'work opened: {0}',
-  'Zamknięte: „{0}”, razem z tym, co tam zmieniłeś.': 'Closed: “{0}”, together with what you changed there.',
   'Wróć do tego': 'Back to it',
   'Twoja praca nie doszła do domu ({0}), więc obie zostają obok siebie.': 'Your work did not reach the house ({0}), so both stay side by side.',
   'dalej na wersji: {0}': 'going on with: {0}',
@@ -7722,11 +7721,8 @@ const EN = {
   'Obok mojej': 'Beside mine',
   'Wróć do mojej': 'Back to mine',
   'Wróć': 'Back',
-  'Na innym urządzeniu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'You saved a newer “{0}” on another device. What you have not saved yet stays here.',
   'Zobacz tamtą': 'See that one',
-  'Dom nie oddał pracy „{0}”. Uruchom narzędzie od nowa, żeby spróbować jeszcze raz.': 'The house did not give the work “{0}”. Restart the tool to try again.',
   'Jesteś tu gościem: praca zostaje w tej przeglądarce.': 'You are a guest here: the work stays in this browser.',
-  'Okno zamknęło się, zanim praca doszła do domu.': 'The window closed before the work reached the house.',
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'praca w domu: {0}': 'work in the house: {0}',
@@ -7789,7 +7785,33 @@ const EN = {
   'Miejsce do tworzenia: Twoje prace, wersje od agentów i narzędzia, w których zaczynasz nowe.': 'The place for making things: your works, versions from the agents and the tools to start new ones with.',
   'wersja od agenta': ['version from an agent', 'versions from agents'],
   'woła:': 'calls:',
-  'niezapisana praca': 'unsaved work',
+  'Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, w „Niezapisanych”.': 'Closed: “{0}”. What you changed there lies in the Workshop, under “Not saved”.',
+  'W innym miejscu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'You saved a newer “{0}” elsewhere. What you have not saved yet stays here.',
+  'ta przeglądarka nie zapamiętała tego, co teraz widać w oknie': 'this browser did not keep what the window shows now',
+  'nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce': 'no connection to the house; what you built stays in this browser',
+  'samo słowo: praca się nie wczytała': 'the word alone: the work did not load',
+  'samo słowo: ta praca jest za duża dla domu': 'the word alone: this work is too big for the house',
+  'samo słowo: praca z plikami zostaje w tej przeglądarce': 'the word alone: a work with files stays in this browser',
+  'Zdejmij z półki': 'Take off the shelf',
+  'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.': 'There is a value in this work the house would not keep faithfully (infinity, for one). It stays in this browser.',
+  'samo słowo: tej pracy dom nie zapisałby wiernie': 'the word alone: the house would not keep this work faithfully',
+  'Zbudowałeś tu coś na cudzej wersji. Wybierz pod spodem: buduj dalej na tej albo wróć.': 'You built something on somebody’s version. Choose below: build on this one, or go back.',
+  'To, co tu było, leży w Warsztacie, w „Niezapisanych”.': 'What was here lies in the Workshop, under “Not saved”.',
+  'Poprzednie wersje…': 'Earlier versions…', 'dom trzyma każdą; zobacz dawną i buduj od niej': 'the house keeps every one; look at an old one and build from it',
+  'Dom nie oddał teraz listy wersji. Spróbuj za chwilę.': 'The house did not give the list of versions now. Try in a moment.', 'Wersje: {0}': 'Versions: {0}', 'najnowsza': 'the newest',
+  'Doszło samo słowo ({0}). Praca nie poszła: {1}': 'The word alone arrived ({0}). The work did not go: {1}',
+  'Zdejmij z półki: {0}': 'Take off the shelf: {0}',
+  'Niezapisane': 'Not saved',
+  'tylko w tej przeglądarce': 'in this browser only',
+  'Nie wczytała się: spróbuj jeszcze raz': 'Did not load: try again',
+  'Na innym urządzeniu w tym oknie powstała „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.': 'On another device this window got “{0}”. What you have not saved yet stays here.',
+  'Wczytuję „{0}”…': 'Loading “{0}”…',
+  '„{0}” nie wczytała się. Leży w Jaskini, jak była.': '“{0}” did not load. It lies in Jaskinia as it was.',
+  'Spróbuj jeszcze raz': 'Try again',
+  '„{0}” miała już nowszą wersję z innego miejsca, więc ta stanęła obok jako „{1}”. Nic nie zginęło.': '“{0}” already had a newer version from elsewhere, so this one stands beside it as “{1}”. Nothing is lost.',
+  'dom długo jej nie odbierał': 'the house took too long to take it',
+  'Słowo poszło bez pracy: {0}': 'The word went without the work: {0}',
+  'To, co tu budujesz, jest nową pracą. „{0}” leży w Jaskini, jak była.': 'What you build here is a new work. “{0}” lies in Jaskinia as it was.',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -8261,6 +8283,24 @@ function repair(st) {
   for (const k of Object.keys(st.views)) if (!seenWin.has(k) || !st.views[k] || typeof st.views[k] !== 'object') delete st.views[k];
   return st;
 }
+/* A work he is only looking at (52b-prace.js) belongs to this screen: it is never written down, so neither a reload, nor another tab,
+   nor his other device sees it, and none of them can close it (attack, 16 Dec: opening a second tab took the first one's) */
+function bezOgladania(st) {
+  const ma = sp => Object.values(sp.L.wins).some(w => w && w.st && w.st.oglad);
+  if (!st.spaces.some(ma)) return st;
+  return { ...st, spaces: st.spaces.map(sp => {
+    if (!ma(sp)) return sp;
+    const L1 = { ...sp.L, floats: sp.L.floats.slice(), wins: { ...sp.L.wins } };
+    for (const [id, w] of Object.entries(L1.wins)) {
+      const o = w && w.st && w.st.oglad;
+      if (!o || !L1.floats.some(f => f.id === id)) continue;
+      L1.floats = L1.floats.filter(f => f.id !== id); delete L1.wins[id];
+      if (L1.max === id) { L1.max = o.max && L1.wins[o.z] ? o.z : null; L1.lens = false; }
+      if (L1.focus === id) L1.focus = null;
+    }
+    return { ...sp, L: L1 };
+  }) };
+}
 function loadStore() {
   let st = null;
   const raw = lsGet(KEY);
@@ -8298,14 +8338,7 @@ function loadStore() {
     }
     lsSet('jaskinia:start:dolozony', '1');
   }
-  // a work he was only looking at (52b-prace.js) leaves no window: after a reload, or on his other device, he is back where he was
-  for (const sp of out.spaces) for (const [id, w] of Object.entries(sp.L.wins)) {
-    const o = w && w.st && w.st.oglad;
-    if (!o || !sp.L.floats.some(f => f.id === id)) continue;
-    sp.L.floats = sp.L.floats.filter(f => f.id !== id); delete sp.L.wins[id];
-    if (sp.L.max === id) { sp.L.max = o.max && sp.L.wins[o.z] ? o.z : null; sp.L.lens = false; }
-    if (sp.L.focus === id) sp.L.focus = null;
-  }
+  out.spaces = bezOgladania(out).spaces;
   // „Tworzenie” comes the same way, once, at the end (16 Dec: the tools had no door; 52c-warsztat.js). Closed, it stays closed
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
@@ -8465,10 +8498,10 @@ function persistNow() {
   const now = lsGet(KEY);
   if (now != null && now !== lastText && onForeign) onForeign(now); // another tab wrote first: merge, then write
   store.par = store.rev || null; store.rev = uid('r'); // this state, grown from the one this tab last shared
-  const txt = JSON.stringify(store);
+  const zapis = bezOgladania(store), txt = JSON.stringify(zapis);
   let ok = lsSet(KEY, txt) === true;
   if (!ok) { trimBackups(Math.max(1, Math.floor(readBackups().length / 2))); ok = lsSet(KEY, txt) === true; }
-  if (ok) { synced(txt, store); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
+  if (ok) { synced(txt, zapis); dirty = false; document.dispatchEvent(new CustomEvent('jk:stan')); }
   const p = ok ? null : 'full';
   if (p !== saveProblem) { saveProblem = p; onSaveProblem?.(p); }
 }
@@ -11934,7 +11967,7 @@ function raiseFloat(id) {
 }
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
-  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id); return; } // a work he only looked at leaves no window (52b-prace.js)
+  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
@@ -13814,6 +13847,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
+  if (d.type === 'skrot' && navigator.userActivation && !navigator.userActivation.isActive) return; // only under his hand: a tool does not take the screen by itself
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
     else if (e.gosc && d.co === 'wroc' && L.max === e.id && L.lens) toggleMax(e.id);
@@ -14174,6 +14208,7 @@ function liveHeadCtx(c) {
   if (!st.url || !liveSafeUrl(st.url)) return [];
   const e = LIVE.get(c.id), gosc = !!goscSt(st.gosc), p = gosc ? pracaOkna(c.id) : null;
   if (gosc && PRACE.lista === null) praceCzytaj();
+  if (gosc && e) queueMicrotask(() => pracaSprawdz(e)); // the layout may have brought a newer version from another device
   // a tool's window is named after the tool (TYPES.przyrzad.nazwa); beside the name stands the work open in it, like a file
   return [h('button', { class: 'jk-tb lv-head' + (gosc ? ' pr-chip' : ''), type: 'button', title: gosc ? t('Praca w tym oknie, inne prace i narzędzie') : st.url, onclick: ev => openMenu(ev.currentTarget, [
     ...(gosc ? pracaMenu(c.id) : []), gosc ? { sep: true } : null,
@@ -14374,7 +14409,7 @@ async function loadGuestMemory() {
   try {
     const m = await import(new URL('/pamiec-okna.mjs', location.href).href);
     let sesja = null; try { sesja = sessionStorage; } catch { /* a page without a session gets the window's newest state */ }
-    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => !!L.wins[id] || store.spaces.some(sp => !!sp.L.wins[id]) });
+    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => allWinIds().has(id) }); // a window closed with the cross still has a way back (L.closed)
   } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
 }
 const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
@@ -14387,7 +14422,10 @@ function hostWindow(e) {
   let o = guestHosts.get(e);
   if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
     // a window with a work from the house, or one opened for a new thing (52c-warsztat.js), takes only its own memory
-    get tylkoSwoje() { return !!pracaOkna(e.id) || !!L.wins[e.id]?.st.nowa; }, zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
+    get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
+    // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
+    get znak() { return e.baza || null; }, get slad() { return e.sladTeraz || null; },
+    zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }
 /* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
@@ -14420,7 +14458,16 @@ async function resolveGuestForGame(e) {
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)).then(wrocilo => { if (wrocilo) pracaWrocila(e); }); });
+  e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
+  const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
+  resolveGuestForGame(e).then(() => guestHost()).then(async go => {
+    if (!moja()) return;
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook());
+    let dostal = null;
+    const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
+    if (!moja()) return;
+    if (wrocilo && dostal) await pracaWrocila(e, dostal); else pracaNiePrzyszla(e);
+  }).catch(err => console.error(err)).finally(() => { odslon(); if (e.loads === run) { e.pracaCzeka = false; pracaSprawdz(e); } });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -14685,35 +14732,41 @@ Object.assign(TYPES, {
 ICONS.t_praca = 'M3 4.5 8 2l5 2.5v6L8 13l-5-2.5z M3 4.5 8 7l5-2.5 M8 7v6';
 const PRACE_SPIS = '/api/srodowisko/spis?rodzaj=siedlisko/1&ile=200&pola=id,wersja,utworzyl,utworzono,zmienil,zmieniono,cechy.nazwa,cechy.gosc,cechy.opis,cechy.od,cechy.z,cechy.z_wersji';
 const PRACE_SWIEZE = 60e3, PRACA_NAJWIECEJ = 65536, PRACA_OBRAZ = 46000;
-const PRACE = { lista: null, t: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
+const PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set(), robi: new Map(), portrety: new Map() };
 
 /* <prace> (worker/prace-twarz.test.mjs runs this part by itself) */
 /* the view, the panel and the tool in hand are not the work: moving the camera over an agent's map makes no new version */
 const PRACA_WIDOK = new Set(['widok', 'panel', 'ui', 'narz', 'narzedzie', 'rozm', 'wybrany', 'v']);
 function pracaSlad(stan) {
   const tresc = stan && typeof stan === 'object' && !Array.isArray(stan) ? Object.fromEntries(Object.entries(stan).filter(([k]) => !PRACA_WIDOK.has(k))) : stan;
-  const s = JSON.stringify(tresc) || '';
+  const poKolei = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v); // the order of keys is not a change (Muse, 16 Dec)
+  const s = JSON.stringify(tresc, poKolei) || '';
   let a = 0xdeadbeef, b = 0x41c6ce57; // cyrb53: a mark for „is it the same work”, not a security seal
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + '.' + s.length.toString(36);
 }
-/* what can lie in the house as it is: plain JSON up to 64 KB. Files (Blobs of the GIF Maker) cannot, and that is said plainly */
+/* What can lie in the house as it is: plain JSON up to 64 KB, the same after the way there and back. Files (Blobs of the GIF Maker)
+   cannot, nor can a value JSON would quietly turn into another (NaN and Infinity become null, a hole in a list too), nor a loop; a
+   part used twice can, it is only written twice (second line of Muse, 16 Dec). */
 function pracaJson(stan) {
   if (stan === null || typeof stan !== 'object') return { ok: false, powod: 'pusto' };
-  const stos = [stan], widziane = new Set();
+  const stos = [[stan, false]], naDrodze = new Set();
+  let ile = 0;
   while (stos.length) {
-    const x = stos.pop();
-    if (x === null || typeof x !== 'object') { if (typeof x === 'bigint' || typeof x === 'function') return { ok: false, powod: 'pliki' }; continue; }
-    if (widziane.has(x)) return { ok: false, powod: 'pliki' }; // a loop or a shared part: JSON would lose it
-    widziane.add(x);
-    const p = Object.getPrototypeOf(x);
-    if (!Array.isArray(x) && p !== Object.prototype && p !== null) return { ok: false, powod: 'pliki' };
-    if (widziane.size > 200000) return { ok: false, powod: 'duza' };
-    for (const v of Array.isArray(x) ? x : Object.values(x)) stos.push(v);
+    const [x, wyjscie] = stos.pop();
+    if (wyjscie) { naDrodze.delete(x); continue; }
+    if (x === null || typeof x !== 'object') { if (typeof x === 'bigint' || typeof x === 'function' || typeof x === 'symbol' || (typeof x === 'number' && !Number.isFinite(x))) return { ok: false, powod: 'ksztalt' }; continue; }
+    if (naDrodze.has(x)) return { ok: false, powod: 'ksztalt' };
+    const p = Object.getPrototypeOf(x), lista = Array.isArray(x);
+    if (!lista && p !== Object.prototype && p !== null) return { ok: false, powod: 'pliki' };
+    if (++ile > 200000) return { ok: false, powod: 'duza' };
+    naDrodze.add(x); stos.push([x, true]);
+    if (lista) for (let i = 0; i < x.length; i++) { if (x[i] === undefined) return { ok: false, powod: 'ksztalt' }; stos.push([x[i], false]); }
+    else for (const v of Object.values(x)) stos.push([v, false]); // a field left undefined is a field that is not there
   }
-  let s; try { s = JSON.stringify(stan); } catch { return { ok: false, powod: 'pliki' }; }
+  let s; try { s = JSON.stringify(stan); } catch { return { ok: false, powod: 'ksztalt' }; }
   const bajtow = new TextEncoder().encode(s).length;
   return bajtow > PRACA_NAJWIECEJ ? { ok: false, powod: 'duza', bajtow } : { ok: true, stan: JSON.parse(s), bajtow };
 }
@@ -14731,17 +14784,35 @@ function pracaSt(p, gosc) {
   return { id: p.id, wersja: p.wersja, nazwa: String(p.nazwa || '').slice(0, 80) || 'Praca', gosc: p.gosc, moja: p.moja === true, od: p.moja === true ? null : String(p.od || '').slice(0, 40) || null,
     slad: typeof p.slad === 'string' ? p.slad.slice(0, 40) : null, z: /^[0-9a-z]{26}$/.test(p.z || '') ? p.z : null, z_wersji: Number.isInteger(p.z_wersji) ? p.z_wersji : null, o: Number.isFinite(p.o) ? p.o : 0 };
 }
+/* Whose content a window shows when it opens. `tu`: what this browser keeps for this very window ({ slad, znak }); `p`: the work
+   the layout names. znak = { id, w, s }: the version of a work in the house that this content grew from, kept in one record with
+   the content (pamiec-okna.mjs). The layout rides between his devices and tabs on its own, so what it says about a version tells
+   what exists, never what stands on this screen. A save goes against the znak, and the house answers 409 when somebody was faster. */
+function pracaSkad(tu, p) {
+  const z = tu && tu.znak && typeof tu.znak === 'object' && /^[0-9a-z]{26}$/.test(tu.znak.id || '') && Number.isInteger(tu.znak.w) ? tu.znak : null;
+  if (!p) return { co: 'tu', baza: z };
+  if (!tu) return { co: 'dom' };
+  if (p.slad && tu.slad === p.slad) return { co: 'tu', baza: { id: p.id, w: p.wersja, s: p.slad } };
+  if (!z) return { co: 'tu', baza: null, osobna: true }; // built here before the layout gave this window a work from elsewhere
+  if (z.id === p.id && z.w >= p.wersja) return { co: 'tu', baza: z };
+  if (tu.slad === z.s) return { co: 'dom' }; // nothing unsaved here: the newer version, or the other work, may come
+  return z.id === p.id ? { co: 'tu', baza: z, nowsza: true } : { co: 'tu', baza: z, inna: true };
+}
 /* </prace> */
 
 /* a tool of the house with a thing of its own there; a project's game pinned straight to a code has none (Neon, guestForUrl) */
 const pracaMozna = (e) => !!(e && e.gosc && !e.gosc.tylkoLokalne && GOSC_ID.test(e.gosc.id));
-const pracaOkna = (id) => { const w = L.wins[id], e = LIVE.get(id); return w && w.st && e && e.gosc ? pracaSt(w.st.praca, e.gosc.id) : null; };
+/* a window of any tab, not only the one on the screen: a tool lives on while he looks at another tab */
+const oknoStan = (id) => L.wins[id] || store.spaces.map(sp => sp.L.wins[id]).find(Boolean) || null;
+const pracaOkna = (id) => { const w = oknoStan(id), e = LIVE.get(id); return w && w.st && e && e.gosc ? pracaSt(w.st.praca, e.gosc.id) : null; };
 const pracaAutor = (p) => p.moja ? t('Ty') : p.od || t('agent');
 function pracaZ(r) {
   const c = r && r.cechy;
   if (!r || typeof r.id !== 'string' || !c || typeof c.gosc !== 'string') return null;
-  const a = typeof rzAutor === 'function' ? rzAutor({ cechy: { od: c.od }, utworzyl: r.utworzyl }) : { imie: c.od || r.utworzyl, ja: false };
-  return { id: r.id, wersja: r.wersja, nazwa: lstr(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, opis: lstr(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+  // a signature (od) is what an agent says about itself, so it never reads as the owner or as „Ty”; names lose signs that turn writing round
+  const czysto = (x, n) => lstr(typeof x === 'string' ? x.replace(/[\p{Cc}\p{Cf}]/gu, '') : '', n), od = czysto(c.od, 40);
+  const udaje = /^(?:ty|you|jozz.*|w[lł]a[sś]ciciel|owner)$/i.test(od.trim()), a = rzAutor({ cechy: { od: udaje ? '' : od }, utworzyl: r.utworzyl });
+  return { id: r.id, wersja: r.wersja, nazwa: czysto(c.nazwa, 80) || t('bez nazwy'), gosc: c.gosc, opis: czysto(c.opis, 240), od: a.imie, jego: !!a.ja, z: c.z || null, kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
 }
 const praceRysuj = () => { for (const f of PRACE.rysuj) { try { f(); } catch (err) { console.error(err); } } };
 /* the works of the house, without their content (that one is read when somebody opens it) */
@@ -14749,11 +14820,20 @@ function praceCzytaj(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
   if (PRACE.wait) return PRACE.wait;
   if (!force && PRACE.lista && Date.now() - PRACE.t < PRACE_SWIEZE) return Promise.resolve(PRACE.lista);
+  // a house that answers with an error is left alone for a while: a window asking for the list at every redraw asked it 1970 times
+  // in five seconds (attack, 16 Dec), just when the shared daily pool had run out
+  if (PRACE.padlo && Date.now() - PRACE.padlo < (force ? 4e3 : 30e3)) return Promise.resolve(PRACE.lista);
   if (typeof rzUczestnicy === 'function') rzUczestnicy(); // whose work it is: the owner's or an agent's
-  PRACE.wait = fetch(new URL(PRACE_SPIS, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => (r.ok ? r.json() : null))
-    .then(d => { if (d && Array.isArray(d.rzeczy)) { PRACE.lista = d.rzeczy; PRACE.t = Date.now(); } return PRACE.lista; })
-    .catch(() => PRACE.lista)
+  const spis = (wiecej) => fetch(new URL(PRACE_SPIS + wiecej, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    .then(r => (r.ok ? r.json() : null)).then(d => (d && Array.isArray(d.rzeczy) ? d : null));
+  PRACE.wait = spis('').then(async d => {
+    if (!d) { PRACE.padlo = Date.now(); return PRACE.lista; }
+    // more works in the house than one list holds: his own come for sure, whatever the others put there
+    const ja = d.razem > d.rzeczy.length && RZ.ucz ? [...RZ.ucz].find(([, rola]) => rola === 'wlasciciel') : null;
+    const jego = ja ? await spis('&autor=' + encodeURIComponent(ja[0])).catch(() => null) : null;
+    PRACE.lista = jego ? [...d.rzeczy, ...jego.rzeczy.filter(x => !d.rzeczy.some(y => y.id === x.id))] : d.rzeczy; PRACE.t = Date.now(); PRACE.padlo = 0;
+    return PRACE.lista;
+  }).catch(() => { PRACE.padlo = Date.now(); return PRACE.lista; })
     .finally(() => { PRACE.wait = null; praceRysuj(); for (const e of LIVE.values()) if (e.gosc) { updateHead(e.id); liveChanged(e); } });
   return PRACE.wait;
 }
@@ -14761,13 +14841,14 @@ const praceLista = (gosc) => (PRACE.lista || []).map(pracaZ).filter(p => p && (!
 /* one work with its content, at a version: kept for the page, because a version never changes */
 function pracaPelna(id, wersja) {
   const k = id + '/' + (wersja || '');
+  if (!wersja) PRACE.pelne.delete(k); // „the newest” is asked each time
   if (PRACE.pelne.has(k)) return PRACE.pelne.get(k);
   const get = (u) => fetch(new URL(u, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null));
   const p = get('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id)).then(d => {
     const r = d && d.rzecz;
     if (!r) return null;
     if (!wersja || r.wersja === wersja) return r;
-    return get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja).then(w => (w && w.wersja && w.wersja.cechy ? { ...r, cechy: w.wersja.cechy, wersja } : r));
+    return get('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja).then(w => (w && w.wersja && w.wersja.cechy ? { ...r, cechy: w.wersja.cechy, wersja } : null)); // no version, no picture of another one under its number
   }).catch(() => null);
   p.then(r => { if (!r) PRACE.pelne.delete(k); });
   PRACE.pelne.set(k, p);
@@ -14836,8 +14917,10 @@ async function obejrzyjPrace(p, zOkna) {
   const st = { url: g.url, title: g.tytul, gosc: goscSt(g), praca: { id: p.id, wersja: p.wersja, nazwa: p.nazwa, gosc: p.gosc, moja: !!p.jego && miejsceJa === true, od: p.jego ? (miejsceJa === true ? null : 'Jozz') : p.od } };
   logEv(t('praca otwarta: {0}', p.nazwa));
   if (phone) return openWinOfType('przyrzad', { fresh: true, st });
+  // a second version opened while he looks at the first: the way back still leads to his own window
+  const skad = zOkna && L.wins[zOkna]?.st?.oglad ? L.wins[zOkna].st.oglad.z : zOkna;
   if (L.max && L.wins[L.max]?.st?.oglad) koniecOgladania(L.max);
-  const id = newWinId(), z = zOkna && L.wins[zOkna] ? zOkna : null;
+  const id = newWinId(), z = skad && L.wins[skad] ? skad : null;
   st.oglad = { z, max: z ? L.max === z : false };
   L.wins[id] = { type: 'przyrzad', z: 1, pin: null, st };
   L.floats.push({ id, x: 0.14, y: 0.1, w: 0.72, h: 0.8, anchor: null });
@@ -14846,26 +14929,37 @@ async function obejrzyjPrace(p, zOkna) {
   return id;
 }
 /* leaving: the looked-at window goes, his stands as it stood (toggleMax and the cross come here, 50-shell.js) */
-function koniecOgladania(id) {
+function koniecOgladania(id, klawisz = false) {
   const w = L.wins[id], o = w && w.st.oglad, e = LIVE.get(id);
   if (!o) return;
+  if (klawisz && e && e.mowila && e.pracaZmieniona) { // Esc in a tool means many things; what he built here goes only by a button that says so
+    jtoast(t('Zbudowałeś tu coś na cudzej wersji. Wybierz pod spodem: buduj dalej na tej albo wróć.'), null, 6000);
+    const b = RT.get(id)?.el.querySelector('.pr-oglad .btn.hot'); if (b) { b.focus(); b.classList.remove('blysk'); void b.offsetWidth; b.classList.add('blysk'); }
+    return;
+  }
   const zmienil = !!(e && e.pracaZmieniona), f = L.floats.find(x => x.id === id);
   L.floats = L.floats.filter(x => x.id !== id); delete L.wins[id];
   const z = o.z && L.wins[o.z] ? o.z : null;
   L.lens = false; L.max = z && o.max ? z : null; L.focus = z;
   afterChange();
-  if (zmienil) jtoast(t('Zamknięte: „{0}”, razem z tym, co tam zmieniłeś.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
+  if (zmienil) jtoast(t('Zamknięte: „{0}”. To, co tam zmieniłeś, leży w Warsztacie, w „Niezapisanych”.', w.st.praca ? w.st.praca.nazwa : ''), { label: t('Wróć do tego'), act: () => { L.wins[id] = w; L.floats.push(f); L.max = id; L.lens = true; afterChange(); focusWin(id); } }, 9000);
 }
 const podmienLisc = (n, stary, nowy) => (!n ? n : n.t === 'w' ? (n.id === stary ? { ...n, id: nowy } : n) : { ...n, a: podmienLisc(n.a, stary, nowy), b: podmienLisc(n.b, stary, nowy) });
 /* „Buduj dalej na tej”: the version he looks at takes the place of his window; nothing reloads, Ctrl+Z gives his window back */
+const dalejTrwa = new Set(); // a double click is one wish
 async function dalejNaTej(id) {
+  if (dalejTrwa.has(id)) return;
+  dalejTrwa.add(id);
+  try { await dalejRaz(id); } finally { dalejTrwa.delete(id); }
+}
+async function dalejRaz(id) {
   const w = L.wins[id], o = w && w.st.oglad, z = o && o.z && L.wins[o.z] ? o.z : null, eZ = z ? LIVE.get(z) : null;
   if (!o) return;
   if (eZ && miejsceJa === true && eZ.pamieta && (eZ.pracaZmieniona || !pracaOkna(z)?.moja)) {
     const r = await zostawPrace(eZ);
     if (!r.ok) { jtoast(t('Twoja praca nie doszła do domu ({0}), więc obie zostają obok siebie.', r.powod), null, 9000); obokMojej(id); return; }
   }
-  if (!L.wins[id]) return;
+  if (!L.wins[id] || !L.wins[id].st.oglad || (z && !L.wins[z])) return; // he left, or the window went another way, while his work was on its way to the house
   commit(t('dalej na wersji: {0}', w.st.praca ? w.st.praca.nazwa : ''), () => {
     delete L.wins[id].st.oglad; L.lens = false;
     if (!z) { L.max = null; return; }
@@ -14877,7 +14971,19 @@ async function dalejNaTej(id) {
     delete L.wins[z];
     L.max = o.max ? id : null;
   });
+  dalejZDawnej(id);
   focusWin(id); if (LIVE.get(id)) liveChanged(LIVE.get(id));
+}
+/* An earlier version of his own work, taken to build on, becomes the next version of the same work, not a second one: it goes
+   against the newest the house has. Kept in this browser at once, so a reload does not swap it for the newest. */
+function dalejZDawnej(id) {
+  const e = LIVE.get(id), p = pracaOkna(id);
+  if (!e || !p || !p.moja || !e.baza) return;
+  const n = pracaNajnowsza(p);
+  if (n.wersja <= p.wersja) return;
+  e.baza = { id: p.id, w: n.wersja, s: 'dawna' }; Object.assign(L.wins[id].st.praca, { wersja: n.wersja, slad: null }); persist();
+  if (e.oddane && guestMemory) { guestMemory.zapisz(hostWindow(e), e.oddane).catch(() => {}); e.mowila = true; }
+  e.pracaZmieniona = pracaCzyZmieniona(e);
 }
 /* two halves of the screen: his on the left, the other on the right; „Wstaw z powrotem do układu” docks any of them */
 function obokMojej(id) {
@@ -14906,53 +15012,105 @@ function pracaOgladEl(e) {
       h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, zPracy ? t('Wróć do mojej') : t('Wróć')));
   } };
 }
-/* Which version of the work this browser's own memory of a window grew from: { window: { w: version, s: mark } }. The layout
-   rides between his devices and names the work of each window, so on the phone the window opens the work from the house, and
-   when the phone saved a newer one, the computer takes it, unless something here was not saved yet. */
-const KEY_PRACE_BAZA = 'jaskinia:prace:baza';
-function praceBaza(id, w) {
-  let b; try { b = JSON.parse(lsGet(KEY_PRACE_BAZA) || '{}') || {}; } catch { b = {}; }
-  if (!w) return b[id] || null;
-  const zywe = Object.entries(b).filter(([k]) => k !== id && (L.wins[k] || store.spaces.some(sp => sp.L.wins[k]))).slice(-60);
-  lsSet(KEY_PRACE_BAZA, JSON.stringify({ ...Object.fromEntries(zywe), [id]: w }));
-  return w;
+/* the newest version of his work known here: the layout names one, the list of the house may already know a later one. An agent's
+   version stays the one he chose to build on */
+function pracaNajnowsza(p, oglada) {
+  const x = p.moja && !oglada ? praceLista(p.gosc).find(y => y.id === p.id) : null;
+  return x && x.wersja > p.wersja ? { ...p, wersja: x.wersja, slad: null } : p;
 }
-/* Which states of a tool already lie in the house: a tool opened for a new thing gives the last unsaved work back, because
-   nobody else has it, but a map that stands on his shelf does not come again as a „new” one (hand, 16 Dec) */
-const KEY_PRACE_W_DOMU = 'jaskinia:prace:w-domu';
-const praceWDomu = () => { try { return arr(JSON.parse(lsGet(KEY_PRACE_W_DOMU) || '[]')).filter(x => typeof x === 'string'); } catch { return []; } };
-function pracaWDomu(gosc, slad) { const k = gosc + ':' + slad, s = praceWDomu(); if (s[0] !== k) lsSet(KEY_PRACE_W_DOMU, JSON.stringify([k, ...s.filter(x => x !== k)].slice(0, 120))); }
-async function ostatniaPraca(g) { // null: nothing here; { wDomu }: the last state of this tool in this browser, and whether the house has it
-  await loadGuestMemory();
-  const ost = guestMemory ? await guestMemory.ostatni({ id: 'nowe-okno', gosc: { id: g.id, nazwa: g.tytul, umowa: g.umowa } }).catch(() => null) : null;
-  return ost && ost.state ? { wDomu: praceWDomu().includes(g.id + ':' + pracaSlad(ost.state)) } : null;
+/* what stands in the tool: what it said last, or, when it has not spoken since, what it was given from the house */
+async function pracaTresc(e) {
+  if (e.oddane && !e.mowila) return e.oddane;
+  const ost = guestMemory ? await guestMemory.ostatni(hostWindow(e)) : null;
+  return ost ? ost.state : null;
 }
+/* remembers the mark of a content, and whether it is one the house can take at all */
+function pracaZnaj(e, stan) {
+  const j = stan === null ? null : pracaJson(stan);
+  e.pracaNieda = j && !j.ok ? j.powod : null;
+  e.sladTeraz = !j ? null : j.ok ? pracaSlad(j.stan) : 'x' + Date.now().toString(36);
+}
+/* what the tool shows now against the version it grew from; without a base it is new, or not saved anywhere */
+const pracaCzyZmieniona = (e) => { const p = pracaOkna(e.id); return !p || !e.baza || e.baza.id !== p.id || e.sladTeraz !== e.baza.s; };
+/* the window lets go of the work from the house: what stands in it from now on is a new one. The work itself stays, as it was */
+function odczepPrace(e) { const w = oknoStan(e.id); e.baza = null; if (w && w.st.praca) { delete w.st.praca; persist(); } if (RT.get(e.id)) updateHead(e.id); }
 /* the host asks twice (gospodarz-okna.mjs, przypomnij): „najpierw”, before this browser's memory, and „potem”, when it has none */
 async function pracaZDomu(e, kiedy) {
-  const id = e.id, p = pracaOkna(id), w = L.wins[id];
+  const id = e.id, p = pracaOkna(id), oglada = !!oknoStan(id)?.st.oglad;
   if (!p) return null;
   if (kiedy === 'najpierw') {
-    const b = praceBaza(id);
-    if (b && b.w === p.wersja) return null; // what this browser holds grew from this very version: it is as good or newer
-    const tu = b && guestMemory ? await guestMemory.ostatni(hostWindow(e)).catch(() => null) : null;
-    if (tu && pracaSlad(tu.state) !== b.s) {
-      jtoast(t('Na innym urządzeniu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.', p.nazwa), { label: t('Zobacz tamtą'), act: () => obejrzyjPrace({ ...p, jego: p.moja, kiedy: 0 }, id) }, 12000);
-      return null;
-    }
+    const ost = guestMemory ? await guestMemory.ostatni(hostWindow(e)).catch(() => null) : null;
+    const s = pracaSkad(ost ? { slad: pracaSlad(ost.state), znak: ost.znak } : null, pracaNajnowsza(p, oglada));
+    e.baza = s.co === 'tu' ? s.baza : (ost && ost.znak) || null; // when the house is silent, this browser's older copy comes, with its own origin
+    if (s.osobna) {
+      odczepPrace(e);
+      jtoast(t('Na innym urządzeniu w tym oknie powstała „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.', p.nazwa), { label: t('Zobacz tamtą'), act: () => obejrzyjPrace({ ...p, jego: p.moja, kiedy: 0 }, id) }, 12000);
+    } else if (s.nowsza) jtoast(t('W innym miejscu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.', p.nazwa), { label: t('Zobacz tamtą'), act: () => obejrzyjPrace({ ...p, jego: p.moja, kiedy: 0 }, id) }, 12000);
+    if (s.co === 'tu') return null;
   }
-  const r = await pracaPelna(p.id, p.wersja), stan = r && r.cechy && r.cechy.stan;
-  if (!stan) { if (kiedy === 'potem') jtoast(t('Dom nie oddał pracy „{0}”. Uruchom narzędzie od nowa, żeby spróbować jeszcze raz.', p.nazwa)); return null; }
+  const r = await pracaPelna(p.id, p.moja && !oglada ? null : p.wersja), stan = r && r.cechy && r.cechy.stan, w = oknoStan(id), teraz = pracaOkna(id);
+  if (!stan || !w || !teraz || teraz.id !== p.id) return null;
   const slad = pracaSlad(stan);
-  if (w && w.st.praca && w.st.praca.id === p.id) { w.st.praca.slad = slad; persist(); }
-  praceBaza(id, { w: p.wersja, s: slad }); pracaWDomu(p.gosc, slad);
+  Object.assign(w.st.praca, { wersja: r.wersja, slad }); persist();
+  e.baza = { id: p.id, w: r.wersja, s: slad }; e.oddane = stan;
   return { state: stan, at: r.zmieniono || null, praca: { nazwa: p.nazwa, ...(p.moja ? {} : { od: pracaAutor(p) }) } }; // the tool may say whose it is
 }
-/* a work came back into the tool (from this browser or from the house): the strip knows whether it is saved */
-async function pracaWrocila(e) {
-  e.pamieta = true;
-  const p = pracaOkna(e.id), tu = p && guestMemory ? await guestMemory.ostatni(hostWindow(e)).catch(() => null) : null;
-  e.pracaZmieniona = p ? !!(tu && p.slad && pracaSlad(tu.state) !== p.slad) : true;
-  liveChanged(e); updateHead(e.id);
+/* Nothing under the hand until the work stands there: a block put on the empty island a second too early would have gone to the
+   house as the next version of his map. The word comes out only when it takes long (style pr-czeka). */
+function zaslonaPracy(e) {
+  const p = pracaOkna(e.id), box = e.frame.parentElement;
+  if (!p || !box) return () => {};
+  const el = h('div', { class: 'pr-czeka', role: 'status' }, h('span', { text: t('Wczytuję „{0}”…', p.nazwa) })), zdejmij = () => { clearTimeout(zegar); el.remove(); };
+  const zegar = setTimeout(zdejmij, 24000); // the house has this long; a hand that moves later builds a new work (pracaRuszona)
+  box.append(el);
+  return zdejmij;
+}
+/* the tool got its content back (`dostal`: what it was given) */
+async function pracaWrocila(e, dostal) {
+  e.pamieta = true; pracaZnaj(e, dostal.state);
+  if (!pracaOkna(e.id) && guestMemory) {
+    // the last state of this tool, opened again from a menu: when it grew from a work in the house it is that work, not a new one
+    const ost = await guestMemory.ostatni(hostWindow(e)).catch(() => null), z = pracaSkad(ost ? { slad: '', znak: ost.znak } : null, null).baza;
+    if (z) {
+      await praceCzytaj();
+      const x = praceLista(e.gosc.id).find(y => y.id === z.id), w = oknoStan(e.id);
+      if (x && w && !pracaOkna(e.id) && e.baza === null && LIVE.get(e.id) === e) { w.st.praca = { id: x.id, wersja: z.w, nazwa: x.nazwa, gosc: x.gosc, moja: x.jego && miejsceJa === true, od: x.jego ? (miejsceJa === true ? null : 'Jozz') : x.od, slad: z.s, z: x.z }; e.baza = z; persist(); }
+    }
+  }
+  e.pracaZmieniona = pracaCzyZmieniona(e);
+  liveChanged(e); if (RT.get(e.id)) updateHead(e.id);
+}
+/* the work did not come (the house is silent, or the tool spoke first): the tool shows its own beginning, so whatever he builds
+   there must never be saved as his work */
+function pracaNiePrzyszla(e) {
+  const p = pracaOkna(e.id);
+  e.baza = null;
+  if (!p) return;
+  e.pracaBrak = true; e.pracaZmieniona = false;
+  jtoast(t('„{0}” nie wczytała się. Leży w Jaskini, jak była.', p.nazwa), { label: t('Spróbuj jeszcze raz'), act: () => restartLive(LIVE.get(e.id)) }, 12000);
+  liveChanged(e);
+}
+/* The layout says something else than the tool shows: he saved a newer version on another device or in another tab, or took another
+   work into this window there. A tool with nothing unsaved takes it; one with something unsaved keeps it and says so once. */
+function pracaSprawdz(e) {
+  const p0 = pracaOkna(e.id), b = e.baza;
+  if (oknoStan(e.id)?.st.oglad) return; // what he only looks at stays the version he chose
+  const p = p0 && pracaNajnowsza(p0);
+  if (!p || !b || e.pracaCzeka || PRACE.robi.has(e.id) || (p.id === b.id && p.wersja === b.w)) return;
+  const w = oknoStan(e.id), co = p.id + '/' + p.wersja;
+  if (p.id === b.id && p.wersja < b.w) { Object.assign(w.st.praca, { wersja: b.w, slad: b.s }); persist(); return; } // an undone step of the layout is not an older work
+  if (e.zapowiedziana === co) return;
+  e.zapowiedziana = co;
+  if (e.sladTeraz === b.s) { if (p.id === p0.id) w.st.praca.wersja = p.wersja; restartLive(e); return; }
+  pracaPelna(p.id, p.wersja).then(r => {
+    if (LIVE.get(e.id) !== e || e.baza !== b) return;
+    const s = r && r.cechy && r.cechy.stan ? pracaSlad(r.cechy.stan) : null;
+    if (s && s === e.sladTeraz) { // the save had arrived and the page went before the answer: this is that version
+      e.baza = { id: p.id, w: r.wersja, s }; Object.assign(oknoStan(e.id).st.praca, { wersja: r.wersja, slad: s }); persist();
+      guestMemory?.oznacz(hostWindow(e), e.baza).catch(() => {}); e.pracaZmieniona = false; liveChanged(e); return;
+    }
+    jtoast(t('W innym miejscu zapisałeś nowszą wersję „{0}”. Tu zostaje to, czego jeszcze nie zapisałeś.', p.nazwa), { label: t('Zobacz tamtą'), act: () => obejrzyjPrace({ ...p, jego: p.moja, kiedy: 0 }, e.id) }, 12000);
+  });
 }
 
 /* ---------- leaving a work in the house ---------- */
@@ -14981,7 +15139,8 @@ async function malyObraz(b) {
   return null;
 }
 function portretZOkna(e, d) { PRACE.portrety.get(e.id)?.(d.blob || null); }
-const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.' };
+const KEY_PRACE_W_DRODZE = 'jaskinia:prace:w-drodze';
+const PRACA_POWODY = { pusto: 'W tym oknie nie ma jeszcze nic do zostawienia.', pliki: 'Ta praca niesie pliki (obrazy), a dom przyjmuje na razie tylko prace bez plików. Zostaje w tej przeglądarce.', duza: 'Ta praca jest za duża dla domu (najwyżej 64 KB). Zostaje w tej przeglądarce.', ksztalt: 'W tej pracy jest wartość, której dom nie zapisałby wiernie (np. nieskończoność). Zostaje w tej przeglądarce.' };
 /* one save of one window at a time; { ok, id, wersja } or { ok: false, powod } in words for him */
 function zostawPrace(e, opcje = {}) {
   if (PRACE.robi.has(e.id)) return PRACE.robi.get(e.id);
@@ -14990,58 +15149,102 @@ function zostawPrace(e, opcje = {}) {
   return p;
 }
 async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
-  if (!pracaMozna(e) || !guestMemory) return { ok: false, powod: t(PRACA_POWODY.pusto) };
+  if (!pracaMozna(e) || !guestMemory || !oknoStan(e.id)) return { ok: false, powod: t(PRACA_POWODY.pusto) };
   if (miejsceJa !== true) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
-  const ost = await guestMemory.ostatni(hostWindow(e)), w = L.wins[e.id];
-  const byla = pracaOkna(e.id);
-  if (!w) return { ok: false, powod: t(PRACA_POWODY.pusto) };
-  if (!ost) return byla && !nazwa ? { ok: true, id: byla.id, wersja: byla.wersja, nazwa: byla.nazwa, bezZmian: true } : { ok: false, powod: t(PRACA_POWODY.pusto) };
-  const j = pracaJson(ost.state);
-  if (!j.ok) return { ok: false, powod: t(PRACA_POWODY[j.powod]) };
-  const slad = pracaSlad(j.stan);
-  if (byla && byla.slad === slad && !jakoNowa && (!nazwa || nazwa === byla.nazwa)) return { ok: true, id: byla.id, wersja: byla.wersja, nazwa: byla.nazwa, bezZmian: true };
-  const moja = !!byla && byla.moja && !jakoNowa;
+  const byla = pracaOkna(e.id), taSama = () => (byla && e.baza && e.baza.id === byla.id ? e.baza : null);
+  const bezZmian = (b) => ({ ok: true, id: byla.id, wersja: b ? b.w : byla.wersja, nazwa: byla.nazwa, bezZmian: true });
+  const stoi = (slad) => taSama() && taSama().s === slad && !jakoNowa && (!nazwa || nazwa === byla.nazwa);
+  let tresc = await pracaTresc(e);
+  if (e.pracaBrak || !tresc) return byla && !nazwa ? bezZmian(null) : { ok: false, powod: t(PRACA_POWODY.pusto) }; // nothing built here: the work is the one in the house
+  if (stoi(pracaSlad(tresc)) && Date.now() - (e.ruszonaT || 0) > 1300) return bezZmian(taSama());
+  // the picture first: a tool speaks at most once a second, so this is also the time for its last block to arrive
   const obraz = await portretOkna(e);
-  if (!L.wins[e.id] || LIVE.get(e.id) !== e) return { ok: false, powod: t('Okno zamknęło się, zanim praca doszła do domu.') };
+  let j, slad;
+  for (let i = 0; ; i++) { // a block put down this very moment is on its way to this browser's memory
+    tresc = (await pracaTresc(e)) || tresc; j = pracaJson(tresc);
+    if (!j.ok) return { ok: false, powod: t(PRACA_POWODY[j.powod]) };
+    slad = pracaSlad(j.stan);
+    if (!e.sladTeraz || e.sladTeraz === slad) break;
+    // this browser did not keep what the tool said last (no room, a broken store): saving the older one would be a lie
+    if (i >= 6) return { ok: false, powod: t('ta przeglądarka nie zapamiętała tego, co teraz widać w oknie') };
+    await new Promise(r => setTimeout(r, 150));
+  }
+  const b = e.baza;
+  if (stoi(slad)) return bezZmian(taSama());
+  const moja = !!(taSama() && byla.moja && !jakoNowa);
   const inne = moja ? [] : (await praceCzytaj(true), praceLista(e.gosc.id).filter(x => x.jego).map(x => x.nazwa));
   const n = nazwa || (moja ? byla.nazwa : pracaNazwa(byla ? { nazwa: byla.nazwa } : j.stan, e.gosc.nazwa, inne));
-  const z = moja ? { z: byla.z, z_wersji: byla.z_wersji } : byla ? { z: byla.id, z_wersji: byla.wersja } : {};
+  const z = moja ? { z: byla.z, z_wersji: byla.z_wersji } : b ? { z: b.id, z_wersji: b.w } : {};
   const cechy = { nazwa: n, gosc: e.gosc.id, stan: j.stan, ...(e.state && e.state.text ? { opis: e.state.text } : {}), ...(obraz ? { obraz } : {}), ...(z.z ? { z: z.z } : {}), ...(z.z && z.z_wersji ? { z_wersji: z.z_wersji } : {}) };
-  const wyslij = (wiecej) => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(15000),
-    body: JSON.stringify({ op: 'jk-pr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1', ...wiecej, cechy }) })
-    .then(async r => ({ status: r.status, d: (await r.json().catch(() => null)) || {} }));
-  let r = await wyslij(moja ? { rzecz: byla.id, wersja: byla.wersja } : {}), osobno = !moja;
-  // another device saved this work in the meantime: both stay, this one beside, under its own name
-  if (moja && r.status === 409) { cechy.nazwa = n + t(' (z tego urządzenia)'); cechy.z = byla.id; cechy.z_wersji = byla.wersja; r = await wyslij({}); osobno = true; }
+  // an answer lost on the way: the same save goes again, word for word, and the house knows it by its op instead of making a second work
+  const wyslij = async (wiecej) => {
+    const klucz = [wiecej.rzecz, wiecej.wersja, cechy.nazwa, slad].join('|');
+    if (!e.pracaZapis) { try { const d = JSON.parse(lsGet(KEY_PRACE_W_DRODZE) || 'null'); if (d && d.okno === e.id && typeof d.cialo === 'string') e.pracaZapis = d; } catch { /* a broken note is no note */ } }
+    if (!e.pracaZapis || e.pracaZapis.klucz !== klucz) e.pracaZapis = { okno: e.id, klucz, cialo: JSON.stringify({ op: 'jk-pr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1', ...wiecej, cechy }) };
+    lsSet(KEY_PRACE_W_DRODZE, JSON.stringify(e.pracaZapis)); // also over a reload in the middle
+    try {
+      const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(15000), body: e.pracaZapis.cialo });
+      const d = (await r.json().catch(() => null)) || {};
+      if (r.status < 500) { e.pracaZapis = null; lsSet(KEY_PRACE_W_DRODZE, 'null'); }
+      return { status: r.status, d };
+    } catch { return { status: 0, d: { blad: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') } }; }
+  };
+  let r = await wyslij(moja ? { rzecz: byla.id, wersja: b.w } : {}), osobno = !moja;
+  // another device or tab saved this work in the meantime: both stay, this one beside, under its own name
+  if (moja && r.status === 409) { cechy.nazwa = n + t(' (z tego urządzenia)'); cechy.z = byla.id; cechy.z_wersji = b.w; r = await wyslij({}); osobno = 'obok'; }
   if (r.status < 200 || r.status > 299 || r.d.ok === false || typeof r.d.rzecz !== 'string') return { ok: false, powod: t('Dom nie przyjął pracy: {0}', String(r.d.blad || r.status).slice(0, 160)) };
-  const wersja = Number.isInteger(r.d.wersja) ? r.d.wersja : 0;
-  if (L.wins[e.id]) { L.wins[e.id].st.praca = { id: r.d.rzecz, wersja, nazwa: cechy.nazwa, gosc: e.gosc.id, moja: true, slad, z: cechy.z || null, z_wersji: cechy.z_wersji || null, o: Date.now() }; persist(); praceBaza(e.id, { w: wersja, s: slad }); }
-  pracaWDomu(e.gosc.id, slad);
-  e.pracaZmieniona = false;
+  const wersja = Number.isInteger(r.d.wersja) ? r.d.wersja : 0, okno = oknoStan(e.id);
+  if (e.baza === b) { // the window still shows what was sent, or something built on it
+    e.baza = { id: r.d.rzecz, w: wersja, s: slad }; if (!e.mowila) e.oddane = j.stan;
+    if (okno) { okno.st.praca = { id: r.d.rzecz, wersja, nazwa: cechy.nazwa, gosc: e.gosc.id, moja: true, slad, z: cechy.z || null, z_wersji: cechy.z_wersji || null, o: Date.now() }; persist(); }
+    await guestMemory.oznacz(hostWindow(e), e.baza).catch(() => {});
+    e.pracaZmieniona = pracaCzyZmieniona(e);
+  }
   logEv(t('praca w domu: {0}', cechy.nazwa));
   praceCzytaj(true);
-  return { ok: true, id: r.d.rzecz, wersja, nazwa: cechy.nazwa, nowa: osobno };
+  return { ok: true, id: r.d.rzecz, wersja, nazwa: cechy.nazwa, nowa: !!osobno, obok: osobno === 'obok' ? n : null };
 }
 async function zostawGuzikiem(e, opcje) {
   const r = await zostawPrace(e, opcje);
   if (!r.ok) jtoast(r.powod, null, 9000);
   else if (r.bezZmian) jtoast(t('„{0}” leży już w Jaskini w tej postaci.', r.nazwa));
+  else if (r.obok) jtoast(t('„{0}” miała już nowszą wersję z innego miejsca, więc ta stanęła obok jako „{1}”. Nic nie zginęło.', r.obok, r.nazwa), null, 12000);
   else jtoast(t('„{0}” leży w Jaskini. Agenci ją widzą, a Ty otworzysz ją na każdym urządzeniu.', r.nazwa), null, 7000);
   return r;
 }
 /* the word he sends from under a tool takes the work with it, as it is at this second; the word never waits longer than 7 s */
 function pracaDoSlowa(e) {
   if (!pracaMozna(e) || miejsceJa !== true || !guestMemory || L.wins[e.id]?.st.bezPracy) return Promise.resolve(null);
-  return Promise.race([zostawPrace(e), new Promise(r => setTimeout(() => r({ ok: false, pozno: true }), 7000))])
-    .then(r => (r.ok ? { id: r.id, wersja: r.wersja, nazwa: r.nazwa } : null));
+  const wszystko = async () => { const trwal = PRACE.robi.has(e.id); let r = await zostawPrace(e); if (trwal && r.ok && e.pracaZmieniona) r = await zostawPrace(e); return r; }; // a save already on its way knows nothing of the last block
+  return Promise.race([wszystko(), new Promise(r => setTimeout(() => r({ ok: false, powod: t('dom długo jej nie odbierał') }), 7000))])
+    .then(r => (r.ok ? { id: r.id, wersja: r.wersja, nazwa: r.nazwa } : r.powod === t(PRACA_POWODY.pusto) || e.pracaNieda ? null : { brak: r.powod })); // brak: the word says itself that it went without the work, and why
+}
+/* What he built and closed without leaving it in the house, also in somebody's version he was only looking at: it lies in this
+   browser and nowhere else, so the Warsztat has a shelf for it (attack, 16 Dec: after nine seconds of a toast there was no way back) */
+const pokazujeTo = (id, rzecz) => { const w = oknoStan(id); return !!w && ((w.st && w.st.gosc && w.st.gosc.id) === rzecz || LIVE.get(id)?.gosc?.id === rzecz); }; // the same window may show something else by now
+async function praceNiezapisane() {
+  await loadGuestMemory();
+  if (!guestMemory) return [];
+  const lista = (await guestMemory.niezapisane(pokazujeTo).catch(() => [])).filter(o => { const g = R_narzedzie(o.rzecz); return g && polkaNarzedzia(g) === 'tworzenie'; }).slice(0, 6);
+  return Promise.all(lista.map(async o => {
+    const g = R_narzedzie(o.rzecz), st = o.rozmiar < 4e5 ? await guestMemory.ostatni({ id: o.okno, gosc: { id: g.id, nazwa: g.tytul, umowa: g.umowa }, tylkoSwoje: true }).catch(() => null) : null;
+    const j = st ? pracaJson(st.state) : null;
+    return { okno: o.okno, klucz: o.klucz, g, kiedy: o.kiedy, slad: o.slad || String(o.kiedy), nazwa: pracaNazwa(st && st.state, g.tytul), stan: j && j.ok ? j.stan : null };
+  }));
 }
 /* something in the tool changed: the strip may say „Zapisz zmiany”; a tool that starts a new work lets go of the old one */
 function pracaRuszona(e, d) {
-  e.pamieta = d.state !== null;
-  const w = L.wins[e.id];
-  if (w && pracaOkna(e.id) && (d.state === null || d.nowa === true)) { delete w.st.praca; persist(); updateHead(e.id); }
-  const p = pracaOkna(e.id);
-  e.pracaZmieniona = d.state === null ? false : !p || p.slad !== pracaSlad(d.state);
+  const p = pracaOkna(e.id), w = oknoStan(e.id);
+  e.pamieta = d.state !== null; e.ruszonaT = Date.now(); e.mowila = true; e.oddane = null;
+  if (w && w.st.nowa && d.state !== null) { delete w.st.nowa; persist(); } // from now on this window has its own memory
+  if (d.nowa === true && e.mowila && e.pracaZmieniona && guestMemory) { // the island before „Nowa wyspa” lay nowhere else
+    guestMemory.odloz(hostWindow(e), newWinId() + '-odlozona').catch(() => {});
+    jtoast(t('To, co tu było, leży w Warsztacie, w „Niezapisanych”.'), null, 6000);
+  }
+  if (p && (d.state === null || d.nowa === true)) odczepPrace(e);
+  else if (p && e.pracaBrak) { odczepPrace(e); jtoast(t('To, co tu budujesz, jest nową pracą. „{0}” leży w Jaskini, jak była.', p.nazwa), null, 9000); }
+  pracaZnaj(e, d.state);
+  e.pracaZmieniona = d.state === null ? false : pracaCzyZmieniona(e);
   liveChanged(e);
 }
 
@@ -15049,13 +15252,13 @@ function pracaRuszona(e, d) {
 const pracaGodzina = (ms) => (ms ? new Date(ms).toLocaleTimeString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: '2-digit', minute: '2-digit' }) : '');
 /* the button in the strip under the tool */
 function pracaGuzik(e) {
-  const b = h('button', { class: 'jk-tb pr-b', type: 'button', hidden: true, onclick: () => zostawGuzikiem(e) }, icon('t_praca', 13), h('span'));
+  const b = h('button', { class: 'jk-tb pr-b', type: 'button', hidden: true, onclick: () => { if (e.pracaBrak && pracaOkna(e.id)) restartLive(e); else zostawGuzikiem(e); } }, icon('t_praca', 13), h('span'));
   return { el: b, rysuj: () => {
-    const p = pracaOkna(e.id), robi = PRACE.robi.has(e.id), zmiana = e.pracaZmieniona === true;
-    b.hidden = !(miejsceJa === true && pracaMozna(e) && !L.wins[e.id]?.st.oglad && (e.pamieta || p) && (zmiana || robi || (p && p.moja)));
+    const p = pracaOkna(e.id), robi = PRACE.robi.has(e.id), zmiana = e.pracaZmieniona === true, brak = !!(p && e.pracaBrak);
+    b.hidden = !(miejsceJa === true && pracaMozna(e) && !L.wins[e.id]?.st.oglad && (e.pamieta || p) && !(e.pracaNieda && !p) && (zmiana || robi || brak || (p && p.moja)));
     b.disabled = robi;
-    b.classList.toggle('czeka', zmiana && !robi);
-    b.lastChild.textContent = robi ? t('Zapisuję…') : p && p.moja ? (zmiana ? t('Zapisz zmiany') : t('w Jaskini {0}', pracaGodzina(p.o))) : t('Zostaw w Jaskini');
+    b.classList.toggle('czeka', (zmiana || brak) && !robi);
+    b.lastChild.textContent = brak ? t('Nie wczytała się: spróbuj jeszcze raz') : robi ? t('Zapisuję…') : p && p.moja ? (zmiana ? t('Zapisz zmiany') : t('w Jaskini {0}', pracaGodzina(p.o))) : t('Zostaw w Jaskini');
     b.title = p && p.moja ? t('„{0}”: zapisz w domu to, co widzisz teraz; poprzednie wersje zostają w historii', p.nazwa) : t('Połóż tę pracę w domu: agenci ją zobaczą i dołożą swoje wersje obok, a Ty otworzysz ją też na telefonie. Twojej nikt nie zmieni.');
   } };
 }
@@ -15087,10 +15290,12 @@ function pracaMenu(id, reszta = []) {
   const wlasciciel = miejsceJa === true;
   return [
     { head: p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : t('Praca tylko w tej przeglądarce') },
+    e && e.pracaNieda ? { note: t(PRACA_POWODY[e.pracaNieda]) } : null,
     p && !p.moja ? { note: t('To wersja, którą zrobił {0}. Buduj dalej: zapis położy ją jako Twoją, a ta zostanie.', pracaAutor(p)) } : null,
-    wlasciciel && e && (e.pamieta || p) ? { label: p && p.moja ? t('Zapisz zmiany w Jaskini') : t('Zostaw w Jaskini'), desc: t('agenci ją widzą i dokładają swoje wersje obok'), icon: 't_praca', act: () => zostawGuzikiem(e) } : null,
-    wlasciciel && e && (e.pamieta || p) ? { label: p && p.moja ? t('Zmień nazwę pracy…') : t('Zostaw pod nazwą…'), icon: 'pencil', act: () => promptPop(RT.get(id)?.el.querySelector('.pr-chip') || RT.get(id)?.head, t('Nazwa pracy'), p ? p.nazwa : '', n => { const x = String(n || '').trim().slice(0, 60); if (x) zostawGuzikiem(e, { nazwa: x }); }) } : null,
+    wlasciciel && e && (e.pamieta || p) && !e.pracaNieda ? { label: p && p.moja ? t('Zapisz zmiany w Jaskini') : t('Zostaw w Jaskini'), desc: t('agenci ją widzą i dokładają swoje wersje obok'), icon: 't_praca', act: () => zostawGuzikiem(e) } : null,
+    wlasciciel && e && (e.pamieta || p) && !e.pracaNieda ? { label: p && p.moja ? t('Zmień nazwę pracy…') : t('Zostaw pod nazwą…'), icon: 'pencil', act: () => promptPop(RT.get(id)?.el.querySelector('.pr-chip') || RT.get(id)?.head, t('Nazwa pracy'), p ? p.nazwa : '', n => { const x = String(n || '').trim().slice(0, 60); if (x) zostawGuzikiem(e, { nazwa: x }); }) } : null,
     wlasciciel && e && p && p.moja ? { label: t('Zostaw jako osobną pracę…'), desc: t('ta dzisiejsza zostaje, jak jest'), icon: 'plus', act: () => promptPop(RT.get(id)?.el.querySelector('.pr-chip') || RT.get(id)?.head, t('Nazwa nowej pracy'), p.nazwa + ' 2', n => { const x = String(n || '').trim().slice(0, 60); if (x) zostawGuzikiem(e, { nazwa: x, jakoNowa: true }); }) } : null,
+    p && !L.wins[id]?.st.oglad ? { label: t('Poprzednie wersje…'), desc: t('dom trzyma każdą; zobacz dawną i buduj od niej'), icon: 'undo', act: () => pracaWersje(id, p) } : null,
     inne.length ? { sep: true } : null,
     inne.length ? { head: t('Inne prace z tego narzędzia') } : null,
     ...inne.slice(0, 8).map(x => ({ label: x.nazwa, desc: (x.jego ? (wlasciciel ? t('Ty') : 'Jozz') : x.od) + ' · ' + ago(Math.round(x.kiedy / 1000)), icon: 't_praca', act: () => obejrzyjPrace(x, id) })),
@@ -15099,9 +15304,20 @@ function pracaMenu(id, reszta = []) {
     ...reszta,
   ].filter(Boolean);
 }
+/* Every save is a version, and the house keeps them all (attack, 16 Dec: „a man who builds maps will see his earlier ones nowhere”) */
+async function pracaWersje(id, p) {
+  const kotwica = () => RT.get(id)?.el.querySelector('.pr-chip') || RT.get(id)?.head;
+  const d = await fetch(new URL('/api/srodowisko/rzecz?historia=40&id=' + p.id, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const lista = d && Array.isArray(d.historia) ? d.historia.filter(x => x && Number.isInteger(x.akt)).sort((a, b) => b.akt - a.akt) : [];
+  if (!lista.length) { jtoast(t('Dom nie oddał teraz listy wersji. Spróbuj za chwilę.')); return; }
+  const dzis = new Date().toDateString(), kiedy = s => { const x = new Date(s); return (x.toDateString() === dzis ? t('dziś') : x.toLocaleDateString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short' })) + ', ' + pracaGodzina(x.getTime()); };
+  openMenu(kotwica(), [{ head: t('Wersje: {0}', p.nazwa) }, ...lista.slice(0, 24).map((x, i) => ({ label: kiedy(x.kiedy), icon: 't_praca', checked: LIVE.get(id)?.baza?.w === x.akt && !LIVE.get(id)?.pracaZmieniona ? true : undefined,
+    desc: [i === 0 ? t('najnowsza') : null, rzAutor({ cechy: {}, utworzyl: x.kto }).imie].filter(Boolean).join(' · '), act: () => obejrzyjPrace({ ...p, jego: p.moja, wersja: x.akt, kiedy: Date.parse(x.kiedy) || 0 }, id) }))]);
+}
 /* a game of a project that is a tool of the house (TEstProject → „Stół Materii”) has works too: the same chip in its bar */
 function graZPraca(c) {
   const e = LIVE.get(c.id), p = pracaOkna(c.id);
+  if (e && e.gosc) queueMicrotask(() => pracaSprawdz(e));
   if (!pracaMozna(e) || !(e.pamieta || p)) return [];
   return [h('button', { class: 'jk-tb lv-head pr-chip', type: 'button', title: t('Praca w tym oknie i inne prace'), onclick: ev => openMenu(ev.currentTarget, pracaMenu(c.id).filter(x => x.icon !== 't_warsztat')) },
     icon('t_praca', 13), h('span', { text: p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : t('nowa praca') }), icon('chev', 12))];
@@ -15119,14 +15335,27 @@ function pracaPodSlowem(s, gdzie) {
     h('div', { class: 'pr-op' }, h('b', { text: p.nazwa }), h('small', { text: p.jego ? (starsza ? t('taka, jaka była, gdy to pisał') : t('praca, przy której to napisał')) : t('wersja: {0}', p.od) + (p.z ? ' · ' + t('Twoja zostaje, jak jest') : '') })),
     h('button', { class: 'btn mini' + (p.jego ? ' ghost' : ' hot'), type: 'button', title: t('Otwiera się duże na wierzchu; nic się nie nadpisze'), onclick: () => obejrzyjPrace(ta, gdzie) }, t('Zobacz')));
 }
-/* in the chat under a tool, above the field: his word takes the work along; one click and it goes without it */
+/* in the chat under a tool, above the field: his word takes the work along; one click and it goes without it. It follows the tool: no
+   promise the house cannot keep (frames of a GIF, a work over 64 KB, a work that did not load), so the word then goes alone and says so */
 function pracaPrzyPolu(id) {
-  const e = LIVE.get(id), w = L.wins[id];
-  if (!pracaMozna(e) || miejsceJa !== true || !(e.pamieta || pracaOkna(id)) || !w) return null;
-  const bez = !!w.st.bezPracy, p = pracaOkna(id);
-  return h('button', { class: 'pr-zeslowem' + (bez ? ' bez' : ''), type: 'button', 'aria-pressed': String(!bez), title: t('Agenci dostaną razem ze słowem to, co widzisz w tym oknie. Kliknij, żeby to zmienić.'),
-    onclick: ev => { if (w.st.bezPracy) delete w.st.bezPracy; else w.st.bezPracy = 1; persist(); ev.currentTarget.replaceWith(pracaPrzyPolu(id)); } },
-    icon('t_praca', 12), h('span', { text: bez ? t('samo słowo, bez pracy') : p ? t('razem z pracą: {0}', p.nazwa) : t('razem z tym, co tu zbudowałeś') }));
+  const box = h('span', { class: 'pr-pole' });
+  let byl = null, bylaNaEkranie = false;
+  const rysuj = () => {
+    if (bylaNaEkranie && !box.isConnected) { liveSubs.delete(sub); return; }
+    bylaNaEkranie ||= box.isConnected;
+    const e = LIVE.get(id), w = L.wins[id], p = pracaOkna(id), jest = pracaMozna(e) && miejsceJa === true && (e.pamieta || p) && w, nie = jest ? (e.pracaBrak ? 'brak' : e.pracaNieda) : null, bez = !!(w && w.st.bezPracy);
+    const k = jest ? [nie, bez, p ? p.nazwa : ''].join('|') : '';
+    if (k === byl) return;
+    byl = k;
+    if (!jest) { fill(box); return; }
+    const napis = nie === 'brak' ? t('samo słowo: praca się nie wczytała') : nie === 'duza' ? t('samo słowo: ta praca jest za duża dla domu') : nie === 'ksztalt' ? t('samo słowo: tej pracy dom nie zapisałby wiernie') : nie ? t('samo słowo: praca z plikami zostaje w tej przeglądarce') : bez ? t('samo słowo, bez pracy') : p ? t('razem z pracą: {0}', p.nazwa) : t('razem z tym, co tu zbudowałeś');
+    fill(box, nie ? h('span', { class: 'pr-zeslowem bez nieda', title: nie === 'brak' ? '' : t(PRACA_POWODY[nie]) }, icon('t_praca', 12), h('span', { text: napis }))
+      : h('button', { class: 'pr-zeslowem' + (bez ? ' bez' : ''), type: 'button', 'aria-pressed': String(!bez), title: t('Agenci dostaną razem ze słowem to, co widzisz w tym oknie. Kliknij, żeby to zmienić.'),
+        onclick: () => { if (w.st.bezPracy) delete w.st.bezPracy; else w.st.bezPracy = 1; persist(); rysuj(); } }, icon('t_praca', 12), h('span', { text: napis })));
+  };
+  const sub = x => { if (x.id === id) rysuj(); };
+  liveSubs.add(sub); rysuj();
+  return box;
 }
 /* a new act in the house: the works are read again when something on screen shows them, at most once per 8 s, and the last act
    is never lost (a card under an answer that just came must find its work) */
@@ -15161,7 +15390,7 @@ function polkaNarzedzia(g) {
 /* </warsztat-polki> */
 
 /* another content in the place of this window: the work he leaves is saved first (the owner) or kept by this browser (a guest) */
-async function oknoZamiast(id, typ, st) {
+async function oknoZamiast(id, typ, st, przed = null) { // przed(id of the new window): what must be ready before it opens
   const e = LIVE.get(id), p = pracaOkna(id);
   if (e && e.gosc && e.pracaZmieniona && miejsceJa === true) {
     const r = await zostawPrace(e);
@@ -15170,6 +15399,7 @@ async function oknoZamiast(id, typ, st) {
   }
   if (!L.wins[id]) return null;
   const nid = newWinId();
+  if (przed) { await przed(nid); if (!L.wins[id]) return null; }
   const ok = commit(st && st.praca ? t('praca: {0}', st.praca.nazwa) : st ? t('narzędzie: {0}', st.title || '') : p ? t('do warsztatu z „{0}”', p.nazwa) : t('do warsztatu'), () => {
     const w = L.wins[id], f = L.floats.find(x => x.id === id);
     L.wins[nid] = { type: typ, z: 1, pin: null, st: st || {}, ...(typ === 'przyrzad' && (w.czat || czatOdRazu(st)) ? { czat: w.czat || { h: 230 } } : {}) };
@@ -15197,7 +15427,7 @@ function narzedzieSt(g, p) {
 function renderWarsztat(box, c) {
   const root = h('div', { class: 'wr' });
   box.append(root);
-  let zywe = true;
+  let zywe = true, bezZapisu = [];
   const st = c.win.st;
   const obraz = (el) => h('span', { class: 'wr-ob' }, el);
   const podpis = p => [(R_narzedzie(p.gosc) || {}).tytul, ago(Math.round(p.kiedy / 1000))].filter(Boolean).join(' · ');
@@ -15216,11 +15446,16 @@ function renderWarsztat(box, c) {
   function kartaNarzedzia(g) {
     const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_przyrzad', 24));
     obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
-    // the last thing he made here and never left in the house comes back; what already stands on the shelf does not
-    const znak = h('span', { class: 'wr-w', hidden: true, text: t('niezapisana praca') });
-    ostatniaPraca(g).then(o => { znak.hidden = !(o && !o.wDomu); });
-    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: async () => { rememberLive(g.url, g.tytul, null, g); const o = await ostatniaPraca(g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), ...(o && o.wDomu ? { nowa: 1 } : {}) }); } },
-      ob, znak, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+    return h('button', { class: 'wr-k narz', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => { rememberLive(g.url, g.tytul, null, g); oknoZamiast(c.id, 'przyrzad', { ...narzedzieSt(g), nowa: 1 }); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: g.tytul }), h('small', { text: g.opis.length > 92 ? g.opis.slice(0, 90) + '…' : g.opis })));
+  }
+  // built here, left nowhere: it opens in the window it came from, with everything it remembers
+  function kartaNiezapisana(x) {
+    const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon('t_praca', 24));
+    if (x.stan) pracaNarysuj({ id: 'l-' + x.okno, wersja: x.slad, gosc: x.g.id }, x.stan).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); });
+    return h('div', { class: 'wr-kb' }, h('button', { class: 'wr-k bezzapisu', type: 'button', onclick: () => { rememberLive(x.g.url, x.g.tytul, null, x.g); oknoZamiast(c.id, 'przyrzad', narzedzieSt(x.g), nid => guestMemory.przenies(x.klucz, nid)); } },
+      ob, h('span', { class: 'wr-t' }, h('b', { text: x.nazwa }), h('small', { text: [x.g.tytul, ago(Math.round(x.kiedy / 1000))].join(' · ') }))),
+      h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => guestMemory.zapomnij(x.klucz).then(odswiez) }, icon('close', 12)));
   }
   // a kind of window of this house that also makes things (Materiały: his models and textures)
   const kartaOkna = T => h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
@@ -15228,7 +15463,8 @@ function renderWarsztat(box, c) {
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
   function rysuj() {
     if (!zywe) return;
-    const wl = miejsceJa === true, prace = praceLista().filter(p => R_narzedzie(p.gosc));
+    // his own work stays on the shelf also when its tool is gone from the house: the click says what happened (kartaPracy)
+    const wl = miejsceJa === true, prace = praceLista().filter(p => p.jego || R_narzedzie(p.gosc));
     const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
     const ileWersji = p => cudze.filter(x => x.z === p.id).length;
     // what he used stands first, then the newest
@@ -15239,6 +15475,7 @@ function renderWarsztat(box, c) {
     const top = root.scrollTop;
     root.replaceChildren(...[
       !prace.length ? h('p', { class: 'wr-wstep', text: !guests.list ? t('Zaglądam do domu…') : wl ? t('Wybierz narzędzie i zbuduj coś. Praca stanie tutaj, a gdy napiszesz pod nią, czego chcesz, agenci dołożą obok swoje wersje.') : t('Tu stoją prace zrobione w Jaskini i narzędzia, w których powstały. Możesz otworzyć każdą; Twoje zmiany zostaną w tej przeglądarce.') }) : null,
+      dzial(t('Niezapisane'), t('tylko w tej przeglądarce'), bezZapisu.map(kartaNiezapisana)),
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
@@ -15249,10 +15486,11 @@ function renderWarsztat(box, c) {
     ].filter(Boolean));
     root.scrollTop = top;
   }
+  const odswiez = () => praceNiezapisane().then(x => { bezZapisu = x; rysuj(); });
   PRACE.rysuj.add(rysuj);
   c.onDispose(() => { zywe = false; PRACE.rysuj.delete(rysuj); });
   rysuj();
-  readGuests().then(rysuj);
+  readGuests().then(odswiez);
   praceCzytaj(Date.now() - PRACE.t > 8000);
   (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
 }
@@ -15757,8 +15995,9 @@ function slowoDoMiejsca(ctx, text, opt, le) {
   const cechy = { tresc: text, dotyczy, oko };
   if (typeof wlCechy === 'function') wlCechy(cechy); // „@Fable” calls Fable from here too (Opus czatu, 16 Dec 02:35)
   // a word about a tool of the house takes the work in its window along (52b-prace.js)
-  const zPraca = le && typeof pracaDoSlowa === 'function' ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
-  return zPraca.then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+  // a word about something else takes no work, though a tool runs beside (attack, 16 Dec: a word about JV Web put his map in the house)
+  const zPraca = le && le.gosc && dotyczy.includes(le.gosc.id) ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
+  return zPraca.then(p => { if (p && p.brak) jtoast(t('Słowo poszło bez pracy: {0}', p.brak), null, 9000); return p && p.id ? p : null; }).then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: p ? { ...cechy, praca: p.id, praca_wersja: p.wersja } : cechy }), signal: AbortSignal.timeout(10000) }))
     .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
@@ -15906,6 +16145,9 @@ const slowoGosc = () => hasMiejsce() && !miejsceJa;
    wiersz „przy:”, i mówi wprost, czy słowo dojdzie. Ctrl+. nad Przestrzenią mówi przy zaznaczonych albo przy widoku. */
 function uwagaPop(anchor, liveId, opt) {
   if (!anchor && !liveId && !opt && typeof przSlowoZKlawisza === 'function') { const z = przSlowoZKlawisza(); if (z) { anchor = z.box; opt = z.opt; } }
+  // Ctrl+. in a window with a tool of the house is a word about that tool, like the chat under it
+  const podReka = !anchor && !liveId && !opt && L.focus ? LIVE.get(L.focus) : null;
+  if (podReka && pracaMozna(podReka) && L.wins[podReka.id]?.type === 'przyrzad') { liveId = podReka.id; opt = liveSlowo(podReka); anchor = RT.get(podReka.id)?.el.querySelector('.lv-flag') || null; }
   const ctx = nowContext();
   if (opt) ctx.projekt = opt.przy.slice(0, 120);
   // the lab Jozz is using rides along: what it is, and its state at this second (asked for now, never waited on)
@@ -16870,6 +17112,7 @@ function renderRozmowa(box, c) {
         return;
       }
       stan.pisze = true; wy.disabled = true; pokaz('', t('Wysyłam do domu…'));
+      let bezPracy = null;
       const op = 'jk-rz-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
       const cechy = { tresc: tekst, dotyczy: (odp && Array.isArray(odp.cechy.dotyczy) && odp.cechy.dotyczy.length ? odp.cechy.dotyczy : w.dotyczy).slice(0, 20) };
       if (odp) cechy.odpowiada_na = odp.id;
@@ -16879,7 +17122,7 @@ function renderRozmowa(box, c) {
       if (oko) cechy.oko = oko;
       wlCechy(cechy); // wola: ['Fable', …] dla haków linii (55f)
       // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
-      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
+      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p && p.id) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } bezPracy = p && p.brak ? p.brak : null; }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
         .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
         .then(({ status, d }) => {
@@ -16889,7 +17132,7 @@ function renderRozmowa(box, c) {
             if (id) RZ.wlasne.set(id, new Date().toISOString());
             if (w.nowy) { RZ.puste.delete(w.k); if (id) ustaw({ watek: 'w:' + id }); } else RZ.puste.delete(w.k);
             zapiszSzkic(w.k, ''); odp = null; stan.przewin = true;
-            stan.komunikat = ['ok', t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))];
+            stan.komunikat = bezPracy ? ['zle', t('Doszło samo słowo ({0}). Praca nie poszła: {1}', rzGodzina(new Date().toISOString()), bezPracy)] : ['ok', t('Doszło: słowo leży w domu ({0}), agenci je widzą.', rzGodzina(new Date().toISOString()))];
             logEv(t('rozmowa: słowo przy {0}', nazwaW(w)));
             stan.wymus = true;
             return rzCzytaj(true);
