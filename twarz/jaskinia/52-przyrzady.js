@@ -607,6 +607,9 @@ async function loadGuestMemory() {
   } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
 }
 const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
+// beforeunload comes while this page still stands waiting for the next one, so a state with Blobs has time to reach the disk;
+// at pagehide the browser dropped it on a reload (hand, 16 Dec). It asks nothing and stops nobody.
+addEventListener('beforeunload', flushGuests);
 addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {

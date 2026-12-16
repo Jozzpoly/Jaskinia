@@ -8,7 +8,8 @@
 //    samej nazwie nigdy cudzej.
 // 2. Każde okno ma swój zapis, a nowe okno tego samego narzędzia dostaje ostatni. Dwie karty z tym samym oknem też sobie nie
 //    nadpisują: każde uruchomienie strony pisze pod własnym kluczem i dopiero wtedy zdejmuje zapis, z którego wyszło.
-// 3. Zapis jest "na ślepo" (same put, bez czytania), więc mieści się w pagehide: zlecenie i commit() idą w tym samym kroku.
+// 3. Zapis jest "na ślepo" (same put, bez czytania): zlecenie i commit() idą w tym samym kroku, więc splucz() wystarczy zawołać,
+//    gdy strona znika. Twarz woła go już w beforeunload: w pagehide stan z Blobami nie zdążał przy przeładowaniu (ręka 16 XII).
 // 4. Stan przychodzi z piaskownicy: rozmiar liczymy sami (Bloby, bufory, teksty), a kształt z limitem części, nim cokolwiek
 //    zapiszemy. Ostatni stan wygrywa; większy stan zapisuje się rzadziej, a reszta czeka w pamięci strony do spłukania.
 
@@ -17,7 +18,7 @@ export const LIMIT_RAZEM = 512 * 1024 * 1024;
 export const LIMIT_CZESCI = 1_000_000;
 const KOSZ_MS = 24 * 3600e3; // zapis zdjęty ("Zacznij od czysta", zastąpiony) leży jeszcze dobę
 const NA_SEKUNDE = 12 * 1024 * 1024; // tempo zapisu jednego okna na dysk
-const ODSTEP_MIN = 250, ODSTEP_MAX = 4000, CZEKAJACYCH = 64, NAJWIEKSZA_LICZBA = 2n ** 4096n;
+const ODSTEP_MIN = 60, ODSTEP_MAX = 4000, CZEKAJACYCH = 64, NAJWIEKSZA_LICZBA = 2n ** 4096n;
 
 const mib = (b) => String(Math.round((b / 1024 / 1024) * 10) / 10).replace('.', ',');
 const iso = (ms) => new Date(ms).toISOString();
@@ -204,14 +205,13 @@ export function utworzPamiecOkien({
       usun: przodek && pusty ? [przodek.klucz] : [],
       usunStany: pusty ? [klucz] : [],
     };
-    w.pisze++;
+    w.pisze++; pamietajKlucz(w); // od razu: gdy strona znika, nikt już nie doczeka odpowiedzi bazy
     w.wTrakcie = sklad.zapisz(zmiany).catch(async (blad) => {
       if (!blad || blad.name !== 'QuotaExceededError' || numer !== w.numer) throw blad;
       if (!(await posprzataj(true)) || numer !== w.numer) throw blad; // nowszy stan już idzie: starego nie kładziemy na wierzch
       return sklad.zapisz(zmiany);
     }).then(() => {
       if (w.przodek === przodek) w.przodek = null;
-      if (w.klucz === klucz) pamietajKlucz(w);
       oddaj({ ok: true, at: iso(kiedy) });
       if (!sprzatane) { sprzatane = true; zaChwile(() => { posprzataj().catch(() => {}); }, 5000); }
     }, (blad) => oddaj({ ok: false, error: zdanie(blad) })).then(() => {
