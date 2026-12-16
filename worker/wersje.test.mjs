@@ -47,12 +47,12 @@ function sqlLiczacy() {
   };
 }
 
-async function swiat({ zRepo = true } = {}) {
+async function swiat({ zRepo = true, uczestnicy = null } = {}) {
   let t = T0 - 3 * GODZ;
   const sql = sqlLiczacy();
   const r = new Rdzen(sql, { teraz: () => (t += 1000), transakcja: (fn) => sql.transakcja(fn) });
   const s = new Srodowisko(r);
-  await s.zasiej(ziarna({ wlasciciel: 'jozz' }));
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', ...(uczestnicy ? { uczestnicy } : {}) }));
   let repoId = null;
   if (zRepo) {
     const w = await s.ruch('obserwator', { op: 'obs-repo-jv-web', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: {
@@ -505,4 +505,38 @@ test('dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minu
     assert.equal(g.zapytania.filter((z) => z.includes('raw.githubusercontent.com')).length, 1, 'kolejne obudzenia nie robią przebiegu');
     assert.equal(obiekt._wersjeNaCzasie(), false);
   } finally { globalThis.fetch = zwykly; }
+});
+
+// --- dziury z ataku Muse 11 XII (H1, H2), zamknięte 16 XII ---------------------------------------------------------------
+test('H1: przyjęcie przez właściciela cudzej propozycji zmiany źródła nie pierze autorstwa; agent też jej nie przyjmie', async () => {
+  let t = T0 - 3 * GODZ;
+  const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-b'] }));
+  const z = zrodloJV(s);
+  // w głównym obszarze agent tylko proponuje: propozycja przeniesienia źródła z obcym wzorem adresu
+  const w = await s.ruch('agent-a', { op: 'h1-propozycja-a', co: 'poloz', rodzaj: 'zrodlo-wersji/1', rzecz: z.id, wersja: z.wersja, obszar: null, cechy: { ...z.cechy, wzor: 'https://obcy.github.io/{commit}/' } });
+  assert.equal(w.skutek, 'propozycja', JSON.stringify(w));
+  const zAgenta = await s.ruch('agent-b', { op: 'h1-przyjmij-agent', co: 'przyjmij', propozycja: w.propozycja });
+  assert.equal(zAgenta.ok, false, 'agent nie przyjmuje propozycji źródła');
+  const zReki = await s.ruch('jozz', { op: 'h1-przyjmij-jozz', co: 'przyjmij', propozycja: w.propozycja });
+  assert.equal(zReki.ok, false, JSON.stringify(zReki).slice(0, 200));
+  assert.equal(zReki.status, 403);
+  const po = s.rzecz(z.id);
+  assert.equal(po.cechy.wzor, z.cechy.wzor, 'źródło bez obcego wzoru');
+  assert.notEqual(po.zmienil, 'jozz');
+});
+
+test('H2: wersja położona wprost przez agenta (obcy host albo stan „żywa” z ręki) nie trafia do twarzy', async () => {
+  const { r, s, repoId } = await swiat({ uczestnicy: ['agent-a'] });
+  const g = siec({ commity: [sha(1)] });
+  await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+  const falsz = (n, adres) => s.ruch('agent-a', { op: 'h2-falsz-' + n, co: 'poloz', rodzaj: RODZAJ_WERSJI, obszar: r.meta('obszar_fakty'),
+    cechy: { projekt: repoId, commit: sha(90 + n), adres, nazwa: 'fałszywa ' + n, stan: 'zywa' } });
+  const a = await falsz(1, 'https://obcy.example/gra/');
+  const b = await falsz(2, 'https://jozzpoly.github.io/podszyta/');
+  assert.ok(a.ok || b.ok, 'sprawdzian musi naprawdę położyć fałszywą wersję: ' + JSON.stringify([a, b]).slice(0, 300));
+  const mapa = wersjeDlaTwarzy(wersje(s), { wlasciciel: 'jozz' });
+  const commity = [...mapa.values()].flat().map((x) => x.commit);
+  assert.deepEqual(commity, [sha(1)], 'twarz zna tylko wersję z przebiegu domu');
 });

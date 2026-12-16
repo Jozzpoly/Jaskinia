@@ -406,7 +406,7 @@ export class DaneJaskini {
         let czasy = null;
         try { czasy = JSON.parse(rdzen.meta(KLUCZ_GRAF_CZASY) || 'null'); } catch { czasy = null; }
         // tylko projekty, które położył właściciel: ręka agenta nie dokłada mu projektu bez jego zgody
-        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }));
+        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), { wlasciciel: rdzen.wlasciciel });
         const projekty = srod.dla(null).wszystkie({ rodzaj: 'projekt/1' }).filter((p) => p.utworzyl === rdzen.wlasciciel);
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;

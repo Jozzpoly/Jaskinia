@@ -323,12 +323,16 @@ export function uwagiWersji(rdzen) {
 // --- dla dokumentu twarzy ---------------------------------------------------------------------------------------------
 // Wersje pogrupowane po identyfikatorze repozytorium, od najnowszej: najpierw chwila wydania, potem chwila, w której dom
 // wersję zobaczył, potem miejsce we wskaźniku przy pierwszym zobaczeniu. Tylko pola, których twarz potrzebuje.
-export function wersjeDlaTwarzy(rzeczy) {
+// H2 (atak Muse 11 XII): wersję pokazujemy tylko wtedy, gdy ostatnio zapisał ją przebieg domu (albo właściciel) i jej
+// adres leży w granicy sieci. Do 16 XII agent z prawem do Fakty kładł wprost wersję z dowolnym adresem i stanem „żywa”,
+// a karta liczyła ją w „odpowiada”; przebieg takiej nie poprawiał, bo spoza listy hostów jej nie pyta.
+export function wersjeDlaTwarzy(rzeczy, { wlasciciel = null } = {}) {
   const mapa = new Map();
   for (const x of Array.isArray(rzeczy) ? rzeczy : []) {
     if (!x || x.rodzaj !== RODZAJ_WERSJI || x.odlozone || !x.cechy || typeof x.cechy.projekt !== 'string') continue;
+    if (x.zmienil !== OBSERWATOR && !(wlasciciel && x.zmienil === wlasciciel)) continue;
     const c = x.cechy;
-    if (!poprawnyAdres(c.adres)) continue;
+    if (!poprawnyAdres(c.adres) || !adresDozwolony(c.adres)) continue;
     const w = { id: x.id, nazwa: c.nazwa, adres: c.adres, commit: c.commit, stan: c.stan || 'nieznany' };
     for (const k of ['kiedy', 'powod', 'sprawdzona', 'galaz', 'widziana']) if (c[k] != null) w[k] = c[k];
     w.pozycja = Number.isInteger(c.pozycja) ? c.pozycja : 0;

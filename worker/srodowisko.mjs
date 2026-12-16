@@ -2388,6 +2388,11 @@ export class Srodowisko {
       return this._zatwierdz(kto, [{ p, id: pr.id, rodzaj: 'propozycja/1', obszar: pr.obszar, cechy: nc, odlozone: false, ksztalt: ksztaltProp }], slad, { skutek: nc.stan, propozycja: pr.id });
     }
     if (autor && rola !== 'wlasciciel') return blad(403, 'autor nie przyjmuje własnej propozycji');
+    // H1 (atak Muse 11 XII): źródło wersji każe domowi pytać sieć, a dom wykonuje je tylko w wersji właściciela. Przyjęcie
+    // zapisuje rzecz ręką przyjmującego, więc jednym kliknięciem właściciela cudzy adres stawał się jego. Propozycję zmiany
+    // źródła przyjmuje więc tylko właściciel i tylko złożoną przez dom (zasiew); cudzą zmianę źródła właściciel kładzie sam.
+    // Agent nie przyjmuje żadnej: przyjęcie przez niego wyłączało źródło (zmienil = agent), drobny DoS w drugą stronę.
+    if (pr.cechy.rodzaj === 'zrodlo-wersji/1' && (rola !== 'wlasciciel' || pr.cechy.od !== AUTOMAT)) return blad(403, 'propozycji zmiany źródła wersji nie przyjmuje się: dom czytałby cudze adresy jako adresy właściciela. Właściciel kładzie zmianę źródła sam, własną ręką; przyjąć można tylko propozycję domu (powrót do domyślnego)');
     // propozycja nowej wiadomości złożona przed 5 XII: przyjęcie podpisałoby ją przyjmującym (S113-A1); da się ją tylko odrzucić
     if (pr.cechy.rodzaj === 'wiadomosc/1' && !pr.cechy.rzecz) return blad(409, 'propozycji wiadomości nie da się przyjąć: wiadomość podpisałby przyjmujący. Odrzuć ją; autor napisze ją jeszcze raz tam, gdzie kładzie ze skutkiem');
     if (sam.tryb !== 'skutek') return blad(403, ODMOWA_PRZYJECIA + (sam.powod ? ` (${sam.powod})` : ''));
