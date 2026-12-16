@@ -78,11 +78,12 @@ export function zmierzStan(stan, { limit = LIMIT_STANU, czesci = LIMIT_CZESCI } 
 }
 
 /* Który zapis dostaje okno: to, co ta karta pisała ostatnio, potem najnowszy zapis tego okna, potem najnowszy tego narzędzia.
-   Pusty znaczy "zaczęte od czysta" i też jest odpowiedzią: starsza praca spod niego nie wraca. */
-export function wybierzZapis(opisy, { rzecz, okno, klucze = [] }) {
+   Pusty znaczy "zaczęte od czysta" i też jest odpowiedzią: starsza praca spod niego nie wraca. tylkoOkno: okno, które pokazuje
+   wskazaną pracę z domu (twarz, 52b-prace.js), nie bierze ostatniej pracy innego okna. */
+export function wybierzZapis(opisy, { rzecz, okno, klucze = [], tylkoOkno = false }) {
   const zywe = opisy.filter((o) => o && o.rzecz === rzecz && !o.zdjety).sort((a, b) => b.kiedy - a.kiedy);
   for (const k of klucze) { const o = k && zywe.find((x) => x.klucz === k && x.okno === okno); if (o) return o; }
-  return zywe.find((o) => o.okno === okno) || zywe[0] || null;
+  return zywe.find((o) => o.okno === okno) || (tylkoOkno ? null : zywe[0]) || null;
 }
 
 /* Co można usunąć. Nigdy: najnowszy zapis narzędzia i rzecz w użyciu. Zapisy okien, których już nie ma, zostają trzy najnowsze
@@ -241,10 +242,20 @@ export function utworzPamiecOkien({
     const w = wpis(okno);
     w.gluchy = false; // nowa strona narzędzia
     await spluczWpis(w);
-    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)] });
+    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje });
     if (!o) return null;
     if (o.okno === w.okno && o.klucz !== w.klucz) w.przodek = o;
     if (o.pusty) return null;
+    const stan = await sklad.stan(o.klucz);
+    return stan === undefined || stan === null ? null : { state: stan, at: iso(o.kiedy) };
+  }
+
+  /* To, co to okno pokazuje: ostatni stan, który już leży albo właśnie idzie do bazy. Niczego nie rusza (praca zostawiana w domu). */
+  async function ostatni(okno) {
+    const w = wpis(okno);
+    await spluczWpis(w);
+    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje });
+    if (!o || o.pusty) return null;
     const stan = await sklad.stan(o.klucz);
     return stan === undefined || stan === null ? null : { state: stan, at: iso(o.kiedy) };
   }
@@ -283,5 +294,5 @@ export function utworzPamiecOkien({
     return usun.length;
   }
 
-  return { zapisz, wczytaj, wyczysc, splucz, posprzataj };
+  return { zapisz, wczytaj, ostatni, wyczysc, splucz, posprzataj };
 }

@@ -57,7 +57,8 @@ function updateUndoUI() {
 const allIds = () => [...leafIds(L.tree), ...L.floats.map(f => f.id)];
 const isFloat = id => L.floats.some(f => f.id === id);
 const typeOf = w => TYPES[w && w.type] || TYPES.wybor;
-const winTitle = id => { const w = L.wins[id]; return (w && w.title) || t(typeOf(w).name); };
+// a window that runs something is named after it, when its type can say (a tool: „Edytor mapy”, not „Przyrząd”)
+const winTitle = id => { const w = L.wins[id], T = typeOf(w); return (w && w.title) || (w && T.nazwa && T.nazwa(w)) || t(T.name); };
 const tname = id => '„' + winTitle(id) + '”';
 const zEff = w => typeOf(w).noZoom ? 1 : Math.round((w.z || 1) * prefs.cz * 100) / 100;
 function innerSize(rt, w) { const z = zEff(w); return { w: rt.body.clientWidth / z, h: rt.body.clientHeight / z }; }
@@ -577,6 +578,7 @@ function closeEmpty() {
 /* The cross closes, and that is all (Undo stays for a moment). The owner's remark in the Jaskinia, 9 Dec 00:59: the cross
    is to close; falling asleep was meant for a window carried all the way off until it disappears. */
 function closeW(id) {
+  if (L.wins[id]?.st?.oglad) { koniecOgladania(id); return; }
   const name = tname(id);
   if (commit(t('zamknięcie okna {0}', name), () => (closeWin(L, id) ? undefined : false)))
     jtoast(t('Zamknięte: {0}.', name), { label: t('Cofnij'), act: () => undo() });
@@ -760,6 +762,7 @@ function raiseFloat(id) {
 }
 function toggleMax(id) {
   if (!L.wins[id] || phone) return;
+  if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
   logEv(L.max ? t('na cały ekran: {0}', tname(id)) : t('powrót do układu z {0}', tname(id)));
@@ -2293,11 +2296,12 @@ function showNotices() {
 /* ---------- keys ---------- */
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
+// A tool of the house (przyrzad with gosc) gives Ctrl+Space and, over a work looked at, Esc back by itself (worker/klocki-goscia.mjs).
 let klawiszeGryPowiedziane = false;
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
   let ma = false;
-  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || ty === 'przyrzad'); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
+  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc)); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
   // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
   // and a finger has no tip)
   if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }

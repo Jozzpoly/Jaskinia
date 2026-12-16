@@ -70,6 +70,7 @@ function czatPostaw(id, rt) {
   el.addEventListener('wheel', e => e.stopPropagation(), { passive: true }); // kółko nad czatem przewija czat, nie przybliża okna
   const c = { id: id + '~czat', win: { st }, phone, save() {}, select: n => select(n, 'win'), selName: () => store.sel, onDispose: f => zwolnij.push(f), schowaj: () => czatPrzelacz(id),
     przy: () => czatRzecz(id),
+    praca: () => pracaDoSlowa(LIVE.get(id)), przyPolu: () => pracaPrzyPolu(id), // the work under his hand rides with the word (52b-prace.js)
     oko: () => { const z = czatRzecz(id), ctx = nowContext(); if (z.le) ctx.przyrzad = liveCtxOf(z.le); return slowoOko(ctx, z.opt, z.le); } };
   renderRozmowa(box, c);
   let kl = rzKlucz(czatRzecz(id).dotyczy);

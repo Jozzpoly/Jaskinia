@@ -1551,3 +1551,28 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk-np .np-r { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
 .jk-np .np-r select { flex: 1; margin: 0; }
 .jk-np .np-stan { min-height: 1.3em; margin: 8px 0; font-size: 12.5px; color: var(--ink-2); }
+
+/* ---------- prace z narzędzi (52b-prace.js) ---------- */
+.lv-bar .pr-b.czeka { color: var(--hand); border-color: color-mix(in srgb, var(--hand) 55%, var(--rule-2)); font-weight: 650; }
+.lv-bar .pr-nowa { color: var(--ground); background: var(--hand); border-color: var(--hand); font-weight: 700; max-width: 46%; } .lv-bar .pr-nowa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the painter: a tool drawing the picture of a work, unseen, under everything (52b-prace.js) */
+.pr-malarz { position: fixed; left: 0; top: 0; width: 760px; height: 500px; opacity: 0; z-index: -1; pointer-events: none; overflow: hidden; } .pr-malarz iframe { width: 100%; height: 100%; border: 0; }
+.pr-oglad { flex: none; display: inline-flex; gap: 6px; align-items: center; } .pr-oglad[hidden] { display: none; }
+.lv-bar .pr-b:disabled { opacity: .7; cursor: progress; }
+.pr-chip svg:first-child { color: var(--hand); }
+.pr-karta { display: flex; align-items: center; gap: 10px; max-width: 440px; margin: 6px 0 4px; padding: 6px 8px 6px 6px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--plate); }
+.pr-karta.jego { background: transparent; }
+.pr-karta.pusta { color: var(--ink-3); font-size: 12.5px; padding: 6px 10px; }
+.pr-op { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pr-op b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-op small { font-size: 12px; color: var(--ink-3); line-height: 1.35; }
+.pr-karta .btn { flex: none; }
+.pr-ob { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: var(--ground-2); color: var(--ink-3); }
+.pr-ob img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pr-ob.mala { width: 92px; height: 60px; }
+.pr-zeslowem { all: unset; justify-self: start; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); padding: 1px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hand) 40%, var(--rule-2)); }
+.pr-zeslowem svg { color: var(--hand); }
+.pr-zeslowem.bez { color: var(--ink-3); border-color: var(--rule-2); text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.pr-zeslowem.bez svg { color: var(--ink-3); }
+.pr-zeslowem:hover { background: var(--plate-2); } .pr-zeslowem:focus-visible { outline: 2px solid var(--hand); outline-offset: 1px; }
+.jk.phone .pr-ob.mala { width: 74px; height: 50px; } .jk.phone .pr-zeslowem { padding-block: 5px; }

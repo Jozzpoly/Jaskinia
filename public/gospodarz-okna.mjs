@@ -179,16 +179,21 @@ export function utworzGospodarzaOkna({
   // Zaraz po hi: zapamiętana praca wraca do narzędzia jednym restore na uruchomienie strony. `bieg` to numer tego uruchomienia
   // (twarz liczy wczytania ramki); drugie powitanie w tym samym biegu nic nie wysyła. Nic nie wysyła też wtedy, gdy narzędzie
   // zdążyło już coś zapamiętać, zanim stan się wczytał: ręka była pierwsza.
+  // Okno może pokazywać pracę z domu (16 XII 2026): twarz podaje wtedy okno.zDomu(kiedy) → { state, at } | null. „najpierw” pyta
+  // przed pamięcią przeglądarki (dom ma nowszą wersję z innego urządzenia), „potem”, gdy ta przeglądarka nic o oknie nie wie.
   async function przypomnij(okno, bieg, wyslij) {
-    if (!maPamiec(okno)) return false;
+    const zDomu = okno && typeof okno.zDomu === 'function' ? async (kiedy) => { try { return await okno.zDomu(kiedy); } catch { return null; } } : null;
+    if (!maPamiec(okno) && !zDomu) return false;
     const byl = biegi.get(okno);
     if (byl && bieg !== undefined && byl.bieg === bieg) return false;
     const ten = { bieg, ruszone: false };
     biegi.set(okno, ten);
     let w = null;
-    try { w = await pamiec.wczytaj(okno); } catch { return false; }
+    if (zDomu) w = await zDomu('najpierw');
+    if (!w && maPamiec(okno)) { try { w = await pamiec.wczytaj(okno); } catch { if (!zDomu) return false; } }
+    if (!w && zDomu) w = await zDomu('potem');
     if (!w || ten.ruszone || biegi.get(okno) !== ten) return false;
-    (wyslij || domyslneWyslij(okno))({ type: 'restore', state: w.state, at: w.at });
+    (wyslij || domyslneWyslij(okno))({ type: 'restore', state: w.state, at: w.at, ...(w.praca ? { praca: w.praca } : {}) });
     return true;
   }
 

@@ -68,7 +68,20 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'window.jaskiniaWyglad=d;});'
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
-  + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});})();';
+  + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});'
+  // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
+  // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
+  + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var c=e.code==="Space"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;'
+  + 'if(c==="calosc")e.preventDefault();setTimeout(function(){if(c==="wroc"&&e.defaultPrevented)return;parent.postMessage({jaskinia:1,type:"skrot",co:c},"*");},0);});'
+  // portret pracy (16 XII 2026): twarz prosi o obraz, gdy właściciel zostawia pracę w domu. Narzędzie rysuje go samo
+  // (window.jkPortret: funkcja, która oddaje Blob), a za resztę narzędzi odpowiada ten skrypt największym płótnem, jakie stoi.
+  + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="portret?")return;'
+  + 'function daj(b){parent.postMessage({jaskinia:1,type:"portret",blob:b||null},"*");}'
+  + 'if(typeof window.jkPortret==="function"){Promise.resolve().then(window.jkPortret).then(daj,function(){daj(null);});return;}'
+  + 'requestAnimationFrame(function(){var c=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];'
+  + 'if(!c||c.width<32||c.height<32){daj(null);return;}try{var k=Math.min(1,960/c.width),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);'
+  + 'var g=m.getContext("2d");g.drawImage(c,0,0,m.width,m.height);var p=g.getImageData(0,0,m.width,m.height).data,z=0;for(var i=3;i<p.length;i+=404)if(p[i])z++;'
+  + 'if(!z){daj(null);return;}m.toBlob(daj,"image/webp",.85);}catch(x){daj(null);}});});})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
 

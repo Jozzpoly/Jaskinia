@@ -373,6 +373,8 @@ function renderRozmowa(box, c) {
     if (na && poprzednie !== na.id) el.append(h('button', { class: 'rz-q', type: 'button', title: t('Pokaż słowo, na które to odpowiada'), text: '↪ ' + rzAutor(na).imie + ': ' + String(na.cechy.tresc).replace(/\s+/g, ' ').slice(0, 160),
       onclick: () => { const cel = watek.querySelector('#rz-' + na.id); if (cel) { cel.scrollIntoView({ block: 'center', behavior: 'smooth' }); cel.classList.remove('blysk'); void cel.offsetWidth; cel.classList.add('blysk'); } } }));
     el.append(h('div', { class: 'rz-tx' }, rzTresc(s.cechy.tresc)));
+    const praca = typeof pracaPodSlowem === 'function' ? pracaPodSlowem(s, jeden ? String(c.id).replace(/~czat$/, '') : null) : null; // 52b-prace.js
+    if (praca) el.append(praca);
     const ak = h('div', { class: 'rz-ak' });
     if (dlugie) ak.append(h('button', { class: 'rz-wiecej', type: 'button', text: t('Pokaż całość ({0} znaków)', s.cechy.tresc.length), onclick: () => { rozwiniete.add(s.id); stan.przewin = false; rysuj(); } }));
     else if (!a.ja && s.cechy.tresc.length > RZ_DLUGIE) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); stan.przewin = false; rysuj(); } }));
@@ -468,7 +470,8 @@ function renderRozmowa(box, c) {
       const oko = c.oko ? c.oko() : null; // pod oknem: co miał przed sobą, gdy pisał
       if (oko) cechy.oko = oko;
       wlCechy(cechy); // wola: ['Fable', …] dla haków linii (55f)
-      fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) })
+      // spod narzędzia słowo zabiera samą pracę (52b-prace.js); bez niej i tak idzie
+      (c.praca ? c.praca() : Promise.resolve(null)).catch(() => null).then(p => { if (p) { cechy.praca = p.id; cechy.praca_wersja = p.wersja; } }).then(() => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy }), signal: AbortSignal.timeout(12000) }))
         .then(async r => ({ status: r.status, d: await r.json().catch(() => ({})) }))
         .catch(e => ({ status: 0, d: { blad: String(e && e.message || e) } }))
         .then(({ status, d }) => {
@@ -497,6 +500,7 @@ function renderRozmowa(box, c) {
     return h('div', { class: 'rz-pisz' },
       jeden ? null : h('div', { class: 'rz-gdzie' }, h('span', { text: w.wszyscy ? t('Piszesz do:') : w.tytul ? t('Piszesz w wątku:') : t('Piszesz przy:') }), h('b', { text: nazwaW(w) }), h('button', { class: 'rz-chip', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: t('zmień') }), icon('chev', 12))),
       pasekOdp(),
+      c.przyPolu ? c.przyPolu() : null,
       h('div', { class: 'rz-wiersz' }, ta, wy), kom);
   }
   function rysuj() {
@@ -508,6 +512,7 @@ function renderRozmowa(box, c) {
     stan.wymus = false;
     const tok = watek.querySelector('.rz-tok');
     stan.scroll = tok ? tok.scrollTop : null;
+    const naDole = !!tok && tok.scrollHeight - tok.scrollTop - tok.clientHeight < 90; // he reads the newest: what comes next stays in sight (16 Dec)
     if (jeden) { const z = jeden(), kk = rzKlucz(z.dotyczy); if (z.dotyczy.length && !RZ.puste.has(kk)) RZ.puste.set(kk, { k: kk, dotyczy: z.dotyczy }); stan.domyslny = z.dotyczy.length ? kk : null; }
     const watki = rzWatki();
     rzDoczytajNazwy([...new Set(watki.flatMap(w => w.dotyczy))]);
@@ -520,7 +525,7 @@ function renderRozmowa(box, c) {
     const k = c.win.st.watek && watki.some(w => w.k === c.win.st.watek) ? c.win.st.watek : naj ? naj.k : null;
     // a thread seen for the first time in this window (also after a reload, when the words arrive) opens at its end
     const ileTeraz = k ? watki.find(w => w.k === k).slowa.length : 0, zostaw = podReka && stan.ostKlucz === k;
-    if (zostaw && ileTeraz > (stan.ostIle || 0)) stan.przewin = true; // nowe słowo w rozmowie, którą ma otwartą
+    if ((zostaw && ileTeraz > (stan.ostIle || 0)) || (naDole && stan.ostKlucz === k)) stan.przewin = true; // nowe słowo w rozmowie, którą ma otwartą
     if (k && (stan.ostKlucz !== k || !stan.ostIle)) stan.przewin = true;
     stan.ostKlucz = k; stan.ostIle = ileTeraz;
     root.classList.toggle('otwarty', !!k);
@@ -555,7 +560,9 @@ function renderRozmowa(box, c) {
   const co = setInterval(() => { if (document.hidden) return; if (miejsceJa) askRozmowa(); if (kanalStan !== 'na-zywo') rzCzytaj(); }, RZ_CO_ILE + 1500); // the live channel brings acts; a hidden card reads again on return (naWidok)
   const czekaDraw = () => rysujListe(rzWatki(), c.win.st.watek || null);
   CZ.rysuj.add(czekaDraw);
-  c.onDispose(() => { RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
+  const zPracami = () => { if (watek.querySelector('.pr-karta')) { stan.przewin = false; rysuj(); } };
+  if (typeof PRACE !== 'undefined') PRACE.rysuj.add(zPracami);
+  c.onDispose(() => { if (typeof PRACE !== 'undefined') PRACE.rysuj.delete(zPracami); RZ.rysuj.delete(rysujZDomu); CZ.rysuj.delete(czekaDraw); ro.disconnect(); clearInterval(co); clearTimeout(stan.aktT); document.removeEventListener('jk:akt', naAkt); document.removeEventListener('jk:rozmowa', naRozmowe); removeEventListener('visibilitychange', naWidok); });
   if (jeden) c.rysuj = () => { odp = null; stan.komunikat = null; stan.wymus = true; stan.przewin = true; rysuj(); };
   stan.wymus = true; rysuj();
   rzUczestnicy();

@@ -152,8 +152,12 @@ function slowoDoMiejsca(ctx, text, opt, le) {
   if (!miejsceJa || !dotyczy.length) return Promise.resolve(null);
   const oko = slowoOko(ctx, opt, le);
   const op = 'jk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: text, dotyczy, oko } }), signal: AbortSignal.timeout(10000) })
+  const cechy = { tresc: text, dotyczy, oko };
+  if (typeof wlCechy === 'function') wlCechy(cechy); // „@Fable” calls Fable from here too (Opus czatu, 16 Dec 02:35)
+  // a word about a tool of the house takes the work in its window along (52b-prace.js)
+  const zPraca = le && typeof pracaDoSlowa === 'function' ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
+  return zPraca.then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: p ? { ...cechy, praca: p.id, praca_wersja: p.wersja } : cechy }), signal: AbortSignal.timeout(10000) }))
     .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
 }
