@@ -32,11 +32,11 @@ const PREF_CHOICES = {
   density: ['auto', 'zwarta', 'srednia', 'duza'],
   lang: ['pl', 'en'],
   wheel: ['zoom', 'pan'],
-  motion: ['full', 'less'],
+  motion: ['auto', 'full', 'less'],
   games: ['auto', 'okno', 'karta'],
   pixels: ['ostre', 'gladkie'],
 };
-const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'full', games: 'auto', pixels: 'ostre', pv: 2 };
+const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', games: 'auto', pixels: 'ostre', pv: 3 };
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -57,8 +57,17 @@ function sanitizePrefs(p) {
   return out;
 }
 /* pv 2 (v6.1): the size of the interface became "auto" (compact with a mouse, larger on touch). Preferences written before
-   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. */
-const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. pv 3 (16 Dec): the same
+   for motion, whose old default „full” was saved without a choice and did nothing where the system asks for less. */
+const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; if (raw && !(raw.pv >= 3) && raw.motion === 'full') raw.motion = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+/* Motion (16 Dec 2026). The owner's Windows has its animations off, so his browser asks every page for less motion, and for
+   weeks Jaskinia stood still for him while the settings said „Animacje: Pełne”: the stylesheet listened to the system, not
+   to him. Now one place decides and everything else asks it (data-motion on the root for CSS, ruchMniej() for scripts,
+   `ruch` in the look for tools in windows): „Pełne” is full, „Oszczędne” is little, „Jak w systemie” follows the system.
+   A fresh browser follows the system, so a guest who asked for less motion gets less. The owner's browser is set to „Pełne”
+   once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
+const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
+function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */

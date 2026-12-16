@@ -363,6 +363,9 @@ function makeWin(id) {
     e.preventDefault();
     // the wheel over the map glides, Ctrl + wheel over a window steps as before
     if (reka) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, Math.max(1, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011)), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
+    // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
+    if (!typeOf(w).sized) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011), e.clientX, e.clientY, 0.5); return; }
     const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
     zoomToHand(id, z, e.clientX, e.clientY);
   }, { passive: false });
@@ -838,18 +841,27 @@ function zoomToHand(id, z, x, y) {
    where it is going, as on the wall (30-wall.js, zoomPlynnie). The map draws the same picture at every zoom from 100% up
    (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. */
 const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }
-function zoomPlynnieOkno(id, z, x, y) {
+function zoomPlynnieOkno(id, z, x, y, min = 1) {
   const w = L.wins[id], rt = RT.get(id);
   if (!w || !rt) return;
   let a = doZoomu.get(id);
   if (!a) { a = { cel: w.z || 1, raf: 0 }; doZoomu.set(id, a); }
-  // the content point under the hand, taken once while the hand stands (read again each frame, rounded scrolling made it
-  // drift a few pixels in a long turn)
-  if (a.px == null || Math.hypot(x - a.x, y - a.y) > 2) { const q = rt.zoomer.getBoundingClientRect(), z0 = zEff(w); a.px = (x - q.left) / z0; a.py = (y - q.top) / z0; }
-  a.cel = clamp(z, 1, 2.5); a.x = x; a.y = y;
-  const naReke = () => { const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return; const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y; };
+  // what is under the hand, taken once while the hand stands (read again each frame, rounded scrolling made it drift a
+  // few pixels in a long turn): the content point, and the smallest thing there with the hand's place in it. Text that
+  // flows anew at another zoom (the Kataster, a card) keeps the thing under the hand; a picture that only grows keeps both.
+  if (a.px == null || Math.hypot(x - a.x, y - a.y) > 2) {
+    const q = rt.zoomer.getBoundingClientRect(), z0 = zEff(w), e0 = document.elementFromPoint(x, y), r0 = e0 && rt.zoomer.contains(e0) && e0 !== rt.zoomer ? e0.getBoundingClientRect() : null;
+    a.px = (x - q.left) / z0; a.py = (y - q.top) / z0;
+    a.el = r0 && r0.width > 0 && r0.height > 0 ? e0 : null; a.fx = r0 ? (x - r0.left) / r0.width : 0; a.fy = r0 ? (y - r0.top) / r0.height : 0;
+  }
+  a.cel = clamp(z, min, 2.5); a.x = x; a.y = y;
+  const naReke = () => {
+    const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return;
+    if (a.el && a.el.isConnected) { const q = a.el.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.fx * q.width - a.x; r2.body.scrollTop += q.top + a.fy * q.height - a.y; return; }
+    const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
+  };
   const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
-  if (prefs.motion === 'less') { koniec(); return; }
+  if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
     const r1 = RT.get(id), w1 = L.wins[id];
@@ -1303,7 +1315,7 @@ function partPos(ids, side) {
    całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
    the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
    button on that edge (sleepW); let go anywhere else, it glides back to its place. */
-const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slowMotion = () => ruchMniej();
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
