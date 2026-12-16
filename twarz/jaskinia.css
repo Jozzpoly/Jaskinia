@@ -821,6 +821,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 /* cards */
 .wc { position: absolute; z-index: 2; outline: none; }
 .wc.picked { z-index: 4; }
+.wc.ustapil { transition: left .2s ease-out, top .2s ease-out; } /* R9: a neighbour stepping aside glides (30-wall.js, ustapienia) */
 .wc.live { z-index: 6; }
 .wc-box { position: absolute; inset: 0; border-radius: 12px; background: var(--plate); border: 1px solid var(--rule-2); overflow: hidden; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .8); cursor: grab; transition: transform .14s, box-shadow .14s; }
 .wc-box::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--life); }
