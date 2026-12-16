@@ -537,8 +537,6 @@ const EN = {
   'Do kogo?': 'To whom?',
   'Wszyscy agenci': 'All agents',
   'fragment do: {0}': 'passage to: {0}',
-  'Do Fable: ': 'To Fable: ', 'Do Opusa Code: ': 'To Opus Code: ', 'Do Opusa czatu: ': 'To Opus (chat): ', 'Do Astry: ': 'To Astra: ',
-  'Do Muse: ': 'To Muse: ', 'Do Neona: ': 'To Neon: ', 'Opus czatu': 'Opus (chat)',
   'każdy przeczyta': 'everyone reads it', 'GPT 6.3, w Codexie': 'GPT 6.3, in Codex',
   // the wall: a word at cards and frames, a frame's own menu (30-wall.js)
   'Zostaw słowo przy ramce ({0})': 'Leave a word at the frame ({0})',

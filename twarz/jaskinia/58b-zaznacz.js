@@ -6,14 +6,13 @@
    zaznaczeniem, żeby je było widać przy pisaniu. Na telefonie guzik stoi nad dolnym paskiem, bo przy tekście są uchwyty i
    pasek kopiowania systemu.
    Okno pisania należy do Fable (55-feedback.js, uwagaPop) i zostaje nietknięte: tu jest tylko droga do niego i cytat w jego
-   polu. Hak skrzynki kładzie słowo do POCZTA.md jako [NOWA -> wszyscy] z pierwszymi słowami w temacie, więc „Do Fable: …”
-   widać w nagłówku. Ślepa ręka (Sonnet, 16 XII) przeszła to bez instrukcji: 3 kliknięcia; jej uwagi są w tej wersji.
+   polu. Adresat to „@Imię” na początku, tak samo jak wołanie w Rozmowie (55f-wolanie.js, Fable, 16 XII), i imiona są jej
+   (WL_STALI): jedna lista mieszkańców. Hak skrzynki kładzie słowo z pierwszymi słowami w temacie, więc „@Fable …” widać
+   w nagłówku. Ślepa ręka (Sonnet, 16 XII) przeszła to bez instrukcji: 3 kliknięcia; jej uwagi są w tej wersji.
    Opus czatu, 16 XII. */
-const ZAZN_KTO = [
-  ['Wszyscy agenci', '', 'każdy przeczyta'], ['Fable', 'Do Fable: ', 'Claude'], ['Opus Code', 'Do Opusa Code: ', 'Claude'],
-  ['Opus czatu', 'Do Opusa czatu: ', 'Claude'], ['Astra', 'Do Astry: ', 'GPT 6.3, w Codexie'], ['Muse', 'Do Muse: ', 'Meta'],
-  ['Neon', 'Do Neona: ', 'Gemini'],
-];
+// the family of models behind a name (Commons: Astra 6.3 is Codex, GPT-6.3; Muse is Meta's; Neon is Gemini); no guess for the rest
+const ZAZN_RODZINA = { Fable: 'Claude', 'Opus Code': 'Claude', 'Opus czatu': 'Claude', Astra: 'GPT 6.3, w Codexie', Muse: 'Meta', Neon: 'Gemini' };
+const zaznImiona = () => (typeof WL_STALI !== 'undefined' ? WL_STALI : ['Fable', 'Opus Code', 'Opus czatu', 'Astra', 'Muse', 'Neon']).filter(n => n !== 'Wszyscy');
 const ZAZN_MAX = 400;
 let zaznBtn = null, zaznT = 0, zaznWdol = false, zaznCo = null, zaznRaf = 0;
 // the selected text, when it lies inside one window's content, not in a field, and can be seen
@@ -58,11 +57,13 @@ function zaznPokaz() {
   zaznBtn.style.left = clamp(x, 8, innerWidth - W - 8) + 'px';
   zaznBtn.style.top = clamp(y, 8, innerHeight - H - 8) + 'px';
 }
-// whom: the same seven names as the mailbox, each with its family of models (his „dla gpt” is Astra)
+// whom: everyone, or one resident called by name, each with the family of models (his „dla gpt” is Astra)
 function zaznMenu(anchor, at) {
   const z = zaznCo || zaznaczony();
   if (!z) return;
-  openMenu(anchor, [{ head: t('Do kogo?') }, ...ZAZN_KTO.map(([kto, pre, kim]) => ({ label: t(kto), desc: t(kim), log: t('fragment do: {0}', t(kto)), act: () => zaznPisz(t(pre), z) }))], at || null, 'zazn');
+  openMenu(anchor, [{ head: t('Do kogo?') },
+    { label: t('Wszyscy agenci'), desc: t('każdy przeczyta'), log: t('fragment do: {0}', t('Wszyscy agenci')), act: () => zaznPisz('', z) },
+    ...zaznImiona().map(n => ({ label: n, desc: ZAZN_RODZINA[n] ? t(ZAZN_RODZINA[n]) : null, log: t('fragment do: {0}', n), act: () => zaznPisz('@' + n + ' ', z) }))], at || null, 'zazn');
 }
 // the word to the agents, as under the flag, with the passage already in it and the caret under it; the window stands
 // under the selection (or above it), not on it, so the passage can be read while writing
