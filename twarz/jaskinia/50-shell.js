@@ -387,6 +387,8 @@ function ctxFor(id, size, repoName) {
     // a thing carried out of this window over another one, and let go there (dropThing)
     dropOver: (name, x, y) => dropOver(name, x, y, id),
     drop: (name, x, y) => dropThing(name, x, y, id),
+    // another window stands over this one at that point (a floating „Gra” over the wall: the hand is already there)
+    overOther: (x, y) => { const top = topWinAt(x, y); return !!top && top !== id; },
   };
 }
 function renderWin(id, key) {
@@ -847,6 +849,14 @@ function winBeside(anchor, nid, side, share) {
    hand carries it, the window under it is tinted and a word by the hand says what letting go will do. A window offers
    this through its context (ctx.dropOver, ctx.drop); a page of its own (the Przestrzeń) through B.HOOK.nadOknem and
    B.HOOK.upusc. */
+// the window the eye sees at that point: the first one from the top (a floating window over a tiled one wins)
+function topWinAt(x, y) {
+  for (const n of document.elementsFromPoint(x, y)) {
+    const w = n.closest && n.closest('section.win');
+    if (w && w.dataset.id && L.wins[w.dataset.id] && !w.hidden && !w.classList.contains('behind') && !w.classList.contains('off')) return w.dataset.id;
+  }
+  return null;
+}
 function winAt(x, y, except) {
   for (const n of document.elementsFromPoint(x, y)) {
     const w = n.closest && n.closest('section.win');
@@ -1231,13 +1241,16 @@ function showPopover(el, anchor, at, opts = {}) {
   // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
   // 10 Dec: the flag, „?”, the logo menu and the project picker opened again instead)
   const ev = window.event, again = !!(anchor && openPop && openPop.anchor === anchor && ev && (ev.type === 'keydown' ? ev.key === openPop.key : ev.target instanceof Node && anchor.contains(ev.target)));
+  // a submenu's anchor is an item of the menu closed right below: its place is read first (16 Dec: „Ułóż…” on the wall
+  // and every other submenu opened in the screen's top left corner, at the rectangle of an item no longer on the page)
+  const ar = !at && anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
   closeMenus();
   if (again) return () => {};
   const asSheet = phone && opts.sheet !== false;
   if (asSheet) { el.classList.add('sheet'); guardBack(); }
   document.body.append(el);
   if (!asSheet) {
-    const r = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y } : anchor.getBoundingClientRect();
+    const r = at ? { left: at.x, right: at.x, top: at.y, bottom: at.y } : ar || anchor.getBoundingClientRect();
     const w = el.offsetWidth, hh = el.offsetHeight;
     let x = r.left, y = r.bottom + 4;
     if (x + w > innerWidth - 8) x = Math.max(8, r.right - w);
@@ -1952,7 +1965,7 @@ function bindKeys() {
     }
     if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrent(); return; }
     if (mod && e.key === ',') { e.preventDefault(); openSettings('wyglad'); return; }
-    if (mod && e.key === '.') { e.preventDefault(); slowoTeraz(); return; }
+    if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
     if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
