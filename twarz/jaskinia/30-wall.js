@@ -849,10 +849,12 @@ function renderWall(box, c) {
   /* the keys belong to the wall the hand is over, as every key in Blender belongs to the area under the pointer (a blind
      hand, 16 Dec: Space held over the wall without a click first drew a selection band, Shift+A did nothing); with the hand
      over no window, to the wall holding the keyboard; never while writing, with a menu open, or for a control reached
-     with Tab (it keeps its own Space and Enter) */
-  const moje = e => {
+     with Tab (it keeps its own Space and Enter). The keys that change things (arrows, Delete, Backspace, Enter) stay
+     with the click: they mean something in the window holding the keyboard too (second line, 16 Dec) */
+  const moje = (e, poKliku) => {
     const tg = e.target, ae = document.activeElement;
     if (!el.isConnected || openPop || /^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable) return false;
+    if (poKliku) return el.contains(ae);
     if ((e.key === ' ' || e.key === 'Enter') && ae && ae !== el && ae.matches?.(':focus-visible') && ae.matches('button, a[href], [role="button"], [role="radio"], [role="menuitem"], summary')) return false;
     const pod = document.elementFromPoint(pointer.x, pointer.y);
     if (pod && el.contains(pod)) return true;
@@ -885,8 +887,8 @@ function renderWall(box, c) {
     paint();
   }
   const naKlawisz = e => {
-    if (!moje(e)) return;
     const k = e.key;
+    if (!moje(e, /^(Arrow(Left|Right|Up|Down)|Delete|Backspace|Enter)$/.test(k))) return;
     // pick all as in Photoshop and Illustrator (Ctrl+A, not the page's text: a blind hand, 16 Dec) and Blender (A);
     // Illustrator's Ctrl+Shift+A lets go of all
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'a' || k === 'A')) { e.preventDefault(); if (e.shiftKey) { picked.clear(); paint(); } else wszystko(false); return; }

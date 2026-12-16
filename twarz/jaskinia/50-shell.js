@@ -745,7 +745,8 @@ function toggleMax(id) {
   if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
 }
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
-function focusWin(id) {
+// bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
+function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   if (L.focus === id) return;
   const prev = L.focus;
@@ -755,7 +756,7 @@ function focusWin(id) {
   persist();
   // a game window taken into use takes the keyboard too (a click on its header, a phone switch, a layout change)
   const ty = L.wins[id]?.type;
-  if ((ty === 'gra' || ty === 'przyrzad') && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
+  if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad') && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
 }
 /* a game gets the keyboard (the owner, 18 Oct: WASD and the arrows moved Jaskinia instead of JV Web until fullscreen) */
 function focusGame(id, tries = 24) {
@@ -2232,7 +2233,9 @@ function bindKeys() {
     const tg = e.target;
     if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable) return;
     const w = document.elementFromPoint(pointer.x, pointer.y)?.closest('.win'), id = w?.dataset.id;
-    if (id && id !== L.focus && L.wins[id] && RT.get(id)?.el === w) focusWin(id);
+    // never into a game's frame: a key over a game only marks its window (second line, 16 Dec: the keyboard of a hand
+    // working with Tab elsewhere went into the game and stayed there); the game takes the keys from a click, as before
+    if (id && id !== L.focus && L.wins[id] && RT.get(id)?.el === w) focusWin(id, true);
   }, true);
   document.addEventListener('keydown', e => {
     const tg = e.target, typing = /^(input|textarea|select)$/i.test(tg.tagName || '') || tg.isContentEditable;
