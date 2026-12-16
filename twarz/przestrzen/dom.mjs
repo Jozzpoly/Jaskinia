@@ -697,7 +697,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if (P.nadOknem) P.nadOknem(null, 0, 0);
       const zrobil = !!(P.upusc && P.upusc(nazwaRepo(g.id), e.clientX, e.clientY));
       plynWszystko(); kursor(p); popros();
-      if (!zrobil) powiedzWOknie(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
+      if (!zrobil) (P.powiedz || powiedzWOknie)(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
       return;
     }
     if (g.rodzaj === 'mozaika') {
@@ -813,6 +813,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const niesieT0 = () => t === 0 && !!reka && !!reka.gest && reka.gest.rodzaj === 'ruch' && !!reka.gest.niesione;
   const nazwaT0 = () => nazwaRepo(chwyconeT0 != null && reka.gest.niesione.has(chwyconeT0) ? chwyconeT0 : [...reka.gest.niesione][0]);
   const zgasT0 = () => { if (pozaT0) { pozaT0 = false; if (P.nadOknem) P.nadOknem(null, 0, 0); } };
+  // odczucie dostaje puszczenie przed anulowaniem silnika; bez tego kafel zostawał uniesiony (druga linia, 16 XII; przy Esc
+  // w stanie stałym było tak już wcześniej)
+  const puscOdczucieT0 = () => { if (!niesieT0()) return; const czas = teraz(); for (const id of reka.gest.niesione) od.puszczenie({ id, vx: 0, vy: 0, czas }); };
   root.addEventListener('pointermove', (e) => {
     if (!niesieT0()) { zgasT0(); return; }
     pozaT0 = !!(P.nadOknem && P.nadOknem(nazwaT0(), e.clientX, e.clientY));
@@ -824,11 +827,15 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     zgasT0();
     const zrobil = !!(P.upusc && P.upusc(nazwa, e.clientX, e.clientY));
     e.stopPropagation(); // silnik nie dostaje puszczenia: nie położy rzeczy poza widokiem
-    reka.anulowanie(); popros();
-    if (!zrobil) powiedzWOknie(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
+    puscOdczucieT0(); reka.anulowanie(); popros();
+    if (!zrobil) (P.powiedz || powiedzWOknie)(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
   }, true);
-  root.addEventListener('pointercancel', zgasT0, true);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') zgasT0(); }, true);
+  root.addEventListener('pointercancel', () => { puscOdczucieT0(); zgasT0(); }, true);
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { puscOdczucieT0(); zgasT0(); } }, true);
+  root.addEventListener('pointerdown', (e) => { if (!e.isPrimary) zgasT0(); }, true); // drugi palec: silnik przechodzi w szczyp
+  // utrata okna: przed łącznikiem silnika (ten anuluje gest na „blur” bez przechwytywania), żeby odczucie zdążyło dostać puszczenie
+  const utrataT0 = () => { puscOdczucieT0(); zgasT0(); };
+  window.addEventListener('blur', utrataT0, true);
   function odswiezKarty() { for (const k of karty.values()) k.ostatnie = ''; popros(); }
 
   // klawiatura okna: K przełącza (drugie naciśnięcie wraca), Esc gasi gest i lupę drobnych
@@ -1274,8 +1281,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   return {
     api, naSt, naDane, paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
     zniszcz() {
+      if (P.nadOknem) P.nadOknem(null, 0, 0); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
-      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); if (odZapisu) odZapisu();
+      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
       root.remove();
     },
   };
