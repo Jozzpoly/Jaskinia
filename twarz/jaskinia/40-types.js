@@ -229,7 +229,7 @@ function renderMap(box, c) {
 
 const TYPES = {
   wybor: { name: 'Pusty', glyph: 't_wybor', desc: 'Wybierz, co ma tu być.', sized: true, render: (box, c) => box.append(...[lostNote(c), chooser(c)].filter(Boolean)) }, // append(null) wrote „null” under the bar (old v6.4.1 too; blind hand 8 Dec)
-  mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true,
+  mapa: { group: 'all', name: 'Mapa działek', glyph: 't_mapa', sized: true, fill: true, zoomKey: true, wheelZoom: true,
     desc: 'Każde repo to działka w swojej rodzinie. Kolor: jak żywy był projekt w chwili danych.', render: renderMap },
   sciana: { group: 'all', name: 'Ściana projektów', glyph: 't_sciana', fill: true, noZoom: true,
     desc: 'Twoja ściana: karty projektów, ramki i notatki. Układasz je ręką; przybliżenie pokazuje więcej.', render: renderWall, ctx: wallCtx },
