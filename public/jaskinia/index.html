@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T02:13Z">
+<html lang="pl" data-build="8.0 2026-12-16T02:27Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="description" content="Jaskinia Jozza: wszystkie projekty na jednym ekranie, w oknach, które sam układasz (żywe dane z Miejsca).">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T02%3A13Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T02%3A27Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1610,6 +1610,11 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc:focus-visible .wc-box { border-color: var(--hand); }
 .wc.lifted .wc-box { transform: scale(1.05); box-shadow: 0 0 0 2px var(--hand), 0 24px 44px -14px rgba(0, 0, 0, .85); }
 .wc.live .wc-box { opacity: .94; box-shadow: 0 0 0 1px var(--hand), 0 26px 46px -16px rgba(0, 0, 0, .9); }
+/* a card that just changed its level of detail: its new content fades in instead of jumping (R14); the box itself stays
+   still, nothing blinks (R18); „Animacje: mniej” and the system's reduced motion turn it off */
+.wc.lod-nowy .wc-box > * { animation: jk-lod-in .18s ease-out both; }
+@keyframes jk-lod-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wc.lod-nowy .wc-box > * { animation: none; } }
 .wc.lod-D .wc-box { border-radius: 5px; border: 0; background: color-mix(in srgb, var(--life) 72%, var(--ink-3)); box-shadow: none; }
 .wc.lod-D .wc-box::before { display: none; }
 .wc-dot { display: none; }
