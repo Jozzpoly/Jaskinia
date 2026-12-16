@@ -1163,6 +1163,7 @@ function renderWall(box, c) {
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
         r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
         r.pages && r.life !== 'zakończone' && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+        typeof chceZagrac === 'function' ? chceZagrac(r.name, at, n => c.select(n)) : null, // nothing to play: the wish, written
         // as at the Przestrzeń's tiles: a right click in a picked card speaks of all the picked ones
         picked.size > 1 && picked.has(k) ? wordAt([...picked].filter(x => x.startsWith('c:')).map(x => x.slice(2)), 'zaznaczone', at) : wordAt([r.name], 'rzecz', at),
         r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,

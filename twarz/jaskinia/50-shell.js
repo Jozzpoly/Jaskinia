@@ -1137,6 +1137,29 @@ function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
     uwagaPop(null, null, { dotyczy: names.filter(n => ids[n]).map(n => ids[n]), nazwy, przy: nazwy.length <= 5 ? nazwy.join(', ') : nazwy.slice(0, 5).join(', ') + ' +' + (nazwy.length - 5), pominiete: bez.join(', '), at });
   } };
 }
+/* a project with nothing to play does not end on GitHub: one item leaves the agents the wish at it, written already (S5,
+   his 17 Oct: an old, almost abandoned repo, „dzięki bardzo niskiemu progowi wejścia (…) mogłem szybko przetestować,
+   odkryć nową zajawkę”; the morning's list, item 23: Splat Game Lab had only „Otwórz na GitHubie”). Nothing goes before
+   he sends it: the window is the same as Ctrl+. at the project, with the sentence in it. */
+function chceZagrac(name, at, wybierz) {
+  const r = R[name];
+  // the Jaskinia itself, new and old, is the place he works in, not a thing to ask a version to play of (neither record
+  // has a page to play in the house's data)
+  if (!r || r.pages || r.life === 'zakończone' || name === 'Jaskinia' || name === 'Jozz-Cave-Workbench') return null;
+  const it = slowoPrzyProjektach([name], 'rzecz', at, wybierz);
+  if (!it) return null;
+  return { label: t('Chcę w to zagrać'), desc: t('słowo do agentów przy tym projekcie: wersja, w którą da się zagrać'), icon: 'play', act: () => {
+    it.act();
+    const zdanie = t('Chcę w to zagrać: zróbcie wersję, w którą da się zagrać w oknie.');
+    const wpisz = (n = 0) => {
+      const ta = [...document.querySelectorAll('textarea.jk-in')].pop();
+      if (!ta) { if (n < 20) setTimeout(() => wpisz(n + 1), 30); return; }
+      if (!ta.value.trim()) { ta.value = zdanie; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* not a field any more */ }
+    };
+    wpisz();
+  } };
+}
 /* the right button on a project in the Kataster, the Spis, a statistics table or the map: that project's menu, the same as
    a card's on the wall (R17; the old Jaskinia had it; a blind hand, 16 Dec: there was no menu at all) */
 function projektMenu(name, at) {
@@ -1148,6 +1171,7 @@ function projektMenu(name, at) {
     { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
     gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
     gra && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
   ], at);
