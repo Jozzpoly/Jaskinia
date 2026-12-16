@@ -1189,7 +1189,9 @@ let playerOpen = false;
 function openPlayer(r) {
   if (playerOpen) return; playerOpen = true;
   const back = document.activeElement;
-  const frame = h('iframe', { class: 'pframe', src: r.pages, title: `${r.short}: gra`, allowfullscreen: '', referrerpolicy: 'no-referrer',
+  // a page from elsewhere may do all a game needs, but not replace this tab (attack of 16 Dec 2026; 52-przyrzady.js, piaskownicaRamki)
+  const obca = (() => { try { return new URL(r.pages, location.href).origin !== location.origin; } catch { return true; } })();
+  const frame = h('iframe', { class: 'pframe', sandbox: obca ? 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-orientation-lock' : null, src: r.pages, title: `${r.short}: gra`, allowfullscreen: '', referrerpolicy: 'no-referrer',
     allow: 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock' });
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   const close = () => { scrim.remove(); box.remove(); playerOpen = false; document.removeEventListener('keydown', onKey, true); back?.focus?.({ preventScroll: true }); };

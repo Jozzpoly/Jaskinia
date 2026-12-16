@@ -251,11 +251,25 @@ function guestPath(u) { try { const x = new URL(u, location.href); return x.orig
    for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
 const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
+/* <piaskownica> */
+/* What a framed page may do. A tool from the house: scripts only (GOSC_PIASKOWNICA). A page from elsewhere (his games, the first
+   version an agent proposed for a project): everything a game needs, its own storage included, except one thing: it cannot
+   replace the whole tab. Without this a game accepted into a project swapped the Jaskinia for its own page on the first click
+   (attack of 16 Dec 2026). allow-same-origin is safe there, because the page keeps ITS origin, not this one; for an address of
+   this very house it would mean nothing, so the house's own pages stay as they were. */
+const STRONA_PIASKOWNICA = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-orientation-lock';
+function piaskownicaRamki(url, gosc) {
+  if (gosc || guestPath(url)) return GOSC_PIASKOWNICA;
+  let u; try { u = new URL(url, location.href); } catch { return GOSC_PIASKOWNICA; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return GOSC_PIASKOWNICA; // javascript: and data: would run with this page's own rights
+  return u.origin === location.origin ? null : STRONA_PIASKOWNICA;
+}
+/* </piaskownica> */
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
 }
 
 function pobierzEksportGoscia(e) {

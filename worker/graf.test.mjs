@@ -503,3 +503,17 @@ test('P2. pełna lista otwartych z GraphQL nie zawiera PR-a gałęzi, a szczegó
   await obejdz(s, { fetchFn: bezSzczegolow(c.fetchFn, { podsumowanie: { otwarte: { totalCount: 0, nodes: [] }, ...pusta } }), token: TOKEN, owner: WLAS, teraz: T1 + 3000 });
   assert.equal(gifG(s).wersja, w2, 'powtórzenie bez zmian nie robi wersji');
 });
+
+test('P3. plik zebrany, gdy GitHub nie odpowiadał (api: false albo luki), nie jest dowodem: brak PR-a gałęzi zostawia stan, jaki był', async () => {
+  for (const luka of [{ api: false }, { api: true, api_gaps: ['pulls'] }]) {
+    const { s } = await swiat();
+    const o = (plik, t) => ({ ...OPCJE(swiatZPlikiem({ plik }), t), token: null });
+    await obejdz(s, o(plikStarej('2026-12-07T13:52:00Z'), T0));
+    const bez = plikStarej(new Date(T0 + 3600 * 1000).toISOString(), { branches: [{ n: 'probe/gif', sha: '01f06f4e4a', ts: 1796620891, a: 53, b: 0, s: 'temat probe/gif' }], ...luka });
+    await obejdz(s, o(bez, T0 + 5400 * 1000));
+    assert.deepEqual(gifG(s).cechy.pr, { n: 7, stan: 'szkic', tytul: 'GIF' }, JSON.stringify(luka));
+    const wersja = gifG(s).wersja;
+    await obejdz(s, o(bez, T0 + 7200 * 1000));
+    assert.equal(gifG(s).wersja, wersja, 'ta sama niewiedza drugi raz nie robi nowej wersji');
+  }
+});

@@ -121,3 +121,22 @@ test('SO10. klawisze wracają do gry po Esc (fokus na guziku otwierającym), ale
   assert.equal(klawisze('POLE', 'GUZIK'), false, 'pole wyszukiwania');
   assert.equal(klawisze('INNY', null), false, 'brak guzika otwierającego: tylko body lub nic');
 });
+
+test('SO11. gra spoza domu ma wszystko, czego potrzebuje, poza jednym: nie podmieni całej karty Jaskini (atak z 16 XII 2026)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const zrodlo = readFileSync(new URL('../twarz/jaskinia/52-przyrzady.js', import.meta.url), 'utf8');
+  const kod = /\/\* <piaskownica> \*\/([\s\S]*?)\/\* <\/piaskownica> \*\//.exec(zrodlo)[1];
+  const GOSC = 'allow-scripts allow-pointer-lock', location = { href: 'https://dom.test/jaskinia/', origin: 'https://dom.test' };
+  const guestPath = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } };
+  const f = new Function('location', 'guestPath', 'GOSC_PIASKOWNICA', kod + '; return piaskownicaRamki;')(location, guestPath, GOSC);
+  assert.equal(f('/gosc/' + 'ab'.repeat(32)), GOSC);
+  assert.equal(f('https://obca.test/gra/', { id: 'x' }), GOSC, 'narzędzie z domu zawsze w wąskiej piaskownicy');
+  for (const u of ['https://jozzpoly.github.io/gra/', 'https://dom.test.obca.pl/jaskinia/', 'http://dom.test/jaskinia/']) {
+    const s = String(f(u)).split(' ');
+    assert.ok(s.includes('allow-scripts') && s.includes('allow-same-origin') && s.includes('allow-pointer-lock'), u);
+    assert.ok(!s.some((x) => x.startsWith('allow-top-navigation')), u);
+  }
+  assert.equal(f('/srodowisko/'), null, 'własne strony domu jak dotąd');
+  for (const u of ['https://[', 'data:text/html,x', 'javascript:alert(1)']) assert.equal(f(u), GOSC, u + ': najwęższa, bo działałaby z prawami tej strony');
+  assert.equal((zrodlo.match(/h\('iframe'/g) || []).length, 2, 'każda nowa ramka przyrządu ma przejść przez piaskownicaRamki');
+});
