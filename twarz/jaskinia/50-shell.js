@@ -319,7 +319,10 @@ function makeWin(id) {
     ibtn('splitCol', t('Podziel: nowe okno pod spodem'), () => split(id, 'bottom'), 'b-sc'),
     bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
   const back = h('button', { class: 'wback', type: 'button', title: t('Wróć do układu (Esc)'), onclick: () => toggleMax(id) }, icon('restore', 14), h('span', { text: t('Wróć do układu') }));
-  const head = h('header', { class: 'whead' }, typeBtn, ctx, back, tools);
+  // shown only while a game in this window holds the keyboard (klawiszeGry below); the click itself takes the keys back
+  const gk = h('button', { class: 'wgk', type: 'button', title: t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.'), onclick: () => setTimeout(klawiszeGry, 0) },
+    icon('keyboard', 13), h('span', { text: t('Klawisze ma gra') }));
+  const head = h('header', { class: 'whead' }, typeBtn, ctx, gk, back, tools);
   const zoomer = h('div', { class: 'wz' });
   const body = h('div', { class: 'wbody' }, zoomer);
   el.append(head, body);
@@ -2221,7 +2224,19 @@ function showNotices() {
 }
 
 /* ---------- keys ---------- */
+/* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
+   game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
+function klawiszeGry() {
+  const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
+  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || ty === 'przyrzad')); }
+}
 function bindKeys() {
+  // read a moment later: while focus moves between the page and a frame, the page still names the old place
+  const poKlawiszeGry = () => setTimeout(klawiszeGry, 0);
+  addEventListener('blur', poKlawiszeGry);
+  addEventListener('focus', poKlawiszeGry);
+  document.addEventListener('focusin', poKlawiszeGry);
+  document.addEventListener('pointerdown', poKlawiszeGry, true);
   document.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') B.untip(); }, { passive: true, capture: true });
   /* a key goes to the window under the hand, as in Blender (his 15 Dec 23:28 on N and T: „w róznych oknach mogą byc to
