@@ -543,7 +543,8 @@ function renderWall(box, c) {
     if (ptrs.size > 1) return;
     const what = classify(e.target);
     if (what.kind === 'ui') return;
-    if (e.pointerType === 'mouse' && e.button === 1) { e.preventDefault(); begin(e, { type: 'pan', cam0: { ...cam }, sx: p.x, sy: p.y }); return; }
+    // the middle button, or Space with the left (Photoshop's hand; the Przestrzeń has it too), moves the view
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spacja))) { e.preventDefault(); begin(e, { type: 'pan', cam0: { ...cam }, sx: p.x, sy: p.y }); return; }
     if (e.button !== 0) return;
     el.focus({ preventScroll: true });
     // a frame's side or corner under the hand: its size, at once, without picking it first
@@ -788,11 +789,42 @@ function renderWall(box, c) {
     else wallHereMenu(null, { x: e.clientX, y: e.clientY }, wx(p.x), wy(p.y));
   });
   /* keys: 0 fits, + and − zoom, arrows nudge what is picked (one undo step per burst), Delete removes notes and frames */
-  let nudge = null;
+  let nudge = null, ptr = null, spacja = false;
+  // Space held over the wall turns the left button into the hand (cursor „grab”), as in Photoshop; let go, it is the left again
+  const spacjaZ = on => { if (spacja === on) return; spacja = on; el.classList.toggle('spacja', on); };
+  el.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !e.target.closest('textarea, input') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); spacjaZ(true); } });
+  el.addEventListener('keyup', e => { if (e.code === 'Space') spacjaZ(false); });
+  el.addEventListener('blur', () => spacjaZ(false));
+  el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); ptr = { x: e.clientX - r.left, y: e.clientY - r.top }; });
+  // what is picked brought to the whole window (Maya's F, Blender's numpad .); with nothing picked: everything
+  function zoomToPicked() {
+    const its = [...picked].map(itemByKey).filter(Boolean);
+    if (!its.length) { fit(true); return; }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const it of its) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
+    zoomToRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  }
   el.addEventListener('keydown', e => {
     if (e.target.closest('textarea, input')) return;
     const k = e.key;
     if (k === '0' || k === 'Home') { e.preventDefault(); fit(true); return; }
+    /* Blender and Photoshop under the hand (his 15 Dec 23:28: „takie sprytne hotkeye i czesto uzywane warto inspirować się
+       od blendera, photoshopa, ilustratora”): F or . brings what is picked to the whole window, Shift+A opens „add” where
+       the pointer is, F2 renames the picked frame or writes in the picked note */
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((k === 'f' || k === 'F' || k === '.') && !e.shiftKey) { e.preventDefault(); zoomToPicked(); return; }
+      if ((k === 'a' || k === 'A') && e.shiftKey) {
+        e.preventDefault();
+        const p = ptr || { x: W / 2, y: H / 2 }, r = el.getBoundingClientRect();
+        wallHereMenu(null, { x: r.left + p.x, y: r.top + p.y }, wx(p.x), wy(p.y));
+        return;
+      }
+      if (k === 'F2' && picked.size === 1) {
+        const one = [...picked][0];
+        if (one.startsWith('f:')) { e.preventDefault(); e.stopPropagation(); renameFrame(one.slice(2)); return; }
+        if (one.startsWith('n:')) { const ta = el.querySelector(`[data-k="${CSS.escape(one)}"] textarea`); if (ta) { e.preventDefault(); e.stopPropagation(); ta.focus(); return; } }
+      }
+    }
     if (k === '9') { e.preventDefault(); fit(true, true); return; }
     if (k === '+' || k === '=') { e.preventDefault(); zoomAt(cam.z * 1.25); return; }
     if (k === '-' || k === '_') { e.preventDefault(); zoomAt(cam.z / 1.25); return; }
