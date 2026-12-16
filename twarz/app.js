@@ -841,12 +841,14 @@ function playStrip() {
       const lvl = heatOf(r.last_ts);
       // the tile says what the game is; when it was last touched is the workshop's business, on call (v6.4)
       const own = senseOf('repo:' + r.name), fixed = own?.status === 'fix' && !!own.text;
-      return h('article', { class: 'play-tile', title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
-        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true' }, sigil(r, 48)),
+      // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
+      // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
+      return h('article', { class: 'play-tile', 'data-repo': r.name, title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
         h('div', { class: 'pt-meta' },
-          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short }),
+          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
           h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) })),
-        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}` }, playIcon(), 'Zagraj'));
+        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
     })));
 }
 /* what a work is, in one line: its sense without its own name in front (the tile already shows the name) */

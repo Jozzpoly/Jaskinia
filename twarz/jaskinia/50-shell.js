@@ -1179,7 +1179,8 @@ function przyblizRodzineMapy(id, famId) {
    did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
    project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
    scrolls lists, so this is for the mouse and the pen. */
-const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
+// „Do zagrania” too: a game's tile carried onto the game's window plays there (16 Dec: its tiles were links and stayed put)
+const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel, .play-tile';
 let niesie = null;
 function niesieStop(n) {
   n.ghost?.remove();
@@ -1190,9 +1191,10 @@ function niesieStop(n) {
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
   const el = e.target.closest(NIESIONE);
-  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job
+  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job, but
+  // a game's tile is carried by any of its parts (its links still take a click: the carry starts only past a few pixels)
   const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
-  if (!el || (inner && inner !== el && !inner.matches('.spis-b'))) return;
+  if (!el || (inner && inner !== el && !inner.matches('.spis-b') && !el.matches('.play-tile'))) return;
   const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
   if (!win || !name || !R[name]) return;
   niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
