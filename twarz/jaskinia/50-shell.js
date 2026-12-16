@@ -313,10 +313,11 @@ function makeWin(id) {
   const zoomBox = h('span', { class: 'wzoom' }, ibtn('minus', t('Oddal zawartość okna'), () => zoomBy(id, -0.1)), zv, ibtn('plus', t('Przybliż zawartość okna'), () => zoomBy(id, 0.1)));
   const bFl = ibtn('float', t('Wyjmij: niech pływa nad resztą'), () => isFloat(id) ? dock(id) : floatWin(id), 'b-fl');
   const bMx = ibtn('max', t('Na cały ekran (Ctrl+Spacja)'), () => toggleMax(id), 'b-mx');
+  const bPn = ibtn('info', t('Panel z kartą projektu (N)'), () => panelNPrzelacz(id), 'b-pn');
   const tools = h('div', { class: 'wtools' }, zoomBox,
     ibtn('splitRow', t('Podziel: nowe okno obok'), () => split(id, 'right'), 'b-sr'),
     ibtn('splitCol', t('Podziel: nowe okno pod spodem'), () => split(id, 'bottom'), 'b-sc'),
-    bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
+    bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
   const back = h('button', { class: 'wback', type: 'button', title: t('Wróć do układu (Esc)'), onclick: () => toggleMax(id) }, icon('restore', 14), h('span', { text: t('Wróć do układu') }));
   const head = h('header', { class: 'whead' }, typeBtn, ctx, back, tools);
   const zoomer = h('div', { class: 'wz' });
@@ -371,12 +372,13 @@ function makeWin(id) {
   const ro = new ResizeObserver(() => { const rt = RT.get(id); if (!rt) return; clearTimeout(rt.timer); rt.timer = setTimeout(() => { if (RT.get(id) && L.wins[id] && rt.space === space.id) refreshWin(id); }, 120); });
   ro.observe(body);
   stage.insertBefore(el, dropEl);
-  const rt = { id, el, head, typeBtn, ctx, tools, back, zoomer, body, ro, zv, bFl, bMx, key: null, view: null, timer: 0, space: space.id, busy: false, pending: false, disposers: [], onSel: null };
+  const rt = { id, el, head, typeBtn, ctx, tools, back, zoomer, body, ro, zv, bFl, bMx, bPn, key: null, view: null, timer: 0, space: space.id, busy: false, pending: false, disposers: [], onSel: null };
   RT.set(id, rt);
+  panelNStart(id);
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -463,6 +465,8 @@ function fixIds(box, id) {
 function updateHead(id) {
   const rt = RT.get(id), w = L.wins[id];
   if (!rt || !w) return;
+  if (rt.bPn) { rt.bPn.hidden = !panelNTu(id); rt.bPn.classList.toggle('on', panelNOtwarty(id)); }
+  panelNRysuj(id);
   const T = typeOf(w);
   fill(rt.typeBtn, icon(T.glyph, 15), h('span', { class: 'tn', text: winTitle(id) }), icon('chev', 12, 'cv'));
   rt.typeBtn.title = w.title ? t('{0} — pokazuje: {1}. Kliknij, żeby zmienić.', w.title, t(T.name)) : t('Zmień, co pokazuje to okno');
@@ -828,7 +832,7 @@ function select(name, via) {
   const changed = store.sel !== name;
   if (changed) { store.sel = name; updateSelStyle(); renderSelBox(); persist(); logEv(t('zaznaczony: {0}', R[name].short)); }
   setAddress('#repo~' + name);
-  for (const id of allIds()) { refreshWin(id); RT.get(id)?.onSel?.(name); }
+  for (const id of allIds()) { refreshWin(id); RT.get(id)?.onSel?.(name); panelNRysuj(id); }
   if (changed && phone && via === 'win') showSelSheet(name);
 }
 function updateSelStyle() {
@@ -902,6 +906,42 @@ function winBeside(anchor, nid, side, share) {
   if (L.max) L.max = null;
   L.tree = splitAt(L.tree, anchor, side, nid, share);
 }
+
+/* ---------- N: a window's side panel, as in Blender (his 15 Dec 23:28) ----------
+   „w blenderze przycisk "n" otwiera prawe okno gdy jest zamkniete, a przycisk "t" lewy panel, w różnych oknach mogą być to
+   ruzne panele” and „tak jak mogę przesuwać i zmieniac rozmiary okien, tak powinienem wewnątrz okien też móc dostosowywać
+   rozmiary struktur i paneli”. In the windows of the Przegląd, on the wall and by a game, N opens beside the content the
+   card of the selected project (the same view as the Karta window; a game window shows its own game's): what the hand
+   points at shows its properties without a second window. The border is pulled by the hand; a double click on it or N
+   again closes it; width and state ride with the window (Fable's panelOkna, 48-panele.js). Closed, it leaves nothing on
+   screen (8 Dec: „takich guwien jest cała masa”): N, the window menu or the header's tool open it. */
+const PANEL_N = new Set(['mapa', 'kataster', 'spis', 'sciana', 'puls', 'gra']);
+const panelNTu = id => !phone && PANEL_N.has(L.wins[id]?.type);
+function panelNStart(id) {
+  const rt = RT.get(id);
+  if (!rt || rt.pnBox || typeof panelOkna !== 'function') return;
+  const inner = h('div', { class: 'wpn-in' }), box = h('aside', { class: 'wpn', 'aria-label': t('Panel N: karta projektu') }, inner);
+  rt.el.append(box);
+  rt.pnBox = box; rt.pnIn = inner;
+  const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
+  const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  panelNRysuj(id);
+}
+function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
+function panelNRysuj(id) {
+  const rt = RT.get(id), w = L.wins[id];
+  if (!rt || !rt.pnBox) return;
+  const on = !!w && panelNOtwarty(id);
+  rt.el.classList.toggle('ma-pn', on);
+  if (!on) { rt.pnKey = null; rt.pnIn.replaceChildren(); return; }
+  const game = w.type === 'gra' && (w.pin || w.st?.repo);
+  const name = R[game] ? game : R[w.pin] ? w.pin : store.sel;
+  if (rt.pnKey === name) return;
+  rt.pnKey = name;
+  rt.pnIn.replaceChildren(name && R[name] && B.repoView ? B.repoView(R[name]) : h('p', { class: 'jk-empty jk-pad', text: t('Zaznacz projekt, a tu stanie jego karta.') }));
+}
+function panelNPrzelacz(id) { if (RT.get(id)?.pn && panelNTu(id)) RT.get(id).pn.przelacz(); }
 
 /* ---------- a thing carried out of its window and let go over another ----------
    The owner's R16 (21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”): a project card or tile
@@ -1586,6 +1626,7 @@ function winMenu(id, anchor, at) {
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
     typeof czatWolno === 'function' && czatWolno(w) ? { label: w.czat ? t('Schowaj czat') : t('Czat pod tym oknem'), icon: 't_rozmowa', act: () => czatPrzelacz(id) } : null,
     !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) } : null,
+    panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { if (L.max === id) toggleMax(id); sleepW(id); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
