@@ -239,7 +239,10 @@ test('WY11. plik, który nigdy nie odpowiada, nie zatrzymuje domu ani pozostały
   try {
     let koniec = false;
     const a = d.m.alarm().then(() => { koniec = true; });
-    for (let i = 0; i < 200 && !koniec; i++) { mock.timers.tick(1000); await new Promise((r) => setImmediate(r)); }
+    // Zegar strony idzie 20 razy szybciej niż prawdziwy, a nie „tyle obrotów, ile zdąży”: skrót pliku liczy osobny wątek i na wolnej
+    // maszynie (GitHub, 16 XII 2026) dwieście obrotów mijało, zanim skończył.
+    const chwilka = new Int32Array(new SharedArrayBuffer(4)), kres = Date.now() + 30000;
+    while (!koniec && Date.now() < kres) { Atomics.wait(chwilka, 0, 0, 5); mock.timers.tick(100); await new Promise((r) => setImmediate(r)); }
     assert.equal(koniec, true, 'alarm się kończy');
     await a;
   } finally { mock.timers.reset(); }
