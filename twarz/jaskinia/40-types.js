@@ -28,7 +28,7 @@ function renderSpis(box, c) {
     for (const f of D.families) {
       const rs = f.repos.map(n => R[n]).filter(r => !qq || `${r.name} ${r.short} ${f.name}`.toLowerCase().includes(qq)).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
       if (!rs.length) continue;
-      list.append(h('div', { class: 'spis-f' }, h('span', { text: f.name }), h('small', { text: rs.length })));
+      list.append(h('div', { class: 'spis-f', 'data-fam': f.id }, h('span', { text: f.name }), h('small', { text: rs.length })));
       for (const r of rs) {
         const lvl = r.life === 'zakończone' ? -1 : heatOf(r.last_ts);
         list.append(h('div', { class: 'spis-r', role: 'listitem', 'data-repo': r.name },

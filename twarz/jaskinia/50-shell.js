@@ -936,7 +936,7 @@ function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
   if (typeof uwagaPop !== 'function' || !names.length) return null;
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
-  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'rodzina' ? t('Zostaw słowo przy rodzinie ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
   const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
   return { label, desc, icon: 'flag', act: () => {
     if (names.length === 1) (wybierz || (n => select(n, 'menu')))(names[0]);
@@ -959,12 +959,66 @@ function projektMenu(name, at) {
   ], at);
 }
 document.addEventListener('contextmenu', e => {
-  if (e.defaultPrevented || !e.target.closest) return;
+  if (e.defaultPrevented || !e.target.closest || e.target.closest('input, textarea, select')) return;
+  const at = { x: e.clientX, y: e.clientY };
   const el = e.target.closest(NIESIONE), name = el && el.closest('[data-repo]')?.dataset.repo;
-  if (!el || !name || !R[name] || !el.closest('section.win') || e.target.closest('input, textarea, select')) return;
-  e.preventDefault();
-  projektMenu(name, { x: e.clientX, y: e.clientY });
+  if (el && name && R[name] && el.closest('section.win')) { e.preventDefault(); projektMenu(name, at); return; }
+  // R17 beyond the things (blind hands, 16 Dec: the empty map and the family headers of the Przegląd had no menu): a family
+  // on the map, a family header of the Kataster or the Spis, and the empty map. Text in a Kataster row keeps the browser's
+  // own menu (copying a note from a row is real work).
+  const win = e.target.closest('section.win'), id = win && win.dataset.id;
+  if (!id || !L.wins[id]) return;
+  const fam = e.target.closest('.jk-map g.district[data-fam], .kataster .fam-h, .spis-f[data-fam]');
+  const famId = fam && (fam.dataset.fam || fam.closest('section.fam')?.dataset.fam); // ids in a window get a suffix, data-fam does not
+  if (famId && FAM[famId]) { e.preventDefault(); rodzinaMenu(id, famId, at); return; }
+  if (e.target.closest('.jk-map')) { e.preventDefault(); mapaMenu(id, at); }
 });
+/* a random project with a game, in the game window: „z nudów trafiam na coś starego i od razu działa” (S5; 25 Nov, Anvil
+   with his niece: „20 minut zajebistej frajdy z randoma”) */
+function zagrajLos(names) {
+  const n = names[Math.floor(Math.random() * names.length)], r = R[n];
+  if (!r) return;
+  select(n, 'menu');
+  if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages);
+  jtoast(t('Los padł na: {0}', r.short));
+}
+const zGra = n => { const r = R[n]; return !!r && !!r.pages && !r.tab && r.life !== 'zakończone'; };
+function rodzinaMenu(id, famId, at) {
+  const f = FAM[famId], w = L.wins[id], names = f.repos.filter(n => R[n]), gry = names.filter(zGra);
+  openMenu(null, [
+    { head: f.name + ' · ' + tn(names.length, 'świat', 'światy', 'światów') },
+    gry.length ? { label: t('Zagraj coś z tej rodziny'), desc: t('losowy projekt z grą, w oknie gry'), icon: 'play', act: () => zagrajLos(gry) } : null,
+    w.type === 'mapa' ? { label: t('Przybliż tę rodzinę'), desc: t('okno przybliża się do niej; 100% w pasku okna wraca'), act: () => przyblizRodzineMapy(id, famId) } : null,
+    slowoPrzyProjektach(names, 'rodzina', at),
+  ].filter(Boolean), at);
+}
+function mapaMenu(id, at) {
+  const w = L.wins[id], gry = D.repos.map(r => r.name).filter(zGra);
+  openMenu(null, [
+    { head: t('Mapa działek') },
+    gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
+    w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
+    typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
+    typeof slowoTeraz === 'function' ? { label: t('Zostaw słowo o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
+    { sep: true },
+    { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
+  ].filter(Boolean), at);
+}
+// the window zooms so the family fills it as far as the zoom allows, then scrolls to it
+function przyblizRodzineMapy(id, famId) {
+  const rt = RT.get(id), w = L.wins[id], sel = `.jk-map g.district[data-fam="${CSS.escape(famId)}"]`;
+  const g = rt && rt.body.querySelector(sel);
+  if (!g || !w) return;
+  const br = rt.body.getBoundingClientRect(), fr = g.getBoundingClientRect();
+  if (!fr.width || !fr.height) return;
+  setZoom(id, (w.z || 1) * Math.min(br.width / fr.width, br.height / fr.height) * 0.96, true);
+  setTimeout(() => {
+    const r2 = RT.get(id), g2 = r2 && r2.body.querySelector(sel);
+    if (!g2) return;
+    const b2 = r2.body.getBoundingClientRect(), f2 = g2.getBoundingClientRect();
+    r2.body.scrollLeft += f2.left - b2.left - 6; r2.body.scrollTop += f2.top - b2.top - 6;
+  }, 220);
+}
 
 /* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
    His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
