@@ -38,7 +38,8 @@ function rzRysuj() { for (const f of RZ.rysuj) { try { f(); } catch (e) { consol
    force: true reads now; a number is the least age (ms) of what we hold before reading again */
 function rzCzytaj(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
-  if (RZ.wait) return RZ.wait;
+  // a change in the house that came while we were reading may not be in what we read: one more read after this one (16 Dec)
+  if (RZ.wait) { if (force != null) RZ.ponow = true; return RZ.wait; }
   const wiek = force === true ? 0 : typeof force === 'number' ? force : RZ_CO_ILE;
   if (RZ.t && Date.now() - RZ.t < wiek) return Promise.resolve(RZ.slowa);
   RZ.wait = rzGet(RZ_SPIS).then(({ status, d }) => {
@@ -49,7 +50,7 @@ function rzCzytaj(force) {
     RZ.t = Date.now();
     return RZ.slowa;
   }).catch(e => { RZ.blad = t('Dom nie odpowiedział ({0}).', String(e && e.message || e).slice(0, 60)); return RZ.slowa; })
-    .finally(() => { RZ.wait = null; rzRysuj(); });
+    .finally(() => { RZ.wait = null; rzRysuj(); if (RZ.ponow) { RZ.ponow = false; rzCzytaj(true); } });
   return RZ.wait;
 }
 /* who is who: the owner and the agents by their role in the house (about 15 rows, once per page) */
@@ -118,11 +119,25 @@ const rzRzeczy = (s) => (Array.isArray(s.cechy.dotyczy) ? s.cechy.dotyczy : []);
 const rzKlucz = (d) => (d.length > 1 ? [...new Set(d)].sort().join('+') : d[0] || 'bez');
 function rzZloz(lista, dom, puste) {
   const slowa = [...lista].sort((x, y) => (x.utworzono < y.utworzono ? -1 : 1)), klucz = new Map(), watki = new Map();
+  const tyt = (s) => (typeof s.cechy.watek === 'string' ? s.cechy.watek.trim().slice(0, 80) : '');
+  // the thread of a word follows its answers up to the root whatever their order in time (an answer stamped before
+  // its root, 16 Dec); a loop of answers or a parent outside the list leaves the word at its thing
+  const wg = new Map(slowa.map(s => [s.id, s])), idzie = new Set();
+  const kluczSlowa = (s) => {
+    if (klucz.has(s.id)) return klucz.get(s.id);
+    let k = tyt(s) ? 'w:' + s.id : null;
+    const r = s.cechy.odpowiada_na;
+    if (!k && r && wg.has(r) && !idzie.has(r) && r !== s.id) { idzie.add(s.id); k = kluczSlowa(wg.get(r)); idzie.delete(s.id); }
+    if (!k) k = rzKlucz(rzRzeczy(s));
+    if (!idzie.size) klucz.set(s.id, k);
+    return k;
+  };
   for (const s of slowa) {
-    const tytul = typeof s.cechy.watek === 'string' ? s.cechy.watek.trim().slice(0, 80) : '';
-    const k = tytul ? 'w:' + s.id : (s.cechy.odpowiada_na && klucz.get(s.cechy.odpowiada_na)) || rzKlucz(rzRzeczy(s));
-    klucz.set(s.id, k);
-    if (!watki.has(k)) watki.set(k, { k, slowa: [], dotyczy: rzRzeczy(s), ...(tytul ? { tytul, korzen: s.id, zeSlowa: s.cechy.odpowiada_na || null } : {}) });
+    const tytul = tyt(s);
+    const k = kluczSlowa(s);
+    if (!watki.has(k)) watki.set(k, { k, slowa: [], dotyczy: rzRzeczy(s) });
+    // the root names the thread even when an answer came first in time
+    if (tytul && k === 'w:' + s.id) Object.assign(watki.get(k), { dotyczy: rzRzeczy(s), tytul, korzen: s.id, zeSlowa: s.cechy.odpowiada_na || null });
     watki.get(k).slowa.push(s);
   }
   if (dom && !watki.has(dom)) watki.set(dom, { k: dom, slowa: [], dotyczy: [dom] });
@@ -401,9 +416,14 @@ function renderRozmowa(box, c) {
       jeden || w.wszyscy || w.nowy ? null : h('button', { class: 'rz-chip rz-pinb', type: 'button', 'aria-pressed': pin ? 'true' : 'false', title: pin ? t('Odepnij tę rozmowę') : t('Przypnij tę rozmowę na górze listy'), 'aria-label': pin ? t('Odepnij') : t('Przypnij'),
         onclick: () => { const p = { ...przypiete() }; if (pin) delete p[w.k]; else p[w.k] = 1; ustaw({ przypiete: p }); stan.przewin = false; rysuj(); } }, icon('pin', 13), h('span', { text: pin ? t('Odepnij') : t('Przypnij') })));
     const byly = zostawPole ? ['.rz-gl', '.rz-tok', '.rz-pisz'].map(x => watek.querySelector(':scope > ' + x)) : [];
-    if (byly.length && byly.every(Boolean)) { byly[0].replaceWith(gl); byly[1].replaceWith(tok); } else watek.replaceChildren(gl, tok, pole(w));
+    if (byly.length && byly.every(Boolean)) { byly[0].replaceWith(gl); byly[1].replaceWith(tok); const st = byly[2].querySelector(':scope > .rz-odp'), nw = pasekOdp(); if (st && nw) st.replaceWith(nw); else if (st) st.remove(); else if (nw) byly[2].querySelector(':scope > .rz-wiersz')?.before(nw); } else watek.replaceChildren(gl, tok, pole(w));
     if (stan.przewin) requestAnimationFrame(() => { tok.scrollTop = tok.scrollHeight; });
     else if (stan.scroll != null) tok.scrollTop = stan.scroll;
+  }
+  // the bar „Odpowiadasz: …”; also kept in step when the field stays under his hand (Escape used to leave it on screen, 16 Dec)
+  function pasekOdp() {
+    return odp ? h('div', { class: 'rz-odp' }, h('span', { text: '↪ ' + t('Odpowiadasz: {0}', rzAutor(odp).imie + ': ' + String(odp.cechy.tresc).replace(/\s+/g, ' ').slice(0, 120)) }),
+      h('button', { type: 'button', 'aria-label': t('Nie odpowiadaj na to słowo'), text: '×', onclick: () => { odp = null; stan.przewin = false; rysuj(); } })) : null;
   }
   function pole(w) {
     const szk = szkice()[w.k] || '';
@@ -464,8 +484,7 @@ function renderRozmowa(box, c) {
     requestAnimationFrame(dopasuj);
     return h('div', { class: 'rz-pisz' },
       jeden ? null : h('div', { class: 'rz-gdzie' }, h('span', { text: w.wszyscy ? t('Piszesz do:') : w.tytul ? t('Piszesz w wątku:') : t('Piszesz przy:') }), h('b', { text: nazwaW(w) }), h('button', { class: 'rz-chip', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: t('zmień') }), icon('chev', 12))),
-      odp ? h('div', { class: 'rz-odp' }, h('span', { text: '↪ ' + t('Odpowiadasz: {0}', rzAutor(odp).imie + ': ' + String(odp.cechy.tresc).replace(/\s+/g, ' ').slice(0, 120)) }),
-        h('button', { type: 'button', 'aria-label': t('Nie odpowiadaj na to słowo'), text: '×', onclick: () => { odp = null; stan.przewin = false; rysuj(); } })) : null,
+      pasekOdp(),
       h('div', { class: 'rz-wiersz' }, ta, wy), kom);
   }
   function rysuj() {
