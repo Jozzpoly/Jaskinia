@@ -61,6 +61,8 @@ textarea{width:100%;height:96px;resize:vertical;font:12px var(--jk-kroj-kod,ui-m
   .lista button{justify-content:flex-start}
 }
 @container pole (max-width:720px){#narzedzia span,#mapa span{display:none}.grupa button{padding:4px 6px}.lista button{padding:4px 9px}#mowi{bottom:56px;max-width:calc(100% - 20px)}}
+/* średnie okno (tak Jaskinia otwiera narzędzie obok innych): nazwa nie mieści się obok znaku, ale mieści się pod nim */
+@container pole (min-width:480px) and (max-width:720px) and (min-height:340px){#narzedzia button{flex-direction:column;gap:1px;padding:4px 6px 2px;font-size:11px;line-height:1.35}#narzedzia span,#mapa span{display:inline}}
 @container pole (max-width:400px){.pasek{inset:6px 6px auto;gap:5px}#widok{left:6px;bottom:6px}.grupa{gap:0}.grupa button{padding:4px 5px}.lista button{padding:4px 9px}}
 /* niskie okno (Jaskinia otwiera narzędzia także w oknie 590 na 170): brakuje wysokości, nie szerokości, więc narzędzia stają w dwóch kolumnach po lewej */
 @container pole (max-height:240px){
