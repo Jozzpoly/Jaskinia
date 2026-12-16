@@ -2223,6 +2223,17 @@ function showNotices() {
 function bindKeys() {
   document.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') B.untip(); }, { passive: true, capture: true });
+  /* a key goes to the window under the hand, as in Blender (his 15 Dec 23:28 on N and T: „w róznych oknach mogą byc to
+     ruzne panele”; a blind hand, 16 Dec: N with the pointer over the Puls opened the panel of the Mapa clicked before):
+     pressed over another window than the focused one, it first makes that window the focused one. The keyboard's place
+     in the page stays; never while writing, with a menu open or a gesture going, nor for Tab, Escape or a shortcut. */
+  addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Escape' || openPop || drag) return;
+    const tg = e.target;
+    if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable) return;
+    const w = document.elementFromPoint(pointer.x, pointer.y)?.closest('.win'), id = w?.dataset.id;
+    if (id && id !== L.focus && L.wins[id] && RT.get(id)?.el === w) focusWin(id);
+  }, true);
   document.addEventListener('keydown', e => {
     const tg = e.target, typing = /^(input|textarea|select)$/i.test(tg.tagName || '') || tg.isContentEditable;
     const mod = e.ctrlKey || e.metaKey;

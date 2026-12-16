@@ -791,6 +791,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wt-b kbd { margin-left: auto; font-size: 10.5px; color: var(--ink-3); }
 .wt-tip { font-size: 11px; color: var(--ink-3); line-height: 1.4; margin-top: 6px; }
 .wall2:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hand) 55%, transparent); }
+/* after a click the window's own line says where the keys go; the wall's ring is for a hand that came with Tab (a blind
+   hand, 16 Dec: an orange frame round the whole wall after a click or F, with nothing saying what it is) */
+.wall2.reka:focus-visible { box-shadow: none; }
 .wall2.moving, .wall2.moving * { cursor: grabbing !important; }
 .w2-grid { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 13%, transparent) 1px, transparent 1.5px); }
 .w2-layer { position: absolute; inset: 0; pointer-events: none; }
@@ -835,6 +838,14 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .wc.lod-D .wc-box::before { display: none; }
 .wc-dot { display: none; }
 .wc.lod-S .wc-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 6px 6px 10px; }
+/* the parts set to „zawsze” on a small card: one short line each under the name */
+.wc-sx { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; min-width: 0; flex: none; }
+.wc-sx > .wc-sx-l { display: block; max-width: 100%; font-size: 10px; line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; -webkit-line-clamp: unset; }
+.wc-sx > .wc-meta { display: flex; justify-content: center; }
+.wc-sx > .wc-meta .life { font-size: 10px; }
+.wc-sx > .wc-sx-sp { width: 100%; height: 13px; }
+.wc-sx > .wc-sx-play { padding: 1px 8px; font-size: 10px; gap: 4px; }
+.wc-sx > .wc-sx-play svg { width: 9px; height: 9px; }
 .wc-badge { display: grid; place-items: center; border-radius: 50%; padding: 2px; box-shadow: 0 0 0 2.5px var(--life); flex: none; }
 .wc-badge .sig { display: block; }
 .wc-sname { font-size: 11.5px; font-weight: 700; color: var(--ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.2; flex: none; }

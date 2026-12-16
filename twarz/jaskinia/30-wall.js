@@ -239,9 +239,20 @@ function wallCardInner(r, lod, sw, sh, sk) {
     const maxL = sh >= 40 ? 2 : 1, shown = lines.slice(0, maxL);
     if (lines.length > maxL) shown[maxL - 1] += ' ' + lines.slice(maxL).join(' ');
     const nameH = Math.round(fs * 1.25 * shown.length);
-    const sg = Math.round(Math.min(sw - 24, sh - nameH - 20, 60));
+    // „always” holds on a small card too (a blind hand, 16 Dec: „życie i wiek: zawsze” added nothing to small cards): every
+    // such part gets one short line under the name, and the sign gives up its room first
+    const ex = [];
+    if (zaw('wiek')) ex.push(h('span', { class: 'wc-sx-l wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')));
+    const q = zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+    if (q) ex.push(h('span', { class: 'wc-sx-l wc-st', title: q, text: q }));
+    if (zaw('dalej') && r.state?.next?.length) ex.push(h('span', { class: 'wc-sx-l wc-next', title: r.state.next[0].t, text: '→ ' + r.state.next[0].t }));
+    if (zaw('liczby')) ex.push(h('span', { class: 'wc-sx-l wc-nums', text: `${fmt(r.commits)} · ${r.branches.length} · ${r.api === false ? '?' : r.prs.open} PR` }));
+    if (zaw('wykres')) { const p0 = STAT.byName[r.name]; ex.push(sparkSvg(p0 ? p0.v.slice(0, 28).reverse() : [], 'wc-sp wc-sx-sp')); }
+    if (zaw('zagraj') && r.pages && r.life !== 'zakończone') ex.push(B.playA(r, { class: 'wc-play wc-sx-play' }, B.playIcon(), t('Zagraj')));
+    const sg = Math.round(Math.min(sw - 24, sh - nameH - 20 - ex.length * 15, 60));
     return [sg >= 16 && ma('znak') ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
-      h('div', { class: 'wc-sname lines', style: { fontSize: fs.toFixed(1) + 'px' }, lang: 'en', title: r.short }, shown.map(l => h('span', { text: l }))), att];
+      h('div', { class: 'wc-sname lines', style: { fontSize: fs.toFixed(1) + 'px' }, lang: 'en', title: r.short }, shown.map(l => h('span', { text: l }))),
+      ex.length ? h('div', { class: 'wc-sx' }, ex) : null, att];
   }
   const p = STAT.byName[r.name], v28 = p ? p.v.slice(0, 28).reverse() : [];
   const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1;
@@ -265,7 +276,7 @@ function wallCardInner(r, lod, sw, sh, sk) {
   const quote = quoteAll;
   const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
-  const next = ma('dalej') && (lod === 'XL' || (zaw('dalej') && big)) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
+  const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,
     lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
     showSpark ? (lod === 'XL' ? B.spark(r, 28, 280, 44) : sparkSvg(v28, 'wc-sp')) : null,
@@ -334,16 +345,19 @@ function renderWall(box, c) {
   const saveCam = () => {
     clearTimeout(camT);
     camT = setTimeout(() => {
-      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx), cy: Math.round(cam.cy), z: Math.round(cam.z * 1000) / 1000 } });
+      // „calosc”: the view is still the one „show everything” gave, kept with the camera so a redrawn wall knows it too
+      c.setView({ ...(c.view() || {}), cam: { cx: Math.round(cam.cx), cy: Math.round(cam.cy), z: Math.round(cam.z * 1000) / 1000 }, calosc: jestCalosc() ? (fitBy.all ? 'all' : 'tak') : undefined });
       if (!zLogged || Math.abs(Math.log(cam.z / zLogged)) > 0.15) { zLogged = cam.z; logEv(t('ściana: przybliżenie {0}%', Math.round(cam.z * 100))); }
     }, 250);
   };
-  let lastFit = 0;
+  let lastFit = 0, fitBy = cam && c.view()?.calosc ? { ...cam, all: c.view().calosc === 'all' } : null;
+  const jestCalosc = () => !!(cam && fitBy && Math.abs(cam.cx - fitBy.cx) < 0.5 && Math.abs(cam.cy - fitBy.cy) < 0.5 && Math.abs(cam.z - fitBy.z) < 0.0005);
   function fit(animate, all) {
     // a second press right after the first shows the whole wall even on a tall screen
     if (!all && Date.now() - lastFit < 1500) all = true;
     lastFit = Date.now();
     const to = fitCam(all);
+    fitBy = { ...to, all };
     if (!animate || prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
@@ -585,6 +599,7 @@ function renderWall(box, c) {
     // the middle button, or Space with the left (Photoshop's hand; the Przestrzeń has it too), moves the view
     if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spacja))) { e.preventDefault(); begin(e, { type: 'pan', cam0: { ...cam }, sx: p.x, sy: p.y }); return; }
     if (e.button !== 0) return;
+    el.classList.add('reka');
     el.focus({ preventScroll: true });
     // a frame's side or corner under the hand: its size, at once, without picking it first
     if (e.pointerType !== 'touch' && !(e.shiftKey || e.ctrlKey || e.metaKey)) {
@@ -831,9 +846,27 @@ function renderWall(box, c) {
   let nudge = null, ptr = null, spacja = false;
   // Space held over the wall turns the left button into the hand (cursor „grab”), as in Photoshop; let go, it is the left again
   const spacjaZ = on => { if (spacja === on) return; spacja = on; el.classList.toggle('spacja', on); };
-  el.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !e.target.closest('textarea, input') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); spacjaZ(true); } });
-  el.addEventListener('keyup', e => { if (e.code === 'Space') spacjaZ(false); });
-  el.addEventListener('blur', () => spacjaZ(false));
+  /* the keys belong to the wall the hand is over, as every key in Blender belongs to the area under the pointer (a blind
+     hand, 16 Dec: Space held over the wall without a click first drew a selection band, Shift+A did nothing); with the hand
+     over no window, to the wall holding the keyboard; never while writing, with a menu open, or for a control reached
+     with Tab (it keeps its own Space and Enter) */
+  const moje = e => {
+    const tg = e.target, ae = document.activeElement;
+    if (!el.isConnected || openPop || /^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable) return false;
+    if ((e.key === ' ' || e.key === 'Enter') && ae && ae !== el && ae.matches?.(':focus-visible') && ae.matches('button, a[href], [role="button"], [role="radio"], [role="menuitem"], summary')) return false;
+    const pod = document.elementFromPoint(pointer.x, pointer.y);
+    if (pod && el.contains(pod)) return true;
+    if (!el.contains(ae)) return false;
+    const w = pod?.closest('.win');
+    return !w || w === el.closest('.win');
+  };
+  const naSpacje = e => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && moje(e)) { e.preventDefault(); spacjaZ(true); } };
+  const poSpacji = e => { if (e.code === 'Space') spacjaZ(false); };
+  const bezSpacji = () => spacjaZ(false);
+  document.addEventListener('keydown', naSpacje, true);
+  document.addEventListener('keyup', poSpacji, true);
+  addEventListener('blur', bezSpacji);
+  el.addEventListener('blur', () => { spacjaZ(false); el.classList.remove('reka'); });
   el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); ptr = { x: e.clientX - r.left, y: e.clientY - r.top }; });
   // what is picked brought to the whole window (Maya's F, Blender's numpad .); with nothing picked: everything
   function zoomToPicked() {
@@ -843,9 +876,23 @@ function renderWall(box, c) {
     for (const it of its) { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); }
     zoomToRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
   }
-  el.addEventListener('keydown', e => {
-    if (e.target.closest('textarea, input')) return;
+  // everything on the wall picked (the band's kinds: cards and notes); Blender's A pressed again lets them all go
+  function wszystko(przelacz) {
+    const all = [...REPOS.filter(placed).map(r => 'c:' + r.name), ...st.notes.map(n => 'n:' + n.id)];
+    const juz = all.length && all.every(k => picked.has(k));
+    picked.clear();
+    if (!(przelacz && juz)) for (const k of all) picked.add(k);
+    paint();
+  }
+  const naKlawisz = e => {
+    if (!moje(e)) return;
     const k = e.key;
+    // pick all as in Photoshop and Illustrator (Ctrl+A, not the page's text: a blind hand, 16 Dec) and Blender (A);
+    // Illustrator's Ctrl+Shift+A lets go of all
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'a' || k === 'A')) { e.preventDefault(); if (e.shiftKey) { picked.clear(); paint(); } else wszystko(false); return; }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (k === 'a' || k === 'A')) { e.preventDefault(); wszystko(true); return; }
+    // Photoshop's Ctrl+1: true size, where the hand is
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k === '1') { e.preventDefault(); zoomAt(1, ptr?.x, ptr?.y); return; }
     if (k === '0' || k === 'Home') { e.preventDefault(); fit(true); return; }
     /* Blender and Photoshop under the hand (his 15 Dec 23:28: „takie sprytne hotkeye i czesto uzywane warto inspirować się
        od blendera, photoshopa, ilustratora”): F or . brings what is picked to the whole window, Shift+A opens „add” where
@@ -880,7 +927,9 @@ function renderWall(box, c) {
     paint();
     clearTimeout(nudge.t);
     nudge.t = setTimeout(() => { const n0 = nudge; nudge = null; endMove({ items: n0.items, dwx: n0.dx, dwy: n0.dy }, false); }, 700);
-  });
+  };
+  document.addEventListener('keydown', naKlawisz, true);
+  c.onDispose(() => { document.removeEventListener('keydown', naKlawisz, true); document.removeEventListener('keydown', naSpacje, true); document.removeEventListener('keyup', poSpacji, true); removeEventListener('blur', bezSpacji); });
 
   /* ---- things Jozz adds ---- */
   function addNote(x, y, text = '') {
@@ -976,6 +1025,8 @@ function renderWall(box, c) {
         { sep: true },
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
         picked.size > 1 ? { label: t('Ramka wokół zaznaczonych'), icon: 'frame', act: () => addFrame() } : { label: t('Ramka wokół tej karty'), icon: 'frame', act: () => addFrame() },
+        // on a part (the chart, the numbers…) its choice stands at the top; anywhere else on the card the left panel shows all
+        czesc ? null : { label: t('Co pokazują karty: panel z lewej'), icon: 'grid4', hint: 'T', act: () => { if (panelT && tBox.classList.contains('zw')) panelT.przelacz(); } },
       ], at);
       return;
     }
@@ -1045,9 +1096,13 @@ function renderWall(box, c) {
   const ro = new ResizeObserver(() => {
     const nw = el.clientWidth, nh = el.clientHeight;
     if (!nw || !nh) return;
+    // still the view the last „show everything” gave (no pan or zoom since): it shows everything again at the new size,
+    // so a panel opened with N or T never cuts off a column of cards (a blind hand, 16 Dec)
+    const calosc = jestCalosc();
     W = nw; H = nh;
     if (pending) { pending = false; wallPrepare(st, W / H < 0.8 ? clamp(W / H * 0.7, 0.4, 0.7) : W / H); c.save(); cam = null; }
-    if (!cam) { cam = fitCam(); saveCam(); }
+    if (!cam) { cam = fitCam(); fitBy = { ...cam, all: false }; saveCam(); }
+    else if (calosc) { cam = fitCam(fitBy.all); fitBy = { ...cam, all: fitBy.all }; saveCam(); }
     paintNow();
   });
   ro.observe(el);
