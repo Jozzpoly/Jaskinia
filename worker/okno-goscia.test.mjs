@@ -48,3 +48,9 @@ test('OG3. tylko ramki idą na stronę pośrednią', () => {
   for (const x of ['iframe', 'frame', 'embed', 'object', 'IFRAME']) assert.equal(DO_RAMKI(x), true, x);
   for (const x of ['document', 'empty', '', null, undefined]) assert.equal(DO_RAMKI(x), false, String(x));
 });
+
+test('OG4. adres strony pośredniej otwarty wprost na telefonie ma szerokość telefonu, a nie 980 px', () => {
+  const { html } = stronaOknaGoscia(KOD, 'https://dom.test');
+  const glowa = html.slice(0, html.indexOf('</head>'));
+  assert.match(glowa, /<meta name="viewport" content="width=device-width,initial-scale=1">/);
+});

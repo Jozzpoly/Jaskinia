@@ -12,6 +12,8 @@
 // już przy wczytywaniu, więc ta strona sprawdza go też, gdy narzędzie się wczyta. Oddaje dwa razy, bo twarz woła focus() na
 // ramce i zaraz potem na jej oknie, a to drugie zabiera klawisze z powrotem; hasFocus() pilnuje, żeby nie wyrwać ich z okna
 // pisania, do którego ręka zdążyła przejść.
+// Viewport: w oknie Jaskini rozmiar daje ramka i przeglądarka pomija ten znacznik. Liczy się, gdy ktoś otworzy ten adres wprost
+// na telefonie: bez niego strona ma 980 px zamiast 390 i całe narzędzie jest malutkie (zmierzone 16 XII 2026).
 
 const RAMKA = ['iframe', 'frame', 'embed', 'object'];
 export const DO_RAMKI = (naglowek) => RAMKA.includes(String(naglowek || '').toLowerCase());
@@ -27,7 +29,7 @@ const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementB
 // Kod narzędzia osadzony stąd ma ?w=1: ten sam plik, ale adres mówi, że ramka już jest zamknięta (bez pętli przekierowań).
 export function stronaOknaGoscia(zapis, origin) {
   const adres = new URL('/gosc/' + zapis, origin).href;
-  const html = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Narzędzie</title>'
+  const html = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Narzędzie</title>'
     + '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>'
     + `<body><iframe id="g" title="Narzędzie" sandbox="allow-scripts allow-pointer-lock" allow="${POZWOLENIA}" allowfullscreen referrerpolicy="no-referrer" src="/gosc/${zapis}?w=1"></iframe>`
     + `<script>${SKRYPT}</script></body></html>`;
