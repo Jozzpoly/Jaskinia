@@ -49,11 +49,11 @@ export function zdanieZaDuzo(bajty, limit = LIMIT_PAMIECI) {
   return 'Tej pracy Jaskinia nie zapamięta: klatki mają razem ' + mb(bajty) + ', a mieści się ' + mb(limit) + '. Pracuj dalej, tylko pobierz GIF, zanim zamkniesz okno.';
 }
 
-// Wysyłanie: najwyżej raz na sekundę, ostatni stan wygrywa, a składanie (kopiowanie klatek) starszego stanu przegrywa
-// z nowszym. `zloz` oddaje stan, null (nie ma czego pamiętać) albo rzuca zdanie dla człowieka.
-export function utworzPamiec({ wyslij, zloz, naWynik = () => {}, coIle = 1000, zegar = setTimeout, stopZegar = clearTimeout }) {
-  let umie = false, brudne = false, czeka = null, nr = 0, ostatni = null;
-  const poslij = (state) => { ostatni = 'pamiec-' + (++nr); wyslij({ type: 'remember', id: ostatni, state }); };
+// Wysyłanie: pierwsza zmiana po ciszy idzie prawie od razu (kto zaraz zamknie kartę, też odzyska pracę), następne najwyżej
+// raz na sekundę. Ostatni stan wygrywa, a składanie (kopiowanie klatek) starszego stanu przegrywa z nowszym. `zloz` oddaje stan, null (nie ma czego pamiętać) albo rzuca zdanie dla człowieka.
+export function utworzPamiec({ wyslij, zloz, naWynik = () => {}, coIle = 1000, zegar = setTimeout, stopZegar = clearTimeout, czas = () => performance.now() }) {
+  let umie = false, brudne = false, czeka = null, nr = 0, ostatni = null, poszlo = -Infinity;
+  const poslij = (state) => { ostatni = 'pamiec-' + (++nr); poszlo = czas(); wyslij({ type: 'remember', id: ostatni, state }); };
   async function teraz() {
     czeka = null;
     const moj = ++nr;
@@ -63,7 +63,7 @@ export function utworzPamiec({ wyslij, zloz, naWynik = () => {}, coIle = 1000, z
     brudne = false;
     poslij(stan);
   }
-  const zaplanuj = () => { if (umie && czeka === null) czeka = zegar(teraz, coIle); };
+  const zaplanuj = () => { if (umie && czeka === null) czeka = zegar(teraz, Math.max(50, poszlo + coIle - czas())); };
   return Object.freeze({
     get umie() { return umie; },
     powitanie(lista) { umie = Array.isArray(lista) && lista.includes('remember'); if (brudne) zaplanuj(); },

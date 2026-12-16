@@ -209,11 +209,16 @@ function showFrame(index) {
   probe.src = url;
 }
 
+function pokazLiczbePlikow() {
+  $('file-count').textContent = state.files.length + ' plików' + (state.zapamietane ? ' · zapamiętane' : '');
+  $('file-count').title = state.zapamietane ? 'Te klatki wrócą, gdy zamkniesz to okno i otworzysz je znowu w tej przeglądarce.' : '';
+}
+
 function renderFrameList() {
   ui.frameList.replaceChildren();
   $('sequence-count').textContent = state.frames.length + ' klatek';
   $('total-frames').textContent = '/ ' + (state.frames.length || '—');
-  $('file-count').textContent = state.files.length + ' plików';
+  pokazLiczbePlikow();
   if (!state.frames.length) {
     const empty = document.createElement('li');
     empty.className = 'empty';
@@ -376,6 +381,7 @@ async function importFiles(fileList) {
     return;
   }
   ruszone = true;
+  state.zapamietane = false;
   poprzednia = null; // nowy materiał zastępuje to, co wróciło z pamięci
   powiedzPamiec('');
   state.files = [];
@@ -766,7 +772,12 @@ document.addEventListener('jk:panel', () => pamiec.zmiana()); // przeciągnięta
 const pamiec = utworzPamiec({
   zloz: stanDoPamieci,
   wyslij: (wiadomosc) => window.parent.postMessage({ jaskinia: 1, ...wiadomosc }, '*'),
-  naWynik: ({ ok, zdanie }) => { if (!ok) powiedzPamiec(zdanie, null, true); else if ($('pamiec').classList.contains('zle')) powiedzPamiec(''); },
+  naWynik: ({ ok, zdanie }) => {
+    if (!ok) powiedzPamiec(zdanie, null, true);
+    else if ($('pamiec').classList.contains('zle')) powiedzPamiec('');
+    state.zapamietane = ok && state.files.length > 0;
+    if (state.files.length) pokazLiczbePlikow();
+  },
 });
 
 async function stanDoPamieci() {
@@ -822,6 +833,7 @@ async function przywroc({ stan, kiedy }) {
       else if (typeof wartosc === 'string' && (pole.tagName !== 'SELECT' || [...pole.options].some((o) => o.value === wartosc))) pole.value = wartosc;
     }
     state.fpsReczny = stan.fpsReczny === true;
+    state.zapamietane = true;
     document.querySelector('.wiecej').open = stan.wiecej === true;
     for (const [panel, strona] of boki) {
       const p = stan.panele?.[strona];
@@ -850,7 +862,7 @@ function zacznijOdNowa() {
   importGuard.begin();
   stopPlayback();
   clearResult();
-  Object.assign(state, { files: [], frames: [], candidates: [], currentIndex: 0, fpsReczny: false });
+  Object.assign(state, { files: [], frames: [], candidates: [], currentIndex: 0, fpsReczny: false, zapamietane: false });
   for (const id of Object.values(POLA)) {
     const pole = $(id);
     if (pole.tagName === 'SELECT') pole.selectedIndex = Math.max(0, [...pole.options].findIndex((o) => o.defaultSelected));

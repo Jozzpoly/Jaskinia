@@ -5,9 +5,9 @@ import { LIMIT_PAMIECI, dobryStan, razemBajtow, opisKlatek, opisChwili, zdanieWr
 
 const spokoj = async () => { for (let i = 0; i < 5; i++) await null; };
 function proba(zloz) {
-  const poszlo = [], wyniki = [], zegary = [];
-  const pamiec = utworzPamiec({ zloz, wyslij: (w) => poszlo.push(w), naWynik: (w) => wyniki.push(w), zegar: (f, ms) => zegary.push({ f, ms }), stopZegar: (n) => { zegary[n - 1] = null; } });
-  return { pamiec, poszlo, wyniki, zegary, tik: async () => { const z = zegary.splice(0).filter(Boolean); for (const { f } of z) f(); await spokoj(); return z.length; } };
+  const poszlo = [], wyniki = [], zegary = [], chwila = { ms: 5000 };
+  const pamiec = utworzPamiec({ zloz, czas: () => chwila.ms, wyslij: (w) => poszlo.push(w), naWynik: (w) => wyniki.push(w), zegar: (f, ms) => zegary.push({ f, ms }), stopZegar: (n) => { zegary[n - 1] = null; } });
+  return { pamiec, poszlo, wyniki, zegary, chwila, tik: async () => { const z = zegary.splice(0).filter(Boolean); for (const { f } of z) f(); await spokoj(); return z.length; } };
 }
 const stan = (zmiany = {}) => ({ v: 1, pliki: [{ nazwa: 'a.png', dane: new Blob(['abc']) }, { nazwa: 'b.png', blad: 'nie PNG' }], kolejnosc: [1, 0], ...zmiany });
 
@@ -18,18 +18,22 @@ test('P1. gospodarz bez remember: nic nie idzie, także po zmianach i po „Zacz
   assert.equal(pamiec.umie, false);
 });
 
-test('P2. najwyżej raz na sekundę, a wygrywa ostatni stan', async () => {
+test('P2. pierwsza zmiana prawie od razu, następne najwyżej raz na sekundę, a wygrywa ostatni stan', async () => {
   let teraz = 1;
-  const { pamiec, poszlo, zegary, tik } = proba(() => ({ n: teraz }));
+  const { pamiec, poszlo, zegary, chwila, tik } = proba(() => ({ n: teraz }));
   pamiec.powitanie(['remember']);
   await tik();
   assert.equal(poszlo.length, 0, 'bez zmiany nie wysyła nic');
   for (; teraz <= 20; teraz++) pamiec.zmiana();
   assert.equal(zegary.length, 1);
-  assert.equal(zegary[0].ms, 1000);
+  assert.equal(zegary[0].ms, 50);
   await tik();
   assert.deepEqual(poszlo.map((w) => [w.type, w.state.n]), [['remember', 21]]);
   assert.equal(await tik(), 0, 'po wysłaniu cisza aż do następnej zmiany');
+  chwila.ms += 200; pamiec.zmiana();
+  assert.equal(zegary[0].ms, 800, 'druga czeka, aż minie sekunda od poprzedniej');
+  await tik(); chwila.ms += 60000; pamiec.zmiana();
+  assert.equal(zegary[0].ms, 50);
 });
 
 test('P3. zmiana sprzed powitania nie ginie, a starsze składanie przegrywa z nowszym', async () => {
