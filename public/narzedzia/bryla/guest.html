@@ -16,7 +16,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--jk-tlo,#0b0e1a);
 #pasek button:focus-visible{outline:2px solid var(--jk-akcent,#2ef2ff);outline-offset:2px}
 #pasek button[aria-pressed=true]{color:var(--jk-tekst,#e9ecff);border-color:var(--jk-akcent,#2ef2ff)}
 #pasek kbd{font:inherit;font-size:11px;opacity:.65;margin-left:6px}
-@media (max-width:700px){#pasek button{padding:5px 8px}#pasek button span{display:none}#pasek kbd{margin:0;opacity:1}#podp{font-size:13px;top:calc(50% + 76px)}#wynik{left:12px;top:10px}#pasek{right:10px;top:10px}}
+/* mało miejsca: nazwy zostają, znikają skróty klawiszy (mówią o nich dymki guzików) */
+@media (max-width:700px){#pasek button{padding:5px 8px}#podp{font-size:13px;top:calc(50% + 76px)}#wynik{left:12px;top:10px}#pasek{right:10px;top:10px}}
+@media (max-width:560px){#pasek kbd{display:none}}
+@media (max-width:400px){#wynik{top:46px}#pasek{left:10px}#pasek button{flex:1 1 auto;padding:5px 4px}}
+@media (max-width:480px) and (hover:hover){#podp{top:auto;bottom:12%}} /* obok siebie nie zmieści się z napisem o drugiej osobie */
+@media (max-height:300px){#podp{top:auto;bottom:8px;font-size:12.5px}}
+/* palec: guziki na palec w jednym rzędzie u góry (na dole leżą bryły, gdy działa grawitacja), licznik pod nimi */
+@media (pointer:coarse){#pasek{left:10px;right:10px;top:10px;opacity:.95}#pasek button{flex:1 1 auto;min-height:44px;padding:6px;font-size:13px;touch-action:manipulation}#pasek kbd{display:none}#wynik{left:14px;top:62px}}
 </style></head>
 <body>
 <canvas id="c" tabindex="-1" aria-label="Bryły w pokoju bez grawitacji"></canvas>
@@ -31,6 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--jk-tlo,#0b0e1a);
 <script>
 (() => {
 'use strict';
+const naPalec = matchMedia('(pointer:coarse)').matches; // telefon albo tablet: drugą ręką jest drugi palec, a nie strzałki
 const $ = (id) => document.getElementById(id), plotno = $('c'), g = plotno.getContext('2d', { alpha: false });
 const KROK = 1 / 120, MAKS = 16, OBR_MAX = 14, G = 1500, los = Math.random, TAU = Math.PI * 2;
 const tnij = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -119,7 +127,7 @@ const ruchu = (b) => .5 * b.m * (b.vx * b.vx + b.vy * b.vy) + .5 * b.I * b.w * b
 function energia() { let e = 0; for (const b of ciala) e += ruchu(b) + (grawitacja ? b.m * G * (Y - b.y) : 0); return e; }
 
 // ---------- ręce: miękka sprężyna w punkcie chwytu ----------
-const rece = { A: { id: 'A', x: 0, y: 0, b: null, lx: 0, ly: 0, slad: [], uzbrojona: false, nad: false }, B: { id: 'B', x: 0, y: 0, vx: 0, vy: 0, b: null, lx: 0, ly: 0, uzbrojona: 0, uzyta: false } };
+const rece = { A: { id: 'A', x: 0, y: 0, b: null, lx: 0, ly: 0, slad: [], uzbrojona: false, nad: false }, B: { id: 'B', x: 0, y: 0, vx: 0, vy: 0, b: null, lx: 0, ly: 0, uzbrojona: 0, uzyta: false, slad: null } }; // B.slad: droga drugiego palca; przy strzałkach null i liczy się prędkość
 function ciagnij(r) {
   const b = r.b, c = Math.cos(b.a), s = Math.sin(b.a), rx = c * r.lx - s * r.ly, ry = s * r.lx + c * r.ly;
   const om = TAU * tnij(12 / Math.pow(b.m / (skala * skala) / 5, .25), 8, 14), k = b.m * om * om, d = 1.8 * b.m * om;
@@ -183,9 +191,11 @@ const st = [], klaw = Object.create(null);
 function krok() {
   czas += KROK; const B = rece.B;
   const sx = (klaw.ArrowRight ? 1 : 0) - (klaw.ArrowLeft ? 1 : 0), sy = (klaw.ArrowDown ? 1 : 0) - (klaw.ArrowUp ? 1 : 0), norm = sx && sy ? .7071 : 1, vr = .78 * Math.max(W * .8, Y);
-  B.vx += (sx * norm * vr - B.vx) * (sx ? 8 : 15) * KROK; B.vy += (sy * norm * vr - B.vy) * (sy ? 8 : 15) * KROK;
-  B.x = tnij(B.x + B.vx * KROK, 8, W - 8); B.y = tnij(B.y + B.vy * KROK, 8, Y - 8);
-  if (B.uzbrojona > 0 && !B.b) { if (zlap(B, CHWYTAK)) B.uzbrojona = 0; else if (!klaw.chwyt) B.uzbrojona -= KROK; }
+  if (palecB === null) {
+    B.vx += (sx * norm * vr - B.vx) * (sx ? 8 : 15) * KROK; B.vy += (sy * norm * vr - B.vy) * (sy ? 8 : 15) * KROK;
+    B.x = tnij(B.x + B.vx * KROK, 8, W - 8); B.y = tnij(B.y + B.vy * KROK, 8, Y - 8);
+  }
+  if (B.uzbrojona > 0 && !B.b) { if (zlap(B, CHWYTAK)) B.uzbrojona = 0; else if (!klaw.chwyt && palecB === null) B.uzbrojona -= KROK; } // trzymany palec czeka na bryłę, która nadlatuje
   if (rece.A.uzbrojona && !rece.A.b && zlap(rece.A, PALEC)) rece.A.uzbrojona = false; // wciśnięta mysz czeka na bryłę, która nadlatuje
   kroki++;
   for (const b of ciala) {
@@ -331,9 +341,9 @@ function rysuj(al, dt) {
   for (let i = iskry.length - 1; i >= 0; i--) { const k = iskry[i]; k.t += dt; const f = 1 - k.t / (.14 + .16 * k.s); if (f <= 0) { iskry.splice(i, 1); continue; } const r = (16 + 80 * k.s) * skala * (1.15 - .3 * f); g.globalAlpha = f * f * (.16 + .4 * k.s) * zywo() / Math.sqrt(Math.max(1, iskry.length / 3)); g.drawImage(plamy[k.barwa], k.x - r, k.y - r, r * 2, r * 2); g.drawImage(blask, k.x - r * .36, k.y - r * .36, r * .72, r * .72); }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   const B = rece.B, rr = (B.b ? 11 : B.uzbrojona > 0 ? 25 : 19) * Math.max(.8, skala);
-  g.strokeStyle = cs(P.zywe, B.uzyta ? .95 : .42); g.lineWidth = B.b ? 3 : 2; for (let i = 0; i < 4; i++) { const f = i * TAU / 4 + (B.b ? .785 : 0), q = B.b ? .62 : .46; g.beginPath(); g.arc(B.x, B.y, rr, f - q, f + q); g.stroke(); }
+  if (!naPalec || palecB !== null) { g.strokeStyle = cs(P.zywe, B.uzyta ? .95 : .42); g.lineWidth = B.b ? 3 : 2; for (let i = 0; i < 4; i++) { const f = i * TAU / 4 + (B.b ? .785 : 0), q = B.b ? .62 : .46; g.beginPath(); g.arc(B.x, B.y, rr, f - q, f + q); g.stroke(); } }
   if (A.uzbrojona) { g.strokeStyle = cs(P.tekst, .6); g.lineWidth = 1.5; g.beginPath(); g.arc(A.x, A.y, 15 * Math.max(.8, skala), 0, TAU); g.stroke(); }
-  g.textAlign = 'center'; if (!B.uzyta) { g.fillStyle = cs(P.ciche, .75); g.font = '12px ' + kroj; g.fillText('druga osoba: strzałki i Enter', tnij(B.x, 90, W - 90), B.y + rr + 18); }
+  g.textAlign = 'center'; if (!B.uzyta && !naPalec) { g.fillStyle = cs(P.ciche, .75); g.font = '12px ' + kroj; g.fillText('druga osoba: strzałki i Enter', tnij(B.x, 90, W - 90), B.y + rr + 18); }
   for (let i = znaki.length - 1; i >= 0; i--) { const k = znaki[i]; k.t += dt; const f = 1 - k.t / .9; if (f <= 0) { znaki.splice(i, 1); continue; } g.globalAlpha = f; g.strokeStyle = cs(P.zywe); g.lineWidth = 2; g.beginPath(); g.arc(k.x, k.y, 20 + 70 * (1 - f * f), 0, TAU); g.stroke(); g.fillStyle = cs(P.tekst); g.font = '600 26px ' + kroj; g.fillText(k.n, k.x, k.y - 34 - 26 * (1 - f)); }
   g.globalAlpha = 1;
 }
@@ -348,7 +358,7 @@ function ustawGraw(v) { // wyłączenie grawitacji widać od razu: leżące bry�
   if (grawitacja && !v) for (const b of ciala) { b.vy -= (25 + los() * 45) * skala; b.vx += (los() - .5) * 30 * skala; b.w += (los() - .5) * .7; }
   grawitacja = v; $('graw').setAttribute('aria-pressed', v); stan(); }
 function ustawDzw(v) { dzwiek = v; $('dzw').setAttribute('aria-pressed', v); if (glosno) glosno.gain.setTargetAtTime(v ? .9 : 0, au.currentTime, .02); }
-function chwytB() { const B = rece.B; B.uzyta = true; if (B.b) { pusc(B); B.uzbrojona = 0; } else if (!zlap(B, CHWYTAK)) B.uzbrojona = .35; }
+function chwytB() { const B = rece.B; if (palecB !== null) return; B.uzyta = true; if (B.b) { pusc(B); B.uzbrojona = 0; } else if (!zlap(B, CHWYTAK)) B.uzbrojona = .35; }
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return; obudzDzwiek();
   const guzik = e.target && e.target.tagName === 'BUTTON';
@@ -361,13 +371,15 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) klaw[e.key] = false; if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ShiftRight') klaw.chwyt = false; });
 addEventListener('blur', () => { for (const k in klaw) klaw[k] = false; });
-let palec = null; const A = rece.A, gdzie = (e) => { A.x = e.clientX; A.y = e.clientY; A.nad = true; const h = A.slad; h.push([e.timeStamp, A.x, A.y]); if (h.length > 40) h.shift(); };
+let palec = null, palecB = null; const A = rece.A, gdzie = (e, r = A) => { r.x = e.clientX; r.y = e.clientY; r.nad = r === A; const h = r.slad; h.push([e.timeStamp, r.x, r.y]); if (h.length > 40) h.shift(); };
+function drugiPalec(e) { const B = rece.B; pusc(B); palecB = e.pointerId; plotno.setPointerCapture(palecB); B.uzyta = true; B.slad = []; gdzie(e, B); B.uzbrojona = zlap(B, CHWYTAK) ? 0 : 1; }
+function drugiKoniec(e) { const B = rece.B; B.puszczono = e.timeStamp; pusc(B); B.puszczono = 0; B.slad = palecB = null; B.uzbrojona = B.vx = B.vy = 0; }
 const kursor = () => { const k = A.b ? 'grabbing' : podReka(A.x, A.y, PALEC) ? 'grab' : 'default'; if (plotno.style.cursor !== k) plotno.style.cursor = k; };
-plotno.addEventListener('pointerdown', (e) => { if (palec !== null || e.button) return; obudzDzwiek(); plotno.focus({ preventScroll: true }); A.slad.length = 0; gdzie(e); palec = e.pointerId; plotno.setPointerCapture(palec); A.uzbrojona = !zlap(A, e.pointerType === 'touch' ? 26 : PALEC); kursor(); });
+plotno.addEventListener('pointerdown', (e) => { if (e.button) return; if (palec !== null) { if (palecB === null && e.pointerType === 'touch') drugiPalec(e); return; } obudzDzwiek(); plotno.focus({ preventScroll: true }); A.slad.length = 0; gdzie(e); palec = e.pointerId; plotno.setPointerCapture(palec); A.uzbrojona = !zlap(A, e.pointerType === 'touch' ? 26 : PALEC); kursor(); });
 plotno.addEventListener('pointerleave', () => { A.nad = false; });
 const koniecChwytu = () => { palec = null; A.uzbrojona = false; pusc(A); kursor(); };
-plotno.addEventListener('pointermove', (e) => { if (palec !== null && e.pointerId !== palec) return; if (palec !== null && e.pointerType === 'mouse' && !(e.buttons & 1)) koniecChwytu(); gdzie(e); kursor(); });
-for (const t of ['pointerup', 'pointercancel']) plotno.addEventListener(t, (e) => { if (e.pointerId === palec) { A.puszczono = e.timeStamp; koniecChwytu(); A.puszczono = 0; } });
+plotno.addEventListener('pointermove', (e) => { if (e.pointerId === palecB) return gdzie(e, rece.B); if (palec !== null && e.pointerId !== palec) return; if (palec !== null && e.pointerType === 'mouse' && !(e.buttons & 1)) koniecChwytu(); gdzie(e); kursor(); });
+for (const t of ['pointerup', 'pointercancel']) plotno.addEventListener(t, (e) => { if (e.pointerId === palecB) drugiKoniec(e); else if (e.pointerId === palec) { A.puszczono = e.timeStamp; koniecChwytu(); A.puszczono = 0; } });
 for (const [id, f] of [['nowa', nowa], ['graw', () => ustawGraw(!grawitacja)], ['sprz', sprzataj], ['dzw', () => ustawDzw(!dzwiek)]]) $(id).addEventListener('click', (e) => { obudzDzwiek(); f(); if (e.detail) $(id).blur(); });
 
 // ---------- okno Jaskini: hello, hi, look, visible, state ----------
@@ -400,6 +412,7 @@ function klatka(t) { // rozmiar sprawdzany co klatkę: w ramce bywa znany dopier
   for (let i = ciala.length - 1; i >= 0; i--) if (ciala[i].znika && (ciala[i].znika += dt) > .25) { for (const r of [rece.A, rece.B]) if (r.b === ciala[i]) r.b = null; ciala.splice(i, 1); }
   rysuj(zapas / KROK, dt); const c = performance.now() - p0; pomiar.klatki++; pomiar.suma += c; pomiar.max = Math.max(pomiar.max, c);
 }
+if (naPalec) $('podp').textContent = 'Złap, rzuć i złap drugim palcem';
 addEventListener('resize', rozmiar); rozmiar(); paleta(); kroj = getComputedStyle(document.body).fontFamily; ciala.push(bryla(W / 2, Y / 2)); pokazWynik(); hello(); requestAnimationFrame(klatka);
 window.__BRYLA = { ciala, rece, krok, energia, nowa, pomiar, get wynik() { return { seria, rekord }; }, get pokoj() { return [W, Y]; }, get graw() { return grawitacja; }, dzwiek: () => au && au.state, spij: (v) => { spi = v; } };
 })();
