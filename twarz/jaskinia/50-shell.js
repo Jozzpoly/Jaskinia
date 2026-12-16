@@ -906,8 +906,11 @@ function dropOver(name, x, y, from) {
   const on = what && what.kind ? id : null;
   if (dropHover !== on) { if (dropHover) RT.get(dropHover)?.el.classList.remove('cel'); if (on) RT.get(on)?.el.classList.add('cel'); dropHover = on; }
   if (!what) { dropHint?.remove(); dropHint = null; return null; }
-  if (!dropHint) { dropHint = h('div', { class: 'jk-ghost jk-cel-hint' }, h('b'), h('span')); document.body.append(dropHint); }
-  dropHint.firstChild.textContent = winTitle(id);
+  // the carried thing itself rides by the hand (its sign), not only the words: outside its own window the hand saw a hole
+  // and a cloud instead of the tile (blind hand, 16 Dec)
+  if (!dropHint) { dropHint = h('div', { class: 'jk-ghost jk-cel-hint' }, h('i', { class: 'znak' }), h('b'), h('span')); document.body.append(dropHint); }
+  if (dropHint.dataset.repo !== name) { dropHint.dataset.repo = name; dropHint.firstChild.replaceChildren(R[name] ? sigil(R[name], 22) : ''); }
+  dropHint.children[1].textContent = winTitle(id);
   dropHint.lastChild.textContent = what.label;
   dropHint.classList.toggle('nie', !what.kind);
   dropHint.style.left = clamp(x + 16, 8, innerWidth - dropHint.offsetWidth - 8) + 'px';
@@ -922,7 +925,13 @@ function dropThing(name, x, y, from) {
   if (what.kind === 'gra') { B.HOOK.play(r, { into: id }); return true; }
   if (what.kind === 'karta') { if (commit(t('Karta projektu {0} w pustym oknie', r.short), () => { w.type = 'karta'; w.st = {}; w.pin = name; })) rememberType('karta'); }
   else if (what.kind === 'pin') commit(t('przypięcie okna {0} do {1}', tname(id), r.short), () => { w.pin = name; });
-  else select(name, 'drop');
+  else {
+    select(name, 'drop');
+    // the window shows where the thing is: its row in the Kataster or the Spis, its plot on the map (blind hand, 16 Dec: a
+    // tile let go on the Kataster only changed the selection and the Kataster stayed where it was)
+    const el = RT.get(id)?.body.querySelector(`[data-repo="${CSS.escape(name)}"]`);
+    if (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+  }
   focusWin(id);
   RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700);
   return true;

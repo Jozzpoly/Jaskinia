@@ -635,6 +635,12 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     g.v = { vx, vy }; g.ostatni = { ...p, czas };
     od.niesienie({ id: g.id, vx, vy, czas });
     g.pod = { x: g.r0.x + dx, y: g.r0.y + dy, w: g.r0.w, h: g.r0.h };
+    // R16: nad innym oknem rzecz nie szuka miejsca w Przestrzeni; przy ręce stoi, co zrobi tamto okno
+    g.poza = !!(P.nadOknem && P.nadOknem(nazwaRepo(g.id), e.clientX, e.clientY));
+    if (g.poza) {
+      if (g.cel || g.podglad || g.cien) { g.cel = null; g.celKlucz = ''; g.podglad = null; g.cien = null; plynWszystko(); }
+      popros(); return;
+    }
     if (g.rodzaj === 'mozaika') {
       const q = lupaNaOkno(p);
       const cel = M.celUpuszczenia(g.zamrozony, q, g.id, regula);
@@ -687,6 +693,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       odswiezKarty(); kursor(p); popros(); return;
     }
     plyna.add(g.id);
+    if (g.poza) { // R16: puszczone nad innym oknem robi swoje tam, a tu rzecz wraca na miejsce sprzed niesienia
+      if (P.nadOknem) P.nadOknem(null, 0, 0);
+      const zrobil = !!(P.upusc && P.upusc(nazwaRepo(g.id), e.clientX, e.clientY));
+      plynWszystko(); kursor(p); popros();
+      if (!zrobil) (P.powiedz || powiedzWOknie)(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
+      return;
+    }
     if (g.rodzaj === 'mozaika') {
       if (!g.cel) { plynWszystko(); popros(); return; } // nad własną komórką albo poza: wraca na miejsce
       const ruchM = g.cel.strefa === 'srodek' ? { co: 'zamien', a: g.id, b: g.cel.cel } : { co: 'wstawObok', id: g.id, cel: g.cel.cel, strona: g.cel.strefa };
@@ -704,7 +717,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     }
     popros();
   }
-  function anulujGest() { if (mGest) { mGest = null; P.busy(false); plynWszystko(); popros(); setTimeout(poGescie, 0); } }
+  function anulujGest() { if (mGest) { if (mGest.poza && P.nadOknem) P.nadOknem(null, 0, 0); mGest = null; P.busy(false); plynWszystko(); popros(); setTimeout(poGescie, 0); } }
+  // nazwa projektu rzeczy (R16: inne okno bierze projekt po nazwie, tak jak karta ze Ściany)
+  function nazwaRepo(id) { const r = poId.get(id); return r && r.repo ? r.repo.name : null; }
   function przerwij(e) { palce.delete(e.pointerId); if (mGest && mGest.rodzaj === 'linia') regula = mGest.r0, przeliczCiekly(); anulujGest(); }
   function ustawLupe(l) {
     const k = tnij(l.k, 1, 8);
@@ -790,6 +805,37 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if (d > 0.01) od.styk({ id, nx: dx / d, ny: dy / d, glebokosc: d * reka.kam.k, v: Math.hypot(reka.v.x, reka.v.y) * 1000, czas });
     }
   });
+  // R16 przy t = 0 (niesie silnik ręki; Opus czatu, 16 XII): nad innym oknem przy ręce stoi, co zrobi tamto okno.
+  // Puszczenie tam oddaje projekt tamtemu oknu, a tu wszystko wraca na miejsca sprzed gestu (silnik: anulowanie), bo
+  // silnik położyłby rzecz poza widokiem Przestrzeni. Niesie się projekt rzeczy chwyconej ręką, choćby niesionych było kilka.
+  let chwyconeT0 = null, pozaT0 = false;
+  scena.addEventListener('pointerdown', (e) => { chwyconeT0 = t === 0 && e.button === 0 ? reka.rzeczPod(lokalnie(e).x, lokalnie(e).y) : null; });
+  const niesieT0 = () => t === 0 && !!reka && !!reka.gest && reka.gest.rodzaj === 'ruch' && !!reka.gest.niesione;
+  const nazwaT0 = () => nazwaRepo(chwyconeT0 != null && reka.gest.niesione.has(chwyconeT0) ? chwyconeT0 : [...reka.gest.niesione][0]);
+  const zgasT0 = () => { if (pozaT0) { pozaT0 = false; if (P.nadOknem) P.nadOknem(null, 0, 0); } };
+  // odczucie dostaje puszczenie przed anulowaniem silnika; bez tego kafel zostawał uniesiony (druga linia, 16 XII; przy Esc
+  // w stanie stałym było tak już wcześniej)
+  const puscOdczucieT0 = () => { if (!niesieT0()) return; const czas = teraz(); for (const id of reka.gest.niesione) od.puszczenie({ id, vx: 0, vy: 0, czas }); };
+  root.addEventListener('pointermove', (e) => {
+    if (!niesieT0()) { zgasT0(); return; }
+    pozaT0 = !!(P.nadOknem && P.nadOknem(nazwaT0(), e.clientX, e.clientY));
+  }, true);
+  root.addEventListener('pointerup', (e) => {
+    if (!pozaT0) return;
+    if (!niesieT0()) { zgasT0(); return; }
+    const nazwa = nazwaT0();
+    zgasT0();
+    const zrobil = !!(P.upusc && P.upusc(nazwa, e.clientX, e.clientY));
+    e.stopPropagation(); // silnik nie dostaje puszczenia: nie położy rzeczy poza widokiem
+    puscOdczucieT0(); reka.anulowanie(); popros();
+    if (!zrobil) (P.powiedz || powiedzWOknie)(t_('Tamto okno nie bierze tej rzeczy, więc wróciła na miejsce.'));
+  }, true);
+  root.addEventListener('pointercancel', () => { puscOdczucieT0(); zgasT0(); }, true);
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { puscOdczucieT0(); zgasT0(); } }, true);
+  root.addEventListener('pointerdown', (e) => { if (!e.isPrimary) zgasT0(); }, true); // drugi palec: silnik przechodzi w szczyp
+  // utrata okna: przed łącznikiem silnika (ten anuluje gest na „blur” bez przechwytywania), żeby odczucie zdążyło dostać puszczenie
+  const utrataT0 = () => { puscOdczucieT0(); zgasT0(); };
+  window.addEventListener('blur', utrataT0, true);
   function odswiezKarty() { for (const k of karty.values()) k.ostatnie = ''; popros(); }
 
   // klawiatura okna: K przełącza (drugie naciśnięcie wraca), Esc gasi gest i lupę drobnych
@@ -987,6 +1033,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       m ? { label: t_('Wróć pod regułę'), desc: t_('miejsce i rozmiar znów daje reguła'), act: () => zastosujZmiany([M.podRegule(id)], t_('pod regułę')) } : null,
       m && m.szer != null ? { label: t_('Rozmiar znów z miary'), desc: t_('miejsce zostaje'), act: () => zastosujZmiany([M.rozmiarZnowZMiary(id, m, { widok: P.widokId || null })], t_('rozmiar z miary')) } : null,
       rp && rp.url ? { label: t_('Otwórz na GitHubie'), icon: 'ext', act: () => window.open(rp.url, '_blank', 'noopener') } : null,
+      // ten sam „nowy projekt” co w menu pustego miejsca: pustego tła bywa tu mało (Neon, 16 XII 01:44: ok. 17% okna)
+      P.mozeNowyProjekt && P.mozeNowyProjekt() ? { label: t_('Nowy projekt…'), desc: t_('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => P.nowyProjekt(punktMenu) } : null,
       ...POZYCJE_MENU.rzecz.map((f) => { try { return f(kontekst); } catch { return null; } }),
     ].filter(Boolean);
   }
@@ -1233,8 +1281,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   return {
     api, naSt, naDane, paleta: () => { paleta(); odswiezKarty(); }, przeladuj: () => { if (od.przeladuj) od.przeladuj(); odswiezKarty(); },
     zniszcz() {
+      if (P.nadOknem) P.nadOknem(null, 0, 0); // podpowiedź i podświetlenie innego okna nie zostają po tym oknie
       cancelAnimationFrame(zaplanowana); clearInterval(kamPetla); zapiszKamere();
-      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); if (odZapisu) odZapisu();
+      if (odlacz) odlacz(); ro.disconnect(); window.removeEventListener('keydown', klawisz); window.removeEventListener('keydown', cofnijPoPrzeladowaniu, true); window.removeEventListener('blur', utrata); window.removeEventListener('blur', utrataT0, true); if (odZapisu) odZapisu();
       root.remove();
     },
   };
