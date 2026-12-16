@@ -85,9 +85,12 @@ function buildChrome() {
   statusEl = h('div', { class: 'jk-status' });
   selBox = h('div', { class: 'jk-selbox' });
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
+  // the whole Jaskinia on the full screen, where the eye looks for it (R3; a blind hand, 16 Dec, did not find it in the menu
+  // under the logo); the same as F11 and the menu line
+  fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, brand, snap, spaceBtn, tabsW,
-    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), uwBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
+    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
@@ -177,6 +180,7 @@ function apply() {
   if (!stage) return;
   const W = stage.clientWidth, Hh = stage.clientHeight;
   if (!W || !Hh) return;
+  for (const rt of RT.values()) if (rt.ring) rt.ring.hidden = true; // place() shows the rings of the floats it places
   const was = phone;
   phone = W < NARROW_STAGE;
   root.classList.toggle('phone', phone);
@@ -211,6 +215,17 @@ function apply() {
   tabArrows();
   liveVisibility();
 }
+let fsBtn = null;
+function pelnyEkran() {
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => jtoast(t('Przeglądarka nie pozwoliła na pełny ekran; F11 robi to samo.')));
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!fsBtn) return;
+  const on = !!document.fullscreenElement;
+  fsBtn.replaceChildren(icon(on ? 'restore' : 'max'));
+  fsBtn.title = on ? t('Wyjdź z pełnego ekranu (Esc)') : t('Cała Jaskinia na pełnym ekranie (F11). Esc wraca.');
+  fsBtn.setAttribute('aria-label', fsBtn.title);
+});
 function phoneCurrent() { const ids = allIds(); return ids.includes(L.focus) ? L.focus : ids[0]; }
 /* a floating window goes wherever the hand takes it, past any edge too (the owner, 8 Dec 05:14: he could not move a window
    all the way); the old kept 90 px on screen. Asking for the same kind again, or Ctrl+Z, brings it back. */
@@ -227,9 +242,30 @@ function floatIntoView(id) {
   f.x = x / W; f.y = y / Hh;
   return true;
 }
+/* A float's edges catch the hand also just outside it, as a desktop window's do (a blind hand, 16 Dec: 1–2 px beside the
+   corner the press went to the tile under it). The ring stands in the stage at the float's height, 6 px wide, and starts
+   the same stretching as the edges inside (resizeDown). Hidden with the float, on the phone and under a maximised window. */
+const RING = 6;
+function ringFor(id, rt) {
+  if (rt.ring) return rt.ring;
+  rt.ring = h('div', { class: 'fring', 'aria-hidden': 'true' });
+  for (const d of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+    const s = h('i', { class: 'fr fr-' + d });
+    s.addEventListener('pointerdown', e => resizeDown(e, id, d));
+    rt.ring.append(s);
+  }
+  stage.append(rt.ring);
+  return rt.ring;
+}
 function place(id, r, float, zi, maxed = false) {
   const rt = RT.get(id);
   if (!rt) return;
+  if (float && !maxed && !phone && !(L.max && L.max !== id)) {
+    const ring = ringFor(id, rt), rs = ring.style;
+    rs.left = Math.round(r.x) - RING + 'px'; rs.top = Math.round(r.y) - RING + 'px';
+    rs.width = Math.round(r.w) + 2 * RING + 'px'; rs.height = Math.round(r.h) + 2 * RING + 'px'; rs.zIndex = String(10 + zi);
+    ring.hidden = false;
+  } else if (rt.ring) rt.ring.hidden = true;
   const st = rt.el.style;
   st.left = Math.round(r.x) + 'px'; st.top = Math.round(r.y) + 'px'; st.width = Math.round(r.w) + 'px'; st.height = Math.round(r.h) + 'px';
   st.zIndex = maxed ? 30 : float ? String(10 + zi) : '';
@@ -340,7 +376,7 @@ function makeWin(id) {
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.el.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -1550,6 +1586,8 @@ function winMenu(id, anchor, at) {
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
     typeof czatWolno === 'function' && czatWolno(w) ? { label: w.czat ? t('Schowaj czat') : t('Czat pod tym oknem'), icon: 't_rozmowa', act: () => czatPrzelacz(id) } : null,
     !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) } : null,
+    // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
+    !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { if (L.max === id) toggleMax(id); sleepW(id); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }
       : { label: t('Wyjmij: niech pływa nad resztą'), icon: 'float', disabled: leafIds(L.tree).length < 2, act: () => floatWin(id) }) : null,
     T.follows ? { label: w.pin ? t('Odepnij od {0}', R[w.pin]?.short) : t('Przypnij do {0}', R[store.sel]?.short), icon: 'pin', act: () => togglePin(id) } : null,
@@ -1682,7 +1720,7 @@ function mainMenu(anchor) {
     // the whole of Jaskinia on the whole screen and back, as one window is with ⛶ (the owner's R3, 8 Dec 00:20: „mam miec
     // mozliwosc tak zrobic a pozniej to odsunąć”); the browser's own F11 does the same
     document.fullscreenEnabled ? { label: document.fullscreenElement ? t('Wyjdź z pełnego ekranu') : t('Cała Jaskinia na pełnym ekranie'), icon: document.fullscreenElement ? 'restore' : 'max', hint: 'F11',
-      act: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => jtoast(t('Przeglądarka nie pozwoliła na pełny ekran; F11 robi to samo.'))); } } : null,
+      act: () => pelnyEkran() } : null,
     { sep: true },
     { label: t('Zapisz ten układ'), desc: t('zapamiętaj „{0}” w obecnym kształcie', spaceName(space)), icon: 'save', hint: 'Ctrl+S', act: () => saveCurrent() },
     { label: t('Zapisane układy i kopie…'), icon: 'archive', act: () => openSettings('uklady') },
