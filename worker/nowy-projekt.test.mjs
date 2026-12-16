@@ -2,6 +2,7 @@
 // Jego słowa z 16 XI o rodzeniu nowych projektów razem z Jaskinią: „To jest dla mnie w chuj ważne!”.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Rdzen } from './miejsce.mjs';
 import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
@@ -62,6 +63,75 @@ test('NP2. projekt agenta nie wchodzi między jego projekty bez jego ręki; przy
   const r = await ruch('jozz', { co: 'odloz', rzecz: j.rzecz, wersja: j.wersja });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(widok().repos.length, 2);
+});
+
+// Zmiana i odłożenie z karty projektu (16 XII 2026, twarz/jaskinia/55d-nowy-projekt.js): te same ruchy, które wysyła okno.
+test('NP4. zmiana nazwy, zdania i rodziny: ta sama rzecz pod nowym kluczem, cecha spoza okna zostaje, spóźniony zapis dostaje 409 i niczego nie nadpisuje', async () => {
+  const { widok, ruch, s } = await dom();
+  const gra = 'https://przyklad.test/gra/';
+  const w = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'TEstProject', opis: 'próba', rodzina: 'nowe', zagraj: gra } });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  const odczyt = s.rzecz(w.rzecz);
+  assert.equal(odczyt.wersja, w.wersja, 'okno dostaje znacznik z odczytu rzeczy');
+  const z = await ruch('jozz', { co: 'poloz', rzecz: w.rzecz, wersja: odczyt.wersja, rodzaj: 'projekt/1', cechy: { ...odczyt.cechy, nazwa: 'Świat z gliny', opis: 'Planeta, którą lepię palcem.', rodzina: 'materia' } });
+  assert.equal(z.ok, true, JSON.stringify(z));
+  assert.equal(z.rzecz, w.rzecz, 'to nadal ta sama rzecz');
+  const po = widok(), p = po.repos.filter((r) => r.projekt === w.rzecz);
+  assert.equal(p.length, 1, 'stara nazwa nie zostaje obok nowej');
+  assert.deepEqual([p[0].name, p[0].short, p[0].identity, p[0].family, p[0].pages], ['Swiat-z-gliny', 'Świat z gliny', 'Planeta, którą lepię palcem.', 'materia', gra]);
+  assert.deepEqual([po.estate.zrodla.repo_id['Swiat-z-gliny'], po.estate.zrodla.repo_id.TEstProject], [w.rzecz, undefined], 'po identyfikatorze okna znajdują nowy klucz');
+  assert.deepEqual(po.families.find((f) => f.id === 'materia').repos, ['Planeta', 'Swiat-z-gliny']);
+  const pozno = await ruch('jozz', { co: 'poloz', rzecz: w.rzecz, wersja: odczyt.wersja, rodzaj: 'projekt/1', cechy: { ...odczyt.cechy, nazwa: 'Spóźniona' } });
+  assert.equal(pozno.ok, false); assert.equal(pozno.status, 409, JSON.stringify(pozno));
+  assert.equal(widok().repos.at(-1).short, 'Świat z gliny');
+});
+
+test('NP5. odłożony projekt znika z okien, ale rzecz zostaje; „Cofnij” oddaje go takiego samego, a po cudzej zmianie odmawia', async () => {
+  const { widok, ruch, s } = await dom();
+  const cechy = { nazwa: 'Świat z gliny', opis: 'Planeta.', rodzina: 'materia', zagraj: 'https://przyklad.test/gra/' };
+  const w = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy });
+  const przed = widok().repos.at(-1);
+  const o = await ruch('jozz', { co: 'odloz', rzecz: w.rzecz, wersja: w.wersja });
+  assert.equal(o.ok, true, JSON.stringify(o));
+  assert.equal(widok().repos.some((r) => r.projekt === w.rzecz), false);
+  assert.equal(widok().estate.zrodla.repo_id['Swiat-z-gliny'], undefined);
+  assert.equal(s.rzecz(w.rzecz).odlozone, true, 'zostaje w domu');
+  assert.equal((await ruch('jozz', { co: 'przywroc', rzecz: w.rzecz, wersja: w.wersja })).status, 409, 'znacznik sprzed odłożenia nie wystarcza');
+  const p = await ruch('jozz', { co: 'przywroc', rzecz: w.rzecz, wersja: o.wersja });
+  assert.equal(p.ok, true, JSON.stringify(p));
+  assert.deepEqual(widok().repos.at(-1), przed, 'wraca ten sam, z adresem do grania i w swojej rodzinie');
+  assert.deepEqual(s.rzecz(w.rzecz).cechy, cechy);
+});
+
+// npPoDanych wycięte z pliku twarzy i uruchomione w Node na zmyślonym układzie (wzór: worker/feedback-slowo.test.mjs).
+test('NP6. nowa nazwa to nowy klucz: zaznaczenie, przypięcia, karty na Ścianie, zapisane układy i kroki Ctrl+Z idą za rzeczą, także gdy dwa projekty zamienią się nazwami', () => {
+  const zrodlo = readFileSync(new URL('../twarz/jaskinia/55d-nowy-projekt.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const od = zrodlo.indexOf('let npKlucze = null'), doKad = zrodlo.indexOf('\n{ const przyjmij = B.przyjmijDane');
+  assert.ok(od > 0 && doKad > od, 'funkcja npPoDanych stoi tam, gdzie szuka jej sprawdzian');
+  const okno = (pin, cards) => ({ type: 'karta', pin, st: cards ? { cards } : {} });
+  const uklad = { wins: { a: okno('A'), b: okno('B'), s: okno(null, { A: { x: 1 }, B: { x: 2 }, Planeta: { x: 3 } }) }, closed: [{ win: okno('A') }] };
+  const store = { sel: 'A', spaces: [{ id: 'u1', L: uklad }], saved: [{ data: { L: { wins: { z: okno('B') } } } }], trash: [] };
+  const hist = { u1: { undo: [{ label: 'x', L: { wins: { a: okno('A') } } }], redo: [] } };
+  const REPOS = [], R = {}, kafel = { dataset: { repo: 'A' } }, widziane = [];
+  let ids = {}, zapisow = 0;
+  const po = new Function('store', 'L', 'REPOS', 'R', 'D', 'PRZ', 'hist', 'document', 'updateSelStyle', 'setAddress', 'persist', 'npIdy', zrodlo.slice(od, doKad) + '\nreturn npPoDanych;')(
+    store, uklad, REPOS, R, { repos: REPOS }, new Map([['p', { inst: { naDane: () => widziane.push(REPOS.map((r) => r.name)) } }]]), hist, { querySelectorAll: () => [kafel] }, () => {}, () => {}, () => { zapisow++; }, () => ids);
+  const projekt = (name, id, family = 'materia') => ({ name, id, projekt: id, family, last_ts: null });
+  const planeta = { name: 'Planeta', id: 'p', family: 'materia', last_ts: 5 };
+  const dane = (...lista) => { REPOS.splice(0, REPOS.length, ...lista); for (const k of Object.keys(R)) delete R[k]; for (const r of lista) R[r.name] = r; ids = Object.fromEntries(lista.map((r) => [r.name, r.id])); po(); };
+  dane(planeta, projekt('A', '1'), projekt('B', '2'));
+  assert.equal(zapisow, 0, 'pierwsze dane niczego nie ruszają');
+  dane(planeta, projekt('B', '1'), projekt('A', '2')); // dwa projekty zamieniły się nazwami
+  assert.equal(store.sel, 'B');
+  assert.deepEqual([uklad.wins.a.pin, uklad.wins.b.pin, uklad.closed[0].win.pin, store.saved[0].data.L.wins.z.pin, hist.u1.undo[0].L.wins.a.pin, kafel.dataset.repo], ['B', 'A', 'B', 'A', 'B', 'B']);
+  assert.deepEqual(uklad.wins.s.st.cards, { B: { x: 1 }, A: { x: 2 }, Planeta: { x: 3 } });
+  assert.deepEqual([widziane.length, zapisow], [0, 1], 'sama nazwa nie rusza Przestrzeni');
+  dane(planeta, projekt('B', '1', 'feniks'), projekt('A', '2')); // inna rodzina: kafel wychodzi i wraca
+  assert.deepEqual(widziane, [['Planeta', 'A']]);
+  assert.deepEqual(REPOS.map((r) => r.name), ['Planeta', 'B', 'A'], 'lista projektów wraca w tej samej kolejności');
+  dane(planeta, projekt('A', '2')); // zaznaczony projekt odłożony
+  assert.equal(store.sel, 'Planeta');
+  assert.equal(uklad.wins.a.pin, 'B', 'przypięte okno czeka na swój projekt');
 });
 
 test('NP3. nazwy: kolizja, sama interpunkcja, brak rodziny, adres do grania', () => {
