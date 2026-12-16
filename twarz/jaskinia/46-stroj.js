@@ -80,12 +80,18 @@ function strojBezCzerwieni(h, hAtt) {
   return Math.abs(d) >= PAS ? h : hAtt + (d < 0 ? -PAS : PAS);
 }
 const strojBarwa = (L, C, h) => `oklch(${clamp(L, 0, 1).toFixed(4)} ${Math.max(0, C).toFixed(4)} ${(((h % 360) + 360) % 360).toFixed(2)})`;
+/* notify open guest tools and /gosc/ games when sliders, reset or file import move the palette (coalesced per frame) */
+let strojLookRaf = 0;
+function strojDoGosci() {
+  if (strojLookRaf || typeof lookToGuests !== 'function') return;
+  strojLookRaf = requestAnimationFrame(() => { strojLookRaf = 0; lookToGuests(); });
+}
 /* the layer on: called after every change of the look (applyLook) and of a slider */
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
   const s = strojTu();
-  if (!Object.keys(s).length) return;
+  if (!Object.keys(s).length) { strojDoGosci(); return; }
   const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
@@ -96,6 +102,7 @@ function strojZastosuj() {
   if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
   if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
+  strojDoGosci();
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {

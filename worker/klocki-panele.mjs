@@ -103,9 +103,9 @@ if(!l.length&&!byl)return;
 P.forEach(function(r,p){if(l.indexOf(p)<0||str(p)==="srodek"){r.remove();P.delete(p);daj(p,{});}});
 var m={lewy:0,prawy:0,dolny:0},kl=[innerWidth,innerHeight].concat(l.map(str)).join(),wroc=(kl!==klucz||l.some(function(p){return MIN[str(p)]&&!P.has(p);}))&&siatki(l);klucz=kl;
 if(szer!==innerWidth){szer=innerWidth;ost=null;}
-var pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth,innerHeight].map(function(x){return Math.round(x-Math.min(200,x*.35));});pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
+var waski=innerWidth<520,pan=l.filter(function(p){return MIN[str(p)];}),wol=[innerWidth-Math.round(waski?innerWidth*.45:200),Math.round(innerHeight-Math.min(200,innerHeight*.35))];pan.forEach(function(p){if(!P.has(p))P.set(p,rama(p));wol[+(str(p)==="dolny")]-=PAS;});
 pan.slice().sort(function(a,c){return (c===ost)-(a===ost);}).forEach(function(p){var r=P.get(p),s=str(p),i=+(s==="dolny"),x=wol[i]+PAS;
-r.z=zw(p)||x<MIN[s]&&p!==ost;r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
+r.z=zw(p)||(waski&&!i&&p!==ost)||(x<MIN[s]&&p!==ost);r.g=r.z?PAS:Math.max(MIN[s],Math.min(roz(p),x));wol[i]-=r.g-PAS;});
 Object.keys(m).forEach(function(s){pan.forEach(function(p){if(str(p)!==s)return;
 var r=P.get(p),bok=s!=="dolny",z=r.z,g=r.g,o=m[s],n=naz(p),sk=s==="prawy"?" (N)":s==="lewy"?" (T)":"";if(r.parentNode!==b)b.appendChild(r);
 r.x=Math.max(MIN[s],g+wol[+!bok]);m[s]+=g;

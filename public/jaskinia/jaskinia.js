@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T13:18Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:21Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -4158,7 +4158,8 @@ const fmt = n => NF.format(n);
 const DAY = 86400;
 let SNAP = D.estate.generated_ts; // let: dom przysyła świeższe dane bez przeładowania strony (bibPrzyjmijDane niżej, A1 10 XII 2026)
 const nowS = () => Date.now() / 1000;
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// inside Jaskinia its own setting decides (data-motion, jaskinia/00-base.js); elsewhere the system
+const REDUCED = () => document.documentElement.dataset.motion ? document.documentElement.dataset.motion === 'less' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 // no ancestor: R['constructor'] must mean "no such project", not a function every object carries (attack of 16 Dec 2026)
 const R = Object.assign(Object.create(null), Object.fromEntries(D.repos.map(r => [r.name, r])));
 const FAM = Object.assign(Object.create(null), Object.fromEntries(D.families.map(f => [f.id, f])));
@@ -4654,7 +4655,7 @@ function fitParcelLabels(svg) {
 let embersStop = null;
 function startEmbers(hero, canvas, word, parcels) {
   if (embersStop) embersStop();
-  if (REDUCED) return;
+  if (REDUCED()) return;
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1, raf = 0, running = true, visible = true;
   const parts = [];
@@ -4821,7 +4822,7 @@ function panoramaView() {
   const v = h('div', { class: 'view panorama' });
   const snapAge = ago(SNAP);
   const meter = h('button', { class: 'meaning-meter', id: 'meter', type: 'button', title: 'Przejdź do rodzin i zdań o sensie',
-    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }) });
+    onclick: () => document.getElementById('h-fam')?.scrollIntoView({ behavior: REDUCED() ? 'auto' : 'smooth', block: 'start' }) });
   const updMeter = () => {
     const keys = [...D.repos.map(r => 'repo:' + r.name), ...D.families.map(f => 'fam:' + f.id)];
     const done = keys.filter(k => sense[k]).length;
@@ -4977,12 +4978,14 @@ function playStrip() {
       const lvl = heatOf(r.last_ts);
       // the tile says what the game is; when it was last touched is the workshop's business, on call (v6.4)
       const own = senseOf('repo:' + r.name), fixed = own?.status === 'fix' && !!own.text;
-      return h('article', { class: 'play-tile', title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
-        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true' }, sigil(r, 48)),
+      // in the Jaskinia the tile is a thing the hand carries onto a window (the game's window plays it there; R16, his 21 Oct:
+      // „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”); its links are not dragged as links
+      return h('article', { class: 'play-tile', 'data-repo': r.name, title: 'ostatni commit ' + ago(r.last_ts), style: { '--tile-heat': `var(${heatVar(lvl)})` } },
+        playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
         h('div', { class: 'pt-meta' },
-          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short }),
+          h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
           h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) })),
-        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}` }, playIcon(), 'Zagraj'));
+        playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
     })));
 }
 /* what a work is, in one line: its sense without its own name in front (the tile already shows the name) */
@@ -6265,11 +6268,11 @@ const PREF_CHOICES = {
   density: ['auto', 'zwarta', 'srednia', 'duza'],
   lang: ['pl', 'en'],
   wheel: ['zoom', 'pan'],
-  motion: ['full', 'less'],
+  motion: ['auto', 'full', 'less'],
   games: ['auto', 'okno', 'karta'],
   pixels: ['ostre', 'gladkie'],
 };
-const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'full', games: 'auto', pixels: 'ostre', pv: 2 };
+const PREFS_DEF = { theme: 'jaskinia', scheme: 'auto', life: 'zielen', density: 'auto', cz: 1, lang: 'pl', wheel: 'zoom', tips: true, motion: 'auto', games: 'auto', pixels: 'ostre', pv: 3 };
 function sanitizePrefs(p) {
   const out = { ...PREFS_DEF };
   if (!p || typeof p !== 'object') return out;
@@ -6290,8 +6293,17 @@ function sanitizePrefs(p) {
   return out;
 }
 /* pv 2 (v6.1): the size of the interface became "auto" (compact with a mouse, larger on touch). Preferences written before
-   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. */
-const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+   held the old default "srednia" without anyone choosing it, so that one value becomes "auto" once. pv 3 (16 Dec): the same
+   for motion, whose old default „full” was saved without a choice and did nothing where the system asks for less. */
+const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (raw && !raw.pv && raw.density === 'srednia') raw.density = 'auto'; if (raw && !(raw.pv >= 3) && raw.motion === 'full') raw.motion = 'auto'; return sanitizePrefs(raw); } catch { return sanitizePrefs({}); } })();
+/* Motion (16 Dec 2026). The owner's Windows has its animations off, so his browser asks every page for less motion, and for
+   weeks Jaskinia stood still for him while the settings said „Animacje: Pełne”: the stylesheet listened to the system, not
+   to him. Now one place decides and everything else asks it (data-motion on the root for CSS, ruchMniej() for scripts,
+   `ruch` in the look for tools in windows): „Pełne” is full, „Oszczędne” is little, „Jak w systemie” follows the system.
+   A fresh browser follows the system, so a guest who asked for less motion gets less. The owner's browser is set to „Pełne”
+   once, when he comes in through his door (ruchWlasciciela, 45-settings.js); what he chooses later stays. */
+const ruchSystemu = matchMedia('(prefers-reduced-motion: reduce)');
+function ruchMniej() { return prefs.motion === 'less' || (prefs.motion === 'auto' && ruchSystemu.matches); }
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; } }
 
 /* ---------- interface language: Polish source strings, English beside them (05-i18n.js) ---------- */
@@ -6665,7 +6677,9 @@ const EN = {
   'Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.': 'Tooltips over the map, the chart and the branch forest. Never on touch.',
   'Dymki': 'Tooltips',
   'Animacje': 'Animations',
-  'Płynne przejścia kart i stref upuszczania.': 'Smooth transitions of cards and drop zones.',
+  'Ruch okien, kart i świateł, także w narzędziach.': 'Motion of windows, cards and lights, in tools too.',
+  'Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.': 'Motion of windows, cards and lights, in tools too. Your system has animations off; “Full” shows them here anyway.',
+  'Jak w systemie': 'As the system',
   'Język interfejsu': 'Interface language',
   'Język': 'Language',
   'Po angielsku jest na razie sama Jaskinia: paski, menu, okna, ustawienia, statystyki i ściana. Wnętrza paneli z Biblioteki (karta projektu, kataster, ustalenia, wiedza) są jeszcze po polsku, tak jak dane z repozytoriów.': 'For now only Jaskinia itself is in English: bars, menus, windows, settings, statistics and the wall. The panels that come from the Library (project card, cadastre, findings, knowledge) are still in Polish, like the data from the repositories.',
@@ -9119,7 +9133,7 @@ function renderWall(box, c) {
     zCel = null;
     const to = fitCam(all);
     fitBy = { ...to, all };
-    if (!animate || prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (!animate || ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);
@@ -9137,7 +9151,7 @@ function renderWall(box, c) {
      adds to where it is going. Measured with narzedzia/oko on 40 notches in and out: 17 jumps during the move → 0–1. */
   let zCel = null, zKlatka = 0;
   function zoomPlynnie(z, px = W / 2, py = H / 2) {
-    if (prefs.motion === 'less' || matchMedia('(prefers-reduced-motion: reduce)').matches) { zoomAt(z, px, py); return; }
+    if (ruchMniej()) { zoomAt(z, px, py); return; }
     zCel = { z: clamp(z, WZMIN, WZMAX), px, py };
     if (!zKlatka) zKlatka = requestAnimationFrame(zoomKrok);
   }
@@ -9558,7 +9572,7 @@ function renderWall(box, c) {
     // a crowded wall: a neighbour with nowhere to go stays under the card, and that is said (second line Muse, 16 Dec: silence)
     if (ustap.zostaly) jtoast(t('Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.', tn(ustap.zostaly, 'karta została', 'karty zostały', 'kart zostało')));
     // the neighbours glide to their new places instead of jumping (the next paint moves them)
-    if (ustap.length && prefs.motion !== 'less') {
+    if (ustap.length && !ruchMniej()) {
       for (const m of ustap) els.get(m.k)?.el.classList.add('ustapil');
       setTimeout(() => { for (const m of ustap) els.get(m.k)?.el.classList.remove('ustapil'); }, 300);
     }
@@ -9947,7 +9961,7 @@ function renderWall(box, c) {
     zCel = null;
     const m = 40, z = clamp(Math.min((W - m * 2) / Math.max(1, b.w), (H - m * 2) / Math.max(1, b.h)), WZMIN, WZMAX);
     const to = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, z };
-    if (prefs.motion === 'less') { cam = to; paint(); saveCam(); return; }
+    if (ruchMniej()) { cam = to; paint(); saveCam(); return; }
     const from = { ...cam }, t0 = performance.now();
     const step = now => { const k = Math.min(1, (now - t0) / 260), e = 1 - (1 - k) ** 3; cam = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, z: from.z + (to.z - from.z) * e }; paint(); if (k < 1) requestAnimationFrame(step); else saveCam(); };
     requestAnimationFrame(step);
@@ -10115,9 +10129,11 @@ function renderGame(box, c) {
   }
   if (gamesInWindow() && !r.tab) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
-    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it speaks the contract it says what is happening.
-    const frame = liveFrame(r.pages, `${r.short}: gra`);
-    const e = attachLive(c, frame, r.pages, r.short);
+    // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
+    // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
+    const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
+    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
+    const e = attachLive(c, frame, r.pages, r.short, gosc);
     // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
@@ -10425,13 +10441,21 @@ function applyLook() {
   else delete de.dataset.theme;
   de.dataset.life = prefs.life;
   de.dataset.density = prefs.density === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'srednia' : 'zwarta') : prefs.density;
-  de.dataset.motion = prefs.motion;
+  de.dataset.motion = ruchMniej() ? 'less' : 'full'; // what really happens, not the name of the choice
   de.lang = prefs.lang === 'en' ? 'en' : 'pl';
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
   if (typeof strojZastosuj === 'function') strojZastosuj(); // his colour tuning over the theme (46-stroj.js)
   requestAnimationFrame(() => { B.redrawSigils(); lookToGuests(); }); // tools from the Miejsce follow the new look (52-przyrzady.js)
+}
+ruchSystemu.addEventListener?.('change', () => applyLook());
+/* the owner's browser moves in full from the first entry through his door, once: a later choice of his is never undone */
+const KEY_RUCH_WL = 'jaskinia:ruch:wlasciciel';
+function ruchWlasciciela() {
+  if (lsGet(KEY_RUCH_WL) === '1') return;
+  lsSet(KEY_RUCH_WL, '1');
+  if (prefs.motion === 'auto') setPref('motion', 'full');
 }
 /* a preference changed: apply it, keep it, redraw what depends on it */
 function setPref(k, v) {
@@ -10538,7 +10562,7 @@ const SET_SECTIONS = {
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
-        setRow(t('Animacje'), t('Płynne przejścia kart i stref upuszczania.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne']], v => { setPref('motion', v); draw(); }))));
+        setRow(t('Animacje'), ruchSystemu.matches ? t('Ruch okien, kart i świateł, także w narzędziach. Twój system ma animacje wyłączone; „Pełne” pokazuje je tutaj mimo to.') : t('Ruch okien, kart i świateł, także w narzędziach.'), setSeg(t('Animacje'), prefs.motion, [['full', 'Pełne'], ['less', 'Oszczędne'], ['auto', 'Jak w systemie']], v => { setPref('motion', v); draw(); }))));
   },
   jezyk(c, draw) {
     return h('div', { class: 'set-body' },
@@ -10833,12 +10857,18 @@ function strojBezCzerwieni(h, hAtt) {
   return Math.abs(d) >= PAS ? h : hAtt + (d < 0 ? -PAS : PAS);
 }
 const strojBarwa = (L, C, h) => `oklch(${clamp(L, 0, 1).toFixed(4)} ${Math.max(0, C).toFixed(4)} ${(((h % 360) + 360) % 360).toFixed(2)})`;
+/* notify open guest tools and /gosc/ games when sliders, reset or file import move the palette (coalesced per frame) */
+let strojLookRaf = 0;
+function strojDoGosci() {
+  if (strojLookRaf || typeof lookToGuests !== 'function') return;
+  strojLookRaf = requestAnimationFrame(() => { strojLookRaf = 0; lookToGuests(); });
+}
 /* the layer on: called after every change of the look (applyLook) and of a slider */
 function strojZastosuj() {
   const de = document.documentElement;
   for (const k of STROJ_TOKENY) de.style.removeProperty(k);
   const s = strojTu();
-  if (!Object.keys(s).length) return;
+  if (!Object.keys(s).length) { strojDoGosci(); return; }
   const b = strojCzytaj(), plate = b['--plate'], hAtt = strojAtt();
   // a grey has no hue of its own: it takes the plate's (or a night blue when the plate is grey too)
   const hTla = plate && plate.C > 0.004 ? plate.h : 255;
@@ -10849,6 +10879,7 @@ function strojZastosuj() {
   if (s.ah != null && b['--hand']) { const c = b['--hand']; de.style.setProperty('--hand', strojBarwa(c.L, Math.max(c.C, 0.09), strojBezCzerwieni(s.ah, hAtt))); }
   // (only colours with a hue of their own move: a near-grey stays grey; a coloured one keeps out of the red)
   if (zh || zc !== 1) for (const n of STROJ.zycie) { const c = b[n]; if (c) de.style.setProperty(n, strojBarwa(c.L, c.C * zc, c.C > 0.03 ? strojBezCzerwieni(c.h + zh, hAtt) : c.h + zh)); }
+  strojDoGosci();
 }
 /* one slider moved (v null: back to the theme's own) */
 function strojUstaw(k, v) {
@@ -11009,7 +11040,7 @@ function panelOkna(c, o) {
   u.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); if (aktywny()) przelacz(); });
   // klawisz: tylko w oknie z fokusem, nigdy przy pisaniu, ze skrótem ani gdy mysz trzyma gra
   const naKlawisz = e => {
-    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== klaw) return;
+    if (!klaw || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing || e.key.toLowerCase() !== klaw) return;
     const tg = e.target; if (/^(input|textarea|select)$/i.test(tg?.tagName || '') || tg?.isContentEditable || document.pointerLockElement) return;
     if (!root.isConnected || !root.closest('.win.focused') || !aktywny()) return;
     e.preventDefault(); przelacz();
@@ -11383,10 +11414,16 @@ function makeWin(id) {
     const reka = !e.ctrlKey && typeOf(w).wheelZoom;
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
-    // the wheel over the map glides, Ctrl + wheel over a window steps as before
-    if (reka) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, Math.max(1, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011)), e.clientX, e.clientY); return; }
-    const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
-    zoomToHand(id, z, e.clientX, e.clientY);
+    // one stop of any wheel counts the same: a wheel that counts in lines or pages (Firefox) gave a stop of 3 that the
+    // rounding swallowed; the wall and Przestrzeń count it so already (Muse's second line on #260, 16 Dec)
+    const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), -120, 120), f = Math.exp(-dy * 0.0011);
+    // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
+    // the wheel over the map glides
+    if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
+    // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
+    if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
+    zoomToHand(id, celZoomu(id) * f, e.clientX, e.clientY);
   }, { passive: false });
   // two fingers over a window zoom its content, like Ctrl + wheel on the desk (the page itself never zooms: 05_MOBILE 01:03)
   let pin = null;
@@ -11412,7 +11449,7 @@ function makeWin(id) {
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -11422,8 +11459,19 @@ function wantKey(id) {
   // a window that draws itself for its zoom (the map) draws the same picture at every zoom from 100% up, only bigger: the
   // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
   const zw = T.zoomKey ? zEff(w) : 0, rosnie = T.zoomKey && zw >= 1;
-  if (T.sized) { const s0 = rosnie && rt ? { w: rt.body.clientWidth, h: rt.body.clientHeight } : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
+  if (T.sized) { const s0 = rosnie && rt ? calyRozmiar(rt) : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
   return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? (rosnie ? 1 : zw) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
+}
+/* the whole body of a window, with the room its scrollbars take or would take: a window that draws itself for its zoom draws
+   for this from 100% up, so scrollbars that come with the zoom change neither the key nor the drawing (Muse's second line on
+   #260, 16 Dec, from the code: the key changed and the map was drawn anew after the glide). Today Jaskinia hides every
+   scrollbar (jaskinia.css, since 8 Dec), so this only guards a window that shows them (proby/reka/zoom-reka.cjs, Z2) */
+function calyRozmiar(rt) { return { w: rt.body.offsetWidth, h: rt.body.offsetHeight }; }
+function rozmiarRysunku(rt, w) {
+  const z = zEff(w);
+  if (!typeOf(w).zoomKey || z < 1) return innerSize(rt, w);
+  const s = calyRozmiar(rt);
+  return { w: s.w / z, h: s.h / z };
 }
 function refreshWin(id) {
   const rt = RT.get(id), w = L.wins[id];
@@ -11482,7 +11530,7 @@ function renderWin(id, key) {
   rt.zoomer.replaceChildren();
   rt.zoomer.style.zoom = zEff(w);
   let after = null;
-  try { after = T.render(rt.zoomer, ctxFor(id, innerSize(rt, w), repo)); }
+  try { after = T.render(rt.zoomer, ctxFor(id, rozmiarRysunku(rt, w), repo)); }
   catch (err) { console.error(err); logEv(t('błąd okna {0}: {1}', w.type, err.message)); rt.zoomer.replaceChildren(h('p', { class: 'jk-err', text: t('To okno nie dało się narysować: {0}', err.message) })); }
   fixIds(rt.zoomer, id);
   rt.key = wantKey(id); // after drawing: a renderer may settle its own state (the wall places new cards once)
@@ -11539,6 +11587,7 @@ function updateHead(id) {
 /* ---------- what you can do to a window ---------- */
 function setType(id, type) {
   if (!TYPES[type] || !L.wins[id]) return;
+  przerwijZoom(id); celReki.delete(id); // a glide on its way belongs to what was here
   rememberType(type);
   commit(t('zmiana okna na {0}', t(TYPES[type].name)), () => {
     const w = L.wins[id];
@@ -11817,11 +11866,26 @@ function phoneSwitch(id) {
   apply();
   hideSheet();
 }
-function setZoom(id, z, quiet) {
+/* one hand at a time on a window's zoom (Muse's second line on #260, 16 Dec: a button, a pinch or Ctrl + wheel set the zoom
+   while a glide was on its way, and the glide's next frame pulled it back to its old aim) */
+const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }: a glide on its way (zoomPlynnieOkno)
+const celReki = new Map(); // window id -> { cel, t }: the aim the wheel gave a moment ago, not rounded
+function przerwijZoom(id) { const a = doZoomu.get(id); if (!a) return; cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); }
+/* where the hand's zoom is going: each stop of the wheel adds to it. Counted from the rounded zoom, a trackpad's many small
+   stops never got past 100% (a stop of 10 was rounded away, again and again; the same Muse's second line) */
+function celZoomu(id) {
+  const a = doZoomu.get(id); if (a) return a.cel;
+  const o = celReki.get(id);
+  return o && performance.now() - o.t < 400 ? o.cel : (L.wins[id]?.z || 1);
+}
+/* reka: the zoom comes from the hand's wheel (a glide that ends, a step to the hand); anything else (a button, a pinch, the
+   menu) takes the zoom from a glide on its way, and only its sums are caught at 100% (a glide to 102% ended with a jump) */
+function setZoom(id, z, quiet, reka) {
   const w = L.wins[id];
   if (!w || typeOf(w).noZoom) return;
+  if (!reka) { przerwijZoom(id); celReki.delete(id); }
   z = Math.round(clamp(z, 0.5, 2.5) * 100) / 100;
-  if (Math.abs(z - 1) < 0.03) z = 1;
+  if (!reka && Math.abs(z - 1) < 0.03) z = 1;
   if (z === w.z) return;
   w.z = z;
   const rt = RT.get(id);
@@ -11845,7 +11909,11 @@ function zoomToHand(id, z, x, y) {
   // project under the hand is the anchor: the same point of the same project comes back under the pointer
   const pod = document.elementFromPoint(x, y)?.closest('[data-repo]'), pr = pod && rt.el.contains(pod) ? pod.getBoundingClientRect() : null;
   const kotwica = pr && pr.width && pr.height ? { repo: pod.dataset.repo, fx: (x - pr.left) / pr.width, fy: (y - pr.top) / pr.height } : null;
-  setZoom(id, z, true);
+  // a step takes the zoom from a glide on its way, and remembers its own aim for the next stop
+  przerwijZoom(id);
+  const cel = clamp(z, 0.5, 2.5);
+  setZoom(id, cel, true, true);
+  celReki.set(id, { cel, t: performance.now() });
   const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + px * z1 - x; r2.body.scrollTop += q.top + py * z1 - y; };
   const naKotwicy = () => {
     const r2 = RT.get(id), e = kotwica && r2 && r2.body.querySelector(`[data-repo="${CSS.escape(kotwica.repo)}"]`);
@@ -11858,20 +11926,31 @@ function zoomToHand(id, z, x, y) {
 /* R14 on the map (his words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): one stop of the wheel is
    not a jump. The zoom goes there over a few frames, the point under the hand stays under it, and the next stop adds to
    where it is going, as on the wall (30-wall.js, zoomPlynnie). The map draws the same picture at every zoom from 100% up
-   (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. */
-const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }
-function zoomPlynnieOkno(id, z, x, y) {
+   (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. (doZoomu and
+   celReki stand above setZoom.) */
+function zoomPlynnieOkno(id, z, x, y, min = 1) {
   const w = L.wins[id], rt = RT.get(id);
   if (!w || !rt) return;
   let a = doZoomu.get(id);
   if (!a) { a = { cel: w.z || 1, raf: 0 }; doZoomu.set(id, a); }
-  // the content point under the hand, taken once while the hand stands (read again each frame, rounded scrolling made it
-  // drift a few pixels in a long turn)
-  if (a.px == null || Math.hypot(x - a.x, y - a.y) > 2) { const q = rt.zoomer.getBoundingClientRect(), z0 = zEff(w); a.px = (x - q.left) / z0; a.py = (y - q.top) / z0; }
-  a.cel = clamp(z, 1, 2.5); a.x = x; a.y = y;
-  const naReke = () => { const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return; const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y; };
-  const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
-  if (prefs.motion === 'less') { koniec(); return; }
+  // what is under the hand, taken once while the hand stands (read again each frame, rounded scrolling made it drift a
+  // few pixels in a long turn): the content point, and the smallest thing there with the hand's place in it. Text that
+  // flows anew at another zoom (the Kataster, a card) keeps the thing under the hand; a picture that only grows keeps both.
+  if (a.px == null || Math.hypot(x - a.x, y - a.y) > 2) {
+    const q = rt.zoomer.getBoundingClientRect(), z0 = zEff(w), e0 = document.elementFromPoint(x, y), r0 = e0 && rt.zoomer.contains(e0) && e0 !== rt.zoomer ? e0.getBoundingClientRect() : null;
+    a.px = (x - q.left) / z0; a.py = (y - q.top) / z0;
+    a.el = r0 && r0.width > 0 && r0.height > 0 ? e0 : null; a.fx = r0 ? (x - r0.left) / r0.width : 0; a.fy = r0 ? (y - r0.top) / r0.height : 0;
+  }
+  a.cel = clamp(z, min, 2.5); a.x = x; a.y = y;
+  celReki.set(id, { cel: a.cel, t: performance.now() });
+  const naReke = () => {
+    const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return;
+    if (a.el && a.el.isConnected) { const q = a.el.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.fx * q.width - a.x; r2.body.scrollTop += q.top + a.fy * q.height - a.y; return; }
+    const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
+  };
+  // the end: rounded and saved as any zoom, but where the wheel put it (no catch at 100%), and the aim kept for the next stop
+  const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true, true); celReki.set(id, { cel: a.cel, t: performance.now() }); naReke(); };
+  if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
     const r1 = RT.get(id), w1 = L.wins[id];
@@ -12189,7 +12268,8 @@ function przyblizRodzineMapy(id, famId) {
    did nothing). These never select text (jaskinia.css), so a press there carried over another window can only mean the
    project itself. Nothing happens while the hand is still over its own window: there the row keeps its click. A finger
    scrolls lists, so this is for the mouse and the pen. */
-const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel';
+// „Do zagrania” too: a game's tile carried onto the game's window plays there (16 Dec: its tiles were links and stayed put)
+const NIESIONE = '.krow > .khead, .spis-r, .st-tbl tr[data-repo], .parcel, .play-tile';
 let niesie = null;
 function niesieStop(n) {
   n.ghost?.remove();
@@ -12200,9 +12280,10 @@ function niesieStop(n) {
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.pointerType === 'touch' || niesie || !e.target.closest) return;
   const el = e.target.closest(NIESIONE);
-  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job
+  // the row's own button carries it (the Kataster's head, the Spis's name); a link or a field inside it keeps its job, but
+  // a game's tile is carried by any of its parts (its links still take a click: the carry starts only past a few pixels)
   const inner = el && e.target.closest('button, a, input, select, textarea, summary, label');
-  if (!el || (inner && inner !== el && !inner.matches('.spis-b'))) return;
+  if (!el || (inner && inner !== el && !inner.matches('.spis-b') && !el.matches('.play-tile'))) return;
   const win = el.closest('section.win'), name = el.closest('[data-repo]')?.dataset.repo;
   if (!win || !name || !R[name]) return;
   niesie = { name, from: win.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId, el, armed: false, on: false, ghost: null };
@@ -12325,7 +12406,7 @@ function partPos(ids, side) {
    całkowicie aż zniknie”; before, a tiled window stood still and only a label followed the pointer). Over another window
    the drop places show where it would land; carried out past an edge it slides the rest of the way and sleeps there, into a
    button on that edge (sleepW); let go anywhere else, it glides back to its place. */
-const slowMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slowMotion = () => ruchMniej();
 function headDown(e, id) {
   if (e.button !== 0) return;
   if (phone) { swipeDown(e, id); return; }
@@ -13719,10 +13800,11 @@ function liveProjekt(e) {
   return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
 }
 function liveSlowo(e) {
-  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
-  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
-  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
-  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const w = L.wins[e.id], jestGra = !!(w && w.type === 'gra');
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = !jestGra && e.gosc ? guestNow(e.gosc.id) : null;
+  const r = jestGra || !e.gosc ? liveProjekt(e) : null, zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = !jestGra && e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = !jestGra && e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
   const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
@@ -13865,7 +13947,7 @@ function liveBar(c, e, extUrl) {
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
     const gNow = e.gosc ? guestNow(e.gosc.id) : null;
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
-    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
+    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : '';
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -14047,7 +14129,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc) continue;
+    if (!e.gosc || e.gosc.gra) continue;
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
     const key = now && now !== 'gone' ? now.url : now;
@@ -14174,13 +14256,40 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) } }; guestHosts.set(e, o); }
   return o;
+}
+/* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
+/* A project whose zagraj points to a guest of this house (/gosc/<kod>, e.g. TEstProject → Stół Materii) runs in the
+   same sandbox and gets the same window contract (hi v:2, look, remember/restore, export_file) as Przyrząd. When
+   guests.list knows a matching gosc/1 for that code, both share its real gosc.id; otherwise it gets a stable local
+   handle keyed on the project's house id (local look/remember/export_file work, server reads are refused cleanly). */
+function guestForUrl(url, title, projectName) {
+  if (!guestPath(url)) return null;
+  let norm = '';
+  try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
+  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true };
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
+  const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
+  return { id: pid || ('gra:' + (projectName || kod.slice(0, 12))), nazwa: lstr(title, 60) || null, umowa: 'okno/2', gra: true, zAdresu: !guests.tried, tylkoLokalne: true };
+}
+/* </gosc-z-gry> */
+async function resolveGuestForGame(e) {
+  if (!e || !e.gosc || !e.gosc.zAdresu) return;
+  if (!guests.tried) await readGuests();
+  if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
+  let norm = '';
+  try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
+  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
+  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -14193,13 +14302,13 @@ function guestLook() {
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
-  const ruch = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  const ruch = ruchMniej() ? 0 : 1;
   return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
-  guestHost().then(go => {
+  resolveGuestForGame(e).then(() => guestHost()).then(go => {
     if (LIVE.get(e.id) !== e) return;
     if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
@@ -14282,6 +14391,9 @@ function readForGuest(o, path) {
   return run;
 }
 async function readForGuestNow(o, path) {
+  if (!o || !o.gosc || o.gosc.tylkoLokalne || !GOSC_ID.test(o.gosc.id)) {
+    throw new Error(t('Ta wersja gry działa jako przypięty kod projektu bez osobnego wpisu narzędzia w Miejscu, więc nie czyta spisu Miejsca.'));
+  }
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));
@@ -14871,7 +14983,7 @@ let miejsceJa = null; // null: not asked yet; false: not his session here; true:
 function askDoor() {
   if (!hasMiejsce()) { miejsceJa = false; return Promise.resolve(false); }
   return fetch(new URL('/api/drzwi/stan', location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    .then(r => (r.ok ? r.json() : null)).then(d => (miejsceJa = !!(d && typeof d.poswiadczen === 'number')))
+    .then(r => (r.ok ? r.json() : null)).then(d => { miejsceJa = !!(d && typeof d.poswiadczen === 'number'); if (miejsceJa) ruchWlasciciela(); return miejsceJa; })
     .catch(() => (miejsceJa = false));
 }
 /* Adres przyrządu w słowie (R2, 15 XII): słowa w domu czyta każdy gość, więc zapytanie i skrót (`?token=…`, `#…`) nie
@@ -16451,7 +16563,7 @@ function czatStyl() {
 /* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
    jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
    wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
-const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Astra', 'Neon', 'Carbon'];
+const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
 /* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
 function wlImiona() {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
@@ -16512,9 +16624,9 @@ function wlWyroznij(nodes) {
 function wlStyl() {
   if (document.getElementById('wl-styl')) return;
   document.head.append(h('style', { id: 'wl-styl', text: `
-.wl-wola{background:color-mix(in srgb,var(--acc,#5865f2) 22%,transparent);color:var(--acc,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
+.wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
-.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--acc,#5865f2) 20%,transparent)}
+.wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
 }
 /* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the
@@ -16587,15 +16699,16 @@ function rzReakcjeStyl() {
   if (document.getElementById('rz-re-styl')) return;
   document.head.append(h('style', { id: 'rz-re-styl', text: `
 .rz-re{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 1px}
-.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--line,#8884);background:var(--bg2,#8881);color:inherit;cursor:pointer}
-.rz-re button.rz-kap.moja{border-color:var(--acc,#6aa0ff);background:color-mix(in srgb,var(--acc,#6aa0ff) 18%,transparent)}
+.rz-re button.rz-kap{font:inherit;font-size:12px;line-height:18px;padding:0 7px;border-radius:10px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate-2,transparent);color:var(--ink,inherit);cursor:pointer}
+.rz-re button.rz-kap.moja{border-color:var(--hand,#6aa0ff);background:color-mix(in srgb,var(--hand,#6aa0ff) 18%,transparent)}
 .rz-re button.rz-kap b{font-weight:600;margin-left:3px}
 .rz-s{position:relative}
-.rz-s .rz-re-g{position:absolute;top:2px;right:4px;opacity:0;transition:opacity .12s;font-size:13px;padding:0 6px;border-radius:9px;border:1px solid var(--line,#8884);background:var(--bg,#222);color:inherit;cursor:pointer}
+.rz-s .rz-re-g{position:absolute;top:-11px;right:6px;z-index:2;opacity:0;transition:opacity .12s;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink-2,inherit);box-shadow:var(--shadow,0 2px 8px #0003);cursor:pointer}
+.rz-s .rz-re-g:hover{color:var(--ink,inherit);border-color:var(--hand,#6aa0ff)}
 .rz-s:hover .rz-re-g,.rz-s .rz-re-g:focus-visible,.rz-s.rz-wybor .rz-re-g{opacity:1}
-.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--line,#8884);background:var(--bg,#222);width:max-content;box-shadow:0 4px 14px #0004}
+.rz-wyb{display:flex;gap:2px;padding:3px 4px;margin:3px 0;border-radius:12px;border:1px solid var(--rule-2,var(--rule,#8884));background:var(--plate,#222);color:var(--ink,inherit);width:max-content;box-shadow:var(--shadow,0 4px 14px #0004)}
 .rz-wyb button{font-size:18px;line-height:24px;width:30px;border:0;background:none;cursor:pointer;border-radius:8px}
-.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--bg2,#8883)}
+.rz-wyb button:hover,.rz-wyb button:focus-visible{background:var(--plate-2,#8883)}
 ` }));
 }
 function rzReaguj(s, emotka, moja) {
@@ -16669,19 +16782,29 @@ function rzPoprawGuziki(s, a, o) {
     const tx = o.el.querySelector('.rz-tx'); if (!tx) return;
     const ta = h('textarea', { class: 'rz-in rz-pop-in', rows: 3, style: 'width:100%;box-sizing:border-box;min-height:64px', 'aria-label': t('Popraw swoje słowo') });
     ta.value = s.cechy.tresc;
+    if (typeof wlPole === 'function') wlPole(ta);
     const zdejmij = () => { ta.blur(); o.rysuj(); };
+    const bZap = h('button', { type: 'button', class: 'btn mini hot', text: t('Zapisz') });
+    const bAn = h('button', { type: 'button', class: 'btn mini', text: t('Anuluj'), onclick: zdejmij });
+    const zapisz = () => {
+      const nowa = ta.value.trim();
+      if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
+      const zm = { tresc: nowa };
+      if (typeof wlWolane === 'function' && typeof wlImiona === 'function') {
+        const w = wlWolane(nowa, wlImiona());
+        zm.wola = w.length ? w.slice(0, 20) : undefined;
+      }
+      ta.disabled = bZap.disabled = bAn.disabled = true;
+      rzZmienSlowo(s, zm).then(b => { ta.disabled = bZap.disabled = bAn.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
+    };
+    bZap.onclick = zapisz;
     ta.addEventListener('keydown', e => {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); zdejmij(); }
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        const nowa = ta.value.trim();
-        if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
-        ta.disabled = true;
-        rzZmienSlowo(s, { tresc: nowa }).then(b => { ta.disabled = false; if (b) { blad(b); ta.focus(); } else zdejmij(); });
-      }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zapisz(); }
     });
-    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:4px;max-width:720px' }, ta, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') })));
+    tx.replaceWith(h('div', { class: 'rz-pop-ed', style: 'display:flex;flex-direction:column;gap:6px;max-width:720px' }, ta,
+      h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:6px' }, bZap, bAn, h('small', { style: 'color:var(--ink-3)', text: t('Ctrl+Enter zapisuje, Esc oddaje') }))));
     requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
   } }));
   o.ak.append(h('button', { type: 'button', 'aria-haspopup': 'menu', text: t('Przenieś do…'), onclick: e => {

@@ -173,10 +173,11 @@ function liveProjekt(e) {
   return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
 }
 function liveSlowo(e) {
-  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
-  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
-  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
-  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const w = L.wins[e.id], jestGra = !!(w && w.type === 'gra');
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = !jestGra && e.gosc ? guestNow(e.gosc.id) : null;
+  const r = jestGra || !e.gosc ? liveProjekt(e) : null, zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = !jestGra && e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = !jestGra && e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
   const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
@@ -319,7 +320,7 @@ function liveBar(c, e, extUrl) {
     who.textContent = on ? liveName(e) : (e.title || hostOf(e.url));
     const gNow = e.gosc ? guestNow(e.gosc.id) : null;
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
-    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
+    what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : '';
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
     const plik = e.exportFile;
     eksport.hidden = !plik;
@@ -501,7 +502,7 @@ function guestNow(id) { return guests.list ? guests.list.find(g => g.id === id) 
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   for (const e of [...LIVE.values()]) {
-    if (!e.gosc) continue;
+    if (!e.gosc || e.gosc.gra) continue;
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
     const key = now && now !== 'gone' ? now.url : now;
@@ -628,13 +629,40 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) } }; guestHosts.set(e, o); }
   return o;
+}
+/* <gosc-z-gry> (worker/slowo-z-okna.test.mjs tests this helper) */
+/* A project whose zagraj points to a guest of this house (/gosc/<kod>, e.g. TEstProject → Stół Materii) runs in the
+   same sandbox and gets the same window contract (hi v:2, look, remember/restore, export_file) as Przyrząd. When
+   guests.list knows a matching gosc/1 for that code, both share its real gosc.id; otherwise it gets a stable local
+   handle keyed on the project's house id (local look/remember/export_file work, server reads are refused cleanly). */
+function guestForUrl(url, title, projectName) {
+  if (!guestPath(url)) return null;
+  let norm = '';
+  try { norm = new URL(url, location.href).href.split(/[?#]/)[0]; } catch { return null; }
+  const match = guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) return { ...goscSt(match), gra: true };
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+  const pid = projectName && ids[projectName] && GOSC_ID.test(ids[projectName]) ? ids[projectName] : null;
+  const kod = /\/gosc\/([0-9a-f]{64})/.exec(norm)?.[1] || '';
+  return { id: pid || ('gra:' + (projectName || kod.slice(0, 12))), nazwa: lstr(title, 60) || null, umowa: 'okno/2', gra: true, zAdresu: !guests.tried, tylkoLokalne: true };
+}
+/* </gosc-z-gry> */
+async function resolveGuestForGame(e) {
+  if (!e || !e.gosc || !e.gosc.zAdresu) return;
+  if (!guests.tried) await readGuests();
+  if (LIVE.get(e.id) !== e || !e.gosc || !e.gosc.zAdresu) return;
+  let norm = '';
+  try { norm = new URL(e.url, location.href).href.split(/[?#]/)[0]; } catch { norm = ''; }
+  const match = norm && guests.list ? guests.list.find(g => g.url && g.url.split(/[?#]/)[0] === norm) : null;
+  if (match) { e.gosc = { ...goscSt(match), gra: !!e.gosc.gra }; guestHosts.delete(e); }
+  else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
   const run = e.loads; // one restore for each time the tool's page loads
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
+  resolveGuestForGame(e).then(() => guestHost()).then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
@@ -647,13 +675,13 @@ function guestLook() {
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
-  const ruch = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  const ruch = ruchMniej() ? 0 : 1;
   return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
-  guestHost().then(go => {
+  resolveGuestForGame(e).then(() => guestHost()).then(go => {
     if (LIVE.get(e.id) !== e) return;
     if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
@@ -736,6 +764,9 @@ function readForGuest(o, path) {
   return run;
 }
 async function readForGuestNow(o, path) {
+  if (!o || !o.gosc || o.gosc.tylkoLokalne || !GOSC_ID.test(o.gosc.id)) {
+    throw new Error(t('Ta wersja gry działa jako przypięty kod projektu bez osobnego wpisu narzędzia w Miejscu, więc nie czyta spisu Miejsca.'));
+  }
   if (guestRows >= GOSC_BUDZET) {
     if (!guestRowsSaid) { guestRowsSaid = true; logEv(t('narzędzia w oknach przeczytały z Miejsca {0} wierszy bazy od otwarcia strony; dalej czytają dopiero po przeładowaniu', guestRows)); }
     throw new Error(t('narzędzia w oknach przeczytały już z Miejsca {0} wierszy bazy od otwarcia tej strony; dalej nie czytają, żeby nie wyczerpać wspólnej dobowej puli bazy (przeładuj stronę, jeśli to celowe)', guestRows));

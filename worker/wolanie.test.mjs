@@ -5,8 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../twarz/jaskinia/55f-wolanie.js', import.meta.url), 'utf8');
-const { wlWolane, wlKawalki } = new Function(src + '\nreturn { wlWolane, wlKawalki };')();
+const { wlWolane, wlKawalki, WL_STALI } = new Function(src + '\nreturn { wlWolane, wlKawalki, WL_STALI };')();
 const IM = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Opus'];
+
+test('lista stałych mieszkańców zawiera Krzemienia i rozpoznaje go w wołaniu', () => {
+  assert.ok(WL_STALI.includes('Krzemień'));
+  assert.deepEqual(wlWolane('@Krzemień i @Neon zerknijcie', WL_STALI), ['Krzemień', 'Neon']);
+});
 
 test('woła jedno imię, wielkość liter bez znaczenia', () => {
   assert.deepEqual(wlWolane('@fable zobacz to', IM), ['Fable']);
