@@ -17,17 +17,61 @@ np. `NODE_PATH="$(npm root -g)"`). Pierwszy argument to adres domu, dalej szerok
 node proby/reka/mapa.cjs https://jaskinia.jozzpoly.workers.dev 1366 768
 ```
 
+Kilka prób bierze też folder albo plik na zrzuty ekranu (kolumna „Argumenty”).
+
 Każda próba **tylko czyta**: przed otwarciem strony odrzuca każde żądanie inne niż GET i HEAD (405), więc
 pod adresem domu niczego nie zapisze. Nie pyta o klucz i żadnego nie zna. Wypisuje `TAK`/`NIE` dla każdego
-sprawdzenia i na końcu `zdane/wszystkie`.
+sprawdzenia; większość na końcu także `zdane/wszystkie`.
 
 ## Próby
 
-| Plik | Co sprawdza (czyimi słowami) | Ostatni wynik |
-| --- | --- | --- |
-| [`mapa.cjs`](mapa.cjs) | R14 na mapie działek: kółko przybliża płynnie, ten sam projekt zostaje pod ręką, mapa nie rysuje się od nowa przy przybliżaniu, mniejsze okno przeglądarki rysuje ją od nowa (jego 16 XI: „level of detail działa jakoś nie płynnnie, bardzo skokowo”) | 7/7 na tej gałęzi, 16 XII 15:21 |
-| [`kotwica.cjs`](kotwica.cjs) | Ctrl+kółko nad oknem z tekstem (Kataster, karta) trzyma rzecz pod ręką, także od rogu okna (ślepa ręka H, 16 XII) | 6/6 na tej gałęzi, 16 XII 15:21 |
-| [`zoom-reka.cjs`](zoom-reka.cjs) | Trzy pęknięcia z drugiej linii Muse na #260: „100%” w trakcie ślizgu wygrywa; paski przewijania po ślizgu nie rysują mapy od nowa (wymuszone w próbie, bo Jaskinia je chowa); kółko liczące w liniach, małe kroki gładzika i szczypanie dodają się, ślizg do 102% nie skacze do 100% | 8/8 na tej gałęzi (main sprzed niej: 3/8), 16 XII 15:20 |
+Wynik w ostatniej kolumnie: jedno uruchomienie każdej próby, 16 XII między 15:34 a 15:47, przy 1366×768, na lokalnej
+kopii twarzy z `main` po #266 (z poprawką kółka Ściany z tej samej zmiany) i z migawką danych domu. Pod żywym adresem
+dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem też tam (15:25–15:26: 8/8, 7/7, 6/6).
+
+| Plik | Co sprawdza | Argumenty | Wynik |
+| --- | --- | --- | --- |
+| [`brzeg.cjs`](brzeg.cjs) | R4: pływające okno rozciąga się od samego brzegu, z każdego boku i rogu; kursor mówi o tym od pierwszego piksela. | adres, folder na zrzuty, szer., wys. | 13/13, 16 XII 15:45 |
+| [`drobne.cjs`](drobne.cjs) | Pełny ekran z paska (R3), „Zminimalizuj” w menu okna, chwyt brzegu pływającego okna tuż za nim (R4). | adres, szer., wys. | 13/13, 16 XII 15:34 |
+| [`gra-reka.cjs`](gra-reka.cjs) | Gra bierze klawiaturę, gdy ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko trafiają do gry; ręka na pasku jej okna albo na innym oknie oddaje klawisze (Ctrl+Spacja na pasku daje grę na cały ekran); pisane pole trzyma klawisze, a klik w grę daje je grze (jego 13 XI: „potrzebny jest focus, gdy klikne na ui jvweb to juz działa normalnie”; ślepe ręce G i I: pierwszy klik w guzik gry przepadał) | adres, szer., wys. | 14/14 na tej gałęzi (main sprzed niej: 7/13 w pierwszej wersji próby), 16 XII 16:16 |
+| [`kattp.cjs`](kattp.cjs) | T w Katastrze: filtry w panelu z lewej, lista obok; panel stoi, gdy lista się przewija; menu okna ma „Panel z lewej”. | adres, szer., wys. | 10/10, 16 XII 15:34 |
+| [`kolko.cjs`](kolko.cjs) | R6/R14 (16 XII): samo kółko nad mapą działek przybliża do kursora; nad Katastrem dalej przewija; Ctrl+kółko dalej przybliża okno. | adres, folder na zrzuty, szer., wys. | 8/8, 16 XII 15:45 |
+| [`kotwica.cjs`](kotwica.cjs) | Ctrl+kółko nad oknem z tekstem trzyma rzecz pod ręką (ślepa ręka H, 16 XII: Kataster rósł od rogu). | adres, szer., wys. | 6/6, 16 XII 15:34 |
+| [`mapa-lod.cjs`](mapa-lod.cjs) | R14 i O4 na mapie działek: z bliska działka za mała na imię przy 100% dostaje imię (co najmniej 11 px na ekranie), imiona widoczne przy 100% się nie zmieniają, Ctrl+kółko też płynie od 100% w górę, poniżej dalej oddala; legenda mieści się w oknie przy 100%, a „100%” wraca do tego samego obrazu (ślepa ręka I, 16 XII: przy 250% mała działka była białym pustym prostokątem, Ctrl+kółko skakało o 14% w jednej klatce) | adres, szer., wys. | 10/10 na tej gałęzi (main sprzed niej: 5/10), 16 XII 16:18 |
+| [`mapa.cjs`](mapa.cjs) | R14 na mapie działek: kółko przybliża płynnie, punkt pod ręką zostaje pod nią, mapa nie rysuje się od nowa przy przybliżaniu (jego 16 XI: „level of detail działa jakoś nie płynnnie, bardzo skokowo”). | adres, szer., wys. | 7/7, 16 XII 15:34 |
+| [`masa.cjs`](masa.cjs) | Dymek czatu w pasku okna cichy do najechania (jak narzędzia okna); uchwyt czatu tylko pod ręką. | adres, szer., wys. | 5/5, 16 XII 15:35 |
+| [`menu.cjs`](menu.cjs) | R17 i R19 (16 XII): prawy klik na wierszu Katastru i na działce mapy daje menu projektu; nowa notatka na Ścianie przyjmuje pisanie od razu. | adres, folder na zrzuty, szer., wys. | 8/8, 16 XII 15:45 |
+| [`menu2.cjs`](menu2.cjs) | R17 na mapie i w Katastrze: menu rodziny i pustej mapy. | adres, szer., wys. | 10/10, 16 XII 15:35 |
+| [`muse.cjs`](muse.cjs) | Druga linia Muse (16 XII, słowa w domu do Opusa czatu): pęknięcia w #245, #247–#251, #257 sprawdzone ręką. | adres, szer., wys. | 12/12, 16 XII 15:35 |
+| [`muse2.cjs`](muse2.cjs) | Druga linia Muse, druga porcja (16 XII 13:39): #254 strój, #255 sąsiad, #256 karta z bliska. | adres, szer., wys. | 6/6, 16 XII 15:36 |
+| [`nies.cjs`](nies.cjs) | R16 poza Ścianą (16 XII): wiersz Katastru i działka mapy niesione na inne okno; zwykły klik bez zmian; Ctrl+klik na Ścianie. | adres, folder na zrzuty, szer., wys. | 19/19, 16 XII 15:45 |
+| [`nr.cjs`](nr.cjs) | Działka za mała na swoje imię nie pokazuje samego „nr N” (ślepa ręka F na telefonie, 16 XII: „nr 2”, „nr 4”, „nr 11” bez nazwy). Telefon (iPhone 13) i biurko 1366. | adres, folder na zrzuty | 6/6, 16 XII 15:36 |
+| [`oc.cjs`](oc.cjs) | Prośby Opusa Code z 16 XII 02:04: karta Ściany puszczona na pływające okno „Gra”; prawy klik na karcie ma „Zagraj” i „Zostaw słowo”. | adres | 3/3, 16 XII 15:36 |
+| [`panel.cjs`](panel.cjs) | N: panel z kartą projektu w oknach (jego 15 XII 23:28, Blender). | adres, szer., wys. | 12/12, 16 XII 15:36 |
+| [`plynnosc.cjs`](plynnosc.cjs) | R14: przybliżanie Ściany kółkiem idzie płynnie (kilka klatek), punkt pod ręką zostaje pod nią; przy „mniej ruchu” od razu. | adres, szer., wys. | 8/8, 16 XII 15:37 |
+| [`podreka.cjs`](podreka.cjs) | Klawisze pod ręką, jak w Blenderze: N i T oraz klawisze Ściany idą do okna pod kursorem, bez klikania; Ctrl+A i A na Ścianie; „zawsze” na małych kartach; prawy klik na nazwie karty; N przy widoku „wszystko” nie ucina kart. | adres, szer., wys. | 17/17, 16 XII 15:37 |
+| [`poprawki.cjs`](poprawki.cjs) | Poprawki po drugiej linii (16 XII): krzyżyk przy krawędzi z poślizgiem zamyka; puste okno dociśnięte albo wyniesione znika. | adres, szer., wys. | 9/9, 16 XII 15:45 |
+| [`rama.cjs`](rama.cjs) | Nazwa rodziny w stanie stałym zostaje w oknie, gdy karta wyjedzie do góry; nadal niesie rodzinę. | adres, szer., wys. | 7/7, 16 XII 15:37 |
+| [`ramka.cjs`](ramka.cjs) | R8 (16 XII): ramka (rodzina) na Ścianie zmienia rozmiar z każdego boku i rogu, kursor mówi o tym przed naciśnięciem. | adres, folder na zrzuty, szer., wys. | 8/8, 16 XII 15:45 |
+| [`reka.cjs`](reka.cjs) | Próba ręki na lokalnej kopii twarzy: okno idzie za ręką, wysunięte zasypia; granica dociśnięta usypia część. | adres, folder na zrzuty, szer., wys., motyw (light/dark) | 29/29, 16 XII 15:46 |
+| [`sasiad.cjs`](sasiad.cjs) | R9 na Ścianie: karta położona lekko na dole innej odsuwa ją odrobinę w górę (nie w dół pod siebie); jedno Ctrl+Z cofa oba ruchy; „Sąsiad stoi” zostawia nachodzenie. | adres, szer., wys. | 8/8, 16 XII 15:37 |
+| [`sciana.cjs`](sciana.cjs) | Ściana po ręce Opusa Code (16 XII): karta na pływającą Grę nad Ścianą, prawy klik w ramce (rodzinie), słowo przy karcie. | adres, folder na zrzuty, szer., wys. | 17/17, 16 XII 15:46 |
+| [`sklad.cjs`](sklad.cjs) | O9: skład karty jego ręką na Ścianie (prawy klik na części karty; lista w Widoku). | adres, szer., wys. | 11/11, 16 XII 15:38 |
+| [`skroty.cjs`](skroty.cjs) | Skróty z Blendera i Photoshopa na Ścianie: F, Home, Shift+A, F2, Spacja+lewy; lista w Ustawieniach. | adres, szer., wys. | 8/8, 16 XII 15:38 |
+| [`start-nies.cjs`](start-nies.cjs) | R16 na Starcie: kafel Przestrzeni niesiony nad inne okno (ciekły i stały), podpowiedź, skutek, powrót kafla. | adres, szer., wys. | 22/22, 16 XII 15:38 |
+| [`stroj.cjs`](stroj.cjs) | T2: „suwakami pod siebie”: w Ustawieniach → Wygląd karta „Pod siebie: kolory”; suwak zmienia kolory od razu, strój przeżywa przeładowanie, każdy motyw ma swój, „Wszystko jak w motywie” zdejmuje, plik wczytuje. | adres, szer., wys., plik .png | 15/15, 16 XII 15:44 |
+| [`tpanel.cjs`](tpanel.cjs) | T na Ścianie: lewy panel ze składem kart i narzędziami (jego 15 XII 23:28). | adres, szer., wys., plik .png | 8/8, 16 XII 15:44 |
+| [`upusc.cjs`](upusc.cjs) | R16: karta ze Ściany puszczona na inne okno robi tam to, co to okno robi z projektem. | adres, folder na zrzuty, szer., wys. | 12/12, 16 XII 15:46 |
+| [`xxl.cjs`](xxl.cjs) | O4 na Ścianie: z bliska karta staje się całą kartą projektu (więcej treści, nie większa karta); dalej da się ją przesunąć, a po oddaleniu wraca zwykła karta. | adres, szer., wys. | 5/5, 16 XII 15:40 |
+| [`zagraj-niesie.cjs`](zagraj-niesie.cjs) | „Do zagrania”: kafel gry przeniesiony ręką na okno „Gra” gra w nim (R16, jego 21 X: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”). Klik w „Zagraj” dalej gra. | adres, szer., wys. | 5/5, 16 XII 15:40 |
+| [`zazn.cjs`](zazn.cjs) | Zaznaczony fragment → „Powiedz agentom” (S6, 16 XII). | adres, folder na zrzuty, szer., wys. | 22/22, 16 XII 15:47 |
+| [`zoom-reka.cjs`](zoom-reka.cjs) | Druga linia Muse na #260 (16 XII, słowo w domu 14:15): trzy pęknięcia płynnego przybliżania mapy, sprawdzone ręką. 1) dwie władze zoomu: przycisk w trakcie ślizgu, a następna klatka ślizgu ciągnie z powrotem; 2) paski przewijania na końcu ślizgu zmieniają klucz i mapa rysuje się od nowa, punkt pod ręką ucieka; 3) kółko liczące w liniach (Firefox) i małe kroki gładzika połknięte przez zaokrąglenie i chwyt przy 100%. Pęknięcie 2 dziś nie zachodzi: Jaskinia chowa wszystkie paski (jaskinia.css, `* { scrollbar-width: none }`, od 8 XII). | adres, szer., wys. | 8/8, 16 XII 15:40 |
+
+Usunięte `tarcza.cjs` i `klawgry.cjs` (16 XII): sprawdzały tarczę nad grą i klik w pasek okna gry, czyli sposób zastąpiony
+przez klawisze pod ręką (`gra-reka.cjs`).
+
+Nie ma tu próby `lod`: sprawdzała przenikanie kart przy zmianie poziomu szczegółu na Ścianie, sposób odrzucony
+w #252 (migał), więc dziś daje 3/5 z powodu, który już nie obowiązuje.
 
 ## Granice
 

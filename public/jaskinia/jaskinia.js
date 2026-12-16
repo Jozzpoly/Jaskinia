@@ -4565,89 +4565,109 @@ const PARCEL_CAP = () => (JASK && document.documentElement.dataset.density === '
    reasonably wide (Anybody's width axis does the squeezing), otherwise broken onto 2–3 lines; never below 11px.
    Measured at the base size, then scaled linearly (SVG text length is linear in font-size). */
 const LH = 1.0;
-function fitDistrictLabels(svg) {
+function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
   for (const t of $$('text.district-label', svg)) {
+    // after a zoom only the names that had no room at 100% are set again: the rest stand as they were (a full pass is
+    // 150 ms on the map; after every wheel stop that was a long frame, 16 Dec)
+    if (tylkoBraki && t.dataset.brak !== '1') continue;
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
     if (t.getComputedTextLength() <= maxw) continue;
     if (q) q.textContent = '';
+    // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
     while (t.getComputedTextLength() > maxw && fs > 9.5) { fs -= 0.5; t.setAttribute('font-size', fs); }
+    if (!tylkoBraki) t.dataset.brak = t.getComputedTextLength() > maxw ? '1' : '';
+    while (blisko > 1 && t.getComputedTextLength() > maxw && fs > 9.5 / blisko) { fs = Math.max(9.5 / blisko, fs - 0.5); t.setAttribute('font-size', fs.toFixed(2)); }
     if (t.getComputedTextLength() > maxw) t.style.display = 'none';
   }
 }
-function fitParcelLabels(svg) {
-  fitDistrictLabels(svg);
+/* z: the window's zoom. Up close a plot too small for its name at 100% gets it (R14 on the map, his words 16 Nov: „level
+   of detail działa jakoś nie płynnnie, bardzo skokowo”; a blind hand, 16 Dec: at 250% a small plot was a blank white
+   box). The smallest sizes count on the screen then, so a name of 4.4 here is 11 on the screen at 250%. A name that fits
+   at 100% keeps its size and its place at every zoom: only names that had no room come in, and go again on the way back. */
+function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
+  const blisko = Math.max(1, +z || 1);
+  fitDistrictLabels(svg, blisko, tylkoBraki);
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
     const metas = $$('text.pmeta', p);
-    if (!t) continue;
+    if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
     // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
     // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
     const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
-    znaki.forEach(z => { z.style.display = ''; });
+    znaki.forEach(x => { x.style.display = ''; });
     const d = t.dataset, maxw = +d.maxw, maxh = +d.maxh, x0 = +d.x0, y0 = +d.y0, fs0 = +d.fs0, name = d.name;
     t.style.display = ''; t.removeAttribute('transform');
+    // sizes from 11 up are rounded to a half as they always were; the small ones of a close look more finely
+    const okragle = fs => fs >= 11 ? Math.floor(fs * 2) / 2 : Math.floor(fs * 8) / 8;
     const set = (lines, fs, st) => {
       t.replaceChildren(...lines.map((ln, i) => s('tspan', { x: x0, y: (y0 + fs * 0.9 + i * fs * LH).toFixed(1), text: ln })));
-      t.setAttribute('font-size', fs.toFixed(1)); t.style.fontStretch = st + '%';
+      t.setAttribute('font-size', fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3)); t.style.fontStretch = st + '%';
     };
     const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
-    let rot = null, rotBezNr = null;
     const across = maxw + 16 - 12;
     const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
     const obroc = (r0, bezNr) => {
-      if (bezNr) znaki.forEach(z => { z.style.display = 'none'; });
-      const fs = Math.floor(r0.fs * 2) / 2, bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
+      if (bezNr) znaki.forEach(x => { x.style.display = 'none'; });
+      const fs = okragle(r0.fs), bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
       t.replaceChildren(s('tspan', { x: bx, y: by, text: name }));
       t.setAttribute('font-size', fs); t.style.fontStretch = r0.st + '%';
       t.setAttribute('transform', `rotate(-90 ${bx.toFixed(1)} ${by.toFixed(1)})`);
       metas.forEach(m => { m.style.display = 'none'; });
     };
     const waska = maxw < 60 && maxh > maxw * 2.4;
-    if (waska) rot = probuj(maxh - (+d.nob ? 24 : 6));
-    if (rot && rot.fs >= 12) { obroc(rot, false); continue; }
     const words = name.split(/\s+/).filter(Boolean);
     const splits = [[name]];
     if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
     if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
       splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     const room = metas.length && maxh > 52 ? maxh - 18 : maxh; // keep a line for "kiedy" when the plot is tall enough
-    let best = null;
-    for (const lines of splits) {
-      for (const st of [112, 100, 88, 76, 64]) {
-        set(lines, fs0, st);
-        const len = widest();
-        const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
-        const fs = Math.min(fs0, fsW, fsH);
-        if (fs < 11) continue;
-        // score: big type wins; narrow widths and extra lines cost a little
-        const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
-        if (!best || score > best.score) best = { lines, fs, st, score };
+    // m: the smallest sizes, 1 at 100%; up close 1/zoom
+    const umiesc = m => {
+      const rot = waska ? probuj(maxh - (+d.nob ? 24 : 6)) : null;
+      if (rot && rot.fs >= 12 * m) { obroc(rot, false); return true; }
+      let best = null;
+      for (const lines of splits) {
+        for (const st of [112, 100, 88, 76, 64]) {
+          set(lines, fs0, st);
+          const len = widest();
+          const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
+          const fs = Math.min(fs0, fsW, fsH);
+          if (fs < 11 * m) continue;
+          // score: big type wins; narrow widths and extra lines cost a little
+          const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
+          if (!best || score > best.score) best = { lines, fs, st, score };
+        }
       }
-    }
-    // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the name,
-    // and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
-    if (!best && waska && +d.nob) { rotBezNr = probuj(maxh - 6); if (rotBezNr.fs >= 12) { obroc(rotBezNr, true); continue; } }
-    if (!best) { // last resort: one line, condensed hard, down to 10px
-      set([name], fs0, 52);
-      const fs = fs0 * maxw / widest();
-      if (fs >= 10 && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
-    }
-    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); znaki.forEach(z => { z.style.display = 'none'; }); continue; }
-    set(best.lines, Math.floor(best.fs * 2) / 2, best.st);
-    // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
-    let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
-    const bottom = +d.bottom - 6, right = +d.right;
-    for (const m of metas) {
-      m.style.display = '';
-      m.setAttribute('y', yy.toFixed(1));
-      const clash = +d.nob && yy > bottom - 14 && x0 + m.getComputedTextLength() > right - 62;
-      if (yy > bottom || clash || m.getComputedTextLength() > maxw + 2) m.style.display = 'none'; // never spill over the plot's edge
-      yy += 15.5;
-    }
+      // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the
+      // name, and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
+      if (!best && waska && +d.nob) { const r2 = probuj(maxh - 6); if (r2.fs >= 12 * m) { obroc(r2, true); return true; } }
+      if (!best) { // last resort: one line, condensed hard, down to 10px
+        set([name], fs0, 52);
+        const fs = fs0 * maxw / widest();
+        if (fs >= 10 * m && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
+      }
+      if (!best) return false;
+      set(best.lines, okragle(best.fs), best.st);
+      // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
+      let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
+      const bottom = +d.bottom - 6, right = +d.right;
+      for (const mt of metas) {
+        mt.style.display = '';
+        mt.setAttribute('y', yy.toFixed(1));
+        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 62;
+        if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
+        yy += 15.5;
+      }
+      return true;
+    };
+    // a full pass marks the names that have no room at 100% (brak); after a zoom only those are tried again
+    if (!tylkoBraki) { const jest = umiesc(1); t.dataset.brak = jest ? '' : '1'; if (jest) continue; }
+    if (blisko > 1 && umiesc(1 / blisko)) continue;
+    t.style.display = 'none'; metas.forEach(mt => { mt.style.display = 'none'; }); znaki.forEach(x => { x.style.display = 'none'; });
   }
 }
 
@@ -7221,7 +7241,7 @@ const EN = {
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
-  'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.': 'No room to step aside: {0} under the card. Ctrl+Z undoes it.', 'Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.': 'Close up a card becomes the whole project card; these rules are for smaller cards.', 'Panel T: filtry katastru': 'Panel T: the cadastre’s filters', 'Panel z lewej': 'Left panel', 'N i T nad oknem:': 'N and T over a window:', 'panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.': 'the right panel (the selected project’s card) and the left one where the window has it (Wall: what the cards show; Cadastre: filters; Conversation: the list of conversations). The key goes to the window under the pointer; pressed again it hides. The same is in the window’s menu.', 'Gra w oknie:': 'A game in a window:', 'pierwszy klik w grę daje jej klawiaturę; ten klik do gry nie trafia, następne już tak. Na pasku okna stoi wtedy „Klawisze ma gra · oddaj”: klik w ten znaczek albo poza grę oddaje klawisze Jaskini.': 'the first click in a game gives it the keyboard; that click does not reach the game, the next ones do. Then “The game has the keys · give back” stands on the window’s bar: a click on it or outside the game gives the keys back to the Cave.', 'Klik w grę: klawisze dla gry': 'Click in the game: keys for the game', '· oddaj': '· give back', 'Schowaj panel z lewej': 'Hide the left panel', 'Filtry': 'Filters', '{0}; sąsiad ustąpił ({1})': '{0}; neighbours stepped aside ({1})', 'Sąsiad': 'Neighbour', 'ustępuje': 'steps aside', 'stoi': 'stays', 'Sąsiad ustępuje': 'Neighbours step aside', 'karta położona na innej odsuwa ją na najbliższe wolne miejsce': 'a card put down on another moves it to the nearest free place', 'Karta położona na innej odsuwa ją na najbliższe wolne miejsce.': 'A card put down on another moves it to the nearest free place.', 'Karty mogą na siebie nachodzić.': 'Cards may lie on each other.', 'sąsiad ustępuje': 'neighbours step aside', 'sąsiad stoi': 'neighbours stay', 'Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.': 'The game has the keyboard now: Ctrl+Space and Esc go to it. A click outside the game or on “The game has the keys” on its bar gives the keys back to the Cave.', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself and the sliders move its colours; a held slider shows the Cave behind the window. Each theme has its own tuning, the same in light and dark; it saves itself. Red stays for what needs attention. Now: {0}.', 'Kolory pod siebie:': 'Your own colours:', 'Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.': 'Settings (Ctrl+,) → Appearance → “Your own colours”. The sliders move the theme’s colours; a held slider shows the Cave behind the window.', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.': 'The game has the keyboard now: Ctrl+Space and Esc go to it, not to the Cave. Click here or anywhere outside the game to give the keys back to the Cave. A click in the game gives them to the game.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
+  'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.': 'No room to step aside: {0} under the card. Ctrl+Z undoes it.', 'Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.': 'Close up a card becomes the whole project card; these rules are for smaller cards.', 'Panel T: filtry katastru': 'Panel T: the cadastre’s filters', 'Panel z lewej': 'Left panel', 'N i T nad oknem:': 'N and T over a window:', 'panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.': 'the right panel (the selected project’s card) and the left one where the window has it (Wall: what the cards show; Cadastre: filters; Conversation: the list of conversations). The key goes to the window under the pointer; pressed again it hides. The same is in the window’s menu.', 'Gra w oknie:': 'A game in a window:', 'klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.': 'the game has the keyboard while the hand is over it, like every window under the hand; the first click and the wheel reach the game too. The hand on its window’s bar or on another window gives the keys back to the Cave (Ctrl+Space works there). While you write in a field, the keys stay in the field, and a click in the game gives them to the game.', 'Piszesz w polu: klik w grę da jej klawisze': 'You are writing in a field: a click in the game gives it the keys', 'Schowaj panel z lewej': 'Hide the left panel', 'Filtry': 'Filters', '{0}; sąsiad ustąpił ({1})': '{0}; neighbours stepped aside ({1})', 'Sąsiad': 'Neighbour', 'ustępuje': 'steps aside', 'stoi': 'stays', 'Sąsiad ustępuje': 'Neighbours step aside', 'karta położona na innej odsuwa ją na najbliższe wolne miejsce': 'a card put down on another moves it to the nearest free place', 'Karta położona na innej odsuwa ją na najbliższe wolne miejsce.': 'A card put down on another moves it to the nearest free place.', 'Karty mogą na siebie nachodzić.': 'Cards may lie on each other.', 'sąsiad ustępuje': 'neighbours step aside', 'sąsiad stoi': 'neighbours stay', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself and the sliders move its colours; a held slider shows the Cave behind the window. Each theme has its own tuning, the same in light and dark; it saves itself. Red stays for what needs attention. Now: {0}.', 'Kolory pod siebie:': 'Your own colours:', 'Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.': 'Settings (Ctrl+,) → Appearance → “Your own colours”. The sliders move the theme’s colours; a held slider shows the Cave behind the window.', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma gra, póki ręka jest nad nią: Ctrl+Spacja i Esc idą wtedy do gry. Ręka na tym pasku albo na innym oknie oddaje klawisze Jaskini.': 'The game has the keyboard while the hand is over it: Ctrl+Space and Esc go to the game then. The hand on this bar or on another window gives the keys back to the Cave.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
   'Jak w Blenderze i Photoshopie': 'As in Blender and Photoshop', 'panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa': 'the selected project’s card in a panel on the right of the window (Map, Kataster, List, Pulse, Wall, Game); N again hides it', 'lewy panel tam, gdzie okno go ma (Ściana, Kataster, Rozmowa)': 'the left panel where the window has one (Wall, Kataster, Conversation)', 'na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)': 'on the wall: bring what is selected to the whole window (nothing selected: everything)', 'na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor': 'on the wall: add (a note, a frame) where the cursor is', 'zmień nazwę: zaznaczonej ramki, a bez niej okna': 'rename: the selected frame, otherwise the window', 'przeciągnij': 'drag', 'przesuń widok (ściana, Przestrzeń)': 'move the view (wall, Space)', 'cała Jaskinia na pełnym ekranie (też guzik w pasku)': 'the whole Jaskinia on the full screen (also a button in the bar)', 'zostaw słowo agentom przy tym, na co patrzysz': 'leave a word for the agents at what you are looking at',
   'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'stan albo opis': 'state or description', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
   'Panel N: karta projektu': 'Panel N: the project card', 'Zaznacz projekt, a tu stanie jego karta.': 'Select a project and its card will stand here.', 'Schowaj panel z kartą': 'Hide the card panel', 'Panel z kartą projektu': 'Panel with the project card', 'Panel z kartą projektu (N)': 'Panel with the project card (N)',
@@ -9839,7 +9859,9 @@ function renderWall(box, c) {
   el.addEventListener('wheel', e => {
     e.preventDefault();
     const p = localXY(e);
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+    // a wheel that counts in lines or in pages counts as pixels, as in the windows and in the Przestrzeń (pages were left
+    // out here: a second line on a letter, 16 Dec)
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, dy = e.deltaY * k, dx = e.deltaX * k;
     if (e.ctrlKey || (prefs.wheel === 'zoom' && !e.shiftKey)) zoomPlynnie(zoomDokad() * Math.exp(-clamp(dy, -160, 160) * 0.0016), p.x, p.y);
     else { cam.cx += (e.shiftKey && !dx ? dy : dx) / cam.z; cam.cy += (e.shiftKey && !dx ? 0 : dy) / cam.z; paint(); saveCam(); }
   }, { passive: false });
@@ -10271,7 +10293,7 @@ function renderGame(box, c) {
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
     const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
     const e = attachLive(c, frame, r.pages, r.short, gosc);
-    // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
+    // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
   }
@@ -10417,19 +10439,33 @@ function renderWhen(box, c) {
 /* the parcel map: zooming in magnifies it (the window scrolls), zooming out gives each parcel more room */
 function renderMap(box, c) {
   const z = c.z, k = Math.max(1, z);
-  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - 52);
+  // the legend first, and the map takes the room it leaves: at 1366 the legend runs onto two lines, and a map sized for
+  // one pushed the second under the window's edge, where a fill window at 100% does not scroll (a blind hand, 16 Dec:
+  // „100%” came back 24 px off the start). A window not on the screen measures nothing: then one line, as before.
+  const wrap = h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, lifeLegend());
+  box.append(wrap);
+  const pod = Math.ceil(wrap.getBoundingClientRect().height / (z || 1)) + 8; // its padding, the legend and the gap
+  const W = Math.floor(c.size.w * k - 20), Hh = Math.floor(c.size.h * k - (pod > 38 ? pod : 52));
   const { svg } = B.parcelMap(Math.max(240, W), Math.max(140, Hh));
   /* the map always has its size in pixels, so the window's zoom grows it at once, under the hand (R14 on the map, his
      words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): with width 100% a map drawn at 100% did
      not grow while the wheel turned and jumped to the new size only when the wheel stopped (measured: 12 jumps in 40
      notches in, 23 out, frames up to 367 ms). Magnified, the window scrolls. */
   Object.assign(svg.style, { width: Math.max(240, W) + 'px', height: Math.max(140, Hh) + 'px', maxWidth: 'none' });
-  box.append(h('div', { class: 'jk-pad jk-map' + (z > 1 ? ' big' : '') }, svg, lifeLegend()));
+  wrap.prepend(svg);
   /* The names are set by measuring them (getComputedTextLength). A map drawn on a hidden tab (start on #start, then
      „Przegląd”) measures every name as 0 px, so all of them stay at full size: horizontal ones run under the next plot
      („Box3D Na”, „PROJECT ANVI”), vertical ones pile up („Cognitive Ecology” over „Gloopipelago”; blind hand 15 Dec).
      Showing the tab does not draw the window again (same key), so the map sets its names again itself once it is seen. */
-  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg); };
+  // the names are set for the window's zoom: up close a plot too small for its name at 100% gets it (app.js,
+  // fitParcelLabels), set again when a zoom ends (50-shell.js, setZoom: „jk-zoom”), as the map is not drawn anew from 100% up
+  const zNow = () => (typeof zEff === 'function' ? zEff(c.win) : 1);
+  const fit = () => { if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow()); };
+  // after a zoom only the names without room at 100% are set again, once a frame at most (a full pass is a long frame)
+  let poZoomie = 0;
+  const poZoom = () => { if (poZoomie) return; poZoomie = requestAnimationFrame(() => { poZoomie = 0; if (svg.isConnected && svg.getClientRects().length) B.fitParcelLabels(svg, zNow(), true); }); };
+  box.addEventListener('jk-zoom', poZoom);
+  c.onDispose?.(() => { box.removeEventListener('jk-zoom', poZoom); cancelAnimationFrame(poZoomie); });
   return () => {
     fit(); document.fonts?.ready?.then(fit);
     if (typeof ResizeObserver !== 'function') return;
@@ -11513,12 +11549,13 @@ function makeWin(id) {
     ibtn('splitCol', t('Podziel: nowe okno pod spodem'), () => split(id, 'bottom'), 'b-sc'),
     bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
   const back = h('button', { class: 'wback', type: 'button', title: t('Wróć do układu (Esc)'), onclick: () => toggleMax(id) }, icon('restore', 14), h('span', { text: t('Wróć do układu') }));
-  // shown only while a game in this window holds the keyboard (klawiszeGry below); the click itself takes the keys back
-  const gk = h('button', { class: 'wgk', type: 'button', title: t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.'), onclick: () => setTimeout(klawiszeGry, 0) },
-    icon('keyboard', 13), h('span', { text: t('Klawisze ma gra') }), h('span', { class: 'wgk-ak', text: t('· oddaj') }));
-  // the hand over a game without the keyboard: the bar says what a click in it does (the game's own buttons stay uncovered:
-  // a blind hand, 16 Dec: a tip over the game hid „Smooth” and „Grid OFF”)
-  const gkPod = h('span', { class: 'wgk-pod', 'aria-hidden': 'true' }, icon('keyboard', 13), h('span', { text: t('Klik w grę: klawisze dla gry') }));
+  // shown only while a game in this window holds the keyboard (klawiszeGry below), that is while the hand is over it: the
+  // hand coming onto this bar already gives the keys back, so it says where they are and how they come back
+  const gk = h('button', { class: 'wgk', type: 'button', title: t('Klawiaturę ma gra, póki ręka jest nad nią: Ctrl+Spacja i Esc idą wtedy do gry. Ręka na tym pasku albo na innym oknie oddaje klawisze Jaskini.'), onclick: () => setTimeout(klawiszeGry, 0) },
+    icon('keyboard', 13), h('span', { text: t('Klawisze ma gra') }));
+  // a field being written in kept the keys with the hand over a game: the bar says what a click in the game does (the
+  // game's own buttons stay uncovered: a blind hand, 16 Dec: a tip over the game hid „Smooth” and „Grid OFF”)
+  const gkPod = h('span', { class: 'wgk-pod', 'aria-hidden': 'true' }, icon('keyboard', 13), h('span', { text: t('Piszesz w polu: klik w grę da jej klawisze') }));
   const head = h('header', { class: 'whead' }, typeBtn, ctx, gk, gkPod, back, tools);
   const zoomer = h('div', { class: 'wz' });
   const body = h('div', { class: 'wbody' }, zoomer);
@@ -11539,10 +11576,10 @@ function makeWin(id) {
   });
   el.addEventListener('pointerdown', e => {
     const was = L.focus === id, ty = L.wins[id]?.type;
-    focusWin(id); if (isFloat(id)) raiseFloat(id);
-    // a click on a game window's frame gives the game the keys back (a click in the game itself: the pane over a game without
-    // the keys, ramkaZTarcza below; a game that blocks its own press never takes them from a click inside it)
-    if (was && (ty === 'gra' || ty === 'przyrzad') && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
+    // a game's keys go with the hand (ramkaZTarcza below): a press on its window's bar leaves them with the Jaskinia, so
+    // Ctrl+Space there takes the game to the whole screen; an instrument still takes them from a press on its frame
+    focusWin(id, ty === 'gra'); if (isFloat(id)) raiseFloat(id);
+    if (was && ty === 'przyrzad' && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
   }, true);
   el.addEventListener('wheel', e => {
     const w = L.wins[id];
@@ -11553,11 +11590,15 @@ function makeWin(id) {
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
     // one stop of any wheel counts the same: a wheel that counts in lines or pages (Firefox) gave a stop of 3 that the
-    // rounding swallowed; the wall and Przestrzeń count it so already (Muse's second line on #260, 16 Dec)
+    // rounding swallowed (Muse's second line on #260, 16 Dec); the Przestrzeń counts so, and the wall too (it counted only
+    // lines until a second line on a letter found it, the same day)
     const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), -120, 120), f = Math.exp(-dy * 0.0011);
     // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
     // the wheel over the map glides
     if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over the map glides too from 100% up (a blind hand, 16 Dec: Ctrl + wheel stepped 14% in one frame, his
+    // „bardzo skokowo”); below 100% the map is drawn anew for each zoom, so there it steps, with the project under the hand
+    if (typeOf(w).wheelZoom && celZoomu(id) * f >= 1 && (w.z || 1) >= 1) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY); return; }
     // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
     // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
     if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
@@ -12030,6 +12071,7 @@ function setZoom(id, z, quiet, reka) {
   w.z = z;
   const rt = RT.get(id);
   rt.zoomer.style.zoom = zEff(w);
+  rt.zoomer.dispatchEvent(new Event('jk-zoom')); // what is drawn for the zoom sets itself again (the map's names, 40-types.js)
   updateHead(id);
   clearTimeout(rt.timer);
   rt.timer = setTimeout(() => refreshWin(id), quiet ? 160 : 0);
@@ -13228,7 +13270,7 @@ function openHelp(anchor) {
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
         li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
-        li(t('Gra w oknie:'), t('pierwszy klik w grę daje jej klawiaturę; ten klik do gry nie trafia, następne już tak. Na pasku okna stoi wtedy „Klawisze ma gra · oddaj”: klik w ten znaczek albo poza grę oddaje klawisze Jaskini.')),
+        li(t('Gra w oknie:'), t('klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.')),
         li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
@@ -13527,46 +13569,74 @@ function showNotices() {
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
 // A tool of the house (przyrzad with gosc) gives Ctrl+Space and, over a work looked at, Esc back by itself (worker/klocki-goscia.mjs).
-let klawiszeGryPowiedziane = false;
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
-  let ma = false;
-  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc)); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
-  // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
-  // and a finger has no tip)
-  if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }
+  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc))); }
+  // no note on the screen for it any more: the keys follow the hand, and a note over the content the first time the hand
+  // crossed a game covered what was there (a blind hand, 16 Dec: „zostaje na ekranie i zasłania treść”); the chip says it
 }
-/* The first click in a game that has not got the keyboard gives it the keyboard. His words, 13 Nov: „potrzebny jest
-   focus, gdy klikne na ui jvweb to juz działa normalnie”; a blind hand, 16 Dec: a click on the picture of JV Web gave
-   the game nothing, W and the arrows went to the Jaskinia, the car stood, and Ctrl+Space then put another window on the
-   whole screen. A game that blocks its own mousedown (JV Web does: Chrome 158, its canvas) never takes the keyboard
-   from a click inside it, and a click inside a frame from another site never reaches this page. So a pane lies over
-   a game without the keyboard: its press gives the game the keyboard and the pane steps away (CSS: .gra-ma-klawisze)
-   until the keyboard comes back to the Jaskinia. That first press does not reach the game; the next ones do. */
+/* The keyboard goes where the hand is, for a game too, as every key in the Jaskinia goes to the window under the pointer
+   (Blender; his 15 Dec 23:28 on N and T). His words, 13 Nov: „potrzebny jest focus, gdy klikne na ui jvweb to juz działa
+   normalnie”. A game that blocks its own mousedown (JV Web does: Chrome 158, its canvas) never takes the keyboard from a
+   click inside it, and a click inside a frame from another site never reaches this page; but the hand coming over the
+   frame does (pointerenter on the frame, tried with two sites, 16 Dec). So the game takes the keyboard when the hand comes
+   over it, and its first click and the wheel reach it. The first way (#258) laid a pane over a game without the keys:
+   its click gave the keys but never reached the game, so the first press of the game's own button („Smooth”) was lost
+   and the wheel did nothing before a click (blind hands G and I, 16 Dec: „dokładnie jego «gdy kliknę na UI jvweb to już
+   działa normalnie»”). The keys come back to the Jaskinia when the hand goes onto the game's own bar at once (there
+   Ctrl+Space and Esc work again), and anywhere else after a moment, so a hand slipping over the game's edge while W is
+   held does not stop the car. Only the hand coming over the game gives it the keys, never a key pressed with the hand
+   resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
+   written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
+const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
+function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 function ramkaZTarcza(frame) {
-  const tz = h('div', { class: 'jk-tarcza' });
-  const nad = on => tz.closest('.win')?.classList.toggle('reka-nad-gra', on);
-  tz.addEventListener('pointerenter', () => nad(true));
-  tz.addEventListener('pointerleave', () => nad(false));
-  tz.addEventListener('pointerdown', e => {
-    e.preventDefault(); // the press itself would take the keyboard back to the page after the game got it
-    const id = tz.closest('.win')?.dataset.id;
-    nad(false);
-    if (!id || !L.wins[id]) return;
-    // the click did something: a ring where it landed, while the bar says „Klawisze ma gra” (a blind hand, 16 Dec: a first
-    // click on a game's button that seemed to do nothing looked like a broken button)
-    const r = tz.getBoundingClientRect(), fala = h('i', { class: 'jk-tarcza-fala', 'aria-hidden': 'true' });
-    Object.assign(fala.style, { left: Math.round(e.clientX - r.left) + 'px', top: Math.round(e.clientY - r.top) + 'px' });
-    tz.parentNode.append(fala);
-    setTimeout(() => fala.remove(), 600);
-    focusWin(id);
-    setTimeout(() => focusGame(id), 0);
+  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz);
+  const okno = () => wr.closest('.win');
+  frame.addEventListener('pointerenter', e => {
+    wr.dataset.nad = '1';
+    if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
+    const w = okno(), id = w?.dataset.id;
+    if (!id || !L.wins[id] || document.activeElement === frame) return;
+    if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
+    focusWin(id, true);
+    dajGrzeKlawisze(frame);
   });
+  frame.addEventListener('pointerleave', () => { wr.dataset.nad = ''; });
+  // a field was being written in: the pane's click gives the keys to the game (that one click does not reach it)
+  tz.addEventListener('pointerdown', e => {
+    e.preventDefault(); // the press itself would take the keyboard back to the page
+    const w = okno(), id = w?.dataset.id;
+    w?.classList.remove('gra-czeka');
+    if (!id || !L.wins[id]) return;
+    try { document.activeElement?.blur?.(); } catch { /* nothing to let go */ }
+    focusWin(id, true);
+    dajGrzeKlawisze(frame);
+  });
+  tz.addEventListener('pointerleave', () => okno()?.classList.remove('gra-czeka'));
   tz.addEventListener('contextmenu', e => e.preventDefault()); // a right press wakes the game too, without the page's menu
   // a game drawn anew (another project, a new layout) is a new frame: read again who has the keys once it stands
   setTimeout(klawiszeGry, 0);
   frame.addEventListener('load', () => setTimeout(klawiszeGry, 0));
-  return h('div', { class: 'jk-ramka' }, frame, tz);
+  return wr;
+}
+/* the keys come back from a game the hand has left. The rest of the game's own window (the bar under the game, its edges)
+   is still the game's: a hand slipping there while W is held keeps driving (a blind hand, 16 Dec: a slip onto the bar under
+   the game took the keys, the game let go of its throttle). A border between windows is a slip too, if a short one. The
+   game's title bar, another window, the tabs and the menus take the keys back at once (the same hand: a key pressed just
+   after the hand came onto another window still went to the game while the keys waited 150 ms) */
+let oddajGryT = 0;
+function oddajKlawiszeGry(e) {
+  const a = document.activeElement, tg = e.target;
+  if (a?.tagName !== 'IFRAME' || e.pointerType === 'touch') return;
+  const wr = a.closest('.jk-ramka');
+  if (!wr || wr.contains(tg)) return;
+  const okno = wr.closest('.win');
+  clearTimeout(oddajGryT);
+  if (okno?.contains(tg) && !tg.closest?.('.whead')) return;
+  const oddaj = () => { if (document.activeElement === a && wr.dataset.nad !== '1') { try { a.blur(); } catch { /* gone */ } window.focus(); } };
+  if (tg.closest?.('.jk-div, .fring')) oddajGryT = setTimeout(oddaj, 300);
+  else oddaj();
 }
 function bindKeys() {
   // read a moment later: while focus moves between the page and a frame, the page still names the old place
@@ -13575,6 +13645,7 @@ function bindKeys() {
   addEventListener('focus', poKlawiszeGry);
   document.addEventListener('focusin', poKlawiszeGry);
   document.addEventListener('pointerdown', poKlawiszeGry, true);
+  document.addEventListener('pointerover', oddajKlawiszeGry, true);
   document.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') B.untip(); }, { passive: true, capture: true });
   /* a key goes to the window under the hand, as in Blender (his 15 Dec 23:28 on N and T: „w róznych oknach mogą byc to

@@ -428,89 +428,109 @@ const PARCEL_CAP = () => (JASK && document.documentElement.dataset.density === '
    reasonably wide (Anybody's width axis does the squeezing), otherwise broken onto 2–3 lines; never below 11px.
    Measured at the base size, then scaled linearly (SVG text length is linear in font-size). */
 const LH = 1.0;
-function fitDistrictLabels(svg) {
+function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
   for (const t of $$('text.district-label', svg)) {
+    // after a zoom only the names that had no room at 100% are set again: the rest stand as they were (a full pass is
+    // 150 ms on the map; after every wheel stop that was a long frame, 16 Dec)
+    if (tylkoBraki && t.dataset.brak !== '1') continue;
     const maxw = +t.dataset.maxw, q = $('tspan.q', t);
     if (q && q.dataset.t == null) q.dataset.t = q.textContent;
     t.style.display = ''; t.removeAttribute('font-size'); if (q) q.textContent = q.dataset.t;
     if (t.getComputedTextLength() <= maxw) continue;
     if (q) q.textContent = '';
+    // the smallest size counts on the screen: up close a family's name gets in where at 100% it had no room
     let fs = 12;
     while (t.getComputedTextLength() > maxw && fs > 9.5) { fs -= 0.5; t.setAttribute('font-size', fs); }
+    if (!tylkoBraki) t.dataset.brak = t.getComputedTextLength() > maxw ? '1' : '';
+    while (blisko > 1 && t.getComputedTextLength() > maxw && fs > 9.5 / blisko) { fs = Math.max(9.5 / blisko, fs - 0.5); t.setAttribute('font-size', fs.toFixed(2)); }
     if (t.getComputedTextLength() > maxw) t.style.display = 'none';
   }
 }
-function fitParcelLabels(svg) {
-  fitDistrictLabels(svg);
+/* z: the window's zoom. Up close a plot too small for its name at 100% gets it (R14 on the map, his words 16 Nov: „level
+   of detail działa jakoś nie płynnnie, bardzo skokowo”; a blind hand, 16 Dec: at 250% a small plot was a blank white
+   box). The smallest sizes count on the screen then, so a name of 4.4 here is 11 on the screen at 250%. A name that fits
+   at 100% keeps its size and its place at every zoom: only names that had no room come in, and go again on the way back. */
+function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
+  const blisko = Math.max(1, +z || 1);
+  fitDistrictLabels(svg, blisko, tylkoBraki);
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
     const metas = $$('text.pmeta', p);
-    if (!t) continue;
+    if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
     // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
     // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
     const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
-    znaki.forEach(z => { z.style.display = ''; });
+    znaki.forEach(x => { x.style.display = ''; });
     const d = t.dataset, maxw = +d.maxw, maxh = +d.maxh, x0 = +d.x0, y0 = +d.y0, fs0 = +d.fs0, name = d.name;
     t.style.display = ''; t.removeAttribute('transform');
+    // sizes from 11 up are rounded to a half as they always were; the small ones of a close look more finely
+    const okragle = fs => fs >= 11 ? Math.floor(fs * 2) / 2 : Math.floor(fs * 8) / 8;
     const set = (lines, fs, st) => {
       t.replaceChildren(...lines.map((ln, i) => s('tspan', { x: x0, y: (y0 + fs * 0.9 + i * fs * LH).toFixed(1), text: ln })));
-      t.setAttribute('font-size', fs.toFixed(1)); t.style.fontStretch = st + '%';
+      t.setAttribute('font-size', fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3)); t.style.fontStretch = st + '%';
     };
     const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
-    let rot = null, rotBezNr = null;
     const across = maxw + 16 - 12;
     const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
     const obroc = (r0, bezNr) => {
-      if (bezNr) znaki.forEach(z => { z.style.display = 'none'; });
-      const fs = Math.floor(r0.fs * 2) / 2, bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
+      if (bezNr) znaki.forEach(x => { x.style.display = 'none'; });
+      const fs = okragle(r0.fs), bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
       t.replaceChildren(s('tspan', { x: bx, y: by, text: name }));
       t.setAttribute('font-size', fs); t.style.fontStretch = r0.st + '%';
       t.setAttribute('transform', `rotate(-90 ${bx.toFixed(1)} ${by.toFixed(1)})`);
       metas.forEach(m => { m.style.display = 'none'; });
     };
     const waska = maxw < 60 && maxh > maxw * 2.4;
-    if (waska) rot = probuj(maxh - (+d.nob ? 24 : 6));
-    if (rot && rot.fs >= 12) { obroc(rot, false); continue; }
     const words = name.split(/\s+/).filter(Boolean);
     const splits = [[name]];
     if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
     if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
       splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     const room = metas.length && maxh > 52 ? maxh - 18 : maxh; // keep a line for "kiedy" when the plot is tall enough
-    let best = null;
-    for (const lines of splits) {
-      for (const st of [112, 100, 88, 76, 64]) {
-        set(lines, fs0, st);
-        const len = widest();
-        const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
-        const fs = Math.min(fs0, fsW, fsH);
-        if (fs < 11) continue;
-        // score: big type wins; narrow widths and extra lines cost a little
-        const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
-        if (!best || score > best.score) best = { lines, fs, st, score };
+    // m: the smallest sizes, 1 at 100%; up close 1/zoom
+    const umiesc = m => {
+      const rot = waska ? probuj(maxh - (+d.nob ? 24 : 6)) : null;
+      if (rot && rot.fs >= 12 * m) { obroc(rot, false); return true; }
+      let best = null;
+      for (const lines of splits) {
+        for (const st of [112, 100, 88, 76, 64]) {
+          set(lines, fs0, st);
+          const len = widest();
+          const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
+          const fs = Math.min(fs0, fsW, fsH);
+          if (fs < 11 * m) continue;
+          // score: big type wins; narrow widths and extra lines cost a little
+          const score = fs * (0.82 + 0.18 * (st - 64) / 48) - (lines.length - 1) * 1.4;
+          if (!best || score > best.score) best = { lines, fs, st, score };
+        }
       }
-    }
-    // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the name,
-    // and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
-    if (!best && waska && +d.nob) { rotBezNr = probuj(maxh - 6); if (rotBezNr.fs >= 12) { obroc(rotBezNr, true); continue; } }
-    if (!best) { // last resort: one line, condensed hard, down to 10px
-      set([name], fs0, 52);
-      const fs = fs0 * maxw / widest();
-      if (fs >= 10 && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
-    }
-    if (!best) { t.style.display = 'none'; metas.forEach(m => { m.style.display = 'none'; }); znaki.forEach(z => { z.style.display = 'none'; }); continue; }
-    set(best.lines, Math.floor(best.fs * 2) / 2, best.st);
-    // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
-    let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
-    const bottom = +d.bottom - 6, right = +d.right;
-    for (const m of metas) {
-      m.style.display = '';
-      m.setAttribute('y', yy.toFixed(1));
-      const clash = +d.nob && yy > bottom - 14 && x0 + m.getComputedTextLength() > right - 62;
-      if (yy > bottom || clash || m.getComputedTextLength() > maxw + 2) m.style.display = 'none'; // never spill over the plot's edge
-      yy += 15.5;
-    }
+      // the name before the number: a narrow plot whose name runs up its side only without the number's corner gets the
+      // name, and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
+      if (!best && waska && +d.nob) { const r2 = probuj(maxh - 6); if (r2.fs >= 12 * m) { obroc(r2, true); return true; } }
+      if (!best) { // last resort: one line, condensed hard, down to 10px
+        set([name], fs0, 52);
+        const fs = fs0 * maxw / widest();
+        if (fs >= 10 * m && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
+      }
+      if (!best) return false;
+      set(best.lines, okragle(best.fs), best.st);
+      // meta lines follow the name block; they may share the bottom row with "nr" only when they don't collide
+      let yy = y0 + best.fs * (0.9 + (best.lines.length - 1) * LH) + 15;
+      const bottom = +d.bottom - 6, right = +d.right;
+      for (const mt of metas) {
+        mt.style.display = '';
+        mt.setAttribute('y', yy.toFixed(1));
+        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 62;
+        if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
+        yy += 15.5;
+      }
+      return true;
+    };
+    // a full pass marks the names that have no room at 100% (brak); after a zoom only those are tried again
+    if (!tylkoBraki) { const jest = umiesc(1); t.dataset.brak = jest ? '' : '1'; if (jest) continue; }
+    if (blisko > 1 && umiesc(1 / blisko)) continue;
+    t.style.display = 'none'; metas.forEach(mt => { mt.style.display = 'none'; }); znaki.forEach(x => { x.style.display = 'none'; });
   }
 }
 

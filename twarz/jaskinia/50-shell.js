@@ -323,12 +323,13 @@ function makeWin(id) {
     ibtn('splitCol', t('Podziel: nowe okno pod spodem'), () => split(id, 'bottom'), 'b-sc'),
     bPn, bFl, bMx, ibtn('more', t('Więcej: menu okna'), e => winMenu(id, e.currentTarget), 'b-more'), ibtn('close', t('Zamknij okno'), () => closeW(id), 'b-x'));
   const back = h('button', { class: 'wback', type: 'button', title: t('Wróć do układu (Esc)'), onclick: () => toggleMax(id) }, icon('restore', 14), h('span', { text: t('Wróć do układu') }));
-  // shown only while a game in this window holds the keyboard (klawiszeGry below); the click itself takes the keys back
-  const gk = h('button', { class: 'wgk', type: 'button', title: t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej, nie do Jaskini. Kliknij tutaj albo poza grą, żeby oddać klawisze Jaskini. Klik w grę oddaje je grze.'), onclick: () => setTimeout(klawiszeGry, 0) },
-    icon('keyboard', 13), h('span', { text: t('Klawisze ma gra') }), h('span', { class: 'wgk-ak', text: t('· oddaj') }));
-  // the hand over a game without the keyboard: the bar says what a click in it does (the game's own buttons stay uncovered:
-  // a blind hand, 16 Dec: a tip over the game hid „Smooth” and „Grid OFF”)
-  const gkPod = h('span', { class: 'wgk-pod', 'aria-hidden': 'true' }, icon('keyboard', 13), h('span', { text: t('Klik w grę: klawisze dla gry') }));
+  // shown only while a game in this window holds the keyboard (klawiszeGry below), that is while the hand is over it: the
+  // hand coming onto this bar already gives the keys back, so it says where they are and how they come back
+  const gk = h('button', { class: 'wgk', type: 'button', title: t('Klawiaturę ma gra, póki ręka jest nad nią: Ctrl+Spacja i Esc idą wtedy do gry. Ręka na tym pasku albo na innym oknie oddaje klawisze Jaskini.'), onclick: () => setTimeout(klawiszeGry, 0) },
+    icon('keyboard', 13), h('span', { text: t('Klawisze ma gra') }));
+  // a field being written in kept the keys with the hand over a game: the bar says what a click in the game does (the
+  // game's own buttons stay uncovered: a blind hand, 16 Dec: a tip over the game hid „Smooth” and „Grid OFF”)
+  const gkPod = h('span', { class: 'wgk-pod', 'aria-hidden': 'true' }, icon('keyboard', 13), h('span', { text: t('Piszesz w polu: klik w grę da jej klawisze') }));
   const head = h('header', { class: 'whead' }, typeBtn, ctx, gk, gkPod, back, tools);
   const zoomer = h('div', { class: 'wz' });
   const body = h('div', { class: 'wbody' }, zoomer);
@@ -349,10 +350,10 @@ function makeWin(id) {
   });
   el.addEventListener('pointerdown', e => {
     const was = L.focus === id, ty = L.wins[id]?.type;
-    focusWin(id); if (isFloat(id)) raiseFloat(id);
-    // a click on a game window's frame gives the game the keys back (a click in the game itself: the pane over a game without
-    // the keys, ramkaZTarcza below; a game that blocks its own press never takes them from a click inside it)
-    if (was && (ty === 'gra' || ty === 'przyrzad') && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
+    // a game's keys go with the hand (ramkaZTarcza below): a press on its window's bar leaves them with the Jaskinia, so
+    // Ctrl+Space there takes the game to the whole screen; an instrument still takes them from a press on its frame
+    focusWin(id, ty === 'gra'); if (isFloat(id)) raiseFloat(id);
+    if (was && ty === 'przyrzad' && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
   }, true);
   el.addEventListener('wheel', e => {
     const w = L.wins[id];
@@ -363,11 +364,15 @@ function makeWin(id) {
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
     // one stop of any wheel counts the same: a wheel that counts in lines or pages (Firefox) gave a stop of 3 that the
-    // rounding swallowed; the wall and Przestrzeń count it so already (Muse's second line on #260, 16 Dec)
+    // rounding swallowed (Muse's second line on #260, 16 Dec); the Przestrzeń counts so, and the wall too (it counted only
+    // lines until a second line on a letter found it, the same day)
     const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), -120, 120), f = Math.exp(-dy * 0.0011);
     // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
     // the wheel over the map glides
     if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
+    // Ctrl + wheel over the map glides too from 100% up (a blind hand, 16 Dec: Ctrl + wheel stepped 14% in one frame, his
+    // „bardzo skokowo”); below 100% the map is drawn anew for each zoom, so there it steps, with the project under the hand
+    if (typeOf(w).wheelZoom && celZoomu(id) * f >= 1 && (w.z || 1) >= 1) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY); return; }
     // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
     // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
     if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
@@ -840,6 +845,7 @@ function setZoom(id, z, quiet, reka) {
   w.z = z;
   const rt = RT.get(id);
   rt.zoomer.style.zoom = zEff(w);
+  rt.zoomer.dispatchEvent(new Event('jk-zoom')); // what is drawn for the zoom sets itself again (the map's names, 40-types.js)
   updateHead(id);
   clearTimeout(rt.timer);
   rt.timer = setTimeout(() => refreshWin(id), quiet ? 160 : 0);
@@ -2038,7 +2044,7 @@ function openHelp(anchor) {
         li(t('Ściana:'), t('przeciągnij kartę, żeby ją przenieść; lewy przycisk na pustym miejscu zaznacza ramką, środkowy przesuwa widok; kółko przybliża; bok albo róg zaznaczonej karty zmienia jej rozmiar (widać to po kursorze).')),
         li(t('Przestrzeń (zakładka Start):'), t('K albo przełącznik: stały (rzeczy tam, gdzie je kładziesz) i ciekły (wypełniają okno, ważniejsze większe); suwak zatrzymuje każdy punkt pomiędzy. Lewy klik zaznacza, ciągnięcie niesie, dwuklik: karta na 90%, prawy: menu, środkowy przesuwa, kółko przybliża, Home wraca do całości. W mozaice: upuść na środek, żeby zamienić, na brzeg, żeby wstawić obok; linie między kaflami się ciągnie. Tab wchodzi do rzeczy, strzałki idą do sąsiada, Enter zaznacza, Spacja dokłada, Shift+F10 menu. „?” w pasku mówi, co jest czym.')),
         li(t('N i T nad oknem:'), t('panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.')),
-        li(t('Gra w oknie:'), t('pierwszy klik w grę daje jej klawiaturę; ten klik do gry nie trafia, następne już tak. Na pasku okna stoi wtedy „Klawisze ma gra · oddaj”: klik w ten znaczek albo poza grę oddaje klawisze Jaskini.')),
+        li(t('Gra w oknie:'), t('klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.')),
         li(t('Kolory pod siebie:'), t('Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.')),
         li('Ctrl+Z / Ctrl+Shift+Z', t('cofa i ponawia zmiany układu. Notatek to nie cofa: one żyją osobno.')),
         li('Ctrl+S', t('zapisuje obecny układ pod nazwą i godziną (Menu Jaskini → Zapisane układy).'))),
@@ -2337,46 +2343,74 @@ function showNotices() {
 /* a game holding the keyboard says so on its window's bar, with the way back (a blind hand, 16 Dec: with the focus in a
    game Ctrl+Space and Esc did nothing; they cannot, the game's frame gets every key before the Jaskinia sees it) */
 // A tool of the house (przyrzad with gosc) gives Ctrl+Space and, over a work looked at, Esc back by itself (worker/klocki-goscia.mjs).
-let klawiszeGryPowiedziane = false;
 function klawiszeGry() {
   const a = document.activeElement, w = a?.tagName === 'IFRAME' ? a.closest('.win') : null, id = w?.dataset.id;
-  let ma = false;
-  for (const x of allIds()) { const ty = L.wins[x]?.type, tu = x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc)); if (tu) ma = true; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', tu); }
-  // said once in a session in words, not only in the chip's tip (a blind hand, 16 Dec: the way back was in the tip alone,
-  // and a finger has no tip)
-  if (ma && !klawiszeGryPowiedziane) { klawiszeGryPowiedziane = true; jtoast(t('Klawiaturę ma teraz gra: Ctrl+Spacja i Esc trafiają do niej. Klik poza grą albo w „Klawisze ma gra” na jej pasku oddaje klawisze Jaskini.'), null, 8000); }
+  for (const x of allIds()) { const ty = L.wins[x]?.type; RT.get(x)?.el.classList.toggle('gra-ma-klawisze', x === id && (ty === 'gra' || (ty === 'przyrzad' && !LIVE.get(x)?.gosc))); }
+  // no note on the screen for it any more: the keys follow the hand, and a note over the content the first time the hand
+  // crossed a game covered what was there (a blind hand, 16 Dec: „zostaje na ekranie i zasłania treść”); the chip says it
 }
-/* The first click in a game that has not got the keyboard gives it the keyboard. His words, 13 Nov: „potrzebny jest
-   focus, gdy klikne na ui jvweb to juz działa normalnie”; a blind hand, 16 Dec: a click on the picture of JV Web gave
-   the game nothing, W and the arrows went to the Jaskinia, the car stood, and Ctrl+Space then put another window on the
-   whole screen. A game that blocks its own mousedown (JV Web does: Chrome 158, its canvas) never takes the keyboard
-   from a click inside it, and a click inside a frame from another site never reaches this page. So a pane lies over
-   a game without the keyboard: its press gives the game the keyboard and the pane steps away (CSS: .gra-ma-klawisze)
-   until the keyboard comes back to the Jaskinia. That first press does not reach the game; the next ones do. */
+/* The keyboard goes where the hand is, for a game too, as every key in the Jaskinia goes to the window under the pointer
+   (Blender; his 15 Dec 23:28 on N and T). His words, 13 Nov: „potrzebny jest focus, gdy klikne na ui jvweb to juz działa
+   normalnie”. A game that blocks its own mousedown (JV Web does: Chrome 158, its canvas) never takes the keyboard from a
+   click inside it, and a click inside a frame from another site never reaches this page; but the hand coming over the
+   frame does (pointerenter on the frame, tried with two sites, 16 Dec). So the game takes the keyboard when the hand comes
+   over it, and its first click and the wheel reach it. The first way (#258) laid a pane over a game without the keys:
+   its click gave the keys but never reached the game, so the first press of the game's own button („Smooth”) was lost
+   and the wheel did nothing before a click (blind hands G and I, 16 Dec: „dokładnie jego «gdy kliknę na UI jvweb to już
+   działa normalnie»”). The keys come back to the Jaskinia when the hand goes onto the game's own bar at once (there
+   Ctrl+Space and Esc work again), and anywhere else after a moment, so a hand slipping over the game's edge while W is
+   held does not stop the car. Only the hand coming over the game gives it the keys, never a key pressed with the hand
+   resting there (second line, 16 Dec: a hand working with Tab elsewhere lost its keyboard into a game). A field being
+   written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
+const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
+function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
 function ramkaZTarcza(frame) {
-  const tz = h('div', { class: 'jk-tarcza' });
-  const nad = on => tz.closest('.win')?.classList.toggle('reka-nad-gra', on);
-  tz.addEventListener('pointerenter', () => nad(true));
-  tz.addEventListener('pointerleave', () => nad(false));
-  tz.addEventListener('pointerdown', e => {
-    e.preventDefault(); // the press itself would take the keyboard back to the page after the game got it
-    const id = tz.closest('.win')?.dataset.id;
-    nad(false);
-    if (!id || !L.wins[id]) return;
-    // the click did something: a ring where it landed, while the bar says „Klawisze ma gra” (a blind hand, 16 Dec: a first
-    // click on a game's button that seemed to do nothing looked like a broken button)
-    const r = tz.getBoundingClientRect(), fala = h('i', { class: 'jk-tarcza-fala', 'aria-hidden': 'true' });
-    Object.assign(fala.style, { left: Math.round(e.clientX - r.left) + 'px', top: Math.round(e.clientY - r.top) + 'px' });
-    tz.parentNode.append(fala);
-    setTimeout(() => fala.remove(), 600);
-    focusWin(id);
-    setTimeout(() => focusGame(id), 0);
+  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz);
+  const okno = () => wr.closest('.win');
+  frame.addEventListener('pointerenter', e => {
+    wr.dataset.nad = '1';
+    if (e.pointerType === 'touch' || niesie || drag || root.classList.contains('dragging')) return; // a finger has no keys
+    const w = okno(), id = w?.dataset.id;
+    if (!id || !L.wins[id] || document.activeElement === frame) return;
+    if (piszeWPolu()) { w.classList.add('gra-czeka'); return; }
+    focusWin(id, true);
+    dajGrzeKlawisze(frame);
   });
+  frame.addEventListener('pointerleave', () => { wr.dataset.nad = ''; });
+  // a field was being written in: the pane's click gives the keys to the game (that one click does not reach it)
+  tz.addEventListener('pointerdown', e => {
+    e.preventDefault(); // the press itself would take the keyboard back to the page
+    const w = okno(), id = w?.dataset.id;
+    w?.classList.remove('gra-czeka');
+    if (!id || !L.wins[id]) return;
+    try { document.activeElement?.blur?.(); } catch { /* nothing to let go */ }
+    focusWin(id, true);
+    dajGrzeKlawisze(frame);
+  });
+  tz.addEventListener('pointerleave', () => okno()?.classList.remove('gra-czeka'));
   tz.addEventListener('contextmenu', e => e.preventDefault()); // a right press wakes the game too, without the page's menu
   // a game drawn anew (another project, a new layout) is a new frame: read again who has the keys once it stands
   setTimeout(klawiszeGry, 0);
   frame.addEventListener('load', () => setTimeout(klawiszeGry, 0));
-  return h('div', { class: 'jk-ramka' }, frame, tz);
+  return wr;
+}
+/* the keys come back from a game the hand has left. The rest of the game's own window (the bar under the game, its edges)
+   is still the game's: a hand slipping there while W is held keeps driving (a blind hand, 16 Dec: a slip onto the bar under
+   the game took the keys, the game let go of its throttle). A border between windows is a slip too, if a short one. The
+   game's title bar, another window, the tabs and the menus take the keys back at once (the same hand: a key pressed just
+   after the hand came onto another window still went to the game while the keys waited 150 ms) */
+let oddajGryT = 0;
+function oddajKlawiszeGry(e) {
+  const a = document.activeElement, tg = e.target;
+  if (a?.tagName !== 'IFRAME' || e.pointerType === 'touch') return;
+  const wr = a.closest('.jk-ramka');
+  if (!wr || wr.contains(tg)) return;
+  const okno = wr.closest('.win');
+  clearTimeout(oddajGryT);
+  if (okno?.contains(tg) && !tg.closest?.('.whead')) return;
+  const oddaj = () => { if (document.activeElement === a && wr.dataset.nad !== '1') { try { a.blur(); } catch { /* gone */ } window.focus(); } };
+  if (tg.closest?.('.jk-div, .fring')) oddajGryT = setTimeout(oddaj, 300);
+  else oddaj();
 }
 function bindKeys() {
   // read a moment later: while focus moves between the page and a frame, the page still names the old place
@@ -2385,6 +2419,7 @@ function bindKeys() {
   addEventListener('focus', poKlawiszeGry);
   document.addEventListener('focusin', poKlawiszeGry);
   document.addEventListener('pointerdown', poKlawiszeGry, true);
+  document.addEventListener('pointerover', oddajKlawiszeGry, true);
   document.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') B.untip(); }, { passive: true, capture: true });
   /* a key goes to the window under the hand, as in Blender (his 15 Dec 23:28 on N and T: „w róznych oknach mogą byc to
