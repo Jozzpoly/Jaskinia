@@ -12,13 +12,14 @@
 //      agentów” nie działał. Skrypt prosi o to okno komunikatem flag umowy okna, który narzędzie i tak może wysłać samo;
 //      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim;
 //   4. panele jak okna (16 XII 2026, klocki-panele.mjs): element z data-jk-panel="lewy|prawy|dolny" dostaje pasek z nazwą,
-//      granicę do ciągnięcia, zwijanie i klawisze T i N. Osobny <script>, więc jego błąd nie zabierze wyglądu ani Ctrl+.
+//      granicę do ciągnięcia, zwijanie i klawisze T i N. Idzie tylko do kodu, który mówi o panelach; reszta narzędzi nie
+//      dostaje ani bajtu więcej.
 // Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
 // motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
 // zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
 
-import { STYL_PANELI, SKRYPT_PANELI } from './klocki-panele.mjs';
+import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -69,18 +70,19 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
   + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});})();';
 
-export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}${STYL_PANELI}</style><script id="jaskinia-wyglad">${SKRYPT}</script><script id="jaskinia-panele">${SKRYPT_PANELI}</script>`;
+export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
+  const wstawka = maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW;
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;
-    return html.slice(0, i) + WSTAWKA_KLOCKOW + html.slice(i);
+    return html.slice(0, i) + wstawka + html.slice(i);
   }
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  if (doctype) return doctype[0] + WSTAWKA_KLOCKOW + html.slice(doctype[0].length);
-  return WSTAWKA_KLOCKOW + html;
+  if (doctype) return doctype[0] + wstawka + html.slice(doctype[0].length);
+  return wstawka + html;
 }
