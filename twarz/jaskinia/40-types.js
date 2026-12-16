@@ -61,7 +61,7 @@ function renderGame(box, c) {
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
     const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
     const e = attachLive(c, frame, r.pages, r.short, gosc);
-    // the first click in a game without the keyboard gives it the keyboard (50-shell.js, ramkaZTarcza)
+    // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
     box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
     return;
   }
