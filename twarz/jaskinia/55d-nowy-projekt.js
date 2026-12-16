@@ -42,11 +42,13 @@ function npPokaz(name, id) {
   if (typeof pokazRzecz === 'function') { try { pokazRzecz(id); } catch (e) { console.error(e); } }
   if (!allIds().some(k => L.wins[k].type === 'karta' && !L.wins[k].pin)) openWinOfType('karta', { free: true });
 }
+const npZmiany = new Map(); // project id -> what he typed in "Zmień" and has not saved: a click beside the window must not eat it
 /* at: a point on the screen (a right click in the Przestrzeń); anchor: the button that opened it; zm: the project to change
    (its record in this page), so one window starts a project and changes it */
 function nowyProjekt(at, anchor, zm) {
   if (!hasMiejsce()) { jtoast(t('Ta kopia Jaskini nie ma za sobą domu, więc nowy projekt nie ma gdzie stanąć.')); return; }
-  const s = zm ? { nazwa: zm.short, zdanie: zm.desc || '', rodzina: zm.family } : npSzkic();
+  const teraz = zm && { nazwa: zm.short, zdanie: zm.desc || '', rodzina: zm.family || 'nowe' }, pisane = zm && npZmiany.get(zm.projekt);
+  const s = zm ? pisane || teraz : npSzkic();
   const nazwa = h('input', { class: 'jk-in', type: 'text', maxlength: 60, autocomplete: 'off', spellcheck: 'false', 'aria-label': t('Nazwa projektu'), placeholder: t('Nazwa, choćby robocza') });
   const zdanie = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Co to ma być?'), placeholder: zm ? t('Co to ma być?') : t('Co to ma być? Jedno zdanie wystarczy. Pójdzie do agentów jako Twoje słowo.') });
   const rodzina = h('select', { class: 'jk-in', 'aria-label': t('Rodzina') }, (D.families || []).map(f => h('option', { value: f.id, text: f.name || f.id, selected: (s.rodzina || 'nowe') === f.id })));
@@ -55,7 +57,7 @@ function nowyProjekt(at, anchor, zm) {
   const zapiszB = h('button', { class: 'btn hot', type: 'button', text: zm ? t('Zapisz') : t('Zacznij projekt') });
   const wejdzB = h('button', { class: 'btn', type: 'button', text: t('Wejdź jako właściciel'), hidden: true });
   let close = null, trwa = false;
-  const szkic = () => zm || lsSet(KEY_NP, JSON.stringify({ nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value }));
+  const szkic = () => { const x = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value }; if (zm) npZmiany.set(zm.projekt, x); else lsSet(KEY_NP, JSON.stringify(x)); };
   for (const el of [nazwa, zdanie, rodzina]) el.addEventListener('input', szkic);
   // only his hand starts his project; a guest keeps the text and hears what to do, never "saved" when it is not
   const ktoJestem = () => {
@@ -68,11 +70,11 @@ function nowyProjekt(at, anchor, zm) {
   /* A change goes on top of what the house holds: every feature of the thing stays, also one this window does not know (zagraj
      from an agent), and the act number of the read guards it. When someone was faster (409), the window reads again: a field he
      has not touched takes the newer value, a field he has changed stays his, and the next press saves. */
-  let rz = null, baza = { nazwa: nazwa.value, zdanie: zdanie.value, rodzina: rodzina.value };
+  let rz = null, baza = teraz;
   const wczytaj = async () => {
     const d = await npRzecz(zm.projekt), c = d.cechy || {};
     const dom = { nazwa: c.nazwa || '', zdanie: c.opis || '', rodzina: [...rodzina.options].some(o => o.value === c.rodzina) ? c.rodzina : baza.rodzina };
-    for (const [pole, el] of [['nazwa', nazwa], ['zdanie', zdanie], ['rodzina', rodzina]]) if (el.value === baza[pole]) el.value = dom[pole];
+    for (const [pole, el] of [['nazwa', nazwa], ['zdanie', zdanie], ['rodzina', rodzina]]) if (el.value === baza[pole] && dom[pole] !== baza[pole]) el.value = dom[pole];
     baza = dom; rz = d;
   };
   const zmien = async () => {
@@ -81,7 +83,7 @@ function nowyProjekt(at, anchor, zm) {
     try {
       if (!rz) await wczytaj();
       n = nazwa.value.trim(); z = zdanie.value.trim();
-      if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina) { close(); return; }
+      if (n === baza.nazwa.trim() && z === baza.zdanie.trim() && rodzina.value === baza.rodzina) { npZmiany.delete(zm.projekt); close(); return; }
       const cechy = { ...rz.cechy, nazwa: n, opis: z };
       if (!z) delete cechy.opis;
       nowaR = rodzina.value !== baza.rodzina ? rodzina.value : null;
@@ -92,6 +94,7 @@ function nowyProjekt(at, anchor, zm) {
       if (e && e.status === 409) { rz = null; try { await wczytaj(); co = t('Ktoś zmienił ten projekt w międzyczasie. Twój tekst został; „Zapisz” położy go na nowszej wersji.'); } catch { /* the house's own words say it */ } }
       trwa = false; ktoJestem(); stan.textContent = co; return;
     }
+    npZmiany.delete(zm.projekt);
     logEv(t('zmieniony projekt: {0}', n));
     stan.textContent = t('Zapisane. Czekam, aż okna to pokażą…');
     const jakZapisany = r => r.short === n && (r.desc || '') === z && (!nowaR || r.family === nowaR);
@@ -137,12 +140,13 @@ function nowyProjekt(at, anchor, zm) {
     h('h3', { text: zm ? t('Zmień projekt') : t('Nowy projekt') }),
     h('p', { class: 'uw-dokad', text: zm ? t('Zmienione zdanie opisuje projekt, ale nie idzie do agentów jako nowe słowo. Gdy chcesz im coś powiedzieć, zostaw słowo przy tym projekcie.') : t('Stanie między Twoimi projektami. Widzi go każdy, kto ogląda Twoją Jaskinię.') }),
     nazwa, zdanie, h('label', { class: 'np-r' }, h('span', { text: t('Rodzina') }), rodzina), stan,
-    h('div', { class: 'jk-row' }, zapiszB, wejdzB, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }), h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
+    h('div', { class: 'jk-row' }, zapiszB, wejdzB, h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => { if (zm) npZmiany.delete(zm.projekt); close(); } }), h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
   el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target === nazwa)) { e.preventDefault(); if (e.target === nazwa && !(e.ctrlKey || e.metaKey)) zdanie.focus(); else ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(el, anchor || bar.querySelector('.jk-tab-add') || bar, at || null);
   ktoJestem();
   if (miejsceJa === null) askDoor().then(() => { if (el.isConnected) ktoJestem(); });
   nazwa.focus();
+  if (pisane) stan.textContent = t('Wrócił tekst, którego nie zapisałeś. „Anuluj” go odrzuca.');
   if (zm) wczytaj().catch(() => {}); // read ahead; when it fails, the save reads again and says why
 }
 
@@ -150,19 +154,17 @@ function nowyProjekt(at, anchor, zm) {
    He started "TEstProject" on 15 Dec and could not even give it another name. Two small buttons on its card, only for him
    (app.js asks for them through this door): "Zmień" opens the window above, "Odłóż" takes the project out of the windows, and the
    house keeps it with its words and history. */
+let npDrzwi = null; // the door is asked once for all cards: every answer costs the house a few rows
+const npWlasciciel = () => { for (const b of document.querySelectorAll('.np-g')) b.hidden = miejsceJa !== true; };
+document.addEventListener('jk:wlasciciel', npWlasciciel);
 function npGuziki(r) {
-  const guziki = [
-    h('button', { class: 'btn ghost mini', type: 'button', title: t('Nazwa, zdanie i rodzina tego projektu'), text: t('Zmień'), onclick: e => nowyProjekt(null, e.currentTarget, r) }),
-    h('button', { class: 'btn ghost mini', type: 'button', title: t('Zniknie z okien, zostaje w domu; da się przywrócić'), text: t('Odłóż'), onclick: e => npOdloz(r, e.currentTarget) })];
-  const pokaz = () => { for (const b of guziki) b.hidden = miejsceJa !== true; };
-  pokaz();
-  if (miejsceJa === null) askDoor().then(pokaz);
-  else if (!miejsceJa) document.addEventListener('jk:wlasciciel', pokaz, { once: true });
-  return guziki;
+  if (miejsceJa === null && !npDrzwi) npDrzwi = askDoor().then(npWlasciciel);
+  const g = (tekst, opis, act) => h('button', { class: 'btn ghost mini np-g', type: 'button', hidden: miejsceJa !== true, title: opis, text: tekst, onclick: e => act(e.currentTarget) });
+  return [g(t('Zmień'), t('Nazwa, zdanie i rodzina tego projektu'), a => nowyProjekt(null, a, r)), g(t('Odłóż'), t('Zniknie z okien, zostaje w domu; da się przywrócić'), a => npOdloz(r, a))];
 }
 B.projektGuziki = npGuziki;
 function npOdloz(r, anchor) {
-  askPop(anchor, { title: t('Odłożyć „{0}”?', r.short), text: t('Projekt zniknie z okien, ale zostaje w domu razem ze słowami i historią. Zaraz po tym cofniesz to jednym kliknięciem.'), ok: t('Odłóż'), okClass: 'hot' }, async () => {
+  askPop(anchor, { title: t('Odłożyć „{0}”?', r.short), text: t('Projekt zniknie z okien, ale zostaje w domu razem ze słowami i historią. Zaraz po tym cofniesz to jednym kliknięciem, a później wystarczy powiedzieć agentom.'), ok: t('Odłóż'), okClass: 'hot' }, async () => {
     let w;
     try { const rz = await npRzecz(r.projekt); w = await npRuch({ op: npOp('npo'), co: 'odloz', rzecz: r.projekt, wersja: rz.wersja }); }
     catch (e) { jtoast(t('Nie odłożyłem: {0}', String(e && e.message || e).slice(0, 200)), null, 8000); return; }
