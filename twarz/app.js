@@ -1053,7 +1053,7 @@ function kDetail(r) {
   const finds = fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
   const links = h('div', { class: 'klinks' },
     h('a', { class: 'btn', href: routeFor(r.name), text: 'Karta świata →' }),
-    h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }),
+    r.url ? h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }) : null,
     r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn ghost' }, playIcon(), 'Zagraj') : null);
   return [grid, stateNote(r), h('h5', { class: 'ksub', text: 'Ustalenia' }), finds,
     r.branches.length ? h('h5', { class: 'ksub', text: 'Gałęzie' }) : null, r.branches.length ? branchTable(r, 300) : null, links].filter(Boolean);
@@ -1140,7 +1140,7 @@ function katasterSection(opts = {}) {
       const n = D.repos.filter(r => r.life === l).length;
       return n ? h('button', { class: 'kc' + (st.life === l ? ' on' : ''), type: 'button', 'aria-pressed': String(st.life === l),
         onclick: () => { st.life = st.life === l ? 'all' : l; selects.life.value = st.life; save(); draw(); } }, lifeBadge(l), h('b', { text: n })) : null;
-    }));
+    }).filter(Boolean)); // replaceChildren would write "null" for a kind of life no project has
     body.replaceChildren();
     if (!rs.length) { body.append(h('p', { class: 'kempty', text: 'Nic nie pasuje do filtrów.' })); return; }
     if (st.sort === 'fam') {
@@ -1263,13 +1263,14 @@ function repoView(r) {
     h('div', { style: { minWidth: 0 } },
       h('h1', { id: 'h-repo', style: { fontStretch: r.short.length > 16 ? '86%' : '108%' }, text: r.short }),
       h('div', { class: 'sub' },
-        h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r),
+        // a project born in the Jaskinia has no repository: no code name, no "empty" twice (15 Dec 2026)
+        r.projekt ? h('span', { class: 'chip new', text: r.pages ? 'projekt z Jaskini' : 'nowy projekt, jeszcze bez wersji' }) : [h('span', { class: 'code', text: r.name }), lifeBadge(r.life), heatChip(r)],
         r.private ? h('span', { class: 'chip priv', text: 'prywatne' }) : h('span', { class: 'chip', text: 'publiczne' }),
         h('span', { text: `nr ${r.no} w kolejności założenia` }),
         live.pushed[r.name] ? h('span', { class: 'chip new', text: 'nowe od zrzutu: ' + ago(live.pushed[r.name]) }) : null),
       h('div', { class: 'acts' },
         r.pages && r.life !== 'zakończone' ? playA(r, { class: 'btn hot' }, playIcon(), HOSTED ? 'Zagraj' : 'Zagraj na Pages') : null,
-        h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }),
+        r.url ? h('a', { class: 'btn', href: r.url, target: '_blank', rel: 'noopener', text: 'Otwórz na GitHubie' }) : null,
         cap.comments ? h('button', { class: 'btn', type: 'button', onclick: async e => {
           const b = e.currentTarget;
           try { await cap.comments.openComposer({ element: header }); }
@@ -1278,8 +1279,8 @@ function repoView(r) {
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), h('small', { text: 'propozycja Claude' })),
-          (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zapisane przy założeniu' : 'propozycja Claude' })),
+          (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
         r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, r.readme.lead)) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
 
@@ -1288,6 +1289,13 @@ function repoView(r) {
     h('a', { href: '#fam-' + r.family, onclick: e => { e.preventDefault(); go('#panorama'); setTimeout(() => document.getElementById('fam-' + r.family)?.scrollIntoView({ block: 'start' }), 80); }, text: fam?.name }),
     h('span', { text: '/' }), h('span', { text: r.short }));
 
+  if (r.projekt) { // zeros of commits and branches say nothing about an idea; what comes next does
+    v.append(h('div', { class: 'wrap' }, crumbs, header, h('section', { class: 'panel', 'aria-labelledby': 'h-dalej' }, h('h2', { id: 'h-dalej', text: 'Co dalej' }),
+      r.pages ? h('p', { text: 'Jest wersja do zagrania: przycisk „Zagraj” wyżej. Słowo zostawione z jej okna trafi do tego projektu.' })
+        : h('p', { text: 'To zdanie leży przy projekcie jako Twoje słowo i agenci je dostają. Gdy ktoś je weźmie, zobaczysz to w „Czeka na Ciebie”. Gdy powstanie pierwsza wersja, pojawi się tu „Zagraj”.' }),
+      h('p', { class: 'hint', text: 'Następne słowo zostawisz przy nim skrótem Ctrl+. albo prawym klikiem.' }))));
+    return v;
+  }
   const K = r.ci.def;
   const numbers = h('section', { class: 'panel', 'aria-labelledby': 'h-num' },
     h('h2', { id: 'h-num', text: 'Liczby' }),
@@ -1819,7 +1827,7 @@ function agentsView() {
       return h('p', null, h('b', { text: r.name }), ` (${f.name}${r.private ? ', prywatne' : ''}). ${senseText(r)} [${st ? SENSE_WORD[st.status] : 'hipoteza'}]. Ostatni commit ${ago(r.last_ts)}. ${pl(r.commits, 'commit', 'commity', 'commitów')}, ${pl(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')}, ${prOpenTxt(r)}. `,
         decl.length ? ['Dokumenty wskazują: ', decl.map((d, i) => [i ? ', ' : '', h('code', { text: d })]), '. '] : null,
         r.docs.length ? ['Wejście: ', r.docs.slice(0, 4).map((d, i) => [i ? ', ' : '', h('code', { text: d.p })]), '. '] : null,
-        h('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.url }));
+        r.url ? h('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.url }) : 'Projekt bez repozytorium.');
     })))));
   return v;
 }

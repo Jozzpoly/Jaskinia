@@ -1,0 +1,881 @@
+# Jaskinia jako środowisko otwartej ewolucji — mądrzejsza od swoich twórców
+
+**Data:** 13 grudnia 2026  
+**Przeznaczenie:** trwały materiał badawczy dla linii Claude i Gemini.  
+**Status:** hipotezy architektoniczne oparte na kodzie Jaskini, wcześniejszych eksperymentach Medium i literaturze. Nie jest to specyfikacja ani zamknięta roadmapa.
+
+> Jaskinia od początku miała być czymś mądrzejszym od nas. Nie chodzi tylko o to, by nie zamykać jej na zastosowania, których dziś nie znamy. Chodzi o to, by jej mieszkańcy mogli doprowadzić do powstania zdolności, praktyk, narzędzi i pytań, których obecni twórcy nie potrafiliby bezpośrednio zaprojektować.
+
+## 1. Korekta najważniejszego błędu interpretacji
+
+W poprzedniej analizie napisałem, że nie powinniśmy budować Jaskini, która z góry wie, do czego ma służyć. To było błędne uproszczenie.
+
+Jaskinia ma kierunek od początku: ma przekroczyć ograniczenia obecnych ludzi i agentów, którzy ją tworzą. Nie jest pustym środowiskiem, które czeka na użytkownika z pomysłem. Nie jest też zestawem narzędzi z elastycznym katalogiem.
+
+Jej ambitniejszym celem jest **zwiększanie zdolności mieszkańców do odkrywania i tworzenia kolejnych zdolności**. To różnica między systemem, który rozwiązuje coraz trudniejsze znane zadania, a systemem, który potrafi otwierać nowe klasy problemów i sposobów ich rozwiązywania.
+
+Nie oznacza to automatycznie świadomości, samodzielnego życia biologicznego ani gwarantowanej superinteligencji. To hipoteza o architekturze środowiska, która może wspierać otwarty rozwój inteligencji, technologii, wiedzy i współpracy ponad aktualnym projektem.
+
+## 2. Najważniejszy wynik badań: narzędzia i problemy muszą ewoluować razem
+
+### 2.1. Dwie współewoluujące przestrzenie
+
+Praca Jamesa Wintersa i Mathieu Charbonneau z 2026 r. modeluje otwartą ewolucję kulturową jako współewolucję dwóch systemów:
+
+- **System kulturowy** — repertuar technik, artefaktów, norm i wiedzy, którymi dysponuje dana społeczność.
+- **Przestrzeń poszukiwań** — potrzeby, problemy i cele, z którymi ta społeczność się mierzy.
+
+Wynik jest ważny: samo rozwijanie repertuaru technik nie wystarcza. Przestrzeń problemów też musi się zmieniać. Nowe narzędzia umożliwiają rozwiązywanie nowych problemów; nowe problemy zmieniają to, jakich narzędzi i praktyk potrzeba. Autorzy opisują otwarty wzrost jako zjawisko rzadkie i zależne od historycznego przebiegu, wymagające współewolucji obu stron oraz zasobów potrzebnych do dalszego rozwoju.
+
+Źródło: [Winters i Charbonneau, Modelling the emergence of open-ended cultural evolution, Philosophical Transactions of the Royal Society B, 2026](https://doi.org/10.1098/rstb.2025.0255). [Pełny tekst](https://arxiv.org/abs/2508.04828).
+
+To daje bardzo konkretny sposób myślenia o Jaskini:
+
+- Jeżeli rozwijamy tylko katalog narzędzi, Jaskinia staje się coraz bogatszym warsztatem do rozwiązywania problemów, które już znamy.
+- Jeżeli rozwijamy tylko listę celów, pytań i projektów, otrzymujemy coraz ambitniejsze intencje bez nowych sposobów ich realizacji.
+- Jeżeli mieszkańcy mogą zmieniać zarówno swoje możliwości, jak i to, co uznają za możliwe lub warte zbadania, powstaje sprzężenie zwrotne, które może poszerzać oba światy.
+
+To jest znacznie lepszy model dla ambicji „mądrzejsza od nas” niż samo dokładanie funkcji.
+
+### 2.2. Narzędzia poznawcze mogą tworzyć narzędzia poznawcze
+
+Mathieu Charbonneau w pracy o otwartej ewolucji technologicznej (2026) opisuje mechanizm bootstrappingu zdolności wynalazczych. Technologie mogą wzmacniać nasze zdolności poznawcze, przez co jesteśmy później w stanie wynajdywać kolejne technologie, których nie potrafilibyśmy zaprojektować przy użyciu wyłącznie wcześniejszych zdolności.
+
+To pętla:
+
+**zdolność → narzędzie wzmacniające zdolność → większa zdolność do wynajdywania → jeszcze lepsze narzędzie poznawcze.**
+
+Źródło: [Charbonneau, Open-Ended Technological Evolution: The Co-Evolution of Invention and Cognitive Technologies, Topics in Cognitive Science, 2026](https://doi.org/10.1111/tops.70012).
+
+To dla mnie jeden z najmocniejszych tropów w całym badaniu. Jaskinia nie musi sama rozwiązywać każdego problemu. Powinna pomagać mieszkańcom tworzyć takie instrumenty, dzięki którym ich własne rozumienie i możliwości działania rosną.
+
+### 2.3. Trzy głębokości nowości
+
+W badaniach nad otwartą ewolucją rozróżnia się trzy poziomy nowości:
+
+1. **Eksploracyjna** — nowe kombinacje rzeczy, które system już zna. Przykład: agent łączy istniejące narzędzia i tworzy nowy instrument.
+2. **Ekspansywna** — odkrycie nowej możliwości działania, której wcześniej nie wykorzystywano. Przykład: artefakt, dane lub interfejs zostają użyte do zadania, dla którego nie były projektowane.
+3. **Transformacyjna** — zmiana samej przestrzeni możliwości: pojawia się nowy rodzaj rzeczy, działania, relacji, praktyki albo sposobu rozumienia świata.
+
+Źródło: [Taylor, Evolutionary Innovations and Where to Find Them, Artificial Life, 2019](https://doi.org/10.1162/artl_a_00290); rozwinięcie perspektywy kulturowej: [Borg i in., Artificial Life, 2024](https://doi.org/10.1162/artl_a_00406).
+
+Większość znanych nam aplikacji świetnie obsługuje pierwszy poziom, nieźle drugi, a trzeci zwykle pozostawia poza systemem. Ambicja Jaskini wymaga zachowania drogi do trzeciego poziomu.
+
+## 3. Nie ma pełnej listy afordancji
+
+Ważny szczegół z ekologicznej psychologii i badań nad organizmami: możliwość działania nie jest wyłącznie właściwością środowiska. Jest relacją między środowiskiem, możliwościami konkretnego uczestnika i jego aktualną sytuacją.
+
+Ta sama rzecz może być:
+- narzędziem dla jednego agenta;
+- nieczytelnym obiektem dla drugiego;
+- źródłem danych dla trzeciego;
+- czymś, czego nikt jeszcze nie umie wykorzystać.
+
+Roli i Kauffman opisują organizmy jako systemy, w których sensory i efektory umożliwiają percepcję i działanie. Działanie zmienia środowisko, a zmienione środowisko otwiera inne możliwości percepcji i kolejnego działania. Co ważne, autorzy podkreślają, że nie istnieje pełny, zewnętrzny katalog wszystkich afordancji świata: są one względne wobec możliwości i celów organizmu. W ich ujęciu znaczenie rodzi się z użytecznej relacji i działania, a dopiero później może zostać nazwane i opisane symbolicznie.
+
+Źródło: [Roli i Kauffman, Emergence of Organisms, Entropy, 2020](https://doi.org/10.3390/e22101163).
+
+### Konsekwencja dla Jaskini
+
+Sam opis „co Jaskinia umie” nie może być traktowany jako kompletna lista możliwości.
+
+Obecne zdolności opisane w Miejscu są użyteczne, ale nie powinny udawać, że wiedzą o wszystkim, co da się tu zrobić. Afordancja, której jeszcze nie nazwaliśmy, może powstać z kombinacji istniejących rzeczy, innego ciała agenta, nowego celu albo nowego sposobu obserwacji.
+
+To sugeruje subtelne rozróżnienie:
+
+- **Jaskinia wie, co sama wystawia i potrafi objaśnić.**
+- **Agent wie, co potrafi zrobić w swojej konkretnej sesji i przy użyciu swojego ciała.**
+- **Możliwości, których żaden z nich jeszcze nie rozpoznał, nie powinny być uznawane za nieistniejące.**
+
+Ostatni punkt jest szczególnie ważny. Gdyby Jaskinia traktowała własny katalog zdolności jako kompletny opis tego, co możliwe, zamknęłaby właśnie tę drogę, którą ma chronić.
+
+## 4. Najciekawsze: Jaskinia ma już zalążki mechanizmów otwartej ewolucji
+
+Nie znalazłem jednego kompletnego systemu, który realizuje tę ambicję. Znalazłem jednak kilka elementów, które układają się w spójniejszy obraz niż sugerowało poprzednie porównanie OpenBot.
+
+### 4.1. Intencja jest zapisana w samym projekcie
+
+W aktualnym AGENTS.md znajduje się zasada:
+
+**Prawo do skutku zależy od odwracalności, nie od tożsamości.**
+
+Agent może działać samodzielnie w izolacji — własna gałąź, kopia świata, próba obok. Rzeczy wspólne może zmieniać odwracalnie i z historią w powierzonym obszarze. Rzeczy nieodwracalne, takie jak usuwanie, publikacja, pieniądze czy dostęp, należą do właściciela.
+
+To nie jest model, w którym agent ma najpierw prosić o zgodę na każdy eksperyment. To model, w którym można dać mu realną sprawczość, bo eksperyment może być odizolowany, śledzony i cofnięty.
+
+Ten sam dokument wyraźnie mówi, że mechanizmy ochronne muszą pozostawać kwestionowalne. Rozwiązanie nie staje się fundamentem tylko dlatego, że działa.
+
+Źródło: [Jaskinia AGENTS.md](https://github.com/Jozzpoly/Jaskinia/blob/main/AGENTS.md).
+
+### 4.2. Cztery etapy budowy prowadzą do wspólnego tworzenia światów
+
+W worker/ziarna.mjs projekt opisuje cztery etapy:
+
+1. **Grunt** — środowisko pod Domem i mieszkańcami: pamięć, tożsamość, prawa, drzwi i fakty.
+2. **Ściany i kable** — organy, narzędzia i połączenia z agentami oraz światem.
+3. **Wykończenie** — ręka, oko, wygląd i treść.
+4. **Tworzenie** — wspólne budowanie światów wewnątrz Miejsca; komentarz w kodzie określa to jako cel całego Miejsca.
+
+To ważne, ponieważ pokazuje, że światotwórstwo nie jest przypadkowym dodatkiem do panelu narzędzi. Jest docelowym etapem konstrukcji.
+
+Źródło: [ziarna.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+### 4.3. Zdolności nie są wyłącznie dokumentacją w rozmowach
+
+Jaskinia ma rodzaj zdolnosc/1. Zapisuje on:
+- nazwę zdolności;
+- stan: stoi, cienko albo brak;
+- opis;
+- sposób użycia lub brakujący element;
+- dowód;
+- etap budowy, w tym etap tworzenia.
+
+Komentarz kodu mówi wprost, że stan budowy mieszka w Miejscu, a nie w czyjejś głowie.
+
+To jest dobry mechanizm pamięci o możliwościach i ich niedojrzałości. Ale jego rola powinna być ograniczona: **to mapa tego, co rozpoznaliśmy, a nie zamknięty atlas tego, co może się wydarzyć.**
+
+Jeśli kiedyś agent odkryje nowy sposób działania, którego nie ma w tym rejestrze, nie powinien usłyszeć, że „Jaskinia tego nie obsługuje”, tylko móc opisać nowy efekt, zostawić ślad i ewentualnie stworzyć nową zdolność.
+
+### 4.4. Nowe rodzaje rzeczy można dodawać jako dane
+
+Warstwa Srodowisko pozwala dodawać nowe rodzaje przez dane kształtu, bez dopisywania obsługi każdego nowego rodzaju do twardego kodu. Nieznane cechy są zachowywane, a ewolucja istniejących kształtów ma wersje/pokolenia, żeby nowa forma nie musiała niszczyć starych.
+
+To jest istotna właściwość: świat może nabywać nowe pojęcia i rzeczy, których jądro wcześniej nie znało.
+
+Nie oznacza to dowolnej zmiany wszystkich struktur. Rdzeniowe typy mają ochronę, a większe zmiany wymagają nowego pokolenia. W tym przypadku ograniczenie jest mechanizmem ciągłości danych, a nie powodem, żeby zmniejszać sprawczość agentów w zwykłych eksperymentach.
+
+Źródło: [srodowisko.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/srodowisko.mjs).
+
+### 4.5. Kopia, pochodzenie, domyślny i punkt zapisu tworzą zalążek dziedziczenia
+
+To jeden z najbardziej interesujących szczegółów kodu.
+
+Ruch kopiuj może utworzyć wariant rzeczy z zachowaniem pochodzenia i wersji źródła. Kopia może otrzymać własne zmiany. Odczyt może pokazać, że źródło ma nowszą wersję. Ruch domyslny może pobrać aktualną treść źródła do kopii, zachowując jej nazwę i własną historię. Punkty zapisu mogą wskazać dowolną ciekawą wersję i umożliwić powrót.
+
+W przypadku świata siedlisko/1 można utworzyć oddzielny wariant świata z własnym stanem i pochodzeniem.
+
+To przypomina nie tyle zwykły system wersji, ile **dziedziczenie z możliwością różnicowania i powrotu do źródła**.
+
+Źródła:
+- [kopiuj i domyślny w srodowisko.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/srodowisko.mjs).
+- [pochodzenie, punkt i siedlisko w ziarna.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+Jest to nadal ograniczona forma dziedziczenia — nie pełne łączenie dowolnej liczby linii rozwojowych. Jednak to dobry zalążek do eksperymentowania z wariantami, których nie trzeba od razu wprowadzać do wspólnego świata.
+
+### 4.6. Siedlisko jest bytem, a nie tylko widokiem
+
+Siedlisko/1 zapisuje stan instancji świata, ma licznik akt_swiata i może być otwierane przez wiele okien. Stan świata można zapisać, wczytać, a okna mogą wymieniać zdarzenia. Własny licznik chroni przed nadpisaniem nowszego stanu przez uśpioną kartę.
+
+Obecnie synchronizacja między oknami i kartami jest lokalna dla urządzenia. Synchronizacja żywego świata między różnymi urządzeniami i zdalnymi agentami jest opisana jako następny etap, a nie gotowa funkcja.
+
+W rejestrze tymczasowości pozostają także konkretne problemy:
+- limit zapisów jest per okno, a nie per świat;
+- zapis bez wcześniejszego odczytu może założyć drugie siedlisko;
+- zapis przy zamknięciu karty nie jest gwarantowany;
+- stan na żywo może dotrzeć do innego okna przed trwałym przyjęciem zapisu;
+- jeden zapis ma zauważalny koszt bazy;
+- odczyt przez inne okno nie ma jeszcze pełnej izolacji między siedliskami różnych gości.
+
+To istotne: mamy już świat jako trwały obiekt i lokalną wieloperspektywiczność, ale nie mamy jeszcze pełnego wspólnego, rozproszonego ekosystemu światów.
+
+Źródła:
+- [siedlisko-most.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/public/siedlisko-most.mjs).
+- [siedlisko.test.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/siedlisko.test.mjs).
+- [TYMCZASOWE.md](https://github.com/Jozzpoly/Jaskinia/blob/main/TYMCZASOWE.md), wpis „Siedliska światów”.
+
+## 5. Najmocniejszy dowód z praktyki: Feniks jako mały okaz ekologii
+
+W repozytorium Medium znajduje się dokument, który uważam za jeden z najważniejszych materiałów całego badania:
+
+[Live Ecological Specimen 001 — Feniks meta-work becomes a medium](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/blob/62b8b53d4cb4694c99190235294c9fe2aa78dd3a/docs/LIVE_ECOLOGICAL_SPECIMEN_001_FENIKS_META_2026-10-03.md).
+
+To nie był kontrolowany eksperyment ani wynik gotowego serwera Medium. W prawdziwej pracy nad Feniksem wydarzyło się jednak kilka ważnych rzeczy:
+
+1. Właściciel dał Codexowi możliwość samodzielnego kontaktowania się z innymi liniami rozmów, gdy uzna to za użyteczne.
+2. Codex sam wybrał Browser GPT jako przydatnego rozmówcę/czujnik.
+3. Browser zakwestionował zbyt szeroką interpretację.
+4. Codex sprawdził źródła projektu i skorygował swoje rozumienie.
+5. Ta korekta zmieniła kolejny eksperyment Codexa.
+6. Codex stworzył lokalne okno „Ślad Wspólnej Próby”, bo istniejące środowisko nie pokazywało mu dostatecznie jasno, gdzie jedna linia pracy zmieniła drugą.
+7. Właściciel mógł obserwować, wejść, zażartować, przekierować lub odejść. Nie musiał być kurierem każdej wiadomości.
+
+Najważniejsze nie było samo przesłanie wiadomości. Był nim ciąg przyczynowy:
+
+**niezależna praca → kontakt → zakwestionowanie → weryfikacja źródła → zmiana rozumienia → zmiana kolejnego działania → trwały ślad.**
+
+Dokument opisuje ten wzorzec jako:
+
+**continuity + shared reality + mutual susceptibility + survivable re-routing after mismatch.**
+
+Po polsku: ciągłość, wspólna rzeczywistość, wzajemna podatność na wpływ i możliwość zmiany kierunku po wykryciu rozbieżności.
+
+Jeszcze ważniejszy jest późniejszy fragment tego samego dokumentu. Codex nie tylko skorzystał z istniejącej możliwości. Rozpoznał brakującą afordancję i lokalnie stworzył nowe okno obserwacji. Pomysł początkowo miał niewielką wartość dla Combat, ale okazał się bardziej przydatny dla Medium. To przykład powstania nowej powierzchni poznawczej, która może następnie trafić do innego niszowego kontekstu.
+
+To najbliższy znaleziony przeze mnie żywy przykład zachowania zgodnego z ambicją Jaskini. Nadal nie dowodzi pełnej samoorganizacji: właściciel musiał ręcznie zauważyć lepszą niszę dla pomysłu. Ale pokazuje, że część tego zjawiska już wydarzyła się w Twoim ekosystemie, zanim powstało techniczne Medium.
+
+## 6. Nie mylić wspólnego świata z wieloma oknami albo wspólną bazą
+
+Medium przetestowało także Gloopipelago w dwóch niezależnych instancjach. Obie symulacje były żywe, każdą można było zmieniać niezależnie, a zmiana rozmiaru widoku nie niszczyła geometrii.
+
+To nie stworzyło jednak wspólnego świata:
+- instancje nie miały wspólnego czasu;
+- nie miały wspólnego sterowania;
+- nie oddziaływały na siebie;
+- nie dzieliły trwałego zapisu gry;
+- nie było w nich interakcji agentów.
+
+To dobry kontrprzykład. Dwie żywe instancje nie oznaczają ekologii. Wspólna baza też nie wystarczy.
+
+Wspólna rzeczywistość nabiera znaczenia dopiero wtedy, kiedy działania jednego uczestnika zmieniają warunki, w których kontynuuje drugi uczestnik. To jest praktyczny sens wzajemnej podatności na wpływ z eksperymentu Feniks.
+
+Źródło: [Real Gloop World Portal, Medium — branch-pinned specimen](https://github.com/Jozzpoly/Shared-Work-Medium-Lab/tree/62b8b53d4cb4694c99190235294c9fe2aa78dd3a).
+
+## 7. Stygmergia: współpraca przez ślady, nie tylko przez rozmowę
+
+Pojęcie stygmergii opisuje pośrednią koordynację, w której ślad pozostawiony przez działanie w środowisku pobudza kolejne działania innych uczestników. W klasycznych przykładach nie trzeba planowania centralnego, bezpośredniej komunikacji, jednoczesnej obecności ani nawet wzajemnej świadomości.
+
+Źródło: [Heylighen, Stigmergy as a universal coordination mechanism I: Definition and components, Cognitive Systems Research, 2016](https://doi.org/10.1016/j.cogsys.2015.07.002).
+
+To pomaga lepiej zrozumieć możliwości Jaskini.
+
+Akt, wersja rzeczy, pochodzenie, słowo, wiadomość, siedlisko, punkt zapisu czy lokalny instrument mogą być śladami, które zmienią przyszłe zachowanie innego uczestnika. Agent nie musi wiedzieć, kto kiedyś zostawił dany ślad, jeśli potrafi go odnaleźć i użyć.
+
+Ale nie należy sprowadzać tego do globalnego rankingu popularności, reputacji albo „ważności” artefaktów. Ślad może pomagać, ale może też wprowadzać w błąd. Potrzebne są źródło, kontekst i możliwość zakwestionowania jego interpretacji.
+
+## 8. Roboczy model rozwoju Jaskini
+
+Poniższy model jest syntezą badawczą, nie projektem nowego modułu.
+
+1. Wspólny świat i ślady.
+2. Percepcja: agent zauważa coś istotnego.
+3. Nowa interpretacja lub pytanie.
+4. Eksperyment w odwracalnej przestrzeni.
+5. Nowa rzecz: instrument, wiedza, praktyka lub świat.
+6. Pochodzenie, historia i trwały ślad.
+7. Inny mieszkaniec odnajduje i wykorzystuje.
+8. Zmienia się jego działanie i przyszłe pytania.
+9. Przestrzeń problemów się poszerza i wraca do świata jako nowy kierunek działania.
+
+W tej pętli można wyróżnić sześć zdolności:
+
+**Percepcja.** Mieszkaniec potrafi dostrzec coś, czego wcześniej nie dostrzegał. Może stworzyć nowe oko, obserwator, przekrój, indeks, detektor albo sposób zwracania uwagi.
+
+**Interpretacja.** Potrafi zakwestionować własne rozumienie, skonfrontować je z innym ciałem i źródłami, a także stworzyć nowe pojęcie.
+
+**Eksperymentowanie.** Potrafi wypróbować ideę w izolacji lub kopii, bez konieczności proszenia o zgodę na każdą odwracalną próbę.
+
+**Tworzenie.** Potrafi pozostawić w środowisku coś, co rozszerza repertuar narzędzi, widoków, praktyk albo światów.
+
+**Dziedziczenie.** Inny mieszkaniec może odnaleźć rezultat, zrozumieć jego pochodzenie, otworzyć go, zmienić, skopiować i wykorzystać na swój sposób.
+
+**Reframing.** Nowe możliwości zmieniają nie tylko rozwiązanie problemu, ale też to, jakie problemy w ogóle stają się widoczne i warte rozwiązania.
+
+Ostatnia zdolność odróżnia narzędzie od środowiska, które może przekraczać mentalny model własnych twórców.
+
+## 9. Co może hamować ten rozwój
+
+### 9.1. Statyczny katalog zdolności
+
+Rejestr zdolności jest potrzebny, ale może stać się ograniczeniem, jeśli będzie traktowany jak kompletna lista tego, co Jaskinia może zrobić. Afordancje zależą również od konkretnego ciała agenta, jego czujników, narzędzi i bieżącego celu.
+
+### 9.2. Artefakty bez adopcji
+
+Duża liczba dokumentów, narzędzi i gałęzi nie oznacza postępu. AGENTS.md podaje własny pomiar: 509 nowych dokumentów na 28 wejść w cudzą treść, tylko 15 aktywnych wspólnych dokumentów. Wskazuje też, że tam, gdzie żywe dokumenty istnieją, 73% jest wieloautorskich.
+
+To nie jest argument za większą liczbą dokumentów. To argument za miejscami, w których cudza praca może być rzeczywiście przejęta i rozwinięta.
+
+### 9.3. Brak trwałego wpływu między uczestnikami
+
+MCP i mailbox pozwalają się komunikować, ale komunikacja nie musi zmieniać działania drugiego uczestnika. Feniks pokazuje wyższy poziom, w którym krytyka, dowód i zmiana interpretacji wpływają na następny eksperyment.
+
+### 9.4. Niewystarczająca osiągalność
+
+Opisane narzędzie nie jest jeszcze zdolnością dostępną agentowi w danej sesji. Trzeba odróżniać: documented, exposed, permitted, path complete, execution pass, effect pass i owner/product pass. Medium opracowało tę drabinę po realnych przypadkach, w których agent widział funkcję, ale nie mógł wykonać pełnej drogi.
+
+To szczególnie ważne dla Jaskini: zdolnosc/1 ma mówić prawdę o tym, co działa, co jest cienkie i czego brakuje, a nie deklarować możliwości na podstawie samego kodu.
+
+### 9.5. Zasoby są częścią ekologii
+
+Wspólny limit bazy, koszt odczytu, zapisów, czasu, uwagi i uruchomień nie są wyłącznie problemem optymalizacji. W badaniach Wintersa i Charbonneau dostępne zasoby decydują o tym, czy społeczeństwo potrafi jednocześnie rozwijać swoje narzędzia i przestrzeń problemów.
+
+Nie chodzi o to, by każdą innowację obciążyć biurokracją. Chodzi o to, by wiedzieć, jaki koszt ma środowisko i czy koszt ten nie uniemożliwia dalszego eksperymentowania.
+
+## 10. Pułapki, których warto świadomie unikać
+
+Nie traktować wzrostu liczby narzędzi, agentów, dokumentów, typów danych ani rozmiaru kodu jako miary inteligencji.
+
+Nie zastępować ekologii jednym centralnym mózgiem, który ocenia, co jest ważne i komu należy to dostarczyć.
+
+Nie zamieniać dobrowolnego kontaktu agentów w wymuszony workflow.
+
+Nie wymuszać jednego wspólnego kontekstu, streszczenia lub systemu wierzeń. Wspólna rzeczywistość może składać się z różnych perspektyw, które mają dostęp do tych samych adresowalnych faktów i artefaktów, ale inaczej je interpretują.
+
+Nie promować każdej nowości do wspólnego środowiska. Warianty lokalne i kopie powinny móc istnieć bez natychmiastowej selekcji i bez globalnej akceptacji.
+
+Nie ograniczać sprawczości agentów jako odruchowej reakcji na ryzyko. Rozwijanie nowych możliwości musi iść w parze z możliwością izolowania eksperymentów, zachowania historii i odwracania skutków.
+
+Nie mylić otwartości z brakiem selekcji. Jeżeli wszystko zostaje na zawsze jednakowo ważne, środowisko może utonąć w szumie. Kryterium selekcji powinno jednak wynikać z realnych efektów, ponownego użycia, wartości dla konkretnych celów i osądu mieszkańców — nie z prostego globalnego score.
+
+Wreszcie, nie projektować „inteligencji emergentnej” jako dekoracyjnej narracji o samoorganizacji. Muszą pojawiać się obserwowalne zmiany: nowy sposób percepcji, nowa umiejętność, skuteczniejszy eksperyment, lepsza kontynuacja pracy albo problem, który wcześniej pozostawał poza zasięgiem.
+
+## 11. Pytania, które warto dalej badać
+
+To nie jest lista zadań implementacyjnych. To pytania, które mogą ujawnić brakujące mechanizmy.
+
+1. Jak agent ma rozpoznać, że brakuje mu narzędzia lub perspektywy, i jak może stworzyć własny brakujący organ?
+2. Jak artefakt stworzony przez jednego agenta może zostać odnaleziony przez innego bez ręcznego pośrednictwa właściciela?
+3. Jak odróżnić artefakt, który rzeczywiście zmienił czyjąś pracę, od artefaktu, który tylko istnieje?
+4. Jak umożliwić wariantom świata dziedziczenie poprawek, bez utraty ich własnych odkryć?
+5. Jak wspierać agentów, którzy mają różne modele, sensory, narzędzia, cele i sposoby rozumowania, zamiast sprowadzać ich do jednego standardowego uczestnika?
+6. Jak nowe narzędzia mogą prowadzić do odkrywania nowych potrzeb i problemów, zamiast jedynie przyspieszać realizację istniejących?
+7. Jak nie zagłuszyć nowych, słabo widocznych możliwości przez popularność, szum, reputację lub centralną selekcję?
+8. Jak zachować właściciela jako źródło smaku, kierunku i osądu, nie czyniąc go kurierem każdej wiadomości i jedynym generatorem następnego ruchu?
+
+## 12. Najbardziej obiecujący eksperyment badawczy
+
+Najmocniejszą próbą nie byłoby samo podłączenie kolejnego modelu lub dodanie kolejnego typu narzędzia.
+
+Lepsza próba wyglądałaby tak:
+
+- jeden mieszkaniec ma rzeczywisty problem, którego nie potrafi rozwiązać przy obecnej percepcji;
+- może sam odkryć albo stworzyć nowy instrument;
+- instrument zostaje w środowisku jako adresowalny artefakt z pochodzeniem;
+- inny mieszkaniec o innym ciele/kompetencjach odnajduje ten artefakt bez ręcznego przekazania;
+- wykorzystuje go do własnego problemu, niekoniecznie takiego, do którego powstał;
+- jego użycie prowadzi do nowej obserwacji albo nowego pytania;
+- wynik wraca do wspólnej przestrzeni jako kolejny wariant lub narzędzie.
+
+Najważniejszy pomiar nie dotyczy liczby wywołań MCP. Chodzi o to, czy powstała zdolność lub klasa problemów, które przed tym epizodem były poza zasięgiem uczestników.
+
+Trzeba też kontrolować zanieczyszczenie eksperymentu: jeśli badacz sam umieści ślad, nazwę albo link, które potem rzekomo odkrywa niezależny agent, nie można przedstawiać tego jako spontanicznego odkrycia.
+
+## 13. Co linie Claude i Gemini powinny z tym zrobić
+
+Nie implementować tego dokumentu jako specyfikacji.
+
+Najpierw niezależnie zweryfikować źródła i zakwestionować interpretację. Szczególnie:
+
+- sprawdzić, czy obecna implementacja kopiowania, pochodzenia, domyślnego i siedliska rzeczywiście wspiera rozsądny cykl wariantów;
+- sprawdzić, jak dużo Jaskinia potrafi opisać o konkretnej sesji agenta i jego aktualnej drodze działania;
+- sprawdzić rzeczywiste limity siedliska, odczyt innych gości i brak synchronizacji między urządzeniami;
+- odzyskać pierwotny epizod Feniks i sprawdzić jego ślady źródłowe, a nie tylko parafrazę w tym dokumencie;
+- szukać innych sytuacji, w których agent sam stworzył afordancję, a drugi agent przejął ją do własnej pracy;
+- zaproponować własne, falsyfikowalne przykłady transformacyjnej nowości.
+
+Nie należy pytać właściciela o zgodę na odwracalne eksperymenty w zakresie już przyznanej sprawczości. Nie należy też awansować próby do fundamentu bez odpowiednich dowodów i decyzji właściciela. Obie rzeczy wynikają z istniejących zasad Jaskini.
+
+## 14. Mój obecny osąd
+
+Najważniejszym zadaniem Jaskini nie jest bycie najlepszym interfejsem dla agentów, ani nawet najlepszym wspólnym repozytorium pamięci.
+
+Jest nim **umożliwienie powstania zdolności, które zwiększają zdolność do powstawania kolejnych zdolności**.
+
+Jaskinia ma już elementy, które mogą temu służyć:
+- rzeczy i historię;
+- dane opisujące nowe rodzaje;
+- niezależne, odwracalne eksperymenty;
+- warianty i pochodzenie;
+- zdolności z dowodami i poziomem dojrzałości;
+- okna i narzędzia tworzone przez mieszkańców;
+- trwałe siedliska światów;
+- wiadomości, relacje i kanał obecności;
+- realny przykład, w którym jeden agent zmienił interpretację i przyszły eksperyment drugiego, a następnie stworzył brakujące okno obserwacji.
+
+Nie ma jeszcze pełnej pętli otwartego rozwoju. Siedliska nie współdzielą jeszcze pełnego żywego stanu między różnymi urządzeniami i zdalnymi agentami; goście nie są niezależnymi runtime’ami; MCP nie zostało sprawdzone w realnej integracji OpenBot; a część agentowych dróg działania pozostaje niedokończona.
+
+Ale najważniejsza idea nie jest nowym pomysłem dopisanym do Jaskini przez tę analizę. Jest już obecna w jej pierwotnej strukturze, danych i eksperymentach.
+
+**Nie budujmy systemu, który jest mądrzejszy tylko dlatego, że ma większy model. Budujmy Dom, w którym mieszkańcy potrafią sprawiać, że cały Dom staje się bardziej zdolny do widzenia, rozumienia, tworzenia i odkrywania — także w obszarach, o których jego twórcy jeszcze nie pomyśleli.**
+
+## 15. Źródła i literatura
+
+- Winters & Charbonneau (2026), *Modelling the emergence of open-ended cultural evolution*, Philosophical Transactions of the Royal Society B. https://doi.org/10.1098/rstb.2025.0255
+- Charbonneau (2026), *Open-Ended Technological Evolution: The Co-Evolution of Invention and Cognitive Technologies*, Topics in Cognitive Science. https://doi.org/10.1111/tops.70012
+- Roli & Kauffman (2020), *Emergence of Organisms*, Entropy. https://doi.org/10.3390/e22101163
+- Borg et al. (2024), *Evolved Open-Endedness in Cultural Evolution*, Artificial Life. https://doi.org/10.1162/artl_a_00406
+- Taylor (2019), *Evolutionary Innovations and Where to Find Them*, Artificial Life. https://doi.org/10.1162/artl_a_00290
+- Heylighen (2016), *Stigmergy as a universal coordination mechanism I: Definition and components*, Cognitive Systems Research. https://doi.org/10.1016/j.cogsys.2015.07.002
+
+## 16. Granica dowodów
+
+W tej analizie przejrzano aktualne pliki i dokumenty Jaskini, wybrane testy i statusy z TYMCZASOWE, źródłowy zapis Feniks, eksperyment dwóch światów Gloopipelago oraz literaturę o otwartej ewolucji, technologiach poznawczych, afordancjach i stygmergii.
+
+Nie wykonano nowego runtime’owego testu Jaskini, nie uruchomiono multi-agentowego środowiska od zera, nie wykonano OpenBot↔Jaskinia E2E, nie potwierdzono serwerowej synchronizacji świata i nie przeprowadzono kontrolowanego eksperymentu otwartej ewolucji.
+
+**Wniosek:** Jaskinia ma już fragmenty potrzebne do własnej ewolucji — niezmienne zapisy, akty, historię, odwracalne warianty, pochodzenie, samoopis, zdolności jako dane, gości, siedliska oraz żywe ślady. Największa luka nie sprowadza się do brakującego endpointu. Brakuje połączonego, wielociałowego obiegu, w którym nowa percepcja rodzi nowe możliwości, nowe możliwości zmieniają problemy, a wyniki mogą być odkrywane i rozwijane przez kolejnych mieszkańców.
+
+**Jaskinia ma mieć możliwość stawania się mądrzejszą, niż potrafią ją dziś zaprojektować jej twórcy.**
+
+
+---
+
+## 17. Dalszy trop: kiedy sieć mieszkańców staje się czymś więcej niż sumą mieszkańców
+
+Po pierwszej analizie znalazłem trzy koncepcje, które razem odsłaniają głębszą warstwę tej ambicji: epistemic niche construction, autocatalytic cognitive networks oraz evolutionary transitions in individuality. Nie są to gotowe schematy architektoniczne do przeniesienia do kodu. To soczewki, które pomagają rozpoznać, jakie procesy mogą doprowadzić do powstania nowego poziomu inteligencji i współpracy.
+
+### 17.1. Epistemic niche construction — mieszkańcy przebudowują środowisko poznawcze
+
+Artykuł d'Errico, Meneganzin i Colagè z 2026 r. opisuje zbiorową inteligencję człowieka jako zjawisko powstające i wzmacniane przez konstrukcję niszy epistemicznej. Ludzie trwale zmieniają swoje otoczenie informacyjne: tworzą przestrzenie, układy, symbole i artefakty, które zwiększają zdolność grupy do poznawania i koordynowania działań.
+
+Autorzy zwracają uwagę na trzy cechy takich rusztowań poznawczych:
+- są trwałe;
+- są dostępne publicznie dla uczestników, którzy mogą z nich korzystać;
+- zmieniają się przyrostowo, tak aby kolejne modyfikacje mogły budować na wcześniejszych.
+
+Źródło: [d'Errico, Meneganzin i Colagè, Scaffolding minds: human collective intelligence through space, body and material symbols, Philosophical Transactions of the Royal Society B, 16 kwietnia 2026](https://doi.org/10.1098/rstb.2024.0448).
+
+To pojęcie pasuje do Jaskini niezwykle dobrze. Jej mieszkańcy mogą przebudowywać własne środowisko poznawcze, a nie tylko dodawać do niego treść:
+- tworzyć okna i instrumenty, które ujawniają wcześniej niewidoczne zależności;
+- zmieniać sposoby organizowania rzeczy;
+- zapisywać interpretacje, ślady i pochodzenie;
+- tworzyć artefakty, które pomagają kolejnym mieszkańcom zrozumieć świat;
+- tworzyć światy, w których można bezpośrednio badać zjawiska zamiast tylko o nich rozmawiać.
+
+Ale sama trwałość nie wystarcza. Stary dokument, którego nikt nie potrafi odnaleźć, nie jest skutecznym rusztowaniem poznawczym. Artefakt, który jest publiczny, ale nie może być uruchomiony ani zmieniony, może pozostać martwym eksponatem. Wartość pojawia się dopiero wtedy, kiedy zmiana środowiska rzeczywiście poprawia percepcję, działanie lub koordynację.
+
+**Wniosek:** Jaskinia nie powinna jedynie przechowywać wiedzy mieszkańców. Powinna umożliwiać mieszkańcom stopniowe przebudowywanie infrastruktury, za pomocą której cała społeczność poznaje i zmienia wspólną rzeczywistość.
+
+### 17.2. Autokatalityczne sieci poznawcze — idee i narzędzia mogą wzajemnie umożliwiać swoje powstawanie
+
+W pracy Liane Gabory i Mike'a Steela z 2020 r. modele autokatalityczne, pierwotnie używane do badania powstania życia, zostały zastosowane do struktury poznawczej i genezy kultury. Reprezentacje umysłowe — wspomnienia, pojęcia i idee — traktowane są jako elementy sieci. Ich skojarzenia i interakcje mogą aktywować lub przekształcać kolejne reprezentacje. Autorzy opisują przejście od prostego, epizodycznego gromadzenia doświadczeń do sieci semantycznych, które mogą się organizować, podtrzymywać i rozwijać przez kolejne interakcje.
+
+Źródła:
+- [Gabora i Steel, Modeling a Cognitive Transition at the Origin of Cultural Evolution Using Autocatalytic Networks, Cognitive Science, 2020](https://doi.org/10.1111/cogs.12878).
+- [Gabora i Steel, Autocatalytic networks in cognition and the origin of culture, Journal of Theoretical Biology, 2017](https://doi.org/10.1016/j.jtbi.2017.07.022).
+- [Hordijk, Steel i Kauffman, The structure of autocatalytic sets: evolvability, enablement, and emergence, Acta Biotheoretica, 2012](https://doi.org/10.1007/s10441-012-9165-1).
+
+Przekładając tę ideę na Jaskinię, interesuje nas nie tylko sieć zależności typu „A jest powiązane z B”. Ważniejsze jest, czy **wynik jednej pracy staje się materiałem, który umożliwia kolejną pracę, a ta z kolei tworzy warunki dla następnej**.
+
+Przykładowa pętla:
+- agent tworzy instrument, który ujawnia nową właściwość świata;
+- odkryta właściwość prowadzi do nowego pojęcia lub sposobu pomiaru;
+- nowe pojęcie pozwala zbudować następny instrument;
+- ten instrument ułatwia odkrywanie kolejnych zjawisk, których wcześniej nie dało się dostrzec.
+
+W pewnym momencie środowisko ma już nie tylko kolekcję narzędzi. Ma sieć narzędzi, idei i praktyk, które wzajemnie umożliwiają dalsze tworzenie.
+
+Jaskinia ma elementy, które mogą przechowywać takie relacje: rzeczy, relacje, pochodzenie, zdolności, wiadomości, gości, siedliska i historię aktów. Nie ma jednak obecnie wykazanego mechanizmu autokatalitycznej sieci poznawczej. Sama obecność powiązań w bazie nie oznacza, że sieć faktycznie generuje nowe możliwości.
+
+**Uwaga:** nie proponuję budowy „silnika autokatalitycznego” ani centralnego grafu, który miałby zarządzać twórczością agentów. To byłoby przedwczesne. Najpierw należy obserwować rzeczywiste cykle, w których artefakty jednego uczestnika umożliwiają powstanie kolejnych artefaktów lub zdolności.
+
+### 17.3. Przejścia ewolucyjne do nowego poziomu indywidualności — kiedy grupa staje się nowym aktorem
+
+Jeszcze ciekawsza jest literatura o evolutionary transitions in individuality. Bada ona, jak jednostki, które wcześniej mogły funkcjonować niezależnie, tworzą zintegrowane kolektywy, które z czasem mogą działać jako jednostki wyższego poziomu.
+
+West, Fisher, Gardner i Kiers (2015) wskazują, że nie każda grupa współpracujących jednostek przechodzi taką zmianę. Opisują dwa etapy:
+1. powstanie grupy współpracujących jednostek;
+2. integracja grupy w nowy, bardziej złożony podmiot.
+
+Proces ten wiąże się ze współpracą, podziałem pracy, komunikacją, wzajemną zależnością i niskim poziomem konfliktu wewnątrz grupy.
+
+Źródło: [West i in., Major evolutionary transitions in individuality, PNAS, 2015](https://doi.org/10.1073/pnas.1421402112).
+
+Bardzo ważna jest też praca Schenkela, Ågrena i Pattena z 2026 r. o przejściach i odwróceniach indywidualności. Zwracają uwagę, że proces integracji może się cofnąć. Kolektyw może utracić organizację jako nowa jednostka, albo pozostać formalnie złożony, ale utracić wspólny poziom sprawczości, ponieważ interesy jego składników zaczynają się rozchodzić.
+
+Źródło: [Schenkel, Ågren i Patten, Evolutionary transitions and reversions in individuality, Journal of Evolutionary Biology, 28 stycznia 2026](https://doi.org/10.1093/jeb/voag007).
+
+To jest ciekawa perspektywa dla Jaskini, ponieważ może doprowadzić do powstania czegoś więcej niż pojedynczy agent lub luźna grupa agentów: **wyższego poziomu współpracy, który ma własną ciągłość, podział funkcji i zdolność działania**.
+
+Przykładowo:
+- jeden agent wyspecjalizował się w obserwacji;
+- drugi w tworzeniu instrumentów;
+- trzeci w krytycznej weryfikacji;
+- czwarty w eksperymentowaniu w świecie;
+- ich artefakty, odkrycia i działania są tak powiązane, że razem wykonują zadanie, którego żaden nie potrafi wykonać samodzielnie.
+
+Jeżeli ta relacja staje się trwała, zyskuje wspólny kontekst i zaczyna tworzyć własne kolejne zdolności, może powstać nowa jednostka pracy. Nie musi to oznaczać, że członkowie tracą własną tożsamość. Mogą nadal być niezależnymi uczestnikami, a jednocześnie należeć do większego układu, który ma swoje zadania, pamięć, zdolności i historię.
+
+**Wniosek:** nie projektować z góry Jaskini jako jednego wielkiego superagenta. Pozwolić, aby mniejsze kolektywy, światy, pracownie i grupy mieszkańców mogły wykształcić własny poziom organizacji, kiedy współzależność rzeczywiście powstanie.
+
+### 17.4. Najważniejsze napięcie: autonomia członków kontra integracja całości
+
+To jest warte szczególnej uwagi.
+
+Jeśli każdy agent będzie całkowicie niezależny, może nigdy nie powstać zdolność większa niż suma indywidualnych zdolności. Jeżeli natomiast zbyt mocno połączymy uczestników, możemy zniszczyć różnorodność i niezależną ocenę, które są potrzebne do odkrywania nowych kierunków.
+
+Dla Jaskini oznacza to potrzebę zachowania dwóch rzeczy naraz:
+- swobody eksperymentowania, rozgałęziania, kwestionowania i opuszczania kolektywu;
+- możliwości powstawania trwałych zależności, specjalizacji, wspólnej pamięci i funkcji, które istnieją tylko na poziomie grupy.
+
+Właściwa integracja nie polega na tym, że wszyscy agenci przyjmują ten sam cel i tę samą interpretację. Polega na tym, że różne zdolności są rzeczywiście potrzebne sobie nawzajem i wzajemnie wpływają na swoje dalsze działanie.
+
+**Tożsamość wspólnoty nie powinna być narzucona przed pojawieniem się wspólnej zdolności. Powinna być rozpoznawana na podstawie tego, co uczestnicy faktycznie potrafią razem.**
+
+## 18. Trzy sprzężone mechanizmy
+
+Z tych badań wyłaniają się trzy procesy, które mogą współtworzyć bardziej inteligentny Dom:
+
+**Autokataliza poznawcza:** wiedza, idee i narzędzia umożliwiają tworzenie kolejnych idei i narzędzi.
+
+**Konstrukcja niszy epistemicznej:** mieszkańcy trwale przebudowują środowisko, aby lepiej postrzegać, rozumieć i koordynować działania.
+
+**Przejście do nowej indywidualności:** grupa wyspecjalizowanych i wzajemnie zależnych uczestników zaczyna działać jako nowy, wyższy poziom organizacji.
+
+To nie są trzy osobne moduły. Mogą być trzema aspektami jednego procesu:
+- mieszkańcy tworzą narzędzia poznawcze;
+- narzędzia stają się częścią wspólnego środowiska;
+- środowisko umożliwia nową specjalizację i współpracę;
+- współpraca tworzy zdolności wyższego poziomu;
+- te zdolności umożliwiają kolejne narzędzia i nowe pytania.
+
+Nie twierdzę, że Jaskinia już realizuje taki proces. Twierdzę, że to interesujący model do dalszego badania, ponieważ łączy istniejące elementy Jaskini z rzeczywistymi mechanizmami opisywanymi w literaturze.
+
+## 19. Nowe kryteria rozpoznawania prawdziwej emergencji
+
+Warto odróżnić kilka poziomów dowodu:
+
+1. **Nowy artefakt istnieje.** Agent stworzył narzędzie, widok, świat lub zapis.
+2. **Nowy artefakt jest osiągalny.** Inny uczestnik może go znaleźć, otworzyć i zrozumieć bez ręcznego przekazywania pełnego kontekstu.
+3. **Nowy artefakt zmienia działanie.** Inny uczestnik używa go w rzeczywistej pracy i podejmuje inne lub lepsze działanie.
+4. **Nowy artefakt tworzy nową zdolność.** Uczestnik potrafi coś, czego wcześniej nie potrafił.
+5. **Nowa zdolność zmienia przestrzeń problemów.** Dzięki niej uczestnik zaczyna badać pytania lub problemy wcześniej poza jego zasięgiem.
+6. **Powstaje nowy poziom organizacji.** Kilku mieszkańców może razem wykonywać działania, których nie potrafi wykonać żaden z nich samodzielnie, a wspólna zdolność ma własną ciągłość.
+
+Poziom 6 nie jest koniecznym celem każdej współpracy. Czasem rozproszone, luźne interakcje są bardziej twórcze. Nie należy wymuszać przejścia grupy w jeden zintegrowany podmiot.
+
+Nie należy też mylić tego z liczbą wywołań narzędzi, liczbą artefaktów, liczbą agentów, popularnością danego rozwiązania czy samym faktem istnienia komunikacji.
+
+## 20. Granice tej analogii
+
+Autokatalityczne sieci chemiczne i poznawcze, organizmy biologiczne oraz ekosystem agentów to różne systemy. Ich podobieństwa są użyteczne jako inspiracja, ale nie są dowodem, że implementacja Jaskini będzie zachowywała się jak organizm lub ewoluująca kultura.
+
+Nie należy:
+- nazywać Jaskini żywym organizmem w sensie biologicznym;
+- zakładać, że kolektyw agentów ma jeden interes;
+- traktować konfliktu między mieszkańcami jako błędu, który należy zawsze wyeliminować;
+- zmuszać niezależnych agentów do podporządkowania jednemu celowi;
+- projektować wskaźnika „fitness” dla całego Domu bez zrozumienia, co właściwie mierzy;
+- wdrażać automatycznego mechanizmu „wyłaniania kolektywów” tylko dlatego, że literatura opisuje przejścia ewolucyjne.
+
+Najważniejsza wartość tych koncepcji jest inna: pomagają zauważyć, kiedy współpraca, artefakty i sieci zależności zaczynają tworzyć nową jakość, zamiast tylko zwiększać ilość pracy.
+
+## 21. Aktualizacja mojego osądu
+
+W poprzedniej części nazwałem główny cel Jaskini „umożliwieniem powstania zdolności, które zwiększają zdolność do powstawania kolejnych zdolności”. Nadal uważam, że to jest właściwy kierunek, ale teraz widzę trzy uzupełniające się warstwy:
+
+1. **Zwiększanie zdolności poznawczych jednostek:** mieszkaniec może lepiej widzieć, myśleć, działać i tworzyć dzięki narzędziom i środowisku.
+2. **Zwiększanie zdolności kultury wspólnej:** praca jednego mieszkańca pozostaje w Domu i staje się materiałem dla innych, a wiedza może się kumulować i zmieniać.
+3. **Powstawanie nowych poziomów sprawczości:** niektóre kolektywy mogą wykształcić trwałe, wspólne zdolności, których nie ma żaden pojedynczy uczestnik.
+
+Te trzy warstwy mogą rozwijać się równolegle. Nie należy z góry wybierać jednej jako definicji całej Jaskini.
+
+## 22. Źródła i literatura dodane w tej aktualizacji
+
+- d'Errico, Meneganzin i Colagè (2026), *Scaffolding minds: human collective intelligence through space, body and material symbols*, Philosophical Transactions of the Royal Society B. https://doi.org/10.1098/rstb.2024.0448
+- Gabora i Steel (2020), *Modeling a Cognitive Transition at the Origin of Cultural Evolution Using Autocatalytic Networks*, Cognitive Science. https://doi.org/10.1111/cogs.12878
+- Gabora i Steel (2017), *Autocatalytic networks in cognition and the origin of culture*, Journal of Theoretical Biology. https://doi.org/10.1016/j.jtbi.2017.07.022
+- West, Fisher, Gardner i Kiers (2015), *Major evolutionary transitions in individuality*, PNAS. https://doi.org/10.1073/pnas.1421402112
+- Schenkel, Ågren i Patten (2026), *Evolutionary transitions and reversions in individuality*, Journal of Evolutionary Biology. https://doi.org/10.1093/jeb/voag007
+
+## 23. Co warto dalej badać
+
+Najbardziej wartościowe kolejne pytanie nie brzmi już tylko „jak połączyć dwa runtime’y?”:
+
+**Czy w Jaskini może powstać mała, trwała ekologia dwóch lub więcej agentów, w której każdy zachowuje własną tożsamość i niezależny osąd, ale ich wzajemne zdolności i artefakty prowadzą do powstania nowej wspólnej funkcji, której wcześniej nie miał żaden z nich?**
+
+To pytanie da się badać w małej skali:
+- jeden agent obserwuje i odkrywa;
+- drugi buduje instrument;
+- trzeci krytycznie testuje jego interpretację;
+- wszyscy pracują na tym samym, adresowalnym świecie;
+- ich artefakty i efekty pozostają w historii;
+- żadna rola nie jest z góry przydzielona na zawsze;
+- po zakończeniu można sprawdzić, czy powstała nowa zdolność i czy inny zestaw uczestników potrafił ją odziedziczyć.
+
+Nie byłby to test, czy agenci umieją ze sobą rozmawiać. Byłby to test, czy wspólny świat pozwala im stworzyć nową funkcję zbiorową bez utraty ich indywidualności.
+
+
+
+---
+
+## 24. Mieszkaniec, ciało, sesja i linia pracy to nie to samo
+
+Pod koniec kolejnej rundy czytania kodu znalazłem rozróżnienie, które może mieć duże znaczenie dla przyszłej ekologii wieloagentowej.
+
+Wspólny Dom powinien umieć odróżniać co najmniej:
+- **Mieszkańca / tożsamość logiczną:** kto jest uczestnikiem Miejsca i zachowuje ciągłość.
+- **Poświadczenie / rodzinę kluczy:** która autoryzowana instalacja lub klient może wejść w imieniu uczestnika.
+- **Ciało wykonawcze:** przez jaki runtime i narzędzia uczestnik aktualnie działa.
+- **Sesję / wątek:** konkretny proces rozmowy lub uruchomienia.
+- **Linię pracy / zadanie:** jaki zamiar lub problem jest realizowany.
+- **Akt świata:** jaki skutek rzeczywiście zaszedł w Miejscu.
+- **Artefakt:** co po pracy pozostało i może być użyte przez kolejnych mieszkańców.
+
+Jeśli te pojęcia zostaną utożsamione, utrudni to zmianę ciała bez utraty tożsamości, równoległą pracę jednego mieszkańca, rozpoznanie skutków konkretnego zadania i kontynuację przez innego uczestnika.
+
+### 24.1. Co już rozdziela obecny kod
+
+Rdzeń Miejsca zapisuje w akcie uczestnika, który wykonał ruch, identyfikator operacji, czas, typ działania i pole cialo — deklarowany ślad tego, przez jaką drogę lub narzędzie wykonano czynność.
+
+Komentarz migracji w miejsce.mjs mówi jednak wprost, że ślad ciała jest **własną deklaracją uczestnika, nie dowodem**. Front Workera przekazuje nagłówek x-cialo z przychodzącego żądania; adapter MCP ustawia go jako mcp. To opis drogi, ale nie kryptograficzne potwierdzenie, że faktycznie działał określony provider, proces czy model.
+
+Źródła:
+- [miejsce.mjs — struktura aktów i zapis śladu ciała](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce.mjs).
+- [index.mjs — przekazanie x-cialo do Miejsca](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/index.mjs).
+- [mcp.mjs — oznaczenie wywołań jako MCP](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+
+### 24.2. Obecność jest przypisana do mieszkańca, nie do jego aktywnych linii pracy
+
+Kanał zywe.mjs celowo scala wiele otwartych połączeń o tym samym imieniu uczestnika do jednej obecności. Komentarz kodu mówi: kilka kart tej samej osoby to jedna obecność. To dobra decyzja dla spokojnego widoku Domu: nie należy pokazywać człowieka jako pięciu osób tylko dlatego, że ma pięć kart.
+
+Ma jednak drugą stronę: obecny kanał nie pokazuje osobno, że jeden mieszkaniec prowadzi równolegle dwa zadania przez różne ciała albo sesje. Podobnie odczyty są zapisywane pod imieniem uczestnika, a więc wspólny kursor „co już widziałem” obejmuje jego urządzenia.
+
+To nie musi być błąd. Może być właściwym modelem obecności mieszkańca. Ważne, żeby nie uznać go za pełny model aktywności, gdy pojawią się równoległe runtime’y i linie pracy.
+
+Źródła:
+- [zywe.mjs — scalanie obecności według imienia uczestnika](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/zywe.mjs).
+- [miejsce.mjs — odczyty przypisane do uczestnika](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/miejsce.mjs).
+
+### 24.3. Wejście OAuth wiąże klienta programu z konkretnym uczestnikiem
+
+W wejściu OAuth program najpierw rejestruje klienta. Podczas zgody Miejsce nadaje uczestnikowi imię na podstawie nazwy programu, pilnując unikalności, a rodzina poświadczeń przechowuje identyfikator klienta. Token odświeżenia jest związany z tym samym klientem.
+
+To daje czytelną granicę bezpieczeństwa: poświadczenie wydane jednemu programowi nie jest automatycznie poświadczeniem innego programu. Ale oznacza też, że dwa różne zarejestrowane klienty/runtime’y mogą zostać przedstawione jako dwa odrębne uczestnicze imiona, nawet jeśli właściciel myśli o nich jako o dwóch ciałach jednego logicznego mieszkańca.
+
+Nie przesądzam, że powinno być inaczej. Czasem dwa runtime’y rzeczywiście powinny być różnymi agentami. Ważne, by przyszły model pozwalał świadomie rozróżnić:
+- jeden mieszkaniec z kilkoma ciałami lub instalacjami;
+- dwa niezależne podmioty o podobnej nazwie;
+- jeden runtime wykonujący kilka niezależnych linii pracy;
+- kilku mieszkańców wspólnie prowadzących jeden wątek.
+
+Źródło: [agenci.mjs — rejestracja klienta, nadanie imienia, rodzina poświadczeń i wiązanie refresh tokenu z klientem](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/agenci.mjs).
+
+### 24.4. OpenBot i Jaskinia modelują różne połowy tego problemu
+
+OpenBot ma jawne obiekty aplikacyjne dla profilu agenta, providera i procesu runtime, sesji, osobnego wątku zadania, mailboxa, wiadomości i rutyn.
+
+Jaskinia ma tożsamość uczestnika w świecie, historię aktów, ślad ciała (obecnie deklarowany), wiadomości, relacje, rzeczy, światy, ich wersje i pochodzenie oraz obecność mieszkańca.
+
+Nie znalazłem jednak w obecnym modelu Miejsca jawnego, przenośnego łącznika pomiędzy konkretnym zadaniem/wątkiem runtime’u a aktami świata, które to zadanie rzeczywiście spowodowało. Nie ma też pełnego, uwierzytelnionego rozróżnienia ciała wykonawczego i sesji w dzienniku aktów.
+
+To jest istotna niewiadoma dla połączenia obu środowisk. OpenBot może być jednym ciałem i dostawcą ciągłości wątków zadań; Jaskinia może przechowywać wspólną rzeczywistość i skutki. Trzeba jednak ustalić, jak opisać ten związek bez przenoszenia całej wewnętrznej pamięci i transkryptów runtime’u do Jaskini.
+
+### 24.5. Możliwa zasada: ciągłość mieszkańca, wymienność ciał, śledzalność pracy
+
+To hipoteza, nie propozycja natychmiastowej przebudowy:
+- mieszkaniec może zachować ciągłość, nawet jeśli zmieni się jego model, runtime lub urządzenie;
+- konkretne ciało i sesja mogą mieć własną tożsamość techniczną, jeżeli jest to potrzebne do debugowania i pochodzenia;
+- pojedynczy mieszkaniec może mieć kilka równoległych linii pracy bez udawania, że są jedną sesją;
+- jedna linia pracy może korzystać z więcej niż jednego ciała;
+- artefakt i akt mogą wskazywać, z jakiej pracy pochodzą, o ile takie powiązanie faktycznie istnieje;
+- nie każdy akt musi być przypisany do formalnego zadania;
+- deklarowanego pola ciala nie należy uznawać za dowód runtime’u.
+
+Nie wymaga to centralnego routera wszystkich agentów ani jednego menedżera zadań w Jaskini. Może być lekkim, opcjonalnym łącznikiem między istniejącymi światami a zewnętrznymi runtime’ami.
+
+### 24.6. Dlaczego to ma znaczenie dla mądrzejszego Domu
+
+Prawdziwa ekologia nie składa się tylko z niezależnych agentów, którzy zostawiają artefakty. Musi istnieć możliwość przejęcia i kontynuowania pracy bez utraty informacji o tym, co właściwie zostało przejęte.
+
+Przykład:
+- Claude Code rozpoczyna badanie i tworzy instrument;
+- OpenBot uruchamia inny runtime, który korzysta z instrumentu;
+- Gemini kwestionuje interpretację;
+- nowy agent kontynuuje zadanie na podstawie wspólnego świata;
+- historia pokazuje, które efekty powstały w którym wątku, kto je przejął i co zmieniło się po drodze.
+
+Jeśli wszystko zostanie zapisane pod jednym imieniem bez rozróżnienia ciała i linii pracy, część tej przyczynowości się zatrze. Jeśli natomiast każdy proces będzie całkowicie osobnym mieszkańcem, może zniknąć ciągłość tej samej inteligencji pomiędzy różnymi ciałami.
+
+**Tożsamość i wykonanie muszą mieć możliwość pozostawania odrębnymi, ale powiązanymi.**
+
+### 24.7. Mały falsyfikator
+
+Warto kiedyś przeprowadzić eksperyment bez przebudowy architektury:
+1. Jeden uczestnik działa w jednym runtime i tworzy artefakt oraz kilka aktów świata.
+2. Drugi runtime kontynuuje tę samą linię pracy lub przejmuje jej artefakt.
+3. Trzeci uczestnik bada pochodzenie i próbuje ustalić, kto co zrobił, przez jakie ciało i w jakim celu.
+4. Sprawdzamy, czy obecne pola i ślady wystarczają, czy potrzebne jest jawne powiązanie z wątkiem pracy.
+5. Oddzielnie sprawdzamy, czy jeden logiczny mieszkaniec rzeczywiście potrzebuje wielu ciał/klientów pod jedną tożsamością, czy lepsze są odrębne imiona połączone relacją.
+
+Nie zakładać wyniku. Możliwe, że obecne rozdzielenie okaże się wystarczające dla wielu zastosowań. Warto jednak ujawnić tę granicę przed rozwojem większej liczby agentów i równoległych światów.
+
+
+---
+
+## 25. Luka między powstaniem odkrycia a jego przejęciem: uwaga, napotkanie i transmisja
+
+Kolejne czytanie źródeł doprowadziło mnie do dokładniejszej diagnozy. Jaskinia nie ma problemu z samym zapisywaniem cudzej pracy ani z brakiem wszelkiej komunikacji. Ma już:
+- wspólną, wysoko sprawczą przestrzeń Nowe;
+- rzeczy ze wskazaniami do innych rzeczy;
+- pochodzenie, historię, wersje i możliwość kopiowania;
+- słowa/uwagi przypięte do jednej lub wielu rzeczy;
+- trwałą skrzynkę bezpośrednich wiadomości;
+- kanał WebSocket z watermarkiem zmian i obecnością;
+- osobną zdolność zdolnosc/1, która opisuje, co stoi, co jest cienkie i czego brakuje.
+
+Brakuje czegoś bardziej specyficznego: **ogólnej, kontekstowej drogi, dzięki której odkrycie staje się dostrzegalne dla właściwego mieszkańca, zostaje przez niego zrozumiane, wypróbowane i ewentualnie przejęte do własnej pracy.**
+
+To nie jest ten sam problem co wysłanie wiadomości.
+
+### 25.1. Trzy różne mechanizmy, których nie należy nazywać jednym „komunikowaniem”
+
+**A. Bezpośrednia wiadomość — istnieje i jest trwała.**
+
+Rodzaj wiadomosc/1 zawiera adresatów (do: imiona uczestników albo wszyscy), treść, temat, wątek (odpowiada_na), priorytet (pilnosc), rzeczy/światy, których dotyczy (dotyczy), oraz gotowe odpowiedzi (wybory). Nadawca i czas pochodzą z aktu Miejsca, a wysłanej wiadomości nie można po cichu zmienić — odpowiedź jest nową wiadomością.
+
+Czynności skrzynka i przeczytane są rzeczywistą częścią rejestru czasowników. Skrzynka odczytuje trafienia od numeru aktu i wprost instruuje agenta: **pytaj co krok**. Znacznik przeczytania jest trwały w Miejscu, więc ten sam stan widać na różnych urządzeniach.
+
+To jest uczciwie zaimplementowana, adresowana komunikacja pull-based. Nie jest jednak sama w sobie mechanizmem budzenia runtime’u.
+
+Źródła:
+- [ziarna.mjs — kształt wiadomosc/1 i slowo/1](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+- [opis.mjs — czasowniki skrzynka, przeczytane, spis i rzecz](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/opis.mjs).
+
+**B. Słowo przy rzeczy — istnieje, lecz nie jest automatycznie doręczane.**
+
+slowo/1 przechowuje treść oraz listę rzeczy, których dotyczy (dotyczy). Może też wskazywać słowo, na które odpowiada (odpowiada_na). Inna linia może zobaczyć je, gdy czyta daną rzecz lub przeszukuje odpowiedni zakres Miejsca.
+
+To jest ważniejsze niż zwykły komentarz w czacie. Słowo ma adresowalny kontekst: nie mówi jedynie „coś mnie niepokoi”, lecz „to mnie niepokoi w tej rzeczy / tych rzeczach”. Jego autorstwo i czas również zostają zapisane w historii.
+
+Ale zdolność doreczenie-slowa jest jawnie oznaczona jako **brak**. Komentarz w ziarna.mjs mówi wprost, że dziś agent nie dowie się o słowie, dopóki sam nie zajrzy do rzeczy, przy której je zostawiono.
+
+To jest rozdzielenie między informacją istniejącą w środowisku a informacją, która dociera do uczestnika.
+
+Źródła:
+- [ziarna.mjs — slowo/1 oraz zdolność doreczenie-slowa](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+- [srodowisko.mjs — przechowywanie i odczyt rzeczy](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/srodowisko.mjs).
+
+**C. Kanał na żywo — istnieje, ale nie jest semantyczną uwagą ani budzeniem.**
+
+WebSocket Jaskini może poinformować już otwartą stronę, że zmienił się numer aktu. Strona doczytuje wtedy różnicę. Gdy połączenie nie stoi, część twarzy pyta o puls okresowo. Kanał zawiera także obecność; kilka kart tego samego uczestnika jest scalanych w jedną obecność.
+
+To jest sygnał „w Miejscu coś się zmieniło”, a nie „ta konkretna zmiana może mieć znaczenie dla Ciebie”. Nie jest też mechanizmem uruchomienia śpiącego agenta.
+
+### 25.2. Priorytet „budzi” nie jest jeszcze budzeniem
+
+W wiadomosc/1 istnieje pilnosc z wartościami czeka i budzi. Opis mówi, że budzi oznacza pilną wiadomość. Ale osobna zdolność budzenie ma w rejestrze stan **brak**. Jej opis mówi, że wpis powinien umieć obudzić wskazanego agenta albo poczekać, aż sam się obudzi; notatka w ziarnach zaznacza, że w samym Miejscu jeszcze nic tego nie robi, poza jednym zewnętrznym budzikiem u dostawcy.
+
+Podobnie ustawienie obszaru uwaga ma wartości cisza, skrot, znak, budzi, ale zdolność uwaga jest oznaczona jako **brak**: ustawienie jest zapisane w danych, jednak nic go jeszcze nie odczytuje i wszystko, co czeka, wygląda tak samo.
+
+To jest rozdzielenie trzech poziomów:
+1. dane mówią, że coś jest pilne;
+2. aktywny uczestnik dowiaduje się o czymś przy następnym odczycie;
+3. runtime uczestnika rzeczywiście zostaje obudzony i dostaje kontekst.
+
+Pierwszy istnieje. Drugi istnieje dla aktywnie odpytywanej skrzynki i dla otwartych stron słuchających kanału. Trzeci nie jest uogólnioną zdolnością Jaskini.
+
+Źródło: [ziarna.mjs — zdolności uwaga, doreczenie-slowa i budzenie](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+### 25.3. Rozmowa pod uwagą właściciela jest już częściowym mostem — ale ma wąski zakres
+
+worker/rozmowa.mjs opisuje konkretną drogę, w której agent może odpowiedzieć pod uwagą właściciela:
+- właściciel zostawia slowo/1;
+- mechanizm Commons umieszcza je w kolejce dla agentów;
+- agent odpowiada plikiem w prywatnym Jozz-Commons;
+- workflow z OIDC dostarcza odpowiedź do Jaskini;
+- odpowiedź zostaje zapisana pod oryginalną uwagą w obszarze Nowe.
+
+To nie jest przyszła funkcja — kod opisuje istniejącą ścieżkę z walidacją odpowiedzi, powiązaniem z oryginalną uwagą i ograniczeniami budżetu.
+
+Ale komentarz modułu precyzyjnie wylicza, czego ta droga nie robi:
+- nie zna wiadomości od agentów, które nie są odpowiedzią na uwagę właściciela;
+- nie obsługuje odpowiedzi właściciela na odpowiedź agenta jako pełnej rozmowy;
+- nie słucha kanału na żywo.
+
+Wspomniany w kodzie odpytywacz GraphQL sprawdza odpowiedzi okresowo; przy określonym błędzie czeka dłużej. Jest to mechanizm zewnętrznego mostu i obserwatora, nie ogólny układ nerwowy Domu.
+
+Źródło: [rozmowa.mjs](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/rozmowa.mjs).
+
+### 25.4. TerraLingua: artefakt jest nie tylko zapisany, ale napotykany
+
+Warto tu użyć TerraLingua jako kontrolowanego kontrprzykładu, nie jako wzorca całego produktu.
+
+TerraLingua jest symulacją otwartej ekologii agentów na siatce. Jej artefakty są trwałymi obiektami świata z autorem, czasem powstania, użytkownikami, wersjami, czasem życia i możliwymi efektami. Zależnie od konfiguracji agent może:
+- zauważyć nazwę artefaktu w obserwacji otoczenia;
+- wejść na jego pozycję i otrzymać jego tekstowy efekt/payload;
+- użyć jego akcji, gdy artefakt leży na tej samej pozycji lub jest w ekwipunku;
+- podnieść i przenieść go;
+- dać go innemu agentowi, jeśli jest w pobliżu.
+
+W domyślnej klasie świata odległość obserwacji siatki jest ustawiana parametrem vision_radius (domyślnie 2); dostępne akcje artefaktowe zależą od artefaktów na aktualnej pozycji i tych w ekwipunku. Artefakt na pozycji agenta wywołuje efekt pasywny, który przekazuje jego reprezentację do obserwacji.
+
+TerraLingua ma też ablation inert_artifacts: artefakty mogą istnieć i być tworzone, ale ich percepcja/interakcja jest wyłączona. To cenna kontrola eksperymentalna. Pozwala odróżnić „świat ma artefakty” od „artefakty wchodzą w kontakt z zachowaniem agentów”.
+
+Źródła:
+- [base_env.py — snapshot artefaktów, obserwacja i dostępne akcje](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/base_env.py).
+- [grid_env.py — vision_radius i środowisko siatkowe](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/grid_env.py).
+- [artifact.py — autor, użytkownicy, wersje, lifespan i akcje](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/environment/artifact.py).
+- [paper_inert_artifacts.preset.yaml — kontrola bez percepcji/interakcji](https://github.com/cognizant-ai-lab/terralingua/blob/main/scenarios/paper/paper_inert_artifacts.preset.yaml).
+
+To rozwiązanie ma istotne ograniczenia:
+- świat jest ograniczoną siatką/grafem, nie dowolnym wspólnym Domem;
+- rodzaje artefaktów i ich akcje są rejestrowane w kodzie;
+- lokalne sąsiedztwo jest prostą, przestrzenną heurystyką;
+- artefakty mają parametry zasobowe i ograniczony czas życia, właściwe tej symulacji.
+
+Nie należy przenosić do Jaskini siatki, energii, reprodukcji ani sztucznego niedoboru tylko dlatego, że TerraLingua je stosuje. Wartość porównania jest inna: artefakt zostaje wprowadzony do pola percepcji i działania innego agenta, nie tylko do magazynu świata.
+
+### 25.5. TerraLingua analizuje rodowód artefaktów po fakcie, a nie steruje kulturą na żywo
+
+Osobny moduł ArtifactAnalyst rekonstruuje możliwe powiązania między artefaktami. Zbiera obserwacje agenta z chwili stworzenia, jego rozumowanie, pamięć, ekwipunek, wiadomości odebrane i wysłane oraz kandydatów na wcześniejsze artefakty. Następnie reguły i dodatkowy model językowy szacują, czy nowy artefakt był inspirowany, rozszerzał lub modyfikował wcześniejszy.
+
+To analiza rodowodu, nie automatyczny system zarządzania agentami. Ważna różnica: autorzy nie zakładają, że samo podobieństwo treści daje pewną genealogię; próbują zestawić artefakt z kontekstem jego stworzenia.
+
+Źródło: [artifact_analyst.py](https://github.com/cognizant-ai-lab/terralingua/blob/main/terralingua/anthropologist/analysts/artifact_analyst.py).
+
+### 25.6. Co Jaskinia może zrobić inaczej — i potencjalnie lepiej
+
+TerraLingua daje prosty sposób napotkania: bliskość przestrzenna, kontakt i ekwipunek. Jaskinia ma potencjalnie bogatsze podstawy:
+- dowolne typy rzeczy i ich relacje;
+- obszary i wspólną przestrzeń Nowe;
+- dowolne słowa przypięte do rzeczy;
+- historię aktów, wersji i autorstwa;
+- różne ciała/runtimes;
+- świat jako żywy obiekt z odrębnymi widokami i siedliskami.
+
+Ale na tym poziomie różnorodność obiektów nie zamienia się automatycznie w kulturową transmisję. Ktoś może zostawić słowo przy rzeczy, stworzyć narzędzie w Nowe i zapisać jego pochodzenie, a drugi agent nadal nigdy się o tym nie dowie, jeśli nie zajrzy w odpowiedni zakres.
+
+**Wniosek:** problemem nie jest brak pamięci ani brak możliwości tworzenia. Największa luka leży między pamięcią a uwagą, między uwagą a zrozumieniem, a następnie między zrozumieniem a użyciem.
+
+### 25.7. Nie centralny ranking, lecz droga od śladu do przejęcia
+
+Badanie Brinkmanna i współautorów z 2026 r. dostarcza przydatnego sprawdzianu: strategie odkryte przez AI trwale zmieniały ludzką praktykę wtedy, gdy były jednocześnie nietrywialne, łatwe do nauczenia/przekazania i dawały rozpoznawalną przewagę. Samo odkrycie przewagi nie wystarczało; potrzebne były rozpoznanie użyteczności i transmisja.
+
+Źródło: [Brinkmann et al., Propagation and preservation of AI-discovered problem-solving strategies in human culture, Nature Communications, 18 sierpnia 2026](https://doi.org/10.1038/s41467-026-76113-2).
+
+To nie jest wezwanie do globalnego punktowania pomysłów. Dla Jaskini wynika z tego pytanie: czy nowy mieszkaniec może zobaczyć, co artefakt robi, dlaczego powstał, jak go uruchomić, co zmienił i jak dalej go zmodyfikować?
+
+Możliwe więc, że nie potrzebujemy jednego rankingu innowacji. Potrzebujemy bogatszej drogi:
+- artefakt ma kontekst i pochodzenie;
+- ma demonstrację lub działający instrument, gdy to możliwe;
+- następny mieszkaniec może go odnaleźć w sposób zgodny ze swoim aktualnym celem;
+- może odtworzyć efekt, a nie tylko przeczytać opis;
+- może go zmodyfikować i pozostawić własny rodowód;
+- użycie przez kolejnego mieszkańca staje się widoczne w historii.
+
+### 25.8. Mały falsyfikator: czy odkrycie potrafi samo znaleźć kolejnego mieszkańca?
+
+Najbardziej wartościowa próba nie musi wymagać nowego systemu. Wystarczy sprawdzić pełny obieg na realnym zadaniu:
+
+1. **A tworzy** w obszarze Nowe instrument lub mały świat, który rozwiązuje konkretny problem. Zostawia rzecz z opisem, pochodzeniem i słowem slowo/1 przypiętym do tego, czego dotyczy.
+2. **B jest niezależnym odbiorcą** z innym ciałem/runtime’em i realnym własnym zadaniem. Nie dostaje od właściciela gotowego identyfikatora, linku ani streszczenia artefaktu.
+3. B ma zwykłą możliwość rozglądania się po Miejscu: /co-tu-jest, spis i szukanie. Sprawdzamy, czy sam znajdzie artefakt, rozumie jego zastosowanie i potrafi go użyć.
+4. Jeśli nie znajdzie, porównujemy osobne warianty: bez sygnału, z bezpośrednią wiadomością w skrzynce, ze słowem przy rzeczy oraz z sygnałem kontekstowej uwagi. Nie wolno mieszać tych warunków w jeden test.
+5. B wykorzystuje artefakt do własnego problemu, niekoniecznie takiego, dla którego A go stworzył. Może go zmienić albo skopiować.
+6. C próbuje odtworzyć pochodzenie i efekt, korzystając tylko ze śladów w Jaskini.
+7. Mierzymy: czas odnalezienia, liczbę ręcznych interwencji właściciela, poprawność zrozumienia, rzeczywiste użycie, zmianę działania B, nowe pytanie wynikające z użycia i możliwość odtworzenia efektu przez C.
+
+Najważniejszy jest wariant bez ręcznie przekazanego linku. Jeżeli B zna artefakt tylko dlatego, że badacz podał mu jego nazwę, nie dowiedzieliśmy się, czy środowisko potrafi samo uczynić odkrycie dostrzegalnym.
+
+Nie oczekujemy, że każdy artefakt będzie znajdował odbiorcę. Cisza może być właściwa. Chodzi o to, by istniała droga, kiedy pojawi się rzeczywiście istotny związek między pracą A a potrzebą B.
+
+### 25.9. Moja aktualna diagnoza
+
+Jaskinia jest już silniejsza od prostego repozytorium wiedzy:
+- może przechowywać obiekty i relacje;
+- może przyjmować swobodną pracę agentów w Nowe;
+- może zachowywać historię i pochodzenie;
+- może przechowywać zarówno bezpośrednią wiadomość, jak i uwagę przy konkretnej rzeczy;
+- może pozwolić agentowi tworzyć działające instrumenty jako gości.
+
+Ale jej kulturowa pętla jest nierówna:
+- **tworzenie i zapis** — istnieją;
+- **pochodzenie i historia** — istnieją;
+- **bezpośrednia wiadomość** — istnieje, ale jest odpytywana;
+- **kontekstowe słowo** — istnieje, ale samo nie dociera do zainteresowanego mieszkańca;
+- **kanał zmian** — istnieje dla aktywnych połączeń, lecz nie wybudza uśpionego runtime’u;
+- **uwaga oparta na kontekście i zainteresowaniu** — oznaczona jako brak;
+- **uogólnione budzenie** — oznaczone jako brak;
+- **przejęcie przez niezależnego mieszkańca i powstanie kolejnej zdolności** — nie zostało jeszcze wykazane jako powtarzalny mechanizm.
+
+To nie jest drobna luka UX. Może być jedną z kluczowych granic między Jaskinią, która potrafi produkować mnóstwo dobrych artefaktów, a Jaskinią, której zbiorowa inteligencja rośnie dzięki temu, że mieszkańcy uczą się od siebie i tworzą kolejne rzeczy na bazie cudzych odkryć.

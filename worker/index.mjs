@@ -103,7 +103,7 @@ const opcjeKto = (env) => ({ sesjaZMiejsca: sesjaZMiejsca(env), agentZMiejsca: a
 // odmawiał każdemu bez klucza poza podglądem, więc jawność z danych nigdy nie zadziałała pod adresem właściciela.
 // Ruch zawsze wymaga klucza. Kod gościa (/gosc/…) jest jawny z natury: wykonuje go przeglądarka tego, kto otworzył okno.
 const SRODOWISKO_TEKSTEM = ['/co-tu-jest', '/umowa-okna', '/rodzaje', '/rzeczy', '/ustawienia'];
-const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/api/drzwi/') || p.startsWith(ADRES_AGENTOW);
+const doSrodowiska = (p) => p.startsWith('/api/srodowisko/') || SRODOWISKO_TEKSTEM.includes(p) || p.startsWith('/rzecz/') || p.startsWith('/rodzaj/') || p.startsWith('/gosc/') || p.startsWith('/gosc-okno/') || p.startsWith('/api/drzwi/') || p.startsWith(ADRES_AGENTOW);
 
 // `tozsamosc` podaje tylko kod tego Workera (wtyczka /mcp, która już ustaliła klucz): wtedy nie pytamy Miejsca drugi raz
 // (po ataku z 9 XII, Z9: jedno narzędzie to były trzy żądania do obiektu). Z zewnątrz tego parametru nie ma.
@@ -164,6 +164,9 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   // pisać, sprawdza Miejsce
   const gosc = request.headers.get('x-gosc');
   if (gosc !== null) naglowki.set('x-gosc', gosc.slice(0, 40));
+  // Narzędzie ładowane do ramki: Miejsce odsyła je przez stronę, z której ramka nie wyjdzie pod obcy adres (okno-goscia.mjs).
+  // Tego nagłówka strona w ramce nie podrobi: ustawia go przeglądarka.
+  if (url.pathname.startsWith('/gosc/')) { const dokad = request.headers.get('sec-fetch-dest'); if (dokad) naglowki.set('sec-fetch-dest', dokad.slice(0, 20)); }
   const ct = request.headers.get('content-type');
   if (ct) naglowki.set('content-type', ct);
   let cialoZadania;

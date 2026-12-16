@@ -38,7 +38,17 @@ function jaskiniaPrzyjmij(n) {
   Object.assign(STAT, liczStat());
   RANGES.splice(0, RANGES.length, ...zakresy());
   przerysujDane();
+  // the tools in windows hear "changed" (52-przyrzady.js); the document carries its act only when the house put it there
+  const akt = n && n.estate && n.estate.zrodla && Number.isInteger(n.estate.zrodla.akt) ? n.estate.zrodla.akt : null;
+  document.dispatchEvent(new CustomEvent('jk:akt', { detail: akt }));
   return true;
+}
+
+/* every act of the house, on the owner's own channel (ladowanie.mjs): nothing is read here, the act only goes on */
+function jaskiniaAkt(n) {
+  if (!Number.isInteger(n)) return;
+  if (D.estate && D.estate.zrodla && !(D.estate.zrodla.akt >= n)) D.estate.zrodla.akt = n;
+  document.dispatchEvent(new CustomEvent('jk:akt', { detail: n }));
 }
 
 function jaskiniaSprawdzone(iso) {
@@ -60,7 +70,7 @@ function jaskiniaKanal(stan) {
   renderSnap();
 }
 
-window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal };
+window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt };
 // what came before this script finished loading (ladowanie.mjs keeps it in a queue); after boot (90-start.js), which runs
 // right after this file in the same script, so the windows exist when the data arrive
 setTimeout(() => { for (const [co, x] of (window.__JASK_DANE_KOLEJKA || []).splice(0)) { try { window.__JASK_DANE[co](x); } catch (err) { console.error(err); } } }, 0);

@@ -314,9 +314,29 @@ test('drzwi HTTP: tekst, dane, ruch i kod gościa z nagłówkiem piaskownicy', a
   const kod = await zap('/gosc/' + g.cechy.kod);
   assert.equal(kod.status, 200);
   assert.equal(kod.headers.get('content-security-policy'), CSP_GOSCIA);
+  // klocki Jaskini (klocki-goscia.mjs): dom dokłada je do każdego wydanego kodu gościa, w tej samej piaskownicy
+  assert.match(await kod.text(), /<style id="jaskinia-klocki" data-wersja="klocki\/1">/);
   assert.match(CSP_GOSCIA, /^sandbox allow-scripts/);
   assert.doesNotMatch(CSP_GOSCIA, /allow-same-origin/);
   assert.equal((await zap('/gosc/' + 'a'.repeat(64))).status, 404);
+  // narzędzie w ramce (okno-goscia.mjs): dom odsyła je na stronę pośrednią, z której ramka nie wyjdzie poza ten jeden kod
+  const wRamce = await zap('/gosc/' + g.cechy.kod, { naglowki: { 'sec-fetch-dest': 'iframe' } });
+  assert.equal(wRamce.status, 307);
+  assert.equal(wRamce.headers.get('location'), '/gosc-okno/' + g.cechy.kod);
+  assert.equal(wRamce.headers.get('cache-control'), 'no-store');
+  const okno = await zap('/gosc-okno/' + g.cechy.kod);
+  assert.equal(okno.status, 200);
+  const csp = okno.headers.get('content-security-policy');
+  assert.ok(csp.includes(`frame-src https://przyklad.test/gosc/${g.cechy.kod};`), csp);
+  assert.match(csp, /^sandbox allow-scripts allow-pointer-lock; default-src 'none'/);
+  assert.doesNotMatch(csp, /allow-same-origin|frame-src [^;]*\*/);
+  const strona = await okno.text();
+  assert.ok(strona.includes(`src="/gosc/${g.cechy.kod}?w=1"`), strona.slice(0, 400));
+  assert.ok(strona.includes('sandbox="allow-scripts allow-pointer-lock"'));
+  assert.equal((await zap('/gosc-okno/' + 'a'.repeat(64))).status, 404, 'niezgłoszony kod nie ma strony pośredniej');
+  const srodek = await zap('/gosc/' + g.cechy.kod + '?w=1', { naglowki: { 'sec-fetch-dest': 'iframe' } });
+  assert.equal(srodek.status, 200, 'środek strony pośredniej dostaje kod, bez pętli przekierowań');
+  assert.match(srodek.headers.get('cache-control'), /max-age=600/);
   const puls = await (await zap('/api/srodowisko/puls')).json();
   assert.equal(puls.akt, s.ostatniNr());
 });

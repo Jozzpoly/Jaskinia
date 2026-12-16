@@ -1,0 +1,36 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Pomiar jakości GIF-a</title><body><script type="module">
+import { createMeter } from './miary.mjs';
+const param = new URLSearchParams(location.search);
+const silniki = {};
+async function silnik(nazwa) { return silniki[nazwa] ||= await import(nazwa); }
+let pliki = [];
+const bitmapa = (f) => createImageBitmap(f);
+window.wczytaj = async (ile) => { pliki = []; for (let i = 0; i < ile; i++) { const b = await (await fetch('/klatki/' + i)).blob(); pliki.push(new File([b], 'k' + i + '.png', { type: 'image/png' })); } return pliki.length; };
+function plotno(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+window.koduj = async (modul, ustawienia, zapisz) => {
+  const { encodeGif } = await silnik(modul);
+  const t0 = performance.now();
+  const blob = await encodeGif(pliki, ustawienia, { createCanvas: plotno });
+  const ms = performance.now() - t0;
+  window.ostatni = blob;
+  const skrot = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (zapisz) await fetch('/zapis/' + zapisz, { method: 'PUT', body: blob });
+  return { bajty: blob.size, ms: Math.round(ms), sha: skrot.slice(0, 16) };
+};
+// Źródło w wielkości wyniku rysowane tak samo jak w silniku (drawImage), wynik dekodowany przez ImageDecoder.
+window.zmierz = async (url) => {
+  const dane = url ? await (await fetch(url)).arrayBuffer() : await window.ostatni.arrayBuffer();
+  const d = new ImageDecoder({ data: dane, type: 'image/gif' }); await d.tracks.ready; await d.completed;
+  const ile = d.tracks.selectedTrack.frameCount;
+  let miara = null, sc = null, oc = null, w = 0, h = 0; const czasy = [];
+  for (let i = 0; i < ile; i++) {
+    const { image } = await d.decode({ frameIndex: i });
+    if (!miara) { w = image.displayWidth; h = image.displayHeight; miara = createMeter(w, h); sc = plotno(w, h).getContext('2d', { willReadFrequently: true }); oc = plotno(w, h).getContext('2d', { willReadFrequently: true }); }
+    oc.clearRect(0, 0, w, h); oc.drawImage(image, 0, 0); czasy.push(Math.round(image.duration / 10000)); image.close();
+    const b = await bitmapa(pliki[i % pliki.length]); sc.clearRect(0, 0, w, h); sc.drawImage(b, 0, 0, w, h); b.close();
+    miara.add(sc.getImageData(0, 0, w, h).data, oc.getImageData(0, 0, w, h).data);
+  }
+  return { ...miara.finish(), szer: w, wys: h, petla: d.tracks.selectedTrack.repetitionCount === Infinity, czasCs: czasy.reduce((a, b) => a + b, 0) };
+};
+window.gotowe = true;
+</script>

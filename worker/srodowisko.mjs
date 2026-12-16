@@ -2448,7 +2448,10 @@ export class Srodowisko {
       const w = await this.r.wykonaj(kto, { op: op + '.kod', co: 'zapisz', rodzaj: 'kod/1', tresc: tekst }, { slad });
       if (!w.ok) return w;
       if (w.nowy === true) this._doliczBajty(g.liczniki, przyg.rozmiar);
-      return { ok: true, powtorzone: w.powtorzone, zapis: w.zapis ?? w.akt.zapis, adres: '/gosc/' + (w.zapis ?? w.akt.zapis), rozmiar: przyg.rozmiar };
+      // Adres ożywa dopiero, gdy kod wskaże rzecz gosc/1 (kodGoscia); odpowiedź mówi to wprost, żeby agent nie dostawał
+      // adresu, który odpowiada 404 bez słowa dlaczego (Muse, 11 XII 2026: martwa litera umowy).
+      const zapis = w.zapis ?? w.akt.zapis, zyje = this.kodGoscia(zapis) !== null;
+      return { ok: true, powtorzone: w.powtorzone, zapis, adres: '/gosc/' + zapis, adres_zyje: zyje, ...(zyje ? {} : { uwaga: 'adres ożyje, gdy wskaże go rzecz gosc/1 (ruch poloz z cechą kod: <zapis>); zob. /umowa-okna' }), rozmiar: przyg.rozmiar };
     });
   }
 
@@ -2517,7 +2520,9 @@ export class Srodowisko {
     if (typeof zapis !== 'string' || !ZAPIS.test(zapis)) return null;
     const z = this.q(`SELECT rodzaj, tresc FROM zapisy WHERE id = ?`, zapis)[0];
     if (!z || z.rodzaj !== 'kod/1') return null;
-    const wskazany = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE substr(r.rodzaj, 1, 5) = 'gosc/' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis).length > 0;
+    // Zakres po rodzaju ('gosc/' do 'gosc0', następny znak po ukośniku) idzie indeksem rzeczy_rodzaj; substr() kazał czytać
+    // całą tabelę rzeczy przy każdym otwarciu narzędzia w oknie (15 XII pod adresem: ok. 800 wierszy na jedno otwarcie).
+    const wskazany = this.q(`SELECT 1 AS j FROM rzeczy r JOIN zapisy t ON t.id = r.zapis WHERE r.rodzaj >= 'gosc/' AND r.rodzaj < 'gosc0' AND r.odlozone = 0 AND json_extract(t.tresc, '$.cechy.kod') = ? LIMIT 1`, zapis).length > 0;
     return wskazany ? z.tresc : null;
   }
 

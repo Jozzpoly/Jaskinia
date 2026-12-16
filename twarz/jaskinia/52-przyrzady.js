@@ -20,6 +20,7 @@ const LIVE = new Map();           // window id → the running page in that wind
 const liveSubs = new Set();       // signal windows and status bars that redraw when an instrument says something
 const LIVE_SPAN = 10 * 60e3, LIVE_PTS = 6000, LIVE_SIGS = 24, LIVE_EVS = 300, LIVE_DATA = 8192;
 const KEY_LIVE_RECENT = 'jaskinia:przyrzady';
+let pendingGuestExport = null; // jeden Blob oczekujący na jawny gest pobrania właściciela
 const lstr = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
 function smallData(v) {
   if (v === undefined || v === null) return null;
@@ -39,10 +40,20 @@ function liveChanged(e) {
 /* a renderer hands over the iframe it made; the entry lives as long as the window's content */
 function attachLive(c, frame, url, title, gosc) {
   const id = c.id, old = LIVE.get(id);
-  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null };
+  if (old?.exportFile && pendingGuestExport === old.exportFile) pendingGuestExport = null;
+  const e = { id, frame, url, title: title || '', hello: null, state: null, sigs: new Map(), evs: [], marks: [], last: old ? old.last : 0, since: Date.now(), evT: [], quiet: 0, vis: null, waiting: [], gosc: gosc || null, newer: null, exportFile: null };
   LIVE.set(id, e);
-  frame.addEventListener('load', () => { e.hello = null; e.state = null; e.since = Date.now(); greetLive(e); liveChanged(e); });
-  c.onDispose(() => { if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); } });
+  frame.addEventListener('load', () => {
+    // a page says hello while it is still loading, so a hello that came just before this moment is its own; only one from
+    // a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent)
+    if (e.loads && !(e.hello && Date.now() - e.helloT < 3000)) { e.hello = null; e.state = null; }
+    e.loads = (e.loads || 0) + 1;
+    e.since = Date.now(); greetLive(e); liveChanged(e);
+  });
+  c.onDispose(() => {
+    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
+  });
   return e;
 }
 function trimSeries(s, now) {
@@ -59,6 +70,7 @@ addEventListener('message', ev => {
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
+    e.helloT = now;
     e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
@@ -84,8 +96,9 @@ addEventListener('message', ev => {
     if (e.evT.length < 4) { e.evT.push(now); logEv(t('przyrząd {0}: {1}', e.hello ? e.hello.name : hostOf(e.url), text), { przyrzad: e.hello ? e.hello.name : null }); }
     else e.quiet++; // a burst: kept in the instrument's own list, not in the log
   } else if (d.type === 'flag') {
-    e.last = now;
-    uwagaPop(null, e.id);
+    if (now - (e.flagT || 0) < 500) return; // the tool's own Ctrl+. and the one the house puts into its code answer one press
+    e.flagT = e.last = now;
+    slowoZOkna(e);
   } else return;
   liveChanged(e);
 });
@@ -127,6 +140,66 @@ function liveCtxOf(e) {
   return { okno: e.id, nazwa: e.hello ? e.hello.name : null, wersja: e.hello ? e.hello.version : null, adres: e.url, rozmawia: !!e.hello,
     stan: e.state ? e.state.text : null, dane: e.state ? e.state.data : null, stan_z: e.state ? isoLocal(e.state.t) : null };
 }
+/* ---------- a word left from a running window (15 Dec 2026) ----------
+   His loop: he speaks at a thing, someone takes it, a new version comes, he plays it in a window and speaks on. A word said
+   from a game's or a tool's window went to the project selected somewhere else, and with nothing selected it never left
+   this browser, although the dialog promised the house and the agents. Now the window says what the word is about: the
+   agent's tool that runs in it, the project of a "Gra" window or of a page from the project list, or the project the
+   address belongs to. A page the house does not know goes with the selected project, else with the Jaskinia itself. With
+   the word goes which version was under his hand: the tool's code, or the page's address without what may be private. */
+/* <slowo-z-okna> (worker/slowo-z-okna.test.mjs runs this part by itself) */
+const LIVE_PARAMY = /^(seed|ziarno|v|ver|wersja|build|scena|scene|swiat|world|mapa|map|level|poziom|tryb|mode|view|profile)$/i;
+function liveAdres(e) { // an address for the house, whose words every guest can read: no tokens from "?", no paths of his disk
+  let u; try { u = new URL(e.url); } catch { return String(e.url || '').slice(0, 60); }
+  if (u.protocol === 'file:') return 'plik ' + decodeURIComponent(u.pathname.split('/').pop() || '');
+  const q = [...u.searchParams].filter(([k, v]) => LIVE_PARAMY.test(k) && /^[\w.,:-]{1,40}$/.test(v)).map(([k, v]) => k + '=' + v);
+  return (u.origin + u.pathname).replace(/\/+$/, '') + (q.length ? '?' + q.join('&') : '');
+}
+function liveProjekt(e) {
+  const w = L.wins[e.id], n = w && (w.type === 'gra' ? w.pin || store.sel : w.st && w.st.project);
+  if (n && R[n]) return R[n];
+  const a = String(e.url || '').split(/[?#]/)[0].replace(/\/*$/, '/');
+  return REPOS.filter(r => r.pages && a.startsWith(r.pages.replace(/\/*$/, '/'))).sort((x, y) => y.pages.length - x.pages.length)[0] || null;
+}
+function liveSlowo(e) {
+  const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {}, g = e.gosc ? guestNow(e.gosc.id) : null;
+  const r = e.gosc ? null : liveProjekt(e), zazn = store.sel && R[store.sel] ? R[store.sel] : null;
+  const nazwa = e.gosc ? (g && g.tytul) || e.gosc.nazwa || liveName(e) : r ? r.short || r.name : liveName(e);
+  const swoje = e.gosc ? e.gosc.id : r ? ids[r.name] || null : null; // the thing in the house this window runs
+  const przyInnym = swoje ? null : zazn && ids[zazn.name] ? zazn.name : 'Jaskinia', dom = swoje || ids[przyInnym] || null;
+  const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
+  // a page that neither speaks nor belongs to a project has no name but its address
+  const wersja = [e.hello || e.gosc || r || e.title ? mowi : null, kod ? 'kod ' + kod[1] : liveAdres(e)].filter(Boolean).join(' · ').slice(0, 240);
+  return { dotyczy: dom ? [dom] : [], nazwy: [nazwa], pominiete: '',
+    przy: swoje || !dom ? nazwa : t('{0} (w domu leży przy: {1})', nazwa, (R[przyInnym] && R[przyInnym].short) || przyInnym),
+    dolozOko: oko => {
+      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja } };
+      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja } };
+    } };
+}
+/* </slowo-z-okna> */
+/* the dialog stands at the strip of that window, and when it closes the keys go back to the game */
+function slowoZOkna(e, anchor) {
+  const open = () => {
+    if (LIVE.get(e.id) !== e) return;
+    uwagaPop(anchor || RT.get(e.id)?.el.querySelector('.lv-flag') || null, e.id, liveSlowo(e));
+    const el = openPop && openPop.el;
+    if (!el) return;
+    const mo = new MutationObserver(() => {
+      if (el.isConnected) return;
+      mo.disconnect();
+      if (LIVE.get(e.id) === e && !openPop && (!document.activeElement || document.activeElement === document.body)) focusGame(e.id);
+    });
+    mo.observe(document.body, { childList: true });
+  };
+  if (document.fullscreenElement) document.exitFullscreen().then(open, open); else open(); // a fullscreen game would cover the dialog
+}
+/* the flag in the top bar, the line in its menu and Ctrl+.: while he is in a running window, the word is about what runs there */
+function slowoTeraz(anchor) {
+  const id = phone ? phoneCurrent() : L.focus, e = id ? LIVE.get(id) : null;
+  if (e && !(!anchor && typeof przSlowoZKlawisza === 'function' && przSlowoZKlawisza())) { touchLive(e.id); slowoZOkna(e, anchor || null); return; }
+  uwagaPop(anchor);
+}
 function remarkToLive(e, text, at) {
   if (!e) return;
   e.marks.push(at);
@@ -139,7 +212,7 @@ function liveVisibility() {
   for (const e of LIVE.values()) {
     const rt = RT.get(e.id);
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
-    if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); }
+    if (vis !== e.vis) { e.vis = vis; liveTalk(e, { type: 'visible', visible: vis }); if (vis && e.changedLater) changedToGuest(e); }
   }
 }
 document.addEventListener('visibilitychange', liveVisibility);
@@ -160,21 +233,57 @@ function rememberLive(url, title, project, gosc) {
 }
 // a guest's code at this Miejsce (/gosc/<kod>) always runs sandboxed, even when a window lost the record that says so
 function guestPath(u) { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } }
+/* A guest is framed through the page that keeps it in (/gosc-okno/, worker/okno-goscia.mjs). The house sends every frame
+   there by itself, but only when the browser says Sec-Fetch-Dest and holds no older answer of /gosc/ in its cache; asked
+   for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
+const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: url, title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { ...(gosc || guestPath(url) ? { sandbox: GOSC_PIASKOWNICA } : {}), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+}
+
+function pobierzEksportGoscia(e) {
+  const plik = e && e.exportFile;
+  if (!plik || LIVE.get(e.id) !== e || !plik.blob) return;
+  let adres = null;
+  let link = null;
+  try {
+    adres = URL.createObjectURL(plik.blob);
+    link = document.createElement('a');
+    link.href = adres;
+    link.download = plik.nazwa;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.append(link);
+    link.click();
+  } catch (blad) {
+    if (link) link.remove();
+    if (adres) URL.revokeObjectURL(adres);
+    jtoast(t('Nie udało się przekazać pliku do pobrania: {0}', String(blad && blad.message || blad).slice(0, 120)));
+    return;
+  }
+  link.remove();
+  // Nie odbieramy adresu od razu: przeglądarka może dopiero rozpoczynać zapis dużego pliku.
+  setTimeout(() => URL.revokeObjectURL(adres), 60_000);
+  e.exportFile = null;
+  if (pendingGuestExport === plik) pendingGuestExport = null;
+  liveChanged(e);
+  jtoast(t('Przekazano do pobrania: {0}', plik.nazwa));
 }
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
   const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer,
+  const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
+  const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
+    onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
-    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)'), onclick: ev => { touchLive(c.id); uwagaPop(ev.currentTarget, c.id); } }, icon('flag', 13)),
+    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
     e.url === DEMO_URL ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
   const draw = () => {
     const on = !!e.hello;
@@ -184,6 +293,13 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : t('nie rozmawia z Jaskinią (to nic złego)');
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    const plik = e.exportFile;
+    eksport.hidden = !plik;
+    odrzuc.hidden = !plik;
+    // the button says what it gives: the file's name and its size (15 Dec)
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
+    eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
+    eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
     const g = e.newer;
     newer.hidden = !g;
     if (g === 'gone') fill(newer, h('span', { class: 'lv-gone', text: t('agent zdjął to narzędzie z Miejsca') }));
@@ -263,7 +379,7 @@ function liveHeadCtx(c) {
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
     { label: t('Uruchom tu coś innego…'), icon: 'swap', act: () => c.commit(t('przyrząd: zmiana'), () => { c.win.st = {}; }) },
-    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.frame.src = ee.url; logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
+    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.frame.src = ramkaGoscia(ee.url); logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
   ]) }, icon('t_przyrzad', 13), h('span', { text: e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
@@ -289,7 +405,7 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
 let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
@@ -376,6 +492,10 @@ function guestSection(c, mode) { // 'first': the first eight and a way to the re
   const sec = h('section', { class: first ? 'ch-g ch-guests' : 'lv-guests', hidden: true }, h('h4', { text: t('Narzędzia od agentów') }), grid);
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
+    // what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight
+    // demo islands under "i jeszcze 7"); then the newest
+    const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
+    list = list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
     fill(grid, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
@@ -407,17 +527,35 @@ function guestMenuItems(c) {
 function guestHost() {
   // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
   if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
-  if (!hostWait) hostWait = import(new URL('/gospodarz-okna.mjs', location.href).href).then(m => m.utworzGospodarzaOkna({
+  // the door is asked before the host is made, so a tool's first "read ja" already says whether this window writes
+  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
     czytajSciezke: readForGuest,
-    zapiszRuch: () => Promise.reject(new Error(t('ta Jaskinia nie pisze w Miejscu w imieniu narzędzia'))),
-    ktoCzyta: () => ({ uczestnik: null, maKlucz: false }),
-    pokolenie: 2,
+    zapiszRuch: writeForGuest,
+    // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
+    // reads and never writes
+    ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
+    pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look'],
-    wolnoRuch: false,
+    umie: ['look', 'export_file'],
+    wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
+    poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
     limitPytan: { ile: 20, oknoMs: 2000 },
     limitMowy: { ile: 600, oknoMs: 2000 },
+    naEksportPliku: (okno, plik) => {
+      const e = LIVE.get(okno.id);
+      if (!e || e.frame !== okno.ramka || !e.gosc || !plik || !plik.blob) {
+        return { ok: false, error: 'okno narzędzia już nie jest otwarte' };
+      }
+      // each window keeps at most one file waiting, and a newer one takes its place (15 Dec): one file waiting in one
+      // window no longer blocks every other tool, and the × beside the button throws a waiting file away
+      const rekord = { blob: plik.blob, nazwa: plik.nazwa, typ: plik.typ, rozmiar: plik.rozmiar };
+      pendingGuestExport = rekord;
+      e.exportFile = rekord;
+      liveChanged(e);
+      return { ok: true };
+    },
+    limitEksportu: 64 * 1024 * 1024,
   })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
@@ -434,23 +572,92 @@ function greetLive(e) {
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
    own colours beside it (21 X: tools built into Jaskinia, not shown beside it). Fonts from the web cannot reach a guest
    (its policy allows only embedded fonts), so the family falls back to what the system has. */
-const GOSC_ROLE = [['tlo', '--ground-2'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand']];
+const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand'],
+  ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att']]; // roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
 function guestLook() {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
-  return { type: 'look', v: 2, ciemny, kolory, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  const ruch = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
   guestHost().then(go => {
     if (LIVE.get(e.id) !== e) return;
-    if (go) go.obsluzWiadomosc(hostWindow(e), d);
+    if (go) go.obsluzWiadomosc(hostWindow(e), d, w => liveTalk(e, guestAnswer(e, w)));
     else if (d.id !== undefined) liveTalk(e, { type: 'result', id: d.id, ok: false, error: t('Jaskinia nie wczytała gospodarza okien, więc to okno nie czyta z Miejsca') });
   });
 }
+/* ---------- writing from a tool's window (contract okno/3), behind the owner's door (11 Dec 2026) ----------
+   He typed in the agent tool "Słowa" for three and a half minutes and was refused twice with "ta twarz nie wykonuje
+   ogólnych ruchów z okna (move)" (his recording of 11 Dec 04:44; Commons glos-jozza/2026-12-11-0438-…). The house writes
+   from a window since 18 Nov (worker/srodowisko-http.mjs, X-Gosc): the move goes under the tool's own name (gosc-<id>),
+   with no more rights than an agent and never more than the one who opened the window. This face now passes it on, but
+   only through the owner's door (the cookie session, askDoor in 55-feedback.js); a guest of this page writes nothing,
+   and the tool hears why in plain words (guestAnswer). Writes cost rows of the account's shared daily pool (100,000
+   written, rule 13 of AGENTS.md), so moves from tools have their own budget per page load and a pace per window, in
+   front of the house's own daily fuse; what a tool did goes to the log. */
+/* Writing stays off until two things (11 Dec, 07:00): a hand that saw a tool write as the owner in a browser that loads
+   sandboxed frames (the built-in pane blocks them), and the decision of how a word he writes through a tool reaches the
+   agents as his (the house signs it gosc-<id>, and the remark loop takes only words signed with his name: a tool that says
+   "saved" while the agents never hear him would repeat 04:44 in a quieter way). Until then a tool hears, in plain words,
+   where his word goes instead. */
+const GOSC_PISZE = false;
+const GOSC_BUDZET_ZAPISOW = 800, GOSC_RUCHY_NA_MINUTE = 30;
+const GOSC_ZROBILO = { polozone: 'położyło rzecz w Miejscu', odlozone: 'odłożyło rzecz', przywrocone: 'przywróciło rzecz', cofniete: 'cofnęło swój ruch', propozycja: 'zostawiło propozycję do Ciebie' };
+let guestWritten = 0, guestWrittenSaid = false, guestDoorSaid = false;
+const guestMoves = new Map(); // window id -> times of its moves in the last minute
+async function writeForGuest(o, cialo) {
+  if (miejsceJa !== true) return { ok: false, blad: t('tu jesteś gościem, więc narzędzie tylko czyta') };
+  if (guestWritten >= GOSC_BUDZET_ZAPISOW) {
+    if (!guestWrittenSaid) { guestWrittenSaid = true; logEv(t('narzędzia w oknach zapisały w Miejscu {0} wierszy bazy od otwarcia strony; dalej piszą dopiero po przeładowaniu', guestWritten)); }
+    return { ok: false, blad: t('narzędzia w oknach zapisały już {0} wierszy bazy od otwarcia tej strony; dalej nie piszą, żeby nie wyczerpać wspólnej dobowej puli zapisów (przeładuj stronę, jeśli to celowe)', guestWritten) };
+  }
+  const now = Date.now(), times = (guestMoves.get(o.id) || []).filter(x => now - x < 60e3);
+  if (times.length >= GOSC_RUCHY_NA_MINUTE) return { ok: false, blad: t('to narzędzie zapisało już {0} razy w ostatniej minucie; następny ruch za chwilę', times.length) };
+  times.push(now); guestMoves.set(o.id, times);
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+  const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', signal,
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-gosc': o.gosc.id, 'x-cialo': 'okno goscia' }, body: JSON.stringify(cialo) });
+  const cost = /wiersze-zapisane=(\d+)/.exec(r.headers.get('x-koszt') || '');
+  guestWritten += cost ? Number(cost[1]) : 10;
+  const d = await r.json().catch(() => null);
+  return d || { ok: false, blad: t('Miejsce odpowiedziało bez treści ({0})', r.status) };
+}
+/* the host's refusal for a page that did not come in names the "Wejdź" button of the other faces; here the owner's door
+   is his invitation link, so the tool hears that, and he sees it once in the log */
+function guestAnswer(e, w) {
+  if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^ta twarz nie wykonuje ogólnych ruchów/.test(w.error)) {
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, a ta Jaskinia jeszcze nie przepuszcza zapisów z okien narzędzi', liveName(e))); }
+    return { ...w, error: t('ta Jaskinia jeszcze nie zapisuje z okien narzędzi; słowo dla agentów zostaw prawym klikiem na rzeczy w zakładce Start albo skrótem Ctrl+. (jako właściciel dochodzi do agentów)') };
+  }
+  if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^okno pisze dopiero wtedy/.test(w.error)) {
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, ale ta przeglądarka jest tu gościem: zapis działa po wejściu linkiem właściciela', liveName(e))); }
+    return { ...w, error: t('tu jesteś gościem (ta przeglądarka nie weszła drzwiami właściciela), więc narzędzie tylko czyta; zapis działa po wejściu linkiem-zaproszeniem właściciela') };
+  }
+  return w;
+}
+/* "changed" (contract okno/2): something in the Miejsce changed, so a tool that shows things reads them again (only what
+   changed after its act: read spis with po). It comes when the house rings with a new act (the owner's own channel
+   carries every act; a guest's page only the Jaskinia document), to tools that asked for it (hello wants ["rzeczy"]),
+   at most once a minute per window and only to a window in sight; a hidden one gets it when it shows again. */
+const GOSC_CHANGED_MS = 60e3;
+let guestAkt = null;
+function changedToGuest(e) {
+  if (!e.gosc || !e.hello || !e.hello.wants.includes('rzeczy') || LIVE.get(e.id) !== e) return;
+  if (e.vis === false) { e.changedLater = true; return; }
+  const now = Date.now(), wait = (e.changedAt || 0) + GOSC_CHANGED_MS - now;
+  if (wait > 0) { if (!e.changedTm) e.changedTm = setTimeout(() => { e.changedTm = 0; changedToGuest(e); }, wait); return; }
+  e.changedAt = now; e.changedLater = false;
+  liveTalk(e, { type: 'changed', ...(Number.isInteger(guestAkt) ? { akt: guestAkt } : {}) });
+}
+document.addEventListener('jk:akt', ev => {
+  if (Number.isInteger(ev.detail)) guestAkt = Math.max(guestAkt || 0, ev.detail);
+  for (const e of LIVE.values()) changedToGuest(e);
+});
 /* One read at a time for all guests of this page, each checked against the budget before it goes: a guest that fires
    twenty reads at once (the host's bucket lets it) gets at most one past the budget, not twenty (second line, 8 Dec).
    Reads go to this page's own Miejsce, never to a guest's own address. */

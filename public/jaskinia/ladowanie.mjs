@@ -104,6 +104,8 @@ function polacz() {
   ws.onmessage = (e) => {
     let w = null;
     try { w = JSON.parse(e.data); } catch { return; } // „pong” i inne nie-JSON-y
+    // numer aktu dostają tylko gniazda z imieniem (właściciel drzwiami, agent kluczem); twarz mówi wtedy narzędziom w oknach changed
+    if (w && w.t === 'akt' && Number.isInteger(w.akt)) { powiedzTwarzy('akt', w.akt); return; }
     if (!w || w.t !== 'jaskinia') return;
     if (typeof w.odcisk === 'string' && w.odcisk && w.odcisk !== odcisk) doczytaj(w.odcisk);
     else if (typeof w.sprawdzone === 'string') powiedzTwarzy('sprawdzone', w.sprawdzone);

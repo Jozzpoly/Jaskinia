@@ -149,3 +149,22 @@ test('KS-pola. pola= oddaje z każdej rzeczy tylko wybrane pola (górne, autor, 
   const surowa = await (await obsluzSrodowisko(s, new Request('https://dom.test/api/srodowisko/spis?rodzaj=projekt/1', { headers: { 'x-kto': 'jozz' } }))).text();
   assert.ok(!surowa.includes('\n'), 'bez wcięć i nowych linii');
 });
+
+test('KS-kod. kod narzędzia agenta idzie po indeksie rodzaju, a nie po całej tabeli rzeczy, i wychodzi tylko dla zgłoszonego gościa', async () => {
+  const { s, slad, plan, ruch, odloz } = await swiat();
+  const k = await s.kod('agent-probny', '<!doctype html><title>Próba kosztu</title>', { op: 'koszt-kodu-0001' });
+  assert.equal(k.ok, true, JSON.stringify(k));
+  assert.equal(s.kodGoscia(k.zapis), null, 'niezgłoszony kod nie wychodzi');
+  const g = await ruch({ co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Próba kosztu', opis: 'narzędzie do sprawdzianu kosztu', kod: k.zapis, umowa: 'okno/2' } });
+  slad.length = 0;
+  assert.match(String(s.kodGoscia(k.zapis)), /Próba kosztu/);
+  const pytania = slad.filter(([q]) => /FROM rzeczy/.test(q));
+  assert.ok(pytania.length > 0);
+  for (const [q, p] of pytania) {
+    const pl = plan(q, p);
+    assert.match(pl, /rzeczy_rodzaj/, 'plan: ' + pl);
+    assert.doesNotMatch(pl, /SCAN r\b|SCAN rzeczy/, 'cała tabela rzeczy przy otwarciu narzędzia: ' + pl);
+  }
+  await odloz(g.rzecz);
+  assert.equal(s.kodGoscia(k.zapis), null, 'odłożony gość nie wydaje kodu');
+});

@@ -296,7 +296,11 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         odpowiada_na: { typ: 'rzecz', rodzaj: 'slowo' },
         // Dwie cechy od 9 XII 2026 (rozmowa pod uwagą, worker/rozmowa.mjs): niewymagane, więc to ten sam rodzaj w tym samym pokoleniu.
         od: { typ: 'tekst', opis: 'kto odpowiada, gdy słowo przyniósł automat (np. Fable, Opus Code); bez tej cechy mówi autor aktu' },
+        // 15 XII 2026 (pętla „mówię przy rzeczy, ktoś bierze”): najnowsza odpowiedź ze stanem mówi, co się dzieje z jego słowem
+        stan: { typ: 'wybor', wartosci: ['biore', 'zrobione', 'nie-biore'], opis: 'przy odpowiedzi: biore (ktoś wziął to słowo), zrobione (wskaż w treści, co i gdzie) albo nie-biore (z powodem)' },
         zrodlo: { typ: 'tekst', opis: 'skąd automat przyniósł to słowo (ścieżka pliku w Commons, np. jaskinia/slowa/…); jeden plik to jedno słowo' },
+        // 15 XII 2026 (jego „tworzyć dodatkowe wątki”, 21:50): wątek to słowo z tytułem; odpowiedzi na nie leżą w tym wątku
+        watek: { typ: 'tekst', opis: 'tytuł wątku, który to słowo zaczyna; kto chce napisać w wątku, odpowiada na to słowo (odpowiada_na)' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
     // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
@@ -335,6 +339,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         opis: { typ: 'tekst' },
         zrodlo: { typ: 'adres', opis: 'gdzie leży źródło, np. repozytorium' },
         zagraj: { typ: 'adres', opis: 'adres, pod którym da się to uruchomić' },
+        rodzina: { typ: 'tekst', opis: 'identyfikator rodziny projektów w Jaskini (np. materia); bez niej stoi w „Bez rodziny”' },
         zycie: { typ: 'czas', opis: 'ostatnia zmiana u źródła' },
         stan_na: { typ: 'czas', opis: 'kiedy te fakty zebrano' },
       } }),

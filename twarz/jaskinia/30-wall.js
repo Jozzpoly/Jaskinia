@@ -508,6 +508,9 @@ function renderWall(box, c) {
   el.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') lastTouch = Date.now();
     if (e.target.closest('a, button:not(.w2-handle), select, textarea, input')) return;
+    // the right button is the menu's (contextmenu below): it never holds a pointer here, or on systems that open the
+    // menu on the press (Linux, macOS) the held pointer kept the menu shut (a blind hand, 15 Dec)
+    if (e.pointerType === 'mouse' && e.button === 2) return;
     const p = localXY(e);
     ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
     if (ptrs.size === 2 && [...ptrs.values()].every(q => q.type === 'touch')) { startPinch(); e.preventDefault(); return; }
@@ -557,7 +560,7 @@ function renderWall(box, c) {
     // przesuwać przestrzeń, zamiast lewego przycisku, lewy jest od zaznaczania”); a finger still pans, it has no wheel button
     else if (g.type === 'press-empty') { if (dist > 4) { if (g.touch) g.type = 'pan'; else { g.type = 'band'; g.add = false; } } }
     if (g.type === 'pan') { cam.cx = g.cam0.cx - dx / cam.z; cam.cy = g.cam0.cy - dy / cam.z; paint(); }
-    else if (g.type === 'move') moveTo(dx, dy, p);
+    else if (g.type === 'move') moveTo(dx, dy, p, e);
     else if (g.type === 'resize') resizeTo(dx, dy, p);
     else if (g.type === 'band') bandTo(p);
     else if (g.type === 'mini') miniJump(p);
@@ -575,7 +578,7 @@ function renderWall(box, c) {
     else if (gg.type === 'armed') { els.get(gg.k)?.el.classList.remove('lifted'); if (!cancel) itemMenu(gg.k, null, { x: e.clientX, y: e.clientY }); }
     else if (gg.type === 'press-empty') { if (!cancel) clickEmpty(gg, e); }
     else if (gg.type === 'pan' || gg.type === 'mini') saveCam();
-    else if (gg.type === 'move') endMove(gg, cancel);
+    else if (gg.type === 'move') endMove(gg, cancel, e);
     else if (gg.type === 'resize') endResize(gg, cancel);
     else if (gg.type === 'band') endBand(gg);
     readout.hidden = true;
@@ -622,11 +625,16 @@ function renderWall(box, c) {
     els.get(g.k)?.el.classList.remove('lifted');
     el.classList.add('moving');
   }
-  function moveTo(dx, dy, p) {
+  /* one card carried out past the wall's window, over another window: that window says what letting go does there
+     (the owner's R16; ctx.dropOver / ctx.drop in the shell), and the wall stops scrolling after the hand */
+  const outOne = (gg, p) => gg.items.length === 1 && gg.k.startsWith('c:') && (p.x < -6 || p.y < -6 || p.x > W + 6 || p.y > H + 6);
+  function moveTo(dx, dy, p, e) {
     const dwx = dx / cam.z, dwy = dy / cam.z;
     for (const it of g.items) live.set(it.k, { x: it.x0 + dwx, y: it.y0 + dwy, w: it.w, h: it.h });
     g.dwx = dwx; g.dwy = dwy;
     const main = itemByKey(g.k);
+    if (e && c.dropOver && outOne(g, p)) { readout.hidden = true; c.dropOver(g.k.slice(2), e.clientX, e.clientY); paint(); return; }
+    c.dropOver?.(null);
     readout.hidden = false;
     readout.textContent = g.items.length > 1 ? t('Przesuwasz: {0}', tn(g.items.length, 'rzecz', 'rzeczy', 'rzeczy')) : t('Przesuwasz: {0}', main?.r ? main.r.short : main?.kind === 'n' ? t('notatkę') : t('ramkę'));
     Object.assign(readout.style, { left: clamp(p.x + 16, 6, W - 220) + 'px', top: clamp(p.y + 18, 4, H - 34) + 'px' });
@@ -640,8 +648,11 @@ function renderWall(box, c) {
     if (!ddx && !ddy) return;
     cam.cx += ddx; cam.cy += ddy; g.sx -= ddx * cam.z; g.sy -= ddy * cam.z;
   }
-  function endMove(gg, cancel) {
+  function endMove(gg, cancel, e) {
     el.classList.remove('moving');
+    // let go over another window: the card goes back to its place on the wall and that window takes the project
+    if (!cancel && e && c.drop && outOne(gg, localXY(e)) && c.drop(gg.k.slice(2), e.clientX, e.clientY)) { live.clear(); paint(); return; }
+    c.dropOver?.(null);
     const moves = gg.items.map(it => ({ k: it.k, x: Math.round(it.x0 + (gg.dwx || 0)), y: Math.round(it.y0 + (gg.dwy || 0)) }));
     live.clear();
     if (cancel || (!gg.dwx && !gg.dwy)) { paint(); return; }
@@ -823,7 +834,7 @@ function renderWall(box, c) {
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
         r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
         r.pages && r.life !== 'zakończone' && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
-        { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) },
+        r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
         { sep: true },
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
         picked.size > 1 ? { label: t('Ramka wokół zaznaczonych'), icon: 'frame', act: () => addFrame() } : { label: t('Ramka wokół tej karty'), icon: 'frame', act: () => addFrame() },
