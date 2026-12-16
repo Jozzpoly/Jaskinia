@@ -241,7 +241,35 @@ const TYPES = {
       const open = new Set(Array.isArray(st.open) ? st.open : []);
       const sec = B.katasterSection({ st: st.kat, open, save: () => c.save(), onOpen: set => { st.open = [...set]; c.save(); } });
       sec.addEventListener('click', e => { const head = e.target.closest('.khead'); if (head) c.select(head.closest('.krow').dataset.repo); });
-      box.append(sec);
+      /* T: the Kataster's filters in a panel on the left, the list beside them (his 15 Dec 23:28: „w blenderze przycisk "n"
+         otwiera prawe okno (…) a przycisk "t" lewy panel, w róznych oknach mogą byc to ruzne panele”; N here is the
+         project card). Closed by default; T, the window's menu or its edge open it; closed, the filters stand on top. */
+      const tIn = h('div', { class: 'wpn-in' }), tBox = h('aside', { class: 'wpn-l', 'aria-label': t('Panel T: filtry katastru') }, tIn);
+      const wrap = h('div', { class: 'kat-wrap' }, tBox, sec);
+      box.append(wrap);
+      if (typeof panelOkna !== 'function') return;
+      const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 280, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
+      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 420, dom: 280, klawisz: 't' });
+      const tools = sec.querySelector('.ktools'), chips = sec.querySelector('.kcounts');
+      c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
+      const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
+      const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
+      const przenies = () => {
+        const otw = !tBox.classList.contains('zw');
+        wrap.classList.toggle('t-otwarty', otw);
+        if (otw && tools && tools.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
+        if (!otw && tools && tools.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+      };
+      new MutationObserver(przenies).observe(tBox, { attributes: true, attributeFilter: ['class'] });
+      przenies();
+      // the panel stands still while the list scrolls: as tall as the window's visible part, under its zoom
+      requestAnimationFrame(() => {
+        const body = wrap.closest('.wbody'), zoomer = wrap.closest('.wz');
+        if (!body || typeof ResizeObserver !== 'function') return;
+        const wys = () => wrap.style.setProperty('--kat-h', Math.round(body.clientHeight / (parseFloat(zoomer?.style.zoom) || 1)) + 'px');
+        const ro = new ResizeObserver(wys); ro.observe(body); wys();
+        c.onDispose(() => ro.disconnect());
+      });
     } },
   spis: { group: 'all', name: 'Spis projektów', glyph: 't_spis', desc: 'Krótka lista według rodzin, z wyszukiwarką. Klik zaznacza projekt.', render: renderSpis },
   zagraj: { group: 'all', name: 'Do zagrania', glyph: 't_zagraj', desc: 'Projekty ze stroną do grania, najświeższe pierwsze.',
