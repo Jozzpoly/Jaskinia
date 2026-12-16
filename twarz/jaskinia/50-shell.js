@@ -410,7 +410,7 @@ function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
   // a running page is rebuilt only when what it runs changes, never for the language, the zoom or the window's size
-  if (T.live) return JSON.stringify([w.type, repo, T.liveKey ? T.liveKey(w.st) : w.st]);
+  if (T.live) return JSON.stringify([w.type, repo, T.liveKey ? T.liveKey(w.st, id) : w.st]);
   let sz = '';
   // a window that draws itself for its zoom (the map) draws the same picture at every zoom from 100% up, only bigger: the
   // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
