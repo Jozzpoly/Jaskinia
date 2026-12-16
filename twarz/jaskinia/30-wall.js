@@ -191,16 +191,42 @@ function wallSeparate(st) {
   return moved;
 }
 
+/* ---- what a card shows is his to compose (O9) ----
+   His words, 16 Nov 02:51: „Level of details i co i jak jest pokazywane, komponowane i kontrolowanie na to, wpływanie, edycja
+   i kompozycja, od tego też będę miał szerokie wymagania”; of the try that day (17:39): „to jest bardzo ważne (…) nieszbyt
+   intuicyjne, nie ergonomiczne (…) będę potrzebował tego, ale na pewno w dużo lepszej bardziej rpzemyslanej formie”.
+   Every part of a card is: always, when it fits (the card's real size decides, as before), or never. It is set where it
+   is seen: a right click on that part of any card; and as a list under the wall's view menu. One rule for the whole wall
+   (st.sklad), saved and undone with the wall. The name is never hidden. */
+const SKLAD = [
+  ['znak', 'znak projektu'], ['wiek', 'życie i wiek'], ['stan', 'stan albo opis'], ['wykres', 'wykres aktywności'],
+  ['dalej', 'następny krok'], ['liczby', 'liczby: commity, gałęzie, PR'], ['zagraj', '„Zagraj”'], ['ustalenia', 'ustalenia do decyzji'],
+];
+const SKLAD_STAN = [['zawsze', 'zawsze'], ['miesci', 'gdy się zmieści'], ['nigdy', 'nigdy']];
+const skl = (sk, k) => (sk && sk[k]) || 'miesci';
+// which part of a card the hand points at (a right click on it sets that part's rule)
+function skladPod(target) {
+  const m = [['.wc-sp, .wc-in svg', 'wykres'], ['.wc-nums', 'liczby'], ['.wc-play', 'zagraj'], ['.wc-st', 'stan'], ['.wc-next', 'dalej'],
+    ['.wc-att', 'ustalenia'], ['.wc-meta', 'wiek'], ['.wc-badge, .wc-head > canvas, .wc-head > .sig, .wc-head > svg', 'znak']];
+  for (const [sel, k] of m) if (target.closest(sel)) return k;
+  return null;
+}
+function skladMenu(sk, k, ustaw) {
+  const name = t(SKLAD.find(x => x[0] === k)?.[1] || k);
+  return [{ head: t('Na kartach tej ściany: {0}', name) }, ...SKLAD_STAN.map(([v, label]) => ({ label: t(label), checked: skl(sk, k) === v, act: () => ustaw(k, v) }))];
+}
+
 /* ---- one card, drawn for its size on screen ---- */
 function wallFindings(r) { return (r.findings || []).filter(f => (f.sev === 'high' || f.sev === 'mid') && !B.decision[f.id]); }
 /* the red bubble: findings waiting for a decision; it sits on the card's corner, outside the card, so it never hides the name */
-function wallAtt(r, lod) {
+function wallAtt(r, lod, sk) {
   const fs = wallFindings(r);
-  return fs.length && lod !== 'D' ? h('span', { class: 'wc-att' + (fs.some(f => f.sev === 'high') ? ' high' : ''), 'data-tip': t('{0} do decyzji', tn(fs.length, 'ustalenie', 'ustalenia', 'ustaleń')), text: fs.length }) : null;
+  return fs.length && lod !== 'D' && skl(sk, 'ustalenia') !== 'nigdy' ? h('span', { class: 'wc-att' + (fs.some(f => f.sev === 'high') ? ' high' : ''), 'data-tip': t('{0} do decyzji', tn(fs.length, 'ustalenie', 'ustalenia', 'ustaleń')), text: fs.length }) : null;
 }
-function wallCardInner(r, lod, sw, sh) {
+function wallCardInner(r, lod, sw, sh, sk) {
   const att = null;
   if (lod === 'D') return [h('i', { class: 'wc-dot' })];
+  const ma = k => skl(sk, k) !== 'nigdy', zaw = k => skl(sk, k) === 'zawsze';
   if (lod === 'S') {
     // a tall strip writes its name upright, like a narrow parcel on the map
     if (sw < 58 && sh > sw * 1.5) return [h('div', { class: 'wc-sname vert', style: { fontSize: clamp((sh - 12) / (r.short.length * 0.6), 8.5, 11.5).toFixed(1) + 'px' }, text: r.short }), att];
@@ -214,28 +240,32 @@ function wallCardInner(r, lod, sw, sh) {
     if (lines.length > maxL) shown[maxL - 1] += ' ' + lines.slice(maxL).join(' ');
     const nameH = Math.round(fs * 1.25 * shown.length);
     const sg = Math.round(Math.min(sw - 24, sh - nameH - 20, 60));
-    return [sg >= 16 ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
+    return [sg >= 16 && ma('znak') ? h('div', { class: 'wc-badge' }, sigil(r, sg)) : null,
       h('div', { class: 'wc-sname lines', style: { fontSize: fs.toFixed(1) + 'px' }, lang: 'en', title: r.short }, shown.map(l => h('span', { text: l }))), att];
   }
   const p = STAT.byName[r.name], v28 = p ? p.v.slice(0, 28).reverse() : [];
   const big = lod === 'L' || lod === 'XL', wide = sw / sh > 2.1;
-  const head = h('div', { class: 'wc-head' }, sigil(r, lod === 'XL' ? 46 : 32),
-    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name', text: r.short }), h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów'))));
+  const head = h('div', { class: 'wc-head' }, ma('znak') ? sigil(r, lod === 'XL' ? 46 : 32) : null,
+    h('div', { class: 'wc-tt' }, h('b', { class: 'wc-name', text: r.short }), ma('wiek') ? h('span', { class: 'wc-meta' }, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów')) : null));
   const foot = h('div', { class: 'wc-foot' });
-  if (big || wide) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
-  if ((big || wide) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
-  if (wide) return [h('div', { class: 'wc-in wide' }, head, sparkSvg(v28, 'wc-sp'), foot.firstChild ? foot : null), att];
+  if (((big || wide) && ma('liczby')) || zaw('liczby')) foot.append(h('span', { class: 'wc-nums', text: `${fmt(r.commits)} · ${tn(r.branches.length, 'gałąź', 'gałęzie', 'gałęzi')} · ${r.api === false ? '?' : r.prs.open} PR`, 'data-tip': r.api === false ? t('Liczby PR nie znam: API GitHuba nie widziało tego repo w tym zrzucie.') : null }));
+  if ((((big || wide) && ma('zagraj')) || zaw('zagraj')) && r.pages && r.life !== 'zakończone') foot.append(B.playA(r, { class: 'wc-play' }, B.playIcon(), t('Zagraj')));
+  if (wide) return [h('div', { class: 'wc-in wide' }, head, ma('wykres') ? sparkSvg(v28, 'wc-sp') : null, foot.firstChild ? foot : null), att];
   // what fits is decided by the card's real height: the bottom row first, then activity, the state quote, the next step
   const GAPV = 7, LINE = 16;
   let room = sh - 22 - (lod === 'XL' ? 46 : 34);
   if (foot.firstChild) room -= 28 + GAPV;
   const sparkH = lod === 'XL' ? 44 : 24;
-  const showSpark = room >= sparkH + GAPV;
+  // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
+  const quoteAll = (big && ma('stan')) || zaw('stan') ? (r.state?.status || r.readme?.lead || '') : '';
+  const zawStan = zaw('stan') && quoteAll && room >= LINE + GAPV;
+  if (zawStan) room -= LINE + GAPV;
+  const showSpark = ma('wykres') && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
-  const quote = big ? (r.state?.status || r.readme?.lead || '') : '';
-  const lines = quote ? Math.min(lod === 'XL' ? 4 : 2, Math.floor((room - GAPV) / LINE)) : 0;
-  if (lines > 0) room -= lines * LINE + GAPV;
-  const next = lod === 'XL' && r.state?.next?.length && room >= LINE + GAPV ? r.state.next[0].t : '';
+  const quote = quoteAll;
+  const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
+  if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
+  const next = ma('dalej') && (lod === 'XL' || (zaw('dalej') && big)) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,
     lines > 0 ? h('p', { class: 'wc-st' + (r.state?.status ? '' : ' rd'), style: { webkitLineClamp: String(lines) }, text: quote }) : null,
     showSpark ? (lod === 'XL' ? B.spark(r, 28, 280, 44) : sparkSvg(v28, 'wc-sp')) : null,
@@ -343,7 +373,7 @@ function renderWall(box, c) {
     const z = cam.z, gs = 24 * z;
     grid.style.backgroundSize = gs >= 6 ? `${gs}px ${gs}px` : '0 0';
     grid.style.backgroundPosition = `${(W / 2 - cam.cx * z) % gs}px ${(H / 2 - cam.cy * z) % gs}px`;
-    const seen = new Set();
+    const seen = new Set(), skKey = st.sklad ? SKLAD.map(([k]) => skl(st.sklad, k)[0]).join('') : '';
     let onScreen = 0;
     const inView = it => sx(it.x + it.w) >= 0 && sx(it.x) <= W && sy(it.y + it.h) >= 0 && sy(it.y) <= H;
     // frames (below everything)
@@ -375,14 +405,14 @@ function renderWall(box, c) {
       if (sx(it.x + it.w) < -60 || sx(it.x) > W + 60 || sy(it.y + it.h) < -60 || sy(it.y) > H + 60) { const e0 = els.get(it.k); if (e0) e0.el.hidden = true; continue; }
       const lod = wallLod(sw, sh);
       // rebuild when the representation changes (detail level, or a size bucket that changes what fits)
-      const key = `${lod}|${lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}`;
+      const key = `${lod}|${lod === 'S' ? Math.round(sw / 12) : Math.round(sh / 16)}|${Math.round(sw / sh * 4)}|${it.hand ? 'h' : ''}${it.nowe ? 'n' : ''}|${skKey}`;
       let e = els.get(it.k);
       if (!e || e.k !== key) {
         const lvl = r.life === 'zakończone' ? -2 : heatOf(r.last_ts);
         const ne = h('div', { class: `wc lod-${lod}`, 'data-k': it.k, 'data-repo': r.name, tabindex: lod === 'D' ? -1 : 0, role: 'button',
           'aria-label': `${r.short}, ${LIFE[r.life]?.label || ''}, ${t('ostatni commit')} ${ago(r.last_ts)}`,
           style: { '--life': lvl === -2 ? 'var(--ash)' : lvl === -1 ? 'var(--ash)' : lvl === 0 ? 'var(--h0)' : `var(${heatVar(lvl)})` } },
-          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh)), wallAtt(r, lod),
+          h('div', { class: 'wc-box' + (lvl === -1 ? ' empty' : '') }, ...wallCardInner(r, lod, sw, sh, st.sklad)), wallAtt(r, lod, st.sklad),
           it.nowe && lod !== 'D' ? h('span', { class: 'wc-new', text: t('nowe') }) : null);
         if (lod === 'D') ne.title = r.short;
         if (it.hand) ne.classList.add('hand');
@@ -782,7 +812,7 @@ function renderWall(box, c) {
     e.preventDefault();
     if (g || ptrs.size || lastTouch > Date.now() - 900) return; // a finger holding a card: its own menu comes on release
     const what = classify(e.target), p = localXY(e);
-    if (what.kind === 'item' || what.kind === 'noteBody') { if (!picked.has(what.k)) pick(what.k, false); itemMenu(what.k, null, { x: e.clientX, y: e.clientY }); }
+    if (what.kind === 'item' || what.kind === 'noteBody') { if (!picked.has(what.k)) pick(what.k, false); itemMenu(what.k, null, { x: e.clientX, y: e.clientY }, skladPod(e.target)); }
     // inside a frame (a family, after „Ułóż według rodzin”): that frame's menu, not the bare wall's (Opus Code's hands, 16 Dec)
     else if (what.frame) frameHereMenu(what.frame, { x: e.clientX, y: e.clientY }, wx(p.x), wy(p.y));
     else wallHereMenu(null, { x: e.clientX, y: e.clientY }, wx(p.x), wy(p.y));
@@ -863,12 +893,19 @@ function renderWall(box, c) {
     c.commit(t('kolor'), () => { const it = itemByKey(k); if (it?.n) it.n.tone = v; if (it?.f) it.f.tone = v; });
     c.save(); paint();
   }
-  function itemMenu(k, anchor, at) {
+  // one part's rule for every card of this wall (O9): an undo step, then every card on screen is drawn again
+  function skladUstaw(k, v) {
+    const name = t(SKLAD.find(x => x[0] === k)?.[1] || k), label = t(SKLAD_STAN.find(x => x[0] === v)?.[1] || v);
+    c.commit(t('karty: {0} — {1}', name, label), () => { const sk = (st.sklad ||= {}); if (v === 'miesci') delete sk[k]; else sk[k] = v; if (!Object.keys(sk).length) delete st.sklad; });
+    c.save(); paint();
+  }
+  function itemMenu(k, anchor, at, czesc) {
     const it = itemByKey(k);
     if (!it) return;
     if (it.kind === 'c') {
       const r = it.r;
       openMenu(anchor, [
+        ...(czesc ? [...skladMenu(st.sklad, czesc, skladUstaw), { sep: true }] : []),
         { head: r.short },
         { label: t('Karta projektu'), icon: 't_karta', act: () => { c.select(r.name); c.openType('karta', { free: true }); } },
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
@@ -943,7 +980,7 @@ function renderWall(box, c) {
     ], at);
   }
 
-  const api = { fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
+  const api = { sklad: skladUstaw, paint: () => paint(), fit: () => fit(true), addNote: () => addNote(), addFrame: () => addFrame(), zoomBy: f => zoomAt(cam.z * f), picked, cam: () => cam, setCam: c1 => { cam = { ...cam, ...c1 }; paint(); saveCam(); }, aspect: () => (W && H ? W / H : 1.6) };
   WALLS.set(c.id, api);
   c.onSel(name => { const k = 'c:' + name; if (!(picked.size === 1 && picked.has(k))) { if (![...picked].some(x => x === k)) { picked.clear(); picked.add(k); } } paint(); });
   const ro = new ResizeObserver(() => {
@@ -990,6 +1027,12 @@ function wallViewMenu(anchor, c) {
     { label: t('Ramki'), checked: st.showFrames !== false, act: () => flip('showFrames', st.showFrames !== false ? t('ukrycie ramek') : t('pokazanie ramek')) },
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
     { label: t('Mapka w rogu'), checked: st.mini !== false, act: () => flip('mini', st.mini !== false ? t('ukrycie mapki') : t('pokazanie mapki')) },
+    { label: t('Co pokazują karty…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo'), sub: b => openMenu(b, [
+      { head: t('Co pokazują karty') },
+      ...SKLAD.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(st.sklad, k))[1]), sub: b2 => openMenu(b2, skladMenu(st.sklad, k, (k1, v) => api?.sklad(k1, v))) })),
+      { sep: true },
+      { label: t('Wszystko „gdy się zmieści”'), icon: 'reset', disabled: !st.sklad, act: () => { c.commit(t('karty: jak na początku'), () => { delete st.sklad; }); c.save(); api?.paint(); } },
+    ]) },
     { sep: true },
     { label: t('Nowa ramka'), desc: t('wokół zaznaczonych albo na środku'), icon: 'frame', act: () => api?.addFrame() },
   ]);
