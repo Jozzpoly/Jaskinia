@@ -19,7 +19,9 @@ export function propozycjaZ(r) {
   const c = obiekt(r.cechy);
   if (c.stan !== 'czeka') return null;
   const tr = obiekt(c.tresc), cechy = obiekt(tr.cechy);
-  return { id: r.id, od: napis(c.od, 60) || '?', co: napis(c.co, 20) || 'poloz', rodzaj: napis(c.rodzaj, 40),
+  const podpis = napis(c.podpis, 60);
+  const kto = napis(c.od, 60) || '?';
+  return { id: r.id, od: podpis || kto, ...(podpis ? { podpis, kto } : {}), co: napis(c.co, 20) || 'poloz', rodzaj: napis(c.rodzaj, 40),
     rzecz: typeof c.rzecz === 'string' && ID.test(c.rzecz) ? c.rzecz : null,
     obszar: 'obszar' in tr ? (typeof tr.obszar === 'string' ? tr.obszar : null) : (typeof r.obszar === 'string' ? r.obszar : null),
     cechy, powod: napis(tr.powod, 400), kiedy: Date.parse(r.utworzono || r.zmieniono) || 0 };
@@ -49,6 +51,9 @@ export function coZmieni(p, obszary = {}) {
   if (p.rodzaj === 'gosc/1' && !p.rzecz) return `Narzędzie pojawi się ${g} i w menu okien („Narzędzia od agentów”); uruchamia się w piaskownicy, bez sieci.`;
   if (p.co === 'odloz') return `Rzecz (${r}) zostanie odłożona ${g}; dom trzyma jej historię i da się ją przywrócić.`;
   if (p.co === 'cofnij') return `Rzecz (${r}) wróci do wcześniejszej wersji; obecna zostaje w historii.`;
+  if (p.rodzaj === 'projekt/1' && p.rzecz && typeof p.cechy.zagraj === 'string' && p.cechy.zagraj.trim()) {
+    return `Projekt dostanie adres do grania (${napis(p.cechy.zagraj, 160)}) ${g}; pojawi się przycisk „Zagraj”, a poprzednia wersja zostaje w historii.`;
+  }
   if (p.rzecz) return `Rzecz (${r}) dostanie nową wersję ${g}; poprzednia zostaje w historii i da się do niej wrócić.`;
   return `Nowa rzecz (${r}) pojawi się ${g}.`;
 }
