@@ -437,16 +437,18 @@ function popros(m) { return new Promise((tak, nie) => { if (umie && !umie.includ
 const hello = () => powiedz({ type: 'hello', name: 'Edytor mapy', version: '1' });
 /* Pamięć karty: po zmianie oddajemy całość Jaskini (najwyżej raz na sekundę), a po otwarciu wraca to, co było. Tylko gdy gospodarz mówi, że umie pamiętać. */
 let gotowe = false, ruszone = false, zegarPam = 0, kiedyPam = -1e4, brakPam = false;
-const pamieta = () => !!umie && umie.includes('remember');
+const pamieta = () => !!umie && umie.includes('remember'), BOK = document.querySelector('[data-jk-panel]');
+addEventListener('jk:panel', () => pamietaj()); // szerokość i zwinięcie palety wracają razem z mapą
 function pamietaj() { if (!gotowe) return; ruszone = true; if (pamieta() && !zegarPam) zegarPam = setTimeout(oddajPamieci, Math.max(250, 1000 - (performance.now() - kiedyPam))); }
 function oddajPamieci() {
   clearTimeout(zegarPam); zegarPam = 0; kiedyPam = performance.now(); const x = (W / 2 - cel.x) / cel.a, y = (H / 2 - cel.y) / cel.a;
-  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot }, wybrany, narz, rozm } }).then(() => { brakPam = false; }, e => { if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
+  popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot }, wybrany, narz, rozm, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } } }).then(() => { brakPam = false; }, e => { if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
 }
 function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wyspa na start
   if (!d || d.v !== 1 || !d.mapa || ruszone) return false;
   try { const r = rozpakuj(d.mapa), w = d.widok || {}; gotowe = false; mapa = r.m; nazwa = r.nazwa; obrot = [0, 1, 2, 3].includes(w.obrot) ? w.obrot : 0; spada.clear(); policz();
     if (w.a >= 5 && w.a <= 70 && isFinite(w.u + w.v)) { ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } else cala(true);
+    if (d.panel) { if (d.panel.r > 0) BOK.dataset.jkRozmiar = d.panel.r; BOK.toggleAttribute('data-jk-zwiniety', !!d.panel.z); }
     if (K_[d.wybrany]) wybierz(d.wybrany); if (NARZ.some(n => n[0] === d.narz)) narzedzie(d.narz); if ([1, 3, 5].includes(d.rozm)) pedzel(d.rozm);
     ostatnio = 'wróciła mapa z poprzedniego razu'; stan(); brudne = true; return true; } catch { return false; } finally { gotowe = true; }
 }
