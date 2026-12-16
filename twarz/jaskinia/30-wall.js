@@ -778,6 +778,7 @@ function renderWall(box, c) {
     // the cards it was put down on step aside, in the same undo step (R9 below)
     const ustap = st.ustepuje === false ? [] : ustapienia(moves);
     moves.push(...ustap);
+    const rosna = ustap.ramki || [];
     const label = ustap.length ? t('{0}; sąsiad ustąpił ({1})', label0, ustap.length) : label0;
     c.commit(label, () => {
       for (const m of moves) {
@@ -785,6 +786,8 @@ function renderWall(box, c) {
         else if (m.k.startsWith('n:')) { const n = st.notes.find(x => x.id === m.k.slice(2)); if (n) { n.x = m.x; n.y = m.y; } }
         else { const f = st.frames.find(x => x.id === m.k.slice(2)); if (f) { f.x = m.x; f.y = m.y; } }
       }
+      // a family frame grows round a neighbour that had to step out of it (R9 below)
+      for (const q of rosna) { const f = st.frames.find(x => x.id === q.id); if (f) Object.assign(f, { x: q.x, y: q.y, w: q.w, h: q.h }); }
     });
     c.save();
     // the neighbours glide to their new places instead of jumping (the next paint moves them)
@@ -798,7 +801,9 @@ function renderWall(box, c) {
      „nic nie rusza się samo”. A card put down on other cards moves each of them to the nearest free place, the smallest
      step out of the way (a touch from below moves it a little up); nothing else moves, the notes stay where they are,
      and it is one undo step with the move. The Przestrzeń has the same rule under the same name; „Sąsiad stoi” lets
-     cards lie on each other. */
+     cards lie on each other. A card in a family frame stays in it when there is room there; when there is not, the
+     frame grows round its new place (a blind hand, 16 Dec: a card put down hard pushed its neighbour out under the frame,
+     and the frame stayed as it was). */
   function ustapienia(moves) {
     const moved = new Map(moves.filter(m => m.k.startsWith('c:')).map(m => [m.k, m]));
     if (!moved.size) return [];
@@ -808,25 +813,34 @@ function renderWall(box, c) {
     const zajete = [...karty, ...st.notes.map(n => ({ k: 'n:' + n.id, x: n.x, y: n.y, w: n.w, h: n.h }))];
     const GAP = 10;
     const nach = (a, b, m) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a.y < b.y + b.h + m && a.y + a.h + m > b.y;
-    const out = [];
+    const ramki = st.showFrames === false ? [] : st.frames.map(f => ({ id: f.id, x: f.x, y: f.y, w: f.w, h: f.h }));
+    const out = [], rosna = new Map();
     for (const r of karty) {
       if (moved.has(r.k) || !niesione.some(n => nach(r, n, -1))) continue;
       const wolne = p => !zajete.some(b => b.k !== r.k && nach(p, b, GAP - 1));
       const odl = p => Math.hypot(p.x - r.x, p.y - r.y);
+      // the family frame it stood in (the smallest one round its middle), and „inside it”, below the frame's name
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      const fr = ramki.filter(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+      const wewnatrz = q => !fr || (q.x >= fr.x + 8 && q.y >= fr.y + 40 && q.x + q.w <= fr.x + fr.w - 8 && q.y + q.h <= fr.y + fr.h - 8);
+      // every place to try, nearest first: the smallest steps out of the card put down, then rings round the old place
       const kand = [];
       for (const b of niesione) if (nach(r, b, -1)) kand.push({ x: b.x - r.w - GAP, y: r.y }, { x: b.x + b.w + GAP, y: r.y }, { x: r.x, y: b.y - r.h - GAP }, { x: r.x, y: b.y + b.h + GAP });
-      let cel = kand.sort((a, b) => odl(a) - odl(b)).map(p => ({ ...r, ...p })).find(wolne) || null;
-      for (let ring = 1; !cel && ring <= 40; ring++) {
-        const d = ring * 20, ps = [];
-        for (let i = -ring; i <= ring; i++) ps.push({ x: r.x + i * 20, y: r.y - d }, { x: r.x + i * 20, y: r.y + d }, { x: r.x - d, y: r.y + i * 20 }, { x: r.x + d, y: r.y + i * 20 });
-        cel = ps.sort((a, b) => odl(a) - odl(b)).map(p => ({ ...r, ...p })).find(wolne) || null;
-      }
+      for (let ring = 1; ring <= 30; ring++) { const d = ring * 20; for (let i = -ring; i <= ring; i++) kand.push({ x: r.x + i * 20, y: r.y - d }, { x: r.x + i * 20, y: r.y + d }, { x: r.x - d, y: r.y + i * 20 }, { x: r.x + d, y: r.y + i * 20 }); }
+      const miejsca = kand.sort((a, b) => odl(a) - odl(b)).map(p => ({ ...r, ...p }));
+      const cel = miejsca.find(q => wolne(q) && wewnatrz(q)) || miejsca.find(wolne) || null;
       if (!cel) continue;
       const m = { k: r.k, x: Math.round(cel.x), y: Math.round(cel.y), ustap: true };
       out.push(m);
       const i0 = zajete.findIndex(b => b.k === r.k);
       if (i0 >= 0) zajete[i0] = { ...zajete[i0], x: m.x, y: m.y };
+      if (fr && !wewnatrz({ ...r, x: m.x, y: m.y })) {
+        const x0 = Math.min(fr.x, m.x - 22), y0 = Math.min(fr.y, m.y - 58), x1 = Math.max(fr.x + fr.w, m.x + r.w + 22), y1 = Math.max(fr.y + fr.h, m.y + r.h + 22);
+        Object.assign(fr, { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
+        rosna.set(fr.id, fr);
+      }
     }
+    out.ramki = [...rosna.values()];
     return out;
   }
   function resizeTo(dx, dy, p) {
