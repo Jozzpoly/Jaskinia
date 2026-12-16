@@ -93,8 +93,12 @@ function zaznObok(pop, r) {
 }
 // Ctrl+. with a passage selected in a window (50-shell.js): the same question, whom; a second Ctrl+. closes it
 function zaznKlawisz() {
+  if (openPop && zaznBtn && openPop.anchor === zaznBtn) { zaznMenu(zaznBtn); return true; } // the second Ctrl+. closes it
   const z = zaznaczony();
   if (!z) return false;
+  // keys faster than the button (a second line, 16 Dec: two Ctrl+. 30 ms apart reopened the menu): the button comes now,
+  // so the menu has an anchor and the second press closes it
+  clearTimeout(zaznT); zaznPokaz();
   zaznCo = z;
   if (zaznBtn) zaznMenu(zaznBtn);
   else zaznMenu(null, { x: z.r.left, y: z.r.bottom + 4 });
