@@ -56,7 +56,7 @@ export function czytajSpis(tekst) {
           : !KOD.test(w.od || '') ? 'od: kod, od którego zaczęła się ta linia (64 znaki z cechy kod narzędzia w domu)' : null;
     if (czemu) { odrzucone.push({ nazwa: napis(w.nazwa, 60) || napis(w.plik, 60) || 'wpis bez nazwy', czemu }); continue; }
     byly.add(w.rzecz);
-    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40) });
+    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40), nazwa: napis(w.nazwa_w_domu, 80), opis: napis(w.opis_w_domu, 300) });
   }
   if (d.narzedzia.length > NAJWIECEJ_WPISOW) odrzucone.push({ nazwa: `${d.narzedzia.length - NAJWIECEJ_WPISOW} dalszych`, czemu: `dom czyta najwyżej ${NAJWIECEJ_WPISOW} wpisów` });
   return { narzedzia, odrzucone };
@@ -138,7 +138,7 @@ async function wydajJedno(m, w, plik, bylo, wynik) {
     if (tedy.get(skrotKodu(plik.kod)) === 'propozycja') return wynik('propozycja', 'ta wersja była już tu zaproponowana: czeka na przyjęcie albo ją odrzucono');
     const k = await s.kod(OBSERWATOR, plik.tekst, { op: 'wyd-kod-' + skrotKodu(plik.kod), slad });
     if (!k.ok) return wynik(k.status === 429 ? 'czeka' : 'odmowa', k.blad);
-    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, plik.kod), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, kod: plik.kod } }, { slad });
+    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, plik.kod), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, ...(w.nazwa ? { nazwa: w.nazwa } : {}), ...(w.opis ? { opis: w.opis } : {}), kod: plik.kod } }, { slad });
     if (r.ok && r.skutek === 'propozycja') return wynik('propozycja', 'w obszarze tego narzędzia automat tylko proponuje: wejdzie, gdy ktoś z prawem ją przyjmie');
     if (r.ok) {
       // Dom nie zmienia się po cichu (16 XII 2026, szew nazwany przez Neona i Muse): zdanie ze spisu leży przy narzędziu jako słowo

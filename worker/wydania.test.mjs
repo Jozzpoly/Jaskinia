@@ -336,6 +336,14 @@ test('WY15. zdanie ze spisu staje przy narzędziu jako słowo autora; stare zdan
   assert.equal(s.cechy.od, undefined, 'spis z repozytorium nie podpisuje słowa właścicielem');
 });
 
+test('WY15b. razem z nową wersją narzędzie może dostać nazwę i opis ze spisu; bez nowej wersji spis niczego nie przemianowuje, a inne cechy zostają', async () => {
+  const d = await dom(), dla = { nazwa_w_domu: 'Edytor z latarniami', opis_w_domu: 'Mapa z klocków; palcem też.' };
+  d.spis(dla); await d.wdroz(); assert.equal((await d.rz()).cechy.nazwa, 'Edytor mapy', 'ten sam plik, więc nic się nie rusza');
+  d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  const c = (await d.rz()).cechy; assert.deepEqual([c.nazwa, c.opis, c.umowa, c.polka, await d.tytul()], ['Edytor z latarniami', 'Mapa z klocków; palcem też.', 'okno/2', 'tworzenie', '2']);
+  d.spis(); d.pliki.set(PLIK, strona(3)); await d.wdroz(); assert.equal((await d.rz()).cechy.nazwa, 'Edytor z latarniami', 'spis bez nazwy zostawia tę, która jest');
+});
+
 test('WY16. pełna doba zapisów: wersja czeka do jutra, a nie ginie', async () => {
   const d = await dom({ env: { BUDZET_ZAPISOW_NA_DOBE: '1000' } });
   d.pliki.set(PLIK, strona(2));
