@@ -49,6 +49,7 @@ function attachLive(c, frame, url, title, gosc) {
   });
   c.onDispose(() => {
     if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (e.gosc) guestMemory?.splucz(id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
     if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
   });
   return e;
@@ -385,6 +386,26 @@ function livePicker(c) {
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
 }
+function restartLive(e) {
+  if (!e || LIVE.get(e.id) !== e) return;
+  e.navT = Date.now(); e.frame.src = ramkaGoscia(e.url);
+  logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(e)));
+}
+/* "Zacznij od czysta": what this window remembers of the tool's work steps aside and the tool starts again; "Cofnij" in the
+   word that follows brings the work back the same way. Nothing is thrown away under the hand. */
+async function cleanStart(id) {
+  const e = LIVE.get(id);
+  if (!e || !e.gosc || !guestMemory) return;
+  const name = liveName(e), w = await guestMemory.wyczysc(hostWindow(e));
+  if (!w.ok) { jtoast(t('Nie udało się wyczyścić: {0}', w.error)); return; }
+  restartLive(LIVE.get(id));
+  jtoast(t('„{0}” zaczyna od czysta.', name), { label: t('Cofnij'), act: async () => {
+    const r = await w.cofnij();
+    if (!r.ok) { jtoast(t('Nie udało się cofnąć: {0}', r.error)); return; }
+    restartLive(LIVE.get(id));
+    jtoast(t('„{0}”: wróciła poprzednia praca.', name));
+  } }, 12000);
+}
 function liveHeadCtx(c) {
   const st = c.win.st;
   if (!st.url || !liveSafeUrl(st.url)) return [];
@@ -392,7 +413,8 @@ function liveHeadCtx(c) {
   return [h('button', { class: 'jk-tb lv-head', type: 'button', title: st.url, onclick: ev => openMenu(ev.currentTarget, [
     { head: e ? liveName(e) : (st.title || hostOf(st.url)) },
     { label: t('Uruchom tu coś innego…'), icon: 'swap', act: () => c.commit(t('przyrząd: zmiana'), () => { c.win.st = {}; }) },
-    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => { const ee = LIVE.get(c.id); if (ee) { ee.navT = Date.now(); ee.frame.src = ramkaGoscia(ee.url); logEv(t('przyrząd uruchomiony od nowa: {0}', liveName(ee))); } } },
+    { label: t('Uruchom od nowa'), desc: t('przeładuj stronę; jej własny zapis zostaje'), icon: 'reset', act: () => restartLive(LIVE.get(c.id)) },
+    e && e.gosc && guestMemory ? { label: t('Zacznij od czysta'), desc: t('wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć'), icon: 'trash', act: () => cleanStart(c.id) } : null,
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
   ]) }, icon('t_przyrzad', 13), h('span', { text: e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
@@ -418,10 +440,10 @@ function liveHeadCtx(c) {
 const GOSC_SPIS = '/api/srodowisko/spis?rodzaj=gosc/1';
 const GOSC_KOD = /^[0-9a-f]{64}$/, GOSC_ID = /^[0-9a-z]{26}$/;
 const GOSC_PIASKOWNICA = 'allow-scripts allow-pointer-lock';
-const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
+const GOSC_PYTANIA = ['read', 'move', 'save_state', 'emit_event', 'export_file', 'remember'], LIVE_SPEECH = ['hello', 'state', 'signals', 'event', 'flag'];
 const GOSC_BUDZET = 30000, GOSC_SWIEZE = 5 * 60e3, GOSC_NA_LISCIE = 8;
 const guests = { t: 0, list: null, wait: null, tried: false };
-let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0;
+let guestRows = 0, guestRowsSaid = false, hostWait = null, hostFailedAt = 0, guestMemory = null;
 const guestHosts = new WeakMap(); // live entry → the window as the host sees it
 function goscSt(g) {
   if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !GOSC_ID.test(g.id)) return null;
@@ -541,7 +563,8 @@ function guestHost() {
   // a host that failed to load is tried again, at most every 30 s, instead of staying missing until a reload
   if (hostWait && hostFailedAt && Date.now() - hostFailedAt > 30e3) { hostWait = null; hostFailedAt = 0; }
   // the door is asked before the host is made, so a tool's first "read ja" already says whether this window writes
-  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
+  if (!hostWait) hostWait = Promise.all([import(new URL('/gospodarz-okna.mjs', location.href).href), loadGuestMemory(), miejsceJa === null ? askDoor() : miejsceJa]).then(([m]) => m.utworzGospodarzaOkna({
+    pamiec: guestMemory,
     czytajSciezke: readForGuest,
     zapiszRuch: writeForGuest,
     // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
@@ -572,6 +595,20 @@ function guestHost() {
   })).catch(err => { hostFailedAt = Date.now(); logEv(t('gospodarz okien się nie wczytał: {0}', String(err && err.message || err))); return null; });
   return hostWait;
 }
+/* The tool's own work, kept in this browser (16 Dec 2026): a tool in the sandbox has no storage, so everything he did in GIF
+   Maker was gone with the tab. /pamiec-okna.mjs keeps the last state each tool gives (remember) and the host hands it back
+   (restore). A browser without IndexedDB gets a host without it: tools then hear so at once and work as before. */
+async function loadGuestMemory() {
+  if (guestMemory || typeof indexedDB === 'undefined' || !indexedDB) return;
+  try {
+    const m = await import(new URL('/pamiec-okna.mjs', location.href).href);
+    let sesja = null; try { sesja = sessionStorage; } catch { /* a page without a session gets the window's newest state */ }
+    guestMemory = m.utworzPamiecOkien({ sesja, zyje: id => !!L.wins[id] || store.spaces.some(sp => !!sp.L.wins[id]) });
+  } catch (err) { logEv(t('pamięć narzędzi się nie wczytała: {0}', String(err && err.message || err))); }
+}
+const flushGuests = () => { guestMemory?.splucz().catch(() => {}); };
+addEventListener('pagehide', flushGuests);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
   if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa } }; guestHosts.set(e, o); }
@@ -579,7 +616,8 @@ function hostWindow(e) {
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
-  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); });
+  const run = e.loads; // one restore for each time the tool's page loads
+  guestHost().then(go => { if (LIVE.get(e.id) !== e) return; liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook()); go?.przypomnij(hostWindow(e), run, w => liveTalk(e, w)); });
 }
 /* A guest dresses in this Jaskinia's look (the look message of the window contract): the roles of the Miejsce's palette
    filled from the tokens of the theme in use, so a tool sits in its window like the rest of Jaskinia instead of in its
