@@ -1088,7 +1088,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       const ramka = h('span', { class: 'prz-wskaz', 'aria-hidden': 'true' });
       ramka.style.cssText = 'position:absolute;inset:0;border:4px solid var(--hand,#ffb02e);border-radius:inherit;pointer-events:none;z-index:9';
       el.append(ramka);
-      const spokojnie = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ruchStrony = document.documentElement.dataset.motion; // Jaskinia rozstrzyga sama (00-base.js, ruchMniej)
+      const spokojnie = ruchStrony ? ruchStrony === 'less' : matchMedia('(prefers-reduced-motion: reduce)').matches;
       const a = ramka.animate(spokojnie ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }, { opacity: 0 }], { duration: 2400, easing: 'ease-in-out' });
       a.onfinish = a.oncancel = () => ramka.remove();
     }, 360);
