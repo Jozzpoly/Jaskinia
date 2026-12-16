@@ -131,7 +131,7 @@ test('N3. ten sam op dwa razy to jedna czynność; bez klucza ruch dostaje odmow
 
 test('N4. narzędzia zapisu wypisują swoje pola z rejestru (S132-2: klienci ze ścisłym schematem wycinają resztę)', () => {
   const n = Object.fromEntries(narzedziaZRejestru().map((x) => [x.name, x.inputSchema]));
-  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'gest', 'obszar', 'op', 'rodzaj', 'rzecz', 'wersja']);
+  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'gest', 'obszar', 'op', 'powod', 'rodzaj', 'rzecz', 'wersja']);
   assert.deepEqual(n.jaskinia_poloz.required, ['rodzaj', 'cechy']);
   assert.equal(n.jaskinia_poloz.properties.cechy.type, 'object');
   assert.equal(n.jaskinia_poloz.properties.wersja.type, 'integer');

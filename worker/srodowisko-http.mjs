@@ -230,7 +230,15 @@ function wolania(s, kto, cechy) {
   if (wszyscy && !(Array.isArray(cechy.dotyczy) && cechy.dotyczy.includes(wszyscy))) uwagi.push(`Wołasz wszystkich, ale słowo leży poza rozmową „Wszyscy”: do niej trafia słowo z dotyczy: ["${wszyscy}"].`);
   return { trafia, uwagi };
 }
-function poRuchu(s, kto, c, w, opcje) {
+// Narzędzie pojawia się w twarzy samo i dom zmieniał się po cichu: nikt nie wiedział, po co ono jest i na czyją prośbę (szew
+// nazwany przez Neona i Muse, 16 XII 2026). Powód z ruchu dom kładzie obok narzędzia jako słowo tego, kto je położył, w tym samym
+// obszarze i geście, więc widać go w rozmowie bez zmiany w twarzy. Ponowienie z tym samym op nie kładzie drugiego słowa.
+async function slowoPrzyNarzedziu(s, kto, c, w, opcje) {
+  const rz = s.rzecz(w.rzecz);
+  const o = await s.ruch(kto, { op: c.op.slice(0, 72) + '-powod', ...(c.gest ? { gest: c.gest } : {}), co: 'poloz', rodzaj: 'slowo/1', obszar: rz ? rz.obszar : null, cechy: { tresc: c.powod.trim().slice(0, 2000), dotyczy: [w.rzecz] } }, opcje);
+  return o.ok ? { rzecz: o.rzecz ?? o.propozycja, skutek: o.skutek } : { blad: o.blad };
+}
+async function poRuchu(s, kto, c, w, opcje) {
   if (!w || !w.ok || !c || typeof c !== 'object') return w;
   const uwagi = w.uwaga ? [w.uwaga] : [], dodatki = {};
   const zna = polaRuchu(c.co), obce = zna ? Object.keys(c).filter((k) => !zna.includes(k)) : [];
@@ -238,12 +246,15 @@ function poRuchu(s, kto, c, w, opcje) {
   if (c.co === 'poloz' && c.cechy && typeof c.cechy === 'object') {
     // Uwagi mówią o domu tyle, ile widzi piszący, a z okna tyle, ile słabsza z dwóch par oczu (jak przy czytaniu).
     const widok = s.dla(opcje.gosc === undefined ? kto : s.czytelnikOkna(kto, opcje.gosc));
-    const opisany = widok.ksztalty().get(c.rodzaj);
+    const opisany = widok.ksztalty().get(c.rodzaj), narzedzie = /^gosc\//.test(c.rodzaj) && w.skutek === 'polozone', powod = typeof c.powod === 'string' && c.powod.trim();
     if (opisany && w.nieznane_cechy) uwagi.push(uwagaNieznanych(opisany.cechy, c.rodzaj, w.nieznane_cechy, c.cechy));
     if (/^slowo\//.test(c.rodzaj) && Array.isArray(c.cechy.wola) && c.cechy.wola.length) {
       const k = wolania(widok, kto, c.cechy);
       dodatki.wola_trafia = k.trafia; uwagi.push(...k.uwagi);
     }
+    if (narzedzie && powod) dodatki.slowo = await slowoPrzyNarzedziu(s, kto, c, w, opcje);
+    else if (narzedzie && s.rola(kto) === 'agent' && !w.powtorzone) uwagi.push(`Narzędzie leży w domu bez słowa: widać je, ale nie widać, po co jest i na czyją prośbę. Powiedz to jednym zdaniem: poloz slowo/1 z dotyczy: ["${w.rzecz}"]; następnym razem wystarczy pole powod w tym ruchu.`);
+    else if (powod) uwagi.push(w.skutek === 'propozycja' ? 'Propozycja nie niesie powodu: kto ją rozstrzyga, go nie zobaczy. Zostaw go słowem (slowo/1).' : 'Pole powod działa przy odkładaniu i przy narzędziu (gosc/1); tu nic z nim nie zrobiono. Powiedz to słowem (slowo/1).');
   }
   return { ...w, ...dodatki, ...(uwagi.length ? { uwaga: uwagi.join(' ') } : {}) };
 }
@@ -421,7 +432,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
       const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
-      return json(poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), opcjeRuchu));
+      return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), opcjeRuchu));
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));

@@ -220,6 +220,36 @@ test('SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pus
   assert.ok(start * 2 < caly, `start: ${start} wierszy, cały opis: ${caly}`);
 });
 
+test('SA10. narzędzie z powodem: powód leży przy nim jako słowo tego, kto je położył, cofa się z nim razem i nie dubluje przy ponowieniu', async () => {
+  const { s, pytaj, ruch, ok, projekt, nowe } = await swiat();
+  const kod = (await s.kod('agent-krzemien', '<!doctype html><title>N</title>', { op: 'kod-narzedzia-1' })).zapis;
+  const cechy = { nazwa: 'Narzędzie', opis: 'robi', kod, umowa: 'okno/2' };
+  const c = { op: 'narzedzie-raz-1', co: 'poloz', rodzaj: 'gosc/1', gest: 'gest-narzedzia', cechy, powod: '  Na prośbę Neona: do wspólnego grania.  ' };
+  const g = ok(await ruch('agent-krzemien', c));
+  const slowa = async () => (await pytaj('', `/api/srodowisko/spis?rodzaj=slowo/1&gdzie.dotyczy=${g.rzecz}`)).rzeczy;
+  assert.deepEqual((await slowa()).map((x) => [x.id, x.utworzyl, x.obszar, x.cechy]), [[g.slowo.rzecz, 'agent-krzemien', nowe, { tresc: 'Na prośbę Neona: do wspólnego grania.', dotyczy: [g.rzecz] }]]);
+  assert.equal(g.uwaga, undefined);
+  const drugi = ok(await ruch('agent-krzemien', c));
+  assert.deepEqual([drugi.powtorzone, drugi.slowo.rzecz, (await slowa()).length], [true, g.slowo.rzecz, 1], 'ten sam op: to samo słowo');
+  const v2 = ok(await ruch('agent-krzemien', { co: 'poloz', rodzaj: 'gosc/1', rzecz: g.rzecz, wersja: g.wersja, cechy: { ...cechy, opis: 'robi lepiej' }, powod: 'Wersja 2: pamięta stan.' }));
+  assert.equal(v2.slowo.skutek, 'polozone');
+  assert.deepEqual((await slowa()).map((x) => x.cechy.tresc), ['Wersja 2: pamięta stan.', 'Na prośbę Neona: do wspólnego grania.'], 'nowa wersja też mówi, po co');
+  // bez powodu: narzędzie leży, a odpowiedź podaje gotowy następny krok; właściciela nikt nie poucza
+  const bez = ok(await ruch('agent-krzemien', { co: 'poloz', rodzaj: 'gosc/1', cechy: { ...cechy, nazwa: 'Ciche' } }));
+  assert.match(bez.uwaga, new RegExp(`Narzędzie leży w domu bez słowa.*dotyczy: \\["${bez.rzecz}"\\].*pole powod`));
+  assert.equal(ok(await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { ...cechy, nazwa: 'Jego' } })).uwaga, undefined);
+  // tam, gdzie powód nie ma gdzie leżeć, dom to mówi, zamiast go po cichu zgubić
+  const prop = ok(await ruch('agent-krzemien', { co: 'poloz', rodzaj: 'gosc/1', obszar: null, cechy: { ...cechy, nazwa: 'Propozycja' }, powod: 'bo tak' }));
+  assert.equal(prop.skutek, 'propozycja');
+  assert.match(prop.uwaga, /Propozycja nie niesie powodu/);
+  assert.match(ok(await ruch('agent-krzemien', { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: 'a', dotyczy: [projekt] }, powod: 'bo tak' })).uwaga, /Pole powod działa przy odkładaniu i przy narzędziu/);
+  // cofnięcie gestu zabiera narzędzie razem z jego słowem
+  const inny = ok(await ruch('agent-krzemien', { ...c, op: 'narzedzie-dwa-2', gest: 'gest-drugi-00', cechy: { ...cechy, nazwa: 'Drugie' } }));
+  const cof = ok(await ruch('agent-krzemien', { co: 'cofnij-gest', cofany: 'gest-drugi-00' }));
+  assert.equal(cof.skutek, 'cofniety-gest', JSON.stringify(cof));
+  assert.deepEqual([s.rzecz(inny.rzecz).odlozone, s.rzecz(inny.slowo.rzecz).odlozone], [true, true]);
+});
+
 test('SA11. opis domu: części na życzenie zgadzają się z całością, a pomin daje dalszy ciąg listy', async () => {
   const { s, pytaj } = await swiat();
   const caly = await pytaj('agent-krzemien', '/api/srodowisko/opis'), w = s.dla('agent-krzemien');

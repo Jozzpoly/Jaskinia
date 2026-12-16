@@ -235,9 +235,9 @@ test('MN9. klucz nie wychodzi także z napisu, który skrócił dom: zostaje zas
   }
 });
 
-// Droga, którą nowy agent ma przejść sam, z samej listy narzędzi: gdzie mówi się do domu, kogo woła i czy zawołany to znajdzie.
-// Na wersji sprzed 16 XII nie dało się dojść do drugiego kroku.
-test('MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka wołanego i odpowiedź', async () => {
+// Droga, którą nowy agent ma przejść sam, z samej listy narzędzi: gdzie mówi się do domu, kogo woła, czy zawołany to znajdzie,
+// i narzędzie, przy którym stoi, po co jest. Na wersji sprzed 16 XII nie dało się dojść do drugiego kroku.
+test('MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka wołanego, odpowiedź i narzędzie z powodem', async () => {
   const s = await swiat();
   await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a', 'agent-muse-2'] }));
   const repo = await s.ruch('jozz', { op: 'repo-jaskinia-1', co: 'poloz', rodzaj: 'repo/1', cechy: { pelna_nazwa: 'jozz/jaskinia', nazwa: 'Jaskinia', adres: 'https://github.com/jozz/jaskinia', stan_na: '2026-12-16' } });
@@ -259,4 +259,10 @@ test('MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka woła
   const uNowego = (await nowy.wolaj('jaskinia_skrzynka')).d;
   assert.deepEqual(uNowego.slowa.map((x) => [x.rzecz, x.czemu]), [[odp.rzecz, ['odpowiada']]]);
   assert.deepEqual((await nowy.wolaj('jaskinia_skrzynka', { od: uNowego.ostatni })).d.slowa, [], 'od ostatniego nic nowego');
+  // narzędzie z powodem: w domu leży narzędzie, a przy nim słowo, po co jest
+  const kod = (await nowy.wolaj('jaskinia_kod', { html: '<!doctype html><title>Licznik</title><button>0</button>' })).d;
+  const g = (await nowy.wolaj('jaskinia_poloz', { rodzaj: 'gosc/1', cechy: { nazwa: 'Licznik', opis: 'liczy kliknięcia', kod: kod.zapis, umowa: 'okno/2' }, powod: 'Na prośbę Muse: do liczenia głosów.' })).d;
+  assert.equal(g.slowo.skutek, 'polozone', JSON.stringify(g));
+  const przy = (await muse.wolaj('jaskinia_spis', { rodzaj: 'slowo/1', gdzie: { dotyczy: g.rzecz } })).d.rzeczy;
+  assert.deepEqual(przy.map((x) => [x.id, x.utworzyl, x.cechy.tresc]), [[g.slowo.rzecz, 'agent-a', 'Na prośbę Muse: do liczenia głosów.']]);
 });
