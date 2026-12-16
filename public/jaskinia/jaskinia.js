@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:04Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-16T14:21Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -11414,13 +11414,16 @@ function makeWin(id) {
     const reka = !e.ctrlKey && typeOf(w).wheelZoom;
     if (!e.ctrlKey && !reka) return;
     e.preventDefault();
-    // the wheel over the map glides, Ctrl + wheel over a window steps as before
-    if (reka) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, Math.max(1, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011)), e.clientX, e.clientY); return; }
+    // one stop of any wheel counts the same: a wheel that counts in lines or pages (Firefox) gave a stop of 3 that the
+    // rounding swallowed; the wall and Przestrzeń count it so already (Muse's second line on #260, 16 Dec)
+    const dy = clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), -120, 120), f = Math.exp(-dy * 0.0011);
+    // each stop adds to where the zoom is going, not to the rounded zoom (celZoomu: a trackpad's many small stops)
+    // the wheel over the map glides
+    if (reka) { zoomPlynnieOkno(id, Math.max(1, celZoomu(id) * f), e.clientX, e.clientY); return; }
     // Ctrl + wheel over a window of text glides too and holds what is under the hand (a blind hand, 16 Dec: the Kataster
     // grew from its corner, the line under the pointer went away); a window drawn for its size steps as before
-    if (!typeOf(w).sized) { const a = doZoomu.get(id), z0 = a ? a.cel : w.z || 1; zoomPlynnieOkno(id, z0 * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011), e.clientX, e.clientY, 0.5); return; }
-    const z = w.z * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0011);
-    zoomToHand(id, z, e.clientX, e.clientY);
+    if (!typeOf(w).sized) { zoomPlynnieOkno(id, celZoomu(id) * f, e.clientX, e.clientY, 0.5); return; }
+    zoomToHand(id, celZoomu(id) * f, e.clientX, e.clientY);
   }, { passive: false });
   // two fingers over a window zoom its content, like Ctrl + wheel on the desk (the page itself never zooms: 05_MOBILE 01:03)
   let pin = null;
@@ -11446,7 +11449,7 @@ function makeWin(id) {
   return rt;
 }
 function dispose(rt) { const ds = rt.disposers.splice(0); for (const f of ds) { try { f(); } catch (err) { console.error(err); } } rt.onSel = null; rt.onSt = null; }
-function dropWin(id) { const rt = RT.get(id); if (!rt) return; dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
+function dropWin(id) { const rt = RT.get(id); if (!rt) return; przerwijZoom(id); celReki.delete(id); dispose(rt); rt.ro.disconnect(); rt.pnDispose?.(); rt.el.remove(); rt.ring?.remove(); RT.delete(id); }
 function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
@@ -11456,8 +11459,19 @@ function wantKey(id) {
   // a window that draws itself for its zoom (the map) draws the same picture at every zoom from 100% up, only bigger: the
   // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
   const zw = T.zoomKey ? zEff(w) : 0, rosnie = T.zoomKey && zw >= 1;
-  if (T.sized) { const s0 = rosnie && rt ? { w: rt.body.clientWidth, h: rt.body.clientHeight } : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
+  if (T.sized) { const s0 = rosnie && rt ? calyRozmiar(rt) : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
   return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? (rosnie ? 1 : zw) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
+}
+/* the whole body of a window, with the room its scrollbars take or would take: a window that draws itself for its zoom draws
+   for this from 100% up, so scrollbars that come with the zoom change neither the key nor the drawing (Muse's second line on
+   #260, 16 Dec, from the code: the key changed and the map was drawn anew after the glide). Today Jaskinia hides every
+   scrollbar (jaskinia.css, since 8 Dec), so this only guards a window that shows them (proby/reka/zoom-reka.cjs, Z2) */
+function calyRozmiar(rt) { return { w: rt.body.offsetWidth, h: rt.body.offsetHeight }; }
+function rozmiarRysunku(rt, w) {
+  const z = zEff(w);
+  if (!typeOf(w).zoomKey || z < 1) return innerSize(rt, w);
+  const s = calyRozmiar(rt);
+  return { w: s.w / z, h: s.h / z };
 }
 function refreshWin(id) {
   const rt = RT.get(id), w = L.wins[id];
@@ -11516,7 +11530,7 @@ function renderWin(id, key) {
   rt.zoomer.replaceChildren();
   rt.zoomer.style.zoom = zEff(w);
   let after = null;
-  try { after = T.render(rt.zoomer, ctxFor(id, innerSize(rt, w), repo)); }
+  try { after = T.render(rt.zoomer, ctxFor(id, rozmiarRysunku(rt, w), repo)); }
   catch (err) { console.error(err); logEv(t('błąd okna {0}: {1}', w.type, err.message)); rt.zoomer.replaceChildren(h('p', { class: 'jk-err', text: t('To okno nie dało się narysować: {0}', err.message) })); }
   fixIds(rt.zoomer, id);
   rt.key = wantKey(id); // after drawing: a renderer may settle its own state (the wall places new cards once)
@@ -11573,6 +11587,7 @@ function updateHead(id) {
 /* ---------- what you can do to a window ---------- */
 function setType(id, type) {
   if (!TYPES[type] || !L.wins[id]) return;
+  przerwijZoom(id); celReki.delete(id); // a glide on its way belongs to what was here
   rememberType(type);
   commit(t('zmiana okna na {0}', t(TYPES[type].name)), () => {
     const w = L.wins[id];
@@ -11851,11 +11866,26 @@ function phoneSwitch(id) {
   apply();
   hideSheet();
 }
-function setZoom(id, z, quiet) {
+/* one hand at a time on a window's zoom (Muse's second line on #260, 16 Dec: a button, a pinch or Ctrl + wheel set the zoom
+   while a glide was on its way, and the glide's next frame pulled it back to its old aim) */
+const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }: a glide on its way (zoomPlynnieOkno)
+const celReki = new Map(); // window id -> { cel, t }: the aim the wheel gave a moment ago, not rounded
+function przerwijZoom(id) { const a = doZoomu.get(id); if (!a) return; cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); }
+/* where the hand's zoom is going: each stop of the wheel adds to it. Counted from the rounded zoom, a trackpad's many small
+   stops never got past 100% (a stop of 10 was rounded away, again and again; the same Muse's second line) */
+function celZoomu(id) {
+  const a = doZoomu.get(id); if (a) return a.cel;
+  const o = celReki.get(id);
+  return o && performance.now() - o.t < 400 ? o.cel : (L.wins[id]?.z || 1);
+}
+/* reka: the zoom comes from the hand's wheel (a glide that ends, a step to the hand); anything else (a button, a pinch, the
+   menu) takes the zoom from a glide on its way, and only its sums are caught at 100% (a glide to 102% ended with a jump) */
+function setZoom(id, z, quiet, reka) {
   const w = L.wins[id];
   if (!w || typeOf(w).noZoom) return;
+  if (!reka) { przerwijZoom(id); celReki.delete(id); }
   z = Math.round(clamp(z, 0.5, 2.5) * 100) / 100;
-  if (Math.abs(z - 1) < 0.03) z = 1;
+  if (!reka && Math.abs(z - 1) < 0.03) z = 1;
   if (z === w.z) return;
   w.z = z;
   const rt = RT.get(id);
@@ -11879,7 +11909,11 @@ function zoomToHand(id, z, x, y) {
   // project under the hand is the anchor: the same point of the same project comes back under the pointer
   const pod = document.elementFromPoint(x, y)?.closest('[data-repo]'), pr = pod && rt.el.contains(pod) ? pod.getBoundingClientRect() : null;
   const kotwica = pr && pr.width && pr.height ? { repo: pod.dataset.repo, fx: (x - pr.left) / pr.width, fy: (y - pr.top) / pr.height } : null;
-  setZoom(id, z, true);
+  // a step takes the zoom from a glide on its way, and remembers its own aim for the next stop
+  przerwijZoom(id);
+  const cel = clamp(z, 0.5, 2.5);
+  setZoom(id, cel, true, true);
+  celReki.set(id, { cel, t: performance.now() });
   const put = () => { const r2 = RT.get(id); if (!r2 || !L.wins[id]) return; const z1 = zEff(L.wins[id]), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + px * z1 - x; r2.body.scrollTop += q.top + py * z1 - y; };
   const naKotwicy = () => {
     const r2 = RT.get(id), e = kotwica && r2 && r2.body.querySelector(`[data-repo="${CSS.escape(kotwica.repo)}"]`);
@@ -11892,8 +11926,8 @@ function zoomToHand(id, z, x, y) {
 /* R14 on the map (his words 16 Nov: „level of detail działa jakoś nie płynnnie, bardzo skokowo”): one stop of the wheel is
    not a jump. The zoom goes there over a few frames, the point under the hand stays under it, and the next stop adds to
    where it is going, as on the wall (30-wall.js, zoomPlynnie). The map draws the same picture at every zoom from 100% up
-   (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. */
-const doZoomu = new Map(); // window id -> { cel, x, y, px, py, raf }
+   (wantKey), so the glide draws nothing anew. Measured with narzedzia/oko, 40 stops in and out: see the PR. (doZoomu and
+   celReki stand above setZoom.) */
 function zoomPlynnieOkno(id, z, x, y, min = 1) {
   const w = L.wins[id], rt = RT.get(id);
   if (!w || !rt) return;
@@ -11908,12 +11942,14 @@ function zoomPlynnieOkno(id, z, x, y, min = 1) {
     a.el = r0 && r0.width > 0 && r0.height > 0 ? e0 : null; a.fx = r0 ? (x - r0.left) / r0.width : 0; a.fy = r0 ? (y - r0.top) / r0.height : 0;
   }
   a.cel = clamp(z, min, 2.5); a.x = x; a.y = y;
+  celReki.set(id, { cel: a.cel, t: performance.now() });
   const naReke = () => {
     const r2 = RT.get(id), w2 = L.wins[id]; if (!r2 || !w2) return;
     if (a.el && a.el.isConnected) { const q = a.el.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.fx * q.width - a.x; r2.body.scrollTop += q.top + a.fy * q.height - a.y; return; }
     const z1 = zEff(w2), q = r2.zoomer.getBoundingClientRect(); r2.body.scrollLeft += q.left + a.px * z1 - a.x; r2.body.scrollTop += q.top + a.py * z1 - a.y;
   };
-  const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true); naReke(); };
+  // the end: rounded and saved as any zoom, but where the wheel put it (no catch at 100%), and the aim kept for the next stop
+  const koniec = () => { cancelAnimationFrame(a.raf); a.raf = 0; doZoomu.delete(id); setZoom(id, a.cel, true, true); celReki.set(id, { cel: a.cel, t: performance.now() }); naReke(); };
   if (ruchMniej()) { koniec(); return; }
   if (a.raf) return;
   const krok = () => {
