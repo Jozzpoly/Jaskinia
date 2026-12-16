@@ -10,11 +10,15 @@
 //      motywem Jaskini (jasny, ciemny, ciepły) bez przeładowania okna;
 //   3. skrót Ctrl+. (15 XII 2026): klawisze wciśnięte w ramce nie dochodzą do twarzy, więc w oknie narzędzia skrót „słowo do
 //      agentów” nie działał. Skrypt prosi o to okno komunikatem flag umowy okna, który narzędzie i tak może wysłać samo;
-//      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim.
+//      narzędzie, które używa Ctrl+. po swojemu i woła preventDefault(), zostaje przy swoim;
+//   4. panele jak okna (16 XII 2026, klocki-panele.mjs): element z data-jk-panel="lewy|prawy|dolny" dostaje pasek z nazwą,
+//      granicę do ciągnięcia, zwijanie i klawisze T i N. Osobny <script>, więc jego błąd nie zabierze wyglądu ani Ctrl+.
 // Narzędzie bierze to jedną klasą: <body class="jk">, a resztę klasami jk-* (opis w /umowa-okna, część KLOCKI).
 // Status: tymczasowe (TYMCZASOWE.md, wiersz „Klocki Jaskini dla narzędzi agentów”). Pierwszy zestaw wziąłem z barw
 // motywu Neon twarzy /jaskinia/ (twarz/jaskinia.css); właścicielem wyglądu klocków jest linia wyglądu (Opus czatu):
 // zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
+
+import { STYL_PANELI, SKRYPT_PANELI } from './klocki-panele.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -65,7 +69,7 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
   + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});})();';
 
-export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
+export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}${STYL_PANELI}</style><script id="jaskinia-wyglad">${SKRYPT}</script><script id="jaskinia-panele">${SKRYPT_PANELI}</script>`;
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
