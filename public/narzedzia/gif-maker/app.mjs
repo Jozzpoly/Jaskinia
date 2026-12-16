@@ -419,6 +419,7 @@ function poZmianieKlatek() {
   $('background-input').disabled = $('transparent-check').checked;
   $('background-value').textContent = $('background-input').value;
   odswiezWygladzanie();
+  if (!state.exporting && $('result').hidden) $('export-status').textContent = state.frames.length ? '' : 'Dodaj klatki, aby rozpocząć eksport.'; // prosił o klatki, które już są
   document.querySelector('.import-panel').classList.toggle('zaladowane', state.frames.length > 0); // klatki są: pole wrzucania robi się wąskie
   odswiezPetle();
   zaplanujSzacunek();
@@ -756,6 +757,12 @@ const kopie = new WeakMap(); // plik z dysku -> jego bajty w przeglądarce: zapi
 let poprzednia = null; // { stan, kiedy }: praca, którą można jeszcze przywrócić
 let wraca = false;
 let ruszone = false; // zrobił już coś w tym oknie: pamięć niczego mu wtedy nie podmienia
+// Boczne panele (data-jk-panel, klocek domu) zostawiają w środku miejsce na podgląd tylko w szerokim oknie; w wąskim wraca układ jeden pod drugim.
+const boki = [...document.querySelectorAll('[data-jk-panel]')].map((panel) => [panel, panel.dataset.jkPanel]), szeroko = matchMedia('(min-width: 900px)');
+function ulozBoki() { for (const [panel, strona] of boki) { if (szeroko.matches) panel.dataset.jkPanel = strona; else panel.removeAttribute('data-jk-panel'); } }
+szeroko.addEventListener('change', ulozBoki);
+ulozBoki();
+document.addEventListener('jk:panel', () => pamiec.zmiana()); // przeciągnięta granica albo zwinięcie: też jego układ pracy
 const pamiec = utworzPamiec({
   zloz: stanDoPamieci,
   wyslij: (wiadomosc) => window.parent.postMessage({ jaskinia: 1, ...wiadomosc }, '*'),
@@ -766,7 +773,8 @@ async function stanDoPamieci() {
   if (!state.files.length) return null; // same ustawienia bez klatek nie nadpisują zapamiętanej pracy
   const pliki = [...state.files], miejsce = new Map(pliki.map((item, i) => [item, i]));
   const ustawienia = Object.fromEntries(Object.entries(POLA).map(([klucz, id]) => [klucz, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
-  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia };
+  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia,
+    panele: Object.fromEntries(boki.map(([panel, strona]) => [strona, { rozmiar: Number(panel.dataset.jkRozmiar) || null, zwiniety: panel.hasAttribute('data-jk-zwiniety') }])) };
   const razem = pliki.reduce((suma, item) => suma + (item.valid ? item.file.size : 0), 0);
   if (razem > LIMIT_PAMIECI) throw new Error(zdanieZaDuzo(razem));
   stan.pliki = [];
@@ -815,6 +823,11 @@ async function przywroc({ stan, kiedy }) {
     }
     state.fpsReczny = stan.fpsReczny === true;
     document.querySelector('.wiecej').open = stan.wiecej === true;
+    for (const [panel, strona] of boki) {
+      const p = stan.panele?.[strona];
+      if (Number.isFinite(p?.rozmiar)) panel.dataset.jkRozmiar = String(p.rozmiar);
+      if (typeof p?.zwiniety === 'boolean') panel.toggleAttribute('data-jk-zwiniety', p.zwiniety);
+    }
     state.currentIndex = Math.max(0, Math.min(Number.isInteger(stan.klatka) ? stan.klatka : 0, state.frames.length - 1));
     renderFrameList();
     updateControls();
