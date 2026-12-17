@@ -313,3 +313,41 @@ test('KG14. WebRTC znika przed pierwszym skryptem gościa: zaraz po doctype, tak
   new Function('window', 'Object', B.replace(/^<script[^>]*>|<\/script>$/g, ''))(okno, Object);
   assert.deepEqual(Object.keys(okno).sort(), ['Rtc', 'fetch']);
 });
+
+// KG16–KG17 (17 XII 2026, Opus czatu): dwie wstawki, które idą tylko tam, gdzie ich trzeba. Przewijanie jak w twarzy (bez
+// pasków, środkowy przycisk przesuwa treść) tylko do kodu z <body class="jk">; wstawka okna (umowa okna po stronie okna, z
+// zaznaczeniem dla „Powiedz agentom”) tylko do kodu, który mówi jk.pytaj / jk.mow / jk.na. Reszta narzędzi bez bajtu więcej.
+test('KG16. przewijanie jak w twarzy: tylko <body class="jk">, style bez szczegółowości, bez sieci', async () => {
+  const { WSTAWKA_PRZEWIJANIA, maJk } = await import('./klocki-goscia.mjs');
+  assert.equal(maJk('<body class="jk">x</body>'), true);
+  assert.equal(maJk('<body data-a="1" class="ciemny jk wide">x</body>'), true);
+  assert.equal(maJk('<body class="jkx">x</body><p class="jk">'), false, 'klasa jk musi stać na <body>, nie na czymś innym ani jako część słowa');
+  assert.equal(maJk('<body>x</body>'), false);
+  for (const nie of ['<body class="jk-dark">', '<body class="my-jk">', '<!-- <body class="jk"> --><body>', '<body class="jk-plyta jkx">']) assert.equal(maJk(nie), false, nie);
+  assert.equal(maJk("<body class='jk'>"), true, 'pojedynczy cudzysłów');
+  const zJk = zKlockami('<!doctype html><head></head><body class="jk">x</body>');
+  assert.equal(ile(zJk, 'id="jaskinia-przewijanie"'), 1);
+  assert.equal(ile(zKlockami('<!doctype html><head></head><body>x</body>'), 'jaskinia-przewijanie'), 0, 'narzędzie bez klasy jk nie dostaje nic więcej');
+  const css = /<style id="jaskinia-przewijanie-styl">([\s\S]*?)<\/style>/.exec(WSTAWKA_PRZEWIJANIA)[1];
+  for (const r of css.split('}').map((x) => x.trim()).filter(Boolean)) assert.match(r, /^:where\(/, r);
+  const js = /<script id="jaskinia-przewijanie">([\s\S]*?)<\/script>/.exec(WSTAWKA_PRZEWIJANIA)[1];
+  assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|postMessage|eval|Function\(/, 'przewijanie nic nie wysyła i nic nie pamięta');
+  assert.doesNotThrow(() => new Function(js));
+});
+test('KG17. wstawka okna: tylko dla kodu, który mówi jk.pytaj/mow/na; zaznaczenie idzie tylko do rodzica', async () => {
+  const { WSTAWKA_OKNA, maOkno } = await import('./klocki-goscia.mjs');
+  assert.equal(maOkno('<script>jk.pytaj("read",{what:"projekt"})</script>'), true);
+  assert.equal(maOkno('<script>jk.na("kontekst",f)</script>'), true);
+  assert.equal(maOkno('<script>ojk.pytaj(1)</script><p>jk.pytaj bez nawiasu</p>'), false);
+  assert.equal(ile(zKlockami('<head></head><body><script>jk.mow("dymek",{})</script></body>'), 'id="jaskinia-okno"'), 1);
+  assert.equal(ile(zKlockami('<head></head><body>zwykłe narzędzie</body>'), 'jaskinia-okno'), 0);
+  const js = /<script id="jaskinia-okno">([\s\S]*?)<\/script>/.exec(WSTAWKA_OKNA)[1];
+  assert.doesNotThrow(() => new Function(js));
+  assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|eval|Function\(/);
+  assert.match(js, /parent\.postMessage\(m,"\*"\)/, 'wszystko idzie jedną drogą do rodzica');
+  assert.match(js, /mow\("zaznaczenie",\{tekst:t,x:r\.left,y:r\.top,w:r\.width,h:r\.height\}\)/, 'zaznaczenie z prostokątem w pikselach okna');
+  assert.match(js, /mow\("zaznaczenie",\{tekst:""\}\)/, 'i słowo, gdy zaznaczenie zniknęło');
+  assert.ok(js.includes('if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();'), 'Ctrl+. wysyła zaznaczenie od razu, przed słowem flag');
+  assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"))setTimeout('), 'menu i pytanie czekają na rękę bez zegara');
+  assert.ok(js.includes('(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t=""'), 'tekst w polu do pisania nie jest fragmentem do pokazania agentom');
+});

@@ -77,6 +77,7 @@ function noteNew(text = '') { const id = uid('n'); store.notes[id] = { text, upd
 function notesIn(L0, out = new Set()) {
   for (const w of [...Object.values(L0.wins || {}), ...(L0.closed || []).map(c => c && c.win).filter(Boolean)]) {
     if (w.type === 'notatki' && w.st && w.st.note) out.add(w.st.note);
+    if (String(w.type).startsWith('g-') && w.st && w.st.stan && typeof w.st.stan.notatka === 'string') out.add(w.st.stan.notatka); // a window from the house names the note it shows (52d-okno-rzecz.js)
     if (w.type === 'sciana' && w.st && Array.isArray(w.st.notes)) for (const n of w.st.notes) if (n && n.id) out.add(n.id);
   }
   return out;
