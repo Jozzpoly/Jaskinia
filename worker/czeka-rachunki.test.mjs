@@ -91,3 +91,21 @@ test('CZ-Z. projekt: przed „Przyjmij” widać, dokąd poprowadzi „Zagraj”
   assert.equal(d.uciete, true);
   assert.ok(d.tekst.includes('https://obca.test/gra/'), 'adres przed długim opisem');
 });
+
+test('CZ7. prośba ze spisu (prosba/1): tylko czekająca, z autorem i polami z dawnego czeka.json; adres tylko ścieżka domu albo https', async () => {
+  const { prosbaZ, adresProsby, zalatwiona } = await import('../twarz/czeka-rachunki.mjs');
+  const r = { id: ID(5), rodzaj: 'prosba/1', utworzyl: 'agent-claude', utworzono: '2026-12-17T15:00:00.000Z', wersja: 9200,
+    cechy: { tresc: 'Która z trzech wersji?', stan: 'czeka', tryb: 'czeka', dlaczego_ty: 'Twoje oko.', jesli_nic: 'Nic się nie buduje.', jak: 'Otwórz i chwyć.', adres: '/szkice/jedno-miejsce/' } };
+  const p = prosbaZ(r);
+  assert.deepEqual([p.tresc, p.od, p.dlaczego, p.jesliNic, p.jak, p.adres, p.pilne, p.wersja], ['Która z trzech wersji?', 'agent-claude', 'Twoje oko.', 'Nic się nie buduje.', 'Otwórz i chwyć.', '/szkice/jedno-miejsce/', false, 9200]);
+  assert.equal(p.kiedy, Date.parse('2026-12-17T15:00:00.000Z'));
+  assert.equal(prosbaZ({ ...r, cechy: { ...r.cechy, stan: 'zalatwiona' } }), null, 'załatwiona nie czeka');
+  assert.equal(prosbaZ({ ...r, rodzaj: 'slowo/1' }), null, 'nie prośba');
+  assert.equal(prosbaZ({ ...r, cechy: { stan: 'czeka', tresc: '   ' } }), null, 'pusta treść');
+  assert.equal(prosbaZ({ ...r, cechy: { ...r.cechy, tryb: 'budzi' } }).pilne, true);
+  assert.equal(adresProsby('/jaskinia/#repo~Coopege'), '/jaskinia/#repo~Coopege');
+  assert.equal(adresProsby('https://jaskinia.jozzpoly.workers.dev/szkice/'), 'https://jaskinia.jozzpoly.workers.dev/szkice/');
+  for (const zly of ['javascript:alert(1)', 'data:text/html,x', 'http://x.example/', '//obcy.example/x', 'szkice/', '', null, 7]) assert.equal(adresProsby(zly), null, String(zly));
+  assert.deepEqual(zalatwiona(p, '  B, ale z Katastrem  '), { ...r.cechy, stan: 'zalatwiona', odpowiedz: 'B, ale z Katastrem' });
+  assert.deepEqual(zalatwiona(p), { ...r.cechy, stan: 'zalatwiona' }, 'bez odpowiedzi nie dokłada pustej');
+});

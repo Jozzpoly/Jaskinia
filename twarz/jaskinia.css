@@ -1650,6 +1650,11 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .cz-linki { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
 .cz-odlozone summary { cursor: pointer; font-size: 12px; color: var(--ink-3); }
 .cz-odl .sl-main b { color: var(--ink-2); font-weight: 500; }
+/* prośby agentów (prosba/1, 17 XII 2026): cztery zdania z dawnego czeka.json, „Otwórz” jako jedyny pełny guzik w linkach */
+.cz-zd { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.cz-zd b { font-weight: 600; color: var(--ink); }
+.cz-otworz { text-decoration: none; padding: 3px 12px; font-size: 12.5px; }
+.cz-prosba.cz-pilne > .sl-main > .cz-co::before { content: '●'; color: var(--hand); margin-right: 6px; font-size: 10px; vertical-align: 2px; }
 /* ktoś wziął jego słowo (15 XII 2026): stan obok, barwą i słowem, nie samą barwą */
 .cz-stan { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--rule-2); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--ink-2); }
 .cz-stan.cz-biore { border-color: var(--hand); color: var(--hand); }

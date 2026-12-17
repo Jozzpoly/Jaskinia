@@ -91,3 +91,33 @@ export function podziel(lista, pozniej = new Set()) {
   return { teraz, odlozone };
 }
 export const ileWPasku = (lista, pozniej) => podziel(lista, pozniej).teraz.length;
+
+/* Prośby (prosba/1), 17 XII 2026, Opus czatu, na słowo Fable: dom miał ten rodzaj od początku, a okno czytało tylko
+   propozycje, więc prośby agentów leżały w pliku public/do-obejrzenia/czeka.json, który wchodził wydaniem i którego nowa
+   twarz nie czytała wcale. Prośba ze spisu: tylko czekająca; pola czemu Ty / co, jeśli nic / jak / gdzie to zobaczysz
+   są te same, które plik miał od 15 XI (jego potrzeba 54b: prośba ma adres, nie wątek). */
+export function prosbaZ(r) {
+  if (!r || r.rodzaj !== 'prosba/1' || typeof r.id !== 'string' || !ID.test(r.id)) return null;
+  const c = obiekt(r.cechy);
+  if (c.stan !== 'czeka') return null;
+  const tresc = napis(c.tresc, 400);
+  if (!tresc) return null;
+  return {
+    id: r.id, prosba: true, tresc, od: napis(r.utworzyl, 60) || '?', kiedy: Date.parse(r.utworzono || r.zmieniono) || 0,
+    pilne: c.tryb === 'budzi', dlaczego: napis(c.dlaczego_ty, 800), jesliNic: napis(c.jesli_nic, 600), jak: napis(c.jak, 800),
+    adres: adresProsby(c.adres), dotyczy: Array.isArray(c.dotyczy) ? c.dotyczy.filter((x) => typeof x === 'string' && ID.test(x)) : [],
+    wersja: Number.isInteger(r.wersja) ? r.wersja : null, obszar: typeof r.obszar === 'string' ? r.obszar : null, cechy: c,
+  };
+}
+/* gdzie to zobaczy: ścieżka w tym domu albo adres https; nic innego (javascript:, data:, http bez s) nie staje się odnośnikiem */
+export function adresProsby(a) {
+  if (typeof a !== 'string') return null;
+  const s = a.trim();
+  if (/^\/(?!\/)[^\s]*$/.test(s)) return s;
+  try { const u = new URL(s); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
+}
+/* „Załatwione” to zmiana tej samej rzeczy: wszystkie cechy jeszcze raz, stan zalatwiona i jego odpowiedź, jeśli coś napisał */
+export function zalatwiona(p, odpowiedz = '') {
+  const o = typeof odpowiedz === 'string' ? odpowiedz.trim().slice(0, 2000) : '';
+  return { ...p.cechy, stan: 'zalatwiona', ...(o ? { odpowiedz: o } : {}) };
+}

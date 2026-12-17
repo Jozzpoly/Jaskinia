@@ -291,6 +291,12 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         tryb: { typ: 'wybor', wartosci: ['czeka', 'budzi'], opis: 'czeka: może poczekać; budzi: potrzebna szybko' },
         stan: { typ: 'wybor', wartosci: ['czeka', 'zalatwiona'], wymagana: true },
         odpowiedz: { typ: 'tekst' },
+        // 17 XII 2026 (Fable: prośby mają żyć w domu, a okno „Czeka na Ciebie” ma je czytać, żeby agent prosił bez wydania):
+        // te same pola, które od 15 XI miał plik public/do-obejrzenia/czeka.json (jego potrzeba 54b, prośba ma adres)
+        dlaczego_ty: { typ: 'tekst', opis: 'czemu decyduje właściciel, a nie agent: jednym zdaniem, jego językiem' },
+        jesli_nic: { typ: 'tekst', opis: 'co się stanie, jeśli nic nie zrobi (ma prawo zignorować prośbę na tygodnie)' },
+        jak: { typ: 'tekst', opis: 'co ma zrobić, po kolei, bez numerów zgłoszeń i bez techniki' },
+        adres: { typ: 'tekst', opis: 'gdzie to zobaczy: ścieżka w tym domu (np. /szkice/jedno-miejsce/) albo pełny adres https; okno robi z niej guzik „Otwórz”' },
       } }),
     k('slowo', { dla: 'slowo/1', tytul: 'tresc', opis: 'Słowo przy rzeczy: uwaga albo odpowiedź zostawiona przy jednej albo kilku rzeczach.',
       cechy: {
