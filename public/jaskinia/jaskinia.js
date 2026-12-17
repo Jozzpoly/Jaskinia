@@ -21159,12 +21159,14 @@ function wejsciaStart() {
 }
 const wjGodz = (iso) => { try { return new Date(iso).toLocaleString(/^en/.test(document.documentElement.lang || '') ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return String(iso || ''); } };
 
-/* adres powrotu z oceną słowami: ten sam adres sprawdza dom, tu tylko mówimy, co znaczy */
-function wjOcenAdres(dokad, petla) {
-  let u = null; try { u = new URL(String(dokad || '')); } catch { /* zostaje null */ }
-  if (!u) return { tekst: '', uwaga: t('Tego adresu nie da się odczytać. Wpuść tylko, jeśli wiesz, skąd ta prośba.') };
-  if (petla || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname)) return { tekst: t('program na komputerze, na którym otwarto prośbę (np. Claude Code)') };
-  if (u.hostname === 'claude.ai' && u.pathname.startsWith('/api/mcp/')) return { tekst: t('zwykły adres konektora w Claude (czat, Cowork)') };
+/* adres powrotu z oceną słowami. Dom podaje sam host (dokad) i ocenia pełny adres, który zna tylko on (petla, konektor);
+   tu tylko mówimy, co to znaczy. Do 17 XII okno brało host za pełny adres i każdej prawdziwej prośbie mówiło, że adresu
+   nie da się odczytać (rysa Neona i Muse). */
+function wjOcenAdres(dokad, petla, konektor) {
+  const host = String(dokad || '').trim();
+  if (petla) return { tekst: t('program na komputerze, na którym otwarto prośbę (np. Claude Code)') };
+  if (konektor) return { tekst: t('zwykły adres konektora w Claude (czat, Cowork)') };
+  if (!host || host === '?') return { tekst: '', uwaga: t('Tego adresu nie da się odczytać. Wpuść tylko, jeśli wiesz, skąd ta prośba.') };
   return { tekst: '', uwaga: t('Ten adres nie należy ani do Claude, ani do tego komputera: wpuść tylko, jeśli znasz program, który o to prosi.') };
 }
 function renderWejscia(box, c) {
@@ -21222,16 +21224,17 @@ function renderWejscia(box, c) {
       } catch (e) { powiedz(e.message); wpuscB.disabled = !dotyk; odmowB.disabled = false; }
     };
     const wiersz = (etykieta, wartosc, dopisek) => h('div', { class: 'wj-w2' }, h('span', { class: 'wj-et', text: etykieta }), h('span', null, h('b', { text: wartosc || '—' }), dopisek ? h('span', { class: 'wj-dop', text: dopisek }) : null));
-    const ocena = wjOcenAdres(z.dokad, z.petla);
+    const ocena = wjOcenAdres(z.dokad, z.petla, z.konektor);
     const brat = z.imie && WJ.lista ? WJ.lista.find(w => !w.odebrany && w.imie !== z.imie && z.imie.startsWith(w.imie + '-')) : null;
-    karta.replaceChildren(
+    // replaceChildren pisze null jako tekst „null”: bez uwagi o adresie (dobry adres) karta pokazywała je pod imieniem
+    karta.replaceChildren(...[
       wiersz(t('Program'), z.program),
       wiersz(t('Kod'), z.kod),
       wiersz(t('Wraca pod adres'), z.dokad, ocena.tekst),
       z.imie ? wiersz(t('Imię w domu'), z.imie, brat ? t('nowy klucz obok tego, który {0} już ma (inna rozmowa albo inny komputer tego samego programu)', brat.imie) : null) : null,
       ocena.uwaga ? h('p', { class: 'set-note wj-uwaga', text: ocena.uwaga }) : null,
       h('p', { class: 'set-note', text: t('Sprawdź, czy kod, program i adres są te same co na ekranie prośby. Wpuszczasz tylko tę prośbę.') }),
-      h('div', { class: 'wj-guziki' }, wpuscB, odmowB));
+      h('div', { class: 'wj-guziki' }, wpuscB, odmowB)].filter(Boolean));
     karta.hidden = false;
   }
 
