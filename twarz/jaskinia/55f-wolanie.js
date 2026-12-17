@@ -61,6 +61,63 @@ function wlKawalki(tekst, imiona) {
   if (od < s.length) out.push(s.slice(od));
   return out;
 }
+/* pure: live highlighting pieces while typing (17 XII 2026, Neon; Jozz 12:30 + 3 states Muse 12:38).
+   Valid calls come strictly from wlZawolania() — the exact same grammar as sending — so the highlight never lies.
+   States: 'wola' (@Name), 'budzi' (@wake Name with live bell + right), 'cicho' (@wake Name without bell in house or without right),
+   'blad' (@wake/unknown name, suppressed while the caret is actively completing a valid prefix from wlPodpowiedz). */
+function wlPodswietlKawalki(tekst, imiona, { sluchaja = null, mozeBudzic = true, kursor = -1 } = {}) {
+  const s = String(tekst || ''), out = [];
+  const pod = kursor >= 0 && kursor <= s.length ? wlPodpowiedz(s.slice(0, kursor), imiona, sluchaja) : null;
+  const wLuce = (od0, do0) => {
+    const luka = s.slice(od0, do0);
+    if (!luka.includes('@')) { if (luka) out.push(luka); return; }
+    let pos = 0;
+    for (let i = luka.indexOf('@'); i >= 0; i = luka.indexOf('@', i + 1)) {
+      const abs = od0 + i;
+      if (abs > 0 && /[\p{L}\p{N}_]/u.test(s[abs - 1])) continue;
+      if (pod && pod.start === abs) continue;
+      const ogon = luka.slice(i);
+      let m = /^@wake(?![\p{L}\p{N}_])(?:[ \t]*["'„”“]?@?([\p{L}\p{N}_-]+)["'”“]?)?/iu.exec(ogon);
+      if (m) {
+        const frag = m[0], im = m[1] || '';
+        if (i > pos) out.push(luka.slice(pos, i));
+        out.push({ tekst: frag, stan: 'blad', budzi: true, powod: im ? 'nieznane' : 'brak-imienia', ...(im ? { im } : {}) });
+        pos = i + frag.length;
+        i = pos - 1;
+        continue;
+      }
+      if (abs > 0 && /[/:.]/.test(s[abs - 1])) continue; // URL paths like youtube.com/@channel
+      m = /^@([\p{L}\p{N}_-]+)/u.exec(ogon);
+      if (m) {
+        const frag = m[0], im = m[1];
+        if (i > pos) out.push(luka.slice(pos, i));
+        out.push({ tekst: frag, stan: 'blad', budzi: false, powod: 'nieznane', im });
+        pos = i + frag.length;
+        i = pos - 1;
+      }
+    }
+    if (pos < luka.length) out.push(luka.slice(pos));
+  };
+  let od = 0;
+  for (const z of wlZawolania(s, imiona)) {
+    if (z.od > od) wLuce(od, z.od);
+    let stan = 'wola', powod = null;
+    if (z.budzi) {
+      if (!mozeBudzic) { stan = 'cicho'; powod = 'brak-prawa'; }
+      else if (sluchaja) {
+        const maDzwonek = z.im === 'Wszyscy' ? sluchaja.size > 0 : sluchaja.has(z.im);
+        if (maDzwonek) stan = 'budzi';
+        else { stan = 'cicho'; powod = z.im === 'Wszyscy' ? 'nikt-nie-slucha' : 'bez-dzwonka'; }
+      } else {
+        stan = 'cicho'; powod = 'nieznany-dzwonek';
+      }
+    }
+    out.push({ tekst: s.slice(z.od, z.do), stan, im: z.im, budzi: z.budzi, ...(powod ? { powod } : {}) });
+    od = z.do;
+  }
+  if (od < s.length) wLuce(od, s.length);
+  return out;
+}
 /* who may wake others with „@wake” (17 Dec, Jozz: „powinienem móc ustalac (…) który agent może uzywać tej komendy wake”): the
    right lies with the resident in the house (uczestnik/1, moze_budzic) and only the owner changes it. wlPrawoEl(login) is the
    ready switch for any window about agents; until that window stands, the card under a name in „Rozmowa” (wlKarta) has it. */
@@ -95,7 +152,7 @@ function wlKarta(anchor, login) {
   const moze = wlMoze(login);
   openMenu(anchor, [
     { head: wlZLoginu(login) },
-    { note: login + (wlSluchaja ? ' · ' + (wlSluchaja.has(wlZLoginu(login)) ? t('słucha dzwonka') : t('śpi bez dzwonka')) : '') },
+    { note: login + (wlSluchaja ? ' · ' + (wlSluchaja.has(wlZLoginu(login)) ? t('słucha dzwonka w domu') : t('bez dzwonka w domu')) : '') },
     miejsceJa ? { label: t('Może budzić innych'), checked: moze, desc: t('Jego „@wake” budzi od razu, jak Twoje'), act: () => wlUstawPrawo(login, !moze) } : null,
   ]);
 }
@@ -148,7 +205,22 @@ function wlStyl() {
 .wl-lista .wl-gl{cursor:default;color:var(--ink-3);font-size:12px;padding:4px 9px 2px}.wl-lista .wl-wake b{color:var(--hand,#e0a35e);font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;max-height:min(360px,60vh);overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
 .wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
-.wl-lista small{opacity:.6;margin-left:6px}` }));
+.wl-lista small{opacity:.6;margin-left:6px}
+.wl-wrap{position:relative;display:block;min-width:0}
+.wl-wrap.wl-flex{flex:1}
+.wl-bg{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;box-sizing:border-box;z-index:0}
+.wl-warstwa{position:absolute;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;word-wrap:break-word;color:transparent;pointer-events:none;user-select:none}
+.wl-warstwa mark{color:transparent;background:none;font:inherit;letter-spacing:inherit;padding:0;margin:0;border-radius:3px}
+.wl-warstwa mark.wl-m-wola{background:color-mix(in srgb,#6ea8fe 22%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,#6ea8fe 42%,transparent)}
+.wl-warstwa mark.wl-m-budzi{background:color-mix(in srgb,var(--g4,#39b36b) 26%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--g4,#39b36b) 65%,transparent),inset 0 -2px 0 var(--g4,#39b36b)}
+.wl-warstwa mark.wl-m-cicho{background:color-mix(in srgb,var(--hand,#f0b14b) 20%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--hand,#f0b14b) 48%,transparent);text-decoration:underline dashed var(--hand,#f0b14b);text-underline-offset:2px}
+.wl-warstwa mark.wl-m-blad{background:color-mix(in srgb,var(--bad,#ff6b78) 24%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--bad,#ff6b78) 55%,transparent);text-decoration:underline wavy var(--bad,#ff6b78);text-underline-offset:2px}
+.wl-ta{position:relative;z-index:1;width:100%;display:block;box-sizing:border-box;background:transparent !important;caret-color:var(--ink,#eef1f7)}
+.wl-stan{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px;line-height:1.35;color:var(--ink-3)}
+.wl-stan[hidden]{display:none}
+.wl-stan .wl-s-budzi{color:var(--g4,#39b36b)}
+.wl-stan .wl-s-cicho{color:var(--hand,#f0b14b)}
+.wl-stan .wl-s-blad{color:var(--bad,#e5534b)}` }));
 }
 /* pure: what the list offers for the text before the caret: { start, wake, pozycje } or null. After “@”: the names and, last,
    „@wake”; after “@wake ”: whom to wake, the listening ones first */
@@ -184,9 +256,9 @@ function wlPole(ta) {
       lista.addEventListener('mousedown', e => e.preventDefault()); // the field keeps focus
       document.body.append(lista);
     }
-    const opis = (n) => n === 'wake' ? t('obudź od razu') : wake ? (n === 'Wszyscy' ? t('każdy, kto słucha') : !wlSluchaja ? '' : wlSluchaja.has(n) ? t('słucha, obudzi się') : t('śpi, przeczyta później')) : n === 'Wszyscy' ? t('każdy w domu') : '';
+    const opis = (n) => n === 'wake' ? t('obudź od razu') : wake ? (n === 'Wszyscy' ? t('każdy, kto słucha') : !wlSluchaja ? '' : wlSluchaja.has(n) ? t('słucha, obudzi się') : t('bez dzwonka w domu')) : n === 'Wszyscy' ? t('każdy w domu') : '';
     const wiersze = pasujace.map((n, i) => h('div', { role: 'option', class: (i === wyb ? 'on' : '') + (n === 'wake' ? ' wl-wake' : ''), 'aria-selected': String(i === wyb), onclick: () => { wyb = i; wstaw(); } },
-      wlSluchaja ? h('i', { class: 'wl-kropka' + (n === 'wake' || n === 'Wszyscy' ? ' pusta' : wlSluchaja.has(n) ? ' on' : ''), title: wlSluchaja.has(n) ? t('słucha dzwonka') : t('śpi'), 'aria-hidden': 'true' }) : null,
+      wlSluchaja ? h('i', { class: 'wl-kropka' + (n === 'wake' || n === 'Wszyscy' ? ' pusta' : wlSluchaja.has(n) ? ' on' : ''), title: wlSluchaja.has(n) ? t('słucha dzwonka w domu') : t('bez dzwonka w domu'), 'aria-hidden': 'true' }) : null,
       n === 'wake' ? h('b', { text: '@wake' }) : h('span', { text: wake ? n : '@' + n }), opis(n) ? h('small', { text: opis(n) }) : null));
     lista.replaceChildren(...(wake ? [h('div', { class: 'wl-gl', role: 'presentation', text: t('Kogo obudzić') })] : []), ...wiersze);
     const r = ta.getBoundingClientRect(), wys = lista.offsetHeight;
@@ -202,6 +274,105 @@ function wlPole(ta) {
     zamknij(); wyb = 0;
     ta.dispatchEvent(new Event('input', { bubbles: true })); // after „@wake ” this opens the list of whom
   };
+  let wrap = null, bg = null, warstwa = null, stanEl = null, ro = null, zamontowane = false;
+  const zsynchronizujMetryke = () => {
+    if (!warstwa || !bg || !ta.isConnected) return;
+    const cs = getComputedStyle(ta);
+    bg.style.width = ta.offsetWidth + 'px';
+    bg.style.height = ta.offsetHeight + 'px';
+    bg.style.borderRadius = cs.borderRadius;
+    warstwa.style.left = ta.clientLeft + 'px';
+    warstwa.style.top = ta.clientTop + 'px';
+    warstwa.style.width = ta.clientWidth + 'px';
+    warstwa.style.height = ta.clientHeight + 'px';
+    for (const p of ['font', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'wordSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'textAlign', 'tabSize', 'wordBreak']) {
+      warstwa.style[p] = cs[p];
+    }
+    warstwa.scrollTop = ta.scrollTop;
+    warstwa.scrollLeft = ta.scrollLeft;
+  };
+  const malujPodswietlenie = () => {
+    if (!zamontowane) montuj();
+    if (!warstwa || !stanEl) return;
+    const v = ta.value;
+    if (!v || !v.includes('@')) {
+      warstwa.textContent = '';
+      stanEl.hidden = true;
+      stanEl.textContent = '';
+      return;
+    }
+    const kursor = document.activeElement === ta && typeof ta.selectionStart === 'number' ? ta.selectionStart : -1;
+    const mozeBudzic = typeof miejsceJa === 'undefined' ? true : !!miejsceJa;
+    const kaw = wlPodswietlKawalki(v, wlImiona(), { sluchaja: wlSluchaja, mozeBudzic, kursor });
+    const frag = document.createDocumentFragment();
+    const bledy = [], ciche = [], nieznanyDzw = [], budzone = [];
+    let brakPrawa = false, nikt = false, brakImienia = false;
+    for (const k of kaw) {
+      if (typeof k === 'string') { frag.append(document.createTextNode(k)); continue; }
+      frag.append(h('mark', { class: 'wl-m-' + k.stan, 'data-wl-stan': k.stan, text: k.tekst }));
+      if (k.stan === 'blad') { if (k.im && !bledy.includes(k.im)) bledy.push(k.im); else if (k.powod === 'brak-imienia') brakImienia = true; }
+      else if (k.stan === 'cicho') {
+        if (k.powod === 'brak-prawa') brakPrawa = true;
+        else if (k.powod === 'nikt-nie-slucha') nikt = true;
+        else if (k.powod === 'nieznany-dzwonek') { if (k.im && !nieznanyDzw.includes(k.im)) nieznanyDzw.push(k.im); }
+        else if (k.im && !ciche.includes(k.im)) ciche.push(k.im);
+      } else if (k.stan === 'budzi' && k.im && !budzone.includes(k.im)) budzone.push(k.im);
+    }
+    if (v.endsWith('\n')) frag.append(document.createTextNode('\u200b'));
+    warstwa.replaceChildren(frag);
+    zsynchronizujMetryke();
+    const uwagi = [];
+    if (bledy.length) uwagi.push(h('span', { class: 'wl-s-blad', text: t('Nieznane imię: {0} — wysyłka go nie rozpozna', bledy.join(', ')) }));
+    if (brakImienia) uwagi.push(h('span', { class: 'wl-s-blad', text: t('„@wake” potrzebuje imienia w tym samym wierszu') }));
+    if (brakPrawa) uwagi.push(h('span', { class: 'wl-s-cicho', text: t('Bez prawa budzenia — wejdź jako właściciel, żeby „@wake” dzwoniło') }));
+    if (nikt) uwagi.push(h('span', { class: 'wl-s-cicho', text: t('Wszyscy: nikt nie słucha dzwonka w domu — słowo dojdzie, własny hook może obudzić') }));
+    if (ciche.length) uwagi.push(h('span', { class: 'wl-s-cicho', text: t('{0}: bez dzwonka w domu — słowo dojdzie, ale dom nie zadzwoni (własny hook może obudzić)', ciche.join(', ')) }));
+    if (nieznanyDzw.length) uwagi.push(h('span', { class: 'wl-s-cicho', text: t('{0}: brak połączenia na żywo — nie wiadomo, czy dzwonek w domu słucha', nieznanyDzw.join(', ')) }));
+    if (budzone.length) uwagi.push(h('span', { class: 'wl-s-budzi', text: t('Dzwonek w domu aktywny: {0}', budzone.join(', ')) }));
+    stanEl.replaceChildren(...uwagi);
+    stanEl.hidden = uwagi.length === 0;
+  };
+  const sluchObecni = () => {
+    if (!ta.isConnected) {
+      if (zamontowane) {
+        document.removeEventListener('jk:obecni', sluchObecni);
+        document.removeEventListener('jk:wlasciciel', sluchObecni);
+        if (ro) { ro.disconnect(); ro = null; }
+      }
+      return;
+    }
+    malujPodswietlenie();
+  };
+  const montuj = () => {
+    if (zamontowane || !ta.isConnected) return;
+    const parent = ta.parentElement;
+    if (!parent || parent.classList.contains('wl-wrap')) return;
+    zamontowane = true;
+    const cs = getComputedStyle(ta);
+    const tlo = cs.backgroundColor;
+    const mialFokus = document.activeElement === ta;
+    const s0 = ta.selectionStart, s1 = ta.selectionEnd;
+    const wFlex = getComputedStyle(parent).display.includes('flex') && !ta.classList.contains('rz-pop-in');
+    wrap = h('div', { class: 'wl-wrap' + (wFlex ? ' wl-flex' : '') });
+    if (!wFlex) wrap.style.width = '100%';
+    warstwa = h('div', { class: 'wl-warstwa' });
+    bg = h('div', { class: 'wl-bg', 'aria-hidden': 'true' }, warstwa);
+    if (tlo && tlo !== 'rgba(0, 0, 0, 0)' && tlo !== 'transparent') bg.style.backgroundColor = tlo;
+    stanEl = h('div', { class: 'wl-stan', role: 'status', 'aria-live': 'polite', hidden: true });
+    parent.insertBefore(wrap, ta);
+    if (parent.classList.contains('rz-wiersz') && parent.parentElement) {
+      wrap.append(bg, ta);
+      parent.after(stanEl);
+    } else {
+      wrap.append(bg, ta, stanEl);
+    }
+    ta.classList.add('wl-ta');
+    if (mialFokus) { ta.focus({ preventScroll: true }); try { ta.setSelectionRange(s0, s1); } catch {} }
+    if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(zsynchronizujMetryke); ro.observe(ta); }
+    document.addEventListener('jk:obecni', sluchObecni);
+    document.addEventListener('jk:wlasciciel', sluchObecni);
+    zsynchronizujMetryke();
+  };
   ta.addEventListener('keydown', e => {
     if (!lista) return;
     const k = e.key;
@@ -211,8 +382,12 @@ function wlPole(ta) {
     else return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); // neither send, nor the game, nor the shell
   });
-  ta.addEventListener('input', szukaj);
-  ta.addEventListener('click', szukaj);
-  ta.addEventListener('blur', () => setTimeout(zamknij, 120));
+  ta.addEventListener('input', () => { szukaj(); malujPodswietlenie(); });
+  ta.addEventListener('click', () => { szukaj(); malujPodswietlenie(); });
+  ta.addEventListener('keyup', () => malujPodswietlenie());
+  ta.addEventListener('scroll', () => { if (warstwa) { warstwa.scrollTop = ta.scrollTop; warstwa.scrollLeft = ta.scrollLeft; } });
+  ta.addEventListener('focus', () => malujPodswietlenie());
+  ta.addEventListener('blur', () => { setTimeout(zamknij, 120); malujPodswietlenie(); });
+  requestAnimationFrame(() => { montuj(); malujPodswietlenie(); });
   return ta;
 }
