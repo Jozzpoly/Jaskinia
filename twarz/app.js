@@ -1199,6 +1199,25 @@ function heatChip(r) {
    window.__JASK_PLACE ('plik' | 'claude' | 'web') lets a test pretend to be one of them. */
 const RUNS_LOCAL = (() => { try { if (window.__JASK_PLACE) return window.__JASK_PLACE === 'plik'; } catch { /* fine */ } return location.protocol === 'file:' || location.protocol === 'content:'; })();
 const HOSTED = (typeof BIB_HOST !== 'undefined' && BIB_HOST === 'web') || RUNS_LOCAL || (() => { try { return window.__JASK_PLACE === 'web'; } catch { return false; } })();
+/* A game the data marks „only in its own tab” because a frame would split its memory (MultiWorld and Tysiąc; their
+   lines wrote it on 19–20 Oct, when Jaskinia lived on github.io) loses that reason on the same site. Browsers split a
+   frame's storage by the top page's site, and workers.dev, github.io and pages.dev are public suffixes, so
+   jaskinia.jozzpoly.workers.dev and a game at *.jozzpoly.workers.dev are one site. Measured 17 Dec 2026 with the split
+   switched on as in Chrome: the game framed in Jaskinia read what it had saved in its own tab, and framed under a
+   github.io page it did not. A tab kept for any other reason, or on another site (a downloaded file, localhost), stays. */
+function stronaAdresu(u) {
+  try {
+    const h = new URL(u, location.href).hostname, m = /\.(?:workers\.dev|github\.io|pages\.dev)$/.exec(h);
+    if (!m) return h;
+    const przed = h.slice(0, m.index).split('.');
+    return przed[przed.length - 1] + m[0];
+  } catch { return ''; }
+}
+function tylkoWKarcie(r) {
+  if (!r || !r.tab) return false;
+  if (!/pamię|ActorSession/i.test((r.wejscie && r.wejscie.dlaczego) || '')) return true;
+  return stronaAdresu(r.pages) !== stronaAdresu(location.href);
+}
 function playA(r, attrs, ...kids) {
   const a = h('a', Object.assign({ href: r.pages, target: '_blank', rel: 'noopener' }, attrs), ...kids);
   a.addEventListener('click', e => {
@@ -1206,12 +1225,12 @@ function playA(r, attrs, ...kids) {
     // Jaskinia decides: the game window when self-hosted (Shift: a new window beside); otherwise the link opens a new tab
     if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !r.tab) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
   // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
   // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
-  if (JASK && r.tab) a.classList.add('gra-karta');
-  if (JASK && !a.title) a.title = r.tab
+  if (JASK && tylkoWKarcie(r)) a.classList.add('gra-karta');
+  if (JASK && !a.title) a.title = tylkoWKarcie(r)
     ? 'Otwórz grę w osobnej karcie (wymagane dla tej gry)'
     : 'Zagraj w oknie Jaskini lub w nowej karcie, zależnie od ustawień · Shift: obok, gdy okna są włączone · Ctrl: w nowej karcie';
   return a;
@@ -2086,7 +2105,7 @@ if (JASK) window.__BIB = {
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
-  sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, toast, copyText, openUrl,
+  sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, rawRecord, senseText, workLine, noteLag, fact,

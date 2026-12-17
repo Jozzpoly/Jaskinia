@@ -1120,7 +1120,7 @@ function winAt(x, y, except) {
 function dropWhat(id, name) {
   const w = L.wins[id], r = R[name];
   if (!w || !r) return null;
-  if (w.type === 'gra') return r.pages && !r.tab && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
+  if (w.type === 'gra') return r.pages && !B.tylkoWKarcie(r) && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
   if (w.type === 'wybor') return { kind: 'karta', label: t('puść: Karta projektu {0} w tym oknie', r.short) };
   if (typeOf(w).follows && w.pin) return { kind: 'pin', label: t('puść: to okno pokaże {0}', r.short) };
   return { kind: 'sel', label: t('puść: zaznacz {0}', r.short) };
@@ -1210,7 +1210,7 @@ function projektMenu(name, at) {
     { head: r.short },
     { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
     gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-    gra && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
@@ -1240,7 +1240,7 @@ function zagrajLos(names) {
   if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages);
   jtoast(t('Los padł na: {0}', r.short));
 }
-const zGra = n => { const r = R[n]; return !!r && !!r.pages && !r.tab && r.life !== 'zakończone'; };
+const zGra = n => { const r = R[n]; return !!r && !!r.pages && !B.tylkoWKarcie(r) && r.life !== 'zakończone'; };
 function rodzinaMenu(id, famId, at) {
   const f = FAM[famId], w = L.wins[id], names = f.repos.filter(n => R[n]), gry = names.filter(zGra);
   openMenu(null, [
@@ -1930,7 +1930,7 @@ function renderSelBox() {
     h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       'aria-label': r ? t('Zaznaczony projekt: {0}', r.short) : null, onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
-    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: r.tab ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
+    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: B.tylkoWKarcie(r) ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
   selZwin();
 }
 
@@ -2687,10 +2687,10 @@ function boot() {
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
     logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
-    if (!inWin || r.tab) {
+    if (!inWin || B.tylkoWKarcie(r)) {
       // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
       // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
-      if (inWin && r.tab) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
+      if (inWin && B.tylkoWKarcie(r)) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
       select(r.name); return false;
     }
     const shows = id => (L.wins[id].pin || store.sel) === r.name;

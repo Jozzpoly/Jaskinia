@@ -5336,6 +5336,25 @@ function heatChip(r) {
    window.__JASK_PLACE ('plik' | 'claude' | 'web') lets a test pretend to be one of them. */
 const RUNS_LOCAL = (() => { try { if (window.__JASK_PLACE) return window.__JASK_PLACE === 'plik'; } catch { /* fine */ } return location.protocol === 'file:' || location.protocol === 'content:'; })();
 const HOSTED = (typeof BIB_HOST !== 'undefined' && BIB_HOST === 'web') || RUNS_LOCAL || (() => { try { return window.__JASK_PLACE === 'web'; } catch { return false; } })();
+/* A game the data marks „only in its own tab” because a frame would split its memory (MultiWorld and Tysiąc; their
+   lines wrote it on 19–20 Oct, when Jaskinia lived on github.io) loses that reason on the same site. Browsers split a
+   frame's storage by the top page's site, and workers.dev, github.io and pages.dev are public suffixes, so
+   jaskinia.jozzpoly.workers.dev and a game at *.jozzpoly.workers.dev are one site. Measured 17 Dec 2026 with the split
+   switched on as in Chrome: the game framed in Jaskinia read what it had saved in its own tab, and framed under a
+   github.io page it did not. A tab kept for any other reason, or on another site (a downloaded file, localhost), stays. */
+function stronaAdresu(u) {
+  try {
+    const h = new URL(u, location.href).hostname, m = /\.(?:workers\.dev|github\.io|pages\.dev)$/.exec(h);
+    if (!m) return h;
+    const przed = h.slice(0, m.index).split('.');
+    return przed[przed.length - 1] + m[0];
+  } catch { return ''; }
+}
+function tylkoWKarcie(r) {
+  if (!r || !r.tab) return false;
+  if (!/pamię|ActorSession/i.test((r.wejscie && r.wejscie.dlaczego) || '')) return true;
+  return stronaAdresu(r.pages) !== stronaAdresu(location.href);
+}
 function playA(r, attrs, ...kids) {
   const a = h('a', Object.assign({ href: r.pages, target: '_blank', rel: 'noopener' }, attrs), ...kids);
   a.addEventListener('click', e => {
@@ -5343,12 +5362,12 @@ function playA(r, attrs, ...kids) {
     // Jaskinia decides: the game window when self-hosted (Shift: a new window beside); otherwise the link opens a new tab
     if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !r.tab) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
   // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
   // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
-  if (JASK && r.tab) a.classList.add('gra-karta');
-  if (JASK && !a.title) a.title = r.tab
+  if (JASK && tylkoWKarcie(r)) a.classList.add('gra-karta');
+  if (JASK && !a.title) a.title = tylkoWKarcie(r)
     ? 'Otwórz grę w osobnej karcie (wymagane dla tej gry)'
     : 'Zagraj w oknie Jaskini lub w nowej karcie, zależnie od ustawień · Shift: obok, gdy okna są włączone · Ctrl: w nowej karcie';
   return a;
@@ -6223,7 +6242,7 @@ if (JASK) window.__BIB = {
   przyjmijDane: bibPrzyjmijDane, ustawChwile: bibUstawChwile,
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
-  sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, toast, copyText, openUrl,
+  sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, rawRecord, senseText, workLine, noteLag, fact,
@@ -10096,7 +10115,7 @@ function renderWall(box, c) {
         { label: t('Karta projektu'), icon: 't_karta', act: () => { c.select(r.name); c.openType('karta', { free: true }); } },
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
         r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-        r.pages && r.life !== 'zakończone' && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+        r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
         typeof chceZagrac === 'function' ? chceZagrac(r.name, at, n => c.select(n)) : null, // nothing to play: the wish, written
         // as at the Przestrzeń's tiles: a right click in a picked card speaks of all the picked ones
         picked.size > 1 && picked.has(k) ? wordAt([...picked].filter(x => x.startsWith('c:')).map(x => x.slice(2)), 'zaznaczone', at) : wordAt([r.name], 'rzecz', at),
@@ -10300,7 +10319,7 @@ function renderGame(box, c) {
       h('div', { class: 'jk-chips' }, playable.map(x => h('button', { class: 'jk-chip', type: 'button', onclick: () => c.pickProject(x.name) }, sigil(x, 18), x.short)))));
     return;
   }
-  if (gamesInWindow() && !r.tab) {
+  if (gamesInWindow() && !B.tylkoWKarcie(r)) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
@@ -10331,7 +10350,7 @@ function renderGame(box, c) {
     h('div', { class: 'jl-top' }, sigil(r, 96), h('div', null,
       h('h2', { text: r.short }), h('p', { class: 'jl-sense' + (fixed ? '' : ' hyp'), title: fixed ? t('Twoje zdanie o tym świecie') : t('Zdanie zaproponował Claude. Ty decydujesz.'), text: B.workLine ? B.workLine(r) : B.senseText(r) }),
       h('div', { class: 'jl-acts' }, B.playA(r, { class: 'btn hot jl-play' }, B.playIcon(), t('Zagraj')), h('span', { class: 'jl-url', text: r.pages.replace('https://', '') })))),
-    h('p', { class: 'jl-note', text: r.tab ? t('Ta gra działa tylko w osobnej karcie. {0}', r.wejscie?.dlaczego || '') : B.HOSTED ? t('Gra otworzy się w nowej karcie, bo tak jest ustawione (Ustawienia → Zachowanie → Gry). Może też grać w tym oknie.') : t('Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.') }),
+    h('p', { class: 'jl-note', text: B.tylkoWKarcie(r) ? t('Ta gra działa tylko w osobnej karcie. {0}', r.wejscie?.dlaczego || '') : B.HOSTED ? t('Gra otworzy się w nowej karcie, bo tak jest ustawione (Ustawienia → Zachowanie → Gry). Może też grać w tym oknie.') : t('Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.') }),
     r.wejscie ? h('p', { class: 'jl-note', text: t('Adres sprawdzony {0}: {1}.', r.wejscie.kiedy || '?', r.wejscie.sprawdzil || '?') }) : null,
     h('details', { class: 'jl-proc' },
       h('summary', null, h('span', { text: t('Z warsztatu agentów') }), h('span', { class: 'jl-proc-s' }, B.lifeBadge(r.life), ' · ', t('ostatni commit'), ' ', ago(r.last_ts))),
@@ -12367,7 +12386,7 @@ function winAt(x, y, except) {
 function dropWhat(id, name) {
   const w = L.wins[id], r = R[name];
   if (!w || !r) return null;
-  if (w.type === 'gra') return r.pages && !r.tab && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
+  if (w.type === 'gra') return r.pages && !B.tylkoWKarcie(r) && gamesInWindow() ? { kind: 'gra', label: t('puść: zagraj tu w {0}', r.short) } : { kind: null, label: t('{0} nie gra w oknie', r.short) };
   if (w.type === 'wybor') return { kind: 'karta', label: t('puść: Karta projektu {0} w tym oknie', r.short) };
   if (typeOf(w).follows && w.pin) return { kind: 'pin', label: t('puść: to okno pokaże {0}', r.short) };
   return { kind: 'sel', label: t('puść: zaznacz {0}', r.short) };
@@ -12457,7 +12476,7 @@ function projektMenu(name, at) {
     { head: r.short },
     { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
     gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-    gra && gamesInWindow() && !r.tab ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
@@ -12487,7 +12506,7 @@ function zagrajLos(names) {
   if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages);
   jtoast(t('Los padł na: {0}', r.short));
 }
-const zGra = n => { const r = R[n]; return !!r && !!r.pages && !r.tab && r.life !== 'zakończone'; };
+const zGra = n => { const r = R[n]; return !!r && !!r.pages && !B.tylkoWKarcie(r) && r.life !== 'zakończone'; };
 function rodzinaMenu(id, famId, at) {
   const f = FAM[famId], w = L.wins[id], names = f.repos.filter(n => R[n]), gry = names.filter(zGra);
   openMenu(null, [
@@ -13177,7 +13196,7 @@ function renderSelBox() {
     h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       'aria-label': r ? t('Zaznaczony projekt: {0}', r.short) : null, onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
-    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: r.tab ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
+    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: B.tylkoWKarcie(r) ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
   selZwin();
 }
 
@@ -13934,10 +13953,10 @@ function boot() {
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
     logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
-    if (!inWin || r.tab) {
+    if (!inWin || B.tylkoWKarcie(r)) {
       // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
       // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
-      if (inWin && r.tab) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
+      if (inWin && B.tylkoWKarcie(r)) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
       select(r.name); return false;
     }
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
