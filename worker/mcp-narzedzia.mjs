@@ -31,7 +31,9 @@ export const NAJWIECEJ_ZNAKOW_WYNIKU = 20000;
 // serwer (S132-4, druga linia Carbona, 5 XII 2026).
 const CZAS_WYWOLANIA_MS = 30000;
 // Typy pól ciała, które rejestr opisuje tylko nazwą (Wejście: {op, co:"poloz", rodzaj, cechy, ...}); reszta to napisy.
-const TYP_POLA = { wersja: 'integer', akt: 'integer', do: 'integer', publikuj: 'boolean', mimo_zmian: 'boolean', cechy: 'object', zmiany: 'object', zmien: 'object', rzeczy: 'array' };
+// wersja: liczba z odczytu albo napis "dowolna" (dom przyjmuje oba); do 17 XII schemat znał tylko liczbę, więc klient ze
+// ścisłym schematem nie wysłał łatki z wersja "dowolna" (Krzemień, przypomniał Muse).
+const TYP_POLA = { wersja: ['integer', 'string'], akt: 'integer', do: 'integer', publikuj: 'boolean', mimo_zmian: 'boolean', cechy: 'object', zmiany: 'object', zmien: 'object', rzeczy: 'array' };
 // Pola pytań (GET): typ i jedno zdanie, co znaczą; we wszystkich drzwiach to samo. Nazwy biorą się z rejestru (adres drzwi), więc
 // pole spoza tej listy też trafia do schematu, tylko bez opisu. Do 16 XII 2026 schemat miał same napisy bez słowa wyjaśnienia,
 // a ile i pomin nie stały w nim wcale, więc agent ze ścisłym schematem nie miał jak doczytać listy (audyt Muse).
