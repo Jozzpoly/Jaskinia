@@ -1,4 +1,4 @@
-// T2: „suwakami pod siebie”: w Ustawieniach → Wygląd karta „Pod siebie: kolory”; suwak zmienia kolory od razu, strój
+// S10 i T2: Ustawienia z prawej, lewa część układu na widoku; „suwakami pod siebie”: w Ustawieniach → Wygląd karta „Pod siebie: kolory”; suwak zmienia kolory od razu, strój
 // przeżywa przeładowanie, każdy motyw ma swój, „Wszystko jak w motywie” zdejmuje, plik wczytuje. Tylko GET.
 const { chromium } = require('playwright');
 const [BAZA, W, H, OUT] = [process.argv[2], +(process.argv[3] || 1366), +(process.argv[4] || 768), process.argv[5]];
@@ -14,6 +14,16 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const jasn = rgb => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   const hand0 = await barwa('--hand'), plate0 = await barwa('--plate'), g4a = await barwa('--g4');
   await p.keyboard.press('Control+,'); await p.waitForTimeout(800);
+  // S10, „Stroję, bo lubię”: Ustawienia stoją z prawej, lewa część układu (mapa) zostaje na widoku (ślepa ręka, 16 XII:
+  // „Okno ustawień zasłania to, co stroję”)
+  const bok = await p.evaluate(() => {
+    const st = document.querySelector('.jk-stage').getBoundingClientRect();
+    const w = [...document.querySelectorAll('section.win:not([hidden])')].find(x => /Ustawienia/.test((x.querySelector('.tn') || {}).textContent || ''));
+    if (!w) return null;
+    const r = w.getBoundingClientRect(), pod = document.elementFromPoint(st.left + st.width * 0.15, st.top + st.height * 0.4);
+    return { lewy: Math.round(100 * (r.left - st.left) / st.width), mapaWidac: !!pod && !!pod.closest('section.win') && !w.contains(pod) };
+  });
+  ok('A0 S10: Ustawienia stoją z prawej (lewy brzeg za 30% sceny), lewa część układu widać', !!bok && bok.lewy >= 30 && bok.mapaWidac, JSON.stringify(bok));
   await p.locator('.set-n', { hasText: 'Wygląd' }).first().click(); await p.waitForTimeout(400);
   const karta = await p.evaluate(() => { const c = [...document.querySelectorAll('.set-card')].find(e => /Pod siebie: kolory/.test(e.querySelector('h3')?.textContent || '')); return c ? { suwaki: c.querySelectorAll('input[type=range]').length, tekst: c.innerText.replace(/\s+/g, ' ').slice(0, 160) } : null; });
   ok('A1 Ustawienia → Wygląd: karta „Pod siebie: kolory” z siedmioma suwakami', !!karta && karta.suwaki === 7, JSON.stringify(karta));

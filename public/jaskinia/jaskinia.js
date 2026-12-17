@@ -12289,7 +12289,7 @@ function openWinOfType(type, opts = {}) {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
-    else L.floats.push({ id, x: (1 - fw) / 2, y: (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
+    else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
@@ -13415,8 +13415,10 @@ function saveCurrent(name) {
   const it = saveSpaceState(space, name);
   jtoast(t('Zapisany układ „{0}” ({1}).', it.name, dshort(new Date(it.at))), { label: t('Pokaż'), act: () => openSettings('uklady') });
 }
+/* Settings stand at the right edge, so the left of the layout stays in sight while he tunes (S10, „Stroję, bo lubię”; a blind
+   hand, 16 Dec: „Okno ustawień zasłania to, co stroję”). Centred, they covered the middle of every layout. */
 function openSettings(sec) {
-  return openWinOfType('ustawienia', { st: { sec }, w: 0.62, h: 0.84 });
+  return openWinOfType('ustawienia', { st: { sec }, w: 0.62, h: 0.84, x: 0.37 });
 }
 /* Ctrl+, pressed again takes back what the first press did (R18; his words, 16 Nov: „ponowne nacisniecie w interface czy
    "k" powinno wyłączać tą funkcje”; a blind hand, 17 Dec: the second Ctrl+, left Settings open). Only a window the shortcut
