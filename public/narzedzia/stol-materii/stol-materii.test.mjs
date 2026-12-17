@@ -127,10 +127,19 @@ test('SM10. ręka bez kuli zagarnia ocean i ciska wodą', () => {
   poKole(o, 40, 0, 1.2, 14); assert.ok(o.E.ziaren > 10, `${o.E.ziaren} kropli`); assert.equal(materia(o), ile);
 });
 
+test('SM12. pełny stół materii w locie (ponad 1500 ziaren, ręka sypie do 2000) mieści się w zapisie pracy domu, a dawny zapis w liczbach dalej się wczytuje', () => {
+  const o = otworz(); o.scena('planeta'); narzedzie(o, 'piasek'); for (let i = 0; i < 14; i++) poKole(o, 52 + i * 5, i, 3, 60); o.minelo(0.5);
+  const st = JSON.parse(JSON.stringify(o.S.zrzutStanu())), rozmiar = JSON.stringify(st).length;
+  assert.ok(o.E.ziaren > 1600, `leci ${o.E.ziaren}`); assert.ok(rozmiar < 65536, `${rozmiar} znaków`);
+  const n = otworz(); n.gosc({ type: 'restore', state: st }); assert.equal(n.E.ziaren, o.E.ziaren);
+  // zapis sprzed 17 XII: liczby w tablicach p, m, w
+  const stary = { ...st, w_locie: { p: [0, -400, 150, 0, 0, 400, -150, 0], m: [], w: [] } };
+  const s = otworz(); s.gosc({ type: 'restore', state: stary }); assert.equal(s.E.ziaren, 2);
+});
 test('SM11. pierścień wraca z pamięci, mieści się w zapisie, a po wyjściu z Planety spada na stół', () => {
   const o = otworz(); o.scena('planeta'); narzedzie(o, 'piasek'); for (let i = 0; i < 6; i++) poKole(o, 60 + i * 8, i, 3, 60); o.minelo(1);
   const zapis = JSON.parse(JSON.stringify(o.S.zrzutStanu())), rozmiar = JSON.stringify(zapis).length; assert.ok(o.E.ziaren > 1200, `leci ${o.E.ziaren}`); assert.ok(rozmiar < 60000, `${rozmiar} znaków`);
-  const n = otworz(); n.gosc({ type: 'restore', state: zapis }); assert.ok(n.E.ziaren >= Math.min(1200, o.E.ziaren / 2 - 2), `wróciło ${n.E.ziaren} z ${o.E.ziaren}`);
+  const n = otworz(); n.gosc({ type: 'restore', state: zapis }); assert.equal(n.E.ziaren, o.E.ziaren, 'wraca każde ziarno (do 17 XII ponad 1500 wracało co drugie)');
   n.minelo(5); assert.ok(n.E.ziaren > 500); n.grawitacja(0); assert.equal(n.E.ziaren, 0); n.minelo(1);
 });
 

@@ -17,6 +17,9 @@ np. `NODE_PATH="$(npm root -g)"`). Pierwszy argument to adres domu, dalej szerok
 node proby/reka/mapa.cjs https://jaskinia.jozzpoly.workers.dev 1366 768
 ```
 
+Swoją gałąź sprawdzisz na całej Jaskini u siebie, zanim cokolwiek wyjdzie na żywy adres: `npm run dom`, a potem ta sama
+próba z adresem `http://127.0.0.1:8931`.
+
 Kilka prób bierze też folder albo plik na zrzuty ekranu (kolumna „Argumenty”).
 
 Każda próba **tylko czyta**: przed otwarciem strony odrzuca każde żądanie inne niż GET i HEAD (405), więc

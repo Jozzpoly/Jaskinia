@@ -185,7 +185,10 @@ function zmiany(s, od, limit = 40) {
     // Słowo i praca przyniesione plikiem mają za autora aktu automat, a mówi nimi ten, kto je podpisał (Muse, 16 XII 2026:
     // „z samych zmian nie wiem, czy mówił Jozz, Ty, czy automat”). Podpis liczy się tylko przy ruchu automatu: kto wszedł
     // kluczem, ten jest tym, kim jest.
-    const podpis = a.kto === OBSERWATOR && typeof rz.cechy.od === 'string' && rz.cechy.od.trim() ? rz.cechy.od.trim().slice(0, 60) : null;
+    // Podpis z wersji położonej TYM aktem, nie z dzisiejszej: pracę Muse zmienioną potem przez Neona lista podpisywała Neonem
+    // (niezależny atak, 17 XII 2026). Bierze go już zapytanie o akty (aktyRzeczy: od_wtedy).
+    const odWtedy = a.od_wtedy;
+    const podpis = a.kto === OBSERWATOR && typeof odWtedy === 'string' && odWtedy.trim() ? odWtedy.trim().slice(0, 60) : null;
     lista.push({ akt: a.nr, kto: a.kto, kto_opis: ktoJest(s, a.kto), ...(podpis ? { podpis } : {}), kiedy: new Date(a.kiedy).toISOString(), co: a.z_zapisu ? 'zmienił' : 'dołożył', id: a.glowa.slice(6), rodzaj: rz.rodzaj, tytul: s.tytul(rz) });
   }
   return { wiecej, lista, ukryte };
@@ -283,7 +286,7 @@ export function coTuJest(s, opcje = {}) {
     'Miejsce to jedna wspólna pamięć: leżą w nim rzeczy właściciela (projekty, wersje, słowa, narzędzia) i wszystko, co dokładają agenci.',
     'Każda rzecz ma stały identyfikator, rodzaj z pokoleniem (np. projekt/1), obszar, w którym leży, i historię zmian z autorem.',
     'Rodzaje rzeczy są danymi, nie kodem: nowy rodzaj dokładasz tym samym ruchem co rzecz. Narzędzia i widoki (goście) też wchodzą ruchem.',
-    'Jądro Miejsca nie wie, czym jest projekt ani okno. Start, czyli twarz dla ręki właściciela, stoi jako szkielet pod /start/ (punkt 8): projekty w przestrzeni, a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
+    'Jądro Miejsca nie wie, czym jest projekt ani okno. Twarz dla ręki właściciela to /jaskinia/, a jej zakładka Start (punkt 8) układa projekty w przestrzeni: a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
     '',
     '2. CO TU JEST',
     `Rzeczy: ${d.razem}${d.odlozone ? ` (i ${d.odlozone} odłożonych, których listy nie pokazują: /rzeczy?odlozone=tak)` : ''}. Według rodzaju: ${d.liczby.map((l) => `${l.rodzaj}: ${l.ile}`).join(', ') || 'jeszcze nic'}.`,
@@ -308,7 +311,7 @@ export function coTuJest(s, opcje = {}) {
     '',
     d.wydania && (d.wydania.narzedzia.length || d.wydania.blad || d.wydania.odrzucone) ? [
       `Narzędzia z kodem w repozytorium Jaskini: poprawiony i scalony plik sam staje się tu nową wersją (jak: punkt 5d). Ostatnie sprawdzenie: ${dzien(d.wydania.sprawdzono)}${d.wydania.blad ? `. SPIS SIĘ NIE CZYTA: ${d.wydania.blad}` : ''}`,
-      d.wydania.narzedzia.map((w) => `  ${w.nazwa}: ${w.plik}; ${w.stan === 'weszla' ? `wersja z repozytorium weszła ${dzien(w.kiedy)}` : w.stan === 'stoi' ? 'ta sama wersja tu i w repozytorium' : `${w.stan === 'zdjeta' ? 'NIE STOI' : 'NIE WESZŁA'}: ${w.czemu || w.stan}`}`),
+      d.wydania.narzedzia.map((w) => `  ${w.nazwa}: ${w.plik}; ${w.stan === 'weszla' ? `wersja z repozytorium weszła ${dzien(w.kiedy)}` : w.stan === 'stoi' ? 'ta sama wersja tu i w repozytorium' : `${w.stan === 'zdjeta' ? 'NIE STOI' : w.stan === 'zatrzymana' ? 'LINIA ZATRZYMANA' : 'NIE WESZŁA'}: ${w.czemu || w.stan}`}`),
       (d.wydania.odrzucone || []).map((w) => `  wpis „${w.nazwa}” w spisie jest zły: ${w.czemu}`),
       '',
     ] : null,
@@ -415,8 +418,8 @@ export function coTuJest(s, opcje = {}) {
     '     powod dom kładzie obok narzędzia jako Twoje słowo, więc właściciel i mieszkańcy widzą w rozmowie, skąd się wzięło. Nowa wersja narzędzia: ten sam ruch z rzecz i wersja, też z powodem.',
     `  Poprawka narzędzia, którego kod leży w repozytorium Jaskini (spis: ${o}/narzedzia/wydania.json), nie wymaga klucza: zmień plik ze spisu, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się`,
     '     zmieniło) i kto, i scal do main. Kilka minut po wdrożeniu dom sam kładzie plik jako nową wersję, z historią i cofaniem, a zdanie zostawia przy narzędziu jako Twoje słowo. Nowszej wersji, którą',
-    '     ktoś położył tu inną drogą, nie nadpisze, a wersji cofniętej nie położy drugi raz. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
-    '  Gość otwiera się w oknie na stronie gospodarza (/srodowisko/), na Starcie (/start/) i w Jaskini przeniesionej ze starej (/jaskinia/: w pustym oknie, „Co ma tu być?”, i w wyborze Przyrządu; tam tylko czyta); pod adresem właściciela "/" to jego strona główna. Działa w piaskownicy: nie ma sieci, pamięci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem.',
+    '     ktoś położył tu inną drogą, nie nadpisze. Gdy właściciel cofnie wersję albo cały dom, linia staje, dopóki jej wpis nie powie cofniete; wersję cofniętą przez agenta dom pomija. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
+    '  Gość otwiera się w oknie Jaskini (/jaskinia/: zakładka Tworzenie, pusty okno „Co ma tu być?”, wybór Przyrządu; tam tylko czyta) i na stronie gospodarza (/srodowisko/); "/" prowadzi do /jaskinia/. Działa w piaskownicy: nie ma sieci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem, a pracę pamięta przez gospodarza (remember i restore, w /jaskinia/).',
     '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
     '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
     '',
@@ -776,7 +779,7 @@ export function umowaOkna() {
     'Gospodarz wysyła hi po załadowaniu ramki; jeśli gość wyśle hello wcześniej, też dobrze (hello można wysłać więcej niż raz).',
     '',
     'CZEGO JESZCZE NIE MA: własnej tożsamości gościa przy czytaniu (gość czyta dziś tyle, co strona, która go otworzyła), zgody dla wskazanego narzędzia',
-    'we wskazanym obszarze, wołania czasowników gościa, osadzania jednego gościa w drugim, okna w przestrzeni Startu, pamięci gościa.',
+    'we wskazanym obszarze, wołania czasowników gościa, osadzania jednego gościa w drugim, okna w przestrzeni Startu, pamięci gościa na stronie /srodowisko/ (w /jaskinia/ jest).',
     '',
   );
 }

@@ -18,7 +18,11 @@ const DSHORT_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 const snapAgeDays = () => (Date.now() / 1000 - SNAP) / DAY;
 /* who this build is (the top bar shows it, so a screen recording names its own version) and where it runs:
    'plik' a downloaded file, 'web' a server of Jozz's own, 'claude' inside claude.ai (other sites cannot open in a window there) */
-const BUILD = (typeof JASK_BUILD !== 'undefined' && JASK_BUILD) || { v: '?', built: '', host: 'artifact' };
+const BUILD = { built: '', ...((typeof JASK_BUILD !== 'undefined' && JASK_BUILD) || { v: '?', host: 'artifact' }) };
+/* when this Jaskinia was released: said by the house that served the page (x-wdrozenie: "id time"), not written into the built
+   files, where one line with the time made every two branches of the face collide (17 Dec). Without the house: not known */
+const WYDANIE = /\s(\d{4}-\d\d-\d\dT\d\d:\d\d)/.exec(String(window.__JASK_WDROZENIE || ''));
+if (!BUILD.built && WYDANIE) BUILD.built = WYDANIE[1] + 'Z';
 const VER = 'v' + BUILD.v;
 const PLACE = B.RUNS_LOCAL ? 'plik' : B.HOSTED ? 'web' : 'claude';
 const PLACE_NAME = { plik: 'plik na tym urządzeniu', web: 'własny serwer', claude: 'claude.ai' };
