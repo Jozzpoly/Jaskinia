@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notatki</title>
+<style>
+/* jak wbudowane .jk-notes-w i .jk-notes (twarz/jaskinia.css) */
+html, body { height: 100%; }
+body.jk { display: flex; flex-direction: column; overflow: hidden; background: transparent; }
+.pas { display: flex; gap: 6px; align-items: center; padding: 8px 12px 0; }
+.pas .jk-guzik { font-size: 12px; padding: 2px 10px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pas .jk-ciche { font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.w { flex: 1; display: flex; flex-direction: column; padding: 10px 12px; min-height: 0; }
+textarea { flex: 1; width: 100%; min-height: 160px; resize: none; background: transparent; color: var(--jk-tekst); border: 0; font-family: var(--jk-kroj-kod); font-variation-settings: "MONO" 1; font-size: 13.5px; line-height: 1.6; outline: none; padding: 4px; box-sizing: border-box; }
+textarea::placeholder { color: var(--jk-ciche); }
+.znikla { margin: 0 0 6px; color: var(--jk-znak); font-size: 12.5px; }
+</style>
+</head>
+<body class="jk">
+<div class="pas"><button class="jk-guzik" id="wybor" type="button">…</button><button class="jk-guzik" id="agentom" type="button" title="Zaznaczony fragment albo całą notatkę zostaw agentom jako swoje słowo">Agentom</button><span class="jk-ciche" id="info"></span></div>
+<div class="w"><p class="znikla" id="znikla" hidden>Tekstu tej notatki tu nie ma: został usunięty na zawsze albo nie przyszedł z importem. Okno zaczyna od pustej kartki.</p>
+<textarea id="ta" spellcheck="true" aria-label="Notatki"></textarea></div>
+<script>
+// Notatki jako okno z domu (próba okno-rzecz). Tekst leży w notatkach skorupy (ten sam magazyn co okno wbudowane);
+// to okno pamięta tylko, którą notatkę pokazuje (remember z nazwą kroku: Ctrl+Z skorupy cofa wybór notatki).
+const ta = document.getElementById('ta'), wybor = document.getElementById('wybor'), info = document.getElementById('info');
+let id = null, typed = false, tm = 0, powiedziane = false;
+const tytul = s => (s || 'pusta notatka') + ' ▾';
+async function pokaz(nid) {
+  const d = await jk.pytaj('notatka', { co: 'czytaj', notatka: nid });
+  id = d.notatka; ta.value = d.tekst; ta.placeholder = d.podpowiedz; wybor.textContent = tytul(d.tytul);
+  document.getElementById('znikla').hidden = !(d.znikla && !d.tekst);
+}
+function flush() {
+  clearTimeout(tm); if (!typed || !id) return; typed = false;
+  jk.pytaj('notatka', { co: 'pisz', notatka: id, tekst: ta.value }).then(d => { wybor.textContent = tytul(d.tytul); }, e => { info.textContent = e.message; });
+}
+ta.addEventListener('input', () => { typed = true; clearTimeout(tm); tm = setTimeout(flush, 250); });
+ta.addEventListener('blur', flush);
+jk.na('notatka', d => { if (d.notatka === id && document.activeElement !== ta) ta.value = d.tekst; });
+jk.na('restore', async d => {
+  const s = d.state || {};
+  if (typeof s.notatka === 'string') { if (s.notatka !== id) { flush(); await pokaz(s.notatka).catch(async () => { const n = await jk.pytaj('notatka', { co: 'nowa' }); await pokaz(n.notatka); jk.mow('remember', { state: { notatka: id } }); }); } }
+  else { const n = await jk.pytaj('notatka', { co: 'nowa' }); await pokaz(n.notatka); jk.mow('remember', { state: { notatka: id } }); }
+  if (!powiedziane) { powiedziane = true; jk.mow('hello', { name: 'Notatki', version: '1' }); } // hello = gotowe do pokazania
+});
+async function zmien(nid, krok) { flush(); await pokaz(nid); await jk.pytaj('remember', { state: { notatka: nid }, krok }); }
+wybor.addEventListener('click', async () => {
+  const l = await jk.pytaj('notatka', { co: 'lista' }), r = wybor.getBoundingClientRect();
+  const w = await jk.pytaj('menu', { x: r.left, y: r.bottom + 2, pozycje: [
+    { head: 'Notatka w tym oknie' },
+    ...l.lista.map(n => ({ id: 'n:' + n.notatka, label: n.tytul || 'bez tytułu', desc: n.kiedy, checked: n.notatka === id })),
+    { sep: true },
+    { id: 'nowa', label: 'Nowa, pusta notatka', icon: 'plus' },
+    { id: 'kosz', label: 'Odłóż tę notatkę do kosza', desc: 'okno dostanie pustą kartkę; tekst czeka w koszu', icon: 'trash', disabled: !ta.value.trim() },
+  ] });
+  const c = w && w.wybrane;
+  if (!c) return;
+  if (c.startsWith('n:')) { if (c.slice(2) !== id) await zmien(c.slice(2), 'inna notatka w oknie'); return; }
+  const n = await jk.pytaj('notatka', { co: 'nowa' });
+  if (c === 'nowa') { await zmien(n.notatka, 'nowa notatka'); return; }
+  await zmien(n.notatka, 'notatka do kosza');
+  const t = await jk.pytaj('toast', { tekst: 'Notatka jest w koszu (Ustawienia → Kosz).', guzik: 'Cofnij' });
+  if (t.klik) jk.pytaj('cofnij');
+});
+// słowo do agentów z okna: od razu po kliknięciu (gest ręki) albo po 6 s (gest już wygasł), do sprawdzenia, jak dom to podpisze
+async function agentom(zaraz) {
+  flush();
+  const tekst = (ta.value.slice(ta.selectionStart, ta.selectionEnd) || ta.value).trim().slice(0, 2000);
+  if (!tekst) { info.textContent = 'pusto'; return; }
+  try {
+    const d = await jk.pytaj('move', { move: { co: 'poloz', rodzaj: 'slowo/1', cechy: { tresc: (zaraz ? '' : '[po 6 s] ') + tekst, dotyczy: [] } } });
+    info.textContent += ' | dom: ' + d.skutek + ' ' + (d.rzecz || d.propozycja || '');
+  } catch (e) { info.textContent += ' | dom odmówił: ' + e.message; }
+}
+document.getElementById('agentom').addEventListener('click', e => { if (e.shiftKey) { info.textContent = 'za 6 s…'; setTimeout(() => agentom(false), 6000); } else agentom(true); });
+</script>
+</body>
+</html>

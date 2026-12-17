@@ -339,6 +339,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         adres: { typ: 'adres', opis: 'adres strony, która żyje poza Jaskinią (np. gra)' },
         umowa: { typ: 'tekst', opis: 'pokolenie umowy okna, którym gość mówi: okno/2 (czyta rzeczy) albo okno/3 (czyta i pisze: ruch z okna pod własnym imieniem gościa)' },
         czasowniki: { typ: 'dowolne', opis: 'lista {nazwa, opis, wejscie, wynik}: co ten gość umie zrobić na prośbę' },
+        okno: { typ: 'dowolne', opis: 'próba okno-rzecz: {nazwa, znak, grupa, opis, zaznaczony}: ten gość jest oknem Jaskini obok wbudowanych (staje w „Co ma tu być?”, ma własną nazwę i znak, zapisuje się w układzie)' },
       } }),
     k('zdolnosc', { dla: 'zdolnosc/1', tytul: 'nazwa', opis: 'Zdolność środowiska: co ono już umie, co umie cienko, a czego jeszcze nie. Stan budowy mieszka tu, a nie w czyjejś głowie.',
       cechy: {

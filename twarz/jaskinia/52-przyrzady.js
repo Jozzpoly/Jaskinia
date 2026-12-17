@@ -118,6 +118,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
+  if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
   if (d.type === 'skrot' && document.activeElement !== e.frame) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
@@ -547,7 +548,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, okno: oknoOf(c.okno), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -585,8 +586,10 @@ function liveKlucz(st, e) {
 /* A running guest is never reloaded under the hand: when the list says its tool changed or left, the strip under it
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
+  oknaZDomu(); // windows from the house (52d-okno-rzecz.js)
   for (const e of [...LIVE.values()]) {
     if (!e.gosc || e.gosc.gra) continue;
+    if (e.okno) { oknoUstal(e); continue; }
     const g = guestNow(e.gosc.id);
     const now = g === undefined ? null : g === null ? 'gone' : g.url !== e.url ? g : null;
     const key = now && now !== 'gone' ? now.url : now;
@@ -645,7 +648,7 @@ function guestSection(c, mode) { // 'first': the first eight and a way to the re
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
     const ile = list.length;
-    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list);
+    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list.filter(g => !g.okno)); // a window from the house stands among the windows
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
     fill(grid, first ? h('button', { class: 'ch-tile', type: 'button', 'data-type': 'warsztat', onclick: () => c.setType('warsztat') }, icon('t_warsztat', 22), h('b', { text: t('Warsztat') }), h('span', { text: t('Twoje prace, wersje od agentów i wszystkie narzędzia.') })) : null, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
@@ -675,7 +678,7 @@ function wKolejnosciUzycia(list) {
 }
 /* the tools he makes something with; views into the house and parts of other tools wait in the Warsztat (52c-warsztat.js).
    Neon, 16 Dec: „12 starych wysp demo w Przyrządzie przykrywa realne narzędzia i światy” */
-const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => !g.okno && ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
 /* the same tools in the menu under a window's name, right below „Warsztat” */
 function guestMenuItems(c) {
   return narzedziaDoPracy(guests.list || []).slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
@@ -692,10 +695,10 @@ function guestHost() {
     // the opener is him when this browser came in through the owner's door (askDoor, 55-feedback.js); a guest of this page
     // reads and never writes
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
-    pokolenie: GOSC_PISZE ? 3 : 2,
+    pokolenie: 3, // próba okno-rzecz: okno/3 for windows from the house; wolnoRuch still says who writes
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
     umie: ['look', 'export_file'],
-    wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
+    wolnoRuch: o => (GOSC_PISZE || !!(o && o.okno)) && !!(o && o.gosc && o.gosc.umowa === 'okno/3'), // próba: a window from the house writes
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
     limitPytan: { ile: 20, oknoMs: 2000 },
@@ -736,7 +739,7 @@ addEventListener('pagehide', flushGuests);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGuests(); });
 function hostWindow(e) {
   let o = guestHosts.get(e);
-  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
+  if (!o) { o = { id: e.id, ramka: e.frame, url: e.url, okno: !!e.okno, gosc: { id: e.gosc.id, nazwa: e.gosc.nazwa, umowa: e.gosc.umowa, ...(e.gosc.tylkoLokalne ? { tylkoLokalne: true } : {}) },
     // a window with a work from the house, or one opened for a new thing (52c-warsztat.js), takes only its own memory
     get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
     // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
@@ -775,6 +778,7 @@ async function resolveGuestForGame(e) {
 }
 function greetLive(e) {
   if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
+  if (e.okno) { oknoPowitaj(e).catch(err => console.error(err)); return; } // its state lives in the layout (52d-okno-rzecz.js)
   const run = e.loads; // one restore for each time the tool's page loads
   e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
@@ -792,14 +796,18 @@ function greetLive(e) {
    own colours beside it (21 X: tools built into Jaskinia, not shown beside it). Fonts from the web cannot reach a guest
    (its policy allows only embedded fonts), so the family falls back to what the system has. */
 const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand'],
-  ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att']]; // roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
+  ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att'],
+  // próba okno-rzecz: what a window needs to look like the windows beside it (the heat of life, the second plate and rule, the ground)
+  ['ziemia', '--ground'], ['plyta2', '--plate-2'], ['tekst2', '--ink-2'], ['linia2', '--rule-2'], ['zimne', '--cold'],
+  ['zycie1', '--h1'], ['zycie2', '--h2'], ['zycie3', '--h3'], ['zycie4', '--h4'], ['zycie5', '--h5']]; // roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
 function guestLook() {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
-  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  const naglowek = cs.getPropertyValue('--font-display').trim(), kod = cs.getPropertyValue('--font-code').trim();
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina }, ...(naglowek ? { naglowek: { rodzina: naglowek } } : {}), ...(kod ? { kod: { rodzina: kod } } : {}) } } : {}) };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
@@ -830,7 +838,7 @@ const GOSC_BUDZET_ZAPISOW = 800, GOSC_RUCHY_NA_MINUTE = 30;
 const GOSC_ZROBILO = { polozone: 'położyło rzecz w Miejscu', odlozone: 'odłożyło rzecz', przywrocone: 'przywróciło rzecz', cofniete: 'cofnęło swój ruch', propozycja: 'zostawiło propozycję do Ciebie' };
 let guestWritten = 0, guestWrittenSaid = false, guestDoorSaid = false;
 const guestMoves = new Map(); // window id -> times of its moves in the last minute
-async function writeForGuest(o, cialo) {
+async function writeForGuest(o, cialo, info) {
   if (miejsceJa !== true) return { ok: false, blad: t('tu jesteś gościem, więc narzędzie tylko czyta') };
   if (guestWritten >= GOSC_BUDZET_ZAPISOW) {
     if (!guestWrittenSaid) { guestWrittenSaid = true; logEv(t('narzędzia w oknach zapisały w Miejscu {0} wierszy bazy od otwarcia strony; dalej piszą dopiero po przeładowaniu', guestWritten)); }
@@ -841,7 +849,7 @@ async function writeForGuest(o, cialo) {
   times.push(now); guestMoves.set(o.id, times);
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
   const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', signal,
-    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-gosc': o.gosc.id, 'x-cialo': 'okno goscia' }, body: JSON.stringify(cialo) });
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-gosc': o.gosc.id, 'x-cialo': 'okno goscia', ...(info && info.reka ? { 'x-reka': '1' } : {}) }, body: JSON.stringify(cialo) }); // x-reka: a fresh gesture of his hand (próba okno-rzecz)
   const cost = /wiersze-zapisane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestWritten += cost ? Number(cost[1]) : 10;
   const d = await r.json().catch(() => null);

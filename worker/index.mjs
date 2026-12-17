@@ -164,6 +164,7 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   // pisać, sprawdza Miejsce
   const gosc = request.headers.get('x-gosc');
   if (gosc !== null) naglowki.set('x-gosc', gosc.slice(0, 40));
+  if (gosc !== null && request.headers.get('x-reka') === '1') naglowki.set('x-reka', '1'); // próba okno-rzecz: a fresh gesture of the owner's hand in that window
   // Narzędzie ładowane do ramki: Miejsce odsyła je przez stronę, z której ramka nie wyjdzie pod obcy adres (okno-goscia.mjs).
   // Tego nagłówka strona w ramce nie podrobi: ustawia go przeglądarka.
   if (url.pathname.startsWith('/gosc/')) { const dokad = request.headers.get('sec-fetch-dest'); if (dokad) naglowki.set('sec-fetch-dest', dokad.slice(0, 20)); }
@@ -233,6 +234,13 @@ const worker = {
     }
     if (url.pathname === '/api/miejsce' || url.pathname.startsWith('/api/miejsce/')) return miejsce(request, env, ctx);
     if (url.pathname.startsWith('/api/')) return json({ blad: 'nie ma takiej ścieżki' }, 404);
+    // Kroje domu dla okien w piaskownicy (próba okno-rzecz, 17 XII 2026): dokument gościa ma pochodzenie null, więc krój
+    // spod tego adresu jest dla niego obcy i przychodzi tylko z Access-Control-Allow-Origin. Same pliki krojów, nic więcej.
+    if (url.pathname.startsWith('/kroje/') && /^\/kroje\/[a-z0-9-]+\.woff2$/.test(url.pathname) && env && env.ASSETS) {
+      const o = await env.ASSETS.fetch(request), n = new Headers(o.headers);
+      n.set('access-control-allow-origin', '*'); n.set('cross-origin-resource-policy', 'cross-origin');
+      return new Response(o.body, { status: o.status, headers: n });
+    }
     if (env && env.ASSETS) return env.ASSETS.fetch(request);
     return new Response('Nie znaleziono', { status: 404 });
   },

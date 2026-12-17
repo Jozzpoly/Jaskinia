@@ -358,7 +358,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA.replace('font-src data:', `font-src data: ${origin}/kroje/`), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const o = bajtyDlaCzytajacego(w, p.get('rzecz'), p.get('odcisk'));
@@ -466,7 +466,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // X-Gosc: ruch z okna. Dokłada go strona gospodarza, która wie, z którego okna przyszła wiadomość; aktorem
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
-      const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
+      const opcjeRuchu = { slad, ...(gosc !== null ? { gosc, ...(request.headers.get('x-reka') === '1' ? { reka: true } : {}) } : {}) };
       return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), { ...opcjeRuchu, dzwon }));
     }
     if (sciezka === '/api/srodowisko/bajty') {

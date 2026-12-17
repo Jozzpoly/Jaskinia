@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rytm i zegar</title>
+<style>
+/* te same miary co wbudowane .jk-pad, .panel, .rhythm, .clock, .week (twarz/style.css), tylko z rolami --jk-* z look */
+html, body { height: 100%; }
+html { scrollbar-width: none; } /* Jaskinia chowa paski przewijania od 8 XII */
+body.jk { overflow: auto; background: transparent; font-size: 15px; line-height: 1.55; }
+.w { padding: 12px 14px 18px; }
+section { padding-block: 26px 4px; min-width: 0; }
+section:first-child { padding-top: 20px; }
+h2 { margin: 0 0 4px; font-family: var(--jk-kroj-naglowek); font-weight: 780; font-stretch: 112%; font-size: 23px; color: var(--jk-tekst); }
+.hint { margin: 0 0 14px; color: var(--jk-ciche); font-size: 13px; max-width: 70ch; }
+svg { display: block; width: 100%; height: auto; }
+.bar.on { filter: brightness(1.35) saturate(1.1); }
+.ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--jk-ciche); margin-top: 4px; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; margin-top: 4px; }
+@media (max-width: 520px) { .row { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.clock { overflow: visible; max-width: 100%; height: auto; }
+.night { fill: var(--jk-plyta2); } .ring { fill: none; stroke: var(--jk-linia); }
+.wedge { fill: var(--jk-ciche); } .wedge.peak { fill: var(--jk-tekst); } .wedge:hover { fill: var(--jk-tekst2); }
+.tick { stroke: var(--jk-linia2); } .tick.major { stroke: var(--jk-ciche); stroke-width: 1.4; }
+.hl { fill: var(--jk-tekst2); font-size: 11px; font-weight: 600; } .c1 { fill: var(--jk-tekst); font-family: var(--jk-kroj-naglowek); font-weight: 800; font-stretch: 112%; font-size: 19px; } .c2 { fill: var(--jk-ciche); font-size: 10.5px; letter-spacing: .06em; }
+.key { font-size: 11px; color: var(--jk-ciche); display: inline-flex; align-items: center; gap: 6px; } .key i { width: 14px; height: 10px; border-radius: 2px; background: var(--jk-plyta2); display: inline-block; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; max-width: 320px; width: 100%; }
+.wd { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--jk-ciche); }
+.wbar { width: 100%; height: 86px; display: flex; align-items: flex-end; background: linear-gradient(var(--jk-linia), var(--jk-linia)) bottom / 100% 1px no-repeat; }
+.wbar i { display: block; width: 100%; background: var(--jk-ciche); border-radius: 2px 2px 0 0; min-height: 2px; }
+.wd.peak .wbar i { background: var(--jk-tekst); } .wd b { font-weight: 650; color: var(--jk-tekst2); } .wd small { font-size: 10px; }
+.pusto { color: var(--jk-ciche); padding: 18px; }
+</style>
+</head>
+<body class="jk">
+<div class="w" id="w"><p class="pusto">…</p></div>
+<script>
+// Rytm i zegar jako okno z domu (próba okno-rzecz): idzie za zaznaczonym projektem (kontekst), dane bierze od skorupy
+// (read projekt, bez bazy), a dymek przy słupku rysuje skorupa, żeby mógł wyjść poza brzeg okna.
+const W = document.getElementById('w'), DAY = 86400, NS = 'http://www.w3.org/2000/svg';
+const s = (n, a = {}, ...k) => { const e = document.createElementNS(NS, n); for (const [x, v] of Object.entries(a)) e.setAttribute(x, v); e.append(...k); return e; };
+const h = (n, a = {}, ...k) => { const e = document.createElement(n); for (const [x, v] of Object.entries(a)) if (x === 'text') e.textContent = v; else e.setAttribute(x, v); e.append(...k.filter(Boolean)); return e; };
+const pl = (n, a, b, c) => n + ' ' + (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+const DS = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Warsaw' });
+const dymek = (el, tekst) => {
+  el.addEventListener('pointermove', e => { jk.mow('dymek', { tekst, x: e.clientX, y: e.clientY }); });
+  el.addEventListener('pointerleave', () => jk.mow('dymek', { tekst: null }));
+};
+function rytm(r, teraz, snap) {
+  const sec = h('section', {}, h('h2', { text: 'Rytm' }));
+  if (!r.pierwszy) { sec.append(h('p', { class: 'hint', text: 'Brak commitów.' })); return sec; }
+  const first = Math.floor(r.pierwszy / DAY), end = Math.floor(teraz / DAY), life = Math.max(1, end - first + 1);
+  const start = Math.min(first, end - 20), n = Math.max(1, end - start + 1), Wd = 600, Hh = 120, bw = Wd / n;
+  const vals = []; let mx = 1;
+  for (let i = 0; i < n; i++) { const dd = new Date((start + i) * DAY * 1000).toISOString().slice(0, 10); const v = r.dni[dd] || 0; vals.push(v); mx = Math.max(mx, v); }
+  const svg = s('svg', { viewBox: `0 0 ${Wd} ${Hh + 2}`, role: 'img', 'aria-label': 'Commity dzień po dniu' });
+  svg.append(s('line', { x1: 0, x2: Wd, y1: Hh + 0.5, y2: Hh + 0.5, stroke: 'var(--jk-linia2)' }));
+  vals.forEach((v, i) => {
+    if (!v) return;
+    const bh = Math.max(1.5, (Hh - 6) * Math.sqrt(v / mx));
+    const a = (snap - ((start + i) * DAY + DAY / 2)) / DAY, lvl = a <= 1 ? 5 : a <= 3 ? 4 : a <= 7 ? 3 : a <= 14 ? 2 : a <= 30 ? 1 : 0; // heatOf w app.js: wiek względem chwili danych
+    const b = s('rect', { class: 'bar', x: i * bw, y: Hh - bh, width: Math.max(1, bw - (bw > 3 ? 1 : 0)), height: bh, fill: lvl ? `var(--jk-zycie${lvl})` : 'var(--jk-zimne)' });
+    const tekst = `${DS.format(new Date((start + i) * DAY * 1000))}: ${pl(v, 'commit', 'commity', 'commitów')}`;
+    b.addEventListener('pointerenter', () => b.classList.add('on')); b.addEventListener('pointerleave', () => b.classList.remove('on'));
+    dymek(b, tekst); svg.append(b);
+  });
+  sec.append(h('p', { class: 'hint', text: `Każdy słupek to jeden dzień od pierwszego commita. Wysokość rośnie z pierwiastkiem liczby commitów, więc widać też małe dni. Pracowało ${pl(r.dni_pracy, 'dzień', 'dni', 'dni')} z ${life}.` }), svg,
+    h('div', { class: 'ax' }, h('span', { text: DS.format(new Date((start * DAY + DAY / 2) * 1000)) }), h('span', { text: 'dziś' })));
+  if (r.wspolautorzy.length) sec.append(h('p', { class: 'hint', text: 'Współautorzy w commitach: ' + r.wspolautorzy.map(([a, c]) => `${a} (${c})`).join(', ') + '.' }));
+  return sec;
+}
+function zegar(hours, wd) {
+  const S = 210, cx = S / 2, cy = S / 2, r0 = S * 0.19, r1 = S * 0.39, mx = Math.max(1, ...hours), peak = hours.indexOf(Math.max(...hours));
+  const ang = x => (x / 24) * Math.PI * 2 - Math.PI / 2, P = (a, rr) => `${(cx + Math.cos(a) * rr).toFixed(2)} ${(cy + Math.sin(a) * rr).toFixed(2)}`;
+  const sector = (a0, a1, ra, rb) => `M${P(a0, rb)} A${rb} ${rb} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${P(a1, rb)} L${P(a1, ra)} A${ra} ${ra} 0 ${a1 - a0 > Math.PI ? 1 : 0} 0 ${P(a0, ra)} Z`;
+  const svg = s('svg', { class: 'clock', viewBox: `0 0 ${S} ${S}`, width: S, height: S });
+  svg.append(s('path', { class: 'night', d: sector(ang(22), ang(30), r0 - 4, r1 + 8) }), s('circle', { class: 'ring', cx, cy, r: r1 }), s('circle', { class: 'ring', cx, cy, r: r0 + (r1 - r0) * Math.SQRT1_2 }), s('circle', { class: 'ring', cx, cy, r: r0 }));
+  for (let i = 0; i < 24; i++) {
+    const rr = r0 + (r1 - r0) * Math.sqrt(hours[i] / mx), p = s('path', { class: 'wedge' + (i === peak ? ' peak' : ''), d: sector(ang(i) + 0.03, ang(i + 1) - 0.03, r0, Math.max(r0 + 0.8, rr)) });
+    dymek(p, `${i}:00–${(i + 1) % 24}:00 · ${pl(hours[i], 'commit', 'commity', 'commitów')}`); svg.append(p);
+  }
+  for (let i = 0; i < 24; i++) { const a = ang(i), major = i % 6 === 0; svg.append(s('line', { class: 'tick' + (major ? ' major' : ''), x1: cx + Math.cos(a) * (r1 + 3), y1: cy + Math.sin(a) * (r1 + 3), x2: cx + Math.cos(a) * (r1 + (major ? 9 : 5)), y2: cy + Math.sin(a) * (r1 + (major ? 9 : 5)) })); if (major) svg.append(s('text', { class: 'hl', x: cx + Math.cos(a) * (r1 + 17), y: cy + Math.sin(a) * (r1 + 17) + 4, 'text-anchor': 'middle' }, i ? String(i) : '0:00')); }
+  svg.append(s('text', { class: 'c1', x: cx, y: cy + 2, 'text-anchor': 'middle' }, `${peak}:00`), s('text', { class: 'c2', x: cx, y: cy + 16, 'text-anchor': 'middle' }, 'szczyt'));
+  const D = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], m2 = Math.max(1, ...wd), tot = wd.reduce((a, b) => a + b, 0) || 1;
+  const week = h('div', { class: 'week' }, ...D.map((d, i) => { const el = h('div', { class: 'wd' + (wd[i] === m2 ? ' peak' : '') }, h('div', { class: 'wbar' }, h('i', { style: `height:${(100 * wd[i] / m2).toFixed(1)}%` })), h('b', { text: d }), h('small', { text: Math.round(100 * wd[i] / tot) + '%' })); dymek(el, `${d}: ${pl(wd[i], 'commit', 'commity', 'commitów')}`); return el; }));
+  return h('section', {}, h('h2', { text: 'Zegar pracy' }), h('p', { class: 'hint', text: 'O której godzinie powstają commity (czas polski zapisany w commitach) i w które dni. Konto jest wspólne, więc zegar nie mówi, kto pisał.' }), h('div', { class: 'row' }, h('figure', {}, svg, h('figcaption', { class: 'key' }, h('i', {}), 'noc, 22:00–6:00')), week));
+}
+let ostatni = undefined, powiedziane = false;
+async function rysuj(k) {
+  const n = k && k.projekt;
+  if (n === ostatni) return; ostatni = n;
+  if (!n) { W.replaceChildren(h('p', { class: 'pusto', text: 'Zaznacz projekt: kliknij go na mapie, w katastrze, w spisie albo wybierz u góry.' })); }
+  else {
+    try { const r = await jk.pytaj('read', { what: 'projekt' }); W.replaceChildren(rytm(r, Date.now() / 1000, r.dane_z), r.commity ? zegar(r.godziny, r.dni_tygodnia) : ''); }
+    catch (e) { W.replaceChildren(h('p', { class: 'pusto', text: 'Skorupa nie dała danych projektu: ' + e.message })); }
+  }
+  if (!powiedziane) { powiedziane = true; jk.mow('hello', { name: 'Rytm i zegar', version: '1' }); }
+}
+jk.na('kontekst', rysuj); for(;;){}
+</script>
+</body>
+</html>

@@ -26,14 +26,21 @@ export const WERSJA_KLOCKOW = 'klocki/1';
 // Zmienne: wartości domyślne do chwili, gdy przyjdzie look (motyw Neon twarzy: --plate, --plate-2, --ink, --ink-2,
 // --rule-2, --hand, --g5, --g1, --att). Nazwy ról jak w komunikacie look: tlo, plyta, tekst, ciche, linia, akcent,
 // reka, zywe, stare, znak. Każda następna rola z look dostaje własną zmienną --jk-<rola> sama.
-const ZMIENNE = ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11152a;--jk-tekst:#e9ecff;--jk-ciche:#a3abd6;'
+// Kroje domu (próba okno-rzecz): te same pliki co w twarzy, spod /kroje/ (CSP gościa wpuszcza tylko ten katalog). Przeglądarka
+// pobiera krój dopiero wtedy, gdy jakiś tekst go użyje, i trzyma go w pamięci podręcznej.
+const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+const LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+const kroj = (r, plik, w, zakres, st) => `@font-face{font-family:"${r}";src:url(/kroje/${plik}) format("woff2");font-weight:${w};${st ? 'font-stretch:' + st + ';' : ''}font-style:normal;font-display:swap;unicode-range:${zakres}}`;
+const KROJE = kroj('Anybody V', 'anybody-latin-standard-normal.woff2', '100 900', LATIN, '50% 150%') + kroj('Anybody V', 'anybody-latin-ext-standard-normal.woff2', '100 900', LATIN_EXT, '50% 150%')
+  + kroj('Recursive V', 'recursive-latin-mono-normal.woff2', '300 1000', LATIN) + kroj('Recursive V', 'recursive-latin-ext-mono-normal.woff2', '300 1000', LATIN_EXT);
+const ZMIENNE = KROJE + ':where(:root){color-scheme:dark;--jk-tlo:#0b0e1a;--jk-plyta:#11152a;--jk-tekst:#e9ecff;--jk-ciche:#a3abd6;'
   + '--jk-linia:#2c3570;--jk-akcent:#2ef2ff;--jk-reka:#2ef2ff;--jk-zywe:#39ff9f;--jk-stare:#2b5bb0;--jk-znak:#ff4d6d;'
-  + '--jk-kroj:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--jk-kroj-kod:ui-monospace,"Cascadia Mono",Consolas,monospace;'
-  + '--jk-r:6px;--jk-ruch:1}'
+  + '--jk-kroj:"Recursive V","Segoe UI",system-ui,sans-serif;--jk-kroj-kod:"Recursive V",ui-monospace,Consolas,monospace;--jk-kroj-naglowek:"Anybody V","Arial Narrow",Arial,sans-serif;'
+  + '--jk-r:6px;--jk-ruch:1;-webkit-text-size-adjust:100%;text-size-adjust:100%}' // próba okno-rzecz: telefon nie powiększa tekstu w ramce na własną rękę
   + '@media (prefers-reduced-motion:reduce){:where(:root){--jk-ruch:0}}';
 
 const KLOCKI = [
-  ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj)}',
+  ':where(.jk){margin:0;background:var(--jk-tlo);color:var(--jk-tekst);font:14px/1.45 var(--jk-kroj);font-variation-settings:"MONO" 0}',
   ':where(.jk) :where(a){color:var(--jk-akcent)}',
   ':where(.jk-naglowek){margin:0 0 8px;font-size:15px;font-weight:750;letter-spacing:.01em}',
   ':where(.jk-ciche){color:var(--jk-ciche);font-size:12.5px}',
@@ -62,7 +69,7 @@ const KLOCKI = [
 const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var R=document.documentElement;'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="look")return;'
   + 'var k=d.kolory||{};for(var r in k){var v=k[r];if(/^[a-z0-9_-]{1,24}$/.test(r)&&typeof v==="string"&&v.length<80)R.style.setProperty("--jk-"+r,v);}'
-  + 'var t=d.kroj&&d.kroj.tekst&&d.kroj.tekst.rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty("--jk-kroj",t);'
+  + 'var K=d.kroj||{};[["tekst","--jk-kroj"],["kod","--jk-kroj-kod"],["naglowek","--jk-kroj-naglowek"]].forEach(function(p){var t=K[p[0]]&&K[p[0]].rodzina;if(typeof t==="string"&&t.length<300)R.style.setProperty(p[1],t);});'
   + 'if(typeof d.ciemny==="boolean")R.style.colorScheme=d.ciemny?"dark":"light";'
   + 'if(typeof d.ruch==="number"&&d.ruch>=0)R.style.setProperty("--jk-ruch",String(Math.min(1,d.ruch)));'
   + 'window.jaskiniaWyglad=d;});'
@@ -99,11 +106,36 @@ export function bezWebRTC(html) {
   return html.startsWith(WSTAWKA_BEZ_WEBRTC, i) ? html : html.slice(0, i) + WSTAWKA_BEZ_WEBRTC + html.slice(i);
 }
 
+// Wstawka okna (próba proba/okno-rzecz, 17 XII 2026). Wspólna część umowy okna po stronie okna, żeby żaden autor nie
+// przeklejał jej do swojego kodu: jk.pytaj(typ, dane) → Promise z odpowiedzią skorupy (albo błąd z jej słowami),
+// jk.mow(typ, dane) bez odpowiedzi, jk.na(typ, fn) na wiadomość skorupy (kontekst, restore, look, notatka…), jk.kontekst.
+// Do tego dwie rzeczy, których okno samo nie zrobi dobrze: błąd skryptu (także błąd składni i wyjątek przy starcie) idzie
+// do skorupy jako „blad”, a klawisz, którego okno nie wzięło (bez preventDefault, poza polem do pisania), wraca do skorupy
+// jako „klawisz”, żeby N, T, Ctrl+Z i reszta skrótów Jaskini działały z kursorem w oknie. Idzie tylko do kodu, który
+// mówi jk.pytaj / jk.mow / jk.na; reszta narzędzi nie dostaje ani bajtu więcej.
+const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz={},sl={},kon=null;'
+  + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
+  + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
+  + 'setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
+  + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(t==="kontekst"&&kon)f(kon);}'
+  + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
+  + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'
+  + 'if(d.type==="kontekst")kon=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});'
+  + 'addEventListener("error",function(e){mow("blad",{tekst:String(e.message||"błąd skryptu").slice(0,300)});});'
+  + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:String(r&&r.message||r).slice(0,300)});});'
+  + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
+  + 'pisze=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
+  + 'if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\\d/.test(e.key))return;'
+  + 'mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});'
+  + 'window.jk={pytaj:pytaj,mow:mow,na:na,get kontekst(){return kon}};})();';
+export const WSTAWKA_OKNA = `<script id="jaskinia-okno">${SKRYPT_OKNA}</script>`;
+export const maOkno = (html) => /\bjk\.(pytaj|mow|na)\(/.test(html);
+
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const wstawka = maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW;
+  const wstawka = (maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW) + (maOkno(html) ? WSTAWKA_OKNA : '');
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;

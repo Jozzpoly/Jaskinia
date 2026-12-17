@@ -1251,7 +1251,7 @@ export class Srodowisko {
   }
 
   // --- ruchy ----------------------------------------------------------------------------------------------------
-  async ruch(kto, cialo, { slad = null, gosc = null, drzwi = null, tylkoPropozycja: tp = null, podpis = null } = {}) {
+  async ruch(kto, cialo, { slad = null, gosc = null, reka = false, drzwi = null, tylkoPropozycja: tp = null, podpis = null } = {}) {
     if (kto && !poprawneImie(kto)) return blad(401, 'nieznany wykonawca');
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (kto && kto.startsWith(PRZEDROSTEK_GOSCIA)) return blad(403, `imiona zaczynające się od ${PRZEDROSTEK_GOSCIA} należą do gości w oknach; uczestnik z kluczem nie działa pod takim imieniem`);
@@ -1302,6 +1302,10 @@ export class Srodowisko {
       // oknie pisał gość, zostaje przy akcie zawsze
       const czysty = typeof slad === 'string' && /^[ -~]{1,60}$/.test(slad) ? slad : null;
       ctx = { slad: ('okno:' + kto + (czysty ? ' ' + czysty : '')).slice(0, 80), przez: kto, ...(tp === TYLKO_PROPOZYCJA ? { tylkoPropozycja: TYLKO_PROPOZYCJA } : {}) };
+      // Próba proba/okno-rzecz (17 XII 2026): ruch zrobiony świeżym gestem ręki w oknie (stronę pośrednią pyta twarz o
+      // navigator.userActivation) jest ruchem tego, kto okno otworzył, PRZEZ to okno: aktor i przez zamieniają się miejscami,
+      // a prawo liczy się dalej dla obu (wygrywa słabsze), więc gest niczego nie poszerza, mówi tylko, czyja to była ręka.
+      if (reka) { aktor = kto; ctx = { ...ctx, slad: ('reka:' + PRZEDROSTEK_GOSCIA + gosc + (czysty ? ' ' + czysty : '')).slice(0, 80), przez: PRZEDROSTEK_GOSCIA + gosc }; }
     }
     if (tp === TYLKO_PROPOZYCJA && !['poloz', 'odloz', 'przywroc', 'cofnij'].includes(co)) {
       return blad(403, 'ruch oznaczony jako tylko propozycja może dotyczyć tylko poloz, odloz, przywroc albo cofnij');

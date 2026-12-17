@@ -491,7 +491,7 @@ export function utworzGospodarzaOkna({
       for (const pole of POLA_RUCHU) if (pole in r) cialo[pole] = r[pole];
       let d;
       try {
-        d = await zapiszRuch(okno, cialo, { op, zSiedliska: false });
+        d = await zapiszRuch(okno, cialo, { op, zSiedliska: false, reka: m.reka === true });
       } catch (err) {
         return zle('nie udało się połączyć: ' + String((err && err.message) || err).slice(0, 200));
       }
