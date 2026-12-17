@@ -8,6 +8,10 @@ własną nazwą, idą za zaznaczonym projektem, mają menu i dymek rysowane prze
 położona w domu wchodzi do otwartego okna po ok. 1,2 s bez mrugnięcia, a „Wróć do poprzedniej wersji” cofa ją jednym klikiem. Skorupa: 368
 linii, dom: ok. 60. Otwarcie 40–48 ms wobec 6–7 ms okna wbudowanego (u siebie, bez sieci).
 
+**Od życzenia do okna (Sonnet bez naszej wiedzy, 17 XII 2026).** „Paleta” na próbne życzenie: 33 sekundy do pierwszej wersji w domu; przy
+drugiej prośbie („większe próbki i nazwa koloru po ludzku”) 17 sekund od początku pisania do zmiany widocznej w otwartym oknie. Zaciął się
+raz, na kilka minut: grupa `tworz` jest odfiltrowana z listy „Co ma tu być?”, a dom o tym nie ostrzega.
+
 **Granice.** Pętla bez końca w jednym oknie zawiesza wszystkie okna w piaskownicy (jeden proces przeglądarki); skorupa żyje. Brakuje dwóch
 czasowników: narzędzi w nagłówku i zaznaczonego tekstu dla „Powiedz agentom”. Dwa sprawdziany granic padają świadomie: klocki „bez sieci”
 i CSP gościa, bo krój domu przychodzi spod `/kroje/`. Nie sprawdzone: prawdziwy telefon, żywy adres, przeglądarki inne niż Edge.
