@@ -89,6 +89,12 @@ async function kontekst(b, wlasciciel, opcje) {
   const wMenu = await p2.evaluate(() => [...document.querySelectorAll('.jk-menu .mi')].map(x => x.textContent.trim()).filter(x => /Wejścia agentów/.test(x)));
   await p2.keyboard.press('Escape');
   ok('rodzaj okna „Wejścia agentów” w menu okna (Co ma tu być)', wMenu.length >= 1, JSON.stringify(wMenu));
+  // menu pod logo: tam, gdzie szuka się rzeczy całej Jaskini (Ustawienia, Kosz)
+  await p2.locator('.jk-brand').click(); await p2.waitForTimeout(400);
+  const wLogo = p2.locator('.jk-menu .mi').filter({ hasText: 'Wejścia agentów' });
+  const jestLogo = await wLogo.count();
+  if (jestLogo) { await wLogo.first().click(); await p2.waitForTimeout(600); }
+  ok('menu pod logo ma „Wejścia agentów…” i otwiera okno', jestLogo === 1 && await p2.locator('section.win:not([hidden]) .wj-w').count() >= 1, String(jestLogo));
   if (OUT) await p.screenshot({ path: OUT + '/wejscia-biurko.png' });
   ok('bez błędów strony u właściciela', bledy.length === 0, bledy.join(' | ').slice(0, 200));
   await ctx.close();

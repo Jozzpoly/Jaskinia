@@ -13293,6 +13293,8 @@ function mainMenu(anchor) {
     { label: t('Eksport i import…'), desc: t('przenieś Jaskinię na inne urządzenie'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
     { label: t('To mnie uwiera…'), desc: t('uwaga przypięta do tej chwili'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
+    // his 17 Dec 11:15: the agents' entry panel lives in Jaskinia, not on a page he has to ask for (59b-wejscia.js)
+    { label: t('Wejścia agentów…'), desc: WJ.czeka ? t('czeka próśb: {0}', WJ.czeka) : t('kto ma klucz do domu, zgoda kodem'), icon: 't_wejscia', act: () => openWinOfType('wejscia', { w: 0.46, h: 0.72 }) },
     { label: t('Uwagi i paczka dla Claude\'a…'), desc: uwagi.length ? tn(uwagi.length, 'uwaga', 'uwagi', 'uwag') : t('dziennik, wersja, urządzenie'), icon: 'archive', act: () => openSettings('uwagi') },
     { sep: true },
     { label: t('Zresetuj całą Jaskinię…'), desc: t('układy startowe; najpierw zrobię kopię'), icon: 'reset', act: () => askReset(anchor) },
