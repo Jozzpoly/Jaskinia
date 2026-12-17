@@ -126,7 +126,8 @@ test('JD2. dokument liczy się raz na chwilę domu, a zmiana w domu (nowy akt) d
 
 test('JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwatora; przedtem 503 z powodem', async () => {
   const ctx = { storage: { sql: sqlZNode() } };
-  const obiekt = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: WLAS, OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA });
+  const env = { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: WLAS, OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA };
+  const obiekt = new Miejsce(ctx, env);
   const zad = () => new Request('https://jaskinia.przyklad.test' + ADRES_JASKINI, { headers: { 'x-kto': '', 'x-origin': 'https://jaskinia.przyklad.test' } });
   const pierwsze = await obiekt.fetch(zad());
   assert.equal(pierwsze.status, 503);
@@ -142,6 +143,13 @@ test('JD3. trasa domu: gość bez klucza czyta dane Jaskini po obejściu obserwa
   assert.equal(odp.status, 200);
   assert.match(odp.headers.get('content-type'), /application\/json/);
   assert.ok(odp.headers.get('x-koszt'), 'koszt w nagłówku jak przy każdej trasie domu');
+  // które wydanie to oddało: w nagłówku, nie w dokumencie, więc samo wydanie nie zmienia odcisku danych
+  assert.equal(odp.headers.get('x-wdrozenie'), null, 'bez wiązania z wersją kodu nic nie mówi');
+  const odcisk = odp.headers.get('x-jaskinia-odcisk');
+  env.WERSJA_KODU = { id: '0123456789abcdef', tag: '', timestamp: '2026-12-17T05:00:00.000Z' };
+  const poWydaniu = await obiekt.fetch(zad());
+  assert.equal(poWydaniu.headers.get('x-wdrozenie'), '01234567 2026-12-17T05:00:00.000Z');
+  assert.equal(poWydaniu.headers.get('x-jaskinia-odcisk'), odcisk);
   const d = await odp.json();
   assert.deepEqual(d.repos.map((x) => x.name).sort(), ['Gloopipelago', 'JV-Web']);
   assert.equal(d.estate.zrodla.zlozone, 'dom');

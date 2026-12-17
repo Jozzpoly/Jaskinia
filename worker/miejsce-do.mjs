@@ -531,7 +531,10 @@ export class Miejsce {
     if (request.method === 'GET' && sciezka === ADRES_JASKINI) {
       const o = this.daneJaskini.odpowiedz(this.rdzen, this.srod);
       if (o.status !== 200) return odmowa({ ok: false, status: o.status, blad: o.blad });
-      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak, 'x-jaskinia-odcisk': o.odcisk } });
+      // x-wdrozenie: które wydanie kodu to oddało (identyfikator i chwila wgrania). W nagłówku, nie w dokumencie: inaczej każde
+      // wydanie zmieniałoby odcisk danych i wszystkie otwarte strony ściągałyby je od nowa bez powodu
+      const w = this.env.WERSJA_KODU, wydanie = w && typeof w.id === 'string' && w.id ? w.id.slice(0, 8) + (w.timestamp ? ' ' + w.timestamp : '') : null;
+      return new Response(o.tekst, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-dane-jaskini': o.znak, 'x-jaskinia-odcisk': o.odcisk, ...(wydanie ? { 'x-wdrozenie': wydanie } : {}) } });
     }
     const odp = await obsluzSrodowisko(this.srod, request, {
       podglad: this._podglad, kluczProbny: this.env.KLUCZ_PROBNY_AGENTA || null, kluczProbnyWlasciciela: this.env.KLUCZ_PROBNY_WLASCICIELA || null,

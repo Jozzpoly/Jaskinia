@@ -6,10 +6,13 @@
 //
 //   node tools/twarz-zbuduj.mjs            # pisze public/jaskinia/
 //   node tools/twarz-zbuduj.mjs --sprawdz  # nic nie pisze; kod 1, gdy public/jaskinia/ nie odpowiada źródłom
+//
+// Te same źródła dają zawsze te same bajty: w zbudowanych plikach nie ma czasu budowy (17 XII 2026). Stempel w jednej linii
+// sprawiał, że dwie gałęzie ruszające różne miejsca twarzy zderzały się przy każdym scaleniu: od 8 XII 41 razy na 195 scaleń,
+// a 30 z nich było tylko o niego. Kiedy wydano to, na co patrzy człowiek, mówi dom (nagłówek x-wdrozenie, ladowanie.mjs).
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
 import { ADRES_DOMU } from '../twarz/dane-starej.mjs';
 
 const KORZEN = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,7 +32,7 @@ function krój(rodzina, plik, waga, zakres, rozciagniecie) {
     `font-weight:${waga};${st}font-style:normal;font-display:swap;unicode-range:${zakres};}`;
 }
 
-export function zbuduj({ zbudowana: stala = null } = {}) {
+export function zbuduj() {
   const kroje = [
     krój('Anybody V', 'anybody-latin-standard-normal.woff2', '100 900', LATIN, '50% 150%'),
     krój('Anybody V', 'anybody-latin-ext-standard-normal.woff2', '100 900', LATIN_EXT, '50% 150%'),
@@ -42,17 +45,7 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   const czesci = readdirSync(T('jaskinia')).filter((f) => f.endsWith('.js')).sort();
   const powloka = czesci.map((f) => czytaj(T('jaskinia', f))).join('\n');
   const wersja = czytaj(T('version.txt')).trim();
-  let epoka = process.env.SOURCE_DATE_EPOCH;
-  // czas budowy: ostatni commit źródeł, a gdy źródła mają niezapisane zmiany, teraz (inaczej strona pokazywałaby czas
-  // poprzedniego commitu, choć ma już nowszy kod)
-  if (!epoka && !stala) {
-    try {
-      const brudne = execSync('git status --porcelain -- twarz', { cwd: KORZEN }).toString().trim();
-      epoka = brudne ? '' : execSync('git log -1 --format=%ct -- twarz', { cwd: KORZEN }).toString().trim();
-    } catch { epoka = ''; }
-  }
-  const zbudowana = stala || (epoka ? new Date(Number(epoka) * 1000) : new Date()).toISOString().slice(0, 16) + 'Z';
-  const budowa = JSON.stringify({ v: wersja, built: zbudowana, host: 'web' });
+  const budowa = JSON.stringify({ v: wersja, host: 'web' });
   const demo = czytaj(T('przyrzad', 'demo.html')).replace('<script src="jaskinia-przyrzad.js"></script>',
     '<script>\n' + czytaj(T('przyrzad', 'jaskinia-przyrzad.js')).replaceAll('</script', '<\\/script') + '\n</script>');
   const labDemo = 'const LAB_DEMO = ' + JSON.stringify(demo) + ';\nconst UW_ODP = {};\n';
@@ -76,8 +69,8 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
   // znak domu w karcie przeglądarki (16 XII 2026): bez niego karta Jaskini miała pustą ikonkę i ginęła między innymi
   const wczesniej = '<link rel="icon" type="image/svg+xml" href="/znak.svg">\n<link rel="preload" as="fetch" crossorigin href="' + ADRES_DOMU + '">\n' +
     '<link rel="modulepreload" href="./dane-starej.mjs">\n' +
-    '<link rel="preload" as="script" href="./jaskinia.js?v=' + encodeURIComponent(wersja + ' ' + zbudowana) + '">\n';
-  strona = '<!doctype html>\n<html lang="pl" data-build="' + wersja + ' ' + zbudowana + '">\n<head>\n<meta charset="utf-8">\n' +
+    '<link rel="preload" as="script" href="./jaskinia.js">\n'; // bez ?v=: Cloudflare podaje pliki z ETag i każe pytać o świeżość przy każdym wejściu
+  strona = '<!doctype html>\n<html lang="pl" data-build="' + wersja + '">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + glowa + wczesniej +
     '<style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>\n</head>\n<body>\n' +
     strona + '\n</body>\n</html>\n';
@@ -96,9 +89,7 @@ export function zbuduj({ zbudowana: stala = null } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sprawdz = process.argv.includes('--sprawdz');
-  // przy sprawdzaniu czas budowy bierzemy z już zbudowanej strony: porównujemy treść, nie chwilę budowy
-  const stara = sprawdz && existsSync(join(CEL, 'index.html')) ? (readFileSync(join(CEL, 'index.html'), 'utf8').match(/data-build="[^ "]+ ([^"]+)"/) || [])[1] : null;
-  const pliki = zbuduj({ zbudowana: stara || null });
+  const pliki = zbuduj();
   if (sprawdz) {
     const rozne = Object.entries(pliki).filter(([n, t]) => !existsSync(join(CEL, n)) || readFileSync(join(CEL, n), 'utf8') !== t).map(([n]) => n);
     if (rozne.length) { console.error('public/jaskinia/ nie odpowiada źródłom w twarz/: ' + rozne.join(', ') + ' (uruchom: node tools/twarz-zbuduj.mjs)'); process.exit(1); }

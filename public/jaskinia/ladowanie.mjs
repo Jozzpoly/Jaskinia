@@ -33,6 +33,8 @@ async function pobierz(adres, ms) {
   try {
     const odp = await fetch(adres, { signal: c.signal });
     if (!odp.ok) throw new Error(`${adres}: ${odp.status}`);
+    // które wydanie Jaskini oddał dom: strona i dom wchodzą razem, więc to także wydanie tego kodu (twarz/jaskinia/00-base.js)
+    window.__JASK_WDROZENIE ??= odp.headers.get('x-wdrozenie') || undefined;
     return await odp.json();
   } finally {
     clearTimeout(t);
@@ -145,7 +147,7 @@ function uruchom(dane) {
   const warstwa = document.getElementById('layer');
   if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę
   const s = document.createElement('script');
-  s.src = './jaskinia.js?v=' + encodeURIComponent(document.documentElement.dataset.build || '');
+  s.src = './jaskinia.js';
   document.body.appendChild(s);
 }
 
