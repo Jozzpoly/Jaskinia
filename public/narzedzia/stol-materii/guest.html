@@ -96,6 +96,7 @@
   .baner-wersji {
     position: absolute; left: 50%; bottom: 10px; z-index: 5;
     transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
     max-width: calc(100% - 20px); padding: 5px 12px; border-radius: 999px;
     background: color-mix(in srgb, var(--plyta) 94%, transparent);
     border: 1px solid var(--akcent); color: var(--tekst);
@@ -103,6 +104,13 @@
     transition: opacity .18s, transform .18s;
   }
   .baner-wersji.on { opacity: 1; transform: translate(-50%, 0); }
+  .baner-wersji .baner-btn {
+    pointer-events: auto; cursor: pointer;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid var(--akcent);
+    background: color-mix(in srgb, var(--akcent) 22%, var(--plyta)); color: var(--tekst);
+    font: 700 11.5px/1.2 var(--font);
+  }
+  .baner-wersji .baner-btn:hover { background: color-mix(in srgb, var(--akcent) 36%, var(--plyta)); }
   .panel [hidden] { display: none !important; }
   .podglad-png {
     position: absolute; inset: 16px; z-index: 9;
@@ -127,14 +135,14 @@
   .komunikat { color: var(--zywe); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
   @media (max-width: 720px) {
-    .baner-wersji { white-space: normal; text-align: center; border-radius: 12px; width: max-content; }
+    .baner-wersji { top: 50px; bottom: auto; white-space: normal; text-align: center; border-radius: 12px; width: max-content; }
     .pasek .podpowiedz, .pasek .sp { display: none; }
     .pasek { gap: 8px; font-size: 10.5px; }
   }
   /* Pionowy telefon (w domu panel schodzi na dół przez klocki-panele.mjs; sam plik też układa go zwarto na dole):
-     wszystkie 10 narzędzi w 2 rzędach × 5, grawitacja w 1 rzędzie — zero przewijania, maksimum płótna! */
+     wszystkie 10 narzędzi w 2 rzędach × 5, grawitacja w 1 rzędzie, cele dotyku >= 40 px — zero ścisku, maksimum płótna! */
   @media (max-width: 560px) and (orientation: portrait) {
-    .panel { gap: 6px; padding: 7px 8px 8px; width: auto; border-right: 0; border-top: 1px solid var(--linia); }
+    .panel { gap: 5px; padding: 6px 8px 8px; width: auto; border-right: 0; border-top: 1px solid var(--linia); }
     .panel .etykieta { display: none; }
     .panel .klawisz { display: none; }
     #narzedzia { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
@@ -143,16 +151,17 @@
       gap: 3px; padding: 6px 2px; min-height: 40px; font-size: 10.5px;
     }
     #grawitacje { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-    #grawitacje button.btn { grid-column: auto !important; padding: 6px 2px; min-height: 32px; font-size: 10.5px; }
+    #grawitacje button.btn { grid-column: auto !important; padding: 6px 2px; min-height: 40px; font-size: 10.5px; }
     .panel-dol-rzad { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
     .sceny-i-akcje { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-    .sceny-i-akcje button.btn { padding: 6px 2px; min-height: 32px; font-size: 10.5px; }
-    .uchwyt-t { min-height: 32px; padding: 4px 10px; }
-    #sekcjaOrbita button.btn { min-height: 32px; padding: 6px 8px; font-size: 10.5px; }
+    .sceny-i-akcje button.btn { padding: 6px 2px; min-height: 40px; font-size: 10.5px; }
+    #sekcjaAkcje button.btn { padding: 6px 4px; min-height: 40px; font-size: 10.5px; }
+    .uchwyt-t { min-height: 36px; padding: 4px 10px; }
+    #sekcjaOrbita button.btn { min-height: 40px; padding: 6px 8px; font-size: 10.5px; }
   }
   @media (pointer: coarse) {
     .klawisz { display: none; }
-    .uchwyt-t { min-height: 34px; padding: 4px 10px; }
+    .uchwyt-t { min-height: 36px; padding: 4px 10px; }
   }
   @media (max-width: 320px) {
     .uchwyt-t { padding: 3px 6px; font-size: 10px; }
@@ -177,9 +186,6 @@
       <div class="etykieta"><span>Grawitacja</span><span>G</span></div>
       <div class="siatka" id="grawitacje"></div>
     </div>
-    <div class="sekcja" id="sekcjaOrbita" hidden>
-      <button class="btn" id="bPomoc" type="button" title="Kula pchnięta w bok nie spada przy pierwszym okrążeniu. Rzut prosto w planetę zostaje rzutem w planetę."><span>Pomoc w orbicie</span><span class="klawisz">O</span></button>
-    </div>
     <div class="sekcja">
       <div class="etykieta"><span>Scena i akcje</span><span>R / Ctrl+Z</span></div>
       <div class="siatka3 sceny-i-akcje" id="sceny"></div>
@@ -189,6 +195,9 @@
         <button class="btn cent" id="bPauza" type="button" title="Spacja">Pauza</button>
         <button class="btn cent" id="bEksport" type="button" title="Zapisz lub pokaż klatkę PNG">Klatka PNG</button>
       </div>
+    </div>
+    <div class="sekcja" id="sekcjaOrbita" hidden>
+      <button class="btn" id="bPomoc" type="button" title="Kula pchnięta w bok nie spada przy pierwszym okrążeniu. Rzut prosto w planetę zostaje rzutem w planetę."><span>Pomoc w orbicie</span><span class="klawisz">O</span></button>
     </div>
   </aside>
 
@@ -228,7 +237,7 @@
 
   // --- Kontrakt okna Jaskini (okno/2 + PRACE #269: czysty JSON RLE < 4 KB, jkPortret, restore.praca, nowa) ---
   const NAZWA = 'Stół Materii';
-  const WERSJA = '1.3 (TEstProject)';
+  const WERSJA = '1.4 (TEstProject)';
   const wyslijDoJaskini = (msg) => {
     try { window.parent && window.parent !== window && window.parent.postMessage({ jaskinia: 1, ...msg }, '*'); } catch {}
   };
@@ -306,7 +315,7 @@
     { id: 'ziemia',  nazwa: '1G · Ziemia',     krotko: 'Ziemia',  gx: 0, gy: 0.34,   tryb: 'lin' },
     { id: 'ksiezyc', nazwa: '0.18G · Księżyc', krotko: 'Księżyc', gx: 0, gy: 0.0612, tryb: 'lin' },
     { id: 'zero',    nazwa: '0G · Nieważkość', krotko: 'Zero-G',  gx: 0, gy: 0,      tryb: 'zero' },
-    { id: 'planeta', nazwa: 'Planeta · Rdzeń', krotko: 'Planeta', gx: 0, gy: 0,      tryb: 'planeta' },
+    { id: 'planeta', nazwa: 'Do środka · Orbita', krotko: 'Do środka', gx: 0, gy: 0,      tryb: 'planeta' },
     { id: 'sufit',   nazwa: '-1G · Sufit',     krotko: 'Sufit',   gx: 0, gy: -0.34,  tryb: 'lin' },
   ];
   let gIdx = 0;
@@ -508,13 +517,22 @@
 
   // Ręka porusza się zwykle dwa razy szybciej, niż trzeba na orbitę, więc rzut tłumaczy się z siły, nie wprost: lekkie
   // pchnięcie daje niski tor, zwykłe prawie koło, a bardzo mocne wyrzuca kulę w kosmos (pomiar: bez tego 38 z 40 rzutów
-  // gołą ręką uciekało). Liczy się ruch z ostatnich 90 ms: kto zatrzymał rękę przed puszczeniem, ten kulę upuszcza.
+  // gołą ręką uciekało). Krótkie zawahanie przy puszczaniu (do 220 ms) nie zeruje rozpędu, a zatrzymanie dłużej niż 220 ms
+  // lub brak ruchu upuszcza kulę w dół.
   function predkoscReki() {
     const t = performance.now(), r = mysz.ruch;
-    while (r.length && t - r[0][0] > 90) r.shift();
+    while (r.length && t - r[0][0] > 320) r.shift();
     if (r.length < 2) return [0, 0];
-    const a = r[0], b = r[r.length - 1], kroki = Math.max(1, (t - a[0]) / KROK_MS);
-    return [(b[1] - a[1]) / kroki, (b[2] - a[2]) / kroki];
+    const ost = r[r.length - 1];
+    let kon = r.length - 1;
+    while (kon > 0 && Math.hypot(r[kon - 1][1] - ost[1], r[kon - 1][2] - ost[2]) < 0.35) kon--;
+    if (kon === 0) return [0, 0];
+    if (ost[0] - r[kon][0] < 35) kon = r.length - 1;
+    if (t - r[kon][0] > 220) return [0, 0];
+    let pocz = kon - 1;
+    while (pocz > 0 && r[kon][0] - r[pocz - 1][0] <= 90) pocz--;
+    const kroki = Math.max(1, (r[kon][0] - r[pocz][0]) / KROK_MS);
+    return [(r[kon][1] - r[pocz][1]) / kroki, (r[kon][2] - r[pocz][2]) / kroki];
   }
   function predkoscRzutuW(x, y, r) {
     const [hx, hy] = predkoscReki(), h = Math.hypot(hx, hy), vk = predkoscKola(Math.max(R_POLA, Math.hypot(x - SX, y - SY)));
@@ -679,10 +697,27 @@
   let przywrocono = false;
   let banerTimer = 0;
 
-  function pokazBaner(txt, ms = 5500) {
+  function ukryjBaner() {
+    const el = document.getElementById('banerWersji');
+    clearTimeout(banerTimer);
+    banerTimer = 0;
+    if (el) el.classList.remove('on');
+  }
+  function pokazBaner(txt, ms = 5500, akcja = null) {
     const el = document.getElementById('banerWersji');
     if (!el) return;
-    el.textContent = txt;
+    if (akcja && akcja.etykieta && typeof akcja.fn === 'function') {
+      el.textContent = '';
+      if (el.dzieci) el.dzieci.length = 0;
+      const span = document.createElement('span');
+      span.textContent = txt;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'baner-btn'; btn.textContent = akcja.etykieta;
+      btn.onclick = () => { ukryjBaner(); akcja.fn(); };
+      el.append(span, btn);
+    } else {
+      el.textContent = txt;
+    }
     el.classList.add('on');
     clearTimeout(banerTimer);
     banerTimer = setTimeout(() => el.classList.remove('on'), ms);
@@ -1620,6 +1655,21 @@
       for (const [gx, gy, j] of GWIAZDY) { ctx.globalAlpha = (ciemnyMotyw ? 0.16 : 0.1) + j * j * (ciemnyMotyw ? 0.5 : 0.28); const w = (j > 0.8 ? 2 : 1) * gest; ctx.fillRect(Math.round(cw / 2 + gx * bok * glebia), Math.round(ch / 2 + gy * bok * glebia), w, w); }
       ctx.globalAlpha = 1;
       ctx.drawImage(off, ox, oy, W * sx, H * sy);
+      if (rPlanety < 8) {
+        const cx0 = ox + SX * sx, cy0 = oy + SY * sy, r0 = 15 * sc;
+        ctx.save();
+        ctx.strokeStyle = akcentCss; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.4 * gest;
+        ctx.setLineDash([4 * gest, 4 * gest]);
+        ctx.beginPath(); ctx.arc(cx0, cy0, r0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(cx0 - 6 * gest, cy0); ctx.lineTo(cx0 + 6 * gest, cy0);
+        ctx.moveTo(cx0, cy0 - 6 * gest); ctx.lineTo(cx0, cy0 + 6 * gest);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx0, cy0, 2.5 * gest, 0, Math.PI * 2);
+        ctx.fillStyle = akcentCss; ctx.globalAlpha = 0.78; ctx.fill();
+        ctx.restore();
+      }
       rysujZiarna(ox, oy, sc, gest);
       rysujTory(ox, oy, sc, gest);
     }
@@ -1827,7 +1877,7 @@
 
   function podpowiedz() {
     document.getElementById('sPodp').textContent = !wPlanecie() ? 'Chwyć głaz lewym (Ręka) lub prawym'
-      : narzedzie === 'piasek' || narzedzie === 'woda' ? 'Syp w ruchu, w bok planety: zostanie pierścień' : 'Złap kulę i pchnij ją w bok: poleci dookoła planety';
+      : narzedzie === 'piasek' || narzedzie === 'woda' ? 'Syp w ruchu, w bok planety: zostanie pierścień' : 'Złap kulę, rozpędź ją w bok i puść w ruchu';
   }
   function ustawNarzedzie(id) {
     narzedzie = id;
@@ -1850,6 +1900,12 @@
     if (!cicho && G.tryb === 'zero' && poprzedni !== gIdx) {
       for (const b of bryly) { b.vy -= 0.9 + los() * 0.7; b.vx += (los() - 0.5) * 1.1; }
       for (let k = 0; k < N; k++) if (typ[k] === PIASEK || typ[k] === WODA || typ[k] === MOKRY) { vy[k] -= 0.4 + los() * 0.5; vx[k] += (los() - 0.5) * 0.7; }
+    }
+    if (!cicho && wKosmosie && (obecnaScena !== 'planeta' || rPlanety < 8)) {
+      pokazBaner('Grawitacja do środka — chcesz gotową scenę z planetą?', 7500, {
+        etykieta: 'Scena Planeta',
+        fn: () => { zapamietajKrok(); zaladujScene('planeta'); pokazKom('Scena: Planeta'); zaplanujZapis(400, true); },
+      });
     }
     if (!cicho && poPowitaniu) {
       wyslijDoJaskini({ type: 'event', text: `Grawitacja: ${G.nazwa}`, level: 'info' });
@@ -1890,7 +1946,7 @@
       zapamietajKrok();
       zaladujScene(id);
       pokazKom('Scena: ' + lab);
-      if (id === 'planeta') pokazBaner('Złap kulę i pchnij ją w bok planety. Nową kulę rzucisz narzędziem Kula.', 7000);
+      if (id === 'planeta') pokazBaner('Złap kulę, rozpędź ją w bok i puść w ruchu. Nową rzucisz narzędziem Kula.', 6000);
       zaplanujZapis(400, true);
       document.activeElement && document.activeElement.blur && document.activeElement.blur();
     };
@@ -1945,12 +2001,13 @@
   cv.addEventListener('pointerleave', () => { mysz.nad = false; });
   cv.addEventListener('pointerdown', (e) => {
     try { window.focus(); } catch {}
+    ukryjBaner();
     zapamietajKrok();
     const [x, y] = punktZ(e);
     mysz.x = mysz.px = x; mysz.y = mysz.py = y;
     mysz.ruch = [[performance.now(), x, y]]; // rozpęd ręki liczy się od naciśnięcia
     mysz.wcisnieta = true; mysz.przycisk = e.button; mysz.nad = true;
-    cv.setPointerCapture(e.pointerId);
+    try { cv.setPointerCapture(e.pointerId); } catch {}
     if (narzedzie === 'reka' || e.button === 2) {
       const b = znajdzBrylePod(x, y, e.pointerType === 'touch');
       if (b) { chwycona = b; return; }
@@ -1977,8 +2034,9 @@
     if (bylo) zaplanujZapis(700);
   };
   cv.addEventListener('pointerup', pusc);
+  window.addEventListener('pointerup', pusc);
   cv.addEventListener('pointercancel', pusc);
-  cv.addEventListener('lostpointercapture', pusc);
+  cv.addEventListener('lostpointercapture', (e) => { if (!e.buttons) pusc(); });
   window.addEventListener('blur', pusc);
   let wheelAkum = 0;
   cv.addEventListener('wheel', (e) => {

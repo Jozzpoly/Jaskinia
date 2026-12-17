@@ -150,3 +150,57 @@ test('SM7. stuknięcie w kosmosie zmienia tor, ale z pomocą żadnej kuli nie st
   o.minelo(40);
   for (const k of [a, b]) { assert.equal(k.tor.los, 'orbita', k.rodzaj); assert.ok(odSrodka(o, k) > o.E.rPlanety + k.r); }
 });
+
+test('SM13. krótkie zawahanie przed puszczeniem (150–185 ms) nie kasuje orbity, a długie zatrzymanie (>240 ms) upuszcza kulę', () => {
+  const rzutZPauza = (pauzaKlatek) => {
+    const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[1]); o.klatka();
+    let [x, y] = o.S.naEkran(b.x, b.y);
+    const kat = Math.atan2(b.y - o.E.SY, b.x - o.E.SX) + Math.PI / 2;
+    o.mysz('pointerdown', x, y); o.klatka(); o.klatka();
+    for (let i = 1; i <= 10; i++) { const v = 900 * Math.min(1, i / 10 * 2.2) / 60; x += Math.cos(kat) * v; y += Math.sin(kat) * v; o.mysz('pointermove', x, y); o.klatka(); }
+    for (let i = 0; i < pauzaKlatek; i++) { o.mysz('pointermove', x, y); o.klatka(); }
+    o.mysz('pointerup', x, y);
+    return b.tor.los;
+  };
+  assert.equal(rzutZPauza(9), 'orbita', 'pauza 150 ms przed puszczeniem powinna zachować orbitę');
+  assert.equal(rzutZPauza(11), 'orbita', 'pauza 183 ms (z narzutem systemu) nadal zachowuje orbitę');
+  assert.equal(rzutZPauza(16), 'spadnie', 'zatrzymanie ręki na >250 ms nadal upuszcza kulę');
+  // lostpointercapture przy wciśniętym przycisku (buttons=1) nie może przedwcześnie upuścić kuli w trakcie rzutu
+  const o = otworz(); o.scena('planeta'); const b = bezInnych(o, o.E.bryly[1]); o.klatka();
+  let [x, y] = o.S.naEkran(b.x, b.y);
+  const kat = Math.atan2(b.y - o.E.SY, b.x - o.E.SX) + Math.PI / 2;
+  o.mysz('pointerdown', x, y); o.klatka();
+  o.mysz('lostpointercapture', x, y); // buttons: 1 w pomocniku mysz()
+  for (let i = 1; i <= 10; i++) { const v = 900 * Math.min(1, i / 10 * 2.2) / 60; x += Math.cos(kat) * v; y += Math.sin(kat) * v; o.mysz('pointermove', x, y); o.klatka(); }
+  o.mysz('pointerup', x, y);
+  assert.equal(b.tor.los, 'orbita', 'utrata capture przy wciśniętym przycisku nie przerywa rzutu');
+});
+
+test('SM14. grawitacja Do środka nie dubluje nazwy sceny Planeta, podpowiada przejście na Tamie i znika po dotknięciu płótna', () => {
+  const o = otworz();
+  assert.equal(o.el('grawitacje').dzieci[3].textContent, 'Do środka');
+  assert.equal(o.el('sceny').dzieci.find((b) => b.dataset.scena === 'planeta').textContent, 'Planeta');
+  o.grawitacja(3);
+  const baner = o.el('banerWersji');
+  assert.equal(baner.classList.contains('on'), true);
+  const guzik = baner.dzieci.find((d) => d.tagName === 'BUTTON');
+  assert.ok(guzik, 'baner daje przycisk przejścia na scenę Planeta');
+  guzik.click();
+  assert.equal(o.S.stan().scena, 'planeta');
+  assert.ok(o.E.rPlanety >= 30);
+  // baner znikający po pierwszym dotknięciu płótna
+  o.scena('planeta');
+  assert.equal(baner.classList.contains('on'), true);
+  const [x, y] = o.S.naEkran(o.E.SX + 90, o.E.SY);
+  o.mysz('pointerdown', x, y); o.mysz('pointerup', x, y);
+  assert.equal(baner.classList.contains('on'), false);
+});
+
+test('SM15. Pomoc w orbicie siedzi na dole panelu (nie przesuwa narzędzi ani scen) i telefon ma cele dotyku >= 40 px', () => {
+  assert.ok(HTML.indexOf('id="sekcjaAkcje"') < HTML.indexOf('id="sekcjaOrbita"'), 'sekcjaOrbita nie powinna wypychać scen ani narzędzi');
+  const portret = HTML.slice(HTML.indexOf('@media (max-width: 560px) and (orientation: portrait)'));
+  for (const selektor of ['#grawitacje button.btn', '.sceny-i-akcje button.btn', '#sekcjaAkcje button.btn', '#sekcjaOrbita button.btn']) {
+    const blok = portret.slice(portret.indexOf(selektor), portret.indexOf(selektor) + 140);
+    assert.ok(blok.includes('min-height: 40px'), selektor + ' na telefonie ma min-height: 40px');
+  }
+});
