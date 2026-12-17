@@ -144,8 +144,8 @@ async function wydajJedno(m, w, plik, bylo, wynik, odtworzenia) {
   const s = m.srod, slad = ('wydanie z repo: ' + w.plik).slice(0, 80), wl = s.wlasciciel;
   // propozycja tej drogi: rozstrzyga ją sama propozycja, nie pamięć (odrzucona nie wisi jako „czeka na przyjęcie”)
   if (plik.kod && bylo && bylo.kod === plik.kod && bylo.stan === 'propozycja' && bylo.propozycja) {
-    const p = s.rzecz(bylo.propozycja);
-    if (p && p.cechy.stan === 'czeka') return bylo;
+    const p = s.rzecz(bylo.propozycja), rz = s.rzecz(w.rzecz);
+    if (p && p.cechy.stan === 'czeka' && (!rz || p.cechy.wersja === rz.wersja)) return bylo;
   } else if (plik.kod && bylo && bylo.kod === plik.kod && ROZSTRZYGNIETE.includes(bylo.stan)) return bylo;
   for (let proba = 1; ; proba++) {
     const rz = s.rzecz(w.rzecz);
@@ -163,7 +163,9 @@ async function wydajJedno(m, w, plik, bylo, wynik, odtworzenia) {
     const h = historiaKodu(s, rz.id), tedy = wydane(s, rz.id);
     if (tedy.get(skrotKodu(F)) === 'propozycja') {
       const p = propozycjaKodu(s, rz.id, F);
-      if (!p || p.cechy.stan === 'czeka') return wynik('propozycja', 'ta wersja jest zaproponowana i czeka na przyjęcie', p ? { propozycja: p.id } : {});
+      // narzędzie zmieniło się od propozycji (ktoś je przemianował): starej nie da się przyjąć (409), więc stawiamy ją od nowa
+      if (p && p.cechy.stan === 'czeka' && p.cechy.wersja !== rz.wersja) await s.ruch(OBSERWATOR, { op: 'wyd-wycofaj-' + p.id + '-' + rz.wersja, co: 'odrzuc', propozycja: p.id, powod: 'narzędzie zmieniło się od tej propozycji: stoi nowa, na jego dzisiejszej wersji' }, { slad });
+      else if (!p || p.cechy.stan === 'czeka') return wynik('propozycja', 'ta wersja jest zaproponowana i czeka na przyjęcie', p ? { propozycja: p.id } : {});
       if (p.cechy.stan === 'odrzucona') return wynik('zdjeta', `tę wersję zaproponowaliśmy, a ${p.zmienil} ją odrzucił (${chwila(p.zmieniono)}); wejdzie następna wersja pliku`);
     }
     const zna = (kod) => !!kod && (kod === w.od || (!!bylo && kod === bylo.znany) || tedy.has(skrotKodu(kod)));

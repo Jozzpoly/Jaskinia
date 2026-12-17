@@ -185,7 +185,10 @@ function zmiany(s, od, limit = 40) {
     // Słowo i praca przyniesione plikiem mają za autora aktu automat, a mówi nimi ten, kto je podpisał (Muse, 16 XII 2026:
     // „z samych zmian nie wiem, czy mówił Jozz, Ty, czy automat”). Podpis liczy się tylko przy ruchu automatu: kto wszedł
     // kluczem, ten jest tym, kim jest.
-    const podpis = a.kto === OBSERWATOR && typeof rz.cechy.od === 'string' && rz.cechy.od.trim() ? rz.cechy.od.trim().slice(0, 60) : null;
+    // Podpis z wersji położonej TYM aktem, nie z dzisiejszej: pracę Muse zmienioną potem przez Neona lista podpisywała Neonem
+    // (niezależny atak, 17 XII 2026). Bierze go już zapytanie o akty (aktyRzeczy: od_wtedy).
+    const odWtedy = a.od_wtedy;
+    const podpis = a.kto === OBSERWATOR && typeof odWtedy === 'string' && odWtedy.trim() ? odWtedy.trim().slice(0, 60) : null;
     lista.push({ akt: a.nr, kto: a.kto, kto_opis: ktoJest(s, a.kto), ...(podpis ? { podpis } : {}), kiedy: new Date(a.kiedy).toISOString(), co: a.z_zapisu ? 'zmienił' : 'dołożył', id: a.glowa.slice(6), rodzaj: rz.rodzaj, tytul: s.tytul(rz) });
   }
   return { wiecej, lista, ukryte };

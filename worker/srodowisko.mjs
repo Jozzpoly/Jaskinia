@@ -772,7 +772,8 @@ export class Srodowisko {
   // bo widok czytelnika surowego SQL nie podaje: tytuł i rodzaj każdego wiersza i tak trzeba potem sprawdzić
   // oczami czytelnika (opis.mjs: zmiany), a akt bez widocznej rzeczy zostaje samą liczbą.
   aktyRzeczy(od, limit) {
-    return this.q(`SELECT a.nr, a.kto, a.kiedy, a.glowa, a.z_zapisu, a.cialo FROM akty a WHERE a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND a.nr > ? ORDER BY a.nr DESC LIMIT ?`, od | 0, limit);
+    // od_wtedy: podpis z wersji położonej TYM aktem (słowo i praca z pliku mówią głosem tego, kto je podpisał), w tym samym zapytaniu
+    return this.q(`SELECT a.nr, a.kto, a.kiedy, a.glowa, a.z_zapisu, a.cialo, (SELECT json_extract(z.tresc, '$.cechy.od') FROM zapisy z WHERE z.id = a.zapis) AS od_wtedy FROM akty a WHERE a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND a.nr > ? ORDER BY a.nr DESC LIMIT ?`, od | 0, limit);
   }
 
   // Historia rzeczy: każda wersja ma kolejny numer (1, 2, 3…) i znacznik `akt`, czyli numer aktu, który ją ustawił.
