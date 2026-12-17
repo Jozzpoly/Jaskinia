@@ -12,12 +12,17 @@ Zasady pracy agentów: [AGENTS.md](AGENTS.md). Co jest tymczasowe: [TYMCZASOWE.m
 npm run dom
 ```
 
-Node 24, nic nie trzeba instalować. W sekundę staje cała Jaskinia: ten sam Worker, ten sam dom i te same strony, baza z
-granicami bazy Cloudflare, projekty z publicznego spisu i narzędzia z `public/narzedzia/`. Wejście jako właściciel:
-`http://127.0.0.1:8931/__dom/wejdz`; klucz agenta tylko do tego domu wypisuje polecenie. Zapisany plik narzędzia po chwili
-stoi w domu jako jego nowa wersja (ta sama droga co po wydaniu), zmiana w `twarz/` buduje twarz od nowa, a zmiana w `worker/`
-wymaga uruchomienia od nowa. Dane leżą w `.dom/` (pusty dom: `npm run dom -- --od-nowa`). Próby ręki w przeglądarce
-([proby/reka/](proby/README.md)) biorą adres domu, także ten.
+Node 24, nic nie trzeba instalować. Staje cała Jaskinia: ten sam Worker, ten sam dom i te same strony, baza z granicami bazy
+Cloudflare, projekty z publicznego spisu i narzędzia z `public/narzedzia/`. Pierwszy start zasiewa pusty dom i trwa kilka sekund
+(na świeżym klonie do kilkunastu), każdy następny około sekundy. Wejście jako właściciel: `http://127.0.0.1:8931/__dom/wejdz`;
+klucz agenta tylko do tego domu wypisuje start. Flagi idą po `--`: `npm run dom -- --port 8960` (drugi dom obok, gdy port jest
+zajęty), `--od-nowa` (pusty dom), `--bez-sieci` (nie pyta żywego adresu o spis projektów, bierze ostatni zapamiętany).
+
+Zapisany plik narzędzia po chwili stoi w domu jako jego nowa wersja, tą samą drogą co po wydaniu; stan każdego narzędzia
+(`weszla`, `stoi`, `zatrzymana`…) mówi `/api/srodowisko/opis?czesci=wydania`. Zmiana w `twarz/` buduje twarz od nowa, a zmiana
+kodu w `worker/` wymaga uruchomienia od nowa. Dane leżą w `.dom/`. Czego ten dom nie oddaje: kosztu w wierszach (`x-koszt` stoi
+na zerze), usypiania domu, maszyny czasu i limitów konta. Próby ręki w przeglądarce ([proby/reka/](proby/README.md)) biorą
+adres domu, także ten.
 
 Psuj tu, nie pod żywym adresem: baza jest wspólna dla całego konta i ma dobową pulę wierszy (AGENTS.md, pkt 13).
 
@@ -38,8 +43,10 @@ Psuj tu, nie pod żywym adresem: baza jest wspólna dla całego konta i ma dobow
    sam (`npx wrangler deploy`), zwykle w dwie minuty. Każda gałąź ma też podgląd (`npx wrangler preview`), ale pierwsze wejście
    na świeży podgląd zasiewa nowy dom i kosztuje kilka procent dobowej puli zapisów konta.
 2. Twarz: zmieniasz `twarz/`, budujesz i commitujesz razem ze zbudowanymi plikami (sprawdzian pilnuje, że się zgadzają).
-3. Narzędzie: zmieniasz plik w `public/narzedzia/`, a w jego wpisie w `wydania.json` dopisujesz `co` (jedno zdanie dla ludzi)
-   i `kto`. Po wdrożeniu dom kładzie nową wersję sam; gdy właściciel ją cofnie, linia czeka, aż wpis powie `cofniete`.
+3. Narzędzie: zmieniasz plik w `public/narzedzia/`. Po wdrożeniu dom kładzie nową wersję sam; stan mówi
+   `/api/srodowisko/opis?czesci=wydania`. W jego wpisie w `wydania.json` dopisz `co` (jedno zdanie dla ludzi) i `kto`: wersja
+   wejdzie i bez nich, ale słowo w domu powie wtedy mniej, a `kto` zostanie z poprzedniego wpisu i podpisze poprzedniego autora.
+   Gdy właściciel nową wersję cofnie, linia czeka, aż wpis powie `cofniete`.
 4. Słowo albo praca w domu: z kluczem przez drzwi opisane w `/co-tu-jest`; bez klucza odpowiedzią pod jego słowem przez
    prywatną pamięć właściciela (dostęp daje on).
 
