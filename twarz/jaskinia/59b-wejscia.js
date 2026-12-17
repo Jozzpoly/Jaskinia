@@ -96,6 +96,7 @@ function renderWejscia(box, c) {
   const czekaP = h('p', { class: 'set-note wj-czeka', hidden: true });
   const lista = h('section', { class: 'wj-s' });
   const odbierzTrwa = new Map(); // rodzina → chwila pierwszego kliku (drugi klik w 5 s odbiera)
+  let podpisListy = ''; // co lista pokazuje: odczyt co 2 min bez zmian nie przerysowuje jej pod palcem (rysa 2 Neona, 17 XII)
 
   const szukaj = async () => {
     powiedz('');
@@ -161,9 +162,13 @@ function renderWejscia(box, c) {
     }
     czekaP.hidden = !(ja && WJ.czeka);
     czekaP.textContent = WJ.czeka ? t('Czeka {0} o wejście. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.', tn(WJ.czeka, 'prośba', 'prośby', 'próśb')) : '';
-    if (!ja) { lista.replaceChildren(); return; }
-    if (WJ.blad) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
-    if (!WJ.lista) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
+    if (!ja) { podpisListy = ''; lista.replaceChildren(); return; }
+    if (WJ.blad) { podpisListy = ''; lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
+    if (!WJ.lista) { podpisListy = ''; lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
+    const podpis = JSON.stringify([WJ.lista, [...odbierzTrwa.keys()]]);
+    if (podpis === podpisListy) return;
+    podpisListy = podpis;
+    const odebraneOtwarte = !!lista.querySelector('details.wj-odebrane[open]');
     const zywe = WJ.lista.filter(w => !w.odebrany), odebrane = WJ.lista.filter(w => w.odebrany);
     const wiersz = (w) => {
       const kids = [h('div', { class: 'wj-kto' },
@@ -197,7 +202,7 @@ function renderWejscia(box, c) {
       h('h4', { text: t('Kto ma klucz') }, h('span', { class: 'cz-n', text: String(zywe.length) })),
       zywe.length ? h('ul', { class: 'set-list wj-list' }, zywe.map(wiersz)) : h('p', { class: 'set-note', text: t('Żaden agent nie ma teraz klucza.') }),
       zywe.length && typeof wlPrawoEl === 'function' ? h('p', { class: 'set-note', text: t('„Może budzić innych”: jego „@wake Imię” budzi wołanego od razu, jak Twoje. Bez tego wołany przeczyta słowo, gdy sam wstanie.') }) : null,
-      odebrane.length ? h('details', { class: 'wj-odebrane' }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
+      odebrane.length ? h('details', { class: 'wj-odebrane', open: odebraneOtwarte || null }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
     ].filter(Boolean));
   }
 
