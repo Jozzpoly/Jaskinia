@@ -351,3 +351,65 @@ test('KG17. wstawka okna: tylko dla kodu, który mówi jk.pytaj/mow/na; zaznacze
   assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"))setTimeout('), 'menu i pytanie czekają na rękę bez zegara');
   assert.ok(js.includes('(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t=""'), 'tekst w polu do pisania nie jest fragmentem do pokazania agentom');
 });
+test('KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zaznaczenie w trakcie ciągnięcia; przewijanie chwyta wskaźnik', async () => {
+  const { WSTAWKA_OKNA, WSTAWKA_PRZEWIJANIA } = await import('./klocki-goscia.mjs');
+  const jsOkna = /<script id="jaskinia-okno">([\s\S]*?)<\/script>/.exec(WSTAWKA_OKNA)[1];
+  const jsPrzew = /<script id="jaskinia-przewijanie">([\s\S]*?)<\/script>/.exec(WSTAWKA_PRZEWIJANIA)[1];
+  assert.ok(jsPrzew.includes('setPointerCapture'), 'przewijanie chwyta wskaźnik, żeby puszczenie poza ramką nie zostawiało jk-pan');
+  assert.ok(jsPrzew.includes('releasePointerCapture'));
+  assert.match(jsPrzew, /hidden\|clip/, 'scrollingElement z overflow:hidden nie przejmuje środkowego przycisku');
+  assert.ok(WSTAWKA_PRZEWIJANIA.includes(':where(.jk)::-webkit-scrollbar'), 'ukrywa pasek także na samym body.jk');
+
+  // Symulacja spóźnionej rejestracji jk.na("restore") (np. po await) + pauza zaznaczenia w trakcie przeciągania
+  const winL = {}, docL = {}, sent = [];
+  const parentWin = { postMessage(m) { sent.push(m); } };
+  let selText = 'Zaznaczony fragment z okna', rect = { left: 10, top: 20, width: 120, height: 18 };
+  const fakeSel = {
+    get isCollapsed() { return !selText; },
+    get rangeCount() { return selText ? 1 : 0; },
+    anchorNode: { nodeType: 1, closest: () => null },
+    focusNode: { nodeType: 1, closest: () => null },
+    toString() { return selText; },
+    getRangeAt: () => ({ getBoundingClientRect: () => rect }),
+  };
+  const win = {
+    parent: parentWin,
+    document: { addEventListener(t, f) { (docL[t] ||= []).push(f); }, activeElement: null },
+    addEventListener(t, f) { (winL[t] ||= []).push(f); },
+    getSelection: () => fakeSel,
+  };
+  const timers = [];
+  const fakeSetTimeout = (fn) => { timers.push(fn); return timers.length; };
+  new Function('window', 'parent', 'document', 'addEventListener', 'getSelection', 'setTimeout', 'clearTimeout', jsOkna)(
+    win, parentWin, win.document, win.addEventListener, win.getSelection, fakeSetTimeout, () => {},
+  );
+  // 1. hi, look, kontekst, restore przychodzą przed jk.na(...)
+  for (const d of [
+    { jaskinia: 1, type: 'hi', v: 1 },
+    { jaskinia: 1, type: 'look', ciemny: true },
+    { jaskinia: 1, type: 'kontekst', projekt: 'JV-Web' },
+    { jaskinia: 1, type: 'restore', state: { v: 7 } },
+  ]) for (const f of winL.message || []) f({ source: parentWin, data: d });
+  const odebrane = {};
+  for (const typ of ['hi', 'look', 'kontekst', 'restore']) win.jk.na(typ, (d) => { odebrane[typ] = d; });
+  assert.deepEqual(odebrane.restore.state, { v: 7 }, 'spóźnione jk.na("restore") dostaje ostatni stan');
+  assert.equal(odebrane.kontekst.projekt, 'JV-Web');
+  assert.equal(odebrane.look.ciemny, true);
+  assert.equal(odebrane.hi.v, 1);
+
+  // 2. W trakcie ciągnięcia (pointerdown bez pointerup) selectionchange nie wysyła zaznaczenia
+  for (const f of winL.pointerdown || []) f({});
+  for (const f of docL.selectionchange || []) f({});
+  assert.equal(timers.length, 0, 'podczas ciągnięcia myszą selectionchange czeka na puszczenie');
+  // Puszczenie (albo blur przy wyjściu za ramkę) odblokowuje i wysyła zaznaczenie
+  for (const f of winL.blur || []) f({});
+  assert.equal(timers.length, 1);
+  timers.pop()();
+  assert.equal(sent.filter((m) => m.type === 'zaznaczenie').length, 1);
+
+  // 3. Zaznaczenie z pustym prostokątem (0x0) nie wysyła współrzędnych (0,0)
+  rect = { left: 0, top: 0, width: 0, height: 0 };
+  for (const f of docL.selectionchange || []) f({});
+  timers.pop()();
+  assert.equal(sent.at(-1).tekst, '', 'pusty prostokąt czyści zaznaczenie zamiast stawiać guzik w rogu');
+});

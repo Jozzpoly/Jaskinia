@@ -1,0 +1,174 @@
+// Sprawdzian skorupy okna z domu (twarz/jaskinia/52d-okno-rzecz.js; druga linia Neona na #312, 17 XII 2026).
+// Chroni 4 granice: (1) ukryta nowa wersja przed hello tylko czyta i odkłada narzędzia/notatkę — nigdy nie zmienia
+// żywego układu, notatek ani UI; (2) klucze z Object.prototype (toString, constructor) dostają odmowę; (3) okno w tle
+// nie nadpisuje zaznaczenia aktywnego okna, a zaznaczenie niesie uchwyt do okna (live); (4) oknoPunkt używa zEff(w).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src52d = readFileSync(new URL('../twarz/jaskinia/52d-okno-rzecz.js', import.meta.url), 'utf8');
+
+function srodowisko({ cz = 1, z = 1 } = {}) {
+  const listeners = new Map();
+  const LIVE = new Map();
+  const TYPES = { wybor: { key: 'wybor', name: 'Wybór' }, mapa: { key: 'mapa', name: 'Mapa' } };
+  const ICONS = { t_przyrzad: 'M0 0h16v16H0z', close: 'M0 0', reset: 'M0 0', chev: 'M0 0', swap: 'M0 0' };
+  const R = { 'JV-Web': { name: 'JV-Web', short: 'JV Web', commits: 100 } };
+  const store = { spaces: [{ L: { wins: {} } }], sel: 'JV-Web', notes: { n1: { text: 'Notatka 1', upd: 1000 }, n2: { text: 'Notatka 2', upd: 2000 } } };
+  const L = { wins: { w1: { id: 'w1', type: 'g-aaaaaaaaaaaaaaaaaaaaaaaaaa', st: { stan: { x: 1 } }, z } }, focus: 'w1' };
+  const prefs = { lang: 'pl', cz };
+  const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [] };
+  let activeElement = null;
+  const document = {
+    get activeElement() { return activeElement; },
+    set activeElement(v) { activeElement = v; },
+    hasFocus: () => true,
+    body: { append() {}, dispatchEvent() {} },
+    addEventListener() {},
+    dispatchEvent() {},
+    querySelector: () => null,
+  };
+  const env = {
+    document,
+    addEventListener(t, f) { (listeners.get(t) || listeners.set(t, []).get(t)).push(f); },
+    innerWidth: 1366, innerHeight: 768,
+    performance: { now: () => 1000 },
+    requestAnimationFrame: (f) => { f(); return 1; },
+    CSS: { escape: (x) => x },
+    MutationObserver: class { observe() {} disconnect() {} },
+    KeyboardEvent: class { constructor(t, o) { this.type = t; Object.assign(this, o); } },
+    CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    LIVE, TYPES, ICONS, R, store, L, prefs, phone: false, SNAP: '2026-12-17', openPop: null,
+    guests: { list: [] },
+    GOSC_ID: /^[a-z0-9]{26}$/,
+    lstr: (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : ''),
+    t: (s, ...a) => s.replace(/\{(\d+)\}/g, (_, i) => a[i]),
+    lsGet: () => null, lsSet() {},
+    hasMiejsce: () => true,
+    typeOf: (w) => TYPES[w?.type] || TYPES.wybor,
+    zEff: (w) => (TYPES[w?.type]?.noZoom ? 1 : Math.round((w.z || 1) * prefs.cz * 100) / 100),
+    allIds: () => Object.keys(L.wins),
+    RT: new Map(),
+    refreshWin() {}, updateHead() {}, liveChanged() {}, focusGame() {}, logEv() {},
+    h: (tag, attrs = {}, ...kids) => ({ tag, attrs, kids, classList: { add() {}, remove() {} }, dataset: {}, style: {}, remove() {}, replaceChildren() {} }),
+    fill() {}, icon: () => ({}), pad: (...x) => x,
+    liveTalk: (e, m) => calls.talks.push({ frame: e.frame?.name, m }),
+    select: (p, how) => calls.select.push([p, how]),
+    openWinOfType: (ty) => calls.openWinOfType.push(ty),
+    undo: () => { calls.undo++; },
+    jtoast: (tx) => calls.jtoast.push(tx),
+    askPop: (_a, opts) => { calls.askPop.push(opts); return () => {}; },
+    openMenu: (_a, items) => { calls.openMenu.push(items); },
+    commit: (name, fn) => { calls.commit.push(name); fn(); },
+    persist: () => { calls.persist++; },
+    noteNew: () => { store.notes.n3 = { text: '', upd: 3000 }; return 'n3'; },
+    noteText: (id) => store.notes[id]?.text ?? '',
+    noteTitle: (tx) => String(tx || '').slice(0, 30),
+    notesHint: () => '',
+    notesReferenced: () => new Set(),
+    noteSet: (id, tx) => { calls.noteSet.push([id, tx]); store.notes[id] = { text: tx, upd: 3000 }; },
+    dshort: () => 'dziś',
+    zaznPozniej() {},
+    zaznKlawisz: () => true,
+    goscSt: (g) => g,
+    guestHosts: new Map(),
+    uid: (p) => p + '123456',
+  };
+  const keys = Object.keys(env);
+  const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz };')(...keys.map((k) => env[k]));
+  api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
+  return { api, listeners, LIVE, R, store, L, calls, document };
+}
+
+test('OR1. ukryta nowa wersja przed hello może tylko czytać i odłożyć narzędzia/notatkę — nigdy nie zmienia żywego stanu', () => {
+  const s = srodowisko();
+  const oldWin = { name: 'old' }, newWin = { name: 'new' };
+  const oldFrame = { name: 'old', contentWindow: oldWin, isConnected: true, dataset: {}, remove() {} };
+  const newFrame = { name: 'new', contentWindow: newWin, isConnected: true, dataset: {}, classList: { remove() {} }, remove() {} };
+  const e = { id: 'w1', frame: oldFrame, url: '/gosc/old', gosc: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa' }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: { url: '/gosc/new', frame: newFrame, g: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa' }, t0: 0, tm: 0 }, stanWyslany: '{"x":1}', notatka: 'n1' } };
+  s.LIVE.set('w1', e);
+  const onMsg = s.listeners.get('message')[0];
+
+  // Dozwolone przed hello: odczyt projektu, odczyt notatki (odłożony na n.notatka), narzędzia (odłożone na n)
+  onMsg({ source: newWin, data: { jaskinia: 1, id: 'r1', type: 'read', what: 'projekt', projekt: 'JV-Web' } });
+  onMsg({ source: newWin, data: { jaskinia: 1, id: 'r2', type: 'notatka', co: 'czytaj', notatka: 'n2' } });
+  onMsg({ source: newWin, data: { jaskinia: 1, id: 'r3', type: 'narzedzia', pozycje: [{ id: 'a', label: 'A' }] } });
+  assert.equal(e.okno.notatka, 'n1', 'odczyt ukrytej wersji nie przestawia subskrypcji żywego okna');
+  assert.equal(e.okno.nowa.notatka, 'n2');
+
+  // Zabronione przed hello: remember, notatka pisz/nowa, cofnij, select, open, toast, ask, menu, zaznaczenie
+  for (const [id, msg] of [
+    ['b1', { type: 'remember', state: { zle: true }, krok: 'zle' }],
+    ['b2', { type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'Zepsute' }],
+    ['b3', { type: 'notatka', co: 'nowa' }],
+    ['b4', { type: 'cofnij' }],
+    ['b5', { type: 'select', projekt: 'JV-Web' }],
+    ['b6', { type: 'open', typ: 'mapa' }],
+    ['b7', { type: 'toast', tekst: 'fałszywy' }],
+    ['b8', { type: 'ask', tekst: 'pułapka' }],
+  ]) onMsg({ source: newWin, data: { jaskinia: 1, id, ...msg } });
+  onMsg({ source: newWin, data: { jaskinia: 1, type: 'blad', tekst: 'wybuch' } });
+
+  assert.equal(e.okno.nowa, null);
+  assert.deepEqual(s.L.wins.w1.st.stan, { x: 1 }, 'stan starego okna nienaruszony');
+  assert.equal(s.store.notes.n1.text, 'Notatka 1', 'notatka nienaruszona');
+  assert.equal(s.store.notes.n3, undefined, 'nowa notatka nie powstała');
+  assert.equal(s.calls.undo, 0);
+  assert.equal(s.calls.select.length, 0);
+  assert.equal(s.calls.openWinOfType.length, 0);
+  assert.equal(s.calls.jtoast.length, 0);
+  assert.equal(s.calls.askPop.length, 0);
+  assert.equal(s.calls.commit.length, 0);
+  const wyniki = Object.fromEntries(s.calls.talks.filter((x) => x.m.type === 'result').map((x) => [x.m.id, x.m.ok]));
+  assert.equal(wyniki.r1, true);
+  assert.equal(wyniki.r2, true);
+  assert.equal(wyniki.r3, true);
+  for (const id of ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8']) assert.equal(wyniki[id], false, id);
+});
+
+test('OR2. klucze z Object.prototype (toString, constructor) dostają odmowę w select, open, notatka i read', () => {
+  const s = srodowisko();
+  const e = { id: 'w1', frame: { name: 'old', isConnected: true, dataset: {} }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null, notatka: null } };
+  s.LIVE.set('w1', e);
+  s.api.oknoWiadomosc(e, { id: 'p1', type: 'select', projekt: 'toString' });
+  s.api.oknoWiadomosc(e, { id: 'p2', type: 'open', typ: 'constructor' });
+  s.api.oknoWiadomosc(e, { id: 'p3', type: 'notatka', co: 'czytaj', notatka: 'toString' });
+  s.api.oknoWiadomosc(e, { id: 'p4', type: 'notatka', co: 'pisz', notatka: 'toString', tekst: 'boom' });
+  s.api.oknoWiadomosc(e, { id: 'p5', type: 'read', what: 'projekt', projekt: 'toString' });
+  assert.equal(s.calls.select.length, 0);
+  assert.equal(s.calls.openWinOfType.length, 0);
+  assert.equal(s.calls.noteSet.length, 0);
+  for (const x of s.calls.talks) assert.equal(x.m.ok, false, x.m.id);
+});
+
+test('OR3. okno w tle nie zabiera zaznaczenia aktywnemu, pusty prostokąt i przewinięcie w bok są odrzucane, a wynik niesie live', () => {
+  const s = srodowisko();
+  const fA = { name: 'A', isConnected: true, getBoundingClientRect: () => ({ left: 10, top: 10, width: 300, height: 300, right: 310, bottom: 310 }) };
+  const fB = { name: 'B', isConnected: true, getBoundingClientRect: () => ({ left: 400, top: 10, width: 300, height: 300, right: 700, bottom: 310 }) };
+  s.L.wins.w2 = { id: 'w2', type: 'g-bbbbbbbbbbbbbbbbbbbbbbbbbb', st: {}, z: 1 };
+  const eA = { id: 'w1', frame: fA, okno: { nowa: null } };
+  const eB = { id: 'w2', frame: fB, okno: { nowa: null } };
+  s.LIVE.set('w1', eA); s.LIVE.set('w2', eB);
+  s.document.activeElement = fA;
+
+  s.api.oknoWiadomosc(eA, { type: 'zaznaczenie', tekst: 'Fragment w oknie A', x: 20, y: 30, w: 100, h: 20 });
+  s.api.oknoWiadomosc(eB, { type: 'zaznaczenie', tekst: 'Szum z okna w tle', x: 0, y: 0, w: 10, h: 10 });
+  const z = s.api.oknoZaznaczony();
+  assert.equal(z.txt, 'Fragment w oknie A');
+  assert.equal(z.live, eA, 'zaznaczenie niesie uchwyt do okna dla uwagaPop/liveSlowo');
+
+  // Pusty prostokąt nie nadpisuje i nie wchodzi
+  s.api.oknoWiadomosc(eA, { type: 'zaznaczenie', tekst: 'Fragment bez ramki', x: 0, y: 0, w: 0, h: 0 });
+  assert.equal(s.api.oknoZaznaczony().txt, 'Fragment w oknie A');
+
+  // Zaznaczenie przewinięte całkiem poza prawą krawędź okna -> null
+  s.api.oknoWiadomosc(eA, { type: 'zaznaczenie', tekst: 'Poza prawą krawędzią', x: 500, y: 30, w: 40, h: 20 });
+  assert.equal(s.api.oknoZaznaczony(), null);
+});
+
+test('OR4. oknoPunkt używa łącznego powiększenia zEff(w) (w.z × prefs.cz)', () => {
+  const s = srodowisko({ cz: 1.25, z: 1 });
+  const fA = { isConnected: true, getBoundingClientRect: () => ({ left: 100, top: 100, width: 500, height: 400, right: 600, bottom: 500 }) };
+  const eA = { id: 'w1', frame: fA, okno: {} };
+  assert.deepEqual(s.api.oknoPunkt(eA, 200, 100), { x: 350, y: 225 });
+});

@@ -75,7 +75,11 @@ function zaznPisz(pre, z) {
   const r = z.r, kotwica = h('span', { 'aria-hidden': 'true', style: { position: 'fixed', left: Math.round(r.left) + 'px', top: Math.round(r.top) + 'px',
     width: Math.max(1, Math.round(r.width)) + 'px', height: Math.max(1, Math.round(r.height)) + 'px', pointerEvents: 'none' } });
   document.body.append(kotwica);
-  try { uwagaPop(kotwica); } finally { kotwica.remove(); }
+  try {
+    // a passage from a window of the house goes with that window's thing and code hash (second line, Neon, 17 XII)
+    if (z.live && typeof liveSlowo === 'function') uwagaPop(kotwica, z.live.id, liveSlowo(z.live));
+    else uwagaPop(kotwica);
+  } finally { kotwica.remove(); }
   zaznUkryj();
   if (openPop && !openPop.el.classList.contains('sheet')) zaznObok(openPop.el, r);
   const inp = openPop && openPop.el.querySelector('textarea.jk-in');
