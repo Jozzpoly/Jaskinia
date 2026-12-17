@@ -347,13 +347,14 @@ function renderRozmowa(box, c) {
     const ost = (w) => (w.ost ? w.ost.utworzono : w.nowy ? '9' : '');
     const widac = watki.filter(pasuje).filter(w => w.ost || w.wszyscy || w.nowy || w.k === k).sort((a, b) => (pp[b.k] ? 1 : 0) - (pp[a.k] ? 1 : 0) || (ost(a) < ost(b) ? 1 : -1));
     const wsz = widac.find(w => w.wszyscy);
-    const czeka = miejsceJa && CZ.surowe ? CZ.surowe.filter(p => !czPozniej().has(p.id)) : [];
+    // prośby agentów (prosba/1) liczą się tu tak samo jak w pasku (od 17 XII)
+    const czeka = miejsceJa ? [...(CZ.prosby || []), ...(CZ.surowe || [])].filter(p => !czPozniej().has(p.id)) : [];
     const kids = wsz ? [wiersz(wsz, wsz.k === k)] : [];
     if (czeka.length) kids.push(h('div', { class: 'rz-g', text: t('Czeka na Ciebie') }),
       h('button', { class: 'rz-r rz-cz', type: 'button', role: 'listitem', onclick: () => openWinOfType('czeka', { w: 0.5, h: 0.72 }) },
         h('span', { class: 'rz-av', style: '--rz-h:38;width:34px;height:34px', text: String(czeka.length) }),
-        h('span', { class: 'rz-t' }, h('b', { text: czeka.length === 1 ? t('1 propozycja czeka na Twoje słowo') : t('{0} propozycje czekają na Twoje słowo', czeka.length) }),
-          h('span', { class: 'rz-p', text: czeka.slice(0, 3).map(p => p.od).join(', ') + ': ' + t('przyjmujesz albo odrzucasz w „Czeka na Ciebie”') })),
+        h('span', { class: 'rz-t' }, h('b', { text: czeka.length === 1 ? t('1 rzecz czeka na Twoje słowo') : t('{0} rzeczy czeka na Twoje słowo', czeka.length) }),
+          h('span', { class: 'rz-p', text: [...new Set(czeka.slice(0, 4).map(p => p.od))].slice(0, 3).join(', ') + ': ' + t('prośby i propozycje w „Czeka na Ciebie”') })),
         h('span', { class: 'rz-k' }, h('span', { class: 'rz-kropka n', text: String(czeka.length) }))));
     const pin0 = widac.filter(w => pp[w.k] && !w.wszyscy);
     if (pin0.length) kids.push(h('div', { class: 'rz-g', text: t('Przypięte') }), ...pin0.map(w => wiersz(w, w.k === k)));

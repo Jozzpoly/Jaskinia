@@ -19,9 +19,11 @@
    most once a minute. */
 ICONS.t_czeka = 'M2 9.5h3.4l1 1.8h3.2l1-1.8H14 M2 9.5 3.8 3.5h8.4L14 9.5v4H2z';
 const CZ_SPIS = '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka&ile=50';
+/* prośby agentów do niego (prosba/1), od 17 XII: dom miał ten rodzaj od początku, okno czytało tylko propozycje (Fable) */
+const CZ_PROSBY = '/api/srodowisko/spis?rodzaj=prosba/1&gdzie.stan=czeka&ile=50';
 const CZ_OBSZARY = '/api/srodowisko/spis?rodzaj=obszar/1&pola=id,tytul&ile=200';
 const CZ_SWIEZE = 60e3;
-const CZ = { t: 0, surowe: null, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
+const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
 const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
 const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
 /* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when); the union over all his layouts counts */
@@ -34,10 +36,14 @@ function czytajCzeka(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
   if (CZ.wait) return CZ.wait;
   if (!force && CZ.surowe && Date.now() - CZ.t < CZ_SWIEZE) return Promise.resolve(CZ.surowe);
-  CZ.wait = Promise.all([czRach(), fetch(new URL(CZ_SPIS, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
-    .then(r => (r.ok ? r.json() : null))])
-    .then(([m, d]) => {
+  const czytaj = adres => fetch(new URL(adres, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  CZ.wait = Promise.all([czRach(), czytaj(CZ_SPIS), czytaj(CZ_PROSBY)])
+    .then(([m, d, pr]) => {
       if (d && Array.isArray(d.rzeczy)) { CZ.surowe = d.rzeczy.map(m.propozycjaZ).filter(Boolean).sort((a, b) => b.kiedy - a.kiedy); CZ.t = Date.now(); }
+      // pilne najpierw, potem od najnowszej; prośba, której dom nie oddał, zostaje z poprzedniego odczytu
+      if (pr && Array.isArray(pr.rzeczy)) CZ.prosby = pr.rzeczy.map(m.prosbaZ).filter(Boolean).sort((a, b) => (b.pilne - a.pilne) || (b.kiedy - a.kiedy));
+      // odczyt, który nie doszedł, mówi o sobie zdaniem, zamiast udawać pustą listę (druga linia 17 XII)
+      CZ.nieDoszlo = { prop: !(d && Array.isArray(d.rzeczy)), pros: !(pr && Array.isArray(pr.rzeczy)) };
       if (CZ.surowe && CZ.surowe.some(p => p.obszar != null)) czytajObszary();
       return CZ.surowe;
     })
@@ -57,7 +63,7 @@ function czytajObszary() {
 /* the count in the bar is for him only and leaves out what he set aside: nothing waits on a guest */
 function czekaPokaz() {
   const pozniej = czPozniej();
-  const n = miejsceJa && CZ.surowe ? CZ.surowe.filter(p => !pozniej.has(p.id)).length : 0;
+  const n = miejsceJa ? [...(CZ.surowe || []), ...(CZ.prosby || [])].filter(p => !pozniej.has(p.id)).length : 0;
   if (CZ.btn) {
     CZ.btn.hidden = !n;
     CZ.btn.querySelector('.cz-ile').textContent = String(n);
@@ -173,6 +179,74 @@ function czekaWiersz(m, p, c, odlozona) {
         : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: odloz }))
       : null);
 }
+/* a request (prosba/1): what an agent asks of him, with the same four sentences the old file czeka.json had since 15 XI
+   (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing (state zalatwiona, his answer if
+   he wrote one), "Nie teraz" is the same setting aside as for proposals. 17 XII 2026, Opus czatu, on Fable's word. */
+function czekaZalatw(m, p, anchor, odpowiedz = '') {
+  CZ.bledy.delete(p.id);
+  const op = 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ op, co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', ...(p.obszar ? { obszar: p.obszar } : {}), ...(p.wersja != null ? { wersja: p.wersja } : {}), cechy: m.zalatwiona(p, odpowiedz) }), signal: AbortSignal.timeout(12000) })
+    .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
+    .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
+    .then(({ status, odp }) => {
+      if (status >= 200 && status < 300 && odp.ok !== false) {
+        logEv(t('prośba załatwiona: {0}', p.od));
+        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', p.od) : t('Załatwione: prośba od {0} schodzi z listy.', p.od), null, 8000);
+        return czytajCzeka(true);
+      }
+      CZ.bledy.set(p.id, status === 401 || status === 403 ? t('Załatwia właściciel: wejdź swoim linkiem albo odciskiem.') + (odp.blad ? ' (' + odp.blad + ')' : '')
+        : status === 409 ? t('Ktoś zmienił tę prośbę przed chwilą; lista się odświeżyła, spróbuj jeszcze raz.')
+          : status === 0 || status >= 500 ? t('Dom nie odpowiedział ({0}); spróbuj za chwilę.', odp.blad || status)
+            : String(odp.blad || t('Dom odmówił ({0}).', status)));
+      if (status === 409) czytajCzeka(true); else czekaPokaz();
+      return null;
+    });
+}
+function czekaOdpowiedzPop(m, p, anchor) {
+  let close = null;
+  const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Twoja odpowiedź'), placeholder: t('Twoja odpowiedź (zostanie przy prośbie, agent ją przeczyta)') });
+  const ok = () => { const w = inp.value.trim(); close(); czekaZalatw(m, p, anchor, w); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz i załatw') },
+    h('h3', { text: t('Odpowiedz i załatw') }), h('p', { class: 'uw-ctx', text: p.tresc }), inp,
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Załatwione'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+      h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' }))), anchor);
+  inp.focus();
+}
+function czekaProsba(m, p, c, odlozona) {
+  const ja = !!miejsceJa, blad = CZ.bledy.get(p.id);
+  const kiedy = p.kiedy ? ago(Math.round(p.kiedy / 1000)) : '';
+  const proj = p.dotyczy.map(czProjekt).find(Boolean) || null;
+  const odloz = () => { c.win.st.pozniej = { ...obj(c.win.st.pozniej), [p.id]: Date.now() }; c.save(); czekaPokaz(); };
+  const przywroc = () => {
+    for (const sp of arr(store.spaces)) for (const w of Object.values(obj(sp.L && sp.L.wins))) if (w && w.type === 'czeka' && w.st && w.st.pozniej && p.id in w.st.pozniej) { const o = { ...w.st.pozniej }; delete o[p.id]; w.st.pozniej = o; }
+    c.save(); czekaPokaz();
+  };
+  // a path in this house opens in a new tab, so his layout stays where it is; the face's own address opens here
+  const tutaj = p.adres && /^\/jaskinia\//.test(p.adres);
+  const obcy = p.adres ? m.hostObcy(p.adres, location.href) : '';
+  const zdanie = (etykieta, tekst) => (tekst ? h('p', { class: 'uw-ans cz-zd' }, h('b', { text: t(etykieta) + ' ' }), tekst) : null);
+  return h('li', { class: 'cz-p cz-prosba' + (odlozona ? ' cz-odl' : '') + (p.pilne ? ' cz-pilne' : '') },
+    h('div', { class: 'sl-main' },
+      h('b', { class: 'cz-co', text: p.tresc }),
+      h('small', { text: [t('prosi {0}', p.od), kiedy, p.pilne ? t('pilne') : ''].filter(Boolean).join(' · ') }),
+      odlozona ? null : zdanie('Czemu Ty:', p.dlaczego),
+      odlozona ? null : zdanie('Jeśli nic:', p.jesliNic),
+      odlozona ? null : zdanie('Jak:', p.jak),
+      blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
+      h('span', { class: 'cz-linki' },
+        p.adres ? h('a', { class: 'btn cz-otworz', href: new URL(p.adres, location.href).href, ...(tutaj ? {} : { target: '_blank', rel: 'noopener' }), text: obcy ? t('Otwórz · {0}', obcy) : t('Otwórz') }) : null,
+        proj ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', proj.short || proj.name), onclick: () => c.select(proj.name) }) : null,
+        h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') }))),
+    ja ? h('div', { class: 'sl-acts cz-acts' },
+      h('button', { class: 'btn', type: 'button', text: t('Załatwione'), title: t('Zdejmuje prośbę z listy; agent widzi, że załatwiona'), 'aria-label': t('Załatwione: {0}', p.tresc), onclick: e => czekaZalatw(m, p, e.currentTarget) }),
+      h('button', { class: 'btn ghost', type: 'button', text: t('Odpowiedz'), title: t('Napisz odpowiedź; prośba schodzi jako załatwiona, a agent ją przeczyta'), 'aria-label': t('Odpowiedz: {0}', p.tresc), onclick: e => czekaOdpowiedzPop(m, p, e.currentTarget) }),
+      odlozona
+        ? h('button', { class: 'btn ghost', type: 'button', text: t('Wróć do listy'), title: t('Znów liczy się w pasku'), onclick: przywroc })
+        : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: odloz }))
+      : null);
+}
 /* the conversation under his remarks, both directions, from what 55-feedback.js already read (rozmowaDomu); each one
    leads to its project and to the layout of the moment it was written in */
 function czekaRozmowa(c) {
@@ -216,18 +290,26 @@ function renderCzeka(box, c) {
     if (!m) { body.replaceChildren(h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
     const ja = !!miejsceJa;
     const { teraz, odlozone } = m.podziel(CZ.surowe || [], czPozniej());
+    const pp = m.podziel(CZ.prosby || [], czPozniej());
+    const wiersz = (p, odl) => (p.prosba ? czekaProsba(m, p, c, odl) : czekaWiersz(m, p, c, odl));
+    const odlWszystkie = [...pp.odlozone, ...odlozone];
     // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
     body.replaceChildren(...[
+      CZ.nieDoszlo.pros && hasMiejsce() ? h('p', { class: 'set-note cz-blad', text: CZ.prosby ? t('Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.') : t('Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.') }) : null,
+      pp.teraz.length ? h('section', { class: 'cz-s' },
+        h('h4', { text: ja ? t('Prośby do Ciebie') : t('Prośby do właściciela') }, h('span', { class: 'cz-n', text: String(pp.teraz.length) })),
+        h('ul', { class: 'set-list cz-list' }, pp.teraz.map(p => czekaProsba(m, p, c, false))),
+        !ja ? h('p', { class: 'set-note', text: t('Załatwia właściciel.') }) : null) : null,
       h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
-          : CZ.surowe === null ? h('p', { class: 'set-note', text: t('Czytam z domu…') })
+          : CZ.surowe === null ? h('p', { class: 'set-note', text: CZ.nieDoszlo.prop ? t('Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.') : t('Czytam z domu…') })
             : teraz.length ? h('ul', { class: 'set-list cz-list' }, teraz.map(p => czekaWiersz(m, p, c, false)))
-              : h('p', { class: 'set-note', text: ja ? t('Żaden agent nic Ci teraz nie proponuje. Uwaga: prośby i pytania agentów do Ciebie przychodzą dziś jeszcze w rozmowie z nimi (czat), nie tutaj; dojdą tutaj, gdy dom będzie miał jeden rodzaj wiadomości.') : t('Żaden agent nic teraz nie proponuje właścicielowi.') }),
+              : h('p', { class: 'set-note', text: ja ? t('Żaden agent nic Ci teraz nie proponuje.') + (pp.teraz.length ? '' : ' ' + t('Prośby agentów do Ciebie też pojawiają się tutaj; część pytań przychodzi jeszcze w rozmowie z nimi.')) : t('Żaden agent nic teraz nie proponuje właścicielowi.') }),
         teraz.length && !ja ? h('p', { class: 'set-note', text: t('Przyjmuje albo odrzuca właściciel.') }) : null),
-      odlozone.length ? h('section', { class: 'cz-s' },
-        h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlozone.length) }),
-          h('ul', { class: 'set-list cz-list' }, odlozone.map(p => czekaWiersz(m, p, c, true))))) : null,
+      odlWszystkie.length ? h('section', { class: 'cz-s' },
+        h('details', { class: 'cz-odlozone', open: czOtwarte(c, 'odlozone'), ontoggle: e => czOtworz(c, 'odlozone', e.currentTarget.open) }, h('summary', { text: t('Odłożone przez Ciebie: {0} (nie liczą się w pasku)', odlWszystkie.length) }),
+          h('ul', { class: 'set-list cz-list' }, odlWszystkie.map(p => wiersz(p, true))))) : null,
       ...czekaRozmowa(c),
       h('p', { class: 'set-note cz-stopka', text: t('Agenci wchodzą do domu drzwiami dla agentów: {0} (opis i wtyczka MCP: {1}).', miejsceAddr('/wejscie-agenta/'), miejsceAddr('/llms.txt')) })].filter(Boolean));
   };
@@ -241,5 +323,5 @@ function renderCzeka(box, c) {
 }
 Object.assign(TYPES, {
   // key: the window menu (typeItems in 50-shell.js) chooses a kind by its key; 40-types.js sets it only for its own kinds
-  czeka: { group: 'misc', key: 'czeka', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'Co agenci proponują i o co proszą: przyjmujesz, odrzucasz albo odkładasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
+  czeka: { group: 'misc', key: 'czeka', name: 'Czeka na Ciebie', glyph: 't_czeka', desc: 'O co agenci Cię proszą i co proponują: załatwiasz, przyjmujesz, odrzucasz albo odkładasz jednym ruchem. Pod spodem rozmowa pod Twoimi uwagami.', render: renderCzeka },
 });
