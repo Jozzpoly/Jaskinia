@@ -21159,6 +21159,14 @@ function wejsciaStart() {
 }
 const wjGodz = (iso) => { try { return new Date(iso).toLocaleString(/^en/.test(document.documentElement.lang || '') ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return String(iso || ''); } };
 
+/* adres powrotu z oceną słowami: ten sam adres sprawdza dom, tu tylko mówimy, co znaczy */
+function wjOcenAdres(dokad, petla) {
+  let u = null; try { u = new URL(String(dokad || '')); } catch { /* zostaje null */ }
+  if (!u) return { tekst: '', uwaga: t('Tego adresu nie da się odczytać. Wpuść tylko, jeśli wiesz, skąd ta prośba.') };
+  if (petla || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname)) return { tekst: t('program na komputerze, na którym otwarto prośbę (np. Claude Code)') };
+  if (u.hostname === 'claude.ai' && u.pathname.startsWith('/api/mcp/')) return { tekst: t('zwykły adres konektora w Claude (czat, Cowork)') };
+  return { tekst: '', uwaga: t('Ten adres nie należy ani do Claude, ani do tego komputera: wpuść tylko, jeśli znasz program, który o to prosi.') };
+}
 function renderWejscia(box, c) {
   const body = h('div', { class: 'jk-pad wj-w' });
   const msg = h('p', { class: 'set-note wj-msg', role: 'alert', hidden: true });
@@ -21213,12 +21221,15 @@ function renderWejscia(box, c) {
         await wjCzytaj();
       } catch (e) { powiedz(e.message); wpuscB.disabled = !dotyk; odmowB.disabled = false; }
     };
-    const wiersz = (etykieta, wartosc) => h('div', { class: 'wj-w2' }, h('span', { class: 'wj-et', text: etykieta }), h('b', { text: wartosc || '—' }));
+    const wiersz = (etykieta, wartosc, dopisek) => h('div', { class: 'wj-w2' }, h('span', { class: 'wj-et', text: etykieta }), h('span', null, h('b', { text: wartosc || '—' }), dopisek ? h('span', { class: 'wj-dop', text: dopisek }) : null));
+    const ocena = wjOcenAdres(z.dokad, z.petla);
+    const brat = z.imie && WJ.lista ? WJ.lista.find(w => !w.odebrany && w.imie !== z.imie && z.imie.startsWith(w.imie + '-')) : null;
     karta.replaceChildren(
       wiersz(t('Program'), z.program),
       wiersz(t('Kod'), z.kod),
-      wiersz(t('Wraca pod adres'), z.petla ? t('{0} (komputer, na którym otwarto prośbę)', z.dokad) : z.dokad),
-      z.imie ? wiersz(t('Imię w domu'), z.imie) : null,
+      wiersz(t('Wraca pod adres'), z.dokad, ocena.tekst),
+      z.imie ? wiersz(t('Imię w domu'), z.imie, brat ? t('nowy klucz obok tego, który {0} już ma (inna rozmowa albo inny komputer tego samego programu)', brat.imie) : null) : null,
+      ocena.uwaga ? h('p', { class: 'set-note wj-uwaga', text: ocena.uwaga }) : null,
       h('p', { class: 'set-note', text: t('Sprawdź, czy kod, program i adres są te same co na ekranie prośby. Wpuszczasz tylko tę prośbę.') }),
       h('div', { class: 'wj-guziki' }, wpuscB, odmowB));
     karta.hidden = false;
@@ -21233,7 +21244,7 @@ function renderWejscia(box, c) {
       wejdz.replaceChildren(h('p', { class: 'set-note', text: t('Wpuszczać agentów i odbierać im klucze możesz tylko jako właściciel. Ta przeglądarka nie weszła jeszcze Twoimi drzwiami.') }), wejdzB);
     }
     czekaP.hidden = !(ja && WJ.czeka);
-    czekaP.textContent = WJ.czeka ? t('Na zgodę czeka teraz próśb: {0}. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.', WJ.czeka) : '';
+    czekaP.textContent = WJ.czeka ? t('Czeka {0} o wejście. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.', tn(WJ.czeka, 'prośba', 'prośby', 'próśb')) : '';
     if (!ja) { lista.replaceChildren(); return; }
     if (WJ.blad) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
     if (!WJ.lista) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
@@ -21252,7 +21263,7 @@ function renderWejscia(box, c) {
         const pierwszy = odbierzTrwa.get(w.rodzina);
         const pewny = pierwszy && Date.now() - pierwszy < 5000;
         const b = h('button', { class: 'btn danger', type: 'button', text: pewny ? t('Na pewno? Odbierz') : t('Odbierz klucz'),
-          title: t('Od następnego żądania {0} nie wejdzie, a jego połączenia na żywo się zamkną; ślady w historii zostają.', w.imie) });
+          title: t('Od następnego żądania {0} nie wejdzie, a jego połączenia na żywo się zamkną; ślady w historii zostają.', w.imie), 'aria-label': t('Odbierz klucz: {0}', w.imie) });
         b.onclick = async () => {
           const p0 = odbierzTrwa.get(w.rodzina);
           if (!p0 || Date.now() - p0 >= 5000) { odbierzTrwa.set(w.rodzina, Date.now()); rysuj(); setTimeout(() => { if (odbierzTrwa.get(w.rodzina) && Date.now() - odbierzTrwa.get(w.rodzina) >= 5000) { odbierzTrwa.delete(w.rodzina); rysuj(); } }, 5100); return; }
@@ -21269,12 +21280,13 @@ function renderWejscia(box, c) {
     lista.replaceChildren(...[
       h('h4', { text: t('Kto ma klucz') }, h('span', { class: 'cz-n', text: String(zywe.length) })),
       zywe.length ? h('ul', { class: 'set-list wj-list' }, zywe.map(wiersz)) : h('p', { class: 'set-note', text: t('Żaden agent nie ma teraz klucza.') }),
+      zywe.length && typeof wlPrawoEl === 'function' ? h('p', { class: 'set-note', text: t('„Może budzić innych”: jego „@wake Imię” budzi wołanego od razu, jak Twoje. Bez tego wołany przeczyta słowo, gdy sam wstanie.') }) : null,
       odebrane.length ? h('details', { class: 'wj-odebrane' }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
     ].filter(Boolean));
   }
 
   body.append(
-    h('p', { class: 'set-note', text: t('Agent prosi o wejście do domu ze swojego programu (Claude Code, konektor w Claude, inny program z MCP). Program pokazuje wtedy ekran prośby z kodem. Wpisz ten kod tutaj i wpuść go odciskiem.') }),
+    h('p', { class: 'set-note', text: t('Tu wpuszczasz agentów do domu i odbierasz im klucze. Gdy agent prosi o wejście (z Claude Code, z konektora w Claude albo z innego programu), jego program pokazuje kod: wpisz go tutaj i wpuść odciskiem.') }),
     wejdz,
     h('section', { class: 'wj-s' }, h('h4', { text: t('Prośba o wejście') }), h('div', { class: 'wj-szukaj' }, pole, szukajB), karta, czekaP),
     msg,
@@ -21284,6 +21296,8 @@ function renderWejscia(box, c) {
   c.onDispose(() => WJ.rysuj.delete(rysuj));
   rysuj();
   box.append(body);
+  // pisanie kodu od razu po otwarciu (ręka R: fokus lądował na guziku); na dotyku nie, bo wyskoczyłaby klawiatura
+  if (miejsceJa && !matchMedia('(pointer: coarse)').matches) requestAnimationFrame(() => { if (pole.isConnected) pole.focus({ preventScroll: true }); });
   wjCzytaj(); // świeża lista przy otwarciu okna
 }
 Object.assign(TYPES, {

@@ -58,10 +58,13 @@ async function kontekst(b, wlasciciel, opcje) {
   const okno = () => p.locator('section.win:not([hidden])').filter({ has: p.locator('.wj-w') }).first();
   ok('klik w znak otwiera okno „Wejścia agentów”', await okno().count() === 1 && /Wejścia agentów/.test(await okno().locator('.tn').first().textContent()));
   const lista = await okno().evaluate(w => ({ zywe: [...w.querySelectorAll('.wj-list li:not(.wj-off) .wj-kto b')].map(x => x.textContent), odebrane: w.querySelectorAll('.wj-odebrane li').length, czeka: (w.querySelector('.wj-czeka:not([hidden])') || {}).textContent || '' }));
-  ok('kto ma klucz: dwa żywe, jeden odebrany schowany niżej, zdanie o czekającej prośbie', lista.zywe.join(',') === 'agent-opus-code,agent-claude' && lista.odebrane === 1 && /czeka teraz próśb: 1/.test(lista.czeka), JSON.stringify(lista));
+  ok('kto ma klucz: dwa żywe, jeden odebrany schowany niżej, zdanie o czekającej prośbie', lista.zywe.join(',') === 'agent-opus-code,agent-claude' && lista.odebrane === 1 && /Czeka 1 prośba o wejście/.test(lista.czeka), JSON.stringify(lista));
+  const fokus = await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('wj-kod'));
+  ok('po otwarciu okna można od razu pisać kod (fokus w polu)', fokus);
   await okno().locator('.wj-kod').fill('abcd-1234'); await okno().locator('.wj-kod').press('Enter'); await p.waitForTimeout(500);
   const karta = await okno().locator('.wj-karta').evaluate(k => ({ widac: !k.hidden, tekst: k.textContent }));
   ok('Enter z kodem pokazuje kartę prośby: program, kod, adres odbiorcy', karta.widac && /Claude/.test(karta.tekst) && /ABCD-1234/.test(karta.tekst) && /claude\.ai\/api\/mcp\/auth_callback/.test(karta.tekst), karta.tekst.slice(0, 160));
+  ok('karta mówi słowami, co znaczy adres („zwykły adres konektora w Claude”) i że to nowy klucz obok agent-claude', /zwykły adres konektora w Claude/.test(karta.tekst) && /nowy klucz obok tego, który agent-claude już ma/.test(karta.tekst), karta.tekst.slice(0, 300));
   ok('szukanie poszło do drzwi znajdz z wpisanym kodem', posty.some(x => x.krok === 'znajdz' && x.cialo.kod === 'abcd-1234'));
   await okno().locator('.wj-karta .btn.hot').click(); await p.waitForTimeout(700);
   const zg = posty.find(x => x.krok === 'zgoda'), podpis = await p.evaluate(() => window.__podpis);
@@ -82,6 +85,10 @@ async function kontekst(b, wlasciciel, opcje) {
   await guzik.click(); await p.waitForTimeout(300);
   const napis = await okno().locator('.wj-list li').filter({ hasText: 'agent-claude' }).locator('.btn.danger').textContent();
   ok('Odbierz klucz: pierwszy klik tylko pyta („Na pewno?”), nic nie idzie do domu', ileOdb() === 0 && /Na pewno/.test(napis), napis);
+  await p.waitForTimeout(5400);
+  const zgaslo = await okno().locator('.wj-list li').filter({ hasText: 'agent-claude' }).locator('.btn.danger').textContent();
+  ok('„Na pewno?” gaśnie samo po 5 s, nic nie odebrane', /^Odbierz klucz$/.test(zgaslo.trim()) && ileOdb() === 0, zgaslo);
+  await okno().locator('.wj-list li').filter({ hasText: 'agent-claude' }).locator('.btn.danger').click(); await p.waitForTimeout(300);
   await okno().locator('.wj-list li').filter({ hasText: 'agent-claude' }).locator('.btn.danger').click(); await p.waitForTimeout(500);
   ok('drugi klik odbiera klucz tej rodziny', ileOdb() === 1 && posty.find(x => x.krok === 'odbierz').cialo.rodzina === 'r-claude');
   // adres #wejscia otwiera okno
@@ -113,8 +120,8 @@ async function kontekst(b, wlasciciel, opcje) {
   const t = await kontekst(b, true, { ...devices['iPhone 13'] });
   const pt = await t.ctx.newPage();
   await pt.goto(BAZA + '/jaskinia/#wejscia', { waitUntil: 'networkidle' }); await pt.waitForTimeout(1800);
-  const tel = await pt.evaluate(() => { const w = document.querySelector('section.win:not(.off):not([hidden]) .wj-w'); if (!w) return null; const r = w.getBoundingClientRect(); const pole = w.querySelector('.wj-kod').getBoundingClientRect(); return { szer: Math.round(r.width), wBok: w.scrollWidth - w.clientWidth, poleWidac: pole.width > 120 && pole.right <= innerWidth + 1, okno: innerWidth }; });
-  ok('telefon: okno na ekranie, pole kodu całe, nic nie wystaje w bok', !!tel && tel.wBok <= 1 && tel.poleWidac, JSON.stringify(tel));
+  const tel = await pt.evaluate(() => { const w = document.querySelector('section.win:not(.off):not([hidden]) .wj-w'); if (!w) return null; const r = w.getBoundingClientRect(); const pole = w.querySelector('.wj-kod').getBoundingClientRect(); const guziki = [...w.querySelectorAll('.btn')].map(b => Math.round(b.getBoundingClientRect().height)).filter(x => x > 0); return { szer: Math.round(r.width), wBok: w.scrollWidth - w.clientWidth, poleWidac: pole.width > 120 && pole.right <= innerWidth + 1, okno: innerWidth, najnizszy: Math.min(...guziki) }; });
+  ok('telefon: okno na ekranie, pole kodu całe, nic nie wystaje w bok, guziki co najmniej 40 px', !!tel && tel.wBok <= 1 && tel.poleWidac && tel.najnizszy >= 40, JSON.stringify(tel));
   if (OUT) await pt.screenshot({ path: OUT + '/wejscia-telefon.png' });
   await t.ctx.close();
   await b.close();
