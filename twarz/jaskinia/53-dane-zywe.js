@@ -70,7 +70,7 @@ function jaskiniaKanal(stan) {
   renderSnap();
 }
 
-window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt };
+window.__JASK_DANE = { przyjmij: jaskiniaPrzyjmij, sprawdzone: jaskiniaSprawdzone, kanal: jaskiniaKanal, akt: jaskiniaAkt, obecni: lista => { if (typeof wlObecni === 'function') wlObecni(lista); } };
 // what came before this script finished loading (ladowanie.mjs keeps it in a queue); after boot (90-start.js), which runs
 // right after this file in the same script, so the windows exist when the data arrive
 setTimeout(() => { for (const [co, x] of (window.__JASK_DANE_KOLEJKA || []).splice(0)) { try { window.__JASK_DANE[co](x); } catch (err) { console.error(err); } } }, 0);
