@@ -17,6 +17,10 @@ const ZAZN_MAX = 400;
 let zaznBtn = null, zaznT = 0, zaznWdol = false, zaznCo = null, zaznRaf = 0;
 // the selected text, when it lies inside one window's content, not in a field, and can be seen
 function zaznaczony() {
+  // a window from the house holding the keys with a passage selected in it (52d-okno-rzecz.js, zaznaczenie): its frame is
+  // another document, so the window says what is selected and where (17 XII)
+  const zo = typeof oknoZaznaczony === 'function' ? oknoZaznaczony() : null;
+  if (zo) return zo;
   const s = window.getSelection ? getSelection() : null;
   if (!s || s.isCollapsed || !s.rangeCount) return null;
   const txt = String(s).replace(/\s+/g, ' ').trim();
