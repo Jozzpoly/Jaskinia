@@ -85,6 +85,20 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
 
+// WebRTC z ramki gościa (17 XII 2026, Opus Code). CSP gościa ma `webrtc 'block'`, ale Chromium tej dyrektywy nie zna, więc
+// RTCPeerConnection wysyła pakiety STUN pod adres, który gość sam wybierze, mimo connect-src 'none'. Zmierzone w Edge 159 z prawdziwą
+// stroną pośrednią i prawdziwym CSP_GOSCIA: pięć pakietów doszło, a fetch, obrazek i przejście ramki zostały zatrzymane. Adresem,
+// nazwą hosta albo portem narzędzie wynosiłoby to, co ma: pliki i tekst od właściciela. Ta wstawka idzie przed każdy skrypt gościa
+// (zaraz po doctype, nawet gdy gość ma skrypt przed <head> albo sam niesie znacznik klocków) i zdejmuje wszystkie konstruktory RTC*.
+// Z pustej ramki ani ze srcdoc gość ich nie odzyska: są dla niego obce (pochodzenie null; zmierzone tamże, żaden pakiet nie wyszedł).
+export const WSTAWKA_BEZ_WEBRTC = '<script id="jaskinia-bez-webrtc">for(var k of Object.getOwnPropertyNames(window))if(/^(webkit)?RTC/.test(k))try{delete window[k]}catch(e){}</script>';
+export function bezWebRTC(html) {
+  if (typeof html !== 'string') return html;
+  const doctype = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html);
+  const i = doctype ? doctype[0].length : 0;
+  return html.startsWith(WSTAWKA_BEZ_WEBRTC, i) ? html : html.slice(0, i) + WSTAWKA_BEZ_WEBRTC + html.slice(i);
+}
+
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {

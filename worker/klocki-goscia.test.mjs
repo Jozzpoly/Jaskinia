@@ -7,7 +7,7 @@
 // Trasę /gosc/<zapis> (kod z klockami w tej samej piaskownicy) sprawdza srodowisko.test.mjs przy kodzie gościa z zasiewu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW } from './klocki-goscia.mjs';
+import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC } from './klocki-goscia.mjs';
 import { WSTAWKA_PANELI } from './klocki-panele.mjs';
 
 const ile = (s, w) => s.split(w).length - 1;
@@ -290,4 +290,26 @@ test('KG12. obraz idzie tylko na prośbę rodzica: własny z jkPortret, inaczej 
   r = ramka({ okno: { jkPortret: async () => 'wlasny' }, plotna: [duze] }); r.powiedz({ jaskinia: 1, type: 'portret?' });
   await new Promise((res) => setTimeout(res, 5));
   assert.deepEqual(r.wyslane, [{ jaskinia: 1, type: 'portret', blob: 'wlasny' }]);
+});
+
+test('KG14. WebRTC znika przed pierwszym skryptem gościa: zaraz po doctype, także gdy gość ma skrypt przed <head> albo sam niesie znacznik klocków; jeden raz', () => {
+  const B = WSTAWKA_BEZ_WEBRTC, pierwszy = (s) => s.indexOf('<script') === s.indexOf(B);
+  const zly = '<!doctype html><script>new RTCPeerConnection()</script><html><head></head><body></body></html>';
+  const w = bezWebRTC(zKlockami(zly));
+  assert.ok(w.startsWith('<!doctype html>' + B), 'zaraz po doctype, przed skryptem gościa');
+  assert.equal(ile(w, B), 1);
+  assert.equal(bezWebRTC(w), w, 'drugie podanie nie dokłada drugiej wstawki');
+  // gość, który sam wpisał znacznik klocków (zKlockami wtedy nic nie robi), i tak dostaje zdjęcie WebRTC
+  const zeZnacznikiem = '<!doctype html><style id="jaskinia-klocki"></style><script>x()</script>';
+  assert.equal(zKlockami(zeZnacznikiem), zeZnacznikiem);
+  assert.ok(pierwszy(bezWebRTC(zKlockami(zeZnacznikiem))));
+  // bez doctype: na sam początek; komentarz przed doctype nie przesuwa wstawki przed doctype (tryb dziwactw)
+  assert.equal(bezWebRTC('<script>x()</script>'), B + '<script>x()</script>');
+  assert.equal(bezWebRTC('<!-- autor --> <!DOCTYPE html><p>a'), '<!-- autor --> <!DOCTYPE html>' + B + '<p>a');
+  assert.equal(bezWebRTC('<!-- <!doctype html> --><script>x()</script>'), B + '<!-- <!doctype html> --><script>x()</script>', 'doctype w komentarzu nie jest doctype');
+  assert.equal(bezWebRTC(null), null);
+  // sama wstawka: zdejmuje każdy konstruktor RTC* z okna, a niczego innego nie rusza
+  const okno = { RTCPeerConnection() {}, webkitRTCPeerConnection() {}, RTCDataChannel() {}, RTCIceCandidate() {}, fetch() {}, Rtc: 1 };
+  new Function('window', 'Object', B.replace(/^<script[^>]*>|<\/script>$/g, ''))(okno, Object);
+  assert.deepEqual(Object.keys(okno).sort(), ['Rtc', 'fetch']);
 });
