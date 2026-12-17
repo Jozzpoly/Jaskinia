@@ -156,6 +156,10 @@ export function poprawnyPowrot(u) {
   if (x.protocol === 'http:' && PETLA.includes(x.hostname)) return x.href;
   return null;
 }
+// Zwykły adres powrotu konektora w Claude (czat, Cowork). Ocena idzie z serwera, bo tylko on zna pełny adres: okno zgody
+// dostaje sam host (dokad), z którego ścieżki /api/mcp/ nie widać (rysa Neona i Muse, 17 XII 2026: okno brało host za URL
+// i każdej prawdziwej prośbie mówiło „tego adresu nie da się odczytać”).
+export const konektorClaude = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'claude.ai' && !x.port && x.pathname.startsWith('/api/mcp/'); } catch { return false; } };
 const naPetli = (u) => { try { const x = new URL(u); return x.protocol === 'http:' && PETLA.includes(x.hostname); } catch { return false; } };
 // Ten sam adres powrotu. Na tym samym komputerze port może się różnić (RFC 8252, 7.3): program co raz otwiera inny.
 export function pasujePowrot(zarejestrowany, podany) {
@@ -419,7 +423,7 @@ export async function obsluzAgentow(m, request) {
       do kod = kodLudzki(); while (lista.some((p) => p.kod === kod));
       const p = { id: los(12), sekret: hs, klient: klient.id, program: klient.nazwa, powrot, pkce: c.code_challenge, stan, adres, kiedy: teraz, az: teraz + PROSBA_WAZNA_MS, status: 'czeka', kod };
       ustawProsby(m, [...lista, p]);
-      return json({ ok: true, prosba: p.id, sekret: sekretProsby, kod, program: klient.nazwa, dokad: hostPowrotu(powrot), petla: naPetli(powrot), wazna_do: iso(p.az), wlasciciel_tu: jestWlascicielem }, 200, BEZ_PAMIECI);
+      return json({ ok: true, prosba: p.id, sekret: sekretProsby, kod, program: klient.nazwa, dokad: hostPowrotu(powrot), petla: naPetli(powrot), konektor: konektorClaude(powrot), wazna_do: iso(p.az), wlasciciel_tu: jestWlascicielem }, 200, BEZ_PAMIECI);
     }
     if (krok === 'prosba' && request.method === 'GET') {
       const id = url.searchParams.get('id') || '';
@@ -452,7 +456,7 @@ export async function obsluzAgentow(m, request) {
       if (k.length !== 6) return null;
       return prosby(m).find((p) => p.status === 'czeka' && p.az > teraz && kodZWpisu(p.kod) === k && (!c.prosba || c.prosba === p.id)) || null;
     };
-    const opisProsby = (p, imie) => ({ prosba: p.id, kod: p.kod, program: p.program, dokad: hostPowrotu(p.powrot), petla: naPetli(p.powrot), kiedy: iso(p.kiedy), wazna_do: iso(p.az), ...(imie ? { imie } : {}) });
+    const opisProsby = (p, imie) => ({ prosba: p.id, kod: p.kod, program: p.program, dokad: hostPowrotu(p.powrot), petla: naPetli(p.powrot), konektor: konektorClaude(p.powrot), kiedy: iso(p.kiedy), wazna_do: iso(p.az), ...(imie ? { imie } : {}) });
     const zajeteImiona = async () => {
       const znane = new Set([wlasciciel, ...IMIONA_ZASTRZEZONE, 'podglad', ...(request.headers.get('x-imiona') || '').split(',').filter(Boolean), ...rezerwacje]);
       for (const u of m.srod.wszystkie({ rodzaj: 'uczestnik/1', odlozone: 'razem' })) if (u.cechy && typeof u.cechy.imie === 'string') znane.add(u.cechy.imie);

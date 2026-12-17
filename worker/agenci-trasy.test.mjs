@@ -13,7 +13,7 @@ import { sqlZNode } from './sql-node.mjs';
 import { skrot } from './miejsce.mjs';
 import { b64uZ, nazwaStronyZAdresu } from './drzwi.mjs';
 import { ktoTo } from './klucze.mjs';
-import { imieDla, pasujePowrot, poprawnyPowrot, czystaNazwa } from './agenci.mjs';
+import { imieDla, pasujePowrot, poprawnyPowrot, czystaNazwa, konektorClaude } from './agenci.mjs';
 
 const SEKRET = 'sekret-sesji-do-sprawdzianu-32-znaki';
 const KLUCZ_WLASCICIELA = 'klucz-wlasciciela-do-sprawdzianu';
@@ -195,6 +195,7 @@ test('AG2. cała droga: prośba z kodem, zgoda kodem na telefonie, kod, klucz, w
   assert.match(pr.prosba.kod, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
   assert.equal(pr.prosba.dokad, 'localhost');
   assert.equal(pr.prosba.petla, true);
+  assert.equal(pr.prosba.konektor, false);
   assert.equal((await odpytaj(d, pr)).d.status, 'czeka');
   // telefon: kod wpisany ręką, małymi literami i bez myślnika, znajduje tę prośbę i mówi, jak agent będzie się nazywał
   const zn = await d.we('/api/agenci/znajdz', { cialo: { kod: pr.prosba.kod.toLowerCase().replace('-', '') } });
@@ -549,4 +550,14 @@ test('AG14. zgoda, której wejście się nie zapisało, mówi prawdę i nie zost
   let ostatni;
   for (let i = 0; i < 21; i++) ostatni = await d.we('/api/agenci/zgoda', { ip: '203.0.113.77', cialo: { prosba: pr2.prosba.prosba, kod: 'ZZZ-ZZ' + (i % 10) } });
   assert.equal(ostatni.status, 429, 'zgadywanie kodu ma próg');
+});
+
+test('AG-K. konektor Claude ocenia dom z pełnego adresu; okno dostaje sam host i flagę (rysa Neona i Muse, 17 XII 2026)', () => {
+  assert.equal(konektorClaude('https://claude.ai/api/mcp/auth_callback'), true);
+  assert.equal(konektorClaude('https://claude.ai/inna/sciezka'), false, 'sam host claude.ai to jeszcze nie konektor');
+  assert.equal(konektorClaude('https://claude.ai:8443/api/mcp/x'), false);
+  assert.equal(konektorClaude('http://claude.ai/api/mcp/x'), false);
+  assert.equal(konektorClaude('https://claude.ai.obcy.test/api/mcp/x'), false);
+  assert.equal(konektorClaude('http://127.0.0.1:8977/powrot'), false);
+  assert.equal(konektorClaude('nie adres'), false);
 });
