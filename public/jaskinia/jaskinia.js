@@ -16840,11 +16840,20 @@ const CZ_SWIEZE = 60e3;
 const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null, dzis: new Map() };
 const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
 const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
-/* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when); the union over all his layouts counts */
+/* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when), so Ctrl+Z takes it back; the union over all
+   his layouts counts. This browser also keeps the last union (KEY_CZ_POZ): with no czeka window left anywhere it is what
+   counts, and a new czeka window starts from it. Before 17 XII closing the window threw the setting aside away and the bar
+   counted the request again, though he has the right to ignore one for weeks (an attack on the facts, 17 XII) */
+const KEY_CZ_POZ = 'jaskinia:czeka-pozniej';
+const czPozniejZapisane = () => { try { const o = JSON.parse(lsGet(KEY_CZ_POZ) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 function czPozniej() {
-  const s = new Set();
-  for (const sp of arr(store && store.spaces)) for (const w of Object.values(obj(sp.L && sp.L.wins))) if (w && w.type === 'czeka') for (const id of Object.keys(obj(w.st && w.st.pozniej))) s.add(id);
-  return s;
+  const s = new Map();
+  let okna = 0;
+  for (const sp of arr(store && store.spaces)) for (const w of Object.values(obj(sp.L && sp.L.wins))) if (w && w.type === 'czeka') { okna++; for (const [id, kiedy] of Object.entries(obj(w.st && w.st.pozniej))) s.set(id, kiedy); }
+  if (!okna) return new Set(Object.keys(czPozniejZapisane()));
+  const k = JSON.stringify(Object.fromEntries([...s].sort((a, b) => (a[0] < b[0] ? -1 : 1))));
+  if (k !== (CZ.pozZapis ??= lsGet(KEY_CZ_POZ))) { lsSet(KEY_CZ_POZ, k); CZ.pozZapis = k; }
+  return new Set(s.keys());
 }
 function czytajCzeka(force) {
   if (!hasMiejsce()) return Promise.resolve(null);
@@ -16922,8 +16931,8 @@ function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
   return czekaRuch(p, co, extra).then(({ status, odp }) => {
     if (status >= 200 && status < 300 && odp.ok !== false) {
       const przyjeta = co === 'przyjmij';
-      logEv(przyjeta ? t('propozycja przyjęta: {0}', p.od) : t('propozycja odrzucona: {0}', p.od));
-      jtoast(przyjeta ? t('Przyjęte: {0} od {1}. Leży teraz w domu.', m.coChce(p), p.od) : t('Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.', p.od), null, 9000);
+      logEv(przyjeta ? t('propozycja przyjęta: {0}', czKto(p.od)) : t('propozycja odrzucona: {0}', czKto(p.od)));
+      jtoast(przyjeta ? t('Przyjęte: {0} od {1}. Leży teraz w domu.', m.coChce(p), czKto(p.od)) : t('Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.', czKto(p.od)), null, 9000);
       CZ.mimo.delete(p.id);
       return czytajCzeka(true);
     }
@@ -16992,7 +17001,7 @@ function czekaWiersz(m, p, c, odlozona) {
   };
   return h('li', { class: 'cz-p' + (odlozona ? ' cz-odl' : '') },
     h('div', { class: 'sl-main' },
-      h('b', { class: 'cz-co', text: t('{0} proponuje {1}', p.od, m.coChce(p)) }),
+      h('b', { class: 'cz-co', title: p.od, text: t('{0} proponuje {1}', czKto(p.od), m.coChce(p)) }),
       h('small', { text: [m.gdzie(p, obsz), kiedy, p.powod ? t('powód agenta: {0}', p.powod) : ''].filter(Boolean).join(' · ') }),
       h('p', { class: 'uw-ans cz-zmieni', text: m.coZmieni(p, obsz) }),
       odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz, miejsceJa === true) + ' ' + m.coJesliNic(p) }),
@@ -17013,6 +17022,10 @@ function czekaWiersz(m, p, c, odlozona) {
         : h('button', { class: 'btn ghost', type: 'button', text: t('Nie teraz'), title: t('Odkłada bez odpowiedzi: przestaje liczyć się w pasku, na każdym urządzeniu; wraca jednym kliknięciem'), onclick: odloz }))
       : null);
 }
+/* who asks or proposes, under the name the Conversation gives him (55f-wolanie.js, wlZLoginu: agent-claude is „Claude”,
+   agent-gemini-neon-rodzynek is „Neon”); a signature with spaces (a proposal signed in a file) stays as it is. The atak
+   faktów, 17 XII: the window said „prosi agent-claude”, the login, not a name */
+const czKto = (od) => (typeof wlZLoginu === 'function' && /^[a-z0-9-]+$/.test(String(od || '')) ? wlZLoginu(od) : od);
 /* a request (prosba/1): what an agent asks of him, with the same four sentences the old file czeka.json had since 15 XI
    (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing: a patch (zmiany, since 17 XII)
    carrying only state zalatwiona and his answer if he wrote one, checked against the version he saw; "Nie teraz" is the
@@ -17026,8 +17039,8 @@ function czekaZalatw(m, p, anchor, odpowiedz = '') {
     .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
     .then(({ status, odp }) => {
       if (status >= 200 && status < 300 && odp.ok !== false) {
-        logEv(t('prośba załatwiona: {0}', p.od));
-        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', p.od) : t('Załatwione: prośba od {0} schodzi z listy.', p.od), null, 8000);
+        logEv(t('prośba załatwiona: {0}', czKto(p.od)));
+        jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), null, 8000);
         return czytajCzeka(true);
       }
       CZ.bledy.set(p.id, status === 401 || status === 403 ? t('Załatwia właściciel: wejdź swoim linkiem albo odciskiem.') + (odp.blad ? ' (' + odp.blad + ')' : '')
@@ -17065,7 +17078,7 @@ function czekaProsba(m, p, c, odlozona) {
   return h('li', { class: 'cz-p cz-prosba' + (odlozona ? ' cz-odl' : '') + (p.pilne ? ' cz-pilne' : '') },
     h('div', { class: 'sl-main' },
       h('b', { class: 'cz-co', text: p.tresc }),
-      h('small', { text: [t('prosi {0}', p.od), kiedy, p.pilne ? t('pilne') : ''].filter(Boolean).join(' · ') }),
+      h('small', { title: p.od, text: [t('prosi {0}', czKto(p.od)), kiedy, p.pilne ? t('pilne') : ''].filter(Boolean).join(' · ') }),
       odlozona ? null : zdanie('Czemu Ty:', p.dlaczego),
       odlozona ? null : zdanie('Jeśli nic:', p.jesliNic),
       odlozona ? null : zdanie('Jak:', p.jak),
@@ -17119,6 +17132,8 @@ function czekaRozmowa(c) {
   return sekcje;
 }
 function renderCzeka(box, c) {
+  // a new czeka window starts with what he set aside before, also in a window he has since closed
+  if (c.win.st && c.win.st.pozniej === undefined) { const z = czPozniejZapisane(); if (Object.keys(z).length) c.win.st.pozniej = z; }
   const body = h('div', { class: 'jk-pad cz-w' });
   let m = null;
   const draw = () => {
