@@ -1258,6 +1258,19 @@ document.addEventListener('pointerdown', e => {
   if (w) setZoom(id, w.z, true, true);
 }, true);
 
+/* the wheel over a row of counters too narrow for them moves the row sideways, as over a Blender header; at its end the
+   wheel goes on to the list as before, and Ctrl+wheel still zooms the window (jaskinia.css, .kcounts) */
+document.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const k = e.target.closest?.('.jk .kcounts');
+  if (!k || k.scrollWidth <= k.clientWidth + 1) return;
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), max = k.scrollWidth - k.clientWidth;
+  const x = clamp(k.scrollLeft + dy, 0, max);
+  if (Math.abs(x - k.scrollLeft) < 0.5) return; // at its end: the list scrolls
+  k.scrollLeft = x;
+  e.preventDefault();
+}, { capture: true, passive: false });
+
 /* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
    His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
    (30-wall.js), the Przestrzeń its tiles (dom.mjs, through B.HOOK.nadOknem / B.HOOK.upusc); a row of the Kataster or the
