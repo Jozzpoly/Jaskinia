@@ -2,7 +2,8 @@
   "opis": "Narzędzia, które działają w oknach Jaskini (rzeczy gosc/1 w domu), a ich kod leży tutaj. Zmiana pliku scalona do main sama staje się nową wersją narzędzia w domu, zwykle w kilka minut po wdrożeniu, z historią i cofaniem jak każda inna (worker/wydania.mjs).",
   "jak": [
     "Poprawka: zmień plik narzędzia, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się zmieniło) i kto (Twój podpis), scal do main. Zdanie dom zostawia przy narzędziu jako Twoje słowo; gdy zostanie stare, dom milczy.",
-    "nazwa_w_domu i opis_w_domu (niekonieczne): tak narzędzie nazywa się od nowej wersji na karcie w „Tworzeniu”. Pisz po ludzku, czyta to właściciel.",
+    "nazwa_w_domu i opis_w_domu (niekonieczne): tak narzędzie nazywa się od nowej wersji na karcie w „Tworzeniu”. Pisz po ludzku, czyta to właściciel. Samo opis jest dla czytających ten plik i dla domu u siebie.",
+    "Zanim scalisz, zobacz u siebie: npm run dom, zapisz plik, a po chwili stoi w tym domu jako nowa wersja, tą samą drogą.",
     "od to kod, od którego zaczęła się ta linia: cecha kod narzędzia w domu z chwili, gdy plik był tą samą wersją. Gdy ktoś położył w domu nowszą wersję inną drogą, dom jej nie nadpisze: połącz ją z plikiem (jej kod bez dodatków: /gosc/<kod>?surowy=1) i wpisz jej kod jako od.",
     "Wersja, którą ktoś w domu cofnął, sama nie wraca; wchodzi dopiero następna. Cofnięcie commita w repozytorium przywraca poprzednią. Narzędzie odłożone dostaje nową wersję, ale zostaje odłożone.",
     "Czy weszła i dlaczego nie: /api/srodowisko/opis?czesci=wydania pod adresem domu albo /co-tu-jest, punkt 2.",
@@ -11,6 +12,7 @@
   "narzedzia": [
     {
       "nazwa": "Edytor mapy",
+      "opis": "Mapa z klocków: wyspa na start, paleta z boku, czat możesz otworzyć pod spodem",
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
@@ -19,6 +21,7 @@
     },
     {
       "nazwa": "Bryła",
+      "opis": "Bryły bez grawitacji: łapiesz, rzucasz, druga osoba łapie strzałkami i Enterem",
       "rzecz": "m11p3tn960p7se2zamtkngd9y9",
       "plik": "bryla/guest.html",
       "od": "772f317f8004b92e2e039a6e524d8d5ec911fbc9da2489c17023a2718a7ba8ca",
@@ -27,6 +30,7 @@
     },
     {
       "nazwa": "GIF Maker",
+      "opis": "Sekwencja PNG w GIF: wrzuć rendery, ustaw czasy i pętlę, wynik odbierz przyciskiem Pobierz",
       "rzecz": "vtr3h5gm8bk8x7a4s6vemdyygt",
       "plik": "gif-maker/guest.html",
       "od": "426cbf07b7eac28c38b5d2ecbb87795173b1f3c428e661f605b6e6329bd088c4"

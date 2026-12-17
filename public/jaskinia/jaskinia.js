@@ -7232,7 +7232,7 @@ const EN = {
   'W oknie': 'In a window',
   'W nowej karcie': 'In a new tab',
   'wersja': 'version',
-  'zbudowana': 'built',
+  'wydana': 'released',
   'działa jako': 'runs as',
   'plik na tym urządzeniu': 'a file on this device',
   'własny serwer': 'your own server',
@@ -7241,7 +7241,7 @@ const EN = {
   'Jaskinia działa na Twoim serwerze.': 'Jaskinia runs on your server.',
   'cofnięte: {0}': 'undone: {0}',
   'ponowione: {0}': 'redone: {0}',
-  'Wersja Jaskini: {0}, zbudowana {1}': 'Jaskinia version {0}, built {1}',
+  'Wersja Jaskini: {0}, wydana {1}': 'Jaskinia version {0}, released {1}',
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
@@ -7449,7 +7449,7 @@ const EN = {
   'uwaga przypięta do tej chwili': 'a remark pinned to this moment',
   'Uwagi i paczka dla Claude\'a…': 'Remarks and the package for Claude…',
   'dziennik, wersja, urządzenie': 'log, version, device',
-  'zbudowana {0}': 'built {0}',
+  'wydana {0}': 'released {0}',
   'działa jako: {0}': 'runs as: {0}',
   'Kolory życia pokazują stan w chwili zrzutu, nie dziś: stary zrzut nie udaje, że projekty umarły. Czego nie ma w zrzucie, tego Jaskinia nie wie: commity zrobione później tu nie istnieją, a na Pulsie dni po zrzucie są zakreskowane.': 'Life colours show the state at the moment of the snapshot, not today: an old snapshot does not pretend that projects died. What is not in the snapshot, Jaskinia does not know: later commits do not exist here, and on the Pulse the days after the snapshot are hatched.',
   'układ: {0}': 'layout: {0}',
@@ -7633,7 +7633,7 @@ const EN = {
   'link bez celu: {0}': 'a link that goes nowhere: {0}', 'Nie znam projektu „{0}”.': 'I do not know the project “{0}”.', 'adres: {0}': 'address: {0}', 'Nie ma układu „{0}”.': 'There is no layout “{0}”.',
   'Dla agentów': 'For agents',
   'Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.': 'The same Jaskinia as plain text: for GPT reading through Opera, for Codex and for Claude. The working rules are in the AGENTS.md file of the Jaskinia repository, and the way in for agents is /llms.txt. This page only reads; Jozz decides.',
-  'Jaskinia {0}, zbudowana {1}, miejsce: {2}.': 'Jaskinia {0}, built {1}, place: {2}.', 'Układ na ekranie: {0} ({1}). Okna: {2}.': 'Layout on screen: {0} ({1}). Windows: {2}.',
+  'Jaskinia {0}, wydana {1}, miejsce: {2}.': 'Jaskinia {0}, released {1}, place: {2}.', 'Układ na ekranie: {0} ({1}). Okna: {2}.': 'Layout on screen: {0} ({1}). Windows: {2}.',
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
   'Jozz nie ma jeszcze notatek.': 'Jozz has no notes yet.', 'bez okna': 'without a window', 'Adresy': 'Addresses',
@@ -10896,7 +10896,7 @@ const SET_SECTIONS = {
           + ' ' + t('Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
-        h('li', null, h('span', { text: t('zbudowana') }), h('b', { text: builtShort() })),
+        h('li', null, h('span', { text: t('wydana') }), h('b', { text: builtShort() })),
         h('li', null, h('span', { text: t('działa jako') }), h('b', { text: t(PLACE_NAME[PLACE]) }))),
         h('p', { class: 'set-note', text: PLACE === 'plik' ? t('To plik na tym urządzeniu: nowa wersja Jaskini to nowy plik. Twój zapis zostaje w przeglądarce, ale jeśli nowa kopia go nie widzi, przenieś go eksportem i importem.') : PLACE === 'claude' ? t('Jaskinia działa w claude.ai: nowa wersja pojawia się pod tym samym linkiem.') : t('Jaskinia działa na Twoim serwerze.') })));
   },
@@ -11302,7 +11302,7 @@ const spaceName = sp => sp.preset && sp.name === PRESETS[sp.preset] ? t(sp.name)
 function buildChrome() {
   root = h('div', { class: 'jk' });
   const brand = h('button', { class: 'jk-brand', type: 'button', 'aria-haspopup': 'menu', title: t('Menu Jaskini: ustawienia, zapisane układy, kopie, kosz'), onclick: e => mainMenu(e.currentTarget) },
-    h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, zbudowana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
+    h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, wydana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => snapInfo(e.currentTarget) });
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -13192,7 +13192,7 @@ function snapInfo(anchor) {
     h('h3', { text: t('Skąd są dane') }),
     domowe ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co liczy sam z GitHuba, i z ostatniego pliku faktów starej Jaskini, który u siebie trzyma.'))
       : Z.blad_domu ? h('p', { class: 'warn', text: t('Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.', Z.blad_domu) }) : null,
-    h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
+    h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('wydana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
     // since 10 Dec (A1): when the house last confirmed the data with GitHub, and whether this page hears it live
     sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
       : h('p', null, kanalZdanie()),
@@ -20734,7 +20734,7 @@ function renderAgents(box, c) {
     sec(t('Dla agentów'),
       h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
       h('ul', null,
-        h('li', { text: t('Jaskinia {0}, zbudowana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
+        h('li', { text: t('Jaskinia {0}, wydana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
         h('li', { text: t('Stan z {0}, z tej karty tej przeglądarki ({1}). Inna przeglądarka, inny profil albo inny adres ma własną Jaskinię: ten tekst nie jest wspólną pamięcią.', isoLocal(Date.now()).slice(11, 19), location.origin === 'null' ? location.protocol : location.origin) }),
         h('li', { text: t('Układ na ekranie: {0} ({1}). Okna: {2}.', sp ? spaceName(sp) : '?', '#uklad~' + store.cur, winList.join(', ') || '—') }),
         h('li', { text: sel ? t('Zaznaczony projekt: {0} ({1}).', sel.name, '#repo~' + sel.name) : t('Nic nie jest zaznaczone.') }),
