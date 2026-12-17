@@ -11,9 +11,9 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
 process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e.message || e).split('\n')[0]); console.log(`${wyn.filter(Boolean).length}/${wyn.length}`); process.exitCode = 1; setTimeout(() => process.exit(1), 100); });
 
 const LISTA = { ok: true, czeka: 1, wpuszczeni: [
-  { rodzina: 'r-code', imie: 'agent-opus-code', program: 'Claude Code', dokad: 'http://127.0.0.1:33418/callback', od: '2026-12-17T09:26:00Z', ostatnio: '2026-12-17T10:38:00Z' },
-  { rodzina: 'r-claude', imie: 'agent-claude', program: 'Claude', dokad: 'https://claude.ai/api/mcp/auth_callback', od: '2026-12-17T10:12:00Z' },
-  { rodzina: 'r-stary', imie: 'agent-stary', program: 'próba', dokad: 'http://127.0.0.1:1/', od: '2026-12-09T10:00:00Z', odebrany: '2026-12-10T10:00:00Z', powod: 'koniec próby' },
+  { rodzina: 'r-code', imie: 'agent-opus-code', program: 'Claude Code', dokad: '127.0.0.1', od: '2026-12-17T09:26:00Z', ostatnio: '2026-12-17T10:38:00Z' },
+  { rodzina: 'r-claude', imie: 'agent-claude', program: 'Claude', dokad: 'claude.ai', od: '2026-12-17T10:12:00Z' },
+  { rodzina: 'r-stary', imie: 'agent-stary', program: 'próba', dokad: '127.0.0.1', od: '2026-12-09T10:00:00Z', odebrany: '2026-12-10T10:00:00Z', powod: 'koniec próby' },
 ] };
 
 async function kontekst(b, wlasciciel, opcje) {
@@ -28,7 +28,7 @@ async function kontekst(b, wlasciciel, opcje) {
       if (!wlasciciel) return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"blad":"najpierw wejdź jako właściciel"}' });
       const odp = {
         wpuszczeni: LISTA,
-        znajdz: { ok: true, prosba: 'p-1', kod: 'ABCD-1234', program: 'Claude', dokad: 'https://claude.ai/api/mcp/auth_callback', petla: false, imie: 'agent-claude-2' },
+        znajdz: { ok: true, prosba: 'p-1', kod: 'ABCD-1234', program: 'Claude', dokad: 'claude.ai', petla: false, imie: 'agent-claude-2' },
         wyzwanie: { ok: true, wyzwanie: 'AQIDBA', nazwa_strony: '127.0.0.1', wazne_ms: 60000 },
         zgoda: { ok: true, imie: 'agent-claude-2' },
         odmowa: { ok: true }, odbierz: { ok: true },
@@ -61,10 +61,14 @@ async function kontekst(b, wlasciciel, opcje) {
   ok('kto ma klucz: dwa żywe, jeden odebrany schowany niżej, zdanie o czekającej prośbie', lista.zywe.join(',') === 'agent-opus-code,agent-claude' && lista.odebrane === 1 && /Czeka 1 prośba o wejście/.test(lista.czeka), JSON.stringify(lista));
   const fokus = await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('wj-kod'));
   ok('po otwarciu okna można od razu pisać kod (fokus w polu)', fokus);
+  await okno().locator('details.wj-odebrane summary').click(); await p.waitForTimeout(200);
+  await p.evaluate(() => document.dispatchEvent(new Event('jk:wlasciciel'))); await p.waitForTimeout(700);
+  ok('odczyt bez zmian nie przerysowuje listy: rozwinięte „Odebrane klucze” zostają rozwinięte', await okno().locator('details.wj-odebrane[open]').count() === 1);
   await okno().locator('.wj-kod').fill('abcd-1234'); await okno().locator('.wj-kod').press('Enter'); await p.waitForTimeout(500);
   const karta = await okno().locator('.wj-karta').evaluate(k => ({ widac: !k.hidden, tekst: k.textContent }));
-  ok('Enter z kodem pokazuje kartę prośby: program, kod, adres odbiorcy', karta.widac && /Claude/.test(karta.tekst) && /ABCD-1234/.test(karta.tekst) && /claude\.ai\/api\/mcp\/auth_callback/.test(karta.tekst), karta.tekst.slice(0, 160));
-  ok('karta mówi słowami, co znaczy adres („zwykły adres konektora w Claude”) i że to nowy klucz obok agent-claude', /zwykły adres konektora w Claude/.test(karta.tekst) && /nowy klucz obok tego, który agent-claude już ma/.test(karta.tekst), karta.tekst.slice(0, 300));
+  ok('Enter z kodem pokazuje kartę prośby: program, kod, adres odbiorcy (dom podaje samą nazwę strony)', karta.widac && /Claude/.test(karta.tekst) && /ABCD-1234/.test(karta.tekst) && /claude\.ai/.test(karta.tekst), karta.tekst.slice(0, 160));
+  const uwagaAdresu = await okno().locator('.wj-karta .wj-uwaga').count();
+  ok('adres claude.ai słowami („Claude (czat, Cowork)”), bez żółtego alarmu, i nowy klucz obok agent-claude', /Claude \(czat, Cowork\)/.test(karta.tekst) && uwagaAdresu === 0 && /nowy klucz obok tego, który agent-claude już ma/.test(karta.tekst), karta.tekst.slice(0, 300));
   ok('szukanie poszło do drzwi znajdz z wpisanym kodem', posty.some(x => x.krok === 'znajdz' && x.cialo.kod === 'abcd-1234'));
   await okno().locator('.wj-karta .btn.hot').click(); await p.waitForTimeout(700);
   const zg = posty.find(x => x.krok === 'zgoda'), podpis = await p.evaluate(() => window.__podpis);

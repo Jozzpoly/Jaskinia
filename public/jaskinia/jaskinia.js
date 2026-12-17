@@ -21159,12 +21159,14 @@ function wejsciaStart() {
 }
 const wjGodz = (iso) => { try { return new Date(iso).toLocaleString(/^en/.test(document.documentElement.lang || '') ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return String(iso || ''); } };
 
-/* adres powrotu z oceną słowami: ten sam adres sprawdza dom, tu tylko mówimy, co znaczy */
+/* adres powrotu słowami. Dom (worker/agenci.mjs, opisProsby) podaje w `dokad` samą nazwę strony, a w `petla`, czy pełny
+   adres wraca na ten komputer; ścieżki twarz nie zna, więc nie mówi o niej nic (poprawka po Neonie i Muse, 17 XII: z pełnym
+   adresem w próbie okno pokazywało żółty alarm przy każdej prawdziwej prośbie) */
 function wjOcenAdres(dokad, petla) {
-  let u = null; try { u = new URL(String(dokad || '')); } catch { /* zostaje null */ }
-  if (!u) return { tekst: '', uwaga: t('Tego adresu nie da się odczytać. Wpuść tylko, jeśli wiesz, skąd ta prośba.') };
-  if (petla || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname)) return { tekst: t('program na komputerze, na którym otwarto prośbę (np. Claude Code)') };
-  if (u.hostname === 'claude.ai' && u.pathname.startsWith('/api/mcp/')) return { tekst: t('zwykły adres konektora w Claude (czat, Cowork)') };
+  const host = String(dokad || '').trim().toLowerCase();
+  if (petla || /^(127\.0\.0\.1|localhost|\[?::1\]?)$/.test(host)) return { tekst: t('program na komputerze, na którym otwarto prośbę (np. Claude Code)') };
+  if (!host || host === '?') return { tekst: '', uwaga: t('Dom nie podał, dokąd wraca ta prośba. Wpuść tylko, jeśli wiesz, skąd przyszła.') };
+  if (host === 'claude.ai') return { tekst: t('Claude (czat, Cowork); dom podaje tylko nazwę strony') };
   return { tekst: '', uwaga: t('Ten adres nie należy ani do Claude, ani do tego komputera: wpuść tylko, jeśli znasz program, który o to prosi.') };
 }
 function renderWejscia(box, c) {
@@ -21181,6 +21183,7 @@ function renderWejscia(box, c) {
   const czekaP = h('p', { class: 'set-note wj-czeka', hidden: true });
   const lista = h('section', { class: 'wj-s' });
   const odbierzTrwa = new Map(); // rodzina → chwila pierwszego kliku (drugi klik w 5 s odbiera)
+  let podpisListy = ''; // co lista pokazuje: odczyt co 2 min bez zmian nie przerysowuje jej pod palcem (Neon, 17 XII)
 
   const szukaj = async () => {
     powiedz('');
@@ -21245,9 +21248,13 @@ function renderWejscia(box, c) {
     }
     czekaP.hidden = !(ja && WJ.czeka);
     czekaP.textContent = WJ.czeka ? t('Czeka {0} o wejście. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.', tn(WJ.czeka, 'prośba', 'prośby', 'próśb')) : '';
-    if (!ja) { lista.replaceChildren(); return; }
-    if (WJ.blad) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
-    if (!WJ.lista) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
+    if (!ja) { podpisListy = ''; lista.replaceChildren(); return; }
+    if (WJ.blad) { podpisListy = ''; lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
+    if (!WJ.lista) { podpisListy = ''; lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
+    const podpis = JSON.stringify([WJ.lista, [...odbierzTrwa.keys()]]);
+    if (podpis === podpisListy) return;
+    podpisListy = podpis;
+    const odebraneOtwarte = !!lista.querySelector('details.wj-odebrane[open]');
     const zywe = WJ.lista.filter(w => !w.odebrany), odebrane = WJ.lista.filter(w => w.odebrany);
     const wiersz = (w) => {
       const kids = [h('div', { class: 'wj-kto' },
@@ -21281,7 +21288,7 @@ function renderWejscia(box, c) {
       h('h4', { text: t('Kto ma klucz') }, h('span', { class: 'cz-n', text: String(zywe.length) })),
       zywe.length ? h('ul', { class: 'set-list wj-list' }, zywe.map(wiersz)) : h('p', { class: 'set-note', text: t('Żaden agent nie ma teraz klucza.') }),
       zywe.length && typeof wlPrawoEl === 'function' ? h('p', { class: 'set-note', text: t('„Może budzić innych”: jego „@wake Imię” budzi wołanego od razu, jak Twoje. Bez tego wołany przeczyta słowo, gdy sam wstanie.') }) : null,
-      odebrane.length ? h('details', { class: 'wj-odebrane' }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
+      odebrane.length ? h('details', { class: 'wj-odebrane', open: odebraneOtwarte || null }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
     ].filter(Boolean));
   }
 
