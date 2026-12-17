@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-17T05:17Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -6277,7 +6277,11 @@ const DSHORT_EN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 const snapAgeDays = () => (Date.now() / 1000 - SNAP) / DAY;
 /* who this build is (the top bar shows it, so a screen recording names its own version) and where it runs:
    'plik' a downloaded file, 'web' a server of Jozz's own, 'claude' inside claude.ai (other sites cannot open in a window there) */
-const BUILD = (typeof JASK_BUILD !== 'undefined' && JASK_BUILD) || { v: '?', built: '', host: 'artifact' };
+const BUILD = { built: '', ...((typeof JASK_BUILD !== 'undefined' && JASK_BUILD) || { v: '?', host: 'artifact' }) };
+/* when this Jaskinia was released: said by the house that served the page (x-wdrozenie: "id time"), not written into the built
+   files, where one line with the time made every two branches of the face collide (17 Dec). Without the house: not known */
+const WYDANIE = /\s(\d{4}-\d\d-\d\dT\d\d:\d\d)/.exec(String(window.__JASK_WDROZENIE || ''));
+if (!BUILD.built && WYDANIE) BUILD.built = WYDANIE[1] + 'Z';
 const VER = 'v' + BUILD.v;
 const PLACE = B.RUNS_LOCAL ? 'plik' : B.HOSTED ? 'web' : 'claude';
 const PLACE_NAME = { plik: 'plik na tym urządzeniu', web: 'własny serwer', claude: 'claude.ai' };
@@ -7234,7 +7238,7 @@ const EN = {
   'W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.': 'Inside claude.ai games always open in a new tab: this page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, you can play in a window.',
   'W nowej karcie': 'In a new tab',
   'wersja': 'version',
-  'zbudowana': 'built',
+  'wydana': 'released',
   'działa jako': 'runs as',
   'plik na tym urządzeniu': 'a file on this device',
   'własny serwer': 'your own server',
@@ -7243,7 +7247,7 @@ const EN = {
   'Jaskinia działa na Twoim serwerze.': 'Jaskinia runs on your server.',
   'cofnięte: {0}': 'undone: {0}',
   'ponowione: {0}': 'redone: {0}',
-  'Wersja Jaskini: {0}, zbudowana {1}': 'Jaskinia version {0}, built {1}',
+  'Wersja Jaskini: {0}, wydana {1}': 'Jaskinia version {0}, released {1}',
   'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
   'To mnie uwiera': 'This bugs me',
   'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
@@ -7451,7 +7455,7 @@ const EN = {
   'uwaga przypięta do tej chwili': 'a remark pinned to this moment',
   'Uwagi i paczka dla Claude\'a…': 'Remarks and the package for Claude…',
   'dziennik, wersja, urządzenie': 'log, version, device',
-  'zbudowana {0}': 'built {0}',
+  'wydana {0}': 'released {0}',
   'działa jako: {0}': 'runs as: {0}',
   'Kolory życia pokazują stan w chwili zrzutu, nie dziś: stary zrzut nie udaje, że projekty umarły. Czego nie ma w zrzucie, tego Jaskinia nie wie: commity zrobione później tu nie istnieją, a na Pulsie dni po zrzucie są zakreskowane.': 'Life colours show the state at the moment of the snapshot, not today: an old snapshot does not pretend that projects died. What is not in the snapshot, Jaskinia does not know: later commits do not exist here, and on the Pulse the days after the snapshot are hatched.',
   'układ: {0}': 'layout: {0}',
@@ -7547,7 +7551,7 @@ const EN = {
   'Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.': 'A lab that knows the instrument contract tells Jaskinia who it is, what is happening in it and what its numbers are. Any other page works too, only silently. Jaskinia never restarts it on its own.',
   'Uruchom tu coś innego…': 'Run something else here…',
   'przyrząd: zmiana': 'instrument: change',
-  'Uruchom od nowa': 'Restart it',
+  'Uruchom od nowa': 'Restart it', 'Zacznij tę grę od nowa': 'Start this game over',
   'przeładuj stronę; jej własny zapis zostaje': 'reload the page; its own saved state stays',
   'Zacznij od czysta': 'Start clean',
   'wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć': 'clear what this window remembers in this browser and start the tool again; can be undone',
@@ -7636,7 +7640,7 @@ const EN = {
   'link bez celu: {0}': 'a link that goes nowhere: {0}', 'Nie znam projektu „{0}”.': 'I do not know the project “{0}”.', 'adres: {0}': 'address: {0}', 'Nie ma układu „{0}”.': 'There is no layout “{0}”.',
   'Dla agentów': 'For agents',
   'Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.': 'The same Jaskinia as plain text: for GPT reading through Opera, for Codex and for Claude. The working rules are in the AGENTS.md file of the Jaskinia repository, and the way in for agents is /llms.txt. This page only reads; Jozz decides.',
-  'Jaskinia {0}, zbudowana {1}, miejsce: {2}.': 'Jaskinia {0}, built {1}, place: {2}.', 'Układ na ekranie: {0} ({1}). Okna: {2}.': 'Layout on screen: {0} ({1}). Windows: {2}.',
+  'Jaskinia {0}, wydana {1}, miejsce: {2}.': 'Jaskinia {0}, released {1}, place: {2}.', 'Układ na ekranie: {0} ({1}). Okna: {2}.': 'Layout on screen: {0} ({1}). Windows: {2}.',
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
   'Jozz nie ma jeszcze notatek.': 'Jozz has no notes yet.', 'bez okna': 'without a window', 'Adresy': 'Addresses',
@@ -10301,10 +10305,15 @@ function renderGame(box, c) {
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
-    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
-    const e = attachLive(c, frame, r.pages, r.short, gosc);
-    // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-    box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
+    let x = wrocDoGry(c, box, r.pages); // he was here a moment ago: the same page, as he left it
+    if (!x) {
+      const frame = liveFrame(r.pages, `${r.short}: gra`, gosc), e = attachLive(c, frame, r.pages, r.short, gosc);
+      // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      box.append(x.el);
+    }
+    // the window turns to another project: this game waits aside (52-przyrzady.js, odlozGre)
+    c.onDispose(() => { const w = L.wins[c.id]; if (w && w.type === 'gra' && (w.pin || store.sel) !== r.name) odlozGre(x.e, x.el); });
     return;
   }
   const ch = (B.CH?.moved || []).find(m => m.repo === r.name);
@@ -10901,7 +10910,7 @@ const SET_SECTIONS = {
           + ' ' + t('Kilka kart Jaskini naraz scala swoje zmiany. Żeby przenieść Jaskinię, użyj eksportu (bez modeli). Dane o projektach strona czyta przy otwarciu: z GitHuba przez Miejsce i z pliku faktów; odświeżają się same.') })),
       setCard(t('Wersja'), h('ul', { class: 'set-facts' },
         h('li', null, h('span', { text: t('wersja') }), h('b', { text: 'Jaskinia ' + VER })),
-        h('li', null, h('span', { text: t('zbudowana') }), h('b', { text: builtShort() })),
+        h('li', null, h('span', { text: t('wydana') }), h('b', { text: builtShort() })),
         h('li', null, h('span', { text: t('działa jako') }), h('b', { text: t(PLACE_NAME[PLACE]) }))),
         h('p', { class: 'set-note', text: PLACE === 'plik' ? t('To plik na tym urządzeniu: nowa wersja Jaskini to nowy plik. Twój zapis zostaje w przeglądarce, ale jeśli nowa kopia go nie widzi, przenieś go eksportem i importem.') : PLACE === 'claude' ? t('Jaskinia działa w claude.ai: nowa wersja pojawia się pod tym samym linkiem.') : t('Jaskinia działa na Twoim serwerze.') })));
   },
@@ -11307,7 +11316,7 @@ const spaceName = sp => sp.preset && sp.name === PRESETS[sp.preset] ? t(sp.name)
 function buildChrome() {
   root = h('div', { class: 'jk' });
   const brand = h('button', { class: 'jk-brand', type: 'button', 'aria-haspopup': 'menu', title: t('Menu Jaskini: ustawienia, zapisane układy, kopie, kosz'), onclick: e => mainMenu(e.currentTarget) },
-    h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, zbudowana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
+    h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, wydana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
   const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => snapInfo(e.currentTarget) });
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -13273,7 +13282,7 @@ function snapInfo(anchor) {
     h('h3', { text: t('Skąd są dane') }),
     domowe ? h('p', null, t('Dokument złożył dom (Miejsce) z tego, co liczy sam z GitHuba, i z ostatniego pliku faktów starej Jaskini, który u siebie trzyma.'))
       : Z.blad_domu ? h('p', { class: 'warn', text: t('Dom nie podał danych ({0}), więc ta strona złożyła je sama z pliku starej Jaskini i spisu Miejsca.', Z.blad_domu) }) : null,
-    h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('zbudowana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
+    h('p', { class: 'hb-ver' }, h('b', { text: 'Jaskinia ' + VER }), ' · ' + t('wydana {0}', builtShort()) + ' · ' + t('działa jako: {0}', t(PLACE_NAME[PLACE]))),
     // since 10 Dec (A1): when the house last confirmed the data with GitHub, and whether this page hears it live
     sp ? h('p', null, t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0} ({1}).', sp.when, sp.ago) + ' ' + kanalZdanie())
       : h('p', null, kanalZdanie()),
@@ -14041,13 +14050,54 @@ function attachLive(c, frame, url, title, gosc) {
     przyLoad(e, Date.now());
     e.since = Date.now(); greetLive(e); liveChanged(e);
   });
-  c.onDispose(() => {
-    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
-    if (e.gosc) guestMemory?.splucz(id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
-    if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
-  });
+  liveOdejdzie(c, e);
   return e;
 }
+function liveOdejdzie(c, e) {
+  c.onDispose(() => {
+    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (e.gosc) guestMemory?.splucz(e.id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
+    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); }
+  });
+}
+/* ---------- a game put aside (17 Dec 2026) ----------
+   Astra built five blocks in Anvil, looked at another game in the same window, came back and found the three it starts with
+   (15 Dec; the same on the live Jaskinia on 17 Dec). Every change of the project threw the running page away. Now it steps aside:
+   it waits, hidden, in this very tab, and when he comes back to that game in that window it stands exactly as he left it.
+   A hidden page from elsewhere draws nothing and, in Chromium, plays nothing (LIVE_CICHO), so a game put aside costs its
+   memory and no more; the oldest goes first, and how many wait depends on the computer (odlozonych). Moving a frame without reloading it needs
+   moveBefore; a browser without it does what it did before. Only pages from elsewhere: a tool of the house keeps its work by
+   itself. Reloading the Jaskinia still starts a game anew: what outlives that is the game's own saving. */
+/* <odlozone> */
+const ODLOZONE = new Map(); // window id + address → { el, e }, the oldest first
+const odlozonych = () => phone ? 0 : (navigator.deviceMemory || 4) >= 8 ? 4 : 2; // he shows a few games to somebody and comes back to one; each holds its memory and its picture on the graphics card
+function sprzatnijOdlozone() {
+  for (const [k, x] of ODLOZONE) if (ODLOZONE.size > odlozonych() || !oknoStan(x.e.id)) { ODLOZONE.delete(k); x.el.remove(); }
+}
+function odlozGre(e, el) {
+  let polka = document.getElementById('jk-odlozone');
+  if (!polka) { polka = h('div', { id: 'jk-odlozone', hidden: true }); document.body.append(polka); }
+  if (e.gosc || !odlozonych() || !el.isConnected || typeof polka.moveBefore !== 'function') return false;
+  const k = e.id + '|' + e.url;
+  ODLOZONE.get(k)?.el.remove(); ODLOZONE.delete(k);
+  try { polka.moveBefore(el, null); } catch { return false; }
+  ODLOZONE.set(k, { el, e });
+  e.vis = false; liveTalk(e, { type: 'visible', visible: false });
+  sprzatnijOdlozone();
+  return true;
+}
+// the game this window put aside a while ago comes back into it: the same page, under a new strip
+function wrocDoGry(c, box, url) {
+  const k = c.id + '|' + url, x = ODLOZONE.get(k);
+  if (!x) return null;
+  ODLOZONE.delete(k);
+  try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  x.el.lastElementChild.replaceWith(liveBar(c, x.e));
+  requestAnimationFrame(liveVisibility);
+  return x;
+}
+/* </odlozone> */
 /* <powitanie> */
 /* A page says hello while it is still loading, so a hello that came before this load but after the navigation began is its
    own; one from a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent).
@@ -14225,6 +14275,7 @@ function remarkToLive(e, text, at) {
 }
 /* a lab may rest while its window is hidden (another layout, behind a maximized window, another window on the phone) */
 function liveVisibility() {
+  sprzatnijOdlozone(); // a window that is gone takes its games put aside with it
   for (const e of LIVE.values()) {
     const rt = RT.get(e.id);
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
@@ -14254,6 +14305,9 @@ function guestPath(u) { try { const x = new URL(u, location.href); return x.orig
    for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
 const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
+// a game he does not see does not play either (another tab, a game put aside): its picture stands still there anyway. Tried in
+// Edge 159: the sound is interrupted while the frame is hidden and goes on when it is back; other browsers ignore this line
+const LIVE_CICHO = "; media-playback-while-not-visible 'none'";
 /* <piaskownica> */
 /* What a framed page may do. A tool from the house: scripts only (GOSC_PIASKOWNICA). A page from elsewhere (his games, the first
    version an agent proposed for a project): everything a game needs, its own storage included, except one thing: it cannot
@@ -14272,7 +14326,7 @@ function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) });
 }
 
 function pobierzEksportGoscia(e) {
@@ -14313,6 +14367,8 @@ function liveBar(c, e, extUrl) {
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
   const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+    // a game comes back as he left it, so it needs a way to begin again
+    L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
     e.url === DEMO_URL || e.gosc ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
@@ -14688,6 +14744,8 @@ function hostWindow(e) {
     get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
     // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
     get znak() { return e.baza || null; }, get slad() { return e.sladTeraz || null; },
+    // which version of the tool writes: a version that saves work differently writes beside the old work, not over it (pamiec-okna.mjs, pkt 6)
+    get kod() { const k = /\/gosc\/([0-9a-f]{64})/.exec(e.url || ''); return k ? k[1] : null; },
     zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }
@@ -20822,7 +20880,7 @@ function renderAgents(box, c) {
     sec(t('Dla agentów'),
       h('p', { text: t('Ta sama Jaskinia jako zwykły tekst: dla GPT czytającego przez Operę, dla Codexa i dla Claude. Zasady pracy są w pliku AGENTS.md repozytorium Jaskini, a wejście dla agentów pod /llms.txt. Ta strona tylko czyta; decyzje podejmuje Jozz.') }),
       h('ul', null,
-        h('li', { text: t('Jaskinia {0}, zbudowana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
+        h('li', { text: t('Jaskinia {0}, wydana {1}, miejsce: {2}.', VER, BUILD.built || '?', t(PLACE_NAME[PLACE])) }),
         h('li', { text: t('Stan z {0}, z tej karty tej przeglądarki ({1}). Inna przeglądarka, inny profil albo inny adres ma własną Jaskinię: ten tekst nie jest wspólną pamięcią.', isoLocal(Date.now()).slice(11, 19), location.origin === 'null' ? location.protocol : location.origin) }),
         h('li', { text: t('Układ na ekranie: {0} ({1}). Okna: {2}.', sp ? spaceName(sp) : '?', '#uklad~' + store.cur, winList.join(', ') || '—') }),
         h('li', { text: sel ? t('Zaznaczony projekt: {0} ({1}).', sel.name, '#repo~' + sel.name) : t('Nic nie jest zaznaczone.') }),

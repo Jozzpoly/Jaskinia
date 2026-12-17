@@ -2,15 +2,18 @@
   "opis": "Narzędzia, które działają w oknach Jaskini (rzeczy gosc/1 w domu), a ich kod leży tutaj. Zmiana pliku scalona do main sama staje się nową wersją narzędzia w domu, zwykle w kilka minut po wdrożeniu, z historią i cofaniem jak każda inna (worker/wydania.mjs).",
   "jak": [
     "Poprawka: zmień plik narzędzia, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się zmieniło) i kto (Twój podpis), scal do main. Zdanie dom zostawia przy narzędziu jako Twoje słowo; gdy zostanie stare, dom milczy.",
-    "nazwa_w_domu i opis_w_domu (niekonieczne): tak narzędzie nazywa się od nowej wersji na karcie w „Tworzeniu”. Pisz po ludzku, czyta to właściciel.",
+    "nazwa_w_domu i opis_w_domu (niekonieczne): tak narzędzie nazywa się od nowej wersji na karcie w „Tworzeniu”. Pisz po ludzku, czyta to właściciel. Samo opis jest dla czytających ten plik i dla domu u siebie.",
+    "Zanim scalisz, zobacz u siebie: npm run dom, zapisz plik, a po chwili stoi w tym domu jako nowa wersja, tą samą drogą.",
     "od to kod, od którego zaczęła się ta linia: cecha kod narzędzia w domu z chwili, gdy plik był tą samą wersją. Gdy ktoś położył w domu nowszą wersję inną drogą, dom jej nie nadpisze: połącz ją z plikiem (jej kod bez dodatków: /gosc/<kod>?surowy=1) i wpisz jej kod jako od.",
-    "Wersja, którą ktoś w domu cofnął, sama nie wraca; wchodzi dopiero następna. Cofnięcie commita w repozytorium przywraca poprzednią. Narzędzie odłożone dostaje nową wersję, ale zostaje odłożone.",
+    "Gdy właściciel cofnie wersję (albo cały dom maszyną czasu), linia staje: nic więcej nie wchodzi samo, dopóki w jej wpisie nie dopiszesz cofniete z kodem tej wersji (co najmniej 12 znaków; dom podaje go w opisie). Tak mówisz, że wiesz o jego cofnięciu; ta wersja już nigdy sama nie wróci. Wersję cofniętą przez agenta dom pomija, a następna wchodzi. Wycofany commit przywraca poprzednią wersję, a dom mówi o tym jako o powrocie. Narzędzie odłożone dostaje nową wersję, ale zostaje odłożone.",
+    "kto to Twój podpis przy zdaniu co: zmieniasz co, wpisz siebie. Nazwa nadana narzędziu ręką zostaje: spis kładzie nazwa_w_domu tylko wtedy, gdy ją zmienisz.",
     "Czy weszła i dlaczego nie: /api/srodowisko/opis?czesci=wydania pod adresem domu albo /co-tu-jest, punkt 2.",
     "Nowe narzędzie w spisie: rzecz to jego identyfikator w domu (26 znaków), plik to ścieżka od public/narzedzia/, od to jego dzisiejsza cecha kod."
   ],
   "narzedzia": [
     {
       "nazwa": "Edytor mapy",
+      "opis": "Mapa z klocków: wyspa na start, paleta z boku, czat możesz otworzyć pod spodem",
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
@@ -19,6 +22,7 @@
     },
     {
       "nazwa": "Bryła",
+      "opis": "Bryły bez grawitacji: łapiesz, rzucasz, druga osoba łapie strzałkami i Enterem",
       "rzecz": "m11p3tn960p7se2zamtkngd9y9",
       "plik": "bryla/guest.html",
       "od": "772f317f8004b92e2e039a6e524d8d5ec911fbc9da2489c17023a2718a7ba8ca",
@@ -27,6 +31,7 @@
     },
     {
       "nazwa": "GIF Maker",
+      "opis": "Sekwencja PNG w GIF: wrzuć rendery, ustaw czasy i pętlę, wynik odbierz przyciskiem Pobierz",
       "rzecz": "vtr3h5gm8bk8x7a4s6vemdyygt",
       "plik": "gif-maker/guest.html",
       "od": "426cbf07b7eac28c38b5d2ecbb87795173b1f3c428e661f605b6e6329bd088c4"
@@ -36,6 +41,8 @@
       "rzecz": "1b0m22tzdhfbspz23g9rqk3b0e",
       "plik": "stol-materii/guest.html",
       "od": "19d345c6d6a352f6c054ec623f54a78513bb6a92e498586fa4de36e2128f5844",
+      "co": "pierścień i materia w locie zapisują się całe: po powrocie wraca każde ziarno, nie co drugie.",
+      "kto": "Opus Code",
       "nazwa_w_domu": "Stół Materii z orbitami",
       "opis_w_domu": "Piasek, woda, glina i głazy w pięciu grawitacjach. W Planecie rzucasz kule na orbitę, sypiesz pierścienie i wybijasz kratery."
     }

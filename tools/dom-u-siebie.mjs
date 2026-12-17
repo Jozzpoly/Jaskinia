@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+// Jaskinia u siebie (17 XII 2026, Opus Code). Status: próba (TYMCZASOWE.md).
+//
+//   npm run dom                                         cała Jaskinia na http://127.0.0.1:8931
+//   npm run dom -- --port 8940 --od-nowa --bez-sieci    inny port, pusty dom, bez jednego wyjścia do sieci
+//
+// Po co. Kto tu przychodzi, ma móc otworzyć Jaskinię, zepsuć ją i zobaczyć skutek, zanim cokolwiek dotknie domu właściciela
+// i wspólnej dobowej puli bazy (AGENTS.md). Do 17 XII każda linia sklejała sobie taki dom sama i trzymała go u siebie.
+//
+// Co to jest. Ten sam Worker (worker/index.mjs), ten sam obiekt domu (worker/miejsce-do.mjs) i te same strony z public/, tylko
+// baza jest z node:sqlite, z granicami bazy Cloudflare. Narzędzia ze spisu public/narzedzia/wydania.json wchodzą tą samą drogą
+// co po wydaniu: zapisz plik, a po chwili stoi w domu jego nowa wersja, z historią i cofaniem. Zmiana w twarz/ buduje twarz od
+// nowa (odśwież stronę), zmiana w worker/ wymaga uruchomienia od nowa. Dane leżą w .dom/ i przeżywają Ctrl+C.
+//
+// Czego nie oddaje: kosztu w wierszach (x-koszt stoi na zerze), uśpienia obiektu, maszyny czasu i limitów konta. Do sieci
+// wychodzi raz na dobę po jeden publiczny plik: spis projektów, z którego dom bierze fakty, gdy GitHub mu odmawia.
+import { createServer } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, watch } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join, normalize, dirname, extname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const KORZEN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC = join(KORZEN, 'public'), SPIS = '/narzedzia/wydania.json';
+const FAKTY = 'https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json';
+const DOBA_MS = 24 * 3600e3;
+const WLASCICIEL = 'probny-wlasciciel', AGENT = 'agent-probny';
+const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
+const odcisk = (t) => createHash('sha256').update(t).digest('hex');
+const czytajJson = (plik, brak) => { try { return JSON.parse(readFileSync(plik, 'utf8')); } catch { return brak; } };
+const modul = (sciezka) => import(pathToFileURL(join(KORZEN, sciezka)).href);
+
+// Kanał na żywo: Node nie pozwala zbudować odpowiedzi 101 i nie zna pary gniazd, które w Cloudflare dostaje obiekt domu.
+function udawajCloudflare() {
+  const R = globalThis.Response;
+  if (R.zKanalem) return;
+  globalThis.Response = class extends R {
+    static zKanalem = true;
+    constructor(cialo, init = {}) {
+      if (init && init.status === 101) { super(null, { ...init, status: 200 }); this._kanal = true; this.webSocket = init.webSocket; } else super(cialo, init);
+    }
+    get status() { return this._kanal ? 101 : super.status; }
+  };
+  class Koniec {
+    constructor() { this.kolejka = []; this._odbior = null; this.zamkniete = false; }
+    // dom mówi do gniazda od razu po przyjęciu, zanim serwer podepnie przewód: to czeka w kolejce
+    set naWiadomosc(f) { this._odbior = f; if (f) for (const t of this.kolejka.splice(0)) f(t); }
+    przyjmij(t) { if (this._odbior) this._odbior(t); else this.kolejka.push(t); }
+    send(t) { if (!this.zamkniete && this.drugi) this.drugi.przyjmij(String(t)); }
+    close(kod = 1000, powod = '') { if (this.zamkniete) return; this.zamkniete = true; this.drugi?.naZamkniecie?.(kod, powod); }
+    serializeAttachment(s) { this.zalacznik = JSON.parse(JSON.stringify(s)); }
+    deserializeAttachment() { return this.zalacznik ?? null; }
+  }
+  globalThis.WebSocketPair = class { constructor() { const a = new Koniec(), b = new Koniec(); a.drugi = b; b.drugi = a; this[0] = a; this[1] = b; } };
+  globalThis.WebSocketRequestResponsePair = class { constructor(pytanie, odpowiedz) { this.pytanie = pytanie; this.odpowiedz = odpowiedz; } };
+}
+
+// Sieć domu: plik faktów z pamięci .dom/ (najwyżej dobę stary), GitHub odmawia jak adresom Cloudflare bez tokena, a reszta nie
+// istnieje. Przeglądarka otwiera gry spod ich własnych adresów sama; to jej sieć, nie domu.
+function zamknijSiec(katalog, siec, mow) {
+  const prawdziwy = globalThis.fetch, plik = katalog && join(katalog, 'library.json');
+  let pamiec = plik ? czytajJson(plik, null) : null;
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (co, opcje) => {
+    const adres = String(co instanceof Request ? co.url : co);
+    if (/^http:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(adres)) return prawdziwy(co, opcje);
+    if (adres === FAKTY) {
+      if (siec && !(pamiec && Date.now() - pamiec.kiedy < DOBA_MS)) {
+        try {
+          const o = await prawdziwy(FAKTY);
+          if (!o.ok) throw new Error('odpowiedź ' + o.status);
+          pamiec = { kiedy: Date.now(), dane: await o.json() };
+          if (plik) writeFileSync(plik, JSON.stringify(pamiec));
+        } catch (e) { mow(`spisu projektów nie udało się pobrać (${e.message})` + (pamiec ? '; biorę ostatni znany' : '; Jaskinia stanie bez projektów')); }
+      }
+      return pamiec ? json(pamiec.dane) : json({ message: 'nie ma' }, 404);
+    }
+    if (adres.startsWith('https://api.github.com/')) return json({ message: 'dom u siebie nie pyta GitHuba' }, 403);
+    throw new Error('dom u siebie nie wychodzi do sieci: ' + adres.slice(0, 120));
+  };
+  return () => { globalThis.fetch = prawdziwy; };
+}
+
+// Stawia dom. `katalog`: gdzie leżą dane (null: wszystko w pamięci). `nakladka`: treść zamiast pliku z public/, dla sprawdzianów.
+export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec = true, nakladka = new Map(), mow = () => {} } = {}) {
+  udawajCloudflare();
+  if (katalog) mkdirSync(katalog, { recursive: true });
+  const trwale = (nazwa, brak) => (katalog ? czytajJson(join(katalog, nazwa), brak) : brak), zapisz = (nazwa, o) => { if (katalog) writeFileSync(join(katalog, nazwa), JSON.stringify(o, null, 1)); };
+  const otworzSiec = zamknijSiec(katalog, siec, mow);
+  const worker = (await modul('worker/index.mjs')).default, { Miejsce } = await modul('worker/miejsce-do.mjs'), { sqlZNode } = await modul('worker/sql-node.mjs'), { noweZaproszenie } = await modul('tools/zaproszenie.mjs');
+
+  // klucze tylko tego domu, losowane przy pierwszym uruchomieniu; klucza właściciela nie zna nikt, wchodzi się przez /__dom/wejdz
+  const klucze = trwale('klucze.json', null) || { agent: randomBytes(24).toString('base64url') };
+  zapisz('klucze.json', klucze);
+  // narzędzie z repozytorium -> jego rzecz i pierwszy kod w tym domu (żywy dom ma inne identyfikatory niż ten)
+  const tutaj = trwale('narzedzia.json', {});
+
+  const plikPublic = async (sciezka) => {
+    if (nakladka.has(sciezka)) return Buffer.from(nakladka.get(sciezka));
+    const plik = normalize(join(PUBLIC, sciezka));
+    if (!plik.startsWith(normalize(PUBLIC))) return null;
+    try { return await readFile(plik); } catch { return null; }
+  };
+  const ASSETS = { fetch: async (zadanie) => {
+    const u = new URL(zadanie.url), sciezka = decodeURIComponent(u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname);
+    let dane = await plikPublic(sciezka);
+    if (!dane) return new Response('Nie znaleziono', { status: 404 });
+    // dom czyta ten sam spis co żywy, tylko z identyfikatorami, które narzędzia dostały tutaj
+    if (sciezka === SPIS) { const s = JSON.parse(dane); s.narzedzia = s.narzedzia.filter((w) => tutaj[w.rzecz]).map((w) => ({ ...w, ...tutaj[w.rzecz] })); dane = JSON.stringify(s); }
+    return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
+  } };
+
+  const gniazda = new Set(), pamiec = trwale('pamiec.json', {}), db = new DatabaseSync(katalog ? join(katalog, 'dom.sqlite') : ':memory:');
+  let alarm = null, autoPing = null, m = null, zamkniety = false;
+  const wydanie = () => ({ id: randomBytes(8).toString('hex'), tag: 'u-siebie', timestamp: new Date().toISOString() });
+  const sql = sqlZNode(db);
+  const ctx = {
+    storage: {
+      sql, transactionSync: (fn) => sql.transakcja(fn),
+      get: async (k) => pamiec[k], put: async (k, v) => { pamiec[k] = v; zapisz('pamiec.json', pamiec); }, delete: async (k) => { delete pamiec[k]; zapisz('pamiec.json', pamiec); },
+      getAlarm: async () => alarm?.kiedy ?? null,
+      setAlarm: async (t) => { clearTimeout(alarm?.id); if (zamkniety) return; alarm = { kiedy: t, id: setTimeout(() => { alarm = null; m.alarm().catch((e) => mow('alarm domu: ' + e.message)); }, Math.max(0, t - Date.now())) }; },
+    },
+    acceptWebSocket: (ws) => { gniazda.add(ws); },
+    getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
+    setWebSocketAutoResponse: (para) => { autoPing = para; },
+  };
+  const env = {
+    WLASCICIEL, KLUCZE: JSON.stringify({ [WLASCICIEL]: odcisk(randomBytes(32).toString('hex')), [AGENT]: odcisk(klucze.agent) }),
+    OBSERWATOR: 'tak', OBSERWATOR_BIBLIOTEKA: FAKTY, WERSJA_KODU: wydanie(), ASSETS,
+    MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => m.fetch(z) }) },
+  };
+  m = new Miejsce(ctx, env);
+
+  let adres = '';
+  const zapytaj = (sciezka, opcje = {}) => worker.fetch(new Request(adres + sciezka, opcje), env, { waitUntil: () => {} });
+  const ruchAgenta = async (sciezka, cialo, typ) => {
+    const o = await (await zapytaj(sciezka, { method: 'POST', headers: { authorization: 'Bearer ' + klucze.agent, 'content-type': typ }, body: cialo })).json();
+    if (!o.ok) throw new Error(o.blad || JSON.stringify(o).slice(0, 200));
+    return o;
+  };
+
+  // Narzędzia: nowy wpis w spisie dostaje tu swoją rzecz, a zmieniony plik wchodzi drogą wydań, jak w żywym domu po wdrożeniu.
+  async function odswiezNarzedzia() {
+    const spis = JSON.parse(await plikPublic(SPIS)).narzedzia;
+    for (const w of spis) {
+      if (tutaj[w.rzecz]) continue;
+      const plik = await plikPublic('/narzedzia/' + w.plik);
+      if (!plik) { mow(`${w.nazwa}: nie ma pliku public/narzedzia/${w.plik}`); continue; }
+      const op = 'u-siebie-' + randomBytes(8).toString('hex');
+      const kod = (await ruchAgenta('/api/srodowisko/kod?op=' + op, plik, 'text/html')).zapis;
+      const r = await ruchAgenta('/api/srodowisko/ruch', JSON.stringify({ op: op + '-rzecz', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: w.nazwa_w_domu || w.nazwa, opis: w.opis_w_domu || w.opis || '', umowa: 'okno/2', kod } }), 'application/json');
+      tutaj[w.rzecz] = { rzecz: r.rzecz, od: kod };
+      zapisz('narzedzia.json', tutaj);
+    }
+    env.WERSJA_KODU = wydanie();
+    await m.alarm();
+    return (await (await zapytaj('/api/srodowisko/opis?czesci=wydania')).json()).wydania;
+  }
+
+  // Wejście właściciela: prawdziwe drzwi i prawdziwe jednorazowe zaproszenie, tylko bez przepisywania linku.
+  async function wejdz(ciastko) {
+    const z = noweZaproszenie(1);
+    env.ZAPROSZENIE_WLASCICIELA = z.wartosc;
+    return zapytaj('/api/drzwi/link', { method: 'POST', headers: { origin: adres, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(ciastko ? { cookie: ciastko } : {}) }, body: JSON.stringify({ zaproszenie: z.zeton, nazwa: 'dom u siebie' }) });
+  }
+
+  const zadanieZ = async (z) => {
+    const naglowki = new Headers(), kawalki = [];
+    for (const [n, w] of Object.entries(z.headers)) if (typeof w === 'string') naglowki.set(n, w);
+    if (z.method !== 'GET' && z.method !== 'HEAD') for await (const k of z) kawalki.push(k);
+    return new Request('http://' + (z.headers.host || new URL(adres).host) + z.url, { method: z.method, headers: naglowki, body: kawalki.length ? Buffer.concat(kawalki) : undefined });
+  };
+  const serwer = createServer(async (z, odp) => {
+    try {
+      if (z.url === '/__dom/wejdz') {
+        const o = await wejdz(z.headers.cookie), ciastka = o.headers.getSetCookie();
+        if (!o.ok) { odp.writeHead(o.status, { 'content-type': 'text/plain; charset=utf-8' }); odp.end(await o.text()); return; }
+        odp.writeHead(302, { location: '/jaskinia/', 'cache-control': 'no-store', ...(ciastka.length ? { 'set-cookie': ciastka } : {}) }); odp.end(); return;
+      }
+      const o = await worker.fetch(await zadanieZ(z), env, { waitUntil: () => {} });
+      const naglowki = Object.fromEntries(o.headers), ciastka = o.headers.getSetCookie();
+      if (ciastka.length) naglowki['set-cookie'] = ciastka;
+      odp.writeHead(o.status, naglowki);
+      odp.end(z.method === 'HEAD' ? undefined : Buffer.from(await o.arrayBuffer()));
+    } catch (e) {
+      mow(`${z.method} ${z.url}: ${(e && e.stack) || e}`);
+      if (!odp.headersSent) odp.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+      odp.end('dom u siebie: ' + String((e && e.message) || e));
+    }
+  });
+
+  // Najmniejszy WebSocket (RFC 6455), tylko krótkie ramki tekstowe: kanał, którym dom mówi stronom, że coś się zmieniło.
+  const ramka = (tekst, kod = 1) => {
+    const t = Buffer.isBuffer(tekst) ? tekst : Buffer.from(tekst, 'utf8'), n = t.length, dluga = Buffer.alloc(10);
+    if (n < 126) return Buffer.concat([Buffer.from([0x80 | kod, n]), t]);
+    if (n < 65536) return Buffer.concat([Buffer.from([0x80 | kod, 126, n >> 8, n & 255]), t]);
+    dluga[0] = 0x80 | kod; dluga[1] = 127; dluga.writeBigUInt64BE(BigInt(n), 2);
+    return Buffer.concat([dluga, t]);
+  };
+  const przewody = new Set();
+  serwer.on('upgrade', async (z, przewod) => {
+    przewody.add(przewod); przewod.on('error', () => {}); przewod.on('close', () => przewody.delete(przewod));
+    try {
+      const o = await worker.fetch(await zadanieZ(z), env, { waitUntil: () => {} });
+      if (o.status !== 101 || !o.webSocket) { przewod.end(`HTTP/1.1 ${o.status} Odmowa\r\nconnection: close\r\n\r\n`); return; }
+      const klient = o.webSocket, wDomu = klient.drugi;
+      przewod.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(z.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
+      klient.naWiadomosc = (t) => { if (przewod.writable) przewod.write(ramka(t)); };
+      klient.naZamkniecie = (kod, powod) => { const b = Buffer.alloc(2 + Buffer.byteLength(powod)); b.writeUInt16BE(kod); b.write(powod, 2); if (przewod.writable) przewod.end(ramka(b, 8)); };
+      const koniec = async () => { if (wDomu.zamkniete) return; wDomu.zamkniete = true; gniazda.delete(wDomu); try { await m.webSocketClose(wDomu); } catch { /* dom już wie */ } };
+      przewod.on('close', koniec);
+      let bufor = Buffer.alloc(0);
+      przewod.on('data', async (dane) => {
+        bufor = Buffer.concat([bufor, dane]);
+        while (bufor.length >= 2) {
+          const kod = bufor[0] & 15, maska = (bufor[1] & 128) !== 0;
+          let n = bufor[1] & 127, i = 2;
+          if (n === 126) { if (bufor.length < 4) return; n = bufor.readUInt16BE(2); i = 4; } else if (n === 127) { if (bufor.length < 10) return; n = Number(bufor.readBigUInt64BE(2)); i = 10; }
+          const koniecRamki = i + (maska ? 4 : 0) + n;
+          if (bufor.length < koniecRamki) return;
+          const klucz = maska ? bufor.subarray(i, i + 4) : null, tresc = Buffer.from(bufor.subarray(koniecRamki - n, koniecRamki));
+          if (klucz) for (let k = 0; k < n; k++) tresc[k] ^= klucz[k & 3];
+          bufor = bufor.subarray(koniecRamki);
+          if (kod === 8) { if (przewod.writable) przewod.end(ramka(tresc, 8)); await koniec(); return; }
+          if (kod === 9) { przewod.write(ramka(tresc, 10)); continue; }
+          if (kod !== 1) continue;
+          const tekst = tresc.toString('utf8');
+          if (autoPing && tekst === autoPing.pytanie) { przewod.write(ramka(autoPing.odpowiedz)); continue; }
+          try { await m.webSocketMessage(wDomu, tekst); } catch (e) { mow('kanał: ' + e.message); }
+        }
+      });
+    } catch (e) { mow('kanał: ' + ((e && e.message) || e)); przewod.destroy(); }
+  });
+
+  await new Promise((ok, nie) => { serwer.once('error', nie); serwer.listen(port, '127.0.0.1', ok); });
+  adres = 'http://127.0.0.1:' + serwer.address().port;
+  await zapytaj('/co-tu-jest'); // dom poznaje swój adres i zasiewa się
+  const narzedzia = await odswiezNarzedzia();
+  await m.alarm(); // następne obudzenie bierze fakty o projektach
+
+  return {
+    adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj,
+    async zamknij() {
+      zamkniety = true; clearTimeout(alarm?.id);
+      for (const p of przewody) p.destroy();
+      await new Promise((ok) => { serwer.close(ok); serwer.closeAllConnections(); });
+      db.close(); otworzSiec();
+    },
+  };
+}
+
+// Woła `co` raz, pół sekundy po ostatniej zmianie w katalogu: edytory zapisują jeden plik kilkoma ruchami.
+function pilnuj(katalog, co) {
+  let zegar = null, trwa = Promise.resolve();
+  watch(join(KORZEN, katalog), { recursive: true }, (_, plik) => { clearTimeout(zegar); zegar = setTimeout(() => { trwa = trwa.then(() => co(plik)).catch((e) => console.log(`${katalog}: ${e.message}`)); }, 500); });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const a = process.argv.slice(2), jest = (x) => a.includes(x), po = (x, brak) => (jest(x) ? a[a.indexOf(x) + 1] : brak);
+  const KATALOG = join(KORZEN, '.dom'), godzina = () => new Date().toTimeString().slice(0, 8), mow = (t) => console.log(`${godzina()}  ${t}`);
+  if (jest('--od-nowa')) rmSync(KATALOG, { recursive: true, force: true });
+  const { zbuduj } = await modul('tools/twarz-zbuduj.mjs');
+  const twarz = () => {
+    const rozne = Object.entries(zbuduj()).filter(([n, t]) => { const p = join(PUBLIC, 'jaskinia', n); return !existsSync(p) || readFileSync(p, 'utf8') !== t; });
+    for (const [n, t] of rozne) { const p = join(PUBLIC, 'jaskinia', n); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, t); }
+    return rozne.map(([n]) => n);
+  };
+  const zbudowane = twarz();
+  let dom;
+  try { dom = await postaw({ port: Number(po('--port', 8931)), siec: !jest('--bez-sieci'), mow }); } catch (e) {
+    console.error(e.code === 'EADDRINUSE' ? `Port ${e.port} jest zajęty: podaj inny, np. npm run dom -- --port ${e.port + 1}` : e.stack);
+    process.exit(1);
+  }
+  const stan = (w) => w.narzedzia.map((n) => `${n.nazwa}: ${n.stan}${n.czemu ? ' (' + n.czemu + ')' : ''}`).join(', ');
+  console.log([
+    '', `Jaskinia stoi u Ciebie: ${dom.adres}/jaskinia/ (tak widzi ją gość)`,
+    `Wejdź jako właściciel:  ${dom.adres}/__dom/wejdz`,
+    `Klucz agenta, tylko do tego domu: ${dom.kluczAgenta}`, `  (nagłówek Authorization: Bearer …; drzwi do ruchu i wtyczka: ${dom.adres}/co-tu-jest)`,
+    `Narzędzia: ${stan(dom.narzedzia)}`, zbudowane.length ? `Twarz zbudowana od nowa: ${zbudowane.join(', ')}` : 'Twarz odpowiada źródłom.',
+    'Zapisz plik w public/narzedzia/, a po chwili stanie w domu jako nowa wersja. Zapisz w twarz/ i odśwież stronę. Po zmianie w worker/ uruchom od nowa.',
+    'Dane zostają w .dom/; pusty dom: npm run dom -- --od-nowa. Koniec: Ctrl+C.', '',
+  ].join('\n'));
+  pilnuj('public/narzedzia', async () => mow('narzędzia: ' + stan(await dom.odswiezNarzedzia())));
+  pilnuj('twarz', () => { const co = twarz(); if (co.length) mow('twarz zbudowana (' + co.join(', ') + '): odśwież stronę'); });
+  pilnuj('worker', (plik) => { if (!/\.test\.mjs$/.test(String(plik))) mow(`zmienił się kod domu (${plik}): uruchom od nowa, dane zostaną`); });
+  process.on('SIGINT', async () => { await dom.zamknij(); process.exit(0); });
+}

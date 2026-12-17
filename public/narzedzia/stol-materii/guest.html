@@ -487,17 +487,23 @@
     }
     ziaren = 0;
   }
-  // zapis: w jednej liczbie całkowitej położenie razy 10 albo prędkość razy 100, po cztery na ziarno
+  // zapis: w jednej liczbie całkowitej położenie razy 10 albo prędkość razy 100, po cztery na ziarno. Od 17 XII 2026 liczby leżą jako
+  // 16-bitowe w base64 (p64, m64, w64), więc wszystkie 2400 ziaren mieści się w zapisie pracy (64 KB); do tego dnia ponad 1500 ziaren
+  // zapis brał co drugie i pierścień wracał o połowę mniejszy (niezależny atak, 17 XII). Dawny zapis w liczbach dalej się wczytuje.
   const LITERY_ZIAREN = { p: PIASEK, m: MOKRY, w: WODA };
+  const w16 = (v) => Math.max(-32768, Math.min(32767, Math.round(v)));
+  function doB64(liczby) { const u8 = new Uint8Array(Int16Array.from(liczby).buffer); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  function zB64(s) { try { const b = atob(s), u8 = new Uint8Array(b.length & ~1); for (let i = 0; i < u8.length; i++) u8[i] = b.charCodeAt(i); return Array.from(new Int16Array(u8.buffer)); } catch { return []; } }
   function zapiszZiarna() {
-    const w = { opis: 'materia w locie, po cztery liczby: x*10, y*10, vx*100, vy*100', p: [], m: [], w: [] }, co = Math.max(1, Math.ceil(ziaren / 1500));
-    for (let i = 0; i < ziaren; i += co) for (const [l, t] of Object.entries(LITERY_ZIAREN)) if (zt[i] === t) w[l].push(Math.round(zx[i] * 10), Math.round(zy[i] * 10), Math.round(zvx[i] * 100), Math.round(zvy[i] * 100));
+    const w = { opis: 'materia w locie: dla każdej materii liczby 16-bitowe w base64, po cztery na ziarno: x*10, y*10, vx*100, vy*100' }, l16 = { p: [], m: [], w: [] };
+    for (let i = 0; i < ziaren; i++) for (const [l, t] of Object.entries(LITERY_ZIAREN)) if (zt[i] === t) l16[l].push(w16(zx[i] * 10), w16(zy[i] * 10), w16(zvx[i] * 100), w16(zvy[i] * 100));
+    for (const l of Object.keys(l16)) if (l16[l].length) w[l + '64'] = doB64(l16[l]);
     return w;
   }
   function wczytajZiarna(o) {
     ziaren = 0;
     if (!o || typeof o !== 'object') return;
-    for (const [l, t] of Object.entries(LITERY_ZIAREN)) { const a = Array.isArray(o[l]) ? o[l] : []; for (let i = 0; i + 3 < a.length; i += 4) if ([0, 1, 2, 3].every((k) => Number.isFinite(a[i + k]))) dodajZiarno(a[i] / 10, a[i + 1] / 10, a[i + 2] / 100, a[i + 3] / 100, t); }
+    for (const [l, t] of Object.entries(LITERY_ZIAREN)) { const a = Array.isArray(o[l]) ? o[l] : typeof o[l + '64'] === 'string' ? zB64(o[l + '64']) : []; for (let i = 0; i + 3 < a.length; i += 4) if ([0, 1, 2, 3].every((k) => Number.isFinite(a[i + k]))) dodajZiarno(a[i] / 10, a[i + 1] / 10, a[i + 2] / 100, a[i + 3] / 100, t); }
   }
 
   // Ręka porusza się zwykle dwa razy szybciej, niż trzeba na orbitę, więc rzut tłumaczy się z siły, nie wprost: lekkie

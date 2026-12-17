@@ -220,6 +220,11 @@ test('SA8d. w liście zmian widać, kto mówi: słowo przyniesione plikiem niesi
   assert.equal(po('obserwator').podpis, 'Opus Code'); assert.equal(po('agent-muse-2').podpis, undefined);
   assert.ok(d.zmiany.ukryte > 0); assert.match(d.zmiany.ukryte_znaczy, /obszarach, których nie widzisz/);
   assert.match((await pytaj('agent-krzemien', '/co-tu-jest')).tekst, /Opus Code \(z pliku, przez obserwator\) dołożył/);
+  // podpis jest z wersji położonej tym aktem: rzecz zmieniona potem przez kogoś innego nie przepisuje autora wstecz (atak, 17 XII 2026)
+  const slowoZPliku = d.zmiany.lista.find((z) => z.kto === 'obserwator' && z.rodzaj === 'slowo/1').id, r = s.rzecz(slowoZPliku);
+  ok(await ruch('agent-muse-2', { co: 'poloz', rodzaj: 'slowo/1', rzecz: r.id, wersja: r.wersja, obszar: r.obszar, cechy: { ...r.cechy, od: 'Neon' } }));
+  const d2 = opisDane(s.dla('agent-krzemien'), { kto: 'agent-krzemien' });
+  assert.equal(d2.zmiany.lista.find((z) => z.kto === 'obserwator' && z.id === slowoZPliku).podpis, 'Opus Code');
 });
 
 test('SA9. koszt: skrzynka pytana od ostatniego aktu idzie po indeksie aktu, pusta odpowiedź twarzy nie doczytuje niczego, a start agenta liczy tylko swoje części', async () => {

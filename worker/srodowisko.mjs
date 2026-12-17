@@ -449,11 +449,10 @@ export class Srodowisko {
     const mapa = new Map();
     if (!lista.length) return mapa;
     const zle = dla === undefined ? null : this._niewidoczneDla(dla);
-    // Po sto naraz: SQLite ma granicę liczby parametrów, a sto pytań zamiast stu zapytań i tak jest całą wygraną.
-    for (let i = 0; i < lista.length; i += 100) {
-      const czesc = lista.slice(i, i + 100);
-      const pyt = czesc.map(() => '?').join(', ');
-      for (const w of this.q(`SELECT r.*, z.tresc FROM rzeczy r JOIN zapisy z ON z.id = r.zapis WHERE r.id IN (${pyt})`, ...czesc)) {
+    // Lista idzie jednym parametrem (json_each): baza w Cloudflare przyjmuje najwyżej 100 parametrów na zapytanie (worker/sql-node.mjs).
+    for (let i = 0; i < lista.length; i += 500) {
+      const czesc = lista.slice(i, i + 500);
+      for (const w of this.q(`SELECT r.*, z.tresc FROM rzeczy r JOIN zapisy z ON z.id = r.zapis WHERE r.id IN (SELECT value FROM json_each(?))`, JSON.stringify(czesc))) {
         if (zle && (zle.includes(w.obszar ?? null) || zle.includes(w.id))) continue;
         mapa.set(w.id, this._zWiersza(w));
       }
@@ -612,15 +611,17 @@ export class Srodowisko {
       const glowny = zle.includes(null);
       if (glowny) war.push('r.obszar IS NOT NULL');
       if (ids.length) {
-        const pyt = ids.map(() => '?').join(', ');
+        // jednym parametrem (json_each), nie po jednym na obszar: przy kilkudziesięciu zamkniętych obszarach spis gościa i /co-tu-jest
+        // padały na prawdziwej bazie, która przyjmuje najwyżej 100 parametrów (niezależny atak, 17 XII 2026)
+        const pyt = 'SELECT value FROM json_each(?)', lista = JSON.stringify(ids);
         war.push(glowny ? `r.obszar NOT IN (${pyt})` : `(r.obszar IS NULL OR r.obszar NOT IN (${pyt}))`);
-        par.push(...ids);
+        par.push(lista);
         // Sam obszar jest rzeczą i leży w obszarze NADRZĘDNYM, więc powyższy warunek go nie zasłania: zamknięty
         // skarbiec dalej stałby na liście z nazwą i ustawieniami. Obszar, do którego ktoś nie ma wstępu, nie jest
         // dla niego wymieniony - inaczej "nie widzisz" znaczy tylko "nie widzisz zawartości", a nazwa bywa treścią.
         // (Znalezione atakiem na własną granicę pod żywym adresem, 17 XI.)
         war.push(`r.id NOT IN (${pyt})`);
-        par.push(...ids);
+        par.push(lista);
       }
     }
     return { war, par };
@@ -771,7 +772,8 @@ export class Srodowisko {
   // bo widok czytelnika surowego SQL nie podaje: tytuł i rodzaj każdego wiersza i tak trzeba potem sprawdzić
   // oczami czytelnika (opis.mjs: zmiany), a akt bez widocznej rzeczy zostaje samą liczbą.
   aktyRzeczy(od, limit) {
-    return this.q(`SELECT a.nr, a.kto, a.kiedy, a.glowa, a.z_zapisu, a.cialo FROM akty a WHERE a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND a.nr > ? ORDER BY a.nr DESC LIMIT ?`, od | 0, limit);
+    // od_wtedy: podpis z wersji położonej TYM aktem (słowo i praca z pliku mówią głosem tego, kto je podpisał), w tym samym zapytaniu
+    return this.q(`SELECT a.nr, a.kto, a.kiedy, a.glowa, a.z_zapisu, a.cialo, (SELECT json_extract(z.tresc, '$.cechy.od') FROM zapisy z WHERE z.id = a.zapis) AS od_wtedy FROM akty a WHERE a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND a.nr > ? ORDER BY a.nr DESC LIMIT ?`, od | 0, limit);
   }
 
   // Historia rzeczy: każda wersja ma kolejny numer (1, 2, 3…) i znacznik `akt`, czyli numer aktu, który ją ustawił.
@@ -1774,7 +1776,7 @@ export class Srodowisko {
     const m = new Map();
     for (let i = 0; i < ids.length; i += 100) {
       const paczka = ids.slice(i, i + 100);
-      const wiersze = this.q(`SELECT a.glowa, a.nr, z.rodzaj, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.co = 'przesun' AND a.glowa IN (${paczka.map(() => '?').join(',')}) AND a.nr = (SELECT MAX(b.nr) FROM akty b WHERE b.glowa = a.glowa AND b.co = 'przesun' AND b.nr <= ?)`, ...paczka.map((id) => 'rzecz:' + id), akt);
+      const wiersze = this.q(`SELECT a.glowa, a.nr, z.rodzaj, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.co = 'przesun' AND a.glowa IN (SELECT value FROM json_each(?)) AND a.nr = (SELECT MAX(b.nr) FROM akty b WHERE b.glowa = a.glowa AND b.co = 'przesun' AND b.nr <= ?)`, JSON.stringify(paczka.map((id) => 'rzecz:' + id)), akt);
       for (const w of wiersze) m.set(w.glowa.slice(6), { rzecz: w.glowa.slice(6), akt: w.nr, ...this._zTresci(w.rodzaj, w.tresc) });
     }
     return m;
@@ -2647,14 +2649,14 @@ export class Srodowisko {
     const czytane = new Set();
     for (let i = 0; i < brane.length; i += 100) {
       const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
-      for (const w of this.q(`SELECT rzecz FROM przeczytane WHERE adresat = ? AND rzecz IN (${czesc.map(() => '?').join(', ')})`, kto, ...czesc)) czytane.add(w.rzecz);
+      for (const w of this.q(`SELECT rzecz FROM przeczytane WHERE adresat = ? AND rzecz IN (SELECT value FROM json_each(?))`, kto, JSON.stringify(czesc))) czytane.add(w.rzecz);
     }
     // Odpowiedzi liczone oczami czytającego i bez odłożonych: licznik, który liczy to, czego czytający nie widzi, mówiłby,
     // że coś tam jest (miara M2 z drugiej linii Opusa czatu). Jednym pytaniem o odniesienia i jednym o rzeczy.
     const odpDo = new Map();
     for (let i = 0; i < brane.length; i += 100) {
       const czesc = brane.slice(i, i + 100).map((w) => w.rzecz);
-      for (const o of this.q(`SELECT od, cel FROM odniesienia WHERE cecha = 'odpowiada_na' AND cel IN (${czesc.map(() => '?').join(', ')})`, ...czesc)) {
+      for (const o of this.q(`SELECT od, cel FROM odniesienia WHERE cecha = 'odpowiada_na' AND cel IN (SELECT value FROM json_each(?))`, JSON.stringify(czesc))) {
         if (!odpDo.has(o.cel)) odpDo.set(o.cel, []);
         odpDo.get(o.cel).push(o.od);
       }
@@ -2680,7 +2682,8 @@ export class Srodowisko {
     if (!Array.isArray(rzeczy) || !rzeczy.length || rzeczy.length > 200 || rzeczy.some((x) => typeof x !== 'string' || !ID.test(x)))
       return blad(400, 'rzeczy: lista od 1 do 200 identyfikatorów wiadomości (26 znaków)');
     const lista = [...new Set(rzeczy)];
-    const doMnie = new Set(this.q(`SELECT rzecz FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND rzecz IN (${lista.map(() => '?').join(', ')})`, kto, ...lista).map((w) => w.rzecz));
+    // jednym parametrem (json_each): drzwi obiecują do 200 identyfikatorów, a baza w Cloudflare przyjmuje najwyżej 100 parametrów
+    const doMnie = new Set(this.q(`SELECT rzecz FROM skrzynka WHERE adresat IN (?, 'wszyscy') AND rzecz IN (SELECT value FROM json_each(?))`, kto, JSON.stringify(lista)).map((w) => w.rzecz));
     const widzi = this.rzeczyWiele([...doMnie], { dla: kto });
     let nowe = 0;
     const teraz = this.r.teraz();

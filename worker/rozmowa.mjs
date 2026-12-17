@@ -125,6 +125,12 @@ function zrodloPracy(gosc, slowo) {
 
 const czytajMeta = (rdzen, klucz) => { try { return JSON.parse(rdzen.meta(klucz) || 'null'); } catch { return null; } };
 const zwyczajnie = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Czy podpis agenta nie udaje właściciela ani domu. Wspólne dla odpowiedzi i dla słowa o nowej wersji narzędzia (wydania.mjs):
+// do 17 XII każda droga miała swoją wersję i „J0zz” albo „Ty” przechodziło jedną z nich (niezależny atak, 17 XII 2026).
+export function podpisAgenta(od, wlasciciel) {
+  const z = zwyczajnie(od);
+  return !!z && !z.replace(/0/g, 'o').includes(zwyczajnie(wlasciciel)) && !['ty', 'you', 'dom'].includes(z) && !['wlasciciel', 'owner', 'srodowisko', 'jaskinia', 'system', OBSERWATOR].some((x) => z.includes(x));
+}
 
 // Kładzie odpowiedzi z plików [{ sciezka, tekst }] (wspólne dla obu dróg).
 export async function zapiszOdpowiedzi(m, pliki) {
@@ -147,8 +153,7 @@ export async function zapiszOdpowiedzi(m, pliki) {
     if (!SCIEZKA.test(String(p.sciezka)) || nazwa === 'README.md') { odrzucone.push({ plik: nazwa, blad: 'ścieżka spoza jaskinia/slowa/*.md' }); continue; }
     const o = typeof p.tekst === 'string' ? czytajPlik(p.tekst) : { blad: 'plik za duży albo bez treści' };
     if (o.blad) { odrzucone.push({ plik: nazwa, blad: o.blad }); continue; }
-    const z = zwyczajnie(o.od);
-    if (!z || z.replace(/0/g, 'o').includes(zwyczajnie(wlasciciel)) || ['ty', 'you', 'dom'].includes(z) || ['wlasciciel', 'owner', 'srodowisko', 'jaskinia', 'system', OBSERWATOR].some((x) => z.includes(x))) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
+    if (!podpisAgenta(o.od, wlasciciel)) { odrzucone.push({ plik: nazwa, blad: 'od: podpis agenta, nie właściciela ani domu' }); continue; }
     // uwaga oczami gościa: odpowiedź jest jawna, więc nie może stać pod uwagą, której gość nie widzi
     const uwaga = gosc.rzecz(o.odpowiada_na);
     if (!uwaga || uwaga.rodzaj !== 'slowo/1' || !jegoSlowo(uwaga, wlasciciel, cudze ??= slowaZCudzychPropozycji(gosc))) { odrzucone.push({ plik: nazwa, blad: 'odpowiada_na nie wskazuje jawnej uwagi właściciela' }); continue; }

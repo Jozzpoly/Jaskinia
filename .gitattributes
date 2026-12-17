@@ -9,3 +9,5 @@ public/narzedzia/edytor-mapy/** text eol=lf
 public/narzedzia/bryla/** text eol=lf
 # i każde następne narzędzie ze spisu public/narzedzia/wydania.json: dom porównuje odcisk jego pliku z tym, co w nim stoi
 public/narzedzia/*/guest.html text eol=lf
+# DROGI.md pisze tools/drogi.mjs z końcami LF, a CI porównuje go bajt w bajt: bez tego każda kopia na Windows pokazywała go jako zmieniony
+DROGI.md text eol=lf

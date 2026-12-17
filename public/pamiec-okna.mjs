@@ -13,6 +13,9 @@
 //    Granica: przeładowanie w trakcie zapisu dużego stanu (24 MiB w Blobie) przerywa ten zapis; wraca wtedy stan poprzedni, cały.
 // 5. Znak (okno.znak, od 16 XII 2026 po południu): z której wersji pracy domu wyrosła ta treść, {id, w, s}. Leży w tym samym
 //    zapisie co treść, więc druga karta albo drugie urządzenie nie podłoży tej treści cudzego pochodzenia (atak: 52b-prace.js).
+// 6. Kod (okno.kod, 17 XII 2026): która wersja narzędzia napisała zapis. Zapisu innej wersji nowa wersja nie zdejmuje, tylko pisze
+//    obok, a okno najpierw dostaje zapis swojej wersji. Do 17 XII nowa wersja, która inaczej zapisuje pracę, przy pierwszym
+//    dotknięciu zdejmowała starą (znikała po dobie), a cofnięcie narzędzia już jej nie oddawało (niezależny atak, 17 XII).
 // 4. Stan przychodzi z piaskownicy: rozmiar liczymy sami (Bloby, bufory, teksty), a kształt z limitem części, nim cokolwiek
 //    zapiszemy. Ostatni stan wygrywa; większy stan zapisuje się rzadziej, a reszta czeka w pamięci strony do spłukania.
 
@@ -82,10 +85,13 @@ export function zmierzStan(stan, { limit = LIMIT_STANU, czesci = LIMIT_CZESCI } 
 /* Który zapis dostaje okno: to, co ta karta pisała ostatnio, potem najnowszy zapis tego okna, potem najnowszy tego narzędzia.
    Pusty znaczy "zaczęte od czysta" i też jest odpowiedzią: starsza praca spod niego nie wraca. tylkoOkno: okno, które pokazuje
    wskazaną pracę z domu (twarz, 52b-prace.js), nie bierze ostatniej pracy innego okna. */
-export function wybierzZapis(opisy, { rzecz, okno, klucze = [], tylkoOkno = false }) {
+export function wybierzZapis(opisy, { rzecz, okno, klucze = [], tylkoOkno = false, kod = null }) {
   const zywe = opisy.filter((o) => o && o.rzecz === rzecz && !o.zdjety).sort((a, b) => b.kiedy - a.kiedy);
-  for (const k of klucze) { const o = k && zywe.find((x) => x.klucz === k && x.okno === okno); if (o) return o; }
-  return zywe.find((o) => o.okno === okno) || (tylkoOkno ? null : zywe[0]) || null;
+  const swoje = zywe.filter((o) => o.okno === okno), tejWersji = (o) => !kod || !o.kod || o.kod === kod;
+  // zapis innej wersji narzędzia ustępuje zapisowi tej, która właśnie działa (pkt 6); bez takiego dostaje go jak dotąd
+  const jestTejWersji = swoje.some((o) => kod && o.kod === kod);
+  for (const k of klucze) { const o = k && swoje.find((x) => x.klucz === k); if (o && (tejWersji(o) || !jestTejWersji)) return o; }
+  return (jestTejWersji && swoje.find((o) => o.kod === kod)) || swoje[0] || (tylkoOkno ? null : (kod && zywe.find((o) => o.kod === kod)) || zywe[0]) || null;
 }
 
 /* Treść, której nie ma nigdzie indziej: nie wyrosła z pracy w domu albo zmieniła się od jej wersji. `slad` to odcisk tej treści
@@ -194,7 +200,7 @@ export function utworzPamiecOkien({
       const kto = w.czeka ? w.czeka.kto : [];
       if (kto.length >= CZEKAJACYCH) kto.shift()({ ok: false, error: 'za dużo zapisów naraz; wystarczy raz na sekundę, ostatni stan wygrywa' });
       kto.push(res);
-      w.czeka = { stan, kto, znak: okno.znak || null, slad: okno.slad || null };
+      w.czeka = { stan, kto, znak: okno.znak || null, slad: okno.slad || null, kod: okno.kod || null };
       rusz(w);
     });
   }
@@ -205,16 +211,18 @@ export function utworzPamiecOkien({
     pisz(w);
   }
   function pisz(w) { // do zlecenia transakcji bez jednego await (pagehide)
-    const { stan, kto, znak, slad } = w.czeka; w.czeka = null;
+    const { stan, kto, znak, slad, kod } = w.czeka; w.czeka = null;
     const kiedy = teraz(), pusty = stan === null, numer = ++w.numer, klucz = w.klucz, przodek = w.przodek;
     const oddaj = (r) => { for (const f of kto) f(r); };
     const m = pusty ? { ok: true, bajty: 0 } : zmierzStan(stan, { limit });
     w.start = kiedy;
     if (!m.ok) { w.odstep = ODSTEP_MIN; oddaj({ ok: false, error: m.error }); return; }
+    // przodek innej wersji narzędzia zostaje żywy: to jej praca, której ta wersja może nie umieć przeczytać (pkt 6)
+    const zdejmij = przodek && (!przodek.kod || !kod || przodek.kod === kod);
     const zmiany = {
       stany: pusty ? [] : [[klucz, stan]],
-      opisy: [{ klucz, rzecz: w.rzecz, okno: w.okno, kiedy, rozmiar: m.bajty, ...(pusty ? { pusty: true } : { ...(znak ? { znak } : {}), ...(slad ? { slad } : {}) }) }, ...(przodek && !pusty ? [{ ...przodek, zdjety: kiedy }] : [])],
-      usun: przodek && pusty ? [przodek.klucz] : [],
+      opisy: [{ klucz, rzecz: w.rzecz, okno: w.okno, kiedy, rozmiar: m.bajty, ...(kod ? { kod } : {}), ...(pusty ? { pusty: true } : { ...(znak ? { znak } : {}), ...(slad ? { slad } : {}) }) }, ...(zdejmij && !pusty ? [{ ...przodek, zdjety: kiedy }] : [])],
+      usun: zdejmij && pusty ? [przodek.klucz] : [],
       usunStany: pusty ? [klucz] : [],
     };
     w.odstep = Math.min(ODSTEP_MAX, Math.max(ODSTEP_MIN, (m.bajty / NA_SEKUNDE) * 1000));
@@ -250,7 +258,7 @@ export function utworzPamiecOkien({
     const w = wpis(okno);
     w.gluchy = false; // nowa strona narzędzia
     await spluczWpis(w);
-    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje });
+    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje, kod: okno.kod || null });
     if (!o) return null;
     if (o.okno === w.okno && o.klucz !== w.klucz) w.przodek = o;
     if (o.pusty) return null;
@@ -262,7 +270,7 @@ export function utworzPamiecOkien({
   async function ostatni(okno) {
     const w = wpis(okno);
     await spluczWpis(w);
-    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje });
+    const o = wybierzZapis(await sklad.opisy(w.rzecz), { rzecz: w.rzecz, okno: w.okno, klucze: [w.klucz, kluczKarty(w)], tylkoOkno: !!okno.tylkoSwoje, kod: okno.kod || null });
     if (!o || o.pusty) return null;
     const stan = await sklad.stan(o.klucz);
     return stan === undefined || stan === null ? null : { state: stan, at: iso(o.kiedy), znak: o.znak || null, okno: o.okno };

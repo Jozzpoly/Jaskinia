@@ -3,16 +3,22 @@
 // wersji bez tej drogi spadają na tym, czego człowiek by nie zobaczył, a nie na brakującym pliku.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
+import { dopiszPunkt } from './czas.mjs';
 
 const ADRES = 'https://jaskinia.przyklad.test', SPIS = '/narzedzia/wydania.json', PLIK = '/narzedzia/edytor/guest.html', MINUTA = 60000;
 const strona = (nr) => `<!doctype html><title>Edytor ${nr}</title><p>zażółć gęślą jaźń ${nr}</p>\n`;
 
 // Dom, który da się „wdrożyć” jeszcze raz: ta sama baza, nowy obiekt, nowy identyfikator wersji kodu, pliki z mapy w pamięci.
 async function dom({ env = {} } = {}) {
-  const sql = sqlZNode(), pytania = [], pliki = new Map(), czytane = [], alarmy = [];
+  let db = new DatabaseSync(':memory:'), sql = sqlZNode(db);
+  const pytania = [], pliki = new Map(), czytane = [], alarmy = [];
   const liczacy = { exec: (q, ...p) => { pytania.push(q.replace(/\s+/g, ' ').trim()); return sql.exec(q, ...p); }, transakcja: (fn) => sql.transakcja(fn) };
   const ASSETS = { fetch: async (r) => {
     const sciezka = new URL(r.url).pathname, x = pliki.get(sciezka);
@@ -21,6 +27,9 @@ async function dom({ env = {} } = {}) {
     return x === undefined ? new Response(null, { status: 404 }) : new Response(x);
   } };
   const d = { pliki, pytania, czytane, alarmy, nr: 0, n: 0, teraz: Date.UTC(2026, 11, 16, 18, 0, 0) };
+  // maszyna czasu tak, jak robi to Cloudflare: cała baza wraca do migawki naraz, a ślad odtworzenia dopisuje się już do niej (czas.mjs)
+  d.migawka = () => { const k = mkdtempSync(join(tmpdir(), 'wydania-')), p = join(k, 'm.db'); db.exec(`VACUUM INTO '${p.replaceAll('\\', '/')}'`); return { k, p }; };
+  d.wroc = (mg, slad) => { db = new DatabaseSync(':memory:'); db.exec(`ATTACH '${mg.p.replaceAll('\\', '/')}' AS z`); for (const { name, sql: s } of db.prepare(`SELECT name, sql FROM z.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).all()) { db.exec(s); db.exec(`INSERT INTO main."${name}" SELECT * FROM z."${name}"`); } db.exec('DETACH z'); sql = sqlZNode(db); try { rmSync(mg.k, { recursive: true, force: true }); } catch { /* Windows */ } d.obudz(); dopiszPunkt(d.m.rdzen, { rodzaj: 'odtworzenie', nazwa: 'cofnięcie domu', zakladka_cofniecia: 'zakladka-12345678', kto: 'jozz', ...slad }, d.teraz); };
   const ctx = { storage: { sql: liczacy, getAlarm: async () => alarmy.at(-1) ?? null, setAlarm: async (t) => { alarmy.push(t - Date.now()); } } };
   // obserwator faktów kończy od razu, bo nazwa właściciela na GitHubie jest zła: żaden sprawdzian nie wychodzi do sieci
   d.obudz = () => { d.m = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', OBSERWATOR_WLASCICIEL: '-', ASSETS, WERSJA_KODU: { id: 'wersja-' + d.nr }, ...env }); d.m.rdzen.teraz = d.m.budzet.teraz = () => d.teraz; };
@@ -94,37 +103,54 @@ test('WY2. cudza nowsza wersja w domu wygrywa, a powód stoi w opisie domu; poł
   assert.equal((await d.wydania()).narzedzia[0].stan, 'cudza');
 });
 
-test('WY3. cofnięcie ręką Jozza zostaje: ta sama wersja pliku nie wraca, wchodzi dopiero następna', async () => {
+test('WY3. cofnięcie ręką Jozza zatrzymuje linię: ani ta wersja, ani następny commit zrobiony na niej nie wchodzą, dopóki spis nie powie, że wie', async () => {
   const d = await dom();
   d.pliki.set(PLIK, strona(2));
   await d.wdroz();
+  const dwojka = (await d.rz()).cechy.kod;
   await d.cofnij();
-  for (let i = 0; i < 3; i++) await d.wdroz();
+  // jeszcze przed następnym wdrożeniem opis mówi, co to znaczy
+  assert.equal((await d.wydania()).narzedzia[0].stan, 'zatrzymana');
+  for (let i = 0; i < 2; i++) await d.wdroz();
+  assert.equal(await d.tytul(), '1');
+  // commit zrobiony na wersji, którą cofnął (literówka poprawiona na dwójce), też nie wchodzi
+  d.pliki.set(PLIK, strona('2+literowka')); await d.wdroz();
   assert.equal(await d.tytul(), '1');
   const w = (await d.wydania()).narzedzia[0];
-  assert.equal(w.stan, 'zdjeta');
-  assert.match(w.czemu, /jozz ją cofnął .*wejdzie następna wersja pliku/);
-  assert.match((await d.zad('', '/co-tu-jest')).tekst, /edytor\/guest\.html; NIE STOI: wersja z repozytorium tu stała, a jozz/);
+  assert.equal(w.stan, 'zatrzymana');
+  assert.ok(w.czemu.includes('jozz cofnął wersję ' + dwojka.slice(0, 12)) && w.czemu.includes(`"cofniete": ["${dwojka.slice(0, 12)}"]`), w.czemu);
+  assert.match((await d.zad('', '/co-tu-jest')).tekst, /edytor\/guest\.html; LINIA ZATRZYMANA: jozz cofnął wersję/);
   // pamięć tej drogi zniknęła (przeprowadzka domu wywozem): to samo wie historia narzędzia
   d.m.rdzen.usunMeta('pochodne:wydania');
   await d.wdroz();
   assert.equal(await d.tytul(), '1');
-  assert.match((await d.wydania()).narzedzia[0].czemu, /a jozz ją cofnął/);
-  d.pliki.set(PLIK, strona(3));
-  await d.wdroz();
+  // linia mówi, że wie: następna wersja wchodzi, a cofnięta już nigdy sama nie wraca
+  d.spis({ cofniete: [dwojka.slice(0, 12)] }); d.pliki.set(PLIK, strona(3)); await d.wdroz();
   assert.equal(await d.tytul(), '3');
-});
-
-test('WY4. wycofanie zmiany w repozytorium wraca do poprzedniej wersji, ale nie do tej, którą wcześniej zdjęła ręka', async () => {
-  const d = await dom();
-  for (const nr of [2, 3, 2]) { d.pliki.set(PLIK, strona(nr)); await d.wdroz(); assert.equal(await d.tytul(), String(nr)); }
-  await d.cofnij('jozz', { do: (await d.zad('', '/api/srodowisko/rzecz?id=' + d.id)).historia[0].akt });
-  d.pliki.set(PLIK, strona(4)); await d.wdroz();
-  assert.equal(await d.tytul(), '4', 'po cofnięciu do pierwszej wersji następna wersja pliku wchodzi');
   d.pliki.set(PLIK, strona(2)); await d.wdroz();
-  assert.equal(await d.tytul(), '4', 'dwójkę zdjął jozz, więc repozytorium jej nie przywraca');
+  assert.equal(await d.tytul(), '3');
+  assert.match((await d.wydania()).narzedzia[0].czemu, /stoi w spisie jako cofnięta/);
 });
-
+test('WY4. wycofanie zmiany w repozytorium wraca do poprzedniej wersji i mówi to po imieniu; cofnięcie przez agenta zdejmuje tylko tę jedną wersję', async () => {
+  const d = await dom();
+  d.spis({ co: 'dwójka', kto: 'Astra' }); d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  d.spis({ co: 'trójka', kto: 'Astra' }); d.pliki.set(PLIK, strona(3)); await d.wdroz();
+  d.pliki.set(PLIK, strona(2)); await d.wdroz(); // git revert: plik i zdanie w spisie wracają do dwójki
+  assert.equal(await d.tytul(), '2');
+  const s = (await slowa(d)).sort((a, b) => a.wersja - b.wersja).map((x) => [x.cechy.od || null, x.cechy.tresc]);
+  assert.deepEqual(s.at(-1), [null, 'Wróciła wcześniejsza wersja z repozytorium (ktoś wycofał zmianę).'], 'bez starego zdania i bez cudzego podpisu');
+  // agent cofa wersję tej linii: wraca tylko ona, następna wchodzi
+  d.spis({ co: 'czwórka', kto: 'Astra' }); d.pliki.set(PLIK, strona(4)); await d.wdroz();
+  await d.cofnij('agent-neon');
+  await d.wdroz();
+  assert.equal(await d.tytul(), '2');
+  assert.match((await d.wydania()).narzedzia[0].czemu, /agent-neon ją cofnął/);
+  d.pliki.set(PLIK, strona(5)); await d.wdroz();
+  assert.equal(await d.tytul(), '5');
+  // ręka sprzed ostatniej wersji tej linii już się nie liczy: linia poszła dalej, więc wycofanie piątki przywraca czwórkę
+  d.pliki.set(PLIK, strona(4)); await d.wdroz();
+  assert.equal(await d.tytul(), '4');
+});
 test('WY5. narzędzie odłożone zostaje odłożone; nowa wersja czeka w nim na przywrócenie', async () => {
   const d = await dom();
   await d.R('jozz', { co: 'odloz', rzecz: d.id, wersja: (await d.rz()).wersja, powod: 'nie chcę go teraz widzieć' });
@@ -142,19 +168,20 @@ test('WY5. narzędzie odłożone zostaje odłożone; nowa wersja czeka w nim na 
   assert.equal((await d.rz()).wersja, r, 'i nic więcej się nie dzieje');
 });
 
-test('WY6. powrót do wersji sprzed tej linii nie jest cudzą nowszą: następna wersja pliku wchodzi', async () => {
-  const d = await dom();
-  const pierwsza = (await d.zad('', '/api/srodowisko/rzecz?id=' + d.id)).historia[0].akt;
-  await d.reka('agent-neon', strona('1b'));
-  d.od = (await d.rz()).cechy.kod; d.spis();
-  d.pliki.set(PLIK, strona(2)); await d.wdroz();
-  await d.cofnij('jozz', { do: pierwsza });
-  await d.wdroz();
-  assert.equal(await d.tytul(), '1');
-  d.pliki.set(PLIK, strona(3)); await d.wdroz();
-  assert.equal(await d.tytul(), '3');
+test('WY6. powrót do wersji sprzed tej linii: ręką agenta zdejmuje tylko tę wersję, ręką właściciela zatrzymuje linię', async () => {
+  for (const [kto, potem] of [['agent-neon', '3'], ['jozz', '1']]) {
+    const d = await dom();
+    const pierwsza = (await d.zad('', '/api/srodowisko/rzecz?id=' + d.id)).historia[0].akt;
+    await d.reka('agent-neon', strona('1b'));
+    d.od = (await d.rz()).cechy.kod; d.spis();
+    d.pliki.set(PLIK, strona(2)); await d.wdroz();
+    await d.cofnij(kto, { do: pierwsza });
+    await d.wdroz();
+    assert.equal(await d.tytul(), '1');
+    d.pliki.set(PLIK, strona(3)); await d.wdroz();
+    assert.equal(await d.tytul(), potem, kto);
+  }
 });
-
 test('WY7. plik wgrany ręką i scalony potem ma ten sam kod: nic się nie dubluje, a następna wersja pliku już go zna', async () => {
   const d = await dom();
   await d.reka('agent-neon', strona(2));
@@ -404,5 +431,95 @@ test('WY19. prawdziwy spis w repozytorium: każdy wpis się czyta, a każdy plik
     // kod w domu to odcisk treści: plik z końcami CRLF (Windows bez wpisu w .gitattributes) byłby w domu „inną wersją”
     assert.ok(!tekst.includes('\r'), `${n.plik}: końce wierszy LF (.gitattributes)`);
     assert.equal((await new Rdzen(sqlZNode()).przygotujZapis({ rodzaj: 'kod/1', tresc: tekst })).ok, true, n.plik);
+    // skrypt narzędzia daje się przeczytać: do 17 XII nowe narzędzie ze zepsutym skryptem przechodziło całe CI (niezależny atak)
+    for (const [, atrybuty, kod] of tekst.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/\bsrc=/.test(atrybuty) || !kod.trim() || /type="(?!module|text\/javascript)/.test(atrybuty)) continue;
+      const k = mkdtempSync(join(tmpdir(), 'skrypt-')), plik = join(k, /type="module"/.test(atrybuty) ? 'a.mjs' : 'a.cjs');
+      writeFileSync(plik, kod);
+      const w = spawnSync(process.execPath, ['--check', plik], { encoding: 'utf8' });
+      rmSync(k, { recursive: true, force: true });
+      assert.equal(w.status, 0, `${n.plik}: skrypt się nie czyta: ${(w.stderr || '').split('\n').slice(0, 5).join(' ')}`);
+    }
   }
+});
+
+// Znaleziska niezależnego ataku z 17 XII 2026 (Commons: opus-code/... raport ataku; skrypty a1–a16 obok niego). Każdy sprawdzian
+// ma swoją kontrolę: tę samą drogę bez ręki albo z ręką, która niczego nie zmienia.
+test('WY20. właściciel cofa cały dom maszyną czasu: wersja, przed którą uciekał, nie wraca przy pierwszym budziku, a linia czeka na spis', async () => {
+  const d = await dom();
+  await d.wdroz();
+  const mg = d.migawka(); // „dobrze było”
+  d.teraz += MINUTA;
+  d.spis({ co: 'nowy układ guzików', kto: 'Astra' }); d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  const dwojka = (await d.rz()).cechy.kod;
+  assert.equal(await d.tytul(), '2');
+  d.teraz += MINUTA;
+  d.wroc(mg, { kiedy: new Date(d.teraz).toISOString() });
+  assert.equal(await d.tytul(), '1', 'cała baza wróciła');
+  d.teraz += 2 * MINUTA; await d.m.alarm(); await d.wdroz();
+  assert.equal(await d.tytul(), '1', 'ani budzik, ani następne wdrożenie nie kładą jej z powrotem');
+  const w = (await d.wydania()).narzedzia[0];
+  assert.equal(w.stan, 'zatrzymana');
+  assert.ok(w.czemu.includes('cofnął cały dom maszyną czasu') && w.czemu.includes(dwojka.slice(0, 12)), w.czemu);
+  d.spis({ co: 'guziki po staremu, tylko większe', kto: 'Astra', cofniete: [dwojka] }); d.pliki.set(PLIK, strona(3)); await d.wdroz();
+  assert.equal(await d.tytul(), '3');
+});
+test('WY21. cudza wersja zostaje cudza, ile razy ktoś by ją kładł: plik jej nie nadpisuje', async () => {
+  const d = await dom();
+  await d.reka('agent-neon', strona('neon'));
+  const neon = (await d.rz()).cechy.kod;
+  await d.cofnij('jozz'); // dla porównania wraca do jedynki…
+  await d.reka('jozz', strona('neon')); // …i świadomie znowu do wersji Neona
+  assert.equal((await d.rz()).cechy.kod, neon);
+  d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  assert.equal(await d.tytul(), 'neon');
+  assert.equal((await d.wydania()).narzedzia[0].stan, 'cudza');
+});
+test('WY22. nazwa nadana ręką zostaje przy następnej poprawce pliku; spis kładzie swoją tylko wtedy, gdy ją zmienił', async () => {
+  const d = await dom();
+  d.spis({ nazwa_w_domu: 'Stół z orbitami' }); d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  assert.equal((await d.rz()).cechy.nazwa, 'Stół z orbitami');
+  await d.R('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: d.id, wersja: (await d.rz()).wersja, cechy: { ...(await d.rz()).cechy, nazwa: 'Moja planeta' } });
+  d.pliki.set(PLIK, strona(3)); await d.wdroz();
+  assert.deepEqual([(await d.rz()).cechy.nazwa, await d.tytul()], ['Moja planeta', '3'], 'literówka w pliku nie zdejmuje jego nazwy');
+  d.spis({ nazwa_w_domu: 'Stół Materii' }); d.pliki.set(PLIK, strona(4)); await d.wdroz();
+  assert.equal((await d.rz()).cechy.nazwa, 'Stół Materii', 'nowa nazwa w spisie to nowa decyzja autora');
+});
+test('WY23. zdanie wersji wgranej wcześniej ręką nie wraca przy następnej, a podpis ze spisu nie może udawać właściciela ani domu', async () => {
+  const d = await dom();
+  await d.reka('agent-neon', strona(2)); // ktoś z kluczem wgrał plik, zanim go scalono
+  d.spis({ co: 'dwójka', kto: 'Neon', od: (await d.rz()).cechy.kod }); d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  assert.equal((await d.wydania()).narzedzia[0].stan, 'stoi');
+  d.pliki.set(PLIK, strona(3)); await d.wdroz(); // zdanie w spisie zostało stare
+  assert.equal((await slowa(d)).length, 0, 'stare zdanie nie mówi o nowej wersji');
+  for (const [kto, ma] of [['J0zz', null], ['Ty', null], ['Wlasciciel', null], ['Astra', 'Astra']]) {
+    d.spis({ co: 'zdanie od ' + kto, kto }); d.pliki.set(PLIK, strona('od-' + kto)); await d.wdroz();
+    assert.equal((await slowa(d)).find((s) => s.cechy.tresc === 'Nowa wersja: zdanie od ' + kto).cechy.od ?? null, ma, kto);
+  }
+});
+test('WY24. przeszkoda, która znika bez wdrożenia (cudza zdjęta ręką, chwilowe 503), nie trzyma wersji do następnego commita', async () => {
+  const d = await dom();
+  await d.reka('agent-neon', strona('muse'));
+  d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  assert.equal((await d.wydania()).narzedzia[0].stan, 'cudza');
+  await d.cofnij('jozz'); // zdejmuje cudzą: to nie cofnięcie tej linii
+  d.teraz += 61 * MINUTA; await d.m.alarm();
+  assert.equal(await d.tytul(), '2', 'godzinę później, bez wdrożenia');
+  const ok = d.pliki.get(SPIS);
+  d.pliki.set(SPIS, () => new Response(null, { status: 503 }));
+  d.pliki.set(PLIK, strona(3)); await d.wdroz();
+  assert.equal(await d.tytul(), '2');
+  d.pliki.set(SPIS, ok);
+  d.teraz += 61 * MINUTA; await d.m.alarm();
+  assert.equal(await d.tytul(), '3');
+});
+test('WY25. wpis, który na jedno wdrożenie wypadł ze spisu, nie kasuje pamięci: zdanie nie pada drugi raz, a opis go nie pokazuje', async () => {
+  const d = await dom();
+  d.spis({ co: 'dwójka', kto: 'Astra' }); d.pliki.set(PLIK, strona(2)); await d.wdroz();
+  const spis = d.pliki.get(SPIS);
+  d.pliki.set(SPIS, JSON.stringify({ narzedzia: [] })); await d.wdroz();
+  assert.equal((await d.wydania()).narzedzia.length, 0);
+  d.pliki.set(SPIS, spis); await d.wdroz();
+  assert.equal((await slowa(d)).length, 1, 'jedno zdanie, nie dwa');
+  assert.equal((await d.wydania()).narzedzia[0].stan, 'weszla');
 });

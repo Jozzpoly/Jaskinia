@@ -9,16 +9,17 @@
 // zmienił, kładzie zwykłą drogą: srod.kod, potem srod.ruch ręką obserwatora. Prawa, propozycje, historia i cofanie są te same co
 // przy każdej zmianie. Rusza tylko z alarmu (miejsce-do.mjs), więc nikt, kto wchodzi, na to nie czeka.
 //
-// Czego ta droga nie robi (poznaje to po historii narzędzia w domu, więc przeprowadzka domu tego nie gubi):
-//   - nie nadpisuje cudzej nowszej wersji. Cudza jest wersja, której ta linia nie zna, a która stanęła po ostatniej znanej.
-//     Powrót do dawnej wersji nie jest cudzą nowszą: po cofnięciu następna wersja pliku wchodzi;
-//   - nie kładzie drugi raz wersji, którą zdjęła ręka (cofnięcie albo zastąpienie). Wersja zdjęta przez samą tę drogę wrócić może:
-//     tak działa wycofanie zmiany w repozytorium;
+// Czego ta droga nie robi (poznaje to po historii narzędzia w domu, więc przeprowadzka domu tego nie gubi; reguła przy wydajJedno):
+//   - nie nadpisuje wersji, której linia nie zna, a która stoi po jej ostatniej wersji (cudza);
+//   - nie idzie dalej po cofnięciu ręką właściciela ani po cofnięciu całego domu maszyną czasu, dopóki wpis w spisie nie powie,
+//     że o tym wie (cofniete); cofnięcie przez agenta zdejmuje tylko tę jedną wersję;
 //   - nie wyciąga narzędzia odłożonego: nowa wersja wchodzi do niego, a ono zostaje odłożone (tak samo jak przy zmianie ręką);
-//   - złego pliku (nie ma go, jest pusty, za duży, nie w UTF-8) nie próbuje w kółko: czeka na następne wdrożenie.
+//   - nie przemianowuje narzędzia przy każdej poprawce: nazwę i opis ze spisu kładzie tylko wtedy, gdy zmieniły się w spisie;
+//   - złego pliku (nie ma go, jest pusty, za duży, nie w UTF-8) nie próbuje w kółko: znowu za godzinę albo po następnym wdrożeniu.
 // Co weszło, co nie i dlaczego, stoi w jednym wpisie meta i w opisie domu (stanWydan): agent widzi to bez dostępu do dzienników.
 import { OBSERWATOR } from './obserwator.mjs';
-import { ODPOWIEDZI_DO } from './rozmowa.mjs';
+import { ODPOWIEDZI_DO, podpisAgenta } from './rozmowa.mjs';
+import { punkty } from './czas.mjs';
 
 export const ADRES_SPISU = '/narzedzia/wydania.json';
 // „pochodne:”: nie idzie do wywozu (miejsce.mjs), bo po przeprowadzce to samo mówi historia narzędzi
@@ -56,7 +57,9 @@ export function czytajSpis(tekst) {
           : !KOD.test(w.od || '') ? 'od: kod, od którego zaczęła się ta linia (64 znaki z cechy kod narzędzia w domu)' : null;
     if (czemu) { odrzucone.push({ nazwa: napis(w.nazwa, 60) || napis(w.plik, 60) || 'wpis bez nazwy', czemu }); continue; }
     byly.add(w.rzecz);
-    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40), nazwa: napis(w.nazwa_w_domu, 80), opis: napis(w.opis_w_domu, 300) });
+    // cofniete: wersje, które właściciel cofnął, a ta linia o tym wie (co najmniej 12 pierwszych znaków kodu); te nigdy same nie wracają
+    const cofniete = (Array.isArray(w.cofniete) ? w.cofniete : []).filter((x) => typeof x === 'string' && /^[0-9a-f]{12,64}$/.test(x)).slice(0, 50).map((x) => x.slice(0, 12));
+    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40), nazwa: napis(w.nazwa_w_domu, 80), opis: napis(w.opis_w_domu, 300), cofniete });
   }
   if (d.narzedzia.length > NAJWIECEJ_WPISOW) odrzucone.push({ nazwa: `${d.narzedzia.length - NAJWIECEJ_WPISOW} dalszych`, czemu: `dom czyta najwyżej ${NAJWIECEJ_WPISOW} wpisów` });
   return { narzedzia, odrzucone };
@@ -93,8 +96,8 @@ async function wersjaPliku(s, assets, plik) {
   return z.ok ? { kod: z.id, tekst: p.tekst } : { blad: 'dom nie przyjmie pliku: ' + z.blad };
 }
 
-// Historia narzędzia jako ciąg kodów, od najstarszej wersji: kto ją położył i jaki kod niosła.
-const historiaKodu = (s, id) => s.q(`SELECT a.kto, json_extract(z.tresc, '$.cechy.kod') AS kod FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' ORDER BY a.nr DESC LIMIT ?`, 'rzecz:' + id, WERSJI_WSTECZ).reverse();
+// Historia narzędzia jako ciąg kodów, od najstarszej wersji: kto ją położył, jaki kod niosła i kiedy.
+const historiaKodu = (s, id) => s.q(`SELECT a.kto, a.kiedy, json_extract(z.tresc, '$.cechy.kod') AS kod FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' ORDER BY a.nr DESC LIMIT ?`, 'rzecz:' + id, WERSJI_WSTECZ).reverse();
 
 // Co ta droga już z tym narzędziem zrobiła: skrót kodu -> czy weszła wprost, czy stanęła jako propozycja. Op niesie rzecz, kod
 // i wersję, z której wychodziliśmy: ponowiony ruch niczego nie dubluje, a powrót do dawnej treści nie trafia w stary op.
@@ -106,46 +109,96 @@ function wydane(s, id) {
   return m;
 }
 
+// Propozycje tej drogi przy tym narzędziu, które niosą ten kod (najnowsza pierwsza): rozstrzyga je sama propozycja, nie pamięć.
+const propozycjaKodu = (s, id, kod) => s.spis({ rodzaj: 'propozycja/1', gdzie: { od: OBSERWATOR, rzecz: id }, odlozone: 'razem', limit: 100 })
+  .filter((p) => p.cechy.tresc && p.cechy.tresc.cechy && p.cechy.tresc.cechy.kod === kod).sort((a, b) => b.wersja - a.wersja)[0] || null;
 const polacz = (kod) => `połącz ją z plikiem (jej kod: /gosc/${kod}?surowy=1) i wpisz w spisie od: ${kod}`;
+const krotko = (kod) => String(kod || '').slice(0, 12);
+// Wersje, o których linia w spisie mówi, że właściciel je cofnął i ona to wie (pole cofniete): nie wchodzą i nie zatrzymują.
+const wie = (w, kod) => !!kod && (w.cofniete || []).some((p) => String(kod).startsWith(p));
+const zatrzymanie = (z) => `${z.kto} ${z.jak === 'maszyna' ? `cofnął cały dom maszyną czasu (${chwila(z.kiedy)})` : `cofnął wersję ${krotko(z.kod)} (${chwila(z.kiedy)})`}, więc następne wersje z repozytorium same nie wchodzą: jego cofnięcie waży więcej niż następny commit. Linia rusza dalej, gdy jej wpis w spisie powie, że o tym wie: "cofniete": ["${krotko(z.kod)}"] (ta wersja już nigdy sama nie wróci)`;
 
-// Podpis autora zmiany przy słowie o nowej wersji: sam ASCII i nigdy podobny do właściciela (jak w rozmowa.mjs).
-const podpis = (kto, wlasciciel) => (/^[A-Za-z0-9 ._-]{2,40}$/.test(kto) && !kto.toLowerCase().replace(/[^a-z0-9]/g, '').includes(wlasciciel) ? kto : null);
+// Podpis autora zmiany przy słowie o nowej wersji: sam ASCII i nigdy podobny do właściciela ani domu (ta sama zasada co w rozmowie).
+const podpis = (kto, wlasciciel) => (/^[A-Za-z0-9 ._-]{2,40}$/.test(kto) && podpisAgenta(kto, wlasciciel) ? kto : null);
 
 // Co wiemy o narzędziu po tym wdrożeniu: stan, kod pliku i powód, a z poprzednich to, co ma przetrwać: ostatni kod, który stał i tu,
-// i w repozytorium (ktoś z kluczem wgrał plik sam; następna wersja pliku go zna), i ostatnie powiedziane zdanie.
+// i w repozytorium (ktoś z kluczem wgrał plik sam; następna wersja pliku go zna), ostatnie powiedziane zdanie, nazwa i opis położone
+// ze spisu (tylko ich zmiana w spisie kładzie je znowu: nazwy nadanej ręką następna poprawka pliku nie zdejmuje) i zatrzymanie linii.
 const wpis = (plik, bylo, teraz) => (stan, czemu = null, reszta = {}) => {
   const znany = stan === 'stoi' ? plik.kod : bylo && bylo.znany;
-  return { stan, ...(plik.kod ? { kod: plik.kod } : {}), kiedy: iso(teraz), ...(czemu ? { czemu } : {}), ...(znany ? { znany } : {}), ...(bylo && bylo.co ? { co: bylo.co } : {}), ...reszta };
+  const zostaje = Object.fromEntries(['co', 'nazwa', 'opis', 'zatrzymal'].filter((k) => bylo && bylo[k] !== undefined).map((k) => [k, bylo[k]]));
+  return { stan, ...(plik.kod ? { kod: plik.kod } : {}), kiedy: iso(teraz), ...(czemu ? { czemu } : {}), ...(znany ? { znany } : {}), ...zostaje, ...reszta };
 };
 
-// Jedno narzędzie ze spisu. `plik`: jego kod z wdrożenia; `bylo`: co wiedzieliśmy o nim po poprzednim wdrożeniu.
-async function wydajJedno(m, w, plik, bylo, wynik) {
-  const s = m.srod, slad = ('wydanie z repo: ' + w.plik).slice(0, 80);
-  if (plik.kod && bylo && bylo.kod === plik.kod && ROZSTRZYGNIETE.includes(bylo.stan)) return bylo;
+// Jedno narzędzie ze spisu. `plik`: jego kod z wdrożenia; `bylo`: co wiedzieliśmy o nim po poprzednim wdrożeniu; `odtworzenie`:
+// ślad maszyny czasu nowszy niż ostatnie sprawdzenie (null, gdy go nie ma).
+//
+// Reguła (17 XII 2026, po niezależnym ataku; wersja z 16 XII przegrywała z ręką w siedmiu miejscach):
+//   - ręka właściciela po ostatniej wersji tej linii, która przywraca wersję znaną (cofnięcie), albo cofnięcie całego domu maszyną
+//     czasu ZATRZYMUJE linię, dopóki wpis w spisie nie powie, że o tym wie (cofniete); do 17 XII następny commit zrobiony na wersji,
+//     którą cofnął, wnosił ją z powrotem, a cofnięcie domu przegrywało z pierwszym budzikiem;
+//   - wersja, której linia nie zna, a która stoi po jej ostatniej wersji, blokuje plik (cudza), ile razy by ją kładziono;
+//   - cofnięcie przez agenta zdejmuje tylko tę jedną wersję; następna wchodzi;
+//   - ręka sprzed ostatniej wersji tej linii już się nie liczy: linia poszła dalej, więc wycofanie commita w repozytorium działa.
+async function wydajJedno(m, w, plik, bylo, wynik, odtworzenia) {
+  const s = m.srod, slad = ('wydanie z repo: ' + w.plik).slice(0, 80), wl = s.wlasciciel;
+  // propozycja tej drogi: rozstrzyga ją sama propozycja, nie pamięć (odrzucona nie wisi jako „czeka na przyjęcie”)
+  if (plik.kod && bylo && bylo.kod === plik.kod && bylo.stan === 'propozycja' && bylo.propozycja) {
+    const p = s.rzecz(bylo.propozycja), rz = s.rzecz(w.rzecz);
+    if (p && p.cechy.stan === 'czeka' && (!rz || p.cechy.wersja === rz.wersja)) return bylo;
+  } else if (plik.kod && bylo && bylo.kod === plik.kod && ROZSTRZYGNIETE.includes(bylo.stan)) return bylo;
   for (let proba = 1; ; proba++) {
     const rz = s.rzecz(w.rzecz);
-    if (!rz) return wynik('nie-ma', 'w tym domu nie ma takiej rzeczy');
+    if (!rz) return wynik('nie-ma', 'w tym domu nie ma takiej rzeczy (literówka w rzecz albo inny dom)');
     if (rz.rodzaj !== 'gosc/1' || typeof rz.cechy.kod !== 'string') return wynik('inna-rzecz', 'ta rzecz nie jest narzędziem z kodem w domu (gosc/1 z cechą kod)');
-    if (plik.blad) return wynik('plik', plik.blad + '; następna próba po następnym wdrożeniu');
-    if (rz.cechy.kod === plik.kod) return wynik('stoi');
+    if (plik.blad) return wynik('plik', plik.blad + '; następna próba za godzinę albo po następnym wdrożeniu');
+    const C = rz.cechy.kod, F = plik.kod;
+    if (C === F) return wynik('stoi', null, w.co ? { co: w.co } : {});
+    // Maszyna czasu: wersja pliku, którą zastaje pierwsze sprawdzenie po cofnięciu domu, to najpewniej ta, przed którą uciekał.
+    // Ślad czytamy dopiero tutaj, gdy plik różni się od tego, co stoi: zwykłe wdrożenie go nie płaci.
+    const odtworzenie = odtworzenia();
+    const zatrzymal = odtworzenie ? { kod: F, kto: odtworzenie.kto || wl, kiedy: odtworzenie.kiedy, jak: 'maszyna' } : (bylo && bylo.zatrzymal) || null;
+    if (zatrzymal && !wie(w, zatrzymal.kod)) return wynik('zatrzymana', zatrzymanie(zatrzymal), { zatrzymal });
+    if (wie(w, F)) return wynik('zdjeta', 'ta wersja pliku stoi w spisie jako cofnięta (cofniete), więc dom jej nie kładzie', { zatrzymal: undefined });
     const h = historiaKodu(s, rz.id), tedy = wydane(s, rz.id);
-    const zna = (kod) => !!kod && (kod === w.od || (!!bylo && kod === bylo.znany) || tedy.has(skrotKodu(kod)));
-    if (!zna(rz.cechy.kod) && h.findLastIndex((v) => zna(v.kod)) <= h.findIndex((v) => v.kod === rz.cechy.kod)) {
-      return wynik('cudza', `w domu stoi nowsza wersja, której ten plik nie zna (ostatnio zmienił ${rz.zmienil}, ${chwila(rz.zmieniono)}), więc nic nie nadpisano; ${polacz(rz.cechy.kod)}`);
+    if (tedy.get(skrotKodu(F)) === 'propozycja') {
+      const p = propozycjaKodu(s, rz.id, F);
+      // narzędzie zmieniło się od propozycji (ktoś je przemianował): starej nie da się przyjąć (409), więc stawiamy ją od nowa
+      if (p && p.cechy.stan === 'czeka' && p.cechy.wersja !== rz.wersja) await s.ruch(OBSERWATOR, { op: 'wyd-wycofaj-' + p.id + '-' + rz.wersja, co: 'odrzuc', propozycja: p.id, powod: 'narzędzie zmieniło się od tej propozycji: stoi nowa, na jego dzisiejszej wersji' }, { slad });
+      else if (!p || p.cechy.stan === 'czeka') return wynik('propozycja', 'ta wersja jest zaproponowana i czeka na przyjęcie', p ? { propozycja: p.id } : {});
+      if (p.cechy.stan === 'odrzucona') return wynik('zdjeta', `tę wersję zaproponowaliśmy, a ${p.zmienil} ją odrzucił (${chwila(p.zmieniono)}); wejdzie następna wersja pliku`);
     }
-    const stala = h.findLastIndex((v) => v.kod === plik.kod), zdjal = stala >= 0 && h[stala + 1] ? h[stala + 1].kto : null;
-    if (zdjal && zdjal !== OBSERWATOR) return wynik('zdjeta', `ta wersja pliku już tu stała, a ${zdjal} ją cofnął, więc sama nie wraca; wejdzie następna wersja pliku`);
-    if (tedy.get(skrotKodu(plik.kod)) === 'propozycja') return wynik('propozycja', 'ta wersja była już tu zaproponowana: czeka na przyjęcie albo ją odrzucono');
-    const k = await s.kod(OBSERWATOR, plik.tekst, { op: 'wyd-kod-' + skrotKodu(plik.kod), slad });
+    const zna = (kod) => !!kod && (kod === w.od || (!!bylo && kod === bylo.znany) || tedy.has(skrotKodu(kod)));
+    // wersje tej linii: położone przez nią albo jej propozycja przyjęta ręką (pierwszy raz, a nie powrót do niej)
+    const swoja = (i) => h[i].kto === OBSERWATOR || (tedy.get(skrotKodu(h[i].kod)) === 'propozycja' && h.findIndex((v) => v.kod === h[i].kod) === i);
+    let ost = -1;
+    for (let i = h.length - 1; i >= 0; i--) if (swoja(i)) { ost = i; break; }
+    let reka = null; // ostatnia ręka, która po wersji tej linii zmieniła kod
+    for (let i = Math.max(ost, 0) + (ost >= 0 ? 1 : 0); i < h.length; i++) if (i > 0 && h[i].kod !== h[i - 1].kod) reka = h[i];
+    // wersje sprzed początku tej linii (do pierwszego wystąpienia od) to dawne wersje, nie cudze: powrót do nich jest cofnięciem
+    const start = h.findIndex((v) => v.kod === w.od), dawna = (kod) => start >= 0 && h.slice(0, start + 1).some((v) => v.kod === kod);
+    if (!zna(C) && !dawna(C)) return wynik('cudza', `w domu stoi nowsza wersja, której ten plik nie zna (ostatnio zmienił ${rz.zmienil}, ${chwila(rz.zmieniono)}), więc nic nie nadpisano; ${polacz(C)}`);
+    const X = ost >= 0 ? h[ost].kod : null; // wersja tej linii, którą ręka zdjęła
+    if (reka && X && X !== C) {
+      if (reka.kto === wl) {
+        const z = { kod: X, kto: wl, kiedy: iso(reka.kiedy), jak: 'cofnal' };
+        if (!wie(w, X)) return wynik('zatrzymana', zatrzymanie(z), { zatrzymal: z });
+      } else if (F === X) return wynik('zdjeta', `ta wersja pliku już tu stała, a ${reka.kto} ją cofnął (${chwila(iso(reka.kiedy))}), więc sama nie wraca; wejdzie następna wersja pliku`);
+    }
+    const wraca = h.some((v) => v.kod === F); // ta treść już tu stała: wycofany commit, nie nowa wersja
+    const k = await s.kod(OBSERWATOR, plik.tekst, { op: 'wyd-kod-' + skrotKodu(F), slad });
     if (!k.ok) return wynik(k.status === 429 ? 'czeka' : 'odmowa', k.blad);
-    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, plik.kod), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, ...(w.nazwa ? { nazwa: w.nazwa } : {}), ...(w.opis ? { opis: w.opis } : {}), kod: plik.kod } }, { slad });
-    if (r.ok && r.skutek === 'propozycja') return wynik('propozycja', 'w obszarze tego narzędzia automat tylko proponuje: wejdzie, gdy ktoś z prawem ją przyjmie');
+    const nowaNazwa = w.nazwa && w.nazwa !== (bylo && bylo.nazwa) ? w.nazwa : null, nowyOpis = w.opis && w.opis !== (bylo && bylo.opis) ? w.opis : null;
+    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, F), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, ...(nowaNazwa ? { nazwa: nowaNazwa } : {}), ...(nowyOpis ? { opis: nowyOpis } : {}), kod: F } }, { slad });
+    const polozone = { ...(w.nazwa ? { nazwa: w.nazwa } : {}), ...(w.opis ? { opis: w.opis } : {}), zatrzymal: undefined };
+    if (r.ok && r.skutek === 'propozycja') return wynik('propozycja', 'w obszarze tego narzędzia automat tylko proponuje: wejdzie, gdy ktoś z prawem ją przyjmie', { ...polozone, propozycja: r.propozycja });
     if (r.ok) {
       // Dom nie zmienia się po cichu (16 XII 2026, szew nazwany przez Neona i Muse): zdanie ze spisu leży przy narzędziu jako słowo
-      // tego, kto je napisał. To samo zdanie drugi raz znaczyłoby, że ktoś zapomniał napisać nowe: wtedy dom milczy.
-      const powie = !!w.co && w.co !== (bylo && bylo.co) && !rz.odlozone, od = podpis(w.kto, s.wlasciciel);
-      if (powie) await s.ruch(OBSERWATOR, { op: 'wyd-slowo-' + opWydania(rz, plik.kod).slice(4), co: 'poloz', rodzaj: 'slowo/1', obszar: rz.obszar, cechy: { tresc: 'Nowa wersja: ' + w.co, dotyczy: [rz.id], ...(od ? { od } : {}) } }, { slad });
-      return wynik('weszla', null, { przed: rz.cechy.kod, ...(powie ? { co: w.co } : {}) });
+      // tego, kto je napisał. To samo zdanie drugi raz znaczyłoby, że ktoś zapomniał napisać nowe: wtedy dom milczy. Wycofany
+      // commit nie jest nową wersją: dom mówi wtedy, co się stało, bez cudzego podpisu i bez starego zdania.
+      const od = podpis(w.kto, wl), powie = !rz.odlozone && (wraca || (!!w.co && w.co !== (bylo && bylo.co)));
+      if (powie) await s.ruch(OBSERWATOR, { op: 'wyd-slowo-' + opWydania(rz, F).slice(4), co: 'poloz', rodzaj: 'slowo/1', obszar: rz.obszar, cechy: { tresc: wraca ? 'Wróciła wcześniejsza wersja z repozytorium (ktoś wycofał zmianę).' : 'Nowa wersja: ' + w.co, dotyczy: [rz.id], ...(!wraca && od ? { od } : {}) } }, { slad });
+      return wynik('weszla', null, { przed: C, ...polozone, ...(powie && !wraca ? { co: w.co } : {}) });
     }
     // Ktoś zmienił narzędzie w tej samej chwili albo na przyjęcie czeka starsza wersja z tej drogi: od nowa, na tym, co stoi teraz.
     if (r.status === 409 && proba < 3) {
@@ -159,6 +212,10 @@ async function wydajJedno(m, w, plik, bylo, wynik) {
 const czytajStan = (rdzen) => { try { const o = JSON.parse(rdzen.meta(KLUCZ_WYDAN) || 'null'); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 // Jak odpowiedzi pod uwagami (rozmowa.mjs): nie czekają, gdy obserwator zużył swój udział w dobie, ale ostatnia piąta limitu zostaje ręce.
 const pelnaDoba = (b) => b.przekroczony() || (b.limit !== null && b.dzis().zapisane >= Math.floor(b.limit * ODPOWIEDZI_DO));
+// Przeszkoda, która może zniknąć bez wdrożenia (ktoś zdejmie cudzą wersję, plik odpowie, dom przyjmie): następna próba za godzinę.
+// Pełna doba czeka do północy UTC, a zatrzymanie i cofnięta wersja czekają na zmianę w spisie, czyli na wdrożenie.
+const ZA_GODZINE = ['cudza', 'plik', 'odmowa', 'blad'];
+const GODZINA_MS = 3600e3;
 
 // Jedno sprawdzenie na wdrożenie (`wersja`: identyfikator wersji Workera). Null: nie było po co albo doba jest pełna; wtedy kosztuje
 // to najwyżej jeden odczyt meta na instancję. `m`: Miejsce (rdzen, srod, budzet, sql.licznik).
@@ -167,19 +224,31 @@ export async function wydajNarzedzia(m, { assets, wersja, teraz = m.rdzen.teraz(
   if (bylo && bylo.wersja === wersja && !(bylo.ponow_po && teraz >= bylo.ponow_po)) return null;
   if (pelnaDoba(m.budzet)) return null;
   const przed = { ...m.sql.licznik }, dawne = (bylo && bylo.narzedzia) || {};
+  // Cofnięcie całego domu po ostatnim sprawdzeniu: pamięć tej drogi wróciła razem z domem do chwili sprzed niego, a ślad odtworzenia
+  // dopisany po nim mówi, że to była jego ręka (czas.mjs). Bez tego pierwszy budzik kładł z powrotem to, przed czym uciekał.
+  let odtw;
+  const odtworzenia = () => (odtw === undefined ? (odtw = punkty(m.rdzen).find((p) => p.rodzaj === 'odtworzenie' && Date.parse(p.kiedy) > (bylo ? Date.parse(bylo.kiedy) || 0 : 0)) || null) : odtw);
   const p = await pobierz(assets, ADRES_SPISU);
   const spis = p.blad ? { blad: 'spis wydań ' + p.blad } : czytajSpis(p.tekst);
-  const stan = { wersja, kiedy: iso(teraz), ...(spis.blad ? { blad: spis.blad } : {}), ...(spis.odrzucone && spis.odrzucone.length ? { odrzucone: spis.odrzucone } : {}), narzedzia: spis.blad ? dawne : {} };
+  // wpis, którego w tym spisie nie ma (zły konflikt, chwilowa literówka), zostaje w pamięci, tylko opis go nie pokazuje: inaczej po
+  // jednym takim wdrożeniu wersja wgrana kiedyś ręką stawała się cudza, a stare zdanie padało drugi raz
+  const w_spisie = new Set((spis.narzedzia || []).map((w) => w.rzecz));
+  const stan = { wersja, kiedy: iso(teraz), ...(spis.blad ? { blad: spis.blad } : {}), ...(spis.odrzucone && spis.odrzucone.length ? { odrzucone: spis.odrzucone } : {}),
+    narzedzia: Object.fromEntries(Object.entries(dawne).filter(([id]) => spis.blad || !w_spisie.has(id)).map(([id, o]) => [id, spis.blad ? o : { ...o, poza_spisem: true }])) };
   // pliki naraz, więc wdrożenie, które nie odpowiada, kosztuje alarm jedno czekanie, a nie tyle, ile jest narzędzi
   const pliki = await Promise.all((spis.narzedzia || []).map((w) => wersjaPliku(m.srod, assets, w.plik)));
   for (const [i, w] of (spis.narzedzia || []).entries()) {
     const d = dawne[w.rzecz] || null, wynik = wpis(pliki[i], d, teraz);
     let o;
-    try { o = await wydajJedno(m, w, pliki[i], d, wynik); } catch (e) { o = wynik('blad', String((e && e.message) || e).slice(0, 200)); }
-    stan.narzedzia[w.rzecz] = { ...o, plik: w.plik };
+    try { o = await wydajJedno(m, w, pliki[i], d, wynik, odtworzenia); } catch (e) { o = wynik('blad', String((e && e.message) || e).slice(0, 200)); }
+    const { poza_spisem, ...reszta } = o;
+    stan.narzedzia[w.rzecz] = { ...reszta, plik: w.plik };
   }
+  const nastepna = [];
+  if (spis.blad || Object.values(stan.narzedzia).some((o) => !o.poza_spisem && ZA_GODZINE.includes(o.stan))) nastepna.push(teraz + GODZINA_MS);
   // dobowa granica bajtów i limity bazy wracają o północy UTC: wtedy próbujemy jeszcze raz na tym samym wdrożeniu, nie wcześniej
-  if (Object.values(stan.narzedzia).some((o) => ['czeka', 'blad'].includes(o.stan))) stan.ponow_po = (Math.floor(teraz / DOBA_MS) + 1) * DOBA_MS;
+  if (Object.values(stan.narzedzia).some((o) => !o.poza_spisem && o.stan === 'czeka')) nastepna.push((Math.floor(teraz / DOBA_MS) + 1) * DOBA_MS);
+  if (nastepna.length) stan.ponow_po = Math.min(...nastepna);
   stan.wiersze = { czytane: m.sql.licznik.czytane - przed.czytane, zapisane: m.sql.licznik.zapisane - przed.zapisane };
   m.rdzen.ustawMeta(KLUCZ_WYDAN, JSON.stringify(stan));
   return stan;
@@ -190,15 +259,18 @@ export async function wydajNarzedzia(m, { assets, wersja, teraz = m.rdzen.teraz(
 export function stanWydan(s) {
   const st = czytajStan(s.r);
   if (!st) return null;
-  const wpisy = Object.entries(st.narzedzia || {}), rzeczy = s.rzeczyWiele(wpisy.map(([id]) => id));
+  const wpisy = Object.entries(st.narzedzia || {}).filter(([, o]) => !o.poza_spisem), rzeczy = s.rzeczyWiele(wpisy.map(([id]) => id));
   const widac = wpisy.filter(([id]) => rzeczy.has(id));
   return { spis: ADRES_SPISU, sprawdzono: st.kiedy || null, ...(st.blad ? { blad: st.blad } : {}), ...(st.odrzucone ? { odrzucone: st.odrzucone } : {}), ...(st.wiersze ? { wiersze: st.wiersze } : {}),
     narzedzia: widac.map(([id, o]) => {
       // wpis jest z ostatniego wdrożenia, a narzędzie mogło się od niego zmienić: o tym, co stoi, mówi ono samo
       const rz = rzeczy.get(id), stoi = !!o.kod && rz.cechy.kod === o.kod, zdjeta = !stoi && ['weszla', 'stoi'].includes(o.stan);
-      const czemu = stoi ? null : !zdjeta ? o.czemu : `wersja z repozytorium tu stała, a ${rz.zmienil} ` + (rz.cechy.kod === o.przed ? `ją cofnął (${chwila(rz.zmieniono)}); sama nie wraca, wejdzie następna wersja pliku`
-        : `położył na niej inną (${chwila(rz.zmieniono)}); zanim wyjdzie następna, ${polacz(rz.cechy.kod)}`);
-      return { rzecz: id, nazwa: s.tytul(rz), plik: 'public' + KATALOG + o.plik, stan: stoi && o.stan !== 'weszla' ? 'stoi' : zdjeta ? 'zdjeta' : o.stan, kiedy: o.kiedy, kod: rz.cechy.kod || null,
+      // cofnięcie ręką właściciela zatrzymuje linię już teraz, nie dopiero przy następnym wdrożeniu (wydajJedno mówi to samo)
+      const jego = zdjeta && rz.cechy.kod === o.przed && rz.zmienil === s.wlasciciel;
+      const czemu = stoi ? null : !zdjeta ? o.czemu : jego ? zatrzymanie({ kod: o.kod, kto: rz.zmienil, kiedy: rz.zmieniono, jak: 'cofnal' })
+        : `wersja z repozytorium tu stała, a ${rz.zmienil} ` + (rz.cechy.kod === o.przed ? `ją cofnął (${chwila(rz.zmieniono)}); sama nie wraca, wejdzie następna wersja pliku`
+          : `położył na niej inną (${chwila(rz.zmieniono)}); zanim wyjdzie następna, ${polacz(rz.cechy.kod)}`);
+      return { rzecz: id, nazwa: s.tytul(rz), plik: 'public' + KATALOG + o.plik, stan: stoi && o.stan !== 'weszla' ? 'stoi' : jego ? 'zatrzymana' : zdjeta ? 'zdjeta' : o.stan, kiedy: o.kiedy, kod: rz.cechy.kod || null,
         ...(o.kod && !stoi ? { kod_z_repo: o.kod } : {}), ...(czemu ? { czemu } : {}) };
     }),
     ...(widac.length < wpisy.length ? { nie_ma_tu: wpisy.length - widac.length } : {}) };
