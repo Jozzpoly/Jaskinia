@@ -4132,7 +4132,7 @@ return __SWIAT3D_MOD;
 
 const BIB_HOST = "web";
 const BIB_MODE = "jaskinia";
-const JASK_BUILD = {"v":"8.0","built":"2026-12-17T04:14Z","host":"web"};
+const JASK_BUILD = {"v":"8.0","built":"2026-12-17T04:37Z","host":"web"};
 const LAB_DEMO = "<!doctype html>\n<html lang=\"pl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Piłki: przyrząd pokazowy Jaskini</title>\n<style>\n  :root { color-scheme: dark; --bg: #0f1418; --panel: #172027; --ink: #e6edf2; --ink2: #9fb0bd; --line: #2a3640; --hot: #ffb547; --ok: #64d28a; }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }\n  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }\n  .ui { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100% - 20px); }\n  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }\n  button:hover { border-color: var(--ink2); }\n  label { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; color: var(--ink2); }\n  .hud { position: absolute; left: 10px; bottom: 10px; color: var(--ink2); font: 12px/1.3 ui-monospace, monospace; }\n  .trace { position: absolute; right: 10px; top: 10px; width: min(300px, 46%); max-height: 45%; overflow: auto; background: color-mix(in srgb, var(--panel) 88%, transparent);\n    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: none; }\n  .trace.on { display: block; }\n  .trace h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }\n  .trace p { margin: 3px 0; }\n  .trace time { color: var(--hot); font-family: ui-monospace, monospace; margin-right: 6px; }\n  .pause { position: absolute; inset: 0; display: none; place-items: center; color: var(--ink2); font-size: 15px; }\n  .pause.on { display: grid; }\n</style>\n</head>\n<body>\n<canvas id=\"c\" aria-label=\"Piłki odbijające się od podłogi\"></canvas>\n<div class=\"ui\">\n  <button id=\"add\" type=\"button\">Dodaj piłkę</button>\n  <button id=\"shake\" type=\"button\">Potrząśnij</button>\n  <label>sprężystość <input id=\"e\" type=\"range\" min=\"0.5\" max=\"0.98\" step=\"0.01\" value=\"0.86\"></label>\n</div>\n<div class=\"hud\" id=\"hud\"></div>\n<section class=\"trace\" id=\"trace\" aria-live=\"polite\"><h2>Ślad: uwagi z Jaskini</h2></section>\n<div class=\"pause\" id=\"pause\">pauza: okno w Jaskini jest ukryte</div>\n<script>\n/* Jaskinia instrument contract, v1: a drop-in for any lab or game page.\n   Load it with a script tag (src=\"jaskinia-przyrzad.js\") or paste it into an inline script. The contract: docs/przyrzad/KONTRAKT.md\n\n   Jaskinia.hello({ name: 'MiniFeniks', version: 'kampania 04', wants: ['remark'] });   // who you are (once, at start)\n   Jaskinia.state('Dzień 3, 14:20 · Ania niesie deski', { dzien: 3 });                  // what is happening now\n   Jaskinia.signals({ fps: 58, zapas: 12 });                                             // numbers to draw live, a few times a second\n   Jaskinia.event('Ania porzuciła zamiar: brak desek', 'uwaga');                         // something happened ('info' | 'uwaga' | 'blad')\n   Jaskinia.onRemark(r => trace.push(r));      // the owner's remark from Jaskinia's flag: { text, at }\n   Jaskinia.onStateRequest(() => ({ text, data }));   // optional: a fresh state for the moment of the flag\n   Jaskinia.onVisible(v => paused = !v);       // optional: the window was hidden or shown again\n\n   Opened on its own (no Jaskinia around) every call does nothing, so the lab never depends on it. Ctrl+. inside the\n   page asks Jaskinia for the \"To mnie uwiera\" note, pinned to this lab and this second. */\n(() => {\n  if (window.Jaskinia) return;\n  const host = window.parent !== window ? window.parent : null;\n  const send = m => { if (host) try { host.postMessage({ jaskinia: 1, ...m }, '*'); } catch { /* not allowed: fine */ } };\n  let hello = null, last = null, stateFn = null;\n  const remarkFns = [], visFns = [];\n  addEventListener('message', ev => {\n    if (!host || ev.source !== host) return;           // only the page that holds this lab\n    const d = ev.data;\n    if (!d || d.jaskinia !== 1) return;\n    if (d.type === 'hi' && hello) send({ type: 'hello', ...hello });\n    else if (d.type === 'state?') { let s = last; try { if (stateFn) s = stateFn() || last; } catch { /* keep the last one */ } if (s) send({ type: 'state', text: s.text, data: s.data }); }\n    else if (d.type === 'remark') for (const f of remarkFns) try { f({ text: String(d.text || ''), at: String(d.at || '') }); } catch { /* the lab's problem */ }\n    else if (d.type === 'visible') for (const f of visFns) try { f(!!d.visible); } catch { /* the lab's problem */ }\n  });\n  addEventListener('keydown', ev => { if (host && (ev.ctrlKey || ev.metaKey) && ev.key === '.') { ev.preventDefault(); send({ type: 'flag' }); } }, true);\n  window.Jaskinia = {\n    active: !!host,\n    hello(h) { hello = { name: String(h && h.name || ''), version: String(h && h.version || ''), wants: Array.isArray(h && h.wants) ? h.wants : [] }; send({ type: 'hello', ...hello }); },\n    state(text, data) { last = { text: String(text || ''), data }; send({ type: 'state', text: last.text, data }); },\n    signals(values) { send({ type: 'signals', values }); },\n    event(text, level) { send({ type: 'event', text: String(text || ''), level }); },\n    onRemark(fn) { remarkFns.push(fn); },\n    onStateRequest(fn) { stateFn = fn; },\n    onVisible(fn) { visFns.push(fn); },\n  };\n})();\n\n</script>\n<script>\n/* A small physics toy that speaks the instrument contract: it tells Jaskinia who it is, what is happening, a few numbers,\n   and what happened; it keeps the owner's remarks in its own trace. Opened on its own, it simply runs. */\nconst cv = document.getElementById('c'), g = cv.getContext('2d');\nconst R = 14, G = 900;              // ball radius (px) and gravity (px/s²); 100 px count as 1 m in the numbers below\nlet W = 0, H = 0, balls = [], restit = 0.86, bounces = [], paused = false, t0 = performance.now(), frames = [];\nfunction size() { const d = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }\naddEventListener('resize', size); size();\nfunction addBall(x, y) {\n  const b = { x: x ?? R + Math.random() * (W - 2 * R), y: y ?? R + Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, still: 0, said: false, hue: 30 + balls.length * 47 % 300 };\n  balls.push(b);\n  Jaskinia.event(`nowa piłka (${balls.length})`);\n  sayState();\n}\ndocument.getElementById('add').onclick = () => addBall();\ndocument.getElementById('shake').onclick = () => { for (const b of balls) { b.vy -= 500 + Math.random() * 300; b.vx += (Math.random() - 0.5) * 400; b.still = 0; b.said = false; } Jaskinia.event('potrząśnięcie'); };\ndocument.getElementById('e').oninput = ev => { restit = +ev.target.value; sayState(); };\ncv.addEventListener('pointerdown', ev => addBall(ev.offsetX, ev.offsetY));\nconst energy = () => balls.reduce((a, b) => a + 0.5 * (b.vx * b.vx + b.vy * b.vy) / 1e4 + G / 100 * (H - R - b.y) / 100, 0);\nfunction sayState() { Jaskinia.state(`${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit, czas_s: Math.round((performance.now() - t0) / 1000) }); }\nJaskinia.hello({ name: 'Piłki', version: 'pokaz 1', wants: ['remark'] });\nfor (let i = 0; i < 3; i++) addBall();\nJaskinia.onStateRequest(() => ({ text: `${balls.length} piłki, energia ${energy().toFixed(1)} J, sprężystość ${restit.toFixed(2)}`, data: { pilki: balls.length, energia: +energy().toFixed(2), sprezystosc: restit } }));\nJaskinia.onRemark(r => {\n  const tr = document.getElementById('trace');\n  tr.classList.add('on');\n  const p = document.createElement('p'), tm = document.createElement('time');\n  tm.textContent = (r.at || '').slice(11, 19); p.append(tm, document.createTextNode(r.text));\n  tr.append(p);\n  window.__remarks = (window.__remarks || []).concat(r);\n});\nJaskinia.onVisible(v => { paused = !v; document.getElementById('pause').classList.toggle('on', paused); });\n\nlet last = performance.now(), sigT = 0, stT = 0;\nfunction step(now) {\n  const dt = Math.min(0.033, (now - last) / 1000); last = now;\n  frames.push(now); while (frames.length && now - frames[0] > 1000) frames.shift();\n  if (!paused) for (const b of balls) {\n    b.vy += G * dt; b.vx *= 1 - 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;\n    if (b.x < R) { b.x = R; b.vx = -b.vx * restit; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * restit; }\n    if (b.y > H - R) { b.y = H - R; if (b.vy > 60) bounces.push(now); b.vy = -b.vy * restit; b.vx *= 0.98; }\n    const moving = Math.abs(b.vy) > 40 || Math.abs(b.vx) > 25 || b.y < H - R - 2;\n    b.still = moving ? 0 : b.still + dt;\n    if (b.still > 1 && !b.said) { b.said = true; Jaskinia.event('piłka się zatrzymała'); }\n    if (moving) b.said = false;\n  }\n  while (bounces.length && now - bounces[0] > 1000) bounces.shift();\n  g.clearRect(0, 0, W, H);\n  g.strokeStyle = '#2a3640'; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();\n  for (const b of balls) { g.fillStyle = `hsl(${b.hue} 80% 62%)`; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }\n  document.getElementById('hud').textContent = `${balls.length} piłki · ${energy().toFixed(1)} J · ${bounces.length} odbić/s · ${frames.length} kl./s${Jaskinia.active ? ' · w Jaskini' : ''}`;\n  if (now - sigT > 100) { sigT = now; Jaskinia.signals({ energia: +energy().toFixed(2), odbicia: bounces.length, pilki: balls.length, fps: frames.length }); }\n  if (now - stT > 1000) { stT = now; sayState(); }\n  requestAnimationFrame(step);\n}\nrequestAnimationFrame(step);\nwindow.__boot = Math.random().toString(36).slice(2); // lets a check tell a running lab from a restarted one\n</script>\n</body>\n</html>\n";
 const UW_ODP = {};
 (() => {
@@ -5345,6 +5345,9 @@ function playA(r, attrs, ...kids) {
     if (e.shiftKey) return;
     if (HOSTED && !r.tab) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
+  // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
+  // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
+  if (JASK && r.tab) a.classList.add('gra-karta');
   if (JASK && !a.title) a.title = r.tab
     ? 'Otwórz grę w osobnej karcie (wymagane dla tej gry)'
     : 'Zagraj w oknie Jaskini lub w nowej karcie, zależnie od ustawień · Shift: obok, gdy okna są włączone · Ctrl: w nowej karcie';
@@ -7222,10 +7225,12 @@ const EN = {
   'ustawienie: {0} = {1}': 'setting: {0} = {1}',
   'Gry': 'Games',
   'Gdzie otwierać gry': 'Where games open',
-  '„Samo”: na komputerze w oknie obok mapy, na telefonie w nowej karcie, gdzie gra ma cały ekran.': '"Auto": on a computer in a window beside the map, on a phone in a new tab, where the game gets the whole screen.',
+  'W oknie Jaskini, także na telefonie: grasz bez wychodzenia z Jaskini, a „Na cały ekran” w menu okna daje grze cały ekran. Kilka gier działa tylko w osobnej karcie: ich „Zagraj” mówi to od razu.': 'In a Jaskinia window, on a phone too: you play without leaving Jaskinia, and "Full screen" in the window\'s menu gives the game the whole screen. A few games work only in their own tab: their "Play" says so at once.',
+  'w nowej karcie': 'in a new tab',
+  'Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.': 'Play: {0}. This game works only in its own tab, so it opens in a new one.',
+  'W oknie Jaskini': 'In a Jaskinia window',
+  '{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.': '{0} plays only in its own tab, so it opens beside Jaskinia.',
   'W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.': 'Inside claude.ai games always open in a new tab: this page cannot show another site in a window. In Jaskinia downloaded as a file, or on your own server, you can play in a window.',
-  'Samo': 'Auto',
-  'W oknie': 'In a window',
   'W nowej karcie': 'In a new tab',
   'wersja': 'version',
   'zbudowana': 'built',
@@ -7457,6 +7462,7 @@ const EN = {
   'zagraj: {0} ({1})': 'play: {0} ({1})',
   'w oknie': 'in a window',
   'w nowej karcie': 'in a new tab',
+  'Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.': 'Play: {0}. This game works only in its own tab, so it opens in a new one.',
   'okno „{0}”': 'window "{0}"',
   'projekt {0}': 'project {0}',
   'Co Cię uwiera?': 'What bugs you?',
@@ -10619,6 +10625,8 @@ function applyLook() {
   de.dataset.density = prefs.density === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'srednia' : 'zwarta') : prefs.density;
   de.dataset.motion = ruchMniej() ? 'less' : 'full'; // what really happens, not the name of the choice
   de.lang = prefs.lang === 'en' ? 'en' : 'pl';
+  // a game that plays only in its own tab says so in words beside its „Zagraj” (jaskinia.css, .gra-karta)
+  de.style.setProperty('--gra-karta', JSON.stringify(' ' + t('w nowej karcie') + ' ↗'));
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
@@ -10733,8 +10741,8 @@ const SET_SECTIONS = {
       setCard(t('Ściana'), setRow(t('Kółko myszy na ścianie'), t('Przybliża jak w Blenderze i na mapach, albo przesuwa widok jak na touchpadzie. Ctrl+kółko zawsze przybliża.'),
         setSeg(t('Kółko myszy'), prefs.wheel, [['zoom', 'Przybliża'], ['pan', 'Przesuwa']], v => { setPref('wheel', v); draw(); }))),
       setCard(t('Gry'), B.HOSTED
-        ? setRow(t('Gdzie otwierać gry'), t('„Samo”: na komputerze w oknie obok mapy, na telefonie w nowej karcie, gdzie gra ma cały ekran.'),
-          setSeg(t('Gry'), prefs.games, [['auto', 'Samo'], ['okno', 'W oknie'], ['karta', 'W nowej karcie']], v => { setPref('games', v); draw(); }))
+        ? setRow(t('Gdzie otwierać gry'), t('W oknie Jaskini, także na telefonie: grasz bez wychodzenia z Jaskini, a „Na cały ekran” w menu okna daje grze cały ekran. Kilka gier działa tylko w osobnej karcie: ich „Zagraj” mówi to od razu.'),
+          setSeg(t('Gry'), prefs.games === 'karta' ? 'karta' : 'okno', [['okno', 'W oknie Jaskini'], ['karta', 'W nowej karcie']], v => { setPref('games', v); draw(); }))
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
@@ -11440,6 +11448,7 @@ function apply() {
     drawDividers(L.max ? [] : rects.divs);
   }
   drawClosed(W, Hh);
+  if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
   root.classList.toggle('has-max', !phone && !!L.max);
   root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
@@ -12015,7 +12024,8 @@ function raiseFloat(id) {
   apply(); persist();
 }
 function toggleMax(id) {
-  if (!L.wins[id] || phone) return;
+  if (!L.wins[id]) return;
+  if (phone) { pelnyTelefon(id); return; } // a phone: the window takes the whole screen, Jaskinia's bars go (below)
   if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
@@ -12024,6 +12034,34 @@ function toggleMax(id) {
   for (const x of allIds()) updateHead(x);
   persist();
   if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
+}
+/* ---------- the whole screen for one window on a phone ----------
+   On a desk „Na cały ekran” gives a window the whole working field. A phone shows one window anyway, but under Jaskinia's
+   two bars: a game had 72% of the height (a blind hand, 17 Dec, iPhone 13: 390×477 of 664) and the only way to more was
+   „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
+   and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
+   hides. Not saved: a reload comes back to the layout. */
+let pelnyTel = null, pelnyX = null;
+function pelnyTelefon(id, wl) {
+  const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
+  if (prev) RT.get(prev)?.el.classList.remove('pelny-tel');
+  pelnyTel = on ? id : null;
+  root.classList.toggle('tel-pelny', on);
+  closeMenus();
+  if (on) {
+    if (L.focus !== id) phoneSwitch(id);
+    RT.get(id)?.el.classList.add('pelny-tel');
+    guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
+    if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
+    root.append(pelnyX);
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
+    logEv(t('na cały ekran: {0}', tname(id)));
+    if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad') setTimeout(() => focusGame(id), 0);
+  } else {
+    pelnyX?.remove();
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nothing to leave */ }
+    if (prev) logEv(t('powrót do układu z {0}', tname(prev)));
+  }
 }
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
 // bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
@@ -12922,6 +12960,7 @@ function guardBack() {
 addEventListener('popstate', e => {
   backGuard.on = !!(e.state && e.state.jkSheet);
   if (openPop) openPop.close(true);
+  else if (pelnyTel) pelnyTelefon(null);
 });
 function showPopover(el, anchor, at, opts = {}) {
   // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
@@ -13041,7 +13080,8 @@ function winMenu(id, anchor, at) {
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
     typeof czatWolno === 'function' && czatWolno(w) ? { label: w.czat ? t('Schowaj czat') : t('Czat pod tym oknem'), icon: 't_rozmowa', act: () => czatPrzelacz(id) } : null,
-    !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) } : null,
+    !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
+      : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
@@ -13124,7 +13164,7 @@ function renderSelBox() {
     h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
-    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
+    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: r.tab ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
 }
 
 /* ---------- the phone: a dock of this workspace's windows, a sheet after picking a project ---------- */
@@ -13150,8 +13190,8 @@ function showSelSheet(name) {
   if (!r || (cur && typeOf(cur).follows && !cur.pin)) return; // the window on screen already follows the selection
   clearTimeout(sheetT);
   fill(sheetEl, sigil(r, 34), h('div', { class: 'sh-t' }, h('b', { text: r.short }), h('span', null, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów'))),
-    h('button', { class: 'btn mini', type: 'button', onclick: () => { hideSheet(); openWinOfType('karta', { free: true }); } }, icon('t_karta', 14), t('Karta')),
-    r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini' }, B.playIcon(), t('Zagraj')) : null,
+    h('button', { class: 'btn mini sh-karta', type: 'button', title: t('Karta projektu'), 'aria-label': t('Karta projektu'), onclick: () => { hideSheet(); openWinOfType('karta', { free: true }); } }, icon('t_karta', 14), h('span', { text: t('Karta') })),
+    r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini sh-play' }, B.playIcon(), t('Zagraj')) : null,
     ibtn('close', t('Zamknij'), () => hideSheet()));
   sheetEl.hidden = false;
   sheetT = setTimeout(hideSheet, 7000);
@@ -13765,12 +13805,13 @@ function bindKeys() {
   });
 }
 
-/* a game opens inside a window only where frames are possible (a downloaded file, Jozz's own server) and he wants it there;
-   by default the desk opens a window and the phone a new tab, where the game gets the whole screen */
-/* "Samo": a window everywhere except on a phone-sized touch screen. Decided by the device, not by the window's width,
-   so making the browser narrow never turns a running game into a link (that restarted it). */
-const phoneDevice = () => coarse.matches && Math.min(screen.width, screen.height) < 700;
-function gamesInWindow() { return !!B.HOSTED && (prefs.games === 'okno' || (prefs.games !== 'karta' && !phoneDevice())); }
+/* a game opens inside a window only where frames are possible (a downloaded file, Jozz's own server) and he wants it there.
+   Until 16 Dec 2026 the phone opened a new tab by default (v6's choice, where the game got the whole screen). Changed
+   because of his words: the phone version "ma być fundamentalnie i architekturalnie jak najbardziej zdolna osiagnąć
+   większość tego co desktopowa" (13 Oct), and the phone scene he called the smallest of what he needs (2 Nov) plays an
+   old experiment without leaving Jaskinia; a blind hand on the phone (16 Dec) read the new tab as being thrown out of
+   Jaskinia. So "Samo" (the stored 'auto') and "W oknie" are one choice now; "W nowej karcie" stays for whole-screen play. */
+function gamesInWindow() { return !!B.HOSTED && prefs.games !== 'karta'; }
 
 /* ---------- start ---------- */
 const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
@@ -13834,7 +13875,12 @@ function boot() {
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
     logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
-    if (!inWin || r.tab) { select(r.name); return false; } // the link opens the game in a new tab (some games work only there: data/wejscia.json)
+    if (!inWin || r.tab) {
+      // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
+      // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
+      if (inWin && r.tab) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
+      select(r.name); return false;
+    }
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };

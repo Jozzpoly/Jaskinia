@@ -20,6 +20,8 @@ function applyLook() {
   de.dataset.density = prefs.density === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'srednia' : 'zwarta') : prefs.density;
   de.dataset.motion = ruchMniej() ? 'less' : 'full'; // what really happens, not the name of the choice
   de.lang = prefs.lang === 'en' ? 'en' : 'pl';
+  // a game that plays only in its own tab says so in words beside its „Zagraj” (jaskinia.css, .gra-karta)
+  de.style.setProperty('--gra-karta', JSON.stringify(' ' + t('w nowej karcie') + ' ↗'));
   B.HOOK.noTips = !prefs.tips;
   const f = THEMES[th].fonts;
   if (f && !document.querySelector(`link[data-jkfont="${th}"]`)) document.head.append(h('link', { rel: 'stylesheet', 'data-jkfont': th, href: `https://fonts.googleapis.com/css2?${f}&display=swap` }));
@@ -134,8 +136,8 @@ const SET_SECTIONS = {
       setCard(t('Ściana'), setRow(t('Kółko myszy na ścianie'), t('Przybliża jak w Blenderze i na mapach, albo przesuwa widok jak na touchpadzie. Ctrl+kółko zawsze przybliża.'),
         setSeg(t('Kółko myszy'), prefs.wheel, [['zoom', 'Przybliża'], ['pan', 'Przesuwa']], v => { setPref('wheel', v); draw(); }))),
       setCard(t('Gry'), B.HOSTED
-        ? setRow(t('Gdzie otwierać gry'), t('„Samo”: na komputerze w oknie obok mapy, na telefonie w nowej karcie, gdzie gra ma cały ekran.'),
-          setSeg(t('Gry'), prefs.games, [['auto', 'Samo'], ['okno', 'W oknie'], ['karta', 'W nowej karcie']], v => { setPref('games', v); draw(); }))
+        ? setRow(t('Gdzie otwierać gry'), t('W oknie Jaskini, także na telefonie: grasz bez wychodzenia z Jaskini, a „Na cały ekran” w menu okna daje grze cały ekran. Kilka gier działa tylko w osobnej karcie: ich „Zagraj” mówi to od razu.'),
+          setSeg(t('Gry'), prefs.games === 'karta' ? 'karta' : 'okno', [['okno', 'W oknie Jaskini'], ['karta', 'W nowej karcie']], v => { setPref('games', v); draw(); }))
         : h('p', { class: 'set-note', text: t('W claude.ai gry zawsze otwierają się w nowej karcie: ta strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo na własnym serwerze możesz grać w oknie.') })),
       setCard(t('Podpowiedzi i ruch'),
         setRow(t('Dymki z podpowiedziami'), t('Dymki nad mapą, wykresem i lasem gałęzi. Na dotyku nie pokazują się nigdy.'), setSeg(t('Dymki'), prefs.tips ? 'on' : 'off', [['on', 'Pokazuj'], ['off', 'Ukryj']], v => { setPref('tips', v === 'on'); draw(); })),
