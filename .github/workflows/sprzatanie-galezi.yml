@@ -1,0 +1,31 @@
+# Sprzątanie gałęzi bez niczyjej pamięci (17 XII 2026). Zasady i powód: tools/sprzataj-galezie.mjs.
+# Raz w tygodniu kasuje gałęzie scalone (po 36 h) i archiwizuje tagiem porzucone (po 14 dniach bez ruchu i bez zgłoszenia).
+# Wypis każdego przebiegu stoi w podsumowaniu zadania: co skasowane, jak wraca, co zostaje i co tylko ręką właściciela.
+# Ręcznie: Actions → sprzatanie galezi → Run workflow (z naprawde=false tylko wypisuje).
+name: sprzatanie galezi
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      naprawde:
+        description: "kasować naprawdę (false: tylko wypis)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  pull-requests: read
+concurrency: sprzatanie-galezi
+jobs:
+  sprzataj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/sprzataj-galezie.mjs ${{ (github.event_name == 'schedule' || inputs.naprawde) && '--naprawde' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
