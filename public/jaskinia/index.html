@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-build="8.0 2026-12-16T19:02Z">
+<html lang="pl" data-build="8.0 2026-12-17T04:14Z">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/znak.svg">
 <link rel="preload" as="fetch" crossorigin href="/api/srodowisko/jaskinia">
 <link rel="modulepreload" href="./dane-starej.mjs">
-<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-16T19%3A02Z">
+<link rel="preload" as="script" href="./jaskinia.js?v=8.0%202026-12-17T04%3A14Z">
 <style>[hidden]{display:none!important}body{margin:0}.ladowanie{font:14px system-ui,sans-serif;color:#8a93a6;padding:24px}</style>
 </head>
 <body>
@@ -1458,7 +1458,19 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .ksearch input { flex: 1; min-width: 90px; }
 .jk .ksel { flex: 0 1 auto; min-width: 0; }
 .jk .ksel select { min-width: 0; max-width: 100%; }
-.jk .kcounts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+.jk .kcounts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.jk .kcounts::-webkit-scrollbar { display: none; }
+/* a row too narrow for its counters behaves as a Blender header: no bar of its own (Opus Code at 1440×900, 16 Dec: „gruby,
+   jasny pasek przewijania w bok” under the counters, the only scrollbar in the whole face), the edge with more fades, and
+   the wheel over the row moves it sideways (50-shell.js). Without scroll-driven animations the row is simply cut. */
+@supports (animation-timeline: scroll()) {
+  .jk .kcounts { animation: kc-brzeg linear both; animation-timeline: scroll(self inline); }
+  @keyframes kc-brzeg {
+    0% { mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+    2%, 98% { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+    100% { mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+  }
+}
 .jk .kc { flex: none; padding: 2px 9px 2px 8px; font-size: 12.5px; }
 /* in a narrow window the family header keeps its numbers beside the name instead of three lines under it, and the
    question takes at most two lines, so the first worlds show up under the filters */
