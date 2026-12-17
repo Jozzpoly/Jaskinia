@@ -16837,7 +16837,7 @@ const CZ_SPIS = '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka&ile=5
 const CZ_PROSBY = '/api/srodowisko/spis?rodzaj=prosba/1&gdzie.stan=czeka&ile=50';
 const CZ_OBSZARY = '/api/srodowisko/spis?rodzaj=obszar/1&pola=id,tytul&ile=200';
 const CZ_SWIEZE = 60e3;
-const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
+const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null, dzis: new Map() };
 const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
 const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
 /* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when), so Ctrl+Z takes it back; the union over all
@@ -16882,6 +16882,17 @@ function czytajObszary() {
     .then(d => { if (d && Array.isArray(d.rzeczy)) CZ.obszary = Object.fromEntries(d.rzeczy.filter(x => x && typeof x.id === 'string').map(x => [x.id, { nazwa: lstr(x.tytul || (x.cechy && x.cechy.nazwa), 60) }])); })
     .catch(() => {})
     .finally(() => { CZ.obszaryWait = null; czekaPokaz(); });
+}
+/* today's state of the thing a proposal changes, read once when he unfolds it (17 Dec 2026, Opus Code: the diff against
+   today, not against the moment the agent proposed; czeka-rachunki.mjs roznica). One read of one thing, a few rows. */
+function czytajDzis(id) {
+  if (CZ.dzis.has(id)) return;
+  CZ.dzis.set(id, { wait: true });
+  fetch(new URL('/api/srodowisko/rzecz?historia=1&id=' + encodeURIComponent(id), location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => { CZ.dzis.set(id, d && d.rzecz ? { rz: { wersja: d.rzecz.wersja, cechy: d.rzecz.cechy, odlozone: d.rzecz.odlozone === true } } : { blad: true }); })
+    .catch(() => CZ.dzis.set(id, { blad: true }))
+    .finally(() => czekaPokaz());
 }
 /* the count in the bar is for him only and leaves out what he set aside: nothing waits on a guest */
 function czekaPokaz() {
@@ -16968,6 +16979,14 @@ function czProjekt(id) {
   return name && R[name] ? R[name] : null;
 }
 const czProjektPoNazwie = n => (n ? Object.values(R).find(r => r.short === n || r.name === n) || null : null);
+/* what "Przyjmij" changes in the thing as it lies in the house today, field by field; read when he unfolds the proposal */
+function czRoznica(m, p, otwarta) {
+  if (!p.rzecz || p.co !== 'poloz' || typeof m.roznica !== 'function') return null;
+  const s = CZ.dzis.get(p.rzecz);
+  if (otwarta && !s) czytajDzis(p.rzecz);
+  const linie = s && s.rz ? m.roznicaSlowami(m.roznica(p, s.rz)) : [s && s.blad ? t('Dzisiejszego stanu nie dało się przeczytać.') : t('Czytam, jak ta rzecz wygląda dziś…')];
+  return h('div', { class: 'cz-roznica' }, h('b', { text: t('Co zmieni wobec dzisiejszego stanu') }), h('ul', null, linie.map(x => h('li', { text: x }))));
+}
 function czekaWiersz(m, p, c, odlozona) {
   const ja = !!miejsceJa, blad = CZ.bledy.get(p.id), d = m.dane(p);
   const kiedy = p.kiedy ? ago(Math.round(p.kiedy / 1000)) : '';
@@ -16987,6 +17006,7 @@ function czekaWiersz(m, p, c, odlozona) {
       h('p', { class: 'uw-ans cz-zmieni', text: m.coZmieni(p, obsz) }),
       odlozona ? null : h('p', { class: 'uw-ans cz-czemu', text: m.czemuTy(p, obsz, miejsceJa === true) + ' ' + m.coJesliNic(p) }),
       h('details', { class: 'cz-tresc', open: czOtwarte(c, p.id), ontoggle: e => czOtworz(c, p.id, e.currentTarget.open) }, h('summary', { text: p.rodzaj === 'slowo/1' ? t('Całe słowo') : t('Dane propozycji') }),
+        czRoznica(m, p, czOtwarte(c, p.id)),
         h('pre', { text: d.tekst }), d.uciete ? h('small', { text: t('(ucięte: pokazane {0} z {1} znaków; całość w domu)', d.tekst.length, d.znakow) }) : null),
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
       h('span', { class: 'cz-linki' },
