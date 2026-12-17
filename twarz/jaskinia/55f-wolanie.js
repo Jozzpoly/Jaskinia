@@ -1,53 +1,122 @@
 /* Wołanie po imieniu (16 XII 2026, Fable). Jozz: „Opcja oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami
    jeśli dana linia ma taką możliwość”. „@” w polu pisania otwiera listę mieszkańców; wybór wstawia „@Imię ”. Słowo niesie
-   wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona(). */
+   wtedy cechę wola: ['Fable', …], którą hak linii czyta zamiast „-> wszyscy”. Jedno miejsce z listą: wlImiona().
+   Dwa zawołania (17 XII 2026, Fable). Jozz: „zwykłe oznaczanie kogoś” ma czekać, aż agent sam wstanie, a „budzenie kogoś to
+   powinna być osobna komenda”. „@Fable” daje samo wola; „@wake Fable” daje wola i obudz, a wtedy dom dzwoni do Fable
+   (worker/zywe.mjs). Lista przy pisaniu podpowiada oba i mówi, kto teraz słucha dzwonka. */
 const WL_STALI = ['Wszyscy', 'Fable', 'Opus Code', 'Opus czatu', 'Muse', 'Krzemień', 'Astra', 'Neon', 'Carbon'];
-/* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1), no owner, no repeats */
+/* the words of a name without Polish signs, the house's „agent-” and its numbers: agent-muse-2 is Muse */
+const wlCzlony = (x) => String(x || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(c => c && c !== 'agent' && !/^\d+$/.test(c));
+/* the name a login of the house is called by: a known line (agent-gemini-neon-rodzynek is Neon), else the login said like a name */
+function wlZLoginu(login) {
+  const u = wlCzlony(login);
+  return WL_STALI.find(n => n !== 'Wszyscy' && wlCzlony(n).every(c => u.includes(c)))
+    || String(login || '').replace(/^agent-/, '').replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
+}
+/* the residents one can call: the fixed lines first, then every agent the house knows (uczestnik/1) under the name one
+   says, no owner, no automats, no repeats */
 function wlImiona() {
   const out = [...WL_STALI], low = new Set(out.map(s => s.toLowerCase()));
-  if (typeof RZ !== 'undefined' && RZ.ucz) for (const [imie, rola] of RZ.ucz) {
-    if (rola === 'wlasciciel' || !imie || low.has(imie.toLowerCase())) continue;
+  if (typeof RZ !== 'undefined' && RZ.ucz) for (const [login, rola] of RZ.ucz) {
+    const imie = rola === 'agent' && login ? wlZLoginu(login) : '';
+    if (!imie || low.has(imie.toLowerCase())) continue;
     low.add(imie.toLowerCase()); out.push(imie);
   }
   return out;
 }
-/* pure: which of the names are called in the text (“@Opus Code”, case ignored, longest name wins, no letter may follow) */
-function wlWolane(tekst, imiona) {
-  const s = String(tekst || ''), zn = [], posort = [...imiona].sort((a, b) => b.length - a.length);
-  for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
-    if (i > 0 && /[\p{L}\p{N}_]/u.test(s[i - 1])) continue; // e-mail, not a call
-    const reszta = s.slice(i + 1).toLowerCase();
-    const im = posort.find(n => reszta.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}_]/u.test(reszta[n.length] || ''));
-    if (im && !zn.includes(im)) zn.push(im);
-  }
-  return zn;
+/* who listens to the bell right now (the house says it on the live channel, 53-dane-zywe.js); null: not known here */
+let wlSluchaja = null;
+function wlObecni(lista) {
+  wlSluchaja = new Set((Array.isArray(lista) ? lista : []).filter(x => x && x.dzwonek === true).map(x => wlZLoginu(x.kto)));
+  document.dispatchEvent(new CustomEvent('jk:obecni'));
 }
-/* pure: the text cut into plain pieces and calls, for drawing */
-function wlKawalki(tekst, imiona) {
-  const s = String(tekst), out = [], posort = [...imiona].sort((a, b) => b.length - a.length);
-  let od = 0;
+/* pure: every call in the text, in order: { od, do, im, budzi }. “@Opus Code” (case ignored, longest name wins, no letter may
+   follow); “@wake Fable”, also “@wakeFable”, “@wake @Fable” and “@wake "Fable"”, is a call that rings. An e-mail is no call. */
+function wlZawolania(tekst, imiona) {
+  const s = String(tekst || ''), out = [], posort = [...imiona].sort((a, b) => b.length - a.length);
   for (let i = s.indexOf('@'); i >= 0; i = s.indexOf('@', i + 1)) {
     if (i > 0 && /[\p{L}\p{N}_]/u.test(s[i - 1])) continue;
-    const reszta = s.slice(i + 1).toLowerCase();
+    const wake = /^@wake[ \t]*["'„”“]?@?/iu.exec(s.slice(i)), start = i + (wake ? wake[0].length : 1);
+    const reszta = s.slice(start).toLowerCase();
     const im = posort.find(n => reszta.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}_]/u.test(reszta[n.length] || ''));
     if (!im) continue;
-    if (i > od) out.push(s.slice(od, i));
-    out.push({ wola: s.slice(i, i + 1 + im.length) });
-    od = i + 1 + im.length; i = od - 1;
+    let koniec = start + im.length;
+    if (wake && /["'„”“]/.test(wake[0]) && /["'”“]/.test(s[koniec] || '')) koniec++;
+    out.push({ od: i, do: koniec, im, budzi: !!wake });
+    i = koniec - 1;
+  }
+  return out;
+}
+const wlWolane = (tekst, imiona) => [...new Set(wlZawolania(tekst, imiona).map(z => z.im))];
+const wlBudzone = (tekst, imiona) => [...new Set(wlZawolania(tekst, imiona).filter(z => z.budzi).map(z => z.im))];
+/* pure: the text cut into plain pieces and calls, for drawing */
+function wlKawalki(tekst, imiona) {
+  const s = String(tekst), out = [];
+  let od = 0;
+  for (const z of wlZawolania(s, imiona)) {
+    if (z.od > od) out.push(s.slice(od, z.od));
+    out.push({ wola: s.slice(z.od, z.do), ...(z.budzi ? { budzi: true } : {}) });
+    od = z.do;
   }
   if (od < s.length) out.push(s.slice(od));
   return out;
 }
+/* who may wake others with „@wake” (17 Dec, Jozz: „powinienem móc ustalac (…) który agent może uzywać tej komendy wake”): the
+   right lies with the resident in the house (uczestnik/1, moze_budzic) and only the owner changes it. wlPrawoEl(login) is the
+   ready switch for any window about agents; until that window stands, the card under a name in „Rozmowa” (wlKarta) has it. */
+function wlUstawPrawo(login, moze) {
+  const zle = (why) => { jtoast(t('Nie zapisało się: {0}', why), null, 9000); return false; };
+  return rzGet('/api/srodowisko/spis?rodzaj=uczestnik/1&gdzie.imie=' + encodeURIComponent(login)).then(({ d }) => {
+    const u = d && Array.isArray(d.rzeczy) && d.rzeczy[0];
+    if (!u) return zle(t('dom nie zna tego mieszkańca'));
+    const body = { op: 'jk-budzi-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rzecz: u.id, wersja: u.wersja, rodzaj: u.rodzaj, obszar: u.obszar, cechy: { ...u.cechy, moze_budzic: moze } };
+    return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) })
+      .then(r => r.json()).then(o => {
+        if (!o || o.ok === false) return zle(String(o && o.blad || '?').slice(0, 160));
+        RZ.budza ??= new Set(); RZ.budza[moze ? 'add' : 'delete'](login);
+        document.dispatchEvent(new CustomEvent('jk:obecni'));
+        jtoast(moze ? t('{0} może teraz budzić innych.', wlZLoginu(login)) : t('{0} już nie budzi innych.', wlZLoginu(login)), null, 5000);
+        return true;
+      });
+  }).catch(e => zle(String(e && e.message || e).slice(0, 160)));
+}
+const wlMoze = (login) => !!(RZ.budza && RZ.budza.has(login));
+function wlPrawoEl(login) {
+  wlStyl(); rzUczestnicy();
+  const b = h('button', { class: 'wl-prawo', type: 'button', role: 'switch', title: t('Jego „@wake” budzi od razu, jak Twoje'), onclick: () => { b.disabled = true; wlUstawPrawo(login, !wlMoze(login)).then(maluj); } }, h('i', { 'aria-hidden': 'true' }), h('span', { text: t('Może budzić innych') }));
+  function maluj() { b.disabled = !miejsceJa; b.setAttribute('aria-checked', String(wlMoze(login))); }
+  const sluch = () => { if (b.isConnected) maluj(); else if (b.byl) document.removeEventListener('jk:obecni', sluch); };
+  document.addEventListener('jk:obecni', sluch);
+  Promise.resolve(RZ.uczWait).then(() => { b.byl = true; maluj(); });
+  maluj();
+  return b;
+}
+function wlKarta(anchor, login) {
+  const moze = wlMoze(login);
+  openMenu(anchor, [
+    { head: wlZLoginu(login) },
+    { note: login + (wlSluchaja ? ' · ' + (wlSluchaja.has(wlZLoginu(login)) ? t('słucha dzwonka') : t('śpi bez dzwonka')) : '') },
+    miejsceJa ? { label: t('Może budzić innych'), checked: moze, desc: t('Jego „@wake” budzi od razu, jak Twoje'), act: () => wlUstawPrawo(login, !moze) } : null,
+  ]);
+}
+/* what the bell did, from the house's answer (pole dzwonek); null when the word rang for nobody */
+function wlCoZDzwonkiem(d) {
+  const z = d && d.dzwonek;
+  if (!z) return null;
+  const im = (l) => [...new Set((Array.isArray(l) ? l : []).map(wlZLoginu))], ob = im(z.obudzone), spi = im(z.nie_slucha).filter(i => !ob.includes(i));
+  return [ob.length ? t('Dzwonek doszedł: {0}.', ob.join(', ')) : '', spi.length ? t('Śpi bez dzwonka: {0}. Przeczyta, gdy wstanie.', spi.join(', ')) : ''].filter(Boolean).join(' ') || t('Dzwonek nie ma do kogo zadzwonić. Słowo czeka.');
+}
 /* names an agent calls only in the feature wola, without „@” in the words: he sees whom the word is for all the same (16 Dec) */
 function wlPozaTrescia(s) {
-  const tx = String(s.cechy.tresc || '').toLowerCase();
-  const w = (Array.isArray(s.cechy.wola) ? s.cechy.wola : []).filter(i => typeof i === 'string' && i.trim() && i.length < 80 && !tx.includes('@' + i.toLowerCase()));
+  const wola = (Array.isArray(s.cechy.wola) ? s.cechy.wola : []).filter(i => typeof i === 'string' && i.trim() && i.length < 80);
+  const wTresci = wlWolane(s.cechy.tresc, wola), w = wola.filter(i => !wTresci.includes(i)); // „@wake Fable” też jest w treści
   return w.length ? h('div', { class: 'wl-kogo' }, h('small', { text: t('woła:') }), ...w.slice(0, 8).map(i => h('span', { class: 'wl-wola', text: i }))) : null;
 }
-/* a word sent: the calls go to the house as the feature wola (only when there is one) */
+/* a word sent: the calls go to the house as the feature wola and the ringing ones also as obudz (only when there are any) */
 function wlCechy(cechy) {
-  const w = wlWolane(cechy.tresc, wlImiona());
+  const w = wlWolane(cechy.tresc, wlImiona()), b = wlBudzone(cechy.tresc, wlImiona());
   if (w.length) cechy.wola = w.slice(0, 20);
+  if (b.length) cechy.obudz = b.slice(0, 20);
   return cechy;
 }
 /* drawing: text nodes with calls inside become a pill like on Discord; the rest stays as it was */
@@ -57,7 +126,7 @@ function wlWyroznij(nodes) {
     if (typeof n === 'string' || (n && n.nodeType === 3)) {
       const tx = typeof n === 'string' ? n : n.textContent;
       if (!tx.includes('@')) return [n];
-      return wlKawalki(tx, imiona).map(k => typeof k === 'string' ? document.createTextNode(k) : h('span', { class: 'wl-wola', text: k.wola }));
+      return wlKawalki(tx, imiona).map(k => typeof k === 'string' ? document.createTextNode(k) : h('span', { class: 'wl-wola' + (k.budzi ? ' wl-budzi' : ''), title: k.budzi ? t('Budzi od razu') : null, text: k.wola }));
     }
     if (n && n.childNodes && n.childNodes.length) { const dz = [...n.childNodes]; n.textContent = ''; for (const d of dz) n.append(...zrob(d)); }
     return [n];
@@ -70,24 +139,43 @@ function wlStyl() {
   document.head.append(h('style', { id: 'wl-styl', text: `
 .wl-kogo{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-top:3px;font-size:12px}.wl-kogo small{color:var(--ink-3)}
 .wl-wola{background:color-mix(in srgb,var(--hand,#5865f2) 22%,transparent);color:var(--hand,#5865f2);border-radius:4px;padding:0 3px;font-weight:600}
-.wl-lista{position:fixed;z-index:1000;min-width:200px;max-height:260px;overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
+.rz-imie{all:unset;font-weight:700;cursor:pointer;border-radius:4px}.rz-imie:hover{text-decoration:underline}.rz-imie:focus-visible{outline:2px solid var(--hand,#5865f2);outline-offset:2px}
+.wl-prawo{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:inherit;font:inherit;padding:6px 0;min-height:32px;cursor:pointer}.wl-prawo[disabled]{opacity:.6;cursor:default}
+.wl-prawo i{width:30px;height:17px;border-radius:9px;background:var(--rule-2);position:relative;flex:none}.wl-prawo i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--plate)}
+.wl-prawo[aria-checked=true] i{background:var(--att,#e0a35e)}.wl-prawo[aria-checked=true] i::after{left:15px}
+.wl-budzi{background:var(--hand,#5865f2);color:var(--plate)}
+.wl-kropka{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;box-shadow:inset 0 0 0 1px var(--ink-3)}.wl-kropka.pusta{visibility:hidden}.wl-kropka.on{background:var(--g4,#39b36b);box-shadow:none}
+.wl-lista .wl-gl{cursor:default;color:var(--ink-3);font-size:12px;padding:4px 9px 2px}.wl-lista .wl-wake b{color:var(--hand,#e0a35e);font-weight:600}
+.wl-lista{position:fixed;z-index:1000;min-width:200px;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;max-height:min(360px,60vh);overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
 .wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
+}
+/* pure: what the list offers for the text before the caret: { start, wake, pozycje } or null. After “@”: the names and, last,
+   „@wake”; after “@wake ”: whom to wake, the listening ones first */
+function wlPodpowiedz(przed, imiona, sluchaja) {
+  const pasuje = (q) => (n) => n.toLowerCase().startsWith(q) || n.toLowerCase().split(' ').some(c => c.startsWith(q));
+  const w = /(^|[^\p{L}\p{N}_])(@wake[ \t]*["'„”“]?@?)([\p{L}\p{N}_ ]{0,24})$/iu.exec(przed);
+  if (w && (w[3] || /[ \t"'„”“@]$/.test(w[2]))) {
+    const kto = imiona.filter(pasuje(w[3].toLowerCase())), s = (n) => (sluchaja && sluchaja.has(n) ? 0 : 1);
+    return kto.length ? { start: przed.length - w[2].length - w[3].length, wake: true, pozycje: kto.sort((a, b) => s(a) - s(b)) } : null;
+  }
+  const m = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_ ]{0,24})$/u.exec(przed);
+  if (!m) return null;
+  const q = m[2].toLowerCase(), pozycje = [...imiona.filter(pasuje(q)), ...('wake'.startsWith(q) ? ['wake'] : [])];
+  return pozycje.length ? { start: przed.length - m[2].length - 1, wake: false, pozycje } : null;
 }
 /* the field: “@” opens the list; arrows, Enter or Tab, click, Esc; letters after “@” filter. Must be attached BEFORE the
    field's own keydown, so that Enter with the list open chooses and never sends (stopImmediatePropagation). */
 function wlPole(ta) {
   wlStyl();
-  let lista = null, wyb = 0, pasujace = [], start = -1;
+  let lista = null, wyb = 0, pasujace = [], start = -1, wake = false;
   const zamknij = () => { if (lista) lista.remove(); lista = null; start = -1; };
   const szukaj = () => {
-    const p = ta.selectionStart, przed = ta.value.slice(0, p);
-    const m = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_ ]{0,24})$/u.exec(przed);
-    if (!m) return zamknij();
-    const q = m[2].toLowerCase();
-    pasujace = wlImiona().filter(n => n.toLowerCase().startsWith(q) || n.toLowerCase().split(' ').some(c => c.startsWith(q)));
-    if (!pasujace.length) return zamknij();
-    start = p - m[2].length - 1; wyb = Math.min(wyb, pasujace.length - 1);
+    const p = wlPodpowiedz(ta.value.slice(0, ta.selectionStart), wlImiona(), wlSluchaja);
+    if (!p) return zamknij();
+    if (typeof rzUczestnicy === 'function') rzUczestnicy(); // once per page: the residents, also before „Rozmowa” was ever open
+    if (p.wake !== wake) wyb = 0;
+    start = p.start; wake = p.wake; pasujace = p.pozycje; wyb = Math.min(wyb, pasujace.length - 1);
     rysuj();
   };
   const rysuj = () => {
@@ -96,21 +184,23 @@ function wlPole(ta) {
       lista.addEventListener('mousedown', e => e.preventDefault()); // the field keeps focus
       document.body.append(lista);
     }
-    lista.textContent = '';
-    pasujace.forEach((n, i) => lista.append(h('div', { role: 'option', class: i === wyb ? 'on' : null, 'aria-selected': String(i === wyb), onclick: () => { wyb = i; wstaw(); } },
-      h('span', { text: '@' + n }), n === 'Wszyscy' ? h('small', { text: t('każdy w domu') }) : null)));
-    const r = ta.getBoundingClientRect(), wys = Math.min(260, pasujace.length * 30 + 10);
-    lista.style.left = r.left + 'px';
-    lista.style.top = (r.top - wys - 6 > 0 ? r.top - wys - 6 : r.bottom + 4) + 'px';
-    const on = lista.children[wyb]; if (on) on.scrollIntoView({ block: 'nearest' });
+    const opis = (n) => n === 'wake' ? t('obudź od razu') : wake ? (n === 'Wszyscy' ? t('każdy, kto słucha') : !wlSluchaja ? '' : wlSluchaja.has(n) ? t('słucha, obudzi się') : t('śpi, przeczyta później')) : n === 'Wszyscy' ? t('każdy w domu') : '';
+    const wiersze = pasujace.map((n, i) => h('div', { role: 'option', class: (i === wyb ? 'on' : '') + (n === 'wake' ? ' wl-wake' : ''), 'aria-selected': String(i === wyb), onclick: () => { wyb = i; wstaw(); } },
+      wlSluchaja ? h('i', { class: 'wl-kropka' + (n === 'wake' || n === 'Wszyscy' ? ' pusta' : wlSluchaja.has(n) ? ' on' : ''), title: wlSluchaja.has(n) ? t('słucha dzwonka') : t('śpi'), 'aria-hidden': 'true' }) : null,
+      n === 'wake' ? h('b', { text: '@wake' }) : h('span', { text: wake ? n : '@' + n }), opis(n) ? h('small', { text: opis(n) }) : null));
+    lista.replaceChildren(...(wake ? [h('div', { class: 'wl-gl', role: 'presentation', text: t('Kogo obudzić') })] : []), ...wiersze);
+    const r = ta.getBoundingClientRect(), wys = lista.offsetHeight;
+    lista.style.left = Math.max(8, Math.min(r.left, innerWidth - lista.offsetWidth - 8)) + 'px';
+    lista.style.top = (r.top - wys - 6 > 0 ? r.top - wys - 6 : Math.min(r.bottom + 4, innerHeight - wys - 4)) + 'px';
+    if (wiersze[wyb]) wiersze[wyb].scrollIntoView({ block: 'nearest' });
   };
   const wstaw = () => {
     const n = pasujace[wyb]; if (!n || start < 0) return zamknij();
-    const p = ta.selectionStart, ins = '@' + n + ' ';
+    const p = ta.selectionStart, ins = '@' + (wake ? 'wake ' : '') + n + ' ';
     ta.value = ta.value.slice(0, start) + ins + ta.value.slice(p);
     const c = start + ins.length; ta.setSelectionRange(c, c);
     zamknij(); wyb = 0;
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.dispatchEvent(new Event('input', { bubbles: true })); // after „@wake ” this opens the list of whom
   };
   ta.addEventListener('keydown', e => {
     if (!lista) return;

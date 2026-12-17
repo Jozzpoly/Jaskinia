@@ -177,16 +177,17 @@ function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
   const lista = (x) => (Array.isArray(x) ? x : []);
   const czyje = s.rzeczyWiele(nowe.flatMap((x) => [x.cechy.odpowiada_na, ...lista(x.cechy.dotyczy)]));
   const moje = (id) => { const r = czyje.get(id); return !!r && r.utworzyl === kto; };
+  const budzacy = new Map(), dzwoni = (x) => { if (x.cechy.od) return false; if (!budzacy.has(x.utworzyl)) budzacy.set(x.utworzyl, mozeBudzic(s, x.utworzyl)); return budzacy.get(x.utworzyl); };
   const jego = (x) => x.utworzyl === s.wlasciciel && !x.cechy.od; // słowo przyjęte z cudzej propozycji niesie podpis i nie jest jego
   const doWszystkich = (x) => !lista(x.cechy.wola).length && (!x.cechy.odpowiada_na || !!x.cechy.watek) && (jego(x) || lista(x.cechy.dotyczy).includes(rozmowaWszystkich(s)));
   const wybrane = [], obok = [];
   for (const x of nowe) {
-    const wola = lista(x.cechy.wola), przy = lista(x.cechy.dotyczy).filter(moje), doMnie = jego(x) || (!x.cechy.odpowiada_na && !wola.length);
+    const wola = [...lista(x.cechy.wola), ...lista(x.cechy.obudz)], przy = lista(x.cechy.dotyczy).filter(moje), doMnie = jego(x) || (!x.cechy.odpowiada_na && !wola.length);
     const czemu = [wola.some((i) => wolaKogos(i, kto)) ? 'wola' : null, moje(x.cechy.odpowiada_na) ? 'odpowiada' : null, przy.length && doMnie ? 'przy-twojej-rzeczy' : null, doWszystkich(x) ? 'do-wszystkich' : null].filter(Boolean);
     if (czemu.length) wybrane.push({ x, czemu });
     else if (przy.length && x.cechy.reakcja !== true) obok.push({ akt: x.wersja, przy });
   }
-  return { obok, slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
+  return { obok, slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), ...(lista(x.cechy.obudz).some((i) => wolaKogos(i, kto)) && dzwoni(x) ? { budzi: true } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
     ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])) })), wiecej: wybrane.length > ile };
 }
 // Co się dzieje ze słowem właściciela: najnowsza odpowiedź ze stanem, nie jego własna (ta sama zasada co w rozmowa.mjs). Null: nikt
@@ -234,6 +235,28 @@ function wolania(s, kto, cechy) {
   if (wszyscy && !(Array.isArray(cechy.dotyczy) && cechy.dotyczy.includes(wszyscy))) uwagi.push(`Wołasz wszystkich, ale słowo leży poza rozmową „Wszyscy”: do niej trafia słowo z dotyczy: ["${wszyscy}"].`);
   return { trafia, uwagi };
 }
+// Budzenie to osobne zawołanie (17 XII 2026, jego słowa: „zwykłe oznaczanie kogoś” czeka, aż agent wstanie, a „budzenie kogoś to
+// powinna być osobna komenda”). Budzi właściciel i każdy agent, któremu on na to pozwolił przełącznikiem przy mieszkańcu
+// (uczestnik/1, moze_budzic; zmienia ją tylko on). Budzi własne słowo: narzędzie w oknie i słowo przyniesione za kogoś czekają
+// jak zwykłe wołanie. Poprawione słowo dzwoni tylko do dopisanych.
+// Odpowiedź mówi, kogo dzwonek naprawdę obudził, a kto go nie słucha i przeczyta słowo, gdy sam wstanie.
+const mozeBudzic = (s, kto) => kto === s.wlasciciel || s.spis({ rodzaj: 'uczestnik/1', gdzie: { imie: kto }, limit: 1 })[0]?.cechy.moze_budzic === true;
+function budzenie(s, widok, kto, c, w, opcje) {
+  const imiona = (l) => (Array.isArray(l) ? l : []).filter((i) => typeof i === 'string' && i.trim()).slice(0, 20);
+  const wolani = imiona(c.cechy.obudz);
+  if (opcje.gosc !== undefined || c.cechy.od || !mozeBudzic(s, kto)) return { uwagi: ['obudz nikogo nie obudziło: dzwoni słowo właściciela i agenta, któremu właściciel na to pozwolił (przełącznik „Może budzić innych” przy mieszkańcu). Słowo poczeka, aż wołany sam wstanie.'] };
+  if (w.skutek !== 'polozone' || w.powtorzone || c.cechy.reakcja === true) return { uwagi: [] };
+  let byli = [];
+  if (c.rzecz) {
+    const poprz = s.historia(w.rzecz, { limit: 2 }).filter((x) => x.akt !== w.wersja).pop();
+    const stare = poprz ? s.wersja(w.rzecz, poprz.akt) : null;
+    byli = imiona(stare && stare.cechy && stare.cechy.obudz);
+  }
+  const agenci = widok.wszystkie({ rodzaj: 'uczestnik/1' }).filter((u) => u.cechy.rola === 'agent').map((u) => u.cechy.imie).filter((i) => typeof i === 'string' && i !== kto);
+  const nowi = wolani.filter((i) => !byli.includes(i)), komu = agenci.filter((u) => nowi.some((i) => wolaKogos(i, u)));
+  const obudzone = komu.length && typeof opcje.dzwon === 'function' ? opcje.dzwon(komu, w.rzecz) : [];
+  return { uwagi: [], dzwonek: { obudzone, nie_slucha: komu.filter((u) => !obudzone.includes(u)) } };
+}
 // Narzędzie pojawia się w twarzy samo i dom zmieniał się po cichu: nikt nie wiedział, po co ono jest i na czyją prośbę (szew
 // nazwany przez Neona i Muse, 16 XII 2026). Powód z ruchu dom kładzie obok narzędzia jako słowo tego, kto je położył, w tym samym
 // obszarze i geście, więc widać go w rozmowie bez zmiany w twarzy. Ponowienie z tym samym op nie kładzie drugiego słowa.
@@ -255,6 +278,11 @@ async function poRuchu(s, kto, c, w, opcje) {
     if (/^slowo\//.test(c.rodzaj) && Array.isArray(c.cechy.wola) && c.cechy.wola.length) {
       const k = wolania(widok, kto, c.cechy);
       dodatki.wola_trafia = k.trafia; uwagi.push(...k.uwagi);
+    }
+    if (/^slowo\//.test(c.rodzaj) && Array.isArray(c.cechy.obudz) && c.cechy.obudz.length) {
+      const b = budzenie(s, widok, kto, c, w, opcje);
+      if (b.dzwonek) dodatki.dzwonek = b.dzwonek;
+      uwagi.push(...b.uwagi);
     }
     if (narzedzie && powod) dodatki.slowo = await slowoPrzyNarzedziu(s, kto, c, w, opcje);
     else if (narzedzie && s.rola(kto) === 'agent' && !w.powtorzone) uwagi.push(`Narzędzie leży w domu bez słowa: widać je, ale nie widać, po co jest i na czyją prośbę. Powiedz to jednym zdaniem: poloz slowo/1 z dotyczy: ["${w.rzecz}"]; następnym razem wystarczy pole powod w tym ruchu.`);
@@ -278,7 +306,7 @@ const JAK_DALEJ = {
   '/api/srodowisko/rzecz': (p) => `krótsza historia: historia=1; w całości: GET /api/srodowisko/rzecz?id=${ID_RZECZY.test(p.get('id') || '') ? p.get('id') : '<id>'} bez pola znakow`,
 };
 
-export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbny = null, kluczProbnyWlasciciela = null, obejdz = null, budzet = null } = {}) {
+export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbny = null, kluczProbnyWlasciciela = null, obejdz = null, budzet = null, dzwon = null } = {}) {
   const url = new URL(request.url);
   const kto = request.headers.get('x-kto') || null;
   const slad = request.headers.get('x-cialo');
@@ -439,7 +467,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
       const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
-      return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), opcjeRuchu));
+      return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), { ...opcjeRuchu, dzwon }));
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));

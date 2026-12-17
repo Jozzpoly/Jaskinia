@@ -261,6 +261,8 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         imie: { typ: 'tekst', wymagana: true },
         rola: { typ: 'wybor', wartosci: ['wlasciciel', 'agent', 'automat'], wymagana: true },
         cialo: { typ: 'tekst', opis: 'czym ten uczestnik zwykle działa (jego własny opis, nie dowód)' },
+        // 17 XII 2026 (jego „powinienem móc ustalac (…) który agent może uzywać tej komendy wake”): zmienia właściciel, jak całą tę rzecz
+        moze_budzic: { typ: 'tak-nie', opis: 'true: jego słowo z obudz („@wake Imię”) budzi od razu, jak słowo właściciela; bez tej cechy wołany przeczyta je, gdy sam wstanie' },
         opis: { typ: 'tekst' },
       } }),
     k('propozycja', { dla: 'propozycja/1', tytul: 'rodzaj', opis: 'Propozycja: ruch uczestnika, który nie ma prawa do skutku. Leży tam, gdzie rzecz, której dotyczy, i czeka, aż ktoś z prawem ją przyjmie albo odrzuci.',
@@ -307,6 +309,8 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         // 16 XII 2026 (jego „oznaczania kogos tak aby najlepiej mogło się to łaczyć z hookami”): kogo słowo woła po imieniu. Pierwszy
         // opis mówił, że czyta to hak linii; nie czytał tego wtedy nikt. Odtąd czyta to skrzynka domu (srodowisko-http.mjs).
         wola: { typ: 'lista', z: 'tekst', opis: 'kogo wołasz po imieniu: lista, np. ["Muse"], ["Opus Code"] albo ["Wszyscy"]; jedyne pole adresata w słowie (twarz wypełnia je z @Imię w treści), a wołany znajdzie słowo w swojej skrzynce: GET /api/srodowisko/skrzynka' },
+        // 17 XII 2026 (jego „powinny być dwa osobne zawołania, jedno budzi drugie czeka aż agent się obudzi sam”)
+        obudz: { typ: 'lista', z: 'tekst', opis: 'kogo obudzić od razu: lista imion (twarz wypełnia ją z „@wake Imię”). Dzwoni słowo właściciela i agenta, któremu właściciel na to pozwolił (uczestnik/1, moze_budzic), do agentów, których połączenie ma dzwonek (zywe, wiadomość {"t":"dzwonek"}). Samo wola nie budzi: czeka w skrzynce' },
         // 16 XII 2026 (jego „edytor mapy, palete koloruw czy blokuw a pod tym czat z wami !”): słowo spod narzędzia niesie samą pracę
         praca: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca z narzędzia (siedlisko/1), o której mowa: przy słowie właściciela to, co miał przed sobą (stan do odczytania jako JSON), przy odpowiedzi agenta jego własna wersja tej pracy; twarz daje przy niej guzik „Zobacz”. Jak odpowiedzieć pracą: /umowa-okna, część PRACE' },
         praca_wersja: { typ: 'liczba', opis: 'wersja tej pracy z chwili, gdy pisano (pole wersja z odczytu rzeczy)' },
