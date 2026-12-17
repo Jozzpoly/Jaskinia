@@ -57,7 +57,7 @@ async function kontekst(b, wlasciciel, opcje) {
       czwarta: w.querySelectorAll('li.cz-prosba')[3] ? !!w.querySelectorAll('li.cz-prosba')[3].querySelector('a.cz-otworz') : null };
   });
   ok('okno: sekcja „Prośby do Ciebie” na górze, cztery prośby', /Prośby do Ciebie/.test(w0.naglowek) && w0.prosb === 4, JSON.stringify(w0.naglowek));
-  ok('prośba mówi, kto prosi, czemu Ty, co jeśli nic i jak', /prosi agent-claude/.test(w0.tekst) && /Czemu Ty:\s*To Twoje oko/.test(w0.tekst) && /Jeśli nic:\s*Nic się nie buduje/.test(w0.tekst) && /Jak:\s*Otwórz i chwyć/.test(w0.tekst), w0.tekst.slice(0, 260));
+  ok('prośba mówi, kto prosi (imieniem z Rozmowy, nie loginem), czemu Ty, co jeśli nic i jak', /prosi Claude\b/.test(w0.tekst) && !/agent-claude/.test(w0.tekst) && /Czemu Ty:\s*To Twoje oko/.test(w0.tekst) && /Jeśli nic:\s*Nic się nie buduje/.test(w0.tekst) && /Jak:\s*Otwórz i chwyć/.test(w0.tekst), w0.tekst.slice(0, 260));
   ok('„Otwórz” prowadzi pod adres prośby, w nowej karcie (Twój układ zostaje)', !!w0.otworz && /\/szkice\/jedno-miejsce\/$/.test(w0.otworz) && w0.nowa === '_blank', JSON.stringify([w0.otworz, w0.nowa]));
   ok('adres spoza domu (javascript:) nie staje się odnośnikiem; w oknie nie ma „null”', w0.drugaOtworz === false && !w0.null);
   ok('jego GitHub: guzik mówi, dokąd prowadzi („Otwórz · github.com”); obca strona udająca Jaskinię nie dostaje guzika', w0.trzecia === 'Otwórz · github.com' && w0.czwarta === false, JSON.stringify([w0.trzecia, w0.czwarta]));
@@ -76,6 +76,12 @@ async function kontekst(b, wlasciciel, opcje) {
   const odl = await okno().evaluate(w => ({ wSekcji: w.querySelectorAll('.cz-s > ul li.cz-prosba').length, odlozone: (w.querySelector('.cz-odlozone summary') || {}).textContent || '' }));
   ok('„Nie teraz”: pasek liczy 3, prośba czeka niżej wśród odłożonych', !!z1 && z1.ile === '3' && /Odłożone przez Ciebie: 1/.test(odl.odlozone), JSON.stringify({ z1, odl }));
   await p.screenshot({ path: OUT + '/czeka-prosby-' + W + '.png' });
+  // zamknięte okno nie zabiera odłożenia (atak faktów, 17 XII: do tej pory pasek liczył ją znowu)
+  await okno().locator('.whead .b-x').click(); await p.waitForTimeout(500);
+  const z2 = await znak();
+  await p.locator('.jk-cz-b:not(.jk-wj-b)').click(); await p.waitForTimeout(800);
+  const odl2 = await okno().evaluate(w => (w.querySelector('.cz-odlozone summary') || {}).textContent || '');
+  ok('okno zamknięte i otwarte od nowa: odłożona dalej odłożona, pasek dalej 3', !!z2 && z2.ile === '3' && /Odłożone przez Ciebie: 1/.test(odl2), JSON.stringify({ z2, odl2 }));
   ok('bez błędów strony u właściciela', bledy.length === 0, bledy.slice(0, 2).join(' | '));
 
   // gość: widzi prośby, nie ma guzików, pasek nie liczy
