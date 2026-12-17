@@ -102,3 +102,70 @@ test('podświetlanie podczas pisania używa tej samej gramatyki co wysyłka i ro
   assert.equal(nl[0].stan, 'blad');
   assert.equal(nl[0].powod, 'brak-imienia');
 });
+
+test('@Jozz (właściciel) działa w podświetlaniu, wysyłce i wyróżnieniu w rozmowie, a @wake Jozz uczciwie zgłasza stan cicho', () => {
+  const { wlImiona, wlWlasciciel, wlCechy, wlPozaTrescia, wlWyroznij } = new Function(
+    'RZ', 'miejsceJa', 'h', 't', 'document',
+    src + '\nreturn { wlImiona, wlWlasciciel, wlCechy, wlPozaTrescia, wlWyroznij };'
+  )(
+    { ucz: new Map([['jozz', 'wlasciciel'], ['agent-fable', 'agent']]) },
+    true,
+    (tag, o = {}, ...dz) => ({ tag, ...o, dz: [...(o.text ? [o.text] : []), ...dz.filter(Boolean)] }),
+    (x) => x,
+    { getElementById: () => true, createTextNode: (x) => x, head: { append() {} } },
+  );
+
+  // Domyślne wlImiona() nadal bez właściciela (wsteczna zgodność), z opcją { zWlascicielem: true } zawiera Jozz
+  assert.equal(wlWlasciciel(), 'Jozz');
+  assert.ok(!wlImiona().includes('Jozz'));
+  assert.ok(wlImiona({ zWlascicielem: true }).includes('Jozz'));
+
+  // Inny login właściciela w RZ.ucz też jest rozpoznawany; probny-wlasciciel (dom u siebie / podgląd) i brak RZ.ucz dają 'Jozz'
+  const { wlWlasciciel: wlInny, wlImiona: imInny } = new Function('RZ', src + '\nreturn { wlWlasciciel, wlImiona };')({ ucz: new Map([['pioter', 'wlasciciel']]) });
+  assert.equal(wlInny(), 'Pioter');
+  assert.ok(imInny({ zWlascicielem: true }).includes('Pioter'));
+  const { wlWlasciciel: wlProbny, wlImiona: imProbny } = new Function('RZ', src + '\nreturn { wlWlasciciel, wlImiona };')({ ucz: new Map([['probny-wlasciciel', 'wlasciciel']]) });
+  assert.equal(wlProbny(), 'Jozz');
+  assert.ok(imProbny({ zWlascicielem: true }).includes('Jozz'));
+  const { wlWlasciciel: wlFallback } = new Function(src + '\nreturn { wlWlasciciel };')();
+  assert.equal(wlFallback(), 'Jozz');
+
+  // Podświetlanie: @jozz / @Jozz to poprawne 'wola' (NIE czerwony 'blad'), a @wake Jozz -> 'cicho' ('wlasciciel')
+  const imZWl = wlImiona({ zWlascicielem: true });
+  const k = wlPodswietlKawalki('Hej @jozz i @wake Jozz oraz @wake Fable', imZWl, { sluchaja: new Set(['Fable']), mozeBudzic: true, wlasciciel: 'Jozz' });
+  assert.deepEqual(
+    k.filter(x => typeof x === 'object').map(x => [x.tekst, x.stan, x.powod || null]),
+    [
+      ['@jozz', 'wola', null],
+      ['@wake Jozz', 'cicho', 'wlasciciel'],
+      ['@wake Fable', 'budzi', null],
+    ],
+  );
+  // Nawet przy braku połączenia na żywo i bez prawa budzenia @wake Jozz ma powód 'wlasciciel'
+  assert.deepEqual(
+    wlPodswietlKawalki('@wake Jozz', imZWl, { sluchaja: null, mozeBudzic: false, wlasciciel: 'Jozz' })[0],
+    { tekst: '@wake Jozz', stan: 'cicho', im: 'Jozz', budzi: true, powod: 'wlasciciel' },
+  );
+
+  // Wysyłka (wlCechy) i podświetlanie używają tej samej listy z właścicielem
+  const c1 = wlCechy({ tresc: 'Hej @jozz, zerknij' });
+  assert.deepEqual(c1.wola, ['Jozz']);
+  assert.equal(c1.obudz, undefined);
+
+  // Wyróżnienie w rozmowie: @Jozz ma klasę wl-ja, a @wake Jozz NIE udaje aktywnego budzenia (wl-budzi)
+  const wNodes = wlWyroznij(['Dla @Jozz i @wake Jozz oraz @wake Fable']);
+  const pills = wNodes.filter(x => typeof x === 'object');
+  assert.deepEqual(pills.map(p => [p.text, p.class]), [
+    ['@Jozz', 'wl-wola wl-ja'],
+    ['@wake Jozz', 'wl-wola wl-ja'],
+    ['@wake Fable', 'wl-wola wl-budzi'],
+  ]);
+
+  // Samodzielna cecha wola: ['jozz'] bez '@' w treści też dostaje wyróżnienie wl-ja
+  const poza = wlPozaTrescia({ cechy: { tresc: 'Gotowe do wglądu', wola: ['jozz', 'Fable'] } });
+  const pozaPills = poza.dz.filter(x => x.tag === 'span');
+  assert.deepEqual(pozaPills.map(p => [p.text, p.class]), [
+    ['jozz', 'wl-wola wl-ja'],
+    ['Fable', 'wl-wola'],
+  ]);
+});

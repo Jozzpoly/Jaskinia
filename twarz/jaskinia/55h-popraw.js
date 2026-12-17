@@ -36,9 +36,10 @@ function rzPoprawGuziki(s, a, o) {
       if (!nowa || nowa === s.cechy.tresc) { zdejmij(); return; }
       const zm = { tresc: nowa };
       if (typeof wlWolane === 'function' && typeof wlImiona === 'function') {
-        const w = wlWolane(nowa, wlImiona());
+        const imiona = wlImiona({ zWlascicielem: true });
+        const w = wlWolane(nowa, imiona);
         zm.wola = w.length ? w.slice(0, 20) : undefined;
-        const b = wlBudzone(nowa, wlImiona()); // „@wake” dopisane w poprawce dzwoni tylko do dopisanych (srodowisko-http.mjs)
+        const b = wlBudzone(nowa, imiona); // „@wake” dopisane w poprawce dzwoni tylko do dopisanych (srodowisko-http.mjs)
         zm.obudz = b.length ? b.slice(0, 20) : undefined;
       }
       ta.disabled = bZap.disabled = bAn.disabled = true;
