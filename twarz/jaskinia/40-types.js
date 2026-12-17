@@ -59,10 +59,15 @@ function renderGame(box, c) {
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
-    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
-    const e = attachLive(c, frame, r.pages, r.short, gosc);
-    // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-    box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
+    let x = wrocDoGry(c, box, r.pages); // he was here a moment ago: the same page, as he left it
+    if (!x) {
+      const frame = liveFrame(r.pages, `${r.short}: gra`, gosc), e = attachLive(c, frame, r.pages, r.short, gosc);
+      // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      box.append(x.el);
+    }
+    // the window turns to another project: this game waits aside (52-przyrzady.js, odlozGre)
+    c.onDispose(() => { const w = L.wins[c.id]; if (w && w.type === 'gra' && (w.pin || store.sel) !== r.name) odlozGre(x.e, x.el); });
     return;
   }
   const ch = (B.CH?.moved || []).find(m => m.repo === r.name);

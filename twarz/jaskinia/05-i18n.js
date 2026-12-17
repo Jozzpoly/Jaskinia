@@ -1108,7 +1108,7 @@ const EN = {
   'Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.': 'A lab that knows the instrument contract tells Jaskinia who it is, what is happening in it and what its numbers are. Any other page works too, only silently. Jaskinia never restarts it on its own.',
   'Uruchom tu coś innego…': 'Run something else here…',
   'przyrząd: zmiana': 'instrument: change',
-  'Uruchom od nowa': 'Restart it',
+  'Uruchom od nowa': 'Restart it', 'Zacznij tę grę od nowa': 'Start this game over',
   'przeładuj stronę; jej własny zapis zostaje': 'reload the page; its own saved state stays',
   'Zacznij od czysta': 'Start clean',
   'wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć': 'clear what this window remembers in this browser and start the tool again; can be undone',

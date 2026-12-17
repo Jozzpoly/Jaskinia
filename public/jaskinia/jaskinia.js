@@ -7544,7 +7544,7 @@ const EN = {
   'Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.': 'A lab that knows the instrument contract tells Jaskinia who it is, what is happening in it and what its numbers are. Any other page works too, only silently. Jaskinia never restarts it on its own.',
   'Uruchom tu coś innego…': 'Run something else here…',
   'przyrząd: zmiana': 'instrument: change',
-  'Uruchom od nowa': 'Restart it',
+  'Uruchom od nowa': 'Restart it', 'Zacznij tę grę od nowa': 'Start this game over',
   'przeładuj stronę; jej własny zapis zostaje': 'reload the page; its own saved state stays',
   'Zacznij od czysta': 'Start clean',
   'wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć': 'clear what this window remembers in this browser and start the tool again; can be undone',
@@ -10298,10 +10298,15 @@ function renderGame(box, c) {
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
-    const frame = liveFrame(r.pages, `${r.short}: gra`, gosc);
-    const e = attachLive(c, frame, r.pages, r.short, gosc);
-    // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-    box.append(h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)));
+    let x = wrocDoGry(c, box, r.pages); // he was here a moment ago: the same page, as he left it
+    if (!x) {
+      const frame = liveFrame(r.pages, `${r.short}: gra`, gosc), e = attachLive(c, frame, r.pages, r.short, gosc);
+      // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      box.append(x.el);
+    }
+    // the window turns to another project: this game waits aside (52-przyrzady.js, odlozGre)
+    c.onDispose(() => { const w = L.wins[c.id]; if (w && w.type === 'gra' && (w.pin || store.sel) !== r.name) odlozGre(x.e, x.el); });
     return;
   }
   const ch = (B.CH?.moved || []).find(m => m.repo === r.name);
@@ -13953,13 +13958,54 @@ function attachLive(c, frame, url, title, gosc) {
     przyLoad(e, Date.now());
     e.since = Date.now(); greetLive(e); liveChanged(e);
   });
-  c.onDispose(() => {
-    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
-    if (e.gosc) guestMemory?.splucz(id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
-    if (LIVE.get(id) === e) { LIVE.delete(id); liveChanged(e); }
-  });
+  liveOdejdzie(c, e);
   return e;
 }
+function liveOdejdzie(c, e) {
+  c.onDispose(() => {
+    if (e.exportFile && pendingGuestExport === e.exportFile) pendingGuestExport = null;
+    if (e.gosc) guestMemory?.splucz(e.id).catch(() => {}); // the last state a tool gave goes to the disk before its window is gone
+    if (LIVE.get(e.id) === e) { LIVE.delete(e.id); liveChanged(e); }
+  });
+}
+/* ---------- a game put aside (17 Dec 2026) ----------
+   Astra built five blocks in Anvil, looked at another game in the same window, came back and found the three it starts with
+   (15 Dec; the same on the live Jaskinia on 17 Dec). Every change of the project threw the running page away. Now it steps aside:
+   it waits, hidden, in this very tab, and when he comes back to that game in that window it stands exactly as he left it.
+   A hidden page from elsewhere draws nothing and, in Chromium, plays nothing (LIVE_CICHO), so a game put aside costs its
+   memory and no more; the oldest goes first, and how many wait depends on the computer (odlozonych). Moving a frame without reloading it needs
+   moveBefore; a browser without it does what it did before. Only pages from elsewhere: a tool of the house keeps its work by
+   itself. Reloading the Jaskinia still starts a game anew: what outlives that is the game's own saving. */
+/* <odlozone> */
+const ODLOZONE = new Map(); // window id + address → { el, e }, the oldest first
+const odlozonych = () => phone ? 0 : (navigator.deviceMemory || 4) >= 8 ? 4 : 2; // he shows a few games to somebody and comes back to one; each holds its memory and its picture on the graphics card
+function sprzatnijOdlozone() {
+  for (const [k, x] of ODLOZONE) if (ODLOZONE.size > odlozonych() || !oknoStan(x.e.id)) { ODLOZONE.delete(k); x.el.remove(); }
+}
+function odlozGre(e, el) {
+  let polka = document.getElementById('jk-odlozone');
+  if (!polka) { polka = h('div', { id: 'jk-odlozone', hidden: true }); document.body.append(polka); }
+  if (e.gosc || !odlozonych() || !el.isConnected || typeof polka.moveBefore !== 'function') return false;
+  const k = e.id + '|' + e.url;
+  ODLOZONE.get(k)?.el.remove(); ODLOZONE.delete(k);
+  try { polka.moveBefore(el, null); } catch { return false; }
+  ODLOZONE.set(k, { el, e });
+  e.vis = false; liveTalk(e, { type: 'visible', visible: false });
+  sprzatnijOdlozone();
+  return true;
+}
+// the game this window put aside a while ago comes back into it: the same page, under a new strip
+function wrocDoGry(c, box, url) {
+  const k = c.id + '|' + url, x = ODLOZONE.get(k);
+  if (!x) return null;
+  ODLOZONE.delete(k);
+  try { box.moveBefore(x.el, null); } catch { x.el.remove(); return null; }
+  LIVE.set(c.id, x.e); liveOdejdzie(c, x.e);
+  x.el.lastElementChild.replaceWith(liveBar(c, x.e));
+  requestAnimationFrame(liveVisibility);
+  return x;
+}
+/* </odlozone> */
 /* <powitanie> */
 /* A page says hello while it is still loading, so a hello that came before this load but after the navigation began is its
    own; one from a page that stood here earlier is forgotten (15 Dec: a game that had introduced itself was shown as silent).
@@ -14137,6 +14183,7 @@ function remarkToLive(e, text, at) {
 }
 /* a lab may rest while its window is hidden (another layout, behind a maximized window, another window on the phone) */
 function liveVisibility() {
+  sprzatnijOdlozone(); // a window that is gone takes its games put aside with it
   for (const e of LIVE.values()) {
     const rt = RT.get(e.id);
     const vis = !!(rt && !rt.el.hidden && !rt.el.classList.contains('off') && !rt.el.classList.contains('behind') && !document.hidden);
@@ -14166,6 +14213,9 @@ function guestPath(u) { try { const x = new URL(u, location.href); return x.orig
    for straight, every browser gets it (second line, 15 Dec). The window's own state keeps the tool's address. */
 const ramkaGoscia = u => guestPath(u) ? String(u).replace('/gosc/', '/gosc-okno/') : u;
 const LIVE_ALLOW = 'fullscreen; xr-spatial-tracking; gamepad; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; screen-wake-lock';
+// a game he does not see does not play either (another tab, a game put aside): its picture stands still there anyway. Tried in
+// Edge 159: the sound is interrupted while the frame is hidden and goes on when it is back; other browsers ignore this line
+const LIVE_CICHO = "; media-playback-while-not-visible 'none'";
 /* <piaskownica> */
 /* What a framed page may do. A tool from the house: scripts only (GOSC_PIASKOWNICA). A page from elsewhere (his games, the first
    version an agent proposed for a project): everything a game needs, its own storage included, except one thing: it cannot
@@ -14184,7 +14234,7 @@ function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW });
+  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) });
 }
 
 function pobierzEksportGoscia(e) {
@@ -14225,6 +14275,8 @@ function liveBar(c, e, extUrl) {
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
   const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+    // a game comes back as he left it, so it needs a way to begin again
+    L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
     h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
     e.url === DEMO_URL || e.gosc ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
