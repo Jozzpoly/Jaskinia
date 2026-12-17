@@ -152,3 +152,57 @@ test('L10. zastrzeżone nazwy w łatce (__proto__, constructor, prototype): 400,
   }
   assert.equal(s.rzecz(id).cechy.a, '0');
 });
+
+test('L11. odłożenie i przeniesienie po odczycie: łatka ze starej wersji daje 409, nie pisze w odłożonej i nie cofa przeniesienia (Neon S1, S2)', async () => {
+  {
+    const { s, id } = await swiat();
+    const stary = s.rzecz(id).wersja;
+    assert.equal((await R(s, 'jozz', { co: 'odloz', rzecz: id, wersja: stary })).ok, true);
+    const w = await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { c: 'C' } });
+    assert.equal(w.status, 409, JSON.stringify(w));
+    assert.equal(w.odlozone, true);
+    assert.equal(s.rzecz(id).cechy.c, '0');
+  }
+  {
+    const { s, id, nowe } = await swiat({ grupy: [['a']] });
+    const ob = await R(s, 'jozz', { co: 'poloz', rodzaj: 'obszar/1', obszar: null, cechy: { nazwa: 'Drugi', ile_wolno: 'prowadzic' } });
+    const o = s.rzecz(id);
+    assert.equal((await R(s, 'jozz', { co: 'poloz', rzecz: id, wersja: o.wersja, rodzaj: 'tablica/1', obszar: ob.rzecz, cechy: o.cechy })).ok, true);
+    const w = await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: o.wersja, obszar: nowe, zmiany: { c: 'C' } });
+    assert.equal(w.status, 409, JSON.stringify(w));
+    assert.equal(s.rzecz(id).obszar, ob.rzecz, 'przeniesienie zostaje');
+  }
+});
+
+test('L12. ponowienie liczy skutek aktu: op zużyty na odłożenie albo na inną łatkę daje 409, nie powtorzone (Neon S5)', async () => {
+  const { s, id } = await swiat();
+  const x = op();
+  assert.equal((await s.ruch('agent-0', { op: x, co: 'odloz', rzecz: id, wersja: s.rzecz(id).wersja })).ok, true);
+  assert.equal((await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: '0' } })).status, 409);
+  const { s: s2, id: id2 } = await swiat();
+  const y = op();
+  assert.equal((await s2.ruch('agent-0', { op: y, co: 'poloz', rzecz: id2, wersja: 'dowolna', zmiany: { a: 'A' } })).ok, true);
+  for (const z of [{ b: '0' }, { nieistniejace: null }, { a: 'A', b: 'B' }]) {
+    const w = await s2.ruch('agent-0', { op: y, co: 'poloz', rzecz: id2, wersja: 'dowolna', zmiany: z });
+    assert.equal(w.status, 409, JSON.stringify(z) + ' → ' + JSON.stringify(w));
+  }
+  const ta = await s2.ruch('agent-0', { op: y, co: 'poloz', rzecz: id2, wersja: 'dowolna', zmiany: { a: 'A' } });
+  assert.equal(ta.powtorzone, true);
+});
+
+test('L13. ponowienie łatki z nazwą z Object.prototype i płaska lista grup (Neon S7b, S3)', async () => {
+  {
+    const { s, id } = await swiat();
+    const x = op();
+    assert.equal((await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A', toString: null } })).ok, true);
+    assert.equal((await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { c: 'C' } })).ok, true);
+    const w = await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A', toString: null } });
+    assert.equal(w.powtorzone, true, JSON.stringify(w));
+  }
+  {
+    const { s, id } = await swiat({ grupy: ['a', 'b'] });
+    const stary = s.rzecz(id).wersja;
+    assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { a: 'A' } })).ok, true);
+    assert.equal((await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { b: 'B' } })).status, 409, 'płaska lista nie zdejmuje ochrony: cała rzecz jest jedną grupą');
+  }
+});

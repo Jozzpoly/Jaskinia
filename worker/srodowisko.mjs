@@ -1516,23 +1516,47 @@ export class Srodowisko {
     const { zmiany: _pomin, ...reszta } = c;
     // Ponowienie (uwaga Fable, 17 XII): agent, któremu zerwało się połączenie, ponawia tę samą łatkę z tym samym op, często
     // już po cudzej zmianie. Op porównujemy z samą łatką, nie z tym, co z niej dziś wyszłoby: jeśli ten op zapisał już tę
-    // rzecz (albo propozycję jej zmiany) i każde pole łatki ma tam wartość z łatki, to ta sama czynność.
+    // rzecz (albo propozycję jej zmiany) i jego skutek był dokładnie tą łatką, to ta sama czynność. Skutek liczymy z różnicy
+    // między wersją z tego aktu a wersją tuż przed nim: każde zmienione pole musi być w łatce, każde pole łatki mieć tam swoją
+    // wartość, a odłożenie, obszar i rodzaj zostać jak były. Inaczej (druga linia Neona, 17 XII) op zużyty na odłożenie
+    // albo na inną łatkę dawał fałszywe powtorzone.
     if (typeof c.op === 'string') {
-      const a = this.q(`SELECT a.glowa, z.rodzaj, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.kto = ? AND a.op = ? AND a.co = 'przesun'`, kto, c.op + '.p')[0];
+      const a = this.q(`SELECT a.nr, a.glowa, z.rodzaj, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.kto = ? AND a.op = ? AND a.co = 'przesun'`, kto, c.op + '.p')[0];
       let t = null;
       try { t = a ? JSON.parse(a.tresc) : null; } catch { /* zostaje null */ }
-      const wTym = !t ? null
-        : a.glowa === 'rzecz:' + stara.id ? { rodzaj: a.rodzaj, cechy: t.cechy }
-        : a.rodzaj === 'propozycja/1' && t.cechy && t.cechy.rzecz === stara.id && t.cechy.tresc ? { rodzaj: t.cechy.rodzaj, cechy: t.cechy.tresc.cechy } : null;
-      const cz = wTym && wTym.cechy && typeof wTym.cechy === 'object' ? wTym.cechy : null;
-      if (cz && Object.entries(z).every(([p, v]) => (v === null ? !(p in cz) : JSON.stringify(cz[p]) === JSON.stringify(v))))
-        return { c: { ...reszta, rodzaj: wTym.rodzaj, cechy: cz, wersja: stara.wersja } };
+      let po = null, przed = null;
+      if (t && a.glowa === 'rzecz:' + stara.id) {
+        const h = this.historia(stara.id);
+        const i = h.findIndex((x) => x.akt === a.nr);
+        po = this.wersja(stara.id, a.nr);
+        przed = i > 0 ? this.wersja(stara.id, h[i - 1].akt) : null;
+      } else if (t && a.rodzaj === 'propozycja/1' && t.cechy && t.cechy.rzecz === stara.id && t.cechy.tresc && t.cechy.co === 'poloz') {
+        przed = Number.isInteger(t.cechy.wersja) ? this.wersja(stara.id, t.cechy.wersja) : null;
+        po = przed ? { ...przed, rodzaj: t.cechy.rodzaj, cechy: t.cechy.tresc.cechy, obszar: 'obszar' in t.cechy.tresc ? t.cechy.tresc.obszar : przed.obszar } : null;
+      }
+      if (po && przed && po.cechy && typeof po.cechy === 'object') {
+        const ma = (o, p) => Object.hasOwn(o, p);
+        const tak = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+        const pola = new Set([...Object.keys(przed.cechy), ...Object.keys(po.cechy)]);
+        const skutek = [...pola].filter((p) => ma(przed.cechy, p) !== ma(po.cechy, p) || !tak(przed.cechy[p], po.cechy[p]));
+        const taSama = po.odlozone === przed.odlozone && (po.obszar ?? null) === (przed.obszar ?? null) && po.rodzaj === przed.rodzaj
+          && skutek.every((p) => ma(z, p))
+          && Object.entries(z).every(([p, v]) => (v === null ? !ma(po.cechy, p) : ma(po.cechy, p) && tak(po.cechy[p], v)));
+        if (taSama) return { c: { ...reszta, rodzaj: po.rodzaj, cechy: po.cechy, wersja: stara.wersja } };
+      }
+      // Ten op ma już akt, a jego skutek nie był tą łatką: to inna czynność pod zużytym op. Bez tej odmowy łatka bez
+      // skutku (pole już ma tę wartość) wyglądała dalej jak powtórka, bo stan po niej równał się stanowi z aktu.
+      if (a) return { blad: blad(409, 'ten op należy już do innej czynności; nowa czynność potrzebuje nowego op', { rzecz: stara.id }) };
     }
     let wersja = c.wersja;
     if (c.wersja === 'dowolna' || c.wersja === stara.wersja) wersja = stara.wersja;
     else if (c.wersja < stara.wersja) {
       const dawna = this.wersja(stara.id, c.wersja);
       if (!dawna) return { blad: blad(409, `ta rzecz nie miała wersji ${c.wersja}; odczytaj ją jeszcze raz`, { wersja: stara.wersja }) };
+      // Odłożenie, przeniesienie i zmiana rodzaju nie ruszają cech, a są zmianą całej rzeczy: łatka ze starego odczytu po
+      // nich nie scala się po cichu (druga linia Neona, 17 XII: zapis w odłożonej rzeczy i cofnięte przeniesienie).
+      if (!!dawna.odlozone !== !!stara.odlozone || (dawna.obszar ?? null) !== (stara.obszar ?? null) || dawna.rodzaj !== stara.rodzaj)
+        return { blad: blad(409, `od Twojego odczytu (wersja ${c.wersja}) rzecz została ${!!dawna.odlozone !== !!stara.odlozone ? (stara.odlozone ? 'odłożona' : 'przywrócona') : (dawna.rodzaj !== stara.rodzaj ? 'zmieniona w inny rodzaj' : 'przeniesiona do innego obszaru')}; odczytaj dzisiejszy stan i zdecyduj jeszcze raz`, { wersja: stara.wersja, odlozone: !!stara.odlozone, obszar: stara.obszar ?? null }) };
       const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const pola = new Set([...Object.keys(dawna.cechy), ...Object.keys(stara.cechy)]);
       const zmienione = [...pola].filter((p) => !rowne(dawna.cechy[p], stara.cechy[p])).sort();
@@ -1548,7 +1572,7 @@ export class Srodowisko {
       const zderzone = new Set();
       for (const p of Object.keys(z)) for (const q of grupa(p)) if (zmienione.includes(q)) for (const r of grupa(p)) zderzone.add(r);
       if (zderzone.size) {
-        const teraz = Object.fromEntries([...zderzone].sort().filter((p) => p in stara.cechy || p in dawna.cechy).map((p) => [p, stara.cechy[p] ?? null]));
+        const teraz = Object.fromEntries([...zderzone].sort().filter((p) => Object.hasOwn(stara.cechy, p) || Object.hasOwn(dawna.cechy, p)).map((p) => [p, Object.hasOwn(stara.cechy, p) ? stara.cechy[p] : null]));
         return { blad: blad(409, `od Twojego odczytu (wersja ${c.wersja}) ktoś zmienił ${zmienione.join(', ')}, a to ta sama grupa pól co Twoja zmiana; odczytaj dzisiejszy stan i zdecyduj jeszcze raz`, { wersja: stara.wersja, zmienione_od_odczytu: zmienione, teraz }) };
       }
       wersja = stara.wersja;
@@ -1690,6 +1714,14 @@ export class Srodowisko {
     }
     if (c.rzecz && c.rzecz !== id) return konflikt;
     if (c.co === 'poloz' && (a.rodzaj !== c.rodzaj || JSON.stringify(cechy) !== JSON.stringify(c.cechy))) return konflikt;
+    // Odłożenie nie zmienia cech, więc op zużyty na odłożenie wyglądał dla położenia tych samych cech jak ta sama czynność
+    // (druga linia Neona na łatkę, 17 XII, S5b). Położenie nie odkłada: gdy ten akt odłożył rzecz, to była inna czynność.
+    if (c.co === 'poloz' && t.odlozone === true) {
+      const h = this.historia(id);
+      const i = h.findIndex((x) => x.akt === a.nr);
+      const przed = i > 0 ? this.wersja(id, h[i - 1].akt) : null;
+      if (!przed || przed.odlozone !== true) return konflikt;
+    }
     if (c.co === 'odloz' && t.odlozone !== true) return konflikt;
     if (c.co === 'przywroc' && t.odlozone === true) return konflikt;
     if (!Object.hasOwn(SKUTKI, c.co)) return konflikt;
