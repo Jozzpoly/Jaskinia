@@ -37,6 +37,7 @@ test('kogo słowo woła samą cechą, bez „@” w treści, stoi pod nim; to, c
   const { wlPozaTrescia } = new Function('h', 't', src + '\nreturn { wlPozaTrescia };')(h, (x) => x);
   assert.equal(tx(wlPozaTrescia({ cechy: { tresc: 'audyt, dla @Fable też', wola: ['Opus Code', 'Fable', 7, ' '] } })), 'woła: Opus Code');
   assert.equal(wlPozaTrescia({ cechy: { tresc: 'hej @opus code', wola: ['Opus Code'] } }), null);
+  assert.equal(wlPozaTrescia({ cechy: { tresc: '@wake Fable wstań', wola: ['Fable'] } }), null);
   assert.equal(wlPozaTrescia({ cechy: { tresc: 'bez wołania', wola: 'Fable' } }), null);
 });
 

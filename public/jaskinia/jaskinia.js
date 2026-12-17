@@ -18065,8 +18065,8 @@ function wlCoZDzwonkiem(d) {
 }
 /* names an agent calls only in the feature wola, without „@” in the words: he sees whom the word is for all the same (16 Dec) */
 function wlPozaTrescia(s) {
-  const tx = String(s.cechy.tresc || '').toLowerCase();
-  const w = (Array.isArray(s.cechy.wola) ? s.cechy.wola : []).filter(i => typeof i === 'string' && i.trim() && i.length < 80 && !tx.includes('@' + i.toLowerCase()));
+  const wola = (Array.isArray(s.cechy.wola) ? s.cechy.wola : []).filter(i => typeof i === 'string' && i.trim() && i.length < 80);
+  const wTresci = wlWolane(s.cechy.tresc, wola), w = wola.filter(i => !wTresci.includes(i)); // „@wake Fable” też jest w treści
   return w.length ? h('div', { class: 'wl-kogo' }, h('small', { text: t('woła:') }), ...w.slice(0, 8).map(i => h('span', { class: 'wl-wola', text: i }))) : null;
 }
 /* a word sent: the calls go to the house as the feature wola and the ringing ones also as obudz (only when there are any) */
@@ -18100,9 +18100,9 @@ function wlStyl() {
 .wl-prawo{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:inherit;font:inherit;padding:6px 0;min-height:32px;cursor:pointer}.wl-prawo[disabled]{opacity:.6;cursor:default}
 .wl-prawo i{width:30px;height:17px;border-radius:9px;background:var(--rule-2);position:relative;flex:none}.wl-prawo i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--plate)}
 .wl-prawo[aria-checked=true] i{background:var(--att,#e0a35e)}.wl-prawo[aria-checked=true] i::after{left:15px}
-.wl-budzi{background:color-mix(in srgb,var(--att,#e0a35e) 24%,transparent);color:var(--att,#e0a35e)}
-.wl-kropka{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;box-shadow:inset 0 0 0 1px var(--ink-3)}.wl-kropka.on{background:var(--g4,#39b36b);box-shadow:none}
-.wl-lista .wl-gl{cursor:default;color:var(--ink-3);font-size:12px;padding:4px 9px 2px}.wl-lista .wl-wake b{color:var(--att,#e0a35e);font-weight:600}
+.wl-budzi{background:var(--hand,#5865f2);color:var(--plate)}
+.wl-kropka{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;box-shadow:inset 0 0 0 1px var(--ink-3)}.wl-kropka.pusta{visibility:hidden}.wl-kropka.on{background:var(--g4,#39b36b);box-shadow:none}
+.wl-lista .wl-gl{cursor:default;color:var(--ink-3);font-size:12px;padding:4px 9px 2px}.wl-lista .wl-wake b{color:var(--hand,#e0a35e);font-weight:600}
 .wl-lista{position:fixed;z-index:1000;min-width:200px;max-width:min(340px,calc(100vw - 16px));box-sizing:border-box;max-height:min(360px,60vh);overflow:auto;background:var(--plate);color:var(--ink);border:1px solid var(--rule-2);border-radius:8px;box-shadow:var(--shadow);padding:4px;font-size:14px}
 .wl-lista div{padding:5px 9px;border-radius:5px;cursor:pointer}.wl-lista div.on{background:color-mix(in srgb,var(--hand,#5865f2) 20%,transparent)}
 .wl-lista small{opacity:.6;margin-left:6px}` }));
@@ -18143,7 +18143,7 @@ function wlPole(ta) {
     }
     const opis = (n) => n === 'wake' ? t('obudź od razu') : wake ? (n === 'Wszyscy' ? t('każdy, kto słucha') : !wlSluchaja ? '' : wlSluchaja.has(n) ? t('słucha, obudzi się') : t('śpi, przeczyta później')) : n === 'Wszyscy' ? t('każdy w domu') : '';
     const wiersze = pasujace.map((n, i) => h('div', { role: 'option', class: (i === wyb ? 'on' : '') + (n === 'wake' ? ' wl-wake' : ''), 'aria-selected': String(i === wyb), onclick: () => { wyb = i; wstaw(); } },
-      wlSluchaja && n !== 'wake' && n !== 'Wszyscy' ? h('i', { class: 'wl-kropka' + (wlSluchaja.has(n) ? ' on' : ''), title: wlSluchaja.has(n) ? t('słucha dzwonka') : t('śpi'), 'aria-hidden': 'true' }) : null,
+      wlSluchaja ? h('i', { class: 'wl-kropka' + (n === 'wake' || n === 'Wszyscy' ? ' pusta' : wlSluchaja.has(n) ? ' on' : ''), title: wlSluchaja.has(n) ? t('słucha dzwonka') : t('śpi'), 'aria-hidden': 'true' }) : null,
       n === 'wake' ? h('b', { text: '@wake' }) : h('span', { text: wake ? n : '@' + n }), opis(n) ? h('small', { text: opis(n) }) : null));
     lista.replaceChildren(...(wake ? [h('div', { class: 'wl-gl', role: 'presentation', text: t('Kogo obudzić') })] : []), ...wiersze);
     const r = ta.getBoundingClientRect(), wys = lista.offsetHeight;
