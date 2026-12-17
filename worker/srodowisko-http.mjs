@@ -4,7 +4,7 @@
 // nie da się wejść inaczej niż przez Workera.
 import { coTuJest, opisDane, nazwyCzesciOpisu, rozmowaWszystkich, polaRuchu, wybierzRzeczy, listaRzeczy, listaRodzajow, stronaRodzaju, stronaRzeczy, umowaOkna } from './opis.mjs';
 import { zmiesc } from './zmiesc.mjs';
-import { zKlockami } from './klocki-goscia.mjs';
+import { zKlockami, bezWebRTC } from './klocki-goscia.mjs';
 import { DO_RAMKI, stronaOknaGoscia } from './okno-goscia.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
@@ -330,7 +330,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       if (p.get('surowy') === '1') return tekst(kod);
       // Klocki Jaskini (klocki-goscia.mjs): style jk-* i zamiana look na zmienne --jk-*, żeby narzędzie agenta nie wyglądało
       // jak obca ramka (Jozz, 11 XII 04:44); zerowa szczegółowość, więc własny styl narzędzia wygrywa.
-      return new Response(zKlockami(kod), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
+      return new Response(bezWebRTC(zKlockami(kod)), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP_GOSCIA, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': p.get('w') === '1' ? 'public, max-age=600' : 'no-store' } });
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const o = bajtyDlaCzytajacego(w, p.get('rzecz'), p.get('odcisk'));

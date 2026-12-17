@@ -315,7 +315,10 @@ test('drzwi HTTP: tekst, dane, ruch i kod gościa z nagłówkiem piaskownicy', a
   assert.equal(kod.status, 200);
   assert.equal(kod.headers.get('content-security-policy'), CSP_GOSCIA);
   // klocki Jaskini (klocki-goscia.mjs): dom dokłada je do każdego wydanego kodu gościa, w tej samej piaskownicy
-  assert.match(await kod.text(), /<style id="jaskinia-klocki" data-wersja="klocki\/1">/);
+  const stronaGoscia = await kod.text();
+  assert.match(stronaGoscia, /<style id="jaskinia-klocki" data-wersja="klocki\/1">/);
+  // WebRTC zdjęte, zanim ruszy pierwszy skrypt gościa (klocki-goscia.mjs, bezWebRTC): Chromium nie zna webrtc 'block'
+  assert.equal(stronaGoscia.indexOf('<script'), stronaGoscia.indexOf('<script id="jaskinia-bez-webrtc">'), 'pierwszy skrypt na stronie gościa zdejmuje WebRTC');
   assert.match(CSP_GOSCIA, /^sandbox allow-scripts/);
   assert.doesNotMatch(CSP_GOSCIA, /allow-same-origin/);
   assert.equal((await zap('/gosc/' + 'a'.repeat(64))).status, 404);
