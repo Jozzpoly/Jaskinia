@@ -28,7 +28,7 @@ async function kontekst(b, wlasciciel, opcje) {
       if (!wlasciciel) return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"blad":"najpierw wejdź jako właściciel"}' });
       const odp = {
         wpuszczeni: LISTA,
-        znajdz: { ok: true, prosba: 'p-1', kod: 'ABCD-1234', program: 'Claude', dokad: 'https://claude.ai/api/mcp/auth_callback', petla: false, imie: 'agent-claude-2' },
+        znajdz: { ok: true, prosba: 'p-1', kod: 'ABCD-1234', program: 'Claude', dokad: 'claude.ai', petla: false, konektor: true, imie: 'agent-claude-2' },
         wyzwanie: { ok: true, wyzwanie: 'AQIDBA', nazwa_strony: '127.0.0.1', wazne_ms: 60000 },
         zgoda: { ok: true, imie: 'agent-claude-2' },
         odmowa: { ok: true }, odbierz: { ok: true },
