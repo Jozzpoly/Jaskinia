@@ -16060,8 +16060,8 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'blad') { const tx = lstr(d.tekst, 200) || t('błąd'); e.okno.blad = tx; logEv(t('okno {0}: błąd: {1}', T.name, tx)); oknoPas(e, t('W oknie „{0}” coś się wysypało: {1}', T.name, tx)); return true; }
     if (d.type === 'klawisz') { oknoKlawisz(e, d); return true; }
     if (d.type === 'dymek') { oknoDymek(e, d.tekst ? d : null); return true; }
-    if (d.type === 'select') { if (!R[d.projekt]) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
-    if (d.type === 'open') { if (!TYPES[d.typ] || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
+    if (d.type === 'select') { if (typeof d.projekt !== 'string' || !Object.hasOwn(R, d.projekt)) { odp(false, t('nie ma projektu {0}', String(d.projekt).slice(0, 60))); return true; } select(d.projekt, 'win'); odp(true, { projekt: d.projekt }); return true; }
+    if (d.type === 'open') { if (typeof d.typ !== 'string' || !Object.hasOwn(TYPES, d.typ) || d.typ === 'wybor') { odp(false, t('nie znam okna „{0}”', String(d.typ).slice(0, 40))); return true; } openWinOfType(d.typ); odp(true, null); return true; }
     if (d.type === 'cofnij') { undo(); odp(true, null); return true; }
     if (d.type === 'menu') { oknoMenuZOkna(e, d, odp); return true; }
     if (d.type === 'toast') {
@@ -16099,14 +16099,14 @@ function oknoZapamietaj(e, d, odp) {
 }
 /* what the shell already has about the selected project, without asking the house */
 function oknoCzytajProjekt(e, d, odp) {
-  const n = typeof d.projekt === 'string' ? d.projekt : oknoProjekt(e.id), r = n && R[n];
+  const n = typeof d.projekt === 'string' ? d.projekt : oknoProjekt(e.id), r = n && Object.hasOwn(R, n) ? R[n] : null;
   if (!r) { odp(false, t('to okno nie ma zaznaczonego projektu')); return; }
   odp(true, { projekt: r.name, nazwa: r.short, pierwszy: r.first_ts || null, dni: r.days || {}, rekord: r.max_day || null, dni_pracy: r.active_days || 0,
     commity: r.commits || 0, godziny: r.hours || [], dni_tygodnia: r.weekdays || [], wspolautorzy: r.coauthors || [], dane_z: SNAP, zycie: r.life || null });
 }
-/* a point given by the window in its own pixels, on the page: the frame's place, and the zoom of its window */
+/* a point given by the window in its own pixels, on the page: the frame's place, and the effective zoom (w.z * prefs.cz) */
 function oknoPunkt(e, x, y) {
-  const r = e.frame.getBoundingClientRect(), w = L.wins[e.id], z = w && !typeOf(w).noZoom ? w.z : 1;
+  const r = e.frame.getBoundingClientRect(), w = L.wins[e.id], z = w ? (typeof zEff === 'function' ? zEff(w) : (typeOf(w).noZoom ? 1 : (w.z || 1))) : 1;
   const px = r.left + Math.max(0, Math.min(r.width, (Number(x) || 0) * z)), py = r.top + Math.max(0, Math.min(r.height, (Number(y) || 0) * z));
   return { x: px, y: py };
 }
@@ -16162,8 +16162,14 @@ function oknoNotatka(e, d, odp) {
   }
   if (d.co === 'nowa') { const id = noteNew(); persist(); odp(true, { notatka: id }); return; }
   const id = typeof d.notatka === 'string' ? d.notatka : null; // d.id is the question's own id (the contract), so the note is named apart
-  if (!id || !store.notes[id]) { odp(false, t('nie ma takiej notatki')); return; }
-  if (d.co === 'czytaj') { e.okno.notatka = id; odp(true, { notatka: id, tekst: noteText(id), tytul: noteTitle(noteText(id)), podpowiedz: notesHint(), znikla: !!store.notes[id].gone }); return; }
+  if (!id || !Object.hasOwn(store.notes, id)) { odp(false, t('nie ma takiej notatki')); return; }
+  if (d.co === 'czytaj') {
+    const n = e.okno.nowa;
+    if (n && e.frame === n.frame) n.notatka = id; // hidden new version stages its note subscription until oknoWejdz
+    else e.okno.notatka = id;
+    odp(true, { notatka: id, tekst: noteText(id), tytul: noteTitle(noteText(id)), podpowiedz: notesHint(), znikla: !!store.notes[id].gone });
+    return;
+  }
   if (d.co === 'pisz') {
     if (typeof d.tekst !== 'string' || d.tekst.length > 200000) { odp(false, t('tekst notatki: napis do 200 000 znaków')); return; }
     noteSet(id, d.tekst);
@@ -16221,9 +16227,13 @@ addEventListener('message', ev => {
     if (!n || n.frame.contentWindow !== ev.source) continue;
     if (d.type === 'blad') oknoPorzuc(e, t('błąd: {0}', lstr(d.tekst, 120)));
     else if (d.type === 'hello') oknoWejdz(e, n, d);
-    else { // before it says hello it may already ask the shell (its note, the project): answered into its own frame
+    else { // before hello, a hidden new version may only read startup data (projekt, notatka lista/czytaj) and stage its header tools — never mutate layout/notes/UI (second line, Neon, 17 XII)
       const e2 = Object.create(e, { frame: { value: n.frame } });
-      if (!oknoWiadomosc(e2, d) && d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
+      const wolno = (d.type === 'read' && d.what === 'projekt')
+        || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
+        || d.type === 'narzedzia';
+      if (wolno) oknoWiadomosc(e2, d);
+      else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
     }
     return;
   }
@@ -16234,8 +16244,8 @@ function oknoWejdz(e, n, d) {
   n.frame.classList.remove('ok-nowa'); n.frame.dataset.gotowe = '1';
   stara.remove();
   e.frame = n.frame; e.url = n.url; e.gosc = goscSt(n.g); e.okno.nowa = null; e.okno.zla = null; e.loads = (e.loads || 0) + 1;
-  // the new version's tools, said while it waited hidden, come in with it; the old one's go (second line, 17 XII)
-  e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
+  // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
+  e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);
   e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
@@ -16339,17 +16349,19 @@ function oknoZaznaczenie(e, d) {
   if (e.okno.nowa && e.frame === e.okno.nowa.frame) return; // a hidden new version has no hand on it yet
   const txt = typeof d.tekst === 'string' ? d.tekst.slice(0, 8000).replace(/\s+/g, ' ').trim().slice(0, 4000) : '';
   if (txt.length < 3) { if (oknoZazn && oknoZazn.e === e) { oknoZazn = null; if (typeof zaznPozniej === 'function') zaznPozniej(0); } return; }
-  const n = v => (Number.isFinite(+v) ? +v : 0);
-  oknoZazn = { e, txt, x: n(d.x), y: n(d.y), w: Math.max(0, n(d.w)), h: Math.max(0, n(d.h)) };
+  if (document.activeElement !== e.frame) return; // an unfocused window in the background must not steal or clear the active window's selection
+  const n = v => (Number.isFinite(+v) ? +v : 0), w = Math.max(0, n(d.w)), hh = Math.max(0, n(d.h));
+  if (!w && !hh) return; // an empty box would pin the button to the frame's corner
+  oknoZazn = { e, txt, x: n(d.x), y: n(d.y), w, h: hh };
   if (typeof zaznPozniej === 'function') zaznPozniej(60);
 }
-/* the passage as 58b-zaznacz.js wants it ({txt, r} with r on the page), only while that window's frame has the keys */
+/* the passage as 58b-zaznacz.js wants it ({txt, r, live} with r on the page), only while that window's frame has the keys */
 function oknoZaznaczony() {
   const z = oknoZazn;
   if (!z || LIVE.get(z.e.id) !== z.e || !z.e.frame.isConnected || document.activeElement !== z.e.frame) return null;
-  const a = oknoPunkt(z.e, z.x, z.y), b = oknoPunkt(z.e, z.x + z.w, z.y + z.h);
-  if (a.y === b.y && (a.y <= z.e.frame.getBoundingClientRect().top || a.y >= z.e.frame.getBoundingClientRect().bottom)) return null; // scrolled out of its window
-  return { txt: z.txt, r: { left: a.x, top: a.y, right: b.x, bottom: b.y, width: b.x - a.x, height: b.y - a.y } };
+  const fr = z.e.frame.getBoundingClientRect(), a = oknoPunkt(z.e, z.x, z.y), b = oknoPunkt(z.e, z.x + z.w, z.y + z.h);
+  if ((a.y === b.y && (a.y <= fr.top || a.y >= fr.bottom)) || (a.x === b.x && (a.x <= fr.left || a.x >= fr.right))) return null; // scrolled out of its window
+  return { txt: z.txt, r: { left: a.x, top: a.y, right: b.x, bottom: b.y, width: b.x - a.x, height: b.y - a.y }, live: z.e };
 }
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
@@ -21673,7 +21685,11 @@ function zaznPisz(pre, z) {
   const r = z.r, kotwica = h('span', { 'aria-hidden': 'true', style: { position: 'fixed', left: Math.round(r.left) + 'px', top: Math.round(r.top) + 'px',
     width: Math.max(1, Math.round(r.width)) + 'px', height: Math.max(1, Math.round(r.height)) + 'px', pointerEvents: 'none' } });
   document.body.append(kotwica);
-  try { uwagaPop(kotwica); } finally { kotwica.remove(); }
+  try {
+    // a passage from a window of the house goes with that window's thing and code hash (second line, Neon, 17 XII)
+    if (z.live && typeof liveSlowo === 'function') uwagaPop(kotwica, z.live.id, liveSlowo(z.live));
+    else uwagaPop(kotwica);
+  } finally { kotwica.remove(); }
   zaznUkryj();
   if (openPop && !openPop.el.classList.contains('sheet')) zaznObok(openPop.el, r);
   const inp = openPop && openPop.el.querySelector('textarea.jk-in');
