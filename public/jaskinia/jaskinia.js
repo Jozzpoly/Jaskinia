@@ -11344,7 +11344,7 @@ function redo() {
   jtoast(t('Ponowione: {0}', s0.label));
 }
 function replaceL(nl) { space.L = L = nl; afterChange(); }
-function afterChange() { closeMenus(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
+function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
   const hh = H(), u = hh.undo[hh.undo.length - 1], r0 = hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
@@ -13065,6 +13065,11 @@ function showPopover(el, anchor, at, opts = {}) {
   return close;
 }
 function closeMenus() { if (openPop) openPop.close(); }
+/* An open box he is typing into survives what happens in the background (17 Dec 2026, Opus Code): his state arriving from
+   the house or from another tab (takeForeign) and a change made elsewhere (afterChange) closed every open box, so twice in a
+   row the answer he was writing vanished under his hands. Only the background closers ask this; his own click still closes. */
+const piszeWOknie = () => { const a = document.activeElement; return !!(openPop && openPop.el && a && openPop.el.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)); };
+function closeMenusWTle() { if (!piszeWOknie()) closeMenus(); }
 function openMenu(anchor, items, at, cls = '', opts = {}) {
   B.untip?.(); // one answer at a time: the hover note under the hand goes when a menu opens (a blind hand, 17 Dec: the map's note stayed under the menu)
   const el = h('div', { class: 'jk-menu ' + cls, role: 'menu' });
@@ -13432,7 +13437,7 @@ function adoptStore(next) {
     const ids = w.type === 'notatki' ? [w.st && w.st.note] : w.type === 'sciana' ? arr(w.st && w.st.notes).map(n => n && n.id) : [];
     if (ids.some(n => n && changedNotes.has(n))) rt.key = null;
   }
-  closeMenus();
+  closeMenusWTle();
   renderTabs(); updateUndoUI(); updateSelStyle(); renderSelBox(); renderDock();
   apply();
   for (const id of allIds()) refreshWin(id);
