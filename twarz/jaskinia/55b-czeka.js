@@ -23,7 +23,7 @@ const CZ_SPIS = '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka&ile=5
 const CZ_PROSBY = '/api/srodowisko/spis?rodzaj=prosba/1&gdzie.stan=czeka&ile=50';
 const CZ_OBSZARY = '/api/srodowisko/spis?rodzaj=obszar/1&pola=id,tytul&ile=200';
 const CZ_SWIEZE = 60e3;
-const CZ = { t: 0, surowe: null, prosby: null, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
+const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null };
 const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
 const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
 /* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when); the union over all his layouts counts */
@@ -42,6 +42,8 @@ function czytajCzeka(force) {
       if (d && Array.isArray(d.rzeczy)) { CZ.surowe = d.rzeczy.map(m.propozycjaZ).filter(Boolean).sort((a, b) => b.kiedy - a.kiedy); CZ.t = Date.now(); }
       // pilne najpierw, potem od najnowszej; prośba, której dom nie oddał, zostaje z poprzedniego odczytu
       if (pr && Array.isArray(pr.rzeczy)) CZ.prosby = pr.rzeczy.map(m.prosbaZ).filter(Boolean).sort((a, b) => (b.pilne - a.pilne) || (b.kiedy - a.kiedy));
+      // odczyt, który nie doszedł, mówi o sobie zdaniem, zamiast udawać pustą listę (druga linia 17 XII)
+      CZ.nieDoszlo = { prop: !(d && Array.isArray(d.rzeczy)), pros: !(pr && Array.isArray(pr.rzeczy)) };
       if (CZ.surowe && CZ.surowe.some(p => p.obszar != null)) czytajObszary();
       return CZ.surowe;
     })
@@ -223,6 +225,7 @@ function czekaProsba(m, p, c, odlozona) {
   };
   // a path in this house opens in a new tab, so his layout stays where it is; the face's own address opens here
   const tutaj = p.adres && /^\/jaskinia\//.test(p.adres);
+  const obcy = p.adres ? m.hostObcy(p.adres, location.href) : '';
   const zdanie = (etykieta, tekst) => (tekst ? h('p', { class: 'uw-ans cz-zd' }, h('b', { text: t(etykieta) + ' ' }), tekst) : null);
   return h('li', { class: 'cz-p cz-prosba' + (odlozona ? ' cz-odl' : '') + (p.pilne ? ' cz-pilne' : '') },
     h('div', { class: 'sl-main' },
@@ -233,7 +236,7 @@ function czekaProsba(m, p, c, odlozona) {
       odlozona ? null : zdanie('Jak:', p.jak),
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
       h('span', { class: 'cz-linki' },
-        p.adres ? h('a', { class: 'btn cz-otworz', href: new URL(p.adres, location.href).href, ...(tutaj ? {} : { target: '_blank', rel: 'noopener' }), text: t('Otwórz') }) : null,
+        p.adres ? h('a', { class: 'btn cz-otworz', href: new URL(p.adres, location.href).href, ...(tutaj ? {} : { target: '_blank', rel: 'noopener' }), text: obcy ? t('Otwórz · {0}', obcy) : t('Otwórz') }) : null,
         proj ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', proj.short || proj.name), onclick: () => c.select(proj.name) }) : null,
         h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') }))),
     ja ? h('div', { class: 'sl-acts cz-acts' },
@@ -292,6 +295,7 @@ function renderCzeka(box, c) {
     const odlWszystkie = [...pp.odlozone, ...odlozone];
     // replaceChildren writes a null as the text "null" (h() skips it, the DOM does not): the list is filtered first
     body.replaceChildren(...[
+      CZ.nieDoszlo.pros && hasMiejsce() ? h('p', { class: 'set-note cz-blad', text: CZ.prosby ? t('Prośb nie udało się teraz odświeżyć; widzisz je z poprzedniego odczytu.') : t('Prośb agentów nie udało się przeczytać z domu; spróbuję znów za chwilę.') }) : null,
       pp.teraz.length ? h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Prośby do Ciebie') : t('Prośby do właściciela') }, h('span', { class: 'cz-n', text: String(pp.teraz.length) })),
         h('ul', { class: 'set-list cz-list' }, pp.teraz.map(p => czekaProsba(m, p, c, false))),
@@ -299,7 +303,7 @@ function renderCzeka(box, c) {
       h('section', { class: 'cz-s' },
         h('h4', { text: ja ? t('Na Twoje słowo') : t('Na słowo właściciela') }, teraz.length ? h('span', { class: 'cz-n', text: String(teraz.length) }) : null),
         !hasMiejsce() ? h('p', { class: 'set-note', text: t('Ta strona nie ma domu, z którym mogłaby rozmawiać (kopia z pliku).') })
-          : CZ.surowe === null ? h('p', { class: 'set-note', text: t('Czytam z domu…') })
+          : CZ.surowe === null ? h('p', { class: 'set-note', text: CZ.nieDoszlo.prop ? t('Propozycji nie udało się przeczytać z domu; spróbuję znów za chwilę.') : t('Czytam z domu…') })
             : teraz.length ? h('ul', { class: 'set-list cz-list' }, teraz.map(p => czekaWiersz(m, p, c, false)))
               : h('p', { class: 'set-note', text: ja ? t('Żaden agent nic Ci teraz nie proponuje.') + (pp.teraz.length ? '' : ' ' + t('Prośby agentów do Ciebie też pojawiają się tutaj; część pytań przychodzi jeszcze w rozmowie z nimi.')) : t('Żaden agent nic teraz nie proponuje właścicielowi.') }),
         teraz.length && !ja ? h('p', { class: 'set-note', text: t('Przyjmuje albo odrzuca właściciel.') }) : null),

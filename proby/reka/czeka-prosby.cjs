@@ -17,6 +17,10 @@ const PROSBY = [
       dlaczego_ty: 'To Twoje oko i ręka.', jesli_nic: 'Nic się nie buduje.', jak: 'Otwórz i chwyć każdą wersję.', adres: '/szkice/jedno-miejsce/' } },
   { id: ID(2), rodzaj: 'prosba/1', obszar: null, wersja: 9201, utworzyl: 'agent-opus-code', utworzono: '2026-12-17T14:00:00.000Z',
     cechy: { tresc: 'Adres, który nie jest adresem', stan: 'czeka', adres: 'javascript:alert(1)' } },
+  { id: ID(3), rodzaj: 'prosba/1', obszar: null, wersja: 9202, utworzyl: 'agent-fable', utworzono: '2026-12-17T13:00:00.000Z',
+    cechy: { tresc: 'Zobacz zgłoszenie', stan: 'czeka', adres: 'https://github.com/Jozzpoly/Jaskinia/pull/1' } },
+  { id: ID(4), rodzaj: 'prosba/1', obszar: null, wersja: 9203, utworzyl: 'agent-obcy', utworzono: '2026-12-17T12:00:00.000Z',
+    cechy: { tresc: 'Udaję Jaskinię', stan: 'czeka', adres: 'https://jaskinia.jozzpoly.workers.dev@evil.example/' } },
 ];
 
 async function kontekst(b, wlasciciel, opcje) {
@@ -41,19 +45,22 @@ async function kontekst(b, wlasciciel, opcje) {
   await p.goto(BAZA + '/jaskinia/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
   const znak = () => p.evaluate(() => { const b = document.querySelector('.jk-cz-b:not(.jk-wj-b)'); return b ? { widac: !b.hidden && b.getBoundingClientRect().width > 0, ile: b.textContent.trim() } : null; });
   const z0 = await znak();
-  ok('liczba w pasku liczy prośby: 2', !!z0 && z0.widac && z0.ile === '2', JSON.stringify(z0));
+  ok('liczba w pasku liczy prośby: 4', !!z0 && z0.widac && z0.ile === '4', JSON.stringify(z0));
   await p.locator('.jk-cz-b:not(.jk-wj-b)').click(); await p.waitForTimeout(800);
   const okno = () => p.locator('section.win:not([hidden])').filter({ has: p.locator('.cz-w') }).first();
   const w0 = await okno().evaluate(w => {
     const li = w.querySelector('li.cz-prosba');
     const a = li && li.querySelector('a.cz-otworz');
     return { naglowek: (w.querySelector('.cz-s h4') || {}).textContent || '', prosb: w.querySelectorAll('li.cz-prosba').length, tekst: li ? li.textContent : '', otworz: a ? a.getAttribute('href') : null, nowa: a ? a.target : null,
-      drugaOtworz: w.querySelectorAll('li.cz-prosba')[1] ? !!w.querySelectorAll('li.cz-prosba')[1].querySelector('a.cz-otworz') : null, null: /null|undefined/.test(w.textContent) };
+      drugaOtworz: w.querySelectorAll('li.cz-prosba')[1] ? !!w.querySelectorAll('li.cz-prosba')[1].querySelector('a.cz-otworz') : null, null: /null|undefined/.test(w.textContent),
+      trzecia: (w.querySelectorAll('li.cz-prosba')[2] && w.querySelectorAll('li.cz-prosba')[2].querySelector('a.cz-otworz') || {}).textContent || null,
+      czwarta: w.querySelectorAll('li.cz-prosba')[3] ? !!w.querySelectorAll('li.cz-prosba')[3].querySelector('a.cz-otworz') : null };
   });
-  ok('okno: sekcja „Prośby do Ciebie” na górze, dwie prośby', /Prośby do Ciebie/.test(w0.naglowek) && w0.prosb === 2, JSON.stringify(w0.naglowek));
+  ok('okno: sekcja „Prośby do Ciebie” na górze, cztery prośby', /Prośby do Ciebie/.test(w0.naglowek) && w0.prosb === 4, JSON.stringify(w0.naglowek));
   ok('prośba mówi, kto prosi, czemu Ty, co jeśli nic i jak', /prosi agent-claude/.test(w0.tekst) && /Czemu Ty:\s*To Twoje oko/.test(w0.tekst) && /Jeśli nic:\s*Nic się nie buduje/.test(w0.tekst) && /Jak:\s*Otwórz i chwyć/.test(w0.tekst), w0.tekst.slice(0, 260));
   ok('„Otwórz” prowadzi pod adres prośby, w nowej karcie (Twój układ zostaje)', !!w0.otworz && /\/szkice\/jedno-miejsce\/$/.test(w0.otworz) && w0.nowa === '_blank', JSON.stringify([w0.otworz, w0.nowa]));
   ok('adres spoza domu (javascript:) nie staje się odnośnikiem; w oknie nie ma „null”', w0.drugaOtworz === false && !w0.null);
+  ok('jego GitHub: guzik mówi, dokąd prowadzi („Otwórz · github.com”); obca strona udająca Jaskinię nie dostaje guzika', w0.trzecia === 'Otwórz · github.com' && w0.czwarta === false, JSON.stringify([w0.trzecia, w0.czwarta]));
   // Załatwione na pierwszej
   await okno().locator('li.cz-prosba').first().locator('.cz-acts .btn').filter({ hasText: 'Załatwione' }).click(); await p.waitForTimeout(700);
   const z = posty[0];
@@ -67,7 +74,7 @@ async function kontekst(b, wlasciciel, opcje) {
   await okno().locator('li.cz-prosba').first().locator('.cz-acts .btn').filter({ hasText: 'Nie teraz' }).click(); await p.waitForTimeout(500);
   const z1 = await znak();
   const odl = await okno().evaluate(w => ({ wSekcji: w.querySelectorAll('.cz-s > ul li.cz-prosba').length, odlozone: (w.querySelector('.cz-odlozone summary') || {}).textContent || '' }));
-  ok('„Nie teraz”: pasek liczy 1, prośba czeka niżej wśród odłożonych', !!z1 && z1.ile === '1' && /Odłożone przez Ciebie: 1/.test(odl.odlozone), JSON.stringify({ z1, odl }));
+  ok('„Nie teraz”: pasek liczy 3, prośba czeka niżej wśród odłożonych', !!z1 && z1.ile === '3' && /Odłożone przez Ciebie: 1/.test(odl.odlozone), JSON.stringify({ z1, odl }));
   await p.screenshot({ path: OUT + '/czeka-prosby-' + W + '.png' });
   ok('bez błędów strony u właściciela', bledy.length === 0, bledy.slice(0, 2).join(' | '));
 
@@ -85,7 +92,7 @@ async function kontekst(b, wlasciciel, opcje) {
   const r = await t.ctx.newPage();
   await r.goto(BAZA + '/jaskinia/#czeka', { waitUntil: 'networkidle' }); await r.waitForTimeout(1500);
   const tel = await r.evaluate(() => ({ szer: document.documentElement.scrollWidth, prosb: document.querySelectorAll('li.cz-prosba').length }));
-  ok('telefon: okno z prośbami bez przewijania w bok', tel.prosb === 2 && tel.szer <= 390, JSON.stringify(tel));
+  ok('telefon: okno z prośbami bez przewijania w bok', tel.prosb === 4 && tel.szer <= 390, JSON.stringify(tel));
   await r.screenshot({ path: OUT + '/czeka-prosby-telefon.png' });
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);
   await b.close();

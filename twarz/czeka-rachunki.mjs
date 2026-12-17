@@ -109,13 +109,27 @@ export function prosbaZ(r) {
     wersja: Number.isInteger(r.wersja) ? r.wersja : null, obszar: typeof r.obszar === 'string' ? r.obszar : null, cechy: c,
   };
 }
-/* gdzie to zobaczy: ścieżka w tym domu albo adres https; nic innego (javascript:, data:, http bez s) nie staje się odnośnikiem */
+/* gdzie to zobaczy: ścieżka w tym domu albo https na jego własne strony (ta Jaskinia i jej podglądy, jego strony GitHub
+   Pages, jego repozytoria na GitHubie), bez danych logowania w adresie; nic innego nie staje się guzikiem „Otwórz”. Tę samą
+   granicę miał plik czeka.json (tools/sito-jawnosci.mjs, adresDozwolony); druga linia 17 XII pokazała, że bez niej agent
+   mógł dać mu „Otwórz” na obcą stronę udającą Jaskinię (https://jaskinia.jozzpoly.workers.dev@obcy…) */
+const HOSTY_JEGO = /^(?:[a-z0-9-]+-)?jaskinia\.jozzpoly\.workers\.dev$|^jozzpoly\.github\.io$/;
 export function adresProsby(a) {
   if (typeof a !== 'string') return null;
   const s = a.trim();
-  if (/^\/(?!\/)[^\s]*$/.test(s)) return s;
-  try { const u = new URL(s); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
+  // ścieżka zostaje ścieżką tylko wtedy, gdy przeglądarka rozwiąże ją w tym samym domu: „/\\obcy” to dla niej //obcy
+  if (/^\/(?!\/)[^\s\\]*$/.test(s)) { try { return new URL(s, 'https://dom.invalid/').host === 'dom.invalid' ? s : null; } catch { return null; } }
+  if (!/^https:\/\/[^\s\\]+$/i.test(s)) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    if (HOSTY_JEGO.test(u.hostname)) return u.href;
+    if (u.hostname === 'github.com' && u.pathname.split('/')[1] === 'Jozzpoly') return u.href;
+    return null;
+  } catch { return null; }
 }
+/* gdzie prowadzi guzik, gdy nie do tego domu: nazwa strony obok słowa „Otwórz” */
+export const hostObcy = (adres, dom) => { try { const u = new URL(adres, dom); return u.origin === new URL(dom).origin ? '' : u.hostname; } catch { return ''; } };
 /* „Załatwione” to zmiana tej samej rzeczy: wszystkie cechy jeszcze raz, stan zalatwiona i jego odpowiedź, jeśli coś napisał */
 export function zalatwiona(p, odpowiedz = '') {
   const o = typeof odpowiedz === 'string' ? odpowiedz.trim().slice(0, 2000) : '';
