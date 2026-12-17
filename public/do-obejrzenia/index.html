@@ -83,8 +83,8 @@
   <footer>
     Źródło kart: <a href="zgloszenia.json">zgloszenia.json</a> — dopisuje je <code>zglos.py</code>, kiedy agent
     oddaje rzecz. Karta nie powstaje sama z commita: agent musi świadomie powiedzieć, że to dla Ciebie.
-    <br>Źródło listy „Czeka na Ciebie": <a href="czeka.json">czeka.json</a> — wpis schodzi stąd tylko wtedy,
-    gdy odpowiesz albo gdy agent go wycofa z powodem.
+    <br>Lista „Czeka na Ciebie” jest od 17 XII w Jaskini: prośby agentów leżą w domu i czeka na nie okno
+    „Czeka na Ciebie”. Tu zostało tylko to, co sam odłożyłeś (<a href="czeka.json">czeka.json</a>).
     <br>Wstecz: <a href="/">Jaskinia</a> · <a href="/zlecenia/">Zlecenia</a> · <a href="/dom/">Dom</a> · <a href="/powroty/">Powroty</a>
   </footer>
 </main>
@@ -204,6 +204,23 @@ fetch('zgloszenia.json', { cache: 'no-store' })
       const w = (Array.isArray(d && d.czeka) ? d.czeka : [])
         .slice()
         .sort((a, b) => (KOLEJNOSC[a.waga] ?? 9) - (KOLEJNOSC[b.waga] ?? 9) || Date.parse(a.od) - Date.parse(b.od));
+      // Od 17 XII prośby agentów leżą w domu jako prosba/1 i czyta je okno „Czeka na Ciebie” w Jaskini (słowo Fable
+      // w domu, 17 XII). Plik mówi to polem prosby_w_domu; wtedy pusta lista NIE twierdzi, że nic nie stoi bez niego,
+      // bo nie wie, co leży w domu: odsyła tam. Bez odczytu domu, więc bez kosztu w bazie (Opus czatu).
+      const dom = typeof (d && d.prosby_w_domu) === 'string' && /^\/(?!\/)[^\s\\]*$/.test(d.prosby_w_domu) ? d.prosby_w_domu : null;
+      if (!w.length && dom) {
+        const odl = Array.isArray(d && d.odlozone_przez_ciebie) ? d.odlozone_przez_ciebie : [];
+        box.innerHTML = '<h2>Czeka na Ciebie</h2>'
+          + '<p>Prośby agentów czekają teraz w Jaskini, w oknie „Czeka na Ciebie”, razem z propozycjami. '
+          + '<a class="otworz" href="' + esc(dom) + '">Otwórz</a></p>'
+          + (odl.length
+              ? '<details><summary>Odłożone Twoją decyzją (' + odl.length + ') — nie przypomnienie</summary><ul>'
+                + odl.map((o) => '<li>' + esc(o.co) + ' — <em>' + esc(o.twoja_decyzja) + '</em></li>').join('')
+                + '</ul></details>'
+              : '');
+        box.hidden = false;
+        return;
+      }
       if (!w.length) {
         // Pusta lista mowi to wprost, z data ostatniego sprawdzenia. Lista, ktorej nikt nie sprawdzil od tygodnia
         // (albo bez daty), nie twierdzi, ze nic nie czeka: mowi, ze jest pusta i ze tego nie wiadomo.

@@ -63,6 +63,12 @@ function sito(d) {
     }
     bledy.push(...bledyTekstow(w, n));
   }
+  // Od 17 XII prośby agentów leżą w domu (prosba/1, okno „Czeka na Ciebie” w Jaskini). Gdy plik mówi to polem
+  // prosby_w_domu, nowy wpis tutaj byłby drugą listą, której twarz nie czyta: tę samą prośbę widziałby tylko stary pasek.
+  if (d.prosby_w_domu !== undefined) {
+    if (typeof d.prosby_w_domu !== 'string' || !/^\/(?!\/)[^\s\\]*$/.test(d.prosby_w_domu)) bledy.push('prosby_w_domu: ścieżka w Jaskini, np. /jaskinia/#czeka');
+    if (Array.isArray(d.czeka) && d.czeka.length) bledy.push(`prośby leżą w domu (prosby_w_domu: ${d.prosby_w_domu}); wpisów tutaj ${d.czeka.length}: połóż je w domu jako prosba/1 ze stanem czeka`);
+  }
   for (const o of d.odlozone_przez_ciebie || []) {
     const n = `odłożone „${String(o.co).slice(0, 30)}…”`;
     for (const p of ['co', 'twoja_decyzja', 'od', 'sprawdzone']) {
@@ -82,6 +88,7 @@ test('pasek naprawdę czyta ten plik, a nie tylko go ma w repo', () => {
   const html = fs.readFileSync(strona, 'utf8');
   assert.match(html, /czeka\.json/, 'strona paska pobiera czeka.json');
   assert.match(html, /id="czeka"/, 'strona paska ma miejsce, w które wstawia tę sekcję');
+  assert.match(html, /prosby_w_domu/, 'pusta lista odsyła do domu, zamiast mówić, że nic nie stoi');
 });
 
 test('sito łapie to, po co jest (próby na kopiach w pamięci)', () => {
@@ -107,6 +114,9 @@ test('sito łapie to, po co jest (próby na kopiach w pamięci)', () => {
   assert.equal(sito(k({ dowod: 'klucz ghp_' + 'a'.repeat(36) })).length, 1, 'sekret w dowolnym polu');
   assert.equal(sito(k({ pilne: true })).length, 1, 'nieznane pole trzeba dopisać świadomie');
   assert.equal(sito({ wersja: 1, czeka: [dobry, { ...dobry }] }).length, 1, 'powtórzony nr');
+  assert.deepEqual(sito({ wersja: 1, prosby_w_domu: '/jaskinia/#czeka', czeka: [] }), [], 'prośby w domu, lista pusta');
+  assert.equal(sito({ wersja: 1, prosby_w_domu: '/jaskinia/#czeka', czeka: [dobry] }).length, 1, 'gdy prośby są w domu, nowy wpis tutaj to druga lista');
+  assert.equal(sito({ wersja: 1, prosby_w_domu: '//obcy.example/', czeka: [] }).length, 1, 'adres domu to ścieżka, nie obcy host');
   // Odłożone przez właściciela to nie przypomnienie: musi mówić, że to JEGO decyzja.
   assert.equal(sito({ wersja: 1, czeka: [], odlozone_przez_ciebie: [{ co: 'x', od: '2026-11-13', sprawdzone: '2026-11-15' }] }).length, 1);
 });
