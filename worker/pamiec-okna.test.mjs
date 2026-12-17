@@ -208,3 +208,26 @@ test('PO6b. co wolno usunąć: kosz po dobie, zamknięte okna ponad trzy, nadmia
   assert.equal(wybierzZapis(lista, { rzecz: R1, okno: 'nowe' }).klucz, 'k5');
   assert.equal(wybierzZapis(lista, { rzecz: R2, okno: 'w1' }), null);
 });
+
+// Niezależny atak, 17 XII 2026: nowa wersja narzędzia, która inaczej zapisuje pracę, przy pierwszym dotknięciu zdejmowała starą
+// (znikała po dobie), a cofnięcie narzędzia już jej nie oddawało. Kontrola: ta sama wersja dalej zdejmuje swój poprzedni zapis.
+test('PO7. zapis innej wersji narzędzia zostaje: nowa wersja dostaje go na start i pisze obok, a stara po cofnięciu dostaje swój', async () => {
+  const sklad = skladWPamieci(), sesja = sesjaKarty();
+  const wWersji = (kod) => ({ ...okno('w1'), kod });
+  const A = 'a1'.repeat(32), B = 'b2'.repeat(32);
+  let p = strona(sklad, sesja);
+  await p.zapisz(wWersji(A), { v: 2, mapa: 'moja wyspa' }); await p.splucz();
+  // nowa wersja B: dostaje starą pracę (może ją przeczytać), a gdy zapisze swoją, stara zostaje żywa
+  p = strona(sklad, sesja);
+  assert.deepEqual((await p.wczytaj(wWersji(B))).state, { v: 2, mapa: 'moja wyspa' });
+  await p.zapisz(wWersji(B), { v: 3, scena: 'startowa' }); await p.splucz();
+  const zywe = [...sklad.opisy_.values()].filter((o) => !o.zdjety);
+  assert.deepEqual(zywe.map((o) => o.kod).sort(), [A, B].sort());
+  assert.deepEqual((await strona(sklad, sesja).wczytaj(wWersji(B))).state, { v: 3, scena: 'startowa' }, 'nowa wersja wraca do swojego');
+  // cofnięcie narzędzia: stara wersja dostaje swoją pracę, nie zapis, którego nie umie czytać
+  assert.deepEqual((await strona(sklad, sesja).wczytaj(wWersji(A))).state, { v: 2, mapa: 'moja wyspa' });
+  // kontrola: ta sama wersja zdejmuje swój poprzedni zapis jak dotąd
+  p = strona(sklad, sesja);
+  await p.wczytaj(wWersji(B)); await p.zapisz(wWersji(B), { v: 3, scena: 'dalej' }); await p.splucz();
+  assert.equal([...sklad.opisy_.values()].filter((o) => !o.zdjety && o.kod === B).length, 1);
+});

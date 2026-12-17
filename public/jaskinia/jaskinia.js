@@ -14652,6 +14652,8 @@ function hostWindow(e) {
     get tylkoSwoje() { return !!pracaOkna(e.id) || !!oknoStan(e.id)?.st.nowa; },
     // which version of a work in the house this content grew from, and the mark of the content itself: kept with it
     get znak() { return e.baza || null; }, get slad() { return e.sladTeraz || null; },
+    // which version of the tool writes: a version that saves work differently writes beside the old work, not over it (pamiec-okna.mjs, pkt 6)
+    get kod() { const k = /\/gosc\/([0-9a-f]{64})/.exec(e.url || ''); return k ? k[1] : null; },
     zDomu: kiedy => pracaZDomu(e, kiedy) }; guestHosts.set(e, o); }
   return o;
 }

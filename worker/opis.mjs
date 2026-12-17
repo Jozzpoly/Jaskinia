@@ -308,7 +308,7 @@ export function coTuJest(s, opcje = {}) {
     '',
     d.wydania && (d.wydania.narzedzia.length || d.wydania.blad || d.wydania.odrzucone) ? [
       `Narzędzia z kodem w repozytorium Jaskini: poprawiony i scalony plik sam staje się tu nową wersją (jak: punkt 5d). Ostatnie sprawdzenie: ${dzien(d.wydania.sprawdzono)}${d.wydania.blad ? `. SPIS SIĘ NIE CZYTA: ${d.wydania.blad}` : ''}`,
-      d.wydania.narzedzia.map((w) => `  ${w.nazwa}: ${w.plik}; ${w.stan === 'weszla' ? `wersja z repozytorium weszła ${dzien(w.kiedy)}` : w.stan === 'stoi' ? 'ta sama wersja tu i w repozytorium' : `${w.stan === 'zdjeta' ? 'NIE STOI' : 'NIE WESZŁA'}: ${w.czemu || w.stan}`}`),
+      d.wydania.narzedzia.map((w) => `  ${w.nazwa}: ${w.plik}; ${w.stan === 'weszla' ? `wersja z repozytorium weszła ${dzien(w.kiedy)}` : w.stan === 'stoi' ? 'ta sama wersja tu i w repozytorium' : `${w.stan === 'zdjeta' ? 'NIE STOI' : w.stan === 'zatrzymana' ? 'LINIA ZATRZYMANA' : 'NIE WESZŁA'}: ${w.czemu || w.stan}`}`),
       (d.wydania.odrzucone || []).map((w) => `  wpis „${w.nazwa}” w spisie jest zły: ${w.czemu}`),
       '',
     ] : null,
@@ -415,7 +415,7 @@ export function coTuJest(s, opcje = {}) {
     '     powod dom kładzie obok narzędzia jako Twoje słowo, więc właściciel i mieszkańcy widzą w rozmowie, skąd się wzięło. Nowa wersja narzędzia: ten sam ruch z rzecz i wersja, też z powodem.',
     `  Poprawka narzędzia, którego kod leży w repozytorium Jaskini (spis: ${o}/narzedzia/wydania.json), nie wymaga klucza: zmień plik ze spisu, w jego wpisie dopisz co (jedno zdanie dla ludzi, co się`,
     '     zmieniło) i kto, i scal do main. Kilka minut po wdrożeniu dom sam kładzie plik jako nową wersję, z historią i cofaniem, a zdanie zostawia przy narzędziu jako Twoje słowo. Nowszej wersji, którą',
-    '     ktoś położył tu inną drogą, nie nadpisze, a wersji cofniętej nie położy drugi raz. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
+    '     ktoś położył tu inną drogą, nie nadpisze. Gdy właściciel cofnie wersję albo cały dom, linia staje, dopóki jej wpis nie powie cofniete; wersję cofniętą przez agenta dom pomija. Czy weszła i dlaczego nie: punkt 2 albo /api/srodowisko/opis?czesci=wydania.',
     '  Gość otwiera się w oknie Jaskini (/jaskinia/: zakładka Tworzenie, pusty okno „Co ma tu być?”, wybór Przyrządu; tam tylko czyta) i na stronie gospodarza (/srodowisko/); "/" prowadzi do /jaskinia/. Działa w piaskownicy: nie ma sieci ani dostępu do adresu Miejsca; rzeczy czyta, rozmawiając z gospodarzem, a pracę pamięta przez gospodarza (remember i restore, w /jaskinia/).',
     '  Gość, który ma też pisać (zakładać i zmieniać rzeczy z okna), zgłasza się z "umowa":"okno/3"; zasady i przykład: /umowa-okna, część RUCH Z OKNA.',
     '  Jak gość rozmawia z gospodarzem (z gotowym przykładem do skopiowania): /umowa-okna',
