@@ -1539,7 +1539,9 @@ export class Srodowisko {
         const tak = (x, y) => JSON.stringify(x) === JSON.stringify(y);
         const pola = new Set([...Object.keys(przed.cechy), ...Object.keys(po.cechy)]);
         const skutek = [...pola].filter((p) => ma(przed.cechy, p) !== ma(po.cechy, p) || !tak(przed.cechy[p], po.cechy[p]));
-        const taSama = po.odlozone === przed.odlozone && (po.obszar ?? null) === (przed.obszar ?? null) && po.rodzaj === przed.rodzaj
+        // łatka, która sama przeniosła rzecz (podała obszar), ma w akcie nowy obszar: wtedy porównujemy z podanym (Neon, S13)
+        const obszarJakBy = 'obszar' in c ? (c.obszar ?? null) : (przed.obszar ?? null);
+        const taSama = po.odlozone === przed.odlozone && (po.obszar ?? null) === obszarJakBy && po.rodzaj === przed.rodzaj
           && skutek.every((p) => ma(z, p))
           && Object.entries(z).every(([p, v]) => (v === null ? !ma(po.cechy, p) : ma(po.cechy, p) && tak(po.cechy[p], v)));
         if (taSama) return { c: { ...reszta, rodzaj: po.rodzaj, cechy: po.cechy, wersja: stara.wersja } };

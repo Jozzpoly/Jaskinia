@@ -206,3 +206,14 @@ test('L13. ponowienie łatki z nazwą z Object.prototype i płaska lista grup (N
     assert.equal((await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { b: 'B' } })).status, 409, 'płaska lista nie zdejmuje ochrony: cała rzecz jest jedną grupą');
   }
 });
+
+test('L14. ponowienie łatki, która sama przeniosła rzecz do innego obszaru: powtorzone, nie 409 (Neon S13)', async () => {
+  const { s, id } = await swiat();
+  const ob = await R(s, 'jozz', { co: 'poloz', rodzaj: 'obszar/1', obszar: null, cechy: { nazwa: 'Drugi', ile_wolno: 'prowadzic' } });
+  const x = op();
+  const raz = await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', obszar: ob.rzecz, zmiany: { a: 'A' } });
+  assert.equal(raz.ok, true, JSON.stringify(raz));
+  const znowu = await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', obszar: ob.rzecz, zmiany: { a: 'A' } });
+  assert.equal(znowu.powtorzone, true, JSON.stringify(znowu));
+  assert.equal((await s.ruch('agent-0', { op: x, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A' } })).status, 409, 'bez obszaru to inna czynność');
+});
