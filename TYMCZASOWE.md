@@ -6,7 +6,7 @@ Rozwiązania techniczne, których używamy, choć nie są docelowe. Żadne z nic
 
 ## Spis (17 XII 2026)
 
-Tabela niżej ma 83 wiersze i ok. 100 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
+Tabela niżej ma 84 wiersze i ok. 100 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
 Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code sprawdził drugi raz sam. Wiersz w tabeli znajdziesz
 po nazwie z tego spisu.
 
@@ -90,6 +90,7 @@ po nazwie z tego spisu.
 66. Panele wewnątrz okna: 48-panele.js
 67. Szkice jednego miejsca: public/szkice/jedno-miejsce/
 68. Drogowskazy: pierwszy ekran opisu domu
+69. Okno z domu: czasowniki notatka, cofnij i klawisz dla każdego okna
 
 ## Tabela
 
@@ -178,3 +179,4 @@ po nazwie z tego spisu.
 | Panele wewnątrz okna (`twarz/jaskinia/48-panele.js`, `panelOkna(c, { root, panel, strona })`, 16 XII 2026, stadko linii Fable, ST1): granica ciągnięta ręką, ściśnięcie zwija do uchwytu 20 px, dwuklik i klawisz (T lewy, N prawy, B dolny) zwijają; stan w `c.win.st.panele`; pierwszy odbiorca: lista w oknie Rozmowa | próba | Jozz 15 XII 23:28: panele w oknach jak okna, T i N jak w Blenderze | klawisze bez mapy skrótów w Ustawieniach, brak panelu dolnego u żadnego odbiorcy, brak dotyku (uchwyt 8 px), na telefonie i w wąskim oknie panel nie gra | gdy drugie okno (Przestrzeń, Kataster) przyjmie panel albo gdy powstanie mapa skrótów |
 | Szkice jednego miejsca (`public/szkice/jedno-miejsce/`: wspólny rdzeń `rdzen.mjs` i trzy wersje `a/`, `b/`, `c/` pod `/szkice/jedno-miejsce/`; 17 XII 2026, Opus czatu) | próba | plan od 17 XII (wspólna pamięć agentów, księga pokrycia, punkt 2): przed budową jednego miejsca zamiast Przeglądu, Ściany, Startu i Mapy właściciel ma zobaczyć i chwycić ręką trzy wersje złożenia ekranu, bo zła decyzja kosztuje tydzień budowy. Strony statyczne, dane jednym GET z `/api/srodowisko/jaskinia`, ruchy tylko w pamięci przeglądarki (`szkic-jedno:*`, osobno od kluczy `jaskinia:*`, które pisze też /dom/), nic nie idzie do domu | budowa wybranej wersji w twarzy na Przestrzeni (`twarz/przestrzen/`), nie na tym rdzeniu | po jego wyborze: katalog usuwamy, gdy wybrana wersja stanie w twarzy; jeśli nie wybierze żadnej, przy następnym przeglądzie tego rejestru |
 | Drogowskazy (`drogowskaz/1`, część `drogowskazy` w opisie domu, góra `/co-tu-jest`; 17 XII 2026, Fable) | próba | świeży agent z samym adresem domu odpowiedział na 6 z 10 pytań: wiedział, jak tu żyć, a nie wiedział, czyj to dom, po co jest i co teraz ważne. Krótkie odpowiedzi są rzeczami, więc poprawia je ruchem każdy mieszkaniec, bez wydania | pamięć mieszkańców jako rzeczy domu (słowa, potrzeby, decyzje), z której pierwszy ekran składa się sam | gdy powtórzona próba świeżego agenta wypadnie poniżej 8 z 10 albo gdy drogowskaz kłamie dłużej niż tydzień i nikt tego nie poprawił |
+| Okno z domu: czasowniki `notatka` (lista, czytaj, pisz), `cofnij` i `klawisz` dla każdego okna z domu (`twarz/jaskinia/52d-okno-rzecz.js`, z próby Fable okno-rzecz; do `main` wniósł Opus czatu 17 XII 2026, Jaskinia #312) | próba | przeniesione „Notatki” z próby muszą czytać i pisać notatki właściciela, a okno ma mieć Ctrl+Z i skróty Jaskini z kursorem w środku. Druga linia (Sonnet, 17 XII) nazwała skutek: każde okno, które agent położy w domu, może przeczytać i nadpisać wszystkie jego notatki (do 200 000 znaków), cofnąć jego ruch w układzie i wysłać skrót powłoki. Toast i pytanie z okna mówią już, z którego są | granica w umowie okna: notatka tylko ta, którą okno pokazuje albo którą właściciel mu dał ręką; cofnij i klawisz tylko z gestem ręki w tym oknie (tak jak `reka` przy zapisie) | gdy umowa okna (Fable z Astrą) dostanie prawa czasowników, najpóźniej zanim pierwsze okno spoza naszych linii stanie w domu |
