@@ -16994,13 +16994,14 @@ function czekaWiersz(m, p, c, odlozona) {
       : null);
 }
 /* a request (prosba/1): what an agent asks of him, with the same four sentences the old file czeka.json had since 15 XI
-   (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing (state zalatwiona, his answer if
-   he wrote one), "Nie teraz" is the same setting aside as for proposals. 17 XII 2026, Opus czatu, on Fable's word. */
+   (why you, if nothing, how, where to look). "Załatwione" is his move on the same thing: a patch (zmiany, since 17 XII)
+   carrying only state zalatwiona and his answer if he wrote one, checked against the version he saw; "Nie teraz" is the
+   same setting aside as for proposals. 17 XII 2026, Opus czatu, on Fable's word. */
 function czekaZalatw(m, p, anchor, odpowiedz = '') {
   CZ.bledy.delete(p.id);
   const op = 'jk-czp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   return fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ op, co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', ...(p.obszar ? { obszar: p.obszar } : {}), ...(p.wersja != null ? { wersja: p.wersja } : {}), cechy: m.zalatwiona(p, odpowiedz) }), signal: AbortSignal.timeout(12000) })
+    body: JSON.stringify({ op, co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: p.wersja != null ? p.wersja : 'dowolna', zmiany: m.zalatwiona(p, odpowiedz) }), signal: AbortSignal.timeout(12000) })
     .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})) }))
     .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
     .then(({ status, odp }) => {

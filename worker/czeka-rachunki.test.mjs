@@ -113,6 +113,46 @@ test('CZ7. prośba ze spisu (prosba/1): tylko czekająca, z autorem i polami z d
   assert.equal(hostObcy('/szkice/', 'https://jaskinia.jozzpoly.workers.dev/jaskinia/'), '');
   assert.equal(hostObcy('https://github.com/Jozzpoly/Jaskinia', 'https://jaskinia.jozzpoly.workers.dev/jaskinia/'), 'github.com');
   for (const zly of ['javascript:alert(1)', 'data:text/html,x', 'http://x.example/', '//obcy.example/x', '/\\obcy.example/x', '/\\/obcy.example', 'szkice/', '', null, 7]) assert.equal(adresProsby(zly), null, String(zly));
-  assert.deepEqual(zalatwiona(p, '  B, ale z Katastrem  '), { ...r.cechy, stan: 'zalatwiona', odpowiedz: 'B, ale z Katastrem' });
-  assert.deepEqual(zalatwiona(p), { ...r.cechy, stan: 'zalatwiona' }, 'bez odpowiedzi nie dokłada pustej');
+  // łatka: tylko to, co zmienia właściciel; reszta cech zostaje w domu taka, jaka jest w chwili zapisu
+  assert.deepEqual(zalatwiona(p, '  B, ale z Katastrem  '), { stan: 'zalatwiona', odpowiedz: 'B, ale z Katastrem' });
+  assert.deepEqual(zalatwiona(p), { stan: 'zalatwiona' }, 'bez odpowiedzi nie dokłada pustej');
+});
+
+// CZ8 (17 XII): to, co twarz wysyła przy „Załatwione” i „Odpowiedz”, przechodzi przez prawdziwy dom. Agent kładzie prośbę
+// w Nowych, właściciel zamyka ją łatką z wersją, którą widział: stan i odpowiedź się zmieniają, cztery zdania agenta zostają.
+// Agent, który w międzyczasie poprawił treść, nie traci poprawki, a właściciel dostaje 409, nie ciche nadpisanie.
+test('CZ8. „Załatwione” łatką przez prawdziwy dom: właściciel zamyka prośbę agenta, cechy agenta zostają', async () => {
+  const { Rdzen } = await import('./miejsce.mjs');
+  const { sqlZNode } = await import('./sql-node.mjs');
+  const { Srodowisko } = await import('./srodowisko.mjs');
+  const { ziarna } = await import('./ziarna.mjs');
+  const { prosbaZ, zalatwiona } = await import('../twarz/czeka-rachunki.mjs');
+  let t = Date.UTC(2026, 11, 17, 15, 0, 0), n = 0;
+  const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-claude'] }));
+  const op = () => 'cz8-' + String(++n).padStart(6, '0');
+  const cechy = { tresc: 'Która wersja?', stan: 'czeka', tryb: 'czeka', dlaczego_ty: 'To Twoje oko.', jesli_nic: 'Nic się nie buduje.', jak: 'Otwórz i chwyć.', adres: '/szkice/jedno-miejsce/' };
+  const [a, b] = [await s.ruch('agent-claude', { op: op(), co: 'poloz', rodzaj: 'prosba/1', cechy }), await s.ruch('agent-claude', { op: op(), co: 'poloz', rodzaj: 'prosba/1', cechy: { ...cechy, tresc: 'Druga' } })];
+  assert.equal(a.skutek, 'polozone', JSON.stringify(a));
+  assert.equal(b.skutek, 'polozone', JSON.stringify(b));
+  const ruchTwarzy = (p, odp) => ({ op: op(), co: 'poloz', rzecz: p.id, rodzaj: 'prosba/1', wersja: p.wersja, zmiany: zalatwiona(p, odp) });
+  // pierwsza: zamknięta z odpowiedzią
+  const pa = prosbaZ(s.rzecz(a.rzecz));
+  const za = await s.ruch('jozz', ruchTwarzy(pa, 'B, ale z Katastrem'));
+  assert.equal(za.ok, true, JSON.stringify(za));
+  const po = s.rzecz(a.rzecz);
+  assert.equal(po.cechy.stan, 'zalatwiona');
+  assert.equal(po.cechy.odpowiedz, 'B, ale z Katastrem');
+  for (const k of ['tresc', 'dlaczego_ty', 'jesli_nic', 'jak', 'adres']) assert.equal(po.cechy[k], cechy[k], k);
+  assert.equal(prosbaZ(po), null, 'załatwiona schodzi z okna');
+  // druga: agent poprawił treść po odczycie właściciela; stara wersja daje 409, poprawka agenta zostaje
+  const pb = prosbaZ(s.rzecz(b.rzecz));
+  const popr = await s.ruch('agent-claude', { op: op(), co: 'poloz', rzecz: b.rzecz, rodzaj: 'prosba/1', wersja: pb.wersja, zmiany: { tresc: 'Druga, poprawiona' } });
+  assert.equal(popr.ok, true, JSON.stringify(popr));
+  const zb = await s.ruch('jozz', ruchTwarzy(pb));
+  assert.equal(zb.ok, false);
+  assert.equal(zb.status, 409, JSON.stringify(zb));
+  assert.equal(s.rzecz(b.rzecz).cechy.tresc, 'Druga, poprawiona');
+  assert.equal(s.rzecz(b.rzecz).cechy.stan, 'czeka');
 });

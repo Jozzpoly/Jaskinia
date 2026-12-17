@@ -3,7 +3,7 @@
 // twarz nie czytała. Drzwi domu są tu udawane trasą przeglądarki (spis prośb i propozycji, stan drzwi, ruch), nic nie idzie
 // do domu. Sprawdza: liczba w pasku liczy prośby; okno pokazuje prośbę z czterema zdaniami i „Otwórz” pod adresem; adres
 // spoza domu (javascript:) nie staje się odnośnikiem; „Załatwione” to zmiana tej samej rzeczy z jej wersją i stanem
-// zalatwiona; „Odpowiedz” niesie odpowiedź; „Nie teraz” zdejmuje z paska; gość nie ma guzików; telefon bez przewijania w bok.
+// zalatwiona (łatką: pole zmiany); „Odpowiedz” niesie odpowiedź; „Nie teraz” zdejmuje z paska; gość nie ma guzików; telefon bez przewijania w bok.
 const { chromium } = require('playwright');
 const BAZA = process.argv[2], OUT = process.argv[3];
 const W = +(process.argv[4] || 1366), H = +(process.argv[5] || 768);
@@ -64,12 +64,12 @@ async function kontekst(b, wlasciciel, opcje) {
   // Załatwione na pierwszej
   await okno().locator('li.cz-prosba').first().locator('.cz-acts .btn').filter({ hasText: 'Załatwione' }).click(); await p.waitForTimeout(700);
   const z = posty[0];
-  ok('„Załatwione”: ruch poloz na tej samej rzeczy, z jej wersją, wszystkimi cechami i stanem zalatwiona', !!z && z.co === 'poloz' && z.rzecz === ID(1) && z.wersja === 9200 && z.rodzaj === 'prosba/1' && z.cechy.stan === 'zalatwiona' && z.cechy.adres === '/szkice/jedno-miejsce/' && z.cechy.dlaczego_ty === 'To Twoje oko i ręka.' && !('odpowiedz' in z.cechy), JSON.stringify(z && { co: z.co, rzecz: z.rzecz, wersja: z.wersja, cechy: z.cechy }));
+  ok('„Załatwione”: łatka na tej samej rzeczy, z jej wersją, niesie tylko stan zalatwiona (reszta cech zostaje w domu)', !!z && z.co === 'poloz' && z.rzecz === ID(1) && z.wersja === 9200 && z.rodzaj === 'prosba/1' && !('cechy' in z) && !('obszar' in z) && JSON.stringify(z.zmiany) === '{"stan":"zalatwiona"}', JSON.stringify(z && { co: z.co, rzecz: z.rzecz, wersja: z.wersja, zmiany: z.zmiany, cechy: z.cechy }));
   // Odpowiedz na drugiej
   await okno().locator('li.cz-prosba').nth(1).locator('.cz-acts .btn').filter({ hasText: 'Odpowiedz' }).click(); await p.waitForTimeout(300);
   await p.locator('.jk-uwaga textarea').fill('Nie, zostawcie to.'); await p.locator('.jk-uwaga .btn').filter({ hasText: 'Załatwione' }).click(); await p.waitForTimeout(700);
   const o = posty[1];
-  ok('„Odpowiedz”: ta sama zmiana z jego odpowiedzią przy prośbie', !!o && o.rzecz === ID(2) && o.cechy.stan === 'zalatwiona' && o.cechy.odpowiedz === 'Nie, zostawcie to.', JSON.stringify(o && o.cechy));
+  ok('„Odpowiedz”: ta sama łatka z jego odpowiedzią przy prośbie', !!o && o.rzecz === ID(2) && o.zmiany && o.zmiany.stan === 'zalatwiona' && o.zmiany.odpowiedz === 'Nie, zostawcie to.', JSON.stringify(o && o.zmiany));
   // Nie teraz: zdejmuje z paska (spis dalej oddaje obie, bo dom jest udawany)
   await okno().locator('li.cz-prosba').first().locator('.cz-acts .btn').filter({ hasText: 'Nie teraz' }).click(); await p.waitForTimeout(500);
   const z1 = await znak();

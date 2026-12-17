@@ -132,8 +132,10 @@ export function adresProsby(a) {
 }
 /* gdzie prowadzi guzik, gdy nie do tego domu: nazwa strony obok słowa „Otwórz” */
 export const hostObcy = (adres, dom) => { try { const u = new URL(adres, dom); return u.origin === new URL(dom).origin ? '' : u.hostname; } catch { return ''; } };
-/* „Załatwione” to zmiana tej samej rzeczy: wszystkie cechy jeszcze raz, stan zalatwiona i jego odpowiedź, jeśli coś napisał */
+/* „Załatwione” to łatka na tej samej rzeczy (pole zmiany, od 17 XII): tylko stan zalatwiona i jego odpowiedź, jeśli coś
+   napisał. Dom nakłada ją na stan z chwili zapisu, więc nie odsyła z powrotem cech, które twarz akurat przeczytała
+   (całe cechy z odczytu nadpisałyby pole, którego twarz nie zna albo które agent właśnie poprawił) */
 export function zalatwiona(p, odpowiedz = '') {
   const o = typeof odpowiedz === 'string' ? odpowiedz.trim().slice(0, 2000) : '';
-  return { ...p.cechy, stan: 'zalatwiona', ...(o ? { odpowiedz: o } : {}) };
+  return { stan: 'zalatwiona', ...(o ? { odpowiedz: o } : {}) };
 }
