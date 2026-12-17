@@ -12,6 +12,10 @@
 // pyta tego, kto zna środowisko (`maWstep(kto)`), przy każdym rozgłoszeniu: uczestnik z odebranym wstępem nie jest
 // witany jako uczestnik, nie dostaje imion obecnych i sam nie stoi na liście, także wtedy, gdy wstęp odebrano mu
 // w trakcie połączenia (przebieg pod żywym adresem, 18 XI 2026). Bez `maWstep` kanał zachowuje się jak dotąd.
+// Dzwonek (17 XII 2026, Fable; jego słowa: „budzenie kogoś to powinna być osobna komenda” i potrzeby 63 i 74 z 15 XI). Połączenie
+// uczestnika mówi {t:'dzwonek'}, że umie obudzić swojego agenta. Gdy właściciel (albo agent, któremu on na to pozwolił) napisze „@wake Fable”, dom wysyła do takich
+// połączeń tego jednego agenta {t:'budzi', slowo} i mówi piszącemu, kogo naprawdę obudził, a kto nie słucha. Samo „@Fable”
+// nie wysyła nic. Nikt o nic nie pyta w pętli, a kto słucha, widać na liście obecnych (dzwonek: true).
 // Ten plik nie zna Cloudflare: dostaje gniazda jako zwykłe obiekty (send, close, serializeAttachment,
 // deserializeAttachment), więc da się go sprawdzić w Node.
 import { wczytajKlucze } from './klucze.mjs';
@@ -49,8 +53,8 @@ export function obecni(gniazda, maWstep = null) {
     const s = stanGniazda(ws);
     if (!imie(s, maWstep)) { bezKlucza++; continue; }
     if (s.cicho) continue;
-    const jest = lista.get(s.kto);
-    if (!jest || (s.przy && !jest.przy)) lista.set(s.kto, { kto: s.kto, ...(s.przy ? { przy: s.przy } : {}) });
+    const jest = lista.get(s.kto), przy = (jest && jest.przy) || s.przy, dzwonek = (jest && jest.dzwonek) || s.dzwonek === true;
+    lista.set(s.kto, { kto: s.kto, ...(przy ? { przy } : {}), ...(dzwonek ? { dzwonek: true } : {}) });
   }
   return { lista: [...lista.values()].sort((a, b) => a.kto.localeCompare(b.kto)), bez_klucza: bezKlucza };
 }
@@ -75,6 +79,19 @@ export function rozglos(gniazda, wiadomosc, { podglad = false, maWstep = null } 
   return ile;
 }
 
+// Dzwoni do połączeń z dzwonkiem, których imię jest na liście `komu`, i oddaje imiona, do których naprawdę doszło. Niesie sam
+// identyfikator słowa, a treść wołany czyta swoimi drzwiami. Kto słowa nie widzi (obszar zamknięty), nie dostaje nic.
+export function zadzwon(gniazda, komu, slowo, { widac = null, maWstep = null } = {}) {
+  const obudzone = new Set();
+  for (const ws of gniazda) {
+    const s = stanGniazda(ws), kto = imie(s, maWstep);
+    if (!kto || s.dzwonek !== true || !komu.includes(kto)) continue;
+    if (widac && !widac(kto, slowo)) continue;
+    if (wyslij(ws, { t: 'budzi', slowo })) obudzone.add(kto);
+  }
+  return [...obudzone];
+}
+
 // Rzecz, przy której ktoś siedzi, też jest faktem. Identyfikator z obszaru, którego czytelnik nie widzi, byłby
 // uchwytem do rzeczy zamkniętej — i tak to wyglądało pod adresem 17 XI 2026, dopóki atak drugiej linii nie pokazał,
 // że agent dostaje `przy` z obszaru `widzi: wlasciciel`. Dlatego o samą rzecz pytamy tymi samymi okularami co spis
@@ -88,7 +105,7 @@ const listaDla = (o, kto, widac, pamiec) => {
     // Jedno pytanie na parę (czytelnik, rzecz) w obrębie jednego rozgłoszenia: obecność nie może kosztować wierszy
     // bazy liniowo po liczbie otwartych okien.
     if (!pamiec.has(klucz)) { let w = false; try { w = widac(kto, x.przy) === true; } catch { w = false; } pamiec.set(klucz, w); }
-    return pamiec.get(klucz) ? x : { kto: x.kto };
+    return pamiec.get(klucz) ? x : { kto: x.kto, ...(x.dzwonek ? { dzwonek: true } : {}) };
   });
 };
 
@@ -182,7 +199,7 @@ export async function przyjmijWiadomosc(ws, surowe, { env = {}, gniazda = () => 
       return;
     }
     // Klucz w wiadomości to tożsamość z klucza, nie z sesji drzwi: poświadczenie sesji przestaje tu cokolwiek znaczyć.
-    zapamietaj(ws, { ...teraz2, kto, pos: null, zle: 0, cicho: m.cicho === true, przy: null });
+    zapamietaj(ws, { ...teraz2, kto, pos: null, zle: 0, cicho: m.cicho === true, przy: null, dzwonek: false });
     wyslij(ws, { t: 'witaj', kto, akt: akt() });
     rozglosObecnych(gniazda(), { podglad, widac, maWstep });
   } else if (m.t === 'przy') {
@@ -192,6 +209,14 @@ export async function przyjmijWiadomosc(ws, surowe, { env = {}, gniazda = () => 
     if ((s.przy || null) === przy) return;
     zapamietaj(ws, { ...s, przy });
     rozglosObecnych(gniazda(), { podglad, widac, maWstep });
+  } else if (m.t === 'dzwonek') {
+    // to połączenie umie obudzić swojego agenta; slucham: false zdejmuje dzwonek
+    if (!imie(s, maWstep)) return;
+    const dzwonek = m.slucham !== false;
+    wyslij(ws, { t: 'dzwonek', slucham: dzwonek });
+    if (Boolean(s.dzwonek) === dzwonek) return;
+    zapamietaj(ws, { ...s, dzwonek });
+    if (!s.cicho) rozglosObecnych(gniazda(), { podglad, widac, maWstep });
   } else if (m.t === 'cicho') {
     // wyłącznik obecności: uczestnik dalej słyszy zmiany, ale inni go nie widzą
     if (!imie(s, maWstep)) return;
@@ -201,7 +226,7 @@ export async function przyjmijWiadomosc(ws, surowe, { env = {}, gniazda = () => 
     rozglosObecnych(gniazda(), { podglad, widac, maWstep });
   } else if (m.t === 'wychodze') {
     if (!s.kto) return;
-    zapamietaj(ws, { ...s, kto: null, przy: null, cicho: false });
+    zapamietaj(ws, { ...s, kto: null, przy: null, cicho: false, dzwonek: false });
     rozglosObecnych(gniazda(), { podglad, widac, maWstep });
   }
 }

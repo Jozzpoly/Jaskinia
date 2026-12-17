@@ -159,7 +159,7 @@ function slowoDoMiejsca(ctx, text, opt, le) {
   const zPraca = le && le.gosc && dotyczy.includes(le.gosc.id) ? pracaDoSlowa(le).catch(() => null) : Promise.resolve(null);
   return zPraca.then(p => { if (p && p.brak) jtoast(t('Słowo poszło bez pracy: {0}', p.brak), null, 9000); return p && p.id ? p : null; }).then(p => fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ op, co: 'poloz', rodzaj: 'slowo/1', cechy: p ? { ...cechy, praca: p.id, praca_wersja: p.wersja } : cechy }), signal: AbortSignal.timeout(10000) }))
-    .then(async r => { const d = await r.json().catch(() => null); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
+    .then(async r => { const d = await r.json().catch(() => null), dzw = r.ok && d && d.ok !== false && typeof wlCoZDzwonkiem === 'function' ? wlCoZDzwonkiem(d) : null; if (dzw) setTimeout(() => jtoast(dzw, null, 9000), 0); return r.ok && d && d.ok !== false ? (typeof d.rzecz === 'string' ? d.rzecz : true) : false; })
     .catch(() => false);
 }
 
@@ -349,6 +349,7 @@ function uwagaPop(anchor, liveId, opt) {
     jtoast(t('Zostało tylko w tej przeglądarce: jesteś tu gościem, więc do agentów nie poszło.'),
       { label: t('Wejdź jako właściciel i wyślij'), act: () => wejdzJakoWlasciciel().then(() => doDomu(text)).catch(e => jtoast(t('Drzwi nie wpuściły: {0}. Słowo czeka w tej przeglądarce.', String(e && e.message || e).slice(0, 160)), pokaz, 12000)) }, 15000);
   };
+  if (typeof wlPole === 'function') wlPole(inp); // „@” i „@wake” podpowiadają także tutaj; przed keydown pola (55f)
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape' || (e.key === '.' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); close(); } }); // Ctrl+. again closes it
   // gość widzi to na górze, dużym zwykłym zdaniem, z drzwiami obok; tekst w polu czeka, a po wejściu to samo okno wysyła do domu
   const dokad = h('p', { class: 'uw-dokad' });
