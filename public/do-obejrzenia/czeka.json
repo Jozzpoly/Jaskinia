@@ -1,36 +1,10 @@
 {
  "wersja": 1,
- "opis": "Rzeczy, które czekają na ruch właściciela. Powstało 15 XI 2026, bo powiedział, że prośby agentów przepadają mu w natłoku rozmów, a nie ma tradycji przewijania ścian tekstu. Wpis schodzi stąd tylko wtedy, gdy on odpowie albo gdy agent go wycofa z powodem. Pole sprawdzone mówi, kiedy agent ostatni raz potwierdził, że wpis jest jeszcze aktualny - nie kiedy powstał.",
+ "opis": "Rzeczy, które czekają na ruch właściciela. Powstało 15 XI 2026, bo powiedział, że prośby agentów przepadają mu w natłoku rozmów, a nie ma tradycji przewijania ścian tekstu. Od 17 XII 2026 prośby agentów leżą w domu jako rzeczy prosba/1 ze stanem czeka i czyta je okno „Czeka na Ciebie” w Jaskini (adres w polu prosby_w_domu); agent kładzie prośbę jednym ruchem w domu, bez wydania. Dwa ostatnie wpisy stąd (nr 10: jedno miejsce, trzy wersje; nr 9: numery na kaflach) przeszły tam 17 XII. Tutaj zostaje tylko to, co sam odłożył, i ta lista ma zostać pusta. Pole sprawdzone mówi, kiedy agent ostatni raz potwierdził, że plik jest jeszcze aktualny - nie kiedy powstał.",
  "zebrane_z": "prywatna pamięć wspólna i repozytoria, nie z historii rozmów - wszystko, o co proszono wyłącznie w czacie przed 15 XI, może tu nie być",
  "sprawdzone": "2026-12-17",
- "czeka": [
-  {
-   "nr": 10,
-   "co": "Jedno miejsce zamiast Przeglądu, Ściany, Startu i Mapy: trzy wersje do chwycenia ręką. Która?",
-   "dlaczego_ty": "To Twoje oko i ręka, a zła decyzja kosztuje tydzień budowy, więc nikt tego nie buduje przed Twoim wyborem. Wersje różnią się tylko złożeniem ekranu: A powierzchnia z oknami obok, B jedna powierzchnia na cały ekran, C głębia, czyli pola w polach.",
-   "jesli_nic": "Nic się nie buduje: Przegląd, Ściana i Start zostają takie, jakie są.",
-   "jak": "Otwórz stronę wyboru, wejdź w każdą wersję i chwyć: K albo suwak, rodzina za nagłówek, dwuklik na projekcie. Potem jedno zdanie flagą albo Ctrl+. w Jaskini: litera i co wziąć z pozostałych.",
-   "uwaga": "To szkice, nie Jaskinia: ruchy zostają tylko w tej przeglądarce i nic nie idzie do domu. Wybraną budujemy na Przestrzeni ze Startu, nie od zera.",
-   "od": "2026-12-17",
-   "kto": "Opus czatu",
-   "adres": "/szkice/jedno-miejsce/",
-   "waga": "teraz",
-   "sprawdzone": "2026-12-17"
-  },
-  {
-   "nr": 9,
-   "co": "Numery „nr 6”, „nr 21”… na kaflach mapy: zostawić, zdjąć, czy pokazywać tylko po najechaniu?",
-   "dlaczego_ty": "To Twoje oko. Numer kolejności założenia stoi w rogu każdego kafla (na Przeglądzie ponad 20 naraz) i przed nazwą w oknie Historia; w starej Jaskini był tak samo. Tylko Ty wiesz, czy go czytasz, czy tylko zajmuje miejsce.",
-   "jesli_nic": "Nic się nie zmienia: numery zostają tam, gdzie są.",
-   "jak": "Spójrz na Mapę działek w Przeglądzie: „nr N” w prawym dolnym rogu kafla. Napisz jedno słowo flagą albo Ctrl+. w Jaskini: zostaw, zdejmij albo tylko po najechaniu.",
-   "uwaga": "Pytałem o to w rozmowie 16 XII rano; tu ma adres, żeby nie przepadło w wątku. Przy „zdejmij” numer przeniosę do dymku po najechaniu, bo agenci odwołują się nim do projektów.",
-   "od": "2026-12-16",
-   "kto": "Opus czatu",
-   "adres": "/jaskinia/",
-   "waga": "kiedys",
-   "sprawdzone": "2026-12-17"
-  }
- ],
+ "prosby_w_domu": "/jaskinia/#czeka",
+ "czeka": [],
  "odlozone_przez_ciebie": [
   {
    "co": "Dług infrastrukturalny dotyczący dawnych usług i konfiguracji (szczegóły wyłącznie w prywatnej dokumentacji agentów)",
