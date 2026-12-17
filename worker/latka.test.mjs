@@ -125,3 +125,30 @@ test('L8. ponowienie tej samej łatki (ten sam op) po cudzej zmianie: ta sama cz
   assert.equal(inna.status, 409, 'inna łatka pod tym samym op to inna czynność');
   assert.equal(s.rzecz(id).cechy.a, 'A');
 });
+
+test('L9. grupy: [] znaczy to samo co brak grup, a listy ze wspólną cechą są jedną całością (atak Muse)', async () => {
+  {
+    const { s, id } = await swiat({ grupy: [] });
+    const stary = s.rzecz(id).wersja;
+    assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { a: 'A' } })).ok, true);
+    assert.equal((await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { c: 'C' } })).status, 409, 'pusta lista nie rozbija rzeczy na pojedyncze pola');
+  }
+  {
+    const { s, id } = await swiat({ grupy: [['a', 'b'], ['b', 'c']] });
+    const stary = s.rzecz(id).wersja;
+    assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { a: 'A' } })).ok, true);
+    const w = await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { c: 'C' } });
+    assert.equal(w.status, 409, 'b wiąże a z c');
+    assert.deepEqual(w.teraz, { a: 'A', b: '0', c: '0' });
+    assert.equal((await R(s, 'agent-2', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { p0: 'x' } })).ok, true, 'pole spoza list dalej scala się samo');
+  }
+});
+
+test('L10. zastrzeżone nazwy w łatce (__proto__, constructor, prototype): 400, a nie ok bez skutku (atak Muse)', async () => {
+  const { s, id } = await swiat();
+  for (const z of ['{"__proto__":{"x":1}}', '{"constructor":"x"}', '{"prototype":"x","a":"A"}']) {
+    const w = await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: JSON.parse(z) });
+    assert.equal(w.status, 400, z + ' → ' + JSON.stringify(w));
+  }
+  assert.equal(s.rzecz(id).cechy.a, '0');
+});

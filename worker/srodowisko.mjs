@@ -1502,6 +1502,9 @@ export class Srodowisko {
   _zLatki(kto, c, slad) {
     const z = c.zmiany;
     if (!z || typeof z !== 'object' || Array.isArray(z) || !Object.keys(z).length) return { blad: blad(400, 'zmiany: obiekt {cecha: nowa wartość} z co najmniej jedną cechą; null zdejmuje cechę') };
+    // __proto__ w łatce ustawiał prototyp zamiast cechy, więc zapis przechodził bez tego pola i bez słowa (atak Muse, 17 XII)
+    const zle = Object.keys(z).filter((p) => p === '__proto__' || p === 'constructor' || p === 'prototype');
+    if (zle.length) return { blad: blad(400, `zmiany: nazwa cechy ${zle.join(', ')} jest zastrzeżona`) };
     if ('cechy' in c) return { blad: blad(400, 'podaj cechy (cała rzecz) albo zmiany (tylko zmienione pola), nie jedno i drugie') };
     if (!(typeof c.rzecz === 'string' && ID.test(c.rzecz))) return { blad: blad(400, 'zmiany dotyczą istniejącej rzeczy: podaj rzecz (identyfikator); nową rzecz kładzie się z cechy') };
     if (!('wersja' in c) || !(Number.isInteger(c.wersja) || c.wersja === 'dowolna')) return { blad: blad(400, 'wersja: liczba z pola wersja Twojego odczytu albo "dowolna" (łatka nakłada się wtedy na dzisiejszy stan)') };
@@ -1534,9 +1537,14 @@ export class Srodowisko {
       const pola = new Set([...Object.keys(dawna.cechy), ...Object.keys(stara.cechy)]);
       const zmienione = [...pola].filter((p) => !rowne(dawna.cechy[p], stara.cechy[p])).sort();
       const k = this.ksztaltDla(stara.rodzaj);
-      const grupy = k && Array.isArray(k.grupy) ? k.grupy.filter((g) => Array.isArray(g)) : null;
-      // bez grup w kształcie cała rzecz jest jedną grupą; z grupami pole spoza nich jest grupą samo dla siebie
-      const grupa = (p) => (grupy ? (grupy.find((g) => g.includes(p)) || [p]) : [...pola, ...Object.keys(z)]);
+      const listy = k && Array.isArray(k.grupy) ? k.grupy.filter((g) => Array.isArray(g) && g.length) : [];
+      // Bez grup w kształcie (także grupy: [] i same puste listy) cała rzecz jest jedną grupą. Z grupami pole spoza nich jest
+      // grupą samo dla siebie, a listy, które mają wspólne pole, sklejają się w jedną całość ([[a,b],[b,c]] to a, b i c
+      // razem): inaczej zmiana c scalała się ponad zmienionym a, choć b wiąże je ze sobą (atak Muse, 17 XII).
+      const skad = new Map();
+      const korzen = (p) => { while (skad.has(p) && skad.get(p) !== p) p = skad.get(p); return p; };
+      for (const g of listy) for (const p of g) { if (!skad.has(p)) skad.set(p, p); skad.set(korzen(p), korzen(g[0])); }
+      const grupa = (p) => (!listy.length ? [...pola, ...Object.keys(z)] : skad.has(p) ? [...skad.keys()].filter((q) => korzen(q) === korzen(p)) : [p]);
       const zderzone = new Set();
       for (const p of Object.keys(z)) for (const q of grupa(p)) if (zmienione.includes(q)) for (const r of grupa(p)) zderzone.add(r);
       if (zderzone.size) {
