@@ -13013,6 +13013,7 @@ function showPopover(el, anchor, at, opts = {}) {
 }
 function closeMenus() { if (openPop) openPop.close(); }
 function openMenu(anchor, items, at, cls = '', opts = {}) {
+  B.untip?.(); // one answer at a time: the hover note under the hand goes when a menu opens (a blind hand, 17 Dec: the map's note stayed under the menu)
   const el = h('div', { class: 'jk-menu ' + cls, role: 'menu' });
   const head0 = items.find(it => it && it.head);
   logEv(t('menu: {0}', head0 ? head0.head : (() => { const it = items.find(x => x && x.label); return it ? it.log || it.label : '…'; })()));
@@ -13397,6 +13398,22 @@ function saveCurrent(name) {
 }
 function openSettings(sec) {
   return openWinOfType('ustawienia', { st: { sec }, w: 0.62, h: 0.84 });
+}
+/* Ctrl+, pressed again takes back what the first press did (R18; his words, 16 Nov: „ponowne nacisniecie w interface czy
+   "k" powinno wyłączać tą funkcje”; a blind hand, 17 Dec: the second Ctrl+, left Settings open). Only a window the shortcut
+   itself brought onto the stage goes, without a trace but the undo step: Settings he keeps in his layout stay, the shortcut
+   only brings them forward. */
+let ustawieniaSkrot = null;
+function ustawieniaKlawisz() {
+  const id = ustawieniaSkrot;
+  ustawieniaSkrot = null;
+  if (id && L.wins[id] && L.wins[id].type === 'ustawienia') {
+    commit(t('zamknięcie okna {0}', tname(id)), () => (closeWin(L, id) ? undefined : false));
+    return;
+  }
+  const byly = new Set(allIds().filter(i => L.wins[i].type === 'ustawienia'));
+  const nid = openSettings('wyglad');
+  if (nid && !byly.has(nid)) ustawieniaSkrot = nid;
 }
 function openHelp(anchor) {
   const li = (k, tx) => h('li', null, h('b', { text: k }), ' ', tx);
@@ -13836,7 +13853,7 @@ function bindKeys() {
       return;
     }
     if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveCurrent(); return; }
-    if (mod && e.key === ',') { e.preventDefault(); openSettings('wyglad'); return; }
+    if (mod && e.key === ',') { e.preventDefault(); ustawieniaKlawisz(); return; }
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
