@@ -1614,6 +1614,28 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .cz-blad { color: var(--warn, var(--hand)); }
 .cz-dom { font-size: 11.5px; color: var(--ink-3); }
 .cz-stopka { margin: 0; font-size: 11.5px; }
+/* Wejścia agentów (59b-wejscia.js): kod z ekranu prośby, karta prośby, kto ma klucz */
+.wj-w { display: grid; gap: 14px; }
+.wj-s h4 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.wj-szukaj { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wj-szukaj .jk-in { flex: 1 1 14ch; width: auto; font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: .04em; }
+.wj-karta { margin-top: 10px; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--ground-2); }
+.wj-karta[hidden] { display: none; }
+.wj-w2 { display: grid; grid-template-columns: 13ch minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13px; }
+.wj-w2 b { overflow-wrap: anywhere; font-weight: 650; }
+.wj-et { color: var(--ink-3); font-size: 12px; }
+.wj-guziki { display: flex; gap: 8px; flex-wrap: wrap; }
+.wj-msg.ok { color: var(--ink-2); }
+.wj-msg:not(.ok) { color: var(--bad); }
+.wj-czeka { margin-top: 8px; }
+.wj-kto { display: grid; gap: 2px; min-width: 0; }
+.wj-kto b { font-size: 13.5px; }
+.wj-prog, .wj-kiedy { color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+.wj-off .wj-kto b { color: var(--ink-3); }
+.wj-odebrane summary { cursor: pointer; color: var(--ink-3); font-size: 12px; margin-top: 6px; }
+.wj-stopka { margin: 0; font-size: 11.5px; }
+.wj-list li > .btn { justify-self: start; align-self: center; padding: 4px 12px; font-size: 12px; }
+.wj-szukaj .jk-in::placeholder { font-family: inherit; letter-spacing: 0; }
 .jk.phone .cz-list li { grid-template-columns: minmax(0, 1fr); }
 .jk.phone .cz-acts { justify-content: flex-start; }
 .cz-zmieni { color: var(--ink); }
