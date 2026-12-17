@@ -211,6 +211,7 @@ function apply() {
     drawDividers(L.max ? [] : rects.divs);
   }
   drawClosed(W, Hh);
+  if (pelnyTel && (!phone || !L.wins[pelnyTel])) pelnyTelefon(null);
   root.classList.toggle('has-max', !phone && !!L.max);
   root.classList.toggle('has-lens', !phone && !!L.max && !!L.lens);
   if (lensEl) lensEl.hidden = phone || !L.max || !L.lens;
@@ -786,7 +787,8 @@ function raiseFloat(id) {
   apply(); persist();
 }
 function toggleMax(id) {
-  if (!L.wins[id] || phone) return;
+  if (!L.wins[id]) return;
+  if (phone) { pelnyTelefon(id); return; } // a phone: the window takes the whole screen, Jaskinia's bars go (below)
   if (L.max === id && L.wins[id].st?.oglad) { koniecOgladania(id, true); return; } // a work he only looked at leaves no window (52b-prace.js)
   L.max = L.max === id ? null : id;
   L.lens = false;
@@ -795,6 +797,34 @@ function toggleMax(id) {
   for (const x of allIds()) updateHead(x);
   persist();
   if (L.max) RT.get(id)?.back.focus({ preventScroll: true });
+}
+/* ---------- the whole screen for one window on a phone ----------
+   On a desk „Na cały ekran” gives a window the whole working field. A phone shows one window anyway, but under Jaskinia's
+   two bars: a game had 72% of the height (a blind hand, 17 Dec, iPhone 13: 390×477 of 664) and the only way to more was
+   „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
+   and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
+   hides. Not saved: a reload comes back to the layout. */
+let pelnyTel = null, pelnyX = null;
+function pelnyTelefon(id, wl) {
+  const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
+  if (prev) RT.get(prev)?.el.classList.remove('pelny-tel');
+  pelnyTel = on ? id : null;
+  root.classList.toggle('tel-pelny', on);
+  closeMenus();
+  if (on) {
+    if (L.focus !== id) phoneSwitch(id);
+    RT.get(id)?.el.classList.add('pelny-tel');
+    guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
+    if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
+    root.append(pelnyX);
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
+    logEv(t('na cały ekran: {0}', tname(id)));
+    if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad') setTimeout(() => focusGame(id), 0);
+  } else {
+    pelnyX?.remove();
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nothing to leave */ }
+    if (prev) logEv(t('powrót do układu z {0}', tname(prev)));
+  }
 }
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
 // bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
@@ -1258,6 +1288,19 @@ document.addEventListener('pointerdown', e => {
   if (w) setZoom(id, w.z, true, true);
 }, true);
 
+/* the wheel over a row of counters too narrow for them moves the row sideways, as over a Blender header; at its end the
+   wheel goes on to the list as before, and Ctrl+wheel still zooms the window (jaskinia.css, .kcounts) */
+document.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const k = e.target.closest?.('.jk .kcounts');
+  if (!k || k.scrollWidth <= k.clientWidth + 1) return;
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), max = k.scrollWidth - k.clientWidth;
+  const x = clamp(k.scrollLeft + dy, 0, max);
+  if (Math.abs(x - k.scrollLeft) < 0.5) return; // at its end: the list scrolls
+  k.scrollLeft = x;
+  e.preventDefault();
+}, { capture: true, passive: false });
+
 /* ---------- a project carried out of a list or the map onto another window (R16 beyond the wall) ----------
    His words, 21 Oct: „prubowałem przerzucić przedmioty na scene, przeciagając je xDDDD”. The wall carries its own cards
    (30-wall.js), the Przestrzeń its tiles (dom.mjs, through B.HOOK.nadOknem / B.HOOK.upusc); a row of the Kataster or the
@@ -1680,6 +1723,7 @@ function guardBack() {
 addEventListener('popstate', e => {
   backGuard.on = !!(e.state && e.state.jkSheet);
   if (openPop) openPop.close(true);
+  else if (pelnyTel) pelnyTelefon(null);
 });
 function showPopover(el, anchor, at, opts = {}) {
   // the second press of the same button (or of the same key: Ctrl+.) closes what the first one opened (the owner's R18;
@@ -1799,7 +1843,8 @@ function winMenu(id, anchor, at) {
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
     typeof czatWolno === 'function' && czatWolno(w) ? { label: w.czat ? t('Schowaj czat') : t('Czat pod tym oknem'), icon: 't_rozmowa', act: () => czatPrzelacz(id) } : null,
-    !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) } : null,
+    !phone ? { label: mx ? t('Wróć do układu') : t('Na cały ekran'), icon: mx ? 'restore' : 'max', hint: mx ? 'Esc' : 'Ctrl+Spacja', act: () => toggleMax(id) }
+      : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
     RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
@@ -1882,7 +1927,7 @@ function renderSelBox() {
     h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
-    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
+    r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: r.tab ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
 }
 
 /* ---------- the phone: a dock of this workspace's windows, a sheet after picking a project ---------- */
@@ -1908,8 +1953,8 @@ function showSelSheet(name) {
   if (!r || (cur && typeOf(cur).follows && !cur.pin)) return; // the window on screen already follows the selection
   clearTimeout(sheetT);
   fill(sheetEl, sigil(r, 34), h('div', { class: 'sh-t' }, h('b', { text: r.short }), h('span', null, B.lifeBadge(r.life), ' ', r.last_ts ? ago(r.last_ts) : t('bez commitów'))),
-    h('button', { class: 'btn mini', type: 'button', onclick: () => { hideSheet(); openWinOfType('karta', { free: true }); } }, icon('t_karta', 14), t('Karta')),
-    r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini' }, B.playIcon(), t('Zagraj')) : null,
+    h('button', { class: 'btn mini sh-karta', type: 'button', title: t('Karta projektu'), 'aria-label': t('Karta projektu'), onclick: () => { hideSheet(); openWinOfType('karta', { free: true }); } }, icon('t_karta', 14), h('span', { text: t('Karta') })),
+    r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini sh-play' }, B.playIcon(), t('Zagraj')) : null,
     ibtn('close', t('Zamknij'), () => hideSheet()));
   sheetEl.hidden = false;
   sheetT = setTimeout(hideSheet, 7000);
@@ -2523,12 +2568,13 @@ function bindKeys() {
   });
 }
 
-/* a game opens inside a window only where frames are possible (a downloaded file, Jozz's own server) and he wants it there;
-   by default the desk opens a window and the phone a new tab, where the game gets the whole screen */
-/* "Samo": a window everywhere except on a phone-sized touch screen. Decided by the device, not by the window's width,
-   so making the browser narrow never turns a running game into a link (that restarted it). */
-const phoneDevice = () => coarse.matches && Math.min(screen.width, screen.height) < 700;
-function gamesInWindow() { return !!B.HOSTED && (prefs.games === 'okno' || (prefs.games !== 'karta' && !phoneDevice())); }
+/* a game opens inside a window only where frames are possible (a downloaded file, Jozz's own server) and he wants it there.
+   Until 16 Dec 2026 the phone opened a new tab by default (v6's choice, where the game got the whole screen). Changed
+   because of his words: the phone version "ma być fundamentalnie i architekturalnie jak najbardziej zdolna osiagnąć
+   większość tego co desktopowa" (13 Oct), and the phone scene he called the smallest of what he needs (2 Nov) plays an
+   old experiment without leaving Jaskinia; a blind hand on the phone (16 Dec) read the new tab as being thrown out of
+   Jaskinia. So "Samo" (the stored 'auto') and "W oknie" are one choice now; "W nowej karcie" stays for whole-screen play. */
+function gamesInWindow() { return !!B.HOSTED && prefs.games !== 'karta'; }
 
 /* ---------- start ---------- */
 const hintText = () => [h('b', { text: t('Ten ekran układasz Ty. ') }), phone ? t('Na dole są okna tego układu, u góry Twoje układy. Nazwa okna zmienia, co pokazuje.') : t('Przeciągaj szczeliny między oknami, przenoś okna za pasek, dziel je, zamykaj i zmieniaj, co pokazują (klik w nazwę okna).')];
@@ -2592,7 +2638,12 @@ function boot() {
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
     logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
-    if (!inWin || r.tab) { select(r.name); return false; } // the link opens the game in a new tab (some games work only there: data/wejscia.json)
+    if (!inWin || r.tab) {
+      // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
+      // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
+      if (inWin && r.tab) jtoast(t('{0} gra tylko w osobnej karcie, więc otwiera się obok Jaskini.', r.short));
+      select(r.name); return false;
+    }
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };

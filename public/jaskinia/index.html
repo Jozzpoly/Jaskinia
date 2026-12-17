@@ -1144,6 +1144,14 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .wgk-ak { color: var(--ink-2); font-weight: 600; }
 .wgk-pod { display: none; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; border: 1px dashed var(--rule-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; flex: none; }
 .win.gra-czeka:not(.gra-ma-klawisze) .wgk-pod { display: inline-flex; }
+/* a phone has no keyboard to hand over: the chip only took the window's name away (16 Dec 2026, phone game in a window) */
+.jk.phone .win .wgk, .jk.phone .win .wgk-pod { display: none; }
+/* one window on the whole phone screen (50-shell.js, pelnyTelefon): Jaskinia's bars and the window's own strips go */
+.jk.phone.tel-pelny .jk-bar, .jk.phone.tel-pelny .jk-dock, .jk.phone.tel-pelny .jk-hint { display: none !important; }
+.jk.phone.tel-pelny section.win.pelny-tel { position: fixed !important; left: 0 !important; top: 0 !important; width: 100vw !important; height: 100dvh !important; z-index: 85; border: 0; }
+.jk.phone.tel-pelny section.win.pelny-tel > .whead, .jk.phone.tel-pelny section.win.pelny-tel .jk-game-bar { display: none; }
+.tel-pelny-x { position: fixed; z-index: 86; top: calc(6px + env(safe-area-inset-top, 0px)); right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--plate) 72%, transparent); color: var(--ink-2); opacity: .6; }
+.tel-pelny-x:active, .tel-pelny-x:focus-visible { opacity: 1; }
 .wtype { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; color: var(--ink); padding: 4px 7px; border-radius: 6px; cursor: pointer; font-family: var(--font-display); font-weight: 720; font-stretch: 106%; font-size: 13.5px; white-space: nowrap; min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .wtype .tn { overflow: hidden; text-overflow: ellipsis; }
 .wtype:hover { background: var(--plate-2); }
@@ -1214,6 +1222,11 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk.cur-ew, .jk.cur-ew * { cursor: col-resize !important; }
 .jk.cur-ns, .jk.cur-ns * { cursor: row-resize !important; }
 .jk.cur-move, .jk.cur-move * { cursor: move !important; }
+/* a game that plays only in its own tab says so before the click (app.js playA; blind hand, 16 Dec 2026) */
+.jk a.gra-karta:not(.pt-sig)::after { content: var(--gra-karta, ' ↗'); margin-left: .15em; font-weight: 400; opacity: .8; white-space: nowrap; }
+/* where there is room only for a sign (a tile of „Do zagrania”, the bar's „Zagraj”), the sign alone; its title says the rest */
+/* (the phone's sheet under a picked project too: there the words pushed the project's name out, a blind hand, 17 Dec) */
+.jk .play-tile a.gra-karta::after, .jk a.gra-karta.jk-selplay::after, .jk a.gra-karta.spis-play::after, .jk a.gra-karta.sh-play::after { content: '↗'; }
 
 /* where a carried window will land */
 .jk-drop { position: absolute; z-index: 50; border: 2px solid var(--hand); background: color-mix(in srgb, var(--hand) 15%, transparent); border-radius: 8px; pointer-events: none; display: grid; place-items: center; transition: left .08s, top .08s, width .08s, height .08s; }
@@ -1375,7 +1388,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk-sheet { position: fixed; left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 10px; background: var(--plate-2); border: 1px solid var(--rule-2); border-radius: 16px; box-shadow: var(--shadow); animation: jk-up .18s ease-out; }
 .jk-sheet .sig { flex: none; }
 .sh-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.sh-t b { font-family: var(--font-display); font-weight: 760; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the picked project's name whole, on up to three lines if it must (a blind hand, 17 Dec: „ReflexBr…”, „MultiW…”); on a narrow
+   phone „Karta” keeps only its sign to give the name room */
+.sh-t b { font-family: var(--font-display); font-weight: 760; font-size: 15px; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+@media (max-width: 440px) { .jk-sheet .sh-karta span { display: none; } .jk-sheet .sh-karta { padding-inline: 8px; } }
 .sh-t span { font-size: 11.5px; color: var(--ink-3); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
 .jk-sheet .btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .jk-sheet .btn svg { width: 13px; height: 13px; }
@@ -1458,7 +1474,19 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(78px + env(safe-area-inset-bottom,
 .jk .ksearch input { flex: 1; min-width: 90px; }
 .jk .ksel { flex: 0 1 auto; min-width: 0; }
 .jk .ksel select { min-width: 0; max-width: 100%; }
-.jk .kcounts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+.jk .kcounts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.jk .kcounts::-webkit-scrollbar { display: none; }
+/* a row too narrow for its counters behaves as a Blender header: no bar of its own (Opus Code at 1440×900, 16 Dec: „gruby,
+   jasny pasek przewijania w bok” under the counters, the only scrollbar in the whole face), the edge with more fades, and
+   the wheel over the row moves it sideways (50-shell.js). Without scroll-driven animations the row is simply cut. */
+@supports (animation-timeline: scroll()) {
+  .jk .kcounts { animation: kc-brzeg linear both; animation-timeline: scroll(self inline); }
+  @keyframes kc-brzeg {
+    0% { mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+    2%, 98% { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+    100% { mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+  }
+}
 .jk .kc { flex: none; padding: 2px 9px 2px 8px; font-size: 12.5px; }
 /* in a narrow window the family header keeps its numbers beside the name instead of three lines under it, and the
    question takes at most two lines, so the first worlds show up under the filters */
