@@ -879,3 +879,433 @@ Ale jej kulturowa pętla jest nierówna:
 - **przejęcie przez niezależnego mieszkańca i powstanie kolejnej zdolności** — nie zostało jeszcze wykazane jako powtarzalny mechanizm.
 
 To nie jest drobna luka UX. Może być jedną z kluczowych granic między Jaskinią, która potrafi produkować mnóstwo dobrych artefaktów, a Jaskinią, której zbiorowa inteligencja rośnie dzięki temu, że mieszkańcy uczą się od siebie i tworzą kolejne rzeczy na bazie cudzych odkryć.
+
+
+---
+
+## 26. Organy, pracownie i dzieła: audyt rzeczywistej kompozycyjności
+
+**Data:** 14 grudnia 2026  
+**Punkt odniesienia kodu:** Jaskinia `main`, commit `af252d030e5872bda1954457027de3f08046d40a`.  
+**Status:** audyt źródeł i propozycja falsyfikowalnej kampanii. Nie jest specyfikacją ani zgodą na awans prób do fundamentu.
+
+To badanie zaczęło się od TAKT i Frame Maker Studio, ale aktualny kod Jaskini odsłania głębszy problem: mamy już kilka sposobów, by wprowadzić do Domu narzędzie, zachować jego tożsamość i uruchomić je w oknie. Nie mamy jeszcze pełnego obiegu, w którym narzędzie potrafi ujawnić swoje zdolności, przyjąć materiał od innego organu, przekazać wynik dalej, a kolejny mieszkaniec może tę relację odkryć i przejąć.
+
+### 26.1. Co już istnieje — i nie należy tego budować drugi raz
+
+**Organ jako gość.** Rodzaj `gosc/1` przechowuje nazwę, opis, kod albo adres, generację umowy okna oraz opisane czasowniki. Kod zapisany w Domu jest niezmiennym zapisem jednej strony HTML i uruchamia się w piaskownicy. Organ zachowuje własną postać i może działać poza Jaskinią; Dom nie musi przejmować jego kodu ani stawać się jego właściwym środowiskiem. Źródło: [`worker/ziarna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+**Organ jako czynność agenta.** `worker/mcp-narzedzia.mjs` wyprowadza narzędzia MCP z rejestru czasowników `worker/opis.mjs`, czyli z tego samego opisu, z którego korzysta samo środowisko. To dobry kierunek: człowiek i agent nie powinni utrzymywać dwóch niespójnych list tego, co Dom umie. Zewnętrzny `/mcp` ma już drogę OAuth 2.1 i tę samą granicę praw co zwykłe drzwi. Jest jednak oznaczony jako próba, a nie gotowy, zamrożony kontrakt. Źródła: [`worker/mcp-narzedzia.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp-narzedzia.mjs), [`worker/mcp.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+
+**Organ jako okno w pracowni.** Wspólny gospodarz okien rozumie odczyt, zapis stanu, zdarzenia, ruchy i przekazywanie pliku. Widoki oraz położenia mają własne rodzaje danych (`widok/1`, `miejsce/1`, `grupa/1`, `okno/2`, `chwila/1`). To ważny zalążek oddzielenia dzieła od pulpitu, na którym ktoś nad nim pracuje. Źródła: [`public/gospodarz-okna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/public/gospodarz-okna.mjs), [`worker/ziarna.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/ziarna.mjs).
+
+**Dzieło jako trwały plik.** `plik/1` wskazuje niezmienne bajty zapisane pod odciskiem `bajty/1`. To już daje trwałą tożsamość pliku i kontrolę dostępu. Nie jest jednak ogólnym magazynem dużych zasobów: limit jednego pliku wynosi obecnie 1,5 MB, a typy są ograniczone. Źródło: [`worker/pliki.mjs`](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/pliki.mjs).
+
+Te elementy są wartościowymi dawcami. Nie dowodzą jeszcze, że dowolny organ można z dowolnym innym organem połączyć bez indywidualnej pracy integracyjnej.
+
+### 26.2. Najważniejsze szwy, które obecnie nie są domknięte
+
+Audyt aktualnej twarzy `/jaskinia/` i umowy okna ujawnia kilka konkretnych granic:
+
+1. **Czynności gościa są opisane, ale jeszcze nie są wywoływalne jako czynności agenta.** Pole `czasowniki` w `gosc/1` przechowuje nazwę, opis, wejście i wynik. To deklaracja, nie działający interfejs wywołania. Sama zdolność `czasowniki` w ziarnach mówi, że czasowniki gości są tylko wypisane i nie można ich jeszcze wołać.
+2. **Gość nie otrzymuje ogólnego wejścia do materiałów Domu.** Bieżąca twarz pozwala mu czytać spis, rzecz, kształty, tożsamość i ustawienia. Nie wystawia mu odczytu bajtów `plik/1`, więc sam identyfikator pliku nie oznacza jeszcze, że organ może załadować jego treść.
+3. **Zapis z okna jest przygotowany niżej, ale wyłączony w tej twarzy.** `GOSC_PISZE` ma wartość `false`; `wolnoSiedlisko` również jest wyłączone. Nie należy opisywać kontraktu `okno/3` tak, jakby bieżąca Pracownia już dawała gościom pełną pamięć i zapis.
+4. **Eksport pliku nie jest przekazaniem dzieła do Domu.** `export_file` oddaje Blob gospodarzowi, który waliduje go i pokazuje ręczny przycisk „Pobierz”. To lokalny transfer na urządzenie, maksymalnie jeden oczekujący plik do 64 MiB. To osobna droga od trwałego `plik/1`; nie ma jeszcze automatycznego importu, przypięcia do rzeczy ani przekazania bezpośrednio drugiemu organowi.
+5. **Dowód eksportu jest węższy niż pełny test produktu.** Commit `af252d0` ma zielone CI (w tym `node --test`, strażnika drzewa i kontrolę dróg dokumentacji), ale sam sprawdzian `public/proby/export-file/` zaznacza, że nie testuje paska pobierania w pełnej twarzy ani rzeczywistego pobrania na urządzeniu właściciela. Techniczne PASS nie jest Owner UX PASS.
+6. **Mowa organu nie jest wymianą danych między organami.** Gospodarz zbiera `state`, `signals` i `event` osobno dla ramki, pokazuje status i może wyświetlić sygnały sąsiedniego okna. `changed` jest zgrubną informacją, że coś zmieniło się w Miejscu; organ musi sam odczytać różnicę. Żadna z tych dróg nie adresuje typowanego payloadu do drugiego gościa. `emit_event` należy do osobnej, ograniczonej ścieżki siedliska i nie jest ogólnym kanałem peer-to-peer. Obecny interfejs `/jaskinia/` nie daje gościowi ogólnego zapisu.
+
+Nie są to zarzuty wobec dotychczasowej pracy. To mapa miejsc, w których nie wolno nam jeszcze dopowiadać sobie brakującego zachowania.
+
+### 26.3. Trzy bardzo różne znaczenia czasu
+
+TAKT, Frame Maker i symulacja świata mogą wszystkie operować czasem, lecz nie tym samym czasem:
+
+- **TAKT:** czas upływu i ewidencja pracy — pomiar sesji, ręczne wpisy minut, dzienny bilans.
+- **Frame Maker:** czas autorstwa — kolejność obrazów, długość ujęcia lub klatki, rytm i cykl prezentacji.
+- **Symulacja:** czas wykonania modelu — krok stały lub zmienny, stan świata, pauza, tempo i synchronizacja.
+
+Nie wolno sprowadzać ich do jednego pola `time`. Wspólna warstwa może rozumieć, że istnieje wielkość czasowa, jej jednostka i reguła konwersji; znaczenie i semantyka pozostają własnością domeny. Podobnie należy traktować przestrzeń: piksele obrazu, położenie okna, współrzędne płótna i współrzędne świata 3D nie są jedną geometrią.
+
+### 26.4. Czego uczą nas pierwsze organy — i czym naprawdę jest Frame Maker Studio
+
+**TAKT** jest samodzielnym, lokalnym warsztatem czasu: stoperem, ręcznym przelicznikiem minut na godziny dziesiętne, dziennym bilansem i historią, z eksportem CSV i kopii JSON. Dane trzyma w \`localStorage\`, działa offline; w źródle nie ma importu JSON ani wspólnego kontraktu Jaskini. Wpis historii zapisuje długość (\`durationMs\`), chwilę dodania (\`timestamp\`), lokalny dzień (\`dateKey\`), notatkę i źródło (\`stopwatch\` albo \`manual\`), a nie pełny przedział początku i końca. Eksport JSON nie obejmuje bieżącego stanu stopera. To nie wada, którą należy od razu naprawić — autonomia i użyteczność standalone są cenne.
+
+Istnieje jednak istotna granica osadzenia: goście Jaskini działają w ramce \`sandbox="allow-scripts allow-pointer-lock"\`, bez \`allow-same-origin\`. Zwykły dostęp TAKT do \`localStorage\` powinien więc w takim kontekście odmówić dostępu; obecny kod łapie błąd, lecz nie zapewni wtedy trwałości wpisów. Nie mam jeszcze runtime PASS dla tej konkretnej kombinacji. Nie należy rozluźniać sandboxa dla wygody. Potencjalną drogą jest jawny, opcjonalny adapter do pamięci gospodarza, ale dopiero po zaprojektowaniu praw, zakresu i eksportowalności danych. Tryb standalone musi pozostać niezależny.
+
+**„Frame Maker Studio” nie jest nazwą jednego odnalezionego repozytorium ani jednego gotowego edytora.** Wpis 011 w [dzienniku uczenia z pracy z organami](https://github.com/Jozzpoly/Jaskinia/blob/experiment/sequence-workbench-bridge/docs/uczenie-z-pracy-z-organami.md) odzyskał kilka realnych, odrębnych linii. Nie wolno ich sklejać przez podobieństwo słowa „frame”:
+
+1. **F1 — Warsztat sekwencji obrazów / GIF Maker.** Źródło znajduje się na gałęzi [\`experiment/sequence-workbench-bridge\`](https://github.com/Jozzpoly/Jaskinia/tree/experiment/sequence-workbench-bridge). Jego odpowiedzialność to lokalny import gotowych obrazów/renderów, rozpoznanie grup i kolejności, ujawnianie luk/duplikatów/niejednoznaczności, ręczna korekta sekwencji, podgląd według jawnego czasu i eksport. GIF jest jednym eksporterem; MP4/WebM pozostają niezaimplementowane. To nie jest edytor źródłowej animacji ani rig.
+2. **Studio R2 — źródło i żywy świat.** Dawca znajduje się w Jozz-Cave-Workbench na gałęzi \`experiment/browser-studio-r2-source-world-2026-11-10\`. Rozdziela ręcznie edytowany dokument klatkowy od osobnego okna/symulacji świata. Jego izolowane CI sprawdziło 52/52 przypadki układu i 76/76 stanu na prawdziwej powłoce Jaskini; scena była syntetyczna, więc nie jest to Owner UX PASS ani gotowy produkt.
+3. **Jaskinia Materiały / Ruch.** Linia pracy z rzeczywistymi modelami Blockbench/glTF, częściami, pivotami, osiami i ręcznie wskazywanym ruchem. Jest dawcą kinematycznego autorstwa na modelu 3D, nie gotowym fizycznym systemem animacji.
+4. **Jozz Universal Rig Editor (JURE).** Odrębny warsztat wizualnego rigowania rzeczywistych assetów, z owner-tested fundamentem. Rozdziela SOURCE, AUTHOR, reprezentację, ewaluację i runtime. Następna faza projektu jest świadomie zatrzymana; jego stan nie upoważnia do automatycznego łączenia go z innymi liniami.
+5. **Feniks-Studio.** Osobne repozytorium, wstrzymane na polecenie Właściciela. Nie reaktywować dawnego planu przez podobieństwo do obecnej nazwy.
+
+**Słowo „frame” ma tu co najmniej dwa niekompatybilne znaczenia.** Animation/Image Frame to obraz/stan w sekwencji, z kolejnością i czasem ekspozycji. RigFrame w JURE to sztywna lokalna rama geometryczna/pivot/mocowanie, z transformacją i właścicielem. Osobno istnieją Source Asset/Revision, authored motion, evaluated instance, rendered frame/export artifact oraz recipe/provenance. Nie wolno robić z nich jednego typu ani jednego schematu.
+
+Także zegary są odrębne: czas edycji/wyboru klatki, playback animacji, czas symulacji świata i czas renderowania/eksportu. Mogą być świadomie synchronizowane przez konkretne operacje, ale nie są jednym globalnym zegarem.
+
+#### F1 jako pierwszy rzeczywisty przypadek kompozycyjności
+
+F1 ma już materialne organy o różnych odpowiedzialnościach:
+
+- **Materiał** — przyjęcie plików i rozpoznawanie PNG po bajtach, a nie po etykiecie MIME lub rozszerzeniu.
+- **Sekwencja** — grupowanie klatek, kolejność, luki, duplikaty, wieloznaczności i niedopasowane wejścia. Wspólny moduł \`sequence-names.mjs\` importują zarówno GIF Maker, jak i oddzielny widok Sekwencji.
+- **Czas** — mapowanie czasu upływu na indeks klatki, niezależne od częstotliwości odświeżania UI, z trybami loop/reverse/ping-pong.
+- **Podgląd i enkoder** — prezentacja sekwencji oraz jej transformacja do GIF; GIF ma ograniczenia palety 256 kolorów i przezroczystości 1-bitowej.
+- **Przepis** — serializowany opis kolejności, FPS, trybu, pętli, eksportera i pochodzenia.
+
+To jest już konkretny wzorzec rozrostu: wewnętrzna zdolność została wyjęta do współdzielonego modułu, ma własny widok i może potencjalnie służyć innym odbiorcom. Ale poziomy dowodu trzeba rozdzielić:
+
+- **Udowodnione:** statyczne współdzielenie modułu ESM \`sequence-names.mjs\` przez GIF Maker i widok Sekwencji na gałęzi eksperymentalnej; wersjonowany, JSON-safe manifest \`jaskinia.sequence-analysis\` v1; testy jednostkowe; branchowy preview z selftestem; generator jednoplikowego gościa i test zgodności artefaktu byte-for-byte.
+- **Obserwowane, ale nie zaliczone jako pełny test organu:** osobne produkcyjne wyspy Materiał, Sekwencja, Czas i Przepis. W otwartych kartach były widoczne dane wejściowe/wyjściowe, lecz dokumentacja kampanii nadal słusznie oznacza rzeczywisty test wejścia Materiału i transfer Przepisu w pełnej twarzy jako otwarte.
+- **Nieudowodnione:** transfer danych Materiał → Sekwencja → Czas → GIF Maker → Przepis; wywołanie czasownika jednego gościa przez drugiego; drugi niezależny konsument o odrębnym celu; odtworzenie dzieła na nowym urządzeniu.
+- **Nadal ograniczone:** manifest Sekwencji zawiera metadane/pozycje wejściowe, nie bajty źródłowych PNG. Przepis oparty o nazwy/ścieżki nie gwarantuje, że źródła będzie można odzyskać. \`export_file\` przekazuje Blob do paska gospodarza, nie zapisuje go trwale w Miejscu i nie przekazuje automatycznie kolejnemu organowi.
+
+Najnowszy opis linii F1 wskazuje status próby, nie fundament. Pełne CI [49299764157](https://github.com/Jozzpoly/Jaskinia/actions/runs/49299764157) potwierdziło 1103/1103 testów Node, generator \`guest.html\` byte-for-byte, strażnik drzewa, DROGI i KONTYNUACJĘ dla SHA \`b118869773c17c3872c90adfbdcc9bf22ed193d7\`. To dowód repozytoryjny na tamtym checkpointcie, nie Owner UX PASS. W Operze istniał też oddzielny podgląd GIF Maker na 30 klatkach 1360×800, z wynikiem 30 klatek, 24 FPS i 7,79 MB; obserwacja istniejącego UI nie zastępuje testu fizycznego pobrania ani oceny jakości na materiale właściciela. W pełnej twarzy Jaskini osadzone okno GIF Maker pokazywało w chwili odczytu „Narzędzie nie przekazało pliku”. Izolowany fixture mostu Blob ma PASS, ale sam zaznacza, że nie testuje pełnego paska pobrania ani pobrania na dysk.
+
+**Wniosek:** F1 jest dziś najlepszym poligonem do badania przepływu materiału i kompozycji małych organów, ale nie jest całym Frame Maker Studio. Szerszą linię Studio trzeba badać poprzez granice między F1, R2, Materiały/Ruch i JURE, a nie przez zbudowanie jednego „edytora wszystkiego”.
+
+#### Kampanie odzyskanej linii Studio
+
+Kolejność robocza wynikająca z odzyskanego dziennika:
+
+- **FM0 — intencja i nazewnictwo:** rozdzielić realne zastosowania i dawców; nie reaktywować Feniks-Studio bez decyzji.
+- **FM1 — trzy prawdy, jeden warsztat:** wyprowadzić granicę SOURCE / AUTHOR / EVALUATED-WORLD, uwzględniając odrębne zegary i źródła.
+- **FM2 — rzeczywisty przepływ 3D → klatki:** wybrać jeden rzeczywisty asset i krótki, ręcznie kontrolowany ruch; autor zachowuje decyzje o pivotach, przebiegu i kamerze.
+- **FM3 — drugi rodzaj źródła:** zestawić źródłową animację 2D/pixel z importowanymi renderami 3D bez udawania identycznych formatów.
+- **FM4 — czas i semantyka instancji:** rozdzielić scrub/playback/retiming od czasu świata; sprawdzić, kiedy instancja śledzi zmienne źródło, a kiedy zachowuje snapshot.
+- **FM5 — zapis, pochodzenie i odtworzenie:** połączyć identyfikatory źródeł, hash/revision, rig, ruch, mapowania, kamerę, sekwencję, ustawienia renderu i wersje eksporterów — nie tylko nazwy plików.
+- **FM6 — dojrzewanie platformy:** dopiero po udowodnieniu przepływu przenosić potrzebne zdolności do wspólnych organów Jaskini i sprawdzać niezależne tworzenie/adopcję przez agentów.
+
+Najbliższą próbą nie jest uniwersalny node editor. Jest nią mały, rzeczywisty obieg: **model 3D → autorowany ruch → klatki renderu → Sekwencja → podgląd/czas → eksport → przepis, który rzeczywiście pozwala odtworzyć pracę**. Równolegle TAKT może dostarczyć odrębny kontekst ewidencji pracy, lecz jego czasu nie wolno utożsamiać z czasem animacji.
+### 26.5. Zasada konstrukcyjna: wspólny język działania, różne języki twórczości
+
+Nie należy budować jednego modelu danych, do którego wszystko będzie tłumaczone. Wspólny rdzeń powinien być mniejszy i bardziej semantyczny:
+
+- adresowalny organ, dzieło lub zdolność wraz z wersją i pochodzeniem;
+- deklaracja czynności: co robi, jakich danych wymaga, co zwraca, jakie ma skutki, prawa i ograniczenia;
+- jawny kontrakt materiału wejściowego i rezultatu, z informacją o możliwej utracie;
+- odwracalna historia zmian i rozdzielenie źródła od wyniku pochodnego;
+- kontekst pracy: na czym, w jakim widoku i z jakim stanem roboczym ktoś pracuje;
+- droga odkrycia, uruchomienia, zrozumienia i przejęcia przez innego mieszkańca.
+
+To nie oznacza jednego grafu ani jednego edytora. Graf może być właściwy dla zależności, drzewo dla hierarchii, timeline dla animacji, mapa dla geografii, scena dla 3D, a swobodna powierzchnia dla pracowni. Czasem najlepszą kompozycją będzie połączenie kilku takich reprezentacji.
+
+Należy też rozdzielić cztery rzeczy, które zbyt łatwo zlać:
+1. **Źródło/dokument domenowy** — co autor rzeczywiście stworzył.
+2. **Pracownia/układ** — jak dana osoba rozłożyła okna, płótna i narzędzia.
+3. **Wykonanie** — aktualny stan odtwarzania, obliczeń lub symulacji.
+4. **Wynik pochodny** — eksport, render, GIF, wideo, raport albo paczka.
+
+Zapisany układ pracowni nie może udawać dokumentu. Eksport nie może po cichu zastępować źródła. Stan wykonania nie jest tym samym co autorstwo.
+
+### 26.6. Kampania: najpierw sprawdzić szew, potem wyprowadzać z niego regułę
+
+Nie zaczynać od budowy „uniwersalnego silnika narzędzi”. Pierwsza kampania ma udowodnić lub obalić niewielki obieg między niezależnymi organami.
+
+**Próba A — odkrycie organu.** Mieszkaniec ma odnaleźć narzędzie w Domu, rozpoznać, co umie i czego potrzebuje, bez ręcznie przekazanego mu identyfikatora oraz bez czytania instrukcji przygotowanej specjalnie dla niego. Oddzielnie zapisujemy, co było widoczne dla człowieka, a co dla agenta.
+
+**Próba B — materiał w obie strony.** Jeden organ publikuje własne dzieło lub materiał wejściowy. Drugi potrafi go odczytać i użyć bez utraty istotnych informacji domenowych. Wynik wraca jako nowy artefakt pochodny, powiązany ze źródłem. Oryginał pozostaje edytowalny i nietknięty.
+
+**Próba C — ponowne użycie.** Trzeci uczestnik odkrywa już istniejącą kompozycję, używa jej w innym celu i potrafi zmienić jej część bez rozmontowania reszty. To sprawdza, czy powstał instrument, a nie jednorazowy łańcuch operacji.
+
+**Próba D — odzyskanie pracowni.** Po zamknięciu i ponownym otwarciu Domu wracają źródło, powiązania, potrzebne okna i zapisany kontekst. To, co powinno być prywatne lub lokalne, nie zostaje przypadkiem wypchnięte do wspólnego świata.
+
+Dopiero po znalezieniu aktualnych źródeł Frame Maker i GIF Maker należy wykonać tę próbę na ich rzeczywistych dokumentach. Wcześniej można użyć niewielkiego materiału testowego, lecz wynik takiej próby nie będzie dowodem integracji tych produktów.
+
+### 26.7. Warunki zaliczenia i falsyfikatory
+
+Kompozycja nie zalicza próby, jeśli:
+- wymaga ręcznego przekazywania identyfikatorów i instrukcji przez właściciela przy każdym użyciu;
+- spłaszcza dokument źródłowy do eksportu lub traci informację o sekwencji;
+- wymaga, by agent udawał człowieka i klikał interfejs zamiast wywołać semantyczną czynność;
+- działa wyłącznie w jednym oknie albo na jednym urządzeniu, mimo że deklaruje trwałość;
+- nie da się ustalić, który organ stworzył wejście, który wykonał transformację i skąd pochodzi wynik;
+- integracja wymaga przebudowy każdego narzędzia od zera lub podporządkowania go jednej ontologii.
+
+Mierzyć należy nie liczbę narzędzi, tylko koszt i niezawodność przejścia: czas odkrycia, liczbę ręcznych interwencji, zachowanie danych, możliwość odtworzenia wyniku, zrozumiałość pochodzenia oraz to, czy kolejny uczestnik potrafi zmienić kompozycję.
+
+Dowody trzymamy warstwami: test jednostkowy, test kontraktu w ramce, test pełnej twarzy, rzeczywiste użycie przez agenta, a na końcu ocena właściciela w normalnej pracy. Żaden poziom nie podszywa się pod następny.
+
+### 26.8. Aktualny osąd
+
+Największą przeszkodą nie jest dziś brak node editora ani brak uniwersalnego formatu. Jest nią **nieciągłość między organem, jego rzeczywistymi czynnościami, materiałem, który może przyjąć, i możliwością przejęcia go przez następnego mieszkańca**.
+
+To właśnie ten obieg powinien być pierwszym przedmiotem kampanii. Jeśli się powiedzie, node editor, graph, mapa, rig, timeline czy edytor świata nie będą kolejnymi odizolowanymi aplikacjami. Będą różnymi pracowniami, które mogą oddawać sobie dzieła, zdolności i sposoby pracy — bez utraty własnej natury.
+
+Nie twierdzę jeszcze, że Jaskinia tak działa. Ustaliliśmy teraz konkretnie, co już jest, gdzie leżą szwy i jak zbudować próbę, która może nam powiedzieć „nie”.
+
+
+### 26.9. Zewnętrzni dawcy: standardy, które rozwiązują część podobnych problemów
+
+To nie jest lista bibliotek do instalacji. Sprawdzam je jako istniejące odpowiedzi na pytanie, jak wiele specjalistycznych narzędzi może współpracować bez udawania, że tworzą jeden program.
+
+**OpenAssetIO — wspólna brama do tożsamości i rozwiązywania zasobów.** Host i system zarządzający uzgadniają sposób rozwiązywania referencji, publikowania danych oraz odkrywania relacji. OpenAssetIO celowo nie definiuje hierarchii zasobów, formatu ich danych ani magazynu. To bardzo mocny wzorzec dla naszej hipotezy: wspólny sposób pytania o rzecz i jej pochodzenie, bez narzucania, czym ta rzecz jest. Nie zapewnia jednak wykonania zdolności jednego organu przez drugi ani kultury odkrywania i adopcji. [Dokumentacja OpenAssetIO](https://docs.openassetio.org/OpenAssetIO/).
+
+**OpenTimelineIO — czasowa kompozycja bez wchłaniania mediów.** Timeline, tracks, clips, gaps, transitions, markers i referencje do zewnętrznych mediów tworzą opis montażu; adaptery i media linkery pozwalają łączyć go z różnymi formatami i magazynami. OTIO nie jest kontenerem na sam obraz, dźwięk czy wideo. To cenna lekcja dla F1: sekwencja i jej rytm mogą być własnym dokumentem, podczas gdy obrazy pozostają osobnymi źródłami. To również dowód, że „czas” w jednej dziedzinie może mieć własną semantykę i nie powinien stawać się globalnym zegarem Jaskini. [Dokumentacja OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/main/docs/index.rst), [architektura i media linkers](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/blob/main/docs/tutorials/architecture.md).
+
+**OpenUSD — składanie scen z zachowaniem źródeł.** USD nie jest tylko wymiennym plikiem sceny. Potrafi składać hierarchiczny, statyczny i próbkowany w czasie opis z warstw, referencji, wariantów i innych reguł kompozycji w widok Stage. Pozwala wnosić niedestrukcyjne nadpisania bez przepisywania źródłowych assetów. To ważny dawca dla przyszłego autorstwa światów i scen 3D: kompozycja nie musi oznaczać spłaszczenia wszystkich składników. Nie jest jednak sensownym wspólnym formatem dla TAKT, pikselowej sekwencji, ewidencji czasu pracy i całego Medium. [OpenUSD FAQ](https://openusd.org/release/usdfaq.html).
+
+**glTF — format dostarczania i uruchamiania scen 3D.** Jego model obejmuje hierarchię węzłów, transformacje, meshe, materiały, kamery i animacje, a sam format nie narzuca zachowania runtime. Jest więc ważnym formatem wejścia/wyjścia dla JURE i linii Materiały/Ruch, ale sam nie opisuje pełnego procesu autorstwa, pochodzenia i historii pracy. [Specyfikacja glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.pdf).
+
+Wspólny wniosek z tych dawców: **interoperacyjność najczęściej rośnie dzięki wyraźnym granicom odpowiedzialności, stabilnym referencjom, resolverom i adapterom — nie dzięki temu, że każdy uczestnik zapisuje wszystko w jednym formacie.** Każdy standard jest użyteczny dlatego, że dobrze rozwiązuje określoną dziedzinę. Żaden z nich sam nie tworzy emergentnego Domu, w którym agent potrafi znaleźć nieznaną mu zdolność, zrozumieć ją, ocenić jej uprawnienia i twórczo wykorzystać ją w nowym celu.
+
+### 26.10. Dwa różne problemy, które dotąd zbyt łatwo nazywaliśmy jednym
+
+**Kompozycyjność techniczna** odpowiada na pytanie: czy organ A może przekazać organowi B właściwy materiał, a B może zwrócić sprawdzalny rezultat?
+
+**Ekologia zdolności** odpowiada na pytanie: czy niezależny uczestnik potrafi stworzyć organ, pozostawić go w Domu, opisać jego możliwości, utrzymać go, a inny uczestnik potrafi go odnaleźć, zrozumieć, zaadoptować, zmienić lub świadomie odrzucić?
+
+Pierwsze może działać bez drugiego: mamy API i pipeline, ale nikt poza autorem nie wie, że warto go użyć. Drugie może istnieć bez pierwszego: mieszkaniec odkrywa dobry organ, lecz nie może przekazać mu materiału z własnej pracowni.
+
+Dlatego kampania platformowa powinna mieć oddzielny sprawdzian: agent inny niż autor narzędzia i inny niż jego pierwszy użytkownik otrzymuje zwykły dostęp do Domu, lecz nie dostaje ręcznie podanego ID, linku ani instrukcji. Ma znaleźć organ przez dostępne sposoby poznawania środowiska, ustalić jego działanie, prawa i ograniczenia, użyć go na własnym materiale, a następnie pozostawić informację o wyniku. Nie wolno wymuszać adopcji. Brak użycia może oznaczać brak potrzeby, zły opis, złą widoczność, ograniczenie dostępu albo po prostu brak jakości — te przyczyny trzeba rozróżnić.
+
+To jest inny eksperyment niż F1 i nie wolno obciążać nim Muse ani linii F1. Dziennik pracy z organami już rozdziela te odpowiedzialności: F1 buduje warsztat sekwencji; Jaskinia jako medium ma nauczyć się umożliwiać wielu niezależnym agentom tworzenie, publikowanie, odkrywanie i utrzymywanie organów. [Dziennik pracy z organami — wpisy 005, 010 i 011](https://github.com/Jozzpoly/Jaskinia/blob/experiment/sequence-workbench-bridge/docs/uczenie-z-pracy-z-organami.md).
+
+
+#### Protokoły zdolności i współpracy agentów — nie mieszać ról
+
+MCP i A2A rozwiązują sąsiednie, ale różne problemy:
+
+- **MCP** wystawia hostowi modele narzędzia do wywołania, zasoby do odczytu i prompty. W aktualnej specyfikacji `2026-07-28` ma stateless core, jawne odkrywanie możliwości i mechanizmy Tasks/Extensions. Adnotacje operacyjne, takie jak `readOnlyHint`, `destructiveHint` czy `idempotentHint`, są jednak wskazówkami, nie gwarancją prawdziwości ani kontrolą uprawnień. Jaskinia dziś jawnie używa w swoim Workerze transportu `2025-06-18`: pojedynczego POST z JSON-RPC, bez strumienia i sesji. To istniejący punkt wejścia, nie aktualny odpowiednik całej dzisiejszej specyfikacji. Nie ma powodu przepisywać go tylko dla numeru wersji; warto natomiast przeprowadzić porównanie, gdy pojawi się rzeczywista potrzeba skalowania lub bogatszego odkrywania. [MCP 2026-07-28](https://blog.modelcontextprotocol.io/posts/2026-07-28/), [adnotacje ryzyka](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), [kod MCP Jaskini](https://github.com/Jozzpoly/Jaskinia/blob/main/worker/mcp.mjs).
+- **A2A** jest protokołem komunikacji i delegowania między agentami, którzy mogą mieć różne frameworki, języki i dostawców. To kandydat do rozważenia, gdy agenci mają prowadzić własne zadania i negocjować współpracę między sobą. Nie zastępuje jednak formatu dokumentu ani sposobu, w jaki organ przyjmuje materiał. [A2A Protocol — opis projektu i implementacji](https://a2aproject.github.io/a2a-java/posts/a2a-java-sdk-1-0-0-final-released/).
+
+Robocze rozdzielenie odpowiedzialności: **format/adaptor opisuje dzieło; MCP udostępnia zdolność i kontekst agentowi; A2A może łączyć niezależne agenty; Jaskinia/Medium musi jeszcze zapewnić uwagę, zaufanie, pochodzenie i ciągłość.** Nie budujmy jednego protokołu, który ma udawać wszystkie cztery.
+
+### 26.11. Kampania rozdzielona na trzy równoległe, lecz spotykające się linie
+
+**Linia A — F1, praca Muse.** Nie przejmować jej ani nie dublować. Aktualny handoff oznacza aktywny run `JASKINIA-F1-SIGNATURE-FIRST-IMPORT-20261214`. Jego następnym dowodem ma być rzeczywisty import PNG przez organ Materiał, później pełna twarz i eksport Przepisu, a następnie tożsamość źródeł i drugi niezależny konsument. Dotychczasowy CI 1103/1103 i selftest 18/18 pozostają dowodami na konkretnym checkpointcie, nie akceptacją pełnego produktu. Kolejny przegląd powinien ocenić rezultat Muse, nie pisać konkurencyjny importer.
+
+**Linia B — Frame Maker Studio jako przepływ autorstwa.** Nie tworzyć od razu jednego Studio. Najpierw zestawić źródło dokumentu, autorstwo, rig, ruch, ewaluację świata, render, sekwencję i wynik. Pierwszy pionowy przypadek powinien użyć jednego prawdziwego modelu i małej, ręcznie kontrolowanej sekwencji ruchu: model → authored motion/rig → evaluated instance → render klatek → Sekwencja → podgląd/eksport. Syntetyczny płomień z R2 jest dobrym testem zegara i modelu, ale nie może być zastępstwem dla prawdziwego assetu. Dokładny glTF wykorzystany w historycznej próbie JURE nie jest obecnie przechowywany w repozytorium, więc nie wolno udawać, że mamy go pod ręką.
+
+**Linia C — Jaskinia i Medium jako środowisko wzrostu.** Oddzielnie zbadać: utworzenie i aktualizację organu przez niezależnego agenta; rejestrację jego rzeczywistych zdolności; bezpieczne uprawnienia; odkrycie przez inną osobę lub agenta; użycie i pozostawienie pochodzenia; możliwość wycofania organu bez utraty dzieł. Przed zaprojektowaniem tego jako platformy trzeba ustalić, jakie etapy naprawdę są możliwe w aktualnym Domu, a które są dziś tylko opisane lub dostępne w testowym kontrakcie.
+
+Linie spotkają się dopiero na realnym materiale. Jeśli ten sam model lub sekwencja potrafi przejść przez F1, Studio R2/JURE i nowego konsumenta bez utraty autorstwa, a agent spoza zespołu twórców potrafi odkryć i wykorzystać tę zdolność, wtedy mamy coś więcej niż zestaw dobrych aplikacji.
+
+### 26.12. Najbliższy ruch i granice decyzji
+
+Nie zaczynamy od graph editora, uniwersalnego typu `Asset`, nowego RPC ani przebudowy Jaskini. Najpierw:
+
+1. Zachować obecne dowody F1 i poczekać na rzeczywisty wynik aktywnej próby Materiału; potem zrobić niezależny przegląd, który może ją odrzucić.
+2. Zestawić domenowe prawdy F1, R2, JURE, Materiały/Ruch i TAKT w jednej mapie: źródło, rewizja, wykonanie, wynik, referencje, zegary, przestrzenie i sposób odzyskania. Nie łączyć ich jeszcze w kodzie.
+3. Zidentyfikować dostępny, prawdziwy model 3D, który wolno wykorzystać jako wspólny przypadek. Jeżeli nie ma go w dostępnych źródłach, nie zastępować go udawanym assetem.
+4. Na tej podstawie wybrać jeden wąski transfer między dwiema pracowniami i jeden drugi, niezależny cel wykorzystujący ten sam materiał. Dopiero wtedy prototypować adapter.
+5. Osobno sprawdzić, czy inny agent może odkryć i użyć organu bez ręcznego instruktażu oraz czy twórca potrafi potem zachować lub poprawić jego działanie.
+
+**Co uznam za postęp:** nie liczbę organów ani diagramów, lecz to, że ktoś może zacząć od własnej intencji, dostać się do właściwego materiału i narzędzi, stworzyć coś sensownego, zobaczyć skutek, cofnąć błąd, zachować źródło i przekazać rezultat następnemu twórcy — a następny twórca potrafi nadać temu nowe, nieprzewidziane zastosowanie.
+
+To jest próg, na którym Jaskinia zaczyna być wspólnym Domem rzemieślników, a nie tylko miejscem, w którym stoją ich narzędzia.
+
+
+### 26.13. Pamięć organu: prywatna, wspólna i przenośna to trzy różne rzeczy
+
+Audyt źródeł ujawnił, że w Jaskini już istnieją trzy mechanizmy przechowywania, których nie wolno nazywać jednym „storage”:
+
+1. **Pamięć powłoki Jaskini** — `twarz/jaskinia/15-store.js` zapisuje układy, okna, notatki, widoki, kopie i kosz w `localStorage` pod własnymi kluczami. Ma odzyskiwanie uszkodzonego zapisu, kopie bezpieczeństwa, migracje i scalanie zmian wielu kart. To lokalna pamięć warsztatu na tym urządzeniu i tej przeglądarce. Nie jest obecnie API dla gości.
+2. **Pamięć świata (`siedlisko/1`)** — `public/siedlisko-most.mjs` zapisuje stan świata do wspólnego Miejsca. Synchronizuje okna tego samego gościa w bieżącym urządzeniu przez pamięć procesu i `BroadcastChannel`; nie jest prywatną szufladą jednej osoby ani trwałą pamięcią dowolnego narzędzia. Pojedynczy stan/zdarzenie JSON ma limit 64 KiB, zapisy są dławione odstępami 60/120/300 sekund, a okno ma limit 120 zapisów w sesji. W aktualnej twarzy `/jaskinia/` gospodarz wystawia `wolnoSiedlisko: false`, zatem gość nie może z tej drogi skorzystać.
+3. **Pliki Miejsca (`plik/1` / `bajty/1`)** — trwałe, niezmienne bajty ze wspólną widocznością i kontrolą praw. Jeden plik ma limit 1 500 000 bajtów, lista MIME jest zamknięta; moduł sam mówi, że większe modele/buildy wymagają osobnego magazynu. To nie jest prywatny cache ani magazyn dużych renderów F1.
+
+**Wniosek korekcyjny:** wcześniejsze określenie „mostu pamięci” było zbyt szerokie. `save_state` już istnieje, ale zapisuje stan wspólnego świata, a nie prywatne dane użytkownika. Nie wolno używać go do dziennika pracy TAKT ani do plików źródłowych renderów tylko dlatego, że oba przypadki wymagają trwałości.
+
+#### Co naprawdę potrzebują TAKT i F1
+
+- **TAKT:** małe, strukturalne, osobiste dane — wpisy i stan stopera. Właściwa jest prywatna przestrzeń danych, z eksportem/backupem i zachowaniem trybu standalone. Współdzielenie dziennika z Miejscem powinno być oddzielną, świadomą czynnością.
+- **F1:** lokalne pliki źródłowe, ich tożsamość/hash, manifest sekwencji, przepis i ewentualnie wybrane cache/render-resulty. Źródła nie mają opuszczać urządzenia bez jawnej decyzji; nie da się zastąpić tego limitowanym `plik/1` ani stanem JSON. Przepis musi rozróżniać „odtworzę proces po wskazaniu tych samych plików” od „archiwum ma kopię bajtów i odtworzy proces bez oryginalnego folderu”.
+
+To dwa różne obciążenia: mały JSON i potencjalnie duże pliki binarne. Mogą korzystać z jednej bramy uprawnień, ale nie powinny być zmuszane do jednej metody przechowywania ani jednego modelu dokumentu.
+
+#### Hipoteza na pierwszy bezpieczny eksperyment
+
+Zbadać **prywatną półkę organu** jako opcjonalną zdolność gospodarza, nie jako nowe centrum danych i nie jako zastępstwo Miejsca. Organ w ramce nie dostałby bezpośredniego dostępu do całego `localStorage`, IndexedDB ani systemu plików gospodarza. Otrzymałby wąskie operacje na własnej, jawnie ograniczonej przestrzeni:
+
+- odczytaj / zapisz / usuń własny dokument lub element;
+- wypisz własne klucze/metadane, bez enumerowania danych innych organów;
+- otrzymaj wersję/rewizję i informację o konflikcie zamiast cichego nadpisania;
+- poznaj aktualne użycie, limit i przyczynę odmowy;
+- eksportuj/przenieś dane do pliku lub Miejsca tylko przez wyraźny gest i określony kontrakt.
+
+Gospodarz wybiera backend według rodzaju danych dopiero po pomiarze. `localStorage` jest dobry dla małych ustawień; jego limit wynosi około 5 MiB na origin. Dla większych struktur istnieją IndexedDB i Origin Private File System, ale ich limity zależą od przeglądarki, a domyślne best-effort dane mogą zostać usunięte przy presji na pamięć lub przez użytkownika. `navigator.storage.persist()` może poprosić przeglądarkę o trwalszy tryb; nie jest bezwarunkową gwarancją ani kopią poza urządzeniem. OPFS jest prywatny dla originu, ale nie jest normalnym, widocznym folderem użytkownika i znika wraz z wyczyszczeniem danych witryny. [MDN: storage quotas and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria), [MDN: OPFS](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system).
+
+#### Warunki testu — zanim powstanie wspólny API
+
+1. **Granica zaufania:** sandbox pozostaje bez `allow-same-origin`; każde żądanie jest wiązane z konkretną ramką i identyfikatorem gościa, a uprawnienie do własnej przestrzeni nie daje dostępu do innych organów ani do pamięci powłoki.
+2. **Rozdzielenie danych:** dwa testowe organy nie widzą wzajemnie swoich prywatnych wpisów; trzeci uczestnik z dostępem do Miejsca nie może odczytać lokalnego dziennika TAKT.
+3. **Trwałość i awarie:** odświeżenie, zamknięcie okna, ponowne otwarcie, dwie karty i konflikt równoległych zapisów nie powodują cichej utraty lub nadpisania.
+4. **Limity:** wyczerpanie kwoty, odmowa Storage API, brak OPFS/IndexedDB i tryb prywatny przeglądarki dają jasny wynik i zachowują możliwość eksportu/ratunku.
+5. **Przenoszenie zakresu:** prywatny dokument można świadomie wyeksportować; wspólny artefakt można jawnie opublikować; nie ma automatycznego awansu lokalnego materiału do wspólnego Miejsca.
+6. **Próba dwóch domen:** TAKT zapisuje/odtwarza wpisy i stan stopera; F1 zapisuje/odtwarza manifest i przepis oraz sprawdza ponowne wskazanie plików. Dopiero wtedy wiadomo, które operacje naprawdę są wspólne.
+
+Na razie nie projektować publicznego formatu półki, nie podłączać całej biblioteki przeglądarkowej pod RPC i nie dodawać kolejnego trybu pamięci do umowy okna. Pierwszym produktem ma być dowód granicy prywatne ↔ lokalne ↔ wspólne, nie kolejny system magazynowania.
+
+**Dlaczego to może być ważne dla Domu:** narzędzie nie jest tylko widokiem i funkcją. Jest też relacją z materiałami, które ktoś mu powierzył. Jeśli Jaskinia nie umie zachować tej relacji bez zawłaszczania danych, rozsyłania ich do świata lub rozluźniania piaskownicy, nie jest jeszcze bezpieczną pracownią dla niezależnych rzemieślników.
+
+
+### 26.14. R3 — pierwszy eksperyment bezpośredniego autorstwa przyczyny
+
+**14 grudnia 2026 — rozpoczęto implementację na osobnej gałęzi w Jozz-Cave-Workbench.**  
+[Gałąź R3](https://github.com/Jozzpoly/Jozz-Cave-Workbench/tree/experiment/studio-r3-emitter-authoring-2026-12-14) bazuje na izolowanym R2 (`08d3599c624975529c8f0407d6a87c5b8cefa1c6`). To celowo nie jest zmiana `main` ani nowego repo Jaskinii.
+
+R3 bada jeden konkretny gest: autor może przeciągnąć kotwicę emitera względem statku oraz końcówkę strzałki kierunku emisji w żywym świecie. Każde przeciągnięcie ma być jedną transakcją, którą da się cofnąć i ponowić w całości. Przeciągnięcie poza uchwytami nadal przesuwa statek. Zmiana źródła obrazu nie ma resetować czasu ani historii świata.
+
+W tym samym eksperymencie porównywane są dwie semantyki dla nowych emisji:
+- `live` — istniejące cząstki korzystają z bieżącej rewizji źródła;
+- `snapshot` — każda cząstka zachowuje identyfikator rewizji źródła z chwili emisji.
+
+Tryb dotyczy nowych cząstek, nie nadpisuje znaczenia już istniejących. Dzięki temu w jednej symulacji mogą współistnieć stare migawki i nowe żywe wiązania.
+
+**Zakres kodu na gałęzi:** rozbudowano model świata R2 o stan i historię gestu emitera, rewizję źródła cząstki oraz tryb wiązania; podłączono uchwyty bezpośrednio do canvasu natywnego okna; dodano osobne testy modelu i test przeglądarkowy na prawdziwej powłoce Jaskini, a także izolowany workflow CI. Zmiany nie dotykają produkcyjnej gałęzi starej Jaskini ani nowego repozytorium Jaskinia.
+
+**Granica dowodu w chwili zapisu:** workflow [49373468549](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49373468549) został uruchomiony, ale wynik nie jest jeszcze potwierdzony. Nie ogłaszamy zatem PASS. Nawet zielone CI oznaczałoby tylko test modelu i Chromium w starej natywnej powłoce — nie test Opery, nie pracę na prawdziwym assetcie 3D i nie Owner UX PASS.
+
+**Następny red-team po CI:** sprawdzić, czy uchwyty są łatwe do trafienia i nie zasłaniają twórcy obrazu; czy gest nie konkuruje z ruchem statku; czy cofnięcie jednej zmiany jest oczywiste; czy `live` i `snapshot` są zrozumiałe bez czytania implementacji. Jeżeli ten gest jest gorszy od inspektora parametrów, nie bronić go tylko dlatego, że jest bezpośredni.
+
+R3 jest **poligonem dla sprawczości**, nie jeszcze integracją z nowym Domem. Kolejna brama musi sprawdzić to samo doświadczenie w aktualnym hostcie Jaskini Opusa/Astry, bez przywracania starego window managera jako docelowej architektury. W razie braku kompatybilnego hosta należy zachować dowód gestu i odroczyć integrację — nie tworzyć drugiej Jaskini.
+
+
+### 26.15. Coopege jako kontrpróba: autorstwo, instancja, aktor i runtime
+
+Odzyskany kod Coopege dostarcza ważnego falsyfikatora dla zbyt prostego modelu R3. Jego aktualna linia rozdziela trzy warstwy:
+
+1. **`SpawnDefinition` — autorska definicja w projekcie.** Zawiera stabilne ID, piętro, typ potwora, współrzędne, liczbę instancji i czas respawnu.
+2. **`SpawnRuntimeState` — kanoniczny, serializowalny stan konkretnej instancji.** Zachowuje m.in. pozycję, HP, cooldown, respawnAtTick, threat, target, status i aktywne entity ID.
+3. **`MonsterActor` — żywy aktor runtime.** Jest materializowany leniwie wtedy, gdy symulacja go potrzebuje; nie musi istnieć jako aktywny obiekt przez cały czas.
+
+Instancja dostaje deterministyczne ID wynikające z authored spawn ID oraz indeksu (`<spawnId>.instance.<NNN>`). Stan pozostaje ważny także wtedy, gdy aktor śpi; cykl respawnu i symulacji nie zależy od kamery ani renderowania. Save v3 zachowuje kanoniczne stany instancji i odtwarza aktorów z tych stanów. [ADR-0013](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/docs/decisions/0013-authored-spawn-lifecycle-and-save-v3.md), [spawn-runtime.ts](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/gameplay/src/spawn-runtime.ts).
+
+To rozdzielenie jest podobne do potrzebnej nam granicy SOURCE/AUTHOR/EVALUATED, lecz ma inną domenową semantykę. **SpawnDefinition nie jest żywym aktorem**, a zmiana definicji nie jest automatycznie poleceniem przebudowania wszystkich istniejących instancji. Coopege pokazuje, że trzeba pytać osobno o przyszłe spawny, istniejące instancje, śpiący stan świata i materializację aktora.
+
+Równie ważny jest model czasu. `TextureFrameLayout.frameDurationMs` jest wyraźnie opisany jako czas wizualnej klatki i **nie steruje czasem symulacji gameplayu**. GameWorld ma własny deterministyczny tick 30 Hz. To konkretny dowód, że wspólny warsztat może prezentować różne zegary obok siebie, bez ich utożsamiania. [Schema types](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/schema/src/types.ts), [GameWorld](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/gameplay/src/game-world.ts).
+
+#### Co Coopege wnosi do eksperymentu authoringu
+
+- Map Editor operuje na autorskich danych projektu i ma osobne narzędzia `spawn`, `delete-spawn`, `inspect`, `pan`; inspekcja komórki jest nawigacyjna i nie zapisuje zmian.
+- Zmiany projektu przechodzą przez `ProjectCommand`/`CommandBus`, walidację, rewizje i jawne undo/redo. Historia może przechowywać pełne snapshoty albo odwracalne delty (`createReversibleProjectCommand`).
+- Zapis projektu i runtime nie muszą używać tego samego modelu: ProjectStore jest miejscem autorstwa, GameWorld interpretuje przygotowany runtime project i prowadzi własny stan wykonania. [Map Editor](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/apps/studio/src/map-editor.ts), [ProjectStore and CommandBus](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/packages/project-store/src/index.ts).
+
+To nie oznacza, że Coopege rozwiązuje bezpośrednie gesty R3. Pokazuje raczej alternatywę i potrzebną ostrożność: nie każda autorska relacja ma być wiązana z instancjami na żywo; nie każda zmiana źródła ma powodować rebuild; nie każdy runtime object musi być zapisywany jako authored object.
+
+#### Kontrpróba FM5 — ta sama intencja, trzy różne konsekwencje
+
+Przy późniejszym przejściu na 3D lub Coopege porównać, czy bezpośrednie wskazanie i przeciągnięcie „kotwicy” oznacza:
+- **zmień definicję przyszłych instancji** — istniejące instancje zachowują własne authored/runtime state;
+- **zmień relację istniejących instancji** — wymagana jest jawna operacja migracji lub rebinding;
+- **zmień wyłącznie bieżącą instancję runtime** — bez zmiany definicji projektu.
+
+R3 bada wąski przypadek emitera z przełączanym LIVE/SNAPSHOT. Nie powinien z tego wynikać uniwersalny przełącznik dla całego Studio. W Coopege anchor respawnu drużyny jest dodatkowo czymś innym niż authored spawn position czy anchor emitera; ADR-0019 ustala jedną wspólną kotwicę checkpointu P1/P2 i normalizację starych save'ów. [ADR-0019](https://github.com/Jozzpoly/Coopege/blob/experiment/coopege-authoring-workbench-2026-11-10/docs/decisions/0019-party-respawn-anchor-and-save-normalization.md).
+
+**Wniosek:** Coopege jest cennym dawcą trwałego rozdzielenia autorstwa, stanu instancji i materializacji runtime. Nie kopiujemy jego modelu do pixeli, rigów ani emitera. Użyjemy go, aby sprawdzić, czy nasze wspólne zasady potrafią zachować różne semantyki bez spłaszczania ich do jednego pojęcia „obiektu”.
+
+
+### 26.16. Benchmark R3 i bieżący stan dowodów — PixelOver oraz natywna próba
+
+Przed uznaniem gestu R3 za wartościowy porównałem go z oficjalną dokumentacją PixelOver. Nie twierdzę, że wykonałem w tej rundzie ręczną sesję w samym programie; to **benchmark dokumentacyjny**, nie użytecznościowy.
+
+PixelOver:
+- przypisuje system cząstek do obrazu, animowanego obrazu, kształtu lub modelu 3D;
+- domyślnie emituje z origin obiektu, a kierunek, kształt i diffusion angle ustawia w zakładce Particles;
+- ma transformację obiektów i ustawienie origin/offset, także niestandardowego;
+- oferuje animację obiektów przez tracks/keyframes i Rest/Pose, a jej klatki wizualne nie są tym samym co tick symulacji;
+- ma osobne 3D rotation export i automatyczne eksportowanie 4/8 kierunków.
+Źródła: [Particle systems](https://docs.pixelover.io/tutorials/particle_systems/), [Scene Objects](https://docs.pixelover.io/manual/scene/), [Animation](https://docs.pixelover.io/manual/animation/), [Export](https://docs.pixelover.io/manual/export/).
+
+**Wniosek G0:** sam emiter, jego origin i kierunek nie są nowym rodzajem funkcji. R3 może mieć sens tylko wtedy, gdy bezpośredni gest w widoku świata istotnie zmniejsza koszt przejścia od zauważonego błędu do jego przyczyny. Porównanie, które należy wykonać na identycznej scenie:
+- A — selekcja obiektu-emiterа, transformacja jego origin/położenia i kierunek przez istniejący panel/inspektor;
+- B — osobny uchwyt kotwicy oraz kierunku bezpośrednio w świecie;
+- w obu wariantach: ręczna zmiana źródła, obserwacja istniejących instancji, pojedyncze undo i brak resetu zegara.
+
+Nie wyciągam z dokumentacji wniosku, że PixelOver nie ma kierunkowego uchwytu w innych kontekstach. Potwierdzone jest tylko, że opisuje ustawianie kierunku w Particles i transformację/origin na obiekcie. Wartość R3 jest więc nadal hipotezą ergonomii.
+
+#### R3 — stan techniczny na 14 grudnia, ok. 20:45 CET
+
+Gałąź: [experiment/studio-r3-emitter-authoring-2026-12-14](https://github.com/Jozzpoly/Jozz-Cave-Workbench/tree/experiment/studio-r3-emitter-authoring-2026-12-14).
+
+Potwierdzone wyniki:
+- test modelu R2 przechodzi;
+- test modelu R3 przechodzi: transakcja kotwicy/kierunku, cancel/undo/redo i rozdzielenie rewizji `live`/`snapshot`;
+- kompilacja natywnej starej Jaskinii przechodzi;
+- natywny test R2 przechodzi: źródło + autonomiczny żywy świat, osobny czas, zmiana źródła bez resetu, prawdziwy cykl życia okien.
+
+Ostatni zakończony run [49375260800](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49375260800) zakończył się **FAIL w R3 native**: po przeciągnięciu test nie zobaczył jeszcze `canUndo=true`. Screenshot pokazał widoczny canvas, kotwicę i strzałkę, ale sam obraz nie dowodził przyczyny błędu. Następny run [49375793174](https://github.com/Jozzpoly/Jozz-Cave-Workbench/actions/runs/49375793174) został rozszerzony o diagnostykę `elementFromPoint` oraz stanu rozpoczętego gestu; w chwili tego zapisu nadal jest `in_progress` na instalacji Chromium. Nie ogłaszamy PASS ani FAIL dla jego diagnostycznego testu.
+
+Jedno ważne rozdzielenie: zmiana offsetu mogła już nastąpić przed odczytem historii w DOM. Test sprawdza `canUndo` po `pointerup`, ale obserwator może zobaczyć poprzedni stan w czasie kolejnej klatki renderu. Jeśli diagnostyka potwierdzi, że gest wszedł i offset się zmienia, trzeba najpierw poczekać na odświeżenie wskaźnika historii; nie należy na tej podstawie zmieniać semantyki modelu. Jeśli diagnostyka wykaże, że pointerdown nie trafił w uchwyt, wracamy do geometrii/hit-testu. To dwa różne błędy.
+
+**Bramy nadal otwarte:** pełny red-team gestu, G0 porównanie A/B, test w Operze, prawdziwy asset/ruch 3D, test Właściciela, zapis edytowalnego projektu i zgodność z aktualnym hostem Jaskinii Opusa/Astry. R3 pozostaje małym dawcą sprawczości w starej powłoce, nie produkcyjnym Studio.
+
+
+### 26.17. Korekta fundamentu pracowni: nowy Dom, nie stary Workbench
+
+**Punkt odniesienia:** nowa Jaskinia, gałąź main, commit bazowy PR #213: `af252d030e5872bda1954457027de3f08046d40a`. Ten rozdział koryguje wcześniejsze rozpoznanie oparte zbyt mocno na podobieństwie interfejsów.
+
+Najważniejsze rozróżnienie: `Jozzpoly/Jozz-Cave-Workbench` jest dawcą historii, zachowań i eksperymentów. Nie jest bazą nowego Studio. Nowe Studio ma powstać w repozytorium `Jozzpoly/Jaskinia`, na rzeczach, prawach, wersjach i historii nowego Miejsca. Nie przenosimy tam starego menedżera okien ani jego monolitycznej architektury.
+
+#### Trzy obecne twarze, trzy różne statusy
+
+1. **`/jaskinia/` — działająca twarz na nowym Domu, lecz z odziedziczonym modelem stanu.** Kod twarzy został przeniesiony ze starej Jaskini v6.4.1 na nowy Worker. Stan właściciela jest już synchronizowany przez `stan-jaskini/1` między urządzeniami; `localStorage` pełni rolę szybkiej pamięci i cache. To ważne: nie wolno twierdzić, że cała twarz jest wyłącznie lokalna. Jednocześnie do Miejsca trafia nadal cały dokument `jaskinia:v3` — układy, okna, zapisy i kopie w jednym legacy-shaped blobie. Nie jest to jeszcze natywny model pracowni rozłożony na rzeczy Domu.
+2. **`/pracownia/` — nowa próba interfejsu, nie stara powłoka przeniesiona do nowej ścieżki.** Jej kod używa nowego silnika ręki `Reka`, nowej geometrii okien i własnego modelu podziałów; zachowanie starej powłoki jest inspiracją, nie jej kodem. Pracownia czyta dane Miejsca różnicą, ale jej stół, Ściana, grupy, karteczki, uwagi i widoki są nadal zapisywane pod osobnymi kluczami `localStorage`. Nie zapisuje jeszcze układu do Miejsca. Jest najlepszym obecnym dawcą ergonomii nowego stanowiska, ale nie jest ukończonym fundamentem.
+3. **`/warsztat/` i natywna Przestrzeń — dawcze mechanizmy na nowym modelu.** `widok/1` przechowuje układ i regułę, `miejsce/1` oraz `grupa/1` opisują elementy na widoku, a `twarz/przestrzen/stan.mjs` ma lokalną pracę bez zatrzymywania, oszczędny zapis do Miejsca, scalanie trójstronne, raport przegranych zmian i ograniczenia budżetu. To cenniejsza podstawa modelu niż kopiowanie starego okna; pozostaje jednak próbą wymagającą testu w pełnym stanowisku.
+
+#### Co nowy Dom już rozumie
+
+- `widok/1` — nazwany widok z własnym dokumentem układu i regułą.
+- `miejsce/1` oraz `grupa/1` — położenia i grupy jako rzeczy z historią oraz prawami.
+- `okno/2` — instancja narzędzia-gościa na konkretnym widoku i w konkretnej roli; ma własne położenie, rozmiar, stan otwarcia i wersję gościa.
+- `chwila/1` — zapamiętany akt widoku, z którego można przywrócić układ przez `przywroc-uklad`.
+- `siedlisko/1` — odrębna, trwała instancja uruchomionego świata. Nie należy jej mylić z dokumentem źródłowym ani stanem całej pracowni.
+
+Testy `worker/okno-2.test.mjs` dowodzą kształtu i semantyki `okno/2` w jądrze: tożsamości okien, ról A/B, przywracania układu i izolacji okien różnych uczestników. Nie dowodzą jeszcze, że `/pracownia/` zapisuje i odtwarza swoje prawdziwe okna przez ten model.
+
+#### Pierwsza próba nowego Studio
+
+Nie zaczynać od transferu plików, nowego RPC ani kolejnego menedżera okien. Najpierw należy przeprowadzić jeden pionowy, odwracalny test ciągłości stanowiska na `/pracownia/`:
+
+1. Utworzyć własny widok stanowiska w Miejscu.
+2. Otworzyć w nim dwa różne organy jako osobne instancje z własną tożsamością i wersją.
+3. Zmienić ich rozmieszczenie i rozmiar, zapisać układ, zamknąć kartę i wrócić.
+4. Otworzyć ten sam widok na drugim urządzeniu i sprawdzić, czy wraca ta sama kompozycja, bez skopiowania prywatnego stanu roboczego organów.
+5. Zmienić układ równolegle na dwóch urządzeniach; konflikt ma być widoczny i rozstrzygalny, bez cichej utraty pracy.
+6. Zamknąć jedno okno i potwierdzić, że nie znika ani rzecz narzędzia, ani dokument, ani żywy świat, który to okno tylko przedstawia.
+
+To jest falsyfikator FM1: **czy stanowisko jest trwałą, osobistą kompozycją rzeczy Domu, a nie zrzutem pamięci jednej strony?** Dopiero po jego przejściu warto testować przekaz źródłowego pliku między organami. Dla tego późniejszego kroku istnieją już `plik/1`, `bajty/1` i bezpieczne pobieranie bajtów oczami czytającego; aktualna lista odczytów dostępna oknu gościa nie obejmuje jednak jeszcze trasy bajtów.
+
+#### F1 odzyskany, ale nie scalony
+
+F1 GIF Maker i widok Sekwencji są odzyskane w gałęzi `experiment/sequence-workbench-bridge` repozytorium nowej Jaskini. To potwierdza odzyskanie konkretnej pracowni sekwencji obrazów, nie całego Frame Maker Studio i nie jej integrację z nowym stanowiskiem. Gałąź była rozbieżna względem `main` (100 commitów do przodu i 1 do tyłu w porównaniu wykonanym 15 grudnia); nie wolno scalać jej w całości. Należy przenosić wyłącznie konkretne, niezależnie sprawdzone części, gdy będą potrzebne.
+
+R3, R2 i część JURE pozostają dawcami zachowań i eksperymentów ze starego Workbencha. Nie są bazą nowego Studio. W szczególności nie wolno przenosić całej starej powłoki tylko dlatego, że potrafi już wyświetlić eksperyment.
+
+**Decyzja robocza:** nowa Jaskinia dostarcza prawdę, prawa, historię i tożsamość; Pracownia jest kandydatem interfejsu; wyspecjalizowane organy zachowują własne modele domenowe; źródła, wykonanie i wyniki pozostają odrębnymi rzeczami. Nie awansować żadnej z tych prób do fundamentu przed przejściem testu FM1 w rzeczywistym użyciu.
+
+### 26.18. Kontrakt FM1: nie każde okno Pracowni jest organem-gościem
+
+Audyt kodu `/pracownia/` ujawnia, że jej słowo „okno” obejmuje kilka różnych bytów: panel wbudowany (`sciana`, `karta`, `lista`, `puls`, `notatki`, `uwagi`), pusty slot oraz ramkę świata (`swiat`). Jej układ jest drzewem podziałów `{podzial, udzial, a, b}`; okna pływające mają prostokąty w pikselach obszaru. Zakładki są osobnymi układami z własnymi drzewami. To dobrze określa zachowanie interfejsu, ale nie jest tym samym co rzecz `okno/2`.
+
+#### Granice pojęć
+
+- **Panel wbudowany** jest częścią twarzy Pracowni. Nie ma `gosc/1`, nie powinien więc udawać `okno/2`. Jego rodzaj, ustawienia i miejsce w drzewie należą do dokumentu układu Pracowni.
+- **Organ-gość** jest osobną rzeczą `gosc/1`, z własną wersją i umową. Dopiero jego konkretna instancja na konkretnym widoku może być `okno/2` (`czyje`, `gosc`, `widok`, `rola`). `okno/2` nie opisuje kodu ani całej zawartości organu.
+- **Ramka świata z adresem projektu** nie zawsze jest organem-gościem. Jeśli adres nie wskazuje rzeczy `gosc/1`, nie tworzymy fałszywej rzeczy tylko po to, żeby pasowała do `okno/2`.
+- **Drzewo podziałów** ma własną topologię. Prostokąty `x/y/szer/wys` z `okno/2` nie odtwarzają same z siebie informacji, że dwa panele dzielą wspólny rodzic i proporcję podziału. Nie wolno spłaszczyć drzewa do listy prostokątów i uznać, że zachowaliśmy intencję układu.
+
+Robocze przypisanie odpowiedzialności:
+
+1. Każda zakładka Pracowni staje się własnym nazwanym `widok/1` — tożsamość zakładki nie jest już wyłącznie losowym lokalnym `id`.
+2. Dokument `widok/1.uklad` otrzymuje wersjonowaną przestrzeń nazw Pracowni (roboczo `uklad.pracownia`), przechowującą drzewo podziałów, identyfikatory paneli, ich rodzaje i stan potrzebny do odbudowania kompozycji. Węzły drzewa zachowują `podzial` i `udzial`; prostokąty pływające należy normalizować względem obszaru, a nie zapisywać jako nieprzenośne piksele.
+3. Wbudowane panele pozostają wpisami dokumentu Pracowni. Rzeczywiste instancje `gosc/1` są powiązane z rzeczami `okno/2`; ich tożsamość i wersja narzędzia nie mogą zależeć od tekstowego URL ani lokalnego identyfikatora DOM.
+4. Prywatne szkice, notatki i lokalne preferencje nie awansują automatycznie do wspólnego `widok/1`. Najpierw rozdzielamy: kompozycję stanowiska, stan domenowy organu, osobiste dane i opublikowane artefakty.
+
+#### Co obecne mechanizmy rozwiązują — i czego nie
+
+- `twarz/przestrzen/stan.mjs` może zachować nieznane klucze w `widok/1.uklad`, więc może przenieść dokument Pracowni bez przepisywania go na model `miejsce/1`.
+- Obecne scalanie trójstronne rozbija mapy `miejsca` i `grupy` po identyfikatorach, ale **nieznane klucze układu scala jako całość**. Równoległe zmiany `uklad.pracownia` dadzą jeden jawny konflikt/ustąpienie całego drzewa, nie inteligentne scalanie pojedynczych okien. Na pierwszy eksperyment to uczciwy, konserwatywny kontrakt, pod warunkiem pokazania konfliktu i udostępnienia `przywrocMoje`; nie wolno obiecywać merge per-panel.
+- `chwila/1` nie jest pełnym snapshotem drzewa podziałów. `worker/srodowisko.mjs::_przywrocUklad` odtwarza historyczne rzeczy `miejsce/1`, `grupa/1` i własne `okno/2` (położenie, rozmiar, zwinięcie oraz regułę, że powrót nie zamyka okna). Nie cofa samej treści `widok/1.uklad`. Topologia drzewa musi wracać z wersji dokumentu widoku, przez historię tego widoku; `chwila` jest uzupełnieniem dla przestrzennego położenia rzeczy.
+- `/pracownia/` dziś nie ma drogi zapisu do Miejsca ani wejścia właściciela. W jej HTML pomoc obiecuje, że wszystko wraca w tej przeglądarce; `pracownia.mjs` rozdziela lokalny stół, Ścianę, uwagi, karteczki i grupy na osobne klucze `localStorage`. Nie wolno po cichu zmienić tej obietnicy na synchronizację danych wspólnych.
+
+#### Bezpieczna kolejność implementacji
+
+**FM1a — jeden widok, bez gości:** wprowadzić jawne rozpoznanie uczestnika i uprawnienia do zapisu; utworzyć lub odnaleźć jeden własny `widok/1`; przenieść wyłącznie drzewo paneli i jego zakładkową tożsamość do wersjonowanego dokumentu widoku. Zachować localStorage jako cache/offline i ścieżkę odzysku. Notatki i karteczki pozostają lokalne do czasu osobnej decyzji o prywatnej półce. Zmiany bez klucza pozostają lokalne/tylko do odczytu, nie próbują pisać.
+
+**FM1b — organ-gość:** dopiero po zaliczeniu FM1a otworzyć w Pracowni jeden rzeczywisty `gosc/1` jako instancję `okno/2`, z wersją gościa i identyfikatorem widoku. Nie przepisywać wbudowanych paneli na gości.
+
+**FM1c — odzyskanie i spór:** po zamknięciu/odświeżeniu odtworzyć drzewo, aktywną zakładkę i instancje organów; na drugim urządzeniu uzyskać ten sam układ; w dwóch kartach równolegle zmienić drzewo i sprawdzić, czy konflikt jest widoczny, zachowuje obie wersje i pozwala świadomie przywrócić przegraną. `chwila/1` testować oddzielnie jako przywracanie położeń, nie jako pełne cofnięcie drzewa.
+
+**Warunek stopu:** dopóki nie ma jasnej granicy klucza właściciela, prywatnych danych i wspólnej kompozycji, nie dodawać automatycznego zapisu wszystkich kluczy `localStorage` do Miejsca. To byłoby nie tylko błędne technicznie, ale też nieuprawnione poszerzenie zakresu danych udostępnianych Domowi.
