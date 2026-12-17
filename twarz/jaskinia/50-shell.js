@@ -361,7 +361,7 @@ function makeWin(id) {
     // a game's keys go with the hand (ramkaZTarcza below): a press on its window's bar leaves them with the Jaskinia, so
     // Ctrl+Space there takes the game to the whole screen; an instrument still takes them from a press on its frame
     focusWin(id, ty === 'gra'); if (isFloat(id)) raiseFloat(id);
-    if (was && ty === 'przyrzad' && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0);
+    if (was && (ty === 'przyrzad' || typeOf(L.wins[id]).okno) && !e.target.closest('button, a, input, textarea, select')) setTimeout(() => focusGame(id), 0); // a window from the house is an instrument too (52d-okno-rzecz.js)
   }, true);
   el.addEventListener('wheel', e => {
     const w = L.wins[id];
@@ -415,7 +415,7 @@ function wantKey(id) {
   const w = L.wins[id], T = typeOf(w), rt = RT.get(id);
   const repo = T.follows ? (w.pin || store.sel) : null;
   // a running page is rebuilt only when what it runs changes, never for the language, the zoom or the window's size
-  if (T.live) return JSON.stringify([w.type, repo, T.liveKey ? T.liveKey(w.st, id) : w.st]);
+  if (T.live) return JSON.stringify([w.type, T.okno ? null : repo, T.liveKey ? T.liveKey(w.st, id) : w.st]); // a window from the house hears the project, it is not reloaded for it
   let sz = '';
   // a window that draws itself for its zoom (the map) draws the same picture at every zoom from 100% up, only bigger: the
   // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
@@ -821,7 +821,7 @@ function pelnyTelefon(id, wl) {
     root.append(pelnyX);
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
     logEv(t('na cały ekran: {0}', tname(id)));
-    if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad') setTimeout(() => focusGame(id), 0);
+    if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) setTimeout(() => focusGame(id), 0);
   } else {
     pelnyX?.remove();
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nothing to leave */ }
@@ -840,12 +840,12 @@ function focusWin(id, bezKlawiatury) {
   persist();
   // a game window taken into use takes the keyboard too (a click on its header, a phone switch, a layout change)
   const ty = L.wins[id]?.type;
-  if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad') && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
+  if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
 }
 /* a game gets the keyboard (the owner, 18 Oct: WASD and the arrows moved Jaskinia instead of JV Web until fullscreen) */
 function focusGame(id, tries = 24) {
   const rt = RT.get(id), w = L.wins[id];
-  if (!rt || !w || (w.type !== 'gra' && w.type !== 'przyrzad')) return;
+  if (!rt || !w || (w.type !== 'gra' && w.type !== 'przyrzad' && !typeOf(w).okno)) return;
   const fr = rt.body.querySelector('iframe');
   if (!fr) { if (tries > 0) setTimeout(() => focusGame(id, tries - 1), 150); return; }
   const go = () => { if (L.focus !== id) return; try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } };
@@ -1860,6 +1860,7 @@ function winMenu(id, anchor, at) {
     w.type === 'sciana' ? { label: t('Nowa notatka'), icon: 'note', act: () => WALLS.get(id)?.addNote() } : null,
     w.type === 'sciana' ? { label: t('Ułóż…'), icon: 'grid4', sub: b => arrangeMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
     w.type === 'sciana' ? { label: t('Widok ściany…'), icon: 'eye', sub: b => wallViewMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
+    ...(T.menu ? T.menu(id) : []), // a window from the house: the way back to its previous version (52d-okno-rzecz.js)
     { sep: true },
     !T.noZoom ? { label: t('Przybliż zawartość'), icon: 'plus', hint: phone ? t('dwa palce') : 'Ctrl+kółko', act: () => zoomBy(id, 0.1) } : null,
     !T.noZoom ? { label: t('Oddal zawartość'), icon: 'minus', act: () => zoomBy(id, -0.1) } : null,

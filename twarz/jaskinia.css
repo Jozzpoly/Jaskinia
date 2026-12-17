@@ -1722,3 +1722,12 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .wr-w { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ground); background: var(--hand); }
 .wr-reszta summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 13px; padding: 4px 0; } .wr-reszta summary:hover { color: var(--ink); } .wr-reszta .jk-chips { margin-top: 8px; }
 @container (max-width: 520px) { .wr-s { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .wr-t { padding: 7px 9px 9px; } .wr-k.narz .wr-t small { display: none; } }
+
+/* okno jako rzecz domu (próba proba/okno-rzecz): the new version waits hidden over the old one; a strip only when there is something to say */
+.ok-rzecz iframe.ok-nowa { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.ok-pas { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; align-items: center; padding: 5px 8px 5px 12px; font-size: 12px; color: var(--ink); background: var(--plate); border: 1px solid var(--rule-2); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.ok-pas > span { flex: 1; }
+.ok-rzecz iframe { background: transparent; } /* the window's own plate shows through; colour schemes of all three documents agree (relay follows look) */
+/* a window from the house: its tools stand in its header as the shell's own buttons (52d-okno-rzecz.js, narzedzia); a narrow
+   window keeps only those with an icon to their icons, the names stay in the tooltip and in the window's menu */
+@container frame (max-width: 520px) { .ok-narz:has(> svg) > span { display: none; } }
