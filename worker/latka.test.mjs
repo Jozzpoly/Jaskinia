@@ -1,0 +1,111 @@
+// Ruch, który niesie zmianę, a nie całą rzecz (P2 z osądu fundamentu Fable, 17 XII 2026; kształt po ciosach Muse i Neona).
+// Do 17 XII ruch poloz niósł zawsze CAŁE cechy. Trzydziestu agentów, każdy z innym polem i z wersja: "dowolna", dostawało
+// trzydzieści razy „ok”, a zostawało jedno pole (L1 pokazuje to na starej drodze, która zostaje obok). Łatka (`zmiany`)
+// nakłada tylko podane pola na stan z chwili zapisu; przy starym odczycie liczy, co zmieniło się od tamtej wersji, i
+// odmawia, gdy ruszona grupa pól jest ta sama (grupy mówi kształt; bez nich cała rzecz jest jedną grupą, czyli jak dotąd).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Rdzen } from './miejsce.mjs';
+import { sqlZNode } from './sql-node.mjs';
+import { Srodowisko } from './srodowisko.mjs';
+import { ziarna } from './ziarna.mjs';
+
+const AGENCI = Array.from({ length: 30 }, (_, i) => 'agent-' + i);
+const POLA = AGENCI.map((_, i) => 'p' + i);
+let n = 0;
+const op = () => 'latka-' + String(++n).padStart(6, '0');
+async function swiat({ grupy } = {}) {
+  let t = Date.UTC(2026, 11, 17, 2, 0, 0);
+  const r = new Rdzen(sqlZNode(), { teraz: () => (t += 1000) });
+  const s = new Srodowisko(r);
+  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: AGENCI }));
+  const nowe = r.meta('obszar_nowe');
+  const cechy = Object.fromEntries([...POLA, 'a', 'b', 'c'].map((p) => [p, { typ: 'tekst' }]));
+  cechy.nazwa = { typ: 'tekst', wymagana: true };
+  const k = await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'ksztalt/1', cechy: { dla: 'tablica/1', opis: 'tablica pól do prób', cechy, ...(grupy ? { grupy } : {}) } });
+  assert.equal(k.ok, true, JSON.stringify(k));
+  const pocz = Object.fromEntries([...POLA, 'a', 'b', 'c'].map((p) => [p, '0']));
+  const t0 = await s.ruch('jozz', { op: op(), co: 'poloz', rodzaj: 'tablica/1', obszar: nowe, cechy: { nazwa: 'tablica', ...pocz } });
+  assert.equal(t0.ok, true, JSON.stringify(t0));
+  return { s, nowe, id: t0.rzecz, glowny: r.meta('obszar_glowny') };
+}
+const R = (s, kto, c) => s.ruch(kto, { op: op(), ...c });
+
+test('L1. stara droga (cała rzecz, wersja "dowolna"): trzydzieści razy ok, zostaje jedno pole', async () => {
+  const { s, id } = await swiat();
+  const odczyt = s.rzecz(id);
+  const wyniki = await Promise.all(AGENCI.map((a, i) => R(s, a, { co: 'poloz', rzecz: id, wersja: 'dowolna', rodzaj: 'tablica/1', cechy: { ...odczyt.cechy, [POLA[i]]: a } })));
+  assert.equal(wyniki.filter((w) => w.ok).length, 30);
+  const ocalale = POLA.filter((p) => s.rzecz(id).cechy[p] !== '0');
+  assert.equal(ocalale.length, 1, 'na starej drodze przeżywa tylko ostatni zapis: tego łatka ma nie robić');
+});
+
+test('L2. łatka z wersja "dowolna": każdy z trzydziestu zostawia swoje pole', async () => {
+  const { s, id } = await swiat();
+  const wyniki = await Promise.all(AGENCI.map((a, i) => R(s, a, { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { [POLA[i]]: a } })));
+  assert.equal(wyniki.filter((w) => w.ok).length, 30, JSON.stringify(wyniki.find((w) => !w.ok)));
+  const teraz = s.rzecz(id).cechy;
+  for (let i = 0; i < 30; i++) assert.equal(teraz[POLA[i]], AGENCI[i]);
+  assert.equal(teraz.nazwa, 'tablica', 'pola spoza łatki zostają');
+});
+
+test('L3. łatka ze starym odczytem i bez grup w kształcie: cudza zmiana gdziekolwiek daje 409 jak dotąd', async () => {
+  const { s, id } = await swiat();
+  const stary = s.rzecz(id).wersja;
+  assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { a: 'A' } })).ok, true);
+  const w = await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { c: 'C' } });
+  assert.equal(w.status, 409, JSON.stringify(w));
+  assert.deepEqual(w.zmienione_od_odczytu, ['a']);
+  assert.equal(s.rzecz(id).cechy.c, '0');
+});
+
+test('L4. grupy z kształtu: zmiana w innej grupie scala się, w tej samej daje 409 z dzisiejszym stanem grupy', async () => {
+  const { s, id } = await swiat({ grupy: [['a', 'b']] });
+  const stary = s.rzecz(id).wersja;
+  assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { a: 'A' } })).ok, true);
+  const obok = await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { c: 'C' } });
+  assert.equal(obok.ok, true, JSON.stringify(obok));
+  const zderzenie = await R(s, 'agent-2', { co: 'poloz', rzecz: id, wersja: stary, zmiany: { b: 'B' } });
+  assert.equal(zderzenie.status, 409, JSON.stringify(zderzenie));
+  assert.deepEqual(zderzenie.teraz, { a: 'A', b: '0' }, 'odmowa pokazuje dzisiejszy stan całej ruszonej grupy');
+  const t = s.rzecz(id).cechy;
+  assert.deepEqual([t.a, t.b, t.c], ['A', '0', 'C']);
+});
+
+test('L5. null zdejmuje pole; zdjęcie wymaganego odrzuca zwykłe sprawdzenie kształtu', async () => {
+  const { s, id } = await swiat();
+  assert.equal((await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: null } })).ok, true);
+  assert.equal('a' in s.rzecz(id).cechy, false);
+  const w = await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { nazwa: null } });
+  assert.equal(w.ok, false);
+  assert.equal(s.rzecz(id).cechy.nazwa, 'tablica');
+});
+
+test('L6. łatka bez rzeczy, bez wersji, z cechami naraz albo z innym rodzajem: 400', async () => {
+  const { s, id } = await swiat();
+  for (const c of [
+    { co: 'poloz', rodzaj: 'tablica/1', zmiany: { a: 'x' } },
+    { co: 'poloz', rzecz: id, zmiany: { a: 'x' } },
+    { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'x' }, cechy: { nazwa: 'y' } },
+    { co: 'poloz', rzecz: id, wersja: 'dowolna', rodzaj: 'projekt/1', zmiany: { a: 'x' } },
+    { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: {} },
+    { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: ['a'] },
+  ]) {
+    const w = await R(s, 'agent-0', c);
+    assert.equal(w.status, 400, JSON.stringify(c) + ' → ' + JSON.stringify(w));
+  }
+});
+
+test('L7. tam, gdzie agent tylko proponuje, łatka staje się propozycją całej rzeczy na dzisiejszej wersji', async () => {
+  const { s, id, glowny } = await swiat();
+  const ob = await R(s, 'jozz', { co: 'poloz', rodzaj: 'obszar/1', obszar: null, cechy: { nazwa: 'Tylko propozycje', ile_wolno: 'proponowac' } });
+  const przen = s.rzecz(id);
+  assert.equal((await R(s, 'jozz', { co: 'poloz', rzecz: id, wersja: przen.wersja, rodzaj: 'tablica/1', obszar: ob.rzecz, cechy: przen.cechy })).ok, true);
+  const w = await R(s, 'agent-0', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A' } });
+  assert.equal(w.skutek, 'propozycja', JSON.stringify(w));
+  const p = s.rzecz(w.propozycja);
+  assert.equal(p.cechy.wersja, s.rzecz(id).wersja);
+  assert.equal(p.cechy.tresc.cechy.a, 'A');
+  assert.equal(p.cechy.tresc.cechy.nazwa, 'tablica');
+  void glowny;
+});

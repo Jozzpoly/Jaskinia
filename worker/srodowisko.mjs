@@ -1492,7 +1492,57 @@ export class Srodowisko {
     return idZ('klucz', nazwaRodzaju(rodzaj), JSON.stringify(ksztalt.klucz.map((n) => cechy[n])));
   }
 
+  // Łatka (17 XII 2026, P2 z osądu fundamentu Fable): ruch poloz z polem `zmiany` zamiast `cechy` niesie tylko zmienione
+  // pola ({pole: wartość}, null zdejmuje pole). Dom nakłada je na stan z chwili zapisu i dalej idzie zwykłą drogą (kształt,
+  // prawo w obszarze, propozycja). Bez tego trzydziestu agentów z wersja "dowolna" dostawało trzydzieści razy „ok”,
+  // a zostawało jedno pole (latka.test.mjs, L1). Przy starym odczycie (wersja mniejsza niż dzisiejsza) dom liczy, które
+  // pola zmieniły się od tamtej wersji; gdy łatka rusza tę samą grupę pól, odmawia 409 z dzisiejszym stanem grupy, bo
+  // dwa „rozłączne” pola bywają jedną całością (cios Neona: grawitacja i bryły). Grupy mówi kształt (cecha grupy);
+  // bez nich cała rzecz jest jedną grupą, czyli każda cudza zmiana daje 409 jak przy całej rzeczy.
+  // Czego nie umie: ponowienie tej samej łatki (ten sam op) po cudzej zmianie słyszy, że op należy do innej czynności.
+  _zLatki(kto, c, slad) {
+    const z = c.zmiany;
+    if (!z || typeof z !== 'object' || Array.isArray(z) || !Object.keys(z).length) return { blad: blad(400, 'zmiany: obiekt {cecha: nowa wartość} z co najmniej jedną cechą; null zdejmuje cechę') };
+    if ('cechy' in c) return { blad: blad(400, 'podaj cechy (cała rzecz) albo zmiany (tylko zmienione pola), nie jedno i drugie') };
+    if (!(typeof c.rzecz === 'string' && ID.test(c.rzecz))) return { blad: blad(400, 'zmiany dotyczą istniejącej rzeczy: podaj rzecz (identyfikator); nową rzecz kładzie się z cechy') };
+    if (!('wersja' in c) || !(Number.isInteger(c.wersja) || c.wersja === 'dowolna')) return { blad: blad(400, 'wersja: liczba z pola wersja Twojego odczytu albo "dowolna" (łatka nakłada się wtedy na dzisiejszy stan)') };
+    const bez = this._bezPrawa(kto, przezZ(slad));
+    if (bez) return { blad: bez };
+    const stara = this._oczy(kto, przezZ(slad))(c.rzecz);
+    if (!stara) return { blad: blad(404, `nie ma rzeczy ${c.rzecz}`) };
+    if ('rodzaj' in c && c.rodzaj !== stara.rodzaj) return { blad: blad(400, `łatka nie zmienia rodzaju (rzecz jest ${stara.rodzaj}); zmiana rodzaju idzie całą rzeczą (cechy)`) };
+    let wersja = c.wersja;
+    if (c.wersja === 'dowolna' || c.wersja === stara.wersja) wersja = stara.wersja;
+    else if (c.wersja < stara.wersja) {
+      const dawna = this.wersja(stara.id, c.wersja);
+      if (!dawna) return { blad: blad(409, `ta rzecz nie miała wersji ${c.wersja}; odczytaj ją jeszcze raz`, { wersja: stara.wersja }) };
+      const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const pola = new Set([...Object.keys(dawna.cechy), ...Object.keys(stara.cechy)]);
+      const zmienione = [...pola].filter((p) => !rowne(dawna.cechy[p], stara.cechy[p])).sort();
+      const k = this.ksztaltDla(stara.rodzaj);
+      const grupy = k && Array.isArray(k.grupy) ? k.grupy.filter((g) => Array.isArray(g)) : null;
+      // bez grup w kształcie cała rzecz jest jedną grupą; z grupami pole spoza nich jest grupą samo dla siebie
+      const grupa = (p) => (grupy ? (grupy.find((g) => g.includes(p)) || [p]) : [...pola, ...Object.keys(z)]);
+      const zderzone = new Set();
+      for (const p of Object.keys(z)) for (const q of grupa(p)) if (zmienione.includes(q)) for (const r of grupa(p)) zderzone.add(r);
+      if (zderzone.size) {
+        const teraz = Object.fromEntries([...zderzone].sort().filter((p) => p in stara.cechy || p in dawna.cechy).map((p) => [p, stara.cechy[p] ?? null]));
+        return { blad: blad(409, `od Twojego odczytu (wersja ${c.wersja}) ktoś zmienił ${zmienione.join(', ')}, a to ta sama grupa pól co Twoja zmiana; odczytaj dzisiejszy stan i zdecyduj jeszcze raz`, { wersja: stara.wersja, zmienione_od_odczytu: zmienione, teraz }) };
+      }
+      wersja = stara.wersja;
+    }
+    const cechy = { ...stara.cechy };
+    for (const [p, v] of Object.entries(z)) { if (v === null) delete cechy[p]; else cechy[p] = v; }
+    const { zmiany: _pomin, ...reszta } = c;
+    return { c: { ...reszta, rodzaj: stara.rodzaj, cechy, wersja } };
+  }
+
   async _poloz(kto, c, slad) {
+    if (c && 'zmiany' in c) {
+      const l = this._zLatki(kto, c, slad);
+      if (l.blad) return l.blad;
+      c = l.c;
+    }
     // Wartość pokrętła bez podanego zasięgu dotyczy całego Miejsca: zasięgiem jest obszar główny. Dopisujemy go tu,
     // przed wszystkim innym, żeby ponowienie tej samej czynności dawało tę samą treść.
     if (c.rodzaj === 'wartosc/1' && c.cechy && typeof c.cechy === 'object' && !Array.isArray(c.cechy) && (c.cechy.zasieg === undefined || c.cechy.zasieg === null) && this.r.meta('obszar_glowny'))
