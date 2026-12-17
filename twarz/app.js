@@ -375,7 +375,7 @@ function parcelMap(width, height) {
         const fs = Math.max(11, Math.min(PARCEL_CAP(), Math.max(Math.sqrt(w * hh) / 6.2, Math.min(w / 7.5, hh / 2.6))));
         const t = s('text', { class: 'pname', x: x + 8, y: y + 6 + fs * 0.92, 'font-size': fs, fill: txtCol, text: r.short });
         const badge = fsev.length && w > 46 && hh > 34;
-        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, nob: hasNo ? 1 : 0 });
+        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, nob: hasNo && r.pages && w > 90 && r.life !== 'zakończone' ? 1 : 0 }); // nob: the bottom corner holds the ▶ (the number left it, 17 Dec)
         p.append(t);
         if (badge) {
           const worst = fsev.some(f => f.sev === 'high') ? 'high' : 'mid';
@@ -387,11 +387,9 @@ function parcelMap(width, height) {
           if (w > 112) p.append(s('text', { class: 'pmeta', x: x + 8, y: y + hh, fill: subCol, text: pl(r.commits, 'commit', 'commity', 'commitów') }));
         }
       }
-      if (hasNo) {
-        p.append(s('text', { class: 'pno', x: x + w - 7, y: y + hh - 7, 'text-anchor': 'end', fill: subCol, text: 'nr ' + r.no }));
-        const noW = String(r.no).length * 6 + 16;
-        if (r.pages && w > 90 && r.life !== 'zakończone') p.append(s('path', { class: 'pplay', d: `M${x + w - 7 - noW - 12} ${y + hh - 16} l7 4 l-7 4 z`, fill: subCol }));
-      }
+      // the founding number stands in the plot's tip, not on the plot: his word, 17 Dec 16:44 (through Muse in the house):
+      // „Dla mnie nie przekszuje to istotnej informacji powinno być ukryte”; the ▶ of a GitHub Pages site takes its corner
+      if (hasNo && r.pages && w > 90 && r.life !== 'zakończone') p.append(s('path', { class: 'pplay', d: `M${x + w - 16} ${y + hh - 16} l7 4 l-7 4 z`, fill: subCol }));
       if (live.pushed[r.name]) p.append(s('circle', { class: 'live-dot', cx: x + w - 10, cy: y + hh - 24, r: 4 }));
       parcels.push({ el: p, r, x, y, w, h: hh });
       g.append(p);
@@ -521,7 +519,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       for (const mt of metas) {
         mt.style.display = '';
         mt.setAttribute('y', yy.toFixed(1));
-        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 62;
+        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 26; // only the ▶ stands there now (17 Dec)
         if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
         yy += 15.5;
       }
@@ -738,7 +736,7 @@ function panoramaView() {
       h('div', { class: 'ticks' }, ['24 h', '3 dni', '7 dni', '14 dni', '30 dni', 'dawniej'].map(t => h('span', { text: t })))),
     h('div', { class: 'legend-notes' },
       h('span', null, h('i', { class: 'sw-empty', 'aria-hidden': 'true' }), 'puste repo'),
-      h('span', null, 'Wielkość działki rośnie z liczbą commitów (pierwiastek). ', h('b', { text: 'nr' }), ' to kolejność założenia, ▶ to strona GitHub Pages.')));
+      h('span', null, 'Wielkość działki rośnie z liczbą commitów (pierwiastek). ', 'Numer kolejności założenia stoi w dymku działki. ▶ to strona GitHub Pages.')));
   const facts = h('section', { class: 'wrap facts', 'aria-label': 'Liczby estate’u' },
     fact(`${C.collected}/${C.expected}`, 'repo w danych', `${C.public} publicznych, ${C.private} prywatnych`),
     fact(fmt(T.commits), plural(T.commits, 'commit', 'commity', 'commitów'), 'ze wszystkich gałęzi'),
@@ -1670,7 +1668,7 @@ function ridgeline(W) {
     g.append(s('path', { class: 'area', d, fill: `url(#${gid})` }));
     g.append(s('line', { x1: X(0), x2: X(nD - 1), y1: base + 0.5, y2: base + 0.5, stroke: 'var(--rule)' }));
     if (narrow) overlay.append(s('text', { class: 'rl halo', x: 2, y: base - 5, text: sr.r.short })); // on top of every ridge
-    else g.append(s('text', { class: 'rl', x: labelW - 10, y: base - 4, 'text-anchor': 'end', text: 'nr ' + sr.r.no + '  ' + sr.r.short }));
+    else g.append(s('text', { class: 'rl', x: labelW - 10, y: base - 4, 'text-anchor': 'end', text: sr.r.short })); // the number lives in the tip (17 Dec)
     if (rightW) g.append(s('text', { class: 'rn', x: W - 2, y: base - 4, 'text-anchor': 'end', text: fmt(sr.r.commits) }));
     g.append(s('rect', { x: 0, y: base - rowH, width: W, height: rowH, fill: 'transparent' }));
     g.addEventListener('pointermove', e => {
@@ -1678,7 +1676,7 @@ function ridgeline(W) {
       const j = Math.max(0, Math.min(nD - 1, Math.round((k - labelW) / (W - labelW - rightW - 8) * (nD - 1))));
       const dd = new Date((t0 + j * DAY) * 1000);
       $$('.ridge.on', svg).forEach(x => x.classList.remove('on')); g.classList.add('on');
-      tip(e, [h('div', { class: 'tt', text: sr.r.short }), h('div', { class: 'ts', text: `${DF.format(dd)}: ${pl(sr.raw[j], 'commit', 'commity', 'commitów')}` }), h('div', { class: 'tm', text: `założone ${day(sr.r.first_ts)} · razem ${pl(sr.r.commits, 'commit', 'commity', 'commitów')}` })]);
+      tip(e, [h('div', { class: 'tt', text: sr.r.short }), h('div', { class: 'ts', text: `${DF.format(dd)}: ${pl(sr.raw[j], 'commit', 'commity', 'commitów')}` }), h('div', { class: 'tm', text: `nr ${sr.r.no} · założone ${day(sr.r.first_ts)} · razem ${pl(sr.r.commits, 'commit', 'commity', 'commitów')}` })]);
     });
     g.addEventListener('pointerleave', () => { g.classList.remove('on'); untip(); });
     g.addEventListener('click', () => go(routeFor(sr.r.name)));
