@@ -129,6 +129,8 @@ function sluchaj(d) {
   odcisk = (d.estate.zrodla && d.estate.zrodla.odcisk) || null;
   if (typeof WebSocket !== 'function' || !/^https?:$/.test(location.protocol)) return;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !(kanal && kanal.readyState <= 1)) { proba = 0; polacz(); } });
+  // wejście drzwiami właściciela w otwartej karcie: odnów WebSocket, żeby od razu przyszła sesja i lista obecnych (dzwonki)
+  document.addEventListener('jk:wlasciciel', () => { proba = 0; if (kanal) { try { kanal.close(); } catch {} } else polacz(); });
   polacz();
 }
 
@@ -187,6 +189,7 @@ async function start() {
   }
   dane.estate.zrodla.blad_domu = bladDomu;
   uruchom(dane);
+  if (spis.status === 'fulfilled') sluchaj(dane);
 }
 
 start();
