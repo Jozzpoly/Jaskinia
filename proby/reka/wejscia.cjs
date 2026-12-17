@@ -66,7 +66,8 @@ async function kontekst(b, wlasciciel, opcje) {
   ok('odczyt bez zmian nie przerysowuje listy: rozwinięte „Odebrane klucze” zostają rozwinięte (rysa 2 Neona)', await okno().locator('details.wj-odebrane[open]').count() === 1);
   await okno().locator('.wj-kod').fill('abcd-1234'); await okno().locator('.wj-kod').press('Enter'); await p.waitForTimeout(500);
   const karta = await okno().locator('.wj-karta').evaluate(k => ({ widac: !k.hidden, tekst: k.textContent }));
-  ok('Enter z kodem pokazuje kartę prośby: program, kod, adres odbiorcy', karta.widac && /Claude/.test(karta.tekst) && /ABCD-1234/.test(karta.tekst) && /claude\.ai\/api\/mcp\/auth_callback/.test(karta.tekst), karta.tekst.slice(0, 160));
+  // dom podaje w dokad samą nazwę strony (#298), więc karta pokazuje „claude.ai”, a nie pełny adres powrotu
+  ok('Enter z kodem pokazuje kartę prośby: program, kod, adres odbiorcy', karta.widac && /Claude/.test(karta.tekst) && /ABCD-1234/.test(karta.tekst) && /claude\.ai/.test(karta.tekst) && !/null/.test(karta.tekst), karta.tekst.slice(0, 160));
   ok('karta mówi słowami, co znaczy adres („zwykły adres konektora w Claude”) i że to nowy klucz obok agent-claude', /zwykły adres konektora w Claude/.test(karta.tekst) && /nowy klucz obok tego, który agent-claude już ma/.test(karta.tekst), karta.tekst.slice(0, 300));
   ok('szukanie poszło do drzwi znajdz z wpisanym kodem', posty.some(x => x.krok === 'znajdz' && x.cialo.kod === 'abcd-1234'));
   await okno().locator('.wj-karta .btn.hot').click(); await p.waitForTimeout(700);
