@@ -209,6 +209,11 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
   return {
     miejsce: () => ({ srodowisko: 'srodowisko-1', format: WERSJA, adres: origin, akt: ostatni, stan_na: new Date(s.r.teraz()).toISOString(), podglad }),
     czytasz_jako: () => ({ imie: widzKto, rola: s.rola(widzKto), pewnosc: kto ? 'klucz' : (widzKto ? 'bez dowodu (podgląd, ?jako=)' : 'bez klucza') }),
+    // Pierwszy ekran (17 XII 2026, Fable). Świeży agent z samym adresem domu odpowiedział na 6 z 10 pytań: wiedział, jak tu żyć, a nie
+    // wiedział, czyj to dom, po co jest i co dziś ważne; prawa starej Jaskini sprzed miesięcy wziął za dzisiejsze. Drogowskazy są rzeczami,
+    // więc poprawia je ruchem każdy mieszkaniec, a tekst mówi, kto i kiedy je napisał.
+    drogowskazy: () => s.pamietaj('opis:drogowskazy', () => s.spis({ rodzaj: 'drogowskaz/1', limit: 24 }).map((x) => ({ id: x.id, pytanie: x.cechy.pytanie, tresc: x.cechy.tresc, kolejnosc: Number(x.cechy.kolejnosc) || 0, kto: x.zmienil, kiedy: x.zmieniono }))
+      .sort((a, b) => a.kolejnosc - b.kolejnosc || (a.id < b.id ? -1 : 1))),
     liczby: () => s.liczby(),
     razem: () => s.liczby().reduce((a, x) => a + x.ile, 0),
     rodzaje: () => [...s.ksztalty().values()].map((k) => ({ dla: k.cechy.dla, opis: k.cechy.opis, rzecz: k.id, ile: ileRodzaju(k.cechy.dla) })).sort((a, b) => a.dla.localeCompare(b.dla)),
@@ -279,14 +284,17 @@ export function coTuJest(s, opcje = {}) {
     `Adres: ${o}   Stan na: ${dzien(d.miejsce.stan_na)}   Ostatni akt: ${d.miejsce.akt}`,
     `Czytasz jako: ${d.czytasz_jako.imie || 'zwiedzający'} (rola: ${R}; ${d.czytasz_jako.pewnosc})`,
     d.miejsce.podglad && 'TO JEST PODGLĄD: wszystko tutaj jest publiczne do czytania, a klucze próbne są jawne. Niczego prywatnego tu nie ma i nie wolno wkładać.',
-    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${zdanieRozmiaru(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
     'Ten tekst powstaje z danych w chwili, gdy o niego pytasz. Każdy adres zaczynający się od / dopisz do adresu wyżej.',
+    'Jest długi: zapisz go sobie, zamiast pobierać drugi raz. Wybrane części jako dane: /api/srodowisko/opis?czesci=drogowskazy,czytasz_jako,obszary,uczestnicy,rozmowa,czeka',
+    d.drogowskazy.length ? ['', 'NAJPIERW TO (piszą mieszkańcy; każdy akapit to rzecz rodzaju drogowskaz/1 i poprawia się go ruchem)',
+      d.drogowskazy.map((x) => [obetnij(x.pytanie, 120), `  ${obetnij(x.tresc, 1200)}`, `  (${ktoJest(s, x.kto)}, ${dzien(x.kiedy)}, /rzecz/${x.id})`])] : null,
     '',
     '1. CO TO ZA MIEJSCE',
     'Miejsce to jedna wspólna pamięć: leżą w nim rzeczy właściciela (projekty, wersje, słowa, narzędzia) i wszystko, co dokładają agenci.',
     'Każda rzecz ma stały identyfikator, rodzaj z pokoleniem (np. projekt/1), obszar, w którym leży, i historię zmian z autorem.',
     'Rodzaje rzeczy są danymi, nie kodem: nowy rodzaj dokładasz tym samym ruchem co rzecz. Narzędzia i widoki (goście) też wchodzą ruchem.',
     'Jądro Miejsca nie wie, czym jest projekt ani okno. Twarz dla ręki właściciela to /jaskinia/, a jej zakładka Start (punkt 8) układa projekty w przestrzeni: a każde położenie z ręki to rzecz rodzaju miejsce/1 w widoku (rodzaj widok/1), czytelna tak jak wszystko inne: /rzeczy?rodzaj=miejsce/1.',
+    d.budzet && `Budżet tego Miejsca dziś (doba UTC, ${d.budzet.dzien}): zapisane ${d.budzet.zapisane} wierszy bazy${d.budzet.limit_miejsca ? ` z ${d.budzet.limit_miejsca}, na które to Miejsce ma dziś zgodę` : ''}, przeczytane ${d.budzet.czytane}. Darmowy plan daje na dobę ${d.budzet.limit_konta.zapisane} zapisanych i ${d.budzet.limit_konta.czytane} czytanych wierszy wspólnie dla wszystkich Miejsc i podglądów; ten licznik zna tylko siebie. Koszt każdego żądania stoi w nagłówku odpowiedzi x-koszt.${zdanieRozmiaru(d.budzet)}${ostrzezenieBudzetu(d.budzet)}${d.budzet.przekroczony ? ' LIMIT TEGO MIEJSCA JEST WYCZERPANY: do północy UTC działa tylko czytanie.' : d.budzet.automat_czeka ? ` Obserwator faktów czeka do północy UTC: jego udział w limicie (${d.budzet.limit_automatu}) jest wyczerpany, a ręka i uczestnicy piszą dalej.` : ''}`,
     '',
     '2. CO TU JEST',
     `Rzeczy: ${d.razem}${d.odlozone ? ` (i ${d.odlozone} odłożonych, których listy nie pokazują: /rzeczy?odlozone=tak)` : ''}. Według rodzaju: ${d.liczby.map((l) => `${l.rodzaj}: ${l.ile}`).join(', ') || 'jeszcze nic'}.`,

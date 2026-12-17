@@ -191,6 +191,22 @@ test('gość: kod jest zapisem, wychodzi w piaskownicy, a rzecz gościa go wskaz
   assert.equal(s.kodGoscia(przyklad.zapis), null, 'zapis, który nie jest kodem, nie wyjdzie tą drogą');
 });
 
+test('pierwszy ekran: drogowskazy mieszkańców stoją nad wszystkim, w swojej kolejności, z autorem, i zmieniają się ruchem', async () => {
+  const { s } = await swiat();
+  const o = { origin: 'https://przyklad.test' };
+  assert.doesNotMatch(coTuJest(s, o), /NAJPIERW TO/, 'dom bez drogowskazów nie udaje, że je ma');
+  const b = await s.ruch('agent-probny', { op: op(), co: 'poloz', rodzaj: 'drogowskaz/1', cechy: { pytanie: 'Co jest teraz najważniejsze?', tresc: 'Najpierw dom.', kolejnosc: 2 } });
+  const a = await s.ruch('agent-probny', { op: op(), co: 'poloz', rodzaj: 'drogowskaz/1', cechy: { pytanie: 'Czyj to dom?', tresc: 'Próbnego właściciela.', kolejnosc: 1 } });
+  assert.equal(a.skutek, 'polozone'); assert.equal(b.skutek, 'polozone');
+  const t = coTuJest(s, o);
+  const gdzie = ['NAJPIERW TO', 'Czyj to dom?', 'Próbnego właściciela.', 'Co jest teraz najważniejsze?', '1. CO TO ZA MIEJSCE'].map((x) => t.indexOf(x));
+  assert.ok(gdzie.every((x) => x > 0) && gdzie.every((x, i) => !i || x > gdzie[i - 1]), 'kolejność: ' + gdzie.join(', '));
+  assert.match(t, /\(agent-probny, \d{4}-\d\d-\d\d \d\d:\d\d UTC, \/rzecz\/[0-9a-z]{26}\)/);
+  const zmiana = await s.ruch('agent-a', { op: op(), co: 'poloz', rzecz: a.rzecz, wersja: a.wersja, rodzaj: 'drogowskaz/1', cechy: { pytanie: 'Czyj to dom?', tresc: 'Poprawione inną ręką.', kolejnosc: 1 } });
+  assert.equal(zmiana.skutek, 'polozone', 'inny mieszkaniec poprawia drogowskaz bez pytania');
+  assert.deepEqual(opisDane(s, o, ['drogowskazy']).drogowskazy.map((x) => [x.kto, x.tresc]), [['agent-a', 'Poprawione inną ręką.'], ['agent-probny', 'Najpierw dom.']]);
+});
+
 test('samowyjaśnianie powstaje z danych: zmienia się po ruchu i po zmianie ustawienia', async () => {
   const { s, nowe } = await swiat();
   const o = { origin: 'https://przyklad.test', podglad: true, kluczProbny: 'klucz-probny-jawny' };

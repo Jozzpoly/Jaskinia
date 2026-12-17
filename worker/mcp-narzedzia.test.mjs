@@ -24,7 +24,7 @@ const zad = (s, sciezka, { kto = 'agent-a', metoda = 'GET', cialo } = {}) => obs
 test('MN1. lista narzędzi zaczyna się od opisu i kształtów; przywitanie mówi, od czego zacząć i skąd wziąć wymagane cechy', async () => {
   const srv = utworzSerwer({ adres: 'https://proba.example', fetchFn: async () => new Response('{}') });
   const init = await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
-  assert.match(init.result.instructions, /Zacznij od jaskinia_opis z czesci=czytasz_jako,obszary/);
+  assert.match(init.result.instructions, /Zacznij od jaskinia_opis z czesci=drogowskazy,czytasz_jako,obszary/);
   assert.match(init.result.instructions, /jaskinia_ksztalty z rodzaj=<rodzaj> podaje wymagane cechy/);
   assert.match(init.result.instructions, /null to obszar główny/);
   const lista = (await srv.obsluz({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).result.tools;
