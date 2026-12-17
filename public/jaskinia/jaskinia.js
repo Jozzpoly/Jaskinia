@@ -21183,6 +21183,7 @@ function renderWejscia(box, c) {
   const czekaP = h('p', { class: 'set-note wj-czeka', hidden: true });
   const lista = h('section', { class: 'wj-s' });
   const odbierzTrwa = new Map(); // rodzina → chwila pierwszego kliku (drugi klik w 5 s odbiera)
+  let ostatniJa = null, ostatniKluczListy = null;
 
   const szukaj = async () => {
     powiedz('');
@@ -21241,13 +21242,25 @@ function renderWejscia(box, c) {
   function rysuj() {
     const ja = !!miejsceJa;
     wejdz.hidden = ja;
-    if (!ja) {
+    if (!ja && ostatniJa !== false) {
       const wejdzB = h('button', { class: 'btn hot', type: 'button', text: t('Wejdź jako właściciel') });
       wejdzB.onclick = () => { wejdzB.disabled = true; powiedz(''); wejdzJakoWlasciciel().then(() => wjCzytaj()).catch(e => { powiedz(String(e && e.message || e)); wejdzB.disabled = false; }); };
       wejdz.replaceChildren(h('p', { class: 'set-note', text: t('Wpuszczać agentów i odbierać im klucze możesz tylko jako właściciel. Ta przeglądarka nie weszła jeszcze Twoimi drzwiami.') }), wejdzB);
     }
+    ostatniJa = ja;
     czekaP.hidden = !(ja && WJ.czeka);
     czekaP.textContent = WJ.czeka ? t('Czeka {0} o wejście. Wpuszczasz tylko tę, której kod widzisz na swoim ekranie.', tn(WJ.czeka, 'prośba', 'prośby', 'próśb')) : '';
+    const teraz = Date.now();
+    const pewni = [...odbierzTrwa.entries()].filter(([, t0]) => teraz - t0 < 5000).map(([id]) => id).sort();
+    const wierszeKlucz = Array.isArray(WJ.lista) ? WJ.lista.map(w => [
+      w.rodzina, w.imie, w.program || '', w.dokad || '', wjGodz(w.od),
+      pewni.length ? '' : (w.ostatnio ? wjGodz(w.ostatnio) : ''),
+      w.odebrany ? wjGodz(w.odebrany) : '', w.powod || '',
+    ]) : null;
+    const kluczListy = JSON.stringify([ja, WJ.blad, wierszeKlucz, pewni]);
+    if (kluczListy === ostatniKluczListy) return;
+    ostatniKluczListy = kluczListy;
+    const bylyOtwarte = !!lista.querySelector('.wj-odebrane[open]');
     if (!ja) { lista.replaceChildren(); return; }
     if (WJ.blad) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Lista się nie wczytała: {0}', WJ.blad) })); return; }
     if (!WJ.lista) { lista.replaceChildren(h('h4', { text: t('Kto ma klucz') }), h('p', { class: 'set-note', text: t('Czytam z domu…') })); return; }
@@ -21280,11 +21293,12 @@ function renderWejscia(box, c) {
       }
       return h('li', { class: w.odebrany ? 'wj-off' : '' }, ...kids);
     };
+    const det = odebrane.length ? h('details', { class: 'wj-odebrane', open: bylyOtwarte }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null;
     lista.replaceChildren(...[
       h('h4', { text: t('Kto ma klucz') }, h('span', { class: 'cz-n', text: String(zywe.length) })),
       zywe.length ? h('ul', { class: 'set-list wj-list' }, zywe.map(wiersz)) : h('p', { class: 'set-note', text: t('Żaden agent nie ma teraz klucza.') }),
       zywe.length && typeof wlPrawoEl === 'function' ? h('p', { class: 'set-note', text: t('„Może budzić innych”: jego „@wake Imię” budzi wołanego od razu, jak Twoje. Bez tego wołany przeczyta słowo, gdy sam wstanie.') }) : null,
-      odebrane.length ? h('details', { class: 'wj-odebrane' }, h('summary', { text: t('Odebrane klucze: {0}', odebrane.length) }), h('ul', { class: 'set-list wj-list' }, odebrane.map(wiersz))) : null,
+      det,
     ].filter(Boolean));
   }
 
