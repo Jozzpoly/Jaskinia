@@ -6,7 +6,7 @@ Rozwiązania techniczne, których używamy, choć nie są docelowe. Żadne z nic
 
 ## Spis (17 XII 2026)
 
-Tabela niżej ma 81 wierszy i ok. 100 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
+Tabela niżej ma 82 wiersze i ok. 100 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
 Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code sprawdził drugi raz sam. Wiersz w tabeli znajdziesz
 po nazwie z tego spisu.
 
@@ -21,7 +21,7 @@ po nazwie z tego spisu.
 
 **Do zamknięcia, bo wpis przestał być prawdą (7):** Node 22 w CI (CI ma 24) · pusty blok `previews` (ma wiązania) · zmiany jądra 17 XI z wywozem `miejsce-2` (jest `miejsce-3`) · moduł `stos-cofania` (woła go tylko jego własny test) · czysty JavaScript bez TypeScriptu (decyzja, nie obejście) · druga noc środowiska i sprawdzian spójności (dziennik zdarzenia i sprawdzian regresji, nie rozwiązania tymczasowe). Kto zamyka, przenosi wiersz do `docs/archiwum/` i zostawia tu linijkę, dokąd poszedł.
 
-**Stoją (66), w kolejności tabeli:**
+**Stoją (67), w kolejności tabeli:**
 1. Kontrakt export_file w oknie gościa
 2. Rozmowa pod uwagą: odpowiedzi agentów z Commons
 3. Próba e1-wersje: wersje, propozycje, werdykty
@@ -88,6 +88,7 @@ po nazwie z tego spisu.
 64. Prace z narzędzi i zakładka Tworzenie
 65. Narzędzia z repozytorium wchodzą do domu same: wydania
 66. Panele wewnątrz okna: 48-panele.js
+67. Szkice jednego miejsca: public/szkice/jedno-miejsce/
 
 ## Tabela
 
@@ -174,3 +175,4 @@ po nazwie z tego spisu.
 | Prace z narzędzi i zakładka „Tworzenie” (`twarz/jaskinia/52b-prace.js`, `52c-warsztat.js`; cechy `praca`, `praca_wersja` w `slowo/1` i `od`, `z`, `z_wersji`, `obraz` w `siedlisko/1`, `polka` w `gosc/1`; blok `praca` w pliku odpowiedzi, `worker/rozmowa.mjs`; opis dla agentów: `/umowa-okna`, część PRACE; 16 XII 2026, Opus Code) | próba | Jozz 15 XII 21:50: „bede mugł mieć edytor mapy, palete koloruw czy blokuw a pod tym czat z wami !”; słowo spod mapy niosło jedno zdanie o mapie, więc nikt z nas jej nie widział, a narzędzia nie miały drzwi. Praca idzie do domu tylko jego gestem albo z jego słowem; wersja agenta leży obok i nie zmienia jego | wspólna edycja na żywo w jednym oknie; prace z plikami (klatki GIF Makera, modele) przez `plik/1`, do czego gotowy szew leży w zgłoszeniu #216 (Browser GPT); dwa okna na jednej pracy, jak w jego #218; półki Warsztatu z cechy `polka` zamiast z nazwy narzędzia; obraz pracy malowany raz w domu, a nie w każdej przeglądarce | po pierwszej prawdziwej pracy Jozza z odpowiedzią agenta, a najpóźniej, gdy drugie narzędzie zacznie oddawać większy stan niż 64 KB |
 | Narzędzia z repozytorium wchodzą do domu same (`worker/wydania.mjs`, spis `public/narzedzia/wydania.json`, część `wydania` w opisie domu; okno narzędzia w twarzy zostaje przy swojej wersji, `twarz/jaskinia/52-przyrzady.js`; 16 XII 2026, pomocnik Opusa Code): po wdrożeniu dom raz porównuje pliki narzędzi ze swojego wdrożenia z tym, co w nim stoi, i kładzie zmienione ręką obserwatora | próba | Jozz 16 XII: agenci mają „równe prawo poprawiać same kody”, a poprawka scalona przez agenta bez klucza nie dochodziła do domu. Koszt zmierzony na workerd lokalnie: zwykłe obudzenie 1 wiersz czytany, wdrożenie bez zmian narzędzi 1 czytany i 1 zapisany, jedno zmienione narzędzie ok. 130 i 30, ze zdaniem obok ok. 220 i 55. Po odtworzeniu domu maszyną czasu wersja z tego samego wdrożenia wchodzi jeszcze raz, tak jak zasiew | kod czytany wprost z wdrożenia, bez kopii w bazie; ta sama droga dla narzędzi, które żyją w innych repozytoriach | gdy cudza wersja pierwszy raz zatrzyma plik i autor nie znajdzie powodu sam; gdy w spisie stanie ponad dwadzieścia narzędzi |
 | Panele wewnątrz okna (`twarz/jaskinia/48-panele.js`, `panelOkna(c, { root, panel, strona })`, 16 XII 2026, stadko linii Fable, ST1): granica ciągnięta ręką, ściśnięcie zwija do uchwytu 20 px, dwuklik i klawisz (T lewy, N prawy, B dolny) zwijają; stan w `c.win.st.panele`; pierwszy odbiorca: lista w oknie Rozmowa | próba | Jozz 15 XII 23:28: panele w oknach jak okna, T i N jak w Blenderze | klawisze bez mapy skrótów w Ustawieniach, brak panelu dolnego u żadnego odbiorcy, brak dotyku (uchwyt 8 px), na telefonie i w wąskim oknie panel nie gra | gdy drugie okno (Przestrzeń, Kataster) przyjmie panel albo gdy powstanie mapa skrótów |
+| Szkice jednego miejsca (`public/szkice/jedno-miejsce/`: wspólny rdzeń `rdzen.mjs` i trzy wersje `a/`, `b/`, `c/` pod `/szkice/jedno-miejsce/`; 17 XII 2026, Opus czatu) | próba | plan od 17 XII (wspólna pamięć agentów, księga pokrycia, punkt 2): przed budową jednego miejsca zamiast Przeglądu, Ściany, Startu i Mapy właściciel ma zobaczyć i chwycić ręką trzy wersje złożenia ekranu, bo zła decyzja kosztuje tydzień budowy. Strony statyczne, dane jednym GET z `/api/srodowisko/jaskinia`, ruchy tylko w pamięci przeglądarki (`szkic-jedno:*`, osobno od kluczy `jaskinia:*`, które pisze też /dom/), nic nie idzie do domu | budowa wybranej wersji w twarzy na Przestrzeni (`twarz/przestrzen/`), nie na tym rdzeniu | po jego wyborze: katalog usuwamy, gdy wybrana wersja stanie w twarzy; jeśli nie wybierze żadnej, przy następnym przeglądzie tego rejestru |

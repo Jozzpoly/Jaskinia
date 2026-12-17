@@ -1,0 +1,176 @@
+/* Szkice jednego miejsca (Opus czatu, 17 XII 2026). Status: próba do wyboru, nie część Jaskini (TYMCZASOWE.md).
+   Barwy życia i tła to te same wartości co motyw „jaskinia” twarzy (twarz/jaskinia.css): zieleń żyje, stygnie do błękitu
+   i do tła; bursztyn to ręka; czerwień tylko ostrzega. */
+@import url(/kroje/archivo.css);
+
+:root {
+  color-scheme: light;
+  --ground: #e9edf2; --ground-2: #f3f5f8; --plate: #fbfcfd; --plate-2: #eef1f5; --rule: #d3d9e2; --rule-2: #b9c1cd;
+  --ink: #1d2433; --ink-2: #3a4152; --ink-3: #636b7d;
+  --g5: #0b6b36; --g4: #23894c; --g3: #5fb27f; --g2: #94cfbf; --g1: #bcd2e6; --g0: #dfe5ee;
+  --gk5: #ffffff; --gk4: #ffffff; --gk3: #082414; --gk2: #0a2a24; --gk1: #12233a; --gk0: #1d2738;
+  --gs5: rgba(255,255,255,.84); --gs4: rgba(255,255,255,.84); --gs3: rgba(8,36,20,.74); --gs2: rgba(10,42,36,.72); --gs1: rgba(18,35,58,.7); --gs0: rgba(29,39,56,.66);
+  --hand: #b86e00; --att: #d22c43; --cold: #9fb0c6;
+  --cien: 0 1px 2px rgba(20,30,50,.10), 0 6px 18px rgba(20,30,50,.10);
+  --f-imie: 'Archivo Variable', 'Arial Narrow', system-ui, sans-serif;
+  --f-tekst: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-znak: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0e111c; --ground-2: #121626; --plate: #171c2e; --plate-2: #1f2539; --rule: #262e47; --rule-2: #38425f;
+    --ink: #e9ebf3; --ink-2: #aeb4cb; --ink-3: #79809d;
+    --g5: #8af5a8; --g4: #45d483; --g3: #1fa56b; --g2: #1c827a; --g1: #2a6189; --g0: #1e2640;
+    --gk5: #062615; --gk4: #04210f; --gk3: #03190c; --gk2: #effcfa; --gk1: #eef5ff; --gk0: #e9ebf3;
+    --gs5: rgba(6,38,21,.72); --gs4: rgba(4,33,15,.72); --gs3: rgba(3,25,12,.74); --gs2: rgba(239,252,250,.8); --gs1: rgba(238,245,255,.78); --gs0: #aeb4cb;
+    --hand: #f2b14b; --att: #ff5d6c; --cold: #34476d;
+    --cien: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0e111c; --ground-2: #121626; --plate: #171c2e; --plate-2: #1f2539; --rule: #262e47; --rule-2: #38425f;
+  --ink: #e9ebf3; --ink-2: #aeb4cb; --ink-3: #79809d;
+  --g5: #8af5a8; --g4: #45d483; --g3: #1fa56b; --g2: #1c827a; --g1: #2a6189; --g0: #1e2640;
+  --gk5: #062615; --gk4: #04210f; --gk3: #03190c; --gk2: #effcfa; --gk1: #eef5ff; --gk0: #e9ebf3;
+  --gs5: rgba(6,38,21,.72); --gs4: rgba(4,33,15,.72); --gs3: rgba(3,25,12,.74); --gs2: rgba(239,252,250,.8); --gs1: rgba(238,245,255,.78); --gs0: #aeb4cb;
+  --hand: #f2b14b; --att: #ff5d6c; --cold: #34476d;
+  --cien: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 13px/1.4 var(--f-tekst); overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; }
+
+/* ---------- pasek szkicu: mały i ściśnięty (jego 18 X: duże środowiska mają małe UI) ---------- */
+.sz-pasek { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--ground-2); border-bottom: 1px solid var(--rule); white-space: nowrap; min-width: 0; }
+.sz-pasek .sz-znak { font-family: var(--f-imie); font-weight: 820; font-stretch: 118%; font-size: 15px; letter-spacing: .01em; }
+.sz-pasek .sz-wersja { font-size: 12px; color: var(--ink-3); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1700px) { .sz-pasek .sz-pre { display: none; } }
+@media (max-width: 1280px) { .sz-pasek .sz-wersja { display: none; } }
+.sz-pasek .sz-wersja b { color: var(--ink); font-weight: 650; }
+.sz-pasek .sz-miejsce { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+.sz-pasek .sz-prawo { display: flex; align-items: center; gap: 4px; }
+.sz-g { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 4px 8px; cursor: pointer; color: var(--ink-2); font-size: 12.5px; text-decoration: none; }
+.sz-g:hover { background: var(--plate-2); color: var(--ink); }
+.sz-g:focus-visible, .sz-chip:focus-visible, .sz-szukaj:focus-visible, .sz-suwak input:focus-visible { outline: 2px solid var(--hand); outline-offset: 1px; }
+.sz-g[aria-pressed="true"] { background: var(--plate); border-color: var(--rule-2); color: var(--ink); }
+
+/* przełącznik Ściana ⟷ Przegląd: szybki (klik w słowo albo K) i gładki (suwak), oba naraz */
+.sz-suwak { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.sz-suwak button { border: 0; background: transparent; cursor: pointer; padding: 3px 4px; border-radius: 5px; color: var(--ink-3); font-weight: 600; }
+.sz-suwak button.wl { color: var(--ink); }
+.sz-suwak input { width: 104px; accent-color: var(--hand); }
+.sz-kbd { font-family: var(--f-znak); font-size: 10.5px; color: var(--ink-3); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; }
+
+.sz-szukaj { width: 170px; min-width: 0; border: 1px solid var(--rule); background: var(--plate); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; outline: none; }
+.sz-chipy { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+.sz-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--rule); background: var(--plate); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; color: var(--ink-2); }
+.sz-chip b { font-family: var(--f-znak); font-weight: 700; color: var(--ink); }
+.sz-chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.sz-chip[aria-pressed="true"] { border-color: var(--hand); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hand); }
+
+/* ---------- powierzchnia ---------- */
+.pw { position: relative; overflow: hidden; background: var(--ground); touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+.pw.niesie, .pw.niesie * { cursor: grabbing !important; }
+.pw.przesuwa, .pw.przesuwa * { cursor: move !important; }
+.pw-warstwa { position: absolute; inset: 0; pointer-events: none; }
+.pw-warstwa > .kf { pointer-events: auto; }
+.dz { position: absolute; border-radius: 7px; pointer-events: none; }
+.dz-nag { position: absolute; left: 0; top: 0; height: 22px; display: flex; align-items: baseline; gap: 6px; padding: 3px 6px 0 7px; pointer-events: auto; cursor: grab; font-size: 12px; white-space: nowrap; overflow: hidden; max-width: 100%; border-radius: 6px; }
+.dz-nag b { font-family: var(--f-imie); font-weight: 760; font-stretch: 100%; font-size: 13px; color: var(--ink); }
+.dz-nag span { color: var(--ink-3); font-size: 11.5px; }
+.dz-nag:hover { background: color-mix(in srgb, var(--plate) 70%, transparent); }
+.dz.ramka { border: 1px dashed var(--rule-2); background: color-mix(in srgb, var(--plate) 35%, transparent); }
+.dz.cel { box-shadow: inset 0 0 0 2px var(--hand); }
+
+.kf { position: absolute; border-radius: 5px; overflow: hidden; cursor: grab; background: var(--g0); color: var(--gk0); contain: layout paint; will-change: left, top, width, height; transition: opacity .18s, filter .18s; }
+.kf.z5 { background: var(--g5); color: var(--gk5); --drug: var(--gs5); }
+.kf.z4 { background: var(--g4); color: var(--gk4); --drug: var(--gs4); }
+.kf.z3 { background: var(--g3); color: var(--gk3); --drug: var(--gs3); }
+.kf.z2 { background: var(--g2); color: var(--gk2); --drug: var(--gs2); }
+.kf.z1 { background: var(--g1); color: var(--gk1); --drug: var(--gs1); }
+.kf.z0 { background: var(--g0); color: var(--gk0); --drug: var(--gs0); }
+.kf.pusto { background: repeating-linear-gradient(135deg, var(--plate) 0 5px, var(--plate-2) 5px 10px); color: var(--ink-3); --drug: var(--ink-3); box-shadow: inset 0 0 0 1px var(--rule); }
+.kf.pole { background: var(--plate); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-2); cursor: zoom-in; }
+.kf.pole.wyb { box-shadow: inset 0 0 0 2px var(--ink), var(--cien); }
+.kf .pole-nag { position: absolute; left: 7px; right: 7px; top: 3px; height: 20px; display: flex; gap: 6px; align-items: baseline; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.kf .pole-nag b { font-family: var(--f-imie); font-weight: 780; font-size: 13.5px; }
+.kf .pole-nag span { font-size: 11.5px; color: var(--ink-3); }
+.kf .pole-nag em { margin-left: auto; font-style: normal; font-size: 10.5px; color: var(--hand); font-family: var(--f-znak); }
+.kf.konc { background: radial-gradient(circle, var(--rule-2) 1px, transparent 1.3px) 0 0/7px 7px, var(--g0); }
+.kf.stale { box-shadow: var(--cien); }
+.kf.wyb { box-shadow: inset 0 0 0 2px var(--ink), var(--cien); }
+.kf.niesiona { z-index: 50; box-shadow: 0 14px 40px rgba(0,0,0,.28), inset 0 0 0 2px var(--hand); cursor: grabbing; }
+.kf.cel { box-shadow: inset 0 0 0 3px var(--hand); }
+.kf.gasnie { opacity: .16; filter: saturate(.3); }
+.kf.swieci { box-shadow: inset 0 0 0 2px var(--hand), 0 0 0 2px color-mix(in srgb, var(--hand) 40%, transparent); }
+.kf.duza { z-index: 40; cursor: default; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.kf .im { position: absolute; left: 8px; top: 6px; font-family: var(--f-imie); font-weight: 800; line-height: .98; letter-spacing: -.005em; white-space: pre; transform-origin: 0 0; pointer-events: none; }
+.kf .im.pion { writing-mode: vertical-rl; transform: rotate(180deg); transform-origin: 50% 50%; }
+.kf .zn { position: absolute; left: 8px; right: 8px; font-family: var(--f-znak); font-size: 11px; line-height: 1.35; color: var(--drug); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.kf .op { position: absolute; left: 8px; right: 8px; font-size: 12.5px; line-height: 1.35; color: var(--drug); pointer-events: none; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+.kf svg.isk { position: absolute; left: 8px; right: 8px; pointer-events: none; overflow: visible; }
+.kf svg.isk path { fill: none; stroke: currentColor; stroke-width: 1.3; opacity: .7; vector-effect: non-scaling-stroke; }
+.kf .ust { position: absolute; right: 5px; top: 5px; min-width: 17px; height: 17px; border-radius: 9px; background: #c98a12; color: #fff; font: 700 10.5px/17px var(--f-znak); text-align: center; padding: 0 4px; pointer-events: none; }
+.kf .ust.wys { background: var(--att); }
+.kf .rog { position: absolute; right: 6px; bottom: 4px; font-family: var(--f-znak); font-size: 10.5px; color: var(--drug); display: flex; gap: 7px; align-items: center; pointer-events: none; white-space: nowrap; }
+.kf .rog .gra { font-size: 10px; }
+.kf .wn { position: absolute; left: 0; right: 0; bottom: 0; overflow: auto; padding: 0 18px 16px; color: var(--ink); background: var(--plate); pointer-events: auto; cursor: auto; user-select: text; -webkit-user-select: text; }
+.kf .mini { position: absolute; border-radius: 3px; overflow: hidden; pointer-events: none; }
+.kf .mini span { position: absolute; left: 4px; top: 2px; font-family: var(--f-imie); font-weight: 760; white-space: nowrap; }
+
+.pw-ramka-zazn { position: absolute; border: 1px solid var(--hand); background: color-mix(in srgb, var(--hand) 10%, transparent); pointer-events: none; z-index: 60; }
+.pw-cien-l { position: absolute; border: 2px dashed var(--hand); border-radius: 6px; pointer-events: none; z-index: 5; }
+.pw-pusto { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); pointer-events: none; }
+.pw-zdanie { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--plate); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 12px; font-size: 12.5px; box-shadow: var(--cien); z-index: 70; pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.pw-zdanie.jest { opacity: 1; }
+
+/* menu pod prawym */
+.sz-menu { position: fixed; z-index: 200; min-width: 210px; background: var(--plate); border: 1px solid var(--rule-2); border-radius: 8px; box-shadow: var(--cien); padding: 4px; font-size: 13px; }
+.sz-menu button { display: flex; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 10px; border-radius: 5px; cursor: pointer; gap: 8px; justify-content: space-between; }
+.sz-menu button:hover, .sz-menu button:focus-visible { background: var(--plate-2); outline: none; }
+.sz-menu button[disabled] { color: var(--ink-3); cursor: default; }
+.sz-menu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 2px; }
+.sz-menu .sz-menu-n { padding: 4px 10px 2px; font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+
+/* karta projektu (wnętrze dużego kafla, okno Karty w A, nagłówek pola w C) */
+.karta { font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.karta .k-rytm { position: relative; width: 100%; height: 70px; margin: 2px 0 6px; }
+.karta .k-rytm svg { position: absolute; left: 0; right: 0; top: 14px; bottom: 0; width: 100%; height: calc(100% - 14px); display: block; }
+.karta .k-rytm span { position: absolute; top: 0; padding-left: 3px; font-size: 10.5px; color: var(--ink-3); font-family: var(--f-znak); }
+.kf .wn .karta { columns: 2 340px; column-gap: 28px; }
+.kf .wn .karta > * { break-inside: avoid; }
+.kf .wn .karta .k-rytm-w, .kf .wn .karta .k-znaki, .kf .wn .karta .k-akcje { column-span: all; }
+.karta h2 { font-family: var(--f-imie); font-weight: 820; font-stretch: 112%; font-size: 30px; line-height: 1.05; margin: 14px 0 4px; }
+.karta .k-znaki { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--ink-3); font-family: var(--f-znak); font-size: 11.5px; margin-bottom: 10px; }
+.karta .k-zycie i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.karta .k-akcje { display: flex; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
+.karta .k-akcje a { text-decoration: none; border: 1px solid var(--rule-2); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 12.5px; }
+.karta .k-akcje a.gra { background: var(--g4); color: var(--gk4); border-color: transparent; }
+.karta .k-et { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 2px; }
+.karta .k-et small { text-transform: none; letter-spacing: 0; }
+.karta p { margin: 0 0 6px; max-width: 68ch; }
+.karta ul { margin: 2px 0 0; padding: 0; list-style: none; }
+.karta li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+.karta li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-znak); font-size: 11.5px; }
+.karta li em { color: var(--ink-3); font-style: normal; font-family: var(--f-znak); font-size: 11px; }
+
+/* pomoc „?” */
+.sz-pomoc { position: fixed; right: 12px; top: 48px; z-index: 150; width: min(380px, calc(100vw - 24px)); background: var(--plate); border: 1px solid var(--rule-2); border-radius: 10px; box-shadow: var(--cien); padding: 12px 14px; font-size: 12.5px; }
+.sz-pomoc h3 { margin: 0 0 6px; font-size: 13px; }
+.sz-pomoc dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.sz-pomoc dt { font-family: var(--f-znak); font-size: 11.5px; color: var(--ink-2); }
+.sz-pomoc dd { margin: 0; }
+.sz-pomoc p { margin: 8px 0 0; color: var(--ink-3); }
+
+/* telefon: zostaje przełącznik, powrót i „?”; soczewka i reszta odnośników chowają się (szkic nie był strojony palcem) */
+@media (max-width: 700px) {
+  .sz-pasek { gap: 6px; padding: 0 6px; }
+  .sz-pasek .sz-znak { display: none; }
+  .sz-prawo .sz-od-nowa, .sz-prawo a[href="/jaskinia/"], .sz-miejsce .sz-chipy, .sz-miejsce .sz-szukaj, .sz-miejsce .c-kto { display: none; }
+  .sz-suwak input { width: 70px; }
+}
