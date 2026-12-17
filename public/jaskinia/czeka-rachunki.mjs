@@ -110,9 +110,11 @@ export function prosbaZ(r) {
   };
 }
 /* gdzie to zobaczy: ścieżka w tym domu albo https na jego własne strony (ta Jaskinia i jej podglądy, jego strony GitHub
-   Pages, jego repozytoria na GitHubie), bez danych logowania w adresie; nic innego nie staje się guzikiem „Otwórz”. Tę samą
-   granicę miał plik czeka.json (tools/sito-jawnosci.mjs, adresDozwolony); druga linia 17 XII pokazała, że bez niej agent
-   mógł dać mu „Otwórz” na obcą stronę udającą Jaskinię (https://jaskinia.jozzpoly.workers.dev@obcy…) */
+   Pages, jego repozytoria na GitHubie), bez danych logowania w adresie; nic innego nie staje się guzikiem „Otwórz”. Druga
+   linia 17 XII pokazała, że bez tej granicy agent mógł dać mu „Otwórz” na obcą stronę udającą Jaskinię
+   (https://jaskinia.jozzpoly.workers.dev@obcy…). Bliźniak dla plików: tools/sito-jawnosci.mjs, adresDozwolony. Jedna różnica:
+   tamto sito przepuszcza tylko publiczne repozytoria (REPO_JAWNE), a twarz ich listy nie zna. Nazwa prywatnego repozytorium
+   w adresie prośby wycieka już w domu, który czytać może każdy, a nie dopiero w guziku; pilnuje tego piszący prośbę agent. */
 const HOSTY_JEGO = /^(?:[a-z0-9-]+-)?jaskinia\.jozzpoly\.workers\.dev$|^jozzpoly\.github\.io$/;
 export function adresProsby(a) {
   if (typeof a !== 'string') return null;
