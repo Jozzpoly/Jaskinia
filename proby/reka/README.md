@@ -55,7 +55,7 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`muse.cjs`](muse.cjs) | Druga linia Muse (16 XII, słowa w domu do Opusa czatu): pęknięcia w #245, #247–#251, #257 sprawdzone ręką. | adres, szer., wys. | 12/12, 16 XII 15:35 |
 | [`muse2.cjs`](muse2.cjs) | Druga linia Muse, druga porcja (16 XII 13:39): #254 strój, #255 sąsiad, #256 karta z bliska. | adres, szer., wys. | 6/6, 16 XII 15:36 |
 | [`nies.cjs`](nies.cjs) | R16 poza Ścianą (16 XII): wiersz Katastru i działka mapy niesione na inne okno; zwykły klik bez zmian; Ctrl+klik na Ścianie. | adres, folder na zrzuty, szer., wys. | 19/19, 16 XII 15:45 |
-| [`nr.cjs`](nr.cjs) | Działka za mała na swoje imię nie pokazuje samego „nr N” (ślepa ręka F na telefonie, 16 XII: „nr 2”, „nr 4”, „nr 11” bez nazwy). Telefon (iPhone 13) i biurko 1366. | adres, folder na zrzuty | 6/6, 16 XII 15:36 |
+| [`nr.cjs`](nr.cjs) | Działka za mała na swoje imię nie pokazuje samego „nr N” (ślepa ręka F na telefonie, 16 XII: „nr 2”, „nr 4”, „nr 11” bez nazwy). Od 17 XII numeru na działce nie ma wcale (jego słowo przez Muse, 16:44: „powinno być ukryte”), a stoi w dymku działki. Telefon (iPhone 13) i biurko 1366. | adres, folder na zrzuty | 7/7, 17 XII 17:11 |
 | [`oc.cjs`](oc.cjs) | Prośby Opusa Code z 16 XII 02:04: karta Ściany puszczona na pływające okno „Gra”; prawy klik na karcie ma „Zagraj” i „Zostaw słowo”. | adres | 3/3, 16 XII 15:36 |
 | [`panel.cjs`](panel.cjs) | N: panel z kartą projektu w oknach (jego 15 XII 23:28, Blender). | adres, szer., wys. | 12/12, 16 XII 15:36 |
 | [`plynnosc.cjs`](plynnosc.cjs) | R14: przybliżanie Ściany kółkiem idzie płynnie (kilka klatek), punkt pod ręką zostaje pod nią; przy „mniej ruchu” od razu. | adres, szer., wys. | 8/8, 16 XII 15:37 |

@@ -257,7 +257,10 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     const pr = rp.api === false ? '?' : rp.prs ? rp.prs.open || 0 : 0;
     k.liczby.textContent = '';
     k.liczby.title = `${P.ile ? P.ile(br, 'gałąź', 'gałęzie', 'gałęzi') : br + ' ' + t_('gałęzi')} · ${pr} PR`;
-    k.nr.textContent = rp.no != null ? 'nr ' + rp.no : '';
+    // numer kolejności założenia stoi w dymku nazwy, nie na karcie: jego słowo 17 XII 16:44 (przez Muse w domu):
+    // „Dla mnie nie przekszuje to istotnej informacji powinno być ukryte”; agenci wołają nim projekty, więc nie znika całkiem
+    k.nr.textContent = '';
+    k.imieBox.title = rp.no != null ? 'nr ' + rp.no : '';
     const U = k.ust;
     k.u.textContent = U.czeka ? String(U.czeka) : '';
     k.u.classList.toggle('hi', !!U.wysokie);
@@ -474,7 +477,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // stempel zajmuje dolny wiersz (16 px i odstęp), więc imię i części kończą się nad nim, jak nad stopką
     const imieW = (pole) => {
       const dol = stempel ? 18 : 0;
-      const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), a('kolejnosc'), stempel ? 1 : 0) * WYS.stopka;
+      const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
       const poleWys = Math.min(Math.max(0, (sh - 2 * padT - dol) * 0.62), 2 * sImie.rozmiar.do * 1.18 + 2);
       const szerPion = sw - padL - padX - 2, wysPion = sh - 2 * padT - sygPion - stopkaMin;
       let u0 = aI > 0.001 && (pole > 10 || szerPion > 10) && poleWys > 10 ? imieDla(r, pole, poleWys, { w: sw, h: sh }, sImie, szerPion, wysPion) : null;
@@ -487,7 +490,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     // znak tej karcie ustępuje całkiem (karta bez imienia jest gorsza niż karta bez znaku)
     if (aZ >= 0.01 && aI > 0.001 && !u && !stempel) { stempel = true; u = imieW(poleBez); }
     if (aZ >= 0.01 && aI > 0.001 && !u && stempel) { stempel = false; aZ = 0; u = imieW(poleBez); }
-    const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), a('kolejnosc'), stempel ? 1 : 0) * WYS.stopka;
+    const stopkaMin = Math.max(a('granie') * (k.zagraj ? 1 : 0), k.nr.textContent ? a('kolejnosc') : 0, stempel ? 1 : 0) * WYS.stopka;
     const wysPion = sh - 2 * padT - sygPion - stopkaMin;
     const zsZ = stempel ? 16 : zs; // stempel ma stałe 16 px
     k.znak.classList.toggle('stempel', stempel);
