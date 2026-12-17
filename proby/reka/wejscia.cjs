@@ -73,6 +73,9 @@ async function kontekst(b, wlasciciel, opcje) {
   await okno().locator('.wj-kod').fill('ABCD-1234'); await okno().locator('.wj-szukaj .btn').click(); await p.waitForTimeout(500);
   await okno().locator('.wj-karta .btn').filter({ hasText: 'Odmów' }).click(); await p.waitForTimeout(500);
   ok('Odmów woła drzwi odmowy z tą prośbą i kodem', posty.some(x => x.krok === 'odmowa' && x.cialo.prosba === 'p-1' && x.cialo.kod === 'ABCD-1234'));
+  // jego 17 XII: kto może budzić „@wake” — przełącznik Fable (55f-wolanie.js) w wierszu każdego agenta z kluczem
+  const prawa = await okno().evaluate(w => [...w.querySelectorAll('.wj-list li:not(.wj-off)')].map(li => { const b = li.querySelector('.wl-prawo'); return b ? b.getAttribute('role') + ':' + b.hasAttribute('aria-checked') : null; }));
+  ok('przy każdym agencie z kluczem przełącznik „Może budzić innych”', prawa.length === 2 && prawa.every(x => x === 'switch:true'), JSON.stringify(prawa));
   // Odbierz: pierwszy klik pyta, dopiero drugi odbiera
   const ileOdb = () => posty.filter(x => x.krok === 'odbierz').length;
   const guzik = okno().locator('.wj-list li').filter({ hasText: 'agent-claude' }).locator('.btn.danger');

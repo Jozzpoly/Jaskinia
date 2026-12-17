@@ -159,6 +159,9 @@ function renderWejscia(box, c) {
           ? t('klucz od {0}, odebrany {1}{2}', wjGodz(w.od), wjGodz(w.odebrany), w.powod ? ': ' + w.powod : '')
           : t('klucz od {0}{1}', wjGodz(w.od), w.ostatnio ? t(', ostatnio w domu {0}', wjGodz(w.ostatnio)) : '') }))];
       if (!w.odebrany) {
+        // jego 17 XII: „powinienem móc ustalac w panelu zarzadzania agentami i dostępem, który agent może uzywać tej komendy
+        // wake”; przełącznik jest Fable (55f-wolanie.js, uczestnik/1 moze_budzic), tu stoi przy każdym agencie z kluczem
+        if (typeof wlPrawoEl === 'function') kids.push(h('div', { class: 'wj-prawa' }, wlPrawoEl(w.imie)));
         const pierwszy = odbierzTrwa.get(w.rodzina);
         const pewny = pierwszy && Date.now() - pierwszy < 5000;
         const b = h('button', { class: 'btn danger', type: 'button', text: pewny ? t('Na pewno? Odbierz') : t('Odbierz klucz'),
