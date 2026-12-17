@@ -156,3 +156,21 @@ test('CZ8. „Załatwione” łatką przez prawdziwy dom: właściciel zamyka pr
   assert.equal(s.rzecz(b.rzecz).cechy.tresc, 'Druga, poprawiona');
   assert.equal(s.rzecz(b.rzecz).cechy.stan, 'czeka');
 });
+
+test('CZ-R. różnica wobec dzisiejszego stanu: pole po polu, zniknie i dojdzie, a zmieniona rzecz mówi, że dom odmówi', async () => {
+  const { roznica, roznicaSlowami } = await import('../twarz/czeka-rachunki.mjs');
+  const p = { rzecz: 'a'.repeat(26), co: 'poloz', wersja: 10, cechy: { nazwa: 'Nowa', opis: 'x', dojdzie: 1 } };
+  const r = roznica(p, { wersja: 10, cechy: { nazwa: 'Stara', opis: 'x', zniknie: true } });
+  assert.deepEqual(r.pola.map((x) => x.pole), ['dojdzie', 'nazwa', 'zniknie'], 'opis bez zmian nie stoi na liście');
+  assert.equal(r.zmieniona, false);
+  const s = roznicaSlowami(r);
+  assert.ok(s.includes('nazwa: dziś Stara → będzie Nowa'), s.join(' | '));
+  assert.ok(s.includes('zniknie: zniknie (dziś true)'));
+  assert.ok(s.includes('dojdzie: dojdzie 1'));
+  const z = roznica(p, { wersja: 12, cechy: { nazwa: 'Ktoś zmienił', opis: 'x' } });
+  assert.equal(z.zmieniona, true);
+  assert.match(roznicaSlowami(z)[0], /dom odmówi przyjęcia/);
+  assert.equal(roznica({ ...p, rzecz: null }, { cechy: {} }), null, 'nowa rzecz nie ma dzisiejszego stanu');
+  assert.equal(roznica({ ...p, co: 'odloz' }, { cechy: {} }), null);
+  assert.deepEqual(roznicaSlowami(roznica(p, { wersja: 10, cechy: p.cechy })), ['Wobec dzisiejszego stanu nic się nie zmieni.']);
+});

@@ -24,7 +24,31 @@ export function propozycjaZ(r) {
   return { id: r.id, od: podpis ? `${podpis} (podpis z pliku)` : kto, ...(podpis ? { podpis, kto } : {}), co: napis(c.co, 20) || 'poloz', rodzaj: napis(c.rodzaj, 40),
     rzecz: typeof c.rzecz === 'string' && ID.test(c.rzecz) ? c.rzecz : null,
     obszar: 'obszar' in tr ? (typeof tr.obszar === 'string' ? tr.obszar : null) : (typeof r.obszar === 'string' ? r.obszar : null),
-    cechy, powod: napis(tr.powod, 400), kiedy: Date.parse(r.utworzono || r.zmieniono) || 0 };
+    cechy, powod: napis(tr.powod, 400), kiedy: Date.parse(r.utworzono || r.zmieniono) || 0,
+    wersja: Number.isSafeInteger(c.wersja) ? c.wersja : null };
+}
+
+/* Różnica wobec DZISIEJSZEGO stanu rzeczy (17 XII 2026, Opus Code; cios Neona i Muse w osądzie fundamentu Fable): do dziś
+   okno pokazywało całe dane propozycji, a nie to, co „Przyjmij” zmieni w rzeczy, która leży w domu teraz. `dzis` to
+   odczyt rzeczy z domu ({wersja, cechy, odlozone}). Pole po polu: co jest dziś i co będzie; zniknie, gdy propozycja go nie
+   ma. `zmieniona`: od chwili propozycji ktoś zmienił rzecz, więc dom przy „Przyjmij” odmówi i trzeba poprosić o nową. */
+const pokaz = (v, n = 160) => { if (v === undefined) return '—'; const s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > n ? s.slice(0, n) + '…' : s; };
+export function roznica(p, dzis) {
+  if (!p || !p.rzecz || p.co !== 'poloz' || !dzis || typeof dzis !== 'object') return null;
+  const teraz = obiekt(dzis.cechy), bedzie = obiekt(p.cechy);
+  const pola = [...new Set([...Object.keys(teraz), ...Object.keys(bedzie)])].sort()
+    .filter((k) => Object.hasOwn(teraz, k) !== Object.hasOwn(bedzie, k) || JSON.stringify(teraz[k]) !== JSON.stringify(bedzie[k]))
+    .map((k) => ({ pole: k, dzis: Object.hasOwn(teraz, k) ? teraz[k] : undefined, bedzie: Object.hasOwn(bedzie, k) ? bedzie[k] : undefined }));
+  return { pola, zmieniona: Number.isSafeInteger(dzis.wersja) && p.wersja !== null && dzis.wersja !== p.wersja, odlozona: dzis.odlozone === true };
+}
+export function roznicaSlowami(r) {
+  if (!r) return [];
+  const w = [];
+  if (r.zmieniona) w.push('Od chwili propozycji ktoś zmienił tę rzecz: dom odmówi przyjęcia, żeby nie cofnąć nowszej pracy. Odrzuć albo poproś agenta o nową.');
+  if (r.odlozona) w.push('Ta rzecz jest dziś odłożona.');
+  if (!r.pola.length) w.push('Wobec dzisiejszego stanu nic się nie zmieni.');
+  for (const x of r.pola) w.push(x.bedzie === undefined ? `${x.pole}: zniknie (dziś ${pokaz(x.dzis)})` : x.dzis === undefined ? `${x.pole}: dojdzie ${pokaz(x.bedzie)}` : `${x.pole}: dziś ${pokaz(x.dzis)} → będzie ${pokaz(x.bedzie)}`);
+  return w;
 }
 
 export const nazwaRodzaju = (p) => RODZAJE[p.rodzaj] || p.rodzaj || 'rzecz';
