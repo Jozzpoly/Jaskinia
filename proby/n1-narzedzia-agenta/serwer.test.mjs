@@ -131,10 +131,10 @@ test('N3. ten sam op dwa razy to jedna czynność; bez klucza ruch dostaje odmow
 
 test('N4. narzędzia zapisu wypisują swoje pola z rejestru (S132-2: klienci ze ścisłym schematem wycinają resztę)', () => {
   const n = Object.fromEntries(narzedziaZRejestru().map((x) => [x.name, x.inputSchema]));
-  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'gest', 'obszar', 'op', 'powod', 'rodzaj', 'rzecz', 'wersja']);
-  assert.deepEqual(n.jaskinia_poloz.required, ['rodzaj', 'cechy']);
+  assert.deepEqual(Object.keys(n.jaskinia_poloz.properties).sort(), ['cechy', 'gest', 'obszar', 'op', 'powod', 'rodzaj', 'rzecz', 'wersja', 'zmiany']);
+  assert.equal(n.jaskinia_poloz.required, undefined, 'łatka (rzecz, wersja, zmiany) przechodzi ścisły schemat');
   assert.equal(n.jaskinia_poloz.properties.cechy.type, 'object');
-  assert.equal(n.jaskinia_poloz.properties.wersja.type, 'integer');
+  assert.deepEqual(n.jaskinia_poloz.properties.wersja.type, ['integer', 'string']);
   assert.deepEqual(n.jaskinia_odloz.required, ['rzecz', 'wersja']);
   assert.equal(n['jaskinia_cofnij-gest'].properties.cofany.description, 'znak gestu');
   assert.equal(n.jaskinia_cofnij.properties.publikuj.type, 'boolean');
