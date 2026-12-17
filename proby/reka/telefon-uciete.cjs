@@ -71,6 +71,19 @@ process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e
     }
     d = await dok(p);
     ok('390: przy 8 oknach (z „Od poprzedniego zrzutu”) rząd się przewija, jego brzeg gaśnie, a żadna nazwa nie traci końca', d.t.length === 8 && d.przewija && /gradient/.test(d.maska) && d.t.every(x => x.cala), opis(d) + `; maska ${d.maska.slice(0, 40)}`);
+    // the hand scrolls the row to see further windows; a redraw (fresh data, a resize) keeps it where the hand left it
+    const lb = await p.locator('.dk-list').boundingBox();
+    // to the row's far end, away from where the current window would be centred
+    await p.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await p.mouse.wheel(3000, 0); await p.waitForTimeout(500);
+    const przed = await p.evaluate(() => document.querySelector('.dk-list').scrollLeft);
+    const vp = p.viewportSize(); await p.setViewportSize({ width: vp.width, height: vp.height - 12 }); await p.waitForTimeout(700);
+    const po = await p.evaluate(() => document.querySelector('.dk-list').scrollLeft);
+    await p.setViewportSize(vp); await p.waitForTimeout(500);
+    ok('390: przewinięty ręką dolny pasek zostaje tam, gdzie go zostawiła, po przerysowaniu (zmiana rozmiaru)', przed > 20 && Math.abs(po - przed) <= 2, `przed ${przed}, po ${po}`);
+    // a window picked from the row comes to its middle
+    await tapnij(p, p.locator('.dk-i').filter({ hasText: 'Ustalenia' }).first()); await p.waitForTimeout(500);
+    const srodek = await p.evaluate(() => { const l = document.querySelector('.dk-list').getBoundingClientRect(), on = document.querySelector('.dk-i.on').getBoundingClientRect(); return Math.round(Math.abs((on.left + on.width / 2) - (l.left + l.width / 2))); });
+    ok('390: okno wybrane z dolnego paska staje na jego środku', srodek <= 40, `odchylenie ${srodek} px`);
     ok('390: bez błędów strony', bledy.length === 0, bledy.slice(0, 2).join(' | '));
     await p.screenshot({ path: OUT + '/telefon-uciete-390.png' });
     await ctx.close();
