@@ -515,6 +515,7 @@ const EN = {
   'Szukaj projektu…': 'Search for a project…',
   'Wybierz projekt': 'Choose a project',
   'Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.': 'The selected project. Windows about one project show this one. Click to choose another.',
+  'Zaznaczony projekt: {0}': 'Selected project: {0}',
   'zaznaczony': 'selected',
   'Dodaj okno': 'Add a window',
   'Nowe okno pokaże…': 'The new window shows…',

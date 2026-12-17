@@ -6954,6 +6954,7 @@ const EN = {
   'Szukaj projektu…': 'Search for a project…',
   'Wybierz projekt': 'Choose a project',
   'Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.': 'The selected project. Windows about one project show this one. Click to choose another.',
+  'Zaznaczony projekt: {0}': 'Selected project: {0}',
   'zaznaczony': 'selected',
   'Dodaj okno': 'Add a window',
   'Nowe okno pokaże…': 'The new window shows…',
@@ -11444,6 +11445,8 @@ function apply() {
   if (phone) {
     const cur = phoneCurrent();
     for (const id of ids) { RT.get(id).el.classList.toggle('off', id !== cur); RT.get(id).el.classList.remove('behind'); place(id, { x: 0, y: 0, w: W, h: Hh }, false, 0, false); }
+    // what lies below the stage (the hint's strip, the dock, the phone's own edge): the sheet and the toasts stand above it
+    document.documentElement.style.setProperty('--pod-sceny', Math.max(0, Math.round(innerHeight - stage.getBoundingClientRect().bottom)) + 'px');
     rects = { wins: {}, divs: [] };
     drawDividers([]);
   } else {
@@ -13171,9 +13174,29 @@ function renderSelBox() {
   const r = R[store.sel];
   fill(selBox,
     h('button', { class: 'jk-selb', type: 'button', title: t('Zaznaczony projekt. Okna z jednym projektem pokazują właśnie jego. Kliknij, żeby wybrać inny.'),
-      onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
+      'aria-label': r ? t('Zaznaczony projekt: {0}', r.short) : null, onclick: e => openPicker(e.currentTarget, n => select(n, 'picker'), store.sel) },
     r ? sigil(r, 22) : null, h('span', { class: 'sl' }, h('small', { text: t('zaznaczony') }), h('b', { text: r ? r.short : '—' })), icon('chev', 12)),
     r && r.pages && r.life !== 'zakończone' ? B.playA(r, { class: 'btn hot mini jk-selplay', title: r.tab ? t('Zagraj: {0}. Ta gra działa tylko w osobnej karcie, więc otworzy się w nowej.', r.short) : t('Zagraj: {0}', r.short) }, B.playIcon(), t('Zagraj')) : null);
+  selZwin();
+}
+
+/* the selection's chip on a phone gives way to the layout's name. It keeps only the project's sign when its name would be
+   cut while the window on screen names the same project in its header, or when under about five letters would be left
+   (blind hand L, 17 Dec: „Prze…” beside „PROJECT A…”, and right below them the window named the project in full, twice) */
+let selZwinRaf = 0;
+function selZwin() {
+  cancelAnimationFrame(selZwinRaf);
+  selZwinRaf = requestAnimationFrame(() => {
+    const b = selBox && selBox.querySelector('.jk-selb');
+    if (!b) return;
+    b.classList.remove('tylko-znak');
+    if (!phone) return;
+    const n = b.querySelector('.sl b');
+    if (!n || n.scrollWidth <= n.clientWidth + 1) return;
+    const w = L && L.wins[phoneCurrent()];
+    const nazwaWOknie = !!(w && typeOf(w).follows && (w.pin || store.sel) === store.sel);
+    if (nazwaWOknie || n.clientWidth < 48) b.classList.add('tylko-znak');
+  });
 }
 
 /* ---------- the phone: a dock of this workspace's windows, a sheet after picking a project ---------- */
@@ -13181,17 +13204,26 @@ function renderDock() {
   if (!dockEl) return;
   dockEl.hidden = !phone;
   fill(spaceBtn, h('span', { class: 'sn', text: space ? spaceName(space) : '' }), icon('chev', 12));
+  selZwin();
   if (!phone) return;
   const ids = allIds(), cur = phoneCurrent();
   fill(dockEl,
     h('div', { class: 'dk-list', role: 'tablist' }, ids.map(id => {
-      const b = h('button', { class: 'dk-i' + (id === cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(id === cur), onclick: () => phoneSwitch(id) },
+      // the first window picked from the dock is the hand's first arranging on a phone: the start hint has done its job
+      const b = h('button', { class: 'dk-i' + (id === cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(id === cur), onclick: () => { phoneSwitch(id); hintDone(); } },
         icon(typeOf(L.wins[id]).glyph, 18), h('span', { text: winTitle(id) }));
       b.addEventListener('contextmenu', e => { e.preventDefault(); winMenu(id, b); });
       return b;
     })),
     h('button', { class: 'dk-add', type: 'button', title: t('Dodaj okno'), 'aria-label': t('Dodaj okno'), onclick: e => openMenu(e.currentTarget, [{ head: t('Nowe okno pokaże…') }, ...typeItems(null, k => { const nid = split(phoneCurrent(), 'bottom', k); if (nid) rememberType(k); })], null, 'types') }, icon('plus', 18)));
-  requestAnimationFrame(() => dockEl.querySelector('.dk-i.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  requestAnimationFrame(() => {
+    // a name that two lines cannot hold widens its own tab (up to the tab's limit) rather than lose its end; the row scrolls
+    for (const s of dockEl.querySelectorAll('.dk-i span')) {
+      const b = s.parentElement;
+      for (let i = 0; i < 12 && s.scrollHeight > s.clientHeight + 1 && b.offsetWidth < 128; i++) b.style.minWidth = (b.offsetWidth + 8) + 'px';
+    }
+    dockEl.querySelector('.dk-i.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // the faded edges fall on its neighbours
+  });
 }
 let sheetT = 0;
 function showSelSheet(name) {
@@ -13859,6 +13891,7 @@ function boot() {
   space = store.spaces.find(sp => sp.id === store.cur) || store.spaces[0];
   L = space.L;
   updateSelStyle(); renderSelBox(); renderTabs(); updateUndoUI();
+  if (document.fonts) document.fonts.ready.then(() => selZwin()); // the display face changes the names' widths once it loads
   bindKeys();
   onSaveProblem = () => renderStatus();
   renderStatus();
