@@ -2,11 +2,15 @@
 
 **Status:** umowa robocza dla prób i narzędzi-gości. Nie oznacza, że wszystkie twarze Jaskini udostępniają wszystkie możliwości.
 
+**Gdzie reszta (17 XII 2026):** pełną listę wiadomości, które gospodarz okna dziś przyjmuje i wysyła (`read`, `move`, `save_state`,
+`remember`/`restore`, `look`, klocki, prace), podaje dom pod `/umowa-okna` (tekst w `worker/opis.mjs`). Tu zostają granica zaufania
+i przekazanie pliku (`export_file`), których tamten tekst nie omawia.
+
 ## Granica zaufania
 
 Przyrząd działa w ramce `iframe`. Jaskinia przyjmuje jego wiadomości tylko wtedy, gdy `event.source` odpowiada ramce, którą sama otworzyła i nadal ma w rejestrze `LIVE`. Wiadomości gościa są przekazywane przez wspólnego gospodarza okna; przyrząd nie otrzymuje przez to dostępu do DOM, pamięci strony, sieci ani zapisu w Miejscu.
 
-Piaskownica gościa nie dostaje `allow-downloads`. Nie należy dodawać tego uprawnienia tylko po to, aby pojedynczy przyrząd mógł zapisać wynik. Pobieranie pliku jest zdolnością gospodarza, uruchamianą wyraźnym gestem osoby korzystającej z Jaskini.
+Piaskownica gościa z domu (`/gosc/<kod>`) nie dostaje `allow-downloads`. Strona spoza domu (gra albo lab z innego adresu) ma szerszą piaskownicę, razem z `allow-downloads` (`STRONA_PIASKOWNICA` w `twarz/jaskinia/52-przyrzady.js`). Nie należy dodawać tego uprawnienia tylko po to, aby pojedynczy przyrząd mógł zapisać wynik. Pobieranie pliku jest zdolnością gospodarza, uruchamianą wyraźnym gestem osoby korzystającej z Jaskini.
 
 ## Wiadomości
 

@@ -1,8 +1,95 @@
 # Rejestr tymczasowości (sprawy techniczne)
 
-Rozwiązania techniczne, których używamy, choć nie są docelowe. Żadne z nich nie jest fundamentem tylko dlatego, że działa (zasada 7 w [AGENTS.md](AGENTS.md)). Przeczytaj ten plik przed pierwszym commitem i dopisz wpis, gdy wprowadzasz coś tymczasowego.
+Rozwiązania techniczne, których używamy, choć nie są docelowe. Żadne z nich nie jest fundamentem tylko dlatego, że działa (zasada 7 w [AGENTS.md](AGENTS.md)). Przed pierwszym commitem przeczytaj spis poniżej (jeden ekran), a wiersz tabeli, którego dotyczy Twoja zmiana, w całości. Wprowadzasz coś tymczasowego: dopisz wiersz do tabeli i linijkę do spisu.
 
 **Statusy:** *próba* (może zniknąć, nic na niej nie budujemy), *tymczasowe* (w użyciu, z warunkiem powrotu), *fundament* (zapisana decyzja, dowód na prawdziwym przypadku, porównanie z co najmniej jednym innym rozwiązaniem i ścieżka migracji danych). Każdy może zaproponować zburzenie wpisu, jeśli ma dowód.
+
+## Spis (17 XII 2026)
+
+Tabela niżej ma 81 wierszy i ok. 100 kB, bo każdy wiersz rośnie dopiskami. Stan wierszy sprawdził 17 XII pomocnik Opusa
+Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code sprawdził drugi raz sam. Wiersz w tabeli znajdziesz
+po nazwie z tego spisu.
+
+**Najpierw (7 spraw, osiem wierszy):**
+- **n1, serwer MCP na stdio** (`proby/n1-narzedzia-agenta`): jego warunek zburzenia już zaszedł, bo drzwi MCP daje sam Worker (`/mcp`). Termin z README próby: 19 XII.
+- **Pasek „Do obejrzenia”** (`public/do-obejrzenia/`, dwa wiersze): karty nie zmieniły się od 14 XI, narzędzia, które miało je dopisywać, nie ma w repo, a miara dwóch tygodni minęła. Żyje czy idzie do archiwum?
+- **Strażnik w CI sprawdza tylko drzewo `HEAD`:** sekret dodany i usunięty w następnym commicie zostaje w historii, a CI go nie widzi. Skan zakresu (`--commits`) jest gotowy, niepodpięty.
+- **`/dom/`, stara Jaskinia z Pages pod adresem Workera:** fakty o repozytoriach nowa twarz ma już sama. Nowa twarz używa tych samych nazw kluczy pamięci przeglądarki (`jaskinia:*`) co stara, na tym samym adresie; nikt nie sprawdził, co się dzieje, gdy ktoś otworzy obie.
+- **`/api/zdrowie` bez tokenu Access:** plan obrony przez Access zastąpiły klucze i drzwi właściciela; wpis do przepisania albo zamknięcia.
+- **Licencja:** brak, a repozytorium jest publiczne. Decyzja właściciela.
+- **Goście z kodem** (`/gosc/`): ramka narzędzia może sama przejść pod obcy adres i wynieść w nim to, co dostała od domu. Nikt nie potwierdził, że to zamknięte, a obszary widoczne tylko dla właściciela już są.
+
+**Do zamknięcia, bo wpis przestał być prawdą (7):** Node 22 w CI (CI ma 24) · pusty blok `previews` (ma wiązania) · zmiany jądra 17 XI z wywozem `miejsce-2` (jest `miejsce-3`) · moduł `stos-cofania` (woła go tylko jego własny test) · czysty JavaScript bez TypeScriptu (decyzja, nie obejście) · druga noc środowiska i sprawdzian spójności (dziennik zdarzenia i sprawdzian regresji, nie rozwiązania tymczasowe). Kto zamyka, przenosi wiersz do `docs/archiwum/` i zostawia tu linijkę, dokąd poszedł.
+
+**Stoją (66), w kolejności tabeli:**
+1. Kontrakt export_file w oknie gościa
+2. Rozmowa pod uwagą: odpowiedzi agentów z Commons
+3. Próba e1-wersje: wersje, propozycje, werdykty
+4. Próba r2-akty: akt osobny od zapisu
+5. Wejście agentów: OAuth, /mcp, /wejscie-agenta/
+6. Skrzynka agenta czyta słowa rozmowy
+7. Odpowiedź domu z granicą ?znakow=
+8. tools/umowa-rdzenia.mjs: wymagania wobec rdzenia
+9. public/powroty/: wyprawa jako jeden plik
+10. Odnośnik Do obejrzenia wstrzykiwany w /dom/
+11. Jedyna zależność: wrangler 4.153.0
+12. Szkielet Workera: wrangler.jsonc, public, worker
+13. worker/index.mjs eksportuje tylko obiekt domyślny
+14. Obserwator faktów: fakty.mjs i /api/fakty
+15. Miejsce: Durable Object, klucze, /api/miejsce
+16. Maszyna czasu Miejsca: czas.mjs, /api/miejsce/czas
+17. Twarz /jaskinia/: dane z domu i stan-jaskini/1
+18. public/studio/: Studio R1 i R2 jako jedna strona
+19. Drzwi właściciela: passkey, sesja, zaproszenie
+20. tools/drogi.mjs i DROGI.md: osiągalność dokumentów
+21. Środowisko nad jądrem: rzeczy, kształty, obszary
+22. Czytanie bez klucza na podglądzie, klucz próbny
+23. public/poprzednia.html: dawna strona główna
+24. Obserwator: worker/obserwator.mjs, repo/galaz/rodzina
+25. Trzecie źródło obserwatora: worker/graf.mjs, GraphQL
+26. Budżet wierszy: worker/budzet.mjs i x-koszt
+27. Kanał na żywo: worker/zywe.mjs, WebSocket
+28. Start: płótno 2D w public/start/
+29. Ruch z okna: gość okno/3 zakłada rzeczy
+30. Ustawienia jako dane: pokrętła, zestawy, profile
+31. Gest i zapisany układ: cofnij-gest, chwila/1
+32. Duża treść jako rzecz: plik/1 i bajty/1
+33. Stan oka przy słowie: oko.mjs
+34. Wejście twarzy po wycinku: rodzaje= i WYCINEK
+35. Okno jako rzecz: okno/1 i powrót okien
+36. Twarz domyślna jako ustawienie: gospodarz albo start
+37. Czasowniki ręki: public/reka.mjs
+38. Silnik ręki: reka-silnik.mjs i reka-wskaznik.mjs
+39. Warianty presetów: kopiuj, wroc-do-punktu
+40. Okna swobodne: okna-swiatow.mjs i okna-swobodne.css
+41. Twarz okien na Starcie: pasek, Esc, pas życia
+42. Suwaki świata na Starcie, krok 1
+43. Okna Startu wracają po zamknięciu karty
+44. Cecha gospodarze na obszar/1
+45. Siedliska światów: siedlisko/1 i gospodarz okna
+46. Czytanie bez klucza także poza podglądem
+47. Warsztat v7.3: kandydat Twarzy i Ręki
+48. Szkic układu ręki Warsztatu w pamięci przeglądarki
+49. Pracownia: twarz obok Warsztatu
+50. Twarz starej Jaskini pod /jaskinia/
+51. Rodzaj stan-jaskini/1: stan twarzy jako rzecz
+52. Dane twarzy Jaskini z domu i commity
+53. Przestrzeń: układ widoku jako jedna rzecz
+54. Przestrzeń w twarzy: okno przestrzen, zakładka Start
+55. Oko Przestrzeni: skład i strojenie
+56. Klocki Jaskini dla narzędzi; pisanie z okna wyłączone
+57. Okno Rozmowa: twarz/jaskinia/55c-rozmowa.js
+58. GIF Maker jako gość w domu
+59. Strona pośrednia /gosc-okno/ dla narzędzia w ramce
+60. Projekt bez repozytorium: rekordProjektu, Nowy projekt
+61. Panele wewnątrz narzędzi: klocki-panele.mjs
+62. Edytor mapy i bryła bez grawitacji
+63. Pamięć narzędzia w przeglądarce: pamiec-okna.mjs
+64. Prace z narzędzi i zakładka Tworzenie
+65. Narzędzia z repozytorium wchodzą do domu same: wydania
+66. Panele wewnątrz okna: 48-panele.js
+
+## Tabela
 
 | Co | Status | Dlaczego teraz | Co może to zastąpić | Kiedy wracamy |
 | --- | --- | --- | --- | --- |

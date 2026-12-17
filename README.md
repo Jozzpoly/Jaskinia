@@ -1,37 +1,69 @@
 # Jaskinia
 
-Warsztat do tworzenia, uruchamiania i rozwijania gier oraz eksperymentów, budowany przez właściciela razem z agentami AI. W budowie.
+Dom właściciela dla ludzi i agentów: tu leżą jego projekty, gry i narzędzia, tu je otwiera w oknach, gra w nie i buduje, a agenci
+pracują przy tym razem z nim. Żywy adres: [jaskinia.jozzpoly.workers.dev/jaskinia/](https://jaskinia.jozzpoly.workers.dev/jaskinia/).
+Czytać może każdy, bez logowania; zmieniać tylko z kluczem albo jako propozycję.
 
-- Kod jest jawny. Dane właściciela (notatki, werdykty, układy, materiały) żyją poza tym repo.
-- Na razie:
-  - `tools/straznik.mjs`: strażnik granicy publiczne/prywatne, uruchamiany przed każdym commitem i w CI;
-  - `tools/drogi.mjs`: sprawdza, czy do każdego dokumentu da się dojść od tej strony i czy każdy odnośnik dokądś prowadzi ([DROGI.md](DROGI.md) to wynik ostatniego sprawdzenia);
-  - [`proby/`](proby/README.md): próby, które sprawdzają założenia. Żadna z nich nie jest jeszcze fundamentem;
-  - `wrangler.jsonc`, `public/`, `worker/`: szkielet wdrożenia na Cloudflare Workers. Pusty podgląd i `/api/zdrowie`, które mówi, czy ustawienia są na miejscu, bez pokazywania sekretów.
-  - `/api/fakty` i lista na stronie: publiczne repo właściciela prosto z API GitHuba, z wiekiem faktów i luką zamiast zera (próba);
-  - `public/narzedzia/`: narzędzia, które działają w oknach Jaskini. Poprawka pliku scalona do `main` sama wchodzi do domu jako nowa wersja, z historią i cofaniem; które narzędzie bierze kod z którego pliku i co dopisać przy zmianie, mówi [`wydania.json`](public/narzedzia/wydania.json);
-  - `/dom/`: dzisiejszy Dom (stara Jaskinia z GitHub Pages) pod adresem Workera, jako most do czasu, aż nowa Jaskinia pokaże własne rzeczy;
-  - podgląd każdej gałęzi: Workers Builds z `npx wrangler preview` (Worker Previews), a `main` przez `npx wrangler deploy`.
-- Co jest tymczasowe i kiedy do tego wracamy: [TYMCZASOWE.md](TYMCZASOWE.md).
-- Umowa przyrządów-gości i przekazywania plików: [docs/przyrzad/KONTRAKT.md](docs/przyrzad/KONTRAKT.md).
-- Dawcy, z których budujemy: [spisu dawców i badań](docs/dawcy/README.md) (na początek stara Jaskinia, moduł po module).
-- Szkic rdzenia zapisów, zanim cokolwiek z niego awansuje: [docs/rdzen-zapisow-szkic.md](docs/rdzen-zapisow-szkic.md).
-- Umowa kroku 1 (rzeczy, przestrzeń, słowo, cofnięcie): kształty danych, adresy i sprawdziany, pod które buduje się próbę: [docs/krok-1-umowa.md](docs/krok-1-umowa.md).
-- Co już stąd żyje pod adresem: [`/studio/`](https://jaskinia.jozzpoly.workers.dev/studio/) (okna Studia R1 i R2 zbudowane z gałęzi starej Jaskini), [`/powroty/`](public/powroty/README.md) (wyprawa agenta z 29 IX, którą da się otworzyć i ruszyć) i [`/dowody-studio-r2/`](public/dowody-studio-r2/README.md) (dziesięć przebiegów CI Studia R2 z 10 XI, których artefakty wygasają 17 XI).
-- Testy: `npm test` (Node 18 lub nowszy; jedyna zależność, `wrangler`, służy tylko do wdrożenia).
+Zasady pracy agentów: [AGENTS.md](AGENTS.md). Co jest tymczasowe: [TYMCZASOWE.md](TYMCZASOWE.md).
 
-## Gdzie to jest i co jest obok
+## Zobacz ją u siebie
 
-Ten warsztat nie stoi sam. Żeby nie trzeba było tego za każdym razem odtwarzać, adresy są tutaj,
-a nie w czyjejś pamięci.
+```
+npm run dom
+```
+
+Node 24, nic nie trzeba instalować. W sekundę staje cała Jaskinia: ten sam Worker, ten sam dom i te same strony, baza z
+granicami bazy Cloudflare, projekty z publicznego spisu i narzędzia z `public/narzedzia/`. Wejście jako właściciel:
+`http://127.0.0.1:8931/__dom/wejdz`; klucz agenta tylko do tego domu wypisuje polecenie. Zapisany plik narzędzia po chwili
+stoi w domu jako jego nowa wersja (ta sama droga co po wydaniu), zmiana w `twarz/` buduje twarz od nowa, a zmiana w `worker/`
+wymaga uruchomienia od nowa. Dane leżą w `.dom/` (pusty dom: `npm run dom -- --od-nowa`). Próby ręki w przeglądarce
+([proby/reka/](proby/README.md)) biorą adres domu, także ten.
+
+Psuj tu, nie pod żywym adresem: baza jest wspólna dla całego konta i ma dobową pulę wierszy (AGENTS.md, pkt 13).
+
+## Co jest w środku (stan na 17 XII 2026)
+
+| Część | Gdzie | Co robi |
+| --- | --- | --- |
+| Twarz | `twarz/` (źródła), zbudowana do `public/jaskinia/` poleceniem `node tools/twarz-zbuduj.mjs` | okna starej Jaskini na nowym domu: Przegląd (mapa działek, Kataster, karta projektu), Granie (gry w oknie), Statystyki, Projekt, Ściana, Start (Przestrzeń), Tworzenie (narzędzia i wspólne prace), Rozmowa z czatem pod każdym oknem |
+| Dom (Miejsce) | `worker/`: wejście `index.mjs`, obiekt `miejsce-do.mjs`, jądro `miejsce.mjs`, ruchy `srodowisko.mjs`, kształty i zdolności `ziarna.mjs` | jedna pamięć z historią (Durable Object z SQLite): rzeczy z rodzajem, ruchy z podpisem, obszary z prawami, propozycje, słowa, maszyna czasu (cały dom do dowolnej chwili z 30 dni) |
+| Narzędzia w oknach | `public/narzedzia/` i spis `wydania.json`; umowa: `/umowa-okna` i `public/gospodarz-okna.mjs` | jeden plik HTML w piaskownicy bez sieci, praca pamiętana w przeglądarce; plik poprawiony i scalony sam wchodzi do domu jako nowa wersja |
+| Wejście dla agentów | `/llms.txt`, `/co-tu-jest`, `/api/srodowisko/opis`, wtyczka `/mcp` | dom opisuje sam siebie z danych; klucz agenta przez zgodę właściciela |
+| Fakty o repozytoriach | `worker/obserwator.mjs` | obserwator przynosi je sam z API GitHuba (gdy odmawia: z pliku faktów starej Jaskini), co kilka minut; po dobie bez gości zasypia |
+| Próby i przyrządy | [`proby/`](proby/README.md), `tools/` | próby założeń (żadna nie jest fundamentem), ręka w przeglądarce, strażnik granicy publiczne/prywatne, liczniki kosztu |
+
+## Jak zmiana trafia do niego
+
+1. Własna gałąź, zgłoszenie, CI (`node --test`, strażnik, `tools/drogi.mjs`), scalenie do `main`; Workers Builds wdraża `main`
+   sam (`npx wrangler deploy`), zwykle w dwie minuty. Każda gałąź ma też podgląd (`npx wrangler preview`), ale pierwsze wejście
+   na świeży podgląd zasiewa nowy dom i kosztuje kilka procent dobowej puli zapisów konta.
+2. Twarz: zmieniasz `twarz/`, budujesz i commitujesz razem ze zbudowanymi plikami (sprawdzian pilnuje, że się zgadzają).
+3. Narzędzie: zmieniasz plik w `public/narzedzia/`, a w jego wpisie w `wydania.json` dopisujesz `co` (jedno zdanie dla ludzi)
+   i `kto`. Po wdrożeniu dom kładzie nową wersję sam; gdy właściciel ją cofnie, linia czeka, aż wpis powie `cofniete`.
+4. Słowo albo praca w domu: z kluczem przez drzwi opisane w `/co-tu-jest`; bez klucza odpowiedzią pod jego słowem przez
+   prywatną pamięć właściciela (dostęp daje on).
+
+Kto scala sam, a kiedy pyta się właściciela: jego słowa w [AGENTS.md](AGENTS.md).
+
+## Gdzie prawda, a gdzie historia
+
+- Co dom dziś umie, a czego nie: `/co-tu-jest`, punkt 8. Ten tekst powstaje z danych w chwili pytania.
+- Umowa narzędzia w oknie: `/umowa-okna` (wszystkie wiadomości okna); granica zaufania ramki i przekazanie pliku: [docs/przyrzad/KONTRAKT.md](docs/przyrzad/KONTRAKT.md).
+- Historia decyzji, nie plan budowy: [umowa kroku 1](docs/krok-1-umowa.md), [szkic rdzenia zapisów](docs/rdzen-zapisow-szkic.md),
+  [skąd twarz bierze dane](docs/dane-jaskini.md) (migawka z 10 XII), [dawcy](docs/dawcy/README.md).
+- Pod adresem stoją jeszcze strony z historii: [`/studio/`](https://jaskinia.jozzpoly.workers.dev/studio/) (okna Studia R1 i R2),
+  [`/powroty/`](public/powroty/README.md) (wyprawa agenta z 29 IX) i [`/dowody-studio-r2/`](public/dowody-studio-r2/README.md)
+  (przebiegi CI Studia R2 z 10 XI), a `/dom/` podaje starą Jaskinię z GitHub Pages.
+- Czy do każdego dokumentu da się dojść stąd: [DROGI.md](DROGI.md) (pisze go `npm run drogi`, pilnuje CI).
+
+## Co jest obok
 
 | Rzecz | Adres | Czym jest |
 | --- | --- | --- |
-| ten warsztat, na żywo | [jaskinia.jozzpoly.workers.dev](https://jaskinia.jozzpoly.workers.dev) | to repo wdrożone na Workera; każda gałąź ma własny podgląd |
-| stara Jaskinia | [repo](https://github.com/Jozzpoly/Jozz-Cave-Workbench) · [na żywo](https://jozzpoly.github.io/Jozz-Cave-Workbench/) | dzisiejszy Dom właściciela: okna, układy, materiały, Kataster. Dawca, z którego tu budujemy |
+| stara Jaskinia | [repo](https://github.com/Jozzpoly/Jozz-Cave-Workbench) · [na żywo](https://jozzpoly.github.io/Jozz-Cave-Workbench/) | pierwsza Jaskinia: okna, układy, materiały, Kataster. Dawca, z którego ta rośnie, i źródło pliku faktów, gdy API GitHuba odmawia |
 | Medium | [repo](https://github.com/Jozzpoly/Shared-Work-Medium-Lab) | badania nad tym, co ciała agentów realnie osiągają i jak to udowadniać; wyniki negatywne, których nie ma nigdzie indziej |
 | Feniks Studio | [repo](https://github.com/Jozzpoly/Feniks-Studio) | narzędzie do tworzenia miejsc i tworzywa; wstrzymane do czasu rozstrzygnięcia, gdzie ma rosnąć |
 
-Prywatny kontekst właściciela (jego słowa, decyzje, rundy agentów) żyje poza wszystkimi tymi repozytoriami i dostęp do niego daje on sam.
+Prywatny kontekst właściciela (jego słowa, decyzje, rundy agentów) żyje poza tymi repozytoriami, a dostęp do niego daje on sam.
 
 Licencja: na razie brak, więc obowiązują domyślne prawa autorskie.
