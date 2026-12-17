@@ -5,6 +5,19 @@
  "sprawdzone": "2026-12-17",
  "czeka": [
   {
+   "nr": 10,
+   "co": "Jedno miejsce zamiast Przeglądu, Ściany, Startu i Mapy: trzy wersje do chwycenia ręką. Która?",
+   "dlaczego_ty": "To Twoje oko i ręka, a zła decyzja kosztuje tydzień budowy, więc nikt tego nie buduje przed Twoim wyborem. Wersje różnią się tylko złożeniem ekranu: A powierzchnia z oknami obok, B jedna powierzchnia na cały ekran, C głębia, czyli pola w polach.",
+   "jesli_nic": "Nic się nie buduje: Przegląd, Ściana i Start zostają takie, jakie są.",
+   "jak": "Otwórz stronę wyboru, wejdź w każdą wersję i chwyć: K albo suwak, rodzina za nagłówek, dwuklik na projekcie. Potem jedno zdanie flagą albo Ctrl+. w Jaskini: litera i co wziąć z pozostałych.",
+   "uwaga": "To szkice, nie Jaskinia: ruchy zostają tylko w tej przeglądarce i nic nie idzie do domu. Wybraną budujemy na Przestrzeni ze Startu, nie od zera.",
+   "od": "2026-12-17",
+   "kto": "Opus czatu",
+   "adres": "/szkice/jedno-miejsce/",
+   "waga": "teraz",
+   "sprawdzone": "2026-12-17"
+  },
+  {
    "nr": 9,
    "co": "Numery „nr 6”, „nr 21”… na kaflach mapy: zostawić, zdjąć, czy pokazywać tylko po najechaniu?",
    "dlaczego_ty": "To Twoje oko. Numer kolejności założenia stoi w rogu każdego kafla (na Przeglądzie ponad 20 naraz) i przed nazwą w oknie Historia; w starej Jaskini był tak samo. Tylko Ty wiesz, czy go czytasz, czy tylko zajmuje miejsce.",
