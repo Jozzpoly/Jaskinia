@@ -1499,7 +1499,6 @@ export class Srodowisko {
   // pola zmieniły się od tamtej wersji; gdy łatka rusza tę samą grupę pól, odmawia 409 z dzisiejszym stanem grupy, bo
   // dwa „rozłączne” pola bywają jedną całością (cios Neona: grawitacja i bryły). Grupy mówi kształt (cecha grupy);
   // bez nich cała rzecz jest jedną grupą, czyli każda cudza zmiana daje 409 jak przy całej rzeczy.
-  // Czego nie umie: ponowienie tej samej łatki (ten sam op) po cudzej zmianie słyszy, że op należy do innej czynności.
   _zLatki(kto, c, slad) {
     const z = c.zmiany;
     if (!z || typeof z !== 'object' || Array.isArray(z) || !Object.keys(z).length) return { blad: blad(400, 'zmiany: obiekt {cecha: nowa wartość} z co najmniej jedną cechą; null zdejmuje cechę') };
@@ -1511,6 +1510,21 @@ export class Srodowisko {
     const stara = this._oczy(kto, przezZ(slad))(c.rzecz);
     if (!stara) return { blad: blad(404, `nie ma rzeczy ${c.rzecz}`) };
     if ('rodzaj' in c && c.rodzaj !== stara.rodzaj) return { blad: blad(400, `łatka nie zmienia rodzaju (rzecz jest ${stara.rodzaj}); zmiana rodzaju idzie całą rzeczą (cechy)`) };
+    const { zmiany: _pomin, ...reszta } = c;
+    // Ponowienie (uwaga Fable, 17 XII): agent, któremu zerwało się połączenie, ponawia tę samą łatkę z tym samym op, często
+    // już po cudzej zmianie. Op porównujemy z samą łatką, nie z tym, co z niej dziś wyszłoby: jeśli ten op zapisał już tę
+    // rzecz (albo propozycję jej zmiany) i każde pole łatki ma tam wartość z łatki, to ta sama czynność.
+    if (typeof c.op === 'string') {
+      const a = this.q(`SELECT a.glowa, z.rodzaj, z.tresc FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.kto = ? AND a.op = ? AND a.co = 'przesun'`, kto, c.op + '.p')[0];
+      let t = null;
+      try { t = a ? JSON.parse(a.tresc) : null; } catch { /* zostaje null */ }
+      const wTym = !t ? null
+        : a.glowa === 'rzecz:' + stara.id ? { rodzaj: a.rodzaj, cechy: t.cechy }
+        : a.rodzaj === 'propozycja/1' && t.cechy && t.cechy.rzecz === stara.id && t.cechy.tresc ? { rodzaj: t.cechy.rodzaj, cechy: t.cechy.tresc.cechy } : null;
+      const cz = wTym && wTym.cechy && typeof wTym.cechy === 'object' ? wTym.cechy : null;
+      if (cz && Object.entries(z).every(([p, v]) => (v === null ? !(p in cz) : JSON.stringify(cz[p]) === JSON.stringify(v))))
+        return { c: { ...reszta, rodzaj: wTym.rodzaj, cechy: cz, wersja: stara.wersja } };
+    }
     let wersja = c.wersja;
     if (c.wersja === 'dowolna' || c.wersja === stara.wersja) wersja = stara.wersja;
     else if (c.wersja < stara.wersja) {
@@ -1533,7 +1547,6 @@ export class Srodowisko {
     }
     const cechy = { ...stara.cechy };
     for (const [p, v] of Object.entries(z)) { if (v === null) delete cechy[p]; else cechy[p] = v; }
-    const { zmiany: _pomin, ...reszta } = c;
     return { c: { ...reszta, rodzaj: stara.rodzaj, cechy, wersja } };
   }
 

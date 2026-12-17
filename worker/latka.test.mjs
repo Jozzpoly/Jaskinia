@@ -109,3 +109,19 @@ test('L7. tam, gdzie agent tylko proponuje, łatka staje się propozycją całej
   assert.equal(p.cechy.tresc.cechy.nazwa, 'tablica');
   void glowny;
 });
+
+test('L8. ponowienie tej samej łatki (ten sam op) po cudzej zmianie: ta sama czynność, nic nie ginie (uwaga Fable)', async () => {
+  const { s, id } = await swiat();
+  const moj = op();
+  const raz = await s.ruch('agent-0', { op: moj, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A' } });
+  assert.equal(raz.ok, true, JSON.stringify(raz));
+  assert.equal((await R(s, 'agent-1', { co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { c: 'C' } })).ok, true);
+  const znowu = await s.ruch('agent-0', { op: moj, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'A' } });
+  assert.equal(znowu.ok, true, JSON.stringify(znowu));
+  assert.equal(znowu.powtorzone, true);
+  const t = s.rzecz(id).cechy;
+  assert.deepEqual([t.a, t.c], ['A', 'C'], 'ponowienie nie cofa cudzej zmiany');
+  const inna = await s.ruch('agent-0', { op: moj, co: 'poloz', rzecz: id, wersja: 'dowolna', zmiany: { a: 'inne' } });
+  assert.equal(inna.status, 409, 'inna łatka pod tym samym op to inna czynność');
+  assert.equal(s.rzecz(id).cechy.a, 'A');
+});
