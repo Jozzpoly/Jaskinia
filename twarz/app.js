@@ -1208,6 +1208,9 @@ function playA(r, attrs, ...kids) {
     if (e.shiftKey) return;
     if (HOSTED && !r.tab) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
+  // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
+  // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
+  if (JASK && r.tab) a.classList.add('gra-karta');
   if (JASK && !a.title) a.title = r.tab
     ? 'Otwórz grę w osobnej karcie (wymagane dla tej gry)'
     : 'Zagraj w oknie Jaskini lub w nowej karcie, zależnie od ustawień · Shift: obok, gdy okna są włączone · Ctrl: w nowej karcie';

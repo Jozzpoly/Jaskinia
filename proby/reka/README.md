@@ -64,6 +64,7 @@ dane są inne, więc liczby mogą się różnić; trzy próby mapy sprawdziłem 
 | [`srodkowy.cjs`](srodkowy.cjs) | Środkowy przycisk zaraz po kółku przesuwa mapę (pierwsze przeciągnięcie nie ginie), kursor w trakcie to zaciśnięta dłoń, przy stojącej mapie przesuwa jak dotąd (jego 16 XI: „przycisk skrola powinien przesuwać przestrzeń”; ślepa ręka I: pierwsze przeciągnięcie tuż po zoomie było zjedzone) | adres, szer., wys. | 5/5 na tej gałęzi (main sprzed niej: 3/5), 16 XII 16:38 |
 | [`start-nies.cjs`](start-nies.cjs) | R16 na Starcie: kafel Przestrzeni niesiony nad inne okno (ciekły i stały), podpowiedź, skutek, powrót kafla. | adres, szer., wys. | 22/22, 16 XII 15:38 |
 | [`stroj.cjs`](stroj.cjs) | T2: „suwakami pod siebie”: w Ustawieniach → Wygląd karta „Pod siebie: kolory”; suwak zmienia kolory od razu, strój przeżywa przeładowanie, każdy motyw ma swój, „Wszystko jak w motywie” zdejmuje, plik wczytuje. | adres, szer., wys., plik .png | 15/15, 16 XII 15:44 |
+| [`telefon-gra.cjs`](telefon-gra.cjs) | S12 i M1: na telefonie „Zagraj” gra w oknie Jaskini, a nie w nowej karcie (ślepa ręka K, 16 XII: „gra wypada poza Jaskinię”; jego 13 X: telefon „ma być fundamentalnie i architekturalnie jak najbardziej zdolna osiagnąć większość tego co desktopowa”); gra, która gra tylko w osobnej karcie, ma ↗ przed kliknięciem i zdanie Jaskini po nim; „Na cały ekran” w menu okna daje grze cały ekran telefonu, a guzik i Wstecz wracają do układu; arkusz wybranego projektu pokazuje całą nazwę; „W nowej karcie” z ustawień dalej działa. iPhone 13 i biurko 1366. | adres, folder na zrzuty | 19/19, 17 XII 05:39 (na `main` 8/19) |
 | [`tpanel.cjs`](tpanel.cjs) | T na Ścianie: lewy panel ze składem kart i narzędziami (jego 15 XII 23:28). | adres, szer., wys., plik .png | 8/8, 16 XII 15:44 |
 | [`upusc.cjs`](upusc.cjs) | R16: karta ze Ściany puszczona na inne okno robi tam to, co to okno robi z projektem. | adres, folder na zrzuty, szer., wys. | 12/12, 16 XII 15:46 |
 | [`xxl.cjs`](xxl.cjs) | O4 na Ścianie: z bliska karta staje się całą kartą projektu (więcej treści, nie większa karta); dalej da się ją przesunąć, a po oddaleniu wraca zwykła karta. | adres, szer., wys. | 5/5, 16 XII 15:40 |
@@ -76,6 +77,23 @@ przez klawisze pod ręką (`gra-reka.cjs`).
 
 Nie ma tu próby `lod`: sprawdzała przenikanie kart przy zmianie poziomu szczegółu na Ścianie, sposób odrzucony
 w #252 (migał), więc dziś daje 3/5 z powodu, który już nie obowiązuje.
+
+
+## Ręka nad grą: czego sterowana przeglądarka nie widzi
+
+Gra w oknie leży w ramce z innej strony (github.io w Jaskini z workers.dev). Przeglądarka z izolacją stron (Chrome,
+Edge, Opera) trzyma taką ramkę w osobnym procesie. Ruch myszy wstrzyknięty przez CDP (Playwright, każde sterowanie
+przeglądarką) idzie wtedy prosto do ramki i strona Jaskini nie słyszy, że ręka weszła nad grę: Opus Code zmierzył w Edge
+16 XII 0 zdarzeń (list w poczcie, 17:13), ja 17 XII w Chromium z `--site-per-process` też 0. Prawdziwa mysz idzie przez
+system okien i przeglądarka mówi o wejściu także stronie nad ramką:
+
+| Plik | Co sprawdza | Argumenty | Wynik |
+| --- | --- | --- | --- |
+| [`prawdziwa-mysz/gra-oopif.cjs`](prawdziwa-mysz/gra-oopif.cjs) | #270 prawdziwą myszą: ramka gry w osobnym procesie, ruch przez system okien (XTest pod Xvfb), rodzic słyszy wejście ręki (`pointerenter`, `:hover`), gra dostaje klawisze bez klikania. Uruchom: `xvfb-run -a -s "-screen 0 1400x900x24" node proby/reka/prawdziwa-mysz/gra-oopif.cjs <adres>`; potrzebuje `python-xlib`. | adres | 4/4 pod adresem, 17 XII ok. 05:20 |
+
+Więc `gra-reka.cjs` w domyślnym Playwrighcie (ramka gry w tym samym procesie) mierzy to, co zrobi prawdziwa ręka, a z
+izolacją stron i ruchem przez CDP dałby fałszywe NIE (Opus Code w Edge: 8 z 14, tak samo na czystym `main`). Takiego NIE
+nie naprawia się w twarzy; rozstrzyga prawdziwa mysz albo jego zdanie „W działa bez kliku”.
 
 ## Granice
 
