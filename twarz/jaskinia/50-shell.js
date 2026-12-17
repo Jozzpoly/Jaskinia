@@ -1954,6 +1954,7 @@ function selZwin() {
 }
 
 /* ---------- the phone: a dock of this workspace's windows, a sheet after picking a project ---------- */
+let dokNaSrodku = null; // the window the dock last brought to its middle
 function renderDock() {
   if (!dockEl) return;
   dockEl.hidden = !phone;
@@ -1961,6 +1962,7 @@ function renderDock() {
   selZwin();
   if (!phone) return;
   const ids = allIds(), cur = phoneCurrent();
+  const doPrzed = dockEl.querySelector('.dk-list'), przewiniety = doPrzed ? doPrzed.scrollLeft : 0;
   fill(dockEl,
     h('div', { class: 'dk-list', role: 'tablist' }, ids.map(id => {
       // the first window picked from the dock is the hand's first arranging on a phone: the start hint has done its job
@@ -1976,7 +1978,11 @@ function renderDock() {
       const b = s.parentElement;
       for (let i = 0; i < 12 && s.scrollHeight > s.clientHeight + 1 && b.offsetWidth < 128; i++) b.style.minWidth = (b.offsetWidth + 8) + 'px';
     }
-    dockEl.querySelector('.dk-i.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // the faded edges fall on its neighbours
+    // the current window comes to the middle when it changes (the faded edges fall on its neighbours); a redraw for fresh
+    // data or a resize keeps the row where the hand left it, instead of jumping back to the start every time
+    const lista = dockEl.querySelector('.dk-list');
+    if (cur !== dokNaSrodku) { dockEl.querySelector('.dk-i.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); dokNaSrodku = cur; }
+    else if (lista) lista.scrollLeft = przewiniety;
   });
 }
 let sheetT = 0;
