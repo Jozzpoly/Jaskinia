@@ -204,3 +204,20 @@ test('SM15. Pomoc w orbicie siedzi na dole panelu (nie przesuwa narzędzi ani sc
     assert.ok(blok.includes('min-height: 40px'), selektor + ' na telefonie ma min-height: 40px');
   }
 });
+
+test('SM16. po zniknięciu banera po czasie (8 s) przycisk znika z DOM i traci fokus/klikalność (uwaga Krzemienia)', () => {
+  const o = otworz();
+  o.grawitacja(3); // Tama -> Do środka: baner z przyciskiem „Scena Planeta” na 7,5 s
+  const baner = o.el('banerWersji');
+  assert.equal(baner.classList.contains('on'), true);
+  assert.equal(baner.hidden, false);
+  assert.ok(baner.dzieci.some((d) => d.tagName === 'BUTTON'), 'podczas wyświetlania baner ma przycisk');
+  o.minelo(8); // po 8 s zegar wywołuje ukryjBaner()
+  assert.equal(baner.classList.contains('on'), false);
+  assert.equal(baner.hidden, true);
+  assert.equal(baner.inert, true);
+  assert.equal(baner.dzieci.length, 0, 'ukryty baner nie zostawia przycisku w DOM');
+  assert.equal(o.S.stan().scena, 'tama');
+  assert.ok(HTML.includes('.baner-wersji.on .baner-btn { pointer-events: auto'), 'pointer-events: auto tylko przy aktywnym .on');
+  assert.ok(HTML.includes('.baner-wersji[hidden] { display: none; }'), '[hidden] wyłącza display: flex');
+});

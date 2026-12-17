@@ -95,7 +95,7 @@
   }
   .baner-wersji {
     position: absolute; left: 50%; bottom: 10px; z-index: 5;
-    transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+    transform: translate(-50%, 6px); opacity: 0; visibility: hidden; pointer-events: none;
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
     max-width: calc(100% - 20px); padding: 5px 12px; border-radius: 999px;
     background: color-mix(in srgb, var(--plyta) 94%, transparent);
@@ -103,14 +103,16 @@
     font: 600 12px/1.3 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: opacity .18s, transform .18s;
   }
-  .baner-wersji.on { opacity: 1; transform: translate(-50%, 0); }
+  .baner-wersji[hidden] { display: none; }
+  .baner-wersji.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
   .baner-wersji .baner-btn {
-    pointer-events: auto; cursor: pointer;
+    pointer-events: none; cursor: default;
     padding: 3px 9px; border-radius: 999px; border: 1px solid var(--akcent);
     background: color-mix(in srgb, var(--akcent) 22%, var(--plyta)); color: var(--tekst);
     font: 700 11.5px/1.2 var(--font);
   }
-  .baner-wersji .baner-btn:hover { background: color-mix(in srgb, var(--akcent) 36%, var(--plyta)); }
+  .baner-wersji.on .baner-btn { pointer-events: auto; cursor: pointer; }
+  .baner-wersji.on .baner-btn:hover { background: color-mix(in srgb, var(--akcent) 36%, var(--plyta)); }
   .panel [hidden] { display: none !important; }
   .podglad-png {
     position: absolute; inset: 16px; z-index: 9;
@@ -208,7 +210,7 @@
     </div>
     <div class="odznaka-g" id="odznakaG">1G · Ziemia</div>
     <canvas id="swiat"></canvas>
-    <div class="baner-wersji" id="banerWersji" role="status"></div>
+    <div class="baner-wersji" id="banerWersji" role="status" hidden aria-hidden="true"></div>
     <div class="podglad-png" id="podgladPng" role="dialog" aria-label="Podgląd klatki PNG">
       <img id="podgladImg" alt="Zrzut Stołu Materii">
       <div class="pod-bar">
@@ -701,7 +703,14 @@
     const el = document.getElementById('banerWersji');
     clearTimeout(banerTimer);
     banerTimer = 0;
-    if (el) el.classList.remove('on');
+    if (!el) return;
+    if (document.activeElement && el.contains && el.contains(document.activeElement)) document.activeElement.blur();
+    el.classList.remove('on');
+    el.hidden = true;
+    el.inert = true;
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = '';
+    if (el.dzieci) el.dzieci.length = 0;
   }
   function pokazBaner(txt, ms = 5500, akcja = null) {
     const el = document.getElementById('banerWersji');
@@ -717,10 +726,14 @@
       el.append(span, btn);
     } else {
       el.textContent = txt;
+      if (el.dzieci) el.dzieci.length = 0;
     }
+    el.hidden = false;
+    el.inert = false;
+    if (el.removeAttribute) el.removeAttribute('aria-hidden');
     el.classList.add('on');
     clearTimeout(banerTimer);
-    banerTimer = setTimeout(() => el.classList.remove('on'), ms);
+    banerTimer = setTimeout(ukryjBaner, ms);
   }
 
   // Zrzut stanu: 100% czysty JSON (~1.5–3 KB!), w pełni zgodny z siedlisko/1 (PR #269) i czytelny dla agentów!
