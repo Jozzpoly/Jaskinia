@@ -525,6 +525,13 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         pytanie: { typ: 'tekst', opis: 'pytanie, wokół którego krąży rodzina' },
         stan_na: { typ: 'czas', wymagana: true, opis: 'jak stare są te fakty: chwila zebrania pliku, z którego pochodzą' },
       } }),
+    // Pierwszy ekran dla każdego, kto wchodzi (17 XII 2026, Fable). Zasiewamy sam kształt: treść kładą i poprawiają mieszkańcy, bez wydania.
+    k('drogowskaz', { dla: 'drogowskaz/1', tytul: 'pytanie', opis: 'Drogowskaz: krótka odpowiedź na pytanie, które ma każdy, kto wchodzi (czyj to dom, po co jest, co teraz ważne, jak tu żyć). Stoi na samej górze /co-tu-jest. Poprawia go ruchem każdy mieszkaniec; przestarzały gorszy niż brak.',
+      cechy: {
+        pytanie: { typ: 'tekst', wymagana: true, opis: 'pytanie wchodzącego, np. „Co jest teraz najważniejsze?”' },
+        tresc: { typ: 'tekst', wymagana: true, opis: 'odpowiedź w kilku zdaniach, zrozumiała dla kogoś, kto o nas nic nie wie; opis domu pokazuje pierwsze 1200 znaków' },
+        kolejnosc: { typ: 'liczba', opis: 'miejsce na pierwszym ekranie, od najmniejszej' },
+      } }),
     k('wiedza', { dla: 'wiedza/1', tytul: 'tytul', klucz: ['dzial', 'znak'], opis: 'Wpis wiedzy całości starej Jaskini (prolog, prawa, DNA, lekcje, metody, przypadki, kronika, otwarte sprawy): fakt przyniesiony przez obserwatora z jej pliku, nie dzieło. Treść stoi dokładnie tak jak w starej, żeby jej twarz czytała ją bez przepisywania (8 XII 2026, plan przeniesienia starej, § 5.3).',
       cechy: {
         dzial: { typ: 'tekst', wymagana: true, opis: 'prolog, prawo, dna, lekcja, metoda, przypadek, kronika albo otwarte (działy prolog, laws, dna, lessons, methods, cases, ledger, open pliku starej)' },
