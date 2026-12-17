@@ -17,7 +17,7 @@
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, watch } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync, watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -252,10 +252,25 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   };
 }
 
-// Woła `co` raz, pół sekundy po ostatniej zmianie w katalogu: edytory zapisują jeden plik kilkoma ruchami.
+// Woła `co` raz, pół sekundy po ostatniej zmianie w katalogu (edytory zapisują jeden plik kilkoma ruchami), z listą wszystkich
+// ścieżek, o których system powiedział w tym czasie.
 function pilnuj(katalog, co) {
-  let zegar = null, trwa = Promise.resolve();
-  watch(join(KORZEN, katalog), { recursive: true }, (_, plik) => { clearTimeout(zegar); zegar = setTimeout(() => { trwa = trwa.then(() => co(plik)).catch((e) => console.log(`${katalog}: ${e.message}`)); }, 500); });
+  let zegar = null, trwa = Promise.resolve(), pliki = new Set();
+  watch(join(KORZEN, katalog), { recursive: true }, (_, plik) => {
+    if (plik) pliki.add(String(plik).replace(/\\/g, '/'));
+    clearTimeout(zegar);
+    zegar = setTimeout(() => { const te = [...pliki]; pliki = new Set(); trwa = trwa.then(() => co(te)).catch((e) => console.log(`${katalog}: ${e.message}`)); }, 500);
+  });
+}
+
+// Kod domu to pliki .mjs prosto w worker/ (bez sprawdzianów). Windows mówi też o samym katalogu, gdy ktoś go tylko przegląda
+// (antywirus po świeżym klonie), więc „uruchom od nowa” pada dopiero, gdy któryś z nich ma inną treść niż przy starcie
+// (próba świeżych oczu, 17 XII 2026: „zmienił się kod domu (rozmowa-atak)” po zapisie pliku narzędzia).
+function kodDomu() {
+  const odcisk = (p) => { try { return createHash('sha256').update(readFileSync(join(KORZEN, 'worker', p))).digest('hex'); } catch { return null; } };
+  const jestKodem = (p) => /^[^/]+\.mjs$/.test(p) && !/\.test\.mjs$/.test(p);
+  const znane = new Map(readdirSync(join(KORZEN, 'worker')).filter(jestKodem).map((p) => [p, odcisk(p)]));
+  return (pliki) => pliki.filter(jestKodem).filter((p) => { const o = odcisk(p); if (o === (znane.get(p) ?? null)) return false; znane.set(p, o); return true; });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -285,6 +300,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   ].join('\n'));
   pilnuj('public/narzedzia', async () => mow('narzędzia: ' + stan(await dom.odswiezNarzedzia())));
   pilnuj('twarz', () => { const co = twarz(); if (co.length) mow('twarz zbudowana (' + co.join(', ') + '): odśwież stronę'); });
-  pilnuj('worker', (plik) => { if (!/\.test\.mjs$/.test(String(plik))) mow(`zmienił się kod domu (${plik}): uruchom od nowa, dane zostaną`); });
+  const zmienionyKod = kodDomu();
+  pilnuj('worker', (pliki) => { const te = zmienionyKod(pliki); if (te.length) mow(`zmienił się kod domu (${te.join(', ')}): uruchom od nowa, dane zostaną`); });
   process.on('SIGINT', async () => { await dom.zamknij(); process.exit(0); });
 }
