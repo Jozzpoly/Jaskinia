@@ -21,6 +21,10 @@ const KTO = [['ty', 'Ty'], ['proponuja', 'agenci proponują'], ['prowadza', 'age
   const rz = rzeczyProjektow(dane);
   const P = new Map(rz.map((r) => [r.id, r]));
   const rodz = new Map(dane.rodziny.map((f) => [f.klucz, f]));
+  // projekt przeniesiony ręką do innej rodziny (menu pod prawym; jak w A i B, nigdy przez upuszczenie)
+  const przeniesione = czytaj('c:rod') || {};
+  for (const [id, k] of Object.entries(przeniesione)) if (P.has(id) && rodz.has(k)) P.get(id).rod = k;
+  const czlonkowie = (k) => rz.filter((r) => r.rod === k).map((r) => r.id);
 
   // pasek: okruchy, przełącznik bieżącego pola, kto tu układa, szukanie
   const okruchy = document.createElement('nav'); okruchy.className = 'c-okruchy'; okruchy.setAttribute('aria-label', 'Gdzie jestem');
@@ -96,7 +100,7 @@ const KTO = [['ty', 'Ty'], ['proponuja', 'agenci proponują'], ['prowadza', 'age
     }
     let rzeczy, grupy = null, rodzaj = 'projekt';
     if (s.rodzaj === 'jaskinia') {
-      rzeczy = dane.rodziny.map((f) => ({ id: f.klucz, imie: f.nazwa, pelna: f.nazwa, opis: f.pytanie, czlonkowie: f.ids, waga: f.ids.reduce((a, id) => a + P.get(id).waga, 0), klasa: 'pole', bezImienia: true, zycie: '', galezie: [] }));
+      rzeczy = dane.rodziny.map((f) => { const ids = czlonkowie(f.klucz); return { id: f.klucz, imie: f.nazwa, pelna: f.nazwa, opis: f.pytanie, czlonkowie: ids, waga: Math.max(1, ids.reduce((a, id) => a + P.get(id).waga, 0)), klasa: 'pole', bezImienia: true, zycie: '', galezie: [] }; });
       rodzaj = 'pole';
     } else if (s.rodzaj === 'rodzina') {
       rzeczy = rz.filter((r) => r.rod === s.klucz);
@@ -113,6 +117,11 @@ const KTO = [['ty', 'Ty'], ['proponuja', 'agenci proponują'], ['prowadza', 'age
         : rodzaj === 'galaz' ? (r) => `<div class="karta"><div class="k-znaki"><span>${esc(r.pelna)}</span><span>${esc(r.znaki)}</span></div><div class="k-et">Ostatni commit</div><p>${esc(r.opis)}</p></div>` : null,
       naOtworz: (id) => { if (s.rodzaj === 'jaskinia') idzDo([...stos, { rodzaj: 'rodzina', klucz: id }], 'dol', id); else if (s.rodzaj === 'rodzina') idzDo([...stos, { rodzaj: 'projekt', id }], 'dol', id); },
       tekstOtworz: s.rodzaj === 'projekt' ? null : 'Wejdź', otworzZWnetrza: s.rodzaj !== 'projekt',
+      dodatkiMenu: s.rodzaj !== 'rodzina' ? null : (id) => [{ naglowek: 'Przenieś do rodziny' }, ...dane.rodziny.filter((f) => f.klucz !== P.get(id).rod).map((f) => ({ tekst: f.nazwa, akcja: () => {
+        P.get(id).rod = f.klucz; przeniesione[id] = f.klucz; pisz('c:rod', przeniesione);
+        const sk = poziom.s; poziom.pow.zniszcz(); poziom.kont.remove(); poziom = zbudujPoziom(sk);
+        poziom.pow.powiedz('Przeniesione do rodziny ' + f.nazwa + '. Z powrotem: menu na projekcie w tamtym polu');
+      } }))],
       naT: (t) => przel.odswiez(t),
       // jeden ruch kółkiem przechodzi najwyżej jeden poziom: nowy ruch to przerwa dłuższa niż 250 ms, a reszta ruchu,
       // który właśnie wszedł głębiej, nie przybliża już nowego pola
@@ -152,11 +161,12 @@ const KTO = [['ty', 'Ty'], ['proponuja', 'agenci proponują'], ['prowadza', 'age
     if (stary) {
       stary.kont.style.transformOrigin = `${ox}px ${oy}px`;
       if (kierunek === 'dol') {
-        stary.kont.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: ms, easing: ez, fill: 'forwards' });
-        n.animate([{ transform: 'scale(.42)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: ms, easing: ez });
+        // stary gaśnie w pierwszej połowie, nowy wschodzi w drugiej: nigdy tekst na tekście (ślepa ręka 17 XII)
+        stary.kont.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.9)', opacity: 0, offset: 0.5 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: ms, easing: ez, fill: 'forwards' });
+        n.animate([{ transform: 'scale(.42)', opacity: 0 }, { transform: 'scale(.7)', opacity: 0, offset: 0.45 }, { transform: 'scale(1)', opacity: 1 }], { duration: ms, easing: ez });
       } else {
-        stary.kont.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.42)', opacity: 0 }], { duration: ms, easing: ez, fill: 'forwards' });
-        n.animate([{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: ms, easing: ez });
+        stary.kont.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.6)', opacity: 0, offset: 0.5 }, { transform: 'scale(.42)', opacity: 0 }], { duration: ms, easing: ez, fill: 'forwards' });
+        n.animate([{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 0, offset: 0.45 }, { transform: 'scale(1)', opacity: 1 }], { duration: ms, easing: ez });
       }
       setTimeout(() => { stary.pow.zniszcz(); stary.kont.remove(); przejscie = false; koniecPrzejscia = performance.now(); poziom.pow.el.focus({ preventScroll: true }); }, ms + 20);
     } else { przejscie = false; }

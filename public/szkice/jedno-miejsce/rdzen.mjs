@@ -247,10 +247,10 @@ export function kartaHTML(p, { teraz, bezImienia = false } = {}) {
     <div class="k-znaki"><span class="k-zycie"><i style="background:var(--${kl === 'pusto' ? 'plate-2' : kl.replace('z', 'g')})"></i>${esc(p.zycie || '—')}</span><span>${esc(wiekSlowami(p.wiek))}</span><span>${esc(commitySlowami(p.commity))}</span><span>nr ${p.nr} w kolejności założenia</span><span>${p.galezie.length} ${pl(p.galezie.length, 'gałąź', 'gałęzie', 'gałęzi')}</span><span>${p.pelna !== p.imie ? esc(p.pelna) : ''}</span></div>
     ${p.dni && Object.keys(p.dni).length ? rytmSVG(p.dni, teraz) : ''}
     <div class="k-akcje">${p.gra ? `<a class="gra" href="${esc(p.gra)}" target="_blank" rel="noopener">▶ Zagraj</a>` : ''}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">GitHub</a>` : ''}</div>
-    ${p.sens ? `<div class="k-et">Po co to jest <small>· propozycja Claude</small></div><p>${esc(p.sens)}</p>` : ''}
-    ${p.lead ? `<div class="k-et">README mówi</div><p>${esc(p.lead)}</p>` : ''}
-    ${p.ustalenia.length ? `<div class="k-et">Ustalenia</div><ul>${p.ustalenia.slice(0, 4).map((u) => `<li><span>${esc(u.replace(/`/g, ''))}</span><em></em></li>`).join('')}</ul>` : ''}
-    ${gal.length ? `<div class="k-et">Gałęzie, najświeższe</div><ul>${gal.map((g) => `<li><span>${esc(g.imie)}</span><em>${esc(wiekSlowami(g.ts ? (teraz - g.ts) / DZIEN : null))}</em></li>`).join('')}</ul>` : ''}
+    ${p.sens ? `<div class="k-sek"><div class="k-et">Po co to jest <small>· propozycja Claude</small></div><p>${esc(p.sens)}</p></div>` : ''}
+    ${p.lead ? `<div class="k-sek"><div class="k-et">README mówi</div><p>${esc(p.lead)}</p></div>` : ''}
+    ${p.ustalenia.length ? `<div class="k-sek"><div class="k-et">Ustalenia</div><ul>${p.ustalenia.slice(0, 4).map((u) => `<li><span>${esc(u.replace(/`/g, ''))}</span><em></em></li>`).join('')}</ul></div>` : ''}
+    ${gal.length ? `<div class="k-sek"><div class="k-et">Gałęzie, najświeższe</div><ul>${gal.map((g) => `<li><span>${esc(g.imie)}</span><em>${esc(wiekSlowami(g.ts ? (teraz - g.ts) / DZIEN : null))}</em></li>`).join('')}</ul></div>` : ''}
   </div>`;
 }
 
@@ -281,7 +281,7 @@ export function utworzPowierzchnie(box, o) {
   el.tabIndex = 0;
   el.setAttribute('role', 'application');
   el.setAttribute('aria-label', o.etykieta || 'Powierzchnia: Ściana i Przegląd w jednym');
-  el.style.cssText = 'position:absolute;inset:0';
+  el.style.cssText = 'position:absolute;inset:0;--kursor:default';
   const warstwaDz = document.createElement('div'); warstwaDz.className = 'pw-warstwa';
   const warstwaKf = document.createElement('div'); warstwaKf.className = 'pw-warstwa';
   const zdanie = document.createElement('div'); zdanie.className = 'pw-zdanie';
@@ -469,6 +469,7 @@ export function utworzPowierzchnie(box, o) {
         (tE() < 0.5 ? ' stale' : '') + (duza === id ? ' duza' : '') +
         ((soczewka && !soczewka(r)) || (swiatlo && !swiatlo.has(id)) || (duza && duza !== id) ? ' gasnie' : '') + (swiatlo && swiatlo.has(id) && swiatlo.size < rzeczy.size ? ' swieci' : '');
       if (e.className !== kl) e.className = kl;
+      e.style.zIndex = duza === id || (niesienie && niesienie.ids.has(id)) ? '' : String(1 + wglab(id));
       e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.width = Math.max(0, p.w) + 'px'; e.style.height = Math.max(0, p.h) + 'px';
       e.style.display = p.w < 2 || p.h < 2 ? 'none' : '';
       if (p.w < 2 || p.h < 2) continue;
@@ -481,7 +482,8 @@ export function utworzPowierzchnie(box, o) {
   function lod(e, r, p, spoczynek) {
     const sn = (a) => (spoczynek ? (a >= 0.5 ? 1 : 0) : a);
     const pad = Math.min(10, Math.max(4, p.w * 0.05));
-    const aWn = sn(o.wnetrze ? rampa(p.w, 520, 600) * rampa(p.h, 360, 420) : 0);
+    // karta wchodzi w kafel w szerszym pasie (jeden ruch kółka to ok. 15% wielkości): przenika przez kilka ruchów, nie w jednym
+    const aWn = sn(o.wnetrze ? rampa(p.w, 500, 720) * rampa(p.h, 340, 500) : 0);
     // progi wąskie (kilkanaście pikseli): w ruchu części wchodzą płynnie, a w spoczynku są całe albo ich nie ma
     const aZn = sn(rampa(p.h, 58, 72) * rampa(p.w, 84, 104));
     const aOp = sn((1 - aWn) * rampa(p.h, 150, 166) * rampa(p.w, 190, 206));
@@ -536,11 +538,22 @@ export function utworzPowierzchnie(box, o) {
 
   // --- ręka -------------------------------------------------------------------------------------------------------
   let niesienie = null, przesuw = null, ramkaZazn = null, rozmiar = null, chwyt = null;
+  let licznikZ = Math.max(0, ...[...staleReki.values()].map((r) => r.z || 0));
   const punkt = (ev) => { const b = el.getBoundingClientRect(); return { x: ev.clientX - b.left, y: ev.clientY - b.top }; };
+  // kolejność w głąb: rzecz ruszona ręką ostatnio leży na wierzchu (ślepa ręka 17 XII: karta puszczona na inną chowała się pod nią)
+  const wglab = (id) => (staleReki.get(id) && staleReki.get(id).z) || 0;
+  const poKolei = () => [...pokazane].filter(([id]) => !(niesienie && niesienie.ids.has(id))).sort((a, b) => wglab(a[0]) - wglab(b[0]));
   const ktoryKafel = (p) => {
     if (duza) { const r = pokazane.get(duza); if (r && w(r, p)) return duza; }
-    const lista = [...pokazane].filter(([id]) => !(niesienie && niesienie.ids.has(id)));
+    const lista = poKolei();
     for (let i = lista.length - 1; i >= 0; i--) { const [id, r] = lista[i]; if (w(r, p) && r.w > 2) return id; }
+    return null;
+  };
+  // brzeg do chwycenia: pas 7 px po obu stronach krawędzi, także tuż za kartą (ręka trafiała dotąd tylko w 1–2 px)
+  const brzegPod = (p) => {
+    if (tE() > 0.02 || duza) return null;
+    const lista = poKolei();
+    for (let i = lista.length - 1; i >= 0; i--) { const [id] = lista[i]; const kr = krawedz(id, p); if (kr) return { id, kr }; }
     return null;
   };
   const ktoraDzielnica = (p) => {
@@ -556,7 +569,9 @@ export function utworzPowierzchnie(box, o) {
   function krawedz(id, p) {
     const r = pokazane.get(id);
     if (!r || tE() > 0.02) return null;
-    const d = 6, l = Math.abs(p.x - r.x) < d, pr = Math.abs(p.x - (r.x + r.w)) < d, g = Math.abs(p.y - r.y) < d, dl = Math.abs(p.y - (r.y + r.h)) < d;
+    const d = 7;
+    if (p.x < r.x - d || p.x > r.x + r.w + d || p.y < r.y - d || p.y > r.y + r.h + d) return null;
+    const l = Math.abs(p.x - r.x) < d, pr = Math.abs(p.x - (r.x + r.w)) < d, g = Math.abs(p.y - r.y) < d, dl = Math.abs(p.y - (r.y + r.h)) < d;
     if (!(l || pr || g || dl)) return null;
     return { l, pr, g, dl };
   }
@@ -580,12 +595,12 @@ export function utworzPowierzchnie(box, o) {
       el.setPointerCapture(ev.pointerId); return;
     }
     if (ev.target.closest && ev.target.closest('.wn, a, button')) return;
+    const brzeg = brzegPod(p);
+    if (brzeg) { migawka(); rozmiar = { id: brzeg.id, kr: brzeg.kr, od: p, start: { ...staly.get(brzeg.id) } }; el.setPointerCapture(ev.pointerId); return; }
     const id = ktoryKafel(p);
     if (duza && id !== duza) { otworzDuza(null); return; }
     if (id) {
       if (duza === id) return;
-      const kr = krawedz(id, p);
-      if (kr) { migawka(); rozmiar = { id, kr, od: p, start: { ...staly.get(id) } }; el.setPointerCapture(ev.pointerId); return; }
       if (ev.shiftKey) { if (wybrane.has(id)) wybrane.delete(id); else wybrane.add(id); }
       else if (!wybrane.has(id)) { wybrane.clear(); wybrane.add(id); }
       o.naWybor && o.naWybor(id);
@@ -611,7 +626,7 @@ export function utworzPowierzchnie(box, o) {
       if (k.pr) r.w = Math.max(40, s.w + dx);
       if (k.g) { r.y = Math.min(s.y + dy, s.y + s.h - 30); r.h = s.h - (r.y - s.y); }
       if (k.dl) r.h = Math.max(30, s.h + dy);
-      staly.set(rozmiar.id, r); staleReki.set(rozmiar.id, r); przeliczRamki(); budz(); return;
+      r.z = licznikZ + 1; staly.set(rozmiar.id, r); staleReki.set(rozmiar.id, r); przeliczRamki(); budz(); return;
     }
     if (chwyt && !chwyt.ruszyl && Math.hypot(p.x - chwyt.od.x, p.y - chwyt.od.y) > 4) {
       chwyt.ruszyl = true;
@@ -633,14 +648,15 @@ export function utworzPowierzchnie(box, o) {
     }
     // najechanie: kursor mówi, co tu wolno (zero uchwytów; jego 8 XII 05:32)
     const id = ktoryKafel(p);
-    const kr = id && krawedz(id, p);
-    el.style.cursor = kr ? kursorKrawedzi(kr) : id ? (duza === id ? 'default' : 'grab') : 'default';
+    const br = brzegPod(p);
+    // kursor ustawiany na całej powierzchni, także nad kartą (CSS karty ma „grab” i dotąd przykrywał kursor brzegu)
+    el.style.setProperty('--kursor', br ? kursorKrawedzi(br.kr) : id ? (duza === id ? 'default' : 'grab') : 'default');
     if (id !== najechana) { najechana = id; o.naNajechanie && o.naNajechanie(id); }
   });
 
   function konczGest(ev) {
     if (przesuw) { przesuw = null; el.classList.remove('przesuwa'); }
-    if (rozmiar) { rozmiar = null; zapisz(); powiedz('Rozmiar z ręki. Menu pod prawym: „Rozmiar znów z miary”'); }
+    if (rozmiar) { licznikZ++; rozmiar = null; zapisz(); powiedz('Rozmiar z ręki. Menu pod prawym: „Rozmiar znów z miary”'); }
     if (niesienie) zakonczNiesienie(punkt(ev));
     if (ramkaZazn) { if (ramkaZazn.el) ramkaZazn.el.remove(); ramkaZazn = null; if (wybrane.size > 1) powiedz('Zaznaczone: ' + wybrane.size + '. Przeciągnij jedno, pójdą wszystkie.'); }
     chwyt = null;
@@ -687,7 +703,7 @@ export function utworzPowierzchnie(box, o) {
       // stan stały: rzecz zostaje tam, gdzie ją puścił (środek pokazanego prostokąta wraca do świata)
       for (const [id, r] of n.ekran) {
         const s = staly.get(id);
-        const sr = { x: (r.x + r.w / 2 - kam.x) / kam.k - s.w / 2, y: (r.y + r.h / 2 - kam.y) / kam.k - s.h / 2, w: s.w, h: s.h };
+        const sr = { x: (r.x + r.w / 2 - kam.x) / kam.k - s.w / 2, y: (r.y + r.h / 2 - kam.y) / kam.k - s.h / 2, w: s.w, h: s.h, z: ++licznikZ };
         staly.set(id, sr); staleReki.set(id, sr);
       }
       przeliczRamki();
@@ -739,6 +755,7 @@ export function utworzPowierzchnie(box, o) {
     else if (ev.key === 'Escape') { if (duza) otworzDuza(null); else { wybrane.clear(); o.naWybor && o.naWybor(null); budz(); } }
     else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); cofnijRuch(); }
     else if (ev.key === '0') { pokazWszystko(); }
+    else if (ev.key === '?') { const b = document.querySelector('.sz-pyt'); if (b) b.click(); }
   }
 
   // --- menu pod prawym ---------------------------------------------------------------------------------------------
@@ -751,6 +768,7 @@ export function utworzPowierzchnie(box, o) {
       if (r.gra) poz.push({ tekst: '▶ Zagraj (nowa karta)', akcja: () => window.open(r.gra, '_blank', 'noopener') });
       poz.push('-');
       poz.push({ tekst: 'Wróć na miejsce z reguły', nie: !staleReki.has(id), akcja: () => { migawka(); staleReki.delete(id); przelicz(); zapisz(); budz(); } });
+      if (o.dodatkiMenu) for (const d of o.dodatkiMenu(id)) poz.push(d);
       if (o.grupy && o.grupy.length > 1) {
         poz.push('-'); poz.push({ naglowek: 'Przenieś do rodziny' });
         for (const g of grupyBaza) if (g.klucz !== grupaRzeczy.get(id)) poz.push({ tekst: g.nazwa, akcja: () => przeniesDoGrupy(id, g.klucz) });
@@ -919,7 +937,8 @@ export function chipyZycia(box, rzeczy, naZmiane) {
     const n = rzeczy.filter((r) => (r.zycie || (r.pusty ? 'puste' : '')) === nazwa).length;
     if (!n) continue;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'sz-chip'; b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `<i style="background:${kolor}"></i>${esc(nazwa)} <b>${n}</b>`;
+    b.innerHTML = `<i style="background:${kolor}"></i><span class="nz">${esc(nazwa)} </span><b>${n}</b>`;
+    b.setAttribute('aria-label', nazwa + ': ' + n);
     b.title = 'Pokaż tylko ' + nazwa + ' (reszta gaśnie w miejscu, nic się nie przestawia). Drugi klik wyłącza.';
     b.onclick = () => { if (wl.has(nazwa)) wl.delete(nazwa); else wl.add(nazwa); b.setAttribute('aria-pressed', wl.has(nazwa) ? 'true' : 'false'); naZmiane(wl); };
     box.appendChild(b);

@@ -27,6 +27,11 @@ const szwy = ['x', 'y1', 'y2'].map((k) => { const s = document.createElement('di
 let maxKarta = false;
 function rozloz() {
   const W = ekran.clientWidth, H = ekran.clientHeight;
+  // telefon: okna obok nie mieszczą się czytelnie (ślepa ręka 17 XII), więc powierzchnia bierze ekran, a reszta czeka
+  const waski = W < 700;
+  for (const o of [oPuls, oKat, ...szwy.map((el) => ({ el }))]) o.el.style.display = waski ? 'none' : '';
+  oKarta.el.style.display = waski && !maxKarta ? 'none' : '';
+  if (waski) { Object.assign(oPow.el.style, { left: '4px', top: '4px', width: W - 8 + 'px', height: H - 8 + 'px' }); if (maxKarta) Object.assign(oKarta.el.style, { left: '4px', top: '4px', width: W - 8 + 'px', height: H - 8 + 'px' }); return; }
   const x = Math.round(W * podzial.x), y1 = Math.round(H * podzial.y1), y2 = Math.round(H * podzial.y2);
   const ust = (o, l, t, w, h) => Object.assign(o.el.style, { left: l + 'px', top: t + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
   ust(oPow, M, M, x - M * 1.5, y1 - M * 1.5);

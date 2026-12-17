@@ -15,6 +15,15 @@ export function rama({ litera, nazwa, dodatkiPomocy = [] }) {
     clearTimeout(tz); wymaz(litera.toLowerCase() + ':'); location.reload();
   });
   pomoc(pasek.querySelector('.sz-pyt'), dodatkiPomocy);
+  // pierwsze wejście: jedno zdanie, czym jest ten ekran; drugi raz już się nie pokazuje
+  const KP = 'szkic-jedno:' + litera.toLowerCase() + ':pierwsze';
+  let bylo = false; try { bylo = localStorage.getItem(KP) === '1'; } catch { /* bez pamięci: pokaż */ }
+  if (!bylo) {
+    const n = document.createElement('div'); n.className = 'sz-pierwsze'; n.setAttribute('role', 'note');
+    n.innerHTML = '<b>Ściana i Przegląd to tu jedno.</b> Ściana to Twój układ: rzecz leży tam, gdzie ją położysz. Przegląd to te same rzeczy nadmuchane regułą na cały ekran. K albo słowa w pasku przełączają, suwak przechodzi płynnie. „?” mówi resztę.<button type="button" aria-label="Zamknij i nie pokazuj więcej">×</button>';
+    n.querySelector('button').onclick = () => { n.remove(); try { localStorage.setItem(KP, '1'); } catch { /* nic */ } };
+    document.body.appendChild(n);
+  }
   return { pasek, miejsce: pasek.querySelector('.sz-miejsce') };
 }
 

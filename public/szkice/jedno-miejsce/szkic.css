@@ -46,7 +46,7 @@ button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
 
 /* ---------- pasek szkicu: mały i ściśnięty (jego 18 X: duże środowiska mają małe UI) ---------- */
-.sz-pasek { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--ground-2); border-bottom: 1px solid var(--rule); white-space: nowrap; min-width: 0; }
+.sz-pasek { height: 40px; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--ground-2); border-bottom: 1px solid var(--rule); white-space: nowrap; min-width: 0; }
 .sz-pasek .sz-znak { font-family: var(--f-imie); font-weight: 820; font-stretch: 118%; font-size: 15px; letter-spacing: .01em; }
 .sz-pasek .sz-wersja { font-size: 12px; color: var(--ink-3); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1700px) { .sz-pasek .sz-pre { display: none; } }
@@ -75,6 +75,8 @@ a { color: inherit; }
 
 /* ---------- powierzchnia ---------- */
 .pw { position: relative; overflow: hidden; background: var(--ground); touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+.pw, .pw .kf, .pw .dz-nag:not(:hover) { cursor: var(--kursor, default); }
+.pw .dz-nag:hover { cursor: grab; }
 .pw.niesie, .pw.niesie * { cursor: grabbing !important; }
 .pw.przesuwa, .pw.przesuwa * { cursor: move !important; }
 .pw-warstwa { position: absolute; inset: 0; pointer-events: none; }
@@ -87,7 +89,7 @@ a { color: inherit; }
 .dz.ramka { border: 1px dashed var(--rule-2); background: color-mix(in srgb, var(--plate) 35%, transparent); }
 .dz.cel { box-shadow: inset 0 0 0 2px var(--hand); }
 
-.kf { position: absolute; border-radius: 5px; overflow: hidden; cursor: grab; background: var(--g0); color: var(--gk0); contain: layout paint; will-change: left, top, width, height; transition: opacity .18s, filter .18s; }
+.kf { position: absolute; border-radius: 5px; overflow: hidden; background: var(--g0); color: var(--gk0); contain: layout paint; will-change: left, top, width, height; transition: opacity .18s, filter .18s; }
 .kf.z5 { background: var(--g5); color: var(--gk5); --drug: var(--gs5); }
 .kf.z4 { background: var(--g4); color: var(--gk4); --drug: var(--gs4); }
 .kf.z3 { background: var(--g3); color: var(--gk3); --drug: var(--gs3); }
@@ -104,11 +106,11 @@ a { color: inherit; }
 .kf.konc { background: radial-gradient(circle, var(--rule-2) 1px, transparent 1.3px) 0 0/7px 7px, var(--g0); }
 .kf.stale { box-shadow: var(--cien); }
 .kf.wyb { box-shadow: inset 0 0 0 2px var(--ink), var(--cien); }
-.kf.niesiona { z-index: 50; box-shadow: 0 14px 40px rgba(0,0,0,.28), inset 0 0 0 2px var(--hand); cursor: grabbing; }
+.kf.niesiona { z-index: 1001; box-shadow: 0 14px 40px rgba(0,0,0,.28), inset 0 0 0 2px var(--hand); cursor: grabbing; }
 .kf.cel { box-shadow: inset 0 0 0 3px var(--hand); }
 .kf.gasnie { opacity: .16; filter: saturate(.3); }
 .kf.swieci { box-shadow: inset 0 0 0 2px var(--hand), 0 0 0 2px color-mix(in srgb, var(--hand) 40%, transparent); }
-.kf.duza { z-index: 40; cursor: default; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.kf.duza { z-index: 1000; cursor: default; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .kf .im { position: absolute; left: 8px; top: 6px; font-family: var(--f-imie); font-weight: 800; line-height: .98; letter-spacing: -.005em; white-space: pre; transform-origin: 0 0; pointer-events: none; }
 .kf .im.pion { writing-mode: vertical-rl; transform: rotate(180deg); transform-origin: 50% 50%; }
 .kf .zn { position: absolute; left: 8px; right: 8px; font-family: var(--f-znak); font-size: 11px; line-height: 1.35; color: var(--drug); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -144,6 +146,7 @@ a { color: inherit; }
 .karta .k-rytm span { position: absolute; top: 0; padding-left: 3px; font-size: 10.5px; color: var(--ink-3); font-family: var(--f-znak); }
 .kf .wn .karta { columns: 2 340px; column-gap: 28px; }
 .kf .wn .karta > * { break-inside: avoid; }
+.karta .k-sek { break-inside: avoid; }
 .kf .wn .karta .k-rytm-w, .kf .wn .karta .k-znaki, .kf .wn .karta .k-akcje { column-span: all; }
 .karta h2 { font-family: var(--f-imie); font-weight: 820; font-stretch: 112%; font-size: 30px; line-height: 1.05; margin: 14px 0 4px; }
 .karta .k-znaki { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--ink-3); font-family: var(--f-znak); font-size: 11.5px; margin-bottom: 10px; }
@@ -174,3 +177,10 @@ a { color: inherit; }
   .sz-prawo .sz-od-nowa, .sz-prawo a[href="/jaskinia/"], .sz-miejsce .sz-chipy, .sz-miejsce .sz-szukaj, .sz-miejsce .c-kto { display: none; }
   .sz-suwak input { width: 70px; }
 }
+
+/* pierwsze zdanie przy wejściu (stara Jaskinia też mówiła na wejściu, czym jest ekran); znika na zawsze klikiem */
+.sz-pierwsze { position: fixed; left: 14px; bottom: 14px; z-index: 120; max-width: min(460px, calc(100vw - 28px)); background: var(--plate); border: 1px solid var(--hand); border-radius: 9px; padding: 10px 34px 10px 14px; font-size: 13px; line-height: 1.45; box-shadow: var(--cien); }
+.sz-pierwsze b { font-weight: 650; }
+.sz-pierwsze button { position: absolute; right: 6px; top: 6px; border: 0; background: transparent; cursor: pointer; color: var(--ink-3); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 5px; }
+/* soczewka na węższym ekranie: kropka i liczba, nazwa w podpowiedzi */
+@media (max-width: 1560px) { .sz-chip .nz { display: none; } .sz-chip { padding: 2px 7px; } }
