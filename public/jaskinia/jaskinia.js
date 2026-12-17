@@ -17289,7 +17289,7 @@ const CZ_SPIS = '/api/srodowisko/spis?rodzaj=propozycja/1&gdzie.stan=czeka&ile=5
 const CZ_PROSBY = '/api/srodowisko/spis?rodzaj=prosba/1&gdzie.stan=czeka&ile=50';
 const CZ_OBSZARY = '/api/srodowisko/spis?rodzaj=obszar/1&pola=id,tytul&ile=200';
 const CZ_SWIEZE = 60e3;
-const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null, dzis: new Map() };
+const CZ = { t: 0, surowe: null, prosby: null, nieDoszlo: { prop: false, pros: false }, wait: null, rysuj: new Set(), btn: null, bledy: new Map(), mimo: new Set(), mod: null, obszary: null, obszaryWait: null, dzis: new Map(), szkice: new Map() };
 const czBaza = () => new URL('./', (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href).href;
 const czRach = () => (CZ.mod ??= import(new URL('czeka-rachunki.mjs', czBaza()).href));
 /* "Nie teraz" lives in the czeka windows' own state (st.pozniej: id -> when), so Ctrl+Z takes it back; the union over all
@@ -17383,6 +17383,7 @@ function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
   return czekaRuch(p, co, extra).then(({ status, odp }) => {
     if (status >= 200 && status < 300 && odp.ok !== false) {
       const przyjeta = co === 'przyjmij';
+      CZ.szkice.delete('powod:' + p.id);
       logEv(przyjeta ? t('propozycja przyjęta: {0}', czKto(p.od)) : t('propozycja odrzucona: {0}', czKto(p.od)));
       jtoast(przyjeta ? t('Przyjęte: {0} od {1}. Leży teraz w domu.', m.coChce(p), czKto(p.od)) : t('Odrzucone: propozycja od {0}. Zostaje w historii domu z Twoim powodem.', czKto(p.od)), null, 9000);
       CZ.mimo.delete(p.id);
@@ -17406,6 +17407,7 @@ function czekaRozstrzygnij(m, p, co, anchor, extra = {}) {
 function czekaPowodPop(m, p, anchor) {
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Dlaczego nie'), placeholder: t('Dlaczego nie (zostanie przy propozycji, agent to przeczyta)') });
+  czSzkic('powod:' + p.id, inp);
   const ok = () => { const w = inp.value.trim(); close(); czekaRozstrzygnij(m, p, 'odrzuc', anchor, w ? { powod: w } : {}); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odrzuć z powodem') },
@@ -17491,6 +17493,7 @@ function czekaZalatw(m, p, anchor, odpowiedz = '') {
     .catch(e => ({ status: 0, odp: { blad: String(e && e.message || e) } }))
     .then(({ status, odp }) => {
       if (status >= 200 && status < 300 && odp.ok !== false) {
+        CZ.szkice.delete('odp:' + p.id); // the answer is in the house: only now its draft may go (Krzemień, Muse, 17 Dec)
         logEv(t('prośba załatwiona: {0}', czKto(p.od)));
         jtoast(odpowiedz ? t('Załatwione. {0} przeczyta Twoją odpowiedź w domu.', czKto(p.od)) : t('Załatwione: prośba od {0} schodzi z listy.', czKto(p.od)), null, 8000);
         return czytajCzeka(true);
@@ -17499,13 +17502,19 @@ function czekaZalatw(m, p, anchor, odpowiedz = '') {
         : status === 409 ? t('Ktoś zmienił tę prośbę przed chwilą; lista się odświeżyła, spróbuj jeszcze raz.')
           : status === 0 || status >= 500 ? t('Dom nie odpowiedział ({0}); spróbuj za chwilę.', odp.blad || status)
             : String(odp.blad || t('Dom odmówił ({0}).', status)));
+      if (odpowiedz) CZ.bledy.set(p.id, CZ.bledy.get(p.id) + ' ' + t('Twoja odpowiedź czeka w „Odpowiedz”, nic nie zginęło.'));
       if (status === 409) czytajCzeka(true); else czekaPokaz();
       return null;
     });
 }
+/* What he writes in a box that goes to the house lives as a draft until the house says it took it (Krzemień and Muse,
+   17 Dec 2026): the box closes before the answer, so a 409 or a dead network used to take his words with it. The draft
+   lives in this tab; it fills the box again when he reopens it, and goes only after a confirmed write. */
+const czSzkic = (k, inp) => { inp.value = CZ.szkice.get(k) || ''; inp.addEventListener('input', () => { if (inp.value) CZ.szkice.set(k, inp.value); else CZ.szkice.delete(k); }); };
 function czekaOdpowiedzPop(m, p, anchor) {
   let close = null;
   const inp = h('textarea', { class: 'jk-in', rows: 3, maxlength: 2000, 'aria-label': t('Twoja odpowiedź'), placeholder: t('Twoja odpowiedź (zostanie przy prośbie, agent ją przeczyta)') });
+  czSzkic('odp:' + p.id, inp);
   const ok = () => { const w = inp.value.trim(); close(); czekaZalatw(m, p, anchor, w); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
   close = showPopover(h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Odpowiedz i załatw') },
