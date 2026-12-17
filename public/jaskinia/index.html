@@ -1004,7 +1004,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk ::selection { background: color-mix(in srgb, var(--hand) 38%, transparent); color: inherit; }
 .ic { display: block; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 /* chrome, gestures and click targets never select text; content (notes, quotes, numbers) still can */
-.jk-bar, .whead, .jk-div, .jk-dock, .jk-sheet, .jk-menu .mi, .chooser, .jk .parcel, .jk .map text, .spis-b, .st-tbl, .jk .khead, .wall2, .jk-tab, .set-nav, .set-seg, .th-card, .jk-toast { -webkit-user-select: none; user-select: none; }
+.jk-bar, .whead, .jk-div, .jk-dock, .jk-sheet, .jk-menu .mi, .chooser, .jk .parcel, .jk .map text, .jk-legend, .spis-b, .st-tbl, .jk .khead, .wall2, .jk-tab, .set-nav, .set-seg, .th-card, .jk-toast { -webkit-user-select: none; user-select: none; }
+/* .jk-legend: a left drag across the map's legend selected its words like a page's text (a blind hand, 17 Dec; R6: the left button picks things) */
 .jk svg text { -webkit-user-select: none; user-select: none; }
 /* statistics are a dashboard: a drag over them must not paint a text selection (04_PC 02:05) */
 .jk .st-pl, .jk .st-grid, .jk .st-chartbox, .jk .st-foot, .jk .st-kpis, .win[data-type="wykres"] .wz, .win[data-type="statystyki"] .wz, .win[data-type="ranking"] .wz, .win[data-type="rok"] .wz, .win[data-type="zegar"] .wz, .win[data-type="puls"] .wz { -webkit-user-select: none; user-select: none; }
@@ -1327,6 +1328,17 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .pk-i.cur { box-shadow: inset 3px 0 0 var(--sel); }
 .jk-menu.sheet.jk-picker .pk-i { min-height: 44px; }
 .jk-helpbox { width: min(600px, calc(100vw - 16px)); max-width: none; padding: 16px 18px; }
+/* a menu longer than its box fades at the edge where more is waiting: Jaskinia has no scrollbars, and the last cut line of
+   „Jak tu pracować” read as text running over the window under it (a blind hand, 17 Dec); the same mask as the Kataster's
+   counters and the phone's dock, upright */
+@supports (animation-timeline: scroll()) {
+  .jk-menu { animation: menu-brzeg linear both; animation-timeline: scroll(self block); }
+  @keyframes menu-brzeg {
+    0% { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+    2%, 98% { mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+    100% { mask-image: linear-gradient(to top, #000 calc(100% - 32px), transparent); }
+  }
+}
 .jk-helpbox h3 { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-size: 18px; margin-bottom: 10px; }
 .jk-helpbox ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
 .jk-helpbox p { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; margin: 0 0 8px; max-width: 62ch; }
