@@ -1630,8 +1630,9 @@ function ridgeline(W) {
   const t0 = Date.parse('2026-05-01T00:00:00Z') / 1000, t1 = nowS();
   const nD = Math.ceil((t1 - t0) / DAY);
   const narrow = W < 640;
-  // the label column is as wide as the longest name needs ("nr 15  Box3D Character Controller" must not be cut)
-  const longest = Math.max(0, ...rs.map(r => `nr ${r.no}  ${r.short}`.length));
+  // the label column is as wide as the longest name needs ("Box3D Character Controller" must not be cut); the founding
+  // number left the label on 17 Dec (his word: hidden), so it no longer widens the column
+  const longest = Math.max(0, ...rs.map(r => r.short.length));
   const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, rowH = narrow ? 24 : 27, amp = narrow ? 50 : 74, top = 30 + amp;
   const H = top + rs.length * rowH + 48;
   const X = d => labelW + (d / (nD - 1)) * (W - labelW - rightW - 8);
