@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Jedno miejsce: trzy wersje</title>
+<title>Jedno miejsce: Twój wybór</title>
 <link rel="icon" href="/znak.svg">
 <link rel="stylesheet" href="./szkic.css">
 <style>
@@ -29,6 +29,9 @@
   .wersja dd { margin: 0; }
   .wersja a.idz { margin-top: auto; align-self: flex-start; text-decoration: none; background: var(--ink); color: var(--plate); border-radius: 999px; padding: 7px 16px; font-weight: 650; font-size: 13.5px; }
   .wersja a.idz:focus-visible { outline: 2px solid var(--hand); outline-offset: 2px; }
+  .trzy.jedna { grid-template-columns: minmax(0, 620px); }
+  .reszta { margin-top: 26px; } .reszta > summary { cursor: pointer; font-weight: 650; color: var(--ink-2); }
+  .pod-h { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 26px 0 10px; font-weight: 650; }
   .uczciwie { max-width: 78ch; font-size: 13.5px; color: var(--ink-2); line-height: 1.55; }
   .uczciwie li { margin: 3px 0; }
   .s-ram { fill: var(--plate); stroke: var(--rule-2); stroke-width: 1; }
@@ -41,12 +44,28 @@
 <header class="sz-pasek"><span class="sz-znak">Jaskinia</span><span class="sz-wersja">szkic jednego miejsca</span><div class="sz-miejsce"></div><nav class="sz-prawo"><a class="sz-g" href="/jaskinia/">Jaskinia</a></nav></header>
 <main>
   <h1>Jedno miejsce zamiast Przeglądu, Ściany, Startu i Mapy</h1>
+  <p class="wstep">Mapa działek, Ściana i Start stają się jednym miejscem. Wybrałeś hybrydę A z C, więc jest tu czwarta wersja do chwycenia ręką, zanim ktokolwiek ją zbuduje w Jaskini.</p>
+
+  <h2>Twój wybór: hybryda A z C</h2>
+  <blockquote>„(…) ja wybieram hybrydę a z c :p Bo potrzebuje mieć możliwość innych okien i gdy mam potrzebę organizowania sobie ich. Ale w tej opcji C jest coś co mnie zaintrygowało i poruszyło, choć ma wiele problemów, to myślę zw gdyby to rozwinąć bardziej dać opcje użytkownikowi na dostosowanie pod siebie”<small>Ty, 17 XII 16:42 (przekazał Muse w domu)</small></blockquote>
+  <div class="trzy jedna">
+    <article class="wersja">
+      <span class="lit">D</span>
+      <h3>Głębia w oknie, okna obok, pod siebie</h3>
+      <svg viewBox="0 0 200 112" aria-hidden="true"><rect class="s-ram" x="4" y="4" width="130" height="82" rx="3"/><rect class="s-ram" x="9" y="12" width="58" height="34" rx="2"/><rect class="s-g5" x="12" y="18" width="24" height="25" rx="1"/><rect class="s-g1" x="38" y="18" width="26" height="12" rx="1"/><rect class="s-g3" x="38" y="32" width="26" height="11" rx="1"/><rect class="s-ram" x="71" y="12" width="58" height="34" rx="2"/><rect class="s-g1" x="74" y="18" width="52" height="25" rx="1"/><rect class="s-ram" x="9" y="49" width="120" height="32" rx="2"/><rect class="s-g3" x="12" y="55" width="50" height="23" rx="1"/><rect class="s-g0" x="64" y="55" width="62" height="23" rx="1"/><rect class="s-ram" x="4" y="90" width="130" height="18" rx="3"/><rect class="s-ram" x="138" y="4" width="58" height="46" rx="3"/><rect class="s-ram" x="138" y="54" width="58" height="54" rx="3"/><line class="s-lin" x1="144" y1="16" x2="190" y2="16"/><line class="s-lin" x1="144" y1="24" x2="186" y2="24"/><rect class="s-ak" x="160" y="58" width="32" height="9" rx="4"/></svg>
+      <p>Okna obok jak w A: Kataster, Karta i Puls, a szwy między nimi przesuwasz po swojemu. W oknie powierzchni głębia z C: na wierzchu rodziny jako pola, dwuklik albo kółko wchodzi w pole, potem w projekt i jego gałęzie; okruchy wracają na każdy poziom. Okna obok idą za polem, w którym jesteś.</p>
+      <dl><dt>pod siebie</dt><dd>„Dostosuj” w oknie powierzchni: co na wierzchu (pola albo wszystkie projekty), które okna stoją, czy idą za polem, wejście z przelotem albo od razu, czy kółko wchodzi, co robi dwuklik na projekcie, podgląd pola z imionami albo same kolory</dd><dt>łata C</dt><dd>porównanie rodzin i filtr życia są w Katastrze, Puls stoi obok, przelot da się wyłączyć</dd></dl>
+      <a class="idz" href="./d/">Otwórz wersję D</a>
+    </article>
+  </div>
+
+  <details class="reszta"><summary>Trzy wersje, z których wybierałeś, i co mają wspólnego</summary>
   <p class="wstep">Dziś ten sam obraz Twoich projektów stoi w Jaskini w trzech zakładkach i trzema silnikami: <b>Mapa działek</b> w Przeglądzie (jak stara, ale kafli ani rodzin nie da się przesunąć), <b>Ściana</b> (ręka jest, zwartości nie ma) i <b>Start</b> (Przestrzeń: oba stany i suwak, ale to szósta zakładka, a Jaskinia otwiera się na Przeglądzie). Twoje zdanie z 12 XI jest jedną z najstarszych próśb, które dalej nie stoją (pierwsze ślady w Twoich słowach są z 10–11 X):</p>
   <blockquote>„Przegląd i sciana to powinno być jedno, z tym że głównym ekranem startowym przegladu powinna być w pewnym sensie własnie sciana.”<small>Ty, 12 XI późnym wieczorem</small></blockquote>
   <p class="wstep">Wszystkie trzy wersje otwierają się w stanie Przeglądu, bo 17 XI napisałeś: <i>„wchodzisz na start masz podobny motyw jak przegląd starej jaskini”</i>. Ściana jest tym samym miejscem w Twoim układzie, jedno K dalej.</p>
   <p class="wstep">Zanim ktokolwiek to zbuduje, są tu trzy wersje do chwycenia ręką, na Twoich prawdziwych projektach. <b>Różnią się tylko tym, jak złożony jest ekran.</b> Rdzeń ręki mają ten sam, więc żadna nie wygrywa tym, że dostała lepszą rękę.</p>
 
-  <h2>To samo we wszystkich trzech</h2>
+  <h3 class="pod-h">To samo we wszystkich czterech</h3>
   <ul class="rdzen">
     <li><b>Ściana ⟷ Przegląd</b> to jedno: klik w słowo albo K przełącza, suwak przechodzi płynnie, drugie K wraca.</li>
     <li>Wchodzisz i widzisz wszystko od razu, zwarte jak stary Przegląd (w B i C na całym ekranie, w A w oknie powierzchni). Nic nie trzeba wybierać, a szkic pamięta, gdzie skończyłeś.</li>
@@ -58,7 +77,7 @@
     <li>Ctrl+Z cofa, „0” pokazuje wszystko, „?” (klawisz albo guzik w pasku) mówi, jakie gesty działają.</li>
   </ul>
 
-  <h2>Trzy wersje</h2>
+  <h3 class="pod-h">Trzy wersje, z których wybierałeś</h3>
   <div class="trzy">
     <article class="wersja">
       <span class="lit">A</span>
@@ -86,10 +105,10 @@
     </article>
   </div>
 
-  <h2>Jak powiedzieć, która</h2>
+  <h3 class="pod-h">Jak powiedzieć, która</h3>
   <p class="wstep">Jednym zdaniem, flagą albo Ctrl+. w Jaskini: litera, a jeśli coś z pozostałych ma przejść, to co (np. „B, ale z Katastrem jako oknem na życzenie”). „Żadna, bo…” też jest odpowiedzią. Wybranej nie budujemy od zera: wszystkie trzy staną na Przestrzeni, którą znasz z zakładki Start, a Mapa i Ściana znikną we wszystkich trzech.</p>
 
-  <h2>Uczciwie: czego szkic nie umie</h2>
+  <h3 class="pod-h">Uczciwie: czego szkic nie umie</h3>
   <ul class="uczciwie">
     <li>Ruchy zostają tylko w tej przeglądarce, osobno dla każdej wersji. Nic nie idzie do domu.</li>
     <li>Ręka jest uproszczona. W Przeglądzie zamiana kolejności układa mozaikę od nowa, więc przestawia też sąsiadów (na Starcie przy zamianie dwóch kafli ruszają się cztery, w szkicu siedem). Nie przesuwa się linii między kaflami, sąsiad nie ustępuje i nie ma mięsistości: to ma Przestrzeń ze Startu. Notatek nie ma; dziś ma je Ściana.</li>
@@ -97,6 +116,7 @@
     <li>„Kto tu układa” w wersji C niczego nie ustawia w domu. Pokazuje tylko, gdzie to ustawienie by mieszkało.</li>
     <li>Telefon działa, ale nie był strojony.</li>
   </ul>
+  </details>
 </main>
 </body>
 </html>

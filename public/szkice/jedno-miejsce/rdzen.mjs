@@ -453,7 +453,9 @@ export function utworzPowierzchnie(box, o) {
     if (r.ustal) { const u = document.createElement('div'); u.className = 'ust' + (r.ustalWys ? ' wys' : ''); u.textContent = r.ustal; u.title = r.ustal + ' ' + pl(r.ustal, 'ustalenie', 'ustalenia', 'ustaleń') + ' do decyzji'; e.appendChild(u); }
     if (r.dni && o.teraz) e.querySelector('path').setAttribute('d', sciezkaIskry(r.dni, o.teraz));
     const rog = e.querySelector('.rog');
-    rog.innerHTML = (r.gra ? '<span class="gra" title="da się zagrać">▶</span>' : '') + (r.nr ? '<span>nr ' + r.nr + '</span>' : '');
+    // numer kolejności nie stoi na kaflu: jego słowo 17 XII 16:44 (przez Muse), „powinno być ukryte”; zostaje w dymku kafla
+    rog.innerHTML = r.gra ? '<span class="gra" title="da się zagrać">▶</span>' : '';
+    if (r.nr) e.title = r.imie + ' · nr ' + r.nr;
     e.querySelector('.zn').textContent = r.znaki || '';
     e.querySelector('.op').textContent = r.opis || '';
     warstwaKf.appendChild(e);

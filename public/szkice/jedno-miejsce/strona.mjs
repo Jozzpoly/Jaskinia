@@ -5,7 +5,7 @@ export function rama({ litera, nazwa, dodatkiPomocy = [] }) {
   const pasek = document.createElement('header');
   pasek.className = 'sz-pasek';
   pasek.innerHTML = `<span class="sz-znak">Jaskinia</span><span class="sz-wersja"><span class="sz-pre">szkic jednego miejsca · </span><b></b></span><div class="sz-miejsce"></div>
-    <nav class="sz-prawo"><a class="sz-g" href="../">← trzy wersje</a><a class="sz-g" href="/jaskinia/">Jaskinia</a><button type="button" class="sz-g sz-od-nowa" title="Zapomnij ruchy ręki w tej wersji">Zacznij od nowa</button><button type="button" class="sz-g sz-pyt" aria-pressed="false" title="Jakie gesty tu działają">?</button></nav>`;
+    <nav class="sz-prawo"><a class="sz-g" href="../">← wersje</a><a class="sz-g" href="/jaskinia/">Jaskinia</a><button type="button" class="sz-g sz-od-nowa" title="Zapomnij ruchy ręki w tej wersji">Zacznij od nowa</button><button type="button" class="sz-g sz-pyt" aria-pressed="false" title="Jakie gesty tu działają">?</button></nav>`;
   pasek.querySelector('b').textContent = 'wersja ' + litera + ': ' + nazwa;
   document.body.prepend(pasek);
   const odNowa = pasek.querySelector('.sz-od-nowa');
