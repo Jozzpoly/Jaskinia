@@ -11,10 +11,10 @@ Code w kodzie i w historii gita; werdykty z dwóch pierwszych grup Opus Code spr
 po nazwie z tego spisu.
 
 **Najpierw (7 spraw, osiem wierszy):**
-- **n1, serwer MCP na stdio** (`proby/n1-narzedzia-agenta`): jego warunek zburzenia już zaszedł, bo drzwi MCP daje sam Worker (`/mcp`). Termin z README próby: 19 XII.
+- **n1, serwer MCP na stdio** (`proby/n1-narzedzia-agenta`): do archiwum. Warunek zburzenia zaszedł (drzwi MCP daje sam Worker, `/mcp`), a termin z README próby minął 19 XII.
 - **Pasek „Do obejrzenia”** (`public/do-obejrzenia/`, dwa wiersze): karty nie zmieniły się od 14 XI, narzędzia, które miało je dopisywać, nie ma w repo, a miara dwóch tygodni minęła. Żyje czy idzie do archiwum?
 - **Strażnik w CI sprawdza tylko drzewo `HEAD`:** sekret dodany i usunięty w następnym commicie zostaje w historii, a CI go nie widzi. Skan zakresu (`--commits`) jest gotowy, niepodpięty.
-- **`/dom/`, stara Jaskinia z Pages pod adresem Workera:** fakty o repozytoriach nowa twarz ma już sama. Nowa twarz używa tych samych nazw kluczy pamięci przeglądarki (`jaskinia:*`) co stara, na tym samym adresie; nikt nie sprawdził, co się dzieje, gdy ktoś otworzy obie.
+- **`/dom/`, stara Jaskinia z Pages pod adresem Workera:** fakty o repozytoriach nowa twarz ma już sama. Nowa twarz używa tych samych nazw kluczy pamięci przeglądarki (`jaskinia:*`) co stara, na tym samym adresie. Zmierzone 17 XII: otwarcie `/dom/` zeruje w nowej twarzy presety Startu i Tworzenia, więc odnośniki prowadzą do `/jaskinia/`, nie do `/dom/`.
 - **`/api/zdrowie` bez tokenu Access:** plan obrony przez Access zastąpiły klucze i drzwi właściciela; wpis do przepisania albo zamknięcia.
 - **Licencja:** brak, a repozytorium jest publiczne. Decyzja właściciela.
 - **Goście z kodem** (`/gosc/`): przejście ramki pod obcy adres zamyka od 15 XII strona pośrednia (`worker/okno-goscia.mjs`, `frame-src` na jeden adres), a czyta gość słabszymi z dwóch par oczu (atak z 18 XI). WebRTC, którego Chromium nie zamyka dyrektywą `webrtc 'block'`, od 17 XII zdejmuje wstawka domu przed pierwszym skryptem gościa (`bezWebRTC` w `worker/klocki-goscia.mjs`; zmierzone w Edge 159: bez niej pięć pakietów STUN pod adres wybrany przez gościa, z nią żaden). Niesprawdzone: kanały, których CSP nie obejmuje (np. `dns-prefetch`, `preconnect`), i przeglądarki inne niż Chromium.
