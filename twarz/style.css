@@ -413,6 +413,12 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .pt-when { font-size: 11.5px; color: var(--ink-3); }
 .pt-sense { font-size: 12px; line-height: 1.38; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pt-sense.hyp { font-style: italic; }
+.pt-ver { justify-self: start; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 3px; padding: 1px 8px 1px 5px; border: 1px solid var(--rule); border-radius: 999px; font-size: 11.5px; color: var(--ink-2); text-decoration: none; white-space: nowrap; overflow: hidden; }
+.pt-ver b { font-weight: 650; }
+.pt-ver span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
+.pt-ver svg { width: 11px; height: 11px; flex: none; }
+.pt-ver:hover, .pt-ver:focus-visible { border-color: var(--link); color: var(--ink); text-decoration: none; }
+.pt-ver.nowa { border-color: color-mix(in srgb, var(--h4) 60%, var(--rule)); color: var(--ink); }
 .pt-play {
   display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: var(--t-s); padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--rule-2); color: var(--ink); white-space: nowrap; transition: background .15s, border-color .15s, color .15s, box-shadow .2s;
@@ -507,6 +513,7 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 @media (hover: none) { .vers-l .vr-b { position: static; align-self: stretch; margin-left: 4px; border-color: var(--rule); border-radius: 8px; opacity: 1; } }
 .vers-l .newest .vr-a { border-color: color-mix(in srgb, var(--link) 55%, var(--rule)); }
 .vers-l .vr-new { font-size: var(--t-xs); color: var(--link); white-space: nowrap; }
+.vers-l .wait .vr-a { color: var(--ink-3); border-style: dashed; background: none; }
 .vers-l .dead { gap: 6px; }
 .vers-l .dead .vr-a { color: var(--ink-3); border-style: dashed; background: none; text-decoration: line-through; text-decoration-color: var(--bad); }
 .vers-l .vr-why { font-size: var(--t-xs); color: var(--bad); }

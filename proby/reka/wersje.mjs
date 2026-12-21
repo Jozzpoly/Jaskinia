@@ -60,6 +60,27 @@ try {
   await X.klik('.jk-selplay'); await pauza(2500);
   const g4 = await gry();
   ok('W7 zwykłe „Zagraj” gra to, co zawsze: główną wersję projektu', g4.some((o) => o.src && !o.src.includes('/by-sha/')), g4.map((o) => o.wersja));
+  // układ „Granie” nie ma karty: najnowsza wersja mówi o sobie na kaflu
+  await X.klik(await X.js(`(() => { const b = [...document.querySelectorAll('.jk-tab')].find(x => /Granie|Play/.test(x.textContent)); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+  await X.czekaj(`(() => { const e = document.querySelector('.play-tile[data-repo="${PROJEKT}"] .pt-ver'); return e && e.offsetWidth; })()`);
+  const kafel = await X.js(`document.querySelector('.play-tile[data-repo="${PROJEKT}"] .pt-ver').innerText.replace(/\\s+/g, ' ')`);
+  await X.klik(`.play-tile[data-repo="${PROJEKT}"] .pt-ver`); await stoi(nowa.commit); await pauza(2500);
+  await X.zrzut('5-granie-kafel');
+  const g5 = await gry();
+  ok('W8 w układzie „Granie” kafel mówi o najnowszej wersji i jeden klik ją gra', /ersja/.test(kafel) && g5.length === 1 && g5[0].src.includes(nowa.commit), { kafel, okno: krotko(g5) });
+
+  // chwila, w której przychodzi nowa wersja, odegrana na prawdziwych danych: dokument domu bez najnowszej, a potem cały
+  const doc = `fetch('/api/srodowisko/jaskinia').then(r => r.json())`;
+  await X.js(`${doc}.then(d => { const r = d.repos.find(x => x.name === ${JSON.stringify(PROJEKT)}); r.wersje = r.wersje.filter(v => v.commit !== ${JSON.stringify(nowa.commit)}); __JASK_DANE.przyjmij(d); return 1; })`);
+  await X.klik(`.play-tile[data-repo="${PROJEKT}"] .pt-ver`); await pauza(3000); // gra teraz poprzednia
+  await X.js(`${doc}.then(d => { __JASK_DANE.przyjmij(d); return 1; })`);
+  const slowo = await X.czekaj(`(document.querySelector('.jk-toast') || {}).innerText`);
+  await X.zrzut('6-nowa-wersja');
+  await X.klik('.jk-toast .jk-toast-b'); await stoi(nowa.commit); await pauza(2500);
+  await X.zrzut('7-nowa-obok-starej');
+  const g6 = await gry();
+  ok('W9 nowa wersja mówi o sobie, a jeden klik stawia ją obok tej, w którą gra', slowo.includes(nowa.nazwa) && g6.length === 2 && g6.some((o) => o.src.includes(nowa.commit)) && g6.some((o) => o.src.includes(zywe[1].commit)) && !zaslania(g6[0], g6[1]), { slowo: slowo.replace(/\s+/g, ' '), okna: krotko(g6) });
+
   const gdzieBledy = await X.js('1') && X.bledy.map((b) => b.tekst);
   ok('Z1 bez błędów strony', gdzieBledy.length === 0, gdzieBledy.slice(0, 3));
   if (!wejscie) ok('Z2 gość niczego nie zapisuje', X.zapisy.length === 0, X.zapisy.slice(0, 3));

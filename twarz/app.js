@@ -865,7 +865,8 @@ function playStrip() {
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
         h('div', { class: 'pt-meta' },
           h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
-          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) })),
+          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
+          newestVersion(r)),
         playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
     })));
 }
@@ -1262,6 +1263,9 @@ function openPlayer(r) {
 function versionsOf(r) {
   return Array.isArray(r && r.wersje) ? r.wersje.filter(v => v && typeof v.adres === 'string' && /^https:\/\//.test(v.adres) && typeof v.commit === 'string') : [];
 }
+/* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
+const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
+const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
 function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
 function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
 function verPlayA(r, v, attrs, ...kids) {
@@ -1274,24 +1278,36 @@ function verPlayA(r, v, attrs, ...kids) {
   });
   return a;
 }
+/* na kaflu „Do zagrania”: „Zagraj” gra główną stronę projektu, a świeże rzeczy przychodzą w wersjach, więc najnowsza mówi o sobie sama */
+function newestVersion(r) {
+  const v = versionsOf(r).find(verGra);
+  if (!v) return null;
+  const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
+  return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+}
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
 function versionsRow(r) {
   const vs = versionsOf(r);
   const uwaga = typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? h('p', { class: 'vers-note', text: 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
-  const martwe = vs.filter(v => v.stan === 'martwa').length;
-  const items = vs.map((v, i) => {
+  const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = vs.find(verGra);
+  const items = vs.map(v => {
     const kiedy = verWhen(v), meta = kiedy ? h('span', { class: 'vr-m', text: kiedy }) : null, gdzie = `commit ${v.commit.slice(0, 7)} · ${v.adres}`;
     if (v.stan === 'martwa') {
       return h('li', { class: 'vr dead', title: 'Przekreślona: adres tej wersji przestał odpowiadać przy dwóch sprawdzeniach domu w odstępie kilku godzin' + (verSeen(v) ? '; stan ustalony ' + verSeen(v) : '') + '.\n' + gdzie },
         h('s', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta),
         h('span', { class: 'vr-why', text: 'przekreślona: ' + (v.powod || 'adres przestał odpowiadać') }));
     }
+    if (verBuduje(v)) {
+      return h('li', { class: 'vr wait', title: 'Strona tej wersji jeszcze nie wstała. Dom zagląda do niej co dziesięć minut i da się w nią zagrać, gdy tylko odpowie.\n' + gdzie },
+        h('span', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta, h('span', { class: 'vr-new', text: 'buduje się' })));
+    }
     // co dom wie o adresie: HEAD mówi tylko, że strona jest; czy gra działa, wie dopiero ręka
     const stan = v.stan === 'zywa' ? 'Adres odpowiada' + (verSeen(v) ? ' (dom sprawdza raz na dobę, od ' + verSeen(v) + ' bez zmian)' : '') + '.' : 'Adresu jeszcze nie sprawdzono albo ostatnie sprawdzenie się nie udało.';
-    return h('li', { class: 'vr' + (i === 0 ? ' newest' : '') },
+    return h('li', { class: 'vr' + (v === najnowsza ? ' newest' : '') },
       verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + stan + '\n' + gdzie },
-        playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, i === 0 ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null),
+        playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, v === najnowsza ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null),
       JASK ? verPlayA(r, v, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': `Zagraj obok: ${verLabel(v)}` }, besideIcon()) : null);
   });
   const galaz = (vs.find(v => v.galaz) || {}).galaz;
@@ -2156,7 +2172,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {

@@ -76,20 +76,59 @@ test('WT3. wersja, której adres umarł, oddaje okno głównej, ale gra już uru
 function rzad(r) {
   const t = zrodlo('app.js'), wolania = [];
   const kod = wytnij(t, 'function versionsOf(r) {', 'function playIcon() {');
-  const g = { h, s: h, JASK: true, HOSTED: true, HOOK: { play: (repo, o) => { wolania.push([repo.name, o]); return true; } }, DS: { format: (d) => d.toISOString().slice(5, 10) }, DTF: { format: (d) => d.toISOString() }, tylkoWKarcie: () => false, openPlayer: () => {}, playIcon: () => null };
-  const f = new Function(...Object.keys(g), kod + 'return versionsRow;')(...Object.values(g));
-  return { el: f(r), wolania };
+  const g = { h, s: h, JASK: true, HOSTED: true, HOOK: { play: (repo, o) => { wolania.push([repo.name, o]); return true; } }, DS: { format: (d) => d.toISOString().slice(5, 10) }, DTF: { format: (d) => d.toISOString() }, tylkoWKarcie: () => false, openPlayer: () => {}, playIcon: () => null, ago: () => '2 godz. temu' };
+  const f = new Function(...Object.keys(g), kod + 'return { versionsRow, newestVersion };')(...Object.values(g));
+  return { el: f.versionsRow(r), kafel: f.newestVersion(r), wolania };
 }
+const klik = (a, e = {}) => { let zatrzymany = false; a.sluchacze.click({ button: 0, preventDefault: () => { zatrzymany = true; }, ...e }); return zatrzymany; };
 test('WT4. rząd: najnowsza pierwsza, klik gra, dwa okienka i Shift stawiają obok, martwa jest przekreślona i nie ma czego kliknąć', () => {
   assert.equal(rzad({ name: 'Anvil' }).el, null, 'projekt bez wersji nie dostaje rzędu');
   const { el, wolania } = rzad({ name: 'JV', default: 'main', wersje: [V(3, { galaz: 'main' }), V(2), V(1, { stan: 'martwa', powod: 'adres odpowiada 404' })] });
   const linki = el.wszystkie((x) => x.tag === 'a');
   assert.deepEqual(linki.map((a) => a.a['data-wersja'][0] + (a.classList.contains('vr-b') ? ' obok' : '')), ['3', '3 obok', '2', '2 obok']);
-  const klik = (a, e = {}) => { let zatrzymany = false; a.sluchacze.click({ button: 0, preventDefault: () => { zatrzymany = true; }, ...e }); return zatrzymany; };
   assert.equal(klik(linki[0]), true); assert.equal(klik(linki[2], { shiftKey: true }), true); assert.equal(klik(linki[3]), true);
   assert.equal(klik(linki[0], { ctrlKey: true }), false, 'Ctrl: nowa karta przeglądarki, jak wszędzie');
   assert.deepEqual(wolania.map(([n, o]) => [n, o.wersja[0], !!o.beside]), [['JV', '3', false], ['JV', '2', true], ['JV', '2', true]]);
   assert.match(el.tekst, /Wersje do zagrania2 z 3 odpowiada/);
   assert.match(el.wszystkie((x) => x.tag === 's')[0].tekst, /wydanie 1/);
   assert.match(el.tekst, /przekreślona: adres odpowiada 404/);
+});
+
+test('WT5. wersja, której strona się jeszcze buduje, stoi w rzędzie, ale nie da się w nią kliknąć, a najnowszą jest ta, w którą da się zagrać', () => {
+  const { el, kafel, wolania } = rzad({ name: 'JV', default: 'main', wersje: [V(4, { stan: 'nieznany', powod: 'adres odpowiada jeszcze 404' }), V(3), V(2, { stan: 'nieznany' })] });
+  assert.deepEqual(el.wszystkie((x) => x.tag === 'a' && !x.classList.contains('vr-b')).map((a) => a.a['data-wersja'][0]), ['3', '2'], 'niesprawdzona jeszcze wersja (błąd sieci) daje się kliknąć');
+  assert.match(el.tekst, /wydanie 4.*buduje się/);
+  assert.match(el.wszystkie((x) => x.tag === 'li' && x.classList.contains('newest'))[0].tekst, /wydanie 3.*najnowsza/);
+  assert.equal(klik(kafel), true);
+  assert.deepEqual(wolania.map(([, o]) => o.wersja[0]), ['3'], 'kafel gra najnowszą, w którą da się zagrać');
+});
+
+test('WT6. kafel „Do zagrania”: świeża wersja mówi, że jest nowa i od kiedy, starsza podaje dzień, a projekt bez wersji nie mówi nic', () => {
+  const teraz = new Date(Date.now() - 2 * 3600e3).toISOString();
+  assert.match(rzad({ name: 'JV', wersje: [V(3, { kiedy: teraz }), V(2)] }).kafel.tekst, /^Nowa wersja2 godz\. temu$/);
+  assert.equal(rzad({ name: 'JV', wersje: [V(2, { kiedy: '2026-11-25T00:32:08Z' })] }).kafel.tekst, 'Najnowsza wersja11-25');
+  assert.equal(rzad({ name: 'JV', wersje: [V(2, { kiedy: undefined })] }).kafel.tekst, 'Najnowsza wersja', 'bez chwili wydania nie zgaduje');
+  assert.equal(rzad({ name: 'Anvil' }).kafel, null);
+});
+
+test('WT7. nowa wersja, która przyszła, gdy strona stoi otwarta: jedno słowo, a klik gra ją obok otwartej gry; pierwsze wersje projektu i budująca się strona to nie nowina', () => {
+  const kod = wytnij(zrodlo('jaskinia/53-dane-zywe.js'), 'const grajaceWersje', 'function jaskiniaPrzyjmij');
+  const swiat = (przed, po, okna = {}) => {
+    const REPOS = [{ name: 'Anvil', short: 'Anvil' }, { name: 'JV', short: 'JV Web', wersje: przed }], slowa = [], zagrane = [];
+    const g = { REPOS, L: { wins: okna }, phone: false, store: { sel: 'JV' }, allIds: () => Object.keys(okna), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), jtoast: (tekst, guzik) => slowa.push([tekst, guzik]),
+      B: { versionsOf, verLabel: (v) => v.nazwa, verGra: (v) => v.stan !== 'martwa' && !(v.stan === 'nieznany' && v.powod), HOOK: { play: (r, o) => zagrane.push([r.name, o]) } } };
+    const f = new Function(...Object.keys(g), kod + 'return { grajaceWersje, powiedzNowaWersje };')(...Object.values(g));
+    const mapa = f.grajaceWersje();
+    REPOS[1].wersje = po;
+    f.powiedzNowaWersje(mapa);
+    return { slowa, zagrane };
+  };
+  const a = swiat([V(2)], [V(3), V(2)], { w1: { type: 'gra', pin: 'JV' } });
+  assert.deepEqual(a.slowa.map(([x, b]) => [x, b.label]), [['Nowa wersja do zagrania: JV Web, wydanie 3', 'Zagraj obok tej']]);
+  a.slowa[0][1].act();
+  assert.deepEqual(a.zagrane, [['JV', { wersja: V(3).commit, beside: true }]]);
+  assert.equal(swiat([V(2)], [V(3), V(2)]).slowa[0][1].label, 'Zagraj', 'bez otwartej gry gra po prostu');
+  assert.deepEqual(swiat(undefined, [V(3), V(2)]).slowa, [], 'pierwsze wersje projektu');
+  assert.deepEqual(swiat([V(2)], [V(3, { stan: 'nieznany', powod: '404' }), V(2)]).slowa, [], 'strona się buduje');
+  assert.deepEqual(swiat([V(3), V(2)], [V(3), V(2)]).slowa, []);
 });

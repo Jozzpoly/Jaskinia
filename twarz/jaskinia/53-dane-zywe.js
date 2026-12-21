@@ -31,13 +31,33 @@ function przerysujDane() {
   renderSnap(); renderSelBox(); renderDock();
 }
 
+/* a new version of a game came while he is here (worker/wersje.mjs, minutes after an agent's push): Jaskinia says so once, and
+   one click plays it, beside the one of this game he has open. The first versions of a project are no news, and neither is one
+   whose page is still being built. */
+const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.versionsOf(r).filter(B.verGra).map(v => v.commit)]));
+function nowaWersja(przed) {
+  for (const r of REPOS) {
+    const byly = przed.get(r.name) || [], v = B.versionsOf(r).find(B.verGra);
+    if (byly.length && v && !byly.includes(v.commit)) return { r, v };
+  }
+  return null;
+}
+function powiedzNowaWersje(przed) {
+  const n = L && nowaWersja(przed);
+  if (!n) return;
+  const obok = !phone && allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n.r.name);
+  jtoast(t('Nowa wersja do zagrania: {0}, {1}', n.r.short, B.verLabel(n.v)), { label: obok ? t('Zagraj obok tej') : t('Zagraj'), act: () => B.HOOK.play(n.r, { wersja: n.v.commit, beside: obok }) }, 20000);
+}
+
 function jaskiniaPrzyjmij(n) {
+  const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());
   RANGES.splice(0, RANGES.length, ...zakresy());
   przerysujDane();
+  powiedzNowaWersje(przed);
   // the tools in windows hear "changed" (52-przyrzady.js); the document carries its act only when the house put it there
   const akt = n && n.estate && n.estate.zrodla && Number.isInteger(n.estate.zrodla.akt) ? n.estate.zrodla.akt : null;
   document.dispatchEvent(new CustomEvent('jk:akt', { detail: akt }));

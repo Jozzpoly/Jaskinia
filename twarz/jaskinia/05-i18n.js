@@ -679,6 +679,7 @@ const EN = {
   'Druga obok…': 'Another beside…',
   'Zagraj obok tej': 'Play beside this one',
   'Wersja w tym oknie…': 'Version in this window…',
+  'Nowa wersja do zagrania: {0}, {1}': 'A new version to play: {0}, {1}',
   'Która wersja gra w tym oknie: {0}. Kliknij: inne wersje, także druga obok.': 'Which version plays in this window: {0}. Click for the others, also one beside.',
   'Pusty': 'Empty',
   'Ściana projektów': 'Project wall',

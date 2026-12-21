@@ -61,8 +61,9 @@ function wersjeGry(w) {
 function wersjeMenu(id, anchor) {
   const g = wersjeGry(L.wins[id]);
   if (!g) return;
-  const lista = obok => [null, ...g.vs.filter(v => v.stan !== 'martwa')].map(v => ({
-    label: v ? B.verLabel(v) : t('Główna wersja'), desc: v ? [B.verWhen(v), v === g.vs[0] ? t('najnowsza') : null].filter(Boolean).join(' · ') || null : t('ta, którą otwiera „Zagraj”'),
+  const graja = g.vs.filter(B.verGra);
+  const lista = obok => [null, ...graja].map(v => ({
+    label: v ? B.verLabel(v) : t('Główna wersja'), desc: v ? [B.verWhen(v), v === graja[0] ? t('najnowsza') : null].filter(Boolean).join(' · ') || null : t('ta, którą otwiera „Zagraj”'),
     checked: obok ? null : v === (g.wybrana && g.wybrana.stan !== 'martwa' ? g.wybrana : null),
     act: () => B.HOOK.play(g.r, { wersja: v && v.commit, ...(obok ? { beside: true } : { into: id }) }) }));
   openMenu(anchor, [{ head: t('W tym oknie') }, ...lista(false), ...(phone ? [] : [{ sep: true }, { label: t('Druga obok…'), icon: 'splitRow', sub: b => openMenu(b, [{ head: t('Zagraj obok tej') }, ...lista(true)]) }])]);
