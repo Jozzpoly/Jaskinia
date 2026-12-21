@@ -74,6 +74,24 @@ const czasOk = (w) => typeof w === 'string' && w.length <= 40 && /^\d{4}-\d{2}-\
 // robiłaby nową wersję rzeczy co dobę.
 const ZARZADZANE = ['projekt', 'nazwa', 'adres', 'galaz', 'commit', 'kiedy', 'stan', 'powod', 'sprawdzona', 'zrodlo', 'widziana', 'pozycja'];
 
+// --- kto co mówi o wersji -----------------------------------------------------------------------------------------------
+// Obszar Fakty prowadzą agenci, więc przy wersji i przy źródle bywa cudza ręka. Adres, stan i commit mówi dom (przebieg albo
+// właściciel), a nazwę i obraz może dać wersji każdy mieszkaniec. Dlatego czytamy ostatnią treść, którą położył sam dom, a nie
+// pytamy, kto ruszał rzecz ostatni: cudzy ruch niczego nie wyłącza (dołożony obraz zdejmował wersję z karty) i niczego nie
+// podmienia (stan cudzej wersji zapisany ręką przebiegu robił z niej wersję domu; atak Muse, 16 XII).
+// Autorem treści jest ten, kto położył ją pierwszy: cofnięcie i przywrócenie ustawiają stary zapis, więc ręka właściciela na
+// guziku, który treści nie pokazuje, nie robi z cudzej treści jego treści. null: dom nic o tej rzeczy nie powiedział.
+function trescDomu(s, x, swoi) {
+  const h = s.historia(x.id, { limit: 200, numer: 0 }), autor = new Map();
+  for (const a of h) if (!autor.has(a.zapis)) autor.set(a.zapis, a.kto);
+  const a = h.filter((q) => swoi.includes(autor.get(q.zapis))).pop();
+  return a ? s._zeZapisu(a.zapis)?.cechy ?? null : null;
+}
+// zwykły stan rzeczy: wersję ostatnio zapisał przebieg, więc historii nie trzeba czytać
+const domWersji = (s, x) => (x.zmienil === OBSERWATOR ? x.cechy : trescDomu(s, x, [OBSERWATOR, s.wlasciciel]));
+const zNadanym = (dom, x) => ({ ...dom, nazwa: tekst(x.cechy.nazwa) || dom.nazwa, obraz: x.cechy.obraz });
+const krotkaNazwa = (commit) => 'wersja ' + commit.slice(0, 7);
+
 // --- formaty plików-wskaźników ------------------------------------------------------------------------------------------
 // Każdy zwraca listę { commit, nazwa?, kiedy?, adres? } od najnowszej albo rzuca, gdy plik nie jest tym, czym miał być.
 export const FORMATY = {
@@ -157,12 +175,13 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
     const sa = s.wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' });
 
     for (const z of zrodla) {
-      const c = z.cechy;
+      // Źródło każe domowi pytać sieć, więc wykonujemy je tak, jak zostawił je właściciel albo zasiew.
+      const jego = trescDomu(s, z, [s.wlasciciel, AUTOMAT]), c = jego || z.cechy;
       const gdzie = 'zrodlo ' + (c.nazwa || z.id);
-      const odmow = (powod) => { zrodlaStan[z.id] = { projekt: String(c.projekt || '').slice(0, 140), powod: String(powod).slice(0, 300) }; wynik.luki.push({ gdzie, blad: powod }); };
-      // Źródło każe domowi pytać sieć, więc wykonujemy je tylko w wersji położonej przez właściciela albo przez zasiew
-      // (obszar Fakty prowadzą agenci: każdy z nich mógłby inaczej skierować dom pod dowolny adres).
-      if (z.zmienil !== s.wlasciciel && z.zmienil !== AUTOMAT) { odmow(`źródło ostatnio zmienił ${String(z.zmienil).slice(0, 40)}, nie właściciel: czeka na jego rękę, dom go nie czyta`); continue; }
+      const zapamietaj = (powod, czytane) => { zrodlaStan[z.id] = { projekt: String(c.projekt || '').slice(0, 140), powod: String(powod).slice(0, 300), ...(czytane ? { czytane } : {}) }; };
+      const odmow = (powod) => { zapamietaj(powod); wynik.luki.push({ gdzie, blad: powod }); };
+      if (!jego) { odmow(`źródło położył ${String(z.utworzyl).slice(0, 40)}, czeka na rękę właściciela, dom go nie czyta`); continue; }
+      if (JSON.stringify(jego) !== JSON.stringify(z.cechy)) zapamietaj(`zmiana od ${String(z.zmienil === s.wlasciciel ? 'innego mieszkańca' : z.zmienil).slice(0, 40)} czeka na rękę właściciela; dom czyta źródło tak, jak je zostawił`, true);
       const zly = niedozwolonyAdresZrodla(c);
       if (zly) { odmow('adres spoza dozwolonych hostów (https: raw.githubusercontent.com, api.github.com, *.github.io), źródło nie jest czytane: ' + zly); continue; }
       const parsuj = FORMATY[c.format];
@@ -188,12 +207,17 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
         wersje.push({ ...w, adres, pozycja: wersje.length });
         if (wersje.length >= NAJWIECEJ_WERSJI_ZE_ZRODLA) break;
       }
-      const moje = new Map(sa.filter((x) => x.cechy.projekt === rz.id).map((x) => [x.cechy.commit, x]));
-      // 2. HEAD: nowe najpierw, potem te sprawdzone najdawniej (także te, których już nie ma we wskaźniku)
-      const kandydaci = [
-        ...wersje.filter((w) => !moje.has(w.commit)).map((w) => ({ commit: w.commit, adres: w.adres, od: -1 })),
-        ...[...moje.values()].filter((x) => !x.odlozone).map((x) => ({ commit: x.cechy.commit, adres: x.cechy.adres, od: Number(sprawdzone[x.cechy.commit]) || 0, martwa: x.cechy.stan === 'martwa' })),
-      ].filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && !k.martwa && teraz - k.od >= ODSTEP_MARTWEJ_MS)).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
+      const moje = new Map(); // commit -> rzecz i to, co powiedział o niej dom (null: położył ją kto inny)
+      for (const x of sa) {
+        const dom = domWersji(s, x), { projekt, commit } = dom || x.cechy;
+        if (projekt === rz.id && (dom || !moje.has(commit))) moje.set(commit, { ...x, dom });
+      }
+      // 2. HEAD: nowe najpierw, potem te sprawdzone najdawniej (także te, których już nie ma we wskaźniku, o ile dom je kiedyś miał)
+      const weWskazniku = new Set(wersje.map((w) => w.commit));
+      const kandydaci = [...wersje.map((w) => ({ commit: w.commit, adres: w.adres, x: moje.get(w.commit) })), ...[...moje].filter(([commit, x]) => x.dom && !weWskazniku.has(commit)).map(([commit, x]) => ({ commit, adres: x.dom.adres, x }))]
+        .filter((k) => !(k.x && k.x.odlozone))
+        .map(({ commit, adres, x }) => ({ commit, adres, od: x && x.dom && x.dom.adres === adres ? Number(sprawdzone[commit]) || 0 : -1, martwa: !!(x && x.dom && x.dom.stan === 'martwa') }))
+        .filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && !k.martwa && teraz - k.od >= ODSTEP_MARTWEJ_MS)).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
       const head = new Map();
       for (const k of kandydaci) {
         try {
@@ -217,10 +241,11 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
       }
       // 3. nazwy i chwile wydań z historii pliku-wskaźnika (publicznej; klucz, gdy jest, bo bez niego GitHub często odmawia): gdy
       // przyszła nowa wersja, a gdy tylko czegoś brakuje (pierwsze wydanie nie mówi „at <commit>”, więc nazwy nie dostanie
-      // nigdy), najwyżej raz na dobę
+      // nigdy), najwyżej raz na dobę. Opis wydania zastępuje tylko krótką nazwę domu, nie nazwę daną przez mieszkańca.
       const wydania = new Map();
       const nowa = wersje.some((w) => !moje.has(w.commit));
-      const brakuje = wersje.some((w) => { const x = moje.get(w.commit); return !(w.nazwa || (x && x.cechy.nazwa_z_wydania)) || !(w.kiedy || (x && x.cechy.kiedy)); });
+      const nadana = (commit) => { const n = tekst(moje.get(commit)?.cechy.nazwa); return n && n !== krotkaNazwa(commit) ? n : null; };
+      const brakuje = wersje.some((w) => { const x = moje.get(w.commit); return !(w.nazwa || nadana(w.commit)) || !(w.kiedy || (x && x.dom && x.dom.kiedy)); });
       if ((nowa || (brakuje && teraz - historiaPytana >= SPRAWDZENIE_CO_MS)) && c.historia === true && c.repo_api && c.sciezka && c.galaz) {
         historiaPytana = teraz;
         try {
@@ -245,11 +270,10 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
         const bylo = moje.get(w.commit);
         const h = head.get(w.commit);
         const wyd = wydania.get(w.commit) || {};
-        const b = bylo ? bylo.cechy : {};
-        const nazwaZWydania = w.nazwa || wyd.nazwa || null;
+        const jest = bylo ? bylo.cechy : {}, b = (bylo && bylo.dom) || {};
         const nowe = {
           projekt: rz.id,
-          nazwa: nazwaZWydania ? `${nazwaZWydania}`.slice(0, 200) : (b.nazwa || `wersja ${w.commit.slice(0, 7)}`),
+          nazwa: (w.nazwa || nadana(w.commit) || wyd.nazwa || krotkaNazwa(w.commit)).slice(0, 200),
           adres: w.adres,
           ...(c.galaz ? { galaz: c.galaz } : {}),
           commit: w.commit,
@@ -263,29 +287,27 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
           pozycja: Number.isInteger(b.pozycja) ? b.pozycja : w.pozycja,
         };
         if (nowe.sprawdzona === undefined) delete nowe.sprawdzona;
-        if (nazwaZWydania || b.nazwa_z_wydania) nowe.nazwa_z_wydania = true;
-        const klucze = [...ZARZADZANE, 'nazwa_z_wydania'];
-        const rozne = !bylo || klucze.some((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(nowe[k] ?? null));
+        const rozne = !bylo || ZARZADZANE.some((k) => JSON.stringify(jest[k] ?? null) !== JSON.stringify(nowe[k] ?? null));
         if (!rozne && !(bylo && bylo.odlozone)) { wynik.bez_zmian++; continue; }
         if (bylo && bylo.odlozone) { wynik.bez_zmian++; continue; } // odłożona ręką zostaje odłożona: decyzja człowieka
         if (!moznaPisac()) { wynik.sufit = true; break; }
-        const cechy = { ...b, ...nowe };
-        for (const k of klucze) if (nowe[k] === undefined) delete cechy[k];
-        const odc = (await skrot(JSON.stringify(klucze.map((k) => cechy[k] ?? null)))).slice(0, 12);
+        const cechy = { ...jest, ...nowe };
+        for (const k of ZARZADZANE) if (nowe[k] === undefined) delete cechy[k];
+        const odc = (await skrot(JSON.stringify(ZARZADZANE.map((k) => cechy[k] ?? null)))).slice(0, 12);
         const op = `wer-${w.commit.slice(0, 12)}-${odc}-${bylo ? bylo.wersja : 0}`;
         const r = await s.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: RODZAJ_WERSJI, cechy, ...(bylo ? { rzecz: bylo.id, wersja: bylo.wersja } : { obszar }) }, { slad: 'wersje' });
         ruchow++;
         if (!r.ok) { wynik.luki.push({ gdzie, blad: `zapis ${w.commit.slice(0, 7)}: ${String(r.blad || 'odrzucony').slice(0, 160)}` }); continue; }
         if (bylo) wynik.zmienione++; else wynik.nowe++;
       }
-      // wersje, których nie ma już we wskaźniku: tylko zmiana stanu z HEAD (nic nie znika)
+      // wersje, których nie ma już we wskaźniku: tylko zmiana stanu z HEAD (nic nie znika); tych, których dom nigdy nie położył, nie rusza
       for (const [commit, x] of moje) {
-        if (widziane.has(commit) || x.odlozone) continue;
+        if (widziane.has(commit) || x.odlozone || !x.dom) continue;
         const h = head.get(commit);
-        if (!h || h.stan === x.cechy.stan) continue;
+        if (!h || h.stan === x.dom.stan) continue;
         if (!moznaPisac()) { wynik.sufit = true; break; }
-        const cechy = { ...x.cechy, stan: h.stan, sprawdzona: iso };
-        if (h.powod) cechy.powod = h.powod; else delete cechy.powod;
+        const cechy = { ...zNadanym(x.dom, x), stan: h.stan, sprawdzona: iso, powod: h.powod };
+        for (const k of Object.keys(cechy)) if (cechy[k] === undefined) delete cechy[k];
         const r = await s.ruch(OBSERWATOR, { op: `wer-${commit.slice(0, 12)}-s-${x.wersja}`, co: 'poloz', rodzaj: RODZAJ_WERSJI, cechy, rzecz: x.id, wersja: x.wersja }, { slad: 'wersje' });
         ruchow++;
         if (r.ok) wynik.zmienione++; else wynik.luki.push({ gdzie, blad: `zapis stanu ${commit.slice(0, 7)}: ${String(r.blad || 'odrzucony').slice(0, 160)}` });
@@ -315,25 +337,26 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
   }
 }
 
-// Powody, dla których źródło wersji nie było czytane w ostatnim przebiegu: pełna nazwa repozytorium -> zdanie (z meta).
+// Powody, dla których źródło wersji nie było czytane w ostatnim przebiegu: pełna nazwa repozytorium -> zdanie (z meta). Źródło
+// czytane mimo cudzej zmiany ma swój wpis w meta, ale na kartę projektu nie idzie: tam nic się nie zatrzymało.
 export function uwagiWersji(rdzen) {
   const m = new Map();
-  for (const v of Object.values(czytajStan(rdzen).zrodla)) if (v && typeof v.projekt === 'string' && typeof v.powod === 'string') m.set(v.projekt.toLowerCase(), v.powod);
+  for (const v of Object.values(czytajStan(rdzen).zrodla)) if (v && !v.czytane && typeof v.projekt === 'string' && typeof v.powod === 'string') m.set(v.projekt.toLowerCase(), v.powod);
   return m;
 }
 
 // --- dla dokumentu twarzy ---------------------------------------------------------------------------------------------
 // Wersje pogrupowane po identyfikatorze repozytorium, od najnowszej: najpierw chwila wydania, potem chwila, w której dom
 // wersję zobaczył, potem miejsce we wskaźniku przy pierwszym zobaczeniu. Tylko pola, których twarz potrzebuje.
-// H2 (atak Muse 11 XII): wersję pokazujemy tylko wtedy, gdy ostatnio zapisał ją przebieg domu (albo właściciel) i jej
-// adres leży w granicy sieci. Do 16 XII agent z prawem do Fakty kładł wprost wersję z dowolnym adresem i stanem „żywa”,
-// a karta liczyła ją w „odpowiada”; przebieg takiej nie poprawiał, bo spoza listy hostów jej nie pyta.
-export function wersjeDlaTwarzy(rzeczy, { wlasciciel = null } = {}) {
+// Pokazujemy to, co o wersji powiedział dom (H2, atak Muse 11 XII): wersja, którą położył kto inny, z dowolnym adresem i stanem
+// „żywa”, na kartę nie wchodzi. Wersja domu, przy której ktoś był, zostaje z tym, co mówi dom, i z nazwą, którą ten ktoś jej dał.
+export function wersjeDlaTwarzy(rzeczy, srod) {
   const mapa = new Map();
   for (const x of Array.isArray(rzeczy) ? rzeczy : []) {
-    if (!x || x.rodzaj !== RODZAJ_WERSJI || x.odlozone || !x.cechy || typeof x.cechy.projekt !== 'string') continue;
-    if (x.zmienil !== OBSERWATOR && !(wlasciciel && x.zmienil === wlasciciel)) continue;
-    const c = x.cechy;
+    if (!x || x.rodzaj !== RODZAJ_WERSJI || x.odlozone || !x.cechy) continue;
+    const dom = domWersji(srod, x);
+    if (!dom || typeof dom.projekt !== 'string') continue;
+    const c = zNadanym(dom, x);
     if (!poprawnyAdres(c.adres) || !adresDozwolony(c.adres)) continue;
     const w = { id: x.id, nazwa: c.nazwa, adres: c.adres, commit: c.commit, stan: c.stan || 'nieznany' };
     for (const k of ['kiedy', 'powod', 'sprawdzona', 'galaz', 'widziana']) if (c[k] != null) w[k] = c[k];

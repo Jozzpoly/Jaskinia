@@ -412,7 +412,7 @@ export class DaneJaskini {
           // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
           // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
           .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }));
-        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), { wlasciciel: rdzen.wlasciciel });
+        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), srod);
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;

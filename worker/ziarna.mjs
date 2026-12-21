@@ -624,7 +624,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     k('wersja', { dla: 'wersja/1', tytul: 'nazwa', klucz: ['projekt', 'commit'], opis: 'Wersja do zagrania: jeden zbudowany stan projektu pod własnym adresem, który da się otworzyć i porównać z innym. Kładzie ją dom sam z pliku-wskaźnika projektu (rzecz zrodlo-wersji/1) i sam sprawdza, czy adres jeszcze odpowiada.',
       cechy: {
         projekt: { typ: 'rzecz', rodzaj: 'repo/1', wymagana: true, opis: 'repozytorium, którego to wersja' },
-        nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa wersji dla ludzi: z opisu wydania, a gdy go nie ma, krótki commit' },
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa wersji dla ludzi: z opisu wydania, a gdy go nie ma, krótki commit; każdy mieszkaniec może dać lepszą i ona zostaje' },
         adres: { typ: 'adres', wymagana: true, opis: 'gdzie ta wersja gra' },
         galaz: { typ: 'tekst', opis: 'gałąź, z której wersje tego źródła są budowane (bywa inna niż domyślna)' },
         commit: { typ: 'tekst', wymagana: true, opis: 'pełny commit, z którego zbudowano wersję (40 znaków)' },
@@ -632,11 +632,10 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         stan: { typ: 'wybor', wartosci: ['zywa', 'martwa', 'nieznany'], wymagana: true, opis: 'czy adres odpowiada: zywa (2xx, 3xx), martwa (404, 410), nieznany (jeszcze nie sprawdzony albo błąd sieci)' },
         powod: { typ: 'tekst', opis: 'dlaczego martwa: co odpowiedział adres i kiedy' },
         sprawdzona: { typ: 'czas', opis: 'kiedy dom ustalił obecny stan (codzienne potwierdzenie bez zmiany nie robi nowej wersji rzeczy, leży w meta wersje:stan)' },
-        obraz: { typ: 'adres', opis: 'zrzut albo nagranie wersji; na razie puste' },
+        obraz: { typ: 'adres', opis: 'zrzut albo nagranie wersji; może go dołożyć każdy mieszkaniec' },
         zrodlo: { typ: 'tekst', opis: 'skąd wpis pochodzi: które źródło wersji i jaki plik-wskaźnik' },
         widziana: { typ: 'czas', opis: 'kiedy dom zobaczył tę wersję pierwszy raz' },
         pozycja: { typ: 'liczba', opis: 'miejsce we wskaźniku przy pierwszym zobaczeniu (0 = najnowsza); porządkuje wersje bez chwili wydania' },
-        nazwa_z_wydania: { typ: 'tak-nie', opis: 'prawda, gdy nazwa pochodzi z opisu wydania, a nie z samego commita' },
       } }),
     k('zrodlo-wersji', { dla: 'zrodlo-wersji/1', tytul: 'nazwa', klucz: ['projekt', 'wskaznik'], opis: 'Źródło wersji: skąd dom wie, jakie wersje projektu da się zagrać. Publiczny plik-wskaźnik projektu i wzór adresu wersji. Dołożenie projektu to położenie jednej takiej rzeczy, bez zmiany kodu, o ile wskaźnik mówi jednym ze znanych formatów (worker/wersje.mjs, FORMATY).',
       cechy: {

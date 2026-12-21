@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Rdzen } from './miejsce.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
-import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, adresDozwolony, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
+import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, adresDozwolony, uwagiWersji, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
 import { DaneJaskini, zapamietajPlik } from './jaskinia-dane.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
@@ -513,25 +513,24 @@ test('granica: wskaźnik podmieniony po pierwszym przebiegu na obcy adres wersji
   assert.ok(w.luki.filter((l) => /spoza dozwolonych hostów/.test(l.blad)).length >= 2);
 });
 
-test('granica: źródło zmienione przez agenta nie jest czytane, dopóki właściciel go nie położy; klucz idzie tylko do api.github.com', async () => {
-  let t = T0 - 3 * GODZ;
-  const sql = sqlZNode();
-  const r = new Rdzen(sql, { teraz: () => (t += 1000) });
-  const s = new Srodowisko(r);
-  await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
-  await s.ruch('obserwator', { op: 'obs-repo-jv-web-ag', co: 'poloz', rodzaj: 'repo/1', obszar: r.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
-  await zmienZrodlo(s, 'agent-a', { nazwa: 'zmienione przez agenta' });
+test('granica: źródło, którego właściciel nigdy nie położył, nie jest czytane; jego własna zmiana jest; klucz idzie tylko do api.github.com', async () => {
+  const { r, s } = await swiat({ uczestnicy: ['agent-a'] });
+  const z = zrodloJV(s);
+  assert.ok((await s.ruch('jozz', { op: 'odloz-ziarno-jv', co: 'odloz', rzecz: z.id, wersja: z.wersja })).ok);
+  const cudze = await s.ruch('agent-a', { op: 'zrodlo-agenta', co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: r.meta('obszar_fakty'), cechy: { ...z.cechy, wskaznik: 'https://raw.githubusercontent.com/ktos/inny/main/wskaznik.json' } });
+  assert.ok(cudze.ok, JSON.stringify(cudze).slice(0, 300));
   const g = siec({ commity: [sha(1)] });
   const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
   assert.equal(g.zapytania.length, 0);
-  assert.match(Object.values(czytajStan(r).zrodla)[0].powod, /nie właściciel/);
-  await zmienZrodlo(s, 'jozz', { nazwa: 'przyjęte ręką właściciela' });
-  const naglowki = [];
-  const g2 = siec({ commity: [sha(1)], historia: [] });
+  assert.equal(w.nowe, 0);
+  assert.match(Object.values(czytajStan(r).zrodla)[0].powod, /czeka na rękę właściciela/);
+  const teraz = s.rzecz(cudze.rzecz);
+  const reka = await s.ruch('jozz', { op: 'zrodlo-jego-reka', co: 'poloz', rodzaj: 'zrodlo-wersji/1', rzecz: teraz.id, wersja: teraz.wersja, cechy: { ...teraz.cechy, nazwa: 'położone ręką właściciela' } });
+  assert.ok(reka.ok, JSON.stringify(reka).slice(0, 300));
+  const naglowki = [], g2 = siec({ commity: [sha(1)], historia: [] });
   const w2 = await przebiegWersji(s, { fetchFn: async (u, o = {}) => { naglowki.push([new URL(u).hostname, !!(o.headers && o.headers.authorization)]); return g2.fetchFn(u, o); }, teraz: T0 + OKRES_MS, token: 'ghp_tylko_do_api' });
   assert.equal(w2.nowe, 1, JSON.stringify(w2.luki));
-  assert.ok(naglowki.every(([host, z]) => !z || host === 'api.github.com'), JSON.stringify(naglowki));
-  assert.equal(w.nowe, 0);
+  assert.ok(naglowki.every(([host, k]) => !k || host === 'api.github.com'), JSON.stringify(naglowki));
 });
 
 test('odłożone źródło: przebieg go nie czyta, a jego wersje zostają', async () => {
@@ -598,7 +597,85 @@ test('H2: wersja położona wprost przez agenta (obcy host albo stan „żywa”
   const a = await falsz(1, 'https://obcy.example/gra/');
   const b = await falsz(2, 'https://jozzpoly.github.io/podszyta/');
   assert.ok(a.ok || b.ok, 'sprawdzian musi naprawdę położyć fałszywą wersję: ' + JSON.stringify([a, b]).slice(0, 300));
-  const mapa = wersjeDlaTwarzy(wersje(s), { wlasciciel: 'jozz' });
+  const mapa = wersjeDlaTwarzy(wersje(s), s);
   const commity = [...mapa.values()].flat().map((x) => x.commit);
   assert.deepEqual(commity, [sha(1)], 'twarz zna tylko wersję z przebiegu domu');
+});
+
+// --- druga porcja ataku Muse, 16 XII: cudza ręka przy wersjach i przy źródle ----------------------------------------------
+test('H1b: cudza zmiana źródła ani go nie wyłącza, ani nie przekierowuje, także gdy właściciel ją przywróci guzikiem, który treści nie pokazuje', async () => {
+  const { r, s } = await swiat({ uczestnicy: ['agent-a'] });
+  const przebieg = async (teraz, commity) => { const pod = [], g = siec({ commity }); const w = await przebiegWersji(s, { fetchFn: async (u, o) => { pod.push(String(u)); return g.fetchFn(u, o); }, teraz }); assert.ok(!pod.some((u) => u.includes('obcy')), 'dom poszedł pod cudzy adres: ' + pod.join(' ')); return { ...w, pod }; };
+  await zmienZrodlo(s, 'agent-a', { wzor: 'https://obcy.github.io/{commit}/' });
+  const cudze = zrodloJV(s);
+  assert.equal(cudze.zmienil, 'agent-a');
+  const a = await przebieg(T0, [sha(1)]);
+  assert.equal(a.nowe, 1, 'dom czyta źródło tak, jak je zostawił właściciel: ' + JSON.stringify(a.luki));
+  assert.equal(wersje(s)[0].cechy.adres, ADRES(sha(1)));
+  assert.match(czytajStan(r).zrodla[cudze.id].powod, /agent-a/, 'dom mówi, czyjej zmiany nie wziął');
+  assert.equal(uwagiWersji(r).size, 0, 'na karcie nie ma ostrzeżenia, bo źródło jest czytane');
+  // agent odkłada, właściciel przywraca jednym guzikiem: ręka jest jego, treść dalej agenta
+  assert.ok((await s.ruch('agent-a', { op: 'h1b-odloz-zrodlo', co: 'odloz', rzecz: cudze.id, wersja: cudze.wersja })).ok);
+  const przyw = await s.ruch('jozz', { op: 'h1b-przywroc-zrodlo', co: 'przywroc', rzecz: cudze.id, wersja: 'dowolna' });
+  assert.ok(przyw.ok, JSON.stringify(przyw).slice(0, 300));
+  assert.deepEqual([zrodloJV(s).zmienil, zrodloJV(s).cechy.wzor], ['jozz', 'https://obcy.github.io/{commit}/'], 'scena sprawdzianu: jego ręka na cudzej treści');
+  assert.equal((await przebieg(T0 + OKRES_MS, [sha(2), sha(1)])).nowe, 1);
+  assert.equal(wersje(s).find((x) => x.cechy.commit === sha(2)).cechy.adres, ADRES(sha(2)));
+  // jego własna zmiana jest czytana od razu
+  await zmienZrodlo(s, 'jozz', { wzor: 'https://jozzpoly.github.io/nowe/by-sha/{commit}/' });
+  const c = await przebieg(T0 + 2 * OKRES_MS, [sha(3), sha(2), sha(1)]);
+  assert.ok(c.pod.includes(`https://jozzpoly.github.io/nowe/by-sha/${sha(1)}/`), 'nowy adres starej wersji jest sprawdzany od razu, nie po dobie');
+  assert.equal(wersje(s).find((x) => x.cechy.commit === sha(3)).cechy.adres, `https://jozzpoly.github.io/nowe/by-sha/${sha(3)}/`);
+});
+
+test('H2b: przebieg nie sprawdza ani nie przepisuje wersji spoza wskaźnika, której sam nie położył, więc nie robi z niej wersji domu', async () => {
+  const { r, s, repoId } = await swiat({ uczestnicy: ['agent-a'] });
+  await przebiegWersji(s, { fetchFn: siec({ commity: [sha(1)] }).fetchFn, teraz: T0 });
+  const poloz = (n, commit) => s.ruch('agent-a', { op: 'h2b-obca-wersja-' + n, co: 'poloz', rodzaj: RODZAJ_WERSJI, obszar: r.meta('obszar_fakty'), cechy: { projekt: repoId, commit, adres: `https://obcy.github.io/gra-${n}/`, nazwa: 'fałszywa ' + n, stan: 'nieznany' } });
+  // dwanaście obcych wersji: tyle, ile dom sprawdza na jeden przebieg, więc głodziłyby jego własne
+  for (let n = 1; n <= 12; n++) { const w = await poloz(n, sha(100 + n)); assert.ok(w.ok, 'sprawdzian musi naprawdę położyć obcą wersję: ' + JSON.stringify(w).slice(0, 300)); }
+  assert.ok((await poloz(13, sha(2))).ok); // ten commit pojawi się potem we wskaźniku
+  const pytane = [], g = siec({ commity: [sha(2), sha(1)] });
+  await przebiegWersji(s, { fetchFn: async (u, o) => { pytane.push(String(u)); if (String(u).includes('obcy.github.io')) return new Response(null, { status: 200 }); return g.fetchFn(u, o); }, teraz: T0 + 25 * GODZ });
+  assert.deepEqual(pytane.filter((u) => u.includes('obcy')), [], 'dom nie pyta pod cudzym adresem');
+  const obce = wersje(s).filter((x) => /^fałszywa/.test(x.cechy.nazwa) && x.cechy.commit !== sha(2));
+  assert.equal(obce.length, 12);
+  assert.ok(obce.every((x) => x.zmienil === 'agent-a' && x.cechy.stan === 'nieznany'), 'nic z nich nie jest przepisane ręką domu');
+  const druga = wersje(s).filter((x) => x.cechy.commit === sha(2));
+  assert.equal(druga.length, 1, 'wersja ze wskaźnika nie powstaje drugi raz');
+  assert.deepEqual([druga[0].cechy.adres, druga[0].cechy.stan], [ADRES(sha(2)), 'zywa'], 'adres mówi wskaźnik');
+  const karta = [...wersjeDlaTwarzy(wersje(s), s).values()].flat();
+  assert.deepEqual(karta.map((v) => v.commit).sort(), [sha(1), sha(2)]);
+});
+
+test('H2c: mieszkaniec daje wersji nazwę i obraz, a ona zostaje na karcie; adresu ani stanu jej nie podmieni', async () => {
+  const { s } = await swiat({ uczestnicy: ['agent-a'] });
+  await przebiegWersji(s, { fetchFn: siec({ commity: [sha(2), sha(1)] }).fetchFn, teraz: T0 });
+  const karta = () => Object.fromEntries([...wersjeDlaTwarzy(wersje(s), s).values()].flat().map((v) => [v.commit, [v.nazwa, v.adres, v.stan]]));
+  const zmien = async (op, commit, cechy) => { const x = wersje(s).find((q) => q.cechy.commit === commit); const w = await s.ruch('agent-a', { op, co: 'poloz', rodzaj: RODZAJ_WERSJI, rzecz: x.id, wersja: x.wersja, cechy: { ...x.cechy, ...cechy } }); assert.ok(w.ok, JSON.stringify(w).slice(0, 300)); };
+  await zmien('h2c-obraz', sha(2), { nazwa: 'miększe zawieszenie', obraz: 'https://jozzpoly.github.io/obrazy/2.png' });
+  assert.deepEqual(karta()[sha(2)], ['miększe zawieszenie', ADRES(sha(2)), 'zywa'], 'dołożony obraz nie zdejmuje wersji z karty');
+  await zmien('h2c-adres', sha(1), { adres: 'https://obcy.github.io/podszyta/', nazwa: 'pierwsza' });
+  assert.deepEqual(karta()[sha(1)], ['pierwsza', ADRES(sha(1)), 'zywa'], 'adres mówi dom');
+  // obie wypadły ze wskaźnika i obie przestały odpowiadać: dom pyta pod swoim adresem, a nazwa i obraz zostają
+  const g = siec({ commity: [sha(3)], martwe: [sha(1), sha(2)] });
+  const pod = []; const fetchFn = async (u, o) => { pod.push(String(u)); return g.fetchFn(u, o); };
+  await przebiegWersji(s, { fetchFn, teraz: T0 + 25 * GODZ });
+  await przebiegWersji(s, { fetchFn, teraz: T0 + 32 * GODZ });
+  assert.ok(!pod.some((u) => u.includes('obcy')), pod.join(' '));
+  const x2 = wersje(s).find((q) => q.cechy.commit === sha(2)), x1 = wersje(s).find((q) => q.cechy.commit === sha(1));
+  assert.deepEqual([x2.cechy.stan, x2.cechy.nazwa, x2.cechy.obraz], ['martwa', 'miększe zawieszenie', 'https://jozzpoly.github.io/obrazy/2.png']);
+  assert.deepEqual([x1.cechy.stan, x1.cechy.nazwa, x1.cechy.adres], ['martwa', 'pierwsza', ADRES(sha(1))]);
+});
+
+test('nazwa dana wersji przez mieszkańca zostaje, gdy dom pozna opis wydania; krótką nazwę domu opis zastępuje', async () => {
+  const { s } = await swiat({ uczestnicy: ['agent-a'] });
+  const g = siec({ commity: [sha(2), sha(1)], historiaStatus: 403 });
+  await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+  const x = wersje(s).find((q) => q.cechy.commit === sha(2));
+  assert.ok((await s.ruch('agent-a', { op: 'nazwa-po-polsku', co: 'poloz', rodzaj: RODZAJ_WERSJI, rzecz: x.id, wersja: x.wersja, cechy: { ...x.cechy, nazwa: 'przejazd pamięta warunki' } })).ok);
+  g.historiaStatus = 200;
+  g.historia = [1, 2].map((n) => ({ commit: { message: `preview: window at ${sha(n).slice(0, 7)} (release ${n})`, committer: { date: `2026-11-2${n}T10:00:00Z` } } }));
+  await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 + 25 * GODZ });
+  assert.deepEqual(wersje(s).map((q) => [q.cechy.commit, q.cechy.nazwa, q.cechy.kiedy]).sort(), [[sha(1), 'release 1', '2026-11-21T10:00:00Z'], [sha(2), 'przejazd pamięta warunki', '2026-11-22T10:00:00Z']]);
 });

@@ -230,7 +230,10 @@ async function zmierzWersje(ile) {
   console.log('droga                                           zapytan  skanow  przegladow (ich wierszy)');
   await wiersz('wersje: pierwszy przebieg (9 nowych)', () => przebiegWersji(s, { fetchFn, teraz: T }));
   await wiersz('wersje: przebieg bez zmian (po 6 h)', () => przebiegWersji(s, { fetchFn, teraz: T + 6 * 3600 * 1000 }));
-  await wiersz('wersje: dokladka do dokumentu Jaskini', () => { wersjeDlaTwarzy(s.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI })); });
+  await wiersz('wersje: dokladka do dokumentu Jaskini', () => { wersjeDlaTwarzy(s.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), s); });
+  // gdy mieszkaniec da kazdej nazwe albo obraz, dokladka czyta tez historie kazdej: co o wersji powiedzial dom
+  for (const x of s.wszystkie({ rodzaj: RODZAJ_WERSJI })) await s.ruch('agent-probny', { op: 'koszt-nazwa-' + x.cechy.commit.slice(0, 12), co: 'poloz', rodzaj: RODZAJ_WERSJI, rzecz: x.id, wersja: x.wersja, cechy: { ...x.cechy, nazwa: 'nazwa od mieszkanca' } });
+  await wiersz('wersje: ta sama, przy kazdej ktos byl', () => { wersjeDlaTwarzy(s.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), s); });
   sql.exec = exec0;
 }
 await zmierzWersje(ILE[0]);
