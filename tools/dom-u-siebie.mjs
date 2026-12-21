@@ -13,7 +13,8 @@
 // nowa (odśwież stronę), zmiana w worker/ wymaga uruchomienia od nowa. Dane leżą w .dom/ i przeżywają Ctrl+C.
 //
 // Czego nie oddaje: kosztu w wierszach (x-koszt stoi na zerze), uśpienia obiektu, maszyny czasu i limitów konta. Do sieci
-// wychodzi raz na dobę po jeden publiczny plik: spis projektów, z którego dom bierze fakty, gdy GitHub mu odmawia.
+// wychodzi tylko po to, co publiczne: raz na dobę po spis projektów, z którego dom bierze fakty, gdy GitHub mu odmawia, i co kilka
+// godzin po wersje do zagrania (worker/wersje.mjs: plik-wskaźnik, jego historia i pytanie, czy adresy wersji odpowiadają).
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -57,8 +58,10 @@ function udawajCloudflare() {
   globalThis.WebSocketRequestResponsePair = class { constructor(pytanie, odpowiedz) { this.pytanie = pytanie; this.odpowiedz = odpowiedz; } };
 }
 
-// Sieć domu: plik faktów z pamięci .dom/ (najwyżej dobę stary), GitHub odmawia jak adresom Cloudflare bez tokena, a reszta nie
-// istnieje. Przeglądarka otwiera gry spod ich własnych adresów sama; to jej sieć, nie domu.
+// Sieć domu: plik faktów z pamięci .dom/ (najwyżej dobę stary), wersje do zagrania prosto ze źródła, w rytmie, który trzyma sam dom,
+// GitHub odmawia jak adresom Cloudflare bez tokena, a reszta nie istnieje. Przeglądarka otwiera gry spod ich własnych adresów sama;
+// to jej sieć, nie domu.
+const WERSJI = /^https:\/\/(?:raw\.githubusercontent\.com\/|[a-z0-9-]+\.github\.io\/|api\.github\.com\/repos\/[^/]+\/[^/]+\/commits\?path=)/;
 function zamknijSiec(katalog, siec, mow) {
   const prawdziwy = globalThis.fetch, plik = katalog && join(katalog, 'library.json');
   let pamiec = plik ? czytajJson(plik, null) : null;
@@ -77,6 +80,7 @@ function zamknijSiec(katalog, siec, mow) {
       }
       return pamiec ? json(pamiec.dane) : json({ message: 'nie ma' }, 404);
     }
+    if (siec && WERSJI.test(adres)) return prawdziwy(co, opcje);
     if (adres.startsWith('https://api.github.com/')) return json({ message: 'dom u siebie nie pyta GitHuba' }, 403);
     throw new Error('dom u siebie nie wychodzi do sieci: ' + adres.slice(0, 120));
   };
@@ -129,7 +133,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   };
   const env = {
     WLASCICIEL, KLUCZE: JSON.stringify({ [WLASCICIEL]: odcisk(randomBytes(32).toString('hex')), [AGENT]: odcisk(klucze.agent) }),
-    OBSERWATOR: 'tak', OBSERWATOR_BIBLIOTEKA: FAKTY, WERSJA_KODU: wydanie(), ASSETS,
+    OBSERWATOR: 'tak', OBSERWATOR_BIBLIOTEKA: FAKTY, WERSJA_KODU: wydanie(), ASSETS, ...(siec ? { WERSJE: 'tak' } : {}),
     MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => m.fetch(z) }) },
   };
   m = new Miejsce(ctx, env);
@@ -240,6 +244,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   await zapytaj('/co-tu-jest'); // dom poznaje swój adres i zasiewa się
   const narzedzia = await odswiezNarzedzia();
   await m.alarm(); // następne obudzenie bierze fakty o projektach
+  if (siec) await m.alarm(); // a jeszcze następne wersje do zagrania
 
   return {
     adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj,
