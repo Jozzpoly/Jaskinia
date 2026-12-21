@@ -65,8 +65,8 @@ async function swiat({ zRepo = true, uczestnicy = null } = {}) {
 }
 
 // Podstawiony internet: wskaźnik, adresy wersji i historia wskaźnika. `martwe` to commity, których adres odpowiada 404.
-function siec({ commity, martwe = [], wskaznik = null, historia = null, bladSieci = [] } = {}) {
-  const g = { zapytania: [], commity, martwe: new Set(martwe), wskaznik, historia, bladSieci: new Set(bladSieci) };
+function siec({ commity, martwe = [], wskaznik = null, historia = null, bladSieci = [], historiaStatus = 200 } = {}) {
+  const g = { zapytania: [], klucze: [], commity, martwe: new Set(martwe), wskaznik, historia, bladSieci: new Set(bladSieci), historiaStatus };
   g.fetchFn = async (url, o = {}) => {
     const u = new URL(url);
     g.zapytania.push(`${o.method || 'GET'} ${u.hostname}${u.pathname}`);
@@ -81,9 +81,9 @@ function siec({ commity, martwe = [], wskaznik = null, historia = null, bladSiec
       if (g.bladSieci.has(c)) throw new Error('przekroczony czas');
       return new Response(null, { status: g.martwe.has(c) ? 404 : 200 });
     }
-    if (u.hostname === 'api.github.com') {
-      assert.match(String(o.headers?.authorization || ''), /^Bearer /);
-      return new Response(JSON.stringify(g.historia || []), { status: 200 });
+    if (u.hostname === 'api.github.com' && u.pathname.endsWith('/commits')) {
+      g.klucze.push(o.headers?.authorization || null);
+      return new Response(g.historiaStatus === 200 ? JSON.stringify(g.historia || []) : 'odmowa', { status: g.historiaStatus });
     }
     throw new Error('sprawdzian: żądanie poza podstawionym internetem: ' + url);
   };
@@ -120,7 +120,7 @@ test('pierwszy przebieg: dziewięć wersji z wskaźnika, każda raz, z HEAD; dru
   assert.equal(w1.ok, true, JSON.stringify(w1.luki));
   assert.equal(w1.nowe, 9);
   assert.equal(w1.sprawdzone_head, 9);
-  assert.equal(w1.zadan, 10); // wskaźnik i dziewięć HEAD, bez klucza nie ma pytania o historię
+  assert.equal(w1.zadan, 11); // wskaźnik, dziewięć HEAD i jedno pytanie o historię wydań
   const W = wersje(s);
   assert.equal(W.length, 9);
   assert.ok(W.every((x) => x.cechy.projekt === repoId && x.cechy.stan === 'zywa' && x.cechy.adres === ADRES(x.cechy.commit)));
@@ -293,6 +293,7 @@ test('z kluczem: nazwy i chwile wydań z historii wskaźnika, raz; klucz nie tra
   assert.equal(c1.nazwa, 'a run carries the conditions it ran with');
   assert.equal(c1.kiedy, '2026-11-25T00:32:08Z');
   assert.equal(g.zapytania.filter((z) => z.includes('api.github.com')).length, 1);
+  assert.deepEqual(g.klucze, ['Bearer ghp_sprawdzian_123']);
   // drugi przebieg: wszystko ma nazwę i chwilę, więc nie pyta o historię
   await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 + OKRES_MS, token: 'ghp_sprawdzian_123' });
   assert.equal(g.zapytania.filter((z) => z.includes('api.github.com')).length, 1);
@@ -306,6 +307,26 @@ test('z kluczem: nazwy i chwile wydań z historii wskaźnika, raz; klucz nie tra
   assert.equal(g.zapytania.filter((z) => z.includes('api.github.com')).length, 3, 'po dobie: pyta raz');
   assert.ok(!JSON.stringify(wersje(s).map((x) => x.cechy)).includes('ghp_sprawdzian'));
   assert.deepEqual(wydanieZOpisu('preview: earlier Jaskinia window versions stay playable'), null);
+});
+
+test('bez klucza: historia wskaźnika jest publiczna, więc dom pyta o nią bez nagłówka; odmowa zostawia krótkie nazwy i nie jest awarią', async () => {
+  const historia = [{ commit: { message: `preview: Jaskinia window experiment at ${sha(1).slice(0, 7)} (signals named for a person), x kept`, committer: { date: '2026-11-21T14:46:41Z' } } }];
+  const { s } = await swiat();
+  const g = siec({ commity: [sha(1)], historia });
+  const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });
+  assert.equal(w.ok, true, JSON.stringify(w.luki));
+  assert.deepEqual(g.klucze, [null], 'jedno pytanie, bez nagłówka z kluczem');
+  assert.deepEqual([wersje(s)[0].cechy.nazwa, wersje(s)[0].cechy.kiedy], ['signals named for a person', '2026-11-21T14:46:41Z']);
+  // adresom Cloudflare GitHub bez klucza zwykle odmawia: wersja stoi pod krótkim commitem, a pytanie wraca najwyżej raz na dobę
+  const b = (await swiat()).s, odmowa = siec({ commity: [sha(1)], historia, historiaStatus: 403 });
+  const w2 = await przebiegWersji(b, { fetchFn: odmowa.fetchFn, teraz: T0 });
+  assert.equal(w2.ok, true, JSON.stringify(w2.luki));
+  assert.equal(wersje(b)[0].cechy.nazwa, 'wersja ' + sha(1).slice(0, 7));
+  await przebiegWersji(b, { fetchFn: odmowa.fetchFn, teraz: T0 + OKRES_MS });
+  assert.equal(odmowa.klucze.length, 1);
+  // z kluczem odmowa jest awarią, o której dom mówi
+  const c = (await swiat()).s;
+  assert.ok((await przebiegWersji(c, { fetchFn: siec({ commity: [sha(1)], historiaStatus: 401 }).fetchFn, teraz: T0, token: 'ghp_sprawdzian_123' })).luki.some((l) => /historia wskaźnika odpowiada 401/.test(l.blad)));
 });
 
 test('dokument twarzy: repozytorium dostaje wersje od najnowszej; gość czyta je bez klucza', async () => {
@@ -341,6 +362,7 @@ test('dom: alarm z WERSJE=tak kładzie wersje zamiast obejścia faktów i wraca 
   await we('/api/srodowisko/opis');
   const r0 = await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-dom', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
   assert.ok(r0.ok);
+  obiekt.rdzen.ustawMeta('obserwator:proba', '{}'); // fakty już raz przyszły
   const plik = { estate: { generated: '2026-12-11T08:00:00Z', generated_ts: 1797000000, totals: {}, coverage: {} }, families: [], repos: [{ name: 'JV-Box3D-Web-experiment', private: false, pages: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/' }] };
   zapamietajPlik(obiekt.rdzen, { napis: JSON.stringify(plik), zebrane: plik.estate.generated });
   const g = siec({ commity: [sha(1), sha(2)] });
@@ -365,6 +387,45 @@ test('dom: alarm z WERSJE=tak kładzie wersje zamiast obejścia faktów i wraca 
   const w = await we('/api/srodowisko/ruch', { cialo: { op: 'gosc-wersja-0001', co: 'poloz', rodzaj: 'wersja/1', cechy: { projekt: r0.rzecz, nazwa: 'gość', adres: 'https://a.example/', commit: sha(9), stan: 'zywa' } } });
   assert.equal(w.status, 401);
   assert.equal(obiekt.srod.ostatniNr(), przed);
+});
+
+test('dom: świeży dom zbiera najpierw fakty, a wersje bierze następnym obudzeniem', async () => {
+  // bez repozytorium wersja nie ma przy czym leżeć, a przebieg, który go nie znalazł, zamykał bramkę na sześć godzin
+  let alarm = null;
+  const BIBLIOTEKA = 'https://przyklad.org/library.json';
+  const plik = { estate: { generated: '2026-12-11T08:00:00Z' }, families: [], repos: [{ name: 'JV-Box3D-Web-experiment', private: false, default: 'main', branches: [], empty: true, url: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment' }] };
+  const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak', OBSERWATOR_BIBLIOTEKA: BIBLIOTEKA });
+  const g = siec({ commity: [sha(1), sha(2)] });
+  const zwykly = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u) === BIBLIOTEKA ? new Response(JSON.stringify(plik), { status: 200 }) : /api\.github\.com\/(users|graphql)/.test(String(u)) ? new Response('[]', { status: 403 }) : g.fetchFn(u, o));
+  try {
+    await obiekt.alarm();
+    assert.equal(g.zapytania.length, 0, 'pierwsze obudzenie: same fakty');
+    assert.equal(obiekt.srod.wszystkie({ rodzaj: 'repo/1' }).length, 1);
+    await obiekt.alarm();
+    assert.equal(obiekt.srod.wszystkie({ rodzaj: 'wersja/1' }).length, 2, 'drugie: wersje');
+  } finally { globalThis.fetch = zwykly; }
+});
+
+test('żywy dom: w obudzeniu z wersjami nie ma rzutu oka, a następne przychodzi za minutę i jest zwykłym rzutem', async () => {
+  let alarm = null;
+  const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak', GITHUB_DANE_TOKEN: 'ghp_zywy_dom', OBSERWATOR_RZUT_MIN: '2' });
+  await obiekt._zasiew();
+  await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-zd', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  obiekt.rdzen.ustawMeta('obserwator:proba', '{}');
+  const g = siec({ commity: [sha(1)] });
+  let rzutow = 0;
+  const zwykly = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).endsWith('/graphql') ? (rzutow++, new Response(JSON.stringify({ errors: [{ message: 'nie teraz' }] }), { status: 200 })) : g.fetchFn(u, o));
+  try {
+    await obiekt.alarm();
+    assert.equal(obiekt.srod.wszystkie({ rodzaj: 'wersja/1' }).length, 1);
+    assert.equal(rzutow, 0);
+    assert.ok(alarm - Date.now() <= 61 * 1000, 'następne za minutę');
+    obiekt._obejdz = async () => ({ ok: true });
+    await obiekt.alarm();
+    assert.equal(rzutow, 1, 'dom wraca do swojego rytmu');
+  } finally { globalThis.fetch = zwykly; }
 });
 
 test('dom bez WERSJE=tak: alarm nie czyta wskaźnika wcale', async () => {
@@ -492,6 +553,7 @@ test('dom: zapis bramki rzuca, a kolejne obudzenia nie wchodzą w wersje co minu
   const obiekt = new Miejsce(ctx, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak' });
   await obiekt._zasiew();
   await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-bz', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  obiekt.rdzen.ustawMeta('obserwator:proba', '{}'); // fakty już raz przyszły
   const zwykle = obiekt.rdzen.ustawMeta.bind(obiekt.rdzen);
   obiekt.rdzen.ustawMeta = (k, v) => { if (k === KLUCZ_STANU) throw new Error('baza odmówiła zapisu'); return zwykle(k, v); };
   const g = siec({ commity: [sha(1)] });

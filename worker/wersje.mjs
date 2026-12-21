@@ -12,8 +12,8 @@
 // OKRES_MS od ostatniego przebiegu (bramka w meta tego Miejsca). Przebieg:
 //   1. czyta plik-wskaźnik każdego źródła (publiczny plik, bez klucza);
 //   2. sprawdza adresy wersji żądaniem HEAD, każdą najwyżej raz na SPRAWDZENIE_CO_MS (doba), najwyżej NAJWIECEJ_HEAD na przebieg;
-//   3. gdy ma klucz GitHuba (ten sam, którego używa obserwator) i jakaś wersja nie ma nazwy albo daty, pyta raz o historię
-//      pliku-wskaźnika i bierze z opisów commitów nazwę i chwilę wydania;
+//   3. gdy jakaś wersja nie ma nazwy albo daty, pyta raz o publiczną historię pliku-wskaźnika (z kluczem obserwatora, gdy dom go
+//      ma; bez klucza GitHub zwykle odmawia adresom Cloudflare) i bierze z opisów commitów nazwę i chwilę wydania;
 //   4. zapisuje TYLKO to, co się zmieniło (nowa wersja, zmiana stanu, dociągnięta nazwa), najwyżej SUFIT_RUCHOW ruchów.
 // Nieznane to nie zero: wskaźnik, który nie odpowiada albo jest zepsuty, nie rusza niczego, co dom już ma; wersja, której
 // nie ma już we wskaźniku, zostaje (adres zwykle dalej działa, a HEAD powie, gdy przestanie); błąd sieci przy HEAD nie zmienia stanu.
@@ -215,18 +215,20 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
           else wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${o.status}, stan bez zmian` });
         } catch (e) { wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${krotko(e)}` }); if (/limit podżądań/.test(String(e && e.message))) break; }
       }
-      // 3. nazwy i chwile wydań z historii pliku-wskaźnika: tylko z kluczem, gdy przyszła nowa wersja, a gdy tylko czegoś brakuje
-      // (pierwsze wydanie nie mówi „at <commit>”, więc nazwy nie dostanie nigdy), najwyżej raz na dobę
+      // 3. nazwy i chwile wydań z historii pliku-wskaźnika (publicznej; klucz, gdy jest, bo bez niego GitHub często odmawia): gdy
+      // przyszła nowa wersja, a gdy tylko czegoś brakuje (pierwsze wydanie nie mówi „at <commit>”, więc nazwy nie dostanie
+      // nigdy), najwyżej raz na dobę
       const wydania = new Map();
       const nowa = wersje.some((w) => !moje.has(w.commit));
       const brakuje = wersje.some((w) => { const x = moje.get(w.commit); return !(w.nazwa || (x && x.cechy.nazwa_z_wydania)) || !(w.kiedy || (x && x.cechy.kiedy)); });
-      if (token && (nowa || (brakuje && teraz - historiaPytana >= SPRAWDZENIE_CO_MS)) && c.historia === true && c.repo_api && c.sciezka && c.galaz) {
+      if ((nowa || (brakuje && teraz - historiaPytana >= SPRAWDZENIE_CO_MS)) && c.historia === true && c.repo_api && c.sciezka && c.galaz) {
         historiaPytana = teraz;
         try {
           const u = `https://api.github.com/repos/${c.repo_api}/commits?path=${encodeURIComponent(c.sciezka)}&sha=${encodeURIComponent(c.galaz)}&per_page=40`;
-          const o = await pobierz(u, { headers: { 'user-agent': 'jaskinia-wersje', accept: 'application/vnd.github+json', authorization: 'Bearer ' + token } });
-          if (!o.ok) throw new Error('historia wskaźnika odpowiada ' + o.status);
-          const d = await o.json();
+          const o = await pobierz(u, { headers: { 'user-agent': 'jaskinia-wersje', accept: 'application/vnd.github+json', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
+          // bez klucza GitHub zwykle odmawia adresom Cloudflare: nazwy i daty wtedy czekają, to nie awaria
+          if (!o.ok && token) throw new Error('historia wskaźnika odpowiada ' + o.status);
+          const d = o.ok ? await o.json() : null;
           for (const k of Array.isArray(d) ? d : []) {
             const op = wydanieZOpisu(k && k.commit && k.commit.message);
             const kiedy = k && k.commit && k.commit.committer && k.commit.committer.date;

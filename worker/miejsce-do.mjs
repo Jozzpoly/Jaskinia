@@ -10,7 +10,7 @@ import { Rdzen, obsluzMiejsce } from './miejsce.mjs';
 import { Srodowisko, AUTOMAT, CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
-import { obejdz } from './obserwator.mjs';
+import { obejdz, PROBA } from './obserwator.mjs';
 import { przebiegWersji, poraNaWersje } from './wersje.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
@@ -181,7 +181,8 @@ export class Miejsce {
     if (this.env.WERSJE !== 'tak') return false;
     // bezpiecznik w pamięci instancji: przebieg, który nie zapisał bramki, nie wraca przy każdym obudzeniu (co minutę), tylko po godzinie
     if (this._wersjeBlokadaDo && this.rdzen.teraz() < this._wersjeBlokadaDo) return false;
-    try { return poraNaWersje(this.rdzen, this.rdzen.teraz()); } catch { return false; }
+    // świeży dom zbiera najpierw fakty: bez repozytorium wersja nie ma przy czym leżeć, a przebieg, który go nie znalazł, czekałby sześć godzin
+    try { return poraNaWersje(this.rdzen, this.rdzen.teraz()) && this.rdzen.meta(PROBA) != null; } catch { return false; }
   }
 
   async _wersje() {

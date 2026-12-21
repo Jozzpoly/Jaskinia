@@ -648,7 +648,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         galaz: { typ: 'tekst', opis: 'gałąź, w której leży wskaźnik i z której budują się wersje' },
         sciezka: { typ: 'tekst', opis: 'ścieżka wskaźnika w repozytorium (do historii wydań)' },
         repo_api: { typ: 'tekst', opis: '<właściciel>/<nazwa> do pytania GitHuba o historię wskaźnika' },
-        historia: { typ: 'tak-nie', opis: 'prawda: nazwy i chwile wydań brać z opisów commitów wskaźnika (tylko z kluczem GitHuba obserwatora)' },
+        historia: { typ: 'tak-nie', opis: 'prawda: nazwy i chwile wydań brać z opisów commitów wskaźnika (publiczna historia na GitHubie; z kluczem obserwatora, gdy dom go ma)' },
       } }),
     { nazwa: 'obszar-glowny', rodzaj: 'obszar/1', meta: 'obszar_glowny', cechy: { nazwa: 'Miejsce', opis: 'Obszar główny. Jego ustawienia obowiązują wszędzie tam, gdzie obszar nie mówi inaczej.', ile_wolno: 'proponowac', uwaga: 'znak', widzi: 'wszyscy', uklada: 'reka' } },
     { nazwa: 'obszar-nowe', rodzaj: 'obszar/1', meta: 'obszar_nowe', cechy: { nazwa: 'Nowe', opis: 'Tu lądują rzeczy dołożone przez agentów i automaty, gdy nie wskażą obszaru. Agenci prowadzą tu sami; właściciel przenosi stąd rzeczy tam, gdzie chce.', ile_wolno: 'prowadzic', uwaga: 'znak' } },
