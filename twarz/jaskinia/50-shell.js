@@ -2698,11 +2698,17 @@ function boot() {
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
      at once). Ctrl+click stays the browser's new tab. Other game windows that follow the selection are pinned to what
      they show before the selection moves, so only the chosen window changes. The game then gets the keyboard. */
+  /* Versions (N5, 11 Dec): o.wersja is the commit of a playable version (r.wersje, worker/wersje.mjs). It rides in the game
+     window's own state (st.wersja), so a plain "Zagraj" (no version) puts the window back on the project's main page, and
+     Shift with a version opens it beside the one that plays: a pair to compare. */
   B.HOOK.play = (r, o = {}) => {
     const prev = store.sel, inWin = gamesInWindow();
+    const ver = o.wersja && B.versionsOf(r).find(v => v.commit === o.wersja) || null;
+    const setVer = id => { L.wins[id].st = L.wins[id].st || {}; if (ver) L.wins[id].st.wersja = ver.commit; else delete L.wins[id].st.wersja; };
+    const what = ver ? r.short + ' · ' + B.verLabel(ver) : r.short;
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
-    logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
+    logEv(t('zagraj: {0} ({1})', what, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
     if (!inWin || B.tylkoWKarcie(r)) {
       // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
       // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
@@ -2712,21 +2718,29 @@ function boot() {
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };
-    const same = o.into ? null : games.find(shows);
+    const same = o.into ? null : games.find(id => shows(id) && wersjaOkna(L.wins[id]) === (ver ? ver.commit : null));
     if (same && !o.beside) { select(r.name); bring(same); return true; }
     if (!o.beside && games.length) {
       // o.into: the game window a thing was let go over (dropThing)
       const target = games.includes(o.into) ? o.into : games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
-      commit(t('gra w oknie: {0}', r.short), () => { pinOthers(target); L.wins[target].pin = r.name; });
+      commit(t('gra w oknie: {0}', what), () => { pinOthers(target); L.wins[target].pin = r.name; setVer(target); });
       select(r.name);
       bring(target);
       return true;
     }
-    if (!games.length) { select(r.name); const id = openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86 }); focusGame(id); return true; }
+    // a version picked from a window (the card's row) opens the game beside that window, not over it: the row stays in reach,
+    // so the next Shift+click can put a second version beside the first (scene N5, 11 Dec: a float over the card hid the row)
+    const from = ver && L.focus && L.wins[L.focus] && L.wins[L.focus].type !== 'gra' ? L.focus : null;
+    if (!games.length && from) {
+      const nid = newWinId(), rr = rects.wins[from];
+      if (commit(t('gra w oknie: {0}', what), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: { wersja: ver.commit } }; winBeside(from, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
+      return true;
+    }
+    if (!games.length) { select(r.name); const id = openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, st: ver ? { wersja: ver.commit } : {} }); focusGame(id); return true; }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
     const last = games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
     const nid = newWinId(), rr = rects.wins[last];
-    if (commit(t('gra obok: {0}', r.short), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
+    if (commit(t('gra obok: {0}', what), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: ver ? { wersja: ver.commit } : {} }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);

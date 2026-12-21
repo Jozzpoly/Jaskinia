@@ -11,6 +11,7 @@ import { Srodowisko, AUTOMAT, CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
 import { obejdz } from './obserwator.mjs';
+import { przebiegWersji, poraNaWersje } from './wersje.mjs';
 import { WLASCICIEL as WLASCICIEL_GITHUBA } from './fakty.mjs';
 import { liczacySql, Budzet, naglowekKosztu } from './budzet.mjs';
 import { stanGniazda, ADRES_ZYWEGO, przyjmijGniazdo, przyjmijWiadomosc, poZamknieciu, rozglos, rozglosWszystkim, zadzwon, zrobMiejsce } from './zywe.mjs';
@@ -173,6 +174,24 @@ export class Miejsce {
     return obejdz(this.srod, { owner: this.env.OBSERWATOR_WLASCICIEL || WLASCICIEL_GITHUBA, token: this.env.GITHUB_DANE_TOKEN || null, biblioteka: this.env.OBSERWATOR_BIBLIOTEKA || null, licznik: this.sql.licznik, ...dodatkowe });
   }
 
+  // Wersje do zagrania (N5, wersje.mjs): osobne obudzenie co kilka godzin, tylko z ustawieniem WERSJE=tak (wrangler.jsonc). Idzie zamiast
+  // obejścia faktów w tym jednym obudzeniu (każde wywołanie ma 50 podżądań, obejście bierze je prawie wszystkie), a następne
+  // obudzenie przychodzi po minucie, więc fakty nie czekają. Token tylko z env, jak u obserwatora.
+  _wersjeNaCzasie() {
+    if (this.env.WERSJE !== 'tak') return false;
+    // bezpiecznik w pamięci instancji: przebieg, który nie zapisał bramki, nie wraca przy każdym obudzeniu (co minutę), tylko po godzinie
+    if (this._wersjeBlokadaDo && this.rdzen.teraz() < this._wersjeBlokadaDo) return false;
+    try { return poraNaWersje(this.rdzen, this.rdzen.teraz()); } catch { return false; }
+  }
+
+  async _wersje() {
+    const teraz = this.rdzen.teraz();
+    let w = null;
+    try { w = await przebiegWersji(this.srod, { fetchFn: (...a) => fetch(...a), token: this.env.GITHUB_DANE_TOKEN || null, teraz, licznik: this.sql.licznik }); }
+    finally { if (!w || !w.stan_zapisany) this._wersjeBlokadaDo = teraz + 60 * MINUTA_MS; }
+    return w;
+  }
+
   // Co ile minut budzi się obserwator: domyślnie 30, nie rzadziej niż raz na dobę i nie częściej niż co 5 minut.
   _coMinut() {
     const n = Number(this.env.OBSERWATOR_CO_MIN);
@@ -314,7 +333,13 @@ export class Miejsce {
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
       else if (!this.budzet.automatMaDosc()) {
-        if (zywy) zaMs = await this._rytmZywy();
+        // Wersje do zagrania mają własne obudzenie, tak samo jak wydania narzędzi wyżej: obserwator wraca za minutę. Chwila stoi
+        // przed przebiegiem, żeby jego błąd nie zostawił domu bez następnego obudzenia o czasie.
+        if (this._wersjeNaCzasie()) {
+          zaMs = MINUTA_MS;
+          const w = await this._wersje();
+          if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
+        } else if (zywy) zaMs = await this._rytmZywy();
         else {
           const w = await this._obejdz();
           rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);

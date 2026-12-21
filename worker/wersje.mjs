@@ -1,0 +1,345 @@
+// Wersje do zagrania (11 XII 2026, linia Fable, zlecenie N5). Status: próba (TYMCZASOWE.md).
+//
+// Po co. Druga z czterech podstaw Jaskini to granie: wejść, kliknąć i grać, także w starsze wersje, i porównać dwie obok
+// siebie. Do dziś dom znał jedno „Zagraj” na repozytorium (cecha strona). Ten moduł kładzie wersje jako rzeczy domu
+// (rodzaj wersja/1): widzą je agenci, mają historię, a twarz dostaje je w dokumencie Jaskini (jaskinia-dane.mjs).
+//
+// Skąd dom wie o wersjach, też jest daną: rzecz zrodlo-wersji/1 (projekt, adres publicznego pliku-wskaźnika, wzór adresu
+// wersji, format). Drugi projekt to położenie drugiej takiej rzeczy, nie zmiana kodu, o ile mówi jednym ze znanych formatów
+// (FORMATY niżej; „lista/1” jest ogólny i każdy projekt może go wystawić).
+//
+// Jak chodzi. Dom sam, poza pętlą rzutu i obejścia: alarm Miejsca woła `przebiegWersji`, gdy `poraNaWersje` mówi, że minęło
+// OKRES_MS od ostatniego przebiegu (bramka w meta tego Miejsca). Przebieg:
+//   1. czyta plik-wskaźnik każdego źródła (publiczny plik, bez klucza);
+//   2. sprawdza adresy wersji żądaniem HEAD, każdą najwyżej raz na SPRAWDZENIE_CO_MS (doba), najwyżej NAJWIECEJ_HEAD na przebieg;
+//   3. gdy ma klucz GitHuba (ten sam, którego używa obserwator) i jakaś wersja nie ma nazwy albo daty, pyta raz o historię
+//      pliku-wskaźnika i bierze z opisów commitów nazwę i chwilę wydania;
+//   4. zapisuje TYLKO to, co się zmieniło (nowa wersja, zmiana stanu, dociągnięta nazwa), najwyżej SUFIT_RUCHOW ruchów.
+// Nieznane to nie zero: wskaźnik, który nie odpowiada albo jest zepsuty, nie rusza niczego, co dom już ma; wersja, której
+// nie ma już we wskaźniku, zostaje (adres zwykle dalej działa, a HEAD powie, gdy przestanie); błąd sieci przy HEAD nie zmienia stanu.
+//
+// Koszt (zmierzone tools/koszt.mjs, liczby w docs/dane-jaskini.md): przebieg, w którym nic się nie zmieniło, nie zapisuje ani
+// jednej rzeczy ani aktu; zapisuje jeden wiersz meta (bramka czasu i chwile sprawdzeń), bo bez niego bramka nie przeżyje uśpienia obiektu.
+import { poprawnyAdres, AUTOMAT } from './srodowisko.mjs';
+import { skrot } from './miejsce.mjs';
+
+// To samo imię co w obserwator.mjs (automat, który prowadzi obszar Fakty). Nie importujemy go stamtąd, bo obserwator
+// importuje jaskinia-dane.mjs, a ta ten moduł: krąg modułów.
+const OBSERWATOR = 'obserwator';
+
+export const RODZAJ_WERSJI = 'wersja/1';
+export const RODZAJ_ZRODLA = 'zrodlo-wersji/1';
+export const KLUCZ_STANU = 'wersje:stan'; // JSON { ostatni, sprawdzone: { <commit>: ms }, porazki: { <commit>: ms }, historia, zrodla: { <id>: powód } }
+export const OKRES_MS = 6 * 60 * 60 * 1000;
+export const SPRAWDZENIE_CO_MS = 24 * 60 * 60 * 1000;
+export const NAJWIECEJ_HEAD = 12;
+export const SUFIT_RUCHOW = 20;
+// Twardy sufit wierszy zapisanych przez przebieg, gdy Miejsce je liczy (Cloudflare): po nim przebieg przestaje pisać.
+export const SUFIT_WIERSZY = 600;
+// Najwięcej podżądań jednego przebiegu (plan darmowy Workers: 50 na wywołanie; przebieg idzie w osobnym obudzeniu).
+const NAJWIECEJ_PODZADAN = 30;
+const NAJWIECEJ_WERSJI_ZE_ZRODLA = 40;
+// Wersja jest martwa dopiero po dwóch kolejnych nieudanych sprawdzeniach (404, 410) w odstępie co najmniej tylu godzin:
+// GitHub Pages bywa chwilowo 404 w trakcie wdrożenia. Pierwsza porażka idzie tylko do meta (porazki), a wersja ze sprawdzeniem
+// po porażce wraca do kolejki HEAD po tym odstępie, nie po dobie.
+export const ODSTEP_MARTWEJ_MS = 3 * 60 * 60 * 1000;
+
+// --- dokąd dom w ogóle wolno pytać (granica w kodzie, nie w danych) -------------------------------------------------------
+// Źródło wersji jest rzeczą w obszarze Fakty, więc jego adresy pisze ktoś z zewnątrz kodu. Dom wysyła żądania wersji wyłącznie
+// pod https i wyłącznie do tych hostów; klucz GitHuba idzie wyłącznie do api.github.com. Przekierowań nie śledzimy samoczynnie:
+// każde jest sprawdzane tą samą funkcją (najwyżej trzy). Adres z IP, z portem, z użytkownikiem albo z hostem spoza listy odpada.
+export const HOSTY_WERSJI = Object.freeze(['raw.githubusercontent.com', 'api.github.com']);
+const WZOR_PAGES = /^[a-z0-9](?:[a-z0-9-]{0,38})\.github\.io$/;
+export function adresDozwolony(adres) {
+  if (typeof adres !== 'string' || adres.length > 2000) return false;
+  let u;
+  try { u = new URL(adres); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  return HOSTY_WERSJI.includes(host) || WZOR_PAGES.test(host);
+}
+// Wszystkie adresy, które źródło każe domowi odwiedzić (wskaźnik i wzór z przykładowym commitem); pierwszy niedozwolony albo null.
+export function niedozwolonyAdresZrodla(c) {
+  if (!adresDozwolony(c && c.wskaznik)) return 'wskaźnik: ' + String(c && c.wskaznik).slice(0, 120);
+  if (c.wzor != null && !adresDozwolony(String(c.wzor).replaceAll('{commit}', '0'.repeat(40)))) return 'wzór adresu wersji: ' + String(c.wzor).slice(0, 120);
+  return null;
+}
+const WZOR_COMMITA = /^[0-9a-f]{40}$/;
+const krotko = (e) => String((e && e.message) || e).slice(0, 160);
+const tekst = (w, max = 200) => (typeof w === 'string' && w.trim() ? w.trim().slice(0, max) : null);
+const czasOk = (w) => typeof w === 'string' && w.length <= 40 && /^\d{4}-\d{2}-\d{2}T/.test(w) && !Number.isNaN(Date.parse(w));
+
+// Cechy, którymi przebieg zarządza (porównanie „czy coś się zmieniło”). `sprawdzona` zmienia się tylko razem ze stanem:
+// codzienne potwierdzenie bez zmiany idzie do meta (jak potwierdzenia GraphQL obserwatora), bo inaczej każda wersja
+// robiłaby nową wersję rzeczy co dobę.
+const ZARZADZANE = ['projekt', 'nazwa', 'adres', 'galaz', 'commit', 'kiedy', 'stan', 'powod', 'sprawdzona', 'zrodlo', 'widziana', 'pozycja'];
+
+// --- formaty plików-wskaźników ------------------------------------------------------------------------------------------
+// Każdy zwraca listę { commit, nazwa?, kiedy?, adres? } od najnowszej albo rzuca, gdy plik nie jest tym, czym miał być.
+export const FORMATY = {
+  // Wskaźnik okna Jaskini w JV Web (workflow owner-preview-pages.yml): bieżący commit i do 8 poprzednich, od najnowszego.
+  'jv-wskaznik/1': (d) => {
+    if (!d || typeof d !== 'object' || typeof d.schema !== 'string' || !/POINTER/i.test(d.schema)) throw new Error('to nie jest wskaźnik JV (brak pola schema z POINTER)');
+    if (!WZOR_COMMITA.test(String(d.sourceCommit || ''))) throw new Error('wskaźnik bez poprawnego sourceCommit');
+    const historia = Array.isArray(d.history) ? d.history : [];
+    return [d.sourceCommit, ...historia].map((c) => ({ commit: String(c || '').toLowerCase() }));
+  },
+  // Ogólny: { wersje: [{ commit, nazwa?, kiedy?, adres? }] } od najnowszej. Każdy projekt może go wystawić.
+  'lista/1': (d) => {
+    if (!d || !Array.isArray(d.wersje)) throw new Error('lista/1: brak tablicy wersje');
+    return d.wersje.map((w) => ({ commit: String((w && w.commit) || '').toLowerCase(), nazwa: tekst(w && w.nazwa), kiedy: czasOk(w && w.kiedy) ? w.kiedy : null, adres: w && w.adres }));
+  },
+};
+
+// Nazwa i chwila wydania z opisu commita pliku-wskaźnika: „preview: … at 47e8e55 (a run carries …)”.
+export function wydanieZOpisu(opis) {
+  const m = /\bat ([0-9a-f]{7,40})\b(?: \(([^)\n]{1,200})\))?/.exec(String(opis || '').split('\n')[0]);
+  return m ? { skrot: m[1], nazwa: m[2] ? m[2].trim() : null } : null;
+}
+
+// Czy już pora na przebieg (bramka czasu). Czyta jeden wiersz meta; nic nie pisze.
+export function czytajStan(rdzen) {
+  try {
+    const s = JSON.parse(rdzen.meta(KLUCZ_STANU) || 'null');
+    const ob = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    if (s && typeof s === 'object') return { ostatni: Number(s.ostatni) || 0, sprawdzone: ob(s.sprawdzone), porazki: ob(s.porazki), historia: Number(s.historia) || 0, zrodla: ob(s.zrodla) };
+  } catch { /* zepsuty stan to brak stanu */ }
+  return { ostatni: 0, sprawdzone: {}, porazki: {}, historia: 0, zrodla: {} };
+}
+export function poraNaWersje(rdzen, teraz, okresMs = OKRES_MS) {
+  return teraz - czytajStan(rdzen).ostatni >= okresMs;
+}
+
+// --- przebieg -----------------------------------------------------------------------------------------------------------
+export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz = Date.now(), licznik = null, sufitRuchow = SUFIT_RUCHOW, sufitWierszy = SUFIT_WIERSZY, najwiecejHead = NAJWIECEJ_HEAD } = {}) {
+  const wynik = { ok: false, zrodla: 0, wersje: 0, nowe: 0, zmienione: 0, bez_zmian: 0, sprawdzone_head: 0, zadan: 0, sufit: false, luki: [] };
+  const naStart = licznik ? { czytane: licznik.czytane, zapisane: licznik.zapisane } : null;
+  const iso = new Date(teraz).toISOString();
+  const czysc = (x) => (token && String(token).length >= 4 ? JSON.parse(JSON.stringify(x).split(String(token)).join('[token]')) : x);
+  let zadan = 0;
+  // Jedyna droga do sieci w przebiegu: lista hostów, ręczne przekierowania, klucz tylko do api.github.com.
+  const pobierz = async (url, opcje = {}) => {
+    let adres = url;
+    for (let skok = 0; skok <= 3; skok++) {
+      if (!adresDozwolony(adres)) throw new Error(skok ? 'przekierowanie poza dozwolone hosty: ' + String(adres).slice(0, 120) : 'adres poza dozwolonymi hostami: ' + String(adres).slice(0, 120));
+      if (zadan >= NAJWIECEJ_PODZADAN) throw new Error('limit podżądań przebiegu');
+      zadan++;
+      const naglowki = { ...(opcje.headers || {}) };
+      if (new URL(adres).hostname !== 'api.github.com') delete naglowki.authorization;
+      const o = await fetchFn(adres, { ...opcje, headers: naglowki, redirect: 'manual' });
+      const dokad = o.status >= 300 && o.status < 400 && o.headers && typeof o.headers.get === 'function' ? o.headers.get('location') : null;
+      if (!dokad) return o;
+      try { adres = new URL(dokad, adres).href; } catch { throw new Error('zepsute przekierowanie'); }
+    }
+    throw new Error('za dużo przekierowań');
+  };
+  const stan = czytajStan(s.r);
+  const sprawdzone = { ...stan.sprawdzone };
+  const porazki = { ...stan.porazki };
+  const zrodlaStan = {};
+  let stanZapisany = false;
+  let historiaPytana = stan.historia;
+  let ruchow = 0;
+  const moznaPisac = () => {
+    if (ruchow >= sufitRuchow) return false;
+    if (naStart && licznik.zapisane - naStart.zapisane >= sufitWierszy) return false;
+    return true;
+  };
+  try {
+    const obszar = s.r.meta('obszar_fakty');
+    if (!obszar) { wynik.luki.push({ gdzie: 'ustawienia', blad: 'w Miejscu nie ma obszaru Fakty (zasiew się nie odbył)' }); return zakoncz(); }
+    // odłożone źródło nie jest czytane wcale (jego wersje zostają)
+    const zrodla = s.wszystkie({ rodzaj: RODZAJ_ZRODLA });
+    wynik.zrodla = zrodla.length;
+    if (!zrodla.length) return zakoncz(true);
+    const repo = new Map();
+    for (const x of s.wszystkie({ rodzaj: 'repo/1' })) if (typeof x.cechy.pelna_nazwa === 'string') repo.set(x.cechy.pelna_nazwa, x);
+    const sa = s.wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' });
+
+    for (const z of zrodla) {
+      const c = z.cechy;
+      const gdzie = 'zrodlo ' + (c.nazwa || z.id);
+      const odmow = (powod) => { zrodlaStan[z.id] = { projekt: String(c.projekt || '').slice(0, 140), powod: String(powod).slice(0, 300) }; wynik.luki.push({ gdzie, blad: powod }); };
+      // Źródło każe domowi pytać sieć, więc wykonujemy je tylko w wersji położonej przez właściciela albo przez zasiew
+      // (obszar Fakty prowadzą agenci: każdy z nich mógłby inaczej skierować dom pod dowolny adres).
+      if (z.zmienil !== s.wlasciciel && z.zmienil !== AUTOMAT) { odmow(`źródło ostatnio zmienił ${String(z.zmienil).slice(0, 40)}, nie właściciel: czeka na jego rękę, dom go nie czyta`); continue; }
+      const zly = niedozwolonyAdresZrodla(c);
+      if (zly) { odmow('adres spoza dozwolonych hostów (https: raw.githubusercontent.com, api.github.com, *.github.io), źródło nie jest czytane: ' + zly); continue; }
+      const parsuj = FORMATY[c.format];
+      if (!parsuj) { odmow('nieznany format wskaźnika: ' + String(c.format).slice(0, 40)); continue; }
+      const rz = repo.get(String(c.projekt || '').toLowerCase());
+      if (!rz) { odmow('dom nie zna jeszcze repozytorium ' + String(c.projekt).slice(0, 100) + ' (obserwator go nie przyniósł)'); continue; }
+      // 1. wskaźnik
+      let lista;
+      try {
+        const o = await pobierz(c.wskaznik, { headers: { 'user-agent': 'jaskinia-wersje', accept: 'application/json' }, cache: 'no-store' });
+        if (!o.ok) throw new Error('wskaźnik odpowiada ' + o.status);
+        const napis = await o.text();
+        if (napis.length > 256 * 1024) throw new Error('wskaźnik większy niż 256 KB');
+        lista = parsuj(JSON.parse(napis));
+      } catch (e) { odmow('wskaźnik: ' + krotko(e)); continue; }
+      const widziane = new Set();
+      const wersje = [];
+      for (const w of lista) {
+        if (!WZOR_COMMITA.test(w.commit) || widziane.has(w.commit)) continue;
+        widziane.add(w.commit);
+        const adres = typeof w.adres === 'string' ? w.adres : String(c.wzor || '').replaceAll('{commit}', w.commit);
+        if (!poprawnyAdres(adres) || !adresDozwolony(adres)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres spoza dozwolonych hostów, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
+        wersje.push({ ...w, adres, pozycja: wersje.length });
+        if (wersje.length >= NAJWIECEJ_WERSJI_ZE_ZRODLA) break;
+      }
+      const moje = new Map(sa.filter((x) => x.cechy.projekt === rz.id).map((x) => [x.cechy.commit, x]));
+      // 2. HEAD: nowe najpierw, potem te sprawdzone najdawniej (także te, których już nie ma we wskaźniku)
+      const kandydaci = [
+        ...wersje.filter((w) => !moje.has(w.commit)).map((w) => ({ commit: w.commit, adres: w.adres, od: -1 })),
+        ...[...moje.values()].filter((x) => !x.odlozone).map((x) => ({ commit: x.cechy.commit, adres: x.cechy.adres, od: Number(sprawdzone[x.cechy.commit]) || 0, martwa: x.cechy.stan === 'martwa' })),
+      ].filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && !k.martwa && teraz - k.od >= ODSTEP_MARTWEJ_MS)).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
+      const head = new Map();
+      for (const k of kandydaci) {
+        try {
+          const o = await pobierz(k.adres, { method: 'HEAD', headers: { 'user-agent': 'jaskinia-wersje' } });
+          wynik.sprawdzone_head++;
+          sprawdzone[k.commit] = teraz;
+          if (o.status >= 200 && o.status < 400) { head.set(k.commit, { stan: 'zywa' }); delete porazki[k.commit]; }
+          else if (o.status === 404 || o.status === 410) {
+            const pierwsza = Number(porazki[k.commit]) || 0;
+            if (pierwsza && teraz - pierwsza >= ODSTEP_MARTWEJ_MS) {
+              const od = new Date(pierwsza).toISOString().slice(0, 16).replace('T', ' ');
+              head.set(k.commit, { stan: 'martwa', powod: `adres odpowiada ${o.status} przy dwóch sprawdzeniach (${od} i ${iso.slice(0, 16).replace('T', ' ')} UTC)` });
+            } else {
+              if (!pierwsza) porazki[k.commit] = teraz;
+              // pierwsza porażka: nowa wersja zostaje nieznana, znana zostaje przy swoim stanie; ślad tylko w meta
+              if (k.od === -1) head.set(k.commit, { stan: 'nieznany' });
+            }
+          }
+          else wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${o.status}, stan bez zmian` });
+        } catch (e) { wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${krotko(e)}` }); if (/limit podżądań/.test(String(e && e.message))) break; }
+      }
+      // 3. nazwy i chwile wydań z historii pliku-wskaźnika: tylko z kluczem, gdy przyszła nowa wersja, a gdy tylko czegoś brakuje
+      // (pierwsze wydanie nie mówi „at <commit>”, więc nazwy nie dostanie nigdy), najwyżej raz na dobę
+      const wydania = new Map();
+      const nowa = wersje.some((w) => !moje.has(w.commit));
+      const brakuje = wersje.some((w) => { const x = moje.get(w.commit); return !(w.nazwa || (x && x.cechy.nazwa_z_wydania)) || !(w.kiedy || (x && x.cechy.kiedy)); });
+      if (token && (nowa || (brakuje && teraz - historiaPytana >= SPRAWDZENIE_CO_MS)) && c.historia === true && c.repo_api && c.sciezka && c.galaz) {
+        historiaPytana = teraz;
+        try {
+          const u = `https://api.github.com/repos/${c.repo_api}/commits?path=${encodeURIComponent(c.sciezka)}&sha=${encodeURIComponent(c.galaz)}&per_page=40`;
+          const o = await pobierz(u, { headers: { 'user-agent': 'jaskinia-wersje', accept: 'application/vnd.github+json', authorization: 'Bearer ' + token } });
+          if (!o.ok) throw new Error('historia wskaźnika odpowiada ' + o.status);
+          const d = await o.json();
+          for (const k of Array.isArray(d) ? d : []) {
+            const op = wydanieZOpisu(k && k.commit && k.commit.message);
+            const kiedy = k && k.commit && k.commit.committer && k.commit.committer.date;
+            if (!op) continue;
+            const w = wersje.find((x) => x.commit.startsWith(op.skrot));
+            if (w && !wydania.has(w.commit)) wydania.set(w.commit, { nazwa: op.nazwa, kiedy: czasOk(kiedy) ? kiedy : null });
+          }
+        } catch (e) { wynik.luki.push({ gdzie, blad: 'historia wskaźnika: ' + krotko(e) }); }
+      }
+      // 4. zapis zmian
+      const zrodloOpis = `${c.nazwa || 'źródło wersji'} (${c.wskaznik})`.slice(0, 300);
+      for (const w of wersje) {
+        wynik.wersje++;
+        const bylo = moje.get(w.commit);
+        const h = head.get(w.commit);
+        const wyd = wydania.get(w.commit) || {};
+        const b = bylo ? bylo.cechy : {};
+        const nazwaZWydania = w.nazwa || wyd.nazwa || null;
+        const nowe = {
+          projekt: rz.id,
+          nazwa: nazwaZWydania ? `${nazwaZWydania}`.slice(0, 200) : (b.nazwa || `wersja ${w.commit.slice(0, 7)}`),
+          adres: w.adres,
+          ...(c.galaz ? { galaz: c.galaz } : {}),
+          commit: w.commit,
+          ...((w.kiedy || wyd.kiedy || b.kiedy) ? { kiedy: w.kiedy || wyd.kiedy || b.kiedy } : {}),
+          stan: h ? h.stan : (b.stan || 'nieznany'),
+          // martwa, która dalej nie odpowiada, zostaje przy swoim powodzie (bez nowej wersji rzeczy co dobę)
+          ...(h && !(h.stan === 'martwa' && b.stan === 'martwa') ? (h.powod ? { powod: h.powod } : {}) : (b.powod ? { powod: b.powod } : {})),
+          sprawdzona: h && h.stan !== b.stan ? iso : (b.sprawdzona || (h ? iso : undefined)),
+          zrodlo: zrodloOpis,
+          widziana: b.widziana || iso,
+          pozycja: Number.isInteger(b.pozycja) ? b.pozycja : w.pozycja,
+        };
+        if (nowe.sprawdzona === undefined) delete nowe.sprawdzona;
+        if (nazwaZWydania || b.nazwa_z_wydania) nowe.nazwa_z_wydania = true;
+        const klucze = [...ZARZADZANE, 'nazwa_z_wydania'];
+        const rozne = !bylo || klucze.some((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(nowe[k] ?? null));
+        if (!rozne && !(bylo && bylo.odlozone)) { wynik.bez_zmian++; continue; }
+        if (bylo && bylo.odlozone) { wynik.bez_zmian++; continue; } // odłożona ręką zostaje odłożona: decyzja człowieka
+        if (!moznaPisac()) { wynik.sufit = true; break; }
+        const cechy = { ...b, ...nowe };
+        for (const k of klucze) if (nowe[k] === undefined) delete cechy[k];
+        const odc = (await skrot(JSON.stringify(klucze.map((k) => cechy[k] ?? null)))).slice(0, 12);
+        const op = `wer-${w.commit.slice(0, 12)}-${odc}-${bylo ? bylo.wersja : 0}`;
+        const r = await s.ruch(OBSERWATOR, { op, co: 'poloz', rodzaj: RODZAJ_WERSJI, cechy, ...(bylo ? { rzecz: bylo.id, wersja: bylo.wersja } : { obszar }) }, { slad: 'wersje' });
+        ruchow++;
+        if (!r.ok) { wynik.luki.push({ gdzie, blad: `zapis ${w.commit.slice(0, 7)}: ${String(r.blad || 'odrzucony').slice(0, 160)}` }); continue; }
+        if (bylo) wynik.zmienione++; else wynik.nowe++;
+      }
+      // wersje, których nie ma już we wskaźniku: tylko zmiana stanu z HEAD (nic nie znika)
+      for (const [commit, x] of moje) {
+        if (widziane.has(commit) || x.odlozone) continue;
+        const h = head.get(commit);
+        if (!h || h.stan === x.cechy.stan) continue;
+        if (!moznaPisac()) { wynik.sufit = true; break; }
+        const cechy = { ...x.cechy, stan: h.stan, sprawdzona: iso };
+        if (h.powod) cechy.powod = h.powod; else delete cechy.powod;
+        const r = await s.ruch(OBSERWATOR, { op: `wer-${commit.slice(0, 12)}-s-${x.wersja}`, co: 'poloz', rodzaj: RODZAJ_WERSJI, cechy, rzecz: x.id, wersja: x.wersja }, { slad: 'wersje' });
+        ruchow++;
+        if (r.ok) wynik.zmienione++; else wynik.luki.push({ gdzie, blad: `zapis stanu ${commit.slice(0, 7)}: ${String(r.blad || 'odrzucony').slice(0, 160)}` });
+      }
+      if (wynik.sufit) break;
+    }
+    return zakoncz(true);
+  } catch (e) {
+    wynik.luki.push({ gdzie: 'przebieg', blad: 'nieoczekiwany błąd: ' + krotko(e) });
+    return zakoncz(true);
+  }
+
+  // Jeden wiersz meta na przebieg: bramka czasu i chwile sprawdzeń HEAD (wpisy starsze niż dwie doby wypadają, żeby wiersz nie rósł).
+  function zakoncz(zapiszStan = false) {
+    if (zapiszStan) {
+      const swieze = Object.fromEntries(Object.entries(sprawdzone).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 2 * SPRAWDZENIE_CO_MS));
+      const por = Object.fromEntries(Object.entries(porazki).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 7 * SPRAWDZENIE_CO_MS));
+      try { s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ostatni: teraz, sprawdzone: swieze, porazki: por, historia: historiaPytana, zrodla: zrodlaStan })); stanZapisany = true; } catch (e) { wynik.luki.push({ gdzie: 'stan', blad: krotko(e) }); }
+    }
+    wynik.zadan = zadan;
+    wynik.stan_zapisany = stanZapisany;
+    wynik.odrzucone_zrodla = Object.keys(zrodlaStan).length;
+    wynik.ok = !wynik.luki.length;
+    wynik.luki = czysc(wynik.luki);
+    if (naStart) wynik.wiersze = { czytane: licznik.czytane - naStart.czytane, zapisane: licznik.zapisane - naStart.zapisane };
+    return wynik;
+  }
+}
+
+// Powody, dla których źródło wersji nie było czytane w ostatnim przebiegu: pełna nazwa repozytorium -> zdanie (z meta).
+export function uwagiWersji(rdzen) {
+  const m = new Map();
+  for (const v of Object.values(czytajStan(rdzen).zrodla)) if (v && typeof v.projekt === 'string' && typeof v.powod === 'string') m.set(v.projekt.toLowerCase(), v.powod);
+  return m;
+}
+
+// --- dla dokumentu twarzy ---------------------------------------------------------------------------------------------
+// Wersje pogrupowane po identyfikatorze repozytorium, od najnowszej: najpierw chwila wydania, potem chwila, w której dom
+// wersję zobaczył, potem miejsce we wskaźniku przy pierwszym zobaczeniu. Tylko pola, których twarz potrzebuje.
+// H2 (atak Muse 11 XII): wersję pokazujemy tylko wtedy, gdy ostatnio zapisał ją przebieg domu (albo właściciel) i jej
+// adres leży w granicy sieci. Do 16 XII agent z prawem do Fakty kładł wprost wersję z dowolnym adresem i stanem „żywa”,
+// a karta liczyła ją w „odpowiada”; przebieg takiej nie poprawiał, bo spoza listy hostów jej nie pyta.
+export function wersjeDlaTwarzy(rzeczy, { wlasciciel = null } = {}) {
+  const mapa = new Map();
+  for (const x of Array.isArray(rzeczy) ? rzeczy : []) {
+    if (!x || x.rodzaj !== RODZAJ_WERSJI || x.odlozone || !x.cechy || typeof x.cechy.projekt !== 'string') continue;
+    if (x.zmienil !== OBSERWATOR && !(wlasciciel && x.zmienil === wlasciciel)) continue;
+    const c = x.cechy;
+    if (!poprawnyAdres(c.adres) || !adresDozwolony(c.adres)) continue;
+    const w = { id: x.id, nazwa: c.nazwa, adres: c.adres, commit: c.commit, stan: c.stan || 'nieznany' };
+    for (const k of ['kiedy', 'powod', 'sprawdzona', 'galaz', 'widziana']) if (c[k] != null) w[k] = c[k];
+    w.pozycja = Number.isInteger(c.pozycja) ? c.pozycja : 0;
+    if (!mapa.has(c.projekt)) mapa.set(c.projekt, []);
+    mapa.get(c.projekt).push(w);
+  }
+  const t = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : 0; };
+  for (const l of mapa.values()) l.sort((a, b) => (t(b.kiedy) - t(a.kiedy)) || (t(b.widziana) - t(a.widziana)) || (a.pozycja - b.pozycja));
+  return mapa;
+}
