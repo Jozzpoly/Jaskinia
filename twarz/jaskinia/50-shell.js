@@ -523,6 +523,7 @@ function updateHead(id) {
     const n = w.pin || store.sel, r = R[n];
     kids.push(h('button', { class: 'jk-proj', type: 'button', title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, nm => pickProject(id, nm), n) }, r ? sigil(r, 18) : null, h('b', { text: r ? r.short : '—' }), icon('chev', 12)),
+      wersjaGuzik(id), // which version of the project a game window plays (40-types.js)
       h('button', { class: 'jk-pin' + (w.pin ? ' on' : ''), type: 'button', 'aria-pressed': String(!!w.pin),
         title: w.pin ? t('Przypięte: zaznaczanie innych projektów nie zmienia tego okna. Kliknij, żeby odpiąć.') : t('Przypnij: okno zostanie przy tym projekcie, gdy zaznaczysz inny'),
         onclick: () => togglePin(id) }, icon('pin', 13), h('span', { text: w.pin ? t('przypięte') : t('przypnij') })));
@@ -1023,7 +1024,7 @@ function openWinOfType(type, opts = {}) {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
-    else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
+    else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
@@ -1039,6 +1040,16 @@ function lensOn(id) {
   for (const x of allIds()) updateHead(x);
   persist();
   RT.get(id)?.back.focus({ preventScroll: true });
+}
+/* where a floating window opened from another one stands so that both stay in sight: over its widest free side, as shares of the
+   stage. Nothing when no side has room for a picture (the window fills the stage) and on a phone. */
+function obokOkna(id) {
+  const r = RT.get(id)?.rect, W = stage.clientWidth, H = stage.clientHeight, m = 10;
+  if (!r || phone) return {};
+  const obraz = s => Math.min(s.w / 1.6, s.h); // how high a 16:10 picture fits there
+  const b = [{ x: 0, y: 0, w: r.x, h: H }, { x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H }, { x: 0, y: 0, w: W, h: r.y }, { x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h }].sort((p, q) => obraz(q) - obraz(p))[0];
+  if (obraz(b) < 340) return {};
+  return { x: (b.x + m) / W, y: (b.y + m) / H, w: (b.w - 2 * m) / W, h: Math.min(b.h - 2 * m, (b.w - 2 * m) * 0.85) / H };
 }
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
@@ -2723,20 +2734,17 @@ function boot() {
     if (!o.beside && games.length) {
       // o.into: the game window a thing was let go over (dropThing)
       const target = games.includes(o.into) ? o.into : games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
-      commit(t('gra w oknie: {0}', what), () => { pinOthers(target); L.wins[target].pin = r.name; setVer(target); });
+      // another version of the project this window already shows leaves the window's pin as it was
+      commit(t('gra w oknie: {0}', what), () => { pinOthers(target); if (!shows(target)) L.wins[target].pin = r.name; setVer(target); });
       select(r.name);
       bring(target);
       return true;
     }
-    // a version picked from a window (the card's row) opens the game beside that window, not over it: the row stays in reach,
-    // so the next Shift+click can put a second version beside the first (scene N5, 11 Dec: a float over the card hid the row)
-    const from = ver && L.focus && L.wins[L.focus] && L.wins[L.focus].type !== 'gra' ? L.focus : null;
-    if (!games.length && from) {
-      const nid = newWinId(), rr = rects.wins[from];
-      if (commit(t('gra w oknie: {0}', what), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: { wersja: ver.commit } }; winBeside(from, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
-      return true;
+    if (!games.length) {
+      // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(ver ? { ...obokOkna(L.focus), st: { wersja: ver.commit } } : {}) }));
+      focusGame(id); return true;
     }
-    if (!games.length) { select(r.name); const id = openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, st: ver ? { wersja: ver.commit } : {} }); focusGame(id); return true; }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
     const last = games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
     const nid = newWinId(), rr = rects.wins[last];

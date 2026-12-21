@@ -510,19 +510,26 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .card-h .sub { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font-size: var(--t-s); color: var(--ink-2); }
 .card-h .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .vers { margin-top: 14px; max-width: 96ch; }
-.vers-h { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--t-s); color: var(--ink-2); }
+.vers-h { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--t-s); color: var(--ink-3); }
 .vers-h b { color: var(--ink); font-size: var(--t-m); }
 .vers-l { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.vers-l .vr { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; max-width: 46ch; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.vers-l a.vr-a:hover, .vers-l a.vr-a:focus-visible { border-color: var(--link); background: color-mix(in srgb, var(--link) 9%, transparent); }
-.vers-l .vr-a svg { width: 12px; height: 12px; align-self: center; flex: none; }
+.vers-l .vr { position: relative; display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.vers-l .vr-a { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 46ch; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.vers-l a:hover, .vers-l a:focus-visible { border-color: var(--link); background: color-mix(in srgb, var(--link) 9%, transparent); }
+.vers-l svg { width: 12px; height: 12px; align-self: center; flex: none; }
 .vers-l .vr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vers-l .vr-m { font-family: var(--font-code); font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
+.vers-l .vr-m { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
+/* zagraj obok: koniec tej samej pigułki, widać go dopiero pod ręką i pod klawiaturą, więc rząd stoi spokojnie */
+.vers-l .vr-b { position: absolute; inset: 0 0 0 auto; width: 32px; display: grid; place-items: center; border: 1px solid var(--link); border-radius: 0 8px 8px 0; background: var(--plate-2); color: var(--ink-2); opacity: 0; transition: opacity .12s; }
+.vers-l .vr:hover .vr-b, .vers-l .vr-b:focus-visible { opacity: 1; }
+.vers-l .vr-b:hover { color: var(--ink); background: var(--plate-3); }
+@media (hover: none) { .vers-l .vr-b { position: static; align-self: stretch; margin-left: 4px; border-color: var(--rule); border-radius: 8px; opacity: 1; } }
 .vers-l .newest .vr-a { border-color: color-mix(in srgb, var(--link) 55%, var(--rule)); }
 .vers-l .vr-new { font-size: var(--t-xs); color: var(--link); white-space: nowrap; }
+.vers-l .dead { gap: 6px; }
 .vers-l .dead .vr-a { color: var(--ink-3); border-style: dashed; background: none; text-decoration: line-through; text-decoration-color: var(--bad); }
 .vers-l .vr-why { font-size: var(--t-xs); color: var(--bad); }
+.vers-src { margin-top: 6px; font-size: var(--t-xs); color: var(--ink-3); }
 .vers-note { margin-top: 6px; font-size: var(--t-s); color: var(--warn); }
 .sense { margin-top: 20px; display: grid; gap: 12px; max-width: 86ch; }
 .sense .line { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 16px; align-items: baseline; }
@@ -1242,6 +1249,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk a.gra-karta:not(.pt-sig)::after { content: var(--gra-karta, ' ↗'); margin-left: .15em; font-weight: 400; opacity: .8; white-space: nowrap; }
 /* where there is room only for a sign (a tile of „Do zagrania”, the bar's „Zagraj”), the sign alone; its title says the rest */
 /* (the phone's sheet under a picked project too: there the words pushed the project's name out, a blind hand, 17 Dec) */
+.jk.phone .vr-b { display: none; } /* a phone shows one window at a time */
 .jk .play-tile a.gra-karta::after, .jk a.gra-karta.jk-selplay::after, .jk a.gra-karta.spis-play::after, .jk a.gra-karta.sh-play::after { content: '↗'; }
 
 /* where a carried window will land */
@@ -1475,6 +1483,14 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk-tb.fam .fl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jk-tb.fam .ic { flex: none; }
 .jk-tb.note-pick { flex: 0 1 auto; min-width: 0; }
+/* the version in a game window's header gives way first: the window's and the project's names stay whole beside „Klawisze ma gra” */
+.jk-tb.gra-wer { flex: 0 1 auto; min-width: 108px; }
+.whead:has(.gra-wer) > .wtype, .whead:has(.gra-wer) .jk-proj { flex-shrink: 0; } /* a quarter of a pixel taken from „JV Web” made it „JV W…” */
+.gra-wer span { overflow: hidden; text-overflow: ellipsis; max-width: 44ch; }
+.gra-wer .ic { flex: none; }
+@container frame (max-width: 1000px) { .gra-wer span { max-width: 24ch; } }
+@container frame (max-width: 900px) { .whead:has(.gra-wer) .jk-pin span { display: none; } } /* the date of the version is worth more here than the word beside the pin */
+@container frame (max-width: 560px) { .jk-tb.gra-wer { min-width: 44px; } }
 .jk-tb.note-pick span { overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
 .jk-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; flex: none; }
 .jk-sel-in { font: inherit; font-size: 12px; color: var(--ink); background: var(--ground-2); border: 1px solid var(--rule-2); border-radius: 6px; padding: 2px 6px; }
@@ -1594,12 +1610,6 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk-tarcza { position: absolute; inset: 0; z-index: 1; cursor: pointer; display: none; }
 .win.gra-czeka:not(.gra-ma-klawisze) .jk-tarcza { display: block; }
 .jk.dragging .jk-tarcza { display: none; }
-.jk-game-ver { flex: none; display: flex; flex-wrap: nowrap; align-items: baseline; min-width: 0; white-space: nowrap; gap: 4px 8px; padding: 5px 10px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1px solid var(--rule); background: var(--plate); }
-.jk-game-ver b { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.jk-game-ver code { font-size: 11.5px; color: var(--ink-3); flex-shrink: 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.jk-game-ver > span, .jk-game-ver .jk-tb { flex: none; }
-.jk-game-ver .jk-tb { margin-left: auto; }
-.jk-game-ver-gone { color: var(--bad); }
 .jk-game-bar { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px 10px; font-size: 11.5px; color: var(--ink-3); border-top: 1px solid var(--rule); background: var(--plate); }
 .jk-game-ext { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); text-decoration: none; font-weight: 600; }
 .jk-game-ext:hover { color: var(--ink); text-decoration: underline; }

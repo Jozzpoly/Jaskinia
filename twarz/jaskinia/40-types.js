@@ -51,6 +51,29 @@ function wersjaOkna(w) {
   const r = w && R[w.pin || store.sel], commit = w && w.st && w.st.wersja;
   return commit && B.versionsOf(r).some(v => v.commit === commit) ? commit : null;
 }
+/* the header of a game window names the version that plays in it, and its menu gives the others: one click plays it here, „Druga
+   obok” puts it in a second window beside, so two versions stand side by side. The game loses no room to it. A phone and a
+   very narrow window have the same menu in the window's own menu. Only for a project the house knows versions of. */
+function wersjeGry(w) {
+  const r = w && w.type === 'gra' ? R[w.pin || store.sel] : null, vs = B.versionsOf(r);
+  return vs.length && r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { r, vs, wybrana: vs.find(v => v.commit === wersjaOkna(w)) || null } : null;
+}
+function wersjeMenu(id, anchor) {
+  const g = wersjeGry(L.wins[id]);
+  if (!g) return;
+  const lista = obok => [null, ...g.vs.filter(v => v.stan !== 'martwa')].map(v => ({
+    label: v ? B.verLabel(v) : t('Główna wersja'), desc: v ? [B.verWhen(v), v === g.vs[0] ? t('najnowsza') : null].filter(Boolean).join(' · ') || null : t('ta, którą otwiera „Zagraj”'),
+    checked: obok ? null : v === (g.wybrana && g.wybrana.stan !== 'martwa' ? g.wybrana : null),
+    act: () => B.HOOK.play(g.r, { wersja: v && v.commit, ...(obok ? { beside: true } : { into: id }) }) }));
+  openMenu(anchor, [{ head: t('W tym oknie') }, ...lista(false), ...(phone ? [] : [{ sep: true }, { label: t('Druga obok…'), icon: 'splitRow', sub: b => openMenu(b, [{ head: t('Zagraj obok tej') }, ...lista(true)]) }])]);
+}
+function wersjaGuzik(id) {
+  const g = phone ? null : wersjeGry(L.wins[id]), v = g && g.wybrana, nie = v && v.stan === 'martwa';
+  if (!g) return null;
+  const napis = v && !nie ? [B.verWhen(v), B.verLabel(v)].filter(Boolean).join(' · ') : nie ? t('Główna wersja (wybrana już nie odpowiada)') : t('Główna wersja');
+  return h('button', { class: 'jk-tb gra-wer' + (nie ? ' danger' : ''), type: 'button', 'aria-haspopup': 'menu', title: t('Która wersja gra w tym oknie: {0}. Kliknij: inne wersje, także druga obok.', napis), onclick: e => wersjeMenu(id, e.currentTarget) },
+    icon('layers', 13), h('span', { text: napis }), icon('chev', 12));
+}
 function renderGame(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }
@@ -62,7 +85,7 @@ function renderGame(box, c) {
     return;
   }
   // a version from the card's row (N5, 11 Dec): this window's own state says which one (wersjaOkna); one whose address died since
-  // falls back to the main page and the strip says so
+  // falls back to the main page, and the window's header says so (wersjaGuzik)
   const vs = B.versionsOf(r), want = wersjaOkna(c.win), ver = want ? vs.find(v => v.commit === want && v.stan !== 'martwa') || null : null;
   if (gamesInWindow() && !B.tylkoWKarcie(r)) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
@@ -70,22 +93,12 @@ function renderGame(box, c) {
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
     const url = ver ? ver.adres : r.pages, title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
     const gosc = typeof guestForUrl === 'function' ? guestForUrl(url, title, r.name) : null;
-    // the window says which version it plays; with versions known, the main page says so too
-    const which = vs.length ? h('div', { class: 'jk-game-ver', role: 'status' },
-      h('span', { text: ver ? t('Gra wersję: ') : t('Gra główną stronę projektu') }),
-      ver ? h('b', { text: B.verLabel(ver), title: B.verLabel(ver) + '\n' + ver.adres }) : null,
-      ver ? h('code', { text: ver.commit.slice(0, 7) + (ver.kiedy ? ' · ' + B.DS.format(new Date(ver.kiedy)) : '') }) : null,
-      want && !ver ? h('span', { class: 'jk-game-ver-gone', text: t(' (wybrana wersja już nie gra)') }) : null,
-      ver ? h('button', { class: 'jk-tb', type: 'button', text: t('Wróć do głównej'), onclick: () => c.commit(t('gra: główna strona {0}', r.short), () => { delete c.win.st.wersja; }) }) : null) : null;
     let x = wrocDoGry(c, box, url); // he was here a moment ago: the same page, as he left it
-    if (x) { // only the strip over it is drawn anew, like the one under it: its version may have got a name since
-      x.el.querySelector(':scope > .jk-game-ver')?.remove();
-      if (which) x.el.prepend(which);
-    } else {
+    if (!x) {
       const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
       if (ver) frame.dataset.wersja = ver.commit;
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-      x = { e, el: h('div', { class: 'jk-game' }, which, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
       box.append(x.el);
     }
     // the window turns to another project or another version: this game waits aside (52-przyrzady.js, odlozGre), so a hand going
@@ -340,7 +353,8 @@ const TYPES = {
     render(box) { box.append(pad(B.changesStrip() || h('p', { class: 'jk-empty', text: t('Nie ma poprzedniego zrzutu do porównania.') }))); } },
   karta: { group: 'one', follows: true, name: 'Karta projektu', glyph: 't_karta', desc: 'Wszystko o jednym projekcie: po co jest, liczby, stan, wejścia, gałęzie, PR.',
     render(box, c) { box.append(c.repo ? B.repoView(c.repo) : noRepo()); } },
-  gra: { group: 'one', follows: true, live: true, liveKey: (st, id) => [gamesInWindow(), wersjaOkna(L.wins[id])], name: 'Gra', glyph: 't_gra', fill: true, noZoom: true, desc: 'Zagraj w zaznaczony projekt.', render: renderGame },
+  gra: { group: 'one', follows: true, live: true, liveKey: (st, id) => [gamesInWindow(), wersjaOkna(L.wins[id])], name: 'Gra', glyph: 't_gra', fill: true, noZoom: true, desc: 'Zagraj w zaznaczony projekt.', render: renderGame,
+    menu: id => wersjeGry(L.wins[id]) ? [{ sep: true }, { label: t('Wersja w tym oknie…'), icon: 'layers', sub: b => wersjeMenu(id, b) }] : [] },
   galezie: { group: 'one', follows: true, sized: true, name: 'Gałęzie', glyph: 't_galezie', desc: 'Las gałęzi zaznaczonego projektu albo ich tabela.',
     render(box, c) {
       const r = c.repo;
