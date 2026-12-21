@@ -29,7 +29,7 @@
     "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
     "BUDZET_ZAPISOW_NA_DOBE": "25000",
     "OBSERWATOR_RZUT_MIN": "2",
-    // Wersje do zagrania (N5, 11 XII 2026, worker/wersje.mjs): dom sam, co 6 godzin, czyta publiczne pliki-wskaźniki ze
+    // Wersje do zagrania (N5, 11 XII 2026, worker/wersje.mjs): dom sam, co 6 godzin i kilka minut po pushu, czyta publiczne pliki-wskaźniki ze
     // źródeł wersji i sprawdza adresy wersji (HEAD raz na dobę). Przebieg bez zmian nie zapisuje żadnej rzeczy, tylko
     // jeden wiersz meta (bramka czasu). Usunięcie tej linii wyłącza całość; rzeczy, które już są, zostają.
     "WERSJE": "tak"

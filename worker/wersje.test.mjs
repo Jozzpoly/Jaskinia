@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Rdzen } from './miejsce.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
-import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, adresDozwolony, uwagiWersji, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
+import { przebiegWersji, poraNaWersje, czytajStan, wersjeDlaTwarzy, wydanieZOpisu, adresDozwolony, uwagiWersji, wersjePoPushu, KLUCZ_STANU, OKRES_MS, RODZAJ_WERSJI } from './wersje.mjs';
 import { DaneJaskini, zapamietajPlik } from './jaskinia-dane.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
@@ -191,10 +191,11 @@ test('wersja martwa: dopiero dwa 404 w odstępie kilku godzin; pierwszy daje nie
   assert.equal(po(sha(2)).stan, 'nieznany', 'pierwszy 404: jeszcze nie martwa');
   assert.ok(czytajStan(r).porazki[sha(2)], 'porażka w meta');
   assert.equal(po(sha(1)).stan, 'zywa');
-  // godzinę później: za wcześnie na drugie sprawdzenie, nic nie pyta o sha(2)
+  // godzinę później: strona świeżej wersji może się jeszcze budować, więc dom pyta tylko o nią, a drugi 404 jeszcze jej nie uśmierca
   const g1 = siec({ commity: C, martwe: [sha(2)] });
   await przebiegWersji(s, { fetchFn: g1.fetchFn, teraz: T0 + GODZ });
-  assert.equal(g1.zapytania.filter((z) => z.startsWith('HEAD')).length, 0);
+  assert.equal(g1.zapytania.filter((z) => z.startsWith('HEAD')).length, 1);
+  assert.equal(po(sha(2)).stan, 'nieznany');
   // cztery godziny później: drugi 404, teraz martwa, z powodem
   const g2 = siec({ commity: C, martwe: [sha(2)] });
   await przebiegWersji(s, { fetchFn: g2.fetchFn, teraz: T0 + 4 * GODZ });
@@ -678,4 +679,68 @@ test('nazwa dana wersji przez mieszkańca zostaje, gdy dom pozna opis wydania; k
   g.historia = [1, 2].map((n) => ({ commit: { message: `preview: window at ${sha(n).slice(0, 7)} (release ${n})`, committer: { date: `2026-11-2${n}T10:00:00Z` } } }));
   await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 + 25 * GODZ });
   assert.deepEqual(wersje(s).map((q) => [q.cechy.commit, q.cechy.nazwa, q.cechy.kiedy]).sort(), [[sha(1), 'release 1', '2026-11-21T10:00:00Z'], [sha(2), 'przejazd pamięta warunki', '2026-11-22T10:00:00Z']]);
+});
+
+// --- nowa wersja w kilka minut (22 XII 2026) ------------------------------------------------------------------------------
+test('nowa wersja w kilka minut: push w projekcie ze źródłem otwiera przebieg, a strona, która się jeszcze buduje, jest pytana co dziesięć minut, aż odpowie', async () => {
+  const MIN = 60 * 1000, { r, s } = await swiat(), g = siec({ commity: [sha(1)] });
+  const przebieg = (teraz) => przebiegWersji(s, { fetchFn: g.fetchFn, teraz });
+  const wersja = (n) => wersje(s).find((x) => x.cechy.commit === sha(n)).cechy;
+  await przebieg(T0);
+  const push = T0 + GODZ;
+  assert.equal(wersjePoPushu(s, ['Jaskinia', 'Gloopipelago'], push), false, 'push w projekcie bez źródła niczego nie przyspiesza');
+  assert.equal(poraNaWersje(r, push + 10 * MIN), false);
+  assert.equal(wersjePoPushu(s, ['Jaskinia', 'JV-Box3D-Web-experiment'], push), true);
+  assert.deepEqual([poraNaWersje(r, push + 4 * MIN), poraNaWersje(r, push + 5 * MIN)], [false, true], 'GitHub trzyma stary plik do pięciu minut, więc dom nie idzie wcześniej');
+  // wskaźnik mówi już o nowej wersji, a jej strona jeszcze się buduje
+  g.commity = [sha(2), sha(1)]; g.martwe.add(sha(2));
+  const T1 = push + 5 * MIN;
+  await przebieg(T1);
+  assert.equal(wersja(2).stan, 'nieznany');
+  assert.match(wersja(2).powod, /404/, 'dom mówi, dlaczego jeszcze nie wie');
+  assert.deepEqual([poraNaWersje(r, T1 + 9 * MIN), poraNaWersje(r, T1 + 10 * MIN)], [false, true]);
+  const przed = g.zapytania.length;
+  assert.equal((await przebieg(T1 + 10 * MIN)).zmienione, 0, 'dalej się buduje: nic do zapisania');
+  assert.equal(g.zapytania.slice(przed).filter((x) => x.startsWith('HEAD')).length, 1, 'pytana jest tylko ta, której brakuje');
+  g.martwe.delete(sha(2));
+  await przebieg(T1 + 20 * MIN);
+  assert.deepEqual([wersja(2).stan, wersja(2).powod], ['zywa', undefined]);
+  assert.equal(poraNaWersje(r, T1 + 60 * MIN), false, 'odpowiada, więc dom wraca do swoich sześciu godzin');
+  // strona, która nie wstaje, nie trzyma domu w gotowości bez końca, a po trzech godzinach jest martwa jak każda
+  g.commity = [sha(3), sha(2), sha(1)]; g.martwe.add(sha(3));
+  let t = T1 + 7 * GODZ, razy = 0;
+  await przebieg(t);
+  const start = t;
+  while (poraNaWersje(r, t + 10 * MIN) && razy < 100) { t += 10 * MIN; razy++; await przebieg(t); }
+  assert.ok(razy >= 11 && razy <= 13, 'dwie godziny co dziesięć minut: ' + razy);
+  await przebieg(start + 9 * GODZ);
+  assert.equal(wersja(3).stan, 'martwa');
+});
+
+test('żywy dom: push w JV Web przynosi nową wersję w kilka minut, a przebieg nie zabiera domowi rzutu oka', async () => {
+  const MIN = 60 * 1000;
+  let alarm = null, teraz = T0;
+  const obiekt = new Miejsce({ storage: { sql: sqlZNode(), getAlarm: async () => alarm, setAlarm: async (x) => { alarm = x; } } }, { WLASCICIEL: 'jozz', OBSERWATOR: 'tak', WERSJE: 'tak', GITHUB_DANE_TOKEN: 'ghp_zywy_dom', OBSERWATOR_RZUT_MIN: '2' });
+  await obiekt._zasiew();
+  await obiekt.srod.ruch('obserwator', { op: 'obs-repo-jv-web-push', co: 'poloz', rodzaj: 'repo/1', obszar: obiekt.rdzen.meta('obszar_fakty'), cechy: { pelna_nazwa: PELNA, nazwa: 'JV-Box3D-Web-experiment', adres: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment', stan_na: '2026-12-11T09:00:00Z' } });
+  obiekt.rdzen.ustawMeta('obserwator:proba', '{}');
+  obiekt.rdzen.teraz = () => teraz;
+  let obejsc = 0; obiekt._obejdz = async () => { obejsc++; return { ok: true }; };
+  const pchniecia = { Jaskinia: 'a', 'JV-Box3D-Web-experiment': 'a' }, g = siec({ commity: [sha(1)] }), zwykly = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).endsWith('/graphql') ? new Response(JSON.stringify({ data: { user: { repositories: { pageInfo: { hasNextPage: false }, nodes: Object.entries(pchniecia).map(([name, pushedAt]) => ({ name, pushedAt })) } } } }), { status: 200 }) : g.fetchFn(u, o));
+  const ile = () => obiekt.srod.wszystkie({ rodzaj: 'wersja/1' }).length, wskaznik = () => g.zapytania.filter((x) => x.includes('raw.githubusercontent.com')).length;
+  const minie = async (minut) => { for (let i = 0; i < minut; i += 2) { teraz += 2 * MIN; await obiekt.alarm(); } };
+  try {
+    await obiekt.alarm();
+    await minie(20);
+    assert.deepEqual([ile(), wskaznik()], [1, 1], 'bez pushu jeden przebieg na sześć godzin');
+    pchniecia.Jaskinia = 'b';
+    await minie(20);
+    assert.equal(wskaznik(), 1, 'push gdzie indziej niczego nie przyspiesza');
+    pchniecia['JV-Box3D-Web-experiment'] = 'b'; g.commity = [sha(2), sha(1)];
+    let minut = 0;
+    while (ile() < 2 && minut < 60) { await minie(2); minut += 2; }
+    assert.ok(minut >= 6 && minut <= 10, `nowa wersja po ${minut} minutach od pushu`);
+    assert.ok(obejsc >= 3, 'pełne obejścia idą dalej swoim rytmem');
+  } finally { globalThis.fetch = zwykly; }
 });

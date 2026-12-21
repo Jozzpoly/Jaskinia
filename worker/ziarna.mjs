@@ -630,7 +630,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         commit: { typ: 'tekst', wymagana: true, opis: 'pełny commit, z którego zbudowano wersję (40 znaków)' },
         kiedy: { typ: 'czas', opis: 'chwila wydania wersji (commit pliku-wskaźnika), gdy dom ją zna' },
         stan: { typ: 'wybor', wartosci: ['zywa', 'martwa', 'nieznany'], wymagana: true, opis: 'czy adres odpowiada: zywa (2xx, 3xx), martwa (404, 410), nieznany (jeszcze nie sprawdzony albo błąd sieci)' },
-        powod: { typ: 'tekst', opis: 'dlaczego martwa: co odpowiedział adres i kiedy' },
+        powod: { typ: 'tekst', opis: 'dlaczego martwa albo jeszcze nieznana: co odpowiedział adres (świeża strona bywa jeszcze budowana)' },
         sprawdzona: { typ: 'czas', opis: 'kiedy dom ustalił obecny stan (codzienne potwierdzenie bez zmiany nie robi nowej wersji rzeczy, leży w meta wersje:stan)' },
         obraz: { typ: 'adres', opis: 'zrzut albo nagranie wersji; może go dołożyć każdy mieszkaniec' },
         zrodlo: { typ: 'tekst', opis: 'skąd wpis pochodzi: które źródło wersji i jaki plik-wskaźnik' },

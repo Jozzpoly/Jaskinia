@@ -29,7 +29,7 @@ const OBSERWATOR = 'obserwator';
 
 export const RODZAJ_WERSJI = 'wersja/1';
 export const RODZAJ_ZRODLA = 'zrodlo-wersji/1';
-export const KLUCZ_STANU = 'wersje:stan'; // JSON { ostatni, sprawdzone: { <commit>: ms }, porazki: { <commit>: ms }, historia, zrodla: { <id>: powód } }
+export const KLUCZ_STANU = 'wersje:stan'; // JSON { ostatni, wroc, sprawdzone: { <commit>: ms }, porazki: { <commit>: ms }, historia, zrodla: { <id>: powód } }
 export const OKRES_MS = 6 * 60 * 60 * 1000;
 export const SPRAWDZENIE_CO_MS = 24 * 60 * 60 * 1000;
 export const NAJWIECEJ_HEAD = 12;
@@ -43,6 +43,12 @@ const NAJWIECEJ_WERSJI_ZE_ZRODLA = 40;
 // GitHub Pages bywa chwilowo 404 w trakcie wdrożenia. Pierwsza porażka idzie tylko do meta (porazki), a wersja ze sprawdzeniem
 // po porażce wraca do kolejki HEAD po tym odstępie, nie po dobie.
 export const ODSTEP_MARTWEJ_MS = 3 * 60 * 60 * 1000;
+// Nowa wersja ma stać w domu w kilka minut, nie po sześciu godzinach. Żywy dom widzi push rzutem oka (rzut.mjs): gdy przyszedł do
+// projektu, który ma źródło, przebieg idzie po PO_PUSHU_MS (raw.githubusercontent.com trzyma stary plik do pięciu minut). Strona
+// świeżej wersji zwykle jeszcze się wtedy buduje, więc jest pytana co PONOW_MS, najdłużej przez PONAWIAJ_PRZEZ_MS.
+export const PO_PUSHU_MS = 5 * 60 * 1000;
+export const PONOW_MS = 10 * 60 * 1000;
+const PONAWIAJ_PRZEZ_MS = 2 * 60 * 60 * 1000;
 
 // --- dokąd dom w ogóle wolno pytać (granica w kodzie, nie w danych) -------------------------------------------------------
 // Źródło wersji jest rzeczą w obszarze Fakty, więc jego adresy pisze ktoś z zewnątrz kodu. Dom wysyła żądania wersji wyłącznie
@@ -120,12 +126,20 @@ export function czytajStan(rdzen) {
   try {
     const s = JSON.parse(rdzen.meta(KLUCZ_STANU) || 'null');
     const ob = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-    if (s && typeof s === 'object') return { ostatni: Number(s.ostatni) || 0, sprawdzone: ob(s.sprawdzone), porazki: ob(s.porazki), historia: Number(s.historia) || 0, zrodla: ob(s.zrodla) };
+    if (s && typeof s === 'object') return { ostatni: Number(s.ostatni) || 0, wroc: Number(s.wroc) || 0, sprawdzone: ob(s.sprawdzone), porazki: ob(s.porazki), historia: Number(s.historia) || 0, zrodla: ob(s.zrodla) };
   } catch { /* zepsuty stan to brak stanu */ }
-  return { ostatni: 0, sprawdzone: {}, porazki: {}, historia: 0, zrodla: {} };
+  return { ostatni: 0, wroc: 0, sprawdzone: {}, porazki: {}, historia: 0, zrodla: {} };
 }
 export function poraNaWersje(rdzen, teraz, okresMs = OKRES_MS) {
-  return teraz - czytajStan(rdzen).ostatni >= okresMs;
+  const { ostatni, wroc } = czytajStan(rdzen);
+  return teraz - ostatni >= okresMs || (wroc > 0 && teraz >= wroc);
+}
+// Push w którymś z tych repozytoriów (nazwy z GitHuba): gdy projekt ma źródło wersji, umawia przebieg. Jeden wiersz meta.
+export function wersjePoPushu(s, nazwy, teraz) {
+  const ma = new Set(s.wszystkie({ rodzaj: RODZAJ_ZRODLA }).map((z) => String(z.cechy.projekt || '').toLowerCase().split('/').pop()));
+  if (!nazwy.some((n) => ma.has(String(n).toLowerCase()))) return false;
+  s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ...czytajStan(s.r), wroc: teraz + PO_PUSHU_MS }));
+  return true;
 }
 
 // --- przebieg -----------------------------------------------------------------------------------------------------------
@@ -156,7 +170,9 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
   const porazki = { ...stan.porazki };
   const zrodlaStan = {};
   let stanZapisany = false;
-  let historiaPytana = stan.historia;
+  let historiaPytana = stan.historia, wroc = 0;
+  // świeża wersja, której strona jeszcze nie wstała: nigdy nie odpowiedziała, a od pierwszego 404 minęło niewiele
+  const budujeSie = (commit, st) => st === 'nieznany' && porazki[commit] > 0 && teraz - porazki[commit] < PONAWIAJ_PRZEZ_MS;
   let ruchow = 0;
   const moznaPisac = () => {
     if (ruchow >= sufitRuchow) return false;
@@ -216,8 +232,8 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
       const weWskazniku = new Set(wersje.map((w) => w.commit));
       const kandydaci = [...wersje.map((w) => ({ commit: w.commit, adres: w.adres, x: moje.get(w.commit) })), ...[...moje].filter(([commit, x]) => x.dom && !weWskazniku.has(commit)).map(([commit, x]) => ({ commit, adres: x.dom.adres, x }))]
         .filter((k) => !(k.x && k.x.odlozone))
-        .map(({ commit, adres, x }) => ({ commit, adres, od: x && x.dom && x.dom.adres === adres ? Number(sprawdzone[commit]) || 0 : -1, martwa: !!(x && x.dom && x.dom.stan === 'martwa') }))
-        .filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && !k.martwa && teraz - k.od >= ODSTEP_MARTWEJ_MS)).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
+        .map(({ commit, adres, x }) => ({ commit, adres, od: x && x.dom && x.dom.adres === adres ? Number(sprawdzone[commit]) || 0 : -1, stan: x && x.dom ? x.dom.stan : 'nieznany' }))
+        .filter((k) => k.od === -1 || teraz - k.od >= SPRAWDZENIE_CO_MS || (porazki[k.commit] && k.stan !== 'martwa' && teraz - k.od >= (budujeSie(k.commit, k.stan) ? PONOW_MS : ODSTEP_MARTWEJ_MS))).sort((a, b) => a.od - b.od).slice(0, najwiecejHead);
       const head = new Map();
       for (const k of kandydaci) {
         try {
@@ -233,7 +249,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
             } else {
               if (!pierwsza) porazki[k.commit] = teraz;
               // pierwsza porażka: nowa wersja zostaje nieznana, znana zostaje przy swoim stanie; ślad tylko w meta
-              if (k.od === -1) head.set(k.commit, { stan: 'nieznany' });
+              if (k.od === -1) head.set(k.commit, { stan: 'nieznany', powod: `adres odpowiada jeszcze ${o.status}: strona się pewnie buduje` });
             }
           }
           else wynik.luki.push({ gdzie, blad: `HEAD ${k.commit.slice(0, 7)}: ${o.status}, stan bez zmian` });
@@ -287,6 +303,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
           pozycja: Number.isInteger(b.pozycja) ? b.pozycja : w.pozycja,
         };
         if (nowe.sprawdzona === undefined) delete nowe.sprawdzona;
+        if (budujeSie(w.commit, nowe.stan)) wroc = teraz + PONOW_MS;
         const rozne = !bylo || ZARZADZANE.some((k) => JSON.stringify(jest[k] ?? null) !== JSON.stringify(nowe[k] ?? null));
         if (!rozne && !(bylo && bylo.odlozone)) { wynik.bez_zmian++; continue; }
         if (bylo && bylo.odlozone) { wynik.bez_zmian++; continue; } // odłożona ręką zostaje odłożona: decyzja człowieka
@@ -325,7 +342,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
     if (zapiszStan) {
       const swieze = Object.fromEntries(Object.entries(sprawdzone).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 2 * SPRAWDZENIE_CO_MS));
       const por = Object.fromEntries(Object.entries(porazki).filter(([k, v]) => WZOR_COMMITA.test(k) && teraz - Number(v) < 7 * SPRAWDZENIE_CO_MS));
-      try { s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ostatni: teraz, sprawdzone: swieze, porazki: por, historia: historiaPytana, zrodla: zrodlaStan })); stanZapisany = true; } catch (e) { wynik.luki.push({ gdzie: 'stan', blad: krotko(e) }); }
+      try { s.r.ustawMeta(KLUCZ_STANU, JSON.stringify({ ostatni: teraz, wroc, sprawdzone: swieze, porazki: por, historia: historiaPytana, zrodla: zrodlaStan })); stanZapisany = true; } catch (e) { wynik.luki.push({ gdzie: 'stan', blad: krotko(e) }); }
     }
     wynik.zadan = zadan;
     wynik.stan_zapisany = stanZapisany;
