@@ -121,9 +121,9 @@ test('@Jozz (właściciel) działa w podświetlaniu, wysyłce i wyróżnieniu w 
   assert.ok(wlImiona({ zWlascicielem: true }).includes('Jozz'));
 
   // Inny login właściciela w RZ.ucz też jest rozpoznawany; probny-wlasciciel (dom u siebie / podgląd) i brak RZ.ucz dają 'Jozz'
-  const { wlWlasciciel: wlInny, wlImiona: imInny } = new Function('RZ', src + '\nreturn { wlWlasciciel, wlImiona };')({ ucz: new Map([['pioter', 'wlasciciel']]) });
-  assert.equal(wlInny(), 'Pioter');
-  assert.ok(imInny({ zWlascicielem: true }).includes('Pioter'));
+  const { wlWlasciciel: wlInny, wlImiona: imInny } = new Function('RZ', src + '\nreturn { wlWlasciciel, wlImiona };')({ ucz: new Map([['inny', 'wlasciciel']]) });
+  assert.equal(wlInny(), 'Inny');
+  assert.ok(imInny({ zWlascicielem: true }).includes('Inny'));
   const { wlWlasciciel: wlProbny, wlImiona: imProbny } = new Function('RZ', src + '\nreturn { wlWlasciciel, wlImiona };')({ ucz: new Map([['probny-wlasciciel', 'wlasciciel']]) });
   assert.equal(wlProbny(), 'Jozz');
   assert.ok(imProbny({ zWlascicielem: true }).includes('Jozz'));
