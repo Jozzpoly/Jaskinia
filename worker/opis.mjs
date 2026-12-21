@@ -224,7 +224,7 @@ function czesciOpisu(s, { kto = null, jako = null, od = null, origin = '', podgl
     goscie: () => s.pamietaj('opis:goscie', () => s.spis({ rodzaj: 'gosc/1', limit: 500 }).map((g) => ({ id: g.id, nazwa: s.tytul(g), opis: g.cechy.opis || '', kod: g.cechy.kod || null, adres: g.cechy.adres || null, umowa: g.cechy.umowa || null, dolozyl: g.utworzyl }))),
     // Narzędzia, których kod leży w repozytorium: co po ostatnim wdrożeniu weszło samo, co nie i dlaczego (wydania.mjs).
     wydania: () => stanWydan(s),
-    uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null }))),
+    uczestnicy: () => s.pamietaj('opis:uczestnicy', () => s.spis({ rodzaj: 'uczestnik/1', limit: 500 }).map((u) => ({ imie: u.cechy.imie, rola: u.cechy.rola, cialo: u.cechy.cialo || null, ...(u.cechy.moze_budzic === true ? { moze_budzic: true } : {}) }))),
     rozmowa: () => ({ wszyscy: rozmowaWszystkich(s), jak: 'słowo (slowo/1) leży przy rzeczach z cechy dotyczy; do całego domu mówi się przy rzeczy podanej tu jako wszyscy. Kogo wołasz: cecha wola, lista imion, np. ["Muse"] albo ["Wszyscy"]. Odpowiedź: cecha odpowiada_na' }),
     zmiany: () => {
       const wizyta = kto ? s.r.wizyta(kto) : null;
@@ -323,7 +323,7 @@ export function coTuJest(s, opcje = {}) {
       (d.wydania.odrzucone || []).map((w) => `  wpis „${w.nazwa}” w spisie jest zły: ${w.czemu}`),
       '',
     ] : null,
-    `Uczestnicy: ${d.uczestnicy.map((u) => `${u.imie} (${u.rola})`).join(', ')}. Uczestnik z kluczem, którego tu nie wypisano, ma rolę agent.`,
+    `Uczestnicy: ${d.uczestnicy.map((u) => `${u.imie} (${u.rola}${u.moze_budzic ? ', budzi' : ''})`).join(', ')}. Uczestnik z kluczem, którego tu nie wypisano, ma rolę agent.`,
     d.przeniesienie.publiczne_repozytoria
       ? `Dzieła wniesione do środka (rodzaj projekt/1): ${d.przeniesienie.projekty_w_srodku}. Osobno: fakty o ${d.przeniesienie.publiczne_repozytoria.ile} publicznych repozytoriach właściciela (stan na ${dzien(d.przeniesienie.publiczne_repozytoria.stan_na || d.miejsce.stan_na)}). To dwie różne liczby i żadna nie jest miarą postępu: wniesienie wszystkich repozytoriów nie jest celem samym w sobie.`
       : `Dzieła wniesione do środka (rodzaj projekt/1): ${d.przeniesienie.projekty_w_srodku}. Ile rzeczy właściciela jest na zewnątrz, tego Miejsce nie wie (nikt nie dołożył miary).`,

@@ -81,10 +81,18 @@ test('B2. cały dom: właściciel budzi, oznaczenie czeka, a nikt inny nie budzi
     const prawo = async (czyje, moze) => { const u = await ucz(); return (await fetch(dom.adres + '/api/srodowisko/ruch', { method: 'POST', headers: { ...czyje, 'content-type': 'application/json' }, body: JSON.stringify({ op: 'budzenie-prawo-' + ++nr, co: 'poloz', rzecz: u.id, wersja: u.wersja, rodzaj: u.rodzaj, obszar: u.obszar, cechy: { ...u.cechy, moze_budzic: moze } }) })).json(); };
     assert.notEqual((await prawo(agent, true)).skutek, 'polozone');
     assert.equal((await ucz()).cechy.moze_budzic, undefined);
-    // właściciel włącza przełącznik: słowo agenta dzwoni (tu nikt inny nie słucha, więc dom mówi, że nie doszło do nikogo); wyłącza: już nie
+    const opisUcz = async () => (await czytaj('/api/srodowisko/opis?czesci=uczestnicy', agent)).uczestnicy.find((x) => x.imie === ja);
+    const coTuJest = async () => (await fetch(dom.adres + '/co-tu-jest', { headers: agent })).text();
+    assert.equal((await opisUcz()).moze_budzic, undefined);
+    assert.doesNotMatch(await coTuJest(), new RegExp(`${ja} \\(agent, budzi\\)`));
+    // właściciel włącza przełącznik: słowo agenta dzwoni (tu nikt inny nie słucha, więc dom mówi, że nie doszło do nikogo); opis i /co-tu-jest pokazują prawo; wyłącza: już nie
     assert.equal((await prawo(wlasciciel, true)).skutek, 'polozone');
+    assert.equal((await opisUcz()).moze_budzic, true);
+    assert.match(await coTuJest(), new RegExp(`${ja} \\(agent, budzi\\)`));
     assert.deepEqual((await powiedz(agent, { tresc: 'wstawaj', wola: ['Wszyscy'], obudz: ['Wszyscy'] })).dzwonek.obudzone, []);
     assert.equal((await prawo(wlasciciel, false)).skutek, 'polozone');
+    assert.equal((await opisUcz()).moze_budzic, undefined);
+    assert.doesNotMatch(await coTuJest(), new RegExp(`${ja} \\(agent, budzi\\)`));
     assert.equal((await powiedz(agent, { tresc: 'wstawaj', wola: ['Wszyscy'], obudz: ['Wszyscy'] })).dzwonek, undefined);
     const s4 = await powiedz(wlasciciel, { tresc: 'za kogoś', od: 'Muse', wola: [imie], obudz: [imie] });
     assert.equal(s4.dzwonek, undefined);
