@@ -16966,10 +16966,16 @@ function zywaZapisz(p, zegnaj) {
   } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
 }
 /* <zywa-scal> (worker/praca-zywa-okna.test.mjs runs this part too) */
+function zywaDomScal(a, b) { // what each tab knows of the work in the house: an agent's version that came in through one of them must not come in again through the other
+  if (!a || !b || a.id !== b.id) return a || b || null;
+  const [n, s] = b.w > a.w ? [b, a] : [a, b], wzieto = { ...s.wzieto };
+  for (const [k, v] of Object.entries(n.wzieto)) wzieto[k] = Math.max(v, wzieto[k] || 0);
+  return { ...n, wzieto, doszly: [...n.doszly, ...s.doszly.filter(x => (n.wzieto[x.id] || 0) < x.w)] };
+}
 function zywaScal(p, z) {
   p.d = p.d.scal(z.zapis, p.znak); p.znak = ZS.dokument(z.zapis).znak(); // what is on the disk is the common ground from now on
   if (p.laczy === p.zapisaneLaczy || !p.zapisaneLaczy) p.laczy = arr(z.laczy);
-  if (z.dom && (!p.dom || z.dom.w > p.dom.w)) p.dom = z.dom;
+  p.dom = zywaDomScal(p.dom, z.dom);
   p.znane = [...new Set([...p.znane, ...arr(z.znane)])];
   p.kiedy = z.kiedy; p.obca = false; p.w++; p.ost.push({ w: p.w, od: null });
   zywaCalosc(p); zywaGuziki(p);

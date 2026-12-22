@@ -117,6 +117,13 @@ test('ZA12. dwie karty na jednej pracy: nic nie ginie, choć obie zapisują, a p
   K.S.zywaCofnij(q()); await K.spokoj(); assert.equal(stan(b).moc, 0); for (let i = 0; i < 8; i++) K.S.zywaCofnij(q()); await K.spokoj(); assert.deepEqual(stan(b).klocki, []);
 });
 
+test('ZA12b. dwie karty i dom: wersja agenta, którą wzięła jedna z nich, nie wchodzi drugi raz przez drugą', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ l: ['x'] })); await a.gotowe; const p = [...J.ZYWE.values()][0], scal = (moj, tamten) => { p.dom = moj; J.S.zywaScal(p, { zapis: p.d.zapis(), laczy: [], znane: [], kiedy: p.kiedy + 1, dom: tamten }); return p.dom; }, X = { id: 'X', w: 7, baza: {}, latka: [] }, Y = { id: 'Y', w: 3, baza: {}, latka: [] };
+  assert.deepEqual(scal({ id: 'd', w: 5, wzieto: {}, doszly: [] }, { id: 'd', w: 5, wzieto: { X: 7 }, doszly: [X] }), { id: 'd', w: 5, wzieto: { X: 7 }, doszly: [X] });
+  assert.deepEqual(scal({ id: 'd', w: 5, wzieto: { X: 7, Y: 3 }, doszly: [X, Y] }, { id: 'd', w: 6, wzieto: { X: 7 }, doszly: [] }), { id: 'd', w: 6, wzieto: { X: 7, Y: 3 }, doszly: [Y] }, 'co poszło do domu, nie czeka już na wspólny grunt');
+  assert.deepEqual([scal(null, { id: 'd', w: 1, wzieto: {}, doszly: [] }).id, scal({ id: 'd', w: 1, wzieto: {}, doszly: [] }, null).id], ['d', 'd']);
+});
+
 test('ZA13. układ mówi, że w oknie stoi inna praca (Ctrl+Z nad „Nowa praca w tym oknie”): okno wstaje z nią od razu', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ x: 0 })); await a.gotowe; const e = J.LIVE.get('a'); J.S.zywaUklad(e, { zywa: e.zywa }); assert.deepEqual(J.slowa, []); J.S.zywaUklad(e, { zywa: 'p-dawna1' }); assert.deepEqual(J.slowa, ['od nowa: a']);
 });
