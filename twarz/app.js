@@ -1269,7 +1269,10 @@ function versionsOf(r) {
 /* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
 const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
 const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
-function verDomyslna(r) { return versionsOf(r).find(verGra) || null; }
+/* wersje, o których wiadomo, że odpowiadają; dopiero gdy żadnej takiej nie ma, te jeszcze niesprawdzone (pierwsze pytanie o stronę
+   bywa odrzucone, a „Zagraj” ma wtedy dać poprzednią, która działa) */
+function verPewne(r) { const vs = versionsOf(r), z = vs.filter(v => v.stan === 'zywa'); return z.length ? z : vs.filter(verGra); }
+function verDomyslna(r) { return verPewne(r)[0] || null; }
 function adresGry(r) { const v = verDomyslna(r); return v ? v.adres : r.pages; }
 function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
 function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
@@ -1294,7 +1297,9 @@ function newestVersion(r) {
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
 function versionsRow(r) {
   const vs = versionsOf(r);
-  const uwaga = typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? h('p', { class: 'vers-note', text: 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga }) : null;
+  const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
   const items = vs.map(v => {
@@ -2180,7 +2185,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {

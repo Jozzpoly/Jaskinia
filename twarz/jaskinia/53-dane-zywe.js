@@ -58,10 +58,10 @@ function rysujDane() {
 /* a new version of a game came while he is here (worker/wersje.mjs, minutes after an agent's push): Jaskinia says so once, and
    one click plays it, beside the one of this game he has open. The first versions of a project are no news, and neither is one
    whose page is still being built. */
-const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.versionsOf(r).filter(B.verGra).map(v => v.commit)]));
+const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.verPewne(r).map(v => v.commit)]));
 function nowaWersja(przed) {
   for (const r of REPOS) {
-    const byly = przed.get(r.name) || [], v = B.versionsOf(r).find(B.verGra);
+    const byly = przed.get(r.name) || [], v = B.verDomyslna(r);
     if (byly.length && v && !byly.includes(v.commit)) return { r, v };
   }
   return null;

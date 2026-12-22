@@ -19,7 +19,7 @@ const h = (tag, a, ...dzieci) => new El(tag, a, dzieci);
 const V = (n, reszta = {}) => ({ commit: String(n).repeat(40), adres: `https://jozzpoly.github.io/JV/by-sha/${String(n).repeat(40)}/`, nazwa: 'wydanie ' + n, stan: 'zywa', kiedy: `2026-12-0${n}T10:00:00Z`, ...reszta });
 
 const versionsOf = (r) => (r && r.wersje) || [], verGra = (v) => v.stan !== 'martwa' && !(v.stan === 'nieznany' && v.powod);
-const verDomyslna = (r) => versionsOf(r).find(verGra) || null, OKNO = ['/* which version of its project a game window plays', '/* the header of a game window'];
+const verPewne = (r) => { const z = versionsOf(r).filter((v) => v.stan === 'zywa'); return z.length ? z : versionsOf(r).filter(verGra); }, verDomyslna = (r) => verPewne(r)[0] || null, OKNO = ['/* which version of its project a game window plays', '/* the header of a game window'];
 function oknoGry({ wersje = [V(3), V(2), V(1)], st = {} } = {}) {
   const t = zrodlo('jaskinia/40-types.js');
   const kod = wytnij(t, ...OKNO) + wytnij(t, 'function renderGame(', 'function renderState(');
@@ -122,7 +122,7 @@ test('WT7. nowa wersja, która przyszła, gdy strona stoi otwarta: jedno słowo,
   const swiat = (przed, po, okna = {}) => {
     const REPOS = [{ name: 'Anvil', short: 'Anvil' }, { name: 'JV', short: 'JV Web', wersje: przed }], slowa = [], zagrane = [];
     const g = { REPOS, L: { wins: okna }, phone: false, store: { sel: 'JV' }, allIds: () => Object.keys(okna), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), jtoast: (tekst, guzik) => slowa.push([tekst, guzik]),
-      B: { versionsOf, verLabel: (v) => v.nazwa, verGra: (v) => v.stan !== 'martwa' && !(v.stan === 'nieznany' && v.powod), HOOK: { play: (r, o) => zagrane.push([r.name, o]) } } };
+      B: { versionsOf, verPewne, verDomyslna, verLabel: (v) => v.nazwa, HOOK: { play: (r, o) => zagrane.push([r.name, o]) } } };
     const f = new Function(...Object.keys(g), kod + 'return { grajaceWersje, powiedzNowaWersje };')(...Object.values(g));
     const mapa = f.grajaceWersje();
     REPOS[1].wersje = po;

@@ -212,8 +212,9 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
     for (const [id, lista] of wersje) { const n = wgId.get(id); if (n) wgNazwy.set(n, lista); }
     for (const r of dane.repos || []) {
       const lista = wgNazwy.get(r.name);
-      if (!lista || !lista.length) continue;
-      r.wersje = lista;
+      if (!lista || !(lista.length || (lista.odlozone || []).length)) continue;
+      r.wersje = [...lista];
+      if (lista.odlozone && lista.odlozone.length) r.wersje_odlozone = lista.odlozone; // schowana wersja nie znika z karty po cichu
       const zb = zDomu.get(r.name) || new Set();
       zb.add('wersje');
       zDomu.set(r.name, zb);
@@ -412,7 +413,7 @@ export class DaneJaskini {
           // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
           // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
           .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }));
-        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), srod);
+        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' }), srod);
         const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;

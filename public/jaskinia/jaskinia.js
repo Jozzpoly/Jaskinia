@@ -5406,7 +5406,10 @@ function versionsOf(r) {
 /* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
 const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
 const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
-function verDomyslna(r) { return versionsOf(r).find(verGra) || null; }
+/* wersje, o których wiadomo, że odpowiadają; dopiero gdy żadnej takiej nie ma, te jeszcze niesprawdzone (pierwsze pytanie o stronę
+   bywa odrzucone, a „Zagraj” ma wtedy dać poprzednią, która działa) */
+function verPewne(r) { const vs = versionsOf(r), z = vs.filter(v => v.stan === 'zywa'); return z.length ? z : vs.filter(verGra); }
+function verDomyslna(r) { return verPewne(r)[0] || null; }
 function adresGry(r) { const v = verDomyslna(r); return v ? v.adres : r.pages; }
 function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
 function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
@@ -5431,7 +5434,9 @@ function newestVersion(r) {
 const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
 function versionsRow(r) {
   const vs = versionsOf(r);
-  const uwaga = typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? h('p', { class: 'vers-note', text: 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga }) : null;
+  const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
   const items = vs.map(v => {
@@ -6317,7 +6322,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {
@@ -10434,19 +10439,21 @@ function renderSpis(box, c) {
    settled when the window turns to the project and stays for as long as this page lives, so a version that comes while he plays
    never takes the game out of his hands; „Zagraj”, or the next opening of Jaskinia, gives him the newer one. The state is left as
    it is, so a window that followed the selection elsewhere comes back to the version he was in, together with its project. */
-const graDomyslnie = new Map(); // window id -> { repo, commit }: settled on this page
+const graDomyslnie = new Map(); // window id and project -> the commit settled on this page
+const graKlucz = (id, r) => id + ' ' + r.name;
 function wersjaOkna(id) {
-  const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja, vs = B.versionsOf(r), ma = c => vs.some(v => v.commit === c);
+  const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja;
   if (!r || wybor === 'glowna') return null;
-  if (ma(wybor)) return wybor;
-  let d = graDomyslnie.get(id);
-  if (!d || d.repo !== r.name || (d.commit && !ma(d.commit))) graDomyslnie.set(id, d = { repo: r.name, commit: (B.verDomyslna(r) || {}).commit || null });
-  return d.commit;
+  const k = graKlucz(id, r), byla = graDomyslnie.get(k);
+  // a version that left the list while he plays it (put away in the house) stays under his hand until the page closes
+  if (wybor && (wybor === byla || B.versionsOf(r).some(v => v.commit === wybor))) { graDomyslnie.set(k, wybor); return wybor; }
+  if (byla === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
+  return graDomyslnie.get(k);
 }
-/* the version that really plays there: one whose address died since gives way to the newest */
+/* the version that really plays there: one whose address died since, or that left the list, gives way to the newest */
 function wersjaGry(id, r) {
   const c = wersjaOkna(id), v = c ? B.versionsOf(r).find(x => x.commit === c) : null;
-  return v && v.stan === 'martwa' ? B.verDomyslna(r) : v || null;
+  return c && (!v || v.stan === 'martwa') ? B.verDomyslna(r) : v;
 }
 /* the header of a game window names the version that plays in it, and its menu gives the others: one click plays it here, „Druga
    obok” puts it in a second window beside, so two versions stand side by side. The game loses no room to it. A phone and a
@@ -14155,7 +14162,7 @@ function boot() {
     const ver = o.wersja === null ? null : B.versionsOf(r).find(v => v.commit === o.wersja) || B.verDomyslna(r);
     const wybor = o.wersja === null ? { wersja: 'glowna' } : o.wersja && ver ? { wersja: ver.commit } : {}; // what he picked by name; a plain „Zagraj” picks nothing
     const setVer = id => { const st = L.wins[id].st = L.wins[id].st || {}; delete st.wersja; Object.assign(st, wybor); };
-    const settle = id => { if (!wybor.wersja) graDomyslnie.set(id, { repo: r.name, commit: ver && ver.commit }); };
+    const settle = id => { if (!wybor.wersja) graDomyslnie.set(graKlucz(id, r), ver ? ver.commit : null); };
     const what = !wybor.wersja ? r.short : r.short + ' · ' + (ver ? B.verLabel(ver) : t('strona główna projektu'));
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
@@ -16602,10 +16609,10 @@ function rysujDane() {
 /* a new version of a game came while he is here (worker/wersje.mjs, minutes after an agent's push): Jaskinia says so once, and
    one click plays it, beside the one of this game he has open. The first versions of a project are no news, and neither is one
    whose page is still being built. */
-const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.versionsOf(r).filter(B.verGra).map(v => v.commit)]));
+const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.verPewne(r).map(v => v.commit)]));
 function nowaWersja(przed) {
   for (const r of REPOS) {
-    const byly = przed.get(r.name) || [], v = B.versionsOf(r).find(B.verGra);
+    const byly = przed.get(r.name) || [], v = B.verDomyslna(r);
     if (byly.length && v && !byly.includes(v.commit)) return { r, v };
   }
   return null;

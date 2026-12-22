@@ -2720,7 +2720,7 @@ function boot() {
     const ver = o.wersja === null ? null : B.versionsOf(r).find(v => v.commit === o.wersja) || B.verDomyslna(r);
     const wybor = o.wersja === null ? { wersja: 'glowna' } : o.wersja && ver ? { wersja: ver.commit } : {}; // what he picked by name; a plain „Zagraj” picks nothing
     const setVer = id => { const st = L.wins[id].st = L.wins[id].st || {}; delete st.wersja; Object.assign(st, wybor); };
-    const settle = id => { if (!wybor.wersja) graDomyslnie.set(id, { repo: r.name, commit: ver && ver.commit }); };
+    const settle = id => { if (!wybor.wersja) graDomyslnie.set(graKlucz(id, r), ver ? ver.commit : null); };
     const what = !wybor.wersja ? r.short : r.short + ' · ' + (ver ? B.verLabel(ver) : t('strona główna projektu'));
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };

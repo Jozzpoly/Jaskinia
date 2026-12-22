@@ -631,11 +631,11 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         kiedy: { typ: 'czas', opis: 'chwila wydania wersji (commit pliku-wskaźnika), gdy dom ją zna' },
         stan: { typ: 'wybor', wartosci: ['zywa', 'martwa', 'nieznany'], wymagana: true, opis: 'czy adres odpowiada: zywa (2xx, 3xx), martwa (404, 410), nieznany (jeszcze nie sprawdzony albo błąd sieci)' },
         powod: { typ: 'tekst', opis: 'dlaczego martwa albo jeszcze nieznana: co odpowiedział adres (świeża strona bywa jeszcze budowana)' },
-        sprawdzona: { typ: 'czas', opis: 'kiedy dom ustalił obecny stan (codzienne potwierdzenie bez zmiany nie robi nowej wersji rzeczy, leży w meta wersje:stan)' },
+        sprawdzona: { typ: 'czas', opis: 'kiedy dom ustalił obecny stan (codzienne potwierdzenie bez zmiany nie robi nowej wersji rzeczy, leży w meta pochodne:wersje:stan)' },
         obraz: { typ: 'adres', opis: 'zrzut albo nagranie wersji; może go dołożyć każdy mieszkaniec' },
         zrodlo: { typ: 'tekst', opis: 'skąd wpis pochodzi: które źródło wersji i jaki plik-wskaźnik' },
         widziana: { typ: 'czas', opis: 'kiedy dom zobaczył tę wersję pierwszy raz' },
-        pozycja: { typ: 'liczba', opis: 'miejsce we wskaźniku przy pierwszym zobaczeniu (0 = najnowsza); porządkuje wersje bez chwili wydania' },
+        numer: { typ: 'liczba', opis: 'kolejność według wskaźnika projektu: większy znaczy nowszy; największy ma wersja, którą gra „Zagraj”' },
       } }),
     k('zrodlo-wersji', { dla: 'zrodlo-wersji/1', tytul: 'nazwa', klucz: ['projekt', 'wskaznik'], opis: 'Źródło wersji: skąd dom wie, jakie wersje projektu da się zagrać. Publiczny plik-wskaźnik projektu i wzór adresu wersji. Dołożenie projektu to położenie jednej takiej rzeczy, bez zmiany kodu, o ile wskaźnik mówi jednym ze znanych formatów (worker/wersje.mjs, FORMATY).',
       cechy: {
