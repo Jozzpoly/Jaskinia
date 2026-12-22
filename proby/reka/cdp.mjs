@@ -75,8 +75,8 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
     zamknij: async () => {
       try { await Promise.race([cdp('Browser.close'), pauza(3000)]); } catch { /* już zamknięta */ }
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proces.pid), '/T', '/F'], { stdio: 'ignore' }); else proces.kill();
-      await pauza(900);
-      try { rmSync(profil, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); } catch (e) { console.log('profil przeglądarki został na dysku:', profil, e.code); }
+      // przeglądarka jeszcze chwilę trzyma swoje pliki po zamknięciu
+      for (let i = 1; i <= 30; i++) { await pauza(500); try { rmSync(profil, { recursive: true, force: true }); break; } catch (e) { if (i === 30) console.log('profil przeglądarki został na dysku:', profil, e.code); } }
     },
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });

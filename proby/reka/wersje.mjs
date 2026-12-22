@@ -4,10 +4,10 @@
 //
 //   node proby/reka/wersje.mjs http://127.0.0.1:8931 [folder na zrzuty] [szer] [wys]
 //
-// Domyślnie jako gość: nic nie zapisuje. WEJSCIE=/__dom/wejdz robi to samo jako właściciel domu u siebie (npm run dom -- --od-nowa).
+// Domyślnie jako gość: nic nie zapisuje. JAKO=wlasciciel robi to samo jako właściciel domu u siebie (npm run dom).
 import { otworz, pauza } from './cdp.mjs';
 const [BAZA, OUT, W, H] = [process.argv[2], process.argv[3] || null, +(process.argv[4] || 1920), +(process.argv[5] || 1080)];
-const PROJEKT = 'JV-Box3D-Web-experiment', wejscie = process.env.WEJSCIE || null;
+const PROJEKT = 'JV-Box3D-Web-experiment', wejscie = process.env.JAKO === 'wlasciciel' ? '/__dom/wejdz' : null;
 const wyn = []; const ok = (n, c, d) => { wyn.push(!!c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + (typeof d === 'string' ? d : JSON.stringify(d)) : '')); };
 const X = await otworz({ szer: W, wys: H, zrzuty: OUT, wolnoPisac: !!wejscie });
 const okna = () => X.js(`[...document.querySelectorAll('section.win')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(), f = e.querySelector('iframe'); return { id: e.dataset.id, typ: e.dataset.type, x: r.x, y: r.y, w: r.width, h: r.height, src: f ? f.src : null, wersja: (e.querySelector('.gra-wer') || {}).innerText || null }; })`);
@@ -16,11 +16,15 @@ const zaslania = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max
 const krotko = (o) => o.map((x) => ({ wersja: x.wersja, x: Math.round(x.x), w: Math.round(x.w), h: Math.round(x.h) }));
 const stoi = async (commit) => { for (let i = 0; i < 80; i++) { try { if (await X.wRamce('/by-sha/' + commit, `!!document.querySelector('canvas')`)) return true; } catch { /* gra się wczytuje */ } await pauza(250); } return false; };
 const pozycja = (napis, ktora = 'pop') => X.js(`(() => { const b = [...document.querySelectorAll('.jk-menu .mi')].filter(x => x.textContent.includes(${JSON.stringify(napis)})).${ktora}(); if (!b) return null; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; })()`);
+// stan właściciela przychodzi z domu chwilę po otwarciu strony i zastępuje to, co zrobiono przed nim: próba czeka na niego jak człowiek
+const stanWczytany = () => wejscie && X.czekaj(`__JASK.log.some(x => /stan wczytany|state loaded/.test(x.a))`, 30000);
 try {
   await X.idz(BAZA + (wejscie || '/jaskinia/'));
   await X.czekaj(`window.__JASK && window.__BIB.R[${JSON.stringify(PROJEKT)}]${wejscie ? ' && __JASK.miejsceJa === true' : ''}`, 40000);
+  await stanWczytany();
   await pauza(1500);
-  await X.js(`__JASK.select(${JSON.stringify(PROJEKT)}); 1`);
+  // okna gry z poprzedniego przebiegu (dom pamięta układ właściciela) schodzą ze sceny
+  await X.js(`Object.entries(__JASK.L.wins).filter(([, w]) => w.type === 'gra').forEach(([id]) => __JASK.closeW(id)); __JASK.select(${JSON.stringify(PROJEKT)}); 1`);
   await X.czekaj(`document.querySelector('section.win[data-type="karta"] .vers a.vr-a')`);
   const V = await X.js(`__BIB.versionsOf(__BIB.R[${JSON.stringify(PROJEKT)}]).map(v => ({ commit: v.commit, nazwa: __BIB.verLabel(v), kiedy: __BIB.verWhen(v), stan: v.stan }))`);
   const zywe = V.filter((v) => v.stan !== 'martwa'), nowa = zywe[0], stara = zywe[3] || zywe.at(-1);
@@ -54,6 +58,7 @@ try {
 
   await X.idz('about:blank'); await pauza(600); await X.idz(BAZA + '/jaskinia/');
   await X.czekaj(`window.__JASK && document.querySelectorAll('section.win[data-type="gra"] iframe').length === 2`, 40000);
+  await stanWczytany();
   const g3 = await gry();
   ok('W6 po odświeżeniu strony obie wersje stoją dalej', [nowa, stara].every((v) => g3.some((o) => o.src.includes(v.commit))), g3.map((o) => o.wersja));
 
