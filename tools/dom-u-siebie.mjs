@@ -107,10 +107,22 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     if (!plik.startsWith(normalize(PUBLIC))) return null;
     try { return await readFile(plik); } catch { return null; }
   };
+  // Adresy jak pod żywym domem: Cloudflare czyta public/_redirects, zanim poda plik. Bez tego / i /start/ pokazywały tu stare strony,
+  // a agent brał je za Jaskinię (18 i 19 XII 2026 zespół agentów trzy razy budował tak na złej kopii). Tylko reguły dosłowne,
+  // bo innych ten plik nie ma; gdy dojdą gwiazdki, trzeba je tu dopisać.
+  const przekierowanie = async (sciezka) => {
+    for (const wiersz of String((await plikPublic('/_redirects')) || '').split(/\r?\n/)) {
+      const [z, cel, kod] = wiersz.trim().split(/\s+/);
+      if (z && cel && !z.startsWith('#') && z === sciezka) return { cel, kod: Number(kod) || 302 };
+    }
+    return null;
+  };
   const ASSETS = { fetch: async (zadanie) => {
+    const dokad = await przekierowanie(new URL(zadanie.url).pathname);
+    if (dokad) return new Response(null, { status: dokad.kod, headers: { location: dokad.cel, 'cache-control': 'no-cache' } });
     const u = new URL(zadanie.url), sciezka = decodeURIComponent(u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname);
     let dane = await plikPublic(sciezka);
-    if (!dane) return new Response('Nie znaleziono', { status: 404 });
+    if (!dane || sciezka === '/_redirects') return new Response('Nie znaleziono', { status: 404 }); // samego spisu przekierowań żywy dom też nie podaje
     // dom czyta ten sam spis co żywy, tylko z identyfikatorami, które narzędzia dostały tutaj
     if (sciezka === SPIS) { const s = JSON.parse(dane); s.narzedzia = s.narzedzia.filter((w) => tutaj[w.rzecz]).map((w) => ({ ...w, ...tutaj[w.rzecz] })); dane = JSON.stringify(s); }
     return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
