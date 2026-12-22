@@ -72,3 +72,44 @@ test('słowo położone przy innym słowie (dotyczy[0]) bez odpowiada_na jest od
   assert.deepEqual(mapa(w), { dom: ['a', 'b'] });
   assert.deepEqual(mapa(rzZloz([slowo('c', ['c'])], 'dom', [])), { c: ['c'], dom: [] }, 'słowo przy sobie samym nie pętli');
 });
+
+const odP = plik.indexOf('/* <rozmowa-przewijanie>'), doP = plik.indexOf('/* </rozmowa-przewijanie> */');
+assert.ok(odP > 0 && doP > odP, 'znaczniki <rozmowa-przewijanie> stoją w pliku');
+const { rzStanPrzewijania, rzPoRysujKrok, rzPoScrollu } = new Function(plik.slice(odP, doP) + '\nreturn { rzStanPrzewijania, rzPoRysujKrok, rzPoScrollu };')();
+
+test('po F5 seria równoległych rysowań przed rAF nie zrywa przypięcia do dołu', () => {
+  const st = rzStanPrzewijania();
+  assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 0, blysk: false, wymusDol: true }), true);
+  // rzCzytaj zwraca 108 słów — okno jeszcze przed klatką (scrollTop = 0)
+  assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 108, blysk: false, wymusDol: false }), true);
+  assert.equal(rzPoScrollu(st, { top: 0, height: 26951, clientHeight: 555, czekaNaKlatke: true }), true);
+  // równoległe rzUczestnicy / readGuests / askDoor / rzDoczytajNazwy wpadają zanim rAF przewinie
+  for (let i = 0; i < 4; i++) {
+    assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 108, blysk: false, wymusDol: false }), true, `rysuj #${i + 1} dalej trzyma dół`);
+  }
+});
+
+test('okno ukryte (clientHeight=0) nie traci przypięcia do dołu, a celowy scroll w górę trzyma historię i zlicza nowe słowa', () => {
+  const st = rzStanPrzewijania();
+  rzPoRysujKrok(st, { k: 'dom', ile: 100, blysk: false, wymusDol: true });
+  assert.equal(rzPoScrollu(st, { top: 0, height: 20000, clientHeight: 0, czekaNaKlatke: false }), true, 'ukryty tok nie zrywa dołu');
+  // użytkownik celowo przewija w górę
+  assert.equal(rzPoScrollu(st, { top: 8000, height: 20000, clientHeight: 600, czekaNaKlatke: false }), false);
+  assert.equal(st.scroll, 8000);
+  // dochodzą 3 nowe słowa: nie wyrywa ekranu, podbija licznik nowych pod spodem
+  assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 103, blysk: false, wymusDol: false }), false);
+  assert.equal(st.nowe, 3);
+  // użytkownik zjeżdża na dół — licznik znika, przypięcie wraca
+  assert.equal(rzPoScrollu(st, { top: 19380, height: 20000, clientHeight: 600, czekaNaKlatke: false }), true);
+  assert.equal(st.nowe, 0);
+  assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 104, blysk: false, wymusDol: false }), true);
+});
+
+test('skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wątku znowu jedzie na dół', () => {
+  const st = rzStanPrzewijania();
+  rzPoRysujKrok(st, { k: 'dom', ile: 50, blysk: false, wymusDol: true });
+  assert.equal(rzPoRysujKrok(st, { k: 'dom', ile: 50, blysk: true, wymusDol: false }), false);
+  assert.equal(st.przyDole, false);
+  assert.equal(rzPoRysujKrok(st, { k: 'inny', ile: 12, blysk: false, wymusDol: false }), true);
+  assert.equal(st.przyDole, true);
+});
