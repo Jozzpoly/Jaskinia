@@ -12,6 +12,9 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
     const strona = await pytaj('/jaskinia/');
     assert.equal(strona.status, 200);
     assert.match(strona.headers.get('content-type'), /text\/html/);
+    // adres główny i /start/ prowadzą do Jaskini tak samo jak pod żywym adresem (public/_redirects), a nie do starych stron
+    for (const a of ['/', '/start', '/start/']) { const o = await pytaj(a); assert.deepEqual([a, o.status, o.headers.get('location')], [a, 302, '/jaskinia/']); }
+    assert.equal((await pytaj('/_redirects')).status, 404);
     const rola = async (cookie) => (await (await pytaj('/api/srodowisko/opis?czesci=czytasz_jako', { headers: cookie ? { cookie } : {} })).json()).czytasz_jako.rola;
     assert.equal(await rola(), 'zwiedzajacy');
 
