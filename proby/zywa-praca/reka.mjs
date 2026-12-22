@@ -56,6 +56,11 @@ try {
   await ciagnij([oP[0] + suwak[0] + suwak[2] / 2, oP[1] + suwak[1] + suwak[3] / 2], [oP[0] + suwak[0] + suwak[2] * 0.9, oP[1] + suwak[1] + suwak[3] / 2]); const s1 = await wart(); await X.klawisz('z', 2); await pauza(600);
   spr('R20. Ctrl+Z z kursorem na suwaku przeglądarki też cofa', s1 !== s0 && (await wart()) === s0, [s0, s1, await wart()]);
 
+  // panel zostaje przy swoim albo idzie za ręką
+  const szpilka = () => srodek(`[...document.querySelectorAll('section.win iframe')].filter(f => f.offsetParent).find(f => f.title === 'Pod ręką').closest('section.win').querySelector('.ok-narz[aria-pressed]')`);
+  await X.klik(await szpilka()); await pauza(400); await X.klik(await wOknie('Niebo', 0.5, 0.35)); await pauza(500); const zostal = await panelMowi(), poszly = await w('Kroki', `document.querySelector('#n').textContent`); await X.zrzut('7-szpilka'); await X.klik(await szpilka()); await pauza(500);
+  spr('R20b. „Pod ręką” zostaje przy Palecie, gdy ręka idzie do Nieba, a drugi raz idzie za nią', zostal === 'Paleta' && poszly === 'Niebo' && (await panelMowi()) === 'Niebo', [zostal, poszly, await panelMowi()]);
+
   // druga karta tej samej przeglądarki, obie na ekranie
   const D = await X.druga(); await D.idz(DOM + '/jaskinia/'); await gotowe(4, D); const d0 = await piksel('Niebo', 0.2, 0.1, D);
   await X.cdp('Page.bringToFront'); await ciagnij(await wOknie('Niebo', 0.5, 0.35), await wOknie('Niebo', 0.2, 0.1)); await pauza(1500); const d1 = await piksel('Niebo', 0.2, 0.1, D), tu = await piksel('Niebo', 0.2, 0.1);

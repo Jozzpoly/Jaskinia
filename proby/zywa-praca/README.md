@@ -55,12 +55,12 @@ node tools/dom-u-siebie.mjs --port 8815 --od-nowa --bez-sieci > dom.log        #
 node proby/zywa-praca/reka.mjs http://127.0.0.1:8815 dom.log <folder na zrzuty>
 ```
 
-`reka.mjs` kładzie okna drogą agenta (`poloz.mjs`) i prowadzi prawdziwą mysz w Edge albo Chrome: 21 scen, od linku, który
+`reka.mjs` kładzie okna drogą agenta (`poloz.mjs`) i prowadzi prawdziwą mysz w Edge albo Chrome: od linku, który
 stawia pulpit, przez cofanie po odświeżeniu, podmianę wersji w otwartym oknie i listę prac, do dwóch kart naraz.
 `reka-dom.mjs` (te same trzy argumenty) to druga połowa: praca leży w domu, agent zmienia ją swoim kluczem, krok staje w otwartym
-oknie, a świeża przeglądarka otwiera tę samą pracę: 11 scen.
+oknie, a świeża przeglądarka otwiera tę samą pracę.
 `reka-swiat.mjs` (tak samo) to świat, który żyje sam: sadzenie i cofanie przy chodzącym zegarze, dwa okna, dwie karty, czas jednego
-świata prowadzący słońce w drugim narzędziu: 16 scen.
+świata prowadzący słońce w drugim narzędziu.
 Logika bez przeglądarki: `node --test worker/praca-zywa*.test.mjs`; `PRACA_LOSOWYCH=20000` przedłuża losowe sesje, a
 `PRACA_PACZKA=<plik>` puszcza testy okien na wstawce wyjętej ze złożonej paczki Workera (narzędzie dostaje napis z funkcji, a pakowacz je zmienia).
 

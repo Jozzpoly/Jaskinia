@@ -153,3 +153,13 @@ test('ZO15. pierwszy gest po restarcie narzędzia jest nowym krokiem, a panel po
   const K = jaskinia({ ostatnia: 'p-druga1' }), x = K.okno('x', NARZEDZIE({ a: 1 }, 'Pierwsza'), { zywa: 'p-pierw1' }); await x.gotowe; const y = K.okno('y', NARZEDZIE({ b: 1 }, 'Druga'), { zywa: 'p-druga1' }); await y.gotowe;
   assert.equal(K.S.reka(), 'p-druga1');
 });
+
+test('ZO16. panel idzie za ręką albo zostaje przy pracy, którą mu wskazano, także po odświeżeniu, gdy ona wstanie po nim', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })), b = J.okno('b', NARZEDZIE({ tlo: '#000' }, 'Scena')); await a.gotowe; await b.gotowe; J.dotknij('a');
+  const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; const st = J.L.wins.r.st, uklad = () => J.S.zywaUklad(J.LIVE.get('r'), st);
+  st.zywaPrzy = J.LIVE.get('a').zywa; uklad(); J.dotknij('b'); await J.spokoj(); assert.equal(r.p.nazwa, 'Lampa', 'zostaje');
+  reka(r, () => r.p.zmien((s) => { s.moc = 5; })); reka(b, () => b.p.zmien((s) => { s.tlo = '#123456'; })); await J.spokoj(); assert.deepEqual([stan(a), stan(b), stan(r)], [{ moc: 5 }, { tlo: '#123456' }, { moc: 5 }]);
+  delete st.zywaPrzy; uklad(); await J.spokoj(); assert.deepEqual([r.p.nazwa, r.bledy], ['Scena', []], 'znowu za ręką');
+  const K = jaskinia(), q = K.okno('r', "window.p = await jk.praca('pod-reka');", { zywaPrzy: 'p-dawna1' }); await q.gotowe; const x = K.okno('x', NARZEDZIE({ x: 1 }, 'Inna')); await x.gotowe; K.dotknij('x'); await K.spokoj(); assert.equal(q.p.nazwa, 'Inna');
+  const y = K.okno('y', NARZEDZIE({ y: 1 }, 'Dawna'), { zywa: 'p-dawna1' }); await y.gotowe; await K.spokoj(); assert.equal(q.p.nazwa, 'Dawna');
+});
