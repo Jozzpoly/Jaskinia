@@ -4,7 +4,9 @@
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import * as ZS from '../public/praca-zywa.mjs';
-import { zKlockami } from './klocki-goscia.mjs';
+
+// PRACA_PACZKA=<plik>: te same próby na wstawkach wyjętych ze złożonej paczki Workera (wrangler deploy --dry-run --outdir), nie ze źródeł
+const { zKlockami } = await import(process.env.PRACA_PACZKA || './klocki-goscia.mjs');
 
 const twarz = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> */'));
