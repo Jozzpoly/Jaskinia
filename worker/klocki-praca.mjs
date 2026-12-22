@@ -11,13 +11,16 @@ export function klientPracy(S) {
   var jk = window.jk; if (!jk || jk.praca) return;
   var gest = 1, trzyma = false, ost = 0, ostN = null, reka = 0, prace = [];
   function dotyk() { reka = Date.now(); }
-  addEventListener('pointerdown', function () { gest++; trzyma = true; dotyk(); }, true);
+  // „ręka jest u mnie”: przejścia z ramki do ramki strona nad nimi nie widzi, a od niego zależy, na co patrzy „Pod ręką” i co cofa Ctrl+Z
+  addEventListener('pointerdown', function () { gest++; trzyma = true; dotyk(); jk.mow('praca', { co: 'dotyk' }); }, true);
   function puszcza() { dotyk(); if (trzyma) setTimeout(function () { trzyma = false; gest++; }, 0); }
   ['pointerup', 'pointercancel', 'blur'].forEach(function (n) { addEventListener(n, puszcza, true); });
   ['keydown', 'wheel', 'input', 'change', 'drop', 'paste'].forEach(function (n) { addEventListener(n, dotyk, { capture: true, passive: true }); });
   function ciag(n) { var t = Date.now(); if (!trzyma && (t - ost > 700 || n !== ostN)) gest++; ost = t; ostN = n; return 'g' + gest; }
   function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); for (var k in x) zamroz(x[k]); } return x; }
   function kopia(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
+  // „jestem gotowy, można mnie pokazać”: zaraz po pierwszym rysowaniu; podmiana wersji w otwartym oknie czeka właśnie na to
+  var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1' }); }
   function blad(x) { jk.mow('blad', { tekst: String((x && x.message) || x).slice(0, 300) }); }
 
   jk.praca = function (o) {
@@ -47,12 +50,13 @@ export function klientPracy(S) {
       return true;
     }
     P.zmien = function (a, b, c) { // zmien('nazwa kroku', s => { s.moc = 2 }) | zmien(s => { … }) | zmien('nazwa', nowyStan)
-      var nazwa = typeof a === 'string' ? a : null, f = nazwa === null ? a : b, op = (nazwa === null ? b : c) || {};
+      var bez = typeof a === 'function' || (a !== null && typeof a === 'object'), nazwa = typeof a === 'string' ? a : null, f = bez ? a : b, op = (bez ? b : c) || {};
+      if (typeof f !== 'function' && (f === null || typeof f !== 'object')) { blad('p.zmien: podaj funkcję, która zmienia stan, albo cały nowy stan'); return false; }
       if (!P.klucz) return false;
       var x = { nazwa: nazwa, f: f, ciag: op.krok ? 'k' + op.krok : ciag(nazwa), samo: !trzyma && Date.now() - reka > 1500 };
       var tak = zrob(x); if (tak) mow({ moja: true }); return tak;
     };
-    P.na = function (f) { sl.push(f); if (P.klucz) { try { f(P.stan, { start: true }); } catch (x) { blad(x); } } return P; };
+    P.na = function (f) { sl.push(f); if (P.klucz) { try { f(P.stan, { start: true }); } catch (x) { blad(x); } setTimeout(function () { witaj(o); }, 0); } return P; };
     P.cofnij = function (d) { return pyt('cofnij', d); };
     P.ponow = function () { return pyt('ponow'); };
     P.kroki = function () { return pyt('kroki'); };
@@ -69,7 +73,7 @@ export function klientPracy(S) {
     P._inna = function (d) { if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
-    return pyt('otworz', { ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis }).then(function (d) { wez(d); mow({ start: true }); return P; });
+    return pyt('otworz', { ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis }).then(function (d) { wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
   };
   [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }

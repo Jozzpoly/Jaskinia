@@ -106,7 +106,8 @@ function czesc(s, v) {
   const r = rodzaj(v);
   if (r === 'inne') return null;
   if (r === 'grupa' || r === 'lista') {
-    const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v), k = klucz(s), wn = el('div'), otw = zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 : wpisy.length <= 6;
+    const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), // własne id rzeczy z listy jest dla Jaskini, nie dla oka
+       k = klucz(s), wn = el('div'), otw = zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 : wpisy.length <= 6;
     const d = el('details', {}, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
     const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
     d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
@@ -136,5 +137,5 @@ function rysuj(stan) {
   const gora = $('#m').scrollTop; szkielet = k; pola.clear();
   $('#m').replaceChildren(...Object.entries(stan || {}).map(([q, v]) => czesc([q], v)).filter(Boolean)); $('#m').scrollTop = gora; gniazda();
 }
-(async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return void ($('#k').textContent && 0); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); }); }); jk.mow('hello', { name: 'Pod ręką', version: '1' }); })();
+(async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return void ($('#k').textContent && 0); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); }); }); })();
 </script></body></html>

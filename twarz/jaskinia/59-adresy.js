@@ -5,6 +5,7 @@
      #gra~Name    a game: its newest version plays, like „Zagraj”
      #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
      #m~id        a material: the Materiały window shows it
+     #pulpit~A+B*C  a whole desk: windows by their names, + one under another, * the next column
      #uklad~id    a layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
    The address follows the selected project through replaceState, which never adds a history step. While the phone's
@@ -30,6 +31,7 @@ function route(hash, inner) {
     return true;
   }
   if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); return graZAdresu(v); }
+  if (k === 'pulpit' && v) { logEv(t('adres: {0}', '#' + h0)); pulpitZAdresu(v).catch(err => console.error(err)); return true; }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
     const sp = store.spaces.find(s => s.preset === 'start');
@@ -74,6 +76,24 @@ function graZAdresu(v) {
   if (milczy.length) jtoast(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
   else if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
   return true;
+}
+/* a whole desk in one link (22 Dec 2026). Jozz, 17 Dec: „taki pulpit możesz zostawic i dać mi przejąć pracę”. Windows go by the names
+   he sees, also those that came from the house; a tab that already holds this very desk comes back the way he left it. */
+async function pulpitZAdresu(v) {
+  const kol = v.split('*').map(k => k.split('+').map(x => x.trim()).filter(Boolean)).filter(k => k.length).slice(0, 4), nie = [];
+  const typ = x => { const m = x.toLowerCase(); return Object.keys(TYPES).find(k => k !== 'wybor' && (k === x || String(TYPES[k].name).toLowerCase() === m || String(t(TYPES[k].name)).toLowerCase() === m)); };
+  if (kol.flat().some(x => !typ(x))) { await readGuests(true); oknaZDomu(); } // the windows of the house come with its list
+  const typy = kol.map(k => k.map(x => { const y = typ(x); if (!y) nie.push(x); return y; }).filter(Boolean)).filter(k => k.length), plasko = typy.flat();
+  if (nie.length) jtoast(t('Nie znam okna „{0}”.', nie.join(', ')));
+  if (!plasko.length) return;
+  if (phone) { openWinOfType(plasko[0]); return; }
+  const jest = store.spaces.find(s => !s.L.floats.length && JSON.stringify(leafIds(s.L.tree).map(id => s.L.wins[id].type)) === JSON.stringify(plasko));
+  if (jest) { setSpace(jest.id); return; }
+  const wins = {}, taken = new Set(), okno = type => { const id = newWinId(taken); wins[id] = { type, z: 1, pin: null, st: {} }; return leaf(id); };
+  const slup = l => (l.length === 1 ? okno(l[0]) : col(1 / l.length, okno(l[0]), slup(l.slice(1))));
+  const rzad = (l, pierwsza) => (l.length === 1 ? slup(l[0]) : row(pierwsza ? (l.length === 2 ? 0.72 : 0.5) : 1 / l.length, slup(l[0]), rzad(l.slice(1))));
+  const tree = rzad(typy, true);
+  addSpace(t(TYPES[plasko[0]].name), { tree, wins, floats: [], max: null, focus: leafIds(tree)[0], stats: {} });
 }
 function showMaterial(id) {
   const ex = allIds().find(w => L.wins[w].type === 'materialy');
@@ -152,6 +172,7 @@ function renderAgents(box, c) {
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
         h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
+        h('li', { text: t('#pulpit~Okno+Okno*Okno: cały pulpit; nazwy okien, + jedno pod drugim, * następna kolumna') }),
         h('li', { text: t('#uklad~id: układ (karta u góry)') }),
         h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),
     // the route of a tool into this Jaskinia, seen from the agent's side (13 Nov: "the route does not exist")

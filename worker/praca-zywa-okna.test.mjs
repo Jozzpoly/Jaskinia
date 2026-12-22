@@ -7,6 +7,8 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import * as ZS from '../public/praca-zywa.mjs';
 import { zKlockami } from './klocki-goscia.mjs';
+import { PRZYKLAD, UMOWA_PRACY } from './umowa-praca.mjs';
+import { umowaOkna } from './opis.mjs';
 
 const twarz = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> */'));
@@ -16,7 +18,7 @@ const chwila = async (n = 0) => { do await new Promise((r) => setImmediate(r)); 
 function jaskinia({ zwloka = () => 0, dysk = new Map() } = {}) {
   let leci = 0; const L = { wins: {}, focus: null }, LIVE = new Map(), narzedzia = new Map();
   const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaSerce: async () => ZS, LIVE, L, oknoStan: (id) => L.wins[id] || null, persist() {}, arr: (x) => (Array.isArray(x) ? x : []),
-    lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: (id) => 'okno ' + id, zywaGuziki() {}, zywaGuzik() {},
+    lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: (id) => 'okno ' + id, focusWin: (id) => { L.focus = id; S.zywaFokus(id); }, zywaGuziki() {}, zywaGuzik() {},
     zywaCzytaj: async (k) => (dysk.has(k) ? structuredClone(dysk.get(k)) : null),
     zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; dysk.set(p.klucz, structuredClone({ klucz: p.klucz, laczy: p.laczy, zapis: p.d.zapis(), kiedy: Date.now() })); p.brudna = false; },
     liveTalk(e, m) { const kopia = structuredClone({ jaskinia: 1, ...m }); leci++; e.kolejka = e.kolejka.then(() => chwila(zwloka())).then(() => { leci--; e.daj(kopia); }); } };
@@ -56,7 +58,7 @@ test('ZO2. „Pod ręką”: jedno okno widzi części tego, co ręka ruszyła o
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })), b = J.okno('b', NARZEDZIE({ tlo: '#000' }, 'Scena')); await a.gotowe; await b.gotowe;
   const r = J.okno('r', "window.zmiany=[]; window.p = await jk.praca('pod-reka'); p.na((s,i)=>zmiany.push([p.nazwa, i.inna===true]));"); await r.gotowe;
   assert.deepEqual([r.p.nazwa, stan(r)], ['Lampa', { moc: 1 }]);
-  J.dotknij('b'); await J.spokoj(); assert.deepEqual([r.p.nazwa, stan(r)], ['Scena', { tlo: '#000' }]);
+  b.zdarzenie('pointerdown'); b.zdarzenie('pointerup'); await J.spokoj(); assert.deepEqual([r.p.nazwa, stan(r), J.L.focus], ['Scena', { tlo: '#000' }, 'b'], 'samo dotknięcie okna wystarcza');
   J.dotknij('r'); await J.spokoj(); assert.equal(r.p.nazwa, 'Scena', 'dotknięcie panelu nie zmienia tego, na co patrzy');
   reka(r, () => r.p.zmien((s) => { s.tlo = '#123'; })); await J.spokoj();
   assert.deepEqual([stan(b), stan(a)], [{ tlo: '#123' }, { moc: 1 }]);
@@ -133,4 +135,30 @@ test('ZO8. zderzenie: trzy okna naraz szarpią jedną pracę z losowym opóźnie
     assert.deepEqual([stan(a), stan(b), stan(r)], [prawda, prawda, prawda], 'bieg ' + z);
     assert.deepEqual([...a.bledy, ...b.bledy, ...r.bledy], [], 'bieg ' + z); assert.ok(dodane > 0);
   }
+});
+
+test('ZO9. p.zmien nie da się użyć tak, żeby skasowało pracę: brak nazwy, brak funkcji i zły stan kończą się słowem, nie pustką', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })); await a.gotowe;
+  reka(a, () => { a.p.zmien(null, (s) => { s.moc = 2; }); a.p.zmien(undefined, (s) => { s.moc++; }); }); await J.spokoj(); assert.deepEqual([stan(a), a.bledy], [{ moc: 3 }, []]);
+  for (const zle of [[], [null], ['nazwa'], ['nazwa', null], ['nazwa', 5], [7]]) assert.equal(a.p.zmien(...zle), false); await J.spokoj();
+  assert.deepEqual([stan(a), a.bledy.length], [{ moc: 3 }, 6]);
+  reka(a, () => a.p.zmien('od nowa', { moc: 9, x: [1] })); await J.spokoj(); assert.deepEqual(stan(a), { moc: 9, x: [1] });
+});
+
+test('ZO10. przykład z umowy działa tak, jak stoi: agent, który go skopiuje, dostaje okno z cofaniem, a umowa zaczyna się od niego', async () => {
+  const skrypt = /<script>([\s\S]*)<\/script>/.exec(PRZYKLAD)[1], J = jaskinia(), plotno = { clientWidth: 100, clientHeight: 100, getContext: () => ({ fillRect() { a.rysowan = (a.rysowan || 0) + 1; }, createRadialGradient: () => ({ addColorStop() {} }) }) };
+  const a = J.okno('a', 'await new Promise(r => { start = r; });'); a.document.getElementById = () => plotno; a.devicePixelRatio = 1; vm.runInContext(skrypt, a); await J.spokoj(); J.dotknij('a');
+  assert.deepEqual(a.bledy, []); const przed = a.rysowan; assert.ok(przed > 0, 'narysowało się samo');
+  a.zdarzenie('pointerdown'); for (let i = 1; i < 9; i++) plotno.onpointermove({ buttons: 1, offsetX: 50 + i, offsetY: 30 }); a.zdarzenie('pointerup'); await J.spokoj();
+  const p = J.S.zywaTeraz(); assert.deepEqual([p.d.kroki.length, p.d.stan.miejsce], [1, { x: 0.58, y: 0.3 }]); assert.ok(a.rysowan > przed + 8);
+  J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual(p.d.stan.miejsce, { x: 0.5, y: 0.6 });
+  const u = umowaOkna(); assert.ok(u.indexOf('ZACZNIJ TUTAJ') < 80 && u.includes(PRZYKLAD) && UMOWA_PRACY.join('\n').length < 7000, 'krótko i na początku');
+});
+
+test('ZO11. połączenie mówi, o którą rzecz z listy chodzi, i trzyma się jej, gdy lista się przesunie', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ barwy: [{ id: 'k', nazwa: 'Kamień', barwa: '#111111' }, { id: 'm', nazwa: 'Mech', barwa: '#222222' }] }, 'Paleta')), b = J.okno('b', NARZEDZIE({ gory: '#000000' }, 'Niebo')); await a.gotowe; await b.gotowe;
+  J.dotknij('b'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; await r.p.polacz({ klucz: J.LIVE.get('a').zywa, adres: ['barwy', '#m', 'barwa'] }, ['gory']); await J.spokoj();
+  assert.deepEqual([stan(b).gory, r.p.laczy[0].nazwa], ['#222222', 'Paleta · Mech · barwa']);
+  reka(a, () => a.p.zmien((s) => { s.barwy.unshift({ id: 'z', nazwa: 'Nowa', barwa: '#999999' }); })); await J.spokoj(); assert.equal(stan(b).gory, '#222222');
+  reka(a, () => a.p.zmien((s) => { s.barwy.find((x) => x.id === 'm').barwa = '#333333'; })); await J.spokoj(); assert.equal(stan(b).gory, '#333333');
 });

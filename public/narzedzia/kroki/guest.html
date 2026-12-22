@@ -41,5 +41,5 @@ async function rysuj() {
   $('#l').replaceChildren(...w);
 }
 function odswiez() { if (robi) return; clearTimeout(czeka); czeka = setTimeout(() => rysuj().catch(() => {}), 60); }
-(async () => { p = await jk.praca('pod-reka'); p.na(odswiez); setInterval(odswiez, 60000); jk.mow('hello', { name: 'Kroki', version: '1' }); })();
+(async () => { p = await jk.praca('pod-reka'); p.na(odswiez); setInterval(odswiez, 60000); })();
 </script></body></html>

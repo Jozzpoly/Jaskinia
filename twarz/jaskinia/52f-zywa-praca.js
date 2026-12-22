@@ -22,14 +22,21 @@ const zywaKto = p => [...LIVE.values()].filter(x => x.zywa === p.klucz || (x.zyw
 function zywaPowiedz(p, msg, bez) { for (const x of zywaKto(p)) if (x.id !== bez) liveTalk(x, { ...msg, klucz: p.klucz, w: p.w }); }
 /* names a person can read: the tool may describe its parts (opis: { 'swiatlo.moc': { nazwa, od, do, krok, jedn, wybor } }), else
    the last word of the path */
+const zywaSlowa = s => s.filter(k => typeof k === 'string' && k[0] !== '#').join('.');
 function zywaCzesc(p, s) {
-  const o = p.opis[s.filter(k => typeof k === 'string' && k[0] !== '#').join('.')]; if (o && o.nazwa) return lstr(o.nazwa, 40);
-  const k = s.filter(x => typeof x === 'string' && x[0] !== '#').pop(); return k === undefined ? p.nazwa || t('praca') : k.replace(/[_-]+/g, ' ').slice(0, 40);
+  // a thing on a list goes by its own name first: „Mech · Barwa podstawowa”, not one of six equal words
+  let x = p.d.stan, czyje = ''; const z = ZS.znajdz(p.d.stan, s), droga = z ? z.s : s;
+  for (const k of droga) { const y = x === null || x === undefined ? undefined : x[k]; if (Array.isArray(x) && y && typeof y === 'object') czyje = lstr(y.nazwa, 24); x = y; }
+  const o = p.opis[zywaSlowa(s)], k = s.filter(q => typeof q === 'string' && q[0] !== '#').pop();
+  const n = o && o.nazwa ? lstr(o.nazwa, 40) : k === undefined ? p.nazwa || t('praca') : k.replace(/[_-]+/g, ' ').slice(0, 40);
+  return czyje && typeof s[s.length - 1] === 'string' && s[s.length - 1][0] !== '#' ? czyje + ' · ' + n : n;
 }
 const zywaSkad = od => { const q = ZYWE.get(od.klucz); return q ? q.nazwa + ' · ' + zywaCzesc(q, od.adres) : od.nazwa || '…'; };
 function zywaNazwij(p, l) {
   const kr = v => (typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : typeof v === 'boolean' ? (v ? t('tak') : t('nie')) : typeof v === 'string' && v && v.length <= 18 ? v : null);
   if (l.length > 1) {
+    const imiona = [...new Set(l.map(o => (p.opis[zywaSlowa(o.s)] || {}).nazwa))]; // two or three described parts go by their names
+    if (l.length < 4 && imiona.every(Boolean)) return imiona.join(' · ').slice(0, 60);
     let s = l[0].s;
     for (const o of l) { let i = 0; while (i < s.length && i < o.s.length && s[i] === o.s[i]) i++; s = s.slice(0, i); }
     return s.some(k => typeof k === 'string') ? t('{0}: zmian {1}', zywaCzesc(p, s), l.length) : t('zmian: {0}', l.length);
@@ -66,7 +73,7 @@ function zywaPolaczenia(q, gl = 0) {
     if (x.od.klucz !== q.klucz) continue;
     const z = ZS.znajdz(q.d.stan, x.od.adres), c = ZS.znajdz(p.d.stan, x.do);
     if (!z || !c) continue;
-    const a = q.opis[x.od.adres.join('.')], b = p.opis[x.do.join('.')];
+    const a = q.opis[zywaSlowa(x.od.adres)], b = p.opis[zywaSlowa(x.do)];
     let v = z.wartosc;
     if (typeof v === 'number' && zakres(a) && zakres(b)) v = b.od + (v - a.od) / (a.do - a.od) * (b.do - b.od);
     if (typeof v !== typeof c.wartosc || (typeof v === 'number' ? Math.abs(v - c.wartosc) < 1e-9 : ZS.rowne(v, c.wartosc))) continue;
@@ -118,6 +125,7 @@ async function zywaWiadomosc(e, d) {
     await zywaSerce();
     const e0 = LIVE.get(e.id);
     if (!e0) return;
+    if (d.co === 'dotyk') { if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { e0.zywaPatrzy = true; odp(true, zywaOpis(zywaTeraz())); return; }
       const p = await zywaOtworz(e0, d);
@@ -244,4 +252,14 @@ function zywaGuziki(p) {
   if (k === p.guziki) return;
   p.guziki = k;
   for (const x of zywaKto(p)) zywaGuzik(x.id);
+}
+/* two things every window with a living work can do: a second window on the same work, and a new work here (Ctrl+Z over the
+   windows gives the former one back, for the layout remembers which work stood in it) */
+function zywaMenu(id) {
+  const e = LIVE.get(id), w = L.wins[id];
+  if (!e || !w || !ZYWE.has(e.zywa)) return [];
+  const p = ZYWE.get(e.zywa);
+  return [{ sep: true }, { head: t('Praca: {0}', p.nazwa) },
+    { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => openWinOfType(w.type, { fresh: true, st: { zywa: p.klucz } }) },
+    { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje; wróci przez Ctrl+Z'), icon: 'plus', act: () => { commit(t('nowa praca: {0}', typeOf(w).name), () => { const x = L.wins[id].st; delete x.zywa; delete x.stan; x.nr = (x.nr || 0) + 1; }); restartLive(LIVE.get(id)); } }];
 }

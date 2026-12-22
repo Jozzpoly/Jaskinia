@@ -7,6 +7,7 @@ import { WERSJA } from './miejsce.mjs';
 import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
+import { UMOWA_PRACY } from './umowa-praca.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -609,6 +610,9 @@ export function stronaRzeczy(s, id, { kto = null } = {}) {
 export function umowaOkna() {
   return wiersze(
     'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
+    '',
+    UMOWA_PRACY,
+    'NIŻEJ: PEŁNA UMOWA WIADOMOŚCI, dla narzędzi, które rozmawiają z Jaskinią same, bez jk',
     'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
     'Pokolenie 1 to kontrakt przyrządu starej Jaskini (hello, state, signals, event, flag); pokolenie 2 dokłada czytanie rzeczy.',
     'Gość pokolenia 1 działa u gospodarza pokolenia 2 bez zmian. Nieznane typy wiadomości i nieznane pola obie strony pomijają.',
