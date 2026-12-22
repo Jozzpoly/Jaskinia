@@ -174,7 +174,7 @@ test('nowa wersja: wydanie dokłada jedną rzecz na górze, reszta bez zmian', a
   assert.equal(w.sprawdzone_head, 1);
   const W = wersje(s);
   assert.equal(W.length, 10, 'wersja, której nie ma już we wskaźniku, zostaje');
-  const mapa = wersjeDlaTwarzy(W);
+  const mapa = wersjeDlaTwarzy(W, s);
   const lista = [...mapa.values()][0];
   assert.equal(lista[0].commit, sha(40), 'najnowsza (zobaczona później) jest pierwsza');
   assert.equal(lista[1].commit, sha(1));
@@ -518,7 +518,7 @@ test('granica: źródło, którego właściciel nigdy nie położył, nie jest c
   const { r, s } = await swiat({ uczestnicy: ['agent-a'] });
   const z = zrodloJV(s);
   assert.ok((await s.ruch('jozz', { op: 'odloz-ziarno-jv', co: 'odloz', rzecz: z.id, wersja: z.wersja })).ok);
-  const cudze = await s.ruch('agent-a', { op: 'zrodlo-agenta', co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: r.meta('obszar_fakty'), cechy: { ...z.cechy, wskaznik: 'https://raw.githubusercontent.com/ktos/inny/main/wskaznik.json' } });
+  const cudze = await s.ruch('agent-a', { op: 'zrodlo-agenta', co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: r.meta('obszar_fakty'), cechy: { ...z.cechy, wskaznik: 'https://raw.githubusercontent.com/jozzpoly/inny/main/wskaznik.json' } });
   assert.ok(cudze.ok, JSON.stringify(cudze).slice(0, 300));
   const g = siec({ commity: [sha(1)] });
   const w = await przebiegWersji(s, { fetchFn: g.fetchFn, teraz: T0 });

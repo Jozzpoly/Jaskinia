@@ -65,10 +65,20 @@ export function adresDozwolony(adres) {
   const host = u.hostname.toLowerCase();
   return HOSTY_WERSJI.includes(host) || WZOR_PAGES.test(host);
 }
+// Wskaźnik i adresy wersji leżą na koncie GitHuba, do którego należy projekt: <konto>.github.io albo pliki repozytoriów tego konta.
+// To granica w kodzie, więc nie zależy od tego, czyj podpis ma źródło. Podpis właściciela dało się cudzej treści nadać gestem, który
+// treści nie pokazuje (odłożenie, przywrócenie, kopia; druga linia Muse, 22 XII), a obcej strony pod „Zagraj” i tak to nie postawi.
+export function adresKonta(adres, projekt) {
+  if (!adresDozwolony(adres)) return false;
+  const u = new URL(adres), konto = String(projekt || '').split('/')[0].toLowerCase(), droga = u.pathname.toLowerCase();
+  if (!konto) return false;
+  return u.hostname === konto + '.github.io' || (u.hostname === 'raw.githubusercontent.com' && droga.startsWith('/' + konto + '/')) || (u.hostname === 'api.github.com' && droga.startsWith('/repos/' + konto + '/'));
+}
 // Wszystkie adresy, które źródło każe domowi odwiedzić (wskaźnik i wzór z przykładowym commitem); pierwszy niedozwolony albo null.
 export function niedozwolonyAdresZrodla(c) {
-  if (!adresDozwolony(c && c.wskaznik)) return 'wskaźnik: ' + String(c && c.wskaznik).slice(0, 120);
-  if (c.wzor != null && !adresDozwolony(String(c.wzor).replaceAll('{commit}', '0'.repeat(40)))) return 'wzór adresu wersji: ' + String(c.wzor).slice(0, 120);
+  if (!adresKonta(c && c.wskaznik, c && c.projekt)) return 'wskaźnik: ' + String(c && c.wskaznik).slice(0, 120);
+  if (c.wzor != null && !adresKonta(String(c.wzor).replaceAll('{commit}', '0'.repeat(40)), c.projekt)) return 'wzór adresu wersji: ' + String(c.wzor).slice(0, 120);
+  if (c.repo_api != null && String(c.repo_api).split('/')[0].toLowerCase() !== String(c.projekt || '').split('/')[0].toLowerCase()) return 'historia wskaźnika: ' + String(c.repo_api).slice(0, 120);
   return null;
 }
 const WZOR_COMMITA = /^[0-9a-f]{40}$/;
@@ -104,7 +114,6 @@ function trescZrodla(s, x) {
   return wynik;
 }
 function domWersji(s, x) {
-  if (x.zmienil === OBSERWATOR) return x.cechy; // zwykły stan rzeczy: historii nie trzeba czytać
   const a = s.q(`SELECT a.zapis FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' AND a.kto = ? AND a.cialo = ? AND z.rodzaj = ? ORDER BY a.nr DESC LIMIT 1`,
     'rzecz:' + x.id, OBSERWATOR, SLAD, RODZAJ_WERSJI)[0];
   return a ? s._zeZapisu(a.zapis)?.cechy ?? null : null;
@@ -215,7 +224,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
       if (!jego) { odmow(`źródło położył ${String(z.utworzyl).slice(0, 40)}, czeka na rękę właściciela, dom go nie czyta`); continue; }
       if (JSON.stringify(jego) !== JSON.stringify(z.cechy)) zapamietaj(`zmiana od ${String(z.zmienil === s.wlasciciel ? 'innego mieszkańca' : z.zmienil).slice(0, 40)} czeka na rękę właściciela; dom czyta źródło tak, jak je zostawił`, true);
       const zly = niedozwolonyAdresZrodla(c);
-      if (zly) { odmow('adres spoza dozwolonych hostów (https: raw.githubusercontent.com, api.github.com, *.github.io), źródło nie jest czytane: ' + zly); continue; }
+      if (zly) { odmow('adres spoza dozwolonych hostów (konto projektu na raw.githubusercontent.com, api.github.com albo github.io), źródło nie jest czytane: ' + zly); continue; }
       const parsuj = FORMATY[c.format];
       if (!parsuj) { odmow('nieznany format wskaźnika: ' + String(c.format).slice(0, 40)); continue; }
       const rz = repo.get(String(c.projekt || '').toLowerCase());
@@ -237,7 +246,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
         if (!WZOR_COMMITA.test(w.commit) || widziane.has(w.commit)) continue;
         widziane.add(w.commit);
         const adres = typeof w.adres === 'string' ? w.adres : String(c.wzor || '').replaceAll('{commit}', w.commit);
-        if (!poprawnyAdres(adres) || !adresDozwolony(adres)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres spoza dozwolonych hostów, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
+        if (!poprawnyAdres(adres) || !adresKonta(adres, c.projekt)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres spoza dozwolonych hostów, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
         wersje.push({ ...w, adres });
         if (wersje.length >= NAJWIECEJ_WERSJI_ZE_ZRODLA) break;
       }
