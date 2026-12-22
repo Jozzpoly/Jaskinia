@@ -32,7 +32,7 @@ function zmien(r, x, g = 0) { // jedna losowa zmiana gdzieś w środku
 }
 const ILE = (n) => +process.env.PRACA_LOSOWYCH || n; // PRACA_LOSOWYCH=50000 przedłuża losowe sesje
 const kilka = (r, x, n) => { for (let i = 0; i < n; i++) x = zmien(r, x); return x; };
-const js = JSON.stringify;
+const js = JSON.stringify, lista = Array.isArray;
 
 test('PZ1. różnica i zastosowanie: z każdego stanu da się dojść do każdego innego, a z powrotem co do bajta (z kolejnością kluczy)', () => {
   for (let z = 1; z <= ILE(4000); z++) {
@@ -205,4 +205,25 @@ test('PD6. ciężkie kroki nie zajmą całej pamięci: najstarsze odchodzą po w
   for (let i = 0; i < ile; i++) d.ponow(); assert.equal(d.stan.obraz, obraz(12));
   const e = dokument({ stan: { n: 0 } }); for (let i = 1; i <= 1000; i++) e.zmien({ nowy: { n: i } }); assert.equal(e.kroki.length, 400); while (e.cofnij()); assert.equal(e.stan.n, 600);
   const o = dokument({ stan: { obraz: '' } }); o.zmien({ nowy: { obraz: 'x'.repeat(4e7) } }); o.zmien({ nowy: { obraz: 'y'.repeat(4e7) } }); assert.equal(o.kroki.length, 1, 'jeden krok cięższy niż granica zostaje'); o.cofnij(); assert.equal(o.stan.obraz[0], 'x');
+});
+
+test('PD8. dwie karty na jednej pracy: zapis jednej jest podłożem, a to, co ręka zrobiła w drugiej, stoi na nim w całości i dalej się cofa', () => {
+  for (let z = 1; z <= ILE(2000); z++) {
+    const r = los(z * 8191), baza = korzen(r); let A = dokument({ stan: baza }), B = dokument({ stan: baza }), dysk = A.zapis(), zn = { A: A.znak(), B: B.znak() };
+    for (let i = 0; i < 12; i++) {
+      const ja = r.ile(2) ? 'A' : 'B', d = ja === 'A' ? A : B, t = r.ile(8), id = 'n' + z + '-' + i; let moj = null;
+      if (t < 3) { moj = id; d.zmien({ nowy: { ...d.stan, klocki: [...(d.stan.klocki || []), { id }] }, ciag: ja + i }); }
+      else if (t < 5) d.zmien({ nowy: { ...d.stan, moc: (d.stan.moc || 0) + 1 }, samo: true });
+      else if (t < 7) d.zmien({ nowy: zmien(r, d.stan), ciag: ja + i, kto: 'ja' });
+      else d.cofnij();
+      // zapis z łączeniem, jak robi to strona: najpierw to, co leży na dysku
+      const n = d.scal(JSON.parse(js(dysk)), zn[ja]), q = n.zapis(), pocz = q.kroki.reduceRight((s, k) => zastosuj(s, odwroc(k.latka)), q.stan); calosc(pocz, n, z);
+      if (moj && lista(n.stan.klocki)) assert.ok(n.stan.klocki.some((k) => k.id === moj), 'ziarno ' + z + ': ' + moj); dysk = n.zapis(); zn[ja] = n.znak(); if (ja === 'A') A = n; else B = n;
+    }
+    B = B.scal(JSON.parse(js(dysk)), zn.B); A = A.scal(JSON.parse(js(dysk)), zn.A); while (A.cofnij({ razem: true })); assert.equal(A.kroki.length, 0);
+  }
+  // pociągnięcie, w którego trakcie druga karta zapisuje swoje tyknięcia, zostaje jednym krokiem
+  let C = dokument({ stan: { moc: 0, czas: 0 } }), D = dokument({ stan: { moc: 0, czas: 0 } }), dysk = C.zapis(), zC = C.znak(), zD = D.znak();
+  for (let i = 1; i <= 30; i++) { C.zmien({ nowy: { ...C.stan, moc: i }, ciag: 'g' }); if (i % 2) { D.zmien({ nowy: { ...D.stan, czas: D.stan.czas + 1 }, samo: true }); D = D.scal(dysk, zD); dysk = D.zapis(); zD = D.znak(); } if (i % 3 === 0) { C = C.scal(dysk, zC); dysk = C.zapis(); zC = C.znak(); } }
+  C = C.scal(dysk, zC); assert.deepEqual([C.kroki.length, C.stan], [1, { moc: 30, czas: 15 }]); C.cofnij(); assert.deepEqual(C.stan, { moc: 0, czas: 15 });
 });

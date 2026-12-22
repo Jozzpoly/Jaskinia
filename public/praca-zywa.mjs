@@ -323,7 +323,7 @@ export function silnikPracy() {
     }
     return { zmien, cofnij, ponow, przyjmij, znak, scal,
       get stan() { return stan; }, get kroki() { return kroki.filter((k) => !k.m).map(krokInfo); }, get cofniete() { return cofniete.map(krokInfo); },
-      zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki, cofniete }; } };
+      zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki: kroki.slice(), cofniete: cofniete.slice() }; } };
   }
 
   return { rowne, roznica, zastosuj, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
