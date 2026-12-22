@@ -21,7 +21,7 @@
 <body class="jk"><header><b id="n"></b></header><ol id="l"></ol>
 <script>
 const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); e.append(...d.filter(Boolean)); return e; };
-let p, czeka = 0, robi = false;
+let p, czeka = 0, robi = false, narysowane = '', ile = '';
 const kiedy = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? 'teraz' : s < 3300 ? Math.round(s / 60) + ' min' : new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); };
 const kto = (k) => (k === 'ja' ? null : el('em', {}, k));
 async function idz(robota) { if (robi) return; robi = true; try { await robota(); } catch (e) { jk.pytaj('toast', { tekst: e.message }).catch(() => {}); } robi = false; odswiez(); }
@@ -33,13 +33,14 @@ const wyjmij = (k, e) => idz(async () => {
 });
 async function rysuj() {
   $('#n').textContent = p.nazwa || 'Kroki';
-  if (!p.klucz) { $('#l').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Tu stanie każdy Twój krok, z każdego narzędzia tak samo.')); return; }
-  const { kroki, cofniete } = await p.kroki(), w = [];
+  if (!p.klucz) { narysowane = ''; $('#l').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Tu stanie każdy Twój krok, z każdego narzędzia tak samo.')); return; }
+  const { kroki, cofniete } = await p.kroki(), w = [], co = JSON.stringify([p.klucz, kroki.map((k) => [k.nr, k.nazwa, kiedy(k.kiedy)]), cofniete.map((k) => [k.nr, k.nazwa])]);
+  if (co === narysowane) return; if (document.querySelector('li:active')) { odswiez(); return; } narysowane = co; // pod naciśniętym palcem lista stoi, inaczej kliknięcie by przepadło
   cofniete.forEach((k, i) => w.push(el('li', { class: 'po', title: 'Ponów do tego miejsca', onclick: () => ponowDo(cofniete.length - i) }, el('span', {}, k.nazwa || 'zmiana'), kto(k.kto))));
   for (let i = kroki.length - 1; i >= 0; i--) { const k = kroki[i]; w.push(el('li', { class: i === kroki.length - 1 ? 'tu' : '', title: i === kroki.length - 1 ? 'Tu jesteś' : 'Wróć do tej chwili', onclick: () => wrocDo(kroki, i) }, el('span', {}, k.nazwa || 'zmiana'), kto(k.kto), el('small', {}, kiedy(k.kiedy)), el('button', { title: 'Wyjmij tylko ten krok', 'aria-label': 'Wyjmij tylko ten krok', onclick: (e) => { e.stopPropagation(); wyjmij(k, e); } }, '×'))); }
   w.push(el('li', { class: kroki.length ? '' : 'tu', title: 'Wróć na początek', onclick: () => wrocDo(kroki, -1) }, el('span', {}, 'Początek')));
   $('#l').replaceChildren(...w);
 }
 function odswiez() { if (robi) return; clearTimeout(czeka); czeka = setTimeout(() => rysuj().catch(() => {}), 60); }
-(async () => { p = await jk.praca('pod-reka'); p.na(odswiez); setInterval(odswiez, 60000); })();
+(async () => { p = await jk.praca('pod-reka'); p.na((s, i) => { const n = p.klucz + p.krokow + '/' + p.cofnietych; if (n === ile && (i.samo || i.kto === 'samo' || i.kto === 'połączenie')) return; ile = n; odswiez(); }); setInterval(odswiez, 60000); })();
 </script></body></html>

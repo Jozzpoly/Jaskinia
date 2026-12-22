@@ -71,7 +71,7 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
       const p = typeof gdzie === 'string' ? await X.gdzie(gdzie) : gdzie;
       if (!p) throw new Error('nie ma czego kliknąć: ' + gdzie);
       await mysz('mouseMoved', p[0] - 5, p[1] - 3); await mysz('mouseMoved', p[0], p[1]); await pauza(60);
-      await mysz('mousePressed', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(40);
+      await mysz('mousePressed', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(90); // tyle trzyma guzik człowiek; krótsze kliknięcie nie widzi, że coś przerysowuje się pod palcem
       await mysz('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(250);
     },
     klawisz: async (key, mod = 0) => { const [code, windowsVirtualKeyCode] = KODY[key], o = { key, code, windowsVirtualKeyCode, modifiers: mod }; await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...o, ...(mod & 2 || key.length > 1 ? {} : { text: key }) }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); await pauza(250); },

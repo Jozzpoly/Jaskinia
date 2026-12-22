@@ -142,12 +142,14 @@ function rysuj(stan) {
   $('#n').textContent = p.nazwa || 'Pod ręką'; $('#k').textContent = p.klucz ? (p.krokow ? p.krokow + (p.krokow === 1 ? ' krok' : p.krokow < 5 ? ' kroki' : ' kroków') : '') : '';
   if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
   const k = p.klucz + ksztalt(stan) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
-  if (k === szkielet) { for (const x of pola.values()) { const v = wSrodku(stan, x.s); if (v !== undefined) x.pokaz(v); } return; }
+  const trzyma = szkielet.startsWith(p.klucz) && wRece(); // świat rośnie sam: lista obok się wydłuża, a pod palcem nic nie może się przerysować
+  if (k === szkielet || trzyma) { for (const x of pola.values()) { const v = wSrodku(stan, x.s); if (v !== undefined) x.pokaz(v); } if (k !== szkielet) spokojnie(); return; }
   const gora = $('#m').scrollTop; szkielet = k; pola.clear();
   $('#m').replaceChildren(...Object.entries(stan || {}).map(([q, v]) => czesc([q], v)).filter(Boolean)); $('#m').scrollTop = gora; gniazda();
 }
 // własna zmiana nie przerysowuje niczego pod palcem: licznik i nagłówki dochodzą, gdy ręka puści pole
-let poRece = 0; const pisze = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'color')); };
-const spokojnie = () => { clearTimeout(poRece); poRece = setTimeout(() => (document.querySelector('.pole:active') || pisze() ? spokojnie() : rysuj(p.stan)), 220); };
+let poRece = 0; const pisze = () => { const a = document.activeElement; return a && document.hasFocus() && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'color')); };
+const wRece = () => !!document.querySelector('#m :active') || pisze();
+const spokojnie = () => { clearTimeout(poRece); poRece = setTimeout(() => (wRece() ? spokojnie() : rysuj(p.stan)), 220); };
 (async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return spokojnie(); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); }); }); })();
 </script></body></html>
