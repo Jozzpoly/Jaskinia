@@ -37,7 +37,7 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: () => 'okno', focusWin() {}, zywaGuziki() {}, zywaGuzik() {},
     liveTalk: (x, m) => powiedziane.push(kopia(m)), jtoast: (tekst, act) => slowa.push([tekst, act || null]), zywaNieOdczytana() {}, zywaNiePrzyszla: () => slowa.push(['dom nie oddał']), zywaTekst: (x) => String(x && x.message || x), zywaSluchajDomu() {}, zywaPowiedzCofniete() {}, obejrzyjPrace() {}, pracaWidziana() {},
     zywaCzytaj: async (k) => (dysk.has(k) ? structuredClone(dysk.get(k)) : null),
-    zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; dysk.set(p.klucz, structuredClone({ klucz: p.klucz, laczy: p.laczy, zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy: 1 })); p.brudna = false; },
+    zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; dysk.set(p.klucz, structuredClone(S.zywaRekord(p, 1))); p.brudna = false; },
     miejsceJa: true, hasMiejsce: () => true, location: { href: 'https://dom/' }, PRACE, GOSC_ID: /^[0-9a-z]{26}$/, portretOkna: async () => null, pracaNazwa: (_, n, zajete) => (zajete.includes(n) ? n + ' 2' : n),
     praceCzytaj: async () => { if (D.milczy) return null; return (PRACE.lista = [...D.rzeczy.values()].map((r) => ({ id: r.id, wersja: r.wersja, utworzyl: r.utworzyl, cechy: r.wersje.get(r.wersja) }))); },
     praceLista: (gosc) => (PRACE.lista || []).filter((r) => r.cechy.gosc === gosc).map((r) => ({ id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa, opis: r.cechy.opis, z: r.cechy.z || null, jego: r.utworzyl === 'jozz', od: r.utworzyl })).reverse(),
@@ -45,7 +45,7 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && r.wersje.get(w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
     pracaWersja: async (i, w) => { const r = D.rzeczy.get(i), c = !D.milczy && r && r.wersje.get(w); return c ? kopia(c) : null; },
     fetch: async (_, o) => { if (D.milczy) throw new Error('sieć'); const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) }; } };
-  const S = new Function(...Object.keys(g), KOD + '\nreturn { zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), KOD + '\nreturn { zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
   return { S, D, L, dysk, slowa, powiedziane, otworz: (poczatek) => S.zywaOtworz(e, { poczatek, nazwa: 'Paleta', opis: {} }),
     zmien: (p, f, nazwa) => { const n = kopia(p.d.stan); f(n); const l = ZS.roznica(p.d.stan, n); clearTimeout(p.tm); const r = l.length ? S.zywaZmiana(p, l, { nazwa, ciag: Math.random() + '' }) : null; clearTimeout(p.tDom); clearTimeout(p.tm); return r; }, cisza: (p) => { clearTimeout(p.tDom); clearTimeout(p.tm); } };
 }

@@ -16744,8 +16744,12 @@ function zywaNazwij(p, l) {
   const a = kr(o.b), b = kr(o.j);
   return a !== null && b !== null ? n + ': ' + a + ' → ' + b : t('{0}: zmienione', n);
 }
+/* the places a tool moves by itself: its clock, the age of a tree. They go with the work to the house, so an agent's change is weighed against his
+   hand and not against the clock (52g, zywaWpusc) */
+const zywaMiejsce = o => o.s.map(k => (typeof k === 'number' ? '*' : k)).join('.');
 function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kto === 'samo') { // cicho: nobody's hand is behind it, so the house needs not hear
   const przed = p.byl; p.byl = p.d.stan; if (!cicho && latki.length) zywaRuszone(p, przed, latki, info.kto === 'połączenie');
+  if (info.kto === 'samo' && p.samo.size < 60) for (const l of latki) for (const o of l) if ('b' in o && 'j' in o) p.samo.add(zywaMiejsce(o));
   for (const l of latki) { p.w++; p.ost.push({ w: p.w, od: od || null }); zywaPowiedz(p, { type: 'praca-zmiana', latka: l, ...info, ...zywaInfo(p) }, od); }
   if (p.ost.length > 400) p.ost.splice(0, 200);
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(250, (p.koszt || 0) * 20)); // a heavy work is written less often, never more than a twentieth of the time
@@ -16858,7 +16862,7 @@ async function zywaOtworz(e, d) {
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
   if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e.gosc ? e.gosc.id : null); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
   if (!p) {
-    p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis, nazwa: '', gosc: e.gosc ? e.gosc.id : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
+    p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis, nazwa: '', gosc: e.gosc ? e.gosc.id : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
@@ -16871,6 +16875,8 @@ async function zywaOtworz(e, d) {
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
   return p;
 }
+/* what is kept of a work in this browser */
+const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
 function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
 /* what a tool asks; the answer goes back under its question */
@@ -16971,7 +16977,7 @@ function zywaZapisz(p, zegnaj) {
     const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
     const poloz = () => {
       const t0 = performance.now(), kiedy = Math.max(Date.now(), p.kiedy + 1);
-      prace.put({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy }); zegar.put({ klucz: p.klucz, kiedy });
+      prace.put(zywaRekord(p, kiedy)); zegar.put({ klucz: p.klucz, kiedy });
       p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
@@ -16996,7 +17002,7 @@ function zywaScal(p, z) {
   p.d = p.d.scal(z.zapis, p.znak, zywaMaJuz(z.dom)); p.byl = p.d.stan; p.znak = ZS.dokument(z.zapis).znak(); // what is on the disk is the common ground from now on
   if (p.laczy === p.zapisaneLaczy || !p.zapisaneLaczy) p.laczy = arr(z.laczy);
   p.dom = zywaDomScal(p.dom, z.dom, moje, jego);
-  p.znane = [...new Set([...p.znane, ...arr(z.znane)])];
+  p.znane = [...new Set([...p.znane, ...arr(z.znane)])]; for (const m of arr(z.samo)) p.samo.add(m);
   p.kiedy = z.kiedy; p.obca = false; p.w++; p.ost.push({ w: p.w, od: null });
   zywaCalosc(p); zywaGuziki(p);
 }
@@ -17166,7 +17172,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
-    const bez = zywaBez(p);
+    const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
     p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
@@ -17231,7 +17237,7 @@ function zywaPasuje(o, baza) {
 function zywaWpusc(p, { baza, nowy, kto, nazwa, skad, swoje = false }) { // swoje: from his own other device; all of it counts, and what moved here by itself gives way
   const l = ZS.roznica(baza, nowy), dobre = swoje ? l : l.filter(o => zywaPasuje(o, baza));
   if (!dobre.length && !swoje) return { weszlo: 0, sporne: 0, obce: l.length, krok: null, latka: [] };
-  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), kto, skad, kiedy: Date.now(), nazwa: nazwa || (() => zywaNazwij(p, dobre)) }), z = r.zmiana;
+  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), idzieSamo: o => p.samo.has(zywaMiejsce(o)), kto, skad, kiedy: Date.now(), nazwa: nazwa || (() => zywaNazwij(p, dobre)) }), z = r.zmiana;
   if (z) zywaPoszlo(p, [z.latka], { kto, krok: z.krok ? z.krok.nazwa : null }, null, 0, null, swoje);
   return { weszlo: dobre.length && z ? z.latka.length : 0, sporne: r.sporne.length, obce: l.length - dobre.length, krok: z ? z.krok : null, latka: dobre, ubylo: z ? zywaUbylo(z.latka) : 0 };
 }
@@ -17310,8 +17316,8 @@ async function zywaStanZDomu(w, gosc) {
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
   if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
-  const bez = arr(c.bez).filter(s => typeof s === 'string');
-  return od.moja ? { stan: c.stan, bez, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, zrodlo: { id: r.id, w: r.wersja } };
+  const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
+  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja } };
 }
 /* </zywa-dom> */
 

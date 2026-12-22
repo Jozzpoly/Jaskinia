@@ -37,16 +37,17 @@ export function strona(D, Z, okna, { dysk = new Map(), kto = 'jozz' } = {}) {
     liveTalk() {}, jtoast: (tekst, act) => slowa.push([tekst, act || null]), zywaNieOdczytana() {}, zywaNiePrzyszla: () => slowa.push(['dom nie oddał']), zywaTekst: (x) => String((x && x.message) || x), zywaPowiedzCofniete() {}, obejrzyjPrace() {}, pracaWidziana() {}, updateHead() {}, liveChanged() {},
     zywaCzytaj: async (k) => (dysk.has(k) ? structuredClone(dysk.get(k)) : null),
     zywaZapisz(p) { Z.zdejmij(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; const dw = dysk.get(p.klucz); if (dw && dw.kiedy > p.kiedy) S.zywaScal(p, structuredClone(dw)); p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.kiedy = Math.max(Z.t, p.kiedy + 1);
-      dysk.set(p.klucz, structuredClone({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy: p.kiedy })); p.brudna = false; if (S0.poZapisie) S0.poZapisie(p.klucz); },
+      dysk.set(p.klucz, structuredClone(S.zywaRekord(p, p.kiedy))); p.brudna = false; if (S0.poZapisie) S0.poZapisie(p.klucz); },
     miejsceJa: true, hasMiejsce: () => true, location: { href: ADRES + '/jaskinia/' }, GOSC_ID: /^[0-9a-z]{26}$/, RZ: { ucz: null }, rzAutor: ({ cechy, utworzyl }) => ({ ja: utworzyl === 'jozz', imie: cechy.od || utworzyl }), portretOkna: async () => null, document,
-    setTimeout: Z.ustaw, clearTimeout: Z.zdejmij, navigator: S0.navigator = {}, ZYWA_BC: S0.bc = { postMessage: (m) => S0.naKanal && S0.naKanal(m) }, AbortSignal: { timeout: () => undefined }, console: { ...console, error: (e) => slowa.push(['BŁĄD ' + ((e && e.stack) || e)]) },
+    setTimeout: (f, ms) => Z.ustaw(() => { if (!S0.zamknieta) f(); }, ms), clearTimeout: Z.zdejmij, navigator: S0.navigator = {}, ZYWA_BC: S0.bc = { postMessage: (m) => S0.naKanal && S0.naKanal(m) }, AbortSignal: { timeout: () => undefined }, console: { ...console, error: (e) => slowa.push(['BŁĄD ' + ((e && e.stack) || e)]) },
     fetch: async (u, o = {}) => { const s = String(u).slice(ADRES.length), post = o.method === 'POST'; if (D.milczy) throw new Error('sieć'); if (post) { D.prob++; S0.wysylka.push(JSON.parse(o.body)); } else D.czytan++; const z0 = post ? D.zmian() : 0, r = await D.zad(kto, s, post ? o.body : undefined); if (post) D.wierszyZap += D.zmian() - z0;
       if (post) { const d = await r.clone().json().catch(() => ({})); if (d.ok && !d.powtorzone) { D.zapisy.push({ t: Z.t, bajtow: o.body.length }); Promise.resolve().then(D.akt); } if (D.zgub > 0) { D.zgub--; throw new Error('odpowiedź zginęła'); } } return r; } };
-  const S = new Function(...Object.keys(g), KOD + '\nreturn { ZYWE, zywaOtworz, zywaZmiana, zywaCofnij, zywaPolacz, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaScal, zywaSluchajDomu, zywaZDomuRaz, zywaSilnik, zywaZamek, zywaOddajSilnik, zywaSilnikZyje };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), KOD + '\nreturn { ZYWE, zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaPolacz, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaScal, zywaSluchajDomu, zywaZDomuRaz, zywaSilnik, zywaZamek, zywaOddajSilnik, zywaSilnikZyje };')(...Object.values(g));
   Object.assign(S0, { S, ZYWE: S.ZYWE, otworz: (id, pocz, nazwa = 'Praca', opis = {}) => S.zywaOtworz(LIVE.get(id), { poczatek: pocz, nazwa, opis }), akt: () => S.zywaSluchajDomu(),
     // zmiana narzędzia: człowiek (domyślnie) albo jego zegar
     zmien: (p, f, o = {}) => { const n = kopia(p.d.stan); f(n); const l = ZS.roznica(p.d.stan, n); return l.length ? S.zywaZmiana(p, l, o.samo ? { samo: true } : { nazwa: o.nazwa || '', ciag: Math.random() + '' }) : null; },
     ukryj: (tak) => { document.hidden = tak; (sluch.visibilitychange || []).forEach((f) => f()); } });
+  S0.zamknij = () => { for (const p of S.ZYWE.values()) g.zywaZapisz(p); S0.zamknieta = true; D.strony = D.strony.filter((x) => x !== S0); }; // strona znika; co było na ekranie, leży na dysku
   D.strony.push(S0); return S0;
 }
 export const kroki = (p) => p.d.kroki.map((k) => k.kto + ': ' + k.nazwa);

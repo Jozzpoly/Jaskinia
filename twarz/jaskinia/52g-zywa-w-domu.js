@@ -49,7 +49,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
-    const bez = zywaBez(p);
+    const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
     p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
@@ -114,7 +114,7 @@ function zywaPasuje(o, baza) {
 function zywaWpusc(p, { baza, nowy, kto, nazwa, skad, swoje = false }) { // swoje: from his own other device; all of it counts, and what moved here by itself gives way
   const l = ZS.roznica(baza, nowy), dobre = swoje ? l : l.filter(o => zywaPasuje(o, baza));
   if (!dobre.length && !swoje) return { weszlo: 0, sporne: 0, obce: l.length, krok: null, latka: [] };
-  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), kto, skad, kiedy: Date.now(), nazwa: nazwa || (() => zywaNazwij(p, dobre)) }), z = r.zmiana;
+  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), idzieSamo: o => p.samo.has(zywaMiejsce(o)), kto, skad, kiedy: Date.now(), nazwa: nazwa || (() => zywaNazwij(p, dobre)) }), z = r.zmiana;
   if (z) zywaPoszlo(p, [z.latka], { kto, krok: z.krok ? z.krok.nazwa : null }, null, 0, null, swoje);
   return { weszlo: dobre.length && z ? z.latka.length : 0, sporne: r.sporne.length, obce: l.length - dobre.length, krok: z ? z.krok : null, latka: dobre, ubylo: z ? zywaUbylo(z.latka) : 0 };
 }
@@ -193,8 +193,8 @@ async function zywaStanZDomu(w, gosc) {
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
   if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
-  const bez = arr(c.bez).filter(s => typeof s === 'string');
-  return od.moja ? { stan: c.stan, bez, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, zrodlo: { id: r.id, w: r.wersja } };
+  const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
+  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja } };
 }
 /* </zywa-dom> */
 

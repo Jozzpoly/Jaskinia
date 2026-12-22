@@ -517,6 +517,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         obraz: { typ: 'tekst', opis: 'mały obraz pracy (data:image/webp|png|jpeg;base64,…, najwyżej 48 000 znaków): widać ją, zanim się ją otworzy' },
         // 22 XII 2026 (Opus Code): żywa praca (jk.praca); pisze ją sama Jaskinia, agent jej nie rusza
         bez: { typ: 'dowolne', opis: 'żywa praca: ścieżki części, które narzędzie dawało na początku, a właściciel je usunął; drugie urządzenie nie dokłada ich wtedy z powrotem' },
+        samo: { typ: 'dowolne', opis: 'żywa praca: miejsca stanu, które narzędzie rusza samo (zegar, wiek drzewa); „*” znaczy dowolna rzecz z listy. Zmiana agenta wchodzi w nie zawsze, a w to, co ruszyła ręka właściciela, nie' },
         wzieto: { typ: 'dowolne', opis: 'żywa praca: wersje agentów, które już weszły w ten stan, {id pracy agenta: jej wersja}; z tego drugie urządzenie właściciela wie, czego nie wpuszczać drugi raz' },
       } }),
     k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',

@@ -404,9 +404,13 @@ export function silnikPracy() {
       return { krok: krokInfo(c), latki: c.latka.length ? [c.latka] : [], obok: c.obok ? [c.obok] : [] };
     }
     // cudza wersja całości, wyrosła ze stanu `baza` (albo gotowa łatka na nim): wchodzi tylko to, co ona naprawdę zmieniła; gdzie oboje, zostaje moje
-    // moje: na czym cudza wersja ma stanąć, gdy nie na dzisiejszym stanie (strona podaje pracę bez tego, co dołożyła tu maszyna); reszta ustępuje
-    function przyjmij({ baza, nowy, latka, moje = stan, ...o }) {
-      const y = roznica(baza, moje), x = razNaListach(latka || roznica(baza, nowy), y), p = przenies(x.latka, y), l = moje === stan ? p.latka : roznica(stan, zastosuj(moje, p.latka));
+    // moje: na czym cudza wersja ma stanąć, gdy nie na dzisiejszym stanie (strona podaje pracę bez tego, co dołożyła tu maszyna); reszta ustępuje.
+    // idzieSamo(zmiana): miejsce, które rusza maszyna. Zostaje moje to, co zmieniła moja ręka, a nie to, co zmienił zegar: agent, który usuwa
+    // starzejące się drzewo albo przestawia godzinę, robi to także wtedy, gdy od jego odczytu minęły trzy minuty.
+    function przyjmij({ baza, nowy, latka, moje = stan, idzieSamo = null, ...o }) {
+      const cale = roznica(baza, moje), y = idzieSamo ? cale.filter((c) => ciecie(c) || !idzieSamo(c)) : cale, x = razNaListach(latka || roznica(baza, nowy), y), p = przenies(x.latka, y);
+      let l = p.latka; if (y.length !== cale.length) { const bez = zastosuj(baza, y); l = przemoz(l, roznica(bez, moje), moje); }
+      if (moje !== stan) l = roznica(stan, zastosuj(moje, l));
       return { sporne: [...p.sporne, ...x.sporne], zmiana: l.length ? zmien({ ...o, latka: l }) : null };
     }
     // Rzecz z tym samym id dołożona z obu stron to jedna rzecz i stoi raz, ta moja: agent czytał nowszą wersję, niż nazwał, i ma już to, co ja
@@ -417,9 +421,9 @@ export function silnikPracy() {
       const latka2 = x.flatMap((c) => {
         if (!ciecie(c)) return [c];
         const w = c.w.filter((e) => { const k = klucz(c, e); if (!k || !moje.has(k) || bierze.has(k)) return true; if (!rowne(moje.get(k), e)) sporne.push({ s: c.s, i: c.i, u: [], w: [e] }); return false; });
-        // rzeczy z id wchodzą i wychodzą osobno: spór o jedną zabraną nie zatrzymuje tej, która stanęła obok niej
+        // rzeczy z id wchodzą i wychodzą osobno: spór o jedną, zabraną albo przestawioną, nie zatrzymuje tej, która stanęła obok niej
         if (![...c.u, ...w].every(kluczEl)) return w.length || c.u.length ? [{ ...c, w }] : [];
-        return [...(w.length ? [{ s: c.s, i: c.i, u: [], w }] : []), ...c.u.map((e, n) => ({ s: c.s, i: c.i + n, u: [e], w: [] }))];
+        return [...w.map((e) => ({ s: c.s, i: c.i, u: [], w: [e] })), ...c.u.map((e, n) => ({ s: c.s, i: c.i + n, u: [e], w: [] }))];
       });
       return { latka: latka2, sporne };
     }

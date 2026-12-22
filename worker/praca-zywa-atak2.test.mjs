@@ -182,16 +182,24 @@ test('ZB-L. losowo: żywy świat na komputerze (czasem w dwóch kartach) i telef
     const B = strona(D, Z, { a: { ...A.L.wins.a.st } }), U = [[A, p], [B, await B.otworz('a', P, 'Gaj')]]; let n = 10;
     if (z % 3 === 0) { const C = strona(D, Z, { a: { ...A.L.wins.a.st } }, { dysk: A.dysk }); U.push([C, await C.otworz('a', P, 'Gaj')]); kanal(Z, A, C); kanal(Z, C, A); } // druga karta na komputerze
     const zegarow = z % 2 ? 2 : 1, tyk = () => U.slice(0, zegarow).forEach(([S, w], i) => S.zmien(w, (s) => { s.czas++; s.l.forEach((e) => { e.w++; }); if (s.czas % 7 === 0) s.l.push({ id: 'm' + i + '.' + (++n), w: 0 }); }, { samo: true }));
-    const jest = new Set(), niema = new Set(), dz = [], oddaj = (x, tak) => { (tak ? jest : niema).add(x); (tak ? niema : jest).delete(x); };
+    const jest = new Set(), niema = new Set(), dz = [], wersje = [], oddaj = (x, tak) => { (tak ? jest : niema).add(x); (tak ? niema : jest).delete(x); };
     for (let i = 0; i < 14; i++) {
-      const kto = r.ile(U.length), [S, w] = U[kto], t = r.ile(12), x = ++n;
+      const kto = r.ile(U.length), [S, w] = U[kto], t = r.ile(17), x = ++n;
       if (t < 2) { S.zmien(w, (s) => { s.n.push(x); }, { nazwa: '+' + x }); oddaj(x, true); dz.push(kto + '+' + x); }
       else if (t < 4) { S.zmien(w, (s) => { s.l.splice(r.ile(s.l.length + 1), 0, { id: 'r' + x, w: 0 }); }, { nazwa: '+r' + x }); oddaj('r' + x, true); dz.push(kto + '+r' + x); }
       else if (t === 4) { const moje = w.d.stan.l.filter((e) => jest.has(e.id)), e = moje[r.ile(moje.length || 1)]; if (e) { S.zmien(w, (s) => { s.l = s.l.filter((q) => q.id !== e.id); }, { nazwa: '-' + e.id }); oddaj(e.id, false); dz.push(kto + '-' + e.id); } }
       else if (t === 5) { S.zmien(w, (s) => { s.moc = x; }, { nazwa: 'moc' }); dz.push(kto + ' moc'); }
       else if (t === 6) { const o = w.d.kroki.filter((k) => k.kto === 'ja').pop(), c = S.S.zywaCofnij(w); if (o && c && !c.spor) { const co = o.nazwa.slice(1), id = /^\d+$/.test(co) ? +co : co; if (/^[+-]/.test(o.nazwa)) oddaj(id, o.nazwa[0] === '-'); dz.push(kto + ' cofa ' + o.nazwa); } }
-      else if (t === 7) { const q = D.rzecz(p.dom.id), stan = kopia(q.cechy.stan), y = r.ile(2) ? ++n : 0; stan.l.push({ id: 'g' + x, w: 0 }); if (y) stan.n.push(y); if (r.ile(2)) await Z.idz(r.ile(4) * 20000, tyk, 1000); await D.R(r.ile(2) ? 'agent-a' : 'agent-b', { co: 'kopiuj', rzecz: q.id, zmien: { stan, opis: '+g' + x, ...(r.ile(2) ? { z_wersji: q.wersja } : {}) } }); oddaj('g' + x, true); if (y) oddaj(y, true); dz.push('agent+g' + x); }
-      else { const ms = [500, 3000, 25000, 70000][t - 8]; await Z.idz(ms, tyk, 1000); dz.push(ms / 1000 + 's'); }
+      else if (t === 7) { const q = D.rzecz(p.dom.id), stan = kopia(q.cechy.stan), y = r.ile(2) ? ++n : 0; stan.l.push({ id: 'g' + x, w: 0 }); if (y) stan.n.push(y); if (r.ile(2)) await Z.idz(r.ile(4) * 20000, tyk, 1000); const a = r.ile(2) ? 'agent-a' : 'agent-b', o = await D.R(a, { co: 'kopiuj', rzecz: q.id, zmien: { stan, opis: '+g' + x, ...(r.ile(2) ? { z_wersji: q.wersja } : {}) } }); wersje.push([a, o.rzecz]); oddaj('g' + x, true); if (y) oddaj(y, true); dz.push(a + '+g' + x); }
+      else if (t === 8 && wersje.length) { // agent dokłada do swojej poprzedniej wersji, a nie do pracy
+        const [a, id] = wersje[r.ile(wersje.length)], q = D.rzecz(id), stan = kopia(q.cechy.stan); stan.l.push({ id: 'g' + x, w: 0 }); await D.R(a, { co: 'poloz', rzecz: id, wersja: q.wersja, zmiany: { stan, opis: 'i jeszcze g' + x } }); oddaj('g' + x, true); dz.push(a + ' dalej +g' + x); }
+      else if (t === 9) { // agent zabiera rzecz, o którą go poproszono; tę, którą widział w domu
+        const q = D.rzecz(p.dom.id), l = q.cechy.stan.l.filter((e) => jest.has(e.id)), e = l[r.ile(l.length || 1)]; if (e) { const stan = kopia(q.cechy.stan); stan.l = stan.l.filter((v) => v.id !== e.id); await D.R('agent-b', { co: 'kopiuj', rzecz: q.id, zmien: { stan, opis: 'bez ' + e.id, z_wersji: q.wersja } }); oddaj(e.id, false); dz.push('agent-b-' + e.id); await Z.idz(8000, tyk, 1000); } }
+      else if (t === 10) { S.zmien(w, (s) => { const i = s.l.findIndex((e) => e.id === 'd' + r.ile(2)), [e] = s.l.splice(i, i < 0 ? 0 : 1); if (e) s.l.splice(r.ile(s.l.length + 1), 0, e); }, { nazwa: 'przestawione' }); dz.push(kto + ' przestawia'); } // tylko rzeczy, których nikt nie zabiera: przestawione tu i zabrane tam to spór i zostaje
+      else if (t === 11) { if (r.ile(2)) { D.zgub = 1; dz.push('zgubiona odpowiedź'); } else { D.milczy = true; await Z.idz(r.ile(3) * 40000, tyk, 1000); D.milczy = false; dz.push('dom milczał'); } }
+      else if (t === 12 && U.length === 2) { // strona odświeżona albo zamknięta w pół drogi i otwarta później
+        S.zamknij(); if (r.ile(2)) await Z.idz(30000, () => { const [S1, w1] = U[1 - kto]; if (1 - kto < zegarow) S1.zmien(w1, (s) => { s.czas++; }, { samo: true }); }, 1000); const N = strona(D, Z, { a: { ...S.L.wins.a.st } }, { dysk: S.dysk }); U[kto] = [N, await N.otworz('a', P, 'Gaj')]; dz.push(kto + ' odświeżona'); }
+      else { const ms = [500, 3000, 25000, 70000][t % 4]; await Z.idz(ms, tyk, 1000); dz.push(ms / 1000 + 's'); }
       await obieg(4);
     }
     await Z.idz(240000, tyk, 1000); const przed = D.zapisy.length; await Z.idz(600000, tyk, 1000); assert.equal(D.zapisy.length, przed, `ziarno ${z}: zapisy w ciszy`);
