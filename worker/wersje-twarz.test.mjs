@@ -141,14 +141,14 @@ test('WT7. nowa wersja, która przyszła, gdy strona stoi otwarta: jedno słowo,
 
 /* prawdziwe „Zagraj” (50-shell.js) z prawdziwym wersjaOkna: okna to zwykły obiekt, a układ zapisuje się od razu */
 function gracz(wersje, okna = {}) {
-  const R = { JV: { name: 'JV', short: 'JV Web', wersje }, Anvil: { name: 'Anvil', short: 'Anvil' } }, L = { wins: okna, focus: null }, nic = () => {};
+  const R = { JV: { name: 'JV', short: 'JV Web', pages: 'https://jv/', wersje }, Anvil: { name: 'Anvil', short: 'Anvil', pages: 'https://a/' }, Bez: { name: 'Bez', short: 'Bez strony' } }, L = { wins: okna, focus: null }, nic = () => {}, slowa = [];
   let nr = 0;
-  const g = { R, L, B: { HOOK: {}, versionsOf, verDomyslna, verLabel: (v) => v.nazwa, tylkoWKarcie: () => false }, store: { sel: 'JV' }, t: (x) => x, gamesInWindow: () => true, allIds: () => Object.keys(L.wins), logEv: nic, jtoast: nic, RT: new Map(), phone: false, lastGameWin: null, rects: { wins: {} },
+  const g = { R, L, B: { HOOK: {}, versionsOf, verDomyslna, verLabel: (v) => v.nazwa, tylkoWKarcie: () => false }, store: { sel: 'JV' }, t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), gamesInWindow: () => true, allIds: () => Object.keys(L.wins), logEv: nic, jtoast: (x) => slowa.push(x), RT: new Map(), phone: false, lastGameWin: null, rects: { wins: {} },
     select: (n) => { g.store.sel = n; }, focusWin: (id) => { L.focus = id; }, focusGame: nic, phoneSwitch: nic, isFloat: () => false, raiseFloat: nic, apply: nic, toggleMax: nic, obokOkna: () => ({}), winBeside: nic, commit: (_, f) => { f(); return true; }, newWinId: () => 'n' + (++nr),
     openWinOfType: (type, o) => { const id = 'n' + (++nr); L.wins[id] = { type, pin: o.pin, st: { ...(o.st || {}) } }; L.focus = id; return id; } };
-  const kod = wytnij(zrodlo('jaskinia/40-types.js'), ...OKNO) + wytnij(zrodlo('jaskinia/50-shell.js'), '  B.HOOK.play = (r, o = {}) => {', '  new ResizeObserver(() => apply())');
-  const wersjaOkna = new Function(...Object.keys(g), kod + 'return wersjaOkna;')(...Object.values(g));
-  return { R, L, zagraj: (n, o) => g.B.HOOK.play(R[n], o), gra: () => Object.fromEntries(Object.keys(L.wins).map((id) => [id, (wersjaOkna(id) || 'główna')[0]])) };
+  const kod = wytnij(zrodlo('jaskinia/40-types.js'), ...OKNO) + wytnij(zrodlo('jaskinia/50-shell.js'), '  B.HOOK.play = (r, o = {}) => {', '  new ResizeObserver(() => apply())') + wytnij(zrodlo('jaskinia/59-adresy.js'), 'function graZAdresu(', 'function showMaterial(');
+  const { wersjaOkna, graZAdresu } = new Function(...Object.keys(g), kod + 'return { wersjaOkna, graZAdresu };')(...Object.values(g));
+  return { R, L, slowa, adres: graZAdresu, zagraj: (n, o) => g.B.HOOK.play(R[n], o), gra: () => Object.fromEntries(Object.keys(L.wins).map((id) => [id, (wersjaOkna(id) || 'główna')[0]])) };
 }
 test('WT8. „Zagraj” daje najnowszą wersję, która odpowiada, a wersja, która przyszła w trakcie gry, nie wyrywa jej z ręki', () => {
   const x = gracz([V(5, { stan: 'nieznany', powod: 'adres odpowiada jeszcze 404' }), V(4, { stan: 'martwa' }), V(3), V(2)]);
@@ -176,4 +176,16 @@ test('WT9. wybór zostaje wyborem: strona główna albo starsza wersja obok najn
   assert.deepEqual([x.gra(), x.L.wins.n2.st], [{ n2: '3' }, {}], 'gdy nie stoi, okno idzie na najnowszą');
   x.zagraj('Anvil', { into: 'n2' });
   assert.deepEqual([x.gra(), x.L.wins.n2.st], [{ n2: 'g' }, {}], 'projekt bez wersji gra swoją stronę i niczego w oknie nie zostawia');
+});
+test('WT10. link od agenta: jeden klik stawia dwie wersje obok siebie, a drugi klik w ten sam link niczego nie mnoży', () => {
+  const x = gracz([V(3), V(2), V(1)]);
+  assert.equal(x.adres('JV~najnowsza+glowna'), true);
+  assert.deepEqual(x.gra(), { n1: '3', n2: 'g' }); assert.deepEqual(x.L.wins.n1.st, {}, '„najnowsza” to nie wybór na stałe');
+  x.adres('jv~najnowsza+glowna'); assert.deepEqual(x.gra(), { n1: '3', n2: 'g' });
+  const y = gracz([V(3), V(2), V(1)]);
+  y.adres('JV~' + V(2).commit.slice(0, 7) + '+' + V(1).commit); assert.deepEqual(y.gra(), { n1: '2', n2: '1' }, 'skrót commita i pełny');
+  const z = gracz([V(3), V(2)]); z.adres('JV'); assert.deepEqual(z.gra(), { n1: '3' }, 'samo #gra~Nazwa to „Zagraj”');
+  z.adres('JV~abcdef0'); assert.deepEqual([z.gra(), z.slowa], [{ n1: '3' }, ['Nie znam wersji „abcdef0”, więc gra najnowsza.']]);
+  assert.equal(z.adres('Bez'), false); assert.equal(z.adres('Nie-ma'), false); assert.match(z.slowa.at(-1), /Nie znam gry „Nie-ma”/);
+  z.adres('Anvil~glowna'); assert.equal(Object.values(z.gra()).includes('g'), true, 'projekt bez wersji gra swoją stronę');
 });
