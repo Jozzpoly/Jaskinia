@@ -23,7 +23,7 @@ try {
   const poszla = await czekaj(async () => (await nowe()).length > 0); await pauza(500); await X.zrzut('d2-zostawiona');
   const moja = (await nowe())[0]; spr('D2. „Zostaw w Jaskini” kładzie ją w domu', !!poszla && !!moja, [poszla, moja && moja.cechy.nazwa]); await strona();
   const a = await agent(moja.id, (s) => { s.barwy[1].nazwa = 'Mech po deszczu'; s.barwy[1].barwa = '#2f6b52'; s.barwy.push({ id: 'agent1', nazwa: 'Rdza', barwa: '#8f4a2b' }); }, 'głębszy mech i rdza');
-  const ms = await czekaj(async () => (await rampa()).includes('Rdza')); let k = await kroki(); await X.zrzut('d3-krok-agenta');
+  const ms = await czekaj(async () => (await rampa()).includes('Rdza')); await czekaj(async () => /głębszy/.test((await kroki())[0])); let k = await kroki(); await X.zrzut('d3-krok-agenta');
   spr('D3. zmiana agenta staje w otwartym oknie sama', ms !== null, a); console.log('    od ruchu agenta do ekranu:', ms, 'ms'); spr('D4. „Kroki” mówią, kto i co', /głębszy mech i rdza/.test(k[0]), k); await strona();
   await X.klawisz('z', 2); await pauza(500); k = await kroki(); spr('D5. moje Ctrl+Z cofa mój krok, a jego zostaje', (await rampa()).includes('Rdza') && k.some((x) => x.startsWith('po|')), k);
   await X.klawisz('z', 2 | 8); await pauza(400);
