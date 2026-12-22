@@ -11588,7 +11588,8 @@ function redo() {
 function replaceL(nl) { space.L = L = nl; afterChange(); }
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
-  const hh = H(), u = hh.undo[hh.undo.length - 1], r0 = hh.redo[hh.redo.length - 1];
+  // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
+  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1], r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
   undoBtn.title = u ? t('Cofnij: {0} (Ctrl+Z)', u.label) : t('Cofnij (Ctrl+Z): nic do cofnięcia');
   redoBtn.title = r0 ? t('Ponów: {0} (Ctrl+Shift+Z)', r0.label) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia');
@@ -11623,8 +11624,8 @@ function buildChrome() {
     ibtn('arrowR', t('Przewiń układy w prawo'), () => { tabsEl.scrollBy({ left: tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr r'),
     ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall'), addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
-  undoBtn = ibtn('undo', t('Cofnij'), () => undo(), 'jk-undo');
-  redoBtn = ibtn('redo', t('Ponów'), () => redo(), 'jk-redo');
+  undoBtn = ibtn('undo', t('Cofnij'), () => { if (!zywaKlawisz(false)) undo(); }, 'jk-undo');
+  redoBtn = ibtn('redo', t('Ponów'), () => { if (!zywaKlawisz(true)) redo(); }, 'jk-redo');
   statusEl = h('div', { class: 'jk-status' });
   selBox = h('div', { class: 'jk-selbox' });
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
@@ -12381,7 +12382,7 @@ function focusWin(id, bezKlawiatury) {
   L.focus = id;
   if (prev) RT.get(prev)?.el.classList.remove('focused');
   RT.get(id)?.el.classList.add('focused');
-  persist();
+  updateUndoUI(); persist();
   // a game window taken into use takes the keyboard too (a click on its header, a phone switch, a layout change)
   const ty = L.wins[id]?.type;
   if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
@@ -16840,7 +16841,7 @@ async function zywaOtworz(e, d) {
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
-  zywaPolaczeniaNowej(p);
+  zywaPolaczeniaNowej(p); zywaGuziki(p);
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
   return p;
@@ -16997,14 +16998,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- his hand on it: Ctrl+Z and two arrows, the same for every tool ----------
    Of the two newest things he did, a step in the work under the hand and a move of the windows, the later one goes. */
-function zywaKlawisz(ponow) {
+function zywaKolej(ponow) { // { p, label } when it is the turn of the work, null when of the windows
   const p = zywaOkna(L.focus);
-  if (!p) return false;
+  if (!p) return null;
   const hh = H(), uk = ponow ? (hh.redo.length ? hh.redoT || 0 : -1) : hh.undo.length ? hh.undo[hh.undo.length - 1].t || 0 : -1;
-  const moj = ponow ? (p.d.cofniete.length ? p.cofT : -1) : (p.d.kroki.filter(k => k.kto === 'ja').pop() || { kiedy: -1 }).kiedy;
-  if (moj < 0 || uk > moj) return false;
-  zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow);
-  return true;
+  const x = ponow ? p.d.cofniete.pop() : p.d.kroki.filter(k => k.kto === 'ja').pop(), moj = !x ? -1 : ponow ? p.cofT : x.kiedy;
+  return moj < 0 || uk > moj ? null : { p, label: x.nazwa };
+}
+function zywaKlawisz(ponow) {
+  const k = zywaKolej(ponow);
+  if (k) zywaPowiedzCofniete(k.p, zywaCofnij(k.p, { ponow }), ponow);
+  return !!k;
 }
 function zywaPowiedzCofniete(p, r, ponow) {
   if (!r) return;
@@ -17036,7 +17040,7 @@ function zywaGuzik(id) { // one redraw a frame, never under a press
 function zywaGuziki(p) {
   const k = JSON.stringify([(p.d.kroki.filter(x => x.kto === 'ja').pop() || {}).nazwa || 0, (p.d.cofniete[p.d.cofniete.length - 1] || {}).nazwa || 0, p.dom ? p.dom.w : 0]);
   if (k === p.guziki) return;
-  p.guziki = k;
+  p.guziki = k; updateUndoUI();
   for (const x of zywaKto(p)) zywaGuzik(x.id);
 }
 /* what every window with a living work can do: a second window on the same work, a new work here, and one of the works this tool

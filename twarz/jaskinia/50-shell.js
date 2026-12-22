@@ -46,7 +46,8 @@ function redo() {
 function replaceL(nl) { space.L = L = nl; afterChange(); }
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
-  const hh = H(), u = hh.undo[hh.undo.length - 1], r0 = hh.redo[hh.redo.length - 1];
+  // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
+  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1], r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
   undoBtn.title = u ? t('Cofnij: {0} (Ctrl+Z)', u.label) : t('Cofnij (Ctrl+Z): nic do cofnięcia');
   redoBtn.title = r0 ? t('Ponów: {0} (Ctrl+Shift+Z)', r0.label) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia');
@@ -81,8 +82,8 @@ function buildChrome() {
     ibtn('arrowR', t('Przewiń układy w prawo'), () => { tabsEl.scrollBy({ left: tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr r'),
     ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall'), addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
-  undoBtn = ibtn('undo', t('Cofnij'), () => undo(), 'jk-undo');
-  redoBtn = ibtn('redo', t('Ponów'), () => redo(), 'jk-redo');
+  undoBtn = ibtn('undo', t('Cofnij'), () => { if (!zywaKlawisz(false)) undo(); }, 'jk-undo');
+  redoBtn = ibtn('redo', t('Ponów'), () => { if (!zywaKlawisz(true)) redo(); }, 'jk-redo');
   statusEl = h('div', { class: 'jk-status' });
   selBox = h('div', { class: 'jk-selbox' });
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
@@ -839,7 +840,7 @@ function focusWin(id, bezKlawiatury) {
   L.focus = id;
   if (prev) RT.get(prev)?.el.classList.remove('focused');
   RT.get(id)?.el.classList.add('focused');
-  persist();
+  updateUndoUI(); persist();
   // a game window taken into use takes the keyboard too (a click on its header, a phone switch, a layout change)
   const ty = L.wins[id]?.type;
   if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);

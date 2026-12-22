@@ -3,7 +3,7 @@
 // node proby/zywa-praca/reka-swiat.mjs <adres domu> <plik z wydrukiem domu (klucz agenta)> <folder na zrzuty> [szer wys]
 import { stol } from './stol.mjs';
 
-const { X, DOM, spr, strona, w, wOknie, pole, kroki, ciagnij, gotowe, menuOkna, pulpit, pauza, koniec } = await stol(process.argv);
+const { X, DOM, spr, strona, w, wOknie, pole, kroki, ciagnij, gotowe, srodek, menuOkna, pulpit, pauza, koniec } = await stol(process.argv);
 // stan pracy pod ręką czyta okno „Kroki” (jego p patrzy tam, gdzie ręka)
 const pod = async (K = X) => JSON.parse(await w('Kroki', 'JSON.stringify([p.nazwa, p.stan, p.krokow, p.cofnietych])', K)), gaj = async (K) => (await pod(K))[1], ile = async (K) => (await gaj(K)).drzewa.length;
 const lad = (x, n = 0) => wOknie('Gaj', x, 0.6, n), moje = new Set(), sadz = async (x) => { const byly = new Set((await gaj()).drzewa.map((d) => d.id)); await X.klik(await lad(x)); await pauza(250); const d = (await gaj()).drzewa.find((d) => !byly.has(d.id) && Math.abs(d.x - x) < 0.01); if (d) moje.add(d.id); }, ctrlZ = async (z = 2) => { await X.klawisz('z', z); await pauza(500); };
@@ -14,6 +14,8 @@ try {
   await X.klik(await wOknie('Gaj', 0.5, 0.95)); await pauza(500); const a = await gaj(); await pauza(2500); const b = await gaj(), k0 = await kroki(); await X.zrzut('s1-gaj');
   spr('S1. czas płynie, a zegar nie robi kroków', b.czas.godzina !== a.czas.godzina && k0.length === 1, [a.czas, b.czas, k0]);
   await pole('Tempo czasu'); for (const x of [0.24, 0.41, 0.59]) await sadz(x); const n3 = await ile(); let k = await kroki(); spr('S2. trzy kliknięcia, trzy drzewa, trzy kroki', n3 >= 6 && k.length === 4 && /Posadzone drzewo/.test(k[0]), [n3, k]);
+  const gora = () => X.js(`JSON.stringify([...document.querySelectorAll('.jk-undo, .jk-redo')].map(b => [b.disabled, b.title]))`), g1 = JSON.parse(await gora()); await X.klik(await srodek(`document.querySelector('.jk-undo')`)); await pauza(400); const nPo = await ile(), g2 = JSON.parse(await gora()); await X.klik(await srodek(`document.querySelector('.jk-redo')`)); await pauza(400);
+  spr('S2b. strzałki w górnym pasku to samo co Ctrl+Z: cofają drzewo, nie okna, i mówią to', /Posadzone drzewo/.test(g1[0][1]) && nPo === n3 - 1 && /Ponów: Posadzone drzewo/.test(g2[1][1]) && await ile() >= n3, [g1, nPo, g2]);
   await pauza(3000); const przed = await gaj(), ost = przed.drzewa.find((d) => Math.abs(d.x - 0.59) < 0.02); await ctrlZ(); const po = await gaj(), slowa = await X.js(`[...document.querySelectorAll('[class*=toast]')].map(e => e.textContent).join(' | ')`);
   spr('S3. po trzech sekundach tykania Ctrl+Z zabiera ostatnie drzewo, bez pytania, a czas się nie cofa', !po.drzewa.some((d) => d.id === ost.id) && po.czas.godzina !== przed.czas.godzina && !/późniejszy krok/.test(slowa), [ost, po.czas, slowa]);
   await ciagnij(await wOknie('Gaj', 0.5, 0.5), await wOknie('Gaj', 0.46, 0.5), 30); k = await kroki(); spr('S4. przeciągnięte drzewo to jeden krok, choć zegar tykał', /Przesunięte drzewo/.test(k[0]) && k.length === 4, k);
