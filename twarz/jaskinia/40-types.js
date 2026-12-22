@@ -50,14 +50,15 @@ function renderSpis(box, c) {
    never takes the game out of his hands; „Zagraj”, or the next opening of Jaskinia, gives him the newer one. The state is left as
    it is, so a window that followed the selection elsewhere comes back to the version he was in, together with its project. */
 const graDomyslnie = new Map(); // window id and project -> the commit settled on this page
+const graWidziane = new Set(); // window id, project and commit he picked and saw here
 const graKlucz = (id, r) => id + ' ' + r.name;
 function wersjaOkna(id) {
   const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja;
   if (!r || wybor === 'glowna') return null;
-  const k = graKlucz(id, r), byla = graDomyslnie.get(k);
+  const k = graKlucz(id, r);
   // a version that left the list while he plays it (put away in the house) stays under his hand until the page closes
-  if (wybor && (wybor === byla || B.versionsOf(r).some(v => v.commit === wybor))) { graDomyslnie.set(k, wybor); return wybor; }
-  if (byla === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
+  if (wybor && (graWidziane.has(k + ' ' + wybor) || B.versionsOf(r).some(v => v.commit === wybor))) { graWidziane.add(k + ' ' + wybor); return wybor; }
+  if (graDomyslnie.get(k) === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
   return graDomyslnie.get(k);
 }
 /* the version that really plays there: one whose address died since, or that left the list, gives way to the newest */

@@ -1298,7 +1298,7 @@ const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.i
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
-  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
   const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);

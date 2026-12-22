@@ -1248,6 +1248,7 @@ const EN = {
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
   'Jozz nie ma jeszcze notatek.': 'Jozz has no notes yet.', 'bez okna': 'without a window', 'Adresy': 'Addresses',
+  '{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.': '{0} opens in a tab of its own. Click “Play” on the project’s card.', 'Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.': 'The version “{0}” is still being built or does not answer, so the newest plays.',
   'Nie znam gry „{0}”.': 'I do not know the game “{0}”.', 'Nie znam wersji „{0}”, więc gra najnowsza.': 'I do not know the version “{0}”, so the newest plays.',
   '#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)': '#gra~Name: its game, the newest version; #gra~Name~commit+glowna: two versions side by side (a commit, najnowsza for the newest, or glowna for the project’s main page)',
   '#repo~Nazwa: projekt z kartą na ekranie': '#repo~Name: a project, with its card on screen', '#m~id: materiał w oknie Materiały': '#m~id: a material in the Materials window',

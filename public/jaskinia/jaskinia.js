@@ -5435,7 +5435,7 @@ const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.i
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
-  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
   const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
@@ -7783,6 +7783,7 @@ const EN = {
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
   'Jozz nie ma jeszcze notatek.': 'Jozz has no notes yet.', 'bez okna': 'without a window', 'Adresy': 'Addresses',
+  '{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.': '{0} opens in a tab of its own. Click “Play” on the project’s card.', 'Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.': 'The version “{0}” is still being built or does not answer, so the newest plays.',
   'Nie znam gry „{0}”.': 'I do not know the game “{0}”.', 'Nie znam wersji „{0}”, więc gra najnowsza.': 'I do not know the version “{0}”, so the newest plays.',
   '#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)': '#gra~Name: its game, the newest version; #gra~Name~commit+glowna: two versions side by side (a commit, najnowsza for the newest, or glowna for the project’s main page)',
   '#repo~Nazwa: projekt z kartą na ekranie': '#repo~Name: a project, with its card on screen', '#m~id: materiał w oknie Materiały': '#m~id: a material in the Materials window',
@@ -10440,14 +10441,15 @@ function renderSpis(box, c) {
    never takes the game out of his hands; „Zagraj”, or the next opening of Jaskinia, gives him the newer one. The state is left as
    it is, so a window that followed the selection elsewhere comes back to the version he was in, together with its project. */
 const graDomyslnie = new Map(); // window id and project -> the commit settled on this page
+const graWidziane = new Set(); // window id, project and commit he picked and saw here
 const graKlucz = (id, r) => id + ' ' + r.name;
 function wersjaOkna(id) {
   const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja;
   if (!r || wybor === 'glowna') return null;
-  const k = graKlucz(id, r), byla = graDomyslnie.get(k);
+  const k = graKlucz(id, r);
   // a version that left the list while he plays it (put away in the house) stays under his hand until the page closes
-  if (wybor && (wybor === byla || B.versionsOf(r).some(v => v.commit === wybor))) { graDomyslnie.set(k, wybor); return wybor; }
-  if (byla === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
+  if (wybor && (graWidziane.has(k + ' ' + wybor) || B.versionsOf(r).some(v => v.commit === wybor))) { graWidziane.add(k + ' ' + wybor); return wybor; }
+  if (graDomyslnie.get(k) === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
   return graDomyslnie.get(k);
 }
 /* the version that really plays there: one whose address died since, or that left the list, gives way to the newest */
@@ -22035,19 +22037,24 @@ function route(hash, inner) {
 /* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands
    is not opened twice; a version the house does not know is said, not guessed. */
 function graZAdresu(v) {
-  const [kto, ktore = ''] = v.split('~'), n = R[kto] ? kto : Object.keys(R).find(x => x.toLowerCase() === kto.toLowerCase()), r = R[n], nie = [];
+  const [kto, ktore = ''] = v.split('~'), n = R[kto] ? kto : Object.keys(R).find(x => x.toLowerCase() === kto.toLowerCase()), r = R[n], nie = [], milczy = [];
   if (!r || !r.pages || r.life === 'zakończone') { jtoast(t('Nie znam gry „{0}”.', kto)); return false; }
+  if (!gamesInWindow() || B.tylkoWKarcie(r)) { jtoast(t('{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.', r.short)); return route('#repo~' + n); } // a link may not open tabs by itself
   const wybor = x => { // null: the main page; undefined: what „Zagraj” gives
     if (x === 'glowna') return null;
     const w = /^[0-9a-f]{7,40}$/.test(x) ? B.versionsOf(r).find(q => q.commit.startsWith(x)) : null;
+    if (w && !B.verGra(w)) { milczy.push(B.verLabel(w)); return undefined; } // still being built, or dead
     if (!w && x !== 'najnowsza') nie.push(x);
     return w ? w.commit : undefined;
   };
   const para = ktore.toLowerCase().split('+').filter(Boolean).slice(0, 2).map(wybor);
   const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c));
-  const wOknie = B.HOOK.play(r, { wersja: para[0] }) === true;
-  if (wOknie && para.length > 1 && !phone && !stoi(para[1])) B.HOOK.play(r, { wersja: para[1], beside: true });
-  if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
+  // one of the pair already plays: its window stays as it is and only the other one comes beside
+  const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
+  if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });
+  if (para.length > 1 && !phone && !jest[1]) B.HOOK.play(r, { wersja: b, beside: true });
+  if (milczy.length) jtoast(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
+  else if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
   return true;
 }
 function showMaterial(id) {
