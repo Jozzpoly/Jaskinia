@@ -2,7 +2,7 @@
 // Latarnię (przykład z umowy), Pod ręką, Kroki oraz Niebo i Paletę, które zrobiło dwóch świeżych agentów z samej umowy (okna/).
 // node proby/zywa-praca/reka.mjs <adres domu> <plik z wydrukiem domu (klucz agenta)> <folder na zrzuty> [szer wys]
 import { spawnSync } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { otworz, pauza } from '../reka/cdp.mjs';
@@ -11,10 +11,9 @@ import { PRZYKLAD } from '../../worker/umowa-praca.mjs';
 const TU = dirname(fileURLToPath(import.meta.url)), [, , DOM, WYDRUK, ZRZUTY, SZER = '1745', WYS = '828'] = process.argv;
 mkdirSync(ZRZUTY, { recursive: true });
 const LATARNIA = join(ZRZUTY, 'latarnia.html'); writeFileSync(LATARNIA, PRZYKLAD);
-const poloz = (plik, nazwa, opis) => { const r = spawnSync(process.execPath, [join(TU, 'poloz.mjs'), DOM, WYDRUK, plik, nazwa, opis], { encoding: 'utf8' }); if (r.status) throw new Error('nie położone: ' + nazwa + ' ' + r.stdout + r.stderr); };
-poloz(join(TU, '../../public/narzedzia/pod-reka/guest.html'), 'Pod ręką', 'Części tego, czego dotknąłeś ostatnio, z każdego narzędzia');
-poloz(join(TU, '../../public/narzedzia/kroki/guest.html'), 'Kroki', 'Każdy Twój krok; powrót do dowolnej chwili');
-poloz(LATARNIA, 'Latarnia', 'Przykład z umowy'); poloz(join(TU, 'okna/niebo.html'), 'Niebo', 'Pora dnia nad krajobrazem'); poloz(join(TU, 'okna/paleta.html'), 'Paleta', 'Barwy i rampy');
+const OKNA = JSON.parse(readFileSync(join(TU, 'okna.json'), 'utf8'));
+const poloz = (nazwa) => { const o = OKNA.find((x) => x.nazwa === nazwa), r = spawnSync(process.execPath, [join(TU, 'poloz.mjs'), DOM, WYDRUK, o.plik ? join(TU, o.plik) : LATARNIA, nazwa, o.opis, o.znak], { encoding: 'utf8' }); if (r.status) throw new Error('nie położone: ' + nazwa + ' ' + r.stdout + r.stderr); };
+for (const o of OKNA) poloz(o.nazwa);
 
 const X = await otworz({ szer: +SZER, wys: +WYS, zrzuty: ZRZUTY, wolnoPisac: true });
 let kod = {}; const kody = async () => { kod = {}; for (const r of (await (await fetch(DOM + '/api/srodowisko/spis?rodzaj=gosc/1&ile=100')).json()).rzeczy) if (r.cechy.okno) kod[r.cechy.nazwa] = r.cechy.kod; }; await kody();
@@ -68,7 +67,7 @@ try {
 
   // nowa wersja kodu wchodzi w otwarte okno, a praca i kroki zostają; póki klawiatura jest w tym oknie, czeka, więc ręka idzie do „Kroków”
   await X.klik(await wOknie('Kroki', 0.5, 0.95));
-  writeFileSync(LATARNIA, PRZYKLAD.replace('g.fillStyle = r; g.fillRect(0, 0, w, h);', 'g.fillStyle = r; g.fillRect(0, 0, w, h); g.fillStyle = "#00ff00"; g.fillRect(0, 0, w * 0.1, h * 0.1);')); poloz(LATARNIA, 'Latarnia', 'Przykład z umowy'); await kody();
+  writeFileSync(LATARNIA, PRZYKLAD.replace('g.fillStyle = r; g.fillRect(0, 0, w, h);', 'g.fillStyle = r; g.fillRect(0, 0, w, h); g.fillStyle = "#00ff00"; g.fillRect(0, 0, w * 0.1, h * 0.1);')); poloz('Latarnia'); await kody();
   let nowa = null; for (let i = 0; i < 40 && nowa === null; i++) { try { nowa = await piksel('Latarnia', 0.05, 0.05); } catch { await pauza(500); } }
   await pauza(700); spr('R12. nowa wersja narzędzia wchodzi w otwarte okno sama, a praca zostaje', nowa !== null && (await piksel('Latarnia', 0.05, 0.05)) === '0,255,0' && blisko(await piksel('Latarnia', 0.8, 0.3), po), [nowa, nowa && await piksel('Latarnia', 0.8, 0.3), po]);
 

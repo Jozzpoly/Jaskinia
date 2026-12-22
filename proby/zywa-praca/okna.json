@@ -1,0 +1,32 @@
+[
+ {
+  "nazwa": "Pod ręką",
+  "plik": "../../public/narzedzia/pod-reka/guest.html",
+  "opis": "Części tego, czego dotknąłeś ostatnio, z każdego narzędzia: liczby, barwy, przełączniki i połączenia między oknami",
+  "znak": "M2.5 4h6.2 M11.3 4h2.2 M10 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 8h1.7 M6.8 8h6.7 M5.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 12h5.2 M10.3 12h3.2 M9 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6"
+ },
+ {
+  "nazwa": "Kroki",
+  "plik": "../../public/narzedzia/kroki/guest.html",
+  "opis": "Każdy Twój krok, z każdego narzędzia: powrót do dowolnej chwili albo wyjęcie jednego kroku ze środka",
+  "znak": "M4 5.3v1.4 M4 9.3v1.4 M4 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M7.5 4h6 M7.5 8h4.5 M7.5 12h6"
+ },
+ {
+  "nazwa": "Latarnia",
+  "plik": null,
+  "opis": "Przykład z umowy okna",
+  "znak": ""
+ },
+ {
+  "nazwa": "Niebo",
+  "plik": "okna/niebo.html",
+  "opis": "Pora dnia nad krajobrazem; świadek do sprawdzania połączeń, zrobiony przez świeżego agenta z samej umowy",
+  "znak": "M1.5 13 5.5 7l3 4 2-2.5 4 4.5z M11.5 2.7a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2"
+ },
+ {
+  "nazwa": "Paleta",
+  "plik": "okna/paleta.html",
+  "opis": "Barwy i ich rampy od cienia do światła; świadek do sprawdzania połączeń, zrobiony przez świeżego agenta z samej umowy",
+  "znak": "M2.5 3.5h11v3.5h-11z M5.2 3.5v3.5 M8 3.5v3.5 M10.8 3.5v3.5 M2.5 9.5h11v3.5h-11z M5.2 9.5v3.5 M8 9.5v3.5 M10.8 9.5v3.5"
+ }
+]
