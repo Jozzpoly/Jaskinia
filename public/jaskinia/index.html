@@ -526,10 +526,10 @@ a.mv:hover { border-color: var(--ink-3); background: var(--plate); }
 .vers-l .vr-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vers-l .vr-m { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; }
 /* zagraj obok: koniec tej samej pigułki, widać go dopiero pod ręką i pod klawiaturą, więc rząd stoi spokojnie */
-.vers-l .vr-b { position: absolute; inset: 0 0 0 auto; width: 32px; display: grid; place-items: center; border: 1px solid var(--link); border-radius: 0 8px 8px 0; background: var(--plate-2); color: var(--ink-2); opacity: 0; transition: opacity .12s; }
+.vers-l .vr-b { position: absolute; inset: 1px 1px 1px auto; width: 56px; padding-right: 9px; display: grid; place-items: center end; border-radius: 0 7px 7px 0; background: linear-gradient(90deg, transparent, var(--plate-2) 45%); color: var(--ink-2); opacity: 0; transition: opacity .12s; }
 .vers-l .vr:hover .vr-b, .vers-l .vr-b:focus-visible { opacity: 1; }
-.vers-l .vr-b:hover { color: var(--ink); background: var(--plate-3); }
-@media (hover: none) { .vers-l .vr-b { position: static; align-self: stretch; margin-left: 4px; border-color: var(--rule); border-radius: 8px; opacity: 1; } }
+.vers-l .vr-b:hover, .vers-l .vr-b:focus-visible { color: var(--link); background: linear-gradient(90deg, transparent, var(--plate-3) 45%); }
+@media (hover: none) { .vers-l .vr-b { position: static; width: 32px; padding: 0; place-items: center; align-self: stretch; margin-left: 4px; border: 1px solid var(--rule); border-radius: 8px; background: none; opacity: 1; } }
 .vers-l .newest .vr-a { border-color: color-mix(in srgb, var(--link) 55%, var(--rule)); }
 .vers-l .vr-new { font-size: var(--t-xs); color: var(--link); white-space: nowrap; }
 .vers-l .wait .vr-a { color: var(--ink-3); border-style: dashed; background: none; }

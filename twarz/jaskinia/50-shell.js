@@ -2742,7 +2742,7 @@ function boot() {
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
-      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(ver ? { ...obokOkna(L.focus), st: { wersja: ver.commit } } : {}) }));
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(ver ? { ...obokOkna(o.zOkna || L.focus), st: { wersja: ver.commit } } : {}) }));
       focusGame(id); return true;
     }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)

@@ -10,6 +10,7 @@ const wytnij = (t, od, po) => { const a = t.indexOf(od), b = t.indexOf(po, a); a
 class El {
   constructor(tag, a, dzieci) { this.tag = tag; Object.assign(this, { a: a || {}, dzieci: dzieci.flat(9).filter((x) => x != null && x !== false) }); this.dataset = {}; this.classList = { contains: (k) => String(this.a.class || '').split(' ').includes(k) }; this.sluchacze = {}; }
   addEventListener(n, f) { this.sluchacze[n] = f; }
+  closest() { return { dataset: { id: 'karta1' } }; }
   append(...e) { this.dzieci.push(...e); }
   get tekst() { return (this.a.text ?? '') + this.dzieci.map((x) => (x instanceof El ? x.tekst : String(x))).join(''); }
   wszystkie(f) { return [...(f(this) ? [this] : []), ...this.dzieci.flatMap((x) => (x instanceof El ? x.wszystkie(f) : []))]; }
@@ -88,7 +89,7 @@ test('WT4. rząd: najnowsza pierwsza, klik gra, dwa okienka i Shift stawiają ob
   assert.deepEqual(linki.map((a) => a.a['data-wersja'][0] + (a.classList.contains('vr-b') ? ' obok' : '')), ['3', '3 obok', '2', '2 obok']);
   assert.equal(klik(linki[0]), true); assert.equal(klik(linki[2], { shiftKey: true }), true); assert.equal(klik(linki[3]), true);
   assert.equal(klik(linki[0], { ctrlKey: true }), false, 'Ctrl: nowa karta przeglądarki, jak wszędzie');
-  assert.deepEqual(wolania.map(([n, o]) => [n, o.wersja[0], !!o.beside]), [['JV', '3', false], ['JV', '2', true], ['JV', '2', true]]);
+  assert.deepEqual(wolania.map(([n, o]) => [n, o.wersja[0], !!o.beside, o.zOkna]), [['JV', '3', false, 'karta1'], ['JV', '2', true, 'karta1'], ['JV', '2', true, 'karta1']], 'gra wie, z którego okna ją wzięto: staje obok niego');
   assert.match(el.tekst, /Wersje do zagrania2 z 3 odpowiada/);
   assert.match(el.wszystkie((x) => x.tag === 's')[0].tekst, /wydanie 1/);
   assert.match(el.tekst, /przekreślona: adres odpowiada 404/);

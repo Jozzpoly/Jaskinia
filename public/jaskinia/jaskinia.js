@@ -5409,7 +5409,7 @@ function verPlayA(r, v, attrs, ...kids) {
   const a = h('a', Object.assign({ href: v.adres, target: '_blank', rel: 'noopener', 'data-wersja': v.commit }, attrs), ...kids);
   a.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+klik: nowa karta przeglądarki, jak wszędzie
-    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v.commit }) === true) e.preventDefault(); return; }
+    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v.commit, zOkna: a.closest('section.win')?.dataset.id }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
     if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: v.adres, short: r.short + ' · ' + verLabel(v) })); }
   });
@@ -14155,7 +14155,7 @@ function boot() {
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
-      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(ver ? { ...obokOkna(L.focus), st: { wersja: ver.commit } } : {}) }));
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(ver ? { ...obokOkna(o.zOkna || L.focus), st: { wersja: ver.commit } } : {}) }));
       focusGame(id); return true;
     }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
