@@ -17001,7 +17001,7 @@ function zywaScal(p, z) {
   const d = p.d, znak = p.znak, moje = () => d.odChwili(znak), jego = () => ZS.dokument(z.zapis).odChwili(znak);
   p.d = p.d.scal(z.zapis, p.znak, zywaMaJuz(z.dom)); p.byl = p.d.stan; p.znak = ZS.dokument(z.zapis).znak(); // what is on the disk is the common ground from now on
   if (p.laczy === p.zapisaneLaczy || !p.zapisaneLaczy) p.laczy = arr(z.laczy);
-  p.dom = zywaDomScal(p.dom, z.dom, moje, jego);
+  p.dom = zywaDomScal(p.dom, z.dom, moje, jego); p.wDrodze ||= z.wDrodze || null; // a save that tab has sent and not heard about: whoever asks next, asks with the same one
   p.znane = [...new Set([...p.znane, ...arr(z.znane)])]; for (const m of arr(z.samo)) p.samo.add(m);
   p.kiedy = z.kiedy; p.obca = false; p.w++; p.ost.push({ w: p.w, od: null });
   zywaCalosc(p); zywaGuziki(p);
@@ -17140,8 +17140,8 @@ const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
 function zywaWKolejce(p, f) { return (p.kolejka = (p.kolejka || Promise.resolve()).then(f, f)); }
 /* p.dom: the thing in the house as this page knows it. baza: the state at its version w; reka: that state and what hands did here since, so
-   reka !== baza means there is something to carry; slad: the steps as they stood at baza; wzieto: the agents' versions taken in; doszly: those of them the house does not have in his
-   work yet; odlozona: he put the thing away there */
+   reka !== baza means there is something to carry; slad: the steps as they stood at baza; wzieto: the agents' versions taken in; doszly: those
+   of them the house does not have in his work yet; odlozona: he put the thing away there */
 const zywaCzeka = d => !!d && d.reka !== d.baza;
 const zywaZeSoba = (r, z, na) => (r === z ? na : ZS.zastosuj(na, ZS.przemoz(ZS.roznica(z, r), ZS.roznica(z, na), na))); // what hands did between z and r, put on `na`
 const zywaSlad = p => p.d.kroki.map(k => k.nr + ':' + k.kiedy + ':' + k.nazwa).join('|');
@@ -17195,6 +17195,7 @@ async function zywaWyslij(p, zegnaj) {
   if (!r || r.status >= 500) return null;
   const d = (await r.json().catch(() => null)) || {}, ok = r.status >= 200 && r.status < 300 && d.ok !== false && typeof d.rzecz === 'string';
   p.wDrodze = null; p.brudna = true;
+  if (ok && p.dom && p.dom.id === d.rzecz && p.dom.w >= d.wersja) { zywaZapisz(p); return { status: r.status, ok, d }; } // an old one, asked about again: this page knows more already
   if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
   return { status: r.status, ok, d };
 }
@@ -17212,7 +17213,7 @@ function zywaPoruszona(p, pozniej = 0) {
   const teraz = Date.now();
   if (!p.tDom) p.domOd = teraz; else if (teraz - p.domOd > ZYWA_CIAGLE) return; // working without a pause: it still goes once a minute
   clearTimeout(p.tDom);
-  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + ZYWA_ODSTEP - teraz, pozniej));
+  p.tDom = setTimeout(() => zywaDoDomu(p, { sama: true }).then(r => { if (r.ok) p.bezDomu = 0; else if (r.siec) { if (!p.tDom) zywaPoruszona(p, Math.min(600000, 15000 * 2 ** (p.bezDomu = (p.bezDomu || 0) + 1))); } else if (!r.odlozona) zywaDomSlowo(p, r.powod, r.duza ? 'duza' : r.powod); }), Math.max(ZYWA_CISZA, (p.domT || 0) + ZYWA_ODSTEP - teraz, pozniej));
 }
 /* he put the thing away in the house: the work stays here, nothing knocks on that door until he says so */
 function zywaOdlozona(p) {
@@ -17223,7 +17224,8 @@ async function zywaPrzywroc(p) {
   const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'przywroc', rzecz: p.dom.id, wersja: 'dowolna' }), signal: AbortSignal.timeout(15000) }).catch(() => null);
   return !!r && (r.status < 300 || r.status === 409) && zywaZDomuRaz(p, true); // 409: it is back already
 }
-function zywaDomSlowo(p, powod) { if (p.domPowod === powod) return; p.domPowod = powod; jtoast(p.nazwa + ': ' + powod, null, 9000); }
+function zywaDomSlowo(p, powod, co = powod) { if (p.domPowod === co) return; p.domPowod = co; // once, also when the number of kilobytes in it grows
+  jtoast(p.nazwa + ': ' + powod, null, 9000); }
 
 /* ---------- what comes from the house ---------- */
 /* an agent's change that would break the tool stays out: a number turned into words, a list into a thing, a part of the work left out. An agent
@@ -17237,7 +17239,7 @@ function zywaPasuje(o, baza) {
 function zywaWpusc(p, { baza, nowy, kto, nazwa, skad, swoje = false }) { // swoje: from his own other device; all of it counts, and what moved here by itself gives way
   const l = ZS.roznica(baza, nowy), dobre = swoje ? l : l.filter(o => zywaPasuje(o, baza));
   if (!dobre.length && !swoje) return { weszlo: 0, sporne: 0, obce: l.length, krok: null, latka: [] };
-  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), idzieSamo: o => p.samo.has(zywaMiejsce(o)), kto, skad, kiedy: Date.now(), nazwa: nazwa || (() => zywaNazwij(p, dobre)) }), z = r.zmiana;
+  const r = p.d.przyjmij({ baza, latka: dobre, ...(swoje ? { moje: p.dom.reka } : {}), idzieSamo: o => p.samo.has(zywaMiejsce(o)), kto, skad, kiedy: Date.now(), nazwa: nazwa || (x => zywaNazwij(p, swoje ? dobre : x)) }), z = r.zmiana;
   if (z) zywaPoszlo(p, [z.latka], { kto, krok: z.krok ? z.krok.nazwa : null }, null, 0, null, swoje);
   return { weszlo: dobre.length && z ? z.latka.length : 0, sporne: r.sporne.length, obce: l.length - dobre.length, krok: z ? z.krok : null, latka: dobre, ubylo: z ? zywaUbylo(z.latka) : 0 };
 }

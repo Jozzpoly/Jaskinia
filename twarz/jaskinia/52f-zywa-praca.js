@@ -311,7 +311,7 @@ function zywaScal(p, z) {
   const d = p.d, znak = p.znak, moje = () => d.odChwili(znak), jego = () => ZS.dokument(z.zapis).odChwili(znak);
   p.d = p.d.scal(z.zapis, p.znak, zywaMaJuz(z.dom)); p.byl = p.d.stan; p.znak = ZS.dokument(z.zapis).znak(); // what is on the disk is the common ground from now on
   if (p.laczy === p.zapisaneLaczy || !p.zapisaneLaczy) p.laczy = arr(z.laczy);
-  p.dom = zywaDomScal(p.dom, z.dom, moje, jego);
+  p.dom = zywaDomScal(p.dom, z.dom, moje, jego); p.wDrodze ||= z.wDrodze || null; // a save that tab has sent and not heard about: whoever asks next, asks with the same one
   p.znane = [...new Set([...p.znane, ...arr(z.znane)])]; for (const m of arr(z.samo)) p.samo.add(m);
   p.kiedy = z.kiedy; p.obca = false; p.w++; p.ost.push({ w: p.w, od: null });
   zywaCalosc(p); zywaGuziki(p);

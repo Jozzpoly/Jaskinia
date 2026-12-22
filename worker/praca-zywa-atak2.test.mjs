@@ -32,7 +32,9 @@ test('ZB-D4. właściciel odłożył pracę w domu: Jaskinia mówi, co się sta�
   const { D, Z, A, p } = await polozona(); await D.R('jozz', { co: 'odloz', rzecz: p.dom.id, wersja: p.dom.w }); await Z.idz(5000); const pr = D.prob, sl = A.slowa.length;
   for (let i = 0; i < 10; i++) { A.zmien(p, (s) => { s.moc = i / 10; }); await Z.idz(60000); }
   t.diagnostic(`prób zapisu przez 10 minut: ${D.prob - pr}; słowa: ${JSON.stringify(A.slowa.slice(sl).map((x) => x[0]))}; w domu moc ${D.rzecz(p.dom.id).cechy.stan.moc}, na ekranie ${p.d.stan.moc}; okno dalej mówi „leży w Jaskini”: ${!!p.dom}`);
-  assert.equal(A.slowa.filter((x) => /odło/.test(x[0])).length, 1, 'jedno słowo o tym, że praca jest odłożona'); assert.equal(A.slowa.length, sl); assert.ok(D.prob - pr <= 3, 'prób: ' + (D.prob - pr));
+  assert.equal(A.slowa.filter((x) => /odło/.test(x[0])).length, 1, 'jedno słowo o tym, że praca jest odłożona'); assert.equal(A.slowa.length, sl);
+  const guzik = A.slowa.find((x) => /odło/.test(x[0]))[1]; assert.equal(guzik.label, 'Przywróć w domu'); guzik.act(); await Z.idz(60000); // jednym kliknięciem wraca, z tym, co powstało w międzyczasie
+  assert.deepEqual([!!D.rzecz(p.dom.id).odlozone, D.rzecz(p.dom.id).cechy.stan.moc, A.S.ZYWE.get(p.klucz).dom.odlozona], [false, 0.9, false]); A.zmien(p, (s) => { s.moc = 0.2; }); await Z.idz(60000); assert.equal(D.rzecz(p.dom.id).cechy.stan.moc, 0.2); assert.ok(D.prob - pr <= 3, 'prób: ' + (D.prob - pr));
 });
 test('ZB-D5. część usunięta na telefonie nie wraca przez komputer, który miał tę pracę otwartą', async (t) => {
   const P = { domek: { x: 1 }, drzewo: { x: 2 }, moc: 1 }, { D, Z, A, p } = await polozona(P), B = strona(D, Z, { a: { ...A.L.wins.a.st } }), q = await B.otworz('a', P);
