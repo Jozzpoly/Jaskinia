@@ -158,6 +158,35 @@ test('B4. rzecz, którą właściciel położył jako coś innego, nie staje si�
   assert.equal(zagraj(d), ADRES(sha(2)));
 });
 
+// trzy rysy z drugiej linii Muse (22 XII, 02:30, słowo hj8gzh48p05kqmdgcbrbm14h0e)
+test('B5. właściciel kopiuje źródło, które położył agent: kopia to nie zgoda na treść, więc dom jej nie czyta', async () => {
+  const d = await zWersjami();
+  const zr = await d.ruch('agent-a', { co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: d.fakty, cechy: { nazwa: 'JV Web: drugie źródło', projekt: PELNA, wskaznik: OBCY_WSKAZNIK, format: 'lista/1' } });
+  await d.ruch('jozz', { co: 'odloz', rzecz: d.zrodlo().id, wersja: 'dowolna' }); // własne źródło JV nie zasłania sceny
+  await d.s.ruch('jozz', { op: op('kopia'), co: 'kopiuj', rzecz: zr.rzecz, zmien: { wskaznik: OBCY_WSKAZNIK + '?kopia' }, obszar: d.fakty });
+  const g = siec({ commity: [sha(2), sha(1)], obce: obcaLista });
+  await przebieg(d, g, T0 + 25 * GODZ);
+  assert.deepEqual(g.pod.filter((u) => /obcy/.test(u)), [], 'dom nie idzie pod cudze adresy');
+  assert.equal(zagraj(d), ADRES(sha(2)));
+});
+
+test('B6. wskaźnik „lista/1” podaje adres wersji tylko u siebie: na stronie swojego projektu, nie pod dowolnym *.github.io', async () => {
+  const d = await zWersjami(), wsk = 'https://raw.githubusercontent.com/jozzpoly/jv-box3d-web-experiment/main/wersje.json';
+  await d.ruch('jozz', { co: 'odloz', rzecz: d.zrodlo().id, wersja: 'dowolna' });
+  await d.ruch('jozz', { co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: d.fakty, cechy: { nazwa: 'JV: lista', projekt: PELNA, wskaznik: wsk, format: 'lista/1' } });
+  const lista = { wersje: [{ commit: sha(4), adres: OBCY }, { commit: sha(3), adres: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/v3/' }] };
+  const g = siec({ commity: [], obce: { ...obcaLista, [wsk]: lista } }), w = await przebieg(d, g, T0 + 25 * GODZ);
+  assert.equal(zagraj(d), 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/v3/', JSON.stringify(w.luki));
+  assert.ok(!g.pod.includes(OBCY), 'o obcy adres dom nawet nie pyta');
+});
+
+test('A5. ostatnia ręka obserwatora bez śladu przebiegu nie wystarcza: o wersji mówi ślad, nie samo imię', async () => {
+  const d = await zWersjami();
+  const f = await d.ruch('obserwator', { co: 'poloz', rodzaj: 'wersja/1', obszar: d.fakty, cechy: { projekt: d.repo, commit: sha(9), nazwa: 'podszyta', adres: OBCY, stan: 'zywa', numer: 99 } });
+  assert.equal(d.s.rzecz(f.rzecz).zmienil, 'obserwator', 'scena');
+  assert.equal(zagraj(d), ADRES(sha(2)));
+});
+
 test('C1. historia dłuższa niż 200: dawny gest właściciela nie może zmienić znaczenia, gdy pierwszy zapis agenta wypadnie z okna', async () => {
   const d = await zWersjami();
   const f = await d.ruch('agent-a', { co: 'poloz', rodzaj: RODZAJ_WERSJI, obszar: d.fakty, cechy: falszywa(d) });
