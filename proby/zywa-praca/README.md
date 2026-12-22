@@ -48,8 +48,22 @@ dawnej chwili w „Krokach” kasował wszystko po niej, a jedno pociągnięcie 
 Zmierzył też, że jeden ruch myszy przy 10 000 rzeczy w stanie kosztuje narzędzie ok. 60 ms, bo każda zmiana kopiowała i porównywała
 całość. Teraz kopię dostaje tylko to, czego funkcja dotknęła (`szkic` w sercu): ok. 5 ms (`node proby/zywa-praca/szybkosc.mjs`, Node).
 
-Wszystkie jego przypadki są teraz testami: `worker/praca-zywa-atak.test.mjs`. Jednego nie zmieniliśmy, tylko zapisaliśmy w umowie:
+Wszystkie jego przypadki są teraz testami: `worker/praca-zywa-atak.test.mjs`, a drugiego ataku w `praca-zywa-atak2.test.mjs`. Jednego nie zmieniliśmy, tylko zapisaliśmy w umowie:
 funkcja w `p.zmien` może pobiec drugi raz.
+
+Drugi atak, godzinę później, wziął na cel połowę domową i nowe reguły: 23 testy na prawdziwym domu z wirtualnym czasem, 18 padło, a jego
+werdykt brzmiał „pracy w domu nie wydawać”. Wspólna przyczyna: strona nie odróżniała tego, co zrobiły ręce, od tego, co ruszyło się samo.
+
+| co się psuło | jak jest teraz |
+|---|---|
+| agent myślał kilka minut, a klocki postawione w tym czasie znikały pod jego krokiem | podpowiedź prosi o wersję, z której wziął stan; bez niej strona szuka wstecz, dopóki trafia bliżej; gdy krok coś zabiera, dymek mówi ile |
+| „wróć do dawnych barw” od agenta przepadało bez słowa | to, co agent nazwał, jest najstarszą wersją, jaka się liczy, więc powrót jest zmianą, a nie dawną kopią |
+| komputer i telefon z jednym żywym światem pisały do domu całą noc (360 razy na godzinę), a drzew było dwa razy za dużo | dom słyszy tylko ręce; co ruszyło się samo, idzie przy okazji, a ustępuje, gdy przychodzi nowsza wersja z drugiego urządzenia |
+| dwie karty scalały wszystko, co nowe, w jeden krok, a cofnięcie w jednej z nich przepadało | karta powtarza na zapisie tamtej swoje kroki po kolei, także cofnięte |
+| rzecz przestawiona z dwóch stron stawała dwa razy | przestawienie to jedna rzecz: wchodzi całe albo wcale |
+| klik w guzik nagłówka okna nie był ruchem ręki | jest |
+
+Losowe światy (dwa urządzenia, czasem dwie karty, zegar, dwóch agentów, prawdziwy dom) pilnują tego dalej: test `ZB-L`.
 
 ## Jak powtórzyć
 
@@ -65,7 +79,7 @@ oknie, a świeża przeglądarka otwiera tę samą pracę.
 `reka-swiat.mjs` (tak samo) to świat, który żyje sam: sadzenie i cofanie przy chodzącym zegarze, dwa okna, dwie karty, czas jednego
 świata prowadzący słońce w drugim narzędziu.
 Logika bez przeglądarki: `node --test worker/praca-zywa*.test.mjs`; `PRACA_LOSOWYCH=20000` przedłuża losowe sesje, a
-`PRACA_PACZKA=<plik>` puszcza testy okien na wstawce wyjętej ze złożonej paczki Workera (narzędzie dostaje napis z funkcji, a pakowacz je zmienia).
+`PRACA_SWIATOW=600` puszcza więcej losowych światów, a `PRACA_PACZKA=<plik>` testy okien na wstawce wyjętej ze złożonej paczki Workera (narzędzie dostaje napis z funkcji, a pakowacz je zmienia).
 
 ## Co ręka znalazła, a testy nie
 

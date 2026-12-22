@@ -161,73 +161,128 @@ export function silnikPracy() {
       const r = { s }; if (ma(o, 'j')) r.b = o.j; if (ma(o, 'b')) r.j = o.b; if (ma(o, 'po')) r.po = o.po; return r;
     });
   }
+  // Przestawienie rzeczy na liście to dwa cięcia: stąd i tam. Albo wchodzą oba, albo żadne; samo „tam” postawiłoby rzecz drugi raz. Oddaje te cięcia
+  // z x, których rzecz ruszyła też druga strona i to inaczej: oboje ją przestawili albo jedno przestawiło, a drugie zabrało.
+  const kluczW = (e) => kluczEl(e) || (e === null || typeof e !== 'object' ? typeof e + '=' + e : null);
+  function przestawiane(l) { // lista -> co z niej wzięto i czy stanęło gdzie indziej: klucz -> [cięcia, które go biorą; cięcia, które go stawiają]
+    const w = new Map();
+    for (const c of l) if (ciecie(c)) { const k = JSON.stringify(c.s); if (!w.has(k)) w.set(k, new Map()); const m = w.get(k); [c.u, c.w].forEach((q, n) => q.forEach((e) => { const id = kluczW(e); if (id) { if (!m.has(id)) m.set(id, [[], []]); m.get(id)[n].push(c); } })); }
+    return w;
+  }
+  const toSamo = (m, c) => m.i === c.i && taSama(m.s, c.s) && rowne(m.u, c.u) && rowne(m.w, c.w) && (c.u.length || c.w.every(kluczEl)); // ta sama rzecz z tym samym id to jedna rzecz
+  function zderzone(x, y, zle) {
+    const X = przestawiane(x), Y = przestawiane(y);
+    for (const [k, mx] of X) for (const [id, [bx, wx]] of mx) {
+      const jego = Y.get(k) && Y.get(k).get(id); if (!bx.length || !jego || !jego[0].length || !(wx.length || jego[1].length)) continue;
+      if (id.includes('=') && !(wx.length && jego[1].length)) continue; // rzecz bez id: ta sama wartość to jeszcze nie ta sama rzecz
+      if (bx.length !== jego[0].length || wx.length !== jego[1].length || ![...bx, ...wx].every((c) => [...jego[0], ...jego[1]].some((m) => toSamo(m, c)))) [...bx, ...wx].forEach((c) => zle.add(c));
+    }
+    for (let bylo = -1; bylo !== zle.size;) { bylo = zle.size; for (const mx of X.values()) for (const [b, w] of mx.values()) if (b.length && w.length && [...b, ...w].some((c) => zle.has(c))) [...b, ...w].forEach((c) => zle.add(c)); }
+  }
   // rowno: oboje wstawili w to samo miejsce; 'po' stawia moje za jego, 'przed' przed jego (kto liczy obie strony, daje im różne słowo)
   function przenies(x, y, rowno = 'po') {
-    const latka = [], sporne = [];
+    const gotowe = [], zle = new Set();
     petla: for (const c of x) {
       let i = c.i;
       for (const m of y) {
         if (ciecie(m) && ciecie(c) && taSama(m.s, c.s)) {
-          if (m.i === c.i && rowne(m.u, c.u) && rowne(m.w, c.w) && (c.u.length || c.w.every(kluczEl))) continue petla; // to samo zrobili oboje (ta sama rzecz z tym samym id to jedna rzecz)
+          if (toSamo(m, c)) continue petla; // to samo zrobili oboje
           const km = m.i + m.u.length, kc = c.i + c.u.length;
           if (m.i === c.i && !m.u.length && !c.u.length) { if (rowno === 'po') i += m.w.length; }
           else if (km <= c.i) i += m.w.length - m.u.length;
-          else if (kc > m.i) { sporne.push(c); continue petla; }
+          else if (kc > m.i) { zle.add(c); continue petla; }
         } else if (ciecie(m)) {
-          if (!ciecie(c) && poczatek(c.s, m.s)) { sporne.push(c); continue petla; }         // on podmienia całość, w której ja ciąłem
-          if (ciecie(c) && c.s.length < m.s.length && poczatek(c.s, m.s)) { const k = m.s[c.s.length]; if (k >= c.i && k < c.i + c.u.length) { sporne.push(c); continue petla; } }
+          if (!ciecie(c) && poczatek(c.s, m.s)) { zle.add(c); continue petla; }         // on podmienia całość, w której ja ciąłem
+          if (ciecie(c) && c.s.length < m.s.length && poczatek(c.s, m.s)) { const k = m.s[c.s.length]; if (k >= c.i && k < c.i + c.u.length) { zle.add(c); continue petla; } }
         } else if (ciecie(c)) {
-          if (poczatek(m.s, c.s)) { sporne.push(c); continue petla; }                       // ja podmieniłem całą listę
-          if (m.s.length > c.s.length && poczatek(c.s, m.s)) { const k = m.s[c.s.length]; if (k >= c.i && k < c.i + c.u.length) { sporne.push(c); continue petla; } }
+          if (poczatek(m.s, c.s)) { zle.add(c); continue petla; }                       // ja podmieniłem całą listę
+          if (m.s.length > c.s.length && poczatek(c.s, m.s)) { const k = m.s[c.s.length]; if (k >= c.i && k < c.i + c.u.length) { zle.add(c); continue petla; } }
         } else if (poczatek(m.s, c.s) || poczatek(c.s, m.s)) {
           if (taSama(m.s, c.s) && ma(m, 'j') === ma(c, 'j') && rowne(m.j, c.j)) continue petla;
-          sporne.push(c); continue petla;
+          zle.add(c); continue petla;
         }
       }
       const s = przez(c.s, y.filter(ciecie));
-      if (!s) { sporne.push(c); continue; }
-      latka.push(ciecie(c) ? { ...c, s, i } : { ...c, s });
+      if (!s) { zle.add(c); continue; }
+      gotowe.push([c, ciecie(c) ? { ...c, s, i } : { ...c, s }]);
     }
-    return { latka, sporne };
+    zderzone(x, y, zle);
+    return { latka: gotowe.filter(([c]) => !zle.has(c)).map(([, o]) => o), sporne: x.filter((c) => zle.has(c)) };
   }
 
   // x wygrywa z y: ta sama zmiana zapisana na stanie po y (sy), także tam, gdzie y pisało po tym samym miejscu. Tak ręka wygrywa z maszyną:
-  // cofnięcie zabiera drzewo, które od posadzenia urosło, a liczba wraca, choć zegar ją ruszył. Ginie tylko to, czego miejsca już nie ma.
+  // cofnięcie zabiera drzewo, które od posadzenia urosło, a liczba wraca, choć zegar ją ruszył. Ginie tylko to, czego już nie ma.
   const wez = (x, s) => s.reduce((v, k) => (v !== null && typeof v === 'object' && ma(v, k) ? v[k] : undefined), x);
-  function przemoz(x, y, sy) {
-    const r = [], ciecia = y.filter(ciecie);
-    for (const c of x) {
-      const p = przenies([c], y, 'przed');
-      if (!p.sporne.length) { r.push(...p.latka); continue; }
-      const s = przez(c.s, ciecia); if (!s) continue;
-      if (!ciecie(c)) {
-        if (!s.length) { if (!rowne(sy, c.j)) r.push({ s, b: sy, j: c.j }); continue; }
-        const nad = wez(sy, s.slice(0, -1)), k = s[s.length - 1]; if (lista(nad) ? !(k < nad.length) : !obiekt(nad)) continue;
-        const jest = ma(nad, k); if (ma(c, 'j') ? jest && rowne(nad[k], c.j) : !jest) continue;
-        const o = { s }; if (jest) o.b = nad[k]; if (ma(c, 'j')) o.j = c.j; if (ma(c, 'po')) o.po = c.po; r.push(o);
-        continue;
+  // gdzie stoi teraz miejsce ze stanu sprzed y: cięcia przesuwają numery, a rzecz z własnym id, którą y przestawiło, poznajemy po nim. null: nie ma go
+  function terazJest(s, y, sy) {
+    const w = [];
+    for (let g = 0; g < s.length; g++) {
+      let k = s[g];
+      if (typeof k === 'number') {
+        const dotad = s.slice(0, g); let n = k;
+        for (const m of y) {
+          if (!ciecie(m) || !taSama(m.s, dotad)) continue;
+          if (k >= m.i + m.u.length) n += m.w.length - m.u.length;
+          else if (k >= m.i) { const id = kluczEl(m.u[k - m.i]), L = wez(sy, w); n = id && lista(L) ? L.findIndex((e) => kluczEl(e) === id) : -1; break; }
+        }
+        if (n < 0) return null;
+        k = n;
       }
-      const L = wez(sy, s); if (!lista(L)) continue;
-      const usun = new Set(); let gdzie;
-      if (y.some((m) => !ciecie(m) && poczatek(m.s, c.s))) { // maszyna podmieniła całą listę: te same rzeczy poznajemy po id albo po treści
-        for (const e of c.u) { const i = L.findIndex((q, n) => !usun.has(n) && (kluczEl(e) ? kluczEl(e) === kluczEl(q) : rowne(e, q))); if (i >= 0) usun.add(i); }
-        gdzie = Math.min(c.i, L.length);
-      } else {
-        const tu = ciecia.filter((m) => taSama(m.s, c.s)); gdzie = c.i;
-        for (const m of tu) { const km = m.i + m.u.length; if (km <= c.i && !(m.i === c.i && !m.u.length)) gdzie += m.w.length - m.u.length; else if (m.i < c.i && c.i < km) gdzie += m.i - c.i; }
-        c.u.forEach((_, n) => { let i = c.i + n; for (const m of tu) { const km = m.i + m.u.length; if (c.i + n >= km) i += m.w.length - m.u.length; else if (c.i + n >= m.i) { i = -1; break; } } if (i >= 0 && i < L.length) usun.add(i); });
-      }
-      const w = c.w.filter((e) => !kluczEl(e) || !L.some((q, n) => !usun.has(n) && kluczEl(q) === kluczEl(e))); // ta sama rzecz nie stanie dwa razy
-      let wstawione = !w.length;
-      const idx = [...usun].sort((a, b) => a - b);
-      for (let i = 0; i < idx.length;) {
-        let j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
-        const od = idx[i], kon = idx[j] + 1, tutaj = !wstawione && gdzie >= od && gdzie <= kon;
-        r.push({ s, i: od, u: L.slice(od, kon), w: tutaj ? w : [] }); if (tutaj) wstawione = true; i = j + 1;
-      }
-      if (!wstawione) r.push({ s, i: gdzie, u: [], w });
+      w.push(k);
     }
+    return w;
+  }
+  function przemoz(x, y, sy) {
+    const r = [], listy = new Map();
+    for (const c of x) {
+      const s = terazJest(c.s, y, sy); if (!s) continue;
+      if (ciecie(c)) { const k = JSON.stringify(c.s); if (!listy.has(k)) listy.set(k, [s, []]); listy.get(k)[1].push(c); continue; }
+      if (!s.length) { if (!rowne(sy, c.j)) r.push({ s, b: sy, j: c.j }); continue; }
+      const nad = wez(sy, s.slice(0, -1)), k = s[s.length - 1]; if (lista(nad) ? !(k < nad.length) : !obiekt(nad)) continue;
+      const jest = ma(nad, k); if (ma(c, 'j') ? jest && rowne(nad[k], c.j) : !jest) continue;
+      const o = { s }; if (jest) o.b = nad[k]; if (ma(c, 'j')) o.j = c.j; if (ma(c, 'po')) o.po = c.po; r.push(o);
+    }
+    for (const [s, moje] of listy.values()) przemozListe(moje, s, y, sy, r);
     return r;
+  }
+  // Wszystkie cięcia jednej listy razem, bo przestawienie rzeczy to dwa cięcia. Rzecz z id stoi na końcu raz i z dzisiejszą treścią; przestawiana,
+  // której już nie ma, nie wraca; dokładana, która już stoi, nie staje drugi raz.
+  function przemozListe(moje, s, y, sy, r) {
+    const L = wez(sy, s), stara = moje[0].s; if (!lista(L)) return;
+    const usun = new Set(), wst = [], brane = new Set(), skad = new Map(), podmiana = y.some((m) => !ciecie(m) && poczatek(m.s, stara));
+    for (const c of moje) {
+      c.u.forEach((e, n) => {
+        const id = kluczEl(e); if (id) brane.add(id);
+        const m = podmiana ? null : terazJest([...stara, c.i + n], y, sy), i = podmiana ? L.findIndex((q, j) => !usun.has(j) && (id ? id === kluczEl(q) : rowne(e, q))) : m ? m[m.length - 1] : -1;
+        if (i >= 0 && i < L.length) { usun.add(i); if (id) skad.set(id, [e, L[i]]); }
+      });
+      let g = c.i;
+      if (!podmiana) for (const m of y) {
+        if (!ciecie(m) || !taSama(m.s, stara)) continue;
+        const km = m.i + m.u.length;
+        if (km <= c.i && (m.u.length || c.u.length || m.i < c.i)) g += m.w.length - m.u.length; else if (m.i < c.i && c.i < km) g += m.i - c.i;
+      }
+      if (c.w.length) wst.push([Math.max(0, Math.min(g, L.length)), c.w]);
+    }
+    const stoi = new Set(L.filter((_, i) => !usun.has(i)).map(kluczEl).filter(Boolean)), wchodzi = new Map();
+    wst.sort((p, q) => p[0] - q[0]).forEach(([g, w]) => {
+      if (!wchodzi.has(g)) wchodzi.set(g, []);
+      for (const e of w) {
+        const id = kluczEl(e), d = id && skad.get(id);
+        if (id && (stoi.has(id) || (brane.has(id) && !d))) continue;
+        if (id) stoi.add(id);
+        wchodzi.get(g).push(d ? zastosuj(d[1], przemoz(roznica(d[0], e), roznica(d[0], d[1]), d[1])) : e);
+      }
+    });
+    // Łatka powstaje wprost z tego, co wyszło i co weszło, a nie z porównania obu list: przestawione „a” ma zostać przestawieniem „a”, bo inaczej
+    // wyglądałoby na ruszenie rzeczy, której nikt nie ruszył. Co wraca na swoje miejsce, zostaje na nim ze zmianą w środku.
+    for (const [g, w] of wchodzi) {
+      const zostaje = (e, od, co) => { for (let i = od; usun.has(i); i += co) if (kluczEl(e) ? kluczEl(e) === kluczEl(L[i]) : rowne(e, L[i])) { usun.delete(i); roznica(L[i], e, [...s, i], r); return true; } return false; };
+      while (w.length && zostaje(w[0], g - 1, -1)) w.shift();
+      while (w.length && zostaje(w[w.length - 1], g, 1)) w.pop();
+      if (w.length) r.push({ s, i: g, u: [], w });
+    }
+    for (let i = 0; i < L.length; i++) if (usun.has(i)) { const od = i; while (usun.has(i + 1) && !(wchodzi.get(i + 1) || []).length) i++; r.push({ s, i: od, u: L.slice(od, i + 1), w: [] }); }
   }
 
   // --- adres części, który przeżywa przesunięcia: element z własnym id nazywa się #id, nie numerem (chyba że ktoś skopiował go razem z id) ---
@@ -288,8 +343,9 @@ export function silnikPracy() {
       cofniete = n;
     }
     // samo: zmiana maszyny. po: przyszła po geście, bez ręki (rozpęd, wynik liczony w tle); należy do niego, a gdy jego krok jest już cofnięty
-    // albo leży pod cudzym, jest tylko echem i nie robi nowego. obok: to, co krok niesie poza stanem (połączenie), do oddania przy cofnięciu
-    function zmien({ nowy, latka, nazwa = '', kto = 'ja', kiedy = 0, ciag = null, po = false, samo = false, obok = null }) {
+    // albo leży pod cudzym, jest tylko echem i nie robi nowego. obok: to, co krok niesie poza stanem (połączenie), do oddania przy cofnięciu.
+    // skad: czyja to wersja, gdy krok przyszedł z zewnątrz (strona Jaskini poznaje po tym ten sam krok w dwóch kartach)
+    function zmien({ nowy, latka, nazwa = '', kto = 'ja', kiedy = 0, ciag = null, po = false, samo = false, obok = null, skad = null }) {
       const l = latka || roznica(stan, nowy);
       if (!l.length && !obok) return null;
       if (samo) { maszyna(l); return { latka: l, krok: null }; }
@@ -306,7 +362,7 @@ export function silnikPracy() {
         if (w) warstwa(roznica(bez, stan), bez);
       } else {
         if (cofniete.some((c) => c.kto === kto)) { cofniete = []; cofBaza = stan; }
-        kroki.push({ nr: ++nr, nazwa: imie(l, ''), kto, kiedy, latka: l, ciag, ...(obok ? { obok } : {}) }); przed = { nr, stan: stary };
+        kroki.push({ nr: ++nr, nazwa: imie(l, ''), kto, kiedy, latka: l, ciag, ...(obok ? { obok } : {}), ...(skad ? { skad } : {}) }); przed = { nr, stan: stary };
         let od = kroki.length - 1, r = 0, ile = 1; // wagę liczymy raz na krok, gdy zaczyna się następny
         while (od > 0 && (r += waga(kroki[od - 1].latka)) <= WAGA_KROKOW && (kroki[od - 1].m || ile++ < KROKOW)) od--;
         while (kroki[od].m) od++; // co leży pod pierwszym krokiem, jest początkiem
@@ -348,26 +404,66 @@ export function silnikPracy() {
       return { krok: krokInfo(c), latki: c.latka.length ? [c.latka] : [], obok: c.obok ? [c.obok] : [] };
     }
     // cudza wersja całości, wyrosła ze stanu `baza` (albo gotowa łatka na nim): wchodzi tylko to, co ona naprawdę zmieniła; gdzie oboje, zostaje moje
-    function przyjmij({ baza, nowy, latka, ...o }) {
-      const p = przenies(latka || roznica(baza, nowy), roznica(baza, stan));
-      return { sporne: p.sporne, zmiana: p.latka.length ? zmien({ ...o, latka: p.latka }) : null };
+    // moje: na czym cudza wersja ma stanąć, gdy nie na dzisiejszym stanie (strona podaje pracę bez tego, co dołożyła tu maszyna); reszta ustępuje
+    function przyjmij({ baza, nowy, latka, moje = stan, ...o }) {
+      const y = roznica(baza, moje), x = razNaListach(latka || roznica(baza, nowy), y), p = przenies(x.latka, y), l = moje === stan ? p.latka : roznica(stan, zastosuj(moje, p.latka));
+      return { sporne: [...p.sporne, ...x.sporne], zmiana: l.length ? zmien({ ...o, latka: l }) : null };
     }
-    // Druga karta zapisała tę samą pracę, gdy tu coś powstawało. Jej zapis jest podłożem, a na nim staje to, co przybyło tutaj od wspólnej
-    // chwili (`znak` z tamtej chwili): ręka wygrywa i jej gest idzie dalej tym samym krokiem, maszyna ustępuje.
-    const znak = () => { const o = kroki.filter((k) => !k.m).pop(); return { stan, nr: o ? o.nr : 0, latka: o ? o.latka : null }; };
-    function scal(z, od) {
-      const nd = dokument(z), x = roznica(od.stan, stan); if (!x.length) return nd;
-      const o = kroki.filter((k) => !k.m).pop(), moj = o && (o.nr > od.nr || (o.nr === od.nr && o.latka !== od.latka)) ? o : null, cofniety = !moj && od.nr && !kroki.some((k) => k.nr === od.nr);
-      const y = roznica(od.stan, nd.stan), l = moj || cofniety ? przemoz(x, y, nd.stan) : przenies(x, y).latka;
-      if (l.length) nd.zmien(moj ? { latka: l, kto: moj.kto, nazwa: moj.nazwa, kiedy: moj.kiedy, ciag: moj.ciag } : { latka: l, samo: true });
+    // Rzecz z tym samym id dołożona z obu stron to jedna rzecz i stoi raz, ta moja: agent czytał nowszą wersję, niż nazwał, i ma już to, co ja
+    // dołożyłem. Tylko dla cudzej wersji; dwie łatki tej samej pracy (cofanie) muszą się zgadzać co do miejsca i tam to jest spór.
+    function razNaListach(x, y) {
+      const klucz = (c, e) => { const id = kluczEl(e); return id && JSON.stringify([c.s, id]); }, zbierz = (l, pole) => new Map(l.filter(ciecie).flatMap((c) => c[pole].map((e) => [klucz(c, e), e])).filter(([k]) => k));
+      const moje = zbierz(y, 'w'), bierze = zbierz(x, 'u'), sporne = [];
+      const latka2 = x.flatMap((c) => {
+        if (!ciecie(c)) return [c];
+        const w = c.w.filter((e) => { const k = klucz(c, e); if (!k || !moje.has(k) || bierze.has(k)) return true; if (!rowne(moje.get(k), e)) sporne.push({ s: c.s, i: c.i, u: [], w: [e] }); return false; });
+        // rzeczy z id wchodzą i wychodzą osobno: spór o jedną zabraną nie zatrzymuje tej, która stanęła obok niej
+        if (![...c.u, ...w].every(kluczEl)) return w.length || c.u.length ? [{ ...c, w }] : [];
+        return [...(w.length ? [{ s: c.s, i: c.i, u: [], w }] : []), ...c.u.map((e, n) => ({ s: c.s, i: c.i + n, u: [e], w: [] }))];
+      });
+      return { latka: latka2, sporne };
+    }
+    // Co wydarzyło się tutaj od chwili `od` (znak z tamtej chwili), po kolei: { a, b, k } to stan przed, stan po i krok, którym to było. Bez kroku:
+    // maszyna. `cofa`: krok, którego tu już nie ma, bo go cofnięto.
+    const znak = () => ({ stan, kroki: kroki.slice(), nr });
+    function odChwili(od) {
+      const wsp = dokument(od), moje = new Set(kroki.map((k) => k.nr)), l = [];
+      let twardo = false; // cofnięcia nie udało się powtórzyć krok po kroku: idzie wtedy razem z resztą różnicy
+      for (const k of wsp.kroki.reverse()) if (!moje.has(k.nr)) { const a = wsp.stan; if (wsp.cofnij({ nr: k.nr }).spor) twardo = true; else l.push({ a, b: wsp.stan, cofa: k }); }
+      const bylo = wsp.zapis().kroki, znane = new Set(bylo.map((k) => k.nr)), ost = bylo.filter((k) => !k.m).pop(); // z dawnych kroków tylko ostatni mógł pójść dalej
+      const i = kroki.findIndex((k) => !k.m && (!znane.has(k.nr) || (k.nr === ost.nr && !rowne(ost.latka, k.latka)))), nowe = i < 0 ? [] : kroki.slice(i), st = [stan];
+      for (let j = nowe.length - 1; j >= 0; j--) st.unshift(zastosuj(st[0], odwroc(nowe[j].latka)));
+      if (nowe.length && znane.has(nowe[0].nr)) { // gest zaczęty przed tamtą chwilą idzie dalej: osobno to, co doszło z ręki, a osobno to, co w jego trakcie napisała maszyna
+        const pod = bylo.length && bylo[bylo.length - 1].m ? bylo[bylo.length - 1].latka : [], bez = zastosuj(wsp.stan, odwroc(pod)), po = st[1];
+        l.push({ a: bez, b: po, k: nowe.shift() }); st.shift(); st[0] = zastosuj(po, przenies(pod, roznica(bez, po)).latka);
+        if (!(nowe.length && nowe[0].m)) { l.push({ a: st[0], b: po, k: null }); st[0] = po; }
+      } else l.push({ a: wsp.stan, b: st[0], k: null, twardo });
+      nowe.forEach((k, j) => l.push({ a: st[j], b: st[j + 1], k: k.m ? null : k }));
+      return l;
+    }
+    // Druga karta zapisała tę samą pracę, gdy tu coś powstawało. Jej zapis jest podłożem, a na nim staje to, co wydarzyło się tutaj od wspólnej
+    // chwili: cofnięte tu kroki cofają się i tam, nowe stają jako te same kroki i wygrywają, maszyna ustępuje. `maJuz`: krok, który przyszedł
+    // z zewnątrz do obu kart, stoi raz.
+    function scal(z, od, maJuz = () => false) {
+      const nd = dokument(z), ten = (k) => (q) => q.nr === k.nr && q.kto === k.kto && q.nazwa === k.nazwa;
+      for (let { a, b, k, cofa, twardo } of odChwili(od)) {
+        if (cofa) { if (!nd.kroki.some(ten(cofa))) continue; if (!nd.cofnij({ nr: cofa.nr }).spor) continue; twardo = true; }
+        if (k && maJuz(k)) continue;
+        const g = nd.cofniete.pop(); if (k && g && ten(k)(g)) { nd.ponow(); k = null; twardo = true; } // tu ponowiony, tam jeszcze czekał na ponowienie
+        const x = roznica(a, b), y = roznica(a, nd.stan), l = k || twardo ? przemoz(x, y, nd.stan) : przenies(x, y).latka;
+        if (l.length || (k && k.obok)) nd.zmien(k ? { ...k, latka: l } : { latka: l, samo: true });
+      }
       return nd;
     }
-    return { zmien, cofnij, ponow, przyjmij, znak, scal,
+    return { zmien, cofnij, ponow, przyjmij, znak, odChwili, scal,
       get stan() { return stan; }, get kroki() { return kroki.filter((k) => !k.m).map(krokInfo); }, get cofniete() { return cofniete.map(krokInfo); },
       zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki: kroki.slice(), cofniete: cofniete.slice() }; } };
   }
 
-  return { rowne, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
+  // kawałki z `odChwili` położone na innym stanie tej samej pracy: wygrywają z tym, co tam stoi
+  const dopisz = (l, r) => l.reduce((s, { a, b }) => zastosuj(s, przemoz(roznica(a, b), roznica(a, s), s)), r);
+
+  return { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
 }
 
-export const { rowne, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument } = silnikPracy();
+export const { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument } = silnikPracy();

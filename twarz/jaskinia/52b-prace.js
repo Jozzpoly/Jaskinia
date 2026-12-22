@@ -139,6 +139,16 @@ function pracaPelna(id, wersja) {
   PRACE.pelne.set(k, p);
   return p;
 }
+/* the features of one former version, without the thing around it: a version never changes, so it is asked for once */
+const PRACE_WERSJE = new Map();
+function pracaWersja(id, wersja) {
+  const k = id + '/' + wersja;
+  if (!PRACE_WERSJE.has(k)) {
+    const p = fetch(new URL('/api/srodowisko/wersja?id=' + encodeURIComponent(id) + '&akt=' + wersja, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.json() : null)).then(d => (d && d.wersja && d.wersja.cechy) || null).catch(() => null);
+    p.then(c => { if (!c) PRACE_WERSJE.delete(k); }); PRACE_WERSJE.set(k, p); if (PRACE_WERSJE.size > 80) PRACE_WERSJE.delete(PRACE_WERSJE.keys().next().value);
+  }
+  return PRACE_WERSJE.get(k);
+}
 const pracaObrazOk = (o) => typeof o === 'string' && o.length <= 48000 && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(o);
 function pracaObraz(p, cls) {
   const box = h('span', { class: 'pr-ob ' + (cls || ''), 'aria-hidden': 'true' }, icon('t_praca', 20));

@@ -11,29 +11,35 @@ import { silnikPracy } from '../public/praca-zywa.mjs';
 
 export function klientPracy(S) {
   var jk = window.jk; if (!jk || jk.praca) return;
-  var gest = Date.now(), trzyma = false, ost = 0, ostN = null, reka = 0, klawisze = false, bezRekiOd = 0, maszynowe = {}, odpowiada = false, prace = [];
+  var gest = Date.now(), trzyma = false, ost = 0, ostN = null, reka = 0, klawisze = false, bezRekiOd = 0, maszynowe = {}, odpowiada = false, rozkaz = false, skad = null, ciagnie = false, pisze = false, prace = [];
   function dotyk() { reka = Date.now(); bezRekiOd = 0; }
   // czy właśnie teraz obsługujemy ruch człowieka: przeglądarka sama mówi, w jakim zdarzeniu jesteśmy. Tyknięcie zegara w środku pociągnięcia nie
   // jest w żadnym, a najechanie bez wciśniętego guzika nie jest ruchem
-  function wReku() { var e = window.event; return !!e && e.isTrusted !== false && /^(pointer|mouse|touch|key|click|dblclick|auxclick|contextmenu|wheel|input|beforeinput|change|drag|drop|paste|cut|submit)/.test(e.type) && !(/^(pointer|mouse)(move|over|enter|out|leave)$/.test(e.type) && !e.buttons); }
+  function wReku() { if (rozkaz) return true; var e = window.event; return !!e && e.isTrusted !== false && /^(pointer|mouse|touch|key|click|dblclick|auxclick|contextmenu|wheel|input|beforeinput|change|drag|drop|paste|cut|submit)/.test(e.type) && !(/^(pointer|mouse)(move|over|enter|out|leave)$/.test(e.type) && !e.buttons); }
   // „ręka jest u mnie”: przejścia z ramki do ramki strona nad nimi nie widzi, a od niego zależy, na co patrzy „Pod ręką” i co cofa Ctrl+Z
-  addEventListener('pointerdown', function () { gest++; trzyma = true; klawisze = false; dotyk(); jk.mow('praca', { co: 'dotyk' }); }, true);
+  addEventListener('pointerdown', function (e) { gest++; trzyma = true; skad = e; ciagnie = pisze = false; klawisze = false; dotyk(); jk.mow('praca', { co: 'dotyk' }); }, true);
   function puszcza() { dotyk(); if (trzyma) setTimeout(function () { trzyma = false; }, 0); }
   ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, puszcza, true); });
   // puszczenie poza oknem przeglądarki tu nie dochodzi: poznajemy je po ruchu bez wciśniętego guzika. Nie po „blur”: klawiatura potrafi przejść
   // z ramki do ramki w środku pociągnięcia i jeden gest stawał się dwoma krokami (ręka, 22 XII)
-  addEventListener('pointermove', function (e) { if (trzyma) { if (e.buttons) dotyk(); else puszcza(); } }, true);
+  addEventListener('pointermove', function (e) { if (trzyma) { if (e.buttons) { if (!(Math.hypot(e.clientX - skad.clientX, e.clientY - skad.clientY) < 3)) ciagnie = true; dotyk(); } else puszcza(); } }, true);
   // Ctrl+Z i inne skróty nie są gestem w tym narzędziu: po nich dalej trwa to, co było (echo cofniętego nie może wyglądać jak nowy ruch)
   ['keydown', 'wheel', 'input', 'change', 'drop', 'paste'].forEach(function (n) { addEventListener(n, function (e) { if (n === 'keydown' && (e.ctrlKey || e.metaKey)) return; dotyk(); if (!trzyma && !klawisze) { klawisze = true; gest++; } }, { capture: true, passive: true }); });
   function ciag(n) { if (wReku()) { var t = Date.now(); if (!trzyma && (t - ost > 700 || n !== ostN)) gest++; ost = t; ostN = n; } return 'g' + gest; }
+  // guzik w nagłówku okna, pozycja menu i odpowiedź na pytanie to też ręka, tylko przychodzi wiadomością od Jaskini
+  function polecenie() { gest++; klawisze = false; dotyk(); rozkaz = true; setTimeout(function () { rozkaz = false; }, 0); }
+  jk.na('narzedzie', polecenie);
+  var pytaj = jk.pytaj; jk.pytaj = function (t) { var q = pytaj.apply(jk, arguments); return t === 'menu' || t === 'ask' ? q.then(function (x) { polecenie(); return x; }) : q; };
   function miejsce(o) { return o.s.map(function (k) { return typeof k === 'number' ? '*' : k; }).join('.') + ('i' in o ? '[]' : ''); }
   // Czy tę zmianę zrobiła maszyna, choć autor napisał p.zmien. Mylimy się na korzyść ręki: krok, w którym utknęło parę tyknięć, dalej się cofa, a
   // miasto, które rośnie po kliknięciu przez kilkanaście sekund, musi zniknąć całe. Maszyną jest więc to, co pisze, zanim ktokolwiek tu coś ruszył;
   // co przyszło w odpowiedzi na cudzą zmianę (przeliczona suma); co idzie bez ręki dłużej niż 20 s; i każde miejsce już tak poznane, póki tyka dalej.
   function maszyna(l) {
-    if (wReku()) { l.forEach(function (o) { delete maszynowe[miejsce(o)]; }); return false; }
+    if (wReku()) { pisze = true; l.forEach(function (o) { delete maszynowe[miejsce(o)]; }); return false; }
     var t = Date.now(), m = l.map(function (o) { var k = miejsce(o), x = maszynowe[k] || (maszynowe[k] = { n: 0, t: t }); if (t - x.t > 3000) x.n = 0; return x; });
-    var tak = odpowiada || m.every(function (x) { return x.n > 2; });
+    var znane = m.every(function (x) { return x.n > 2; }); if (trzyma && !znane) pisze = true;
+    // ciągnie, a w tym geście nikt nie pisze z ręki osobno: pewnie jedna pętla rusza i fizykę, i to, co on trzyma. Wtedy to jego ruch
+    var tak = odpowiada || (znane && (!trzyma || pisze || !ciagnie));
     if (!tak && !trzyma) { if (!reka) tak = true; else if (!bezRekiOd) bezRekiOd = t; else tak = t - bezRekiOd > 20000; }
     m.forEach(function (x) { if (tak && !odpowiada) x.n++; x.t = t; });
     return tak;

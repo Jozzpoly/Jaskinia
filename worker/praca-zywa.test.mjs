@@ -245,3 +245,21 @@ test('PZ8. szkic znaczy to samo co pełna kopia, dawnego stanu nie rusza, a czeg
   assert.ok(te / wszystkich > 0.5, te / wszystkich); const s = zam({ a: { x: 1 }, b: { y: 1 } }); assert.equal(szkic(s, (q) => { q.a.x; q.a.x = 1; }).nowy, s, 'bez zmiany to ten sam stan'); assert.equal(szkic(s, (q) => { q.a.x = 2; }).nowy.b, s.b);
   assert.deepEqual([szkic(s, (q) => ({ ...q, c: 1 })).oddane, szkic(s, (q) => q.a).oddane, szkic(s, (q) => q).ten], [{ a: { x: 1 }, b: { y: 1 }, c: 1 }, undefined, true]);
 });
+
+test('PZ9. dwie ręce przestawiają te same rzeczy: każda stoi najwyżej raz, spór widać z obu stron, a gdy ręka ma wygrać, wygrywa cała', () => {
+  let n = 0, zgodne = 0, sporne = 0; const ids = (s) => s.l.map((e) => e.id), raz = (s) => new Set(ids(s)).size === s.l.length;
+  const ruch = (r, s) => { s = structuredClone(s); const l = s.l, t = r.ile(6), i = r.ile(l.length || 1); if (t === 0 || !l.length) l.splice(r.ile(l.length + 1), 0, { id: 'n' + ++n, x: 0 }); else if (t === 1) l.splice(i, 1 + r.ile(2)); else if (t < 4) { const [e] = l.splice(i, 1); l.splice(r.ile(l.length + 1), 0, e); } else if (t === 4) l[i].x = r.ile(50); else { const e = l.splice(i, 2); l.splice(r.ile(l.length + 1), 0, ...e); } return s; };
+  for (let z = 1; z <= ILE(12000); z++) {
+    const r = los(z), a = { l: Array.from({ length: 2 + r.ile(5) }, (_, i) => ({ id: 'abcdefg'[i], x: 0 })) }, k = (s, m) => { for (let i = 0; i < m; i++) s = ruch(r, s); return s; }, moje = k(a, 1 + r.ile(3)), jego = k(a, 1 + r.ile(3)), x = roznica(a, moje), y = roznica(a, jego), gdzie = `ziarno ${z}: ${ids(a).join('')} ja ${ids(moje).join(' ')} on ${ids(jego).join(' ')}`;
+    const py = przenies(y, x), px = przenies(x, y, 'przed'), w1 = zastosuj(moje, py.latka), w2 = zastosuj(jego, px.latka); assert.ok(raz(w1) && raz(w2), gdzie); assert.equal(!!py.sporne.length, !!px.sporne.length, gdzie); if (py.sporne.length) sporne++; else { zgodne++; assert.ok(rowne(w1, w2), gdzie); }
+    const m = zastosuj(jego, przemoz(x, y, jego)); assert.ok(raz(m), gdzie); const A = ids(a), M = ids(moje), J = ids(jego), W = ids(m);
+    for (const e of M) if (!A.includes(e)) assert.ok(W.includes(e), 'moje dołożone stoi; ' + gdzie); for (const e of A) if (!M.includes(e)) assert.ok(!W.includes(e), 'moje zabrane nie wraca; ' + gdzie); for (const e of J) if (M.includes(e) || !A.includes(e)) assert.ok(W.includes(e), 'jego zostaje; ' + gdzie);
+  }
+  assert.ok(zgodne > sporne / 2 && sporne > ILE(12000) / 10, `próba sprawdza oba przypadki: ${zgodne}, ${sporne}`);
+});
+
+test('PZ10. cudza wersja: rzecz, którą mamy już obaj, stoi raz i jest moja, a spór o jedną zabraną nie zatrzymuje tej, która stanęła obok', () => {
+  const l = (...k) => ({ l: k.map((id) => (typeof id === 'string' ? { id, x: 0 } : id)) }), d = dokument({ stan: l('a', 'b') }); d.zmien({ nowy: l('a', 'b', 'c'), kto: 'ja' }); d.zmien({ nowy: l({ id: 'a', x: 5 }, 'b', 'c'), kto: 'ja' });
+  // agent czytał już wersję z „c”, a nazwał dawniejszą; „a” zabrał, a w jego miejscu postawił „n”
+  const r = d.przyjmij({ baza: l('a', 'b'), nowy: l('n', 'b', 'c', 'm'), kto: 'Muse', nazwa: 'nowe' }); assert.deepEqual([d.stan.l.map((e) => e.id + e.x), r.sporne.length, d.kroki.at(-1).nazwa], [['n0', 'a5', 'b0', 'c0', 'm0'], 1, 'nowe']); d.cofnij({ nr: d.kroki.at(-1).nr }); assert.deepEqual(d.stan.l.map((e) => e.id + e.x), ['a5', 'b0', 'c0']);
+});

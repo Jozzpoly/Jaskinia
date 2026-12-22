@@ -43,6 +43,7 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     praceLista: (gosc) => (PRACE.lista || []).filter((r) => r.cechy.gosc === gosc).map((r) => ({ id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa, opis: r.cechy.opis, z: r.cechy.z || null, jego: r.utworzyl === 'jozz', od: r.utworzyl })).reverse(),
     pracaHistoria: async (i) => (D.milczy || !D.rzeczy.get(i) ? [] : [...D.rzeczy.get(i).wersje.keys()].sort((a, b) => b - a)),
     pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && r.wersje.get(w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
+    pracaWersja: async (i, w) => { const r = D.rzeczy.get(i), c = !D.milczy && r && r.wersje.get(w); return c ? kopia(c) : null; },
     fetch: async (_, o) => { if (D.milczy) throw new Error('sieć'); const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) }; } };
   const S = new Function(...Object.keys(g), KOD + '\nreturn { zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
   return { S, D, L, dysk, slowa, powiedziane, otworz: (poczatek) => S.zywaOtworz(e, { poczatek, nazwa: 'Paleta', opis: {} }),
