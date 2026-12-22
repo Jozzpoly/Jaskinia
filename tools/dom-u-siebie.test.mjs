@@ -44,3 +44,26 @@ test('dom u siebie: gość czyta, właściciel wchodzi jednym adresem, zapisany 
   } finally { await dom.zamknij(); }
   assert.equal(globalThis.fetch, siecPrzed, 'po zamknięciu sieć wraca do poprzedniego stanu');
 });
+
+test('dom u siebie z siecią: wersje do zagrania stoją od razu, z nazwą i datą, a dom wychodzi tylko po to, co publiczne', { timeout: 120000 }, async () => {
+  const prawdziwy = globalThis.fetch, wyszlo = [], nowa = 'a'.repeat(40), stara = 'b'.repeat(40);
+  const plik = { estate: { generated: '2026-12-20T08:00:00Z', generated_ts: 1797753600, totals: {}, coverage: {} }, families: [], repos: [{ name: 'JV-Box3D-Web-experiment', private: false, default: 'main', branches: [], empty: true, pages: 'https://jozzpoly.github.io/JV-Box3D-Web-experiment/', url: 'https://github.com/Jozzpoly/JV-Box3D-Web-experiment' }] };
+  globalThis.fetch = async (co, opcje = {}) => {
+    const adres = String(co instanceof Request ? co.url : co);
+    if (adres.startsWith('http://127.0.0.1')) return prawdziwy(co, opcje);
+    const u = new URL(adres);
+    wyszlo.push(`${opcje.method || 'GET'} ${u.hostname}`);
+    assert.equal(new Headers(opcje.headers).get('authorization'), null, 'żaden klucz nie wychodzi');
+    if (adres.endsWith('/library.json')) return Response.json(plik);
+    if (u.hostname === 'raw.githubusercontent.com') return Response.json({ schema: 'JV_POINTER', sourceCommit: nowa, history: [stara] });
+    if (u.hostname === 'api.github.com') return Response.json([{ commit: { message: 'preview: window at aaaaaaa (miększe zawieszenie)', committer: { date: '2026-12-19T10:00:00Z' } } }]);
+    return new Response(null, { status: 200 });
+  };
+  let dom = null;
+  try {
+    dom = await postaw({ port: 0, katalog: null });
+    const jv = (await (await fetch(dom.adres + '/api/srodowisko/jaskinia')).json()).repos.find((r) => r.name === 'JV-Box3D-Web-experiment');
+    assert.deepEqual(jv.wersje.map((v) => [v.commit, v.nazwa, v.kiedy, v.stan]), [[nowa, 'miększe zawieszenie', '2026-12-19T10:00:00Z', 'zywa'], [stara, 'wersja bbbbbbb', undefined, 'zywa']]);
+    assert.deepEqual(wyszlo.sort(), ['GET api.github.com', 'GET jozzpoly.github.io', 'GET raw.githubusercontent.com', 'HEAD jozzpoly.github.io', 'HEAD jozzpoly.github.io']);
+  } finally { await dom?.zamknij(); globalThis.fetch = prawdziwy; }
+});

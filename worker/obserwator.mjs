@@ -41,7 +41,7 @@ export const PREFIKS_PLIKU = 'Plik faktów starej Jaskini';
 const KURSOR = 'obserwator:kursor'; // pełna nazwa ostatniego repozytorium, któremu sprawdzono gałęzie; 0 = zacznij od początku
 const SPOKOJNY_PLIK = 'obserwator:spokojny-plik'; // wiek pliku, który obserwator przeszedł już całym kołem bez żadnej zmiany
 const KOLO = 'obserwator:kolo'; // ile zmian zapisano w bieżącym kole gałęzi: koło bez zmian to koło spokojne
-const PROBA = 'obserwator:proba'; // ostatnia próba (także nieudana): czas, stan i skrót luk, żeby awaria była widoczna
+export const PROBA = 'obserwator:proba'; // ostatnia próba (także nieudana): czas, stan i skrót luk, żeby awaria była widoczna
 const STRON_GALEZI = 3;
 // Kiedy GraphQL ostatnio potwierdził fakty repozytorium i jego gałęzi (JSON {pełna nazwa: ms}); potwierdzenie bez zmiany treści
 // nie robi wersji rzeczy, więc jego czas trzymamy w meta. Świeże potwierdzenie (do 6 godzin) chroni przed cofnięciem do pliku.

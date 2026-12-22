@@ -865,7 +865,8 @@ function playStrip() {
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
         h('div', { class: 'pt-meta' },
           h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
-          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) })),
+          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
+          newestVersion(r)),
         playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
     })));
 }
@@ -1217,13 +1218,13 @@ function tylkoWKarcie(r) {
   return stronaAdresu(r.pages) !== stronaAdresu(location.href);
 }
 function playA(r, attrs, ...kids) {
-  const a = h('a', Object.assign({ href: r.pages, target: '_blank', rel: 'noopener' }, attrs), ...kids);
+  const a = h('a', Object.assign({ href: adresGry(r), target: '_blank', rel: 'noopener' }, attrs), ...kids);
   a.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+click: the browser's new tab, as everywhere
     // Jaskinia decides: the game window when self-hosted (Shift: a new window beside); otherwise the link opens a new tab
     if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: adresGry(r) })); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
   // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
   // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
@@ -1255,6 +1256,82 @@ function openPlayer(r) {
   document.addEventListener('keydown', onKey, true);
   box.querySelector('header button')?.focus();
 }
+/* Wersje do zagrania (N5, 11 XII 2026): rzeczy wersja/1, które dom kładzie sam z pliku-wskaźnika projektu (worker/wersje.mjs),
+   w dokumencie jako r.wersje, od najnowszej. Klik gra wersję tak jak „Zagraj” (w Jaskini: w oknie gry), dwa okienka na jej końcu
+   albo Shift stawiają ją obok tej, która już gra, Ctrl otwiera nową kartę. Wersja, której adres przestał odpowiadać, jest
+   przekreślona i mówi dlaczego. Projekt bez wersji nie dostaje rzędu.
+   „Zagraj” gra najnowszą, która odpowiada (22 XII 2026). Jozz, 21 XI: „Ja nadal mam jakąś starą wersje […] jest zagraj, nie ma ani
+   suwaków ani ab”, a miesiąc później zielony guzik przy JV Web dalej otwierał stronę główną projektu: auto z 31 sierpnia, 59 zmian
+   za wersją, która stała obok. Strona główna stoi na końcu rzędu, bo to z nią porównuje się nowe. */
+function versionsOf(r) {
+  return Array.isArray(r && r.wersje) ? r.wersje.filter(v => v && typeof v.adres === 'string' && /^https:\/\//.test(v.adres) && typeof v.commit === 'string') : [];
+}
+/* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
+const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
+const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
+/* wersje, o których wiadomo, że odpowiadają; dopiero gdy żadnej takiej nie ma, te jeszcze niesprawdzone (pierwsze pytanie o stronę
+   bywa odrzucone, a „Zagraj” ma wtedy dać poprzednią, która działa) */
+function verPewne(r) { const vs = versionsOf(r), z = vs.filter(v => v.stan === 'zywa'); return z.length ? z : vs.filter(verGra); }
+function verDomyslna(r) { return verPewne(r)[0] || null; }
+function adresGry(r) { const v = verDomyslna(r); return v ? v.adres : r.pages; }
+function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
+function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
+function verPlayA(r, v, attrs, ...kids) { // v = null: strona główna projektu
+  const a = h('a', Object.assign({ href: v ? v.adres : r.pages, target: '_blank', rel: 'noopener', 'data-wersja': v ? v.commit : 'glowna' }, attrs), ...kids);
+  a.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+klik: nowa karta przeglądarki, jak wszędzie
+    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v ? v.commit : null, zOkna: a.closest('section.win')?.dataset.id }) === true) e.preventDefault(); return; }
+    if (e.shiftKey) return;
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, v ? { pages: v.adres, short: r.short + ' · ' + verLabel(v) } : {})); }
+  });
+  return a;
+}
+/* na kaflu „Do zagrania” najnowsza wersja mówi, z kiedy jest: to ją gra „Zagraj” obok */
+function newestVersion(r) {
+  const v = verDomyslna(r);
+  if (!v) return null;
+  const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
+  return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+}
+const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
+function versionsRow(r) {
+  const vs = versionsOf(r);
+  const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
+  if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
+  const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
+  const items = vs.map(v => {
+    const kiedy = verWhen(v), meta = kiedy ? h('span', { class: 'vr-m', text: kiedy }) : null, gdzie = `commit ${v.commit.slice(0, 7)} · ${v.adres}`;
+    if (v.stan === 'martwa') {
+      return h('li', { class: 'vr dead', title: 'Przekreślona: adres tej wersji przestał odpowiadać przy dwóch sprawdzeniach domu w odstępie kilku godzin' + (verSeen(v) ? '; stan ustalony ' + verSeen(v) : '') + '.\n' + gdzie },
+        h('s', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta),
+        h('span', { class: 'vr-why', text: 'przekreślona: ' + (v.powod || 'adres przestał odpowiadać') }));
+    }
+    if (verBuduje(v)) {
+      return h('li', { class: 'vr wait', title: 'Strona tej wersji jeszcze nie wstała. Dom zagląda do niej co dziesięć minut i da się w nią zagrać, gdy tylko odpowie.\n' + gdzie },
+        h('span', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta, h('span', { class: 'vr-new', text: 'buduje się' })));
+    }
+    // co dom wie o adresie: HEAD mówi tylko, że strona jest; czy gra działa, wie dopiero ręka
+    const stan = v.stan === 'zywa' ? 'Adres odpowiada' + (verSeen(v) ? ' (dom sprawdza raz na dobę, od ' + verSeen(v) + ' bez zmian)' : '') + '.' : 'Adresu jeszcze nie sprawdzono albo ostatnie sprawdzenie się nie udało.';
+    return h('li', { class: 'vr' + (v === najnowsza ? ' newest' : '') },
+      verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + stan + '\n' + gdzie },
+        playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, v === najnowsza ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null),
+      JASK ? verPlayA(r, v, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': `Zagraj obok: ${verLabel(v)}` }, besideIcon()) : null);
+  });
+  if (r.pages) items.push(h('li', { class: 'vr main' },
+    verPlayA(r, null, { class: 'vr-a', title: 'Strona główna projektu: to, co stoi pod jego publicznym adresem.\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + r.pages }, playIcon(), h('span', { class: 'vr-n', text: 'strona główna projektu' })),
+    JASK ? verPlayA(r, null, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': 'Zagraj obok: strona główna projektu' }, besideIcon()) : null));
+  const galaz = (vs.find(v => v.galaz) || {}).galaz;
+  return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
+    h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
+      h('span', { text: martwe ? `${vs.length - martwe} z ${vs.length} odpowiada` : String(vs.length) })),
+    h('ul', { class: 'vers-l' }, items),
+    galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-src', title: `To, co tu gra, nie musi stać na ${r.default}.`, text: `Budowane z gałęzi ${galaz}, nie z ${r.default}.` }) : null,
+    uwaga);
+}
+function besideIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('path', { d: 'M1.5 2.5h11v9h-11zM7 2.5v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 })); }
 function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
@@ -1282,6 +1359,7 @@ function repoView(r) {
           catch (err) { if (err?.code === 'unavailable' || err?.code === 'not_granted') { cap.comments = null; b.remove(); } toast('Komentarze są tu niedostępne.'); }
         }, text: 'Skomentuj' }) : null,
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
+      r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
         h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
@@ -2107,7 +2185,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {

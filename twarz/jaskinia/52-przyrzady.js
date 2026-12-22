@@ -230,11 +230,18 @@ function liveSlowo(e) {
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
   const wersja = [e.hello || e.gosc || r || e.title ? mowi : null, kod ? 'kod ' + kod[1] : liveAdres(e)].filter(Boolean).join(' · ').slice(0, 240);
+  // which version of the project he had under his hand and what the game said of itself just then: a drive of 21 Nov came back to us
+  // without its settings, and „ta lepsza” with no version hangs in the air. The version is the house's own thing (known by the address
+  // that runs), while `przyrzad` holds what the page says it is: two witnesses. It rides in the eye, not in `dotyczy`, so his talk
+  // about the project stays one talk.
+  const goly = a => String(a || '').split(/[?#]/)[0].replace(/\/*$/, '/'), v = r ? B.versionsOf(r).find(x => goly(x.adres) === goly(e.url)) : null;
+  const gra = { ...(v ? { wersja: v.id, commit: v.commit } : r && B.versionsOf(r).length && goly(r.pages) === goly(e.url) ? { wersja: 'glowna' } : {}), ...(r && !r.private && e.state && e.state.text ? { stan: e.state.text } : {}) }; // every guest reads the words: only his public worlds speak here
+  const zGra = Object.keys(gra).length ? { gra } : {};
   return { dotyczy: dom ? [dom] : [], nazwy: [nazwa], pominiete: '',
     przy: swoje || !dom ? nazwa : t('{0} (w domu leży przy: {1})', nazwa, (R[przyInnym] && R[przyInnym].short) || przyInnym),
     dolozOko: oko => {
-      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja } };
-      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja } };
+      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja, ...zGra } };
+      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja, ...zGra } };
     } };
 }
 /* </slowo-z-okna> */
@@ -456,7 +463,7 @@ function livePicker(c) {
       h('div', { class: 'jk-chips' }, recent.map(x => h('button', { class: 'jk-chip', type: 'button', title: x.url, onclick: () => go(x.url, x.title, x.project, x.gosc) }, icon('t_przyrzad', 14), x.title || hostOf(x.url))))) : null,
     guestSection(c, 'all'),
     h('section', null, h('h4', { text: t('Strony projektów') }),
-      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: r.pages, onclick: () => go(r.pages, r.short, r.name) }, sigil(r, 18), r.short)))),
+      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: B.adresGry(r), onclick: () => go(B.adresGry(r), r.short, r.name) }, sigil(r, 18), r.short)))),
     h('section', null, h('h4', { text: t('Inny adres') }),
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));

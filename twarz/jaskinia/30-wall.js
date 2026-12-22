@@ -1161,8 +1161,8 @@ function renderWall(box, c) {
         { head: r.short },
         { label: t('Karta projektu'), icon: 't_karta', act: () => { c.select(r.name); c.openType('karta', { free: true }); } },
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
-        r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-        r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+        r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); } } : null,
+        r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
         typeof chceZagrac === 'function' ? chceZagrac(r.name, at, n => c.select(n)) : null, // nothing to play: the wish, written
         // as at the Przestrzeń's tiles: a right click in a picked card speaks of all the picked ones
         picked.size > 1 && picked.has(k) ? wordAt([...picked].filter(x => x.startsWith('c:')).map(x => x.slice(2)), 'zaznaczone', at) : wordAt([r.name], 'rzecz', at),

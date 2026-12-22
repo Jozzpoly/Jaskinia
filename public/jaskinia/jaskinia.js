@@ -5002,7 +5002,8 @@ function playStrip() {
         playA(r, { class: 'pt-sig', tabindex: -1, 'aria-hidden': 'true', draggable: 'false' }, sigil(r, 48)),
         h('div', { class: 'pt-meta' },
           h('a', { class: 'pt-name', href: routeFor(r.name), text: r.short, draggable: 'false' }),
-          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) })),
+          h('span', { class: 'pt-sense' + (fixed ? '' : ' hyp'), title: fixed ? 'Twoje zdanie o tym świecie' : 'Zdanie zaproponował Claude. Ty decydujesz.', text: workLine(r) }),
+          newestVersion(r)),
         playA(r, { class: 'pt-play', 'aria-label': `Zagraj: ${r.short}`, draggable: 'false' }, playIcon(), 'Zagraj'));
     })));
 }
@@ -5354,13 +5355,13 @@ function tylkoWKarcie(r) {
   return stronaAdresu(r.pages) !== stronaAdresu(location.href);
 }
 function playA(r, attrs, ...kids) {
-  const a = h('a', Object.assign({ href: r.pages, target: '_blank', rel: 'noopener' }, attrs), ...kids);
+  const a = h('a', Object.assign({ href: adresGry(r), target: '_blank', rel: 'noopener' }, attrs), ...kids);
   a.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+click: the browser's new tab, as everywhere
     // Jaskinia decides: the game window when self-hosted (Shift: a new window beside); otherwise the link opens a new tab
     if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: adresGry(r) })); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
   // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
   // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
@@ -5392,6 +5393,82 @@ function openPlayer(r) {
   document.addEventListener('keydown', onKey, true);
   box.querySelector('header button')?.focus();
 }
+/* Wersje do zagrania (N5, 11 XII 2026): rzeczy wersja/1, które dom kładzie sam z pliku-wskaźnika projektu (worker/wersje.mjs),
+   w dokumencie jako r.wersje, od najnowszej. Klik gra wersję tak jak „Zagraj” (w Jaskini: w oknie gry), dwa okienka na jej końcu
+   albo Shift stawiają ją obok tej, która już gra, Ctrl otwiera nową kartę. Wersja, której adres przestał odpowiadać, jest
+   przekreślona i mówi dlaczego. Projekt bez wersji nie dostaje rzędu.
+   „Zagraj” gra najnowszą, która odpowiada (22 XII 2026). Jozz, 21 XI: „Ja nadal mam jakąś starą wersje […] jest zagraj, nie ma ani
+   suwaków ani ab”, a miesiąc później zielony guzik przy JV Web dalej otwierał stronę główną projektu: auto z 31 sierpnia, 59 zmian
+   za wersją, która stała obok. Strona główna stoi na końcu rzędu, bo to z nią porównuje się nowe. */
+function versionsOf(r) {
+  return Array.isArray(r && r.wersje) ? r.wersje.filter(v => v && typeof v.adres === 'string' && /^https:\/\//.test(v.adres) && typeof v.commit === 'string') : [];
+}
+/* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
+const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
+const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
+/* wersje, o których wiadomo, że odpowiadają; dopiero gdy żadnej takiej nie ma, te jeszcze niesprawdzone (pierwsze pytanie o stronę
+   bywa odrzucone, a „Zagraj” ma wtedy dać poprzednią, która działa) */
+function verPewne(r) { const vs = versionsOf(r), z = vs.filter(v => v.stan === 'zywa'); return z.length ? z : vs.filter(verGra); }
+function verDomyslna(r) { return verPewne(r)[0] || null; }
+function adresGry(r) { const v = verDomyslna(r); return v ? v.adres : r.pages; }
+function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
+function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
+function verPlayA(r, v, attrs, ...kids) { // v = null: strona główna projektu
+  const a = h('a', Object.assign({ href: v ? v.adres : r.pages, target: '_blank', rel: 'noopener', 'data-wersja': v ? v.commit : 'glowna' }, attrs), ...kids);
+  a.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+klik: nowa karta przeglądarki, jak wszędzie
+    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v ? v.commit : null, zOkna: a.closest('section.win')?.dataset.id }) === true) e.preventDefault(); return; }
+    if (e.shiftKey) return;
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, v ? { pages: v.adres, short: r.short + ' · ' + verLabel(v) } : {})); }
+  });
+  return a;
+}
+/* na kaflu „Do zagrania” najnowsza wersja mówi, z kiedy jest: to ją gra „Zagraj” obok */
+function newestVersion(r) {
+  const v = verDomyslna(r);
+  if (!v) return null;
+  const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
+  return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
+    playIcon(), h('b', { text: nowa ? 'Nowa wersja' : 'Najnowsza wersja' }), kiedy ? h('span', { text: kiedy }) : null);
+}
+const verSeen = v => { const t = Date.parse(v.sprawdzona || ''); return Number.isFinite(t) ? DTF.format(new Date(t)) : null; };
+function versionsRow(r) {
+  const vs = versionsOf(r);
+  const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
+  if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
+  const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
+  const items = vs.map(v => {
+    const kiedy = verWhen(v), meta = kiedy ? h('span', { class: 'vr-m', text: kiedy }) : null, gdzie = `commit ${v.commit.slice(0, 7)} · ${v.adres}`;
+    if (v.stan === 'martwa') {
+      return h('li', { class: 'vr dead', title: 'Przekreślona: adres tej wersji przestał odpowiadać przy dwóch sprawdzeniach domu w odstępie kilku godzin' + (verSeen(v) ? '; stan ustalony ' + verSeen(v) : '') + '.\n' + gdzie },
+        h('s', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta),
+        h('span', { class: 'vr-why', text: 'przekreślona: ' + (v.powod || 'adres przestał odpowiadać') }));
+    }
+    if (verBuduje(v)) {
+      return h('li', { class: 'vr wait', title: 'Strona tej wersji jeszcze nie wstała. Dom zagląda do niej co dziesięć minut i da się w nią zagrać, gdy tylko odpowie.\n' + gdzie },
+        h('span', { class: 'vr-a' }, h('span', { class: 'vr-n', text: verLabel(v) }), meta, h('span', { class: 'vr-new', text: 'buduje się' })));
+    }
+    // co dom wie o adresie: HEAD mówi tylko, że strona jest; czy gra działa, wie dopiero ręka
+    const stan = v.stan === 'zywa' ? 'Adres odpowiada' + (verSeen(v) ? ' (dom sprawdza raz na dobę, od ' + verSeen(v) + ' bez zmian)' : '') + '.' : 'Adresu jeszcze nie sprawdzono albo ostatnie sprawdzenie się nie udało.';
+    return h('li', { class: 'vr' + (v === najnowsza ? ' newest' : '') },
+      verPlayA(r, v, { class: 'vr-a', title: verLabel(v) + '\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + stan + '\n' + gdzie },
+        playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, v === najnowsza ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null),
+      JASK ? verPlayA(r, v, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': `Zagraj obok: ${verLabel(v)}` }, besideIcon()) : null);
+  });
+  if (r.pages) items.push(h('li', { class: 'vr main' },
+    verPlayA(r, null, { class: 'vr-a', title: 'Strona główna projektu: to, co stoi pod jego publicznym adresem.\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + r.pages }, playIcon(), h('span', { class: 'vr-n', text: 'strona główna projektu' })),
+    JASK ? verPlayA(r, null, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': 'Zagraj obok: strona główna projektu' }, besideIcon()) : null));
+  const galaz = (vs.find(v => v.galaz) || {}).galaz;
+  return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
+    h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
+      h('span', { text: martwe ? `${vs.length - martwe} z ${vs.length} odpowiada` : String(vs.length) })),
+    h('ul', { class: 'vers-l' }, items),
+    galaz && r.default && galaz !== r.default ? h('p', { class: 'vers-src', title: `To, co tu gra, nie musi stać na ${r.default}.`, text: `Budowane z gałęzi ${galaz}, nie z ${r.default}.` }) : null,
+    uwaga);
+}
+function besideIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('path', { d: 'M1.5 2.5h11v9h-11zM7 2.5v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 })); }
 function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
@@ -5419,6 +5496,7 @@ function repoView(r) {
           catch (err) { if (err?.code === 'unavailable' || err?.code === 'not_granted') { cap.comments = null; b.remove(); } toast('Komentarze są tu niedostępne.'); }
         }, text: 'Skomentuj' }) : null,
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
+      r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
         h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
@@ -6244,7 +6322,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {
@@ -7129,6 +7207,15 @@ const EN = {
   'Pokaż wszystkie ruchy': 'Show all the moves',
   'Zamknij wskazówkę': 'Close the hint',
   'gra: {0}': 'game: {0}',
+  'Strona główna projektu': 'The project’s main page', 'strona główna projektu': 'the project’s main page',
+  '{0} (wybrana już nie odpowiada)': '{0} (the chosen one no longer answers)',
+  'najnowsza, ją gra „Zagraj”': 'the newest, “Play” plays it', 'to, co stoi pod publicznym adresem projektu': 'what stands at the project’s public address',
+  'W tym oknie': 'In this window',
+  'Druga obok…': 'Another beside…',
+  'Zagraj obok tej': 'Play beside this one',
+  'Wersja w tym oknie…': 'Version in this window…',
+  'Nowa wersja do zagrania: {0}, {1}': 'A new version to play: {0}, {1}',
+  'Która wersja gra w tym oknie: {0}. Kliknij: inne wersje, także druga obok.': 'Which version plays in this window: {0}. Click for the others, also one beside.',
   'Pusty': 'Empty',
   'Ściana projektów': 'Project wall',
   'Kataster': 'Cadastre',
@@ -7696,6 +7783,9 @@ const EN = {
   'przypięte: {0}': 'pinned: {0}', 'Zaznaczony projekt: {0} ({1}).': 'Selected project: {0} ({1}).', 'Nic nie jest zaznaczone.': 'Nothing is selected.', 'Układy: {0}.': 'Layouts: {0}.',
   'Notatki Jozza': 'Jozz\'s notes', '{0}, najnowsze pierwsze. Notatki bez okna też tu są.': '{0}, newest first. Notes without a window are here too.',
   'Jozz nie ma jeszcze notatek.': 'Jozz has no notes yet.', 'bez okna': 'without a window', 'Adresy': 'Addresses',
+  '{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.': '{0} opens in a tab of its own. Click “Play” on the project’s card.', 'Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.': 'The version “{0}” is still being built or does not answer, so the newest plays.',
+  'Nie znam gry „{0}”.': 'I do not know the game “{0}”.', 'Nie znam wersji „{0}”, więc gra najnowsza.': 'I do not know the version “{0}”, so the newest plays.',
+  '#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)': '#gra~Name: its game, the newest version; #gra~Name~commit+glowna: two versions side by side (a commit, najnowsza for the newest, or glowna for the project’s main page)',
   '#repo~Nazwa: projekt z kartą na ekranie': '#repo~Name: a project, with its card on screen', '#m~id: materiał w oknie Materiały': '#m~id: a material in the Materials window',
   '#uklad~id: układ (karta u góry)': '#uklad~id: a layout (a tab at the top)', '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno': '#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: that window',
   'Czytam bibliotekę…': 'Reading the library…', 'plik towarzyszący': ['companion file', 'companion files'], 'Biblioteka materiałów jest pusta.': 'The materials library is empty.',
@@ -10150,8 +10240,8 @@ function renderWall(box, c) {
         { head: r.short },
         { label: t('Karta projektu'), icon: 't_karta', act: () => { c.select(r.name); c.openType('karta', { free: true }); } },
         // the same "Zagraj" as everywhere (v6 opened a new browser tab from here): the game window, Shift-version beside
-        r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-        r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+        r.pages && r.life !== 'zakończone' ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); } } : null,
+        r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
         typeof chceZagrac === 'function' ? chceZagrac(r.name, at, n => c.select(n)) : null, // nothing to play: the wish, written
         // as at the Przestrzeń's tiles: a right click in a picked card speaks of all the picked ones
         picked.size > 1 && picked.has(k) ? wordAt([...picked].filter(x => x.startsWith('c:')).map(x => x.slice(2)), 'zaznaczone', at) : wordAt([r.name], 'rzecz', at),
@@ -10345,6 +10435,52 @@ function renderSpis(box, c) {
   box.append(h('div', { class: 'jk-pad spis-w' }, q, list));
 }
 
+/* which version of its project a game window plays (N5, 11 Dec); null is the project's main page. st.wersja holds what he picked:
+   a commit, or 'glowna' for the main page. Nothing picked (22 Dec): the newest, the same one a plain „Zagraj” gives. That one is
+   settled when the window turns to the project and stays for as long as this page lives, so a version that comes while he plays
+   never takes the game out of his hands; „Zagraj”, or the next opening of Jaskinia, gives him the newer one. The state is left as
+   it is, so a window that followed the selection elsewhere comes back to the version he was in, together with its project. */
+const graDomyslnie = new Map(); // window id and project -> the commit settled on this page
+const graWidziane = new Set(); // window id, project and commit he picked and saw here
+const graKlucz = (id, r) => id + ' ' + r.name;
+function wersjaOkna(id) {
+  const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja;
+  if (!r || wybor === 'glowna') return null;
+  const k = graKlucz(id, r);
+  // a version that left the list while he plays it (put away in the house) stays under his hand until the page closes
+  if (wybor && (graWidziane.has(k + ' ' + wybor) || B.versionsOf(r).some(v => v.commit === wybor))) { graWidziane.add(k + ' ' + wybor); return wybor; }
+  if (graDomyslnie.get(k) === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
+  return graDomyslnie.get(k);
+}
+/* the version that really plays there: one whose address died since, or that left the list, gives way to the newest */
+function wersjaGry(id, r) {
+  const c = wersjaOkna(id), v = c ? B.versionsOf(r).find(x => x.commit === c) : null;
+  return c && (!v || v.stan === 'martwa') ? B.verDomyslna(r) : v;
+}
+/* the header of a game window names the version that plays in it, and its menu gives the others: one click plays it here, „Druga
+   obok” puts it in a second window beside, so two versions stand side by side. The game loses no room to it. A phone and a
+   very narrow window have the same menu in the window's own menu. Only for a project the house knows versions of. */
+function wersjeGry(id) {
+  const w = L.wins[id], r = w && w.type === 'gra' ? R[w.pin || store.sel] : null, vs = B.versionsOf(r);
+  return vs.length && r.pages && r.life !== 'zakończone' && gamesInWindow() && !B.tylkoWKarcie(r) ? { r, vs, gra: wersjaGry(id, r), umarla: vs.some(v => v.commit === wersjaOkna(id) && v.stan === 'martwa') } : null;
+}
+function wersjeMenu(id, anchor) {
+  const g = wersjeGry(id);
+  if (!g) return;
+  const graja = g.vs.filter(B.verGra);
+  const lista = obok => [...graja, null].map(v => ({
+    label: v ? B.verLabel(v) : t('Strona główna projektu'), desc: v ? [B.verWhen(v), v === graja[0] ? t('najnowsza, ją gra „Zagraj”') : null].filter(Boolean).join(' · ') || null : t('to, co stoi pod publicznym adresem projektu'),
+    checked: obok ? null : v === g.gra,
+    act: () => B.HOOK.play(g.r, { wersja: v ? v.commit : null, ...(obok ? { beside: true } : { into: id }) }) }));
+  openMenu(anchor, [{ head: t('W tym oknie') }, ...lista(false), ...(phone ? [] : [{ sep: true }, { label: t('Druga obok…'), icon: 'splitRow', sub: b => openMenu(b, [{ head: t('Zagraj obok tej') }, ...lista(true)]) }])]);
+}
+function wersjaGuzik(id) {
+  const g = phone ? null : wersjeGry(id);
+  if (!g) return null;
+  const jaka = g.gra ? [B.verWhen(g.gra), B.verLabel(g.gra)].filter(Boolean).join(' · ') : t('Strona główna projektu'), napis = g.umarla ? t('{0} (wybrana już nie odpowiada)', jaka) : jaka;
+  return h('button', { class: 'jk-tb gra-wer' + (g.umarla ? ' danger' : ''), type: 'button', 'aria-haspopup': 'menu', title: t('Która wersja gra w tym oknie: {0}. Kliknij: inne wersje, także druga obok.', napis), onclick: e => wersjeMenu(id, e.currentTarget) },
+    icon('layers', 13), h('span', { text: napis }), icon('chev', 12));
+}
 function renderGame(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }
@@ -10355,20 +10491,24 @@ function renderGame(box, c) {
       h('div', { class: 'jk-chips' }, playable.map(x => h('button', { class: 'jk-chip', type: 'button', onclick: () => c.pickProject(x.name) }, sigil(x, 18), x.short)))));
     return;
   }
+  const want = wersjaOkna(c.id), ver = wersjaGry(c.id, r);
   if (gamesInWindow() && !B.tylkoWKarcie(r)) {
     // a downloaded file or Jozz's own server may frame the game; if a site refuses frames, the link in the bar still works.
     // The game is an instrument (52-przyrzady.js): nothing in Jaskinia restarts it, and if it lives in this house (/gosc/<kod>)
     // it gets the full guest window contract (hi v:2, look, remember/restore, export_file) just like Przyrząd.
-    const gosc = typeof guestForUrl === 'function' ? guestForUrl(r.pages, r.short, r.name) : null;
-    let x = wrocDoGry(c, box, r.pages); // he was here a moment ago: the same page, as he left it
+    const url = ver ? ver.adres : r.pages, title = ver ? `${r.short} · ${B.verLabel(ver)}` : r.short;
+    const gosc = typeof guestForUrl === 'function' ? guestForUrl(url, title, r.name) : null;
+    let x = wrocDoGry(c, box, url); // he was here a moment ago: the same page, as he left it
     if (!x) {
-      const frame = liveFrame(r.pages, `${r.short}: gra`, gosc), e = attachLive(c, frame, r.pages, r.short, gosc);
+      const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
+      if (ver) frame.dataset.wersja = ver.commit;
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
       x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
       box.append(x.el);
     }
-    // the window turns to another project: this game waits aside (52-przyrzady.js, odlozGre)
-    c.onDispose(() => { const w = L.wins[c.id]; if (w && w.type === 'gra' && (w.pin || store.sel) !== r.name) odlozGre(x.e, x.el); });
+    // the window turns to another project or another version: this game waits aside (52-przyrzady.js, odlozGre), so a hand going
+    // to and fro between two versions finds each as it left it
+    c.onDispose(() => { const w = L.wins[c.id]; if (w && w.type === 'gra' && ((w.pin || store.sel) !== r.name || wersjaOkna(c.id) !== want)) odlozGre(x.e, x.el); });
     return;
   }
   const ch = (B.CH?.moved || []).find(m => m.repo === r.name);
@@ -10385,7 +10525,8 @@ function renderGame(box, c) {
   box.append(h('div', { class: 'jk-pad jk-launch' },
     h('div', { class: 'jl-top' }, sigil(r, 96), h('div', null,
       h('h2', { text: r.short }), h('p', { class: 'jl-sense' + (fixed ? '' : ' hyp'), title: fixed ? t('Twoje zdanie o tym świecie') : t('Zdanie zaproponował Claude. Ty decydujesz.'), text: B.workLine ? B.workLine(r) : B.senseText(r) }),
-      h('div', { class: 'jl-acts' }, B.playA(r, { class: 'btn hot jl-play' }, B.playIcon(), t('Zagraj')), h('span', { class: 'jl-url', text: r.pages.replace('https://', '') })))),
+      h('div', { class: 'jl-acts' }, B.playA(r, { class: 'btn hot jl-play' }, B.playIcon(), t('Zagraj')), h('span', { class: 'jl-url', text: B.adresGry(r).replace('https://', '') })),
+      B.versionsRow(r))),
     h('p', { class: 'jl-note', text: B.tylkoWKarcie(r) ? t('Ta gra działa tylko w osobnej karcie. {0}', r.wejscie?.dlaczego || '') : B.HOSTED ? t('Gra otworzy się w nowej karcie, bo tak jest ustawione (Ustawienia → Zachowanie → Gry). Może też grać w tym oknie.') : t('Gra otworzy się w nowej karcie: w claude.ai strona nie może pokazać innej strony w oknie. W Jaskini pobranej jako plik albo postawionej na własnym serwerze zagrasz w tym oknie.') }),
     r.wejscie ? h('p', { class: 'jl-note', text: t('Adres sprawdzony {0}: {1}.', r.wejscie.kiedy || '?', r.wejscie.sprawdzil || '?') }) : null,
     h('details', { class: 'jl-proc' },
@@ -10617,7 +10758,8 @@ const TYPES = {
     render(box) { box.append(pad(B.changesStrip() || h('p', { class: 'jk-empty', text: t('Nie ma poprzedniego zrzutu do porównania.') }))); } },
   karta: { group: 'one', follows: true, name: 'Karta projektu', glyph: 't_karta', desc: 'Wszystko o jednym projekcie: po co jest, liczby, stan, wejścia, gałęzie, PR.',
     render(box, c) { box.append(c.repo ? B.repoView(c.repo) : noRepo()); } },
-  gra: { group: 'one', follows: true, live: true, liveKey: () => [gamesInWindow()], name: 'Gra', glyph: 't_gra', fill: true, noZoom: true, desc: 'Zagraj w zaznaczony projekt.', render: renderGame },
+  gra: { group: 'one', follows: true, live: true, liveKey: (st, id) => [gamesInWindow(), wersjaOkna(id)], name: 'Gra', glyph: 't_gra', fill: true, noZoom: true, desc: 'Zagraj w zaznaczony projekt.', render: renderGame,
+    menu: id => wersjeGry(id) ? [{ sep: true }, { label: t('Wersja w tym oknie…'), icon: 'layers', sub: b => wersjeMenu(id, b) }] : [] },
   galezie: { group: 'one', follows: true, sized: true, name: 'Gałęzie', glyph: 't_galezie', desc: 'Las gałęzi zaznaczonego projektu albo ich tabela.',
     render(box, c) {
       const r = c.repo;
@@ -11825,6 +11967,7 @@ function updateHead(id) {
     const n = w.pin || store.sel, r = R[n];
     kids.push(h('button', { class: 'jk-proj', type: 'button', title: w.pin ? t('To okno jest przypięte do tego projektu. Kliknij, żeby wybrać inny.') : t('Pokazuje zaznaczony projekt. Kliknij, żeby wybrać inny.'),
       onclick: e => openPicker(e.currentTarget, nm => pickProject(id, nm), n) }, r ? sigil(r, 18) : null, h('b', { text: r ? r.short : '—' }), icon('chev', 12)),
+      wersjaGuzik(id), // which version of the project a game window plays (40-types.js)
       h('button', { class: 'jk-pin' + (w.pin ? ' on' : ''), type: 'button', 'aria-pressed': String(!!w.pin),
         title: w.pin ? t('Przypięte: zaznaczanie innych projektów nie zmienia tego okna. Kliknij, żeby odpiąć.') : t('Przypnij: okno zostanie przy tym projekcie, gdy zaznaczysz inny'),
         onclick: () => togglePin(id) }, icon('pin', 13), h('span', { text: w.pin ? t('przypięte') : t('przypnij') })));
@@ -12325,7 +12468,7 @@ function openWinOfType(type, opts = {}) {
     L.wins[id] = { type, z: 1, pin: opts.pin || null, st: { ...(opts.st || {}) } };
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
-    else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
+    else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
   if (phone) phoneSwitch(id);
@@ -12341,6 +12484,16 @@ function lensOn(id) {
   for (const x of allIds()) updateHead(x);
   persist();
   RT.get(id)?.back.focus({ preventScroll: true });
+}
+/* where a floating window opened from another one stands so that both stay in sight: over its widest free side, as shares of the
+   stage. Nothing when no side has room for a picture (the window fills the stage) and on a phone. */
+function obokOkna(id) {
+  const r = RT.get(id)?.rect, W = stage.clientWidth, H = stage.clientHeight, m = 10;
+  if (!r || phone) return {};
+  const obraz = s => Math.min(s.w / 1.6, s.h); // how high a 16:10 picture fits there
+  const b = [{ x: 0, y: 0, w: r.x, h: H }, { x: r.x + r.w, y: 0, w: W - r.x - r.w, h: H }, { x: 0, y: 0, w: W, h: r.y }, { x: 0, y: r.y + r.h, w: W, h: H - r.y - r.h }].sort((p, q) => obraz(q) - obraz(p))[0];
+  if (obraz(b) < 340) return {};
+  return { x: (b.x + m) / W, y: (b.y + m) / H, w: (b.w - 2 * m) / W, h: Math.min(b.h - 2 * m, (b.w - 2 * m) * 0.85) / H };
 }
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
@@ -12511,8 +12664,8 @@ function projektMenu(name, at) {
   openMenu(null, [
     { head: r.short },
     { label: t('Karta projektu'), icon: 't_karta', act: () => { select(name, 'menu'); openWinOfType('karta', { free: true }); } },
-    gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); } } : null,
-    gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); } } : null,
+    gra ? { label: t('Zagraj'), icon: 'play', act: () => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); } } : null,
+    gra && gamesInWindow() && !B.tylkoWKarcie(r) ? { label: t('Zagraj w nowym oknie obok'), icon: 'play', act: () => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); } } : null,
     chceZagrac(name, at),
     slowoPrzyProjektach([name], 'rzecz', at),
     r.url ? { label: t('Otwórz na GitHubie'), icon: 'ext', act: () => B.openUrl(r.url) } : null,
@@ -12539,7 +12692,7 @@ function zagrajLos(names) {
   const n = names[Math.floor(Math.random() * names.length)], r = R[n];
   if (!r) return;
   select(n, 'menu');
-  if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages);
+  if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r));
   jtoast(t('Los padł na: {0}', r.short));
 }
 const zGra = n => { const r = R[n]; return !!r && !!r.pages && !B.tylkoWKarcie(r) && r.life !== 'zakończone'; };
@@ -14003,11 +14156,19 @@ function boot() {
      many games quickly; Shift+Zagraj opens the game in a new window beside the last one (v6's way, M1, for playing two
      at once). Ctrl+click stays the browser's new tab. Other game windows that follow the selection are pinned to what
      they show before the selection moves, so only the chosen window changes. The game then gets the keyboard. */
+  /* Versions (N5, 11 Dec): o.wersja is the commit of a playable version (r.wersje, worker/wersje.mjs). It rides in the game
+     window's own state (st.wersja); o.wersja null is the project's main page. A plain "Zagraj" names none and plays the newest
+     (22 Dec, 40-types.js: wersjaOkna). Shift opens it beside the one that plays: a pair to compare. */
   B.HOOK.play = (r, o = {}) => {
     const prev = store.sel, inWin = gamesInWindow();
+    const ver = o.wersja === null ? null : B.versionsOf(r).find(v => v.commit === o.wersja) || B.verDomyslna(r);
+    const wybor = o.wersja === null ? { wersja: 'glowna' } : o.wersja && ver ? { wersja: ver.commit } : {}; // what he picked by name; a plain „Zagraj” picks nothing
+    const setVer = id => { const st = L.wins[id].st = L.wins[id].st || {}; delete st.wersja; Object.assign(st, wybor); };
+    const settle = id => { if (!wybor.wersja) graDomyslnie.set(graKlucz(id, r), ver ? ver.commit : null); };
+    const what = !wybor.wersja ? r.short : r.short + ' · ' + (ver ? B.verLabel(ver) : t('strona główna projektu'));
     const games = inWin ? allIds().filter(id => L.wins[id].type === 'gra') : [];
     const pinOthers = keep => { const following = games.filter(id => id !== keep && !L.wins[id].pin); if (following.length && prev && prev !== r.name && R[prev]) for (const id of following) L.wins[id].pin = prev; };
-    logEv(t('zagraj: {0} ({1})', r.short, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
+    logEv(t('zagraj: {0} ({1})', what, !inWin ? t('w nowej karcie') : o.beside ? t('w nowym oknie obok') : t('w oknie gry')));
     if (!inWin || B.tylkoWKarcie(r)) {
       // the link opens the game in a new tab (some games work only there: data/wejscia.json). Jaskinia says so when it is
       // the game's need and not his setting: a blind hand (16 Dec) pressed MultiWorld's „Zagraj” and Jaskinia stayed silent.
@@ -14017,21 +14178,27 @@ function boot() {
     const shows = id => (L.wins[id].pin || store.sel) === r.name;
     const flash = id => { RT.get(id)?.el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
     const bring = id => { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) { raiseFloat(id); apply(); } else if (L.max && L.max !== id) toggleMax(id); flash(id); focusGame(id); };
-    const same = o.into ? null : games.find(shows);
+    const same = o.into ? null : games.find(id => shows(id) && wersjaOkna(id) === (ver ? ver.commit : null));
     if (same && !o.beside) { select(r.name); bring(same); return true; }
     if (!o.beside && games.length) {
       // o.into: the game window a thing was let go over (dropThing)
       const target = games.includes(o.into) ? o.into : games.includes(L.focus) ? L.focus : games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
-      commit(t('gra w oknie: {0}', r.short), () => { pinOthers(target); L.wins[target].pin = r.name; });
+      // another version of the project this window already shows leaves the window's pin as it was
+      settle(target);
+      commit(t('gra w oknie: {0}', what), () => { pinOthers(target); if (!shows(target)) L.wins[target].pin = r.name; setVer(target); });
       select(r.name);
       bring(target);
       return true;
     }
-    if (!games.length) { select(r.name); const id = openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86 }); focusGame(id); return true; }
+    if (!games.length) {
+      // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
+      const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(wybor.wersja ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
+      focusGame(id); return true;
+    }
     // Shift: a new window beside the last game window (tiled, so nothing covers anything)
     const last = games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
     const nid = newWinId(), rr = rects.wins[last];
-    if (commit(t('gra obok: {0}', r.short), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
+    if (commit(t('gra obok: {0}', what), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: { ...wybor } }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
@@ -14324,11 +14491,18 @@ function liveSlowo(e) {
   const kod = /\/gosc\/([0-9a-f]{12})/.exec(e.url || ''), mowi = e.hello ? liveName(e) : nazwa;
   // a page that neither speaks nor belongs to a project has no name but its address
   const wersja = [e.hello || e.gosc || r || e.title ? mowi : null, kod ? 'kod ' + kod[1] : liveAdres(e)].filter(Boolean).join(' · ').slice(0, 240);
+  // which version of the project he had under his hand and what the game said of itself just then: a drive of 21 Nov came back to us
+  // without its settings, and „ta lepsza” with no version hangs in the air. The version is the house's own thing (known by the address
+  // that runs), while `przyrzad` holds what the page says it is: two witnesses. It rides in the eye, not in `dotyczy`, so his talk
+  // about the project stays one talk.
+  const goly = a => String(a || '').split(/[?#]/)[0].replace(/\/*$/, '/'), v = r ? B.versionsOf(r).find(x => goly(x.adres) === goly(e.url)) : null;
+  const gra = { ...(v ? { wersja: v.id, commit: v.commit } : r && B.versionsOf(r).length && goly(r.pages) === goly(e.url) ? { wersja: 'glowna' } : {}), ...(r && !r.private && e.state && e.state.text ? { stan: e.state.text } : {}) }; // every guest reads the words: only his public worlds speak here
+  const zGra = Object.keys(gra).length ? { gra } : {};
   return { dotyczy: dom ? [dom] : [], nazwy: [nazwa], pominiete: '',
     przy: swoje || !dom ? nazwa : t('{0} (w domu leży przy: {1})', nazwa, (R[przyInnym] && R[przyInnym].short) || przyInnym),
     dolozOko: oko => {
-      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja } };
-      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja } };
+      const pelne = { ...oko, stan: { ...oko.stan, przyrzad: wersja, ...zGra } };
+      return JSON.stringify(pelne).length <= 2000 ? pelne : { ...oko, stan: { projekt: nazwa.slice(0, 120), przyrzad: wersja, ...zGra } };
     } };
 }
 /* </slowo-z-okna> */
@@ -14550,7 +14724,7 @@ function livePicker(c) {
       h('div', { class: 'jk-chips' }, recent.map(x => h('button', { class: 'jk-chip', type: 'button', title: x.url, onclick: () => go(x.url, x.title, x.project, x.gosc) }, icon('t_przyrzad', 14), x.title || hostOf(x.url))))) : null,
     guestSection(c, 'all'),
     h('section', null, h('h4', { text: t('Strony projektów') }),
-      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: r.pages, onclick: () => go(r.pages, r.short, r.name) }, sigil(r, 18), r.short)))),
+      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: B.adresGry(r), onclick: () => go(B.adresGry(r), r.short, r.name) }, sigil(r, 18), r.short)))),
     h('section', null, h('h4', { text: t('Inny adres') }),
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
@@ -16434,13 +16608,33 @@ function rysujDane() {
   renderSnap(); renderSelBox(); renderDock();
 }
 
+/* a new version of a game came while he is here (worker/wersje.mjs, minutes after an agent's push): Jaskinia says so once, and
+   one click plays it, beside the one of this game he has open. The first versions of a project are no news, and neither is one
+   whose page is still being built. */
+const grajaceWersje = () => new Map(REPOS.map(r => [r.name, B.verPewne(r).map(v => v.commit)]));
+function nowaWersja(przed) {
+  for (const r of REPOS) {
+    const byly = przed.get(r.name) || [], v = B.verDomyslna(r);
+    if (byly.length && v && !byly.includes(v.commit)) return { r, v };
+  }
+  return null;
+}
+function powiedzNowaWersje(przed) {
+  const n = L && nowaWersja(przed);
+  if (!n) return;
+  const obok = !phone && allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n.r.name);
+  jtoast(t('Nowa wersja do zagrania: {0}, {1}', n.r.short, B.verLabel(n.v)), { label: obok ? t('Zagraj obok tej') : t('Zagraj'), act: () => B.HOOK.play(n.r, { wersja: n.v.commit, beside: obok }) }, 20000);
+}
+
 function jaskiniaPrzyjmij(n) {
+  const przed = grajaceWersje();
   if (!B.przyjmijDane(n)) return false;
   SNAP = B.SNAP;
   FRESH.splice(0, FRESH.length, ...REPOS.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)));
   Object.assign(STAT, liczStat());
   RANGES.splice(0, RANGES.length, ...zakresy());
   przerysujDane();
+  powiedzNowaWersje(przed);
   // the tools in windows hear "changed" (52-przyrzady.js); the document carries its act only when the house put it there
   const akt = n && n.estate && n.estate.zrodla && Number.isInteger(n.estate.zrodla.akt) ? n.estate.zrodla.akt : null;
   document.dispatchEvent(new CustomEvent('jk:akt', { detail: akt }));
@@ -16625,7 +16819,7 @@ function renderPrzestrzen(box, c) {
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
-      zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); },
+      zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
       menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
       paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
@@ -16642,7 +16836,7 @@ function renderPrzestrzen(box, c) {
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
       powiedz: s0 => jtoast(s0),
-      zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); },
+      zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); },
       // R16 (Opus czatu, 16 XII; Fable oddała to 15 XII 22:14): kafel niesiony nad innym oknem mówi przy ręce, co zrobi
       // puszczenie, a puszczony tam robi to w tamtym oknie (50-shell.js: dropOver, dropThing). Liczy się okno, które oko
       // widzi pod ręką: Przestrzeń nad innym oknem nie oddaje mu rzeczy, które ręka niesie w jej własnym środku.
@@ -21790,6 +21984,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && zaznBtn && !(openPo
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
    ignored the address the page was opened with, so neither Jozz nor an agent could open Jaskinia on a given thing.
      #repo~Name   a project: selected, with a card on screen that follows the selection
+     #gra~Name    a game: its newest version plays, like „Zagraj”
+     #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
      #m~id        a material: the Materiały window shows it
      #uklad~id    a layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
@@ -21815,6 +22011,7 @@ function route(hash, inner) {
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }
+  if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); return graZAdresu(v); }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
     const sp = store.spaces.find(s => s.preset === 'start');
@@ -21836,6 +22033,29 @@ function route(hash, inner) {
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
+}
+/* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands
+   is not opened twice; a version the house does not know is said, not guessed. */
+function graZAdresu(v) {
+  const [kto, ktore = ''] = v.split('~'), n = R[kto] ? kto : Object.keys(R).find(x => x.toLowerCase() === kto.toLowerCase()), r = R[n], nie = [], milczy = [];
+  if (!r || !r.pages || r.life === 'zakończone') { jtoast(t('Nie znam gry „{0}”.', kto)); return false; }
+  if (!gamesInWindow() || B.tylkoWKarcie(r)) { jtoast(t('{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.', r.short)); return route('#repo~' + n); } // a link may not open tabs by itself
+  const wybor = x => { // null: the main page; undefined: what „Zagraj” gives
+    if (x === 'glowna') return null;
+    const w = /^[0-9a-f]{7,40}$/.test(x) ? B.versionsOf(r).find(q => q.commit.startsWith(x)) : null;
+    if (w && !B.verGra(w)) { milczy.push(B.verLabel(w)); return undefined; } // still being built, or dead
+    if (!w && x !== 'najnowsza') nie.push(x);
+    return w ? w.commit : undefined;
+  };
+  const para = ktore.toLowerCase().split('+').filter(Boolean).slice(0, 2).map(wybor);
+  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c));
+  // one of the pair already plays: its window stays as it is and only the other one comes beside
+  const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
+  if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });
+  if (para.length > 1 && !phone && !jest[1]) B.HOOK.play(r, { wersja: b, beside: true });
+  if (milczy.length) jtoast(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
+  else if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
+  return true;
 }
 function showMaterial(id) {
   const ex = allIds().find(w => L.wins[w].type === 'materialy');
@@ -21912,6 +22132,7 @@ function renderAgents(box, c) {
     sec(t('Adresy'),
       h('ul', null,
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
+        h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
         h('li', { text: t('#uklad~id: układ (karta u góry)') }),
         h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),

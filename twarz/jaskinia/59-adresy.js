@@ -2,6 +2,8 @@
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
    ignored the address the page was opened with, so neither Jozz nor an agent could open Jaskinia on a given thing.
      #repo~Name   a project: selected, with a card on screen that follows the selection
+     #gra~Name    a game: its newest version plays, like „Zagraj”
+     #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
      #m~id        a material: the Materiały window shows it
      #uklad~id    a layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
@@ -27,6 +29,7 @@ function route(hash, inner) {
     if (!inner) logEv(t('adres: {0}', '#' + h0));
     return true;
   }
+  if (k === 'gra' && v) { logEv(t('adres: {0}', '#' + h0)); return graZAdresu(v); }
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
   if (k === 'start') { // the tab with the Przestrzeń (10 Dec)
     const sp = store.spaces.find(s => s.preset === 'start');
@@ -48,6 +51,29 @@ function route(hash, inner) {
   const type = ROUTE_WIN[k];
   if (type && TYPES[type]) { openWinOfType(type, { free: true, w: 0.62, h: 0.82 }); logEv(t('adres: {0}', '#' + h0)); return true; }
   return false;
+}
+/* the link an agent sends him with a new build: one click, and both versions stand under his hand (22 Dec). What already stands
+   is not opened twice; a version the house does not know is said, not guessed. */
+function graZAdresu(v) {
+  const [kto, ktore = ''] = v.split('~'), n = R[kto] ? kto : Object.keys(R).find(x => x.toLowerCase() === kto.toLowerCase()), r = R[n], nie = [], milczy = [];
+  if (!r || !r.pages || r.life === 'zakończone') { jtoast(t('Nie znam gry „{0}”.', kto)); return false; }
+  if (!gamesInWindow() || B.tylkoWKarcie(r)) { jtoast(t('{0} otwiera się w osobnej karcie. Kliknij „Zagraj” na karcie projektu.', r.short)); return route('#repo~' + n); } // a link may not open tabs by itself
+  const wybor = x => { // null: the main page; undefined: what „Zagraj” gives
+    if (x === 'glowna') return null;
+    const w = /^[0-9a-f]{7,40}$/.test(x) ? B.versionsOf(r).find(q => q.commit.startsWith(x)) : null;
+    if (w && !B.verGra(w)) { milczy.push(B.verLabel(w)); return undefined; } // still being built, or dead
+    if (!w && x !== 'najnowsza') nie.push(x);
+    return w ? w.commit : undefined;
+  };
+  const para = ktore.toLowerCase().split('+').filter(Boolean).slice(0, 2).map(wybor);
+  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c));
+  // one of the pair already plays: its window stays as it is and only the other one comes beside
+  const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
+  if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });
+  if (para.length > 1 && !phone && !jest[1]) B.HOOK.play(r, { wersja: b, beside: true });
+  if (milczy.length) jtoast(t('Wersja „{0}” jeszcze się buduje albo nie odpowiada, więc gra najnowsza.', milczy.join(', ')));
+  else if (nie.length) jtoast(t('Nie znam wersji „{0}”, więc gra najnowsza.', nie.join(', ')));
+  return true;
 }
 function showMaterial(id) {
   const ex = allIds().find(w => L.wins[w].type === 'materialy');
@@ -124,6 +150,7 @@ function renderAgents(box, c) {
     sec(t('Adresy'),
       h('ul', null,
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
+        h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
         h('li', { text: t('#uklad~id: układ (karta u góry)') }),
         h('li', { text: t('#agenci, #notatki, #materialy, #historia, #wiedza, #mapa, #sciana, #statystyki: to okno') }))),

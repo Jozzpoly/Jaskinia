@@ -17,6 +17,7 @@ import { zlozDane, idyRepo, przeliczCalosc } from '../twarz/dane-starej.mjs';
 import { liczbyZDomu, KLUCZ_ZNAKU } from './commity.mjs';
 import { KLUCZ_GRAF_CZASY, SWIEZY_GRAF_MS } from './graf.mjs';
 import { KLUCZ_PR, KLUCZ_PR_ZNAK, listyDlaTwarzy } from './pr-lista.mjs';
+import { wersjeDlaTwarzy, uwagiWersji, RODZAJ_WERSJI } from './wersje.mjs';
 
 export const ADRES_JASKINI = '/api/srodowisko/jaskinia';
 // przedrostek „pochodne:” nie idzie do wywozu Miejsca (miejsce.mjs, eksport): to lustro pliku starej, obserwator przynosi je od nowa
@@ -149,7 +150,7 @@ export function rekordProjektu(p, { zajete = new Set(), rodziny = new Set() } = 
     state: null, head_sha: null, stack: [], langs: [], docs: [], pkg: null, lessons_out: [], lessons_in: [], life: 'puste', findings: [], score: 0 };
 }
 
-export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, projekty = [] } = {}) {
+export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, chwila = null, graf = null, projekty = [], wersje = null, uwagi = null } = {}) {
   const zywe = (Array.isArray(rzeczyRepo) ? rzeczyRepo : []).filter((r) => r && r.rodzaj === 'repo/1' && !r.odlozone && r.cechy);
   // wpis pliku, który nie jest repozytorium ani rodziną (np. null), odpada tu, a nie wywraca każde żądanie (atak 8 XII, J3)
   const czysty = { ...plik, repos: (plik.repos || []).filter((r) => r && typeof r === 'object' && typeof r.name === 'string'), families: (Array.isArray(plik.families) ? plik.families : []).filter((f) => f && typeof f === 'object') };
@@ -203,6 +204,28 @@ export function zlozWidok(plik, rzeczyRepo = [], { akt = null, wlasne = null, ch
     // sumy całości (PR-y, commity rodzin) od nowa z pól, które właśnie przyszły z domu
     przeliczCalosc(dane);
   }
+  // Wersje do zagrania (N5, 11 XII 2026, wersje.mjs): rzeczy wersja/1 przy swoim repozytorium, od najnowszej. Pole jest
+  // tylko w repozytoriach, które mają choć jedną wersję; twarz bez niego gra jak dotąd (r.pages).
+  if (wersje instanceof Map && wersje.size) {
+    const wgId = new Map(zywe.filter((x) => typeof x.cechy.nazwa === 'string').map((x) => [x.id, x.cechy.nazwa]));
+    const wgNazwy = new Map();
+    for (const [id, lista] of wersje) { const n = wgId.get(id); if (n) wgNazwy.set(n, lista); }
+    for (const r of dane.repos || []) {
+      const lista = wgNazwy.get(r.name);
+      if (!lista || !(lista.length || (lista.odlozone || []).length)) continue;
+      r.wersje = [...lista];
+      if (lista.odlozone && lista.odlozone.length) r.wersje_odlozone = lista.odlozone; // schowana wersja nie znika z karty po cichu
+      const zb = zDomu.get(r.name) || new Set();
+      zb.add('wersje');
+      zDomu.set(r.name, zb);
+    }
+  }
+  // źródło wersji, którego dom nie czytał (adres spoza listy, zmienione nie ręką właściciela, wskaźnik nie odpowiada): powód
+  // stoi przy repozytorium, żeby przycięcie nie było ciche (twarz pokazuje go pod rzędem wersji)
+  if (uwagi instanceof Map && uwagi.size) {
+    const wgPelnej = new Map(zywe.filter((x) => typeof x.cechy.pelna_nazwa === 'string').map((x) => [x.cechy.nazwa, x.cechy.pelna_nazwa.toLowerCase()]));
+    for (const r of dane.repos || []) { const u = uwagi.get(wgPelnej.get(r.name)); if (u) r.wersje_uwaga = u; }
+  }
   for (const r of dane.repos || []) {
     if (!r.prs || typeof r.prs !== 'object') continue;
     prRazem++;
@@ -253,7 +276,7 @@ export const POLA_REPO = [
   ['prs.liczby', 'liczby PR'], ['prs.open_list', 'otwarte PR z tytułami'], ['prs.first', 'pierwszy PR'],
   ['name', 'nazwa'], ['short', 'krótka nazwa'], ['family', 'rodzina'], ['private', 'prywatność'], ['desc', 'opis'],
   ['identity', 'tożsamość'], ['stated', 'ustalenia właściciela'], ['url', 'adres na GitHubie'], ['pages', 'strona gry'],
-  ['tab', 'gra tylko w karcie'], ['wejscie', 'sprawdzone wejście do gry'], ['zagraj', 'sprawdzenie strony gry'],
+  ['tab', 'gra tylko w karcie'], ['wejscie', 'sprawdzone wejście do gry'], ['zagraj', 'sprawdzenie strony gry'], ['wersje', 'wersje do zagrania'],
   ['created', 'założone'], ['pushed', 'ostatni push'], ['default', 'gałąź domyślna'], ['empty', 'puste'], ['head_sha', 'głowa'],
   ['age', 'wiek'], ['heat', 'ciepło'], ['feniks', 'feniks'], ['life', 'życie'],
   ['branches', 'gałęzie'], ['alias_groups', 'aliasy gałęzi'], ['stems', 'rdzenie gałęzi'], ['mix', 'przekrój gałęzi'],
@@ -390,7 +413,8 @@ export class DaneJaskini {
           // w obszarze, w którym agent pisze wprost (Nowe), mógłby sam podmienić adres gry: „Zagraj” idzie tylko z wersji, którą
           // położył albo przyjął właściciel (atak z 16 XII 2026); projekt i jego słowa zostają
           .map((p) => (p.zmienil === rdzen.wlasciciel ? p : { ...p, cechy: { ...p.cechy, zagraj: undefined } }));
-        const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) } });
+        const wersje = wersjeDlaTwarzy(srod.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI, odlozone: 'razem' }), srod);
+        const dane = zlozWidok(plik, repo, { projekty, wlasne, chwila: Number.isFinite(spr) ? spr : null, graf: { czasy, teraz, pr: listyDlaTwarzy(rdzen.meta(KLUCZ_PR)) }, wersje, uwagi: uwagiWersji(rdzen) });
         this.ts = Number.isFinite(dane.estate.generated_ts) ? dane.estate.generated_ts : 0;
         dane.estate.generated_ts = ZASTEPCZE.ts;
         dane.estate.zrodla.akt = ZASTEPCZE.akt;
