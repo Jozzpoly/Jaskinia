@@ -20,6 +20,7 @@
 // zmienia tylko ten plik i nie musi dotykać ani twarzy, ani narzędzi.
 
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
+import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
 
 export const WERSJA_KLOCKOW = 'klocki/1';
 
@@ -146,7 +147,7 @@ const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz
   + 'addEventListener("error",function(e){mow("blad",{tekst:String(e.message||"błąd skryptu").slice(0,300)});});'
   + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:String(r&&r.message||r).slice(0,300)});});'
   + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
-  + 'pisze=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
+  + 'pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
   + 'if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\\d/.test(e.key))return;'
   + 'mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});'
   // zaznaczenie: co i gdzie, po puszczeniu wskaźnika i chwili spokoju; pusty tekst, gdy zniknęło albo jest w polu
@@ -163,13 +164,13 @@ const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz
   + 'addEventListener("keydown",function(e){if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();},true);'
   + 'window.jk={pytaj:pytaj,mow:mow,na:na,get kontekst(){return ost.kontekst||null}};})();';
 export const WSTAWKA_OKNA = `<script id="jaskinia-okno">${SKRYPT_OKNA}</script>`;
-export const maOkno = (html) => /\bjk\.(pytaj|mow|na)\(/.test(html);
+export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca)\(/.test(html);
 
 // Wstawka idzie zaraz po <head> (z atrybutami albo bez), a gdy go nie ma: zaraz po <!doctype …> (nic przed doctype, żeby
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const wstawka = (maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW) + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '');
+  const wstawka = (maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW) + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pod ręką</title>
+<!-- Pod ręką (22 XII 2026, Opus Code): części tego, czego ręka dotknęła ostatnio, z każdego narzędzia, które mówi jk.praca. Ten plik nie zna
+     żadnego z nich: czyta stan i jego opis (nazwa, zakres), a kontrolkę wybiera po wartości. Kropka przy części to gniazdko, barwy jak w Blenderze:
+     klik na jedno, dotknięcie innego okna, klik na drugie tej samej barwy, i druga część idzie za pierwszą. -->
+<style>
+  :root { --w: 26px; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; font-size: 12.5px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 7px 10px 6px; border-bottom: 1px solid var(--jk-linia); min-height: 20px; }
+  header b { font-size: 13px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header span { color: var(--jk-ciche); margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #lacze { display: none; gap: 8px; align-items: center; padding: 7px 10px; background: color-mix(in srgb, var(--jk-reka) 13%, var(--jk-plyta)); border-bottom: 1px solid var(--jk-reka); line-height: 1.35; }
+  .laczy #lacze { display: flex; }
+  #lacze button { margin-left: auto; flex: none; }
+  main { flex: 1; overflow: auto; padding: 6px 8px 24px; }
+  .cz { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; min-height: calc(var(--w) + 3px); }
+  .gn { width: 9px; height: 9px; border-radius: 50%; padding: 0; border: 1.5px solid var(--b); background: transparent; cursor: pointer; position: relative; justify-self: start; }
+  .gn::after { content: ''; position: absolute; inset: -8px -5px; }
+  .gn:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--b) 30%, transparent); }
+  .idzie > .gn { background: var(--b); } .idzie > .pole { pointer-events: none; opacity: .62; } /* prowadzi ją inna część; krzyżyk oddaje ją ręce */
+  .laczy .gn { opacity: .22; } .laczy .pasuje > .gn { opacity: 1; animation: tetno 1.1s ease-in-out infinite; } .laczy .zrodlo > .gn { opacity: 1; background: var(--b); animation: none; }
+  @keyframes tetno { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--b) 28%, transparent); } }
+  .pole { position: relative; display: flex; align-items: center; height: var(--w); border-radius: 5px; background: var(--jk-plyta); border: 1px solid transparent; overflow: hidden; }
+  .pole:hover { border-color: var(--jk-linia); }
+  .pole.liczba { cursor: ew-resize; touch-action: none; user-select: none; }
+  .pole.liczba:active { border-color: var(--jk-reka); }
+  .pole.liczba:active .nz { color: var(--jk-tekst); }
+  .pas { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--jk-akcent) 24%, transparent); pointer-events: none; }
+  .nz { position: relative; padding-left: 8px; color: var(--jk-ciche); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .wr { position: relative; padding: 0 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wr small { color: var(--jk-ciche); font-size: 11px; }
+  .pole input[type=text], .pole input:not([type]) { font: inherit; color: inherit; background: transparent; border: 0; outline: 0; height: 100%; min-width: 0; width: 62%; padding: 0 8px; text-align: right; }
+  .pole.liczba input { position: absolute; inset: 0; width: 100%; background: var(--jk-tlo); text-align: center; }
+  .pole:focus-within { border-color: var(--jk-reka); }
+  .barwa { width: 54px; height: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
+  .barwa::-webkit-color-swatch-wrapper { padding: 0; } .barwa::-webkit-color-swatch { border: 0; border-left: 1px solid var(--jk-linia); }
+  textarea { grid-column: 2; box-sizing: border-box; width: 100%; min-height: 58px; resize: vertical; font: inherit; color: inherit; background: var(--jk-plyta); border: 1px solid transparent; border-radius: 5px; padding: 6px 8px; outline: 0; }
+  textarea:focus { border-color: var(--jk-reka); }
+  .tak { width: 30px; height: 16px; margin-right: 6px; border-radius: 9px; background: var(--jk-linia); position: relative; flex: none; transition: background .12s; }
+  .tak::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--jk-tekst); transition: left .12s; }
+  .on .tak { background: var(--jk-akcent); } .on .tak::after { left: 16px; background: var(--jk-tlo); }
+  .wybor { display: flex; margin: 0 3px; gap: 2px; } .wybor button { font: inherit; font-size: 11.5px; color: var(--jk-ciche); background: transparent; border: 0; border-radius: 4px; height: 20px; padding: 0 8px; cursor: pointer; }
+  .wybor button.on { background: var(--jk-akcent); color: var(--jk-tlo); font-weight: 700; }
+  .za { grid-column: 2; display: flex; align-items: center; gap: 6px; color: var(--jk-reka); font-size: 11px; padding: 1px 0 4px 8px; }
+  .za button { font: inherit; color: var(--jk-ciche); background: none; border: 0; cursor: pointer; padding: 0 4px; } .za button:hover { color: var(--jk-tekst); }
+  details { margin: 3px 0 3px 0; } details > div { padding-left: 9px; border-left: 1px solid var(--jk-linia); margin-left: 4px; }
+  summary { list-style: none; cursor: pointer; height: var(--w); display: flex; align-items: center; gap: 6px; font-weight: 650; border-radius: 5px; } summary::-webkit-details-marker { display: none; }
+  summary::before { content: ''; width: 0; height: 0; border: 4px solid transparent; border-left: 5px solid var(--jk-ciche); margin-left: 3px; transition: transform .1s; } details[open] > summary::before { transform: rotate(90deg) translate(1px, 1px); }
+  summary:hover { background: color-mix(in srgb, var(--jk-akcent) 8%, transparent); } summary i { font-style: normal; font-weight: 400; color: var(--jk-ciche); }
+  .pusto { color: var(--jk-ciche); padding: 22px 14px; text-align: center; line-height: 1.5; }
+</style></head>
+<body class="jk">
+<header><b id="n"></b><span id="k"></span></header>
+<div id="lacze"><span id="lt"></span><button class="jk-guzik" id="lx">Zostaw</button></div>
+<main id="m"></main>
+<script>
+const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== null && v !== undefined) e.setAttribute(k, v); e.append(...d.filter((x) => x !== null)); return e; };
+const BARWA = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i, GNIAZDA = { liczba: '#a1a1a1', barwa: '#c7c729', tekst: '#70b2ff', tak: '#cca6d6' };
+const rodzaj = (v) => (typeof v === 'number' ? 'liczba' : typeof v === 'boolean' ? 'tak' : typeof v === 'string' ? (BARWA.test(v) ? 'barwa' : 'tekst') : Array.isArray(v) ? 'lista' : v && Object.prototype.toString.call(v) === '[object Object]' ? 'grupa' : 'inne');
+const lad = (x) => String(x).replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const pelna = (b) => (b.length === 4 ? '#' + [...b.slice(1)].map((c) => c + c).join('') : b);
+let p, zrodlo = null, szkielet = '', pola = new Map(), zwiniete = new Map();
+
+const klucz = (s) => JSON.stringify(s), wSrodku = (o, s) => s.reduce((x, k) => (x == null ? undefined : x[k]), o);
+const opisOf = (s) => p.opis[s.filter((k) => typeof k === 'string').join('.')] || {};
+const nazwaOf = (s) => { const o = opisOf(s); if (o.nazwa) return o.nazwa; const k = s[s.length - 1]; if (typeof k !== 'number') return lad(k); const e = wSrodku(p.stan, s); return (e && (e.nazwa || e.id)) || String(k + 1); };
+// „Mech · Barwa podstawowa”, a nie jedno z sześciu tych samych słów
+const pelnaNazwa = (s) => { let czyje = ''; for (let i = 1; i < s.length; i++) if (typeof s[i - 1] === 'number') { const e = wSrodku(p.stan, s.slice(0, i)); if (e && typeof e.nazwa === 'string') czyje = e.nazwa + ' · '; } return czyje + nazwaOf(s); };
+const ustaw = (s, v, nazwa) => p.zmien(nazwa || null, (x) => { wSrodku(x, s.slice(0, -1))[s[s.length - 1]] = v; });
+const zaKim = (s) => { const a = klucz(p.adres(s)); return p.laczy.find((x) => klucz(x.do) === a); };
+
+function zakres(s, v) {
+  const o = opisOf(s); if (Number.isFinite(o.od) && Number.isFinite(o.do)) return { od: o.od, do: o.do, krok: o.krok || (o.do - o.od) / 200, swoj: true };
+  const m = Math.abs(v), g = m <= 1 ? 1 : m <= 10 ? 10 : Math.pow(10, Math.ceil(Math.log10(m))); // bez opisu: najbliższa dziesiątka, i można z niej wyjść
+  return { od: v < 0 ? -g : 0, do: g, krok: Number.isInteger(v) && m >= 2 ? 1 : g / 200, swoj: false };
+}
+const pisz = (v, krok) => { const m = Math.max(0, Math.min(4, Math.ceil(-Math.log10(krok || 0.01) - 1e-9))); return v.toFixed(m).replace('.', ','); };
+
+function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pisanie, Shift jest dokładny
+  const pas = el('div', { class: 'pas' }), wr = el('span', { class: 'wr' }), pole = el('div', { class: 'pole liczba', tabindex: '0', role: 'slider', 'aria-label': nazwaOf(s) }, pas, el('span', { class: 'nz' }, nazwaOf(s)), wr);
+  let v = v0, z = zakres(s, v0);
+  const pokaz = (x) => { v = x; if (!z.swoj && (x > z.do || x < z.od)) z = zakres(s, x); pas.style.width = Math.max(0, Math.min(100, (x - z.od) / (z.do - z.od) * 100)) + '%'; const j = opisOf(s).jedn; wr.replaceChildren(pisz(x, z.krok), ...(j ? [el('small', {}, ' ' + j)] : [])); };
+  const daj = (x) => { if (z.swoj) x = Math.max(z.od, Math.min(z.do, x)); x = Math.round(x / z.krok) * z.krok; x = +x.toFixed(6); if (x !== v) { pokaz(x); ustaw(s, x); } };
+  pole.onpointerdown = (e) => {
+    if (e.button || e.target.tagName === 'INPUT') return; pole.setPointerCapture(e.pointerId); let x0 = e.clientX, b = v, ruch = 0;
+    pole.onpointermove = (q) => { const d = q.clientX - x0; x0 = q.clientX; ruch += Math.abs(d); if (ruch < 3) return; b += d / pole.clientWidth * (z.do - z.od) * (q.shiftKey ? 0.1 : 1); if (z.swoj) b = Math.max(z.od, Math.min(z.do, b)); daj(b); };
+    pole.onpointerup = pole.onpointercancel = () => { pole.onpointermove = pole.onpointerup = pole.onpointercancel = null; if (ruch < 3) wpisz(); };
+  };
+  function wpisz() {
+    const i = el('input', { type: 'text', inputmode: 'decimal' }); i.value = String(v).replace('.', ','); pole.append(i); i.focus(); i.select(); let po = false;
+    const ok = (tak) => { if (po) return; po = true; const x = parseFloat(i.value.replace(',', '.')); i.remove(); if (tak && Number.isFinite(x)) { const y = z.swoj ? Math.max(z.od, Math.min(z.do, x)) : x; if (y !== v) { ustaw(s, y); pokaz(y); } } };
+    i.onkeydown = (e) => { if (e.key === 'Enter') ok(true); else if (e.key === 'Escape') { e.preventDefault(); ok(false); } }; i.onblur = () => ok(true);
+  }
+  pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); daj(v + (e.key === 'ArrowRight' ? 1 : -1) * z.krok * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } };
+  pokaz(v0); return { pole, pokaz };
+}
+function kontrolka(s, v) {
+  const r = rodzaj(v), nz = el('span', { class: 'nz' }, nazwaOf(s)), o = opisOf(s);
+  if (Array.isArray(o.wybor)) { const g = o.wybor.map((w) => el('button', { onclick: () => ustaw(s, Array.isArray(w) ? w[0] : w) }, Array.isArray(w) ? w[1] : lad(w))); const pokaz = (x) => g.forEach((b, i) => b.classList.toggle('on', (Array.isArray(o.wybor[i]) ? o.wybor[i][0] : o.wybor[i]) === x)); pokaz(v); return { pole: el('div', { class: 'pole' }, nz, el('div', { class: 'wybor' }, ...g)), pokaz }; }
+  if (r === 'liczba') return liczba(s, v);
+  if (r === 'barwa') { const i = el('input', { type: 'color', class: 'barwa', 'aria-label': nazwaOf(s) }), h = el('span', { class: 'wr' }), pokaz = (x) => { i.value = pelna(x); h.textContent = x; }; i.oninput = () => { h.textContent = i.value; ustaw(s, i.value); }; pokaz(v); return { pole: el('div', { class: 'pole' }, nz, h, i), pokaz }; }
+  if (r === 'tak') { const b = el('div', { class: 'pole', tabindex: '0', role: 'switch', style: 'cursor:pointer' }, nz, el('span', { class: 'tak' })), pokaz = (x) => { b.classList.toggle('on', x); b.setAttribute('aria-checked', x); }; b.onclick = () => ustaw(s, !wSrodku(p.stan, s)); b.onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); b.click(); } }; pokaz(v); return { pole: b, pokaz }; }
+  const dlugi = v.length > 60 || v.includes('\n'), i = dlugi ? el('textarea', { 'aria-label': nazwaOf(s) }) : el('input', { type: 'text', 'aria-label': nazwaOf(s) }), pokaz = (x) => { if (document.activeElement !== i) i.value = x; };
+  i.oninput = () => ustaw(s, i.value); if (!dlugi) i.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') i.blur(); }; // po Enterze klawisze wracają do Jaskini, razem z Ctrl+Z
+  pokaz(v); return { pole: dlugi ? i : el('div', { class: 'pole' }, nz, i), pokaz };
+}
+const otwarta = (s, r, ile) => { const k = klucz(s); return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 : ile <= 6; };
+function czesc(s, v) {
+  const r = rodzaj(v);
+  if (r === 'inne') return null;
+  if (r === 'grupa' || r === 'lista') {
+    // własne id rzeczy z listy jest dla Jaskini, nie dla oka
+    const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), wn = el('div'), otw = otwarta(s, r, wpisy.length), k = klucz(s);
+    const d = el('details', {}, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
+    const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
+    d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
+  }
+  const c = kontrolka(s, v), typ = r, za = zaKim(s), gn = el('button', { class: 'gn', title: za ? 'Idzie za: ' + za.nazwa : 'Połącz: niech coś idzie za tym albo to za czymś', 'aria-label': 'Gniazdko: ' + nazwaOf(s) });
+  const w = el('div', { class: 'cz' + (za ? ' idzie' : ''), style: '--b:' + GNIAZDA[typ] }, gn, c.pole, za ? el('div', { class: 'za' }, '⟵ ' + za.nazwa, el('button', { title: 'Rozłącz', onclick: () => p.rozlacz(p.adres(s)) }, '×')) : null);
+  gn.onclick = () => klikGniazda(s, typ); pola.set(klucz(s), { s, typ, w, pokaz: c.pokaz }); return w;
+}
+function klikGniazda(s, typ) {
+  const a = p.adres(s);
+  if (!zrodlo) { zrodlo = { klucz: p.klucz, adres: a, typ, nazwa: p.nazwa + ' · ' + pelnaNazwa(s) }; gniazda(); return; }
+  if (zrodlo.typ !== typ || (zrodlo.klucz === p.klucz && klucz(zrodlo.adres) === klucz(a))) { zrodlo = null; gniazda(); return; }
+  const z = zrodlo; zrodlo = null; gniazda(); p.polacz({ klucz: z.klucz, adres: z.adres }, a).catch((e) => jk.pytaj('toast', { tekst: e.message }));
+}
+function gniazda() {
+  document.body.classList.toggle('laczy', !!zrodlo); if (zrodlo) $('#lt').textContent = 'Za „' + zrodlo.nazwa + '” ma iść… dotknij okna z tą częścią, a potem kliknij jej kropkę.';
+  for (const x of pola.values()) { const to = zrodlo && zrodlo.klucz === p.klucz && klucz(zrodlo.adres) === klucz(p.adres(x.s)); x.w.classList.toggle('zrodlo', !!to); x.w.classList.toggle('pasuje', !!zrodlo && !to && x.typ === zrodlo.typ); }
+}
+$('#lx').onclick = () => { zrodlo = null; gniazda(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && zrodlo) { e.preventDefault(); zrodlo = null; gniazda(); } });
+// co stoi na ekranie, słowem: póki się nie zmieni, wystarczy wpisać nowe wartości. Zwinięta lista to tylko jej długość, więc mapa z tysiącem klocków nic nie kosztuje
+const ksztalt = (v, s = []) => {
+  const r = rodzaj(v); if (r !== 'lista' && r !== 'grupa') return r === 'tekst' && (v.length > 60 || v.includes('\n')) ? 'T' : r[0];
+  const l = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v); if (s.length && !otwarta(s, r, l.length)) return r[0] + l.length;
+  return '(' + l.length + l.slice(0, 200).map(([k, x]) => k + ':' + ((x && x.id) || '') + ((x && typeof x.nazwa === 'string' && x.nazwa) || '') + ksztalt(x, [...s, k])).join() + ')';
+};
+function rysuj(stan) {
+  $('#n').textContent = p.nazwa || 'Pod ręką'; $('#k').textContent = p.klucz ? (p.krokow ? p.krokow + (p.krokow === 1 ? ' krok' : p.krokow < 5 ? ' kroki' : ' kroków') : '') : '';
+  if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
+  const k = p.klucz + ksztalt(stan) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
+  const trzyma = szkielet.startsWith(p.klucz) && wRece(); // świat rośnie sam: lista obok się wydłuża, a pod palcem nic nie może się przerysować
+  if (k === szkielet || trzyma) { for (const x of pola.values()) { const v = wSrodku(stan, x.s); if (v !== undefined) x.pokaz(v); } if (k !== szkielet) spokojnie(); return; }
+  const gora = $('#m').scrollTop; szkielet = k; pola.clear();
+  $('#m').replaceChildren(...Object.entries(stan || {}).map(([q, v]) => czesc([q], v)).filter(Boolean)); $('#m').scrollTop = gora; gniazda();
+}
+// własna zmiana nie przerysowuje niczego pod palcem: licznik i nagłówki dochodzą, gdy ręka puści pole
+let poRece = 0; const pisze = () => { const a = document.activeElement; return a && document.hasFocus() && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'color')); };
+const wRece = () => !!document.querySelector('#m :active') || pisze();
+const spokojnie = () => { clearTimeout(poRece); poRece = setTimeout(() => (wRece() ? spokojnie() : rysuj(p.stan)), 220); };
+(async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return spokojnie(); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); }); }); })();
+</script></body></html>

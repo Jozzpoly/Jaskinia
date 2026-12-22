@@ -3,8 +3,8 @@
    trzeba dołożyć, żeby narzędzie z domu (gosc/1) było pełnoprawnym oknem Jaskini. Do main wnosi to Opus czatu (skorupa
    i wygląd: ten plik, 50-shell.js, jaskinia.css, klocki-goscia.mjs), a dom i gospodarza Opus Code osobnym zgłoszeniem
    (haki w 52-przyrzady.js: wiadomość → oknoWiadomosc, settleGuests → oknaZDomu i oknoUstal, greetLive → oknoPowitaj,
-   guestOf → okno i wersja; worker). Bez jego haków ten plik nic nie robi: nikt nie woła tych funkcji, a słuchacz aktów
-   śpi do pierwszego oknaZDomu, więc nie czyta domu za darmo.
+   guestOf → okno i wersja; worker). Haki weszły 22 XII razem z żywą pracą (52f-zywa-praca.js): od tego dnia okno położone
+   w domu działa. Zapis do domu z takiego okna (x-reka) i kroje z domu z próby Fable jeszcze nie weszły.
    Rzecz gosc/1 z cechą `okno` ({ nazwa, znak, grupa, opis, zaznaczony }) staje się rodzajem okna "g-<id rzeczy>": stoi
    w „Co ma tu być?” i w menu okna obok wbudowanych, ma własną nazwę i znak w nagłówku, leży w układzie pod własnym kluczem
    i przeżywa przeładowanie (ostatnio znane okna z domu czekają w pamięci przeglądarki, zanim dom odpowie).
@@ -84,7 +84,7 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   c.onSel(() => oknoKontekst(e));
-  c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); }); // undo, redo, a pin: the window hears it without a reload
+  c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
   ro.observe(wrap);
   c.onDispose(() => { ro.disconnect(); oknoDymek(e, null); if (e.okno.nowa) oknoPorzuc(e, null); });
@@ -227,8 +227,14 @@ function oknoDymek(e, d) {
   oknoTipEl.style.left = Math.max(8, x) + 'px'; oknoTipEl.style.top = Math.max(8, y) + 'px';
 }
 /* a key the window did not take: the shell hears it as if it were pressed over the window (N, T, Ctrl+Z, F2…) */
+/* Which frame has the keyboard. After a click straight from one frame into another the browser may go on naming the first one (a frame the
+   page itself once focused stays its document's focused element), so a tool that says „the hand is here” (jk.praca, 52f) is believed over
+   it. The hand, 22 Dec: Ctrl+Z was lost after such a click, and a new version waited for ever for a window nobody was in. */
+let ramkaReki = null;
+document.addEventListener('pointerdown', () => { ramkaReki = null; }, true);
+const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.id && document.activeElement?.tagName === 'IFRAME' : document.activeElement === e.frame);
 function oknoKlawisz(e, d) {
-  if (document.activeElement !== e.frame || typeof d.key !== 'string' || d.key.length > 20) return;
+  if (!oknoMaKlawisze(e) || typeof d.key !== 'string' || d.key.length > 20) return;
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
   document.body.dispatchEvent(ev);
 }
@@ -272,8 +278,8 @@ function oknoPodmien(e, g) {
   if (!e.okno || LIVE.get(e.id) !== e) return;
   if (e.okno.nowa && e.okno.nowa.url === g.url) return;
   if (e.okno.nowa) oknoPorzuc(e, null);
-  if (document.activeElement === e.frame && document.hasFocus()) {
-    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.')); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (document.activeElement === e.frame && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
+  if (oknoMaKlawisze(e) && document.hasFocus()) {
+    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.')); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
     else e.okno.czeka = g;
     return;
   }
@@ -312,7 +318,9 @@ addEventListener('message', ev => {
       const wolno = (d.type === 'read' && d.what === 'projekt')
         || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
         || d.type === 'narzedzia';
-      if (wolno) oknoWiadomosc(e2, d);
+      if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
+      else if (d.type === 'praca' && d.co === 'zmien') (n.praca ||= []).push(d); // and what it writes at its start waits with it
+      else if (wolno) oknoWiadomosc(e2, d);
       else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
     }
     return;
@@ -330,6 +338,7 @@ function oknoWejdz(e, n, d) {
   e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
+  zywaPoPodmianie(e, n.praca);
   oknoPas(e, null);
   logEv(t('okno {0}: weszła nowa wersja ({1} ms od startu obok)', typeOf(L.wins[e.id]).name, e.okno.ostatniaPodmiana));
   liveChanged(e);
@@ -367,7 +376,7 @@ function oknoMenu(id) {
   const narz = poz && poz.length ? [{ sep: true }, { head: t('Narzędzia tego okna') }, ...poz.map(p => p.pozycje
     ? { label: p.label, icon: p.icon, disabled: p.disabled, sub: b => oknoNarzLista(e, p, b) }
     : { label: p.label, icon: p.icon, desc: p.tytul, checked: p.checked, disabled: p.disabled, act: () => oknoKlik(e, p.id) })] : [];
-  return [...narz, { sep: true }, { label: t('Wróć do poprzedniej wersji'), desc: t('w domu: to okno wraca do wersji sprzed ostatniej zmiany; da się to cofnąć tak samo'), icon: 'reset', act: () => oknoWroc(id) }];
+  return [...narz, ...zywaMenu(id), { sep: true }, { label: t('Wróć do poprzedniej wersji'), desc: t('w domu: to okno wraca do wersji sprzed ostatniej zmiany; da się to cofnąć tak samo'), icon: 'reset', act: () => oknoWroc(id) }];
 }
 
 /* ---------- the window's tools in its header (Opus czatu, 17 XII; the first of the two verbs the trial lacked) ----------
@@ -411,12 +420,12 @@ function oknoNarzLista(e, p, anchor) {
 }
 function oknoNarzedziaCtx(c) {
   const e = LIVE.get(c.id), poz = e && e.okno && e.okno.narzedzia;
-  if (!poz || phone) return [];
+  if (!poz || phone) return zywaCtx(c);
   const skad = t('z okna „{0}”', typeOf(L.wins[c.id]).name); // a tool of the window, not of the shell: the tooltip says whose
-  return poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
+  return [...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
     'aria-pressed': p.checked === null || p.pozycje ? null : String(p.checked), 'aria-haspopup': p.pozycje ? 'menu' : null,
     onclick: ev => (p.pozycje ? oknoNarzLista(e, p, ev.currentTarget) : oknoKlik(e, p.id)) },
-  p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null));
+  p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null))];
 }
 
 /* ---------- a passage selected in a window from the house (Opus czatu, 17 XII; the second verb the trial lacked) ----------
@@ -429,7 +438,7 @@ function oknoZaznaczenie(e, d) {
   if (e.okno.nowa && e.frame === e.okno.nowa.frame) return; // a hidden new version has no hand on it yet
   const txt = typeof d.tekst === 'string' ? d.tekst.slice(0, 8000).replace(/\s+/g, ' ').trim().slice(0, 4000) : '';
   if (txt.length < 3) { if (oknoZazn && oknoZazn.e === e) { oknoZazn = null; if (typeof zaznPozniej === 'function') zaznPozniej(0); } return; }
-  if (document.activeElement !== e.frame) return; // an unfocused window in the background must not steal or clear the active window's selection
+  if (!oknoMaKlawisze(e)) return; // an unfocused window in the background must not steal or clear the active window's selection
   const n = v => (Number.isFinite(+v) ? +v : 0), w = Math.max(0, n(d.w)), hh = Math.max(0, n(d.h));
   if (!w && !hh) return; // an empty box would pin the button to the frame's corner
   oknoZazn = { e, txt, x: n(d.x), y: n(d.y), w, h: hh };

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Gaj</title>
+<style>html,body{height:100%;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}</style></head>
+<body class="jk"><canvas id="c"></canvas>
+<script>
+(async () => {
+  const c = document.getElementById("c"), g = c.getContext("2d");
+  const MAX = 60, LAD_OD = 0.17, LAD_DO = 0.83, ODSTEP = 0.03;
+
+  const p = await jk.praca({
+    nazwa: "Gaj",
+    poczatek: {
+      czas: { godzina: 9, tempo: 0.5, stoi: false, doba: 1 },
+      drzewa: [
+        { id: "d-a", x: 0.32, wiek: 0.7, gatunek: "liscie" },
+        { id: "d-b", x: 0.5, wiek: 0.95, gatunek: "iglak" },
+        { id: "d-c", x: 0.67, wiek: 0.4, gatunek: "liscie" }
+      ]
+    },
+    opis: {
+      czas: { nazwa: "Czas" },
+      "czas.godzina": { nazwa: "Godzina", od: 0, do: 24, krok: 0.1, jedn: "h" },
+      "czas.tempo": { nazwa: "Tempo czasu", od: 0, do: 6, krok: 0.1, jedn: "h/s" },
+      "czas.stoi": { nazwa: "Czas stoi" },
+      "czas.doba": { nazwa: "Doba", od: 1, krok: 1 },
+      drzewa: { nazwa: "Drzewa" },
+      "drzewa.x": { nazwa: "Miejsce na lądzie", od: 0.15, do: 0.85, krok: 0.01 },
+      "drzewa.wiek": { nazwa: "Dojrzałość", od: 0, do: 1, krok: 0.01 },
+      "drzewa.gatunek": { nazwa: "Gatunek", wybor: [["liscie", "Liściaste"], ["iglak", "Iglaste"]] }
+    }
+  });
+
+  // ---------- pomocnicze ----------
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, t) => {
+    const A = hex(a), B = hex(b);
+    return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  };
+  const rgba = (h, a) => { const A = hex(h); return "rgba(" + A[0] + "," + A[1] + "," + A[2] + "," + a + ")"; };
+  const ziarno = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const los = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  // niebo: godzina, góra, dół
+  const NIEBO = [
+    [0, "#0b1230", "#1c2a52"], [5, "#1d2a55", "#6b5b8a"], [6.5, "#5b79b5", "#f2b48a"],
+    [8, "#6fa8dc", "#cfe6f2"], [12, "#5b9bd5", "#bfe0f0"], [17, "#6a9fd0", "#f1dcb0"],
+    [19, "#6a4f8f", "#f08e5f"], [20.5, "#232b5a", "#6a4a7a"], [24, "#0b1230", "#1c2a52"]
+  ];
+  function niebo(h) {
+    for (let i = 0; i < NIEBO.length - 1; i++) {
+      const a = NIEBO[i], b = NIEBO[i + 1];
+      if (h >= a[0] && h <= b[0]) { const t = (h - a[0]) / (b[0] - a[0]); return [mix(a[1], b[1], t), mix(a[2], b[2], t)]; }
+    }
+    return [NIEBO[0][1], NIEBO[0][2]];
+  }
+
+  // ---------- układ ----------
+  const HOR = 0.5, WL = 0.68;                 // horyzont i linia wody (ułamek wysokości)
+  let W = 1, H = 1, st = p.stan;
+  function powierzchnia(x) {                  // y powierzchni lądu, ułamek wysokości
+    const t = (x - 0.1) / 0.8;
+    if (t <= 0 || t >= 1) return WL;
+    return WL - 0.14 * Math.pow(Math.sin(Math.PI * t), 0.8);
+  }
+  const rozrost = (w) => 0.12 + 0.88 * (1 - (1 - w) * (1 - w));
+  function geom(t) {
+    const bx = t.x * W, by = powierzchnia(t.x) * H + 3, th = H * 0.25 * rozrost(t.wiek);
+    const polsz = t.gatunek === "iglak" ? th * 0.18 : th * 0.34;
+    return { bx, by, th, polsz };
+  }
+
+  // ---------- rysowanie ----------
+  const gwiazdy = []; { const r = los(7); for (let i = 0; i < 80; i++) gwiazdy.push([r(), r() * 0.46, 0.4 + r() * 0.6, r() * 6]); }
+  const chmury = []; { const r = los(11); for (let i = 0; i < 5; i++) chmury.push([r(), 0.07 + r() * 0.2, 0.7 + r() * 0.8, 0.004 + r() * 0.006]); }
+
+  function drzewo(t, T, dzien, swiatloX) {
+    const { bx, by, th } = geom(t), r = los(ziarno(t.id)), o = r();
+    const kier = swiatloX < t.x ? -1 : 1;
+    const wiatr = Math.sin(T * 1.3 + t.x * 9) * th * 0.018;
+    // cień
+    g.fillStyle = "rgba(10,20,10," + (0.2 * dzien + 0.06) + ")";
+    g.beginPath(); g.ellipse(bx - kier * th * 0.12, by + 1, th * 0.2 + 3, th * 0.035 + 1, 0, 0, 7); g.fill();
+    if (t.gatunek === "iglak") {
+      const tw = Math.max(1.5, th * 0.045);
+      g.fillStyle = "#4f3626"; g.fillRect(bx - tw, by - th * 0.2, tw * 2, th * 0.2);
+      const ciemny = mix("#1b4a3a", "#2a5a2f", o), sredni = mix("#2a6b50", "#3d7d3c", o), jasny = mix("#4f9a6c", "#7ab05a", o);
+      for (let i = 0; i < 4; i++) {
+        const baza = by - th * (0.14 + 0.2 * i), szczyt = baza - th * 0.34, hw = th * 0.17 * (1 - 0.17 * i);
+        const sx = bx + wiatr * (0.4 + i * 0.3);
+        g.fillStyle = sredni;
+        g.beginPath(); g.moveTo(bx - hw, baza); g.quadraticCurveTo(bx - hw * 0.5, baza - th * 0.12, sx, szczyt);
+        g.quadraticCurveTo(bx + hw * 0.5, baza - th * 0.12, bx + hw, baza); g.quadraticCurveTo(bx, baza + th * 0.04, bx - hw, baza); g.fill();
+        g.fillStyle = ciemny;
+        g.beginPath(); g.moveTo(bx - kier * 0.0, baza + th * 0.012); g.lineTo(sx, szczyt);
+        g.lineTo(bx - kier * hw, baza); g.quadraticCurveTo(bx - kier * hw * 0.4, baza + th * 0.04, bx, baza + th * 0.015); g.fill();
+        g.fillStyle = rgba(jasny, 0.85);
+        g.beginPath(); g.moveTo(bx + kier * hw * 0.08, baza - th * 0.01); g.lineTo(sx, szczyt);
+        g.lineTo(bx + kier * hw * 0.8, baza - th * 0.015); g.closePath(); g.fill();
+      }
+    } else {
+      const tw = Math.max(1.6, th * 0.055), gora = by - th * 0.6;
+      g.fillStyle = "#5a3d2b";
+      g.beginPath(); g.moveTo(bx - tw, by); g.quadraticCurveTo(bx - tw * 0.5, by - th * 0.35, bx - tw * 0.4 + wiatr * 0.5, gora);
+      g.lineTo(bx + tw * 0.4 + wiatr * 0.5, gora); g.quadraticCurveTo(bx + tw * 0.5, by - th * 0.35, bx + tw, by); g.fill();
+      g.fillStyle = "rgba(255,220,170,0.18)"; g.fillRect(bx + kier * tw * 0.2 - tw * 0.2, by - th * 0.3, tw * 0.4, th * 0.28);
+      const cr = th * 0.34, cy = by - th * 0.7;
+      const ciemny = mix("#1f4d33", "#3a5f2a", o), sredni = mix("#2f7a43", "#5d9a3c", o), jasny = mix("#7fc060", "#b5d46a", o);
+      const bl = [];
+      for (let i = 0; i < 7; i++) bl.push([(r() - 0.5) * cr * 1.3, (r() - 0.5) * cr * 0.95, cr * (0.48 + r() * 0.34)]);
+      bl.push([0, -cr * 0.05, cr * 0.7]);
+      const wx = bx + wiatr;
+      g.fillStyle = ciemny; for (const b of bl) { g.beginPath(); g.arc(wx + b[0], cy + b[1] + b[2] * 0.1, b[2], 0, 7); g.fill(); }
+      g.fillStyle = sredni; for (const b of bl) { g.beginPath(); g.arc(wx + b[0] + kier * b[2] * 0.12, cy + b[1] - b[2] * 0.08, b[2] * 0.86, 0, 7); g.fill(); }
+      g.fillStyle = rgba(jasny, 0.8); for (const b of bl) { g.beginPath(); g.arc(wx + b[0] + kier * b[2] * 0.3, cy + b[1] - b[2] * 0.26, b[2] * 0.48, 0, 7); g.fill(); }
+    }
+  }
+
+  function rysuj(T) {
+    const d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    W = c.clientWidth; H = c.clientHeight;
+    const s = st; if (!s) return;
+    const hr = s.czas.godzina, hy = HOR * H;
+    const sa = Math.sin((hr - 6) / 24 * 2 * Math.PI);
+    const dzien = clamp((sa + 0.12) / 0.4, 0, 1);
+    const [gora, dol] = niebo(hr);
+
+    // niebo
+    let gr = g.createLinearGradient(0, 0, 0, hy); gr.addColorStop(0, gora); gr.addColorStop(1, dol);
+    g.fillStyle = gr; g.fillRect(0, 0, W, hy + 2);
+    // gwiazdy
+    for (const q of gwiazdy) {
+      const a = (1 - dzien) * q[2] * (0.6 + 0.4 * Math.sin(T * 1.5 + q[3]));
+      if (a > 0.02) { g.fillStyle = "rgba(255,255,240," + a + ")"; g.fillRect(q[0] * W, q[1] * H, 1.6, 1.6); }
+    }
+    // słońce i księżyc
+    const sx = (0.08 + 0.84 * ((hr - 6) / 12)) * W, sy = hy - sa * H * 0.42;
+    const mh = (hr + 12) % 24, mx = (0.08 + 0.84 * ((mh - 6) / 12)) * W, my = hy + sa * H * 0.42;
+    if (sa > -0.15) {
+      const gl = g.createRadialGradient(sx, sy, 0, sx, sy, H * 0.28);
+      gl.addColorStop(0, "rgba(255,230,160,0.55)"); gl.addColorStop(1, "rgba(255,200,120,0)");
+      g.fillStyle = gl; g.fillRect(0, 0, W, hy + 2);
+      g.fillStyle = mix("#fff1b8", "#ffb070", clamp(1 - sa * 2.5, 0, 1));
+      g.beginPath(); g.arc(sx, sy, H * 0.035, 0, 7); g.fill();
+    }
+    if (sa < 0.15) {
+      const gl = g.createRadialGradient(mx, my, 0, mx, my, H * 0.2);
+      gl.addColorStop(0, "rgba(190,210,255,0.35)"); gl.addColorStop(1, "rgba(190,210,255,0)");
+      g.fillStyle = gl; g.fillRect(0, 0, W, hy + 2);
+      g.fillStyle = "#e9eefc"; g.beginPath(); g.arc(mx, my, H * 0.026, 0, 7); g.fill();
+      g.fillStyle = "rgba(150,165,200,0.35)";
+      g.beginPath(); g.arc(mx - H * 0.008, my - H * 0.004, H * 0.005, 0, 7); g.arc(mx + H * 0.009, my + H * 0.008, H * 0.007, 0, 7); g.fill();
+    }
+    // chmury
+    const chm = mix("#3a4670", "#ffffff", dzien * 0.85 + 0.1);
+    for (const q of chmury) {
+      const cx = (((q[0] + T * q[3]) % 1.3) - 0.15) * W, cy = q[1] * H, sk = q[2] * H * 0.05;
+      g.fillStyle = rgba(chm, 0.55);
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(cx + (i - 1.5) * sk * 1.1, cy + (i % 2 ? -sk * 0.2 : 0), sk * 1.3, sk * 0.7, 0, 0, 7); g.fill(); }
+    }
+
+    // morze
+    const morzeG = mix(mix("#0e2038", "#4a9bb5", dzien), dol, 0.22), morzeD = mix("#060f20", "#1c5478", dzien);
+    gr = g.createLinearGradient(0, hy, 0, H); gr.addColorStop(0, morzeG); gr.addColorStop(1, morzeD);
+    g.fillStyle = gr; g.fillRect(0, hy, W, H - hy);
+    // odbicie
+    const zr = sa > 0 ? [sx, dzien, "#fff0c0"] : [mx, 1 - dzien, "#dfe8ff"];
+    for (let j = 0; j < 10; j++) {
+      const yy = hy + (H - hy) * Math.pow((j + 1) / 11, 1.6), sz = (8 + j * 9) * (1 + 0.25 * Math.sin(T * 1.7 + j));
+      g.fillStyle = rgba(zr[2], 0.22 * zr[1] * (1 - j / 12));
+      g.fillRect(zr[0] - sz / 2 + Math.sin(T + j) * 4, yy, sz, 1.6 + j * 0.2);
+    }
+    // fale
+    g.lineWidth = 1;
+    for (let j = 0; j < 9; j++) {
+      const y0 = hy + (H - hy) * Math.pow((j + 1) / 10, 1.6), amp = 0.8 + j * 0.35;
+      g.strokeStyle = rgba(mix(dol, "#ffffff", 0.55), 0.07 + 0.1 * dzien);
+      g.beginPath();
+      for (let x = 0; x <= W; x += 16) { const y = y0 + Math.sin(x * 0.018 + T * 0.9 + j * 1.7) * amp; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
+
+    // wyspa: bryła
+    const wl = WL * H, X = (u) => u * W;
+    g.beginPath(); g.moveTo(X(0.1), wl);
+    for (let i = 0; i <= 40; i++) { const x = 0.1 + 0.8 * i / 40; g.lineTo(X(x), powierzchnia(x) * H); }
+    g.bezierCurveTo(X(0.85), wl + 0.1 * H, X(0.65), wl + 0.1 * H, X(0.5), wl + 0.1 * H);
+    g.bezierCurveTo(X(0.35), wl + 0.1 * H, X(0.15), wl + 0.1 * H, X(0.1), wl);
+    gr = g.createLinearGradient(0, wl - 0.14 * H, 0, wl + 0.1 * H); gr.addColorStop(0, "#7a5638"); gr.addColorStop(1, "#33231a");
+    g.fillStyle = gr; g.fill();
+    // trawa i piasek
+    g.beginPath();
+    for (let i = 0; i <= 40; i++) { const x = 0.1 + 0.8 * i / 40; g.lineTo(X(x), powierzchnia(x) * H); }
+    for (let i = 40; i >= 0; i--) {
+      const x = 0.1 + 0.8 * i / 40, hh = (WL - powierzchnia(x)) / 0.14;
+      g.lineTo(X(x), powierzchnia(x) * H + H * (0.012 + 0.022 * hh));
+    }
+    g.closePath();
+    gr = g.createLinearGradient(X(0.1), 0, X(0.9), 0);
+    const piasek = "#e3cf9a", tr1 = "#79b45f";
+    [[0, piasek], [0.16, piasek], [0.3, tr1], [0.7, tr1], [0.84, piasek], [1, piasek]].forEach(q => gr.addColorStop(q[0], q[1]));
+    g.fillStyle = gr; g.fill();
+
+    // drzewa (od tyłu do przodu po wysokości podstawy nie różnią się; po x dla spójności)
+    const sw = (sa > 0 ? sx : mx) / W;
+    for (const t of s.drzewa.slice().sort((a, b) => a.x - b.x)) drzewo(t, T, dzien, sw);
+
+    // woda z przodu i piana
+    const fal = (x) => wl + Math.sin(x * 0.02 + T * 1.1) * 1.8;
+    g.beginPath(); g.moveTo(0, fal(0));
+    for (let x = 0; x <= W; x += 12) g.lineTo(x, fal(x));
+    g.lineTo(W, H); g.lineTo(0, H); g.closePath();
+    gr = g.createLinearGradient(0, wl, 0, H); gr.addColorStop(0, rgba(mix(morzeG, "#ffffff", 0.1), 0.78)); gr.addColorStop(1, rgba(morzeD, 0.92));
+    g.fillStyle = gr; g.fill();
+    g.strokeStyle = "rgba(255,255,255," + (0.25 + 0.2 * dzien) + ")"; g.lineWidth = 1.5;
+    g.beginPath(); for (let x = 0; x <= W; x += 12) x ? g.lineTo(x, fal(x)) : g.moveTo(x, fal(x)); g.stroke();
+
+    // światło pory dnia: noc chłodna, złota godzina ciepła (tylko na morzu i lądzie)
+    g.save(); g.beginPath(); g.rect(0, hy, W, H - hy); g.clip();
+    g.fillStyle = "rgba(8,16,50," + (0.42 * (1 - dzien)) + ")"; g.fillRect(0, hy, W, H - hy);
+    const cieplo = clamp(1 - Math.abs(sa) / 0.3, 0, 1) * 0.2 * (sa > -0.12 ? 1 : 0);
+    if (cieplo > 0) { g.fillStyle = "rgba(255,150,70," + cieplo + ")"; g.fillRect(0, hy, W, H - hy); }
+    g.restore();
+
+    // podpis stanu
+    g.font = "12px system-ui, sans-serif"; g.fillStyle = "rgba(255,255,255,0.82)"; g.textBaseline = "alphabetic";
+    const gg = Math.floor(hr), mm = Math.floor((hr - gg) * 60);
+    g.fillText("Doba " + s.czas.doba + " · " + String(gg).padStart(2, "0") + ":" + String(mm).padStart(2, "0") +
+      (s.czas.stoi || s.czas.tempo <= 0 ? " · czas stoi" : "") + " · drzew " + s.drzewa.length + "/" + MAX, 12, H - 12);
+  }
+
+  // ---------- zmiana stanu: człowiek ----------
+  function trafione(px, py) {
+    let best = null, bd = 1e9;
+    for (const t of st.drzewa) {
+      const q = geom(t);
+      if (Math.abs(px - q.bx) <= q.polsz && py <= q.by + 4 && py >= q.by - q.th) {
+        const d = Math.abs(px - q.bx); if (d < bd) { bd = d; best = t; }
+      }
+    }
+    return best;
+  }
+  const poz = (e) => ({ x: e.offsetX, y: e.offsetY });
+  let drag = null, dol = null;
+  c.onpointerdown = (e) => {
+    const q = poz(e), t = trafione(q.x, q.y);
+    dol = { x: q.x, y: q.y };
+    if (t) { drag = { id: t.id, dx: q.x / W - t.x, ruszone: false }; c.setPointerCapture(e.pointerId); c.style.cursor = "grabbing"; }
+  };
+  c.onpointermove = (e) => {
+    const q = poz(e);
+    if (!drag) { c.style.cursor = trafione(q.x, q.y) ? "grab" : "default"; return; }
+    const nx = clamp(q.x / W - drag.dx, 0.15, 0.85), t = st.drzewa.find(a => a.id === drag.id);
+    if (!t || Math.abs(nx - t.x) < 0.0005) return;
+    if (st.drzewa.some(a => a.id !== t.id && Math.abs(a.x - nx) < 0.012)) return;
+    drag.ruszone = true;
+    const id = drag.id;
+    p.zmien("Przesunięte drzewo", (s) => { const z = s.drzewa.find(a => a.id === id); if (z) z.x = nx; });
+  };
+  c.onpointerup = (e) => {
+    const q = poz(e), byloDrzewo = !!drag;
+    drag = null; c.style.cursor = "default";
+    if (byloDrzewo || !dol) return;
+    if (Math.hypot(q.x - dol.x, q.y - dol.y) > 6) return;
+    const x = q.x / W, y = q.y / H;
+    if (x < 0.12 || x > 0.88 || y < powierzchnia(x) - 0.02 || y > WL + 0.03) return;      // klik poza lądem
+    const nx = clamp(x, LAD_OD, LAD_DO);
+    if (st.drzewa.length >= MAX) { jk.pytaj("toast", { tekst: "Gaj jest pełny: najwyżej " + MAX + " drzew." }); return; }
+    if (st.drzewa.some(a => Math.abs(a.x - nx) < ODSTEP)) { jk.pytaj("toast", { tekst: "Tu jest za ciasno na nowe drzewo." }); return; }
+    const id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const gatunek = Math.random() < 0.35 ? "iglak" : "liscie";
+    p.zmien("Posadzone drzewo", (s) => {
+      if (s.drzewa.length < MAX) s.drzewa.push({ id, x: nx, wiek: 0.04, gatunek });
+    });
+  };
+
+  // ---------- zmiana stanu: samo (czas, wzrost, rozsiew) ----------
+  let ostatni = Date.now();
+  setInterval(() => {
+    const teraz = Date.now(), dt = Math.min(0.5, (teraz - ostatni) / 1000); ostatni = teraz;
+    const s0 = p.stan;
+    if (!s0 || s0.czas.stoi || s0.czas.tempo <= 0) return;
+    const dth = s0.czas.tempo * dt;                       // godzin gry w tym kroku
+    const r = [Math.random(), Math.random(), Math.random()];
+    const id = "d" + teraz.toString(36) + Math.random().toString(36).slice(2, 6);
+    p.samo((s) => {
+      let gdz = s.czas.godzina + dth;
+      if (gdz >= 24) { gdz -= 24; s.czas.doba += 1; }
+      s.czas.godzina = gdz;
+      for (const t of s.drzewa) t.wiek = Math.min(1, t.wiek + dth * 0.02);
+      if (s.drzewa.length < MAX && r[0] < dth * 0.12) {
+        const dojrzale = s.drzewa.filter(t => t.wiek >= 0.8);
+        if (dojrzale.length) {
+          const rodzic = dojrzale[Math.floor(r[1] * dojrzale.length)], nx = rodzic.x + (r[2] - 0.5) * 0.26;
+          if (nx >= LAD_OD && nx <= LAD_DO && s.drzewa.every(t => Math.abs(t.x - nx) >= ODSTEP))
+            s.drzewa.push({ id, x: nx, wiek: 0, gatunek: rodzic.gatunek });
+        }
+      }
+    });
+  }, 100);
+
+  // ---------- pętla rysowania ----------
+  p.na((stan) => { st = stan; });
+  (function klatka(ms) { rysuj(ms / 1000); requestAnimationFrame(klatka); })(0);
+})();
+</script></body></html>

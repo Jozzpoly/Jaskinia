@@ -225,6 +225,8 @@ function uwOdpEl(u) {
    browser keeps in jaskinia:dom. Only jaskinia:v3 and jaskinia:kopie travel; the log, preferences and bib:* stay here. */
 const KEY_DOM = 'jaskinia:dom';
 let domStan = null;
+/* his state from the house came, or there is none to wait for (a guest, no answer): on a first visit in a browser an address waits for this (59-adresy.js) */
+let domStanJuz; const domStanPrzyszedl = new Promise(ok => { domStanJuz = ok; });
 const domApi = p => new URL(p, location.href).href;
 function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } catch { return {}; } }
 function domPrzyjmij(stan, kopie) {
@@ -244,13 +246,13 @@ function domPrzyjmij(stan, kopie) {
   lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
 }
 function domStanStart() {
-  if (domStan || !hasMiejsce() || !storageOK) return;
+  if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
   const get = p => fetch(domApi(p), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
     .then(async r => { const d = await r.json().catch(() => null); if (!r.ok || !d) throw new Error(p + ': ' + r.status); return d; });
   Promise.all([import(new URL('./stan-w-domu.mjs', src).href), get('/api/srodowisko/gesty?ile=1')]).then(([m, ja]) => {
     const czyje = ja && typeof ja.kto === 'string' ? ja.kto : null;
-    if (!czyje || domStan) return;
+    if (!czyje || domStan) { domStanJuz(); return; }
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
       czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => gdyRekaWolna(() => tak((Array.isArray(d.rzeczy) && d.rzeczy[0]) || null)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
@@ -270,8 +272,8 @@ function domStanStart() {
     document.addEventListener('jk:stan', () => domStan.brudne());
     document.addEventListener('visibilitychange', () => { if (document.hidden) domStan.schowaj(); });
     addEventListener('pagehide', () => domStan.schowaj());
-    domStan.start().then(() => logEv(t('dom: stan wczytany')));
-  }).catch(e => logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))));
+    domStan.start().then(() => logEv(t('dom: stan wczytany'))).finally(domStanJuz);
+  }).catch(e => { domStanJuz(); logEv(t('dom: stanu nie da się wczytać ({0})', String(e && e.message || e).slice(0, 80))); });
 }
 
 /* ---------- „Wejdź jako właściciel” prosto z okna słowa (R2, 15 XII 2026, linia Fable) ----------

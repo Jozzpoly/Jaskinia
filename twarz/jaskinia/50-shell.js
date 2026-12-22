@@ -14,7 +14,7 @@ const H = () => hist[space.id] || (hist[space.id] = { undo: [], redo: [] });
 function pushUndo(label, before) {
   logEv(label);
   const hh = H();
-  hh.undo.push({ label, L: before });
+  hh.undo.push({ label, L: before, t: Date.now() });
   if (hh.undo.length > 120) hh.undo.shift();
   hh.redo = [];
   updateUndoUI();
@@ -30,7 +30,7 @@ function commit(label, fn) {
 function undo() {
   const s0 = H().undo.pop();
   if (!s0) { jtoast(t('Nie ma czego cofnąć')); return; }
-  H().redo.push({ label: s0.label, L: clone(L) });
+  H().redo.push({ label: s0.label, L: clone(L) }); H().redoT = Date.now();
   replaceL(s0.L);
   logEv(t('cofnięte: {0}', s0.label));
   jtoast(t('Cofnięte: {0}', s0.label));
@@ -38,7 +38,7 @@ function undo() {
 function redo() {
   const s0 = H().redo.pop();
   if (!s0) { jtoast(t('Nie ma czego ponowić')); return; }
-  H().undo.push({ label: s0.label, L: clone(L) });
+  H().undo.push({ label: s0.label, L: clone(L), t: Date.now() });
   replaceL(s0.L);
   logEv(t('ponowione: {0}', s0.label));
   jtoast(t('Ponowione: {0}', s0.label));
@@ -46,7 +46,8 @@ function redo() {
 function replaceL(nl) { space.L = L = nl; afterChange(); }
 function afterChange() { closeMenusWTle(); apply(); for (const id of allIds()) refreshWin(id); updateUndoUI(); renderDock(); persist(); }
 function updateUndoUI() {
-  const hh = H(), u = hh.undo[hh.undo.length - 1], r0 = hh.redo[hh.redo.length - 1];
+  // the arrows of the bar are Ctrl+Z: what goes is the later of a move of the windows and a step in the work under the hand (52f)
+  const hh = H(), u = zywaKolej(false) || hh.undo[hh.undo.length - 1], r0 = zywaKolej(true) || hh.redo[hh.redo.length - 1];
   undoBtn.disabled = !u; redoBtn.disabled = !r0;
   undoBtn.title = u ? t('Cofnij: {0} (Ctrl+Z)', u.label) : t('Cofnij (Ctrl+Z): nic do cofnięcia');
   redoBtn.title = r0 ? t('Ponów: {0} (Ctrl+Shift+Z)', r0.label) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia');
@@ -81,8 +82,8 @@ function buildChrome() {
     ibtn('arrowR', t('Przewiń układy w prawo'), () => { tabsEl.scrollBy({ left: tabsEl.clientWidth * 0.7, behavior: 'smooth' }); }, 'jk-tarr r'),
     ibtn('layers', t('Wszystkie układy'), e => allSpacesMenu(e.currentTarget), 'jk-tall'), addBtn);
   spaceBtn = h('button', { class: 'jk-spacebtn', type: 'button', 'aria-haspopup': 'menu', onclick: e => allSpacesMenu(e.currentTarget) });
-  undoBtn = ibtn('undo', t('Cofnij'), () => undo(), 'jk-undo');
-  redoBtn = ibtn('redo', t('Ponów'), () => redo(), 'jk-redo');
+  undoBtn = ibtn('undo', t('Cofnij'), () => { if (!zywaKlawisz(false)) undo(); }, 'jk-undo');
+  redoBtn = ibtn('redo', t('Ponów'), () => { if (!zywaKlawisz(true)) redo(); }, 'jk-redo');
   statusEl = h('div', { class: 'jk-status' });
   selBox = h('div', { class: 'jk-selbox' });
   const helpBtn = h('button', { class: 'jk-help-b', type: 'button', 'aria-label': t('Jak to działa'), onclick: e => openHelp(e.currentTarget) }, icon('help', 15), h('span', { text: t('Jak to działa') }));
@@ -833,12 +834,13 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 // bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
+  zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
   if (L.focus === id) return;
   const prev = L.focus;
   L.focus = id;
   if (prev) RT.get(prev)?.el.classList.remove('focused');
   RT.get(id)?.el.classList.add('focused');
-  persist();
+  updateUndoUI(); persist();
   // a game window taken into use takes the keyboard too (a click on its header, a phone switch, a layout change)
   const ty = L.wins[id]?.type;
   if (!bezKlawiatury && (ty === 'gra' || ty === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) setTimeout(() => focusGame(id), 0);
@@ -2640,8 +2642,8 @@ function bindKeys() {
     if (mod && e.key === '.') { e.preventDefault(); if (!zaznKlawisz()) slowoTeraz(); return; } // a passage selected in a window rides along (58b-zaznacz.js)
     if (typing) return;
     const k = e.key.toLowerCase();
-    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
-    if (mod && !e.altKey && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && !e.altKey && k === 'z') { e.preventDefault(); if (zywaKlawisz(e.shiftKey)) return; if (e.shiftKey) redo(); else undo(); return; } // a step in the work under the hand first, when it is the newer one (52f-zywa-praca.js)
+    if (mod && !e.altKey && k === 'y') { e.preventDefault(); if (!zywaKlawisz(true)) redo(); return; }
     if (e.key === 'F2' && L.focus && L.wins[L.focus]) { e.preventDefault(); renameWin(L.focus); }
   });
 }
@@ -2696,7 +2698,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { czekaStart(); wejsciaStart(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  askDoor().then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;

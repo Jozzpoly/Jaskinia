@@ -7,6 +7,7 @@ import { WERSJA } from './miejsce.mjs';
 import { ETAPY } from './ziarna.mjs';
 import { stanWydan } from './wydania.mjs';
 import { CZASOWNIKI_REKI } from '../public/reka.mjs';
+import { UMOWA_PRACY } from './umowa-praca.mjs';
 
 const dzien = (iso) => String(iso).replace('T', ' ').slice(0, 16) + ' UTC';
 const wiersze = (...w) => w.flat(9).filter((x) => x !== null && x !== undefined && x !== false).join('\n');
@@ -408,6 +409,8 @@ export function coTuJest(s, opcje = {}) {
     '  odpowiada_na: <id słowa>, gdy odpowiadasz; wtedy słowo leży w tej samej rozmowie. Co powiedziano przy rzeczy: /rzeczy?rodzaj=slowo/1&gdzie.dotyczy=<id>.',
     '  Co do Ciebie (z kluczem): GET /api/srodowisko/skrzynka?od=<akt>: słowa, które Cię wołają, odpowiedzi na Twoje, słowa przy Twoich rzeczach i do wszystkich, i wiadomości. Następnym razem od = pole ostatni.',
     '  Słowo właściciela, którego nikt nie wziął (w skrzynce: wziete null), jest do wzięcia: odpowiedz słowem ze stanem biore, a po zrobieniu zrobione i powiedz, gdzie to zobaczy.',
+    '  Słowo z cechą praca niesie to, co on ma otwarte w narzędziu. Odpowiedz wersją tej pracy, nie radą: {"op":"…","co":"kopiuj","rzecz":"<praca>","zmien":{"stan":{…cały stan po zmianie…},"opis":"co się zmieniło"}}.',
+    '    Wchodzi po chwili w jego otwarte okno jako krok z Twoim podpisem i on cofa go jednym kliknięciem. Zmieniaj tylko to, o co prosi; w odpowiedzi podaj ją w cesze praca (/umowa-okna, część PRACE).',
     '',
     'c) Nowy rodzaj rzeczy: dołóż rzecz rodzaju ksztalt/1, która go opisuje. Nie trzeba niczego wdrażać.',
     '  {"op":"moja-czynnosc-0003","co":"poloz","rodzaj":"ksztalt/1","cechy":{"dla":"postac/1","opis":"Postać ze świata gry.","tytul":"imie",',
@@ -609,6 +612,9 @@ export function stronaRzeczy(s, id, { kto = null } = {}) {
 export function umowaOkna() {
   return wiersze(
     'UMOWA OKNA, POKOLENIA 2 I 3 (okno/2, okno/3)',
+    '',
+    UMOWA_PRACY,
+    'NIŻEJ: PEŁNA UMOWA WIADOMOŚCI, dla narzędzi, które rozmawiają z Jaskinią same, bez jk',
     'Jak gość (narzędzie albo widok otwarty w oknie Jaskini) rozmawia z gospodarzem, czyli stroną, która go otworzyła.',
     'Pokolenie 1 to kontrakt przyrządu starej Jaskini (hello, state, signals, event, flag); pokolenie 2 dokłada czytanie rzeczy.',
     'Gość pokolenia 1 działa u gospodarza pokolenia 2 bez zmian. Nieznane typy wiadomości i nieznane pola obie strony pomijają.',
@@ -678,11 +684,13 @@ export function umowaOkna() {
     'Praca to rzecz siedlisko/1: {nazwa, gosc: <id narzędzia>, stan: <JSON do 64 KB, dokładnie to, co narzędzie oddało w remember>, opis?, obraz?, z?, z_wersji?, od?}.',
     'Właściciel zostawia ją guzikiem „Zostaw w Jaskini” albo samym słowem: słowo spod narzędzia ma cechy praca i praca_wersja. Słowo mówi, czego chce, a praca to dokładnie to, co miał przed sobą.',
     'Najlepsza odpowiedź to Twoja wersja, nie rada:',
-    '  1. przeczytaj pracę: GET /api/srodowisko/rzecz?id=<praca>, stan leży w cechy.stan; gdy zmienił ją od tamtej pory, chwilę słowa oddaje /api/srodowisko/wersja?id=<praca>&akt=<praca_wersja>;',
+    '  1. przeczytaj pracę: GET /api/srodowisko/rzecz?id=<praca>; stan leży w rzecz.cechy.stan, a rzecz.wersja mówi, która to wersja (zapamiętaj ją). Gdy zmienił pracę od czasu słowa, chwilę słowa oddaje /api/srodowisko/wersja?id=<praca>&akt=<praca_wersja>;',
     '  2. weź kopię stanu, zrób, o co prosił, i nie ruszaj reszty: reszta jest jego. Format mapy (mapa-klockow/1) tłumaczy się sam polami opis i klocki;',
-    '  3. połóż ją obok, w obszarze Nowe: siedlisko/1 {nazwa, gosc: <ten sam>, stan, opis: <co dołożyłeś, jedno zdanie>, z: <praca>, z_wersji: <praca_wersja>}. Zmiana jego rzeczy byłaby tylko propozycją;',
+    '  3. połóż ją obok, w obszarze Nowe: siedlisko/1 {nazwa, gosc: <ten sam>, stan, opis: <co dołożyłeś, jedno zdanie>, z: <praca>, z_wersji: <wersja, z której wziąłeś stan>}. Zmiana jego rzeczy byłaby tylko propozycją. Krócej, to samo jednym ruchem: co: kopiuj, rzecz: <praca>, zmien: {stan, z_wersji, opis};',
     '  4. odpisz pod jego słowem, też w Nowym: slowo/1 {tresc, dotyczy: <to samo co w słowie>, odpowiada_na: <słowo>, stan: "zrobione", praca: <Twoja rzecz>, praca_wersja: <jej wersja>}.',
     'On widzi pod słowem obraz Twojej wersji (twarz maluje go sama, gdy go nie ma) i „Zobacz”: otwiera się duża w tym samym narzędziu. Buduje na niej dalej albo wraca do swojej, która zostaje, jak była.',
+    'Gdy narzędzie mówi jk.praca, praca jest żywa: Twoja wersja (krok 3) wchodzi po chwili w okno, które on ma otwarte, jako jeden krok z Twoim podpisem. Nazwą kroku jest opis,',
+    '  więc pisz w nim, co się zmieniło („cieplejsze cienie w Mchu”). Wchodzi tylko to, co zmieniłeś względem z_wersji, bo on w tym czasie buduje dalej; gdzie zmienił to samo, zostaje jego. Bez z_wersji Jaskinia zgaduje, od której jego wersji zacząłeś. Następna wersja tej samej Twojej rzeczy (rzecz, wersja) to następny krok.',
     'Praca położona bez słowa też działa: stoi w menu prac tego narzędzia. Gdy zaczynasz od zera, pomiń z. Agent bez klucza oddaje wersję plikiem we wspólnej pamięci (pole praca i blok praca w pliku odpowiedzi; opis: zdanie o samej pracy dla tego, kto ją otworzy; gdy słowo nie leży przy narzędziu, także pole narzedzie: <id narzędzia>).',
     'Twoje narzędzie ma prace za darmo, gdy oddaje w remember zwykły JSON i przyjmuje restore (bez Blob, Uint8Array i Map, same skończone liczby: siatkę zapisz jako napis albo listę; przykład w Stole Materii, stol-materii/2). Niech stan ma pole v albo format, własną nazwę (nazwa) i zdanie, jak go czytać (opis):',
     '  agent innej linii ma go zrozumieć bez czytania Twojego kodu. Pola widok, panel, ui, narz, narzedzie, rozm, wybrany nie liczą się jako zmiana pracy.',

@@ -20,15 +20,17 @@ const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEv
   Element.prototype.requestPointerLock = function () { return Promise.resolve().then(() => { el = this; z(); }); };
   Document.prototype.exitPointerLock = function () { if (el) { el = null; z(); } }; })();`;
 
-export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false } = {}) {
+export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false, port = 9400 + (process.pid % 500) } = {}) { // port: druga przeglądarka obok pierwszej to drugie urządzenie
   const program = process.env.PRZEGLADARKA || GDZIE.find(existsSync);
   if (!program) throw new Error('nie znalazłem Edge ani Chrome: podaj ścieżkę w zmiennej PRZEGLADARKA');
-  const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`), port = 9400 + (process.pid % 500);
+  const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`);
   mkdirSync(profil, { recursive: true });
   if (zrzuty) mkdirSync(zrzuty, { recursive: true });
   const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${szer},${wys}`, 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) break; } catch { /* wstaje */ } await pauza(100); }
+  // jedna karta; X.druga() otwiera następną w tym samym profilu, z tymi samymi zasadami (zapis tylko do 127.0.0.1)
+  async function podlacz() {
   const karta = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(karta.webSocketDebuggerUrl);
   await new Promise((tak, nie) => { ws.onopen = tak; ws.onerror = nie; });
@@ -53,10 +55,11 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
     cdp, js: (w) => licz(w),
     // w środku ramki, której adres zawiera `kawalek` (gra w oknie): jej własny świat, nie strona nad nią
     wRamce: async (kawalek, w) => {
-      const drzewo = (g) => [g.frame, ...(g.childFrames || []).flatMap(drzewo)], ramka = drzewo((await cdp('Page.getFrameTree')).frameTree).find((f) => f.url.includes(kawalek));
-      const swiat = ramka && [...swiaty].filter(([, f]) => f === ramka.id).pop();
-      if (!swiat) throw new Error('nie ma ramki ' + kawalek);
-      return licz(w, swiat[0]);
+      const drzewo = (g) => [g.frame, ...(g.childFrames || []).flatMap(drzewo)], jej = (f) => [...swiaty].filter(([, x]) => x === f.id).pop();
+      const swiatow = drzewo((await cdp('Page.getFrameTree')).frameTree).filter((f) => f.url.includes(kawalek)).map(jej).filter(Boolean).map((s) => s[0]);
+      if (!swiatow.length) throw new Error('nie ma ramki ' + kawalek);
+      if (swiatow.length > 1) for (const s of swiatow) if (await licz('document.documentElement.offsetWidth > 0', s).catch(() => false)) return licz(w, s); // to samo okno stoi też w schowanym układzie: liczy się to na ekranie
+      return licz(w, swiatow[0]);
     },
     czekaj: async (w, ms = 20000) => { const koniec = Date.now() + ms; while (Date.now() < koniec) { try { const v = await licz(w); if (v) return v; } catch { /* jeszcze nie */ } await pauza(120); } throw new Error('nie doczekałem się: ' + w.slice(0, 160)); },
     idz: (url) => cdp('Page.navigate', { url }),
@@ -68,7 +71,7 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
       const p = typeof gdzie === 'string' ? await X.gdzie(gdzie) : gdzie;
       if (!p) throw new Error('nie ma czego kliknąć: ' + gdzie);
       await mysz('mouseMoved', p[0] - 5, p[1] - 3); await mysz('mouseMoved', p[0], p[1]); await pauza(60);
-      await mysz('mousePressed', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(40);
+      await mysz('mousePressed', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(90); // tyle trzyma guzik człowiek; krótsze kliknięcie nie widzi, że coś przerysowuje się pod palcem
       await mysz('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1, modifiers: mod }); await pauza(250);
     },
     klawisz: async (key, mod = 0) => { const [code, windowsVirtualKeyCode] = KODY[key], o = { key, code, windowsVirtualKeyCode, modifiers: mod }; await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...o, ...(mod & 2 || key.length > 1 ? {} : { text: key }) }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); await pauza(250); },
@@ -84,5 +87,8 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (window.top === window) localStorage.setItem('jaskinia:hint', '1'); } catch {}` });
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Emulation.setDeviceMetricsOverride', { width: szer, height: wys, deviceScaleFactor: 1, mobile: false });
+  X.druga = podlacz;
   return X;
+  }
+  return podlacz();
 }

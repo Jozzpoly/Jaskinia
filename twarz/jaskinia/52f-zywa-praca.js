@@ -1,0 +1,432 @@
+/* ---------- żywa praca: the work lives in Jaskinia, a tool is an eye and a hand (22 Dec 2026, Opus Code) ----------
+   Jozz to Astra, 19 Dec: tools „kture emergentnie współpracują z innymi narzedziami i oknami w taki sposub że nie musimy projektować
+   każdego narzedzia z myslą o kazdym innym narzedziu”; to me, 22 Dec: „siegnij sedna”. Until now a tool kept its work to itself and
+   the house saw a closed bag (remember). Here the work is a document of parts and steps, and this page holds it. What follows from that
+   comes to every tool that says jk.praca, without a line in it: Ctrl+Z step by step, also after a reload; a second window on the same
+   work; „Pod ręką”, one panel for the parts of whatever he touched last; steps with their author; one value following another in
+   a tool that never heard of the first.
+   The heart is public/praca-zywa.mjs (pure, tested on thousands of random works); the tool's side is worker/klocki-praca.mjs. This
+   page orders the changes: a tool says from which version it speaks, and when somebody else moved the work meanwhile it asks again.
+   Kept in this browser (IndexedDB); a work he leaves in the house goes there too, and what agents change in it comes back as steps
+   (52g-zywa-w-domu.js). */
+const ZYWE = new Map(), ZYWA_KLUCZ = /^p-[a-z0-9]{6,24}$/;
+let ZS = null, zywaMod = null, zywaReka = null, zywaBazaP = null, zywaBaza = null, zywaOstatnia = null, zywaBezBazy = false;
+const ZYWA_KEY_REKA = 'jaskinia:zywa-reka', zywaPamietajReke = () => { try { localStorage.setItem(ZYWA_KEY_REKA, zywaReka); } catch { /* the panel then looks at the first work that opens */ } };
+try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same */ }
+const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
+/* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
+const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length });
+const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
+  : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
+const zywaTeraz = () => ZYWE.get(zywaReka) || null;
+/* a panel („Pod ręką”, „Kroki”) goes after the hand from window to window, or stays with the work he told it to stay with; Jozz, 19 Dec: „moja
+   filozofia widzi mniejsce i wartość w tych dwuch kierunkach” */
+const zywaPrzypieta = e => ZYWE.get(((oknoStan(e.id) || {}).st || {}).zywaPrzy) || null;
+const zywaNaCo = e => zywaPrzypieta(e) || zywaTeraz();
+const zywaOkna = id => { const e = LIVE.get(id); return e ? ZYWE.get(e.zywa) || (e.zywaPatrzy ? zywaNaCo(e) : null) : null; };
+const zywaKto = p => [...LIVE.values()].filter(x => x.zywa === p.klucz || (x.zywaPatrzy && zywaNaCo(x) === p));
+function zywaPowiedz(p, msg, bez) { for (const x of zywaKto(p)) if (x.id !== bez) liveTalk(x, { ...msg, klucz: p.klucz, w: p.w }); }
+/* names a person can read: the tool may describe its parts (opis: { 'swiatlo.moc': { nazwa, od, do, krok, jedn, wybor } }), else
+   the last word of the path */
+const zywaSlowa = s => s.filter(k => typeof k === 'string' && k[0] !== '#').join('.');
+function zywaCzesc(p, s) {
+  // a thing on a list goes by its own name first: „Mech · Barwa podstawowa”, not one of six equal words
+  let x = p.d.stan, czyje = ''; const z = ZS.znajdz(p.d.stan, s), droga = z ? z.s : s;
+  for (const k of droga) { const y = x === null || x === undefined ? undefined : x[k]; if (Array.isArray(x) && y && typeof y === 'object') czyje = lstr(y.nazwa, 24); x = y; }
+  const o = p.opis[zywaSlowa(s)], k = s.filter(q => typeof q === 'string' && q[0] !== '#').pop();
+  const n = o && o.nazwa ? lstr(o.nazwa, 40) : k === undefined ? p.nazwa || t('praca') : k.replace(/[_-]+/g, ' ').slice(0, 40);
+  return czyje && typeof s[s.length - 1] === 'string' && s[s.length - 1][0] !== '#' ? czyje + ' · ' + n : n;
+}
+const zywaSkad = od => { const q = ZYWE.get(od.klucz); return q ? q.nazwa + ' · ' + zywaCzesc(q, od.adres) : od.nazwa || '…'; };
+function zywaNazwij(p, l) {
+  const kr = v => (typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : typeof v === 'boolean' ? (v ? t('tak') : t('nie')) : typeof v === 'string' && v && v.length <= 18 ? v : null);
+  if (l.length > 1) {
+    const imiona = [...new Set(l.map(o => (p.opis[zywaSlowa(o.s)] || {}).nazwa))]; // two or three described parts go by their names
+    if (l.length < 4 && imiona.every(Boolean)) return imiona.join(' · ').slice(0, 60);
+    let s = l[0].s;
+    for (const o of l) { let i = 0; while (i < s.length && i < o.s.length && s[i] === o.s[i]) i++; s = s.slice(0, i); }
+    return s.some(k => typeof k === 'string') ? t('{0}: zmian {1}', zywaCzesc(p, s), l.length) : t('zmian: {0}', l.length);
+  }
+  const o = l[0], n = zywaCzesc(p, o.s);
+  if ('i' in o) return o.w.length && !o.u.length ? t('{0}: doszło {1}', n, o.w.length) : !o.w.length ? t('{0}: ubyło {1}', n, o.u.length) : t('{0}: zmienione', n);
+  if (!('b' in o)) return t('{0}: dodane', n);
+  if (!('j' in o)) return t('{0}: usunięte', n);
+  const a = kr(o.b), b = kr(o.j);
+  return a !== null && b !== null ? n + ': ' + a + ' → ' + b : t('{0}: zmienione', n);
+}
+/* the places a tool moves by itself: its clock, the age of a tree. They go with the work to the house, so an agent's change is weighed against his
+   hand and not against the clock (52g, zywaWpusc) */
+const zywaMiejsce = o => o.s.map(k => (typeof k === 'number' ? '*' : k)).join('.');
+function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kto === 'samo') { // cicho: nobody's hand is behind it, so the house needs not hear
+  const przed = p.byl; p.byl = p.d.stan; if (!cicho && latki.length) zywaRuszone(p, przed, latki, info.kto === 'połączenie');
+  if (info.kto === 'samo' && p.samo.size < 60) for (const l of latki) for (const o of l) if ('b' in o && 'j' in o) p.samo.add(zywaMiejsce(o));
+  for (const l of latki) { p.w++; p.ost.push({ w: p.w, od: od || null }); zywaPowiedz(p, { type: 'praca-zmiana', latka: l, ...info, ...zywaInfo(p) }, od); }
+  if (p.ost.length > 400) p.ost.splice(0, 200);
+  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(250, (p.koszt || 0) * 20)); // a heavy work is written less often, never more than a twentieth of the time
+  if (przyjeta) przyjeta(); // the tool hears that its change is in, with the number of that change, before it hears what followed from it
+  zywaGuziki(p); zywaPolaczenia(p, latki.flat(), info.kto === 'ja' && !info.cofa, gl, cicho); if (!cicho) zywaPoruszona(p);
+}
+/* samo: the machine's change (a clock in the tool, a value going after another): no step, nobody takes it back. po: it came after a gesture,
+   without the hand (public/praca-zywa.mjs, zmien) */
+function zywaZmiana(p, l, { kto = 'ja', nazwa = '', ciag = null, od = null, gl = 0, samo = false, po = false, przyjeta = null, cicho = samo && kto === 'ja' } = {}) {
+  const r = p.d.zmien({ latka: l, nazwa: nazwa || (x => zywaNazwij(p, x)), kto, kiedy: Date.now(), ciag, samo, po });
+  if (r) zywaPoszlo(p, [l], { kto: samo && kto === 'ja' ? 'samo' : kto, krok: r.krok && !samo ? r.krok.nazwa : null }, od, gl, przyjeta, cicho); else if (przyjeta) przyjeta();
+  return r;
+}
+/* his Ctrl+Z takes back his steps; a step of somebody else, or one from the middle, goes by its number (the window „Kroki”) */
+function zywaCofnij(p, { nr, razem, ponow } = {}) {
+  const r = ponow ? p.d.ponow() : p.d.cofnij({ ...(nr !== undefined ? { nr } : { kto: 'ja' }), razem });
+  if (!r || r.spor) return r;
+  p.cofT = Date.now();
+  for (const o of r.obok) { const [da, bierze] = ponow ? [o.dodane, o.zabrane] : [o.zabrane, o.dodane]; p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
+  zywaPoszlo(p, r.latki, { kto: 'ja', krok: r.krok.nazwa, cofa: !ponow });
+  if (r.obok.length) zywaCalosc(p);
+  return r;
+}
+function zywaCalosc(p) { for (const x of zywaKto(p)) liveTalk(x, { type: 'praca-calosc', ...zywaOpis(p) }); }
+
+/* ---------- one value goes after another, across tools that know nothing of each other ----------
+   A link holds: whatever moves either end, the part that follows stands where the one it follows does. Making it and breaking it are steps
+   of his hand; the values it carries are the machine's. What the author said of a part (opis) is kept: a range, a choice, a step. */
+const zywaRodzaj = v => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : typeof v === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? 'barwa' : typeof v);
+function zywaWartosc(p, x, teraz) { // what the part of p may take from the one it goes after; undefined: nothing that fits
+  const q = ZYWE.get(x.od.klucz), z = q && ZS.znajdz(q.d.stan, x.od.adres);
+  if (!z) return undefined;
+  const a = q.opis[zywaSlowa(x.od.adres)] || {}, b = p.opis[zywaSlowa(x.do)] || {}, zakres = o => Number.isFinite(o.od) && Number.isFinite(o.do) && o.do !== o.od, rodzaj = x.rodzaj || zywaRodzaj(teraz);
+  let v = z.wartosc;
+  if (zywaRodzaj(v) !== rodzaj && !(rodzaj === 'string' && typeof v === 'string')) return undefined;
+  if (typeof v === 'number') {
+    if (zakres(a) && zakres(b)) v = b.od + (v - a.od) / (a.do - a.od) * (b.do - b.od); // two known ranges keep the place in the range
+    if (b.krok > 0) { const o = Number.isFinite(b.od) ? b.od : 0; v = +(o + Math.round((v - o) / b.krok) * b.krok).toFixed(9); }
+    const [mn, mx] = zakres(b) ? [Math.min(b.od, b.do), Math.max(b.od, b.do)] : [Number.isFinite(b.od) ? b.od : -Infinity, Number.isFinite(b.do) ? b.do : Infinity];
+    v = Math.min(mx, Math.max(mn, v));
+  }
+  if (rodzaj === 'barwa' && v.length === 4) v = '#' + [...v.slice(1)].map(c => c + c).join(''); // a tool may add its own two signs of transparency
+  if (Array.isArray(b.wybor) && !b.wybor.some(w => (Array.isArray(w) ? w[0] : w) === v)) return undefined;
+  return v;
+}
+function zywaPojdz(p, x, gl, reka, cicho) {
+  const c = ZS.znajdz(p.d.stan, x.do), v = c ? zywaWartosc(p, x, c.wartosc) : undefined;
+  if (v === undefined || (typeof v === 'number' ? Math.abs(v - c.wartosc) < 1e-9 : ZS.rowne(v, c.wartosc))) return;
+  zywaZmiana(p, [{ s: c.s, b: c.wartosc, j: v }], { kto: 'połączenie', samo: true, gl: gl + 1, cicho });
+  if (reka && Date.now() - (x.mowilem || 0) > 8000) { x.mowilem = Date.now(); jtoast(t('„{0}” idzie za: {1}.', zywaCzesc(p, x.do), zywaSkad(x.od)), { label: t('Rozłącz'), act: () => zywaPolacz(p, { co: 'rozlacz', adres: x.do }) }, 7000); } // his hand moved a part that is led
+}
+function zywaPolaczenia(p, l = [], reka = false, gl = 0, cicho = true) {
+  if (gl > 8) return;
+  const wspolne = (a, b) => { const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false; return true; };
+  const rusza = x => { const z = ZS.znajdz(p.d.stan, x.od.adres); return !!z && l.some(o => wspolne(o.s, z.s)); };
+  const za = [...ZYWE.values()].flatMap(q => q.laczy.filter(x => x.od.klucz === p.klucz).map(x => [q, x, rusza(x)]));
+  for (const [q, x] of [...za.filter(y => y[2]), ...za.filter(y => !y[2])]) zywaPojdz(q, x, gl, reka && q === p, cicho); // what was just moved leads first: two parts that follow each other then agree on the hand
+  for (const x of p.laczy) if (x.od.klucz !== p.klucz) zywaPojdz(p, x, gl, reka, cicho);
+}
+function zywaPolacz(p, d) {
+  const c = ZS.znajdz(p.d.stan, arr(d.adres).slice(0, 64)), ad = c ? ZS.adres(p.d.stan, c.s) : arr(d.adres), ten = JSON.stringify(ad), zabrane = p.laczy.filter(x => JSON.stringify(x.do) === ten || JSON.stringify(x.do) === JSON.stringify(d.adres));
+  let latka = [], dodane = [], nazwa = '';
+  if (d.co === 'polacz') {
+    const q = d.od && ZYWE.get(d.od.klucz), z = q && ZS.znajdz(q.d.stan, arr(d.od.adres));
+    if (!z || !c) throw new Error(t('jednej z tych części już nie ma'));
+    const skad = ZS.adres(q.d.stan, z.s);
+    if (q === p && JSON.stringify(skad) === ten) throw new Error(t('to ta sama część'));
+    const x = { id: uid('l'), do: ad, rodzaj: zywaRodzaj(c.wartosc), od: { klucz: q.klucz, adres: skad, nazwa: q.nazwa + ' · ' + zywaCzesc(q, skad) } }, v = zywaWartosc(p, x, c.wartosc);
+    if (v === undefined) throw new Error(zywaRodzaj(z.wartosc) !== x.rodzaj ? t('to dwa różne rodzaje wartości') : t('ta część przyjmuje tylko to, co ma do wyboru'));
+    if (!ZS.rowne(v, c.wartosc)) latka = [{ s: c.s, b: c.wartosc, j: v }];
+    dodane = [x]; nazwa = t('{0} idzie za: {1}', zywaCzesc(p, ad), zywaSkad(x.od));
+  } else if (!zabrane.length) return { laczy: zywaOpis(p).laczy };
+  else nazwa = t('Rozłączone: {0}', zywaCzesc(p, zabrane[0].do));
+  p.laczy = [...p.laczy.filter(x => !zabrane.includes(x)), ...dodane];
+  p.d.zmien({ latka, obok: { dodane, zabrane }, kto: 'ja', nazwa, kiedy: Date.now() });
+  zywaPoszlo(p, latka.length ? [latka] : [], { kto: 'ja', krok: nazwa }); zywaCalosc(p);
+  return { laczy: zywaOpis(p).laczy };
+}
+/* One work, one motor: two windows (or two tabs) on one living world would run its clock twice. The machine of the window that spoke first
+   moves the work and the others watch; the right passes on when that window is gone or has stopped ticking. A hand is never asked */
+const zywaSilnikZyje = p => !!p.silnik && zywaKto(p).some(x => x.id === p.silnik.id) && Date.now() - p.silnik.t < (p.silnik.co ? Math.max(2500, 3 * p.silnik.co) : 90000); // of a clock that spoke once nobody knows yet how slow it is
+function zywaSilnik(p, e) {
+  const s = p.silnik, t = Date.now();
+  if ((s && s.id !== e.id && zywaSilnikZyje(p)) || !zywaZamek(p)) return false;
+  p.silnik = s && s.id === e.id ? { id: e.id, t, co: Math.max(t - s.t, s.co * 0.9) } : { id: e.id, t, co: 0 };
+  return true;
+}
+/* the fields a newer version of the tool knows and this work has not, also inside its groups. What this work was offered once and has no
+   more, somebody took away on purpose, so it does not come back (the attack, 22 Dec) */
+const zywaSciezki = (x, s = [], l = []) => { if (zywaGrupa(x)) for (const k of Object.keys(x)) { l.push(JSON.stringify([...s, k])); zywaSciezki(x[k], [...s, k], l); } return l; };
+const zywaGrupa = x => Object.prototype.toString.call(x) === '[object Object]';
+function zywaDopelnij(st, pocz, znane, s = []) {
+  if (!zywaGrupa(st) || !zywaGrupa(pocz)) return st;
+  let y = st;
+  for (const k of Object.keys(pocz)) {
+    const tu = [...s, k], v = k in st ? zywaDopelnij(st[k], pocz[k], znane, tu) : znane.has(JSON.stringify(tu)) ? undefined : pocz[k];
+    if (v !== undefined && v !== st[k]) y = { ...y, [k]: v };
+  }
+  return y;
+}
+/* the work of this window: from the page, from this browser, or new */
+async function zywaOtworz(e, d) {
+  const w = oknoStan(e.id); if (!w) throw new Error(t('tego okna już nie ma'));
+  let klucz = ZYWA_KLUCZ.test(w.st.zywa || '') ? w.st.zywa : null, z = null;
+  let odczyt = true; // a work this browser would not give back must never be written over by a new one
+  if (klucz && !ZYWE.has(klucz)) { try { z = await zywaCzytaj(klucz); } catch (err) { odczyt = false; zywaNieOdczytana(e, err); } }
+  if (!klucz) { klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20); w.st.zywa = klucz; persist(); }
+  const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}, opis = d.opis && typeof d.opis === 'object' ? d.opis : {};
+  let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
+  // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
+  if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e.gosc ? e.gosc.id : null); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
+  if (!p) {
+    p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis, nazwa: '', gosc: e.gosc ? e.gosc.id : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
+    p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
+  }
+  const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
+  p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
+  if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
+  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  zywaPolaczeniaNowej(p); zywaGuziki(p);
+  for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
+  if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
+  if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
+  return p;
+}
+/* what is kept of a work in this browser */
+const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy });
+/* a work that just came takes the values it goes after, and gives its own to those that go after it */
+function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
+/* what a tool asks; the answer goes back under its question */
+async function zywaWiadomosc(e, d) {
+  const odp = (ok, x) => { if (d.id !== undefined) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x ?? null } : { type: 'result', id: d.id, ok: false, error: String(x) }); };
+  try {
+    await zywaSerce();
+    const e0 = LIVE.get(e.id);
+    if (!e0) return;
+    if (d.co === 'dotyk') { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
+    if (d.co === 'otworz') {
+      if (d.ktora === 'pod-reka') { e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
+      const p = await zywaOtworz(e0, d);
+      odp(true, zywaOpis(p));
+      if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
+      return;
+    }
+    const p = ZYWE.get(d.klucz); // only a work this window holds or looks at
+    if (!p || (e0.zywa !== p.klucz && !(e0.zywaPatrzy && zywaNaCo(e0) === p))) {
+      if (d.co === 'zmien') odp(true, { nieaktualne: true });
+      else if (d.co === 'stan' && e0.zywaPatrzy) odp(true, zywaOpis(zywaNaCo(e0)));
+      else odp(false, t('to okno nie trzyma takiej pracy'));
+      return;
+    }
+    if (d.co === 'stan') odp(true, zywaOpis(p));
+    else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
+    else if (d.co === 'zmien') {
+      if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
+      if (!Array.isArray(d.latka) || !d.latka.length || !d.latka.every(o => o && Array.isArray(o.s) && o.s.length < 65 && o.s.every(k => typeof k === 'string' || Number.isInteger(k)))) { odp(false, t('zła łatka')); return; }
+      if (d.samo === true && !zywaSilnik(p, e)) { odp(true, { nieSilnik: true }); return; }
+      zywaZmiana(p, d.latka, { samo: d.samo === true, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
+    } else if (d.co === 'cofnij' || d.co === 'ponow') {
+      const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
+      odp(true, r ? { krok: r.krok, spor: r.spor || null } : null);
+    } else if (d.co === 'kroki') odp(true, { kroki: p.d.kroki, cofniete: p.d.cofniete });
+    else if (d.co === 'polacz' || d.co === 'rozlacz') odp(true, zywaPolacz(p, d));
+    else odp(false, t('praca: co = {0}', 'otworz | stan | zmien | cofnij | ponow | kroki | polacz | rozlacz'));
+  } catch (err) { odp(false, (err && err.message) || err); }
+}
+function zywaPokaz(e) { liveTalk(e, { type: 'praca-inna', ...zywaOpis(zywaNaCo(e)) }); zywaGuzik(e.id); }
+/* which work is under the hand: the last window he touched that holds one; a panel looking at it is no work itself */
+function zywaFokus(id, sama) { // sama: nobody touched it, the page chose it for want of a better one
+  const e = LIVE.get(id);
+  if (!e || !e.zywa || !ZYWE.has(e.zywa) || e.zywa === zywaReka) return;
+  zywaReka = e.zywa; if (!sama) { zywaOstatnia = zywaReka; zywaPamietajReke(); }
+  const o = zywaOpis(zywaTeraz());
+  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x)) { liveTalk(x, { type: 'praca-inna', ...o }); zywaGuzik(x.id); }
+}
+/* a new version of the tool took the place of the old one: it hears the whole work, for he may have moved it meanwhile */
+function zywaPoPodmianie(e, czeka) {
+  const p = ZYWE.get(e.zywa);
+  if (p) liveTalk(e, { type: 'praca-calosc', ...zywaOpis(p) }); else if (e.zywaPatrzy) zywaPokaz(e);
+  for (const d of (czeka || [])) zywaWiadomosc(e, d); // what it wrote at its start, while it still waited hidden
+}
+/* the layout says this window holds another work now (Ctrl+Z over „Nowa praca”, a choice from the list, another tab of his) */
+function zywaUklad(e, st) { if (e.zywaPatrzy && st && (st.zywaPrzy || null) !== (e.zywaPrzy || null)) { e.zywaPrzy = st.zywaPrzy || null; zywaPokaz(e); } if (e.zywa && st && (st.zywa || null) !== e.zywa && LIVE.get(e.id) === e) restartLive(e); }
+/* </zywa> */
+
+/* ---------- kept in this browser ----------
+   What cannot be read or written is said aloud: a work that quietly begins anew, or quietly is not saved, is the worst thing here. */
+const zywaTekst = err => String((err && err.message) || err || '').slice(0, 90);
+function zywaNieOdczytana(e, err) {
+  console.error(err);
+  jtoast(t('„{0}”: ta przeglądarka nie oddała zapisanej pracy ({1}). Leży nietknięta; to okno pokazuje teraz początek i niczego nie zapisuje.', liveName(e), zywaTekst(err)), { label: t('Spróbuj jeszcze raz'), act: () => { ZYWE.delete(e.zywa); restartLive(LIVE.get(e.id)); } }, 30000);
+}
+function zywaNiePrzyszla(e) {
+  jtoast(t('„{0}”: dom nie oddał teraz tej pracy. Leży w nim nietknięta; to okno pokazuje początek i niczego nie zapisuje.', liveName(e)), { label: t('Spróbuj jeszcze raz'), act: () => { ZYWE.delete(e.zywa); restartLive(LIVE.get(e.id)); } }, 30000);
+}
+function zywaOtworzBaze() {
+  return (zywaBazaP ||= new Promise(ok => {
+    const bez = err => { if (!zywaBezBazy) { zywaBezBazy = true; jtoast(t('Ta przeglądarka nie daje miejsca na zapis ({0}). Praca zostaje na ekranie, ale zniknie z zamknięciem karty.', zywaTekst(err)), null, 15000); } ok(null); };
+    let o; try { o = indexedDB.open('jaskinia-zywa-praca', 1); } catch (err) { bez(err); return; }
+    o.onupgradeneeded = () => { o.result.createObjectStore('prace', { keyPath: 'klucz' }).createIndex('gosc', 'gosc'); o.result.createObjectStore('kiedy', { keyPath: 'klucz' }); };
+    o.onsuccess = () => {
+      zywaBaza = o.result;
+      const znowu = () => { zywaBaza = zywaBazaP = null; }; // the browser closed it (or another tab brings a newer shape): the next word opens it again
+      zywaBaza.onclose = znowu; zywaBaza.onversionchange = () => { zywaBaza.close(); znowu(); };
+      ok(zywaBaza);
+    };
+    o.onerror = () => bez(o.error); o.onblocked = () => bez(t('zajęta przez inną kartę'));
+  }));
+}
+async function zywaCzytaj(klucz) {
+  const b = await zywaOtworzBaze();
+  if (!b) return null;
+  return new Promise((ok, zle) => { const r = b.transaction('prace').objectStore('prace').get(klucz); r.onsuccess = () => ok(r.result && r.result.zapis ? r.result : null); r.onerror = () => zle(r.error); });
+}
+const ZYWA_BC = (() => { try { return new BroadcastChannel('jaskinia-zywa-praca'); } catch { return null; } })();
+/* Two tabs of his may hold one work, and with a clock in the tool both write all the time. So a save first looks, in the same transaction,
+   whether the other tab has written since: then its version is the ground and what was done here comes on top of it. Without that eight blocks
+   put down became four (the attack, 22 Dec). The time of the last save lies in a store of its own, for a look costs nothing there */
+function zywaZapisz(p, zegnaj) {
+  clearTimeout(p.tm); p.tm = 0;
+  if (!p.brudna || p.bezZapisu) return;
+  if (!zywaBaza) { zywaOtworzBaze().then(b => { if (b) zywaZapisz(p); }); return; }
+  const zle = err => { p.brudna = true; console.error(err); if (Date.now() - (p.mowilem || 0) > 60000) { p.mowilem = Date.now(); jtoast(t('Ta przeglądarka nie zapisała pracy „{0}”: {1}. Praca zostaje na ekranie; spróbuję przy następnej zmianie.', p.nazwa, zywaTekst(err)), null, 15000); } };
+  try {
+    const tx = zywaBaza.transaction(['prace', 'kiedy'], 'readwrite'), prace = tx.objectStore('prace'), zegar = tx.objectStore('kiedy');
+    const poloz = () => {
+      const t0 = performance.now(), kiedy = Math.max(Date.now(), p.kiedy + 1);
+      prace.put(zywaRekord(p, kiedy)); zegar.put({ klucz: p.klucz, kiedy });
+      p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
+    };
+    if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
+    else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
+    tx.oncomplete = () => { if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
+    tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
+    if (zegnaj && tx.commit) tx.commit();
+  } catch (err) { if (err && err.name === 'InvalidStateError') zywaBaza = zywaBazaP = null; zle(err); }
+}
+/* <zywa-scal> (worker/praca-zywa-okna.test.mjs runs this part too) */
+const zywaMaJuz = d => k => !!d && !!k.skad && (k.skad.id === d.id ? k.skad.w <= d.w : (d.wzieto[k.skad.id] || 0) >= k.skad.w); // a step from outside that this side has taken in too
+/* What each tab knows of the work in the house. The newer knowledge is the ground, and what hands did in the other tab since both agreed comes
+   on top of it as something still to be carried; an agent's version that came in through one of them must not come in again through the other */
+function zywaDomScal(a, b, moje, jego) {
+  if (!a && !b) return null;
+  const [n, s, l] = !a ? [b, b, moje] : !b || a.id !== b.id ? [a, a, jego] : b.w >= a.w ? [b, a, moje] : [a, b, jego], wzieto = { ...s.wzieto }, nowe = l().filter(x => x.cofa || (x.k && !zywaMaJuz(n)(x.k)));
+  for (const [k, v] of Object.entries(n.wzieto)) wzieto[k] = Math.max(v, wzieto[k] || 0);
+  return { ...n, reka: nowe.length ? ZS.dopisz(nowe, n.reka) : n.reka, wzieto, doszly: [...n.doszly, ...s.doszly.filter(x => (n.wzieto[x.id] || 0) < x.w)] };
+}
+function zywaScal(p, z) {
+  const d = p.d, znak = p.znak, moje = () => d.odChwili(znak), jego = () => ZS.dokument(z.zapis).odChwili(znak);
+  p.d = p.d.scal(z.zapis, p.znak, zywaMaJuz(z.dom)); p.byl = p.d.stan; p.znak = ZS.dokument(z.zapis).znak(); // what is on the disk is the common ground from now on
+  if (p.laczy === p.zapisaneLaczy || !p.zapisaneLaczy) p.laczy = arr(z.laczy);
+  p.dom = zywaDomScal(p.dom, z.dom, moje, jego); p.wDrodze ||= z.wDrodze || null; // a save that tab has sent and not heard about: whoever asks next, asks with the same one
+  p.znane = [...new Set([...p.znane, ...arr(z.znane)])]; for (const m of arr(z.samo)) p.samo.add(m);
+  p.kiedy = z.kiedy; p.obca = false; p.w++; p.ost.push({ w: p.w, od: null });
+  zywaCalosc(p); zywaGuziki(p);
+}
+/* </zywa-scal> */
+/* the motor between tabs: a lock of the browser, which lets go by itself when the tab is gone. A hidden tab, whose clocks the browser slows
+   down, gives it to a visible one, and so does a tab where the window that had it is closed */
+function zywaZamek(p) {
+  if (!navigator.locks || p.zamek) return true;
+  if (!p.pytamZamek && Date.now() > (p.zamekT || 0)) {
+    p.pytamZamek = true;
+    navigator.locks.request('jaskinia-silnik-' + p.klucz, { ifAvailable: true }, lock => {
+      p.pytamZamek = false; p.obcySilnik = !lock; p.zamekT = Date.now() + 900;
+      if (!lock) { if (ZYWA_BC) ZYWA_BC.postMessage({ silnik: p.klucz, widac: !document.hidden }); return undefined; }
+      return new Promise(oddaj => { p.zamek = () => { p.zamek = p.silnik = null; oddaj(); }; });
+    }).catch(() => { p.pytamZamek = false; p.obcySilnik = false; });
+  }
+  return !p.obcySilnik;
+}
+function zywaOddajSilnik(klucz, widac) { const p = ZYWE.get(klucz); if (p && p.zamek && ((document.hidden && widac) || !zywaSilnikZyje(p))) p.zamek(); }
+const zywaSplucz = zegnaj => { for (const p of ZYWE.values()) zywaZapisz(p, zegnaj); };
+addEventListener('pagehide', () => zywaSplucz(true));
+addEventListener('beforeunload', () => zywaSplucz(true));
+/* another tab of his built on the same work: its version comes in here at once, also when this tab was asleep and he comes back */
+async function zywaZInnejKarty(klucz) {
+  const p = ZYWE.get(klucz);
+  if (!p || p.bezZapisu) return;
+  if (p.brudna) { p.obca = true; return; } // the next save here puts both together
+  let z; try { z = await zywaCzytaj(klucz); } catch { return; }
+  if (!z || z.kiedy <= p.kiedy) return;
+  if (p.brudna) { p.obca = true; return; }
+  p.wDrodze = z.wDrodze || null; zywaScal(p, z);
+}
+if (ZYWA_BC) ZYWA_BC.onmessage = e => { const d = e.data; if (d && d.silnik) zywaOddajSilnik(d.silnik, d.widac); else if (d && ZYWE.has(d.klucz)) zywaZInnejKarty(d.klucz); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { zywaSplucz(); for (const p of ZYWE.values()) if (p.zamek) p.zamek(); } else for (const k of ZYWE.keys()) zywaZInnejKarty(k); });
+
+/* ---------- his hand on it: Ctrl+Z and two arrows, the same for every tool ----------
+   Of the two newest things he did, a step in the work under the hand and a move of the windows, the later one goes. */
+function zywaKolej(ponow) { // { p, label } when it is the turn of the work, null when of the windows
+  const p = zywaOkna(L.focus);
+  if (!p) return null;
+  const hh = H(), uk = ponow ? (hh.redo.length ? hh.redoT || 0 : -1) : hh.undo.length ? hh.undo[hh.undo.length - 1].t || 0 : -1;
+  const x = ponow ? p.d.cofniete.pop() : p.d.kroki.filter(k => k.kto === 'ja').pop(), moj = !x ? -1 : ponow ? p.cofT : x.kiedy;
+  return moj < 0 || uk > moj ? null : { p, label: x.nazwa };
+}
+function zywaKlawisz(ponow) {
+  const k = zywaKolej(ponow);
+  if (k) zywaPowiedzCofniete(k.p, zywaCofnij(k.p, { ponow }), ponow);
+  return !!k;
+}
+function zywaPowiedzCofniete(p, r, ponow) {
+  if (!r) return;
+  if (r.spor) {
+    jtoast(t('Na tym miejscu stoi późniejszy krok ({0}: {1}).', r.spor.kto === 'ja' ? t('Twój') : r.spor.kto, r.spor.nazwa), { label: t('Cofnij oba'), act: () => zywaCofnij(p, { nr: r.krok.nr, razem: true }) }, 9000);
+    return;
+  }
+  jtoast((ponow ? t('Ponowione: {0}', r.krok.nazwa) : t('Cofnięte: {0}', r.krok.nazwa)) + ' · ' + p.nazwa);
+}
+function zywaCtx(c) {
+  const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz);
+  if (!p || phone) return [];
+  const dom = swoja ? zywaDomGuzik(c, p) : [zywaPrzyGuzik(c, p)];
+  if (!(p.d.kroki.length || p.d.cofniete.length)) return dom;
+  const moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
+  const b = (ik, x, tytul, ponow) => h('button', { class: 'jk-tb ok-narz', type: 'button', disabled: !x, title: tytul, 'aria-label': tytul,
+    onclick: () => { zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow); if (L.focus === c.id) focusGame(c.id); } }, icon(ik, 13));
+  return [b('undo', moj, moj ? t('Cofnij: {0} (Ctrl+Z)', moj.nazwa) : t('Cofnij (Ctrl+Z): nic do cofnięcia'), false),
+    b('redo', da, da ? t('Ponów: {0} (Ctrl+Shift+Z)', da.nazwa) : t('Ponów (Ctrl+Shift+Z): nic do ponowienia'), true), ...dom];
+}
+function zywaPrzyGuzik(c, p) {
+  const jest = !!zywaPrzypieta(LIVE.get(c.id)), tytul = jest ? t('Zostaje przy: {0}. Kliknij, a znowu pójdzie za ręką.', p.nazwa) : t('Zostań przy: {0}. Teraz idzie za ręką, z okna do okna.', p.nazwa);
+  return h('button', { class: 'jk-tb ok-narz' + (jest ? ' on' : ''), type: 'button', title: tytul, 'aria-label': tytul, 'aria-pressed': String(jest),
+    onclick: () => commit(jest ? t('okno znowu idzie za ręką') : t('okno zostaje przy: {0}', p.nazwa), () => { const st = L.wins[c.id].st; if (jest) delete st.zywaPrzy; else st.zywaPrzy = p.klucz; }) }, icon('pin', 13));
+}
+const zywaRaf = new Map();
+function zywaGuzik(id) { // one redraw a frame, never under a press
+  if (zywaRaf.has(id)) return;
+  zywaRaf.set(id, requestAnimationFrame(function rysuj() {
+    if (document.querySelector('.win[data-id="' + CSS.escape(id) + '"] .ok-narz:active')) { zywaRaf.set(id, requestAnimationFrame(rysuj)); return; }
+    zywaRaf.delete(id); if (RT.get(id)) updateHead(id);
+  }));
+}
+function zywaGuziki(p) {
+  const k = JSON.stringify([(p.d.kroki.filter(x => x.kto === 'ja').pop() || {}).nazwa || 0, (p.d.cofniete[p.d.cofniete.length - 1] || {}).nazwa || 0, p.dom ? p.dom.w : 0]);
+  if (k === p.guziki) return;
+  p.guziki = k; updateUndoUI();
+  for (const x of zywaKto(p)) zywaGuzik(x.id);
+}
+/* what every window with a living work can do: a second window on the same work, a new work here, and one of the works this tool
+   made before. The former one is never lost: it stands on that list, and Ctrl+Z over the windows gives it back */
+function zywaMenu(id) {
+  const e = LIVE.get(id), w = L.wins[id];
+  if (!e || !w || !ZYWE.has(e.zywa)) return [];
+  const p = ZYWE.get(e.zywa), moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
+  const cof = (x, ponow) => ({ label: ponow ? t('Ponów: {0}', x.nazwa) : t('Cofnij: {0}', x.nazwa), icon: ponow ? 'redo' : 'undo', act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow) });
+  return [{ sep: true }, { head: t('Praca: {0}', p.nazwa) },
+    ...(phone ? [moj ? cof(moj, false) : null, da ? cof(da, true) : null] : []), // on a phone the header has no room for the arrows
+    zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : null,
+    { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => openWinOfType(w.type, { fresh: true, st: { zywa: p.klucz } }) },
+    { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
+    { label: t('Inne prace tego narzędzia…'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
+}
+function zywaWstaw(id, klucz) {
+  const w = L.wins[id];
+  if (!w || !LIVE.get(id)) return;
+  commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; } });
+  restartLive(LIVE.get(id));
+}
+async function zywaLista(id) {
+  const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
+  if (!p) return;
+  zywaSplucz(false);
+  let l = []; try { const b = await zywaOtworzBaze(); l = b ? await new Promise((ok, zle) => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(p.gosc); r.onsuccess = () => ok(r.result); r.onerror = () => zle(r.error); }) : []; } catch (err) { jtoast(t('Nie udało się przeczytać listy prac: {0}', zywaTekst(err))); return; }
+  l = l.filter(x => x.klucz !== p.klucz && x.zapis).sort((a, b) => b.kiedy - a.kiedy).slice(0, 40);
+  if (!l.length) { jtoast(t('„{0}” nie ma tu innych prac.', typeOf(L.wins[id]).name)); return; }
+  const glowa = document.querySelector('.win[data-id="' + CSS.escape(id) + '"] .whead') || document.querySelector('.win[data-id="' + CSS.escape(id) + '"]');
+  openMenu(glowa, l.map(x => { const k = x.zapis.kroki || [], o = k[k.length - 1]; return { label: x.nazwa || t('praca'), desc: [new Date(x.kiedy).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), tn(k.length, 'krok', 'kroki', 'kroków'), o ? o.nazwa : ''].filter(Boolean).join(' · '), act: () => zywaWstaw(id, x.klucz) }; }));
+}

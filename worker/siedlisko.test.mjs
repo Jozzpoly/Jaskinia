@@ -632,3 +632,14 @@ test('SD21. pierwszy zapis wraca z drzwi po 20 s: następny czeka na niego i nie
   assert.equal(w1.data.siedlisko, w2.data.siedlisko, 'oba zapisy poszły do tego samego siedliska');
   assert.deepEqual(zalozone, [1]);
 });
+
+test('SD-kopia. kopia pracy sama mówi, czyja to wersja i od której wyrosła; z nowym stanem nie zostaje obraz ani zapiski dawnego, a kopia cudzej wersji idzie do tej samej pracy', async () => {
+  const { s, ok, R, gosc, nowe } = await swiat(), c = (id) => s.rzecz(id).cechy, kop = async (kto, rzecz, zmien, o = {}) => ok(await R(kto, { co: 'kopiuj', rzecz, ...(zmien ? { zmien } : {}), ...o })).rzecz;
+  const praca = ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: nowe, cechy: { nazwa: 'Gaj', gosc, stan: { drzew: 1 }, obraz: 'data:image/webp;base64,AAAA', wzieto: { x: 3 }, bez: ['["mgla"]'] } })).rzecz, w = s.rzecz(praca).wersja;
+  const cala = c(await kop('agent-a', praca)); assert.deepEqual([cala.z, cala.z_wersji, cala.obraz, cala.stan], [praca, w, 'data:image/webp;base64,AAAA', { drzew: 1 }], 'kopia bez zmian: wersja znana, obraz dalej prawdziwy');
+  const a = await kop('agent-a', praca, { stan: { drzew: 2 }, opis: 'drzewo' }), ca = c(a); assert.deepEqual([ca.z, 'z_wersji' in ca, 'obraz' in ca, 'wzieto' in ca, 'bez' in ca], [praca, false, false, false, false], 'stan podany: skąd wyrósł, tego dom nie wie');
+  assert.equal(c(await kop('agent-a', praca, { stan: { drzew: 3 }, z_wersji: w, opis: 'dwa' })).z_wersji, w);
+  const b = c(await kop('agent-b', a, { stan: { drzew: 2, mgla: 1 }, opis: 'mgła' })); assert.deepEqual([b.z, 'z_wersji' in b], [praca, false], 'wersja zrobiona z wersji innego agenta jest wersją pracy właściciela');
+  assert.equal(c(await kop('agent-b', praca, { stan: { drzew: 9 }, z: a })).z, a, 'co ktoś powiedział sam, zostaje');
+  const jego = ok(await R('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: nowe, cechy: { nazwa: 'Gaj 2', gosc, stan: { drzew: 5 }, z: a } })).rzecz; assert.equal(c(await kop('agent-a', jego, { stan: { drzew: 6 } })).z, jego, 'jego własna praca, choć z czegoś wyrosła, jest pracą, do której idzie kopia');
+});

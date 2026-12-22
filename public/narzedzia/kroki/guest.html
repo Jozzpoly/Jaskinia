@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kroki</title>
+<!-- Kroki (22 XII 2026, Opus Code): historia tego, co leży pod ręką, z każdego narzędzia, które mówi jk.praca. Klik na krok wraca do tej
+     chwili (jak historia w Photoshopie). Krzyżyk wyjmuje jeden krok ze środka i zostawia późniejsze; gdy coś na nim stoi, okno pyta. -->
+<style>
+  html, body { height: 100%; } body { display: flex; flex-direction: column; overflow: hidden; font-size: 12.5px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 7px 10px 6px; border-bottom: 1px solid var(--jk-linia); min-height: 20px; }
+  header b { font-size: 13px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  ol { list-style: none; margin: 0; padding: 6px; overflow: auto; flex: 1; }
+  li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 27px; padding: 0 4px 0 24px; border-radius: 5px; cursor: pointer; }
+  li::before { content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 1px; background: var(--jk-linia); }
+  li::after { content: ''; position: absolute; left: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--jk-ciche); }
+  li:hover { background: color-mix(in srgb, var(--jk-akcent) 9%, transparent); }
+  li.tu { background: color-mix(in srgb, var(--jk-akcent) 16%, transparent); } li.tu::after { background: var(--jk-akcent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--jk-akcent) 28%, transparent); }
+  li.po { opacity: .45; } li.po::after { background: transparent; border: 1px solid var(--jk-ciche); width: 5px; height: 5px; }
+  li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  li small { color: var(--jk-ciche); font-size: 11px; white-space: nowrap; } li em { font-style: normal; font-size: 11px; color: var(--jk-zywe); white-space: nowrap; }
+  li button { visibility: hidden; font: inherit; line-height: 1; color: var(--jk-ciche); background: none; border: 0; border-radius: 4px; padding: 5px 7px; cursor: pointer; } li:hover button, li button:focus-visible { visibility: visible; } li button:hover { color: var(--jk-tlo); background: var(--jk-znak); }
+  .pusto { color: var(--jk-ciche); padding: 22px 14px; text-align: center; line-height: 1.5; }
+</style></head>
+<body class="jk"><header><b id="n"></b></header><ol id="l"></ol>
+<script>
+const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); e.append(...d.filter(Boolean)); return e; };
+let p, czeka = 0, robi = false, narysowane = '', ile = '';
+const kiedy = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? 'teraz' : s < 3300 ? Math.round(s / 60) + ' min' : new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); };
+const kto = (k) => (k === 'ja' ? null : el('em', {}, k));
+async function idz(robota) { if (robi) return; robi = true; try { await robota(); } catch (e) { jk.pytaj('toast', { tekst: e.message }).catch(() => {}); } robi = false; odswiez(); }
+const wrocDo = (kroki, i) => idz(async () => { for (let j = kroki.length - 1; j > i; j--) await p.cofnij({ nr: kroki[j].nr }); });
+const ponowDo = (ile) => idz(async () => { for (let j = 0; j < ile; j++) await p.ponow(); });
+const wyjmij = (k, e) => idz(async () => {
+  const w = await p.cofnij({ nr: k.nr }); if (!w || !w.spor) return;
+  const r = await jk.pytaj('ask', { x: e.clientX, y: e.clientY, tytul: k.nazwa, tekst: 'Na tym miejscu stoi późniejszy krok: „' + w.spor.nazwa + '”. Wyjąć go razem z tym?', tak: 'Wyjmij oba', nie: 'Zostaw' }); if (r.tak) await p.cofnij({ nr: k.nr, razem: true });
+});
+async function rysuj() {
+  $('#n').textContent = p.nazwa || 'Kroki';
+  if (!p.klucz) { narysowane = ''; $('#l').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Tu stanie każdy Twój krok, z każdego narzędzia tak samo.')); return; }
+  const { kroki, cofniete } = await p.kroki(), w = [], co = JSON.stringify([p.klucz, kroki.map((k) => [k.nr, k.nazwa, kiedy(k.kiedy)]), cofniete.map((k) => [k.nr, k.nazwa])]);
+  if (co === narysowane) return; if (document.querySelector('li:active')) { odswiez(); return; } narysowane = co; // pod naciśniętym palcem lista stoi, inaczej kliknięcie by przepadło
+  cofniete.forEach((k, i) => w.push(el('li', { class: 'po', title: 'Ponów do tego miejsca', onclick: () => ponowDo(cofniete.length - i) }, el('span', {}, k.nazwa || 'zmiana'), kto(k.kto))));
+  for (let i = kroki.length - 1; i >= 0; i--) { const k = kroki[i]; w.push(el('li', { class: i === kroki.length - 1 ? 'tu' : '', title: i === kroki.length - 1 ? 'Tu jesteś' : 'Wróć do tej chwili', onclick: () => wrocDo(kroki, i) }, el('span', {}, k.nazwa || 'zmiana'), kto(k.kto), el('small', {}, kiedy(k.kiedy)), el('button', { title: 'Wyjmij tylko ten krok', 'aria-label': 'Wyjmij tylko ten krok', onclick: (e) => { e.stopPropagation(); wyjmij(k, e); } }, '×'))); }
+  w.push(el('li', { class: kroki.length ? '' : 'tu', title: 'Wróć na początek', onclick: () => wrocDo(kroki, -1) }, el('span', {}, 'Początek')));
+  $('#l').replaceChildren(...w);
+}
+function odswiez() { if (robi) return; clearTimeout(czeka); czeka = setTimeout(() => rysuj().catch(() => {}), 60); }
+(async () => { p = await jk.praca('pod-reka'); p.na((s, i) => { const n = p.klucz + p.krokow + '/' + p.cofnietych; if (n === ile && (i.samo || i.kto === 'samo' || i.kto === 'połączenie')) return; ile = n; odswiez(); }); setInterval(odswiez, 60000); })();
+</script></body></html>

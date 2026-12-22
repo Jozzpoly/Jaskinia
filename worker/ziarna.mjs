@@ -346,6 +346,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         adres: { typ: 'adres', opis: 'adres strony, która żyje poza Jaskinią (np. gra)' },
         umowa: { typ: 'tekst', opis: 'pokolenie umowy okna, którym gość mówi: okno/2 (czyta rzeczy) albo okno/3 (czyta i pisze: ruch z okna pod własnym imieniem gościa)' },
         czasowniki: { typ: 'dowolne', opis: 'lista {nazwa, opis, wejscie, wynik}: co ten gość umie zrobić na prośbę' },
+        okno: { typ: 'dowolne', opis: '{nazwa, znak, grupa, opis, zaznaczony}: ten gość jest oknem Jaskini obok wbudowanych (staje w „Co ma tu być?”, ma własną nazwę i znak, wchodzi bez wydania, a nowa wersja podmienia się w miejscu)' },
       } }),
     k('zdolnosc', { dla: 'zdolnosc/1', tytul: 'nazwa', opis: 'Zdolność środowiska: co ono już umie, co umie cienko, a czego jeszcze nie. Stan budowy mieszka tu, a nie w czyjejś głowie.',
       cechy: {
@@ -514,6 +515,10 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         z: { typ: 'rzecz', rodzaj: 'siedlisko/1', opis: 'praca, z której ta powstała: agent bierze pracę właściciela, zmienia ją i kładzie obok jako własną, a tamta zostaje nietknięta' },
         z_wersji: { typ: 'liczba', opis: 'wersja tamtej pracy, od której zaczęto' },
         obraz: { typ: 'tekst', opis: 'mały obraz pracy (data:image/webp|png|jpeg;base64,…, najwyżej 48 000 znaków): widać ją, zanim się ją otworzy' },
+        // 22 XII 2026 (Opus Code): żywa praca (jk.praca); pisze ją sama Jaskinia, agent jej nie rusza
+        bez: { typ: 'dowolne', opis: 'żywa praca: ścieżki części, które narzędzie dawało na początku, a właściciel je usunął; drugie urządzenie nie dokłada ich wtedy z powrotem' },
+        samo: { typ: 'dowolne', opis: 'żywa praca: miejsca stanu, które narzędzie rusza samo (zegar, wiek drzewa); „*” znaczy dowolna rzecz z listy. Zmiana agenta wchodzi w nie zawsze, a w to, co ruszyła ręka właściciela, nie' },
+        wzieto: { typ: 'dowolne', opis: 'żywa praca: wersje agentów, które już weszły w ten stan, {id pracy agenta: jej wersja}; z tego drugie urządzenie właściciela wie, czego nie wpuszczać drugi raz' },
       } }),
     k('stan-jaskini', { dla: 'stan-jaskini/1', tytul: 'nazwa', klucz: ['czyje'], opis: 'Stan twarzy Jaskini jednego człowieka: zakładki-układy, okna, notatki, zapisane układy, kopie i kosz, w formacie twarzy (dziś jaskinia:v3 ze starej Jaskini). Jedna rzecz na osobę (klucz: czyje), każdy zapis to nowa wersja z historią, więc cofanie i maszyna czasu działają jak dla każdej rzeczy, a ten sam stan widzi każde urządzenie tej osoby. Twarz zapisuje go rzadko (po ciszy i przy schowaniu karty), bo każdy zapis kosztuje kilkanaście wierszy bazy.',
       cechy: {
