@@ -17,8 +17,8 @@ const R0 = {
 const IDY = { PlanetMatter: 'p'.repeat(26), Stara: 's'.repeat(26), StaraDwa: 'd'.repeat(26), Jaskinia: 'j'.repeat(26) };
 function twarz({ okna = {}, zaznaczony = null, goscie = [], idy = IDY } = {}) {
   assert.ok(czesc, 'część <slowo-z-okna> stoi w pliku');
-  return new Function('L', 'store', 'R', 'REPOS', 'D', 'guestNow', 'liveName', 't', czesc[1] + '\nreturn { liveSlowo, liveAdres, liveProjekt };')(
-    { wins: okna }, { sel: zaznaczony }, R0, Object.values(R0), { estate: { zrodla: { repo_id: idy } } },
+  return new Function('B', 'L', 'store', 'R', 'REPOS', 'D', 'guestNow', 'liveName', 't', czesc[1] + '\nreturn { liveSlowo, liveAdres, liveProjekt };')(
+    { versionsOf: (r) => (r && r.wersje) || [] }, { wins: okna }, { sel: zaznaczony }, R0, Object.values(R0), { estate: { zrodla: { repo_id: idy } } },
     (id) => goscie.find((g) => g.id === id) || null, (e) => (e.hello ? e.hello.name + (e.hello.version ? ' ' + e.hello.version : '') : e.title || new URL(e.url).host + new URL(e.url).pathname), // jak liveName i hostOf w twarzy
     (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]));
 }
@@ -172,4 +172,25 @@ test('SO12. okno „Gra” z adresem /gosc/<kod> dostaje kontrakt gościa (guest
     .liveSlowo({ id: 'o1', url: adresGoscia, title: 'Planeta', gosc: { id: GOSC, nazwa: 'Stół Materii', gra: true } });
   assert.deepEqual(gra.dotyczy, [IDY.PlanetMatter]);
   assert.equal(gra.przy, 'Planeta');
+});
+
+test('SO13. słowo pod grą pamięta, która wersja chodziła i jakie były nastawy, a rozmowa o projekcie zostaje jedna', () => {
+  const W = { id: 'w'.repeat(26), commit: '4'.repeat(40), adres: 'https://przyklad.github.io/PlanetMatter/by-sha/' + '4'.repeat(40) + '/' }, okna = { o1: { type: 'gra', pin: 'PlanetMatter', st: {} } };
+  R0.PlanetMatter.wersje = [W];
+  try {
+    const f = twarz({ okna }), stan = { text: 'Plac · 48 km/h · Moc 1,5× · Hamulec 1×' };
+    const s = f.liveSlowo({ id: 'o1', url: W.adres + '?widok=1#x', hello: { name: 'JV Web', version: '444444444444' }, state: stan });
+    assert.deepEqual(okoOd(s).gra, { wersja: W.id, commit: W.commit, stan: stan.text });
+    assert.match(okoOd(s).przyrzad, /^JV Web 444444444444 · /, 'osobno: co o sobie mówi sama gra');
+    assert.deepEqual(s.dotyczy, [IDY.PlanetMatter], 'słowo leży przy projekcie, więc rozmowa się nie rozpada');
+    assert.deepEqual(okoOd(f.liveSlowo({ id: 'o1', url: R0.PlanetMatter.pages })).gra, { wersja: 'glowna' }, 'strona główna projektu też ma nazwę');
+    assert.deepEqual(okoOd(f.liveSlowo({ id: 'o1', url: R0.PlanetMatter.pages + 'inna/' })).gra, undefined, 'czego nie wiemy, tego nie piszemy');
+    const duze = s.dolozOko({ twarz: 'jaskinia', stan: { uklad: 'x'.repeat(1900) } }).stan;
+    assert.deepEqual([duze.uklad, duze.gra.commit], [undefined, W.commit], 'gdy oko za duże, ginie układ, nie wersja');
+    R0.PlanetMatter.private = true;
+    assert.equal(okoOd(f.liveSlowo({ id: 'o1', url: W.adres, state: stan })).gra.stan, undefined, 'prywatny świat nie mówi o sobie gościom');
+    assert.equal(okoOd(twarz({ okna: { o1: { type: 'przyrzad', st: {} } } }).liveSlowo({ id: 'o1', url: 'https://obca.example/gra', state: stan })).gra, undefined, 'obca strona też nie');
+  } finally { delete R0.PlanetMatter.wersje; delete R0.PlanetMatter.private; }
+  const bez = twarz({ okna }).liveSlowo({ id: 'o1', url: R0.PlanetMatter.pages });
+  assert.equal(okoOd(bez).gra, undefined, 'projekt bez wersji: oko jak dotąd');
 });
