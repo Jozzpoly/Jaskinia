@@ -16745,7 +16745,7 @@ function zywaNazwij(p, l) {
   return a !== null && b !== null ? n + ': ' + a + ' → ' + b : t('{0}: zmienione', n);
 }
 function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kto === 'samo') { // cicho: nobody's hand is behind it, so the house needs not hear
-  const przed = p.byl; p.byl = p.d.stan; if (!cicho && latki.length) zywaRuszone(p, przed, latki);
+  const przed = p.byl; p.byl = p.d.stan; if (!cicho && latki.length) zywaRuszone(p, przed, latki, info.kto === 'połączenie');
   for (const l of latki) { p.w++; p.ost.push({ w: p.w, od: od || null }); zywaPowiedz(p, { type: 'praca-zmiana', latka: l, ...info, ...zywaInfo(p) }, od); }
   if (p.ost.length > 400) p.ost.splice(0, 200);
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(250, (p.koszt || 0) * 20)); // a heavy work is written less often, never more than a twentieth of the time
@@ -17134,14 +17134,16 @@ const zywaBajtow = stan => new TextEncoder().encode(JSON.stringify(stan)).length
 /* what goes home and what comes from there waits for its turn: a page that read its own save as somebody else's would build it in twice */
 function zywaWKolejce(p, f) { return (p.kolejka = (p.kolejka || Promise.resolve()).then(f, f)); }
 /* p.dom: the thing in the house as this page knows it. baza: the state at its version w; reka: that state and what hands did here since, so
-   reka !== baza means there is something to carry; wzieto: the agents' versions taken in; doszly: those of them the house does not have in his
+   reka !== baza means there is something to carry; slad: the steps as they stood at baza; wzieto: the agents' versions taken in; doszly: those of them the house does not have in his
    work yet; odlozona: he put the thing away there */
 const zywaCzeka = d => !!d && d.reka !== d.baza;
 const zywaZeSoba = (r, z, na) => (r === z ? na : ZS.zastosuj(na, ZS.przemoz(ZS.roznica(z, r), ZS.roznica(z, na), na))); // what hands did between z and r, put on `na`
-function zywaRuszone(p, przed, latki) {
+const zywaSlad = p => p.d.kroki.map(k => k.nr + ':' + k.kiedy + ':' + k.nazwa).join('|');
+function zywaRuszone(p, przed, latki, zaInna) { // zaInna: a part led by a part of another work, which his hand moved
   const x = p.dom || p.wDrodze; if (!x) return;
-  let s = przed;
+  let s = przed; if (zaInna) x.zaInna = true;
   latki.forEach((l, i) => { const po = i === latki.length - 1 ? p.d.stan : ZS.zastosuj(s, l); x.reka = x.reka === s ? po : ZS.zastosuj(x.reka, ZS.przemoz(l, ZS.roznica(s, x.reka), x.reka)); s = po; });
+  if (p.dom && !x.zaInna && x.slad === zywaSlad(p)) x.reka = x.baza; // done and undone: nothing to carry
 }
 /* { ok, id, wersja, nazwa } or { ok: false, powod } */
 const zywaDoDomu = (p, opcje = {}) => zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
@@ -17165,7 +17167,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = zywaBez(p);
-    p.wDrodze = { stan, od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
+    p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
       ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
@@ -17187,7 +17189,7 @@ async function zywaWyslij(p, zegnaj) {
   if (!r || r.status >= 500) return null;
   const d = (await r.json().catch(() => null)) || {}, ok = r.status >= 200 && r.status < 300 && d.ok !== false && typeof d.rzecz === 'string';
   p.wDrodze = null; p.brudna = true;
-  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
+  if (ok) { const s = p.dom || { wzieto: {}, doszly: [], reka: x.reka }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, slad: x.slad, zaInna: false, reka: zywaZeSoba(s.reka, p.dom ? x.od : x.stan, x.stan), nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
   return { status: r.status, ok, d };
 }
 /* what the tool offered once and is not in the work any more: somebody took it away on purpose, and his other devices should know (zywaDopelnij) */
@@ -17281,7 +17283,7 @@ async function zywaZDomuRaz(p, wrocila = false) {
     const r = ZS.rowne(baza, c.stan) ? { weszlo: 0, nic: true } : zywaWpusc(p, { baza, nowy: c.stan, kto: t('Ty, gdzie indziej'), skad: { id: p.dom.id, w: rzecz.wersja }, swoje: true }), wzieto = { ...p.dom.wzieto };
     for (const [k, v] of Object.entries(ich)) if (Number.isInteger(v) && v > (wzieto[k] || 0)) wzieto[k] = v;
     const reka = r.nic ? zywaZeSoba(p.dom.reka, baza, c.stan) : p.d.stan;
-    p.dom = { ...p.dom, w: rzecz.wersja, baza: ZS.rowne(c.stan, reka) ? reka : c.stan, reka, wzieto, doszly: p.dom.doszly.filter(x => !maja(x)) }; zywaDomZapamietaj(p);
+    p.dom = { ...p.dom, w: rzecz.wersja, baza: ZS.rowne(c.stan, reka) ? reka : c.stan, reka, slad: zywaCzeka(p.dom) ? '' : zywaSlad(p), wzieto, doszly: p.dom.doszly.filter(x => !maja(x)) }; zywaDomZapamietaj(p);
     if (r.weszlo) jtoast(t('„{0}”: weszło to, co zmieniłeś gdzie indziej.', p.nazwa), null, 6000);
   }
   for (const x of praceLista(p.gosc).filter(x => x.z === p.dom.id && !x.jego).reverse()) { // the oldest first
