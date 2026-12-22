@@ -163,3 +163,10 @@ test('ZO16. panel idzie za ręką albo zostaje przy pracy, którą mu wskazano, 
   const K = jaskinia(), q = K.okno('r', "window.p = await jk.praca('pod-reka');", { zywaPrzy: 'p-dawna1' }); await q.gotowe; const x = K.okno('x', NARZEDZIE({ x: 1 }, 'Inna')); await x.gotowe; K.dotknij('x'); await K.spokoj(); assert.equal(q.p.nazwa, 'Inna');
   const y = K.okno('y', NARZEDZIE({ y: 1 }, 'Dawna'), { zywa: 'p-dawna1' }); await y.gotowe; await K.spokoj(); assert.equal(q.p.nazwa, 'Dawna');
 });
+
+test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structuredClone rzeczy ze stanu działa jak zawsze', async () => {
+  const J = jaskinia(), a = J.okno('a', "const l = []; for (let i = 0; i < 4000; i++) l.push({ id: 'k' + i, x: i, barwa: '#ffffff' }); window.p = await jk.praca({ nazwa: 'Mapa', poczatek: { klocki: l, wybrany: null } });"); await a.gotowe; J.dotknij('a'); const s0 = a.p.stan;
+  reka(a, () => a.p.zmien((s) => { s.klocki.find((k) => k.id === 'k2000').x = -1; })); assert.deepEqual([a.p.stan.klocki[2000].x, a.p.stan.klocki[1999] === s0.klocki[1999], s0.klocki[2000].x], [-1, true, 2000]);
+  reka(a, () => vm.runInContext("p.zmien('Powielony', (s) => { const k = structuredClone(s.klocki[7]); k.id = 'nowy'; s.klocki.push(k); s.wybrany = structuredClone({ kto: s.klocki[8] }).kto.id; })", a)); await J.spokoj();
+  assert.deepEqual([a.bledy, { ...a.p.stan.klocki.at(-1) }, a.p.stan.wybrany, J.S.zywaTeraz().d.stan.klocki.length], [[], { id: 'nowy', x: 7, barwa: '#ffffff' }, 'k8', 4001]);
+});

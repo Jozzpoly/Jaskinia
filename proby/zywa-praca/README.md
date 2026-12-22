@@ -45,6 +45,9 @@ dawnej chwili w „Krokach” kasował wszystko po niej, a jedno pociągnięcie 
 | połączenie nie było krokiem i wpychało 5000 w zakres od 0 do 1 | łączenie i rozłączanie się cofa, a zakres, krok i wybór z `opis` obowiązują |
 | usunięte pole wracało po odświeżeniu, nowe w grupie nie dochodziło | praca pamięta, co jej już zaproponowano |
 
+Zmierzył też, że jeden ruch myszy przy 10 000 rzeczy w stanie kosztuje narzędzie ok. 60 ms, bo każda zmiana kopiowała i porównywała
+całość. Teraz kopię dostaje tylko to, czego funkcja dotknęła (`szkic` w sercu): ok. 5 ms (`node proby/zywa-praca/szybkosc.mjs`, Node).
+
 Wszystkie jego przypadki są teraz testami: `worker/praca-zywa-atak.test.mjs`. Jednego nie zmieniliśmy, tylko zapisaliśmy w umowie:
 funkcja w `p.zmien` może pobiec drugi raz.
 
@@ -80,4 +83,3 @@ Logika bez przeglądarki: `node --test worker/praca-zywa*.test.mjs`; `PRACA_LOSO
 - Do domu idzie za każdym razem cały stan, najwyżej 64 KB. Większa praca zostaje w przeglądarce i okno to mówi.
 - Połączenie przenosi wartość bez działań na niej (nie ma „o połowę ciemniej”). Zerwana druga strona zostawia ostatnią wartość.
 - Obrazy, dźwięki i siatki nie mają w stanie dobrego miejsca: stan to zwykły JSON.
-- Każda zmiana kopiuje cały stan narzędzia. Przy 2 000 rzeczy to ok. 12 ms na ruch myszy, przy 10 000 ok. 60 ms (Node, pomiar ataku).

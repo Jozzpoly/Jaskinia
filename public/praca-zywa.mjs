@@ -39,12 +39,15 @@ export function silnikPracy() {
     return l;
   }
   const kluczEl = (x) => (obiekt(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? typeof x.id + x.id : null);
-  // pary (i, j) elementów, które są tym samym elementem w obu listach, rosnąco w obu
+  // pary (i, j) elementów, które są tym samym elementem w obu listach, rosnąco w obu; początek i koniec, gdzie leżą te same obiekty, są pominięte
   function pary(a, b) {
-    const ia = a.map(kluczEl), ib = b.map(kluczEl);
-    const zId = a.length && b.length && !ia.includes(null) && !ib.includes(null) && new Set(ia).size === ia.length && new Set(ib).size === ib.length;
-    const te = zId ? (i, j) => ia[i] === ib[j] : (i, j) => rowne(a[i], b[j]);
     let p = 0, ka = a.length, kb = b.length; const w = [], ogon = [];
+    // ten sam obiekt to ta sama rzecz: przy jednej zmianie w długiej liście prawie wszystko odpada tutaj, zanim ktokolwiek spyta o id
+    while (p < ka && p < kb && a[p] === b[p]) p++;
+    while (ka > p && kb > p && a[ka - 1] === b[kb - 1]) { ka--; kb--; }
+    const od = p, koniec = [ka, kb], ia = a.slice(od, ka).map(kluczEl), ib = b.slice(od, kb).map(kluczEl);
+    const zId = ia.length && ib.length && !ia.includes(null) && !ib.includes(null) && new Set(ia).size === ia.length && new Set(ib).size === ib.length;
+    const te = zId ? (i, j) => ia[i - od] === ib[j - od] : (i, j) => rowne(a[i], b[j]);
     while (p < ka && p < kb && te(p, p)) { w.push([p, p]); p++; }
     while (ka > p && kb > p && te(ka - 1, kb - 1)) { ka--; kb--; ogon.push([ka, kb]); }
     ogon.reverse();
@@ -54,11 +57,11 @@ export function silnikPracy() {
       for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = te(p + i, p + j) ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
       for (let i = 0, j = 0; i < n && j < m;) if (te(p + i, p + j)) { w.push([p + i, p + j]); i++; j++; } else if (d[i + 1][j] >= d[i][j + 1]) i++; else j++;
     }
-    return [...w, ...ogon, [a.length, b.length]];
+    return { od, pary: [...w, ...ogon, koniec] };
   }
   function roznicaList(a, b, s, l) {
-    let i = 0, j = 0;
-    for (const [pi, pj] of pary(a, b)) {
+    const te = pary(a, b); let i = te.od, j = te.od;
+    for (const [pi, pj] of te.pary) {
       const u = a.slice(i, pi), w = b.slice(j, pj);
       // tyle samo wyszło, ile weszło, i nie są to rzeczy z własnym id: to te same miejsca z inną treścią
       if (u.length && u.length === w.length && !(kluczEl(u[0]) && kluczEl(w[0]))) u.forEach((x, k) => roznica(x, w[k], [...s, i + k], l));
@@ -95,6 +98,44 @@ export function silnikPracy() {
     const c = l.filter((q) => q.s.length === g && ciecie(q));
     for (const o of c.slice().sort((p, q) => q.i - p.i || !!q.u.length - !!p.u.length || c.indexOf(q) - c.indexOf(p))) y.splice(o.i, o.u.length, ...o.w);
     return y;
+  }
+
+  // --- szkic ---------------------------------------------------------------------------------------------------------
+  // Funkcja narzędzia zmienia stan wprost, a kopię dostaje tylko to, czego dotknęła, razem z drogą do tego; reszta zostaje tym samym obiektem.
+  // Znaczy to samo co pełna kopia (test puszcza te same losowe funkcje na jednym i drugim), tylko że mapa z dziesięcioma tysiącami rzeczy nie jest
+  // kopiowana i porównywana od nowa przy każdym ruchu myszy. Stan musi być zamrożony: po tym poznajemy dawne części od zrobionych przed chwilą.
+  function szkic(stan, f) {
+    const zapisy = new WeakMap(), gotowe = new Map(), rzecz = (x) => x !== null && typeof x === 'object';
+    const teraz = (r) => r.k || r.o, kopiuj = (r) => r.k || (r.k = lista(r.o) ? r.o.slice() : { ...r.o });
+    const ruszone = (r) => { for (let q = r; q && !q.zm; q = q.nad) { q.zm = true; kopiuj(q); } };
+    const z = (cel) => cel[0] || cel.r;
+    const pulapki = {
+      get(cel, k) {
+        const r = z(cel), s = teraz(r), v = s[k];
+        if (typeof k === 'symbol' || !rzecz(v) || !ma(s, k) || zapisy.has(v) || !Object.isFrozen(v)) return v;
+        return (kopiuj(r)[k] = nowy(v, r)); // leży w kopii: przeniesiony gdzie indziej, niesie swoje zmiany ze sobą
+      },
+      set(cel, k, v) { const r = z(cel), s = teraz(r); if (!ma(s, k) || !Object.is(s[k], v)) { ruszone(r); r.k[k] = v; } return true; },
+      deleteProperty(cel, k) { const r = z(cel); if (ma(teraz(r), k)) { ruszone(r); delete r.k[k]; } return true; },
+      defineProperty: (cel, k, d) => ('value' in d ? pulapki.set(cel, k, d.value) : false),
+      has: (cel, k) => k in teraz(z(cel)), ownKeys: (cel) => Reflect.ownKeys(teraz(z(cel))),
+      getOwnPropertyDescriptor(cel, k) { const s = teraz(z(cel)), d = Reflect.getOwnPropertyDescriptor(s, k); return d && { value: pulapki.get(cel, k), writable: true, enumerable: d.enumerable, configurable: !(lista(s) && k === 'length') }; },
+    };
+    function nowy(o, nad) { const r = { o, k: null, zm: false, nad }, p = new Proxy(lista(o) ? [r] : { r }, pulapki); zapisy.set(p, r); return p; }
+    function skoncz(v) {
+      if (!rzecz(v)) return v;
+      const r = zapisy.get(v), klucz = r || v;
+      if (gotowe.has(klucz)) return gotowe.get(klucz);
+      if (r ? !r.k : Object.isFrozen(v)) return r ? r.o : v;
+      const x = r ? r.k : v; let inne = !r || r.zm; gotowe.set(klucz, x);
+      const po = (k) => { const e = x[k]; if (!rzecz(e) || (r && e === r.o[k])) return; const y = skoncz(e); if (y !== e) x[k] = y; if (r && y !== r.o[k]) inne = true; };
+      if (lista(x)) for (let i = 0; i < x.length; i++) po(i); else for (const k of Object.keys(x)) po(k);
+      if (!inne) gotowe.set(klucz, r.o);
+      return inne ? x : r.o;
+    }
+    if (!rzecz(stan)) return { nowy: stan, oddane: f(stan), ten: false };
+    const korzen = nowy(stan, null), oddane = f(korzen);
+    return { nowy: skoncz(korzen), oddane: zapisy.has(oddane) ? undefined : skoncz(oddane), ten: oddane === korzen };
   }
 
   // --- miejsca po zmianie --------------------------------------------------------------------------------------------
@@ -326,7 +367,7 @@ export function silnikPracy() {
       zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki: kroki.slice(), cofniete: cofniete.slice() }; } };
   }
 
-  return { rowne, roznica, zastosuj, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
+  return { rowne, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
 }
 
-export const { rowne, roznica, zastosuj, odwroc, przenies, przemoz, przez, adres, znajdz, dokument } = silnikPracy();
+export const { rowne, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument } = silnikPracy();

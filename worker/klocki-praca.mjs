@@ -38,7 +38,7 @@ export function klientPracy(S) {
     m.forEach(function (x) { if (tak && !odpowiada) x.n++; x.t = t; });
     return tak;
   }
-  function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); for (var k in x) zamroz(x[k]); } return x; }
+  function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); if (Array.isArray(x)) for (var i = 0; i < x.length; i++) { var e = x[i]; if (e !== null && typeof e === 'object' && !Object.isFrozen(e)) zamroz(e); } else for (var k in x) zamroz(x[k]); } return x; }
   function kopia(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
   // „jestem gotowy, można mnie pokazać”: zaraz po pierwszym rysowaniu; podmiana wersji w otwartym oknie czeka właśnie na to
   var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1' }); }
@@ -50,6 +50,9 @@ export function klientPracy(S) {
     if (v !== null && typeof v === 'object' && !/^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(v))) throw new Error('w stanie jest ' + Object.prototype.toString.call(v).slice(8, -1) + ' („' + k + '”); stan to zwykły JSON');
     return v;
   }
+  // rzecz ze stanu wzięta w p.zmien jest szkicem, nie zwykłym obiektem, a structuredClone szkiców nie zna; kto tak kopiuje, dostaje zwykłą kopię
+  function zwykla(x) { return Array.isArray(x) ? x.map(zwykla) : x !== null && typeof x === 'object' && Object.prototype.toString.call(x) === '[object Object]' ? Object.keys(x).reduce(function (y, k) { y[k] = zwykla(x[k]); return y; }, {}) : x; }
+  if (typeof structuredClone === 'function') { var prawdziwe = structuredClone; window.structuredClone = function (x, o) { try { return prawdziwe(x, o); } catch (e) { if (!e || e.name !== 'DataCloneError') throw e; return prawdziwe(zwykla(x), o); } }; }
   function blad(x) { jk.mow('blad', { tekst: String((x && x.message) || x).slice(0, 300) }); }
 
   jk.praca = function (o) {
@@ -76,9 +79,9 @@ export function klientPracy(S) {
     // kopii nie ruszył i oddał całość: s => s.lista.splice(0, 1) też coś oddaje i nie może to stać się stanem.
     function poZmianie(f) {
       if (typeof f !== 'function') return kopia(f);
-      var n = kopia(P.stan), r = f(n), s = P.stan;
+      var s = P.stan, w = S.szkic(s, f), n = w.nowy, r = w.oddane;
       if (r && typeof r.then === 'function') throw new Error('funkcja jest async, a stan zmienia się od razu; policz wszystko przed p.zmien, a w środku tylko wpisz wynik');
-      if (r && typeof r === 'object' && r !== n && s && typeof s === 'object' && Array.isArray(r) === Array.isArray(s) && !Array.isArray(s) && Object.keys(s).every(function (k) { return k in r; }) && !S.roznica(s, n).length) return kopia(r);
+      if (r && typeof r === 'object' && !w.ten && s && typeof s === 'object' && Array.isArray(r) === Array.isArray(s) && !Array.isArray(s) && Object.keys(s).every(function (k) { return k in r; }) && !S.roznica(s, n).length) return kopia(r);
       return n;
     }
     function zrob(x) {

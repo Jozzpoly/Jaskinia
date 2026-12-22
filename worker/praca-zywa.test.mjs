@@ -1,7 +1,7 @@
 // Serce żywej pracy (public/praca-zywa.mjs). Prawa sprawdzane na tysiącach losowych prac, nie na przykładach dobranych do kodu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roznica, zastosuj, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument } from '../public/praca-zywa.mjs';
+import { roznica, zastosuj, szkic, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument } from '../public/praca-zywa.mjs';
 
 function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.ile = (n) => Math.floor(r() * n); r.z = (l) => l[r.ile(l.length)]; return r; }
 let nrId = 0;
@@ -226,4 +226,22 @@ test('PD8. dwie karty na jednej pracy: zapis jednej jest podłożem, a to, co r�
   let C = dokument({ stan: { moc: 0, czas: 0 } }), D = dokument({ stan: { moc: 0, czas: 0 } }), dysk = C.zapis(), zC = C.znak(), zD = D.znak();
   for (let i = 1; i <= 30; i++) { C.zmien({ nowy: { ...C.stan, moc: i }, ciag: 'g' }); if (i % 2) { D.zmien({ nowy: { ...D.stan, czas: D.stan.czas + 1 }, samo: true }); D = D.scal(dysk, zD); dysk = D.zapis(); zD = D.znak(); } if (i % 3 === 0) { C = C.scal(dysk, zC); dysk = C.zapis(); zC = C.znak(); } }
   C = C.scal(dysk, zC); assert.deepEqual([C.kroki.length, C.stan], [1, { moc: 30, czas: 15 }]); C.cofnij(); assert.deepEqual(C.stan, { moc: 0, czas: 15 });
+});
+
+test('PZ8. szkic znaczy to samo co pełna kopia, dawnego stanu nie rusza, a czego funkcja nie dotknęła, zostaje tym samym obiektem', () => {
+  const zam = (x) => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); for (const k in x) zam(x[k]); } return x; }; let n = 0, te = 0, wszystkich = 0;
+  const rzecz = (r) => ({ id: 'k' + ++n, x: r.ile(9), w: { a: r.ile(5), l: [1, 2, { q: r.ile(4) }] }, t: [r.ile(3)] }), stan0 = (r) => zam({ l: Array.from({ length: 2 + r.ile(6) }, () => rzecz(r)), m: { a: rzecz(r), b: [3, 1, 2], c: null }, t: r.ile(9), kosz: [] });
+  const co = [ // tak pisze się narzędzia
+    (s) => { s.t++; }, (s, r) => { s.l[r.ile(s.l.length)].x = r.ile(99); }, (s, r) => { s.l.push({ id: 'n' + r.ile(1e6), w: { l: [] } }); }, (s, r) => { s.l.splice(r.ile(s.l.length + 1), r.ile(3)); }, (s, r) => { s.l.splice(r.ile(s.l.length + 1), r.ile(2), { id: 'q', w: s.m.a }); }, (s) => { s.l.reverse(); },
+    (s) => { s.l.sort((a, b) => (a.x || 0) - (b.x || 0)); }, (s) => { s.l = s.l.filter((e) => (e.x || 0) % 2); }, (s) => { s.l = s.l.map((e) => ({ ...e, x: (e.x || 0) + 1 })); }, (s) => { const e = s.l.pop(); s.kosz.push(e); e.x = 7; e.w.nowe = 1; }, (s) => { const e = s.l.shift(); e.x = 5; s.m.a = e; },
+    (s) => { delete s.m.c; s.m.d = { z: s.l.slice(0, 2) }; s.l[0].x = 42; }, (s, r) => { for (const e of s.l) e.w.l.push(r.ile(4)); }, (s) => { Object.assign(s.m, { b: [...s.m.b, 9], a: { ...s.m.a, x: 1 } }); }, (s) => { s.l.forEach((e, i) => { if (i % 2) e.x = i; }); }, (s) => { const e = s.l.find((q) => q.x > 3); e.t = [e.x]; }, (s) => { s.m.b.length = 1; },
+    (s) => { s.kosz = JSON.parse(JSON.stringify(s.l)); }, (s) => { const [a, ...b] = s.l; s.l = b; s.m.a = a; }, (s) => { s.l.unshift(s.l[s.l.length - 1]); }, (s) => { if ('b' in s.m) s.m.ile = Object.keys(s.m).length; }, (s) => { s.m = { ...s.m, w: { ...s.m } }; }, (s) => { for (const [k, v] of Object.entries(s.m)) if (Array.isArray(v)) s.m[k] = v.concat([0]); },
+    (s) => { s.l.fill(0, 1, 2); }, (s) => { s.l.copyWithin(0, 1); }, (s) => { [s.l[0], s.l[1]] = [s.l[1], s.l[0]]; }, (s) => { s.l.at(-1).w = s.l.at(0).w; s.l.at(0).w.a = 77; }, (s) => { const e = s.l[0]; s.kosz.push(e, e); e.x = -1; },
+  ];
+  for (let z = 1; z <= ILE(8000); z++) {
+    const s = stan0(los(z)), przed = js(s), f = (q, r) => { for (let i = 0; i <= z % 4; i++) { const g = r.z(co); try { g(q, r); } catch (e) { q.blad = e.constructor.name; } } }, kopia = structuredClone(s); f(kopia, los(z * 7));
+    const w = szkic(s, (q) => f(q, los(z * 7))); assert.equal(js(w.nowy), js(kopia), 'ziarno ' + z); assert.equal(js(s), przed, 'ziarno ' + z + ': dawny stan stoi'); assert.ok(rowne(zastosuj(s, roznica(s, w.nowy)), kopia)); for (const e of s.l) { wszystkich++; if (lista(w.nowy.l) && w.nowy.l.includes(e)) te++; }
+  }
+  assert.ok(te / wszystkich > 0.5, te / wszystkich); const s = zam({ a: { x: 1 }, b: { y: 1 } }); assert.equal(szkic(s, (q) => { q.a.x; q.a.x = 1; }).nowy, s, 'bez zmiany to ten sam stan'); assert.equal(szkic(s, (q) => { q.a.x = 2; }).nowy.b, s.b);
+  assert.deepEqual([szkic(s, (q) => ({ ...q, c: 1 })).oddane, szkic(s, (q) => q.a).oddane, szkic(s, (q) => q).ten], [{ a: { x: 1 }, b: { y: 1 }, c: 1 }, undefined, true]);
 });
