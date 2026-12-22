@@ -45,6 +45,24 @@
       "kto": "Neon",
       "nazwa_w_domu": "Stół Materii z orbitami",
       "opis_w_domu": "Piasek, woda, glina i głazy w pięciu grawitacjach. W Planecie rzucasz kule na orbitę, sypiesz pierścienie i wybijasz kratery."
+    },
+    {
+      "nazwa": "Pod ręką",
+      "opis": "Części tego, czego dotknąłeś ostatnio, w dowolnym narzędziu: suwaki, barwy, wybór. Kropka przy części łączy ją z częścią innego narzędzia",
+      "rzecz": "w9a6yv4atdyskq02nmnwpfxq3d",
+      "plik": "pod-reka/guest.html",
+      "od": "5e3ff06a7c0ed68b929427b6bb3b681c7aa9098f0fa1bdd43697ec947d44e019",
+      "co": "pokazuje części tego narzędzia, którego dotknąłeś ostatnio, a szpilka zostawia je przy jednym.",
+      "kto": "Opus Code"
+    },
+    {
+      "nazwa": "Kroki",
+      "opis": "Każdy krok w narzędziu, którego dotknąłeś ostatnio, z podpisem. Można wrócić do dowolnej chwili albo wyjąć jeden krok ze środka",
+      "rzecz": "kc1dt42wenq0dn0e5nxjsedvs0",
+      "plik": "kroki/guest.html",
+      "od": "bff0ea5a91faf8cde0cad0e6a6996a55108de55851efce9c3a2337f9097f8421",
+      "co": "każdy krok ma podpis, a kliknięcie w dawny wraca do tamtej chwili i niczego po niej nie gubi.",
+      "kto": "Opus Code"
     }
   ]
 }
