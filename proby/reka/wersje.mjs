@@ -29,7 +29,7 @@ try {
   const V = await X.js(`__BIB.versionsOf(__BIB.R[${JSON.stringify(PROJEKT)}]).map(v => ({ commit: v.commit, nazwa: __BIB.verLabel(v), kiedy: __BIB.verWhen(v), stan: v.stan }))`);
   const zywe = V.filter((v) => v.stan !== 'martwa'), nowa = zywe[0], stara = zywe[3] || zywe.at(-1);
   const karta = (await okna()).find((o) => o.typ === 'karta');
-  const rzad = await X.js(`(() => { const e = document.querySelector('section.win[data-type="karta"] .vers'); return { n: e.querySelectorAll('.vr').length, naj: (e.querySelector('.newest .vr-n') || {}).textContent, ile: e.querySelector('.vers-h span').textContent }; })()`);
+  const rzad = await X.js(`(() => { const e = document.querySelector('section.win[data-type="karta"] .vers'); return { n: e.querySelectorAll('.vr:not(.main)').length, naj: (e.querySelector('.newest .vr-n') || {}).textContent, ile: e.querySelector('.vers-h span').textContent }; })()`);
   ok('W1 karta projektu ma rząd wszystkich wersji, najnowsza pierwsza', zywe.length >= 2 && rzad.n === V.length && rzad.naj === V[0].nazwa, { ...rzad, daty: V.map((v) => v.kiedy) });
   await X.zrzut('1-karta');
 
