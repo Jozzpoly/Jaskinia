@@ -71,6 +71,19 @@ export function niedozwolonyAdresZrodla(c) {
   if (c.wzor != null && !adresDozwolony(String(c.wzor).replaceAll('{commit}', '0'.repeat(40)))) return 'wzór adresu wersji: ' + String(c.wzor).slice(0, 120);
   return null;
 }
+// W formacie lista/1 pojedynczy wpis może podać adres: musi pasować do źródła (host wzoru, a bez wzoru host właściciela projektu),
+// inaczej wskaźnik mógłby podsunąć obcą stronę *.github.io pod „Zagraj” (druga linia Muse na #324, 22 XII 2026).
+function adresZgodnyZeZrodlem(adres, c, commit) {
+  let u;
+  try { u = new URL(adres); } catch { return false; }
+  if (c.wzor != null) {
+    try { return u.origin === new URL(String(c.wzor).replaceAll('{commit}', commit)).origin; } catch { return false; }
+  }
+  const host = u.hostname.toLowerCase();
+  if (!WZOR_PAGES.test(host)) return true;
+  const wlasciciel = String(c.projekt || '').split('/')[0].toLowerCase();
+  return !!wlasciciel && host === `${wlasciciel}.github.io`;
+}
 const WZOR_COMMITA = /^[0-9a-f]{40}$/;
 const krotko = (e) => String((e && e.message) || e).slice(0, 160);
 const tekst = (w, max = 200) => (typeof w === 'string' && w.trim() ? w.trim().slice(0, max) : null);
@@ -104,7 +117,12 @@ function trescZrodla(s, x) {
   return wynik;
 }
 function domWersji(s, x) {
-  if (x.zmienil === OBSERWATOR) return x.cechy; // zwykły stan rzeczy: historii nie trzeba czytać
+  if (x.zmienil === OBSERWATOR) {
+    if (!s) return x.cechy;
+    const ost = s.q(`SELECT cialo FROM akty WHERE glowa = ? AND co = 'przesun' ORDER BY nr DESC LIMIT 1`, 'rzecz:' + x.id)[0];
+    if (ost && ost.cialo === SLAD) return x.cechy;
+  }
+  if (!s) return null;
   const a = s.q(`SELECT a.zapis FROM akty a JOIN zapisy z ON z.id = a.zapis WHERE a.glowa = ? AND a.co = 'przesun' AND a.kto = ? AND a.cialo = ? AND z.rodzaj = ? ORDER BY a.nr DESC LIMIT 1`,
     'rzecz:' + x.id, OBSERWATOR, SLAD, RODZAJ_WERSJI)[0];
   return a ? s._zeZapisu(a.zapis)?.cechy ?? null : null;
@@ -238,6 +256,7 @@ export async function przebiegWersji(s, { fetchFn = fetch, token = null, teraz =
         widziane.add(w.commit);
         const adres = typeof w.adres === 'string' ? w.adres : String(c.wzor || '').replaceAll('{commit}', w.commit);
         if (!poprawnyAdres(adres) || !adresDozwolony(adres)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres spoza dozwolonych hostów, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
+        if (typeof w.adres === 'string' && !adresZgodnyZeZrodlem(adres, c, w.commit)) { wynik.luki.push({ gdzie, blad: `wersja ${w.commit.slice(0, 7)}: adres nie pasuje do źródła wersji, pominięta: ${String(adres).slice(0, 120)}` }); continue; }
         wersje.push({ ...w, adres });
         if (wersje.length >= NAJWIECEJ_WERSJI_ZE_ZRODLA) break;
       }

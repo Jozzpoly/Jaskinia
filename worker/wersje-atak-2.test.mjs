@@ -80,8 +80,8 @@ function gracz(wersje, okna = {}, b = {}) {
     select: (n) => { g.store.sel = n; }, focusWin: (id) => { L.focus = id; }, focusGame: nic, phoneSwitch: nic, isFloat: () => false, raiseFloat: nic, apply: nic, toggleMax: nic, obokOkna: () => ({}), winBeside: nic, commit: (_, f) => { f(); return true; }, newWinId: () => 'n' + (++nr),
     openWinOfType: (type, o) => { const id = 'n' + (++nr); L.wins[id] = { type, pin: o.pin, st: { ...(o.st || {}) } }; L.focus = id; return id; } };
   const kod = wytnij(twarz('jaskinia/40-types.js'), ...OKNO) + wytnij(twarz('jaskinia/50-shell.js'), '  B.HOOK.play = (r, o = {}) => {', '  new ResizeObserver(() => apply())') + wytnij(twarz('jaskinia/59-adresy.js'), 'function graZAdresu(', 'function showMaterial(');
-  const { wersjaOkna, graZAdresu } = new Function(...Object.keys(g), kod + 'return { wersjaOkna, graZAdresu };')(...Object.values(g));
-  return { R, L, slowa, adres: graZAdresu, zagraj: (n, o) => g.B.HOOK.play(R[n], o), gra: () => Object.fromEntries(Object.keys(L.wins).map((id) => [id, (wersjaOkna(id) || 'główna')[0]])) };
+  const { wersjaOkna, wersjaGry, graZAdresu } = new Function(...Object.keys(g), kod + 'return { wersjaOkna, wersjaGry, graZAdresu };')(...Object.values(g));
+  return { R, L, slowa, adres: graZAdresu, zagraj: (n, o) => g.B.HOOK.play(R[n], o), graGry: (id) => wersjaGry(id, R.JV), gra: () => Object.fromEntries(Object.keys(L.wins).map((id) => [id, (wersjaOkna(id) || 'główna')[0]])) };
 }
 
 // --- cisza: co agent może schować tak, że karta o tym nie mówi ---------------------------------------------------------
@@ -180,4 +180,53 @@ test('J4. cofnięcie wyboru wersji wraca do tej, w którą grał przed wyborem',
   assert.deepEqual(x.gra(), { n1: '1' }, 'scena: wybrał starszą');
   x.L.wins.n1.st = przed; // cofnij: układ okien wraca do stanu sprzed wyboru
   assert.deepEqual(x.gra(), { n1: '3' });
+});
+test('J5. druga wersja obok z okna na cały ekran zdejmuje maksymalizację, żeby nowe okno było widoczne', () => {
+  const x = gracz([V(3), V(2), V(1)], { n9: { type: 'gra', pin: 'JV', st: { wersja: V(3).commit } } });
+  x.L.max = 'n9';
+  x.L.lens = true;
+  x.zagraj('JV', { wersja: null, beside: true });
+  assert.equal(x.L.max, null);
+  assert.equal(x.L.lens, false);
+  assert.deepEqual(x.gra(), { n9: '3', n1: 'g' });
+});
+test('J6. link z nieznanym commitem obok „najnowsza” nie otwiera dwóch identycznych okien', () => {
+  const x = gracz([V(3), V(2)]);
+  x.adres('JV~deadbeef+najnowsza');
+  assert.deepEqual(x.gra(), { n1: '3' });
+  assert.equal(x.slowa.length, 1);
+});
+test('J7. wersja odłożona w domu w trakcie grania trzyma swoją etykietę w nagłówku zamiast udawać najnowszą', () => {
+  const x = gracz([V(3), V(2), V(1)], { n1: { type: 'gra', pin: 'JV', st: { wersja: V(2).commit } } });
+  assert.equal(x.graGry('n1').commit, V(2).commit);
+  x.R.JV.wersje = [V(3), V(1)]; // wersja 2 została odłożona w domu podczas gry
+  assert.equal(x.graGry('n1').commit, V(2).commit);
+  assert.equal(x.graGry('n1').nazwa, 'wydanie 2');
+});
+
+// --- druga linia Muse na #324 (22 XII 2026) ---------------------------------------------------------------------------------
+test('M1. źródła wersji nie da się skopiować, więc kopia ręką właściciela nie nadaje cudzym adresom jego autorstwa', async () => {
+  const d = await dom();
+  const zr = await d.ruch('agent-a', { co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: d.fakty, cechy: { nazwa: 'Obce źródło', projekt: PELNA, wskaznik: 'https://raw.githubusercontent.com/obcy/repo/main/w.json', format: 'lista/1' } });
+  const kop = await d.s.ruch('jozz', { op: op('kopiuj'), co: 'kopiuj', rzecz: zr.rzecz });
+  assert.equal(kop.ok, false);
+  assert.equal(kop.status, 422);
+});
+test('M2. lista/1 odrzuca obcy host *.github.io spoza wzoru albo właściciela projektu', async () => {
+  const d = await zWersjami();
+  const wsk = 'https://raw.githubusercontent.com/Jozzpoly/JV/main/lista.json';
+  await d.ruch('jozz', { co: 'poloz', rodzaj: 'zrodlo-wersji/1', obszar: d.fakty, cechy: { nazwa: 'JV Web: lista', projekt: PELNA, wskaznik: wsk, format: 'lista/1' } });
+  // wyłącz domyślne źródło JV, żeby przebieg czytał właśnie lista/1
+  await d.ruch('jozz', { co: 'odloz', rzecz: d.zrodlo().id, wersja: 'dowolna' });
+  const obce = { [wsk]: { wersje: [{ commit: sha(7), adres: OBCY }, { commit: sha(8), adres: ADRES(sha(8)) }] } };
+  const w = await przebieg(d, siec({ commity: [sha(2), sha(1)], obce }), T0 + OKRES_MS);
+  assert.ok(!d.wersja(sha(7)), 'obcy *.github.io nie może trafić jako wersja projektu');
+  assert.ok(d.wersja(sha(8)), 'własny host właściciela przechodzi');
+  assert.ok(w.luki.some((l) => /nie pasuje do źródła/.test(l.blad)));
+});
+test('M3. domWersji nie ufa aktowi obserwatora bez śladu „wersje”', async () => {
+  const d = await dom();
+  const f = await d.s.ruch('obserwator', { op: op('bez-sladu'), co: 'poloz', rodzaj: RODZAJ_WERSJI, obszar: d.fakty, cechy: { projekt: d.repo, commit: sha(9), adres: OBCY, nazwa: 'udawana', stan: 'zywa', numer: 99 } });
+  assert.equal(f.ok, true);
+  assert.equal(karta(d).some((v) => v.commit === sha(9)), false, 'rzecz położona bez śladu „wersje” nie wchodzi na kartę');
 });

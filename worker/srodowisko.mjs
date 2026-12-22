@@ -84,7 +84,8 @@ const RODZAJE_SRODOWISKA = ['ksztalt', 'obszar', 'uczestnik', 'propozycja', 'pos
 // Warianty (19 XI 2026): czego się nie kopiuje. Kopia prawa (obszar, uczestnik), tożsamości (poświadczenie), okna,
 // propozycji albo kształtu nie byłaby wariantem, tylko drugą rzeczą o tym samym znaczeniu; kopia pochodzenia nie ma sensu.
 // wiadomosc: kopia omijała sprawdzenie adresatów i nadawcy (atak Carbona S113-A2, 5 XII 2026); wiadomość pisze się od nowa
-const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod', 'wiadomosc'];
+// zrodlo-wersji: kopia ręką właściciela nadawałaby cudzym adresom jego autorstwo (druga linia Muse na #324, 22 XII 2026)
+const NIE_DO_KOPII = ['propozycja', 'poswiadczenie', 'uczestnik', 'pochodzenie', 'obszar', 'ksztalt', 'okno', 'gosc', 'kod', 'wiadomosc', 'zrodlo-wersji'];
 // Jak jawny jest obszar: kto go widzi. Ruch pośredni (kopia, powrót kopii do źródła, powrót do punktu, cofnięcie,
 // cofnięcie gestu, powrót do układu, domyślny), po którym jakąś treść widzi więcej osób niż przedtem, jest publikacją,
 // a publikacja ma być gestem właściciela (_publikuje, _odmowaPublikacji).

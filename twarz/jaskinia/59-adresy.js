@@ -65,8 +65,10 @@ function graZAdresu(v) {
     if (!w && x !== 'najnowsza') nie.push(x);
     return w ? w.commit : undefined;
   };
+  const eff = c => (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c);
   const para = ktore.toLowerCase().split('+').filter(Boolean).slice(0, 2).map(wybor);
-  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c));
+  if (para.length > 1 && eff(para[0]) === eff(para[1])) para.length = 1;
+  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === eff(c));
   // one of the pair already plays: its window stays as it is and only the other one comes beside
   const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
   if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });

@@ -10441,21 +10441,24 @@ function renderSpis(box, c) {
    never takes the game out of his hands; „Zagraj”, or the next opening of Jaskinia, gives him the newer one. The state is left as
    it is, so a window that followed the selection elsewhere comes back to the version he was in, together with its project. */
 const graDomyslnie = new Map(); // window id and project -> the commit settled on this page
-const graWidziane = new Set(); // window id, project and commit he picked and saw here
+const graWidziane = new Map(); // window id, project and commit -> version object he picked and saw here
 const graKlucz = (id, r) => id + ' ' + r.name;
 function wersjaOkna(id) {
   const w = L.wins[id], r = w && R[w.pin || store.sel], wybor = w && w.st && w.st.wersja;
   if (!r || wybor === 'glowna') return null;
   const k = graKlucz(id, r);
   // a version that left the list while he plays it (put away in the house) stays under his hand until the page closes
-  if (wybor && (graWidziane.has(k + ' ' + wybor) || B.versionsOf(r).some(v => v.commit === wybor))) { graWidziane.add(k + ' ' + wybor); return wybor; }
+  const zn = wybor ? B.versionsOf(r).find(v => v.commit === wybor) : null;
+  if (wybor && (zn || graWidziane.has(k + ' ' + wybor))) { if (zn) graWidziane.set(k + ' ' + wybor, zn); return wybor; }
   if (graDomyslnie.get(k) === undefined) graDomyslnie.set(k, (B.verDomyslna(r) || {}).commit || null);
   return graDomyslnie.get(k);
 }
-/* the version that really plays there: one whose address died since, or that left the list, gives way to the newest */
+/* the version that really plays there: one whose address died since gives way to the newest; one put away while playing keeps its label */
 function wersjaGry(id, r) {
   const c = wersjaOkna(id), v = c ? B.versionsOf(r).find(x => x.commit === c) : null;
-  return c && (!v || v.stan === 'martwa') ? B.verDomyslna(r) : v;
+  if (v) return v.stan === 'martwa' ? B.verDomyslna(r) : v;
+  const widz = c ? graWidziane.get(graKlucz(id, r) + ' ' + c) : null;
+  return c ? (widz && widz.stan !== 'martwa' ? widz : B.verDomyslna(r)) : null;
 }
 /* the header of a game window names the version that plays in it, and its menu gives the others: one click plays it here, „Druga
    obok” puts it in a second window beside, so two versions stand side by side. The game loses no room to it. A phone and a
@@ -14195,10 +14198,10 @@ function boot() {
       const id = (select(r.name), openWinOfType('gra', { pin: r.name, fresh: true, w: 0.72, h: 0.86, ...(wybor.wersja ? { ...obokOkna(o.zOkna || L.focus), st: wybor } : {}) }));
       focusGame(id); return true;
     }
-    // Shift: a new window beside the last game window (tiled, so nothing covers anything)
+    // Shift / „Druga obok”: a new window beside the last game window (tiled, so nothing covers anything; leaves maximize)
     const last = games.includes(lastGameWin) ? lastGameWin : games[games.length - 1];
     const nid = newWinId(), rr = rects.wins[last];
-    if (commit(t('gra obok: {0}', what), () => { pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: { ...wybor } }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
+    if (commit(t('gra obok: {0}', what), () => { if (L.max) { L.max = null; L.lens = false; } pinOthers(null); L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: { ...wybor } }; winBeside(last, nid, rr && rr.h > rr.w * 1.1 ? 'bottom' : 'right', 0.5); })) { select(r.name); focusWin(nid); if (phone) phoneSwitch(nid); focusGame(nid); }
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
@@ -22047,8 +22050,10 @@ function graZAdresu(v) {
     if (!w && x !== 'najnowsza') nie.push(x);
     return w ? w.commit : undefined;
   };
+  const eff = c => (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c);
   const para = ktore.toLowerCase().split('+').filter(Boolean).slice(0, 2).map(wybor);
-  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === (c === undefined ? (B.verDomyslna(r) || {}).commit || null : c));
+  if (para.length > 1 && eff(para[0]) === eff(para[1])) para.length = 1;
+  const stoi = c => allIds().some(id => L.wins[id].type === 'gra' && (L.wins[id].pin || store.sel) === n && wersjaOkna(id) === eff(c));
   // one of the pair already plays: its window stays as it is and only the other one comes beside
   const [a, b] = para, jest = para.length > 1 && !phone ? [stoi(a), stoi(b)] : [false, true];
   if (!(jest[1] && para.length > 1 && !jest[0])) B.HOOK.play(r, { wersja: a }); else B.HOOK.play(r, { wersja: a, beside: true });
