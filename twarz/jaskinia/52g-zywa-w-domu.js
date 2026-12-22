@@ -150,7 +150,7 @@ async function zywaSkadWyrosla(p, x, c, opisana) {
 function zywaZDomu(p) { return (p.odczyt ||= zywaWKolejce(p, () => { p.odczyt = null; return zywaZDomuRaz(p).catch(err => { console.error(err); return false; }); })); }
 async function zywaZDomuRaz(p, wrocila = false) {
   if (p.wDrodze && !await zywaWyslij(p)) return false;
-  if (!p.dom || !await praceCzytaj(true)) return false;
+  if (!p.dom || !await praceCzytaj(true) || PRACE.padlo) return false; // padlo: the house did not answer and the list is the former one
   let rzecz = (PRACE.lista || []).find(x => x.id === p.dom.id);
   if (!rzecz && !p.dom.odlozona) { // put away, or the list is too short for it
     rzecz = await pracaPelna(p.dom.id, null); if (!rzecz) return false;
@@ -205,11 +205,15 @@ const pracaHistoria = id => fetch(new URL('/api/srodowisko/rzecz?historia=60&id=
   .then(r => (r.ok ? r.json() : null)).then(d => arr(d && d.historia).map(h => h && h.akt).filter(Number.isInteger).sort((a, b) => b - a)).catch(() => []);
 /* an act of the house may be an agent's version of a work that is open here: the list is read again a moment later, not more often
    than every three seconds, and only when such a work stands in some window */
-let zywaDomZegar = 0, zywaDomOst = 0;
+let zywaDomZegar = 0, zywaDomOst = 0, zywaDomNie = 0;
 const zywaOtwarte = () => { const k = new Set([...LIVE.values()].map(e => e.zywa).filter(Boolean)); return [...ZYWE.values()].filter(p => (p.dom || p.wDrodze) && k.has(p.klucz)); };
 function zywaSluchajDomu(ms = 1200) {
   if (zywaDomZegar || document.hidden || !zywaMoja() || !zywaOtwarte().length) return;
-  zywaDomZegar = setTimeout(async () => { zywaDomZegar = 0; zywaDomOst = Date.now(); for (const p of zywaOtwarte()) await zywaZDomu(p); }, Math.max(ms, zywaDomOst + 3000 - Date.now()));
+  zywaDomZegar = setTimeout(async () => {
+    zywaDomZegar = 0; zywaDomOst = Date.now();
+    let nie = false; for (const p of zywaOtwarte()) if (!await zywaZDomu(p)) nie = true;
+    zywaDomNie = nie ? zywaDomNie + 1 : 0; if (nie) zywaSluchajDomu(Math.min(300000, 8000 * 2 ** zywaDomNie)); // the house was silent just when something came: it is asked again, not left until the next act
+  }, Math.max(ms, zywaDomOst + 3000 - Date.now()));
 }
 document.addEventListener('jk:akt', () => zywaSluchajDomu());
 document.addEventListener('visibilitychange', () => {

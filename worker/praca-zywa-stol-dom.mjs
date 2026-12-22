@@ -12,6 +12,8 @@ const KOD = [miedzy(F, '/* <zywa>', '/* </zywa> */'), miedzy(F, '/* <zywa-scal>'
   miedzy(B, "const PRACE_SPIS", 'const PRACE_SWIEZE'), 'const PRACE_SWIEZE = 60e3, PRACE = { lista: null, t: 0, padlo: 0, wait: null, pelne: new Map(), rysuj: new Set() };', miedzy(B, 'function pracaNazwa(', '/* the record a window keeps'), miedzy(B, 'function pracaZ(r)', 'const praceRysuj'), 'const praceRysuj = () => {};', miedzy(B, 'function praceCzytaj(force)', 'const pracaObrazOk')].join('\n');
 export const kopia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 export const obieg = async (n = 12) => { while (n-- > 0) await new Promise((r) => setImmediate(r)); };
+// wirtualny czas nie wyprzedza domu: następne zdarzenie rusza dopiero, gdy żadne żądanie nie jest w locie, choćby maszyna była wolna
+let wLocie = 0; const spokoj = async () => { do await obieg(4); while (wLocie); };
 const ADRES = 'https://dom.test';
 export async function dom() {
   const kv = new Map(), ctx = { storage: { sql: sqlZNode(), put: async (k, v) => kv.set(k, v), get: async (k) => kv.get(k), delete: async (k) => kv.delete(k) } };
@@ -27,7 +29,7 @@ export async function dom() {
 }
 // urządzenie: okna {id: st}; `czas` wspólny dla wszystkich stron tego stołu
 export function zegar() { const Z = { t: Date.now(), k: [], n: 0 }; Z.ustaw = (f, ms = 0) => { const x = { id: ++Z.n, t: Z.t + Math.max(0, ms), f }; Z.k.push(x); return x.id; }; Z.zdejmij = (id) => { Z.k = Z.k.filter((x) => x.id !== id); };
-  Z.idz = async (ms, co = null, krok = 1000) => { const kon = Z.t + ms; let nast = Z.t + krok; for (;;) { const x = Z.k.reduce((a, b) => (!a || b.t < a.t ? b : a), null), kiedy = Math.min(x ? x.t : Infinity, co ? nast : Infinity); if (kiedy > kon) break; Z.t = Math.max(Z.t, kiedy); if (x && x.t <= kiedy) { Z.zdejmij(x.id); x.f(); await obieg(); } else { co(); nast += krok; await obieg(1); } } Z.t = kon; await obieg(); }; return Z; }
+  Z.idz = async (ms, co = null, krok = 1000) => { const kon = Z.t + ms; let nast = Z.t + krok; for (;;) { const x = Z.k.reduce((a, b) => (!a || b.t < a.t ? b : a), null), kiedy = Math.min(x ? x.t : Infinity, co ? nast : Infinity); if (kiedy > kon) break; Z.t = Math.max(Z.t, kiedy); if (x && x.t <= kiedy) { Z.zdejmij(x.id); x.f(); await spokoj(); } else { co(); nast += krok; await obieg(1); } } Z.t = kon; await spokoj(); }; return Z; }
 export function strona(D, Z, okna, { dysk = new Map(), kto = 'jozz' } = {}) {
   const slowa = [], L = { wins: {}, focus: null }, LIVE = new Map(), sluch = {}, Zeg = class extends Date { static now() { return Z.t; } };
   for (const [id, st] of Object.entries(okna)) { L.wins[id] = { type: 'g-g', st }; LIVE.set(id, { id, gosc: { id: D.gosc } }); }
@@ -40,7 +42,8 @@ export function strona(D, Z, okna, { dysk = new Map(), kto = 'jozz' } = {}) {
       dysk.set(p.klucz, structuredClone(S.zywaRekord(p, p.kiedy))); p.brudna = false; if (S0.poZapisie) S0.poZapisie(p.klucz); },
     miejsceJa: true, hasMiejsce: () => true, location: { href: ADRES + '/jaskinia/' }, GOSC_ID: /^[0-9a-z]{26}$/, RZ: { ucz: null }, rzAutor: ({ cechy, utworzyl }) => ({ ja: utworzyl === 'jozz', imie: cechy.od || utworzyl }), portretOkna: async () => null, document,
     setTimeout: (f, ms) => Z.ustaw(() => { if (!S0.zamknieta) f(); }, ms), clearTimeout: Z.zdejmij, navigator: S0.navigator = {}, ZYWA_BC: S0.bc = { postMessage: (m) => S0.naKanal && S0.naKanal(m) }, AbortSignal: { timeout: () => undefined }, console: { ...console, error: (e) => slowa.push(['BŁĄD ' + ((e && e.stack) || e)]) },
-    fetch: async (u, o = {}) => { const s = String(u).slice(ADRES.length), post = o.method === 'POST'; if (D.milczy) throw new Error('sieć'); if (post) { D.prob++; S0.wysylka.push(JSON.parse(o.body)); } else D.czytan++; const z0 = post ? D.zmian() : 0, r = await D.zad(kto, s, post ? o.body : undefined); if (post) D.wierszyZap += D.zmian() - z0;
+    fetch: async (...a) => { wLocie++; try { return await g.zapytaj(...a); } finally { wLocie--; } },
+    zapytaj: async (u, o = {}) => { const s = String(u).slice(ADRES.length), post = o.method === 'POST'; if (D.milczy) throw new Error('sieć'); if (post) { D.prob++; S0.wysylka.push(JSON.parse(o.body)); } else D.czytan++; const z0 = post ? D.zmian() : 0, r = await D.zad(kto, s, post ? o.body : undefined); if (post) D.wierszyZap += D.zmian() - z0;
       if (post) { const d = await r.clone().json().catch(() => ({})); if (d.ok && !d.powtorzone) { D.zapisy.push({ t: Z.t, bajtow: o.body.length }); Promise.resolve().then(D.akt); } if (D.zgub > 0) { D.zgub--; throw new Error('odpowiedź zginęła'); } } return r; } };
   const S = new Function(...Object.keys(g), KOD + '\nreturn { ZYWE, zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaPolacz, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaScal, zywaSluchajDomu, zywaZDomuRaz, zywaSilnik, zywaZamek, zywaOddajSilnik, zywaSilnikZyje };')(...Object.values(g));
   Object.assign(S0, { S, ZYWE: S.ZYWE, otworz: (id, pocz, nazwa = 'Praca', opis = {}) => S.zywaOtworz(LIVE.get(id), { poczatek: pocz, nazwa, opis }), akt: () => S.zywaSluchajDomu(),
