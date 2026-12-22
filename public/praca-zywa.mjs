@@ -173,7 +173,10 @@ export function silnikPracy() {
   // Cofnięcie kroku ze środka wyjmuje go z łańcucha, a późniejsze przepisuje. Gdy któryś późniejszy stoi na tym samym miejscu,
   // nie zgadujemy: oddajemy, kto na nim stoi, a `razem` cofa je wszystkie. Wyjątkiem są zmiany, których nie zrobił człowiek (`maszyny`:
   // zegar w narzędziu, połączenie): tam cofnięcie ustępuje tylko w miejscu, po którym pisała maszyna, a reszta gestu wraca.
-  const KROKOW = 400;
+  // Najstarsze kroki odchodzą, gdy jest ich za dużo albo gdy razem ważą za dużo: narzędzie z obrazami w stanie zajęłoby inaczej całą
+  // pamięć przeglądarki. Ostatni krok zostaje zawsze.
+  const KROKOW = 400, WAGA_KROKOW = 24e6, wagi = new WeakMap();
+  function waga(l) { let w = wagi.get(l); if (w === undefined) wagi.set(l, w = JSON.stringify(l).length); return w; }
   function dokument(z) {
     let stan = z && z.stan !== undefined ? z.stan : null, kroki = ((z && z.kroki) || []).slice(), cofniete = ((z && z.cofniete) || []).slice(), nr = (z && z.nr) || 0, przed = null;
     const krokInfo = (k) => ({ nr: k.nr, nazwa: k.nazwa, kto: k.kto, kiedy: k.kiedy });
@@ -200,7 +203,9 @@ export function silnikPracy() {
       } else {
         if (cofniete.length) { if (cofniete.some((c) => c.kto === kto)) cofniete = []; else podCofniete(l); }
         kroki.push({ nr: ++nr, nazwa: imie(l, ''), kto, kiedy, latka: l, ciag }); przed = { nr, stan: stary };
-        if (kroki.length > KROKOW) kroki.shift();
+        let od = kroki.length - 1, r = 0; // wagę liczymy raz na krok, gdy zaczyna się następny
+        while (od > 0 && kroki.length - od < KROKOW && (r += waga(kroki[od - 1].latka)) <= WAGA_KROKOW) od--;
+        if (od > 0) kroki = kroki.slice(od);
       }
       return { latka: l, krok: kroki.length ? krokInfo(kroki[kroki.length - 1]) : null };
     }

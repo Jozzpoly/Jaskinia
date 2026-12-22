@@ -30,11 +30,12 @@ function zmien(r, x, g = 0) { // jedna losowa zmiana gdzieś w środku
   }
   return atom(r);
 }
+const ILE = (n) => +process.env.PRACA_LOSOWYCH || n; // PRACA_LOSOWYCH=50000 przedłuża losowe sesje
 const kilka = (r, x, n) => { for (let i = 0; i < n; i++) x = zmien(r, x); return x; };
 const js = JSON.stringify;
 
 test('PZ1. różnica i zastosowanie: z każdego stanu da się dojść do każdego innego, a z powrotem co do bajta (z kolejnością kluczy)', () => {
-  for (let z = 1; z <= 4000; z++) {
+  for (let z = 1; z <= ILE(4000); z++) {
     const r = los(z), a = korzen(r), b = r.ile(8) ? kilka(r, a, 1 + r.ile(5)) : korzen(r), przed = js(a), l = roznica(a, b);
     const c = zastosuj(a, l);
     assert.ok(rowne(c, b), `ziarno ${z}: naprzód\n${js(a)}\n${js(b)}\n${js(l)}\n${js(c)}`);
@@ -46,7 +47,7 @@ test('PZ1. różnica i zastosowanie: z każdego stanu da się dojść do każdeg
 
 test('PZ2. dwie ręce naraz: gdy nie ma sporu, obie kolejności dają to samo i nic nie ginie', () => {
   let zgodne = 0, sporne = 0;
-  for (let z = 1; z <= 6000; z++) {
+  for (let z = 1; z <= ILE(6000); z++) {
     const r = los(z * 7919), a = korzen(r), moje = kilka(r, a, 1 + r.ile(3)), jego = kilka(r, a, 1 + r.ile(3));
     const x = roznica(a, moje), y = roznica(a, jego), py = przenies(y, x), px = przenies(x, y);
     assert.equal(!!py.sporne.length, !!px.sporne.length, `ziarno ${z}: spór widać z obu stron\n${js(x)}\n${js(y)}`);
@@ -99,7 +100,7 @@ function calosc(baza, d, z) {
 }
 
 test('PD1. cofnij wszystko, ponów wszystko: praca wraca co do bajta, choć dwie osoby budowały na zmianę', () => {
-  for (let z = 1; z <= 1500; z++) {
+  for (let z = 1; z <= ILE(1500); z++) {
     const r = los(z * 31), baza = korzen(r), d = dokument({ stan: baza });
     for (let i = 0, n = 1 + r.ile(9); i < n; i++) d.zmien({ nowy: zmien(r, d.stan), kto: r.z(['ja', 'Muse']) });
     const koniec = d.stan, ile = d.kroki.length;
@@ -112,7 +113,7 @@ test('PD1. cofnij wszystko, ponów wszystko: praca wraca co do bajta, choć dwie
 
 test('PD2. dowolna kolejność: cofanie ze środka, ponawianie, cudze zmiany i gesty; łańcuch zawsze zgadza się ze stanem', () => {
   let srodek = 0, spory = 0, razem = 0;
-  for (let z = 1; z <= 2500; z++) {
+  for (let z = 1; z <= ILE(2500); z++) {
     const r = los(z * 104729), baza = korzen(r), d = dokument({ stan: baza });
     for (let i = 0; i < 14; i++) {
       const t = r.ile(10), k = d.kroki;
@@ -154,10 +155,20 @@ test('PD4. agent zmienił swoją kopię, gdy ja dalej budowałem: wchodzi tylko 
 });
 
 test('PD5. cofnięcie ustępuje maszynie tylko tam, gdzie ona pisała, a łańcuch dalej się zgadza; człowiekowi nie ustępuje po cichu', () => {
-  for (let z = 1; z <= 1500; z++) {
+  for (let z = 1; z <= ILE(1500); z++) {
     const r = los(z * 6007), baza = korzen(r), d = dokument({ stan: baza });
     for (let i = 0; i < 10; i++) { if (r.ile(3) && d.kroki.length) d.cofnij({ kto: 'ja', maszyny: ['samo'] }); d.zmien({ nowy: kilka(r, d.stan, 1 + r.ile(3)), kto: r.z(['ja', 'samo', 'Muse']) }); calosc(baza, d, z); }
     for (let i = 0; i < 30 && d.cofnij({ kto: 'ja', maszyny: ['samo'], razem: true }); i++) calosc(baza, d, z);
     assert.ok(!d.kroki.some((k) => k.kto === 'ja'), 'ziarno ' + z);
   }
+});
+
+test('PD6. ciężkie kroki nie zajmą całej pamięci: najstarsze odchodzą po wadze i po liczbie, ostatni zostaje zawsze, a cofanie dalej się zgadza', () => {
+  const d = dokument({ stan: { obraz: '', n: 0 } }), obraz = (i) => String.fromCharCode(97 + i % 26).repeat(3e6);
+  for (let i = 1; i <= 12; i++) d.zmien({ nowy: { ...d.stan, obraz: obraz(i) } });
+  assert.ok(d.kroki.length >= 3 && d.kroki.length <= 6, 'kroków: ' + d.kroki.length); const ile = d.kroki.length;
+  for (let i = 0; i < ile; i++) assert.ok(d.cofnij()); assert.equal(d.cofnij(), null); assert.equal(d.stan.obraz, obraz(12 - ile));
+  for (let i = 0; i < ile; i++) d.ponow(); assert.equal(d.stan.obraz, obraz(12));
+  const e = dokument({ stan: { n: 0 } }); for (let i = 1; i <= 1000; i++) e.zmien({ nowy: { n: i } }); assert.equal(e.kroki.length, 400); while (e.cofnij()); assert.equal(e.stan.n, 600);
+  const o = dokument({ stan: { obraz: '' } }); o.zmien({ nowy: { obraz: 'x'.repeat(4e7) } }); o.zmien({ nowy: { obraz: 'y'.repeat(4e7) } }); assert.equal(o.kroki.length, 1, 'jeden krok cięższy niż granica zostaje'); o.cofnij(); assert.equal(o.stan.obraz[0], 'x');
 });

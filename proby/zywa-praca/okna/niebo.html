@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Niebo</title>
+<style>html,body{height:100%;overflow:hidden;margin:0;background:#0b1030}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}</style></head>
+<body class="jk"><canvas id="c"></canvas>
+<script>
+(async () => {
+  const c = document.getElementById("c"), g = c.getContext("2d");
+  const o = document.createElement("canvas"), q = o.getContext("2d");
+  const p = await jk.praca({
+    nazwa: "Niebo",
+    poczatek: {
+      slonce: { x: 0.72, y: 0.3, barwa: "#fff0c4" },
+      niebo: { gora: "#3b6fb8", horyzont: "#d6e6ef" },
+      gory: { barwa: "#4b5878" },
+      woda: { barwa: "#2e6288" },
+      mgla: { gestosc: 0.45 }
+    },
+    opis: {
+      slonce: { nazwa: "Słońce" }, niebo: { nazwa: "Niebo" }, gory: { nazwa: "Góry" }, woda: { nazwa: "Woda" }, mgla: { nazwa: "Mgła" },
+      "slonce.x": { nazwa: "Słońce: poziomo", od: 0, do: 1 },
+      "slonce.y": { nazwa: "Słońce: wysokość (pora dnia)", od: 0, do: 1 },
+      "slonce.barwa": { nazwa: "Barwa słońca" },
+      "niebo.gora": { nazwa: "Barwa nieba (góra, dzień)" },
+      "niebo.horyzont": { nazwa: "Barwa nieba (horyzont, dzień)" },
+      "gory.barwa": { nazwa: "Barwa gór" },
+      "woda.barwa": { nazwa: "Barwa wody" },
+      "mgla.gestosc": { nazwa: "Gęstość mgły", od: 0, do: 1 }
+    }
+  });
+  const H = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const css = (a, al = 1) => `rgba(${a.map(Math.round)},${al})`;
+  const sh = (a, k) => a.map(v => Math.min(255, v * k));
+  const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const HY = 0.62, N = 5;
+  const layers = [];                       // grzbiety: stałe, deterministyczne, w ułamkach ekranu
+  { const r = rng(7); for (let i = 0; i < N; i++) {
+      const pts = [], n = 6 + i * 2; let x = -0.08;
+      for (let j = 0; x < 1.1; j++) { pts.push({ x, r: j % 2 ? 0.2 + 0.25 * r() : 0.65 + 0.35 * r(), v: r() }); x += (1.2 / n) * (0.6 + 0.8 * r()); }
+      layers.push({ pts, hg: 0.07 + 0.065 * i });
+  } }
+  const stars = Array.from({ length: 110 }, ((r) => () => ({ x: r(), y: r() * 0.85, a: 0.3 + 0.7 * r(), s: 0.6 + 1.4 * r() }))(rng(3)));
+
+  function rysuj(s) {
+    const w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
+    if (!w || !h) return;
+    const hy = Math.round(h * HY), gm = s.mgla.gestosc;
+    o.width = w; o.height = hy;
+    const alt = (HY - s.slonce.y) / HY, day = sm(-0.1, 0.3, alt), warm = Math.exp(-Math.pow((alt - 0.03) / 0.17, 2));
+    const amb = 0.28 + 0.72 * day, sunC = H(s.slonce.barwa), warmC = mix(sunC, [255, 120, 60], warm * 0.7);
+    let top = mix(H("#070b1f"), H(s.niebo.gora), day), hor = mix(H("#1b2140"), H(s.niebo.horyzont), day);
+    top = mix(top, [110, 70, 120], warm * 0.25); hor = mix(hor, [255, 150, 95], warm * 0.55);
+    const sx = s.slonce.x * w, sy = s.slonce.y * h;
+    // niebo
+    let gr = q.createLinearGradient(0, 0, 0, hy); gr.addColorStop(0, css(top)); gr.addColorStop(1, css(hor));
+    q.fillStyle = gr; q.fillRect(0, 0, w, hy);
+    for (const t of stars) { q.fillStyle = `rgba(255,255,255,${t.a * Math.pow(1 - day, 2)})`; q.fillRect(t.x * w, t.y * hy, t.s * devicePixelRatio, t.s * devicePixelRatio); }
+    gr = q.createRadialGradient(sx, sy, 0, sx, sy, h * 0.6);
+    gr.addColorStop(0, css(warmC, 0.55)); gr.addColorStop(0.2, css(warmC, 0.2)); gr.addColorStop(1, css(warmC, 0));
+    q.fillStyle = gr; q.fillRect(0, 0, w, hy);
+    q.fillStyle = css(mix(warmC, [255, 255, 255], 0.5)); q.beginPath(); q.arc(sx, sy, h * 0.04, 0, 7); q.fill();
+    // warstwy gór z mgłą pomiędzy
+    const mc = H(s.gory.barwa), ls = s.slonce.x > 0.5 ? 1 : -1;
+    layers.forEach((L, i) => {
+      const d = i / (N - 1), fg = Math.min(0.95, (0.12 + 0.8 * gm) * (1 - d) + 0.03);
+      let lit = mix([4, 6, 18], mc, amb); lit = mix(lit, warmC.map(v => v * 0.75), warm * 0.28 * (1 - d * 0.4));
+      const col = mix(lit, hor, fg), P = L.pts.map(t => [t.x * w, hy - t.r * L.hg * h, t.v]);
+      let top0 = hy;
+      for (let j = 0; j < P.length - 1; j++) {
+        const A = P[j], B = P[j + 1], k = 1 + 0.26 * (B[1] < A[1] ? -1 : 1) * ls * (0.35 + 0.65 * day) + (A[2] - 0.5) * 0.14;
+        q.fillStyle = q.strokeStyle = css(sh(col, k)); q.beginPath();
+        q.moveTo(A[0], A[1]); q.lineTo(B[0], B[1]); q.lineTo(B[0], hy + 2); q.lineTo(A[0], hy + 2); q.closePath(); q.fill(); q.stroke();
+        // ukośna ściana: drugi trójkąt na zboczu daje łamaną, kanciastą bryłę
+        const m = [(A[0] + B[0]) / 2 + (B[0] - A[0]) * 0.15, Math.min(A[1], B[1]) + Math.abs(A[1] - B[1]) * 0.5 + L.hg * h * 0.25];
+        q.fillStyle = css(sh(col, k * (0.88 - 0.1 * ls * (B[1] < A[1] ? -1 : 1)))); q.beginPath(); q.moveTo(A[0], A[1]); q.lineTo(B[0], B[1]); q.lineTo(m[0], m[1]); q.closePath(); q.fill();
+        top0 = Math.min(top0, A[1]);
+      }
+      gr = q.createLinearGradient(0, top0, 0, hy);
+      const a = (0.3 + 0.6 * gm) * (1 - d * 0.5);
+      gr.addColorStop(0, css(hor, 0)); gr.addColorStop(1, css(hor, a)); q.fillStyle = gr; q.fillRect(0, top0, w, hy - top0 + 2);
+    });
+    g.drawImage(o, 0, 0);
+    // woda
+    const wc = mix(mix([2, 4, 14], H(s.woda.barwa), amb), warmC, warm * 0.12);
+    gr = g.createLinearGradient(0, hy, 0, h); gr.addColorStop(0, css(mix(wc, hor, 0.5))); gr.addColorStop(1, css(mix(wc, [0, 0, 8], 0.4)));
+    g.fillStyle = gr; g.fillRect(0, hy, w, h - hy);
+    const wh = h - hy;
+    for (let dy = 0; dy < wh; dy += 2) {                  // odbicie: pasy z falowaniem, słabnące z głębią
+      const f = dy / wh; g.globalAlpha = 0.62 * (1 - f * 0.8);
+      g.drawImage(o, 0, hy - dy - 2, w, 2, Math.sin(dy * 0.11 + dy * dy * 0.0004) * (1 + f * 7) * devicePixelRatio, hy + dy, w, 2);
+    }
+    g.globalAlpha = 1; g.fillStyle = css(wc, 0.3); g.fillRect(0, hy, w, wh);
+    const vis = sm(-0.12, 0.05, alt), r2 = rng(11);       // słup światła słońca na wodzie
+    for (let dy = 2; dy < wh; dy += 3) {
+      const f = dy / wh, ww = (h * 0.02 + f * w * 0.07) * (0.3 + r2()), xo = (r2() - 0.5) * (h * 0.02 + f * w * 0.05);
+      g.fillStyle = css(mix(warmC, [255, 255, 255], 0.4), vis * (0.55 - 0.3 * f) * r2()); g.fillRect(sx + xo - ww / 2, hy + dy, ww, 1.5 * devicePixelRatio);
+    }
+    gr = g.createLinearGradient(0, hy - 2, 0, hy + h * 0.07); gr.addColorStop(0, css(hor, 0.35 + 0.5 * gm)); gr.addColorStop(1, css(hor, 0));
+    g.fillStyle = gr; g.fillRect(0, hy - 2, w, h * 0.07 + 2);   // mgła na styku wody i gór
+    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.4, w / 2, h / 2, h * 1.0);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, `rgba(0,0,12,${0.25 + 0.2 * (1 - day)})`); g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  }
+  p.na((stan) => rysuj(stan));
+  addEventListener("resize", () => rysuj(p.stan));
+  const ruch = (e) => p.zmien((s) => { s.slonce.x = Math.min(0.97, Math.max(0.03, e.offsetX / c.clientWidth)); s.slonce.y = Math.min(0.8, Math.max(0.06, e.offsetY / c.clientHeight)); });
+  c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); ruch(e); };
+  c.onpointermove = (e) => { if (e.buttons) ruch(e); };
+  c.onwheel = (e) => p.zmien("Mgła", (s) => { s.mgla.gestosc = Math.min(1, Math.max(0, s.mgla.gestosc - e.deltaY / 2000)); });
+})();
+</script></body></html>

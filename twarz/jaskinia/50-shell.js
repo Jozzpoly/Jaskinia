@@ -833,7 +833,7 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 // bezKlawiatury: the window becomes the focused one, but the keyboard's place in the page stays (a key pressed over it, below)
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
-  zywaFokus(id);
+  zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
   if (L.focus === id) return;
   const prev = L.focus;
   L.focus = id;
@@ -2697,7 +2697,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  askDoor().then(ja => { czekaStart(); wejsciaStart(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  askDoor().then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;

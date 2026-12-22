@@ -147,7 +147,7 @@ const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz
   + 'addEventListener("error",function(e){mow("blad",{tekst:String(e.message||"błąd skryptu").slice(0,300)});});'
   + 'addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:String(r&&r.message||r).slice(0,300)});});'
   + 'addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,'
-  + 'pisze=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
+  + 'pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;'
   + 'if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\\d/.test(e.key))return;'
   + 'mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});'
   // zaznaczenie: co i gdzie, po puszczeniu wskaźnika i chwili spokoju; pusty tekst, gdy zniknęło albo jest w polu

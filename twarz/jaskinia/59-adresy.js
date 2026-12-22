@@ -105,7 +105,15 @@ function setAddress(hash) {
   if (location.hash === hash || backGuard.on) return;
   try { history.replaceState(history.state, '', hash); } catch { /* a host that forbids it keeps its own address */ }
 }
-addEventListener('hashchange', () => { route(location.hash); });
+/* A browser that opens Jaskinia for the first time gets his whole state from the house a second or two after the start, and it takes the
+   whole screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
+   address waits for that state, at most 6 s; anywhere else it goes at once. */
+let adresMoze = false;
+function zAdresu(h, potem) {
+  const idz = () => { adresMoze = true; route(h); if (potem) potem(); };
+  if (adresMoze || HAD_STORE) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
+}
+addEventListener('hashchange', () => { zAdresu(location.hash); });
 /* called at the end of boot(): the address the page was opened with. The address of the selected project is one this
    Jaskinia wrote itself before a reload (setAddress): it puts nothing on screen again (chaos, 19 Oct: every reload added
    a card). Any other address is acted on once, then the address goes back to the selected project, so a reload does not
@@ -114,7 +122,7 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
-  setTimeout(() => { route(h0); if (!/^repo~/i.test(v)) setAddress('#repo~' + store.sel); }, 0);
+  setTimeout(() => zAdresu(h0, () => { if (!/^repo~/i.test(v)) setAddress('#repo~' + store.sel); }), 0);
 }
 
 /* ---------- "Dla agentów": the same Jaskinia as plain text ----------

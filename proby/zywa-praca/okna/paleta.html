@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Paleta</title>
+<style>
+html,body{height:100%;margin:0}
+body{font:13px/1.4 system-ui,sans-serif;color:inherit;padding:14px;box-sizing:border-box;overflow:auto;user-select:none}
+.top{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(127,127,127,.25)}
+.top label{display:flex;gap:8px;align-items:center}
+.top input[type=range]{width:150px;accent-color:currentColor}
+.top .v{width:3em;text-align:right;font-variant-numeric:tabular-nums;opacity:.65}
+.btn{border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;padding:5px 12px;cursor:pointer;font:inherit}
+.btn:hover{border-color:currentColor}
+.barwy{display:flex;flex-direction:column;gap:14px}
+.wiersz{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center}
+.nazwa{background:transparent;border:0;border-bottom:1px solid rgba(127,127,127,.3);color:inherit;font:inherit;font-weight:600;padding:2px 0;outline:none;min-width:0;user-select:text}
+.nazwa:focus{border-bottom-color:currentColor}
+.usun{width:22px;height:22px;border:0;background:transparent;color:inherit;opacity:.45;cursor:pointer;font-size:18px;line-height:1;padding:0}
+.usun:hover{opacity:1}
+.rampa{grid-column:1/3;display:grid;grid-template-columns:repeat(7,1fr);height:58px;cursor:move;touch-action:none;box-shadow:0 0 0 1px rgba(127,127,127,.2)}
+.rampa>div{height:100%}
+.rampa>div.srodek{box-shadow:inset 0 0 0 2px rgba(127,127,127,.95)}
+.uwaga{opacity:.55;margin:16px 0 0}
+</style></head>
+<body class="jk">
+<div class="top">
+  <label>Ucieczka odcienia <input id="uc" type="range" min="0" max="1" step="0.01"><span class="v" id="ucv"></span></label>
+  <label>Kontrast <input id="ko" type="range" min="0" max="1" step="0.01"><span class="v" id="kov"></span></label>
+  <span style="flex:1"></span>
+  <button class="btn" id="dodaj">+ Barwa</button>
+</div>
+<div class="barwy" id="lista"></div>
+<p class="uwaga">Ciągnij po rampie: w poziomie zmienia odcień, w pionie jasność. Cienie chłodnieją, światła ciepleją. Środkowe pole to barwa podstawowa.</p>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const hexToHsl = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+    let h = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      h = (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+      if (h < 0) h += 360;
+    }
+    return [h, s, l];
+  };
+  const hslToHex = (h, s, l) => {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); l = clamp(l, 0, 1);
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + [r, g, b].map((v) => Math.round(clamp(v + m, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+  };
+  // odcień dla t od -1 (cień) do 1 (światło); u = ucieczka odcienia, k = kontrast
+  const odcien = (barwa, t, u, k) => {
+    const [h, s, l] = hexToHsl(barwa);
+    const cel = t < 0 ? 215 : 40;                       // cienie chłodne, światła ciepłe
+    const roznica = ((cel - h + 540) % 360) - 180;      // najkrótsza droga po kole barw
+    return hslToHex(h + roznica * u * Math.abs(t) * 0.6, s, clamp(l + t * k * 0.4, 0.04, 0.96));
+  };
+
+  const p = await jk.praca({
+    nazwa: "Paleta",
+    poczatek: {
+      barwy: [
+        { id: "kamien", nazwa: "Kamień", barwa: "#6b6f73" },
+        { id: "mech", nazwa: "Mech", barwa: "#4f6b47" },
+        { id: "glina", nazwa: "Glina", barwa: "#8a6a4f" },
+        { id: "woda", nazwa: "Głęboka woda", barwa: "#34566b" },
+        { id: "piasek", nazwa: "Piaskowiec", barwa: "#a08a62" },
+        { id: "lupek", nazwa: "Łupek", barwa: "#3f4a55" }
+      ],
+      rampa: { ucieczka: 0.5, kontrast: 0.5 }
+    },
+    opis: {
+      "barwy.nazwa": { nazwa: "Nazwa barwy" },
+      "barwy.barwa": { nazwa: "Barwa podstawowa" },
+      "rampa.ucieczka": { nazwa: "Ucieczka odcienia", od: 0, do: 1 },
+      "rampa.kontrast": { nazwa: "Kontrast rampy", od: 0, do: 1 }
+    }
+  });
+
+  const lista = $("lista");
+  const wiersze = new Map();
+
+  function stworzWiersz(id) {
+    const w = document.createElement("div");
+    w.className = "wiersz";
+    w.innerHTML = '<input class="nazwa" maxlength="40"><button class="usun" title="Usuń barwę">×</button>';
+    const ramp = document.createElement("div");
+    ramp.className = "rampa";
+    for (let j = 0; j < 7; j++) ramp.appendChild(document.createElement("div"));
+    ramp.children[3].className = "srodek";
+    w.appendChild(ramp);
+
+    const inp = w.querySelector(".nazwa");
+    inp.onchange = () => p.zmien("Nazwa barwy", (s) => {
+      const b = s.barwy.find((x) => x.id === id);
+      if (b) b.nazwa = inp.value.trim() || b.nazwa;
+    });
+    w.querySelector(".usun").onclick = () => p.zmien("Usunięta barwa", (s) => {
+      s.barwy = s.barwy.filter((x) => x.id !== id);
+    });
+
+    let drag = null;
+    ramp.onpointerdown = (e) => {
+      const b = p.stan.barwy.find((x) => x.id === id);
+      if (!b) return;
+      const [h, s, l] = hexToHsl(b.barwa);
+      drag = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, h, s, l };
+      ramp.setPointerCapture(e.pointerId);
+    };
+    ramp.onpointermove = (e) => {
+      if (!drag || e.pointerId !== drag.pid) return;
+      const nh = drag.h + (e.clientX - drag.x0) * 0.5;       // poziomo: odcień
+      const nl = drag.l - (e.clientY - drag.y0) / 150;       // pionowo: jasność
+      p.zmien("Odcień i jasność", (s) => {
+        const x = s.barwy.find((y) => y.id === id);
+        if (x) x.barwa = hslToHex(nh, drag.s, nl);
+      });
+    };
+    const koniec = (e) => { if (drag && e.pointerId === drag.pid) drag = null; };
+    ramp.onpointerup = koniec;
+    ramp.onpointercancel = koniec;
+    return w;
+  }
+
+  function rysuj(s) {
+    $("uc").value = s.rampa.ucieczka;
+    $("ucv").textContent = Math.round(s.rampa.ucieczka * 100) + "%";
+    $("ko").value = s.rampa.kontrast;
+    $("kov").textContent = Math.round(s.rampa.kontrast * 100) + "%";
+
+    const ids = new Set(s.barwy.map((b) => b.id));
+    for (const [id, el] of wiersze) if (!ids.has(id)) { el.remove(); wiersze.delete(id); }
+
+    s.barwy.forEach((b, i) => {
+      let w = wiersze.get(b.id);
+      if (!w) { w = stworzWiersz(b.id); wiersze.set(b.id, w); }
+      if (lista.children[i] !== w) lista.insertBefore(w, lista.children[i] || null);
+      const inp = w.querySelector(".nazwa");
+      if (document.activeElement !== inp && inp.value !== b.nazwa) inp.value = b.nazwa;
+      w.querySelectorAll(".rampa > div").forEach((cell, j) => {
+        cell.style.background = j === 3 ? b.barwa : odcien(b.barwa, (j - 3) / 3, s.rampa.ucieczka, s.rampa.kontrast);
+      });
+    });
+  }
+
+  $("dodaj").onclick = () => p.zmien("Nowa barwa", (s) => {
+    s.barwy.push({ id: "b" + Math.random().toString(36).slice(2, 8), nazwa: "Nowa barwa", barwa: "#7b7467" });
+  });
+  $("uc").oninput = (e) => p.zmien("Ucieczka odcienia", (s) => { s.rampa.ucieczka = +e.target.value; });
+  $("ko").oninput = (e) => p.zmien("Kontrast rampy", (s) => { s.rampa.kontrast = +e.target.value; });
+
+  p.na((stan) => rysuj(stan));
+})();
+</script></body></html>

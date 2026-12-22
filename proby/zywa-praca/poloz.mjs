@@ -10,9 +10,9 @@ const json = async (u, o = {}) => (await fetch(DOM + u, { ...o, headers: { ...na
 const t0 = performance.now();
 const k = await json('/api/srodowisko/kod?op=' + op('kod'), { method: 'POST', headers: { 'content-type': 'text/html' }, body: readFileSync(PLIK, 'utf8') });
 if (!k.zapis) { console.log('kod:', k); process.exit(1); }
-const id = stan[NAZWA], wersja = id ? (await json('/api/srodowisko/rzecz?id=' + id)).rzecz.wersja : null;
+const byla = stan[NAZWA] ? (await json('/api/srodowisko/rzecz?id=' + stan[NAZWA])).rzecz : null; // dom postawiony od nowa jej nie zna: wtedy to nowa rzecz
 const w = await json('/api/srodowisko/ruch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: op('okno'), co: 'poloz', rodzaj: 'gosc/1',
-  cechy: { nazwa: NAZWA, opis: OPIS, kod: k.zapis, umowa: 'okno/3', okno: { nazwa: NAZWA, opis: OPIS, grupa: 'tworz' } }, ...(id ? { rzecz: id, wersja } : {}) }) });
+  cechy: { nazwa: NAZWA, opis: OPIS, kod: k.zapis, umowa: 'okno/3', okno: { nazwa: NAZWA, opis: OPIS, grupa: 'tworz' } }, ...(byla ? { rzecz: byla.id, wersja: byla.wersja } : {}) }) });
 if (w.ok === false) { console.log('ruch:', w); process.exit(1); }
 stan[NAZWA] = w.rzecz; writeFileSync(STAN, JSON.stringify(stan, null, 1));
 console.log(JSON.stringify({ okno: NAZWA, rzecz: w.rzecz, wersja: w.wersja, skutek: w.skutek, uwaga: w.uwaga || null, ms: Math.round(performance.now() - t0) }));

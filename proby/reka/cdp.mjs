@@ -29,6 +29,8 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--window-size=${szer},${wys}`, 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) break; } catch { /* wstaje */ } await pauza(100); }
+  // jedna karta; X.druga() otwiera następną w tym samym profilu, z tymi samymi zasadami (zapis tylko do 127.0.0.1)
+  async function podlacz() {
   const karta = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(karta.webSocketDebuggerUrl);
   await new Promise((tak, nie) => { ws.onopen = tak; ws.onerror = nie; });
@@ -53,10 +55,11 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
     cdp, js: (w) => licz(w),
     // w środku ramki, której adres zawiera `kawalek` (gra w oknie): jej własny świat, nie strona nad nią
     wRamce: async (kawalek, w) => {
-      const drzewo = (g) => [g.frame, ...(g.childFrames || []).flatMap(drzewo)], ramka = drzewo((await cdp('Page.getFrameTree')).frameTree).find((f) => f.url.includes(kawalek));
-      const swiat = ramka && [...swiaty].filter(([, f]) => f === ramka.id).pop();
-      if (!swiat) throw new Error('nie ma ramki ' + kawalek);
-      return licz(w, swiat[0]);
+      const drzewo = (g) => [g.frame, ...(g.childFrames || []).flatMap(drzewo)], jej = (f) => [...swiaty].filter(([, x]) => x === f.id).pop();
+      const swiatow = drzewo((await cdp('Page.getFrameTree')).frameTree).filter((f) => f.url.includes(kawalek)).map(jej).filter(Boolean).map((s) => s[0]);
+      if (!swiatow.length) throw new Error('nie ma ramki ' + kawalek);
+      if (swiatow.length > 1) for (const s of swiatow) if (await licz('document.documentElement.offsetWidth > 0', s).catch(() => false)) return licz(w, s); // to samo okno stoi też w schowanym układzie: liczy się to na ekranie
+      return licz(w, swiatow[0]);
     },
     czekaj: async (w, ms = 20000) => { const koniec = Date.now() + ms; while (Date.now() < koniec) { try { const v = await licz(w); if (v) return v; } catch { /* jeszcze nie */ } await pauza(120); } throw new Error('nie doczekałem się: ' + w.slice(0, 160)); },
     idz: (url) => cdp('Page.navigate', { url }),
@@ -84,5 +87,8 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (window.top === window) localStorage.setItem('jaskinia:hint', '1'); } catch {}` });
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Emulation.setDeviceMetricsOverride', { width: szer, height: wys, deviceScaleFactor: 1, mobile: false });
+  X.druga = podlacz;
   return X;
+  }
+  return podlacz();
 }

@@ -9,18 +9,29 @@ import { silnikPracy } from '../public/praca-zywa.mjs';
 
 export function klientPracy(S) {
   var jk = window.jk; if (!jk || jk.praca) return;
-  var gest = 1, trzyma = false, ost = 0, ostN = null, reka = 0, prace = [];
+  var gest = Date.now(), trzyma = false, ost = 0, ostN = null, reka = 0, prace = [];
   function dotyk() { reka = Date.now(); }
   // „ręka jest u mnie”: przejścia z ramki do ramki strona nad nimi nie widzi, a od niego zależy, na co patrzy „Pod ręką” i co cofa Ctrl+Z
   addEventListener('pointerdown', function () { gest++; trzyma = true; dotyk(); jk.mow('praca', { co: 'dotyk' }); }, true);
   function puszcza() { dotyk(); if (trzyma) setTimeout(function () { trzyma = false; gest++; }, 0); }
-  ['pointerup', 'pointercancel', 'blur'].forEach(function (n) { addEventListener(n, puszcza, true); });
+  ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, puszcza, true); });
+  // puszczenie poza oknem przeglądarki tu nie dochodzi: poznajemy je po ruchu bez wciśniętego guzika. Nie po „blur”: klawiatura potrafi przejść
+  // z ramki do ramki w środku pociągnięcia i jeden gest stawał się dwoma krokami (ręka, 22 XII)
+  addEventListener('pointermove', function (e) { if (trzyma && !e.buttons) puszcza(); }, true);
   ['keydown', 'wheel', 'input', 'change', 'drop', 'paste'].forEach(function (n) { addEventListener(n, dotyk, { capture: true, passive: true }); });
   function ciag(n) { var t = Date.now(); if (!trzyma && (t - ost > 700 || n !== ostN)) gest++; ost = t; ostN = n; return 'g' + gest; }
   function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); for (var k in x) zamroz(x[k]); } return x; }
   function kopia(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
   // „jestem gotowy, można mnie pokazać”: zaraz po pierwszym rysowaniu; podmiana wersji w otwartym oknie czeka właśnie na to
   var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1' }); }
+  // stan to zwykły JSON: funkcja, data, Map albo liczba bez końca nie przejdzie przez granicę okna i nie wróci z pamięci, więc mówimy to od razu
+  function sprawdz(k) {
+    var v = this[k]; // nie drugi argument: data przychodzi w nim już jako napis
+    if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') throw new Error('w stanie jest ' + typeof v + ' („' + k + '”); stan to zwykły JSON');
+    if (typeof v === 'number' && !isFinite(v)) throw new Error('w stanie jest ' + v + ' („' + k + '”); stan to zwykły JSON');
+    if (v !== null && typeof v === 'object' && !/^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(v))) throw new Error('w stanie jest ' + Object.prototype.toString.call(v).slice(8, -1) + ' („' + k + '”); stan to zwykły JSON');
+    return v;
+  }
   function blad(x) { jk.mow('blad', { tekst: String((x && x.message) || x).slice(0, 300) }); }
 
   jk.praca = function (o) {
@@ -37,9 +48,17 @@ export function klientPracy(S) {
         var p = powtorz; powtorz = []; wez(d); brudne = odnawia = false; p.forEach(function (x) { if (x.klucz === P.klucz) zrob(x); }); mow({ moja: false, calosc: true });
       }, function () { odnawia = false; setTimeout(odNowa, 1000); });
     }
+    // stan po zmianie. Funkcja zmienia kopię wprost; kto woli oddać nowy stan (s => ({ ...s, moc: 2 })), też jest zrozumiany, ale tylko gdy
+    // kopii nie ruszył i oddał całość: s => s.lista.splice(0, 1) też coś oddaje i nie może to stać się stanem.
+    function poZmianie(f) {
+      if (typeof f !== 'function') return kopia(f);
+      var n = kopia(P.stan), r = f(n), s = P.stan;
+      if (r && typeof r === 'object' && r !== n && s && typeof s === 'object' && Array.isArray(r) === Array.isArray(s) && !Array.isArray(s) && Object.keys(s).every(function (k) { return k in r; }) && !S.roznica(s, n).length) return kopia(r);
+      return n;
+    }
     function zrob(x) {
-      var n; if (typeof x.f === 'function') { n = kopia(P.stan); x.f(n); } else n = kopia(x.f);
-      var l = S.roznica(P.stan, n); if (!l.length) return false;
+      var l; try { l = S.roznica(P.stan, poZmianie(x.f)); l.forEach(function (q) { var h = {}; h[q.s.length ? q.s[q.s.length - 1] : 'stan'] = 'i' in q ? q.w : q.j; JSON.stringify(h, sprawdz); }); } catch (e) { blad('p.zmien: ' + (e && e.message || e)); return false; }
+      if (!l.length) return false;
       P.stan = zamroz(S.zastosuj(P.stan, l)); x.klucz = P.klucz;
       if (odnawia) { powtorz.push(x); return true; }
       lot++;
@@ -73,7 +92,8 @@ export function klientPracy(S) {
     P._inna = function (d) { if (o.ktora === 'pod-reka') { powtorz = []; brudne = false; wez(d); mow({ moja: false, inna: true }); } };
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
-    return pyt('otworz', { ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis }).then(function (d) { wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
+    try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
+    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis }).then(function (d) { wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
   };
   [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }

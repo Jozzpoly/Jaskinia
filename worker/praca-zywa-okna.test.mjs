@@ -15,14 +15,14 @@ const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> 
 const WSTAWKI = [...zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>').matchAll(/<script id="(jaskinia-okno|jaskinia-praca)">([\s\S]*?)<\/script>/g)].map((m) => m[2]);
 const chwila = async (n = 0) => { do await new Promise((r) => setImmediate(r)); while (n-- > 0); }; // n obiegów pętli zdarzeń, nie milisekund: zegar Windows ma 15 ms
 
-function jaskinia({ zwloka = () => 0, dysk = new Map() } = {}) {
-  let leci = 0; const L = { wins: {}, focus: null }, LIVE = new Map(), narzedzia = new Map();
+function jaskinia({ zwloka = () => 0, dysk = new Map(), ostatnia = null } = {}) {
+  let leci = 0; const slowa = []; const L = { wins: {}, focus: null }, LIVE = new Map(), narzedzia = new Map();
   const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaSerce: async () => ZS, LIVE, L, oknoStan: (id) => L.wins[id] || null, persist() {}, arr: (x) => (Array.isArray(x) ? x : []),
-    lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: (id) => 'okno ' + id, focusWin: (id) => { L.focus = id; S.zywaFokus(id); }, zywaGuziki() {}, zywaGuzik() {},
-    zywaCzytaj: async (k) => (dysk.has(k) ? structuredClone(dysk.get(k)) : null),
-    zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; dysk.set(p.klucz, structuredClone({ klucz: p.klucz, laczy: p.laczy, zapis: p.d.zapis(), kiedy: Date.now() })); p.brudna = false; },
+    lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: (id) => 'okno ' + id, focusWin: (id) => { L.focus = id; S.zywaFokus(id); }, zywaGuziki() {}, zywaGuzik() {}, zywaOstatnia: ostatnia, ramkaReki: null, zywaPamietajReke() {},
+    zywaCzytaj: async (k) => { if (dysk.get(k) === 'zepsuty') throw new Error('nie oddaje'); return dysk.has(k) ? structuredClone(dysk.get(k)) : null; }, zywaNieOdczytana: (e, err) => slowa.push(err.message),
+    zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; dysk.set(p.klucz, structuredClone({ klucz: p.klucz, laczy: p.laczy, zapis: p.d.zapis(), kiedy: Date.now() })); p.brudna = false; },
     liveTalk(e, m) { const kopia = structuredClone({ jaskinia: 1, ...m }); leci++; e.kolejka = e.kolejka.then(() => chwila(zwloka())).then(() => { leci--; e.daj(kopia); }); } };
-  const S = new Function(...Object.keys(g), CZESC + '\nreturn { zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, reka: () => zywaReka };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), CZESC + '\nreturn { zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
   // jedno okno: własny świat (vm) z wstawkami domu i kodem autora
   function okno(id, kod, st = {}) {
     L.wins[id] = { st }; const slucha = {}, bledy = [];
@@ -38,7 +38,7 @@ function jaskinia({ zwloka = () => 0, dysk = new Map() } = {}) {
     return w;
   }
   const spokoj = async () => { for (let cicho = 0; cicho < 6;) { await chwila(1); cicho = leci ? 0 : cicho + 1; } }; // cisza: nic nie jest w drodze
-  return { S, L, LIVE, okno, spokoj, dysk, ZYWE: g.ZYWE, dotknij: (id) => { L.focus = id; S.zywaFokus(id); } };
+  return { S, L, LIVE, okno, spokoj, dysk, slowa, ZYWE: g.ZYWE, dotknij: (id) => { L.focus = id; S.zywaFokus(id); } };
 }
 const NARZEDZIE = (pocz, nazwa = 'Lampa', opis = '{}') => `window.widzi=[]; window.p = await jk.praca({ nazwa: '${nazwa}', poczatek: ${JSON.stringify(pocz)}, opis: ${opis} }); p.na((s, i) => widzi.push([JSON.parse(JSON.stringify(s)), i]));`;
 const reka = (w, f) => { w.zdarzenie('pointerdown'); f(); w.zdarzenie('pointerup'); };
@@ -68,7 +68,7 @@ test('ZO2. „Pod ręką”: jedno okno widzi części tego, co ręka ruszyła o
 test('ZO3. granicę kroku daje ręka: sto zmian w jednym pociągnięciu to jeden krok, a cofnięcie widzą wszystkie okna', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 0, n: 0 })); await a.gotowe; J.dotknij('a');
   const b = J.okno('b', NARZEDZIE({ moc: 0, n: 0 }), { ...J.L.wins.a.st }); await b.gotowe;
-  reka(a, () => { for (let i = 1; i <= 100; i++) a.p.zmien((s) => { s.moc = i; }); }); await J.spokoj();
+  reka(a, () => { for (let i = 1; i <= 100; i++) { if (i === 40) a.zdarzenie('blur'); a.zdarzenie('pointermove', { buttons: 1 }); a.p.zmien((s) => { s.moc = i; }); } }); await J.spokoj(); // klawiatura w połowie przeszła gdzie indziej
   reka(a, () => a.p.zmien((s) => { s.n = 1; })); await J.spokoj();
   const p = J.S.zywaTeraz(); assert.deepEqual(p.d.kroki.map((k) => k.nazwa), ['moc: 0 → 100', 'n: 0 → 1']);
   J.S.zywaCofnij(p); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a), stan(b)], [{ moc: 0, n: 0 }, { moc: 0, n: 0 }]);
@@ -161,4 +161,33 @@ test('ZO11. połączenie mówi, o którą rzecz z listy chodzi, i trzyma się je
   assert.deepEqual([stan(b).gory, r.p.laczy[0].nazwa], ['#222222', 'Paleta · Mech · barwa']);
   reka(a, () => a.p.zmien((s) => { s.barwy.unshift({ id: 'z', nazwa: 'Nowa', barwa: '#999999' }); })); await J.spokoj(); assert.equal(stan(b).gory, '#222222');
   reka(a, () => a.p.zmien((s) => { s.barwy.find((x) => x.id === 'm').barwa = '#333333'; })); await J.spokoj(); assert.equal(stan(b).gory, '#333333');
+});
+
+test('ZO12. praca, której przeglądarka nie oddała, nie zostaje nadpisana początkiem: okno mówi o tym i niczego nie zapisuje', async () => {
+  const dysk = new Map([['p-stara1', 'zepsuty']]), J = jaskinia({ dysk }), a = J.okno('a', NARZEDZIE({ moc: 1 }), { zywa: 'p-stara1' }); await a.gotowe;
+  reka(a, () => a.p.zmien((s) => { s.moc = 9; })); await J.spokoj(); for (const p of J.ZYWE.values()) J.S.zapisz(p);
+  assert.deepEqual([stan(a), J.slowa, dysk.get('p-stara1'), J.L.wins.a.st.zywa], [{ moc: 9 }, ['nie oddaje'], 'zepsuty', 'p-stara1']);
+});
+
+test('ZO13. funkcja, data albo liczba bez końca w stanie: okno mówi to od razu, nic nie wchodzi i praca idzie dalej', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })); await a.gotowe;
+  for (const zle of ['s.f = () => 1', 's.kiedy = new Date()', 's.moc = 1 / 0', 's.moc = NaN', 's.m = new Map()', 's.d = new Uint8Array(3)', 's.nic.x = 1']) reka(a, () => vm.runInContext('p.zmien((s) => { ' + zle + '; })', a));
+  await J.spokoj(); assert.deepEqual([stan(a), a.bledy.length], [{ moc: 1 }, 7]); assert.match(a.bledy[1], /Date.*kiedy.*zwykły JSON/);
+  reka(a, () => a.p.zmien((s) => { s.moc = 2; })); await J.spokoj(); assert.deepEqual([stan(a), J.S.zywaTeraz().d.stan], [{ moc: 2 }, { moc: 2 }]);
+  const b = J.okno('b', "window.p = await jk.praca({ poczatek: { f() {} } });"); await assert.rejects(b.gotowe, /zwykły JSON/);
+});
+
+test('ZO14. kto oddaje nowy stan zamiast zmieniać kopię, też jest zrozumiany; to, co funkcja oddała przy okazji, stanem się nie staje', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1, l: [1, 2, 3], g: { x: 1 } })); await a.gotowe;
+  reka(a, () => vm.runInContext('p.zmien((s) => ({ ...s, moc: 5 }))', a)); await J.spokoj(); assert.deepEqual(stan(a), { moc: 5, l: [1, 2, 3], g: { x: 1 } });
+  reka(a, () => vm.runInContext('p.zmien((s) => s.l.splice(0, 1)); p.zmien((s) => s.l.push(9)); p.zmien((s) => (s.g = { x: 2 })); p.zmien((s) => s.g); p.zmien((s) => s.l.filter((x) => x > 5));', a)); await J.spokoj();
+  assert.deepEqual([stan(a), a.bledy], [{ moc: 5, l: [2, 3, 9], g: { x: 2 } }, []]);
+});
+
+test('ZO15. pierwszy gest po restarcie narzędzia jest nowym krokiem, a panel po odświeżeniu patrzy na tę samą pracę co przed nim', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1 })); await a.gotowe; reka(a, () => a.p.zmien((s) => { s.moc = 2; })); await J.spokoj(); await new Promise((r) => setTimeout(r, 5));
+  const st = J.L.wins.a.st, a2 = J.okno('a', NARZEDZIE({ moc: 1 }), st); await a2.gotowe; reka(a2, () => a2.p.zmien((s) => { s.moc = 3; })); await J.spokoj();
+  assert.deepEqual(J.ZYWE.get(st.zywa).d.kroki.map((k) => k.nazwa), ['moc: 1 → 2', 'moc: 2 → 3']);
+  const K = jaskinia({ ostatnia: 'p-druga1' }), x = K.okno('x', NARZEDZIE({ a: 1 }, 'Pierwsza'), { zywa: 'p-pierw1' }); await x.gotowe; const y = K.okno('y', NARZEDZIE({ b: 1 }, 'Druga'), { zywa: 'p-druga1' }); await y.gotowe;
+  assert.equal(K.S.reka(), 'p-druga1');
 });
