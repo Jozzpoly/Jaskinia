@@ -64,7 +64,10 @@ try {
 
   await X.klik('.jk-selplay'); await pauza(2500);
   const g4 = await gry();
-  ok('W7 zwykłe „Zagraj” gra to, co zawsze: główną wersję projektu', g4.some((o) => o.src && !o.src.includes('/by-sha/')), g4.map((o) => o.wersja));
+  await chip(); await X.klik(await pozycja('Strona główna projektu', 'shift')); await pauza(4000);
+  const g4b = await gry();
+  await X.zrzut('4b-najnowsza-i-glowna');
+  ok('W7 „Zagraj” wraca do najnowszej, a strona główna projektu, wybrana z nagłówka, staje obok niej', g4.length === 2 && g4.some((o) => o.src.includes(nowa.commit)) && g4b.length === 2 && g4b.some((o) => o.src.includes(nowa.commit)) && g4b.some((o) => o.src && !o.src.includes('/by-sha/')), g4b.map((o) => o.wersja));
   // układ „Granie” nie ma karty: najnowsza wersja mówi o sobie na kaflu
   await X.klik(await X.js(`(() => { const b = [...document.querySelectorAll('.jk-tab')].find(x => /Granie|Play/.test(x.textContent)); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
   await X.czekaj(`(() => { const e = document.querySelector('.play-tile[data-repo="${PROJEKT}"] .pt-ver'); return e && e.offsetWidth; })()`);

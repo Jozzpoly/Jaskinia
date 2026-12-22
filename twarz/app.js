@@ -1218,13 +1218,13 @@ function tylkoWKarcie(r) {
   return stronaAdresu(r.pages) !== stronaAdresu(location.href);
 }
 function playA(r, attrs, ...kids) {
-  const a = h('a', Object.assign({ href: r.pages, target: '_blank', rel: 'noopener' }, attrs), ...kids);
+  const a = h('a', Object.assign({ href: adresGry(r), target: '_blank', rel: 'noopener' }, attrs), ...kids);
   a.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+click: the browser's new tab, as everywhere
     // Jaskinia decides: the game window when self-hosted (Shift: a new window beside); otherwise the link opens a new tab
     if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(r); } // a game that works only in its own tab (data/wejscia.json) keeps the link
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: adresGry(r) })); } // a game that works only in its own tab (data/wejscia.json) keeps the link
   });
   // a game that plays only in its own tab says so before the click, with ↗ (jaskinia.css): a blind hand (16 Dec) pressed
   // MultiWorld's green „Zagraj” and nothing in Jaskinia told it where the game went
@@ -1259,28 +1259,33 @@ function openPlayer(r) {
 /* Wersje do zagrania (N5, 11 XII 2026): rzeczy wersja/1, które dom kładzie sam z pliku-wskaźnika projektu (worker/wersje.mjs),
    w dokumencie jako r.wersje, od najnowszej. Klik gra wersję tak jak „Zagraj” (w Jaskini: w oknie gry), dwa okienka na jej końcu
    albo Shift stawiają ją obok tej, która już gra, Ctrl otwiera nową kartę. Wersja, której adres przestał odpowiadać, jest
-   przekreślona i mówi dlaczego. Projekt bez wersji nie dostaje rzędu: „Zagraj” zostaje jak było. */
+   przekreślona i mówi dlaczego. Projekt bez wersji nie dostaje rzędu.
+   „Zagraj” gra najnowszą, która odpowiada (22 XII 2026). Jozz, 21 XI: „Ja nadal mam jakąś starą wersje […] jest zagraj, nie ma ani
+   suwaków ani ab”, a miesiąc później zielony guzik przy JV Web dalej otwierał stronę główną projektu: auto z 31 sierpnia, 59 zmian
+   za wersją, która stała obok. Strona główna stoi na końcu rzędu, bo to z nią porównuje się nowe. */
 function versionsOf(r) {
   return Array.isArray(r && r.wersje) ? r.wersje.filter(v => v && typeof v.adres === 'string' && /^https:\/\//.test(v.adres) && typeof v.commit === 'string') : [];
 }
 /* strona świeżej wersji jeszcze się buduje: dom zagląda do niej co dziesięć minut i pigułka ożywa sama */
 const verBuduje = v => v.stan === 'nieznany' && !!v.powod;
 const verGra = v => v.stan !== 'martwa' && !verBuduje(v);
+function verDomyslna(r) { return versionsOf(r).find(verGra) || null; }
+function adresGry(r) { const v = verDomyslna(r); return v ? v.adres : r.pages; }
 function verLabel(v) { return v.nazwa || 'wersja ' + v.commit.slice(0, 7); }
 function verWhen(v) { const t = Date.parse(v.kiedy || ''); return Number.isFinite(t) ? DS.format(new Date(t)) : null; }
-function verPlayA(r, v, attrs, ...kids) {
-  const a = h('a', Object.assign({ href: v.adres, target: '_blank', rel: 'noopener', 'data-wersja': v.commit }, attrs), ...kids);
+function verPlayA(r, v, attrs, ...kids) { // v = null: strona główna projektu
+  const a = h('a', Object.assign({ href: v ? v.adres : r.pages, target: '_blank', rel: 'noopener', 'data-wersja': v ? v.commit : 'glowna' }, attrs), ...kids);
   a.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.button) return; // Ctrl+klik: nowa karta przeglądarki, jak wszędzie
-    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v.commit, zOkna: a.closest('section.win')?.dataset.id }) === true) e.preventDefault(); return; }
+    if (JASK && HOOK.play) { if (HOOK.play(r, { beside: e.shiftKey || a.classList.contains('vr-b'), wersja: v ? v.commit : null, zOkna: a.closest('section.win')?.dataset.id }) === true) e.preventDefault(); return; }
     if (e.shiftKey) return;
-    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, { pages: v.adres, short: r.short + ' · ' + verLabel(v) })); }
+    if (HOSTED && !tylkoWKarcie(r)) { e.preventDefault(); openPlayer(Object.assign({}, r, v ? { pages: v.adres, short: r.short + ' · ' + verLabel(v) } : {})); }
   });
   return a;
 }
-/* na kaflu „Do zagrania”: „Zagraj” gra główną stronę projektu, a świeże rzeczy przychodzą w wersjach, więc najnowsza mówi o sobie sama */
+/* na kaflu „Do zagrania” najnowsza wersja mówi, z kiedy jest: to ją gra „Zagraj” obok */
 function newestVersion(r) {
-  const v = versionsOf(r).find(verGra);
+  const v = verDomyslna(r);
   if (!v) return null;
   const ts = Math.floor(Date.parse(v.kiedy || '') / 1000), nowa = Date.now() / 1000 - ts < 3 * 86400, kiedy = nowa ? ago(ts) : verWhen(v);
   return verPlayA(r, v, { class: 'pt-ver' + (nowa ? ' nowa' : ''), draggable: 'false', title: verLabel(v) + '\nKlik: zagraj tę wersję · Shift+klik: obok tej, która już gra' },
@@ -1291,7 +1296,7 @@ function versionsRow(r) {
   const vs = versionsOf(r);
   const uwaga = typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? h('p', { class: 'vers-note', text: 'Dom nie czytał źródła wersji: ' + r.wersje_uwaga }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
-  const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = vs.find(verGra);
+  const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
   const items = vs.map(v => {
     const kiedy = verWhen(v), meta = kiedy ? h('span', { class: 'vr-m', text: kiedy }) : null, gdzie = `commit ${v.commit.slice(0, 7)} · ${v.adres}`;
     if (v.stan === 'martwa') {
@@ -1310,6 +1315,9 @@ function versionsRow(r) {
         playIcon(), h('span', { class: 'vr-n', text: verLabel(v) }), meta, v === najnowsza ? h('span', { class: 'vr-new', text: 'najnowsza' }) : null),
       JASK ? verPlayA(r, v, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': `Zagraj obok: ${verLabel(v)}` }, besideIcon()) : null);
   });
+  if (r.pages) items.push(h('li', { class: 'vr main' },
+    verPlayA(r, null, { class: 'vr-a', title: 'Strona główna projektu: to, co stoi pod jego publicznym adresem.\nKlik: zagraj · Shift+klik: obok tej, która już gra · Ctrl+klik: nowa karta\n' + r.pages }, playIcon(), h('span', { class: 'vr-n', text: 'strona główna projektu' })),
+    JASK ? verPlayA(r, null, { class: 'vr-b', title: 'Zagraj obok tej, która już gra', 'aria-label': 'Zagraj obok: strona główna projektu' }, besideIcon()) : null));
   const galaz = (vs.find(v => v.galaz) || {}).galaz;
   return h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' },
     h('div', { class: 'vers-h', title: 'Dom dokłada nowe wersje sam i raz na dobę sprawdza, czy adres każdej odpowiada. Przekreślona: nie odpowiedział dwa razy z rzędu.' }, h('b', { text: 'Wersje do zagrania' }),
@@ -2172,7 +2180,7 @@ if (JASK) window.__BIB = {
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
   seismo, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
-  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
+  ridgeline, historyView, knowledgeView, agentsView, playA, playIcon, openPlayer, versionsOf, versionsRow, verGra, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
 
 (async () => {

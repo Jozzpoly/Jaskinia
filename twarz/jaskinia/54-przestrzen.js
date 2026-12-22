@@ -143,7 +143,7 @@ function renderPrzestrzen(box, c) {
       zaznacz: n => c.select(n), karta: n => { c.select(n); c.openType('karta', { free: true, lens: true }); },
       otworz: typ => c.openType(typ, { free: true }),
       zagrajA: r => B.playA(r, { class: 'prz-zagraj', title: t('Zagraj: {0}', r.short) }, B.playIcon(), h('span', { text: t('Zagraj') })),
-      zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(r.pages); },
+      zagraj: r => { if (B.HOOK.play?.(r) !== true) B.openUrl(B.adresGry(r)); },
       menu: (items, at) => openMenu(null, items, at), busy: on => c.busy(on), telefon: c.phone,
       pokretlo: n => mod.pok.get(n),
       paleta: () => ({ plyta: przKolor('--plate'), plyta2: przKolor('--plate-2'), zywe: przKolor('--g4') || przKolor('--h5'), dawne: przKolor('--g1') || przKolor('--cold'),
@@ -160,7 +160,7 @@ function renderPrzestrzen(box, c) {
       graWOknie: () => gamesInWindow(),
       mozeCofnac: () => H().undo.length > 0,
       powiedz: s0 => jtoast(s0),
-      zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(r.pages); },
+      zagrajObok: r => { if (B.HOOK.play?.(r, { beside: true }) !== true) B.openUrl(B.adresGry(r)); },
       // R16 (Opus czatu, 16 XII; Fable oddała to 15 XII 22:14): kafel niesiony nad innym oknem mówi przy ręce, co zrobi
       // puszczenie, a puszczony tam robi to w tamtym oknie (50-shell.js: dropOver, dropThing). Liczy się okno, które oko
       // widzi pod ręką: Przestrzeń nad innym oknem nie oddaje mu rzeczy, które ręka niesie w jej własnym środku.

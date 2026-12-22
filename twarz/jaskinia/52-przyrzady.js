@@ -456,7 +456,7 @@ function livePicker(c) {
       h('div', { class: 'jk-chips' }, recent.map(x => h('button', { class: 'jk-chip', type: 'button', title: x.url, onclick: () => go(x.url, x.title, x.project, x.gosc) }, icon('t_przyrzad', 14), x.title || hostOf(x.url))))) : null,
     guestSection(c, 'all'),
     h('section', null, h('h4', { text: t('Strony projektów') }),
-      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: r.pages, onclick: () => go(r.pages, r.short, r.name) }, sigil(r, 18), r.short)))),
+      h('div', { class: 'jk-chips' }, pages.map(r => h('button', { class: 'jk-chip', type: 'button', title: B.adresGry(r), onclick: () => go(B.adresGry(r), r.short, r.name) }, sigil(r, 18), r.short)))),
     h('section', null, h('h4', { text: t('Inny adres') }),
       h('form', { class: 'lv-url', onsubmit: ev => { ev.preventDefault(); go(urlIn.value); } }, urlIn, h('button', { class: 'btn', type: 'submit' }, t('Uruchom')))),
     h('p', { class: 'jk-sub', text: t('Lab, który zna kontrakt przyrządu, powie Jaskini, kim jest, co się w nim dzieje i jakie ma liczby. Każda inna strona też zadziała, tylko po cichu. Jaskinia sama jej nie zrestartuje.') }));
