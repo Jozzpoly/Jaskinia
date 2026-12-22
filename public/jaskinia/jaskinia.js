@@ -13568,6 +13568,9 @@ function handleLegacy() {
     + ' ' + t('Tej Jaskini nie nadpisała: jej stan czeka w kopiach automatycznych. Zamknij stare karty Jaskini.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 15000);
 }
 function adoptStore(next) {
+  // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
+  // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
+  if (next.cur === store.cur && next.sel === store.sel && sameParts(store, next)) { store.rev = next.rev; store.par = next.par; return; }
   const prevNotes = store.notes;
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || JSON.stringify(old.L) !== JSON.stringify(sp.L)) delete hist[sp.id]; }
   store = next;
@@ -14116,7 +14119,7 @@ function boot() {
       jtoast(t('Inna strona pod tym adresem wyczyściła pamięć przeglądarki. Zapisałem Jaskinię z powrotem z tej karty.'), null, 9000);
       return;
     }
-    if (e.key === KEY && e.newValue !== lastText) takeForeign(e.newValue);
+    if (e.key === KEY && e.newValue !== lastText) gdyRekaWolna(() => takeForeign(e.newValue));
     if (e.key === KEY_V2) handleLegacy(); // an older build in another tab
   });
   logEv(t('start: Jaskinia {0}, {1}, okno {2}', VER, t(PLACE_NAME[PLACE]), `${innerWidth}×${innerHeight}`), { v: VER, place: PLACE });
@@ -16564,8 +16567,32 @@ function przerysujOkno(id) {
   rt.key = null;
   refreshWin(id); // a busy window waits (setBusy), a hidden one is drawn when it shows up
 }
-document.addEventListener('focusout', () => setTimeout(() => { if (L) for (const id of [...czekaNaDane]) przerysujOkno(id); }, 0));
-function przerysujDane() {
+document.addEventListener('focusout', () => setTimeout(() => gdyRekaWolna(() => { if (L) for (const id of [...czekaNaDane]) przerysujOkno(id); }), 0));
+/* ---------- a hand that presses ----------
+   What comes by itself (the house's state, fresh data, another tab) builds the bar, the tabs and the windows anew. When that fell
+   between a press and its release, the browser saw another button under the hand, so there was no click and no word: „Zagraj”
+   pressed right after opening did nothing (22 Dec, proby/reka/klik.mjs). So it waits until the hand lets go and its click is done.
+   HAND_MAX: a long drag or a release the page never hears of does not keep the house out. */
+const HAND_MAX = 8000, HAND_CLICK = 60; // the click of a finger comes a moment after it is lifted
+let handDown = 0;
+const naPozniej = [];
+const rekaTrzyma = () => handDown > 0 && Date.now() - handDown < HAND_MAX;
+function gdyRekaWolna(f) {
+  if (!rekaTrzyma() && !naPozniej.length) return void f();
+  naPozniej.push(f);
+  setTimeout(zrobOdlozone, HAND_MAX);
+}
+function zrobOdlozone() {
+  while (naPozniej.length && !rekaTrzyma()) { try { naPozniej.shift()(); } catch (err) { console.error(err); } }
+}
+function rekaPuscila() { handDown = 0; setTimeout(zrobOdlozone, HAND_CLICK); }
+addEventListener('pointerdown', () => { handDown = Date.now(); }, true);
+addEventListener('pointerup', rekaPuscila, true);
+addEventListener('pointercancel', rekaPuscila, true);
+addEventListener('blur', rekaPuscila); // the window's own: he went to another program with the button down
+
+const przerysujDane = () => gdyRekaWolna(rysujDane);
+function rysujDane() {
   if (!L) return; // before boot nothing is drawn yet: boot draws from the data as they are
   for (const id of allIds()) przerysujOkno(id);
   ostatnieRysowanie = Date.now();
@@ -17145,7 +17172,7 @@ function domStanStart() {
     if (!czyje || domStan) return;
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
-      czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null),
+      czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => gdyRekaWolna(() => tak((Array.isArray(d.rzeczy) && d.rzeczy[0]) || null)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
           keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB

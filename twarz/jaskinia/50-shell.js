@@ -2133,6 +2133,9 @@ function handleLegacy() {
     + ' ' + t('Tej Jaskini nie nadpisała: jej stan czeka w kopiach automatycznych. Zamknij stare karty Jaskini.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 15000);
 }
 function adoptStore(next) {
+  // the house mostly brings back exactly what this page already shows (every opening on the same computer): then nothing is built
+  // anew, so an open menu stays open and nothing changes under his hand (22 Dec)
+  if (next.cur === store.cur && next.sel === store.sel && sameParts(store, next)) { store.rev = next.rev; store.par = next.par; return; }
   const prevNotes = store.notes;
   for (const sp of next.spaces) { const old = store.spaces.find(x => x.id === sp.id); if (!old || JSON.stringify(old.L) !== JSON.stringify(sp.L)) delete hist[sp.id]; }
   store = next;
@@ -2681,7 +2684,7 @@ function boot() {
       jtoast(t('Inna strona pod tym adresem wyczyściła pamięć przeglądarki. Zapisałem Jaskinię z powrotem z tej karty.'), null, 9000);
       return;
     }
-    if (e.key === KEY && e.newValue !== lastText) takeForeign(e.newValue);
+    if (e.key === KEY && e.newValue !== lastText) gdyRekaWolna(() => takeForeign(e.newValue));
     if (e.key === KEY_V2) handleLegacy(); // an older build in another tab
   });
   logEv(t('start: Jaskinia {0}, {1}, okno {2}', VER, t(PLACE_NAME[PLACE]), `${innerWidth}×${innerHeight}`), { v: VER, place: PLACE });
