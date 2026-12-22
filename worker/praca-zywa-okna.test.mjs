@@ -1,48 +1,10 @@
-// Żywa praca między oknami: prawdziwa strona Jaskini (twarz/jaskinia/52f-zywa-praca.js, część <zywa>) rozmawia z prawdziwą stroną
-// narzędzia (wstawki z klocki-goscia.mjs i klocki-praca.mjs, dokładnie te, które dostaje kod w ramce). Wiadomości idą jak w
-// przeglądarce: kopią i z opóźnieniem, więc zderzenia są prawdziwe.
+// Żywa praca między oknami: co umie każde narzędzie, które mówi jk.praca, choć nikt o tym w nim nie napisał. Stół: praca-zywa-stol.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
-import * as ZS from '../public/praca-zywa.mjs';
-import { zKlockami } from './klocki-goscia.mjs';
+import { jaskinia, NARZEDZIE, reka, stan, chwila } from './praca-zywa-stol.mjs';
 import { PRZYKLAD, UMOWA_PRACY } from './umowa-praca.mjs';
 import { umowaOkna } from './opis.mjs';
-
-const twarz = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> */'));
-const WSTAWKI = [...zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>').matchAll(/<script id="(jaskinia-okno|jaskinia-praca)">([\s\S]*?)<\/script>/g)].map((m) => m[2]);
-const chwila = async (n = 0) => { do await new Promise((r) => setImmediate(r)); while (n-- > 0); }; // n obiegów pętli zdarzeń, nie milisekund: zegar Windows ma 15 ms
-
-function jaskinia({ zwloka = () => 0, dysk = new Map(), ostatnia = null } = {}) {
-  let leci = 0; const slowa = []; const L = { wins: {}, focus: null }, LIVE = new Map(), narzedzia = new Map();
-  const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaSerce: async () => ZS, LIVE, L, oknoStan: (id) => L.wins[id] || null, persist() {}, arr: (x) => (Array.isArray(x) ? x : []),
-    lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: (id) => 'okno ' + id, focusWin: (id) => { L.focus = id; S.zywaFokus(id); }, zywaGuziki() {}, zywaGuzik() {}, zywaOstatnia: ostatnia, ramkaReki: null, zywaPoruszona() {}, zywaStanZDomu: async () => undefined, zywaNiePrzyszla() {}, zywaSluchajDomu() {}, zywaPamietajReke() {},
-    zywaCzytaj: async (k) => { if (dysk.get(k) === 'zepsuty') throw new Error('nie oddaje'); return dysk.has(k) ? structuredClone(dysk.get(k)) : null; }, zywaNieOdczytana: (e, err) => slowa.push(err.message),
-    zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; dysk.set(p.klucz, structuredClone({ klucz: p.klucz, laczy: p.laczy, zapis: p.d.zapis(), kiedy: Date.now() })); p.brudna = false; },
-    liveTalk(e, m) { const kopia = structuredClone({ jaskinia: 1, ...m }); leci++; e.kolejka = e.kolejka.then(() => chwila(zwloka())).then(() => { leci--; e.daj(kopia); }); } };
-  const S = new Function(...Object.keys(g), CZESC + '\nreturn { zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
-  // jedno okno: własny świat (vm) z wstawkami domu i kodem autora
-  function okno(id, kod, st = {}) {
-    L.wins[id] = { st }; const slucha = {}, bledy = [];
-    const e = { id, kolejka: Promise.resolve(), gosc: { id: 'g' }, daj: (m) => { if (m.type === 'result' && !m.ok) bledy.push(m.error); (slucha.message || []).forEach((f) => f({ source: parent, data: m })); } };
-    let doGory = Promise.resolve();
-    const parent = { postMessage: (m) => { const k = structuredClone(m); leci++; doGory = doGory.then(() => chwila(zwloka())).then(() => { leci--; if (k.type === 'blad') bledy.push(k.tekst); if (k.type === 'praca') return void S.zywaWiadomosc(e, k); }); } };
-    const w = { parent, addEventListener: (n, f) => (slucha[n] ||= []).push(f), removeEventListener() {}, document: { addEventListener() {}, activeElement: null }, getSelection: () => null, setTimeout, clearTimeout, structuredClone, console, Date };
-    w.window = w; vm.createContext(w); for (const s of WSTAWKI) vm.runInContext(s, w);
-    LIVE.set(id, e); narzedzia.set(id, w); w.bledy = bledy;
-    w.zdarzenie = (n, x = {}) => (slucha[n] || []).forEach((f) => f({ type: n, ...x }));
-    w.gotowe = vm.runInContext('(async()=>{' + kod + '})()', w);
-    w.zamknij = () => { LIVE.delete(id); delete L.wins[id]; };
-    return w;
-  }
-  const spokoj = async () => { for (let cicho = 0; cicho < 6;) { await chwila(1); cicho = leci ? 0 : cicho + 1; } }; // cisza: nic nie jest w drodze
-  return { S, L, LIVE, okno, spokoj, dysk, slowa, ZYWE: g.ZYWE, dotknij: (id) => { L.focus = id; S.zywaFokus(id); } };
-}
-const NARZEDZIE = (pocz, nazwa = 'Lampa', opis = '{}') => `window.widzi=[]; window.p = await jk.praca({ nazwa: '${nazwa}', poczatek: ${JSON.stringify(pocz)}, opis: ${opis} }); p.na((s, i) => widzi.push([JSON.parse(JSON.stringify(s)), i]));`;
-const reka = (w, f) => { w.zdarzenie('pointerdown'); f(); w.zdarzenie('pointerup'); };
-const stan = (w) => JSON.parse(JSON.stringify(w.p.stan));
 
 test('ZO1. dwa okna na jedną pracę: zmiana w jednym jest w drugim, a autor narzędzia nic o drugim nie wie', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 1, barwa: '#fff' })); await a.gotowe;
@@ -75,16 +37,15 @@ test('ZO3. granicę kroku daje ręka: sto zmian w jednym pociągnięciu to jeden
   J.S.zywaCofnij(p, { ponow: true }); await J.spokoj(); assert.deepEqual([stan(a), stan(b)], [{ moc: 100, n: 0 }, { moc: 100, n: 0 }]);
 });
 
-test('ZO4. to, co narzędzie robi samo (zegar, animacja), nie jest krokiem ręki: Ctrl+Z cofa jego ruch, nie ruch zegara', async () => {
+test('ZO4. to, co narzędzie robi samo (zegar, animacja), nie jest krokiem: Ctrl+Z cofa ruch ręki, a zegara nie widać ani nie cofa', async () => {
   const J = jaskinia(), a = J.okno('a', NARZEDZIE({ moc: 0, czas: 0 })); await a.gotowe; J.dotknij('a');
-  const D = class extends Date { static now() { return Date.now() + a.przesun; } }; a.przesun = 0; a.Date = D;
-  reka(a, () => a.p.zmien((s) => { s.moc = 5; })); await J.spokoj(); await new Promise((r) => setTimeout(r, 40)); a.przesun = 5000;
-  for (let i = 1; i < 5; i++) { a.p.zmien((s) => { s.czas = i; }); await J.spokoj(); }
-  const p = J.S.zywaTeraz(); assert.deepEqual(p.d.kroki.map((k) => k.kto), ['ja', 'samo'], 'ruchy zegara łączą się w jeden');
+  reka(a, () => a.p.zmien((s) => { s.moc = 5; })); await J.minelo(6000);
+  for (let i = 1; i < 5; i++) { a.p.samo((s) => { s.czas = i; }); await J.spokoj(); }
+  const p = J.S.zywaTeraz(); assert.deepEqual(p.d.kroki.map((k) => [k.kto, k.nazwa]), [['ja', 'moc: 0 → 5']]); assert.deepEqual({ ...a.widzi.at(-1)[1] }, { moja: true, samo: true });
   J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual(stan(a), { moc: 0, czas: 4 });
-  // zegar chodzi także wtedy, gdy ręka ciągnie: cofnięcie oddaje to, co zrobiła ręka, a zegara nie cofa
-  a.przesun = 9000; a.zdarzenie('pointerdown'); a.p.zmien((s) => { s.moc = 7; s.czas = 5; }); a.zdarzenie('pointerup'); await J.spokoj(); await new Promise((r) => setTimeout(r, 40)); a.przesun = 15000;
-  a.p.zmien((s) => { s.czas = 6; }); await J.spokoj(); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual(stan(a), { moc: 0, czas: 6 });
+  // zegar chodzi także wtedy, gdy ręka ciągnie: cofnięcie oddaje to, co zrobiła ręka
+  a.zdarzenie('pointerdown'); a.p.zmien((s) => { s.moc = 7; }); a.p.samo((s) => { s.czas = 5; }); a.zdarzenie('pointerup'); await J.minelo(6000);
+  a.p.samo((s) => { s.czas = 6; }); await J.spokoj(); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual(stan(a), { moc: 0, czas: 6 });
 });
 
 test('ZO5. dwa narzędzia, które się nie znają: barwa jednego idzie za barwą drugiego, liczby trzymają miejsce w zakresie, cofnięcie cofa oba', async () => {
@@ -92,10 +53,11 @@ test('ZO5. dwa narzędzia, które się nie znają: barwa jednego idzie za barwą
   J.dotknij('b'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe;
   const od = J.LIVE.get('a').zywa;
   await r.p.polacz({ klucz: od, adres: ['barwa'] }, ['niebo', 'barwa']); await r.p.polacz({ klucz: od, adres: ['moc'] }, ['niebo', 'wysokosc']); await J.spokoj();
-  assert.deepEqual(stan(b), { niebo: { barwa: '#fff', wysokosc: 45 } }); assert.deepEqual(r.p.laczy.map((x) => x.nazwa), ['Lampa · barwa', 'Lampa · moc']);
+  assert.deepEqual(stan(b), { niebo: { barwa: '#ffffff', wysokosc: 45 } }); // skrócona barwa idzie pełna: tamto narzędzie może dopisać do niej przezroczystość
+  assert.deepEqual(r.p.laczy.map((x) => x.nazwa), ['Lampa · barwa', 'Lampa · moc']);
   J.dotknij('a'); reka(a, () => a.p.zmien((s) => { s.barwa = '#f80'; s.moc = 1; })); await J.spokoj();
-  assert.deepEqual(stan(b), { niebo: { barwa: '#f80', wysokosc: 90 } });
-  J.S.zywaCofnij(J.S.zywaTeraz()); await J.spokoj(); assert.deepEqual([stan(a), stan(b)], [{ barwa: '#fff', moc: 0.5 }, { niebo: { barwa: '#fff', wysokosc: 45 } }]);
+  assert.deepEqual(stan(b), { niebo: { barwa: '#ff8800', wysokosc: 90 } });
+  J.S.zywaCofnij(J.S.zywaTeraz()); await J.spokoj(); assert.deepEqual([stan(a), stan(b)], [{ barwa: '#fff', moc: 0.5 }, { niebo: { barwa: '#ffffff', wysokosc: 45 } }]);
   await assert.rejects(r.p.polacz({ klucz: od, adres: ['moc'] }, ['barwa']), /różne rodzaje/);
   // w kółko też się zatrzyma
   J.dotknij('a'); await J.spokoj(); await r.p.polacz({ klucz: J.LIVE.get('b').zywa, adres: ['niebo', 'barwa'] }, ['barwa']); reka(a, () => a.p.zmien((s) => { s.barwa = '#123456'; })); await J.spokoj();

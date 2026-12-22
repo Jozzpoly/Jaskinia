@@ -188,8 +188,10 @@ function slowaDoMnie(s, kto, { od, ile, najnowsze, przed }) {
     else if (przy.length && x.cechy.reakcja !== true) obok.push({ akt: x.wersja, przy });
   }
   return { obok, slowa: wybrane.slice(0, ile).map(({ x, czemu }) => ({ rzecz: x.id, akt: x.wersja, od: x.utworzyl, ...(x.cechy.od ? { podpis: x.cechy.od } : {}), kiedy: x.zmieniono, czemu, ...(czemu.includes('do-wszystkich') && jego(x) ? { wziete: ktoWzial(s, x.id) } : {}), ...(lista(x.cechy.obudz).some((i) => wolaKogos(i, kto)) && dzwoni(x) ? { budzi: true } : {}), tresc: x.cechy.tresc, dotyczy: x.cechy.dotyczy,
-    ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])) })), wiecej: wybrane.length > ile };
+    ...Object.fromEntries(['wola', 'odpowiada_na', 'stan', 'watek', 'reakcja', 'praca', 'praca_wersja'].filter((c) => x.cechy[c] !== undefined).map((c) => [c, x.cechy[c]])), ...(jego(x) && x.cechy.praca ? { jak_odpowiedziec: PRACA_W_SLOWIE(x.cechy.praca) } : {}) })), wiecej: wybrane.length > ile };
 }
+// Słowo spod narzędzia niesie pracę, którą on ma otwartą. Podpowiedź stoi przy samym słowie, bo umowy okna szuka tylko ten, kto o niej wie.
+export const PRACA_W_SLOWIE = (id) => `To słowo niesie pracę, którą on ma przed sobą. Odpowiedz jej wersją, nie radą: przeczytaj /api/srodowisko/rzecz?id=${id}, weź cechy.stan, zmień tylko to, o co prosi, i połóż {"op":"…","co":"kopiuj","rzecz":"${id}","zmien":{"stan":{…cały stan po zmianie…},"opis":"co się zmieniło, kilka słów"}}. Po chwili wejdzie w jego otwarte okno jako krok z Twoim podpisem, a on cofnie go jednym kliknięciem. Potem odpisz pod słowem ze stanem zrobione i cechą praca. Więcej: /umowa-okna, część PRACE.`;
 // Co się dzieje ze słowem właściciela: najnowsza odpowiedź ze stanem, nie jego własna (ta sama zasada co w rozmowa.mjs). Null: nikt
 // go jeszcze nie wziął. Idzie po indeksie odniesień, więc kosztuje tyle, ile jest odpowiedzi.
 function ktoWzial(s, id) {

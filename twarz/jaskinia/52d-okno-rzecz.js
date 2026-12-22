@@ -84,7 +84,7 @@ function renderOknoRzecz(box, c) {
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
   c.onSel(() => oknoKontekst(e));
-  c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); }); // undo, redo, a pin: the window hears it without a reload
+  c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
   ro.observe(wrap);
   c.onDispose(() => { ro.disconnect(); oknoDymek(e, null); if (e.okno.nowa) oknoPorzuc(e, null); });
@@ -318,7 +318,8 @@ addEventListener('message', ev => {
       const wolno = (d.type === 'read' && d.what === 'projekt')
         || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
         || d.type === 'narzedzia';
-      if (d.type === 'praca' && (d.co === 'otworz' || d.co === 'stan')) zywaWiadomosc(e2, d); // it may read the work it will hold
+      if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
+      else if (d.type === 'praca' && d.co === 'zmien') (n.praca ||= []).push(d); // and what it writes at its start waits with it
       else if (wolno) oknoWiadomosc(e2, d);
       else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
     }
@@ -337,7 +338,7 @@ function oknoWejdz(e, n, d) {
   e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
-  zywaPoPodmianie(e);
+  zywaPoPodmianie(e, n.praca);
   oknoPas(e, null);
   logEv(t('okno {0}: weszła nowa wersja ({1} ms od startu obok)', typeOf(L.wins[e.id]).name, e.okno.ostatniaPodmiana));
   liveChanged(e);

@@ -41,6 +41,7 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     miejsceJa: true, hasMiejsce: () => true, location: { href: 'https://dom/' }, PRACE, GOSC_ID: /^[0-9a-z]{26}$/, portretOkna: async () => null, pracaNazwa: (_, n, zajete) => (zajete.includes(n) ? n + ' 2' : n),
     praceCzytaj: async () => { if (D.milczy) return null; return (PRACE.lista = [...D.rzeczy.values()].map((r) => ({ id: r.id, wersja: r.wersja, utworzyl: r.utworzyl, cechy: r.wersje.get(r.wersja) }))); },
     praceLista: (gosc) => (PRACE.lista || []).filter((r) => r.cechy.gosc === gosc).map((r) => ({ id: r.id, wersja: r.wersja, nazwa: r.cechy.nazwa, opis: r.cechy.opis, z: r.cechy.z || null, jego: r.utworzyl === 'jozz', od: r.utworzyl })).reverse(),
+    pracaHistoria: async (i) => (D.milczy || !D.rzeczy.get(i) ? [] : [...D.rzeczy.get(i).wersje.keys()].sort((a, b) => b - a)),
     pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && r.wersje.get(w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
     fetch: async (_, o) => { if (D.milczy) throw new Error('sieć'); const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) }; } };
   const S = new Function(...Object.keys(g), KOD + '\nreturn { zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
@@ -88,11 +89,10 @@ test('PDM4. drugie urządzenie otwiera tę samą pracę z domu, a gdy dom milczy
   assert.equal((await A.S.zywaDoDomu(p)).bezZmian, true); A.zmien(p, (s) => { s.moc = 1; }); assert.equal((await A.S.zywaDoDomu(p)).siec, true); D.milczy = false; assert.equal((await A.S.zywaDoDomu(p)).ok, true);
 });
 
-test('PDM5. co popsułoby narzędzie, nie wchodzi; praca bez z_wersji czeka pod „Zobacz”, a zgubiona odpowiedź domu nie robi drugiej wersji', async () => {
+test('PDM5. co popsułoby narzędzie, nie wchodzi, a zgubiona odpowiedź domu nie robi drugiej wersji', async () => {
   const D = dom(), A = strona(D), p = await A.otworz(POCZ); D.zgubOdpowiedz = 1; const r = await A.S.zywaDoDomu(p); assert.deepEqual([r.ok, D.rzeczy.size, D.zapisow], [true, 1, 1]);
   D.agent('Muse', r.id, (s) => { s.moc = 'mocno'; s.barwy = { zle: true }; }, { opis: 'źle' }); await A.S.zywaZDomu(p); assert.deepEqual([kopia(p.d.stan), p.d.kroki.length], [POCZ, 0]); assert.match(A.slowa.at(-1)[0], /nic z niej nie weszło/);
   D.agent('Muse', r.id, (s) => { delete s.barwy; s.moc = 0.8; }, { opis: 'pół na pół' }); await A.S.zywaZDomu(p); A.cisza(p); assert.deepEqual(kopia(p.d.stan), { ...POCZ, moc: 0.8 });
-  D.agent('Astra', r.id, (s) => { s.moc = 0.1; }, { opis: 'nie wiem, od czego', zWersji: null }); await A.S.zywaZDomu(p); A.cisza(p); assert.equal(p.d.stan.moc, 0.8);
   const wielka = strona(dom()), w = await wielka.otworz({ t: 'x'.repeat(70000) }); const o = await wielka.S.zywaDoDomu(w); assert.deepEqual([o.ok, o.duza], [false, true]);
 });
 
@@ -129,4 +129,14 @@ test('PDM8. nowa praca w tym samym oknie nie wraca do starej przez dom, a dawna 
   const D = dom(), A = strona(D), p = await A.otworz(POCZ); A.zmien(p, (s) => { s.moc = 0.9; }); await A.S.zywaDoDomu(p); const st = A.L.wins.a.st, dawna = st.zywa;
   const f = wstaw(A.L, { get: () => ({}) }, (_, g) => g(), (x) => x, () => ({ name: '' }), () => {}); f('a', null); assert.deepEqual([st.zywa, st.zywaDom], [undefined, undefined]);
   const q = await A.otworz(POCZ); assert.deepEqual([q.dom, q.d.stan.moc], [null, 0.5]); f('a', dawna); const r = await A.otworz(POCZ); assert.deepEqual([r === p, st.zywaDom], [true, p.dom.id]);
+});
+
+test('PDM9. agent nie powiedział, od czego zaczął, albo podał wersję ze słowa, a przeczytał nowszą: moje późniejsze zmiany nie wracają jako jego', async () => {
+  const D = dom(), A = strona(D), p = await A.otworz({ n: [1], moc: 0.5, barwa: '#111' }), r = await A.S.zywaDoDomu(p), zeSlowa = r.wersja;
+  A.zmien(p, (s) => { s.n.push(2); s.moc = 0.6; }); await A.S.zywaDoDomu(p); const czytana = kopia(D.stan(r.id).stan);
+  A.zmien(p, (s) => { s.n.push(3); }); await A.S.zywaDoDomu(p); // buduję dalej, gdy on myśli
+  const poloz = (kto, stan, wiecej) => D.ruch(kto, { op: Math.random() + '', co: 'poloz', cechy: { nazwa: 'Paleta, chłodna', gosc: 'g', z: r.id, stan, ...wiecej } });
+  poloz('Muse', { ...czytana, barwa: '#0af' }, {}); poloz('Neon', { ...czytana, n: [...czytana.n, 9] }, { z_wersji: zeSlowa }); poloz('Astra', czytana, { z_wersji: zeSlowa });
+  const ile = A.slowa.length; await A.S.zywaZDomu(p); A.cisza(p); assert.deepEqual([kopia(p.d.stan), kroki(p).slice(-2)], [{ n: [1, 2, 3, 9], moc: 0.6, barwa: '#0af' }, ['Muse: Paleta, chłodna', 'Neon: Paleta, chłodna']]);
+  assert.equal(A.slowa.length, ile + 2, 'dosłowna kopia nic nie mówi'); await A.S.zywaZDomu(p); assert.equal(p.d.kroki.length, 4, 'i nikt nie wraca');
 });

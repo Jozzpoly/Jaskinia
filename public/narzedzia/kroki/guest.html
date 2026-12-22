@@ -23,7 +23,7 @@
 const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); e.append(...d.filter(Boolean)); return e; };
 let p, czeka = 0, robi = false;
 const kiedy = (t) => { const s = (Date.now() - t) / 1000; return s < 50 ? 'teraz' : s < 3300 ? Math.round(s / 60) + ' min' : new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); };
-const kto = (k) => (k === 'ja' ? null : el('em', {}, k === 'samo' ? 'samo narzędzie' : k));
+const kto = (k) => (k === 'ja' ? null : el('em', {}, k));
 async function idz(robota) { if (robi) return; robi = true; try { await robota(); } catch (e) { jk.pytaj('toast', { tekst: e.message }).catch(() => {}); } robi = false; odswiez(); }
 const wrocDo = (kroki, i) => idz(async () => { for (let j = kroki.length - 1; j > i; j--) await p.cofnij({ nr: kroki[j].nr }); });
 const ponowDo = (ile) => idz(async () => { for (let j = 0; j < ile; j++) await p.ponow(); });

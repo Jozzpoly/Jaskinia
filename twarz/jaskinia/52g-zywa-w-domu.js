@@ -33,8 +33,9 @@ async function zywaPoslij(p, { okno = null, zegnaj = false } = {}) {
       nazwa = pracaNazwa(stan, p.nazwa, praceLista(p.gosc).filter(x => x.jego).map(x => x.nazwa));
     }
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
-    p.wDrodze = { stan, nazwa, doszlo: d ? d.doszly.length : 0, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}) } } : { cechy: { nazwa, gosc: p.gosc, stan, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+    const bez = zywaBez(p);
+    p.wDrodze = { stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;
@@ -55,9 +56,11 @@ async function zywaWyslij(p, zegnaj) {
   if (!r || r.status >= 500) return null;
   const d = (await r.json().catch(() => null)) || {}, ok = r.status >= 200 && r.status < 300 && d.ok !== false && typeof d.rzecz === 'string';
   p.wDrodze = null; p.brudna = true;
-  if (ok) { const s = p.dom || { wzieto: {}, doszly: [] }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
+  if (ok) { const s = p.dom || { wzieto: {}, doszly: [] }; p.dom = { ...s, id: d.rzecz, w: d.wersja, baza: x.stan, nazwa: x.nazwa, doszly: s.doszly.slice(x.doszlo), ...(x.bez ? { bez: true } : {}) }; zywaDomZapamietaj(p); } else zywaZapisz(p);
   return { status: r.status, ok, d };
 }
+/* what the tool offered once and is not in the work any more: somebody took it away on purpose, and his other devices should know (zywaDopelnij) */
+function zywaBez(p) { const l = p.znane.map(s => JSON.parse(s)).filter(s => !ZS.znajdz(p.d.stan, s)), b = l.filter(s => !l.some(q => q.length < s.length && q.every((k, i) => k === s[i]))).slice(0, 40).map(s => JSON.stringify(s)); return b.length || (p.dom && p.dom.bez) ? { bez: b } : {}; }
 function zywaDomZapamietaj(p) {
   p.brudna = true; zywaZapisz(p); p.guziki = null; zywaGuziki(p);
   let ruszone = false; // the layout travels between his devices: with the name of the thing a phone opens the same work
@@ -89,16 +92,30 @@ function zywaWpusc(p, { baza, nowy, kto, nazwa }) {
   if (r.zmiana) zywaPoszlo(p, [r.zmiana.latka], { kto, krok: r.zmiana.krok ? r.zmiana.krok.nazwa : null }, null);
   return { weszlo: r.zmiana ? r.zmiana.latka.length : 0, sporne: r.sporne.length, obce: l.length - dobre.length, krok: r.zmiana ? r.zmiana.krok : null, latka: dobre };
 }
+const zywaCechyW = async (id, w) => { const r = await pracaPelna(id, w); return r && r.cechy && r.cechy.stan && typeof r.cechy.stan === 'object' ? r.cechy : null; };
+/* What an agent's version grew from. It may say so (z_wersji), but a hurried agent says nothing, or names the version from his word while it
+   read a newer one, and then his own changes would come back to him as the agent's. So the nearest one counts: of the versions he had before
+   this one was put down, and of the agent's own former one, that from which the least differs. What is named wins a draw. */
+/* how much a change touches: what went and what came. By the length of the patch itself „3 became 9” was nearer than „9 came”, and his 3 was gone */
+const zywaIle = l => { const dl = v => JSON.stringify(v).length, suma = w => w.reduce((n, v) => n + dl(v), 0); return l.reduce((n, o) => n + ('i' in o ? suma(o.u) + suma(o.w) : ('b' in o ? dl(o.b) : 0) + ('j' in o ? dl(o.j) : 0)), 0); };
+async function zywaSkadWyrosla(p, x, c) {
+  const byla = p.dom.wzieto[x.id] || 0, zw = c.z_wersji, moje = (await pracaHistoria(p.dom.id)).filter(n => n < x.wersja).slice(0, 8), kand = [];
+  for (const [id, w] of [...(byla ? [[x.id, byla]] : Number.isInteger(zw) ? [[p.dom.id, zw]] : []), ...moje.map(n => [p.dom.id, n])]) {
+    if (kand.some(k => k.id === id && k.w === w)) continue;
+    const s = id === p.dom.id && w === p.dom.w ? p.dom.baza : (await zywaCechyW(id, w))?.stan;
+    if (s) kand.push({ id, w, stan: s, ile: zywaIle(ZS.roznica(s, c.stan)) });
+  }
+  return kand.length ? kand.reduce((a, b) => (b.ile < a.ile ? b : a)).stan : null;
+}
 /* true: this page knows now everything the house knows about the work. His own newer version (a phone, another computer) comes first,
    then the versions agents built on it, each one once */
 function zywaZDomu(p) { return (p.odczyt ||= zywaWKolejce(p, () => { p.odczyt = null; return zywaZDomuRaz(p).catch(err => { console.error(err); return false; }); })); }
 async function zywaZDomuRaz(p) {
   if (p.wDrodze && !await zywaWyslij(p)) return false;
   if (!p.dom || !await praceCzytaj(true)) return false;
-  const cechyW = async (id, w) => { const r = await pracaPelna(id, w); return r && r.cechy && r.cechy.stan && typeof r.cechy.stan === 'object' ? r.cechy : null; };
   const rzecz = (PRACE.lista || []).find(x => x.id === p.dom.id);
   if (rzecz && rzecz.wersja > p.dom.w) {
-    const c = await cechyW(p.dom.id, rzecz.wersja);
+    const c = await zywaCechyW(p.dom.id, rzecz.wersja);
     if (!c) return false;
     // an agent's version that came in both here and there is common ground: without this what it added would stand twice
     const ich = c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, maja = x => (ich[x.id] || 0) >= x.w;
@@ -110,16 +127,13 @@ async function zywaZDomuRaz(p) {
     if (r.weszlo) jtoast(t('„{0}”: weszło to, co zmieniłeś gdzie indziej.', p.nazwa), null, 6000);
   }
   for (const x of praceLista(p.gosc).filter(x => x.z === p.dom.id && !x.jego).reverse()) { // the oldest first
-    const byla = p.dom.wzieto[x.id] || 0;
-    if (byla >= x.wersja) continue;
-    const c = await cechyW(x.id, x.wersja), zw = c && c.z_wersji;
-    if (!c) continue; // the house did not give it now: the next act asks again
-    // the second word of the same agent carries only what it changed since its first one
-    const skad = byla ? await cechyW(x.id, byla) : !Number.isInteger(zw) ? null : zw === p.dom.w ? { stan: p.dom.baza } : await cechyW(p.dom.id, zw);
-    if (!skad) continue; // it does not say what it grew from: it waits under „Zobacz”, as before
-    const w = zywaWpusc(p, { baza: skad.stan, nowy: c.stan, kto: x.od, nazwa: x.opis ? lstr(x.opis, 60) : '' });
-    p.dom = { ...p.dom, wzieto: { ...p.dom.wzieto, [x.id]: x.wersja }, doszly: [...p.dom.doszly, { id: x.id, w: x.wersja, baza: skad.stan, latka: w.latka }] }; zywaDomZapamietaj(p); pracaWidziana(x.id);
-    zywaPowiedzWejscie(p, x, w);
+    if ((p.dom.wzieto[x.id] || 0) >= x.wersja) continue;
+    const c = await zywaCechyW(x.id, x.wersja), baza = c && await zywaSkadWyrosla(p, x, c);
+    if (!baza) continue; // the house did not give it now: the next act asks again
+    const swoj = lstr(c.opis, 60), nazwa = swoj && swoj !== lstr(rzecz && rzecz.cechy && rzecz.cechy.opis, 60) ? swoj : x.nazwa.replace(/ \(kopia\)$/, '') !== p.dom.nazwa ? lstr(x.nazwa, 60) : '';
+    const w = zywaWpusc(p, { baza, nowy: c.stan, kto: x.od, nazwa });
+    p.dom = { ...p.dom, wzieto: { ...p.dom.wzieto, [x.id]: x.wersja }, doszly: [...p.dom.doszly, { id: x.id, w: x.wersja, baza, latka: w.latka }] }; zywaDomZapamietaj(p); pracaWidziana(x.id);
+    if (w.weszlo || w.sporne || w.obce) zywaPowiedzWejscie(p, x, w); // a word-for-word copy says nothing
   }
   return true;
 }
@@ -135,10 +149,14 @@ async function zywaStanZDomu(w, gosc) {
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
   if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
-  return od.moja ? { stan: c.stan, dom: { id: r.id, w: r.wersja, baza: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [] } } : { stan: c.stan, zrodlo: { id: r.id, w: r.wersja } };
+  const bez = arr(c.bez).filter(s => typeof s === 'string');
+  return od.moja ? { stan: c.stan, bez, dom: { id: r.id, w: r.wersja, baza: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, zrodlo: { id: r.id, w: r.wersja } };
 }
 /* </zywa-dom> */
 
+/* the numbers of the versions of a thing, the newest first; [] when the house does not say */
+const pracaHistoria = id => fetch(new URL('/api/srodowisko/rzecz?historia=12&id=' + encodeURIComponent(id), location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
+  .then(r => (r.ok ? r.json() : null)).then(d => arr(d && d.historia).map(h => h && h.akt).filter(Number.isInteger).sort((a, b) => b - a)).catch(() => []);
 /* an act of the house may be an agent's version of a work that is open here: the list is read again a moment later, not more often
    than every three seconds, and only when such a work stands in some window */
 let zywaDomZegar = 0, zywaDomOst = 0;

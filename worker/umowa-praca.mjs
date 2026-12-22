@@ -45,15 +45,17 @@ Co to okno umie od pierwszej minuty, choć nikt o tym w nim nie napisał:
 Zasady, na których to stoi:
   - Do stanu wkładaj wszystko, co człowiek mógłby chcieć zachować, cofnąć albo zmienić z innego okna. Tego, co znika samo (klatka animacji, kadr kamery, co jest pod kursorem), nie wkładaj.
   - Rysuj wyłącznie z tego, co dostajesz w na. Druga, własna kopia stanu to jedyny sposób, żeby cofnięcie i cudza zmiana Cię ominęły.
-  - Zmieniasz tylko przez p.zmien; s jest kopią i zmieniasz ją wprost. p.stan jest zamrożony, do czytania.
+  - Stan zmieniają tylko p.zmien (to, co robi człowiek) i p.samo (to, co dzieje się samo); s jest kopią i zmieniasz ją wprost. p.stan jest zamrożony, do czytania.
   - Stan to zwykły JSON: liczby, napisy, tak/nie, listy, obiekty. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
-  - Jeden gest to jeden krok, sam z siebie: wszystko od naciśnięcia do puszczenia. Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }); bez niej Jaskinia nazwie go sama.
+  - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie jest krok i Ctrl+Z go nie widzi, a gdy ta sama praca stoi w dwóch oknach, idzie z jednego (w drugim p.samo oddaje false, a stan przychodzi stamtąd).
+  - Funkcja w p.zmien i p.samo zmienia tylko s. Może pobiec drugi raz, gdy ktoś inny ruszył pracę w tej samej chwili, i nie może być async: policz przedtem, w środku wpisz wynik.
+  - Jeden gest to jeden krok, sam z siebie: wszystko od naciśnięcia do puszczenia i to, co z niego wynikło (rozpęd, teren policzony po kliknięciu). Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }); bez niej Jaskinia nazwie go sama.
   - Nie pisz własnego cofania, zapisu ani panelu ustawień. Pisz to, co umie tylko Twoje narzędzie.
-  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy). Pola: nazwa, od, do, krok, jedn, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }; to czyta człowiek.
-  - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; starsza praca działa dalej.
+  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy). Pola: nazwa, od, do, krok, jedn, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }; to czyta człowiek. Zakresu i wyboru pilnuje też połączenie z innym narzędziem.
+  - Pole, które doszło w nowszej wersji, bierze się samo z poczatek, także w grupie; starsza praca działa dalej, a usuniętego nic nie przywraca.
 
 Więcej, gdy trzeba:
-  p.na((stan, info) => …)      info: {start} | {moja: true} | {moja: false, kto, krok, cofa} | {calosc}
+  p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
   p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan; Jaskinia sama policzy, co się zmieniło
   await p.cofnij(), await p.ponow(), await p.kroki()
   jk.praca("pod-reka")         ta praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną. Tak zbudowane są „Pod ręką” i „Kroki” (public/narzedzia/)

@@ -2246,6 +2246,13 @@ export class Srodowisko {
       const odm = this._odmowaPublikacji(kto, przez, c.publikuj, 'kopia trafiłaby tam, gdzie widzi ją więcej osób niż źródło', '; zrób kopię w obszarze widocznym jak źródło albo mniej');
       if (odm) return odm;
     }
+    // Kopia pracy z narzędzia to czyjaś wersja tej pracy, więc sama mówi, z czego powstała: po tym twarz wpuszcza ją w okno, które właściciel
+    // ma otwarte. 22 XII 2026 świeży agent odpowiedział na słowo dobrą paletą przez kopiuj i nikt jej nie zobaczył. Wersję mówimy tylko wtedy,
+    // gdy ją znamy: cały stan podany w `zmien` mógł wyrosnąć z wersji czytanej wcześniej.
+    if (zr.rodzaj === 'siedlisko/1' && !publikacja && !(c.zmien && Object.hasOwn(c.zmien, 'z'))) {
+      cechy.z = zr.id;
+      if (!(c.zmien && Object.hasOwn(c.zmien, 'z_wersji'))) { if (c.zmien && Object.hasOwn(c.zmien, 'stan')) delete cechy.z_wersji; else cechy.z_wersji = zr.wersja; }
+    }
     const cele = [{ nowa: true, rz: { id: idKopii }, rodzaj: zr.rodzaj, obszar, cechy, odlozone: false, przed }];
     const kp = this.ksztaltDla('pochodzenie/1');
     let idPoch = null;

@@ -1,7 +1,7 @@
 // Serce żywej pracy (public/praca-zywa.mjs). Prawa sprawdzane na tysiącach losowych prac, nie na przykładach dobranych do kodu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roznica, zastosuj, odwroc, przenies, rowne, adres, znajdz, dokument } from '../public/praca-zywa.mjs';
+import { roznica, zastosuj, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument } from '../public/praca-zywa.mjs';
 
 function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.ile = (n) => Math.floor(r() * n); r.z = (l) => l[r.ile(l.length)]; return r; }
 let nrId = 0;
@@ -119,7 +119,7 @@ test('PD2. dowolna kolejność: cofanie ze środka, ponawianie, cudze zmiany i g
       const t = r.ile(10), k = d.kroki;
       if (t < 5 || !k.length) d.zmien({ nowy: zmien(r, d.stan), kto: r.z(['ja', 'ja', 'Muse']), ciag: r.ile(3) ? null : 'g' + r.ile(2) });
       else if (t < 7) { const x = d.cofnij({ nr: r.z(k).nr }); if (x.spor) spory++; else srodek++; }
-      else if (t === 7) { const n = r.z(k).nr; const x = d.cofnij({ nr: n, razem: true }); razem++; assert.ok(!d.kroki.some((q) => q.nr === n) && x.latki.length); }
+      else if (t === 7) { const n = r.z(k).nr; const przed = d.stan, x = d.cofnij({ nr: n, razem: true }); razem++; assert.ok(!d.kroki.some((q) => q.nr === n) && rowne(x.latki.reduce((s, l) => zastosuj(s, l), przed), d.stan)); }
       else if (t === 8) d.ponow();
       else { const jej = kilka(r, baza, 1); d.przyjmij({ baza: d.stan, nowy: zmien(r, d.stan), kto: 'Muse' }); void jej; }
       calosc(baza, d, z);
@@ -154,13 +154,47 @@ test('PD4. agent zmienił swoją kopię, gdy ja dalej budowałem: wchodzi tylko 
   const q = s.przyjmij({ baza: { a: 1, b: 1 }, nowy: { a: 3, b: 5 }, kto: 'Muse' }); assert.deepEqual([s.stan, q.sporne.map((o) => o.s)], [{ a: 2, b: 5 }, [['a']]]);
 });
 
-test('PD5. cofnięcie ustępuje maszynie tylko tam, gdzie ona pisała, a łańcuch dalej się zgadza; człowiekowi nie ustępuje po cichu', () => {
-  for (let z = 1; z <= ILE(1500); z++) {
-    const r = los(z * 6007), baza = korzen(r), d = dokument({ stan: baza });
-    for (let i = 0; i < 10; i++) { if (r.ile(3) && d.kroki.length) d.cofnij({ kto: 'ja', maszyny: ['samo'] }); d.zmien({ nowy: kilka(r, d.stan, 1 + r.ile(3)), kto: r.z(['ja', 'samo', 'Muse']) }); calosc(baza, d, z); }
-    for (let i = 0; i < 30 && d.cofnij({ kto: 'ja', maszyny: ['samo'], razem: true }); i++) calosc(baza, d, z);
-    assert.ok(!d.kroki.some((k) => k.kto === 'ja'), 'ziarno ' + z);
+test('PZ7. ręka wygrywa z maszyną: jej zmiana wchodzi na każdy stan, który maszyna zostawiła, i nie robi drugiej rzeczy z tym samym id', () => {
+  for (let z = 1; z <= ILE(6000); z++) {
+    const r = los(z * 15013), a = korzen(r), moje = kilka(r, a, 1 + r.ile(3)), jej = r.ile(9) ? kilka(r, a, 1 + r.ile(4)) : korzen(r), x = roznica(a, moje), y = roznica(a, jej);
+    const w = przemoz(x, y, jej), s = zastosuj(jej, w); assert.ok(rowne(zastosuj(s, odwroc(w)), jej), 'ziarno ' + z + ': da się cofnąć');
+    for (const o of x) if (o.s.length === 1 && 'j' in o) assert.ok(rowne(s[o.s[0]], o.j), 'ziarno ' + z + ': stoi to, co ręka ustawiła'); // na wierzchu pracy miejsce jest zawsze
+    if (s.klocki && jej.klocki) { const id = s.klocki.filter((e) => e && e.id).map((e) => e.id), byly = jej.klocki.filter((e) => e && e.id).map((e) => e.id); if (new Set(byly).size === byly.length) assert.equal(new Set(id).size, id.length, 'ziarno ' + z); }
   }
+  // drzewo urosło, zanim ręka je cofnęła; liczbę ruszył zegar; listę podmieniono całą
+  const las = { d: [{ id: 'a', w: 1 }], n: 0 }, po = { d: [{ id: 'a', w: 1 }, { id: 'b', w: 0 }], n: 5 }, cof = odwroc(roznica(las, po));
+  const uroslo = { d: [{ id: 'a', w: 9 }, { id: 'b', w: 8 }], n: 7 }; assert.deepEqual(zastosuj(uroslo, przemoz(cof, roznica(po, uroslo), uroslo)), { d: [{ id: 'a', w: 9 }], n: 0 });
+  const inna = { d: [{ id: 'x' }, { id: 'b', w: 3 }, { id: 'a', w: 2 }], n: 5 }; assert.deepEqual(zastosuj(inna, przemoz(cof, [{ s: ['d'], b: po.d, j: inna.d }], inna)).d.map((e) => e.id), ['x', 'a']);
+});
+
+test('PD5. maszyna nie robi kroków: jedno Ctrl+Z cofa ostatni ruch ręki, nic nie pyta o tyknięcie, a cofnięte czeka, ile trzeba', () => {
+  let ponowionych = 0;
+  for (let z = 1; z <= ILE(2500); z++) {
+    const r = los(z * 6007), baza = korzen(r), d = dokument({ stan: baza }); let ostatni = 0;
+    for (let i = 0; i < 16; i++) {
+      const t = r.ile(12), ile = d.kroki.length, czeka = d.cofniete.length;
+      if (t < 5) { d.zmien({ nowy: kilka(r, d.stan, 1 + r.ile(3)), samo: true }); assert.ok(d.kroki.length <= ile, 'ziarno ' + z); assert.equal(d.cofniete.length, czeka, `ziarno ${z}: tyknięcie nie zabiera cofniętych`); }
+      else if (t < 9) d.zmien({ nowy: kilka(r, d.stan, 1), ciag: 'g' + (r.ile(3) ? ostatni : ++ostatni), po: !r.ile(4) });
+      else if (t < 11) { const przed = d.stan, w = d.cofnij(); if (w) { assert.ok(!w.spor, `ziarno ${z}: maszyna nie robi sporu`); assert.ok(rowne(w.latki.reduce((s, l) => zastosuj(s, l), przed), d.stan), `ziarno ${z}: łatki mówią to samo co stan`); } }
+      else { const przed = d.stan, w = d.ponow(); if (w) { ponowionych++; assert.ok(rowne(w.latki.reduce((s, l) => zastosuj(s, l), przed), d.stan)); } }
+      const zap = d.zapis(); for (let q = 1; q < zap.kroki.length; q++) assert.ok(!(zap.kroki[q].m && zap.kroki[q - 1].m), 'jedna warstwa między krokami'); assert.ok(!zap.kroki.length || !zap.kroki[0].m);
+    }
+    const kopia = dokument(JSON.parse(JSON.stringify(d.zapis()))), n = kopia.kroki.length; for (let i = 0; i < n; i++) assert.ok(kopia.cofnij().krok); assert.equal(kopia.cofnij(), null); assert.equal(kopia.zapis().kroki.length, 0, 'ziarno ' + z);
+    kopia.zmien({ nowy: zmien(r, kopia.stan), samo: true }); while (kopia.ponow()); // po godzinie tykania wszystko, co ma jeszcze miejsce, wraca
+  }
+  assert.ok(ponowionych > ILE(2500) / 4, ponowionych);
+  const s = dokument({ stan: { moc: 0, czas: 0, klocki: [] } }), tyk = () => s.zmien({ nowy: { ...s.stan, czas: s.stan.czas + 1 }, samo: true });
+  for (let i = 1; i <= 20; i++) { s.zmien({ nowy: { ...s.stan, moc: i }, ciag: 'g1' }); tyk(); } assert.equal(s.kroki.length, 1); s.cofnij(); assert.deepEqual(s.stan, { moc: 0, czas: 20, klocki: [] });
+  s.ponow(); for (const id of ['dom', 'wieża', 'most']) { s.zmien({ nowy: { ...s.stan, klocki: [...s.stan.klocki, { id }] }, ciag: id }); tyk(); }
+  while (s.cofnij()) tyk(); for (let i = 0; i < 9; i++) tyk(); assert.deepEqual([s.stan.klocki, s.stan.moc], [[], 0]); while (s.ponow()) tyk(); assert.deepEqual([s.stan.klocki.map((k) => k.id), s.stan.moc], [['dom', 'wieża', 'most'], 20]);
+});
+
+test('PD7. skutek gestu, który przyszedł po nim, należy do gestu: rozpęd wchodzi w ten sam krok, wynik liczony w tle robi własny, a echo cofniętego nic nie kasuje', () => {
+  const d = dokument({ stan: { x: 0, teren: 'płaski' } }); for (let i = 1; i <= 5; i++) d.zmien({ nowy: { ...d.stan, x: i }, ciag: 'g1' }); for (let i = 6; i <= 30; i++) d.zmien({ nowy: { ...d.stan, x: i }, ciag: 'g1', po: true });
+  assert.equal(d.kroki.length, 1); d.zmien({ nowy: { ...d.stan, teren: 'góry' }, ciag: 'g2', po: true, nazwa: 'Teren' }); assert.deepEqual(d.kroki.map((k) => k.nazwa).pop(), 'Teren');
+  d.cofnij(); d.cofnij(); assert.deepEqual(d.stan, { x: 0, teren: 'płaski' }); d.zmien({ nowy: { ...d.stan, x: 1 }, ciag: 'g1', po: true }); assert.equal(d.cofniete.length, 2); d.ponow(); assert.equal(d.stan.x, 30);
+  // krok może nieść coś obok stanu (połączenie): cofnięcie i ponowienie oddają to razem z nim, także gdy stan się nie zmienił
+  d.zmien({ latka: [], obok: { dodane: ['l1'] }, nazwa: 'Połączone' }); assert.deepEqual(d.cofnij().obok, [{ dodane: ['l1'] }]); d.zmien({ nowy: { ...d.stan, teren: 'x' }, samo: true }); assert.deepEqual(d.ponow().obok, [{ dodane: ['l1'] }]);
 });
 
 test('PD6. ciężkie kroki nie zajmą całej pamięci: najstarsze odchodzą po wadze i po liczbie, ostatni zostaje zawsze, a cofanie dalej się zgadza', () => {
