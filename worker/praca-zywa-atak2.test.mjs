@@ -185,8 +185,8 @@ test('ZB-L. losowo: żywy świat na komputerze (czasem w dwóch kartach) i telef
     if (z % 3 === 0) { const C = strona(D, Z, { a: { ...A.L.wins.a.st } }, { dysk: A.dysk }); U.push([C, await C.otworz('a', P, 'Gaj')]); kanal(Z, A, C); kanal(Z, C, A); } // druga karta na komputerze
     const zegarow = z % 2 ? 2 : 1, tyk = () => U.slice(0, zegarow).forEach(([S, w], i) => S.zmien(w, (s) => { s.czas++; s.l.forEach((e) => { e.w++; }); if (s.czas % 7 === 0) s.l.push({ id: 'm' + i + '.' + (++n), w: 0 }); }, { samo: true }));
     const jest = new Set(), niema = new Set(), dz = [], wersje = [], ost = new Map();
-    // ta sama rzecz ruszona na dwóch urządzeniach, zanim jedno usłyszało o drugim, to spór: prawem jest wtedy tylko to, że nie stoi dwa razy
-    const oddaj = (x, tak, kto) => { const o = ost.get(x); ost.set(x, { kto, t: Z.t, spor: !!o && (o.spor || (o.kto !== kto && Z.t - o.t < 100000)) }); for (const s of [jest, niema]) s.delete(x); if (!ost.get(x).spor) (tak ? jest : niema).add(x); };
+    // ta sama rzecz zabrana albo przywrócona z dwóch stron, zanim jedna usłyszała o drugiej, to spór: prawem jest wtedy tylko to, że nie stoi dwa razy
+    const oddaj = (x, tak, kto) => { const o = ost.get(x); ost.set(x, { kto, t: Z.t, raz: !!o, spor: !!o && (o.spor || (o.raz && o.kto !== kto && Z.t - o.t < 100000)) }); for (const s of [jest, niema]) s.delete(x); if (!ost.get(x).spor) (tak ? jest : niema).add(x); };
     for (let i = 0; i < 14; i++) {
       const kto = r.ile(U.length), [S, w] = U[kto], t = r.ile(17), x = ++n;
       if (t < 2) { S.zmien(w, (s) => { s.n.push(x); }, { nazwa: '+' + x }); oddaj(x, true, kto); dz.push(kto + '+' + x); }
