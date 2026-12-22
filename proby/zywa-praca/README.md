@@ -34,8 +34,10 @@ node proby/zywa-praca/reka.mjs http://127.0.0.1:8815 dom.log <folder na zrzuty>
 
 `reka.mjs` kładzie okna drogą agenta (`poloz.mjs`) i prowadzi prawdziwą mysz w Edge albo Chrome: 21 scen, od linku, który
 stawia pulpit, przez cofanie po odświeżeniu, podmianę wersji w otwartym oknie i listę prac, do dwóch kart naraz.
-Logika bez przeglądarki: `node --test worker/praca-zywa.test.mjs worker/praca-zywa-okna.test.mjs`; `PRACA_LOSOWYCH=50000`
-przed pierwszym z nich przedłuża losowe sesje.
+`reka-dom.mjs` (te same trzy argumenty) to druga połowa: praca leży w domu, agent zmienia ją swoim kluczem, krok staje w otwartym
+oknie, a świeża przeglądarka otwiera tę samą pracę: 11 scen.
+Logika bez przeglądarki: `node --test worker/praca-zywa.test.mjs worker/praca-zywa-okna.test.mjs worker/praca-zywa-dom.test.mjs`;
+`PRACA_LOSOWYCH=20000` przed pierwszym i trzecim z nich przedłuża losowe sesje.
 
 ## Co ręka znalazła, a testy nie
 
@@ -46,8 +48,7 @@ przed pierwszym z nich przedłuża losowe sesje.
 
 ## Czego jeszcze nie ma
 
-- Praca leży tylko w przeglądarce, w której powstała. Na drugim urządzeniu to samo okno zaczyna od początku.
-- Agent nie zmienia jeszcze otwartej pracy na żywo. Serce umie przyjąć jego wersję jako krok z podpisem (`przyjmij`),
-  ale nie ma drogi, którą by przyszła.
+- Kroki leżą tylko w przeglądarce, w której powstały: drugie urządzenie dostaje sam stan pracy, bez historii.
+- Do domu idzie za każdym razem cały stan, najwyżej 64 KB. Większa praca zostaje w przeglądarce i okno to mówi.
 - Połączenie przenosi wartość bez działań na niej (nie ma „o połowę ciemniej”). Zerwana druga strona zostawia ostatnią wartość.
 - Obrazy, dźwięki i siatki nie mają w stanie dobrego miejsca: stan to zwykły JSON.

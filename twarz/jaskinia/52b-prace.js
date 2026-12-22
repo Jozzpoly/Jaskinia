@@ -181,6 +181,7 @@ async function pracaNarysujRaz(p, stan) {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || d.jaskinia !== 1) return;
     if (d.type === 'portret') odbior(d.blob || null);
+    else if (d.type === 'praca' && d.co === 'otworz' && stan) mow({ type: 'result', id: d.id, ok: true, data: { klucz: 'p-malarz', nazwa: p.nazwa, stan, opis: d.opis || {}, w: 1, laczy: [], krokow: 0, cofnietych: 0 } }); // a tool with a living work asks for it instead of being given one
     else if (d.id !== undefined) mow({ type: 'result', id: d.id, ok: false, error: t('to okno tylko maluje obraz') });
   };
   addEventListener('message', slucham);
@@ -509,6 +510,8 @@ async function zostawGuzikiem(e, opcje) {
 }
 /* the word he sends from under a tool takes the work with it, as it is at this second; the word never waits longer than 7 s */
 function pracaDoSlowa(e) {
+  const zywa = e && miejsceJa === true && L.wins[e.id] && !L.wins[e.id].st.bezPracy ? ZYWE.get(e.zywa) : null;
+  if (zywa && zywa.gosc) return zywaDoSlowa(e, zywa); // a living work goes its own way (52g-zywa-w-domu.js)
   if (!pracaMozna(e) || miejsceJa !== true || !guestMemory || L.wins[e.id]?.st.bezPracy) return Promise.resolve(null);
   const wszystko = async () => { const trwal = PRACE.robi.has(e.id); let r = await zostawPrace(e); if (trwal && r.ok && e.pracaZmieniona) r = await zostawPrace(e); return r; }; // a save already on its way knows nothing of the last block
   return Promise.race([wszystko(), new Promise(r => setTimeout(() => r({ ok: false, powod: t('dom długo jej nie odbierał') }), 7000))])
@@ -638,7 +641,7 @@ function pracaPrzyPolu(id) {
   const rysuj = () => {
     if (bylaNaEkranie && !box.isConnected) { liveSubs.delete(sub); return; }
     bylaNaEkranie ||= box.isConnected;
-    const e = LIVE.get(id), w = L.wins[id], p = pracaOkna(id), jest = pracaMozna(e) && miejsceJa === true && (e.pamieta || p) && w, nie = jest ? (e.pracaBrak ? 'brak' : e.pracaNieda) : null, bez = !!(w && w.st.bezPracy);
+    const e = LIVE.get(id), w = L.wins[id], p = pracaOkna(id), jest = pracaMozna(e) && miejsceJa === true && (e.pamieta || p || e.zywa) && w, nie = jest ? (e.pracaBrak ? 'brak' : e.pracaNieda) : null, bez = !!(w && w.st.bezPracy);
     const k = jest ? [nie, bez, p ? p.nazwa : ''].join('|') : '';
     if (k === byl) return;
     byl = k;

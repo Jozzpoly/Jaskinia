@@ -127,7 +127,7 @@ export function silnikPracy() {
       let i = c.i;
       for (const m of y) {
         if (ciecie(m) && ciecie(c) && taSama(m.s, c.s)) {
-          if (m.i === c.i && rowne(m.u, c.u) && rowne(m.w, c.w) && c.u.length) continue petla; // to samo zrobili oboje
+          if (m.i === c.i && rowne(m.u, c.u) && rowne(m.w, c.w) && (c.u.length || c.w.every(kluczEl))) continue petla; // to samo zrobili oboje (ta sama rzecz z tym samym id to jedna rzecz)
           const km = m.i + m.u.length, kc = c.i + c.u.length;
           if (m.i === c.i && !m.u.length && !c.u.length) { if (rowno === 'po') i += m.w.length; }
           else if (km <= c.i) i += m.w.length - m.u.length;
@@ -241,9 +241,9 @@ export function silnikPracy() {
       stan = zastosuj(stan, c.latka); kroki.push(c); przed = null;
       return { krok: krokInfo(c), latki: [c.latka] };
     }
-    // cudza wersja całości, wyrosła ze stanu `baza`: wchodzi tylko to, co ona naprawdę zmieniła; gdzie oboje, zostaje moje
-    function przyjmij({ baza, nowy, ...o }) {
-      const p = przenies(roznica(baza, nowy), roznica(baza, stan));
+    // cudza wersja całości, wyrosła ze stanu `baza` (albo gotowa łatka na nim): wchodzi tylko to, co ona naprawdę zmieniła; gdzie oboje, zostaje moje
+    function przyjmij({ baza, nowy, latka, ...o }) {
+      const p = przenies(latka || roznica(baza, nowy), roznica(baza, stan));
       return { sporne: p.sporne, zmiana: p.latka.length ? zmien({ ...o, latka: p.latka }) : null };
     }
     return { zmien, cofnij, ponow, przyjmij,

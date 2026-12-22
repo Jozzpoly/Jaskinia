@@ -20,10 +20,10 @@ const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEv
   Element.prototype.requestPointerLock = function () { return Promise.resolve().then(() => { el = this; z(); }); };
   Document.prototype.exitPointerLock = function () { if (el) { el = null; z(); } }; })();`;
 
-export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false } = {}) {
+export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false, port = 9400 + (process.pid % 500) } = {}) { // port: druga przeglądarka obok pierwszej to drugie urządzenie
   const program = process.env.PRZEGLADARKA || GDZIE.find(existsSync);
   if (!program) throw new Error('nie znalazłem Edge ani Chrome: podaj ścieżkę w zmiennej PRZEGLADARKA');
-  const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`), port = 9400 + (process.pid % 500);
+  const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`);
   mkdirSync(profil, { recursive: true });
   if (zrzuty) mkdirSync(zrzuty, { recursive: true });
   const proces = spawn(program, ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--mute-audio', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process',
