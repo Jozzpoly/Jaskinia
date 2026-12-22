@@ -8424,7 +8424,9 @@ function repair(st) {
     Object.keys(sp.L.wins).forEach(id => seenWin.add(id));
     seenSp.add(sp.id);
     sp.name = name;
-    sp.preset = PRESETS[sp.preset] ? sp.preset : null;
+    // the page under /dom/ is an older build on the same keys: it does not know „Start” and „Tworzenie” and writes their preset as
+    // null (measured 17 Dec). Only a tab that came with a preset has its name for an id, and nothing here ever takes it away
+    sp.preset = PRESETS[sp.preset] ? sp.preset : Object.hasOwn(PRESETS, sp.id) ? sp.id : null;
     sp.purpose = typeof sp.purpose === 'string' ? sp.purpose.slice(0, 400) : '';
     for (const w of Object.values(sp.L.wins)) { if (w.type === 'notatki') ensureNoteWin(st, w); if (typeof w.title !== 'string') delete w.title; else w.title = w.title.slice(0, 60); }
     good.push(sp);

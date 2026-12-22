@@ -187,3 +187,24 @@ test('PT13. „Nowa wyspa” nie zabiera poprzedniej: to, co stało w oknie, dos
   const po = utworzPamiecOkien({ sklad: s, zaChwile: () => 0, teraz: () => (zegar += 5000), zyje: (id) => id === 'w1' });
   assert.deepEqual((await po.wczytaj(w1)).state, { m: 'nowa wyspa' }, 'po przeładowaniu w oknie stoi nowa');
 });
+
+test('PT14. starsza Jaskinia spod /dom/ nie odbiera Startowi i Tworzeniu ustawień startowych, a to, co już odebrała, wraca', () => {
+  const S15 = T('15-store.js'), kod = T('10-model.js') + S15.slice(0, S15.indexOf('/* A work he is only looking at')) + '\nreturn { repair, presetLayout, validLayout, freshStore };';
+  let nr = 0;
+  const typy = Object.fromEntries(['mapa', 'puls', 'kataster', 'karta', 'zagraj', 'spis', 'gra', 'stan', 'rytm', 'wykres', 'zegar', 'ranking', 'rok', 'galezie', 'sciana', 'przestrzen', 'warsztat', 'wybor', 'notatki'].map((k) => [k, {}]));
+  const X = new Function('clamp', 'TYPES', 'R', 'FRESH', 'uid', 'clone', 'localStorage', kod)((x, a, b) => Math.min(b, Math.max(a, x)), typy, { A: { name: 'A' } }, [{ name: 'A' }], (p) => p + (++nr).toString(36) + 'x', (x) => JSON.parse(JSON.stringify(x)), { getItem: () => null, setItem() {}, removeItem() {} });
+  const st = X.freshStore();
+  st.spaces.push({ id: 'start', name: 'Start', preset: 'start', purpose: '', L: X.presetLayout('start') }, { id: 'tworzenie', name: 'Moja pracownia', preset: 'tworzenie', purpose: '', L: X.presetLayout('tworzenie') },
+    { id: 'u7', name: 'Mój układ', preset: null, purpose: '', L: X.presetLayout('sciana') }, { id: 's9', name: 'Start (kopia)', preset: 'start', purpose: '', L: X.presetLayout('start') });
+  // to, co zapisuje starsza strona: nie zna dwóch układów ani okien Przestrzeń i Warsztat (pomiar Opusa czatu, 17 XII)
+  const dawne = Object.fromEntries(Object.entries(typy).filter(([k]) => !['przestrzen', 'warsztat'].includes(k)));
+  const zapis = JSON.parse(JSON.stringify(st));
+  for (const sp of zapis.spaces) { assert.ok(X.validLayout(sp.L, dawne)); if (['start', 'tworzenie'].includes(sp.preset)) sp.preset = null; }
+  assert.ok(Object.values(zapis.spaces.find((s) => s.id === 'tworzenie').L.wins).every((w) => w.type === 'wybor' && w.lost.type === 'warsztat'), 'zapis wygląda jak po starszej stronie');
+  const po = X.repair(zapis), ma = (id) => po.spaces.find((s) => s.id === id);
+  assert.deepEqual(['przeglad', 'granie', 'start', 'tworzenie'].map((id) => ma(id).preset), ['przeglad', 'granie', 'start', 'tworzenie']);
+  assert.equal(ma('tworzenie').name, 'Moja pracownia', 'nazwa, którą dał on, zostaje');
+  assert.deepEqual([Object.values(ma('tworzenie').L.wins).map((w) => w.type), Object.values(ma('start').L.wins).some((w) => w.type === 'przestrzen')], [['warsztat'], true], 'okna też wracają');
+  assert.equal(ma('u7').preset, null, 'jego własny układ nie dostaje cudzego ustawienia startowego');
+  assert.equal(ma('s9').preset, null, 'kopia ma własny identyfikator, więc jej nie zgadujemy');
+});
