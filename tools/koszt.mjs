@@ -21,7 +21,7 @@ import { Srodowisko } from '../worker/srodowisko.mjs';
 import { ziarna } from '../worker/ziarna.mjs';
 import { opisDane, coTuJest } from '../worker/opis.mjs';
 import { WYCINEK } from '../public/start/drzwi.mjs';
-import { przebiegWersji, wersjeDlaTwarzy, RODZAJ_WERSJI } from '../worker/wersje.mjs';
+import { przebiegWersji, wersjeDlaTwarzy, wersjePoPushu, RODZAJ_WERSJI } from '../worker/wersje.mjs';
 
 const ROZMIARY = process.argv.slice(2).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 const ILE = ROZMIARY.length ? ROZMIARY : [636, 2000, 5000];
@@ -230,6 +230,7 @@ async function zmierzWersje(ile) {
   console.log('droga                                           zapytan  skanow  przegladow (ich wierszy)');
   await wiersz('wersje: pierwszy przebieg (9 nowych)', () => przebiegWersji(s, { fetchFn, teraz: T }));
   await wiersz('wersje: przebieg bez zmian (po 6 h)', () => przebiegWersji(s, { fetchFn, teraz: T + 6 * 3600 * 1000 }));
+  await wiersz('wersje: push w projekcie ze zrodlem', () => { wersjePoPushu(s, ['JV-Box3D-Web-experiment'], T); });
   await wiersz('wersje: dokladka do dokumentu Jaskini', () => { wersjeDlaTwarzy(s.dla(null).wszystkie({ rodzaj: RODZAJ_WERSJI }), s); });
   // gdy mieszkaniec da kazdej nazwe albo obraz, dokladka czyta tez historie kazdej: co o wersji powiedzial dom
   for (const x of s.wszystkie({ rodzaj: RODZAJ_WERSJI })) await s.ruch('agent-probny', { op: 'koszt-nazwa-' + x.cechy.commit.slice(0, 12), co: 'poloz', rodzaj: RODZAJ_WERSJI, rzecz: x.id, wersja: x.wersja, cechy: { ...x.cechy, nazwa: 'nazwa od mieszkanca' } });
