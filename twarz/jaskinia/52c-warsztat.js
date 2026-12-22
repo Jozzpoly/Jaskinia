@@ -99,9 +99,7 @@ function renderWarsztat(box, c) {
     const wl = miejsceJa === true, prace = praceLista().filter(p => p.jego || R_narzedzie(p.gosc));
     const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
     const ileWersji = p => cudze.filter(x => x.z === p.id).length;
-    // what he used stands first, then the newest
-    const uzyte = liveRecent().map(x => x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? 99 : i; };
-    const narz = (guests.list || []).slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const narz = poStalemu(guests.list || []); // every tool in its own place (52-przyrzady.js)
     const polka = n => narz.filter(g => polkaNarzedzia(g) === n);
     const reszta = [...polka('podglad'), ...polka('czesc')];
     const top = root.scrollTop;

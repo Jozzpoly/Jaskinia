@@ -16,6 +16,8 @@
 //      ciężarem, żeby właściciel mógł je zdjąć z reguły ręką.
 //
 // Czego to kosztuje poza repo: skasowanie gałęzi kasuje jej podgląd w Cloudflare razem z jego bazą (auto_delete).
+// Skrypt tej bazy NIE czyta (pierwszy odczyt zimnego podglądu zasiewa Miejsce i kosztuje ok. 3% dobowych zapisów konta). Kto daje
+// właścicielowi link do podglądu, ten przenosi jego słowa i nastawy do domu albo dopisuje gałąź do ZOSTAJA.
 // Właściciel używa swojego adresu (main), a podglądy są naszymi warsztatami (jego słowa z 20 XI: repo jest naszą
 // kompetencją), więc to świadoma cena, nie przypadek.
 import { execFileSync } from 'node:child_process';
@@ -92,7 +94,7 @@ function main() {
   const zostaja = galezie.filter((g) => g.w.co === 'zostaje');
   linie.push(`## Zostają (${zostaja.length})`, ...zostaja.map((g) => `- \`${g.nazwa}\` ${g.w.czemu}`), '');
   const reka = galezie.filter(ciezar);
-  if (reka.length) linie.push(`## Tylko ręką właściciela (${reka.length})`, 'Chronione regułą „ochrona”, a nic już nie niosą. Zdjęcie: Settings → Rules → Rulesets → ochrona, usunąć je z listy gałęzi; następne sprzątanie skasuje je samo, gdy zniknie też z ZOSTAJA.', ...reka.map((g) => `- \`${g.nazwa}\``), '');
+  if (reka.length) linie.push(`## Tylko ręką właściciela (${reka.length})`, 'Chronione regułą „ochrona”, a ich kod jest już cały w main. Zanim znikną, agent sprawdza, co właściciel zostawił w ich podglądach (AGENTS.md, pkt 4). Zdjęcie: Settings → Rules → Rulesets → ochrona, usunąć je z listy gałęzi; następne sprzątanie skasuje je samo, gdy zniknie też z ZOSTAJA.', ...reka.map((g) => `- \`${g.nazwa}\``), '');
   const tekst = linie.join('\n');
   console.log(tekst);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tekst + '\n');

@@ -14771,7 +14771,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0 };
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0 };
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -14869,7 +14869,7 @@ function guestSection(c, mode) { // 'first': the first eight and a way to the re
   const show = list => {
     if (!list || !list.length) { sec.hidden = true; return; }
     const ile = list.length;
-    list = first ? narzedziaDoPracy(list) : wKolejnosciUzycia(list);
+    list = first ? narzedziaDoPracy(list) : poStalemu(list);
     // a tile says what the tool does; who put it there and when is in its tooltip (blind hand, 8 Dec: chips said nothing)
     fill(grid, first ? h('button', { class: 'ch-tile', type: 'button', 'data-type': 'warsztat', onclick: () => c.setType('warsztat') }, icon('t_warsztat', 22), h('b', { text: t('Warsztat') }), h('span', { text: t('Twoje prace, wersje od agentów i wszystkie narzędzia.') })) : null, (first ? list.slice(0, GOSC_NA_LISCIE) : list).map(g =>
       h('button', { class: 'ch-tile', type: 'button', 'data-gosc': g.id, title: guestTip(g), onclick: () => openGuest(c, g) }, icon('t_przyrzad', 22), h('b', { text: g.tytul }), h('span', { text: g.opis.length > 110 ? g.opis.slice(0, 108) + '…' : g.opis || t('narzędzie z Miejsca') }))),
@@ -14891,18 +14891,22 @@ function guestsForAgents() {
   readGuests().then(draw);
   return box;
 }
-/* what he opened before stands first (15 Dec 2026: the one tool he used for his own work, GIF Maker, sat behind eight demo
-   islands under "i jeszcze 7"); then the newest */
-function wKolejnosciUzycia(list) {
+/* a tool keeps its place from the day it came to the house, and a new one stands at the end, so the hand can learn where to
+   go. Until 22 Dec 2026 the tool he opened last jumped to the front and every release by an agent moved its tool too; Jozz,
+   19 Dec: "nigdy nie wiem jak będą ustawione, nigdy nie może moja głowa zrobić standardu że wie gdzie patrzeć" */
+const poStalemu = list => list.slice().sort((a, b) => a.od - b.od || (a.id < b.id ? -1 : 1));
+/* where only some fit, the ones he uses are always among them (15 Dec: GIF Maker sat behind eight demo islands under
+   "i jeszcze 7"), still in their own places */
+function naLiscie(list, ile) {
   const uzyte = liveRecent().map(x => x && x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? uzyte.length : i; };
-  return list.slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+  return poStalemu(poStalemu(list).sort((a, b) => miejsce(a) - miejsce(b)).slice(0, ile));
 }
 /* the tools he makes something with; views into the house and parts of other tools wait in the Warsztat (52c-warsztat.js).
    Neon, 16 Dec: „12 starych wysp demo w Przyrządzie przykrywa realne narzędzia i światy” */
-const narzedziaDoPracy = list => wKolejnosciUzycia(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))));
+const narzedziaDoPracy = list => naLiscie(list.filter(g => ['tworzenie', 'swiat'].includes(polkaNarzedzia(g))), GOSC_NA_LISCIE);
 /* the same tools in the menu under a window's name, right below „Warsztat” */
 function guestMenuItems(c) {
-  return narzedziaDoPracy(guests.list || []).slice(0, GOSC_NA_LISCIE).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
+  return narzedziaDoPracy(guests.list || []).map(g => ({ label: g.tytul, desc: g.opis, icon: 't_przyrzad', act: () => openGuest(c, g) }));
 }
 /* the shared window host of the new Jaskinia, loaded once, the first time a guest needs it */
 function guestHost() {
@@ -16019,9 +16023,7 @@ function renderWarsztat(box, c) {
     const wl = miejsceJa === true, prace = praceLista().filter(p => p.jego || R_narzedzie(p.gosc));
     const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
     const ileWersji = p => cudze.filter(x => x.z === p.id).length;
-    // what he used stands first, then the newest
-    const uzyte = liveRecent().map(x => x.gosc && x.gosc.id).filter(Boolean), miejsce = g => { const i = uzyte.indexOf(g.id); return i < 0 ? 99 : i; };
-    const narz = (guests.list || []).slice().sort((a, b) => miejsce(a) - miejsce(b) || b.kiedy - a.kiedy);
+    const narz = poStalemu(guests.list || []); // every tool in its own place (52-przyrzady.js)
     const polka = n => narz.filter(g => polkaNarzedzia(g) === n);
     const reszta = [...polka('podglad'), ...polka('czesc')];
     const top = root.scrollTop;
