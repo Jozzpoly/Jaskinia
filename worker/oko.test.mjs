@@ -278,5 +278,8 @@ test('OK6. obszar „tylko uczestnicy” widzi w oknie tylko narzędzie, które 
   const ile = async (oknem, obszar) => (await (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/spis?rodzaj=projekt&obszar=' + obszar, { headers: { 'x-kto': 'jozz', 'x-gosc': oknem } }))).json()).rzeczy.length;
   await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', obszar: w, cechy: { nazwa: 'Głębiej' } }); await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', obszar: zN, cechy: { nazwa: 'Nie dla narzędzi z Nowego' } });
   assert.deepEqual([await ile(swoje.id, w), await ile(swoje.id, zN), await ile(obce.id, w), await ile(obce.id, zN)], [1, 0, 0, 0]);
+  // dom zamknięty w całości: zamknięcie jest jedno, więc narzędzia widzą w nim jak dotąd
+  const g = s.rzecz(s.r.meta('obszar_glowny')); await ruch('jozz', { co: 'poloz', rodzaj: g.rodzaj, rzecz: g.id, wersja: g.wersja, cechy: { ...g.cechy, widzi: 'uczestnicy' } });
+  const zamknietyDom = [await ile(obce.id, zN), await ile(obce.id, w)]; await ruch('jozz', { co: 'poloz', rodzaj: g.rodzaj, rzecz: g.id, wersja: 'dowolna', cechy: { ...g.cechy, widzi: 'wszyscy' } }); assert.deepEqual([zamknietyDom, await ile(obce.id, w)], [[1, 1], 0], 'a po otwarciu domu lista znowu jest tylko dla swoich');
   assert.deepEqual([await widzi(null), await widzi(null, swoje.id), await widzi(null, obce.id)], [[0, false], [0, false], [0, false]], 'obcy nic, którymkolwiek oknem');
 });
