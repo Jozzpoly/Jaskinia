@@ -227,7 +227,7 @@ async function praca(request, env, url, tozsamosc = null) {
   const zDomu = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_PRACY_WEWN + '?id=' + m[1], { headers: new Headers({ 'x-wewnetrzne': 'tak', 'x-kto': kto, 'x-origin': url.origin, ...(pos ? { 'x-sesja-pos': String(pos).slice(0, 256) } : {}) }) }));
   const p = await zDomu.json().catch(() => null);
   if (!p || p.ok !== true) return json({ ok: false, blad: (p && p.blad) || 'dom nie odpowiedział' }, zDomu.status >= 400 ? zDomu.status : 502);
-  const n = new Headers({ 'x-kto': p.kto || '', 'x-imie': encodeURIComponent(p.imie || ''), 'x-pisze': p.pisze ? 'tak' : 'nie', 'x-wlasciciel': p.wlasciciel ? 'tak' : 'nie', 'x-wersja': String(p.wersja || 0), 'x-origin': url.origin, ...(pos ? { 'x-pos': String(pos).slice(0, 256) } : {}) });
+  const n = new Headers({ 'x-kto': p.kto || '', 'x-imie': encodeURIComponent(p.imie || ''), 'x-pisze': p.pisze ? 'tak' : 'nie', 'x-wlasciciel': p.wlasciciel ? 'tak' : 'nie', 'x-agenci': p.agenci ? 'tak' : 'nie', 'x-wersja': String(p.wersja || 0), 'x-origin': url.origin, ...(pos ? { 'x-pos': String(pos).slice(0, 256) } : {}) });
   if (zywe) n.set('upgrade', 'websocket');
   let cialo; if (request.method === 'POST') { cialo = await cialoZGranica(request, 1024 * 1024); if (cialo === null) return json({ ok: false, blad: 'ciało może mieć najwyżej 1 MB' }, 413); if (cialo === undefined) return json({ ok: false, blad: ZLE_KODOWANIE.blad }, 400); }
   return env.MIEJSCE.get(env.MIEJSCE.idFromName(POKOJ + m[1])).fetch(new Request('https://pokoj/czesc/' + (m[2] || ''), { method: request.method, headers: n, body: cialo }));

@@ -17459,7 +17459,7 @@ function zywaMenu(id) {
     zywaMoja() && p.l && p.moge && !p.dom ? { label: t('Zrób z tego osobną kopię'), desc: t('Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : p.l && !p.moge ? { label: t('Buduj na swojej kopii'), desc: t('zostaje w tej przeglądarce; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : null,
     { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => zywaObok(id, w.type, zywaStOkna(w, p)) },
     phone || w.st.oglad ? null : { label: t('Porównaj: obok, na kopii'), desc: t('te same klawisze, osobne wartości'), icon: 'copy', act: () => zywaPorownaj(id) },
-    zywaMoja() && p.l && p.dom && !p.dom.odlozona && p.moge ? { label: t('Agenci budują tu od razu'), desc: p.razem ? t('krokami, które cofasz; kliknij, a będą tylko proponować') : t('dziś tylko proponują; kliknij, a zbudują razem z Tobą'), checked: !!p.razem, act: () => zywaRazem(p) } : null,
+    zywaMoja() && p.l && p.dom && !p.dom.odlozona && p.moge && !p.agenciTu /* where the area itself lets them, there is nothing to switch and „today they only propose” would be false */ ? { label: t('Agenci budują tu od razu'), desc: p.razem ? t('krokami, które cofasz; kliknij, a będą tylko proponować') : t('dziś tylko proponują; kliknij, a zbudują razem z Tobą'), checked: !!p.razem, act: () => zywaRazem(p) } : null,
     ...zywaZaprosMenu(id, p),
     ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
@@ -17840,7 +17840,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       wszedl: d => {
         if (miejsceJa !== true) zywaJakoZaproszony(p, d); else p.l.zaproszenia('zaproszenia');
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
-        p.razem = !!d.razem; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
+        p.razem = !!d.razem; p.agenciTu = !!d.agenci; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
         for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
         if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')
