@@ -6389,7 +6389,8 @@ const ADR = (() => {
 //
 // Nazwa jest dla ludzi, żeby było widać, dokąd link prowadzi, zanim się w niego kliknie. Adresem jest identyfikator, więc zmiana nazwy
 // nie psuje żadnego starego linku, a sam identyfikator bez nazwy też działa (tak wyglądały adresy rzeczy do 23 XII).
-const OGON = /^(?:([a-z0-9-]*)-)?([0-9a-z]{26})(?:@(\d{1,12}))?(?:\/(.*))?$/;
+// Po ~ stoi narzędzie, w którym ktoś na tę scenę patrzył: link z okna gry otwiera grę, a nie edytor, w którym mapa powstała.
+const OGON = /^(?:([a-z0-9-]*)-)?([0-9a-z]{26})(?:@(\d{1,12}))?(?:~([0-9a-z]{26}))?(?:\/(.*))?$/;
 
 function slug(nazwa, najwiecej = 40) {
   const s = String(nazwa ?? '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/https?:\/\/\S+/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -6402,18 +6403,18 @@ function slug(nazwa, najwiecej = 40) {
 const zapisz = (k) => (typeof k === 'string' && k[0] === '#' && k.length > 1 ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(String(k)));
 const przeczytaj = (k) => { let x; try { x = decodeURIComponent(k[0] === ':' ? k.slice(1) : k); } catch { return null; } return k[0] === ':' ? '#' + x : x; };
 
-function ogon({ id, nazwa = '', wersja = null, miejsce = [], czesc = false }) {
+function ogon({ id, nazwa = '', wersja = null, okno = null, miejsce = [], czesc = false }) {
   const n = slug(nazwa);
-  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (miejsce && miejsce.length ? '/' + miejsce.map((k, i) => (czesc && !i && k === 'rozmowa' ? ':rozmowa' : zapisz(k))).join('/') : '');
+  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (/^[0-9a-z]{26}$/.test(okno || '') ? '~' + okno : '') + (miejsce && miejsce.length ? '/' + miejsce.map((k, i) => (czesc && !i && k === 'rozmowa' ? ':rozmowa' : zapisz(k))).join('/') : '');
 }
 // { id, wersja, miejsce, czesc? } albo null, gdy to nie jest adres rzeczy
 function czytajOgon(t) {
   const m = OGON.exec(String(t ?? '').replace(/^\/+|\/+$/g, ''));
   if (!m) return null;
-  const miejsce = m[4] ? m[4].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
+  const miejsce = m[5] ? m[5].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
   if (miejsce.includes(null)) return null;
   const czesc = miejsce[0] === '#rozmowa'; if (czesc) miejsce[0] = 'rozmowa';
-  return { id: m[2], wersja: m[3] ? Number(m[3]) : null, miejsce, ...(czesc ? { czesc } : {}) };
+  return { id: m[2], wersja: m[3] ? Number(m[3]) : null, ...(m[4] ? { okno: m[4] } : {}), miejsce, ...(czesc ? { czesc } : {}) };
 }
 const toRozmowa = (a) => a.miejsce.length === 1 && a.miejsce[0] === 'rozmowa' && !a.czesc;
 const adresRzeczy = (x) => '/rzecz/' + ogon(x);
@@ -8177,6 +8178,7 @@ const EN = {
   'To okno nie pokazuje niczego, do czego prowadziłby link.': 'This window shows nothing a link could lead to.', 'Link skopiowany. Prowadzi wprost do: {0}': 'Link copied. It leads straight to: {0}',
   'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
   'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
+  'to samo obok: {0}': 'the same beside: {0}', 'Zrób z tego osobną kopię': 'Make a separate copy of this', 'Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest': 'your own, with the whole history of steps; the shared one stays as it is', 'To jest teraz Twoja osobna kopia: {0}.': 'This is now your separate copy: {0}.', 'Ta przeglądarka nie pozwala teraz zapisać kopii.': 'This browser does not let a copy be saved now.',
   'to narzędzie nie umie otworzyć tej pracy': 'this tool cannot open this work', 'zmiany z tego urządzenia': 'changes from this device', 'patrzy': 'watching', 'na żywo': 'live',
   'Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.': 'No connection to the house: what you do stays here and goes in when the connection is back.',
   'W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.': 'Also in this work now: {0}. You see each other’s changes at once.', 'Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.': 'This work lives in the house. On your phone, and for anyone you give the link to, it is the same one.',
@@ -15737,12 +15739,12 @@ async function pracaNarysujRaz(p, stan) {
    on top of everything, running in its own tool, so he can turn it and walk around it. From there one of three: „Buduj dalej
    na tej” (it takes the place of his window, whose own work goes to the house first), „Obok mojej” (two halves of the screen)
    or back. Looking writes nothing and leaves nothing behind: no window, no undo step. On the phone it is simply a window. */
-async function obejrzyjPrace(p, zOkna) {
+async function obejrzyjPrace(p, zOkna, narzedzie = null) { // narzedzie: another tool that reads the same scene
   await readGuests();
-  const g = guestNow(p.gosc);
+  const g = (narzedzie && guestNow(narzedzie)) || guestNow(p.gosc);
   if (!g) { jtoast(t('Nie otworzę „{0}”: narzędzia, w którym powstała, nie ma już w Miejscu.', p.nazwa)); return null; }
   pracaWidziana(p.id);
-  const jest = allIds().find(id => { const x = pracaOkna(id); return x && x.id === p.id && x.wersja === p.wersja && !LIVE.get(id)?.pracaZmieniona; });
+  const jest = allIds().find(id => { const x = pracaOkna(id); return x && x.id === p.id && x.wersja === p.wersja && !LIVE.get(id)?.pracaZmieniona && (!narzedzie || LIVE.get(id)?.gosc?.id === g?.id); });
   if (jest) { if (phone) phoneSwitch(jest); else if (L.max && L.max !== jest) toggleMax(jest); focusWin(jest); RT.get(jest)?.el.classList.add('flash'); setTimeout(() => RT.get(jest)?.el.classList.remove('flash'), 700); return jest; }
   const st = { url: g.url, title: g.tytul, gosc: goscSt(g), praca: { id: p.id, wersja: p.wersja, nazwa: p.nazwa, gosc: p.gosc, moja: !!p.jego && miejsceJa === true, od: p.jego ? (miejsceJa === true ? null : 'Jozz') : p.od } };
   logEv(t('praca otwarta: {0}', p.nazwa));
@@ -17218,8 +17220,8 @@ function zywaMenu(id) {
   const cof = (x, ponow) => ({ label: ponow ? t('Ponów: {0}', x.nazwa) : t('Cofnij: {0}', x.nazwa), icon: ponow ? 'redo' : 'undo', act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { ponow }), ponow) });
   return [{ sep: true }, { head: t('Praca: {0}', p.nazwa) },
     ...(phone ? [moj ? cof(moj, false) : null, da ? cof(da, true) : null] : []), // on a phone the header has no room for the arrows
-    zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : null,
-    { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => openWinOfType(w.type, { fresh: true, st: { zywa: p.klucz } }) },
+    zywaMoja() && p.l && p.moge && !p.dom ? { label: t('Zrób z tego osobną kopię'), desc: t('Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : null,
+    { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => zywaObok(id, w.type, zywaStOkna(w, p)) },
     ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
     { label: t('Inne prace tego narzędzia…'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
@@ -17229,6 +17231,13 @@ function zywaWstaw(id, klucz) {
   if (!w || !LIVE.get(id)) return;
   commit(klucz ? t('inna praca: {0}', typeOf(w).name) : t('nowa praca: {0}', typeOf(w).name), () => { const st = L.wins[id].st; delete st.stan; delete st.zywaDom; delete st.praca; /* the thing in the house belongs to the former work */ if (klucz) st.zywa = klucz; else { delete st.zywa; st.nr = (st.nr || 0) + 1; } });
   restartLive(LIVE.get(id));
+}
+/* his own copy of a scene others are in: it starts from what stands now, with its steps, and nothing of the shared one changes */
+async function zywaOsobno(id) {
+  const e = LIVE.get(id), p = e && ZYWE.get(e.zywa), b = p && await zywaOtworzBaze().catch(() => null); if (!b) { if (p) jtoast(t('Ta przeglądarka nie pozwala teraz zapisać kopii.')); return; }
+  const klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20), kiedy = Date.now();
+  await new Promise((ok, zle) => { const tx = b.transaction(['prace', 'kiedy'], 'readwrite'); tx.objectStore('prace').put({ ...zywaRekord(p, kiedy), klucz, laczy: [], dom: null, zrodlo: null, wDrodze: null, pamiec: null }); tx.objectStore('kiedy').put({ klucz, kiedy }); tx.oncomplete = ok; tx.onerror = () => zle(tx.error); });
+  zywaWstaw(id, klucz); jtoast(t('To jest teraz Twoja osobna kopia: {0}.', p.nazwa), null, 7000);
 }
 async function zywaLista(id) {
   const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
@@ -17483,7 +17492,7 @@ function zywaDoSlowa(e, p) {
     .then(r => (r.ok ? { id: r.id, wersja: r.wersja, nazwa: r.nazwa } : { brak: r.powod }));
 }
 function zywaDomGuzik(c, p) {
-  if (!zywaMoja() || !p.gosc || L.wins[c.id]?.st.oglad) return [];
+  if (!zywaMoja() || !p.gosc || L.wins[c.id]?.st.oglad || (p.l && p.moge && !p.dom)) return []; // the last one: a scene of somebody else he is in already lies in the house
   const lezy = !!p.dom && !p.dom.odlozona, kiedy = p.domT ? ' ' + t('Ostatnio poszła: {0}.', pracaGodzina(p.domT)) : '';
   const tytul = p.dom && !lezy ? t('„{0}” jest w domu odłożona. Kliknij, a wróci i agenci znowu ją zobaczą.', p.dom.nazwa) : lezy ? t('„{0}” leży w Jaskini: agenci widzą ją na bieżąco, a ich zmiany wchodzą tu jako kroki z podpisem.', p.dom.nazwa) + kiedy : t('Połóż tę pracę w Jaskini: agenci zbudują na niej razem z Tobą, a każdy ich krok cofniesz jednym kliknięciem.');
   return [h('button', { class: 'jk-tb ok-narz' + (lezy ? ' on' : ''), type: 'button', disabled: !!p.idzie, title: tytul, 'aria-label': tytul, 'aria-pressed': String(lezy), onclick: () => zywaZostaw(c.id) }, icon('t_praca', 13), lezy ? null : h('span', { text: t('Zostaw w Jaskini') }))];
@@ -17590,11 +17599,17 @@ function zywaPokojGuzik(c, p) {
 }
 
 /* ---------- the same scene in another tool ---------- */
+/* what another window on the scene takes from this one: the tool, the work and the way of looking; the window stands beside, not on top */
+const zywaStOkna = (w, p) => ({ ...(w.st.url ? { url: w.st.url, title: w.st.title, gosc: w.st.gosc } : {}), ...(w.st.praca ? { praca: w.st.praca } : {}), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(w.st.oglad ? { oglad: w.st.oglad } : {}), ...(w.st.widoki ? { widoki: structuredClone(w.st.widoki) } : {}) });
+function zywaObok(id, type, st) {
+  const nid = newWinId(); if (!commit(t('to samo obok: {0}', typeOf(L.wins[id]).name), () => { L.wins[nid] = { type, z: 1, pin: null, st }; winBeside(id, nid, 'right', 0.5); })) return null;
+  focusWin(nid); if (phone) phoneSwitch(nid); return nid;
+}
 const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
 function zywaInneOkna(id, p) {
-  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...narzedzieSt(g), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(p.oglada ? { oglad: true } : {}) });
+  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
   const inne = zywaNarzedziaDo(p).filter(g => !tu || g.id !== tu.id); if (!inne.length) return [];
-  return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); openWinOfType(typNarzedzia(g), { fresh: true, st: st(g) }); } })),
+  return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); zywaObok(id, typNarzedzia(g), st(g)); } })),
     ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = { ...st(g), ...(x.st.widoki ? { widoki: x.st.widoki } : {}) }; }); } })))];
 }
 /* </zywa-pokoj> */
@@ -23391,8 +23406,9 @@ function adresOkna(id) {
 }
 /* a living work: in the house, or a version of somebody's he looks at, or not in the house yet */
 function adresZywej(p, okno) {
-  if (p.dom && !p.dom.odlozona) return { id: p.dom.id, nazwa: p.dom.nazwa || p.nazwa };
-  if (p.zrodlo) return { id: p.zrodlo.id, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
+  const n = ((LIVE.get(okno) || {}).gosc || {}).id, w = n && p.gosc && n !== p.gosc ? { okno: n } : {}; // seen in another tool than the one it was made in: the link opens that tool
+  if (p.dom && !p.dom.odlozona) return { id: p.dom.id, ...w, nazwa: p.dom.nazwa || p.nazwa };
+  if (p.zrodlo) return { id: p.zrodlo.id, ...w, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
   return p.gosc && zywaMoja() ? { zostaw: okno, nazwa: p.nazwa } : null;
 }
 /* a link carries a version only when it is not the newest one: he who gives a link to what stands today means the thing, also tomorrow */
@@ -23521,18 +23537,18 @@ const RZECZ_OTWIERA = {
   async siedlisko(r, a) {
     await Promise.all([readGuests(), praceCzytaj(true)]);
     const p = praceLista().find(x => x.id === r.id); if (!p) return null;
-    const dawna = a.wersja && a.wersja !== p.wersja;
+    const dawna = a.wersja && a.wersja !== p.wersja, narz = id => ((LIVE.get(id) || {}).gosc || {}).id;
     if (!dawna) {
-      const stoi = allIds().find(id => { const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? !!z.dom && z.dom.id === r.id : x && x.id === r.id && !L.wins[id].st.oglad; });
+      const stoi = allIds().sort((x, y) => (narz(y) === (a.okno || p.gosc)) - (narz(x) === (a.okno || p.gosc))).find(id => { if (a.okno && narz(id) !== a.okno) return false; const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? (z.dom || z.zrodlo && !z.zrodlo.dawna && z.zrodlo || {}).id === r.id && !L.wins[id].st.oglad : x && x.id === r.id && !L.wins[id].st.oglad; });
       if (stoi) return naWierzch(stoi);
-      const g = guestNow(p.gosc);
+      const g = (a.okno && guestNow(a.okno)) || guestNow(p.gosc);
       if (miejsceJa === true && g && (p.jego || !p.z)) { // his house: he comes into the work itself, whoever made it; a version laid beside another one he looks at
         const zywa = await zywaKluczDomu(p.gosc, r.id), typ = typNarzedzia(g);
         rememberLive(g.url, g.tytul, null, g);
         return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });
       }
     }
-    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null);
+    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null, a.okno);
   },
   wersja(r) {
     const n = Object.keys(R).find(x => B.versionsOf(R[x]).some(v => v.id === r.id || v.commit === r.cechy.commit)), v = n && B.versionsOf(R[n]).find(x => x.id === r.id || x.commit === r.cechy.commit);

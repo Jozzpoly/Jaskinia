@@ -54,12 +54,12 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
   Object.assign(X, {
     cdp, js: (w) => licz(w),
     // w środku ramki, której adres zawiera `kawalek` (gra w oknie): jej własny świat, nie strona nad nią
-    wRamce: async (kawalek, w) => {
+    wRamce: async (kawalek, w, ktora = 0) => { // ktora: gdy to samo narzędzie stoi na ekranie w kilku oknach
       const drzewo = (g) => [g.frame, ...(g.childFrames || []).flatMap(drzewo)], jej = (f) => [...swiaty].filter(([, x]) => x === f.id).pop();
       const swiatow = drzewo((await cdp('Page.getFrameTree')).frameTree).filter((f) => f.url.includes(kawalek)).map(jej).filter(Boolean).map((s) => s[0]);
       if (!swiatow.length) throw new Error('nie ma ramki ' + kawalek);
-      if (swiatow.length > 1) for (const s of swiatow) if (await licz('document.documentElement.offsetWidth > 0', s).catch(() => false)) return licz(w, s); // to samo okno stoi też w schowanym układzie: liczy się to na ekranie
-      return licz(w, swiatow[0]);
+      let widoczna = 0; if (swiatow.length > 1) for (const s of swiatow) if (await licz('document.documentElement.offsetWidth > 0', s).catch(() => false) && widoczna++ === ktora) return licz(w, s); // to samo okno stoi też w schowanym układzie: liczy się to na ekranie
+      if (ktora) throw new Error('nie ma ' + (ktora + 1) + '. ramki ' + kawalek); return licz(w, swiatow[0]);
     },
     czekaj: async (w, ms = 20000) => { const koniec = Date.now() + ms; while (Date.now() < koniec) { try { const v = await licz(w); if (v) return v; } catch { /* jeszcze nie */ } await pauza(120); } throw new Error('nie doczekałem się: ' + w.slice(0, 160)); },
     idz: (url) => cdp('Page.navigate', { url }),

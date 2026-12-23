@@ -10,7 +10,8 @@
 //
 // Nazwa jest dla ludzi, żeby było widać, dokąd link prowadzi, zanim się w niego kliknie. Adresem jest identyfikator, więc zmiana nazwy
 // nie psuje żadnego starego linku, a sam identyfikator bez nazwy też działa (tak wyglądały adresy rzeczy do 23 XII).
-const OGON = /^(?:([a-z0-9-]*)-)?([0-9a-z]{26})(?:@(\d{1,12}))?(?:\/(.*))?$/;
+// Po ~ stoi narzędzie, w którym ktoś na tę scenę patrzył: link z okna gry otwiera grę, a nie edytor, w którym mapa powstała.
+const OGON = /^(?:([a-z0-9-]*)-)?([0-9a-z]{26})(?:@(\d{1,12}))?(?:~([0-9a-z]{26}))?(?:\/(.*))?$/;
 
 export function slug(nazwa, najwiecej = 40) {
   const s = String(nazwa ?? '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/https?:\/\/\S+/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -23,18 +24,18 @@ export function slug(nazwa, najwiecej = 40) {
 const zapisz = (k) => (typeof k === 'string' && k[0] === '#' && k.length > 1 ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(String(k)));
 const przeczytaj = (k) => { let x; try { x = decodeURIComponent(k[0] === ':' ? k.slice(1) : k); } catch { return null; } return k[0] === ':' ? '#' + x : x; };
 
-export function ogon({ id, nazwa = '', wersja = null, miejsce = [], czesc = false }) {
+export function ogon({ id, nazwa = '', wersja = null, okno = null, miejsce = [], czesc = false }) {
   const n = slug(nazwa);
-  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (miejsce && miejsce.length ? '/' + miejsce.map((k, i) => (czesc && !i && k === 'rozmowa' ? ':rozmowa' : zapisz(k))).join('/') : '');
+  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (/^[0-9a-z]{26}$/.test(okno || '') ? '~' + okno : '') + (miejsce && miejsce.length ? '/' + miejsce.map((k, i) => (czesc && !i && k === 'rozmowa' ? ':rozmowa' : zapisz(k))).join('/') : '');
 }
 // { id, wersja, miejsce, czesc? } albo null, gdy to nie jest adres rzeczy
 export function czytajOgon(t) {
   const m = OGON.exec(String(t ?? '').replace(/^\/+|\/+$/g, ''));
   if (!m) return null;
-  const miejsce = m[4] ? m[4].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
+  const miejsce = m[5] ? m[5].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
   if (miejsce.includes(null)) return null;
   const czesc = miejsce[0] === '#rozmowa'; if (czesc) miejsce[0] = 'rozmowa';
-  return { id: m[2], wersja: m[3] ? Number(m[3]) : null, miejsce, ...(czesc ? { czesc } : {}) };
+  return { id: m[2], wersja: m[3] ? Number(m[3]) : null, ...(m[4] ? { okno: m[4] } : {}), miejsce, ...(czesc ? { czesc } : {}) };
 }
 export const toRozmowa = (a) => a.miejsce.length === 1 && a.miejsce[0] === 'rozmowa' && !a.czesc;
 export const adresRzeczy = (x) => '/rzecz/' + ogon(x);

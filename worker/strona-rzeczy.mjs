@@ -25,8 +25,8 @@ export function obrazRzeczy(rz) {
 
 // Ogon adresu rzeczy. Nazwa wchodzi do linku tylko wtedy, gdy tę rzecz i tak widzi każdy gość: link wklejony gdzieś dalej nie może
 // zdradzać tytułu rzeczy z obszaru zamkniętego.
-export function ogonRzeczy(s, rz, { wersja = null, miejsce = [], czesc = false } = {}) {
-  return ogon({ id: rz.id, nazwa: s.dla && s.dla(null).rzecz(rz.id) ? s.tytul(rz) : '', wersja, miejsce, czesc });
+export function ogonRzeczy(s, rz, { wersja = null, okno = null, miejsce = [], czesc = false } = {}) {
+  return ogon({ id: rz.id, nazwa: s.dla && s.dla(null).rzecz(rz.id) ? s.tytul(rz) : '', wersja, okno, miejsce, czesc });
 }
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

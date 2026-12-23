@@ -99,11 +99,17 @@ function zywaPokojGuzik(c, p) {
 }
 
 /* ---------- the same scene in another tool ---------- */
+/* what another window on the scene takes from this one: the tool, the work and the way of looking; the window stands beside, not on top */
+const zywaStOkna = (w, p) => ({ ...(w.st.url ? { url: w.st.url, title: w.st.title, gosc: w.st.gosc } : {}), ...(w.st.praca ? { praca: w.st.praca } : {}), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(w.st.oglad ? { oglad: w.st.oglad } : {}), ...(w.st.widoki ? { widoki: structuredClone(w.st.widoki) } : {}) });
+function zywaObok(id, type, st) {
+  const nid = newWinId(); if (!commit(t('to samo obok: {0}', typeOf(L.wins[id]).name), () => { L.wins[nid] = { type, z: 1, pin: null, st }; winBeside(id, nid, 'right', 0.5); })) return null;
+  focusWin(nid); if (phone) phoneSwitch(nid); return nid;
+}
 const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
 function zywaInneOkna(id, p) {
-  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...narzedzieSt(g), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(p.oglada ? { oglad: true } : {}) });
+  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
   const inne = zywaNarzedziaDo(p).filter(g => !tu || g.id !== tu.id); if (!inne.length) return [];
-  return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); openWinOfType(typNarzedzia(g), { fresh: true, st: st(g) }); } })),
+  return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); zywaObok(id, typNarzedzia(g), st(g)); } })),
     ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = { ...st(g), ...(x.st.widoki ? { widoki: x.st.widoki } : {}) }; }); } })))];
 }
 /* </zywa-pokoj> */

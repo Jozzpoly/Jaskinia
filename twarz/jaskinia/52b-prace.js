@@ -210,12 +210,12 @@ async function pracaNarysujRaz(p, stan) {
    on top of everything, running in its own tool, so he can turn it and walk around it. From there one of three: „Buduj dalej
    na tej” (it takes the place of his window, whose own work goes to the house first), „Obok mojej” (two halves of the screen)
    or back. Looking writes nothing and leaves nothing behind: no window, no undo step. On the phone it is simply a window. */
-async function obejrzyjPrace(p, zOkna) {
+async function obejrzyjPrace(p, zOkna, narzedzie = null) { // narzedzie: another tool that reads the same scene
   await readGuests();
-  const g = guestNow(p.gosc);
+  const g = (narzedzie && guestNow(narzedzie)) || guestNow(p.gosc);
   if (!g) { jtoast(t('Nie otworzę „{0}”: narzędzia, w którym powstała, nie ma już w Miejscu.', p.nazwa)); return null; }
   pracaWidziana(p.id);
-  const jest = allIds().find(id => { const x = pracaOkna(id); return x && x.id === p.id && x.wersja === p.wersja && !LIVE.get(id)?.pracaZmieniona; });
+  const jest = allIds().find(id => { const x = pracaOkna(id); return x && x.id === p.id && x.wersja === p.wersja && !LIVE.get(id)?.pracaZmieniona && (!narzedzie || LIVE.get(id)?.gosc?.id === g?.id); });
   if (jest) { if (phone) phoneSwitch(jest); else if (L.max && L.max !== jest) toggleMax(jest); focusWin(jest); RT.get(jest)?.el.classList.add('flash'); setTimeout(() => RT.get(jest)?.el.classList.remove('flash'), 700); return jest; }
   const st = { url: g.url, title: g.tytul, gosc: goscSt(g), praca: { id: p.id, wersja: p.wersja, nazwa: p.nazwa, gosc: p.gosc, moja: !!p.jego && miejsceJa === true, od: p.jego ? (miejsceJa === true ? null : 'Jozz') : p.od } };
   logEv(t('praca otwarta: {0}', p.nazwa));
