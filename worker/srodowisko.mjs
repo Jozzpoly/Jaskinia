@@ -957,7 +957,8 @@ export class Srodowisko {
   // kliknięciem. Nazwa, miejsce, odłożenie i sama zgoda idą dalej zwykłym prawem, a obszar, w którym agentom nie wolno nic, wygrywa.
   _budujaRazem(stara, rodzaj, obszar, cechy) {
     if (!stara || stara.rodzaj !== 'siedlisko/1' || rodzaj !== 'siedlisko/1' || stara.odlozone || stara.cechy.razem !== true || !cechy || (stara.obszar ?? null) !== (obszar ?? null)) return false;
-    return [...new Set([...Object.keys(stara.cechy), ...Object.keys(cechy)])].every((n) => ['stan', 'samo', 'wzieto', 'bez', 'goscie'].includes(n) || kanon(stara.cechy[n] ?? null) === kanon(cechy[n] ?? null));
+    if (!cechy.stan || typeof cechy.stan !== 'object') return false; // pusty zapis nie jest krokiem, tylko wyzerowaniem
+    return [...new Set([...Object.keys(stara.cechy), ...Object.keys(cechy)])].every((n) => n === 'stan' || kanon(stara.cechy[n] ?? null) === kanon(cechy[n] ?? null));
   }
 
   _prawoWObszarze(rodzaj, obszar, kto = null) {
@@ -2270,6 +2271,7 @@ export class Srodowisko {
     // właściciela co ona, nie do niej samej. Z nowym stanem nie zostaje to, co opisywało dawny: obraz i zapiski o tym, co już weszło.
     if (zr.rodzaj === 'siedlisko/1') {
       const ma = (n) => !!c.zmien && Object.hasOwn(c.zmien, n);
+      if (!ma('razem')) delete cechy.razem; // zgoda dotyczy tej jednej pracy, nie jej kopii
       if (ma('stan')) for (const n of ['obraz', 'wzieto', 'bez']) if (!ma(n)) delete cechy[n];
       if (!publikacja && !ma('z')) {
         const jego = zr.utworzyl === this.wlasciciel || typeof zr.cechy.z !== 'string';

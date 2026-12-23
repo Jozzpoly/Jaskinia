@@ -17613,7 +17613,8 @@ async function zywaZostaw(id) {
 }
 /* his word on who builds here: agents at once, step by step, or only by proposals. The house keeps it with the work (cecha razem) */
 async function zywaRazem(p) {
-  const na = !p.razem, r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: uid('jk-razem-').replace(/[^A-Za-z0-9_-]/g, '').padEnd(12, '0'), co: 'poloz', rzecz: p.dom.id, wersja: 'dowolna', zmiany: { razem: na || null } }) }).then(q => q.json()).catch(() => null);
+  const na = !p.razem; if (!na && p.l) await zywaPunkt(p); // what they built until now goes home first, under their names
+  const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: uid('jk-razem-').replace(/[^A-Za-z0-9_-]/g, '').padEnd(12, '0'), co: 'poloz', rzecz: p.dom.id, wersja: 'dowolna', zmiany: { razem: na || null } }) }).then(q => q.json()).catch(() => null);
   if (!r || !r.ok) { jtoast(t('Dom tego teraz nie zapisał{0}.', r && r.blad ? ': ' + String(r.blad).slice(0, 120) : ''), null, 7000); return; }
   p.razem = na; jtoast(na ? t('„{0}”: agenci budują tu od razu. Każdy ich krok ma podpis i cofniesz go jednym kliknięciem.', p.nazwa) : t('„{0}”: agenci tylko patrzą i proponują.', p.nazwa), { label: t('Cofnij'), act: () => zywaRazem(p) }, 8000);
 }
