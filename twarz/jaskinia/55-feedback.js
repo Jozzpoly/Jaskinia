@@ -245,6 +245,8 @@ function domPrzyjmij(stan, kopie) {
   }
   lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
 }
+/* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
+document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;

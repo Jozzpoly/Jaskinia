@@ -108,13 +108,20 @@ function showMaterial(id) {
 }
 /* A browser that has not met the house yet gets his whole state from there a second or two after the start, and it takes the whole
    screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
-   address waits for that state (a guest: for the word that there is none), at most 6 s; anywhere else it goes at once.
+   address waits for that state (a guest: for the word that there is none), at most 6 s, and 2.5 s where Jaskinia has been before; anywhere else it
+   goes at once. When the state comes later than that and takes the link's window away, the link opens again (second line, 23 Dec).
    An address other than a project's is acted on once, then the bar goes back to the selected project: also for a link clicked while Jaskinia
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
   const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
-  if (adresMoze || domSpotkany()) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
+  if (adresMoze || domSpotkany()) { idz(); return; }
+  Promise.race([domStanPrzyszedl.then(() => true), new Promise(ok => setTimeout(ok, HAD_STORE ? 2500 : 6000))]).then(jest => {
+    if (jest) { idz(); return; }
+    const bylo = allWinIds(); let nowe = []; idz();
+    const patrz = setInterval(() => { nowe = [...allWinIds()].filter(id => !bylo.has(id)); }, 200); // the windows of the link, also those it opens a moment later
+    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (nowe.length && !nowe.some(id => stoja.has(id))) idz(); });
+  });
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
 /* called at the end of boot(): the address the page was opened with. The address of the selected project is one this

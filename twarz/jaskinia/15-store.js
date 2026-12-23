@@ -46,7 +46,7 @@ const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zakoÅ
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
   const prev = store; store = st; // newWinId looks at the store being built
-  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
+  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
   return st;
 }
@@ -208,7 +208,7 @@ function loadStore() {
   if (lsGet('jaskinia:start:dolozony') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'start')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', L: presetLayout('start') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', start: 1, L: presetLayout('start') });
       store = prev;
     }
     lsSet('jaskinia:start:dolozony', '1');
@@ -218,7 +218,7 @@ function loadStore() {
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', L: presetLayout('tworzenie') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', start: 1, L: presetLayout('tworzenie') });
       store = prev;
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
@@ -295,10 +295,14 @@ function mergeSpace(bv, ov, tv) {
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
 }
-/* a layout nobody has touched in this browser: the one Jaskinia starts with (window ids are random, so windows are compared by place) */
+/* a layout nobody has touched: it came with Jaskinia (`start`), and his first step in it takes the mark away (pushUndo, 50-shell.js). The windows
+   write into it by themselves (the wall lays its cards out), so the mark, not the text, says it. A layout from before the mark (23 Dec), or one an older
+   page under /dom/ has changed, is his: the first version judged by the shape alone, and a note he had pinned on the wall went away without
+   a copy (second line, 23 Dec) */
 function startowy(sp) {
-  if (!PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || arr(sp.L.floats).length || sp.L.max) return false;
-  const widok = L => JSON.stringify(mapLeaves(L.tree, l => { const w = L.wins[l.id] || {}; return { t: 'w', okno: [w.type, w.pin || null, w.title || ''] }; }));
+  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
+  if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
+  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
   return widok(sp.L) === widok(presetLayout(sp.preset));
 }
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which

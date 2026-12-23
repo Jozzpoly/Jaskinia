@@ -7850,7 +7850,8 @@ const EN = {
   'Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.': 'New in v6: Materials. Drop your model from Blockbench or Blender, see it at scale next to a person, and step inside.',
   'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.': 'Your models and textures: drop the files, see them in light, check the scale against a 1.8 m person, and step inside.',
   /* v6.1: several tabs, addresses, the agents window, material settings */
-  'Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).': 'Your layout from the house is on screen. The one this browser had is in the copies (Settings → Copies).', 'Wolę tamten': 'I prefer that one', 'z domu, przed zamianą': 'from the house, before the swap', 'Stoi układ z tej przeglądarki.': 'The layout of this browser is on screen.',
+  'Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).': 'Your layout from the house is on screen. The one this browser had is in the copies (Settings → Copies).', 'Wolę tamten': 'I prefer that one', 'z domu, przed zamianą': 'from the house, before the swap', 'z tej przeglądarki, przed zamianą': 'from this browser, before the swap', 'Stoi układ z tej przeglądarki.': 'The layout of this browser is on screen.', 'Stoi Twój układ z domu.': 'Your layout from the house is on screen.',
+  'Stoi Twój układ z domu. Tego, który był w tej przeglądarce, nie dało się odłożyć do kopii (jej pamięć jest pełna), więc wróci tylko teraz.': 'Your layout from the house is on screen. The one this browser had could not be put into a copy (its storage is full), so it can come back only now.',
   'z innej karty': 'from another tab', 'z tej karty, przed scaleniem': 'from this tab, before merging',
   'dwie karty zmieniły to samo: {0}': 'two tabs changed the same thing: {0}',
   'To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.': 'The same thing changed in two tabs at once. The newer note and this tab\'s layout stayed; the other version waits in the automatic copies.',
@@ -8641,7 +8642,7 @@ const defaultSel = () => (FRESH.find(r => r.pages && !r.tab && r.life !== 'zako�
 function freshStore() {
   const st = { v: 2, cur: 'przeglad', sel: defaultSel(), spaces: [], notes: {}, saved: [], trash: [], views: {} };
   const prev = store; store = st; // newWinId looks at the store being built
-  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', L: presetLayout(k) });
+  for (const k of Object.keys(PRESETS)) if (k !== 'start' && k !== 'tworzenie') st.spaces.push({ id: k, name: PRESETS[k], preset: k, purpose: '', start: 1, L: presetLayout(k) });
   store = prev;
   return st;
 }
@@ -8803,7 +8804,7 @@ function loadStore() {
   if (lsGet('jaskinia:start:dolozony') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'start')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', L: presetLayout('start') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'start') ? uid('s') : 'start', name: PRESETS.start, preset: 'start', purpose: '', start: 1, L: presetLayout('start') });
       store = prev;
     }
     lsSet('jaskinia:start:dolozony', '1');
@@ -8813,7 +8814,7 @@ function loadStore() {
   if (lsGet('jaskinia:tworzenie:dolozone') !== '1') {
     if (!out.spaces.some(sp => sp.preset === 'tworzenie')) {
       const prev = store; store = out;
-      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', L: presetLayout('tworzenie') });
+      out.spaces.push({ id: out.spaces.some(sp => sp.id === 'tworzenie') ? uid('s') : 'tworzenie', name: PRESETS.tworzenie, preset: 'tworzenie', purpose: '', start: 1, L: presetLayout('tworzenie') });
       store = prev;
     }
     lsSet('jaskinia:tworzenie:dolozone', '1');
@@ -8890,10 +8891,14 @@ function mergeSpace(bv, ov, tv) {
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
 }
-/* a layout nobody has touched in this browser: the one Jaskinia starts with (window ids are random, so windows are compared by place) */
+/* a layout nobody has touched: it came with Jaskinia (`start`), and his first step in it takes the mark away (pushUndo, 50-shell.js). The windows
+   write into it by themselves (the wall lays its cards out), so the mark, not the text, says it. A layout from before the mark (23 Dec), or one an older
+   page under /dom/ has changed, is his: the first version judged by the shape alone, and a note he had pinned on the wall went away without
+   a copy (second line, 23 Dec) */
 function startowy(sp) {
-  if (!PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || arr(sp.L.floats).length || sp.L.max) return false;
-  const widok = L => JSON.stringify(mapLeaves(L.tree, l => { const w = L.wins[l.id] || {}; return { t: 'w', okno: [w.type, w.pin || null, w.title || ''] }; }));
+  if (sp.start !== 1 || !PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || sp.purpose || arr(sp.L.floats).length || sp.L.max) return false;
+  if (Object.values(sp.L.wins).some(w => w.pin || w.title || arr(obj(w.st).notes).length || obj(w.st).note)) return false;
+  const widok = L => JSON.stringify(mapLeaves(L.tree, l => ({ t: 'w', okno: (L.wins[l.id] || {}).type })));
   return widok(sp.L) === widok(presetLayout(sp.preset));
 }
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
@@ -11451,10 +11456,12 @@ async function saveFile(name, text) {
   }
   return false;
 }
+/* a note from a file or a copy comes without the tools it was given to: he gives a note by hand, a file does not (Neon, 23 Dec) */
+const notatkaZPliku = n => { if (typeof n === 'string') return { text: n, upd: Date.now() }; const { okna: _, ...x } = obj(n); return x; };
 function importAdd(o) {
   const d = o.data;
   const list = o.kind === 'space' ? [{ name: d.name, preset: d.preset, purpose: d.purpose, L: d.L, views: d.views }] : arr(d.spaces).map(sp => ({ ...sp, views: d.views }));
-  for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = typeof n === 'string' ? { text: n, upd: Date.now() } : n;
+  for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = notatkaZPliku(n);
   let added = 0, last = null;
   for (const sp of list) {
     const L0 = clone(sp.L);
@@ -11473,7 +11480,7 @@ function importReplace(o) {
   const before = makeBackup('przed importem');
   if (storageOK && !before) return noCopy();
   const d = o.data;
-  for (const [id, n] of Object.entries(obj(d.notes))) store.notes[id] = typeof n === 'string' ? { text: n, upd: Date.now() } : n;
+  for (const [id, n] of Object.entries(obj(d.notes))) store.notes[id] = notatkaZPliku(n);
   store.spaces = arr(d.spaces); store.cur = d.cur; if (R[d.sel]) store.sel = d.sel;
   Object.assign(store.views, obj(d.views));
   if (Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);
@@ -11776,6 +11783,7 @@ function pushUndo(label, before) {
   hh.undo.push({ label, L: before, t: Date.now() });
   if (hh.undo.length > 120) hh.undo.shift();
   hh.redo = [];
+  delete space.start; // his hand has been here (15-store.js, startowy)
   updateUndoUI();
 }
 function commit(label, fn) {
@@ -13590,9 +13598,10 @@ function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zosta
     title ? h('h3', { text: title }) : null,
     h('p', null, ...[].concat(text)),
     h('div', { class: 'jk-row' },
-      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
+      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, disabled: zwloka > 0, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
       h('button', { class: 'btn ghost', type: 'button', text: cancel, onclick: () => close() })));
   close = showPopover(el, anchor);
+  if (zwloka) setTimeout(() => { el.querySelector('.btn').disabled = false; }, zwloka); // it looks asleep for as long as it is
   el.querySelector('.btn.ghost').focus();
   return close;
 }
@@ -13881,20 +13890,22 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
     const kO = m.lost.some(x => x.side === 'ours') ? makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
     logEv(t('dwie karty zmieniły to samo: {0}', m.lost.map(x => x.name || (x.kind === 'note' ? t('notatka') : t('układ'))).join(', ')));
     const tutejsze = zDomu ? m.lost.filter(x => x.kind === 'space' && x.side === 'ours') : [];
-    if (tutejsze.length && kO) jtoast(t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).'), { label: t('Wolę tamten'), act: () => wezTutejsze(tutejsze) }, 15000);
+    if (tutejsze.length) jtoast(kO ? t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).')
+      : t('Stoi Twój układ z domu. Tego, który był w tej przeglądarce, nie dało się odłożyć do kopii (jej pamięć jest pełna), więc wróci tylko teraz.'), { label: t('Wolę tamten'), act: () => zamienUklady(tutejsze) }, kO ? 15000 : 60000);
     else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   adoptStore(repair(m.st));
   if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
 }
-/* the layouts this browser had before it met the house, back over the ones from there; the way back is one click too */
-function wezTutejsze(lista) {
-  const przed = makeBackup(t('z domu, przed zamianą'));
-  if (storageOK && !przed) return noCopy();
-  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else store.spaces[i] = sp; }
+/* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
+   this very page (and in a copy, when there is room for one), so the way back is one click too */
+function zamienUklady(lista, zDomu = false) {
+  makeBackup(zDomu ? t('z tej przeglądarki, przed zamianą') : t('z domu, przed zamianą'));
+  const byly = [];
+  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else { byly.push({ k: x.k, v: JSON.stringify(store.spaces[i]) }); store.spaces[i] = sp; } }
   rebuildAll();
-  jtoast(t('Stoi układ z tej przeglądarki.'), przed ? { label: t('Cofnij'), act: () => restoreBackup(przed.id, true) } : null);
+  jtoast(zDomu ? t('Stoi Twój układ z domu.') : t('Stoi układ z tej przeglądarki.'), { label: t('Cofnij'), act: () => zamienUklady(byly, !zDomu) });
 }
 /* an older build (before v6.3) wrote its own key: its whole state goes to a copy, newer notes come in (15-store.js) */
 let legacyTold = false;
@@ -13940,7 +13951,7 @@ function restoreBackup(id, quiet) {
   if (storageOK && !before) return noCopy();
   const d = clone(b.data);
   store.spaces = arr(d.spaces); store.cur = d.cur; store.sel = d.sel;
-  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = n;
+  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = { ...notatkaZPliku(n), ...(store.notes[k] && store.notes[k].okna ? { okna: store.notes[k].okna } : {}) };
   Object.assign(store.views, obj(d.views));
   for (const it of arr(d.saved)) if (it && it.id && !store.saved.some(x => x.id === it.id)) store.saved.push(it); // since v6.3 a copy holds them too
   store.saved.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -16748,6 +16759,13 @@ const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.
 function oknoKlawisz(e, d) {
   if (typeof d.key !== 'string' || d.key.length > 20) return;
   if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaWOknie(e)) return; // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere
+  // Ctrl+Z and Ctrl+Y come from a hand one at a time. A tool can make keys up for the few seconds the browser remembers his click, and 120 made-up ones wound
+  // his whole layout back (Neon, 23 Dec): five in five seconds pass, the rest wait for his hand on Jaskinia itself
+  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key)) {
+    const teraz = Date.now(), c = (e.okno.cofa = (e.okno.cofa || []).filter(x => teraz - x < 5000));
+    if (c.length >= 5) { if (!e.okno.cofaT || teraz - e.okno.cofaT > 5000) { e.okno.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
+    c.push(teraz);
+  }
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
   document.body.dispatchEvent(ev);
 }
@@ -16775,7 +16793,7 @@ function oknoZabierz(nar, n) {
   const x = store.notes[n];
   if (!x || !Array.isArray(x.okna)) return;
   notatkaOkna(n, x.okna.filter(o => o !== nar)); persist(); logEv(t('notatka zabrana oknu'));
-  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { e.okno.zna?.delete(n); e.okno.obce?.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
+  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { e.okno.zna?.delete(n); e.okno.obce?.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; if (e.okno.nowa && e.okno.nowa.notatka === n) e.okno.nowa.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
 }
 /* the shell asks him, at the window's header: the window can neither draw over this list nor answer for him. Two steps on
    purpose, and the second waits a moment and stands on „Zostaw”: Enter pressed twice, or a second click in a „game”,
@@ -16809,7 +16827,9 @@ function oknoNotatka(e, d, odp) {
   if (d.co === 'wybierz' || d.co === 'nowa') {
     if (!rekaWOknie(e)) { odp(false, t('o notatkę okno prosi dopiero po kliknięciu w nim')); return; }
     if (d.co === 'wybierz') { oknoWybierz(e, n => odp(true, n ? opis(n) : { notatka: null })); return; }
-    const id = noteNew(); oknoDaj(nar, id); (e.okno.zna ||= new Map()).set(id, ''); odp(true, opis(id)); return;
+    const pusta = moje.find(n => !noteText(n).trim()), swieze = (e.okno.nowe || []).filter(x => Date.now() - x < 60e3);
+    if (!pusta && swieze.length >= 3) { odp(false, t('okno zakłada najwyżej trzy notatki na minutę')); return; } // a loop filled the browser's memory with them (Neon, 23 Dec)
+    const id = pusta || noteNew(); if (!pusta) { e.okno.nowe = [...swieze, Date.now()]; oknoDaj(nar, id); } (e.okno.zna ||= new Map()).set(id, noteText(id)); odp(true, opis(id)); return;
   }
   if (d.co !== 'czytaj' && d.co !== 'pisz') { odp(false, t('notatka: co = wybierz | nowa | lista | czytaj | pisz')); return; }
   // d.id is the question's own id (the contract), so the note is named apart; zna: what this window read or wrote last; obce: the last text that is not its own work
@@ -18628,6 +18648,8 @@ function domPrzyjmij(stan, kopie) {
   }
   lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
 }
+/* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
+document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
@@ -22497,6 +22519,9 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
+/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it): 59-adresy.js */
+const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
+
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -23649,13 +23674,20 @@ function showMaterial(id) {
 }
 /* A browser that has not met the house yet gets his whole state from there a second or two after the start, and it takes the whole
    screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
-   address waits for that state (a guest: for the word that there is none), at most 6 s; anywhere else it goes at once.
+   address waits for that state (a guest: for the word that there is none), at most 6 s, and 2.5 s where Jaskinia has been before; anywhere else it
+   goes at once. When the state comes later than that and takes the link's window away, the link opens again (second line, 23 Dec).
    An address other than a project's is acted on once, then the bar goes back to the selected project: also for a link clicked while Jaskinia
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
   const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
-  if (adresMoze || domSpotkany()) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
+  if (adresMoze || domSpotkany()) { idz(); return; }
+  Promise.race([domStanPrzyszedl.then(() => true), new Promise(ok => setTimeout(ok, HAD_STORE ? 2500 : 6000))]).then(jest => {
+    if (jest) { idz(); return; }
+    const bylo = allWinIds(); let nowe = []; idz();
+    const patrz = setInterval(() => { nowe = [...allWinIds()].filter(id => !bylo.has(id)); }, 200); // the windows of the link, also those it opens a moment later
+    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (nowe.length && !nowe.some(id => stoja.has(id))) idz(); });
+  });
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
 /* called at the end of boot(): the address the page was opened with. The address of the selected project is one this

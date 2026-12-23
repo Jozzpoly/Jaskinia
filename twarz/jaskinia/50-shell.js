@@ -17,6 +17,7 @@ function pushUndo(label, before) {
   hh.undo.push({ label, L: before, t: Date.now() });
   if (hh.undo.length > 120) hh.undo.shift();
   hh.redo = [];
+  delete space.start; // his hand has been here (15-store.js, startowy)
   updateUndoUI();
 }
 function commit(label, fn) {
@@ -1831,9 +1832,10 @@ function askPop(anchor, { title, text, ok, okClass = 'danger', cancel = t('Zosta
     title ? h('h3', { text: title }) : null,
     h('p', null, ...[].concat(text)),
     h('div', { class: 'jk-row' },
-      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
+      h('button', { class: 'btn ' + okClass, type: 'button', text: ok, disabled: zwloka > 0, onclick: () => { if (performance.now() < od) return; close(); onOk(); } }),
       h('button', { class: 'btn ghost', type: 'button', text: cancel, onclick: () => close() })));
   close = showPopover(el, anchor);
+  if (zwloka) setTimeout(() => { el.querySelector('.btn').disabled = false; }, zwloka); // it looks asleep for as long as it is
   el.querySelector('.btn.ghost').focus();
   return close;
 }
@@ -2122,20 +2124,22 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
     const kO = m.lost.some(x => x.side === 'ours') ? makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
     logEv(t('dwie karty zmieniły to samo: {0}', m.lost.map(x => x.name || (x.kind === 'note' ? t('notatka') : t('układ'))).join(', ')));
     const tutejsze = zDomu ? m.lost.filter(x => x.kind === 'space' && x.side === 'ours') : [];
-    if (tutejsze.length && kO) jtoast(t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).'), { label: t('Wolę tamten'), act: () => wezTutejsze(tutejsze) }, 15000);
+    if (tutejsze.length) jtoast(kO ? t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).')
+      : t('Stoi Twój układ z domu. Tego, który był w tej przeglądarce, nie dało się odłożyć do kopii (jej pamięć jest pełna), więc wróci tylko teraz.'), { label: t('Wolę tamten'), act: () => zamienUklady(tutejsze) }, kO ? 15000 : 60000);
     else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   adoptStore(repair(m.st));
   if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
 }
-/* the layouts this browser had before it met the house, back over the ones from there; the way back is one click too */
-function wezTutejsze(lista) {
-  const przed = makeBackup(t('z domu, przed zamianą'));
-  if (storageOK && !przed) return noCopy();
-  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else store.spaces[i] = sp; }
+/* the layouts this browser had before it met the house, back over the ones from there, and the other way round: what they replace is kept by
+   this very page (and in a copy, when there is room for one), so the way back is one click too */
+function zamienUklady(lista, zDomu = false) {
+  makeBackup(zDomu ? t('z tej przeglądarki, przed zamianą') : t('z domu, przed zamianą'));
+  const byly = [];
+  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else { byly.push({ k: x.k, v: JSON.stringify(store.spaces[i]) }); store.spaces[i] = sp; } }
   rebuildAll();
-  jtoast(t('Stoi układ z tej przeglądarki.'), przed ? { label: t('Cofnij'), act: () => restoreBackup(przed.id, true) } : null);
+  jtoast(zDomu ? t('Stoi Twój układ z domu.') : t('Stoi układ z tej przeglądarki.'), { label: t('Cofnij'), act: () => zamienUklady(byly, !zDomu) });
 }
 /* an older build (before v6.3) wrote its own key: its whole state goes to a copy, newer notes come in (15-store.js) */
 let legacyTold = false;
@@ -2181,7 +2185,7 @@ function restoreBackup(id, quiet) {
   if (storageOK && !before) return noCopy();
   const d = clone(b.data);
   store.spaces = arr(d.spaces); store.cur = d.cur; store.sel = d.sel;
-  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = n;
+  for (const [k, n] of Object.entries(obj(d.notes))) if (!store.notes[k] || (n.upd || 0) > (store.notes[k].upd || 0)) store.notes[k] = { ...notatkaZPliku(n), ...(store.notes[k] && store.notes[k].okna ? { okna: store.notes[k].okna } : {}) };
   Object.assign(store.views, obj(d.views));
   for (const it of arr(d.saved)) if (it && it.id && !store.saved.some(x => x.id === it.id)) store.saved.push(it); // since v6.3 a copy holds them too
   store.saved.sort((a, b) => (b.at || 0) - (a.at || 0));

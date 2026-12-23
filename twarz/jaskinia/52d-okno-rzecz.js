@@ -239,6 +239,13 @@ const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.
 function oknoKlawisz(e, d) {
   if (typeof d.key !== 'string' || d.key.length > 20) return;
   if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaWOknie(e)) return; // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere
+  // Ctrl+Z and Ctrl+Y come from a hand one at a time. A tool can make keys up for the few seconds the browser remembers his click, and 120 made-up ones wound
+  // his whole layout back (Neon, 23 Dec): five in five seconds pass, the rest wait for his hand on Jaskinia itself
+  if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key)) {
+    const teraz = Date.now(), c = (e.okno.cofa = (e.okno.cofa || []).filter(x => teraz - x < 5000));
+    if (c.length >= 5) { if (!e.okno.cofaT || teraz - e.okno.cofaT > 5000) { e.okno.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
+    c.push(teraz);
+  }
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
   document.body.dispatchEvent(ev);
 }
@@ -266,7 +273,7 @@ function oknoZabierz(nar, n) {
   const x = store.notes[n];
   if (!x || !Array.isArray(x.okna)) return;
   notatkaOkna(n, x.okna.filter(o => o !== nar)); persist(); logEv(t('notatka zabrana oknu'));
-  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { e.okno.zna?.delete(n); e.okno.obce?.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
+  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { e.okno.zna?.delete(n); e.okno.obce?.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; if (e.okno.nowa && e.okno.nowa.notatka === n) e.okno.nowa.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
 }
 /* the shell asks him, at the window's header: the window can neither draw over this list nor answer for him. Two steps on
    purpose, and the second waits a moment and stands on „Zostaw”: Enter pressed twice, or a second click in a „game”,
@@ -300,7 +307,9 @@ function oknoNotatka(e, d, odp) {
   if (d.co === 'wybierz' || d.co === 'nowa') {
     if (!rekaWOknie(e)) { odp(false, t('o notatkę okno prosi dopiero po kliknięciu w nim')); return; }
     if (d.co === 'wybierz') { oknoWybierz(e, n => odp(true, n ? opis(n) : { notatka: null })); return; }
-    const id = noteNew(); oknoDaj(nar, id); (e.okno.zna ||= new Map()).set(id, ''); odp(true, opis(id)); return;
+    const pusta = moje.find(n => !noteText(n).trim()), swieze = (e.okno.nowe || []).filter(x => Date.now() - x < 60e3);
+    if (!pusta && swieze.length >= 3) { odp(false, t('okno zakłada najwyżej trzy notatki na minutę')); return; } // a loop filled the browser's memory with them (Neon, 23 Dec)
+    const id = pusta || noteNew(); if (!pusta) { e.okno.nowe = [...swieze, Date.now()]; oknoDaj(nar, id); } (e.okno.zna ||= new Map()).set(id, noteText(id)); odp(true, opis(id)); return;
   }
   if (d.co !== 'czytaj' && d.co !== 'pisz') { odp(false, t('notatka: co = wybierz | nowa | lista | czytaj | pisz')); return; }
   // d.id is the question's own id (the contract), so the note is named apart; zna: what this window read or wrote last; obce: the last text that is not its own work

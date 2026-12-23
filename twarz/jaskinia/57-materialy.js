@@ -837,6 +837,9 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
+/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it): 59-adresy.js */
+const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
+
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');

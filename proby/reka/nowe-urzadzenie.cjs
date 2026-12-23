@@ -4,12 +4,14 @@
 //   A. telefon albo druga przeglądarka, w której najpierw był gościem (nic nie ruszył), potem wszedł jako on;
 //   B. wszedł od razu jako on, ale zamknął kartę, zanim dom odpowiedział, i wrócił;
 //   C. jako gość coś tam przestawił, potem wszedł jako on: na ekranie jest układ z domu, a tamten czeka w kopiach;
-//   E. otwiera link w przeglądarce, w której był dotąd gościem; F. to samo co A, na telefonie;
+//   E. otwiera link w przeglądarce, w której był dotąd gościem; G. to samo, gdy dom odpowiada dopiero po 8 s;
+//   H. notatka przypięta na Ścianie komputera przeżywa ruchy gościa na drugim urządzeniu; I. wejście bez przeładowania; F. to samo co A, na telefonie;
 //   D. wraca do komputera: jego układ stoi tak, jak go zostawił.
 //   node tools/dom-u-siebie.mjs --port 8961 --od-nowa > dom.log
 //   node proby/reka/nowe-urzadzenie.cjs http://127.0.0.1:8961 <katalog na zrzuty>
 const { chromium } = require('playwright');
 const [BAZA, OUT] = [process.argv[2], process.argv[3]];
+const STAN = /\/api\/srodowisko\/spis\?rodzaj=stan-jaskini/; // wzorzec z gwiazdką nie łapał „stan-jaskini/1&…”, więc B i E niczego nie opóźniały (druga linia, 23 XII)
 const wyn = []; const ok = (n, w, x) => { wyn.push(!!w); console.log((w ? 'TAK ' : 'NIE ') + n + (w || x === undefined ? '' : ' — ' + x)); };
 (async () => {
   const b = await chromium.launch(); const bledy = [];
@@ -39,7 +41,7 @@ const wyn = []; const ok = (n, w, x) => { wyn.push(!!w); console.log((w ? 'TAK '
   // A. najpierw gość, który nic nie ruszył
   { const [c, p] = await karta(); await jaskinia(p); await wejdz(p); await jaskinia(p); const kom = await sprawdz('A', p); ok('A: bez komunikatu o dwóch kartach', !/dwóch kartach/.test(kom), kom); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close(); }
   // B. on, ale karta zamknięta, zanim dom odpowiedział
-  { const [c, p] = await karta(); await wejdz(p); await p.route('**/api/srodowisko/spis?rodzaj=stan-jaskini*', r => setTimeout(() => r.continue().catch(() => {}), 9000)); await jaskinia(p, 1500); await p.unroute('**/api/srodowisko/spis?rodzaj=stan-jaskini*'); await p.goto('about:blank'); await jaskinia(p); const kom = await sprawdz('B', p); ok('B: bez komunikatu o dwóch kartach', !/dwóch kartach/.test(kom), kom); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close(); }
+  { const [c, p] = await karta(); await wejdz(p); await p.route(STAN, r => setTimeout(() => r.continue().catch(() => {}), 9000)); await jaskinia(p, 1500); await p.unroute(STAN); await p.goto('about:blank'); await jaskinia(p); const kom = await sprawdz('B', p); ok('B: bez komunikatu o dwóch kartach', !/dwóch kartach/.test(kom), kom); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close(); }
   // C. gość, który coś przestawił
   { const [c, p] = await karta(); await jaskinia(p); await przeglad(p); await zamknijOkno(p, 0); await p.waitForTimeout(600); await wejdz(p); await jaskinia(p); const kom = await sprawdz('C', p);
     ok('C: komunikat mówi, gdzie jest układ z tej przeglądarki', /kopi/.test(kom), kom);
@@ -49,8 +51,25 @@ const wyn = []; const ok = (n, w, x) => { wyn.push(!!w); console.log((w ? 'TAK '
     const kopii = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('jaskinia:kopie') || '[]').length; } catch { return -1; } }); ok('C: a on naprawdę leży w kopiach', kopii > 0, kopii); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close(); }
   // E. link w przeglądarce, w której był dotąd tylko gościem: okno z linku nie znika, gdy przychodzi jego układ z domu (dom odpowiada po 1,5 s)
   { const [c, p] = await karta(); await jaskinia(p); await wejdz(p); await p.goto('about:blank'); await p.evaluate(() => 0);
-    await p.route('**/api/srodowisko/spis?rodzaj=stan-jaskini*', r => setTimeout(() => r.continue().catch(() => {}), 1500)); await p.goto(BAZA + '/jaskinia/#historia', { waitUntil: 'load' }); await p.waitForTimeout(5000);
+    await p.route(STAN, r => setTimeout(() => r.continue().catch(() => {}), 1500)); await p.goto(BAZA + '/jaskinia/#historia', { waitUntil: 'load' }); await p.waitForTimeout(5000);
     const n = await nazwy(p); ok('E: okno z linku stoi razem z jego układem', /Historia/.test(n) && /Mapa działek/.test(n) && !/Puls/.test(n), n); await c.close(); }
+  // G. ten sam link, a dom odpowiada dopiero po 8 s: okno nie czeka na niego bez końca i wraca, gdy jego układ zajmie ekran
+  { const [c, p] = await karta(); await jaskinia(p); await wejdz(p); await p.goto('about:blank');
+    await p.route(STAN, r => setTimeout(() => r.continue().catch(() => {}), 8000)); await p.goto(BAZA + '/jaskinia/#historia', { waitUntil: 'load' }); await p.waitForTimeout(5000);
+    const przed2 = await nazwy(p); await p.waitForTimeout(6500); const n = await nazwy(p);
+    ok('G: okno z linku stoi, choć dom jeszcze milczy', /Historia/.test(przed2), przed2); ok('G: i stoi dalej, gdy jego układ przyszedł', /Historia/.test(n) && !/Puls/.test(n), n); await c.close(); }
+  // H. notatka przypięta na Ścianie komputera, a gość na drugim urządzeniu rusza tę samą zakładkę: notatka zostaje, układ gościa leży w kopiach
+  { await k.evaluate(() => { const J = window.__JASK; J.setSpace('sciana'); }); await k.waitForTimeout(1500);
+    await k.locator('section.win[data-type="sciana"] button[title^="Nowa notatka na środku"]').first().click(); await k.waitForTimeout(700); await k.keyboard.type('Nie zgub mnie'); await k.waitForTimeout(1200); await k.goto('about:blank'); await k.waitForTimeout(1200);
+    const ile = p => p.evaluate(() => { const s = window.__JASK.store.spaces.find(x => x.id === 'sciana'); return Object.values(s.L.wins).flatMap(w => (w.st.notes || []).map(n => (window.__JASK.store.notes[n.id] || {}).text)).join('|'); });
+    await jaskinia(k); ok('H: notatka stoi na Ścianie komputera', await ile(k) === 'Nie zgub mnie', await ile(k)); await k.goto('about:blank'); await k.waitForTimeout(1000);
+    const [c, p] = await karta(); await jaskinia(p); await p.evaluate(() => window.__JASK.setSpace('sciana')); await p.waitForTimeout(1200); await zamknijOkno(p, 1); await wejdz(p); await jaskinia(p);
+    const tu = await ile(p), kop = await p.evaluate(() => JSON.parse(localStorage.getItem('jaskinia:kopie') || '[]').length);
+    ok('H: notatka z komputera jest na drugim urządzeniu', tu === 'Nie zgub mnie', tu); ok('H: a układ gościa leży w kopiach', kop > 0, kop); await p.goto('about:blank'); await p.waitForTimeout(1200); await c.close();
+    await jaskinia(k); ok('H: i dalej jest na komputerze', await ile(k) === 'Nie zgub mnie', await ile(k)); await k.goto('about:blank'); await k.waitForTimeout(1000); }
+  // I. wejście jako on na stronie otwartej wcześniej jako gość, bez przeładowania: jego układ przychodzi od razu
+  { const [c, p] = await karta(); await jaskinia(p); await przeglad(p); await p.evaluate(async () => { await fetch('/__dom/wejdz', { redirect: 'manual' }); await window.__JASK.askDoor(); document.dispatchEvent(new CustomEvent('jk:wlasciciel')); }); await p.waitForTimeout(3500);
+    ok('I: po wejściu w tej samej karcie stoi jego układ', await nazwy(p) === swoj, await nazwy(p)); await c.close(); }
   // F. telefon: najpierw gość, potem on
   { const [c, p] = await karta({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await jaskinia(p); await wejdz(p); await jaskinia(p);
     const uk = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jaskinia:v3')), x = s.spaces.find(q => q.id === 'przeglad'); return Object.values(x.L.wins).map(w => w.type).sort().join(','); });

@@ -12,7 +12,8 @@ const S = new Function('localStorage', 'R', 'FRESH', 'clone',
 const swiezy = () => { const s = S.freshStore(); s.cur = 'przeglad'; return s; };
 const u = (st, id) => st.spaces.find((x) => x.id === id);
 const okna = (st, id) => Object.keys(u(st, id).L.wins).sort();
-const bezOkna = (st, id) => { const sp = u(st, id), a = sp.L.tree.a, w = Object.keys(sp.L.wins).filter((k) => JSON.stringify(sp.L.tree.b).includes(k)); sp.L.tree = a; for (const k of w) delete sp.L.wins[k]; return st; };
+const ruszony = (st, id, f = () => {}) => { const sp = u(st, id); f(sp); delete sp.start; return st; }; // to samo, co robi pushUndo (50-shell.js) po ruchu ręki
+const bezOkna = (st, id) => { const sp = u(st, id), a = sp.L.tree.a, w = Object.keys(sp.L.wins).filter((k) => JSON.stringify(sp.L.tree.b).includes(k)); sp.L.tree = a; for (const k of w) delete sp.L.wins[k]; return ruszony(st, id); };
 const spotkanie = (nasz, ich) => S.mergeStores(S.pierwszyPrzodek(nasz, ich), nasz, ich, true);
 
 test('NU1. przeglądarka, w której nikt nic nie ruszył, bierze jego układ z domu bez słowa i niczego mu nie nadpisuje', () => {
@@ -31,7 +32,7 @@ test('NU2. zakładka zamknięta na komputerze nie wraca z nowej przeglądarki, a
 
 test('NU3. coś przestawił jako gość, a w domu ma swój układ: stoi ten z domu, tamten jest zgłoszony do kopii', () => {
   const nasz = bezOkna(swiezy(), 'granie'), ich = bezOkna(swiezy(), 'przeglad');
-  u(ich, 'granie').L.tree.r = 0.5; // on też ruszył „Granie”
+  ruszony(ich, 'granie', (sp) => { sp.L.tree.r = 0.5; }); // on też ruszył „Granie”
   const m = spotkanie(nasz, ich);
   assert.deepEqual(okna(m.st, 'granie'), okna(ich, 'granie'));
   assert.deepEqual(m.lost.map((x) => [x.kind, x.side, x.k]), [['space', 'ours', 'granie']]);
@@ -62,9 +63,31 @@ test('NU6. dwie karty, które się już znają, scalają się jak dotąd: ruszon
   assert.deepEqual(m.lost.map((x) => [x.kind, x.side]), [['space', 'theirs']]);
 });
 
-test('NU7. układ startowy poznaje się po miejscu okien, nie po ich numerach; przesunięta szczelina albo inna nazwa to już jego układ', () => {
+test('NU7. „nikt nie ruszył” mówi znak od założenia, a nie sam kształt; to, co okna dopisują same, znaku nie zdejmuje', () => {
   const s = swiezy(); for (const sp of s.spaces) assert.ok(S.startowy(sp), sp.id);
-  const a = clone(u(s, 'przeglad')); a.L.tree.r = 0.61; assert.equal(S.startowy(a), false);
-  const b = clone(u(s, 'przeglad')); b.name = 'Dom'; assert.equal(S.startowy(b), false);
-  const c = clone(u(s, 'przeglad')); c.preset = null; assert.equal(S.startowy(c), false);
+  const zm = (f) => { const x = clone(u(s, 'sciana')); f(x, Object.values(x.L.wins).find((w) => w.type === 'sciana')); return S.startowy(x); };
+  assert.equal(zm((x, w) => { w.st = { v: 2, size: 'a28', cards: { gra: { x: 1, y: 2 } }, notes: [], panele: { n: { w: 320, zw: true } } }; }), true, 'ściana sama ułożyła karty');
+  assert.equal(zm((x) => { delete x.start; }), false, 'układ sprzed znaku jest jego');
+  assert.equal(zm((x) => { x.L.tree.r = 0.61; }), false, 'zmiana ze starszej strony pod /dom/, która znaku nie zdejmuje');
+  assert.equal(zm((x, w) => { w.st = { notes: [{ id: 'n1' }] }; }), false, 'jego notatka na ścianie');
+  assert.equal(zm((x) => { x.purpose = 'do grania z bratem'; }), false);
+  assert.equal(zm((x) => { x.name = 'Dom'; }), false);
+});
+
+test('NU8. druga linia, 23 XII: jego treść nigdy nie ustępuje po cichu, po żadnej stronie', () => {
+  // komputer: tylko notatka na Ścianie; druga przeglądarka: gość ruszył okno w tej samej zakładce
+  const karta = (st, tekst) => ruszony(st, 'sciana', (sp) => { Object.values(sp.L.wins).find((w) => w.type === 'sciana').st = { notes: [{ id: tekst, x: 0, y: 0, w: 9, h: 9 }] }; });
+  const notatki = (st) => Object.values(u(st, 'sciana').L.wins).flatMap((w) => (w.st.notes || []).map((n) => n.id));
+  const a = spotkanie(bezOkna(swiezy(), 'sciana'), karta(swiezy(), 'komputer'));
+  assert.deepEqual(notatki(a.st), ['komputer']); assert.deepEqual(a.lost.map((x) => [x.side, x.k]), [['ours', 'sciana']]);
+  // gość przypiął notatkę, a kształtu nie ruszył; w domu też jego ściana
+  const b = spotkanie(karta(swiezy(), 'telefon'), karta(swiezy(), 'komputer'));
+  assert.deepEqual(notatki(b.st), ['komputer']); assert.deepEqual(notatki({ spaces: [JSON.parse(b.lost[0].v)] }), ['telefon'], 'notatka gościa leży w tym, co idzie do kopii');
+  // „Po co ten układ” na komputerze; gość zamknął okno w tej zakładce
+  const c = spotkanie(bezOkna(swiezy(), 'projekt'), ruszony(swiezy(), 'projekt', (sp) => { sp.purpose = 'cel'; }));
+  assert.equal(u(c.st, 'projekt').purpose, 'cel'); assert.equal(c.lost.length, 1);
+  // stan w domu sprzed znaku: wszystko jest jego
+  const stary = swiezy(); for (const sp of stary.spaces) delete sp.start;
+  const d = spotkanie(bezOkna(swiezy(), 'przeglad'), stary);
+  assert.deepEqual(okna(d.st, 'przeglad'), okna(stary, 'przeglad')); assert.deepEqual(d.lost.map((x) => x.k), ['przeglad']);
 });
