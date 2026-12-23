@@ -9,6 +9,7 @@ import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
 import { chceStrony } from './strona-rzeczy.mjs';
+import { ADRES_PRACY, ADRES_PRACY_WEWN, PRZEDROSTEK as POKOJ } from './pokoj.mjs';
 import { CIALO_DRZWI_NAJWYZEJ, ADRES_SESJI_WEWN } from './drzwi-http.mjs';
 import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
 import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, ADRES_MCP, CIALO_AGENTOW_NAJWYZEJ, KLUCZ_DOSTEPU, metadaneZasobu, metadaneSerwera } from './agenci.mjs';
@@ -206,6 +207,32 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   return obiektMiejsca(env).fetch(dalej);
 }
 
+// /api/praca/<id>[/<część>]: praca na żywo (pokoj.mjs). GET czyta stan albo jedną część, POST zmienia, a połączenie WebSocket pod tym samym
+// adresem trzyma okno we wspólnej pracy. Dom mówi, kto przyszedł i co mu wolno, i dopiero z tą odpowiedzią Worker wpuszcza do pokoju:
+// pokój nie zna kluczy i wierzy tylko nagłówkom, które ta funkcja buduje od zera.
+async function praca(request, env, url, tozsamosc = null) {
+  if (!env.MIEJSCE) return json({ ok: false, blad: 'Miejsce nie jest podłączone (brak wiązania MIEJSCE)' }, 503);
+  const m = /^\/api\/praca\/([0-9a-z]{26})(?:\/(.*))?$/.exec(url.pathname);
+  if (!m) return json({ ok: false, blad: `adres pracy: ${ADRES_PRACY}<id>[/<część>]; id to rzecz siedlisko/1, a część nazywa się tak samo jak w linku (/rzecz/<id>/drzewa/:d3/x)` }, 404);
+  const zywe = (request.headers.get('upgrade') || '').toLowerCase() === 'websocket', skad = request.headers.get('origin');
+  if (zywe && skad && skad !== url.origin) return json({ ok: false, blad: 'praca na żywo przyjmuje połączenia tylko ze strony tego domu' }, 403);
+  if (request.method !== 'GET' && request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
+  let kto = '', pos = '';
+  if (tozsamosc && typeof tozsamosc.kto === 'string') kto = tozsamosc.kto;
+  else if (maTozsamosc(request)) {
+    const k = await ktoTo(request, env, opcjeKto(env));
+    if (!k.ok && (request.headers.has('authorization') || k.status === 403)) return json({ ok: false, blad: k.blad }, k.status);
+    if (k.ok) { kto = k.kto; pos = k.poswiadczenie || ''; }
+  }
+  const zDomu = await obiektMiejsca(env).fetch(new Request('https://miejsce' + ADRES_PRACY_WEWN + '?id=' + m[1], { headers: new Headers({ 'x-wewnetrzne': 'tak', 'x-kto': kto, 'x-origin': url.origin, ...(pos ? { 'x-sesja-pos': String(pos).slice(0, 256) } : {}) }) }));
+  const p = await zDomu.json().catch(() => null);
+  if (!p || p.ok !== true) return json({ ok: false, blad: (p && p.blad) || 'dom nie odpowiedział' }, zDomu.status >= 400 ? zDomu.status : 502);
+  const n = new Headers({ 'x-kto': p.kto || '', 'x-imie': encodeURIComponent(p.imie || ''), 'x-pisze': p.pisze ? 'tak' : 'nie', 'x-wlasciciel': p.wlasciciel ? 'tak' : 'nie', 'x-wersja': String(p.wersja || 0), 'x-origin': url.origin, ...(pos ? { 'x-pos': String(pos).slice(0, 256) } : {}) });
+  if (zywe) n.set('upgrade', 'websocket');
+  let cialo; if (request.method === 'POST') { cialo = await cialoZGranica(request, 1024 * 1024); if (cialo === null) return json({ ok: false, blad: 'ciało może mieć najwyżej 1 MB' }, 413); if (cialo === undefined) return json({ ok: false, blad: ZLE_KODOWANIE.blad }, 400); }
+  return env.MIEJSCE.get(env.MIEJSCE.idFromName(POKOJ + m[1])).fetch(new Request('https://pokoj/czesc/' + (m[2] || ''), { method: request.method, headers: n, body: cialo }));
+}
+
 // Opis dla programów agentów (9 XII 2026, agenci.mjs): skąd wziąć klucz do /mcp (RFC 9728) i jak przebiega zgoda
 // (RFC 8414). Czyste dane bez Miejsca; czyta je każdy adres, bo program pyta o nie, zanim cokolwiek ma.
 const OPIS_ZASOBU = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource' + ADRES_MCP];
@@ -220,10 +247,11 @@ const worker = {
       return json(OPIS_ZASOBU.includes(url.pathname) ? metadaneZasobu(url.origin) : metadaneSerwera(url.origin), 200, CORS_MCP);
     }
     if (url.pathname === ADRES_MCP) {
-      const wewnetrzny = (r, kto) => { const u = new URL(r.url); return doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
+      const wewnetrzny = (r, kto) => { const u = new URL(r.url); return u.pathname.startsWith(ADRES_PRACY) ? praca(r, env, u, { kto }) : doSrodowiska(u.pathname) ? srodowisko(r, env, u, { kto }) : json({ blad: 'wtyczka woła tylko drzwi środowiska' }, 404); };
       return obsluzMcp(request, env, { ktoTo, opcje: opcjeKto(env), wewnetrzny });
     }
     if (request.method === 'OPTIONS' && Z_PROGRAMOW.includes(url.pathname)) return new Response(null, { status: 204, headers: PREFLIGHT });
+    if (url.pathname.startsWith(ADRES_PRACY)) return praca(request, env, url);
     if (doSrodowiska(url.pathname)) return srodowisko(request, env, url);
     if (url.pathname === '/dom' || url.pathname.startsWith('/dom/')) return dom(url, env);
     if (url.pathname === '/api/zdrowie') {

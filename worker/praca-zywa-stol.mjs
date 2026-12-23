@@ -9,6 +9,8 @@ import * as ZS from '../public/praca-zywa.mjs';
 const { zKlockami } = await import(process.env.PRACA_PACZKA || './klocki-goscia.mjs');
 
 const twarz = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+// Pokój (52h-pokoj.js) bez połączenia: stół sprawdza stronę samą w sobie, a wspólną pracę sprawdza pokoj.test.mjs na prawdziwych połączeniach
+export const POKOJ = (() => { const t = readFileSync(new URL('../twarz/jaskinia/52h-pokoj.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = t.indexOf('/* <zywa-pokoj>'), j = t.indexOf('/* </zywa-pokoj> */'); if (i < 0 || j < i) throw new Error('nie ma części zywa-pokoj'); return 'var WebSocket, setInterval = () => 0, guestNow = () => null;\n' + t.slice(i, j) + '\n'; })();
 const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> */'));
 const SCAL = twarz.slice(twarz.indexOf('/* <zywa-scal>'), twarz.indexOf('/* </zywa-scal> */'));
 export const WSTAWKI = [...zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>').matchAll(/<script id="(jaskinia-okno|jaskinia-praca)">([\s\S]*?)<\/script>/g)].map((m) => m[2]);
@@ -22,7 +24,7 @@ export function jaskinia({ zwloka = () => 0, dysk = new Map(), ostatnia = null }
     zywaCzytaj: async (k) => { if (dysk.get(k) === 'zepsuty') throw new Error('nie oddaje'); return dysk.has(k) ? structuredClone(dysk.get(k)) : null; }, zywaNieOdczytana: (e, err) => slowa.push(err.message),
     zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu) return; const dw = dysk.get(p.klucz); if (dw && dw.kiedy > p.kiedy) S.zywaScal(p, structuredClone(dw)); p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.kiedy = Math.max(Zegar.now(), p.kiedy + 1); dysk.set(p.klucz, structuredClone(S.zywaRekord(p, p.kiedy))); p.brudna = false; },
     liveTalk(e, m) { const kopia = structuredClone({ jaskinia: 1, ...m }); leci++; e.kolejka = e.kolejka.then(() => chwila(zwloka())).then(() => { leci--; e.daj(kopia); }); } };
-  const S = new Function(...Object.keys(g), CZESC + SCAL + '\nreturn { zywaRekord, zywaUklad, zywaScal, zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), POKOJ + CZESC + SCAL + '\nreturn { zywaRekord, zywaUklad, zywaScal, zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
   // jedno okno: własny świat (vm) z wstawkami domu i kodem autora
   function okno(id, kod, st = {}) {
     L.wins[id] = { st }; const slucha = {}, bledy = [];

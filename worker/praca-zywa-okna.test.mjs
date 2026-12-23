@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { jaskinia, NARZEDZIE, reka, stan, chwila } from './praca-zywa-stol.mjs';
 import { PRZYKLAD, UMOWA_PRACY } from './umowa-praca.mjs';
 import { umowaOkna } from './opis.mjs';
@@ -169,4 +170,51 @@ test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structu
   reka(a, () => a.p.zmien((s) => { s.klocki.find((k) => k.id === 'k2000').x = -1; })); assert.deepEqual([a.p.stan.klocki[2000].x, a.p.stan.klocki[1999] === s0.klocki[1999], s0.klocki[2000].x], [-1, true, 2000]);
   reka(a, () => vm.runInContext("p.zmien('Powielony', (s) => { const k = structuredClone(s.klocki[7]); k.id = 'nowy'; s.klocki.push(k); s.wybrany = structuredClone({ kto: s.klocki[8] }).kto.id; })", a)); await J.spokoj();
   assert.deepEqual([a.bledy, { ...a.p.stan.klocki.at(-1) }, a.p.stan.wybrany, J.S.zywaTeraz().d.stan.klocki.length], [[], { id: 'nowy', x: 7, barwa: '#ffffff' }, 'k8', 4001]);
+});
+
+test('ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędzie działa dalej', async () => {
+  const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'L', poczatki: { moc: 1 }, opisy: {}, poczatek: { n: 2 } });"); await a.gotowe; await J.spokoj();
+  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora']]);
+});
+
+// „Pod ręką” naprawdę, na tyle strony, ile jej trzeba, żeby narysowała części
+const PANEL = /<script>([\s\S]*)<\/script>/.exec(readFileSync(new URL('../public/narzedzia/pod-reka/guest.html', import.meta.url), 'utf8'))[1];
+function panel(J) {
+  const el = (tag) => ({ tag, children: [], dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: '', setAttribute() {}, append(...d) { this.children.push(...d); }, replaceChildren(...d) { this.children = d; } });
+  const main = el('main'), inne = new Map([['#m', main]]), w = J.okno('r', 'await new Promise(r => { start = r; });');
+  Object.assign(w.document, { createElement: el, querySelector: (s) => (s === '#m :active' ? null : inne.get(s) || inne.set(s, el(s)).get(s)), querySelectorAll: () => [], body: el('body'), hasFocus: () => false });
+  w.requestAnimationFrame = (f) => setTimeout(f, 0); vm.runInContext(PANEL, w);
+  const slowa = (x) => (typeof x === 'string' ? [x] : x.children.length ? x.children.flatMap(slowa) : x.textContent ? [x.textContent] : []);
+  return { w, napisy: () => slowa(main) };
+}
+
+test('ZO19. „Pod ręką” odróżnia rzeczy z jednej listy (imię albo numer) i nie pisze zer po przecinku', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ drzewa: [{ id: 'x', wys: 1 }, { id: 'y', wys: 0.5 }, { id: 'z', nazwa: 'Dąb', wys: 20 }], bez: [{ id: 'q', n: 0 }] }, 'Las', "{ drzewa: { nazwa: 'Drzewa' }, 'drzewa.wys': { nazwa: 'Wysokość', od: 0, do: 20, krok: 0.001 } }")); await a.gotowe; J.dotknij('a');
+  const r = panel(J); await J.spokoj(); await new Promise((q) => setTimeout(q, 20)); const n = r.napisy();
+  assert.deepEqual(r.w.bledy, []);
+  assert.deepEqual(n.filter((x) => /^(Drzewa|Dąb)/.test(x)), ['Drzewa', 'Drzewa 1', 'Drzewa 2', 'Dąb']);
+  assert.deepEqual(n.filter((x) => /^\d+(,\d+)?$/.test(x)), ['3', '1', '0,5', '20', '1', '1', '0']); // długość listy, trzy wysokości, długość drugiej, numer rzeczy bez opisu, zero
+});
+
+test('ZO20. umowa radzi trzymać w stanie samą wartość rzeczy wybranej, nie tylko jej id, i dalej jest krótka', () => {
+  const u = UMOWA_PRACY.join('\n');
+  assert.match(u, /wybrane[^\n]*samą wartość[^\n]*kolor: "#rrggbb"[^\n]*nie tylko id/); assert.ok(u.length < 7000, String(u.length));
+});
+
+// dwa narzędzia na jedną scenę, każde ze swoim imieniem (gosc): właściciel pracy i to, które otwiera ją drugie
+const LAMPA = (opis) => `window.p = await jk.praca({ nazwa: 'Lampa', poczatek: { moc: 0.5 }, opis: ${opis} });`;
+const SCENA = (opis) => `window.p = await jk.praca({ nazwa: 'Niebo', format: 'niebo/1', czyta: ['niebo/1'], poczatek: { wys: 0 }, opis: ${opis} });`;
+for (const [kiedy, swoj, drugi, przed, po] of [
+  ['ma swój zakres', '{ wys: { od: 0, do: 90 } }', '{ wys: { od: 0, do: 1000 } }', 45, 90],
+  ['nie mówi o tej części nic', '{}', '{ wys: { od: 0, do: 90, krok: 10 } }', 0.5, 1],
+]) test('ZO21. właściciel pracy ' + kiedy + ': drugie narzędzie z innym zakresem nie zmienia skali połączenia', async () => {
+  const dysk = new Map(), J = jaskinia({ dysk }), a = J.okno('a', LAMPA('{ moc: { od: 0, do: 1 } }')), b = J.okno('b', SCENA(swoj)); J.LIVE.get('b').gosc = { id: 'niebo' }; await a.gotowe; await b.gotowe;
+  J.dotknij('b'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; await r.p.polacz({ klucz: J.LIVE.get('a').zywa, adres: ['moc'] }, ['wys']); await J.spokoj();
+  assert.equal(stan(b).wys, przed);
+  const c = J.okno('c', SCENA(drugi), { ...J.L.wins.b.st }); J.LIVE.get('c').gosc = { id: 'inne' }; await c.gotowe; await J.spokoj();
+  assert.deepEqual([stan(b).wys, stan(c).wys], [przed, przed], 'samo otwarcie niczego nie przestawia');
+  J.dotknij('a'); reka(a, () => a.p.zmien((s) => { s.moc = 1; })); await J.spokoj(); assert.equal(stan(b).wys, po);
+  // i po odświeżeniu strony
+  await new Promise((q) => setTimeout(q, 300)); const J2 = jaskinia({ dysk }), a2 = J2.okno('a', LAMPA('{ moc: { od: 0, do: 1 } }'), { ...J.L.wins.a.st }), c2 = J2.okno('c', SCENA(drugi), { ...J.L.wins.c.st }); J2.LIVE.get('c').gosc = { id: 'inne' }; await a2.gotowe; await c2.gotowe;
+  J2.dotknij('a'); reka(a2, () => a2.p.zmien((s) => { s.moc = 0.5; })); await J2.spokoj(); assert.deepEqual([stan(c2).wys, a2.bledy, c2.bledy], [przed, [], []]);
 });

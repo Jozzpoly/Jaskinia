@@ -310,7 +310,7 @@ function rzeczPodAdresem(w, request, ogonAdresu, { kto, origin, surowo, obraz })
   const o = rz ? ogonRzeczy(w, rz, a) : a ? ogon(a) : '';
   // link w tekście prowadzi dokładnie tam, gdzie stoi czytający: przekazany dalej nie gubi dawnej wersji ani części (próba Astry, 23 XII)
   const jest = !rz || !a.wersja || a.wersja === rz.wersja || !!w.wersja(rz.id, a.wersja);
-  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, czesc: a.czesc, link: origin + '/rzecz/' + (jest ? o : ogonRzeczy(w, rz, { miejsce: a.miejsce, czesc: a.czesc })), calosc: origin + '/rzecz/' + ogonRzeczy(w, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
+  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, czesc: a.czesc, link: origin + '/rzecz/' + (jest ? o : ogonRzeczy(w, rz, { okno: a.okno, miejsce: a.miejsce, czesc: a.czesc })), calosc: origin + '/rzecz/' + ogonRzeczy(w, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
   if (!strona || !a) return tekst(t, rz ? 200 : 404);
   // Rzecz zamknięta dla czytającego też prowadzi do Jaskini: tam właściciel wejdzie swoim kluczem, a gość przeczyta, dlaczego jej nie widzi.
   const { html, csp } = stronaRzeczyHtml({ ogon: o, tytul: rz ? w.tytul(rz) : '', rodzaj: rz ? rz.rodzaj : '', opis: rz ? rz.cechy.opis || rz.cechy.tresc || '' : 'Tej rzeczy nie ma albo leży w obszarze zamkniętym dla gości.', tekst: t, obraz: maObraz(rz), origin });

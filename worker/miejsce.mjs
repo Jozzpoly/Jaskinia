@@ -337,6 +337,9 @@ export class Rdzen {
     this._meta.set(klucz, wartosc);
     return wartosc;
   }
+  metaZ(poczatek) { // wszystkie wpisy o tym początku: [klucz, wartość]
+    return this.sql.exec('SELECT klucz, wartosc FROM meta WHERE klucz >= ? AND klucz < ?', poczatek, poczatek + '\uffff').toArray().map((w) => [w.klucz, w.wartosc]);
+  }
   ustawMeta(klucz, wartosc) {
     this.sql.exec(`INSERT INTO meta (klucz, wartosc) VALUES (?, ?) ON CONFLICT(klucz) DO UPDATE SET wartosc = excluded.wartosc`, klucz, String(wartosc));
     this._meta ??= new Map();

@@ -66,7 +66,8 @@ let p, zrodlo = null, szkielet = '', pola = new Map(), zwiniete = new Map();
 
 const klucz = (s) => JSON.stringify(s), wSrodku = (o, s) => s.reduce((x, k) => (x == null ? undefined : x[k]), o);
 const opisOf = (s) => p.opis[s.filter((k) => typeof k === 'string').join('.')] || {};
-const nazwaOf = (s) => { const o = opisOf(s); if (o.nazwa) return o.nazwa; const k = s[s.length - 1]; if (typeof k !== 'number') return lad(k); const e = wSrodku(p.stan, s); return (e && (e.nazwa || e.id)) || String(k + 1); };
+// rzecz z listy ma ten sam opis co lista, więc odróżnia ją własne imię, a bez niego numer: „Drzewa 2”
+const nazwaOf = (s) => { const o = opisOf(s), k = s[s.length - 1]; if (typeof k !== 'number') return o.nazwa || lad(k); const e = wSrodku(p.stan, s); return (e && typeof e.nazwa === 'string' && e.nazwa) || (o.nazwa ? o.nazwa + ' ' : '') + (k + 1); };
 // „Mech · Barwa podstawowa”, a nie jedno z sześciu tych samych słów
 const pelnaNazwa = (s) => { let czyje = ''; for (let i = 1; i < s.length; i++) if (typeof s[i - 1] === 'number') { const e = wSrodku(p.stan, s.slice(0, i)); if (e && typeof e.nazwa === 'string') czyje = e.nazwa + ' · '; } return czyje + nazwaOf(s); };
 const ustaw = (s, v, nazwa) => p.zmien(nazwa || null, (x) => { wSrodku(x, s.slice(0, -1))[s[s.length - 1]] = v; });
@@ -77,7 +78,7 @@ function zakres(s, v) {
   const m = Math.abs(v), g = m <= 1 ? 1 : m <= 10 ? 10 : Math.pow(10, Math.ceil(Math.log10(m))); // bez opisu: najbliższa dziesiątka, i można z niej wyjść
   return { od: v < 0 ? -g : 0, do: g, krok: Number.isInteger(v) && m >= 2 ? 1 : g / 200, swoj: false };
 }
-const pisz = (v, krok) => { const m = Math.max(0, Math.min(4, Math.ceil(-Math.log10(krok || 0.01) - 1e-9))); return v.toFixed(m).replace('.', ','); };
+const pisz = (v, krok) => { const m = Math.max(0, Math.min(4, Math.ceil(-Math.log10(krok || 0.01) - 1e-9))); const t = v.toFixed(m); return (m ? t.replace(/\.?0+$/, '') : t).replace(/^-0$/, '0').replace('.', ','); }; // „1,000” czyta się po polsku jak tysiąc
 
 function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pisanie, Shift jest dokładny
   const pas = el('div', { class: 'pas' }), wr = el('span', { class: 'wr' }), pole = el('div', { class: 'pole liczba', tabindex: '0', role: 'slider', 'aria-label': nazwaOf(s) }, pas, el('span', { class: 'nz' }, nazwaOf(s)), wr);
@@ -107,14 +108,14 @@ function kontrolka(s, v) {
   i.oninput = () => ustaw(s, i.value); if (!dlugi) i.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') i.blur(); }; // po Enterze klawisze wracają do Jaskini, razem z Ctrl+Z
   pokaz(v); return { pole: dlugi ? i : el('div', { class: 'pole' }, nz, i), pokaz };
 }
-const otwarta = (s, r, ile) => { const k = klucz(s); return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 : ile <= 6; };
-function czesc(s, v) {
+const otwarta = (s, r, ile) => { const k = klucz(s); return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 && ile <= 40 : ile <= 6; }; // mapa z tysiącem kolumn nie zasypie pory dnia
+function czesc(s, v) { if (opisOf(s).ukryj) return null;
   const r = rodzaj(v);
   if (r === 'inne') return null;
   if (r === 'grupa' || r === 'lista') {
     // własne id rzeczy z listy jest dla Jaskini, nie dla oka
     const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), wn = el('div'), otw = otwarta(s, r, wpisy.length), k = klucz(s);
-    const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
+    const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' || wpisy.length > 40 ? String(wpisy.length) : '')), wn); let jest = false;
     d.dataset.s = k; const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
     d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
   }

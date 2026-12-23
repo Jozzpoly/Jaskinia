@@ -40,8 +40,9 @@ function adresOkna(id) {
 }
 /* a living work: in the house, or a version of somebody's he looks at, or not in the house yet */
 function adresZywej(p, okno) {
-  if (p.dom && !p.dom.odlozona) return { id: p.dom.id, nazwa: p.dom.nazwa || p.nazwa };
-  if (p.zrodlo) return { id: p.zrodlo.id, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
+  const n = ((LIVE.get(okno) || {}).gosc || {}).id, w = n && p.gosc && n !== p.gosc ? { okno: n } : {}; // seen in another tool than the one it was made in: the link opens that tool
+  if (p.dom && !p.dom.odlozona) return { id: p.dom.id, ...w, nazwa: p.dom.nazwa || p.nazwa };
+  if (p.zrodlo) return { id: p.zrodlo.id, ...w, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
   return p.gosc && zywaMoja() ? { zostaw: okno, nazwa: p.nazwa } : null;
 }
 /* a link carries a version only when it is not the newest one: he who gives a link to what stands today means the thing, also tomorrow */
@@ -139,10 +140,13 @@ async function rzeczZAdresu(ogon) {
 }
 const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
 /* the card from the first moment of the page (ladowanie.mjs) goes when the window under it has something to show */
-function zdejmijKartke(okno, raz = 0) {
+function zdejmijKartke(okno, od = Date.now()) {
   const k = document.getElementById('kartka-rzeczy'); if (!k) return;
-  const f = okno && RT.get(okno)?.body.querySelector('iframe');
-  if (f && f.dataset.gotowe !== '1' && raz < 30) { setTimeout(() => zdejmijKartke(okno, raz + 1), 80); return; }
+  // as soon as the tool holds the work or has said hello; one that says nothing gets a moment after it has loaded. By the clock, not by counting:
+  // a browser that slows the page's timers down kept the card for half a minute over a work that already stood under it (23 Dec, at his address)
+  const f = okno && RT.get(okno)?.body.querySelector('iframe'), e = okno && LIVE.get(okno), minelo = Date.now() - od;
+  const stoi = !f || !e || !!e.zywa || !!e.hello || f.dataset.gotowe === '1' || (e.loads && minelo > 600);
+  if (!stoi && minelo < 2400) { setTimeout(() => zdejmijKartke(okno, od), 60); return; }
   k.classList.add('idzie'); setTimeout(() => k.remove(), 220);
 }
 const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
@@ -167,18 +171,18 @@ const RZECZ_OTWIERA = {
   async siedlisko(r, a) {
     await Promise.all([readGuests(), praceCzytaj(true)]);
     const p = praceLista().find(x => x.id === r.id); if (!p) return null;
-    const dawna = a.wersja && a.wersja !== p.wersja;
+    const dawna = a.wersja && a.wersja !== p.wersja, narz = id => ((LIVE.get(id) || {}).gosc || {}).id;
     if (!dawna) {
-      const stoi = allIds().find(id => { const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? !!z.dom && z.dom.id === r.id : x && x.id === r.id && !L.wins[id].st.oglad; });
+      const stoi = allIds().sort((x, y) => (narz(y) === (a.okno || p.gosc)) - (narz(x) === (a.okno || p.gosc))).find(id => { if (a.okno && narz(id) !== a.okno) return false; const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? (z.dom || z.zrodlo && !z.zrodlo.dawna && z.zrodlo || {}).id === r.id && !L.wins[id].st.oglad : x && x.id === r.id && !L.wins[id].st.oglad; });
       if (stoi) return naWierzch(stoi);
-      const g = guestNow(p.gosc);
-      if (p.jego && miejsceJa === true && g) { // his own work: he goes on where he stopped, and it is not a copy
+      const g = (a.okno && guestNow(a.okno)) || guestNow(p.gosc);
+      if (miejsceJa === true && g && (p.jego || !p.z)) { // his house: he comes into the work itself, whoever made it; a version laid beside another one he looks at
         const zywa = await zywaKluczDomu(p.gosc, r.id), typ = typNarzedzia(g);
         rememberLive(g.url, g.tytul, null, g);
         return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });
       }
     }
-    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null);
+    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null, a.okno);
   },
   wersja(r) {
     const n = Object.keys(R).find(x => B.versionsOf(R[x]).some(v => v.id === r.id || v.commit === r.cechy.commit)), v = n && B.versionsOf(R[n]).find(x => x.id === r.id || x.commit === r.cechy.commit);

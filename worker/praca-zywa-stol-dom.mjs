@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as ZS from '../public/praca-zywa.mjs';
 import { Miejsce } from './miejsce-do.mjs';
 import { sqlZNode } from './sql-node.mjs';
+import { POKOJ } from './praca-zywa-stol.mjs';
 const plik = (n) => readFileSync(new URL('../twarz/jaskinia/' + n, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const miedzy = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error('nie ma: ' + a); return t.slice(i, j); };
 const F = plik('52f-zywa-praca.js'), G = plik('52g-zywa-w-domu.js'), B = plik('52b-prace.js');
@@ -45,7 +46,7 @@ export function strona(D, Z, okna, { dysk = new Map(), kto = 'jozz' } = {}) {
     fetch: async (...a) => { wLocie++; try { return await g.zapytaj(...a); } finally { wLocie--; } },
     zapytaj: async (u, o = {}) => { const s = String(u).slice(ADRES.length), post = o.method === 'POST'; if (D.milczy) throw new Error('sieć'); if (post) { D.prob++; S0.wysylka.push(JSON.parse(o.body)); } else D.czytan++; const z0 = post ? D.zmian() : 0, r = await D.zad(kto, s, post ? o.body : undefined); if (post) D.wierszyZap += D.zmian() - z0;
       if (post) { const d = await r.clone().json().catch(() => ({})); if (d.ok && !d.powtorzone) { D.zapisy.push({ t: Z.t, bajtow: o.body.length }); Promise.resolve().then(D.akt); } if (D.zgub > 0) { D.zgub--; throw new Error('odpowiedź zginęła'); } } return r; } };
-  const S = new Function(...Object.keys(g), KOD + '\nreturn { ZYWE, zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaPolacz, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaScal, zywaSluchajDomu, zywaZDomuRaz, zywaSilnik, zywaZamek, zywaOddajSilnik, zywaSilnikZyje };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), POKOJ + KOD + '\nreturn { ZYWE, zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaPolacz, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaScal, zywaSluchajDomu, zywaZDomuRaz, zywaSilnik, zywaZamek, zywaOddajSilnik, zywaSilnikZyje };')(...Object.values(g));
   Object.assign(S0, { S, ZYWE: S.ZYWE, otworz: (id, pocz, nazwa = 'Praca', opis = {}) => S.zywaOtworz(LIVE.get(id), { poczatek: pocz, nazwa, opis }), akt: () => S.zywaSluchajDomu(),
     // zmiana narzędzia: człowiek (domyślnie) albo jego zegar
     zmien: (p, f, o = {}) => { const n = kopia(p.d.stan); f(n); const l = ZS.roznica(p.d.stan, n); return l.length ? S.zywaZmiana(p, l, o.samo ? { samo: true } : { nazwa: o.nazwa || '', ciag: Math.random() + '' }) : null; },
