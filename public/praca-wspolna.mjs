@@ -58,7 +58,7 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   let pd = dokument(przemianuj({ granice: GRANICE, ...(zapis || {}) }, tu)), sd, nr = n, lot = null, obce = false, kolejka = czeka.map((x) => ({ ...x })), potw = [];
   const opis = ({ kto = 'ja', kiedy = 0, ciag = null, samo = false, po = false, skad = null, obok = null }) => ({ kto, kiedy, ciag, samo, po, skad, obok });
   // dalszy ciąg tego samego gestu (albo tej samej maszyny), którego początek jeszcze nie wyszedł: pójdzie razem z nim jako jeden ruch
-  const ciagDalszy = (x) => { const o = kolejka[kolejka.length - 1]; return o && o.co === 'zmien' && !!o.samo === !!x.samo && o.kto === x.kto && !o.obok && !x.obok && !x.skad && (x.samo || (x.ciag !== null && o.ciag === x.ciag && !!o.po === !!x.po)) ? o : null; };
+  const ciagDalszy = (x) => { const o = kolejka[kolejka.length - 1]; return o && !o.n && o.co === 'zmien' && !!o.samo === !!x.samo && o.kto === x.kto && !o.obok && !x.obok && !x.skad && (x.samo || (x.ciag !== null && o.ciag === x.ciag && !!o.po === !!x.po)) ? o : null; };
   function zapamietaj(x) { const o = ciagDalszy(x); if (o) { o.b = x.b; o.nazwa = x.nazwa; o.kiedy = x.kiedy; } else kolejka.push(x); }
   function zmien(o) {
     const x = opis({ ...o, ciag: o.ciag == null ? null : k + ':' + o.ciag }), t = ciagDalszy(x), i = x.samo ? null : t ? t.i : o.i || k + '.' + ++nr, a = sd.stan, r = sd.zmien({ ...o, ciag: x.ciag, i });
@@ -97,7 +97,7 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     if (!pisze || lot) return null; let puste = false;
     while (kolejka.length) {
       const x = kolejka.shift(), latka = x.co === 'zmien' ? roznica(x.a, x.b) : null; if (latka && !latka.length && !x.obok) { puste = true; continue; } // gest wrócił tam, skąd wyszedł
-      lot = { ...x, n: ++nr }; obce = false;
+      lot = { ...x, n: ++nr, zk: k }; obce = false; // zk: które okno wysłało; numer znaczy coś tylko razem z nim
       if (!latka) return { co: x.co, n: nr, w, ...imieKroku(x), ...(x.razem ? { razem: true } : {}) };
       return { co: 'zmien', n: nr, w, latka, nazwa: x.nazwa, kiedy: x.kiedy, ciag: x.ciag, ...(x.i ? { i: x.i } : {}), ...(x.samo ? { samo: true } : {}), ...(x.po ? { po: true } : {}), ...(x.kto !== 'ja' && !x.samo ? { kto: x.kto } : {}), ...(x.skad ? { skad: x.skad } : {}), ...(x.obok ? { obok: x.obok } : {}) };
     }
@@ -109,7 +109,7 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   function zDomu(r) {
     if (r.w <= w) return { delta: [] };
     if (r.w !== w + 1) return { luka: true };
-    const o = wykonaj(pd, r, tu), moj = !!lot && r.k === k && r.n === lot.n; w = r.w;
+    const o = wykonaj(pd, r, tu), moj = !!lot && (r.moj !== undefined ? r.moj === lot.n : r.k === k && r.n === lot.n); w = r.w;
     if (moj) potw.push({ ...lot, w }); if (r.trwale) zapisane(r.trwale);
     const czysto = moj && !obce && kolejka.length; if (moj) lot = null; else obce = true;
     return { delta: czysto ? [] : przebuduj(), krok: o && o.krok, kto: tu(r.kto), moj }; // czysto: wszedł tak, jak go wysłałem, a za nim idą już następne
@@ -118,26 +118,29 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
   function odmowa(nrRuchu) { if (!lot || lot.n !== nrRuchu) return []; lot = null; return przebuduj(); }
   // wejście od nowa: stan domu jest podłożem, a na nim stają jeszcze raz moje ruchy, których dom nie ma. ost: numer ostatniego mojego, który ma.
   // Które ma, ale jeszcze nie w bazie, trzymam dalej: obiekt domu może paść, zanim je zapisze
+  // ost: { imię okna: numer }, bo ruch w drodze mógł wysłać poprzednik tego okna, zanim stronę odświeżono
   function odNowa(z, nw, ost = 0, trwale = 0) {
-    const moje = [...potw, ...(lot ? [{ ...lot, w: nw }] : [])];
-    pd = dokument(przemianuj({ granice: GRANICE, ...z }, tu)); w = nw; lot = null; obce = false; potw = moje.filter((x) => x.n <= ost && x.w > trwale);
-    kolejka = [...moje.filter((x) => x.n > ost).map(({ n: _n, w: _w, ...x }) => x), ...kolejka];
+    const ma = (x) => x.n <= (typeof ost === 'number' ? (x.zk === k ? ost : 0) : (ost && ost[x.zk]) || 0), moje = [...potw, ...(lot ? [{ ...lot, w: nw }] : []), ...kolejka.filter((x) => x.n).map((x) => ({ ...x, w: nw }))];
+    pd = dokument(przemianuj({ granice: GRANICE, ...z }, tu)); w = nw; lot = null; obce = false; potw = moje.filter((x) => ma(x) && x.w > trwale);
+    kolejka = [...moje.filter((x) => !ma(x)).map(({ n: _n, w: _w, zk: _z, ...x }) => x), ...kolejka.filter((x) => !x.n)];
     return przebuduj();
   }
   const zapisane = (trwale) => { potw = potw.filter((x) => x.w > trwale); };
   return { zmien, cofnij, ponow, przyjmij, doWyslania, zDomu, odmowa, odNowa, zapisane,
     znak: () => sd.znak(), odChwili: (z) => sd.odChwili(z), scal: (z, od, maJuz) => sd.scal(z, od, maJuz), zapis: () => sd.zapis(), wyrownaj() {},
     // co odłożyć w przeglądarce, żeby po zamknięciu bez sieci nic nie zginęło; wraca przez uczestnik({ …pamiec })
-    pamiec: () => ({ w, n: nr, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, n: _n, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)) }),
-    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, set ja(x) { ja = x; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
+    pamiec: () => ({ w, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)) }),
+    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, get dawne() { return [...new Set([...potw, ...(lot ? [lot] : []), ...kolejka].map((x) => x.zk).filter((x) => x && x !== k))].slice(0, 8); }, set k(x) { k = x; }, set ja(x) { ja = x; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
 }
 
 // Połączenie z pokojem, to samo dla strony i dla programu bez okna. Wita się, wysyła moje ruchy po jednym, po zerwaniu wraca samo i wnosi to, czego
 // dom nie ma. gniazdo(): nowe połączenie (WebSocket albo coś o tym samym kształcie); na: co ma się stać { stan(delta, skad), obecni(lista),
-// nie(powod), punkt(x), gdzie(x), silnik(), opis(o), wszedl(d), wyszedl(), odlozona() }.
+// nie(powod), punkt(x), gdzie(x), silnik(), opis(o), wszedl(d), wyszedl(), odlozona(), zamkniete() }.
 // Rytm: ręka najwyżej 25 razy na sekundę, zegar świata 10 razy, gdy ktoś patrzy, a gdy jestem sam, co 15 s: nikt go wtedy nie ogląda.
-export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t) }) {
-  let ws = null, gotowe = false, koniec = false, raz = 0, ostatni = 0, zegar = null, zegarO = 0, powrot = null, puls = null, slychac = 0, obecni = [], posiany = false, silnikMoj = null, silnikPytany = 0, numer = 0;
+// tajne: tylko tym słowem to samo okno zastępuje swoje martwe połączenie; samego k używać może każdy, kto je zobaczy w krokach.
+const losowe = () => Array.from({ length: 14 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.random() * 36 | 0]).join('');
+export function lacznik({ gniazdo, k = losowe(), u, zasiew = null, na = {}, teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t) }) {
+  const tajne = losowe(); let ws = null, gotowe = false, koniec = false, raz = 0, ostatni = 0, zegar = null, zegarO = 0, powrot = null, puls = null, slychac = 0, obecni = [], posiany = false, silnikMoj = null, silnikPytany = 0, numer = 0;
   const powiedz = (co, ...a) => { try { if (na[co]) na[co](...a); } catch (e) { console.error(e); } };
   const mow = (o) => { try { ws.send(JSON.stringify(o)); return true; } catch { return false; } };
   const odstep = () => (!u.tylkoMaszyna ? 40 : obecni.length > 1 ? 100 : 15000);
@@ -147,7 +150,7 @@ export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => D
     if (kiedy > t) { if (zegar && zegarO <= kiedy) return; zdejmij(zegar); zegarO = kiedy; zegar = czekaj(() => { zegar = null; pchnij(); }, kiedy - t); return; }
     const m = u.doWyslania(); if (!m) return; ostatni = t; if (!mow({ t: 'ruch', ...m })) zerwane();
   }
-  function wejdz() { gotowe = false; mow({ t: 'wejdz', k }); }
+  function wejdz() { gotowe = false; mow({ t: 'wejdz', k, tajne, dawne: u.dawne }); }
   function slucham(tekst) {
     slychac = teraz(); if (tekst === 'pong') return; let d; try { d = JSON.parse(tekst); } catch { return; }
     if (d.t === 'jestes') {
@@ -170,7 +173,8 @@ export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => D
   }
   function zerwane(kod) {
     if (!ws && !kod) return; const byl = gotowe; ws = null; gotowe = false; silnikMoj = null; obecni = []; zdejmij(zegar); zegar = null; zdejmij(puls);
-    if (byl) { powiedz('wyszedl'); powiedz('obecni', []); } if (koniec || powrot || kod === 4000) return; // 4000: to samo okno weszło gdzie indziej
+    if (byl) { powiedz('wyszedl'); powiedz('obecni', []); } if (kod === 4003) { koniec = true; powiedz('zamkniete'); } if (koniec || powrot) return; // 4003: dom zamknął to przede mną
+    if (kod === 4000 || kod === 4001) { k = losowe(); u.k = k; } // moje imię zajął ktoś inny: wracam pod nowym, a ruchy pamiętają stare
     const za = Math.min(15000, 300 * 2 ** Math.min(raz++, 6)); powrot = czekaj(() => { powrot = null; otworz(); }, za);
   }
   function otworz() {
@@ -182,7 +186,7 @@ export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => D
   }
   otworz();
   return {
-    pchnij, get gotowe() { return gotowe; }, get obecni() { return obecni; },
+    pchnij, get k() { return k; }, get gotowe() { return gotowe; }, get obecni() { return obecni; },
     // czy zegar tego świata mam puszczać ja. Pytamy pokój raz, a po odmowie najwyżej co 3 s
     silnik() { if (!gotowe) return true; if (silnikMoj === null || (silnikMoj === false && teraz() - silnikPytany > 3000)) { silnikPytany = teraz(); if (silnikMoj === null) silnikMoj = false; mow({ t: 'silnik' }); } return silnikMoj === true; },
     oddajSilnik() { if (silnikMoj && gotowe) mow({ t: 'silnik', oddaje: true }); silnikMoj = null; },

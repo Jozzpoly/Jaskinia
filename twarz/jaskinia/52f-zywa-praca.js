@@ -192,7 +192,7 @@ async function zywaOtworz(e, d) {
   return p;
 }
 /* what is kept of a work in this browser */
-const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, k: ZYWA_K, ...p.u.pamiec() } : null) : p.pamiec || null, kiedy });
+const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, ...p.u.pamiec() } : null) : p.pamiec ? { ...p.pamiec, stad: undefined } : null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
 function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
 /* what a tool asks; the answer goes back under its question */

@@ -92,7 +92,7 @@ export function silnikPracy() {
       const cel = lk.find((o) => o.s.length === g + 1 && !ciecie(o));
       if (!cel) { if (!ma(x, k)) throw new Error('łatka nie pasuje: brak miejsca ' + lk[0].s.slice(0, g + 1).join('.')); y[k] = zastosuj(x[k], lk, g + 1); }
       else if (!ma(cel, 'j')) delete y[k];
-      else if (lista(y)) y[k] = cel.j; else y = wstawKlucz(y, k, cel.j, cel.po);
+      else if (lista(y)) y[Math.min(k, y.length)] = cel.j; /* poza końcem listy nie ma dziur: rzecz staje na końcu */ else y = wstawKlucz(y, k, cel.j, cel.po);
     }
     // od końca listy; w tym samym miejscu wstawione stoi przed usuniętym, a dwa wstawienia zostają w swojej kolejności
     const c = l.filter((q) => q.s.length === g && ciecie(q));
