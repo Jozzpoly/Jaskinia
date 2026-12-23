@@ -12566,6 +12566,7 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
+  const e0 = LIVE.get(id); if (e0) e0.rekaGdzieIndziej = false; // he came back to it by its bar or a key (rekaWOknie, 52-przyrzady.js)
   pasekAdresu(); // 59a-linki.js
   if (L.focus === id) return;
   const prev = L.focus;
@@ -14586,10 +14587,10 @@ function smallData(v) {
    between knows (worker/okno-goscia.mjs): it stamps every word of its tool with reka, over whatever the tool wrote there.
    A tool at its own address has no such page, so nobody can say for it that a hand was there, and it never acts in his name
    (second line, 23 Dec: by the old measure it wrote a need for him while his hand was in another window).
-   What stays: the browser remembers a hand for 5 s and does not say when it came, so for these few seconds after he has gone to
-   another window the tool he left may still act. Refusing it would refuse his own quick way back too. */
+   The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
+   tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
-function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
+function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.contentWindow === src) return e; return null; }
 function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)
@@ -14682,7 +14683,10 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
-  if (d.reka === true && zPosredniej(e)) e.rekaT = Date.now();
+  if (d.reka === true && zPosredniej(e)) {
+    if (d.type === 'dotyk') for (const x of LIVE.values()) x.rekaGdzieIndziej = x !== e; // his hand came into this window, so it is not in the others until it touches them again
+    if (!e.rekaGdzieIndziej) e.rekaT = Date.now();
+  }
   if (d.type === 'dotyk') { if (rekaWOknie(e) && L.wins[e.id]) { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); } return; } // his hand went straight from one frame into another
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)

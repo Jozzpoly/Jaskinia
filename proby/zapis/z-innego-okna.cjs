@@ -41,6 +41,10 @@ document.getElementById('b').onclick = () => { if (window.ID) zapisz(); else R.p
   // po ostatniej ręce w liście, bo tyle pamięta ją przeglądarka (a evaluate z próby sam liczy się jej za rękę)
   await fl.evaluate(() => { setTimeout(zapisz, 9800); }); await p.waitForTimeout(9000); await klik(gra); await p.waitForTimeout(2200); const przed = await wDomu();
   ok('lista nie zapisze niczego sama, gdy ręka jest w grze', (await uslyszalo()) === 'odmowa' && (await wDomu()) === przed, await wDomu());
+  // odszedł do gry chwilę po kliknięciu w liście: zapis, który lista robi potem własnym zegarem, już nie przechodzi, a jej następny prawdziwy klik tak
+  await klik(lista); await uslyszalo(); const po0 = await wDomu(); await fl.evaluate(() => { setTimeout(zapisz, 2600); }); await klik(gra); await p.waitForTimeout(2600);
+  ok('lista nie pisze sama także zaraz po tym, jak ręka z niej wyszła', (await uslyszalo()) === 'odmowa' && (await wDomu()) === po0, await wDomu());
+  await klik(lista); await p.waitForTimeout(900); const sl = await uslyszalo(); ok('a szybki powrót ręki do listy zapisuje od razu', sl === 'zapisane', sl);
   ok('strona bez błędów', bledy.length === 0, bledy.join(' | ')); await p.screenshot({ path: OUT + '/zapis-z-innego-okna.png' });
   await b.close(); console.log(wyn.filter(Boolean).length + '/' + wyn.length); process.exit(wyn.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error('PRÓBA PADŁA', e); process.exit(2); });
