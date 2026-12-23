@@ -181,7 +181,7 @@ async function zywaOtworz(e, d) {
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
-  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy); /* the scene keeps what this tool says of its parts, also when the tool is closed */ p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy, p.format); /* the scene keeps what this tool says of its parts, also when the tool is closed */ p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work

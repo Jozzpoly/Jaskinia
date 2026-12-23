@@ -16981,7 +16981,7 @@ async function zywaOtworz(e, d) {
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
-  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy); /* the scene keeps what this tool says of its parts, also when the tool is closed */ p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy, p.format); /* the scene keeps what this tool says of its parts, also when the tool is closed */ p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
@@ -17535,7 +17535,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
         if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
-        if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}); zywaCalosc(p); zywaGuziki(p, true);
+        if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaCalosc(p); zywaGuziki(p, true);
       },
       wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),
       nie: d => { if (d.spor) zywaPowiedzCofniete(p, { spor: { ...d.spor, kto: d.spor.kto === p.jaTu ? 'ja' : d.spor.kto }, krok: d.krok }); else if (d.powod) jtoast(p.nazwa + ': ' + d.powod, null, 6000); },

@@ -186,7 +186,7 @@ export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => D
     // czy zegar tego świata mam puszczać ja. Pytamy pokój raz, a po odmowie najwyżej co 3 s
     silnik() { if (!gotowe) return true; if (silnikMoj === null || (silnikMoj === false && teraz() - silnikPytany > 3000)) { silnikPytany = teraz(); if (silnikMoj === null) silnikMoj = false; mow({ t: 'silnik' }); } return silnikMoj === true; },
     oddajSilnik() { if (silnikMoj && gotowe) mow({ t: 'silnik', oddaje: true }); silnikMoj = null; },
-    gdzie: (x) => { if (gotowe && obecni.length > 1) mow({ t: 'gdzie', ...x }); }, opis: (kod, opis) => { if (gotowe) mow({ t: 'opis', kod, opis }); }, punkt: () => { if (gotowe) mow({ t: 'punkt' }); },
+    gdzie: (x) => { if (gotowe && obecni.length > 1) mow({ t: 'gdzie', ...x }); }, opis: (kod, opis, format) => { if (gotowe) mow({ t: 'opis', kod, opis, ...(format ? { format } : {}) }); }, punkt: () => { if (gotowe) mow({ t: 'punkt' }); },
     zaraz() { zdejmij(powrot); powrot = null; raz = 0; if (!ws) otworz(); else if (gotowe) { ostatni = 0; pchnij(); } },
     zamknij() { koniec = true; ostatni = 0; const m = gotowe && !u.wDrodze ? u.doWyslania() : null; if (m) mow({ t: 'ruch', ...m }); for (const x of [zegar, powrot, puls]) zdejmij(x); const g = ws; ws = null; gotowe = false; try { if (g) g.close(1000); } catch { /* zamknięte */ } },
   };

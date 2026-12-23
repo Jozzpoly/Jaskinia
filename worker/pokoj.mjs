@@ -153,7 +153,7 @@ export class PokojPracy {
       return;
     }
     if (d.t === 'silnik') { if (d.oddaje) { if (this.silnik && this.silnik.k === s.k) { this.silnik = null; this._rozeslij({ t: 'silnik', wolny: true }, ws); } return; } const tak = !!s.pisze && (!this.silnik || this.silnik.k === s.k || !this._silnikZyje()); if (tak) this.silnik = { k: s.k, t: this.teraz() }; this._mow(ws, { t: 'silnik', tak }); return; }
-    if (d.t === 'opis') { if (s.pisze && obiekt(d.opis) && typeof d.kod === 'string' && this.m.kod !== d.kod && JSON.stringify(d.opis).length < 60000) { this.m.opis = d.opis; this.m.kod = d.kod.slice(0, 80); this._brudny(true); this._rozeslij({ t: 'opis', opis: d.opis }, ws); } return; }
+    if (d.t === 'opis') { if (s.pisze && obiekt(d.opis) && typeof d.kod === 'string' && this.m.kod !== d.kod && JSON.stringify(d.opis).length < 60000) { this.m.opis = d.opis; this.m.kod = d.kod.slice(0, 80); if (!this.m.format && typeof d.format === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/.test(d.format)) this.m.format = d.format; this._brudny(true); this._rozeslij({ t: 'opis', opis: d.opis }, ws); } return; }
     if (d.t === 'gdzie') { const { t: _t, ...g } = d; if (JSON.stringify(g).length < 600) this._rozeslij({ t: 'gdzie', ...g, k: s.k, kto: s.kto || null, imie: s.imie || null }, ws); return; }
     if (d.t === 'punkt') { const o = await this.punkt(); this._mow(ws, { t: 'punkt', n: d.n, ...o }); }
   }
@@ -196,7 +196,7 @@ export class PokojPracy {
       const w = this.p.w, stan = this.p.stan; if (this.m.reka <= this.m.punkt.w) return { ok: true, ...this.m.punkt };
       if (bajtow(stan) > STAN_W_DOMU) return { ok: false, duza: true, powod: 'praca ma ponad 64 KB: żyje w pokoju, a jej wersje w historii domu na razie nie powstają' };
       const autor = this.m.kto.length === 1 && this.m.kto[0] && this.m.kto[0] !== 'gość' ? this.m.kto[0] : this.wlasciciel;
-      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: { stan, ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}) } };
+      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: { stan, ...(this.m.format ? { format: this.m.format } : {}), ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}) } };
       let o = await this.dom('/api/srodowisko/ruch', { kto: autor, cialo }), d = await o.json().catch(() => ({}));
       if (autor !== this.wlasciciel && !(o.ok && d.ok && d.rzecz === this.id)) { o = await this.dom('/api/srodowisko/ruch', { kto: this.wlasciciel, cialo: { ...cialo, op: cialo.op + 'w' } }); d = await o.json().catch(() => ({})); }
       if (o.ok && d.ok && Number.isInteger(d.wersja)) { this.m = { ...this.m, punkt: { wersja: d.wersja, w }, punktT: this.teraz(), kto: this.p.w === w ? [] : this.m.kto }; this._brudny(true); this._rozeslij({ t: 'punkt', wersja: d.wersja, w }); return { ok: true, wersja: d.wersja, w }; }
