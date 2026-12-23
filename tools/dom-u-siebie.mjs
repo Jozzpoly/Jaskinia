@@ -167,7 +167,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       if (!plik) { mow(`${w.nazwa}: nie ma pliku public/narzedzia/${w.plik}`); continue; }
       const op = 'u-siebie-' + randomBytes(8).toString('hex');
       const kod = (await ruchAgenta('/api/srodowisko/kod?op=' + op, plik, 'text/html')).zapis;
-      const r = await ruchAgenta('/api/srodowisko/ruch', JSON.stringify({ op: op + '-rzecz', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: w.nazwa_w_domu || w.nazwa, opis: w.opis_w_domu || w.opis || '', umowa: 'okno/2', kod } }), 'application/json');
+      const r = await ruchAgenta('/api/srodowisko/ruch', JSON.stringify({ op: op + '-rzecz', co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: w.nazwa_w_domu || w.nazwa, opis: w.opis_w_domu || w.opis || '', umowa: w.okno ? 'okno/3' : 'okno/2', kod, ...(w.okno ? { okno: w.okno } : {}) } }), 'application/json');
       tutaj[w.rzecz] = { rzecz: r.rzecz, od: kod };
       zapisz('narzedzia.json', tutaj);
     }

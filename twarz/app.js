@@ -426,6 +426,22 @@ const PARCEL_CAP = () => (JASK && document.documentElement.dataset.density === '
    reasonably wide (Anybody's width axis does the squeezing), otherwise broken onto 2–3 lines; never below 11px.
    Measured at the base size, then scaled linearly (SVG text length is linear in font-size). */
 const LH = 1.0;
+/* The lengths of many texts, read all at once (Opus Code, 23 Dec 2026). A length asked for right after a change makes the browser lay the
+   whole page out anew, and this pass asked so a thousand times: 2.7 of the 4 seconds in which Jaskinia starts. Now the texts stand for a
+   moment in the same svg, unseen, and one layout answers for all of them. */
+const rozmiarNazwy = fs => (fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3));
+function miary(svg, co) { // co: [text, font-size, stretch]…
+  const g = s('g', { class: 'parcel', visibility: 'hidden', 'aria-hidden': 'true' }), el = new Map(), k = (t, fs, st) => t + '|' + fs + '|' + st;
+  for (const [t, fs, st] of co) {
+    if (el.has(k(t, fs, st))) continue;
+    const e = s('text', { class: 'pname', 'font-size': rozmiarNazwy(fs) }, s('tspan', { x: 0, y: 0, text: t }));
+    e.style.fontStretch = st + '%'; g.append(e); el.set(k(t, fs, st), e);
+  }
+  svg.append(g);
+  const m = new Map(); for (const [q, e] of el) m.set(q, e.getComputedTextLength());
+  svg.removeChild(g);
+  return (t, fs, st) => m.get(k(t, fs, st));
+}
 function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
   for (const t of $$('text.district-label', svg)) {
     // after a zoom only the names that had no room at 100% are set again: the rest stand as they were (a full pass is
@@ -451,10 +467,24 @@ function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
 function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
   const blisko = Math.max(1, +z || 1);
   fitDistrictLabels(svg, blisko, tylkoBraki);
+  // first everything that may be measured is written down, then it is measured at once, and only then the names are set
+  const dzialki = [], co = [];
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
-    const metas = $$('text.pmeta', p);
     if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
+    const metas = $$('text.pmeta', p), name = t.dataset.name, fs0 = +t.dataset.fs0, words = name.split(/\s+/).filter(Boolean), splits = [[name]];
+    if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
+    if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
+      splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
+    for (const st of [100, 88, 76]) co.push([name, 20, st]);
+    for (const ln of splits.flat()) for (const st of [112, 100, 88, 76, 64]) co.push([ln, fs0, st]);
+    co.push([name, fs0, 52]);
+    metas.forEach(mt => { mt.style.display = ''; });
+    dzialki.push({ p, t, metas, splits });
+  }
+  if (!dzialki.length) return;
+  const dl = miary(svg, co), dlMety = new Map(dzialki.flatMap(x => x.metas).map(mt => [mt, mt.getComputedTextLength()]));
+  for (const { p, t, metas, splits } of dzialki) {
     // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
     // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
     const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
@@ -465,12 +495,12 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
     const okragle = fs => fs >= 11 ? Math.floor(fs * 2) / 2 : Math.floor(fs * 8) / 8;
     const set = (lines, fs, st) => {
       t.replaceChildren(...lines.map((ln, i) => s('tspan', { x: x0, y: (y0 + fs * 0.9 + i * fs * LH).toFixed(1), text: ln })));
-      t.setAttribute('font-size', fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3)); t.style.fontStretch = st + '%';
+      t.setAttribute('font-size', rozmiarNazwy(fs)); t.style.fontStretch = st + '%';
     };
-    const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
+    const widest = (lines, fs, st) => Math.max(...lines.map(ln => dl(ln, fs, st)));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
     const across = maxw + 16 - 12;
-    const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
+    const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { const fs = Math.min(26, across * 0.95, 20 * along / widest([name], 20, st)); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
     const obroc = (r0, bezNr) => {
       if (bezNr) znaki.forEach(x => { x.style.display = 'none'; });
       const fs = okragle(r0.fs), bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
@@ -480,11 +510,6 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       metas.forEach(m => { m.style.display = 'none'; });
     };
     const waska = maxw < 60 && maxh > maxw * 2.4;
-    const words = name.split(/\s+/).filter(Boolean);
-    const splits = [[name]];
-    if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
-    if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
-      splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     const room = metas.length && maxh > 52 ? maxh - 18 : maxh; // keep a line for "kiedy" when the plot is tall enough
     // m: the smallest sizes, 1 at 100%; up close 1/zoom
     const umiesc = m => {
@@ -493,8 +518,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       let best = null;
       for (const lines of splits) {
         for (const st of [112, 100, 88, 76, 64]) {
-          set(lines, fs0, st);
-          const len = widest();
+          const len = widest(lines, fs0, st);
           const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
           const fs = Math.min(fs0, fsW, fsH);
           if (fs < 11 * m) continue;
@@ -507,8 +531,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       // name, and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
       if (!best && waska && +d.nob) { const r2 = probuj(maxh - 6); if (r2.fs >= 12 * m) { obroc(r2, true); return true; } }
       if (!best) { // last resort: one line, condensed hard, down to 10px
-        set([name], fs0, 52);
-        const fs = fs0 * maxw / widest();
+        const fs = fs0 * maxw / widest([name], fs0, 52);
         if (fs >= 10 * m && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
       }
       if (!best) return false;
@@ -519,8 +542,8 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       for (const mt of metas) {
         mt.style.display = '';
         mt.setAttribute('y', yy.toFixed(1));
-        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 26; // only the ▶ stands there now (17 Dec)
-        if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
+        const clash = +d.nob && yy > bottom - 14 && x0 + dlMety.get(mt) > right - 26; // only the ▶ stands there now (17 Dec)
+        if (yy > bottom || clash || dlMety.get(mt) > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
         yy += 15.5;
       }
       return true;

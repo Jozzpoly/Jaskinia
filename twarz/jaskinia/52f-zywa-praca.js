@@ -178,11 +178,12 @@ async function zywaOtworz(e, d) {
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
-  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
+  if (typeof pasekAdresu === 'function') pasekAdresu(); // the bar names the work, not only the tool (59a-linki.js)
   return p;
 }
 /* what is kept of a work in this browser */

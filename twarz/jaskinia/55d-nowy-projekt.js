@@ -221,7 +221,7 @@ function npPoDanych() {
     for (const el of document.querySelectorAll('.prz-k[data-repo]')) el.dataset.repo = na(el.dataset.repo); // a tile lives by id and keeps the key it was born with
   }
   if (store.sel && !R[store.sel] && [...byly.values()].includes(store.sel)) store.sel = (D.repos.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0))[0] || {}).name || store.sel;
-  if (store.sel !== sel) { updateSelStyle(); setAddress('#repo~' + store.sel); }
+  if (store.sel !== sel) { updateSelStyle(); pasekAdresu(); }
   if (m.size || store.sel !== sel) persist();
 }
 { const przyjmij = B.przyjmijDane; B.przyjmijDane = n => { const ok = przyjmij(n); if (ok) { try { npPoDanych(); } catch (e) { console.error(e); } } return ok; }; npPoDanych(); }

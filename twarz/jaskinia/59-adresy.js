@@ -1,6 +1,7 @@
 /* ---------- addresses (v6.1): everything Jozz or an agent points at has a link ----------
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
    ignored the address the page was opened with, so neither Jozz nor an agent could open Jaskinia on a given thing.
+     #rzecz~name-id   any thing of the house, exactly that one (23 Dec, 59a-linki.js); the same as /rzecz/name-id, which is the address to give
      #repo~Name   a project: selected, with a card on screen that follows the selection
      #gra~Name    a game: its newest version plays, like „Zagraj”
      #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
@@ -8,10 +9,10 @@
      #pulpit~A+B*C  a whole desk: windows by their names, + one under another, * the next column
      #uklad~id    a layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
-   The address follows the selected project through replaceState, which never adds a history step. While the phone's
+   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
-const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka' };
+const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz' };
 function readHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
   try { return decodeURIComponent(raw); } catch { return raw; }
@@ -22,6 +23,11 @@ function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
   const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
+  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
+  if (k === 'notatka' && v) {
+    if (!store.notes[v]) { jtoast(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.')); return false; }
+    openWinOfType('notatki', { free: true, w: 0.5, h: 0.7, st: { note: v } }); logEv(t('adres: {0}', '#' + h0)); return true;
+  }
   if (k === 'repo') {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
     if (!n) { jtoast(t('Nie znam projektu „{0}”.', v)); return false; }
@@ -100,11 +106,6 @@ function showMaterial(id) {
   const wid = openWinOfType('materialy', ex ? {} : { st: { sel: id }, w: 0.7, h: 0.82 });
   if (ex) document.dispatchEvent(new CustomEvent('jk:materialy', { detail: { show: id, target: wid } }));
 }
-/* the address bar names what is selected (a copied link opens Jaskinia on it) */
-function setAddress(hash) {
-  if (location.hash === hash || backGuard.on) return;
-  try { history.replaceState(history.state, '', hash); } catch { /* a host that forbids it keeps its own address */ }
-}
 /* A browser that opens Jaskinia for the first time gets his whole state from the house a second or two after the start, and it takes the
    whole screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
    address waits for that state, at most 6 s; anywhere else it goes at once.
@@ -112,7 +113,7 @@ function setAddress(hash) {
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
-  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^repo~/i.test(v)) setAddress('#repo~' + store.sel); };
+  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
   if (adresMoze || HAD_STORE) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
@@ -178,6 +179,7 @@ function renderAgents(box, c) {
         h('pre', { class: 'agent-note-text', text: n.text })))),
     sec(t('Adresy'),
       h('ul', null,
+        h('li', { text: t('/rzecz/nazwa-id: dowolna rzecz z domu, dokładnie ta. Człowiek ląduje na niej w Jaskini, agent czyta ją pod tym samym adresem. Dalej @wersja (dawna), /rozmowa (słowa przy niej) albo /część/:id (miejsce w pracy). Ten link daje dom w odpowiedzi na każdy ruch (pole link) i „Kopiuj link” w menu okna: dawaj go Jozzowi zamiast adresu całej Jaskini.') }),
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
         h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),

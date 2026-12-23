@@ -114,7 +114,7 @@ test('NP6. nowa nazwa to nowy klucz: zaznaczenie, przypięcia, karty na Ścianie
   const hist = { u1: { undo: [{ label: 'x', L: { wins: { a: okno('A') } } }], redo: [] } };
   const REPOS = [], R = {}, kafel = { dataset: { repo: 'A' } }, widziane = [];
   let ids = {}, zapisow = 0;
-  const po = new Function('store', 'L', 'REPOS', 'R', 'D', 'PRZ', 'hist', 'document', 'updateSelStyle', 'setAddress', 'persist', 'npIdy', zrodlo.slice(od, doKad) + '\nreturn npPoDanych;')(
+  const po = new Function('store', 'L', 'REPOS', 'R', 'D', 'PRZ', 'hist', 'document', 'updateSelStyle', 'pasekAdresu', 'persist', 'npIdy', zrodlo.slice(od, doKad) + '\nreturn npPoDanych;')(
     store, uklad, REPOS, R, { repos: REPOS }, new Map([['p', { inst: { naDane: () => widziane.push(REPOS.map((r) => r.name)) } }]]), hist, { querySelectorAll: () => [kafel] }, () => {}, () => {}, () => { zapisow++; }, () => ids);
   const projekt = (name, id, family = 'materia') => ({ name, id, projekt: id, family, last_ts: null });
   const planeta = { name: 'Planeta', id: 'p', family: 'materia', last_ts: 5 };

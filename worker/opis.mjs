@@ -2,6 +2,7 @@
 // Wszystko tu powstaje z danych w chwili pytania. Stałe są tylko zdania opisujące drzwi i umowę okna.
 // Goły tekst, bo najsłabsze ciało agenta umie tylko wejść pod adres i przeczytać.
 import { TYPY, STOPNIE, USTAWIENIA } from './srodowisko.mjs';
+import { znajdz } from '../public/praca-zywa.mjs';
 import { OBSERWATOR, PREFIKS_PLIKU } from './obserwator.mjs';
 import { WERSJA } from './miejsce.mjs';
 import { ETAPY } from './ziarna.mjs';
@@ -567,9 +568,23 @@ export function stronaRodzaju(s, rodzaj) {
   );
 }
 
-export function stronaRzeczy(s, id, { kto = null } = {}) {
+// Miejsce w rzeczy: rozmowa, która przy niej leży, albo część pracy nazwana tak, jak ją nazywa żywa praca.
+function czescRzeczy(s, rz, miejsce, dawna, czesc) {
+  if (!miejsce || !miejsce.length) return [];
+  // miejsce przychodzi z adresu, więc bywa czymkolwiek: zawsze jeden krótki wiersz, inaczej obcy link dopisałby własne zdania do tekstu agentów
+  const gdzie = obetnij(miejsce.join(' / '), 300);
+  if (miejsce.length === 1 && miejsce[0] === 'rozmowa' && !czesc) {
+    const slowa = s.slowaPrzy(rz.id, { ile: 40 });
+    return ['', slowa.length ? `ROZMOWA PRZY TEJ RZECZY (${slowa.length} ostatnich słów)` : 'Przy tej rzeczy nikt jeszcze nic nie napisał.', ...slowa.map((x) => `  ${dzien(x.utworzono)}, ${ktoJest(s, x.utworzyl)} (/rzecz/${x.id}): ${obetnij(x.cechy.tresc, 600)}`), ''];
+  }
+  const stan = (dawna || rz).cechy.stan, z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
+  return ['', z ? `MIEJSCE W PRACY: ${gdzie} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${gdzie}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
+}
+// wersja i miejsce przychodzą z adresu (public/adres-rzeczy.mjs), link składa dom: agent ma go wkleić człowiekowi zamiast adresu całej Jaskini.
+export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], czesc = false, link = null, calosc = null } = {}) {
   const rz = s.rzecz(id);
   if (!rz) return null;
+  const dawna = wersja && wersja !== rz.wersja ? s.wersja(id, wersja) : null;
   const h = s.historia(id);
   const wsk = s.wskazujaNa(id);
   const k = s.ksztaltDla(rz.rodzaj);
@@ -580,13 +595,17 @@ export function stronaRzeczy(s, id, { kto = null } = {}) {
   return wiersze(
     `RZECZ: ${s.tytul(rz)}${rz.odlozone ? '   [ODŁOŻONA]' : ''}`,
     `id: ${rz.id}   rodzaj: ${rz.rodzaj}${k ? ` (-> /rodzaj/${rz.rodzaj})` : ' (rodzaj bez kształtu)'}   numer wersji: ${rz.numer}   wersja (znacznik do zmiany): ${rz.wersja}`,
+    link ? `link ${calosc && calosc !== link ? 'dokładnie do tego, co tu czytasz' : 'do niej'} (człowiek ląduje na tym w Jaskini, agent czyta to pod tym samym adresem): ${link}` : null,
+    calosc && calosc !== link ? `link do całej rzeczy, takiej jak dziś: ${calosc}` : null,
+    ...czescRzeczy(s, rz, miejsce, dawna, czesc),
+    wersja && wersja !== rz.wersja ? (dawna ? `POKAZUJĘ DAWNĄ WERSJĘ: znacznik ${wersja}, ${dzien(dawna.kiedy)}, ${dawna.kto}; dzisiejsza ma znacznik ${rz.wersja}` : `Tej rzeczy nie ma w wersji ${wersja}; pokazuję dzisiejszą. Znaczniki wersji stoją niżej, w historii.`) : null,
     rz.odlozone ? `Ta rzecz jest odłożona${rz.powod ? ': ' + obetnij(rz.powod, 300) : ''}. Listy jej nie pokazują; wraca ruchem co: przywroc.` : null,
     `leży w obszarze: ${ob ? `${s.tytul(ob)} (id ${ob.id})` : 'główny'}; tam ile_wolno agentom: ${s.ustawienie(rz.obszar, 'ile_wolno').wartosc}`,
     jestObszarem ? `sama jest obszarem: rzeczom, które w niej leżą, daje ile_wolno agentom: ${s.ustawienie(rz.id, 'ile_wolno').wartosc}; leży w niej ${s.ile({ obszar: rz.id })} rzeczy (/rzeczy?obszar=${rz.id})` : null,
     `dołożył: ${ktoJest(s, rz.utworzyl)}, ${dzien(rz.utworzono)}   ostatnio zmienił: ${ktoJest(s, rz.zmienil)}, ${dzien(rz.zmieniono)}`,
     '',
     'CECHY',
-    Object.keys(rz.cechy).length ? Object.entries(rz.cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
+    Object.keys((dawna || rz).cechy).length ? Object.entries((dawna || rz).cechy).map(([n, w]) => `  ${n}${k && !(n in (k.cechy || {})) ? ' [cecha spoza kształtu]' : ''}: ${obetnij(wart(w), 2000)}`) : '  (żadnych)',
     rz.rodzaj === 'gosc/1' && rz.cechy.kod ? `  kod gościa pod adresem: /gosc/${rz.cechy.kod}` : null,
     '',
     `HISTORIA (${h.length}; każda wersja: numer, znacznik, kiedy, kto; treść dawnej wersji: /api/srodowisko/wersja?id=${rz.id}&akt=<znacznik>)`,

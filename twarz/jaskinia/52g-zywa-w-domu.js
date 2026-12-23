@@ -196,7 +196,7 @@ async function zywaStanZDomu(w, gosc) {
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
   if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja } };
+  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80) } };
 }
 /* </zywa-dom> */
 

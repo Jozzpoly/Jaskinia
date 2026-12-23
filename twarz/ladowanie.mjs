@@ -143,6 +143,30 @@ function powiedz(tekst) {
   el.replaceChildren(p);
 }
 
+// Link do rzeczy (23 XII 2026, Opus Code): zanim wstaną okna, na ekranie stoi już ona sama, a nie pusta strona ani cudzy pulpit. Jozz, 23 XII:
+// „po wejsciu w ten link ty londujesz na głuwną strone allegro i sam musisz szukać”. Kartkę zdejmuje kod okien, gdy okno rzeczy stoi
+// (twarz/jaskinia/59a-linki.js, zdejmijKartke); gdyby nie wstał, sama znika po dwunastu sekundach.
+const RODZAJE = { slowo: 'słowo', siedlisko: 'praca', gosc: 'narzędzie', repo: 'projekt', projekt: 'projekt', wersja: 'wersja gry', plik: 'plik' };
+async function kartkaRzeczy() {
+  if (!/^#rzecz~/i.test(location.hash)) return;
+  const el = (znak, klasa, tekst) => { const e = document.createElement(znak); if (klasa) e.className = klasa; if (tekst) e.textContent = tekst; return e; };
+  const { czytajOgon } = await import('../adres-rzeczy.mjs'), a = czytajOgon(location.hash.slice(7));
+  if (!a) return;
+  const kartka = el('div'), srodek = el('div', 'kr-s'), stan = el('p', 'kr-c', 'Otwieram w Jaskini…');
+  kartka.id = 'kartka-rzeczy'; srodek.append(stan); kartka.append(srodek); document.body.append(kartka);
+  setTimeout(() => kartka.remove(), 12000);
+  // tę samą odpowiedź bierze potem kod okien, więc rzecz czyta się raz
+  const pytanie = fetch('/api/srodowisko/rzecz?historia=1&id=' + a.id, { headers: { accept: 'application/json' }, cache: 'no-store' }).then(async (o) => ({ status: o.status, d: await o.json().catch(() => null) }));
+  window.__JASK_RZECZ = { id: a.id, pytanie };
+  const { d } = await pytanie.catch(() => ({})), r = d && d.rzecz;
+  if (!r || !kartka.isConnected) return;
+  const c = r.cechy || {}, rodzaj = String(r.rodzaj).split('/')[0], tekst = String(c.tresc || c.opis || '').slice(0, 900);
+  const tytul = rodzaj === 'slowo' ? '' : String(c.nazwa || r.tytul || '').slice(0, 160);
+  document.title = (tytul || tekst.replace(/\s+/g, ' ').slice(0, 60)) + ' · Jaskinia';
+  srodek.replaceChildren(el('p', 'kr-r', RODZAJE[rodzaj] || rodzaj.replace(/_/g, ' ')), ...(tytul ? [el('h1', '', tytul)] : []),
+    ...(typeof c.obraz === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(c.obraz) ? [Object.assign(el('img'), { src: c.obraz, alt: '' })] : []), ...(tekst ? [el('p', 'kr-t', tekst)] : []), stan);
+}
+
 // Dokument z domu ma kształt pliku starej i niesie swoje pochodzenie (estate.zrodla.zlozone === 'dom', repo_id, akt).
 const zDomu = (d) => !!(d && typeof d === 'object' && d.estate && d.estate.zrodla && d.estate.zrodla.zlozone === 'dom' && Array.isArray(d.repos));
 
@@ -151,12 +175,13 @@ function uruchom(dane) {
   const warstwa = document.getElementById('layer');
   if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę
   const s = document.createElement('script');
-  s.src = './jaskinia.js';
+  s.src = new URL('./jaskinia.js', location.href).href; // cały adres: pasek zmienia się na /rzecz/…, a stąd biorą swoje adresy moduły
   document.body.appendChild(s);
 }
 
 async function start() {
   powiedz('Wczytuję dane…');
+  kartkaRzeczy().catch((e) => console.error(e));
   // Najpierw dom (8 XII wieczorem): jedno żądanie i gotowy dokument. Gdy dom nie ma jeszcze danych (503) albo nie odpowiada,
   // strona bierze dawną drogę (plik starej i spis repo/1), żeby nigdy nie była pusta; pasek mówi wtedy „dane ze starej”.
   let bladDomu = null;

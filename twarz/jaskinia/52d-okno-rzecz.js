@@ -18,7 +18,7 @@
    Nowa wersja kodu w domu: startuje ukryta obok starej, dostaje stan, a wchodzi dopiero po hello. */
 const OKNO_PREF = 'g-', KEY_OKNA_Z_DOMU = 'jaskinia:okna-z-domu', OKNO_GRUPY = ['all', 'one', 'stat', 'misc', 'live', 'tworz'];
 const OKNO_HELLO_MS = 5000, OKNO_STAN_MAX = 8192;
-const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie'];
+const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link'];
 function oknoOf(o) {
   if (!o || typeof o !== 'object') return null;
   const nazwa = lstr(o.nazwa, 40);
@@ -64,7 +64,7 @@ document.addEventListener('jk:akt', () => { if (!oknaZywe || !hasMiejsce()) retu
 
 /* ---------- drawing the window ---------- */
 function renderOknoRzecz(box, c) {
-  const T = typeOf(c.win), gid = T.okno, g = guestNow(gid);
+  const T = typeOf(c.win), gid = T.okno, g = guestNow(gid), ta = L.wins[c.id]?.type; // ta: this kind of window or „przyrzad”, by the door it came through
   if (g === null) {
     box.append(pad(h('p', { class: 'jk-empty', text: t('Okna „{0}” nie ma już w domu: agent je zdjął. Układ zostaje, jak był.', T.name) }),
       h('p', null, h('button', { class: 'btn', type: 'button', onclick: () => c.setType('wybor') }, icon('swap', 14), t('Wybierz tu coś innego…')))));
@@ -74,7 +74,7 @@ function renderOknoRzecz(box, c) {
   // takiego kodu gościa” until the list came), so with a house to ask the window waits for the list; the remembered address
   // is only for a page without a house
   const url = g ? g.url : hasMiejsce() ? null : T.ostatniUrl;
-  if (!url) { box.append(pad(h('p', { class: 'jk-sub', text: t('Czytam to okno z domu…') }))); readGuests().then(() => { if (L.wins[c.id]?.type === T.key) c.rerender(); }); return; }
+  if (!url) { box.append(pad(h('p', { class: 'jk-sub', text: t('Czytam to okno z domu…') }))); readGuests().then(() => { if (L.wins[c.id]?.type === ta) c.rerender(); }); return; }
   if (!g || guestsStale()) readGuests(true); // a newer version in the house replaces this one by itself (oknoPodmien)
   const gosc = g ? goscSt(g) : { id: gid, nazwa: T.name, umowa: 'okno/3' };
   const frame = liveFrame(url, T.name, gosc);
@@ -83,6 +83,7 @@ function renderOknoRzecz(box, c) {
   const e = attachLive(c, frame, url, T.name, gosc);
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
+  if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
@@ -161,6 +162,7 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'notatka') { oknoNotatka(e, d, odp); return true; }
     if (d.type === 'narzedzia') { oknoNarzedzia(e, d, odp); return true; }
     if (d.type === 'zaznaczenie') { oknoZaznaczenie(e, d); return true; }
+    if (d.type === 'link') { linkZOkna(e, d).then(x => odp(!!x, x || t('nie ma czego skopiować')), err => odp(false, err && err.message || err)); return true; } // 59a-linki.js
   } catch (err) { odp(false, err && err.message || err); return true; }
   return false;
 }

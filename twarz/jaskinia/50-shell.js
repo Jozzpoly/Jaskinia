@@ -57,7 +57,9 @@ function updateUndoUI() {
 /* ---------- helpers ---------- */
 const allIds = () => [...leafIds(L.tree), ...L.floats.map(f => f.id)];
 const isFloat = id => L.floats.some(f => f.id === id);
-const typeOf = w => TYPES[w && w.type] || TYPES.wybor;
+/* a tool of the house that is a window has one set of powers, whichever door it came through: the shelf of the Warsztat, a link, an agent's
+   version, the list of windows. Behind the shelf Ctrl+Z did not work in any of eleven such tools (Fable's hand, 22 Dec) */
+const typeOf = w => (w && w.type === 'przyrzad' && w.st && w.st.gosc && TYPES['g-' + w.st.gosc.id]) || TYPES[w && w.type] || TYPES.wybor;
 // a window that runs something is named after it, when its type can say (a tool: „Edytor mapy”, not „Przyrząd”)
 const winTitle = id => { const w = L.wins[id], T = typeOf(w); return (w && w.title) || (w && T.nazwa && T.nazwa(w)) || t(T.name); };
 const tname = id => '„' + winTitle(id) + '”';
@@ -835,6 +837,7 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
+  pasekAdresu(); // 59a-linki.js
   if (L.focus === id) return;
   const prev = L.focus;
   L.focus = id;
@@ -983,7 +986,7 @@ function select(name, via) {
   if (!R[name]) return;
   const changed = store.sel !== name;
   if (changed) { store.sel = name; updateSelStyle(); renderSelBox(); persist(); logEv(t('zaznaczony: {0}', R[name].short)); }
-  setAddress('#repo~' + name);
+  pasekAdresu();
   for (const id of allIds()) { refreshWin(id); RT.get(id)?.onSel?.(name); panelNRysuj(id); }
   if (changed && phone && via === 'win') showSelSheet(name);
 }
@@ -1860,6 +1863,7 @@ function winMenu(id, anchor, at) {
     { label: t('Zmień, co pokazuje…'), icon: T.glyph, act: () => typeMenu(id, RT.get(id).typeBtn) },
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
     w.title ? { label: t('Przywróć nazwę „{0}”', t(T.name)), icon: 'reset', act: () => commit(t('nazwa okna'), () => { delete w.title; }) } : null,
+    { label: t('Kopiuj link'), desc: t('prowadzi wprost do tego, co tu widzisz'), icon: 'link', disabled: !adresOkna(id), act: () => kopiujLinkOkna(id) },
     { sep: true },
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
