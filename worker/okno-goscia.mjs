@@ -26,7 +26,8 @@ const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementB
   + 'function daj(){if(!document.hasFocus())return;g.focus();g.contentWindow.focus()}function oddaj(){daj();setTimeout(daj,60)}'
   + 'g.addEventListener("load",function(){gotowe=true;czeka.splice(0).forEach(function(d){g.contentWindow.postMessage(d,"*")});oddaj()});'
   + 'addEventListener("message",function(e){if(e.source===g.contentWindow){var d=e.data,a=navigator.userActivation;if(d&&d.type==="skrot"&&d.co==="calosc"&&a&&!a.isActive)return;parent.postMessage(d,"*")}'
-  + 'else if(e.source===parent){if(gotowe)g.contentWindow.postMessage(e.data,"*");else if(czeka.length<200)czeka.push(e.data)}});'
+  // ta strona, ta wokół niej i narzędzie w środku mają jedną jasność: inaczej przeglądarka kładzie pod ramkę nieprzezroczyste tło, a panel stojący na obrazie gry ma przez nie widać
+  + 'else if(e.source===parent){var l=e.data;if(l&&l.type==="look"&&typeof l.ciemny==="boolean")document.documentElement.style.colorScheme=l.ciemny?"dark":"light";if(gotowe)g.contentWindow.postMessage(e.data,"*");else if(czeka.length<200)czeka.push(e.data)}});'
   + 'addEventListener("keydown",function(e){var c=e.repeat?"":e.code==="Space"&&(e.ctrlKey||e.metaKey)?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;e.preventDefault();parent.postMessage({jaskinia:1,type:"skrot",co:c},"*")});'
   + 'addEventListener("focus",oddaj);})();';
 

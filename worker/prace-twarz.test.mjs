@@ -98,9 +98,10 @@ test('PT8. w menu okna narzędzia do tworzenia stoją zaraz po Warsztacie, każd
   assert.deepEqual(naj(['m'], 2)(lista).map((g) => g.id), ['g', 'm'], 'gdy nie wszystkie się mieszczą, używane jest wśród pokazanych i stoi na swoim miejscu');
   assert.deepEqual(naj([])([...lista, n('x', 'Zupełnie nowe', 50, { polka: 'tworzenie' })]).map((g) => g.id), ['g', 'e', 'm', 'x'], 'nowe staje na końcu');
   const S50 = T('50-shell.js'), typy = wytnij(S50, 'function typeItems', 'function typeMenu');
-  const menu = (dom) => new Function('GROUPS', 'TYPES', 't', 'hasMiejsce', typy + '\nreturn typeItems;')([['tworz', 'Tworzenie'], ['misc', 'Inne']], { notatki: { key: 'notatki', group: 'misc', name: 'Notatki' }, materialy: { key: 'materialy', group: 'tworz', name: 'Materiały' }, warsztat: { key: 'warsztat', group: 'tworz', name: 'Warsztat' } }, (x) => x, () => dom)(null, () => {}, [{ label: 'Edytor mapy' }]).map((x) => x.head || x.label);
+  const menu = (dom, ostatnio = []) => new Function('GROUPS', 'TYPES', 't', 'hasMiejsce', 'prefs', typy + '\nreturn typeItems;')([['tworz', 'Tworzenie'], ['misc', 'Inne']], { notatki: { key: 'notatki', group: 'misc', name: 'Notatki' }, materialy: { key: 'materialy', group: 'tworz', name: 'Materiały' }, warsztat: { key: 'warsztat', group: 'tworz', name: 'Warsztat' } }, (x) => x, () => dom, { recent: ostatnio })(null, () => {}, [{ label: 'Edytor mapy' }]).map((x) => x.head || x.label);
   assert.deepEqual(menu(true), ['Tworzenie', 'Materiały', 'Warsztat', 'Edytor mapy', 'Inne', 'Notatki']);
   assert.deepEqual(menu(false), ['Inne', 'Notatki'], 'kopia bez domu nie ma ani prac, ani narzędzi');
+  assert.deepEqual(menu(true, ['materialy', 'niema', 'notatki']).slice(0, 4), ['Ostatnio', 'Materiały', 'Notatki', 'Tworzenie'], 'co miał w oknach ostatnio, stoi na górze');
 });
 
 // Znalezione atakiem 16 XII 2026: wersja bazowa leżała obok treści (w układzie i w localStorage), więc druga karta albo drugie
