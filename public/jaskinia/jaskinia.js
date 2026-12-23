@@ -16978,6 +16978,7 @@ async function zywaOtworz(e, d) {
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
+  p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }]; // the room the work lives in may not have these fields yet (52h-pokoj.js)
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
@@ -17018,7 +17019,7 @@ async function zywaWiadomosc(e, d) {
     }
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const st = (oknoStan(e.id) || {}).st, x = d.widok; if (st && zywaGrupa(x) && JSON.stringify(x).length < 4000) { st.widoki = { ...(st.widoki || {}), [(e.gosc || {}).id || '-']: x }; persist(); } odp(true); }
-    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 500) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
+    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'zmien') {
@@ -17535,6 +17536,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
         if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
+        for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
         if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaCalosc(p); zywaGuziki(p, true);
       },
       wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),

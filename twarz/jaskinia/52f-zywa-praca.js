@@ -178,6 +178,7 @@ async function zywaOtworz(e, d) {
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
+  p.poczatki = [...(p.poczatki || []).slice(-9), { pocz, znane: [...p.znane] }]; // the room the work lives in may not have these fields yet (52h-pokoj.js)
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
@@ -218,7 +219,7 @@ async function zywaWiadomosc(e, d) {
     }
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const st = (oknoStan(e.id) || {}).st, x = d.widok; if (st && zywaGrupa(x) && JSON.stringify(x).length < 4000) { st.widoki = { ...(st.widoki || {}), [(e.gosc || {}).id || '-']: x }; persist(); } odp(true); }
-    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 500) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
+    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'zmien') {

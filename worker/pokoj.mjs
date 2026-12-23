@@ -65,9 +65,9 @@ export function zeZmian(stan, zmiany) {
 
 export class PokojPracy {
   // sql: baza obiektu; gniazda(): połączenia; dom(sciezka, {kto, cialo}): odpowiedź domu; budzik(ms): obudź obiekt o tej porze
-  constructor({ id, sql, gniazda, przyjmijGniazdo = null, dom, budzik = async () => {}, wlasciciel = 'jozz', teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t), wTle = () => {} }) {
-    Object.assign(this, { id, sql, gniazda, przyjmijGniazdo, dom, budzik, wlasciciel, teraz, czekaj, zdejmij, wTle });
-    this.p = null; this.start = null; this.zegar = null; this.brudnyOd = 0; this.trwale = 0; this.silnik = null; this.budzikO = 0; this.robiPunkt = null;
+  constructor({ id, sql, naraz = (f) => f(), gniazda, przyjmijGniazdo = null, dom, budzik = async () => {}, wlasciciel = 'jozz', teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t), wTle = () => {} }) {
+    Object.assign(this, { id, sql, naraz, gniazda, przyjmijGniazdo, dom, budzik, wlasciciel, teraz, czekaj, zdejmij, wTle });
+    this.p = null; this.start = null; this.zegar = null; this.brudnyOd = 0; this.trwale = 0; this.silnik = null; this.budzikO = 0; this.robiPunkt = null; this.nieWyszlo = 0;
   }
 
   // --- baza pokoju: jeden wiersz na rzecz, bo doba ma ograniczoną liczbę zapisanych wierszy, nie bajtów ---
@@ -93,13 +93,21 @@ export class PokojPracy {
   zapisz() {
     this.zdejmij(this.zegar); this.zegar = null; if (!this.brudnyOd) return;
     const t = JSON.stringify(this.p.zapis()), ile = Math.ceil(t.length / KAWALEK) || 1;
-    for (let i = 0; i < ile; i++) this._pisz('zapis:' + i, t.slice(i * KAWALEK, (i + 1) * KAWALEK));
-    this.m = { ...this.m, w: this.p.w, kawalkow: ile }; this._pisz('meta', JSON.stringify(this.m)); this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false; this._rozeslij({ t: 'punkt', ...this.m.punkt, trwale: this.trwale });
+    const m = { ...this.m, w: this.p.w, kawalkow: ile }; this.naraz(() => { for (let i = 0; i < ile; i++) this._pisz('zapis:' + i, t.slice(i * KAWALEK, (i + 1) * KAWALEK)); this._pisz('meta', JSON.stringify(m)); }); // wszystko albo nic
+    this.m = m; this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false; this._rozeslij({ t: 'punkt', ...this.m.punkt, trwale: this.trwale });
   }
+  // zapis, który nie wyszedł (wyczerpana dobowa pula bazy), nie zabija pokoju: praca zostaje w pamięci i u ludzi, a próba wraca coraz rzadziej
+  sprobujZapisac() {
+    try { this.zapisz(); this.nieWyszlo = 0; return true; } catch (e) {
+      console.error('pokój: zapis nie wyszedł: ' + (e && e.message)); this.zdejmij(this.zegar);
+      this.zegar = this.czekaj(() => { this.zegar = null; this.sprobujZapisac(); }, Math.min(300000, 10000 * 2 ** this.nieWyszlo++)); return false;
+    }
+  }
+  koniec() { this.zdejmij(this.zegar); this.zegar = null; this.brudnyOd = 0; } // dom u siebie gasi światło: nic już nie czeka na zapis
   _brudny(reka) { // zegar trzyma obiekt na nogach do zapisu; potem pokój może zasnąć, a połączenia zostają
     const t = this.teraz(); if (!this.brudnyOd) this.brudnyOd = t;
     const za = reka ? Math.max(0, Math.min(CISZA, this.brudnyOd + NAJDLUZEJ - t)) : CISZA_MASZYNY; if (this.zegar && !reka) return;
-    this.zdejmij(this.zegar); this.zegar = this.czekaj(() => { try { this.zapisz(); } catch (e) { console.error('pokój: zapis nie wyszedł: ' + (e && e.message)); this.zegar = this.czekaj(() => this.zapisz(), 10000); } }, za);
+    this.zdejmij(this.zegar); this.zegar = this.czekaj(() => { this.zegar = null; this.sprobujZapisac(); }, za);
   }
 
   // --- ruch ---
@@ -146,7 +154,9 @@ export class PokojPracy {
     if (d.t === 'ruch') {
       const n = Number.isInteger(d.n) ? d.n : 0; if (!s.pisze) { this._mow(ws, { t: 'nie', n, powod: 'tu tylko patrzysz' }); return; }
       if (!['zmien', 'cofnij', 'ponow'].includes(d.co)) { this._mow(ws, { t: 'nie', n, powod: 'nie znam ruchu ' + tekst(d.co, 20) }); return; }
-      if (d.samo) { if (this.silnik && this.silnik.k !== s.k && this._silnikZyje()) { this._mow(ws, { t: 'nie', n, powod: 'zegar tego świata puszcza inne okno' }); return; } this.silnik = { k: s.k, t: this.teraz() }; for (const o of Array.isArray(d.latka) ? d.latka : []) if (o && 'b' in o && 'j' in o && this.m.samo.length < 60) { const m = o.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.'); if (!this.m.samo.includes(m)) this.m.samo.push(m); } }
+      // narzędzie, które weszło drugie, dokłada scenie swoje pola (mieszkańcy, pora dnia): to nie zegar, więc wolno mu także wtedy, gdy zegar puszcza ktoś inny
+      const doklada = d.samo && Array.isArray(d.latka) && d.latka.length > 0 && d.latka.every((o) => obiekt(o) && 'j' in o && !('b' in o) && !('i' in o));
+      if (d.samo && !(doklada && this.silnik && this.silnik.k !== s.k)) { if (this.silnik && this.silnik.k !== s.k && this._silnikZyje()) { this._mow(ws, { t: 'nie', n, powod: 'zegar tego świata puszcza inne okno' }); return; } this.silnik = { k: s.k, t: this.teraz() }; for (const o of Array.isArray(d.latka) ? d.latka : []) if (o && 'b' in o && 'j' in o && this.m.samo.length < 60) { const m = o.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.'); if (!this.m.samo.includes(m)) this.m.samo.push(m); } }
       const cudzy = s.wl && typeof d.kto === 'string' && d.skad ? tekst(d.kto, 40) : null; // właściciel wprowadza wersję agenta: krok niesie imię agenta
       const o = this._przyjmij(d, cudzy || kto, { wlasciciel: s.wl }); this.m.ost[s.k] = n; const kl = Object.keys(this.m.ost); if (kl.length > 60) delete this.m.ost[kl[0]];
       if (o.ruch) this._poRuchu(o.ruch, s.k, n); else if (o.nieaktualne) { delete this.m.ost[s.k]; this._mow(ws, this._calosc(s, n - 1)); } else this._mow(ws, { t: 'nie', n, ...(o.spor ? { spor: o.spor, krok: o.krok } : {}), ...(o.powod ? { powod: o.powod } : {}) });
@@ -154,7 +164,7 @@ export class PokojPracy {
     }
     if (d.t === 'silnik') { if (d.oddaje) { if (this.silnik && this.silnik.k === s.k) { this.silnik = null; this._rozeslij({ t: 'silnik', wolny: true }, ws); } return; } const tak = !!s.pisze && (!this.silnik || this.silnik.k === s.k || !this._silnikZyje()); if (tak) this.silnik = { k: s.k, t: this.teraz() }; this._mow(ws, { t: 'silnik', tak }); return; }
     if (d.t === 'opis') { if (s.pisze && obiekt(d.opis) && typeof d.kod === 'string' && this.m.kod !== d.kod && JSON.stringify(d.opis).length < 60000) { this.m.opis = d.opis; this.m.kod = d.kod.slice(0, 80); if (!this.m.format && typeof d.format === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/.test(d.format)) this.m.format = d.format; this._brudny(true); this._rozeslij({ t: 'opis', opis: d.opis }, ws); } return; }
-    if (d.t === 'gdzie') { const { t: _t, ...g } = d; if (JSON.stringify(g).length < 600) this._rozeslij({ t: 'gdzie', ...g, k: s.k, kto: s.kto || null, imie: s.imie || null }, ws); return; }
+    if (d.t === 'gdzie') { const { t: _t, ...g } = d; if (JSON.stringify(g).length < 1000) this._rozeslij({ t: 'gdzie', ...g, k: s.k, kto: s.kto || null, imie: s.imie || null }, ws); return; }
     if (d.t === 'punkt') { const o = await this.punkt(); this._mow(ws, { t: 'punkt', n: d.n, ...o }); }
   }
   _silnikZyje() { return !!this.silnik && this.teraz() - this.silnik.t < 6000 && this._weszli().some(([, s]) => s.k === this.silnik.k); }
@@ -180,13 +190,13 @@ export class PokojPracy {
   async wyszedl(ws) {
     const s = this._stan(ws); try { ws.serializeAttachment({ ...s, k: null }); } catch { /* zamknięte */ } try { ws.close(1000, 'do zobaczenia'); } catch { /* druga strona już zamknęła */ }
     if (!s.k) return; await this.gotowy(); if (this.silnik && this.silnik.k === s.k) { this.silnik = null; this._rozeslij({ t: 'silnik', wolny: true }); }
-    this._rozeslij({ t: 'obecni', lista: this._obecni() }); if (!this._weszli().length) { if (this.brudnyOd) this.zapisz(); await this.punkt().catch(() => {}); }
+    this._rozeslij({ t: 'obecni', lista: this._obecni() }); if (!this._weszli().length) { if (this.brudnyOd) this.sprobujZapisac(); await this.punkt().catch(() => {}); }
   }
 
   // --- wersja w domu ---
   _nastawPunkt() { const kiedy = this.teraz() + PUNKT_CISZA; if (this.budzikO > this.teraz()) return; this.budzikO = kiedy; this.wTle(Promise.resolve(this.budzik(kiedy)).catch(() => { this.budzikO = 0; })); }
   async obudzony() {
-    await this.gotowy(); this.budzikO = 0; if (this.brudnyOd) this.zapisz(); if (this.m.reka <= this.m.punkt.w) return;
+    await this.gotowy(); this.budzikO = 0; if (this.brudnyOd) this.sprobujZapisac(); if (this.m.reka <= this.m.punkt.w) return;
     const t = this.teraz(), cisza = t - (this.m.rekaT || 0) >= PUNKT_CISZA - 500, dawno = t - (this.m.punktT || 0) >= PUNKT_CO; if (cisza || dawno) { const o = await this.punkt(); if (o.ok) return; } this._nastawPunkt();
   }
   punkt() { return (this.robiPunkt ||= this._punkt().catch((e) => ({ ok: false, powod: String((e && e.message) || e).slice(0, 160) })).finally(() => { this.robiPunkt = null; })); }

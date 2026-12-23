@@ -474,7 +474,7 @@ function zeStarej(d, pusta) { // mapa, którą ta karta pamiętała, zanim mapy 
 }
 /* Kto jest na tej wyspie teraz: postacie z okien gry i ręce innych edytorów. W scenie tego nie ma, bo to znika razem z nimi. */
 function ludzie(c) {
-  const lista = []; for (const o of inni) { const x = o.x; if (Array.isArray(x.npc)) for (const [n, b, px, py, pz] of x.npc) lista.push([px, py, pz, n, b]); if (x.p) lista.push([x.p[0], x.p[1], x.p[2], x.n || o.imie || o.kto, x.b || '#ffffff', true]); else if (x.r) lista.push([x.r[0] + .5, x.r[1] + .5, null, o.imie || (o.kto === 'ja' ? '' : o.kto), '#ffffff', false, true]); }
+  const lista = [], M = Object.fromEntries((P && P.stan.mieszkancy || []).map(q => [q.id, q])); for (const o of inni) { const x = o.x; if (Array.isArray(x.npc)) for (const [id, px, py, pz] of x.npc) lista.push([px, py, pz, (M[id] || {}).nazwa || id, (M[id] || {}).barwa || '#ffffff']); if (x.p) lista.push([x.p[0], x.p[1], x.p[2], x.n || o.imie || o.kto, x.b || '#ffffff', true]); else if (x.r) lista.push([x.r[0] + .5, x.r[1] + .5, null, o.imie || (o.kto === 'ja' ? '' : o.kto), '#ffffff', false, true]); }
   const m = N - 1; for (const [px, py, pz, n, b, zywy, reka] of lista) {
     if (!(px >= 0 && py >= 0 && px <= N && py <= N)) continue; const [u, v] = obrot === 0 ? [px, py] : obrot === 1 ? [m + 1 - py, px] : obrot === 2 ? [m + 1 - px, m + 1 - py] : [py, m + 1 - px], j = Math.min(m, v | 0) * N + Math.min(m, u | 0), z = pz ?? lustro[j], x = X(u, v), y = Y(u, v, z), r = Math.max(3, ka * .3);
     c.globalAlpha = widac(u, v, z + 1.1) ? 1 : .35;

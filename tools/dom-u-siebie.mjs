@@ -274,7 +274,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   return {
     adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj, obiekt,
     async zamknij() {
-      zamkniety = true; for (const o of obiekty.values()) clearTimeout(o.alarm?.id);
+      zamkniety = true; for (const o of obiekty.values()) { clearTimeout(o.alarm?.id); o.m?.pokoj?.koniec(); }
       for (const p of przewody) p.destroy();
       await new Promise((ok) => { serwer.close(ok); serwer.closeAllConnections(); });
       for (const o of obiekty.values()) o.db.close(); otworzSiec();

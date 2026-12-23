@@ -96,6 +96,20 @@ test('PK8. praca większa niż 64 KB żyje w pokoju i przeżywa jego upadek', as
 
 test('PK9. kroki zrobione, zanim praca trafiła do domu, wchodzą razem z nią na każde urządzenie', async () => {
   const lokalna = uczestnik({ k: 'okno9999', zapis: { stan: START() } }); for (let i = 1; i <= 3; i++) lokalna.zmien({ nowy: { ...lokalna.stan, czas: i }, ciag: 'g' + i, nazwa: 'krok ' + i, kiedy: i });
+
+test('PK10. narzędzie, które weszło drugie, dokłada scenie swoje pola, choć zegar puszcza inne okno, i zegara przy tym nie zabiera', async () => {
+  const w = await nowa({ stan: START() }), A = okno('jozz', w.rzecz), B = okno('jozz', w.rzecz); await A.wszedl(); await B.wszedl(); const zegar = (X, czas) => { X.u.zmien({ nowy: { ...X.u.stan, czas }, samo: true }); X.l.pchnij(); };
+  zegar(A, 1); await az(() => B.u.stan.czas === 1, 'zegar pierwszego okna');
+  B.u.zmien({ nowy: { ...B.u.stan, mieszkancy: [{ id: 'm1' }], pora: 10 }, samo: true }); B.l.pchnij(); await az(() => A.u.stan.pora === 10 && A.u.stan.mieszkancy, 'pola drugiego narzędzia u pierwszego');
+  zegar(B, 50); await pauza(400); assert.notEqual(A.u.stan.czas, 50, 'drugie okno nie rusza zegara'); zegar(A, 2); await az(() => B.u.stan.czas === 2 && A.u.stan.czas === 2, 'zegar idzie dalej z pierwszego'); A.wyjdz(); B.wyjdz();
+});
+
+test('PK11. baza odmawia zapisu (wyczerpana pula doby): wspólna praca idzie dalej, a gdy baza wraca, zapisuje się wszystko i przeżywa upadek', async () => {
+  const w = await nowa({ stan: START() }), A = okno('jozz', w.rzecz), B = okno('jozz', w.rzecz); await A.wszedl(); await B.wszedl(); const o = pokoj(w.rzecz), r = o.m.pokoj, pisz = r._pisz, czekaj = r.czekaj; let odmow = 0;
+  r._pisz = () => { odmow++; throw new Error('Exceeded allowed rows written'); }; r.czekaj = (f, ms) => czekaj(f, Math.min(ms, 60)); A.zmien((s) => { s.drzewa[0].x = 71; }); await az(() => B.u.stan.drzewa[0].x === 71, 'ruch dochodzi mimo odmowy bazy'); await az(() => odmow >= 3, 'pokój próbuje dalej, a nie pada');
+  B.zmien((s) => { s.drzewa[0].x = 72; }); await az(() => A.u.stan.drzewa[0].x === 72, 'i druga strona też buduje'); r._pisz = pisz; await az(() => !r.brudnyOd && r.trwale === r.p.w, 'baza wróciła, więc zapis wychodzi'); o.padnij();
+  await az(() => A.l.gotowe && B.l.gotowe && A.u.stan.drzewa[0].x === 72 && B.u.stan.drzewa[0].x === 72, 'po upadku wszystko jest'); A.wyjdz(); B.wyjdz();
+});
   const w = await nowa({ stan: lokalna.stan }), zapis = lokalna.zapis(), A = okno('jozz', w.rzecz, { zasiew: () => ({ zapis, wersja: w.wersja }) }); await A.wszedl(); assert.deepEqual(A.u.kroki.map((x) => [x.kto, x.nazwa]), [['ja', 'krok 1'], ['ja', 'krok 2'], ['ja', 'krok 3']]);
   const B = okno('jozz', w.rzecz); await B.wszedl(); assert.equal(B.u.kroki.length, 3); B.u.cofnij({ kto: 'ja' }); B.l.pchnij(); await az(() => A.u.stan.czas === 2, 'telefon cofa krok zrobiony na komputerze'); A.wyjdz(); B.wyjdz();
 });
