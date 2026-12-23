@@ -2,20 +2,22 @@
    Jozz, October: input that goes to several windows at once, bound in the interface. Two windows of one game, each behind somebody else, or a game
    and its tool, stand under one hand: what he presses in one is pressed in the others too. It works for every tool of the house, also for one that
    never heard of it, because the small insert each of them gets (worker/klocki-goscia.mjs) hands the keys over here and presses them there.
-   The windows that belong together keep one name in the layout (st.razem). A page with an address of its own has no insert, so it stays out. */
-const wejscieRazem = id => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter(x => x.gosc && L.wins[x.id]?.st?.razem === g) : []; };
+   The windows that belong together keep one name in the layout (st.razem). A game with an address of its own has no insert, so it joins when it says
+   by itself that it can (hello, umie: ['wejscie']; JV Web since 23 Dec). */
+const wejscieUmie = x => !!x && ((!!x.gosc && guestPath(x.url)) || !!(x.hello && x.hello.umie && x.hello.umie.includes('wejscie')));
+const wejscieRazem = id => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter(x => wejscieUmie(x) && L.wins[x.id]?.st?.razem === g) : []; };
 function wejscieOd(e, d) {
   if (document.activeElement !== e.frame) return; // only the window under his hand speaks for his keys, never a tool by itself
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
   for (const x of wejscieRazem(e.id)) if (x !== e) liveTalk(x, m);
 }
 /* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (e.gosc) { const n = wejscieRazem(e.id).length > 1; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
-const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => LIVE.get(x)?.gosc && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
+const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {
-  if (phone || !LIVE.get(id)?.gosc) return [];
-  const g = L.wins[id].st.razem, inne = allIds().filter(x => x !== id && LIVE.get(x)?.gosc); if (!inne.length) return [];
+  if (phone || !wejscieUmie(LIVE.get(id))) return [];
+  const g = L.wins[id].st.razem, inne = allIds().filter(x => x !== id && wejscieUmie(LIVE.get(x))); if (!inne.length) return [];
   return [{ sep: true }, { head: t('Te same klawisze także w…') }, ...inne.slice(0, 10).map(x => ({ label: wejscieNazwa(x), checked: !!g && L.wins[x].st.razem === g, act: () => wejsciePrzelacz(id, x) }))];
 }
 function wejsciePrzelacz(a, b) {

@@ -133,7 +133,7 @@ addEventListener('message', ev => {
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] };
+    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [] };
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -552,14 +552,15 @@ function goscSt(g) {
   const nazwa = lstr(g.nazwa ?? g.tytul, 60);
   return { id: g.id, nazwa: nazwa || null, umowa: typeof g.umowa === 'string' ? g.umowa.slice(0, 20) : null };
 }
+const NA_TYM_KOMPIE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname); // a private house (npm run dom) may run a game built on the same computer
 function guestOf(r) {
   if (!r || r.rodzaj !== 'gosc/1' || typeof r.id !== 'string' || !GOSC_ID.test(r.id)) return null;
   const c = r.cechy && typeof r.cechy === 'object' ? r.cechy : {};
   const url = typeof c.kod === 'string' && GOSC_KOD.test(c.kod) ? new URL('/gosc/' + c.kod, location.href).href
-    : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
+    : typeof c.adres === 'string' && (/^https:\/\//.test(c.adres) || (NA_TYM_KOMPIE && /^http:\/\/127\.0\.0\.1[:/]/.test(c.adres))) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), format: typeof c.format === 'string' ? c.format.slice(0, 60) : null, czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), format: typeof c.format === 'string' ? c.format.slice(0, 60) : null, czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), zewn: !(typeof c.kod === 'string' && GOSC_KOD.test(c.kod)), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -712,7 +713,7 @@ function guestHost() {
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look', 'export_file'],
+    umie: ['look', 'export_file', 'praca'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
@@ -792,7 +793,7 @@ async function resolveGuestForGame(e) {
   else { e.gosc.zAdresu = false; }
 }
 function greetLive(e) {
-  if (!e.gosc) { liveTalk(e, { type: 'hi', v: 1 }); return; }
+  if (!e.gosc) { e.graNarz = undefined; liveTalk(e, { type: 'hi', v: 1, umie: ['praca'] }); return; } // a game may keep its settings here as a living work (52h, czyjaGra)
   if (e.okno) { oknoPowitaj(e).catch(err => console.error(err)); return; } // its state lives in the layout and in 52f-zywa-praca.js
   const run = e.loads; // one restore for each time the tool's page loads
   e.baza = null; e.sladTeraz = null; e.oddane = null; e.mowila = false; e.pracaNieda = null; e.pracaBrak = false; e.pracaCzeka = true;
