@@ -6,7 +6,7 @@
 // Zwykła klasa z fetch(), bez importu cloudflare:workers, żeby testy w Node mogły ładować moduł główny.
 // Cloudflare trzyma tę bazę po stronie serwera, z odtworzeniem do dowolnej chwili z ostatnich 30 dni
 // (point-in-time recovery dla Durable Objects z SQLite).
-import { Rdzen, obsluzMiejsce } from './miejsce.mjs';
+import { Rdzen, obsluzMiejsce, WLASCICIEL as WLASCICIEL_DOMU } from './miejsce.mjs';
 import { Srodowisko, AUTOMAT, CZYTELNIK_PODGLADU } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
@@ -21,6 +21,7 @@ import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, obsluzAgentow, agentZTokenu } from '.
 const GNIAZD_NA_IMIE = 8;
 import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini, KLUCZ_SPRAWDZONE } from './jaskinia-dane.mjs';
+import { PokojPracy, idPokoju, nazwaDomu, PRZEDROSTEK as POKOJ, ADRES_PRACY_WEWN } from './pokoj.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
 import { wydajNarzedzia } from './wydania.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
@@ -60,6 +61,15 @@ export class Miejsce {
   constructor(ctx, env = {}) {
     this.ctx = ctx;
     this.env = env;
+    // Ta sama klasa pod nazwą „praca:<id>” to pokój jednej pracy (pokoj.mjs), nie dom: nie zasiewa, nie ma obserwatora ani drzwi.
+    const praca = idPokoju(ctx.id && ctx.id.name);
+    if (praca) {
+      this.pokoj = new PokojPracy({ id: praca, sql: ctx.storage.sql, gniazda: () => (typeof ctx.getWebSockets === 'function' ? ctx.getWebSockets() : []), przyjmijGniazdo: typeof ctx.acceptWebSocket === 'function' ? (ws) => ctx.acceptWebSocket(ws) : null,
+        wlasciciel: env.WLASCICIEL || WLASCICIEL_DOMU, budzik: async (t) => ctx.storage.setAlarm(t), wTle: (p) => { if (typeof ctx.waitUntil === 'function') ctx.waitUntil(p); },
+        dom: (sciezka, { kto, cialo = null }) => env.MIEJSCE.get(env.MIEJSCE.idFromName(nazwaDomu(env))).fetch(new Request('https://miejsce' + sciezka, { method: cialo ? 'POST' : 'GET', headers: { 'x-kto': kto, ...(cialo ? { 'content-type': 'application/json' } : {}) }, body: cialo ? JSON.stringify(cialo) : undefined })) });
+      try { if (typeof WebSocketRequestResponsePair === 'function' && typeof ctx.setWebSocketAutoResponse === 'function') ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch { /* bez tej wygody kanał działa dalej */ }
+      return;
+    }
     // Maszyna czasu (czas.mjs): zakładka sprzed migracji, które robi konstruktor Rdzenia. Punkt "przed pierwszym ruchem
     // wersji kodu" ma obejmować także migrację schematu (druga linia Fable, F1, 7 XII 2026). Na Cloudflare start czeka pod
     // blockConcurrencyWhile, więc żadne żądanie nie wejdzie przed nim; bez tej możliwości (Node) start jest jak dotąd.
@@ -318,6 +328,7 @@ export class Miejsce {
   // Budzenie obserwatora faktów. Błąd obejścia nie zatrzymuje budzenia: następny alarm ustawia się zawsze.
   // Tam, gdzie obserwator nie ma wstępu, alarm gaśnie sam (nie ustawia następnego).
   async alarm() {
+    if (this.pokoj) return this.pokoj.obudzony();
     if (this._gotowe) await this._gotowe;
     if (!this._wolnoObserwatorowi()) return;
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
@@ -477,6 +488,15 @@ export class Miejsce {
         request = new Request(request, { headers: h });
       }
     }
+    // Kto przyszedł do pokoju pracy i co mu wolno (pokoj.mjs). Pyta Worker, jak o sesję: ścieżki nie ma z zewnątrz.
+    if (sciezka === ADRES_PRACY_WEWN) {
+      if (request.headers.get('x-wewnetrzne') !== 'tak') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej ścieżki w Miejscu' });
+      await this._zasiew(); const kto = request.headers.get('x-kto') || null, id = new URL(request.url).searchParams.get('id') || '', r = this.srod.dla(kto).rzecz(id);
+      if (!r || r.rodzaj !== 'siedlisko/1') return odmowa({ ok: false, status: 404, blad: 'nie ma takiej pracy (siedlisko/1)' });
+      const wl = !!kto && kto === this.rdzen.wlasciciel, pisze = !r.odlozone && (wl || (!!kto && this.srod.rola(kto) === 'agent' && this.srod._prawoWObszarze(r.rodzaj, r.obszar, kto).tryb === 'skutek'));
+      const klucz = 'pokoj:' + id; if (this.rdzen.meta(klucz) == null) { try { this.rdzen.ustawMeta(klucz, '1'); } catch { /* bez tego dom nie powie pokojowi o zmianach obok */ } }
+      return odpowiedz({ ok: true, kto, wlasciciel: wl, pisze, wersja: r.wersja, imie: kto ? this._imie(kto) : null });
+    }
     this._odnotujObecnosc();
     // Maszyna czasu stoi przed bezpiecznikiem budżetu: cofnięcie domu jest drogą wyjścia właśnie wtedy, gdy coś zjadło
     // dobowy limit zapisów. Gdy odtworzenie czeka na restart obiektu, zmiany czekają: i tak by zniknęły.
@@ -569,8 +589,21 @@ export class Miejsce {
       obejdz: this._wolnoObserwatorowi() ? (dodatkowe) => this._obejdz(dodatkowe) : null, budzet: this.budzet.opis(),
       dzwon: (komu, slowo) => zadzwon(this._gniazda(), komu, slowo, { widac: this._widac, maWstep: this._maWstep }),
     });
-    if (zmienia) this._rozglosZmiane(przed);
+    if (zmienia) { this._rozglosZmiane(przed); this._powiedzPokojom(przed); }
     return odp;
+  }
+
+  _imie(kto) { try { const u = this.srod.wszystkie({ rodzaj: 'uczestnik/1' }).find((x) => x.cechy.imie === kto); return (u && typeof u.cechy.nazwa === 'string' && u.cechy.nazwa) || kto; } catch { return kto; } }
+  // Praca zmieniona w domu obok swojego pokoju (starsza strona, ruch agenta, kopia z cechą z): pokój dowiaduje się o tym i wprowadza to, co
+  // naprawdę się zmieniło. Budzimy tylko pokoje, które istnieją.
+  _powiedzPokojom(przed) {
+    try {
+      for (const r of this.srod.spis({ rodzaj: 'siedlisko/1', po: przed, odlozone: 'razem', ile: 20 }).rzeczy || []) for (const cel of new Set([r.id, r.cechy.z])) {
+        if (typeof cel !== 'string' || !/^[0-9a-z]{26}$/.test(cel) || this.rdzen.meta('pokoj:' + cel) == null) continue;
+        const p = this.env.MIEJSCE.get(this.env.MIEJSCE.idFromName(POKOJ + cel)).fetch(new Request('https://pokoj/slyszy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, wersja: r.wersja, z: r.cechy.z || null, odlozone: !!r.odlozone }) })).catch(() => {});
+        if (typeof this.ctx.waitUntil === 'function') this.ctx.waitUntil(p);
+      }
+    } catch (e) { console.error('pokoje: ' + String((e && e.message) || e).slice(0, 200)); }
   }
 
   _obiekt() {
@@ -721,15 +754,18 @@ export class Miejsce {
 
   // Wiadomość od połączenia budzi obiekt; pamięć instancji mogła zniknąć, więc wszystko, co potrzebne, jest w gnieździe.
   async webSocketMessage(ws, wiadomosc) {
+    if (this.pokoj) return this.pokoj.wiadomosc(ws, wiadomosc);
     await przyjmijWiadomosc(ws, wiadomosc, { env: this.env, gniazda: () => this._gniazda(), podglad: this._podglad, akt: () => this.srod.ostatniNr(), widac: this._widac, maWstep: this._maWstep });
   }
 
   async webSocketClose(ws) {
+    if (this.pokoj) return this.pokoj.wyszedl(ws);
     try { ws.close(1000, 'do zobaczenia'); } catch { /* druga strona już zamknęła */ }
     poZamknieciu(ws, this._gniazda(), { podglad: this._podglad, widac: this._widac, maWstep: this._maWstep });
   }
 
   async webSocketError(ws) {
+    if (this.pokoj) return this.pokoj.wyszedl(ws);
     poZamknieciu(ws, this._gniazda(), { podglad: this._podglad, widac: this._widac, maWstep: this._maWstep });
   }
 }
