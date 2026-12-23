@@ -101,7 +101,7 @@ function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x =
 /* the header of a window: who else is in the scene, and whether what he does goes home */
 function zywaPokojGuzik(c, p) {
   if (!p.l) return []; const inni = p.l.obecni.filter(x => x.k !== p.l.k), jest = p.l.gotowe;
-  const kto = inni.map(x => zywaImie(x.kto) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
+  const kto = inni.map(x => (x.kto === 'ja' || (p.l.ja && x.kto === p.l.ja) ? t('Ty w innym oknie') : zywaImie(x.kto)) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
   const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? '' : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
   return [h('span', { class: 'ok-pokoj' + (jest ? '' : ' nie') + (inni.length ? ' sa' : ''), role: 'status', title: tytul, 'aria-label': tytul }, h('i'), inni.length ? String(inni.length + 1) : null, p.moge || !jest ? null : h('small', { text: t('na żywo') }))];
 }

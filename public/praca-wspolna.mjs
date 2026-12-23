@@ -130,7 +130,7 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     znak: () => sd.znak(), odChwili: (z) => sd.odChwili(z), scal: (z, od, maJuz) => sd.scal(z, od, maJuz), zapis: () => sd.zapis(), wyrownaj() {},
     // co odłożyć w przeglądarce, żeby po zamknięciu bez sieci nic nie zginęło; wraca przez uczestnik({ …pamiec })
     pamiec: () => ({ w, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)) }),
-    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, get dawne() { return [...new Set([...potw, ...(lot ? [lot] : []), ...kolejka].map((x) => x.zk).filter((x) => x && x !== k))].slice(0, 8); }, set k(x) { k = x; }, set ja(x) { ja = x; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
+    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, get dawne() { return [...new Set([...potw, ...(lot ? [lot] : []), ...kolejka].map((x) => x.zk).filter((x) => x && x !== k))].slice(0, 8); }, set k(x) { k = x; }, set ja(x) { ja = x; }, get ja() { return ja; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
 }
 
 // Połączenie z pokojem, to samo dla strony i dla programu bez okna. Wita się, wysyła moje ruchy po jednym, po zerwaniu wraca samo i wnosi to, czego
@@ -186,7 +186,7 @@ export function lacznik({ gniazdo, k = losowe(), u, zasiew = null, na = {}, tera
   }
   otworz();
   return {
-    pchnij, get k() { return k; }, get gotowe() { return gotowe; }, get obecni() { return obecni; },
+    pchnij, get k() { return k; }, get ja() { return u.ja; }, get gotowe() { return gotowe; }, get obecni() { return obecni; },
     // czy zegar tego świata mam puszczać ja. Pytamy pokój raz, a po odmowie najwyżej co 3 s
     silnik() { if (!gotowe) return true; if (silnikMoj === null || (silnikMoj === false && teraz() - silnikPytany > 3000)) { silnikPytany = teraz(); if (silnikMoj === null) silnikMoj = false; mow({ t: 'silnik' }); } return silnikMoj === true; },
     oddajSilnik() { if (silnikMoj && gotowe) mow({ t: 'silnik', oddaje: true }); silnikMoj = null; },

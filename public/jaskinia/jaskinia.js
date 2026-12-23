@@ -8179,6 +8179,7 @@ const EN = {
   'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
   'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
   '„{0}” jest teraz zamknięta dla Ciebie. To, co widzisz, zostaje w tym oknie, ale nie zmienia się już razem z domem.': '“{0}” is closed to you now. What you see stays in this window, but no longer changes together with the house.',
+  'Ty w innym oknie': 'you in another window',
   'to samo obok: {0}': 'the same beside: {0}', 'Zrób z tego osobną kopię': 'Make a separate copy of this', 'Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest': 'your own, with the whole history of steps; the shared one stays as it is', 'To jest teraz Twoja osobna kopia: {0}.': 'This is now your separate copy: {0}.', 'Ta przeglądarka nie pozwala teraz zapisać kopii.': 'This browser does not let a copy be saved now.',
   'to narzędzie nie umie otworzyć tej pracy': 'this tool cannot open this work', 'zmiany z tego urządzenia': 'changes from this device', 'patrzy': 'watching', 'na żywo': 'live',
   'Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.': 'No connection to the house: what you do stays here and goes in when the connection is back.',
@@ -17602,7 +17603,7 @@ function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x =
 /* the header of a window: who else is in the scene, and whether what he does goes home */
 function zywaPokojGuzik(c, p) {
   if (!p.l) return []; const inni = p.l.obecni.filter(x => x.k !== p.l.k), jest = p.l.gotowe;
-  const kto = inni.map(x => zywaImie(x.kto) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
+  const kto = inni.map(x => (x.kto === 'ja' || (p.l.ja && x.kto === p.l.ja) ? t('Ty w innym oknie') : zywaImie(x.kto)) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
   const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? '' : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
   return [h('span', { class: 'ok-pokoj' + (jest ? '' : ' nie') + (inni.length ? ' sa' : ''), role: 'status', title: tytul, 'aria-label': tytul }, h('i'), inni.length ? String(inni.length + 1) : null, p.moge || !jest ? null : h('small', { text: t('na żywo') }))];
 }
