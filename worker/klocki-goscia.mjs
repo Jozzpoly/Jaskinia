@@ -152,7 +152,7 @@ export const maJk = (html) => /<body(?:\s[^>]*)?\sclass\s*=\s*(["'])(?:[^"']*\s)
 const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz={},sl={},ost={};'
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
   + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
-  + 'if(ms||!(t==="menu"||t==="ask"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
+  + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
   + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
   + 'if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}'

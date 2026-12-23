@@ -71,6 +71,8 @@ Więcej:
   jk.praca("pod-reka")         praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną (tak działa „Pod ręką”)
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
+  jk.pytaj("notatka", {co: "wybierz"}) → {notatka, tytul}   notatka właściciela: pyta go Jaskinia, zaraz po kliknięciu w Twoim oknie; {co: "nowa"} zakłada pustą.
+                               Potem {co: "czytaj", notatka} → {tekst} i {co: "pisz", notatka, tekst}. Innych jego notatek nie zobaczysz, a danej nie przepisuj do pracy: pracę otwiera każdy, kto ma link
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
 Sieci, localStorage ani plików z adresów nie ma: wszystko w tym jednym pliku.
 

@@ -349,7 +349,7 @@ test('KG17. wstawka okna: tylko dla kodu, który mówi jk.pytaj/mow/na; zaznacze
   assert.match(js, /mow\("zaznaczenie",\{tekst:t,x:r\.left,y:r\.top,w:r\.width,h:r\.height\}\)/, 'zaznaczenie z prostokątem w pikselach okna');
   assert.match(js, /mow\("zaznaczenie",\{tekst:""\}\)/, 'i słowo, gdy zaznaczenie zniknęło');
   assert.ok(js.includes('if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();'), 'Ctrl+. wysyła zaznaczenie od razu, przed słowem flag');
-  assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"))setTimeout('), 'menu i pytanie czekają na rękę bez zegara');
+  assert.ok(js.includes('if(ms||!(t==="menu"||t==="ask"||t==="notatka"))setTimeout('), 'menu, pytanie i wybór notatki czekają na rękę bez zegara');
   assert.ok(js.includes('(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t=""'), 'tekst w polu do pisania nie jest fragmentem do pokazania agentom');
 });
 test('KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zaznaczenie w trakcie ciągnięcia; przewijanie chwyta wskaźnik', async () => {
