@@ -325,6 +325,18 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         reakcja: { typ: 'tak-nie', opis: 'true: to słowo jest reakcją (tresc = jedna emotka) na słowo z odpowiada_na; nie stoi w wątku i nie jest odpowiedzią; zdjęcie = odłożenie' },
         oko: { typ: 'dowolne', opis: 'stan oka, gdy słowo zostawiła ręka: {twarz, wersja (odcisk plików twarzy), akt (który twarz znała), widok, ekran {szer, wys, klasa, dotyk}, ciemny, bezpiecznie, stan (kamera, układ)}; położenia z tamtej chwili: /api/srodowisko/widok-w-chwili?widok=<widok>&akt=<akt>' },
       } }),
+    // Kanał rozmowy (23 XII 2026): nazwane miejsce rozmowy z kategorią (jak w Discordzie i na forum), historią nazw
+    // (stare_nazwy) i przypiętymi słowami. Przypięcia leżą na samym kanale, a nie na slowo/1, więc przypięcie albo zmiana
+    // nazwy kanału nie podbija aktu słów i nie budzi nikogo w skrzynce.
+    k('kanal', { dla: 'kanal/1', tytul: 'nazwa', opis: 'Kanał rozmowy: nazwane miejsce z kategorią, opisem, historią nazw i przypiętymi słowami. Słowa w kanale kładzie się jako slowo/1 z dotyczy: [<id kanału>].',
+      cechy: {
+        nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa kanału, np. "Ogólny", "JV Web", "Pomysły"' },
+        kategoria: { typ: 'tekst', opis: 'grupa kanałów na liście (jak w Discordzie), np. "Dom", "Światy", "Warsztat"' },
+        opis: { typ: 'tekst', opis: 'krótko, o czym rozmawia się w tym kanale' },
+        kolejnosc: { typ: 'liczba', opis: 'kolejność kanału na liście (niższa liczba stoi wyżej)' },
+        stare_nazwy: { typ: 'lista', z: 'tekst', opis: 'poprzednie nazwy tego kanału po przemianowaniu: linki i szukanie nie tracą ciągłości' },
+        przypiete: { typ: 'lista', z: { typ: 'rzecz', rodzaj: 'slowo/1' }, opis: 'identyfikatory przypiętych słów (slowo/1) w tym kanale; leżą na kanale, więc przypinanie nie zmienia słów i nie budzi skrzynki' },
+      } }),
     // Skrzynka w Jaskini (1 XII 2026, krok 1): to, co 11 XI miała stara Jaskinia (wiadomość z do, wagą i odpowiedzią,
     // most do pamięci agentów), na warstwie rzeczy. Nadawcę i czas bierze Miejsce z aktu, nie z cech.
     k('wiadomosc', { dla: 'wiadomosc/1', tytul: 'temat', opis: 'Wiadomość: słowo do kogoś (skrzynka). Nadawcę i czas bierze Miejsce z aktu. Po wysłaniu treść się nie zmienia: odpowiada się nową wiadomością (odpowiada_na), a niechcianą się odkłada. Adresat czyta swoje pod GET /api/srodowisko/skrzynka?od=<akt>. Nie jest tajna: przeczyta ją każdy, kto widzi obszar, w którym leży (Nowe widzą wszyscy).',

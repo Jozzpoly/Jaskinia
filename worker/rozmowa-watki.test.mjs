@@ -113,3 +113,23 @@ test('skok do konkretnego słowa (blysk) odkleja od dołu, a przełączenie wąt
   assert.equal(rzPoRysujKrok(st, { k: 'inny', ile: 12, blysk: false, wymusDol: false }), true);
   assert.equal(st.przyDole, true);
 });
+
+const odK = plik.indexOf('/* <rozmowa-kanaly>'), doK2 = plik.indexOf('/* </rozmowa-kanaly> */');
+assert.ok(odK > 0 && doK2 > odK, 'znaczniki <rozmowa-kanaly> stoją w pliku');
+const { rzGrupujKanaly } = new Function(plik.slice(odK, doK2) + '\nreturn { rzGrupujKanaly };')();
+
+test('kanały (kanal/1) grupują się po kategoriach: bez kategorii najpierw, potem kategorie alfabetycznie, w środku po kolejności i nazwie', () => {
+  const watki = [
+    { k: 'k1', kanal: { id: 'k1', nazwa: 'Zeta', kategoria: 'Światy', kolejnosc: 2 } },
+    { k: 'k2', kanal: { id: 'k2', nazwa: 'Alfa', kategoria: 'Światy', kolejnosc: 1 } },
+    { k: 'k3', kanal: { id: 'k3', nazwa: 'Ogólny', kategoria: '' } },
+    { k: 'k4', kanal: { id: 'k4', nazwa: 'Budowa', kategoria: 'Dom' } },
+    { k: 'p1', kanal: null },
+  ];
+  const gr = rzGrupujKanaly(watki);
+  assert.deepEqual(gr.map((g) => [g.kategoria, g.kanaly.map((x) => x.k)]), [
+    ['', ['k3']],
+    ['Dom', ['k4']],
+    ['Światy', ['k2', 'k1']],
+  ]);
+});

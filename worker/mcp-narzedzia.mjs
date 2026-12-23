@@ -53,6 +53,7 @@ const POLA_PYTAN = {
   akt: ['integer', 'numer aktu, czyli znacznik wersji'],
   od: ['integer', 'numer aktu: tylko to, co po nim'],
   przed: ['integer', 'numer aktu: tylko to, co przed nim (z najnowsze=1)'],
+  starsze_od: 'identyfikator słowa (26 znaków): tylko słowa starsze od tego słowa (dalszy ciąg historii kanału)',
   najnowsze: '1: od najnowszych',
   czesci: 'części opisu po przecinku, np. czytasz_jako,obszary',
   widok: 'identyfikator widoku',

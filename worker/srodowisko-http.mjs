@@ -36,7 +36,7 @@ export async function cialoTekstem(request) {
 
 const liczba = (x) => (x !== null && /^\d{1,15}$/.test(x) ? Number(x) : null);
 // Trasy, którymi strona gospodarza czyta w imieniu narzędzia w oknie (nagłówek X-Gosc): to, co nazywa umowa okna.
-const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia'];
+const Z_OKNA = ['/api/srodowisko/spis', '/api/srodowisko/rzecz', '/api/srodowisko/ksztalty', '/api/srodowisko/ustawienia', '/api/srodowisko/kanal', '/api/srodowisko/kanaly'];
 
 // pola=<lista>: rzut każdej rzeczy spisu na wybrane pola (10 XII 2026, prośba Fable pod rzeczy dowolnego rodzaju na
 // powierzchni serca: przynależność widoku to zapytanie spisu, a powierzchni wystarcza kilka pól). Wiersze bazy są te same,
@@ -330,6 +330,7 @@ const JAK_DALEJ = {
   '/api/srodowisko/ustawienia': () => 'tylko wybrane pokrętła: nazwy=<nazwy po przecinku>',
   '/api/srodowisko/skrzynka': (p, c) => (Number.isInteger(c.najstarszy) ? `starsze: najnowsze=1, przed=${c.najstarszy}` : `dalszy ciąg: od=${c.ostatni}`),
   '/api/srodowisko/rzecz': (p) => `krótsza historia: historia=1; w całości: GET /api/srodowisko/rzecz?id=${ID_RZECZY.test(p.get('id') || '') ? p.get('id') : '<id>'} bez pola znakow`,
+  '/api/srodowisko/kanal': (p, c) => (c.dalej && c.dalej.starsze_od ? `starsze słowa: starsze_od=${c.dalej.starsze_od}` : 'mniejsza strona: ile=20'),
 };
 
 export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbny = null, kluczProbnyWlasciciela = null, obejdz = null, budzet = null, dzwon = null } = {}) {
@@ -468,6 +469,77 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
       return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(w, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+    }
+    // Lista kanałów (kanal/1) ze statystykami liczonymi po indeksie odniesień, bez skanowania wszystkich słów domu.
+    if (sciezka === '/api/srodowisko/kanaly') {
+      const por = (a, b) => String(a || '').localeCompare(String(b || ''), 'pl', { sensitivity: 'base' });
+      const kol = (x) => (typeof x.cechy.kolejnosc === 'number' && Number.isFinite(x.cechy.kolejnosc) ? x.cechy.kolejnosc : Number.POSITIVE_INFINITY);
+      const kanaly = w.wszystkie({ rodzaj: 'kanal/1' }).sort((a, b) => {
+        const ka = String(a.cechy.kategoria || '').trim(), kb = String(b.cechy.kategoria || '').trim();
+        if (ka !== kb) { if (!ka) return -1; if (!kb) return 1; const c = por(ka, kb); if (c) return c; }
+        const kc = kol(a) - kol(b);
+        if (kc) return kc;
+        return por(a.cechy.nazwa, b.cechy.nazwa) || (a.id < b.id ? -1 : 1);
+      });
+      const wszyscyId = rozmowaWszystkich(w);
+      const stat = w.statystykiKanalow([...kanaly.map((k) => k.id), ...(wszyscyId ? [wszyscyId] : [])]);
+      const wszystkiePrzyp = [...new Set(kanaly.flatMap((k) => (Array.isArray(k.cechy.przypiete) ? k.cechy.przypiete : [])))];
+      const widocznePrzyp = w.rzeczyWiele(wszystkiePrzyp);
+      const lista = kanaly.map((k) => {
+        const przyp = [...new Set((Array.isArray(k.cechy.przypiete) ? k.cechy.przypiete : []).filter((id) => {
+          const r = widocznePrzyp.get(id);
+          return r && !r.odlozone && r.rodzaj === 'slowo/1' && r.cechy.reakcja !== true;
+        }))];
+        const st = stat[k.id] || { ile_slow: 0, ostatnie: null };
+        return {
+          id: k.id,
+          nazwa: k.cechy.nazwa,
+          ...(typeof k.cechy.kategoria === 'string' && k.cechy.kategoria.trim() ? { kategoria: k.cechy.kategoria.trim() } : {}),
+          ...(typeof k.cechy.opis === 'string' && k.cechy.opis.trim() ? { opis: k.cechy.opis.trim() } : {}),
+          ...(typeof k.cechy.kolejnosc === 'number' && Number.isFinite(k.cechy.kolejnosc) ? { kolejnosc: k.cechy.kolejnosc } : {}),
+          ...(Array.isArray(k.cechy.stare_nazwy) && k.cechy.stare_nazwy.length ? { stare_nazwy: k.cechy.stare_nazwy } : {}),
+          przypiete: przyp,
+          obszar: k.obszar,
+          wersja: k.wersja,
+          ile_slow: st.ile_slow,
+          ...(st.ostatnie ? { ostatnie: st.ostatnie } : {}),
+        };
+      });
+      return dane({
+        ok: true,
+        kanaly: lista,
+        ...(wszyscyId ? { wszyscy: { id: wszyscyId, ...(stat[wszyscyId] || { ile_slow: 0, ostatnie: null }) } } : {}),
+        akt: w.ostatniNr(),
+      });
+    }
+    // Stronicowany odczyt słów jednego kanału albo rozmowy przy dowolnej rzeczy, po indeksie odniesienia_cel_cecha.
+    if (sciezka === '/api/srodowisko/kanal') {
+      const id = p.get('id') || '';
+      const rz = ID_RZECZY.test(id) ? w.rzecz(id) : null;
+      if (!rz) return json({ ok: false, status: 404, blad: ID_RZECZY.test(id) ? 'nie ma takiej rzeczy' : 'id: identyfikator kanału albo rzeczy (26 znaków)' });
+      const ile = liczba(p.get('ile')) ?? 50;
+      const po = liczba(p.get('po'));
+      const starszeOd = p.get('starsze_od') || null;
+      const strona = w.slowaPrzy(rz.id, { ile, starszeOd, po, bezReakcji: true, zMetadanymi: true });
+      if (strona.blad) return json({ ok: false, status: strona.status || 400, blad: strona.blad });
+      let przypiete = [];
+      if (rz.rodzaj === 'kanal/1' && Array.isArray(rz.cechy.przypiete) && rz.cechy.przypiete.length) {
+        const unikalne = [...new Set(rz.cechy.przypiete.filter((x) => typeof x === 'string' && ID_RZECZY.test(x)))].slice(0, 50);
+        const mapa = w.rzeczyWiele(unikalne);
+        przypiete = unikalne.map((pid) => mapa.get(pid)).filter((r) => r && !r.odlozone && r.rodzaj === 'slowo/1' && r.cechy.reakcja !== true);
+      }
+      const reakcje = w.reakcjeDla([...strona.slowa.map((x) => x.id), ...przypiete.map((x) => x.id)]);
+      const cechyCelu = rz.rodzaj === 'kanal/1' ? { ...rz.cechy, przypiete: przypiete.map((x) => x.id) } : rz.cechy;
+      return dane({
+        ok: true,
+        cel: { id: rz.id, rodzaj: rz.rodzaj, tytul: w.tytul(rz), obszar: rz.obszar, wersja: rz.wersja, cechy: cechyCelu },
+        przypiete,
+        slowa: strona.slowa,
+        reakcje,
+        wiecej: strona.wiecej,
+        ...(strona.dalej ? { dalej: strona.dalej } : {}),
+        akt: w.ostatniNr(),
+      });
     }
     // Sprawdzian spójności: co w Miejscu nie zgadza się ze swoim własnym kształtem. Tylko do czytania; widzi go ten
     // sam, kto widzi spis (dziś widoczność jest całością, nie per obszar — to zostaje do zrobienia osobno).
