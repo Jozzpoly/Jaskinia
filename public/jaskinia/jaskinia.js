@@ -23290,7 +23290,7 @@ async function kopiujLink(a) {
   logEv(t('link: {0}', link));
   return link;
 }
-const kopiujLinkOkna = id => kopiujLink(adresOkna(id));
+const kopiujLinkOkna = id => kopiujLink(celOkna(id) || adresOkna(id));
 /* a window of the house asks for a link (okno: link {adres?}): to what it shows, or, with adres, to one part of the work under the hand; so a
    right click on a part in „Pod ręką” gives a link to that very part, whatever tool the work was made in */
 function linkZOkna(e, d) {
@@ -23300,12 +23300,24 @@ function linkZOkna(e, d) {
 }
 
 /* ---------- the address bar names what he looks at ----------
-   A copied bar leads to the thing in the window under his hand. A window without a thing leaves the selected project there, as before. */
-let pasekRaf = 0;
+   A copied bar leads to the thing in the window under his hand. A window without a thing leaves the selected project there, as before.
+   He who came by a link to one word or to one part stands on it, though the window names a whole conversation or a whole work: that exact
+   address stays the window's own until his hand takes the window somewhere else (Astra's hand on 030e4df, 23 Dec: the copied bar led to
+   the end of the conversation). */
+const cele = new Map(); // window → { a: the address he came by, okna: what the window said of itself then, od: when }
+let pasekRaf = 0, rekaKiedy = 0;
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, e => { if (e.isTrusted) rekaKiedy = Date.now(); }, true);
+function celOkna(id) {
+  const c = cele.get(id); if (!c) return null;
+  const okna = JSON.stringify(adresOkna(id));
+  if (rekaKiedy <= c.od) c.okna = okna; // it is still loading: a conversation finds its thread, a work gets its name
+  else if (c.okna !== okna) { cele.delete(id); return null; } // he went on to another conversation, another work
+  return c.a;
+}
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? adresOkna(L.focus) : null, w = a && a.id ? ADR.adresRzeczy(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? ADR.adresRzeczy(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }
@@ -23323,8 +23335,13 @@ async function rzeczZAdresu(ogon) {
     const { status, d } = await (zKartki && zKartki.id === a.id ? zKartki.pytanie : rzGet('/api/srodowisko/rzecz?historia=1&id=' + a.id)).catch(() => ({ status: 0, d: null }));
     const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null;
     return (okno = r ? await otworzRzecz(r, a) : oknoRzeczy(a, { brak: status }));
-  } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally { adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); }
+  } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally {
+    const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
+    if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
+    adresCzeka = false; pasekAdresu(); zdejmijKartke(okno);
+  }
 }
+const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
 /* the card from the first moment of the page (ladowanie.mjs) goes when the window under it has something to show */
 function zdejmijKartke(okno, raz = 0) {
   const k = document.getElementById('kartka-rzeczy'); if (!k) return;

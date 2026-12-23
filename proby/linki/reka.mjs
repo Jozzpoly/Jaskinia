@@ -42,6 +42,7 @@ const CZESCI = {
     X = await otworzK({}, 9960); await idz(X, slowo.link);
     const widac = await X.js(`(() => { const e = document.querySelector('#rz-${slowo.rzecz}'); if (!e) return null; const r = e.getBoundingClientRect(), o = e.closest('.rz-tok').getBoundingClientRect(); return { w: r.top >= o.top - 4 && r.top < o.bottom - 20, tekst: e.innerText.slice(0, 80) }; })()`);
     await X.zrzut('l1-slowo'); spr('L1. link do słowa ląduje na tym słowie, choć pod nim leży czternaście nowszych', widac && widac.w && /Zobacz tę pracę/.test(widac.tekst), [widac, await okna(X)]);
+    spr('L1b. pasek adresu nazywa dokładnie to słowo, więc skopiowany prowadzi do niego, a nie na koniec rozmowy', (await pasek(X)).endsWith(slowo.rzecz), await pasek(X));
     const link = await X.js(`(() => { const a = document.querySelector('#rz-${slowo.rzecz} a.jk-a'); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2, tekst: a.innerText, za: a.nextSibling && a.nextSibling.textContent }; })()`);
     spr('L2. link w słowie nazywa się tak, jak rzecz, do której prowadzi, a kropka po nim zostaje w zdaniu', link && /barwy jaskini/i.test(link.tekst) && /^\. Reszta/.test(link.za || ''), link);
     await X.klik([link.x, link.y]); await pauza(3500); await X.zrzut('l3-praca-z-linku');
@@ -60,6 +61,7 @@ const CZESCI = {
     await idz(X, praca.link + '/barwy/:rdza/barwa', 3000); await X.zrzut('r7-czesc');
     const blysk = await X.wRamce('/gosc/' + podReka, `JSON.stringify([...document.querySelectorAll('.cz')].map(e => (e.className.includes('tu') ? '>' : '') + (e.innerText || '').trim()))`).catch((e) => e.message);
     const obok = await X.js(`[...document.querySelectorAll('section.win iframe')].filter(f => f.offsetParent && (f.title === 'Paleta' || f.title === 'Pod ręką')).map(f => { const r = f.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return f.title + ':' + (e === f); }).join()`);
+    spr('R7b. pasek dalej nazywa tę część', DOM + await pasek(X) === praca.link + '/barwy/:rdza/barwa', await pasek(X));
     spr('R7. link do części pracy stawia obok „Pod ręką” i pokazuje w nim tę część', /">Barwa podstawowa\\n#8f4a2b/i.test(blysk) && /Paleta:true/.test(obok) && /Pod ręką:true/.test(obok), [blysk, obok]);
   },
   async dom() {
