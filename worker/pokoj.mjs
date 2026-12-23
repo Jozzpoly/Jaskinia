@@ -317,6 +317,7 @@ export class PokojPracy {
     if (request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
     if (!kto || !pisze) return json({ ok: false, blad: kto ? 'w tym obszarze możesz tylko proponować: połóż swoją wersję obok (siedlisko/1 z cechami z i z_wersji)' : 'do zmiany potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, kto ? 403 : 401);
     let c; try { const t = await request.text(); if (t.length > RAMKA) return json({ ok: false, blad: 'za duże' }, 413); c = JSON.parse(t); } catch { c = null; }
+    if (zaGleboko(c)) return json({ ok: false, blad: 'to jest zagnieżdżone głębiej niż 48 poziomów: podaj samą część, którą zmieniasz' }, 400); // przed wszystkim, co schodzi w głąb samo: głęboki zapis przewracał pokój (druga linia Neona, 23 XII)
     const pozaZakresem = (x) => (typeof x === 'number' ? !Number.isFinite(x) : x !== null && typeof x === 'object' && Object.values(x).some(pozaZakresem)); if (pozaZakresem(c)) return json({ ok: false, blad: 'jest tu liczba poza zakresem (np. 1e400): zapis zrobiłby z niej puste miejsce' }, 400);
     if (sciezka && c !== null && !obiekt(c)) c = { na: c }; // sama wartość pod adresem części: 1.6 na …/swiat/grawitacja
     if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}; pod adresem części {nazwa, na: wartość} albo sama wartość' }, 400);

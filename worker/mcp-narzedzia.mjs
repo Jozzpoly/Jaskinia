@@ -98,6 +98,14 @@ function sciezkaZParam(sciezka) {
   const m = /^(\/api\/[A-Za-z0-9/_-]+\/)<id>(?:\[\/<czesc>\])?$/.exec(sciezka);
   return m ? { prefiks: m[1], czesc: sciezka.includes('<czesc>') } : null;
 }
+// Człowiek podaje pracę linkiem (https://…/rzecz/<nazwa>-<id>~<narzędzie>/<część>), nie numerem, więc link w polu id znaczy to samo: numer i część
+// są w nim. Część podana osobno wygrywa z częścią z linku.
+export function pracaZLinku(id) {
+  const t = String(id ?? '').trim(), po = t.lastIndexOf('/rzecz/'), m = po < 0 && !/^[^/?#\s]+-[0-9a-z]{26}/.test(t) ? null : /^([^/?#\s]+)(?:\/([^?#]*))?(?:[?#].*)?$/.exec(po < 0 ? t : t.slice(po + 7)), kto = m && /(?:^|-)([0-9a-z]{26})(?:~.*)?$/.exec(m[1]);
+  if (!kto) return { id: t };
+  const czesc = (m[2] || '').split('/').filter(Boolean).map((k) => { try { return decodeURIComponent(k); } catch { return k; } }).join('/');
+  return { id: kto[1], ...(czesc ? { czesc } : {}) };
+}
 function kodujCzesc(czesc) {
   const s = String(czesc ?? '').trim();
   if (!s) return { ok: true, sciezka: '' };
@@ -170,7 +178,7 @@ export function narzedziaZRejestru(lista = rejestr()) {
       const properties = {};
       const required = [];
       if (sciezkaParam) {
-        properties.id = polePytania('id');
+        properties.id = { type: 'string', description: 'identyfikator pracy (26 znaków) albo link do niej, jaki dał człowiek (…/rzecz/…)' };
         required.push('id');
         if (sciezkaParam.czesc) properties.czesc = polePytania('czesc');
       }
@@ -237,7 +245,8 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
     const pola = n.inputSchema.properties;
     // Model oddaje czasem obiekt jako napis z JSON-em: przyjmujemy go, zamiast wysyłać dalej pole, którego dom nie zrozumie.
     for (const [k, v] of Object.entries(a)) {
-      if (typeof v !== 'string' || !Object.hasOwn(pola, k) || !['object', 'array'].includes(pola[k].type) || !/^\s*[[{]/.test(v)) continue;
+      // Pole bez typu (na, dodaj) przyjmuje wszystko, więc obiekt przysłany napisem też jest obiektem: inaczej na listę rzeczy sceny wszedłby tekst.
+      if (typeof v !== 'string' || !Object.hasOwn(pola, k) || !(pola[k].type === undefined || ['object', 'array'].includes(pola[k].type)) || !/^\s*[[{]/.test(v)) continue;
       try { a[k] = JSON.parse(v); } catch { /* zostaje napis: dom powie, czego mu brakuje */ }
     }
     // Pole puste znaczy niepodane: część klientów wysyła wszystkie pola schematu, także te, których agent nie użył. Wyjątek to
@@ -264,8 +273,9 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
     }
     let sciezkaDocelowa = n.drzwi.sciezka;
     if (n.drzwi.sciezkaParam) {
-      const id = String(a.id ?? '').trim();
-      if (!ID_RZECZY.test(id)) return { isError: true, text: `${n.name}: id musi być identyfikatorem pracy (26 znaków [0-9a-z]). Dom nie został zapytany.` };
+      const { id, czesc: zLinku } = pracaZLinku(a.id);
+      if (!ID_RZECZY.test(id)) return { isError: true, text: `${n.name}: id musi być identyfikatorem pracy (26 znaków [0-9a-z]) albo linkiem do niej (…/rzecz/…). Dom nie został zapytany.` };
+      if (zLinku && a.czesc === undefined && !['zmiany', 'stan', 'cofnij'].some((k) => a[k] !== undefined)) a.czesc = zLinku;
       let ogon = '';
       if (n.drzwi.sciezkaParam.czesc && a.czesc !== undefined) {
         if (n.drzwi.metoda === 'POST' && (a.zmiany !== undefined || a.stan !== undefined || (a.cofnij !== undefined && a.cofnij !== false))) return { isError: true, text: `${n.name}: podaj albo zmiany/stan/cofnij dla całej pracy, albo czesc razem z na/dodaj/usun — nie oba naraz. Dom nie został zapytany.` };
