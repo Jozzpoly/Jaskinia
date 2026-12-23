@@ -23,7 +23,7 @@ import { czytajPosSesji } from './drzwi.mjs';
 import { ADRES_JASKINI, DaneJaskini, KLUCZ_SPRAWDZONE } from './jaskinia-dane.mjs';
 import { PokojPracy, idPokoju, nazwaDomu, PRZEDROSTEK as POKOJ, ADRES_PRACY_WEWN } from './pokoj.mjs';
 import { ADRES_ROZMOWY, dociagnij, rozmowa, przyjmijZAkcji } from './rozmowa.mjs';
-import { wydajNarzedzia } from './wydania.mjs';
+import { wydajNarzedzia, wydanieCzeka } from './wydania.mjs';
 import { ADRES_CZASU, ZASIEG_MS, KLUCZ_WERSJI, JAK as JAK_CZASU, punkty, dopiszPunkt, celOdtworzenia, sladOdtworzenia, powodBrakuChwili, staryNumer } from './czas.mjs';
 
 const MINUTA_MS = 60 * 1000;
@@ -33,6 +33,10 @@ const SPOKOJNE_KOLO_MIN = 60;
 // Gdy dom liczy commity pierwszy raz (ok. 180 zapytań, a jedno koło ma 50 podżądań), następne koło przychodzi po 2 minutach,
 // a nie po 30: pierwsze przeliczenie trwa wtedy kilkanaście minut zamiast kilku godzin. Potem zwykły rytm.
 const KOLO_LICZENIA_MIN = 2;
+// Gdy automat zużył swój udział w dobie, fakty czekają do północy UTC, a z nimi wiadomość o pushu. Wersje gier pytają wtedy same: przebieg bez zmian
+// zapisuje jeden wiersz, z nową wersją najwyżej SUFIT_WIERSZY. Bez tego gra wydana wieczorem, po dniu pełnym pisania, nie dochodziła do „Zagraj”
+// (23 XII 2026: Jozz grał w wersję sprzed godziny, choć nowa stała pod adresem; znalazł Opus czatu).
+const WERSJE_BEZ_RZUTU_MIN = 20;
 const SEN_OBSERWATORA_MS = 24 * 60 * MINUTA_MS; // po dobie bez żadnego żądania i otwartego gniazda budzik zasypia do następnego wejścia (poz. 201)
 // Rytm żywego domu (A1, 10 XII 2026, Opus Code na prośbę Fable: „dane nie starsze niż próg wyliczony z budżetu”). Działa tylko
 // pod jego adresem (nie na podglądzie), z tokenem GitHuba i z OBSERWATOR_RZUT_MIN w ustawieniach; gdzie indziej wszystko po
@@ -187,12 +191,12 @@ export class Miejsce {
   // Wersje do zagrania (N5, wersje.mjs): osobne obudzenie co kilka godzin i po pushu, tylko z ustawieniem WERSJE=tak (wrangler.jsonc). Idzie zamiast
   // obejścia faktów w tym jednym obudzeniu (każde wywołanie ma 50 podżądań, obejście bierze je prawie wszystkie), a następne
   // obudzenie przychodzi po minucie, więc fakty nie czekają. Token tylko z env, jak u obserwatora.
-  _wersjeNaCzasie() {
+  _wersjeNaCzasie(bezRzutu = false) {
     if (this.env.WERSJE !== 'tak') return false;
     // bezpiecznik w pamięci instancji: przebieg, który nie zapisał bramki, nie wraca przy każdym obudzeniu (co minutę), tylko po godzinie
     if (this._wersjeBlokadaDo && this.rdzen.teraz() < this._wersjeBlokadaDo) return false;
     // świeży dom zbiera najpierw fakty: bez repozytorium wersja nie ma przy czym leżeć, a przebieg, który go nie znalazł, czekałby sześć godzin
-    try { return poraNaWersje(this.rdzen, this.rdzen.teraz()) && this.rdzen.meta(PROBA) != null; } catch { return false; }
+    try { return poraNaWersje(this.rdzen, this.rdzen.teraz(), bezRzutu ? WERSJE_BEZ_RZUTU_MIN * MINUTA_MS : undefined) && this.rdzen.meta(PROBA) != null; } catch { return false; }
   }
 
   async _wersje() {
@@ -288,7 +292,9 @@ export class Miejsce {
     const st = this.ctx.storage;
     if (typeof st.getAlarm !== 'function' || typeof st.setAlarm !== 'function') return;
     try {
-      if ((await st.getAlarm()) == null) await st.setAlarm(Date.now() + MINUTA_MS);
+      // po wdrożeniu dom ma co sprawdzić (narzędzia, wersje gier), choćby następny budzik stał dopiero za godzinę
+      const jest = await st.getAlarm(), za = Date.now() + MINUTA_MS, w = this.env.WERSJA_KODU;
+      if (jest == null || (jest > za && this.env.ASSETS && wydanieCzeka(this.rdzen, w && typeof w.id === 'string' ? w.id : null))) await st.setAlarm(za);
       this.alarmSprawdzony = true;
     } catch { /* alarm to wygoda: bez niego dalej działa ręczne obejście */ }
   }
@@ -334,7 +340,7 @@ export class Miejsce {
     // Dom za chwilę wraca do wcześniejszej chwili (maszyna czasu): to, co obserwator by teraz zapisał, i tak by zniknęło.
     if (this._odtwarzanie) return;
     await this._punktWersji();
-    let rzadko = false, liczy = false, zaMs = null;
+    let rzadko = false, liczy = false, zaMs = null; const dosc = this.budzet.automatMaDosc();
     const znacznik = this.budzet.otworz();
     const przed = this.srod.ostatniNr();
     const zywy = this._zywyDom();
@@ -346,14 +352,14 @@ export class Miejsce {
       // Obserwator ma w dobowym limicie zapisów swój udział (budzet.mjs, UDZIAL_AUTOMATU): po nim czeka do jutra,
       // a reszta limitu zostaje dla ręki właściciela i dla uczestników. Fakty poczekają; ręka nie ma dostawać odmowy
       // dlatego, że automat zapisał swoje.
-      else if (!this.budzet.automatMaDosc()) {
-        // Wersje do zagrania mają własne obudzenie, tak samo jak wydania narzędzi wyżej: obserwator wraca za minutę. Chwila stoi
-        // przed przebiegiem, żeby jego błąd nie zostawił domu bez następnego obudzenia o czasie.
-        if (this._wersjeNaCzasie()) {
-          zaMs = MINUTA_MS;
-          const w = await this._wersje();
-          if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
-        } else if (zywy) zaMs = await this._rytmZywy();
+      // Wersje do zagrania mają własne obudzenie, tak samo jak wydania narzędzi wyżej: obserwator wraca za minutę. Chwila stoi
+      // przed przebiegiem, żeby jego błąd nie zostawił domu bez następnego obudzenia o czasie. Idą także po udziale automatu.
+      else if (!this.budzet.przekroczony() && this._wersjeNaCzasie(dosc)) {
+        zaMs = (dosc ? WERSJE_BEZ_RZUTU_MIN : 1) * MINUTA_MS;
+        const w = await this._wersje();
+        if (!w.ok) console.error('wersje: ' + JSON.stringify(w.luki).slice(0, 300));
+      } else if (!dosc) {
+        if (zywy) zaMs = await this._rytmZywy();
         else {
           const w = await this._obejdz();
           rzadko = !!(w && w.zrodlo === 'plik' && w.kolo_spokojne === true);
@@ -361,7 +367,8 @@ export class Miejsce {
           // obudzenie czyta tysiące wierszy wspólnego dobowego limitu konta, AGENTS.md pkt 13)
           liczy = !!(w && w.commity && w.commity.w_toku > 0 && w.commity.nowe > 0);
         }
-      } else rzadko = true;
+      } else if (this.env.WERSJE === 'tak') zaMs = WERSJE_BEZ_RZUTU_MIN * MINUTA_MS;
+      else rzadko = true;
     } catch (e) {
       console.error('obserwator: obejście nie wyszło: ' + String((e && e.message) || e).slice(0, 200));
     } finally {
