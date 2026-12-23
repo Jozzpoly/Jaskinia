@@ -307,8 +307,11 @@ function pracaOgladEl(e) {
   const box = h('span', { class: 'pr-oglad', hidden: true });
   return { el: box, rysuj: () => {
     const w = L.wins[e.id], o = w && w.st.oglad;
+    const zy = e.zywa && typeof ZYWE !== 'undefined' ? ZYWE.get(e.zywa) : null, zywo = !!(o && zy && zy.l && !zy.moge && miejsceJa !== true), k = zywo ? 'zywo' : 'wersja'; // a guest on a living scene watches it as it goes; to build he takes a copy of his own
     box.hidden = !o;
-    if (!o || box.childElementCount) return;
+    if (!o || (box.childElementCount && box.dataset.k === k)) return;
+    box.dataset.k = k;
+    if (zywo) { fill(box, h('button', { class: 'btn mini hot', type: 'button', title: t('Twoja kopia zostaje w tej przeglądarce, a ta wspólna, jak jest. Od tej chwili budujesz na swojej.'), onclick: () => zywaOsobno(e.id) }, t('Buduj na swojej kopii')), h('button', { class: 'btn mini ghost', type: 'button', onclick: () => koniecOgladania(e.id) }, t('Wróć'))); return; }
     const zPracy = !!(o.z && L.wins[o.z] && pracaOkna(o.z)) || !!(o.z && LIVE.get(o.z)?.gosc); // he came from his own work, not from the shelves
     fill(box, h('button', { class: 'btn mini hot', type: 'button', title: zPracy ? t('Ta wersja stanie w miejscu Twojego okna. Twoja praca zostaje w domu pod swoją nazwą.') : t('Otwiera się do pracy; tamta wersja zostaje, jak jest'), onclick: () => dalejNaTej(e.id) }, t('Buduj dalej na tej')),
       zPracy ? h('button', { class: 'btn mini ghost', type: 'button', title: t('Obie na pół ekranu'), onclick: () => obokMojej(e.id) }, t('Obok mojej')) : null,

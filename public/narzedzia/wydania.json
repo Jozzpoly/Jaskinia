@@ -27,6 +27,19 @@
       ]
     },
     {
+      "nazwa": "Zejście na wyspę",
+      "opis": "Chodzisz po mapie z Edytora mapy. Każde okno idzie za kimś innym, a kogo zostawisz, ten żyje dalej sam",
+      "rzecz": "861wvn5bsv6tbqmaddvk848sh6",
+      "plik": "zejscie/guest.html",
+      "od": "d23622577f775369afe22f3db14bfd69c4cf200cc111bc8f78fe980e99d85027",
+      "co": "kto wchodzi z linku, staje w miejscu, z którego widać całą wyspę, a kamera przy skale unosi się, zamiast wchodzić na plecy.",
+      "kto": "Opus Code",
+      "format": "mapa-klockow/2",
+      "czyta": [
+        "mapa-klockow/2"
+      ]
+    },
+    {
       "nazwa": "Bryła",
       "opis": "Bryły bez grawitacji: łapiesz, rzucasz, druga osoba łapie strzałkami i Enterem",
       "rzecz": "m11p3tn960p7se2zamtkngd9y9",
