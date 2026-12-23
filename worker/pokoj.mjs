@@ -17,6 +17,9 @@ import { roznica, znajdz, rowne } from '../public/praca-zywa.mjs';
 
 export const PRZEDROSTEK = 'praca:';
 export const ADRES_PRACY = '/api/praca/', ADRES_PRACY_WEWN = '/wewn/praca';
+// Praca nie należy do narzędzia, którym ją zrobiono: to scena, a narzędzia są jej oknami (Jozz, 22 XII: „na tych zasadach miała powstawać
+// jaskinia od poczatku”). Dwie prace są tego samego kształtu, gdy mają ten sam format; praca bez formatu ma kształt swojego narzędzia.
+export const tenSamFormat = (a, b) => (a.format || b.format ? a.format === b.format : a.gosc === b.gosc);
 export const nazwaDomu = (env) => (env && typeof env.MIEJSCE_NAZWA === 'string' && /^[a-z0-9-]{1,40}$/.test(env.MIEJSCE_NAZWA) ? env.MIEJSCE_NAZWA : 'dom');
 export const idPokoju = (nazwa) => { const m = /^praca:([0-9a-z]{26})$/.exec(typeof nazwa === 'string' ? nazwa : ''); return m ? m[1] : null; };
 
@@ -80,7 +83,7 @@ export class PokojPracy {
       this.p = pokoj({ zapis: JSON.parse(t), w: this.m.w }); this.trwale = this.m.w; return;
     }
     const r = await this._rzecz(); if (!r) throw new Error('dom nie oddał tej pracy');
-    this.m = { v: 1, w: 1, kawalkow: 0, punkt: { wersja: r.wersja, w: 1 }, gosc: r.cechy.gosc || null, nazwa: r.cechy.nazwa || '', wzieto: obiekt(r.cechy.wzieto) ? r.cechy.wzieto : {}, samo: Array.isArray(r.cechy.samo) ? r.cechy.samo : [], ost: {}, opis: {}, kod: null, reka: 1, kto: [] };
+    this.m = { v: 1, w: 1, kawalkow: 0, punkt: { wersja: r.wersja, w: 1 }, gosc: r.cechy.gosc || null, format: r.cechy.format || null, nazwa: r.cechy.nazwa || '', wzieto: obiekt(r.cechy.wzieto) ? r.cechy.wzieto : {}, samo: Array.isArray(r.cechy.samo) ? r.cechy.samo : [], ost: {}, opis: {}, kod: null, reka: 1, kto: [] };
     this.p = pokoj({ zapis: { stan: r.cechy.stan ?? {} }, w: 1 }); this.swiezy = true;
   }
   async _rzecz(wersja = null) { // rzecz w domu, dzisiejsza albo z dawnej wersji; null: nie ma jej albo dom milczy
@@ -155,7 +158,7 @@ export class PokojPracy {
     if (d.t === 'punkt') { const o = await this.punkt(); this._mow(ws, { t: 'punkt', n: d.n, ...o }); }
   }
   _silnikZyje() { return !!this.silnik && this.teraz() - this.silnik.t < 6000 && this._weszli().some(([, s]) => s.k === this.silnik.k); }
-  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: ost ?? (this.m.ost[s.k] || 0), trwale: this.trwale, ja: s.kto || 'gość', pisze: !!s.pisze, obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, nazwa: this.m.nazwa, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
+  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: ost ?? (this.m.ost[s.k] || 0), trwale: this.trwale, ja: s.kto || 'gość', pisze: !!s.pisze, obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, format: this.m.format, nazwa: this.m.nazwa, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
   _wejdz(ws, s, d) {
     if (typeof d.k !== 'string' || !/^[a-z0-9]{6,24}$/.test(d.k)) { this._mow(ws, { t: 'nie', powod: 'brak k (imię okna)' }); return; }
     // drugi raz to samo okno (połączenie padło po cichu): stare gniazdo wychodzi
@@ -216,7 +219,7 @@ export class PokojPracy {
   async _zKopii(id, wersja) {
     if ((this.m.wzieto[id] || 0) >= wersja) return false;
     const o = await this.dom(`/api/srodowisko/rzecz?historia=1&id=${id}`, { kto: this.wlasciciel }).catch(() => null), d = o && o.ok ? await o.json().catch(() => null) : null, r = d && d.rzecz;
-    if (!r || r.odlozone || !obiekt(r.cechy.stan) || r.cechy.z !== this.id || r.cechy.gosc !== this.m.gosc) return false;
+    if (!r || r.odlozone || !obiekt(r.cechy.stan) || r.cechy.z !== this.id || !tenSamFormat(r.cechy, this.m)) return false;
     const byla = this.m.wzieto[id] ? await this.dom(`/api/srodowisko/wersja?id=${id}&akt=${this.m.wzieto[id]}`, { kto: this.wlasciciel }).then((x) => x.json()).then((x) => x.wersja, () => null).catch(() => null) : null;
     const baza = byla && obiekt(byla.cechy && byla.cechy.stan) ? byla.cechy.stan : (Number.isInteger(r.cechy.z_wersji) && ((await this._rzecz(r.cechy.z_wersji)) || {}).cechy || {}).stan; if (!obiekt(baza)) return false;
     // zmiana, która zepsułaby narzędzie, zostaje na zewnątrz: liczba zamieniona w słowa, lista w rzecz, pominięte pole grupy

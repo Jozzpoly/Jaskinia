@@ -394,7 +394,19 @@ export class Miejsce {
   }
 
   // Każde żądanie wychodzi z miarą: ile wierszy bazy przeczytało i zapisało (nagłówek x-koszt).
+  // Żądanie do pokoju pracy. Kto to jest i co mu wolno, ustalił dom, a przyniósł Worker (index.mjs: praca).
+  async _wPokoju(request) {
+    const u = new URL(request.url), h = (n) => request.headers.get(n) || '';
+    try {
+      if (u.pathname === '/slyszy') return await this.pokoj.slyszy(await request.json());
+      const kim = { kto: h('x-kto') || null, imie: decodeURIComponent(h('x-imie')) || null, pisze: h('x-pisze') === 'tak', wlasciciel: h('x-wlasciciel') === 'tak', wersja: Number(h('x-wersja')) || null };
+      if (h('upgrade').toLowerCase() === 'websocket') return await this.pokoj.otworz(request, kim);
+      return await this.pokoj.http(request, { ...kim, origin: h('x-origin'), sciezka: u.pathname.replace(/^\/czesc\/?/, '') });
+    } catch (e) { console.error('pokój: ' + String((e && e.stack) || e).slice(0, 600)); return odmowa({ ok: false, status: 503, blad: 'pokój tej pracy nie odpowiedział: ' + String((e && e.message) || e).slice(0, 160) }); }
+  }
+
   async fetch(request) {
+    if (this.pokoj) return this._wPokoju(request);
     if (this._gotowe) await this._gotowe;
     const znacznik = this.budzet.otworz();
     const odp = await this._obsluz(request);

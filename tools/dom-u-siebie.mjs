@@ -128,27 +128,38 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     return new Response(zadanie.method === 'HEAD' ? null : dane, { headers: { 'content-type': TYPY[extname(sciezka)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
   } };
 
-  const gniazda = new Set(), pamiec = trwale('pamiec.json', {}), db = new DatabaseSync(katalog ? join(katalog, 'dom.sqlite') : ':memory:');
-  let alarm = null, autoPing = null, m = null, zamkniety = false;
+  let m = null, zamkniety = false;
   const wydanie = () => ({ id: randomBytes(8).toString('hex'), tag: 'u-siebie', timestamp: new Date().toISOString() });
-  const sql = sqlZNode(db);
-  const ctx = {
-    storage: {
-      sql, transactionSync: (fn) => sql.transakcja(fn),
-      get: async (k) => pamiec[k], put: async (k, v) => { pamiec[k] = v; zapisz('pamiec.json', pamiec); }, delete: async (k) => { delete pamiec[k]; zapisz('pamiec.json', pamiec); },
-      getAlarm: async () => alarm?.kiedy ?? null,
-      setAlarm: async (t) => { clearTimeout(alarm?.id); if (zamkniety) return; alarm = { kiedy: t, id: setTimeout(() => { alarm = null; m.alarm().catch((e) => mow('alarm domu: ' + e.message)); }, Math.max(0, t - Date.now())) }; },
-    },
-    acceptWebSocket: (ws) => { gniazda.add(ws); },
-    getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
-    setWebSocketAutoResponse: (para) => { autoPing = para; },
+  // Obiekty pod nazwami, jak w Cloudflare: „dom” to dom, a „praca:<id>” to pokój jednej pracy (worker/pokoj.mjs). Każdy ma własną bazę,
+  // pamięć, budzik i połączenia, i powstaje dopiero, gdy ktoś o niego zapyta.
+  const obiekty = new Map();
+  const obiekt = (nazwa) => {
+    let o = obiekty.get(nazwa); if (o) return o;
+    const dom = nazwa === 'dom', pod = dom ? '' : 'pokoje/' + nazwa.replace(/[^0-9a-z]+/g, '-') + '-', plik = `${pod}pamiec.json`, pamiec = trwale(plik, {});
+    if (katalog && !dom) mkdirSync(join(katalog, 'pokoje'), { recursive: true });
+    const db = new DatabaseSync(katalog ? join(katalog, dom ? 'dom.sqlite' : pod + 'pokoj.sqlite') : ':memory:'), sql = sqlZNode(db), gniazda = new Set();
+    o = { nazwa, db, alarm: null, autoPing: null, m: null };
+    o.m = new Miejsce({
+      id: { name: nazwa, toString: () => nazwa },
+      storage: {
+        sql, transactionSync: (fn) => sql.transakcja(fn),
+        get: async (k) => pamiec[k], put: async (k, v) => { pamiec[k] = v; zapisz(plik, pamiec); }, delete: async (k) => { delete pamiec[k]; zapisz(plik, pamiec); },
+        getAlarm: async () => o.alarm?.kiedy ?? null,
+        setAlarm: async (t) => { clearTimeout(o.alarm?.id); if (zamkniety) return; o.alarm = { kiedy: t, id: setTimeout(() => { o.alarm = null; o.m.alarm().catch((e) => mow(`alarm (${nazwa}): ${e.message}`)); }, Math.max(0, t - Date.now())) }; },
+      },
+      waitUntil: (p) => { Promise.resolve(p).catch((e) => mow(`${nazwa}: ${(e && e.message) || e}`)); },
+      acceptWebSocket: (ws) => { gniazda.add(ws); ws.obiekt = o; ws.wyszlo = () => gniazda.delete(ws); },
+      getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
+      setWebSocketAutoResponse: (para) => { o.autoPing = para; },
+    }, env);
+    obiekty.set(nazwa, o); return o;
   };
   const env = {
     WLASCICIEL, KLUCZE: JSON.stringify({ [WLASCICIEL]: odcisk(randomBytes(32).toString('hex')), [AGENT]: odcisk(klucze.agent) }),
     OBSERWATOR: 'tak', OBSERWATOR_BIBLIOTEKA: FAKTY, WERSJA_KODU: wydanie(), ASSETS, ...(siec ? { WERSJE: 'tak' } : {}),
-    MIEJSCE: { idFromName: (n) => n, get: () => ({ fetch: (z) => m.fetch(z) }) },
+    MIEJSCE: { idFromName: (n) => n, get: (n) => ({ fetch: (z) => obiekt(n).m.fetch(z) }) },
   };
-  m = new Miejsce(ctx, env);
+  m = obiekt('dom').m;
 
   let adres = '';
   const zapytaj = (sciezka, opcje = {}) => worker.fetch(new Request(adres + sciezka, opcje), env, { waitUntil: () => {} });
@@ -226,7 +237,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       przewod.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(z.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
       klient.naWiadomosc = (t) => { if (przewod.writable) przewod.write(ramka(t)); };
       klient.naZamkniecie = (kod, powod) => { const b = Buffer.alloc(2 + Buffer.byteLength(powod)); b.writeUInt16BE(kod); b.write(powod, 2); if (przewod.writable) przewod.end(ramka(b, 8)); };
-      const koniec = async () => { if (wDomu.zamkniete) return; wDomu.zamkniete = true; gniazda.delete(wDomu); try { await m.webSocketClose(wDomu); } catch { /* dom już wie */ } };
+      const koniec = async () => { if (wDomu.zamkniete) return; wDomu.zamkniete = true; wDomu.wyszlo?.(); try { await wDomu.obiekt.m.webSocketClose(wDomu); } catch { /* dom już wie */ } };
       przewod.on('close', koniec);
       let bufor = Buffer.alloc(0);
       przewod.on('data', async (dane) => {
@@ -244,8 +255,8 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
           if (kod === 9) { przewod.write(ramka(tresc, 10)); continue; }
           if (kod !== 1) continue;
           const tekst = tresc.toString('utf8');
-          if (autoPing && tekst === autoPing.pytanie) { przewod.write(ramka(autoPing.odpowiedz)); continue; }
-          try { await m.webSocketMessage(wDomu, tekst); } catch (e) { mow('kanał: ' + e.message); }
+          const ping = wDomu.obiekt.autoPing; if (ping && tekst === ping.pytanie) { przewod.write(ramka(ping.odpowiedz)); continue; }
+          try { await wDomu.obiekt.m.webSocketMessage(wDomu, tekst); } catch (e) { mow('kanał: ' + e.message); }
         }
       });
     } catch (e) { mow('kanał: ' + ((e && e.message) || e)); przewod.destroy(); }
@@ -261,10 +272,10 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   return {
     adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj,
     async zamknij() {
-      zamkniety = true; clearTimeout(alarm?.id);
+      zamkniety = true; for (const o of obiekty.values()) clearTimeout(o.alarm?.id);
       for (const p of przewody) p.destroy();
       await new Promise((ok) => { serwer.close(ok); serwer.closeAllConnections(); });
-      db.close(); otworzSiec();
+      for (const o of obiekty.values()) o.db.close(); otworzSiec();
     },
   };
 }

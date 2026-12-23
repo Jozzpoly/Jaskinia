@@ -346,6 +346,7 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
         adres: { typ: 'adres', opis: 'adres strony, która żyje poza Jaskinią (np. gra)' },
         umowa: { typ: 'tekst', opis: 'pokolenie umowy okna, którym gość mówi: okno/2 (czyta rzeczy) albo okno/3 (czyta i pisze: ruch z okna pod własnym imieniem gościa)' },
         czasowniki: { typ: 'dowolne', opis: 'lista {nazwa, opis, wejscie, wynik}: co ten gość umie zrobić na prośbę' },
+        czyta: { typ: 'dowolne', opis: 'lista formatów prac, które to narzędzie umie otworzyć, np. ["mapa-klockow/2"]: jedna praca, wiele okien na nią, każde z innego narzędzia' },
         okno: { typ: 'dowolne', opis: '{nazwa, znak, grupa, opis, zaznaczony}: ten gość jest oknem Jaskini obok wbudowanych (staje w „Co ma tu być?”, ma własną nazwę i znak, wchodzi bez wydania, a nowa wersja podmienia się w miejscu)' },
       } }),
     k('zdolnosc', { dla: 'zdolnosc/1', tytul: 'nazwa', opis: 'Zdolność środowiska: co ono już umie, co umie cienko, a czego jeszcze nie. Stan budowy mieszka tu, a nie w czyjejś głowie.',
@@ -505,7 +506,8 @@ export function ziarna({ wlasciciel, uczestnicy = [] }) {
     k('siedlisko', { dla: 'siedlisko/1', tytul: 'nazwa', opis: 'Siedlisko: żywa instancja świata (gościa) z zapisanym stanem sceny, do której wraca się po zamknięciu karty i którą mogą dzielić dwa okna albo skopiować jednym gestem (co: kopiuj) w osobny wariant z pochodzeniem.',
       cechy: {
         nazwa: { typ: 'tekst', wymagana: true, opis: 'nazwa tego siedliska, np. "Wieża z siostrzenicą" albo "Kolonia #3"' },
-        gosc: { typ: 'rzecz', rodzaj: 'gosc', wymagana: true, opis: 'świat (narzędzie rodzaju gosc), którego ten stan dotyczy' },
+        gosc: { typ: 'rzecz', rodzaj: 'gosc', wymagana: true, opis: 'narzędzie, którym ta praca otwiera się sama; praca do niego nie należy: otworzy ją każde inne, które czyta jej format' },
+        format: { typ: 'tekst', opis: 'kształt stanu, np. mapa-klockow/2: po nim narzędzia poznają prace, które umieją otworzyć (cecha czyta narzędzia). Bez niego pracę otwiera tylko jej narzędzie i panele, które czytają wszystko' },
         stan: { typ: 'dowolne', opis: 'mały stan świata wprost w rzeczy (JSON do 64 KB: bryły, pozycje, ziarno); większy stan leży w pliku wskazanym cechą plik' },
         plik: { typ: 'rzecz', rodzaj: 'plik/1', opis: 'plik ze stanem świata, gdy stan jest większy niż 64 KB' },
         akt_swiata: { typ: 'liczba', opis: 'kolejny numer kroku albo zrzutu po stronie świata (liczba całkowita >= 0); chroni przed nadpisaniem nowszego stanu starszym zrzutem z uśpionej karty' },
