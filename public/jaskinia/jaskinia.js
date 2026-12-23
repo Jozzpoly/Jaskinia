@@ -16454,8 +16454,10 @@ function renderWarsztat(box, c) {
       h('button', { class: 'wr-x', type: 'button', title: t('Zdejmij z półki'), 'aria-label': t('Zdejmij z półki: {0}', x.nazwa), onclick: () => guestMemory.zapomnij(x.klucz).then(odswiez) }, icon('close', 12)));
   }
   // a kind of window of this house that also makes things (Materiały: his models and textures)
-  const kartaOkna = T => h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
-    h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon(T.glyph, 24)), h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) })));
+  const kartaOkna = T => { const ob = h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, icon(T.glyph, 24)), g = T.okno && R_narzedzie(T.okno);
+    if (g) obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); // a window from the house draws its picture itself
+    return h('button', { class: 'wr-k narz', type: 'button', 'data-okno': T.key, title: t(T.desc), onclick: () => oknoZamiast(c.id, T.key, null) },
+    ob, h('span', { class: 'wr-t' }, h('b', { text: t(T.name) }), h('small', { text: t(T.desc) }))); };
   const dzial = (tytul, zdanie, karty, cls) => karty.length ? h('section', { class: 'wr-d ' + (cls || '') }, h('h3', null, tytul, zdanie ? h('small', { text: zdanie }) : null), h('div', { class: 'wr-s' }, karty)) : null;
   function rysuj() {
     if (!zywe) return;
@@ -16464,6 +16466,7 @@ function renderWarsztat(box, c) {
     const jego = prace.filter(p => p.jego), cudze = prace.filter(p => !p.jego);
     const ileWersji = p => cudze.filter(x => x.z === p.id).length;
     const narz = poStalemu(guests.list || []); // every tool in its own place (52-przyrzady.js)
+    // a window from the house is a kind of window too, so it stood here twice: as a tool and as a window (a blind hand, 23 Dec). It stays once, as a window
     const polka = n => narz.filter(g => polkaNarzedzia(g) === n);
     const reszta = [...polka('podglad'), ...polka('czesc')];
     const top = root.scrollTop;
@@ -16473,7 +16476,7 @@ function renderWarsztat(box, c) {
       dzial(wl ? t('Twoje prace') : t('Prace Jozza'), null, jego.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p, ileWersji(p)))),
       dzial(t('Od agentów'), wl && jego.length ? t('ich wersje i pomysły; Twoje zostają, jak są') : null, cudze.slice(0, st.wszystko ? 200 : 12).map(p => kartaPracy(p))),
       !st.wszystko && (jego.length > 12 || cudze.length > 12) ? h('button', { class: 'btn mini ghost', type: 'button', onclick: () => { st.wszystko = 1; c.save(); rysuj(); } }, t('Pokaż wszystkie prace ({0})', prace.length)) : null,
-      dzial(prace.length ? t('Zacznij coś nowego') : t('Narzędzia'), null, [...[...polka('tworzenie'), ...polka('swiat')].map(kartaNarzedzia), ...Object.values(TYPES).filter(T => T.group === 'tworz' && T.key !== 'warsztat').map(kartaOkna)], 'n'),
+      dzial(prace.length ? t('Zacznij coś nowego') : t('Narzędzia'), null, [...[...polka('tworzenie'), ...polka('swiat')].filter(g => !(g.okno && (TYPES[OKNO_PREF + g.id] || {}).group === 'tworz')).map(kartaNarzedzia), ...Object.values(TYPES).filter(T => T.group === 'tworz' && T.key !== 'warsztat').map(kartaOkna)], 'n'),
       reszta.length ? h('details', { class: 'wr-reszta', open: !!st.reszta, ontoggle: ev => { if (ev.target.open) st.reszta = 1; else delete st.reszta; c.save(); } },
         h('summary', { text: t('Podglądy domu i części narzędzi ({0})', reszta.length) }),
         h('div', { class: 'jk-chips' }, reszta.map(g => h('button', { class: 'jk-chip', type: 'button', title: guestTip(g), onclick: () => oknoZamiast(c.id, 'przyrzad', narzedzieSt(g)) }, icon('t_przyrzad', 13), g.tytul)))) : null,
