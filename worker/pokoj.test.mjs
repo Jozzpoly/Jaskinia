@@ -14,7 +14,8 @@ const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 async function az(f, co, ms = 4000) { const t0 = Date.now(); for (;;) { const x = await f(); if (x) return x; if (Date.now() - t0 > ms) assert.fail('nie doczekałem się: ' + co); await pauza(15); } }
 const START = () => ({ slonce: { moc: 4, barwa: '#ffcc66' }, drzewa: [{ id: 'd1', x: 1 }, { id: 'd2', x: 2 }], czas: 0 });
 const gosc = (await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Narzędzie', opis: 'próba', adres: dom.adres + '/x' } })).rzecz, inne = (await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', cechy: { nazwa: 'Inne narzędzie', opis: 'próba', adres: dom.adres + '/y' } })).rzecz;
-const nowa = async (cechy = {}, reszta = {}) => ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Wyspa', gosc, stan: START(), ...cechy }, ...reszta });
+const wspolny = (await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Wspólny', ile_wolno: 'prowadzic', widzi: 'wszyscy' } })).rzecz; // tu agent robi razem z nim
+const nowa = async (cechy = {}, reszta = {}) => ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', obszar: wspolny, cechy: { nazwa: 'Wyspa', gosc, stan: START(), ...cechy }, ...reszta });
 let nrOkna = 0;
 function okno(kto, id, o = {}) {
   const k = 'okno' + String(++nrOkna).padStart(4, '0'), u = o.u || uczestnik({ k }), X = { k, u, slowa: [], obecni: [], gdzie: [], delty: [] };

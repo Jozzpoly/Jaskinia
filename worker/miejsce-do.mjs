@@ -610,7 +610,7 @@ export class Miejsce {
   // naprawdę się zmieniło. Budzimy tylko pokoje, które istnieją.
   _powiedzPokojom(przed) {
     try {
-      for (const r of this.srod.spis({ rodzaj: 'siedlisko/1', po: przed, odlozone: 'razem', ile: 20 }).rzeczy || []) for (const cel of new Set([r.id, r.cechy.z])) {
+      for (const r of this.srod.spis({ rodzaj: 'siedlisko/1', po: przed, odlozone: 'razem', limit: 20 })) for (const cel of new Set([r.id, r.cechy.z])) {
         if (typeof cel !== 'string' || !/^[0-9a-z]{26}$/.test(cel) || this.rdzen.meta('pokoj:' + cel) == null) continue;
         const p = this.env.MIEJSCE.get(this.env.MIEJSCE.idFromName(POKOJ + cel)).fetch(new Request('https://pokoj/slyszy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, wersja: r.wersja, z: r.cechy.z || null, odlozone: !!r.odlozone }) })).catch(() => {});
         if (typeof this.ctx.waitUntil === 'function') this.ctx.waitUntil(p);
