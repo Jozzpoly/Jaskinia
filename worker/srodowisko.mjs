@@ -590,8 +590,12 @@ export class Srodowisko {
       for (const o of this.wszystkie({ rodzaj: 'obszar/1', odlozone: 'razem' })) mapa.set(o.id, this.ustawienie(o.id, 'widzi').wartosc);
       this._widzi = { nr, mapa };
     }
-    const wolno = (w) => (rola === 'zwiedzajacy' ? w === 'wszyscy' : w !== 'wlasciciel');
-    const zle = [...this._widzi.mapa].filter(([, w]) => !wolno(w)).map(([id]) => id);
+    // Narzędzie w oknie nie jest mieszkańcem: obszar „tylko uczestnicy” widzi tylko to, które samo w nim leży. Inaczej każde narzędzie otwarte u
+    // właściciela czytało jego listę potrzeb i po jednym kliknięciu mogło przepisać ją do pracy, którą otwiera każdy z linkiem (ręka Opusa czatu, 23 XII 2026)
+    let swoje = null;
+    if (rola === 'gosc') { swoje = new Set([null]); let o = (this.rzecz(kto.slice(PRZEDROSTEK_GOSCIA.length)) || {}).obszar ?? null; for (let n = 0; o !== null && n < 32 && !swoje.has(o); n++) { swoje.add(o); o = (this.rzecz(o) || {}).obszar ?? null; } }
+    const wolno = (w, id) => (rola === 'zwiedzajacy' ? w === 'wszyscy' : w !== 'wlasciciel' && (!swoje || w === 'wszyscy' || swoje.has(id)));
+    const zle = [...this._widzi.mapa].filter(([id, w]) => !wolno(w, id)).map(([id]) => id);
     return zle.length ? zle : null;
   }
 

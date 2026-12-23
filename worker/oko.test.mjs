@@ -150,8 +150,10 @@ test('OK5. narzędzie w oknie czyta słabszymi z dwóch par oczu: w oknie właś
   assert.equal(s.czytelnikOkna('agent-a', gosc.id), 'gosc-' + gosc.id, 'remis: okno czyta jako narzędzie, nie jako otwierający');
   // od 6 XII 2026 obszar główny jest domyślnie jawny: poza obszarem tylko dla właściciela zwiedzający widzi tu tyle, co narzędzie
   assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'remis także dla zwiedzającego');
-  // a gdy powstaje obszar tylko dla uczestników, zwiedzający widzi mniej niż narzędzie i okno czyta jak on
-  ok(await s.ruch('jozz', { op: 'ok5-dla-swoich', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Dla swoich', widzi: 'uczestnicy', ile_wolno: 'proponowac' } }));
+  // obszar tylko dla uczestników widzi narzędzie, które w nim leży (OK6): dopiero wtedy zwiedzający widzi mniej i okno czyta jak on
+  const dlaSwoich = ok(await s.ruch('jozz', { op: 'ok5-dla-swoich', co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Dla swoich', widzi: 'uczestnicy', ile_wolno: 'proponowac' } })).rzecz;
+  assert.equal(s.czytelnikOkna(null, gosc.id), 'gosc-' + gosc.id, 'narzędzie spoza niego widzi tyle, co zwiedzający');
+  const teraz = s.rzecz(gosc.id); ok(await s.ruch('jozz', { op: 'ok5-narzedzie-do-srodka', co: 'poloz', rodzaj: 'gosc/1', rzecz: gosc.id, wersja: teraz.wersja, obszar: dlaSwoich, cechy: teraz.cechy }));
   assert.equal(s.czytelnikOkna(null, gosc.id), null, 'słabsza para oczu wygrywa');
 });
 
@@ -259,3 +261,16 @@ test('OK9. słowo z przeniesionej twarzy (/jaskinia/, „To mnie uwiera”, 8 XI
   assert.match(zle.blad, /widok/, 'odmowa mówi o widoku');
 });
 
+test('OK6. obszar „tylko uczestnicy” widzi w oknie tylko narzędzie, które samo w nim leży: lista potrzeb właściciela nie wychodzi przez inne narzędzie', async () => {
+  const { obsluzSrodowisko } = await import('./srodowisko-http.mjs');
+  let t = Date.UTC(2026, 11, 23, 21, 0, 0);
+  const s = new Srodowisko(new Rdzen(sqlZNode(), { wlasciciel: 'jozz', teraz: () => (t += 1000) })); await s.zasiej(ziarna({ wlasciciel: 'jozz', uczestnicy: ['agent-a'] }));
+  let n = 0; const ruch = async (kto, c) => { const w = await s.ruch(kto, { op: 'ok6-' + String(n++).padStart(6, '0'), ...c }); assert.equal(w.ok, true, JSON.stringify(w)); return w; };
+  const [obce, swoje] = s.spis({ rodzaj: 'gosc/1' }).slice(0, 2), L = (await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Lista potrzeb', widzi: 'uczestnicy', ile_wolno: 'prowadzic' } })).rzecz, w = (await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', obszar: L, cechy: { nazwa: 'W środku', ile_wolno: 'prowadzic' } })).rzecz;
+  const potrzeba = (await ruch('agent-a', { co: 'poloz', rodzaj: 'projekt/1', obszar: L, cechy: { nazwa: 'Czego chce' } })).rzecz; await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: swoje.id, wersja: swoje.wersja, obszar: w, cechy: swoje.cechy });
+  const widzi = async (kto, oknem) => { const h = { ...(kto ? { 'x-kto': kto } : {}), ...(oknem ? { 'x-gosc': oknem } : {}) }, p = async (u) => (await obsluzSrodowisko(s, new Request('https://proba.example' + u, { headers: h }))).json(); return [(await p('/api/srodowisko/spis?rodzaj=projekt')).rzeczy.length, (await p('/api/srodowisko/rzecz?id=' + potrzeba)).ok === true]; };
+  assert.deepEqual([await widzi('jozz'), await widzi('agent-a')], [[1, true], [1, true]], 'on i mieszkańcy widzą, jak dotąd');
+  assert.deepEqual([await widzi('jozz', obce.id), await widzi('agent-a', obce.id)], [[0, false], [0, false]], 'inne narzędzie nie, także w jego oknie');
+  assert.deepEqual([await widzi('jozz', swoje.id), await widzi('agent-a', swoje.id)], [[1, true], [1, true]], 'narzędzie, które tam leży, tak, choćby głębiej');
+  assert.deepEqual([await widzi(null), await widzi(null, swoje.id), await widzi(null, obce.id)], [[0, false], [0, false], [0, false]], 'obcy nic, którymkolwiek oknem');
+});
