@@ -48,6 +48,8 @@
   summary { list-style: none; cursor: pointer; height: var(--w); display: flex; align-items: center; gap: 6px; font-weight: 650; border-radius: 5px; } summary::-webkit-details-marker { display: none; }
   summary::before { content: ''; width: 0; height: 0; border: 4px solid transparent; border-left: 5px solid var(--jk-ciche); margin-left: 3px; transition: transform .1s; } details[open] > summary::before { transform: rotate(90deg) translate(1px, 1px); }
   summary:hover { background: color-mix(in srgb, var(--jk-akcent) 8%, transparent); } summary i { font-style: normal; font-weight: 400; color: var(--jk-ciche); }
+  .tu > .pole, .tu > textarea, details.tu > summary { animation: tu 2.6s ease-out; outline: 2px solid var(--jk-reka); outline-offset: 1px; } /* tu prowadzi link */
+  @keyframes tu { 0%, 40% { background: color-mix(in srgb, var(--jk-reka) 42%, transparent); } }
   .pusto { color: var(--jk-ciche); padding: 22px 14px; text-align: center; line-height: 1.5; }
 </style></head>
 <body class="jk">
@@ -112,13 +114,31 @@ function czesc(s, v) {
   if (r === 'grupa' || r === 'lista') {
     // własne id rzeczy z listy jest dla Jaskini, nie dla oka
     const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), wn = el('div'), otw = otwarta(s, r, wpisy.length), k = klucz(s);
-    const d = el('details', {}, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
-    const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
+    const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
+    d.dataset.s = k; const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
     d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
   }
   const c = kontrolka(s, v), typ = r, za = zaKim(s), gn = el('button', { class: 'gn', title: za ? 'Idzie za: ' + za.nazwa : 'Połącz: niech coś idzie za tym albo to za czymś', 'aria-label': 'Gniazdko: ' + nazwaOf(s) });
   const w = el('div', { class: 'cz' + (za ? ' idzie' : ''), style: '--b:' + GNIAZDA[typ] }, gn, c.pole, za ? el('div', { class: 'za' }, '⟵ ' + za.nazwa, el('button', { title: 'Rozłącz', onclick: () => p.rozlacz(p.adres(s)) }, '×')) : null);
-  gn.onclick = () => klikGniazda(s, typ); pola.set(klucz(s), { s, typ, w, pokaz: c.pokaz }); return w;
+  gn.onclick = () => klikGniazda(s, typ); w.oncontextmenu = (e) => menuCzesci(e, s, za); pola.set(klucz(s), { s, typ, w, pokaz: c.pokaz }); return w;
+}
+// prawy klik na części: link, który prowadzi dokładnie do niej, i jej połączenie
+async function menuCzesci(e, s, za) {
+  if (e.defaultPrevented || e.target.closest('input[type=text], textarea')) return; // pole tekstowe ma własne menu: wklej, zaznacz
+  e.preventDefault(); const adres = p.adres(s), x = e.clientX, y = e.clientY;
+  const id = await jk.pytaj('menu', { x, y, pozycje: [{ head: pelnaNazwa(s) }, { id: 'link', label: 'Kopiuj link do tej części', desc: 'otworzy tę pracę i pokaże właśnie ją', icon: 'link' }, ...(za ? [{ id: 'rozlacz', label: 'Rozłącz', desc: 'idzie za: ' + za.nazwa }] : [])] }).then((r) => r && r.wybrane).catch(() => null);
+  if (id === 'link') jk.pytaj('link', { adres }).catch((q) => jk.pytaj('toast', { tekst: q.message })); else if (id === 'rozlacz') p.rozlacz(adres);
+}
+// link do części: grupy po drodze się otwierają, a część miga. Praca może przyjść później niż prośba, więc prośba czeka na nią
+let cel = null;
+jk.na('miejsce', (d) => { if (d && Array.isArray(d.adres) && d.adres.length) { cel = { klucz: d.klucz, adres: d.adres, do: Date.now() + 15000 }; doCelu(); } });
+function doCelu() {
+  if (!cel || !p || p.klucz !== cel.klucz) return; if (Date.now() > cel.do) { cel = null; return; }
+  const z = p.znajdz(cel.adres); if (!z) return; cel = null;
+  for (let i = 1; i <= z.s.length; i++) { const w = wSrodku(p.stan, z.s.slice(0, i)); if (w && typeof w === 'object') zwiniete.set(klucz(z.s.slice(0, i)), true); }
+  szkielet = ''; rysuj(p.stan);
+  const x = pola.get(klucz(z.s)), e = x ? x.w : [...document.querySelectorAll('details')].find((q) => q.dataset.s === klucz(z.s)); if (!e) return;
+  document.querySelectorAll('.tu').forEach((q) => q.classList.remove('tu')); e.classList.add('tu'); e.scrollIntoView({ block: 'center' }); setTimeout(() => e.classList.remove('tu'), 6000);
 }
 function klikGniazda(s, typ) {
   const a = p.adres(s);
@@ -151,5 +171,5 @@ function rysuj(stan) {
 let poRece = 0; const pisze = () => { const a = document.activeElement; return a && document.hasFocus() && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'color')); };
 const wRece = () => !!document.querySelector('#m :active') || pisze();
 const spokojnie = () => { clearTimeout(poRece); poRece = setTimeout(() => (wRece() ? spokojnie() : rysuj(p.stan)), 220); };
-(async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return spokojnie(); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); }); }); })();
+(async () => { p = await jk.praca('pod-reka'); let czeka = false; p.na((s, i) => { if (i.moja) return spokojnie(); if (czeka) return; czeka = true; requestAnimationFrame(() => { czeka = false; rysuj(p.stan); doCelu(); }); }); })();
 </script></body></html>

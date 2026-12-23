@@ -191,7 +191,8 @@ async function pracaNarysujRaz(p, stan) {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || d.jaskinia !== 1) return;
     if (d.type === 'portret') odbior(d.blob || null);
-    else if (d.type === 'praca' && d.co === 'otworz' && stan) mow({ type: 'result', id: d.id, ok: true, data: { klucz: 'p-malarz', nazwa: p.nazwa, stan, opis: d.opis || {}, w: 1, laczy: [], krokow: 0, cofnietych: 0 } }); // a tool with a living work asks for it instead of being given one
+    else if (d.type === 'praca' && d.id !== undefined) mow({ type: 'result', id: d.id, ok: true, data: d.co === 'otworz' || d.co === 'stan' ? { klucz: 'p-malarz', nazwa: p.nazwa, stan: stan || d.poczatek || {}, opis: d.opis || {}, w: 1, laczy: [], krokow: 0, cofnietych: 0 } // a tool with a living work asks for it instead of being given one
+      : d.co === 'zmien' ? { w: (d.w || 1) + 1, krokow: 0, cofnietych: 0 } : d.co === 'silnik' ? false : null }); // it lives here for two seconds and nothing it does goes anywhere
     else if (d.id !== undefined) mow({ type: 'result', id: d.id, ok: false, error: t('to okno tylko maluje obraz') });
   };
   addEventListener('message', slucham);

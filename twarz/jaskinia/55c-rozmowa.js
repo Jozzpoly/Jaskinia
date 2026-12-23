@@ -233,7 +233,7 @@ function rzTresc(txt) {
     const hd = /^\s{0,3}#{1,6}\s+(.*)$/.exec(linia);
     const tekst = hd ? hd[1] : linia;
     const el = h(hd ? 'strong' : 'span', { class: hd ? 'rz-hd' : null });
-    tekst.split(/(\*\*[^*]+\*\*)/).forEach(c => el.append(/^\*\*[^*]+\*\*$/.test(c) ? h('b', { text: c.slice(2, -2) }) : document.createTextNode(c)));
+    tekst.split(/(\*\*[^*]+\*\*)/).forEach(c => el.append(...(/^\*\*[^*]+\*\*$/.test(c) ? [h('b', { text: c.slice(2, -2) })] : zLinkami(c)))); // 59a-linki.js: an address in a word can be clicked
     out.push(el, '\n');
   }
   out.pop();
@@ -389,7 +389,7 @@ function renderRozmowa(box, c) {
     const n = w.nazwa;
     if (n && n.repo) return () => { c.select(n.repo); if (typeof pokazRzecz === 'function') pokazRzecz(n.repo); };
     if (n && n.gosc) return () => { rememberLive(n.gosc.url, n.gosc.tytul, null, n.gosc); openWinOfType('przyrzad', { fresh: true, st: { url: n.gosc.url, title: n.gosc.tytul, gosc: goscSt(n.gosc) } }); };
-    return () => window.open(new URL('/rzecz/' + w.k, location.href).href, '_blank', 'noopener');
+    return () => rzeczZAdresu(w.k.startsWith('w:') ? w.k.slice(2) : w.k);
   };
   /* where he writes, changed in one move, also when the text is already there (his 21:51: he wrote to all of us and the word
      lay at the GIF Maker) */
@@ -480,6 +480,7 @@ function renderRozmowa(box, c) {
     else if (!a.ja && s.cechy.tresc.length > RZ_DLUGIE) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
     ak.append(h('button', { type: 'button', text: t('Odpowiedz'), onclick: () => { odp = s; stan.przewin = false; rysuj(); watek.querySelector('.rz-in')?.focus(); } }));
     if (!w.nowy) ak.append(h('button', { type: 'button', text: t('Wątek z tego'), title: t('Osobny wątek z własnym tytułem, który zaczyna się od tego słowa'), onclick: e => nowyWatek(e.currentTarget, w, s, '') }));
+    ak.append(h('button', { type: 'button', text: t('Link'), title: t('Skopiuj link, który otwiera dokładnie to słowo'), onclick: () => kopiujLink({ id: s.id, nazwa: s.cechy.watek || s.cechy.tresc }) }));
     rzPoprawGuziki(s, a, { el, ak, rysuj, watki: rzWatki, nazwaW, dom: rzWszyscyId() });
     const st0 = RZ_STANY[s.cechy.stan];
     if (st0) ak.append(h('span', { class: 'rz-stan rz-' + st0[1], text: t(st0[0], a.imie) }));

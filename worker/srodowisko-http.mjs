@@ -6,6 +6,8 @@ import { coTuJest, opisDane, nazwyCzesciOpisu, rozmowaWszystkich, polaRuchu, wyb
 import { zmiesc } from './zmiesc.mjs';
 import { zKlockami, bezWebRTC } from './klocki-goscia.mjs';
 import { DO_RAMKI, stronaOknaGoscia } from './okno-goscia.mjs';
+import { ogonRzeczy, stronaRzeczyHtml, maObraz, obrazRzeczy } from './strona-rzeczy.mjs';
+import { ogon, czytajOgon } from '../public/adres-rzeczy.mjs';
 import { sprawdzSpojnosc } from './spojnosc.mjs';
 import { policzUstawienia, policzUstawieniaDlaNazw, stronaUstawien } from './ustawienia.mjs';
 import { bajtyDlaCzytajacego, NAJWIEKSZY_PLIK } from './pliki.mjs';
@@ -293,6 +295,26 @@ async function poRuchu(s, kto, c, w, opcje) {
   return { ...w, ...dodatki, ...(uwagi.length ? { uwaga: uwagi.join(' ') } : {}) };
 }
 
+// Odpowiedź na ruch niesie gotowy link: agent wkleja go Jozzowi i Jozz ląduje na tej rzeczy, zamiast szukać jej w całej Jaskini.
+function zLinkiem(s, origin, w) {
+  const id = w && w.ok && (w.rzecz || w.propozycja), rz = id && s.rzecz(id);
+  return rz ? { ...w, link: origin + '/rzecz/' + ogonRzeczy(s, rz) } : w;
+}
+// /rzecz/<nazwa>-<id>[@wersja][/miejsce]: jeden adres dla człowieka i dla agenta (strona-rzeczy.mjs). `w` to widok czytającego, `s` całość.
+function rzeczPodAdresem(s, w, request, ogonAdresu, { kto, origin, surowo }) {
+  const a = czytajOgon(ogonAdresu), rz = a && w.rzecz(a.id), strona = !surowo && request.headers.get('x-strona') === 'tak';
+  if (rz && a.miejsce.length === 1 && a.miejsce[0] === 'obraz' && maObraz(rz)) {
+    const o = obrazRzeczy(rz);
+    return new Response(o.bajty, { status: 200, headers: { 'content-type': o.typ, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'private, no-cache' } });
+  }
+  const o = rz ? ogonRzeczy(s, rz, a) : a ? ogon(a) : '';
+  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, link: origin + '/rzecz/' + ogonRzeczy(s, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
+  if (!strona || !a) return tekst(t, rz ? 200 : 404);
+  // Rzecz zamknięta dla czytającego też prowadzi do Jaskini: tam właściciel wejdzie swoim kluczem, a gość przeczyta, dlaczego jej nie widzi.
+  const { html, csp } = stronaRzeczyHtml({ ogon: o, tytul: rz ? w.tytul(rz) : '', rodzaj: rz ? rz.rodzaj : '', opis: rz ? rz.cechy.opis || rz.cechy.tresc || '' : 'Tej rzeczy nie ma albo leży w obszarze zamkniętym dla gości.', tekst: t, obraz: maObraz(rz), origin });
+  return new Response(html, { status: rz ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'cache-control': 'no-store', vary: 'accept, sec-fetch-dest, user-agent' } });
+}
+
 // Jak wziąć resztę odpowiedzi, którą skróciło znakow= (zmiesc.mjs): pola następnego pytania. p: to pytanie, c: skrócony wynik.
 const JAK_DALEJ = {
   '/api/srodowisko/opis': (p, c) => {
@@ -382,7 +404,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const { wybor, uwagi } = wyborZAdresu(w, p);
       return tekst(listaRzeczy(w, { ...wybor, uwagi, pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
     }
-    if (sciezka.startsWith('/rzecz/')) { const t = stronaRzeczy(w, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null) }); return t === null ? tekst('Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n', 404) : tekst(t); }
+    if (sciezka.startsWith('/rzecz/')) return rzeczPodAdresem(s, w, request, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null), origin, surowo: p.get('tekst') === '1' });
     // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026, list Muse z 05:15: identyfikatory obszarów wypadały z uciętego
     // wyniku narzędzia). Od 16 XII dom liczy tylko to, o co pytają, a pomin=<ile> daje dalszy ciąg części, która jest listą.
     if (sciezka === '/api/srodowisko/opis') {
@@ -433,7 +455,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
-      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(s, rz), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
@@ -469,7 +491,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       // ruchu jest wtedy gość, a uczestnik z klucza zostaje przy akcie jako ten, kto okno otworzył.
       const gosc = request.headers.get('x-gosc');
       const opcjeRuchu = { slad, ...(gosc !== null ? { gosc } : {}) };
-      return json(await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), { ...opcjeRuchu, dzwon }));
+      return json(zLinkiem(s, origin, await poRuchu(s, kto, c, await s.ruch(kto, c, opcjeRuchu), { ...opcjeRuchu, dzwon })));
     }
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));

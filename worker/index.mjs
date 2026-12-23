@@ -8,6 +8,7 @@ import { skrot } from './miejsce.mjs';
 import { cialoTekstem, ZLE_KODOWANIE } from './srodowisko-http.mjs';
 import { NAJWIEKSZY_PLIK } from './pliki.mjs';
 import { ADRES_ZYWEGO } from './zywe.mjs';
+import { chceStrony } from './strona-rzeczy.mjs';
 import { CIALO_DRZWI_NAJWYZEJ, ADRES_SESJI_WEWN } from './drzwi-http.mjs';
 import { ADRES_CZASU, dopiszOdtworzenie } from './czas.mjs';
 import { ADRES_AGENTOW, ADRES_AGENTA_WEWN, ADRES_MCP, CIALO_AGENTOW_NAJWYZEJ, KLUCZ_DOSTEPU, metadaneZasobu, metadaneSerwera } from './agenci.mjs';
@@ -167,6 +168,8 @@ async function srodowisko(request, env, url, tozsamosc = null) {
   // Narzędzie ładowane do ramki: Miejsce odsyła je przez stronę, z której ramka nie wyjdzie pod obcy adres (okno-goscia.mjs).
   // Tego nagłówka strona w ramce nie podrobi: ustawia go przeglądarka.
   if (url.pathname.startsWith('/gosc/')) { const dokad = request.headers.get('sec-fetch-dest'); if (dokad) naglowki.set('sec-fetch-dest', dokad.slice(0, 20)); }
+  // Link do rzeczy: czy pyta przeglądarka (i podgląd linku w komunikatorze), czy program, który chce samego tekstu (strona-rzeczy.mjs).
+  if (url.pathname.startsWith('/rzecz/') && chceStrony(request.headers)) naglowki.set('x-strona', 'tak');
   const ct = request.headers.get('content-type');
   if (ct) naglowki.set('content-type', ct);
   let cialoZadania;

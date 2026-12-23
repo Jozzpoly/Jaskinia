@@ -4563,6 +4563,22 @@ const PARCEL_CAP = () => (JASK && document.documentElement.dataset.density === '
    reasonably wide (Anybody's width axis does the squeezing), otherwise broken onto 2–3 lines; never below 11px.
    Measured at the base size, then scaled linearly (SVG text length is linear in font-size). */
 const LH = 1.0;
+/* The lengths of many texts, read all at once (Opus Code, 23 Dec 2026). A length asked for right after a change makes the browser lay the
+   whole page out anew, and this pass asked so a thousand times: 2.7 of the 4 seconds in which Jaskinia starts. Now the texts stand for a
+   moment in the same svg, unseen, and one layout answers for all of them. */
+const rozmiarNazwy = fs => (fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3));
+function miary(svg, co) { // co: [text, font-size, stretch]…
+  const g = s('g', { class: 'parcel', visibility: 'hidden', 'aria-hidden': 'true' }), el = new Map(), k = (t, fs, st) => t + '|' + fs + '|' + st;
+  for (const [t, fs, st] of co) {
+    if (el.has(k(t, fs, st))) continue;
+    const e = s('text', { class: 'pname', 'font-size': rozmiarNazwy(fs) }, s('tspan', { x: 0, y: 0, text: t }));
+    e.style.fontStretch = st + '%'; g.append(e); el.set(k(t, fs, st), e);
+  }
+  svg.append(g);
+  const m = new Map(); for (const [q, e] of el) m.set(q, e.getComputedTextLength());
+  svg.removeChild(g);
+  return (t, fs, st) => m.get(k(t, fs, st));
+}
 function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
   for (const t of $$('text.district-label', svg)) {
     // after a zoom only the names that had no room at 100% are set again: the rest stand as they were (a full pass is
@@ -4588,10 +4604,24 @@ function fitDistrictLabels(svg, blisko = 1, tylkoBraki = false) {
 function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
   const blisko = Math.max(1, +z || 1);
   fitDistrictLabels(svg, blisko, tylkoBraki);
+  // first everything that may be measured is written down, then it is measured at once, and only then the names are set
+  const dzialki = [], co = [];
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
-    const metas = $$('text.pmeta', p);
     if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
+    const metas = $$('text.pmeta', p), name = t.dataset.name, fs0 = +t.dataset.fs0, words = name.split(/\s+/).filter(Boolean), splits = [[name]];
+    if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
+    if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
+      splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
+    for (const st of [100, 88, 76]) co.push([name, 20, st]);
+    for (const ln of splits.flat()) for (const st of [112, 100, 88, 76, 64]) co.push([ln, fs0, st]);
+    co.push([name, fs0, 52]);
+    metas.forEach(mt => { mt.style.display = ''; });
+    dzialki.push({ p, t, metas, splits });
+  }
+  if (!dzialki.length) return;
+  const dl = miary(svg, co), dlMety = new Map(dzialki.flatMap(x => x.metas).map(mt => [mt, mt.getComputedTextLength()]));
+  for (const { p, t, metas, splits } of dzialki) {
     // the number and the play mark belong to a name: a plot too small for its name shows neither (a blind hand on a
     // phone, 16 Dec 2026: three plots said only „nr 2”, „nr 4”, „nr 11”); the name stays in the plot's tip and label
     const znaki = [$('text.pno', p), $('path.pplay', p)].filter(Boolean);
@@ -4602,12 +4632,12 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
     const okragle = fs => fs >= 11 ? Math.floor(fs * 2) / 2 : Math.floor(fs * 8) / 8;
     const set = (lines, fs, st) => {
       t.replaceChildren(...lines.map((ln, i) => s('tspan', { x: x0, y: (y0 + fs * 0.9 + i * fs * LH).toFixed(1), text: ln })));
-      t.setAttribute('font-size', fs >= 11 ? fs.toFixed(1) : +fs.toFixed(3)); t.style.fontStretch = st + '%';
+      t.setAttribute('font-size', rozmiarNazwy(fs)); t.style.fontStretch = st + '%';
     };
-    const widest = () => Math.max(...[...t.children].map(c => c.getComputedTextLength()));
+    const widest = (lines, fs, st) => Math.max(...lines.map(ln => dl(ln, fs, st)));
     // a tall, narrow plot reads better with the name running up its side, like a street name on a cadastral sheet
     const across = maxw + 16 - 12;
-    const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { set([name], 20, st); const fs = Math.min(26, across * 0.95, 20 * along / widest()); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
+    const probuj = along => { let best0 = null; for (const st of [100, 88, 76]) { const fs = Math.min(26, across * 0.95, 20 * along / widest([name], 20, st)); if (!best0 || fs > best0.fs) best0 = { fs, st }; } return best0; };
     const obroc = (r0, bezNr) => {
       if (bezNr) znaki.forEach(x => { x.style.display = 'none'; });
       const fs = okragle(r0.fs), bx = x0 - 2 + fs * 0.8, by = +d.bottom - (+d.nob && !bezNr ? 22 : 8);
@@ -4617,11 +4647,6 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       metas.forEach(m => { m.style.display = 'none'; });
     };
     const waska = maxw < 60 && maxh > maxw * 2.4;
-    const words = name.split(/\s+/).filter(Boolean);
-    const splits = [[name]];
-    if (words.length >= 2) for (let i = 1; i < words.length; i++) splits.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
-    if (words.length >= 3) for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++)
-      splits.push([words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')]);
     const room = metas.length && maxh > 52 ? maxh - 18 : maxh; // keep a line for "kiedy" when the plot is tall enough
     // m: the smallest sizes, 1 at 100%; up close 1/zoom
     const umiesc = m => {
@@ -4630,8 +4655,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       let best = null;
       for (const lines of splits) {
         for (const st of [112, 100, 88, 76, 64]) {
-          set(lines, fs0, st);
-          const len = widest();
+          const len = widest(lines, fs0, st);
           const fsW = fs0 * maxw / len, fsH = room / (lines.length * LH + 0.1);
           const fs = Math.min(fs0, fsW, fsH);
           if (fs < 11 * m) continue;
@@ -4644,8 +4668,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       // name, and the number gives way (a blind hand on a phone, 16 Dec: plots without names, „Box3D Native” among them)
       if (!best && waska && +d.nob) { const r2 = probuj(maxh - 6); if (r2.fs >= 12 * m) { obroc(r2, true); return true; } }
       if (!best) { // last resort: one line, condensed hard, down to 10px
-        set([name], fs0, 52);
-        const fs = fs0 * maxw / widest();
+        const fs = fs0 * maxw / widest([name], fs0, 52);
         if (fs >= 10 * m && fs * 1.05 <= maxh) best = { lines: [name], fs, st: 52 };
       }
       if (!best) return false;
@@ -4656,8 +4679,8 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
       for (const mt of metas) {
         mt.style.display = '';
         mt.setAttribute('y', yy.toFixed(1));
-        const clash = +d.nob && yy > bottom - 14 && x0 + mt.getComputedTextLength() > right - 26; // only the ▶ stands there now (17 Dec)
-        if (yy > bottom || clash || mt.getComputedTextLength() > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
+        const clash = +d.nob && yy > bottom - 14 && x0 + dlMety.get(mt) > right - 26; // only the ▶ stands there now (17 Dec)
+        if (yy > bottom || clash || dlMety.get(mt) > maxw + 2) mt.style.display = 'none'; // never spill over the plot's edge
         yy += 15.5;
       }
       return true;
@@ -6353,6 +6376,54 @@ if (JASK) window.__BIB = {
 
 (() => {
 'use strict';
+const ADR = (() => {
+// Jeden link do każdej rzeczy (23 XII 2026, Opus Code). Czysta składnia adresu, bez sieci i bez okien: ten sam plik czyta dom
+// (worker/strona-rzeczy.mjs) i twarz (tools/twarz-zbuduj.mjs wkłada go do niej słowo w słowo), więc link znaczy wszędzie to samo.
+// Jozz, 23 XII: „wyobraz sobie ze wsyłam ci link do aukcji o kturą mnie prosiłeś bym ci znalazł, a po wejsciu w ten link ty londujesz
+// na głuwną strone allegro i sam musisz szukać”.
+//
+//   /rzecz/<nazwa>-<id>                  rzecz: człowiek ląduje na niej w Jaskini, agent bez okna czyta ją pod tym samym adresem
+//   /rzecz/<nazwa>-<id>@<wersja>         taka, jaka była w tej wersji (wersja to numer aktu, ten sam, który stoi w historii rzeczy)
+//   /rzecz/<nazwa>-<id>/<część>/<część>  miejsce w rzeczy: część pracy (element listy z własnym id to :id) albo słowo „rozmowa”
+//
+// Nazwa jest dla ludzi, żeby było widać, dokąd link prowadzi, zanim się w niego kliknie. Adresem jest identyfikator, więc zmiana nazwy
+// nie psuje żadnego starego linku, a sam identyfikator bez nazwy też działa (tak wyglądały adresy rzeczy do 23 XII).
+const OGON = /^(?:([a-z0-9-]*)-)?([0-9a-z]{26})(?:@(\d{1,12}))?(?:\/(.*))?$/;
+
+function slug(nazwa, najwiecej = 40) {
+  const s = String(nazwa ?? '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/https?:\/\/\S+/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length <= najwiecej) return s;
+  const c = s.slice(0, najwiecej + 1), i = c.lastIndexOf('-'); // całe słowa, nie ucięte w połowie
+  return (i > 8 ? c.slice(0, i) : s.slice(0, najwiecej)).replace(/-+$/, '');
+}
+
+// część pracy tak, jak ją nazywa serce żywej pracy (public/praca-zywa.mjs, adres): '#id' to element listy z własnym id, liczba to miejsce na liście
+const zapisz = (k) => (typeof k === 'string' && k[0] === '#' && k.length > 1 ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(String(k)));
+const przeczytaj = (k) => { let x; try { x = decodeURIComponent(k[0] === ':' ? k.slice(1) : k); } catch { return null; } return k[0] === ':' ? '#' + x : x; };
+
+function ogon({ id, nazwa = '', wersja = null, miejsce = [] }) {
+  const n = slug(nazwa);
+  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (miejsce && miejsce.length ? '/' + miejsce.map(zapisz).join('/') : '');
+}
+// { id, wersja, miejsce } albo null, gdy to nie jest adres rzeczy
+function czytajOgon(t) {
+  const m = OGON.exec(String(t ?? '').replace(/^\/+|\/+$/g, ''));
+  if (!m) return null;
+  const miejsce = m[4] ? m[4].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
+  return miejsce.includes(null) ? null : { id: m[2], wersja: m[3] ? Number(m[3]) : null, miejsce };
+}
+const adresRzeczy = (x) => '/rzecz/' + ogon(x);
+
+// Link, który ktoś kliknął albo wkleił: pełny (na tym samym adresie), sam /rzecz/… albo #rzecz~…. Oddaje to samo co czytajOgon albo null.
+function czytajLink(link, tutaj) {
+  let u; try { u = new URL(String(link), tutaj); } catch { return null; }
+  if (tutaj && u.origin !== new URL(tutaj).origin) return null;
+  const z = /^#rzecz~(.+)$/i.exec(u.hash);
+  if (z) return czytajOgon(z[1]);
+  return u.pathname.startsWith('/rzecz/') ? czytajOgon(u.pathname.slice(7)) : null;
+}
+return { slug, ogon, czytajOgon, adresRzeczy, czytajLink };
+})();
 /* =========================================================
    Jaskinia — Jozz's workbench over all projects.
    Windows tile the screen; Jozz moves, splits, closes, floats, maximizes
@@ -8094,6 +8165,29 @@ const EN = {
   'Połóż tę pracę w Jaskini: agenci zbudują na niej razem z Tobą, a każdy ich krok cofniesz jednym kliknięciem.': 'Put this work in Jaskinia: agents will build on it with you, and you can undo any of their steps with one click.',
   '„{0}”: dom nie oddał teraz tej pracy. Leży w nim nietknięta; to okno pokazuje początek i niczego nie zapisuje.': '“{0}”: the house did not give this work now. It lies there untouched; this window shows a beginning and saves nothing.',
   'agenci zbudują na niej razem z Tobą': 'agents will build on it with you',
+  'Kopiuj link': 'Copy link', 'prowadzi wprost do tego, co tu widzisz': 'leads straight to what you see here', 'nie ma czego skopiować': 'there is nothing to copy', 'Link': 'Link',
+  'Skopiuj link, który otwiera dokładnie to słowo': 'Copy a link that opens exactly this word', 'pokaż w domu': 'show in the house',
+  'Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.': 'This note is not here. Notes live only on your devices.',
+  '/rzecz/nazwa-id: dowolna rzecz z domu, dokładnie ta. Człowiek ląduje na niej w Jaskini, agent czyta ją pod tym samym adresem. Dalej @wersja (dawna), /rozmowa (słowa przy niej) albo /część/:id (miejsce w pracy). Ten link daje dom w odpowiedzi na każdy ruch (pole link) i „Kopiuj link” w menu okna: dawaj go Jozzowi zamiast adresu całej Jaskini.': '/rzecz/name-id: any thing of the house, exactly that one. A person lands on it in Jaskinia, an agent reads it under the same address. Then @version (an older one), /rozmowa (the words at it) or /part/:id (a place in a work). The house gives this link in its answer to every move (the field link), and so does “Copy link” in a window’s menu: give it to Jozz instead of the address of the whole Jaskinia.',
+  'Notatki widzisz tylko Ty, na swoich urządzeniach.': 'Only you see your notes, on your own devices.', 'Ten materiał leży tylko w tej przeglądarce.': 'This material lies only in this browser.',
+  'To okno nie pokazuje niczego, do czego prowadziłby link.': 'This window shows nothing a link could lead to.', 'Link skopiowany. Prowadzi wprost do: {0}': 'Link copied. It leads straight to: {0}',
+  'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
+  'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
+  'rzecz {0}': 'thing {0}', 'rozmowa': 'talk', 'dawna wersja': 'an older version', 'pulpit': 'desk', 'gra': 'game', 'Tego linku nie umiem otworzyć: {0}': 'I cannot open this link: {0}', 'rzecz: {0}': 'thing: {0}',
+  'Czytam z domu…': 'Reading from the house…', 'Dom nie odpowiedział ({0}).': 'The house did not answer ({0}).', 'dane ({0} znaków)': 'data ({0} characters)', 'Wstecz: {0}': 'Back: {0}', 'Wstecz': 'Back',
+  'rzecz: wstecz': 'thing: back', 'odłożona': 'put away', 'Tego nie da się tu otworzyć inaczej niż w tym oknie.': 'This opens only in this window.', 'Dawna wersja: {0}, {1}.': 'An older version: {0}, {1}.',
+  'Pokaż dzisiejszą': 'Show today’s', 'Dom nie ma już tej dawnej wersji; to jest dzisiejsza.': 'The house no longer has that older version; this is today’s.', '{0}, {1}': '{0}, {1}',
+  'zmienione {0} przez: {1}': 'changed {0} by {1}', 'Obraz: {0}': 'Picture: {0}', 'Prowadzą do niej ({0})': 'Lead to it ({0})', 'Wersje ({0})': 'Versions ({0})',
+  'to samo jako tekst dla agenta': 'the same as text for an agent', 'Tej rzeczy tu nie widać': 'This thing cannot be seen here', 'Dom nie oddał tej rzeczy': 'The house did not give this thing',
+  'Nie ma jej w domu albo link jest ucięty.': 'It is not in the house, or the link was cut.',
+  'Nie ma jej w domu albo leży w miejscu zamkniętym dla gości. Jeśli to Twoja Jaskinia, wejdź jako właściciel, a link zadziała.': 'It is not in the house, or it lies in a place closed to guests. If this is your Jaskinia, come in as the owner and the link will work.',
+  'Spróbuj za chwilę ({0}).': 'Try again in a moment ({0}).', 'brak połączenia': 'no connection', 'Wejście właściciela…': 'The owner’s door…', 'Wklej link do rzeczy': 'Paste a link to a thing',
+  'To nie jest link do rzeczy w Jaskini.': 'This is not a link to a thing in Jaskinia.', 'Która rzecz?': 'Which thing?', 'Ostatnie prace i słowa': 'The latest works and words',
+  'Jeszcze nic tu nie ma.': 'Nothing here yet.', 'Dom nie odpowiedział.': 'The house did not answer.', 'Rzecz': 'Thing',
+  'Dowolna rzecz z domu pod jednym linkiem: co mówi, kto ją zrobił, do czego prowadzi i co prowadzi do niej.': 'Any thing of the house under one link: what it says, who made it, what it leads to and what leads to it.',
+  'narzędzie': 'tool', 'wersja gry': 'version of a game', 'zdolność domu': 'an ability of the house', 'drogowskaz': 'signpost', 'obszar domu': 'area of the house', 'mieszkaniec': 'resident', 'propozycja': 'proposal',
+  'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
+  'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -11608,7 +11702,9 @@ function updateUndoUI() {
 /* ---------- helpers ---------- */
 const allIds = () => [...leafIds(L.tree), ...L.floats.map(f => f.id)];
 const isFloat = id => L.floats.some(f => f.id === id);
-const typeOf = w => TYPES[w && w.type] || TYPES.wybor;
+/* a tool of the house that is a window has one set of powers, whichever door it came through: the shelf of the Warsztat, a link, an agent's
+   version, the list of windows. Behind the shelf Ctrl+Z did not work in any of eleven such tools (Fable's hand, 22 Dec) */
+const typeOf = w => (w && w.type === 'przyrzad' && w.st && w.st.gosc && TYPES['g-' + w.st.gosc.id]) || TYPES[w && w.type] || TYPES.wybor;
 // a window that runs something is named after it, when its type can say (a tool: „Edytor mapy”, not „Przyrząd”)
 const winTitle = id => { const w = L.wins[id], T = typeOf(w); return (w && w.title) || (w && T.nazwa && T.nazwa(w)) || t(T.name); };
 const tname = id => '„' + winTitle(id) + '”';
@@ -12386,6 +12482,7 @@ let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj
 function focusWin(id, bezKlawiatury) {
   if (L.wins[id]?.type === 'gra') lastGameWin = id;
   zywaFokus(id); if (ramkaReki !== id) ramkaReki = null; // 52d, 52f: where the hand is, said by the tool itself
+  pasekAdresu(); // 59a-linki.js
   if (L.focus === id) return;
   const prev = L.focus;
   L.focus = id;
@@ -12534,7 +12631,7 @@ function select(name, via) {
   if (!R[name]) return;
   const changed = store.sel !== name;
   if (changed) { store.sel = name; updateSelStyle(); renderSelBox(); persist(); logEv(t('zaznaczony: {0}', R[name].short)); }
-  setAddress('#repo~' + name);
+  pasekAdresu();
   for (const id of allIds()) { refreshWin(id); RT.get(id)?.onSel?.(name); panelNRysuj(id); }
   if (changed && phone && via === 'win') showSelSheet(name);
 }
@@ -13411,6 +13508,7 @@ function winMenu(id, anchor, at) {
     { label: t('Zmień, co pokazuje…'), icon: T.glyph, act: () => typeMenu(id, RT.get(id).typeBtn) },
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
     w.title ? { label: t('Przywróć nazwę „{0}”', t(T.name)), icon: 'reset', act: () => commit(t('nazwa okna'), () => { delete w.title; }) } : null,
+    { label: t('Kopiuj link'), desc: t('prowadzi wprost do tego, co tu widzisz'), icon: 'link', disabled: !adresOkna(id), act: () => kopiujLinkOkna(id) },
     { sep: true },
     !phone ? { label: t('Podziel: nowe okno obok'), icon: 'splitRow', act: () => split(id, 'right') } : null,
     { label: phone ? t('Dodaj okno pod tym') : t('Podziel: nowe okno pod spodem'), icon: 'splitCol', act: () => split(id, 'bottom') },
@@ -15611,7 +15709,8 @@ async function pracaNarysujRaz(p, stan) {
     const d = ev.data;
     if (ev.source !== frame.contentWindow || !d || d.jaskinia !== 1) return;
     if (d.type === 'portret') odbior(d.blob || null);
-    else if (d.type === 'praca' && d.co === 'otworz' && stan) mow({ type: 'result', id: d.id, ok: true, data: { klucz: 'p-malarz', nazwa: p.nazwa, stan, opis: d.opis || {}, w: 1, laczy: [], krokow: 0, cofnietych: 0 } }); // a tool with a living work asks for it instead of being given one
+    else if (d.type === 'praca' && d.id !== undefined) mow({ type: 'result', id: d.id, ok: true, data: d.co === 'otworz' || d.co === 'stan' ? { klucz: 'p-malarz', nazwa: p.nazwa, stan: stan || d.poczatek || {}, opis: d.opis || {}, w: 1, laczy: [], krokow: 0, cofnietych: 0 } // a tool with a living work asks for it instead of being given one
+      : d.co === 'zmien' ? { w: (d.w || 1) + 1, krokow: 0, cofnietych: 0 } : d.co === 'silnik' ? false : null }); // it lives here for two seconds and nothing it does goes anywhere
     else if (d.id !== undefined) mow({ type: 'result', id: d.id, ok: false, error: t('to okno tylko maluje obraz') });
   };
   addEventListener('message', slucham);
@@ -16253,7 +16352,7 @@ Object.assign(TYPES, {
    Nowa wersja kodu w domu: startuje ukryta obok starej, dostaje stan, a wchodzi dopiero po hello. */
 const OKNO_PREF = 'g-', KEY_OKNA_Z_DOMU = 'jaskinia:okna-z-domu', OKNO_GRUPY = ['all', 'one', 'stat', 'misc', 'live', 'tworz'];
 const OKNO_HELLO_MS = 5000, OKNO_STAN_MAX = 8192;
-const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie'];
+const OKNO_SWOJE = ['select', 'open', 'menu', 'toast', 'ask', 'cofnij', 'notatka', 'dymek', 'klawisz', 'blad', 'narzedzia', 'zaznaczenie', 'link'];
 function oknoOf(o) {
   if (!o || typeof o !== 'object') return null;
   const nazwa = lstr(o.nazwa, 40);
@@ -16299,7 +16398,7 @@ document.addEventListener('jk:akt', () => { if (!oknaZywe || !hasMiejsce()) retu
 
 /* ---------- drawing the window ---------- */
 function renderOknoRzecz(box, c) {
-  const T = typeOf(c.win), gid = T.okno, g = guestNow(gid);
+  const T = typeOf(c.win), gid = T.okno, g = guestNow(gid), ta = L.wins[c.id]?.type; // ta: this kind of window or „przyrzad”, by the door it came through
   if (g === null) {
     box.append(pad(h('p', { class: 'jk-empty', text: t('Okna „{0}” nie ma już w domu: agent je zdjął. Układ zostaje, jak był.', T.name) }),
       h('p', null, h('button', { class: 'btn', type: 'button', onclick: () => c.setType('wybor') }, icon('swap', 14), t('Wybierz tu coś innego…')))));
@@ -16309,7 +16408,7 @@ function renderOknoRzecz(box, c) {
   // takiego kodu gościa” until the list came), so with a house to ask the window waits for the list; the remembered address
   // is only for a page without a house
   const url = g ? g.url : hasMiejsce() ? null : T.ostatniUrl;
-  if (!url) { box.append(pad(h('p', { class: 'jk-sub', text: t('Czytam to okno z domu…') }))); readGuests().then(() => { if (L.wins[c.id]?.type === T.key) c.rerender(); }); return; }
+  if (!url) { box.append(pad(h('p', { class: 'jk-sub', text: t('Czytam to okno z domu…') }))); readGuests().then(() => { if (L.wins[c.id]?.type === ta) c.rerender(); }); return; }
   if (!g || guestsStale()) readGuests(true); // a newer version in the house replaces this one by itself (oknoPodmien)
   const gosc = g ? goscSt(g) : { id: gid, nazwa: T.name, umowa: 'okno/3' };
   const frame = liveFrame(url, T.name, gosc);
@@ -16318,6 +16417,7 @@ function renderOknoRzecz(box, c) {
   const e = attachLive(c, frame, url, T.name, gosc);
   e.okno = { c, wrap, pas, nowa: null, stanWyslany: undefined, notatka: null, dymek: null };
   box.append(wrap);
+  if (c.win.st.oglad) { const og = pracaOgladEl(e); og.rysuj(); wrap.append(h('div', { class: 'jk-game-bar lv-bar on' }, og.el)); } // he looks at a version: the ways out stand under it (52b-prace.js)
   c.onSel(() => oknoKontekst(e));
   c.onSt(st => { oknoKontekst(e); oknoRestore(e, st); zywaUklad(e, st); }); // undo, redo, a pin: the window hears it without a reload
   const ro = new ResizeObserver(() => { clearTimeout(e.okno.roT); e.okno.roT = setTimeout(() => oknoKontekst(e), 120); });
@@ -16396,6 +16496,7 @@ function oknoWiadomosc(e, d) {
     if (d.type === 'notatka') { oknoNotatka(e, d, odp); return true; }
     if (d.type === 'narzedzia') { oknoNarzedzia(e, d, odp); return true; }
     if (d.type === 'zaznaczenie') { oknoZaznaczenie(e, d); return true; }
+    if (d.type === 'link') { linkZOkna(e, d).then(x => odp(!!x, x || t('nie ma czego skopiować')), err => odp(false, err && err.message || err)); return true; } // 59a-linki.js
   } catch (err) { odp(false, err && err.message || err); return true; }
   return false;
 }
@@ -16868,11 +16969,12 @@ async function zywaOtworz(e, d) {
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
-  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
+  if (typeof pasekAdresu === 'function') pasekAdresu(); // the bar names the work, not only the tool (59a-linki.js)
   return p;
 }
 /* what is kept of a work in this browser */
@@ -17319,7 +17421,7 @@ async function zywaStanZDomu(w, gosc) {
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
   if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja } };
+  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80) } };
 }
 /* </zywa-dom> */
 
@@ -18507,7 +18609,7 @@ function czekaWiersz(m, p, c, odlozona) {
       blad ? h('p', { class: 'uw-ans cz-blad', text: blad }) : null,
       h('span', { class: 'cz-linki' },
         proj ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', proj.short || proj.name), onclick: () => c.select(proj.name) }) : null,
-        h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') }))),
+        h('a', { class: 'cz-dom', href: linkPelny('/rzecz/' + p.id), text: t('pokaż w domu') }))),
     ja ? h('div', { class: 'sl-acts cz-acts' },
       h('button', { class: 'btn', type: 'button', text: CZ.mimo.has(p.id) ? t('Przyjmij w dzisiejszej wersji') : t('Przyjmij'), 'aria-label': t('Przyjmij: {0}', m.coChce(p)),
         onclick: e => czekaRozstrzygnij(m, p, 'przyjmij', e.currentTarget, CZ.mimo.has(p.id) ? { mimo_zmian: true } : {}) }),
@@ -18589,7 +18691,7 @@ function czekaProsba(m, p, c, odlozona) {
       h('span', { class: 'cz-linki' },
         p.adres ? h('a', { class: 'btn cz-otworz', href: new URL(p.adres, location.href).href, ...(tutaj ? {} : { target: '_blank', rel: 'noopener' }), text: obcy ? t('Otwórz · {0}', obcy) : t('Otwórz') }) : null,
         proj ? h('button', { class: 'jk-tb', type: 'button', text: t('Pokaż projekt {0}', proj.short || proj.name), onclick: () => c.select(proj.name) }) : null,
-        h('a', { class: 'cz-dom', href: new URL('/api/srodowisko/rzecz?id=' + p.id, location.href).href, target: '_blank', rel: 'noopener', text: t('w domu (dane)') }))),
+        h('a', { class: 'cz-dom', href: linkPelny('/rzecz/' + p.id), text: t('pokaż w domu') }))),
     ja ? h('div', { class: 'sl-acts cz-acts' },
       h('button', { class: 'btn', type: 'button', text: t('Załatwione'), title: t('Zdejmuje prośbę z listy; agent widzi, że załatwiona'), 'aria-label': t('Załatwione: {0}', p.tresc), onclick: e => czekaZalatw(m, p, e.currentTarget) }),
       h('button', { class: 'btn ghost', type: 'button', text: t('Odpowiedz'), title: t('Napisz odpowiedź; prośba schodzi jako załatwiona, a agent ją przeczyta'), 'aria-label': t('Odpowiedz: {0}', p.tresc), onclick: e => czekaOdpowiedzPop(m, p, e.currentTarget) }),
@@ -18914,7 +19016,7 @@ function rzTresc(txt) {
     const hd = /^\s{0,3}#{1,6}\s+(.*)$/.exec(linia);
     const tekst = hd ? hd[1] : linia;
     const el = h(hd ? 'strong' : 'span', { class: hd ? 'rz-hd' : null });
-    tekst.split(/(\*\*[^*]+\*\*)/).forEach(c => el.append(/^\*\*[^*]+\*\*$/.test(c) ? h('b', { text: c.slice(2, -2) }) : document.createTextNode(c)));
+    tekst.split(/(\*\*[^*]+\*\*)/).forEach(c => el.append(...(/^\*\*[^*]+\*\*$/.test(c) ? [h('b', { text: c.slice(2, -2) })] : zLinkami(c)))); // 59a-linki.js: an address in a word can be clicked
     out.push(el, '\n');
   }
   out.pop();
@@ -19070,7 +19172,7 @@ function renderRozmowa(box, c) {
     const n = w.nazwa;
     if (n && n.repo) return () => { c.select(n.repo); if (typeof pokazRzecz === 'function') pokazRzecz(n.repo); };
     if (n && n.gosc) return () => { rememberLive(n.gosc.url, n.gosc.tytul, null, n.gosc); openWinOfType('przyrzad', { fresh: true, st: { url: n.gosc.url, title: n.gosc.tytul, gosc: goscSt(n.gosc) } }); };
-    return () => window.open(new URL('/rzecz/' + w.k, location.href).href, '_blank', 'noopener');
+    return () => rzeczZAdresu(w.k.startsWith('w:') ? w.k.slice(2) : w.k);
   };
   /* where he writes, changed in one move, also when the text is already there (his 21:51: he wrote to all of us and the word
      lay at the GIF Maker) */
@@ -19161,6 +19263,7 @@ function renderRozmowa(box, c) {
     else if (!a.ja && s.cechy.tresc.length > RZ_DLUGIE) ak.append(h('button', { type: 'button', text: t('Zwiń'), onclick: () => { rozwiniete.delete(s.id); zachowajPozycje(); stan.przewin = false; rysuj(); } }));
     ak.append(h('button', { type: 'button', text: t('Odpowiedz'), onclick: () => { odp = s; stan.przewin = false; rysuj(); watek.querySelector('.rz-in')?.focus(); } }));
     if (!w.nowy) ak.append(h('button', { type: 'button', text: t('Wątek z tego'), title: t('Osobny wątek z własnym tytułem, który zaczyna się od tego słowa'), onclick: e => nowyWatek(e.currentTarget, w, s, '') }));
+    ak.append(h('button', { type: 'button', text: t('Link'), title: t('Skopiuj link, który otwiera dokładnie to słowo'), onclick: () => kopiujLink({ id: s.id, nazwa: s.cechy.watek || s.cechy.tresc }) }));
     rzPoprawGuziki(s, a, { el, ak, rysuj, watki: rzWatki, nazwaW, dom: rzWszyscyId() });
     const st0 = RZ_STANY[s.cechy.stan];
     if (st0) ak.append(h('span', { class: 'rz-stan rz-' + st0[1], text: t(st0[0], a.imie) }));
@@ -19598,7 +19701,7 @@ function npPoDanych() {
     for (const el of document.querySelectorAll('.prz-k[data-repo]')) el.dataset.repo = na(el.dataset.repo); // a tile lives by id and keeps the key it was born with
   }
   if (store.sel && !R[store.sel] && [...byly.values()].includes(store.sel)) store.sel = (D.repos.slice().sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0))[0] || {}).name || store.sel;
-  if (store.sel !== sel) { updateSelStyle(); setAddress('#repo~' + store.sel); }
+  if (store.sel !== sel) { updateSelStyle(); pasekAdresu(); }
   if (m.size || store.sel !== sel) persist();
 }
 { const przyjmij = B.przyjmijDane; B.przyjmijDane = n => { const ok = przyjmij(n); if (ok) { try { npPoDanych(); } catch (e) { console.error(e); } } return ok; }; npPoDanych(); }
@@ -22905,6 +23008,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && zaznBtn && !(openPo
 /* ---------- addresses (v6.1): everything Jozz or an agent points at has a link ----------
    v6 handled only #repo~ clicks inside windows, silently swallowed every other #link ("Pełna historia" did nothing) and
    ignored the address the page was opened with, so neither Jozz nor an agent could open Jaskinia on a given thing.
+     #rzecz~name-id   any thing of the house, exactly that one (23 Dec, 59a-linki.js); the same as /rzecz/name-id, which is the address to give
      #repo~Name   a project: selected, with a card on screen that follows the selection
      #gra~Name    a game: its newest version plays, like „Zagraj”
      #gra~Name~a+b  two versions side by side; each is a commit (7 signs will do), `najnowsza` or `glowna` (the project's main page)
@@ -22912,10 +23016,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && zaznBtn && !(openPo
      #pulpit~A+B*C  a whole desk: windows by their names, + one under another, * the next column
      #uklad~id    a layout (a tab), by its id or its name
      #agenci, #notatki, #materialy, #historia, #wiedza, #mapa (#panorama), #sciana, #statystyki: that window
-   The address follows the selected project through replaceState, which never adds a history step. While the phone's
+   The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
-const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka' };
+const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz' };
 function readHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
   try { return decodeURIComponent(raw); } catch { return raw; }
@@ -22926,6 +23030,11 @@ function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
   const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
+  if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
+  if (k === 'notatka' && v) {
+    if (!store.notes[v]) { jtoast(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.')); return false; }
+    openWinOfType('notatki', { free: true, w: 0.5, h: 0.7, st: { note: v } }); logEv(t('adres: {0}', '#' + h0)); return true;
+  }
   if (k === 'repo') {
     const n = R[v] ? v : Object.keys(R).find(x => x.toLowerCase() === v.toLowerCase());
     if (!n) { jtoast(t('Nie znam projektu „{0}”.', v)); return false; }
@@ -23004,11 +23113,6 @@ function showMaterial(id) {
   const wid = openWinOfType('materialy', ex ? {} : { st: { sel: id }, w: 0.7, h: 0.82 });
   if (ex) document.dispatchEvent(new CustomEvent('jk:materialy', { detail: { show: id, target: wid } }));
 }
-/* the address bar names what is selected (a copied link opens Jaskinia on it) */
-function setAddress(hash) {
-  if (location.hash === hash || backGuard.on) return;
-  try { history.replaceState(history.state, '', hash); } catch { /* a host that forbids it keeps its own address */ }
-}
 /* A browser that opens Jaskinia for the first time gets his whole state from the house a second or two after the start, and it takes the
    whole screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
    address waits for that state, at most 6 s; anywhere else it goes at once.
@@ -23016,7 +23120,7 @@ function setAddress(hash) {
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
-  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^repo~/i.test(v)) setAddress('#repo~' + store.sel); };
+  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
   if (adresMoze || HAD_STORE) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
@@ -23082,6 +23186,7 @@ function renderAgents(box, c) {
         h('pre', { class: 'agent-note-text', text: n.text })))),
     sec(t('Adresy'),
       h('ul', null,
+        h('li', { text: t('/rzecz/nazwa-id: dowolna rzecz z domu, dokładnie ta. Człowiek ląduje na niej w Jaskini, agent czyta ją pod tym samym adresem. Dalej @wersja (dawna), /rozmowa (słowa przy niej) albo /część/:id (miejsce w pracy). Ten link daje dom w odpowiedzi na każdy ruch (pole link) i „Kopiuj link” w menu okna: dawaj go Jozzowi zamiast adresu całej Jaskini.') }),
         h('li', { text: t('#repo~Nazwa: projekt z kartą na ekranie') }),
         h('li', { text: t('#gra~Nazwa: jego gra w najnowszej wersji; #gra~Nazwa~commit+glowna: dwie wersje obok siebie (commit, najnowsza albo glowna, czyli strona projektu)') }),
         h('li', { text: t('#m~id: materiał w oknie Materiały') }),
@@ -23109,6 +23214,262 @@ ICONS.t_agenci = 'M3 3.5h10v7H7.5L4.5 13v-2.5H3z M5.5 6.5h5 M5.5 8.5h3';
 Object.assign(TYPES, {
   agenci: { key: 'agenci', group: 'misc', name: 'Dla agentów', glyph: 't_agenci', desc: 'Jaskinia jako zwykły tekst dla agentów: co jest na ekranie, Twoje notatki, materiały i adresy.', render: renderAgents },
 });
+
+/* ---------- one link for everything (23 Dec 2026, Opus Code) ----------
+   Jozz, 23 Dec: „wyobraz sobie ze wsyłam ci link do aukcji o kturą mnie prosiłeś bym ci znalazł, a po wejsciu w ten link ty londujesz na
+   głuwną strone allegro i sam musisz szukać”. Until now a link could name a project, a game, a kind of window or a desk; a word in a
+   conversation, a work, a thing of the house had none, and what the address bar held was never what he looked at.
+   Now every thing of the house has one address, /rzecz/<name>-<id> (public/adres-rzeczy.mjs, in here as ADR). He lands on the very thing in
+   Jaskinia; an agent without a window reads the same thing under the same address (worker/strona-rzeczy.mjs). The bar follows the window
+   under his hand, every window and every word can give its link, and a link somebody wrote in a word opens right here.
+   A thing that no built-in window shows is shown by „Rzecz” (59c-rzecz.js), so there is no thing without a place to land on. */
+const linkPelny = sciezka => new URL(sciezka, location.href).href;
+const linkRodzaj = r => String(r && r.rodzaj || '').split('/')[0];
+const repoRzeczy = () => (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
+const repoPoId = id => { const m = repoRzeczy(), n = Object.keys(m).find(x => m[x] === id); return n && R[n] ? n : null; };
+/* one way to open a tool of the house, whichever door he comes through: a tool that is a window of the house opens as that window (its keys,
+   menu and buttons work), any other in „Przyrząd”. Two doors with different powers: Ctrl+Z worked behind one of them (Fable, 22 Dec: 0 of 11) */
+const typNarzedzia = g => (g && g.okno && TYPES[OKNO_PREF + g.id] ? OKNO_PREF + g.id : 'przyrzad');
+
+/* ---------- what a window shows, as an address ----------
+   { id, nazwa, wersja?, miejsce? } a thing of the house; { hash, nazwa, tylkoTu } something only this browser or only he can open;
+   { zostaw } a work the house does not have yet: it goes there first, for a link must lead somewhere */
+function adresOkna(id) {
+  const w = L.wins[id]; if (!w) return null;
+  const T = typeOf(w), st = w.st || {}, e = LIVE.get(id), nazwa = winTitle(id);
+  if (w.type === 'rzecz') return st.rzecz ? { id: st.rzecz, nazwa: st.nazwa || '', wersja: st.wersja || null } : { hash: '#rzecz', nazwa };
+  if (w.type === 'rozmowa') return adresWatku(st.watek) || { hash: '#rozmowa', nazwa };
+  const p = e && e.zywa ? ZYWE.get(e.zywa) : null;
+  if (p) return adresZywej(p, id) || { id: T.okno || p.gosc, nazwa };
+  const praca = pracaOkna(id);
+  if (praca) return { id: praca.id, nazwa: praca.nazwa, wersja: praca.moja && !st.oglad ? null : dawnaWersja(praca.id, praca.wersja) };
+  if (T.okno) return { id: T.okno, nazwa: T.name };
+  if (w.type === 'przyrzad' && st.gosc && GOSC_ID.test(st.gosc.id || '')) return { id: st.gosc.id, nazwa };
+  if (w.type === 'gra') {
+    const r = R[w.pin || store.sel], c = r && wersjaOkna(id), v = r && c ? B.versionsOf(r).find(x => x.commit === c) : null;
+    return !r ? null : v && GOSC_ID.test(v.id || '') ? { id: v.id, nazwa: r.short + ' ' + B.verLabel(v) } : { hash: '#gra~' + r.name + (c ? '~' + c.slice(0, 7) : ''), nazwa: r.short };
+  }
+  if (w.type === 'notatki' && st.note) return { hash: '#notatka~' + st.note, nazwa: noteTitle((store.notes[st.note] || {}).text) || t('Notatka'), tylkoTu: t('Notatki widzisz tylko Ty, na swoich urządzeniach.') };
+  if (w.type === 'materialy' && st.sel) return { hash: '#m~' + st.sel, nazwa, tylkoTu: t('Ten materiał leży tylko w tej przeglądarce.') };
+  if (T.follows) { const r = R[w.pin || store.sel]; return r ? adresProjektu(r) : null; }
+  const k = Object.keys(ROUTE_WIN).find(x => ROUTE_WIN[x] === w.type);
+  return k ? { hash: '#' + k, nazwa } : null;
+}
+/* a living work: in the house, or a version of somebody's he looks at, or not in the house yet */
+function adresZywej(p, okno) {
+  if (p.dom && !p.dom.odlozona) return { id: p.dom.id, nazwa: p.dom.nazwa || p.nazwa };
+  if (p.zrodlo) return { id: p.zrodlo.id, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
+  return p.gosc && zywaMoja() ? { zostaw: okno, nazwa: p.nazwa } : null;
+}
+/* a link carries a version only when it is not the newest one: he who gives a link to what stands today means the thing, also tomorrow */
+function dawnaWersja(id, w) { const x = praceLista().find(y => y.id === id); return x && w && x.wersja > w ? w : null; }
+function adresProjektu(r) { const id = repoRzeczy()[r.name]; return id ? { id, nazwa: r.short } : { hash: '#repo~' + r.name, nazwa: r.short }; }
+/* a conversation: the thread that starts with a word is that word, any other is the conversation at its thing */
+function adresWatku(k) {
+  if (!k || k.startsWith('nowy:')) return null;
+  if (k.startsWith('w:')) { const s = RZ.slowa.get(k.slice(2)); return { id: k.slice(2), nazwa: s ? s.cechy.watek || s.cechy.tresc : '' }; }
+  if (GOSC_ID.test(k)) { const n = rzNazwa(k); return { id: k, nazwa: k === rzWszyscyId() ? 'Jaskinia' : n ? n.nazwa : '', miejsce: ['rozmowa'] }; }
+  const w = rzWatki().find(x => x.k === k); // a talk about several things has no thing of its own: its newest word stands for it
+  return w && w.ost ? { id: w.ost.id, nazwa: w.ost.cechy.tresc } : null;
+}
+const sciezkaAdresu = a => (a.id ? ADR.adresRzeczy(a) : '/jaskinia/' + a.hash);
+
+/* ---------- „Kopiuj link” ---------- */
+async function kopiujLink(a) {
+  if (!a) { jtoast(t('To okno nie pokazuje niczego, do czego prowadziłby link.')); return null; }
+  if (a.zostaw) { // the link is made at the moment the work has a place in the house
+    const r = await zywaZostaw(a.zostaw);
+    if (!r || !r.ok) return null;
+    a = { id: r.id, nazwa: r.nazwa || a.nazwa, miejsce: a.miejsce };
+  }
+  const link = linkPelny(sciezkaAdresu(a)), n = String(a.nazwa || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+  if (phone && navigator.share) { try { await navigator.share({ title: n || 'Jaskinia', url: link }); return link; } catch (err) { if (err && err.name === 'AbortError') return null; } }
+  let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* a browser that does not give the clipboard: he takes the link from the field */ }
+  if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
+  else promptPop(RT.get(L.focus)?.head || document.body, t('Skopiuj ten link'), link, () => {}, true);
+  logEv(t('link: {0}', link));
+  return link;
+}
+const kopiujLinkOkna = id => kopiujLink(adresOkna(id));
+/* a window of the house asks for a link (okno: link {adres?}): to what it shows, or, with adres, to one part of the work under the hand; so a
+   right click on a part in „Pod ręką” gives a link to that very part, whatever tool the work was made in */
+function linkZOkna(e, d) {
+  const p = zywaOkna(e.id), miejsce = Array.isArray(d.adres) ? d.adres.filter(k => typeof k === 'string' || Number.isInteger(k)).slice(0, 64) : [];
+  const a = miejsce.length && p ? adresZywej(p, ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id) : adresOkna(e.id);
+  return kopiujLink(a && miejsce.length ? { ...a, miejsce } : a);
+}
+
+/* ---------- the address bar names what he looks at ----------
+   A copied bar leads to the thing in the window under his hand. A window without a thing leaves the selected project there, as before. */
+let pasekRaf = 0;
+function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
+function ustawPasek() {
+  if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
+  const a = L.focus ? adresOkna(L.focus) : null, w = a && a.id ? ADR.adresRzeczy(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
+  if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
+  try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }
+}
+
+/* ---------- a link was opened: he stands on the thing ---------- */
+let adresCzeka = false; // an address is being opened: the bar keeps it until its window stands
+async function rzeczZAdresu(ogon) {
+  const a = ADR.czytajOgon(ogon);
+  if (!a) { jtoast(t('Ten link jest zepsuty: nie ma w nim adresu rzeczy.')); return null; }
+  if (!hasMiejsce()) { jtoast(t('Tu nie ma domu, z którego można wziąć tę rzecz.')); return null; }
+  adresCzeka = true;
+  const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
+  try {
+    const { status, d } = await (zKartki && zKartki.id === a.id ? zKartki.pytanie : rzGet('/api/srodowisko/rzecz?historia=1&id=' + a.id)).catch(() => ({ status: 0, d: null }));
+    const r = d && d.rzecz && d.rzecz.id === a.id ? d.rzecz : null;
+    return (okno = r ? await otworzRzecz(r, a) : oknoRzeczy(a, { brak: status }));
+  } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally { adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); }
+}
+/* the card from the first moment of the page (ladowanie.mjs) goes when the window under it has something to show */
+function zdejmijKartke(okno, raz = 0) {
+  const k = document.getElementById('kartka-rzeczy'); if (!k) return;
+  const f = okno && RT.get(okno)?.body.querySelector('iframe');
+  if (f && f.dataset.gotowe !== '1' && raz < 30) { setTimeout(() => zdejmijKartke(okno, raz + 1), 80); return; }
+  k.classList.add('idzie'); setTimeout(() => k.remove(), 220);
+}
+const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
+function naWierzch(id) { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) raiseFloat(id); else if (L.max && L.max !== id) toggleMax(id); apply(); blysnij(id); return id; }
+/* each kind lands in the window made for it; what that window cannot show lands in „Rzecz” */
+const RZECZ_OTWIERA = {
+  async slowo(r) {
+    const id = openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 });
+    rzPokazSlowo(r.id); await rzCzytaj(true);
+    return RZ.slowa.has(r.id) ? (rzRysuj(), id) : null; // put away, or older than the talk holds
+  },
+  repo(r) { const n = repoPoId(r.id); if (!n) return null; select(n, 'win'); const id = openWinOfType('karta', { free: true, w: 0.5, h: 0.8 }); return id; },
+  async gosc(r) {
+    await readGuests(); if (!guestNow(r.id)) await readGuests(true);
+    const g = guestNow(r.id); if (!g) return null;
+    oknaZDomu();
+    const typ = typNarzedzia(g), jest = allIds().find(id => L.wins[id].type === typ && (typ !== 'przyrzad' || (L.wins[id].st.gosc || {}).id === g.id));
+    if (jest) return naWierzch(jest);
+    rememberLive(g.url, g.tytul, null, g);
+    return openWinOfType(typ, { fresh: true, w: 0.72, h: 0.82, st: typ === 'przyrzad' ? narzedzieSt(g) : {} });
+  },
+  async siedlisko(r, a) {
+    await Promise.all([readGuests(), praceCzytaj(true)]);
+    const p = praceLista().find(x => x.id === r.id); if (!p) return null;
+    const dawna = a.wersja && a.wersja !== p.wersja;
+    if (!dawna) {
+      const stoi = allIds().find(id => { const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? !!z.dom && z.dom.id === r.id : x && x.id === r.id && !L.wins[id].st.oglad; });
+      if (stoi) return naWierzch(stoi);
+      const g = guestNow(p.gosc);
+      if (p.jego && miejsceJa === true && g) { // his own work: he goes on where he stopped, and it is not a copy
+        const zywa = await zywaKluczDomu(p.gosc, r.id), typ = typNarzedzia(g);
+        rememberLive(g.url, g.tytul, null, g);
+        return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });
+      }
+    }
+    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null);
+  },
+  wersja(r) {
+    const n = Object.keys(R).find(x => B.versionsOf(R[x]).some(v => v.id === r.id || v.commit === r.cechy.commit)), v = n && B.versionsOf(R[n]).find(x => x.id === r.id || x.commit === r.cechy.commit);
+    return n && graZAdresu(n + '~' + v.commit) ? L.focus : null;
+  },
+};
+async function otworzRzecz(r, a) {
+  if (a.miejsce.length === 1 && a.miejsce[0] === 'rozmowa') return otworzRozmowePrzy(r);
+  const f = !a.wersja || linkRodzaj(r) === 'siedlisko' ? RZECZ_OTWIERA[linkRodzaj(r)] : null; // an older version of anything else is a page of history
+  let id = null; try { id = f ? await f(r, a) : null; } catch (err) { console.error(err); }
+  if (!id) return oknoRzeczy(a, { rzecz: r });
+  if (a.miejsce.length) pokazMiejsce(id, a.miejsce);
+  logEv(t('adres: {0}', '/rzecz/' + ADR.ogon(a)));
+  return id;
+}
+function otworzRozmowePrzy(r) {
+  if (!rzWatki().some(w => w.k === r.id)) { RZ.puste.set(r.id, { k: r.id, dotyczy: [r.id] }); (RZ.nazwy ??= rzJson(KEY_RZ_NAZWY, {}))[r.id] ??= { rodzaj: r.rodzaj, tytul: lstr(r.tytul, 60) }; }
+  RZ.otworz = r.id; const id = openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzCzytaj(3000); rzRysuj();
+  return id;
+}
+/* the work of the house that this browser already holds under a key of its own: the link opens that one, not a second copy of it */
+async function zywaKluczDomu(gosc, id) {
+  for (const p of ZYWE.values()) if (p.dom && p.dom.id === id) return p.klucz;
+  const b = await zywaOtworzBaze().catch(() => null); if (!b) return null;
+  const l = await new Promise(ok => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(gosc); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
+  return (l.filter(x => x.dom && x.dom.id === id).sort((x, y) => y.kiedy - x.kiedy)[0] || {}).klucz || null;
+}
+/* a place in a work: „Pod ręką” shows the part and flashes it, and the tool hears where he wants to look (jk.na('miejsce', …)) */
+function pokazMiejsce(id, miejsce, raz = 0) {
+  const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null;
+  if (!p) { if (raz < 40) setTimeout(() => pokazMiejsce(id, miejsce, raz + 1), 250); return; } // the window is still starting
+  let x = p.d.stan; const adres = miejsce.map(k => { const q = Array.isArray(x) && /^\d+$/.test(k) ? Number(k) : k; const z = ZS.znajdz({ x }, ['x', q]); x = z ? z.wartosc : undefined; return q; });
+  if (!ZS.znajdz(p.d.stan, adres)) { jtoast(t('Tej części już nie ma w pracy „{0}”. Pokazuję całą.', p.nazwa)); return; }
+  zywaFokus(id); liveTalk(e, { type: 'miejsce', klucz: p.klucz, adres });
+  const pod = (guests.list || []).find(g => g.okno && g.okno.nazwa === 'Pod ręką' && TYPES[OKNO_PREF + g.id]);
+  if (!pod || phone) return;
+  // the work and its parts beside each other: the work covered the whole screen a moment ago, and the panel would stand under it
+  const f = L.floats.find(x => x.id === id), jest = allIds().find(q => L.wins[q].type === OKNO_PREF + pod.id);
+  if (f && (L.max === id || f.x + f.w > 0.74)) { if (L.max === id) { L.max = null; L.lens = false; } Object.assign(f, { x: 0.02, y: 0.05, w: 0.68, h: 0.88 }); afterChange(); }
+  const wid = jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true, w: 0.27, h: 0.8, x: 0.71, y: 0.09 });
+  const mow = n => { const q = LIVE.get(wid); if (q && q.zywaPatrzy) liveTalk(q, { type: 'miejsce', klucz: p.klucz, adres }); if (n < 12 && !(q && q.zywaPatrzy)) setTimeout(() => mow(n + 1), 250); else focusWin(id); };
+  mow(0);
+}
+
+/* ---------- a link written in a text ----------
+   zLinkami(text) gives nodes: every address becomes something he can click, named after what it leads to. Never through innerHTML. */
+const LINK_W_TEKSCIE = /https?:\/\/[^\s<>"'`]+|(?<![\w/])\/rzecz\/[^\s<>"'`]+|(?<![\w/#])#(?:repo|gra|pulpit|rzecz|m|uklad)~[^\s<>"'`]+/g;
+function linkBezOgonka(u) { // a full stop, a comma or a closing bracket after an address belongs to the sentence
+  let x = u;
+  for (;;) { const c = x[x.length - 1]; if (/[.,;:!?»”…*]/.test(c)) x = x.slice(0, -1); else if ((c === ')' && !x.includes('(')) || (c === ']' && !x.includes('['))) x = x.slice(0, -1); else return x; }
+}
+function linkNapis(href) {
+  const a = ADR.czytajLink(href, location.href);
+  if (a) {
+    const n = rzNazwa(a.id), s = RZ.slowa.get(a.id), slowa = /^\/?(?:.*\/)?(?:rzecz[/~])?([a-z0-9-]+)-[0-9a-z]{26}/.exec(href.split('#rzecz~').pop().split('/rzecz/').pop());
+    const nazwa = n ? n.nazwa : s ? rzAutor(s).imie + ': ' + String(s.cechy.tresc).replace(/\s+/g, ' ').slice(0, 40) : slowa ? slowa[1].replace(/-/g, ' ') : t('rzecz {0}', a.id.slice(0, 6));
+    return { id: n || s ? null : a.id, nazwa, dopisek: a.miejsce[0] === 'rozmowa' ? t('rozmowa') : a.wersja ? t('dawna wersja') : a.miejsce.length ? a.miejsce.join(' / ') : '', tutaj: true };
+  }
+  let u; try { u = new URL(href, location.href); } catch { return { nazwa: href, dopisek: '', tutaj: false }; }
+  if (u.origin === location.origin && /^\/(jaskinia\/?)?$/.test(u.pathname) && u.hash.length > 1) {
+    const h0 = readHash(u.hash), i = h0.indexOf('~'), k = i < 0 ? h0 : h0.slice(0, i), v = i < 0 ? '' : h0.slice(i + 1);
+    if (k === 'pulpit') return { nazwa: t('pulpit'), dopisek: v.split(/[+*]/).map(x => x.trim()).filter(Boolean).join(', '), tutaj: true };
+    if (k === 'repo' || k === 'gra') { const r = R[v.split('~')[0]]; return { nazwa: r ? r.short : v, dopisek: k === 'gra' ? t('gra') : '', tutaj: true }; }
+    return { nazwa: '#' + h0.slice(0, 40), dopisek: '', tutaj: true };
+  }
+  const s = (u.host + (u.pathname === '/' ? '' : u.pathname) + (u.search || '')).replace(/^www\./, '');
+  return { nazwa: s.length > 52 ? s.slice(0, 50) + '…' : s, dopisek: '', tutaj: u.origin === location.origin && u.pathname.startsWith('/jaskinia') };
+}
+function linkEl(surowy) {
+  const n = linkNapis(surowy), href = surowy[0] === '#' ? linkPelny('/jaskinia/' + surowy) : linkPelny(surowy), napis = h('span', { text: n.nazwa });
+  if (n.id) { // a thing nobody here has named yet: its name is asked of the house, and comes into the link when it is known
+    const po = () => { if (rzNazwa(n.id)) { RZ.rysuj.delete(po); napis.textContent = linkNapis(surowy).nazwa; } };
+    RZ.rysuj.add(po); setTimeout(() => RZ.rysuj.delete(po), 30000); rzDoczytajNazwy([n.id]);
+  }
+  return h('a', { class: 'jk-a' + (n.tutaj ? ' tu' : ''), href, title: href, ...(n.tutaj ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, n.tutaj ? icon('link', 12) : null, napis, n.dopisek ? h('small', { text: ' · ' + n.dopisek }) : null);
+}
+function zLinkami(tekst) {
+  const s = String(tekst), out = []; let od = 0;
+  for (const m of s.matchAll(LINK_W_TEKSCIE)) {
+    const u = linkBezOgonka(m[0]); if (u.length < 8) continue;
+    if (m.index > od) out.push(document.createTextNode(s.slice(od, m.index)));
+    out.push(linkEl(u)); od = m.index + u.length;
+  }
+  if (od < s.length) out.push(document.createTextNode(s.slice(od)));
+  return out;
+}
+/* a click on a link that leads into this Jaskinia opens the thing here; with Ctrl, or with the middle button, it is a new tab, as everywhere.
+   The listener stands on the document, for a link may lie in a menu, a sheet or a toast, not only in a window */
+document.addEventListener('click', e => {
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const el = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (!el || el.hasAttribute('download')) return;
+  let u; try { u = new URL(el.getAttribute('href'), location.href); } catch { return; }
+  if (u.origin !== location.origin) return;
+  if (u.searchParams.get('tekst') === '1') return; // the plain text for agents is what was asked for
+  const a = ADR.czytajLink(u.href, location.href);
+  if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a)); return; }
+  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.classList.contains('jk-a')) { e.preventDefault(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); }
+});
+document.head.append(h('style', { id: 'jk-a-styl', text: `
+.jk-a{color:var(--hand);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--hand) 45%,transparent);text-underline-offset:2px;overflow-wrap:anywhere}
+.jk-a:hover{text-decoration-color:currentColor}.jk-a.tu{display:inline-flex;align-items:baseline;gap:4px;text-decoration:none;background:color-mix(in srgb,var(--hand) 13%,transparent);border-radius:5px;padding:0 6px 1px;max-width:100%}
+.jk-a.tu:hover{background:color-mix(in srgb,var(--hand) 24%,transparent)}.jk-a.tu>svg{align-self:center;flex:none}.jk-a.tu>small{color:var(--ink-3);font-size:.86em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jk-a:focus-visible{outline:2px solid var(--hand);outline-offset:2px}` }));
 
 /* ---------- Wejścia agentów: zgody i klucze agentów w samej Jaskini (Opus czatu, 17 XII 2026) ----------
    Jozz, 17 XII 11:15: „bede potrzebował przeniesienia tego panelu zarzadzania do jaskini, a raczej zbudowanie go
@@ -23336,6 +23697,115 @@ function renderWejscia(box, c) {
 Object.assign(TYPES, {
   wejscia: { group: 'misc', key: 'wejscia', name: 'Wejścia agentów', glyph: 't_wejscia', desc: 'Wpuszczasz agentów do domu kodem z ekranu prośby i odciskiem, widzisz, kto ma klucz, i odbierasz go.', render: renderWejscia },
 });
+
+/* ---------- „Rzecz”: any thing of the house, in a window (23 Dec 2026, Opus Code) ----------
+   A link must have somewhere to land. The house holds thirty-some kinds of things and the face had windows for six of them; for the rest
+   there was a page of plain text in another tab. This one window shows any of them, also a kind that somebody invents tomorrow: what it says,
+   its picture, what it points at and what points at it, its versions. Everything in it that is a thing is a link, so he (and an agent with
+   a browser) can walk through the whole house from any point of it. An older version is a page of its own, with the way back to today. */
+ICONS.t_rzecz = 'M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9z M2.6 5L8 8l5.4-3 M8 8v6';
+const RZ1_NAZWY = { slowo: 'słowo', siedlisko: 'praca', gosc: 'narzędzie', repo: 'projekt', projekt: 'projekt', wersja: 'wersja gry', zdolnosc: 'zdolność domu', drogowskaz: 'drogowskaz', obszar: 'obszar domu', uczestnik: 'mieszkaniec', propozycja: 'propozycja', prosba: 'prośba', plik: 'plik', galaz: 'gałąź', wiedza: 'wiedza', widok: 'widok', rodzina: 'rodzina projektów', ksztalt: 'rodzaj rzeczy', punkt: 'punkt zapisu', pokretlo: 'pokrętło', wartosc: 'ustawienie', relacja: 'relacja', zestaw: 'zestaw ustawień', chwila: 'chwila', wiadomosc: 'wiadomość', miara: 'miara' };
+const rz1Rodzaj = r => t(RZ1_NAZWY[linkRodzaj(r)] || linkRodzaj(r).replace(/_/g, ' '));
+const RZ1_GLOWNE = ['tresc', 'opis', 'pytanie', 'odpowiedz', 'jak', 'dowod', 'powod'], RZ1_POMIN = new Set(['nazwa', 'obraz', 'stan', 'kod', 'karta']);
+const rz1Id = v => typeof v === 'string' && GOSC_ID.test(v);
+/* the thing in a window of its own: the one that already shows it, else the one that is not kept at something (an address from outside), else a new one */
+function oknoRzeczy(a, { rzecz = null, brak = null, okno = null } = {}) {
+  const st = { rzecz: a.id, wersja: a.wersja || null, nazwa: rzecz ? lstr(rzecz.tytul, 60) : '', ...(brak !== null ? { brak } : {}) };
+  const jest = okno || allIds().find(id => L.wins[id].type === 'rzecz' && L.wins[id].st.rzecz === a.id) || allIds().find(id => L.wins[id].type === 'rzecz');
+  if (!jest) return openWinOfType('rzecz', { fresh: true, w: 0.46, h: 0.78, st });
+  const w = L.wins[jest], byla = w.st.rzecz && (w.st.rzecz !== st.rzecz || (w.st.wersja || null) !== st.wersja) ? { rzecz: w.st.rzecz, wersja: w.st.wersja || null, nazwa: w.st.nazwa || '' } : null;
+  const droga = byla ? [...arr(w.st.droga), byla].slice(-20) : arr(w.st.droga);
+  commit(t('rzecz: {0}', st.nazwa || a.id.slice(0, 6)), () => { delete w.st.brak; Object.assign(w.st, st, { droga }); });
+  return okno ? jest : naWierzch(jest);
+}
+function rz1Link(id, nazwa) {
+  const n = rzNazwa(id), s = RZ.slowa.get(id);
+  return h('a', { class: 'jk-a tu', href: linkPelny('/rzecz/' + id) }, icon('link', 12), h('span', { text: nazwa || (n ? n.nazwa : s ? rzAutor(s).imie + ': ' + String(s.cechy.tresc).replace(/\s+/g, ' ').slice(0, 60) : t('rzecz {0}', id.slice(0, 6))) }));
+}
+function renderRzecz(box, c) {
+  const st = c.win.st, root = h('div', { class: 'rz1' }); let zywe = true, r = null, pelna = null;
+  box.append(root);
+  if (!st.rzecz) { rz1Pusta(root, c); return; }
+  fill(root, h('p', { class: 'jk-sub', text: t('Czytam z domu…') }));
+  const czytaj = () => rzGet('/api/srodowisko/rzecz?historia=30&id=' + st.rzecz).then(async ({ status, d }) => {
+    if (!zywe) return;
+    pelna = d; r = d && d.rzecz || null;
+    if (!r) { rz1Brak(root, c, status); return; }
+    let cechy = r.cechy, dawna = null;
+    if (st.wersja && st.wersja !== r.wersja) { const w = await rzGet('/api/srodowisko/wersja?id=' + r.id + '&akt=' + st.wersja); if (!zywe) return; dawna = w.d && w.d.wersja || null; if (dawna) cechy = dawna.cechy; }
+    if (r.tytul && lstr(r.tytul, 60) !== st.nazwa) { st.nazwa = lstr(r.tytul, 60); c.save(); }
+    if (r.rodzaj === 'gosc/1' || r.rodzaj === 'siedlisko/1') readGuests();
+    rysuj(cechy, dawna);
+  }).catch(err => { if (zywe) fill(root, h('p', { class: 'jk-empty', text: t('Dom nie odpowiedział ({0}).', String(err && err.message || err).slice(0, 80)) }), h('p', null, h('button', { class: 'btn', type: 'button', onclick: czytaj }, icon('reset', 13), t('Spróbuj jeszcze raz')))); });
+  function rysuj(cechy, dawna) {
+    const kto = u => rzAutor({ cechy: {}, utworzyl: u }).imie, kiedy = iso => rzKiedy(iso), top = root.scrollTop, idy = new Set();
+    const wart = v => {
+      if (rz1Id(v)) { idy.add(v); return [rz1Link(v)]; }
+      if (Array.isArray(v)) return v.length ? v.slice(0, 40).flatMap((x, i) => [...(i ? [document.createTextNode(rz1Id(x) || rz1Id(v[i - 1]) ? ' ' : ', ')] : []), ...wart(x)]) : [document.createTextNode('—')];
+      if (v === true || v === false) return [document.createTextNode(v ? t('tak') : t('nie'))];
+      if (v !== null && typeof v === 'object') return [h('details', null, h('summary', { text: t('dane ({0} znaków)', JSON.stringify(v).length) }), h('pre', { text: JSON.stringify(v, null, 2).slice(0, 20000) }))];
+      return /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(v)) ? [document.createTextNode(new Date(v).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { dateStyle: 'medium', timeStyle: 'short' }))] : zLinkami(String(v));
+    };
+    const glowne = RZ1_GLOWNE.filter(k => typeof cechy[k] === 'string' && cechy[k].trim()), reszta = Object.keys(cechy).filter(k => !glowne.includes(k) && !RZ1_POMIN.has(k) && cechy[k] !== null && cechy[k] !== '');
+    const obraz = pracaObrazOk(cechy.obraz) ? cechy.obraz : linkRodzaj(r) === 'plik' && /^image\/(png|jpeg|webp|gif)$/.test(cechy.typ || '') ? linkPelny('/api/srodowisko/bajty?rzecz=' + r.id) : null;
+    const otw = !dawna || linkRodzaj(r) === 'siedlisko' ? RZECZ_OTWIERA[linkRodzaj(r)] : null, a = { id: r.id, nazwa: r.tytul, wersja: dawna ? st.wersja : null };
+    const wsk = arr(pelna.wskazuja).filter(x => x && rz1Id(x.od)), hist = arr(pelna.historia).slice().sort((x, y) => y.akt - x.akt), droga = arr(st.droga);
+    wsk.forEach(x => idy.add(x.od));
+    fill(root,
+      h('div', { class: 'rz1-g' },
+        droga.length ? h('button', { class: 'jk-tb', type: 'button', title: t('Wstecz: {0}', droga[droga.length - 1].nazwa || ''), 'aria-label': t('Wstecz'), onclick: () => { const p = droga[droga.length - 1]; commit(t('rzecz: wstecz'), () => { Object.assign(st, { rzecz: p.rzecz, wersja: p.wersja, nazwa: p.nazwa, droga: droga.slice(0, -1) }); }); c.rerender(); } }, icon('arrowL', 14)) : null,
+        h('span', { class: 'rz1-r', text: rz1Rodzaj(r) + (r.odlozone ? ' · ' + t('odłożona') : '') }),
+        h('span', { class: 'rz1-sp' }),
+        otw ? h('button', { class: 'btn mini hot', type: 'button', onclick: async () => { if (!await otw(r, { id: r.id, wersja: a.wersja, miejsce: [] })) jtoast(t('Tego nie da się tu otworzyć inaczej niż w tym oknie.')); } }, t('Otwórz')) : null,
+        h('button', { class: 'btn mini', type: 'button', onclick: () => otworzRozmowePrzy(r) }, icon('t_rozmowa', 12), t('Rozmowa')),
+        h('button', { class: 'btn mini', type: 'button', onclick: () => kopiujLink(a) }, icon('link', 12), t('Kopiuj link'))),
+      dawna ? h('p', { class: 'rz1-d' }, t('Dawna wersja: {0}, {1}.', kto(dawna.kto), kiedy(dawna.kiedy)), ' ', h('button', { class: 'btn mini', type: 'button', onclick: () => oknoRzeczy({ id: r.id }, { rzecz: r, okno: c.id }), text: t('Pokaż dzisiejszą') })) : st.wersja && st.wersja !== r.wersja ? h('p', { class: 'rz1-d', text: t('Dom nie ma już tej dawnej wersji; to jest dzisiejsza.') }) : null,
+      linkRodzaj(r) === 'slowo' ? null : h('h2', { text: String(cechy.nazwa || r.tytul || '').slice(0, 200) }),
+      h('p', { class: 'rz1-k', text: t('{0}, {1}', kto(r.utworzyl), kiedy(r.utworzono)) + (r.numer > 1 ? ' · ' + t('zmienione {0} przez: {1}', kiedy(r.zmieniono), kto(r.zmienil)) : '') }),
+      obraz ? h('img', { class: 'rz1-o', src: obraz, alt: t('Obraz: {0}', r.tytul || ''), decoding: 'async' }) : null,
+      ...glowne.map(k => h('div', { class: 'rz1-t' }, glowne.length > 1 && k !== 'tresc' && k !== 'opis' ? h('b', { text: k.replace(/_/g, ' ') + ': ' }) : null, rzTresc(cechy[k]))),
+      reszta.length || typeof cechy.stan === 'string' ? h('dl', { class: 'rz1-c' }, ...(typeof cechy.stan === 'string' ? ['stan', ...reszta] : reszta).flatMap(k => [h('dt', { text: k.replace(/_/g, ' ') }), h('dd', null, ...wart(cechy[k]))])) : null,
+      wsk.length ? h('section', null, h('h3', { text: t('Prowadzą do niej ({0})', wsk.length) }), h('div', { class: 'rz1-l' }, ...wsk.slice(0, 40).map(x => rz1Link(x.od)))) : null,
+      hist.length > 1 ? h('section', null, h('h3', { text: t('Wersje ({0})', r.numer || hist.length) }), h('div', { class: 'rz1-l' }, ...hist.slice(0, 30).map((x, i) => h('button', { class: 'rz1-w' + ((st.wersja || r.wersja) === x.akt ? ' on' : ''), type: 'button', onclick: () => oknoRzeczy({ id: r.id, wersja: i ? x.akt : null }, { rzecz: r, okno: c.id }) }, h('b', { text: String(x.numer) }), ' ' + kto(x.kto) + ', ' + kiedy(x.kiedy))))) : null,
+      h('p', { class: 'rz1-a' }, h('a', { href: linkPelny('/rzecz/' + r.id + '?tekst=1'), target: '_blank', rel: 'noopener', text: t('to samo jako tekst dla agenta') })));
+    root.scrollTop = top;
+    if ([...idy].some(x => !rzNazwa(x) && !RZ.pytane.has(x))) { const po = () => { RZ.rysuj.delete(po); if (zywe && r) rysuj(cechy, dawna); }; RZ.rysuj.add(po); rzDoczytajNazwy([...idy]); }
+  }
+  let akt = 0; const naAkt = () => { if (akt || document.hidden) return; akt = setTimeout(() => { akt = 0; if (zywe && !document.hidden) czytaj(); }, 2500); };
+  document.addEventListener('jk:akt', naAkt);
+  c.onDispose(() => { zywe = false; clearTimeout(akt); document.removeEventListener('jk:akt', naAkt); });
+  czytaj(); rzUczestnicy();
+}
+function rz1Brak(root, c, status) {
+  const wl = miejsceJa === true;
+  fill(root, h('h2', { text: status === 404 ? t('Tej rzeczy tu nie widać') : t('Dom nie oddał tej rzeczy') }),
+    h('p', { class: 'jk-sub', text: status === 404 ? (wl ? t('Nie ma jej w domu albo link jest ucięty.') : t('Nie ma jej w domu albo leży w miejscu zamkniętym dla gości. Jeśli to Twoja Jaskinia, wejdź jako właściciel, a link zadziała.')) : t('Spróbuj za chwilę ({0}).', status || t('brak połączenia')) }),
+    h('p', null, h('button', { class: 'btn', type: 'button', onclick: () => c.rerender() }, icon('reset', 13), t('Spróbuj jeszcze raz')), ' ', wl ? null : h('button', { class: 'btn', type: 'button', onclick: () => openWinOfType('ustawienia', { free: true, w: 0.5, h: 0.8 }) }, t('Wejście właściciela…'))));
+}
+/* the window without a thing: a link can be put in, and below stand the things that changed last */
+function rz1Pusta(root, c) {
+  const pole = h('input', { class: 'jk-in', type: 'text', placeholder: t('Wklej link do rzeczy'), 'aria-label': t('Wklej link do rzeczy') });
+  const idz = () => { const v = pole.value.trim(), a = ADR.czytajLink(v, location.href) || ADR.czytajOgon(v); if (a) rzeczZAdresu(ADR.ogon(a)); else if (v) jtoast(t('To nie jest link do rzeczy w Jaskini.')); };
+  pole.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); idz(); } });
+  pole.addEventListener('paste', () => setTimeout(() => { if (ADR.czytajLink(pole.value.trim(), location.href)) idz(); }, 0));
+  const lista = h('div', { class: 'rz1-l' }, h('span', { class: 'jk-sub', text: t('Czytam z domu…') }));
+  fill(root, h('h2', { text: t('Która rzecz?') }), h('p', null, pole), h('h3', { text: t('Ostatnie prace i słowa') }), lista);
+  Promise.all([praceCzytaj(), rzCzytaj(), readGuests()]).then(() => {
+    const l = [...praceLista().map(p => ({ id: p.id, k: p.kiedy, n: p.nazwa })), ...[...RZ.slowa.values()].map(s => ({ id: s.id, k: Date.parse(s.utworzono), n: null }))].sort((x, y) => y.k - x.k).slice(0, 24);
+    fill(lista, ...(l.length ? l.map(x => rz1Link(x.id, x.n)) : [h('span', { class: 'jk-sub', text: t('Jeszcze nic tu nie ma.') })]));
+  }).catch(() => fill(lista, h('span', { class: 'jk-sub', text: t('Dom nie odpowiedział.') })));
+}
+Object.assign(TYPES, {
+  rzecz: { group: 'all', key: 'rzecz', live: true, liveKey: st => ['rzecz', (st && st.rzecz || '') + '@' + (st && st.wersja || '')], fill: true, name: 'Rzecz', glyph: 't_rzecz', nazwa: w => (w.st && w.st.rzecz ? w.st.nazwa || null : null),
+    desc: 'Dowolna rzecz z domu pod jednym linkiem: co mówi, kto ją zrobił, do czego prowadzi i co prowadzi do niej.', render: renderRzecz },
+});
+document.head.append(h('style', { id: 'rz1-styl', text: `
+.rz1{height:100%;overflow:auto;padding:14px 18px 24px;font-size:14px;line-height:1.5;color:var(--ink)}.rz1 h2{font-size:19px;line-height:1.25;margin:8px 0 2px;overflow-wrap:anywhere}.rz1 h3{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:20px 0 6px;font-weight:600}
+.rz1-g{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rz1-r{font-size:12px;color:var(--ink-3)}.rz1-sp{flex:1}.rz1-k{color:var(--ink-3);font-size:12.5px;margin:2px 0 10px}.rz1-d{background:color-mix(in srgb,var(--hand) 12%,transparent);border-radius:6px;padding:6px 10px;margin:10px 0 0}
+.rz1-o{display:block;max-width:100%;max-height:340px;border-radius:8px;border:1px solid var(--rule);margin:8px 0}.rz1-t{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px;max-width:78ch}
+.rz1-c{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:4px 14px;margin:12px 0 0}.rz1-c dt{color:var(--ink-3)}.rz1-c dd{margin:0;overflow-wrap:anywhere}.rz1-c pre{white-space:pre-wrap;font-size:12px;max-height:320px;overflow:auto;background:var(--ground-2);padding:8px;border-radius:6px}
+.rz1-l{display:flex;flex-wrap:wrap;gap:6px}.rz1-w{all:unset;cursor:pointer;font-size:12.5px;padding:2px 8px;border-radius:5px;background:var(--plate);color:var(--ink-2)}.rz1-w:hover{background:var(--plate-2)}.rz1-w.on{outline:1px solid var(--hand);color:var(--ink)}.rz1-w:focus-visible{outline:2px solid var(--hand)}
+.rz1-a{margin-top:22px;font-size:12px}.rz1-a a{color:var(--ink-3)}` }));
 
 boot();
 

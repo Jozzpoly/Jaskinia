@@ -43,7 +43,9 @@ export function zbuduj() {
   const jcss = czytaj(T('jaskinia.css'));
   const app = czytaj(T('app.js'));
   const czesci = readdirSync(T('jaskinia')).filter((f) => f.endsWith('.js')).sort();
-  const powloka = czesci.map((f) => czytaj(T('jaskinia', f))).join('\n');
+  // Składnia adresu rzeczy jest jedna dla domu i dla twarzy: plik, który czyta Worker, wchodzi tu słowo w słowo jako ADR.
+  const adr = czytaj(join(KORZEN, 'public', 'adres-rzeczy.mjs')), daje = [...adr.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]);
+  const powloka = 'const ADR = (() => {\n' + adr.replace(/^export /gm, '') + 'return { ' + daje.join(', ') + ' };\n})();\n' + czesci.map((f) => czytaj(T('jaskinia', f))).join('\n');
   const wersja = czytaj(T('version.txt')).trim();
   const budowa = JSON.stringify({ v: wersja, host: 'web' });
   const demo = czytaj(T('przyrzad', 'demo.html')).replace('<script src="jaskinia-przyrzad.js"></script>',

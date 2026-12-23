@@ -2621,6 +2621,12 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 /* a window from the house: its tools stand in its header as the shell's own buttons (52d-okno-rzecz.js, narzedzia); a narrow
    window keeps only those with an icon to their icons, the names stay in the tooltip and in the window's menu */
 @container frame (max-width: 520px) { .ok-narz:has(> svg) > span { display: none; } }
+/* the thing a link leads to, on screen before the windows stand (ladowanie.mjs, 59a-linki.js) */
+#kartka-rzeczy { position: fixed; inset: 0; z-index: 2000; overflow: auto; display: grid; place-items: center; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-text); transition: opacity .2s; }
+#kartka-rzeczy.idzie { opacity: 0; pointer-events: none; }
+#kartka-rzeczy .kr-s { width: min(680px, 100%); } #kartka-rzeczy h1 { font-family: var(--font-display); font-size: clamp(24px, 4vw, 38px); line-height: 1.1; margin: 4px 0 14px; overflow-wrap: anywhere; }
+#kartka-rzeczy p { margin: 0 0 12px; } #kartka-rzeczy .kr-r, #kartka-rzeczy .kr-c { font-size: 13px; color: var(--ink-3); } #kartka-rzeczy .kr-t { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+#kartka-rzeczy img { display: block; max-width: 100%; max-height: 52vh; border-radius: 10px; margin: 0 0 14px; }
 
 </style>
 <div id="layer"></div>
