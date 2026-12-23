@@ -7,20 +7,21 @@
 // - Ramki stoją w jednym procesie ze stroną, więc strona słyszy rękę wchodzącą nad grę (README, „Ręka nad grą”).
 // - Zapis (wszystko poza GET i HEAD) przechodzi tylko do 127.0.0.1, czyli do domu u siebie, i tylko gdy próba na to pozwoli.
 import { spawn, spawnSync } from 'node:child_process';
-import { writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { join, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 export const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 const GDZIE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const KODY = { z: ['KeyZ', 90], w: ['KeyW', 87], n: ['KeyN', 78], '.': ['Period', 190], Escape: ['Escape', 27], Enter: ['Enter', 13], Tab: ['Tab', 9] };
 const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEvent(new Event('pointerlockchange'));
   Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => el });
   Element.prototype.requestPointerLock = function () { return Promise.resolve().then(() => { el = this; z(); }); };
   Document.prototype.exitPointerLock = function () { if (el) { el = null; z(); } }; })();`;
 
-export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false, port = 9400 + (process.pid % 500) } = {}) { // port: druga przeglądarka obok pierwszej to drugie urządzenie
+export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisac = false, podmien = null, port = 9400 + (process.pid % 500) } = {}) { // podmien: { od: 'https://…/', folder }: gra spod prawdziwego adresu, a pliki z tego komputera, zanim się ją wyda; port: druga przeglądarka obok pierwszej to drugie urządzenie
   const program = process.env.PRZEGLADARKA || GDZIE.find(existsSync);
   if (!program) throw new Error('nie znalazłem Edge ani Chrome: podaj ścieżkę w zmiennej PRZEGLADARKA');
   const profil = join(tmpdir(), `jaskinia-reka-${process.pid}-${Date.now()}`);
@@ -45,6 +46,10 @@ export async function otworz({ szer = 1920, wys = 1080, zrzuty = null, wolnoPisa
     else if (d.method === 'Fetch.requestPaused') {
       const q = d.params.request, uSiebie = /^http:\/\/127\.0\.0\.1[:/]/.test(q.url);
       const czyta = ['GET', 'HEAD', 'OPTIONS'].includes(q.method);
+      if (podmien && q.url.startsWith(podmien.od)) {
+        let u = decodeURIComponent(new URL(q.url).pathname.slice(new URL(podmien.od).pathname.length)); if (!u || u.endsWith('/')) u += 'index.html'; const plik = join(podmien.folder, u), jest = !u.includes('..') && existsSync(plik);
+        cdp('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: jest ? 200 : 404, responseHeaders: [{ name: 'content-type', value: TYPY[extname(plik)] || 'application/octet-stream' }, { name: 'access-control-allow-origin', value: '*' }], body: jest ? readFileSync(plik).toString('base64') : '' }).catch(() => {}); return;
+      }
       if (!czyta) X.zapisy.push(`${q.method} ${q.url.slice(0, 120)}`);
       cdp(czyta || (wolnoPisac && uSiebie) ? 'Fetch.continueRequest' : 'Fetch.failRequest', { requestId: d.params.requestId, ...(czyta || (wolnoPisac && uSiebie) ? {} : { errorReason: 'BlockedByClient' }) }).catch(() => {});
     }
