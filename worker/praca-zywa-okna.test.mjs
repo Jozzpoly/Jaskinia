@@ -218,3 +218,18 @@ for (const [kiedy, swoj, drugi, przed, po] of [
   await new Promise((q) => setTimeout(q, 300)); const J2 = jaskinia({ dysk }), a2 = J2.okno('a', LAMPA('{ moc: { od: 0, do: 1 } }'), { ...J.L.wins.a.st }), c2 = J2.okno('c', SCENA(drugi), { ...J.L.wins.c.st }); J2.LIVE.get('c').gosc = { id: 'inne' }; await a2.gotowe; await c2.gotowe;
   J2.dotknij('a'); reka(a2, () => a2.p.zmien((s) => { s.moc = 0.5; })); await J2.spokoj(); assert.deepEqual([stan(c2).wys, a2.bledy, c2.bledy], [przed, [], []]);
 });
+
+test('ZO22. gra szybsza niż dom: okno poznaje swoje narzędzie i swoją pracę, gdy lista przyjdzie później, a dom, który milczał, jest pytany jeszcze raz', async () => {
+  const { readFileSync } = await import('node:fs'), kod = /\/\* <czyja-gra>[^\n]*\n([\s\S]*?)\/\* <\/czyja-gra> \*\//.exec(readFileSync(new URL('../twarz/jaskinia/52h-pokoj.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'))[1];
+  const karta = { id: 'jv', zewn: true, url: 'https://jozz.github.io/JV/__experiments__/okno/', czyta: ['jv-nastawy/1'] }, stol = (listy) => {
+    const s = { pytan: 0, narysowane: [], zapisane: 0, potem: [] }, guests = { list: undefined, t: 0 }, LIVE = new Map(), ZYWE = new Map();
+    const readGuests = async (force) => { if (!force && guests.list) return guests.list; s.pytan++; const l = listy.shift(); if (l) { guests.list = l; guests.t = Date.now() - 10000; } return guests.list; };
+    const f = new Function('location', 'guests', 'readGuests', 'arr', 'zywaFormat', 'LIVE', 'ZYWE', 'zywaZapisz', 'zywaGuzik', 'setTimeout', kod + '\nreturn { czyjaGra, graPoznaj };')({ href: 'https://dom.test/jaskinia/' }, guests, readGuests, (x) => (Array.isArray(x) ? x : []), (x) => x || null, LIVE, ZYWE, () => s.zapisane++, (id) => s.narysowane.push(id), (g) => s.potem.push(g));
+    const e = { id: 'w1', url: 'https://jozz.github.io/JV/', gosc: null }; LIVE.set('w1', e); return { s, f, e, guests, ZYWE };
+  };
+  const a = stol([null, null, [karta]]); await a.f.czyjaGra(a.e, { format: 'jv-nastawy/1' }); assert.deepEqual([a.e.graNarz, a.s.pytan, a.s.potem.length], [null, 2, 1], 'dom milczy: gra jedzie bez karty, a pytanie wróci');
+  const p = { gosc: null }; a.ZYWE.set('p-1', p); a.e.zywa = 'p-1'; await a.s.potem[0](); a.f.graPoznaj(); assert.deepEqual([a.e.graNarz, p.gosc, a.s.zapisane, a.s.narysowane], ['jv', 'jv', 1, ['w1']], 'okno i praca wiedzą, czyje są, a nagłówek rysuje się od nowa');
+  const b = stol([[], [karta]]); await b.f.czyjaGra(b.e, { format: 'jv-nastawy/1' }); assert.deepEqual([b.e.graNarz, b.s.pytan], ['jv', 2], 'karta młodsza niż lista: lista jest pytana jeszcze raz');
+  const c = stol([[karta]]); await c.f.czyjaGra(c.e, { format: 'jv-nastawy/1' }); await c.f.czyjaGra(c.e, { format: 'jv-nastawy/1' }); assert.deepEqual([c.e.graNarz, c.s.pytan], ['jv', 1], 'gdy lista jest, wystarcza jedno pytanie');
+  const d = stol([[karta], [karta]]); d.e.url = 'https://ktos.github.io/JV/'; await d.f.czyjaGra(d.e, { format: 'jv-nastawy/1' }); d.f.graPoznaj(); assert.equal(d.e.graNarz, null, 'cudza strona nie zostaje naszą grą');
+});

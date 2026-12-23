@@ -74,7 +74,7 @@ const ustaw = (s, v, nazwa) => p.zmien(nazwa || null, (x) => { wSrodku(x, s.slic
 const zaKim = (s) => { const a = klucz(p.adres(s)); return p.laczy.find((x) => klucz(x.do) === a); };
 
 function zakres(s, v) {
-  const o = opisOf(s); if (Number.isFinite(o.od) && Number.isFinite(o.do)) return { od: o.od, do: o.do, krok: o.krok || (o.do - o.od) / 200, swoj: true };
+  const o = opisOf(s); if (Number.isFinite(o.od) && Number.isFinite(o.do)) return { od: o.od, do: o.do, krok: o.krok || (o.do - o.od) / 200, swoj: true, poza: !!o.poza };
   const m = Math.abs(v), g = m <= 1 ? 1 : m <= 10 ? 10 : Math.pow(10, Math.ceil(Math.log10(m))); // bez opisu: najbliższa dziesiątka, i można z niej wyjść
   return { od: v < 0 ? -g : 0, do: g, krok: Number.isInteger(v) && m >= 2 ? 1 : g / 200, swoj: false };
 }
@@ -92,7 +92,7 @@ function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pi
   };
   function wpisz() {
     const i = el('input', { type: 'text', inputmode: 'decimal' }); i.value = String(v).replace('.', ','); pole.append(i); i.focus(); i.select(); let po = false;
-    const ok = (tak) => { if (po) return; po = true; const x = parseFloat(i.value.replace(',', '.')); i.remove(); if (tak && Number.isFinite(x)) { const y = z.swoj ? Math.max(z.od, Math.min(z.do, x)) : x; if (y !== v) { ustaw(s, y); pokaz(y); } } };
+    const ok = (tak) => { if (po) return; po = true; const x = parseFloat(i.value.replace(',', '.')); i.remove(); if (tak && Number.isFinite(x)) { const y = z.swoj && !z.poza ? Math.max(z.od, Math.min(z.do, x)) : x; if (y !== v) { ustaw(s, y); pokaz(y); } } };
     i.onkeydown = (e) => { if (e.key === 'Enter') ok(true); else if (e.key === 'Escape') { e.preventDefault(); ok(false); } }; i.onblur = () => ok(true);
   }
   pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); daj(v + (e.key === 'ArrowRight' ? 1 : -1) * z.krok * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } };
@@ -124,11 +124,11 @@ function czesc(s, v) { if (opisOf(s).ukryj) return null;
   gn.onclick = () => klikGniazda(s, typ); w.oncontextmenu = (e) => menuCzesci(e, s, za); pola.set(klucz(s), { s, typ, w, pokaz: c.pokaz }); return w;
 }
 // prawy klik na części: link, który prowadzi dokładnie do niej, i jej połączenie
-async function menuCzesci(e, s, za) {
+async function menuCzesci(e, s, za) { const dm = opisOf(s).domyslna, inna = dm !== undefined && !Array.isArray(dm) && typeof dm !== 'object' && dm !== wSrodku(p.stan, s);
   if (e.defaultPrevented || e.target.closest('input[type=text], textarea')) return; // pole tekstowe ma własne menu: wklej, zaznacz
   e.preventDefault(); const adres = p.adres(s), x = e.clientX, y = e.clientY;
-  const id = await jk.pytaj('menu', { x, y, pozycje: [{ head: pelnaNazwa(s) }, { id: 'link', label: 'Kopiuj link do tej części', desc: 'otworzy tę pracę i pokaże właśnie ją', icon: 'link' }, ...(za ? [{ id: 'rozlacz', label: 'Rozłącz', desc: 'idzie za: ' + za.nazwa }] : [])] }).then((r) => r && r.wybrane).catch(() => null);
-  if (id === 'link') jk.pytaj('link', { adres }).catch((q) => jk.pytaj('toast', { tekst: q.message })); else if (id === 'rozlacz') p.rozlacz(adres);
+  const id = await jk.pytaj('menu', { x, y, pozycje: [{ head: pelnaNazwa(s) }, { id: 'link', label: 'Kopiuj link do tej części', desc: 'otworzy tę pracę i pokaże właśnie ją', icon: 'link' }, ...(inna ? [{ id: 'domyslna', label: 'Przywróć: ' + (typeof dm === 'number' ? pisz(dm, zakres(s, dm).krok) : dm === true ? 'tak' : dm === false ? 'nie' : dm), desc: 'tak zaczyna to narzędzie', icon: 'reset' }] : []), ...(za ? [{ id: 'rozlacz', label: 'Rozłącz', desc: 'idzie za: ' + za.nazwa }] : [])] }).then((r) => r && r.wybrane).catch(() => null);
+  if (id === 'link') jk.pytaj('link', { adres }).catch((q) => jk.pytaj('toast', { tekst: q.message })); else if (id === 'rozlacz') p.rozlacz(adres); else if (id === 'domyslna') ustaw(s, dm);
 }
 // link do części: grupy po drodze się otwierają, a część miga. Praca może przyjść później niż prośba, więc prośba czeka na nią
 let cel = null;

@@ -93,6 +93,7 @@ const SKRYPT_WEJSCIA = '(function(){if(parent===window||window.__jkWejscie)retur
   + 'var nd=0,tr={};function klw(e){if(!nd||!e.isTrusted||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;'
   + 'parent.postMessage({jaskinia:1,type:"wejscie",co:e.type,key:e.key,code:e.code,kc:e.keyCode,shift:e.shiftKey,repeat:e.repeat},"*");}'
   + 'addEventListener("keydown",klw,true);addEventListener("keyup",klw,true);addEventListener("blur",function(){if(nd)parent.postMessage({jaskinia:1,type:"wejscie",co:"puszczone"},"*");});'
+  + 'addEventListener("pointerdown",function(e){if(nd&&e.isTrusted)parent.postMessage({jaskinia:1,type:"praca",co:"dotyk"},"*");},true);' // z ramki do ramki: strona nad nimi sama tego nie widzi
   + 'function pusc(co,d){var v=new KeyboardEvent(co,{key:d.key,code:d.code,shiftKey:!!d.shift,repeat:!!d.repeat,bubbles:true,cancelable:true});try{Object.defineProperty(v,"keyCode",{value:d.kc||0});Object.defineProperty(v,"which",{value:d.kc||0});}catch(x){}'
   + 'if(co==="keydown")tr[d.code]=d;else delete tr[d.code];(document.activeElement||document.body||document).dispatchEvent(v);}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="wejscie")return;if("nadaje" in d){nd=d.nadaje?1:0;if(!nd)for(var a in tr)pusc("keyup",tr[a]);return;}'
