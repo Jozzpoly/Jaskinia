@@ -52,7 +52,7 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
   // trzy słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11) i obraz,
   // ale tylko zapytany (KG12)
-  assert.equal(ile(js, 'postMessage'), 3);
+  assert.equal(ile(js, 'postMessage'), 5); // flaga, skrót okna, portret, a od 23 XII klawisz i puszczenie dla okien związanych (tylko gdy strona o to poprosi)
   for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);

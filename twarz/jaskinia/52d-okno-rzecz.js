@@ -378,7 +378,7 @@ function oknoMenu(id) {
   const narz = poz && poz.length ? [{ sep: true }, { head: t('Narzędzia tego okna') }, ...poz.map(p => p.pozycje
     ? { label: p.label, icon: p.icon, disabled: p.disabled, sub: b => oknoNarzLista(e, p, b) }
     : { label: p.label, icon: p.icon, desc: p.tytul, checked: p.checked, disabled: p.disabled, act: () => oknoKlik(e, p.id) })] : [];
-  return [...narz, ...zywaMenu(id), { sep: true }, { label: t('Wróć do poprzedniej wersji'), desc: t('w domu: to okno wraca do wersji sprzed ostatniej zmiany; da się to cofnąć tak samo'), icon: 'reset', act: () => oknoWroc(id) }];
+  return [...narz, ...zywaMenu(id), ...wejscieMenu(id), { sep: true }, { label: t('Wróć do poprzedniej wersji'), desc: t('w domu: to okno wraca do wersji sprzed ostatniej zmiany; da się to cofnąć tak samo'), icon: 'reset', act: () => oknoWroc(id) }];
 }
 
 /* ---------- the window's tools in its header (Opus czatu, 17 XII; the first of the two verbs the trial lacked) ----------
@@ -422,9 +422,9 @@ function oknoNarzLista(e, p, anchor) {
 }
 function oknoNarzedziaCtx(c) {
   const e = LIVE.get(c.id), poz = e && e.okno && e.okno.narzedzia;
-  if (!poz || phone) return zywaCtx(c);
+  if (!poz || phone) return [...wejscieCtx(c), ...zywaCtx(c)];
   const skad = t('z okna „{0}”', typeOf(L.wins[c.id]).name); // a tool of the window, not of the shell: the tooltip says whose
-  return [...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
+  return [...wejscieCtx(c), ...zywaCtx(c), ...poz.map(p => h('button', { class: 'jk-tb ok-narz' + (p.checked ? ' on' : ''), type: 'button', disabled: p.disabled, title: (p.tytul || p.label) + ' · ' + skad,
     'aria-pressed': p.checked === null || p.pozycje ? null : String(p.checked), 'aria-haspopup': p.pozycje ? 'menu' : null,
     onclick: ev => (p.pozycje ? oknoNarzLista(e, p, ev.currentTarget) : oknoKlik(e, p.id)) },
   p.icon ? icon(p.icon, 13) : null, h('span', { text: p.label }), p.pozycje ? icon('chev', 12) : null))];
