@@ -15037,7 +15037,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), format: typeof c.format === 'string' ? c.format.slice(0, 60) : null, czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -17449,9 +17449,11 @@ async function zywaStanZDomu(w, e, d) {
   const od = w.st.praca && typeof w.st.praca.id === 'string' ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
-  if (!c || !c.stan || typeof c.stan !== 'object' || !zywaUmie(e, d, { gosc: c.gosc, format: c.format })) return null;
+  if (!c || !c.stan || typeof c.stan !== 'object') return null;
+  const format = c.format || (guestNow(c.gosc) || {}).format || null; // a work laid before the shapes had names has the shape its tool makes
+  if (!zywaUmie(e, d, { gosc: c.gosc, format })) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  const wspolne = { gosc: c.gosc, format: c.format };
+  const wspolne = { gosc: c.gosc, format };
   return od.moja ? { ...wspolne, stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { ...wspolne, stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80), ...(typeof dawnaWersja === 'function' && dawnaWersja(r.id, r.wersja) ? { dawna: true } : {}) } };
 }
 /* </zywa-dom> */
@@ -17597,7 +17599,7 @@ async function zywaPunkt(p) {
 function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
   p.miejsca ||= new Map(); if (d && !p.miejsca.has(kto)) { const jego = [...p.miejsca.keys()].filter(x => x.split(':')[0] === kto.split(':')[0]); if (p.miejsca.size > 300 || (kto.includes(':') && jego.length >= 12)) p.miejsca.delete(jego[0] || p.miejsca.keys().next().value); } // a stranger may send as many windows as he likes; the page keeps a dozen
   if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
-  for (const x of zywaKto(p)) if (x.zywaObecni) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
+  for (const x of zywaKto(p)) if (x.zywaObecni && x.id !== kto) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
 }
 function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); return [...(p.miejsca || new Map()).values()].filter(x => x.o !== bez && (LIVE.has(x.o) || zywi.has(x.o.split(':')[0]))); }
 /* the header of a window: who else is in the scene, and whether what he does goes home */

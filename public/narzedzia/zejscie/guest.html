@@ -151,7 +151,7 @@ function start() {
 /* ---- postacie ---- */
 const postacie = new Map(); // id → { x, y, h (metry), k (dokąd patrzy), v (jak szybko idzie), faza, co }
 const mieszkancy = () => (P && Array.isArray(P.stan.mieszkancy) ? P.stan.mieszkancy.filter(m => m && m.id) : []), kto = id => mieszkancy().find(m => m.id === id) || GOSCIE.get(id) || null, GOSCIE = new Map();
-let ja = null, prowadze = false, bezczynny = 0, jestemZegarem = false, inni = [], cudze = new Set(), dymki = new Map();
+let ja = null, wybral = false, prowadze = false, bezczynny = 0, jestemZegarem = false, inni = [], cudze = new Set(), dymki = new Map();
 function suchoKolo(x, y) { // najbliższe miejsce, na którym da się stanąć
   let n = null, b = 1e9; for (let i = 0; i < N * N; i++) { const k = mapa[i], e = k.at(-1); if (!k || e === 'w' || e === 'l' || e === 'i' || e === 'o') continue; const d = Math.hypot(i % N + .5 - x, (i / N | 0) + .5 - y); if (d < b) { b = d; n = i; } } return n === null ? [x, y] : b < .75 ? [x, y] : [n % N + .5, (n / N | 0) + .5];
 }
@@ -192,6 +192,7 @@ function pomysl(p, m) { // co teraz: polecenie, dom nocą, to, co ktoś przed ch
   p.co = Math.random() < .3 ? 'siedzi' : 'stoi'; p.czas = 3 + Math.random() * 6;
 }
 function zyj(p, m, dt) {
+  if (m.cel && p.byl !== m.cel.x + ',' + m.cel.y && isFinite(m.cel.x) && isFinite(m.cel.y)) { p.na = null; pomysl(p, m); } // ktoś go posłał: idzie teraz, a nie gdy skończy stać
   const blisko = ja && prowadze && ja.id !== p.id && Math.hypot(ja.x - p.x, ja.y - p.y) < 1.9; if (blisko && p.co !== 'idzie') { obroc(p, Math.atan2(ja.x - p.x, ja.y - p.y), dt, 5); if (p.co === 'siedzi') p.co = 'stoi'; }
   if (p.co === 'idzie') { const c = p.droga[0]; if (!c) { p.co = 'stoi'; p.czas = p.po || 2; return; } const dx = c[0] - p.x, dy = c[1] - p.y, d = Math.hypot(dx, dy); if (d < .16) { p.droga.shift(); p.utknal = 0; } else { const s = Math.min(d, 1.75 * dt), x = p.x, y = p.y; stap(p, dx / d * s, dy / d * s, dt, false); obroc(p, Math.atan2(dx, dy), dt); p.utknal = Math.hypot(p.x - x, p.y - y) < s * .2 ? (p.utknal || 0) + dt : 0; if (p.utknal > .8) { p.co = 'stoi'; p.czas = .5; p.droga = []; } } return; }
   stap(p, 0, 0, dt, false); if (p.na && p.co === 'stoi') obroc(p, Math.atan2(p.na[0] - p.x, p.na[1] - p.y), dt, 5); p.czas -= dt; if (p.czas <= 0) { p.na = null; pomysl(p, m); }
@@ -233,9 +234,9 @@ function powiedz(t) { if (!t || !ja) return; mojeSlowo = { t: t.slice(0, 120), d
 
 /* ---- za kim idzie to okno ---- */
 function idzZa(id, zapamietaj = true) { ja = postac(id); prowadze = id === 'jozz' || id === 'gosc'; bezczynny = 0; const m = kto(id); $('kim').replaceChildren(Object.assign(document.createElement('i'), { style: 'background:' + (m ? m.barwa : '#fff') }), (m ? m.nazwa : id) + ' ▾'); kam.k = ja.k; if (zapamietaj && P) P.patrz({ kto: id }); }
-function lista() { const l = $('lista'); l.replaceChildren(...[...(P && P.patrze ? [GOSCIE.get('gosc')] : []), ...mieszkancy()].map(m => { const b = document.createElement('button'), o = inni.find(q => q.x && q.x.m === m.id && (q.x.p || !m.dom)); b.append(Object.assign(document.createElement('i'), { style: 'background:' + m.barwa }), m.nazwa); if (o) b.append(Object.assign(document.createElement('small'), { textContent: o.kto === 'ja' ? 'prowadzisz w innym oknie' : 'prowadzi: ' + (o.imie || o.kto || 'gość') })); b.setAttribute('aria-pressed', !!ja && ja.id === m.id); b.onclick = () => { idzZa(m.id); l.hidden = true; plotno.focus(); }; return b; })); }
+function lista() { const l = $('lista'); l.replaceChildren(...[...(P && P.patrze ? [GOSCIE.get('gosc')] : []), ...mieszkancy()].map(m => { const b = document.createElement('button'), o = inni.find(q => q.x && q.x.m === m.id && (q.x.p || !m.dom)); b.append(Object.assign(document.createElement('i'), { style: 'background:' + m.barwa }), m.nazwa); if (o) b.append(Object.assign(document.createElement('small'), { textContent: o.kto === 'ja' ? 'prowadzisz w innym oknie' : 'prowadzi: ' + (o.imie || o.kto || 'gość') })); b.setAttribute('aria-pressed', !!ja && ja.id === m.id); b.onclick = () => { wybral = true; idzZa(m.id); l.hidden = true; plotno.focus(); }; return b; })); }
 $('kim').onclick = () => { const l = $('lista'); if (l.hidden) lista(); l.hidden = !l.hidden; $('kim').setAttribute('aria-expanded', !l.hidden); }; $('oczy').onclick = () => { oczy(); plotno.focus(); };
-function nastepny(o) { const m = mieszkancy(); if (m.length) idzZa(m[(m.findIndex(q => ja && q.id === ja.id) + o + m.length) % m.length].id); }
+function nastepny(o) { const m = mieszkancy(); wybral = true; if (m.length) idzZa(m[(m.findIndex(q => ja && q.id === ja.id) + o + m.length) % m.length].id); }
 function pierwszyWolny() { const zajete = new Set(inni.map(o => o.x && o.x.m).filter(Boolean)), l = [...(P.patrze ? [{ id: 'gosc' }] : []), ...mieszkancy()]; return (P.widok.kto && kto(P.widok.kto) && !zajete.has(P.widok.kto) ? P.widok.kto : null) || (l.find(m => !zajete.has(m.id)) || l[0] || { id: 'gosc' }).id; }
 let zegarW = 0; function pamietajWidok() { clearTimeout(zegarW); zegarW = setTimeout(() => { if (P) P.patrz({ k: +kam.k.toFixed(2), p: +kam.p.toFixed(2), d: +kam.d.toFixed(1) }); }, 400); $('oczy').textContent = kam.d < .6 ? 'Z oczu' : kam.d > 20 ? 'Z góry' : 'Zza pleców'; }
 
@@ -246,7 +247,7 @@ function wezMape(s) {
   for (let i = 0; i < N * N; i++) { const k = znane(z.kolumny[kl(i)]); if (k !== mapa[i]) { zm.push(i); mapa[i] = k; pelna[i] = grunt(k); } } if (zm.length) nowaSiatka = true; return zm;
 }
 function zeSceny(s, info) {
-  if (!s) return; if (!s.kolumny) P.samo(naKolumny); const zm = wezMape(s);
+  if (!s) return; if (!s.kolumny) P.samo(naKolumny); const zm = wezMape(s); if (P.patrze && !wybral && ja && ja.id !== 'gosc') idzZa('gosc', false); // gość ma własną postać
   if (zm.length && zm.length < 120 && !info.start && !info.calosc) ciekawe = { x: zm.reduce((a, i) => a + i % N + .5, 0) / zm.length, y: zm.reduce((a, i) => a + (i / N | 0) + .5, 0) / zm.length, t: performance.now() };
   if (zm.length && !info.moja && !info.start && zm.length < 12) for (const i of zm) pyl(i % N + .5, Math.max(1, pelna[i]) * HZ, (i / N | 0) + .5, (K_[mapa[i].at(-1)] || K_.z).b);
   for (const m of mieszkancy()) { const t = typeof m.mowi === 'string' ? m.mowi.trim() : '', b = slyszane.get(m.id); if (t !== b) { slyszane.set(m.id, t); if (t && b !== undefined && !info.start) dymki.set(m.id, { t: t.slice(0, 160), do: performance.now() + 12000 }); } }

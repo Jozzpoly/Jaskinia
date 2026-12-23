@@ -44,6 +44,9 @@ const zCzasem = (obietnica) => {
 };
 
 // Spis z tekstu pliku: { narzedzia, odrzucone } albo { blad }. Zły wpis odpada sam, z powodem, i nie zabiera ze sobą reszty.
+// Kształt prac idzie razem z kodem: nowa wersja narzędzia może umieć otworzyć więcej (format, czyta na karcie gosc/1)
+const FORMAT = /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/;
+const ksztaltPrac = (w) => { const czyta = (Array.isArray(w.czyta) ? w.czyta : []).filter((x) => FORMAT.test(x)).slice(0, 20); return { ...(FORMAT.test(w.format || '') ? { format: w.format } : {}), ...(czyta.length ? { czyta } : {}) }; };
 export function czytajSpis(tekst) {
   let d;
   try { d = JSON.parse(tekst); } catch (e) { return { blad: 'spis wydań nie jest poprawnym JSON-em: ' + String((e && e.message) || e).slice(0, 120) }; }
@@ -59,7 +62,7 @@ export function czytajSpis(tekst) {
     byly.add(w.rzecz);
     // cofniete: wersje, które właściciel cofnął, a ta linia o tym wie (co najmniej 12 pierwszych znaków kodu); te nigdy same nie wracają
     const cofniete = (Array.isArray(w.cofniete) ? w.cofniete : []).filter((x) => typeof x === 'string' && /^[0-9a-f]{12,64}$/.test(x)).slice(0, 50).map((x) => x.slice(0, 12));
-    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40), nazwa: napis(w.nazwa_w_domu, 80), opis: napis(w.opis_w_domu, 300), cofniete });
+    narzedzia.push({ rzecz: w.rzecz, plik: w.plik, od: w.od, co: napis(w.co, 1000), kto: napis(w.kto, 40), nazwa: napis(w.nazwa_w_domu, 80), opis: napis(w.opis_w_domu, 300), cofniete, ksztalt: ksztaltPrac(w) });
   }
   if (d.narzedzia.length > NAJWIECEJ_WPISOW) odrzucone.push({ nazwa: `${d.narzedzia.length - NAJWIECEJ_WPISOW} dalszych`, czemu: `dom czyta najwyżej ${NAJWIECEJ_WPISOW} wpisów` });
   return { narzedzia, odrzucone };
@@ -189,7 +192,7 @@ async function wydajJedno(m, w, plik, bylo, wynik, odtworzenia) {
     const k = await s.kod(OBSERWATOR, plik.tekst, { op: 'wyd-kod-' + skrotKodu(F), slad });
     if (!k.ok) return wynik(k.status === 429 ? 'czeka' : 'odmowa', k.blad);
     const nowaNazwa = w.nazwa && w.nazwa !== (bylo && bylo.nazwa) ? w.nazwa : null, nowyOpis = w.opis && w.opis !== (bylo && bylo.opis) ? w.opis : null;
-    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, F), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, ...(nowaNazwa ? { nazwa: nowaNazwa } : {}), ...(nowyOpis ? { opis: nowyOpis } : {}), kod: F } }, { slad });
+    const r = await s.ruch(OBSERWATOR, { op: opWydania(rz, F), co: 'poloz', rodzaj: rz.rodzaj, rzecz: rz.id, wersja: rz.wersja, cechy: { ...rz.cechy, ...(nowaNazwa ? { nazwa: nowaNazwa } : {}), ...(nowyOpis ? { opis: nowyOpis } : {}), ...w.ksztalt, kod: F } }, { slad });
     const polozone = { ...(w.nazwa ? { nazwa: w.nazwa } : {}), ...(w.opis ? { opis: w.opis } : {}), zatrzymal: undefined };
     if (r.ok && r.skutek === 'propozycja') return wynik('propozycja', 'w obszarze tego narzędzia automat tylko proponuje: wejdzie, gdy ktoś z prawem ją przyjmie', { ...polozone, propozycja: r.propozycja });
     if (r.ok) {

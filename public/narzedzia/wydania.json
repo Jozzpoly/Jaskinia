@@ -9,7 +9,8 @@
     "kto to Twój podpis przy zdaniu co: zmieniasz co, wpisz siebie. Nazwa nadana narzędziu ręką zostaje: spis kładzie nazwa_w_domu tylko wtedy, gdy ją zmienisz.",
     "Czy weszła i dlaczego nie: /api/srodowisko/opis?czesci=wydania pod adresem domu albo /co-tu-jest, punkt 2.",
     "okno (niekonieczne): jakim oknem jest to narzędzie. W domu właściciela mówi to sama rzecz (cecha okno); stąd bierze je dom u siebie, żeby stało w nim tak samo.",
-    "Nowe narzędzie w spisie: rzecz to jego identyfikator w domu (26 znaków), plik to ścieżka od public/narzedzia/, od to jego dzisiejsza cecha kod."
+    "Nowe narzędzie w spisie: rzecz to jego identyfikator w domu (26 znaków), plik to ścieżka od public/narzedzia/, od to jego dzisiejsza cecha kod.",
+    "format i czyta (niekonieczne): jaki kształt mają prace tego narzędzia i jakie umie otworzyć, np. \"mapa-klockow/2\". Idą na kartę narzędzia razem z nową wersją; po nich dom wie, co pokazać w „Otwórz to samo w…”."
   ],
   "narzedzia": [
     {
@@ -18,8 +19,12 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "mapa sama dopasowuje się do okna, na telefonie działa palcami, a teren da się wznosić we wzgórza i zagłębiać w doliny.",
-      "kto": "Opus Code"
+      "co": "mapa jest teraz sceną, na którą patrzy wiele okien: to samo widać na żywo w drugim oknie, na telefonie i w grze „Zejście na wyspę”, a kto na niej jest, ma na niej swoją postać.",
+      "kto": "Opus Code",
+      "format": "mapa-klockow/2",
+      "czyta": [
+        "mapa-klockow/2"
+      ]
     },
     {
       "nazwa": "Bryła",
@@ -52,7 +57,12 @@
       "opis": "Części tego, czego dotknąłeś ostatnio, w dowolnym narzędziu: suwaki, barwy, wybór. Kropka przy części łączy ją z częścią innego narzędzia",
       "rzecz": "w9a6yv4atdyskq02nmnwpfxq3d",
       "plik": "pod-reka/guest.html",
-      "okno": {"nazwa": "Pod ręką", "opis": "Części tego, czego dotknąłeś ostatnio, z każdego narzędzia: liczby, barwy, przełączniki i połączenia między oknami", "grupa": "tworz", "znak": "M2.5 4h6.2 M11.3 4h2.2 M10 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 8h1.7 M6.8 8h6.7 M5.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 12h5.2 M10.3 12h3.2 M9 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6"},
+      "okno": {
+        "nazwa": "Pod ręką",
+        "opis": "Części tego, czego dotknąłeś ostatnio, z każdego narzędzia: liczby, barwy, przełączniki i połączenia między oknami",
+        "grupa": "tworz",
+        "znak": "M2.5 4h6.2 M11.3 4h2.2 M10 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 8h1.7 M6.8 8h6.7 M5.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 12h5.2 M10.3 12h3.2 M9 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6"
+      },
       "od": "5e3ff06a7c0ed68b929427b6bb3b681c7aa9098f0fa1bdd43697ec947d44e019",
       "co": "prawy klik na części daje link, który otwiera tę pracę i pokazuje właśnie tę część.",
       "kto": "Opus Code"
@@ -62,7 +72,12 @@
       "opis": "Każdy krok w narzędziu, którego dotknąłeś ostatnio, z podpisem. Można wrócić do dowolnej chwili albo wyjąć jeden krok ze środka",
       "rzecz": "kc1dt42wenq0dn0e5nxjsedvs0",
       "plik": "kroki/guest.html",
-      "okno": {"nazwa": "Kroki", "opis": "Każdy Twój krok, z każdego narzędzia: powrót do dowolnej chwili albo wyjęcie jednego kroku ze środka", "grupa": "tworz", "znak": "M4 5.3v1.4 M4 9.3v1.4 M4 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M7.5 4h6 M7.5 8h4.5 M7.5 12h6"},
+      "okno": {
+        "nazwa": "Kroki",
+        "opis": "Każdy Twój krok, z każdego narzędzia: powrót do dowolnej chwili albo wyjęcie jednego kroku ze środka",
+        "grupa": "tworz",
+        "znak": "M4 5.3v1.4 M4 9.3v1.4 M4 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M4 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M7.5 4h6 M7.5 8h4.5 M7.5 12h6"
+      },
       "od": "bff0ea5a91faf8cde0cad0e6a6996a55108de55851efce9c3a2337f9097f8421",
       "co": "każdy krok ma podpis, a kliknięcie w dawny wraca do tamtej chwili i niczego po niej nie gubi.",
       "kto": "Opus Code"

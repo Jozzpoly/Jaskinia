@@ -195,9 +195,11 @@ async function zywaStanZDomu(w, e, d) {
   const od = w.st.praca && typeof w.st.praca.id === 'string' ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
-  if (!c || !c.stan || typeof c.stan !== 'object' || !zywaUmie(e, d, { gosc: c.gosc, format: c.format })) return null;
+  if (!c || !c.stan || typeof c.stan !== 'object') return null;
+  const format = c.format || (guestNow(c.gosc) || {}).format || null; // a work laid before the shapes had names has the shape its tool makes
+  if (!zywaUmie(e, d, { gosc: c.gosc, format })) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  const wspolne = { gosc: c.gosc, format: c.format };
+  const wspolne = { gosc: c.gosc, format };
   return od.moja ? { ...wspolne, stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { ...wspolne, stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80), ...(typeof dawnaWersja === 'function' && dawnaWersja(r.id, r.wersja) ? { dawna: true } : {}) } };
 }
 /* </zywa-dom> */
