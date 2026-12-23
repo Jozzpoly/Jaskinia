@@ -70,7 +70,7 @@ async function spytajOgony(teraz) {
 }
 
 /* ---------- „Kopiuj link” ---------- */
-async function kopiujLink(a) {
+async function kopiujLink(a, dopisek = '', slowo = '') { // dopisek: what comes after the address (an invitation), slowo: what to say then
   if (!a) { jtoast(t('To okno nie pokazuje niczego, do czego prowadziłby link.')); return null; }
   if (a.zostaw) { // the link is made at the moment the work has a place in the house
     const r = await zywaZostaw(a.zostaw);
@@ -78,10 +78,10 @@ async function kopiujLink(a) {
     a = { id: r.id, nazwa: r.nazwa || a.nazwa, miejsce: a.miejsce };
   }
   if (a.id && !OGONY.has(a.id)) await Promise.race([spytajOgony([a.id]), new Promise(ok => setTimeout(ok, 2500))]);
-  const link = linkPelny(sciezkaAdresu(a)), jawna = !a.id || !!nazwaZOgona(OGONY.get(a.id) || ''), n = String(a.nazwa || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+  const link = linkPelny(sciezkaAdresu(a)) + dopisek, jawna = !a.id || !!nazwaZOgona(OGONY.get(a.id) || ''), n = String(a.nazwa || '').replace(/\s+/g, ' ').trim().slice(0, 48);
   if (phone && navigator.share) { try { await navigator.share({ title: (jawna && n) || 'Jaskinia', url: link }); return link; } catch (err) { if (err && err.name === 'AbortError') return null; } }
   let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* a browser that does not give the clipboard: he takes the link from the field */ }
-  if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
+  if (ok && slowo) jtoast(slowo, null, 12000); else if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
   else promptPop(RT.get(L.focus)?.head || document.body, t('Skopiuj ten link'), link, () => {}, true);
   logEv(t('link: {0}', link));
   return link;
@@ -126,6 +126,7 @@ async function rzeczZAdresu(ogon) {
   const a = ADR.czytajOgon(ogon);
   if (!a) { jtoast(t('Ten link jest zepsuty: nie ma w nim adresu rzeczy.')); return null; }
   if (!hasMiejsce()) { jtoast(t('Tu nie ma domu, z którego można wziąć tę rzecz.')); return null; }
+  const slowo = slowoZOgona(ogon); if (slowo && miejsceJa !== true) zywaZaproszenie(a.id, slowo); // he was invited to build (52j)
   adresCzeka = true;
   const zKartki = window.__JASK_RZECZ; window.__JASK_RZECZ = null; let okno = null; // the card shown before the windows stood asked for it already (ladowanie.mjs)
   try {
@@ -182,7 +183,7 @@ const RZECZ_OTWIERA = {
         return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });
       }
     }
-    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null, a.okno);
+    return obejrzyjPrace(dawna ? { ...p, wersja: a.wersja } : p, null, a.okno, !dawna && miejsceJa !== true && !!zywaZaproszenie(r.id));
   },
   wersja(r) {
     const n = Object.keys(R).find(x => B.versionsOf(R[x]).some(v => v.id === r.id || v.commit === r.cechy.commit)), v = n && B.versionsOf(R[n]).find(x => x.id === r.id || x.commit === r.cechy.commit);

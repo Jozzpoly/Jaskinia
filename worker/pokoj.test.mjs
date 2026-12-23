@@ -19,7 +19,7 @@ const nowa = async (cechy = {}, reszta = {}) => ruch('jozz', { co: 'poloz', rodz
 let nrOkna = 0;
 function okno(kto, id, o = {}) {
   const k = 'okno' + String(++nrOkna).padStart(4, '0'), u = o.u || uczestnik({ k }), X = { k, u, slowa: [], obecni: [], gdzie: [], delty: [] };
-  X.l = lacznik({ k, u, zasiew: o.zasiew || null, gniazdo: () => new WebSocket(dom.adres.replace('http', 'ws') + '/api/praca/' + id, { headers: H[kto] }), na: { nie: (d) => X.slowa.push(d), obecni: (l) => { X.obecni = l; }, stan: (d, s) => X.delty.push(s), gdzie: (d) => X.gdzie.push(d), punkt: (p) => { if (p.wersja) X.punkt = p; } } });
+  X.zapr = []; X.l = lacznik({ k, u, zaproszenie: o.slowo || null, zasiew: o.zasiew || null, gniazdo: () => new WebSocket(dom.adres.replace('http', 'ws') + '/api/praca/' + id, { headers: H[kto] }), na: { nie: (d) => X.slowa.push(d), obecni: (l) => { X.obecni = l; }, stan: (d, s) => X.delty.push(s), gdzie: (d) => X.gdzie.push(d), punkt: (p) => { if (p.wersja) X.punkt = p; }, zaproszenia: (d) => X.zapr.push(d), wszedl: (d) => { X.jestes = d; } } });
   X.zmien = (f, x = {}) => { const s = structuredClone(u.stan); f(s); const r = u.zmien({ nowy: s, kiedy: Date.now(), nazwa: 'ruch', ciag: 'g' + Math.random(), ...x }); X.l.pchnij(); return r; };
   X.wszedl = () => az(() => X.l.gotowe, k + ' wszedł do pokoju'); X.wyjdz = () => X.l.zamknij(); return X;
 }
@@ -187,4 +187,25 @@ test('PK21. dom pamięta, od kiedy każda część jest taka, jaka jest: z ręki
   const mapa = Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['k' + i, i])); J.zmien((s) => { s.mapa = mapa; }); await az(() => G.u.stan.mapa, 'mapa'); J.zmien((s) => { s.mapa.k7 = 0; s.mapa.k8 = 0; }); await az(() => G.u.stan.mapa.k7 === 0, 'kafle'); assert.deepEqual(Object.keys(G.l.kiedy).filter((k) => k.startsWith('mapa')), ['mapa'], 'duża mapa ma jedną chwilę na całość');
   J.zmien((s) => { s.slonce.moc = 9; }); await az(() => G.u.stan.slonce.moc === 9, 'dziewięć'); const przed = G.l.kiedy['slonce/moc']; await pauza(20); J.u.cofnij({ kto: 'ja' }); J.l.pchnij(); await az(() => G.u.stan.slonce.moc === 7, 'cofnięte'); assert.ok(G.l.kiedy['slonce/moc'] > przed, 'cofnięcie też jest zmianą');
   const c = await api('jozz', `/api/praca/${w.rzecz}`); assert.ok(c.od_kiedy['slonce/moc'] && Math.abs(c.teraz - Date.now()) < 2000, 'agent bez okna też to widzi'); [J, G].forEach((x) => x.wyjdz());
+});
+
+test('PK22. zaproszony po imieniu buduje razem z właścicielem w tej jednej pracy; słowo zna tylko link, a odwołanie działa od razu', async () => {
+  const w = await nowa(), J = okno('jozz', w.rzecz), G = okno('gosc', w.rzecz), A = okno('agent', w.rzecz); await Promise.all([J, G, A].map((x) => x.wszedl()));
+  A.l.zaproszenia('zapros', { nazwa: 'Swój' }); G.l.zaproszenia('zapros', { nazwa: 'Ja' }); G.l.zaproszenia('zaproszenia'); J.l.zaproszenia('zapros', { nazwa: '  Ania<b> ' }); await az(() => J.zapr.at(-1)?.nowe, 'właściciel dostał słowo'); const n = J.zapr.at(-1).nowe; assert.equal(n.nazwa, 'Aniab'); assert.match(n.tajne, /^[0-9a-z]{26}$/); await pauza(60);
+  assert.deepEqual([A.zapr, G.zapr], [[], []], 'agent ani gość nie zaprasza i nie widzi zaproszeń'); assert.ok(!JSON.stringify([G.jestes, A.jestes, await api('jozz', '/api/praca/' + w.rzecz), pokoj(w.rzecz).m.pokoj.m]).includes(n.tajne), 'słowa nie ma nigdzie poza linkiem');
+  const Z = okno('gosc', w.rzecz, { slowo: n.tajne }), X = okno('gosc', w.rzecz, { slowo: 'z'.repeat(26) }); await Promise.all([Z.wszedl(), X.wszedl()]); assert.deepEqual([Z.u.pisze, Z.jestes.zaproszony, Z.jestes.ja, X.u.pisze, X.jestes.zaproszony], [true, 'Aniab', 'gość:Aniab', false, undefined]);
+  Z.zmien((s) => { s.slonce.moc = 8; }); await az(() => J.u.stan.slonce.moc === 8 && G.u.stan.slonce.moc === 8, 'Ania buduje, a widzą to wszyscy'); const krok = J.u.kroki.at(-1); assert.equal(krok.kto, 'gość:Aniab', 'krok niesie jej imię i nie udaje nikogo z domu'); assert.equal(Z.u.kroki.at(-1).kto, 'ja');
+  J.zmien((s) => { s.czas = 3; }); await az(() => Z.u.stan.czas === 3, 'krok właściciela'); const cudzy = Z.u.kroki.at(-1); const przed = Z.slowa.length; Z.u.cofnij({ nr: cudzy.nr }); Z.l.pchnij(); await pauza(150); assert.equal(J.u.stan.czas, 3, 'cudzego kroku nie cofnie'); assert.ok(Z.slowa.length >= przed);
+  J.u.cofnij({ nr: krok.nr }); J.l.pchnij(); await az(() => Z.u.stan.slonce.moc === 4, 'właściciel cofa jej krok'); Z.zmien((s) => { s.drzewa[0].x = 5; }); await az(() => J.u.stan.drzewa[0].x === 5, 'i dalej budują');
+  const v = await pokoj(w.rzecz).m.pokoj.punkt(); assert.ok(v.ok, JSON.stringify(v)); const r = await rzecz(w.rzecz); assert.deepEqual([r.cechy.stan.drzewa[0].x, r.zmienil, r.cechy.goscie], [5, dom_wl, ['Aniab']], 'wersję podpisuje ten, kto zaprosił, a imiona gości idą obok');
+  J.l.zaproszenia('zaproszenia'); await az(() => J.zapr.at(-1).lista[0]?.jest === true, 'właściciel widzi, że Ania tu jest'); J.l.zaproszenia('odwolaj', { id: n.id }); await az(() => Z.jestes.pisze === false && !Z.jestes.zaproszony, 'odwołane działa od razu'); Z.zmien((s) => { s.czas = 99; }); await pauza(200); assert.equal(J.u.stan.czas, 3); Z.wyjdz(); await pauza(50);
+  const Z2 = okno('gosc', w.rzecz, { slowo: n.tajne }); await Z2.wszedl(); assert.equal(Z2.u.pisze, false, 'to samo słowo już nie otwiera'); [J, G, A, X, Z2].forEach((x) => x.wyjdz());
+});
+
+test('PK23. zaproszenie nie daje więcej niż ta praca: zamknięta albo odłożona nie wpuszcza, dom pyta o prawa i nie odbiera go sam z siebie, a opisu narzędzi gość nie nadpisze', async () => {
+  const o = await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Razem 23', ile_wolno: 'prowadzic', widzi: 'wszyscy' } }), w = await nowa({}, { obszar: o.rzecz }), J = okno('jozz', w.rzecz); await J.wszedl(); J.l.zaproszenia('zapros', { nazwa: 'Tomek' }); await az(() => J.zapr.at(-1)?.nowe, 'słowo'); const s = J.zapr.at(-1).nowe.tajne;
+  const Z = okno('gosc', w.rzecz, { slowo: s }), r = pokoj(w.rzecz).m.pokoj; await Z.wszedl(); assert.equal(Z.u.pisze, true); await r.prawa(); await pauza(60); assert.deepEqual([Z.u.pisze, Z.l.imie, Z.l.gotowe], [true, 'Tomek', true], 'ponowne pytanie domu o prawa niczego mu nie zabiera'); Z.l.opis('x', { czas: { nazwa: 'przejęte' } }); Z.l.punkt(); await pauza(80); assert.deepEqual(r.m.opis, {}, 'opisy zostają przy domu');
+  const inna = await nowa(), Y = okno('gosc', inna.rzecz, { slowo: s }); await Y.wszedl(); assert.equal(Y.u.pisze, false, 'słowo jest dobre tylko w tej pracy');
+  await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', rzecz: o.rzecz, wersja: o.wersja, zmiany: { widzi: 'uczestnicy' } }); await az(() => !Z.l.gotowe, 'zamknięta praca zamyka się także przed zaproszonym'); J.l.zaproszenia('zapros', { nazwa: 'Ola' }); await az(() => J.zapr.at(-1)?.powod, 'i mówi, że zaproszenie nic by tu nie dało'); assert.equal(J.zapr.at(-1).nowe, undefined);
+  [J, Y].forEach((x) => x.wyjdz());
 });
