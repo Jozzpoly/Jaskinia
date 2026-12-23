@@ -579,7 +579,7 @@ function czescRzeczy(s, rz, miejsce, dawna) {
   return ['', z ? `MIEJSCE W PRACY: ${miejsce.join(' / ')} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${miejsce.join(' / ')}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
 }
 // wersja i miejsce przychodzą z adresu (public/adres-rzeczy.mjs), link składa dom: agent ma go wkleić człowiekowi zamiast adresu całej Jaskini.
-export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], link = null } = {}) {
+export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], link = null, calosc = null } = {}) {
   const rz = s.rzecz(id);
   if (!rz) return null;
   const dawna = wersja && wersja !== rz.wersja ? s.wersja(id, wersja) : null;
@@ -593,7 +593,8 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], l
   return wiersze(
     `RZECZ: ${s.tytul(rz)}${rz.odlozone ? '   [ODŁOŻONA]' : ''}`,
     `id: ${rz.id}   rodzaj: ${rz.rodzaj}${k ? ` (-> /rodzaj/${rz.rodzaj})` : ' (rodzaj bez kształtu)'}   numer wersji: ${rz.numer}   wersja (znacznik do zmiany): ${rz.wersja}`,
-    link ? `link do niej (człowiek ląduje na niej w Jaskini, agent czyta ją pod tym samym adresem): ${link}` : null,
+    link ? `link ${calosc && calosc !== link ? 'dokładnie do tego, co tu czytasz' : 'do niej'} (człowiek ląduje na tym w Jaskini, agent czyta to pod tym samym adresem): ${link}` : null,
+    calosc && calosc !== link ? `link do całej rzeczy, takiej jak dziś: ${calosc}` : null,
     ...czescRzeczy(s, rz, miejsce, dawna),
     wersja && wersja !== rz.wersja ? (dawna ? `POKAZUJĘ DAWNĄ WERSJĘ: znacznik ${wersja}, ${dzien(dawna.kiedy)}, ${dawna.kto}; dzisiejsza ma znacznik ${rz.wersja}` : `Tej rzeczy nie ma w wersji ${wersja}; pokazuję dzisiejszą. Znaczniki wersji stoją niżej, w historii.`) : null,
     rz.odlozone ? `Ta rzecz jest odłożona${rz.powod ? ': ' + obetnij(rz.powod, 300) : ''}. Listy jej nie pokazują; wraca ruchem co: przywroc.` : null,
