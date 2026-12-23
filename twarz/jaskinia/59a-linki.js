@@ -172,7 +172,7 @@ const RZECZ_OTWIERA = {
       const stoi = allIds().find(id => { const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? !!z.dom && z.dom.id === r.id : x && x.id === r.id && !L.wins[id].st.oglad; });
       if (stoi) return naWierzch(stoi);
       const g = guestNow(p.gosc);
-      if (p.jego && miejsceJa === true && g) { // his own work: he goes on where he stopped, and it is not a copy
+      if (miejsceJa === true && g && (p.jego || !p.z)) { // his house: he comes into the work itself, whoever made it; a version laid beside another one he looks at
         const zywa = await zywaKluczDomu(p.gosc, r.id), typ = typNarzedzia(g);
         rememberLive(g.url, g.tytul, null, g);
         return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });

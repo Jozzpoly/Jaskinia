@@ -71,7 +71,7 @@ export function klientPracy(S) {
       if (!wolno && !pytam && Date.now() > spytam) { pytam = true; pyt('silnik').then(function (r) { wolno = r === true; }, function () {}).then(function () { pytam = false; spytam = Date.now() + 1000; }); }
       return wolno;
     }
-    function wez(d) { if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; w = d.w || 0; }
+    function wez(d) { if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze; P.format = d.format || null; w = d.w || 0; }
     function pyt(co, d) { var m = { co: co, klucz: P.klucz }; for (var k in d || {}) m[k] = d[k]; return jk.pytaj('praca', m); }
     // Stan od nowa. Póki idzie, nic stąd nie wychodzi: zmiana wysłana w tej chwili weszłaby w Jaskini, a tutaj znikłaby pod stanem, który
     // jej jeszcze nie zna (złapał to test zderzeń). Czeka więc w `powtorz` i idzie zaraz po nim.
@@ -123,6 +123,15 @@ export function klientPracy(S) {
     P.cofnij = function (d) { return pyt('cofnij', d); };
     P.ponow = function () { return pyt('ponow'); };
     P.kroki = function () { return pyt('kroki'); };
+    // Widok należy do okna, nie do pracy: kamera, zbliżenie, zaznaczenie. Drugie okno na tę samą pracę ma swój, wraca po odświeżeniu i nie jest krokiem.
+    var zegarW = 0; P.widok = o.widok && typeof o.widok === 'object' ? kopia(o.widok) : {};
+    P.patrz = function (x) { P.widok = Object.assign({}, P.widok, x); if (!zegarW) zegarW = setTimeout(function () { zegarW = 0; pyt('widok', { widok: P.widok }).catch(function () {}); }, 300); return P.widok; };
+    // Gdzie teraz jestem w tej pracy (kursor, postać): ulotne. Widzą to inne okna, urządzenia i ludzie, nic się nie zapisuje i nie robi kroków.
+    var nasl = [], zegarT = 0, moje = null; P.obecni = [];
+    function obecni() { nasl.slice().forEach(function (f) { try { f(P.obecni); } catch (x) { blad(x); } }); }
+    P.tu = function (x) { moje = x; if (!zegarT && P.klucz) { zegarT = setTimeout(function () { zegarT = 0; if (moje !== undefined) { var m = moje; moje = undefined; P.tu(m); } }, 50); var m = moje; moje = undefined; jk.mow('praca', { co: 'gdzie', klucz: P.klucz, gdzie: m }); } };
+    P.naObecnych = function (f) { nasl.push(f); pyt('obecni').then(function (l) { P.obecni = l || []; obecni(); }, function () {}); return P; };
+    P._obecni = function (d) { if (d.klucz !== P.klucz) return; P.obecni = P.obecni.filter(function (q) { return q.o !== d.kto; }); if (d.gdzie) P.obecni.push(d.gdzie); obecni(); };
     P.adres = function (s) { return S.adres(P.stan, s); };
     P.znajdz = function (a) { return S.znajdz(P.stan, a); };
     P.polacz = function (od, adres) { return pyt('polacz', { od: od, adres: adres }); };
@@ -137,9 +146,9 @@ export function klientPracy(S) {
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
-    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis }).then(function (d) { wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
+    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta }).then(function (d) { if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); setTimeout(function () { witaj(o); }, 600); return P; });
   };
-  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
+  [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }
 
 // __name dokłada pakowacz Workera do nazwanych funkcji; w ramce narzędzia go nie ma

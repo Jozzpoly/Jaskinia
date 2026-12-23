@@ -1,6 +1,7 @@
 // Żywa praca w domu: prawdziwa strona Jaskini (części <zywa> i <zywa-dom>) i mały dom na drugim końcu, z tymi samymi zasadami co prawdziwy:
 // każdy zapis to nowa wersja, zapis na starej wersji to 409, ten sam op drugi raz to ta sama odpowiedź. Agent robi to, co mówi /umowa-okna:
 // czyta pracę i kładzie obok swoją wersję z cechami z i z_wersji.
+import { POKOJ } from './praca-zywa-stol.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -45,7 +46,7 @@ function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
     pracaPelna: async (i, w) => { if (D.milczy) return null; const r = D.rzeczy.get(i), c = r && r.wersje.get(w || r.wersja); return c ? kopia({ id: i, wersja: w || r.wersja, cechy: c }) : null; },
     pracaWersja: async (i, w) => { const r = D.rzeczy.get(i), c = !D.milczy && r && r.wersje.get(w); return c ? kopia(c) : null; },
     fetch: async (_, o) => { if (D.milczy) throw new Error('sieć'); const w = D.ruch(kto, JSON.parse(o.body)); if (D.zgubOdpowiedz-- > 0) throw new Error('odpowiedź zginęła'); return { status: w.status, json: async () => kopia(w.d) }; } };
-  const S = new Function(...Object.keys(g), KOD + '\nreturn { zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), POKOJ + KOD + '\nreturn { zywaRekord, zywaOtworz, zywaZmiana, zywaCofnij, zywaDoDomu, zywaZDomu, zywaPoruszona, zywaDoSlowa: null };')(...Object.values(g));
   return { S, D, L, dysk, slowa, powiedziane, otworz: (poczatek) => S.zywaOtworz(e, { poczatek, nazwa: 'Paleta', opis: {} }),
     zmien: (p, f, nazwa) => { const n = kopia(p.d.stan); f(n); const l = ZS.roznica(p.d.stan, n); clearTimeout(p.tm); const r = l.length ? S.zywaZmiana(p, l, { nazwa, ciag: Math.random() + '' }) : null; clearTimeout(p.tDom); clearTimeout(p.tm); return r; }, cisza: (p) => { clearTimeout(p.tDom); clearTimeout(p.tm); } };
 }

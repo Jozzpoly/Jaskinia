@@ -8177,6 +8177,10 @@ const EN = {
   'To okno nie pokazuje niczego, do czego prowadziłby link.': 'This window shows nothing a link could lead to.', 'Link skopiowany. Prowadzi wprost do: {0}': 'Link copied. It leads straight to: {0}',
   'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
   'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
+  'to narzędzie nie umie otworzyć tej pracy': 'this tool cannot open this work', 'zmiany z tego urządzenia': 'changes from this device', 'patrzy': 'watching', 'na żywo': 'live',
+  'Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.': 'No connection to the house: what you do stays here and goes in when the connection is back.',
+  'W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.': 'Also in this work now: {0}. You see each other’s changes at once.', 'Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.': 'This work lives in the house. On your phone, and for anyone you give the link to, it is the same one.',
+  'Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.': 'You are watching live; what you change stays only with you.', 'Otwórz to samo w…': 'Open the same in…', 'ta sama praca, inne okno na nią': 'the same work, another window on it', 'Zmień to okno na: {0}': 'Turn this window into: {0}', 'to samo w: {0}': 'the same in: {0}',
   'link robi się tylko z Twojego kliknięcia': 'a link is made only from your click',
   'rzecz {0}': 'thing {0}', 'rozmowa': 'talk', 'dawna wersja': 'an older version', 'pulpit': 'desk', 'gra': 'game', 'Tego linku nie umiem otworzyć: {0}': 'I cannot open this link: {0}', 'rzecz: {0}': 'thing: {0}',
   'Czytam z domu…': 'Reading from the house…', 'Dom nie odpowiedział ({0}).': 'The house did not answer ({0}).', 'dane ({0} znaków)': 'data ({0} characters)', 'Wstecz: {0}': 'Back: {0}', 'Wstecz': 'Back',
@@ -15029,7 +15033,7 @@ function guestOf(r) {
     : typeof c.adres === 'string' && /^https:\/\//.test(c.adres) ? liveSafeUrl(c.adres) : null;
   if (!url) return null;
   return { id: r.id, url, tytul: lstr(r.tytul || c.nazwa, 60) || t('narzędzie bez nazwy'), opis: lstr(c.opis, 240),
-    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
+    umowa: typeof c.umowa === 'string' ? c.umowa.slice(0, 20) : null, polka: ['tworzenie', 'swiat', 'podglad', 'czesc'].includes(c.polka) ? c.polka : null, kto: lstr(r.zmienil || r.utworzyl, 40), kiedy: Date.parse(r.zmieniono || r.utworzono) || 0, od: Date.parse(r.utworzono || r.zmieniono) || 0, okno: oknoOf(c.okno), czyta: arr(c.czyta).filter(x => typeof x === 'string').slice(0, 20), wersja: r.wersja }; // okno, wersja: 52d-okno-rzecz.js
 }
 /* only a page that came with data from the Miejsce (dane-starej.mjs writes estate.zrodla) has a Miejsce to ask; a copy
    saved as a file or built the old way has none, and asking would only leave a failed request behind */
@@ -16811,8 +16815,8 @@ const ZYWA_KEY_REKA = 'jaskinia:zywa-reka', zywaPamietajReke = () => { try { loc
 try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same */ }
 const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
 /* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
-const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length });
-const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
+const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}) });
+const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
   : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
 const zywaTeraz = () => ZYWE.get(zywaReka) || null;
 /* a panel („Pod ręką”, „Kroki”) goes after the hand from window to window, or stays with the work he told it to stay with; Jozz, 19 Dec: „moja
@@ -16860,6 +16864,7 @@ function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kt
   if (p.ost.length > 400) p.ost.splice(0, 200);
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(250, (p.koszt || 0) * 20)); // a heavy work is written less often, never more than a twentieth of the time
   if (przyjeta) przyjeta(); // the tool hears that its change is in, with the number of that change, before it hears what followed from it
+  if (p.l) p.l.pchnij(); // the scene is in a room: the move goes there at once
   zywaGuziki(p); zywaPolaczenia(p, latki.flat(), info.kto === 'ja' && !info.cofa, gl, cicho); if (!cicho) zywaPoruszona(p);
 }
 /* samo: the machine's change (a clock in the tool, a value going after another): no step, nobody takes it back. po: it came after a gesture,
@@ -16939,7 +16944,7 @@ function zywaPolacz(p, d) {
 const zywaSilnikZyje = p => !!p.silnik && zywaKto(p).some(x => x.id === p.silnik.id) && Date.now() - p.silnik.t < (p.silnik.co ? Math.max(2500, 3 * p.silnik.co) : 90000); // of a clock that spoke once nobody knows yet how slow it is
 function zywaSilnik(p, e) {
   const s = p.silnik, t = Date.now();
-  if ((s && s.id !== e.id && zywaSilnikZyje(p)) || !zywaZamek(p)) return false;
+  if ((s && s.id !== e.id && zywaSilnikZyje(p)) || !(p.l ? p.l.silnik() : zywaZamek(p))) return false; // in a room the house says whose clock runs the world
   p.silnik = s && s.id === e.id ? { id: e.id, t, co: Math.max(t - s.t, s.co * 0.9) } : { id: e.id, t, co: 0 };
   return true;
 }
@@ -16966,24 +16971,27 @@ async function zywaOtworz(e, d) {
   const pocz = d.poczatek && typeof d.poczatek === 'object' ? d.poczatek : {}, opis = d.opis && typeof d.opis === 'object' ? d.opis : {};
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
-  if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e.gosc ? e.gosc.id : null); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
+  if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e, d); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
+  const tu = e.gosc ? e.gosc.id : null; if ((p || z) && !zywaUmie(e, d, p || z)) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
   if (!p) {
-    p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis, nazwa: '', gosc: e.gosc ? e.gosc.id : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
+    p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis: {}, opisy: z ? z.opisy || {} : {}, nazwa: '', gosc: z ? z.gosc ?? tu : zDomu ? zDomu.gosc : tu, format: zywaFormat(z ? z.format : zDomu ? zDomu.format : null) || (!z && !zDomu ? zywaFormat(d.format) : null), pamiec: z ? z.pamiec || null : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
   }
   const pelny = zywaDopelnij(p.d.stan, pocz, new Set(p.znane)), nowe = pelny === p.d.stan ? null : ZS.roznica(p.d.stan, pelny);
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
-  p.opis = opis; p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
+  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
   if (p.dom || p.wDrodze) zywaSluchajDomu(200); // what agents did while this work was closed comes in now
+  zywaDoPokoju(p);
   if (typeof pasekAdresu === 'function') pasekAdresu(); // the bar names the work, not only the tool (59a-linki.js)
   return p;
 }
 /* what is kept of a work in this browser */
-const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, kiedy });
+const zywaRekord = (p, kiedy) => ({ klucz: p.klucz, gosc: p.gosc, nazwa: p.nazwa, laczy: p.laczy, znane: p.znane, samo: [...p.samo], zapis: p.d.zapis(), dom: p.dom || null, zrodlo: p.zrodlo || null, wDrodze: p.wDrodze || null, format: p.format || null, opisy: p.opisy || {}, pamiec: p.l ? (p.u.czeka ? { id: p.pokojId, k: ZYWA_K, ...p.u.pamiec() } : null) : p.pamiec || null, kiedy });
 /* a work that just came takes the values it goes after, and gives its own to those that go after it */
 function zywaPolaczeniaNowej(p) { for (const x of p.laczy) { const q = ZYWE.get(x.od.klucz); if (q && q !== p) zywaPolaczenia(q); } zywaPolaczenia(p); }
 /* what a tool asks; the answer goes back under its question */
@@ -16997,7 +17005,7 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       const p = await zywaOtworz(e0, d);
-      odp(true, zywaOpis(p));
+      odp(true, { ...zywaOpis(p), widok: ((oknoStan(e.id) || {}).st || {}).widoki?.[(e.gosc || {}).id || '-'] || null });
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
       return;
     }
@@ -17009,6 +17017,9 @@ async function zywaWiadomosc(e, d) {
       return;
     }
     if (d.co === 'stan') odp(true, zywaOpis(p));
+    else if (d.co === 'widok') { const st = (oknoStan(e.id) || {}).st, x = d.widok; if (st && zywaGrupa(x) && JSON.stringify(x).length < 4000) { st.widoki = { ...(st.widoki || {}), [(e.gosc || {}).id || '-']: x }; persist(); } odp(true); }
+    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 500) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
+    else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'zmien') {
       if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
@@ -17088,7 +17099,7 @@ function zywaZapisz(p, zegnaj) {
       p.kiedy = kiedy; p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.brudna = false; p.koszt = performance.now() - t0;
     };
     if (zegnaj && !p.obca) poloz(); // the page is going: there may be no time for a question
-    else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
+    else { const g = zegar.get(p.klucz); g.onsuccess = () => { if (!g.result || g.result.kiedy <= p.kiedy || p.l) { poloz(); return; } const r = prace.get(p.klucz); r.onsuccess = () => { try { if (r.result && r.result.zapis) zywaScal(p, r.result); poloz(); } catch (err) { zle(err); } }; }; }
     tx.oncomplete = () => { if (ZYWA_BC) ZYWA_BC.postMessage({ klucz: p.klucz, kiedy: p.kiedy }); };
     tx.onabort = () => zle(tx.error); // a full disk is told here, after the call, never by an exception
     if (zegnaj && tx.commit) tx.commit();
@@ -17135,7 +17146,7 @@ addEventListener('beforeunload', () => zywaSplucz(true));
 /* another tab of his built on the same work: its version comes in here at once, also when this tab was asleep and he comes back */
 async function zywaZInnejKarty(klucz) {
   const p = ZYWE.get(klucz);
-  if (!p || p.bezZapisu) return;
+  if (!p || p.bezZapisu || p.l) return; // in a room both tabs hear everything from the house
   if (p.brudna) { p.obca = true; return; } // the next save here puts both together
   let z; try { z = await zywaCzytaj(klucz); } catch { return; }
   if (!z || z.kiedy <= p.kiedy) return;
@@ -17169,8 +17180,8 @@ function zywaPowiedzCofniete(p, r, ponow) {
 }
 function zywaCtx(c) {
   const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz);
-  if (!p || phone) return [];
-  const dom = swoja ? zywaDomGuzik(c, p) : [zywaPrzyGuzik(c, p)];
+  if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];
+  const dom = swoja ? [...zywaPokojGuzik(c, p), ...zywaDomGuzik(c, p)] : [zywaPrzyGuzik(c, p)];
   if (!(p.d.kroki.length || p.d.cofniete.length)) return dom;
   const moj = p.d.kroki.filter(k => k.kto === 'ja').pop(), da = p.d.cofniete[p.d.cofniete.length - 1];
   const b = (ik, x, tytul, ponow) => h('button', { class: 'jk-tb ok-narz', type: 'button', disabled: !x, title: tytul, 'aria-label': tytul,
@@ -17192,7 +17203,7 @@ function zywaGuzik(id) { // one redraw a frame, never under a press
   }));
 }
 function zywaGuziki(p) {
-  const k = JSON.stringify([(p.d.kroki.filter(x => x.kto === 'ja').pop() || {}).nazwa || 0, (p.d.cofniete[p.d.cofniete.length - 1] || {}).nazwa || 0, p.dom ? p.dom.w : 0]);
+  const k = JSON.stringify([(p.d.kroki.filter(x => x.kto === 'ja').pop() || {}).nazwa || 0, (p.d.cofniete[p.d.cofniete.length - 1] || {}).nazwa || 0, p.dom ? p.dom.w : 0, p.l ? [p.l.gotowe, p.moge, p.l.obecni.map(x => x.k)] : 0]);
   if (k === p.guziki) return;
   p.guziki = k; updateUndoUI();
   for (const x of zywaKto(p)) zywaGuzik(x.id);
@@ -17208,6 +17219,7 @@ function zywaMenu(id) {
     ...(phone ? [moj ? cof(moj, false) : null, da ? cof(da, true) : null] : []), // on a phone the header has no room for the arrows
     zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : null,
     { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => openWinOfType(w.type, { fresh: true, st: { zywa: p.klucz } }) },
+    ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
     { label: t('Inne prace tego narzędzia…'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);
 }
@@ -17259,7 +17271,7 @@ function zywaRuszone(p, przed, latki, zaInna) { // zaInna: a part led by a part 
   if (p.dom && !x.zaInna && x.slad === zywaSlad(p)) x.reka = x.baza; // done and undone: nothing to carry
 }
 /* { ok, id, wersja, nazwa } or { ok: false, powod } */
-const zywaDoDomu = (p, opcje = {}) => zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
+const zywaDoDomu = (p, opcje = {}) => p.l && !(opcje.przywroc && !p.dom) ? zywaPunkt(p) : zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
 async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywroc = false } = {}) { // sama: the page's own save, only when a hand did something
   clearTimeout(p.tDom); p.tDom = 0;
   if (!zywaMoja()) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
@@ -17281,7 +17293,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
     p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;
@@ -17316,7 +17328,7 @@ function zywaDomZapamietaj(p) {
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
 function zywaPoruszona(p, pozniej = 0) {
-  if (!zywaCzeka(p.dom) || p.dom.odlozona || !zywaMoja()) return;
+  if (p.l || !zywaCzeka(p.dom) || p.dom.odlozona || !zywaMoja()) return; // in a room every move is home already (52h-pokoj.js)
   const teraz = Date.now();
   if (!p.tDom) p.domOd = teraz; else if (teraz - p.domOd > ZYWA_CIAGLE) return; // working without a pause: it still goes once a minute
   clearTimeout(p.tDom);
@@ -17379,6 +17391,7 @@ async function zywaSkadWyrosla(p, x, c, opisana) {
    then the versions agents built on it, each one once */
 function zywaZDomu(p) { return (p.odczyt ||= zywaWKolejce(p, () => { p.odczyt = null; return zywaZDomuRaz(p).catch(err => { console.error(err); return false; }); })); }
 async function zywaZDomuRaz(p, wrocila = false) {
+  if (p.l) return true; // what others do comes through the room
   if (p.wDrodze && !await zywaWyslij(p)) return false;
   if (!p.dom || !await praceCzytaj(true) || PRACE.padlo) return false; // padlo: the house did not answer and the list is the former one
   let rzecz = (PRACE.lista || []).find(x => x.id === p.dom.id);
@@ -17420,13 +17433,14 @@ function zywaPowiedzWejscie(p, x, w) {
 }
 /* a window whose work this browser has never seen: the layout names the thing in the house (another device), or somebody opened a
    version from the house („Zobacz”, the Warsztat). undefined: nothing to bring; null: the house did not give it */
-async function zywaStanZDomu(w, gosc) {
-  const od = w.st.praca && w.st.praca.gosc === gosc ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
+async function zywaStanZDomu(w, e, d) {
+  const od = w.st.praca && typeof w.st.praca.id === 'string' ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
-  if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
+  if (!c || !c.stan || typeof c.stan !== 'object' || !zywaUmie(e, d, { gosc: c.gosc, format: c.format })) return null;
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80) } };
+  const wspolne = { gosc: c.gosc, format: c.format };
+  return od.moja ? { ...wspolne, stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { ...wspolne, stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80), ...(typeof dawnaWersja === 'function' && dawnaWersja(r.id, r.wersja) ? { dawna: true } : {}) } };
 }
 /* </zywa-dom> */
 
@@ -17448,7 +17462,7 @@ function zywaSluchajDomu(ms = 1200) {
 document.addEventListener('jk:akt', () => zywaSluchajDomu());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { zywaSluchajDomu(300); return; }
-  for (const p of ZYWE.values()) if ((zywaCzeka(p.dom) || p.wDrodze) && zywaMoja()) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
+  for (const p of ZYWE.values()) if (!p.l && (zywaCzeka(p.dom) || p.wDrodze) && zywaMoja()) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
 });
 
 /* ---------- his hand on it ---------- */
@@ -17457,6 +17471,7 @@ async function zywaZostaw(id) {
   if (!p) return null;
   p.idzie = true; zywaGuzik(id);
   const r = await zywaDoDomu(p, { okno: e, przywroc: true }); p.idzie = false; zywaGuzik(id);
+  if (r.ok) zywaDoPokoju(p, !!r.nowa); // from now on it lives in its room
   if (!r.ok) jtoast(r.powod, null, 9000);
   else if (r.nowa) jtoast(t('„{0}” leży w Jaskini. Agenci widzą ją na bieżąco, a ich zmiany wejdą tutaj jako kroki z podpisem.', r.nazwa), null, 9000);
   return r;
@@ -17472,6 +17487,118 @@ function zywaDomGuzik(c, p) {
   const tytul = p.dom && !lezy ? t('„{0}” jest w domu odłożona. Kliknij, a wróci i agenci znowu ją zobaczą.', p.dom.nazwa) : lezy ? t('„{0}” leży w Jaskini: agenci widzą ją na bieżąco, a ich zmiany wchodzą tu jako kroki z podpisem.', p.dom.nazwa) + kiedy : t('Połóż tę pracę w Jaskini: agenci zbudują na niej razem z Tobą, a każdy ich krok cofniesz jednym kliknięciem.');
   return [h('button', { class: 'jk-tb ok-narz' + (lezy ? ' on' : ''), type: 'button', disabled: !!p.idzie, title: tytul, 'aria-label': tytul, 'aria-pressed': String(lezy), onclick: () => zywaZostaw(c.id) }, icon('t_praca', 13), lezy ? null : h('span', { text: t('Zostaw w Jaskini') }))];
 }
+
+/* ---------- one scene, many windows (23 Dec 2026, Opus Code) ----------
+   Jozz, 16 Oct: „jedna gra w wielu oknach, ale każde okno inna kamera/perspektywa … okna gdzie jest gra i inne okna łączą się i wyswietlają
+   informacje o tej grze, albo mogły by spełniać funkcje narzędzi”; 22 Dec, on „one scene and many editors”: „na tych zasadach miała powstawać
+   jaskinia od poczatku”. Until now a work belonged to the tool that made it, and it lived in one browser.
+   Two things follow here from one: the work is a scene, and a window is a way of looking at it.
+   – Any tool that reads the shape of the scene (its format) opens it: „Otwórz to samo w…” in the menu of the window, or another tool in place
+     of this one. What a tool says about the parts (opis) stays with the scene when that tool is closed.
+   – A scene that lies in the house is in a room (worker/pokoj.mjs): the computer, the phone, a guest who watches and an agent without a window
+     are in the same scene, not in copies. This page keeps a copy with his own moves on top (public/praca-wspolna.mjs), so the hand never waits
+     for the net, and without the net the work goes on and comes in later. The former way, the whole state sent every few seconds (52g), stays
+     only for the moment a work is laid in the house for the first time.
+   Each window keeps its own look (p.widok: camera, zoom), and windows can say where somebody is (p.tu, p.obecni). */
+let zywaWsp = null, zywaWspP = null;
+const zywaWspolna = () => (zywaWspP ||= import(new URL('/praca-wspolna.mjs', location.href).href).then(m => (zywaWsp = m), err => { zywaWspP = null; throw err; }));
+/* <zywa-pokoj> (worker/praca-zywa-okna.test.mjs runs this part) */
+/* this tab under a name of its own: a second tab is a second participant. The name outlives a reload, so a move that was on its way then is
+   known by its number and does not come in twice */
+const ZYWA_K = (() => { const n = () => Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.random() * 36 | 0]).join(''); try { const s = sessionStorage.getItem('jaskinia:okno') || n(); sessionStorage.setItem('jaskinia:okno', s); return s; } catch { return n(); } })();
+const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/.test(x) ? x : null);
+/* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
+const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(e.gosc && (guestNow(e.gosc.id) || {}).czyta)].map(zywaFormat).filter(Boolean));
+const zywaUmie = (e, d, praca) => (praca.gosc === (e.gosc ? e.gosc.id : null) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
+/* what tools say of the parts: each says its own, the tool the work opens in by itself has the first word, and all of it stays when they close */
+function zywaOpisz(p, gosc, opis) {
+  const k = gosc || '-'; if (opis && typeof opis === 'object' && Object.keys(opis).length) p.opisy = { ...(p.opisy || {}), [k]: opis };
+  p.opis = Object.assign({}, ...Object.keys(p.opisy || {}).filter(x => x !== (p.gosc || '-')).map(x => p.opisy[x]), (p.opisy || {})[p.gosc || '-']);
+}
+
+/* ---------- the room ---------- */
+const zywaRzeczPokoju = p => (p.dom && !p.dom.odlozona ? p.dom.id : p.zrodlo && !p.zrodlo.dawna ? p.zrodlo.id : null);
+async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment laid in the house by this tab, so its steps go in with it
+  const id = zywaRzeczPokoju(p); if (!id || p.l || p.bezZapisu || p.wchodzi || typeof WebSocket !== 'function' || !hasMiejsce()) return;
+  p.wchodzi = true; try { await zywaWspolna(); } catch (err) { console.error(err); return; } finally { p.wchodzi = false; }
+  if (p.l || ZYWE.get(p.klucz) !== p || zywaRzeczPokoju(p) !== id) return;
+  const pam = p.pamiec && p.pamiec.id === id && p.pamiec.k === ZYWA_K ? p.pamiec : null;
+  // what this browser has and the room may not: with a memory of the room, move by move; from the time before rooms, one step
+  const zm = !pam && !swieza && p.dom && zywaCzeka(p.dom) ? ZS.roznica(p.dom.baza, p.dom.reka) : null, baza = p.dom ? p.dom.baza : null;
+  p.u = zywaWsp.uczestnik(pam ? { k: ZYWA_K, ...pam } : { k: ZYWA_K, zapis: p.d.zapis() });
+  const zapis = p.d.zapis(), wersja = p.dom ? p.dom.w : null; p.d = p.u; p.pokojId = id;
+  p.l = zywaWsp.lacznik({ k: ZYWA_K, u: p.u, gniazdo: () => new WebSocket(new URL('/api/praca/' + id, location.href).href.replace(/^http/, 'ws')),
+    zasiew: () => (wersja && !zm ? { zapis, wersja } : null),
+    na: {
+      stan: (delta, s) => zywaZPokoju(p, delta, s),
+      wszedl: d => {
+        if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
+        if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
+        if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
+        if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}); zywaCalosc(p); zywaGuziki(p, true);
+      },
+      wyszedl: () => zywaGuziki(p, true), obecni: () => zywaGuziki(p, true),
+      nie: d => { if (d.spor) zywaPowiedzCofniete(p, { spor: { ...d.spor, kto: d.spor.kto === p.jaTu ? 'ja' : d.spor.kto }, krok: d.krok }); else if (d.powod) jtoast(p.nazwa + ': ' + d.powod, null, 6000); },
+      punkt: d => { if (d.wersja && p.dom) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.wersja, baza: s, reka: s }; p.domT = Date.now(); p.brudna = true; } },
+      gdzie: d => zywaGdzie(p, d.k + ':' + (d.o || ''), d), opis: d => { if (d.opis) { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); zywaCalosc(p); } },
+      silnik: () => {}, odlozona: () => { if (p.dom) { p.dom = { ...p.dom, odlozona: true }; zywaZPokojuWyjdz(p); jtoast(t('„{0}” jest w domu odłożona. Tu, w tej przeglądarce, zostaje i możesz budować dalej.', p.nazwa), null, 12000); } },
+    } });
+}
+const zywaSkrotOpisu = p => { const s = JSON.stringify(p.opisy || {}); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return 'o' + h.toString(36) + s.length; };
+/* what came from the room (or what the room refused) goes to every window of this page on the scene, as a change like any other */
+function zywaZPokoju(p, delta, s) {
+  if (delta.length) {
+    p.byl = p.d.stan; p.w++; p.ost.push({ w: p.w, od: null }); if (p.ost.length > 400) p.ost.splice(0, 200);
+    zywaPowiedz(p, { type: 'praca-zmiana', latka: delta, kto: s.samo ? 'samo' : s.kto || 'dom', krok: s.krok ? s.krok.nazwa : null, cofa: !!s.cofa, ...zywaInfo(p) });
+    if (!s.samo) zywaPolaczenia(p, delta, false, 0, true);
+    if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
+  }
+  p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p);
+}
+/* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
+function zywaPowiedzCudzy(p, s) {
+  if (!zywaKto(p).length || Date.now() - (p.cudzyT || 0) < 6000) return; p.cudzyT = Date.now();
+  jtoast(zywaImie(s.kto) + ' · ' + p.nazwa + ': ' + s.krok.nazwa + '.', p.moge ? { label: t('Cofnij'), act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { nr: s.krok.nr })) } : null, 7000);
+}
+const zywaImie = kto => (kto === 'ja' ? t('Ty') : kto === 'gość' || !kto ? t('gość') : rzAutor({ cechy: {}, utworzyl: kto }).imie || kto);
+function zywaZPokojuWyjdz(p) { if (!p.l) return; p.pamiec = { id: p.pokojId, k: ZYWA_K, ...p.u.pamiec() }; p.l.zamknij(); p.l = null; p.d = ZS.dokument(p.u.zapis()); p.u = null; p.miejsca = null; p.znak = p.d.znak(); }
+/* the work leaves its room when no window of this page holds it any more; what it has not sent yet waits in this browser */
+function zywaPokojePorzadek() { for (const p of ZYWE.values()) if (p.l && !zywaKto(p).length && !p.odchodzi) p.odchodzi = setTimeout(() => { p.odchodzi = 0; if (p.l && !zywaKto(p).length) { zywaZapisz(p); zywaZPokojuWyjdz(p); } }, 4000); else if (p.odchodzi && zywaKto(p).length) { clearTimeout(p.odchodzi); p.odchodzi = 0; } else if (!p.l && zywaKto(p).length) zywaDoPokoju(p); }
+setInterval(() => { zywaPokojePorzadek(); for (const p of ZYWE.values()) if (p.miejsca) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); for (const o of p.miejsca.keys()) if (!LIVE.has(o) && !zywi.has(o.split(':')[0])) zywaGdzie(p, o, null); } }, 2500);
+/* a version in the history of the house now, not in a while: before a word that takes the work along */
+async function zywaPunkt(p) {
+  p.l.zaraz(); for (let i = 0; i < 40 && (p.u.czeka || !p.l.gotowe); i++) await new Promise(r => setTimeout(r, 50));
+  if (!p.l.gotowe) return { ok: false, siec: true, powod: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') };
+  const byla = p.dom && p.dom.w; p.l.punkt(); await new Promise(r => { let n = 0; const z = setInterval(() => { if ((p.dom && p.dom.w !== byla) || ++n > 30) { clearInterval(z); r(); } }, 50); });
+  return { ok: true, id: p.pokojId, wersja: p.dom ? p.dom.w : null, nazwa: (p.dom || p.zrodlo || {}).nazwa || p.nazwa };
+}
+
+/* ---------- who is here, and where ---------- */
+function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
+  p.miejsca ||= new Map(); if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
+  for (const x of zywaKto(p)) if (x.zywaObecni) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
+}
+function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); return [...(p.miejsca || new Map()).values()].filter(x => x.o !== bez && (LIVE.has(x.o) || zywi.has(x.o.split(':')[0]))); }
+/* the header of a window: who else is in the scene, and whether what he does goes home */
+function zywaPokojGuzik(c, p) {
+  if (!p.l) return []; const inni = p.l.obecni.filter(x => x.k !== ZYWA_K), jest = p.l.gotowe;
+  const kto = inni.map(x => zywaImie(x.kto) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
+  const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? '' : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
+  return [h('span', { class: 'ok-pokoj' + (jest ? '' : ' nie') + (inni.length ? ' sa' : ''), role: 'status', title: tytul, 'aria-label': tytul }, h('i'), inni.length ? String(inni.length + 1) : null, p.moge || !jest ? null : h('small', { text: t('na żywo') }))];
+}
+
+/* ---------- the same scene in another tool ---------- */
+const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
+function zywaInneOkna(id, p) {
+  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...narzedzieSt(g), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(p.oglada ? { oglad: true } : {}) });
+  const inne = zywaNarzedziaDo(p).filter(g => !tu || g.id !== tu.id); if (!inne.length) return [];
+  return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); openWinOfType(typNarzedzia(g), { fresh: true, st: st(g) }); } })),
+    ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = { ...st(g), ...(x.st.widoki ? { widoki: x.st.widoki } : {}) }; }); } })))];
+}
+/* </zywa-pokoj> */
+document.head.append(h('style', { id: 'ok-pokoj-styl', text: `
+.ok-pokoj{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1;color:var(--ink-3);padding:0 4px;white-space:nowrap}.ok-pokoj i{width:7px;height:7px;border-radius:50%;background:#5fbf7a;flex:none}
+.ok-pokoj.sa{color:var(--ink)}.ok-pokoj.nie i{background:none;box-shadow:inset 0 0 0 1.5px var(--ink-3)}.ok-pokoj small{font-size:11px}` }));
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
    without a reload, and the windows draw again") ----------
@@ -23394,7 +23521,7 @@ const RZECZ_OTWIERA = {
       const stoi = allIds().find(id => { const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? !!z.dom && z.dom.id === r.id : x && x.id === r.id && !L.wins[id].st.oglad; });
       if (stoi) return naWierzch(stoi);
       const g = guestNow(p.gosc);
-      if (p.jego && miejsceJa === true && g) { // his own work: he goes on where he stopped, and it is not a copy
+      if (miejsceJa === true && g && (p.jego || !p.z)) { // his house: he comes into the work itself, whoever made it; a version laid beside another one he looks at
         const zywa = await zywaKluczDomu(p.gosc, r.id), typ = typNarzedzia(g);
         rememberLive(g.url, g.tytul, null, g);
         return openWinOfType(typ, { fresh: true, w: 0.76, h: 0.84, st: { ...narzedzieSt(g, p), ...(zywa ? { zywa } : {}), zywaDom: r.id } });

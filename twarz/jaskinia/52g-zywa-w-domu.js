@@ -29,7 +29,7 @@ function zywaRuszone(p, przed, latki, zaInna) { // zaInna: a part led by a part 
   if (p.dom && !x.zaInna && x.slad === zywaSlad(p)) x.reka = x.baza; // done and undone: nothing to carry
 }
 /* { ok, id, wersja, nazwa } or { ok: false, powod } */
-const zywaDoDomu = (p, opcje = {}) => zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
+const zywaDoDomu = (p, opcje = {}) => p.l && !(opcje.przywroc && !p.dom) ? zywaPunkt(p) : zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
 async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywroc = false } = {}) { // sama: the page's own save, only when a hand did something
   clearTimeout(p.tDom); p.tDom = 0;
   if (!zywaMoja()) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
@@ -51,7 +51,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
     p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;
@@ -86,7 +86,7 @@ function zywaDomZapamietaj(p) {
 }
 /* what a hand did, his or an agent's, goes home after a quiet moment. A house that does not answer is asked again, more and more rarely */
 function zywaPoruszona(p, pozniej = 0) {
-  if (!zywaCzeka(p.dom) || p.dom.odlozona || !zywaMoja()) return;
+  if (p.l || !zywaCzeka(p.dom) || p.dom.odlozona || !zywaMoja()) return; // in a room every move is home already (52h-pokoj.js)
   const teraz = Date.now();
   if (!p.tDom) p.domOd = teraz; else if (teraz - p.domOd > ZYWA_CIAGLE) return; // working without a pause: it still goes once a minute
   clearTimeout(p.tDom);
@@ -149,6 +149,7 @@ async function zywaSkadWyrosla(p, x, c, opisana) {
    then the versions agents built on it, each one once */
 function zywaZDomu(p) { return (p.odczyt ||= zywaWKolejce(p, () => { p.odczyt = null; return zywaZDomuRaz(p).catch(err => { console.error(err); return false; }); })); }
 async function zywaZDomuRaz(p, wrocila = false) {
+  if (p.l) return true; // what others do comes through the room
   if (p.wDrodze && !await zywaWyslij(p)) return false;
   if (!p.dom || !await praceCzytaj(true) || PRACE.padlo) return false; // padlo: the house did not answer and the list is the former one
   let rzecz = (PRACE.lista || []).find(x => x.id === p.dom.id);
@@ -190,13 +191,14 @@ function zywaPowiedzWejscie(p, x, w) {
 }
 /* a window whose work this browser has never seen: the layout names the thing in the house (another device), or somebody opened a
    version from the house („Zobacz”, the Warsztat). undefined: nothing to bring; null: the house did not give it */
-async function zywaStanZDomu(w, gosc) {
-  const od = w.st.praca && w.st.praca.gosc === gosc ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
+async function zywaStanZDomu(w, e, d) {
+  const od = w.st.praca && typeof w.st.praca.id === 'string' ? { id: w.st.praca.id, wersja: w.st.praca.wersja, moja: w.st.praca.moja && !w.st.oglad } : typeof w.st.zywaDom === 'string' && GOSC_ID.test(w.st.zywaDom) ? { id: w.st.zywaDom, wersja: null, moja: true } : null;
   if (!od) return undefined;
   const r = await pracaPelna(od.id, od.moja ? null : od.wersja), c = r && r.cechy;
-  if (!c || !c.stan || typeof c.stan !== 'object' || c.gosc !== gosc) return null;
+  if (!c || !c.stan || typeof c.stan !== 'object' || !zywaUmie(e, d, { gosc: c.gosc, format: c.format })) return null;
   const napisy = l => arr(l).filter(s => typeof s === 'string'), bez = napisy(c.bez), samo = napisy(c.samo);
-  return od.moja ? { stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80) } };
+  const wspolne = { gosc: c.gosc, format: c.format };
+  return od.moja ? { ...wspolne, stan: c.stan, bez, samo, dom: { id: r.id, w: r.wersja, baza: c.stan, reka: c.stan, nazwa: lstr(c.nazwa, 80), wzieto: c.wzieto && typeof c.wzieto === 'object' ? c.wzieto : {}, doszly: [], ...(bez.length ? { bez: true } : {}) } } : { ...wspolne, stan: c.stan, bez, samo, zrodlo: { id: r.id, w: r.wersja, nazwa: lstr(c.nazwa, 80), ...(typeof dawnaWersja === 'function' && dawnaWersja(r.id, r.wersja) ? { dawna: true } : {}) } };
 }
 /* </zywa-dom> */
 
@@ -218,7 +220,7 @@ function zywaSluchajDomu(ms = 1200) {
 document.addEventListener('jk:akt', () => zywaSluchajDomu());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { zywaSluchajDomu(300); return; }
-  for (const p of ZYWE.values()) if ((zywaCzeka(p.dom) || p.wDrodze) && zywaMoja()) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
+  for (const p of ZYWE.values()) if (!p.l && (zywaCzeka(p.dom) || p.wDrodze) && zywaMoja()) zywaDoDomu(p, { sama: true, zegnaj: zywaBajtow(p.d.stan) < 60000 }); // he leaves: what waited for a quiet moment goes now
 });
 
 /* ---------- his hand on it ---------- */
@@ -227,6 +229,7 @@ async function zywaZostaw(id) {
   if (!p) return null;
   p.idzie = true; zywaGuzik(id);
   const r = await zywaDoDomu(p, { okno: e, przywroc: true }); p.idzie = false; zywaGuzik(id);
+  if (r.ok) zywaDoPokoju(p, !!r.nowa); // from now on it lives in its room
   if (!r.ok) jtoast(r.powod, null, 9000);
   else if (r.nowa) jtoast(t('„{0}” leży w Jaskini. Agenci widzą ją na bieżąco, a ich zmiany wejdą tutaj jako kroki z podpisem.', r.nazwa), null, 9000);
   return r;
