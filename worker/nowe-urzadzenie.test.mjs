@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 
 const T = (p) => readFileSync(new URL('../twarz/jaskinia/' + p, import.meta.url), 'utf8');
 const clone = (x) => structuredClone(x);
-const S = new Function('localStorage', 'R', 'FRESH', 'clone',
-  T('10-model.js') + '\n' + T('15-store.js') + '\nreturn { freshStore, mergeStores, pierwszyPrzodek, startowy, partsOf };')(
-  { getItem: () => null, setItem() {}, removeItem() {} }, { gra: { name: 'gra' } }, [{ name: 'gra', pages: true, life: 'żywe' }], clone);
+const PAM = new Map(), S = new Function('localStorage', 'R', 'FRESH', 'clone',
+  T('10-model.js') + '\n' + T('15-store.js') + '\nreturn { freshStore, mergeStores, pierwszyPrzodek, startowy, partsOf, zapamietajUrodzenie, cosGinie, zostaja };')(
+  { getItem: (k) => PAM.get(k) ?? null, setItem: (k, v) => void PAM.set(k, v), removeItem: (k) => void PAM.delete(k) }, { gra: { name: 'gra' } }, [{ name: 'gra', pages: true, life: 'żywe' }], clone);
 const swiezy = () => { const s = S.freshStore(); s.cur = 'przeglad'; return s; };
 const u = (st, id) => st.spaces.find((x) => x.id === id);
 const okna = (st, id) => Object.keys(u(st, id).L.wins).sort();
@@ -74,6 +74,29 @@ test('NU7. „nikt nie ruszył” mówi znak od założenia, a nie sam kształt;
   assert.equal(zm((x, w) => { w.st = { notes: [{ id: 'n1' }] }; }), false, 'jego notatka na ścianie');
   assert.equal(zm((x) => { x.purpose = 'do grania z bratem'; }), false);
   assert.equal(zm((x) => { x.name = 'Dom'; }), false);
+});
+
+test('NU9. układ startowy zamknięty na komputerze nie wraca z przeglądarki, w której gość go ruszył; jego wersja jest zgłoszona, więc „Wolę tamten” ją stawia', () => {
+  const nasz = bezOkna(swiezy(), 'granie'), ich = swiezy(); ich.spaces = ich.spaces.filter((s) => s.id !== 'granie');
+  const m = spotkanie(nasz, ich); assert.equal(u(m.st, 'granie'), undefined); assert.deepEqual(m.lost.map((x) => [x.side, x.k]), [['ours', 'granie']]);
+  nasz.spaces.push({ ...clone(u(nasz, 'granie')), id: 'moj-kat', name: 'Mój kąt', preset: null }); assert.ok(u(spotkanie(nasz, ich).st, 'moj-kat'), 'jego własna zakładka wchodzi jak dotąd');
+});
+
+test('NU10. kopia przy pierwszym spotkaniu powstaje tylko wtedy, gdy coś stąd zginęłoby: nietknięta przeglądarka nie zajmuje miejsca w dziesięciu kopiach', () => {
+  const nasz = swiezy(), ich = bezOkna(swiezy(), 'przeglad'); S.zapamietajUrodzenie(nasz);
+  const po = (o) => spotkanie(o, ich).st;
+  assert.equal(S.cosGinie(nasz, po(nasz)), false, 'nikt nic nie ruszył');
+  const zFiltrem = clone(nasz); Object.values(u(zFiltrem, 'przeglad').L.wins).find((w) => w.type === 'kataster').st = { kat: { q: 'Gry' } }; assert.equal(S.cosGinie(zFiltrem, po(zFiltrem)), true, 'samo słowo w szukaniu');
+  const zKolejnoscia = clone(nasz); zKolejnoscia.spaces.reverse(); assert.equal(S.cosGinie(zKolejnoscia, po(zKolejnoscia)), true, 'kolejność zakładek');
+  assert.equal(S.cosGinie(ich, po(ich)), false, 'dom ma dokładnie to samo'); PAM.clear(); assert.equal(S.cosGinie(nasz, po(nasz)), true, 'przeglądarka sprzed tej zmiany nie wie, z czym się urodziła: kopia');
+});
+
+test('NU11. gdy kopii jest za dużo, pierwsze odchodzą te robione samoczynnie; zrobiona ręką i sprzed usunięcia na zawsze zostaje', () => {
+  const k = (why, at, forgotten) => ({ id: why + at, why, at, data: forgotten ? { forgotten } : {} }), auto = Array.from({ length: 9 }, (_, i) => k('auto', 100 - i));
+  const l = S.zostaja([k('z innej karty', 200), ...auto, k('przed usunięciem na zawsze', 20, [{ id: 'x' }]), k('ręczna', 10)]);
+  assert.equal(l.length, 10); assert.deepEqual(l.slice(-2).map((x) => x.why), ['przed usunięciem na zawsze', 'ręczna']); assert.equal(l[0].why, 'z innej karty');
+  const same = Array.from({ length: 12 }, (_, i) => k('ręczna', 50 - i)); assert.deepEqual(S.zostaja(same), same.slice(0, 10), 'gdy wszystkie są cenne, odchodzi najstarsza');
+  assert.equal(S.zostaja([k('auto', 99), ...same])[0].why, 'auto', 'najnowsza zostaje zawsze');
 });
 
 test('NU8. druga linia, 23 XII: jego treść nigdy nie ustępuje po cichu, po żadnej stronie', () => {

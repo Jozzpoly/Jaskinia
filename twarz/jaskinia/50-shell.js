@@ -2117,8 +2117,8 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
   theirs = repair(theirs);
   const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store) : anc || ancestorFor(theirs), store, theirs, zDomu);
   synced(text, theirs);
-  // before the first meeting with the house what this browser held goes into a copy whole, also when nothing in it lost a conflict
-  const przed = zDomu && !jakUrodzony(mine) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
+  // at the first meeting with the house whatever of this browser is not in the merged state goes into a copy, also when nothing lost a conflict
+  const przed = zDomu && cosGinie(mine, m.st) ? makeBackup(t('z tej przeglądarki, sprzed pierwszego wejścia'), null, mine) : null;
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
     // it lost, and this tab's state when something of this one lost (both can lose in one merge: GPT and Medium, 18 Oct)
@@ -2139,7 +2139,11 @@ function takeForeign(text, anc, zDomu = false) { // anc: the state in the house 
 function zamienUklady(lista, zDomu = false) {
   makeBackup(zDomu ? t('z tej przeglądarki, przed zamianą') : t('z domu, przed zamianą'));
   const byly = [];
-  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else { byly.push({ k: x.k, v: JSON.stringify(store.spaces[i]) }); store.spaces[i] = sp; } }
+  for (const x of lista) { // v null: that layout was not there before, so the way back takes it off again
+    const i = store.spaces.findIndex(s => s.id === x.k); byly.push({ k: x.k, v: i < 0 ? null : JSON.stringify(store.spaces[i]) });
+    if (x.v === null) { if (i >= 0 && store.spaces.length > 1) store.spaces.splice(i, 1); } else if (i < 0) store.spaces.push(JSON.parse(x.v)); else store.spaces[i] = JSON.parse(x.v);
+  }
+  if (!store.spaces.some(s => s.id === store.cur)) store.cur = store.spaces[0].id;
   rebuildAll();
   jtoast(zDomu ? t('Stoi Twój układ z domu.') : t('Stoi układ z tej przeglądarki.'), { label: t('Cofnij'), act: () => zamienUklady(byly, !zDomu) });
 }

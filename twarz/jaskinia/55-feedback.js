@@ -241,7 +241,7 @@ function domPrzyjmij(stan, kopie) {
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
-    if (add.length) writeBackups([...mine, ...add].sort((a, c) => c.at - a.at).slice(0, BAK_MAX));
+    if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
   lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
 }
