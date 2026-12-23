@@ -42,6 +42,12 @@ Co to okno umie od pierwszej minuty, choć nikt o tym w nim nie napisał:
   połączenia: dowolna część może iść za częścią tego samego rodzaju w innym narzędziu, które o Twoim nigdy nie słyszało
   wygląd Jaskini i jej motywy; nowa wersja kodu wchodzi w otwarte okno bez przeładowania, a praca zostaje
 
+Jedna scena, wiele okien (od 23 XII 2026). Praca nie należy do narzędzia: to scena, a narzędzie jest jednym ze sposobów patrzenia na nią. Gra też.
+  Powiedz, jaki kształt ma Twoja praca: jk.praca({ format: "mapa-klockow/2", … }). Otworzy ją wtedy każde narzędzie, które ten kształt czyta, w oknie obok albo zamiast Twojego.
+  Chcesz okno na cudze sceny (podgląd, lista, gra na czyjejś mapie): jk.praca({ czyta: ["mapa-klockow/2"], … }), a na karcie narzędzia w domu ta sama lista w cesze czyta: wtedy stoi w menu „Otwórz to samo w…”.
+  Czego w cudzej scenie nie znasz, zostaw nietknięte: drugie okno może z tego żyć. Swoje dokładaj we własnym polu (poczatek dołoży je do sceny). To, co mówisz w opis, zostaje przy scenie, gdy Twoje okno się zamknie.
+  Praca, która leży w domu, żyje w nim: komputer, telefon, gość (patrzy) i agent są w tej samej. Agent bez okna: GET i POST /api/praca/<id>[/<część>], opis oddaje sam GET.
+
 Zasady, na których to stoi:
   - Do stanu wkładaj wszystko, co człowiek mógłby chcieć zachować, cofnąć albo zmienić z innego okna. Tego, co znika samo (klatka animacji, kadr kamery, co jest pod kursorem), nie wkładaj.
   - Rysuj wyłącznie z tego, co dostajesz w na, a w pętli animacji z p.stan (zawsze dzisiejszy). Druga, własna kopia stanu to jedyny sposób, żeby cofnięcie i cudza zmiana Cię ominęły.
@@ -58,6 +64,9 @@ Więcej, gdy trzeba:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
   p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan; Jaskinia sama policzy, co się zmieniło
   await p.cofnij(), await p.ponow(), await p.kroki()
+  p.patrz({ kat: 30 }), p.widok   kamera, zbliżenie, zaznaczenie: należą do tego okna, nie do sceny; wracają po odświeżeniu, nie są krokami (początek: jk.praca({ widok: { kat: 0 } }))
+  p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): ulotne, bez kroku i zapisu; p.naObecnych(l => …) oddaje listę innych okien i ludzi: {o, kto, imie, x: <to, co dali>}
+  p.patrze                        true, gdy ten człowiek tylko patrzy: jego zmiany zostają u niego
   jk.praca("pod-reka")         ta praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną. Tak zbudowane są „Pod ręką” i „Kroki” (public/narzedzia/)
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
@@ -67,5 +76,6 @@ Nie ma sieci, localStorage ani plików z adresów: wszystko, czego używasz, jes
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
    "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską w kwadracie 16 na 16)
+Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"].
 Od tej chwili okno stoi w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
 `.split('\n');
