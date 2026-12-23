@@ -70,15 +70,6 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
   + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});'
-  // Te same klawisze w kilku oknach (23 XII 2026, twarz/jaskinia/52i-wejscie.js): okno związane z innymi oddaje stronie każdy prawdziwy klawisz
-  // (nie z pola do pisania i nie z Ctrl), a cudzy puszcza u siebie, jakby ktoś go tu nacisnął. Puszczone okno puszcza wszystko, co trzymało.
-  + 'var nd=0,tr={};function klw(e){if(!nd||!e.isTrusted||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;'
-  + 'parent.postMessage({jaskinia:1,type:"wejscie",co:e.type,key:e.key,code:e.code,kc:e.keyCode,shift:e.shiftKey,repeat:e.repeat},"*");}'
-  + 'addEventListener("keydown",klw,true);addEventListener("keyup",klw,true);addEventListener("blur",function(){if(nd)parent.postMessage({jaskinia:1,type:"wejscie",co:"puszczone"},"*");});'
-  + 'function pusc(co,d){var v=new KeyboardEvent(co,{key:d.key,code:d.code,shiftKey:!!d.shift,repeat:!!d.repeat,bubbles:true,cancelable:true});try{Object.defineProperty(v,"keyCode",{value:d.kc||0});Object.defineProperty(v,"which",{value:d.kc||0});}catch(x){}'
-  + 'if(co==="keydown")tr[d.code]=d;else delete tr[d.code];(document.activeElement||document.body||document).dispatchEvent(v);}'
-  + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="wejscie")return;if("nadaje" in d){nd=d.nadaje?1:0;if(!nd)for(var a in tr)pusc("keyup",tr[a]);return;}'
-  + 'if(d.co==="puszczone"){for(var c in tr)pusc("keyup",tr[c]);return;}if(d.co==="keydown"||d.co==="keyup")pusc(d.co,d);});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
   + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var c=e.code==="Space"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;'
@@ -95,6 +86,19 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + '})();';
 
 export const WSTAWKA_KLOCKOW = `<style id="jaskinia-klocki" data-wersja="${WERSJA_KLOCKOW}">${ZMIENNE}${KLOCKI}</style><script id="jaskinia-wyglad">${SKRYPT}</script>`;
+
+// Te same klawisze w kilku oknach (23 XII 2026, twarz/jaskinia/52i-wejscie.js): okno związane z innymi oddaje stronie każdy prawdziwy klawisz
+// (nie z pola do pisania i nie z Ctrl), a cudzy puszcza u siebie, jakby ktoś go tu nacisnął. Puszczone okno puszcza wszystko, co trzymało.
+const SKRYPT_WEJSCIA = '(function(){if(parent===window||window.__jkWejscie)return;window.__jkWejscie=1;'
+  + 'var nd=0,tr={};function klw(e){if(!nd||!e.isTrusted||e.ctrlKey||e.metaKey)return;var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;'
+  + 'parent.postMessage({jaskinia:1,type:"wejscie",co:e.type,key:e.key,code:e.code,kc:e.keyCode,shift:e.shiftKey,repeat:e.repeat},"*");}'
+  + 'addEventListener("keydown",klw,true);addEventListener("keyup",klw,true);addEventListener("blur",function(){if(nd)parent.postMessage({jaskinia:1,type:"wejscie",co:"puszczone"},"*");});'
+  + 'function pusc(co,d){var v=new KeyboardEvent(co,{key:d.key,code:d.code,shiftKey:!!d.shift,repeat:!!d.repeat,bubbles:true,cancelable:true});try{Object.defineProperty(v,"keyCode",{value:d.kc||0});Object.defineProperty(v,"which",{value:d.kc||0});}catch(x){}'
+  + 'if(co==="keydown")tr[d.code]=d;else delete tr[d.code];(document.activeElement||document.body||document).dispatchEvent(v);}'
+  + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1||d.type!=="wejscie")return;if("nadaje" in d){nd=d.nadaje?1:0;if(!nd)for(var a in tr)pusc("keyup",tr[a]);return;}'
+  + 'if(d.co==="puszczone"){for(var c in tr)pusc("keyup",tr[c]);return;}if(d.co==="keydown"||d.co==="keyup")pusc(d.co,d);});'
+  + '})();';
+export const WSTAWKA_WEJSCIA = `<script id="jaskinia-wejscie">${SKRYPT_WEJSCIA}</script>`;
 
 // WebRTC z ramki gościa (17 XII 2026, Opus Code). CSP gościa ma `webrtc 'block'`, ale Chromium tej dyrektywy nie zna, więc
 // RTCPeerConnection wysyła pakiety STUN pod adres, który gość sam wybierze, mimo connect-src 'none'. Zmierzone w Edge 159 z prawdziwą
@@ -179,7 +183,7 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca)\(/.test(html);
 // strona nie przeszła w tryb dziwactw), a w samym fragmencie HTML na sam początek. Kod, który już ją niesie, zostaje bez zmian.
 export function zKlockami(html) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
-  const wstawka = (maPanele(html) ? WSTAWKA_KLOCKOW + WSTAWKA_PANELI : WSTAWKA_KLOCKOW) + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
+  const wstawka = WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(html) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(html) ? WSTAWKA_OKNA : '') + (maPrace(html) ? WSTAWKA_PRACY : '');
   const head = /<head(?:\s[^>]*)?>/i.exec(html);
   if (head) {
     const i = head.index + head[0].length;

@@ -7,7 +7,8 @@
 // Trasę /gosc/<zapis> (kod z klockami w tej samej piaskownicy) sprawdza srodowisko.test.mjs przy kodzie gościa z zasiewu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC } from './klocki-goscia.mjs';
+import { zKlockami, WSTAWKA_KLOCKOW, WERSJA_KLOCKOW, bezWebRTC, WSTAWKA_BEZ_WEBRTC, WSTAWKA_WEJSCIA } from './klocki-goscia.mjs';
+const ZAWSZE = WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA; // to dostaje każde narzędzie
 import { WSTAWKA_PANELI } from './klocki-panele.mjs';
 
 const ile = (s, w) => s.split(w).length - 1;
@@ -15,10 +16,10 @@ const ile = (s, w) => s.split(w).length - 1;
 test('KG1. wstawka idzie zaraz po <head> (także z atrybutami) i tylko raz', () => {
   const html = '<!doctype html><html lang="pl"><head data-x="1"><title>T</title></head><body>b</body></html>';
   const w = zKlockami(html);
-  assert.ok(w.startsWith('<!doctype html><html lang="pl"><head data-x="1">' + WSTAWKA_KLOCKOW + '<title>'));
+  assert.ok(w.startsWith('<!doctype html><html lang="pl"><head data-x="1">' + ZAWSZE + '<title>'));
   assert.equal(zKlockami(w), w, 'drugie podanie nie dokłada drugiej wstawki');
   assert.equal(ile(w, 'id="jaskinia-klocki"'), 1);
-  assert.equal(w.replace(WSTAWKA_KLOCKOW, ''), html, 'poza wstawką kod narzędzia zostaje bajt w bajt');
+  assert.equal(w.replace(ZAWSZE, ''), html, 'poza wstawką kod narzędzia zostaje bajt w bajt');
 });
 
 test('KG2. bez <head>: wstawka po <!doctype>, nigdy przed nim (tryb dziwactw)', () => {
@@ -29,15 +30,15 @@ test('KG2. bez <head>: wstawka po <!doctype>, nigdy przed nim (tryb dziwactw)', 
 });
 
 test('KG3. sam fragment HTML: wstawka na początku', () => {
-  assert.equal(zKlockami('<div>x</div>'), WSTAWKA_KLOCKOW + '<div>x</div>');
-  assert.equal(zKlockami(''), WSTAWKA_KLOCKOW);
+  assert.equal(zKlockami('<div>x</div>'), ZAWSZE + '<div>x</div>');
+  assert.equal(zKlockami(''), ZAWSZE);
   assert.equal(zKlockami(null), null);
 });
 
 test('KG4. <header> to nie <head>', () => {
   const html = '<!doctype html><body><header>nagłówek</header></body>';
   const w = zKlockami(html);
-  assert.ok(w.startsWith('<!doctype html>' + WSTAWKA_KLOCKOW + '<body><header>'));
+  assert.ok(w.startsWith('<!doctype html>' + ZAWSZE + '<body><header>'));
 });
 
 test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look od rodzica', () => {
@@ -52,7 +53,7 @@ test('KG5. style o zerowej szczegółowości, bez sieci; skrypt tylko dla look o
   assert.doesNotMatch(js, /fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|Function\(|importScripts|document\.cookie/);
   // trzy słowa do twarzy i żadnego więcej: prośba o okno „Słowo do agentów” po Ctrl+. (KG6), klawisze okna (KG11) i obraz,
   // ale tylko zapytany (KG12)
-  assert.equal(ile(js, 'postMessage'), 5); // flaga, skrót okna, portret, a od 23 XII klawisz i puszczenie dla okien związanych (tylko gdy strona o to poprosi)
+  assert.equal(ile(js, 'postMessage'), 3);
   for (const typ of [/parent\.postMessage\(\{jaskinia:1,type:"flag"\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"skrot",co:c\},"\*"\)/, /parent\.postMessage\(\{jaskinia:1,type:"portret",blob:b\|\|null\},"\*"\)/]) assert.match(js, typ);
   assert.match(js, /e\.source!==parent/);
   assert.match(js, /d\.type!=="look"/);
@@ -122,9 +123,9 @@ function stronaDlaPaneli(szer = 1000, wys = 700, { palec = false } = {}) {
 
 test('KG7. panele idą tylko do kodu, który o nich mówi; reszta dostaje bajt w bajt to, co dotąd; skrypt bez elementów niczego nie rusza', () => {
   const stare = '<!doctype html><html><head><title>T</title></head><body><aside>bok</aside></body></html>';
-  assert.equal(zKlockami(stare), stare.replace('<head>', () => '<head>' + WSTAWKA_KLOCKOW));
+  assert.equal(zKlockami(stare), stare.replace('<head>', () => '<head>' + ZAWSZE));
   for (const nowe of [stare.replace('<aside', '<aside data-jk-panel="lewy"'), stare + '<script>e.dataset.jkPanel="prawy"</script>']) {
-    assert.ok(zKlockami(nowe).includes('<head>' + WSTAWKA_KLOCKOW + WSTAWKA_PANELI + '<title>'));
+    assert.ok(zKlockami(nowe).includes('<head>' + ZAWSZE + WSTAWKA_PANELI + '<title>'));
     assert.equal(ile(zKlockami(zKlockami(nowe)), 'id="jaskinia-panele"'), 1);
   }
   assert.match(WSTAWKA_PANELI, /^<style id="jaskinia-panele">:where\(/);
@@ -412,4 +413,12 @@ test('KG18. wstawka okna odtwarza spóźnione restore/look/hi i wstrzymuje zazna
   for (const f of docL.selectionchange || []) f({});
   timers.pop()();
   assert.equal(sent.at(-1).tekst, '', 'pusty prostokąt czyści zaznaczenie zamiast stawiać guzik w rogu');
+});
+
+test('KG-W. te same klawisze w kilku oknach: okno oddaje stronie tylko prawdziwe klawisze i tylko na jej prośbę, nigdy z pola do pisania ani z Ctrl', () => {
+  const js = /<script id="jaskinia-wejscie">([\s\S]*?)<\/script>/.exec(zKlockami('<!doctype html><html><head></head><body>x</body></html>'))[1], sl = {}, wyslane = [], rodzic = { postMessage: (m) => wyslane.push(m) }, puszczone = [];
+  const okno = { addEventListener: (t, f) => (sl[t] ||= []).push(f) }, cialo = { dispatchEvent: (e) => puszczone.push([e.type, e.code]) }; class K { constructor(type, o) { Object.assign(this, { type }, o); } }
+  new Function('window', 'parent', 'addEventListener', 'document', 'KeyboardEvent', js)(okno, rodzic, okno.addEventListener, { activeElement: cialo, body: cialo }, K); const naciska = (o) => sl.keydown.forEach((f) => f({ type: 'keydown', key: 'w', code: 'KeyW', isTrusted: true, target: { tagName: 'CANVAS' }, ...o })), mowi = (d) => sl.message.forEach((f) => f({ source: rodzic, data: { jaskinia: 1, type: 'wejscie', ...d } }));
+  naciska({}); assert.equal(wyslane.length, 0, 'bez prośby nic nie wychodzi'); mowi({ nadaje: true }); naciska({}); assert.equal(wyslane.length, 1); for (const o of [{ isTrusted: false }, { ctrlKey: true }, { target: { tagName: 'INPUT' } }]) naciska(o); assert.equal(wyslane.length, 1);
+  mowi({ co: 'keydown', key: 'w', code: 'KeyW' }); mowi({ co: 'puszczone' }); assert.deepEqual(puszczone, [['keydown', 'KeyW'], ['keyup', 'KeyW']], 'cudzy klawisz jest tu naciśnięty i puszczony, gdy tamto okno straci rękę'); sl.message.forEach((f) => f({ source: {}, data: { jaskinia: 1, type: 'wejscie', co: 'keydown', code: 'KeyA' } })); assert.equal(puszczone.length, 2, 'obcego nikt nie słucha');
 });
