@@ -243,9 +243,10 @@ function oknoKlawisz(e, d) {
   document.body.dispatchEvent(ev);
 }
 /* ---------- his notes in a window from the house: only the ones he gave it (Opus czatu, 23 Dec 2026) ----------
-   For six days every window could read and overwrite all his notes and step his layout back, without a click. Since 22 Dec
-   a window also keeps a work that anyone opens by its link, and on a local house his private note stood in one, readable
-   without a key, half a second after a single click (proby/reka/okno-notatki.cjs). So a note comes to a tool only from his
+   Written on 17 Dec (#312) and asleep until the hooks came on 22 Dec at 6:39 (#329): from then until this change every window
+   from the house could read and overwrite all his notes and step his layout back, without a click. From the same morning a
+   window keeps a work that anyone opens by its link, and on a local house his private note stood in one, readable without a
+   key, half a second after a single click (proby/reka/okno-notatki.cjs). So a note comes to a tool only from his
    hand: „wybierz” opens the shell's own list and asks once more, „nowa” starts an empty one, both only right after a hand in
    that very window (rekaWOknie, 52-przyrzady.js). What he gave stands at the note itself (okna: the tools that may read it),
    outside the layout, because a layout goes back: the second line gave a taken note back to a window with one Ctrl+Z.
