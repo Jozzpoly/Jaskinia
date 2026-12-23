@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { jaskinia, NARZEDZIE, reka, stan, chwila } from './praca-zywa-stol.mjs';
 import { PRZYKLAD, UMOWA_PRACY } from './umowa-praca.mjs';
 import { umowaOkna } from './opis.mjs';
@@ -176,3 +177,21 @@ test('ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędz
   assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora']]);
 });
 
+// „Pod ręką” naprawdę, na tyle strony, ile jej trzeba, żeby narysowała części
+const PANEL = /<script>([\s\S]*)<\/script>/.exec(readFileSync(new URL('../public/narzedzia/pod-reka/guest.html', import.meta.url), 'utf8'))[1];
+function panel(J) {
+  const el = (tag) => ({ tag, children: [], dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: '', setAttribute() {}, append(...d) { this.children.push(...d); }, replaceChildren(...d) { this.children = d; } });
+  const main = el('main'), inne = new Map([['#m', main]]), w = J.okno('r', 'await new Promise(r => { start = r; });');
+  Object.assign(w.document, { createElement: el, querySelector: (s) => (s === '#m :active' ? null : inne.get(s) || inne.set(s, el(s)).get(s)), querySelectorAll: () => [], body: el('body'), hasFocus: () => false });
+  w.requestAnimationFrame = (f) => setTimeout(f, 0); vm.runInContext(PANEL, w);
+  const slowa = (x) => (typeof x === 'string' ? [x] : x.children.length ? x.children.flatMap(slowa) : x.textContent ? [x.textContent] : []);
+  return { w, napisy: () => slowa(main) };
+}
+
+test('ZO19. „Pod ręką” odróżnia rzeczy z jednej listy (imię albo numer) i nie pisze zer po przecinku', async () => {
+  const J = jaskinia(), a = J.okno('a', NARZEDZIE({ drzewa: [{ id: 'x', wys: 1 }, { id: 'y', wys: 0.5 }, { id: 'z', nazwa: 'Dąb', wys: 20 }], bez: [{ id: 'q', n: 0 }] }, 'Las', "{ drzewa: { nazwa: 'Drzewa' }, 'drzewa.wys': { nazwa: 'Wysokość', od: 0, do: 20, krok: 0.001 } }")); await a.gotowe; J.dotknij('a');
+  const r = panel(J); await J.spokoj(); await new Promise((q) => setTimeout(q, 20)); const n = r.napisy();
+  assert.deepEqual(r.w.bledy, []);
+  assert.deepEqual(n.filter((x) => /^(Drzewa|Dąb)/.test(x)), ['Drzewa', 'Drzewa 1', 'Drzewa 2', 'Dąb']);
+  assert.deepEqual(n.filter((x) => /^\d+(,\d+)?$/.test(x)), ['3', '1', '0,5', '20', '1', '1', '0']); // długość listy, trzy wysokości, długość drugiej, numer rzeczy bez opisu, zero
+});
