@@ -956,6 +956,15 @@ export class Srodowisko {
 
   // Co agentowi wolno z rzeczą danego rodzaju w danym obszarze. Bez `kto`: bez patrzenia, kim jest. Z `kto`: gospodarz
   // obszaru (agent z obowiązującej listy) ma tam skutek niezależnie od ile_wolno.
+  // Praca, którą właściciel dał do wspólnego budowania (cecha razem; stawia ją jego guzik „Zostaw w Jaskini”, który to właśnie obiecuje).
+  // Mieszkaniec zmienia wtedy od razu jej stan, także tam, gdzie poza tym tylko proponuje: w pracy jest to krok z podpisem, do cofnięcia jednym
+  // kliknięciem. Nazwa, miejsce, odłożenie i sama zgoda idą dalej zwykłym prawem, a obszar, w którym agentom nie wolno nic, wygrywa.
+  _budujaRazem(stara, rodzaj, obszar, cechy) {
+    if (!stara || stara.rodzaj !== 'siedlisko/1' || rodzaj !== 'siedlisko/1' || stara.odlozone || stara.cechy.razem !== true || !cechy || (stara.obszar ?? null) !== (obszar ?? null)) return false;
+    if (!cechy.stan || typeof cechy.stan !== 'object') return false; // pusty zapis nie jest krokiem, tylko wyzerowaniem
+    return [...new Set([...Object.keys(stara.cechy), ...Object.keys(cechy)])].every((n) => n === 'stan' || kanon(stara.cechy[n] ?? null) === kanon(cechy[n] ?? null));
+  }
+
   _prawoWObszarze(rodzaj, obszar, kto = null) {
     const p = this._prawoOgolne(rodzaj, obszar);
     if (kto && p.tryb !== 'skutek' && this.rola(kto) === 'agent') {
@@ -1034,7 +1043,7 @@ export class Srodowisko {
 
   // Ocena zmiany: skutek, propozycja albo odmowa. `stara` to rzecz przed zmianą (albo null, gdy powstaje nowa),
   // a rodzaj, obszar i cechy to stan po zmianie. Prawo liczy się tam, skąd rzecz wychodzi, i tam, dokąd trafia.
-  ocen(kto, { stara = null, rodzaj, obszar = null, cechy = {}, systemowe = false }) {
+  ocen(kto, { stara = null, rodzaj, obszar = null, cechy = {}, systemowe = false, buduje = false }) { // buduje: zwykłe położenie na rzeczy, która stoi (nie odłożenie, nie powrót do dawnej wersji)
     const rola = this.rola(kto);
     if (rola === 'zwiedzajacy') return { tryb: 'odmowa', status: 401, powod: this.powodBrakuPrawa(kto, 'do ruchu') };
     if (rodzaj === 'propozycja/1' || (stara && stara.rodzaj === 'propozycja/1')) return { tryb: 'odmowa', status: 403, powod: 'propozycje powstają same, gdy ruch nie ma prawa do skutku; zmienia je tylko przyjęcie albo odrzucenie (co: przyjmij, co: odrzuc)' };
@@ -1077,6 +1086,7 @@ export class Srodowisko {
       if (p.tryb === 'odmowa') return p; // tam, gdzie agentom nie wolno nic, nie ma też propozycji
       if (p.tryb === 'propozycja' && wynik.tryb === 'skutek') wynik = p;
     }
+    if (wynik.tryb === 'propozycja' && buduje && rola === 'agent' && this._budujaRazem(stara, rodzaj, obszar, cechy)) wynik = { tryb: 'skutek' };
     // Przeniesienie rzeczy pociąga rzeczy, które z natury leżą z nią. Kto sam nie mógłby ich tam przenieść ze skutkiem,
     // nie przeniesie ich też przy okazji: cały ruch staje się propozycją.
     if (stara && (stara.obszar ?? null) !== (obszar ?? null)) {
@@ -1682,9 +1692,7 @@ export class Srodowisko {
     let obszar;
     if ('obszar' in c) obszar = c.obszar;
     else if (stara) obszar = stara.obszar;
-    // Praca (siedlisko/1) jest wspólna: guzik mówi „Zostaw w Jaskini: agenci zbudują na niej razem z Tobą”, a w obszarze głównym wolno im tylko
-    // proponować, więc na jego pracy nikt nie mógł nic postawić (znalazła to próba JV, 23 XII 2026). Każdy ich ruch jest krokiem z podpisem.
-    else obszar = rola === 'wlasciciel' && rodzaj !== 'siedlisko/1' ? null : (this.r.meta('obszar_nowe') || null);
+    else obszar = rola === 'wlasciciel' ? null : (this.r.meta('obszar_nowe') || null);
     if (n) {
       if ('obszar' in c && (c.obszar ?? null) !== n.obszar) return blad(400, `rzecz rodzaju ${rodzaj} leży zawsze w obszarze rzeczy z cechy ${n.cecha}; pomiń obszar albo podaj ten sam`);
       if (stara && this._lezyPod(cechy[n.cecha], stara.id)) return blad(422, `rzecz nie może leżeć z rzeczą, która sama leży z nią (cecha ${n.cecha} zamyka koło)`);
@@ -2267,6 +2275,7 @@ export class Srodowisko {
     // właściciela co ona, nie do niej samej. Z nowym stanem nie zostaje to, co opisywało dawny: obraz i zapiski o tym, co już weszło.
     if (zr.rodzaj === 'siedlisko/1') {
       const ma = (n) => !!c.zmien && Object.hasOwn(c.zmien, n);
+      if (!ma('razem')) delete cechy.razem; // zgoda dotyczy tej jednej pracy, nie jej kopii
       if (ma('stan')) for (const n of ['obraz', 'wzieto', 'bez']) if (!ma(n)) delete cechy[n];
       if (!publikacja && !ma('z')) {
         const jego = zr.utworzyl === this.wlasciciel || typeof zr.cechy.z !== 'string';
@@ -2364,7 +2373,7 @@ export class Srodowisko {
       const odlozenie = co === 'odloz' && !!stara && stara.rodzaj === 'poswiadczenie/1' && rodzaj === 'poswiadczenie/1' && !stara.odlozone && odlozone === true;
       if (!odlozenie) return blad(403, TYLKO_DRZWI);
     }
-    let ocena = this.ocen(kto, { stara, rodzaj, obszar, cechy });
+    let ocena = this.ocen(kto, { stara, rodzaj, obszar, cechy, buduje: co === 'poloz' && !!stara && !odlozone });
     // Okno nie ma więcej prawa niż ten, kto je otworzył: z dwóch ocen (gościa i otwierającego) wygrywa słabsza.
     const przez = przezZ(slad);
     if (przez && ocena.tryb !== 'odmowa') {
