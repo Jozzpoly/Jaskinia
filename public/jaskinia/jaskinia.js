@@ -7970,6 +7970,7 @@ const EN = {
   'Otwiera się do pracy; tamta wersja zostaje, jak jest': 'Opens for work; that version stays as it is',
   'Buduj dalej na tej': 'Build on this one',
   'Buduj na swojej kopii': 'Build on your own copy',
+  'Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.': '“{0}” stands beside on its own copy. This tool cannot share keys, so you drive each window by itself.',
   'na cudze prace patrzy tylko okno z tego domu': 'only a window of this house looks at other works',
   'Suwaki i części tego, co tu stoi, w oknie obok („Pod ręką”)': 'Sliders and parts of what stands here, in the window beside (“At hand”)',
   'części tego, co tu stoi': 'the parts of what stands here',
@@ -14561,7 +14562,12 @@ function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.con
 function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)
 function hostOf(u) { if (u === DEMO_URL) return t('Piłki: pokaz kontraktu'); try { const x = new URL(u); return x.protocol === 'file:' ? x.pathname.split('/').pop() || u : x.host + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, '') : ''); } catch { return u; } }
-function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, '*'); } catch { /* the page is gone */ } }
+/* where the page of this window came from. A tool of the house has no origin and can go nowhere (worker/okno-goscia.mjs). A game has its own, and what is
+   told to it in private (a work, an answer, his keys) goes to that address only: a page it moved on to in its frame hears nothing and changes nothing
+   (the second line, 23 Dec: such a page read the whole work and wrote over it) */
+const liveSkad = e => { if (e.url === DEMO_URL || guestPath(e.url)) return null; try { const o = new URL(e.url, location.href).origin; return o === 'null' ? null : o; } catch { return null; } };
+const LIVE_POUFNE = /^(praca|result$|restore$|wejscie$|miejsce$)/;
+function liveTalk(e, msg) { try { e.frame.contentWindow?.postMessage({ jaskinia: 1, ...msg }, (LIVE_POUFNE.test(msg.type) && liveSkad(e)) || '*'); } catch { /* the page is gone */ } }
 let liveRaf = 0, liveDirty = new Set();
 function liveChanged(e) {
   liveDirty.add(e);
@@ -14649,6 +14655,7 @@ addEventListener('message', ev => {
   if (!d || typeof d !== 'object' || d.jaskinia !== 1 || typeof d.type !== 'string') return;
   const e = liveOf(ev.source);
   if (!e) return; // only pages Jaskinia itself opened in a window may talk to it
+  if (!LIVE_SPEECH.includes(d.type)) { const skad = liveSkad(e); if (skad && ev.origin !== skad) return; } // and only the page it opened there, not one that came after it
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
@@ -14854,9 +14861,10 @@ const LIVE_CICHO = "; media-playback-while-not-visible 'none'";
    this very house it would mean nothing, so the house's own pages stay as they were. */
 const STRONA_PIASKOWNICA = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-orientation-lock';
 function piaskownicaRamki(url, gosc) {
-  if (gosc || guestPath(url)) return GOSC_PIASKOWNICA;
+  if (guestPath(url)) return GOSC_PIASKOWNICA;
   let u; try { u = new URL(url, location.href); } catch { return GOSC_PIASKOWNICA; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return GOSC_PIASKOWNICA; // javascript: and data: would run with this page's own rights
+  if (gosc) return u.origin === location.origin ? GOSC_PIASKOWNICA : GOSC_PIASKOWNICA + ' allow-same-origin'; // a tool with its own address keeps ITS origin: by it this page knows who speaks (liveSkad)
   return u.origin === location.origin ? null : STRONA_PIASKOWNICA;
 }
 /* </piaskownica> */
@@ -17087,7 +17095,7 @@ async function zywaWiadomosc(e, d) {
     await zywaSerce();
     const e0 = LIVE.get(e.id);
     if (!e0) return;
-    if (d.co === 'dotyk') { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
+    if (d.co === 'dotyk') { if (e.frame?.matches && !e.frame.matches(':hover') && document.activeElement !== e.frame) return; /* a window may say his hand is in it only while it is there: else it could press keys in the windows bound with it */ ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
@@ -17338,12 +17346,13 @@ async function zywaKopia(p, nazwa) { // nazwa: what the copy is called, when the
    October: the same input on two windows; the comparison he asked of JV on 21 Nov) */
 async function zywaPorownaj(id) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return;
-  const ile = [...ZYWE.values()].filter(q => q.nazwa.startsWith(p.nazwa)).length, litera = 'BCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.min(24, Math.max(0, ile - 1))], nazwa = p.nazwa.replace(/ [B-Z]$/, '') + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), litera = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find(l => !sa.has(rdzen + ' ' + l)) || 'Z', nazwa = rdzen + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
   const st = zywaStOkna(w, p); delete st.zywaDom; delete st.praca; delete st.oglad; const nid = zywaObok(id, w.type, { ...st, zywa: klucz }); if (!nid) return;
+  if (L.max) { L.max = null; L.lens = false; } // from a window over the whole screen the second one would stand hidden behind it
   L.wins[nid].title = winTitle(id).replace(/ [B-Z]$/, '') + ' ' + litera;
   // both in full view, and room for the sliders on the right: one lying over the other is no comparison
   const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: 0.34, h: 0.88 }); Object.assign(g, { x: 0.355, y: 0.05, w: 0.34, h: 0.88 }); } afterChange(); if (podRekaOkno() || (f && g)) podRekaObok(nid); focusWin(nid);
-  const wiaz = n => { if (!L.wins[id] || !L.wins[nid]) return; if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), null, 8000); } else if (n < 60) setTimeout(() => wiaz(n + 1), 250); }; wiaz(0); // the second one says what it can when it has loaded
+  const wiaz = n => { if (!L.wins[id] || !L.wins[nid]) return; if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), null, 8000); } else if (n < 60) setTimeout(() => wiaz(n + 1), 250); else jtoast(t('Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.', nazwa), null, 8000); }; wiaz(0); // the second one says what it can when it has loaded
 }
 async function zywaLista(id) {
   const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
@@ -17628,10 +17637,11 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 /* which tool of the house this window runs. A game has its own address, not a code here, but when the house keeps a card for it (gosc/1 with adres)
    it is a tool like any other: every version of it under the same pages is that tool, whichever door he came through („Zagraj”, a version, a link) */
 const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
-const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/') : ''); } catch { return null; } };
+const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
+const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
 async function czyjaGra(e, d) {
   if (e.gosc || e.graNarz !== undefined) return; await readGuests();
-  const s = stronaGry(e.url), f = zywaFormat(d.format); e.graNarz = (arr(guests.list).find(g => g.zewn && stronaGry(g.url) === s && f && g.czyta.includes(f)) || {}).id || null;
+  const f = zywaFormat(d.format); e.graNarz = (arr(guests.list).find(g => g.zewn && f && g.czyta.includes(f) && taGra(g.url, e.url)) || {}).id || null;
 }
 /* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
 const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(zywaNarz(e) && (guestNow(zywaNarz(e)) || {}).czyta)].map(zywaFormat).filter(Boolean));

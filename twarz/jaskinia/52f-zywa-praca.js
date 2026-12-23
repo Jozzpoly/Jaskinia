@@ -212,7 +212,7 @@ async function zywaWiadomosc(e, d) {
     await zywaSerce();
     const e0 = LIVE.get(e.id);
     if (!e0) return;
-    if (d.co === 'dotyk') { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
+    if (d.co === 'dotyk') { if (e.frame?.matches && !e.frame.matches(':hover') && document.activeElement !== e.frame) return; /* a window may say his hand is in it only while it is there: else it could press keys in the windows bound with it */ ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
@@ -463,12 +463,13 @@ async function zywaKopia(p, nazwa) { // nazwa: what the copy is called, when the
    October: the same input on two windows; the comparison he asked of JV on 21 Nov) */
 async function zywaPorownaj(id) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return;
-  const ile = [...ZYWE.values()].filter(q => q.nazwa.startsWith(p.nazwa)).length, litera = 'BCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.min(24, Math.max(0, ile - 1))], nazwa = p.nazwa.replace(/ [B-Z]$/, '') + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), litera = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].find(l => !sa.has(rdzen + ' ' + l)) || 'Z', nazwa = rdzen + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
   const st = zywaStOkna(w, p); delete st.zywaDom; delete st.praca; delete st.oglad; const nid = zywaObok(id, w.type, { ...st, zywa: klucz }); if (!nid) return;
+  if (L.max) { L.max = null; L.lens = false; } // from a window over the whole screen the second one would stand hidden behind it
   L.wins[nid].title = winTitle(id).replace(/ [B-Z]$/, '') + ' ' + litera;
   // both in full view, and room for the sliders on the right: one lying over the other is no comparison
   const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: 0.34, h: 0.88 }); Object.assign(g, { x: 0.355, y: 0.05, w: 0.34, h: 0.88 }); } afterChange(); if (podRekaOkno() || (f && g)) podRekaObok(nid); focusWin(nid);
-  const wiaz = n => { if (!L.wins[id] || !L.wins[nid]) return; if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), null, 8000); } else if (n < 60) setTimeout(() => wiaz(n + 1), 250); }; wiaz(0); // the second one says what it can when it has loaded
+  const wiaz = n => { if (!L.wins[id] || !L.wins[nid]) return; if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), null, 8000); } else if (n < 60) setTimeout(() => wiaz(n + 1), 250); else jtoast(t('Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.', nazwa), null, 8000); }; wiaz(0); // the second one says what it can when it has loaded
 }
 async function zywaLista(id) {
   const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);

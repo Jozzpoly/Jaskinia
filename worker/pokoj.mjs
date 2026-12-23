@@ -317,6 +317,7 @@ export class PokojPracy {
     if (request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
     if (!kto || !pisze) return json({ ok: false, blad: kto ? 'w tym obszarze możesz tylko proponować: połóż swoją wersję obok (siedlisko/1 z cechami z i z_wersji)' : 'do zmiany potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, kto ? 403 : 401);
     let c; try { const t = await request.text(); if (t.length > RAMKA) return json({ ok: false, blad: 'za duże' }, 413); c = JSON.parse(t); } catch { c = null; }
+    const pozaZakresem = (x) => (typeof x === 'number' ? !Number.isFinite(x) : x !== null && typeof x === 'object' && Object.values(x).some(pozaZakresem)); if (pozaZakresem(c)) return json({ ok: false, blad: 'jest tu liczba poza zakresem (np. 1e400): zapis zrobiłby z niej puste miejsce' }, 400);
     if (sciezka && c !== null && !obiekt(c)) c = { na: c }; // sama wartość pod adresem części: 1.6 na …/swiat/grawitacja
     if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}; pod adresem części {nazwa, na: wartość} albo sama wartość' }, 400);
     if (c.cofnij !== undefined && c.cofnij !== false) {
@@ -330,6 +331,9 @@ export class PokojPracy {
     else if (obiekt(c.stan)) { if (Number.isInteger(c.w) && c.w !== this.p.w) return json({ ok: false, blad: `ta całość powstała na wersji ${c.w}, a praca jest już na ${this.p.w}: przeczytaj ją jeszcze raz albo wyślij same zmiany (zmiany: […]), one wchodzą zawsze na dzisiejszy stan`, w: this.p.w }, 409); latka = roznica(this.p.stan, c.stan); }
     else return json({ ok: false, blad: 'podaj zmiany: [{czesc, na | dodaj | usun}] albo stan' }, 400);
     if (!latka.length) return json({ ok: true, w, nic: 'to już tak stoi', link });
+    // liczba zamieniona w słowo psuje pracę każdemu, kto ma ją otwartą, a zwykle to literówka
+    const rodz = (v) => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : { number: 'liczba', string: 'tekst', boolean: 'tak albo nie', object: 'grupa' }[typeof v]), inny = latka.find((o) => 'b' in o && 'j' in o && o.b !== null && o.j !== null && rodz(o.b) !== rodz(o.j));
+    if (inny) return json({ ok: false, blad: `część „${inny.s.join('/')}” to ${rodz(inny.b)} (${JSON.stringify(inny.b).slice(0, 60)}), a przyszło: ${rodz(inny.j)}. Podaj ten sam rodzaj; gdy naprawdę ma być inny, najpierw ją usuń (usun: true)` }, 400);
     if (bajtow(this.p.stan) > NAJWIEKSZA) return json({ ok: false, blad: 'ta praca jest już za duża na pokój' }, 413);
     const i = 'a.' + losowe(), o = this._przyjmij({ co: 'zmien', w, latka, nazwa: tekst(c.nazwa, 80) || 'zmiana', i }, kto); if (!o.ruch) return json({ ok: false, blad: o.powod || 'nie weszło' }, 400);
     this._poRuchu(o.ruch, 'agent', 0); return json({ ok: true, w: this.p.w, krok: o.krok, zmian: latka.length, link });

@@ -224,5 +224,7 @@ test('PK25. praca, którą właściciel zostawia w Jaskini, jest wspólna: agent
   const r = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Nastawy auta', gosc, format: 'jv-nastawy/1', stan: { moc: 1.5, swiat: { grawitacja: 10 } } } }), J = okno('jozz', r.rzecz); await J.wszedl(); // bez obszaru, jak z guzika „Zostaw w Jaskini”
   const o = await api('agent', '/api/praca/' + r.rzecz + '/swiat/grawitacja', 1.6); assert.equal(o.ok, true, JSON.stringify(o)); await az(() => J.u.stan.swiat.grawitacja === 1.6, 'jego okno ma to od razu'); assert.equal(J.u.kroki.at(-1).kto, 'agent-probny', 'jako krok z podpisem, do cofnięcia');
   assert.equal((await api('agent', '/api/praca/' + r.rzecz + '/moc', { nazwa: 'Moc', na: 2 })).ok, true); assert.equal((await api('gosc', '/api/praca/' + r.rzecz + '/moc', 9)).status, 401, 'gość dalej tylko patrzy');
+  const zla = await api('agent', '/api/praca/' + r.rzecz + '/moc', { na: 'szybko' }); assert.equal(zla.status, 400); assert.match(zla.blad, /„moc” to liczba \(2\), a przyszło: tekst/);
+  const poza = await (await fetch(dom.adres + '/api/praca/' + r.rzecz + '/moc', { method: 'POST', headers: { ...H.agent, 'content-type': 'application/json' }, body: '1e400' })).json(); assert.match(poza.blad, /poza zakresem/); assert.equal(J.u.stan.moc, 2, 'nic z tego nie weszło');
   const slowo = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Mój projekt' } }); assert.equal((await rzecz(slowo.rzecz)).obszar ?? null, null, 'inne jego rzeczy leżą, gdzie leżały'); J.wyjdz();
 });

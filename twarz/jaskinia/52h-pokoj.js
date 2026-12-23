@@ -20,10 +20,11 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 /* which tool of the house this window runs. A game has its own address, not a code here, but when the house keeps a card for it (gosc/1 with adres)
    it is a tool like any other: every version of it under the same pages is that tool, whichever door he came through („Zagraj”, a version, a link) */
 const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
-const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/') : ''); } catch { return null; } };
+const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
+const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
 async function czyjaGra(e, d) {
   if (e.gosc || e.graNarz !== undefined) return; await readGuests();
-  const s = stronaGry(e.url), f = zywaFormat(d.format); e.graNarz = (arr(guests.list).find(g => g.zewn && stronaGry(g.url) === s && f && g.czyta.includes(f)) || {}).id || null;
+  const f = zywaFormat(d.format); e.graNarz = (arr(guests.list).find(g => g.zewn && f && g.czyta.includes(f) && taGra(g.url, e.url)) || {}).id || null;
 }
 /* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
 const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(zywaNarz(e) && (guestNow(zywaNarz(e)) || {}).czyta)].map(zywaFormat).filter(Boolean));
