@@ -38,12 +38,12 @@ Co to okno umie od razu, bez Twojego kodu:
   pamięć: zamknięte wraca takie, jakie było
   „Pod ręką”: kontrolka każdej części stanu (suwak, barwa, tekst, przełącznik, wybór), wg wartości i opis
   „Kroki”: historia, powrót do dowolnej chwili, wyjęcie jednego kroku ze środka
-  połączenia: część może iść za częścią tego samego rodzaju w innym narzędziu, które o Twoim nie słyszało
+  połączenia: część może iść za częścią tego samego rodzaju w innym narzędziu
   wygląd i motywy Jaskini; nowa wersja kodu wchodzi w otwarte okno, a praca zostaje
 
-Jedna scena, wiele okien (od 23 XII 2026). Praca to scena, a narzędzie, także gra, jest jednym z okien na nią.
-  Nazwij kształt pracy: jk.praca({ format: "mapa-klockow/2", … }). Otworzy ją każde narzędzie, które ten kształt czyta, obok Twojego albo zamiast niego.
-  Okno na cudze sceny (podgląd, lista, gra na czyjejś mapie): jk.praca({ czyta: ["mapa-klockow/2"], … }) i ta sama lista w cesze czyta na karcie; stoi wtedy w „Otwórz to samo w…”.
+Jedna scena, wiele okien. Praca to scena, a narzędzie, także gra, jest jednym z okien na nią.
+  Nazwij kształt pracy: jk.praca({ format: "mapa-klockow/2", … }). Otworzy ją każde narzędzie, które ten kształt czyta.
+  Okno na cudze sceny: jk.praca({ czyta: ["mapa-klockow/2"], … }) i ta sama lista w cesze czyta na karcie; stoi wtedy w „Otwórz to samo w…”.
   Czego w cudzej scenie nie znasz, nie ruszaj: żyje z tego inne okno. Swoje dokładaj we własnym polu (poczatek dołoży je samo). To, co mówisz w opis, zostaje przy scenie.
   Praca w domu jest jedna dla komputera, telefonu, gościa (patrzy) i agenta. Bez okna: GET i POST /api/praca/<id>[/<część>]; jak, mówi sam GET.
 
@@ -54,11 +54,11 @@ Zasady:
   - Stan zmieniają tylko p.zmien (co robi człowiek) i p.samo (co dzieje się samo); s zmieniasz wprost, a p.stan jest do czytania.
   - Stan to zwykły JSON: liczby, napisy, tak/nie, listy, obiekty. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
   - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno, a w pozostałych p.samo oddaje false.
-  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz, gdy ktoś w tej chwili ruszył scenę: policz przedtem, w środku wpisz wynik.
+  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz: policz przedtem, w środku wpisz wynik.
   - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło sto razy. Możesz go nazwać: p.zmien("Postawiona latarnia", s => { … }).
   - Cofania, zapisu ani panelu ustawień nie pisz: już są.
-  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, ukryj, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
-  - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; starsza praca działa dalej, a usuniętego nic nie przywraca.
+  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, poza (true: wolno wpisać więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
+  - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; usuniętego nic nie przywraca.
 
 Więcej:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
@@ -68,7 +68,7 @@ Więcej:
   p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): bez kroku i zapisu; p.naObecnych(l => …) daje innych: {o, kto, imie, x: <to, co dali>}
   p.patrze                        true, gdy ten człowiek tylko patrzy: jego zmiany zostają u niego
   p.teraz(), p.odKiedy("lampy/:l3")   wspólna chwila (ms) i od kiedy część jest taka: świat liczony z nich jest u każdego ten sam i żyje bez widzów
-  jk.praca("pod-reka")         praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną (tak działa „Pod ręką”)
+  jk.praca("pod-reka")         praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
@@ -77,6 +77,6 @@ Sieci, localStorage ani plików z adresów nie ma: wszystko w tym jednym pliku.
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
    "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską, 16×16)
-Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"].
+Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"]. Gra pod własnym adresem: "adres" zamiast "kod", format i czyta, a słowa pracy mówi sama (wzór: src/jaskinia-scene.ts w JV-Box3D-Web-experiment).
 Okno stoi potem w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
 `.split('\n');

@@ -130,7 +130,10 @@ function obrazNarzedzia(g) {
   if (!/\/gosc\//.test(g.url)) return Promise.resolve(null);
   return pracaNarysuj({ id: 'n-' + g.id, wersja: g.url.split('/').pop().slice(0, 16), gosc: g.id }, null);
 }
-TYPES.gra.ctx = graZPraca; // 52b-prace.js
+/* „Zagraj” is the door he comes through most, so a game there can do all that a tool can: its sliders, a second car beside it, one hand for both
+   (52f, 52i). Without this JV spoke to the Jaskinia in this window and nothing of it was to be seen (the trial of 23 Dec) */
+TYPES.gra.ctx = c => [...wejscieCtx(c), ...zywaCtx(c), ...graZPraca(c)];
+TYPES.gra.menu = (dawne => id => [...dawne(id), ...zywaMenu(id), ...wejscieMenu(id)])(TYPES.gra.menu);
 GROUPS.unshift(['tworz', 'Tworzenie']);
 Object.assign(TYPES, {
   warsztat: { key: 'warsztat', group: 'tworz', live: true, liveKey: () => ['warsztat'], fill: true, noZoom: true, name: 'Warsztat', glyph: 't_warsztat',
