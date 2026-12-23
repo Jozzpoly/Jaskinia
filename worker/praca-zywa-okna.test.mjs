@@ -170,3 +170,9 @@ test('ZO17. duża praca: jeden ruch kopiuje tylko to, czego dotknął, a structu
   reka(a, () => vm.runInContext("p.zmien('Powielony', (s) => { const k = structuredClone(s.klocki[7]); k.id = 'nowy'; s.klocki.push(k); s.wybrany = structuredClone({ kto: s.klocki[8] }).kto.id; })", a)); await J.spokoj();
   assert.deepEqual([a.bledy, { ...a.p.stan.klocki.at(-1) }, a.p.stan.wybrany, J.S.zywaTeraz().d.stan.klocki.length], [[], { id: 'nowy', x: 7, barwa: '#ffffff' }, 'k8', 4001]);
 });
+
+test('ZO18. literówka w polu jk.praca mówi, czego nie zna i co zna, a narzędzie działa dalej', async () => {
+  const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'L', poczatki: { moc: 1 }, opisy: {}, poczatek: { n: 2 } });"); await a.gotowe; await J.spokoj();
+  assert.deepEqual([stan(a), a.bledy], [{ n: 2 }, ['jk.praca: nie znam pól: poczatki, opisy; znam: nazwa, poczatek, opis, format, czyta, widok, ktora']]);
+});
+

@@ -63,6 +63,9 @@ export function klientPracy(S) {
 
   jk.praca = function (o) {
     o = typeof o === 'string' ? { ktora: o } : o || {};
+    // literówka w polu („poczatki”) inaczej przechodzi cicho i narzędzie startuje puste
+    var znam = ['nazwa', 'poczatek', 'opis', 'format', 'czyta', 'widok', 'ktora'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; });
+    if (obce.length) blad('jk.praca: nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
     var P = { klucz: null, stan: null, nazwa: null, opis: {}, laczy: [], krokow: 0, cofnietych: 0 }, sl = [], w = 0, lot = 0, brudne = false, odnawia = false, powtorz = [], ktora = 0, wolno = true, spytam = 0, pytam = false;
     function mow(i) { var przed = odpowiada; odpowiada = !i.moja; sl.slice().forEach(function (f) { try { f(P.stan, i); } catch (x) { blad(x); } }); odpowiada = przed; }
     // maszyna (zegar, symulacja) rusza pracę z jednego okna naraz: dwa okna na jeden świat nie puszczają go dwa razy szybciej. Komu Jaskinia
