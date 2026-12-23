@@ -195,3 +195,8 @@ test('ZO19. „Pod ręką” odróżnia rzeczy z jednej listy (imię albo numer)
   assert.deepEqual(n.filter((x) => /^(Drzewa|Dąb)/.test(x)), ['Drzewa', 'Drzewa 1', 'Drzewa 2', 'Dąb']);
   assert.deepEqual(n.filter((x) => /^\d+(,\d+)?$/.test(x)), ['3', '1', '0,5', '20', '1', '1', '0']); // długość listy, trzy wysokości, długość drugiej, numer rzeczy bez opisu, zero
 });
+
+test('ZO20. umowa radzi trzymać w stanie samą wartość rzeczy wybranej, nie tylko jej id, i dalej jest krótka', () => {
+  const u = UMOWA_PRACY.join('\n');
+  assert.match(u, /wybrane[^\n]*samą wartość[^\n]*kolor: "#rrggbb"[^\n]*nie tylko id/); assert.ok(u.length < 7000, String(u.length));
+});
