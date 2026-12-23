@@ -338,7 +338,7 @@ function rysuj(t) {
   if (!zywe && !(ruch && t - ostatnia > .045)) return; ostatnia = t; zywe = false;
   C.setTransform(1, 0, 0, 1, 0, 0); C.drawImage(warstwa, 0, 0); C.setTransform(dpr, 0, 0, dpr, 0, 0); if (ruch) ruchWody(C, t);
   okruchy = okruchy.filter(o => t - o.t < .45); for (const o of okruchy) { const q = Math.max(0, t - o.t), z = o.z + 1.6 * q - 5 * q * q; C.globalAlpha = 1 - q / .45; pudlo(C, o.b, o.u + o.a * q, o.v + o.d * q, .09, z, z + .18); } C.globalAlpha = 1;
-  duch(C, t);
+  duch(C, t); if (inni.length) ludzie(C); if (gest) naBiezaco();
 }
 
 /* ---- co się dzieje z kolumną ---- */
@@ -418,8 +418,8 @@ function obszar(w) { // spójny obszar tego samego wierzchu na tej samej wysoko�
 }
 function wypelnij(w, naWierzch) { const t = performance.now() / 1000; for (const [u, v] of obszar(w)) wpisz(u, v, zmien(mapa[idx(u, v)], wybrany, naWierzch ? 'pedzel' : 'wypelnij'), t + Math.hypot(u - w.u, v - w.v) * .012); policz(); }
 function zamknij(opis, nazwy) {
+  if (P) { clearTimeout(zegarS); zegarS = 0; const ile = mapa.filter((k, i) => k !== gest.przed[i]).length; if (ile || nazwy) { wyslij(opis, nazwy); ostatnio = opis + ' (' + ile + ')'; stan(); } gest = null; return guziki(); }
   const zm = []; for (let i = 0; i < N * N; i++) if (gest.przed[i] !== mapa[i]) zm.push([i, gest.przed[i], mapa[i]]); gest = null;
-  if (zm.length && P) { ostatnio = opis + ' (' + zm.length + ')'; doSceny(opis, zm, nazwy); stan(); guziki(); return; }
   if (zm.length) { historia.push({ zm, opis, nazwy }); if (historia.length > 200) historia.shift(); cofniete.length = 0; ostatnio = opis + ' (' + zm.length + ')'; stan(); pamietaj(); } guziki();
 }
 function krok(z, d, ktory) {
@@ -431,34 +431,65 @@ function krok(z, d, ktory) {
 const cofnij = () => (P ? P.cofnij() : krok(historia, cofniete, 1)), ponow = () => (P ? P.ponow() : krok(cofniete, historia, 2));
 /* ---- jedna scena, wiele okien: mapa mieszka w Jaskini (jk.praca), a ten edytor jest jednym z okien na nią ----
    Kolumna to jeden wpis "x,y": litery klocków od dołu, więc dwie osoby budują naraz obok siebie i nic nie ginie. Kamera i pędzel należą do okna.
-   Poza Jaskinią (P puste) edytor działa jak dotąd, z własną historią. */
-let P = null; const kl = i => i % N + ',' + (i / N | 0), KLOCKI_SLOWA = Object.fromEntries(KLOCKI.map(k => [k[0], k[1]]));
+   Czego edytor w scenie nie zna (mieszkańcy, pora dnia), tego nie rusza. Poza Jaskinią (P puste) działa jak dotąd, z własną historią. */
+let P = null, zPamieci = null, inni = []; const kl = i => i % N + ',' + (i / N | 0), KLOCKI_SLOWA = Object.fromEntries(KLOCKI.map(k => [k[0], k[1]]));
+const znane = k => [...String(k || '')].filter(l => K_[l]).slice(0, MAX).join('');
 const kolumnyZ = m => { const o = {}; m.forEach((k, i) => { if (k) o[kl(i)] = k; }); return o; };
-function doSceny(opis, zm, nazwy) { P.zmien(opis, s => { for (const [i, , po] of zm) { if (po) s.kolumny[kl(i)] = po; else delete s.kolumny[kl(i)]; } if (nazwy) s.nazwa = nazwa; }); }
+function naMape(s) { // scena w dowolnym zapisie; null: jeszcze pusta
+  if (s && s.kolumny) return Array.from({ length: N * N }, (_, i) => znane(s.kolumny[kl(i)]));
+  return s && s.mapa && s.mapa.wiersze ? rozpakuj(s.mapa).m : null;
+}
+function naKolumny(s) { // dawny zapis (całe wiersze) staje się kolumnami raz, a litery, których ten edytor nie zna, zostają
+  if (s.kolumny) return; const o = {}, d = s.mapa; if (d && Array.isArray(d.wiersze)) d.wiersze.forEach((r, y) => String(r).trim().split(/\s+/).forEach((k, x) => { if (k !== '.') o[x + ',' + y] = k; })); else Object.assign(o, kolumnyZ(wyspa(START)));
+  if (d && d.nazwa && (!s.nazwa || s.nazwa === 'Wyspa')) s.nazwa = String(d.nazwa); s.kolumny = o; delete s.mapa; delete s.v; delete s.widok;
+}
+function wyslij(opis, nazwy) { // do sceny idzie tylko to, co zmieniło się od ostatniego wysłania; jedno pociągnięcie to jeden krok
+  const byl = gest.wyslane || gest.przed, zm = []; for (let i = 0; i < N * N; i++) if (byl[i] !== mapa[i]) { zm.push([kl(i), mapa[i]]); if (gest.wyslane) byl[i] = mapa[i]; }
+  if (zm.length || nazwy) P.zmien(opis, s => { naKolumny(s); for (const [k, po] of zm) { if (po) s.kolumny[k] = po; else delete s.kolumny[k]; } if (nazwy) s.nazwa = nazwa; });
+}
+let zegarS = 0; // w trakcie pociągnięcia inni widzą je, gdy powstaje. Pierwsze 300 ms czeka: tyle ma drugi palec, żeby zamienić je w szczypanie
+function naBiezaco() { if (!P || zegarS || !gest || !gest.wyslane) return; zegarS = setTimeout(() => { zegarS = 0; if (gest && gest.wyslane) wyslij(nazwaGestu()); }, Math.max(60, 310 - (performance.now() - gest.od))); }
+const nazwaGestu = () => gest.teren ? (gest.teren > 0 ? 'usypano wzgórze' : 'wykopano dolinę') : gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa;
 function zeSceny(s, info) {
-  if (!s) return; if (!s.kolumny) { const stara = s.mapa && s.mapa.wiersze ? rozpakuj(s.mapa) : null; // praca sprzed wspólnej sceny albo zupełnie nowa
-    P.samo(q => { q.kolumny = kolumnyZ(stara ? stara.m : mapa); if (stara) { q.nazwa = q.nazwa && q.nazwa !== 'Wyspa' ? q.nazwa : stara.nazwa; delete q.mapa; delete q.v; delete q.widok; } }); return; }
-  nazwa = String(s.nazwa || 'Wyspa').slice(0, 60); if (info.moja && !info.start) { guziki(); return; }
-  const t = performance.now() / 1000, spada0 = ruch && !info.start && !info.calosc; let ile = 0;
+  if (!s) return; if (!s.kolumny) P.samo(naKolumny);
+  nazwa = String(s.nazwa || (s.mapa || {}).nazwa || 'Wyspa').slice(0, 60); if (info.moja && !info.start) return guziki();
+  const m = naMape(s) || (info.start ? mapa : wyspa(START)), t = performance.now() / 1000, spadaja = ruch && !info.start && !info.calosc; let ile = 0;
   for (let i = 0; i < N * N; i++) {
-    const po = [...String(s.kolumny[kl(i)] || '')].filter(l => K_[l]).slice(0, MAX).join(''), byl = gest ? gest.przed[i] : mapa[i]; if (po === byl) continue; ile++;
-    if (gest) { const mojaReka = mapa[i] !== gest.przed[i]; gest.przed[i] = po; if (mojaReka) continue; } // ręka jest w środku pociągnięcia: cudze wchodzi pod nią
-    if (spada0) wpisz(i % N, i / N | 0, po, t); else mapa[i] = po;
+    const po = m[i], byl = gest ? (gest.wyslane || gest.przed)[i] : mapa[i]; if (po === byl) continue; ile++;
+    if (gest) { const mojaReka = mapa[i] !== byl; if (gest.wyslane) gest.wyslane[i] = po; gest.przed[i] = po; if (mojaReka) continue; } // ręka jest w środku pociągnięcia: cudze wchodzi pod nią
+    if (spadaja && ile < 400) { if (po.length >= mapa[i].length) spada.set(i, t); } mapa[i] = po;
   }
-  if (ile || info.start) { policz(); brudne = true; if (!info.start && !info.moja) { ostatnio = info.krok ? (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + info.krok : ostatnio; } if (samo && ustawiony) cala(true); stan(); } guziki();
+  if (ile || info.start) { policz(); brudne = true; if (!info.start && info.krok) ostatnio = (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + info.krok; if (samo && ustawiony) cala(true); stan(); } guziki();
 }
 async function wejdzNaScene() {
   if (typeof jk === 'undefined' || !jk.praca) return;
-  P = await jk.praca({ nazwa: 'Mapa', format: 'mapa-klockow/2', poczatek: { format: 'mapa-klockow/2', nazwa: 'Wyspa', rozmiar: N, klocki: KLOCKI_SLOWA }, opis: { nazwa: { nazwa: 'Nazwa mapy' }, kolumny: { nazwa: 'Klocki' }, rozmiar: { nazwa: 'Rozmiar' } }, widok: {} });
-  const w = P.widok || {}; if (w.a) { gotowe = false; if ([0, 1, 2, 3].includes(w.obrot)) obrot = w.obrot; if (!w.samo) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } if (K_[w.wybrany]) wybierz(w.wybrany); gotowe = true; }
-  P.na(zeSceny);
+  P = await jk.praca({ nazwa: 'Mapa', format: 'mapa-klockow/2', czyta: ['mapa-klockow/2'], poczatek: { format: 'mapa-klockow/2', nazwa: 'Wyspa', rozmiar: N, klocki: KLOCKI_SLOWA }, opis: { nazwa: { nazwa: 'Nazwa mapy' }, kolumny: { nazwa: 'Klocki' }, rozmiar: { nazwa: 'Rozmiar' } } });
+  const w = P.widok, pusta = !naMape(P.stan); if (w.a) { gotowe = false; if ([0, 1, 2, 3].includes(w.obrot)) obrot = w.obrot; if (!w.samo) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } if (K_[w.wybrany]) wybierz(w.wybrany); gotowe = true; }
+  P.na(zeSceny); P.naObecnych(l => { inni = l.filter(o => o.x); zywe = true; }); if (zPamieci) zeStarej(zPamieci, pusta); zPamieci = null;
+}
+function zeStarej(d, pusta) { // mapa, którą ta karta pamiętała, zanim mapy zamieszkały w Jaskini: nowej scenie daje treść, a obok istniejącej tylko mówi, że jest
+  let r; try { r = rozpakuj(d.mapa); } catch { return; } const m = naMape(P.stan); if (m && m.every((k, i) => k === r.m[i])) return;
+  const wez = () => { P.zmien('Twoja mapa z tej przeglądarki', s => { naKolumny(s); s.kolumny = kolumnyZ(r.m); s.nazwa = r.nazwa; }); zeSceny(P.stan, { calosc: true }); };
+  if (pusta) wez(); else if (!P.widok.stara) { P.patrz({ stara: 1 }); mow('Ta przeglądarka pamięta też Twoją mapę „' + r.nazwa + '” sprzed wspólnej sceny.', ['Pokaż ją', wez], 12000); }
+}
+/* Kto jest na tej wyspie teraz: postacie z okien gry i ręce innych edytorów. W scenie tego nie ma, bo to znika razem z nimi. */
+function ludzie(c) {
+  const lista = []; for (const o of inni) { const x = o.x; if (Array.isArray(x.npc)) for (const [n, b, px, py, pz] of x.npc) lista.push([px, py, pz, n, b]); if (x.p) lista.push([x.p[0], x.p[1], x.p[2], x.n || o.imie || o.kto, x.b || '#ffffff', true]); else if (x.r) lista.push([x.r[0] + .5, x.r[1] + .5, null, o.imie || (o.kto === 'ja' ? '' : o.kto), '#ffffff', false, true]); }
+  const m = N - 1; for (const [px, py, pz, n, b, zywy, reka] of lista) {
+    if (!(px >= 0 && py >= 0 && px <= N && py <= N)) continue; const [u, v] = obrot === 0 ? [px, py] : obrot === 1 ? [m + 1 - py, px] : obrot === 2 ? [m + 1 - px, m + 1 - py] : [py, m + 1 - px], j = Math.min(m, v | 0) * N + Math.min(m, u | 0), z = pz ?? lustro[j], x = X(u, v), y = Y(u, v, z), r = Math.max(3, ka * .3);
+    c.globalAlpha = widac(u, v, z + 1.1) ? 1 : .35;
+    if (reka) { c.strokeStyle = b; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, r * 1.5, r * .75, 0, 0, 7); c.stroke(); }
+    else { c.fillStyle = 'rgba(10,14,30,.3)'; c.beginPath(); c.ellipse(x, y, r, r * .5, 0, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.roundRect(x - r * .62, y - r * 2.6, r * 1.24, r * 2.5, r * .5); c.fill(); c.fillStyle = '#f3dcc4'; c.beginPath(); c.arc(x, y - r * 3.1, r * .72, 0, 7); c.fill(); if (zywy) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); } }
+    if (n && ka > 7) { c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center'; const s = String(n).slice(0, 18), w = c.measureText(s).width + 10, g = y - (reka ? r * 1.6 : r * 4.2); c.fillStyle = 'rgba(12,16,32,.72)'; c.beginPath(); c.roundRect(x - w / 2, g - 13, w, 16, 8); c.fill(); c.fillStyle = '#fff'; c.fillText(s, x, g - 1); }
+    c.globalAlpha = 1;
+  }
 }
 function calosc(m, opis, n = 'Wyspa') { const nazwy = [nazwa, n]; gest = { przed: mapa }; mapa = m; nazwa = n; spada.clear(); policz(); zamknij(opis, nazwy); brudne = true; }
 
 /* ---- mysz i klawisze ---- */
 const gdzie = e => { const r = plotno.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function zacznij(x, y, prawy, luz = 6) { // ręka zaczyna budować w tym miejscu
-  const w = celuj(x, y), t = teren(); gest = { przed: mapa.slice(), ruszone: new Set(), zd: !t && (prawy || narz === 'gumka'), ost: [x, y], od: performance.now() };
+  const w = celuj(x, y), t = teren(); gest = { przed: mapa.slice(), wyslane: P && mapa.slice(), ruszone: new Set(), zd: !t && (prawy || narz === 'gumka'), ost: [x, y], od: performance.now() };
   if (t) { trzyma = null; const f = Float32Array.from(mapa, grunt); Object.assign(gest, { teren: prawy ? -t : t, kres: w, f, f0: f.slice(), h: Int8Array.from(f), stoi: mapa.map(k => /[dc]/.test(k)) }); if (w) rzezb(w, .8); return; }
   if (!gest.zd && narz === 'wypelnij') { if (w) wypelnij(w, naWierzch); zamknij('wypełniono klockiem ' + K_[wybrany].nazwa); return; }
   if (w) trzyma = { x, y, luz, k: kadr(), w: srodek(w, gest.zd) }; maluj(x, y, w);
@@ -478,7 +509,7 @@ function rusz(e) {
   if (gest && !blisko(x, y)) { trzyma = null; const [a, b] = gest.ost, n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / (ka * .45))); for (let q = 1; q <= n; q++) maluj(a + (x - a) * q / n, b + (y - b) * q / n); gest.ost = [x, y]; }
   kursor = gest ? wskaz(x, y, gest.przed) : celuj(x, y); zywe = true;
 }
-function pusc() { if (przesuw) { przesuw = null; pole.classList.remove('ciagnie'); pamietaj(); } else if (gest) zamknij(gest.teren ? (gest.teren > 0 ? 'usypano wzgórze' : 'wykopano dolinę') : gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa); zywe = true; }
+function pusc() { if (przesuw) { przesuw = null; pole.classList.remove('ciagnie'); pamietaj(); } else if (gest) zamknij(nazwaGestu()); zywe = true; }
 function podnies(x, y) { if (gest && gest.kres && !gest.teren) trzyma = { x, y, luz: trzyma ? trzyma.luz : 6, k: kadr(), w: gest.kres }; pusc(); }
 plotno.addEventListener('pointermove', rusz);
 plotno.addEventListener('pointerup', e => { const [x, y] = gdzie(e); if (e.pointerType === 'touch') return palecWGore(e.pointerId, x, y); podnies(x, y); rusz(e); });
@@ -629,8 +660,9 @@ function oddajPamieci() {
   popros({ type: 'remember', state: { v: 1, mapa: zapis(), widok: { u: y + x / 2, v: y - x / 2, a: cel.a, obrot, samo, teren: rozmT }, wybrany, narz, rozm, panel: { r: +BOK.dataset.jkRozmiar || 0, z: BOK.hasAttribute('data-jk-zwiniety') } }, ...(nowa ? { nowa } : {}) }).then(() => { brakPam = false; }, e => { if (nowa) zaczeta = true; if (!brakPam) mow('Jaskinia nie zapamiętała mapy: ' + e.message + '.'); brakPam = true; });
 }
 function przywroc(d) { // zwraca false, gdy stan jest nieznany: wtedy zostaje wyspa na start
+  if (P) { if (d && d.mapa) zeStarej(d, false); return false; } if (typeof jk !== 'undefined' && jk.praca && d && d.mapa) { zPamieci = d; return false; }
   if (!d || d.v !== 1 || !d.mapa || ruszone) return false;
-  if (P) { if (P.krokow || P.stan && P.stan.zeStarej) return false; try { const r = rozpakuj(d.mapa); P.zmien('Twoja mapa z poprzedniego razu', s => { s.kolumny = kolumnyZ(r.m); s.nazwa = r.nazwa; s.zeStarej = true; }); zeSceny(P.stan, { calosc: true }); return true; } catch { return false; } }
+
   try { const r = rozpakuj(d.mapa), w = d.widok || {}; gotowe = false; mapa = r.m; nazwa = r.nazwa; obrot = [0, 1, 2, 3].includes(w.obrot) ? w.obrot : 0; spada.clear(); policz();
     // stan sprzed pola samo: widok, którego ręka nie ruszyła, poznaję po liczbach, które dawało dawne „pokaż całość”
     const sam = w.samo ?? (Math.abs(w.u - w.v) < .001 && Math.abs(w.u - (N / 2 - 1.2 - 26 / w.a)) < .01);
