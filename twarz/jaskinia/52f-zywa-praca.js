@@ -210,7 +210,7 @@ async function zywaWiadomosc(e, d) {
     await zywaSerce();
     const e0 = LIVE.get(e.id);
     if (!e0) return;
-    if (d.co === 'dotyk') { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
+    if (d.co === 'dotyk') { if (!rekaWOknie(e0)) return; ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
     if (d.co === 'otworz') {
       if (d.ktora === 'pod-reka') { e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       const p = await zywaOtworz(e0, d);

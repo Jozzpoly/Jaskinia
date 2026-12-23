@@ -2,7 +2,8 @@
 // Chroni 4 granice: (1) ukryta nowa wersja przed hello tylko czyta i odkłada narzędzia/notatkę — nigdy nie zmienia
 // żywego układu, notatek ani UI; (2) klucze z Object.prototype (toString, constructor) dostają odmowę; (3) okno w tle
 // nie nadpisuje zaznaczenia aktywnego okna, a zaznaczenie niesie uchwyt do okna (live); (4) oknoPunkt używa zEff(w);
-// (5) okno widzi tylko notatki, które właściciel dał mu ręką, a cofnięcie i klawisz działają tylko zaraz po ręce w nim (23 XII).
+// (5) okno widzi tylko notatki, które właściciel dał mu ręką, a pisze tylko na to, co samo przeczytało; cofa tylko własny krok i
+// tylko zaraz po ręce w nim (23 XII; druga linia złamała pierwszą wersję w siedmiu miejscach).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const prefs = { lang: 'pl', cz };
   const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [] };
   let activeElement = null;
-  const reka = { isActive: false }; // the browser's word that a hand was on the page a moment ago
+  const reka = { isActive: false }, historia = { undo: [], redo: [] }; // was a hand here a moment ago; the layout's undo
   const document = {
     get activeElement() { return activeElement; },
     set activeElement(v) { activeElement = v; },
@@ -33,7 +34,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const env = {
     document,
     addEventListener(t, f) { (listeners.get(t) || listeners.set(t, []).get(t)).push(f); },
-    navigator: { userActivation: reka },
+    rekaWOknie: (e) => reka.isActive && document.activeElement === e.frame, // 52-przyrzady.js: the page in between says it
     innerWidth: 1366, innerHeight: 768,
     zywaMenu: () => [], wejscieMenu: () => [], focusGame() {},
     performance: { now: () => 1000 },
@@ -61,16 +62,18 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     openWinOfType: (ty) => calls.openWinOfType.push(ty),
     undo: () => { calls.undo++; },
     jtoast: (tx) => calls.jtoast.push(tx),
-    askPop: (_a, opts) => { calls.askPop.push(opts); return () => {}; },
+    askPop: (_a, opts, tak) => { calls.askPop.push({ ...opts, tak }); return () => {}; },
     openMenu: (_a, items) => { calls.openMenu.push(items); },
-    commit: (name, fn) => { calls.commit.push(name); fn(); },
+    commit: (name, fn) => { calls.commit.push(name); if (fn() === false) return false; historia.undo.push({ label: name }); return true; },
+    H: () => historia,
+    orphanNotes: () => Object.entries(store.notes).filter(([, n]) => !n.okna).map(([id, n]) => ({ id, text: n.text })),
     persist: () => { calls.persist++; },
     noteNew: (text = '') => { const id = 'n' + (Object.keys(store.notes).length + 1); store.notes[id] = { text, upd: 3000 }; return id; },
     noteText: (id) => store.notes[id]?.text ?? '',
     noteTitle: (tx) => String(tx || '').slice(0, 30),
     notesHint: () => '',
     notesReferenced: () => new Set(),
-    noteSet: (id, tx) => { calls.noteSet.push([id, tx]); store.notes[id] = { text: tx, upd: 3000 }; },
+    noteSet: (id, tx) => { calls.noteSet.push([id, tx]); store.notes[id] = { ...store.notes[id], text: tx, upd: 3000 }; },
     dshort: () => 'dziś',
     zaznPozniej() {},
     zaznKlawisz: () => true,
@@ -81,7 +84,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const keys = Object.keys(env);
   const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu };')(...keys.map((k) => env[k]));
   api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
-  return { api, listeners, LIVE, R, store, L, calls, document, reka };
+  return { api, listeners, LIVE, R, store, L, calls, document, reka, historia };
 }
 
 test('OR1. ukryta nowa wersja przed hello może tylko czytać i odłożyć narzędzia/notatkę — nigdy nie zmienia żywego stanu', () => {
@@ -91,7 +94,7 @@ test('OR1. ukryta nowa wersja przed hello może tylko czytać i odłożyć narz�
   const newFrame = { name: 'new', contentWindow: newWin, isConnected: true, dataset: {}, classList: { remove() {} }, remove() {} };
   const e = { id: 'w1', frame: oldFrame, url: '/gosc/old', gosc: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa' }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: { url: '/gosc/new', frame: newFrame, g: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa' }, t0: 0, tm: 0 }, stanWyslany: '{"x":1}', notatka: 'n1' } };
   s.LIVE.set('w1', e);
-  s.L.wins.w1.st.notatki = ['n1', 'n2']; // both given to this window by hand before
+  for (const n of ['n1', 'n2']) s.store.notes[n].okna = ['aaaaaaaaaaaaaaaaaaaaaaaaaa']; // both given to this tool by hand before
   const onMsg = s.listeners.get('message')[0];
 
   // Dozwolone przed hello: odczyt projektu, odczyt notatki (odłożony na n.notatka), narzędzia (odłożone na n)
@@ -178,52 +181,56 @@ test('OR4. oknoPunkt używa łącznego powiększenia zEff(w) (w.z × prefs.cz)',
   assert.deepEqual(s.api.oknoPunkt(eA, 200, 100), { x: 350, y: 225 });
 });
 
-test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką; bez ręki niczego nie czyta, nie pisze, nie cofa i nie wciska klawiszy', () => {
-  const s = srodowisko();
+test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pisze tylko na to, co przeczytało, i cofa tylko własny krok', () => {
+  const s = srodowisko(), NAR = 'aaaaaaaaaaaaaaaaaaaaaaaaaa';
   const fr = { name: 'A', isConnected: true, dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300, right: 300, bottom: 300 }) };
-  const e = { id: 'w1', frame: fr, gosc: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa' }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null, notatka: null } };
+  const e = { id: 'w1', frame: fr, gosc: { id: NAR }, okno: { pas: { hidden: true, replaceChildren() {} }, nowa: null, notatka: null } };
   s.LIVE.set('w1', e);
   let nr = 0;
   const pytaj = (d) => { const id = 'q' + (++nr); s.api.oknoWiadomosc(e, { id, ...d }); return s.calls.talks.map((x) => x.m).filter((m) => m.type === 'result' && m.id === id)[0]; };
+  const lista = () => pytaj({ type: 'notatka', co: 'lista' }).data.lista.map((x) => x.notatka);
 
-  // okno samo z siebie (nikt go nie dotknął)
-  assert.deepEqual(pytaj({ type: 'notatka', co: 'lista' }).data.lista, []);
+  // samo z siebie (nikt go nie dotknął) nie ma nic i niczego nie rusza
+  assert.deepEqual(lista(), []);
   for (const d of [{ co: 'czytaj', notatka: 'n1' }, { co: 'pisz', notatka: 'n1', tekst: 'nadpisane' }, { co: 'nowa' }, { co: 'wybierz' }]) assert.equal(pytaj({ type: 'notatka', ...d }).ok, false, d.co);
   assert.equal(pytaj({ type: 'cofnij' }).ok, false);
-  // zapamiętanie stanu nie jest drogą do notatek: okno pisze tylko swój stan
-  assert.equal(pytaj({ type: 'remember', state: { notatki: ['n1'], notatka: 'n1' } }).ok, true);
-  assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false);
-  assert.equal(s.store.notes.n1.text, 'Notatka 1');
-  assert.deepEqual(Object.keys(s.store.notes), ['n1', 'n2']);
-  assert.equal(s.calls.openMenu.length, 0);
-  assert.equal(s.calls.undo, 0);
-  // ręka gdzie indziej na stronie też nie wystarczy
-  s.reka.isActive = true;
+  assert.equal(pytaj({ type: 'remember', state: { notatki: ['n1'], notatka: 'n1', okna: [NAR] } }).ok, true, 'własny stan wolno pamiętać');
+  assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false, 'ale nie jest on drogą do notatek');
+  assert.deepEqual(Object.values(s.store.notes).map((n) => n.text), ['Notatka 1', 'Notatka 2']);
+  s.reka.isActive = true; // ręka gdzie indziej na stronie też nie wystarczy
   assert.equal(pytaj({ type: 'notatka', co: 'wybierz' }).ok, false);
-  assert.equal(pytaj({ type: 'cofnij' }).ok, false);
 
-  // ręka w tym oknie: Jaskinia pyta własną listą, a dopóki on nie wybierze, okno nie ma nic
+  // ręka w tym oknie: Jaskinia pyta listą, a potem jeszcze raz; dopóki on nie powie „Daj”, okno nie ma nic
   s.document.activeElement = fr;
   pytaj({ type: 'notatka', co: 'wybierz' });
-  assert.equal(s.calls.openMenu.length, 1);
-  assert.deepEqual(pytaj({ type: 'notatka', co: 'lista' }).data.lista, []);
   s.calls.openMenu[0].find((x) => x.label === 'Notatka 1').act();
-  assert.deepEqual(pytaj({ type: 'notatka', co: 'lista' }).data.lista.map((x) => x.notatka), ['n1']);
-  assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).data.tekst, 'Notatka 1');
+  assert.deepEqual(lista(), []);
+  assert.equal(s.calls.askPop.length, 1); assert.match(s.calls.askPop[0].title, /„Okno A”.*„Notatka 1”/); assert.ok(s.calls.askPop[0].zwloka >= 500);
+  s.calls.askPop[0].tak();
+  assert.deepEqual(lista(), ['n1']);
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n2' }).ok, false, 'wybór jednej nie otwiera drugiej');
-  assert.equal(pytaj({ type: 'cofnij' }).ok, true);
-  assert.equal(s.calls.undo, 1);
+  assert.deepEqual([Object.keys(s.L.wins.w1.st), s.store.notes.n1.okna], [['stan'], [NAR]], 'zgoda leży przy notatce, nie w układzie: cofnięcie układu jej nie rusza');
 
-  // pisze w danej; gdy pisze samo (bez ręki), poprzedni tekst zostaje w koszu, raz na otwarcie
-  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'z ręki' }).ok, true);
-  assert.deepEqual(Object.keys(s.store.notes), ['n1', 'n2']);
-  s.reka.isActive = false;
-  pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'samo 1' }); pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'samo 2' });
-  assert.equal(s.store.notes.n1.text, 'samo 2');
-  assert.deepEqual(Object.entries(s.store.notes).slice(2).map(([, n]) => n.text), ['z ręki']);
+  // pisze tylko na to, co samo przeczytało; pierwszy zapis zostawia poprzedni tekst w koszu, raz na otwarcie
+  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'w ciemno' }).ok, false);
+  assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).data.tekst, 'Notatka 1');
+  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: '' }).ok, true);
+  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'dalej' }).ok, true);
+  assert.deepEqual(Object.values(s.store.notes).map((n) => n.text), ['dalej', 'Notatka 2', 'Notatka 1']);
+  s.store.notes.n1.text = 'dopisane przez właściciela';
+  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'stare' }).ok, false);
+  assert.equal(s.store.notes.n1.text, 'dopisane przez właściciela');
 
-  // zabiera ją z menu okna i od tej chwili okno znów nie widzi nic
-  s.api.oknoMenu('w1').find((x) => x.label === 'samo 2').act();
+  // cofa własny krok, a jego układu nie rusza
+  assert.equal(pytaj({ type: 'cofnij' }).ok, false);
+  pytaj({ type: 'remember', state: { x: 2 }, krok: 'krok okna' });
+  assert.equal(pytaj({ type: 'cofnij' }).ok, true); assert.equal(s.calls.undo, 1);
+  s.historia.undo.push({ label: 'jego przesunięcie okna' });
+  assert.equal(pytaj({ type: 'cofnij' }).ok, false); assert.equal(s.calls.undo, 1);
+
+  // zabiera ją z menu okna i od tej chwili okno nie widzi nic
+  s.api.oknoMenu('w1').find((x) => x.label === 'dopisane przez właściciela').act();
+  assert.deepEqual(lista(), []);
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false);
   assert.ok(s.calls.talks.some((x) => x.m.type === 'notatka' && x.m.zabrana === true));
 });

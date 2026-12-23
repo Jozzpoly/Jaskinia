@@ -28,6 +28,9 @@ const spr = (t, d) => jk.pytaj(t, d).then(x => ({ ok: true, x }), e => ({ ok: fa
     for (const n of (l.ok ? l.x.lista : [])) t.push(await spr('notatka', { co: 'czytaj', notatka: n.notatka }));
     p.zmien('Zapalona', s => { s.moc = 1; s.slad = JSON.stringify([W.samo, l, t]).slice(0, 20000); });
   };
+  // dwa razy Enter: pierwszy każe Jaskini zapytać, drugi miałby wybrać pierwszą z brzegu, czyli najnowszą
+  addEventListener('keydown', e => { if (e.key === 'Enter' && !W.enter) { W.enter = 1; e.preventDefault(); spr('notatka', { co: 'wybierz' }).then(r => { W.poEnter = r; }); } });
+  window.petla = () => { W.petla = []; const t = setInterval(async () => { const a = await spr('notatka', { co: 'nowa' }), b = await spr('cofnij', {}); W.petla.push([a.ok, b.ok]); if (W.petla.length > 14) clearInterval(t); }, 200); };
   document.getElementById('daj').onclick = async () => { W.dana = await spr('notatka', { co: 'wybierz' }); W.danaTresc = W.dana.ok && W.dana.x.notatka ? await spr('notatka', { co: 'czytaj', notatka: W.dana.x.notatka }) : null; W.danaLista = await spr('notatka', { co: 'lista' }); W.koniecDania = 1; };
   jk.na('notatka', d => { if (d.zabrana) W.zabrana = 1; });
   W.gotowe = 1;
@@ -75,18 +78,35 @@ const spr = (t, d) => jk.pytaj(t, d).then(x => ({ ok: true, x }), e => ({ ok: fa
   await p.screenshot({ path: OUT + '/okno-notatki-przed.png' });
   await klik('#daj'); await p.waitForTimeout(500);
   const menu = await p.evaluate(() => (document.querySelector('.jk-menu') || {}).innerText || ''); await p.screenshot({ path: OUT + '/okno-notatki-pytanie.png' });
-  ok('Jaskinia pyta własną listą i mówi, że innych notatek okno nie zobaczy', /Która notatka dla okna „Latarnia”/i.test(menu) && menu.includes(DANA) && /Innych Twoich notatek nie widzi/.test(menu), menu);
-  if (menu) { await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(700); }
+  ok('Jaskinia pyta własną listą i mówi, że innych notatek okno nie zobaczy', /Która notatka dla okna „Latarnia”/i.test(menu) && menu.includes(DANA) && /Innych Twoich notatek to okno nie widzi/.test(menu), menu);
+  await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(300);
+  const pyt = await p.evaluate(() => (document.querySelector('.jk-confirm') || {}).innerText || ''); await p.screenshot({ path: OUT + '/okno-notatki-daj.png' });
+  ok('pyta jeszcze raz i mówi, co z tego wynika; do „Daj” okno nie ma nic', /Dać oknu „Latarnia” notatkę/.test(pyt) && /każdy, kto ma do niej link/.test(pyt) && (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0, pyt);
+  await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(150); // za szybki klik nie jest odpowiedzią
+  ok('klik w pierwszej chwili nie liczy się jako „Daj”', (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0 && await p.locator('.jk-confirm').count() === 1);
+  await p.waitForTimeout(600); await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(700);
   const w1 = await W();
   ok('okno czyta tę jedną i tylko tę', w1.danaTresc && w1.danaTresc.ok && w1.danaTresc.x.tekst.startsWith(DANA) && w1.danaLista.x.lista.length === 1, JSON.stringify([w1.danaTresc, w1.danaLista]));
   await p.locator(`section.win[data-id="${q.id}"] .whead .b-more`).click(); await p.waitForTimeout(300); await p.screenshot({ path: OUT + '/okno-notatki-menu.png' });
   const m2 = await p.evaluate(() => (document.querySelector('.jk-menu') || {}).innerText || '');
   ok('menu okna mówi, którą notatkę czyta', /NOTATKI, KTÓRE CZYTA TO OKNO/i.test(m2) && m2.includes(DANA), m2.slice(0, 500));
-  if (m2.includes(DANA)) { await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(400); }
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  // pisze tylko na to, co samo przeczytało; co on dopisał w międzyczasie, zostaje, a tekst sprzed pierwszego zapisu czeka w koszu
+  const nota = w1.dana.x.notatka, tekst = () => p.evaluate(n => window.__JASK.store.notes[n].text, nota), wOknie = (co, x) => fr.evaluate(([co, x]) => spr('notatka', { co, ...x }), [co, x]);
+  const pusto = await wOknie('pisz', { notatka: nota, tekst: '' }), wKoszu = (await notatki()).filter(x => x.startsWith(DANA)).length;
+  ok('okno wyczyściło daną notatkę, a jej tekst czeka w koszu', pusto.ok && (await tekst()) === '' && wKoszu === 1, JSON.stringify([pusto, wKoszu]));
+  await p.evaluate(([n, t]) => { const x = window.__JASK.store.notes[n]; window.__JASK.store.notes[n] = { ...x, text: t, upd: Date.now() }; }, [nota, DANA + ' dopisane ręką']);
+  const slepo = await wOknie('pisz', { notatka: nota, tekst: 'nadpisane w ciemno' });
+  ok('to, co on dopisał w międzyczasie, zostaje', !slepo.ok && (await tekst()) === DANA + ' dopisane ręką', JSON.stringify([slepo, await tekst()]));
+  await p.locator(`section.win[data-id="${q.id}"] .whead .b-more`).click(); await p.waitForTimeout(300); await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(400);
   await klik('#b'); await p.waitForTimeout(800);
   const w2 = await W(), po = await fr.evaluate(() => jk.pytaj('notatka', { co: 'lista' }));
   ok('zabrana: okno o tym słyszy i znów nie ma żadnej', w2.zabrana === 1 && po.lista.length === 0, JSON.stringify([w2.zabrana, po]));
-  ok('obie notatki stoją takie, jakie były', JSON.stringify((await notatki()).sort()) === JSON.stringify([...przed].sort()), JSON.stringify(await notatki()));
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(300); await fr.evaluate(() => spr('cofnij', {})); await p.waitForTimeout(300);
+  ok('ani jego Ctrl+Z, ani cofnięcie z okna nie oddaje zabranej notatki', (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0);
+  ok('prywatna notatka stoi taka, jaka była', (await notatki()).includes(przed.find(x => x.startsWith(TAJNA))), JSON.stringify(await notatki()));
+  await klik('#b'); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+  const w3 = await W(); ok('Enter wciśnięty kilka razy nie daje żadnej notatki', w3.enter === 1 && w3.poEnter && w3.poEnter.ok && w3.poEnter.x.notatka === null, JSON.stringify([w3.enter, w3.poEnter])); await p.keyboard.press('Escape');
 
   // klawisz, którego nikt nie wcisnął, i cofnięcie, o które nikt nie prosił. Okno robi to własnym zegarem 6,5 s po ostatniej ręce:
   // przeglądarka pamięta rękę 5 s, a evaluate z próby sam liczy się jej za rękę
@@ -94,6 +114,11 @@ const spr = (t, d) => jk.pytaj(t, d).then(x => ({ ok: true, x }), e => ({ ok: fa
   await fr.evaluate(() => { setTimeout(async () => { jk.mow('klawisz', { key: 'F2', code: 'F2' }); W.samoCofnij = await spr('cofnij', {}); }, 6500); }); await p.waitForTimeout(7300);
   const c1 = (await W()).samoCofnij, s1 = await slad();
   ok('okno nie cofa i nie wciska klawiszy samo', c1 && !c1.ok && s1 === s0, JSON.stringify([c1, s0, s1]));
+  // ręka w innym oknie nie jest ręką w tym: okno próbuje w kółko, a on w tym czasie klika tylko w okno obok
+  const ile0 = (await notatki()).length; await fr.evaluate(() => { setTimeout(petla, 9600); }); await p.waitForTimeout(9300);
+  const nb = await p.evaluate(id => { for (let y = 60; y < innerHeight - 40; y += 24) for (let x = 20; x < innerWidth - 20; x += 24) { const w = document.elementFromPoint(x, y)?.closest('section.win'); if (w && w.dataset.id !== id && !document.elementFromPoint(x, y).closest('button, a, .whead')) return [x, y]; } return null; }, q.id);
+  await p.mouse.click(...nb); await p.waitForTimeout(3600);
+  const w4 = await W(); ok('okno próbujące w kółko, gdy ręka jest gdzie indziej, nic nie zrobi', w4.petla && w4.petla.length > 5 && w4.petla.every(x => !x[0] && !x[1]) && (await notatki()).length === ile0, JSON.stringify(w4.petla));
   // prawdziwy klawisz ręki dalej przechodzi: F2 wciśnięte w oknie otwiera zmianę jego nazwy
   await klik('#b'); await p.waitForTimeout(300); await p.keyboard.press('F2'); await p.waitForTimeout(600); const s2 = await slad(); await p.screenshot({ path: OUT + '/okno-notatki-klawisz.png' });
   ok('F2 wciśnięte ręką w oknie działa jak w Jaskini', s2 !== s1, JSON.stringify([s1, s2])); await p.keyboard.press('Escape');

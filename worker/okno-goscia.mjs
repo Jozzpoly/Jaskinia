@@ -25,9 +25,13 @@ const POZWOLENIA = 'fullscreen *; xr-spatial-tracking *; gamepad *; autoplay *; 
 const SKRYPT = '(function(){if(parent===window)return;var g=document.getElementById("g"),gotowe=false,czeka=[];'
   + 'function daj(){if(!document.hasFocus())return;g.focus();g.contentWindow.focus()}function oddaj(){daj();setTimeout(daj,60)}'
   + 'g.addEventListener("load",function(){gotowe=true;czeka.splice(0).forEach(function(d){g.contentWindow.postMessage(d,"*")});oddaj()});'
-  + 'addEventListener("message",function(e){if(e.source===g.contentWindow){var d=e.data,a=navigator.userActivation;if(d&&d.type==="skrot"&&d.co==="calosc"&&a&&!a.isActive)return;parent.postMessage(d,"*")}'
+  // reka: czy w TYM oknie była przed chwilą ręka (23 XII 2026). Twarz nie dowie się tego z document.activeElement: po kliknięciu
+  // prosto z ramki w ramkę przeglądarka dalej pokazuje pierwszą. Ta strona wie, bo przeglądarka budzi tylko ramkę, której
+  // dotknięto, i te nad nią. Stempel idzie na wierzch tego, co wpisało narzędzie, więc samo sobie ręki nie przyzna.
+  + 'function reka(){var a=navigator.userActivation;return !!(a&&a.isActive)}'
+  + 'addEventListener("message",function(e){if(e.source===g.contentWindow){var d=e.data;if(d&&d.type==="skrot"&&d.co==="calosc"&&navigator.userActivation&&!reka())return;if(d&&typeof d==="object")d.reka=reka();parent.postMessage(d,"*")}'
   + 'else if(e.source===parent){if(gotowe)g.contentWindow.postMessage(e.data,"*");else if(czeka.length<200)czeka.push(e.data)}});'
-  + 'addEventListener("keydown",function(e){var c=e.repeat?"":e.code==="Space"&&(e.ctrlKey||e.metaKey)?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;e.preventDefault();parent.postMessage({jaskinia:1,type:"skrot",co:c},"*")});'
+  + 'addEventListener("keydown",function(e){var c=e.repeat?"":e.code==="Space"&&(e.ctrlKey||e.metaKey)?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;e.preventDefault();parent.postMessage({jaskinia:1,type:"skrot",co:c,reka:reka()},"*")});'
   + 'addEventListener("focus",oddaj);})();';
 
 // Kod narzędzia osadzony stąd ma ?w=1: ten sam plik, ale adres mówi, że ramka już jest zamknięta (bez pętli przekierowań).

@@ -70,6 +70,10 @@ const SKRYPT = '(function(){if(window.__jkKlocki)return;window.__jkKlocki=1;var 
   + 'addEventListener("keydown",function(e){if(e.key!=="."||!(e.ctrlKey||e.metaKey)||e.altKey||e.repeat||parent===window)return;'
   + 'setTimeout(function(){if(e.defaultPrevented)return;if(document.pointerLockElement)document.exitPointerLock();'
   + 'parent.postMessage({jaskinia:1,type:"flag"},"*");},0);});'
+  // ręka weszła do tego okna (23 XII 2026): po kliknięciu prosto z innego okna twarz sama tego nie zobaczy, bo dla niej nic się
+  // nie rusza, i dalej brała poprzednie okno za używane (Ctrl+Z, F2 i zapis haczyka szły nie tam). Mysz budzi przeglądarkę przy
+  // naciśnięciu, palec przy puszczeniu, a czy ręka była naprawdę, stempluje strona pośrednia (okno-goscia.mjs).
+  + '["down","up"].forEach(function(n,i){addEventListener("pointer"+n,function(e){if(e.isTrusted&&!i==(e.pointerType=="mouse"))parent.postMessage({jaskinia:1,type:"dotyk"},"*")},true)});'
   // Ctrl+Spacja i Esc (16 XII 2026): klawisze okna wciśnięte w narzędziu wracają do twarzy (na cały ekran; koniec oglądania
   // cudzej wersji). Esc idzie tylko wtedy, gdy narzędzie samo go nie wzięło, a twarz słucha go tylko przy oglądaniu.
   + 'addEventListener("keydown",function(e){if(parent===window||e.repeat)return;var c=e.code==="Space"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey?"calosc":e.key==="Escape"?"wroc":"";if(!c)return;'

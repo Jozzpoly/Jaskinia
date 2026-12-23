@@ -70,14 +70,16 @@ function noteSet(id, text) {
   if (!id) return;
   const n = store.notes[id];
   if (n && n.text === text) return;
-  store.notes[id] = { text: String(text), upd: Date.now() };
+  store.notes[id] = { ...(n && n.okna ? { okna: n.okna } : {}), text: String(text), upd: Date.now() }; // okna: the tools he gave this note to (52d-okno-rzecz.js)
   persist();
 }
 function noteNew(text = '') { const id = uid('n'); store.notes[id] = { text, upd: Date.now() }; return id; }
+const narzedzieOkna = w => (w && w.st && w.st.gosc && typeof w.st.gosc.id === 'string' ? w.st.gosc.id : String(w && w.type).startsWith('g-') ? w.type.slice(2) : null); // which tool of the house runs in this window
 function notesIn(L0, out = new Set()) {
   for (const w of [...Object.values(L0.wins || {}), ...(L0.closed || []).map(c => c && c.win).filter(Boolean)]) {
     if (w.type === 'notatki' && w.st && w.st.note) out.add(w.st.note);
-    if (String(w.type).startsWith('g-') && w.st && Array.isArray(w.st.notatki)) for (const n of w.st.notatki) if (typeof n === 'string') out.add(n); // the notes he gave a window from the house (52d-okno-rzecz.js)
+    const nar = narzedzieOkna(w); // a tool's window: the notes he gave that tool, and the one the window says it shows (it may only name it: 52d-okno-rzecz.js)
+    if (nar) { if (w.st && w.st.stan && typeof w.st.stan.notatka === 'string') out.add(w.st.stan.notatka); for (const [id, n] of Object.entries((store && store.notes) || {})) if (Array.isArray(n.okna) && n.okna.includes(nar)) out.add(id); }
     if (w.type === 'sciana' && w.st && Array.isArray(w.st.notes)) for (const n of w.st.notes) if (n && n.id) out.add(n.id);
   }
   return out;
@@ -356,7 +358,7 @@ function legacyWrite() {
   const newer = Object.entries(obj(theirs.notes)).filter(([id, n]) => n && typeof n.text === 'string' && (store.notes[id] ? (n.upd || 0) > (store.notes[id].upd || 0) && n.text !== store.notes[id].text : (n.upd || 0) > since));
   if (newer.some(([id]) => store.notes[id])) makeBackup(t('z tej karty, przed notatkami ze starszej wersji'), null, store); // the text it replaces stays too
   const took = [];
-  for (const [id, n] of newer) { store.notes[id] = { text: n.text, upd: n.upd || Date.now() }; took.push(noteTitle(n.text) || t('notatka')); }
+  for (const [id, n] of newer) { store.notes[id] = { ...(store.notes[id] && store.notes[id].okna ? { okna: store.notes[id].okna } : {}), text: n.text, upd: n.upd || Date.now() }; took.push(noteTitle(n.text) || t('notatka')); }
   if (took.length) persist();
   return { notes: took, kept };
 }
