@@ -34,11 +34,27 @@ const CZAS_WYWOLANIA_MS = 30000;
 // wersja: liczba z odczytu albo napis "dowolna" (dom przyjmuje oba); do 17 XII schemat znał tylko liczbę, więc klient ze
 // ścisłym schematem nie wysłał łatki z wersja "dowolna" (Krzemień, przypomniał Muse).
 const TYP_POLA = { wersja: ['integer', 'string'], akt: 'integer', do: 'integer', publikuj: 'boolean', mimo_zmian: 'boolean', cechy: 'object', zmiany: 'object', zmien: 'object', rzeczy: 'array' };
+// Wyjątki typów pól dla konkretnych czasowników: np. w praca-zmien pole zmiany jest listą obiektów (nie obiektem jak w poloz),
+// a na/dodaj przyjmują dowolną wartość JSON (liczbę, obiekt, listę, tekst, null, true/false).
+const SCHEMAT_POLA = {
+  'praca-zmien': {
+    zmiany: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    na: {},
+    dodaj: {},
+    usun: { type: 'boolean' },
+    stan: { type: 'object', additionalProperties: true },
+    w: { type: 'integer' },
+    cofnij: { type: ['boolean', 'integer'] },
+  },
+};
+// Pola, których pusty napis albo null ma znaczenie (nie usuwamy ich przed wysłaniem): np. wyczyszczenie mowi="" albo cel=null.
+const ZACHOWAJ_PUSTE = { 'praca-zmien': new Set(['na', 'dodaj']) };
 // Pola pytań (GET): typ i jedno zdanie, co znaczą; we wszystkich drzwiach to samo. Nazwy biorą się z rejestru (adres drzwi), więc
 // pole spoza tej listy też trafia do schematu, tylko bez opisu. Do 16 XII 2026 schemat miał same napisy bez słowa wyjaśnienia,
 // a ile i pomin nie stały w nim wcale, więc agent ze ścisłym schematem nie miał jak doczytać listy (audyt Muse).
 const POLA_PYTAN = {
   id: 'identyfikator rzeczy (26 znaków)',
+  czesc: 'ścieżka w głąb stanu pracy jak w linku, np. "mieszkancy/:neon" albo "drzewa/:d3/x"',
   rodzaj: 'rodzaj z pokoleniem, np. slowo/1',
   rodzaje: 'kilka rodzajów po przecinku, np. slowo/1,gosc/1',
   obszar: 'identyfikator obszaru, z jaskinia_opis (część obszary)',
@@ -77,7 +93,33 @@ export const POMIJANE = {
   obejdz: 'tylko właściciel; budzi obserwatora faktów, czyli pisze do bazy w imieniu automatu',
 };
 
-const DRZWI = /drzwi:\s*(GET|POST)\s+(\/api\/[A-Za-z0-9/_-]+)(\?[^\s;,]*)?/;
+const DRZWI = /drzwi:\s*(GET|POST)\s+(\/api\/[A-Za-z0-9/_<>[\]-]+)(\?[^\s;,]*)?/;
+const ID_RZECZY = /^[0-9a-z]{26}$/;
+function sciezkaZParam(sciezka) {
+  const m = /^(\/api\/[A-Za-z0-9/_-]+\/)<id>(?:\[\/<czesc>\])?$/.exec(sciezka);
+  return m ? { prefiks: m[1], czesc: sciezka.includes('<czesc>') } : null;
+}
+// Człowiek podaje pracę linkiem (https://…/rzecz/<nazwa>-<id>~<narzędzie>/<część>), nie numerem, więc link w polu id znaczy to samo: numer i część
+// są w nim. Część podana osobno wygrywa z częścią z linku.
+export function pracaZLinku(id) {
+  const t = String(id ?? '').trim(), po = t.lastIndexOf('/rzecz/'), m = po < 0 && !/^[^/?#\s]+-[0-9a-z]{26}/.test(t) ? null : /^([^/?#\s]+)(?:\/([^?#]*))?(?:[?#].*)?$/.exec(po < 0 ? t : t.slice(po + 7)), kto = m && /(?:^|-)([0-9a-z]{26})(?:~.*)?$/.exec(m[1]);
+  if (!kto) return { id: t };
+  const czesc = (m[2] || '').split('/').filter(Boolean).map((k) => { try { return decodeURIComponent(k); } catch { return k; } }).join('/');
+  return { id: kto[1], ...(czesc ? { czesc } : {}) };
+}
+function kodujCzesc(czesc) {
+  const s = String(czesc ?? '').trim();
+  if (!s) return { ok: true, sciezka: '' };
+  if (/[\r\n\0?#\\]/.test(s)) return { ok: false, blad: 'czesc: nieprawidłowe znaki w ścieżce części' };
+  const kawalki = s.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  if (!kawalki.length) return { ok: true, sciezka: '' };
+  const wyj = [];
+  for (const k of kawalki) {
+    if (k === '.' || k === '..') return { ok: false, blad: 'czesc: segmenty "." i ".." są niedozwolone' };
+    wyj.push(k.startsWith(':') ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(k));
+  }
+  return { ok: true, sciezka: wyj.join('/') };
+}
 // Kod gościa: ciało żądania to sam plik HTML, więc narzędzie bierze go z pola html i wysyła jako tekst (wywolaj niżej).
 const KOD = 'kod';
 // Czasowniki, które oddają stały tekst z kodu: agent bierze go z samego serwera narzędzi, bez pytania domu. Do 16 XII 2026 umowy
@@ -127,6 +169,7 @@ export function narzedziaZRejestru(lista = rejestr()) {
       continue;
     }
     const [, metoda, sciezka, zapytanie] = m;
+    const sciezkaParam = sciezkaZParam(sciezka);
     const ruch = metoda === 'POST' && sciezka === '/api/srodowisko/ruch';
     // Wejście, które w całości stoi w schemacie (ciało ruchu albo sama lista nazw), drugi raz tylko zajmowałoby agentowi miejsce.
     const wSchemacie = metoda === 'GET' ? /^[A-Za-z_?,\s-]*$/.test(String(c.wejscie || '')) : polaZWejscia(c.wejscie).length > 0;
@@ -135,6 +178,11 @@ export function narzedziaZRejestru(lista = rejestr()) {
     if (metoda === 'GET') {
       const properties = {};
       const required = [];
+      if (sciezkaParam) {
+        properties.id = { type: 'string', description: 'identyfikator pracy (26 znaków) albo link do niej, jaki dał człowiek (…/rzecz/…)' };
+        required.push('id');
+        if (sciezkaParam.czesc) properties.czesc = polePytania('czesc');
+      }
       for (const kawalek of String(zapytanie || '').replace(/^\?/, '').split('&')) {
         const nazwa = kawalek.split('=')[0];
         if (!nazwa) continue;
@@ -145,9 +193,14 @@ export function narzedziaZRejestru(lista = rejestr()) {
     } else {
       const properties = {};
       const required = [];
+      const wyjatki = SCHEMAT_POLA[c.nazwa] || {};
       for (const pole of polaZWejscia(c.wejscie)) {
-        const typ = TYP_POLA[pole.nazwa] || 'string';
-        properties[pole.nazwa] = { type: typ, ...(typ === 'object' ? { additionalProperties: true } : {}), ...(typ === 'array' ? { items: { type: 'string' } } : {}), ...(pole.opis ? { description: pole.opis } : {}) };
+        if (Object.hasOwn(wyjatki, pole.nazwa)) {
+          properties[pole.nazwa] = { ...wyjatki[pole.nazwa], ...(pole.opis ? { description: pole.opis } : {}) };
+        } else {
+          const typ = TYP_POLA[pole.nazwa] || 'string';
+          properties[pole.nazwa] = { type: typ, ...(typ === 'object' ? { additionalProperties: true } : {}), ...(typ === 'array' ? { items: { type: 'string' } } : {}), ...(pole.opis ? { description: pole.opis } : {}) };
+        }
         if (pole.wymagane && pole.nazwa !== 'op') required.push(pole.nazwa);
       }
       if (ruch) properties.op = { type: 'string', description: 'Twój identyfikator czynności (8-100 znaków [A-Za-z0-9_-]); przy ponowieniu ten sam, wtedy nic nie zrobi się dwa razy. Bez niego narzędzie nada nowy i odda go w wyniku.' };
@@ -159,7 +212,7 @@ export function narzedziaZRejestru(lista = rejestr()) {
         additionalProperties: true,
       };
     }
-    wynik.push({ name: nazwaNarzedzia(c.nazwa), description: opis, inputSchema: schemat, drzwi: { metoda, sciezka, ...(ruch ? { co: c.nazwa } : {}) } });
+    wynik.push({ name: nazwaNarzedzia(c.nazwa), description: opis, inputSchema: schemat, drzwi: { metoda, sciezka, ...(sciezkaParam ? { sciezkaParam } : {}), ...(ruch ? { co: c.nazwa } : {}) } });
   }
   return wynik;
 }
@@ -168,7 +221,7 @@ export function narzedziaZRejestru(lista = rejestr()) {
 // cechami), potem rejestr, potem reszta w kolejności rejestru. Do 10 XII lista szła w kolejności rejestru i nie mówiła, od czego
 // zacząć: pierwszy prawdziwy agent (Muse, 10 XII 02:18) dostał 422 przy pierwszym zapisie, bo nie wiedział o kształtach.
 export const NAJPIERW = ['jaskinia_opis', 'jaskinia_ksztalty'];
-export const POCZATEK = 'Zacznij od jaskinia_opis z czesci=drogowskazy,czytasz_jako,obszary,uczestnicy,rozmowa,czeka: czyj to dom, po co jest i co teraz ważne (drogowskazy), kim tu jesteś, identyfikatory obszarów i co Ci wolno w każdym (prowadzic: ruch ma skutek od razu; proponowac: ruch staje się propozycją do przyjęcia). Co jest do Ciebie i co jest tu do wzięcia, mówi jaskinia_skrzynka (następnym razem od=<pole ostatni>). Zanim coś położysz (jaskinia_poloz), sprawdź rodzaj: jaskinia_ksztalty z rodzaj=<rodzaj> podaje wymagane cechy (np. slowo/1 wymaga tresc i dotyczy). Do mieszkańców mówi się słowem (slowo/1): do całego domu przy rzeczy z części rozmowa, a kogo wołasz, mówi się w cesze wola, np. ["Muse"]. Po ruchu przeczytaj pole uwaga: mówi, czego dom nie zrozumiał. Obszar w ruchu to identyfikator z opisu; null to obszar główny, a bez pola nowa rzecz trafia do obszaru Nowe.';
+export const POCZATEK = 'Zacznij od jaskinia_opis z czesci=drogowskazy,czytasz_jako,obszary,uczestnicy,rozmowa,czeka: czyj to dom, po co jest i co teraz ważne (drogowskazy), kim tu jesteś, identyfikatory obszarów i co Ci wolno w każdym (prowadzic: ruch ma skutek od razu; proponowac: ruch staje się propozycją do przyjęcia). Co jest do Ciebie i co jest tu do wzięcia, mówi jaskinia_skrzynka (następnym razem od=<pole ostatni>). Zanim coś położysz (jaskinia_poloz), sprawdź rodzaj: jaskinia_ksztalty z rodzaj=<rodzaj> podaje wymagane cechy (np. slowo/1 wymaga tresc i dotyczy). Do mieszkańców mówi się słowem (slowo/1): do całego domu przy rzeczy z części rozmowa, a kogo wołasz, mówi się w cesze wola, np. ["Muse"]. Wspólną żywą pracę (siedlisko/1, np. Wyspę albo JV Web) czytasz i zmieniasz na żywo przez jaskinia_praca i jaskinia_praca-zmien. Po ruchu przeczytaj pole uwaga: mówi, czego dom nie zrozumiał. Obszar w ruchu to identyfikator z opisu; null to obszar główny, a bez pola nowa rzecz trafia do obszaru Nowe.';
 
 // Narzędzie, które mówi, co jest w rejestrze, także to, czego ta próba nie wystawia.
 const CZASOWNIKI = { name: 'jaskinia_czasowniki', description: 'Pełny rejestr czasowników tego Miejsca (ten sam co w /co-tu-jest) i to, które z nich są tu narzędziami, a które nie (z powodem). Nie pyta Miejsca: nic nie kosztuje.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } };
@@ -193,24 +246,52 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
     const pola = n.inputSchema.properties;
     // Model oddaje czasem obiekt jako napis z JSON-em: przyjmujemy go, zamiast wysyłać dalej pole, którego dom nie zrozumie.
     for (const [k, v] of Object.entries(a)) {
-      if (typeof v !== 'string' || !Object.hasOwn(pola, k) || !['object', 'array'].includes(pola[k].type) || !/^\s*[[{]/.test(v)) continue;
+      // Pole bez typu (na, dodaj) przyjmuje wszystko, więc obiekt przysłany napisem też jest obiektem: inaczej na listę rzeczy sceny wszedłby tekst.
+      if (typeof v !== 'string' || !Object.hasOwn(pola, k) || !(pola[k].type === undefined || ['object', 'array'].includes(pola[k].type)) || !/^\s*[[{]/.test(v)) continue;
       try { a[k] = JSON.parse(v); } catch { /* zostaje napis: dom powie, czego mu brakuje */ }
     }
     // Pole puste znaczy niepodane: część klientów wysyła wszystkie pola schematu, także te, których agent nie użył. Wyjątek to
-    // obszar: null w ruchu, czyli obszar główny; w adresie pytania to samo znaczyłby pusty napis, więc tam też odpada.
-    for (const [k, v] of Object.entries(a)) if (v === undefined || v === '' || (v === null && !(k === 'obszar' && n.drzwi.metoda === 'POST'))) delete a[k];
+    // obszar: null w ruchu, czyli obszar główny, oraz pola wartościowe (na/dodaj w praca-zmien), gdzie "" lub null ma znaczenie,
+    // o ile nie przyszły jako puste wypełniacze obok innej operacji.
+    const zachowaj = ZACHOWAJ_PUSTE[n.name.replace(/^jaskinia_/, '')];
+    const maWartosc = (x) => x !== undefined && x !== '' && x !== null;
+    const zachowajPuste = (k, v) => {
+      if (!(zachowaj && zachowaj.has(k))) return false;
+      if (['zmiany', 'stan', 'cofnij', 'usun'].some((p) => maWartosc(a[p]))) return false;
+      if (k === 'na') return !maWartosc(a.dodaj) && !(v === null && a.dodaj === '');
+      if (k === 'dodaj') return !maWartosc(a.na) && a.na !== '' && !(v === null && a.na === null);
+      return true;
+    };
+    const przed = { ...a };
+    for (const [k, v] of Object.entries(przed)) if (v === undefined || (!zachowajPuste(k, v) && (v === '' || (v === null && !(k === 'obszar' && n.drzwi.metoda === 'POST'))))) delete a[k];
+    if (Object.hasOwn(pola, 'id') && a.id === undefined && a.rzecz !== undefined) { a.id = a.rzecz; delete a.rzecz; }
     if (n.drzwi.metoda === 'GET') {
-      // W ruchach identyfikator nazywa się rzecz, w pytaniach id: jedno i drugie znaczy tu to samo.
-      if (Object.hasOwn(pola, 'id') && a.id === undefined && a.rzecz !== undefined) { a.id = a.rzecz; delete a.rzecz; }
       // Pytanie z polem, którego nikt nie czyta, dostawało odpowiedź na inne pytanie i żadnego znaku, że tak jest. Narzędzie bez
       // pól milczy: niektórzy klienci dokładają mu pole na niby, bo nie umieją wołać bez żadnego.
       const obce = Object.keys(pola).length ? Object.keys(a).filter((k) => !Object.hasOwn(pola, k)) : [];
       const brak = (n.inputSchema.required || []).filter((k) => a[k] === undefined);
       if (obce.length || brak.length) return { isError: true, text: [obce.length ? `${n.name} nie zna pól: ${obce.join(', ')}` : null, brak.length ? `${n.name} wymaga pól: ${brak.join(', ')}` : null].filter(Boolean).join('; ') + `. Zna: ${Object.keys(pola).join(', ')}. Dom nie został zapytany.` };
     }
+    let sciezkaDocelowa = n.drzwi.sciezka;
+    if (n.drzwi.sciezkaParam) {
+      const { id, czesc: zLinku } = pracaZLinku(a.id);
+      if (!ID_RZECZY.test(id)) return { isError: true, text: `${n.name}: id musi być identyfikatorem pracy (26 znaków [0-9a-z]) albo linkiem do niej (…/rzecz/…). Dom nie został zapytany.` };
+      if (zLinku && a.czesc === undefined && !['zmiany', 'stan', 'cofnij'].some((k) => a[k] !== undefined)) a.czesc = zLinku;
+      let ogon = '';
+      if (n.drzwi.sciezkaParam.czesc && a.czesc !== undefined) {
+        if (n.drzwi.metoda === 'POST' && (a.zmiany !== undefined || a.stan !== undefined || (a.cofnij !== undefined && a.cofnij !== false))) return { isError: true, text: `${n.name}: podaj albo zmiany/stan/cofnij dla całej pracy, albo czesc razem z na/dodaj/usun — nie oba naraz. Dom nie został zapytany.` };
+        const kc = kodujCzesc(a.czesc);
+        if (!kc.ok) return { isError: true, text: `${n.name}: ${kc.blad}. Dom nie został zapytany.` };
+        ogon = kc.sciezka ? '/' + kc.sciezka : '';
+      }
+      sciezkaDocelowa = n.drzwi.sciezkaParam.prefiks + id + ogon;
+      delete a.id;
+      delete a.czesc;
+    }
     // Zły adres (np. bez schematu) to odpowiedź z błędem, a nie wyjątek: inaczej klient nie dostawał nic pod swoim id (S132-5).
     let url;
-    try { url = new URL(n.drzwi.sciezka, adres.endsWith('/') ? adres : adres + '/'); } catch { return { isError: true, text: zaslon('JASKINIA_ADRES nie jest pełnym adresem (potrzebny schemat, np. http://127.0.0.1:8787): ' + adres) }; }
+    try { url = new URL(sciezkaDocelowa, adres.endsWith('/') ? adres : adres + '/'); } catch { return { isError: true, text: zaslon('JASKINIA_ADRES nie jest pełnym adresem (potrzebny schemat, np. http://127.0.0.1:8787): ' + adres) }; }
+    if (n.drzwi.sciezkaParam && !url.pathname.startsWith(n.drzwi.sciezkaParam.prefiks)) return { isError: true, text: `${n.name}: nieprawidłowa ścieżka pracy. Dom nie został zapytany.` };
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return { isError: true, text: zaslon('JASKINIA_ADRES ma schemat ' + url.protocol + '; potrzebny http albo https') };
     // Klucz otwartym tekstem tylko do tego komputera: http do obcego hosta wysłałby nagłówek z kluczem, zanim jakiekolwiek
     // przekierowanie na https zdążyłoby cokolwiek powiedzieć (uwaga Fable do S132-4, 7 XII 2026).
@@ -225,7 +306,7 @@ export function utworzSerwer({ adres = zmienna('JASKINIA_ADRES'), klucz = zmienn
         if (k === 'gdzie' && v && typeof v === 'object') { for (const [c, w] of Object.entries(v)) url.searchParams.set('gdzie.' + c, String(w)); }
         else if (Object.hasOwn(pola, k)) url.searchParams.set(k, String(v));
       }
-      url.searchParams.set('znakow', String(NAJWIECEJ_ZNAKOW_WYNIKU)); // skraca dom, a nie Worker (zmiesc.mjs)
+      if (!n.drzwi.sciezkaParam) url.searchParams.set('znakow', String(NAJWIECEJ_ZNAKOW_WYNIKU)); // skraca dom, a nie Worker (zmiesc.mjs)
     } else if (n.drzwi.cialo === 'html') {
       if (typeof a.html !== 'string' || !a.html.trim()) return { isError: true, text: 'html: cały plik HTML narzędzia jako tekst (jeden plik)' };
       op = typeof a.op === 'string' && a.op ? a.op : nowyOp();

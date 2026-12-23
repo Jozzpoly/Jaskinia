@@ -8,6 +8,7 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { obsluzSrodowisko } from './srodowisko-http.mjs';
+import { PokojPracy } from './pokoj.mjs';
 import { utworzSerwer, stronami, NAJPIERW, NAJWIECEJ_ZNAKOW_WYNIKU } from './mcp-narzedzia.mjs';
 import { umowaOkna, nazwyCzesciOpisu } from './opis.mjs';
 
@@ -180,7 +181,7 @@ test('MN6. schemat pytań mówi całą prawdę: kursor, autor i wymagane pola st
   assert.equal(spis.autor.type, 'string');
   assert.match(spis.gdzie.description, /\{"wola": "Muse"\}/);
   assert.deepEqual(Object.fromEntries(srv.narzedzia.filter((x) => x.drzwi?.metoda === 'GET').map((x) => [x.name, x.inputSchema.required || []]).filter(([, r]) => r.length)),
-    { jaskinia_rzecz: ['id'], jaskinia_wersja: ['id', 'akt'], jaskinia_kanal: ['id'], 'jaskinia_widok-w-chwili': ['widok', 'akt'] }, 'wymagane tylko to, bez czego pytanie nie ma sensu');
+    { jaskinia_rzecz: ['id'], jaskinia_wersja: ['id', 'akt'], jaskinia_praca: ['id'], jaskinia_kanal: ['id'], 'jaskinia_widok-w-chwili': ['widok', 'akt'] }, 'wymagane tylko to, bez czego pytanie nie ma sensu');
   assert.deepEqual(n.jaskinia_przeczytane.required, ['rzeczy']);
   assert.deepEqual([n.jaskinia_przeczytane.properties.rzeczy.type, n.jaskinia_przeczytane.properties.rzeczy.items], ['array', { type: 'string' }]);
   for (const [nazwa, schemat] of Object.entries(n)) for (const [pole, o] of Object.entries(schemat.properties)) if (srv.narzedzia.find((x) => x.name === nazwa).drzwi?.metoda === 'GET') assert.ok(o.description, `${nazwa}.${pole} ma jedno zdanie opisu`);
@@ -265,4 +266,176 @@ test('MN10. nowy agent: rozmowa całego domu, słowo z wołaniem, skrzynka woła
   assert.equal(g.slowo.skutek, 'polozone', JSON.stringify(g));
   const przy = (await muse.wolaj('jaskinia_spis', { rodzaj: 'slowo/1', gdzie: { dotyczy: g.rzecz } })).d.rzeczy;
   assert.deepEqual(przy.map((x) => [x.id, x.utworzyl, x.cechy.tresc]), [[g.slowo.rzecz, 'agent-a', 'Na prośbę Muse: do liczenia głosów.']]);
+});
+
+test('MN11. rejestr i lista narzędzi MCP wystawiają żywą pracę: jaskinia_praca i jaskinia_praca-zmien z pełnym schematem', async () => {
+  const s = await swiat();
+  const { srv, wolaj } = wtyczka(s);
+  const init = (await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).result;
+  assert.match(init.instructions, /jaskinia_praca i jaskinia_praca-zmien/);
+  const lista = (await srv.obsluz({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).result.tools;
+  const praca = lista.find((x) => x.name === 'jaskinia_praca');
+  const zmien = lista.find((x) => x.name === 'jaskinia_praca-zmien');
+  assert.ok(praca && zmien, 'oba narzędzia stoją na liście MCP');
+  assert.deepEqual(praca.annotations, { readOnlyHint: true });
+  assert.deepEqual(zmien.annotations, { readOnlyHint: false, destructiveHint: false });
+  assert.deepEqual(praca.inputSchema.required, ['id']);
+  assert.deepEqual(Object.keys(praca.inputSchema.properties).sort(), ['czesc', 'id']);
+  assert.deepEqual(zmien.inputSchema.required, ['id']);
+  assert.equal(zmien.inputSchema.properties.zmiany.type, 'array');
+  assert.equal(zmien.inputSchema.properties.zmiany.items.type, 'object');
+  assert.equal(zmien.inputSchema.properties.usun.type, 'boolean');
+  assert.equal(zmien.inputSchema.properties.stan.type, 'object');
+  assert.equal(zmien.inputSchema.properties.w.type, 'integer');
+  assert.deepEqual(zmien.inputSchema.properties.cofnij.type, ['boolean', 'integer']);
+  assert.equal(zmien.inputSchema.properties.na.type, undefined, 'na przyjmuje dowolną wartość JSON');
+  assert.equal(zmien.inputSchema.properties.dodaj.type, undefined, 'dodaj przyjmuje dowolną wartość JSON');
+  const czas = await wolaj('jaskinia_czasowniki');
+  assert.match(czas.tekst, /praca — narzędzie jaskinia_praca — drzwi: GET \/api\/praca\/<id>\[\/<czesc>\]/);
+  assert.match(czas.tekst, /praca-zmien — narzędzie jaskinia_praca-zmien — drzwi: POST \/api\/praca\/<id>\[\/<czesc>\]/);
+});
+
+test('MN12. agent przez MCP czyta i zmienia żywą pracę (całość, część, na=""/null, dodaj, usun, cofnij) i nie wyśle złej ścieżki', async () => {
+  const s = await swiat();
+  const kodOdp = await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/kod?op=kod-mn12-0001', {
+    method: 'POST',
+    headers: { 'x-kto': 'agent-a', 'content-type': 'text/html; charset=utf-8' },
+    body: '<!doctype html><title>Wyspa</title>',
+  }));
+  const zapis = (await kodOdp.json()).zapis;
+  const gosc = await s.ruch('agent-a', { op: 'gosc-mn12-0001', co: 'poloz', rodzaj: 'gosc/1', obszar: s.r.meta('obszar_nowe'), cechy: { nazwa: 'Wyspa', opis: 'próba', kod: zapis, umowa: 'okno/2' } });
+  assert.equal(gosc.ok, true, JSON.stringify(gosc));
+  const pracaRzecz = await s.ruch('agent-a', {
+    op: 'praca-mn12-0001',
+    co: 'poloz',
+    rodzaj: 'siedlisko/1',
+    obszar: s.r.meta('obszar_nowe'),
+    cechy: {
+      nazwa: 'Wyspa próby',
+      gosc: gosc.rzecz,
+      format: 'wyspa/1',
+      stan: {
+        mieszkancy: [{ id: 'neon', x: 10, y: 12, cel: { x: 14, y: 12 }, mowi: 'hej' }],
+        drzewa: [{ id: 'd1', x: 5, y: 5 }],
+      },
+    },
+  });
+  assert.equal(pracaRzecz.ok, true, JSON.stringify(pracaRzecz));
+  const id = pracaRzecz.rzecz;
+  let t = Date.UTC(2026, 11, 23, 21, 0, 0);
+  const pokoj = new PokojPracy({
+    id,
+    sql: sqlZNode(),
+    gniazda: () => [],
+    teraz: () => (t += 1000),
+    dom: (sciezka, { kto = 'jozz', cialo } = {}) => zad(s, sciezka, { kto, metoda: cialo ? 'POST' : 'GET', cialo }),
+  });
+
+  function wtyczkaZPokojem(kto = 'agent-a', pisze = true) {
+    const pytania = [];
+    const srv = utworzSerwer({
+      adres: 'https://proba.example',
+      klucz: 'klucz-agenta-a-0123',
+      kto,
+      fetchFn: async (url, init) => {
+        const u = new URL(url);
+        pytania.push(`${init.method} ${u.pathname}${u.search}`);
+        const m = /^\/api\/praca\/([0-9a-z]{26})(?:\/(.*))?$/.exec(u.pathname);
+        assert.ok(m && m[1] === id, `nieoczekiwana ścieżka: ${u.pathname}`);
+        const o = await pokoj.http(new Request(u, { method: init.method, headers: init.headers, body: init.body }), {
+          sciezka: m[2] || '',
+          kto,
+          pisze,
+          wlasciciel: kto === 'jozz',
+          origin: u.origin,
+          wersja: 0,
+        });
+        return new Response(await o.text(), { status: o.status, headers: { 'x-koszt': 'wiersze-czytane=2; wiersze-zapisane=0' } });
+      },
+    });
+    const wolaj = async (name, args = {}) => {
+      const r = (await srv.obsluz({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result;
+      return { ...r, d: (() => { try { return JSON.parse(r.content[0].text); } catch { return null; } })(), tekst: r.content.map((c) => c.text).join('\n') };
+    };
+    return { wolaj, pytania };
+  }
+
+  const { wolaj, pytania } = wtyczkaZPokojem('agent-a', true);
+  // 1. Odczyt całej sceny bez znakow= w adresie
+  const cala = await wolaj('jaskinia_praca', { id });
+  assert.ok(!cala.isError, cala.tekst);
+  assert.equal(cala.d.praca, id);
+  assert.equal(cala.d.stan.mieszkancy[0].id, 'neon');
+  assert.equal(pytania[0], `GET /api/praca/${id}`, 'brak ?znakow= w ścieżce pracy');
+
+  // 2. Odczyt jednej części (z dwukropkiem :neon) i alias rzecz zamiast id
+  const cz = await wolaj('jaskinia_praca', { rzecz: id, czesc: 'mieszkancy/:neon' });
+  assert.ok(!cz.isError, cz.tekst);
+  assert.equal(cz.d.wartosc.x, 10);
+  assert.equal(pytania[1], `GET /api/praca/${id}/mieszkancy/:neon`, 'dwukropek :id nie jest kodowany na %3A');
+
+  // 3. POST ze zmianami (także podanymi jako napis JSON)
+  const zm = await wolaj('jaskinia_praca-zmien', {
+    id,
+    nazwa: 'krok na wyspie',
+    zmiany: JSON.stringify([{ czesc: 'mieszkancy/:neon/x', na: 16 }, { czesc: 'drzewa', dodaj: { id: 'd2', x: 8, y: 9 } }]),
+    czesc: '',
+    na: null,
+    dodaj: null,
+  });
+  assert.ok(!zm.isError, zm.tekst);
+  assert.equal(zm.d.zmian, 2);
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'mieszkancy/:neon/x' })).d.wartosc, 16);
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'drzewa/:d2/y' })).d.wartosc, 9);
+
+  // 4. POST jednej części: wyczyszczenie mowi="" i cel=null (nawet gdy klient dokłada puste pola schematu)
+  const pusteNapis = await wolaj('jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon/mowi', na: '', dodaj: null, usun: null });
+  assert.ok(!pusteNapis.isError, pusteNapis.tekst);
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'mieszkancy/:neon/mowi' })).d.wartosc, '');
+
+  const celNull = await wolaj('jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon/cel', na: null, dodaj: null });
+  assert.ok(!celNull.isError, celNull.tekst);
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'mieszkancy/:neon/cel' })).d.wartosc, null);
+
+  // 5. POST jednej części: dodaj i usun z pustym na: null obok
+  const dod = await wolaj('jaskinia_praca-zmien', { id, czesc: 'drzewa', dodaj: { id: 'd3', x: 1, y: 2 }, na: null });
+  assert.ok(!dod.isError, dod.tekst);
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'drzewa/:d3/x' })).d.wartosc, 1);
+
+  const usun = await wolaj('jaskinia_praca-zmien', { id, czesc: 'drzewa/:d3', usun: true, na: null, dodaj: null });
+  assert.ok(!usun.isError, usun.tekst);
+  const brakD3 = await wolaj('jaskinia_praca', { id, czesc: 'drzewa/:d3' });
+  assert.equal(brakD3.isError, true);
+  assert.match(brakD3.tekst, /HTTP 404/);
+
+  // 6. Cofnięcie ostatniego kroku przez MCP
+  const cof = await wolaj('jaskinia_praca-zmien', { id, cofnij: true });
+  assert.ok(!cof.isError, cof.tekst);
+  assert.ok(cof.d.cofniete, 'zwrócono cofnięty krok');
+  assert.equal((await wolaj('jaskinia_praca', { id, czesc: 'drzewa/:d3/x' })).d.wartosc, 1, 'drzewo d3 wróciło po cofnięciu');
+
+  // 7. Walidacja po stronie MCP: złe id, ../ w ścieżce, ?/# i konflikt czesc + zmiany/stan/cofnij nie pytają domu
+  const przedBledami = pytania.length;
+  for (const [nazwa, args] of [
+    ['jaskinia_praca', { id: '../srodowisko/puls' }],
+    ['jaskinia_praca', { id: 'za-krotkie' }],
+    ['jaskinia_praca', { id, czesc: '../tajne' }],
+    ['jaskinia_praca', { id, czesc: 'mieszkancy/a?x=1' }],
+    ['jaskinia_praca', { id, czesc: 'mieszkancy/a#b' }],
+    ['jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon', zmiany: [{ czesc: 'mieszkancy/:neon/x', na: 1 }] }],
+    ['jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon', stan: {} }],
+    ['jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon', cofnij: true }],
+  ]) {
+    const r = await wolaj(nazwa, args);
+    assert.equal(r.isError, true, `${nazwa} ${JSON.stringify(args)} powinno zwrócić błąd`);
+    assert.match(r.tekst, /Dom nie został zapytany/);
+  }
+  assert.equal(pytania.length, przedBledami, 'żadne błędne wywołanie nie dotarło do serwera');
+
+  // 8. Brak uprawnień do zapisu (403 z pokoju) wraca czysto jako isError
+  const tylkoCzyta = wtyczkaZPokojem('agent-b', false);
+  const odmowa = await tylkoCzyta.wolaj('jaskinia_praca-zmien', { id, czesc: 'mieszkancy/:neon/x', na: 99 });
+  assert.equal(odmowa.isError, true);
+  assert.match(odmowa.tekst, /HTTP 403/);
+  assert.match(odmowa.tekst, /możesz tylko proponować/);
 });
