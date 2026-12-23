@@ -23,7 +23,8 @@ test('<head> /jaskinia/ ściąga wcześniej dokładnie to, o co prosi ladowanie.
   // ladowanie.mjs prosi o te same adresy: plik i spis z dane-starej.mjs, skrypt bez dopisków
   assert.match(lad, /import \{ ADRES_PLIKU, SPIS_REPO, (ADRES_DOMU, )?zlozDane(, [A-Za-z]+)* \} from '\.\/dane-starej\.mjs'/);
   assert.match(lad, /pobierz\(ADRES_PLIKU, \d+\), pobierz\(SPIS_REPO, \d+\)/);
-  assert.ok(lad.includes("s.src = './jaskinia.js';"), 'skrypt');
+  // cały adres, nie './jaskinia.js': na /jaskinia/ to ten sam plik co w preload, a po zmianie paska na /rzecz/… moduły dalej trafiają tam, gdzie leżą
+  assert.ok(lad.includes("s.src = new URL('./jaskinia.js', location.href).href;"), 'skrypt');
   assert.match(lad, /fetch\(adres, \{ signal: c\.signal \}\)/, 'zwykły fetch: tryb i poświadczenia jak w preload z crossorigin');
 });
 
