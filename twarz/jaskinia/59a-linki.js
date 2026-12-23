@@ -40,7 +40,7 @@ function adresOkna(id) {
 }
 /* a living work: in the house, or a version of somebody's he looks at, or not in the house yet */
 function adresZywej(p, okno) {
-  const n = ((LIVE.get(okno) || {}).gosc || {}).id, w = n && p.gosc && n !== p.gosc ? { okno: n } : {}; // seen in another tool than the one it was made in: the link opens that tool
+  const n = zywaNarz(LIVE.get(okno)), w = n && p.gosc && n !== p.gosc ? { okno: n } : {}; // seen in another tool than the one it was made in: the link opens that tool
   if (p.dom && !p.dom.odlozona) return { id: p.dom.id, ...w, nazwa: p.dom.nazwa || p.nazwa };
   if (p.zrodlo) return { id: p.zrodlo.id, ...w, nazwa: p.zrodlo.nazwa || p.nazwa, wersja: dawnaWersja(p.zrodlo.id, p.zrodlo.w) };
   return p.gosc && zywaMoja() ? { zostaw: okno, nazwa: p.nazwa } : null;
@@ -172,7 +172,7 @@ const RZECZ_OTWIERA = {
   async siedlisko(r, a) {
     await Promise.all([readGuests(), praceCzytaj(true)]);
     const p = praceLista().find(x => x.id === r.id); if (!p) return null;
-    const dawna = a.wersja && a.wersja !== p.wersja, narz = id => ((LIVE.get(id) || {}).gosc || {}).id;
+    const dawna = a.wersja && a.wersja !== p.wersja, narz = id => zywaNarz(LIVE.get(id));
     if (!dawna) {
       const stoi = allIds().sort((x, y) => (narz(y) === (a.okno || p.gosc)) - (narz(x) === (a.okno || p.gosc))).find(id => { if (a.okno && narz(id) !== a.okno) return false; const e = LIVE.get(id), z = e && e.zywa ? ZYWE.get(e.zywa) : null, x = pracaOkna(id); return z ? (z.dom || z.zrodlo && !z.zrodlo.dawna && z.zrodlo || {}).id === r.id && !L.wins[id].st.oglad : x && x.id === r.id && !L.wins[id].st.oglad; });
       if (stoi) return naWierzch(stoi);
@@ -211,6 +211,19 @@ async function zywaKluczDomu(gosc, id) {
   const l = await new Promise(ok => { const r = b.transaction('prace').objectStore('prace').index('gosc').getAll(gosc); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
   return (l.filter(x => x.dom && x.dom.id === id).sort((x, y) => y.kiedy - x.kiedy)[0] || {}).klucz || null;
 }
+/* „Pod ręką” beside a window: the parts of what he has in front of him, never on top of it. The work covered the whole screen a moment ago, or the
+   panel stood somewhere over it: both get their half */
+const podRekaNarz = () => (guests.list || []).find(g => g.okno && g.okno.nazwa === 'Pod ręką' && TYPES[OKNO_PREF + g.id]) || null;
+const podRekaOkno = () => { const pod = podRekaNarz(); return pod ? allIds().find(q => L.wins[q].type === OKNO_PREF + pod.id) || null : null; };
+function podRekaObok(id) {
+  const pod = podRekaNarz(); if (!pod) return null;
+  const jest = podRekaOkno(), f = L.floats.find(x => x.id === id), g = jest && L.floats.find(x => x.id === jest);
+  if (phone) { const w = jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true }); phoneSwitch(w); return w; }
+  if (L.max === id || L.max === jest) { L.max = null; L.lens = false; }
+  if (f && f.x + f.w > 0.7) Object.assign(f, { x: 0.02, y: 0.05, w: 0.68, h: 0.88 });
+  if (g) { Object.assign(g, { x: 0.71, y: 0.09, w: 0.27, h: 0.8 }); raiseFloat(jest); }
+  afterChange(); return jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true, w: 0.27, h: 0.8, x: 0.71, y: 0.09 });
+}
 /* a place in a work: „Pod ręką” shows the part and flashes it, and the tool hears where he wants to look (jk.na('miejsce', …)) */
 function pokazMiejsce(id, miejsce, raz = 0) {
   const e = LIVE.get(id), p = e && e.zywa ? ZYWE.get(e.zywa) : null;
@@ -218,12 +231,7 @@ function pokazMiejsce(id, miejsce, raz = 0) {
   let x = p.d.stan; const adres = miejsce.map(k => { const q = Array.isArray(x) && /^\d+$/.test(k) ? Number(k) : k; const z = ZS.znajdz({ x }, ['x', q]); x = z ? z.wartosc : undefined; return q; });
   if (!ZS.znajdz(p.d.stan, adres)) { jtoast(t('Tej części już nie ma w pracy „{0}”. Pokazuję całą.', p.nazwa)); return; }
   zywaFokus(id); liveTalk(e, { type: 'miejsce', klucz: p.klucz, adres });
-  const pod = (guests.list || []).find(g => g.okno && g.okno.nazwa === 'Pod ręką' && TYPES[OKNO_PREF + g.id]);
-  if (!pod || phone) return;
-  // the work and its parts beside each other: the work covered the whole screen a moment ago, and the panel would stand under it
-  const f = L.floats.find(x => x.id === id), jest = allIds().find(q => L.wins[q].type === OKNO_PREF + pod.id);
-  if (f && (L.max === id || f.x + f.w > 0.74)) { if (L.max === id) { L.max = null; L.lens = false; } Object.assign(f, { x: 0.02, y: 0.05, w: 0.68, h: 0.88 }); afterChange(); }
-  const wid = jest || openWinOfType(OKNO_PREF + pod.id, { fresh: true, w: 0.27, h: 0.8, x: 0.71, y: 0.09 });
+  const wid = phone ? null : podRekaObok(id); if (!wid) return;
   const mow = n => { const q = LIVE.get(wid); if (q && q.zywaPatrzy) liveTalk(q, { type: 'miejsce', klucz: p.klucz, adres }); if (n < 12 && !(q && q.zywaPatrzy)) setTimeout(() => mow(n + 1), 250); else focusWin(id); };
   mow(0);
 }

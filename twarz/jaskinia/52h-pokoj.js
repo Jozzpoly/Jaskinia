@@ -17,9 +17,31 @@ const zywaWspolna = () => (zywaWspP ||= import(new URL('/praca-wspolna.mjs', loc
    page went away carries the name it was sent under and its number, so the room can say whether it has it: it neither gets lost nor comes in twice */
 const zywaNoweK = () => Array.from({ length: 14 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.random() * 36 | 0]).join('');
 const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/.test(x) ? x : null);
+/* which tool of the house this window runs. A game has its own address, not a code here, but when the house keeps a card for it (gosc/1 with adres)
+   it is a tool like any other: every version of it under the same pages is that tool, whichever door he came through („Zagraj”, a version, a link) */
+const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
+/* <czyja-gra> (worker/praca-zywa-okna.test.mjs runs this part) */
+const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
+const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
+const graSzukaj = e => (e.graFormat && arr(guests.list).find(g => g.zewn && g.czyta.includes(e.graFormat) && taGra(g.url, e.url)) || {}).id || null;
+async function czyjaGra(e, d) {
+  if (e.gosc || e.graNarz) return; e.graFormat = zywaFormat(d.format); await readGuests();
+  if (e.graFormat && !graSzukaj(e) && (!guests.list || Date.now() - guests.t > 3000)) await readGuests(true); // the card may be younger than the list, or the house kept silent the first time
+  e.graNarz = graSzukaj(e); if (!guests.list) setTimeout(() => readGuests(true), 15e3); // no answer at all: the game goes on without its card and learns it later (graPoznaj)
+}
+/* the list of the house came: a game that opened before it learns which tool it is, its work learns whose it is, and the headers get what the list
+   brings (the window „Pod ręką”). Without this the first look after „Zagraj” had no „Suwaki” until something else redrew it (the trial of 23 Dec) */
+function graPoznaj() {
+  for (const e of LIVE.values()) {
+    const p = e.zywa && ZYWE.get(e.zywa); if (!p) continue;
+    if (!e.gosc && !e.graNarz && (e.graNarz = graSzukaj(e)) && !p.gosc) { p.gosc = e.graNarz; p.brudna = true; zywaZapisz(p); }
+    zywaGuzik(e.id);
+  }
+}
+/* </czyja-gra> */
 /* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
-const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(e.gosc && (guestNow(e.gosc.id) || {}).czyta)].map(zywaFormat).filter(Boolean));
-const zywaUmie = (e, d, praca) => (praca.gosc === (e.gosc ? e.gosc.id : null) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
+const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(zywaNarz(e) && (guestNow(zywaNarz(e)) || {}).czyta)].map(zywaFormat).filter(Boolean));
+const zywaUmie = (e, d, praca) => (praca.gosc === zywaNarz(e) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
 /* how a window looks at its scene: the camera, the thing in hand. It stays in this browser, for the layout goes to his other devices and a phone
    must not turn the camera on the desk (nor make a conflict of two layouts out of it: the phone in the trial of 23 Dec) */
 let zywaWidoki = null;
@@ -52,7 +74,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       wszedl: d => {
         if (miejsceJa !== true) zywaJakoZaproszony(p, d); else p.l.zaproszenia('zaproszenia');
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
-        if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
+        p.razem = !!d.razem; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
         for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
         if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')
@@ -121,14 +143,15 @@ function zywaPokojGuzik(c, p) {
 /* what another window on the scene takes from this one: the tool, the work and the way of looking; the window stands beside, not on top */
 const zywaStOkna = (w, p) => ({ ...(w.st.url ? { url: w.st.url, title: w.st.title, gosc: w.st.gosc } : {}), ...(w.st.praca ? { praca: w.st.praca } : {}), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(w.st.oglad ? { oglad: w.st.oglad } : {}) });
 function zywaObok(id, type, st) {
-  const nid = newWinId(); if (!commit(t('to samo obok: {0}', typeOf(L.wins[id]).name), () => { L.wins[nid] = { type, z: 1, pin: null, st }; winBeside(id, nid, 'right', 0.5); })) return null;
+  const gra = type === 'gra' && L.wins[id].type === 'gra', tu = L.wins[id], pin = gra ? tu.pin || store.sel : null; if (gra) st = { ...tu.st, ...st, ...(st.zywaDom ? {} : { zywaDom: undefined }), razem: undefined }; // the same game in the same version
+  const nid = newWinId(); if (!commit(t('to samo obok: {0}', typeOf(L.wins[id]).name), () => { L.wins[nid] = { type, z: 1, pin, st: JSON.parse(JSON.stringify(st)) }; winBeside(id, nid, 'right', 0.5); })) return null;
   const g = (LIVE.get(id) || {}).gosc, w = g && zywaWidok(id + ':' + g.id); if (w) zywaWidok(nid + ':' + g.id, w); // the second window starts from the same look
   focusWin(nid); if (phone) phoneSwitch(nid); return nid;
 }
 const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
 function zywaInneOkna(id, p) {
-  const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
-  const inne = zywaNarzedziaDo(p).filter(g => !tu || g.id !== tu.id); if (!inne.length) return [];
+  const w = L.wins[id], tu = zywaNarz(LIVE.get(id)), st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
+  const inne = zywaNarzedziaDo(p).filter(g => g.id !== tu); if (!inne.length) return [];
   return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); zywaObok(id, typNarzedzia(g), st(g)); } })),
     ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = st(g); }); } })))];
 }

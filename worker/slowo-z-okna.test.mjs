@@ -130,7 +130,9 @@ test('SO11. gra spoza domu ma wszystko, czego potrzebuje, poza jednym: nie podmi
   const guestPath = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith('/gosc/'); } catch { return false; } };
   const f = new Function('location', 'guestPath', 'GOSC_PIASKOWNICA', kod + '; return piaskownicaRamki;')(location, guestPath, GOSC);
   assert.equal(f('/gosc/' + 'ab'.repeat(32)), GOSC);
-  assert.equal(f('https://obca.test/gra/', { id: 'x' }), GOSC, 'narzędzie z domu zawsze w wąskiej piaskownicy');
+  assert.equal(f('/gosc/' + 'ab'.repeat(32), { id: 'x' }), GOSC, 'narzędzie z domu zawsze w wąskiej piaskownicy');
+  assert.equal(f('https://obca.test/gra/', { id: 'x' }), GOSC + ' allow-same-origin', 'gra z własnym adresem ma tylko to więcej, że widać, kto mówi: swoje pochodzenie, nie nasze');
+  assert.equal(f('/srodowisko/', { id: 'x' }), GOSC, 'strona tego domu podana jako narzędzie nie dostaje praw domu');
   for (const u of ['https://jozzpoly.github.io/gra/', 'https://dom.test.obca.pl/jaskinia/', 'http://dom.test/jaskinia/']) {
     const s = String(f(u)).split(' ');
     assert.ok(s.includes('allow-scripts') && s.includes('allow-same-origin') && s.includes('allow-pointer-lock'), u);
