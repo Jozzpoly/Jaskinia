@@ -225,6 +225,7 @@ function loadStore() {
   }
   if (lsGet('jaskinia:start:otwieraj') === '1') { const sp = out.spaces.find(x => x.preset === 'start'); if (sp) out.cur = sp.id; }
   synced(raw, out);
+  if (!st) urodzony = partsOf(out);
   if (raw == null || JSON.stringify(out) !== raw) dirty = true; // a repaired or migrated state is written at the next chance
   return out;
 }
@@ -308,11 +309,16 @@ function startowy(sp) {
 /* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
    the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
    Jaskinia on a phone the layout on his computer was the starting one (Fable's audit and proby/reka/nowe-urzadzenie.cjs, 23 Dec).
-   A layout untouched on one side gives way to the one that is not, whichever side that is. */
-function pierwszyPrzodek(nasz, ich) {
-  const nasze = nasz.spaces.filter(startowy), ruszone = new Set(nasz.spaces.filter(s => !nasze.includes(s)).map(s => s.id));
-  return { spaces: asMap([...nasze, ...ich.spaces.filter(s => ruszone.has(s.id) && startowy(s))]), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
+   Only this browser's untouched layouts give way without a word; what stands in the house never does. A layout there may carry the mark and
+   still be his: a search in the Kataster or a filter takes no step in the history, so a guest who closed one window here won over it on every
+   device (a second line, 24 Dec). */
+function pierwszyPrzodek(nasz) {
+  return { spaces: asMap(nasz.spaces.filter(startowy)), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
 }
+/* is this still exactly the Jaskinia this browser was born with? Anything else goes into a copy before the first meeting, also what takes no
+   step in the history: a filter, a search, the order of the tabs */
+let urodzony = null;
+const jakUrodzony = st => { if (!urodzony) return false; const p = partsOf(st); return p.order.join('\n') === urodzony.order.join('\n') && ['spaces', 'notes', 'views', 'saved', 'trash'].every(k => sameMap(p[k], urodzony[k])); };
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
    it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
    house, where his layouts from there win, because what wins here goes to every device he has */

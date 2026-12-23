@@ -14,7 +14,7 @@ const u = (st, id) => st.spaces.find((x) => x.id === id);
 const okna = (st, id) => Object.keys(u(st, id).L.wins).sort();
 const ruszony = (st, id, f = () => {}) => { const sp = u(st, id); f(sp); delete sp.start; return st; }; // to samo, co robi pushUndo (50-shell.js) po ruchu ręki
 const bezOkna = (st, id) => { const sp = u(st, id), a = sp.L.tree.a, w = Object.keys(sp.L.wins).filter((k) => JSON.stringify(sp.L.tree.b).includes(k)); sp.L.tree = a; for (const k of w) delete sp.L.wins[k]; return ruszony(st, id); };
-const spotkanie = (nasz, ich) => S.mergeStores(S.pierwszyPrzodek(nasz, ich), nasz, ich, true);
+const spotkanie = (nasz, ich) => S.mergeStores(S.pierwszyPrzodek(nasz), nasz, ich, true);
 
 test('NU1. przeglądarka, w której nikt nic nie ruszył, bierze jego układ z domu bez słowa i niczego mu nie nadpisuje', () => {
   const nasz = swiezy(), ich = bezOkna(swiezy(), 'przeglad'), m = spotkanie(nasz, ich);
@@ -39,10 +39,12 @@ test('NU3. coś przestawił jako gość, a w domu ma swój układ: stoi ten z do
   assert.deepEqual(Object.keys(JSON.parse(m.lost[0].v).L.wins).sort(), okna(nasz, 'granie'), 'w kopii leży dokładnie to, co miał');
 });
 
-test('NU4. w domu układ startowy, a w tej przeglądarce jego własny: zostaje jego własny, bez pytania', () => {
-  const nasz = bezOkna(swiezy(), 'przeglad'), ich = swiezy(), m = spotkanie(nasz, ich);
-  assert.deepEqual(okna(m.st, 'przeglad'), okna(nasz, 'przeglad'));
-  assert.equal(m.lost.length, 0);
+test('NU4. to, co stoi w domu, nie ustępuje nigdy, także układ ze znakiem „nikt nie ruszył”: filtr i szukanie znaku nie zdejmują', () => {
+  // trzecia druga linia, 24 XII: na komputerze tylko „Lab” w szukaniu Katastru, a gość na nowej przeglądarce zamknął okno i wygrywał bez kopii
+  const nasz = bezOkna(swiezy(), 'przeglad'), ich = swiezy(), kat = Object.values(u(ich, 'przeglad').L.wins).find((w) => w.type === 'kataster'); kat.st = { kat: { q: 'Lab' } }; assert.ok(S.startowy(u(ich, 'przeglad')));
+  const m = spotkanie(nasz, ich);
+  assert.deepEqual(okna(m.st, 'przeglad'), okna(ich, 'przeglad')); assert.equal(Object.values(u(m.st, 'przeglad').L.wins).find((w) => w.type === 'kataster').st.kat.q, 'Lab');
+  assert.deepEqual(m.lost.map((x) => [x.side, x.k]), [['ours', 'przeglad']], 'układ gościa jest zgłoszony do kopii, więc „Wolę tamten” go stawia');
 });
 
 test('NU5. notatki i własne zakładki z tej przeglądarki nie giną przy pierwszym spotkaniu', () => {

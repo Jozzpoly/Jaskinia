@@ -1242,6 +1242,7 @@ const EN = {
   'Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).': 'Your layout from the house is on screen. The one this browser had is in the copies (Settings → Copies).', 'Wolę tamten': 'I prefer that one', 'z domu, przed zamianą': 'from the house, before the swap', 'z tej przeglądarki, przed zamianą': 'from this browser, before the swap', 'Stoi układ z tej przeglądarki.': 'The layout of this browser is on screen.', 'Stoi Twój układ z domu.': 'Your layout from the house is on screen.',
   'Stoi Twój układ z domu. Tego, który był w tej przeglądarce, nie dało się odłożyć do kopii (jej pamięć jest pełna), więc wróci tylko teraz.': 'Your layout from the house is on screen. The one this browser had could not be put into a copy (its storage is full), so it can come back only now.',
   'z innej karty': 'from another tab', 'z tej karty, przed scaleniem': 'from this tab, before merging',
+  'z tej przeglądarki, sprzed pierwszego wejścia': 'from this browser, before the first sign-in',
   'dwie karty zmieniły to samo: {0}': 'two tabs changed the same thing: {0}',
   'To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.': 'The same thing changed in two tabs at once. The newer note and this tab\'s layout stayed; the other version waits in the automatic copies.',
   'pamięć wyczyszczona z zewnątrz, Jaskinia zapisana z powrotem': 'storage wiped from outside, Jaskinia written back',

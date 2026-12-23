@@ -114,13 +114,13 @@ function showMaterial(id) {
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
-  const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
+  const idz = () => { adresMoze = true; const tak = route(h), v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); return tak; }; // a thing sets the bar itself, when its window stands
   if (adresMoze || domSpotkany()) { idz(); return; }
   Promise.race([domStanPrzyszedl.then(() => true), new Promise(ok => setTimeout(ok, HAD_STORE ? 2500 : 6000))]).then(jest => {
     if (jest) { idz(); return; }
-    const bylo = allWinIds(); let nowe = []; idz();
+    const bylo = allWinIds(); let nowe = []; const tak = idz();
     const patrz = setInterval(() => { nowe = [...allWinIds()].filter(id => !bylo.has(id)); }, 200); // the windows of the link, also those it opens a moment later
-    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (nowe.length && !nowe.some(id => stoja.has(id))) idz(); });
+    domStanPrzyszedl.then(() => { clearInterval(patrz); const stoja = allWinIds(); if (tak === false || (nowe.length && !nowe.some(id => stoja.has(id)))) idz(); }); // also what this browser did not know yet: his note, his own layout
   });
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
