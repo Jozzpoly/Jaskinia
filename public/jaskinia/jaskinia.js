@@ -17807,7 +17807,7 @@ function zywaInneOkna(id, p) {
 function zywaDrugie(id, kamera = false) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
-  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}) }); // the camera has an angle of its own: from where he drives he sees already if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera');
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}) }); if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera'); // the camera has an angle of its own: from where he drives he sees already
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
   return nid;
