@@ -569,17 +569,19 @@ export function stronaRodzaju(s, rodzaj) {
 }
 
 // Miejsce w rzeczy: rozmowa, która przy niej leży, albo część pracy nazwana tak, jak ją nazywa żywa praca.
-function czescRzeczy(s, rz, miejsce, dawna) {
+function czescRzeczy(s, rz, miejsce, dawna, czesc) {
   if (!miejsce || !miejsce.length) return [];
-  if (miejsce.length === 1 && miejsce[0] === 'rozmowa') {
-    const slowa = s.wskazujaNa(rz.id).filter((x) => x.cecha === 'dotyczy').map((x) => s.rzecz(x.od)).filter((x) => x && x.rodzaj === 'slowo/1' && !x.odlozone).sort((a, b) => (a.utworzono < b.utworzono ? -1 : 1)).slice(-40);
+  // miejsce przychodzi z adresu, więc bywa czymkolwiek: zawsze jeden krótki wiersz, inaczej obcy link dopisałby własne zdania do tekstu agentów
+  const gdzie = obetnij(miejsce.join(' / '), 300);
+  if (miejsce.length === 1 && miejsce[0] === 'rozmowa' && !czesc) {
+    const slowa = s.slowaPrzy(rz.id, { ile: 40 });
     return ['', slowa.length ? `ROZMOWA PRZY TEJ RZECZY (${slowa.length} ostatnich słów)` : 'Przy tej rzeczy nikt jeszcze nic nie napisał.', ...slowa.map((x) => `  ${dzien(x.utworzono)}, ${ktoJest(s, x.utworzyl)} (/rzecz/${x.id}): ${obetnij(x.cechy.tresc, 600)}`), ''];
   }
   const stan = (dawna || rz).cechy.stan, z = stan && typeof stan === 'object' ? znajdz(stan, miejsce.map((k, i, l) => (/^\d+$/.test(k) && Array.isArray((znajdz(stan, l.slice(0, i).map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || {}).wartosc) ? Number(k) : k))) : null;
-  return ['', z ? `MIEJSCE W PRACY: ${miejsce.join(' / ')} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${miejsce.join(' / ')}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
+  return ['', z ? `MIEJSCE W PRACY: ${gdzie} = ${obetnij(JSON.stringify(z.wartosc), 1500)}` : `Miejsca „${gdzie}” w tej rzeczy nie ma; niżej cała rzecz.`, ''];
 }
 // wersja i miejsce przychodzą z adresu (public/adres-rzeczy.mjs), link składa dom: agent ma go wkleić człowiekowi zamiast adresu całej Jaskini.
-export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], link = null, calosc = null } = {}) {
+export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], czesc = false, link = null, calosc = null } = {}) {
   const rz = s.rzecz(id);
   if (!rz) return null;
   const dawna = wersja && wersja !== rz.wersja ? s.wersja(id, wersja) : null;
@@ -595,7 +597,7 @@ export function stronaRzeczy(s, id, { kto = null, wersja = null, miejsce = [], l
     `id: ${rz.id}   rodzaj: ${rz.rodzaj}${k ? ` (-> /rodzaj/${rz.rodzaj})` : ' (rodzaj bez kształtu)'}   numer wersji: ${rz.numer}   wersja (znacznik do zmiany): ${rz.wersja}`,
     link ? `link ${calosc && calosc !== link ? 'dokładnie do tego, co tu czytasz' : 'do niej'} (człowiek ląduje na tym w Jaskini, agent czyta to pod tym samym adresem): ${link}` : null,
     calosc && calosc !== link ? `link do całej rzeczy, takiej jak dziś: ${calosc}` : null,
-    ...czescRzeczy(s, rz, miejsce, dawna),
+    ...czescRzeczy(s, rz, miejsce, dawna, czesc),
     wersja && wersja !== rz.wersja ? (dawna ? `POKAZUJĘ DAWNĄ WERSJĘ: znacznik ${wersja}, ${dzien(dawna.kiedy)}, ${dawna.kto}; dzisiejsza ma znacznik ${rz.wersja}` : `Tej rzeczy nie ma w wersji ${wersja}; pokazuję dzisiejszą. Znaczniki wersji stoją niżej, w historii.`) : null,
     rz.odlozone ? `Ta rzecz jest odłożona${rz.powod ? ': ' + obetnij(rz.powod, 300) : ''}. Listy jej nie pokazują; wraca ruchem co: przywroc.` : null,
     `leży w obszarze: ${ob ? `${s.tytul(ob)} (id ${ob.id})` : 'główny'}; tam ile_wolno agentom: ${s.ustawienie(rz.obszar, 'ile_wolno').wartosc}`,

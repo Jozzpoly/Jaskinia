@@ -21,7 +21,7 @@ if (!CZESC) {
   const praca = await poloz({ rodzaj: 'siedlisko/1', cechy: { nazwa: 'Barwy jaskini', gosc: paleta.id, stan: { barwy } } });
   const bezOkna = await poloz({ rodzaj: 'projekt/1', cechy: { nazwa: 'Rzecz bez własnego okna', opis: 'Opis z linkiem do pracy: /rzecz/' + praca.rzecz + ', i kropka.' } });
   const slowo = await poloz({ rodzaj: 'slowo/1', cechy: { tresc: 'Zobacz tę pracę: ' + praca.link + '. Reszta zdania.', dotyczy: [praca.rzecz] } });
-  for (let i = 0; i < 14; i++) await poloz({ rodzaj: 'slowo/1', cechy: { tresc: 'Późniejsze słowo numer ' + i + '\n' + 'treść '.repeat(60), dotyczy: [praca.rzecz] } });
+  for (let i = 0; i < 14; i++) await poloz({ rodzaj: 'slowo/1', cechy: { tresc: 'Późniejsze słowo numer ' + i + (i === 5 ? ' (wzór linku: https://… i dalej zdanie)' : '') + '\n' + 'treść '.repeat(60), dotyczy: [praca.rzecz] } });
   writeFileSync(SPIS, JSON.stringify({ paleta: { id: paleta.id, kod: paleta.cechy.kod }, podReka: gosc('Pod ręką').cechy.kod, praca, bezOkna, slowo }));
   const kody = await Promise.all(['gosc', 'rzecz', 'dom', 'telefon'].map((c) => new Promise((ok) => { const x = spawn(process.execPath, [fileURLToPath(import.meta.url), DOM, WYDRUK, ZRZUTY, c], { stdio: ['ignore', 'pipe', 'pipe'] }); let t = ''; x.stdout.on('data', (d) => { t += d; }); x.stderr.on('data', (d) => { t += d; }); x.on('close', (k) => { console.log('## ' + c + '\n' + t.trimEnd()); ok(k); }); })));
   process.exit(kody.every((k) => k === 0) ? 0 : 1);
@@ -63,6 +63,10 @@ const CZESCI = {
     const obok = await X.js(`[...document.querySelectorAll('section.win iframe')].filter(f => f.offsetParent && (f.title === 'Paleta' || f.title === 'Pod ręką')).map(f => { const r = f.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return f.title + ':' + (e === f); }).join()`);
     spr('R7b. pasek dalej nazywa tę część', DOM + await pasek(X) === praca.link + '/barwy/:rdza/barwa', await pasek(X));
     spr('R7. link do części pracy stawia obok „Pod ręką” i pokazuje w nim tę część', /">Barwa podstawowa\\n#8f4a2b/i.test(blysk) && /Paleta:true/.test(obok) && /Pod ręką:true/.test(obok), [blysk, obok]);
+    // pasek stoi na /rzecz/…, a strona dalej bierze swoje części spod /jaskinia/ (druga linia: stan właściciela przestawał iść do domu)
+    await X.js(`void __JASK.openWinOfType('przestrzen', { fresh: true, w: 0.6, h: 0.7 })`); await pauza(2500); await X.zrzut('r8-przestrzen');
+    const zle = await X.js(`JSON.stringify(performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(p => p.startsWith('/rzecz/')))`), prz = await X.js(`([...document.querySelectorAll('section.win')].find(s => (__JASK.L.wins[s.dataset.id] || {}).type === 'przestrzen') || {}).innerText || ''`);
+    spr('R8. po wejściu linkiem działa reszta Jaskini: Przestrzeń się otwiera, a żaden plik nie jest szukany pod /rzecz/', zle === '[]' && /Przestrzeń/.test(prz) && (await pasek(X)).startsWith('/'), [zle, prz.slice(0, 160)]);
   },
   async dom() {
     X = await otworzK({ szer: 1500, wys: 880 }, 9962); await X.cdp('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: DOM }).catch(() => {});
@@ -80,6 +84,9 @@ const CZESCI = {
     await idz(X, praca.link + '/barwy/:mech', 3000); const f = await X.js(`(() => { const f = [...document.querySelectorAll('section.win iframe')].find(f => f.offsetParent && f.title === 'Pod ręką'); if (!f) return null; const r = f.getBoundingClientRect(); return [r.x, r.y]; })()`), c = f && JSON.parse(await X.wRamce('/gosc/' + podReka, `(() => { const e = document.querySelector('details.tu .cz'); if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify([r.x + 60, r.y + 8]); })()`));
     if (f && c) { await M('mouseMoved', f[0] + c[0], f[1] + c[1]); for (const t of ['mousePressed', 'mouseReleased']) await X.cdp('Input.dispatchMouseEvent', { type: t, x: f[0] + c[0], y: f[1] + c[1], button: 'right', clickCount: 1 }); await pauza(600); await X.zrzut('w3-menu-czesci'); await X.klik(await srodek(X, `[...document.querySelectorAll('.jk-menu .mi')].find(b => b.textContent.includes('Kopiuj link do tej'))`)); await pauza(700); }
     const s3 = await X.js(`navigator.clipboard.readText().catch(e => 'schowek: ' + e.message)`); spr('W3. prawy klik na części w „Pod ręką” daje link do tej właśnie części', new RegExp('^' + praca.link.replace(/[.]/g, '\\.') + '/barwy/:mech/').test(s3), [f, c, s3]);
+    const ruch = (c) => X.js(`fetch('/api/srodowisko/ruch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ op: 'linki-w4-' + Date.now().toString(36) + '-' + n++, ...c }))} }).then(r => r.json()).then(JSON.stringify)`).then(JSON.parse);
+    const ob = await ruch({ co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Skrytka', ile_wolno: 'proponowac', widzi: 'wlasciciel' } }), tajne = await ruch({ co: 'poloz', rodzaj: 'projekt/1', obszar: ob.rzecz, cechy: { nazwa: 'Tajna niespodzianka', opis: 'x' } });
+    await idz(X, DOM + '/rzecz/tajna-niespodzianka-' + tajne.rzecz, 1500); spr('W4. nazwa zamkniętej rzeczy nie wchodzi do linku, nawet gdy właściciel na niej stoi', (await pasek(X)) === '/rzecz/' + tajne.rzecz, await pasek(X));
   },
   async telefon() {
     X = await otworzK({ szer: 390, wys: 844, dotyk: true }, 9963); await idz(X, slowo.link); await X.zrzut('t1-telefon');

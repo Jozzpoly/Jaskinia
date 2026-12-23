@@ -20,13 +20,13 @@ export const maObraz = (rz) => !!rz && typeof rz.cechy.obraz === 'string' && OBR
 export function obrazRzeczy(rz) {
   const m = rz && typeof rz.cechy.obraz === 'string' ? OBRAZ.exec(rz.cechy.obraz) : null;
   if (!m) return null;
-  return { typ: 'image/' + m[1], bajty: Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)) };
+  try { return { typ: 'image/' + m[1], bajty: Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)) }; } catch { return null; } // zły zapis obrazu to brak obrazu
 }
 
 // Ogon adresu rzeczy. Nazwa wchodzi do linku tylko wtedy, gdy tę rzecz i tak widzi każdy gość: link wklejony gdzieś dalej nie może
 // zdradzać tytułu rzeczy z obszaru zamkniętego.
-export function ogonRzeczy(s, rz, { wersja = null, miejsce = [] } = {}) {
-  return ogon({ id: rz.id, nazwa: s.dla && s.dla(null).rzecz(rz.id) ? s.tytul(rz) : '', wersja, miejsce });
+export function ogonRzeczy(s, rz, { wersja = null, miejsce = [], czesc = false } = {}) {
+  return ogon({ id: rz.id, nazwa: s.dla && s.dla(null).rzecz(rz.id) ? s.tytul(rz) : '', wersja, miejsce, czesc });
 }
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -53,7 +53,7 @@ export function stronaRzeczyHtml({ ogon: o, tytul, rodzaj, opis, tekst, obraz = 
 <meta property="og:title" content="${esc(t)}">
 <meta property="og:description" content="${esc(op || rodzaj || '')}">
 <meta property="og:url" content="${esc(adres)}">
-${obraz ? `<meta property="og:image" content="${esc(origin + '/rzecz/' + o.split(/[@/]/)[0])}/obraz">\n` : ''}<style>body{margin:0;padding:24px;background:#0f1424;color:#dfe4f1;font:15px/1.5 system-ui,sans-serif}a{color:#f0a848}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;color:#aeb7cc}</style>
+${obraz ? `<meta property="og:image" content="${esc(origin + '/rzecz/' + o.split(/[@/]/)[0])}?obraz=1">\n` : ''}<style>body{margin:0;padding:24px;background:#0f1424;color:#dfe4f1;font:15px/1.5 system-ui,sans-serif}a{color:#f0a848}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;color:#aeb7cc}</style>
 </head>
 <body>
 <h1>${esc(t)}</h1>

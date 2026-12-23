@@ -175,7 +175,7 @@ function uruchom(dane) {
   const warstwa = document.getElementById('layer');
   if (warstwa) warstwa.replaceChildren(); // „Wczytuję dane…” znika, zanim kod okien starej weźmie warstwę
   const s = document.createElement('script');
-  s.src = './jaskinia.js';
+  s.src = new URL('./jaskinia.js', location.href).href; // cały adres: pasek zmienia się na /rzecz/…, a stąd biorą swoje adresy moduły
   document.body.appendChild(s);
 }
 

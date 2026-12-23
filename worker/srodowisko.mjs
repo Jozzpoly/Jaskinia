@@ -485,6 +485,7 @@ export class Srodowisko {
       ile: (f = {}) => cel.ile({ ...f, dla: kto }),
       rzecz: (id, o = {}) => cel.rzecz(id, { ...o, dla: kto }),
       rzeczyWiele: (ids, o = {}) => cel.rzeczyWiele(ids, { ...o, dla: kto }),
+      slowaPrzy: (id, o = {}) => cel.slowaPrzy(id, { ...o, dla: kto }),
       // Dawna wersja niesie obszar, w którym rzecz WTEDY leżała. Dzisiejsza widoczność nie wystarcza: rzecz
       // przeniesiona z obszaru zamkniętego do jawnego inaczej publikowałaby całą swoją przeszłość przy okazji
       // przeniesienia, a publikacja ma być świadomym gestem (znalezisko Fable, atak na tę granicę, 17 XI 2026).
@@ -834,6 +835,14 @@ export class Srodowisko {
       .sort((a, b) => (a.od < b.od ? -1 : a.od > b.od ? 1 : a.cecha < b.cecha ? -1 : a.cecha > b.cecha ? 1 : 0));
     if (w.length > limit) Object.defineProperty(lista, 'wiecej', { value: true });
     return lista;
+  }
+
+  // Najnowsze słowa przy rzeczy, w kolejności, w jakiej padły. wskazujaNa oddaje pierwsze 50 odniesień, więc rozmowa ze stu słów pokazywała
+  // pod swoim linkiem początek zamiast końca (druga linia, 23 XII 2026).
+  slowaPrzy(id, { dla = undefined, ile = 40 } = {}) {
+    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
+    return this.q(`SELECT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono DESC, r.id DESC LIMIT ?`, id, ...par, ile)
+      .map((x) => this._zWiersza(x)).reverse();
   }
 
   ksztalty() {
