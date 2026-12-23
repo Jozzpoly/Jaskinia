@@ -66,6 +66,8 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     openMenu: (_a, items) => { calls.openMenu.push(items); },
     commit: (name, fn) => { calls.commit.push(name); if (fn() === false) return false; historia.undo.push({ label: name }); return true; },
     H: () => historia,
+    zPosredniej: (e) => !e.obcyAdres,
+    notatkaOkna: (id, okna) => { const { okna: _, ...n } = store.notes[id]; store.notes[id] = okna.length ? { ...n, okna } : n; },
     orphanNotes: () => Object.entries(store.notes).filter(([, n]) => !n.okna).map(([id, n]) => ({ id, text: n.text })),
     persist: () => { calls.persist++; },
     noteNew: (text = '') => { const id = 'n' + (Object.keys(store.notes).length + 1); store.notes[id] = { text, upd: 3000 }; return id; },
@@ -211,15 +213,19 @@ test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pis
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n2' }).ok, false, 'wybór jednej nie otwiera drugiej');
   assert.deepEqual([Object.keys(s.L.wins.w1.st), s.store.notes.n1.okna], [['stan'], [NAR]], 'zgoda leży przy notatce, nie w układzie: cofnięcie układu jej nie rusza');
 
-  // pisze tylko na to, co samo przeczytało; pierwszy zapis zostawia poprzedni tekst w koszu, raz na otwarcie
+  // pisze tylko na to, co samo przeczytało; tekst, który przyszedł z zewnątrz, czeka w koszu, gdy tylko okno zapisze coś bez niego
   assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'w ciemno' }).ok, false);
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).data.tekst, 'Notatka 1');
-  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: '' }).ok, true);
-  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'dalej' }).ok, true);
-  assert.deepEqual(Object.values(s.store.notes).map((n) => n.text), ['dalej', 'Notatka 2', 'Notatka 1']);
+  const teksty = () => Object.values(s.store.notes).map((n) => n.text), pisz = (tekst) => pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst }).ok;
+  assert.ok(pisz('Notatka 1.')); assert.deepEqual(teksty(), ['Notatka 1.', 'Notatka 2'], 'dopisek niczego nie gubi');
+  assert.ok(pisz('') && pisz('dalej')); assert.deepEqual(teksty(), ['dalej', 'Notatka 2', 'Notatka 1']);
   s.store.notes.n1.text = 'dopisane przez właściciela';
-  assert.equal(pytaj({ type: 'notatka', co: 'pisz', notatka: 'n1', tekst: 'stare' }).ok, false);
-  assert.equal(s.store.notes.n1.text, 'dopisane przez właściciela');
+  assert.equal(pisz('stare'), false); assert.equal(s.store.notes.n1.text, 'dopisane przez właściciela');
+  pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }); assert.ok(pisz(''));
+  assert.deepEqual(teksty(), ['', 'Notatka 2', 'Notatka 1', 'dopisane przez właściciela']);
+  s.store.notes.n1.text = 'dopisane przez właściciela';
+  // narzędzie przeniesione pod własny adres ma sieć, więc nie widzi już nic, choć zgoda stoi
+  e.obcyAdres = true; assert.deepEqual(lista(), []); assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false); e.obcyAdres = false;
 
   // cofa własny krok, a jego układu nie rusza
   assert.equal(pytaj({ type: 'cofnij' }).ok, false);
@@ -234,3 +240,23 @@ test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pis
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false);
   assert.ok(s.calls.talks.some((x) => x.m.type === 'notatka' && x.m.zabrana === true));
 });
+
+test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {
+  const kod = readFileSync(new URL('../twarz/jaskinia/15-store.js', import.meta.url), 'utf8');
+  const S = new Function('localStorage', 'persistNow', kod + '\npersist = () => {};\nreturn { mergeStores, partsOf, orphanNotes, noteSet, notatkaOkna, ustaw: (x) => { store = x; }, store: () => store };')({ getItem: () => null, setItem() {}, removeItem() {} }, () => {});
+  const stan = (notes, wins = {}) => ({ v: 2, cur: 'u1', sel: 'x', spaces: [{ id: 'u1', name: 'U', L: { wins, tree: null, floats: [], closed: [] } }], notes, saved: [], trash: [], views: {} });
+  const n = (text, upd, okna) => ({ text, upd, ...(okna ? { okna } : {}) }), po = (b, o, t) => S.mergeStores(b && S.partsOf(stan({ n1: b })), stan({ n1: o }), stan({ n1: t })).st.notes.n1;
+  assert.deepEqual(po(n('a', 1, ['x']), n('a', 1), n('b', 5, ['x'])), n('b', 5), 'zabrana tu, dopisana tam');
+  assert.deepEqual(po(n('a', 1, ['x']), n('b', 5, ['x']), n('a', 1)), n('b', 5), 'zabrana tam, dopisana tu');
+  assert.deepEqual(po(n('a', 1), n('a', 1, ['x']), n('b', 5)), n('b', 5, ['x']), 'dana tu, dopisana tam');
+  assert.deepEqual(po(null, n('a', 1, ['x']), n('b', 5)), n('b', 5), 'bez wspólnego przodka zgoda musi stać po obu stronach');
+  const L1 = stan({ n1: n('a', 1, ['x']) }); assert.equal(JSON.stringify(S.mergeStores(S.partsOf(L1), stan({ n1: n('a', 1, ['x']) }), stan({ n1: n('a', 1, ['x']) })).st.notes.n1), JSON.stringify(n('a', 1, ['x'])), 'nic się nie zmieniło: ten sam zapis, znak w znak');
+
+  const NAR = 'aaaaaaaaaaaaaaaaaaaaaaaaaa', kosz = (wins, notes) => { S.ustaw(stan(notes, wins)); return S.orphanNotes().map((x) => x.id); };
+  const notes = () => ({ n1: n('dana narzędziu', 1, [NAR]), n2: n('nazwana przez okno', 1), n3: n('niczyja', 1) });
+  assert.deepEqual(kosz({ w1: { type: 'g-' + NAR, st: { stan: { notatka: 'n2' } } } }, notes()), ['n3']);
+  assert.deepEqual(kosz({ w1: { type: 'przyrzad', st: { gosc: { id: NAR } } } }, notes()).sort(), ['n2', 'n3'], 'te same drzwi z półki');
+  assert.deepEqual(kosz({}, notes()).sort(), ['n1', 'n2', 'n3'], 'gdy żadne okno narzędzia nie stoi, notatkę widać w koszu');
+  S.ustaw(stan(notes())); S.noteSet('n1', 'nowy tekst'); assert.deepEqual(S.store().notes.n1.okna, [NAR], 'pisanie w notatce nie zdejmuje zgody');
+});
+

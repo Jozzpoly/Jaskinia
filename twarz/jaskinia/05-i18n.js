@@ -1566,7 +1566,7 @@ const EN = {
   'Innych Twoich notatek to okno nie widzi.': 'This window sees none of your other notes.',
   'Dać oknu „{0}” notatkę „{1}”?': 'Give the window “{0}” the note “{1}”?',
   'Daj': 'Give it',
-  'Będzie ją czytać i zmieniać, także po nowej wersji. Może ją też pokazać innym: to, co okno zapisze w swojej pracy, otwiera każdy, kto ma do niej link. Zabierzesz ją w menu okna.': 'It will read and change it, also after a new version. It may also show it to others: what a window saves in its work opens for anyone with the link. You take it back in the window\'s menu.',
+  'Będzie ją czytać i zmieniać, także po nowej wersji. Może ją też pokazać innym: pracę, którą okno zapisze w domu, widzi każdy gość. Zabierzesz ją w menu okna.': 'It will read and change it, also after a new version. It may also show it to others: a work that a window saves in the house is seen by every guest. You take it back in the window\'s menu.',
   'ta notatka zmieniła się, odkąd okno ją czytało; przeczytaj ją znowu, zanim zapiszesz': 'this note changed since the window read it; read it again before you write',
   'Czyta ją też narzędzie: {0}. Zabierzesz ją w menu jego okna.': 'A tool reads it too: {0}. You take it back in the menu of its window.',
   'narzędzie, którego nie ma już w domu': 'a tool that is no longer in the house',

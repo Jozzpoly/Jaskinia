@@ -30,13 +30,12 @@ function smallData(v) {
    window's frame into another the browser goes on naming the first (a frame the page focused itself stays its focused element),
    so the box he ticked in one tool right after playing in another was refused (a hand on a local house, 23 Dec). The page in
    between knows (worker/okno-goscia.mjs): it stamps every word of its tool with reka, over whatever the tool wrote there.
-   A tool at its own address has no such page, and its stamp counts for nothing: for it the focus has to do. */
+   A tool at its own address has no such page, so nobody can say for it that a hand was there, and it never acts in his name
+   (second line, 23 Dec: by the old measure it wrote a need for him while his hand was in another window).
+   What stays: the browser remembers a hand for 5 s and does not say when it came, so for these few seconds after he has gone to
+   another window the tool he left may still act. Refusing it would refuse his own quick way back too. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
-function rekaWOknie(e) {
-  if (!e || !e.frame) return false;
-  if (zPosredniej(e)) return Date.now() - (e.rekaT || 0) < 3000; // the browser itself remembers a hand for 5 s; these 3 are for the way from the word to the answer
-  return !!(navigator.userActivation && navigator.userActivation.isActive) && document.activeElement === e.frame;
-}
+function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 function liveOf(src) { for (const e of LIVE.values()) if (e.frame && e.frame.contentWindow === src) return e; return null; }
 function liveName(e) { return e.hello ? (e.hello.name + (e.hello.version ? ' ' + e.hello.version : '')) : (e.title || hostOf(e.url)); }
 const DEMO_URL = 'pokaz:pilki'; // the demo lab carried inside the build (LAB_DEMO, docs/przyrzad/demo.html)

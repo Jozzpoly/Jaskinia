@@ -70,11 +70,13 @@ function noteSet(id, text) {
   if (!id) return;
   const n = store.notes[id];
   if (n && n.text === text) return;
-  store.notes[id] = { ...(n && n.okna ? { okna: n.okna } : {}), text: String(text), upd: Date.now() }; // okna: the tools he gave this note to (52d-okno-rzecz.js)
+  store.notes[id] = { text: String(text), upd: Date.now(), ...(n && n.okna ? { okna: n.okna } : {}) }; // okna: the tools he gave this note to (52d-okno-rzecz.js)
   persist();
 }
 function noteNew(text = '') { const id = uid('n'); store.notes[id] = { text, upd: Date.now() }; return id; }
 const narzedzieOkna = w => (w && w.st && w.st.gosc && typeof w.st.gosc.id === 'string' ? w.st.gosc.id : String(w && w.type).startsWith('g-') ? w.type.slice(2) : null); // which tool of the house runs in this window
+/* the tools that may read a note; always the same order of fields, because two tabs compare notes as text (merge3) */
+function notatkaOkna(id, okna) { const { okna: _, ...n } = store.notes[id], o = [...new Set(okna)].sort(); store.notes[id] = o.length ? { ...n, okna: o } : n; }
 function notesIn(L0, out = new Set()) {
   for (const w of [...Object.values(L0.wins || {}), ...(L0.closed || []).map(c => c && c.win).filter(Boolean)]) {
     if (w.type === 'notatki' && w.st && w.st.note) out.add(w.st.note);
@@ -305,6 +307,13 @@ function mergeStores(b0, ours, theirs) {
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
   }
   const nt = merge3(B0.notes, O.notes, T.notes, newerNote);
+  // a note taken back from a tool in one tab or on one device stays taken, whichever side has the newer text (second line, 23 Dec)
+  for (const [k, v] of Object.entries(nt.out)) {
+    const z = m => (m[k] === undefined ? null : JSON.parse(m[k]).okna || []), b = z(B0.notes), o = z(O.notes), t0 = z(T.notes);
+    if (!o || !t0 || !(o.length || t0.length)) continue;
+    const ma = [...new Set([...o, ...t0])].filter(x => (o.includes(x) && t0.includes(x)) || (b && !b.includes(x))).sort(), { okna: _, ...n } = JSON.parse(v), w = JSON.stringify(ma.length ? { ...n, okna: ma } : n);
+    if (w !== v) nt.out[k] = w;
+  }
   const vw = merge3(B0.views, O.views, T.views, a => a);   // views are cameras and choices: this tab's win quietly
   const sv = merge3(B0.saved, O.saved, T.saved, a => a), tr = merge3(B0.trash, O.trash, T.trash, a => a);
   const ordO = O.order.join('\n') !== B0.order.join('\n');  // this tab reordered its tabs: its order wins
@@ -358,7 +367,7 @@ function legacyWrite() {
   const newer = Object.entries(obj(theirs.notes)).filter(([id, n]) => n && typeof n.text === 'string' && (store.notes[id] ? (n.upd || 0) > (store.notes[id].upd || 0) && n.text !== store.notes[id].text : (n.upd || 0) > since));
   if (newer.some(([id]) => store.notes[id])) makeBackup(t('z tej karty, przed notatkami ze starszej wersji'), null, store); // the text it replaces stays too
   const took = [];
-  for (const [id, n] of newer) { store.notes[id] = { ...(store.notes[id] && store.notes[id].okna ? { okna: store.notes[id].okna } : {}), text: n.text, upd: n.upd || Date.now() }; took.push(noteTitle(n.text) || t('notatka')); }
+  for (const [id, n] of newer) { store.notes[id] = { text: n.text, upd: n.upd || Date.now(), ...(store.notes[id] && store.notes[id].okna ? { okna: store.notes[id].okna } : {}) }; took.push(noteTitle(n.text) || t('notatka')); }
   if (took.length) persist();
   return { notes: took, kept };
 }

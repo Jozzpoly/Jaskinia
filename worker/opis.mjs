@@ -673,7 +673,7 @@ export function umowaOkna() {
     '  notatka  {id, co: "wybierz"}                      poproś właściciela o jedną z jego notatek, zaraz po kliknięciu w Twoim oknie: pyta go Jaskinia własną listą, wynik {notatka, tytul} albo {notatka: null};',
     '                                                    co: "nowa" zakłada pustą. Danej używasz przez co: "czytaj" i co: "pisz" (notatka, a przy pisz także tekst); innych jego notatek nie zobaczysz.',
     '                                                    Zapis przechodzi tylko na to, co sam ostatnio przeczytałeś albo zapisałeś: gdy ktoś ją zmieni, przyjdzie notatka {notatka, tekst}, a Ty czytasz ją znowu.',
-    '                                                    {zabrana: true} znaczy, że właściciel ją zabrał. Tekstu notatki nie przepisuj do pracy: pracę otwiera każdy, kto ma link',
+    '                                                    {zabrana: true} znaczy, że właściciel ją zabrał. Tekstu notatki nie przepisuj do pracy: pracę w domu widzi każdy gość. Narzędzie z cechą adres notatek nie dostaje',
     '  state    {text (do 240 znaków), data? (JSON do 8 KB)}   co się u Ciebie dzieje; gospodarz pokazuje tekst pod oknem',
     '  signals  {values: {nazwa: liczba}}                liczby na żywo (do 24)',
     '  event    {text (do 200), level: "info"|"uwaga"|"blad"}',

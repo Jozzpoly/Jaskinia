@@ -81,7 +81,7 @@ const spr = (t, d) => jk.pytaj(t, d).then(x => ({ ok: true, x }), e => ({ ok: fa
   ok('Jaskinia pyta własną listą i mówi, że innych notatek okno nie zobaczy', /Która notatka dla okna „Latarnia”/i.test(menu) && menu.includes(DANA) && /Innych Twoich notatek to okno nie widzi/.test(menu), menu);
   await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(300);
   const pyt = await p.evaluate(() => (document.querySelector('.jk-confirm') || {}).innerText || ''); await p.screenshot({ path: OUT + '/okno-notatki-daj.png' });
-  ok('pyta jeszcze raz i mówi, co z tego wynika; do „Daj” okno nie ma nic', /Dać oknu „Latarnia” notatkę/.test(pyt) && /każdy, kto ma do niej link/.test(pyt) && (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0, pyt);
+  ok('pyta jeszcze raz i mówi, co z tego wynika; do „Daj” okno nie ma nic', /Dać oknu „Latarnia” notatkę/.test(pyt) && /widzi każdy gość/.test(pyt) && (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0, pyt);
   await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(150); // za szybki klik nie jest odpowiedzią
   ok('klik w pierwszej chwili nie liczy się jako „Daj”', (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0 && await p.locator('.jk-confirm').count() === 1);
   await p.waitForTimeout(600); await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(700);

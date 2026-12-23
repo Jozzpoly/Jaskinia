@@ -249,22 +249,23 @@ function oknoKlawisz(e, d) {
    hand: „wybierz” opens the shell's own list and asks once more, „nowa” starts an empty one, both only right after a hand in
    that very window (rekaWOknie, 52-przyrzady.js). What he gave stands at the note itself (okna: the tools that may read it),
    outside the layout, because a layout goes back: the second line gave a taken note back to a window with one Ctrl+Z.
-   The window's menu names the notes and takes them back. A window writes only over what it has read itself, so what he or
-   another window wrote in the meantime is never lost, and the text from before its first word goes to the bin. */
-const oknoNarzId = id => { const e = LIVE.get(id); return (e && e.gosc && e.gosc.id) || typeOf(L.wins[id]).okno || null; };
+   The window's menu names the notes and takes them back. A window writes only over what it has read itself, and a text that came
+   from outside (his, or another window's) goes to the bin the moment the tool writes something that no longer holds it.
+   A tool that runs at its own address gets nothing: it has a network of its own, and an agent may change a tool's address after he
+   gave it a note (second line, 23 Dec: the note stood in the log of the tool's server). */
+const oknoNarzId = id => { const e = LIVE.get(id); return e ? (e.gosc && zPosredniej(e) && e.gosc.id) || null : typeOf(L.wins[id]).okno || null; };
 const oknoNotatki = nar => (!nar ? [] : Object.entries(store.notes).filter(([, n]) => Array.isArray(n.okna) && n.okna.includes(nar)).sort((a, b) => (b[1].upd || 0) - (a[1].upd || 0)).map(([id]) => id));
 const notatkaTytul = n => noteTitle(noteText(n)) || t('pusta notatka');
 function oknoDaj(nar, n) {
   const x = store.notes[n];
   if (!nar || !x || oknoNotatki(nar).includes(n)) return;
-  x.okna = [...(Array.isArray(x.okna) ? x.okna : []), nar]; persist(); logEv(t('notatka dla okna'));
+  notatkaOkna(n, [...(Array.isArray(x.okna) ? x.okna : []), nar]); persist(); logEv(t('notatka dla okna'));
 }
 function oknoZabierz(nar, n) {
   const x = store.notes[n];
   if (!x || !Array.isArray(x.okna)) return;
-  x.okna = x.okna.filter(o => o !== nar); if (!x.okna.length) delete x.okna;
-  persist(); logEv(t('notatka zabrana oknu'));
-  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { if (e.okno.zna) e.okno.zna.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
+  notatkaOkna(n, x.okna.filter(o => o !== nar)); persist(); logEv(t('notatka zabrana oknu'));
+  for (const e of LIVE.values()) if (e.okno && e.gosc && e.gosc.id === nar) { e.okno.zna?.delete(n); e.okno.obce?.delete(n); if (e.okno.notatka === n) e.okno.notatka = null; liveTalk(e, { type: 'notatka', notatka: n, zabrana: true }); }
 }
 /* the shell asks him, at the window's header: the window can neither draw over this list nor answer for him. Two steps on
    purpose, and the second waits a moment and stands on „Zostaw”: Enter pressed twice, or a second click in a „game”,
@@ -278,8 +279,8 @@ function oknoWybierz(e, gotowe) {
   const pytaj = n => {
     if (moje.includes(n)) { co = n; return; }
     dalej = true;
-    askPop(kotwica(), { title: t('Dać oknu „{0}” notatkę „{1}”?', nazwa, notatkaTytul(n)), okClass: '', ok: t('Daj'), zwloka: 700,
-      text: t('Będzie ją czytać i zmieniać, także po nowej wersji. Może ją też pokazać innym: to, co okno zapisze w swojej pracy, otwiera każdy, kto ma do niej link. Zabierzesz ją w menu okna.') }, () => daj(n));
+    askPop(oknoKotwica({ x: Math.max(8, innerWidth / 2 - 170), y: 72 }), { title: t('Dać oknu „{0}” notatkę „{1}”?', nazwa, notatkaTytul(n)), okClass: '', ok: t('Daj'), zwloka: 700,
+      text: t('Będzie ją czytać i zmieniać, także po nowej wersji. Może ją też pokazać innym: pracę, którą okno zapisze w domu, widzi każdy gość. Zabierzesz ją w menu okna.') }, () => daj(n));
     oknoPoZamknieciu(koniec);
   };
   openMenu(kotwica(), [
@@ -298,27 +299,25 @@ function oknoNotatka(e, d, odp) {
   if (d.co === 'wybierz' || d.co === 'nowa') {
     if (!rekaWOknie(e)) { odp(false, t('o notatkę okno prosi dopiero po kliknięciu w nim')); return; }
     if (d.co === 'wybierz') { oknoWybierz(e, n => odp(true, n ? opis(n) : { notatka: null })); return; }
-    const id = noteNew(); oknoDaj(nar, id); odp(true, opis(id)); return;
+    const id = noteNew(); oknoDaj(nar, id); (e.okno.zna ||= new Map()).set(id, ''); odp(true, opis(id)); return;
   }
   if (d.co !== 'czytaj' && d.co !== 'pisz') { odp(false, t('notatka: co = wybierz | nowa | lista | czytaj | pisz')); return; }
-  const id = moje.includes(d.notatka) ? d.notatka : null, zna = e.okno.zna ||= new Map(); // d.id is the question's own id (the contract), so the note is named apart; zna: what this window read or wrote last
+  // d.id is the question's own id (the contract), so the note is named apart; zna: what this window read or wrote last; obce: the last text that is not its own work
+  const id = moje.includes(d.notatka) ? d.notatka : null, zna = e.okno.zna ||= new Map(), obce = e.okno.obce ||= new Map();
   if (!id) { odp(false, t('tej notatki to okno nie dostało; notatka {co: "wybierz"} pyta o nią właściciela')); return; }
   if (d.co === 'czytaj') {
     const n = e.okno.nowa;
     if (n && e.frame === n.frame) n.notatka = id; // hidden new version stages its note subscription until oknoWejdz
     else e.okno.notatka = id;
+    if (zna.get(id) !== noteText(id)) obce.set(id, noteText(id));
     zna.set(id, noteText(id));
     odp(true, { notatka: id, tekst: noteText(id), tytul: noteTitle(noteText(id)), podpowiedz: notesHint(), znikla: !!store.notes[id].gone });
     return;
   }
   if (typeof d.tekst !== 'string' || d.tekst.length > 200000) { odp(false, t('tekst notatki: napis do 200 000 znaków')); return; }
-  const stary = noteText(id);
-  if (zna.get(id) !== stary) { odp(false, t('ta notatka zmieniła się, odkąd okno ją czytało; przeczytaj ją znowu, zanim zapiszesz')); return; }
-  const odlozone = e.okno.odlozone ||= new Set();
-  if (!odlozone.has(id) && stary !== d.tekst) { // once per opening of the window, and only when something would really be gone
-    odlozone.add(id);
-    if (stary.trim() && !d.tekst.includes(stary.trim()) && !orphanNotes().some(x => x.text === stary)) noteNew(stary);
-  }
+  if (zna.get(id) !== noteText(id)) { odp(false, t('ta notatka zmieniła się, odkąd okno ją czytało; przeczytaj ją znowu, zanim zapiszesz')); return; }
+  const cudzy = obce.get(id);
+  if (cudzy !== undefined && !d.tekst.includes(cudzy.trim())) { obce.delete(id); if (!orphanNotes().some(x => x.text === cudzy)) noteNew(cudzy); } // once for every text that came from outside
   noteSet(id, d.tekst); zna.set(id, d.tekst);
   document.dispatchEvent(new CustomEvent('jk:note', { detail: { id, from: e } }));
   odp(true, { tytul: noteTitle(d.tekst) });
