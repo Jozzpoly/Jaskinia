@@ -461,7 +461,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
-      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(s, s.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(s, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
     }
     // Sprawdzian spójności: co w Miejscu nie zgadza się ze swoim własnym kształtem. Tylko do czytania; widzi go ten
     // sam, kto widzi spis (dziś widoczność jest całością, nie per obszar — to zostaje do zrobienia osobno).
