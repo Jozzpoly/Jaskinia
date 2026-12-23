@@ -23,7 +23,7 @@ W `hi.umie` twarz wymienia zdolności, które udostępnia konkretnemu oknu. To d
 - `okno/2` udostępnia wybrane odczyty z Miejsca.
 - `okno/3` może dodatkowo udostępnić wybrane ruchy, jeśli pozwalają na to prawa, klucz właściciela i konkretna twarz.
 - Odpowiedź na żądanie ma postać `{ type: 'result', id, ok, data? , error? }`.
-- Twarz `/jaskinia/` zapisuje od 23 XII 2026 to, co człowiek właśnie kliknął albo wpisał w oknie narzędzia, pod jego imieniem (`move` z `poloz`, najlepiej z `zmiany`, `odloz`, `przywroc`, `cofnij`). Bez jego ręki narzędzie nie zapisze niczego. Każdy zapis widać na ekranie razem z „Cofnij”. Nie da się tak ruszyć dostępu, kodu, kształtów ani słów; praca idzie przez `jk.praca`.
+- Twarz `/jaskinia/` zapisuje od 23 XII 2026 tylko pola wymienione w `GOSC_ZAPISUJE` (`twarz/jaskinia/52-przyrzady.js`; dziś `odebrane` i `jego_uwaga` potrzeby), rzeczy, która już stoi (`{co: "poloz", rzecz, wersja, zmiany}`), pod imieniem właściciela i tylko z jego kliknięcia w tym oknie, z „Cofnij” na ekranie. Praca idzie przez `jk.praca`.
 
 ## Wskazówka o zmianach: `changed`
 
