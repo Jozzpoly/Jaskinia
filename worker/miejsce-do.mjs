@@ -400,8 +400,8 @@ export class Miejsce {
     try {
       if (u.pathname === '/slyszy') return await this.pokoj.slyszy(await request.json());
       if (u.pathname === '/prawa') { await this.pokoj.prawaInne(); return odpowiedz({ ok: true }); }
-      const kim = { kto: h('x-kto') || null, imie: decodeURIComponent(h('x-imie')) || null, pisze: h('x-pisze') === 'tak', wlasciciel: h('x-wlasciciel') === 'tak', wersja: Number(h('x-wersja')) || null, pos: h('x-pos') || null };
-      if (h('upgrade').toLowerCase() === 'websocket') return await this.pokoj.otworz(request, kim);
+      const kim = { kto: h('x-kto') || null, imie: decodeURIComponent(h('x-imie')) || null, pisze: h('x-pisze') === 'tak', wlasciciel: h('x-wlasciciel') === 'tak', agenci: h('x-agenci') === 'tak', wersja: Number(h('x-wersja')) || null, pos: h('x-pos') || null };
+      this.pokoj.agenci = kim.agenci; if (h('upgrade').toLowerCase() === 'websocket') return await this.pokoj.otworz(request, kim);
       return await this.pokoj.http(request, { ...kim, origin: h('x-origin'), sciezka: u.pathname.replace(/^\/czesc\/?/, '') });
     } catch (e) { console.error('pokój: ' + String((e && e.stack) || e).slice(0, 600)); return odmowa({ ok: false, status: 503, blad: 'pokój tej pracy nie odpowiedział: ' + String((e && e.message) || e).slice(0, 160) }); }
   }
@@ -508,11 +508,11 @@ export class Miejsce {
       if (request.method === 'POST') { // pokój pyta jeszcze raz o wszystkich, którzy w nim są: urządzenie mogło zostać odłożone, a obszar zamknięty
         const c = await request.json().catch(() => null), o = c && Array.isArray(c.osoby) ? c.osoby.slice(0, 200) : []; return odpowiedz({ ok: true, prawa: o.map((x) => { const { r: _r, ...p } = this._prawaDoPracy(id, x && x.kto, x && x.pos); return p; }) });
       }
-      const { r, kto, wlasciciel: wl, pisze } = this._prawaDoPracy(id, request.headers.get('x-kto'), null);
+      const { r, kto, wlasciciel: wl, pisze, agenci } = this._prawaDoPracy(id, request.headers.get('x-kto'), null);
       if (!r) return odmowa({ ok: false, status: 404, blad: 'nie ma takiej pracy (siedlisko/1)' });
       // kiedy ktoś tu ostatnio wchodził (co do godziny, więc najwyżej jeden zapis na godzinę): po zmianie praw dom wie, które pokoje zapytać, choć sam w międzyczasie spał
       const klucz = 'pokoj:' + id, godz = Math.floor(Date.now() / 3600000); if (Number(this.rdzen.meta(klucz)) !== godz) { try { this.rdzen.ustawMeta(klucz, String(godz)); } catch { /* bez tego dom nie powie pokojowi o zmianach obok */ } }
-      return odpowiedz({ ok: true, kto, wlasciciel: wl, pisze, wersja: r.wersja, imie: kto ? this._imie(kto) : null });
+      return odpowiedz({ ok: true, kto, wlasciciel: wl, pisze, agenci, wersja: r.wersja, imie: kto ? this._imie(kto) : null });
     }
     this._odnotujObecnosc();
     // Maszyna czasu stoi przed bezpiecznikiem budżetu: cofnięcie domu jest drogą wyjścia właśnie wtedy, gdy coś zjadło
@@ -613,7 +613,8 @@ export class Miejsce {
 
   _prawaDoPracy(id, kto, pos) {
     if (pos && !this._poswiadczenieZyje(pos)) kto = null; kto = kto || null; const r = this.srod.dla(kto).rzecz(id); if (!r || r.rodzaj !== 'siedlisko/1') return { r: null, widzi: false, kto, wlasciciel: false, pisze: false };
-    const wlasciciel = !!kto && kto === this.rdzen.wlasciciel; return { r, widzi: true, kto, wlasciciel, pisze: !r.odlozone && (wlasciciel || (!!kto && this.srod.rola(kto) === 'agent' && ((tryb) => tryb === 'skutek' || (tryb === 'propozycja' && r.cechy.razem === true))(this.srod._prawoWObszarze(r.rodzaj, r.obszar, kto).tryb))) }; // razem: srodowisko.mjs, _budujaRazem
+    const wlasciciel = !!kto && kto === this.rdzen.wlasciciel, agenci = this.srod._prawoWObszarze(r.rodzaj, r.obszar).tryb === 'skutek'; // agenci: w tym obszarze mieszkańcy budują od razu i bez zgody przy samej pracy, więc okno o nią nie pyta
+    return { r, widzi: true, kto, wlasciciel, agenci, pisze: !r.odlozone && (wlasciciel || (!!kto && this.srod.rola(kto) === 'agent' && ((tryb) => tryb === 'skutek' || (tryb === 'propozycja' && r.cechy.razem === true))(this.srod._prawoWObszarze(r.rodzaj, r.obszar, kto).tryb))) }; // razem: srodowisko.mjs, _budujaRazem
   }
   // Zmieniło się coś, od czego zależą prawa (obszar, urządzenie, uczestnik): pokoje, w których ktoś mógł zostać, pytają o nie od razu
   _prawaSieZmienily() {
