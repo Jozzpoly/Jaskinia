@@ -9,11 +9,12 @@ function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79
 
 // Sieć między domem a przeglądarkami: każda wiadomość czeka na swoją kolej, w jednym kierunku nic się nie wyprzedza, a przy zerwaniu ginie to, co w drodze.
 // Wszystko przechodzi przez JSON, jak naprawdę.
+let nrOkna = 0;
 function sesja(r, stan, imiona, { trwale = false } = {}) {
   let dom = pokoj({ zapis: { stan } }), ost = {}, baza = klon({ zapis: dom.zapis(), w: dom.w, ost });
   const ludzie = imiona.map((ja, n) => ({ ja, k: 'k' + n, u: null, doDomu: [], zDomu: [], jest: false }));
   const wejdz = (c) => { c.jest = true; c.wita = true; // przeglądarka odzywa się dopiero wtedy, gdy dom ją przywita
-    c.doDomu = []; c.zDomu = [{ odnowa: klon(dom.zapis()), w: dom.w, ost: ost[c.k] || 0, trwale: trwale ? baza.w : dom.w }]; };
+    c.doDomu = []; c.zDomu = [{ odnowa: klon(dom.zapis()), w: dom.w, ost: Object.fromEntries([c.k, ...c.u.dawne].map((k) => [k, ost[k] || 0])), trwale: trwale ? baza.w : dom.w }]; };
   for (const c of ludzie) { c.u = uczestnik({ ja: c.ja, k: c.k, zapis: klon(dom.zapis()), w: dom.w }); wejdz(c); }
   const rozeslij = (ruch, k, n) => { for (const c of ludzie) if (c.jest) c.zDomu.push(klon({ ...ruch, k, n, ...(trwale ? { trwale: baza.w } : {}) })); };
   const S = {
@@ -29,6 +30,8 @@ function sesja(r, stan, imiona, { trwale = false } = {}) {
       const d = m.odnowa ? c.u.odNowa(m.odnowa, m.w, m.ost, m.trwale) : m.nie ? c.u.odmowa(m.nie) : (() => { const o = c.u.zDomu(m); if (o.luka) { wejdz(c); return null; } return o.delta; })();
       if (d) assert.ok(rowne(zastosuj(przed, d), c.u.stan), 'różnica mówi dokładnie to, co zmieniło się na ekranie');
     },
+    odswiez: (c) => { // strona znika i wstaje pod nowym imieniem z tym, co miała w pamięci; to, co wyszło, mogło jeszcze dojść albo nie
+      const pam = klon(c.u.pamiec()); if (r.ile(2)) while (c.jest && c.doDomu.length) S.wDomu(c); c.k = 'n' + ++nrOkna; c.u = uczestnik({ ja: c.ja, k: c.k, zapis: pam.zapis, w: pam.w, czeka: pam.czeka }); wejdz(c); },
     zerwij: (c) => { c.jest = false; c.doDomu = []; c.zDomu = []; }, wejdz,
     agent: (kto, nazwa, f) => { const stanA = f(dom.stan), o = dom.wpusc({ baza: dom.stan, nowy: klon(stanA), kto, nazwa, i: 'a.' + r.ile(1e9) }); if (o.ruch) rozeslij(o.ruch, 'agent', 0); },
     zapisz: () => { baza = klon({ zapis: dom.zapis(), w: dom.w, ost }); }, // dom zapisał się w bazie
@@ -140,4 +143,21 @@ test('PW7. dużo ruchu nie dławi: tysiąc klocków, trzy osoby ciągną i zegar
   const s = { ...START(), klocki: Array.from({ length: 1000 }, (_, i) => ({ id: 'k' + i, x: i, y: 0 })) }, S = sesja(los(1), s, ['a', 'b', 'c']); S.doKonca(); const t0 = performance.now();
   for (let i = 0; i < 300; i++) { S.ludzie.forEach((c, n) => c.u.zmien({ nowy: { ...c.u.stan, klocki: c.u.stan.klocki.map((k, q) => (q === n ? { ...k, x: i } : k)) }, ciag: 'g', nazwa: 'x', kiedy: i })); S.ludzie[0].u.zmien({ nowy: { ...S.ludzie[0].u.stan, czas: i }, samo: true }); for (const c of S.ludzie) { S.pcha(c); S.wDomu(c); S.uNiego(c); S.uNiego(c); } }
   S.doKonca(); S.zgoda(1); const ms = performance.now() - t0; assert.equal(S.dom.kroki.length, 3); assert.ok(ms < 20000, Math.round(ms) + ' ms na 900 ruchów z JSON-em po drodze');
+});
+
+test('PW8. strona odświeżana w środku pracy, z ruchem w drodze albo bez: żaden ruch nie ginie, żaden nie wchodzi dwa razy, a imiona kroków są różne', () => {
+  let odswiezen = 0, wDrodze = 0;
+  for (let z = 1; z <= ILE(500); z++) {
+    const r = los(z * 104729), S = sesja(r, { tokeny: [], czas: 0 }, ['jozz', 'kasia', 'jozz']), wszystkie = []; let gest = 0;
+    for (let i = 0; i < 110; i++) {
+      const n = r.ile(3), c = S.ludzie[n], t = r.ile(20);
+      if (t < 7) { const id = 't' + z + '-' + i; wszystkie.push(id); if (!r.ile(3)) gest++; c.u.zmien({ nowy: { ...c.u.stan, tokeny: [...c.u.stan.tokeny, { id }] }, ciag: 'g' + gest, kiedy: i, nazwa: id }); }
+      else if (t === 7 && n === 0) c.u.zmien({ nowy: { ...c.u.stan, czas: c.u.stan.czas + 1 }, samo: true });
+      else if (t < 11) S.pcha(c); else if (t < 14) S.wDomu(c); else if (t < 17) S.uNiego(c);
+      else if (t === 17) S.zerwij(c); else if (t === 18 && !c.jest) S.wejdz(c); else if (t === 19) { odswiezen++; if (c.u.wDrodze) wDrodze++; S.odswiez(c); }
+    }
+    S.doKonca(); S.zgoda(z); const sa = S.dom.stan.tokeny.map((x) => x.id); assert.equal(new Set(sa).size, sa.length, 'ziarno ' + z + ': coś weszło dwa razy'); assert.deepEqual([...sa].sort(), [...wszystkie].sort(), 'ziarno ' + z + ': coś zginęło');
+    const imiona = S.dom.kroki.map((x) => x.i).filter(Boolean); assert.equal(new Set(imiona).size, imiona.length, 'ziarno ' + z + ': dwa kroki o jednym imieniu');
+  }
+  assert.ok(odswiezen > 300 && wDrodze > 60, 'próba naprawdę odświeża z ruchem w drodze: ' + odswiezen + ', ' + wDrodze);
 });
