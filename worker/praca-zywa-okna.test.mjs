@@ -200,3 +200,21 @@ test('ZO20. umowa radzi trzymać w stanie samą wartość rzeczy wybranej, nie t
   const u = UMOWA_PRACY.join('\n');
   assert.match(u, /wybrane[^\n]*samą wartość[^\n]*kolor: "#rrggbb"[^\n]*nie tylko id/); assert.ok(u.length < 7000, String(u.length));
 });
+
+// dwa narzędzia na jedną scenę, każde ze swoim imieniem (gosc): właściciel pracy i to, które otwiera ją drugie
+const LAMPA = (opis) => `window.p = await jk.praca({ nazwa: 'Lampa', poczatek: { moc: 0.5 }, opis: ${opis} });`;
+const SCENA = (opis) => `window.p = await jk.praca({ nazwa: 'Niebo', format: 'niebo/1', czyta: ['niebo/1'], poczatek: { wys: 0 }, opis: ${opis} });`;
+for (const [kiedy, swoj, drugi, przed, po] of [
+  ['ma swój zakres', '{ wys: { od: 0, do: 90 } }', '{ wys: { od: 0, do: 1000 } }', 45, 90],
+  ['nie mówi o tej części nic', '{}', '{ wys: { od: 0, do: 90, krok: 10 } }', 0.5, 1],
+]) test('ZO21. właściciel pracy ' + kiedy + ': drugie narzędzie z innym zakresem nie zmienia skali połączenia', async () => {
+  const dysk = new Map(), J = jaskinia({ dysk }), a = J.okno('a', LAMPA('{ moc: { od: 0, do: 1 } }')), b = J.okno('b', SCENA(swoj)); J.LIVE.get('b').gosc = { id: 'niebo' }; await a.gotowe; await b.gotowe;
+  J.dotknij('b'); const r = J.okno('r', "window.p = await jk.praca('pod-reka');"); await r.gotowe; await r.p.polacz({ klucz: J.LIVE.get('a').zywa, adres: ['moc'] }, ['wys']); await J.spokoj();
+  assert.equal(stan(b).wys, przed);
+  const c = J.okno('c', SCENA(drugi), { ...J.L.wins.b.st }); J.LIVE.get('c').gosc = { id: 'inne' }; await c.gotowe; await J.spokoj();
+  assert.deepEqual([stan(b).wys, stan(c).wys], [przed, przed], 'samo otwarcie niczego nie przestawia');
+  J.dotknij('a'); reka(a, () => a.p.zmien((s) => { s.moc = 1; })); await J.spokoj(); assert.equal(stan(b).wys, po);
+  // i po odświeżeniu strony
+  await new Promise((q) => setTimeout(q, 300)); const J2 = jaskinia({ dysk }), a2 = J2.okno('a', LAMPA('{ moc: { od: 0, do: 1 } }'), { ...J.L.wins.a.st }), c2 = J2.okno('c', SCENA(drugi), { ...J.L.wins.c.st }); J2.LIVE.get('c').gosc = { id: 'inne' }; await a2.gotowe; await c2.gotowe;
+  J2.dotknij('a'); reka(a2, () => a2.p.zmien((s) => { s.moc = 0.5; })); await J2.spokoj(); assert.deepEqual([stan(c2).wys, a2.bledy, c2.bledy], [przed, [], []]);
+});
