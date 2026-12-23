@@ -30,7 +30,7 @@ export function ogon({ id, nazwa = '', wersja = null, okno = null, miejsce = [],
 }
 // { id, wersja, miejsce, czesc? } albo null, gdy to nie jest adres rzeczy
 export function czytajOgon(t) {
-  const m = OGON.exec(String(t ?? '').replace(/^\/+|\/+$/g, ''));
+  const m = OGON.exec(String(t ?? '').replace(/&z=[0-9a-z]*$/, '').replace(/^\/+|\/+$/g, '')); // zaproszenie na końcu linku nie jest częścią adresu
   if (!m) return null;
   const miejsce = m[5] ? m[5].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
   if (miejsce.includes(null)) return null;

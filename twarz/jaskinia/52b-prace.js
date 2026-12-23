@@ -210,7 +210,7 @@ async function pracaNarysujRaz(p, stan) {
    on top of everything, running in its own tool, so he can turn it and walk around it. From there one of three: „Buduj dalej
    na tej” (it takes the place of his window, whose own work goes to the house first), „Obok mojej” (two halves of the screen)
    or back. Looking writes nothing and leaves nothing behind: no window, no undo step. On the phone it is simply a window. */
-async function obejrzyjPrace(p, zOkna, narzedzie = null) { // narzedzie: another tool that reads the same scene
+async function obejrzyjPrace(p, zOkna, narzedzie = null, razem = false) { // narzedzie: another tool that reads the same scene; razem: he was invited, so he comes to build, not to look
   await readGuests();
   const g = (narzedzie && guestNow(narzedzie)) || guestNow(p.gosc);
   if (!g) { jtoast(t('Nie otworzę „{0}”: narzędzia, w którym powstała, nie ma już w Miejscu.', p.nazwa)); return null; }
@@ -224,6 +224,7 @@ async function obejrzyjPrace(p, zOkna, narzedzie = null) { // narzedzie: another
   const skad = zOkna && L.wins[zOkna]?.st?.oglad ? L.wins[zOkna].st.oglad.z : zOkna;
   if (L.max && L.wins[L.max]?.st?.oglad) koniecOgladania(L.max);
   const id = newWinId(), z = skad && L.wins[skad] ? skad : null;
+  if (razem) { L.wins[id] = { type: 'przyrzad', z: 1, pin: null, st }; L.floats.push({ id, x: 0.08, y: 0.04, w: 0.84, h: 0.9, anchor: null }); L.max = null; L.lens = false; afterChange(); focusWin(id); return id; }
   st.oglad = { z, max: z ? L.max === z : false };
   L.wins[id] = { type: 'przyrzad', z: 1, pin: null, st };
   L.floats.push({ id, x: 0.14, y: 0.1, w: 0.72, h: 0.8, anchor: null });

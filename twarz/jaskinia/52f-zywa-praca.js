@@ -15,7 +15,7 @@ const ZYWA_KEY_REKA = 'jaskinia:zywa-reka', zywaPamietajReke = () => { try { loc
 try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same */ }
 const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
 /* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
-const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}), ...(p.l && p.l.roznica ? { czas: p.l.roznica } : {}) });
+const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}), ...(p.l && p.l.roznica ? { czas: p.l.roznica } : {}), ...(p.l && miejsceJa !== true ? { gosc: true, imie: p.l.imie || null } : {}) });
 const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
   : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
 const zywaTeraz = () => ZYWE.get(zywaReka) || null;
@@ -79,9 +79,9 @@ function zywaCofnij(p, { nr, razem, ponow } = {}) {
   const r = ponow ? p.d.ponow() : p.d.cofnij({ ...(nr !== undefined ? { nr } : { kto: 'ja' }), razem });
   if (!r || r.spor) return r;
   p.cofT = Date.now();
-  for (const o of r.obok) { const [da, bierze] = ponow ? [o.dodane, o.zabrane] : [o.zabrane, o.dodane]; p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
+  for (const o of arr(r.obok)) { const [da, bierze] = (ponow ? [o && o.dodane, o && o.zabrane] : [o && o.zabrane, o && o.dodane]).map(arr); p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
   zywaPoszlo(p, r.latki, { kto: 'ja', krok: r.krok.nazwa, cofa: !ponow });
-  if (r.obok.length) zywaCalosc(p);
+  if (arr(r.obok).length) zywaCalosc(p);
   return r;
 }
 function zywaCalosc(p) { for (const x of zywaKto(p)) liveTalk(x, { type: 'praca-calosc', ...zywaOpis(p) }); }
@@ -238,7 +238,7 @@ async function zywaWiadomosc(e, d) {
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       odp(true, r ? { krok: r.krok, spor: r.spor || null } : null);
-    } else if (d.co === 'kroki') odp(true, { kroki: p.d.kroki, cofniete: p.d.cofniete });
+    } else if (d.co === 'kroki') { const imie = l => l.map(k => (k.kto && k.kto !== 'ja' ? { ...k, kto: zywaImie(k.kto) } : k)); odp(true, { kroki: imie(p.d.kroki), cofniete: imie(p.d.cofniete) }); }
     else if (d.co === 'polacz' || d.co === 'rozlacz') odp(true, zywaPolacz(p, d));
     else odp(false, t('praca: co = {0}', 'otworz | stan | zmien | cofnij | ponow | kroki | polacz | rozlacz'));
   } catch (err) { odp(false, (err && err.message) || err); }
@@ -428,6 +428,7 @@ function zywaMenu(id) {
     ...(phone ? [moj ? cof(moj, false) : null, da ? cof(da, true) : null] : []), // on a phone the header has no room for the arrows
     zywaMoja() && p.l && p.moge && !p.dom ? { label: t('Zrób z tego osobną kopię'), desc: t('Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : p.l && !p.moge ? { label: t('Buduj na swojej kopii'), desc: t('zostaje w tej przeglądarce; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : null,
     { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => zywaObok(id, w.type, zywaStOkna(w, p)) },
+    ...zywaZaprosMenu(id, p),
     ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
     { label: t('Inne prace tego narzędzia…'), icon: 'reset', act: () => zywaLista(id) }].filter(Boolean);

@@ -45,11 +45,12 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
   const zm = !pam && !swieza && p.dom && zywaCzeka(p.dom) ? ZS.roznica(p.dom.baza, p.dom.reka) : null, baza = p.dom ? p.dom.baza : null;
   p.u = zywaWsp.uczestnik(pam ? { zapis: pam.zapis, w: pam.w, czeka: pam.czeka, k } : { k, zapis: p.d.zapis() });
   const zapis = p.d.zapis(), wersja = p.dom ? p.dom.w : null, inny = pam && ZS.roznica(p.d.stan, p.u.stan).length > 0; p.d = p.u; p.pokojId = id; if (pam) p.brudna = true; /* taken out of the record: it goes back there with the next save, should the net not come */ if (inny) zywaZPokoju(p, [], { skad: 'wejscie' });
-  p.l = zywaWsp.lacznik({ k, u: p.u, gniazdo: () => new WebSocket(new URL('/api/praca/' + id, location.href).href.replace(/^http/, 'ws')),
+  p.l = zywaWsp.lacznik({ k, u: p.u, zaproszenie: miejsceJa === true ? null : zywaZaproszenie(id), gniazdo: () => new WebSocket(new URL('/api/praca/' + id, location.href).href.replace(/^http/, 'ws')),
     zasiew: () => (wersja && !zm ? { zapis, wersja } : null),
     na: {
       stan: (delta, s) => zywaZPokoju(p, delta, s),
       wszedl: d => {
+        if (miejsceJa !== true) zywaJakoZaproszony(p, d); else p.l.zaproszenia('zaproszenia');
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
         if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
@@ -61,7 +62,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       punkt: d => { if (d.wersja && p.dom) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.wersja, baza: s, reka: s }; p.domT = Date.now(); p.brudna = true; } },
       gdzie: d => zywaGdzie(p, d.k + ':' + (d.o || ''), d), opis: d => { if (d.opis) { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); zywaCalosc(p); } },
       zamkniete: () => { jtoast(t('„{0}” jest teraz zamknięta dla Ciebie. To, co widzisz, zostaje w tym oknie, ale nie zmienia się już razem z domem.', p.nazwa), null, 12000); zywaGuziki(p, true); },
-      silnik: () => {}, odlozona: () => { if (p.dom) { p.dom = { ...p.dom, odlozona: true }; zywaZPokojuWyjdz(p); jtoast(t('„{0}” jest w domu odłożona. Tu, w tej przeglądarce, zostaje i możesz budować dalej.', p.nazwa), null, 12000); } },
+      silnik: () => {}, zaproszenia: d => zywaZaproszenia(p, d), odlozona: () => { if (p.dom) { p.dom = { ...p.dom, odlozona: true }; zywaZPokojuWyjdz(p); jtoast(t('„{0}” jest w domu odłożona. Tu, w tej przeglądarce, zostaje i możesz budować dalej.', p.nazwa), null, 12000); } },
     } });
 }
 const zywaSkrotOpisu = p => { const s = JSON.stringify(p.opisy || {}); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return 'o' + h.toString(36) + s.length; };
@@ -82,7 +83,7 @@ function zywaPowiedzCudzy(p, s) {
   if (!zywaKto(p).length || Date.now() - (p.cudzyT || 0) < 6000) return; p.cudzyT = Date.now();
   jtoast(zywaImie(s.kto) + ' · ' + p.nazwa + ': ' + s.krok.nazwa + '.', p.moge ? { label: t('Cofnij'), act: () => zywaPowiedzCofniete(p, zywaCofnij(p, { nr: s.krok.nr })) } : null, 7000);
 }
-const zywaImie = kto => (kto === 'ja' ? t('Ty') : kto === 'gość' || !kto ? t('gość') : rzAutor({ cechy: {}, utworzyl: kto }).imie || kto);
+const zywaImie = kto => (kto === 'ja' ? t('Ty') : kto === 'gość' || !kto ? t('gość') : String(kto).startsWith('gość:') ? kto.slice(5) + ' (' + t('gość') + ')' : rzAutor({ cechy: {}, utworzyl: kto }).imie || kto);
 /* what waited in this browser for the net: one tab takes it, so that two of them do not both bring it in */
 async function zywaWezPamiec(p) {
   if (p.pamiec.stad) return p.pamiec; // left behind by this very page
@@ -111,7 +112,7 @@ function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x =
 /* the header of a window: who else is in the scene, and whether what he does goes home */
 function zywaPokojGuzik(c, p) {
   if (!p.l) return []; const inni = p.l.obecni.filter(x => x.k !== p.l.k), jest = p.l.gotowe;
-  const kto = inni.map(x => (x.kto === 'ja' || (p.l.ja && x.kto === p.l.ja) ? t('Ty w innym oknie') : zywaImie(x.kto)) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
+  const kto = inni.map(x => (x.kto === 'ja' || (p.l.ja && x.kto === p.l.ja) ? t('Ty w innym oknie') : zywaImie(!x.kto && x.imie ? 'gość:' + x.imie : x.kto)) + (x.pisze ? '' : ' (' + t('patrzy') + ')')).join(', ');
   const tytul = !jest ? t('Bez połączenia z domem: to, co robisz, zostaje tutaj i wejdzie, gdy połączenie wróci.') : (inni.length ? t('W tej pracy są teraz też: {0}. Widzicie swoje zmiany od razu.', kto) : t('Ta praca żyje w domu. Na telefonie i u każdego, komu dasz link, jest ta sama.')) + (p.moge ? '' : ' ' + t('Patrzysz na żywo; to, co zmienisz, zostaje tylko u Ciebie.'));
   return [h('span', { class: 'ok-pokoj' + (jest ? '' : ' nie') + (inni.length ? ' sa' : ''), role: 'status', title: tytul, 'aria-label': tytul }, h('i'), inni.length ? String(inni.length + 1) : null, p.moge || !jest ? null : h('small', { text: t('na żywo') }))];
 }

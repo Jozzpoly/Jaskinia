@@ -31,9 +31,9 @@ export function ogonRzeczy(s, rz, { wersja = null, okno = null, miejsce = [], cz
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Jedyny skrypt tej strony. Stały co do znaku, bo CSP wpuszcza go po odcisku (sprawdza worker/strona-rzeczy.test.mjs). Adres z # na końcu
-// (link z wnętrza Jaskini otwarty w nowej karcie) wygrywa: to on mówi, czego ktoś chciał.
-export const SKRYPT_RZECZY = "location.replace('/jaskinia/'+(location.hash.length>1?location.hash:'#rzecz~'+document.documentElement.dataset.ogon))";
-export const ODCISK_SKRYPTU = 'sha256-8j0LamkBlUzLsb0CgZG/ONjmgyAh35nfMXRz6LzId84=';
+// (link z wnętrza Jaskini otwarty w nowej karcie) wygrywa: to on mówi, czego ktoś chciał. #z=… to zaproszenie do budowania: idzie dalej razem z rzeczą.
+export const SKRYPT_RZECZY = "location.replace('/jaskinia/'+(/^#z=/.test(location.hash)?'#rzecz~'+document.documentElement.dataset.ogon+'&'+location.hash.slice(1):location.hash.length>1?location.hash:'#rzecz~'+document.documentElement.dataset.ogon))";
+export const ODCISK_SKRYPTU = 'sha256-tQVcMLUxMDfvG4mMz4fiXf1q9wsHdP/5ErUVnJh71n8=';
 
 export function stronaRzeczyHtml({ ogon: o, tytul, rodzaj, opis, tekst, obraz = false, origin }) {
   const adres = origin + '/rzecz/' + o, t = tytul ? tytul.replace(/\s+/g, ' ').slice(0, 120) : 'Rzecz w Jaskini', op = String(opis || '').replace(/\s+/g, ' ').trim().slice(0, 240);
