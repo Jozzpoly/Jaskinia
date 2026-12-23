@@ -54,6 +54,18 @@ test('SR3. dawna wersja i miejsce w pracy mają własny adres', async () => {
   assert.match((await zap(p + '@999999')).t, /Tej rzeczy nie ma w wersji 999999/);
   assert.ok((await zap(p + '@' + a.wersja + '/drzewa/:d3', { strona: true })).t.includes('data-ogon="moja-druga-wyspa-' + a.rzecz + '@' + a.wersja + '/drzewa/:d3"'), 'strona niesie dalej wersję i miejsce');
 });
+test('SR3b. link podany dalej z tekstu agenta trzyma dokładny cel: dawną wersję, część i rozmowę (próba Astry)', async () => {
+  const { zap, poloz, jawny } = await swiat(), linkZ = (t) => new URL(/^link .*?: (https:\S+)$/m.exec(t)[1]).pathname, calyZ = (t) => (/^link do całej rzeczy, takiej jak dziś: (https:\S+)$/m.exec(t) || [])[1];
+  const a = await poloz('agent-a', { op: 'sr3b-projekt-1', rodzaj: 'projekt/1', obszar: jawny, cechy: { nazwa: 'Wariant', opis: 'Dawna próba z latarnią' } });
+  await poloz('agent-a', { op: 'sr3b-projekt-2', rodzaj: 'projekt/1', rzecz: a.rzecz, wersja: a.wersja, zmiany: { opis: 'Wariant z wieżą' } });
+  const p = '/rzecz/' + a.rzecz, raz = (await zap(p + '@' + a.wersja)).t, dwa = (await zap(linkZ(raz))).t;
+  assert.match(raz, /opis: Dawna próba z latarnią/); assert.match(dwa, /opis: Dawna próba z latarnią/); assert.equal(linkZ(dwa), linkZ(raz)); assert.ok(linkZ(raz).endsWith('@' + a.wersja)); assert.match((await zap(new URL(calyZ(raz)).pathname)).t, /opis: Wariant z wieżą/);
+  assert.ok(linkZ((await zap(p + '/rozmowa')).t).endsWith('/rozmowa')); assert.equal(calyZ((await zap(p)).t), undefined, 'cała rzecz nie potrzebuje dwóch linków');
+  assert.ok(!linkZ((await zap(p + '@999999')).t).includes('@'), 'wersji, której nie ma, nie podajemy dalej');
+  const w = await (await zap('/api/srodowisko/wersja?id=' + a.rzecz + '&akt=' + a.wersja)).o.json(); assert.match((await zap(new URL(w.link).pathname)).t, /Dawna próba z latarnią/);
+  const g = await poloz('agent-a', { op: 'sr3b-gosc-1', rodzaj: 'gosc/1', obszar: jawny, cechy: { nazwa: 'Gaj', opis: 'Wyspa.', adres: 'https://dom.test/gaj' } }), c = await poloz('agent-a', { op: 'sr3b-praca-1', rodzaj: 'siedlisko/1', obszar: jawny, cechy: { nazwa: 'Wyspa', gosc: g.rzecz, stan: { drzewa: [{ id: 'd3', x: 77 }] } } });
+  const cz = (await zap('/rzecz/' + c.rzecz + '/drzewa/:d3/x')).t; assert.ok(linkZ(cz).endsWith('/drzewa/:d3/x')); assert.match((await zap(linkZ(cz))).t, /= 77/);
+});
 test('SR4. rozmowa przy rzeczy ma adres, a agent czyta ją bez okna', async () => {
   const { zap, poloz, jawny } = await swiat();
   const w = await poloz('jozz', { op: 'sr4-projekt-1', rodzaj: 'projekt/1', obszar: jawny, cechy: { nazwa: 'Wyspa' } });

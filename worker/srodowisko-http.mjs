@@ -308,7 +308,9 @@ function rzeczPodAdresem(s, w, request, ogonAdresu, { kto, origin, surowo }) {
     return new Response(o.bajty, { status: 200, headers: { 'content-type': o.typ, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'private, no-cache' } });
   }
   const o = rz ? ogonRzeczy(s, rz, a) : a ? ogon(a) : '';
-  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, link: origin + '/rzecz/' + ogonRzeczy(s, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
+  // link w tekście prowadzi dokładnie tam, gdzie stoi czytający: przekazany dalej nie gubi dawnej wersji ani części (próba Astry, 23 XII)
+  const jest = !rz || !a.wersja || a.wersja === rz.wersja || !!w.wersja(rz.id, a.wersja);
+  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, link: origin + '/rzecz/' + (jest ? o : ogonRzeczy(s, rz, { miejsce: a.miejsce })), calosc: origin + '/rzecz/' + ogonRzeczy(s, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
   if (!strona || !a) return tekst(t, rz ? 200 : 404);
   // Rzecz zamknięta dla czytającego też prowadzi do Jaskini: tam właściciel wejdzie swoim kluczem, a gość przeczyta, dlaczego jej nie widzi.
   const { html, csp } = stronaRzeczyHtml({ ogon: o, tytul: rz ? w.tytul(rz) : '', rodzaj: rz ? rz.rodzaj : '', opis: rz ? rz.cechy.opis || rz.cechy.tresc || '' : 'Tej rzeczy nie ma albo leży w obszarze zamkniętym dla gości.', tekst: t, obraz: maObraz(rz), origin });
@@ -459,7 +461,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
-      return ws ? dane({ ok: true, wersja: ws }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(s, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
     }
     // Sprawdzian spójności: co w Miejscu nie zgadza się ze swoim własnym kształtem. Tylko do czytania; widzi go ten
     // sam, kto widzi spis (dziś widoczność jest całością, nie per obszar — to zostaje do zrobienia osobno).
