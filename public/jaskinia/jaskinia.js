@@ -17648,7 +17648,7 @@ async function zywaPunkt(p) {
 /* ---------- who is here, and where ---------- */
 function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
   p.miejsca ||= new Map(); if (d && !p.miejsca.has(kto)) { const jego = [...p.miejsca.keys()].filter(x => x.split(':')[0] === kto.split(':')[0]); if (p.miejsca.size > 300 || (kto.includes(':') && jego.length >= 12)) p.miejsca.delete(jego[0] || p.miejsca.keys().next().value); } // a stranger may send as many windows as he likes; the page keeps a dozen
-  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
+  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
   for (const x of zywaKto(p)) if (x.zywaObecni && x.id !== kto) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
 }
 function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); return [...(p.miejsca || new Map()).values()].filter(x => x.o !== bez && (LIVE.has(x.o) || zywi.has(x.o.split(':')[0]))); }
