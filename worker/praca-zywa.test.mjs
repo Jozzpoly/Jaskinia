@@ -296,3 +296,15 @@ test('PZ11. polecenie poznaje się po opisie części: tylko pole rzeczy z listy
   assert.deepEqual([z(['mieszkancy', 0, 'cel']), z(['mieszkancy', 0, 'cel', 'x']), z(['mieszkancy', 1, 'mowi'], ['mieszkancy', 0, 'cel']), z(['mieszkancy', 2, 'cel'])], ['p:mieszkancy/:fable/cel', 'p:mieszkancy/:fable/cel', 'p:mieszkancy/:fable/cel|mieszkancy/:neon/mowi', 'p:mieszkancy/2/cel']);
   assert.deepEqual([z(['kolumny', '5,5']), z(['slonce', 'moc']), z(['mieszkancy', 0, 'nazwa']), z(['mieszkancy', 0, 'cel'], ['kolumny', '5,5']), z(['mieszkancy', 0]), z(['mieszkancy', 0, 'celownik']), z(), polecenieZ(stan, [{ s: ['mieszkancy'], i: 0, u: [], w: [{ id: 'x', cel: 1 }] }], ...Object.values(o)), polecenieZ(stan, [{ s: ['mieszkancy', 0, 'cel'], j: 1 }]), polecenieZ(null, [{ s: ['a'], j: 1 }], null, 'x', { a: null })], Array(10).fill(null), 'budowla, grupa i nowa postać nigdy nie są poleceniem, choćby opis tak mówił');
 });
+
+test('PZ12. na wieży stoi cudzy dach, którego krok odszedł już z historii: cofnięcie pyta, zamiast zdjąć go po cichu, a zegar dalej ustępuje', () => {
+  const d = dokument({ stan: { kolumny: { '5,5': 'pt', '6,5': 'pt' }, owce: [{ id: 'a', x: 1 }], d: 0 } }), z = (nazwa, kto, f, o = {}) => { const n = JSON.parse(JSON.stringify(d.stan)); f(n); return d.zmien({ nowy: n, nazwa, kto, ...o }); };
+  z('wieża', 'ja', (s) => { s.kolumny['5,5'] = 'ptcccc'; }); z('nowa owca', 'ja', (s) => { s.owce.push({ id: 'b', x: 2 }); }); z('moje pole', 'ja', (s) => { s.pole = 1; });
+  z('dach', 'agent', (s) => { s.kolumny['5,5'] = 'ptccccss'; s.kolumny['6,5'] = 'ptkk'; }); z('', 'zegar', (s) => { s.owce[1].x = 9; }, { samo: true }); for (let i = 1; i <= 460; i++) z('dalej ' + i, 'agent', (s) => { s.d = i; });
+  assert.deepEqual([d.kroki.some((k) => k.nazwa === 'dach'), d.kroki.some((k) => k.nazwa === 'wieża')], [false, true], 'dach odszedł z historii, wieża jest');
+  const przed = JSON.stringify(d.stan), w = d.kroki.find((k) => k.nazwa === 'wieża').nr, r = d.cofnij({ nr: w }); assert.deepEqual([r.spor && [r.spor.nazwa, r.spor.kto], r.krok.nazwa, JSON.stringify(d.stan) === przed], [['dach', 'agent'], 'wieża', true]);
+  const kopia = dokument(JSON.parse(JSON.stringify(d.zapis()))); assert.equal(kopia.cofnij({ nr: w }).spor.nazwa, 'dach', 'pamięta to także zapis');
+  assert.equal(d.cofnij({ nr: d.kroki.find((k) => k.nazwa === 'nowa owca').nr }).spor, undefined, 'owca, którą ruszył tylko zegar, schodzi od razu'); assert.equal(d.stan.owce.length, 1); d.ponow(); assert.deepEqual(d.stan.owce[1], { id: 'b', x: 9 });
+  assert.equal(d.cofnij({ nr: w, razem: true }).spor, undefined); assert.deepEqual([d.stan.kolumny['5,5'], d.stan.kolumny['6,5']], ['pt', 'ptkk']); d.ponow(); assert.equal(d.stan.kolumny['5,5'], 'ptccccss', 'ponowienie oddaje także dach');
+  assert.equal(d.cofnij({ nr: d.kroki.find((k) => k.nazwa === 'moje pole').nr }).spor, undefined, 'co nie stoi na niczym, schodzi bez pytania');
+});
