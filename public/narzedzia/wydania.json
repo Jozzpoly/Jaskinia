@@ -64,7 +64,7 @@
         "znak": "M2.5 4h6.2 M11.3 4h2.2 M10 2.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 8h1.7 M6.8 8h6.7 M5.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6 M2.5 12h5.2 M10.3 12h3.2 M9 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6"
       },
       "od": "5e3ff06a7c0ed68b929427b6bb3b681c7aa9098f0fa1bdd43697ec947d44e019",
-      "co": "prawy klik na części daje link, który otwiera tę pracę i pokazuje właśnie tę część.",
+      "co": "rzeczy z listy mają własne nazwy albo numery („Drzewa 2”), a liczba 1 nie udaje już tysiąca.",
       "kto": "Opus Code"
     },
     {
