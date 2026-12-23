@@ -30,38 +30,39 @@ export const PRZYKLAD = String.raw`<!doctype html>
 export const UMOWA_PRACY = `ZACZNIJ TUTAJ: WŁASNE OKNO W JASKINI, JEDEN PLIK, BEZ WYDANIA (jk.praca, od 22 XII 2026)
 Piszesz, jak pokazać stan i jak go zmienić. Stan mieszka w Jaskini, Twoje narzędzie jest okiem i ręką, a reszta przychodzi sama.
 
-Cały plik; działa tak, jak stoi (jk i style jk-* dokłada dom, niczego nie dołączasz):
+Cały plik; działa tak, jak stoi (jk i style jk-* dokłada dom):
 ${PRZYKLAD}
 
-Co to okno umie od razu, choć nikt tego w nim nie napisał:
-  Ctrl+Z i Ctrl+Shift+Z krok po kroku, także po odświeżeniu strony; strzałki cofania w nagłówku
+Co to okno umie od razu, bez Twojego kodu:
+  Ctrl+Z i Ctrl+Shift+Z krok po kroku, także po odświeżeniu; strzałki cofania w nagłówku
   pamięć: zamknięte wraca takie, jakie było
-  „Pod ręką”: każda część stanu ma tam swoją kontrolkę (suwak, barwa, tekst, przełącznik, wybór), dobraną po wartości i po opis
+  „Pod ręką”: kontrolka każdej części stanu (suwak, barwa, tekst, przełącznik, wybór), wg wartości i opis
   „Kroki”: historia, powrót do dowolnej chwili, wyjęcie jednego kroku ze środka
   połączenia: część może iść za częścią tego samego rodzaju w innym narzędziu, które o Twoim nie słyszało
   wygląd i motywy Jaskini; nowa wersja kodu wchodzi w otwarte okno, a praca zostaje
 
 Jedna scena, wiele okien (od 23 XII 2026). Praca to scena, a narzędzie, także gra, jest jednym z okien na nią.
-  Nazwij kształt swojej pracy: jk.praca({ format: "mapa-klockow/2", … }). Otworzy ją każde narzędzie, które ten kształt czyta, obok Twojego albo zamiast niego.
+  Nazwij kształt pracy: jk.praca({ format: "mapa-klockow/2", … }). Otworzy ją każde narzędzie, które ten kształt czyta, obok Twojego albo zamiast niego.
   Okno na cudze sceny (podgląd, lista, gra na czyjejś mapie): jk.praca({ czyta: ["mapa-klockow/2"], … }) i ta sama lista w cesze czyta na karcie; stoi wtedy w „Otwórz to samo w…”.
   Czego w cudzej scenie nie znasz, nie ruszaj: żyje z tego inne okno. Swoje dokładaj we własnym polu (poczatek dołoży je samo). To, co mówisz w opis, zostaje przy scenie.
-  Praca, która leży w domu, jest jedna dla komputera, telefonu, gościa (patrzy) i agenta. Bez okna: GET i POST /api/praca/<id>[/<część>]; jak, mówi sam GET.
+  Praca w domu jest jedna dla komputera, telefonu, gościa (patrzy) i agenta. Bez okna: GET i POST /api/praca/<id>[/<część>]; jak, mówi sam GET.
 
-Zasady, na których to stoi:
+Zasady:
   - Do stanu wkładaj wszystko, co człowiek mógłby chcieć zachować, cofnąć albo zmienić z innego okna. Tego, co znika samo (klatka animacji, kursor), nie wkładaj.
+  - Gdy coś jest bieżące lub wybrane (barwa, pędzel, warstwa, rzecz z listy), trzymaj w stanie też samą wartość, np. kolor: "#rrggbb", nie tylko id: za id inne narzędzie nie pójdzie.
   - Rysuj tylko z tego, co dostajesz w na, a w pętli animacji z p.stan (zawsze dzisiejszy). Własną kopię stanu omija cofnięcie i cudza zmiana.
   - Stan zmieniają tylko p.zmien (co robi człowiek) i p.samo (co dzieje się samo); s zmieniasz wprost, a p.stan jest do czytania.
   - Stan to zwykły JSON: liczby, napisy, tak/nie, listy, obiekty. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
   - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno; w pozostałych p.samo oddaje false, a stan przychodzi stamtąd. Wołaj, ile trzeba.
-  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz, gdy ktoś ruszył scenę w tej samej chwili: policz przedtem, w środku wpisz wynik.
-  - Jeden gest to jeden krok, choćby p.zmien poszło w nim sto razy: wszystko od naciśnięcia do puszczenia i to, co z niego wynikło (rozpęd). Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }).
+  - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz, gdy ktoś w tej chwili ruszył scenę: policz przedtem, w środku wpisz wynik.
+  - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło w nim sto razy. Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }).
   - Nie pisz własnego cofania, zapisu ani panelu ustawień. Pisz to, co umie tylko Twoje narzędzie.
   - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
   - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; starsza praca działa dalej, a usuniętego nic nie przywraca.
 
-Więcej, gdy trzeba:
+Więcej:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
-  p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan; Jaskinia sama policzy, co się zmieniło
+  p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan; Jaskinia sama policzy zmiany
   await p.cofnij(), await p.ponow(), await p.kroki()
   p.patrz({ kat: 30 }), p.widok   kamera i zaznaczenie: należą do okna, nie do sceny; wracają po odświeżeniu (początek: jk.praca({ widok: { kat: 0 } }))
   p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): bez kroku i zapisu; p.naObecnych(l => …) daje innych: {o, kto, imie, x: <to, co dali>}
@@ -70,11 +71,11 @@ Więcej, gdy trzeba:
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
-Nie ma sieci, localStorage ani plików z adresów: wszystko, czego używasz, jest w tym jednym pliku.
+Nie ma sieci, localStorage ani plików z adresów: wszystko jest w tym jednym pliku.
 
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
-   "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską w kwadracie 16 na 16)
+   "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską, 16×16)
 Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"].
-Od tej chwili okno stoi w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
+Okno stoi potem w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
 `.split('\n');

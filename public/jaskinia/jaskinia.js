@@ -16896,18 +16896,25 @@ function zywaCalosc(p) { for (const x of zywaKto(p)) liveTalk(x, { type: 'praca-
 
 /* ---------- one value goes after another, across tools that know nothing of each other ----------
    A link holds: whatever moves either end, the part that follows stands where the one it follows does. Making it and breaking it are steps
-   of his hand; the values it carries are the machine's. What the author said of a part (opis) is kept: a range, a choice, a step. */
+   of his hand; the values it carries are the machine's. What the author said of a part (opis) is kept: a range, a choice, a step. A link remembers
+   the range and step of both ends as they were when it was made: another tool opened later must not rescale it. Only the work's own tool may. */
+const zywaZakres = o => !!o && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do !== o.od;
+const zywaMiara = (p, s) => { const o = p.opis[zywaSlowa(s)] || {}; return { od: o.od, do: o.do, krok: o.krok }; };
+function zywaSkala(p, s, byla) { // the part as this link reads it
+  const k = zywaSlowa(s), o = p.opis[k] || {}, swoj = ((p.opisy || {})[p.gosc || '-'] || {})[k];
+  return byla && !zywaZakres(swoj) ? { ...byla, wybor: o.wybor } : o;
+}
 const zywaRodzaj = v => (Array.isArray(v) ? 'lista' : v === null ? 'nic' : typeof v === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? 'barwa' : typeof v);
 function zywaWartosc(p, x, teraz) { // what the part of p may take from the one it goes after; undefined: nothing that fits
   const q = ZYWE.get(x.od.klucz), z = q && ZS.znajdz(q.d.stan, x.od.adres);
   if (!z) return undefined;
-  const a = q.opis[zywaSlowa(x.od.adres)] || {}, b = p.opis[zywaSlowa(x.do)] || {}, zakres = o => Number.isFinite(o.od) && Number.isFinite(o.do) && o.do !== o.od, rodzaj = x.rodzaj || zywaRodzaj(teraz);
+  const m = x.miara || [], a = zywaSkala(q, x.od.adres, m[0]), b = zywaSkala(p, x.do, m[1]), rodzaj = x.rodzaj || zywaRodzaj(teraz);
   let v = z.wartosc;
   if (zywaRodzaj(v) !== rodzaj && !(rodzaj === 'string' && typeof v === 'string')) return undefined;
   if (typeof v === 'number') {
-    if (zakres(a) && zakres(b)) v = b.od + (v - a.od) / (a.do - a.od) * (b.do - b.od); // two known ranges keep the place in the range
+    if (zywaZakres(a) && zywaZakres(b)) v = b.od + (v - a.od) / (a.do - a.od) * (b.do - b.od); // two known ranges keep the place in the range
     if (b.krok > 0) { const o = Number.isFinite(b.od) ? b.od : 0; v = +(o + Math.round((v - o) / b.krok) * b.krok).toFixed(9); }
-    const [mn, mx] = zakres(b) ? [Math.min(b.od, b.do), Math.max(b.od, b.do)] : [Number.isFinite(b.od) ? b.od : -Infinity, Number.isFinite(b.do) ? b.do : Infinity];
+    const [mn, mx] = zywaZakres(b) ? [Math.min(b.od, b.do), Math.max(b.od, b.do)] : [Number.isFinite(b.od) ? b.od : -Infinity, Number.isFinite(b.do) ? b.do : Infinity];
     v = Math.min(mx, Math.max(mn, v));
   }
   if (rodzaj === 'barwa' && v.length === 4) v = '#' + [...v.slice(1)].map(c => c + c).join(''); // a tool may add its own two signs of transparency
@@ -16936,7 +16943,7 @@ function zywaPolacz(p, d) {
     if (!z || !c) throw new Error(t('jednej z tych części już nie ma'));
     const skad = ZS.adres(q.d.stan, z.s);
     if (q === p && JSON.stringify(skad) === ten) throw new Error(t('to ta sama część'));
-    const x = { id: uid('l'), do: ad, rodzaj: zywaRodzaj(c.wartosc), od: { klucz: q.klucz, adres: skad, nazwa: q.nazwa + ' · ' + zywaCzesc(q, skad) } }, v = zywaWartosc(p, x, c.wartosc);
+    const x = { id: uid('l'), do: ad, rodzaj: zywaRodzaj(c.wartosc), od: { klucz: q.klucz, adres: skad, nazwa: q.nazwa + ' · ' + zywaCzesc(q, skad) }, miara: [zywaMiara(q, skad), zywaMiara(p, ad)] }, v = zywaWartosc(p, x, c.wartosc);
     if (v === undefined) throw new Error(zywaRodzaj(z.wartosc) !== x.rodzaj ? t('to dwa różne rodzaje wartości') : t('ta część przyjmuje tylko to, co ma do wyboru'));
     if (!ZS.rowne(v, c.wartosc)) latka = [{ s: c.s, b: c.wartosc, j: v }];
     dodane = [x]; nazwa = t('{0} idzie za: {1}', zywaCzesc(p, ad), zywaSkad(x.od));
