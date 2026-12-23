@@ -6384,7 +6384,8 @@ const ADR = (() => {
 //
 //   /rzecz/<nazwa>-<id>                  rzecz: człowiek ląduje na niej w Jaskini, agent bez okna czyta ją pod tym samym adresem
 //   /rzecz/<nazwa>-<id>@<wersja>         taka, jaka była w tej wersji (wersja to numer aktu, ten sam, który stoi w historii rzeczy)
-//   /rzecz/<nazwa>-<id>/<część>/<część>  miejsce w rzeczy: część pracy (element listy z własnym id to :id) albo słowo „rozmowa”
+//   /rzecz/<nazwa>-<id>/<część>/<część>  miejsce w rzeczy: część pracy (element listy z własnym id to :id) albo słowo „rozmowa”.
+//                                        Część, która sama nazywa się „rozmowa”, to :rozmowa, więc jedno nie zasłania drugiego.
 //
 // Nazwa jest dla ludzi, żeby było widać, dokąd link prowadzi, zanim się w niego kliknie. Adresem jest identyfikator, więc zmiana nazwy
 // nie psuje żadnego starego linku, a sam identyfikator bez nazwy też działa (tak wyglądały adresy rzeczy do 23 XII).
@@ -6401,17 +6402,20 @@ function slug(nazwa, najwiecej = 40) {
 const zapisz = (k) => (typeof k === 'string' && k[0] === '#' && k.length > 1 ? ':' + encodeURIComponent(k.slice(1)) : encodeURIComponent(String(k)));
 const przeczytaj = (k) => { let x; try { x = decodeURIComponent(k[0] === ':' ? k.slice(1) : k); } catch { return null; } return k[0] === ':' ? '#' + x : x; };
 
-function ogon({ id, nazwa = '', wersja = null, miejsce = [] }) {
+function ogon({ id, nazwa = '', wersja = null, miejsce = [], czesc = false }) {
   const n = slug(nazwa);
-  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (miejsce && miejsce.length ? '/' + miejsce.map(zapisz).join('/') : '');
+  return (n ? n + '-' : '') + id + (Number.isInteger(wersja) && wersja > 0 ? '@' + wersja : '') + (miejsce && miejsce.length ? '/' + miejsce.map((k, i) => (czesc && !i && k === 'rozmowa' ? ':rozmowa' : zapisz(k))).join('/') : '');
 }
-// { id, wersja, miejsce } albo null, gdy to nie jest adres rzeczy
+// { id, wersja, miejsce, czesc? } albo null, gdy to nie jest adres rzeczy
 function czytajOgon(t) {
   const m = OGON.exec(String(t ?? '').replace(/^\/+|\/+$/g, ''));
   if (!m) return null;
   const miejsce = m[4] ? m[4].split('/').filter(Boolean).slice(0, 64).map(przeczytaj) : [];
-  return miejsce.includes(null) ? null : { id: m[2], wersja: m[3] ? Number(m[3]) : null, miejsce };
+  if (miejsce.includes(null)) return null;
+  const czesc = miejsce[0] === '#rozmowa'; if (czesc) miejsce[0] = 'rozmowa';
+  return { id: m[2], wersja: m[3] ? Number(m[3]) : null, miejsce, ...(czesc ? { czesc } : {}) };
 }
+const toRozmowa = (a) => a.miejsce.length === 1 && a.miejsce[0] === 'rozmowa' && !a.czesc;
 const adresRzeczy = (x) => '/rzecz/' + ogon(x);
 
 // Link, który ktoś kliknął albo wkleił: pełny (na tym samym adresie), sam /rzecz/… albo #rzecz~…. Oddaje to samo co czytajOgon albo null.
@@ -6422,7 +6426,7 @@ function czytajLink(link, tutaj) {
   if (z) return czytajOgon(z[1]);
   return u.pathname.startsWith('/rzecz/') ? czytajOgon(u.pathname.slice(7)) : null;
 }
-return { slug, ogon, czytajOgon, adresRzeczy, czytajLink };
+return { slug, ogon, czytajOgon, toRozmowa, adresRzeczy, czytajLink };
 })();
 /* =========================================================
    Jaskinia — Jozz's workbench over all projects.
@@ -8173,6 +8177,7 @@ const EN = {
   'To okno nie pokazuje niczego, do czego prowadziłby link.': 'This window shows nothing a link could lead to.', 'Link skopiowany. Prowadzi wprost do: {0}': 'Link copied. It leads straight to: {0}',
   'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
   'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
+  'link robi się tylko z Twojego kliknięcia': 'a link is made only from your click',
   'rzecz {0}': 'thing {0}', 'rozmowa': 'talk', 'dawna wersja': 'an older version', 'pulpit': 'desk', 'gra': 'game', 'Tego linku nie umiem otworzyć: {0}': 'I cannot open this link: {0}', 'rzecz: {0}': 'thing: {0}',
   'Czytam z domu…': 'Reading from the house…', 'Dom nie odpowiedział ({0}).': 'The house did not answer ({0}).', 'dane ({0} znaków)': 'data ({0} characters)', 'Wstecz: {0}': 'Back: {0}', 'Wstecz': 'Back',
   'rzecz: wstecz': 'thing: back', 'odłożona': 'put away', 'Tego nie da się tu otworzyć inaczej niż w tym oknie.': 'This opens only in this window.', 'Dawna wersja: {0}, {1}.': 'An older version: {0}, {1}.',
@@ -18815,7 +18820,7 @@ const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: nul
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
-function rzRysuj() { for (const f of RZ.rysuj) { try { f(); } catch (e) { console.error(e); } } }
+function rzRysuj() { for (const f of [...RZ.rysuj]) { try { f(); } catch (e) { console.error(e); } } }
 /* the words, whole each time: asking only for what changed after an act (po=<akt>) cost MORE at his address (257 rows
    read against 69 for the whole list of 22 words, x-koszt 15 Dec), because it walks the acts, not the words.
    force: true reads now; a number is the least age (ms) of what we hold before reading again */
@@ -23272,7 +23277,18 @@ function adresWatku(k) {
   const w = rzWatki().find(x => x.k === k); // a talk about several things has no thing of its own: its newest word stands for it
   return w && w.ost ? { id: w.ost.id, nazwa: w.ost.cechy.tresc } : null;
 }
-const sciezkaAdresu = a => (a.id ? ADR.adresRzeczy(a) : '/jaskinia/' + a.hash);
+const sciezkaAdresu = a => (a.id ? ADR.adresRzeczy({ ...a, nazwa: nazwaWLinku(a.id) }) : '/jaskinia/' + a.hash);
+/* A name stands in a link only when every guest may read it. The house alone knows what is closed, so it is asked, once for each thing and
+   for many at a time; until it has answered the link carries the number alone and leads to the same place. Before that a copied link to a
+   closed word began with the very words (the second line, 23 Dec) */
+const OGONY = new Map(), ogonyPytane = new Set(); let ogonyCzas = 0;
+const nazwaWLinku = id => { if (!OGONY.has(id) && !ogonyPytane.has(id)) { ogonyPytane.add(id); if (!ogonyCzas) ogonyCzas = setTimeout(() => { ogonyCzas = 0; spytajOgony(); }, 120); } return nazwaZOgona(OGONY.get(id) || ''); };
+async function spytajOgony(teraz) {
+  const ids = teraz || [...ogonyPytane].filter(x => !OGONY.has(x)).slice(0, 60); if (!ids.length || !hasMiejsce()) return;
+  const { d } = await rzGet('/api/srodowisko/linki?id=' + ids.join(',')).catch(() => ({}));
+  for (const [id, o] of Object.entries((d && d.linki) || {})) OGONY.set(id, String(o));
+  if (!d) for (const id of ids) ogonyPytane.delete(id); else pasekAdresu(); // a house that kept silent is asked again next time
+}
 
 /* ---------- „Kopiuj link” ---------- */
 async function kopiujLink(a) {
@@ -23282,8 +23298,9 @@ async function kopiujLink(a) {
     if (!r || !r.ok) return null;
     a = { id: r.id, nazwa: r.nazwa || a.nazwa, miejsce: a.miejsce };
   }
-  const link = linkPelny(sciezkaAdresu(a)), n = String(a.nazwa || '').replace(/\s+/g, ' ').trim().slice(0, 48);
-  if (phone && navigator.share) { try { await navigator.share({ title: n || 'Jaskinia', url: link }); return link; } catch (err) { if (err && err.name === 'AbortError') return null; } }
+  if (a.id && !OGONY.has(a.id)) await Promise.race([spytajOgony([a.id]), new Promise(ok => setTimeout(ok, 2500))]);
+  const link = linkPelny(sciezkaAdresu(a)), jawna = !a.id || !!nazwaZOgona(OGONY.get(a.id) || ''), n = String(a.nazwa || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+  if (phone && navigator.share) { try { await navigator.share({ title: (jawna && n) || 'Jaskinia', url: link }); return link; } catch (err) { if (err && err.name === 'AbortError') return null; } }
   let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* a browser that does not give the clipboard: he takes the link from the field */ }
   if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
   else promptPop(RT.get(L.focus)?.head || document.body, t('Skopiuj ten link'), link, () => {}, true);
@@ -23293,10 +23310,11 @@ async function kopiujLink(a) {
 const kopiujLinkOkna = id => kopiujLink(celOkna(id) || adresOkna(id));
 /* a window of the house asks for a link (okno: link {adres?}): to what it shows, or, with adres, to one part of the work under the hand; so a
    right click on a part in „Pod ręką” gives a link to that very part, whatever tool the work was made in */
-function linkZOkna(e, d) {
+async function linkZOkna(e, d) {
+  if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error(t('link robi się tylko z Twojego kliknięcia')); // it may lay a work in the house
   const p = zywaOkna(e.id), miejsce = Array.isArray(d.adres) ? d.adres.filter(k => typeof k === 'string' || Number.isInteger(k)).slice(0, 64) : [];
   const a = miejsce.length && p ? adresZywej(p, ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id) : adresOkna(e.id);
-  return kopiujLink(a && miejsce.length ? { ...a, miejsce } : a);
+  return kopiujLink(a && miejsce.length ? { ...a, miejsce, czesc: true } : a);
 }
 
 /* ---------- the address bar names what he looks at ----------
@@ -23317,7 +23335,7 @@ function celOkna(id) {
 function pasekAdresu() { if (!pasekRaf) pasekRaf = requestAnimationFrame(() => { pasekRaf = 0; ustawPasek(); }); }
 function ustawPasek() {
   if (!store || !L || (typeof backGuard !== 'undefined' && backGuard.on) || adresCzeka) return;
-  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? ADR.adresRzeczy(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
+  const a = L.focus ? celOkna(L.focus) || adresOkna(L.focus) : null, w = a && a.id ? sciezkaAdresu(a) : store.sel ? '/jaskinia/#repo~' + store.sel : '/jaskinia/';
   if (!location.pathname.startsWith('/jaskinia') && !location.pathname.startsWith('/rzecz/')) return; // a host with other addresses keeps its own
   if (location.pathname + location.hash === w || decodeURI(location.pathname + location.hash) === w) return;
   try { history.replaceState(history.state, '', w); } catch { /* a host that forbids it keeps its own address */ }
@@ -23390,7 +23408,7 @@ const RZECZ_OTWIERA = {
   },
 };
 async function otworzRzecz(r, a) {
-  if (a.miejsce.length === 1 && a.miejsce[0] === 'rozmowa') return otworzRozmowePrzy(r);
+  if (ADR.toRozmowa(a)) return otworzRozmowePrzy(r);
   const f = !a.wersja || linkRodzaj(r) === 'siedlisko' ? RZECZ_OTWIERA[linkRodzaj(r)] : null; // an older version of anything else is a page of history
   let id = null; try { id = f ? await f(r, a) : null; } catch (err) { console.error(err); }
   if (!id) return oknoRzeczy(a, { rzecz: r });
@@ -23439,7 +23457,7 @@ function linkNapis(href) {
   if (a) {
     const n = rzNazwa(a.id), s = RZ.slowa.get(a.id), slowa = /^\/?(?:.*\/)?(?:rzecz[/~])?([a-z0-9-]+)-[0-9a-z]{26}/.exec(href.split('#rzecz~').pop().split('/rzecz/').pop());
     const nazwa = n ? n.nazwa : s ? rzAutor(s).imie + ': ' + String(s.cechy.tresc).replace(/\s+/g, ' ').slice(0, 40) : slowa ? slowa[1].replace(/-/g, ' ') : t('rzecz {0}', a.id.slice(0, 6));
-    return { id: n || s ? null : a.id, nazwa, dopisek: a.miejsce[0] === 'rozmowa' ? t('rozmowa') : a.wersja ? t('dawna wersja') : a.miejsce.length ? a.miejsce.join(' / ') : '', tutaj: true };
+    return { id: n || s ? null : a.id, nazwa, dopisek: ADR.toRozmowa(a) ? t('rozmowa') : a.wersja ? t('dawna wersja') : a.miejsce.length ? a.miejsce.join(' / ') : '', tutaj: true };
   }
   let u; try { u = new URL(href, location.href); } catch { return { nazwa: href, dopisek: '', tutaj: false }; }
   if (u.origin === location.origin && /^\/(jaskinia\/?)?$/.test(u.pathname) && u.hash.length > 1) {
@@ -23459,10 +23477,11 @@ function linkEl(surowy) {
   }
   return h('a', { class: 'jk-a' + (n.tutaj ? ' tu' : ''), href, title: href, ...(n.tutaj ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, n.tutaj ? icon('link', 12) : null, napis, n.dopisek ? h('small', { text: ' · ' + n.dopisek }) : null);
 }
+const daSieOtworzyc = u => { try { return !!new URL(u, location.href); } catch { return false; } };
 function zLinkami(tekst) {
   const s = String(tekst), out = []; let od = 0;
   for (const m of s.matchAll(LINK_W_TEKSCIE)) {
-    const u = linkBezOgonka(m[0]); if (u.length < 8) continue;
+    const u = linkBezOgonka(m[0]); if (u.length < 8 || !daSieOtworzyc(u)) continue; // „https://…” is a sentence, not an address: one such word emptied a whole conversation
     if (m.index > od) out.push(document.createTextNode(s.slice(od, m.index)));
     out.push(linkEl(u)); od = m.index + u.length;
   }

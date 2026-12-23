@@ -300,17 +300,17 @@ function zLinkiem(s, origin, w) {
   const id = w && w.ok && (w.rzecz || w.propozycja), rz = id && s.rzecz(id);
   return rz ? { ...w, link: origin + '/rzecz/' + ogonRzeczy(s, rz) } : w;
 }
-// /rzecz/<nazwa>-<id>[@wersja][/miejsce]: jeden adres dla człowieka i dla agenta (strona-rzeczy.mjs). `w` to widok czytającego, `s` całość.
-function rzeczPodAdresem(s, w, request, ogonAdresu, { kto, origin, surowo }) {
+// /rzecz/<nazwa>-<id>[@wersja][/miejsce]: jeden adres dla człowieka i dla agenta (strona-rzeczy.mjs). `w` to widok czytającego.
+function rzeczPodAdresem(w, request, ogonAdresu, { kto, origin, surowo, obraz }) {
   const a = czytajOgon(ogonAdresu), rz = a && w.rzecz(a.id), strona = !surowo && request.headers.get('x-strona') === 'tak';
-  if (rz && a.miejsce.length === 1 && a.miejsce[0] === 'obraz' && maObraz(rz)) {
-    const o = obrazRzeczy(rz);
+  if (rz && obraz) {
+    const o = obrazRzeczy(rz); if (!o) return tekst('Ta rzecz nie ma obrazu.\n', 404);
     return new Response(o.bajty, { status: 200, headers: { 'content-type': o.typ, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'private, no-cache' } });
   }
-  const o = rz ? ogonRzeczy(s, rz, a) : a ? ogon(a) : '';
+  const o = rz ? ogonRzeczy(w, rz, a) : a ? ogon(a) : '';
   // link w tekście prowadzi dokładnie tam, gdzie stoi czytający: przekazany dalej nie gubi dawnej wersji ani części (próba Astry, 23 XII)
   const jest = !rz || !a.wersja || a.wersja === rz.wersja || !!w.wersja(rz.id, a.wersja);
-  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, link: origin + '/rzecz/' + (jest ? o : ogonRzeczy(s, rz, { miejsce: a.miejsce })), calosc: origin + '/rzecz/' + ogonRzeczy(s, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
+  const t = rz ? stronaRzeczy(w, rz.id, { kto, wersja: a.wersja, miejsce: a.miejsce, czesc: a.czesc, link: origin + '/rzecz/' + (jest ? o : ogonRzeczy(w, rz, { miejsce: a.miejsce, czesc: a.czesc })), calosc: origin + '/rzecz/' + ogonRzeczy(w, rz) }) : 'Nie ma takiej rzeczy. Lista wszystkich: /rzeczy\n';
   if (!strona || !a) return tekst(t, rz ? 200 : 404);
   // Rzecz zamknięta dla czytającego też prowadzi do Jaskini: tam właściciel wejdzie swoim kluczem, a gość przeczyta, dlaczego jej nie widzi.
   const { html, csp } = stronaRzeczyHtml({ ogon: o, tytul: rz ? w.tytul(rz) : '', rodzaj: rz ? rz.rodzaj : '', opis: rz ? rz.cechy.opis || rz.cechy.tresc || '' : 'Tej rzeczy nie ma albo leży w obszarze zamkniętym dla gości.', tekst: t, obraz: maObraz(rz), origin });
@@ -406,7 +406,13 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const { wybor, uwagi } = wyborZAdresu(w, p);
       return tekst(listaRzeczy(w, { ...wybor, uwagi, pomin: liczba(p.get('pomin')) || 0, ile: liczba(p.get('ile')) || 300 }));
     }
-    if (sciezka.startsWith('/rzecz/')) return rzeczPodAdresem(s, w, request, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null), origin, surowo: p.get('tekst') === '1' });
+    if (sciezka.startsWith('/rzecz/')) return rzeczPodAdresem(w, request, sciezka.slice(7), { kto: opcje.kto || (podglad ? opcje.jako : null), origin, surowo: p.get('tekst') === '1', obraz: p.get('obraz') === '1' });
+    // Ogony linków do wielu rzeczy naraz, dla twarzy: nazwa stoi w nich tylko wtedy, gdy rzecz widzi każdy gość. O rzeczy, której czytający
+    // nie widzi albo której nie ma, ta odpowiedź mówi to samo: sam identyfikator.
+    if (sciezka === '/api/srodowisko/linki') {
+      const ids = (p.get('id') || '').split(',').filter((x) => ID_RZECZY.test(x)).slice(0, 60);
+      return dane({ ok: true, linki: Object.fromEntries(ids.map((id) => { const rz = w.rzecz(id); return [id, rz ? ogonRzeczy(w, rz) : id]; })) });
+    }
     // ?czesci=czytasz_jako,obszary: tylko te części (10 XII 2026, list Muse z 05:15: identyfikatory obszarów wypadały z uciętego
     // wyniku narzędzia). Od 16 XII dom liczy tylko to, o co pytają, a pomin=<ile> daje dalszy ciąg części, która jest listą.
     if (sciezka === '/api/srodowisko/opis') {
@@ -457,11 +463,11 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
       const wsk = w.wskazujaNa(rz.id);
       const limitHist = Math.max(1, Math.min(1000, liczba(p.get('historia')) || 50));
       const hist = w.historia(rz.id, { limit: limitHist, numer: rz.numer });
-      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(s, rz), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
+      return dane({ ok: true, rzecz: { ...rz, tytul: w.tytul(rz) }, link: origin + '/rzecz/' + ogonRzeczy(w, rz), historia: hist, ...(hist.wiecej ? { historia_wiecej: true } : {}), wskazuja: wsk, ...(wsk.wiecej ? { wskazuja_wiecej: true } : {}), pochodzenie: w.pochodzenieDla(rz.id) });
     }
     if (sciezka === '/api/srodowisko/wersja') {
       const ws = w.wersja(p.get('id') || '', liczba(p.get('akt')));
-      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(s, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
+      return ws ? dane({ ok: true, wersja: ws, link: origin + '/rzecz/' + ogonRzeczy(w, w.rzecz(p.get('id')), { wersja: liczba(p.get('akt')) }) }) : json({ ok: false, status: 404, blad: 'nie ma takiej wersji; znaczniki wersji (pole akt) stoją w historii rzeczy: /api/srodowisko/rzecz?id=<id>' });
     }
     // Sprawdzian spójności: co w Miejscu nie zgadza się ze swoim własnym kształtem. Tylko do czytania; widzi go ten
     // sam, kto widzi spis (dziś widoczność jest całością, nie per obszar — to zostaje do zrobienia osobno).

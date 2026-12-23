@@ -32,7 +32,7 @@ const RZ = { slowa: new Map(), akt: 0, t: 0, wait: null, ucz: null, uczWait: nul
 const rzJson = (k, d) => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 const rzGet = (p) => fetch(new URL(p, location.href).href, { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
   .then(async r => ({ status: r.status, d: await r.json().catch(() => null) }));
-function rzRysuj() { for (const f of RZ.rysuj) { try { f(); } catch (e) { console.error(e); } } }
+function rzRysuj() { for (const f of [...RZ.rysuj]) { try { f(); } catch (e) { console.error(e); } } }
 /* the words, whole each time: asking only for what changed after an act (po=<akt>) cost MORE at his address (257 rows
    read against 69 for the whole list of 22 words, x-koszt 15 Dec), because it walks the acts, not the words.
    force: true reads now; a number is the least age (ms) of what we hold before reading again */

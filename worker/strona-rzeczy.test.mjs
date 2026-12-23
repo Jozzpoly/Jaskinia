@@ -81,13 +81,18 @@ test('SR5. link do rzeczy zamkniętej nie zdradza jej nikomu, kto jej nie widzi,
   const u = await zap('/rzecz/' + w.rzecz, { kto: 'jozz', strona: true }); assert.equal(u.status, 200); assert.ok(u.t.includes('Tajna nazwa') && !u.t.includes('data-ogon="tajna'));
   assert.ok((await zap('/rzecz/' + w.rzecz, { strona: true })).t.includes('data-ogon="' + w.rzecz + '"'), 'gość i tak trafia do Jaskini, a właściciel na nowym urządzeniu wchodzi tam swoim kluczem');
 });
+test('SR5b. ogony linków dla twarzy: nazwa tylko wtedy, gdy rzecz widzi każdy gość, a zamknięta brzmi jak nieistniejąca', async () => {
+  const { zap, poloz, zamkniety, jawny } = await swiat(), NIE_MA = '0'.repeat(26);
+  const t = await poloz('jozz', { op: 'sr5b-slowo-1', rodzaj: 'slowo/1', obszar: zamkniety, cechy: { tresc: 'Tajne zdanie', dotyczy: [zamkniety] } }), j = await poloz('jozz', { op: 'sr5b-projekt-1', rodzaj: 'projekt/1', obszar: jawny, cechy: { nazwa: 'Jawna' } });
+  for (const kto of ['jozz', 'agent-a', '']) { const o = await (await zap('/api/srodowisko/linki?id=' + [t.rzecz, j.rzecz, NIE_MA, 'zly'].join(','), { kto })).o.json(); assert.deepEqual(o.linki, { [t.rzecz]: t.rzecz, [j.rzecz]: 'jawna-' + j.rzecz, [NIE_MA]: NIE_MA }); }
+});
 test('SR6. obraz rzeczy idzie do podglądu linku jako obraz i tylko jako obraz', async () => {
   const { zap, poloz, jawny } = await swiat();
   const g = await poloz('agent-a', { op: 'sr6-gosc-1', rodzaj: 'gosc/1', obszar: jawny, cechy: { nazwa: 'Gaj', opis: 'Wyspa.', adres: 'https://dom.test/gaj' } });
   const w = await poloz('agent-a', { op: 'sr6-praca-1', rodzaj: 'siedlisko/1', obszar: jawny, cechy: { nazwa: 'Wyspa', gosc: g.rzecz, stan: { a: 1 }, obraz: PIKSEL } });
   assert.equal(w.ok, true, JSON.stringify(w));
-  const o = await zap('/rzecz/' + w.rzecz + '/obraz'); assert.equal(o.typ, 'image/png'); assert.equal(new Uint8Array(await o.o.arrayBuffer())[1], 0x50);
-  assert.ok((await zap('/rzecz/' + w.rzecz, { strona: true })).t.includes(`og:image" content="https://dom.test/rzecz/wyspa-${w.rzecz}/obraz"`));
+  const o = await zap('/rzecz/' + w.rzecz + '?obraz=1'); assert.equal(o.typ, 'image/png'); assert.equal(new Uint8Array(await o.o.arrayBuffer())[1], 0x50);
+  assert.ok((await zap('/rzecz/' + w.rzecz, { strona: true })).t.includes(`og:image" content="https://dom.test/rzecz/wyspa-${w.rzecz}?obraz=1"`));
   assert.ok(!(await zap('/rzecz/' + g.rzecz, { strona: true })).t.includes('og:image'));
 });
 test('SR7. kto dostaje stronę, a kto sam tekst', () => {

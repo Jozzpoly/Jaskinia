@@ -1567,6 +1567,7 @@ const EN = {
   'To okno nie pokazuje niczego, do czego prowadziłby link.': 'This window shows nothing a link could lead to.', 'Link skopiowany. Prowadzi wprost do: {0}': 'Link copied. It leads straight to: {0}',
   'Link skopiowany.': 'Link copied.', 'Skopiuj ten link': 'Copy this link', 'link: {0}': 'link: {0}', 'Ten link jest zepsuty: nie ma w nim adresu rzeczy.': 'This link is broken: it holds no address of a thing.',
   'Tu nie ma domu, z którego można wziąć tę rzecz.': 'There is no house here to take this thing from.', 'Tej części już nie ma w pracy „{0}”. Pokazuję całą.': 'This part is no longer in “{0}”. Showing the whole work.',
+  'link robi się tylko z Twojego kliknięcia': 'a link is made only from your click',
   'rzecz {0}': 'thing {0}', 'rozmowa': 'talk', 'dawna wersja': 'an older version', 'pulpit': 'desk', 'gra': 'game', 'Tego linku nie umiem otworzyć: {0}': 'I cannot open this link: {0}', 'rzecz: {0}': 'thing: {0}',
   'Czytam z domu…': 'Reading from the house…', 'Dom nie odpowiedział ({0}).': 'The house did not answer ({0}).', 'dane ({0} znaków)': 'data ({0} characters)', 'Wstecz: {0}': 'Back: {0}', 'Wstecz': 'Back',
   'rzecz: wstecz': 'thing: back', 'odłożona': 'put away', 'Tego nie da się tu otworzyć inaczej niż w tym oknie.': 'This opens only in this window.', 'Dawna wersja: {0}, {1}.': 'An older version: {0}, {1}.',
