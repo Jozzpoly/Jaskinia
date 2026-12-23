@@ -57,7 +57,7 @@ Zasady:
   - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz, gdy ktoś w tej chwili ruszył scenę: policz przedtem, w środku wpisz wynik.
   - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło w nim sto razy. Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }).
   - Nie pisz własnego cofania, zapisu ani panelu ustawień. Pisz to, co umie tylko Twoje narzędzie.
-  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
+  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, ukryj, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
   - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; starsza praca działa dalej, a usuniętego nic nie przywraca.
 
 Więcej:

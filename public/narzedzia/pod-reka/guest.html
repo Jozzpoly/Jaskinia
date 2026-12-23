@@ -108,14 +108,14 @@ function kontrolka(s, v) {
   i.oninput = () => ustaw(s, i.value); if (!dlugi) i.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') i.blur(); }; // po Enterze klawisze wracają do Jaskini, razem z Ctrl+Z
   pokaz(v); return { pole: dlugi ? i : el('div', { class: 'pole' }, nz, i), pokaz };
 }
-const otwarta = (s, r, ile) => { const k = klucz(s); return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 : ile <= 6; };
-function czesc(s, v) {
+const otwarta = (s, r, ile) => { const k = klucz(s); return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 && ile <= 40 : ile <= 6; }; // mapa z tysiącem kolumn nie zasypie pory dnia
+function czesc(s, v) { if (opisOf(s).ukryj) return null;
   const r = rodzaj(v);
   if (r === 'inne') return null;
   if (r === 'grupa' || r === 'lista') {
     // własne id rzeczy z listy jest dla Jaskini, nie dla oka
     const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), wn = el('div'), otw = otwarta(s, r, wpisy.length), k = klucz(s);
-    const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' ? String(wpisy.length) : '')), wn); let jest = false;
+    const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' || wpisy.length > 40 ? String(wpisy.length) : '')), wn); let jest = false;
     d.dataset.s = k; const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
     d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
   }

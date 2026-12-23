@@ -463,7 +463,7 @@ function zeSceny(s, info) {
 }
 async function wejdzNaScene() {
   if (typeof jk === 'undefined' || !jk.praca) return;
-  P = await jk.praca({ nazwa: 'Mapa', format: 'mapa-klockow/2', czyta: ['mapa-klockow/2'], poczatek: { format: 'mapa-klockow/2', nazwa: 'Wyspa', rozmiar: N, klocki: KLOCKI_SLOWA }, opis: { nazwa: { nazwa: 'Nazwa mapy' }, kolumny: { nazwa: 'Klocki' }, rozmiar: { nazwa: 'Rozmiar' } } });
+  P = await jk.praca({ nazwa: 'Mapa', format: 'mapa-klockow/2', czyta: ['mapa-klockow/2'], poczatek: { format: 'mapa-klockow/2', nazwa: 'Wyspa', rozmiar: N, klocki: KLOCKI_SLOWA }, opis: { nazwa: { nazwa: 'Nazwa mapy' }, kolumny: { nazwa: 'Klocki' }, rozmiar: { nazwa: 'Rozmiar', ukryj: true }, format: { ukryj: true }, klocki: { ukryj: true } } });
   const w = P.widok, pusta = !naMape(P.stan); if (w.a) { gotowe = false; if ([0, 1, 2, 3].includes(w.obrot)) obrot = w.obrot; if (!w.samo) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } if (K_[w.wybrany]) wybierz(w.wybrany); gotowe = true; }
   P.na(zeSceny); P.naObecnych(l => { inni = l.filter(o => o && o.x && typeof o.x === 'object'); zywe = true; }); if (zPamieci) zeStarej(zPamieci, pusta); zPamieci = null;
 }
