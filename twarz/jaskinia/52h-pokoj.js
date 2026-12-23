@@ -70,10 +70,11 @@ function zywaZPokoju(p, delta, s) {
   if (s.skad === 'wejscie') { p.byl = p.d.stan; p.w++; p.ost.length = 0; zywaCalosc(p); p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), 400); zywaPolaczenia(p); zywaGuziki(p, true); return; } // the whole, not a difference on top of it: a list would grow twice
   if (delta.length) {
     p.byl = p.d.stan; p.w++; p.ost.push({ w: p.w, od: null }); if (p.ost.length > 400) p.ost.splice(0, 200);
-    zywaPowiedz(p, { type: 'praca-zmiana', latka: delta, kto: s.samo ? 'samo' : s.kto || 'dom', krok: s.krok ? s.krok.nazwa : null, cofa: !!s.cofa, ...zywaInfo(p) });
+    zywaPowiedz(p, { type: 'praca-zmiana', latka: delta, kto: s.samo ? 'samo' : s.kto || 'dom', krok: s.krok ? s.krok.nazwa : null, cofa: !!s.cofa, ...(s.kiedy ? { kiedy: s.kiedy, chwila: s.chwila } : {}), ...zywaInfo(p) });
     if (!s.samo) zywaPolaczenia(p, delta, false, 0, true);
     if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
   }
+  else if (s.kiedy && s.kiedy.length) zywaPowiedz(p, { type: 'praca-kiedy', kiedy: s.kiedy, chwila: s.chwila }); // his own move, now in the house: since when its parts are as they are
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p);
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
