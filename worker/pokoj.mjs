@@ -230,7 +230,7 @@ export class PokojPracy {
   _wazne(s) { return !!s.zap && (this.m.zaproszenia || []).some((x) => x.id === s.zap); }
   _bezZegara(k) { for (const [rola, z] of [...this.silniki]) if (z.k === k) { this.silniki.delete(rola); this._rozeslij({ t: 'silnik', wolny: true, rola }); } }
   _silnikZyje(rola) { const z = this.silniki.get(rola); return !!z && this.teraz() - z.t < 6000 && this._weszli().some(([, s]) => s.k === z.k); }
-  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: { ...Object.fromEntries((s.dawne || []).map((k) => [k, this.m.ost[k] || 0])), [s.k]: ost ?? (this.m.ost[s.k] || 0) }, trwale: this.trwale, ja: this._kto(s), pisze: !!s.pisze, ...(s.zap ? { zaproszony: s.imie } : {}), obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, format: this.m.format, nazwa: this.m.nazwa, ...(this.m.razem ? { razem: true } : {}), czas: this.teraz(), kiedy: this.m.kiedy || {}, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
+  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: { ...Object.fromEntries((s.dawne || []).map((k) => [k, this.m.ost[k] || 0])), [s.k]: ost ?? (this.m.ost[s.k] || 0) }, trwale: this.trwale, ja: this._kto(s), pisze: !!s.pisze, ...(s.zap ? { zaproszony: s.imie } : {}), obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, format: this.m.format, nazwa: this.m.nazwa, ...(this.m.razem ? { razem: true } : {}), ...(this.agenci ? { agenci: true } : {}), czas: this.teraz(), kiedy: this.m.kiedy || {}, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
   _wejdz(ws, s, d) {
     if (typeof d.k !== 'string' || !/^[a-z0-9]{6,24}$/.test(d.k)) { this._mow(ws, { t: 'nie', powod: 'brak k (imię okna)' }); return; }
     // drugi raz to samo okno (połączenie padło po cichu): stare gniazdo wychodzi. Poznaje się po słowie, które zna tylko ono; kto je zgaduje, dostaje odmowę
@@ -345,7 +345,7 @@ export class PokojPracy {
   async prawa() {
     await this.gotowy(); this.prawaT = this.teraz(); const l = this.gniazda().map((ws) => [ws, this._stan(ws)]), znak = (s) => JSON.stringify([s.kto || null, s.pos || null]), kim = [...new Map(l.map(([, s]) => [znak(s), { kto: s.kto || null, pos: s.pos || null }]))]; if (!kim.length) return false;
     const o = await this.dom('/wewn/praca?id=' + this.id, { wewn: true, kto: '', cialo: { osoby: kim.map(([, x]) => x) } }).catch(() => null), d = o && o.ok ? await o.json().catch(() => null) : null; if (!d || !Array.isArray(d.prawa)) return false; // dom milczy: zostaje, jak było, a pytanie wróci
-    const co = new Map(kim.map(([k], i) => [k, d.prawa[i]])), kiedy = this.teraz(); let inaczej = false;
+    const co = new Map(kim.map(([k], i) => [k, d.prawa[i]])), kiedy = this.teraz(); let inaczej = false; for (const x of d.prawa) if (x && typeof x.agenci === 'boolean') this.agenci = x.agenci;
     for (const [ws] of l) {
       const s = this._stan(ws), q = co.get(znak(s)); if (!q) continue; if (q.widzi) this.swieze.set(ws, kiedy);
       if (!q.widzi) { inaczej = true; this._bezZegara(s.k); try { ws.serializeAttachment({ ...s, k: null, pisze: false }); ws.close(4003, 'ta praca jest teraz zamknięta'); } catch { /* już zamknięte */ } continue; }
