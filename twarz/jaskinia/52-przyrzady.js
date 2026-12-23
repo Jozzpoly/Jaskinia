@@ -606,6 +606,7 @@ function liveKlucz(st, e) {
    says so (with "wczytaj" for a new version), and the next time the window is drawn it follows by itself. */
 function settleGuests() {
   oknaZDomu(); // windows from the house (52d-okno-rzecz.js)
+  graPoznaj(); // games that opened before the list (52h-pokoj.js)
   for (const e of [...LIVE.values()]) {
     if (!e.gosc || e.gosc.gra) continue;
     if (e.okno) { oknoUstal(e); continue; }
@@ -622,9 +623,9 @@ const GOSC_W_OKNIE = 10 * 60e3;
 /* <pytanie-o-narzedzia> (worker/wydania-okno.test.mjs runs this part by itself) */
 function guestsAgain(age) {
   if (document.visibilityState !== 'visible') return;
-  const tu = [...LIVE.values()].filter(e => e.gosc);
+  const tu = [...LIVE.values()].filter(e => e.gosc || (e.graFormat && !e.graNarz));
   let obcy = false;
-  for (const e of tu) { const st = oknoStan(e.id)?.st; if (!e.gosc.gra && st && st.url && st.url !== e.url && st.url !== e.obcy) { e.obcy = st.url; obcy = true; } }
+  for (const e of tu) { const st = oknoStan(e.id)?.st; if (e.gosc && !e.gosc.gra && st && st.url && st.url !== e.url && st.url !== e.obcy) { e.obcy = st.url; obcy = true; } }
   if (obcy || (tu.length && Date.now() - Math.max(guests.t, guests.asked) > age)) readGuests(true);
 }
 /* A word somebody left beside a tool that runs here often says that its new version came („Nowa wersja: …”, worker/wydania.mjs).

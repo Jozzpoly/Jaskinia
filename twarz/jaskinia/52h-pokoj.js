@@ -20,12 +20,25 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 /* which tool of the house this window runs. A game has its own address, not a code here, but when the house keeps a card for it (gosc/1 with adres)
    it is a tool like any other: every version of it under the same pages is that tool, whichever door he came through („Zagraj”, a version, a link) */
 const zywaNarz = e => (!e ? null : e.gosc ? e.gosc.id : e.graNarz || null);
+/* <czyja-gra> (worker/praca-zywa-okna.test.mjs runs this part) */
 const stronaGry = u => { try { const x = new URL(u, location.href); return x.origin + (/\.github\.io$/.test(x.hostname) ? x.pathname.split('/').slice(0, 2).join('/').replace(/\/?$/, '/') : x.pathname.replace(/[^/]*$/, '')); } catch { return null; } }; // on GitHub Pages one project, elsewhere the folder it lies in: a neighbour on the same host is somebody else
 const taGra = (narz, strona) => { const a = stronaGry(narz), b = stronaGry(strona); return !!a && !!b && b.startsWith(a); };
+const graSzukaj = e => (e.graFormat && arr(guests.list).find(g => g.zewn && g.czyta.includes(e.graFormat) && taGra(g.url, e.url)) || {}).id || null;
 async function czyjaGra(e, d) {
-  if (e.gosc || e.graNarz !== undefined) return; await readGuests();
-  const f = zywaFormat(d.format); e.graNarz = (arr(guests.list).find(g => g.zewn && f && g.czyta.includes(f) && taGra(g.url, e.url)) || {}).id || null;
+  if (e.gosc || e.graNarz) return; e.graFormat = zywaFormat(d.format); await readGuests();
+  if (e.graFormat && !graSzukaj(e) && (!guests.list || Date.now() - guests.t > 3000)) await readGuests(true); // the card may be younger than the list, or the house kept silent the first time
+  e.graNarz = graSzukaj(e); if (!guests.list) setTimeout(() => readGuests(true), 15e3); // no answer at all: the game goes on without its card and learns it later (graPoznaj)
 }
+/* the list of the house came: a game that opened before it learns which tool it is, its work learns whose it is, and the headers get what the list
+   brings (the window „Pod ręką”). Without this the first look after „Zagraj” had no „Suwaki” until something else redrew it (the trial of 23 Dec) */
+function graPoznaj() {
+  for (const e of LIVE.values()) {
+    const p = e.zywa && ZYWE.get(e.zywa); if (!p) continue;
+    if (!e.gosc && !e.graNarz && (e.graNarz = graSzukaj(e)) && !p.gosc) { p.gosc = e.graNarz; p.brudna = true; zywaZapisz(p); }
+    zywaGuzik(e.id);
+  }
+}
+/* </czyja-gra> */
 /* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
 const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(zywaNarz(e) && (guestNow(zywaNarz(e)) || {}).czyta)].map(zywaFormat).filter(Boolean));
 const zywaUmie = (e, d, praca) => (praca.gosc === zywaNarz(e) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
