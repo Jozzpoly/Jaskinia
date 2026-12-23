@@ -7,7 +7,7 @@
 const wejscieUmie = x => !!x && ((!!x.gosc && guestPath(x.url)) || !!(x.hello && x.hello.umie && x.hello.umie.includes('wejscie')));
 const wejscieRazem = id => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter(x => wejscieUmie(x) && L.wins[x.id]?.st?.razem === g) : []; };
 function wejscieOd(e, d) {
-  if (document.activeElement !== e.frame) return; // only the window under his hand speaks for his keys, never a tool by itself
+  if (!oknoMaKlawisze(e)) return; // only the window under his hand speaks for his keys, never a tool by itself; when his hand goes straight from one frame to another, the page above still holds the former one for its active element (the trial of JV, 23 Dec)
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
   for (const x of wejscieRazem(e.id)) if (x !== e) liveTalk(x, m);
 }

@@ -1359,6 +1359,7 @@ const EN = {
   'Otwiera się do pracy; tamta wersja zostaje, jak jest': 'Opens for work; that version stays as it is',
   'Buduj dalej na tej': 'Build on this one',
   'Buduj na swojej kopii': 'Build on your own copy',
+  'na cudze prace patrzy tylko okno z tego domu': 'only a window of this house looks at other works',
   'Suwaki i części tego, co tu stoi, w oknie obok („Pod ręką”)': 'Sliders and parts of what stands here, in the window beside (“At hand”)',
   'części tego, co tu stoi': 'the parts of what stands here',
   'Suwaki': 'Sliders',

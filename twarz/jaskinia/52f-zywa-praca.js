@@ -212,7 +212,7 @@ async function zywaWiadomosc(e, d) {
     if (!e0) return;
     if (d.co === 'dotyk') { ramkaReki = e.id; if (L.focus !== e.id) focusWin(e.id, true); else zywaFokus(e.id); return; } // his hand went from one frame straight to another
     if (d.co === 'otworz') {
-      if (d.ktora === 'pod-reka') { e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
+      if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
       odp(true, { ...zywaOpis(p), widok: zywaWidok(e.id + ':' + ((e.gosc || {}).id || '-')) });
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
@@ -401,7 +401,7 @@ function zywaCtx(c) {
 /* one press from what he sees to what it is made of: the sliders and parts of this window, beside it */
 function podRekaGuzik(c) {
   const pod = podRekaNarz(); if (!pod || c.win.st.oglad) return []; const tytul = t('Suwaki i części tego, co tu stoi, w oknie obok („Pod ręką”)');
-  return [h('button', { class: 'jk-tb ok-narz', type: 'button', title: tytul, 'aria-label': tytul, onclick: () => { zywaFokus(c.id); podRekaObok(c.id); focusWin(c.id); } }, icon(TYPES[OKNO_PREF + pod.id].glyph, 13), h('span', { text: t('Suwaki') }))];
+  return [h('button', { class: 'jk-tb ok-narz', type: 'button', title: tytul, 'aria-label': tytul, onclick: () => { zywaFokus(c.id); podRekaObok(c.id); focusWin(c.id); } }, icon(TYPES[OKNO_PREF + pod.id].glyph, 13), h('span', { class: 'ok-opis', text: t('Suwaki') }))];
 }
 function zywaPrzyGuzik(c, p) {
   const jest = !!zywaPrzypieta(LIVE.get(c.id)), tytul = jest ? t('Zostaje przy: {0}. Kliknij, a znowu pójdzie za ręką.', p.nazwa) : t('Zostań przy: {0}. Teraz idzie za ręką, z okna do okna.', p.nazwa);
@@ -461,8 +461,11 @@ async function zywaKopia(p, nazwa) { // nazwa: what the copy is called, when the
    October: the same input on two windows; the comparison he asked of JV on 21 Nov) */
 async function zywaPorownaj(id) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return;
-  const ile = [...ZYWE.values()].filter(q => q.nazwa.startsWith(p.nazwa)).length, nazwa = p.nazwa.replace(/ [B-Z]$/, '') + ' ' + 'BCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.min(24, Math.max(0, ile - 1))], klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
+  const ile = [...ZYWE.values()].filter(q => q.nazwa.startsWith(p.nazwa)).length, litera = 'BCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.min(24, Math.max(0, ile - 1))], nazwa = p.nazwa.replace(/ [B-Z]$/, '') + ' ' + litera, klucz = await zywaKopia(p, nazwa); if (!klucz || !L.wins[id]) return;
   const st = zywaStOkna(w, p); delete st.zywaDom; delete st.praca; delete st.oglad; const nid = zywaObok(id, w.type, { ...st, zywa: klucz }); if (!nid) return;
+  L.wins[nid].title = winTitle(id).replace(/ [B-Z]$/, '') + ' ' + litera;
+  // both in full view, and room for the sliders on the right: one lying over the other is no comparison
+  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: 0.34, h: 0.88 }); Object.assign(g, { x: 0.355, y: 0.05, w: 0.34, h: 0.88 }); } afterChange(); if (podRekaOkno() || (f && g)) podRekaObok(nid); focusWin(nid);
   const wiaz = n => { if (!L.wins[id] || !L.wins[nid]) return; if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(t('Obok stoi „{0}” na swojej kopii. Klawisze idą do obu okien.', nazwa), null, 8000); } else if (n < 60) setTimeout(() => wiaz(n + 1), 250); }; wiaz(0); // the second one says what it can when it has loaded
 }
 async function zywaLista(id) {

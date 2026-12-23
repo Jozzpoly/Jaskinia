@@ -1678,7 +1678,9 @@ export class Srodowisko {
     let obszar;
     if ('obszar' in c) obszar = c.obszar;
     else if (stara) obszar = stara.obszar;
-    else obszar = rola === 'wlasciciel' ? null : (this.r.meta('obszar_nowe') || null);
+    // Praca (siedlisko/1) jest wspólna: guzik mówi „Zostaw w Jaskini: agenci zbudują na niej razem z Tobą”, a w obszarze głównym wolno im tylko
+    // proponować, więc na jego pracy nikt nie mógł nic postawić (znalazła to próba JV, 23 XII 2026). Każdy ich ruch jest krokiem z podpisem.
+    else obszar = rola === 'wlasciciel' && rodzaj !== 'siedlisko/1' ? null : (this.r.meta('obszar_nowe') || null);
     if (n) {
       if ('obszar' in c && (c.obszar ?? null) !== n.obszar) return blad(400, `rzecz rodzaju ${rodzaj} leży zawsze w obszarze rzeczy z cechy ${n.cecha}; pomiń obszar albo podaj ten sam`);
       if (stara && this._lezyPod(cechy[n.cecha], stara.id)) return blad(422, `rzecz nie może leżeć z rzeczą, która sama leży z nią (cecha ${n.cecha} zamyka koło)`);

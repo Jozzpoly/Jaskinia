@@ -10,7 +10,7 @@ const { zKlockami } = await import(process.env.PRACA_PACZKA || './klocki-goscia.
 
 const twarz = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // Pokój (52h-pokoj.js) bez połączenia: stół sprawdza stronę samą w sobie, a wspólną pracę sprawdza pokoj.test.mjs na prawdziwych połączeniach
-export const POKOJ = (() => { const t = readFileSync(new URL('../twarz/jaskinia/52h-pokoj.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = t.indexOf('/* <zywa-pokoj>'), j = t.indexOf('/* </zywa-pokoj> */'); if (i < 0 || j < i) throw new Error('nie ma części zywa-pokoj'); return 'var WebSocket, setInterval = () => 0, guestNow = () => null;\n' + t.slice(i, j) + '\n'; })();
+export const POKOJ = (() => { const t = readFileSync(new URL('../twarz/jaskinia/52h-pokoj.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), i = t.indexOf('/* <zywa-pokoj>'), j = t.indexOf('/* </zywa-pokoj> */'); if (i < 0 || j < i) throw new Error('nie ma części zywa-pokoj'); return 'var WebSocket, setInterval = () => 0, guestNow = () => null, guestPath = (u) => !String(u || "").startsWith("https:");\n' + t.slice(i, j) + '\n'; })();
 const CZESC = twarz.slice(twarz.indexOf('/* <zywa>'), twarz.indexOf('/* </zywa> */'));
 const SCAL = twarz.slice(twarz.indexOf('/* <zywa-scal>'), twarz.indexOf('/* </zywa-scal> */'));
 export const WSTAWKI = [...zKlockami('<!doctype html><head></head><body><script>jk.praca({})</script>').matchAll(/<script id="(jaskinia-okno|jaskinia-praca)">([\s\S]*?)<\/script>/g)].map((m) => m[2]);

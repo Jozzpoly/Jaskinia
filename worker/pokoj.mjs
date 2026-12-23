@@ -317,7 +317,8 @@ export class PokojPracy {
     if (request.method !== 'POST') return json({ ok: false, blad: 'GET czyta, POST zmienia' }, 405);
     if (!kto || !pisze) return json({ ok: false, blad: kto ? 'w tym obszarze możesz tylko proponować: połóż swoją wersję obok (siedlisko/1 z cechami z i z_wersji)' : 'do zmiany potrzebny jest klucz: nagłówek Authorization: Bearer <klucz>' }, kto ? 403 : 401);
     let c; try { const t = await request.text(); if (t.length > RAMKA) return json({ ok: false, blad: 'za duże' }, 413); c = JSON.parse(t); } catch { c = null; }
-    if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}' }, 400);
+    if (sciezka && c !== null && !obiekt(c)) c = { na: c }; // sama wartość pod adresem części: 1.6 na …/swiat/grawitacja
+    if (!obiekt(c)) return json({ ok: false, blad: 'ciało: JSON {nazwa, zmiany: […]} albo {nazwa, stan, w?} albo {cofnij: true | numer kroku}; pod adresem części {nazwa, na: wartość} albo sama wartość' }, 400);
     if (c.cofnij !== undefined && c.cofnij !== false) {
       const o = this._przyjmij({ co: 'cofnij', ...(Number.isInteger(c.cofnij) ? { nr: c.cofnij } : {}) }, kto, { wlasciciel });
       if (!o.ruch) return json({ ok: false, blad: o.powod || (o.spor ? `na tym kroku stoi późniejszy: ${o.spor.kto}: ${o.spor.nazwa} (nr ${o.spor.nr})` : 'nie masz tu swojego kroku do cofnięcia') }, o.spor ? 409 : 400);

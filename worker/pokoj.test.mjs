@@ -219,3 +219,10 @@ test('PK24. zaproszony nie zrobi niczego, czego właściciel nie zobaczy i nie c
   J.l.zaproszenia('odwolaj', { id: n.id }); await az(() => J.zapr.at(-1).lista.length === 0, 'odwołane'); assert.equal(JSON.parse(r._czytaj('meta')).zaproszenia.length, 0, 'zapisane, zanim ktokolwiek to usłyszał'); assert.equal((await zapros('Ola')).nazwa, 'Ola 2', 'nowa Ola nie jest dawną Olą');
   await r.punkt(); assert.deepEqual((await rzecz(w.rzecz)).cechy.goscie, ['Ola']); J.zmien((s) => { s.czas = 6; }); await az(() => r.p.stan.czas === 6, 'sam właściciel'); await r.punkt(); assert.equal((await rzecz(w.rzecz)).cechy.goscie, undefined, 'przy jego własnej wersji gości już nie ma'); J.wyjdz();
 });
+
+test('PK25. praca, którą właściciel zostawia w Jaskini, jest wspólna: agent buduje na niej od razu, a pod adresem części wystarcza sama wartość', async () => {
+  const r = await ruch('jozz', { co: 'poloz', rodzaj: 'siedlisko/1', cechy: { nazwa: 'Nastawy auta', gosc, format: 'jv-nastawy/1', stan: { moc: 1.5, swiat: { grawitacja: 10 } } } }), J = okno('jozz', r.rzecz); await J.wszedl(); // bez obszaru, jak z guzika „Zostaw w Jaskini”
+  const o = await api('agent', '/api/praca/' + r.rzecz + '/swiat/grawitacja', 1.6); assert.equal(o.ok, true, JSON.stringify(o)); await az(() => J.u.stan.swiat.grawitacja === 1.6, 'jego okno ma to od razu'); assert.equal(J.u.kroki.at(-1).kto, 'agent-probny', 'jako krok z podpisem, do cofnięcia');
+  assert.equal((await api('agent', '/api/praca/' + r.rzecz + '/moc', { nazwa: 'Moc', na: 2 })).ok, true); assert.equal((await api('gosc', '/api/praca/' + r.rzecz + '/moc', 9)).status, 401, 'gość dalej tylko patrzy');
+  const slowo = await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', cechy: { nazwa: 'Mój projekt' } }); assert.equal((await rzecz(slowo.rzecz)).obszar ?? null, null, 'inne jego rzeczy leżą, gdzie leżały'); J.wyjdz();
+});
