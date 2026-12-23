@@ -149,11 +149,34 @@ function zywaObok(id, type, st) {
   focusWin(nid); if (phone) phoneSwitch(nid); return nid;
 }
 const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
+const zywaKamera = e => !!(e && e.hello && e.hello.umie && e.hello.umie.includes('kamera'));
 function zywaInneOkna(id, p) {
   const w = L.wins[id], tu = zywaNarz(LIVE.get(id)), st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
   const inne = zywaNarzedziaDo(p).filter(g => g.id !== tu); if (!inne.length) return [];
   return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); zywaObok(id, typNarzedzia(g), st(g)); } })),
     ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = st(g); }); } })))];
+}
+/* One more window of the same tool on the same work, with a look of its own (Jozz, 16 Oct: „jedna gra w wielu oknach, ale każde okno inna
+   kamera/perspektywa”). A game that knows a camera (hello, umie: ['kamera']) stands there as one: it has no car of its own on the ground, films the
+   one from the window beside, and his keys lead that car from both */
+function zywaDrugie(id, kamera = false) {
+  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
+  const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true } : {}) }); if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera');
+  zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
+  if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
+  return nid;
+}
+/* two windows that are looked at together stand in full view: one lying over the other shows neither */
+function zywaDwaObok(id, nid, szer) {
+  if (L.max) { L.max = null; L.lens = false; } // from a window over the whole screen the second one would stand hidden behind it
+  const f = L.floats.find(x => x.id === id), g = L.floats.find(x => x.id === nid); if (f && g) { Object.assign(f, { x: 0.01, y: 0.05, w: szer, h: 0.88 }); Object.assign(g, { x: 0.015 + szer, y: 0.05, w: szer, h: 0.88 }); } afterChange(); return !!(f && g);
+}
+/* the second window says what it can when it has loaded; then both get the same keys */
+function zywaWiaz(id, nid, tak, nie, n = 0) {
+  if (!L.wins[id] || !L.wins[nid]) return;
+  if (wejscieUmie(LIVE.get(id)) && wejscieUmie(LIVE.get(nid))) { wejsciePrzelacz(id, nid); jtoast(tak, null, 8000); }
+  else if (n < 60) setTimeout(() => zywaWiaz(id, nid, tak, nie, n + 1), 250); else if (nie) jtoast(nie, null, 8000);
 }
 /* </zywa-pokoj> */
 document.head.append(h('style', { id: 'ok-pokoj-styl', text: `
