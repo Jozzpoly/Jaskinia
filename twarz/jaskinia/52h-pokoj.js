@@ -70,10 +70,11 @@ function zywaZPokoju(p, delta, s) {
   if (s.skad === 'wejscie') { p.byl = p.d.stan; p.w++; p.ost.length = 0; zywaCalosc(p); p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), 400); zywaPolaczenia(p); zywaGuziki(p, true); return; } // the whole, not a difference on top of it: a list would grow twice
   if (delta.length) {
     p.byl = p.d.stan; p.w++; p.ost.push({ w: p.w, od: null }); if (p.ost.length > 400) p.ost.splice(0, 200);
-    zywaPowiedz(p, { type: 'praca-zmiana', latka: delta, kto: s.samo ? 'samo' : s.kto || 'dom', krok: s.krok ? s.krok.nazwa : null, cofa: !!s.cofa, ...zywaInfo(p) });
+    zywaPowiedz(p, { type: 'praca-zmiana', latka: delta, kto: s.samo ? 'samo' : s.kto || 'dom', krok: s.krok ? s.krok.nazwa : null, cofa: !!s.cofa, ...(s.kiedy ? { kiedy: s.kiedy, chwila: s.chwila } : {}), ...zywaInfo(p) });
     if (!s.samo) zywaPolaczenia(p, delta, false, 0, true);
     if (s.skad === 'ruch' && !s.samo && !s.moj && s.kto && s.kto !== 'ja' && s.krok && !s.cofa) zywaPowiedzCudzy(p, s);
   }
+  else if (s.kiedy && s.kiedy.length) zywaPowiedz(p, { type: 'praca-kiedy', kiedy: s.kiedy, chwila: s.chwila }); // his own move, now in the house: since when its parts are as they are
   p.brudna = true; if (!p.tm) p.tm = setTimeout(() => zywaZapisz(p), Math.max(400, (p.koszt || 0) * 20)); zywaGuziki(p);
 }
 /* somebody else did something in the work under his eyes: said once for a row of steps, with the way to take it back */
@@ -103,7 +104,7 @@ async function zywaPunkt(p) {
 /* ---------- who is here, and where ---------- */
 function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
   p.miejsca ||= new Map(); if (d && !p.miejsca.has(kto)) { const jego = [...p.miejsca.keys()].filter(x => x.split(':')[0] === kto.split(':')[0]); if (p.miejsca.size > 300 || (kto.includes(':') && jego.length >= 12)) p.miejsca.delete(jego[0] || p.miejsca.keys().next().value); } // a stranger may send as many windows as he likes; the page keeps a dozen
-  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
+  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
   for (const x of zywaKto(p)) if (x.zywaObecni && x.id !== kto) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
 }
 function zywaObecniTeraz(p, bez) { const zywi = new Set(p.l ? p.l.obecni.map(x => x.k) : []); return [...(p.miejsca || new Map()).values()].filter(x => x.o !== bez && (LIVE.has(x.o) || zywi.has(x.o.split(':')[0]))); }

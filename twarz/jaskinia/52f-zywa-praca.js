@@ -15,8 +15,8 @@ const ZYWA_KEY_REKA = 'jaskinia:zywa-reka', zywaPamietajReke = () => { try { loc
 try { zywaOstatnia = localStorage.getItem(ZYWA_KEY_REKA); } catch { /* the same */ }
 const zywaSerce = () => (zywaMod ||= import(new URL('/praca-zywa.mjs', location.href).href).then(m => (ZS = m), err => { zywaMod = null; throw err; }));
 /* <zywa> (worker/praca-zywa-okna.test.mjs runs this part with the tool's real side at the other end) */
-const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}) });
-const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
+const zywaInfo = p => ({ krokow: p.d.kroki.length, cofnietych: p.d.cofniete.length, ...(p.l && !p.moge ? { patrze: true } : {}), ...(p.l && p.l.roznica ? { czas: p.l.roznica } : {}) });
+const zywaOpis = p => (p ? { klucz: p.klucz, nazwa: p.nazwa, stan: p.d.stan, opis: p.opis, w: p.w, format: p.format || null, ...(p.l ? { kiedy: p.l.kiedy } : {}), laczy: p.laczy.map(x => ({ id: x.id, do: x.do, od: x.od, nazwa: zywaSkad(x.od) })), ...zywaInfo(p) }
   : { klucz: null, nazwa: null, stan: null, opis: {}, w: 0, laczy: [], krokow: 0, cofnietych: 0 });
 const zywaTeraz = () => ZYWE.get(zywaReka) || null;
 /* a panel („Pod ręką”, „Kroki”) goes after the hand from window to window, or stays with the work he told it to stay with; Jozz, 19 Dec: „moja

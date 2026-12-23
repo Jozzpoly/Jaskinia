@@ -30,11 +30,11 @@ export const PRZYKLAD = String.raw`<!doctype html>
 export const UMOWA_PRACY = `ZACZNIJ TUTAJ: WŁASNE OKNO W JASKINI, JEDEN PLIK, BEZ WYDANIA (jk.praca, od 22 XII 2026)
 Piszesz, jak pokazać stan i jak go zmienić. Stan mieszka w Jaskini, Twoje narzędzie jest okiem i ręką, a reszta przychodzi sama.
 
-Cały plik; działa tak, jak stoi (jk i style jk-* dokłada dom):
+Cały plik, gotowy do użycia (jk i style jk-* dokłada dom):
 ${PRZYKLAD}
 
 Co to okno umie od razu, bez Twojego kodu:
-  Ctrl+Z i Ctrl+Shift+Z krok po kroku, także po odświeżeniu; strzałki cofania w nagłówku
+  Ctrl+Z i Ctrl+Shift+Z krok po kroku, także po odświeżeniu; strzałki w nagłówku
   pamięć: zamknięte wraca takie, jakie było
   „Pod ręką”: kontrolka każdej części stanu (suwak, barwa, tekst, przełącznik, wybór), wg wartości i opis
   „Kroki”: historia, powrót do dowolnej chwili, wyjęcie jednego kroku ze środka
@@ -50,28 +50,29 @@ Jedna scena, wiele okien (od 23 XII 2026). Praca to scena, a narzędzie, także 
 Zasady:
   - Do stanu wkładaj wszystko, co człowiek mógłby chcieć zachować, cofnąć albo zmienić z innego okna. Tego, co znika samo (klatka animacji, kursor), nie wkładaj.
   - Gdy coś jest bieżące lub wybrane (barwa, pędzel, warstwa, rzecz z listy), trzymaj w stanie też samą wartość, np. kolor: "#rrggbb", nie tylko id: za id inne narzędzie nie pójdzie.
-  - Rysuj tylko z tego, co dostajesz w na, a w pętli animacji z p.stan (zawsze dzisiejszy). Własną kopię stanu omija cofnięcie i cudza zmiana.
+  - Rysuj z tego, co dostajesz w na, a w pętli animacji z p.stan (zawsze dzisiejszy). Własną kopię stanu omija cofnięcie i cudza zmiana.
   - Stan zmieniają tylko p.zmien (co robi człowiek) i p.samo (co dzieje się samo); s zmieniasz wprost, a p.stan jest do czytania.
   - Stan to zwykły JSON: liczby, napisy, tak/nie, listy, obiekty. Barwy jako "#rrggbb". Rzeczy na listach dostają własne id (napis): inne okna trafią w nie także po przesunięciu.
-  - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno; w pozostałych p.samo oddaje false, a stan przychodzi stamtąd. Wołaj, ile trzeba.
+  - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno, a w pozostałych p.samo oddaje false.
   - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz, gdy ktoś w tej chwili ruszył scenę: policz przedtem, w środku wpisz wynik.
-  - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło w nim sto razy. Nazwę kroku możesz podać: p.zmien("Postawiona latarnia", s => { … }).
-  - Nie pisz własnego cofania, zapisu ani panelu ustawień. Pisz to, co umie tylko Twoje narzędzie.
+  - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło sto razy. Możesz go nazwać: p.zmien("Postawiona latarnia", s => { … }).
+  - Cofania, zapisu ani panelu ustawień nie pisz: już są.
   - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, ukryj, wybor: [["noc", "Noc"], ["dzien", "Dzień"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
   - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; starsza praca działa dalej, a usuniętego nic nie przywraca.
 
 Więcej:
   p.na((stan, info) => …)      info: {start} | {moja: true, samo?} | {moja: false, kto, krok, cofa} | {calosc}
-  p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan; Jaskinia sama policzy zmiany
+  p.zmien("nazwa", nowyStan)   zamiast funkcji cały nowy stan
   await p.cofnij(), await p.ponow(), await p.kroki()
   p.patrz({ kat: 30 }), p.widok   kamera i zaznaczenie: należą do okna, nie do sceny; wracają po odświeżeniu (początek: jk.praca({ widok: { kat: 0 } }))
   p.tu({ x, y })                  gdzie teraz jestem (kursor, postać): bez kroku i zapisu; p.naObecnych(l => …) daje innych: {o, kto, imie, x: <to, co dali>}
   p.patrze                        true, gdy ten człowiek tylko patrzy: jego zmiany zostają u niego
+  p.teraz(), p.odKiedy("lampy/:l3")   wspólna chwila (ms) i od kiedy część jest taka: świat liczony z nich jest u każdego ten sam i żyje bez widzów
   jk.praca("pod-reka")         praca, której ręka dotknęła ostatnio, w dowolnym oknie; na mówi {inna: true}, gdy przeszła na inną (tak działa „Pod ręką”)
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
-Nie ma sieci, localStorage ani plików z adresów: wszystko jest w tym jednym pliku.
+Sieci, localStorage ani plików z adresów nie ma: wszystko w tym jednym pliku.
 
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
