@@ -20,6 +20,14 @@ const zywaFormat = x => (typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{
 /* what the tool in this window reads: the formats it says itself, and those its card in the house says for it, before it runs */
 const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ...arr(e.gosc && (guestNow(e.gosc.id) || {}).czyta)].map(zywaFormat).filter(Boolean));
 const zywaUmie = (e, d, praca) => (praca.gosc === (e.gosc ? e.gosc.id : null) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
+/* how a window looks at its scene: the camera, the thing in hand. It stays in this browser, for the layout goes to his other devices and a phone
+   must not turn the camera on the desk (nor make a conflict of two layouts out of it: the phone in the trial of 23 Dec) */
+let zywaWidoki = null;
+function zywaWidok(k, x) {
+  if (!zywaWidoki) { try { zywaWidoki = JSON.parse(localStorage.getItem('jaskinia:widoki') || '{}') || {}; } catch { zywaWidoki = {}; } } if (x === undefined) return zywaWidoki[k] || null;
+  delete zywaWidoki[k]; zywaWidoki[k] = x; const l = Object.keys(zywaWidoki); for (const s of l.slice(0, Math.max(0, l.length - 80))) delete zywaWidoki[s];
+  try { localStorage.setItem('jaskinia:widoki', JSON.stringify(zywaWidoki)); } catch { /* full or forbidden: the look lasts as long as the page */ } return x;
+}
 /* what tools say of the parts: each says its own, the tool the work opens in by itself has the first word, and all of it stays when they close */
 function zywaOpisz(p, gosc, opis) {
   const k = gosc || '-'; if (opis && typeof opis === 'object' && Object.keys(opis).length) p.opisy = { ...(p.opisy || {}), [k]: opis };
@@ -108,9 +116,10 @@ function zywaPokojGuzik(c, p) {
 
 /* ---------- the same scene in another tool ---------- */
 /* what another window on the scene takes from this one: the tool, the work and the way of looking; the window stands beside, not on top */
-const zywaStOkna = (w, p) => ({ ...(w.st.url ? { url: w.st.url, title: w.st.title, gosc: w.st.gosc } : {}), ...(w.st.praca ? { praca: w.st.praca } : {}), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(w.st.oglad ? { oglad: w.st.oglad } : {}), ...(w.st.widoki ? { widoki: structuredClone(w.st.widoki) } : {}) });
+const zywaStOkna = (w, p) => ({ ...(w.st.url ? { url: w.st.url, title: w.st.title, gosc: w.st.gosc } : {}), ...(w.st.praca ? { praca: w.st.praca } : {}), zywa: p.klucz, ...(p.dom ? { zywaDom: p.dom.id } : {}), ...(w.st.oglad ? { oglad: w.st.oglad } : {}) });
 function zywaObok(id, type, st) {
   const nid = newWinId(); if (!commit(t('to samo obok: {0}', typeOf(L.wins[id]).name), () => { L.wins[nid] = { type, z: 1, pin: null, st }; winBeside(id, nid, 'right', 0.5); })) return null;
+  const g = (LIVE.get(id) || {}).gosc, w = g && zywaWidok(id + ':' + g.id); if (w) zywaWidok(nid + ':' + g.id, w); // the second window starts from the same look
   focusWin(nid); if (phone) phoneSwitch(nid); return nid;
 }
 const zywaNarzedziaDo = p => arr(guests.list).filter(g => !p.format ? false : arr(g.czyta).includes(p.format));
@@ -118,7 +127,7 @@ function zywaInneOkna(id, p) {
   const w = L.wins[id], tu = (LIVE.get(id) || {}).gosc, st = g => ({ ...zywaStOkna(w, p), ...narzedzieSt(g) });
   const inne = zywaNarzedziaDo(p).filter(g => !tu || g.id !== tu.id); if (!inne.length) return [];
   return [{ head: t('Otwórz to samo w…') }, ...inne.map(g => ({ label: g.okno && g.okno.nazwa || g.tytul, desc: g.opis ? lstr(g.opis, 70) : t('ta sama praca, inne okno na nią'), icon: 'copy', act: () => { rememberLive(g.url, g.tytul, null, g); zywaObok(id, typNarzedzia(g), st(g)); } })),
-    ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = { ...st(g), ...(x.st.widoki ? { widoki: x.st.widoki } : {}) }; }); } })))];
+    ...(w.st.oglad ? [] : inne.map(g => ({ label: t('Zmień to okno na: {0}', g.okno && g.okno.nazwa || g.tytul), icon: 'reset', act: () => { rememberLive(g.url, g.tytul, null, g); commit(t('to samo w: {0}', g.tytul), () => { const x = L.wins[id]; x.type = typNarzedzia(g); x.st = st(g); }); } })))];
 }
 /* </zywa-pokoj> */
 document.head.append(h('style', { id: 'ok-pokoj-styl', text: `

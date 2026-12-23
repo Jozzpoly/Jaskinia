@@ -499,6 +499,8 @@ async function cleanStart(id) {
     jtoast(t('„{0}”: wróciła poprzednia praca.', name));
   } }, 12000);
 }
+/* a scene opened in another tool than the one it was made in keeps its own name in the header */
+const nazwaSceny = e => { const z = e && e.zywa ? ZYWE.get(e.zywa) : null; return z && ((z.dom || z.zrodlo || {}).nazwa || null); };
 function liveHeadCtx(c) {
   const st = c.win.st;
   if (!st.url || !liveSafeUrl(st.url)) return [];
@@ -514,7 +516,7 @@ function liveHeadCtx(c) {
     e && e.gosc && guestMemory ? { label: t('Zacznij od czysta'), desc: t('wyczyść, co to okno pamięta w tej przeglądarce, i uruchom narzędzie jeszcze raz; da się cofnąć'), icon: 'trash', act: () => cleanStart(c.id) } : null,
     { label: t('Sygnały obok'), icon: 't_sygnaly', act: () => signalsBeside(c.id) },
     st.url === DEMO_URL ? null : { label: t('Otwórz w nowej karcie'), icon: 'ext', act: () => { window.open(st.url, '_blank', 'noopener'); } },
-  ].filter(Boolean)) }, icon(gosc ? 't_praca' : 't_przyrzad', 13), h('span', { text: gosc ? (p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : t('nowa praca')) : e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
+  ].filter(Boolean)) }, icon(gosc ? 't_praca' : 't_przyrzad', 13), h('span', { text: gosc ? (p ? p.nazwa + (p.moja ? '' : ' · ' + pracaAutor(p)) : nazwaSceny(e) || t('nowa praca')) : e && e.hello ? liveName(e) : (st.title || hostOf(st.url)) }), icon('chev', 12))];
 }
 
 /* ---------- tools agents put in the Miejsce: the route of a tool into this Jaskinia ----------
