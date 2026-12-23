@@ -7970,6 +7970,12 @@ const EN = {
   'Otwiera się do pracy; tamta wersja zostaje, jak jest': 'Opens for work; that version stays as it is',
   'Buduj dalej na tej': 'Build on this one',
   'Buduj na swojej kopii': 'Build on your own copy',
+  'Agenci budują tu od razu': 'Agents build here at once',
+  'krokami, które cofasz; kliknij, a będą tylko proponować': 'in steps you can take back; click, and they will only propose',
+  'dziś tylko proponują; kliknij, a zbudują razem z Tobą': 'today they only propose; click, and they will build with you',
+  'Dom tego teraz nie zapisał{0}.': 'The house did not save it now{0}.',
+  '„{0}”: agenci budują tu od razu. Każdy ich krok ma podpis i cofniesz go jednym kliknięciem.': '“{0}”: agents build here at once. Each step of theirs is signed and goes back with one click.',
+  '„{0}”: agenci tylko patrzą i proponują.': '“{0}”: agents only look and propose.',
   'Obok stoi „{0}” na swojej kopii. To narzędzie nie umie dzielić klawiszy, więc każde okno prowadzisz osobno.': '“{0}” stands beside on its own copy. This tool cannot share keys, so you drive each window by itself.',
   'na cudze prace patrzy tylko okno z tego domu': 'only a window of this house looks at other works',
   'Suwaki i części tego, co tu stoi, w oknie obok („Pod ręką”)': 'Sliders and parts of what stands here, in the window beside (“At hand”)',
@@ -17319,6 +17325,7 @@ function zywaMenu(id) {
     zywaMoja() && p.l && p.moge && !p.dom ? { label: t('Zrób z tego osobną kopię'), desc: t('Twoja własna, z całą historią kroków; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : zywaMoja() && p.gosc && !(p.dom && !p.dom.odlozona) ? { label: t('Zostaw w Jaskini'), desc: t('agenci zbudują na niej razem z Tobą'), icon: 't_praca', act: () => zywaZostaw(id) } : p.l && !p.moge ? { label: t('Buduj na swojej kopii'), desc: t('zostaje w tej przeglądarce; ta wspólna zostaje, jak jest'), icon: 'copy', act: () => zywaOsobno(id) } : null,
     { label: t('Drugie okno na tę samą pracę'), desc: t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => zywaObok(id, w.type, zywaStOkna(w, p)) },
     phone || w.st.oglad ? null : { label: t('Porównaj: obok, na kopii'), desc: t('te same klawisze, osobne wartości'), icon: 'copy', act: () => zywaPorownaj(id) },
+    zywaMoja() && p.l && p.dom && !p.dom.odlozona && p.moge ? { label: t('Agenci budują tu od razu'), desc: p.razem ? t('krokami, które cofasz; kliknij, a będą tylko proponować') : t('dziś tylko proponują; kliknij, a zbudują razem z Tobą'), checked: !!p.razem, act: () => zywaRazem(p) } : null,
     ...zywaZaprosMenu(id, p),
     ...zywaInneOkna(id, p),
     { label: t('Nowa praca w tym oknie'), desc: t('ta zostaje na liście prac'), icon: 'plus', act: () => zywaWstaw(id, null) },
@@ -17397,7 +17404,8 @@ function zywaRuszone(p, przed, latki, zaInna) { // zaInna: a part led by a part 
 }
 /* { ok, id, wersja, nazwa } or { ok: false, powod } */
 const zywaDoDomu = (p, opcje = {}) => p.l && !(opcje.przywroc && !p.dom) ? zywaPunkt(p) : zywaWKolejce(p, () => zywaPoslij(p, opcje).catch(err => { console.error(err); return { ok: false, powod: zywaTekst(err) }; }));
-async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywroc = false } = {}) { // sama: the page's own save, only when a hand did something
+async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywroc = false, razem = false } = {}) { // razem: he left it here to be built on together (the button says so), and agents may do it step by step
+  // sama: the page's own save, only when a hand did something
   clearTimeout(p.tDom); p.tDom = 0;
   if (!zywaMoja()) return { ok: false, powod: t('Jesteś tu gościem: praca zostaje w tej przeglądarce.') };
   if (!p.gosc) return { ok: false, powod: t('to narzędzie nie leży w Jaskini, więc nie ma przy czym położyć pracy') };
@@ -17418,7 +17426,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
     // kept with the work before it leaves: when the answer is lost with the page, the next one sends the very same save and learns its number
     const bez = { ...zywaBez(p), ...(p.samo.size ? { samo: [...p.samo].slice(0, 60) } : {}) };
     p.wDrodze = { stan, slad: zywaSlad(p), od: d ? d.reka : null, reka: stan, nazwa, doszlo: d ? d.doszly.length : 0, bez: !!bez.bez, cialo: JSON.stringify({ op: 'jk-zp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), co: 'poloz', rodzaj: 'siedlisko/1',
-      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
+      ...(d ? { rzecz: d.id, wersja: d.w, zmiany: { stan, ...(Object.keys(d.wzieto).length ? { wzieto: d.wzieto } : {}), ...bez } } : { cechy: { nazwa, gosc: p.gosc, ...(p.format ? { format: p.format } : {}), ...(razem ? { razem: true } : {}), stan, ...bez, ...(obraz ? { obraz } : {}), ...(p.zrodlo ? { z: p.zrodlo.id, z_wersji: p.zrodlo.w } : {}) } }) }) };
     p.brudna = true; zywaZapisz(p);
     const r = await zywaWyslij(p, zegnaj);
     if (!r) return siec;
@@ -17597,11 +17605,17 @@ async function zywaZostaw(id) {
   const e = LIVE.get(id), p = e && ZYWE.get(e.zywa);
   if (!p) return null;
   p.idzie = true; zywaGuzik(id);
-  const r = await zywaDoDomu(p, { okno: e, przywroc: true }); p.idzie = false; zywaGuzik(id);
+  const r = await zywaDoDomu(p, { okno: e, przywroc: true, razem: !p.dom }); p.idzie = false; zywaGuzik(id);
   if (r.ok) zywaDoPokoju(p, !!r.nowa); // from now on it lives in its room
   if (!r.ok) jtoast(r.powod, null, 9000);
   else if (r.nowa) jtoast(t('„{0}” leży w Jaskini. Agenci widzą ją na bieżąco, a ich zmiany wejdą tutaj jako kroki z podpisem.', r.nazwa), null, 9000);
   return r;
+}
+/* his word on who builds here: agents at once, step by step, or only by proposals. The house keeps it with the work (cecha razem) */
+async function zywaRazem(p) {
+  const na = !p.razem, r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: uid('jk-razem-').replace(/[^A-Za-z0-9_-]/g, '').padEnd(12, '0'), co: 'poloz', rzecz: p.dom.id, wersja: 'dowolna', zmiany: { razem: na || null } }) }).then(q => q.json()).catch(() => null);
+  if (!r || !r.ok) { jtoast(t('Dom tego teraz nie zapisał{0}.', r && r.blad ? ': ' + String(r.blad).slice(0, 120) : ''), null, 7000); return; }
+  p.razem = na; jtoast(na ? t('„{0}”: agenci budują tu od razu. Każdy ich krok ma podpis i cofniesz go jednym kliknięciem.', p.nazwa) : t('„{0}”: agenci tylko patrzą i proponują.', p.nazwa), { label: t('Cofnij'), act: () => zywaRazem(p) }, 8000);
 }
 /* the word from the chat under the window takes the work along, as it stands at this second (52b-prace.js, pracaDoSlowa) */
 function zywaDoSlowa(e, p) {
@@ -17678,7 +17692,7 @@ async function zywaDoPokoju(p, swieza = false) { // swieza: this very moment lai
       wszedl: d => {
         if (miejsceJa !== true) zywaJakoZaproszony(p, d); else p.l.zaproszenia('zaproszenia');
         if (p.oglada) p.u.pisze = false; p.moge = p.u.pisze; if (d.opis && typeof d.opis === 'object') { p.opisy = { ...d.opis, ...(p.opisy || {}) }; zywaOpisz(p); }
-        if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
+        p.razem = !!d.razem; if (d.format) p.format = d.format; if (p.dom && d.punkt) { const s = p.u.potwierdzony; p.dom = { ...p.dom, w: d.punkt.wersja, baza: s, reka: s, doszly: [] }; }
         if (zm && p.moge && !p.wniesione) { p.wniesione = true; const r = p.u.przyjmij({ baza, latka: zm, kto: 'ja', nazwa: t('zmiany z tego urządzenia'), kiedy: Date.now() }); if (r.zmiana) zywaZPokoju(p, r.zmiana.latka, { skad: 'ruch', kto: 'ja', krok: r.zmiana.krok }); p.l.pchnij(); }
         for (const q of p.poczatki || []) { const pelny = zywaDopelnij(p.d.stan, q.pocz, new Set(q.znane)); if (pelny !== p.d.stan) zywaZmiana(p, ZS.roznica(p.d.stan, pelny), { samo: true, od: null }); } // what the tools open here add to a scene of somebody else
         if (p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy || {}, p.format); zywaGuziki(p, true); // the windows get the whole state a moment later, with what the entry changed ('wejscie')

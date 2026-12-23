@@ -97,7 +97,7 @@ export class PokojPracy {
       this.p = pokoj({ zapis: JSON.parse(t), w: this.m.w }); this.byl = this.p.stan; this.trwale = this.m.w; return;
     }
     const r = await this._rzecz(); if (!r) throw new Error('dom nie oddał tej pracy');
-    this.m = { v: 1, w: 1, kawalkow: 0, punkt: { wersja: r.wersja, w: 1 }, gosc: r.cechy.gosc || null, format: r.cechy.format || null, nazwa: r.cechy.nazwa || '', wzieto: obiekt(r.cechy.wzieto) ? r.cechy.wzieto : {}, samo: Array.isArray(r.cechy.samo) ? r.cechy.samo : [], ost: {}, opis: {}, kod: null, reka: 1, kto: [] };
+    this.m = { v: 1, w: 1, kawalkow: 0, punkt: { wersja: r.wersja, w: 1 }, gosc: r.cechy.gosc || null, format: r.cechy.format || null, nazwa: r.cechy.nazwa || '', wzieto: obiekt(r.cechy.wzieto) ? r.cechy.wzieto : {}, samo: Array.isArray(r.cechy.samo) ? r.cechy.samo : [], razem: r.cechy.razem === true, ost: {}, opis: {}, kod: null, reka: 1, kto: [] };
     this.p = pokoj({ zapis: { stan: r.cechy.stan ?? {} }, w: 1 }); this.byl = this.p.stan; this.swiezy = true;
   }
   async _rzecz(wersja = null) { // rzecz w domu, dzisiejsza albo z dawnej wersji; null: nie ma jej albo dom milczy
@@ -230,7 +230,7 @@ export class PokojPracy {
   _wazne(s) { return !!s.zap && (this.m.zaproszenia || []).some((x) => x.id === s.zap); }
   _bezZegara(k) { for (const [rola, z] of [...this.silniki]) if (z.k === k) { this.silniki.delete(rola); this._rozeslij({ t: 'silnik', wolny: true, rola }); } }
   _silnikZyje(rola) { const z = this.silniki.get(rola); return !!z && this.teraz() - z.t < 6000 && this._weszli().some(([, s]) => s.k === z.k); }
-  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: { ...Object.fromEntries((s.dawne || []).map((k) => [k, this.m.ost[k] || 0])), [s.k]: ost ?? (this.m.ost[s.k] || 0) }, trwale: this.trwale, ja: this._kto(s), pisze: !!s.pisze, ...(s.zap ? { zaproszony: s.imie } : {}), obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, format: this.m.format, nazwa: this.m.nazwa, czas: this.teraz(), kiedy: this.m.kiedy || {}, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
+  _calosc(s, ost) { return { t: 'jestes', w: this.p.w, zapis: this.p.zapis(), ost: { ...Object.fromEntries((s.dawne || []).map((k) => [k, this.m.ost[k] || 0])), [s.k]: ost ?? (this.m.ost[s.k] || 0) }, trwale: this.trwale, ja: this._kto(s), pisze: !!s.pisze, ...(s.zap ? { zaproszony: s.imie } : {}), obecni: this._obecni(), opis: this.m.opis, punkt: this.m.punkt, gosc: this.m.gosc, format: this.m.format, nazwa: this.m.nazwa, ...(this.m.razem ? { razem: true } : {}), czas: this.teraz(), kiedy: this.m.kiedy || {}, ...(this.swiezy && this.p.w === 1 ? { swiezy: true } : {}) }; }
   _wejdz(ws, s, d) {
     if (typeof d.k !== 'string' || !/^[a-z0-9]{6,24}$/.test(d.k)) { this._mow(ws, { t: 'nie', powod: 'brak k (imię okna)' }); return; }
     // drugi raz to samo okno (połączenie padło po cichu): stare gniazdo wychodzi. Poznaje się po słowie, które zna tylko ono; kto je zgaduje, dostaje odmowę
@@ -289,7 +289,7 @@ export class PokojPracy {
     const b = await this._rzecz(this.m.punkt.wersja), swoje = this.m.reka > this.m.punkt.w; if (!b) return false; // swoje: pokój ma coś, czego dom jeszcze nie ma
     const o = this.p.wpusc({ baza: b.cechy.stan ?? {}, nowy: r.cechy.stan ?? {}, kto: r.zmienil || this.wlasciciel, nazwa: tekst(r.cechy.opis, 60) || 'zmiana w domu', kiedy: this.teraz(), i: 'd.' + r.wersja, idzieSamo: (x) => this.m.samo.includes(x.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')) });
     if (o.ruch) this._poRuchu(o.ruch, 'dom', 0); else this._brudny(true);
-    this.m = { ...this.m, punkt: { wersja: r.wersja, w: swoje ? this.p.w - 1 : this.p.w }, reka: this.p.w, nazwa: r.cechy.nazwa || this.m.nazwa, ...(swoje ? {} : { kto: [] }) };
+    this.m = { ...this.m, punkt: { wersja: r.wersja, w: swoje ? this.p.w - 1 : this.p.w }, reka: this.p.w, nazwa: r.cechy.nazwa || this.m.nazwa, razem: r.cechy.razem === true, ...(swoje ? {} : { kto: [] }) };
     this._rozeslij({ t: 'punkt', ...this.m.punkt }); return true;
   }
   // agent położył obok kopię tej pracy (z, z_wersji): to, co w niej zmienił, wchodzi tu jako jego krok

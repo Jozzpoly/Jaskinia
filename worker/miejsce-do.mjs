@@ -613,7 +613,7 @@ export class Miejsce {
 
   _prawaDoPracy(id, kto, pos) {
     if (pos && !this._poswiadczenieZyje(pos)) kto = null; kto = kto || null; const r = this.srod.dla(kto).rzecz(id); if (!r || r.rodzaj !== 'siedlisko/1') return { r: null, widzi: false, kto, wlasciciel: false, pisze: false };
-    const wlasciciel = !!kto && kto === this.rdzen.wlasciciel; return { r, widzi: true, kto, wlasciciel, pisze: !r.odlozone && (wlasciciel || (!!kto && this.srod.rola(kto) === 'agent' && this.srod._prawoWObszarze(r.rodzaj, r.obszar, kto).tryb === 'skutek')) };
+    const wlasciciel = !!kto && kto === this.rdzen.wlasciciel; return { r, widzi: true, kto, wlasciciel, pisze: !r.odlozone && (wlasciciel || (!!kto && this.srod.rola(kto) === 'agent' && ((tryb) => tryb === 'skutek' || (tryb === 'propozycja' && r.cechy.razem === true))(this.srod._prawoWObszarze(r.rodzaj, r.obszar, kto).tryb))) }; // razem: srodowisko.mjs, _budujaRazem
   }
   // Zmieniło się coś, od czego zależą prawa (obszar, urządzenie, uczestnik): pokoje, w których ktoś mógł zostać, pytają o nie od razu
   _prawaSieZmienily() {
