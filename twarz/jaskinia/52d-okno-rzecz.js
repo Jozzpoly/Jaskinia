@@ -238,12 +238,13 @@ document.addEventListener('pointerdown', () => { ramkaReki = null; }, true);
 const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.id && document.activeElement?.tagName === 'IFRAME' : document.activeElement === e.frame);
 function oknoKlawisz(e, d) {
   if (typeof d.key !== 'string' || d.key.length > 20) return;
-  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaWOknie(e)) return; // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere
+  // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere. A game at its own address sends only Ctrl+Z and Ctrl+Y (52-przyrzady.js)
+  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e)) return;
   // Ctrl+Z and Ctrl+Y come from a hand one at a time. A tool can make keys up for the few seconds the browser remembers his click, and 120 made-up ones wound
   // his whole layout back (Neon, 23 Dec): five in five seconds pass, the rest wait for his hand on Jaskinia itself
   if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key)) {
-    const teraz = Date.now(), c = (e.okno.cofa = (e.okno.cofa || []).filter(x => teraz - x < 5000));
-    if (c.length >= 5) { if (!e.okno.cofaT || teraz - e.okno.cofaT > 5000) { e.okno.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
+    const teraz = Date.now(), c = (e.cofa = (e.cofa || []).filter(x => teraz - x < 5000));
+    if (c.length >= 5) { if (!e.cofaT || teraz - e.cofaT > 5000) { e.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
     c.push(teraz);
   }
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });

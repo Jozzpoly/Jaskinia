@@ -19,14 +19,14 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
   const store = { spaces: [{ L: { wins: {} } }], sel: 'JV-Web', notes: { n1: { text: 'Notatka 1', upd: 1000 }, n2: { text: 'Notatka 2', upd: 2000 } } };
   const L = { wins: { w1: { id: 'w1', type: 'g-aaaaaaaaaaaaaaaaaaaaaaaaaa', st: { stan: { x: 1 } }, z } }, focus: 'w1' };
   const prefs = { lang: 'pl', cz };
-  const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [] };
+  const calls = { select: [], openWinOfType: [], undo: 0, jtoast: [], askPop: [], openMenu: [], commit: [], persist: 0, noteSet: [], talks: [], klawisze: [] };
   let activeElement = null;
   const reka = { isActive: false }, historia = { undo: [], redo: [] }; // was a hand here a moment ago; the layout's undo
   const document = {
     get activeElement() { return activeElement; },
     set activeElement(v) { activeElement = v; },
     hasFocus: () => true,
-    body: { append() {}, dispatchEvent() {} },
+    body: { append() {}, dispatchEvent(ev) { calls.klawisze.push(ev.key); } },
     addEventListener() {},
     dispatchEvent() {},
     querySelector: () => null,
@@ -35,6 +35,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     document,
     addEventListener(t, f) { (listeners.get(t) || listeners.set(t, []).get(t)).push(f); },
     rekaWOknie: (e) => reka.isActive && document.activeElement === e.frame, // 52-przyrzady.js: the page in between says it
+    rekaTu: (e) => (e.obcy ? !!e.nad : reka.isActive && document.activeElement === e.frame), // a game at its own address: only where the mouse stands
     innerWidth: 1366, innerHeight: 768,
     zywaMenu: () => [], wejscieMenu: () => [], focusGame() {},
     performance: { now: () => 1000 },
@@ -84,7 +85,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     uid: (p) => p + '123456',
   };
   const keys = Object.keys(env);
-  const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu };')(...keys.map((k) => env[k]));
+  const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu, oknoKlawisz };')(...keys.map((k) => env[k]));
   api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
   return { api, listeners, LIVE, R, store, L, calls, document, reka, historia };
 }
@@ -239,6 +240,15 @@ test('OR5. notatki: okno widzi tylko te, które właściciel dał mu ręką, pis
   assert.deepEqual(lista(), []);
   assert.equal(pytaj({ type: 'notatka', co: 'czytaj', notatka: 'n1' }).ok, false);
   assert.ok(s.calls.talks.some((x) => x.m.type === 'notatka' && x.m.zabrana === true));
+});
+
+test('OR7. Ctrl+Z z okna i z gry: przechodzi, gdy ręka w nim jest, a zmyślony po piątym w pięć sekund nie; gra nie jest oknem i ma ten sam licznik', () => {
+  const s = srodowisko(), fr = { name: 'A' }, k = (e, key, x = { ctrl: true }) => { const n = s.calls.klawisze.length; s.api.oknoKlawisz(e, { key, ...x }); return s.calls.klawisze.length - n; };
+  const okno = { id: 'w1', frame: fr, okno: {} }, gra = { id: 'w2', frame: { name: 'gra' }, obcy: true, nad: false }; s.LIVE.set('w1', okno); s.LIVE.set('w2', gra);
+  assert.equal(k(okno, 'z'), 0, 'bez ręki nic'); assert.equal(k(gra, 'z'), 0);
+  s.reka.isActive = true; s.document.activeElement = fr; assert.equal(k(okno, 'n', {}), 1); assert.equal(k(okno, 'z'), 1);
+  gra.nad = true; assert.deepEqual(Array.from({ length: 9 }, () => k(gra, 'z')), [1, 1, 1, 1, 1, 0, 0, 0, 0], 'gra: pięć przechodzi'); assert.equal(s.calls.jtoast.length, 1, 'i jeden komunikat, gdzie cofać dalej');
+  assert.equal(k(okno, 'y'), 1, 'okno obok ma własny licznik');
 });
 
 test('OR6. zgoda na notatkę w zapisie: zabrana w jednej karcie zostaje zabrana po scaleniu z drugą, dana nie ginie, a notatka narzędzia nie idzie do kosza', () => {

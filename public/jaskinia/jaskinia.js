@@ -14801,6 +14801,7 @@ addEventListener('message', ev => {
   if (d.type === 'praca') { zywaWiadomosc(e, d); return; } // the work of this tool lives here (52f-zywa-praca.js)
   if (d.type === 'wejscie') { wejscieOd(e, d); return; } // keys that go to the windows bound with this one (52i-wejscie.js)
   if (e.okno && oknoWiadomosc(e, d)) return; // a window from the house (52d-okno-rzecz.js)
+  if (d.type === 'klawisz' && !e.okno && e.zywa && (d.ctrl || d.meta) && !d.alt && /^[zy]$/i.test(d.key)) { oknoKlawisz(e, d); return; } // a game on a living work: his Ctrl+Z in it is the same Ctrl+Z as everywhere (until 23 Dec it went nowhere); its other keys are its own
   if (d.type === 'skrot' && document.activeElement !== e.frame && !rekaWOknie(e)) return; // a key pressed in this very tool; that it was a key and not the tool itself, the page in between knows (worker/okno-goscia.mjs)
   if (d.type === 'skrot') { // keys pressed inside a tool of the house that belong to the window, not to the tool
     if (e.gosc && d.co === 'calosc') toggleMax(e.id);
@@ -16810,12 +16811,13 @@ document.addEventListener('pointerdown', () => { ramkaReki = null; }, true);
 const oknoMaKlawisze = e => (ramkaReki && LIVE.has(ramkaReki) ? ramkaReki === e.id && document.activeElement?.tagName === 'IFRAME' : document.activeElement === e.frame);
 function oknoKlawisz(e, d) {
   if (typeof d.key !== 'string' || d.key.length > 20) return;
-  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaWOknie(e)) return; // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere
+  // every key a hand presses wakes the page, only Escape does not: a key nobody pressed goes nowhere. A game at its own address sends only Ctrl+Z and Ctrl+Y (52-przyrzady.js)
+  if (d.key === 'Escape' ? !oknoMaKlawisze(e) : !rekaTu(e)) return;
   // Ctrl+Z and Ctrl+Y come from a hand one at a time. A tool can make keys up for the few seconds the browser remembers his click, and 120 made-up ones wound
   // his whole layout back (Neon, 23 Dec): five in five seconds pass, the rest wait for his hand on Jaskinia itself
   if ((d.ctrl || d.meta) && /^[zy]$/i.test(d.key)) {
-    const teraz = Date.now(), c = (e.okno.cofa = (e.okno.cofa || []).filter(x => teraz - x < 5000));
-    if (c.length >= 5) { if (!e.okno.cofaT || teraz - e.okno.cofaT > 5000) { e.okno.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
+    const teraz = Date.now(), c = (e.cofa = (e.cofa || []).filter(x => teraz - x < 5000));
+    if (c.length >= 5) { if (!e.cofaT || teraz - e.cofaT > 5000) { e.cofaT = teraz; jtoast(t('Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.')); } return; }
     c.push(teraz);
   }
   const ev = new KeyboardEvent('keydown', { key: d.key, code: typeof d.code === 'string' ? d.code.slice(0, 30) : '', ctrlKey: !!d.ctrl, shiftKey: !!d.shift, altKey: !!d.alt, metaKey: !!d.meta, bubbles: true, cancelable: true });
@@ -17165,6 +17167,7 @@ function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kt
 /* samo: the machine's change (a clock in the tool, a value going after another): no step, nobody takes it back. po: it came after a gesture,
    without the hand (public/praca-zywa.mjs, zmien) */
 function zywaZmiana(p, l, { kto = 'ja', nazwa = '', ciag = null, od = null, gl = 0, samo = false, rola = null, po = false, przyjeta = null, cicho = samo && kto === 'ja' } = {}) {
+  const pol = !p.l && !samo && kto === 'ja' ? ZS.polecenieZ(p.d.stan, l, ...Object.values(p.opisy || {})) : null; if (pol) ciag = pol; // where a figure is to go: one step, however often it is sent (in the house the room does this)
   const r = p.d.zmien({ latka: l, nazwa: nazwa || (x => zywaNazwij(p, x)), kto, kiedy: Date.now(), ciag, samo, rola, po });
   if (r) zywaPoszlo(p, [l], { kto: samo && kto === 'ja' ? 'samo' : kto, krok: r.krok && !samo ? r.krok.nazwa : null }, od, gl, przyjeta, cicho); else if (przyjeta) przyjeta();
   return r;
