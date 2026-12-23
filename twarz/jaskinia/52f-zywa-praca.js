@@ -229,7 +229,7 @@ async function zywaWiadomosc(e, d) {
     }
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(e.id + ':' + ((e.gosc || {}).id || '-'), x); odp(true); }
-    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); const n = Date.now(); if (p.l && n - (e0.gdzieT || 0) > 90) { e0.gdzieT = n; p.l.gdzie({ o: e.id, x: d.gdzie }); } } odp(true); }
+    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); } odp(true); }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'zmien') {
