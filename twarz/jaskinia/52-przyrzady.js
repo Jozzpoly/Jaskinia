@@ -884,7 +884,8 @@ async function writeForGuest(o, cialo) {
   const now = Date.now(), times = (guestMoves.get(o.id) || []).filter(x => now - x < 60e3);
   if (guestWritten >= GOSC_BUDZET_ZAPISOW || times.length >= GOSC_RUCHY_NA_MINUTE || (times.length && now - times[times.length - 1] < 400)) return { ok: false, blad: t('to narzędzie zapisuje za często; spróbuj za chwilę') };
   times.push(now); guestMoves.set(o.id, times);
-  const { d: x } = await rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(cialo.rzecz)).catch(() => ({})), rz = x && x.rzecz, wolno = rz && GOSC_ZAPISUJE[String(rz.rodzaj).split('/')[0]];
+  // read with the tool's own eyes (X-Gosc): what it may not see, it does not change either, also when it knows the thing's name from elsewhere (Opus Code, 23 Dec)
+  const { d: x } = await rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(cialo.rzecz), { 'x-gosc': o.gosc.id }).catch(() => ({})), rz = x && x.rzecz, wolno = rz && GOSC_ZAPISUJE[String(rz.rodzaj).split('/')[0]];
   if (!wolno || pola.some(k => !wolno.includes(k))) return { ok: false, blad: t('tego pola albo tej rzeczy narzędzie nie zapisuje w Twoim imieniu') };
   const przed = Object.fromEntries(pola.map(k => [k, rz.cechy[k] === undefined ? null : rz.cechy[k]])), r = await zapisReki(rz.id, cialo.wersja, z, 'reka w oknie gosc-' + o.gosc.id, cialo.op);
   if (r.ok) jtoast((o.gosc.nazwa || t('narzędzie')).slice(0, 30) + ': „' + lstr(String(rz.cechy.nazwa || rz.id), 50) + '” · ' + pola.map(k => k.replace(/_/g, ' ') + ': ' + (z[k] === null ? t('puste') : z[k] === true ? t('tak') : z[k] === false ? t('nie') : lstr(z[k], 40))).join(', ') + '.', { label: t('Cofnij'), act: () => cofnijZapis(rz.id, przed, z) }, 9000);
