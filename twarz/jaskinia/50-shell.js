@@ -2108,12 +2108,12 @@ function rebuildAll() {
    The merged state comes on screen the way switching layouts does: windows that still exist keep running, windows the
    other tab closed go, a window whose note text changed is redrawn unless Jozz is typing in it. Undo history of a
    layout the other tab changed is dropped (undoing here would quietly undo that tab's work). */
-function takeForeign(text, anc) { // anc: the state in the house both sides last shared (55-feedback.js, domPrzyjmij)
+function takeForeign(text, anc, zDomu = false) { // anc: the state in the house both sides last shared; zDomu: they meet for the first time (55-feedback.js, domPrzyjmij)
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(anc !== undefined ? anc : ancestorFor(theirs), store, theirs);
+  const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store, theirs) : anc || ancestorFor(theirs), store, theirs, zDomu);
   synced(text, theirs);
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
@@ -2121,11 +2121,21 @@ function takeForeign(text, anc) { // anc: the state in the house both sides last
     const kT = m.lost.some(x => x.side === 'theirs') ? makeBackup(t('z innej karty'), null, theirs) : true;
     const kO = m.lost.some(x => x.side === 'ours') ? makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
     logEv(t('dwie karty zmieniły to samo: {0}', m.lost.map(x => x.name || (x.kind === 'note' ? t('notatka') : t('układ'))).join(', ')));
-    if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
+    const tutejsze = zDomu ? m.lost.filter(x => x.kind === 'space' && x.side === 'ours') : [];
+    if (tutejsze.length && kO) jtoast(t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).'), { label: t('Wolę tamten'), act: () => wezTutejsze(tutejsze) }, 15000);
+    else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   adoptStore(repair(m.st));
   if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
+}
+/* the layouts this browser had before it met the house, back over the ones from there; the way back is one click too */
+function wezTutejsze(lista) {
+  const przed = makeBackup(t('z domu, przed zamianą'));
+  if (storageOK && !przed) return noCopy();
+  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else store.spaces[i] = sp; }
+  rebuildAll();
+  jtoast(t('Stoi układ z tej przeglądarki.'), przed ? { label: t('Cofnij'), act: () => restoreBackup(przed.id, true) } : null);
 }
 /* an older build (before v6.3) wrote its own key: its whole state goes to a copy, newer notes come in (15-store.js) */
 let legacyTold = false;

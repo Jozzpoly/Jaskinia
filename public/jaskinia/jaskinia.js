@@ -7850,6 +7850,7 @@ const EN = {
   'Nowe w v6: Materiały. Upuść swój model z Blockbencha albo Blendera, zobacz go w skali przy człowieku i wejdź do środka.': 'New in v6: Materials. Drop your model from Blockbench or Blender, see it at scale next to a person, and step inside.',
   'Twoje modele i tekstury: upuść pliki, zobacz je w świetle, sprawdź skalę przy człowieku 1,8 m i wejdź do środka.': 'Your models and textures: drop the files, see them in light, check the scale against a 1.8 m person, and step inside.',
   /* v6.1: several tabs, addresses, the agents window, material settings */
+  'Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).': 'Your layout from the house is on screen. The one this browser had is in the copies (Settings → Copies).', 'Wolę tamten': 'I prefer that one', 'z domu, przed zamianą': 'from the house, before the swap', 'Stoi układ z tej przeglądarki.': 'The layout of this browser is on screen.',
   'z innej karty': 'from another tab', 'z tej karty, przed scaleniem': 'from this tab, before merging',
   'dwie karty zmieniły to samo: {0}': 'two tabs changed the same thing: {0}',
   'To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.': 'The same thing changed in two tabs at once. The newer note and this tab\'s layout stayed; the other version waits in the automatic copies.',
@@ -8875,13 +8876,28 @@ function mergeSpace(bv, ov, tv) {
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
 }
+/* a layout nobody has touched in this browser: the one Jaskinia starts with (window ids are random, so windows are compared by place) */
+function startowy(sp) {
+  if (!PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || arr(sp.L.floats).length || sp.L.max) return false;
+  const widok = L => JSON.stringify(mapLeaves(L.tree, l => { const w = L.wins[l.id] || {}; return { t: 'w', okno: [w.type, w.pin || null, w.title || ''] }; }));
+  return widok(sp.L) === widok(presetLayout(sp.preset));
+}
+/* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
+   the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
+   Jaskinia on a phone the layout on his computer was the starting one (Fable's audit and proby/reka/nowe-urzadzenie.cjs, 23 Dec).
+   A layout untouched on one side gives way to the one that is not, whichever side that is. */
+function pierwszyPrzodek(nasz, ich) {
+  const nasze = nasz.spaces.filter(startowy), ruszone = new Set(nasz.spaces.filter(s => !nasze.includes(s)).map(s => s.id));
+  return { spaces: asMap([...nasze, ...ich.spaces.filter(s => ruszone.has(s.id) && startowy(s))]), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
-   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy */
-function mergeStores(b0, ours, theirs) {
+   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
+   house, where his layouts from there win, because what wins here goes to every device he has */
+function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
   const O = partsOf(ours), T = partsOf(theirs);
-  const sp = merge3(B0.spaces, O.spaces, T.spaces, a => a);
-  for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
+  const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
+  if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
     const m = mergeSpace(B0.spaces[x.k], O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
@@ -13837,12 +13853,12 @@ function rebuildAll() {
    The merged state comes on screen the way switching layouts does: windows that still exist keep running, windows the
    other tab closed go, a window whose note text changed is redrawn unless Jozz is typing in it. Undo history of a
    layout the other tab changed is dropped (undoing here would quietly undo that tab's work). */
-function takeForeign(text, anc) { // anc: the state in the house both sides last shared (55-feedback.js, domPrzyjmij)
+function takeForeign(text, anc, zDomu = false) { // anc: the state in the house both sides last shared; zDomu: they meet for the first time (55-feedback.js, domPrzyjmij)
   let theirs;
   try { theirs = JSON.parse(text); } catch { return; }
   if (!theirs || typeof theirs !== 'object' || !Array.isArray(theirs.spaces)) return;
   theirs = repair(theirs);
-  const mine = store, m = mergeStores(anc !== undefined ? anc : ancestorFor(theirs), store, theirs);
+  const mine = store, m = mergeStores(zDomu ? pierwszyPrzodek(store, theirs) : anc || ancestorFor(theirs), store, theirs, zDomu);
   synced(text, theirs);
   if (m.lost.length) {
     // what lost a real conflict stays in an automatic copy, each side on its own: the other tab's state when something of
@@ -13850,11 +13866,21 @@ function takeForeign(text, anc) { // anc: the state in the house both sides last
     const kT = m.lost.some(x => x.side === 'theirs') ? makeBackup(t('z innej karty'), null, theirs) : true;
     const kO = m.lost.some(x => x.side === 'ours') ? makeBackup(t('z tej karty, przed scaleniem'), null, mine) : true;
     logEv(t('dwie karty zmieniły to samo: {0}', m.lost.map(x => x.name || (x.kind === 'note' ? t('notatka') : t('układ'))).join(', ')));
-    if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
+    const tutejsze = zDomu ? m.lost.filter(x => x.kind === 'space' && x.side === 'ours') : [];
+    if (tutejsze.length && kO) jtoast(t('Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach (Ustawienia → Kopie).'), { label: t('Wolę tamten'), act: () => wezTutejsze(tutejsze) }, 15000);
+    else if (kT && kO) jtoast(t('To samo zmieniło się w dwóch kartach naraz. Nowsza notatka i układ z tej karty zostały, a druga wersja czeka w kopiach automatycznych.'), { label: t('Pokaż'), act: () => openSettings('kopie') }, 9000);
     else jtoast(t('To samo zmieniło się w dwóch kartach naraz, a pamięć przeglądarki jest pełna: drugiej wersji nie dało się odłożyć do kopii. Zapisz całą Jaskinię do pliku (Ustawienia → Eksport).'), { label: t('Pokaż'), act: () => openSettings('dane') }, 15000);
   }
   adoptStore(repair(m.st));
   if (!sameParts(store, theirs)) dirty = true; // this tab still holds something the other one has not seen
+}
+/* the layouts this browser had before it met the house, back over the ones from there; the way back is one click too */
+function wezTutejsze(lista) {
+  const przed = makeBackup(t('z domu, przed zamianą'));
+  if (storageOK && !przed) return noCopy();
+  for (const x of lista) { const sp = JSON.parse(x.v), i = store.spaces.findIndex(s => s.id === x.k); if (i < 0) store.spaces.push(sp); else store.spaces[i] = sp; }
+  rebuildAll();
+  jtoast(t('Stoi układ z tej przeglądarki.'), przed ? { label: t('Cofnij'), act: () => restoreBackup(przed.id, true) } : null);
 }
 /* an older build (before v6.3) wrote its own key: its whole state goes to a copy, newer notes come in (15-store.js) */
 let legacyTold = false;
@@ -18495,14 +18521,14 @@ let domStan = null;
 let domStanJuz; const domStanPrzyszedl = new Promise(ok => { domStanJuz = ok; });
 const domApi = p => new URL(p, location.href).href;
 function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } catch { return {}; } }
+const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
-  // ancestor: the state both sides last shared; a fresh browser takes the house's state whole; a browser with its own
-  // history meeting the house for the first time merges with no ancestor (nothing of either side is taken as removed)
-  const anc = b.baza && Array.isArray(b.baza.spaces) ? partsOf(b.baza) : !HAD_STORE ? partsOf(store) : null;
-  const local = lsGet(KEY);
-  takeForeign(JSON.stringify(stan), anc);
+  // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
+  // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
+  const znane = domSpotkany(b), local = lsGet(KEY);
+  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : null, !znane);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
@@ -22380,10 +22406,6 @@ function fmtScale(v) {
   return (Math.round(v * 1000) / 1000).toString().replace('.', prefs.lang === 'en' ? '.' : ',');
 }
 
-/* was there a Jaskinia in this browser before this start (read before the shell boots and writes it). It also gave the
-   "Nowe w v6: Materiały" word on the first start of v6; in v8 that said nothing true, so it went (10 Dec). */
-const HAD_STORE = !!(lsGet('jaskinia:v3') || lsGet('jaskinia:v2'));
-
 /* a file dropped anywhere in Jaskinia goes to the materials (the first Materiały window, or a new one) */
 function matDropAnywhere() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -23534,15 +23556,15 @@ function showMaterial(id) {
   const wid = openWinOfType('materialy', ex ? {} : { st: { sel: id }, w: 0.7, h: 0.82 });
   if (ex) document.dispatchEvent(new CustomEvent('jk:materialy', { detail: { show: id, target: wid } }));
 }
-/* A browser that opens Jaskinia for the first time gets his whole state from the house a second or two after the start, and it takes the
-   whole screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
-   address waits for that state, at most 6 s; anywhere else it goes at once.
+/* A browser that has not met the house yet gets his whole state from there a second or two after the start, and it takes the whole
+   screen: a link acted on before that vanished under it (the hand, 22 Dec: „pulpit” on a new computer showed „Przegląd”). There an
+   address waits for that state (a guest: for the word that there is none), at most 6 s; anywhere else it goes at once.
    An address other than a project's is acted on once, then the bar goes back to the selected project: also for a link clicked while Jaskinia
    stood open, or a reload would put the desk of the link over the one he made of it meanwhile (the hand, 22 Dec). */
 let adresMoze = false;
 function zAdresu(h) {
   const idz = () => { adresMoze = true; route(h); const v = readHash(h); if (v && !/^(repo|rzecz)~/i.test(v)) ustawPasek(); }; // a thing sets the bar itself, when its window stands
-  if (adresMoze || HAD_STORE) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
+  if (adresMoze || domSpotkany()) idz(); else Promise.race([domStanPrzyszedl, new Promise(ok => setTimeout(ok, 6000))]).then(idz);
 }
 addEventListener('hashchange', () => { zAdresu(location.hash); });
 /* called at the end of boot(): the address the page was opened with. The address of the selected project is one this

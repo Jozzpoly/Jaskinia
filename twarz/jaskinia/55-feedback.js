@@ -229,14 +229,14 @@ let domStan = null;
 let domStanJuz; const domStanPrzyszedl = new Promise(ok => { domStanJuz = ok; });
 const domApi = p => new URL(p, location.href).href;
 function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } catch { return {}; } }
+const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
-  // ancestor: the state both sides last shared; a fresh browser takes the house's state whole; a browser with its own
-  // history meeting the house for the first time merges with no ancestor (nothing of either side is taken as removed)
-  const anc = b.baza && Array.isArray(b.baza.spaces) ? partsOf(b.baza) : !HAD_STORE ? partsOf(store) : null;
-  const local = lsGet(KEY);
-  takeForeign(JSON.stringify(stan), anc);
+  // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
+  // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
+  const znane = domSpotkany(b), local = lsGet(KEY);
+  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : null, !znane);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));

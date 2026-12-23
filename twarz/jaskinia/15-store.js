@@ -295,13 +295,28 @@ function mergeSpace(bv, ov, tv) {
   if (out.L.max && !ids.has(out.L.max)) out.L.max = null;
   return { v: JSON.stringify(out), clash: !!(sh.clash || nm.clash || wm.lost.length) };
 }
+/* a layout nobody has touched in this browser: the one Jaskinia starts with (window ids are random, so windows are compared by place) */
+function startowy(sp) {
+  if (!PRESETS[sp.preset] || sp.name !== PRESETS[sp.preset] || arr(sp.L.floats).length || sp.L.max) return false;
+  const widok = L => JSON.stringify(mapLeaves(L.tree, l => { const w = L.wins[l.id] || {}; return { t: 'w', okno: [w.type, w.pin || null, w.title || ''] }; }));
+  return widok(sp.L) === widok(presetLayout(sp.preset));
+}
+/* The first time a browser meets his state in the house (55-feedback.js, domPrzyjmij): what it holds is mostly the starting layouts, which
+   the house simply replaces. Taken for his own work, they won over his real layouts and went back to the house: after a first look at
+   Jaskinia on a phone the layout on his computer was the starting one (Fable's audit and proby/reka/nowe-urzadzenie.cjs, 23 Dec).
+   A layout untouched on one side gives way to the one that is not, whichever side that is. */
+function pierwszyPrzodek(nasz, ich) {
+  const nasze = nasz.spaces.filter(startowy), ruszone = new Set(nasz.spaces.filter(s => !nasze.includes(s)).map(s => s.id));
+  return { spaces: asMap([...nasze, ...ich.spaces.filter(s => ruszone.has(s.id) && startowy(s))]), order: nasz.spaces.map(s => s.id), notes: {}, views: {}, saved: {}, trash: {} };
+}
 /* returns { st, lost }: st is the merged store (this tab's cur and sel); lost lists what lost a real conflict, with the side
-   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy */
-function mergeStores(b0, ours, theirs) {
+   it came from ('ours' or 'theirs'), so the caller can keep that side in an automatic copy. `zDomu`: the first meeting with the
+   house, where his layouts from there win, because what wins here goes to every device he has */
+function mergeStores(b0, ours, theirs, zDomu = false) {
   const B0 = b0 || { spaces: {}, order: [], notes: {}, views: {}, saved: {}, trash: {} };
   const O = partsOf(ours), T = partsOf(theirs);
-  const sp = merge3(B0.spaces, O.spaces, T.spaces, a => a);
-  for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
+  const sp = merge3(B0.spaces, O.spaces, T.spaces, zDomu ? (a, b) => b : a => a);
+  if (!zDomu) for (const x of sp.lost.splice(0)) { // both sides changed one layout: merge it by window instead of choosing one whole
     const m = mergeSpace(B0.spaces[x.k], O.spaces[x.k], T.spaces[x.k]);
     sp.out[x.k] = m.v;
     if (m.clash) sp.lost.push({ k: x.k, side: 'theirs', v: T.spaces[x.k] });
