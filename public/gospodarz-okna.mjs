@@ -19,7 +19,7 @@ import { utworzMostSiedliska } from './siedlisko-most.mjs';
 
 const ZNANE_CZYTANIA = ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia', 'siedlisko'];
 const DOZWOLONE_CO = ['poloz', 'odloz', 'przywroc', 'cofnij'];
-const POLA_RUCHU = ['rodzaj', 'cechy', 'rzecz', 'wersja', 'obszar', 'powod', 'do'];
+const POLA_RUCHU = ['rodzaj', 'cechy', 'zmiany', 'rzecz', 'wersja', 'obszar', 'powod', 'do'];
 const POZIOMY = Object.assign(Object.create(null), { info: 'info', uwaga: 'warn', warn: 'warn', blad: 'error', error: 'error', flag: 'flag' });
 const WZOR_PROGRAMU = /^[a-z0-9_-]{1,40}\/[0-9]{1,4}$/;
 const WZOR_POKRETLA = /^[a-z0-9_.]{3,250}$/;

@@ -7970,6 +7970,17 @@ const EN = {
   'Otwiera się do pracy; tamta wersja zostaje, jak jest': 'Opens for work; that version stays as it is',
   'Buduj dalej na tej': 'Build on this one',
   'Buduj na swojej kopii': 'Build on your own copy',
+  'narzędzie zapisuje tylko to, co właśnie kliknięto albo wpisano w jego oknie; samo z siebie niczego': 'a tool saves only what was just clicked or typed in its window; nothing by itself',
+  'nie ma takiej rzeczy albo jej nie widać': 'there is no such thing, or it cannot be seen',
+  'tego rodzaju rzeczy ({0}) narzędzie nie zapisuje: słowo idzie przez „Słowo”, praca przez jk.praca, a o dostępie i kodzie decyduje się poza narzędziem': 'a tool does not save things of this kind ({0}): a word goes by „Word”, a work by jk.praca, and access and code are decided outside a tool',
+  '{0}: zapisane rzeczy: {1}.': '{0}: things saved: {1}.',
+  '{0}: odłożone „{1}”.': '{0}: put away “{1}”.',
+  '{0}: „{1}” · {2}.': '{0}: “{1}” · {2}.',
+  '{0}: zapisane „{1}”.': '{0}: saved “{1}”.',
+  'Nie wszystko dało się cofnąć: ktoś zmienił to w międzyczasie.': 'Not all of it could be taken back: somebody changed it meanwhile.',
+  'Cofnięte.': 'Taken back.',
+  'to narzędzie mówi umową okna, która nie zna zapisu; zgłoś je z "umowa": "okno/3"': 'this tool speaks a window contract that does not know saving; register it with "umowa": "okno/3"',
+  'narzędzie „{0}” chciało zapisać, ale jego umowa okna nie zna zapisu': 'the tool “{0}” wanted to save, but its window contract does not know saving',
   'tej pracy goście nie widzą, więc zaproszenie nikogo by tu nie wpuściło': 'guests cannot see this work, so an invitation would let nobody in',
   'dom nie odpowiedział; spróbuj za chwilę': 'the house did not answer; try again in a moment',
   'jest tu już 24 zaproszenia; najpierw któreś odwołaj': 'there are 24 invitations here already; take one back first',
@@ -15344,39 +15355,60 @@ function askHost(e, d) {
    and the tool hears why in plain words (guestAnswer). Writes cost rows of the account's shared daily pool (100,000
    written, rule 13 of AGENTS.md), so moves from tools have their own budget per page load and a pace per window, in
    front of the house's own daily fuse; what a tool did goes to the log. */
-/* Writing stays off until two things (11 Dec, 07:00): a hand that saw a tool write as the owner in a browser that loads
-   sandboxed frames (the built-in pane blocks them), and the decision of how a word he writes through a tool reaches the
-   agents as his (the house signs it gosc-<id>, and the remark loop takes only words signed with his name: a tool that says
-   "saved" while the agents never hear him would repeat 04:44 in a quieter way). Until then a tool hears, in plain words,
-   where his word goes instead. */
-const GOSC_PISZE = false;
+/* On 11 Dec writing was switched off „till tomorrow”, and it stayed off for twelve days without a word to him. Back since 23 Dec, on one
+   rule: what he does with his hand in a window of a tool is his, so it goes to the house under his name, and nothing else goes at all.
+   – Every write needs his click or key of the last seconds (the browser itself says so, as for a link in 59a-linki.js); a tool cannot save by
+     itself, when it opens or by a clock.
+   – He sees each one on the screen: what was saved and where, with the way back; the act in the house says through which tool it went.
+   – A tool never touches what decides who may do what, the code of tools, the shapes of things, nor speaks for him: a word goes by „Słowo”,
+     where he sees the very text, and a living work by jk.praca, step by step. */
+const GOSC_PISZE = true;
+const GOSC_NIE_RUSZA = new Set(['uczestnik', 'poswiadczenie', 'obszar', 'ustawienie', 'ksztalt', 'gosc', 'kod', 'bajty', 'slowo', 'siedlisko', 'propozycja', 'zrodlo-wersji', 'wersja', 'repo']);
 const GOSC_BUDZET_ZAPISOW = 800, GOSC_RUCHY_NA_MINUTE = 30;
 const GOSC_ZROBILO = { polozone: 'położyło rzecz w Miejscu', odlozone: 'odłożyło rzecz', przywrocone: 'przywróciło rzecz', cofniete: 'cofnęło swój ruch', propozycja: 'zostawiło propozycję do Ciebie' };
 let guestWritten = 0, guestWrittenSaid = false, guestDoorSaid = false;
 const guestMoves = new Map(); // window id -> times of its moves in the last minute
+let gestRuchow = null; // what one gesture saved: a row of moves is taken back together
 async function writeForGuest(o, cialo) {
   if (miejsceJa !== true) return { ok: false, blad: t('tu jesteś gościem, więc narzędzie tylko czyta') };
+  if (!(navigator.userActivation && navigator.userActivation.isActive)) return { ok: false, blad: t('narzędzie zapisuje tylko to, co właśnie kliknięto albo wpisano w jego oknie; samo z siebie niczego') };
   if (guestWritten >= GOSC_BUDZET_ZAPISOW) {
     if (!guestWrittenSaid) { guestWrittenSaid = true; logEv(t('narzędzia w oknach zapisały w Miejscu {0} wierszy bazy od otwarcia strony; dalej piszą dopiero po przeładowaniu', guestWritten)); }
     return { ok: false, blad: t('narzędzia w oknach zapisały już {0} wierszy bazy od otwarcia tej strony; dalej nie piszą, żeby nie wyczerpać wspólnej dobowej puli zapisów (przeładuj stronę, jeśli to celowe)', guestWritten) };
   }
   const now = Date.now(), times = (guestMoves.get(o.id) || []).filter(x => now - x < 60e3);
   if (times.length >= GOSC_RUCHY_NA_MINUTE) return { ok: false, blad: t('to narzędzie zapisało już {0} razy w ostatniej minucie; następny ruch za chwilę', times.length) };
+  // what stands there now: its kind says whether a tool may touch it, its name goes to the screen
+  let rz = null; if (cialo.rzecz) { const { d } = await rzGet('/api/srodowisko/rzecz?id=' + encodeURIComponent(cialo.rzecz)).catch(() => ({})); rz = d && d.rzecz; if (!rz) return { ok: false, blad: t('nie ma takiej rzeczy albo jej nie widać') }; }
+  const rodzaj = String((rz && rz.rodzaj) || cialo.rodzaj || '').split('/')[0]; if (!rodzaj || GOSC_NIE_RUSZA.has(rodzaj) || (cialo.rodzaj && GOSC_NIE_RUSZA.has(String(cialo.rodzaj).split('/')[0]))) return { ok: false, blad: t('tego rodzaju rzeczy ({0}) narzędzie nie zapisuje: słowo idzie przez „Słowo”, praca przez jk.praca, a o dostępie i kodzie decyduje się poza narzędziem', rodzaj || '?') };
   times.push(now); guestMoves.set(o.id, times);
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
   const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', signal,
-    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-gosc': o.gosc.id, 'x-cialo': 'okno goscia' }, body: JSON.stringify(cialo) });
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'x-cialo': 'reka w oknie gosc-' + o.gosc.id }, body: JSON.stringify(cialo) });
   const cost = /wiersze-zapisane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestWritten += cost ? Number(cost[1]) : 10;
   const d = await r.json().catch(() => null);
+  if (d && d.ok) powiedzZapis(o, cialo, rz, d);
   return d || { ok: false, blad: t('Miejsce odpowiedziało bez treści ({0})', r.status) };
+}
+/* said on the screen, whatever the tool says of it itself: what, where, through which tool, and the way back for all that one gesture did */
+function powiedzZapis(o, c, rz, d) {
+  const co = Object.entries(c.zmiany || {}).slice(0, 3).map(([k, v]) => k.replace(/_/g, ' ') + ': ' + (v === null ? t('puste') : v === true ? t('tak') : v === false ? t('nie') : lstr(typeof v === 'string' ? v : JSON.stringify(v), 40))).join(', ');
+  const nazwa = lstr(String((rz && (rz.cechy.nazwa || rz.tytul)) || (c.cechy && c.cechy.nazwa) || rz?.cechy?.tresc || String(c.rodzaj || rz?.rodzaj || '').split('/')[0]), 60), kto = o.gosc.nazwa || t('narzędzie'), t0 = Date.now();
+  if (!gestRuchow || gestRuchow.okno !== o.id || t0 - gestRuchow.t > 4000) gestRuchow = { okno: o.id, l: [] }; const g = gestRuchow; g.t = t0; if (d.rzecz && Number.isInteger(d.wersja)) g.l.push({ rzecz: d.rzecz, wersja: d.wersja, nowa: !c.rzecz });
+  jtoast(g.l.length > 1 ? t('{0}: zapisane rzeczy: {1}.', kto, g.l.length) : c.co === 'odloz' ? t('{0}: odłożone „{1}”.', kto, nazwa) : co ? t('{0}: „{1}” · {2}.', kto, nazwa, co) : t('{0}: zapisane „{1}”.', kto, nazwa), g.l.length ? { label: t('Cofnij'), act: () => cofnijZapisy(g) } : null, 8000);
+}
+async function cofnijZapisy(g) {
+  if (gestRuchow === g) gestRuchow = null; let nie = 0; for (const x of g.l.slice().reverse()) { // what is new goes away, what was changed comes back
+    const r = await fetch(new URL('/api/srodowisko/ruch', location.href).href, { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ op: uid('okno-wroc-').replace(/[^A-Za-z0-9_-]/g, '').padEnd(12, '0'), co: x.nowa ? 'odloz' : 'cofnij', rzecz: x.rzecz, wersja: x.wersja }) }).then(q => q.json()).catch(() => null); if (!r || !r.ok) nie++; }
+  jtoast(nie ? t('Nie wszystko dało się cofnąć: ktoś zmienił to w międzyczasie.') : t('Cofnięte.'));
 }
 /* the host's refusal for a page that did not come in names the "Wejdź" button of the other faces; here the owner's door
    is his invitation link, so the tool hears that, and he sees it once in the log */
 function guestAnswer(e, w) {
   if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^ta twarz nie wykonuje ogólnych ruchów/.test(w.error)) {
-    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, a ta Jaskinia jeszcze nie przepuszcza zapisów z okien narzędzi', liveName(e))); }
-    return { ...w, error: t('ta Jaskinia jeszcze nie zapisuje z okien narzędzi; słowo dla agentów zostaw prawym klikiem na rzeczy w zakładce Start albo skrótem Ctrl+. (jako właściciel dochodzi do agentów)') };
+    if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, ale jego umowa okna nie zna zapisu', liveName(e))); }
+    return { ...w, error: t('to narzędzie mówi umową okna, która nie zna zapisu; zgłoś je z "umowa": "okno/3"') };
   }
   if (w && w.type === 'result' && w.ok === false && typeof w.error === 'string' && /^okno pisze dopiero wtedy/.test(w.error)) {
     if (!guestDoorSaid) { guestDoorSaid = true; logEv(t('narzędzie „{0}” chciało zapisać, ale ta przeglądarka jest tu gościem: zapis działa po wejściu linkiem właściciela', liveName(e))); }
