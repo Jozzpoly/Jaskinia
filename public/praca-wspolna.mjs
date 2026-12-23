@@ -38,7 +38,7 @@ export function pokoj({ zapis = null, w = 1, pamieta = 400 } = {}) {
     }
     const baza = r.w === nr ? d.stan : r.w >= od && r.w < nr ? stany[r.w - od] : undefined;
     if (baza === undefined) return { nieaktualne: true };
-    const latka = r.w === nr ? r.latka : r.samo ? przenies(r.latka, roznica(baza, d.stan)).latka : przemoz(r.latka, roznica(baza, d.stan), d.stan);
+    const latka = r.w === nr ? r.latka : r.samo && !r.polecenie ? przenies(r.latka, roznica(baza, d.stan)).latka : przemoz(r.latka, roznica(baza, d.stan), d.stan);
     if (!latka.length && !r.obok) return { nic: true };
     const q = { co: 'zmien', latka, kto, kiedy: r.kiedy || 0, nazwa: r.nazwa || '', ciag: r.ciag ?? null, ...(r.i ? { i: r.i } : {}), ...(r.samo ? { samo: true } : {}), ...(r.po ? { po: true } : {}), ...(r.skad ? { skad: r.skad } : {}), ...(r.obok ? { obok: r.obok } : {}) }, o = wykonaj(d, q);
     return { ruch: dalej(q), krok: o && o.krok };

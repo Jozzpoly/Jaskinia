@@ -10,8 +10,8 @@ function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79
 // Sieć między domem a przeglądarkami: każda wiadomość czeka na swoją kolej, w jednym kierunku nic się nie wyprzedza, a przy zerwaniu ginie to, co w drodze.
 // Wszystko przechodzi przez JSON, jak naprawdę.
 let nrOkna = 0;
-function sesja(r, stan, imiona, { trwale = false } = {}) {
-  let dom = pokoj({ zapis: { stan } }), ost = {}, baza = klon({ zapis: dom.zapis(), w: dom.w, ost });
+function sesja(r, stan, imiona, { trwale = false, granice = null } = {}) {
+  let dom = pokoj({ zapis: { stan, ...(granice ? { granice } : {}) } }), ost = {}, baza = klon({ zapis: dom.zapis(), w: dom.w, ost });
   const ludzie = imiona.map((ja, n) => ({ ja, k: 'k' + n, u: null, doDomu: [], zDomu: [], jest: false }));
   const wejdz = (c) => { c.jest = true; c.wita = true; // przeglądarka odzywa się dopiero wtedy, gdy dom ją przywita
     c.doDomu = []; c.zDomu = [{ odnowa: klon(dom.zapis()), w: dom.w, ost: Object.fromEntries([c.k, ...c.u.dawne].map((k) => [k, ost[k] || 0])), trwale: trwale ? baza.w : dom.w }]; };
@@ -160,4 +160,21 @@ test('PW8. strona odświeżana w środku pracy, z ruchem w drodze albo bez: żad
     const imiona = S.dom.kroki.map((x) => x.i).filter(Boolean); assert.equal(new Set(imiona).size, imiona.length, 'ziarno ' + z + ': dwa kroki o jednym imieniu');
   }
   assert.ok(odswiezen > 300 && wDrodze > 60, 'próba naprawdę odświeża z ruchem w drodze: ' + odswiezen + ', ' + wDrodze);
+});
+
+test('PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, a polecenie wchodzi z ręki, która spóźniła się na nowszy stan', () => {
+  let odeszlo = 0;
+  for (let z = 1; z <= ILE(400); z++) {
+    const r = los(z * 5003), KR = 4 + r.ile(14), S = sesja(r, START(), ['jozz', 'kasia', 'jozz'], { granice: { krokow: KR, waga: 1e7 } }); let nr = 0, zrobione = 0;
+    for (let i = 0; i < 160; i++) {
+      const c = S.ludzie[r.ile(3)], t = r.ile(40);
+      if (t < 9) { c.u.zmien({ nowy: ruchReki(r, c.u.stan), ciag: r.ile(3) ? null : 'g' + r.ile(5), kiedy: i, nazwa: 'ruch ' + ++nr }); zrobione++; } else if (t < 11 && c === S.ludzie[0]) c.u.zmien({ nowy: tyk(c.u.stan), samo: true });
+      else if (t === 11) c.u.cofnij({ kto: 'ja' }); else if (t < 16) { S.agent('fable', 'agent', (s) => ruchReki(r, s)); zrobione++; } else if (t === 16 && !r.ile(3)) S.zerwij(c); else if (t === 17 && !c.jest) S.wejdz(c);
+      else if (t < 24) S.pcha(c); else if (t < 32) S.wDomu(c); else S.uNiego(c);
+    }
+    S.doKonca(); S.zgoda(z); assert.ok(S.dom.kroki.length <= KR + Math.floor(KR / 10) + 1, `ziarno ${z}: ${S.dom.kroki.length} przy granicy ${KR}`); if (zrobione > S.dom.kroki.length + 5) odeszlo++;
+  }
+  assert.ok(odeszlo > ILE(400) / 2, String(odeszlo));
+  const d = pokoj({ zapis: { stan: { cel: 1, a: 0 } } }); d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 2 }], samo: true, polecenie: true }, 'fable'); const o = d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 3 }], samo: true, polecenie: true }, 'jozz');
+  assert.deepEqual([d.stan.cel, d.kroki.length, o.ruch.samo, 'polecenie' in o.ruch], [3, 0, true, false], 'stoi to, co ostatni powiedział'); d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 9 }], samo: true }, 'jozz'); assert.equal(d.stan.cel, 3, 'zegar dalej ustępuje');
 });

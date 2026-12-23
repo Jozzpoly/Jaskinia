@@ -56,8 +56,8 @@ Zasady:
   - Zegar, symulacja, dane z zewnątrz: p.samo(s => { … }). To nie krok. Gdy scenę widzi kilka okien, liczy jedno, a w pozostałych p.samo oddaje false.
   - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz: policz przedtem, w środku wpisz wynik.
   - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło sto razy. Możesz go nazwać: p.zmien("Postawiona latarnia", s => { … }).
-  - Cofania, zapisu ani panelu ustawień nie pisz: już są.
-  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa, od, do, krok, jedn, poza (true: wolno wpisać więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]]. Grupy też mają nazwy: "slonce": { nazwa: "Słońce" }.
+  - Cofania, zapisu i panelu ustawień nie pisz: już są.
+  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa (także grupy), od, do, krok, jedn, poza (true: wolno więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]], polecenie (true: np. cel postaci; zmiana nie jest krokiem).
   - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; usuniętego nic nie przywraca.
 
 Więcej:
@@ -72,7 +72,7 @@ Więcej:
   jk.pytaj("toast", {tekst})   komunikat; jk.pytaj("menu", {x, y, pozycje: [{id, label}]}) → {wybrane}; jk.pytaj("ask", {x, y, tytul, tekst, tak, nie}) → {tak}
   jk.pytaj("narzedzia", {pozycje: [{id, label, checked}]})   guziki w nagłówku okna; klik przychodzi jako jk.na("narzedzie", d => d.id)
   jk.na("kontekst", k => …)    rozmiar, język, telefon, zaznaczony projekt
-Sieci, localStorage ani plików z adresów nie ma: wszystko w tym jednym pliku.
+Sieci, localStorage i plików z adresów nie ma: wszystko w jednym pliku.
 
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",

@@ -312,14 +312,16 @@ export function silnikPracy() {
   // której nikt nie widzi ani nie cofa. Z tego wynika reszta: jedno pociągnięcie jest jednym krokiem, choć zegar tykał w jego trakcie; tyknięcie
   // nigdy nie kasuje tego, co czeka na ponowienie; ręka wygrywa z maszyną w każdym miejscu (przemoz). Do 22 XII maszyna stała na tym samym
   // stosie co ręka i atak drugiej linii pokazał, co to znaczy: Ctrl+Z trafiał w tyknięcie, a powrót do dawnej chwili kasował pracę.
-  // Najstarsze kroki odchodzą, gdy jest ich za dużo albo gdy razem ważą za dużo: narzędzie z obrazami w stanie zajęłoby inaczej całą
-  // pamięć przeglądarki. Ostatni krok zostaje zawsze.
+  // Kroki odchodzą, gdy jest ich za dużo albo gdy razem ważą za dużo: narzędzie z obrazami w stanie zajęłoby inaczej całą pamięć przeglądarki.
+  // Ostatni krok zostaje zawsze. Gdy ważą za dużo, odchodzą najstarsze; gdy jest ich za dużo, odchodzi najstarszy krok tego, kto ma ich najwięcej,
+  // więc nikt, kto robi dużo, nie zabierze drugiemu cofania jego własnej budowy (zmierzył to Fable, 23 XII: 320 ruchów agenta zostawiało
+  // właściciela bez Ctrl+Z).
   // Praca wspólna (public/praca-wspolna.mjs): te same ruchy puszczone po kolei w domu i w każdej przeglądarce muszą dać te same kroki, więc nic
   // tutaj nie zależy od zegara, od pamięci podręcznej ani od tego, czy dokument był w tym czasie wczytany od nowa. Granice kroków niesie zapis.
   const KROKOW = 400, WAGA_KROKOW = 24e6, wagi = new WeakMap();
   function waga(l) { let w = wagi.get(l); if (w === undefined) wagi.set(l, w = JSON.stringify(l).length); return w; }
   function dokument(z) {
-    let stan = z && z.stan !== undefined ? z.stan : null, kroki = ((z && z.kroki) || []).slice(), cofniete = ((z && z.cofniete) || []).slice(), nr = (z && z.nr) || 0, przed = null, cofBaza = stan;
+    let stan = z && z.stan !== undefined ? z.stan : null, kroki = ((z && z.kroki) || []).slice(), cofniete = ((z && z.cofniete) || []).slice(), nr = (z && z.nr) || 0, przed = null, cofBaza = stan; const odeszly = new Set(); // numery kroków, które odeszły z listy, a nie zostały cofnięte
     const granice = (z && z.granice) || null, KR = (granice && granice.krokow) || KROKOW, WG = (granice && granice.waga) || WAGA_KROKOW;
     const krokInfo = (k) => ({ nr: k.nr, nazwa: k.nazwa, kto: k.kto, kiedy: k.kiedy, ...(k.i ? { i: k.i } : {}), ...(k.cof ? { cof: k.cof } : {}) }), wierzch = () => kroki[kroki.length - 1];
     // warstwa maszyny na wierzchu, od stanu `pod` do dzisiejszego. Między dwoma krokami jest najwyżej jedna; pod pierwszym żadna, bo to już początek
@@ -369,6 +371,21 @@ export function silnikPracy() {
       }
       cofniete = n;
     }
+    // Krok ze środka, który odchodzi, przestaje być krokiem, a to, co zmienił, zostaje pod następnymi jako warstwa maszyny. Od góry w dół, jednym przejściem.
+    function ustap(ile) {
+      const zywe = kroki.filter((k) => !k.m), licz = new Map(), ofiary = new Set(); for (const k of zywe) licz.set(k.kto, (licz.get(k.kto) || 0) + 1);
+      for (let n = 0; n < ile; n++) { const naj = Math.max(...licz.values()), k = zywe.find((x) => !ofiary.has(x) && licz.get(x.kto) === naj); ofiary.add(k); licz.set(k.kto, naj - 1); }
+      const zDolu = zywe.slice(0, ile).every((k) => ofiary.has(k)); if (!zDolu && ile <= KR / 10) return; // ze środka po kilkadziesiąt naraz, bo to przejście przez całą listę
+      for (const k of ofiary) odeszly.add(k.nr); if (zDolu) { kroki = kroki.slice(kroki.indexOf(zywe[ile])); return; }
+      const nowe = []; let s = stan, i = kroki.length - 1;
+      while (i >= 0) {
+        const k = kroki[i], po = s; let n = 0;
+        if (!k.m && !ofiary.has(k)) { s = zastosuj(s, odwroc(k.latka)); nowe.push(k); i--; continue; }
+        for (; i >= 0 && (kroki[i].m || ofiary.has(kroki[i])); i--, n++) s = zastosuj(s, odwroc(kroki[i].latka));
+        const l = n === 1 ? k.latka : roznica(s, po); if (l.length) nowe.push({ m: 1, latka: l });
+      }
+      kroki = nowe.reverse(); while (kroki.length && kroki[0].m) kroki.shift(); // co leży pod pierwszym krokiem, jest początkiem
+    }
     // samo: zmiana maszyny. po: przyszła po geście, bez ręki (rozpęd, wynik liczony w tle); należy do niego, a gdy jego krok jest już cofnięty
     // albo leży pod cudzym, jest tylko echem i nie robi nowego. obok: to, co krok niesie poza stanem (połączenie), do oddania przy cofnięciu.
     // skad: czyja to wersja, gdy krok przyszedł z zewnątrz (strona Jaskini poznaje po tym ten sam krok w dwóch kartach)
@@ -395,10 +412,11 @@ export function silnikPracy() {
       } else {
         if (cofniete.some((c) => (c.cof || c.kto) === kto)) { cofniete = []; cofBaza = stan; }
         kroki.push({ nr: ++nr, nazwa: imie(l, ''), kto, kiedy, latka: l, ciag, ...(obok ? { obok } : {}), ...(skad ? { skad } : {}), ...(i ? { i } : {}) }); przed = { nr, stan: stary };
-        let od = kroki.length - 1, r = 0, ile = 1; // wagę liczymy raz na krok, gdy zaczyna się następny
-        while (od > 0 && (r += waga(kroki[od - 1].latka)) <= WG && (kroki[od - 1].m || ile++ < KR)) od--;
+        let od = kroki.length - 1, r = 0; // wagę liczymy raz na krok, gdy zaczyna się następny
+        while (od > 0 && (r += waga(kroki[od - 1].latka)) <= WG) od--;
         while (kroki[od].m) od++; // co leży pod pierwszym krokiem, jest początkiem
-        if (od > 0) kroki = kroki.slice(od);
+        if (od > 0) { for (const k of kroki.slice(0, od)) if (!k.m) odeszly.add(k.nr); kroki = kroki.slice(od); }
+        const ile = kroki.reduce((n, k) => n + (k.m ? 0 : 1), 0) - KR; if (ile > 0) ustap(ile);
       }
       const k = kroki.filter((x) => !x.m).pop(); return { latka: l, krok: k ? krokInfo(k) : null };
     }
@@ -477,7 +495,7 @@ export function silnikPracy() {
     // maszyna. `cofa`: krok, którego tu już nie ma, bo go cofnięto.
     const znak = () => ({ stan, kroki: kroki.slice(), nr });
     function odChwili(od) {
-      const wsp = dokument(od), moje = new Set(kroki.map((k) => k.nr)), l = [];
+      const wsp = dokument(od), moje = new Set([...odeszly, ...kroki.map((k) => k.nr)]), l = [];
       let twardo = false; // cofnięcia nie udało się powtórzyć krok po kroku: idzie wtedy razem z resztą różnicy
       for (const k of wsp.kroki.reverse()) if (!moje.has(k.nr)) { const a = wsp.stan; if (wsp.cofnij({ nr: k.nr }).spor) twardo = true; else l.push({ a, b: wsp.stan, cofa: k }); }
       const bylo = wsp.zapis().kroki, znane = new Set(bylo.map((k) => k.nr)), ost = bylo.filter((k) => !k.m).pop(); // z dawnych kroków tylko ostatni mógł pójść dalej
@@ -510,10 +528,17 @@ export function silnikPracy() {
       zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki: kroki.slice(), cofniete: cofniete.slice(), ...(granice ? { granice } : {}) }; } };
   }
 
+  // Część, którą opis nazywa poleceniem (dokąd ma iść postać, co mówi), zmienia pracę, ale nie jest budowaniem: nie robi kroku, więc Ctrl+Z jej nie widzi.
+  // opisy: jeden albo więcej, każdy { „mieszkancy.cel”: { polecenie: true } }; klucz to ścieżka bez numerów z list.
+  function samePolecenia(latka, ...opisy) {
+    const l = opisy.flatMap((o) => (o && typeof o === 'object' ? Object.keys(o).filter((k) => o[k] && o[k].polecenie === true) : [])); if (!l.length || !latka.length) return false;
+    return latka.every((c) => { const m = c.s.filter((k) => typeof k !== 'number').join('.'); return l.some((p) => m === p || m.startsWith(p + '.')); });
+  }
+
   // kawałki z `odChwili` położone na innym stanie tej samej pracy: wygrywają z tym, co tam stoi
   const dopisz = (l, r) => l.reduce((s, { a, b }) => zastosuj(s, przemoz(roznica(a, b), roznica(a, s), s)), r);
 
-  return { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument };
+  return { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, samePolecenia, dokument };
 }
 
-export const { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, dokument } = silnikPracy();
+export const { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, samePolecenia, dokument } = silnikPracy();

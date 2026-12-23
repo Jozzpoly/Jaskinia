@@ -1,7 +1,7 @@
 // Serce żywej pracy (public/praca-zywa.mjs). Prawa sprawdzane na tysiącach losowych prac, nie na przykładach dobranych do kodu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roznica, zastosuj, szkic, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument } from '../public/praca-zywa.mjs';
+import { roznica, zastosuj, szkic, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument, samePolecenia } from '../public/praca-zywa.mjs';
 
 function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.ile = (n) => Math.floor(r() * n); r.z = (l) => l[r.ile(l.length)]; return r; }
 let nrId = 0;
@@ -266,4 +266,33 @@ test('PZ10. cudza wersja: rzecz, którą mamy już obaj, stoi raz i jest moja, a
   const f = dokument({ stan: { l: [{ id: 'a', wiek: 1 }, { id: 'b', wiek: 1 }], godzina: 8, barwa: 'x' } }), baza = f.stan; f.zmien({ nowy: { l: [{ id: 'a', wiek: 9 }, { id: 'b', wiek: 9 }], godzina: 17, barwa: 'x' }, samo: true }); f.zmien({ nowy: { ...f.stan, barwa: 'moja' }, kto: 'ja' });
   const idzieSamo = (o) => ['l.*.wiek', 'godzina'].includes(o.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.')), w = f.przyjmij({ baza, nowy: { l: [{ id: 'b', wiek: 1 }], godzina: 22, barwa: 'jego' }, kto: 'Muse', idzieSamo });
   assert.deepEqual([f.stan, w.sporne.length], [{ l: [{ id: 'b', wiek: 9 }], godzina: 22, barwa: 'moja' }, 1], 'agent wygrywa z zegarem, a z moją ręką nie');
+});
+
+test('PD9. kto robi najwięcej, ten traci najstarsze kroki: trzysta ruchów mieszkańca nie zabiera nikomu cofania jego własnej budowy', () => {
+  const G = { krokow: 20, waga: 1e6 }, d = dokument({ stan: { wieza: 0, plot: 0 }, granice: G }), po = (kto, latka, nazwa) => d.zmien({ latka, kto, nazwa, ciag: null });
+  po('ja', [{ s: ['wieza'], b: 0, j: 5 }], 'wieża'); for (let i = 0; i < 150; i++) po('fable', [{ s: ['x' + i], j: i }], 'klocek ' + i); po('ja', [{ s: ['plot'], b: 0, j: 7 }], 'płot'); for (let i = 150; i < 320; i++) po('fable', [{ s: ['x' + i], j: i }], 'klocek ' + i);
+  assert.ok(d.kroki.length >= 20 && d.kroki.length <= 22, String(d.kroki.length)); assert.deepEqual(d.kroki.filter((k) => k.kto === 'ja').map((k) => k.nazwa), ['wieża', 'płot']); assert.equal(Object.keys(d.stan).length, 322, 'z pracy nic nie ubyło');
+  assert.equal(d.kroki.at(-1).nazwa, 'klocek 319'); assert.equal(d.cofnij({ kto: 'ja' }).krok.nazwa, 'płot'); assert.equal(d.cofnij({ kto: 'ja' }).krok.nazwa, 'wieża'); assert.deepEqual([d.stan.wieza, d.stan.plot, d.stan.x0, d.stan.x319], [0, 0, 0, 319]); d.ponow(); d.ponow(); assert.deepEqual([d.stan.wieza, d.stan.plot], [5, 7]);
+  const e = dokument({ stan: { n: 0 }, granice: G }); for (let i = 1; i <= 90; i++) e.zmien({ latka: [{ s: ['n'], b: i - 1, j: i }], kto: 'ja' }); assert.equal(e.kroki.length, 20, 'sam jeden: co do sztuki'); while (e.cofnij()); assert.equal(e.stan.n, 70);
+});
+
+test('PD10. losowo: kilku naraz ponad granicę kroków; łańcuch zgadza się ze stanem, nikt nie traci kroku, gdy ktoś inny ma ich więcej, a wszystko, co na liście, da się cofnąć i ponowić', () => {
+  for (let z = 1; z <= ILE(600); z++) {
+    const r = los(z * 6271), KR = 4 + r.ile(20), d = dokument({ stan: korzen(r), granice: { krokow: KR, waga: 1e7 } }), ludzie = ['ja', 'fable', 'neon', 'gość:Ola'].slice(0, 2 + r.ile(3));
+    for (let i = 0; i < 90; i++) {
+      const kto = r.ile(3) ? ludzie[ludzie.length - 1] : r.z(ludzie), przed = d.kroki, t = r.ile(12), ciag = r.ile(3) ? null : 'g' + r.ile(4);
+      if (t < 9) d.zmien({ nowy: zmien(r, d.stan), kto, ciag, nazwa: 'k' + i }); else if (t < 11) d.zmien({ nowy: zmien(r, d.stan), samo: true }); else d.cofnij({ kto });
+      const ile = (l, k) => l.filter((x) => x.kto === k).length, teraz = new Set(d.kroki.map((k) => k.nr));
+      if (t < 9 && ciag === null && przed.length >= KR) for (const k of ludzie) { const ubylo = przed.filter((x) => x.kto === k && !teraz.has(x.nr)).length; if (ubylo) assert.ok(ile(przed, k) + 1 >= Math.max(...ludzie.map((q) => ile(d.kroki, q))), `ziarno ${z}: ${k} stracił krok, choć ktoś ma ich więcej`); }
+      assert.ok(d.kroki.length <= KR + Math.floor(KR / 10) + 1, `ziarno ${z}: ${d.kroki.length} kroków przy granicy ${KR}`);
+      const q = d.zapis(); let s = q.stan; for (const k of [...q.kroki].reverse()) s = zastosuj(s, odwroc(k.latka)); for (const k of q.kroki) s = zastosuj(s, k.latka); assert.ok(rowne(s, q.stan), 'ziarno ' + z + ': łańcuch'); assert.ok(!q.kroki.length || !q.kroki[0].m); for (let j = 1; j < q.kroki.length; j++) assert.ok(!(q.kroki[j].m && q.kroki[j - 1].m));
+    }
+    const koniec = d.stan, n = d.kroki.length, dawniej = d.cofniete.length; while (d.kroki.length) assert.ok(d.cofnij({ razem: true })); while (d.cofniete.length > dawniej) d.ponow(); assert.ok(rowne(d.stan, koniec), `ziarno ${z}: ${n} kroków w tył i w przód`);
+  }
+});
+
+test('PZ11. polecenie poznaje się po opisie części: tylko wtedy, gdy cała zmiana to polecenia', () => {
+  const o = { edytor: { 'mieszkancy.nazwa': { nazwa: 'Imię' } }, gra: { 'mieszkancy.cel': { nazwa: 'Dokąd', polecenie: true }, 'mieszkancy.mowi': { polecenie: true } } }, tak = (...s) => samePolecenia(s.map((x) => ({ s: x, j: 1 })), ...Object.values(o));
+  assert.deepEqual([tak(['mieszkancy', 0, 'cel']), tak(['mieszkancy', 3, 'cel', 'x']), tak(['mieszkancy', 0, 'cel'], ['mieszkancy', 1, 'mowi'])], [true, true, true]);
+  assert.deepEqual([tak(['mieszkancy', 0, 'nazwa']), tak(['mieszkancy', 0, 'cel'], ['kolumny', '5,5']), tak(['mieszkancy', 0]), tak(['mieszkancy', 0, 'celownik']), tak(), samePolecenia([{ s: ['mieszkancy'], i: 0, u: [], w: [{ id: 'x', cel: 1 }] }], ...Object.values(o)), samePolecenia([{ s: ['mieszkancy', 0, 'cel'], j: 1 }]), samePolecenia([{ s: ['a'], j: 1 }], null, 'x', { a: null })], Array(8).fill(false));
 });

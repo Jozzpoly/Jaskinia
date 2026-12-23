@@ -245,3 +245,9 @@ test('ZO23. gdzie ktoś jest: przez sieć idzie najwyżej co 90 ms, ale ostatnie
   const a = praca(), b = praca(), o = {}; f(o, a, { x: 'a' }); mija(10); f(o, a, { x: 'a2' }); mija(10); f(o, b, { x: 'b' }); mija(300); assert.deepEqual([a.poszlo.map((z) => z[1]), b.poszlo.map((z) => z[1])], [['a'], ['b']], 'okno przeszło do innej pracy: jego miejsce idzie do niej, nie do tamtej');
   f({}, { l: null }, { x: 1 }); f(o, { l: null }, { x: 2 }); mija(300);
 });
+
+test('ZO24. polecenie w pracy tej przeglądarki też nie jest krokiem: posłać kogoś można sto razy, a Ctrl+Z cofa ostatnie budowanie', async () => {
+  const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'Wyspa', poczatek: { wieza: 0, ludzie: [{ id: 'f', cel: null }] }, opis: { 'ludzie.cel': { nazwa: 'Dokąd', polecenie: true } } }); p.na(() => {});"); await a.gotowe;
+  reka(a, () => a.p.zmien('wieża', (s) => { s.wieza = 5; })); await J.spokoj(); for (let i = 0; i < 100; i++) reka(a, () => a.p.zmien((s) => { s.ludzie[0].cel = { x: i }; })); await J.spokoj();
+  const p = J.S.zywaTeraz(); assert.deepEqual([p.d.kroki.map((k) => k.nazwa), stan(a).ludzie[0].cel], [['wieża'], { x: 99 }]); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a).wieza, stan(a).ludzie[0].cel, a.bledy], [0, { x: 99 }, []]);
+});
