@@ -82,7 +82,7 @@ const spr = (t, d) => jk.pytaj(t, d).then(x => ({ ok: true, x }), e => ({ ok: fa
   await p.locator('.jk-menu .mi', { hasText: DANA }).first().click(); await p.waitForTimeout(300);
   const pyt = await p.evaluate(() => (document.querySelector('.jk-confirm') || {}).innerText || ''); await p.screenshot({ path: OUT + '/okno-notatki-daj.png' });
   ok('pyta jeszcze raz i mówi, co z tego wynika; do „Daj” okno nie ma nic', /Dać oknu „Latarnia” notatkę/.test(pyt) && /widzi każdy gość/.test(pyt) && (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0, pyt);
-  await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(150); // za szybki klik nie jest odpowiedzią
+  { const r = await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(150); } // za szybki klik nie jest odpowiedzią: guzik śpi 0,7 s
   ok('klik w pierwszej chwili nie liczy się jako „Daj”', (await fr.evaluate(() => spr('notatka', { co: 'lista' }))).x.lista.length === 0 && await p.locator('.jk-confirm').count() === 1);
   await p.waitForTimeout(600); await p.locator('.jk-confirm .btn', { hasText: 'Daj' }).click(); await p.waitForTimeout(700);
   const w1 = await W();
