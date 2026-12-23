@@ -119,7 +119,8 @@ test('2. powrót co do piksela: przejście(…, 0) = stały bit w bit, przejści
   assert.equal(JSON.stringify(posortowane(st.prostokaty)), migawka, 'stan stały się zmienił');
   assert.equal(regula.z, 'reka');
   const pusta = M.bezPoprawek(regula);
-  assert.equal(pusta.wagi, undefined); assert.equal(topologia(pusta), topologia(regula));
+  const bezM = (t) => t.replace(/,"m":[\d.e+-]+/g, '');
+  assert.equal(pusta.wagi, undefined); assert.equal(topologia(pusta), bezM(topologia(regula)), 'bez poprawek: te same miejsca w drzewie, bez wag miejsc'); assert.notEqual(topologia(regula), bezM(topologia(regula)));
 });
 
 // --- 3. sąsiedztwa ---------------------------------------------------------------------------------------------------
@@ -200,7 +201,41 @@ test('linia za ręką: przesunCiecie o 10 px kładzie linię ±0,5 px od ręki, 
   assert.ok(za >= 0.9 * n, `za ręką tylko ${za}/${n}`);
 });
 
-// --- upuszczenie (runda 3): wagi zostają przy rzeczach, przestawienie nie zmienia wielkości ---------------------------------
+// --- upuszczenie: ważność zostaje przy rzeczy, pole należy do miejsca (24 XII; do 23 XII kafel niósł swoją wielkość) ---------
+const ruszone = (przed, po, bez = [], eps = 0.01) => [...przed.komorki].filter(([id, a]) => { const b = po.komorki.get(id); return !bez.includes(id) && (!b || Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w), Math.abs(a.h - b.h)) > eps); }).map(([id]) => id);
+const suma = (u) => [...u.komorki.values(), ...u.dzielnice.map((D) => D.naglowek).filter(Boolean)].reduce((a, p) => a + pole(p), 0); // kafle i nagłówki rodzin: razem całe okno
+test('przestawienie rusza tylko to, czego ręka dotknęła: poza niesionym i celem najwyżej 3 kafle z 29 (8 z 600), a kafel leży tam, gdzie go puszczono', () => {
+  for (const [n, granica] of [[29, 3], [600, 8]]) for (const o of OKNA) {
+    const rz = zestaw(n), st = n === 29 ? STALY29 : M.ukladStaly({ rzeczy: rz, miara: 'c' }), kont = kontekst(rz, st, o), { regula, uklad: przed } = stan({}, kont), r = los(71), ids = rz.map((p) => p.id);
+    let ile = 0, pod = 0, najw = 0;
+    for (let i = 0; i < (n === 29 ? 600 : 80); i++) {
+      const id = ids[Math.floor(r() * ids.length)], pkt = { x: r() * o[0], y: r() * o[1] }, c = M.celUpuszczenia(przed, pkt, id); if (!c) continue;
+      const po = stan(M.ruchMozaiki(regula, c.strefa === 'srodek' ? { co: 'zamien', a: id, b: c.cel } : { co: 'wstawObok', id, cel: c.cel, strona: c.strefa }, kont).regula, kont).uklad;
+      const inne = ruszone(przed, po, [id, c.cel]); ile++; najw = Math.max(najw, inne.length); if (zawiera(po.komorki.get(id), pkt)) pod++;
+      assert.ok(Math.abs(suma(po) - o[0] * o[1]) < 1, 'okno dalej wypełnione');
+      if (c.strefa === 'srodek') { assert.deepEqual(inne, [], 'zamiana nie rusza nikogo poza dwoma'); for (const [x, y] of [[id, c.cel], [c.cel, id]]) for (const k of 'xywh') assert.ok(Math.abs(po.komorki.get(x)[k] - przed.komorki.get(y)[k]) < 0.01, 'zamiana to zamiana pól'); }
+    }
+    console.log(`[przestawienie] ${n} rzeczy, ${o.join('×')}: ${ile} ruchów, najwięcej ruszonych innych ${najw}, puszczony pod ręką ${pct(pod, ile)}`);
+    assert.ok(najw <= granica, `${n} rzeczy, ${o}: ruszyło się ${najw} innych`); assert.ok(pod / ile >= 0.98, `${n}, ${o}: pod ręką ${pct(pod, ile)}`);
+  }
+});
+test('sto ruchów ręką: okno wypełnione, nic nie nachodzi, każdy kafel jest; „Ułóż od nowa według reguły” oddaje układ, jakby ręki nie było', () => {
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula: R0, uklad: c0 } = stan({}, kont), r = los(83), ids = PROJEKTY.map((p) => p.id); let R = R0, u = c0;
+  for (let i = 0; i < 100; i++) {
+    const id = ids[Math.floor(r() * ids.length)], c = M.celUpuszczenia(u, { x: r() * 1920, y: r() * 1046 }, id); if (!c) continue;
+    R = JSON.parse(JSON.stringify(c.strefa === 'srodek' ? M.zamien(R, id, c.cel, kont) : M.wstawObok(R, id, c.cel, c.strefa, kont))); u = stan(R, kont).uklad;
+  }
+  assert.equal(u.komorki.size, 29); assert.ok(Math.abs(suma(u) - 1920 * 1046) < 1, 'całe okno'); const P = [...u.komorki.values()]; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) assert.ok(czescWspolna(P[i], P[j]) < 0.5);
+  const cofniete = stan(M.nadmuchajOdNowa(M.bezPoprawek(R), kont), kont).uklad; assert.deepEqual(ruszone(c0, cofniete), []);
+});
+test('nowa rzecz na planszy ułożonej ręką dzieli pole najbliższego sąsiada, a reszta stoi; gdy zniknie, sąsiad ma swoje pole z powrotem', () => {
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), R = M.wstawObok(stan({}, kont).regula, 'p01', 'p22', 'e', kont), przed = stan(R, kont).uklad;
+  for (const nowa of [{ id: 'p99', nazwa: 'Projekt-99', rodzina: 'rod-b', miary: { c: 300, a28: 10 } }, { id: 'p98', nazwa: 'Projekt-98', rodzina: 'rod-z', miary: { c: 50 } }]) {
+    const rz = [...PROJEKTY, nowa], k2 = kontekst(rz, M.ukladStaly({ rzeczy: rz, rodziny: RODZINY, miara: 'c' }), [1920, 1046]), s2 = stan(R, k2), inne = ruszone(przed, s2.uklad);
+    assert.ok(s2.uklad.komorki.has(nowa.id)); assert.ok(inne.length >= 1 && inne.length <= (nowa.rodzina === 'rod-z' ? 7 : 1), `${nowa.id}: ruszyło się ${inne}`);
+  }
+});
+
 test('upuszczenie a) podgląd = wynik: podgladUpuszczenia oddaje bit w bit układ po zamien albo wstawObok (29 i 600 rzeczy, każda strefa)', () => {
   for (const n of [29, 600]) {
     const rz = zestaw(n), st = n === 29 ? STALY29 : M.ukladStaly({ rzeczy: rz, miara: 'c' });
@@ -215,7 +250,7 @@ test('upuszczenie a) podgląd = wynik: podgladUpuszczenia oddaje bit w bit ukła
       const wynik = stan(po, kont).uklad, podglad = M.podgladUpuszczenia(regula, a, b, strefa, kont);
       assert.deepStrictEqual(posortowane(podglad.prostokaty), posortowane(wynik.prostokaty), `${n}: ${a} → ${b} (${strefa})`);
       assert.deepStrictEqual(podglad.dzielnice, wynik.dzielnice);
-      // przestawienie nie zmienia wielkości: wagi rzeczy te same
+      // przestawienie nie zmienia ważności rzeczy: wagi te same, pole niesie miejsce
       assert.deepStrictEqual(po.wagi, regula.wagi);
     }
   }
@@ -262,15 +297,13 @@ function pomiarUpuszczenia([W, H], ziarno = 51, proby = 2000) {
 }
 const POMIAR_UPUSZCZENIA = [[1920, 1046], [390, 733]].map((o) => ({ o, ...pomiarUpuszczenia(o) }));
 const opisUpuszczenia = POMIAR_UPUSZCZENIA.map(({ o, srodek: z, brzeg: b }) => `${o[0]}×${o[1]}: zamiana ${pct(z.w * z.n, z.n)} w nowym polu (n ${z.n}; odległość mediana ${z.med.toFixed(0)}, 90% ${z.p90.toFixed(0)}, najwięcej ${z.max.toFixed(0)} px), wstawienie ${pct(b.w * b.n, b.n)} (n ${b.n}; ${b.med.toFixed(0)} / ${b.p90.toFixed(0)} / ${b.max.toFixed(0)} px)`).join('; ');
-// Progi dobrane z pomiaru (ziarno 51, 2000 punktów; zmierzone: zamiana 68,2% i 70,0%, wstawienie 83,0% i 84,7%, 90. centyl
-// odległości 90 / 25 px dla zamiany i 14 / 5 px dla wstawienia): co najmniej 60% zamian i 75% wstawień z punktem w nowym
-// polu, 90. centyl najwyżej 1/8 szerokości okna. To dolna granica zmierzonego wyniku z zapasem, nie cel; wynik zamiany jest
-// słaby i ma przyczynę opisaną w raporcie B-M (runda 3): wagi zostają przy rzeczach.
+// Progi z pomiaru (ziarno 51, 2000 punktów): do 23 XII punkt leżał w nowym polu przy 68–70% zamian i 83–85% wstawień, bo wielkość
+// szła za rzeczą; od 24 XII pole należy do miejsca, więc zamiana trafia zawsze, a wstawienie prawie zawsze.
 test(`upuszczenie c) punkt upuszczenia w nowym polu niesionej rzeczy: ${opisUpuszczenia}`, () => {
   console.log('[upuszczenie c] ' + opisUpuszczenia);
   for (const { o, srodek: z, brzeg: b } of POMIAR_UPUSZCZENIA) {
-    assert.ok(z.w >= 0.6 && b.w >= 0.75, `${o}: zamiana ${z.w}, wstawienie ${b.w}`);
-    assert.ok(z.p90 <= o[0] / 8 && b.p90 <= o[0] / 8, `${o}: 90. centyl ${z.p90}, ${b.p90}`);
+    assert.ok(z.w === 1 && b.w >= 0.97, `${o}: zamiana ${z.w}, wstawienie ${b.w}`);
+    assert.ok(z.max === 0 && b.p90 === 0, `${o}: zamiana ${z.max}, 90. centyl wstawienia ${b.p90}`);
   }
 });
 

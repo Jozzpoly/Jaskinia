@@ -65,8 +65,9 @@
 //                 progPrzebudowy (ułamek, domyślnie 0,25), drzewa: {poziom?, pion?}, wagi: {id: poprawka}, drobne: {minPole, udzial}}.
 // Wagi są WSPÓLNE dla obu postur (rozstrzygnięcie Fable, runda 3): ważność rzeczy jest jedna w widoku, więc przesunięcie
 // linii w jednej posturze zmienia też wielkości w drugiej (ciągle, bez zmiany topologii). Osobna mozaika na telefon to
-// później osobny widok, nie druga porcja wag. Przestawienie (zamiana, wstawienie obok) nigdy nie zmienia wielkości rzeczy:
-// rozmiar zmienia tylko linia cięcia albo poprawka wagi.
+// później osobny widok, nie druga porcja wag. Przestawienie (zamiana, wstawienie obok) rusza tylko to, czego ręka dotknęła:
+// rzecz bierze pole, na które ją puszczono, puste pole bierze sąsiad, reszta stoi (m przy węźle: waga miejsca). Ważność
+// rzeczy (`wagi`) zmienia tylko linia cięcia; „Mozaika od nowa z moich miejsc” wraca do miary.
 // kontekst może nieść `postura` (jawna) albo `poprzedniaPostura` (histereza); stanCiekly oddaje użytą posturę.
 // UWAGA, dwa układy współrzędnych zostają świadomie: miejsce/1 trzyma ŚRODEK rzeczy (x, y), a gniazda grup w grupa/1
 // trzymają LEWY GÓRNY RÓG ({id, x, y, w, h}), jak silnik ręki i Warsztat; stanDlaReki i zAktuReki przenoszą je bez zmiany.
@@ -461,15 +462,14 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     }
     return { v: 1, korzen, podpis: podpisMiejsc(lista, staly) };
   }
-  // Wagi węzłów (pamięć po tożsamości węzła); rzecz, której nie ma na liście, waży 0 i nie dostaje prostokąta.
+  // Wagi węzłów (pamięć po tożsamości węzła); rzecz, której nie ma na liście, waży 0 i nie dostaje prostokąta. Mnożnik
+  // m przy węźle to waga MIEJSCA: stawia go przestawienie ręką (niżej), żeby kafel wziął pole, na które go puszczono.
+  const mnoznik = (n) => (ok(n.m) && n.m > 0 ? n.m : 1);
   function wagiWezlow(poId, miara, wagi, L = DOMYSLNE) {
     const pam = new Map();
     const wg = (n) => {
       if (pam.has(n)) return pam.get(n);
-      let v;
-      if ('r' in n) v = poId.has(n.r) ? wagaRzeczy(poId.get(n.r), miara, (wagi || {})[n.r], L) : 0;
-      else if ('g' in n) v = (ok(n.m) && n.m > 0 ? n.m : 1) * wg(n.w);
-      else v = wg(n.a) + wg(n.b);
+      const v = mnoznik(n) * ('r' in n ? (poId.has(n.r) ? wagaRzeczy(poId.get(n.r), miara, (wagi || {})[n.r], L) : 0) : 'g' in n ? wg(n.w) : wg(n.a) + wg(n.b));
       pam.set(n, v);
       return v;
     };
@@ -596,6 +596,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       }
       return naj && naj.id;
     };
+    // na planszy ułożonej ręką kilka nowych rzeczy dzieli się polem sąsiada, a reszta stoi (duża partia dalej bierze swoje pole wagą)
+    const wgD = z === 'reka' && nowe.length <= prog * lista.length ? wagiWezlow(poId, miara, wg, L) : null, stoi = (nowy, stary) => (wgD ? oWadze(nowy, wgD(stary), wgD) : nowy);
     const doSasiada = new Map(), noweRodziny = new Map();
     for (const r of nowe) {
       const swoi = wRodzinie.get(rodzina(r));
@@ -604,8 +606,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     }
     for (const [cel, nowi] of [...doSasiada].sort(([a], [b]) => (String(a) < String(b) ? -1 : 1))) {
       const c = u.komorki.get(cel) || { x: 0, y: 0, w: 1, h: 1 };
-      const pod = budujCiecia([cel, ...nowi].map(el), c.x, c.y, c.w, c.h, null, '', (e) => ({ r: e.klucz }), podzial);
-      k = podmien(k, znajdzLisc(k, cel), pod);
+      const stary = znajdzLisc(k, cel), pod = budujCiecia([cel, ...nowi].map(el), c.x, c.y, c.w, c.h, null, '', (e) => (e.klucz === cel ? stary : { r: e.klucz }), podzial);
+      k = podmien(k, stary, stoi(pod, stary));
     }
     for (const [f, nowi] of [...noweRodziny].sort(([a], [b]) => (a < b ? -1 : 1))) {
       let cx = 0, cy = 0, n = 0;
@@ -619,7 +621,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       const pole = pion ? { ...P, w: P.w / 2 } : { ...P, h: P.h / 2 };
       const w = budujCiecia(nowi.map(el), pole.x, pole.y, pole.w, pole.h, null, '', (e) => ({ r: e.klucz }), podzial);
       const nowa = grupuj === 'nic' ? { g: '*', nag: false, w } : { g: 'r:' + f, n: nazwyR.get(f) || f || 'Bez rodziny', w };
-      k = podmien(k, D, obok(D, nowa, strona));
+      k = podmien(k, D, stoi(obok(D, nowa, strona), D));
     }
     return { ...drzewo, korzen: k };
   }
@@ -669,6 +671,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   }
   function bezPoprawek(regula, id) {
     const R = { ...(regula || {}) };
+    // waga miejsca (m) schodzi z rzeczy, a bez id ze wszystkiego poza dzielnicą drobnych, która ma ją z budowy
+    const zdejmij = (n) => { if (!n) return n; const { m, ...k } = n, w = 'r' in n ? k : 'g' in n ? { ...k, w: zdejmij(n.w) } : { ...k, a: zdejmij(n.a), b: zdejmij(n.b) }; return m !== undefined && ('r' in n ? id !== undefined && n.r !== id : id !== undefined || n.g === 'drobne') ? { ...w, m } : w; };
+    if (R.drzewa) R.drzewa = Object.fromEntries(Object.entries(R.drzewa).map(([P, d]) => [P, d && d.korzen ? { ...d, korzen: zdejmij(d.korzen) } : d]));
     if (id === undefined) { delete R.wagi; return R; }
     if (R.wagi) { const w = { ...R.wagi }; delete w[id]; R.wagi = w; }
     return R;
@@ -695,9 +700,10 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Mnożniki liścia: iloczyn m dzielnic między węzłem a liściem (żeby wyrównać sumę co do bitu).
   function mnoznikiLisci(n, m = 1, out = new Map()) {
     if (!n) return out;
-    if ('r' in n) out.set(n.r, m);
-    else if ('g' in n) mnoznikiLisci(n.w, m * (ok(n.m) && n.m > 0 ? n.m : 1), out);
-    else { mnoznikiLisci(n.a, m, out); mnoznikiLisci(n.b, m, out); }
+    const k = m * mnoznik(n);
+    if ('r' in n) out.set(n.r, k);
+    else if ('g' in n) mnoznikiLisci(n.w, k, out);
+    else { mnoznikiLisci(n.a, k, out); mnoznikiLisci(n.b, k, out); }
     return out;
   }
   // Linia idzie za ręką: poprawki liści strony a razy r'/r, strony b razy (1 − r')/(1 − r). Suma wag węzła zostaje
@@ -727,7 +733,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     for (const [id] of B) wagi[id] = p(id) * fb;
     // Wyrównanie sumy węzła co do bitu (inaczej przodkowie ruszyliby się o ułamek ulp): próbujemy poprawić jeden liść
     // (12 najcięższych, obie strony) o różnicę i do 64 ulp wokół, aż suma węzła będzie dokładnie dawna.
-    const sumaW = () => wagiWezlow(poId, miara, wagi, L)(n);
+    const sumaW = () => { const w = wagiWezlow(poId, miara, wagi, L); return w(n.a) + w(n.b); }; // bez mnożnika samego węzła: tak liczone jest tot
     if (sumaW() !== tot) {
       const kandydaci = [...B, ...A].sort((x, y) => wagaRzeczy(poId.get(y[0]), miara, wagi[y[0]], L) * y[1] - wagaRzeczy(poId.get(x[0]), miara, wagi[x[0]], L) * x[1] || (String(x[0]) < String(y[0]) ? -1 : 1));
       szukaj: for (const [id, m] of kandydaci.slice(0, 12)) {
@@ -766,9 +772,40 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     if (cel == null || cel === idNiesionej) return null;
     return { cel, strefa: strefaUpuszczenia(ukladSprzedChwytu.komorki.get(cel), punkt, regula) };
   }
-  const wKazdymDrzewie = (R, fn) => ({ ...R, z: 'reka', drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([P, d]) => [P, d && d.korzen ? { ...d, korzen: fn(kopiaDrzewa(d.korzen)) } : d])) });
-  const zamienLiscie = (k, a, b) => { const A = znajdzLisc(k, a), B = znajdzLisc(k, b); if (A && B) { A.r = b; B.r = a; } return k; };
-  const wstawLisc = (k, id, cel, strona) => { const bezId = bez(k, id); const C = znajdzLisc(bezId, cel); return C ? podmien(bezId, C, obok({ r: cel }, { r: id }, strona)) : k; };
+  const wKazdymDrzewie = (R, fn) => ({ ...R, z: 'reka', drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([P, d]) => [P, d && d.korzen ? { ...d, korzen: fn(d.korzen) } : d])) });
+  // Przestawienie rusza tylko to, czego ręka dotknęła (24 XII 2026, Opus czatu). Do tego dnia kafel niósł swoją wielkość:
+  // duży projekt puszczony przy małym zmieniał wagę obu rodzin i wszystkich ich przodków, więc jeden ruch przesuwał medianę
+  // 16 z 27 pozostałych kafli (najdalej o 147 px), a co piąty kafel nie leżał nawet tam, gdzie go puszczono. Jego słowa o tym,
+  // co ma się nie dziać: „gdy przesuwam projekt, i dotykam inny lekko od jego dołu, to ten (…) leci w chuj dół” (16 XI).
+  // Teraz pole należy do miejsca: zamiana oddaje sobie nawzajem pola, wstawienie dzieli pole celu, a puste pole bierze ten,
+  // kto przy nim stał. Reszta planszy stoi. Waga samej rzeczy (`wagi`) zostaje, więc „Mozaika od nowa z moich miejsc” wraca do miary.
+  const wagiZ = (R, kontekst) => wagiWezlow(new Map((kontekst.rzeczy || []).map((r) => [r.id, r])), R.miara || kontekst.miara || 'a28', R.wagi, liczbyZ(R));
+  // ten sam węzeł, ale waży tyle, ile ważyło jego nowe miejsce
+  const oWadze = (n, cel, wg) => { const v = wg(n); if (!(v > 0) || !(cel > 0)) return n; const { m, ...reszta } = n, k = (mnoznik(n) * cel) / v; return Math.abs(k - 1) < 1e-12 ? reszta : { ...reszta, m: k }; };
+  // kto bierze puste pole: po cięciach tego samego kierunku aż do tego, kto przy nim stoi, żeby dalsi nie płynęli razem z nim
+  const rozciagnij = (n, d, strona, ile, wg) => (n.d === d ? { ...n, [strona]: rozciagnij(n[strona], d, strona, ile / mnoznik(n), wg) } : oWadze(n, wg(n) + ile, wg));
+  function wyjmij(n, id, wg) {
+    if ('r' in n) return n.r === id ? null : n;
+    if ('g' in n) { const w = wyjmij(n.w, id, wg); return w === n.w ? n : w && { ...n, w }; }
+    const a = wyjmij(n.a, id, wg), b = wyjmij(n.b, id, wg);
+    if (a && b) return a === n.a && b === n.b ? n : { ...n, a, b };
+    if (!a && !b) return null;
+    const s = a ? rozciagnij(a, n.d, 'b', wg(n.b), wg) : rozciagnij(b, n.d, 'a', wg(n.a), wg);
+    return mnoznik(n) === 1 ? s : { ...s, m: mnoznik(s) * mnoznik(n) };
+  }
+  function zamienLiscie(k, a, b, wg) {
+    const A = znajdzLisc(k, a), B = znajdzLisc(k, b);
+    if (!A || !B) return k;
+    const zamiast = (stary, id) => { const { m, ...n } = stary; return oWadze({ ...n, r: id }, wg(stary), wg); };
+    return podmien(podmien(k, A, zamiast(A, b)), B, zamiast(B, a));
+  }
+  // udział wstawionej w polu celu: tyle, ile obie ważyły dotąd, ale nie mniej niż jedna trzecia dla każdej (inaczej robi się pasek)
+  function wstawLisc(k, id, cel, strona, wg) {
+    const X = znajdzLisc(k, id), wX = X ? wg(X) : wg({ r: id }), bezId = X ? wyjmij(k, id, wg) : k, C = bezId && znajdzLisc(bezId, cel);
+    if (!C) return k;
+    const wC = wg(C), u = wX > 0 && wC > 0 ? tnij(wX / (wX + wC), 1 / 3, 2 / 3) : 0.5;
+    return podmien(bezId, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze({ r: id }, u * wC, wg), strona));
+  }
   // Ruch w mozaice (runda 4): {co: 'zamien', a, b} albo {co: 'wstawObok', id, cel, strona}. Oddaje {regula, zmiany}.
   // regula.wiazanie: 'osobno' (domyślnie; poprawka w mozaice zmienia tylko regułę, zmiany = []) albo 'razem': zamiana
   // wymienia też środki miejsc stałych obu rzeczy (rozmiary zostają przy rzeczach), wstawienie kładzie miejsce stałe
@@ -781,10 +818,12 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     let R;
     if (ruch.co === 'zamien') {
       if (ruch.a === ruch.b) return { regula: R0, zmiany: [] };
-      R = wKazdymDrzewie(drzewoDla(R0, kontekst).regula, (k) => zamienLiscie(k, ruch.a, ruch.b));
+      R = drzewoDla(R0, kontekst).regula; const wg = wagiZ(R, kontekst);
+      R = wKazdymDrzewie(R, (k) => zamienLiscie(k, ruch.a, ruch.b, wg));
     } else if (ruch.co === 'wstawObok') {
       if (ruch.id === ruch.cel || !['n', 's', 'e', 'w'].includes(ruch.strona)) return { regula: R0, zmiany: [] };
-      R = wKazdymDrzewie(drzewoDla(R0, kontekst).regula, (k) => wstawLisc(k, ruch.id, ruch.cel, ruch.strona));
+      R = drzewoDla(R0, kontekst).regula; const wg = wagiZ(R, kontekst);
+      R = wKazdymDrzewie(R, (k) => wstawLisc(k, ruch.id, ruch.cel, ruch.strona, wg));
     } else return { regula: R0, zmiany: [] };
     const zmiany = [];
     const S = prostokatyZ(kontekst.staly);
@@ -813,7 +852,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   function podgladUpuszczenia(regula, id, cel, strefa, kontekst = {}) {
     const { regula: R, drzewo } = drzewoDla(regula, kontekst);
     if (!drzewo || !drzewo.korzen || id === cel) return ukladCiekly({ ...kontekst, drzewo, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
-    const k = strefa === 'srodek' ? zamienLiscie(kopiaDrzewa(drzewo.korzen), id, cel) : wstawLisc(drzewo.korzen, id, cel, strefa);
+    const wg = wagiZ(R, kontekst), k = strefa === 'srodek' ? zamienLiscie(drzewo.korzen, id, cel, wg) : wstawLisc(drzewo.korzen, id, cel, strefa, wg);
     return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
   }
 
@@ -1023,7 +1062,8 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const kto = (k) => (k ? nazwa(k) || k : 'ktoś');
     if (stan === 'ciekly') {
       const miara = NAZWY_MIAR[R.miara] || NAZWY_MIAR.a28;
-      const wg = R.wagi && ok(R.wagi[id]) && Math.abs(R.wagi[id] - 1) > 1e-9;
+      // ręka zmienia wielkość linią (waga rzeczy) albo przestawieniem (rzecz bierze pole miejsca, na które ją puszczono)
+      const wg = (R.wagi && ok(R.wagi[id]) && Math.abs(R.wagi[id] - 1) > 1e-9) || Object.values(R.drzewa || {}).some((d) => { const l = d && znajdzLisc(d.korzen, id); return !!l && mnoznik(l) !== 1; });
       const wielkosc = R.miara === 'eq' ? 'wszystkie po równo' : `większe według ${miara}`;
       const czesci = [];
       if (przeniesiona) czesci.push('ręka przeniosła ją do innej rodziny');

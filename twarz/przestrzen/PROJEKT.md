@@ -24,7 +24,7 @@ czegokolwiek. **Ręka działa w każdym punkcie przejścia** (§ 6). Powrót ze 
 
 Trzy osobne ruchy, których nie sklejamy: **miejsce i rozmiar** (ręka), **przybliżenie** (kółko do kursora, środkowy
 przycisk przesuwa), **szczebel** (ile rzecz pokazuje: wynika z rozmiaru na ekranie; skład i przypięcie to warstwa 5).
-Przestawienie nigdy nie zmienia wielkości rzeczy, a zmiana wielkości nigdy jej nie przestawia.
+Zmiana wielkości nigdy rzeczy nie przestawia, a przestawienie rusza tylko to, czego ręka dotknęła (w mozaice od 24 XII, § 4).
 
 **Emergencja.** Jego zdanie: stara „designem, emergencją i ergonomią” bije nową. Przestrzeń ma więc być prymitywem, nie
 ekranem: każda rzecz dowolnego rodzaju leży na tej samej powierzchni, daje się upuścić na każde okno powłoki, każde okno
@@ -75,9 +75,14 @@ układ współrzędnych, układ widoku jako jedna rzecz w domu, mięsistość li
 - **Ręka w mozaice:** linia między kaflami idzie za ręką jak szczelina między oknami powłoki i rusza tylko swoje poddrzewo
   (56/56 ruchów w ±0,5 px, reszta okna co do bitu); kafel upuszczony na środek innego zamienia się z nim, przy brzegu staje
   po tej stronie. Cel upuszczenia liczy się z układu zamrożonego w chwili chwytu (bez tego podgląd migotał w 247 z 300
-  punktów), a podgląd jest bit w bit tym, co powstanie po puszczeniu. Wagi zostają przy rzeczach, więc lekka rzecz w miejscu
-  ciężkiej dostaje mniejsze pole: punkt puszczenia leży w nowym polu niesionej rzeczy w 68–70% zamian i 83–85% wstawień.
-  To zostaje do oceny jego ręki; reguły „wielkość idzie za miejscem” nie wdrażamy, bo skleja dwa ruchy.
+  punktów), a podgląd jest bit w bit tym, co powstanie po puszczeniu.
+- **Pole należy do miejsca (24 XII, Opus czatu; zmienia rozstrzygnięcie z 10 XII).** Do tego dnia wielkość szła za rzeczą i czekało
+  to na ocenę ręki. Obca ręka oceniła 23 XII: „jeden ruch przestawił cały układ”. Zmierzone na 29 projektach: jeden puszczony kafel
+  ruszał medianę 16 z 27 pozostałych (na mniejszym oknie wszystkie), najdalej o 147 px w medianie, a w 21% prób nie leżał nawet
+  tam, gdzie go puszczono. Teraz zamiana oddaje sobie nawzajem pola, wstawienie dzieli pole celu (każda strona co najmniej jedną
+  trzecią), a puste pole bierze ten, kto przy nim stał: ruszają się najwyżej trzy inne kafle z 29, a z 600 pięć, i kafel leży pod
+  ręką w 99–100% prób. Waga miejsca (`m` przy węźle drzewa) jest osobna od ważności rzeczy (`wagi`), więc „Mozaika od nowa z moich
+  miejsc” wraca do miary. Kilka nowych rzeczy na planszy ułożonej ręką dzieli pole najbliższego sąsiada, a reszta stoi.
 - **Co robi poprawka w mozaice, wybiera jego ręka** (materiał o Ścianie zostawia to otwarte). Dana `regula.wiazanie`:
   `osobno` (domyślnie: mozaika ma własną pamięć, miejsca stałe nietknięte) albo `razem` (zamiana i wstawienie przenoszą
   się też na miejsca stałe). Przełącza się małym guzikiem trybu w pasku okna (§ 6).
