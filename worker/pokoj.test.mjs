@@ -173,3 +173,9 @@ test('PK19. zalew obecności nie zjada ruchu, a za wiele ruchów naraz wraca now
   const w = await nowa(), J = okno('jozz', w.rzecz), S = await surowe('jozz', w.rzecz, 'jozzjozz19'); await J.wszedl(); await az(() => ma(S, 'jestes'), 'weszło'); for (let i = 0; i < 400; i++) S.mow({ t: 'gdzie', o: 'a', x: i });
   S.mow({ t: 'ruch', co: 'zmien', n: 1, w: ma(S, 'jestes').w, latka: [{ s: ['czas'], b: 0, j: 3 }] }); await az(() => J.u.stan.czas === 3 && ma(S, 'ruch')?.moj === 1, 'ruch po zalewie obecności wchodzi i jest potwierdzony'); for (let i = 0; i < 400; i++) S.mow({ t: 'silnik' }); await az(() => S.kod === 1013, 'kto zalewa pokój, wraca nowym połączeniem'); assert.ok(J.l.gotowe); J.wyjdz();
 });
+
+test('PK20. każde narzędzie ma na scenie własny zegar: edytor, który raz coś przeliczył, nie zatrzymuje życia w grze', async () => {
+  const w = await nowa(), A = okno('jozz', w.rzecz), B = okno('jozz', w.rzecz); await A.wszedl(); await B.wszedl(); const tyk = (X, rola, f) => { const s = structuredClone(X.u.stan); f(s); X.u.zmien({ nowy: s, samo: true, rola }); X.l.pchnij(); };
+  tyk(A, 'edytor', (s) => { s.slonce.moc = 5; }); await az(() => B.u.stan.slonce.moc === 5, 'edytor przeliczył'); tyk(B, 'gra', (s) => { s.czas = 1; }); await az(() => A.u.stan.czas === 1, 'zegar gry idzie z drugiego okna'); tyk(A, 'gra', (s) => { s.czas = 90; }); await pauza(300); assert.equal(B.u.stan.czas, 1, 'ale zegar gry jest jeden');
+  assert.equal(A.l.silnik('gra'), false); await pauza(80); assert.equal(A.l.silnik('gra'), false); A.l.silnik('pogoda'); await az(() => A.l.silnik('pogoda'), 'trzecie narzędzie ma swój'); B.wyjdz(); await pauza(80); A.l.silnik('gra'); await az(() => A.l.silnik('gra'), 'po wyjściu drugiego okna zegar gry przejmuje pierwsze'); A.wyjdz();
+});

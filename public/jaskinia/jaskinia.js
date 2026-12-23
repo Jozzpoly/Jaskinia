@@ -16877,8 +16877,8 @@ function zywaPoszlo(p, latki, info, od, gl = 0, przyjeta = null, cicho = info.kt
 }
 /* samo: the machine's change (a clock in the tool, a value going after another): no step, nobody takes it back. po: it came after a gesture,
    without the hand (public/praca-zywa.mjs, zmien) */
-function zywaZmiana(p, l, { kto = 'ja', nazwa = '', ciag = null, od = null, gl = 0, samo = false, po = false, przyjeta = null, cicho = samo && kto === 'ja' } = {}) {
-  const r = p.d.zmien({ latka: l, nazwa: nazwa || (x => zywaNazwij(p, x)), kto, kiedy: Date.now(), ciag, samo, po });
+function zywaZmiana(p, l, { kto = 'ja', nazwa = '', ciag = null, od = null, gl = 0, samo = false, rola = null, po = false, przyjeta = null, cicho = samo && kto === 'ja' } = {}) {
+  const r = p.d.zmien({ latka: l, nazwa: nazwa || (x => zywaNazwij(p, x)), kto, kiedy: Date.now(), ciag, samo, rola, po });
   if (r) zywaPoszlo(p, [l], { kto: samo && kto === 'ja' ? 'samo' : kto, krok: r.krok && !samo ? r.krok.nazwa : null }, od, gl, przyjeta, cicho); else if (przyjeta) przyjeta();
   return r;
 }
@@ -16949,11 +16949,12 @@ function zywaPolacz(p, d) {
 }
 /* One work, one motor: two windows (or two tabs) on one living world would run its clock twice. The machine of the window that spoke first
    moves the work and the others watch; the right passes on when that window is gone or has stopped ticking. A hand is never asked */
-const zywaSilnikZyje = p => !!p.silnik && zywaKto(p).some(x => x.id === p.silnik.id) && Date.now() - p.silnik.t < (p.silnik.co ? Math.max(2500, 3 * p.silnik.co) : 90000); // of a clock that spoke once nobody knows yet how slow it is
+/* every tool has a clock of its own on the scene: an editor that once worked something out must not stop the life in the game */
+const zywaRola = e => (e.gosc ? e.gosc.id : '-'), zywaZegarZyje = (p, s) => !!s && zywaKto(p).some(x => x.id === s.id) && Date.now() - s.t < (s.co ? Math.max(2500, 3 * s.co) : 90000), zywaSilnikZyje = p => Object.values(p.silniki || {}).some(s => zywaZegarZyje(p, s)); // of a clock that spoke once nobody knows yet how slow it is
 function zywaSilnik(p, e) {
-  const s = p.silnik, t = Date.now();
-  if ((s && s.id !== e.id && zywaSilnikZyje(p)) || !(p.l ? p.l.silnik() : zywaZamek(p))) return false; // in a room the house says whose clock runs the world
-  p.silnik = s && s.id === e.id ? { id: e.id, t, co: Math.max(t - s.t, s.co * 0.9) } : { id: e.id, t, co: 0 };
+  const rola = zywaRola(e), s = (p.silniki ||= {})[rola], t = Date.now();
+  if ((s && s.id !== e.id && zywaZegarZyje(p, s)) || !(p.l ? p.l.silnik(rola) : zywaZamek(p))) return false; // in a room the house says whose clock runs the world
+  p.silniki[rola] = s && s.id === e.id ? { id: e.id, t, co: Math.max(t - s.t, s.co * 0.9) } : { id: e.id, t, co: 0 };
   return true;
 }
 /* the fields a newer version of the tool knows and this work has not, also inside its groups. What this work was offered once and has no
@@ -17034,7 +17035,7 @@ async function zywaWiadomosc(e, d) {
       if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
       if (!Array.isArray(d.latka) || !d.latka.length || !d.latka.every(o => o && Array.isArray(o.s) && o.s.length < 65 && o.s.every(k => typeof k === 'string' || Number.isInteger(k)))) { odp(false, t('zła łatka')); return; }
       if (d.samo === true && !zywaSilnik(p, e)) { odp(true, { nieSilnik: true }); return; }
-      zywaZmiana(p, d.latka, { samo: d.samo === true, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
+      zywaZmiana(p, d.latka, { samo: d.samo === true, rola: d.samo === true ? zywaRola(e) : null, po: d.po === true, nazwa: lstr(d.nazwa, 60), ciag: typeof d.ciag === 'string' ? e.id + ':' + d.ciag.slice(0, 40) : null, od: e.id, przyjeta: () => odp(true, { w: p.w, ...zywaInfo(p) }) });
     } else if (d.co === 'cofnij' || d.co === 'ponow') {
       const r = zywaCofnij(p, { nr: Number.isInteger(d.nr) ? d.nr : undefined, razem: d.razem === true, ponow: d.co === 'ponow' });
       odp(true, r ? { krok: r.krok, spor: r.spor || null } : null);
@@ -17143,7 +17144,7 @@ function zywaZamek(p) {
     navigator.locks.request('jaskinia-silnik-' + p.klucz, { ifAvailable: true }, lock => {
       p.pytamZamek = false; p.obcySilnik = !lock; p.zamekT = Date.now() + 900;
       if (!lock) { if (ZYWA_BC) ZYWA_BC.postMessage({ silnik: p.klucz, widac: !document.hidden }); return undefined; }
-      return new Promise(oddaj => { p.zamek = () => { p.zamek = p.silnik = null; oddaj(); }; });
+      return new Promise(oddaj => { p.zamek = () => { p.zamek = null; p.silniki = {}; oddaj(); }; });
     }).catch(() => { p.pytamZamek = false; p.obcySilnik = false; });
   }
   return !p.obcySilnik;
