@@ -465,7 +465,7 @@ async function wejdzNaScene() {
   if (typeof jk === 'undefined' || !jk.praca) return;
   P = await jk.praca({ nazwa: 'Mapa', format: 'mapa-klockow/2', czyta: ['mapa-klockow/2'], poczatek: { format: 'mapa-klockow/2', nazwa: 'Wyspa', rozmiar: N, klocki: KLOCKI_SLOWA }, opis: { nazwa: { nazwa: 'Nazwa mapy' }, kolumny: { nazwa: 'Klocki' }, rozmiar: { nazwa: 'Rozmiar' } } });
   const w = P.widok, pusta = !naMape(P.stan); if (w.a) { gotowe = false; if ([0, 1, 2, 3].includes(w.obrot)) obrot = w.obrot; if (!w.samo) { samo = false; ka = cel.a = w.a; kx = cel.x = W / 2 - (w.u - w.v) * w.a; ky = cel.y = H / 2 - (w.u + w.v) * w.a / 2; } if (K_[w.wybrany]) wybierz(w.wybrany); gotowe = true; }
-  P.na(zeSceny); P.naObecnych(l => { inni = l.filter(o => o.x); zywe = true; }); if (zPamieci) zeStarej(zPamieci, pusta); zPamieci = null;
+  P.na(zeSceny); P.naObecnych(l => { inni = l.filter(o => o && o.x && typeof o.x === 'object'); zywe = true; }); if (zPamieci) zeStarej(zPamieci, pusta); zPamieci = null;
 }
 function zeStarej(d, pusta) { // mapa, którą ta karta pamiętała, zanim mapy zamieszkały w Jaskini: nowej scenie daje treść, a obok istniejącej tylko mówi, że jest
   let r; try { r = rozpakuj(d.mapa); } catch { return; } const m = naMape(P.stan); if (m && m.every((k, i) => k === r.m[i])) return;
@@ -474,9 +474,9 @@ function zeStarej(d, pusta) { // mapa, którą ta karta pamiętała, zanim mapy 
 }
 /* Kto jest na tej wyspie teraz: postacie z okien gry i ręce innych edytorów. W scenie tego nie ma, bo to znika razem z nimi. */
 function ludzie(c) {
-  const lista = [], M = Object.fromEntries((P && P.stan.mieszkancy || []).map(q => [q.id, q])); for (const o of inni) { const x = o.x; if (Array.isArray(x.npc)) for (const [id, px, py, pz] of x.npc) lista.push([px, py, pz, (M[id] || {}).nazwa || id, (M[id] || {}).barwa || '#ffffff']); if (x.p) lista.push([x.p[0], x.p[1], x.p[2], x.n || o.imie || o.kto, x.b || '#ffffff', true]); else if (x.r) lista.push([x.r[0] + .5, x.r[1] + .5, null, o.imie || (o.kto === 'ja' ? '' : o.kto), '#ffffff', false, true]); }
-  const m = N - 1; for (const [px, py, pz, n, b, zywy, reka] of lista) {
-    if (!(px >= 0 && py >= 0 && px <= N && py <= N)) continue; const [u, v] = obrot === 0 ? [px, py] : obrot === 1 ? [m + 1 - py, px] : obrot === 2 ? [m + 1 - px, m + 1 - py] : [py, m + 1 - px], j = Math.min(m, v | 0) * N + Math.min(m, u | 0), z = pz ?? lustro[j], x = X(u, v), y = Y(u, v, z), r = Math.max(3, ka * .3);
+  const lista = [], M = Object.fromEntries((P && Array.isArray(P.stan.mieszkancy) ? P.stan.mieszkancy : []).filter(q => q && q.id).map(q => [q.id, q])); for (const o of inni) { const x = o.x; if (Array.isArray(x.npc)) for (const [id, px, py, pz] of x.npc.filter(Array.isArray).slice(0, 20)) lista.push([px, py, pz, (M[id] || {}).nazwa || id, (M[id] || {}).barwa || '#ffffff']); if (Array.isArray(x.p)) lista.push([x.p[0], x.p[1], x.p[2], x.n || o.imie || o.kto, x.b || '#ffffff', true]); else if (Array.isArray(x.r)) lista.push([x.r[0] + .5, x.r[1] + .5, null, o.imie || (o.kto === 'ja' ? '' : o.kto), '#ffffff', false, true]); }
+  const m = N - 1; for (const [px, py, pz, n, bb, zywy, reka] of lista) { const b = typeof bb === 'string' && /^#[0-9a-f]{6}$/i.test(bb) ? bb : '#ffffff'; // od obcego wchodzi tylko liczba, słowo i barwa
+    if (![px, py].every(Number.isFinite) || !(pz === null || Number.isFinite(pz)) || (n && typeof n !== 'string') || !(px >= 0 && py >= 0 && px <= N && py <= N)) continue; const [u, v] = obrot === 0 ? [px, py] : obrot === 1 ? [m + 1 - py, px] : obrot === 2 ? [m + 1 - px, m + 1 - py] : [py, m + 1 - px], j = Math.min(m, v | 0) * N + Math.min(m, u | 0), z = pz ?? lustro[j], x = X(u, v), y = Y(u, v, z), r = Math.max(3, ka * .3);
     c.globalAlpha = widac(u, v, z + 1.1) ? 1 : .35;
     if (reka) { c.strokeStyle = b; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, r * 1.5, r * .75, 0, 0, 7); c.stroke(); }
     else { c.fillStyle = 'rgba(10,14,30,.3)'; c.beginPath(); c.ellipse(x, y, r, r * .5, 0, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.roundRect(x - r * .62, y - r * 2.6, r * 1.24, r * 2.5, r * .5); c.fill(); c.fillStyle = '#f3dcc4'; c.beginPath(); c.arc(x, y - r * 3.1, r * .72, 0, 7); c.fill(); if (zywy) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); } }

@@ -160,3 +160,16 @@ test('PK17. podpisy: agent nie zasieje cudzych kroków, nie wprowadzi cudzej wer
   A.mow({ t: 'ruch', co: 'zmien', n: 1, w: ma(A, 'jestes').w, kto: 'probny-wlasciciel', skad: { id: 'a'.repeat(26), w: 999999999 }, latka: [{ s: ['czas'], b: 0, j: 6 }], nazwa: 'szósty', ciag: 'a' }); await az(async () => (await api('jozz', '/api/praca/' + w.rzecz)).stan.czas === 6, 'ruch agenta wszedł'); const P = pokoj(w.rzecz).m.pokoj; assert.equal(P.p.kroki.at(-1).kto, ma(A, 'jestes').ja); assert.ok(!P.m.wzieto['a'.repeat(26)]);
   P.dom = ((dawny) => async (s, x) => (x.cialo && x.cialo.co === 'poloz' ? new Response(JSON.stringify({ ok: false, blad: 'tu możesz tylko proponować' }), { status: 403 }) : dawny(s, x)))(P.dom); const wersja = await P.punkt(); assert.equal(wersja.ok, false); assert.equal((await rzecz(w.rzecz)).wersja, w.wersja, 'właściciel nie podpisał zmiany agenta'); A.w.close();
 });
+
+test('PK18. praca zamknięta, gdy dom spał albo milczał: gość nie dostaje już nic, a gdy dom się odezwie, zamyka mu się okno; komu wolno, ten dostaje, co go ominęło', async () => {
+  const o = await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', cechy: { nazwa: 'Razem 18', ile_wolno: 'prowadzic', widzi: 'wszyscy' } }), w = await nowa({}, { obszar: o.rzecz }), J = okno('jozz', w.rzecz), G = okno('gosc', w.rzecz), A = okno('agent', w.rzecz); await Promise.all([J, G, A].map((x) => x.wszedl()));
+  const r = pokoj(w.rzecz).m.pokoj, dom_ = r.dom; let milczy = true; r.dom = async (s, x) => (milczy && s.startsWith('/wewn/praca') ? new Response('{}', { status: 500 }) : dom_(s, x)); r.czekaj = ((c) => (f, ms) => c(f, Math.min(ms, 80)))(r.czekaj);
+  await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', rzecz: o.rzecz, wersja: o.wersja, zmiany: { widzi: 'uczestnicy' } }); await pauza(100); r.swieze = new WeakMap(); r.prawaT = 0; // pokój zasnął i nie pamięta, kogo dom potwierdził
+  J.zmien((s) => { s.czas = 5; }); await pauza(250); assert.equal(G.u.stan.czas, 0, 'dom milczy, więc gość nie dostaje nic'); assert.equal(J.u.stan.czas, 5); milczy = false; await az(() => !G.l.gotowe, 'dom się odezwał: gościowi praca się zamyka'); assert.equal(G.u.stan.czas, 0);
+  await az(() => A.u.stan.czas === 5, 'agent, któremu wolno, dostaje to, co go ominęło'); [J, G, A].forEach((x) => x.wyjdz());
+});
+
+test('PK19. zalew obecności nie zjada ruchu, a za wiele ruchów naraz wraca nowym połączeniem i niczego nie gubi', async () => {
+  const w = await nowa(), J = okno('jozz', w.rzecz), S = await surowe('jozz', w.rzecz, 'jozzjozz19'); await J.wszedl(); await az(() => ma(S, 'jestes'), 'weszło'); for (let i = 0; i < 400; i++) S.mow({ t: 'gdzie', o: 'a', x: i });
+  S.mow({ t: 'ruch', co: 'zmien', n: 1, w: ma(S, 'jestes').w, latka: [{ s: ['czas'], b: 0, j: 3 }] }); await az(() => J.u.stan.czas === 3 && ma(S, 'ruch')?.moj === 1, 'ruch po zalewie obecności wchodzi i jest potwierdzony'); for (let i = 0; i < 400; i++) S.mow({ t: 'silnik' }); await az(() => S.kod === 1013, 'kto zalewa pokój, wraca nowym połączeniem'); assert.ok(J.l.gotowe); J.wyjdz();
+});

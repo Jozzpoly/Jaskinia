@@ -374,6 +374,11 @@ test('WY15b. razem z nową wersją narzędzie może dostać nazwę i opis ze spi
   d.spis(); d.pliki.set(PLIK, strona(3)); await d.wdroz(); assert.equal((await d.rz()).cechy.nazwa, 'Edytor z latarniami', 'spis bez nazwy zostawia tę, która jest');
 });
 
+test('WY15c. razem z nową wersją kodu na kartę narzędzia idzie kształt jego prac (format, czyta), a śmieci ze spisu tam nie trafiają', async () => {
+  const d = await dom(); d.spis({ format: 'mapa-klockow/2', czyta: ['mapa-klockow/2', 'zly format', 7] }); d.pliki.set(PLIK, strona(2)); await d.wdroz(); const c = (await d.rz()).cechy; assert.deepEqual([c.format, c.czyta, c.polka], ['mapa-klockow/2', ['mapa-klockow/2'], 'tworzenie']);
+  d.spis({ format: 'bez-numeru' }); d.pliki.set(PLIK, strona(3)); await d.wdroz(); assert.equal((await d.rz()).cechy.format, 'mapa-klockow/2', 'zły wpis niczego nie psuje');
+});
+
 test('WY16. pełna doba zapisów: wersja czeka do jutra, a nie ginie', async () => {
   const d = await dom({ env: { BUDZET_ZAPISOW_NA_DOBE: '1000' } });
   d.pliki.set(PLIK, strona(2));

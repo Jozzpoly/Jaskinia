@@ -399,7 +399,7 @@ export class Miejsce {
     const u = new URL(request.url), h = (n) => request.headers.get(n) || '';
     try {
       if (u.pathname === '/slyszy') return await this.pokoj.slyszy(await request.json());
-      if (u.pathname === '/prawa') return odpowiedz({ ok: await this.pokoj.prawa() });
+      if (u.pathname === '/prawa') { await this.pokoj.prawaInne(); return odpowiedz({ ok: true }); }
       const kim = { kto: h('x-kto') || null, imie: decodeURIComponent(h('x-imie')) || null, pisze: h('x-pisze') === 'tak', wlasciciel: h('x-wlasciciel') === 'tak', wersja: Number(h('x-wersja')) || null, pos: h('x-pos') || null };
       if (h('upgrade').toLowerCase() === 'websocket') return await this.pokoj.otworz(request, kim);
       return await this.pokoj.http(request, { ...kim, origin: h('x-origin'), sciezka: u.pathname.replace(/^\/czesc\/?/, '') });
@@ -509,8 +509,9 @@ export class Miejsce {
         const c = await request.json().catch(() => null), o = c && Array.isArray(c.osoby) ? c.osoby.slice(0, 200) : []; return odpowiedz({ ok: true, prawa: o.map((x) => { const { r: _r, ...p } = this._prawaDoPracy(id, x && x.kto, x && x.pos); return p; }) });
       }
       const { r, kto, wlasciciel: wl, pisze } = this._prawaDoPracy(id, request.headers.get('x-kto'), null);
-      if (!r) return odmowa({ ok: false, status: 404, blad: 'nie ma takiej pracy (siedlisko/1)' }); (this._pokojeCzynne ||= new Map()).set(id, Date.now());
-      const klucz = 'pokoj:' + id; if (this.rdzen.meta(klucz) == null) { try { this.rdzen.ustawMeta(klucz, '1'); } catch { /* bez tego dom nie powie pokojowi o zmianach obok */ } }
+      if (!r) return odmowa({ ok: false, status: 404, blad: 'nie ma takiej pracy (siedlisko/1)' });
+      // kiedy ktoś tu ostatnio wchodził (co do godziny, więc najwyżej jeden zapis na godzinę): po zmianie praw dom wie, które pokoje zapytać, choć sam w międzyczasie spał
+      const klucz = 'pokoj:' + id, godz = Math.floor(Date.now() / 3600000); if (Number(this.rdzen.meta(klucz)) !== godz) { try { this.rdzen.ustawMeta(klucz, String(godz)); } catch { /* bez tego dom nie powie pokojowi o zmianach obok */ } }
       return odpowiedz({ ok: true, kto, wlasciciel: wl, pisze, wersja: r.wersja, imie: kto ? this._imie(kto) : null });
     }
     this._odnotujObecnosc();
@@ -616,8 +617,9 @@ export class Miejsce {
   }
   // Zmieniło się coś, od czego zależą prawa (obszar, urządzenie, uczestnik): pokoje, w których ktoś mógł zostać, pytają o nie od razu
   _prawaSieZmienily() {
-    for (const [id, t] of this._pokojeCzynne || []) {
-      if (Date.now() - t > 12 * 3600000) { this._pokojeCzynne.delete(id); continue; }
+    let l = []; try { l = this.rdzen.metaZ('pokoj:'); } catch { /* baza milczy: pokoje i tak pytają same */ } const godz = Math.floor(Date.now() / 3600000);
+    for (const [klucz, t] of l) {
+      const id = klucz.slice(6); if (godz - Number(t) > 48) continue; // połączenie nie żyje dwóch dni
       const p = this.env.MIEJSCE.get(this.env.MIEJSCE.idFromName(POKOJ + id)).fetch(new Request('https://pokoj/prawa', { method: 'POST' })).catch(() => {}); if (typeof this.ctx.waitUntil === 'function') this.ctx.waitUntil(p);
     }
   }
@@ -626,7 +628,7 @@ export class Miejsce {
   // naprawdę się zmieniło. Budzimy tylko pokoje, które istnieją.
   _powiedzPokojom(przed) {
     try {
-      if (this._pokojeCzynne && this._pokojeCzynne.size && this.srod.spis({ po: przed, odlozone: 'razem', limit: 50 }).some((r) => /^(obszar|uczestnik|poswiadczenie)\//.test(r.rodzaj))) this._prawaSieZmienily();
+      if (this.srod.spis({ po: przed, odlozone: 'razem', limit: 50 }).some((r) => /^(obszar|uczestnik|poswiadczenie)\//.test(r.rodzaj))) this._prawaSieZmienily();
       for (const r of this.srod.spis({ rodzaj: 'siedlisko/1', po: przed, odlozone: 'razem', limit: 20 })) for (const cel of new Set([r.id, r.cechy.z])) {
         if (typeof cel !== 'string' || !/^[0-9a-z]{26}$/.test(cel) || this.rdzen.meta('pokoj:' + cel) == null) continue;
         const p = this.env.MIEJSCE.get(this.env.MIEJSCE.idFromName(POKOJ + cel)).fetch(new Request('https://pokoj/slyszy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, wersja: r.wersja, z: r.cechy.z || null, odlozone: !!r.odlozone }) })).catch(() => {});
