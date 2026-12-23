@@ -233,3 +233,21 @@ test('ZO22. gra szybsza niż dom: okno poznaje swoje narzędzie i swoją pracę,
   const c = stol([[karta]]); await c.f.czyjaGra(c.e, { format: 'jv-nastawy/1' }); await c.f.czyjaGra(c.e, { format: 'jv-nastawy/1' }); assert.deepEqual([c.e.graNarz, c.s.pytan], ['jv', 1], 'gdy lista jest, wystarcza jedno pytanie');
   const d = stol([[karta], [karta]]); d.e.url = 'https://ktos.github.io/JV/'; await d.f.czyjaGra(d.e, { format: 'jv-nastawy/1' }); d.f.graPoznaj(); assert.equal(d.e.graNarz, null, 'cudza strona nie zostaje naszą grą');
 });
+
+test('ZO23. gdzie ktoś jest: przez sieć idzie najwyżej co 90 ms, ale ostatnie słowo dochodzi zawsze, także „już mnie nie ma”', async () => {
+  const kod = /\/\* <gdzie-dalej>[^\n]*\n([\s\S]*?)\/\* <\/gdzie-dalej> \*\//.exec(readFileSync(new URL('../twarz/jaskinia/52h-pokoj.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'))[1];
+  let teraz = 1000, plan = []; const f = new Function('Date', 'setTimeout', kod + '\nreturn zywaGdzieDalej;')({ now: () => teraz }, (g, ms) => { plan.push([teraz + ms, g]); return plan.length; });
+  const mija = (ms) => { for (const do_ = teraz + ms; ;) { plan.sort((a, b) => a[0] - b[0]); if (!plan.length || plan[0][0] > do_) { teraz = do_; return; } const [t, g] = plan.shift(); teraz = t; g(); } };
+  const praca = () => { const l = []; return { l: { gdzie: (d) => l.push([teraz, d.x]) }, poszlo: l }; }, e = {}, p = praca();
+  f(e, p, { x: 1 }); assert.deepEqual(p.poszlo, [[1000, 1]], 'pierwsze idzie od razu');
+  for (const x of [2, 3, null]) { mija(20); f(e, p, { x }); } mija(500); assert.deepEqual(p.poszlo, [[1000, 1], [1090, null]], 'ze środka idzie ostatnie: auto znika u innych od razu, a nie po siedmiu sekundach');
+  const q = praca(), s = {}; for (let i = 0; i < 31; i++) { f(s, q, { x: i }); mija(33); } mija(200); assert.ok(q.poszlo.length <= 13, String(q.poszlo.length)); assert.equal(q.poszlo.at(-1)[1], 30); for (let i = 1; i < q.poszlo.length; i++) assert.ok(q.poszlo[i][0] - q.poszlo[i - 1][0] >= 90);
+  const a = praca(), b = praca(), o = {}; f(o, a, { x: 'a' }); mija(10); f(o, a, { x: 'a2' }); mija(10); f(o, b, { x: 'b' }); mija(300); assert.deepEqual([a.poszlo.map((z) => z[1]), b.poszlo.map((z) => z[1])], [['a'], ['b']], 'okno przeszło do innej pracy: jego miejsce idzie do niej, nie do tamtej');
+  f({}, { l: null }, { x: 1 }); f(o, { l: null }, { x: 2 }); mija(300);
+});
+
+test('ZO24. polecenia w pracy tej przeglądarki: posłać kogoś można sto razy i to jest jeden krok, a budowanie w środku zostaje osobno', async () => {
+  const J = jaskinia(), a = J.okno('a', "window.p = await jk.praca({ nazwa: 'Wyspa', poczatek: { wieza: 0, ludzie: [{ id: 'f', cel: null }] }, opis: { 'ludzie.cel': { nazwa: 'Dokąd', polecenie: true } } }); p.na(() => {});"); await a.gotowe;
+  for (let i = 0; i < 100; i++) { if (i === 50) reka(a, () => a.p.zmien('wieża', (s) => { s.wieza = 5; })); reka(a, () => a.p.zmien((s) => { s.ludzie[0].cel = { x: i }; })); } await J.spokoj();
+  const p = J.S.zywaTeraz(); assert.deepEqual([p.d.kroki.length, p.d.kroki[1].nazwa, stan(a).ludzie[0].cel], [2, 'wieża', { x: 99 }]); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a).wieza, stan(a).ludzie[0].cel], [0, { x: 99 }]); J.S.zywaCofnij(p); await J.spokoj(); assert.deepEqual([stan(a).ludzie[0].cel, a.bledy], [null, []], 'całe chodzenie cofa się naraz');
+});
