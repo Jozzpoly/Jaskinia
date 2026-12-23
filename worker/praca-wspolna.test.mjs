@@ -162,7 +162,7 @@ test('PW8. strona odświeżana w środku pracy, z ruchem w drodze albo bez: żad
   assert.ok(odswiezen > 300 && wDrodze > 60, 'próba naprawdę odświeża z ruchem w drodze: ' + odswiezen + ', ' + wDrodze);
 });
 
-test('PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, a polecenie wchodzi z ręki, która spóźniła się na nowszy stan', () => {
+test('PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, także gdy sieć się rwie', () => {
   let odeszlo = 0;
   for (let z = 1; z <= ILE(400); z++) {
     const r = los(z * 5003), KR = 4 + r.ile(14), S = sesja(r, START(), ['jozz', 'kasia', 'jozz'], { granice: { krokow: KR, waga: 1e7 } }); let nr = 0, zrobione = 0;
@@ -175,6 +175,4 @@ test('PW9. historia pełna po brzegi: kroki odchodzą u wszystkich te same, a po
     S.doKonca(); S.zgoda(z); assert.ok(S.dom.kroki.length <= KR + Math.floor(KR / 10) + 1, `ziarno ${z}: ${S.dom.kroki.length} przy granicy ${KR}`); if (zrobione > S.dom.kroki.length + 5) odeszlo++;
   }
   assert.ok(odeszlo > ILE(400) / 2, String(odeszlo));
-  const d = pokoj({ zapis: { stan: { cel: 1, a: 0 } } }); d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 2 }], samo: true, polecenie: true }, 'fable'); const o = d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 3 }], samo: true, polecenie: true }, 'jozz');
-  assert.deepEqual([d.stan.cel, d.kroki.length, o.ruch.samo, 'polecenie' in o.ruch], [3, 0, true, false], 'stoi to, co ostatni powiedział'); d.przyjmij({ co: 'zmien', w: 1, latka: [{ s: ['cel'], b: 1, j: 9 }], samo: true }, 'jozz'); assert.equal(d.stan.cel, 3, 'zegar dalej ustępuje');
 });

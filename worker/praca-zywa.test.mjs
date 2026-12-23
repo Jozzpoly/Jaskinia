@@ -1,7 +1,7 @@
 // Serce żywej pracy (public/praca-zywa.mjs). Prawa sprawdzane na tysiącach losowych prac, nie na przykładach dobranych do kodu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roznica, zastosuj, szkic, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument, samePolecenia } from '../public/praca-zywa.mjs';
+import { roznica, zastosuj, szkic, odwroc, przenies, przemoz, rowne, adres, znajdz, dokument, polecenieZ } from '../public/praca-zywa.mjs';
 
 function los(ziarno) { let a = ziarno >>> 0; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.ile = (n) => Math.floor(r() * n); r.z = (l) => l[r.ile(l.length)]; return r; }
 let nrId = 0;
@@ -291,8 +291,8 @@ test('PD10. losowo: kilku naraz ponad granicę kroków; łańcuch zgadza się ze
   }
 });
 
-test('PZ11. polecenie poznaje się po opisie części: tylko wtedy, gdy cała zmiana to polecenia', () => {
-  const o = { edytor: { 'mieszkancy.nazwa': { nazwa: 'Imię' } }, gra: { 'mieszkancy.cel': { nazwa: 'Dokąd', polecenie: true }, 'mieszkancy.mowi': { polecenie: true } } }, tak = (...s) => samePolecenia(s.map((x) => ({ s: x, j: 1 })), ...Object.values(o));
-  assert.deepEqual([tak(['mieszkancy', 0, 'cel']), tak(['mieszkancy', 3, 'cel', 'x']), tak(['mieszkancy', 0, 'cel'], ['mieszkancy', 1, 'mowi'])], [true, true, true]);
-  assert.deepEqual([tak(['mieszkancy', 0, 'nazwa']), tak(['mieszkancy', 0, 'cel'], ['kolumny', '5,5']), tak(['mieszkancy', 0]), tak(['mieszkancy', 0, 'celownik']), tak(), samePolecenia([{ s: ['mieszkancy'], i: 0, u: [], w: [{ id: 'x', cel: 1 }] }], ...Object.values(o)), samePolecenia([{ s: ['mieszkancy', 0, 'cel'], j: 1 }]), samePolecenia([{ s: ['a'], j: 1 }], null, 'x', { a: null })], Array(8).fill(false));
+test('PZ11. polecenie poznaje się po opisie części: tylko pole rzeczy z listy i tylko wtedy, gdy cała zmiana to polecenia', () => {
+  const stan = { kolumny: { '5,5': 'pt' }, mieszkancy: [{ id: 'fable', cel: { x: 1 } }, { id: 'neon' }, { nazwa: 'bez id' }] }, o = { edytor: { 'mieszkancy.nazwa': { nazwa: 'Imię' } }, gra: { 'mieszkancy.cel': { nazwa: 'Dokąd', polecenie: true }, 'mieszkancy.mowi': { polecenie: true } }, zla: { kolumny: { polecenie: true }, 'slonce.moc': { polecenie: true }, mieszkancy: { polecenie: true } } }, z = (...s) => polecenieZ(stan, s.map((x) => ({ s: x, j: 1 })), ...Object.values(o));
+  assert.deepEqual([z(['mieszkancy', 0, 'cel']), z(['mieszkancy', 0, 'cel', 'x']), z(['mieszkancy', 1, 'mowi'], ['mieszkancy', 0, 'cel']), z(['mieszkancy', 2, 'cel'])], ['p:mieszkancy/:fable/cel', 'p:mieszkancy/:fable/cel', 'p:mieszkancy/:fable/cel|mieszkancy/:neon/mowi', 'p:mieszkancy/2/cel']);
+  assert.deepEqual([z(['kolumny', '5,5']), z(['slonce', 'moc']), z(['mieszkancy', 0, 'nazwa']), z(['mieszkancy', 0, 'cel'], ['kolumny', '5,5']), z(['mieszkancy', 0]), z(['mieszkancy', 0, 'celownik']), z(), polecenieZ(stan, [{ s: ['mieszkancy'], i: 0, u: [], w: [{ id: 'x', cel: 1 }] }], ...Object.values(o)), polecenieZ(stan, [{ s: ['mieszkancy', 0, 'cel'], j: 1 }]), polecenieZ(null, [{ s: ['a'], j: 1 }], null, 'x', { a: null })], Array(10).fill(null), 'budowla, grupa i nowa postać nigdy nie są poleceniem, choćby opis tak mówił');
 });

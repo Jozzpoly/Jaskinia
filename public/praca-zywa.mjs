@@ -528,17 +528,25 @@ export function silnikPracy() {
       zapis: () => { podniesCofniete(); return { v: 1, stan, nr, kroki: kroki.slice(), cofniete: cofniete.slice(), ...(granice ? { granice } : {}) }; } };
   }
 
-  // Część, którą opis nazywa poleceniem (dokąd ma iść postać, co mówi), zmienia pracę, ale nie jest budowaniem: nie robi kroku, więc Ctrl+Z jej nie widzi.
-  // opisy: jeden albo więcej, każdy { „mieszkancy.cel”: { polecenie: true } }; klucz to ścieżka bez numerów z list.
-  function samePolecenia(latka, ...opisy) {
-    const l = opisy.flatMap((o) => (o && typeof o === 'object' ? Object.keys(o).filter((k) => o[k] && o[k].polecenie === true) : [])); if (!l.length || !latka.length) return false;
-    return latka.every((c) => { const m = c.s.filter((k) => typeof k !== 'number').join('.'); return l.some((p) => m === p || m.startsWith(p + '.')); });
+  // Polecenie: część, którą opis nazywa poleceniem (dokąd ma iść postać, co mówi). Kolejne polecenia tej samej osoby dla tej samej postaci składają się
+  // w jeden krok (ciag), więc chodzenie przez cały wieczór nie zapełnia historii, a podpis, ślad i cofnięcie zostają. Poleceniem bywa tylko pole rzeczy
+  // z listy: opis przychodzi z okna każdego, kto pisze, i nie może nazwać poleceniem całej budowli (Fable, 23 XII).
+  // opisy: { „mieszkancy.cel”: { polecenie: true } }; klucz to ścieżka bez numerów z list. Oddaje ciag albo null, gdy choć jedna zmiana jest czym innym.
+  function polecenieZ(stan, latka, ...opisy) {
+    const l = opisy.flatMap((o) => (o && typeof o === 'object' ? Object.keys(o).filter((k) => o[k] && o[k].polecenie === true) : [])); if (!l.length || !latka.length) return null;
+    const czesci = new Set();
+    for (const c of latka) {
+      let m = '', zListy = false, x = stan, jest = false; const a = [];
+      for (const k of c.s) { const e = x && typeof x === 'object' ? x[k] : undefined; x = e; if (typeof k === 'number') { zListy = true; a.push(e && kluczEl(e) ? ':' + e.id : k); continue; } m += (m && '.') + k; a.push(k); if (zListy && l.includes(m)) { jest = true; break; } }
+      if (!jest) return null; czesci.add(a.join('/'));
+    }
+    return 'p:' + [...czesci].sort().join('|').slice(0, 300);
   }
 
   // kawałki z `odChwili` położone na innym stanie tej samej pracy: wygrywają z tym, co tam stoi
   const dopisz = (l, r) => l.reduce((s, { a, b }) => zastosuj(s, przemoz(roznica(a, b), roznica(a, s), s)), r);
 
-  return { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, samePolecenia, dokument };
+  return { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, polecenieZ, dokument };
 }
 
-export const { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, samePolecenia, dokument } = silnikPracy();
+export const { rowne, dopisz, roznica, zastosuj, szkic, odwroc, przenies, przemoz, przez, adres, znajdz, polecenieZ, dokument } = silnikPracy();

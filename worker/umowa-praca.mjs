@@ -57,7 +57,7 @@ Zasady:
   - Funkcja w p.zmien i p.samo zmienia tylko s, nie jest async i może pobiec drugi raz: policz przedtem, w środku wpisz wynik.
   - Gest (od naciśnięcia do puszczenia, z tym, co z niego wynikło, np. rozpędem) to jeden krok, choćby p.zmien poszło sto razy. Możesz go nazwać: p.zmien("Postawiona latarnia", s => { … }).
   - Cofania, zapisu i panelu ustawień nie pisz: już są.
-  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa (także grupy), od, do, krok, jedn, poza (true: wolno więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]], polecenie (true: np. cel postaci; zmiana nie jest krokiem).
+  - opis (niekonieczny): klucz to ścieżka z kropkami, bez numerów z list ("lampy.moc" opisuje moc każdej lampy), a pola to nazwa (także grupy), od, do, krok, jedn, poza (true: wolno więcej, niż sięga suwak), domyslna (prawy klik przywraca), ukryj, wybor: [["noc", "Noc"]], polecenie (true: np. cel postaci z listy; kolejne to 1 krok).
   - Pole, które doszło w nowszej wersji, bierze się samo z poczatek; usuniętego nic nie przywraca.
 
 Więcej:
