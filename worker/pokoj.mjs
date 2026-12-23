@@ -68,8 +68,9 @@ export function zeZmian(stan, zmiany) {
 // Od kiedy każda część jest taka, jaka jest: klucze jak w linku („mieszkancy/:neon/cel”). Z tego i z godziny domu świat da się policzyć bez zegara,
 // który ktoś musiałby trzymać. Mapa z setkami pól ma jedną chwilę na całość, a rzecz dołożona do listy własną
 export function kluczeLatki(stan, latka) {
-  const o = new Set(); for (const z of latka) {
-    let x = stan; const k = []; for (const s of z.s.slice(0, 4)) { if (x === null || typeof x !== 'object' || (!Array.isArray(x) && Object.keys(x).length > 60)) break; const e = x[s]; k.push(Array.isArray(x) && e && typeof e === 'object' && e.id !== undefined ? ':' + e.id : String(s)); x = e; }
+  const o = new Set(), wielkie = new Map(), wielka = (x) => { let w = wielkie.get(x); if (w === undefined) { let n = 0; for (const _ in x) if (++n > 60) break; wielkie.set(x, w = n > 60); } return w; }; // każdą grupę liczy się raz, i tylko do sześćdziesięciu
+  for (const z of latka) {
+    let x = stan; const k = []; for (const s of z.s.slice(0, 4)) { if (x === null || typeof x !== 'object' || (!Array.isArray(x) && wielka(x))) break; const e = x[s]; k.push(Array.isArray(x) && e && typeof e === 'object' && e.id !== undefined ? ':' + e.id : String(s)); x = e; }
     if (!('i' in z)) o.add(k.join('/').slice(0, 160)); else { o.add([...k, '#'].join('/').slice(0, 160)); for (const e of z.w.slice(0, 12)) if (e && typeof e === 'object' && e.id !== undefined) o.add([...k, ':' + e.id].join('/').slice(0, 160)); }
   }
   let l = [...o]; for (let g = 3; l.length > 24 && g > 0; g--) l = [...new Set(l.map((q) => q.split('/').slice(0, g).join('/')))]; return l.slice(0, 24);

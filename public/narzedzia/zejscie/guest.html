@@ -209,13 +209,14 @@ function podziel() { const c = new Int16Array(N * N).fill(-1), s = []; let nr = 
 function sucheObok(nr, x, y) { let n = -1, b = 1e9; for (let i = 0; i < N * N; i++) if (kawalki[i] === nr && mapa[i].at(-1) !== 'w') { const d = Math.hypot(i % N + .5 - x, (i / N | 0) + .5 - y); if (d < b) { b = d; n = i; } } return n; }
 function szlak(od, cel, h) { // { p: punkty, s: droga do każdego, i: kolumny }: najtańsza droga po jednym klocku w górę i w dół, przez wodę niechętnie
   const klucz = od + '>' + cel + '#' + h; let w = szlaki.get(klucz); if (w !== undefined) return w; if (szlaki.size > 900) szlaki.clear();
-  const d = new Float32Array(N * N).fill(1e9), z = new Int16Array(N * N).fill(-1), za = new Uint8Array(N * N), ot = new Set([od]); d[od] = 0;
-  while (ot.size) { let b = -1, bd = 1e9; for (const i of ot) if (d[i] < bd) { bd = d[i]; b = i; } ot.delete(b); if (b === cel) break; za[b] = 1; const x = b % N, y = b / N | 0;
-    for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) { if (!a && !c || !naMapie(x + a, y + c)) continue; const i = (y + c) * N + x + a; if (za[i] || !chodnik(i) || Math.abs(pelna[i] - pelna[b]) > 1) continue; if (a && c && [y * N + x + a, (y + c) * N + x].some(q => !chodnik(q) || Math.abs(pelna[q] - pelna[b]) > 1)) continue; const q = d[b] + (a && c ? 1.42 : 1) + Math.abs(pelna[i] - pelna[b]) * .4 + (mapa[i].at(-1) === 'w' ? 7 : 0); if (q < d[i]) { d[i] = q; z[i] = b; ot.add(i); } } }
+  const d = new Float32Array(N * N).fill(1e9), z = new Int16Array(N * N).fill(-1), za = new Uint8Array(N * N), kub = [[od]]; d[od] = 0; let nk = 0; // kubełki co ćwierć kroku: tania kolejka, a droga wychodzi u każdego ta sama
+  while (nk < kub.length) { const l = kub[nk]; if (!l || !l.length) { nk++; continue; } const b = l.pop(); if (za[b]) continue; if (b === cel) break; za[b] = 1; const x = b % N, y = b / N | 0;
+    for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) { if (!a && !c || !naMapie(x + a, y + c)) continue; const i = (y + c) * N + x + a; if (za[i] || !chodnik(i) || Math.abs(pelna[i] - pelna[b]) > 1) continue; if (a && c && [y * N + x + a, (y + c) * N + x].some(q => !chodnik(q) || Math.abs(pelna[q] - pelna[b]) > 1)) continue; const q = d[b] + (a && c ? 1.42 : 1) + Math.abs(pelna[i] - pelna[b]) * .4 + (mapa[i].at(-1) === 'w' ? 7 : 0); if (q < d[i]) { d[i] = q; z[i] = b; (kub[Math.floor(q * 4)] ||= []).push(i); } } }
   if (d[cel] > 1e8) w = null; else { const o = []; for (let i = cel; i >= 0; i = i === od ? -1 : z[i]) o.push(i); o.reverse(); const p = o.map(i => pkt(i, h)), s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); w = { p, s, i: o }; } szlaki.set(klucz, w); return w;
 }
+const domki = new Map();
 function domek(m) { // kolumna, przy której mieszka; bez domu w scenie dostaje własną z imienia
-  const h = hasz(m.id), x = m.dom ? +m.dom.x : N / 2 + (los(h, 41) - .5) * N * .5, y = m.dom ? +m.dom.y : N / 2 + (los(h, 42) - .5) * N * .5; let i = -1, b = 1e9; for (let q = 0; q < N * N; q++) if (kawalki[q] >= 0 && mapa[q].at(-1) !== 'w') { const d = Math.hypot(q % N + .5 - x, (q / N | 0) + .5 - y); if (d < b) { b = d; i = q; } } return { h, i, nr: i < 0 ? -1 : kawalki[i], x: i % N + .5, y: (i / N | 0) + .5 };
+  let w = domki.get(m.id); if (w) return w; const h = hasz(m.id), x = m.dom ? +m.dom.x : N / 2 + (los(h, 41) - .5) * N * .5, y = m.dom ? +m.dom.y : N / 2 + (los(h, 42) - .5) * N * .5; let i = -1, b = 1e9; for (let q = 0; q < N * N; q++) if (kawalki[q] >= 0 && mapa[q].at(-1) !== 'w') { const d = Math.hypot(q % N + .5 - x, (q / N | 0) + .5 - y); if (d < b) { b = d; i = q; } } w = { h, i, nr: i < 0 ? -1 : kawalki[i], x: i % N + .5, y: (i / N | 0) + .5 }; domki.set(m.id, w); return w;
 }
 const wGoscie = (h, n) => los(h + n, 3) < .26;
 function chce(m, n, sam) { // co robi w n-tym zajęciu, gdyby zdążył: noc w domu, świeża budowa, odwiedziny, spacer po okolicy, w której kręci się przez parę minut
@@ -235,7 +236,7 @@ function przerwy(m, h) { // ostatnie prowadzenie i ostatnie polecenie: od kiedy,
 function przed(m, h, n) { const o = przerwy(m, h).find(q => q.n === n), nr = domek(m).nr; return o ? { i: o.cel ? sucheObok(nr, o.x, o.y) : o.i >= 0 && kawalki[o.i] === nr ? o.i : sucheObok(nr, o.x, o.y) } : gdzieSkonczy(m, h, n - 1); }
 function gdzieSkonczy(m, h, n) { // gdzie kończy n-te zajęcie. Co dziewiąte nie patrzy wstecz, więc nikt nie musi liczyć od początku świata
   const k = m.id + n; let z = plany.get(k); if (z !== undefined) return z; if (plany.size > 1500) plany.clear(); z = chce(m, n);
-  if (z && n % 9) { const p = przed(m, h, n); if (p && p.i !== z.i) { const d = szlak(p.i, z.i, h), ile = (pocz(h, n + 1) - pocz(h, n)) * 1.65; if (!d) z = { i: p.i, co: 'stoi' }; else if (d.s.at(-1) > ile) { let q = d.s.length - 1; while (q > 0 && d.s[q] > ile) q--; z = { i: d.i[q], co: 'stoi' }; } } } plany.set(k, z); return z;
+  if (z && n % 9) { const p = przed(m, h, n); const ile = (pocz(h, n + 1) - pocz(h, n)) * 1.65; if (p && p.i !== z.i && Math.hypot(p.i % N - z.i % N, (p.i / N | 0) - (z.i / N | 0)) > ile * .6) { const d = szlak(p.i, z.i, h); if (!d) z = { i: p.i, co: 'stoi' }; else if (d.s.at(-1) > ile) { let q = d.s.length - 1; while (q > 0 && d.s[q] > ile) q--; z = { i: d.i[q], co: 'stoi' }; } } } plany.set(k, z); return z;
 }
 function naSzlaku(d, s, k) { // k: co robi u celu
   if (s < d.s.at(-1)) { let q = 1; while (d.s[q] < s) q++; const a = d.p[q - 1], b = d.p[q], u = (s - d.s[q - 1]) / Math.max(.001, d.s[q] - d.s[q - 1]); return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, k: Math.atan2(b[0] - a[0], b[1] - a[1]), co: 'idzie' }; }
@@ -243,7 +244,7 @@ function naSzlaku(d, s, k) { // k: co robi u celu
 }
 function wPlanie(m, h, t) { const n = ktore(h, t), a = przed(m, h, n), b = gdzieSkonczy(m, h, n); if (!a || !b) return null; const d = szlak(a.i, b.i, h); if (!d) return naSzlaku({ p: [pkt(b.i, h)], s: [0], i: [b.i] }, 0, b); return naSzlaku(d, (t - pocz(h, n)) * Math.max(1.75, d.s.at(-1) / ((pocz(h, n + 1) - pocz(h, n)) * .72)), b); }
 function gdzieJest(m, t) { // t w sekundach; null, gdy nie ma gdzie żyć
-  if (!kawalki) kawalki = podziel(); if (m.id === 'jozz') { const g = gdzieStal(m); return { x: g.x, y: g.y, k: null, co: 'stoi' }; } // on sam nie chodzi: stoi tam, gdzie skończył
+  if (!kawalki || kawalki.length !== N * N) { kawalki = podziel(); szlaki.clear(); plany.clear(); domki.clear(); } if (m.id === 'jozz') { const g = gdzieStal(m); return { x: g.x, y: g.y, k: null, co: 'stoi' }; } // on sam nie chodzi: stoi tam, gdzie skończył
   const h = hasz(m.id), l = przerwy(m, h), o = l.find(q => q.od <= t && t < pocz(h, q.n)); if (!o) return wPlanie(m, h, t); if (!o.cel) return { x: o.x, y: o.y, k: null, co: 'stoi' };
   const s = l.find(q => q !== o && q.od <= o.od && o.od < pocz(h, q.n)), p = s && !s.cel ? s : wPlanie(m, h, o.od), nr = domek(m).nr; if (!p || !naMapie(p.x, p.y)) return null; const od = kawalki[idx(p.x, p.y)] === nr ? idx(p.x, p.y) : sucheObok(nr, p.x, p.y), d = szlak(od, sucheObok(nr, o.x, o.y), h); return d ? naSzlaku(d, (t - o.od) * 2.2, { co: 'stoi' }) : wPlanie(m, h, t);
 }
@@ -279,7 +280,7 @@ function celuj() { // promień od oka przez wskaźnik do pierwszej kolumny, w kt
 }
 function buduj(zdejmij) {
   if (!P) return; if (P.patrze) { pomoc(palec ? 'Budują tu gospodarze. Ty chodzisz, gdzie chcesz.' : 'Budują tu gospodarze. Ty chodzisz, gdzie chcesz, i mówisz (Enter).'); return; } if (!celKlocka) return; const i = zdejmij ? celKlocka.i : celKlocka.na, k = mapa[i], b = KLOCKI[wybrany], po = zdejmij ? (k.length > 1 ? k.slice(0, -1) : k) : poloz(k, b[0]); if (po === k) return; const m = kto(ja.id), z = K_[zdejmij ? k.at(-1) : b[0]];
-  P.zmien((m ? m.nazwa + ': ' : '') + (zdejmij ? 'zdjęte, ' : 'położone, ') + z.nazwa.toLowerCase(), s => { naKolumny(s); s.kolumny[kl(i)] = po; }); pyl(i % N + .5, Math.max(1, grunt(k)) * HZ, (i / N | 0) + .5, z.b); wezMape(P.stan); szlaki.clear(); plany.clear(); kawalki = podziel(); nowina = [i % N + .5, (i / N | 0) + .5, Math.round(chwila())]; tykniete = Math.min(tykniete, performance.now() - 3700); if (!zdejmij) pokazReke();
+  P.zmien((m ? m.nazwa + ': ' : '') + (zdejmij ? 'zdjęte, ' : 'położone, ') + z.nazwa.toLowerCase(), s => { naKolumny(s); s.kolumny[kl(i)] = po; }); pyl(i % N + .5, Math.max(1, grunt(k)) * HZ, (i / N | 0) + .5, z.b); wezMape(P.stan); nowyGrunt = true; nowina = [i % N + .5, (i / N | 0) + .5, Math.round(chwila())]; tykniete = Math.min(tykniete, performance.now() - 3700); if (!zdejmij) pokazReke();
 }
 let okruchy = []; function pyl(x, y, z, b) { for (let i = 0; i < 9; i++) okruchy.push({ x, y, z, vx: (Math.random() - .5) * 3, vy: 1.5 + Math.random() * 2, vz: (Math.random() - .5) * 3, t: .5 + Math.random() * .3, b }); if (okruchy.length > 80) okruchy.splice(0, 20); }
 function powiedz(t) { if (!t || !ja) return; mojeSlowo = { t: t.slice(0, 120), do: performance.now() + 9000 }; dymki.set(ja.id, mojeSlowo); } let mojeSlowo = null;
@@ -294,7 +295,7 @@ function pierwszyWolny() { const zajete = new Set(inni.map(o => o.x && o.x.m).fi
 let zegarW = 0, ruszylSie = false; function pamietajWidok() { clearTimeout(zegarW); zegarW = setTimeout(() => { if (P) P.patrz({ k: +kam.k.toFixed(2), p: +kam.p.toFixed(2), d: +kam.d.toFixed(1), ...(ja ? ja.id === 'gosc' ? { g: [z2(ja.x), z2(ja.y)] } : { kto: ja.id } : {}) }); }, 400); $('oczy').textContent = kam.d < .6 ? 'Z oczu' : kam.d > 20 ? 'Z góry' : 'Zza pleców'; }
 
 /* ---- scena w Jaskini ---- */
-let nowaSiatka = true, patrzyl = false, mial = {};
+let nowaSiatka = true, patrzyl = false, mial = {}, nowyGrunt = false, liczone = -1e9;
 function wezMape(s) {
   const n = Number.isInteger(s.rozmiar) && s.rozmiar > 3 && s.rozmiar <= 64 ? s.rozmiar : 28; if (n !== N) { N = n; mapa = new Array(N * N).fill(''); pelna = new Uint8Array(N * N); } const zm = [], z = s.kolumny ? s : (() => { const q = { mapa: s.mapa, nazwa: s.nazwa }; naKolumny(q); return q; })();
   for (let i = 0; i < N * N; i++) { const k = znane(z.kolumny[kl(i)]); if (k !== mapa[i]) { zm.push(i); mapa[i] = k; pelna[i] = grunt(k); } } if (zm.length) nowaSiatka = true; return zm;
@@ -302,7 +303,7 @@ function wezMape(s) {
 function zeSceny(s, info) {
   if (!s) return; if (P.patrze !== patrzyl) { patrzyl = P.patrze; if (ja) naStart(); } if (!s.kolumny) P.samo(naKolumny); const zm = wezMape(s); if (P.patrze && !wybral && ja && ja.id !== 'gosc') idzZa('gosc', false); // gość ma własną postać
   for (const [id, x] of puszczeni) { const g = s.gdzie && s.gdzie[id]; if (Array.isArray(g) && g[2] >= x[2] - 2500) puszczeni.delete(id); } // scena już wie, gdzie go zostawiono
-  zegarZeSceny(s); if (zm.length) { szlaki.clear(); kawalki = podziel(); } if (zm.length || s.mieszkancy !== mial.m || s.gdzie !== mial.g || s.ostatnio !== mial.o) { mial = { m: s.mieszkancy, g: s.gdzie, o: s.ostatnio }; plany.clear(); }
+  zegarZeSceny(s); if (zm.length) nowyGrunt = true; if (s.mieszkancy !== mial.m || s.gdzie !== mial.g || s.ostatnio !== mial.o) { mial = { m: s.mieszkancy, g: s.gdzie, o: s.ostatnio }; plany.clear(); domki.clear(); }
   if (zm.length && zm.length < 120 && !info.start && !info.calosc) { nowina = [z2(zm.reduce((a, i) => a + i % N + .5, 0) / zm.length), z2(zm.reduce((a, i) => a + (i / N | 0) + .5, 0) / zm.length), Math.round(chwila())]; tykniete = Math.min(tykniete, performance.now() - 3700); }
   if (zm.length && !info.moja && !info.start && zm.length < 12) for (const i of zm) pyl(i % N + .5, Math.max(1, pelna[i]) * HZ, (i / N | 0) + .5, (K_[mapa[i].at(-1)] || K_.z).b);
   for (const m of mieszkancy()) { const t = typeof m.mowi === 'string' ? m.mowi.trim() : '', b = slyszane.get(m.id); if (t !== b) { slyszane.set(m.id, t); const o = odKiedy('mieszkancy/:' + m.id + '/mowi'); if (t && (b !== undefined && !info.start || o && chwila() - o < 12000)) dymki.set(m.id, { t: t.slice(0, 160), do: performance.now() + 12000 }); } }
@@ -349,6 +350,7 @@ function ruszSwiat(dt, ms) {
   const dx = (wcisniete.has('d') ? 1 : 0) - (wcisniete.has('a') ? 1 : 0) + galka.x, dy = (wcisniete.has('w') ? 1 : 0) - (wcisniete.has('s') ? 1 : 0) + galka.y, d = Math.hypot(dx, dy); if (d > .05 || skacze) { if (!prowadze) { prowadze = true; ja.co = 'stoi'; delete ja.goni; } bezczynny = 0; } else bezczynny += dt;
   if (prowadze && bezczynny > 25 && ja.id !== 'jozz' && ja.id !== 'gosc') { pusc(); prowadze = false; ja.co = 'stoi'; }
   if (prowadze) { const s = (wcisniete.has('b') ? 5.4 : 3.3) * Math.min(1, d) * dt, q = d > .05 ? 1 / d : 0, sk = Math.sin(kam.k), ck = Math.cos(kam.k), x = (sk * dy - ck * dx) * q, y = (ck * dy + sk * dx) * q; stap(ja, x * s, y * s, dt, skacze); ja.co = d > .05 ? 'idzie' : 'stoi'; if (oczami()) ja.k = kam.k; else if (d > .05) obroc(ja, Math.atan2(x, y), dt, 12); } skacze = false;
+  if (nowyGrunt && ms - liczone > 500) { nowyGrunt = false; liczone = ms; szlaki.clear(); plany.clear(); domki.clear(); kawalki = podziel(); } // kto maluje mapę bez przerwy, nie każe wszystkim liczyć dróg przy każdej kresce
   tyknij(ms); const teraz = chwila() / 1000; for (const m of [...mieszkancy(), ...GOSCIE.values()]) {
     if (ja.id === m.id && prowadze || m.id === 'gosc') continue; const p = postac(m.id), g = p.goni && cudze.has(m.id) && ms - p.goni.t < 1500 ? p.goni : null, z = g ? { ...g, co: STANY[g.co] || 'stoi' } : puszczeni.has(m.id) && puszczeni.get(m.id)[2] > chwila() - 8000 ? { x: p.x, y: p.y, k: null, co: 'stoi' } : // chwila, zanim scena powie, gdzie go zostawiono
        m.id.startsWith('gosc@') ? null : gdzieJest(m, teraz); if (!z) { stap(p, 0, 0, dt, false); continue; }
