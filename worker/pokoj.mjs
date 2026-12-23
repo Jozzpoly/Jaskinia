@@ -94,7 +94,7 @@ export class PokojPracy {
     this.zdejmij(this.zegar); this.zegar = null; if (!this.brudnyOd) return;
     const t = JSON.stringify(this.p.zapis()), ile = Math.ceil(t.length / KAWALEK) || 1;
     for (let i = 0; i < ile; i++) this._pisz('zapis:' + i, t.slice(i * KAWALEK, (i + 1) * KAWALEK));
-    this.m = { ...this.m, w: this.p.w, kawalkow: ile }; this._pisz('meta', JSON.stringify(this.m)); this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false;
+    this.m = { ...this.m, w: this.p.w, kawalkow: ile }; this._pisz('meta', JSON.stringify(this.m)); this.brudnyOd = 0; this.trwale = this.p.w; this.swiezy = false; this._rozeslij({ t: 'punkt', ...this.m.punkt, trwale: this.trwale });
   }
   _brudny(reka) { // zegar trzyma obiekt na nogach do zapisu; potem pokój może zasnąć, a połączenia zostają
     const t = this.teraz(); if (!this.brudnyOd) this.brudnyOd = t;
@@ -152,7 +152,7 @@ export class PokojPracy {
       if (o.ruch) this._poRuchu(o.ruch, s.k, n); else if (o.nieaktualne) { delete this.m.ost[s.k]; this._mow(ws, this._calosc(s, n - 1)); } else this._mow(ws, { t: 'nie', n, ...(o.spor ? { spor: o.spor, krok: o.krok } : {}), ...(o.powod ? { powod: o.powod } : {}) });
       return;
     }
-    if (d.t === 'silnik') { if (d.oddaje) { if (this.silnik && this.silnik.k === s.k) this.silnik = null; return; } const tak = !!s.pisze && (!this.silnik || this.silnik.k === s.k || !this._silnikZyje()); if (tak) this.silnik = { k: s.k, t: this.teraz() }; this._mow(ws, { t: 'silnik', tak }); return; }
+    if (d.t === 'silnik') { if (d.oddaje) { if (this.silnik && this.silnik.k === s.k) { this.silnik = null; this._rozeslij({ t: 'silnik', wolny: true }, ws); } return; } const tak = !!s.pisze && (!this.silnik || this.silnik.k === s.k || !this._silnikZyje()); if (tak) this.silnik = { k: s.k, t: this.teraz() }; this._mow(ws, { t: 'silnik', tak }); return; }
     if (d.t === 'opis') { if (s.pisze && obiekt(d.opis) && typeof d.kod === 'string' && this.m.kod !== d.kod && JSON.stringify(d.opis).length < 60000) { this.m.opis = d.opis; this.m.kod = d.kod.slice(0, 80); this._brudny(true); this._rozeslij({ t: 'opis', opis: d.opis }, ws); } return; }
     if (d.t === 'gdzie') { const { t: _t, ...g } = d; if (JSON.stringify(g).length < 600) this._rozeslij({ t: 'gdzie', ...g, k: s.k, kto: s.kto || null, imie: s.imie || null }, ws); return; }
     if (d.t === 'punkt') { const o = await this.punkt(); this._mow(ws, { t: 'punkt', n: d.n, ...o }); }
@@ -179,7 +179,7 @@ export class PokojPracy {
   }
   async wyszedl(ws) {
     const s = this._stan(ws); try { ws.serializeAttachment({ ...s, k: null }); } catch { /* zamknięte */ } try { ws.close(1000, 'do zobaczenia'); } catch { /* druga strona już zamknęła */ }
-    if (!s.k || !this.start) return; await this.gotowy(); if (this.silnik && this.silnik.k === s.k) this.silnik = null;
+    if (!s.k) return; await this.gotowy(); if (this.silnik && this.silnik.k === s.k) { this.silnik = null; this._rozeslij({ t: 'silnik', wolny: true }); }
     this._rozeslij({ t: 'obecni', lista: this._obecni() }); if (!this._weszli().length) { if (this.brudnyOd) this.zapisz(); await this.punkt().catch(() => {}); }
   }
 

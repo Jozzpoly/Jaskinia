@@ -54,7 +54,7 @@ export function pokoj({ zapis = null, w = 1, pamieta = 400 } = {}) {
 // ja: jak nazywa mnie dom (moje kroki stoją tu jako 'ja'); k: to jedno okno albo karta, inne na każdym urządzeniu. Ma te same słowa co dokument
 // (zmien, cofnij, ponow, przyjmij, stan, kroki, zapis…), więc strona, która trzymała dokument, trzyma teraz jego i nie wie o różnicy.
 export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = true, czeka = [], n = 0 } = {}) {
-  const tu = (kto) => (kto === ja ? 'ja' : kto), tam = (kto) => (kto === 'ja' ? ja : kto);
+  const tu = (kto) => (kto === ja ? 'ja' : kto), tam = (kto) => (kto === 'ja' ? ja : kto); // ja przychodzi od domu, przy powitaniu
   let pd = dokument(przemianuj({ granice: GRANICE, ...(zapis || {}) }, tu)), sd, nr = n, lot = null, obce = false, kolejka = czeka.map((x) => ({ ...x })), potw = [];
   const opis = ({ kto = 'ja', kiedy = 0, ciag = null, samo = false, po = false, skad = null, obok = null }) => ({ kto, kiedy, ciag, samo, po, skad, obok });
   // dalszy ciąg tego samego gestu (albo tej samej maszyny), którego początek jeszcze nie wyszedł: pójdzie razem z nim jako jeden ruch
@@ -129,5 +129,65 @@ export function uczestnik({ ja = 'ja', k = 'k', zapis = null, w = 0, pisze = tru
     znak: () => sd.znak(), odChwili: (z) => sd.odChwili(z), scal: (z, od, maJuz) => sd.scal(z, od, maJuz), zapis: () => sd.zapis(), wyrownaj() {},
     // co odłożyć w przeglądarce, żeby po zamknięciu bez sieci nic nie zginęło; wraca przez uczestnik({ …pamiec })
     pamiec: () => ({ w, n: nr, zapis: przemianuj(pd.zapis(), tam), czeka: [...(lot ? [lot] : []), ...kolejka].map(({ a, b, n: _n, w: _w, ...x }) => (x.co === 'zmien' ? { ...x, latka: roznica(a, b) } : x)) }),
-    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get potwierdzony() { return pd.stan; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
+    get stan() { return sd.stan; }, get kroki() { return sd.kroki; }, get cofniete() { return sd.cofniete; }, get w() { return w; }, get czeka() { return kolejka.length + (lot ? 1 : 0); }, get wDrodze() { return !!lot; }, get tylkoMaszyna() { return !kolejka.some((x) => !x.samo); }, get potwierdzony() { return pd.stan; }, set ja(x) { ja = x; }, set pisze(x) { pisze = !!x; }, get pisze() { return pisze; } };
+}
+
+// Połączenie z pokojem, to samo dla strony i dla programu bez okna. Wita się, wysyła moje ruchy po jednym, po zerwaniu wraca samo i wnosi to, czego
+// dom nie ma. gniazdo(): nowe połączenie (WebSocket albo coś o tym samym kształcie); na: co ma się stać { stan(delta, skad), obecni(lista),
+// nie(powod), punkt(x), gdzie(x), silnik(), opis(o), wszedl(d), wyszedl(), odlozona() }.
+// Rytm: ręka najwyżej 25 razy na sekundę, zegar świata 10 razy, gdy ktoś patrzy, a gdy jestem sam, co 15 s: nikt go wtedy nie ogląda.
+export function lacznik({ gniazdo, k, u, zasiew = null, na = {}, teraz = () => Date.now(), czekaj = (f, ms) => setTimeout(f, ms), zdejmij = (t) => clearTimeout(t) }) {
+  let ws = null, gotowe = false, koniec = false, raz = 0, ostatni = 0, zegar = null, zegarO = 0, powrot = null, puls = null, slychac = 0, obecni = [], posiany = false, silnikMoj = null, silnikPytany = 0, numer = 0;
+  const powiedz = (co, ...a) => { try { if (na[co]) na[co](...a); } catch (e) { console.error(e); } };
+  const mow = (o) => { try { ws.send(JSON.stringify(o)); return true; } catch { return false; } };
+  const odstep = () => (!u.tylkoMaszyna ? 40 : obecni.length > 1 ? 100 : 15000);
+  function pchnij() {
+    if (!gotowe || koniec || u.wDrodze || !u.czeka) return;
+    const t = teraz(), kiedy = Math.max(t, ostatni + odstep());
+    if (kiedy > t) { if (zegar && zegarO <= kiedy) return; zdejmij(zegar); zegarO = kiedy; zegar = czekaj(() => { zegar = null; pchnij(); }, kiedy - t); return; }
+    const m = u.doWyslania(); if (!m) return; ostatni = t; if (!mow({ t: 'ruch', ...m })) zerwane();
+  }
+  function wejdz() { gotowe = false; mow({ t: 'wejdz', k }); }
+  function slucham(tekst) {
+    slychac = teraz(); if (tekst === 'pong') return; let d; try { d = JSON.parse(tekst); } catch { return; }
+    if (d.t === 'jestes') {
+      raz = 0; u.ja = d.ja; u.pisze = !!d.pisze; obecni = d.obecni || [];
+      if (d.swiezy && zasiew && !posiany && d.pisze) { posiany = true; const z = zasiew(d); if (z && mow({ t: 'zasiew', zapis: z.zapis, wersja: z.wersja })) return; } // kroki sprzed pokoju idą pierwsze; dom przywita nas jeszcze raz
+      const delta = u.odNowa(d.zapis, d.w, d.ost, d.trwale); gotowe = true; silnikMoj = null;
+      powiedz('wszedl', d); powiedz('stan', delta, { skad: 'wejscie' }); powiedz('obecni', obecni); pchnij(); return;
+    }
+    if (d.t === 'ruch') {
+      if (!gotowe) return; const r = u.zDomu(d); if (r.luka) { wejdz(); return; }
+      if (r.delta.length) powiedz('stan', r.delta, { skad: 'ruch', kto: r.kto, krok: r.krok, samo: !!d.samo, moj: r.moj, cofa: d.co === 'cofnij' }); else powiedz('stan', [], { skad: 'potwierdzone', kto: r.kto, krok: r.krok, moj: r.moj });
+      pchnij(); return;
+    }
+    if (d.t === 'nie') { const delta = u.odmowa(d.n); if (/zegar/.test(d.powod || '')) { silnikMoj = false; silnikPytany = teraz(); } powiedz('stan', delta, { skad: 'odmowa' }); if (d.spor || (d.powod && !/zegar/.test(d.powod))) powiedz('nie', d); pchnij(); return; }
+    if (d.t === 'obecni') { obecni = d.lista || []; powiedz('obecni', obecni); pchnij(); return; }
+    if (d.t === 'silnik') { silnikMoj = d.wolny ? null : !!d.tak; powiedz('silnik', silnikMoj); return; }
+    if (d.t === 'punkt') { if (d.trwale) u.zapisane(d.trwale); powiedz('punkt', d); return; }
+    if (d.t === 'odlozona') { powiedz('odlozona'); return; }
+    if (d.t === 'gdzie' || d.t === 'opis') powiedz(d.t, d);
+  }
+  function zerwane(kod) {
+    if (!ws && !kod) return; const byl = gotowe; ws = null; gotowe = false; silnikMoj = null; obecni = []; zdejmij(zegar); zegar = null; zdejmij(puls);
+    if (byl) { powiedz('wyszedl'); powiedz('obecni', []); } if (koniec || powrot || kod === 4000) return; // 4000: to samo okno weszło gdzie indziej
+    const za = Math.min(15000, 300 * 2 ** Math.min(raz++, 6)); powrot = czekaj(() => { powrot = null; otworz(); }, za);
+  }
+  function otworz() {
+    if (koniec || ws) return; const moj = ++numer; let g; try { g = gniazdo(); } catch { zerwane(1); return; }
+    ws = g; const ten = () => ws === g && moj === numer;
+    g.onopen = () => { if (ten()) { slychac = teraz(); wejdz(); } }; g.onmessage = (e) => { if (ten()) slucham(e.data); };
+    g.onclose = (e) => { if (ten()) zerwane((e && e.code) || 1); }; g.onerror = () => { if (ten()) { try { g.close(); } catch { /* i tak zamknięte */ } zerwane(1); } };
+    const pilnuj = () => { puls = czekaj(() => { if (!ten()) return; if (teraz() - slychac > 50000) { try { g.close(); } catch { /* i tak zamknięte */ } zerwane(1); return; } try { g.send('ping'); } catch { /* jeszcze się otwiera */ } pilnuj(); }, 20000); }; pilnuj();
+  }
+  otworz();
+  return {
+    pchnij, get gotowe() { return gotowe; }, get obecni() { return obecni; },
+    // czy zegar tego świata mam puszczać ja. Pytamy pokój raz, a po odmowie najwyżej co 3 s
+    silnik() { if (!gotowe) return true; if (silnikMoj === null || (silnikMoj === false && teraz() - silnikPytany > 3000)) { silnikPytany = teraz(); if (silnikMoj === null) silnikMoj = false; mow({ t: 'silnik' }); } return silnikMoj === true; },
+    oddajSilnik() { if (silnikMoj && gotowe) mow({ t: 'silnik', oddaje: true }); silnikMoj = null; },
+    gdzie: (x) => { if (gotowe && obecni.length > 1) mow({ t: 'gdzie', ...x }); }, opis: (kod, opis) => { if (gotowe) mow({ t: 'opis', kod, opis }); }, punkt: () => { if (gotowe) mow({ t: 'punkt' }); },
+    zaraz() { zdejmij(powrot); powrot = null; raz = 0; if (!ws) otworz(); else if (gotowe) { ostatni = 0; pchnij(); } },
+    zamknij() { koniec = true; ostatni = 0; const m = gotowe && !u.wDrodze ? u.doWyslania() : null; if (m) mow({ t: 'ruch', ...m }); for (const x of [zegar, powrot, puls]) zdejmij(x); const g = ws; ws = null; gotowe = false; try { if (g) g.close(1000); } catch { /* zamknięte */ } },
+  };
 }

@@ -138,8 +138,8 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
     const dom = nazwa === 'dom', pod = dom ? '' : 'pokoje/' + nazwa.replace(/[^0-9a-z]+/g, '-') + '-', plik = `${pod}pamiec.json`, pamiec = trwale(plik, {});
     if (katalog && !dom) mkdirSync(join(katalog, 'pokoje'), { recursive: true });
     const db = new DatabaseSync(katalog ? join(katalog, dom ? 'dom.sqlite' : pod + 'pokoj.sqlite') : ':memory:'), sql = sqlZNode(db), gniazda = new Set();
-    o = { nazwa, db, alarm: null, autoPing: null, m: null };
-    o.m = new Miejsce({
+    o = { nazwa, db, gniazda, alarm: null, autoPing: null, m: null };
+    const ctx = {
       id: { name: nazwa, toString: () => nazwa },
       storage: {
         sql, transactionSync: (fn) => sql.transakcja(fn),
@@ -151,8 +151,10 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
       acceptWebSocket: (ws) => { gniazda.add(ws); ws.obiekt = o; ws.wyszlo = () => gniazda.delete(ws); },
       getWebSockets: () => [...gniazda].filter((g) => !g.zamkniete),
       setWebSocketAutoResponse: (para) => { o.autoPing = para; },
-    }, env);
-    obiekty.set(nazwa, o); return o;
+    };
+    // uśpienie: pamięć obiektu znika, połączenia zostają (tak robi Cloudflare); upadek: znika jedno i drugie, zostaje baza
+    o.zasnij = () => { o.m = new Miejsce(ctx, env); }; o.padnij = () => { for (const g of [...gniazda]) { g.zamkniete = true; gniazda.delete(g); g.drugi?.naZamkniecie?.(1012, 'restart'); } o.zasnij(); };
+    o.zasnij(); obiekty.set(nazwa, o); return o;
   };
   const env = {
     WLASCICIEL, KLUCZE: JSON.stringify({ [WLASCICIEL]: odcisk(randomBytes(32).toString('hex')), [AGENT]: odcisk(klucze.agent) }),
@@ -270,7 +272,7 @@ export async function postaw({ port = 8931, katalog = join(KORZEN, '.dom'), siec
   if (siec) await m.alarm(); // a jeszcze następne wersje do zagrania
 
   return {
-    adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj,
+    adres, kluczAgenta: klucze.agent, narzedzia, odswiezNarzedzia, zapytaj, obiekt,
     async zamknij() {
       zamkniety = true; for (const o of obiekty.values()) clearTimeout(o.alarm?.id);
       for (const p of przewody) p.destroy();
