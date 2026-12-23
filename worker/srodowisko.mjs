@@ -585,13 +585,21 @@ export class Srodowisko {
     if (rola === 'wlasciciel') return null;
     const nr = this.ostatniNr();
     if (!this._widzi || this._widzi.nr !== nr) {
-      const mapa = new Map();
+      const mapa = new Map(), nad = new Map();
       mapa.set(null, this.ustawienie(null, 'widzi').wartosc);
-      for (const o of this.wszystkie({ rodzaj: 'obszar/1', odlozone: 'razem' })) mapa.set(o.id, this.ustawienie(o.id, 'widzi').wartosc);
-      this._widzi = { nr, mapa };
+      for (const o of this.wszystkie({ rodzaj: 'obszar/1', odlozone: 'razem' })) { mapa.set(o.id, this.ustawienie(o.id, 'widzi').wartosc); nad.set(o.id, o.obszar ?? null); }
+      this._widzi = { nr, mapa, nad };
     }
-    const wolno = (w) => (rola === 'zwiedzajacy' ? w === 'wszyscy' : w !== 'wlasciciel');
-    const zle = [...this._widzi.mapa].filter(([, w]) => !wolno(w)).map(([id]) => id);
+    // Narzędzie w oknie nie jest mieszkańcem: to, co zamknięte dla gości, widzi tylko wtedy, gdy samo leży za tym samym zamknięciem. Inaczej każde
+    // narzędzie otwarte u właściciela czytało jego listę potrzeb i po jednym kliknięciu mogło przepisać ją do pracy, którą otwiera każdy z linkiem
+    // (ręka Opusa czatu, 23 XII 2026). Zamknięcie to najwyższy obszar, od którego w dół widzą tylko uczestnicy: w domu zamkniętym w całości jest nim
+    // cały dom, więc tam narzędzia widzą jak dotąd.
+    const { mapa, nad } = this._widzi;
+    let tu = null;
+    if (rola === 'gosc') { tu = new Set([null]); for (let o = (this.rzecz(kto.slice(PRZEDROSTEK_GOSCIA.length)) || {}).obszar ?? null; o !== null && !tu.has(o); o = nad.get(o) ?? null) tu.add(o); }
+    const zamkniecie = (o) => { for (let n = 0; o !== null && n < 64 && mapa.get(nad.get(o) ?? null) === 'uczestnicy'; n++) o = nad.get(o) ?? null; return o; };
+    const wolno = (w, id) => (rola === 'zwiedzajacy' ? w === 'wszyscy' : w !== 'wlasciciel' && (!tu || w === 'wszyscy' || tu.has(zamkniecie(id))));
+    const zle = [...mapa].filter(([id, w]) => !wolno(w, id)).map(([id]) => id);
     return zle.length ? zle : null;
   }
 
