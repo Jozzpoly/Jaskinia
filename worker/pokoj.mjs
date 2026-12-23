@@ -136,7 +136,7 @@ export class PokojPracy {
   _rozeslij(o, bez = null) { const t = JSON.stringify(o); this._doWszystkich((ws) => (ws === bez ? null : t)); }
   _obecni() { return this._weszli().map(([, s]) => ({ k: s.k, kto: s.kto || null, imie: s.imie || null, pisze: !!s.pisze })); }
   _poRuchu(ruch, k, n) {
-    const reka = !ruch.samo; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this._nastawPunkt(); const g = /^gość:(.+)$/.exec(ruch.kto || ''); if (g && !(this.m.goscie ||= []).includes(g[1])) this.m.goscie = [...this.m.goscie, g[1]].slice(-24); }
+    const reka = !ruch.samo; if (reka) { this.m.reka = ruch.w; this.m.kto = [...new Set([...this.m.kto, ruch.kto])].slice(-12); this.m.rekaT = this.teraz(); this._nastawPunkt(); }
     const czas = this.teraz(), kiedy = kluczeLatki(this.p.stan, ruch.latka || (this.byl ? roznica(this.byl, this.p.stan) : [])), ma = (this.m.kiedy ||= {}); this.byl = this.p.stan; // cofnięcie nie niesie łatki, więc co zmieniło, mówi różnica
     for (const q of kiedy) { delete ma[q]; ma[q] = czas; } const kl = Object.keys(ma); if (kl.length > 240) for (const q of kl.slice(0, 60)) delete ma[q];
     this._brudny(reka); const o = { t: 'ruch', ...ruch, trwale: this.trwale, kiedy, czas }, t = JSON.stringify(o), moj = JSON.stringify({ ...o, moj: n }); // tylko autor dowiaduje się, że to jego ruch
@@ -150,6 +150,7 @@ export class PokojPracy {
       const o = this.p.przyjmij({ ...r, ...(wlasciciel ? {} : { razem: false }) }, kto); return o;
     }
     if (!dobraLatka(r.latka)) return { powod: 'zła łatka' };
+    if (r.i !== undefined && [...this.p.kroki, ...this.p.cofniete].some((x) => x.i === r.i && x.kto !== kto)) return { powod: 'ten numer kroku ma już ktoś inny' }; // inaczej „Cofnij” przy jednym kroku zabrałoby drugi
     if (this.duza && r.latka.some((x) => ('i' in x ? x.w.length > 0 : 'j' in x))) return { powod: 'ta praca ma już ponad 4 MB: więcej się tu nie zmieści, ale możesz z niej ujmować' };
     if (r.skad) { // wersja agenta, którą wprowadziły już inne drzwi (drugie urządzenie, sam dom), nie wchodzi drugi raz
       if ((this.m.wzieto[r.skad.id] || 0) >= r.skad.w) return { nic: true }; this.m.wzieto = { ...this.m.wzieto, [r.skad.id]: r.skad.w }; }
@@ -178,17 +179,19 @@ export class PokojPracy {
     const q = this.tempo.get(ws) || { t: teraz, n: 0, g: 0 }; if (teraz - q.t > 1000) { q.t = teraz; q.n = 0; q.g = 0; } this.tempo.set(ws, q);
     if (d.t === 'gdzie') { if (++q.g > (s.pisze ? 150 : 50)) return; } else if (++q.n > (s.pisze ? 300 : 60)) { try { ws.close(1013, 'za szybko'); } catch { /* już zamknięte */ } return; }
     if (teraz - this.prawaT > PRAWA_CO) { this.prawaT = teraz; this.wTle(this.prawa().catch(() => {})); }
-    if (d.t === 'wejdz') { const z = !s.kto && typeof d.zaproszenie === 'string' ? await this._zaproszony(d.zaproszenie.slice(0, 60)) : null; this._wejdz(ws, { ...this._stan(ws), ...(z ? { zap: z.id, imie: z.nazwa, pisze: !this.m.odlozona } : {}) }, d); return; }
+    if (d.t === 'wejdz') { const z = !s.kto && typeof d.zaproszenie === 'string' ? await this._zaproszony(d.zaproszenie.slice(0, 60)) : null; const wazne = !!z && this._wazne({ zap: z.id }); if (wazne) this.wTle(this.punkt().catch(() => {})); /* przed jego pierwszym ruchem dom ma wersję, do której da się wrócić */ this._wejdz(ws, { ...this._stan(ws), ...(wazne ? { zap: z.id, imie: z.nazwa, pisze: !this.m.odlozona } : {}) }, d); return; }
     if (!s.k) return; // najpierw się przywitaj
     if (d.t === 'zasiew') { this._zasiew(s, d); return; }
     if (d.t === 'zapros' || d.t === 'odwolaj' || d.t === 'zaproszenia') { if (s.wl) await this._zaproszenia(ws, d); return; }
     if (d.t === 'ruch') {
       const n = Number.isInteger(d.n) ? d.n : 0; if (!s.pisze || this.m.odlozona) { this._mow(ws, { t: 'nie', n, powod: s.pisze ? 'ta praca jest w domu odłożona' : 'tu tylko patrzysz' }); return; }
-      if (!s.wl) { delete d.skad; delete d.kto; } // cudzą wersję z podpisem wprowadza tylko właściciel
+      if (!s.wl) { delete d.skad; delete d.kto; delete d.obok; } // cudzą wersję z podpisem i połączenia między oknami wprowadza tylko właściciel
+      if (d.i !== undefined && (typeof d.i !== 'string' || d.i.length > 60)) delete d.i;
       this.przybylo += t.length; if (this.przybylo > 400000 || this.duza) { this.przybylo = 0; this.duza = JSON.stringify(this.p.stan).length > NAJWIEKSZA; }
       if (!['zmien', 'cofnij', 'ponow'].includes(d.co)) { this._mow(ws, { t: 'nie', n, powod: 'nie znam ruchu ' + tekst(d.co, 20) }); return; }
       // narzędzie, które weszło drugie, dokłada scenie swoje pola (mieszkańcy, pora dnia): to nie zegar, więc wolno mu także wtedy, gdy zegar puszcza ktoś inny
       const doklada = d.samo && Array.isArray(d.latka) && d.latka.length > 0 && d.latka.every((o) => obiekt(o) && 'j' in o && !('b' in o) && !('i' in o));
+      if (s.zap) { delete d.po; if (d.samo && !doklada) { this._mow(ws, { t: 'nie', n, rola: tekst(d.rola, 40) || '-', powod: 'zegar tego świata puszcza gospodarz' }); return; } if (d.samo) { delete d.samo; d.ciag = null; d.nazwa = 'okno dołożyło swoje pola'; } } // zaproszony nie rusza świata po cichu: wszystko, co zmienia, jest krokiem z jego imieniem i da się cofnąć
       const rola = tekst(d.rola, 40) || '-', zegar = this.silniki.get(rola); // każde narzędzie ma na scenie własny zegar
       if (d.samo && !(doklada && zegar && zegar.k !== s.k)) { if (zegar && zegar.k !== s.k && this._silnikZyje(rola)) { this._mow(ws, { t: 'nie', n, rola, powod: 'zegar tego świata puszcza inne okno' }); return; } if (this.silniki.size > 40) this.silniki.clear(); this.silniki.set(rola, { k: s.k, t: this.teraz() }); for (const o of Array.isArray(d.latka) ? d.latka : []) if (o && 'b' in o && 'j' in o && this.m.samo.length < 60) { const m = o.s.map((k) => (typeof k === 'number' ? '*' : k)).join('.'); if (!this.m.samo.includes(m)) this.m.samo.push(m); } }
       const cudzy = s.wl && typeof d.kto === 'string' && d.skad ? tekst(d.kto, 40) : null; // właściciel wprowadza wersję agenta: krok niesie imię agenta
@@ -198,7 +201,7 @@ export class PokojPracy {
     }
     if (d.t === 'silnik') {
       const rola = tekst(d.rola, 40) || '-', z = this.silniki.get(rola); if (d.oddaje) { if (z && z.k === s.k) { this.silniki.delete(rola); this._rozeslij({ t: 'silnik', wolny: true, rola }, ws); } return; }
-      const tak = !!s.pisze && (!z || z.k === s.k || !this._silnikZyje(rola)); if (tak) { if (this.silniki.size > 40) this.silniki.clear(); this.silniki.set(rola, { k: s.k, t: this.teraz() }); } this._mow(ws, { t: 'silnik', tak, rola }); return;
+      const tak = !!s.pisze && !s.zap && (!z || z.k === s.k || !this._silnikZyje(rola)); if (tak) { if (this.silniki.size > 40) this.silniki.clear(); this.silniki.set(rola, { k: s.k, t: this.teraz() }); } this._mow(ws, { t: 'silnik', tak, rola }); return;
     }
     if (d.t === 'opis') { if (s.pisze && s.kto && obiekt(d.opis) && typeof d.kod === 'string' && this.m.kod !== d.kod && JSON.stringify(d.opis).length < 60000) { this.m.opis = d.opis; this.m.kod = d.kod.slice(0, 80); if (!this.m.format && typeof d.format === 'string' && /^[a-z0-9][a-z0-9-]{0,48}\/\d{1,3}$/.test(d.format)) { this.m.format = d.format; this.m.reka = Math.max(this.m.reka, this.m.punkt.w + 1); this._nastawPunkt(); } /* kształt zapisuje się też w domu, żeby inne okna umiały ją otworzyć, zanim ktoś ją zmieni */ this._brudny(true); this._rozeslij({ t: 'opis', opis: d.opis }, ws); } return; }
     if (d.t === 'gdzie') { const { t: _t, ...g } = d; if ((g.o === undefined || (typeof g.o === 'string' && g.o.length < 40)) && JSON.stringify(g).length < 1000) this._rozeslij({ t: 'gdzie', ...g, k: s.k, kto: s.kto || null, imie: s.imie || null }, ws); return; }
@@ -214,10 +217,11 @@ export class PokojPracy {
     if (d.t === 'zapros') {
       if (l.length >= 24) { nie('jest tu już 24 zaproszenia; najpierw któreś odwołaj'); return; }
       const o = await this.dom('/wewn/praca?id=' + this.id, { wewn: true, kto: '', cialo: { osoby: [{ kto: null, pos: null }] } }).then((x) => x.json()).catch(() => null); if (!o || !Array.isArray(o.prawa)) { nie('dom nie odpowiedział; spróbuj za chwilę'); return; } if (!o.prawa[0].widzi) { nie('tej pracy goście nie widzą, więc zaproszenie nikogo by tu nie wpuściło'); return; }
-      const imie = tekst(d.nazwa, 24).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Gość', zajete = new Set(l.map((x) => x.nazwa)); let nazwa = imie; for (let i = 2; zajete.has(nazwa); i++) nazwa = imie + ' ' + i;
-      const tajne = dlugie(); nowe = { id: losowe(), nazwa, tajne }; this.m.zaproszenia.push({ id: nowe.id, h: await skrot(tajne), nazwa, kiedy: this.teraz() });
+      const imie = tekst(d.nazwa, 24).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Gość', zajete = new Set([...(this.m.imiona || []), ...l.map((x) => x.nazwa)]); let nazwa = imie; for (let i = 2; zajete.has(nazwa); i++) nazwa = imie + ' ' + i;
+      const tajne = dlugie(); nowe = { id: losowe(), nazwa, tajne }; this.m.imiona = [...(this.m.imiona || []), nazwa].slice(-300); this.m.zaproszenia.push({ id: nowe.id, h: await skrot(tajne), nazwa, kiedy: this.teraz() });
     } else if (d.t === 'odwolaj') { this.m.zaproszenia = l.filter((x) => x.id !== d.id); this._bezZaproszen(); }
-    if (d.t !== 'zaproszenia') this._brudny(true); this._mow(ws, { t: 'zaproszenia', n: d.n, lista: lista(), ...(nowe ? { nowe } : {}) });
+    if (d.t !== 'zaproszenia') { this._brudny(true); if (!this.sprobujZapisac()) { if (nowe) this.m.zaproszenia = this.m.zaproszenia.filter((x) => x.id !== nowe.id); nie(nowe ? 'nie udało się tego zapisać; spróbuj za chwilę' : 'odwołane, ale dom jeszcze tego nie zapisał; spróbuj odwołać jeszcze raz za chwilę'); return; } } if (nowe) this.wTle(this.punkt().catch(() => {}));
+    this._mow(ws, { t: 'zaproszenia', n: d.n, lista: lista(), ...(nowe ? { nowe } : {}) });
   }
   _bezZaproszen() { // komu odwołano zaproszenie, ten od tej chwili tylko patrzy
     let inaczej = false; for (const [ws, s] of this._weszli()) if (s.zap && !this._wazne(s)) { const n = { ...s, zap: null, imie: null, pisze: false }; ws.serializeAttachment(n); this._bezZegara(n.k); this._mow(ws, this._calosc(n)); inaczej = true; }
@@ -266,11 +270,12 @@ export class PokojPracy {
       const w = this.p.w, stan = this.p.stan; if (this.m.reka <= this.m.punkt.w) return { ok: true, ...this.m.punkt };
       if (bajtow(stan) > STAN_W_DOMU) return { ok: false, duza: true, powod: 'praca ma ponad 64 KB: żyje w pokoju, a jej wersje w historii domu na razie nie powstają' };
       const autor = this.m.kto.length === 1 && this.m.kto[0] && !/^gość/.test(this.m.kto[0]) ? this.m.kto[0] : this.wlasciciel; // z gośćmi podpisuje się ten, kto ich zaprosił, a ich imiona idą obok
-      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: { stan, ...(this.m.format ? { format: this.m.format } : {}), ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}), ...(this.m.goscie && this.m.goscie.length ? { goscie: this.m.goscie } : {}) } };
+      const goscie = this.m.kto.map((x) => (/^gość:(.+)$/.exec(x || '') || [])[1]).filter(Boolean);
+      const cialo = { op: 'pokoj-' + this.id.slice(0, 10) + '-' + w + '-' + losowe(), co: 'poloz', rodzaj: 'siedlisko/1', rzecz: this.id, wersja: this.m.punkt.wersja, zmiany: { stan, ...(this.m.format ? { format: this.m.format } : {}), ...(Object.keys(this.m.wzieto).length ? { wzieto: this.m.wzieto } : {}), ...(this.m.samo.length ? { samo: this.m.samo } : {}), ...(goscie.length ? { goscie } : this.m.zGoscmi ? { goscie: null } : {}) } };
       let o = await this.dom('/api/srodowisko/ruch', { kto: autor, cialo }), d = await o.json().catch(() => ({}));
       // dom już autorowi nie pozwala (zmieniło się prawo): nikt inny się pod tym nie podpisze. Praca stoi w pokoju, a wersja powstanie z następną zmianą kogoś, komu wolno
       if (o.status === 401 || o.status === 403 || (o.ok && d.ok && d.rzecz !== this.id)) { this.prawaT = this.teraz(); await this.prawa().catch(() => {}); return { ok: false, powod: 'dom nie przyjmuje już zmian od: ' + autor }; }
-      if (o.ok && d.ok && Number.isInteger(d.wersja)) { this.m = { ...this.m, punkt: { wersja: d.wersja, w }, punktT: this.teraz(), kto: this.p.w === w ? [] : this.m.kto }; this._brudny(true); this._rozeslij({ t: 'punkt', wersja: d.wersja, w }); return { ok: true, wersja: d.wersja, w }; }
+      if (o.ok && d.ok && Number.isInteger(d.wersja)) { this.m = { ...this.m, punkt: { wersja: d.wersja, w }, punktT: this.teraz(), kto: this.p.w === w ? [] : this.m.kto, zGoscmi: goscie.length > 0 }; this._brudny(true); this._rozeslij({ t: 'punkt', wersja: d.wersja, w }); return { ok: true, wersja: d.wersja, w }; }
       if (o.status === 409) { if (!await this._zDomu()) return { ok: false, powod: 'dom ma nowszą wersję i jej teraz nie oddał' }; continue; }
       return { ok: false, powod: tekst(d.blad, 160) || 'dom odpowiedział ' + o.status };
     }
