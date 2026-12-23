@@ -15520,7 +15520,7 @@ function fmtNum(v) {
 GROUPS.splice(GROUPS.findIndex(g => g[0] === 'misc'), 0, ['live', 'Na żywo']);
 Object.assign(TYPES, {
   przyrzad: { key: 'przyrzad', group: 'live', live: true, fill: true, noZoom: true, name: 'Przyrząd', glyph: 't_przyrzad', liveKey: (st, id) => liveKlucz(st, LIVE.get(id)), nazwa: w => (w.st && w.st.url && lstr(w.st.title, 60)) || null,
-    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: liveHeadCtx },
+    desc: 'Twój lab, gra albo narzędzie pod dowolnym adresem, także narzędzia od agentów z Miejsca. Jaskinia go sama nie restartuje.', render: renderLive, ctx: c => [...zywaCtx(c), ...[].concat(liveHeadCtx(c) || [])], menu: id => zywaMenu(id) }, // a tool behind either door has the same powers over its work
   sygnaly: { key: 'sygnaly', group: 'live', name: 'Sygnały', glyph: 't_sygnaly', desc: 'Liczby z działającego przyrządu, na żywo, z jego zdarzeniami i Twoimi uwagami.',
     render: renderSignals, ctx: signalsCtx },
 });
@@ -16972,7 +16972,7 @@ async function zywaOtworz(e, d) {
   let p = ZYWE.get(klucz), zDomu; // another window on the same work may have come first
   // a work this browser has never seen: another device of his left it in the house, or he opened a version from there
   if (!p && !z && odczyt) { zDomu = await zywaStanZDomu(w, e, d); if (zDomu === null) { odczyt = false; zywaNiePrzyszla(e); } p = ZYWE.get(klucz); }
-  const tu = e.gosc ? e.gosc.id : null; if ((p || z) && !zywaUmie(e, d, p || z)) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
+  const tu = e.gosc ? e.gosc.id : null; if ((p || z) && !zywaUmie(e, d, p || { gosc: z.gosc ?? tu, format: z.format })) throw new Error(t('to narzędzie nie umie otworzyć tej pracy'));
   if (!p) {
     p = { klucz, d: ZS.dokument(z ? z.zapis : { stan: zDomu ? zDomu.stan : pocz }), w: 1, ost: [], laczy: z ? arr(z.laczy) : [], znane: z ? arr(z.znane) : zDomu ? arr(zDomu.bez) : zywaSciezki(pocz), samo: new Set(arr((z || zDomu || {}).samo)), dom: z ? z.dom || null : zDomu ? zDomu.dom || null : null, zrodlo: z ? z.zrodlo || null : zDomu ? zDomu.zrodlo || null : null, wDrodze: z ? z.wDrodze || null : null, opis: {}, opisy: z ? z.opisy || {} : {}, nazwa: '', gosc: z ? z.gosc ?? tu : zDomu ? zDomu.gosc : tu, format: zywaFormat(z ? z.format : zDomu ? zDomu.format : null) || (!z && !zDomu ? zywaFormat(d.format) : null), pamiec: z ? z.pamiec || null : null, tm: 0, brudna: false, bezZapisu: !odczyt, cofT: 0, kiedy: z ? z.kiedy : 0 };
     p.znak = p.d.znak(); p.byl = p.d.stan; ZYWE.set(klucz, p);
@@ -16981,7 +16981,7 @@ async function zywaOtworz(e, d) {
   p.znane = [...new Set([...p.znane, ...zywaSciezki(pocz)])];
   if (nowe) zywaZmiana(p, nowe, { samo: true, od: e.id });
   if (!p.format && p.gosc === tu) p.format = zywaFormat(d.format); // a tool that has learned to say the shape of its works says it for the old ones too
-  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
+  p.oglada = !!w.st.oglad; zywaOpisz(p, tu, opis); if (p.l && p.moge) p.l.opis(zywaSkrotOpisu(p), p.opisy); /* the scene keeps what this tool says of its parts, also when the tool is closed */ p.nazwa = lstr(p.d.stan && p.d.stan.nazwa, 40) || lstr((p.dom || p.zrodlo || {}).nazwa, 40) || lstr(d.nazwa, 40) || winTitle(e.id); e.zywa = klucz;
   zywaPolaczeniaNowej(p); zywaGuziki(p);
   for (const x of LIVE.values()) if (x.zywaPatrzy && zywaPrzypieta(x) === p) zywaPokaz(x); // a panel that stays with this work waited for it
   if (p.dom && w.st.zywaDom !== p.dom.id) { w.st.zywaDom = p.dom.id; persist(); } // his other devices open the same work
@@ -23488,10 +23488,13 @@ async function rzeczZAdresu(ogon) {
 }
 const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
 /* the card from the first moment of the page (ladowanie.mjs) goes when the window under it has something to show */
-function zdejmijKartke(okno, raz = 0) {
+function zdejmijKartke(okno, od = Date.now()) {
   const k = document.getElementById('kartka-rzeczy'); if (!k) return;
-  const f = okno && RT.get(okno)?.body.querySelector('iframe');
-  if (f && f.dataset.gotowe !== '1' && raz < 30) { setTimeout(() => zdejmijKartke(okno, raz + 1), 80); return; }
+  // as soon as the tool holds the work or has said hello; one that says nothing gets a moment after it has loaded. By the clock, not by counting:
+  // a browser that slows the page's timers down kept the card for half a minute over a work that already stood under it (23 Dec, at his address)
+  const f = okno && RT.get(okno)?.body.querySelector('iframe'), e = okno && LIVE.get(okno), minelo = Date.now() - od;
+  const stoi = !f || !e || !!e.zywa || !!e.hello || f.dataset.gotowe === '1' || (e.loads && minelo > 600);
+  if (!stoi && minelo < 2400) { setTimeout(() => zdejmijKartke(okno, od), 60); return; }
   k.classList.add('idzie'); setTimeout(() => k.remove(), 220);
 }
 const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };

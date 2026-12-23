@@ -139,10 +139,13 @@ async function rzeczZAdresu(ogon) {
 }
 const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
 /* the card from the first moment of the page (ladowanie.mjs) goes when the window under it has something to show */
-function zdejmijKartke(okno, raz = 0) {
+function zdejmijKartke(okno, od = Date.now()) {
   const k = document.getElementById('kartka-rzeczy'); if (!k) return;
-  const f = okno && RT.get(okno)?.body.querySelector('iframe');
-  if (f && f.dataset.gotowe !== '1' && raz < 30) { setTimeout(() => zdejmijKartke(okno, raz + 1), 80); return; }
+  // as soon as the tool holds the work or has said hello; one that says nothing gets a moment after it has loaded. By the clock, not by counting:
+  // a browser that slows the page's timers down kept the card for half a minute over a work that already stood under it (23 Dec, at his address)
+  const f = okno && RT.get(okno)?.body.querySelector('iframe'), e = okno && LIVE.get(okno), minelo = Date.now() - od;
+  const stoi = !f || !e || !!e.zywa || !!e.hello || f.dataset.gotowe === '1' || (e.loads && minelo > 600);
+  if (!stoi && minelo < 2400) { setTimeout(() => zdejmijKartke(okno, od), 60); return; }
   k.classList.add('idzie'); setTimeout(() => k.remove(), 220);
 }
 const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
