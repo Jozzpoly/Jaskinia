@@ -83,7 +83,7 @@ async function kopiujLink(a, dopisek = '', slowo = '') { // dopisek: what comes 
   let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* a browser that does not give the clipboard: he takes the link from the field */ }
   if (ok && slowo) jtoast(slowo, null, 12000); else if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
   else promptPop(RT.get(L.focus)?.head || document.body, t('Skopiuj ten link'), link, () => {}, true);
-  logEv(t('link: {0}', link));
+  logEv(t('link: {0}', dopisek ? link.slice(0, -dopisek.length) : link)); // the word of an invitation stays out of the journal
   return link;
 }
 const kopiujLinkOkna = id => kopiujLink(celOkna(id) || adresOkna(id));

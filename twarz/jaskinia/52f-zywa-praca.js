@@ -79,9 +79,9 @@ function zywaCofnij(p, { nr, razem, ponow } = {}) {
   const r = ponow ? p.d.ponow() : p.d.cofnij({ ...(nr !== undefined ? { nr } : { kto: 'ja' }), razem });
   if (!r || r.spor) return r;
   p.cofT = Date.now();
-  for (const o of r.obok) { const [da, bierze] = ponow ? [o.dodane, o.zabrane] : [o.zabrane, o.dodane]; p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
+  for (const o of arr(r.obok)) { const [da, bierze] = (ponow ? [o && o.dodane, o && o.zabrane] : [o && o.zabrane, o && o.dodane]).map(arr); p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
   zywaPoszlo(p, r.latki, { kto: 'ja', krok: r.krok.nazwa, cofa: !ponow });
-  if (r.obok.length) zywaCalosc(p);
+  if (arr(r.obok).length) zywaCalosc(p);
   return r;
 }
 function zywaCalosc(p) { for (const x of zywaKto(p)) liveTalk(x, { type: 'praca-calosc', ...zywaOpis(p) }); }

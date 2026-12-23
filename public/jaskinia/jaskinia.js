@@ -7997,6 +7997,10 @@ const EN = {
   'Zaproś kogoś do budowania…': 'Invite somebody to build…',
   'dostaje link i buduje tu razem z Tobą, pod swoim imieniem': 'gets a link and builds here with you, under their own name',
   'Zaproszeni: {0}': 'Invited: {0}',
+  'Cofnij te kroki': 'Take these steps back',
+  'Cofnięte kroki: {0}. Co ktoś już przebudował, zostało.': 'Steps taken back: {0}. What somebody has already rebuilt stayed.',
+  'nie udało się tego zapisać; spróbuj za chwilę': 'this could not be saved; try again in a moment',
+  'odwołane, ale dom jeszcze tego nie zapisał; spróbuj odwołać jeszcze raz za chwilę': 'taken back, but the house has not saved it yet; take it back once more in a moment',
   'kto może tu budować i jak to odwołać': 'who may build here and how to take it back',
   'Budujesz tu razem z innymi jako {0}. To, co postawisz, zostaje i wszyscy widzą to od razu.': 'You build here with others as {0}. What you put down stays and everybody sees it at once.',
   'To zaproszenie już nie działa. Dalej patrzysz na żywo, a budować możesz na swojej kopii.': 'This invitation no longer works. You still watch live, and you can build on your own copy.',
@@ -16945,9 +16949,9 @@ function zywaCofnij(p, { nr, razem, ponow } = {}) {
   const r = ponow ? p.d.ponow() : p.d.cofnij({ ...(nr !== undefined ? { nr } : { kto: 'ja' }), razem });
   if (!r || r.spor) return r;
   p.cofT = Date.now();
-  for (const o of r.obok) { const [da, bierze] = ponow ? [o.dodane, o.zabrane] : [o.zabrane, o.dodane]; p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
+  for (const o of arr(r.obok)) { const [da, bierze] = (ponow ? [o && o.dodane, o && o.zabrane] : [o && o.zabrane, o && o.dodane]).map(arr); p.laczy = [...p.laczy.filter(x => !bierze.some(y => y.id === x.id)), ...da.filter(x => !p.laczy.some(y => y.id === x.id))]; }
   zywaPoszlo(p, r.latki, { kto: 'ja', krok: r.krok.nazwa, cofa: !ponow });
-  if (r.obok.length) zywaCalosc(p);
+  if (arr(r.obok).length) zywaCalosc(p);
   return r;
 }
 function zywaCalosc(p) { for (const x of zywaKto(p)) liveTalk(x, { type: 'praca-calosc', ...zywaOpis(p) }); }
@@ -17778,7 +17782,7 @@ async function zywaDajLink(p, c, nowe) {
 }
 function zywaListaZaproszen(id, p) {
   const kiedy = x => new Date(x).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  openMenu(RT.get(id)?.head || document.body, [{ head: t('Kto może tu budować') }, ...p.zaproszeni.map(z => ({ label: t('Odwołaj: {0}', z.nazwa), desc: z.jest ? t('jest tu teraz') : z.byl ? t('ostatnio: {0}', kiedy(z.byl)) : t('zaproszenie z {0}, jeszcze nie otwarte', kiedy(z.kiedy)), icon: 'x', act: () => { p.zaprasza = null; p.l.zaproszenia('odwolaj', { id: z.id }); jtoast(t('{0} od teraz tylko patrzy. To, co razem zbudowaliście, zostaje.', z.nazwa)); } }))]);
+  openMenu(RT.get(id)?.head || document.body, [{ head: t('Kto może tu budować') }, ...p.zaproszeni.map(z => ({ label: t('Odwołaj: {0}', z.nazwa), desc: z.jest ? t('jest tu teraz') : z.byl ? t('ostatnio: {0}', kiedy(z.byl)) : t('zaproszenie z {0}, jeszcze nie otwarte', kiedy(z.kiedy)), icon: 'x', act: () => { p.zaprasza = null; p.l.zaproszenia('odwolaj', { id: z.id }); const jego = () => p.d.kroki.filter(k => k.kto === 'gość:' + z.nazwa); jtoast(t('{0} od teraz tylko patrzy. To, co razem zbudowaliście, zostaje.', z.nazwa), jego().length ? { label: t('Cofnij te kroki'), act: () => { let n = 0; for (const k of jego().reverse()) { const r = zywaCofnij(p, { nr: k.nr }); if (r && !r.spor) n++; } jtoast(t('Cofnięte kroki: {0}. Co ktoś już przebudował, zostało.', n)); } } : null, 9000); } }))]);
 }
 const zywaZaprosMenu = (id, p) => (!zywaMoja() || !p.l || !p.moge ? [] : [{ label: t('Zaproś kogoś do budowania…'), desc: t('dostaje link i buduje tu razem z Tobą, pod swoim imieniem'), icon: 'plus', act: () => zywaZapros(id) },
   (p.zaproszeni || []).length ? { label: t('Zaproszeni: {0}', p.zaproszeni.map(z => z.nazwa).join(', ')), desc: t('kto może tu budować i jak to odwołać'), icon: 'reset', act: () => { p.zaprasza = { lista: id }; p.l.zaproszenia('zaproszenia'); } } : null].filter(Boolean));
@@ -23622,7 +23626,7 @@ async function kopiujLink(a, dopisek = '', slowo = '') { // dopisek: what comes 
   let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* a browser that does not give the clipboard: he takes the link from the field */ }
   if (ok && slowo) jtoast(slowo, null, 12000); else if (ok) jtoast((n ? t('Link skopiowany. Prowadzi wprost do: {0}', n) : t('Link skopiowany.')) + (a.tylkoTu ? ' ' + a.tylkoTu : ''), null, a.tylkoTu ? 8000 : 4500);
   else promptPop(RT.get(L.focus)?.head || document.body, t('Skopiuj ten link'), link, () => {}, true);
-  logEv(t('link: {0}', link));
+  logEv(t('link: {0}', dopisek ? link.slice(0, -dopisek.length) : link)); // the word of an invitation stays out of the journal
   return link;
 }
 const kopiujLinkOkna = id => kopiujLink(celOkna(id) || adresOkna(id));
