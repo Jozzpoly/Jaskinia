@@ -592,8 +592,14 @@ export class Srodowisko {
     }
     // Narzędzie w oknie nie jest mieszkańcem: obszar „tylko uczestnicy” widzi tylko to, które samo w nim leży. Inaczej każde narzędzie otwarte u
     // właściciela czytało jego listę potrzeb i po jednym kliknięciu mogło przepisać ją do pracy, którą otwiera każdy z linkiem (ręka Opusa czatu, 23 XII 2026)
+    // Wnętrze zamkniętego obszaru, w którym leży, też jest jego (druga linia, 23 XII). Zamknięty podobszar jawnego „Nowe” już nie: tam leży prawie każde.
     let swoje = null;
-    if (rola === 'gosc') { swoje = new Set([null]); let o = (this.rzecz(kto.slice(PRZEDROSTEK_GOSCIA.length)) || {}).obszar ?? null; for (let n = 0; o !== null && n < 32 && !swoje.has(o); n++) { swoje.add(o); o = (this.rzecz(o) || {}).obszar ?? null; } }
+    if (rola === 'gosc') {
+      const nad = (o) => { const l = []; for (let n = 0; o !== null && n < 32 && !l.includes(o); n++) { l.push(o); o = (this.rzecz(o) || {}).obszar ?? null; } return l; };
+      swoje = new Set([null, ...nad((this.rzecz(kto.slice(PRZEDROSTEK_GOSCIA.length)) || {}).obszar ?? null)]);
+      const zamkniete = [...swoje].filter((o) => o !== null && this._widzi.mapa.get(o) === 'uczestnicy');
+      if (zamkniete.length) for (const [o, w] of this._widzi.mapa) if (o !== null && w === 'uczestnicy' && nad(o).some((x) => zamkniete.includes(x))) swoje.add(o);
+    }
     const wolno = (w, id) => (rola === 'zwiedzajacy' ? w === 'wszyscy' : w !== 'wlasciciel' && (!swoje || w === 'wszyscy' || swoje.has(id)));
     const zle = [...this._widzi.mapa].filter(([id, w]) => !wolno(w, id)).map(([id]) => id);
     return zle.length ? zle : null;

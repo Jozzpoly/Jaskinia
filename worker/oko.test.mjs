@@ -272,5 +272,11 @@ test('OK6. obszar „tylko uczestnicy” widzi w oknie tylko narzędzie, które 
   assert.deepEqual([await widzi('jozz'), await widzi('agent-a')], [[1, true], [1, true]], 'on i mieszkańcy widzą, jak dotąd');
   assert.deepEqual([await widzi('jozz', obce.id), await widzi('agent-a', obce.id)], [[0, false], [0, false]], 'inne narzędzie nie, także w jego oknie');
   assert.deepEqual([await widzi('jozz', swoje.id), await widzi('agent-a', swoje.id)], [[1, true], [1, true]], 'narzędzie, które tam leży, tak, choćby głębiej');
+  // narzędzie w samym obszarze widzi też jego wnętrze; zamknięty podobszar jawnego „Nowe” nie otwiera się narzędziom, które leżą w „Nowe”
+  const teraz = s.rzecz(swoje.id); await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: swoje.id, wersja: teraz.wersja, obszar: L, cechy: teraz.cechy });
+  const N = s.r.meta('obszar_nowe'), zN = (await ruch('jozz', { co: 'poloz', rodzaj: 'obszar/1', obszar: N, cechy: { nazwa: 'Zamknięte w Nowym', widzi: 'uczestnicy', ile_wolno: 'prowadzic' } })).rzecz, o2 = s.rzecz(obce.id); await ruch('jozz', { co: 'poloz', rodzaj: 'gosc/1', rzecz: obce.id, wersja: o2.wersja, obszar: N, cechy: o2.cechy });
+  const ile = async (oknem, obszar) => (await (await obsluzSrodowisko(s, new Request('https://proba.example/api/srodowisko/spis?rodzaj=projekt&obszar=' + obszar, { headers: { 'x-kto': 'jozz', 'x-gosc': oknem } }))).json()).rzeczy.length;
+  await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', obszar: w, cechy: { nazwa: 'Głębiej' } }); await ruch('jozz', { co: 'poloz', rodzaj: 'projekt/1', obszar: zN, cechy: { nazwa: 'Nie dla narzędzi z Nowego' } });
+  assert.deepEqual([await ile(swoje.id, w), await ile(swoje.id, zN), await ile(obce.id, w), await ile(obce.id, zN)], [1, 0, 0, 0]);
   assert.deepEqual([await widzi(null), await widzi(null, swoje.id), await widzi(null, obce.id)], [[0, false], [0, false], [0, false]], 'obcy nic, którymkolwiek oknem');
 });
