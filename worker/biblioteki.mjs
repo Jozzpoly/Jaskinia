@@ -30,7 +30,7 @@ export function mapaBibliotek(html) {
   const uzyte = Object.keys(BIBLIOTEKI).filter((n) => html.includes(`'${n}'`) || html.includes(`"${n}"`) || html.includes('`' + n + '`'));
   if (!uzyte.length || /<script[^>]*\btype\s*=\s*["']?importmap/i.test(html)) return '';
   const dolacz = (...l) => { for (const n of l) if (!uzyte.includes(n)) uzyte.push(n); }; // biblioteka sama bierze inne, a mapa jest jedna na całą stronę
-  if (uzyte.includes('jaskinia/modele')) dolacz('three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/utils/BufferGeometryUtils.js');
+  if (uzyte.includes('jaskinia/modele')) dolacz('three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/OBJLoader.js', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/utils/SkeletonUtils.js');
   if (uzyte.some((n) => BIBLIOTEKI[n] === PLIK.dodatki)) dolacz('three');
   return `<script type="importmap" id="jaskinia-biblioteki">${JSON.stringify({ imports: Object.fromEntries(uzyte.map((n) => [n, BIBLIOTEKI[n]])) })}</script>`;
 }
