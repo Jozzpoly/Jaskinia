@@ -38,6 +38,7 @@
 //   m.celUpuszczenia(ukladSprzedChwytu, punkt, idNiesionej) → {cel, strefa} | null, z zamrożonego układu sprzed chwytu
 //   m.zamien(regula, idA, idB, kontekst), m.wstawObok(regula, id, cel, strona, kontekst)
 //   m.podgladUpuszczenia(regula, id, cel, strefa, kontekst) → układ po operacji (jedna operacja, jeden układ)
+//   m.celNazwy(uklad, punkt, id) → klucz rodziny, nad której nazwą jest ręka | null; m.podgladRodziny(regula, ids, rodzina, kontekst)
 //   m.celDzielnicy(uklad, punkt, klucz), m.podgladDzielnicy(regula, klucz, cel, strefa, kontekst): to samo dla całej rodziny niesionej za nazwę
 //   m.ruchMozaiki(regula, {co: 'zamien', a, b} | {co: 'wstawObok', id, cel, strona}, kontekst) → {regula, zmiany}: przy
 //        regula.wiazanie 'razem' zmiany miejsc stałych w kształcie zAktuReki, przy 'osobno' (domyślnie) zmiany = []
@@ -887,6 +888,19 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     const D = (ukladSprzedChwytu.dzielnice || []).find((d) => zawiera(d.prostokat, punkt));
     return D && D.klucz !== klucz ? { cel: D.klucz, strefa: strefaUpuszczenia(D.prostokat, punkt, regula) } : null;
   }
+  // Kafel niesiony na nazwę cudzej rodziny idzie do niej, tak samo jak z menu „Rodzina” (24 XII 2026, Opus czatu: przy nagrywaniu tego gestu wyszło, że kafel
+  // wraca bez słowa). Klucz rodziny albo null; podgląd pokazuje dokładnie to, co powstanie po puszczeniu.
+  function celNazwy(ukladSprzedChwytu, punkt, id) {
+    if (!ukladSprzedChwytu || !punkt || !ok(punkt.x) || !ok(punkt.y)) return null;
+    const D = (ukladSprzedChwytu.dzielnice || []).find((d) => d.naglowek && zawiera(d.naglowek, punkt));
+    return D && D.klucz.startsWith('r:') && !D.czlonkowie.includes(id) ? D.klucz.slice(2) : null;
+  }
+  function podgladRodziny(regula, ids, rodzina, kontekst = {}) {
+    const { miejsca, rodziny, ...k } = kontekst, rzeczy = (k.rzeczy || []).map((r) => (ids.includes(r.id) ? { ...r, rodzina } : r));
+    // przy kim stanie w nowej rodzinie, mówi stan stały, a on po zmianie rodziny jest inny: bez tego podgląd pokazywał inne miejsce niż to, w którym kafel stawał
+    const staly = miejsca !== undefined ? ukladStaly({ rzeczy, miejsca, rodziny, miara: k.miara, regula }) : k.staly;
+    return stanCiekly(wyjmijZDrzew(regula, ids), { ...k, rzeczy, staly }).uklad;
+  }
   function podgladDzielnicy(regula, id, cel, strefa, kontekst = {}) {
     const { regula: R, drzewo } = drzewoDla(regula, kontekst), wg = wagiZ(R, kontekst);
     const k = drzewo && drzewo.korzen ? (strefa === 'srodek' ? zamienDzielnice(drzewo.korzen, id, cel, wg) : wstawDzielnice(drzewo.korzen, id, cel, strefa, wg)) : null;
@@ -1255,7 +1269,7 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     pasuje,
     STALE, MIARY, rozmiarZMiary, maxMiary, wagaRzeczy, rozmiarRzeczy, zSrodka, doSrodka,
     ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek, rodzinyZReki, wyjmijZDrzew,
-    ciecieW, linieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia, celDzielnicy, podgladDzielnicy,
+    ciecieW, linieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia, celDzielnicy, podgladDzielnicy, celNazwy, podgladRodziny,
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
     czesciKarty, ulozImiePlynnie, lezyTuBo, stanDlaReki, zAktuReki,

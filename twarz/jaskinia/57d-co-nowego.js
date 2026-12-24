@@ -1,0 +1,146 @@
+/* ---------- „Co nowego” (24 XII 2026, Opus czatu) ----------
+   His 20 Dec 09:26 and 09:39, to the other crew: „częściej róbcie zdjecia nagrania postępu pracy i tutaj wrzucajcie”, „jak tylko ktoś robi coś nowego ciekawego, to powinno być tutaj
+   umieszczane, pozwoli mi to dawac feedback na żywo”. After a night of 56 changes nothing in Jaskinia said what was new (the audit of 24 Dec), and we told him in walls of text.
+   So one window shows it as pictures, the newest first, and nobody has to remember to fill it: the house knows every work, every tool with the sentence of its new version
+   (public/narzedzia/wydania.json, cecha `zmiana`) and every version of a game. By hand, below, stands only what changed in Jaskinia itself.
+   A picture takes the thing in hand, the flag on it leaves a word about it. What he has seen here travels with his state, like the words he has read (15-store.js: czytane). */
+const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
+const CN = { lista: null, stoi: false };
+ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
+/* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
+   mouse like the films of the games). moje: it speaks of what only he has here */
+const NOWE_TU = [
+  { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
+  { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
+  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co stoi na kaflach”: dokładasz projekty, prace i gry. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
+  { id: 'strona-gier', kiedy: '2026-12-24T10:30:00+01:00', kto: 'Opus czatu', co: 'Strona z grami dla ludzi', zdanie: 'To widzi znajomy pod głównym adresem: gry jako kafle, klik i gra, a „Wejdź głębiej” prowadzi do Jaskini. Ty trafiasz pod nim od razu do siebie.', link: '/?gry', obraz: 'strona-gier', film: 1 },
+];
+/* Two lists. `rzeczy`: what was not here before (a work, a tool, a part of Jaskinia), from the moment it came. `wersje`: what he knew and what changed, one row for one thing, the
+   newest sentence first and the former ones under it. A move inside a work says nothing, and the living ones move all day long, so a work counts once */
+function coNowego() {
+  const teraz = Date.now(), od = teraz - CN_DNI, rzeczy = [], wersje = new Map(), swieze = kiedy => kiedy > od && kiedy < teraz + 36e5; // the hour: a clock on his desk that is late hides nothing
+  for (const r of PRACE.lista || []) {
+    const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
+    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
+  }
+  const wersja = (k, kiedy, zdanie, kto, x) => {
+    if (!zdanie || !swieze(kiedy)) return;
+    const j = wersje.get(k) || { k: k + ':w', zdania: [], ...x }, taka = j.zdania.find(z => z.tekst === zdanie); wersje.set(k, j);
+    if (taka) taka.kiedy = Math.min(taka.kiedy, kiedy); else j.zdania.push({ kiedy, tekst: zdanie, kto }); // the same sentence stands on the tool and in the talk: it counts from the moment it was said
+  };
+  const slowa = [...RZ.slowa.values()].filter(s => /^Nowa wersja: /.test(s.cechy.tresc));
+  for (const g of guests.list || []) {
+    if (!['tworzenie', 'swiat'].includes(polkaNarzedzia(g))) continue;
+    const x = { co: g.tytul, rzecz: g.id, obraz: () => cnObrazNarzedzia(g) };
+    if (swieze(g.od)) rzeczy.push({ k: g.id, kiedy: g.od, zdanie: g.opis, kto: rzZnane(g.kto) || '', ...x });
+    for (const s of slowa) if (arr(s.cechy.dotyczy)[0] === g.id) wersja(g.id, Date.parse(s.utworzono) || 0, cnZdanie(s.cechy.tresc.slice(13)), s.cechy.od || rzZnane(s.utworzyl) || '', x);
+    if (g.zmiana) wersja(g.id, g.kiedy, cnZdanie(g.zmiana), rzZnane(g.kto) || '', x);
+  }
+  for (const r of D.repos) for (const v of B.versionsOf(r)) if (B.verGra(v) && v.nazwa) wersja('gra:' + r.name, Date.parse(v.kiedy) || 0, cnZdanie(v.nazwa), '', { co: r.short, gra: r.name, obraz: () => cnObrazGry(r) });
+  for (const n of NOWE_TU) if ((!n.moje || miejsceJa) && Date.parse(n.kiedy) <= teraz && swieze(Date.parse(n.kiedy))) rzeczy.push({ k: 'tu:' + n.id, kiedy: Date.parse(n.kiedy), co: n.co, zdanie: n.zdanie, kto: n.kto, link: n.link, obraz: () => cnObrazTu(n) });
+  for (const j of wersje.values()) { j.zdania.sort((a, b) => b.kiedy - a.kiedy); j.kiedy = j.zdania[0].kiedy; j.zdanie = j.zdania[0].tekst; j.kto = j.zdania[0].kto; }
+  const poCzasie = l => l.sort((a, b) => b.kiedy - a.kiedy);
+  return { rzeczy: poCzasie(rzeczy), wersje: poCzasie([...wersje.values()]) };
+}
+/* the sentence of a version as he reads it: without the names of files some of them begin with */
+const cnZdanie = s => { const x = String(s || '').trim().replace(/^(?:[\w./-]+\.(?:m?js|html|css|json|glsl)(?:, | i )?)+: */, ''); return x ? x[0].toUpperCase() + x.slice(1) + (/[.!?…”]$/.test(x) ? '' : '.') : ''; };
+const cnRama = (...co) => h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, ...co);
+function cnObrazNarzedzia(g) { const ob = cnRama(obrazZnak('t_przyrzad', g.url, true)); obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); return ob; }
+function cnObrazGry(r) { const o = B.obrazGry(r); return o ? cnRama(cnKadr(o.src, o.film)) : cnRama(h('span', { class: 'pr-znak proj' }, sigil(r, 300))); }
+const cnKadr = (src, film) => h('span', { class: 'kadr-gry', ...(film ? { 'data-film': film } : {}) }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', onerror: e => e.target.closest('.pr-ob')?.replaceChildren(h('span', { class: 'pr-znak' }, icon('t_nowe', 92))) }));
+const cnObrazTu = n => cnRama(cnKadr(`/obrazy/nowe/${n.obraz}.webp`, n.film ? `/obrazy/nowe/${n.obraz}.avif` : null));
+/* how far he has looked: with the words he has read, so it goes to his other devices the same way */
+const cnDotad = () => Date.parse(rzJson(KEY_RZ_WIDZ, {})[CN_K] || '') || Date.now() - CN_PIERWSZY;
+function cnWidzial(kiedy) {
+  const p = rzJson(KEY_RZ_WIDZ, {}), iso = new Date(Math.min(kiedy, Date.now())).toISOString();
+  if ((p[CN_K] || '') >= iso) return;
+  p[CN_K] = iso; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); if (typeof czytaneWymien === 'function') czytaneWymien(); renderSnap();
+}
+const cnIle = () => { if (miejsceJa !== true || !CN.lista) return 0; const od = cnDotad(), nowe = CN.lista.rzeczy.filter(n => n.kiedy > od), byly = new Set(nowe.map(n => n.k + ':w')); return nowe.length + CN.lista.wersje.filter(n => n.kiedy > od && !byly.has(n.k)).length; }; // a tool that came today and changed since is one new thing
+const cnOtworz = () => openWinOfType('nowe', { free: true, w: 0.66, h: 0.84 });
+/* the bar says how many (50-shell.js: renderSnap); called once the door has said that it is him */
+function coNowegoStart() {
+  if (CN.stoi || !hasMiejsce() || miejsceJa !== true) return;
+  CN.stoi = true;
+  const licz = () => { CN.lista = coNowego(); renderSnap(); };
+  RZ.rysuj.add(licz); PRACE.rysuj.add(licz); readGuests().then(licz);
+  setTimeout(() => { if (!document.hidden) praceCzytaj(); }, 4000); // after the first picture of the page
+}
+const cnAdres = n => (n.rzecz ? '/rzecz/' + n.rzecz : n.gra ? '/jaskinia/#gra~' + n.gra : n.link[0] === '#' ? '/jaskinia/' + n.link : n.link);
+const cnPodpis = n => [n.kto && n.kto !== t('agent') ? n.kto : '', ago(Math.round(n.kiedy / 1000))].filter(Boolean).join(' · ');
+const cnLink = (n, cls, ...co) => h('a', { class: 'cn-k ' + cls, href: cnAdres(n), draggable: 'false', ...(n.link && n.link[0] === '/' ? { target: '_blank', rel: 'noopener' } : {}) }, ...co);
+function cnFlaga(n) {
+  const id = n.rzecz || (n.gra ? repoRzeczy()[n.gra] : repoRzeczy().Jaskinia);
+  return miejsceJa && id ? h('button', { class: 'cn-fl', type: 'button', title: t('Powiedz agentom o: {0}', n.co), 'aria-label': t('Powiedz agentom o: {0}', n.co), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [id], nazwy: [n.co], przy: n.link ? 'Jaskinia: ' + n.co : n.co }) }, icon('flag', 14)) : null;
+}
+function cnKarta(n, nowe, pierwsza) {
+  const ob = n.obraz(), a = cnLink(n, 'wr-k', ob, h('span', { class: 'wr-t' }, h('b', { text: n.co }), h('span', { class: 'cn-z', text: n.zdanie }), h('small', { text: cnPodpis(n) })));
+  B.ruchKadru(a, ob.querySelector('.kadr-gry[data-film]'));
+  return h('div', { class: 'cn-kb' + (nowe ? ' nowe' : '') + (pierwsza ? ' pierwsza' : ''), 'data-nowe': n.k }, a, cnFlaga(n));
+}
+function cnWiersz(n, nowe) {
+  const ob = n.obraz(), dawne = n.zdania.slice(1); ob.classList.replace('duza', 'mala');
+  return h('li', { class: 'cn-w' + (nowe ? ' nowe' : ''), 'data-nowe': n.k }, cnLink(n, 'cn-wk', ob, h('span', { class: 'cn-wt' }, h('b', { text: n.co }), h('span', { class: 'cn-z', text: n.zdanie }), h('small', { text: cnPodpis(n) }))), cnFlaga(n),
+    dawne.length ? h('details', { class: 'cn-d' }, h('summary', { text: t('wcześniej: {0}', dawne.length) }), h('ul', null, dawne.slice(0, 12).map(x => h('li', null, x.tekst, h('small', { text: ' ' + ago(Math.round(x.kiedy / 1000)) }))))) : null);
+}
+function renderCoNowego(box, c) {
+  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0;
+  box.append(root);
+  const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
+  // the newest first, so what he has not seen always stands above the line
+  const zKreska = (l, el) => { const n = miejsceJa ? l.filter(x => x.kiedy > od).length : 0, out = l.map((x, i) => el(x, i < n, i)); return n && n < l.length ? [out.slice(0, n), out.slice(n)] : [out]; };
+  function rysuj() {
+    if (!zywe) return;
+    const { rzeczy, wersje } = coNowego(), klucz = JSON.stringify([miejsceJa, rzeczy.map(n => [n.k, n.co, n.zdanie]), wersje.map(n => [n.k, n.zdania.length, n.kiedy])]);
+    if (klucz === bylo) return; // what the house repeats builds nothing anew: a film under the mouse goes on
+    bylo = klucz; const top = root.scrollTop, ile = miejsceJa ? rzeczy.filter(n => n.kiedy > od).length : 0;
+    // the big one is a thing to take in hand; what changed in Jaskinia itself stands beside it
+    const i0 = rzeczy.slice(0, ile || undefined).findIndex(n => n.rzecz); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
+    const karty = zKreska(rzeczy, (n, nowe, i) => cnKarta(n, nowe, !i)), wiersze = zKreska(wersje, cnWiersz);
+    root.replaceChildren(...[
+      !rzeczy.length && !wersje.length ? h('p', { class: 'wr-wstep', text: guests.list ? t('Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.') : t('Zaglądam do domu…') }) : null,
+      h('div', { class: 'cn-obie' },
+        rzeczy.length ? h('section', { class: 'cn-rz' }, h('h3', null, t('Weź w rękę'), h('small', { text: ile ? tn(ile, 'nowa rzecz od ostatniego razu', 'nowe rzeczy od ostatniego razu', 'nowych rzeczy od ostatniego razu') : miejsceJa ? t('od ostatniego razu nic nie przybyło') : t('ostatnie dwa tygodnie') })),
+          h('div', { class: 'wr-s cn-s' }, karty[0]), karty[1] ? [kreska(), h('div', { class: 'wr-s cn-s' }, karty[1])] : null) : null,
+        wersje.length ? h('section', { class: 'cn-we' }, h('h3', null, t('Nowe wersje')), h('ul', { class: 'cn-l' }, wiersze[0]), wiersze[1] ? [kreska(), h('ul', { class: 'cn-l' }, wiersze[1])] : null) : null),
+      h('p', { class: 'cn-dane' }, h('button', { class: 'btn mini ghost', type: 'button', onclick: e => snapInfo(e.currentTarget) }, icon('info', 13), t('Skąd są dane'))),
+    ].filter(Boolean));
+    root.scrollTop = top;
+    const ost = Math.max(0, ...rzeczy.map(n => n.kiedy), ...wersje.map(n => n.kiedy));
+    if (miejsceJa && ost) { clearTimeout(zegar); zegar = setTimeout(() => { if (zywe && !document.hidden && root.offsetWidth) cnWidzial(ost); }, 1500); } // seen, not only opened behind another tab
+  }
+  RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj);
+  const wraca = () => { if (!document.hidden) { bylo = ''; rysuj(); } };
+  document.addEventListener('visibilitychange', wraca);
+  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
+  rysuj(); rzUczestnicy(); rzCzytaj(60e3); praceCzytaj(); readGuests().then(rysuj);
+  (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
+}
+Object.assign(TYPES, {
+  nowe: { group: 'all', key: 'nowe', live: true, liveKey: () => ['nowe'], fill: true, noZoom: true, name: 'Co nowego', glyph: 't_nowe',
+    desc: 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.', render: renderCoNowego },
+});
+document.head.append(h('style', { id: 'jk-cn-styl', text: `
+.cn h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px;font:800 17px var(--font-display);letter-spacing:.01em}.cn h3 small{font:400 13px var(--font-text,inherit);color:var(--ink-3);letter-spacing:0}
+.cn a.cn-k,.cn a.cn-k:hover{text-decoration:none;color:inherit}
+.cn-obie{display:grid;gap:30px 26px}.cn-rz,.cn-we{min-width:0}
+.cn-kb{position:relative;display:grid;min-width:0}.cn-kb .wr-k{height:100%}
+.cn-z{font-size:13px;line-height:1.42;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
+.cn-k .wr-t{gap:4px;flex:1;grid-template-rows:auto 1fr auto}
+.cn .nowe b::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--hand);margin-right:7px;vertical-align:.12em}
+.cn-fl{position:absolute;top:8px;right:8px;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:color-mix(in srgb,var(--plate) 90%,transparent);color:var(--ink);cursor:pointer;opacity:0;transition:opacity .14s,background .14s}
+.cn-kb:hover .cn-fl,.cn-w:hover .cn-fl,.cn-fl:focus-visible,.jk.phone .cn-fl{opacity:1}.cn-fl:hover{background:var(--hand);color:var(--plate)}.cn-fl:focus-visible{outline:2px solid var(--hand);outline-offset:2px}
+.jk.phone .cn-fl{width:36px;height:36px}
+.cn-kreska{display:flex;align-items:center;gap:10px;margin:18px 0 14px;font-size:12px;color:var(--ink-3)}.cn-kreska::before,.cn-kreska::after{content:'';flex:1;height:1px;background:var(--rule)}
+.cn-l{list-style:none;margin:0;padding:0;display:grid;gap:4px}.cn-w{position:relative;border-radius:10px;padding:6px}.cn-w:hover{background:var(--plate)}
+.cn-wk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;color:inherit;text-decoration:none;border-radius:8px}.cn-wk:focus-visible{outline:2px solid var(--hand);outline-offset:3px}
+.cn-wt{display:grid;gap:2px;align-content:start}.cn-wt b{font-size:14px;line-height:1.25}.cn-wt small{font-size:12px;color:var(--ink-3)}.cn-wt .cn-z{font-size:12.5px}
+.cn-w .cn-fl{top:4px;right:4px}.cn-d{margin:3px 0 0 103px;font-size:12px;color:var(--ink-3)}.jk.phone .cn-d{margin-left:85px}
+.cn-d summary{cursor:pointer;width:max-content;border-radius:5px}.cn-d summary:hover{color:var(--ink)}.cn-d ul{margin:5px 0 6px;padding-left:16px;display:grid;gap:5px;color:var(--ink-2);line-height:1.4}.cn-d small{color:var(--ink-3)}
+.cn-dane{margin:22px 0 4px}
+@container (min-width:640px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:20px 22px;gap:9px;align-content:center;grid-template-rows:auto auto auto}
+ .cn-kb.pierwsza .wr-t b{font:800 24px/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:15px;line-height:1.5}}
+@container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
+@container (max-width:639px){.cn .cn-kb.pierwsza{grid-column:1/-1}.cn-kb .cn-z{-webkit-line-clamp:12}.cn-kb.pierwsza .wr-t b{font-size:18px}.cn-kb.pierwsza .cn-z{font-size:14.5px}}
+.jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
+` }));

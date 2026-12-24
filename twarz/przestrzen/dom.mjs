@@ -66,7 +66,6 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const ramka = h('div', { class: 'prz-ramka', hidden: true });
   const linia = h('div', { class: 'prz-linia', hidden: true }), linia2 = h('div', { class: 'prz-linia', hidden: true }); // dwie, gdy ręka trzyma róg kafla
   const pyl = h('canvas', { class: 'prz-pyl', 'aria-hidden': 'true' });
-  const budowa = h('div', { class: 'prz-budowa', title: t_('W budowie: tu spotkają się Przegląd i Ściana. Mów, co nie gra.'), text: t_('w budowie') });
   // oko 1b: kropkowana siatka stanu stałego (idzie z kamerą), pola rodzin pod kartami, pas na dole okna (legenda rampy
   // w stanie ciekłym, przybliżenie w stałym), mapka i znak „rzeczy są tam”, gdy nie wszystko widać, pas sporu dwóch urządzeń
   const siatka = h('div', { class: 'prz-siatka', 'aria-hidden': 'true' });
@@ -84,7 +83,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   const zoomWiecej = h('button', { class: 'prz-zb', type: 'button', title: t_('Przybliż (kółko w górę)'), 'aria-label': t_('Przybliż'), text: '+', onclick: () => zoomStaly(1) });
   const zoomCaly = h('button', { class: 'prz-zb', type: 'button', title: t_('Pokaż wszystko (Home albo 0)'), 'aria-label': t_('Pokaż wszystko'), text: '⤢', onclick: () => pokazWszystko() });
   const zoom = h('div', { class: 'prz-zoom' }, zoomMniej, zoomIle, zoomWiecej, zoomCaly);
-  const pasDol = h('div', { class: 'prz-dol' }, legenda, zoom, budowa);
+  const pasDol = h('div', { class: 'prz-dol' }, legenda, zoom);
   const mapka = h('canvas', { class: 'prz-mapka', title: t_('Mapka: kliknij, żeby tam pojechać'), hidden: true });
   const powrot = h('button', { class: 'prz-powrot', type: 'button', hidden: true, title: t_('Rzeczy są poza oknem. Kliknij: pokaż wszystko (Home)') }, h('i', { class: 'prz-strz', 'aria-hidden': 'true', text: '➜' }), h('span', { text: t_('rzeczy są tam') }));
   const sporZdanie = h('span', { class: 'prz-spor-z' });
@@ -93,7 +92,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   root.append(scena, mapka, powrot, spor, pasDol, info, pomocEl, ogloszenie);
   for (const [e, tx] of [[mapka, 'Mapka: cała przestrzeń w barwach życia, ramka to okno. Klik: jedź tam.'], [powrot, 'Znak powrotu: rzeczy są w tę stronę. Klik albo Home: pokaż wszystko.'],
     [zoomMniej, 'Oddal stan stały (kółko w dół).'], [zoomWiecej, 'Przybliż stan stały (kółko w górę).'], [zoomCaly, 'Pokaż wszystko (Home albo 0).'], [zoomIle, 'Przybliżenie stanu stałego w procentach.'],
-    [legenda, 'Legenda: barwa rzeczy to czas od ostatniego commita w chwili danych; kółko z liczbą to ustalenia do Twojej decyzji.'], [budowa, 'W budowie: tu spotkają się Przegląd i Ściana. Mów, co nie gra.'],
+    [legenda, 'Legenda: barwa rzeczy to czas od ostatniego commita w chwili danych; kółko z liczbą to ustalenia do Twojej decyzji.'],
     [spor, 'Pas sporu: zmiana z innego urządzenia wygrała z Twoją. „przywróć moje” oddaje Twoją wersję.']]) e.dataset.pomoc = t_(tx);
   box.append(root);
 
@@ -671,16 +670,16 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     // R16: nad innym oknem rzecz nie szuka miejsca w Przestrzeni; przy ręce stoi, co zrobi tamto okno
     g.poza = !!(P.nadOknem && P.nadOknem(nazwaRepo(g.id), e.clientX, e.clientY));
     if (g.poza) {
-      if (g.cel || g.podglad || g.cien) { g.cel = null; g.celKlucz = ''; g.podglad = null; g.cien = null; plynWszystko(); }
+      if (g.cel || g.podglad || g.cien) { g.cel = null; g.rodzina = null; g.celKlucz = ''; g.podglad = null; g.cien = null; plynWszystko(); }
       popros(); return;
     }
     if (g.rodzaj === 'mozaika') {
       const q = lupaNaOkno(p);
-      const cel = M.celUpuszczenia(g.zamrozony, q, g.id, regula);
-      const k = cel ? cel.cel + '|' + cel.strefa : '';
+      const cel = M.celUpuszczenia(g.zamrozony, q, g.id, regula), rodzina = cel ? null : M.celNazwy(g.zamrozony, q, g.id); // na nazwie rodziny kafel idzie do niej
+      const k = cel ? cel.cel + '|' + cel.strefa : rodzina !== null ? 'rodzina|' + rodzina : '';
       if (k !== g.celKlucz) {
-        g.celKlucz = k; g.cel = cel;
-        g.podglad = cel ? M.podgladUpuszczenia(regula, g.id, cel.cel, cel.strefa, kont()) : null;
+        g.celKlucz = k; g.cel = cel; g.rodzina = rodzina;
+        g.podglad = cel ? M.podgladUpuszczenia(regula, g.id, cel.cel, cel.strefa, kont()) : rodzina !== null ? M.podgladRodziny(regula, [...zaznaczone], rodzina, { ...kont(), miejsca: zapis.miejsca(), rodziny }) : null;
         plynWszystko();
       }
       const pole = g.podglad ? g.podglad.prostokaty.get(g.id) : null;
@@ -747,6 +746,11 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       return;
     }
     if (g.rodzaj === 'mozaika') {
+      if (!g.cel && typeof g.rodzina === 'string') {
+        const ids = [...zaznaczone], ile = ids.length; dajRodzine(ids, g.rodzina, t_('do rodziny: {0}', nazwaRodziny(g.rodzina)));
+        powiedzWOknie(ile > 1 ? t_('{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.', ile, nazwaRodziny(g.rodzina)) : t_('{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.', (poId.get(g.id) || {}).nazwa || String(g.id), nazwaRodziny(g.rodzina)));
+        popros(); return;
+      }
       if (!g.cel) { plynWszystko(); popros(); return; } // nad własną komórką albo poza: wraca na miejsce
       const ruchM = g.cel.strefa === 'srodek' ? { co: 'zamien', a: g.id, b: g.cel.cel } : { co: 'wstawObok', id: g.id, cel: g.cel.cel, strona: g.cel.strefa };
       const w = M.ruchMozaiki(regula, ruchM, kont());

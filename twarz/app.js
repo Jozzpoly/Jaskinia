@@ -709,7 +709,7 @@ function senseBlock(key, hypothesis, onChange) {
   const render = (thud) => {
     const st = senseOf(key);
     const txt = st?.status === 'fix' && st.text ? st.text : hypothesis;
-    box.replaceChildren(...(st || hypothesis ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp
+    box.replaceChildren(...(!obcy() && (st || hypothesis) ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp; and „hipoteza Claude” is a question to him, not to a stranger
     if (cap.db && cap.isOwner) {
       const mk = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick: fn, text: label });
       if (!st || st.status !== 'ok') box.append(mk('Potwierdź', async () => { if (await saveSense(key, { status: 'ok' })) { render(true); onChange?.(); } }));
@@ -1199,7 +1199,7 @@ function kDetail(r) {
     kv2('okres życia', r.first_ts ? `${day(r.first_ts)} → ${day(r.last_ts)}` : '—'),
     kv2('wejścia dla agenta', r.docs.length ? r.docs.slice(0, 4).map((d0, i) => [i ? ', ' : '', h('code', { text: d0.p })]) : 'brak'),
     kv2('opis na GitHubie', r.api === false ? 'nieznany (brak danych z API)' : r.desc || 'brak'));
-  const finds = fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
+  const finds = fs.length ? dlaAgentow('Uwagi robocze dla agentów: ' + fs.length, h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false)))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
   const links = h('div', { class: 'klinks' },
     h('a', { class: 'btn', href: routeFor(r.name), text: 'Karta świata →' }),
     r.url ? h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }) : null,
@@ -1432,7 +1432,7 @@ function listaWersji(r, items) {
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
-  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga && !obcy() ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length && !obcy() ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
   const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
@@ -1558,11 +1558,11 @@ function repoView(r) {
 
   const finds = r.findings || [];
   const nowPanel = h('div', { class: 'grid2 nowp' },
-    h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
-      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
-    h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
-      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }),
-      finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
+    r.state || r.empty ? h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
+      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: 'Repo nie ma commitów.' })) : null, // no state note in the repository: nothing to say here, the README is quoted above
+    finds.length || !obcy() ? h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
+      finds.length ? dlaAgentow('Uwagi robocze dla agentów: ' + finds.length, h('div', null, h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }), h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false)))))
+        : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })) : null);
   v.append(h('div', { class: 'wrap' }, crumbs, header, nowPanel, h('div', { class: 'grid2' }, numbers, doors)));
   if (r.branches.length) v.append(h('div', { class: 'wrap' }, forestPanel(r)));
   // lower body: two columns that both carry weight — time on the left, work in flight on the right
@@ -2332,7 +2332,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };

@@ -1815,4 +1815,9 @@ const EN = {
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
+  'Co nowego': 'What’s new', 'co przybyło, z obrazem': 'what came, with a picture', 'od ostatniego razu: {0}': 'since last time: {0}', 'Co nowego: kliknij i zobacz.': 'What’s new: click and see.', 'nowa rzecz': 'new thing', 'nowe rzeczy': 'new things', 'nowych rzeczy': 'new things',
+  'Weź w rękę': 'Take it in hand', 'nowa rzecz od ostatniego razu': 'new thing since last time', 'nowe rzeczy od ostatniego razu': 'new things since last time', 'nowych rzeczy od ostatniego razu': 'new things since last time', 'od ostatniego razu nic nie przybyło': 'nothing new since last time',
+  'ostatnie dwa tygodnie': 'the last two weeks', 'Nowe wersje': 'New versions', 'to już widziałeś': 'you have seen these', 'wcześniej: {0}': 'earlier: {0}', 'Powiedz agentom o: {0}': 'Tell the agents about: {0}', 'Praca w narzędziu „{0}”.': 'A work in “{0}”.',
+  'Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.': 'Nothing new came here in the last two weeks.', 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.': 'What came to Jaskinia, with pictures: works, tools, games and Jaskinia itself. A click takes a thing in hand, the flag leaves a word about it.',
+  '{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.': '{0} is now in the family “{1}”. Ctrl+Z undoes it.', '{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.': 'The {0} selected are now in the family “{1}”. Ctrl+Z undoes it.',
 };

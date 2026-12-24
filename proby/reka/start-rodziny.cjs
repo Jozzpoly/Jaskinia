@@ -50,6 +50,12 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   ok('F1 jeden projekt przeniesiony do rodziny, która jest', (s7.rodziny[f2[0]] || []).includes(A1), JSON.stringify(s7.rodziny[f2[0]]));
   await p.mouse.click(...srodek(s7.kaf[A1]), { button: 'right' }); await p.waitForTimeout(400); await wybierz('Rodzina: ' + f2[0]); const m7 = await menu(); await wybierz('Wróć do swojej'); await p.waitForTimeout(1000); const s8 = await st();
   ok('F2 „Wróć do swojej” mówi dokąd i oddaje go', m7.includes('Wróć do swojej: ' + f1[0]) && (s8.rodziny[f1[0]] || []).includes(A1) && !s8.regula.rodziny, JSON.stringify([m7.slice(-60), s8.regula]));
+  // G: kafel niesiony ręką na nazwę cudzej rodziny idzie do niej (24 XII: wracał bez słowa, a w „Co nowego” stało już, że przechodzi)
+  { const g0 = await st(), z = srodek(g0.kaf[A1]), na = await napis('^' + f2[0]); await p.mouse.move(z[0], z[1] + 4); await p.mouse.down(); for (let i = 1; i <= 14; i++) { await p.mouse.move(z[0] + (na[0] - z[0]) * i / 14, z[1] + (na[1] - z[1]) * i / 14); await p.waitForTimeout(25); } await p.waitForTimeout(500); if (OUT) await p.screenshot({ path: OUT.replace(/\.png$/, '-na-nazwe.png') });
+    const pod = await p.evaluate(() => { const c = document.querySelector('.prz-cien'); const q = c && !c.hidden ? c.getBoundingClientRect() : null; return q ? [q.x + q.width / 2, q.y + q.height / 2] : null; }); await p.mouse.up(); await p.waitForTimeout(1300); const g1 = await st(), tu = g1.kaf[A1] ? srodek(g1.kaf[A1], 0.5) : [0, 0];
+    ok('G1 kafel puszczony na nazwę rodziny jest w niej, a reszta w swoich', (g1.rodziny[f2[0]] || []).includes(A1) && Object.keys(g1.kaf).length === Object.keys(g0.kaf).length, JSON.stringify(g1.rodziny[f2[0]]));
+    ok('G2 cień pokazał właśnie to miejsce', !!pod && Math.hypot(pod[0] - tu[0], pod[1] - tu[1]) < 14, JSON.stringify([pod, tu].map(x => x && x.map(Math.round))));
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(1200); const g2 = await st(); ok('G3 Ctrl+Z oddaje go swojej rodzinie', (g2.rodziny[f1[0]] || []).includes(A1), JSON.stringify(g2.rodziny[f1[0]])); }
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 300));
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);
   await b.close();
