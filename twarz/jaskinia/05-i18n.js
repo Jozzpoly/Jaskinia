@@ -473,6 +473,8 @@ const EN = {
   'Wróć do układu (Esc)': 'Back to the layout (Esc)',
   'Wróć do układu': 'Back to the layout',
   'Wejdź głębiej': 'Go deeper',
+  'Skład kart': 'Card composition', 'Pokaż panel: {0}': 'Show panel: {0}', 'Schowaj panel: {0}': 'Hide panel: {0}', '{0}: na drugą stronę': '{0}: to the other side', 'albo chwyć pasek panelu i przenieś': 'or take the panel’s bar and carry it',
+  'Chwyć i przenieś panel na drugą stronę okna': 'Take it and carry the panel to the other side of the window', 'Zamknij panel': 'Close the panel', 'Co pokazują karty: skład kart': 'What the cards show', 'Panel: skład kart i narzędzia': 'Panel: card composition and tools',
   'Wszystkie gry': 'All games',
   'Z powrotem do strony z grami': 'Back to the page with the games',
   'To okno nie dało się narysować: {0}': 'This window could not be drawn: {0}',

@@ -7184,6 +7184,8 @@ const EN = {
   'Wróć do układu (Esc)': 'Back to the layout (Esc)',
   'Wróć do układu': 'Back to the layout',
   'Wejdź głębiej': 'Go deeper',
+  'Skład kart': 'Card composition', 'Pokaż panel: {0}': 'Show panel: {0}', 'Schowaj panel: {0}': 'Hide panel: {0}', '{0}: na drugą stronę': '{0}: to the other side', 'albo chwyć pasek panelu i przenieś': 'or take the panel’s bar and carry it',
+  'Chwyć i przenieś panel na drugą stronę okna': 'Take it and carry the panel to the other side of the window', 'Zamknij panel': 'Close the panel', 'Co pokazują karty: skład kart': 'What the cards show', 'Panel: skład kart i narzędzia': 'Panel: card composition and tools',
   'Wszystkie gry': 'All games',
   'Z powrotem do strony z grami': 'Back to the page with the games',
   'To okno nie dało się narysować: {0}': 'This window could not be drawn: {0}',
@@ -10098,7 +10100,7 @@ function renderWall(box, c) {
   // closed until he opens it, read from the live window every time (undo and the store replace the window's objects, so a
   // default written once into this drawing's copy was lost and the first T then „closed” an already closed panel)
   const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 270, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
-  const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
+  const panelT = typeof panelOkna === 'function' ? panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Skład kart'), min: 220, max: 440, dom: 270, klawisz: 't' }) : null;
   if (panelT) c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
 
   let W = 0, H = 0;
@@ -10945,7 +10947,7 @@ function renderWall(box, c) {
         it.hand ? { label: t('Rozmiar z miary'), desc: t('oddaj rozmiar mierze „{0}”', t(WALL_DRV.find(d => d[0] === st.size)?.[1] || '')), icon: 'reset', act: () => { c.commit(t('rozmiar karty {0} z miary', r.short), () => { const c0 = st.cards[r.name]; delete c0.w; delete c0.h; }); c.save(); paint(); } } : null,
         picked.size > 1 ? { label: t('Ramka wokół zaznaczonych'), icon: 'frame', act: () => addFrame() } : { label: t('Ramka wokół tej karty'), icon: 'frame', act: () => addFrame() },
         // on a part (the chart, the numbers…) its choice stands at the top; anywhere else on the card the left panel shows all
-        czesc ? null : { label: t('Co pokazują karty: panel z lewej'), icon: 'grid4', hint: 'T', act: () => { if (panelT && tBox.classList.contains('zw')) panelT.przelacz(); } },
+        czesc ? null : { label: t('Co pokazują karty: skład kart'), icon: 'grid4', hint: 'T', act: () => { if (panelT && tBox.classList.contains('zw')) panelT.przelacz(); } },
       ], at);
       return;
     }
@@ -11064,7 +11066,7 @@ function wallViewMenu(anchor, c) {
     { label: t('Powiązania (lekcje)'), desc: t('co przeszło z projektu do projektu'), checked: !!st.links, act: () => flip('links', st.links ? t('ukrycie powiązań') : t('pokazanie powiązań')) },
     { label: t('Sąsiad ustępuje'), desc: t('karta położona na innej odsuwa ją na najbliższe wolne miejsce'), checked: st.ustepuje !== false, act: () => { const v = st.ustepuje === false; c.commit(v ? t('sąsiad ustępuje') : t('sąsiad stoi'), () => { st.ustepuje = v; }); c.save(); } },
     { label: t('Mapka w rogu'), checked: st.mini !== false, act: () => flip('mini', st.mini !== false ? t('ukrycie mapki') : t('pokazanie mapki')) },
-    { label: t('Panel z lewej: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
+    { label: t('Panel: skład kart i narzędzia'), icon: 'grid4', hint: 'T', act: () => api?.panelT() },
     { label: t('Co pokazują karty…'), icon: 'eye', desc: t('każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo'), sub: b => openMenu(b, [
       { head: t('Co pokazują karty') },
       ...SKLAD.map(([k, name]) => ({ label: t(name), desc: t(SKLAD_STAN.find(x => x[0] === skl(st.sklad, k))[1]), sub: b2 => openMenu(b2, skladMenu(st.sklad, k, (k1, v) => api?.sklad(k1, v))) })),
@@ -11416,11 +11418,10 @@ const TYPES = {
       box.append(wrap);
       if (typeof panelOkna !== 'function') return;
       const cT = { get win() { const w = c.win, pp = ((w.st ||= {}).panele ||= {}); if (!pp.l) pp.l = { w: 280, zw: true }; return w; }, save: () => c.save(), onDispose: f => c.onDispose(f) };
-      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', min: 220, max: 420, dom: 280, klawisz: 't' });
+      const panelT = panelOkna(cT, { root: wrap, panel: tBox, strona: 'l', klucz: 'l', nazwa: t('Filtry'), min: 220, max: 420, dom: 280, klawisz: 't' });
       const tools = sec.querySelector('.ktools'), chips = sec.querySelector('.kcounts');
       c.panelT?.(panelT); // the window's menu offers it too (50-shell.js)
       const domy = [chips, tools].filter(Boolean).map(el => [el, el.parentNode, el.nextSibling]);
-      const naglowek = h('h3', { class: 'wt-h', text: t('Filtry') });
       // moved as nodes, so the search keeps what is typed; the keyboard goes back where it was (second line Muse, 16 Dec:
       // the move lost the search field's focus; only the tools were checked, the counts alone never moved)
       const przenies = () => {
@@ -11428,8 +11429,8 @@ const TYPES = {
         wrap.classList.toggle('t-otwarty', otw);
         if (!pierwszy) return;
         const ae = document.activeElement, wrocic = ae && domy.some(d => d[0].contains(ae)) ? ae : null;
-        if (otw && pierwszy.parentNode !== tIn) tIn.append(naglowek, ...domy.map(d => d[0]));
-        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); naglowek.remove(); }
+        if (otw && pierwszy.parentNode !== tIn) tIn.append(...domy.map(d => d[0])); // the panel's bar says „Filtry”
+        else if (!otw && pierwszy.parentNode === tIn) { for (const [el, par, nx] of domy) par.insertBefore(el, nx && nx.parentNode === par ? nx : null); }
         if (wrocic && document.activeElement !== wrocic) wrocic.focus({ preventScroll: true });
       };
       const moT = new MutationObserver(przenies);
@@ -12066,6 +12067,9 @@ try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () 
    (T lewy, N prawy, B dolny) zwija i rozwija. Szerokość i zwinięcie stoją w stanie okna (c.win.st.panele), więc wracają po
    przeładowaniu i jadą z układem. Rozmiar dostaje okno jako zmienną CSS na root: --pn-l, --pn-r, --pn-b (piksele), a układ
    okna sam decyduje, gdzie jej użyć (siatka: grid-template-columns:var(--pn-l,280px) 1fr; flex: flex:0 0 var(--pn-l)).
+   Panel z nazwą (o.nazwa) ma u góry pasek jak okno: krzyżyk zamyka, a pasek chwycony ręką przenosi panel na drugą stronę okna
+   (24 XII; jego „przesuwać zamykać, minimalizować, tak jak z oknami” było do tego dnia zrobione w połowie). Okno daje mu wtedy
+   styl dla obu stron: root nosi data-pn-<klucz>="l" albo "r", a szerokość stoi w --pn-l albo --pn-r, zależnie od strony.
    TYMCZASOWE (16 XII, stadko): klawisze bez mapy skrótów w Ustawieniach; wpis w TYMCZASOWE.md. */
 const PN_KLAWISZ = { l: 't', r: 'n', b: 'b' };
 const PN_UCHWYT = 20; // zwinięty panel: uchwyt 12 px plus 8 px odstępu od krawędzi okna, bo tam pływające okno ma swój uchwyt rozmiaru (.fh-w)
@@ -12084,6 +12088,12 @@ function pnStyl() {
 .pn.zw.pn-l>.pn-u{inset:0 0 0 8px}.pn.zw.pn-r>.pn-u{inset:0 8px 0 0}.pn.zw.pn-b>.pn-u{inset:0 0 8px 0}
 .pn.zw>.pn-u{width:auto;height:auto;cursor:pointer;background:var(--ground-2)}
 .pn.zw>.pn-u::after{opacity:1;background:var(--rule-2)}.pn.zw>.pn-u:hover::after{background:var(--hand)}
+.pn-h{position:relative;z-index:2;flex:none;display:flex;align-items:center;gap:2px;height:26px;box-sizing:border-box;padding:0 3px 0 12px;background:var(--plate);border-bottom:1px solid var(--rule);color:var(--ink-2);font-size:12px;font-weight:650;cursor:grab;user-select:none;touch-action:none}
+.pn-h b{flex:1;min-width:0;font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-h button{flex:none;display:grid;place-items:center;width:22px;height:20px;padding:0;border:0;border-radius:5px;background:none;color:var(--ink-3);cursor:pointer}
+.pn-h button:hover,.pn-h button:focus-visible{background:var(--plate-3);color:var(--ink)}
+.pn.niesiony{z-index:9;opacity:.94;pointer-events:none;box-shadow:0 18px 44px -12px rgb(0 0 0 / .55),0 0 0 1px var(--hand)}.pn.niesiony .pn-h{cursor:grabbing}
+.pn-cel{position:absolute;z-index:8;pointer-events:none;border-radius:6px;background:color-mix(in srgb,var(--hand) 16%,transparent);box-shadow:inset 0 0 0 2px var(--hand);transition:left .14s,width .14s}
 .pn.zw.pn-l>.pn-u::before,.pn.zw.pn-r>.pn-u::before{content:attr(data-k);position:absolute;top:8px;left:0;right:0;text-align:center;font-size:9px;color:var(--ink-3)}
 ` }));
 }
@@ -12092,18 +12102,28 @@ function pnStyl() {
    klawisz (nadpisanie T/N/B, null = bez klawisza). Zwraca { przelacz, ustaw, stan }. */
 function panelOkna(c, o) {
   pnStyl();
-  const s = o.strona || 'l', pion = s === 'b', root = o.root, panel = o.panel;
+  let s = o.strona || 'l'; const pion = s === 'b', root = o.root, panel = o.panel;
   const min = o.min ?? 160, max = o.max ?? 640, dom = o.dom ?? 280, klucz = o.klucz || s;
   const klaw = o.klawisz === undefined ? PN_KLAWISZ[s] : o.klawisz;
   const aktywny = o.aktywny || (() => true);
   const zapis = () => { const p = (c.win.st.panele ||= {}); return (p[klucz] ||= { w: dom, zw: false }); };
-  const naRoot = () => { const z = zapis(); root.style.setProperty('--pn-' + s, (z.zw ? PN_UCHWYT : clamp(Math.round(z.w), min, max)) + 'px'); panel.classList.toggle('zw', !!z.zw); };
+  const naRoot = () => {
+    const z = zapis();
+    if (o.nazwa) { // the side it stands on now: the one he carried it to, or the one it was made for
+      const n = z.str === 'l' || z.str === 'r' ? z.str : o.strona || 'l';
+      if (n !== s) { root.style.removeProperty('--pn-' + s); panel.classList.replace('pn-' + s, 'pn-' + n); s = n; }
+      root.setAttribute('data-pn-' + klucz, s);
+    }
+    root.style.setProperty('--pn-' + s, (z.zw ? PN_UCHWYT : clamp(Math.round(z.w), min, max)) + 'px'); panel.classList.toggle('zw', !!z.zw);
+  };
   const u = h('div', { class: 'pn-u', role: 'separator', 'aria-orientation': pion ? 'horizontal' : 'vertical', tabindex: '-1', 'data-k': klaw ? klaw.toUpperCase() : '',
     title: t('Ciągnij, żeby zmienić szerokość; dwuklik zwija i rozwija') + (klaw ? ' (' + klaw.toUpperCase() + ')' : '') });
   panel.classList.add('pn', 'pn-' + s);
   panel.append(u);
   const ustaw = (patch) => { Object.assign(zapis(), patch); naRoot(); c.save(); };
   const przelacz = () => ustaw({ zw: !zapis().zw });
+  const naDruga = () => { if (o.nazwa) ustaw({ str: s === 'l' ? 'r' : 'l' }); };
+  if (o.nazwa) panel.prepend(pnPasek({ nazwa: o.nazwa, klaw, okno: () => root.closest('.win') || root, pole: o.pole || (() => root), panel, aktywny, strona: () => s, szer: () => zapis().w, zamknij: przelacz, przenies: n => { if (n !== s) ustaw({ str: n }); } }));
   let ciag = null;
   u.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !aktywny()) return;
@@ -12140,7 +12160,43 @@ function panelOkna(c, o) {
   document.addEventListener('keydown', naKlawisz);
   c.onDispose(() => document.removeEventListener('keydown', naKlawisz));
   naRoot();
-  return { przelacz, ustaw, stan: zapis };
+  return { przelacz, ustaw, stan: zapis, naDruga: o.nazwa ? naDruga : null, nazwa: o.nazwa || '', strona: () => s };
+}
+/* the bar of a panel. Held and carried, the panel goes with the hand and the half of the window it would stand on lights up; let go
+   there, it stands there. Let go where it was, or Esc: nothing happened. */
+function pnPasek(o) {
+  const pasek = h('div', { class: 'pn-h', title: t('Chwyć i przenieś panel na drugą stronę okna') }, h('b', { text: o.nazwa }),
+    h('button', { type: 'button', title: t('Zamknij panel') + (o.klaw ? ' (' + o.klaw.toUpperCase() + ')' : ''), 'aria-label': t('Zamknij panel'), onclick: o.zamknij }, icon('close', 12)));
+  let n = null;
+  const puszcza = e => {
+    if (!n) return;
+    const n0 = n; n = null;
+    document.removeEventListener('keydown', esc, true);
+    try { pasek.releasePointerCapture(e.pointerId); } catch { /* already gone */ }
+    n0.cel?.remove(); o.panel.classList.remove('niesiony'); o.panel.style.transform = '';
+    if (n0.cel && e.type === 'pointerup') o.przenies(n0.dokad);
+  };
+  const esc = e => { if (e.key !== 'Escape' || !n) return; e.preventDefault(); e.stopPropagation(); puszcza({ type: 'esc', pointerId: n.id }); };
+  pasek.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button') || !o.aktywny()) return;
+    e.preventDefault(); e.stopPropagation();
+    n = { id: e.pointerId, x: e.clientX, y: e.clientY, cel: null, dokad: o.strona() };
+    pasek.setPointerCapture(e.pointerId); document.addEventListener('keydown', esc, true);
+  });
+  pasek.addEventListener('pointermove', e => {
+    if (!n) return;
+    const dx = e.clientX - n.x, dy = e.clientY - n.y;
+    if (!n.cel) {
+      if (Math.hypot(dx, dy) < 6) return;
+      n.cel = h('div', { class: 'pn-cel' }); o.okno().append(n.cel); o.panel.classList.add('niesiony');
+    }
+    o.panel.style.transform = `translate(${dx}px, ${dy}px)`;
+    const w = o.okno().getBoundingClientRect(), p = o.pole().getBoundingClientRect(), sz = Math.min(o.szer(), p.width * 0.55);
+    n.dokad = e.clientX < p.left + p.width / 2 ? 'l' : 'r';
+    Object.assign(n.cel.style, { top: p.top - w.top + 'px', height: p.height + 'px', width: sz + 'px', left: (n.dokad === 'l' ? p.left : p.right - sz) - w.left + 'px' });
+  });
+  pasek.addEventListener('pointerup', puszcza); pasek.addEventListener('pointercancel', puszcza);
+  return pasek;
 }
 
 /* ---------- workspaces, windows and the hand that arranges them ---------- */
@@ -13298,7 +13354,7 @@ function panelNStart(id) {
   rt.pnBox = box; rt.pnIn = inner;
   const zapis = () => { const w = L.wins[id]; if (!w) return { st: {} }; const pp = ((w.st ||= {}).panele ||= {}); if (!pp.n) pp.n = { w: 320, zw: true }; return w; };
   const c = { get win() { return zapis(); }, save: () => { persist(); panelNRysuj(id); rt.bPn?.classList.toggle('on', panelNOtwarty(id)); }, onDispose: f => { rt.pnDispose = f; } };
-  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
+  rt.pn = panelOkna(c, { root: rt.el, panel: box, strona: 'r', klucz: 'n', nazwa: t('Karta projektu'), pole: () => ({ getBoundingClientRect: () => { const r = rt.el.getBoundingClientRect(), g = rt.head.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: g.bottom, height: r.bottom - g.bottom }; } }), min: 240, max: 560, dom: 320, klawisz: 'n', aktywny: () => panelNTu(id) });
   panelNRysuj(id);
 }
 function panelNOtwarty(id) { const w = L.wins[id]; return !!w && panelNTu(id) && !!w.st?.panele?.n && !w.st.panele.n.zw; }
@@ -14101,7 +14157,8 @@ function winMenu(id, anchor, at) {
       : { label: pelnyTel === id ? t('Wróć do układu') : t('Na cały ekran'), icon: pelnyTel === id ? 'restore' : 'max', act: () => toggleMax(id) },
     bokTu(id) ? { label: bokOkna(id) ? t('Schowaj panel przy oknie') : t('Panel przy oknie'), desc: bokTwarze(id).map(x => x.nazwa).join(' · '), icon: 'info', hint: 'N', act: () => { if (bokOkna(id)) bokZamknij(id); else bokPrzelacz(id); } } : null,
     panelNTu(id) ? { label: panelNOtwarty(id) ? t('Schowaj panel z kartą') : t('Panel z kartą projektu'), icon: 'info', hint: 'N', act: () => panelNPrzelacz(id) } : null,
-    RT.get(id)?.pnT ? { label: RT.get(id).pnT.stan().zw ? t('Panel z lewej') : t('Schowaj panel z lewej'), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    RT.get(id)?.pnT ? { label: t(RT.get(id).pnT.stan().zw ? 'Pokaż panel: {0}' : 'Schowaj panel: {0}', RT.get(id).pnT.nazwa), icon: 'splitRow', hint: 'T', act: () => RT.get(id)?.pnT?.przelacz() } : null,
+    ...[RT.get(id)?.pnT, panelNOtwarty(id) ? RT.get(id)?.pn : null].filter(p => p && p.naDruga && !p.stan().zw).map(p => ({ label: t('{0}: na drugą stronę', p.nazwa), desc: t('albo chwyć pasek panelu i przenieś'), icon: p.strona() === 'l' ? 'arrowR' : 'arrowL', act: () => p.naDruga() })),
     // his 15 Dec 23:28: „przesuwać zamykać, minimalizować, tak jak z oknami”; minimizing is the same sleep as carrying it off
     !phone && w.type !== 'wybor' ? { label: t('Zminimalizuj'), desc: t('zaśnie przy najbliższej krawędzi; guzik tam je przywróci'), icon: 'minim', disabled: allIds().length < 2, act: () => { const naCalym = L.max === id; if (naCalym) toggleMax(id); sleepW(id, null, null, naCalym); } } : null,
     !phone ? (fl ? { label: t('Wstaw z powrotem do układu'), icon: 'dock', act: () => dock(id) }

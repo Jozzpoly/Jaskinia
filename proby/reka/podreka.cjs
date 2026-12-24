@@ -89,8 +89,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const nazwa = await p.evaluate(() => { const e = [...document.querySelectorAll('.wall2 .wc .wc-name, .wall2 .wc .wc-sname')].find(x => x.offsetWidth); const r = e.getBoundingClientRect(); return [r.x + Math.min(12, r.width / 2), r.y + r.height / 2]; });
   await p.mouse.click(nazwa[0], nazwa[1], { button: 'right' }); await p.waitForTimeout(400);
   const hm = await p.evaluate(() => { const m = [...document.querySelectorAll('.jk-menu')].filter(e => e.offsetWidth).pop(); return m ? m.innerText : ''; });
-  ok('H1 prawy klik na nazwie karty: w menu „Co pokazują karty: panel z lewej”', /Co pokazują karty: panel z lewej/.test(hm), hm.replace(/\s+/g, ' ').slice(0, 120));
-  if (/Co pokazują karty: panel z lewej/.test(hm)) { await p.locator('.jk-menu :text("Co pokazują karty: panel z lewej")').last().click(); await p.waitForTimeout(500); }
+  ok('H1 prawy klik na nazwie karty: w menu „Co pokazują karty: skład kart”', /Co pokazują karty: skład kart/.test(hm), hm.replace(/\s+/g, ' ').slice(0, 120));
+  if (/Co pokazują karty: skład kart/.test(hm)) { await p.locator('.jk-menu :text("Co pokazują karty: skład kart")').last().click(); await p.waitForTimeout(500); }
   const tOtw = async () => p.evaluate(() => { const t = document.querySelector('.wall-wrap > .wpn-l'); return !!t && !t.classList.contains('zw') && t.getBoundingClientRect().width > 150; });
   ok('H2 wybór otwiera panel T z lewej', await tOtw());
   // I. T nad ścianą bez klikania chowa panel; widok „wszystko” zostaje cały

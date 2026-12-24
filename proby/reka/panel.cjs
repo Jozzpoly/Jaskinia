@@ -58,7 +58,8 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   if (g0) {
     await p.evaluate((id) => document.querySelector(`section.win[data-id="${id}"] .b-pn`).click(), g0.id); await p.waitForTimeout(800);
     const g1 = await okno('^\\s*Gra');
-    ok('G1 okno gry: guzik ⓘ otwiera obok gry kartę jej projektu', g1.pn && g1.pn.w >= 240 && g1.body < g0.body - 200, JSON.stringify([g0.body, g1.body, g1.pn]));
+    const bok = await p.evaluate(() => { const e = [...document.querySelectorAll('section.win.przy')].find(x => x.offsetWidth); return e && [e.dataset.type, Math.round(e.getBoundingClientRect().width)]; }); // od 22 XII panel przy grze jest oknem przyklejonym do jej boku (50b-przy-oknie.js), nie panelem N
+    ok('G1 okno gry: guzik ⓘ otwiera panel przyklejony do boku gry (dla JV są to jego suwaki)', bok && bok[1] >= 240, JSON.stringify([g0.body, g1.body, bok]));
   } else ok('G1 okno gry stoi', false);
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 200));
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);
