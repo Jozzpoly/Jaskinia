@@ -137,6 +137,11 @@ async function oknoPlikWez(e, id) {
    asks him itself, each time, because whoever may see the scene may take the file. It lies where the scene lies. A guest of this page leaves nothing here */
 const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
 const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+async function plikDoDomu(u8, nazwa, gdzie = { obszar: null }) { // one file of his into the house; gives its id. Only after his yes: whoever may see the house may take it
+  const op = uid('plik-dom-').replace(/[^A-Za-z0-9_-]/g, ''), wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
+  const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: u8 });
+  return (await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa, tresc: z.zapis, typ: oknoTypPliku(u8), rozmiar: u8.length } }) })).rzecz;
+}
 async function oknoWgraj(e, d) {
   const odp = (ok, x) => liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) });
   const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
@@ -151,9 +156,7 @@ async function oknoWgraj(e, d) {
     const p = ZYWE.get(e.zywa), gdzie = p && p.dom ? await fetch(new URL('/api/srodowisko/rzecz?id=' + p.dom.id, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => r.json()).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : {})) : {}, id = [];
     for (const q of l) {
       if (!q) { id.push(null); continue; }
-      const op = uid('okno-plik-').replace(/[^A-Za-z0-9_-]/g, ''), typ = oknoTypPliku(q.u8), wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
-      const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: q.u8 }), r = await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa: q.nazwa, tresc: z.zapis, typ, rozmiar: q.u8.length } }) });
-      OKNO_PLIKI.set((e.gosc && e.gosc.id) + ':' + r.rzecz, Promise.resolve({ typ, bajty: q.u8.buffer })); id.push(r.rzecz);
+      const rz = await plikDoDomu(q.u8, q.nazwa, gdzie); OKNO_PLIKI.set((e.gosc && e.gosc.id) + ':' + rz, Promise.resolve({ typ: oknoTypPliku(q.u8), bajty: q.u8.buffer })); id.push(rz);
     }
     logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy)); odp(true, id);
   } catch (err) { odp(false, t('dom nie przyjął pliku: {0}', String(err && err.message || err).slice(0, 160))); } finally { e.wgrywa = false; focusGame(e.id); }

@@ -574,9 +574,9 @@ function renderMaterialy(box, c) {
   // a whole folder at once (Blockbench's saves): its models with their pictures; files of other kinds are not read
   const dirIn = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: '', class: 'mt-dirin' });
   const dirB = h('button', { class: 'jk-tb mt-add', type: 'button', title: t('Dodaj cały folder: modele z ich teksturami, reszta plików nie jest czytana'), onclick: () => dirIn.click() }, icon('t_folder', 12), h('span', { text: t('Folder') }));
-  const repoBox = h('section', { class: 'mt-repo' });
-  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, repoBox,
-    h('p', { class: 'mt-note', text: t('Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
+  const repoBox = h('section', { class: 'mt-repo' }), domBox = h('section', { class: 'mt-repo mt-dom' }); let rysujDom = null; // the same library in the house (57c)
+  const side = h('div', { class: 'mt-side' }, h('div', { class: 'mt-head' }, h('b', { text: t('Materiały') }), count, dirB, addB, input, dirIn), grid, domBox, repoBox,
+    h('p', { class: 'mt-note', text: t(hasMiejsce() ? 'Upuść model w dowolne miejsce Jaskini, a trafi tutaj, do tej przeglądarki. Ten sam plik z nową treścią to nowa wersja, nie podmiana.' : 'Pliki zostają w tej przeglądarce. Upuść model w dowolne miejsce Jaskini, a trafi tutaj. Ten sam plik z nową treścią to nowa wersja, nie podmiana.') }));
   const root = h('div', { class: 'mt' }, view, side);
   box.append(h('div', { class: 'mt-c' }, root));
 
@@ -634,6 +634,7 @@ function renderMaterialy(box, c) {
     empty.hidden = !!items.length;
     if (!items.length) drawEmpty();
     drawRepo(items);
+    if (rysujDom) rysujDom(); else rysujDom = matDomPas(domBox, sel, say);
   }
   function drawEmpty() {
     empty.replaceChildren(h('div', { class: 'mt-empty-in' },

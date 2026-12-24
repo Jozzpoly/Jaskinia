@@ -79,7 +79,7 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';    dodatki pod ścieżkami z dokumentacji three.js; które są: worker/biblioteki.mjs
   import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…)
   const plik = await jk.plik('<id>');                                        plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
-  import { model, czesci } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik))
+  import { model, czesci, wDomu } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik)); { kosci: true } oddaje kości po nazwach z Blockbencha; wDomu() mówi, które jego modele leżą w domu
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
 Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
 

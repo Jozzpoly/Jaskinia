@@ -2,6 +2,7 @@
 //   const o = await model(plik)                      File, Blob z jk.plik(id) albo ArrayBuffer; wraca THREE.Group w metrach (16 pikseli Blockbencha to 1 m)
 //   const o = await model(plik, { czesc: 'wheels/big_wheel' })   sama ta grupa z jego pliku
 //   const o = await model(plik, { kosci: true })     z kośćmi z pliku: o.getObjectByName('Socket_WheelCenter').position…, żeby amortyzator się ściskał, a wahacz chodził
+//   await wDomu()                                   które jego modele leżą w domu: [{ id, nazwa, rozmiar }]; plik bierzesz słowem jk.plik(id)
 //   await czesci(plik)                               z czego da się wybierać: [{ czesc, nazwa, rozmiar: [x, y, z], bryl }]
 // Bierze .bbmodel prosto z zapisu Blockbencha, .glb, .gltf (jeden plik) i .obj. Bryły o tym samym materiale wracają złączone, więc koło ze stu kostek to
 // jedno, dwa rysowania. o.userData: { rodzaj, braki (obrazki, których w pliku nie było), animacje, gniazda: { nazwa: [x, y, z] } } (kości i puste grupy z pliku).
@@ -39,6 +40,7 @@ function polka(o, wezly = null) {
   return l;
 }
 export async function czesci(plik) { const { o, wezly } = await wczytaj(plik); return polka(o, wezly).map(([czesc, x]) => ({ czesc, nazwa: x.name, rozmiar: pudlo(x).getSize(new THREE.Vector3()).toArray(), bryl: bryl(x) })); }
+export async function wDomu() { const d = await globalThis.jk.pytaj('read', { what: 'spis', rodzaj: 'plik/1' }); return (d.rzeczy || []).filter((r) => ROZSZERZENIA.test(r.cechy?.nazwa || '')).map((r) => ({ id: r.id, nazwa: r.cechy.nazwa.replace(/\.[^.]+$/, '').replace(/_/g, ' '), rozmiar: r.cechy.rozmiar })); }
 /* bryły o tym samym materiale w jedną siatkę, w miejscu, w którym stoją */
 function zlacz(o) {
   const wg = new Map(); o.updateMatrixWorld(true);
