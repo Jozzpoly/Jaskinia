@@ -89,7 +89,8 @@ function rzCzytajKanal(id, { starsze = false } = {}) {
     const dopisz = (lista) => {
       for (const s of lista || []) if (s && typeof s.id === 'string' && s.cechy && typeof s.cechy.tresc === 'string' && !s.odlozone) {
         RZ.slowa.set(s.id, s);
-        if (starsze) RZ.doczytane.set(s.id, s);
+        RZ.doczytane.set(s.id, s);
+        if (RZ.doczytane.size > 4000) RZ.doczytane.delete(RZ.doczytane.keys().next().value);
       }
     };
     dopisz(d.slowa);

@@ -882,28 +882,33 @@ export class Srodowisko {
   }
 
   // Reakcje (slowo/1 z reakcja: true) dla wskazanych słów, oczami czytającego, po indeksie odniesienia_cel_cecha.
-  reakcjeDla(ids, { dla = undefined } = {}) {
+  reakcjeDla(ids, { dla = undefined, limit = 500 } = {}) {
     const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 250);
     if (!lista.length) return [];
+    const max = Math.max(1, Math.min(1000, Number.isInteger(limit) && limit > 0 ? limit : 500));
     const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
     return this.q(
-      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'odpowiada_na' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) = 1${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono ASC, r.id ASC`,
-      JSON.stringify(lista), ...par,
+      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'odpowiada_na' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) = 1${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono ASC, r.id ASC LIMIT ?`,
+      JSON.stringify(lista), ...par, max,
     ).map((x) => this._zWiersza(x));
   }
 
   // Liczba słów (bez reakcji i bez odłożonych) oraz najnowsze słowo dla listy kanałów/rzeczy, oczami czytającego.
+  // Porcjowane po 200 id (sufit 1000), więc >199 kanałów nie gubi ani ogona listy, ani rozmowy „Wszyscy”.
   statystykiKanalow(ids, { dla = undefined } = {}) {
-    const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 200);
+    const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 1000);
     const wynik = Object.fromEntries(lista.map((id) => [id, { ile_slow: 0, ostatnie: null }]));
     if (!lista.length) return wynik;
     const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
     const filtr = war.map((x) => ' AND ' + x).join('');
-    for (const w of this.q(
-      `SELECT o.cel AS cel, COUNT(DISTINCT r.id) AS ile FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} GROUP BY o.cel`,
-      JSON.stringify(lista), ...par,
-    )) {
-      if (wynik[w.cel]) wynik[w.cel].ile_slow = Number(w.ile) || 0;
+    for (let i = 0; i < lista.length; i += 200) {
+      const porcja = lista.slice(i, i + 200);
+      for (const w of this.q(
+        `SELECT o.cel AS cel, COUNT(DISTINCT r.id) AS ile FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} GROUP BY o.cel`,
+        JSON.stringify(porcja), ...par,
+      )) {
+        if (wynik[w.cel]) wynik[w.cel].ile_slow = Number(w.ile) || 0;
+      }
     }
     for (const id of lista) {
       if (!wynik[id].ile_slow) continue;

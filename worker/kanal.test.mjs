@@ -296,3 +296,71 @@ test('KN8. MCP wystawia jaskinia_kanaly i jaskinia_kanal z pełnym obiegiem odcz
   assert.equal(str.slowa.length, 1);
   assert.equal(str.slowa[0].cechy.tresc, 'Hej przez MCP');
 });
+
+test('KN9. granice skali (druga linia Muse): reakcjeDla ma twardy LIMIT, a statystykiKanalow >199 kanałów nie gubią ogona ani „Wszyscy”', async () => {
+  const s = await swiat();
+  const repo = (await ruchOk(s, 'jozz', {
+    op: 'kn9-repo-0001',
+    co: 'poloz',
+    rodzaj: 'repo/1',
+    cechy: { pelna_nazwa: 'jozz/jaskinia', nazwa: 'Jaskinia', adres: 'https://github.com/jozz/jaskinia', stan_na: '2026-12-24' },
+  })).rzecz;
+  const slWsz = (await ruchOk(s, 'jozz', {
+    op: 'kn9-wsz-0001',
+    co: 'poloz',
+    rodzaj: 'slowo/1',
+    cechy: { tresc: 'Słowo w rozmowie Wszyscy', dotyczy: [repo] },
+  })).rzecz;
+
+  // 205 kanałów: ostatni (ZZ-204) i „Wszyscy” muszą dostać pełne statystyki mimo >200 id
+  let ostatniKanal = null;
+  for (let i = 0; i < 205; i++) {
+    const k = await ruchOk(s, 'jozz', {
+      op: `kn9-kan-${String(i).padStart(4, '0')}`,
+      co: 'poloz',
+      rodzaj: 'kanal/1',
+      cechy: { nazwa: `ZZ-${String(i).padStart(3, '0')}`, kategoria: 'Skala' },
+    });
+    ostatniKanal = k.rzecz;
+  }
+  const slOst = (await ruchOk(s, 'agent-a', {
+    op: 'kn9-ost-0001',
+    co: 'poloz',
+    rodzaj: 'slowo/1',
+    cechy: { tresc: 'W 205. kanale', dotyczy: [ostatniKanal] },
+  })).rzecz;
+
+  const d = await (await zad(s, '/api/srodowisko/kanaly', { kto: 'agent-a' })).json();
+  assert.equal(d.ok, true);
+  assert.equal(d.kanaly.length, 205);
+  assert.equal(d.wszyscy.id, repo);
+  assert.equal(d.wszyscy.ile_slow, 1, '„Wszyscy” nie ginie powyżej 199 kanałów');
+  assert.equal(d.wszyscy.ostatnie.id, slWsz);
+  const k205 = d.kanaly.find((x) => x.id === ostatniKanal);
+  assert.equal(k205.ile_slow, 1, '205. kanał ma pełne statystyki dzięki porcjowaniu po 200');
+  assert.equal(k205.ostatnie.id, slOst);
+
+  // reakcjeDla z twardym limitem (domyślnym 500 i jawnym parametrem limit)
+  for (let r = 0; r < 12; r++) {
+    await ruchOk(s, 'agent-b', {
+      op: `kn9-reak-${String(r).padStart(4, '0')}`,
+      co: 'poloz',
+      rodzaj: 'slowo/1',
+      cechy: { tresc: '👍', dotyczy: [ostatniKanal], odpowiada_na: slOst, reakcja: true },
+    });
+  }
+  assert.equal(s.reakcjeDla([slOst], { limit: 5 }).length, 5, 'reakcjeDla respektuje jawny limit');
+  assert.equal(s.reakcjeDla([slOst], { limit: 9999 }).length, 12, 'reakcjeDla nie zwraca więcej niż istnieje');
+  // Sprawdź też twardy sufit SQL LIMIT w planie / wykonaniu dla domyślnego 500
+  for (let r = 12; r < 510; r++) {
+    await ruchOk(s, 'agent-b', {
+      op: `kn9-reak-${String(r).padStart(4, '0')}`,
+      co: 'poloz',
+      rodzaj: 'slowo/1',
+      cechy: { tresc: '🔥', dotyczy: [ostatniKanal], odpowiada_na: slOst, reakcja: true },
+    });
+  }
+  assert.equal(s.reakcjeDla([slOst]).length, 500, 'domyślny LIMIT w reakcjeDla tnie na 500');
+  const poHttp = await (await zad(s, `/api/srodowisko/kanal?id=${ostatniKanal}`, { kto: 'agent-a' })).json();
+  assert.equal(poHttp.reakcje.length, 500, 'GET /api/srodowisko/kanal nie zwraca nieograniczonej liczby reakcji');
+});

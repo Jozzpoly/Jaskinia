@@ -482,7 +482,7 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
         return por(a.cechy.nazwa, b.cechy.nazwa) || (a.id < b.id ? -1 : 1);
       });
       const wszyscyId = rozmowaWszystkich(w);
-      const stat = w.statystykiKanalow([...kanaly.map((k) => k.id), ...(wszyscyId ? [wszyscyId] : [])]);
+      const stat = w.statystykiKanalow([...(wszyscyId ? [wszyscyId] : []), ...kanaly.map((k) => k.id)]);
       const wszystkiePrzyp = [...new Set(kanaly.flatMap((k) => (Array.isArray(k.cechy.przypiete) ? k.cechy.przypiete : [])))];
       const widocznePrzyp = w.rzeczyWiele(wszystkiePrzyp);
       const lista = kanaly.map((k) => {
