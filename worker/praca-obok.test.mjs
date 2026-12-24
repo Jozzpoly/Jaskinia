@@ -94,3 +94,7 @@ test('PO7. cztery wersje oddają układ dokładnie taki, jaki był, jakkolwiek z
   }
   const y = czworka({ plywa: { id: 'gra', x: 0.2, y: 0.1, w: 0.4, h: 0.6, anchor: null } }); y.L.wins.gra.st.wraca.plywa = { x: 'NaN', y: null, w: 1e999, h: 0.5 }; for (const o of ['b', 'c', 'd']) m.closeWin(y.L, o); assert.ok(['x', 'y', 'w', 'h'].every((k) => Number.isFinite(y.L.floats[0][k])), 'okno pływające zostaje tam, gdzie jest');
 });
+
+test('PO-S. auto, które stoi na cudzej mapie jako drugiej scenie, nie znika z niej przy sprzątaniu cieni; okno, które jej nie trzyma, znika', () => {
+  const s = stol({ e: ['mapa', { nazwa: 'Wyspa' }], a: ['auto', { nazwa: 'Auto' }], b: ['inne', { nazwa: 'B' }] }); s.LIVE.get('a').sceny = new Map([['mapa', 'ramka']]); s.p('mapa').miejsca.set('a', { x: 1 }).set('b', { x: 2 }).set('e', { x: 3 }); s.zywaCienie(); assert.deepEqual([...s.p('mapa').miejsca.keys()], ['a', 'e']);
+});

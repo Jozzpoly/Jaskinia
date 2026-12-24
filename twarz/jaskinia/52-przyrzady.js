@@ -514,7 +514,7 @@ async function restartLive(e) {
     const g = guestNow(e.gosc.id), rt = RT.get(e.id);
     if (rt && (g === null || (g && g.url !== e.url))) { rt.key = null; refreshWin(e.id); return; } // a window in another layout is drawn when he comes back to it
   }
-  e.navT = Date.now(); e.frame.src = ramkaGoscia(e.url);
+  e.navT = Date.now(); e.sceny = null; e.frame.src = ramkaGoscia(e.url); // the tool asks for its other scenes anew
 }
 /* "Zacznij od czysta": what this window remembers of the tool's work steps aside and the tool starts again; "Cofnij" in the
    word that follows brings the work back the same way. Nothing is thrown away under the hand. */

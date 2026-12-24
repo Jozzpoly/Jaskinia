@@ -730,12 +730,6 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
   .jk .kataster .ktools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .jk .kataster .ktools .ksearch { grid-column: 1 / -1; } .jk .kataster .ktools .ksel { display: grid; gap: 2px; justify-items: stretch; } .jk .kataster .ktools .ksel select { width: 100%; min-width: 0; text-overflow: ellipsis; }
   .jk .vers-l .vr-a { max-width: none; } .jk .vers-l .vr-n { white-space: normal; }
-  /* the sentence about a game stands whole, under its sign, name and button and at the full width of the tile; the sign is smaller, so that the list stays a list */
-  .jk .play-tile { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; padding-block: 10px; } .jk .play-tile .pt-sig .sig { width: 38px !important; height: 38px !important; }
-  .jk .play-tile .pt-meta { display: contents; } .jk .play-tile .pt-sig { grid-area: 1 / 1 / span 2; } .jk .play-tile .pt-play { grid-area: 1 / 3 / span 2; }
-  .jk .play-tile .pt-name { grid-area: 1 / 2 / span 2; align-self: center; } .jk .play-tile:has(.pt-ver) .pt-name { grid-area: 1 / 2; align-self: end; } .jk .play-tile .pt-ver { grid-area: 2 / 2; }
-  .jk .play-tile .pt-sense { grid-area: 3 / 1 / auto / -1; margin-top: 6px; -webkit-line-clamp: 6; }
-}
 }
 @container win (max-width: 760px) {
   .jk .kataster .fam { padding-top: 12px; }
@@ -748,7 +742,28 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .feed-sum { justify-content: flex-start; }
 .jk .play-sec { padding-block: 12px 16px; }
 .jk .play-sec .sec-h { display: none; }
-.jk .plays { margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+/* the games as a list of films (24 Dec): the picture on the left with „Zagraj” on it, the name and the whole sentence beside; in a wide window a wall of pictures.
+   A game without a picture keeps its sign in the same frame, so the list keeps its edges. */
+.jk .plays { margin-top: 0; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.jk .play-tile { grid-template: auto 1fr / minmax(132px, 41%) minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 8px 10px 8px 8px; }
+.jk .play-tile::before { display: none; }
+.jk .play-tile .pt-sig { grid-area: 1 / 1; position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: var(--plate-3); box-shadow: inset 0 -3px 0 var(--tile-heat); }
+.jk .play-tile .pt-sig .kadr-gry { position: absolute; inset: 0; }
+.jk .play-tile .pt-play { grid-area: 1 / 1; align-self: end; justify-self: start; position: relative; z-index: 1; margin: 6px; padding: 4px 10px 4px 7px; border-color: transparent; background: rgb(14 17 28 / .78); color: #f1f3f9; }
+@container win (max-width: 639.98px) { /* on a small picture the sign alone; the word unfolds under the hand (it stays in the page for a reader) */
+  .jk .play-tile .pt-play { gap: 0; padding: 6px; font-size: 0; transition: background .15s, color .15s, font-size .15s, gap .15s, padding .15s; }
+  .jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { gap: 6px; padding: 5px 10px 5px 7px; font-size: 12.5px; }
+}
+.jk .play-tile .pt-play:hover, .jk .play-tile .pt-play:focus-visible, .jk .play-tile .pt-sig:hover ~ .pt-play { background: linear-gradient(180deg, var(--h4), var(--h3)); color: var(--heat-text-hot); }
+.jk .play-tile .pt-play svg { width: 16px; height: 16px; }
+.jk .play-tile .pt-meta { grid-area: 1 / 2 / span 2; gap: 3px; padding-top: 1px; } .jk .play-tile .pt-sense { -webkit-line-clamp: 6; }
+@container win (min-width: 640px) {
+  .jk .plays { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .jk .play-tile { grid-template: auto auto / minmax(0, 1fr); align-content: start; padding: 0 0 12px; }
+  .jk .play-tile .pt-sig { border-radius: 0; } .jk .play-tile .pt-sig .sig { width: 84px; height: 84px; }
+  .jk .play-tile .pt-play { margin: 10px; padding: 6px 13px 6px 10px; }
+  .jk .play-tile .pt-meta { grid-area: 2 / 1; padding: 11px 14px 0; }
+}
 .jk .pt-name { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .jk .pt-when, .jk .pt-sense { overflow-wrap: break-word; }
 .jk .seismo-wrap { padding-top: 12px; }
@@ -758,6 +773,13 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .view.repo .card-h { padding-top: 16px; grid-template-columns: clamp(64px, 15cqw, 148px) minmax(0, 1fr); gap: clamp(12px, 3cqw, 26px); }
 .jk .view.repo .card-h > .sig { width: clamp(64px, 15cqw, 148px) !important; height: auto !important; aspect-ratio: 1; }
 .jk .view.repo .card-h h1 { font-size: clamp(28px, 7cqw, 72px); }
+/* the picture of the game in the card's corner: the name and the buttons flow beside it, versions and sentences go under it at full width */
+.jk .karta-kadr { float: right; position: relative; display: block; width: clamp(132px, 37cqw, 420px); aspect-ratio: 16 / 9; margin: 0 0 14px 18px; border-radius: 10px; overflow: hidden; background: var(--plate-3); box-shadow: 0 0 0 1px var(--rule); transition: box-shadow .2s, transform .2s; }
+.jk .karta-kadr:hover, .jk .karta-kadr:focus-visible { box-shadow: 0 0 0 2px var(--link), 0 14px 34px -16px var(--glow); }
+.jk .karta-kadr .kadr-gry { position: absolute; inset: 0; } .jk a.karta-kadr::after { display: none; }
+.kadr-znak { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(14 17 28 / .72); color: #f1f3f9; } .kadr-znak svg { width: 16px; height: 16px; }
+.karta-kadr:hover .kadr-znak { background: var(--h4); color: var(--heat-text-hot); }
+.jk .view.repo .card-h .vers, .jk .view.repo .card-h .sense { clear: both; }
 .jk .forest-scroll { max-height: none; }
 .jk .changes { margin-top: 0; }
 .jk-map { display: grid; gap: 8px; align-content: start; }
@@ -1569,9 +1591,10 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-wkp { position: absolute; left: 0; top: 4px; font-size: 9.5px; line-height: 12px; color: var(--cichy); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 .jk .prz-wk:not([hidden]) ~ .prz-stopka { margin-top: 0; }
 /* obraz najnowszej wersji (15 XII): okno do jego świata w wolnym miejscu rzeczy, nad rytmem i stopką */
-.jk .prz-obraz { flex: none; margin-top: auto; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
+.jk .prz-obraz { position: relative; flex: none; margin-top: auto; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, currentColor 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
 .jk .prz-obraz:not([hidden]) ~ .prz-wk, .jk .prz-obraz:not([hidden]) ~ .prz-stopka { margin-top: 0; }
 .jk .prz-obraz > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.jk .prz-obraz > .kadr-film { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; } .jk .prz-obraz > .kadr-film.idzie { opacity: 1; }
 .jk .prz-wks { width: 100%; height: 100%; display: block; }
 .jk .prz-wks .os { fill: currentColor; opacity: .18; }
 /* rytm (11 XII): linia w tuszu płyty, pole pod nią ledwie widać; grubość linii nie zależy od rozmiaru rzeczy */
