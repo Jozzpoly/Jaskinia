@@ -11,7 +11,7 @@
 const DOM = /^[0-9a-z]{26}$/, KLUCZ = /^d:[0-9a-z]{6,24}$/;
 const obiekt = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 const czysto = (s, n) => (typeof s === 'string' ? s.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
-export const NAJWIECEJ_POLOZONYCH = 300, NAJDLUZSZA_KARTECZKA = 4000, TONY_KARTECZKI = 5;
+export const NAJWIECEJ_W_TECZCE = 120, NAJWIECEJ_POLOZONYCH = 300, NAJDLUZSZA_KARTECZKA = 4000, TONY_KARTECZKI = 5;
 export const nowyKlucz = () => 'd:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
 export const jestPolozona = (id) => KLUCZ.test(String(id));
 // ile zajmuje świeżo położona rzecz, w pikselach przy przybliżeniu 1
@@ -30,6 +30,7 @@ export function czystyWpis(x) {
   if (w.r === 'rzecz') return DOM.test(w.id || '') && /^[a-z]{2,24}$/.test(w.k || '') ? { r: 'rzecz', id: w.id, k: w.k, ...imie } : null;
   if (w.r === 'gra') return /^[\w.-]{1,100}$/.test(w.repo || '') ? { r: 'gra', repo: w.repo, ...imie } : null;
   if (w.r === 'link') { const url = adresLinku(w.url); return url ? { r: 'link', url, ...imie } : null; }
+  if (w.r === 'teczka') return { r: 'teczka', w: [...new Set((Array.isArray(w.w) ? w.w : []).filter((id) => typeof id === 'string' && (DOM.test(id) || KLUCZ.test(id))))].slice(0, NAJWIECEJ_W_TECZCE), ...(w.auto && !moja ? { auto: 1 } : {}), ...imie };
   if (w.r === 'notatka') { const tekst = typeof w.tekst === 'string' ? w.tekst.replace(/\r\n?/g, '\n').replace(/[^\P{C}\n\t]/gu, '').slice(0, NAJDLUZSZA_KARTECZKA) : ''; return tekst.trim() ? { r: 'notatka', tekst, ...(Number.isInteger(w.ton) && w.ton > 0 && w.ton < TONY_KARTECZKI ? { ton: w.ton } : {}) } : null; }
   return null;
 }
@@ -51,16 +52,38 @@ export function zPolozonymi(dane, regula, opisz = null) {
   const U = obiekt(regula && regula.ukryte), D = obiekt(regula && regula.dodane), klucze = Object.keys(D).filter((id) => KLUCZ.test(id)).slice(0, NAJWIECEJ_POLOZONYCH);
   if (!klucze.length && !Object.keys(U).length) return dane;
   const projekty = dane.rzeczy || [], miara = (m, x) => Math.max(1, srodkowa(projekty.map((r) => Number(obiekt(r.miary)[m]) || 0)) * x), znane = Object.keys(obiekt(projekty[0] && projekty[0].miary));
-  const polozone = klucze.map((id) => { const w = czystyWpis(D[id]); if (!w) return null; const o = obiekt(opisz && opisz(w)); return { nazwa: w.moja || w.n || (w.r === 'notatka' ? pierwszyWiersz(w.tekst) : id), opis: '', ...o, id, rodzina: '', dodane: w, zycie: null, miary: Object.fromEntries(znane.map((m) => [m, miara(m, w.r === 'notatka' ? 0.5 : 1)])) }; }).filter(Boolean);
-  return { ...dane, rzeczy: [...projekty.filter((r) => !Object.hasOwn(U, r.id)), ...polozone] };
+  // Teczka zabiera z pulpitu to, co w niej leży (projekt albo położoną rzecz, ale nie drugą teczkę); każda rzecz jest w jednej, pierwszej, która ją ma
+  const wpisy = new Map(klucze.map((id) => [id, czystyWpis(D[id])]).filter(([, w]) => w)), wT = wTeczkach(wpisy), poId = new Map(projekty.map((r) => [r.id, r]));
+  const polozone = klucze.map((id) => { const w = wpisy.get(id); if (!w) return null; const o = obiekt(opisz && opisz(w)); return { nazwa: w.moja || w.n || (w.r === 'notatka' ? pierwszyWiersz(w.tekst) : id), opis: '', ...o, id, rodzina: '', dodane: w, zycie: null, miary: Object.fromEntries(znane.map((m) => [m, miara(m, w.r === 'notatka' ? 0.5 : 1)])) }; }).filter(Boolean);
+  for (const r of polozone) poId.set(r.id, r);
+  for (const r of polozone) if (r.dodane.r === 'teczka') { r.zawartosc = [...wT].filter(([, t]) => t === r.id).map(([id]) => poId.get(id)).filter((x) => x && !Object.hasOwn(U, x.id)); if (!r.dodane.moja && !r.dodane.n) r.nazwa = 'Teczka'; }
+  return { ...dane, rzeczy: [...projekty.filter((r) => !Object.hasOwn(U, r.id)), ...polozone].filter((r) => !wT.has(r.id)) };
 }
-
+// id rzeczy -> teczka, w której leży
+export function wTeczkach(wpisy) {
+  const M = wpisy instanceof Map ? wpisy : new Map(Object.entries(obiekt(wpisy)).map(([id, w]) => [id, czystyWpis(w)])), wyn = new Map(), teczka = (id) => { const w = M.get(id); return !!w && w.r === 'teczka'; };
+  for (const [t, w] of M) if (w && w.r === 'teczka') for (const id of w.w) if (!wyn.has(id) && !teczka(id)) wyn.set(id, t);
+  return wyn;
+}
 const bezPustych = (R, klucze) => { for (const k of klucze) if (R[k] && !(Array.isArray(R[k]) ? R[k] : Object.keys(R[k])).length) delete R[k]; return R; };
+// do teczki i z teczki: zmienia się tylko spis w teczkach; miejsce rzeczy na pulpicie zostaje w zapisie, więc wraca tam, skąd weszła
+const zeSpisami = (regula, f) => ({ ...(regula || {}), dodane: Object.fromEntries(Object.entries(obiekt(regula && regula.dodane)).map(([k, w]) => { if (!w || w.r !== 'teczka') return [k, w]; const stare = Array.isArray(w.w) ? w.w : [], nowe = f(k, stare); if (nowe === stare) return [k, w]; const { auto: _a, ...bezZnaku } = w; return [k, { ...bezZnaku, w: nowe }]; })) }); // ręka w środku: teczka przestaje być zrobiona przez wzór
+export function doTeczki(regula, ids, teczka) {
+  const D = obiekt(regula && regula.dodane); if (!D[teczka] || D[teczka].r !== 'teczka') return regula; const wchodzi = [...new Set(ids)].filter((id) => id !== teczka && !(D[id] && D[id].r === 'teczka')); if (!wchodzi.length) return regula;
+  return zeSpisami(regula, (k, w) => { const bez = w.filter((id) => !wchodzi.includes(id)); return k === teczka ? [...bez, ...wchodzi] : bez.length === w.length ? w : bez; });
+}
+export const zTeczki = (regula, ids) => zeSpisami(regula, (_k, w) => { const bez = w.filter((id) => !ids.includes(id)); return bez.length === w.length ? w : bez; });
+// Wzór układa projekty, więc teczki rozpakowuje: `ktore` mówi, które znikają. Ich zawartość wraca na pulpit, a teczka zostaje w poprzednim układzie.
+export const bezTeczek = (regula, ktore = () => true) => { const D = obiekt(regula && regula.dodane), ida = Object.keys(D).filter((k) => obiekt(D[k]).r === 'teczka' && ktore(D[k])); if (!ida.length) return regula; return bezPustych({ ...regula, dodane: Object.fromEntries(Object.entries(D).filter(([k]) => !ida.includes(k))) }, ['dodane']); };
+export const wTeczce = (regula, teczka) => { const w = czystyWpis(obiekt(regula && regula.dodane)[teczka]); return w && w.r === 'teczka' ? w.w : []; };
+
 export const polozW = (regula, id, wpis) => { const w = czystyWpis(wpis); return w ? { ...(regula || {}), dodane: { ...obiekt(regula && regula.dodane), [id]: w } } : regula; };
 // Zdjęte: położona rzecz znika z układu razem ze śladami po niej, a projekt zostaje w danych i pamięta swoje miejsce, więc wraca tam, skąd zszedł.
 export function zdejmijZ(regula, ids) {
   const R = { ...(regula || {}) }, D = { ...obiekt(R.dodane) }, U = { ...obiekt(R.ukryte) }, znikaja = new Set();
-  for (const id of ids) if (Object.hasOwn(D, id)) { delete D[id]; znikaja.add(id); } else if (!KLUCZ.test(id)) U[id] = 1;
+  const ze = [...new Set(ids.flatMap((id) => (obiekt(D[id]).r === 'teczka' ? [id, ...wTeczce(regula, id)] : [id])))];
+  for (const id of ze) if (Object.hasOwn(D, id)) { delete D[id]; znikaja.add(id); } else if (!KLUCZ.test(id)) { U[id] = 1; znikaja.add('t:' + id); }
+  for (const [k, w] of Object.entries(D)) if (w && w.r === 'teczka' && Array.isArray(w.w) && w.w.some((id) => znikaja.has(id) || znikaja.has('t:' + id))) D[k] = { ...w, w: w.w.filter((id) => !znikaja.has(id) && !znikaja.has('t:' + id)) };
   R.dodane = D; R.ukryte = U;
   for (const k of ['rodziny', 'wagi']) if (R[k]) R[k] = Object.fromEntries(Object.entries(R[k]).filter(([id]) => !znikaja.has(id)));
   for (const k of ['wierzch', 'spod']) if (Array.isArray(R[k])) R[k] = R[k].filter((id) => !znikaja.has(id));

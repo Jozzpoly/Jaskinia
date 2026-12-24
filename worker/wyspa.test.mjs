@@ -6,8 +6,9 @@ import { BIBLIOTEKI, mapaBibliotek } from './biblioteki.mjs';
 
 const P = (s) => new URL('../public' + s, import.meta.url).href;
 registerHooks({ resolve: (n, k, dalej) => (BIBLIOTEKI[n] ? { url: P(BIBLIOTEKI[n]), shortCircuit: true } : dalej(n, k)) }); // ta sama mapa nazw, którą dostaje strona narzędzia
-const plotno = { fillRect() {}, set fillStyle(x) {} }; globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => plotno }) };
-const { wyspa, WYSEPKA, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
+const plotno = new Proxy({}, { get: () => () => {}, set: () => true }); // płótno, które przyjmuje wszystko i nic nie rysuje
+ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => plotno }) };
+const { wyspa, WYSEPKA, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, zdejmijKlocek, polozKlocek, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
 
 // mała wymyślona mapa: 12 na 12, trawa na dwóch klockach ziemi; przez środek rzeka (jeden klocek piasku pod wodą), nad nią most w poziomie drogi
 const N = 12, mapka = (d = () => null) => { const k = {}; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) k[x + ',' + y] = d(x, y) ?? (x === 6 ? 'pw' : 'zzt'); return { format: 'mapa-klockow/2', rozmiar: N, kolumny: k }; };
@@ -60,7 +61,52 @@ test('WY7. mapa z pracy: wybrana, a gdy jej nie ma albo się nie otwiera, pierws
     globalThis.jk = domy({}, []); const pusty = await wyspa({ scena: new THREE.Scene() }).zPracy(ma({})); assert.equal(pusty.mapa.n, WYSEPKA.rozmiar); assert.ok(pusty.teren(pusty.start.x, pusty.start.z) > WODA + 1 && pusty.rzeczy.length > 3);
   } finally { globalThis.jk = dawne; }
 });
+test('WY10. gra bez mapy stoi na piachu próbnym; mapa wybrana w pracy i zdjęta z niej wchodzi i schodzi w biegu', async () => {
+  const dawne = globalThis.jk, A = '0'.repeat(25) + 'a', B = '0'.repeat(25) + 'b', ma = (stan) => { const s = new Set(); return { stan, kiedy: {}, tuByl: [], teraz: () => 0, na: (f) => s.add(f), nowy(x) { this.stan = x; for (const f of s) f(x); }, zamknij() { this.zamkniete = true; }, tu(x) { this.tuByl.push(x); }, naObecnych() {} }; }, chwila = () => new Promise((r) => setTimeout(r, 5));
+  try {
+    const mapy = { [A]: ma(mapka()) }, p = ma({ swiat: {} }), pytane = [], bledy = []; let wybor = 'piach'; p.zmien = (n, f) => { const s = structuredClone(p.stan); f(s); p.nowy(s); };
+    globalThis.jk = { praca: async ({ scena }) => { if (!mapy[scena]) throw new Error('nie ma ' + scena); return mapy[scena]; }, pytaj: async (co, d) => { pytane.push([co, d]); return co === 'menu' ? { wybrane: wybor } : co === 'read' ? { rzeczy: d.rodzaj === 'gosc/1' ? [{ id: 'g1', cechy: { nazwa: 'Edytor', czyta: ['mapa-klockow/2'] } }, { id: 'g2', cechy: { nazwa: 'Gra wyspy', czyta: ['mapa-klockow/2'] } }] : [{ id: A, cechy: { format: 'mapa-klockow/2', nazwa: 'Próbna', gosc: 'g1' } }] } : null; } };
+    const zmiany = [], W = wyspa({ scena: new THREE.Scene(), blad: (x, co) => bledy.push(co) }); assert.equal(W.gotowa, false); W.naZmiane((pierwsza, przed) => zmiany.push([pierwsza, przed && przed.ta, przed && przed.n, W.nazwa])); await W.zPracy(p, { bez: 'piach' });
+    assert.equal(W.mapa, null); assert.ok(W.gotowa); assert.equal(W.teren(0, 0), 0, 'pośrodku równo'); assert.ok(Math.max(...Array.from({ length: 24 }, (_, i) => W.teren(Math.cos(i) * 220, Math.sin(i) * 220))) > 3, 'dalej wzgórza'); assert.equal(W.naCzym(3, 3), 'p'); assert.deepEqual(zmiany, [[true, null, null, 'Piach']]);
+    p.nowy({ swiat: { mapa: A } }); await chwila(); assert.equal(W.praca, mapy[A]); assert.equal(W.mapa.n, N); assert.deepEqual(zmiany[1].slice(0, 3), [true, false, 0], 'inna ziemia to nowy start');
+    mapy[A].nowy(mapka((x, y) => (x === 9 && y === 9 ? 'zztttt' : null))); const [, przed] = [0, zmiany[2]]; assert.deepEqual(przed.slice(0, 3), [false, true, N], 'ta sama mapa, tylko klocek więcej');
+    assert.equal(await W.wybierz(1, 1), null); const menu = pytane.filter((q) => q[0] === 'menu').at(-1)[1].pozycje.map((q) => q.label || q.head || '-'); assert.deepEqual(menu, ['Buduj tę mapę w oknie obok', 'Otwórz ją obok: Gra wyspy', '-', 'Na której mapie', 'Piach próbny', 'Próbna']); await chwila(); assert.equal(p.stan.swiat.mapa, undefined); assert.equal(W.mapa, null); assert.ok(mapy[A].zamkniete); assert.deepEqual(mapy[A].tuByl, [null], 'kto schodzi z mapy, znika z niej');
+    p.nowy({ swiat: { mapa: A } }); await chwila(); wybor = 'obok'; await W.wybierz(1, 1); assert.deepEqual(pytane.at(-1), ['open', { rzecz: A }]); wybor = 'wg2'; await W.wybierz(1, 1); assert.deepEqual(pytane.at(-1), ['open', { rzecz: A, narzedzie: 'g2' }]);
+    p.nowy({ swiat: { mapa: B } }); await chwila(); assert.deepEqual(bledy, ['mapa']); assert.equal(W.mapa, null, 'mapa się nie otworzyła, więc na razie piach'); p.nowy({ swiat: { mapa: B }, x: 1 }); await chwila(); assert.deepEqual(bledy, ['mapa'], 'i nie pyta o nią przy każdym suwaku'); W.zwolnij();
+  } finally { globalThis.jk = dawne; }
+});
+test('WY11. gra z własnym porządkiem w fizyce: nowy świat dostaje tę samą ziemię i las, drzewa prowadzi gra, a co wpadnie do wody, pływa', async () => {
+  const b = await (await import(P(BIBLIOTEKI.box3d))).default(), swiatNowy = () => { const d = b.b3DefaultWorldDef(); d.gravity = { x: 0, y: -10, z: 0 }; return b.b3CreateWorld(d); }; let swiat = swiatNowy(); const moje = [], ksztalty = [], W = wyspa({ scena: new THREE.Scene(), b, swiat, ksztalt: (g, t, co) => { ksztalty.push(co); const s = b.b3DefaultShapeDef(); s.density = g; return s; }, rusz: (c, o) => { const r = { c, o }; moje.push(r); return r; }, niech: (r) => moje.splice(moje.indexOf(r), 1) });
+  const las = (d) => mapka((x, y) => (x === 2 && y === 2 ? 'zztl' : x === 9 && y === 2 ? 'zzto' : x === 4 && y === 4 ? 'zztcc' : x > 9 ? 'pw' : d ? d(x, y) : null)); W.zmien(las()); assert.equal(moje.length, 2); assert.deepEqual([...new Set(ksztalty)].sort(), ['grunt', 'mur', 'rzecz']); assert.equal(W.rzeczy.filter((x) => x.r).length, 2);
+  const gdzie = moje.map((r) => ({ ...b.b3Body_GetPosition(r.c) })); b.b3DestroyWorld(swiat); swiat = swiatNowy(); W.wSwiecie(swiat); assert.equal(moje.length, 2, 'stare odeszły, nowe stoją'); assert.deepEqual(moje.map((r) => ({ ...b.b3Body_GetPosition(r.c) })), gdzie, 'na tych samych miejscach i w tej samej kolejności');
+  const drzewo = moje[0], o0 = drzewo.o.position.clone(); b.b3Body_SetTransform(drzewo.c, { x: 27, y: 3, z: 0 }, b.b3Body_GetRotation(drzewo.c)); b.b3Body_SetAwake(drzewo.c, true); for (let i = 0; i < 600; i++) { W.krok(); b.b3World_Step(swiat, 1 / 60, 4); W.klatka(1 / 60, {}); }
+  const q = b.b3Body_GetPosition(drzewo.c); assert.ok(W.teren(q.x, q.z) < WODA - 0.8, 'tu jest głęboko: ' + W.teren(q.x, q.z)); assert.ok(q.y > WODA - 0.6 && q.y < WODA + 0.6, 'pływa, a nie leży na dnie: ' + q.y); assert.deepEqual(drzewo.o.position, o0, 'obraz przestawia gra'); assert.ok(W.rzeczy.find((x) => x.r === drzewo).ruszone);
+  const [x, z] = W.naMape(4, 4); assert.ok(W.wierzch(x, z) > W.teren(x, z) + 2.5, 'dach muru'); assert.equal(W.wierzch(27, 0), WODA - 0.28, 'na wodzie po pas'); W.zmien(las((a, c) => (a === 2 && c === 2 ? 'zzt' : null))); W.zwolnij(); assert.equal(moje.length, 0);
+});
+test('WY12. latarnia i drzewo pchane powoli nisko, jak kołem auta, przewracają się, zamiast sunąć przed nim na stojąco (nagranie Jozza z 24 XII)', async () => {
+  const b = await (await import(P(BIBLIOTEKI.box3d))).default(); for (const [co, v] of [['o', 2.5], ['o', 4], ['l', 3], ['i', 3]]) {
+    const d = b.b3DefaultWorldDef(); d.gravity = { x: 0, y: -10, z: 0 }; const swiat = b.b3CreateWorld(d), W = wyspa({ scena: new THREE.Scene(), b, swiat }); W.zmien(mapka((x, y) => (x === 6 ? 'zzt' : x === 3 && y === 3 ? 'zzt' + co : null))); const r = W.rzeczy[0], { x, y, z } = r.stal;
+    const c = b.b3DefaultBodyDef(); c.type = b.b3BodyType.b3_kinematicBody; c.position = { x: x - 1.6, y: y + 0.45, z }; c.linearVelocity = { x: v, y: 0, z: 0 }; const zderzak = b.b3CreateBody(swiat, c); b.b3CreateBoxShape(zderzak, b.b3DefaultShapeDef(), 0.3, 0.3, 0.5); let kiedy = null;
+    for (let i = 0; i < 180 && kiedy === null; i++) { W.krok(); b.b3World_Step(swiat, 1 / 60, 4); W.klatka(1 / 60, {}); const q = r.o.quaternion; if (1 - 2 * (q.x * q.x + q.z * q.z) < 0.7) kiedy = r.o.position.x - x; } assert.ok(kiedy !== null && kiedy < 3, `${co} przy ${v} m/s: ${kiedy === null ? 'stoi i sunie' : 'padło po ' + kiedy.toFixed(1) + ' m'}`); W.zwolnij(); b.b3DestroyWorld(swiat);
+  }
+});
 test('WY6. strona, która bierze wyspę, dostaje w mapie importu wszystko, czego wyspa używa', () => {
   const m = JSON.parse(mapaBibliotek("<script type=module>import { wyspa } from 'jaskinia/wyspa';</script>").replace(/<[^>]*>/g, '')).imports;
   for (const n of ['jaskinia/wyspa', 'jaskinia/mieszkancy', 'three', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js']) assert.equal(m[n], BIBLIOTEKI[n], n); assert.ok(!m.box3d, 'fizykę bierze gra, gdy chce'); assert.equal(BOK, 5);
+});
+// Maszyna zmienia wyspę (24 XII): hak bierze klocek i stawia go gdzie indziej, a dziurę widać w edytorze obok
+test('WY20. klocek z wierzchu i z powrotem: drzewo to nie ziemia, dno zostaje, dołek pod poziomem morza robi się stawem, a klocki wrzucone do morza groblą', () => {
+  assert.deepEqual(['zzt', 'zzts', 'pp', 'pw', 'p', '', undefined, 'zztl', 'zzto', 'zztcc', 'pwd'].map((t) => { const r = zdejmijKlocek(t); return r && r.c + ':' + r.zostaje; }), ['t:zz', 's:zzt', 'p:pw', null, null, null, null, null, null, 'c:zztc', 'd:pw']);
+  assert.deepEqual([['zz', 't'], ['pw', 't'], ['', 'k'], ['kw', 'k'], ['zztl', 't'], ['z'.repeat(16), 't'], ['zz', 'l'], ['zz', 'zz'], ['zz', undefined]].map(([t, c]) => polozKlocek(t, c)), ['zzt', 'pt', 'kw', 'kk', null, null, null, null, null]);
+  for (const t of ['zzt', 'pt', 'zzts']) { const r = zdejmijKlocek(t); assert.equal(polozKlocek(r.zostaje, r.c), t, 'tam i z powrotem'); }
+});
+test('WY21. W.podnies i W.poloz zmieniają mapę przez jej pracę: ziemia od razu niżej, krok ma nazwę, a bez zgody, bez ręki i poza mapą nic', async () => {
+  const kroki = [], prosby = []; let stan = mapka(), reka = true, slucha = []; const praca = { zmieniam: true, wolno: () => reka, get stan() { return stan; }, na(f) { slucha.push(f); return praca; }, naObecnych() {}, zamknij() {}, zmien(nazwa, f) { stan = structuredClone(stan); f(stan); kroki.push(nazwa); slucha.forEach((g) => g(stan)); return true; } }, dawny = globalThis.jk;
+  globalThis.jk = { praca: async (o) => { prosby.push(o); return praca; }, pytaj: async () => null };
+  try {
+    const W = wyspa({ scena: new THREE.Scene(), zmieniam: true }), id = 'm'.repeat(26); await W.zPracy({ stan: { swiat: { mapa: id } }, na() {} }); assert.deepEqual([prosby[0].zmieniam, prosby[0].czyta, W.zmieniam], [true, ['mapa-klockow/2'], true]);
+    const [x, z] = W.naMape(2, 3), przed = W.teren(x, z), k = W.podnies(x + 1, z - 1); assert.deepEqual([k.c, k.x, k.z, k.bok, k.wys, stan.kolumny['2,3']], ['t', x, z, BOK, PIETRO, 'zz']); assert.ok(Math.abs(przed - W.teren(x, z) - PIETRO) < 0.2, 'ziemia zeszła o klocek'); assert.ok(Math.abs(k.y - (przed - PIETRO / 2)) < 1e-6);
+    const [mx, mz] = W.naMape(6, 1); assert.equal(W.poloz(mx, mz, k.c), true); assert.equal(stan.kolumny['6,1'], 'pt', 'w rzece stoi teraz grobla'); assert.ok(W.teren(mx, mz) > WODA); assert.deepEqual(kroki, ['Klocek w górę', 'Klocek na ziemię']);
+    assert.equal(W.podnies(900, 0), null, 'za wyspą'); assert.equal(W.poloz(900, 0, 't'), false); reka = false; assert.equal(W.podnies(x, z), null, 'nikt niczego nie nacisnął'); reka = true; praca.zmieniam = false; assert.equal(W.podnies(x, z), null, 'gość patrzy'); assert.equal(W.zmieniam, false); assert.equal(kroki.length, 2); W.zwolnij();
+  } finally { globalThis.jk = dawny; }
 });

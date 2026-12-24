@@ -96,6 +96,7 @@ const ICONS = {
   splitRow: 'M2.5 3.5h11v9h-11z M8 3.5v9',
   splitCol: 'M2.5 3.5h11v9h-11z M2.5 8h11',
   float: 'M5.5 5.5V2.5h8v7h-3 M2.5 6.5h8v7h-8z',
+  teczka: 'M2.5 12.5v-9h4l1.3 1.6h5.7v7.4z M2.5 6.6h11',
   polL: 'M2.5 3.5h11v9h-11z M8 3.5v9 M4.4 5.6v4.8 M6.1 5.6v4.8',
   polP: 'M2.5 3.5h11v9h-11z M8 3.5v9 M9.9 5.6v4.8 M11.6 5.6v4.8',
   dock: 'M2.5 2.5h11v11h-11z M8 5v5.5 M5.5 8 8 10.5 10.5 8',
