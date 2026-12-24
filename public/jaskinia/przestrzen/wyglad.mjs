@@ -650,17 +650,21 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   // dzielnice (stan ciekły): nazwa rodziny w nagłówku, z alfą t; półki rodzin (stan stały): nazwa nad półką, chwyt niesie rodzinę
   const dzEl = new Map();
   // nazwa rodziny cała: najpierw węższa, potem bez liczby światów, potem mniejsza, i dopiero potem urwana (24 XII: „Gry ze…”, „Pierws…” na telefonie i „Materia i ś…” w stanie stałym)
-  function wpiszNazwe(e, nz, liczba, miejsce, fs0) {
-    const mk = `${Math.round(miejsce)}|${fs0}|${nz}|${liczba}|${krojImion}`; if (e.dataset.mk === mk) return;
+  // gdy i to za mało, a pas jest dość wysoki, staje w dwóch wierszach (telefon, „Pierwsze próby” nad kaflem szerokim na 57 px)
+  function wpiszNazwe(e, nz, liczba, miejsce, fs0, wys = 0) {
+    const mk = `${Math.round(miejsce)}|${fs0}|${nz}|${liczba}|${krojImion}|${wys >= 17 ? 2 : 1}`; if (e.dataset.mk === mk) return;
     e.dataset.mk = mk; const ile = 9 + liczba.length * fs0 * 0.62; let u = null;
     for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find((x) => mierz(nz, x) * fs / 100 <= miejsce - 1 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
-    const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.stSam = st;
+    const slowa = nz.split(' '), wejdzie = (x, tx) => mierz(tx, x) * 9.5 / 100 <= miejsce - 1, dwaSt = u || wys < 17 || slowa.length < 2 ? 0 : [100, 87.5, 75, 62.5].find((x) => slowa.some((_, i) => i > 0 && wejdzie(x, slowa.slice(0, i).join(' ')) && wejdzie(x, slowa.slice(i).join(' '))));
+    if (dwaSt) u = [1, 9.5, dwaSt];
+    e.classList.toggle('dwie', !!dwaSt);
+    const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.stSam = st; e.nadaje = fs === fs0 && !dwaSt;
   }
   // nazwy rodzin jednym głosem: tak szerokie, jak pozwala najciaśniejsza z nich, a węższa zostaje tylko ta, która inaczej nie wejdzie (24 XII: „Medium” szeroko, a obok
   // „Gry ze znajomymi” ściśnięte wyglądały jak dwa różne kroje)
-  function jednymGlosem(nazwy) {
-    const wsp = Math.min(100, ...nazwy.map((e) => e.stSam).filter((x) => x >= 75));
-    for (const e of nazwy) { const st = Math.min(e.stSam || 100, wsp), tx = st === 100 ? '' : st + '%'; if (e.stTeraz !== tx) { e.stTeraz = tx; e.firstChild.style.fontStretch = tx; } }
+  function jednymGlosem(nazwy) { // ton nadają tylko nazwy w pełnej wielkości: zmniejszona albo złożona na dwa wiersze i tak stoi osobno
+    const wsp = Math.min(100, ...nazwy.filter((e) => e.nadaje).map((e) => e.stSam).filter((x) => x >= 75));
+    for (const e of nazwy) { const st = Math.min(e.stSam || 100, wsp), tx = st === 100 ? '' : st + '%', n = e.firstChild; if (n.stTeraz !== tx) { n.stTeraz = tx; n.style.fontStretch = tx; } } // pamięć siedzi na samej nazwie: gdy zmienia się liczba światów, nazwa powstaje od nowa i jest znów szeroka
   }
   // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
   const dzWidac = new Map();
@@ -684,9 +688,11 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const tekst = D.drobne ? `${D.nazwa || t_('drobne')}|${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : `${D.nazwa}|${D.czlonkowie.length}`;
         if (e.dataset.t !== tekst) { const [a0, b0] = tekst.split('|'); e.dataset.t = tekst; e.replaceChildren(h('span', { class: 'prz-dz-n', text: a0 }), h('span', { class: 'prz-dz-q', text: b0 })); e.title = D.drobne ? t_('Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca') : t_('{0}: {1}', D.nazwa, P.ile ? P.ile(D.czlonkowie.length, 'świat', 'światy', 'światów') : D.czlonkowie.length); }
         e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + (D.drobne ? 0 : 4) + 'px'; // pas nazwy sięga górnej krawędzi kafli
-        wpiszNazwe(e, tekst.split('|')[0], tekst.split('|')[1], q.w - 16, Math.max(9, Math.min(16, q.h * 0.62)));
-        e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
-        e.style.pointerEvents = t >= 0.5 ? '' : 'none';
+        wpiszNazwe(e, tekst.split('|')[0], tekst.split('|')[1], q.w - 16, Math.max(9, Math.min(16, q.h * 0.62)), D.drobne ? 0 : q.h);
+        // pas niższy niż litery nazwy jej nie pokazuje: na telefonie „Ciało i ruch” w pasie wysokim na 2 px stało ucięte od góry na krawędzi tacy
+        const aN = D.drobne ? 1 : tnij((q.h - 9) / 4, 0, 1);
+        e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1) * aN);
+        e.style.pointerEvents = t >= 0.5 && aN > 0.5 ? '' : 'none';
       }
     }
     if (staly) {

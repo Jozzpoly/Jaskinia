@@ -5626,7 +5626,7 @@ function repoView(r) {
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', r.projekt ? [h('br'), ' ', h('small', { text: 'zdanie zapisane przy projekcie' })] : null), // whose sentence it is, the stamp under it says: „hipoteza Claude” until he decides, then his word
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
         r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
@@ -5738,7 +5738,8 @@ function forestPanel(r, width) {
 function forestChart(r, width) {
   const wrapW = width || Math.min(innerWidth - 40, 1272);
   const narrow = wrapW < 700;
-  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.3));
+  // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
+  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
   const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
@@ -5764,7 +5765,7 @@ function forestChart(r, width) {
     g.append(s('rect', { class: 'lane-bg', x: 0, y: y - lane / 2, width: W, height: lane }));
     {
       // wide: names in a left column; narrow (phone): the name rides just above its own line
-      const maxC = labelW ? 40 : Math.floor((W - 16) / 6.6);
+      const maxC = labelW ? Math.floor((labelW - 8) / 6.95) : Math.floor((W - 16) / 6.6);
       const lbl = s('text', { class: 'lane-label' + (labelW ? '' : ' above'), x: 8, y: labelW ? y + 4 : y - 6, text: b.n.length > maxC ? b.n.slice(0, maxC - 1) + '…' : b.n });
       if (b.roles.includes('wskazana')) lbl.setAttribute('style', 'fill: var(--link); font-weight: 700');
       g.append(lbl);
@@ -6746,6 +6747,8 @@ const EN = {
   'bez zmian wobec poprzednich': 'unchanged against the previous',
   '{0} {1}% wobec poprzednich': '{0} {1}% against the previous',
   'Wyślij': 'Send', 'Wróć do Warsztatu: wszystkie prace i narzędzia': 'Back to the Workshop: all works and tools',
+  'Rozmowa: nic nowego do Ciebie': 'Talk: nothing new for you', 'Rozmowa: 1 nowe słowo do Ciebie, od {0}': 'Talk: 1 new word for you, from {0}', 'Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}': 'Talk: new words for you: {0}, the latest from {1}',
+  '{0} do Ciebie: {1}': '{0} to you: {1}', 'Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}': 'New words for you: {0}. The latest from {1}: {2}',
   'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
@@ -10031,9 +10034,9 @@ function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: 
   }
   return naj;
 }
-// one line: narrower first, then smaller (never below min); null: it does not go in
+// one line: narrower first, then smaller (never below min); null: it does not go in. At full width the style sets 104% (.wc-name), so a long name is up to 4% wider than measured (24 Dec: „planet-matter-l…”)
 function wcRzad(nazwa, W, fs, min) {
-  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.04 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
   let f = Math.floor(W / wcSzer(nazwa, 62.5, 100) * 400) / 4; while (f >= min && wcSzer(nazwa, 62.5, f) > W) f -= 0.25; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
 }
 const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
@@ -10100,14 +10103,15 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   if (foot.firstChild) room -= (foot.querySelector('.wc-play') ? 28 : 16) + GAPV; // only the button is that tall; without it a line of the text stood out for nothing
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
-  const quoteAll = (big && ma('stan')) || zaw('stan') ? wcZdanie(r) : '';
+  // a middle card says it too, where two lines of it go in: until 24 Dec „planet-matter-lab” stood half empty beside „Jaskinia”, which said what it is
+  const quoteAll = ma('stan') || zaw('stan') ? wcZdanie(r) : '', srednia = !big && !zaw('stan');
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
   const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
-  const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
+  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,
@@ -12443,7 +12447,7 @@ function buildChrome() {
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
   const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
-    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // czekaGuzik: what waits for his word (55b-czeka.js)
+    h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, rozmowaGuzik(), czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // rozmowaGuzik: what agents say to him (55i-do-ciebie.js); czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
   dropEl = h('div', { class: 'jk-drop', hidden: true }, h('span'));
   compassEl = h('div', { class: 'jk-compass', hidden: true }, ['top', 'left', 'center', 'right', 'bottom'].map(z => h('i', { 'data-z': z }, icon(z === 'center' ? 'swap' : 'chev', 14))));
@@ -15228,7 +15232,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); doCiebieStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
@@ -22864,6 +22868,75 @@ function rzPoprawGuziki(s, a, o) {
   } }));
 }
 
+/* ---------- what agents say to him (24 Dec 2026; Fable's list before the recordings, points 2 and 3) ----------
+   An agent answered and he did not see it while the window „Rozmowa” was closed (a helper waited 80 s), and the conversation had no
+   button in any layout. So the bar carries it: always there for the owner, with a number when somebody speaks to him, and a bubble
+   when the word comes. „To him” is the house's own rule for an agent's inbox turned round: an answer to his word, a word that calls
+   Jozz, or one in a conversation he takes part in that calls nobody else. Agents talking to each other give no number.
+   It reads the house when the live channel says something changed, at most once in 20 s, and otherwise every two minutes; an open
+   window „Rozmowa” reads by itself (55c-rozmowa.js), and what it brings counts here too. */
+const DC = { btn: null, znane: null, widz: '', t: 0, lista: [], dymek: null };
+const DC_DOBA = 864e5, DC_AKT = 20000, DC_CICHO = 120000;
+/* the words to him that he has not read: newest last. A conversation never opened in this browser counts one day back, not from the beginning */
+function doCiebie() {
+  if (!RZ.ucz || !RZ.t) return [];
+  const przeczytane = rzJson(KEY_RZ_WIDZ, {}), doba = new Date(Date.now() - DC_DOBA).toISOString(), moje = new Set(), out = [];
+  for (const s of RZ.slowa.values()) if (rzAutor(s).ja) moje.add(s.id);
+  for (const w of rzWatki()) {
+    if (w.cicho) continue;
+    let mowil = false;
+    const od = przeczytane[w.k] || doba;
+    for (const s of w.slowa) {
+      const a = rzAutor(s);
+      if (a.ja) { mowil = true; continue; }
+      const wola = arr(s.cechy.wola).map(x => String(x).toLowerCase());
+      if (s.utworzono > od && (moje.has(s.cechy.odpowiada_na) || wola.includes('jozz') || (mowil && !wola.length))) out.push({ s, a, k: w.k });
+    }
+  }
+  return out.sort((x, y) => (x.s.utworzono < y.s.utworzono ? -1 : 1));
+}
+const dcRozmowaOtwarta = () => allIds().some(id => L.wins[id].type === 'rozmowa' && RT.get(id)?.el?.offsetWidth);
+function dcPokaz() {
+  if (!DC.btn) return;
+  DC.btn.hidden = miejsceJa !== true;
+  if (miejsceJa !== true) return;
+  DC.widz = lsGet(KEY_RZ_WIDZ) || '';
+  const l = DC.lista = doCiebie(), n = l.length, ost = l[n - 1];
+  DC.btn.classList.toggle('jest', n > 0);
+  DC.btn.querySelector('.cz-ile').textContent = n ? (n > 99 ? '99+' : String(n)) : '';
+  DC.btn.title = !n ? t('Rozmowa: nic nowego do Ciebie') : n === 1 ? t('Rozmowa: 1 nowe słowo do Ciebie, od {0}', ost.a.imie) : t('Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}', n, ost.a.imie);
+  DC.btn.setAttribute('aria-label', DC.btn.title);
+  if (!RZ.ucz || !RZ.t) return;
+  if (!DC.znane) { DC.znane = new Set(l.map(x => x.s.id)); return; } // what was there when the page opened stands in the number; a bubble is for what comes
+  if (document.hidden) return; // he is not looking: it says so when he comes back
+  const nowe = l.filter(x => !DC.znane.has(x.s.id));
+  if (!nowe.length) return;
+  for (const x of nowe) DC.znane.add(x.s.id);
+  lsSet(KEY_ROZ, JSON.stringify([...new Set([...widziane(), ...nowe.map(x => x.s.id)])].slice(-500))); // so that the same answer is not said twice (askRozmowa, 55-feedback.js)
+  if (dcRozmowaOtwarta()) return;
+  const x = nowe[nowe.length - 1];
+  jtoast(nowe.length === 1 ? t('{0} do Ciebie: {1}', x.a.imie, noteTitle(x.s.cechy.tresc)) : t('Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}', nowe.length, x.a.imie, noteTitle(x.s.cechy.tresc)), { label: t('Pokaż'), act: () => pokazRozmowe(x.s.id) }, 12000);
+  DC.dymek = toastBox.lastElementChild;
+}
+/* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
+function rozmowaGuzik() {
+  DC.btn = h('button', { class: 'jk-cz-b jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); const x = DC.lista[DC.lista.length - 1]; if (x) pokazRozmowe(x.s.id); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  return DC.btn;
+}
+/* boot (50-shell.js) calls this once the door said whose browser it is */
+function doCiebieStart() {
+  if (!hasMiejsce() || miejsceJa !== true) return;
+  RZ.rysuj.add(dcPokaz);
+  rzUczestnicy(); rzCzytaj(3000);
+  document.addEventListener('jk:akt', () => {
+    if (DC.t || document.hidden || dcRozmowaOtwarta()) return;
+    DC.t = setTimeout(() => { DC.t = 0; if (!document.hidden) rzCzytaj(DC_AKT - 1000); }, Math.max(1500, DC_AKT - (Date.now() - RZ.t)));
+  });
+  addEventListener('visibilitychange', () => { if (!document.hidden) { rzCzytaj(DC_AKT); dcPokaz(); } });
+  setInterval(() => { if (!document.hidden && kanalStan !== 'na-zywo') rzCzytaj(DC_CICHO - 1000); }, DC_CICHO);
+  setInterval(() => { if (!document.hidden && (lsGet(KEY_RZ_WIDZ) || '') !== DC.widz) dcPokaz(); }, 1500); // he read something in „Rozmowa”: the number goes down
+}
+
 /* ---------- Świat: the 3D runtime every 3D window shares (v6) ----------
    One three.js for the whole page (src/vendor/swiat3d.js: carried inside the build, started only when a 3D window first
    asks, so a Jaskinia without 3D windows pays nothing but the parse). One look: the theme's ground and ink, soft light,
@@ -25599,7 +25672,7 @@ const nieMa = (co, inner) => jtoast(co, null, inner ? undefined : 15000);
 function route(hash, inner) {
   const h0 = readHash(hash);
   if (!h0 || !store) return false;
-  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase(), v = i < 0 ? '' : h0.slice(i + 1);
+  const i = h0.indexOf('~'), k = (i < 0 ? h0 : h0.slice(0, i)).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), v = i < 0 ? '' : h0.slice(i + 1); // „#ściana” is „#sciana”: he types the word he sees on the tab (24 Dec)
   if (k === 'rzecz' && v) { rzeczZAdresu(String(hash).replace(/^#rzecz~/i, '')); return true; } // as it was written: its parts carry signs of their own
   if (k === 'notatka' && v) {
     if (!store.notes[v]) { nieMa(t('Tej notatki tu nie ma. Notatki są tylko na Twoich urządzeniach.'), inner); return false; }

@@ -271,9 +271,9 @@ function wcCala(slowa, W, H, fs0 = 12, ile = 3) { // { linie, fs, st } or null: 
   }
   return naj;
 }
-// one line: narrower first, then smaller (never below min); null: it does not go in
+// one line: narrower first, then smaller (never below min); null: it does not go in. At full width the style sets 104% (.wc-name), so a long name is up to 4% wider than measured (24 Dec: „planet-matter-l…”)
 function wcRzad(nazwa, W, fs, min) {
-  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.02 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
+  const st = [100, 87.5, 75, 62.5].find(x => wcSzer(nazwa, x, fs) * (x === 100 ? 1.04 : 1) <= W); if (st) return { linie: [nazwa], fs, st };
   let f = Math.floor(W / wcSzer(nazwa, 62.5, 100) * 400) / 4; while (f >= min && wcSzer(nazwa, 62.5, f) > W) f -= 0.25; return f >= min ? { linie: [nazwa], fs: f, st: 62.5 } : null;
 }
 const WC_ZAWSZE = ['wiek', 'stan', 'dalej', 'liczby', 'wykres', 'zagraj'];
@@ -340,14 +340,15 @@ function wallCardInner(r, lod, sw, sh, sk, im) {
   if (foot.firstChild) room -= (foot.querySelector('.wc-play') ? 28 : 16) + GAPV; // only the button is that tall; without it a line of the text stood out for nothing
   const sparkH = lod === 'XL' ? 44 : 24;
   // „always” takes its room first; „when it fits” takes what is left, as before; „never” takes nothing
-  const quoteAll = (big && ma('stan')) || zaw('stan') ? wcZdanie(r) : '';
+  // a middle card says it too, where two lines of it go in: until 24 Dec „planet-matter-lab” stood half empty beside „Jaskinia”, which said what it is
+  const quoteAll = ma('stan') || zaw('stan') ? wcZdanie(r) : '', srednia = !big && !zaw('stan');
   // „always” takes its line also when there is no room left, as the chart does; the card cuts at its bottom, never the name
   const zawStan = zaw('stan') && !!quoteAll;
   if (zawStan) room -= LINE + GAPV;
   const showSpark = wykres && (zaw('wykres') || room >= sparkH + GAPV);
   if (showSpark) room -= sparkH + GAPV;
   const quote = quoteAll;
-  const lines = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0;
+  const wejdzie = quote ? (zawStan ? 1 : 0) + Math.max(0, Math.min((lod === 'XL' ? 4 : 2) - (zawStan ? 1 : 0), Math.floor((room - GAPV) / LINE))) : 0, lines = srednia && wejdzie < 2 ? 0 : wejdzie;
   if (lines > (zawStan ? 1 : 0)) room -= (lines - (zawStan ? 1 : 0)) * LINE + GAPV;
   const next = ma('dalej') && (lod === 'XL' || zaw('dalej')) && r.state?.next?.length && (zaw('dalej') || room >= LINE + GAPV) ? r.state.next[0].t : '';
   return [h('div', { class: 'wc-in' }, head,

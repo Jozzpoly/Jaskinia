@@ -1489,7 +1489,7 @@ function repoView(r) {
         cap.sample ? h('button', { class: 'btn', type: 'button', onclick: () => openAsk(`Opowiedz mi krótko o ${r.short}: co tu badam, gdzie żyje praca i co mogę sam wypróbować?`, r), text: 'Zapytaj o ten świat' }) : null),
       r.life !== 'zakończone' ? versionsRow(r) : null,
       h('div', { class: 'sense' },
-        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', h('br'), ' ', h('small', { text: r.projekt ? 'zdanie zapisane przy projekcie' : 'propozycja Claude' })),
+        h('div', { class: 'line' }, h('span', { class: 'lbl' }, 'Po co to jest', r.projekt ? [h('br'), ' ', h('small', { text: 'zdanie zapisane przy projekcie' })] : null), // whose sentence it is, the stamp under it says: „hipoteza Claude” until he decides, then his word
           (() => { const t = h('p', { class: 'txt', id: 'sense-txt', text: senseText(r) }); return h('div', null, t, r.projekt ? null : senseBlock(key, r.identity, () => { t.textContent = senseText(r); })); })()),
         r.readme?.lead ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'README mówi' }), h('p', { class: 'txt readme' }, r.readme.upstream_box3d ? h('span', { class: 'chip bad', style: { marginRight: '8px' }, text: 'README silnika Box3D' }) : null, bezZnacznikow(r.readme.lead))) : null,
         r.stated?.length ? h('div', { class: 'line' }, h('span', { class: 'lbl', text: 'Twoje słowa' }), h('div', { class: 'txt owner' }, r.stated.map(t => h('p', { text: t })))) : null)));
@@ -1601,7 +1601,8 @@ function forestPanel(r, width) {
 function forestChart(r, width) {
   const wrapW = width || Math.min(innerWidth - 40, 1272);
   const narrow = wrapW < 700;
-  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.3));
+  // a character of the name is 6.95 px wide: the column is as wide as the longest name needs, up to 42% of the drawing, and a name is cut where the column ends, never under a line
+  const labelW = narrow ? 0 : Math.min(320, Math.round(wrapW * 0.42), 20 + Math.ceil(6.95 * Math.max(8, ...r.branches.map(b => b.n.length))));
   const W = Math.max(320, wrapW - 2), lane = narrow ? 30 : 18, top = 26;
   const brs = [...r.branches].sort((a, b) => {
     const pa = a.roles.includes('domyślna') ? 0 : a.roles.includes('wskazana') ? 1 : 2;
@@ -1627,7 +1628,7 @@ function forestChart(r, width) {
     g.append(s('rect', { class: 'lane-bg', x: 0, y: y - lane / 2, width: W, height: lane }));
     {
       // wide: names in a left column; narrow (phone): the name rides just above its own line
-      const maxC = labelW ? 40 : Math.floor((W - 16) / 6.6);
+      const maxC = labelW ? Math.floor((labelW - 8) / 6.95) : Math.floor((W - 16) / 6.6);
       const lbl = s('text', { class: 'lane-label' + (labelW ? '' : ' above'), x: 8, y: labelW ? y + 4 : y - 6, text: b.n.length > maxC ? b.n.slice(0, maxC - 1) + '…' : b.n });
       if (b.roles.includes('wskazana')) lbl.setAttribute('style', 'fill: var(--link); font-weight: 700');
       g.append(lbl);

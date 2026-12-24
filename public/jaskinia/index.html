@@ -2588,7 +2588,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .jk .prz-dz.drobne { cursor: zoom-in; color: var(--ink-3); }
 .jk .prz-rama { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--ink-2); font-weight: 600; cursor: grab; white-space: nowrap; pointer-events: auto; padding: 3px 6px; display: flex; overflow: hidden; box-sizing: border-box; }
 .jk .prz-rama .prz-dz-n, .jk .prz-dz .prz-dz-n { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.jk .prz-dz .prz-dz-n, .jk .prz-rama .prz-dz-n { font-family: var(--prz-kroj); font-weight: 760; letter-spacing: 0; } .jk .prz-dz.ciasna .prz-dz-q, .jk .prz-rama.ciasna .prz-dz-q { display: none; }
+.jk .prz-dz .prz-dz-n, .jk .prz-rama .prz-dz-n { font-family: var(--prz-kroj); font-weight: 760; letter-spacing: 0; } .jk .prz-dz.dwie .prz-dz-n { white-space: normal; line-height: 1; text-overflow: clip; } .jk .prz-dz.ciasna .prz-dz-q, .jk .prz-rama.ciasna .prz-dz-q { display: none; }
 .jk .prz-dz { cursor: grab; } .jk .prz-dz.niesiona { z-index: 20001; color: var(--ink); cursor: grabbing; } .jk .prz-pole.niesiona { z-index: 19000; box-shadow: 0 18px 44px -14px rgb(0 0 0 / .5), inset 0 0 0 2px var(--hand); } /* a family in the hand: its tray and name above the others, its tiles between them */
 .jk .prz-rama:hover { color: var(--ink); }
 /* above the resting cards (wyglad.mjs gives them 10…9010), under a carried one (20000) */
@@ -2622,6 +2622,7 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 /* "Czeka na Ciebie" (55b-czeka.js, 10 Dec 2026): the count in the bar and the window */
 .jk-cz-b { display: inline-flex; align-items: center; gap: 3px; height: var(--ib); padding: 0 6px; border: 0; border-radius: 6px; background: var(--plate-2); color: var(--hand); cursor: pointer; flex: none; font: inherit; font-size: 12px; font-weight: 600; }
 .jk-cz-b[hidden] { display: none; }
+.jk-rz-b { background: transparent; color: var(--ink-3); } .jk-rz-b .cz-ile:empty { display: none; } .jk-rz-b.jest { background: var(--plate-2); color: var(--hand); } .jk.phone .jk-rz-b:not(.jest) { display: none; }
 .jk-cz-b:hover { background: var(--plate-3, var(--plate-2)); color: var(--ink); }
 .cz-w { display: grid; gap: 14px; }
 .cz-s h4 { margin: 0 0 4px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
