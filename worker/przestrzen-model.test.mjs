@@ -246,6 +246,14 @@ test('rodzina na środku innej zamienia się z nią polami, na brzegu staje obok
   assert.deepEqual(M.celDzielnicy(u, sr(E.prostokat), D.klucz), { cel: E.klucz, strefa: 'srodek' }); assert.equal(M.celDzielnicy(u, sr(D.prostokat), D.klucz), null, 'nad sobą nic nie robi'); assert.equal(M.celDzielnicy(u, { x: -5, y: 3 }, D.klucz), null);
   for (const r of [{ co: 'zamienDzielnice', a: D.klucz, b: 'nie ma' }, { co: 'wstawDzielnice', id: D.klucz, cel: D.klucz, strona: 'e' }]) assert.deepStrictEqual(posortowane(stan(M.ruchMozaiki(regula, r, kont).regula, kont).uklad.prostokaty), posortowane(u.prostokaty)); assert.equal(M.ruchMozaiki(regula, { co: 'wstawDzielnice', id: D.klucz, cel: E.klucz, strona: 'x' }, kont).regula, regula);
 });
+test('kafel puszczony na nazwę cudzej rodziny idzie do niej: podgląd mówi prawdę, nikt nie ginie, a nad własną nazwą nic się nie dzieje', () => {
+  const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula, uklad: u } = stan({}, kont), zNazwa = u.dzielnice.filter((d) => d.naglowek && d.klucz.startsWith('r:')), nad = (d) => ({ x: d.naglowek.x + 20, y: d.naglowek.y + d.naglowek.h / 2 }); let ruchow = 0, inaczej = 0; assert.ok(zNazwa.length >= 4);
+  for (const A of zNazwa) for (const B of zNazwa) { const id = A.czlonkowie[0], k = M.celNazwy(u, nad(B), id); if (A === B) { assert.equal(k, null, 'nad własną nazwą'); continue; }
+    assert.equal(k, B.klucz.slice(2)); assert.equal(M.celUpuszczenia(u, nad(B), id, regula), null, 'nazwa nie jest żadnym kaflem');
+    const R = { ...M.wyjmijZDrzew(regula, [id]), rodziny: { [id]: k } }, rz = M.rodzinyZReki({ rzeczy: PROJEKTY, rodziny: RODZINY }, R).rzeczy, po = stan(R, { ...kont, rzeczy: rz, staly: M.ukladStaly({ rzeczy: rz, rodziny: RODZINY, miara: 'c', regula: R }) }).uklad; ruchow++; assert.equal(po.komorki.size, 29); assert.ok(po.dzielnice.find((d) => d.klucz === B.klucz).czlonkowie.includes(id));
+    assert.deepStrictEqual(posortowane(M.podgladRodziny(regula, [id], k, { ...kont, miejsca: null, rodziny: RODZINY }).prostokaty), posortowane(po.prostokaty), 'podgląd = wynik'); if (JSON.stringify(posortowane(M.podgladRodziny(regula, [id], k, kont).prostokaty)) !== JSON.stringify(posortowane(po.prostokaty))) inaczej++; }
+  console.log(`[nazwa rodziny] ${ruchow} ruchów; w ${inaczej} podgląd ze starego stanu stałego pokazałby inne miejsce`); assert.ok(inaczej > 0, 'to rozróżnienie coś znaczy'); assert.equal(M.celNazwy(null, { x: 1, y: 1 }, 'x'), null); assert.equal(M.celNazwy(u, null, 'x'), null);
+});
 test('róg kafla daje dwie linie, brzeg jedną, środek żadnej; ciągnięty róg rośnie w obie strony i idzie za ręką', () => {
   const kont = kontekst(PROJEKTY, STALY29, [1920, 1046]), { regula, uklad: u } = stan({}, kont); let rogow = 0, dwie = 0, za = 0, ciagnietych = 0;
   for (const [id, r] of u.prostokaty) { assert.deepEqual(M.linieW(u, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, regula).linie, [], 'środek niesie: ' + id);

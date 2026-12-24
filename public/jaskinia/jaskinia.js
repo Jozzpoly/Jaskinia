@@ -4846,7 +4846,7 @@ function senseBlock(key, hypothesis, onChange) {
   const render = (thud) => {
     const st = senseOf(key);
     const txt = st?.status === 'fix' && st.text ? st.text : hypothesis;
-    box.replaceChildren(...(st || hypothesis ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp
+    box.replaceChildren(...(!obcy() && (st || hypothesis) ? [stampEl(st, thud)] : [])); // no sentence yet: nothing to stamp; and „hipoteza Claude” is a question to him, not to a stranger
     if (cap.db && cap.isOwner) {
       const mk = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick: fn, text: label });
       if (!st || st.status !== 'ok') box.append(mk('Potwierdź', async () => { if (await saveSense(key, { status: 'ok' })) { render(true); onChange?.(); } }));
@@ -5336,7 +5336,7 @@ function kDetail(r) {
     kv2('okres życia', r.first_ts ? `${day(r.first_ts)} → ${day(r.last_ts)}` : '—'),
     kv2('wejścia dla agenta', r.docs.length ? r.docs.slice(0, 4).map((d0, i) => [i ? ', ' : '', h('code', { text: d0.p })]) : 'brak'),
     kv2('opis na GitHubie', r.api === false ? 'nieznany (brak danych z API)' : r.desc || 'brak'));
-  const finds = fs.length ? h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
+  const finds = fs.length ? dlaAgentow('Uwagi robocze dla agentów: ' + fs.length, h('ul', { class: 'finds compact' }, fs.map(f => findingItem(f, false)))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' });
   const links = h('div', { class: 'klinks' },
     h('a', { class: 'btn', href: routeFor(r.name), text: 'Karta świata →' }),
     r.url ? h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'GitHub' }) : null,
@@ -5569,7 +5569,7 @@ function listaWersji(r, items) {
 function versionsRow(r) {
   const vs = versionsOf(r);
   const schowane = Array.isArray(r.wersje_odlozone) ? r.wersje_odlozone.filter(x => x && x.nazwa).map(x => `„${x.nazwa}” (${x.kto || '?'})`) : [];
-  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
+  const zdania = [typeof r.wersje_uwaga === 'string' && r.wersje_uwaga && !obcy() ? 'Źródło wersji: ' + r.wersje_uwaga : null, schowane.length && !obcy() ? 'Odłożone, więc ich tu nie ma: ' + schowane.join(', ') + '.' : null].filter(Boolean);
   const uwaga = zdania.length ? h('p', { class: 'vers-note', text: zdania.join(' ') }) : null;
   if (!vs.length) return uwaga ? h('div', { class: 'vers', role: 'group', 'aria-label': 'Wersje do zagrania' }, uwaga) : null;
   const martwe = vs.filter(v => v.stan === 'martwa').length, najnowsza = verDomyslna(r);
@@ -5695,11 +5695,11 @@ function repoView(r) {
 
   const finds = r.findings || [];
   const nowPanel = h('div', { class: 'grid2 nowp' },
-    h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
-      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
-    h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
-      h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }),
-      finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
+    r.state || r.empty ? h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
+      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: 'Repo nie ma commitów.' })) : null, // no state note in the repository: nothing to say here, the README is quoted above
+    finds.length || !obcy() ? h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
+      finds.length ? dlaAgentow('Uwagi robocze dla agentów: ' + finds.length, h('div', null, h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }), h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false)))))
+        : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })) : null);
   v.append(h('div', { class: 'wrap' }, crumbs, header, nowPanel, h('div', { class: 'grid2' }, numbers, doors)));
   if (r.branches.length) v.append(h('div', { class: 'wrap' }, forestPanel(r)));
   // lower body: two columns that both carry weight — time on the left, work in flight on the right
@@ -6469,7 +6469,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -8559,6 +8559,11 @@ const EN = {
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',
+  'Co nowego': 'What’s new', 'co przybyło, z obrazem': 'what came, with a picture', 'od ostatniego razu: {0}': 'since last time: {0}', 'Co nowego: kliknij i zobacz.': 'What’s new: click and see.', 'nowa rzecz': 'new thing', 'nowe rzeczy': 'new things', 'nowych rzeczy': 'new things',
+  'Weź w rękę': 'Take it in hand', 'nowa rzecz od ostatniego razu': 'new thing since last time', 'nowe rzeczy od ostatniego razu': 'new things since last time', 'nowych rzeczy od ostatniego razu': 'new things since last time', 'od ostatniego razu nic nie przybyło': 'nothing new since last time',
+  'ostatnie dwa tygodnie': 'the last two weeks', 'Nowe wersje': 'New versions', 'to już widziałeś': 'you have seen these', 'wcześniej: {0}': 'earlier: {0}', 'Powiedz agentom o: {0}': 'Tell the agents about: {0}', 'Praca w narzędziu „{0}”.': 'A work in “{0}”.',
+  'Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.': 'Nothing new came here in the last two weeks.', 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.': 'What came to Jaskinia, with pictures: works, tools, games and Jaskinia itself. A click takes a thing in hand, the flag leaves a word about it.',
+  '{0} jest teraz w rodzinie „{1}”. Ctrl+Z cofa.': '{0} is now in the family “{1}”. Ctrl+Z undoes it.', '{0} zaznaczone są teraz w rodzinie „{1}”. Ctrl+Z cofa.': 'The {0} selected are now in the family “{1}”. Ctrl+Z undoes it.',
 };
 
 /* ---------- the layout model (pure; no DOM) ----------
@@ -12571,7 +12576,7 @@ function buildChrome() {
   const brand = h('button', { class: 'jk-brand', type: 'button', 'aria-haspopup': 'menu', title: t('Menu Jaskini: ustawienia, zapisane układy, kopie, kosz'), onclick: e => mainMenu(e.currentTarget) },
     h('span', { class: 'mark', 'aria-hidden': 'true' }), h('b', { text: 'Jaskinia' }), h('small', { class: 'jk-ver', text: VER, title: t('Wersja Jaskini: {0}, wydana {1}', VER, builtShort()) }), icon('chev', 12, 'cv'));
   gryEl = h('a', { class: 'jk-gry', hidden: true, title: t('Z powrotem do strony z grami') }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') }));
-  const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => snapInfo(e.currentTarget) });
+  const snap = h('button', { class: 'jk-snap', type: 'button', onclick: e => (hasMiejsce() ? cnOtworz() : snapInfo(e.currentTarget)) }); // its age and „N nowych” open „Co nowego” (57d-co-nowego.js); where the data come from is told there and in the menu under the name
   tabsEl = h('div', { class: 'jk-tabs', role: 'tablist', 'aria-label': t('Twoje układy okien') });
   tabsEl.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   tabsEl.addEventListener('scroll', () => tabArrows(), { passive: true });
@@ -12661,7 +12666,7 @@ function snapPrzerwa() {
 function renderSnap() {
   const el = bar && bar.querySelector('.jk-snap');
   if (!el) return;
-  const age = snapAgeDays();
+  const age = snapAgeDays(), ile = cnIle(), nowe = () => (ile ? h('em', { class: 'snap-n', text: tn(ile, 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy') }) : null);
   // where the data came from (ladowanie.mjs): the house's document, or the old Jaskinia's file when the house did not answer
   const Z = D.estate.zrodla, skad = !Z ? t('dane') : Z.zlozone === 'dom' ? t('dane z domu') : t('dane ze starej');
   const spr = Date.parse((Z && Z.sprawdzone) || '');
@@ -12671,15 +12676,16 @@ function renderSnap() {
     // there every day). The house confirms every 2 minutes: 20 minutes without a confirmation is news, a day means it stands
     const stare = wiek > 20 / 1440, dalej = stare && kanalStan !== 'zerwany' ? snapPrzerwa() : null;
     fill(el, h('i', { class: 'snap-k' + (kanalStan === 'na-zywo' ? ' zywe' : ''), 'aria-hidden': 'true' }), h('b', { text: agoShort(spr) }),
-      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : dalej ? t('nowe commity od {0}', dalej) : t('dom dawno nie potwierdził danych') }) : null);
+      stare ? h('small', { text: kanalStan === 'zerwany' ? t('bez połączenia z domem') : dalej ? t('nowe commity od {0}', dalej) : t('dom dawno nie potwierdził danych') }) : null,
+      nowe());
     el.classList.toggle('stale', stare && !dalej);
     el.classList.toggle('old', wiek > 1);
-    el.title = skad + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
+    el.title = t('Co nowego: kliknij i zobacz.') + ' ' + skad.replace(/^./, c => c.toUpperCase()) + '. ' + (dalej ? t('Dom zużył to, co wolno mu dziś zapisać przy sprawdzaniu GitHuba, i wraca do tego o {0}. Światy, rozmowy i zapisy działają jak zwykle; później przyjdą tylko nowe commity i wydania gier.', dalej)
       : t('Dom sprawdza GitHuba sam co kilka minut, także gdy nikt nie patrzy. Ostatnio potwierdził dane {0}.', dshort(new Date(spr))))
       + ' ' + kanalZdanie() + (polaZPliku().length ? ' ' + t('Część pól jest jeszcze z pliku starej Jaskini: lista w „O danych”.') : '');
     return;
   }
-  fill(el, h('i', { class: 'snap-k', 'aria-hidden': 'true' }), h('b', { text: snapAgeText() }), h('small', { text: skad }));
+  fill(el, h('i', { class: 'snap-k', 'aria-hidden': 'true' }), h('b', { text: snapAgeText() }), h('small', { text: skad }), nowe());
   el.classList.toggle('stale', age >= 1);
   el.classList.toggle('old', age > 7);
   el.title = t('Dane z {0} ({1}). Odświeżają się same; strona czyta je przy otwarciu.', dshort(new Date(SNAP * 1000)), snapAgeText())
@@ -12968,7 +12974,7 @@ function wantKey(id) {
   // zoom then needs no new drawing (R14 on the map: each wheel stop redrew the map for a quarter of a second, 16 Dec)
   const zw = T.zoomKey ? zEff(w) : 0, rosnie = T.zoomKey && zw >= 1;
   if (T.sized) { const s0 = rosnie && rt ? calyRozmiar(rt) : innerSize(rt, w); sz = Math.round(s0.w) + 'x' + Math.round(s0.h); }
-  return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? (rosnie ? 1 : zw) : 0, w.type === 'gra' ? gamesInWindow() : 0]);
+  return JSON.stringify([w.type, repo, T.stKey ? T.stKey(w.st) : w.st, sz, T.stats ? L.stats : null, prefs.lang, T.zoomKey ? (rosnie ? 1 : zw) : 0, w.type === 'gra' ? gamesInWindow() : 0, B.obcy() ? 1 : 0]); // a stranger and the owner read other cards: once the door knows him, his are drawn anew (24 Dec)
 }
 /* the whole body of a window, with the room its scrollbars take or would take: a window that draws itself for its zoom draws
    for this from 100% up, so scrollbars that come with the zoom change neither the key nor the drawing (Muse's second line on
@@ -14701,6 +14707,7 @@ function mainMenu(anchor) {
     { label: nTrash ? t('Kosz ({0})', nTrash) : t('Kosz'), desc: t('usunięte układy i notatki bez okna'), icon: 'trash', act: () => openSettings('kosz') },
     { label: t('Eksport i import…'), desc: t('przenieś Jaskinię na inne urządzenie'), icon: 'download', act: () => openSettings('dane') },
     { sep: true },
+    hasMiejsce() ? { label: t('Co nowego'), desc: cnIle() ? t('od ostatniego razu: {0}', tn(cnIle(), 'nowa rzecz', 'nowe rzeczy', 'nowych rzeczy')) : t('co przybyło, z obrazem'), icon: 't_nowe', act: () => cnOtworz() } : null,
     // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
     hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
     hasMiejsce() && miejsceJa ? { label: t('Czeka na Ciebie'), desc: t('o co agenci proszą i co proponują'), icon: 't_czeka', act: () => openWinOfType('czeka', { w: 0.5, h: 0.72 }) } : null,
@@ -15399,7 +15406,7 @@ function boot() {
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
   domStanPrzyszedl.then(() => nowyUklad(space)); // the first tab too
-  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...[...d.children].slice(1)); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) { const nowa = B.obcy(); B.UI.wlasciciel = true; if (nowa) for (const x of allIds()) if (!typeOf(L.wins[x]).live) refreshWin(x); } czekaStart(); wejsciaStart(); doCiebieStart(); coNowegoStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...[...d.children].slice(1)); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
@@ -25839,6 +25846,153 @@ function matDomPas(host, sel, say) {
   rysuj(true); return rysuj;
 }
 
+/* ---------- „Co nowego” (24 XII 2026, Opus czatu) ----------
+   His 20 Dec 09:26 and 09:39, to the other crew: „częściej róbcie zdjecia nagrania postępu pracy i tutaj wrzucajcie”, „jak tylko ktoś robi coś nowego ciekawego, to powinno być tutaj
+   umieszczane, pozwoli mi to dawac feedback na żywo”. After a night of 56 changes nothing in Jaskinia said what was new (the audit of 24 Dec), and we told him in walls of text.
+   So one window shows it as pictures, the newest first, and nobody has to remember to fill it: the house knows every work, every tool with the sentence of its new version
+   (public/narzedzia/wydania.json, cecha `zmiana`) and every version of a game. By hand, below, stands only what changed in Jaskinia itself.
+   A picture takes the thing in hand, the flag on it leaves a word about it. What he has seen here travels with his state, like the words he has read (15-store.js: czytane). */
+const CN_K = 'co-nowego', CN_DNI = 14 * 864e5, CN_PIERWSZY = 36 * 36e5; // the very first look: what came since yesterday morning is new
+const CN = { lista: null, stoi: false };
+ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.2 10.6h7.8';
+/* One line with the request that makes the change: a scene, where to click, and a picture (public/obrazy/nowe/<obraz>.webp; film: the same name as .avif, it plays under the
+   mouse like the films of the games). moje: it speaks of what only he has here */
+const NOWE_TU = [
+  { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
+  { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },
+  { id: 'start-kafle', kiedy: '2026-12-24T13:22:00+01:00', kto: 'Opus czatu', co: 'Start układasz sam', zdanie: 'Trzy kropki na pasku okna, „Co stoi na kaflach”: dokładasz projekty, prace i gry. Kafel niesiony na nazwę rodziny przechodzi do niej, a „Nowa rodzina” robi własną.', link: '#start', obraz: 'start-kafle', film: 1 },
+  { id: 'strona-gier', kiedy: '2026-12-24T10:30:00+01:00', kto: 'Opus czatu', co: 'Strona z grami dla ludzi', zdanie: 'To widzi znajomy pod głównym adresem: gry jako kafle, klik i gra, a „Wejdź głębiej” prowadzi do Jaskini. Ty trafiasz pod nim od razu do siebie.', link: '/?gry', obraz: 'strona-gier', film: 1 },
+];
+/* Two lists. `rzeczy`: what was not here before (a work, a tool, a part of Jaskinia), from the moment it came. `wersje`: what he knew and what changed, one row for one thing, the
+   newest sentence first and the former ones under it. A move inside a work says nothing, and the living ones move all day long, so a work counts once */
+function coNowego() {
+  const teraz = Date.now(), od = teraz - CN_DNI, rzeczy = [], wersje = new Map(), swieze = kiedy => kiedy > od && kiedy < teraz + 36e5; // the hour: a clock on his desk that is late hides nothing
+  for (const r of PRACE.lista || []) {
+    const p = pracaZ(r), g = p && R_narzedzie(p.gosc), kiedy = Date.parse(r.utworzono) || 0;
+    if (p && !p.jego && g && swieze(kiedy)) rzeczy.push({ k: p.id, kiedy, co: p.nazwa, zdanie: p.opis || t('Praca w narzędziu „{0}”.', g.tytul), kto: p.od, rzecz: p.id, obraz: () => pracaObraz(p, 'duza') });
+  }
+  const wersja = (k, kiedy, zdanie, kto, x) => {
+    if (!zdanie || !swieze(kiedy)) return;
+    const j = wersje.get(k) || { k: k + ':w', zdania: [], ...x }, taka = j.zdania.find(z => z.tekst === zdanie); wersje.set(k, j);
+    if (taka) taka.kiedy = Math.min(taka.kiedy, kiedy); else j.zdania.push({ kiedy, tekst: zdanie, kto }); // the same sentence stands on the tool and in the talk: it counts from the moment it was said
+  };
+  const slowa = [...RZ.slowa.values()].filter(s => /^Nowa wersja: /.test(s.cechy.tresc));
+  for (const g of guests.list || []) {
+    if (!['tworzenie', 'swiat'].includes(polkaNarzedzia(g))) continue;
+    const x = { co: g.tytul, rzecz: g.id, obraz: () => cnObrazNarzedzia(g) };
+    if (swieze(g.od)) rzeczy.push({ k: g.id, kiedy: g.od, zdanie: g.opis, kto: rzZnane(g.kto) || '', ...x });
+    for (const s of slowa) if (arr(s.cechy.dotyczy)[0] === g.id) wersja(g.id, Date.parse(s.utworzono) || 0, cnZdanie(s.cechy.tresc.slice(13)), s.cechy.od || rzZnane(s.utworzyl) || '', x);
+    if (g.zmiana) wersja(g.id, g.kiedy, cnZdanie(g.zmiana), rzZnane(g.kto) || '', x);
+  }
+  for (const r of D.repos) for (const v of B.versionsOf(r)) if (B.verGra(v) && v.nazwa) wersja('gra:' + r.name, Date.parse(v.kiedy) || 0, cnZdanie(v.nazwa), '', { co: r.short, gra: r.name, obraz: () => cnObrazGry(r) });
+  for (const n of NOWE_TU) if ((!n.moje || miejsceJa) && Date.parse(n.kiedy) <= teraz && swieze(Date.parse(n.kiedy))) rzeczy.push({ k: 'tu:' + n.id, kiedy: Date.parse(n.kiedy), co: n.co, zdanie: n.zdanie, kto: n.kto, link: n.link, obraz: () => cnObrazTu(n) });
+  for (const j of wersje.values()) { j.zdania.sort((a, b) => b.kiedy - a.kiedy); j.kiedy = j.zdania[0].kiedy; j.zdanie = j.zdania[0].tekst; j.kto = j.zdania[0].kto; }
+  const poCzasie = l => l.sort((a, b) => b.kiedy - a.kiedy);
+  return { rzeczy: poCzasie(rzeczy), wersje: poCzasie([...wersje.values()]) };
+}
+/* the sentence of a version as he reads it: without the names of files some of them begin with */
+const cnZdanie = s => { const x = String(s || '').trim().replace(/^(?:[\w./-]+\.(?:m?js|html|css|json|glsl)(?:, | i )?)+: */, ''); return x ? x[0].toUpperCase() + x.slice(1) + (/[.!?…”]$/.test(x) ? '' : '.') : ''; };
+const cnRama = (...co) => h('span', { class: 'pr-ob duza', 'aria-hidden': 'true' }, ...co);
+function cnObrazNarzedzia(g) { const ob = cnRama(obrazZnak('t_przyrzad', g.url, true)); obrazNarzedzia(g).then(o => { if (o) fill(ob, h('img', { src: o, alt: '', decoding: 'async' })); }); return ob; }
+function cnObrazGry(r) { const o = B.obrazGry(r); return o ? cnRama(cnKadr(o.src, o.film)) : cnRama(h('span', { class: 'pr-znak proj' }, sigil(r, 300))); }
+const cnKadr = (src, film) => h('span', { class: 'kadr-gry', ...(film ? { 'data-film': film } : {}) }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', onerror: e => e.target.closest('.pr-ob')?.replaceChildren(h('span', { class: 'pr-znak' }, icon('t_nowe', 92))) }));
+const cnObrazTu = n => cnRama(cnKadr(`/obrazy/nowe/${n.obraz}.webp`, n.film ? `/obrazy/nowe/${n.obraz}.avif` : null));
+/* how far he has looked: with the words he has read, so it goes to his other devices the same way */
+const cnDotad = () => Date.parse(rzJson(KEY_RZ_WIDZ, {})[CN_K] || '') || Date.now() - CN_PIERWSZY;
+function cnWidzial(kiedy) {
+  const p = rzJson(KEY_RZ_WIDZ, {}), iso = new Date(Math.min(kiedy, Date.now())).toISOString();
+  if ((p[CN_K] || '') >= iso) return;
+  p[CN_K] = iso; lsSet(KEY_RZ_WIDZ, JSON.stringify(p)); if (typeof czytaneWymien === 'function') czytaneWymien(); renderSnap();
+}
+const cnIle = () => { if (miejsceJa !== true || !CN.lista) return 0; const od = cnDotad(), nowe = CN.lista.rzeczy.filter(n => n.kiedy > od), byly = new Set(nowe.map(n => n.k + ':w')); return nowe.length + CN.lista.wersje.filter(n => n.kiedy > od && !byly.has(n.k)).length; }; // a tool that came today and changed since is one new thing
+const cnOtworz = () => openWinOfType('nowe', { free: true, w: 0.66, h: 0.84 });
+/* the bar says how many (50-shell.js: renderSnap); called once the door has said that it is him */
+function coNowegoStart() {
+  if (CN.stoi || !hasMiejsce() || miejsceJa !== true) return;
+  CN.stoi = true;
+  const licz = () => { CN.lista = coNowego(); renderSnap(); };
+  RZ.rysuj.add(licz); PRACE.rysuj.add(licz); readGuests().then(licz);
+  setTimeout(() => { if (!document.hidden) praceCzytaj(); }, 4000); // after the first picture of the page
+}
+const cnAdres = n => (n.rzecz ? '/rzecz/' + n.rzecz : n.gra ? '/jaskinia/#gra~' + n.gra : n.link[0] === '#' ? '/jaskinia/' + n.link : n.link);
+const cnPodpis = n => [n.kto && n.kto !== t('agent') ? n.kto : '', ago(Math.round(n.kiedy / 1000))].filter(Boolean).join(' · ');
+const cnLink = (n, cls, ...co) => h('a', { class: 'cn-k ' + cls, href: cnAdres(n), draggable: 'false', ...(n.link && n.link[0] === '/' ? { target: '_blank', rel: 'noopener' } : {}) }, ...co);
+function cnFlaga(n) {
+  const id = n.rzecz || (n.gra ? repoRzeczy()[n.gra] : repoRzeczy().Jaskinia);
+  return miejsceJa && id ? h('button', { class: 'cn-fl', type: 'button', title: t('Powiedz agentom o: {0}', n.co), 'aria-label': t('Powiedz agentom o: {0}', n.co), onclick: e => uwagaPop(e.currentTarget, null, { dotyczy: [id], nazwy: [n.co], przy: n.link ? 'Jaskinia: ' + n.co : n.co }) }, icon('flag', 14)) : null;
+}
+function cnKarta(n, nowe, pierwsza) {
+  const ob = n.obraz(), a = cnLink(n, 'wr-k', ob, h('span', { class: 'wr-t' }, h('b', { text: n.co }), h('span', { class: 'cn-z', text: n.zdanie }), h('small', { text: cnPodpis(n) })));
+  B.ruchKadru(a, ob.querySelector('.kadr-gry[data-film]'));
+  return h('div', { class: 'cn-kb' + (nowe ? ' nowe' : '') + (pierwsza ? ' pierwsza' : ''), 'data-nowe': n.k }, a, cnFlaga(n));
+}
+function cnWiersz(n, nowe) {
+  const ob = n.obraz(), dawne = n.zdania.slice(1); ob.classList.replace('duza', 'mala');
+  return h('li', { class: 'cn-w' + (nowe ? ' nowe' : ''), 'data-nowe': n.k }, cnLink(n, 'cn-wk', ob, h('span', { class: 'cn-wt' }, h('b', { text: n.co }), h('span', { class: 'cn-z', text: n.zdanie }), h('small', { text: cnPodpis(n) }))), cnFlaga(n),
+    dawne.length ? h('details', { class: 'cn-d' }, h('summary', { text: t('wcześniej: {0}', dawne.length) }), h('ul', null, dawne.slice(0, 12).map(x => h('li', null, x.tekst, h('small', { text: ' ' + ago(Math.round(x.kiedy / 1000)) }))))) : null);
+}
+function renderCoNowego(box, c) {
+  const root = h('div', { class: 'wr cn' }), od = cnDotad(); let zywe = true, bylo = '', zegar = 0;
+  box.append(root);
+  const kreska = () => h('p', { class: 'cn-kreska' }, h('span', { text: t('to już widziałeś') }));
+  // the newest first, so what he has not seen always stands above the line
+  const zKreska = (l, el) => { const n = miejsceJa ? l.filter(x => x.kiedy > od).length : 0, out = l.map((x, i) => el(x, i < n, i)); return n && n < l.length ? [out.slice(0, n), out.slice(n)] : [out]; };
+  function rysuj() {
+    if (!zywe) return;
+    const { rzeczy, wersje } = coNowego(), klucz = JSON.stringify([miejsceJa, rzeczy.map(n => [n.k, n.co, n.zdanie]), wersje.map(n => [n.k, n.zdania.length, n.kiedy])]);
+    if (klucz === bylo) return; // what the house repeats builds nothing anew: a film under the mouse goes on
+    bylo = klucz; const top = root.scrollTop, ile = miejsceJa ? rzeczy.filter(n => n.kiedy > od).length : 0;
+    // the big one is a thing to take in hand; what changed in Jaskinia itself stands beside it
+    const i0 = rzeczy.slice(0, ile || undefined).findIndex(n => n.rzecz); if (i0 > 0) rzeczy.unshift(...rzeczy.splice(i0, 1));
+    const karty = zKreska(rzeczy, (n, nowe, i) => cnKarta(n, nowe, !i)), wiersze = zKreska(wersje, cnWiersz);
+    root.replaceChildren(...[
+      !rzeczy.length && !wersje.length ? h('p', { class: 'wr-wstep', text: guests.list ? t('Przez ostatnie dwa tygodnie nic nowego tu nie przybyło.') : t('Zaglądam do domu…') }) : null,
+      h('div', { class: 'cn-obie' },
+        rzeczy.length ? h('section', { class: 'cn-rz' }, h('h3', null, t('Weź w rękę'), h('small', { text: ile ? tn(ile, 'nowa rzecz od ostatniego razu', 'nowe rzeczy od ostatniego razu', 'nowych rzeczy od ostatniego razu') : miejsceJa ? t('od ostatniego razu nic nie przybyło') : t('ostatnie dwa tygodnie') })),
+          h('div', { class: 'wr-s cn-s' }, karty[0]), karty[1] ? [kreska(), h('div', { class: 'wr-s cn-s' }, karty[1])] : null) : null,
+        wersje.length ? h('section', { class: 'cn-we' }, h('h3', null, t('Nowe wersje')), h('ul', { class: 'cn-l' }, wiersze[0]), wiersze[1] ? [kreska(), h('ul', { class: 'cn-l' }, wiersze[1])] : null) : null),
+      h('p', { class: 'cn-dane' }, h('button', { class: 'btn mini ghost', type: 'button', onclick: e => snapInfo(e.currentTarget) }, icon('info', 13), t('Skąd są dane'))),
+    ].filter(Boolean));
+    root.scrollTop = top;
+    const ost = Math.max(0, ...rzeczy.map(n => n.kiedy), ...wersje.map(n => n.kiedy));
+    if (miejsceJa && ost) { clearTimeout(zegar); zegar = setTimeout(() => { if (zywe && !document.hidden && root.offsetWidth) cnWidzial(ost); }, 1500); } // seen, not only opened behind another tab
+  }
+  RZ.rysuj.add(rysuj); PRACE.rysuj.add(rysuj);
+  const wraca = () => { if (!document.hidden) { bylo = ''; rysuj(); } };
+  document.addEventListener('visibilitychange', wraca);
+  c.onDispose(() => { zywe = false; clearTimeout(zegar); RZ.rysuj.delete(rysuj); PRACE.rysuj.delete(rysuj); document.removeEventListener('visibilitychange', wraca); });
+  rysuj(); rzUczestnicy(); rzCzytaj(60e3); praceCzytaj(); readGuests().then(rysuj);
+  (miejsceJa === null ? askDoor() : Promise.resolve()).then(rysuj);
+}
+Object.assign(TYPES, {
+  nowe: { group: 'all', key: 'nowe', live: true, liveKey: () => ['nowe'], fill: true, noZoom: true, name: 'Co nowego', glyph: 't_nowe',
+    desc: 'Co przybyło w Jaskini, z obrazem: prace, narzędzia, gry i ona sama. Klik bierze rzecz do ręki, chorągiewka zostawia słowo o niej.', render: renderCoNowego },
+});
+document.head.append(h('style', { id: 'jk-cn-styl', text: `
+.cn h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px;font:800 17px var(--font-display);letter-spacing:.01em}.cn h3 small{font:400 13px var(--font-text,inherit);color:var(--ink-3);letter-spacing:0}
+.cn a.cn-k,.cn a.cn-k:hover{text-decoration:none;color:inherit}
+.cn-obie{display:grid;gap:30px 26px}.cn-rz,.cn-we{min-width:0}
+.cn-kb{position:relative;display:grid;min-width:0}.cn-kb .wr-k{height:100%}
+.cn-z{font-size:13px;line-height:1.42;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
+.cn-k .wr-t{gap:4px;flex:1;grid-template-rows:auto 1fr auto}
+.cn .nowe b::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--hand);margin-right:7px;vertical-align:.12em}
+.cn-fl{position:absolute;top:8px;right:8px;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:color-mix(in srgb,var(--plate) 90%,transparent);color:var(--ink);cursor:pointer;opacity:0;transition:opacity .14s,background .14s}
+.cn-kb:hover .cn-fl,.cn-w:hover .cn-fl,.cn-fl:focus-visible,.jk.phone .cn-fl{opacity:1}.cn-fl:hover{background:var(--hand);color:var(--plate)}.cn-fl:focus-visible{outline:2px solid var(--hand);outline-offset:2px}
+.jk.phone .cn-fl{width:36px;height:36px}
+.cn-kreska{display:flex;align-items:center;gap:10px;margin:18px 0 14px;font-size:12px;color:var(--ink-3)}.cn-kreska::before,.cn-kreska::after{content:'';flex:1;height:1px;background:var(--rule)}
+.cn-l{list-style:none;margin:0;padding:0;display:grid;gap:4px}.cn-w{position:relative;border-radius:10px;padding:6px}.cn-w:hover{background:var(--plate)}
+.cn-wk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;color:inherit;text-decoration:none;border-radius:8px}.cn-wk:focus-visible{outline:2px solid var(--hand);outline-offset:3px}
+.cn-wt{display:grid;gap:2px;align-content:start}.cn-wt b{font-size:14px;line-height:1.25}.cn-wt small{font-size:12px;color:var(--ink-3)}.cn-wt .cn-z{font-size:12.5px}
+.cn-w .cn-fl{top:4px;right:4px}.cn-d{margin:3px 0 0 103px;font-size:12px;color:var(--ink-3)}.jk.phone .cn-d{margin-left:85px}
+.cn-d summary{cursor:pointer;width:max-content;border-radius:5px}.cn-d summary:hover{color:var(--ink)}.cn-d ul{margin:5px 0 6px;padding-left:16px;display:grid;gap:5px;color:var(--ink-2);line-height:1.4}.cn-d small{color:var(--ink-3)}
+.cn-dane{margin:22px 0 4px}
+@container (min-width:640px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:20px 22px;gap:9px;align-content:center;grid-template-rows:auto auto auto}
+ .cn-kb.pierwsza .wr-t b{font:800 24px/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:15px;line-height:1.5}}
+@container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
+@container (max-width:639px){.cn .cn-kb.pierwsza{grid-column:1/-1}.cn-kb .cn-z{-webkit-line-clamp:12}.cn-kb.pierwsza .wr-t b{font-size:18px}.cn-kb.pierwsza .cn-z{font-size:14.5px}}
+.jk-snap .snap-n{font-style:normal;font-size:11px;font-weight:650;color:var(--hand);white-space:nowrap}
+` }));
+
 /* ---------- window.Jaskinia: what other tools may use (v6) ----------
    A small, deliberate surface, so that work living in another repository (Feniks Studio first) can add its own windows
    and use Jozz's materials and the shared 3D look without editing src/jaskinia/*. `JASK` is already the Library's flag,
@@ -26065,7 +26219,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && zaznBtn && !(openPo
    The bar names what stands in the window under his hand (59a-linki.js, ustawPasek), else the selected project, through replaceState, which never adds a history step. While the phone's
    Back guard stands (50-shell.js: one history entry under the sheets), the address is left as it is: the entry under the
    guard keeps the same address, so stepping Back off the guard changes nothing and only closes the sheet. */
-const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz' };
+const ROUTE_WIN = { rozmowa: 'rozmowa', agenci: 'agenci', notatki: 'notatki', materialy: 'materialy', historia: 'historia', wiedza: 'wiedza', mapa: 'mapa', panorama: 'mapa', sciana: 'sciana', statystyki: 'statystyki', kataster: 'kataster', spis: 'spis', zagraj: 'zagraj', czeka: 'czeka', rzecz: 'rzecz', 'co-nowego': 'nowe', nowe: 'nowe' };
 function readHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
   try { return decodeURIComponent(raw); } catch { return raw; }
@@ -26600,7 +26754,7 @@ document.addEventListener('click', e => {
   const a = ADR.czytajLink(u.href, location.href);
   const skad = el.closest('section.win')?.dataset.id || null; // the window he clicked it in
   if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad); return; }
-  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
+  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.matches('.jk-a, .cz-otworz, .cn-k')) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
     e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else oknaPoLinku(przed, skad); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `

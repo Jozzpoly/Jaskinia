@@ -327,7 +327,7 @@ document.addEventListener('click', e => {
   const a = ADR.czytajLink(u.href, location.href);
   const skad = el.closest('section.win')?.dataset.id || null; // the window he clicked it in
   if (a) { e.preventDefault(); rzeczZAdresu(ADR.ogon(a), skad); return; }
-  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && (el.classList.contains('jk-a') || el.classList.contains('cz-otworz'))) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
+  if (/^\/jaskinia\/?$/.test(u.pathname) && u.hash.length > 1 && el.matches('.jk-a, .cz-otworz, .cn-k')) { // „Otwórz” of a request too: when the address bar already named the project, the browser's own way did nothing
     e.preventDefault(); const przed = linkPrzed(); if (!route(u.hash)) jtoast(t('Tego linku nie umiem otworzyć: {0}', u.hash)); else oknaPoLinku(przed, skad); }
 });
 document.head.append(h('style', { id: 'jk-a-styl', text: `
