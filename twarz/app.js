@@ -952,9 +952,16 @@ function ruchKadru(host, kadr) {
   host.addEventListener('pointerleave', () => { const f = film; film = null; if (f) { f.classList.remove('idzie'); setTimeout(() => f.remove(), 260); } });
   return host;
 }
+/* A public copy of a game is not a second game. Jozz, 24 Dec 16:28, about JV Web Public in this list: „po co to jest (…) mnie to zawsze myli i jakoś wkurza troszkę ze są dwie pdoruby tego samego”.
+   Where games are listed to be played the copy stands under the one it was made of, as its public page (wersjeMenu, 40-types.js); it stays a repository on the map and in the Kataster, and it is a
+   game of its own again for somebody who cannot see the other one */
+const KOPIE_GIER = { 'JV-Box3D-Web-Public': 'JV-Box3D-Web-experiment' };
+const kopiaGry = r => { const g = KOPIE_GIER[r.name] && D.repos.find(x => x.name === KOPIE_GIER[r.name]); return g && g.pages && g.life !== 'zakończone' ? g : null; };
+const kopieGry = r => D.repos.filter(x => KOPIE_GIER[x.name] === r.name && x.pages && kopiaGry(x));
+const doGrania = r => !!r.pages && r.life !== 'zakończone' && !kopiaGry(r);
 function playStrip() {
   // a lab the repo itself declares finished is not offered to play (its own note asks not to present it)
-  const rs = D.repos.filter(r => r.pages && r.life !== 'zakończone').sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const rs = D.repos.filter(doGrania).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   if (!rs.length) return null;
   return h('section', { class: 'wrap sec play-sec', 'aria-labelledby': 'h-play' },
     h('div', { class: 'sec-h' },
@@ -2332,7 +2339,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };

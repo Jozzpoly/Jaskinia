@@ -5089,9 +5089,16 @@ function ruchKadru(host, kadr) {
   host.addEventListener('pointerleave', () => { const f = film; film = null; if (f) { f.classList.remove('idzie'); setTimeout(() => f.remove(), 260); } });
   return host;
 }
+/* A public copy of a game is not a second game. Jozz, 24 Dec 16:28, about JV Web Public in this list: „po co to jest (…) mnie to zawsze myli i jakoś wkurza troszkę ze są dwie pdoruby tego samego”.
+   Where games are listed to be played the copy stands under the one it was made of, as its public page (wersjeMenu, 40-types.js); it stays a repository on the map and in the Kataster, and it is a
+   game of its own again for somebody who cannot see the other one */
+const KOPIE_GIER = { 'JV-Box3D-Web-Public': 'JV-Box3D-Web-experiment' };
+const kopiaGry = r => { const g = KOPIE_GIER[r.name] && D.repos.find(x => x.name === KOPIE_GIER[r.name]); return g && g.pages && g.life !== 'zakończone' ? g : null; };
+const kopieGry = r => D.repos.filter(x => KOPIE_GIER[x.name] === r.name && x.pages && kopiaGry(x));
+const doGrania = r => !!r.pages && r.life !== 'zakończone' && !kopiaGry(r);
 function playStrip() {
   // a lab the repo itself declares finished is not offered to play (its own note asks not to present it)
-  const rs = D.repos.filter(r => r.pages && r.life !== 'zakończone').sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const rs = D.repos.filter(doGrania).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   if (!rs.length) return null;
   return h('section', { class: 'wrap sec play-sec', 'aria-labelledby': 'h-play' },
     h('div', { class: 'sec-h' },
@@ -6469,7 +6476,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -8557,6 +8564,7 @@ const EN = {
   'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
   'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
+  'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
@@ -11377,7 +11385,7 @@ function wersjeMenu(id, anchor) {
   const lista = obok => [...graja, null].map(v => ({
     label: v ? B.verLabel(v) : t('Strona główna projektu'), desc: v ? [B.verWhen(v), v === graja[0] ? t('najnowsza, ją gra „Zagraj”') : null].filter(Boolean).join(' · ') || null : t('to, co stoi pod publicznym adresem projektu'),
     checked: obok ? null : v === g.gra,
-    act: () => B.HOOK.play(g.r, { wersja: v ? v.commit : null, ...(obok ? { beside: true } : { into: id }) }) }));
+    act: () => B.HOOK.play(g.r, { wersja: v ? v.commit : null, ...(obok ? { beside: true } : { into: id }) }) })).concat(B.kopieGry(g.r).map(k => ({ label: t('Publiczna kopia: {0}', k.short), desc: t('osobna strona dla ludzi, zwykle starsza'), act: () => B.HOOK.play(k, obok ? { beside: true } : { into: id }) })));
   openMenu(anchor, [{ head: t('W tym oknie') }, ...lista(false), ...(phone ? [] : [{ sep: true }, { label: t('Druga obok…'), icon: 'splitRow', sub: b => openMenu(b, [{ head: t('Zagraj obok tej') }, ...lista(true)]) }])]);
 }
 function wersjaGuzik(id) {
@@ -11390,7 +11398,7 @@ function wersjaGuzik(id) {
 function renderGame(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }
-  const playable = REPOS.filter(x => x.pages && x.life !== 'zakończone').sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const playable = REPOS.filter(B.doGrania).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   if (!r.pages || r.life === 'zakończone') {
     box.append(pad(h('p', { class: 'jk-empty', text: r.pages ? t('{0} jest zakończone; jego notatka prosi, żeby go nie pokazywać jako gry.', r.short) : t('{0} nie ma strony do grania.', r.short) }),
       h('p', { class: 'jk-sub', text: t('Te można uruchomić:') }),
@@ -16251,7 +16259,7 @@ function livePicker(c) {
     c.commit(t('przyrząd: {0}', title || hostOf(url)), () => { Object.assign(c.win.st, { url, title: lstr(title, 60), project: project || null, gosc: goscSt(gosc) }); });
   };
   const urlIn = h('input', { class: 'jk-in', type: 'text', inputmode: 'url', placeholder: 'https://…', 'aria-label': t('Adres strony do uruchomienia'), autocomplete: 'off', spellcheck: 'false' });
-  const pages = REPOS.filter(r => r.pages && r.life !== 'zakończone' && !r.tab).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const pages = REPOS.filter(r => B.doGrania(r) && !r.tab).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   const recent = liveRecent();
   return h('div', { class: 'jk-pad lv-pick' },
     h('p', { class: 'ch-lead', text: t('Co uruchomić w tym oknie?') }),
@@ -27278,7 +27286,7 @@ function skoczPozycje() {
   const otw = (rodzaj, r) => () => Promise.resolve(RZECZ_OTWIERA[rodzaj](r, { id: r.id, ...zw })).then(id => id || (r.id && oknoRzeczy({ id: r.id, ...zw }))).catch(err => console.error(err));
   dodaj(t('Zakładki'), store.spaces.filter(s => s.id !== store.cur).map(s => ({ label: spaceName(s), desc: t('zakładka'), icon: PRESET_ICON[s.preset] || 't_karta', act: () => setSpace(s.id) })));
   const poCzasie = [...REPOS].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0)), rodz = Object.fromEntries((D.families || []).map(f => [f.id, f.name]));
-  dodaj(t('Gry'), poCzasie.filter(r => r.pages && r.life !== 'zakończone').map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
+  dodaj(t('Gry'), poCzasie.filter(B.doGrania).map(r => ({ label: r.short || r.name, desc: t('zagraj'), icon: 'play', act: () => B.playA(r, {}, r.short).click() })));
   if (hasMiejsce()) {
     dodaj(t('Prace'), praceLista().map(p => { const g = guestNow(p.gosc); return { label: p.nazwa, desc: g ? t('praca w: {0}', g.tytul) : t('praca'), icon: 't_nowe', act: otw('siedlisko', { id: p.id, tytul: p.nazwa }) }; }));
     dodaj(t('Narzędzia'), arr(guests.list).filter(g => g.id && g.tytul).map(g => ({ label: g.tytul, desc: t('narzędzie'), icon: 't_warsztat', act: otw('gosc', { id: g.id, tytul: g.tytul }) })));

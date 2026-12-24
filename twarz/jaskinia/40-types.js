@@ -80,7 +80,7 @@ function wersjeMenu(id, anchor) {
   const lista = obok => [...graja, null].map(v => ({
     label: v ? B.verLabel(v) : t('Strona główna projektu'), desc: v ? [B.verWhen(v), v === graja[0] ? t('najnowsza, ją gra „Zagraj”') : null].filter(Boolean).join(' · ') || null : t('to, co stoi pod publicznym adresem projektu'),
     checked: obok ? null : v === g.gra,
-    act: () => B.HOOK.play(g.r, { wersja: v ? v.commit : null, ...(obok ? { beside: true } : { into: id }) }) }));
+    act: () => B.HOOK.play(g.r, { wersja: v ? v.commit : null, ...(obok ? { beside: true } : { into: id }) }) })).concat(B.kopieGry(g.r).map(k => ({ label: t('Publiczna kopia: {0}', k.short), desc: t('osobna strona dla ludzi, zwykle starsza'), act: () => B.HOOK.play(k, obok ? { beside: true } : { into: id }) })));
   openMenu(anchor, [{ head: t('W tym oknie') }, ...lista(false), ...(phone ? [] : [{ sep: true }, { label: t('Druga obok…'), icon: 'splitRow', sub: b => openMenu(b, [{ head: t('Zagraj obok tej') }, ...lista(true)]) }])]);
 }
 function wersjaGuzik(id) {
@@ -93,7 +93,7 @@ function wersjaGuzik(id) {
 function renderGame(box, c) {
   const r = c.repo;
   if (!r) { box.append(noRepo()); return; }
-  const playable = REPOS.filter(x => x.pages && x.life !== 'zakończone').sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+  const playable = REPOS.filter(B.doGrania).sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
   if (!r.pages || r.life === 'zakończone') {
     box.append(pad(h('p', { class: 'jk-empty', text: r.pages ? t('{0} jest zakończone; jego notatka prosi, żeby go nie pokazywać jako gry.', r.short) : t('{0} nie ma strony do grania.', r.short) }),
       h('p', { class: 'jk-sub', text: t('Te można uruchomić:') }),
