@@ -47,6 +47,7 @@ function route(hash, inner) {
   if (k === 'pulpity' && !v) { setTimeout(() => pulpityMenu(document.querySelector('.jk-tab-add')), 0); return true; } // the desks of the house, after the click that brought him
   if (k === 'skocz' && !v) { setTimeout(skoczDo, 0); return true; } // after the click that brought him: that click would close the list
   if (k === 'm' && v) { showMaterial(v); logEv(t('adres: {0}', '#' + h0)); return true; }
+  if (k === 'start' && v) { startUklad(v.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')); logEv(t('adres: {0}', '#' + h0)); return true; } // his projects laid as a pattern or as an agent's sketch says, to take or not
   // a tab by the name he sees on it (24 Dec: #granie and #przeglad led nowhere and said nothing); closed, it comes back. The wall and the
   // statistics are also windows: without their tab, and for a link inside a window, it is that window
   const zak = k === 'warsztat' ? 'tworzenie' : Object.hasOwn(PRESETS, k) ? k : null;
