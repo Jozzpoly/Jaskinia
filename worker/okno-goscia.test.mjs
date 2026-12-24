@@ -12,8 +12,8 @@ function uruchom({ fokus = false } = {}) {
   const g = { contentWindow: gra, addEventListener: (t, f) => { ramkaSluch[t] = f; }, focus: () => slad.push(['klawisze', 'ramka']) };
   const twarz = { postMessage: (d) => slad.push(['do twarzy', d]) };
   const dok = { getElementById: () => g, hasFocus: () => stan.fokus };
-  const stan = { fokus };
-  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', js)(okno, twarz, dok, (t, f) => { sluch[t] = f; }, (f, ms) => czeka.push([f, ms]));
+  const stan = { fokus, reka: false };
+  new Function('window', 'parent', 'document', 'addEventListener', 'setTimeout', 'navigator', js)(okno, twarz, dok, (t, f) => { sluch[t] = f; }, (f, ms) => czeka.push([f, ms]), { userActivation: { get isActive() { return stan.reka; } } });
   return { slad, stan, gra, twarz, sluch, wczytana: () => ramkaSluch.load(), czas: () => { for (const [f] of czeka.splice(0)) f(); } };
 }
 
@@ -48,4 +48,15 @@ test('OG3. tylko ramki idą na stronę pośrednią, a strona niesie meta viewpor
   for (const x of ['iframe', 'frame', 'embed', 'object', 'IFRAME']) assert.equal(DO_RAMKI(x), true, x);
   for (const x of ['document', 'empty', '', null, undefined]) assert.equal(DO_RAMKI(x), false, String(x));
   assert.match(stronaOknaGoscia(KOD, 'https://dom.test').html, /<meta name="viewport" content="width=device-width,initial-scale=1">/);
+});
+
+test('OG4. stempel ręki: strona pośrednia mówi, czy w tym oknie była przed chwilą ręka, na wierzch tego, co wpisało narzędzie', () => {
+  const s = uruchom(); s.wczytana();
+  s.sluch.message({ source: s.gra, data: { jaskinia: 1, type: 'move', reka: true } });
+  s.stan.reka = true;
+  s.sluch.message({ source: s.gra, data: { jaskinia: 1, type: 'move' } });
+  s.sluch.keydown({ code: 'Space', ctrlKey: true, key: ' ', preventDefault() {} });
+  s.stan.reka = false;
+  s.sluch.message({ source: s.gra, data: { jaskinia: 1, type: 'skrot', co: 'calosc', reka: true } }); // skrót, którego nikt nie wcisnął, nie przechodzi wcale
+  assert.deepEqual(s.slad.map(([, d]) => [d.type, d.reka]), [['move', false], ['move', true], ['skrot', true]]);
 });

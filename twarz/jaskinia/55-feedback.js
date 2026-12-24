@@ -229,22 +229,28 @@ let domStan = null;
 let domStanJuz; const domStanPrzyszedl = new Promise(ok => { domStanJuz = ok; });
 const domApi = p => new URL(p, location.href).href;
 function domBaza() { try { return obj(JSON.parse(lsGet(KEY_DOM) || '{}')); } catch { return {}; } }
+/* this page looked into the house and nothing of his stood there yet. What another device puts there meanwhile is as new as the layout under his hand,
+   so it does not take the screen: the trial of the island (24 Dec) had two windows with a game on the computer, the phone beside it wrote first,
+   because it was quiet, and a minute later the phone's layout stood on the computer in the middle of the game */
+let domPusty = false;
+const domSpotkany = (b = domBaza()) => !!(b.baza && Array.isArray(b.baza.spaces)); // has this browser ever taken his state from the house
 function domPrzyjmij(stan, kopie) {
   if (!stan || typeof stan !== 'object' || !Array.isArray(stan.spaces)) return;
   const b = domBaza();
-  // ancestor: the state both sides last shared; a fresh browser takes the house's state whole; a browser with its own
-  // history meeting the house for the first time merges with no ancestor (nothing of either side is taken as removed)
-  const anc = b.baza && Array.isArray(b.baza.spaces) ? partsOf(b.baza) : !HAD_STORE ? partsOf(store) : null;
-  const local = lsGet(KEY);
-  takeForeign(JSON.stringify(stan), anc);
+  // ancestor: the state both sides last shared. A browser that meets the house for the first time has none: whatever stands there
+  // untouched gives way, a note or a tab of its own stays, and a layout changed on both sides comes from the house (15-store.js)
+  const znane = domSpotkany(b), local = lsGet(KEY), obok = !znane && domPusty;
+  takeForeign(JSON.stringify(stan), znane ? partsOf(b.baza) : obok ? pierwszyPrzodek(store) : null, !znane && !obok);
   lastText = local; dirty = true; persistNow(); // the merged state is this tab's own now: written here, then (rarely) home
   if (Array.isArray(kopie)) {
     const mine = readBackups(), ids = new Set(mine.map(x => x.id));
     const add = kopie.filter(x => x && x.id && x.data && x.at && !ids.has(x.id));
-    if (add.length) writeBackups([...mine, ...add].sort((a, c) => c.at - a.at).slice(0, BAK_MAX));
+    if (add.length) writeBackups(zostaja([...mine, ...add].sort((a, c) => c.at - a.at)));
   }
   lsSet(KEY_DOM, JSON.stringify({ baza: stan }));
 }
+/* he signed in on a page already open: his Jaskinia comes now, not after a reload, and from now on what he arranges here is kept in the house */
+document.addEventListener('jk:wlasciciel', () => domStanStart());
 function domStanStart() {
   if (domStan || !hasMiejsce() || !storageOK) { domStanJuz(); return; }
   const src = (document.querySelector('script[src*="jaskinia.js"]') || {}).src || location.href;
@@ -255,7 +261,7 @@ function domStanStart() {
     if (!czyje || domStan) { domStanJuz(); return; }
     domStan = m.stanWDomu({
       czyje, nazwa: 'Jaskinia', urzadzenie: phone ? 'telefon' : 'komputer',
-      czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => gdyRekaWolna(() => tak((Array.isArray(d.rzeczy) && d.rzeczy[0]) || null)))), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
+      czytaj: () => get('/api/srodowisko/spis?rodzaj=stan-jaskini/1&gdzie.czyje=' + encodeURIComponent(czyje)).then(d => new Promise(tak => { const r = (Array.isArray(d.rzeczy) && d.rzeczy[0]) || null; if (!r) domPusty = true; gdyRekaWolna(() => tak(r)); })), // the state builds the bar anew: not under a pressing hand (53-dane-zywe.js)
       zapisz: (cialo, o) => { const body = JSON.stringify(cialo);
         return fetch(domApi('/api/srodowisko/ruch'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body,
           keepalive: !!o.keepalive && body.length < 60000 }) // a keepalive request carries at most 64 KB

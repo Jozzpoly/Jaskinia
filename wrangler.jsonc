@@ -18,8 +18,9 @@
   // jego projektów (agenci nie mają tu kluczy, a dokładanie kluczy to jego decyzja o dostępie). GitHub bez tokena odmawia
   // adresom Cloudflare (403 na podglądzie pnia 2 XII), więc źródłem jest plik faktów starej Jaskini, odświeżany jej
   // przepływem. Pierwsze koło to ok. 13 600 zapisanych wierszy (pomiar 17-18 XI), czyli ok. 14% dobowej puli konta, raz;
-  // potem koło co 30 minut kosztuje kilka wierszy, a po dobie bez wejść budzik zasypia. Bezpiecznik zapisów jak na
-  // podglądach: po 25 000 zapisanych wierszy Miejsce odmawia zmian do północy UTC, czyta dalej (zasada 13).
+  // potem koło co 30 minut kosztuje kilka wierszy, a po dobie bez wejść budzik zasypia. Bezpiecznik zapisów (24 XII 2026,
+  // decyzja właściciela): główny dom ma 75 000 zapisanych wierszy na dobę (3/4 darmowej puli 100 000 konta; reszta zostaje
+  // na pokoje pracy i podglądy), po dojściu do sufitu odmawia zmian do północy UTC i czyta dalej (zasada 13).
   // Żywy dom (A1, 10 XII 2026): pod jego adresem obserwator nie zasypia i co OBSERWATOR_RZUT_MIN minut rzuca okiem na GitHuba
   // (jedno zapytanie o chwile ostatnich pushów); pełne obejście po pushu najwyżej co 5 minut i co 30 minut z zegara. Rachunek
   // budżetu w docs/dane-jaskini.md. Tylko tutaj: podglądy gałęzi chodzą po staremu (co 30 minut, sen po dobie ciszy).
@@ -27,7 +28,7 @@
     "KLUCZE": "{\"jozz\":\"3738e307ecb6d90c3731eac21abaa70caae752d20c5dc35d0c6661de39b08005\"}",
     "OBSERWATOR": "tak",
     "OBSERWATOR_BIBLIOTEKA": "https://jozzpoly.github.io/Jozz-Cave-Workbench/dane/library.json",
-    "BUDZET_ZAPISOW_NA_DOBE": "25000",
+    "BUDZET_ZAPISOW_NA_DOBE": "75000",
     "OBSERWATOR_RZUT_MIN": "2",
     // Wersje do zagrania (N5, 11 XII 2026, worker/wersje.mjs): dom sam, co 6 godzin i kilka minut po pushu, czyta publiczne pliki-wskaźniki ze
     // źródeł wersji i sprawdza adresy wersji (HEAD raz na dobę). Przebieg bez zmian nie zapisuje żadnej rzeczy, tylko
@@ -60,9 +61,10 @@
       // the first round of facts costs over ten thousand written rows out of the account-wide daily limit (100,000 on
       // the free plan), so it runs only on the trunk Preview and on the branch that builds it.
       "OBSERWATOR_ADRESY": "fable-srodowisko-,fable-automat-faktow-,fable-zywe-,fable-start-",
-      // Daily cap of written database rows for one Preview Miejsce. Preview keys are public, so without a cap one looping
-      // agent (or a vandal) could spend the whole account's daily write budget through a single Preview.
-      "BUDZET_ZAPISOW_NA_DOBE": "25000",
+      // Daily cap of written database rows for one Preview Miejsce (10,000, lowered from 25,000 on 24 Dec 2026 to leave
+      // 75,000 for the main house and room for live work rooms). Preview keys are public, so one looping agent cannot eat
+      // the production budget through a Preview.
+      "BUDZET_ZAPISOW_NA_DOBE": "10000",
       // Second source (17 Nov 2026): without a token GitHub's API refuses from Cloudflare addresses (403), so the observer
       // falls back to this public facts file. The old Jaskini's automation publishes and refreshes it, usually twice a day;
       // its estate.generated says how old the facts are.

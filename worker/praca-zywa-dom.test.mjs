@@ -34,7 +34,7 @@ function dom() {
 // jedna strona Jaskini (urządzenie) nad tym domem
 function strona(D, { dysk = new Map(), kto = 'jozz', st = {} } = {}) {
   const slowa = [], L = { wins: { a: { type: 'g-g', st } }, focus: 'a' }, e = { id: 'a', gosc: { id: 'g' } }, LIVE = new Map([['a', e]]), powiedziane = [], PRACE = { lista: null };
-  const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
+  const g = { ZS, ZYWE: new Map(), ZYWA_KLUCZ: /^p-[a-z0-9]{6,24}$/, zywaReka: null, zywaOstatnia: null, zywaPamietajReke() {}, ramkaReki: null, rekaWOknie: () => true, rekaTu: () => true, rekaPrzyszla: () => false, zywaSerce: async () => ZS, LIVE, L, store: { spaces: [{ L }] }, oknoStan: (i) => L.wins[i] || null, persist() {},
     arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), uid: (p) => p + Math.random().toString(36).slice(2), winTitle: () => 'okno', focusWin() {}, zywaGuziki() {}, zywaGuzik() {},
     liveTalk: (x, m) => powiedziane.push(kopia(m)), jtoast: (tekst, act) => slowa.push([tekst, act || null]), zywaNieOdczytana() {}, zywaNiePrzyszla: () => slowa.push(['dom nie oddał']), zywaTekst: (x) => String(x && x.message || x), zywaSluchajDomu() {}, zywaPowiedzCofniete() {}, obejrzyjPrace() {}, pracaWidziana() {},
     zywaCzytaj: async (k) => (dysk.has(k) ? structuredClone(dysk.get(k)) : null),
