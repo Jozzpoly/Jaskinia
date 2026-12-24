@@ -990,6 +990,9 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function menu(e) {
     e.preventDefault(); e.stopPropagation();
     if (reka && reka.gest) return;
+    menuPod(e);
+  }
+  function menuPod(e) {
     const p = lokalnie(e), at = { x: e.clientX, y: e.clientY };
     punktMenu = at;
     const id = rzeczPod(p);
@@ -1005,6 +1008,18 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   // podgląd układu kończy się, zanim ręka czegokolwiek dotknie: gest zawsze rusza prawdziwy układ, nie cudzy z obrazka. Układ z linku (uklady.mjs, `pokaz`) pierwszy dotyk bierze:
   // sięgnął po to, co widzi, więc to staje się jego; kółko tylko przybliża
   for (const n of ['pointerdown', 'wheel', 'dblclick', 'contextmenu']) root.addEventListener(n, () => { if (!podglad) return; if (!pasU || !pasU.wskazany) podejrzyj(null, 0); else if (n !== 'wheel') pasU.wezWskazany(); }, { capture: true, passive: true });
+  // Palec przytrzymany bez ruchu otwiera menu, jak na ekranie telefonu: na rzeczy jej menu, w pustym menu pulpitu. Do 24 XII położyć coś albo zmienić tło dało się tylko prawym przyciskiem myszy
+  // (obca ręka na telefonie: „przytrzymanie nic nie robi”). Ręka, która po otwarciu jedzie dalej, niesie jak zwykle, a menu znika; podniesiona bez ruchu nie jest już stuknięciem.
+  const PRZYTRZYMANIE = 560, DRGNIECIE = 9; let trzyma = null, poMenu = false; const pusc = () => { if (trzyma) clearTimeout(trzyma.czas); trzyma = null; };
+  root.addEventListener('pointerdown', (e) => {
+    const guzik = e.target.closest('a[href], button, input, select, textarea'); // mały kafel to prawie sam guzik „Zagraj”: przytrzymany też daje menu kafla
+    if (e.pointerType !== 'touch' || trzyma || !e.isPrimary || (guzik && (!guzik.closest('.prz-k') || /^(INPUT|SELECT|TEXTAREA)$/.test(guzik.tagName))) || !scena.contains(e.target)) { pusc(); return; }
+    const q = { id: e.pointerId, clientX: e.clientX, clientY: e.clientY, target: e.target, otwarte: false }; trzyma = q;
+    q.czas = setTimeout(() => { if (trzyma !== q) return; q.otwarte = true; if (navigator.vibrate) navigator.vibrate(12); menuPod(q); }, PRZYTRZYMANIE);
+  }, true);
+  root.addEventListener('pointermove', (e) => { const q = trzyma; if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.clientX, e.clientY - q.clientY) < DRGNIECIE) return; pusc(); if (q.otwarte && P.zamknijMenu) P.zamknijMenu(); }, true);
+  for (const n of ['pointerup', 'pointercancel']) root.addEventListener(n, (e) => { const q = trzyma; if (!q || e.pointerId !== q.id) return; pusc(); if (!q.otwarte) return; poMenu = true; clearTimeout(dotykTimer); palce.delete(e.pointerId); anulujGest(); if (reka && reka.gest) reka.anulowanie(); popros(); }, true);
+  root.addEventListener('touchend', (e) => { if (!poMenu) return; poMenu = false; e.preventDefault(); }, { capture: true, passive: false }); // bez tego przeglądarka dokłada klik w miejscu palca i zamyka nim menu
   for (const [n, f] of [['pointerdown', dol], ['pointermove', ruch], ['pointerup', gora], ['pointercancel', przerwij], ['dblclick', dwuklik], ['contextmenu', menu]]) root.addEventListener(n, f, true);
   root.addEventListener('wheel', kolko, { capture: true, passive: false });
   root.addEventListener('pointerleave', () => { if (!mGest && najechana != null) { najechana = null; liniaPod = null; odswiezKarty(); } });
