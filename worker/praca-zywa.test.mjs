@@ -309,3 +309,46 @@ test('PZ12. na wieży stoi cudzy dach, którego krok odszedł już z historii: c
   assert.equal(d.cofnij({ nr: w, razem: true }).spor, undefined); assert.deepEqual([d.stan.kolumny['5,5'], d.stan.kolumny['6,5']], ['pt', 'ptkk']); d.ponow(); assert.equal(d.stan.kolumny['5,5'], 'ptccccss', 'ponowienie oddaje także dach');
   assert.equal(d.cofnij({ nr: d.kroki.find((k) => k.nazwa === 'moje pole').nr }).spor, undefined, 'co nie stoi na niczym, schodzi bez pytania');
 });
+
+// Hurt (24 XII 2026, Fable): wiele kluczy jednej grupy naraz idzie jednym przejściem. Wzorcem jest droga sprzed tego dnia, klucz po kluczu, przepisana tu
+// słowo w słowo: wynik ma być ten sam co do bajta i co do kolejności kluczy, a odmowa ta sama.
+const maS = (o, k) => Object.prototype.hasOwnProperty.call(o, k), listaS = Array.isArray, ciecieS = (o) => maS(o, 'i'), obiektS = (x) => Object.prototype.toString.call(x) === '[object Object]';
+function wstawKluczStary(o, k, v, po) { if (maS(o, k)) { o[k] = v; return o; } if (po === undefined || (po !== null && !maS(o, po))) { o[k] = v; return o; } const w = {}; if (po === null) w[k] = v; for (const x of Object.keys(o)) { w[x] = o[x]; if (x === po) w[k] = v; } return w; }
+function zastosujStary(x, l, g = 0) {
+  if (!l.length) return x; const calosc = l.find((o) => o.s.length === g && !ciecieS(o)); if (calosc) return calosc.j;
+  if (!listaS(x) && !obiektS(x)) throw new Error('łatka nie pasuje: brak miejsca ' + l[0].s.slice(0, g + 1).join('.'));
+  let y = listaS(x) ? x.slice() : { ...x }; const wg = new Map(); for (const o of l) if (o.s.length > g) { const k = o.s[g]; if (!wg.has(k)) wg.set(k, []); wg.get(k).push(o); }
+  for (const [k, lk] of wg) {
+    const cel = lk.find((o) => o.s.length === g + 1 && !ciecieS(o));
+    if (!cel) { if (!maS(x, k)) throw new Error('łatka nie pasuje: brak miejsca ' + lk[0].s.slice(0, g + 1).join('.')); y[k] = zastosujStary(x[k], lk, g + 1); }
+    else if (!maS(cel, 'j')) delete y[k]; else if (listaS(y)) y[Math.min(k, y.length)] = cel.j; else y = wstawKluczStary(y, k, cel.j, cel.po);
+  }
+  const c = l.filter((q) => q.s.length === g && ciecieS(q)); for (const o of c.slice().sort((p, q) => q.i - p.i || !!q.u.length - !!p.u.length || c.indexOf(q) - c.indexOf(p))) y.splice(o.i, o.u.length, ...o.w);
+  return y;
+}
+test('PZ13. hurt: wiele kluczy jednej grupy naraz daje to samo co klucz po kluczu, z kolejnością kluczy i z tą samą odmową (6000 losowych łatek), a mapa z 36 tys. kolumn przyjmuje 2000 nowych w ułamku sekundy', () => {
+  let ziarno = 20261224; const los = () => { ziarno = (ziarno + 0x6d2b79f5) >>> 0; let t = ziarno; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, z = (n) => Math.floor(los() * n), wybierz = (l) => l[z(l.length)];
+  const nazwa = () => (los() < 0.004 ? String(z(40)) : los() < 0.5 ? `${z(60)},${z(60)}` : 'k' + z(400)), wartosc = (gl = 0) => (los() < 0.6 || gl > 1 ? (los() < 0.5 ? 'p' + z(99) : z(99)) : los() < 0.5 ? Object.fromEntries(Array.from({ length: z(30) }, () => [nazwa(), wartosc(gl + 1)])) : Array.from({ length: z(4) }, () => z(9)));
+  let hurtem = 0, odmow = 0;
+  for (let proba = 0; proba < 6000; proba++) {
+    const x = Object.fromEntries(Array.from({ length: z(50) }, () => [nazwa(), wartosc()])), l = [], doszly = [], znikly = [];
+    const ile = los() < 0.7 ? 16 + z(50) : z(16), grupy = Object.keys(x).filter((k) => obiektS(x[k]));
+    for (let i = 0; i < ile; i++) {
+      const r = los(), sa = Object.keys(x);
+      if (r < 0.2 && sa.length) { const k = wybierz(sa); l.push({ s: [k], b: x[k], j: wartosc() }); }
+      else if (r < 0.32 && sa.length) { const k = wybierz(sa); l.push({ s: [k], b: x[k] }); znikly.push(k); }
+      else if (r < 0.5 && grupy.length) { const gk = wybierz(grupy), w = Object.keys(x[gk]), n = los() < 0.5 && w.length ? wybierz(w) : nazwa(); l.push(maS(x[gk], n) && los() < 0.3 ? { s: [gk, n], b: x[gk][n] } : { s: [gk, n], j: wartosc(1), ...(los() < 0.7 ? { po: w.length && los() < 0.8 ? wybierz(w) : null } : {}) }); }
+      else if (r < 0.503) l.push({ s: [nazwa(), 'w', 'glab'], j: 1 }); // część, której nie ma: odmowa ma być ta sama
+      else { const k = nazwa(), q = los(), po = q < 0.15 ? undefined : q < 0.25 ? null : q < 0.55 && sa.length ? wybierz(sa) : q < 0.8 && doszly.length ? wybierz(doszly) : q < 0.9 && znikly.length ? wybierz(znikly) : 'nie-ma-' + z(9); l.push({ s: [k], j: wartosc(), ...(po === undefined ? {} : { po }) }); doszly.push(k); }
+    }
+    let a, b, ea = null, eb = null; try { a = zastosujStary(x, l); } catch (e) { ea = e.message; } try { b = zastosuj(x, l); } catch (e) { eb = e.message; }
+    assert.equal(eb, ea, `próba ${proba}: odmowa`); if (ea) { odmow++; continue; }
+    assert.equal(JSON.stringify(b), JSON.stringify(a), `próba ${proba}: ${JSON.stringify(l).slice(0, 300)}`);
+    if (new Set(l.map((o) => o.s[0])).size >= 16 && ![...Object.keys(x), ...l.map((o) => o.s[0])].some((k) => /^(0|[1-9]\d{0,9})$/.test(k))) hurtem++; // tyle łatek poszło nową drogą
+  }
+  assert.ok(hurtem > 2500 && odmow > 100 && odmow < 2000, `nową drogą ${hurtem}, odmów ${odmow}`);
+  // mapa rośnie: 2000 nowych kolumn, każda za poprzednią
+  const mapa = { kolumny: Object.fromEntries(Array.from({ length: 36000 }, (_, i) => [`${i % 200},${Math.floor(i / 200)}`, 'pt'])) }, nowa = { kolumny: { ...mapa.kolumny, ...Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`900,${i}`, 'ptc'])) } };
+  const lat = roznica(mapa, nowa), t0 = performance.now(), po = zastosuj(mapa, lat), ms = performance.now() - t0;
+  assert.equal(lat.length, 2000); assert.equal(JSON.stringify(po), JSON.stringify(nowa)); assert.ok(ms < 2500, `2000 nowych kolumn w mapie 36 tys.: ${ms.toFixed(0)} ms (przedtem ok. 23 000)`);
+});

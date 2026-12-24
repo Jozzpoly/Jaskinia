@@ -6571,6 +6571,7 @@ const ICONS = {
   warn: 'M8 2.5 14 13H2z M8 6.5v3.2 M8 11.6v.01',
   flag: 'M3.5 14V2.5 M3.5 3h8.5l-2.2 3.2 2.2 3.3H3.5',
   hand: 'M5.5 8V3.8a1 1 0 0 1 2 0V7.5 M7.5 7V2.8a1 1 0 0 1 2 0V7.5 M9.5 7.2V3.8a1 1 0 0 1 2 0v5.4c0 2.8-1.8 4.3-4 4.3-1.8 0-2.6-.8-3.6-2.3L2.5 8.6a1 1 0 0 1 1.6-1.2l1.4 1.4',
+  kostka: 'M3.2 3.2h9.6v9.6H3.2z M5.9 5.9v.01 M10.1 5.9v.01 M8 8v.01 M5.9 10.1v.01 M10.1 10.1v.01',
   /* window types */
   t_wybor: 'M2.5 2.5h11v11h-11z M8 5.5v5 M5.5 8h5',
   t_mapa: 'M2.5 2.5h11v11h-11z M8.5 2.5v11 M2.5 9h6 M8.5 6.5h5 M5 9v4.5',
@@ -8048,6 +8049,28 @@ const EN = {
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'Dom nie przyjął bajtów pracy: {0}': 'The house did not take the work bytes: {0}',
+  'losowanie: {0}': 'by chance: {0}',
+  'zestaw {0} odłożony': 'set {0} kept',
+  'cztery okna otwiera tylko kliknięcie w tym panelu': 'only a click in this panel opens four windows',
+  'zestaw {0}': 'set {0}',
+  'Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.': 'Set {0} kept. The key {0} brings it back, while driving too.',
+  'Zestaw {0}': 'Set {0}',
+  'już tak stoi': 'it stands like that already',
+  'Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.': 'Nothing here for the dice: this tool does not say how far its values go.',
+  'losowanie': 'by chance',
+  'cztery wersje: {0}': 'four versions: {0}',
+  'Cztery wersje, jedne klawisze. Pojeździj i w oknie najlepszej wciśnij „Od tej dalej” albo „Biorę tę”.': 'Four versions, one set of keys. Drive, then in the window of the best one press “On from this one” or “I take this one”.',
+  'wybrana: {0}': 'chosen: {0}',
+  'losowanie od: {0}': 'by chance from: {0}',
+  'zostaje: {0}': 'stays: {0}',
+  'Wartości z „{0}” są teraz w „{1}”.': 'The values of “{0}” are now in “{1}”.',
+  'Od tej dalej': 'On from this one',
+  'Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo': 'This is the best: it stays in the first window and the other three grow out of it anew',
+  'Biorę tę': 'I take this one',
+  'Te wartości zostają, pozostałe okna się zamykają': 'These values stay, the other windows close',
+  'Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}': 'How it differs from “{0}”; the value from there in brackets: {1}',
+  'Losuj cztery wersje obok': 'Roll four versions side by side',
+  'jedne klawisze, cztery różne; najlepszą bierzesz albo wyrasta z niej następna czwórka': 'one set of keys, four different ones; take the best or let the next four grow out of it',
   'Dalej cofaj w samej Jaskini: kliknij jej pasek u góry i Ctrl+Z.': 'Go on undoing in Jaskinia itself: click its bar at the top, then Ctrl+Z.',
   'praca w domu: {0}': 'work in the house: {0}',
   '„{0}” leży już w Jaskini w tej postaci.': '“{0}” already lies in Jaskinia like this.',
@@ -8555,6 +8578,17 @@ function dockBack(L, id) {
   L.tree = splitAt(L.tree, still || biggestLeaf(L.tree), (a && a.side) || 'right', id, share);
   return true;
 }
+/* four versions over the whole field (52k-obok.js): the window they grew out of keeps where it stood (st.wraca) and goes back there when none of them is
+   left, whichever way they went. When he moved other windows meanwhile, it goes back to its neighbours, not over their heads */
+function wrocZCzworki(L) {
+  for (const id of Object.keys(L.wins)) {
+    const st = L.wins[id].st, w = st && st.wraca; if (!w || Object.values(L.wins).some(x => x.st && x.st.wariant && x.st.wariant.gr === w.gr)) continue;
+    delete st.wraca; if (st.razem === w.gr) { delete st.razem; if (typeof w.razem === 'string' && Object.values(L.wins).some(x => x.st && x.st.razem === w.razem)) st.razem = w.razem; } const i = L.floats.findIndex(f => f.id === id);
+    if (i >= 0 && w.plywa && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(w.plywa[k]))) Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
+    else if (i >= 0 && w.drzewo) { if (drzewoCale(w.drzewo) && hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
+    if (w.cale && !L.max) L.max = id;
+  }
+}
 /* a panel standing at a window (50b-przy-oknie.js) goes with it */
 function bezBoku(L, id) {
   for (const b of L.floats.filter(f => f.przy === id)) { L.floats.splice(L.floats.indexOf(b), 1); delete L.wins[b.id]; if (L.focus === b.id) L.focus = null; if (L.max === b.id) L.max = null; }
@@ -8569,9 +8603,11 @@ function closeWin(L, id) {
     if (L.max === id) L.max = null;
     return true;
   } else L.tree = without(L.tree, id);
+  const czworka = L.wins[id].st && L.wins[id].st.wariant;
   delete L.wins[id];
   if (L.max === id) L.max = null;
   if (L.focus === id) L.focus = null;
+  if (czworka) wrocZCzworki(L);
   return true;
 }
 function splitWin(L, id, side, newId, type = 'wybor') {
@@ -8580,19 +8616,21 @@ function splitWin(L, id, side, newId, type = 'wybor') {
   L.wins[newId] = { type, z: 1, pin: null, st: {} };
   return true;
 }
-/* repair whatever came back from storage; false = unusable */
-function validLayout(L, known) {
-  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+/* a tree as it should be: every branch has two sides, every window stands once; a share out of range comes back into it */
+function drzewoCale(n) {
   let bad = false;
   (function chk(n) {
     if (!n || typeof n !== 'object') { bad = true; return; }
     if (n.t === 'w') { if (typeof n.id !== 'string') bad = true; return; }
     if (n.t !== 's' || (n.d !== 'row' && n.d !== 'col')) { bad = true; return; }
     n.r = clamp(+n.r || 0.5, 0.05, 0.95); chk(n.a); chk(n.b);
-  })(L.tree);
-  if (bad) return false;
-  const ids = leafIds(L.tree);
-  if (!ids.length || new Set(ids).size !== ids.length) return false;
+  })(n);
+  if (bad) return false; const ids = leafIds(n); return ids.length > 0 && new Set(ids).size === ids.length;
+}
+/* repair whatever came back from storage; false = unusable */
+function validLayout(L, known) {
+  if (!L || typeof L !== 'object' || !L.tree || !L.wins || typeof L.wins !== 'object') return false;
+  if (!drzewoCale(L.tree)) return false; const ids = leafIds(L.tree);
   L.floats = Array.isArray(L.floats) ? L.floats.filter(f => f && typeof f.id === 'string' && L.wins[f.id] && !ids.includes(f.id)) : [];
   // a panel stands at a window of this layout, one at each, never at another panel; one without its window goes
   const przy = new Set(), wolne = new Set([...ids, ...L.floats.filter(f => !f.przy).map(f => f.id)]);
@@ -15265,13 +15303,13 @@ function pobierzEksportGoscia(e) {
 
 /* the strip under a running page: who it is, what it says is happening, and the way out to a tab */
 function liveBar(c, e, extUrl) {
-  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' });
+  const dot = h('span', { class: 'lv-dot', 'aria-hidden': 'true' }), who = h('b', { class: 'lv-who' }), what = h('span', { class: 'lv-what' }), rozni = h('span', { class: 'lv-rozni', hidden: true });
   const newer = h('span', { class: 'lv-newer', hidden: true }); // a guest's tool changed or left in the Miejsce
   const eksport = h('button', { class: 'jk-tb lv-export', type: 'button', hidden: true, onclick: () => pobierzEksportGoscia(e) }, icon('download', 13), h('span', { text: t('Pobierz') }));
   const odrzuc = h('button', { class: 'jk-tb lv-export-x', type: 'button', hidden: true, title: t('Odrzuć ten plik: nic się nie zapisze'), 'aria-label': t('Odrzuć plik'),
     onclick: () => { if (pendingGuestExport === e.exportFile) pendingGuestExport = null; e.exportFile = null; liveChanged(e); } }, icon('close', 11));
   const praca = pracaGuzik(e), nowina = pracaNowinaEl(e), oglad = pracaOgladEl(e); // „Zostaw w Jaskini” and an agent's version of this work (52b-prace.js)
-  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
+  const bar = h('div', { class: 'jk-game-bar lv-bar' }, dot, who, what, rozni, newer, eksport, odrzuc, nowina.el, oglad.el, praca.el,
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
@@ -15287,6 +15325,7 @@ function liveBar(c, e, extUrl) {
     who.title = gNow ? guestTip(gNow) : e.url; // a guest's tooltip says what it does, who put it there and when
     what.textContent = on ? (e.state ? e.state.text : t('rozmawia z Jaskinią')) : ''; // a silent page is nothing to report to him (the list of 16 Dec, position 12); the tooltip says why
     what.title = on ? t('Tak mówi sam przyrząd') : t('Strona działa, tylko nie zna kontraktu przyrządu: nie mówi Jaskini, co się w niej dzieje.');
+    bar.classList.toggle('por', !!e.rozni); rozni.hidden = !e.rozni; rozni.textContent = e.rozni || ''; rozni.title = e.rozni ? t('Czym różni się od „{0}”; w nawiasie wartość stamtąd: {1}', e.rozniOd, e.rozni) : ''; // two or four under one hand (52k-obok.js)
     const plik = e.exportFile;
     eksport.hidden = !plik;
     odrzuc.hidden = !plik;
@@ -17567,10 +17606,11 @@ async function zywaWiadomosc(e, d) {
     const e0 = LIVE.get(e.id);
     if (!e0) return;
     if (d.co === 'dotyk') { if (rekaTu(e0) && !rekaPrzyszla(e0)) zywaFokus(e.id); return; } // his hand went from one frame straight to another (52-przyrzady.js)
+    if (d.co === 'obok') { if (e0.zywaPatrzy) { e0.zywaObokChce = true; e0.zywaObokK = null; } odp(true); return; } // a panel that can show two works at once (52k-obok.js)
     if (d.co === 'otworz') {
-      if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaOpis(zywaNaCo(e0))); return; }
+      if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaPatrzOpis(e0)); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
-      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidok(e.id + ':' + ((e.gosc || {}).id || '-')) }); // okno: the name others see this window under (praca-obecni)
+      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidok(zywaWidokKlucz(e0, p)) }); // okno: the name others see this window under (praca-obecni)
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
       return;
     }
@@ -17582,10 +17622,14 @@ async function zywaWiadomosc(e, d) {
       return;
     }
     if (d.co === 'stan') odp(true, zywaOpis(p));
-    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(e.id + ':' + ((e.gosc || {}).id || '-'), x); odp(true); }
-    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); } odp(true); }
+    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
+    else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
+    else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
+    else if (d.co === 'zestaw' && e0.zywaPatrzy) odp(true, zywaZestaw(p, d.nr, d.odloz === true));
+    else if (d.co === 'warianty' && e0.zywaPatrzy && !rekaWOknie(e)) odp(false, t('cztery okna otwiera tylko kliknięcie w tym panelu')); // it opens windows and moves his layout, so a tool cannot do it by itself (Fable, 24 Dec)
+    else if (d.co === 'warianty' && e0.zywaPatrzy) { const g = zywaGosp(e0) || ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id; odp(true, g ? await zywaWarianty(g, d) : false); }
     else if (d.co === 'zmien') {
       if (p.ost.some(x => x.w > d.w && x.od !== e.id) || !(d.w <= p.w) || d.w < p.w - 190) { odp(true, { nieaktualne: true }); return; }
       if (!Array.isArray(d.latka) || !d.latka.length || !d.latka.every(o => o && Array.isArray(o.s) && o.s.length < 65 && o.s.every(k => typeof k === 'string' || Number.isInteger(k)))) { odp(false, t('zła łatka')); return; }
@@ -17602,14 +17646,16 @@ async function zywaWiadomosc(e, d) {
     else odp(false, t('praca: co = {0}', 'otworz | stan | zmien | cofnij | ponow | kroki | polacz | rozlacz'));
   } catch (err) { odp(false, (err && err.message) || err); }
 }
-function zywaPokaz(e) { liveTalk(e, { type: 'praca-inna', ...zywaOpis(zywaNaCo(e)) }); zywaGuzik(e.id); }
+/* a panel looks at many works: how it looks at each (what is folded, what the dice leave alone) belongs to that work and outlives the panel itself */
+const zywaWidokKlucz = (e, p) => (e.zywaPatrzy ? 'patrzy:' + p.klucz : e.id) + ':' + ((e.gosc || {}).id || '-');
+const zywaPatrzOpis = e => { const p = zywaNaCo(e); return { ...zywaOpis(p), widok: p ? zywaWidok(zywaWidokKlucz(e, p)) : null }; };
+function zywaPokaz(e) { liveTalk(e, { type: 'praca-inna', ...zywaPatrzOpis(e) }); zywaGuzik(e.id); }
 /* which work is under the hand: the last window he touched that holds one; a panel looking at it is no work itself */
 function zywaFokus(id, sama) { // sama: nobody touched it, the page chose it for want of a better one
   const e = LIVE.get(id);
   if (!e || !e.zywa || !ZYWE.has(e.zywa) || e.zywa === zywaReka) return;
   zywaReka = e.zywa; if (!sama) { zywaOstatnia = zywaReka; zywaPamietajReke(); }
-  const o = zywaOpis(zywaTeraz());
-  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x) && !zywaGosp(x)) { liveTalk(x, { type: 'praca-inna', ...o }); zywaGuzik(x.id); }
+  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x) && !zywaGosp(x)) zywaPokaz(x);
 }
 /* a new version of the tool took the place of the old one: it hears the whole work, for he may have moved it meanwhile */
 function zywaPoPodmianie(e, czeka) {
@@ -17746,7 +17792,8 @@ function zywaPowiedzCofniete(p, r, ponow) {
   }
   jtoast((ponow ? t('Ponowione: {0}', r.krok.nazwa) : t('Cofnięte: {0}', r.krok.nazwa)) + ' · ' + p.nazwa);
 }
-function zywaCtx(c) {
+function zywaCtx(c) { return [...zywaWariantCtx(c), ...zywaCtxPracy(c)]; }
+function zywaCtxPracy(c) {
   const p = zywaOkna(c.id), swoja = LIVE.get(c.id)?.zywa === (p && p.klucz);
   if (!p || phone) return p && swoja ? zywaPokojGuzik(c, p) : [];
   const dom = swoja ? [...zywaPokojGuzik(c, p), ...podRekaGuzik(c), ...zywaDomGuzik(c, p)] : czyjBok(c.id) ? [] : [zywaPrzyGuzik(c, p)];
@@ -17794,6 +17841,7 @@ function zywaMenu(id) {
     phone || !zywaKamera(e) ? null : { label: t('Druga kamera'), desc: t('obok, na to samo auto; klawisze prowadzą je z obu okien'), icon: 'eye', act: () => zywaDrugie(id, true) },
     { label: t('Drugie okno na tę samą pracę'), desc: zywaKamera(e) ? t('drugie auto na tych samych nastawach; widzą się nawzajem') : t('zmiana w jednym jest od razu w drugim'), icon: 'copy', act: () => zywaDrugie(id) },
     phone || w.st.oglad ? null : { label: t('Porównaj: obok, na kopii'), desc: t('te same klawisze, osobne wartości'), icon: 'copy', act: () => zywaPorownaj(id) },
+    phone || w.st.oglad ? null : { label: t('Losuj cztery wersje obok'), desc: t('jedne klawisze, cztery różne; najlepszą bierzesz albo wyrasta z niej następna czwórka'), icon: 'kostka', act: () => zywaWarianty(id) },
     zywaMoja() && p.l && p.dom && !p.dom.odlozona && p.moge && !p.agenciTu /* where the area itself lets them, there is nothing to switch and „today they only propose” would be false */ ? { label: t('Agenci budują tu od razu'), desc: p.razem ? t('krokami, które cofasz; kliknij, a będą tylko proponować') : t('dziś tylko proponują; kliknij, a zbudują razem z Tobą'), checked: !!p.razem, act: () => zywaRazem(p) } : null,
     ...zywaZaprosMenu(id, p),
     ...zywaInneOkna(id, p),
@@ -17811,10 +17859,11 @@ async function zywaOsobno(id) {
   const e = LIVE.get(id), p = e && ZYWE.get(e.zywa), klucz = p && await zywaKopia(p); if (!klucz) return;
   zywaWstaw(id, klucz); jtoast(t('To jest teraz Twoja osobna kopia: {0}.', p.nazwa), null, 7000);
 }
-async function zywaKopia(p, nazwa) { // nazwa: what the copy is called, when the work carries its own name
+async function zywaKopia(p, nazwa, stan, krok) { // nazwa: what the copy is called, when the work carries its own name; stan: what it starts from, when not from what stands now, as one more step
   const b = await zywaOtworzBaze().catch(() => null); if (!b) { jtoast(t('Ta przeglądarka nie pozwala teraz zapisać kopii.')); return null; }
   const klucz = 'p-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 20), kiedy = Date.now(), r = zywaRekord(p, kiedy);
   if (nazwa && r.zapis.stan && typeof r.zapis.stan.nazwa === 'string') r.zapis = { ...r.zapis, stan: { ...r.zapis.stan, nazwa } };
+  if (stan) { const d = ZS.dokument(r.zapis); d.zmien({ nowy: nazwa && typeof stan.nazwa === 'string' ? { ...stan, nazwa } : stan, nazwa: krok || '', kto: 'ja', kiedy }); r.zapis = d.zapis(); }
   await new Promise((ok, zle) => { const tx = b.transaction(['prace', 'kiedy'], 'readwrite'); tx.objectStore('prace').put({ ...r, klucz, nazwa: nazwa || r.nazwa, laczy: [], dom: null, zrodlo: null, wDrodze: null, pamiec: null }); tx.objectStore('kiedy').put({ klucz, kiedy }); tx.oncomplete = ok; tx.onerror = () => zle(tx.error); });
   return klucz;
 }
@@ -18239,7 +18288,7 @@ async function zywaPunkt(p) {
 /* ---------- who is here, and where ---------- */
 function zywaGdzie(p, kto, d) { // kto: one window of somebody; d null: gone
   p.miejsca ||= new Map(); if (d && !p.miejsca.has(kto)) { const jego = [...p.miejsca.keys()].filter(x => x.split(':')[0] === kto.split(':')[0]); if (p.miejsca.size > 300 || (kto.includes(':') && jego.length >= 12)) p.miejsca.delete(jego[0] || p.miejsca.keys().next().value); } // a stranger may send as many windows as he likes; the page keeps a dozen
-  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now() }); else p.miejsca.delete(kto);
+  if (d) p.miejsca.set(kto, { o: kto, kto: d.kto === undefined ? 'ja' : d.kto, imie: d.imie || null, pisze: d.kto === undefined ? !p.l || !!p.moge : ((p.l && p.l.obecni.find(q => q.k === kto.split(':')[0])) || {}).pisze === true, x: d.x ?? null, t: Date.now(), ...(d.cien ? { cien: true } : {}) }); else p.miejsca.delete(kto);
   for (const x of zywaKto(p)) if (x.zywaObecni && x.id !== kto) liveTalk(x, { type: 'praca-obecni', klucz: p.klucz, kto, gdzie: d ? p.miejsca.get(kto) : null });
 }
 /* <gdzie-dalej> across the net at most every 90 ms, and always the last one: where he stopped, or that he is gone. Dropped, it left a car standing where nobody drove (the trial of JV, 23 Dec) */
@@ -18325,6 +18374,7 @@ function wejscieOd(e, d) {
   if (!oknoMaKlawisze(e)) return; // only the window under his hand speaks for his keys, never a tool by itself; when his hand goes straight from one frame to another, the page above still holds the former one for its active element (the trial of JV, 23 Dec)
   const m = { type: 'wejscie', co: d.co === 'keydown' || d.co === 'keyup' ? d.co : 'puszczone', key: lstr(d.key, 20), code: lstr(d.code, 30), kc: Number(d.kc) || 0, shift: !!d.shift, repeat: !!d.repeat };
   if (czyjBok(e.id) && m.co === 'keydown' && !m.repeat && m.key.toLowerCase() === 'n') { bokZamknij(czyjBok(e.id)); return; } // N closes the panel from inside it too
+  if (zywaCyfra(e, m)) return; // 1 to 9 while he drives: the settings he put aside under that number (52k-obok.js)
   const bok = wejscieBok(e), cele = [...new Set(bok ? [bok, ...wejscieRazem(bok.id)] : wejscieRazem(e.id))].filter(x => x !== e);
   if (bok && m.co === 'puszczone') { // the hand came back to the game: it goes on with the same keys, as long as the game itself says he still holds one (a click into a third window looks the same from here)
     const pusc = () => { for (const x of cele) wejscieDo(x, m); }; setTimeout(() => { if (document.activeElement !== bok.frame || !document.hasFocus()) { pusc(); return; } const od = Date.now(); setTimeout(() => { if (!(bok.wejscieT > od)) pusc(); else if (bok.wejscieTr) bok.wejscieTr.clear(); }, 700); }, 40); return;
@@ -18333,7 +18383,7 @@ function wejscieOd(e, d) {
   for (const x of cele) wejscieDo(x, m);
 }
 /* a window that belongs to a group is told to hand its keys over; a reloaded frame has forgotten it, so it hears it again */
-function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id); if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
+function wejscieMow() { for (const e of LIVE.values()) if (wejscieUmie(e)) { const n = wejscieRazem(e.id).length > 1 || !!wejscieBok(e) || !!bokOkna(e.id) || zywaZestawy(ZYWE.get(e.zywa)).length > 0; if (n !== !!e.wejscie || (n && e.wejscieL !== e.loads)) { e.wejscie = n; e.wejscieL = e.loads; liveTalk(e, { type: 'wejscie', nadaje: n }); } } }
 setInterval(() => { if (!document.hidden) wejscieMow(); }, 1200);
 const wejscieNazwa = id => { const n = winTitle(id), takie = allIds().filter(x => wejscieUmie(LIVE.get(x)) && winTitle(x) === n); return takie.length > 1 ? n + ' (' + (takie.indexOf(id) + 1) + ')' : n; };
 function wejscieMenu(id) {
@@ -18398,6 +18448,162 @@ function zywaJakoZaproszony(p, d) {
   p.zaproszony = d.zaproszony || null;
 }
 /* </zywa-zaproszenie> */
+
+/* ---------- the other one: comparing, sets, chance, four versions at once (24 Dec 2026, Opus Code) ----------
+   Jozz, 21 Nov: two cars under one hand, each on its own settings, to see what one value does. 23 Dec, after three minutes of it: „te suwaki nawet tak
+   minimalne jak te co mamy (…) mocno podjarały”, and in the same evening: „może coś szalonego jeszcze wymyślimy”. So the panel of one of them shows the
+   values of both; the cars stand on one ground from the same start; and when he does not know what he is looking for, four of them get settings by chance,
+   he drives them all with one hand, keeps the best and lets the next four grow out of it. Nothing here knows a car: it works for every tool that says the
+   ranges of its parts (jk.praca, opis), so also for worlds, light and creatures. */
+/* <zywa-obok> (worker/praca-obok.test.mjs) */
+/* the work this one is compared with: under the same keys, from the same tool, and not the same one. One of four is compared with the one it grew out of */
+function zywaObokOkna(g) {
+  const p = ZYWE.get(LIVE.get(g)?.zywa); if (!p || !L.wins[g]) return null;
+  const inne = wejscieRazem(g).filter(x => x.id !== g && x.zywa !== p.klucz && ZYWE.has(x.zywa) && zywaNarz(x) === zywaNarz(LIVE.get(g))), z = L.wins[g].st.wariant; return (z && inne.find(q => q.zywa === z.z)) || inne[0] || null;
+}
+function zywaObokCzego(e) {
+  const p = zywaNaCo(e), g = zywaGosp(e) || (p && ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id), x = g && zywaObokOkna(g); if (!x) return null;
+  const q = ZYWE.get(x.zywa); return { klucz: q.klucz, okno: x.id, nazwa: winTitle(x.id), stan: q.d.stan, w: q.w };
+}
+/* a panel that asked hears whenever the other one has moved, or is another one, or none; and the strip under a compared window says what it differs in */
+function zywaObokMow() {
+  for (const e of LIVE.values()) {
+    if (e.zywaObokChce) { const o = zywaObokCzego(e), k = o ? o.klucz + ':' + o.w + ':' + o.nazwa : ''; if (k !== e.zywaObokK) { e.zywaObokK = k; liveTalk(e, { type: 'praca-obok', obok: o && { nazwa: o.nazwa, stan: o.stan } }); } }
+    if (!e.zywa || !ZYWE.has(e.zywa)) continue; const x = zywaObokOkna(e.id), p = ZYWE.get(e.zywa), q = x && ZYWE.get(x.zywa), k = q ? p.w + ':' + q.klucz + ':' + q.w : ''; if (k !== (e.rozniK || '')) { e.rozniK = k; const n = q ? zywaRoznice(p, q) : ''; const wz = q ? winTitle(x.id) : ''; if (n !== (e.rozni || '') || wz !== e.rozniOd) { e.rozni = n; e.rozniOd = wz; liveChanged(e); } }
+  }
+}
+/* what this one differs in from the other, the biggest first, in his words: „Moc 2,1 × (1,5 ×)” */
+function zywaRoznice(p, q, ile = 3) {
+  const l = []; for (const o of ZS.roznica(q.d.stan, p.d.stan)) {
+    if (!('b' in o && 'j' in o) || o.s[0] === 'zestawy' || o.s.at(-1) === 'nazwa') continue; const op = p.opis[zywaSlowa(o.s)] || {}; if (op.ukryj || op.polecenie || (o.j !== null && typeof o.j === 'object') || (o.b !== null && typeof o.b === 'object')) continue;
+    const R = Number.isFinite(op.od) && Number.isFinite(op.do) && op.do > op.od ? op.do - op.od : 0, waga = typeof o.j === 'number' && typeof o.b === 'number' ? Math.abs(o.j - o.b) / (R || Math.max(Math.abs(o.b), Math.abs(o.j), 1e-9)) : 0.5; l.push([waga, zywaCzesc(p, o.s) + ' ' + zywaNapis(p, o.s, o.j) + ' (' + zywaNapis(p, o.s, o.b) + ')']);
+  }
+  l.sort((a, b) => b[0] - a[0]); return l.slice(0, ile).map(x => x[1]).join(' · ') + (l.length > ile ? ' · +' + (l.length - ile) : '');
+}
+const zywaNapis = (p, s, v) => { const o = p.opis[zywaSlowa(s)] || {}; if (typeof v === 'number') { const m = o.krok > 0 ? Math.max(0, Math.min(3, Math.ceil(-Math.log10(o.krok) - 1e-9))) : 2; return String(+v.toFixed(m)).replace('.', ',') + (o.jedn ? ' ' + o.jedn : ''); } if (typeof v === 'boolean') return t(v ? 'tak' : 'nie'); const w = arr(o.wybor).find(x => (Array.isArray(x) ? x[0] : x) === v); return lstr(Array.isArray(w) ? w[1] : v, 24); };
+/* the cars (figures, cursors) of windows that are compared stand in one another's scene; for the tool each is a shadow (cien) that takes nobody's place */
+function zywaGdzieObok(e, p, x) {
+  const byly = new Set(); for (const o of wejscieRazem(e.id)) { const q = o !== e && ZYWE.get(o.zywa); if (q && q !== p && !byly.has(q) && zywaNarz(o) === zywaNarz(e)) { byly.add(q); zywaGdzie(q, e.id, { x, imie: winTitle(e.id), cien: true }); } }
+}
+function zywaCienie() { for (const p of ZYWE.values()) for (const o of (p.miejsca || new Map()).keys()) { const w = LIVE.get(o); if (w && w.zywa !== p.klucz && !wejscieRazem(o).some(x => x.zywa === p.klucz)) zywaGdzie(p, o, null); } }
+
+/* Settings by chance. Only parts that say their range (opis: od, do) and are not locked; sila: how far a value goes, as a part of its range; from 1 on it is
+   anywhere, and where the tool lets a value out of its range, also past its end. A colour goes the same way, towards a chance one */
+function zywaLosowe(stan, opisy, sila, zamki = [], los = Math.random, tylko = null) { // tylko: the address of one part or one group, the rest stays
+  const zam = new Set(arr(zamki).map(a => JSON.stringify(a))), wsrod = s => { const a = ZS.adres(stan, s); return a.every((k, i) => i >= tylko.length || tylko[i] === k); }, n = () => (los() + los() + los() - 1.5) * 1.4; let ile = 0;
+  const barwa = v => { const h = v.length === 4 ? [...v.slice(1)].map(c => c + c).join('') : v.slice(1), s = Math.min(1, sila * 0.7); return '#' + [0, 2, 4].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - s) + los() * 255 * s).toString(16).padStart(2, '0')).join(''); };
+  const go = (x, s) => {
+    const o = opisy[zywaSlowa(s)] || {}; if (s.length && (o.ukryj || o.polecenie || s[0] === 'zestawy' || zam.has(JSON.stringify(ZS.adres(stan, s))) || (tylko && !wsrod(s)))) return x;
+    if (typeof x === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do) && o.do > o.od) {
+      const R = o.do - o.od, k = o.krok > 0 ? o.krok : R / 200; const mn = Math.min(o.od, x), mx = Math.max(o.do, x); let v = sila >= 1 ? o.od + los() * R * (o.poza ? 1.5 : 1) : x + n() * sila * R;
+      if (!(o.poza && sila >= 1)) { v = v < mn ? 2 * mn - v : v > mx ? 2 * mx - v : v; v = Math.min(mx, Math.max(mn, v)); } // bounced off the end, not stuck to it: a car with a drive of zero is no version to choose from
+      v = +(o.od + Math.round((v - o.od) / k) * k).toFixed(6); if (v !== x) ile++; return v;
+    }
+    if (typeof x === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)) { const v = barwa(x); if (v !== x) ile++; return v; }
+    if (Array.isArray(x)) return x.length > 400 ? x : x.map((q, i) => go(q, [...s, i]));
+    return zywaGrupa(x) ? Object.fromEntries(Object.entries(x).map(([k, q]) => [k, go(q, [...s, k])])) : x;
+  };
+  const nowy = go(stan, []); return { stan: nowy, ile };
+}
+function zywaLosuj(p, { sila = 0.2, zamki = [], tylko = null } = {}) {
+  const r = zywaLosowe(p.d.stan, p.opis, Math.max(0.01, Math.min(1, Number(sila) || 0.2)), zamki, Math.random, Array.isArray(tylko) && tylko.length ? tylko : null), l = ZS.roznica(p.d.stan, r.stan); if (!l.length) return { ile: 0 };
+  zywaZmiana(p, l, { nazwa: t('losowanie: {0}', tn(r.ile, 'wartość', 'wartości', 'wartości')) }); return { ile: r.ile };
+}
+
+/* Sets: the values put aside under a number from 1 to 9. They lie in the work itself (zestawy: [{ id: 'z3', nazwa, w: { 'naped/moc': 2 } }], parts named as in a
+   link), so whoever opens the work has them, an agent can write one, and Ctrl+Z knows them. The digit puts them back while he drives, Shift and the digit
+   puts aside, with the panel open or not */
+const zywaDrogaCzesci = a => a.map(k => (typeof k === 'string' && k[0] === '#' ? ':' + k.slice(1) : String(k))).join('/');
+function zywaWDrodze(stan, droga) { let x = stan; const a = []; for (const k of String(droga).split('/')) { const q = Array.isArray(x) && /^\d+$/.test(k) ? Number(k) : k[0] === ':' ? '#' + k.slice(1) : k; a.push(q); const z = ZS.znajdz(stan, a); if (!z) return null; x = z.wartosc; } return ZS.znajdz(stan, a); }
+/* What a set may hold: numbers, colours, yes and no, choices; no names, nothing hidden, no commands, no map with a thousand blocks. The same sieve stands
+   where a set is put aside and where a digit puts it back: the set may have been written by somebody else in the scene, and the change is signed by the one
+   who pressed (Fable, 24 Dec) */
+const ZYWA_ZESTAW = 300, zywaPozaZestawem = (opisy, s) => { const o = opisy[zywaSlowa(s)] || {}, k = s.at(-1); return !!(o.ukryj || o.polecenie) || s[0] === 'zestawy' || k === 'nazwa' || (k === 'id' && typeof s.at(-2) === 'number'); };
+const zywaDoZestawu = (opisy, s, x) => typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)) || (typeof x === 'string' && (Array.isArray((opisy[zywaSlowa(s)] || {}).wybor) || /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x)));
+function zywaZZestawu(opisy, s, v, jest) { // what of it may come back to this part; undefined: nothing
+  for (let i = 1; i <= s.length; i++) if (zywaPozaZestawem(opisy, s.slice(0, i))) return undefined; if (typeof v !== typeof jest || !zywaDoZestawu(opisy, s, v)) return undefined;
+  const o = opisy[zywaSlowa(s)] || {}; if (Array.isArray(o.wybor)) return o.wybor.some(q => (Array.isArray(q) ? q[0] : q) === v) ? v : undefined;
+  return typeof v === 'number' && !o.poza && Number.isFinite(o.od) && Number.isFinite(o.do) ? Math.min(Math.max(o.do, jest), Math.max(Math.min(o.od, jest), v)) : v;
+}
+function zywaWartosci(stan, opisy) {
+  const w = {}; let n = 0;
+  const go = (x, s) => {
+    if (s.length && zywaPozaZestawem(opisy, s)) return;
+    if (zywaDoZestawu(opisy, s, x)) { n++; w[zywaDrogaCzesci(ZS.adres(stan, s))] = x; }
+    else if (Array.isArray(x)) { if (x.length <= 300) x.forEach((q, i) => go(q, [...s, i])); else n = 1e9; } else if (zywaGrupa(x)) for (const q in x) go(x[q], [...s, q]);
+  };
+  go(stan, []); return n && n <= ZYWA_ZESTAW ? w : null;
+}
+const zywaZestawy = p => (p && zywaGrupa(p.d.stan) ? arr(p.d.stan.zestawy).filter(z => z && /^z[1-9]$/.test(z.id) && zywaGrupa(z.w)) : []);
+function zywaZestaw(p, nr, odloz = false) {
+  if (!p || !(nr >= 1 && nr <= 9) || (p.l && !p.moge)) return null; const id = 'z' + nr, z = zywaZestawy(p).find(x => x.id === id);
+  if (odloz) {
+    const w = zywaWartosci(p.d.stan, p.opis); if (!w || !zywaGrupa(p.d.stan)) return null;
+    const nowe = z ? p.d.stan.zestawy.map(x => (x && x.id === id ? { ...x, w } : x)) : [...arr(p.d.stan.zestawy), { id, nazwa: '', w }].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)), r = ZS.roznica(p.d.stan, { ...p.d.stan, zestawy: nowe }); if (r.length) zywaZmiana(p, r, { nazwa: t('zestaw {0} odłożony', nr) }); return { nr, odlozony: true };
+  }
+  if (!z) return null; const l = []; for (const k of Object.keys(z.w).slice(0, ZYWA_ZESTAW)) { const q = k.length < 400 ? zywaWDrodze(p.d.stan, k) : null, v = q ? zywaZZestawu(p.opis, q.s, z.w[k], q.wartosc) : undefined; if (v !== undefined && v !== q.wartosc) l.push({ s: q.s, b: q.wartosc, j: v }); }
+  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length };
+}
+/* a digit pressed in a window that hands its keys over (52i): true when it was his set. Only the work under his hand: two compared cars may stand on two sets */
+function zywaCyfra(e, m) {
+  const nr = m.co === 'keydown' && !m.repeat && /^Digit[1-9]$/.test(m.code) ? Number(m.code[5]) : 0, g = nr ? LIVE.get(czyjBok(e.id) || e.id) : null, p = g && ZYWE.get(g.zywa); if (!p) return false;
+  const r = m.shift || zywaZestawy(p).some(z => z.id === 'z' + nr) ? zywaZestaw(p, nr, m.shift) : null; if (!r) return false;
+  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.ile ? '' : ': ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
+}
+/* </zywa-obok> */
+setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zywaCienie, 2500);
+
+/* ---------- four at once ----------
+   The four take the whole field: the window he was in leaves its place for as long as they stand, and comes back to it exactly (st.wraca, 10-model.js,
+   wrocZCzworki). No window loads anew between one four and the next, only the values change. */
+const zywaRodzina = id => { const g = (L.wins[id]?.st || {}).razem; return g ? allIds().filter(x => L.wins[x].st?.razem === g && (L.wins[x].st.wariant || {}).gr === g) : []; }; // the versions that grew out of one window
+const zywaPierwszy = id => { const w = L.wins[id]?.st?.wariant; return w ? allIds().find(x => LIVE.get(x)?.zywa === w.z && !L.wins[x].st.wariant && L.wins[x].st.razem === w.gr) || null : zywaRodzina(id).length ? id : null; }; // the window they grew out of
+/* „from the start” (window contract): a tool that knows what a try is begins it anew, so the compared ones set off together; another one lets it pass */
+function zywaOdStartu(ids, n = 0) {
+  const e = ids.map(x => LIVE.get(x)); if (ids.some(x => !L.wins[x])) return; if (!e.every(x => x && x.hello && ZYWE.has(x.zywa))) { if (n < 90) setTimeout(() => zywaOdStartu(ids, n + 1), 300); return; }
+  setTimeout(() => { for (const x of e) if (LIVE.get(x.id) === x) liveTalk(x, { type: 'od-startu' }); }, n ? 700 : 60);
+}
+const CZWORKA_SILA = [0.55, 1, 1.8]; // one close to it, one further, one wild: with three alike he would drive the same car three times
+async function zywaWarianty(id, { sila = 0.2, zamki = [] } = {}) {
+  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p || phone) return false; if (zywaRodzina(id).length) { zywaDalejOd(id, sila); return true; }
+  if (!zywaLosowe(p.d.stan, p.opis, 0.5, zamki).ile) { jtoast(t('Nie ma tu czego losować: to narzędzie nie mówi, od ilu do ilu idą jego wartości.')); return false; }
+  const rdzen = p.nazwa.replace(/ [B-Z]$/, ''), sa = new Set([...ZYWE.values()].map(q => q.nazwa)), lit = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !sa.has(rdzen + ' ' + l)).slice(0, 3), klucze = [];
+  for (const [i, l] of lit.entries()) { const k = await zywaKopia(p, rdzen + ' ' + l, zywaLosowe(p.d.stan, p.opis, Math.min(1, sila * CZWORKA_SILA[i]), zamki).stan, t('losowanie')); if (!k) return false; klucze.push(k); }
+  if (!L.wins[id] || klucze.length < 3) return false;
+  const gr = 'r' + Math.random().toString(36).slice(2, 9), wziete = new Set(), ids = lit.map(() => { const n = newWinId(wziete); wziete.add(n); return n; }), baza = { ...JSON.parse(JSON.stringify(w.st)), ...zywaStOkna(w, p) }; for (const k of ['zywaDom', 'praca', 'oglad', 'razem', 'bok', 'wariant', 'wraca', 'stan', 'panele']) delete baza[k];
+  const tytul = winTitle(id).replace(/ [B-Z]$/, ''), pin = w.type === 'gra' ? w.pin || store.sel : null, g = (e.gosc || {}).id, widok = g && zywaWidok(id + ':' + g);
+  commit(t('cztery wersje: {0}', p.nazwa), () => {
+    const cale = L.max === id; if (L.max) { L.max = null; L.lens = false; } const st = L.wins[id].st, bylo = L.floats.find(x => x.id === id), sam = !bylo && leafIds(L.tree).length < 2; delete L.wins[id].czat;
+    st.wraca = { gr, ...(st.razem ? { razem: st.razem } : {}), ...(cale ? { cale } : {}), ...(sam ? {} : JSON.parse(JSON.stringify(bylo ? { plywa: bylo } : { drzewo: L.tree }))) }; st.razem = gr;
+    ids.forEach((n, i) => { L.wins[n] = { type: w.type, z: 1, pin, title: tytul + ' ' + lit[i], st: { ...JSON.parse(JSON.stringify(baza)), zywa: klucze[i], razem: gr, wariant: { z: p.klucz, gr, sila, zamki } } }; });
+    if (sam) { L.tree = splitAt(L.tree, id, 'right', ids[0], 0.5); L.tree = splitAt(L.tree, id, 'bottom', ids[1], 0.5); L.tree = splitAt(L.tree, ids[0], 'bottom', ids[2], 0.5); return; }
+    const cw = { x: 0, y: 0, w: 0.5, h: 0.5 }; if (bylo) { Object.assign(bylo, cw); L.floats.push(L.floats.splice(L.floats.indexOf(bylo), 1)[0]); } else floatOut(L, id, cw);
+    ids.forEach((n, i) => L.floats.push({ id: n, x: i === 1 ? 0 : 0.5, y: i ? 0.5 : 0, w: 0.5, h: 0.5, anchor: null }));
+  });
+  if (widok) for (const n of ids) zywaWidok(n + ':' + g, { ...widok }); wejscieMow(); focusWin(id); zywaOdStartu([id, ...ids]);
+  jtoast(t('Cztery wersje, jedne klawisze. Pojeździj i w oknie najlepszej wciśnij „Od tej dalej” albo „Biorę tę”.'), null, 9000); return true;
+}
+/* the best of them stands in the first window, and the others grow out of it again, each time a little closer: he is getting nearer to what he looks for */
+function zywaDalejOd(id, sila0) {
+  const a = zywaPierwszy(id), pa = a && ZYWE.get(LIVE.get(a)?.zywa), pn = ZYWE.get(LIVE.get(id)?.zywa); if (!pa || !pn) return;
+  const l = zywaRodzina(a), w = (L.wins[l[0]].st || {}).wariant || {}, sila = sila0 || Math.max(0.04, (w.sila || 0.2) * 0.85), wzor = pn.d.stan, imie = (q, s) => (s && typeof s === 'object' && typeof q.d.stan.nazwa === 'string' ? { ...s, nazwa: q.d.stan.nazwa } : s);
+  if (pn !== pa) { const r = ZS.roznica(pa.d.stan, imie(pa, wzor)); if (r.length) zywaZmiana(pa, r, { nazwa: t('wybrana: {0}', winTitle(id)) }); }
+  for (const [i, x] of l.entries()) { L.wins[x].st.wariant = { ...L.wins[x].st.wariant, sila }; const q = ZYWE.get(LIVE.get(x)?.zywa); if (!q) continue; const s = zywaLosowe(wzor, pa.opis, Math.min(1, sila * (CZWORKA_SILA[i] || 1)), w.zamki).stan, r = ZS.roznica(q.d.stan, imie(q, s)); if (r.length) zywaZmiana(q, r, { nazwa: t('losowanie od: {0}', winTitle(id)) }); }
+  persist(); zywaOdStartu([a, ...l]); for (const x of [a, ...l]) { RT.get(x)?.el.classList.add('flash'); setTimeout(() => RT.get(x)?.el.classList.remove('flash'), 700); }
+}
+/* this one: its values go into the first window as one step, the rest closes, and the layout is as before */
+function zywaBiore(id) {
+  const a = zywaPierwszy(id), pa = a && ZYWE.get(LIVE.get(a)?.zywa), pn = ZYWE.get(LIVE.get(id)?.zywa); if (!pa || !pn) return;
+  const nazwa = winTitle(id); if (pn !== pa) { const s = pn.d.stan, r = ZS.roznica(pa.d.stan, s && typeof pa.d.stan.nazwa === 'string' ? { ...s, nazwa: pa.d.stan.nazwa } : s); if (r.length) zywaZmiana(pa, r, { nazwa: t('wybrana: {0}', nazwa) }); }
+  commit(t('zostaje: {0}', nazwa), () => { for (const x of zywaRodzina(a)) closeWin(L, x); wrocZCzworki(L); }); focusWin(a);
+  if (pn !== pa) jtoast(t('Wartości z „{0}” są teraz w „{1}”.', nazwa, winTitle(a)), { label: t('Cofnij'), act: () => zywaPowiedzCofniete(pa, zywaCofnij(pa, {})) }, 7000);
+}
+/* the two buttons in the head of each of the four */
+function zywaWariantCtx(c) {
+  const a = phone ? null : zywaPierwszy(c.id); if (!a || !zywaRodzina(a).length) return [];
+  const b = (klasa, ik, nap, tyt, act) => h('button', { class: 'jk-tb ok-narz ok-suw ' + klasa, type: 'button', title: tyt, 'aria-label': tyt, onclick: act }, icon(ik, 13), h('span', { class: 'ok-opis', text: nap }));
+  return [b('ok-dalej', 'kostka', t('Od tej dalej'), t('Ta jest najlepsza: zostaje w pierwszym oknie, a pozostałe trzy wyrosną z niej na nowo'), () => zywaDalejOd(c.id)), b('ok-biore', 'check', t('Biorę tę'), t('Te wartości zostają, pozostałe okna się zamykają'), () => zywaBiore(c.id))];
+}
 
 /* ---------- live data from the house (A1, 10 Dec 2026, Opus Code, asked by Fable: "the open face learns about new facts
    without a reload, and the windows draw again") ----------

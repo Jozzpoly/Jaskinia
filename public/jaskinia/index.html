@@ -2167,6 +2167,9 @@ body:has(.jk.phone) .jk-toasts { bottom: calc(var(--pod-sceny, 64px) + 14px); } 
 .lv-who { flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-weight: 650; }
 .lv-bar.on .lv-who { color: var(--ink); }
 .lv-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* compared windows: what this one differs in matters more than the words on the buttons (their tooltips keep them) */
+.lv-rozni { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6aa8ff; color: light-dark(#1f63c9, #6aa8ff); font-weight: 600; } .lv-rozni[hidden] { display: none; }
+.lv-bar.por .lv-what { flex: 0 1 auto; max-width: 34%; } .lv-bar.por .jk-tb > span { width: 0; margin-left: calc(-1 * var(--tb-luka, 6px)); overflow: hidden; white-space: nowrap; } /* no words, the same height: the picture above must not jump */ .lv-bar.por .jk-game-ext { font-size: 0; }
 /* a guest's tool changed or left in the Miejsce: said in the strip, never by reloading under the hand */
 .lv-newer { display: inline-flex; align-items: center; flex: none; }
 .lv-newer .lv-gone { color: var(--warn); font-size: 12px; }
