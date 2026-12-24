@@ -19,7 +19,7 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "po Ctrl+Z dół okna mówi, co zostało cofnięte, a nie że klocek właśnie stanął.",
+      "co": "dół okna zaczyna od tego, co się przed chwilą stało, więc „cofnięte: …” widać też w wąskim oknie.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [
