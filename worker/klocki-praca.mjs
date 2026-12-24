@@ -67,7 +67,7 @@ export function klientPracy(S) {
     var znam = ['nazwa', 'poczatek', 'opis', 'format', 'czyta', 'widok', 'ktora', 'umie', 'programy', 'scena', 'zmieniam'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; });
     if ('scena' in o && !(typeof o.scena === 'string' && /^[0-9a-z]{26}$/.test(o.scena))) return Promise.reject(new Error('jk.praca: scena to id pracy z domu (26 znaków), a przyszło: ' + JSON.stringify(o.scena))); // inaczej gra, która mapy jeszcze nie wybrała, dostałaby własną pracę i pisała po niej jak po mapie
     if (obce.length) blad('jk.praca: nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
-    var P = { klucz: null, stan: null, nazwa: null, opis: {}, laczy: [], krokow: 0, cofnietych: 0 }, sl = [], w = 0, lot = 0, brudne = false, odnawia = false, powtorz = [], ktora = 0, wolno = true, spytam = 0, pytam = false, roznica = 0, od = {};
+    var P = { klucz: null, stan: null, nazwa: null, opis: {}, laczy: [], krokow: 0, cofnietych: 0 }, zgoda = false, sl = [], w = 0, lot = 0, brudne = false, odnawia = false, powtorz = [], ktora = 0, wolno = true, spytam = 0, pytam = false, roznica = 0, od = {};
     P.teraz = function () { return Date.now() + roznica; }; // ta sama chwila dla wszystkich, którzy patrzą na scenę, choćby telefon się spieszył
     // od kiedy ta część jest taka, jaka jest (ms; null, gdy nie wiadomo): z tego i z p.teraz() świat liczy się u każdego tak samo i żyje, gdy nikt nie patrzy
     P.odKiedy = function (cz) { var t = null; cz = String(cz); for (var k in od) if ((k === cz || k.indexOf(cz + '/') === 0 || cz.indexOf(k + '/') === 0) && !(t >= od[k])) t = od[k]; return t; };
@@ -79,7 +79,7 @@ export function klientPracy(S) {
       if (!wolno && !pytam && Date.now() > spytam) { pytam = true; pyt('silnik').then(function (r) { wolno = r === true; }, function () {}).then(function () { pytam = false; spytam = Date.now() + 1000; }); }
       return wolno;
     }
-    function wez(d) { if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
+    function wez(d) { if (d.klucz !== P.klucz) wolno = true; P.klucz = d.klucz; P.stan = zamroz(d.stan === undefined ? null : d.stan); P.nazwa = d.nazwa || null; P.opis = d.opis || {}; P.laczy = d.laczy || []; P.krokow = d.krokow || 0; P.cofnietych = d.cofnietych || 0; P.patrze = !!d.patrze || !!o.scena; if (o.scena) P.zmieniam = zgoda && !d.patrze; P.gosc = !!d.gosc; P.imie = d.imie || null; roznica = d.czas || 0; if (d.kiedy) od = d.kiedy; P.format = d.format || null; if (o.ktora === 'pod-reka' && 'widok' in d) P.widok = d.widok || {}; w = d.w || 0; }
     function pyt(co, d) { var m = { co: co, klucz: P.klucz }; for (var k in d || {}) m[k] = d[k]; return jk.pytaj('praca', m); }
     // Stan od nowa. Póki idzie, nic stąd nie wychodzi: zmiana wysłana w tej chwili weszłaby w Jaskini, a tutaj znikłaby pod stanem, który
     // jej jeszcze nie zna (złapał to test zderzeń). Czeka więc w `powtorz` i idzie zaraz po nim.
@@ -187,7 +187,7 @@ export function klientPracy(S) {
     P._calosc = function (d) { if (d.klucz === P.klucz && !lot && !odnawia) { wez(d); mow({ moja: false, calosc: true }); } };
     prace.push(P);
     try { JSON.stringify(o.poczatek === undefined ? null : o.poczatek, sprawdz); } catch (e) { blad('jk.praca, poczatek: ' + e.message); return Promise.reject(e); }
-    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta, scena: o.scena || null, zmieniam: o.zmieniam === true }).then(function (d) { if (o.scena) P.zmieniam = d.zmieniam === true; if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); setTimeout(function () { witaj(o, !!o.scena); }, 600); return P; });
+    return pyt('otworz', { v: 1, ktora: o.ktora || null, nazwa: o.nazwa, poczatek: o.poczatek, opis: o.opis, format: o.format, czyta: o.czyta, scena: o.scena || null, zmieniam: o.zmieniam === true }).then(function (d) { zgoda = d.zmieniam === true; if (d.widok) P.widok = Object.assign({}, P.widok, d.widok); wez(d); mow({ start: true }); setTimeout(function () { witaj(o, !!o.scena); }, 600); return P; });
   };
   [['praca-zmiana', '_zmiana'], ['praca-inna', '_inna'], ['praca-calosc', '_calosc'], ['praca-obecni', '_obecni'], ['praca-kiedy', '_kiedy'], ['praca-obok', '_obok'], ['praca-klucz', '_klucz']].forEach(function (x) { jk.na(x[0], function (d) { prace.forEach(function (p) { p[x[1]](d); }); }); });
 }

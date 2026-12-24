@@ -25,7 +25,7 @@ export function jaskinia({ zwloka = () => 0, dysk = new Map(), ostatnia = null, 
     zywaCzytaj: async (k) => { if (dysk.get(k) === 'zepsuty') throw new Error('nie oddaje'); return dysk.has(k) ? structuredClone(dysk.get(k)) : null; }, zywaNieOdczytana: (e, err) => slowa.push(err.message),
     zywaZapisz(p) { clearTimeout(p.tm); p.tm = 0; if (!p.brudna || p.bezZapisu || p.tylkoScena) return; const dw = dysk.get(p.klucz); if (dw && dw.kiedy > p.kiedy) S.zywaScal(p, structuredClone(dw)); p.znak = p.d.znak(); p.zapisaneLaczy = p.laczy; p.kiedy = Math.max(Zegar.now(), p.kiedy + 1); dysk.set(p.klucz, structuredClone(S.zywaRekord(p, p.kiedy))); p.brudna = false; },
     liveTalk(e, m) { const kopia = structuredClone({ jaskinia: 1, ...m }); leci++; e.kolejka = e.kolejka.then(() => chwila(zwloka())).then(() => { leci--; e.daj(kopia); }); } };
-  const S = new Function(...Object.keys(g), POKOJ + CZESC + SCAL + KLAWISZ + '\nreturn { zywaKlawisz, zywaKolej, zywaRekord, zywaUklad, zywaScal, zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zywaPoPodmianie, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
+  const S = new Function(...Object.keys(g), POKOJ + CZESC + SCAL + KLAWISZ + '\nreturn { zywaKlawisz, zywaKolej, zywaCalosc, zywaRekord, zywaUklad, zywaScal, zywaWiadomosc, zywaFokus, zywaCofnij, zywaTeraz, zywaPoPodmianie, zapisz: (p) => zywaZapisz(p), reka: () => zywaReka };')(...Object.values(g));
   // jedno okno: własny świat (vm) z wstawkami domu i kodem autora
   function okno(id, kod, st = {}) {
     L.wins[id] = { st }; const slucha = {}, bledy = [];
