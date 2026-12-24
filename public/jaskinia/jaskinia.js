@@ -6476,7 +6476,7 @@ if (JASK) window.__BIB = {
   D, R, FAM, LIFE, LIFE_ORDER, SEV, SNAP, DAY, FOUNDED, FENIKS, CH, HOOK, HOSTED, RUNS_LOCAL, cap, UI, decision, sense,
   h, s, $, $$, fmt, pl, plural, ago, when, day, heatOf, heatVar, heatWord, cssv, hashStr, rng, routeFor, DF, DS, DFS, TF, LDAY, DKEY, isoTs,
   sigil, drawSigil, redrawSigils, spark, squarify, parcelMap, parcelValue, fitParcelLabels, tip, untip, tylkoWKarcie, toast, copyText, openUrl,
-  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
+  seismo, doDecyzji, zdanieO, bezZnacznikow, wiekKawalki, fitTicks, playStrip, kadrGry, doGrania, kopieGry, findingsFeed, findingItem, changesStrip, katasterSection, lifeBadge, sevTag, heatChip, mixBar, stateNote, dlaAgentow, obcy, kDetail,
   repoView, forestPanel, forestChart, branchTable, rhythmPanel, clockPanel, clockChart, weekStrip, prPanel, lessonCard,
   ridgeline, historyView, knowledgeView, agentsView, playA, obrazGry, ruchKadru, playIcon, openPlayer, versionsOf, versionsRow, verGra, verPewne, verDomyslna, adresGry, verLabel, verWhen, rawRecord, senseText, workLine, noteLag, fact,
 };
@@ -8563,8 +8563,8 @@ const EN = {
   'prośba': 'request', 'widok': 'view', 'rodzina projektów': 'family of projects', 'rodzaj rzeczy': 'kind of thing', 'punkt zapisu': 'save point', 'pokrętło': 'dial', 'ustawienie': 'setting', 'relacja': 'relation',
   'zestaw ustawień': 'set of settings', 'chwila': 'moment', 'wiadomość': 'message', 'miara': 'measure', 'kanał': 'channel',
   'model 3D': '3D model', 'Weź do Materiałów': 'Take into Materials', 'Pobierz plik': 'Download the file', 'Przeciągnij: obrót · kółko: bliżej i dalej': 'Drag: turn · wheel: closer and further', 'Ten model potrzebuje jeszcze plików obok: {0}.': 'This model also needs files beside it: {0}.', 'Model nie przyszedł z domu ({0}).': 'The model did not come from the house ({0}).',
-  'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'Publiczna kopia: {0}': 'Public copy: {0}', 'osobna strona dla ludzi, zwykle starsza': 'a page of its own for people, usually older',
+  'Strona tej gry teraz nie odpowiada': 'The page of this game does not answer now', 'gra obok listy: {0}': 'game beside the list: {0}', 'Powtórka w kółko': 'Repeating', 'Powtórka': 'Repeat', 'kliknij, a prowadzisz Ty': 'click and you drive', 'Półka': 'Shelf', 'Panel T: półka': 'Panel T: shelf', 'Szukaj na półce': 'Search the shelf', 'Chwyć i postaw, gdzie chcesz. Klik otwiera nad resztą.': 'Take it and put it where you like. A click opens it over the rest.', 'Nic takiego tu nie ma.': 'Nothing like that here.', 'Światy i prace': 'Worlds and works', 'Schowaj półkę': 'Hide the shelf', 'Półka: co tu postawić': 'Shelf: what to put here', 'Karta zaznaczonego projektu': 'Card of the selected project',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
@@ -8684,7 +8684,7 @@ function dropZone(rect, px, py, stageW, stageH) {
   const side = Object.keys(d).reduce((m, k) => d[k] < d[m] ? k : m, 'left');
   return d[side] > 0.3 ? 'center' : side;
 }
-function zoneRect(rect, zone, stageW, stageH) {
+function zoneRect(rect, zone, stageW, stageH, k2 = 0.5) { // k2: what part of it the new window takes
   if (zone.startsWith('root-')) {
     const side = zone.slice(5), k = 0.3;
     if (side === 'left') return { x: 0, y: 0, w: stageW * k, h: stageH };
@@ -8693,8 +8693,8 @@ function zoneRect(rect, zone, stageW, stageH) {
     return { x: 0, y: stageH * (1 - k), w: stageW, h: stageH * k };
   }
   const { x, y, w, h: hh } = rect;
-  if (zone === 'left') return { x, y, w: w / 2, h: hh };
-  if (zone === 'right') return { x: x + w / 2, y, w: w / 2, h: hh };
+  if (zone === 'left') return { x, y, w: w * k2, h: hh };
+  if (zone === 'right') return { x: x + w * (1 - k2), y, w: w * k2, h: hh };
   if (zone === 'top') return { x, y, w, h: hh / 2 };
   if (zone === 'bottom') return { x, y: y + hh / 2, w, h: hh / 2 };
   return { x, y, w, h: hh };
@@ -11417,7 +11417,7 @@ function renderGame(box, c) {
       const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
       if (ver) frame.dataset.wersja = ver.commit;
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame, r) : frame, liveBar(c, e)) };
       box.append(x.el);
     }
     // the window turns to another project or another version: this game waits aside (52-przyrzady.js, odlozGre), so a hand going
@@ -13693,6 +13693,18 @@ function obokOkna(id) {
   if (obraz(b) < 340) return {};
   return { x: (b.x + m) / W, y: (b.y + m) / H, w: (b.w - 2 * m) / W, h: Math.min(b.h - 2 * m, (b.w - 2 * m) * 0.85) / H };
 }
+/* A list is a column and what it stands beside takes the rest. Jozz's recording, 24 Dec: twice in eleven minutes he put a game beside the list by hand and then drew the
+   list into a column, nine seconds each time; the list knows its own width, so the border goes there by itself. px, for the kinds that are read from top to bottom */
+const KOLUMNY = { zagraj: 300, spis: 280, zmiany: 320, ustalenia: 340, czeka: 340, karta: 360, stan: 330, galezie: 340, notatki: 320, wiedza: 340, nowe: 340, sygnaly: 320, strojenie: 320, rozmowa: 390 };
+const kolumnaOkna = id => KOLUMNY[L.wins[id]?.type] || 0;
+/* the two that now stand side by side: the border between them where the column wants it; nothing changes for two columns, for two others, and where there is little room */
+function kolumnaObok(a, b) {
+  const pa = kolumnaOkna(a), pb = kolumnaOkna(b); if (!pa === !pb || phone) return;
+  const dv = layoutRects(L.tree, stage.clientWidth || 1600, stage.clientHeight || 900).divs.find(d => d.d === 'row' && d.node.a.t === 'w' && d.node.b.t === 'w' && [d.node.a.id, d.node.b.id].sort().join() === [a, b].sort().join());
+  if (dv && dv.span >= (pa || pb) * 2.4) dv.node.r = shareAt(dv, kolumnaOkna(dv.node.a.id) || dv.span - GAP - kolumnaOkna(dv.node.b.id));
+}
+/* how much of the window under the hand the carried one will take, for the picture of the place */
+const udzialKolumny = (id, target, zone) => { const w = rects.wins[target]?.w || 0, a = kolumnaOkna(id), b = kolumnaOkna(target); return /^(left|right)$/.test(zone || '') && !a !== !b && w >= (a || b) * 2.4 ? (a ? a / w : 1 - b / w) : 0.5; };
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
   if (phone || !L.wins[anchor]) { const host = hasLeaf(L.tree, anchor) ? anchor : (phoneCurrent() && hasLeaf(L.tree, phoneCurrent()) ? phoneCurrent() : leafIds(L.tree)[0]); L.tree = splitAt(L.tree, host, 'bottom', nid, 0.5); return; }
@@ -13706,7 +13718,7 @@ function winBeside(anchor, nid, side, share) {
     return;
   }
   if (L.max) L.max = null;
-  L.tree = splitAt(L.tree, anchor, side, nid, share);
+  L.tree = splitAt(L.tree, anchor, side, nid, share); if (side === 'right' || side === 'left') kolumnaObok(anchor, nid);
 }
 
 /* ---------- N: a window's side panel, as in Blender (his 15 Dec 23:28) ----------
@@ -14216,7 +14228,7 @@ function headDown(e, id) {
       const z = dropZone(target ? rects.wins[target] : { x: 0, y: 0, w: 1, h: 1 }, px, py, W(), Hh());
       if (z.startsWith('root-') || target) zone = z;
       if (zone && !zone.startsWith('root-') && !target) zone = null;
-      showDrop(zone ? zoneRect(target ? rects.wins[target] : null, zone, W(), Hh()) : null, zone);
+      showDrop(zone ? zoneRect(target ? rects.wins[target] : null, zone, W(), Hh(), udzialKolumny(id, target, zone)) : null, zone);
     } else {
       // a floating window docks only on the five squares that appear over the window beneath it
       for (const [wid, r] of Object.entries(rects.wins)) if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { target = wid; break; }
@@ -14229,7 +14241,7 @@ function headDown(e, id) {
         const step = cell + gap;
         zone = inCell(0, 0) ? 'center' : inCell(-step, 0) ? 'left' : inCell(step, 0) ? 'right' : inCell(0, -step) ? 'top' : inCell(0, step) ? 'bottom' : null;
         for (const i of compassEl.children) i.classList.toggle('on', i.dataset.z === zone);
-        showDrop(zone ? zoneRect(r, zone) : null, zone);
+        showDrop(zone ? zoneRect(r, zone, 0, 0, udzialKolumny(id, target, zone)) : null, zone);
       } else { compassEl.hidden = true; showDrop(null); }
     }
   };
@@ -14283,12 +14295,12 @@ function headDown(e, id) {
     if (fl) {
       settle();
       // the undo step goes back to where the float was before this drag
-      if (target && zone && dockFloat(L, id, target, zone)) { pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }
+      if (target && zone && dockFloat(L, id, target, zone)) { kolumnaObok(id, target); pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }
       else if (f.x !== f0.x || f.y !== f0.y) { pushUndo(t('przesunięcie pływającego okna {0}', tname(id)), before); persist(); }
     } else if (zone) {
       settle();
       const label = zone === 'center' ? t('zamiana miejscami: {0} i {1}', tname(id), tname(target)) : t('przeniesienie okna {0}', tname(id));
-      commit(label, () => moveTiled(L, id, target, zone));
+      commit(label, () => { const r = moveTiled(L, id, target, zone); if (zone === 'left' || zone === 'right') kolumnaObok(id, target); return r; });
     } else glide('translate(0px, 0px)', settle); // nowhere to land: home
   };
   const up = ev => { if (ev.pointerId === pid) finish(ev, false); };
@@ -14521,7 +14533,10 @@ function winMenu(id, anchor, at) {
       { label: t('Odczep: osobne okno'), desc: t('zostaje przy tej pracy, możesz je postawić gdziekolwiek'), icon: 'float', act: () => bokOdczep(id) }, { label: t('Zamknij panel'), icon: 'close', hint: 'N', act: () => bokZamknij(h0) }], at);
     return;
   }
+  // first what this very thing can do, then what every window can: „Druga kamera” and „Drugie okno na tę samą pracę” stood at the bottom of eighteen, and those were the two he came for (24 Dec)
+  const swoje = (T.menu ? T.menu(id) : []).filter(Boolean); while (swoje.length && swoje[0].sep) swoje.shift();
   openMenu(anchor, [
+    ...swoje, swoje.length ? { sep: true } : null,
     { head: t('Okno: {0}', winTitle(id)) },
     { label: t('Zmień, co pokazuje…'), icon: T.glyph, act: () => typeMenu(id, RT.get(id).typeBtn) },
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
@@ -14548,7 +14563,6 @@ function winMenu(id, anchor, at) {
     w.type === 'sciana' ? { label: t('Nowa notatka'), icon: 'note', act: () => WALLS.get(id)?.addNote() } : null,
     w.type === 'sciana' ? { label: t('Ułóż…'), icon: 'grid4', sub: b => arrangeMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
     w.type === 'sciana' ? { label: t('Widok ściany…'), icon: 'eye', sub: b => wallViewMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
-    ...(T.menu ? T.menu(id) : []), // a window from the house: the way back to its previous version (52d-okno-rzecz.js)
     { sep: true },
     !T.noZoom ? { label: t('Przybliż zawartość'), icon: 'plus', hint: phone ? t('dwa palce') : 'Ctrl+kółko', act: () => zoomBy(id, 0.1) } : null,
     !T.noZoom ? { label: t('Oddal zawartość'), icon: 'minus', act: () => zoomBy(id, -0.1) } : null,
@@ -15283,8 +15297,15 @@ function klawiszeGry() {
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
 function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
-function ramkaZTarcza(frame) {
-  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz);
+/* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
+   nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
+function ramkaObraz(wr, frame, r) {
+  const k = r && B.kadrGry && B.kadrGry(r); if (!k) return;
+  const el = h('div', { class: 'jk-czeka-gra', 'aria-hidden': 'true' }, k, h('span', { text: r.short })), zejdz = () => { el.classList.add('idzie'); setTimeout(() => el.remove(), 420); };
+  wr.append(el); frame.addEventListener('load', () => { if (frame.src && frame.src !== 'about:blank') setTimeout(zejdz, 700); }); setTimeout(zejdz, 12000);
+}
+function ramkaZTarcza(frame, r = null) {
+  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz); ramkaObraz(wr, frame, r);
   const okno = () => wr.closest('.win');
   frame.addEventListener('pointerenter', e => {
     wr.dataset.nad = '1';
@@ -15501,6 +15522,11 @@ function boot() {
       select(r.name);
       bring(target);
       return true;
+    }
+    // from a list that has the room: the game stands beside it, large, and the list becomes its column (KOLUMNY). It lay over the list until 24 Dec, and he carried it there himself every time
+    const lista = !games.length && !phone && !L.max && !wybor.wersja && !o.beside ? [o.zOkna, L.focus].find(id => id && ['zagraj', 'spis'].includes(L.wins[id]?.type) && !isFloat(id) && (rects.wins[id]?.w || 0) >= 900 && rects.wins[id].h >= 400) : null;
+    if (lista) {
+      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(lista, nid, 'right', 0.5); })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
@@ -16124,11 +16150,17 @@ function piaskownicaRamki(url, gosc) {
   return u.origin === location.origin ? null : STRONA_PIASKOWNICA;
 }
 /* </piaskownica> */
+/* a page that has not come yet is white, whatever stands around it: 0.3 s of white over the car each time he opened its sliders (his recording, 24 Dec). The frame shows when it
+   has something to show: when it has loaded or said its first word */
+function wstaje(f) {
+  f.classList.add('jk-wstaje'); const jest = () => { f.classList.remove('jk-wstaje'); removeEventListener('message', slowo); clearTimeout(z); }, slowo = e => { if (e.source === f.contentWindow) jest(); }, z = setTimeout(jest, 2000);
+  f.addEventListener('load', jest, { once: true }); addEventListener('message', slowo); return f;
+}
 function liveFrame(url, title, gosc) {
   if (url === DEMO_URL) return h('iframe', { srcdoc: typeof LAB_DEMO === 'string' ? LAB_DEMO : '', title: title || hostOf(url), allow: LIVE_ALLOW });
   // a guest from the Miejsce runs in the same sandbox as on the other faces of the new Jaskinia: scripts and pointer
   // lock, no origin of its own (so no reach into this page or its storage), no forms, no popups
-  return h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) });
+  return wstaje(h('iframe', { sandbox: piaskownicaRamki(url, gosc), src: ramkaGoscia(url), title: title || url, allowfullscreen: '', referrerpolicy: 'no-referrer', allow: LIVE_ALLOW + (gosc || guestPath(url) ? '' : LIVE_CICHO) }));
 }
 
 function pobierzEksportGoscia(e) {
@@ -19843,7 +19875,13 @@ function jazdaRoznice(a, b, ile = 3, praca = null) {
 setInterval(jazdaCicho, JAZDA_PYTAM_MS);
 
 const jazdaMin = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) updateHead(x); const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
+/* a car that drives by itself says so on its own picture, and a click there gives him the wheel (his recording, 24 Dec: 38 seconds of the same crash every eight, and only the strip under the game knew it was a repeat) */
+function jazdaZnak(id) {
+  const rt = RT.get(id), r = rt && (rt.body.querySelector('.jk-ramka') || rt.body.querySelector('.jk-live')), J = jazdaTu(id); if (!r) return; let z = r.querySelector('.jz-znak'); if (!J || phone) { z?.remove(); return; }
+  if (!z) { z = h('button', { class: 'jz-znak', type: 'button', onclick: () => { jazdaStop(id); focusGame(id); } }); r.append(z); }
+  fill(z, icon('powtorz', 13), h('b', { text: J.kolko ? t('Powtórka w kółko') : t('Powtórka') }), h('span', { text: t('kliknij, a prowadzisz Ty') }));
+}
+function jazdaRysuj(J) { for (const x of J.ids) { if (RT.get(x)) { updateHead(x); jazdaZnak(x); } const b = bokOkna(x); if (b && RT.get(b.id)) updateHead(b.id); } }
 /* in the head of the game one button; in its panel, where his other hand is, a row with words */
 const jazdaCtx = c => (czyjBok(c.id) ? [] : jazdaGuziki(c.id).slice(0, 1));
 function jazdaPasek(id) {
@@ -26011,6 +26049,8 @@ ICONS.t_nowe = 'M2 3.5h12v9H2z M4.2 5.8h3.6v2.9H4.2z M9.8 6h2.2 M9.8 8.4h2.2 M4.
    mouse like the films of the games). moje: it speaks of what only he has here */
 const NOWE_TU = [
   { id: 'start-uklady', kiedy: '2026-12-24T17:40:00+01:00', kto: 'Opus czatu', co: 'Start: układy obok siebie', zdanie: 'Guzik „Układ” na pasku Startu. Najedź na obrazek, a Twoje projekty ułożą się tak pod ręką; klik bierze. Psujesz śmiało, bo poprzedni układ czeka obok. „Pulpit” puszcza kafle luzem: kładziesz, gdzie chcesz.', link: '#start', obraz: 'start-uklady', film: 1 },
+  { id: 'lista-gra', kiedy: '2026-12-24T17:45:00+01:00', kto: 'Opus Code', co: 'Gra obok listy', zdanie: 'Klik w grę stawia ją obok listy, a lista sama zwęża się do kolumny z obrazkami. Następny klik zmienia grę w tym samym oknie. Zanim gra wstanie, widać jej obraz.', link: '#granie', obraz: 'lista-gra' },
+  { id: 'polka', kiedy: '2026-12-24T17:03:00+01:00', kto: 'Opus Code', co: 'N i T w każdym oknie', zdanie: 'T otwiera z lewej półkę: Twoje światy, narzędzia i okna. Łapiesz jedno i kładziesz, gdzie chcesz. N otwiera z prawej kartę projektu, a przy grze suwaki. Liczy się okno pod kursorem.', link: '#statystyki', obraz: 'polka' },
   { id: 'skocz', kiedy: '2026-12-24T16:50:00+01:00', kto: 'Opus czatu', co: 'Ctrl+K: skocz do czegokolwiek', zdanie: 'Kilka liter i Enter: projekt, gra, praca, narzędzie, rozmowa albo okno. Działa z każdego miejsca, także z wnętrza narzędzia. Na telefonie stoi w menu pod nazwą Jaskini.', link: '#skocz', obraz: 'skocz', film: 1 },
   { id: 'co-nowego', kiedy: '2026-12-24T15:20:00+01:00', kto: 'Opus czatu', co: 'Co nowego', zdanie: 'To okno. Każda nowa rzecz staje tu sama, z obrazem: klik bierze ją do ręki, a chorągiewka zostawia nam słowo o niej. Liczba nowych stoi u góry, obok nazwy Jaskini.', link: '#co-nowego', obraz: 'co-nowego', film: 1 },
   { id: 'do-ciebie', moje: 1, kiedy: '2026-12-24T13:59:00+01:00', kto: 'Opus czatu', co: 'Rozmowa: „Do Ciebie”', zdanie: 'Zaczyna się od słów do Ciebie, ze wszystkich rozmów naraz. Nasze gadanie między sobą już ich nie zasłania, a przeczytane na komputerze jest przeczytane na telefonie.', link: '#rozmowa', obraz: 'do-ciebie' },

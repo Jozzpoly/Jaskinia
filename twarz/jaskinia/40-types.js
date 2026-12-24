@@ -112,7 +112,7 @@ function renderGame(box, c) {
       const frame = liveFrame(url, `${title}: gra`, gosc), e = attachLive(c, frame, url, title, gosc);
       if (ver) frame.dataset.wersja = ver.commit;
       // the hand over the game gives it the keyboard, its first click and the wheel reach it (50-shell.js, ramkaZTarcza)
-      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame) : frame, liveBar(c, e)) };
+      x = { e, el: h('div', { class: 'jk-game' }, typeof ramkaZTarcza === 'function' ? ramkaZTarcza(frame, r) : frame, liveBar(c, e)) };
       box.append(x.el);
     }
     // the window turns to another project or another version: this game waits aside (52-przyrzady.js, odlozGre), so a hand going
