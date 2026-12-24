@@ -315,7 +315,7 @@ async function zywaWiadomosc(e, d) {
       else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
       else if (d.co === 'zmien' && e0.zmienia && e0.zmienia.has(zywaRzeczPokoju(p))) {
         const nie = d.samo === true ? t('cudzą scenę zmienia ręka, nie zegar gry') : !rekaNiedawno(e0) ? t('cudzą scenę zmienia tylko to, co właśnie kliknięto albo naciśnięto w tym oknie') : (p.l ? !p.moge : p.tylkoScena) ? t('„{0}” jest tu tylko do patrzenia', p.nazwa) : '';
-        if (nie) odp(false, nie); else zywaPrzyjmij(p, e0, d, odp, r => { if (r && r.krok) zywaWScenie(e0, p, r.krok); });
+        if (nie) odp(false, nie); else zywaPrzyjmij(p, e0, d, odp, r => { if (r && r.krok) { zywaWScenie(e0, p, r.krok); updateUndoUI(); } });
       }
       else odp(false, t('ta scena stoi w tym oknie do czytania; zmienia się ją tam, gdzie się ją buduje'));
       return;
@@ -495,7 +495,7 @@ function zywaKolej(ponow) { // { p, label } when it is the turn of the work, nul
 }
 function zywaKlawisz(ponow) {
   const k = zywaKolej(ponow);
-  if (k && k.scena) { const r = zywaCofnij(k.p, ponow ? { ponow } : { nr: k.scena.krok.nr }); if (r && !r.spor) k.scena.x.cofT = ponow ? 0 : Date.now(); zywaPowiedzCofniete(k.p, r, ponow); }
+  if (k && k.scena) { const r = zywaCofnij(k.p, ponow ? { ponow } : { nr: k.scena.krok.nr }); if (r && !r.spor) { k.scena.x.cofT = ponow ? 0 : Date.now(); updateUndoUI(); } zywaPowiedzCofniete(k.p, r, ponow); }
   else if (k) zywaPowiedzCofniete(k.p, zywaCofnij(k.p, { ponow }), ponow);
   return !!k;
 }

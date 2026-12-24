@@ -184,11 +184,12 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   // po czym się tu chodzi i co widać z góry: ziemia, dach muru, pomost albo woda po pas
   const wierzch = (x, z) => { if (!mapa) return teren(x, z); const u = Math.round(x / BOK + (mapa.n - 1) / 2), v = Math.round(z / BOK + (mapa.n - 1) / 2), d = (mapa.dach ||= mapa.mury.reduce((m, q) => { const k = q[0] + ',' + q[1]; return m.set(k, Math.max(m.get(k) ?? -1e9, pietro(q[2]) + q[4])); }, new Map())).get(u + ',' + v); return Math.max(teren(x, z), d ?? -1e9, WODA - 0.28); };
   const kolumnaPod = (x, z) => { const u = Math.round(x / BOK + (mapa.n - 1) / 2), v = Math.round(z / BOK + (mapa.n - 1) / 2); return u < 0 || v < 0 || u >= mapa.n || v >= mapa.n ? null : u + ',' + v; }, wolno = () => !!(praca && mapa && praca.zmieniam && praca.wolno());
+  let nrKlocka = 0; const krokKlocka = () => ({ krok: 'klocek' + ++nrKlocka }); // każdy klocek to osobny krok, choć klawisze gry są jednym gestem
   function podnies(x, z, nazwa = 'Klocek w górę') {
     const k = wolno() ? kolumnaPod(x, z) : null, bylo = k && (praca.stan.kolumny || {})[k], r = k && zdejmijKlocek(bylo); if (!r) return null; const [px, pz] = naMape(mapa, ...k.split(',').map(Number)), y = teren(px, pz);
-    return praca.zmien(nazwa, (s) => { s.kolumny[k] = r.zostaje; }) ? { c: r.c, kolumna: k, bylo, x: px, y: y - PIETRO / 2, z: pz, bok: BOK, wys: r.c === 'd' ? MUR.d[0] : PIETRO, barwa: (MUR[r.c] || [])[1] || BARWA[r.c] } : null;
+    return praca.zmien(nazwa, (s) => { s.kolumny[k] = r.zostaje; }, krokKlocka()) ? { c: r.c, kolumna: k, bylo, x: px, y: y - PIETRO / 2, z: pz, bok: BOK, wys: r.c === 'd' ? MUR.d[0] : PIETRO, barwa: (MUR[r.c] || [])[1] || BARWA[r.c] } : null;
   }
-  function poloz(x, z, c, nazwa = 'Klocek na ziemię') { const k = wolno() ? kolumnaPod(x, z) : null, t = k && polozKlocek((praca.stan.kolumny || {})[k], c); return !!t && !!praca.zmien(nazwa, (s) => { (s.kolumny ||= {})[k] = t; }); }
+  function poloz(x, z, c, nazwa = 'Klocek na ziemię') { const k = wolno() ? kolumnaPod(x, z) : null, t = k && polozKlocek((praca.stan.kolumny || {})[k], c); return !!t && !!praca.zmien(nazwa, (s) => { (s.kolumny ||= {})[k] = t; }, krokKlocka()); }
 
   function klatka(dt = 0, { kamera = null, cel = null } = {}) {
     if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal) { const czuwa = b.b3Body_IsAwake(x.c); if (!czuwa && !x.czuwal) continue; x.czuwal = czuwa; const q = b.b3Body_GetRotation(x.c), o = b.b3Body_GetPosition(x.c); if (!rusz) { x.o.position.copy(o); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); } x.ruszone ||= Math.hypot(o.x - x.stal.x, o.y - x.stal.y, o.z - x.stal.z) > 0.08 || q.v.x * q.v.x + q.v.z * q.v.z > 0.002; } // obudzone stoi dalej na swoim miejscu; ruszone jest dopiero to, co się przesunęło albo przechyliło
