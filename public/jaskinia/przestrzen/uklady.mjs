@@ -206,7 +206,7 @@ export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel =
 // --- pas z obrazkami -------------------------------------------------------------------------------------------------------
 // Ręka na obrazku: jego projekty układają się tak na żywo; ręka zeszła: wracają. Klik bierze. Nic nie jest niszczone: układ, z którego wychodzi, zostaje na liście taki, jaki był.
 const nowyKlucz = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, teraz, znak, podejrzyj, wez, nazwij, prostokaty, zWzoru, barwa, poPodgladzie, naWysokosc = () => {} }) {
+export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, teraz, znak, podejrzyj, wez, nazwij, prostokaty, zWzoru, oknoPulpitu = null, barwa, poPodgladzie, naWysokosc = () => {} }) {
   const rzad = h('div', { class: 'prz-uk-l' }), zdanie = h('p', { class: 'prz-uk-z' }), koniec = h('button', { class: 'prz-uk-x', type: 'button', title: t_('Schowaj układy (U albo Esc)'), 'aria-label': t_('Schowaj układy'), text: '✕', onclick: () => zamknij() });
   const pas = h('div', { class: 'prz-uk', role: 'region', 'aria-label': t_('Układy'), hidden: true }, rzad, zdanie, koniec); box.append(pas);
   const miarka = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (otwarty()) naWysokosc(pas.offsetTop + pas.offsetHeight + 6); }) : null; if (miarka) miarka.observe(pas);
@@ -232,7 +232,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
     poWyborze(nietkniety ? t_('Układ „{0}”. Układaj dalej po swojemu.', nazwa) : t_('Nowy układ „{0}”. Psuj śmiało: „{1}” czeka obok.', nazwa, b.nazwa));
   }
   // Szkic od agenta staje się jego układem; oryginał zostaje w domu, a drugi klik wraca do tego, który już wziął
-  const wzietyZ = (rzecz) => uklady.lista.find((u) => u.szkicu === rzecz) || null, migawkaSzkicu = (s) => zeSzkicu(s.szkic, { zWzoru, okno: okno(), rzecz: s.rzecz });
+  const wzietyZ = (rzecz) => uklady.lista.find((u) => u.szkicu === rzecz) || null, migawkaSzkicu = (s) => zeSzkicu(s.szkic, { zWzoru, okno: oknoPulpitu ? oknoPulpitu() : okno(), rzecz: s.rzecz });
   function wezSzkic(s) {
     const juz = wzietyZ(s.rzecz); if (juz) { wezUklad(juz); return; }
     const w = migawkaSzkicu(s), m = teraz(), b = biezacy(), id = nowyKlucz(), nazwa = wolna(s.nazwa || t_('Pulpit')); zachowaj(b, m);
