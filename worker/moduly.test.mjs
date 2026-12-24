@@ -44,17 +44,21 @@ test('GM1. co moduł wystawia: zgodnie z tym, co wczyta przeglądarka, na wszyst
   assert.equal(e('export function siła(x) { return x }\nexport const prędkość = 1, Ω = 2;\nexport class Zawór {}\nconst ą = 1; export { ą as łuk }'), 'Zawór,prędkość,siła,łuk,Ω', 'polskie litery w nazwach');
   assert.equal(e('export const a = 1;\nif (x) /\\(/.test(s);\nwhile (y) /[{]/.exec(z)\nexport function sila() {}'), 'a,sila', 'wyrażenie zaraz po warunku'); assert.equal(e('export const f =\n  function () {}, g = 2\nexport const h = () =>\n  3'), 'f,g,h');
   assert.equal(e('export const a = 1\nconst b = 2, c = 3\nfunction d() {}\nexport { b as x, d }'), 'a,d,x');
+  assert.equal(e('export const a = 1\nif (a) x = 1, y = 2\nfor (let i = 0; i < 2; i++) p = 1, q = 2\nexport const b = 3'), 'a,b', 'zdanie po deklaracji bez średnika nie dopisuje fałszywych nazw');
+  assert.equal(e('export const a = obj.\n  if\nexport const b = 2'), 'a,b', 'kropka przed słowem kluczowym dalej należy do deklaracji');
 });
 test('GM2. import czyta się tylko tam, gdzie naprawdę stoi; ./nazwa i gra/nazwa to ten sam moduł', () => {
   const t = `import a from './kola.js'; // import x from './kola.js'\nconst n = "from './kola.js'"; export { b } from "./kola.js"; const c = await import('./kola.js'), d = import.meta; import './inny.js';`;
   assert.deepEqual(importy(t).map((x) => x.nazwa), ['./kola.js', './kola.js', './kola.js', './inny.js']);
   assert.equal(doOkna('z', t, { 'kola.js': 1 }).t, `import a from 'gra/kola.js'; // import x from './kola.js'\nconst n = "from './kola.js'"; export { b } from "gra/kola.js"; const c = await import('gra/kola.js'), d = import.meta; import './inny.js';`);
   assert.deepEqual(brakujace('x.js', `import 'three'; import 'react'; import 'gra/nie.js'; import './kola.js'`, { 'kola.js': 1 }), ['react', 'gra/nie.js']);
+  assert.deepEqual(brakujace(STRONA, `<script type="module" src="./nie-ma.js"></script><script type="module" src="gra/jest.js"></script><script type="module" src="/klocki/x.js"></script>`, { 'jest.js': 1 }), ['./nie-ma.js'], 'brakujący moduł pod src też jest zgłaszany');
   const Z = 'export const zywy = true;\n', wchodzi = (t) => { const z = zywyModul(t); return z.nazwy ? 'tak' : z.czemu || 'nie chce'; };
   assert.equal(wchodzi(Z), 'tak'); assert.equal(wchodzi('// ' + Z), 'nie chce'); assert.equal(wchodzi('const s = `\n' + Z + '`'), 'nie chce'); assert.equal(wchodzi(Z + 'let n = 0; export const ile = () => n; export function krok() { n++; }'), 'tak', 'własna pamięć jest w porządku');
   // zmienna wystawiona wprost: pośrednik podałby jej wartość raz i gra na zawsze widziałaby zero (przegląd 24 XII)
   for (const t of ['export let licznik = 0;', 'export var a, licznik;', 'let licznik = 0; export { licznik };', 'let { licznik } = x; export { licznik as l };', 'let licznik; function f() {} export { f, licznik as default };']) assert.match(wchodzi(Z + t), /wystawia zmienną \([^)]*(licznik|l|default)/, t);
   assert.match(wchodzi(Z + "export * from './x.js'"), /nie umie wyczytać/); assert.equal(wchodzi(Z + 'const a = 1; for (let i = 0; i < 2; i++) {} export { a }'), 'tak');
+  assert.equal(wchodzi('export const zywy = true\nlet a = 1\nreturn a, b\nexport { b }'), 'tak', 'return po let bez średnika nie czyni dalszej nazwy zmienną');
   const z = oczysc('a = b / c; d = "x / y"; e = f() / 2; g = /["\'`]/.test(h) ? "i" : `j`; export const k = 1'); assert.ok(z.includes('export const k = 1') && !z.includes('x / y'));
 });
 test('GM3. spis siedzi w stronie: te same moduły dają ten sam odcisk w każdej kolejności, a strona bez spisu wraca co do znaku', () => {
@@ -81,7 +85,7 @@ test('GM5. dwie linie zmieniają dwa moduły w tej samej chwili: wchodzą obie z
   const d = await dom(); await d.gotowa(); const przed = d.s.rzecz(d.id).numer;
   const [a, b] = await Promise.all([d.zmien({ nazwa: 'jazda.js', tresc: JAZDA + '// a\n', powod: 'gaz' }, 'agent-a'), d.zmien({ nazwa: 'kola.js', zamien: [{ stare: 'x * 2', nowe: 'x * 7' }], powod: 'więcej siły' }, 'agent-b')]);
   assert.equal(a.stan, 200, a.tekst); assert.equal(b.stan, 200, b.tekst);
-  const o = await d.czytaj(), m = Object.fromEntries(o.moduly.map((x) => [x.nazwa, x])); assert.equal(m['jazda.js'].kto, 'agent-a'); assert.equal(m['kola.js'].kto, 'agent-b'); assert.equal(m['kola.js'].opis, 'Koła: ile siły oddaje opona'); assert.equal(m['kola.js'].zywy, true); assert.equal(m['jazda.js'].zywy, false);
+  const o = await d.czytaj(), m = Object.fromEntries(o.moduly.map((x) => [x.nazwa, x])); assert.equal(m['jazda.js'].kto, 'agent-a'); assert.equal(m['kola.js'].kto, 'agent-b'); assert.equal(m['kola.js'].opis, 'Koła: ile siły oddaje opona'); assert.equal(m['kola.js'].zywy, true); assert.equal(m['jazda.js'].zywy, false); assert.deepEqual([m['jazda.js'].powod, m['kola.js'].powod], ['gaz', 'więcej siły'], 'i po co'); const c = d.s.rzecz(d.id).cechy; assert.match(c.zmiana, new RegExp('^' + c.kod.slice(0, 10) + ' (jazda|kola)\\.js: '), 'zdanie mówi, przy którym kodzie stoi');
   assert.match((await d.czytaj('kola.js')).tekst, /x \* 7/); assert.match((await d.czytaj('jazda.js')).tekst, /\/\/ a/); assert.equal(d.s.rzecz(d.id).numer, przed + 2, 'każda zmiana to jedna wersja gry');
   const tekstem = (await d.zad('/rzecz/' + d.id + '?tekst=1')).tekst; assert.match(tekstem, /MODUŁY \(2;/); assert.match(tekstem, /kola\.js \[wchodzi w biegu\]: Koła: ile siły oddaje opona \(\d+ znaków, agent-b/);
 });
@@ -145,4 +149,13 @@ test('GM12. ta sama droga przez wtyczkę agenta: długi moduł stronami, zmiana 
   let tekst = '', od, stron = 0; do { const o = await wolaj('jaskinia_moduly', { rzecz: d.id, nazwa: 'dlugi.js', ...(od ? { od } : {}) }); assert.ok(!o.zle && o.t.length <= 20000, String(o.t.length)); const j = JSON.parse(o.t); assert.ok(!j.uciete); tekst += (stron ? '\n' : '') + j.tekst; od = j.dalej && j.dalej.od; stron++; } while (od && stron < 20);
   assert.equal(tekst, dlugi); assert.ok(stron > 3, 'stron ' + stron);
   const z = await wolaj('jaskinia_modul-zmien', { rzecz: d.id, nazwa: 'kola.js', zamien: '[{"stare":"x * 2","nowe":"x * 5"}]', powod: 'mocniej' }); assert.ok(!z.zle, z.t); assert.match((await d.czytaj('kola.js')).tekst, /x \* 5/); assert.equal((await d.czytaj('kola.js')).kto, 'agent-a');
+});
+test('GM13. zmiana listy nazw żywego modułu (nowy albo usunięty eksport) idzie pełnym wczytaniem, bez pozornej podmiany', async () => {
+  const d = await dom(); await d.gotowa();
+  const h = (await d.zad('/gosc/' + d.s.rzecz(d.id).cechy.kod + '?w=1', { kto: null })).tekst;
+  assert.match(h, /sa\[n\]=\{z:M\[n\]\.z,zywy:!!M\[n\]\.e,e:M\[n\]\.e\|\|0\}/, 'okno podaje gospodarzowi listę wystawianych nazw');
+  assert.match(h, /!teSame\(M\[n\]\.e,x\.e\)/, 'ramka odmawia podmiany także przy dodaniu nowej nazwy');
+  assert.match(h, /URL\.revokeObjectURL\(u\[n\]\)/, 'tymczasowe adresy podmian są zwalniane');
+  const twarz = readFileSync(new URL('../twarz/jaskinia/52m-moduly.js', import.meta.url), 'utf8');
+  assert.match(twarz, /modulyTeSameNazwy/, 'twarz sprawdza równość nazw przed wysłaniem podmiany do ramki');
 });
