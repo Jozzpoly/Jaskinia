@@ -398,7 +398,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   }
   // zmiana samego znaku (nowa nazwa, układ odłożony): nic się nie rusza i nie jest krokiem cofania
   function nazwijUklad(znak) {
-    const { uklad: _stary, ...R } = regula || {}; regula = znak ? { ...R, uklad: znak } : R; zapis.regula(regula); for (const m of hist.values()) if (m.regula && m.regula.uklad && (!znak || m.regula.uklad.id === znak.id)) { if (znak) m.regula.uklad = znak; }
+    const { uklad: stary, ...R } = regula || {}, doT = stary && znak && stary.id === znak.id && ok(stary.t) ? stary.t : t >= 0.5 ? 1 : 0; regula = znak ? { ...R, uklad: { id: znak.id, nazwa: znak.nazwa, t: doT } } : R; zapis.regula(regula); if (znak) for (const m of hist.values()) if (m.regula && m.regula.uklad && m.regula.uklad.id === znak.id) m.regula.uklad = { ...m.regula.uklad, nazwa: znak.nazwa };
     zapamietajOdcisk(); rysujPasek();
   }
   // prostokąty układu dla obrazka w pasie: ten sam rachunek co na ekranie, w kształcie tego okna
@@ -608,8 +608,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
 
   // --- przejście: przełącznik i suwak -------------------------------------------------------------------------------
   const progReki = () => M.liczby(regula).progReki;
-  // Linia cięcia staje na kaflu, który po dalszym ruchu nie pokazałby już nazwy (obca ręka, 24 XII: Companion Brain zniknął w pasku 12 px, bez słowa); węższy, zanim ręka zaczęła, zostaje.
-  const zgniata = (uk, uk0) => { for (const [id, r] of uk.prostokaty) { const p = uk0.prostokaty.get(id); if (p && (r.w < Math.min(40, p.w) - 0.5 || r.h < Math.min(28, p.h) - 0.5)) return true; } return false; };
+  // Linia cięcia staje na kaflu, który po dalszym ruchu nie pokazałby już nazwy (obca ręka, 24 XII: Companion Brain zniknął w pasku 12 px, bez słowa); kto był węższy, zanim ręka zaczęła, może zejść do 16 px, żeby w ciasnym oknie linia nie stała w miejscu.
+  const zgniata = (uk, uk0) => { for (const [id, r] of uk.prostokaty) { const p = uk0.prostokaty.get(id); if (p && (r.w < (p.w < 39.5 ? Math.min(16, p.w) : 40) - 0.5 || r.h < (p.h < 27.5 ? Math.min(14, p.h) : 28) - 0.5)) return id; } return null; };
   function przelacz(x = null, y = null) {
     const z = tAnim ? tAnim.do : t;
     const doT = z < 0.5 ? 1 : 0; // drugie naciśnięcie wraca
@@ -755,7 +755,8 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
         const R1 = R2, cz = uk.ciecia.find((x) => x.sciezka === c.sciezka) || c, cel = M.udzialZPunktu(cz, q);
         const licz = (u) => { const R = M.przesunCiecie(R1, c.sciezka, u, kont()); return [R, M.ukladCiekly({ ...kont(), regula: R, drzewo: R.drzewa[postura], miara: miara(), wagi: R.wagi, liczby: M.liczby(R, null, okno), postura })]; };
         let w = licz(cel);
-        if (zgniata(w[1], g.uk0)) { let a = cz.udzial, z = cel, dobry = null; for (let i = 0; i < 9; i++) { const m = (a + z) / 2, v = licz(m); if (zgniata(v[1], g.uk0)) z = m; else { a = m; dobry = v; } } w = dobry || licz(cz.udzial); }
+        const kto = zgniata(w[1], g.uk0); if (kto && !g.rzekl) { g.rzekl = true; powiedzWOknie(t_('Dalej ta linia nie pójdzie: {0} przestałby pokazywać nazwę.', (poId.get(kto) || {}).nazwa || kto)); }
+        if (kto) { let a = cz.udzial, z = cel, dobry = null; for (let i = 0; i < 9; i++) { const m = (a + z) / 2, v = licz(m); if (zgniata(v[1], g.uk0)) z = m; else { a = m; dobry = v; } } w = dobry || licz(cz.udzial); }
         [R2, uk] = w;
       }
       regula = R2; ck = uk; g.ruszyl = true;
@@ -1268,7 +1269,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
       if (!ruszyl) { powiedzWOknie(kier > 0 ? t_('Większy już nie będzie.') : t_('Mniejszy już nie będzie.')); return; }
       regula = { ...regula, z: 'reka', wagi: po }; przeliczCiekly(); poZmianieUkladu(et, { reguleJuzMam: true }); return;
     }
-    const g = Math.sqrt(f), zm = ids.map((id) => { const r = staly.prostokaty.get(id); return r && { co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: r.x + r.w / 2, y: r.y + r.h / 2, szer: Math.round(Math.max(48, r.w * g)), wys: Math.round(Math.max(32, r.h * g)), zrodlo: 'reka' } }; }).filter(Boolean);
+    const g = Math.sqrt(f), zm = ids.map((id) => { const r = staly.prostokaty.get(id); return r && { co: 'poloz', rodzaj: 'miejsce/1', rzecz: id, cechy: { rzecz: id, x: r.x + r.w / 2, y: r.y + r.h / 2, szer: Math.round(Math.max(Math.min(48, r.w), r.w * g)), wys: Math.round(Math.max(Math.min(32, r.h), r.h * g)), zrodlo: 'reka' } }; }).filter(Boolean);
     if (zm.length) zastosujZmiany(zm, et);
   }
   function menuRzeczy(id, czesc = null) {
@@ -1480,7 +1481,13 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   let odcisk = '';
   const odciskTeraz = () => JSON.stringify(zapis.dokument || null);
   const zapamietajOdcisk = () => { odcisk = odciskTeraz(); };
-  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(() => { if (odciskTeraz() !== odcisk) { const R0 = zapis.obraz().regula, inny = !!R0 && znakUkladu(R0) !== znakUkladu(podglad ? podglad.regula : regula); if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane(); if (inny && !podglad && R0.uklad && ok(R0.uklad.t)) { naStan(R0.uklad.t); if (R0.uklad.t === 0) kameraUkladu(); } } }); }) : null;
+  // Zmiana z innego urządzenia albo cofnięcie po przeładowaniu: reguła, stan i kamera wchodzą razem, i nigdy pod ręką, która coś niesie
+  function zDomu() {
+    if (odciskTeraz() === odcisk) return; if (!podglad && (mGest || (reka && (reka.gest || reka.szczyp)))) { setTimeout(zDomu, 160); return; }
+    const R0 = zapis.obraz().regula, inny = !!R0 && znakUkladu(R0) !== znakUkladu(podglad ? podglad.regula : regula); if (R0) { if (podglad) podglad.regula = R0; else regula = R0; } naDane();
+    if (inny && !podglad && R0.uklad && ok(R0.uklad.t)) { naStan(R0.uklad.t); if (R0.uklad.t === 0) kameraUkladu(); }
+  }
+  const odZapisu = zapis.naZmiane ? zapis.naZmiane(() => { rysujPasek(); queueMicrotask(zDomu); }) : null;
   zapamietajOdcisk();
 
   // --- rozmiar okna -----------------------------------------------------------------------------------------------
@@ -1495,14 +1502,14 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     const n = skalaSceny(b) === 1 ? { w: Math.round(b.width), h: Math.round(b.height) } : { w: scena.offsetWidth, h: scena.offsetHeight };
     if (cofniete) cofnijScene(cofniete);
     if (n.w === okno.w && n.h === okno.h) return false;
-    const pierwszy = !okno.w, sama = !pierwszy && !podglad && reka && !reka.gest && (taKamera(reka.kam, kamSama) || widacWszystko(okno));
-    if (sama && !taKamera(reka.kam, kamSama)) kamPrzed = { w: okno.w, h: okno.h, kam: { ...reka.kam } }; // ten sam kształt okna oddaje ten sam widok, co do piksela
+    const pierwszy = !okno.w, spokoj = !pierwszy && !podglad && reka && !reka.gest, zNas = spokoj && taKamera(reka.kam, kamSama), sama = zNas || (spokoj && widacWszystko(okno));
+    if (sama && !zNas) kamPrzed = { w: okno.w, h: okno.h, kam: { ...reka.kam } }; // ten sam kształt okna oddaje ten sam widok, co do piksela
     okno = n;
     wyg.ustawKroj(getComputedStyle(root).getPropertyValue('--prz-kroj').trim() || getComputedStyle(root).fontFamily);
     przeliczCiekly();
     if (pierwszy) { if (!reka) budujReke(); if (!kam0 || kamObca()) dopasujKamere(); }
     granicaOddalenia();
-    if (sama && (kamSama || !widacWszystko(okno))) { kamAnim = null; const c = kamPrzed && kamPrzed.w === okno.w && kamPrzed.h === okno.h ? { ...kamPrzed.kam } : celPokazWszystko(); if (c) reka.kam = c; kamSama = { ...reka.kam }; }
+    if (sama && (zNas || !widacWszystko(okno))) { kamAnim = null; const c = kamPrzed && kamPrzed.w === okno.w && kamPrzed.h === okno.h ? { ...kamPrzed.kam } : celPokazWszystko(); if (c) reka.kam = c; kamSama = { ...reka.kam }; }
     if (lupa.k > 1) ustawLupe(lupa);
     for (const id of poId.keys()) plyna.delete(id);
     popros();

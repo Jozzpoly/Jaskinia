@@ -70,7 +70,7 @@ test('PU10. właściciel trzyma układy w domu: nowy, zmiana, usunięcie z drog�
   const D = dom(), U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]);
   assert.deepEqual(await U.wczytaj(), []); await U.zapisz({ id: 'a', nazwa: 'Nocny', migawka: m, punkt: m }); assert.equal(D.ruchy[0].obszar, null); assert.equal(D.ruchy[0].cechy.uklad.z, 'start');
   await U.zapisz({ id: 'b', nazwa: 'Aaa', migawka: m }); await U.zapisz({ id: 'a', nazwa: 'Nocny pulpit', migawka: m }); assert.deepEqual((await U.wczytaj()).map((x) => [x.id, x.nazwa]), [['a', 'Nocny pulpit'], ['b', 'Aaa']]); assert.ok(U.lista[0].punkt, 'zmiana nazwy nie gubi punktu powrotu');
-  const u = await U.usun('a'); assert.deepEqual((await U.wczytaj()).map((x) => x.id), ['b']); await U.oddaj(u); assert.equal((await U.wczytaj()).length, 2); assert.deepEqual(D.ruchy.map((r) => r.co), ['poloz', 'poloz', 'poloz', 'odloz', 'przywroc']);
+  const u = await U.usun('a'); assert.deepEqual((await U.wczytaj()).map((x) => x.id), ['b']); await U.oddaj(u); assert.equal((await U.wczytaj()).length, 2); assert.deepEqual(D.ruchy.map((r) => r.co), ['poloz', 'poloz', 'poloz', 'odloz', 'przywroc', 'poloz']);
 });
 test('PU10c. usunięty układ da się znaleźć i przywrócić także później, z innej karty; cudze odłożone widoki się nie pokazują', async () => {
   const D = dom(), czytaj = async (a) => ({ status: 200, odp: { rzeczy: [...D.R.values()].filter((r) => !!r.odlozone === /odlozone=tak/.test(a)).reverse() } }), U = utworzUklady({ start: 'start', czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]);
@@ -85,6 +85,28 @@ test('PU10d. nazwa wpisana, zanim dom odpowiedział na założenie, nie zakłada
   assert.equal([...D.R.values()].filter((r) => (r.cechy.uklad || {}).z === 'start').length, 1); assert.deepEqual((await U.wczytaj()).map((u) => u.nazwa), ['Nocny 2']);
   const V = utworzUklady({ start: 'start', czytaj: async () => ({ status: 200, odp: { rzeczy: [{ id: 'x1', utworzono: '1', zmieniono: '2026-12-24T17:00', cechy: cechyUkladu({ id: 'k', nazwa: 'Mój układ', migawka: m }, 'start') }, { id: 'x2', utworzono: '2', zmieniono: '2026-12-24T17:09', cechy: cechyUkladu({ id: 'k', nazwa: 'Nocny', migawka: m }, 'start') }] } }), pisz, wlasciciel: true });
   assert.deepEqual((await V.wczytaj()).map((u) => [u.rzecz, u.nazwa]), [['x2', 'Nocny']]);
+});
+// Druga para oczu, 24 XII: cztery drogi, którymi ręka szybsza od domu gubiła układ. Dom w tych próbach odpowiada z tym, co miał, gdy go zapytano, i po chwili.
+const powolny = () => { const R = new Map(); let n = 0, z = 0; const iso = () => new Date(1e12 + ++z * 1000).toISOString(), czekaj = () => new Promise((r) => setTimeout(r, 4)); return { R, ile: 0,
+  czytaj: async (a) => { const od = /odlozone=tak/.test(a), L = JSON.parse(JSON.stringify([...R.values()].filter((r) => !!r.odl === od))); await czekaj(); return { status: 200, odp: { rzeczy: L } }; },
+  pisz: async (c) => { await czekaj(); const id = c.rzecz || 'rz' + ++n, r = R.get(id); if (c.co === 'poloz') R.set(id, { id, utworzono: r ? r.utworzono : iso(), zmieniono: iso(), cechy: JSON.parse(JSON.stringify(c.cechy)), odl: !!(r && r.odl) }); else { r.odl = c.co === 'odloz'; r.zmieniono = iso(); } return { status: 200, odp: { ok: true, rzecz: id } }; } }; };
+const mig = (x) => ({ miejsca: { r01: { x, y: 0, szer: 100, wys: 50, zrodlo: 'reka' } }, grupy: [], regula: { v: 1 }, t: 0 }), lx = (U) => U.lista.map((u) => [u.id, u.migawka.miejsca.r01.x]), wd = (D) => [...D.R.values()].filter((r) => !r.odl).map((r) => [r.cechy.uklad.klucz, r.cechy.uklad.miejsca.r01.x, r.cechy.uklad.punkt ? r.cechy.uklad.punkt.uklad.miejsca.r01.x : null]);
+test('PU10e. „Cofnij” po usunięciu zapisuje w domu ten stan, w którym układ znikał, na dawnym miejscu listy', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); for (const id of ['a', 'b']) await U.zapisz({ id, nazwa: id, migawka: mig(1), punkt: mig(1) });
+  await U.usun('a'); await U.oddaj({ ...U.dawny('a'), migawka: mig(2) }); assert.deepEqual(lx(U), [['a', 2], ['b', 1]]); assert.deepEqual(wd(D), [['a', 2, 1], ['b', 1, 1]]);
+});
+test('PU10f. co zmieniło się albo znikło stąd, gdy dom odpowiadał, wygrywa ze spóźnioną listą', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); for (const id of ['a', 'b']) await U.zapisz({ id, nazwa: id, migawka: mig(1), punkt: mig(1) });
+  const w = U.wczytaj(); await Promise.resolve(); await Promise.resolve(); const z = U.zapisz({ id: 'a', nazwa: 'a', migawka: mig(9) }), k = U.usun('b'); await w; assert.deepEqual(lx(U), [['a', 9]]); await z; await k; await U.wczytaj(); assert.deepEqual(lx(U), [['a', 9]]); assert.deepEqual(wd(D), [['a', 9, 1]]);
+});
+test('PU10g. zapis, zanim przyszła lista, nie zakłada układu drugi raz i nie gubi punktu, do którego się wraca', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await U.zapisz({ id: 'a', nazwa: 'a', migawka: mig(1), punkt: mig(1) });
+  const V = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await V.zapisz({ id: 'a', nazwa: 'a', migawka: mig(3), punkt: mig(3) }); assert.deepEqual(wd(D), [['a', 3, 1]]);
+});
+test('PU10h. usunięty, zanim dom odpowiedział na założenie, nie wraca; podwójny z 24 XII znika cały; po Ctrl+Z i zmianie jest jeden', async () => {
+  const D = powolny(), U = utworzUklady({ start: 'S', czytaj: D.czytaj, pisz: D.pisz, wlasciciel: true }); await U.wczytaj(); const z = U.zapisz({ id: 'n', nazwa: 'n', migawka: mig(1), punkt: mig(1) }); await new Promise((r) => setTimeout(r, 1)); const k = U.usun('n'); await z; await k; assert.deepEqual(wd(D), []);
+  for (const x of [1, 2]) await D.pisz({ co: 'poloz', cechy: cechyUkladu({ id: 'p', nazwa: 'p', migawka: mig(x) }, 'S') }); await U.wczytaj(); assert.deepEqual(lx(U), [['p', 2]]); await U.usun('p'); assert.deepEqual(wd(D), []);
+  await U.zapisz({ id: 'p', nazwa: 'p', migawka: mig(5) }); assert.deepEqual(wd(D), [['p', 5, null]]); assert.deepEqual((await U.usuniete()).map((u) => u.id), ['n']);
 });
 test('PU10b. dwa szybkie zapisy tego samego układu to jedna rzecz w domu, a na liście stoi od razu', async () => {
   const D = dom(), U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]), p1 = U.zapisz({ id: 'a', nazwa: 'Jeden', migawka: m }), p2 = U.zapisz({ id: 'a', nazwa: 'Dwa', migawka: m });

@@ -91,48 +91,68 @@ const kanon = (v) => (Array.isArray(v) ? v.map(kanon) : v && typeof v === 'objec
 export const odcisk = (m) => { const d = dokument(m), { uklad, ...R } = d.regula || {}; return JSON.stringify(kanon({ m: d.uklad.miejsca, g: d.uklad.grupy, t: d.uklad.t, r: { ...R, drzewa: Object.fromEntries(Object.entries(R.drzewa || {}).map(([p, x]) => [p, x && x.korzen])) } })); };
 
 export function utworzUklady({ start, czytaj, pisz, lokalny = null, wlasciciel = false, nowyOp = () => 'ukl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) }) {
-  let lista = [], wczytane = false, kolejka = Promise.resolve();
+  let lista = [], wczytane = false, kolejka = Promise.resolve(), nr = 0;
   const wDomu = wlasciciel && typeof pisz === 'function' && !!start;
+  // Klucz układu zna twarz od razu, numer rzeczy dopiero po odpowiedzi domu; do tego czasu ręka zdąży zmienić nazwę, wyjść i usunąć. Dlatego numery stoją osobno, nie na obiektach z listy.
+  const numery = new Map(), bliznieta = new Map(), schowane = new Set(), usunieteTu = new Map(), ruszone = new Map(), rusz = (id) => ruszone.set(id, ++nr);
   const zLokalnych = () => { try { const z = JSON.parse((lokalny && lokalny.czytaj(KLUCZ_GOSCIA)) || '[]'); return Array.isArray(z) ? z.filter((x) => x && x.uklad && x.uklad.klucz) : []; } catch { return []; } };
   const doLokalnych = () => { try { if (lokalny) lokalny.pisz(KLUCZ_GOSCIA, JSON.stringify(lista.slice(-NAJWIECEJ).map((u) => cechyUkladu(u, start)))); } catch { /* bez pamięci przeglądarki układ żyje do zamknięcia karty */ } };
   const ruch = async (c) => { const w = await pisz({ op: nowyOp(), ...c }); if (!(w && w.status >= 200 && w.status < 300 && w.odp && w.odp.ok !== false)) throw new Error(String((w && w.odp && w.odp.blad) || (w && w.status) || 'dom nie odpowiedział').slice(0, 200)); return w.odp; };
   const poKolei = (f) => { const p = kolejka.then(f); kolejka = p.catch(() => {}); return p; }; // jeden zapis naraz: dwa szybkie kliknięcia nie zakładają tej samej rzeczy dwa razy
-  // Kolejność z założenia, nowy na końcu: ręka ma pamiętać, gdzie który stoi.
+  const schowaj = async (rz) => { if (rz && !schowane.has(rz)) { await ruch({ co: 'odloz', rzecz: rz, wersja: 'dowolna' }); schowane.add(rz); } };
+  const podnies = async (rz) => { if (rz && schowane.has(rz)) { await ruch({ co: 'przywroc', rzecz: rz, wersja: 'dowolna' }); schowane.delete(rz); } };
+  const zeSpisu = async (a, blad) => { const w = await czytaj(a); if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error(blad); return w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start).map((r) => ({ ...zCech(r.cechy, r.id), utw: String(r.utworzono || ''), zm: String(r.zmieniono || r.utworzono || '') })); };
+  // Lista z domu. Kolejność z założenia, nowy na końcu: ręka ma pamiętać, gdzie który stoi. Co zmieniło się stąd, gdy dom odpowiadał, wygrywa z odpowiedzią (druga para oczu,
+  // 24 XII: spóźniony odczyt wstawiał na listę układ sprzed zmiany, a wyjście z niego zapisywało stary na nowym).
+  async function czytajDom() {
+    const od = nr, swieze = (id) => (ruszone.get(id) || 0) > od, wg = new Map(), n = [];
+    for (const u of (await zeSpisu('spis?rodzaj=widok/1&ile=100', 'dom nie oddał układów')).sort((x, y) => (x.utw < y.utw ? -1 : 1))) { if (!wg.has(u.id)) wg.set(u.id, []); wg.get(u.id).push(u); }
+    for (const [id, L] of wg) {
+      const [{ utw, zm, ...u }, ...reszta] = [...L].sort((x, y) => (x.zm > y.zm ? -1 : x.zm < y.zm ? 1 : 0)), tu = lista.find((x) => x.id === id); // jeden klucz, jeden układ: 24 XII szybko wpisana nazwa potrafiła założyć go w domu dwa razy; zostaje ten zmieniany ostatnio
+      numery.set(id, u.rzecz); bliznieta.set(id, reszta.map((x) => x.rzecz));
+      if (!tu) { if (!swieze(id)) n.push(u); continue; }
+      if (!swieze(id) && !tu.naSlepo) { n.push(u); continue; }
+      tu.rzecz = u.rzecz; if (tu.naSlepo) { tu.punkt = u.punkt || tu.punkt; tu.wzor = u.wzor; delete tu.naSlepo; } n.push(tu); // zmieniony, zanim lista przyszła: punkt powrotu ma dom
+    }
+    lista = [...n, ...lista.filter((u) => !n.includes(u) && !n.some((x) => x.id === u.id) && (!u.rzecz || swieze(u.id)))]; wczytane = true; // te, które jeszcze nie doszły, zostają na liście
+    return lista;
+  }
   async function wczytaj() {
     if (!wDomu) { lista = zLokalnych().map((c) => zCech(c)); wczytane = true; return lista; }
-    await kolejka;
-    const w = await czytaj('spis?rodzaj=widok/1&ile=100');
-    if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error('dom nie oddał układów');
-    const z = w.odp.rzeczy.filter((r) => r && r.id !== start && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start).sort((a, b) => (String(a.utworzono) < String(b.utworzono) ? -1 : 1)).map((r) => ({ ...zCech(r.cechy, r.id), zm: String(r.zmieniono || r.utworzono || '') }))
-      .filter((u, i, L) => !L.some((x, j) => x.id === u.id && (x.zm > u.zm || (x.zm === u.zm && j < i)))).map(({ zm, ...u }) => u); // jeden klucz, jeden układ: 24 XII szybko wpisana nazwa potrafiła założyć go w domu dwa razy; zostaje ten zmieniany ostatnio
-    lista = [...z, ...lista.filter((u) => !u.rzecz && !z.some((x) => x.id === u.id))]; wczytane = true; // te, które jeszcze nie doszły, zostają na liście
-    return lista;
+    await kolejka; return czytajDom();
   }
   // nowy albo zmiana: nazwa, migawka i punkt powrotu idą razem, bo to jedna rzecz i jeden zapis. Na liście stoi od razu, w domu po chwili
   function zapisz(u0) {
-    const jest = lista.find((x) => x.id === u0.id), u = { wzor: null, punkt: null, ...jest, ...kopia(u0), rzecz: (jest && jest.rzecz) || u0.rzecz || null, blad: null };
-    lista = jest ? lista.map((x) => (x === jest ? u : x)) : [...lista, u];
+    const jest = lista.find((x) => x.id === u0.id), stad = usunieteTu.get(u0.id), dawny = jest || (stad && stad.u), u = { wzor: null, punkt: null, ...dawny, ...kopia(u0), rzecz: numery.get(u0.id) || (dawny && dawny.rzecz) || u0.rzecz || null, blad: null };
+    if (wDomu && !wczytane && !jest) u.naSlepo = true;
+    rusz(u.id); usunieteTu.delete(u.id); if (u.rzecz) numery.set(u.id, u.rzecz);
+    if (jest) lista = lista.map((x) => (x === jest ? u : x)); else { lista = [...lista]; lista.splice(stad ? Math.min(stad.i, lista.length) : lista.length, 0, u); }
     if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
     return poKolei(async () => {
-      const x = lista.find((y) => y.id === u.id); if (!x) return u; // usunięty, zanim doszedł
-      try { const odp = await ruch(x.rzecz ? { co: 'poloz', rzecz: x.rzecz, rodzaj: 'widok/1', wersja: 'dowolna', cechy: cechyUkladu(x, start) } : { co: 'poloz', rodzaj: 'widok/1', obszar: null, cechy: cechyUkladu(x, start) }); x.rzecz ||= odp.rzecz; x.blad = null; const nowszy = lista.find((y) => y.id === x.id); if (nowszy) nowszy.rzecz ||= x.rzecz; return x; } catch (e) { x.blad = e.message; throw e; }
+      const ten = () => lista.find((y) => y.id === u.id);
+      try {
+        if (!wczytane) await czytajDom(); // bez listy ten sam układ powstawał w domu drugi raz, a prawdziwy punkt powrotu przepadał
+        const x = ten(); if (!x) return u; // usunięty, zanim doszedł
+        const rz = numery.get(x.id) || x.rzecz; await podnies(rz);
+        const odp = await ruch(rz ? { co: 'poloz', rzecz: rz, rodzaj: 'widok/1', wersja: 'dowolna', cechy: cechyUkladu(x, start) } : { co: 'poloz', rodzaj: 'widok/1', obszar: null, cechy: cechyUkladu(x, start) });
+        numery.set(x.id, rz || odp.rzecz); x.rzecz = numery.get(x.id); x.blad = null; const y = ten(); if (y) y.rzecz = x.rzecz; return x;
+      } catch (e) { const x = ten(); if (x) x.blad = e.message; throw e; }
     });
   }
   function usun(id) {
-    const u = lista.find((x) => x.id === id); lista = lista.filter((x) => x.id !== id); if (!u) return Promise.resolve(null);
-    if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
-    return poKolei(async () => { if (u.rzecz) await ruch({ co: 'odloz', rzecz: u.rzecz, wersja: 'dowolna' }); return u; });
+    const i = lista.findIndex((x) => x.id === id), u = lista[i]; if (!u) return Promise.resolve(null);
+    lista = lista.filter((x) => x !== u); rusz(id); usunieteTu.set(id, { u, i }); if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
+    return poKolei(async () => { if (!wczytane) await czytajDom(); for (const rz of new Set([numery.get(id) || u.rzecz, ...(bliznieta.get(id) || [])])) await schowaj(rz); return u; });
   }
-  function oddaj(u) { // „Cofnij” po usunięciu
-    lista = [...lista.filter((x) => x.id !== u.id), u]; if (!wDomu) { doLokalnych(); return Promise.resolve(u); }
-    return poKolei(async () => { if (u.rzecz) await ruch({ co: 'przywroc', rzecz: u.rzecz, wersja: 'dowolna' }); return u; }).then(() => (u.rzecz ? u : zapisz(u)));
-  }
+  const oddaj = (u) => zapisz(u); // „Cofnij” po usunięciu i droga z „Usunięte układy…”: zapis sam podnosi odłożoną rzecz i niesie stan, w którym układ znikał
   // odłożone w domu: droga powrotna także następnego dnia, gdy „Cofnij” dawno zgasło
   async function usuniete() {
-    if (!wDomu) return []; await kolejka; const w = await czytaj('spis?rodzaj=widok/1&odlozone=tak&ile=60'); if (!(w && w.status === 200 && w.odp && Array.isArray(w.odp.rzeczy))) throw new Error('dom nie oddał usuniętych układów');
-    return w.odp.rzeczy.filter((r) => r && r.cechy && r.cechy.uklad && r.cechy.uklad.z === start && !lista.some((u) => u.rzecz === r.id)).map((r) => ({ ...zCech(r.cechy, r.id), kiedy: String(r.zmieniono || '').slice(0, 10) }));
+    if (!wDomu) return []; await kolejka; const byly = new Set(lista.map((u) => u.id)), L = [];
+    for (const { utw, zm, ...u } of await zeSpisu('spis?rodzaj=widok/1&odlozone=tak&ile=60', 'dom nie oddał usuniętych układów')) { schowane.add(u.rzecz); if (byly.has(u.id)) continue; byly.add(u.id); L.push({ ...u, kiedy: zm.slice(0, 10) }); }
+    return L;
   }
-  return { wczytaj, zapisz, usun, oddaj, usuniete, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
+  const dawny = (id) => lista.find((x) => x.id === id) || (usunieteTu.get(id) || {}).u || null;
+  return { wczytaj, zapisz, usun, oddaj, usuniete, dawny, get lista() { return lista; }, get wczytane() { return wczytane; }, get wDomu() { return wDomu; }, spokoj: () => kolejka };
 }
 
 // --- pas z obrazkami -------------------------------------------------------------------------------------------------------
@@ -150,7 +170,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   const zapisz = (u) => uklady.zapisz(u).then(() => { if (blad) { blad = null; rysuj(); } }, nieDoszlo);
   // układ, który widać, dostaje imię dopiero wtedy, gdy ma z czego wracać: przy pierwszym przejściu do innego
   function biezacy() { const z = znak(); if (z) return z; const n = { id: nowyKlucz(), nazwa: wolna(t_('Mój Start')) }; nazwij(n); return n; }
-  function zachowaj(z, m) { const u = uklady.lista.find((x) => x.id === z.id); if (u && odcisk(u.migawka) === odcisk(m)) return; zapisz({ id: z.id, nazwa: z.nazwa, migawka: m, punkt: u ? u.punkt : m }); }
+  function zachowaj(z, m) { const u = uklady.lista.find((x) => x.id === z.id), d = uklady.dawny(z.id); if (u && odcisk(u.migawka) === odcisk(m)) return; zapisz({ id: z.id, nazwa: z.nazwa, migawka: m, punkt: (d && d.punkt) || m }); }
   function wezUklad(u) {
     const z = znak(); if (z && z.id === u.id) { podejrzyj(null); return; }
     const m = teraz(), b = biezacy(); zachowaj(b, m); wez(u.migawka, { id: u.id, nazwa: u.nazwa }, t_('układ: {0}', u.nazwa)); poWyborze(t_('Układ „{0}”. „{1}” czeka taki, jaki był; Ctrl+Z wraca.', u.nazwa, b.nazwa));
@@ -184,10 +204,12 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   }
   // Usunięcie tego, na który patrzy, stawia sąsiedni z listy: bez tego zostawał drugi „Mój Start” z treścią usuniętego (obca ręka, 24 XII)
   function usunUklad(u, tu) {
-    const L = uklady.lista, i = L.findIndex((x) => x.id === u.id), nast = tu ? L[i - 1] || L[i + 1] || null : null;
+    if (tu) zachowaj({ id: u.id, nazwa: u.nazwa }, u.migawka); // odkładamy to, co widać, a nie wersję sprzed ostatnich ruchów
+    const L = uklady.lista, i = L.findIndex((x) => x.id === u.id), ten = L[i] || u, nast = tu ? L[i - 1] || L[i + 1] || null : null;
     if (nast) wez(nast.migawka, { id: nast.id, nazwa: nast.nazwa }, t_('usunięcie układu: {0}', u.nazwa)); else if (tu) nazwij(null);
     uklady.usun(u.id).catch(nieDoszlo); cisza ||= {}; rysuj();
-    const tx = nast ? t_('Układ „{0}” usunięty. Widzisz teraz „{1}”.', u.nazwa, nast.nazwa) : t_('Układ „{0}” usunięty.', u.nazwa), oddaj = () => { uklady.oddaj(u).catch(nieDoszlo); if (nast) wez(u.migawka, { id: u.id, nazwa: u.nazwa }, t_('układ: {0}', u.nazwa)); else if (tu && !znak()) nazwij({ id: u.id, nazwa: u.nazwa }); rysuj(); };
+    const tx = nast ? t_('Układ „{0}” usunięty. Widzisz teraz „{1}”.', u.nazwa, nast.nazwa) : t_('Układ „{0}” usunięty.', u.nazwa);
+    const oddaj = () => { const z = znak(), wraca = !!nast && !!z && z.id === nast.id; if (wraca) zachowaj(z, teraz()); uklady.oddaj(ten).catch(nieDoszlo); if (wraca) wez(ten.migawka, { id: ten.id, nazwa: ten.nazwa }, t_('układ: {0}', ten.nazwa)); else if (tu && !z) nazwij({ id: ten.id, nazwa: ten.nazwa }); rysuj(); };
     if (P.powiedzZ) P.powiedzZ(tx, { label: t_('Cofnij'), act: oddaj }); else powiedz(tx);
   }
   function pokazUsuniete(at) {
