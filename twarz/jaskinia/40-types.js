@@ -180,10 +180,11 @@ function notesCtx(c) {
   return [h('button', { class: 'jk-tb note-pick', type: 'button', title: t('Która notatka jest w tym oknie'), onclick: e => notesMenu(e.currentTarget, c) }, icon('note', 13), h('span', { text: title }), icon('chev', 12))];
 }
 function notesMenu(anchor, c) {
-  const cur = c.win.st.note, used = notesReferenced();
+  const cur = c.win.st.note, used = notesReferenced(), czytaja = ((store.notes[cur] || {}).okna || []).map(id => (TYPES['g-' + id] || {}).name || t('narzędzie, którego nie ma już w domu'));
   const all = Object.entries(store.notes).filter(([, n]) => n.text.trim() || false).sort((a, b) => (b[1].upd || 0) - (a[1].upd || 0));
   openMenu(anchor, [
     { head: t('Notatka w tym oknie') },
+    czytaja.length ? { note: t('Czyta ją też narzędzie: {0}. Zabierzesz ją w menu jego okna.', czytaja.join(', ')) } : null,
     ...all.slice(0, 14).map(([id, n]) => ({ label: noteTitle(n.text) || t('bez tytułu'), log: t('notatka'), desc: (used.has(id) ? '' : t('bez okna · ')) + dshort(new Date(n.upd || 0)), checked: id === cur,
       act: () => { if (id !== cur) c.commit(t('inna notatka w oknie'), () => { c.win.st.note = id; }); } })),
     { sep: true },
