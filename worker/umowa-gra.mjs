@@ -21,7 +21,7 @@ const p = await jk.praca({
 
 const b = await Box3D(), def = b.b3DefaultWorldDef(); def.gravity = { x: 0, y: -9.8, z: 0 };
 const swiat = b.b3CreateWorld(def), { b3_staticBody: STOI, b3_dynamicBody: RUSZA } = b.b3BodyType;
-const cialo = (typ, x, y, z, czuwa) => { const d = b.b3DefaultBodyDef(); d.type = typ; d.enableSleep = !czuwa; d.position = { x, y, z }; return b.b3CreateBody(swiat, d); };
+const cialo = (typ, x, y, z, czuwa, kolem) => { const d = b.b3DefaultBodyDef(); d.type = typ; d.enableSleep = !czuwa; d.allowFastRotation = !!kolem; d.position = { x, y, z }; return b.b3CreateBody(swiat, d); };
 const ksztalt = (gestosc, tarcie) => { const s = b.b3DefaultShapeDef(); s.density = gestosc; s.baseMaterial = { ...s.baseMaterial, friction: tarcie }; return s; };
 
 const obraz = new THREE.WebGLRenderer({ antialias: true }); document.body.append(obraz.domElement); obraz.shadowMap.enabled = true;
@@ -39,7 +39,7 @@ function zbuduj(s, gdzie = { x: 0, y: 1.2, z: 0 }, obrot = null) {
   if (auto) { for (const k of auto.kola) { b.b3DestroyBody(k.c); scena.remove(k.m); } b.b3DestroyBody(auto.c); scena.remove(auto.m); }
   const c = cialo(RUSZA, gdzie.x, gdzie.y, gdzie.z, true), m = pudlo(1.5, 0.5, 3.2, s.barwa); b.b3CreateBoxShape(c, ksztalt(120, 0.5), 0.75, 0.25, 1.6); if (obrot) b.b3Body_SetTransform(c, gdzie, obrot);
   auto = { c, m, kola: s.kola.map((k) => {
-    const p0 = { x: k.x, y: -0.2, z: k.z }, w = b.b3Body_GetWorldPoint(c, p0), q = cialo(RUSZA, w.x, w.y, w.z), j = b.b3DefaultWheelJointDef(); if (obrot) b.b3Body_SetTransform(q, w, obrot);
+    const p0 = { x: k.x, y: -0.2, z: k.z }, w = b.b3Body_GetWorldPoint(c, p0), q = cialo(RUSZA, w.x, w.y, w.z, true, true), j = b.b3DefaultWheelJointDef(); if (obrot) b.b3Body_SetTransform(q, w, obrot);
     b.b3CreateSphereShape(q, ksztalt(60, s.przyczepnosc), { center: { x: 0, y: 0, z: 0 }, radius: k.r });
     j.base = { ...j.base, bodyIdA: c, bodyIdB: q, localFrameA: { p: p0, q: OS }, localFrameB: { p: { x: 0, y: 0, z: 0 }, q: OS } };
     Object.assign(j, { enableSuspensionSpring: true, suspensionHertz: s.sprezyny, suspensionDampingRatio: 0.7, enableSuspensionLimit: true, lowerSuspensionLimit: -0.25, upperSuspensionLimit: 0.25, enableSpinMotor: true, maxSpinTorque: s.moc, enableSteering: k.skreca, steeringHertz: 8, steeringDampingRatio: 1, maxSteeringTorque: 2000 });
@@ -78,7 +78,8 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   import * as THREE from 'three';                                            three.js 0.180
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';    dodatki pod ścieżkami z dokumentacji three.js; które są: worker/biblioteki.mjs
   import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…)
-  const model = await jk.plik('<id>');                                       plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
+  const plik = await jk.plik('<id>');                                        plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
+  import { model, czesci } from 'jaskinia/modele';                           jego modele: .bbmodel prosto z zapisu Blockbencha, .glb, .gltf, .obj; await model(plik) to THREE.Group w metrach, a await model(plik, { czesc }) jedna grupa z pliku (które są: await czesci(plik))
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
 Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
 
@@ -90,6 +91,7 @@ Co warto wiedzieć:
   - Fizyka idzie stałym krokiem, niezależnie od ekranu. Wtedy ten sam przejazd daje się powtórzyć co do kroku.
   - Zmieniła się liczba: przestaw ją na żywym złączu, a auto jedzie dalej. Zmienił się kształt: zbuduj ciało od nowa w tym samym miejscu.
   - Ciało, które zasnęło, nie słyszy silnika w kole. To, co prowadzi człowiek, ma enableSleep: false.
+  - Obroty każdego ciała Box3D tnie na 47 rad/s (przy 60 krokach). Koło, śmigło i wał mają allowFastRotation: true.
   - Podaj w opisie od i do, nawet bardzo szeroko: z nich biorą się suwaki, los i cztery wersje obok siebie.
   - Osobny wątek: new Worker(URL.createObjectURL(new Blob([kod]))), zwykły, bez type: 'module' (tego piaskownica nie puszcza). W środku await import(adres); adres daj mu z okna: import.meta.resolve('box3d').
 `.split('\n');

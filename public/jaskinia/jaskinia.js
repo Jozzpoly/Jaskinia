@@ -18801,13 +18801,13 @@ function zywaZestaw(p, nr, odloz = false) {
     const nowe = z ? p.d.stan.zestawy.map(x => (x && x.id === id ? { ...x, w } : x)) : [...arr(p.d.stan.zestawy), { id, nazwa: '', w }].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)), r = ZS.roznica(p.d.stan, { ...p.d.stan, zestawy: nowe }); if (r.length) zywaZmiana(p, r, { nazwa: t('zestaw {0} odłożony', nr) }); return { nr, odlozony: true };
   }
   if (!z) return null; const l = []; for (const k of Object.keys(z.w).slice(0, ZYWA_ZESTAW)) { const q = k.length < 400 ? zywaWDrodze(p.d.stan, k) : null, v = q ? zywaZZestawu(p.opis, q.s, z.w[k], q.wartosc) : undefined; if (v !== undefined && v !== q.wartosc) l.push({ s: q.s, b: q.wartosc, j: v }); }
-  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length };
+  if (l.length) zywaZmiana(p, l, { nazwa: t('zestaw {0}', nr) + (z.nazwa ? ': ' + lstr(z.nazwa, 24) : '') }); return { nr, ile: l.length, nazwa: lstr(z.nazwa || '', 24) };
 }
 /* a digit pressed in a window that hands its keys over (52i): true when it was his set. Only the work under his hand: two compared cars may stand on two sets */
 function zywaCyfra(e, m) {
   const nr = m.co === 'keydown' && !m.repeat && /^Digit[1-9]$/.test(m.code) ? Number(m.code[5]) : 0, g = nr ? LIVE.get(czyjBok(e.id) || e.id) : null, p = g && ZYWE.get(g.zywa); if (!p) return false;
   const r = m.shift || zywaZestawy(p).some(z => z.id === 'z' + nr) ? zywaZestaw(p, nr, m.shift) : null; if (!r) return false;
-  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.ile ? '' : ': ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
+  jtoast(r.odlozony ? t('Zestaw {0} odłożony. Wraca klawiszem {0}, także w czasie jazdy.', nr) : t('Zestaw {0}', nr) + (r.nazwa ? ': ' + r.nazwa : '') + (r.ile ? '' : ' · ' + t('już tak stoi')), null, r.odlozony ? 3500 : 1200); return true;
 }
 /* </zywa-obok> */
 setInterval(() => { if (!document.hidden) zywaObokMow(); }, 200); setInterval(zywaCienie, 2500);

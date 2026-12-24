@@ -21,6 +21,9 @@
 
 # Biblioteki dla okien narzędzi (24 XII 2026, worker/biblioteki.mjs): narzędzie żyje w piaskownicy bez własnego adresu, więc moduł z domu
 # jest dla niego cudzy i bez tego nagłówka przeglądarka go nie wpuści. Pliki się nie zmieniają: wersja stoi w nazwie.
+/jaskinia/modele.mjs
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
 /klocki/*
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=31536000, immutable
