@@ -4,16 +4,19 @@ import { buildExportSequence, encodeGif } from './gif-engine.mjs?v=20261207-5';
 import { hasPngFileSignature } from './png-signature.mjs?v=20261214-1';
 import { createImportGuard } from './import-guard.mjs?v=20261214-1';
 import { fpsNaStart, opisPetli, klatekWPetli, doSprawdzenia, oszacujRozmiar, opisRozmiaru } from './rachunki.mjs?v=20261215-1';
-import { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs?v=20261216-1';
+import { WERSJA_STANU, LIMIT_PAMIECI, dobryStan, opisKlatek, zdanieWrocilo, opisChwili, zdanieZaDuzo, utworzPamiec } from './pamiec.mjs?v=20261224-1';
+import { uklad, indeksyWlaczonych, wlaczone, przesunKlatke, mozeWyrzucic, wyrzucKlatke, wrocKlatke, ulozWedlug, najblizszaWlaczona, nowaHistoria } from './sekwencja.mjs?v=20261224-1';
 
 const importGuard = createImportGuard();
+const historia = nowaHistoria();
 
 const $ = (id) => document.getElementById(id);
 const MANUAL = '__manual__';
 const state = {
   files: [],
   candidates: [],
-  frames: [],
+  frames: [], // cała kolejność, razem z wyrzuconymi
+  wylaczone: [], // klatki zostawione na liście, ale poza podglądem i GIF-em (sekwencja.mjs)
   currentIndex: 0,
   playing: false,
   startedAt: 0,
@@ -108,7 +111,7 @@ function currentCandidate() {
 }
 
 function selectManual() {
-  ui.candidate.value = MANUAL;
+  ui.candidate.value = grupaNaEkranie = MANUAL;
   state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
   $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
   $('sequence-notice').className = 'notice warning';
@@ -118,6 +121,7 @@ function selectManual() {
 function selectCandidate(candidate) {
   if (!candidate) return;
   ui.candidate.value = candidate.id;
+  grupaNaEkranie = candidate.id;
   const byFile = new Map(state.files.map((item) => [item.file, item]));
   state.frames = candidate.files.map((entry) => byFile.get(entry.input)).filter(Boolean);
   const warnings = doSprawdzenia(candidate); // rachunki.mjs: tylko to, co może zmienić kolejność albo treść
@@ -155,6 +159,52 @@ function updateCandidateList(analysis) {
   else selectManual();
 }
 
+// ---------- Układ sekwencji: co gra, co wyrzucone i kroki do cofnięcia (sekwencja.mjs) ----------
+const dobra = (frame) => frame.valid;
+const ukladTeraz = () => uklad(state.frames, state.wylaczone, ui.candidate.value);
+const klatkiWlaczone = () => wlaczone(ukladTeraz());
+const jestUszkodzona = () => klatkiWlaczone().some((frame) => !frame.valid);
+const moznaEksportowac = () => klatkiWlaczone().length > 0 && !jestUszkodzona();
+
+// Napisy o kolejności bierze z grupy, a kolejność z układu: to samo przy cofaniu i przy powrocie z pamięci.
+function ulozKlatki(grupa, klatki) {
+  if (grupa === MANUAL) selectManual();
+  else selectCandidate(state.candidates.find((candidate) => candidate.id === grupa));
+  if (klatki.length !== state.frames.length || klatki.some((frame, i) => frame !== state.frames[i])) {
+    state.frames = [...klatki];
+    powiedzRecznaKolejnosc();
+  }
+}
+
+// Stawia układ na ekranie; `klatka` to ta, na której ma zostać zaznaczenie, o ile się liczy.
+function pokazUklad(nowy, klatka) {
+  stopPlayback();
+  ulozKlatki(nowy.grupa, nowy.kolejnosc);
+  state.wylaczone = [...nowy.wylaczone];
+  let miejsce = Math.max(0, state.frames.indexOf(klatka));
+  if (state.wylaczone.includes(state.frames[miejsce])) miejsce = Math.max(0, najblizszaWlaczona(nowy, miejsce));
+  state.currentIndex = miejsce;
+  odswiezSekwencje();
+}
+
+function odswiezSekwencje() {
+  ruszone = true;
+  renderFrameList();
+  updateControls();
+  showFrame(state.currentIndex);
+  odswiezPetle();
+  zaplanujSzacunek();
+  pamiec.zmiana();
+}
+
+function cofnijAlboPonow(ruch) {
+  const teraz = ukladTeraz();
+  const nowy = historia[ruch](teraz);
+  if (!nowy) return;
+  const wrocila = teraz.wylaczone.find((frame) => !nowy.wylaczone.includes(frame)); // tę, która wraca, od razu widać
+  pokazUklad(nowy, wrocila || state.frames[state.currentIndex]);
+}
+
 function setPreviewEmpty(message) {
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = null;
@@ -168,10 +218,14 @@ function setPreviewEmpty(message) {
 function showFrame(index) {
   const frame = state.frames[index];
   const token = ++state.previewToken;
-  if (!frame) {
-    setPreviewEmpty('Dodaj sekwencję PNG, aby rozpocząć.');
+  if (!frame || state.wylaczone.includes(frame)) {
+    setPreviewEmpty(state.frames.length ? 'Wszystkie klatki są wyrzucone. Przywróć którąś z listy.' : 'Dodaj sekwencję PNG, aby rozpocząć.');
+    $('current-frame').textContent = '—';
     return;
   }
+  const miejsce = indeksyWlaczonych(ukladTeraz()).indexOf(index);
+  $('current-frame').textContent = String(miejsce + 1);
+  ui.seek.value = String(miejsce);
   if (!frame.valid) {
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = null;
@@ -195,8 +249,6 @@ function showFrame(index) {
     ui.preview.hidden = false;
     ui.stageEmpty.hidden = true;
     $('preview-state').textContent = frame.width + ' × ' + frame.height;
-    $('current-frame').textContent = String(index + 1);
-    ui.seek.value = String(index);
     if (previousUrl) URL.revokeObjectURL(previousUrl);
   };
   probe.onerror = () => {
@@ -216,8 +268,11 @@ function pokazLiczbePlikow() {
 
 function renderFrameList() {
   ui.frameList.replaceChildren();
-  $('sequence-count').textContent = state.frames.length + ' klatek';
-  $('total-frames').textContent = '/ ' + (state.frames.length || '—');
+  const teraz = ukladTeraz(), numery = new Map(indeksyWlaczonych(teraz).map((i, nr) => [i, nr + 1]));
+  const poza = state.frames.length - numery.size;
+  $('sequence-count').textContent = opisKlatek(numery.size) + (poza ? ' · wyrzucone: ' + poza : '');
+  $('total-frames').textContent = '/ ' + (numery.size || '—');
+  odswiezCofanie();
   pokazLiczbePlikow();
   if (!state.frames.length) {
     const empty = document.createElement('li');
@@ -228,12 +283,13 @@ function renderFrameList() {
   }
 
   state.frames.forEach((frame, index) => {
+    const off = !numery.has(index);
     const row = document.createElement('li');
-    row.className = 'frame-row';
+    row.className = 'frame-row' + (off ? ' off' : '') + (index === state.currentIndex && !off ? ' current' : '');
 
     const number = document.createElement('span');
     number.className = 'frame-index';
-    number.textContent = String(index + 1).padStart(2, '0');
+    number.textContent = off ? '' : String(numery.get(index)).padStart(2, '0');
 
     const text = document.createElement('div');
     const name = document.createElement('div');
@@ -247,7 +303,15 @@ function renderFrameList() {
 
     const tools = document.createElement('div');
     tools.className = 'frame-tools';
-    for (const [label, delta, disabled] of [['↑', -1, index === 0], ['↓', 1, index === state.frames.length - 1]]) {
+    if (off) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'tiny-button back-button';
+      back.textContent = 'wróć';
+      back.title = 'Przywróć do sekwencji';
+      back.addEventListener('click', () => includeFrame(frame));
+      tools.append(back);
+    } else for (const [label, delta, disabled] of [['↑', -1, index === 0], ['↓', 1, index === state.frames.length - 1]]) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'tiny-button';
@@ -257,22 +321,24 @@ function renderFrameList() {
       button.addEventListener('click', () => moveFrame(index, index + delta));
       tools.append(button);
     }
-    if (!frame.valid) {
-      const skip = document.createElement('button');
-      skip.type = 'button';
-      skip.className = 'tiny-button';
-      skip.textContent = '×';
-      skip.title = 'Pomiń w sekwencji, bez usuwania źródła';
-      skip.addEventListener('click', () => skipFrame(index));
-      tools.append(skip);
+    if (!off) {
+      const out = document.createElement('button');
+      out.type = 'button';
+      out.className = 'tiny-button out-button';
+      out.textContent = '×';
+      out.disabled = !mozeWyrzucic(teraz, frame, dobra);
+      out.title = out.disabled ? 'Ostatniej klatki nie da się wyrzucić' : 'Wyrzuć z sekwencji; plik zostaje';
+      out.addEventListener('click', () => excludeFrame(index));
+      tools.append(out);
     }
 
     row.append(number, text, tools);
     row.addEventListener('click', (event) => {
-      if (event.target instanceof HTMLButtonElement) return;
+      if (event.target instanceof HTMLButtonElement || off) return;
       stopPlayback();
       state.currentIndex = index;
       showFrame(index);
+      highlightCurrentFrame(index);
       updateControls();
     });
     ui.frameList.append(row);
@@ -280,16 +346,13 @@ function renderFrameList() {
 }
 
 function moveFrame(from, to) {
-  if (to < 0 || to >= state.frames.length) return;
-  const [frame] = state.frames.splice(from, 1);
-  state.frames.splice(to, 0, frame);
-  state.currentIndex = to;
+  const przed = ukladTeraz(), po = przesunKlatke(przed, from, to);
+  if (!historia.zapisz(przed, po)) return;
   stopPlayback();
-  renderFrameList();
-  showFrame(to);
-  updateControls();
+  state.frames = [...po.kolejnosc];
+  state.currentIndex = state.wylaczone.includes(state.frames[to]) ? najblizszaWlaczona(po, to) : to;
   powiedzRecznaKolejnosc();
-  pamiec.zmiana();
+  odswiezSekwencje();
 }
 
 function powiedzRecznaKolejnosc() {
@@ -298,18 +361,29 @@ function powiedzRecznaKolejnosc() {
   $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
 }
 
-function skipFrame(index) {
+function excludeFrame(index) {
   const frame = state.frames[index];
-  if (!frame || frame.valid) return;
-  state.frames.splice(index, 1);
-  state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.frames.length - 1));
+  const przed = ukladTeraz(), po = wyrzucKlatke(przed, frame, dobra);
+  if (!historia.zapisz(przed, po)) return;
   stopPlayback();
-  renderFrameList();
-  updateControls();
-  showFrame(state.currentIndex);
-  $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
-  $('sequence-notice').className = 'notice';
-  pamiec.zmiana();
+  state.wylaczone = [...po.wylaczone];
+  if (index === state.currentIndex) state.currentIndex = Math.max(0, najblizszaWlaczona(po, index));
+  if (!frame.valid) {
+    $('sequence-notice').textContent = 'Nieczytelna klatka pominięta w bieżącej sekwencji. Oryginalny plik nie został usunięty.';
+    $('sequence-notice').className = 'notice';
+  }
+  odswiezSekwencje();
+}
+
+function includeFrame(frame) {
+  const przed = ukladTeraz(), po = wrocKlatke(przed, frame);
+  if (!historia.zapisz(przed, po)) return;
+  pokazUklad(po, frame);
+}
+
+function odswiezCofanie() {
+  $('undo-button').disabled = !historia.moznaCofnac;
+  $('redo-button').disabled = !historia.moznaPonowic;
 }
 
 function stopPlayback() {
@@ -321,13 +395,14 @@ function stopPlayback() {
 function playbackTick(now) {
   if (!state.playing) return;
   const fps = Math.max(1, Math.min(60, Number(ui.fps.value) || 24));
-  const index = frameAtTime({
+  const grane = indeksyWlaczonych(ukladTeraz());
+  const index = grane[frameAtTime({
     elapsedMs: now - state.startedAt,
     fps,
-    frameCount: state.frames.length,
+    frameCount: grane.length,
     mode: ui.mode.value,
-    startFrame: state.startFrame,
-  });
+    startFrame: Math.min(state.startFrame, grane.length - 1),
+  })];
   if (index !== state.currentIndex) {
     state.currentIndex = index;
     showFrame(index);
@@ -341,19 +416,22 @@ function highlightCurrentFrame(index) {
   rows.forEach((row, i) => row.classList.toggle('current', i === index));
 }
 
+// startFrame to miejsce wśród włączonych, currentIndex to miejsce na całej liście
+const miejsceWGranych = () => Math.max(0, indeksyWlaczonych(ukladTeraz()).indexOf(state.currentIndex));
+
 function startPlayback() {
-  if (state.frames.length < 2 || state.frames.some((frame) => !frame.valid)) return;
+  if (klatkiWlaczone().length < 2 || jestUszkodzona()) return;
   if (state.playing) return;
   state.playing = true;
   state.startedAt = performance.now();
-  state.startFrame = state.currentIndex;
+  state.startFrame = miejsceWGranych();
   ui.play.textContent = 'Pauza';
   state.raf = requestAnimationFrame(playbackTick);
 }
 
 function updateControls() {
-  const hasInvalid = state.frames.some((frame) => !frame.valid);
-  const count = state.frames.length;
+  const hasInvalid = jestUszkodzona();
+  const count = klatkiWlaczone().length;
   ui.play.disabled = count < 2 || hasInvalid;
   ui.seek.disabled = count < 1;
   ui.seek.max = String(Math.max(0, count - 1));
@@ -386,7 +464,9 @@ async function importFiles(fileList) {
   powiedzPamiec('');
   state.files = [];
   state.frames = [];
+  state.wylaczone = [];
   state.candidates = [];
+  historia.wyczysc();
   renderFrameList();
   updateControls();
   setPreviewEmpty('Sprawdzam pliki…');
@@ -432,7 +512,8 @@ function poZmianieKlatek() {
 }
 
 function odswiezPetle() {
-  $('loop-length').textContent = state.frames.length ? opisPetli(state.frames.length, ui.fps.value, ui.mode.value) : '—';
+  const ile = klatkiWlaczone().length;
+  $('loop-length').textContent = ile ? opisPetli(ile, ui.fps.value, ui.mode.value) : '—';
 }
 
 // Rozmiar przed zrobieniem: koduje prawdziwie kilka klatek z początku i ze środka, a nie zgaduje wzorem.
@@ -440,11 +521,11 @@ let szacunekNr = 0, szacunekZa = 0;
 function anulujSzacunek() { szacunekNr++; clearTimeout(szacunekZa); }
 function zaplanujSzacunek() {
   anulujSzacunek();
-  $('size-estimate').textContent = state.frames.length ? 'liczę…' : '—';
+  $('size-estimate').textContent = klatkiWlaczone().length ? 'liczę…' : '—';
   szacunekZa = setTimeout(policzSzacunek, 350);
 }
 async function policzSzacunek() {
-  const nr = ++szacunekNr, pole = $('size-estimate'), klatki = state.frames;
+  const nr = ++szacunekNr, pole = $('size-estimate'), klatki = klatkiWlaczone();
   if (!klatki.length || klatki.some((frame) => !frame.valid) || state.exporting) { pole.textContent = '—'; return; }
   const ustawienia = getExportSettings(), f = klatki.map((frame) => frame.file), m = Math.floor((f.length - 1) / 2);
   const waga = async (pliki) => (await encodeGif(pliki, ustawienia, { createCanvas: noweCanvas, isCancelled: () => nr !== szacunekNr })).size;
@@ -522,7 +603,7 @@ function finishExport(jobId) {
     state.worker.terminate();
     state.worker = null;
   }
-  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.export.disabled = !moznaEksportowac();
   ui.candidate.disabled = state.files.length === 0;
   ui.cancel.hidden = true;
 }
@@ -548,13 +629,13 @@ async function runFallbackExport(files, settings, jobId) {
 }
 
 async function exportGif() {
-  if (state.exporting || state.frames.length === 0 || state.frames.some((frame) => !frame.valid)) return;
+  if (state.exporting || !moznaEksportowac()) return;
   anulujSzacunek();
   stopPlayback();
   clearResult();
 
   const settings = getExportSettings();
-  const orderedFrames = buildExportSequence(state.frames, settings.mode);
+  const orderedFrames = buildExportSequence(klatkiWlaczone(), settings.mode);
   const files = orderedFrames.map((frame) => frame.file);
   const filename = sanitizedFilename();
   const jobId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
@@ -643,7 +724,7 @@ function cancelExport() {
   state.exporting = false;
   state.jobId = null;
   ui.cancel.hidden = true;
-  ui.export.disabled = state.frames.length === 0 || state.frames.some((frame) => !frame.valid);
+  ui.export.disabled = !moznaEksportowac();
   ui.candidate.disabled = state.files.length === 0;
   $('export-status').textContent = 'Eksport anulowany.';
   $('progress-message').textContent = 'Anulowano.';
@@ -662,17 +743,33 @@ ui.folderInput.addEventListener('change', () => {
   ui.folderInput.value = '';
   importFiles(files);
 });
+// Zmiana grupy (w tym sortowanie po nazwach) to też krok do cofnięcia. Lista wyboru pokazuje już nową grupę, więc poprzednią pamiętamy sami.
 ui.candidate.addEventListener('change', () => {
-  stopPlayback();
-  if (ui.candidate.value === MANUAL) selectManual();
+  const przed = uklad(state.frames, state.wylaczone, grupaNaEkranie);
+  const wybrana = ui.candidate.value;
+  if (wybrana === MANUAL) selectManual();
   else selectCandidate(currentCandidate());
-  state.currentIndex = 0;
-  renderFrameList();
-  updateControls();
-  showFrame(0);
-  odswiezPetle();
-  zaplanujSzacunek();
-  pamiec.zmiana();
+  const po = ulozWedlug(przed, state.frames, wybrana);
+  historia.zapisz(przed, po);
+  pokazUklad(po, po.kolejnosc[Math.max(0, najblizszaWlaczona(po, 0))]);
+});
+$('undo-button').addEventListener('click', () => cofnijAlboPonow('cofnij'));
+$('redo-button').addEventListener('click', () => cofnijAlboPonow('ponow'));
+// Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z (Cmd na Macu) i Delete. W polu, w którym człowiek pisze, klawisze należą do pola.
+const PISANIE = 'textarea, select, [contenteditable]:not([contenteditable="false"]), input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=button]):not([type=file])';
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.altKey || !(event.target instanceof Element)) return;
+  const mod = event.ctrlKey || event.metaKey, klawisz = event.key.toLowerCase();
+  const pole = event.target.closest(PISANIE);
+  if (mod && (klawisz === 'z' || klawisz === 'y')) {
+    if (pole && pole.tagName !== 'SELECT') return;
+    event.preventDefault();
+    cofnijAlboPonow(klawisz === 'y' || event.shiftKey ? 'ponow' : 'cofnij');
+  } else if (!mod && !pole && !event.repeat && (event.key === 'Delete' || event.key === 'Backspace') && state.frames.length) {
+    event.preventDefault();
+    excludeFrame(state.currentIndex);
+    ui.frameList.querySelector('.frame-row.current')?.scrollIntoView({ block: 'nearest' });
+  }
 });
 
 $('dropzone').addEventListener('keydown', (event) => {
@@ -698,29 +795,27 @@ $('dropzone').addEventListener('drop', (event) => importFiles(event.dataTransfer
 ui.play.addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
 ui.seek.addEventListener('input', () => {
   stopPlayback();
-  state.currentIndex = Number(ui.seek.value);
+  state.currentIndex = indeksyWlaczonych(ukladTeraz())[Number(ui.seek.value)] ?? state.currentIndex;
   showFrame(state.currentIndex);
   highlightCurrentFrame(state.currentIndex);
 });
-$('previous-frame').addEventListener('click', () => {
+function krok(o) {
   stopPlayback();
-  state.currentIndex = (state.currentIndex - 1 + state.frames.length) % state.frames.length;
+  const grane = indeksyWlaczonych(ukladTeraz());
+  if (!grane.length) return;
+  state.currentIndex = grane[(miejsceWGranych() + o + grane.length) % grane.length];
   showFrame(state.currentIndex);
   highlightCurrentFrame(state.currentIndex);
-});
-$('next-frame').addEventListener('click', () => {
-  stopPlayback();
-  state.currentIndex = (state.currentIndex + 1) % state.frames.length;
-  showFrame(state.currentIndex);
-  highlightCurrentFrame(state.currentIndex);
-});
+}
+$('previous-frame').addEventListener('click', () => krok(-1));
+$('next-frame').addEventListener('click', () => krok(1));
 ui.fps.addEventListener('change', () => {
   const value = Math.max(1, Math.min(60, Math.round(Number(ui.fps.value) || 24)));
   ui.fps.value = String(value);
   state.fpsReczny = true; // jego tempo wygrywa z podpowiedzią do końca tej strony
   odswiezPetle();
   if (state.playing) {
-    state.startFrame = state.currentIndex;
+    state.startFrame = miejsceWGranych();
     state.startedAt = performance.now();
   }
 });
@@ -728,7 +823,7 @@ ui.mode.addEventListener('change', () => {
   odswiezPetle();
   zaplanujSzacunek();
   if (state.playing) {
-    state.startFrame = state.currentIndex;
+    state.startFrame = miejsceWGranych();
     state.startedAt = performance.now();
   }
 });
@@ -763,6 +858,7 @@ const kopie = new WeakMap(); // plik z dysku -> jego bajty w przeglądarce: zapi
 let poprzednia = null; // { stan, kiedy }: praca, którą można jeszcze przywrócić
 let wraca = false;
 let ruszone = false; // zrobił już coś w tym oknie: pamięć niczego mu wtedy nie podmienia
+let grupaNaEkranie = ''; // ui.candidate.value sprzed zmiany na liście wyboru
 // Boczne panele (data-jk-panel, klocek domu) zostawiają w środku miejsce na podgląd tylko w szerokim oknie; w wąskim wraca układ jeden pod drugim.
 const boki = [...document.querySelectorAll('[data-jk-panel]')].map((panel) => [panel, panel.dataset.jkPanel]), szeroko = matchMedia('(min-width: 900px)');
 function ulozBoki() { for (const [panel, strona] of boki) { if (szeroko.matches) panel.dataset.jkPanel = strona; else panel.removeAttribute('data-jk-panel'); } }
@@ -784,7 +880,7 @@ async function stanDoPamieci() {
   if (!state.files.some((item) => item.valid)) return null; // same ustawienia albo upuszczony nie ten plik nie nadpisują zapamiętanej pracy
   const pliki = [...state.files], miejsce = new Map(pliki.map((item, i) => [item, i]));
   const ustawienia = Object.fromEntries(Object.entries(POLA).map(([klucz, id]) => [klucz, $(id).type === 'checkbox' ? $(id).checked : $(id).value]));
-  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia,
+  const stan = { v: WERSJA_STANU, kolejnosc: state.frames.map((frame) => miejsce.get(frame)), wylaczone: state.wylaczone.map((frame) => miejsce.get(frame)), grupa: ui.candidate.value, klatka: state.currentIndex, fpsReczny: Boolean(state.fpsReczny), wiecej: document.querySelector('.wiecej').open, ustawienia,
     panele: Object.fromEntries(boki.map(([panel, strona]) => [strona, { rozmiar: Number(panel.dataset.jkRozmiar) || null, zwiniety: panel.hasAttribute('data-jk-zwiniety') }])) };
   const razem = pliki.reduce((suma, item) => suma + (item.valid ? item.file.size : 0), 0);
   if (razem > LIMIT_PAMIECI) throw new Error(zdanieZaDuzo(razem));
@@ -823,10 +919,9 @@ async function przywroc({ stan, kiedy }) {
     const analysis = analyzeSequenceNames(pliki);
     state.candidates = analysis.candidates;
     updateCandidateList(analysis);
-    if (stan.grupa === MANUAL) selectManual();
-    else selectCandidate(state.candidates.find((candidate) => candidate.id === stan.grupa));
-    const klatki = stan.kolejnosc.map((i) => state.files[i]);
-    if (klatki.length !== state.frames.length || klatki.some((frame, i) => frame !== state.frames[i])) { state.frames = klatki; powiedzRecznaKolejnosc(); }
+    ulozKlatki(stan.grupa, stan.kolejnosc.map((i) => state.files[i]));
+    state.wylaczone = (stan.wylaczone || []).map((i) => state.files[i]); // zapis sprzed 24 XII tego pola nie ma
+    historia.wyczysc();
     for (const [klucz, id] of Object.entries(POLA)) {
       const pole = $(id), wartosc = stan.ustawienia?.[klucz];
       if (pole.type === 'checkbox') { if (typeof wartosc === 'boolean') pole.checked = wartosc; }
@@ -841,6 +936,7 @@ async function przywroc({ stan, kiedy }) {
       if (typeof p?.zwiniety === 'boolean') panel.toggleAttribute('data-jk-zwiniety', p.zwiniety);
     }
     state.currentIndex = Math.max(0, Math.min(Number.isInteger(stan.klatka) ? stan.klatka : 0, state.frames.length - 1));
+    if (state.wylaczone.includes(state.frames[state.currentIndex])) state.currentIndex = Math.max(0, najblizszaWlaczona(ukladTeraz(), state.currentIndex));
     renderFrameList();
     updateControls();
     showFrame(state.currentIndex);
@@ -862,7 +958,8 @@ function zacznijOdNowa() {
   importGuard.begin();
   stopPlayback();
   clearResult();
-  Object.assign(state, { files: [], frames: [], candidates: [], currentIndex: 0, fpsReczny: false, zapamietane: false });
+  historia.wyczysc();
+  Object.assign(state, { files: [], frames: [], wylaczone: [], candidates: [], currentIndex: 0, fpsReczny: false, zapamietane: false });
   for (const id of Object.values(POLA)) {
     const pole = $(id);
     if (pole.tagName === 'SELECT') pole.selectedIndex = Math.max(0, [...pole.options].findIndex((o) => o.defaultSelected));
@@ -1102,7 +1199,7 @@ if (new URLSearchParams(location.search).has('selftest')) {
     fileCount: state.files.length === 3,
     mimeAndExtensionAgnostic: fixture.every((file) => file.type === 'application/octet-stream' && !/\.png$/iu.test(file.name))
       && state.files.length === fixture.length && state.files.every((item) => item.valid),
-    reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 6,
+    reorderControls: ui.frameList.querySelectorAll('.tiny-button').length === 9,
     noExternalRequests: performance.getEntriesByType('resource').every((entry) => new URL(entry.name).origin === location.origin),
   };
   await new Promise((resolve) => setTimeout(resolve, 100));
