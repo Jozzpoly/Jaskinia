@@ -10,7 +10,7 @@ const EN = {
   'od konta': 'since account',
   'z {0}': 'of {0}',
   'od założenia konta, {0}': 'since account creation, {0}',
-  'wcześniej {0}, {1} · pokazuje je „od konta”': 'earlier: {0}, {1} · shown under “since account”',
+  'wcześniej {0}, {1} · pokazuje je „od konta”': 'earlier: {0}, {1} · shown under “since account”', 'Więcej': 'More',
   'od {0}; pierwszy commit {1}': 'since {0}; first commit {1}',
   '{0} repo · {1} · {2} · {3} PR': '{0} repos · {1} · {2} · {3} PRs', 'przebieg CI': ['CI run', 'CI runs'], 'otwarty PR': ['open PR', 'open PRs'],
 
@@ -443,8 +443,6 @@ const EN = {
   'Twoje układy okien': 'Your window layouts',
   'Nowy układ': 'New layout',
   'Układy': 'Layouts',
-  'Przewiń układy w lewo': 'Scroll the layouts left',
-  'Przewiń układy w prawo': 'Scroll the layouts right',
   'Wszystkie układy': 'All layouts',
   'Ponów': 'Redo',
   'Jak to działa': 'How it works',

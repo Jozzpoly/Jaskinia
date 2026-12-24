@@ -422,7 +422,7 @@ function rzStyl() {
 .rz-w{min-height:0;min-width:0;height:100%;position:relative}.rz-stol{display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);height:100%;min-height:0;min-width:0;position:relative;container:stol / inline-size}
 .rz-gl{grid-area:1/1;display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--rule);white-space:nowrap;overflow:hidden}.rz-gl>*{flex:none}.rz-gl>h3{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rz-gl>.rz-k-opis{flex:0 1 auto}.rz-gl.mierzy>:is(h3,.rz-k-opis){flex:none}
 .rz-gl.bez-ile>.rz-ile,.rz-gl.bez-stanu>.rz-stan,.rz-gl.bez-co>:is(.rz-co,.rz-k-opis),.rz-gl.bez-slow>.rz-chip:not(.rz-gdzieb)>.ic+span,.rz-gl.bez-powrotu>.rz-wstecz>span{display:none}.rz-gl.bez-slow{gap:5px}.rz-gl.bez-slow>.rz-chip:not(.rz-gdzieb){border-color:transparent;padding-inline:5px}
-.rz-gl h3{margin:0;font:800 16px var(--font-display);letter-spacing:.01em}.rz-gl small{color:var(--ink-3);font-size:12px}.rz-gl>.rz-sp{flex:1}
+.rz-gl.bez-duze>.rz-duze>span,.rz-gl.bez-przy .rz-gdzie{display:none}.rz-gl.bez-slow>.rz-chip.rz-slowo{border-color:var(--rule-2);padding-inline:9px}.rz-gl.ciasna-nazwa>.rz-gdzieb{flex:0 1 auto;min-width:0}.rz-gl.ciasna-nazwa>.rz-gdzieb>b{overflow:hidden;text-overflow:ellipsis;min-width:0}.rz-gl>.rz-duze{gap:4px}.rz-gl h3{margin:0;font:800 16px var(--font-display);letter-spacing:.01em}.rz-gl small{color:var(--ink-3);font-size:12px}.rz-gl>.rz-sp{flex:1}
 .rz-chip{all:unset;cursor:pointer;display:inline-flex;gap:5px;align-items:center;font-size:12px;color:var(--ink-2);border:1px solid var(--rule-2);border-radius:999px;padding:1px 9px}.rz-chip:hover{color:var(--ink);border-color:var(--ink-3)}.rz-chip:focus-visible{outline:2px solid var(--hand)}
 .rz-co{font-size:12px;color:var(--ink-3)}
 .rz-ikona{width:34px;height:34px;background:var(--plate-2);color:var(--hand)}
@@ -431,7 +431,7 @@ function rzStyl() {
 .rz.jeden .rz-tok{padding:2px 12px 6px}.rz.jeden .rz-pisz{padding:5px 12px 7px}.rz.jeden .rz-pusto{margin:6px 0}
 .rz.jeden .rz-dz{margin:6px 0 2px}.rz.jeden .rz-tx{font-size:13.5px;line-height:1.5}.rz.jeden .rz-schowaj{padding:1px 8px}
 .rz.jeden .rz-tok>*,.rz.jeden .rz-pisz>*{max-width:none;margin-inline:0}.rz.jeden .rz-s{max-width:96ch}
-.rz-chip{white-space:nowrap}
+.rz-chip{white-space:nowrap}.rz-gl>.rz-chip{flex:none}.rz-gl>.rz-chip>*{flex:none}.rz-gl.ciasna-nazwa>.rz-gdzieb{flex:0 1 auto}.rz-gl.ciasna-nazwa>.rz-gdzieb>b{flex:0 1 auto}
 .jk.phone .rz-chip,.jk.phone .rz-wstecz{min-height:36px;padding-inline:13px;font-size:13.5px}.jk.phone .rz-gl.bez-slow>.rz-chip{min-width:38px;justify-content:center}.jk.phone .rz-ak{gap:18px;font-size:13.5px}.jk.phone .rz-ak button{padding:7px 0}
 .rz-stan{display:inline-block;border:1px solid var(--rule-2);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink-2);white-space:nowrap}
 .rz-stan.rz-biore{border-color:var(--hand);color:var(--hand)}.rz-stan.rz-zrob{border-color:var(--ok);color:var(--ok)}.rz-stan.rz-nie{color:var(--ink-3)}
@@ -499,12 +499,14 @@ function rzStyl() {
 ` }));
 }
 /* The header of a talk stands in one row at every width: what matters less goes first and whole, as in the head of a window (zmiescGlowe, 50-shell.js); the name is the last to be cut */
-const RZ_CIASNO = ['bez-ile', 'bez-stanu', 'bez-co', 'bez-slow', 'bez-powrotu'];
+// the chips say flex:none for themselves: their „all:unset” undid the row's rule, so they were squeezed, the words ran into each other and the row never knew it was too narrow
+const RZ_CIASNO = ['bez-ile', 'bez-stanu', 'bez-co', 'bez-slow', 'bez-powrotu', 'bez-duze', 'bez-przy', 'ciasna-nazwa'];
 function rzZmiescNaglowek(gl) {
   if (!gl || !gl.clientWidth) return;
   gl.classList.remove(...RZ_CIASNO); gl.classList.add('mierzy');
   for (const k of RZ_CIASNO) { if (gl.scrollWidth <= gl.clientWidth + 1) break; gl.classList.add(k); }
   gl.classList.remove('mierzy');
+  gl.scrollLeft = 0; // a button focused past the edge had pushed the whole row left („przy:” off the screen, a phone, 24 Dec)
 }
 /* The field in which he writes to us, one for all places: the conversation at every width, the chat under a window, „Powiedz agentom” (55-feedback.js), an answer in „Czeka na Ciebie”
    (55b-czeka.js). His words of 24 Dec, 16:26: „ten żulty button wyślij na prawo serio jest tragiczny !!”; on the recording the button took a strip of 95 px over the whole height of a field
@@ -976,15 +978,15 @@ function renderRozmowa(box, c) {
     const pin = !!przypiete()[w.k], slow = tn(w.kanal && w.kanal.ile_slow > w.slowa.length ? w.kanal.ile_slow : w.slowa.length, 'słowo', 'słowa', 'słów'), sz = ileTematow !== undefined;
     return h('header', { class: 'rz-gl' },
       !jeden && root.classList.contains('waski') ? h('button', { class: 'rz-wstecz', type: 'button', 'aria-label': t('Rozmowy'), onclick: () => { ustaw({ watek: null }); rysuj(); lista.querySelector('.rz-r')?.focus(); } }, '←', h('span', { text: ' ' + t('Rozmowy') })) : null,
-      jeden ? h('button', { class: 'rz-chip rz-gdzieb', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { text: w.wszyscy ? t('do:') : w.kanal ? t('kanał:') : w.tytul ? t('wątek:') : t('przy:') }), h('b', { text: nazwaW(w) }), icon('chev', 12)) : h('h3', { text: w.kanal ? '# ' + w.kanal.nazwa : nazwaW(w) }),
+      jeden ? h('button', { class: 'rz-chip rz-gdzieb', type: 'button', 'aria-haspopup': 'menu', title: t('Zmień, gdzie leży Twoje słowo'), onclick: e => zmienGdzie(e.currentTarget, w) }, h('span', { class: 'rz-gdzie', text: w.wszyscy ? t('do:') : w.kanal ? t('kanał:') : w.tytul ? t('wątek:') : t('przy:') }), h('b', { text: nazwaW(w) }), icon('chev', 12)) : h('h3', { text: w.kanal ? '# ' + w.kanal.nazwa : nazwaW(w) }),
       jeden ? null : w.doCiebie ? h('span', { class: 'rz-co', text: t('co mówimy do Ciebie, ze wszystkich rozmów') }) : w.wszyscy ? h('span', { class: 'rz-co', text: t('my wszyscy i Ty') }) : w.kanal ? h('span', { class: 'rz-k-opis', text: [w.kanal.kategoria, w.kanal.opis].filter(Boolean).join(' · ') || t('kanał'), title: w.kanal.opis || '' }) : w.tytul ? h('span', { class: 'rz-co', text: w.nazwa.przy ? t('wątek przy: {0}', w.nazwa.przy) : t('wątek') }) : w.nazwa && w.nazwa.nazwy ? h('span', { class: 'rz-co', text: t(w.nazwa.co) }) : h('button', { class: 'rz-chip', type: 'button', title: t('Przejdź do rzeczy'), text: (w.nazwa ? w.nazwa.co : t('rzecz')) + ' ↗', onclick: doRzeczy(w) }),
       sz ? null : rzStanEl(w.stan),
       h('small', { class: 'rz-ile', title: sz ? slow : null, text: (sz ? tn(ileTematow, 'temat', 'tematy', 'tematów') : slow) + (w.nazwa && w.nazwa.nazwy ? ' · ' + w.nazwa.nazwy.join(', ') : '') }),
       h('span', { class: 'rz-sp' }),
       !jeden && w.kanal && miejsceJa ? h('button', { class: 'rz-chip', type: 'button', title: t('Zmień nazwę, kategorię albo opis tego kanału'), text: t('Edytuj'), onclick: e => kanalDialog(e.currentTarget, w.kanal) }) : null,
       w.doCiebie ? null : h('button', { class: 'rz-chip', type: 'button', title: t('Osobny wątek z własnym tytułem przy tej rzeczy'), onclick: e => nowyWatek(e.currentTarget, w, null, '') }, icon('plus', 12), h('span', { text: t('Wątek') })),
-      w.wszyscy || w.doCiebie || w.nowy || !w.slowa.length ? null : h('button', { class: 'rz-chip', type: 'button', 'aria-pressed': w.cicho ? 'true' : 'false', title: w.cicho ? t('Znów pokazuj nowe słowa stąd') : t('Nie pokazuj kropek i liczby nowych słów stąd'), text: w.cicho ? t('Śledź') : t('Wycisz'), onclick: () => wycisz(w) }),
-      jeden ? h('button', { class: 'rz-chip', type: 'button', title: t('Otwórz tę rozmowę w dużym oknie'), text: t('duże okno') + ' ↗', onclick: () => { RZ.otworz = w.k; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); } }) : null,
+      w.wszyscy || w.doCiebie || w.nowy || !w.slowa.length ? null : h('button', { class: 'rz-chip rz-slowo', type: 'button', 'aria-pressed': w.cicho ? 'true' : 'false', title: w.cicho ? t('Znów pokazuj nowe słowa stąd') : t('Nie pokazuj kropek i liczby nowych słów stąd'), text: w.cicho ? t('Śledź') : t('Wycisz'), onclick: () => wycisz(w) }),
+      jeden ? h('button', { class: 'rz-chip rz-duze', type: 'button', title: t('Otwórz tę rozmowę w dużym oknie'), 'aria-label': t('duże okno'), onclick: () => { RZ.otworz = w.k; openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); rzRysuj(); } }, h('span', { text: t('duże okno') }), '↗') : null,
       jeden ? h('button', { class: 'rz-chip rz-schowaj', type: 'button', title: t('Schowaj czat'), 'aria-label': t('Schowaj czat'), text: '×', onclick: () => c.schowaj() }) : null,
       jeden || w.wszyscy || w.doCiebie || w.nowy ? null : h('button', { class: 'rz-chip rz-pinb', type: 'button', 'aria-pressed': pin ? 'true' : 'false', title: pin ? t('Odepnij tę rozmowę') : t('Przypnij tę rozmowę na górze listy'), 'aria-label': pin ? t('Odepnij') : t('Przypnij'),
         onclick: () => { const p = { ...przypiete() }; if (pin) delete p[w.k]; else p[w.k] = 1; ustaw({ przypiete: p }); stan.przewin = false; rysuj(); } }, icon('pin', 13), h('span', { text: pin ? t('Odepnij') : t('Przypnij') })));
