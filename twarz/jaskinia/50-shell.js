@@ -1254,6 +1254,18 @@ function obokOkna(id) {
   if (obraz(b) < 340) return {};
   return { x: (b.x + m) / W, y: (b.y + m) / H, w: (b.w - 2 * m) / W, h: Math.min(b.h - 2 * m, (b.w - 2 * m) * 0.85) / H };
 }
+/* A list is a column and what it stands beside takes the rest. Jozz's recording, 24 Dec: twice in eleven minutes he put a game beside the list by hand and then drew the
+   list into a column, nine seconds each time; the list knows its own width, so the border goes there by itself. px, for the kinds that are read from top to bottom */
+const KOLUMNY = { zagraj: 300, spis: 280, zmiany: 320, ustalenia: 340, czeka: 340, karta: 360, stan: 330, galezie: 340, notatki: 320, wiedza: 340, nowe: 340, sygnaly: 320, strojenie: 320, rozmowa: 390 };
+const kolumnaOkna = id => KOLUMNY[L.wins[id]?.type] || 0;
+/* the two that now stand side by side: the border between them where the column wants it; nothing changes for two columns, for two others, and where there is little room */
+function kolumnaObok(a, b) {
+  const pa = kolumnaOkna(a), pb = kolumnaOkna(b); if (!pa === !pb || phone) return;
+  const dv = layoutRects(L.tree, stage.clientWidth || 1600, stage.clientHeight || 900).divs.find(d => d.d === 'row' && d.node.a.t === 'w' && d.node.b.t === 'w' && [d.node.a.id, d.node.b.id].sort().join() === [a, b].sort().join());
+  if (dv && dv.span >= (pa || pb) * 2.4) dv.node.r = shareAt(dv, kolumnaOkna(dv.node.a.id) || dv.span - GAP - kolumnaOkna(dv.node.b.id));
+}
+/* how much of the window under the hand the carried one will take, for the picture of the place */
+const udzialKolumny = (id, target, zone) => { const w = rects.wins[target]?.w || 0, a = kolumnaOkna(id), b = kolumnaOkna(target); return /^(left|right)$/.test(zone || '') && !a !== !b && w >= (a || b) * 2.4 ? (a ? a / w : 1 - b / w) : 0.5; };
 /* put a new window beside another (inside a commit): tiled windows split, a floating one gets a neighbour, the phone stacks */
 function winBeside(anchor, nid, side, share) {
   if (phone || !L.wins[anchor]) { const host = hasLeaf(L.tree, anchor) ? anchor : (phoneCurrent() && hasLeaf(L.tree, phoneCurrent()) ? phoneCurrent() : leafIds(L.tree)[0]); L.tree = splitAt(L.tree, host, 'bottom', nid, 0.5); return; }
@@ -1267,7 +1279,7 @@ function winBeside(anchor, nid, side, share) {
     return;
   }
   if (L.max) L.max = null;
-  L.tree = splitAt(L.tree, anchor, side, nid, share);
+  L.tree = splitAt(L.tree, anchor, side, nid, share); if (side === 'right' || side === 'left') kolumnaObok(anchor, nid);
 }
 
 /* ---------- N: a window's side panel, as in Blender (his 15 Dec 23:28) ----------
@@ -1777,7 +1789,7 @@ function headDown(e, id) {
       const z = dropZone(target ? rects.wins[target] : { x: 0, y: 0, w: 1, h: 1 }, px, py, W(), Hh());
       if (z.startsWith('root-') || target) zone = z;
       if (zone && !zone.startsWith('root-') && !target) zone = null;
-      showDrop(zone ? zoneRect(target ? rects.wins[target] : null, zone, W(), Hh()) : null, zone);
+      showDrop(zone ? zoneRect(target ? rects.wins[target] : null, zone, W(), Hh(), udzialKolumny(id, target, zone)) : null, zone);
     } else {
       // a floating window docks only on the five squares that appear over the window beneath it
       for (const [wid, r] of Object.entries(rects.wins)) if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { target = wid; break; }
@@ -1790,7 +1802,7 @@ function headDown(e, id) {
         const step = cell + gap;
         zone = inCell(0, 0) ? 'center' : inCell(-step, 0) ? 'left' : inCell(step, 0) ? 'right' : inCell(0, -step) ? 'top' : inCell(0, step) ? 'bottom' : null;
         for (const i of compassEl.children) i.classList.toggle('on', i.dataset.z === zone);
-        showDrop(zone ? zoneRect(r, zone) : null, zone);
+        showDrop(zone ? zoneRect(r, zone, 0, 0, udzialKolumny(id, target, zone)) : null, zone);
       } else { compassEl.hidden = true; showDrop(null); }
     }
   };
@@ -1844,12 +1856,12 @@ function headDown(e, id) {
     if (fl) {
       settle();
       // the undo step goes back to where the float was before this drag
-      if (target && zone && dockFloat(L, id, target, zone)) { pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }
+      if (target && zone && dockFloat(L, id, target, zone)) { kolumnaObok(id, target); pushUndo(t('wstawienie okna {0} do układu', tname(id)), before); afterChange(); }
       else if (f.x !== f0.x || f.y !== f0.y) { pushUndo(t('przesunięcie pływającego okna {0}', tname(id)), before); persist(); }
     } else if (zone) {
       settle();
       const label = zone === 'center' ? t('zamiana miejscami: {0} i {1}', tname(id), tname(target)) : t('przeniesienie okna {0}', tname(id));
-      commit(label, () => moveTiled(L, id, target, zone));
+      commit(label, () => { const r = moveTiled(L, id, target, zone); if (zone === 'left' || zone === 'right') kolumnaObok(id, target); return r; });
     } else glide('translate(0px, 0px)', settle); // nowhere to land: home
   };
   const up = ev => { if (ev.pointerId === pid) finish(ev, false); };
@@ -2093,7 +2105,10 @@ function winMenu(id, anchor, at) {
       { label: t('Odczep: osobne okno'), desc: t('zostaje przy tej pracy, możesz je postawić gdziekolwiek'), icon: 'float', act: () => bokOdczep(id) }, { label: t('Zamknij panel'), icon: 'close', hint: 'N', act: () => bokZamknij(h0) }], at);
     return;
   }
+  // first what this very thing can do, then what every window can: „Druga kamera” and „Drugie okno na tę samą pracę” stood at the bottom of eighteen, and those were the two he came for (24 Dec)
+  const swoje = (T.menu ? T.menu(id) : []).filter(Boolean); while (swoje.length && swoje[0].sep) swoje.shift();
   openMenu(anchor, [
+    ...swoje, swoje.length ? { sep: true } : null,
     { head: t('Okno: {0}', winTitle(id)) },
     { label: t('Zmień, co pokazuje…'), icon: T.glyph, act: () => typeMenu(id, RT.get(id).typeBtn) },
     { label: t('Zmień nazwę okna…'), icon: 'pencil', hint: 'F2', act: () => renameWin(id) },
@@ -2120,7 +2135,6 @@ function winMenu(id, anchor, at) {
     w.type === 'sciana' ? { label: t('Nowa notatka'), icon: 'note', act: () => WALLS.get(id)?.addNote() } : null,
     w.type === 'sciana' ? { label: t('Ułóż…'), icon: 'grid4', sub: b => arrangeMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
     w.type === 'sciana' ? { label: t('Widok ściany…'), icon: 'eye', sub: b => wallViewMenu(b, ctxFor(id, innerSize(RT.get(id), w), null)) } : null,
-    ...(T.menu ? T.menu(id) : []), // a window from the house: the way back to its previous version (52d-okno-rzecz.js)
     { sep: true },
     !T.noZoom ? { label: t('Przybliż zawartość'), icon: 'plus', hint: phone ? t('dwa palce') : 'Ctrl+kółko', act: () => zoomBy(id, 0.1) } : null,
     !T.noZoom ? { label: t('Oddal zawartość'), icon: 'minus', act: () => zoomBy(id, -0.1) } : null,
@@ -2855,8 +2869,15 @@ function klawiszeGry() {
    written in keeps its keys, as in Blender: then the pane lies over the game, and its click gives the game the keys. */
 const piszeWPolu = () => { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); };
 function dajGrzeKlawisze(fr) { try { fr.focus(); fr.contentWindow?.focus(); } catch { /* a click inside the game still gives it the keys */ } }
-function ramkaZTarcza(frame) {
-  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz);
+/* until the game draws its first picture its window shows the still of that game, not an empty dark box (his recording, 24 Dec: three and a half seconds of
+   nothing after „Zagraj”). It goes when the page has loaded, or at once under the hand's press, so it never stands between him and the game. */
+function ramkaObraz(wr, frame, r) {
+  const k = r && B.kadrGry && B.kadrGry(r); if (!k) return;
+  const el = h('div', { class: 'jk-czeka-gra', 'aria-hidden': 'true' }, k, h('span', { text: r.short })), zejdz = () => { el.classList.add('idzie'); setTimeout(() => el.remove(), 420); };
+  wr.append(el); frame.addEventListener('load', () => { if (frame.src && frame.src !== 'about:blank') setTimeout(zejdz, 700); }); setTimeout(zejdz, 12000);
+}
+function ramkaZTarcza(frame, r = null) {
+  const tz = h('div', { class: 'jk-tarcza' }), wr = h('div', { class: 'jk-ramka' }, frame, tz); ramkaObraz(wr, frame, r);
   const okno = () => wr.closest('.win');
   frame.addEventListener('pointerenter', e => {
     wr.dataset.nad = '1';
@@ -3073,6 +3094,11 @@ function boot() {
       select(r.name);
       bring(target);
       return true;
+    }
+    // from a list that has the room: the game stands beside it, large, and the list becomes its column (KOLUMNY). It lay over the list until 24 Dec, and he carried it there himself every time
+    const lista = !games.length && !phone && !L.max && !wybor.wersja && !o.beside ? [o.zOkna, L.focus].find(id => id && ['zagraj', 'spis'].includes(L.wins[id]?.type) && !isFloat(id) && (rects.wins[id]?.w || 0) >= 900 && rects.wins[id].h >= 400) : null;
+    if (lista) {
+      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(lista, nid, 'right', 0.5); })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
