@@ -90,7 +90,7 @@ const kopiujLinkOkna = id => kopiujLink(celOkna(id) || adresOkna(id));
 /* a window of the house asks for a link (okno: link {adres?}): to what it shows, or, with adres, to one part of the work under the hand; so a
    right click on a part in „Pod ręką” gives a link to that very part, whatever tool the work was made in */
 async function linkZOkna(e, d) {
-  if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error(t('link robi się tylko z Twojego kliknięcia')); // it may lay a work in the house
+  if (!rekaWOknie(e)) throw new Error(t('link robi się tylko z Twojego kliknięcia')); // it may lay a work in the house
   const p = zywaOkna(e.id), miejsce = Array.isArray(d.adres) ? d.adres.filter(k => typeof k === 'string' || Number.isInteger(k)).slice(0, 64) : [];
   const a = miejsce.length && p ? adresZywej(p, ([...LIVE.values()].find(x => x.zywa === p.klucz) || {}).id) : adresOkna(e.id);
   return kopiujLink(a && miejsce.length ? { ...a, miejsce, czesc: true } : a);

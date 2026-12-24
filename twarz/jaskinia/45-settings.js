@@ -324,10 +324,12 @@ async function saveFile(name, text) {
   }
   return false;
 }
+/* a note from a file or a copy comes without the tools it was given to: he gives a note by hand, a file does not (Neon, 23 Dec) */
+const notatkaZPliku = n => { if (typeof n === 'string') return { text: n, upd: Date.now() }; const { okna: _, ...x } = obj(n); return x; };
 function importAdd(o) {
   const d = o.data;
   const list = o.kind === 'space' ? [{ name: d.name, preset: d.preset, purpose: d.purpose, L: d.L, views: d.views }] : arr(d.spaces).map(sp => ({ ...sp, views: d.views }));
-  for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = typeof n === 'string' ? { text: n, upd: Date.now() } : n;
+  for (const [id, n] of Object.entries(obj(d.notes))) if (!store.notes[id]) store.notes[id] = notatkaZPliku(n);
   let added = 0, last = null;
   for (const sp of list) {
     const L0 = clone(sp.L);
@@ -346,7 +348,7 @@ function importReplace(o) {
   const before = makeBackup('przed importem');
   if (storageOK && !before) return noCopy();
   const d = o.data;
-  for (const [id, n] of Object.entries(obj(d.notes))) store.notes[id] = typeof n === 'string' ? { text: n, upd: Date.now() } : n;
+  for (const [id, n] of Object.entries(obj(d.notes))) store.notes[id] = notatkaZPliku(n);
   store.spaces = arr(d.spaces); store.cur = d.cur; if (R[d.sel]) store.sel = d.sel;
   Object.assign(store.views, obj(d.views));
   if (Array.isArray(d.saved)) for (const x of d.saved) if (x && x.id && !store.saved.some(y => y.id === x.id)) store.saved.push(x);

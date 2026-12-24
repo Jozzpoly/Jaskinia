@@ -40,7 +40,7 @@ process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e
     await naKarte(p);
     const a = zagrajWKarcie(p);
     const href = await a.getAttribute('href', { timeout: 4000 }).catch(() => null);
-    const tab = await p.evaluate(h => { const r = Object.values(window.__BIB.R).find(x => x && x.pages === h); return r ? { name: r.name, tab: !!r.tab } : null; }, href);
+    const tab = await p.evaluate(h => { const r = Object.values(window.__BIB.R).find(x => x && x.pages && h && h.startsWith(x.pages)); return r ? { name: r.name, tab: !!r.tab } : null; }, href);
     ok('telefon: na Karcie zaznaczonej gry jest „Zagraj” gry, która umie okno', !!href && tab && !tab.tab, JSON.stringify(tab));
     if (href) {
       await tapnij(p, a); await p.waitForTimeout(1500);
@@ -72,7 +72,7 @@ process.on('unhandledRejection', e => { ok('BŁĄD PRÓBY', false, String(e && e
       const jest2 = jest && await naCaly();
       if (jest2) { await p.goBack().catch(() => {}); await p.waitForTimeout(600); }
       const fb = await ramkaGry(p, href);
-      ok('telefon: Wstecz też wychodzi z całego ekranu i zostaje w Jaskini', jest2 && !!fb && Math.abs(fb.h - f.h) <= 2 && /\/jaskinia\//.test(p.url()), JSON.stringify({ h: fb && fb.h, url: p.url().slice(0, 60) }));
+      ok('telefon: Wstecz też wychodzi z całego ekranu i zostaje w Jaskini', jest2 && !!fb && Math.abs(fb.h - f.h) <= 2 && p.url().startsWith(BAZA), JSON.stringify({ h: fb && fb.h, url: p.url().slice(0, 60) }));
     }
     if (OUT) await p.screenshot({ path: `${OUT}-telefon-gra.png` });
     ok('telefon: bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 160));
