@@ -210,18 +210,40 @@ function ktoWzial(s, id) {
     .filter((x) => !x.odlozone && typeof x.cechy.stan === 'string' && x.utworzyl !== s.wlasciciel).sort((a, b) => (a.utworzono < b.utworzono ? 1 : -1))[0];
   return odp ? { stan: odp.cechy.stan, od: odp.cechy.od || odp.utworzyl, rzecz: odp.id } : null;
 }
+// Co właściciel zrobił z tym, co pytający położył i na co czeka: odpowiedź na prośbę, przyjęcie albo odrzucenie propozycji z powodem,
+// haczyk i uwaga przy potrzebie. To idzie w samą rzecz, a skrzynka czytała tylko słowa, więc twarz mówiła mu „agent to przeczyta”,
+// a agent nie miał skąd się dowiedzieć (Fable, 24 XII 2026). Liczy się po dzienniku, nie po stanie rzeczy: stan pamięta tylko ostatnią
+// rękę, więc odpowiedź ginęła, gdy ktoś potem tę rzecz poprawił. Jeden wpis to jeden jego ruch i tylko to, co ten ruch zmienił; sama
+// poprawka treści nie jest odpowiedzią. Bez kursora patrzy na ostatnie 2000 aktów domu.
+const JEGO_RUCH = { 'prosba/1': ['stan', 'odpowiedz'], 'propozycja/1': ['stan', 'powod', 'wynik'], 'potrzeba/1': ['odebrane', 'jego_uwaga'] };
+function jegoRuchy(s, kto, { od, ile, najnowsze }) {
+  if (najnowsze || kto === s.wlasciciel) return { ruchy: [], wiecej: false };
+  const akty = s.aktyRekiNa({ reka: s.wlasciciel, czyje: kto, rodzaje: Object.keys(JEGO_RUCH), od: od > 0 ? od : Math.max(0, s.ostatniNr() - 2000) }), ruchy = [];
+  const rzeczy = akty.length ? s.rzeczyWiele([...new Set(akty.map((a) => a.rzecz))]) : new Map();
+  for (const a of akty) {
+    const x = rzeczy.get(a.rzecz), h = x ? s.historia(x.id) : [], i = h.findIndex((w) => w.akt === a.akt), teraz = x ? s.wersja(x.id, a.akt) : null, przedtem = i > 0 ? s.wersja(x.id, h[i - 1].akt) : null;
+    if (!teraz) continue; // leży tam, dokąd pytający nie ma wstępu
+    const zmiana = Object.fromEntries(JEGO_RUCH[x.rodzaj].filter((p) => JSON.stringify(teraz.cechy[p]) !== JSON.stringify(przedtem?.cechy[p])).map((p) => [p, teraz.cechy[p] ?? null]));
+    if (teraz.odlozone !== !!przedtem?.odlozone) zmiana.odlozone = teraz.odlozone;
+    if (!Object.keys(zmiana).length) continue;
+    if (ruchy.length === ile) return { ruchy, wiecej: true };
+    const c = x.cechy.tresc?.cechy || {}, przy = x.rodzaj === 'propozycja/1' ? String(c.nazwa || c.tytul || c.tresc || x.cechy.rodzaj).slice(0, 200) : s.tytul(x);
+    ruchy.push({ rzecz: x.id, akt: a.akt, od: s.wlasciciel, kiedy: teraz.kiedy, rodzaj: x.rodzaj, przy, ...zmiana });
+  }
+  return { ruchy, wiecej: false };
+}
 // Wiadomości i słowa na jednym kursorze: gdy którejś listy jest więcej, kursor staje na jej ostatnim pokazanym akcie, a druga
 // lista kończy się tam samo, więc następne pytanie niczego nie zgubi ani nie powtórzy. Gdy pokazano wszystko, kursorem jest
 // ostatni akt domu (ten sam, który podaje spis i puls): następne pytanie nie czyta drugi raz tego, co już przejrzano.
 function skrzynkaZeSlowami(s, kto, { od, ile, najnowsze, przed }) {
   const n = Math.max(1, Math.min(200, ile));
   const k = s.skrzynka({ od, ile: n, najnowsze, przed });
-  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed });
-  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null].filter(Number.isInteger);
+  const w = slowaDoMnie(s, kto, { od, ile: n, najnowsze, przed }), j = jegoRuchy(s, kto, { od, ile: n, najnowsze });
+  const urwane = [k.wiecej ? (najnowsze ? k.najstarszy : k.ostatni) : null, w.wiecej ? w.slowa[w.slowa.length - 1].akt : null, j.wiecej ? j.ruchy.at(-1).akt : null].filter(Number.isInteger);
   const granica = urwane.length ? (najnowsze ? Math.max(...urwane) : Math.min(...urwane)) : null;
   const doGranicy = (l) => (granica === null ? l : l.filter((x) => (najnowsze ? x.akt >= granica : x.akt <= granica)));
-  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), obok = doGranicy(w.obok), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
-  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ...(obok.length ? { obok: { ile: obok.length, przy: [...new Set(obok.flatMap((x) => x.przy))].slice(0, 20) } } : {}), ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
+  const wiadomosci = doGranicy(k.wiadomosci), slowa = doGranicy(w.slowa), obok = doGranicy(w.obok), ruchy = doGranicy(j.ruchy), akty = [...wiadomosci, ...slowa].map((x) => x.akt);
+  return { ok: true, do: kto, od: k.od, wiadomosci, slowa, ...(ruchy.length ? { jego_ruchy: ruchy } : {}), ...(obok.length ? { obok: { ile: obok.length, przy: [...new Set(obok.flatMap((x) => x.przy))].slice(0, 20) } } : {}), ostatni: granica !== null && !najnowsze ? granica : s.ostatniNr(), wiecej: granica !== null,
     ...(najnowsze && akty.length ? { najstarszy: granica ?? Math.min(...akty) } : {}) };
 }
 
