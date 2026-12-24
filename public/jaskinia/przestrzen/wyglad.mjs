@@ -344,13 +344,13 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   }
 
   function rysujKarty(czas) {
-    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno, ck } = stan();
-    const brzegi = t > 0 ? brzegiRodzin(ck) : null;
+    const { reka, t, zaznaczone, mGest, regula, szukaj, tAnim, suwakCzas, poId, najechana, fokusKlaw, fokus, okno, uklad } = stan();
+    const brzegi = t > 0 ? brzegiRodzin(uklad) : null;
     const rs = reka.stan();
     const stanR = new Map(rs.rzeczy.map((r) => [r.id, r]));
     const zazn = t === 0 ? new Set(rs.zaznaczone) : zaznaczone;
     const niesione = new Set(rs.rzeczy.filter((r) => r.niesiona).map((r) => r.id));
-    if (mGest && mGest.niesie) niesione.add(mGest.id);
+    if (mGest && mGest.niesie) for (const i of mGest.ids || [mGest.id]) niesione.add(i);
     const przepis = M.przepisSkladu(regula);
     const sImie = M.szczebelSkladu(przepis, 'imie');
     const fraza = szukaj.trim().toLowerCase();
@@ -384,7 +384,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const sr = stanR.get(id);
       const czyZazn = zazn.has(id) || (sr && zazn.has(sr.grupa));
       const stan = czyZazn ? 'z' : najechana === id || niesione.has(id) || (sr && sr.potracona) ? 'n' : '';
-      const gasnie = fraza && !(`${r.nazwa} ${r.repo ? r.repo.name + ' ' + (r.repo.desc || '') : ''}`.toLowerCase().includes(fraza));
+      const gasnie = fraza && !M.pasuje(r, fraza);
       k.el.classList.toggle('fokus', fokusKlaw && fokus === id);
       const zak = (zakryte.get(id) || 0) / Math.max(1, sw * sh) > 0.5;
       k.kb.classList.toggle('zakryta', zak);
@@ -640,10 +640,22 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
   }
   // dzielnice (stan ciekły): nazwa rodziny w nagłówku, z alfą t; półki rodzin (stan stały): nazwa nad półką, chwyt niesie rodzinę
   const dzEl = new Map();
+  // nazwa rodziny cała: najpierw węższa, potem bez liczby światów, potem mniejsza, i dopiero potem urwana (24 XII: „Gry ze…”, „Pierws…” na telefonie i „Materia i ś…” w stanie stałym)
+  function wpiszNazwe(e, nz, liczba, miejsce, fs0) {
+    const mk = `${Math.round(miejsce)}|${fs0}|${nz}|${liczba}|${krojImion}`; if (e.dataset.mk === mk) return;
+    e.dataset.mk = mk; const ile = 9 + liczba.length * fs0 * 0.62; let u = null;
+    for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find((x) => mierz(nz, x) * fs / 100 <= miejsce - 1 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
+    const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.firstChild.style.fontStretch = st === 100 ? '' : st + '%';
+  }
+  // gdzie taca i nazwa stoją teraz na ekranie: gdy mozaika się zmienia, doganiają swoje miejsce w tempie kafli, zamiast przeskakiwać (24 XII)
+  const dzWidac = new Map();
   function rysujDzielnice() {
-    const { ck, t, lupaDrobnych, staly, reka } = stan();
+    const { uklad: ck, t, lupaDrobnych, staly, reka, mGest, dogon } = stan();
     const uzyte = new Set();
-    const l = lupaTeraz();
+    const l = lupaTeraz(), zLupa = (r) => (l ? M.lupa(new Map([[0, r]]), l, 1).get(0) : r);
+    const plynnie = (k, c) => { const w = dzWidac.get(k), n = !w || dogon >= 1 ? c : { x: w.x + (c.x - w.x) * dogon, y: w.y + (c.y - w.y) * dogon, w: w.w + (c.w - w.w) * dogon, h: w.h + (c.h - w.h) * dogon }; dzWidac.set(k, n); return n; };
+    // rodzina w ręce: jej taca i nazwa idą za ręką tak, jak leżały przed chwytem, a pozostałe układają się pod nią
+    const nies = mGest && mGest.niesie && mGest.rodzaj === 'dzielnica' ? mGest : null, wRece = (k, r) => { const q = zLupa(r), n = { ...q, x: q.x + nies.dx, y: q.y + nies.dy }; dzWidac.set(k, n); return n; };
     if (ck && t > 0) {
       for (const D of ck.dzielnice) {
         if (!D.naglowek && !D.drobne) continue;
@@ -652,16 +664,12 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         let e = dzEl.get(klucz);
         if (!e) { e = h('div', { class: 'prz-dz' + (D.drobne ? ' drobne' : ''), 'data-klucz': D.klucz }); dzEl.set(klucz, e); warstwaDz.append(e); }
         const n = D.naglowek || { x: D.prostokat.x, y: D.prostokat.y, w: D.prostokat.w, h: 18 };
-        const q = l ? M.lupa(new Map([[0, n]]), l, 1).get(0) : n;
+        const wR = !!nies && nies.D.klucz === D.klucz, q = wR ? wRece(klucz, nies.D.naglowek) : plynnie(klucz, zLupa(n));
+        e.classList.toggle('niesiona', wR);
         const tekst = D.drobne ? `${D.nazwa || t_('drobne')}|${D.czlonkowie.length}${lupaDrobnych === D.klucz ? ' ↩' : ''}` : `${D.nazwa}|${D.czlonkowie.length}`;
         if (e.dataset.t !== tekst) { const [a0, b0] = tekst.split('|'); e.dataset.t = tekst; e.replaceChildren(h('span', { class: 'prz-dz-n', text: a0 }), h('span', { class: 'prz-dz-q', text: b0 })); e.title = D.drobne ? t_('Drobne: kliknij, żeby przybliżyć; drugie kliknięcie wraca') : t_('{0}: {1}', D.nazwa, P.ile ? P.ile(D.czlonkowie.length, 'świat', 'światy', 'światów') : D.czlonkowie.length); }
         e.style.transform = `translate(${q.x}px, ${q.y}px)`; e.style.width = q.w + 'px'; e.style.height = q.h + (D.drobne ? 0 : 4) + 'px'; // pas nazwy sięga górnej krawędzi kafli
-        // nazwa rodziny cała: najpierw węższa, potem bez liczby światów, potem mniejsza, i dopiero potem urwana (24 XII: „Gry ze…”, „Pierws…” na telefonie)
-        const fs0 = Math.max(9, Math.min(16, q.h * 0.62)), nz = tekst.split('|')[0], ile = 9 + (tekst.length - nz.length - 1) * fs0 * 0.62, mk = `${Math.round(q.w)}|${fs0}|${tekst}|${krojImion}`;
-        if (e.dataset.mk !== mk) {
-          e.dataset.mk = mk; let u = null; for (const [bez, fs] of [[0, fs0], [1, fs0], [1, Math.max(9.5, fs0 * 0.8)]]) { const st = [100, 87.5, 75, 62.5].find(s => mierz(nz, s) * fs / 100 <= q.w - 17 - (bez ? 0 : ile)); if (st) { u = [bez, fs, st]; break; } }
-          const [bez, fs, st] = u || [1, Math.max(9.5, fs0 * 0.8), 62.5]; e.classList.toggle('ciasna', !!bez); e.style.fontSize = fs + 'px'; e.firstChild.style.fontStretch = st === 100 ? '' : st + '%';
-        }
+        wpiszNazwe(e, tekst.split('|')[0], tekst.split('|')[1], q.w - 16, Math.max(9, Math.min(16, q.h * 0.62)));
         e.style.opacity = String(tnij((t - 0.5) * 2, 0, 1));
         e.style.pointerEvents = t >= 0.5 ? '' : 'none';
       }
@@ -674,7 +682,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
       const aP = tnij(1 - t * 2, 0, 1);
       const dzR = new Map();
       // klucz dzielnicy rodziny w stanie ciekłym to „r:<rodzina>”, klucz półki w stałym to sama rodzina
-      if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) dzR.set(String(D.klucz).replace(/^r:/, ''), l ? M.lupa(new Map([[0, D.prostokat]]), l, 1).get(0) : D.prostokat);
+      if (ck && t > 0) for (const D of ck.dzielnice) if (!D.drobne) { const wR = !!nies && nies.D.klucz === D.klucz; dzR.set(String(D.klucz).replace(/^r:/, ''), wR ? { ...wRece('t:' + D.klucz, nies.D.prostokat), wR } : plynnie('t:' + D.klucz, zLupa(D.prostokat))); }
       for (const ram of staly.ramki || []) {
         const klucz = 'r:' + ram.klucz;
         uzyte.add(klucz);
@@ -686,7 +694,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         for (const id of ram.czlonkowie) { const q = wyswietlane.get(id); if (!q) continue; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
         if (!(x1 > x0)) { e.hidden = true; f.hidden = true; continue; }
         const m = tnij(8 * reka.kam.k, 4, 12), nag = 20;
-        const R = dzR.get(ram.klucz);
+        const R = dzR.get(ram.klucz); f.classList.toggle('niesiona', !!(R && R.wR));
         e.hidden = aP < 0.01; f.hidden = !R && aP < 0.01;
         e.firstChild.textContent = ram.nazwa; e.lastChild.textContent = String(ram.czlonkowie.length);
         // nazwa zostaje w oknie, dopóki widać rodzinę (Fable, 15 XII 22:14: karta wypchnięta do góry wynosiła nazwę rodziny
@@ -697,7 +705,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
         const przyklejona = ny > ny0 + m;
         e.classList.toggle('przyklejona', przyklejona); // jaskinia.css: płytka i miejsce nad leżącymi kartami
         e.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`;
-        e.style.maxWidth = Math.max(40, x1 + m - nx) + 'px';
+        const szerR = Math.max(40, x1 + m - nx); e.style.maxWidth = szerR + 'px'; wpiszNazwe(e, ram.nazwa, String(ram.czlonkowie.length), szerR - 12, 13);
         e.style.opacity = String(aP);
         e.style.pointerEvents = t === 0 ? '' : 'none';
         let fx = x0 - m, fy = y0 - m - nag, fw = x1 - x0 + 2 * m, fh = y1 - y0 + 2 * m + nag;

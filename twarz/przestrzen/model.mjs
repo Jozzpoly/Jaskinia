@@ -31,12 +31,14 @@
 //   m.dopasujDoRzeczy(regula, rzeczy, staly, kontekst), m.nadmuchajOdNowa(regula, kontekst), m.bezPoprawek(regula, id?)
 //   Ręka w stanie ciekłym (czyste, zwracają nową regułę; każda poprawka ręką ustawia regula.z = 'reka'):
 //   m.ciecieW(uklad, punkt, prog = 4)         linia cięcia pod wskaźnikiem {sciezka, d, pozycja, region, udzial, kursor} | null
+//   m.linieW(uklad, punkt, regula) → {linie: [1 albo 2 cięcia, zewnętrzne pierwsze], kursor}: także brzeg i róg kafla od środka
 //   m.udzialZPunktu(ciecie, punkt)            udział cięcia odpowiadający punktowi ręki
 //   m.przesunCiecie(regula, sciezka, nowyUdzial, kontekst)  linia za ręką, przodkowie stoją co do bitu
 //   m.strefaUpuszczenia(prostokatCelu, punkt) 'srodek' | 'n' | 's' | 'e' | 'w' (pasy brzegowe po 25%)
 //   m.celUpuszczenia(ukladSprzedChwytu, punkt, idNiesionej) → {cel, strefa} | null, z zamrożonego układu sprzed chwytu
 //   m.zamien(regula, idA, idB, kontekst), m.wstawObok(regula, id, cel, strona, kontekst)
 //   m.podgladUpuszczenia(regula, id, cel, strefa, kontekst) → układ po operacji (jedna operacja, jeden układ)
+//   m.celDzielnicy(uklad, punkt, klucz), m.podgladDzielnicy(regula, klucz, cel, strefa, kontekst): to samo dla całej rodziny niesionej za nazwę
 //   m.ruchMozaiki(regula, {co: 'zamien', a, b} | {co: 'wstawObok', id, cel, strona}, kontekst) → {regula, zmiany}: przy
 //        regula.wiazanie 'razem' zmiany miejsc stałych w kształcie zAktuReki, przy 'osobno' (domyślnie) zmiany = []
 //   Ręka w każdym punkcie przejścia (runda 4):
@@ -109,7 +111,7 @@ export const LICZBY_DOMYSLNE = zamroz({
   // drobne: kafel mniejszy niż ok. 64×40 px (z zapasem na proporcje, 3200 px²) idzie do dzielnicy drobnych (oko 1b; do rundy 4: 48×32)
   drobneMinPole: 3200, drobneUdzial: 0.25, progPrzebudowy: 0.25,
   posturaDoPionu: 0.9, posturaDoPoziomu: 1.1,
-  strefaBrzeg: 0.25, progLinii: 4, progReki: 0.5,
+  strefaBrzeg: 0.25, progLinii: 4, brzegKafla: 8, progReki: 0.5,
 });
 // Skład rzeczy Przestrzeni (oko 1b): od jakiej miary rzeczy na ekranie (px) wchodzi każda część. Szczebel jak w drabinie
 // dawcy (public/start/drabina.mjs): miara = min(szer × miara.szer, wys × miara.wys), część przenika od `od` do `do`;
@@ -696,6 +698,31 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     }
     return naj && { sciezka: naj.sciezka, d: naj.d, pozycja: naj.pozycja, region: naj.region, udzial: naj.udzial, kursor: naj.d === 'x' ? 'col-resize' : 'row-resize' };
   }
+  // Linie pod ręką (24 XII 2026, Opus czatu): linia wprost, jak dotąd, albo brzeg kafla chwycony od środka (brzegKafla px), a w rogu kafla obie naraz, jak w rogu
+  // okna. Do tego dnia róg niósł kafel: kto chciał go powiększyć, zamieniał go z sąsiadem (obca ręka). Oddaje jedną albo dwie linie, zewnętrzną pierwszą.
+  function linieW(uklad, punkt, regula = null) {
+    const wprost = ciecieW(uklad, punkt, null, regula), L = liczbyZ(regula), G = L.odstep + 1, pas = L.brzegKafla;
+    if (!uklad || !punkt || !ok(punkt.x) || !ok(punkt.y)) return { linie: [], kursor: null };
+    const naj = (d, od, dO) => {
+      let w = null; const tu = d === 'x' ? punkt.x : punkt.y;
+      for (const c of uklad.ciecia || []) {
+        const R = c.region; if (c.d !== d || c.pozycja < od || c.pozycja > dO || !(d === 'x' ? punkt.y >= R.y && punkt.y <= R.y + R.h : punkt.x >= R.x && punkt.x <= R.x + R.w)) continue;
+        const o = Math.abs(tu - c.pozycja); if (!w || o < w.o - 1e-9 || (Math.abs(o - w.o) <= 1e-9 && c.sciezka.length > w.c.sciezka.length)) w = { c, o };
+      }
+      return w && { sciezka: w.c.sciezka, d, pozycja: w.c.pozycja, region: w.c.region, udzial: w.c.udzial, kursor: d === 'x' ? 'col-resize' : 'row-resize' };
+    };
+    let r = null; for (const [, p] of uklad.prostokaty || []) if (zawiera(p, punkt)) { r = p; break; }
+    // brzeg, przy którym jest ręka: -1 początek kafla, 1 koniec; mały kafel zostawia środek do niesienia
+    const przy = (tu, od, dl) => { const b = Math.min(pas, dl / 5); return tu - od < b ? -1 : od + dl - tu < b ? 1 : 0; };
+    const bx = r ? przy(punkt.x, r.x, r.w) : 0, by = r ? przy(punkt.y, r.y, r.h) : 0;
+    // kafel pod samą nazwą rodziny: nad jego górnym brzegiem stoi jeszcze nazwa, a linia dopiero nad nią
+    const nadNim = r && by < 0 ? (uklad.dzielnice || []).find((D) => D.naglowek && zawiera(D.prostokat, punkt) && Math.abs(r.y - D.naglowek.y - D.naglowek.h) <= G) : null;
+    const z = (d, b, od, dl) => (r ? (b ? naj(d, (b < 0 ? od : od + dl) - G - (d === 'y' && nadNim ? nadNim.naglowek.h : 0), (b < 0 ? od : od + dl) + G) : null) : naj(d, (d === 'x' ? punkt.x : punkt.y) - pas, (d === 'x' ? punkt.x : punkt.y) + pas));
+    const x = wprost && wprost.d === 'x' ? wprost : z('x', bx, r && r.x, r && r.w), y = wprost && wprost.d === 'y' ? wprost : z('y', by, r && r.y, r && r.h);
+    // w szczelinie druga linia liczy się tylko przy skrzyżowaniu z tą, nad którą ręka stoi wprost
+    const linie = (r || wprost ? [x, y] : []).filter(Boolean).sort((a, b) => a.sciezka.length - b.sciezka.length);
+    return { linie, kursor: linie.length === 2 ? (bx * by < 0 ? 'nesw-resize' : 'nwse-resize') : linie.length ? linie[0].kursor : null };
+  }
   const udzialZPunktu = (ciecie, punkt) => tnij(ciecie.d === 'x' ? (punkt.x - ciecie.region.x) / ciecie.region.w : (punkt.y - ciecie.region.y) / ciecie.region.h, 0, 1);
   // Mnożniki liścia: iloczyn m dzielnic między węzłem a liściem (żeby wyrównać sumę co do bitu).
   function mnoznikiLisci(n, m = 1, out = new Map()) {
@@ -784,10 +811,11 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   const oWadze = (n, cel, wg) => { const v = wg(n); if (!(v > 0) || !(cel > 0)) return n; const { m, ...reszta } = n, k = (mnoznik(n) * cel) / v; return Math.abs(k - 1) < 1e-12 ? reszta : { ...reszta, m: k }; };
   // kto bierze puste pole: po cięciach tego samego kierunku aż do tego, kto przy nim stoi, żeby dalsi nie płynęli razem z nim
   const rozciagnij = (n, d, strona, ile, wg) => (n.d === d ? { ...n, [strona]: rozciagnij(n[strona], d, strona, ile / mnoznik(n), wg) } : oWadze(n, wg(n) + ile, wg));
-  function wyjmij(n, id, wg) {
-    if ('r' in n) return n.r === id ? null : n;
-    if ('g' in n) { const w = wyjmij(n.w, id, wg); return w === n.w ? n : w && { ...n, w }; }
-    const a = wyjmij(n.a, id, wg), b = wyjmij(n.b, id, wg);
+  function wyjmij(n, co, wg) { // co: węzeł tego drzewa, liść albo cała dzielnica
+    if (n === co) return null;
+    if ('r' in n) return n;
+    if ('g' in n) { const w = wyjmij(n.w, co, wg); return w === n.w ? n : w && { ...n, w }; }
+    const a = wyjmij(n.a, co, wg), b = wyjmij(n.b, co, wg);
     if (a && b) return a === n.a && b === n.b ? n : { ...n, a, b };
     if (!a && !b) return null;
     const s = a ? rozciagnij(a, n.d, 'b', wg(n.b), wg) : rozciagnij(b, n.d, 'a', wg(n.a), wg);
@@ -803,13 +831,41 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
   // Przy obcym celu dzielą jego pole według ważności samych rzeczy, bez wag miejsc (te z różnych części planszy nie są w jednej skali),
   // ale nie mniej niż jedna trzecia dla każdej, bo inaczej robi się pasek (druga linia Fable, 24 XII: przerzut zabierał pół pola).
   function wstawLisc(k, id, cel, strona, wg) {
-    const X = znajdzLisc(k, id), C0 = znajdzLisc(k, cel), bezId = X ? wyjmij(k, id, wg) : k, C = bezId && znajdzLisc(bezId, cel);
+    const X = znajdzLisc(k, id), C0 = znajdzLisc(k, cel), bezId = X ? wyjmij(k, X, wg) : k, C = bezId && znajdzLisc(bezId, cel);
     if (!C) return k;
     const wC = wg(C), wzial = X && C0 && wC > wg(C0) * (1 + 1e-9), nX = wg({ r: id }), nC = wg({ r: cel });
     const u = wzial ? (wC - wg(C0)) / wC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
     return podmien(bezId, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze({ r: id }, u * wC, wg), strona));
   }
-  // Ruch w mozaice (runda 4): {co: 'zamien', a, b} albo {co: 'wstawObok', id, cel, strona}. Oddaje {regula, zmiany}.
+  // Dzielnica rodziny niesiona za nazwę (24 XII 2026, Opus czatu): ta sama zasada co przy kaflu. Zamiana oddaje sobie nawzajem pola, wstawienie dzieli
+  // pole celu, puste bierze sąsiad, a wnętrze rodziny jedzie z nią w tych samych proporcjach.
+  const znajdzDzielnice = (n, g) => { if (!n || 'r' in n) return null; if ('g' in n) return n.g === g ? n : znajdzDzielnice(n.w, g); return znajdzDzielnice(n.a, g) || znajdzDzielnice(n.b, g); };
+  const bezMnoznika = ({ m, ...n }) => n;
+  function paraDzielnic(k, a, b) { const A = znajdzDzielnice(k, a), B = znajdzDzielnice(k, b); return A && B && A !== B && !znajdzDzielnice(A.w, b) && !znajdzDzielnice(B.w, a) ? [A, B] : null; }
+  function zamienDzielnice(k, a, b, wg) {
+    const p = paraDzielnic(k, a, b); if (!p) return k;
+    const [A, B] = p; return podmien(podmien(k, A, oWadze(bezMnoznika(B), wg(A), wg)), B, oWadze(bezMnoznika(A), wg(B), wg));
+  }
+  function wstawDzielnice(k, id, cel, strona, wg) {
+    const p = paraDzielnic(k, id, cel); if (!p) return k;
+    const [X, C0] = p, bezX = wyjmij(k, X, wg), C = bezX && znajdzDzielnice(bezX, cel); if (!C) return k;
+    const sama = bezMnoznika(X), wC = wg(C), wzial = wC > wg(C0) * (1 + 1e-9), nX = wg(sama), nC = wg(bezMnoznika(C0));
+    const u = wzial ? (wC - wg(C0)) / wC : nX > 0 && nC > 0 ? tnij(nX / (nX + nC), 1 / 3, 2 / 3) : 0.5;
+    return podmien(bezX, C, obok(oWadze(C, (1 - u) * wC, wg), oWadze(sama, u * wC, wg), strona));
+  }
+  // cel z układu sprzed chwytu, jak celUpuszczenia: pod ręką jest cudza dzielnica, a w niej środek albo brzeg
+  function celDzielnicy(ukladSprzedChwytu, punkt, klucz, regula = null) {
+    if (!ukladSprzedChwytu || !punkt || !ok(punkt.x) || !ok(punkt.y)) return null;
+    const D = (ukladSprzedChwytu.dzielnice || []).find((d) => zawiera(d.prostokat, punkt));
+    return D && D.klucz !== klucz ? { cel: D.klucz, strefa: strefaUpuszczenia(D.prostokat, punkt, regula) } : null;
+  }
+  function podgladDzielnicy(regula, id, cel, strefa, kontekst = {}) {
+    const { regula: R, drzewo } = drzewoDla(regula, kontekst), wg = wagiZ(R, kontekst);
+    const k = drzewo && drzewo.korzen ? (strefa === 'srodek' ? zamienDzielnice(drzewo.korzen, id, cel, wg) : wstawDzielnice(drzewo.korzen, id, cel, strefa, wg)) : null;
+    return ukladCiekly({ ...kontekst, drzewo: { korzen: k }, miara: R.miara || kontekst.miara, wagi: R.wagi, liczby: liczbyZ(R) });
+  }
+  // Ruch w mozaice (runda 4): {co: 'zamien', a, b} albo {co: 'wstawObok', id, cel, strona}; dla dzielnic 'zamienDzielnice' i 'wstawDzielnice' (te ruszają
+  // samą mozaikę, także przy wiazaniu 'razem': w stanie stałym rodzinę niesie się za nazwę osobno). Oddaje {regula, zmiany}.
   // regula.wiazanie: 'osobno' (domyślnie; poprawka w mozaice zmienia tylko regułę, zmiany = []) albo 'razem': zamiana
   // wymienia też środki miejsc stałych obu rzeczy (rozmiary zostają przy rzeczach), wstawienie kładzie miejsce stałe
   // rzeczy przy celu po wskazanej stronie (odstęp liczby.polkiOdstep, jak między kartami półek). Zmiany mają kształt
@@ -827,6 +883,9 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
       if (ruch.id === ruch.cel || !['n', 's', 'e', 'w'].includes(ruch.strona)) return { regula: R0, zmiany: [] };
       R = drzewoDla(R0, kontekst).regula; const wg = wagiZ(R, kontekst);
       R = wKazdymDrzewie(R, (k) => wstawLisc(k, ruch.id, ruch.cel, ruch.strona, wg));
+    } else if (ruch.co === 'zamienDzielnice' || (ruch.co === 'wstawDzielnice' && ['n', 's', 'e', 'w'].includes(ruch.strona))) {
+      R = drzewoDla(R0, kontekst).regula; const wg = wagiZ(R, kontekst);
+      return { regula: wKazdymDrzewie(R, (k) => (ruch.co === 'zamienDzielnice' ? zamienDzielnice(k, ruch.a, ruch.b, wg) : wstawDzielnice(k, ruch.id, ruch.cel, ruch.strona, wg))), zmiany: [] };
     } else return { regula: R0, zmiany: [] };
     const zmiany = [];
     const S = prostokatyZ(kontekst.staly);
@@ -1148,10 +1207,14 @@ export function utworzModel({ uklad, reka, drabina, kolor } = {}) {
     return zmiany;
   }
 
+  // szukanie w miejscu: nazwa, repozytorium i jego opis; to samo mówi, co gaśnie, i co zaznacza Enter
+  const pasuje = (r, fraza) => { const f = String(fraza || '').trim().toLowerCase(); return !f || `${r.nazwa} ${r.repo ? r.repo.name + ' ' + (r.repo.desc || '') : ''}`.toLowerCase().includes(f); };
+
   return {
+    pasuje,
     STALE, MIARY, rozmiarZMiary, maxMiary, wagaRzeczy, rozmiarRzeczy, zSrodka, doSrodka,
     ukladStaly, wolneMiejsce, postura, zbudujDrzewo, ukladCiekly, drzewoDla, stanCiekly, dopasujDoRzeczy, nadmuchajOdNowa, bezPoprawek,
-    ciecieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia,
+    ciecieW, linieW, udzialZPunktu, przesunCiecie, strefaUpuszczenia, celUpuszczenia, zamien, wstawObok, ruchMozaiki, podgladUpuszczenia, celDzielnicy, podgladDzielnicy,
     rekaPrzyT, miejsceZUpuszczenia, osiadzie, rozmiarZnowZMiary, podRegule, liczby: liczbyZ, LICZBY_DOMYSLNE, drabinaZ,
     lupa, przejscie, naEkran,
     czesciKarty, ulozImiePlynnie, lezyTuBo, stanDlaReki, zAktuReki,
