@@ -565,6 +565,7 @@ export function utworzWyglad({ IDENT, karty, kolor, legenda, lupaTeraz, M, mapka
     if (k.obrazSrc && wolne >= 48 && sw - padL - padX >= 64) { obrazH = Math.min(wolne - 4, (sw - padL - padX) * 0.75); wolne -= obrazH + 4; }
     if (!obrazH && P2.wykres.alfa > 0.99 && wolne > 0) P2.wykres.wys += Math.min(wolne, Math.max(0, sh * 0.3 - P2.wykres.wys));
     if (obrazH && !k.obraz.firstChild) k.obraz.append(h('img', { src: k.obrazSrc, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }));
+    if (obrazH && !k.filmGotow && k.r.obraz && k.r.obraz.film && P.ruchKadru) { k.filmGotow = true; k.obraz.dataset.film = k.r.obraz.film; P.ruchKadru(k.el, k.obraz); } // pod myszą obraz gry się rusza (24 XII)
     k.obraz.hidden = !obrazH;
     if (obrazH) k.obraz.style.height = obrazH.toFixed(1) + 'px';
     // wykres: ostatnie N dni z 91, N rośnie z szerokością (6 px na dzień)
