@@ -22924,7 +22924,7 @@ function dcPokaz() {
 }
 /* the button in the bar (50-shell.js puts it before „Czeka na Ciebie”) */
 function rozmowaGuzik() {
-  DC.btn = h('button', { class: 'jk-cz-b jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); const x = DC.lista[DC.lista.length - 1]; if (x) pokazRozmowe(x.s.id); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
+  DC.btn = h('button', { class: 'jk-rz-b', type: 'button', hidden: true, onclick: () => { DC.dymek?.remove(); const x = DC.lista[DC.lista.length - 1]; if (x) pokazRozmowe(x.s.id); else openWinOfType('rozmowa', { free: true, w: 0.62, h: 0.82 }); } }, icon('t_rozmowa', 15), h('span', { class: 'cz-ile' }));
   return DC.btn;
 }
 /* boot (50-shell.js) calls this once the door said whose browser it is */
