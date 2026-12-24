@@ -1866,7 +1866,8 @@ function historyView() {
   v._after = () => { box.replaceChildren(ridgeline(Math.round(box.getBoundingClientRect().width))); };
   return v;
 }
-function ridgeline(W) {
+/* wys: the height of the window it stands in; the rows then take it whole, as long as a name can be read in them and a ridge does not grow into a tower */
+function ridgeline(W, wys) {
   const rs = D.repos.filter(r => r.first_ts && r.first_ts > Date.parse('2026-01-01') / 1000).sort((a, b) => a.first_ts - b.first_ts);
   const old = D.repos.filter(r => r.first_ts && r.first_ts <= Date.parse('2026-01-01') / 1000);
   const t0 = Date.parse('2026-05-01T00:00:00Z') / 1000, t1 = nowS();
@@ -1875,7 +1876,8 @@ function ridgeline(W) {
   // the label column is as wide as the longest name needs ("Box3D Character Controller" must not be cut); the founding
   // number left the label on 17 Dec (his word: hidden), so it no longer widens the column
   const longest = Math.max(0, ...rs.map(r => r.short.length));
-  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, rowH = narrow ? 24 : 27, amp = narrow ? 50 : 74, top = 30 + amp;
+  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, row0 = narrow ? 24 : 27, amp0 = narrow ? 50 : 74,
+    rowH = wys ? Math.max(row0 * 0.7, Math.min(row0 * 1.5, (wys - 78 - amp0) / Math.max(1, rs.length))) : row0, amp = amp0 * Math.min(1.2, rowH / row0), top = 30 + amp;
   const H = top + rs.length * rowH + 48;
   const X = d => labelW + (d / (nD - 1)) * (W - labelW - rightW - 8);
   let gmax = 1;
@@ -1887,17 +1889,18 @@ function ridgeline(W) {
     s('stop', { offset: '0%', 'stop-color': 'var(--plate)', 'stop-opacity': 1 }), s('stop', { offset: '55%', 'stop-color': 'var(--h2)', 'stop-opacity': .55 }), s('stop', { offset: '100%', 'stop-color': 'var(--h4)', 'stop-opacity': .95 })));
   svg.append(defs);
   const ax = s('g', { class: 'axis' });
-  for (let m = 4; m <= 9; m++) {
+  const pxMies = (W - labelW - rightW - 8) / (nD / 30.44), krotko = pxMies < 74; // a long name of a month runs into the next one in a narrow drawing
+  for (let m = 4; ; m++) { // to this month: until 24 Dec 2026 the axis stopped at October
     const ts = Date.UTC(2026, m, 1) / 1000; if (ts > t1) break;
     const x = X((ts - t0) / DAY);
-    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: narrow ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
+    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: krotko ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
   }
   svg.append(ax);
   const marks = s('g', { class: 'mark' });
   // markers sit on two label rows so neighbours never collide
   const mark = (dateStr, label, row) => {
     const x = X((Date.parse(dateStr + 'T12:00:00Z') / 1000 - t0) / DAY), ly = H - 22 + row * 14;
-    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x - 6, y: ly, 'text-anchor': 'end', text: label }));
+    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x < label.length * 6.2 ? Math.max(0, Math.min(x + 6, W - label.length * 6.2)) : x - 6, y: ly, 'text-anchor': x < label.length * 6.2 ? 'start' : 'end', text: label })); // on the side where it goes in whole
   };
   if (D.estate.totals.busiest_day) mark(D.estate.totals.busiest_day[0], `${DFS.format(new Date(D.estate.totals.busiest_day[0] + 'T12:00:00Z'))}: ${fmt(D.estate.totals.busiest_day[1])} commitów w jeden dzień`, 0);
   if (!narrow) mark('2026-10-03', 'powstaje Medium', 1);

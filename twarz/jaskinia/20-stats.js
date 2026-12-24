@@ -34,6 +34,7 @@ function diText(di, withYear = true) {
   return `${WDN[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}${withYear ? ' ' + d.getUTCFullYear() : ''}`;
 }
 const diDzien = di => { const d = diDate(di); return prefs.lang === 'en' ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; }; // the day alone, for a tile with no room for the weekday and the year
+const diTyg = di => (prefs.lang === 'en' ? diDate(di).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) : WDN[(diDate(di).getUTCDay() + 6) % 7]);
 const quant = (arr, q) => { if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y), i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 const pct = (a, b) => (b == null || !b) ? null : Math.round(((a - b) / b) * 100);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -111,7 +112,7 @@ function statKpis(m) {
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
     k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
     k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diText(m.bestDi).split(', ')[0] + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diTyg(m.bestDi) + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.

@@ -145,7 +145,7 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
 .cn-dane{margin:22px 0 4px}
 @container (min-width:560px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:clamp(12px,2.2cqw,22px);gap:clamp(5px,1cqw,9px);align-content:center;grid-template-rows:auto auto auto}
  .cn-kb.pierwsza .wr-t b{font:800 clamp(18px,2.6cqw,24px)/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:clamp(13.5px,1.6cqw,15px);line-height:1.5}}
-@container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
+@container (min-width:900px){.cn-obie:not(:has(> :only-child)){grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-we:only-child .cn-l{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
 /* shape: in a column the picture stands beside the words, one thing under another (two columns of 60 px each broke every line, 24 Dec); the newest keeps its picture across */
 @container (max-width:479.98px){.cn .cn-s{grid-template-columns:minmax(0,1fr);gap:8px}.cn-kb:not(.pierwsza) .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn-kb:not(.pierwsza) .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn-kb:not(.pierwsza) .cn-z{-webkit-line-clamp:3;font-size:12.5px}
  .cn-kb:not(.pierwsza) .cn-fl{right:auto;left:7px;top:7px}.cn-kb.pierwsza .wr-t b{font-size:17px}.cn-kb.pierwsza .cn-z{font-size:13.5px;-webkit-line-clamp:4}}

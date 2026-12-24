@@ -9,19 +9,19 @@ const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
 /* The inside of a window takes the shape his hand gives it, in the same frame: a ResizeObserver is heard before the paint. Jozz, 24 Dec: „emrgencja jest chujowa, naprzykład w takim
    układzie jak teraz (…) ile to przestrzeni marnuje, serio da się to zrobić lepiej”. What CSS can say stands in jaskinia.css, under „shape”; here is what needs counting. The room comes in
-   the pixels the content counts in, so the window's own zoom changes it too. ułoż is called only when the room really changed, and on „jeszcze()”, when what stands there changed */
+   the pixels the content counts in, so the window's own zoom changes it too; uloz(w, h) is called only when the room really changed. Gives back a function for the time when what stands there did */
 function naKsztalt(box, c, uloz) {
   const body = box.closest('.wbody');
   if (!body || typeof ResizeObserver !== 'function') return () => {};
   let bylo = '';
-  const licz = nowe => {
+  const licz = () => {
     const z = parseFloat(box.style.zoom) || 1, w = body.clientWidth / z, hh = body.clientHeight / z, k = Math.round(w) + 'x' + Math.round(hh);
-    if (!w || !hh || (k === bylo && nowe !== true)) return;
+    if (!w || !hh || k === bylo) return;
     bylo = k; uloz(w, hh);
   };
-  const ro = new ResizeObserver(() => licz()); ro.observe(body); ro.observe(box); licz();
+  const ro = new ResizeObserver(licz); ro.observe(body); ro.observe(box); licz();
   c.onDispose(() => ro.disconnect());
-  return () => licz(true);
+  return () => { bylo = ''; licz(); };
 }
 /* the forms go from the one that says the most to the smallest; the first that stands whole in the window stays, and when none does, the last one scrolls */
 function pierwszaCala(el, formy, miesci) {
@@ -60,13 +60,14 @@ function renderSpis(box, c) {
     }
     if (!list.firstChild) list.append(h('p', { class: 'jk-empty', text: t('Nic nie pasuje.') }));
   };
-  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
+  let odNowa = () => {};
+  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); if (!q.value) odNowa(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
   draw();
   const w = h('div', { class: 'jk-pad spis-w' }, q, list);
   box.append(w);
   if (c.phone) { w.dataset.forma = 'zwykly'; return; }
   /* every project in sight when it can be: as few columns as hold the list, and each row says as much as the room allows (the sentence about the project, the size of its sign) */
-  naKsztalt(box, c, (W, Hh) => {
+  odNowa = naKsztalt(box, c, (W, Hh) => {
     const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), ustaw = k => { w.style.columnCount = k; w.classList.toggle('waska', (W - 16) / k < 240); }, stoi = f => {
       for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { ustaw(k); if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
       return false;
@@ -334,7 +335,7 @@ function ulozKafle(el, W, Hh, g = 8) {
   kafle.forEach((x, i) => {
     const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, f = formaKafla(w, naj.hh)[0], slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
     x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : '';
-    const imie = f === 'na' ? 24 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name
+    const imie = f === 'na' ? 24 : x.querySelector('.pt-ver') ? 48 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name and over the newest version, when it has one
     x.style.setProperty('--linie', Math.max(1, Math.min(linie, 9))); x.classList.toggle('maly', f === 'na' && w < 156); x.classList.toggle('bez-zdania', linie < (f === 'na' ? 2 : 1) || (f === 'na' && w < 260));
   });
   return naj;
@@ -466,7 +467,7 @@ const TYPES = {
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
     render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
-    render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
+    render(box, c) { box.append(pad(B.ridgeline(Math.max(230, Math.floor(c.size.w - 30)), c.phone ? 0 : Math.floor(c.size.h - 32)))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
   wiedza: { group: 'misc', name: 'Wiedza', glyph: 't_wiedza', desc: 'Prawa Biblioteki, wspólne DNA projektów, lekcje i dziennik rozmów.', render(box) { box.append(B.knowledgeView()); } },
   ustawienia: { group: 'misc', name: 'Ustawienia', glyph: 't_ustawienia', desc: 'Wygląd, motywy, język, zapisane układy, kopie, kosz i przenoszenie.', render: renderSettings },

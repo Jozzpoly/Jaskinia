@@ -6003,7 +6003,8 @@ function historyView() {
   v._after = () => { box.replaceChildren(ridgeline(Math.round(box.getBoundingClientRect().width))); };
   return v;
 }
-function ridgeline(W) {
+/* wys: the height of the window it stands in; the rows then take it whole, as long as a name can be read in them and a ridge does not grow into a tower */
+function ridgeline(W, wys) {
   const rs = D.repos.filter(r => r.first_ts && r.first_ts > Date.parse('2026-01-01') / 1000).sort((a, b) => a.first_ts - b.first_ts);
   const old = D.repos.filter(r => r.first_ts && r.first_ts <= Date.parse('2026-01-01') / 1000);
   const t0 = Date.parse('2026-05-01T00:00:00Z') / 1000, t1 = nowS();
@@ -6012,7 +6013,8 @@ function ridgeline(W) {
   // the label column is as wide as the longest name needs ("Box3D Character Controller" must not be cut); the founding
   // number left the label on 17 Dec (his word: hidden), so it no longer widens the column
   const longest = Math.max(0, ...rs.map(r => r.short.length));
-  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, rowH = narrow ? 24 : 27, amp = narrow ? 50 : 74, top = 30 + amp;
+  const labelW = narrow ? 0 : Math.round(Math.min(280, Math.max(150, longest * 7 + 16))), rightW = narrow ? 0 : 70, row0 = narrow ? 24 : 27, amp0 = narrow ? 50 : 74,
+    rowH = wys ? Math.max(row0 * 0.7, Math.min(row0 * 1.5, (wys - 78 - amp0) / Math.max(1, rs.length))) : row0, amp = amp0 * Math.min(1.2, rowH / row0), top = 30 + amp;
   const H = top + rs.length * rowH + 48;
   const X = d => labelW + (d / (nD - 1)) * (W - labelW - rightW - 8);
   let gmax = 1;
@@ -6024,17 +6026,18 @@ function ridgeline(W) {
     s('stop', { offset: '0%', 'stop-color': 'var(--plate)', 'stop-opacity': 1 }), s('stop', { offset: '55%', 'stop-color': 'var(--h2)', 'stop-opacity': .55 }), s('stop', { offset: '100%', 'stop-color': 'var(--h4)', 'stop-opacity': .95 })));
   svg.append(defs);
   const ax = s('g', { class: 'axis' });
-  for (let m = 4; m <= 9; m++) {
+  const pxMies = (W - labelW - rightW - 8) / (nD / 30.44), krotko = pxMies < 74; // a long name of a month runs into the next one in a narrow drawing
+  for (let m = 4; ; m++) { // to this month: until 24 Dec 2026 the axis stopped at October
     const ts = Date.UTC(2026, m, 1) / 1000; if (ts > t1) break;
     const x = X((ts - t0) / DAY);
-    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: narrow ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
+    ax.append(s('line', { x1: x, x2: x, y1: 18, y2: H - 36 }), s('text', { x: x + 4, y: 14, text: new Intl.DateTimeFormat('pl-PL', { month: krotko ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(ts * 1000)).replace('.', '') }));
   }
   svg.append(ax);
   const marks = s('g', { class: 'mark' });
   // markers sit on two label rows so neighbours never collide
   const mark = (dateStr, label, row) => {
     const x = X((Date.parse(dateStr + 'T12:00:00Z') / 1000 - t0) / DAY), ly = H - 22 + row * 14;
-    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x - 6, y: ly, 'text-anchor': 'end', text: label }));
+    marks.append(s('line', { x1: x, x2: x, y1: 20, y2: ly - 10 }), s('circle', { cx: x, cy: ly - 10, r: 2.2 }), s('text', { x: x < label.length * 6.2 ? Math.max(0, Math.min(x + 6, W - label.length * 6.2)) : x - 6, y: ly, 'text-anchor': x < label.length * 6.2 ? 'start' : 'end', text: label })); // on the side where it goes in whole
   };
   if (D.estate.totals.busiest_day) mark(D.estate.totals.busiest_day[0], `${DFS.format(new Date(D.estate.totals.busiest_day[0] + 'T12:00:00Z'))}: ${fmt(D.estate.totals.busiest_day[1])} commitów w jeden dzień`, 0);
   if (!narrow) mark('2026-10-03', 'powstaje Medium', 1);
@@ -9696,6 +9699,7 @@ function diText(di, withYear = true) {
   return `${WDN[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}${withYear ? ' ' + d.getUTCFullYear() : ''}`;
 }
 const diDzien = di => { const d = diDate(di); return prefs.lang === 'en' ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; }; // the day alone, for a tile with no room for the weekday and the year
+const diTyg = di => (prefs.lang === 'en' ? diDate(di).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) : WDN[(diDate(di).getUTCDay() + 6) % 7]);
 const quant = (arr, q) => { if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y), i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 const pct = (a, b) => (b == null || !b) ? null : Math.round(((a - b) / b) * 100);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -9773,7 +9777,7 @@ function statKpis(m) {
     k(t('Aktywne dni'), [String(act), h('small', { class: 'of', text: ' ' + t('z {0}', N) })], deltaEl(all ? null : pct(act, prevAct)), t('dni, w których był choć jeden commit'), bin(chron.map(x => x > 0 ? 1 : 0), 40)),
     k(t('Ruszane projekty'), `${touched}`, deltaEl(all ? null : pct(touched, prevT)), t('z {0} w wybranych rodzinach', P.length), ruszane),
     k(t('Gałęzie z ruchem'), `${br}`, deltaEl(all ? null : pct(br, prevB)), t('ostatni commit gałęzi w tym okresie'), galezie),
-    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diText(m.bestDi).split(', ')[0] + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
+    k(t('Najlepszy dzień'), m.best ? fmt(m.best) : '—', m.best ? h('span', { class: 'st-delta eq', title: diText(m.bestDi) }, h('span', { class: 'ogon', text: diTyg(m.bestDi) + ', ' }), diDzien(m.bestDi), h('span', { class: 'ogon', text: ' ' + diDate(m.bestDi).getUTCFullYear() })) : h('span', { class: 'st-delta eq', text: t('cisza') }), m.best ? t('typowy aktywny dzień: {0}–{1}', m.p25, m.p75) : t('w tym okresie nic'), linia, m.best ? Math.min(linia.length - 1, Math.floor((N - 1 - m.bestDi) / N * linia.length)) : -1));
 }
 
 /* commits day by day; colour = how long before the snapshot the day was, record marked, typical day as a band.
@@ -11377,19 +11381,19 @@ const GROUPS = [['all', 'Wszystkie projekty'], ['one', 'Zaznaczony projekt'], ['
 function pad(...kids) { return h('div', { class: 'jk-pad' }, ...kids); }
 /* The inside of a window takes the shape his hand gives it, in the same frame: a ResizeObserver is heard before the paint. Jozz, 24 Dec: „emrgencja jest chujowa, naprzykład w takim
    układzie jak teraz (…) ile to przestrzeni marnuje, serio da się to zrobić lepiej”. What CSS can say stands in jaskinia.css, under „shape”; here is what needs counting. The room comes in
-   the pixels the content counts in, so the window's own zoom changes it too. ułoż is called only when the room really changed, and on „jeszcze()”, when what stands there changed */
+   the pixels the content counts in, so the window's own zoom changes it too; uloz(w, h) is called only when the room really changed. Gives back a function for the time when what stands there did */
 function naKsztalt(box, c, uloz) {
   const body = box.closest('.wbody');
   if (!body || typeof ResizeObserver !== 'function') return () => {};
   let bylo = '';
-  const licz = nowe => {
+  const licz = () => {
     const z = parseFloat(box.style.zoom) || 1, w = body.clientWidth / z, hh = body.clientHeight / z, k = Math.round(w) + 'x' + Math.round(hh);
-    if (!w || !hh || (k === bylo && nowe !== true)) return;
+    if (!w || !hh || k === bylo) return;
     bylo = k; uloz(w, hh);
   };
-  const ro = new ResizeObserver(() => licz()); ro.observe(body); ro.observe(box); licz();
+  const ro = new ResizeObserver(licz); ro.observe(body); ro.observe(box); licz();
   c.onDispose(() => ro.disconnect());
-  return () => licz(true);
+  return () => { bylo = ''; licz(); };
 }
 /* the forms go from the one that says the most to the smallest; the first that stands whole in the window stays, and when none does, the last one scrolls */
 function pierwszaCala(el, formy, miesci) {
@@ -11428,13 +11432,14 @@ function renderSpis(box, c) {
     }
     if (!list.firstChild) list.append(h('p', { class: 'jk-empty', text: t('Nic nie pasuje.') }));
   };
-  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
+  let odNowa = () => {};
+  q.addEventListener('input', () => { st.q = q.value; c.save(); draw(); if (!q.value) odNowa(); }); // the form stays while he types: a list that changed its size under every letter would run away from the eye
   draw();
   const w = h('div', { class: 'jk-pad spis-w' }, q, list);
   box.append(w);
   if (c.phone) { w.dataset.forma = 'zwykly'; return; }
   /* every project in sight when it can be: as few columns as hold the list, and each row says as much as the room allows (the sentence about the project, the size of its sign) */
-  naKsztalt(box, c, (W, Hh) => {
+  odNowa = naKsztalt(box, c, (W, Hh) => {
     const kol = f => Math.max(1, Math.floor((W - 16) / SPIS_KOL[f])), ustaw = k => { w.style.columnCount = k; w.classList.toggle('waska', (W - 16) / k < 240); }, stoi = f => {
       for (let k = Math.min(Math.max(1, Math.ceil(W / 560)), kol(f)); k <= kol(f); k++) { ustaw(k); if (w.offsetHeight <= Hh + 1 && w.scrollWidth <= w.clientWidth + 1) return true; }
       return false;
@@ -11702,7 +11707,7 @@ function ulozKafle(el, W, Hh, g = 8) {
   kafle.forEach((x, i) => {
     const dwa = i < naj.wolne, w = dwa ? naj.w * 2 + g : naj.w, f = formaKafla(w, naj.hh)[0], slowa = f === 'pod' ? naj.hh - w / KADR - 14 : f === 'obok' ? naj.hh - 12 : naj.hh * 0.42;
     x.dataset.forma = f; x.style.gridColumn = dwa ? 'span 2' : '';
-    const imie = f === 'na' ? 24 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name
+    const imie = f === 'na' ? 24 : x.querySelector('.pt-ver') ? 48 : 21, linie = Math.floor((slowa - imie) / 16.6); // the lines of the sentence that go in whole, under the name and over the newest version, when it has one
     x.style.setProperty('--linie', Math.max(1, Math.min(linie, 9))); x.classList.toggle('maly', f === 'na' && w < 156); x.classList.toggle('bez-zdania', linie < (f === 'na' ? 2 : 1) || (f === 'na' && w < 260));
   });
   return naj;
@@ -11834,7 +11839,7 @@ const TYPES = {
   puls: { group: 'stat', sized: true, fill: true, name: 'Puls', glyph: 't_puls', desc: 'Wszystkie repo razem, dzień po dniu od maja.',
     render(box) { box.append(B.seismo()); } }, // as tall as the window leaves it (jaskinia.css): its heading may take two lines
   historia: { group: 'stat', sized: true, name: 'Historia', glyph: 't_historia', desc: 'Każdy projekt jako grzbiet w czasie, od najstarszego do najmłodszego.',
-    render(box, c) { box.append(pad(B.ridgeline(Math.max(300, Math.floor(c.size.w - 30))))); } },
+    render(box, c) { box.append(pad(B.ridgeline(Math.max(230, Math.floor(c.size.w - 30)), c.phone ? 0 : Math.floor(c.size.h - 32)))); } },
   notatki: { group: 'misc', name: 'Notatki', glyph: 't_notatki', desc: 'Twoje notatki. Zapisują się same; cofanie układu ich nie rusza.', render: renderNotes, ctx: notesCtx },
   wiedza: { group: 'misc', name: 'Wiedza', glyph: 't_wiedza', desc: 'Prawa Biblioteki, wspólne DNA projektów, lekcje i dziennik rozmów.', render(box) { box.append(B.knowledgeView()); } },
   ustawienia: { group: 'misc', name: 'Ustawienia', glyph: 't_ustawienia', desc: 'Wygląd, motywy, język, zapisane układy, kopie, kosz i przenoszenie.', render: renderSettings },
@@ -26639,7 +26644,7 @@ document.head.append(h('style', { id: 'jk-cn-styl', text: `
 .cn-dane{margin:22px 0 4px}
 @container (min-width:560px){.cn-kb.pierwsza{grid-column:1/-1}.cn-kb.pierwsza .wr-k{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.cn-kb.pierwsza .wr-t{padding:clamp(12px,2.2cqw,22px);gap:clamp(5px,1cqw,9px);align-content:center;grid-template-rows:auto auto auto}
  .cn-kb.pierwsza .wr-t b{font:800 clamp(18px,2.6cqw,24px)/1.15 var(--font-display)}.cn-kb.pierwsza .cn-z{font-size:clamp(13.5px,1.6cqw,15px);line-height:1.5}}
-@container (min-width:900px){.cn-obie{grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
+@container (min-width:900px){.cn-obie:not(:has(> :only-child)){grid-template-columns:minmax(0,1fr) minmax(270px,330px)}.cn-we:only-child .cn-l{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.cn-s{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}}
 /* shape: in a column the picture stands beside the words, one thing under another (two columns of 60 px each broke every line, 24 Dec); the newest keeps its picture across */
 @container (max-width:479.98px){.cn .cn-s{grid-template-columns:minmax(0,1fr);gap:8px}.cn-kb:not(.pierwsza) .wr-k{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}.cn-kb:not(.pierwsza) .pr-ob.duza{height:100%;min-height:72px;aspect-ratio:auto}.cn-kb:not(.pierwsza) .cn-z{-webkit-line-clamp:3;font-size:12.5px}
  .cn-kb:not(.pierwsza) .cn-fl{right:auto;left:7px;top:7px}.cn-kb.pierwsza .wr-t b{font-size:17px}.cn-kb.pierwsza .cn-z{font-size:13.5px;-webkit-line-clamp:4}}
