@@ -16,7 +16,7 @@ function stol(okna) { // okna: { id: [klucz, stan, razem, narzędzie?] }
   const S = { ZS, ZYWE, LIVE, L, console, Math, JSON, wejscieRazem: (id) => { const g = L.wins[id]?.st?.razem; return g ? [...LIVE.values()].filter((x) => L.wins[x.id]?.st?.razem === g) : []; }, zywaNarz: (e) => (e && e.gosc ? e.gosc.id : null), zywaGosp: (e) => e.gosp || null, zywaNaCo: (e) => ZYWE.get(e.patrzy || e.zywa), winTitle: (id) => 'Okno ' + id, liveTalk: (e, m) => wyslane.push([e.id, J(m)]), liveChanged: (e) => pasek.push(e.id), czyjBok: (id) => (LIVE.get(id) || {}).gosp || null,
     zywaSlowa: (s) => s.filter((k) => typeof k === 'string' && k[0] !== '#').join('.'), zywaCzesc: (p, s) => (OPIS[s.filter((k) => typeof k === 'string').join('.')] || {}).nazwa || String(s.at(-1)), zywaGrupa: (x) => Object.prototype.toString.call(x) === '[object Object]', arr: (x) => (Array.isArray(x) ? x : []), lstr: (x, n) => String(x ?? '').slice(0, n), t: (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => a[i]), tn: (n, a) => n + ' ' + a, jtoast: (x) => slowa.push(x),
     zywaGdzie: (p, kto, d) => { gdzie.push([p.klucz, kto, d]); if (d) p.miejsca.set(kto, d); else p.miejsca.delete(kto); }, zywaZmiana: (p, latka, o) => { const r = p.d.zmien({ latka, nazwa: o.nazwa, kto: 'ja', kiedy: 1 }); if (r) p.w++; return r; } };
-  vm.createContext(S); vm.runInContext(CZESC + '\n;globalThis.f = { zywaObokCzego, zywaObokMow, zywaRoznice, zywaGdzieObok, zywaCienie, zywaLosowe, zywaLosuj, zywaZestaw, zywaZestawy, zywaCyfra, zywaWartosci };', S);
+  vm.createContext(S); vm.runInContext(CZESC + '\n;globalThis.f = { zywaObokNr, zywaObokCzego, zywaObokMow, zywaRoznice, zywaGdzieObok, zywaCienie, zywaLosowe, zywaLosuj, zywaZestaw, zywaZestawy, zywaCyfra, zywaWartosci };', S);
   return { ...S.f, S, L, LIVE, ZYWE, wyslane, slowa, pasek, gdzie, p: (k) => ZYWE.get(k) };
 }
 let ziarno = 5; const los = () => ((ziarno = (ziarno * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -65,7 +65,9 @@ test('PO5. porównywane okna: panel słyszy o drugim, pasek mówi, czym się ró
 });
 test('PO6. duch: auto z porównywanego okna stoi w pracy drugiego jako cień z imieniem okna, a po rozwiązaniu znika', () => {
   const s = stol({ a: ['k', STAN(), 'r1'], b: ['k2', STAN(), 'r1'], b2: ['k2', STAN(), 'r1'], c: ['k3', STAN(), 'r1', 'inne'], d: ['k4', STAN()] }); s.zywaGdzieObok(s.LIVE.get('a'), s.p('k'), { auto: 1 });
-  assert.deepEqual(J(s.gdzie), [['k2', 'a', { x: { auto: 1 }, imie: 'Okno a', cien: true }]], 'raz na pracę, tylko to samo narzędzie'); s.zywaCienie(); assert.equal(s.p('k2').miejsca.size, 1); delete s.L.wins.a.st.razem; s.zywaCienie(); assert.equal(s.p('k2').miejsca.size, 0);
+  assert.deepEqual(J(s.gdzie), [['k2', 'a', { x: { auto: 1 }, imie: 'Okno a', cien: true, barwa: '#6aa8ff' }]], 'raz na pracę, tylko to samo narzędzie'); s.zywaCienie(); assert.equal(s.p('k2').miejsca.size, 1); delete s.L.wins.a.st.razem; s.zywaCienie(); assert.equal(s.p('k2').miejsca.size, 0);
+  // jeden kolor na auto: to, z którym porównuje panel, jest niebieskie (jak znaki przy suwakach), reszta ma swoje, i nikt nie dzieli koloru z drugim
+  const q = stol({ a: ['k', STAN(), 'r'], b: ['kb', STAN(), 'r'], c: ['kc', STAN(), 'r'], d: ['kd', STAN(), 'r'] }); for (const g of 'abcd') { const inne = [...'abcd'].filter((x) => x !== g), nr = inne.map((x) => q.zywaObokNr(g, x)); assert.deepEqual([...nr].sort(), [0, 1, 2]); assert.equal(q.zywaObokNr(g, q.zywaObokCzego(q.LIVE.get(g)).okno), 0); }
 });
 
 // --- układ ---
