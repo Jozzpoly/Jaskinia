@@ -371,11 +371,11 @@ function parcelMap(width, height) {
       const subCol = lvl >= 1 ? `var(--hs${lvl})` : 'var(--ink-2)';
       p.dataset.tc = txtCol;
       const hasNo = w > 40 && hh > 40;
-      if (w > 30 && hh > 22) {
+      if (w > 5 && hh > 5) { // whether a name fits, here or from closer up, is for fitParcelLabels to say
         const fs = Math.max(11, Math.min(PARCEL_CAP(), Math.max(Math.sqrt(w * hh) / 6.2, Math.min(w / 7.5, hh / 2.6))));
         const t = s('text', { class: 'pname', x: x + 8, y: y + 6 + fs * 0.92, 'font-size': fs, fill: txtCol, text: r.short });
         const badge = fsev.length && w > 46 && hh > 34;
-        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, nob: hasNo && r.pages && w > 90 && r.life !== 'zakończone' ? 1 : 0 }); // nob: the bottom corner holds the ▶ (the number left it, 17 Dec)
+        Object.assign(t.dataset, { maxw: w - 16 - (badge ? 20 : 0), maxh: hh - 10, x0: x + 8, y0: y + 6, fs0: fs, name: r.short, bottom: y + hh, right: x + w, bx: x, by: y, bw: w, bh: hh, odz: badge ? 1 : 0, nob: hasNo && r.pages && w > 90 && r.life !== 'zakończone' ? 1 : 0 }); // nob: the bottom corner holds the ▶ (the number left it, 17 Dec)
         p.append(t);
         if (badge) {
           const worst = fsev.some(f => f.sev === 'high') ? 'high' : 'mid';
@@ -468,7 +468,7 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
   const blisko = Math.max(1, +z || 1);
   fitDistrictLabels(svg, blisko, tylkoBraki);
   // first everything that may be measured is written down, then it is measured at once, and only then the names are set
-  const dzialki = [], co = [];
+  const dzialki = [], co = [], bez = [];
   for (const p of $$('g.parcel', svg)) {
     const t = $('text.pname', p);
     if (!t || (tylkoBraki && t.dataset.brak !== '1')) continue;
@@ -550,9 +550,45 @@ function fitParcelLabels(svg, z = 1, tylkoBraki = false) {
     };
     // a full pass marks the names that have no room at 100% (brak); after a zoom only those are tried again
     if (!tylkoBraki) { const jest = umiesc(1); t.dataset.brak = jest ? '' : '1'; if (jest) continue; }
-    if (blisko > 1 && umiesc(1 / blisko)) continue;
-    t.style.display = 'none'; metas.forEach(mt => { mt.style.display = 'none'; }); znaki.forEach(x => { x.style.display = 'none'; });
+    const schowaj = z0 => { for (const x of [...metas, ...znaki, ...(z0 ? [t] : [])]) x.style.display = 'none'; };
+    if (blisko > 1 && tylkoBraki && umiesc(1 / blisko)) continue;
+    if (tylkoBraki && blisko === 1) schowaj(true); else bez.push({ t, schowaj, zBliska: () => blisko > 1 && !tylkoBraki && umiesc(1 / blisko) });
   }
+  if (!bez.length) return;
+  let puste = ratujNazwy(svg, bez, tylkoBraki ? 1 / blisko : 1);
+  if (puste.length && blisko > 1 && !tylkoBraki) puste = ratujNazwy(svg, puste, 1 / blisko);
+  puste.forEach(x => x.schowaj(true));
+}
+/* A plot without a name is a blank: on his phone 11 of 31 were, the green Cave Workbench among them, on a laptop 5 to 8 (24 Dec 2026, Opus czatu). A plot that
+   would stay blank gets what the others do not need: a margin of 4 px instead of 8, the narrowest cut of the typeface, a joined name broken where its second
+   word begins, lines under the counter, and lines up the side of a plot that is taller than wide; when the whole name goes nowhere, its first words. Still never below 10 px */
+function ratujNazwy(svg, bez, m = 1) { // m: from closer up everything here is so much smaller in the drawing and the same on the screen
+  const podzialy = name => { const w = name.split(/\s+/).filter(Boolean), c = w.length > 1 ? w : name.split(/(?<=\p{Ll})(?=\p{Lu})/u), sep = w.length > 1 ? ' ' : '', z = (a, b) => c.slice(a, b).join(sep), out = [[name]];
+    for (let i = 1; i < c.length; i++) { out.push([z(0, i), z(i)]); for (let j = i + 1; j < c.length; j++) out.push([z(0, i), z(i, j), z(j)]); } return out; };
+  // „Coopege: Powrót do świata (26.10.2026)” in a plot of 59×29: „Coopege…”
+  const poczatki = name => { const w = name.split(/\s+/).filter(Boolean); return w.slice(0, -1).map((_, i) => [w.slice(0, i + 1).join(' ').replace(/[\s:;,.(–-]+$/, '') + '…']).reverse(); };
+  const zostaly = [], l = bez.map(x => { const n = x.t.dataset.name, pelne = podzialy(n); return { ...x, podz: [...pelne, ...poczatki(n)], pelnych: pelne.length }; }), ST = [76, 64, 52];
+  const dl = miary(svg, l.flatMap(x => [...new Set(x.podz.flat())].flatMap(n => ST.map(st => [n, 20, st]))));
+  for (const dz of l) {
+    const { t, podz, pelnych, schowaj, zBliska } = dz;
+    const d = t.dataset, x = +d.bx, y = +d.by, w = +d.bw / m, hh = +d.bh / m, odz = +d.odz ? 20 / m : 0; let best = null;
+    for (const [i, lines] of podz.entries()) for (const st of ST) {
+      if (i >= pelnych && best && best.i < i) break; // the whole name first, then the longest beginning
+      const len = Math.max(...lines.map(n => dl(n, 20, st))) / 20;
+      for (const [pion, wzdluz, wpoprzek, pod] of [[0, w - 8 - odz, hh - 6, 0], ...(odz ? [[0, w - 8, hh - 5 - odz, odz]] : []), ...(hh > w ? [[1, hh - 8 - odz, w - 6, 0]] : [])]) {
+        const fs = Math.min(14, wzdluz / len, wpoprzek / (lines.length * LH + 0.1)); if (fs < (m < 1 ? 11 : 10)) continue;
+        const wynik = fs * (pion ? 0.86 : 1) * (0.8 + 0.2 * (st - 52) / 24) - (lines.length - 1) * 0.6;
+        if (!best || wynik > best.wynik) best = { i, lines, fs: Math.floor(fs * 8) / 8, st, pion, pod, wynik };
+      }
+    }
+    if (!best) { if (!zBliska()) zostaly.push(dz); continue; }
+    const { lines, st, pion, pod } = best, fs = best.fs * m, X = pion ? x + 3 * m + fs * 0.84 : x + 4 * m, Y = pion ? y + (hh - 4) * m : y + (3 + pod) * m + fs * 0.88;
+    if (m === 1) t.dataset.brak = ''; // a name that is there only from close up is tried again after the next zoom
+    schowaj(false); t.style.display = ''; t.style.fontStretch = st + '%'; t.setAttribute('font-size', m === 1 ? rozmiarNazwy(fs) : fs.toFixed(2));
+    t.replaceChildren(...lines.map((n, i) => s('tspan', { x: X.toFixed(2), y: (Y + i * fs * LH).toFixed(2), text: n })));
+    if (pion) t.setAttribute('transform', `rotate(-90 ${X.toFixed(2)} ${Y.toFixed(2)})`); else t.removeAttribute('transform');
+  }
+  return zostaly;
 }
 
 /* ---------------- embers rising into FENIKS ---------------- */
@@ -1355,7 +1391,8 @@ function versionsRow(r) {
     uwaga);
 }
 function besideIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('path', { d: 'M1.5 2.5h11v9h-11zM7 2.5v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 })); }
-function playIcon() { return s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
+// its size stands on it (a style may give another): without one it shrank to nothing in a button, and „Zagraj” on the project card had a hole where the ▶ is
+function playIcon() { return s('svg', { viewBox: '0 0 14 14', width: 14, height: 14, 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 6.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }), s('path', { d: 'M5.6 4.4 9.6 7 5.6 9.6z', fill: 'currentColor' })); }
 
 /* ---------------- REPO CARD ---------------- */
 function repoView(r) {
