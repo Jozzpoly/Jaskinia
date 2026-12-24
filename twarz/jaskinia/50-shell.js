@@ -2188,26 +2188,32 @@ function showSelSheet(name) {
 function hideSheet() { clearTimeout(sheetT); if (sheetEl) sheetEl.hidden = true; }
 
 /* ---------- toasts that can take a step back ---------- */
+const JT_ZOSTAJE = 15000; // who asks for this long says that the word is about his work and not about the last move
 function jtoast(msg, action, ms) {
   logEv(t('komunikat: {0}', msg));
-  const el = h('div', { class: 'jk-toast', role: 'status' }, h('span', { text: msg }),
-    action ? h('button', { class: 'jk-toast-b', type: 'button', text: action.label, onclick: () => { el.remove(); action.act(); } }) : null);
+  const zostaje = ms >= JT_ZOSTAJE;
+  const el = h('div', { class: 'jk-toast' + (zostaje ? ' zostaje' : ''), role: 'status' }, h('span', { text: msg }),
+    action ? h('button', { class: 'jk-toast-b', type: 'button', text: action.label, onclick: () => { el.remove(); action.act(); } }) : null,
+    zostaje ? h('button', { class: 'jk-toast-x', type: 'button', title: t('Zamknij'), 'aria-label': t('Zamknij komunikat'), onclick: () => koniec() }, icon('close', 13)) : null);
   toastBox.append(el);
-  // one voice at a time: a new word replaces the one before (the bar's Undo and Ctrl+Z keep every step)
-  while (toastBox.children.length > 1) toastBox.firstChild.remove();
+  // one voice at a time: a new word replaces the one before (the bar's Undo and Ctrl+Z keep every step). A word about his work waits above the new one
+  const inne = [...toastBox.children].filter(x => x !== el), czekaja = inne.filter(x => x.classList.contains('zostaje'));
+  for (const x of inne) if (!czekaja.includes(x) || czekaja.indexOf(x) < czekaja.length - 1) x.remove();
   // it waits while his hand is on it, and goes as soon as he goes on: a word about the last move must not lie over the next one. A click in a game does not
   // come here as a click, only as the focus leaving the page
-  const od = Date.now(); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
-  const dalej = e => { if (!el.isConnected) koniec(); else if (Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(500); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
+  // but never before it could be read, and a word about his work (a layout put aside, a save that failed) stays its whole time or until its cross: from 24 Dec 2:31
+  // to 7:30 any click half a second after sent away „Stoi Twój układ z domu. Ten, który był w tej przeglądarce, leży w kopiach” (proby/reka/nowe-urzadzenie.cjs, J and C)
+  const od = Date.now(), czytanie = Math.min(9000, 900 + msg.length * 42); let z = 0; const zejdz = za => { clearTimeout(z); z = setTimeout(koniec, za); };
+  const dalej = e => { if (!el.isConnected) koniec(); else if (!zostaje && Date.now() - od > 1200 && !(e.target instanceof Node && el.contains(e.target))) zejdz(Math.max(500, czytanie - (Date.now() - od))); }; // blur comes from the window, which is no Node: contains() threw there and the word stayed over the game until its own end (Fable, 24 Dec 2026)
   const koniec = () => { clearTimeout(z); el.remove(); removeEventListener('pointerdown', dalej, true); removeEventListener('blur', dalej); };
-  el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(1500));
+  el.addEventListener('pointerenter', () => clearTimeout(z)); el.addEventListener('pointerleave', () => zejdz(zostaje ? Math.max(1500, ms - (Date.now() - od)) : 1500));
   addEventListener('pointerdown', dalej, true); addEventListener('blur', dalej); zejdz(ms || (action ? 7000 : 2800)); jtoastMiejsce(el); return el;
 }
-/* never over a field he writes in: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”) */
+/* never over a field he writes in, nor over the first hint: the message stands above the chat (the recording of 23 Dec: „Uśpione przy krawędzi” lay on „Napisz przy: JV Web”) */
 function jtoastMiejsce(el) {
   toastBox.style.bottom = ''; const r = el.getBoundingClientRect(); if (!r.width) return; let gora = Infinity;
   for (const x of [r.left + 8, r.left + r.width / 2, r.right - 8]) for (const y of [r.top + 4, r.bottom - 4]) for (const q of document.elementsFromPoint(x, y)) {
-    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
+    if (toastBox.contains(q)) continue; const p = q.closest('.wczat, .rz-pisz, .jk-hint, form, textarea, input'); if (p) gora = Math.min(gora, p.getBoundingClientRect().top); break;
   }
   if (gora < Infinity && gora - r.height > 60) toastBox.style.bottom = Math.round(innerHeight - gora + 10) + 'px';
 }
