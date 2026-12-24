@@ -12660,7 +12660,7 @@ function drawDividers(divs) {
    Jozz, 1 Nov: a side of Jaskinia for friends, people who have nothing to do with AI; 6 Dec: „kliknięcie wejdź dalej, wejdź
    głebiej”. A friend with a link sees the one thing it leads to, big; „Wróć do układu” would send him back to a layout he has never
    seen. Until he leaves that view for the first time, the way out is called „Wejdź głębiej”. When he came from the page with the
-   games (public/szkice/dla-gosci/, it leaves its own address for this tab), the way back to it stands in the top left corner,
+   games (public/index.html, it leaves its own address for this tab), the way back to it stands in the top left corner,
    where a way back is looked for (a blind hand, 24 Dec: on the phone it found none and took the browser's). */
 let gryEl, zLinku = false, drzwiStart = Promise.resolve(false); // drzwiStart: the first answer of the door, whose browser this is
 const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has not answered yet, and it may be Jozz himself
