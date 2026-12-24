@@ -19,7 +19,7 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "duża mapa przesuwa się i przybliża płynnie, a postawiony klocek rysuje tylko swoją okolicę.",
+      "co": "po Ctrl+Z dół okna mówi, co zostało cofnięte, a nie że klocek właśnie stanął.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [

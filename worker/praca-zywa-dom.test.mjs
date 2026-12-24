@@ -153,7 +153,7 @@ test('PDM7. strona znika, zanim dom odpowie: następna wysyła ten sam zapis jes
 });
 
 test('PDM8. nowa praca w tym samym oknie nie wraca do starej przez dom, a dawna wzięta z listy odzyskuje swoje miejsce w domu', async () => {
-  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', plik('52f-zywa-praca.js').match(/function zywaWstaw\(id, klucz\) \{[\s\S]*?\n\}/)[0] + '\nreturn zywaWstaw;');
+  const wstaw = new Function('L', 'LIVE', 'commit', 't', 'typeOf', 'restartLive', plik('52f-zywa-praca.js').match(/function zywaWstaw\(id, klucz[^)]*\) \{[\s\S]*?\n\}/)[0] + '\nreturn zywaWstaw;');
   const D = dom(), A = strona(D), p = await A.otworz(POCZ); A.zmien(p, (s) => { s.moc = 0.9; }); await A.S.zywaDoDomu(p); const st = A.L.wins.a.st, dawna = st.zywa;
   const f = wstaw(A.L, { get: () => ({}) }, (_, g) => g(), (x) => x, () => ({ name: '' }), () => {}); f('a', null); assert.deepEqual([st.zywa, st.zywaDom], [undefined, undefined]);
   const q = await A.otworz(POCZ); assert.deepEqual([q.dom, q.d.stan.moc], [null, 0.5]); f('a', dawna); const r = await A.otworz(POCZ); assert.deepEqual([r === p, st.zywaDom], [true, p.dom.id]);

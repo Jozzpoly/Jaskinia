@@ -451,7 +451,7 @@ function slad(w, zd) { // kolumny pod pędzlem
   for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (u + a >= 0 && v + b >= 0 && u + a < N && v + b < N && (r < 2 || Math.abs(a) + Math.abs(b) < 4)) o.push([u + a, v + b]);
   return o;
 }
-let gest = null, przesuw = null, spacja = false, ostatnio = 'jeszcze nic'; const historia = [], cofniete = [];
+let gest = null, przesuw = null, spacja = false, cofB = 0, ostatnio = 'jeszcze nic'; const historia = [], cofniete = [];
 function wpisz(u, v, po, t) {
   const i = idx(u, v), pr = mapa[i]; if (pr === po) return; mapa[i] = po; brudne = true; if (!ruch) return;
   if (po.length >= pr.length) spada.set(i, t); else if (okruchy.length < 120) for (let q = 0; q < 5; q++) okruchy.push({ t, u, v, z: pr.length - .6, a: Math.random() * 2 - 1, d: Math.random() * 2 - 1, b: K_[pr.at(-1)].b });
@@ -506,7 +506,7 @@ function naBiezaco() { if (!P || zegarS || !gest || !gest.wyslane) return; zegar
 const nazwaGestu = () => gest.teren ? (gest.teren > 0 ? 'usypano wzgórze' : 'wykopano dolinę') : gest.zd ? 'zdjęto klocki' : 'położono klocek ' + K_[wybrany].nazwa;
 function zeSceny(s, info) {
   if (!s) return; if (!s.kolumny) P.samo(naKolumny);
-  nazwa = String(s.nazwa || (s.mapa || {}).nazwa || 'Wyspa').slice(0, 60); const b = N, bok = bokSceny(s), inny = bok !== N; if (info.moja && !info.start && !inny) return guziki();
+  nazwa = String(s.nazwa || (s.mapa || {}).nazwa || 'Wyspa').slice(0, 60); const b = N, bok = bokSceny(s), inny = bok !== N, wstecz = (P.cofnietych || 0) > cofB; cofB = P.cofnietych || 0; if (info.moja && !info.start && !inny) return guziki();
   if (inny) { clearTimeout(zegarS); zegarS = 0; naBok(bok); } // mapa urosła albo zmalała, tu albo w innym oknie
   const m = naMape(s) || (info.start ? mapa : wyspa(START)), t = performance.now() / 1000, spadaja = ruch && !info.start && !info.calosc && !inny; let ile = 0;
   for (let i = 0; i < N * N; i++) {
@@ -515,7 +515,7 @@ function zeSceny(s, info) {
     if (spadaja && ile < 400) { if (po.length >= mapa[i].length) spada.set(i, t); } mapa[i] = po;
     if (inny && bok > b && ruch && !info.start) { const x = i % N, y = i / N | 0; if (x >= b || y >= b) spada.set(i, -(t + Math.hypot(Math.max(0, x - b), Math.max(0, y - b)) * .012)); } // nowy ląd wstaje od dawnego brzegu
   }
-  if (ile || inny || info.start) { policz(); brudne = true; if (!info.start && info.krok) ostatnio = (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + info.krok; if (samo && ustawiony) cala(true); stan(); } guziki();
+  if (ile || inny || info.start) { policz(); brudne = true; if (!info.start && info.krok) ostatnio = (info.kto && info.kto !== 'ja' ? info.kto + ': ' : '') + (wstecz ? 'cofnięte: ' : '') + info.krok; if (samo && ustawiony) cala(true); stan(); } guziki();
 }
 async function wejdzNaScene() {
   if (typeof jk === 'undefined' || !jk.praca) return;

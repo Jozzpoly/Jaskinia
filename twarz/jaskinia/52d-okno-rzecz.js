@@ -27,6 +27,8 @@ function oknoOf(o) {
   const znak = typeof o.znak === 'string' ? o.znak.slice(0, 600) : '';
   return { nazwa, opis: lstr(o.opis, 160), grupa: OKNO_GRUPY.includes(o.grupa) ? o.grupa : 'misc', zaznaczony: o.zaznaczony === true, znak };
 }
+/* three windows of one tool on three works said the same in their bars (Fable's hands, 24 Dec): a window that shows a work from the house is called as that work is */
+function nazwaPracyOkna(w) { const st = (w && w.st) || {}, p = st.zywa && !st.oglad ? ZYWE.get(st.zywa) : null; return lstr((p && p.dom && p.dom.nazwa) || (st.praca && st.praca.nazwa), 60) || null; }
 function oknoTyp(id, o) {
   const key = OKNO_PREF + id;
   let glyph = 't_przyrzad';
@@ -34,7 +36,7 @@ function oknoTyp(id, o) {
   else if (o.znak && /^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]{3,600}$/.test(o.znak)) { glyph = 'g_' + id; ICONS[glyph] = o.znak; }
   const stary = TYPES[key];
   TYPES[key] = { key, okno: id, oknoDef: o, group: o.grupa, name: o.nazwa, desc: o.opis, glyph, follows: o.zaznaczony, live: true, fill: true,
-    liveKey: () => [id], render: renderOknoRzecz, menu: oknoMenu, ctx: oknoNarzedziaCtx };
+    liveKey: () => [id], nazwa: nazwaPracyOkna, render: renderOknoRzecz, menu: oknoMenu, ctx: oknoNarzedziaCtx };
   return !stary || JSON.stringify(stary.oknoDef) !== JSON.stringify(o);
 }
 // the windows from the house known last time: their types exist before the layout is read, so nothing flashes as „unknown”
