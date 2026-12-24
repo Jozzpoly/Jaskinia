@@ -47,7 +47,7 @@ export function klientPracy(S) {
   function zamroz(x) { if (x !== null && typeof x === 'object' && !Object.isFrozen(x) && /^\[object (Object|Array)\]$/.test(Object.prototype.toString.call(x))) { Object.freeze(x); if (Array.isArray(x)) for (var i = 0; i < x.length; i++) { var e = x[i]; if (e !== null && typeof e === 'object' && !Object.isFrozen(e)) zamroz(e); } else for (var k in x) zamroz(x[k]); } return x; }
   function kopia(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
   // „jestem gotowy, można mnie pokazać”: zaraz po pierwszym rysowaniu; podmiana wersji w otwartym oknie czeka właśnie na to
-  var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1' }); }
+  var witam = false; function witaj(o) { if (witam) return; witam = true; jk.mow('hello', { name: (o && o.nazwa) || document.title || 'Okno', version: '1', umie: (o && o.umie) || [], programy: (o && o.programy) || [] }); }
   // stan to zwykły JSON: funkcja, data, Map albo liczba bez końca nie przejdzie przez granicę okna i nie wróci z pamięci, więc mówimy to od razu
   function sprawdz(k) {
     var v = this[k]; // nie drugi argument: data przychodzi w nim już jako napis
@@ -64,7 +64,7 @@ export function klientPracy(S) {
   jk.praca = function (o) {
     o = typeof o === 'string' ? { ktora: o } : o || {};
     // literówka w polu („poczatki”) inaczej przechodzi cicho i narzędzie startuje puste
-    var znam = ['nazwa', 'poczatek', 'opis', 'format', 'czyta', 'widok', 'ktora'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; });
+    var znam = ['nazwa', 'poczatek', 'opis', 'format', 'czyta', 'widok', 'ktora', 'umie', 'programy'], obce = Object.keys(o).filter(function (k) { return znam.indexOf(k) < 0; });
     if (obce.length) blad('jk.praca: nie znam pól: ' + obce.join(', ') + '; znam: ' + znam.join(', '));
     var P = { klucz: null, stan: null, nazwa: null, opis: {}, laczy: [], krokow: 0, cofnietych: 0 }, sl = [], w = 0, lot = 0, brudne = false, odnawia = false, powtorz = [], ktora = 0, wolno = true, spytam = 0, pytam = false, roznica = 0, od = {};
     P.teraz = function () { return Date.now() + roznica; }; // ta sama chwila dla wszystkich, którzy patrzą na scenę, choćby telefon się spieszył
@@ -133,6 +133,8 @@ export function klientPracy(S) {
     // Widok należy do okna, nie do pracy: kamera, zbliżenie, zaznaczenie. Drugie okno na tę samą pracę ma swój, wraca po odświeżeniu i nie jest krokiem.
     var zegarW = 0; P.widok = o.widok && typeof o.widok === 'object' ? kopia(o.widok) : {};
     P.patrz = function (x) { P.widok = Object.assign({}, P.widok, x); if (!zegarW) zegarW = setTimeout(function () { zegarW = 0; pyt('widok', { widok: P.widok }).catch(function () {}); }, 300); return P.widok; };
+    // Drugie okno na tę samą scenę, z innym spojrzeniem: oczami klikniętego mieszkańca, z podnośnika na drogę. Tylko zaraz po kliknięciu w tym oknie.
+    P.drugieOkno = function (widok, nazwa) { return pyt('drugie', { widok: widok || null, nazwa: nazwa || null }); };
     // Gdzie teraz jestem w tej pracy (kursor, postać): ulotne. Widzą to inne okna, urządzenia i ludzie, nic się nie zapisuje i nie robi kroków.
     var nasl = [], zegarT = 0, moje = null; P.obecni = [];
     function obecni() { nasl.slice().forEach(function (f) { try { f(P.obecni); } catch (x) { blad(x); } }); }

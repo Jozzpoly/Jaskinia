@@ -35,6 +35,7 @@ function smallData(v) {
    The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
    tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
+const liveHello = d => { const l = (x, n) => arr(x).filter(y => typeof y === 'string' && y.length < 50).slice(0, n); return { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: l(d.wants, 8), umie: l(d.umie, 12), programy: l(d.programy, 8) }; }; // what a tool says of itself: the same when it starts and when a new version takes its place (52d)
 function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 /* Which window he is in, no more. A game with its own address says it itself, so its word counts only while the mouse stands over its frame or the frame
    holds the keys: otherwise it could press keys in the windows bound with it. In his name (a write, a note, a link) it still never acts. */
@@ -155,12 +156,14 @@ addEventListener('message', ev => {
     return;
   }
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
+  if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
+  if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
+    e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -744,7 +747,7 @@ function guestHost() {
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look', 'export_file', 'praca', 'przejazd'],
+    umie: ['look', 'export_file', 'praca', 'przejazd', 'plik'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
@@ -962,6 +965,7 @@ async function readForGuestNow(o, path) {
   const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, credentials: guestPath(o.url) ? 'same-origin' : 'omit', cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += cost ? Number(cost[1]) : path.startsWith('/api/srodowisko/spis') ? 3000 : 50;
+  if (r.ok && path.startsWith('/api/srodowisko/bajty?')) return { typ: r.headers.get('content-type') || '', bajty: await r.arrayBuffer() };
   const d = await r.json().catch(() => null);
   if (!r.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || t('Miejsce odpowiedziało: {0}', r.status));
   return d;

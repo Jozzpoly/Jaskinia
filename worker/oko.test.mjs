@@ -130,9 +130,11 @@ test('OK5. narzędzie w oknie czyta słabszymi z dwóch par oczu: w oknie właś
   // ustawienia i kształty z okna działają; wszystko inne z okna jest zamknięte
   assert.equal((await pytanie('/api/srodowisko/ustawienia?nazwy=wyglad.jasnosc', 'jozz', gosc.id)).dane.ok, true);
   assert.equal((await pytanie('/api/srodowisko/ksztalty', 'jozz', gosc.id)).dane.ok, true);
-  for (const sciezka of ['/api/srodowisko/opis', '/co-tu-jest', '/api/srodowisko/gesty', '/api/srodowisko/wersja?id=' + tajny + '&akt=1', '/api/srodowisko/widok-w-chwili?widok=' + 'a'.repeat(26) + '&akt=1', '/rzeczy', '/api/srodowisko/bajty?rzecz=' + 'a'.repeat(26)]) {
+  for (const sciezka of ['/api/srodowisko/opis', '/co-tu-jest', '/api/srodowisko/gesty', '/api/srodowisko/wersja?id=' + tajny + '&akt=1', '/api/srodowisko/widok-w-chwili?widok=' + 'a'.repeat(26) + '&akt=1', '/rzeczy']) {
     assert.equal((await pytanie(sciezka, 'jozz', gosc.id)).status, 403, sciezka);
   }
+  // bajty pliku okno czyta od 24 XII 2026 (gra bierze model z domu), tymi samymi okularami: czego nie widzi, tego nie ma (biblioteki.test.mjs, BI5)
+  assert.equal((await pytanie('/api/srodowisko/bajty?rzecz=' + 'a'.repeat(26), 'jozz', gosc.id)).status, 404);
   // okno agenta widzi tyle, co agent; okno z gościem, którego nie ma, czyta jak zwiedzający, także u właściciela
   assert.deepEqual(nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a', gosc.id)), nazwy(await pytanie('/api/srodowisko/spis?rodzaj=projekt', 'agent-a')));
   for (const zly of ['z'.repeat(26), 'nie-id', jawny]) {

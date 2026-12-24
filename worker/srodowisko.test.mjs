@@ -7,7 +7,7 @@ import { sqlZNode } from './sql-node.mjs';
 import { Srodowisko } from './srodowisko.mjs';
 import { ziarna } from './ziarna.mjs';
 import { coTuJest, stronaRzeczy, stronaRodzaju, listaRzeczy, umowaOkna, opisDane } from './opis.mjs';
-import { obsluzSrodowisko, CSP_GOSCIA } from './srodowisko-http.mjs';
+import { obsluzSrodowisko, cspGoscia } from './srodowisko-http.mjs';
 
 let n = 0;
 const op = () => 'sprawdzian-' + String(++n).padStart(6, '0');
@@ -329,14 +329,14 @@ test('drzwi HTTP: tekst, dane, ruch i kod gościa z nagłówkiem piaskownicy', a
   const g = s.spis({ rodzaj: 'gosc/1' })[0];
   const kod = await zap('/gosc/' + g.cechy.kod);
   assert.equal(kod.status, 200);
-  assert.equal(kod.headers.get('content-security-policy'), CSP_GOSCIA);
+  const cspG = kod.headers.get('content-security-policy'); assert.equal(cspG, cspGoscia(new URL(kod.url || 'https://przyklad.test').origin));
   // klocki Jaskini (klocki-goscia.mjs): dom dokłada je do każdego wydanego kodu gościa, w tej samej piaskownicy
   const stronaGoscia = await kod.text();
   assert.match(stronaGoscia, /<style id="jaskinia-klocki" data-wersja="klocki\/1">/);
   // WebRTC zdjęte, zanim ruszy pierwszy skrypt gościa (klocki-goscia.mjs, bezWebRTC): Chromium nie zna webrtc 'block'
   assert.equal(stronaGoscia.indexOf('<script'), stronaGoscia.indexOf('<script id="jaskinia-bez-webrtc">'), 'pierwszy skrypt na stronie gościa zdejmuje WebRTC');
-  assert.match(CSP_GOSCIA, /^sandbox allow-scripts/);
-  assert.doesNotMatch(CSP_GOSCIA, /allow-same-origin/);
+  assert.match(cspG, /^sandbox allow-scripts/);
+  assert.doesNotMatch(cspG, /allow-same-origin/);
   assert.equal((await zap('/gosc/' + 'a'.repeat(64))).status, 404);
   // narzędzie w ramce (okno-goscia.mjs): dom odsyła je na stronę pośrednią, z której ramka nie wyjdzie poza ten jeden kod
   const wRamce = await zap('/gosc/' + g.cechy.kod, { naglowki: { 'sec-fetch-dest': 'iframe' } });

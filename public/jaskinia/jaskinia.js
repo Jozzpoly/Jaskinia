@@ -8288,6 +8288,7 @@ const EN = {
   'Ponów: {0}': 'Redo: {0}',
   'Cofnij: {0}': 'Undo: {0}',
   'Praca: {0}': 'Work: {0}',
+  'drugie okno otwiera tylko kliknięcie w tym oknie': 'a second window opens only after a click in this one',
   'Drugie okno na tę samą pracę': 'A second window on this work',
   'zmiana w jednym jest od razu w drugim': 'a change in one is at once in the other',
   'Nowa praca w tym oknie': 'A new work in this window',
@@ -8331,6 +8332,22 @@ const EN = {
   'kliknij, żeby zabrać ją temu oknu': 'click to take it back from this window',
   'tekst notatki: napis do 200 000 znaków': 'the text of a note: a string up to 200,000 characters',
   'notatka: co = wybierz | nowa | lista | czytaj | pisz': 'notatka: co = wybierz | nowa | lista | czytaj | pisz',
+  'nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB': 'nothing to leave here: one file may have at most 1.5 MB',
+  'pliki w domu zostawia właściciel': 'only the owner leaves files in the house',
+  'czekam na odpowiedź o poprzednim pliku': 'still waiting for the answer about the previous file',
+  'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who sees this work will see it, on a phone too, and the agents.',
+  'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.': 'Leave {0} in the house? Everyone who comes into Jaskinia will see it, on a phone too, and the agents.',
+  'dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz': 'the house did not say just now where this work lies; drop the file again in a moment',
+  'Plik zostaje tylko tutaj: {0}.': 'The file stays only here: {0}.',
+  'To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.': 'This window has just got a new version. Drop the file once more.',
+  'W domu zostało {0} z {1} plików: {2}': '{0} of {1} files stayed in the house: {2}',
+  'to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”': 'this window has asked three times in a minute and heard “no” three times',
+  'Zostaw w domu': 'Leave it in the house',
+  'zostaje tylko tutaj': 'it stays only here',
+  'w domu został plik z okna {0}: {1}': 'a file from the window {0} stays in the house: {1}',
+  'dom nie przyjął pliku: {0}': 'the house did not take the file: {0}',
+  'Wejdź teraz': 'Bring it in now',
+  'podaj identyfikator pliku z domu (plik/1, 26 znaków)': 'give the id of a file in the house (plik/1, 26 characters)',
   'Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.': 'There is a new version of this window; it comes in when you finish writing or playing here.',
   'nowa wersja nie powiedziała „hello” w {0} s': 'the new version did not say “hello” within {0} s',
   'okno {0}: nowa wersja z domu startuje obok': 'window {0}: a new version from the house starts beside it',
@@ -15141,6 +15158,7 @@ function smallData(v) {
    The browser remembers a hand for 5 s and does not say when it came. So once his hand is seen in another window (dotyk), the
    tool he left has to be touched again; what stays is a tool that lies about being touched in those few seconds. */
 function zPosredniej(e) { try { const u = new URL(e.frame.src); return u.origin === location.origin && /^\/gosc(-okno)?\//.test(u.pathname); } catch { return false; } }
+const liveHello = d => { const l = (x, n) => arr(x).filter(y => typeof y === 'string' && y.length < 50).slice(0, n); return { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: l(d.wants, 8), umie: l(d.umie, 12), programy: l(d.programy, 8) }; }; // what a tool says of itself: the same when it starts and when a new version takes its place (52d)
 function rekaWOknie(e) { return !!(e && e.frame && zPosredniej(e)) && !e.rekaGdzieIndziej && Date.now() - (e.rekaT || 0) < 2000; } // 2 s: the way from the word to the answer
 /* Which window he is in, no more. A game with its own address says it itself, so its word counts only while the mouse stands over its frame or the frame
    holds the keys: otherwise it could press keys in the windows bound with it. In his name (a write, a note, a link) it still never acts. */
@@ -15261,12 +15279,14 @@ addEventListener('message', ev => {
     return;
   }
   if (d.type === 'portret') { if (e.gosc) portretZOkna(e, d); return; } // the picture of a work, asked for a moment ago (52b-prace.js)
+  if (e.gosc && d.type === 'wgraj') { oknoWgraj(e, d); return; } // a file he dropped on the window, to stay in the house
+  if (e.gosc && d.type === 'read' && d.what === 'plik') { oknoPlik(e, d); return; } // a model, a picture, a sound that lies in the house (52d-okno-rzecz.js)
   if (e.gosc && !LIVE_SPEECH.includes(d.type) && (d.id !== undefined || GOSC_PYTANIA.includes(d.type))) { askHost(e, d); return; } // a guest's question goes to the window host
   const now = Date.now();
   if (d.type === 'hello') {
     const was = e.hello;
     e.helloT = now;
-    e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [], umie: Array.isArray(d.umie) ? d.umie.filter(x => typeof x === 'string').slice(0, 12) : [], programy: Array.isArray(d.programy) ? d.programy.filter(x => typeof x === 'string' && x.length < 50).slice(0, 8) : [] };
+    e.hello = liveHello(d);
     if (!was) { logEv(t('przyrząd {0} rozmawia z Jaskinią', liveName(e)), { przyrzad: e.hello.name }); rememberLive(e.url, liveName(e), null, e.gosc); } // the picker learns the lab's own name
     updateHead(e.id);
   } else if (d.type === 'state') {
@@ -15850,7 +15870,7 @@ function guestHost() {
     ktoCzyta: () => ({ uczestnik: miejsceJa === true ? { imie: null, rola: 'wlasciciel' } : null, maKlucz: miejsceJa === true }),
     pokolenie: GOSC_PISZE ? 3 : 2,
     czytania: ['spis', 'rzecz', 'ksztalty', 'ja', 'ustawienia'],
-    umie: ['look', 'export_file', 'praca', 'przejazd'],
+    umie: ['look', 'export_file', 'praca', 'przejazd', 'plik'],
     wolnoRuch: o => GOSC_PISZE && !!(o && o.gosc && o.gosc.umowa === 'okno/3'),
     wolnoSiedlisko: false,
     poZapisie: (o, w) => logEv(t('narzędzie „{0}” {1}', (o.gosc && o.gosc.nazwa) || '?', t(GOSC_ZROBILO[w && w.skutek] || 'zapisało w Miejscu')), { przyrzad: (o.gosc && o.gosc.nazwa) || null }),
@@ -16068,6 +16088,7 @@ async function readForGuestNow(o, path) {
   const r = await fetch(new URL(path, location.href).href, { headers: { accept: 'application/json', 'x-gosc': o.gosc.id }, credentials: guestPath(o.url) ? 'same-origin' : 'omit', cache: 'no-store', signal });
   const cost = /wiersze-czytane=(\d+)/.exec(r.headers.get('x-koszt') || '');
   guestRows += cost ? Number(cost[1]) : path.startsWith('/api/srodowisko/spis') ? 3000 : 50;
+  if (r.ok && path.startsWith('/api/srodowisko/bajty?')) return { typ: r.headers.get('content-type') || '', bajty: await r.arrayBuffer() };
   const d = await r.json().catch(() => null);
   if (!r.ok || !d || d.ok === false) throw new Error((d && (d.blad || d.error)) || t('Miejsce odpowiedziało: {0}', r.status));
   return d;
@@ -17192,6 +17213,59 @@ function oknoPowitaj(e, frame) {
     talk({ type: 'restore', state: s });
   });
 }
+/* a file of the house for the tool that asked (jk.plik): the bytes never change, so a window opened again asks for nothing. Four at a time: a game with
+   twenty models does not hold up the rest of the page */
+const OKNO_PLIKI = new Map(); let oknoPlikiLeci = 0, oknoPlikiWaga = 0; const oknoPlikiCzeka = [];
+function oknoPlikPamietaj(k, p) { // 60 MB at most, the oldest go first: a long evening with an agent who keeps bringing models only grew
+  OKNO_PLIKI.set(k, p); p.then(x => { p.waga = (x && x.bajty && x.bajty.byteLength) || 0; oknoPlikiWaga += p.waga; for (const [q, r] of OKNO_PLIKI) { if (oknoPlikiWaga <= 60e6) break; if (r !== p && r.waga) { OKNO_PLIKI.delete(q); oknoPlikiWaga -= r.waga; } } }, () => { if (OKNO_PLIKI.get(k) === p) OKNO_PLIKI.delete(k); });
+  return p;
+}
+async function oknoPlik(e, d) {
+  const id = typeof d.rzecz === 'string' && /^[0-9a-z]{26}$/.test(d.rzecz) ? d.rzecz : null, k = (e.gosc && e.gosc.id) + ':' + id; let o;
+  try {
+    if (!id) throw new Error(t('podaj identyfikator pliku z domu (plik/1, 26 znaków)'));
+    const p = OKNO_PLIKI.get(k) || oknoPlikPamietaj(k, oknoPlikWez(e, id));
+    o = { type: 'result', id: d.id, ok: true, data: await p };
+  } catch (err) { o = { type: 'result', id: d.id, ok: false, error: String(err && err.message || err) }; }
+  liveTalk(e, o);
+}
+async function oknoPlikWez(e, id) {
+  if (oknoPlikiLeci >= 4) await new Promise(ok => oknoPlikiCzeka.push(ok));
+  oknoPlikiLeci++; try { return await readForGuestNow({ gosc: e.gosc, url: e.url }, '/api/srodowisko/bajty?rzecz=' + id); } finally { oknoPlikiLeci--; const n = oknoPlikiCzeka.shift(); if (n) n(); }
+}
+/* What he drops on a tool's window may stay in the house: the phone, a friend and an agent see it too, and the scene keeps only its name (jk.wgraj). Jaskinia
+   asks him itself, each time, and says who will see it: the file lies where the work lies, and with no work in the house it lies in the open. A house that does
+   not say where the work lies keeps the file here: it must not end up in front of more people than the work. A guest of this page leaves nothing */
+const OKNO_WGRYWA = 1500000, oknoRozmiar = n => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1e6).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { maximumFractionDigits: 1 }) + ' MB');
+const oknoTypPliku = u8 => { const h16 = [...u8.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join(''), z = [['image/png', '89504e47'], ['image/jpeg', 'ffd8ff'], ['image/gif', '47494638'], ['audio/ogg', '4f676753'], ['audio/mpeg', '494433'], ['audio/mpeg', 'fffb']].find(x => h16.startsWith(x[1])); return z ? z[0] : h16.startsWith('52494646') ? ({ '57454250': 'image/webp', '57415645': 'audio/wav' }[h16.slice(16)] || 'application/octet-stream') : 'application/octet-stream'; };
+async function oknoWgraj(e, d) {
+  const ramka = e.frame, odp = (ok, x) => { if (e.frame === ramka) liveTalk(e, ok ? { type: 'result', id: d.id, ok: true, data: x } : { type: 'result', id: d.id, ok: false, error: String(x) }); }; // a newer version that came in meanwhile asked for nothing
+  const l = arr(d.pliki).slice(0, 12).map(p => (p && p.bajty instanceof ArrayBuffer && p.bajty.byteLength > 0 && p.bajty.byteLength <= OKNO_WGRYWA ? { nazwa: lstr(p.nazwa, 80) || t('plik'), u8: new Uint8Array(p.bajty) } : null)), ok = l.filter(Boolean);
+  if (!ok.length) { odp(false, t('nie ma czego zostawić: jeden plik ma najwyżej 1,5 MB')); return; }
+  if (miejsceJa !== true) { odp(false, t('pliki w domu zostawia właściciel')); return; }
+  if (e.wgrywa) { odp(false, t('czekam na odpowiedź o poprzednim pliku')); return; }
+  const nie = (e.wgrywaNie || []).filter(x => Date.now() - x < 60e3); if (nie.length >= 3) { odp(false, t('to okno pytało już trzy razy w minucie i trzy razy usłyszało „nie”')); return; } e.wgrywa = true; // a tool that keeps asking does not wear him out
+  const nazwy = ok.length === 1 ? '„' + ok[0].nazwa + '” (' + oknoRozmiar(ok[0].u8.length) + ')' : tn(ok.length, 'plik', 'pliki', 'plików') + ' (' + oknoRozmiar(ok.reduce((a, p) => a + p.u8.length, 0)) + ')';
+  try {
+    const p = ZYWE.get(e.zywa), praca = p && p.dom ? p.dom.id : null, gdzie = !praca ? {} : await fetch(new URL('/api/srodowisko/rzecz?id=' + praca, location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(r => (r.ok ? r.json() : null)).then(x => (x && x.rzecz ? { obszar: x.rzecz.obszar ?? null } : null)).catch(() => null);
+    if (!gdzie) { const powod = t('dom nie powiedział teraz, gdzie leży ta praca; upuść plik za chwilę jeszcze raz'); jtoast(t('Plik zostaje tylko tutaj: {0}.', powod), null, 9000); odp(false, powod); return; }
+    const tak = await new Promise(wynik => { askPop(oknoKotwica(oknoPunkt(e, d.x, d.y)), { title: typeOf(L.wins[e.id]).name, text: t(praca ? 'Zostawić {0} w domu? Zobaczy to każdy, kto widzi tę pracę, także na telefonie, i agenci.' : 'Zostawić {0} w domu? Zobaczy to każdy, kto wejdzie do Jaskini, także na telefonie, i agenci.', nazwy), ok: t('Zostaw w domu'), okClass: '', cancel: t('Nie'), zwloka: 700 }, () => wynik(true)); oknoPoZamknieciu(() => setTimeout(() => wynik(false), 0)); });
+    e.wgrywaNie = tak ? [] : [...nie, Date.now()]; if (!tak) { odp(false, t('zostaje tylko tutaj')); return; }
+    if (e.frame !== ramka) { jtoast(t('To okno dostało właśnie nową wersję. Upuść plik jeszcze raz.'), null, 8000); return; } // nobody is left to take the names of these files
+    const id = l.map(() => null); let ile = 0, powod = null;
+    for (const [i, q] of l.entries()) {
+      if (!q) continue;
+      try {
+        const op = uid('okno-plik-').replace(/[^A-Za-z0-9_-]/g, ''), typ = oknoTypPliku(q.u8), wyslij = async (sciezka, co) => { const r = await fetch(new URL(sciezka, location.href).href, { method: 'POST', cache: 'no-store', ...co, signal: AbortSignal.timeout(60000) }), x = await r.json().catch(() => null); if (!r.ok || !x || x.ok === false) throw new Error((x && (x.blad || x.error)) || r.status); return x; };
+        const z = await wyslij('/api/srodowisko/bajty?op=' + op + '-b', { headers: { 'content-type': 'application/octet-stream' }, body: q.u8 }), r = await wyslij('/api/srodowisko/ruch', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, co: 'poloz', rodzaj: 'plik/1', ...gdzie, cechy: { nazwa: q.nazwa, tresc: z.zapis, typ, rozmiar: q.u8.length } }) });
+        oknoPlikPamietaj((e.gosc && e.gosc.id) + ':' + r.rzecz, Promise.resolve({ typ, bajty: q.u8.buffer })); id[i] = r.rzecz; ile++;
+      } catch (err) { powod = String(err && err.message || err).slice(0, 160); break; } // what came in stays, and the tool hears which ones
+    }
+    if (ile) logEv(t('w domu został plik z okna {0}: {1}', typeOf(L.wins[e.id]).name, nazwy));
+    if (powod) jtoast(ile ? t('W domu zostało {0} z {1} plików: {2}', ile, ok.length, powod) : t('dom nie przyjął pliku: {0}', powod), null, 9000);
+    if (ile) odp(true, id); else odp(false, t('dom nie przyjął pliku: {0}', powod));
+  } catch (err) { odp(false, String(err && err.message || err).slice(0, 160)); } finally { e.wgrywa = false; focusGame(e.id); }
+}
 function oknoPas(e, tekst, guziki) {
   const p = e.okno.pas;
   if (!tekst) { p.hidden = true; p.replaceChildren(); return; }
@@ -17413,12 +17487,13 @@ document.addEventListener('jk:note', ev => {
    The new code starts hidden beside the old one, gets the kontekst and the state, and takes its place only when it says hello.
    No hello in 5 s, or an error first: the old one stays and the strip says so in one sentence. While he writes or plays in
    this window (the keyboard is in its frame), the swap waits. */
+const oknoZajete = e => !!e.wgrywa || (oknoMaKlawisze(e) && document.hasFocus()); // he writes or plays here, or his answer is on its way to this very version (oknoWgraj)
 function oknoPodmien(e, g) {
   if (!e.okno || LIVE.get(e.id) !== e) return;
   if (e.okno.nowa && e.okno.nowa.url === g.url) return;
   if (e.okno.nowa) oknoPorzuc(e, null);
-  if (oknoMaKlawisze(e) && document.hasFocus()) {
-    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.')); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoMaKlawisze(e) && document.hasFocus()) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
+  if (oknoZajete(e)) {
+    if (!e.okno.czeka) { e.okno.czeka = g; oknoPas(e, t('Jest nowa wersja tego okna; wejdzie, gdy skończysz tu pisać albo grać.'), [h('button', { class: 'jk-tb', type: 'button', text: t('Wejdź teraz'), onclick: () => { const n = e.okno.czeka; if (!n) return; e.okno.czeka = null; e.okno.klawiszePo = true; oknoPodmien(e, n); } })]); const spr = () => { if (LIVE.get(e.id) !== e || !e.okno.czeka) return; if (oknoZajete(e)) { setTimeout(spr, 500); return; } const g2 = e.okno.czeka; e.okno.czeka = null; oknoPodmien(e, g2); }; setTimeout(spr, 500); }
     else e.okno.czeka = g;
     return;
   }
@@ -17457,7 +17532,8 @@ addEventListener('message', ev => {
       const wolno = (d.type === 'read' && d.what === 'projekt')
         || (d.type === 'notatka' && (d.co === 'lista' || d.co === 'czytaj'))
         || d.type === 'narzedzia';
-      if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
+      if (d.type === 'read' && d.what === 'plik') oknoPlik(e2, d); // a game draws its first picture from its models
+      else if (d.type === 'praca' && ['otworz', 'stan', 'kroki'].includes(d.co)) zywaWiadomosc(e2, d); // it may read the work it will hold
       else if (d.type === 'praca' && d.co === 'zmien') (n.praca ||= []).push(d); // and what it writes at its start waits with it
       else if (wolno) oknoWiadomosc(e2, d);
       else if (d.id !== undefined) liveTalk(e2, { type: 'result', id: d.id, ok: false, error: t('to okno jeszcze nie weszło na miejsce poprzedniej wersji; zapytaj po hello') });
@@ -17474,8 +17550,9 @@ function oknoWejdz(e, n, d) {
   // the new version's tools and note subscription, staged while it waited hidden, come in with it; the old one's go
   e.okno.narzedzia = n.narzedzia || null; e.okno.narzKlucz = n.narzKlucz || ''; e.okno.notatka = 'notatka' in n ? n.notatka : null; if (oknoZazn && oknoZazn.e === e) oknoZazn = null; updateHead(e.id);
   guestHosts.delete(e);
-  e.hello = { name: lstr(d.name, 60) || t('bez nazwy'), version: lstr(d.version, 40), wants: Array.isArray(d.wants) ? d.wants.filter(x => typeof x === 'string').slice(0, 8) : [] }; e.helloT = Date.now();
+  e.hello = liveHello(d); e.helloT = Date.now();
   const st = L.wins[e.id]?.st; if (st) st.url = n.url;
+  if (e.okno.klawiszePo) { e.okno.klawiszePo = false; focusGame(e.id); } // he asked for it in the middle of a game: the keys go back to it
   e.okno.ostatniaPodmiana = Math.round(performance.now() - n.t0);
   zywaPoPodmianie(e, n.praca);
   oknoPas(e, null);
@@ -17836,6 +17913,11 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
+    else if (d.co === 'drugie') { // one click, one window
+      const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null;
+      if (e0.zywa !== p.klucz || !rekaWOknie(e) || e0.drugieReka === e.rekaT) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie'));
+      else { e0.drugieReka = e.rekaT; odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
+    }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));
@@ -18549,11 +18631,13 @@ function zywaInneOkna(id, p) {
 }
 /* One more window of the same tool on the same work, with a look of its own (Jozz, 16 Oct: „jedna gra w wielu oknach, ale każde okno inna
    kamera/perspektywa”). A game that knows a camera (hello, umie: ['kamera']) stands there as one: it has no car of its own on the ground, films the
-   one from the window beside, and his keys lead that car from both */
-function zywaDrugie(id, kamera = false) {
-  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null; if (phone) return zywaObok(id, w.type, zywaStOkna(w, p)); // one window at a time there: the second one waits in the bar
+   one from the window beside, and his keys lead that car from both. A tool may ask for it itself, right after his click in it (p.drugieOkno): the same scene
+   through the eyes of the one he clicked, or a car on the stand beside the car on the road (24 Dec) */
+function zywaDrugie(id, kamera = false, o = {}) {
+  const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null;
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
-  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}) }); if (kamera) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + t('kamera'); // the camera has an angle of its own: from where he drives he sees already
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}) }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
+  if (phone) { updateHead(nid); return nid; } // one window at a time there: the second one has the whole screen, the first one waits in the bar
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
   return nid;
