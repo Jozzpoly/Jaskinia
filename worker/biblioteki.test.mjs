@@ -30,15 +30,15 @@ test('BI1. każda nazwa prowadzi do pliku, który jest, a w pliku jest to, co m�
   assert.match(readFileSync(P('/klocki/LICENCJE.txt'), 'utf8'), /three\.js[\s\S]*MIT[\s\S]*box3d\.js[\s\S]*MIT/i); assert.match(readFileSync(P('/_headers'), 'utf8'), /\n\/klocki\/\*\r?\n(  .*\r?\n)*  Access-Control-Allow-Origin: \*/, 'bez tego piaskownica nie wpuści modułu');
 });
 test('BI2. mapę importu dostaje tylko narzędzie, które bierze bibliotekę, i tylko z tym, co bierze; reszta ani bajtu', () => {
-  for (const n of readdirSync(P('/narzedzia'))) { const g = P(`/narzedzia/${n}/guest.html`); if (existsSync(g)) assert.equal(mapaBibliotek(readFileSync(g, 'utf8')), '', n); }
   const mapa = (h) => { const m = mapaBibliotek(h); return m ? Object.keys(JSON.parse(m.replace(/<[^>]*>/g, '')).imports) : null; };
+  for (const n of readdirSync(P('/narzedzia'))) { const g = P(`/narzedzia/${n}/guest.html`); if (existsSync(g)) assert.deepEqual(mapa(readFileSync(g, 'utf8')), n === 'zejscie' ? ['jaskinia/mieszkancy'] : null, n); }
   assert.deepEqual(mapa(`<script type="module">import * as THREE from 'three';</script>`), ['three']); assert.deepEqual(mapa('<p>three wise men, box3d</p>'), null);
   assert.deepEqual(mapa(`import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"`), ['three/addons/loaders/GLTFLoader.js', 'three']); assert.deepEqual(mapa('const B = await import(`box3d`)'), ['box3d']);
   assert.equal(mapa(`<script type="importmap">{"imports":{"three":"data:text/javascript,1"}}</script><script type="module">import 'three'</script>`), null, 'własna mapa zostaje jego');
 });
 test('BI3. piaskownica: skrypt tylko z wymienionych plików, żadnego folderu, gwiazdki ani adresu poza domem; reszta zamknięta jak była', () => {
   const c = Object.fromEntries(cspGoscia('https://dom.test').split('; ').map((x) => [x.split(' ')[0], x.split(' ').slice(1)]));
-  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 8 && PLIKI_BIBLIOTEK.every((p) => p === '/jaskinia/modele.mjs' || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
+  assert.deepEqual(c['script-src'], ["'unsafe-inline'", "'unsafe-eval'", ...PLIKI_BIBLIOTEK.map((p) => 'https://dom.test' + p)]); assert.ok(PLIKI_BIBLIOTEK.length < 8 && PLIKI_BIBLIOTEK.every((p) => ['/jaskinia/modele.mjs', '/jaskinia/mieszkancy.mjs'].includes(p) || /^\/klocki\/[a-z0-9.-]+\.mjs$/.test(p)));
   assert.deepEqual([c['default-src'], c['connect-src'], c['worker-src'], c['img-src'], c['frame-src'], c['form-action'], c['base-uri'], c.sandbox], [["'none'"], ['data:', 'blob:'], ['blob:'], ['data:', 'blob:'], ["'none'"], ["'none'"], ["'none'"], ['allow-scripts', 'allow-pointer-lock']]);
 });
 test('BI4. mapa stoi przed pierwszym modułem i przed klockami, a strona wychodzi z nagłówkiem na własny adres', () => {

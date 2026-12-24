@@ -486,6 +486,8 @@ export class Srodowisko {
       rzecz: (id, o = {}) => cel.rzecz(id, { ...o, dla: kto }),
       rzeczyWiele: (ids, o = {}) => cel.rzeczyWiele(ids, { ...o, dla: kto }),
       slowaPrzy: (id, o = {}) => cel.slowaPrzy(id, { ...o, dla: kto }),
+      reakcjeDla: (ids, o = {}) => cel.reakcjeDla(ids, { ...o, dla: kto }),
+      statystykiKanalow: (ids, o = {}) => cel.statystykiKanalow(ids, { ...o, dla: kto }),
       // Dawna wersja niesie obszar, w którym rzecz WTEDY leżała. Dzisiejsza widoczność nie wystarcza: rzecz
       // przeniesiona z obszaru zamkniętego do jawnego inaczej publikowałaby całą swoją przeszłość przy okazji
       // przeniesienia, a publikacja ma być świadomym gestem (znalezisko Fable, atak na tę granicę, 17 XI 2026).
@@ -846,12 +848,88 @@ export class Srodowisko {
     return lista;
   }
 
-  // Najnowsze słowa przy rzeczy, w kolejności, w jakiej padły. wskazujaNa oddaje pierwsze 50 odniesień, więc rozmowa ze stu słów pokazywała
-  // pod swoim linkiem początek zamiast końca (druga linia, 23 XII 2026).
-  slowaPrzy(id, { dla = undefined, ile = 40 } = {}) {
+  // Najnowsze słowa przy rzeczy albo kanale, w kolejności, w jakiej padły. Idzie po indeksie odniesienia_cel_cecha (cel, cecha)
+  // zamiast skanować wszystkie słowa w domu. Bez zMetadanymi oddaje samą listę (jak dotąd dla strony rzeczy); z zMetadanymi
+  // wspiera kursor starszeOd (id słowa, oczami czytającego), po (akt) i odfiltrowanie reakcji bez zjadania limitu strony.
+  slowaPrzy(id, { dla = undefined, ile = 40, starszeOd = null, po = null, bezReakcji = false, zMetadanymi = false } = {}) {
+    const limit = Math.max(1, Math.min(200, Number.isInteger(ile) && ile > 0 ? ile : 40));
     const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
-    return this.q(`SELECT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono DESC, r.id DESC LIMIT ?`, id, ...par, ile)
-      .map((x) => this._zWiersza(x)).reverse();
+    const dod = [];
+    const dodPar = [];
+    if (starszeOd !== null && starszeOd !== undefined) {
+      const k = typeof starszeOd === 'string' && ID.test(starszeOd) ? this.rzecz(starszeOd, { dla }) : null;
+      if (!k || k.rodzaj !== 'slowo/1') return zMetadanymi ? { blad: 'starsze_od: nie ma takiego słowa', status: 400 } : [];
+      const wK = this.q(`SELECT utworzono FROM rzeczy WHERE id = ?`, starszeOd)[0];
+      if (!wK) return zMetadanymi ? { blad: 'starsze_od: nie ma takiego słowa', status: 400 } : [];
+      dod.push(`(r.utworzono < ? OR (r.utworzono = ? AND r.id < ?))`);
+      dodPar.push(wK.utworzono, wK.utworzono, starszeOd);
+    }
+    if (Number.isInteger(po)) {
+      dod.push(`r.akt > ?`);
+      dodPar.push(po);
+    }
+    if (bezReakcji) {
+      dod.push(`COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1`);
+    }
+    const wszystkieWar = [...war, ...dod];
+    const pobrane = this.q(
+      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0${wszystkieWar.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono DESC, r.id DESC LIMIT ?`,
+      id, ...par, ...dodPar, zMetadanymi ? limit + 1 : limit,
+    );
+    const wiecej = zMetadanymi && pobrane.length > limit;
+    const slowa = (wiecej ? pobrane.slice(0, limit) : pobrane).map((x) => this._zWiersza(x)).reverse();
+    if (!zMetadanymi) return slowa;
+    return { slowa, wiecej, ...(wiecej && slowa.length ? { dalej: { starsze_od: slowa[0].id } } : {}) };
+  }
+
+  // Reakcje (slowo/1 z reakcja: true) dla wskazanych słów, oczami czytającego, po indeksie odniesienia_cel_cecha.
+  reakcjeDla(ids, { dla = undefined, limit = 500 } = {}) {
+    const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 250);
+    if (!lista.length) return [];
+    const max = Math.max(1, Math.min(1000, Number.isInteger(limit) && limit > 0 ? limit : 500));
+    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
+    return this.q(
+      `SELECT DISTINCT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'odpowiada_na' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) = 1${war.map((x) => ' AND ' + x).join('')} ORDER BY r.utworzono ASC, r.id ASC LIMIT ?`,
+      JSON.stringify(lista), ...par, max,
+    ).map((x) => this._zWiersza(x));
+  }
+
+  // Liczba słów (bez reakcji i bez odłożonych) oraz najnowsze słowo dla listy kanałów/rzeczy, oczami czytającego.
+  // Porcjowane po 200 id (sufit 1000), więc >199 kanałów nie gubi ani ogona listy, ani rozmowy „Wszyscy”.
+  statystykiKanalow(ids, { dla = undefined } = {}) {
+    const lista = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 1000);
+    const wynik = Object.fromEntries(lista.map((id) => [id, { ile_slow: 0, ostatnie: null }]));
+    if (!lista.length) return wynik;
+    const { war, par } = dla === undefined ? { war: [], par: [] } : this._warunekWidac(dla);
+    const filtr = war.map((x) => ' AND ' + x).join('');
+    for (let i = 0; i < lista.length; i += 200) {
+      const porcja = lista.slice(i, i + 200);
+      for (const w of this.q(
+        `SELECT o.cel AS cel, COUNT(DISTINCT r.id) AS ile FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cecha = 'dotyczy' AND o.cel IN (SELECT value FROM json_each(?)) AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} GROUP BY o.cel`,
+        JSON.stringify(porcja), ...par,
+      )) {
+        if (wynik[w.cel]) wynik[w.cel].ile_slow = Number(w.ile) || 0;
+      }
+    }
+    for (const id of lista) {
+      if (!wynik[id].ile_slow) continue;
+      const ost = this.q(
+        `SELECT r.*, z.tresc FROM odniesienia o JOIN rzeczy r ON r.id = o.od JOIN zapisy z ON z.id = r.zapis WHERE o.cel = ? AND o.cecha = 'dotyczy' AND r.rodzaj = 'slowo/1' AND r.odlozone = 0 AND COALESCE(json_extract(z.tresc, '$.cechy.reakcja'), 0) != 1${filtr} ORDER BY r.utworzono DESC, r.id DESC LIMIT 1`,
+        id, ...par,
+      )[0];
+      if (!ost) continue;
+      const rz = this._zWiersza(ost);
+      const t = String(rz.cechy.tresc || '').replace(/\s+/g, ' ').trim();
+      wynik[id].ostatnie = {
+        id: rz.id,
+        akt: rz.wersja,
+        utworzyl: rz.utworzyl,
+        ...(typeof rz.cechy.od === 'string' && rz.cechy.od ? { od: rz.cechy.od } : {}),
+        utworzono: rz.utworzono,
+        tresc: t.length > 160 ? t.slice(0, 159) + '…' : t,
+      };
+    }
+    return wynik;
   }
 
   ksztalty() {
