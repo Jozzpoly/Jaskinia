@@ -100,8 +100,9 @@ const wyniki = []; const ok = (n, c, d) => { wyniki.push(c); console.log((c ? 'T
 
   // F. menu kafla ma „Nowy projekt…”
   const f0 = await kafel('Combat Lab') || await kafel('Combat'); await p.mouse.click(f0[0], f0[1], { button: 'right' }); await p.waitForTimeout(500);
+  await p.locator('.jk-menu .mi').filter({ hasText: 'Więcej…' }).first().click(); await p.waitForTimeout(400); // od 24 XII pierwszy ekran menu ma to, po co się tu klika
   const menu = await p.evaluate(() => [...document.querySelectorAll('.jk-menu .lbl, .jk-menu button, .jk-menu [role=menuitem]')].map(e => e.textContent.trim()).join(' | '));
-  ok('F1 menu kafla ma „Nowy projekt…”', /Nowy projekt…/.test(menu), menu.slice(0, 200));
+  ok('F1 menu kafla ma „Nowy projekt…” pod „Więcej…”', /Nowy projekt…/.test(menu), menu.slice(0, 200));
   await p.keyboard.press('Escape');
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 200));
   console.log(`${wyniki.filter(Boolean).length}/${wyniki.length}`);
