@@ -281,7 +281,7 @@ async function zywaWiadomosc(e, d) {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaPatrzOpis(e0)); return; }
       if (d.scena !== null && d.scena !== undefined) { odp(true, { ...zywaOpis(await zywaScena(e0, d.scena, e.frame)), okno: e.id }); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
-      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidok(zywaWidokKlucz(e0, p)) }); // okno: the name others see this window under (praca-obecni)
+      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidokWez(e0, p) }); // okno: the name others see this window under (praca-obecni)
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
       return;
     }
@@ -305,7 +305,7 @@ async function zywaWiadomosc(e, d) {
       if (e0.zywa !== p.klucz) { odp(false, t('to okno nie trzyma takiej pracy')); return; } // a panel looks at the work of another tool and says nothing of its parts
       zywaPola(p, zywaNarz(e0), d); odp(true, { opis: p.opis }); for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); // the sliders of the new numbers stand beside the ride at once
     }
-    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
+    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidokZapisz(e0, p, x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
     else if (d.co === 'drugie') {
       const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null;

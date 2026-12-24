@@ -18527,7 +18527,7 @@ async function zywaWiadomosc(e, d) {
       if (d.ktora === 'pod-reka') { if (!guestPath(e0.url)) throw new Error(t('na cudze prace patrzy tylko okno z tego domu')); /* a page from elsewhere could carry them away */ e0.zywaPatrzy = true; odp(true, zywaPatrzOpis(e0)); return; }
       if (d.scena !== null && d.scena !== undefined) { odp(true, { ...zywaOpis(await zywaScena(e0, d.scena, e.frame)), okno: e.id }); return; }
       await czyjaGra(e0, d); const p = await zywaOtworz(e0, d);
-      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidok(zywaWidokKlucz(e0, p)) }); // okno: the name others see this window under (praca-obecni)
+      odp(true, { ...zywaOpis(p), okno: e.id, widok: zywaWidokWez(e0, p) }); // okno: the name others see this window under (praca-obecni)
       if (L.focus === e.id) zywaFokus(e.id); else if (!zywaReka || p.klucz === zywaOstatnia) zywaFokus(e.id, true); // after a reload the panel looks where it looked
       return;
     }
@@ -18551,7 +18551,7 @@ async function zywaWiadomosc(e, d) {
       if (e0.zywa !== p.klucz) { odp(false, t('to okno nie trzyma takiej pracy')); return; } // a panel looks at the work of another tool and says nothing of its parts
       zywaPola(p, zywaNarz(e0), d); odp(true, { opis: p.opis }); for (const x of LIVE.values()) if (x.zywaPatrzy && zywaNaCo(x) === p) zywaPokaz(x); // the sliders of the new numbers stand beside the ride at once
     }
-    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
+    else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidokZapisz(e0, p, x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
     else if (d.co === 'drugie') {
       const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null;
@@ -19147,12 +19147,23 @@ const zywaCzytaOkno = (e, d) => new Set([...arr(d && d.czyta), d && d.format, ..
 const zywaUmie = (e, d, praca) => (praca.gosc === zywaNarz(e) && !(praca.format && zywaCzytaOkno(e, d).size && !zywaCzytaOkno(e, d).has(praca.format))) || (!!praca.format && zywaCzytaOkno(e, d).has(praca.format));
 /* how a window looks at its scene: the camera, the thing in hand. It stays in this browser, for the layout goes to his other devices and a phone
    must not turn the camera on the desk (nor make a conflict of two layouts out of it: the phone in the trial of 23 Dec) */
+/* <widok-pracy> (worker/praca-zywa-okna.test.mjs, WP1) */
+/* A link opens a new window every time, and the window of a guest goes with the page, so a look kept only under the window's name was lost with it (24 Dec: a guest
+   flew, pressed F5 and stood at the start again). The last look on a work is kept beside, for as long as somebody may be coming back to it: who comes tomorrow
+   starts anew. A second window, opened to build or to film, has a look of its own and does not speak for the work */
+const ZYWA_WIDOK_MS = 45 * 60000, zywaWidokPracy = (e, p) => 'praca:' + ((p.dom || p.zrodlo || {}).id || p.klucz) + ':' + ((e.gosc || {}).id || '-');
+function zywaWidokZapisz(e, p, x) { zywaWidok(zywaWidokKlucz(e, p), x); if (!e.zywaPatrzy && !x.drugie && x.kamera !== true) zywaWidok(zywaWidokPracy(e, p), { t: Date.now(), w: x }); }
+function zywaWidokWez(e, p) {
+  const tu = zywaWidok(zywaWidokKlucz(e, p)); if (tu || e.zywaPatrzy) return tu;
+  const x = zywaWidok(zywaWidokPracy(e, p)); return x && zywaGrupa(x.w) && Date.now() - x.t < ZYWA_WIDOK_MS && Date.now() >= x.t ? x.w : null;
+}
 let zywaWidoki = null;
 function zywaWidok(k, x) {
   if (!zywaWidoki) { try { zywaWidoki = JSON.parse(localStorage.getItem('jaskinia:widoki') || '{}') || {}; } catch { zywaWidoki = {}; } } if (x === undefined) return zywaWidoki[k] || null;
-  delete zywaWidoki[k]; zywaWidoki[k] = x; const l = Object.keys(zywaWidoki); for (const s of l.slice(0, Math.max(0, l.length - 80))) delete zywaWidoki[s];
+  delete zywaWidoki[k]; zywaWidoki[k] = x; const l = Object.keys(zywaWidoki); for (const s of l.slice(0, Math.max(0, l.length - 120))) delete zywaWidoki[s];
   try { localStorage.setItem('jaskinia:widoki', JSON.stringify(zywaWidoki)); } catch { /* full or forbidden: the look lasts as long as the page */ } return x;
 }
+/* </widok-pracy> */
 /* what tools say of the parts: each says its own, the tool the work opens in by itself has the first word, and all of it stays when they close */
 function zywaOpisz(p, gosc, opis) {
   const k = gosc || '-'; if (opis && typeof opis === 'object' && Object.keys(opis).length) p.opisy = { ...(p.opisy || {}), [k]: opis };
@@ -19280,7 +19291,7 @@ function zywaInneOkna(id, p) {
 function zywaDrugie(id, kamera = false, o = {}) {
   const e = LIVE.get(id), w = L.wins[id], p = e && ZYWE.get(e.zywa); if (!p) return null;
   const widok = okno => okno + ':' + ((e.gosc || {}).id || '-'), nid = zywaObok(id, w.type, { ...zywaStOkna(w, p), razem: undefined }); if (!nid) return null;
-  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}) }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
+  zywaWidok(widok(nid), { ...(zywaWidok(widok(id)) || {}), ...(kamera ? { kamera: true, kat: undefined } : {}), ...(o.widok || {}), drugie: true }); if (kamera || o.nazwa) L.wins[nid].title = winTitle(id).replace(/ · .*$/, '') + ' · ' + (o.nazwa || t('kamera')); // the camera has an angle of its own: from where he drives he sees already
   if (phone) { updateHead(nid); return nid; } // one window at a time there: the second one has the whole screen, the first one waits in the bar
   zywaDwaObok(id, nid, 0.485); focusWin(kamera ? id : nid);
   if (kamera) zywaWiaz(id, nid, t('Obok stoi druga kamera na to samo auto: ciągnij, żeby ją obrócić. Klawisze prowadzą auto z obu okien.'), null);
