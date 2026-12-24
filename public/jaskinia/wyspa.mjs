@@ -39,6 +39,8 @@ export function czytajMape(st) {
   }
   return { n, gr, gs, na, rz, mury, od };
 }
+// mały ląd na wypadek, gdy dom nie zna żadnej mapy: trawa, plaża i kilka drzew
+export const WYSEPKA = { format: 'mapa-klockow/2', rozmiar: 16, pora: 11, kolumny: Object.fromEntries(Array.from({ length: 256 }, (_, i) => { const x = i % 16, y = i >> 4, r = Math.hypot(x - 7.5, y - 7.5); return [x + ',' + y, r > 7 ? 'pw' : r > 5.4 ? 'pp' : 'zzt' + (r > 4 && (x * 5 + y * 3) % 7 === 0 ? 'li'[(x + y) % 2] : '')]; })) };
 export const naMape = (mapa, u, v) => [(u - (mapa.n - 1) / 2) * BOK, (v - (mapa.n - 1) / 2) * BOK];
 // wysokość ziemi w metrach prosto z klocków: stopnie z gładkim brzegiem, a za wyspą dno
 export function wysokoscMapy(mapa, x, z) {
@@ -69,7 +71,7 @@ function szaraFaktura() { const c = document.createElement('canvas'), g = c.getC
 // obraz: Twój WebGLRenderer, gdy chcesz ten sam ton i te same cienie co w innych grach. ksztalt(gestosc, tarcie, rodzaj: 'grunt' | 'mur' | 'rzecz') → b3ShapeDef: Twoje filtry zderzeń; bez niego domyślne
 export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = null } = {}) {
   const jk = globalThis.jk, grupa = new THREE.Group(), wys = new Float32Array(POLE * POLE), sluchacze = new Set(), A = new THREE.Color(), B = new THREE.Color(), kier = new THREE.Vector3(0, 1, 0), stoja = new Map(), geo = {}; scena.add(grupa);
-  let mapa = null, znak = '', kratka = 5, pol = 300, start = { x: 0, z: 0, kat: 0 }, ziemia = null, faktura = null, grunt = null, gruntDane = null, praca = null, zyja = null, idMapy = null, wlasna = null, godzina = 12, zegar = 0;
+  let mapa = null, znak = '', kratka = 5, pol = 300, start = { x: 0, z: 0, kat: 0 }, ziemia = null, faktura = null, grunt = null, gruntDane = null, praca = null, zyja = null, idMapy = null, wlasna = null, godzina = 12, zegar = 1, inna = true;
   if (obraz) { obraz.shadowMap.enabled = true; obraz.shadowMap.type = THREE.PCFSoftShadowMap; obraz.toneMapping = THREE.ACESFilmicToneMapping; obraz.toneMappingExposure = 1.12; }
   const slonce = new THREE.DirectionalLight('#fff', 3), niebo = new THREE.HemisphereLight('#fff', '#b08d6c', 1); slonce.castShadow = true; Object.assign(slonce.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 }); slonce.shadow.mapSize.set(2048, 2048); slonce.shadow.bias = -0.0004; slonce.shadow.normalBias = 0.03; grupa.add(slonce, slonce.target, niebo); scena.fog = new THREE.Fog('#dbe6e6', 70, 330);
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { gora: { value: new THREE.Color() }, dol: { value: new THREE.Color() }, slon: { value: new THREE.Vector3() }, blask: { value: new THREE.Color() } },
@@ -116,16 +118,17 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
 
   /* mapa z klocków: wchodzi, gdy naprawdę jest inna; true, gdy się zmieniła */
   function zmien(st) {
-    const nowa = czytajMape(st || {}), z = JSON.stringify([nowa.n, nowa.od, ...nowa.gr, nowa.na.join(''), [...nowa.rz.keys()], nowa.mury]); if (z === znak) return false; const pierwsza = !mapa || mapa.n !== nowa.n; znak = z; mapa = nowa; policz(); rysujZiemie(); if (pierwsza) { for (const x of stoja.values()) zdejmij(x); stoja.clear(); start = gdzieStart(mapa); }
+    const nowa = czytajMape(st || {}), z = JSON.stringify([nowa.n, nowa.od, ...nowa.gr, nowa.na.join(''), [...nowa.rz.keys()], nowa.mury]); if (z === znak) return false; const pierwsza = inna || mapa.n !== nowa.n; inna = false; znak = z; mapa = nowa; policz(); rysujZiemie(); start = gdzieStart(mapa); if (pierwsza) { for (const x of stoja.values()) zdejmij(x); stoja.clear(); }
     postawGrunt(); postawRzeczy(); if (Number.isFinite(+(st || {}).pora) && !zyja) ustawPore(+st.pora); for (const f of sluchacze) f(pierwsza); return true;
   }
   async function otworz(id) { // żywa: co ktoś postawi w edytorze, jest tu od razu
-    if (id === idMapy) return; idMapy = id; if (praca && praca.zamknij) praca.zamknij(); praca = zyja = null; const m = await jk.praca({ scena: id }); if (idMapy !== id) return; praca = m; zyja = zycie(m); zmien(m.stan); m.na((st) => { if (idMapy === id) zmien(st); });
+    if (id === idMapy) return; idMapy = id; if (praca && praca.zamknij) praca.zamknij(); praca = zyja = null; let m; try { m = await jk.praca({ scena: id }); } catch (e) { if (idMapy === id) idMapy = null; throw e; } if (idMapy !== id) { if (m.zamknij) m.zamknij(); return; } praca = m; zyja = zycie(m); inna = true; znak = ''; zmien(m.stan); m.na((st) => { if (idMapy === id) zmien(st); });
   }
   const mapyDomu = async () => { const d = await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' }).catch(() => null); return ((d && d.rzeczy) || []).filter((x) => x.cechy && x.cechy.format === 'mapa-klockow/2').slice(0, 40); };
   let gra = null; const wybrana = (s) => (s && s.swiat && /^[0-9a-z]{26}$/.test(s.swiat.mapa || '') ? s.swiat.mapa : null);
   async function zPracy(p) { // p: praca Twojej gry; mapa stoi w niej jako swiat.mapa, więc każdy, kto ją otworzy, stoi na tej samej wyspie
-    gra = p; p.na((s) => { const id = wybrana(s); if (id && id !== idMapy) otworz(id).catch(() => {}); }); const id = wybrana(p.stan) || ((await mapyDomu())[0] || {}).id; if (id) await otworz(id); return W;
+    gra = p; p.na((s) => { const id = wybrana(s); if (id && id !== idMapy) otworz(id).catch(() => {}); }); const id = wybrana(p.stan); if (id) await otworz(id).catch(() => {}); if (!mapa) for (const m of (await mapyDomu()).slice(0, 3)) if (!mapa) await otworz(m.id).catch(() => {});
+    if (!mapa) zmien(WYSEPKA); return W; // dom bez żadnej mapy też ma grunt pod nogami
   }
   async function wybierz(x, y) {
     const l = await mapyDomu(), w = await jk.pytaj('menu', { x, y, pozycje: [{ head: 'Na której mapie' }, ...l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }))] }).catch(() => null), m = w && l.find((q) => q.id === w.wybrane); if (!m) return null;
@@ -135,7 +138,7 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   function klatka(dt = 0, { kamera = null, cel = null } = {}) {
     if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal && b.b3Body_IsAwake(x.c)) { const q = b.b3Body_GetRotation(x.c); x.o.position.copy(b.b3Body_GetPosition(x.c)); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); x.ruszone = true; }
     const sr = cel || (kamera && kamera.position); if (sr) { slonce.position.copy(sr).addScaledVector(kier, 60); slonce.target.position.copy(sr); } if (kamera) { kopula.position.copy(kamera.position); const w = Math.max(0, kamera.position.y - 14); scena.fog.near = 70 + w * 1.6; scena.fog.far = Math.min(1500, 330 + w * 7); } // im wyżej, tym dalej widać
-    if ((zegar += dt) < 0.4 && zegar !== dt) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, l = noc && sr ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(sr), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
+    if ((zegar += dt) < 0.4) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, l = noc && sr ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(sr), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
     matSwieci.emissiveIntensity = noc ? 3.2 : 0.35; zarowki.forEach((z, i) => { z.intensity = l[i] ? 34 : 0; if (l[i]) l[i][1].o.localToWorld(z.position.set(0, 3, 0)); });
   }
   ustawPore(12);

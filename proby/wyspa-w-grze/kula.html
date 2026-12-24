@@ -22,7 +22,7 @@ function postaw(gdzie) { // kula od nowa: na starcie albo tam, gdzie była
   s.density = 1; s.baseMaterial = { ...s.baseMaterial, friction: 1, restitution: 0.25 }; kula = b.b3CreateBody(swiat, d); b.b3CreateSphereShape(kula, s, { center: { x: 0, y: 0, z: 0 }, radius: k.promien }); wyglad.scale.setScalar(k.promien); wyglad.material.color.set(k.barwa);
 }
 const zPracy = () => { const z = JSON.stringify(p.stan.kula); if (z !== znak) { postaw(kula ? b.b3Body_GetPosition(kula) : null); znak = z; } };
-zPracy(); p.na(zPracy); W.naZmiane((inna) => { if (inna) postaw(); }); // suwak zmienia kulę w locie; inna mapa to nowy start
+zPracy(); p.na(zPracy); W.naZmiane((inna) => { const q = b.b3Body_GetPosition(kula), y = W.teren(q.x, q.z) + p.stan.kula.promien; if (inna) postaw(); else if (q.y < y) postaw({ x: q.x, y, z: q.z }); }); // suwak zmienia kulę w locie; inna mapa to nowy start, a klocek postawiony pod kulą ją podnosi
 
 const wcisniete = new Set(), rzut = (a, c) => (wcisniete.has(a) ? 1 : 0) - (wcisniete.has(c) ? 1 : 0);
 addEventListener('keydown', (e) => { wcisniete.add(e.code); if (e.code === 'KeyR') postaw(); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', (e) => wcisniete.delete(e.code)); addEventListener('blur', () => wcisniete.clear());

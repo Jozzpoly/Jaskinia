@@ -7,7 +7,7 @@ import { BIBLIOTEKI, mapaBibliotek } from './biblioteki.mjs';
 const P = (s) => new URL('../public' + s, import.meta.url).href;
 registerHooks({ resolve: (n, k, dalej) => (BIBLIOTEKI[n] ? { url: P(BIBLIOTEKI[n]), shortCircuit: true } : dalej(n, k)) }); // ta sama mapa nazw, którą dostaje strona narzędzia
 const plotno = { fillRect() {}, set fillStyle(x) {} }; globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => plotno }) };
-const { wyspa, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
+const { wyspa, WYSEPKA, czytajMape, wysokoscMapy, naCzymStoi, gdzieStart, naMape, BOK, PIETRO, WODA } = await import(P('/jaskinia/wyspa.mjs')), THREE = await import(P('/klocki/three-0.180.0.mjs'));
 
 // mała wymyślona mapa: 12 na 12, trawa na dwóch klockach ziemi; przez środek rzeka (jeden klocek piasku pod wodą), nad nią most w poziomie drogi
 const N = 12, mapka = (d = () => null) => { const k = {}; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) k[x + ',' + y] = d(x, y) ?? (x === 6 ? 'pw' : 'zzt'); return { format: 'mapa-klockow/2', rozmiar: N, kolumny: k }; };
@@ -38,6 +38,17 @@ test('WY5. z fizyką: kula leży na tym, co widać, a drzewo śpi, dopóki nic g
   const b = await (await import(P(BIBLIOTEKI.box3d))).default(), d = b.b3DefaultWorldDef(); d.gravity = { x: 0, y: -10, z: 0 }; const swiat = b.b3CreateWorld(d), W = wyspa({ scena: new THREE.Scene(), b, swiat }); W.zmien(mapka((x, y) => (x === 2 && y === 2 ? 'zztl' : null)));
   const [x, z] = W.naMape(9, 3), c = b.b3DefaultBodyDef(); c.type = b.b3BodyType.b3_dynamicBody; c.position = { x, y: 8, z }; const kula = b.b3CreateBody(swiat, c); b.b3CreateSphereShape(kula, b.b3DefaultShapeDef(), { center: { x: 0, y: 0, z: 0 }, radius: 0.5 });
   for (let i = 0; i < 300; i++) b.b3World_Step(swiat, 1 / 60, 4); const q = b.b3Body_GetPosition(kula); assert.ok(Math.abs(q.y - 0.5 - W.teren(q.x, q.z)) < 0.08, `kula ${q.y}, ziemia ${W.teren(q.x, q.z)}`); assert.equal(b.b3Body_IsAwake(W.rzeczy[0].c), false); W.zwolnij();
+});
+test('WY7. mapa z pracy: wybrana, a gdy jej nie ma albo się nie otwiera, pierwsza, którą zna dom; dom bez map daje wysepkę; inna mapa to nowy start', async () => {
+  const dawne = globalThis.jk, ma = (stan) => { const s = new Set(); return { stan, kiedy: {}, teraz: () => 0, na: (f) => s.add(f), nowy(x) { this.stan = x; for (const f of s) f(x); }, zamknij() { this.zamkniete = true; } }; }, A = '0'.repeat(25) + 'a', B = '0'.repeat(25) + 'b', C = '0'.repeat(25) + 'c';
+  const domy = (mapy, spis) => ({ praca: async ({ scena }) => { if (!mapy[scena]) throw new Error('nie ma'); return mapy[scena]; }, pytaj: async (co) => (co === 'read' ? { rzeczy: spis.map((id) => ({ id, cechy: { format: 'mapa-klockow/2', nazwa: id } })) } : { wybrane: B }) });
+  try {
+    const mapy = { [A]: ma({ ...mapka(), start: [2.5, 2.5, 0] }), [B]: ma({ ...mapka(), start: [9.5, 9.5, 0] }) }, p = ma({ swiat: { mapa: C } }); p.zmien = (n, f) => { const s = structuredClone(p.stan); f(s); p.nowy(s); }; globalThis.jk = domy(mapy, [A, B]);
+    const W = await wyspa({ scena: new THREE.Scene() }).zPracy(p); assert.equal(W.praca, mapy[A], 'wybranej nie ma, więc pierwsza znana'); const s0 = W.start, inne = []; W.naZmiane((x) => inne.push(x));
+    assert.equal(await W.wybierz(1, 1), B); await new Promise((r) => setTimeout(r, 5)); assert.equal(p.stan.swiat.mapa, B); assert.equal(W.praca, mapy[B]); assert.ok(mapy[A].zamkniete); assert.deepEqual(inne, [true]); assert.notDeepEqual(W.start, s0, 'ta sama wielkość, a mapa inna');
+    mapy[B].nowy(mapka((x, y) => (x === 3 && y === 3 ? 'zztl' : null))); assert.deepEqual(inne, [true, false]); assert.equal(W.rzeczy.length, 1);
+    globalThis.jk = domy({}, []); const pusty = await wyspa({ scena: new THREE.Scene() }).zPracy(ma({})); assert.equal(pusty.mapa.n, WYSEPKA.rozmiar); assert.ok(pusty.teren(pusty.start.x, pusty.start.z) > WODA + 1 && pusty.rzeczy.length > 3);
+  } finally { globalThis.jk = dawne; }
 });
 test('WY6. strona, która bierze wyspę, dostaje w mapie importu wszystko, czego wyspa używa', () => {
   const m = JSON.parse(mapaBibliotek("<script type=module>import { wyspa } from 'jaskinia/wyspa';</script>").replace(/<[^>]*>/g, '')).imports;
