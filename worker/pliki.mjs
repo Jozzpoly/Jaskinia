@@ -22,6 +22,11 @@ export const NAJWIECEJ_BAJTOW_NA_DOBE = 50 * 1024 * 1024; // nowe bajty plików 
 // zamknie wgrywania pozostałym, a wszyscy razem nie zamkną go właścicielowi.
 export const NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE = 25 * 1024 * 1024;
 export const NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
+// Osobna dobowa pula dla dużych stanów prac (>64 KB, siedlisko/1.stan_zapis): częste wersje dużej mapy nie mogą
+// zamknąć właścicielowi ani agentom wgrywania obrazów, fontów i kodu narzędzi (druga linia Fable'a i Opusa Code, B1).
+export const NAJWIECEJ_BAJTOW_STANU_NA_DOBE = 50 * 1024 * 1024;
+export const NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE = 25 * 1024 * 1024;
+export const NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE = 10 * 1024 * 1024;
 // Typy z zamkniętej listy. Strony i obrazy, które mogą nieść skrypt (text/html, image/svg+xml), nie są plikami:
 // kod wchodzi jako gość, w piaskownicy.
 export const TYPY_PLIKOW = {

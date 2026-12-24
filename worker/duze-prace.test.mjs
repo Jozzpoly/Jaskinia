@@ -6,6 +6,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { postaw } from '../tools/dom-u-siebie.mjs';
 import { uczestnik, lacznik } from '../public/praca-wspolna.mjs';
+import { NAJWIECEJ_BAJTOW_STANU_NA_DOBE } from './pliki.mjs';
 
 const dom = await postaw({ port: 0, katalog: null, siec: false });
 after(() => dom.zamknij());
@@ -33,9 +34,10 @@ const ruch = async (kto, c) => {
   assert.equal(o.ok, true, JSON.stringify(o));
   return o;
 };
-const wgrajBajty = async (kto, dane, typ = 'application/json') => {
+const wgrajBajty = async (kto, dane, typ = 'application/json', pula = '') => {
   const u8 = dane instanceof Uint8Array ? dane : new TextEncoder().encode(typeof dane === 'string' ? dane : JSON.stringify(dane));
-  const o = await fetch(dom.adres + '/api/srodowisko/bajty?op=' + op(), {
+  const q = (pula ? 'pula=' + encodeURIComponent(pula) + '&' : '') + 'op=' + op();
+  const o = await fetch(dom.adres + '/api/srodowisko/bajty?' + q, {
     method: 'POST',
     headers: { ...H[kto], 'content-type': typ },
     body: u8,
@@ -66,14 +68,14 @@ const pokoj = (id) => dom.obiekt('praca:' + id);
 const rzecz = async (id, kto = 'jozz') => (await api(kto, '/api/srodowisko/rzecz?id=' + id)).rzecz;
 
 let nrOkna = 0;
-function okno(kto, id) {
+function okno(kto, id, na = {}) {
   const k = 'duze' + String(++nrOkna).padStart(4, '0');
   const u = uczestnik({ k });
   const X = { k, u };
   X.l = lacznik({
     k, u,
     gniazdo: () => new WebSocket(dom.adres.replace('http', 'ws') + '/api/praca/' + id, { headers: H[kto] }),
-    na: {},
+    na,
   });
   X.zmien = (f, nazwa = 'ruch') => {
     const s = structuredClone(u.stan);
@@ -370,5 +372,87 @@ test('DP8. po odmowie domu pusty pokój rośnie z odstępem budzika do godziny (
     assert.equal(budziki.length, przed, 'po duza: true pokój nie budzi się w pętli');
   } finally {
     P.dom = orgDom; P.budzik = orgBudzik; P.teraz = orgTeraz;
+  }
+});
+
+test('DP9. osobna pula stanów (pula=stan), ochrona przed plikami binarnymi, cisza 2 min dla >256 KB i jawny punkt_blad (druga linia Fable’a, B1)', async () => {
+  // 1. Plik binarny (np. PNG) nie wejdzie przez pula=stan
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const zlyBin = await wgrajBajty('jozz', png, 'image/png', 'stan');
+  assert.equal(zlyBin.status, 400, JSON.stringify(zlyBin));
+  assert.match(zlyBin.blad, /pula=stan/);
+
+  // 2. Ciężka scena (>256 KB) dostaje 2-minutową ciszę automatycznych wersji w domu (120000 ms), mała zostaje przy 20 s
+  const ciezka = duzaMapa('ciężka', 260); // ~350 KB
+  const bC = await wgrajBajty('jozz', ciezka, 'application/json', 'stan');
+  assert.equal(bC.status, 200, JSON.stringify(bC));
+  assert.ok(bC.rozmiar > 262144, 'scena testowa > 256 KB: ' + bC.rozmiar);
+  const w = await ruch('jozz', {
+    co: 'poloz', rodzaj: 'siedlisko/1', obszar: wspolny,
+    cechy: { nazwa: 'Ciężka Pula', gosc, format: 'mapa/1', stan_zapis: bC.zapis, stan_rozmiar: bC.rozmiar },
+  });
+
+  const punkty = [];
+  const A = okno('jozz', w.rzecz, { punkt: (d) => punkty.push(d) });
+  const rdzen = dom.obiekt('dom').m.rdzen;
+  const kluczStanu = 'bajty-stan:' + new Date(rdzen.teraz()).toISOString().slice(0, 10);
+  const orgLicznik = rdzen.meta(kluczStanu);
+  try {
+    await A.wszedl();
+    const P = pokoj(w.rzecz).m.pokoj;
+    assert.equal(P._ciszaPunktu(), 120000, 'praca >256 KB ma 2-minutową ciszę automatycznych wersji');
+
+    // 3. Wyczerpanie puli dużych stanów zatrzymuje pula=stan (429), ale NIE zamyka zwykłych plików ani kodu gości!
+    rdzen.ustawMeta(kluczStanu, String(NAJWIECEJ_BAJTOW_STANU_NA_DOBE - 10));
+    const ponadStan = await wgrajBajty('jozz', { nowy: 'stan-ponad-limit-'.repeat(4) }, 'application/json', 'stan');
+    assert.equal(ponadStan.status, 429, JSON.stringify(ponadStan));
+    assert.match(ponadStan.blad, /dużych stanów prac/);
+    assert.match(ponadStan.blad, /osobna od plików i kodu/);
+
+    const zwyklyPlik = await wgrajBajty('jozz', new Uint8Array(600000).fill(7), 'image/png');
+    assert.equal(zwyklyPlik.status, 200, 'zwykły 600 KB plik wchodzi mimo pełnej puli stanów: ' + JSON.stringify(zwyklyPlik));
+
+    const kodResp = await fetch(dom.adres + '/api/srodowisko/kod?op=' + op(), {
+      method: 'POST',
+      headers: { ...H.jozz, 'content-type': 'text/html' },
+      body: '<!doctype html><title>test</title><p>ok</p>',
+    });
+    assert.equal(kodResp.status, 200, 'kod gościa wchodzi mimo pełnej puli stanów');
+
+    // 4. Gdy PokojPracy dostaje 429 przy zapisie wersji w domu, zgłasza błąd otwartym oknom i GET /api/praca/<id>
+    A.zmien((s) => { s.slonce.moc = 13; }, 'jaśniejsze słońce');
+    await az(() => !A.u.czeka && P.p.stan.slonce.moc === 13, 'zmiana weszła do pokoju');
+
+    const nieudany = await P.punkt();
+    assert.equal(nieudany.ok, false);
+    assert.match(nieudany.powod, /dużych stanów prac|dobowa granica/);
+
+    await az(() => punkty.some((d) => typeof d.blad === 'string' && /dużych stanów prac|dobowa granica/.test(d.blad)), 'otwarte okno dostało powód nieudanej wersji');
+
+    const stanPrzedZapisem = await api('jozz', '/api/praca/' + w.rzecz);
+    assert.equal(stanPrzedZapisem.ok, true);
+    assert.match(stanPrzedZapisem.punkt_blad || '', /dużych stanów prac|dobowa granica/, 'GET /api/praca/<id> ujawnia punkt_blad');
+
+    // Po zapisie trwałości pokoju błąd wersji w domu dalej jest widoczny dla nowego okna (jestes.punkt_blad)
+    P.sprobujZapisac();
+    let weszloZBlad = null;
+    const B = okno('jozz', w.rzecz, { wszedl: (d) => { weszloZBlad = d.punkt_blad || null; } });
+    try {
+      await B.wszedl();
+      assert.match(weszloZBlad || '', /dużych stanów prac|dobowa granica/, 'nowe okno widzi punkt_blad przy wejściu');
+    } finally {
+      B.wyjdz();
+    }
+
+    // 5. Po odblokowaniu puli udany punkt() czyści punkt_blad i wysyła nową wersję
+    rdzen.ustawMeta(kluczStanu, '0');
+    const udany = await P.punkt();
+    assert.equal(udany.ok, true, JSON.stringify(udany));
+    await az(() => punkty.some((d) => !d.blad && !('trwale' in d) && d.wersja === udany.wersja), 'okno dostało potwierdzenie nowej wersji');
+    const poNaprawie = await api('jozz', '/api/praca/' + w.rzecz);
+    assert.equal(poNaprawie.punkt_blad, undefined, 'po udanej wersji punkt_blad znika');
+  } finally {
+    rdzen.ustawMeta(kluczStanu, orgLicznik == null ? '0' : String(orgLicznik));
+    A.wyjdz();
   }
 });

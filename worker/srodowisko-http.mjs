@@ -517,7 +517,8 @@ export async function obsluzSrodowisko(s, request, { podglad = false, kluczProbn
     if (sciezka === '/api/srodowisko/bajty') {
       const dlugosc = Number(request.headers.get('content-length'));
       if (Number.isFinite(dlugosc) && dlugosc > NAJWIEKSZY_PLIK) return json({ ok: false, status: 413, blad: `plik ma ${dlugosc} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma` });
-      return json(await s.bajty(kto, new Uint8Array(await request.arrayBuffer()), { op: p.get('op'), slad }));
+      const pula = p.get('pula') === 'stan' ? 'stan' : 'pliki';
+      return json(await s.bajty(kto, new Uint8Array(await request.arrayBuffer()), { op: p.get('op'), slad, pula }));
     }
     if (sciezka === '/api/srodowisko/kod') {
       const kod = await cialoTekstem(request);

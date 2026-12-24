@@ -55,7 +55,7 @@ async function zywaPoslij(p, { okno = null, zegnaj = false, sama = false, przywr
       const u8 = new TextEncoder().encode(JSON.stringify(stan));
       let rb = null;
       for (let i = 0; i < (zegnaj ? 1 : 2) && !rb; i++) {
-        try { rb = await fetch(new URL('/api/srodowisko/bajty?op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
+        try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(op + '-b'), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: u8, signal: AbortSignal.timeout(20000) }); } catch { rb = null; }
       }
       if (!rb || rb.status >= 500) return siec;
       const db = (await rb.json().catch(() => null)) || {};

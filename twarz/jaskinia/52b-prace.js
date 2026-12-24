@@ -514,7 +514,7 @@ async function zostawRaz(e, { nazwa, jakoNowa } = {}) {
     const u8 = new TextEncoder().encode(JSON.stringify(j.stan));
     const opB = 'jk-pb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     let rb;
-    try { rb = await fetch(new URL('/api/srodowisko/bajty?op=' + encodeURIComponent(opB), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: u8 }); }
+    try { rb = await fetch(new URL('/api/srodowisko/bajty?pula=stan&op=' + encodeURIComponent(opB), location.href).href, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: u8 }); }
     catch { return { ok: false, powod: t('nie ma połączenia z domem; to, co zbudowałeś, zostaje w tej przeglądarce') }; }
     const db = (await rb.json().catch(() => null)) || {};
     if (rb.status < 200 || rb.status > 299 || db.ok === false || typeof db.zapis !== 'string') return { ok: false, powod: t('Dom nie przyjął bajtów pracy: {0}', String(db.blad || rb.status).slice(0, 160)) };

@@ -1437,6 +1437,8 @@ const EN = {
   ' (z tego urządzenia)': ' (from this device)',
   'Dom nie przyjął pracy: {0}': 'The house did not take the work: {0}',
   'Dom nie przyjął bajtów pracy: {0}': 'The house did not take the work bytes: {0}',
+  '{0}: wersja w domu nie powstała — {1}': '{0}: version in the house was not saved — {1}',
+  'Wersja w domu czeka: {0}': 'House version waiting: {0}',
   'losowanie: {0}': 'by chance: {0}',
   'zestaw {0} odłożony': 'set {0} kept',
   'cztery okna otwiera tylko kliknięcie w tym panelu': 'only a click in this panel opens four windows',

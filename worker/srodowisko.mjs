@@ -20,7 +20,7 @@ import { poprawneImie, skrot } from './miejsce.mjs';
 import { PRZEDROSTEK_GOSCIA } from './klucze.mjs';
 import { opKlienta } from './ksztalty.mjs';
 import { sprawdzUstawienie, POKRETLO_ZESTAWOW } from './ustawienia.mjs';
-import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
+import { sprawdzPlik, wolnoWskazacBajty, naBase64, zBase64, rozmiarZBase64, stanZBajtow, NAJWIEKSZY_PLIK, NAJWIECEJ_BAJTOW_NA_DOBE, NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE, NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE } from './pliki.mjs';
 import { sprawdzOko } from './oko.mjs';
 
 export const SRODOWISKO = 'srodowisko-1';
@@ -2677,18 +2677,24 @@ export class Srodowisko {
   // Sam zapis niczego nie otwiera: bajty wychodzą drzwiami tylko przez rzecz, którą czytający widzi, a rzecz może
   // wskazać zapis tylko wtedy, gdy piszący sam go wgrał albo widzi plik, który go niesie (worker/pliki.mjs). Akt zapisu
   // bajtów jest w jądrze prywatny: w dzienniku widzą go właściciel i ten, kto wgrał.
-  async bajty(kto, u8, { op, slad = null } = {}) {
+  async bajty(kto, u8, { op, slad = null, pula = 'pliki' } = {}) {
     const rola = this.rola(kto);
     if (rola === 'zwiedzajacy') return blad(401, this.powodBrakuPrawa(kto, 'do zapisania pliku'));
     if (kto === AUTOMAT) return blad(403, `imię ${AUTOMAT} jest zastrzeżone dla samego środowiska`);
     if (!(u8 instanceof Uint8Array) || u8.length === 0) return blad(400, 'ciało żądania: bajty pliku');
     if (u8.length > NAJWIEKSZY_PLIK) return blad(413, `plik ma ${u8.length} bajtów, a jeden plik może mieć najwyżej ${NAJWIEKSZY_PLIK}; magazynu na większe rzeczy jeszcze nie ma`);
     if (!opKlienta(op)) return blad(400, 'op: w adresie, ?op=<8 do 100 znaków z [A-Za-z0-9_-]>');
+    const czyStan = pula === 'stan';
+    if (czyStan) {
+      // Pula stanów przyjmuje wyłącznie poprawny JSON siedliska: nikt nie obejdzie nią limitu obrazów ani plików binarnych.
+      const spr = stanZBajtow(u8);
+      if (!spr.ok) return blad(400, 'pula=stan przyjmuje tylko poprawny stan JSON: ' + spr.blad);
+    }
     return this._wKolejce(async () => {
       const tresc = naBase64(u8);
       const przyg = await this.r.przygotujZapis({ rodzaj: 'bajty/1', tresc, prywatne: true });
       if (!przyg.ok) return przyg;
-      const g = this._granicaBajtow(kto, rola, przyg.id, u8.length);
+      const g = this._granicaBajtow(kto, rola, przyg.id, u8.length, czyStan ? 'stan' : 'pliki');
       if (!g.ok) return g;
       const w = await this.r.wykonaj(kto, { op: op + '.bajty', co: 'zapisz', rodzaj: 'bajty/1', tresc, prywatne: true }, { slad });
       if (!w.ok) return w;
@@ -2697,20 +2703,25 @@ export class Srodowisko {
     });
   }
 
-  // Dobowe granice bajtów, wspólne dla plików (bajty/1) i kodu gości (kod/1): bezpiecznik zapisów liczy wiersze, a jeden
-  // wiersz z plikiem albo z kodem waży tyle, co tysiące zwykłych. Liczą się tylko NOWE zapisy: te same bajty wysłane drugi
-  // raz niczego w magazynie nie dokładają, a liczone pozwalały jednemu agentowi tym samym plikiem pod nowymi op zamknąć
-  // wgrywanie całemu Miejscu do północy (niezależny atak, 18 XI 2026). Trzy granice: całe Miejsce, wszyscy poza
-  // właścicielem razem (połowa, więc właściciel zawsze ma swoją część) i każdy z nich z osobna. Oddaje liczniki, którym
-  // _doliczBajty dolicza rozmiar dopiero po zapisie, który naprawdę coś dołożył.
-  _granicaBajtow(kto, rola, idZapisu, rozmiar) {
-    const dzien = 'bajty:' + new Date(this.r.teraz()).toISOString().slice(0, 10);
-    const liczniki = [[dzien, NAJWIECEJ_BAJTOW_NA_DOBE, 'to Miejsce przyjęło dziś']];
-    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE, 'wgrałeś dziś']);
+  // Dobowe granice bajtów: osobne dla plików/kodu gości (pula 'pliki') oraz dla dużych stanów prac (pula 'stan'),
+  // żeby częste wersje dużej mapy nie zamykały wgrywania obrazów, fontów i narzędzi. Liczą się tylko NOWE zapisy:
+  // te same bajty wysłane drugi raz niczego w magazynie nie dokładają. Trzy granice w każdej puli: całe Miejsce,
+  // wszyscy poza właścicielem razem (połowa) i każdy z nich z osobna.
+  _granicaBajtow(kto, rola, idZapisu, rozmiar, pula = 'pliki') {
+    const czyStan = pula === 'stan';
+    const data = new Date(this.r.teraz()).toISOString().slice(0, 10);
+    const dzien = (czyStan ? 'bajty-stan:' : 'bajty:') + data;
+    const limM = czyStan ? NAJWIECEJ_BAJTOW_STANU_NA_DOBE : NAJWIECEJ_BAJTOW_NA_DOBE;
+    const limI = czyStan ? NAJWIECEJ_BAJTOW_STANU_INNYCH_NA_DOBE : NAJWIECEJ_BAJTOW_INNYCH_NA_DOBE;
+    const limU = czyStan ? NAJWIECEJ_BAJTOW_STANU_UCZESTNIKA_NA_DOBE : NAJWIECEJ_BAJTOW_UCZESTNIKA_NA_DOBE;
+    const czego = czyStan ? 'dużych stanów prac' : 'nowych plików i kodu gości';
+    const dopisek = czyStan ? ' (osobna od plików i kodu)' : '';
+    const liczniki = [[dzien, limM, 'to Miejsce przyjęło dziś']];
+    if (rola !== 'wlasciciel') liczniki.push([dzien + ':inni', limI, 'uczestnicy poza właścicielem wgrali dziś razem'], [dzien + ':' + kto, limU, 'wgrałeś dziś']);
     if (!this._maZapis(idZapisu)) {
       for (const [klucz, granica, zdanie] of liczniki) {
         const jest = Number(this.r.meta(klucz)) || 0;
-        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów nowych plików i kodu gości; dobowa granica to ${granica} i chroni magazyn, wraca o północy czasu UTC`);
+        if (jest + rozmiar > granica) return blad(429, `${zdanie} ${jest} bajtów ${czego}; dobowa granica to ${granica} i chroni magazyn${dopisek}, wraca o północy czasu UTC`);
       }
     }
     return { ok: true, liczniki };
