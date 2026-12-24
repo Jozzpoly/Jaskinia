@@ -27,7 +27,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const k4 = await kafel('ReflexBrain');
   await p.mouse.click(k4.sens[0], k4.sens[1], { button: 'right' }); await p.waitForTimeout(400);
   const menu = await p.evaluate(() => [...document.querySelectorAll('.jk-menu')].filter(e => e.offsetWidth).map(e => e.innerText.replace(/\s+/g, ' ')).join(' | '));
-  ok('A4 prawy klik na kaflu gry: menu projektu (Karta, Zagraj obok, Zostaw słowo)', /Zagraj w nowym oknie obok/.test(menu) && /Zostaw słowo/.test(menu), menu.slice(0, 120));
+  ok('A4 prawy klik na kaflu gry: menu projektu (Karta, Zagraj obok, Powiedz agentom)', /Zagraj w nowym oknie obok/.test(menu) && /Powiedz agentom/.test(menu), menu.slice(0, 120));
   await p.keyboard.press('Escape');
   ok('Z bez błędów strony', bledy.length === 0, bledy.join(' / ').slice(0, 200));
   console.log(`${wyn.filter(Boolean).length}/${wyn.length}`);

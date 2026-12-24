@@ -98,7 +98,7 @@ function slowoOpt(mod, zp, inst, ids, at) {
   return { dotyczy: p.dotyczy, nazwy: p.nazwy, przy: mod.slowo.napisPrzy(p.nazwy), pominiete: p.pominiete.length ? p.pominiete.join(', ') : '', dolozOko, at };
 }
 /* Ctrl+. nad Przestrzenią (kursor albo fokus w jej oknie): zawsze to samo okno słowa (R2, 15 XII: Muse raz dostał stare okno
-   „To mnie uwiera”); przy zaznaczonych, a bez zaznaczenia przy widoku; okno staje przy kursorze */
+   „Powiedz agentom”); przy zaznaczonych, a bez zaznaczenia przy widoku; okno staje przy kursorze */
 function przSlowoZKlawisza() {
   for (const [id, p] of PRZ) {
     const a = p.inst && p.inst.api, box = p.box;

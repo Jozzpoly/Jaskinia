@@ -5301,9 +5301,10 @@ function kv2(k, v) { return h('div', { class: 'kv2' }, h('span', { class: 'k', t
 /* A browser that never came in through the owner's door (public/index.html asks the same). Since 24 Dec 2026 strangers come here from the page with the games, and the first
    thing they read on a card was an agent's note to agents: „OWNER PRODUCT FAIL”. For them it is folded, not gone. */
 const obcy = () => { if (UI.wlasciciel) return false; try { return !localStorage.getItem('jaskinia:dom'); } catch { return true; } }; // UI.wlasciciel: the door has just said it is him (50-shell.js), in a browser that does not know it yet
-function stateNote(r) {
-  const n = stateNoteEl(r);
-  return n && obcy() ? h('details', { class: 'snote-g' }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
+// zwin: a project's card keeps it folded for him too: its place, open, is the window „Stan według repo”, and until 24 Dec the tab „Projekt” showed the same English shorthand twice
+function stateNote(r, zwin) {
+  const n = stateNoteEl(r), o = obcy();
+  return n && (zwin || o) ? h('details', { class: 'snote-g', 'data-obcy': o && !zwin ? '1' : null }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
 }
 function stateNoteEl(r) {
   const st = r.state; if (!st) return null;
@@ -5685,7 +5686,7 @@ function repoView(r) {
   const finds = r.findings || [];
   const nowPanel = h('div', { class: 'grid2 nowp' },
     h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
-      r.state ? stateNote(r) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
+      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
     h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
       h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }),
       finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));
@@ -6759,6 +6760,9 @@ const EN = {
   'Rozmowa: nic nowego do Ciebie': 'Talk: nothing new for you', 'Rozmowa: 1 nowe słowo do Ciebie, od {0}': 'Talk: 1 new word for you, from {0}', 'Rozmowa: nowe słowa do Ciebie: {0}, ostatnie od {1}': 'Talk: new words for you: {0}, the latest from {1}',
   '{0} do Ciebie: {1}': '{0} to you: {1}', 'Nowe słowa do Ciebie: {0}. Ostatnie od {1}: {2}': 'New words for you: {0}. The latest from {1}: {2}',
   'nowe słowa do Ciebie: {0}': 'new words for you: {0}', 'wszystko, co mówią do Ciebie agenci, w jednym oknie': 'everything agents say to you, in one window', 'o co agenci proszą i co proponują': 'what agents ask for and what they propose',
+  'Powiedz agentom: słowo przypięte do tego, na co patrzysz (Ctrl+.)': 'Tell the agents: a word pinned to what you are looking at (Ctrl+.)', 'Powiedz agentom…': 'Tell the agents…', 'słowo przypięte do tego, na co patrzysz': 'a word pinned to what you are looking at',
+  'Powiedz agentom o tym, co tu działa (w narzędziu agenta też Ctrl+.)': 'Tell the agents about what runs here (Ctrl+. inside an agent\'s tool too)', 'Powiedz': 'Tell', 'Moje słowa i paczka': 'My words and package', 'Moje słowa i paczka…': 'My words and package…',
+  'Słowa Jozza o Jaskini („Powiedz agentom”)': 'Jozz\'s words on Jaskinia (“Powiedz agentom”)',
   'Nic na Ciebie nie czeka': 'Nothing waits for you', 'Gdy agent będzie czegoś od Ciebie potrzebował, stanie to tutaj, a w pasku u góry pojawi się liczba.': 'When an agent needs something from you, it will stand here, and a number will appear in the bar above.',
   'Strona z grami dla ludzi': 'The page with games for people', 'to widzi znajomy pod głównym adresem': 'what a friend sees at the main address',
   'Co dokładnie skąd': 'What exactly comes from where',
@@ -7291,7 +7295,7 @@ const EN = {
   'fragment do: {0}': 'passage to: {0}',
   'każdy przeczyta': 'everyone reads it', 'GPT 6.3, w Codexie': 'GPT 6.3, in Codex',
   // the wall: a word at cards and frames, a frame's own menu (30-wall.js)
-  'Zostaw słowo przy ramce ({0})': 'Leave a word at the frame ({0})',
+  'Powiedz agentom o ramce ({0})': 'Tell the agents about the frame ({0})',
   'Zaznacz wszystko w ramce': 'Select everything in the frame',
   'potem ciągnięcie niesie je razem': 'then a drag carries them together',
   'Przybliż tę ramkę': 'Zoom to this frame', '0 wraca do całości': '0 returns to the whole',
@@ -7563,9 +7567,7 @@ const EN = {
   'cofnięte: {0}': 'undone: {0}',
   'ponowione: {0}': 'redone: {0}',
   'Wersja Jaskini: {0}, wydana {1}': 'Jaskinia version {0}, released {1}',
-  'To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)': 'This bugs me: save a remark pinned to this moment (Ctrl+.)',
-  'To mnie uwiera': 'This bugs me',
-  'Zostaw słowo przy rodzinie ({0})': 'Leave a word at the family ({0})',
+  'Powiedz agentom o rodzinie ({0})': 'Tell the agents about the family ({0})',
   'Panel T: skład kart i narzędzia ściany': 'Panel T: card composition and the wall’s tools', 'Przybliż zaznaczone': 'Zoom to the selection', 'Shift+A dodaje przy kursorze · Spacja z lewym przesuwa widok · T chowa ten panel': 'Shift+A adds at the cursor · Space with the left button moves the view · T hides this panel', 'Panel z lewej: skład kart i narzędzia': 'Left panel: card composition and tools', 'Nie było gdzie ustąpić: {0} pod kartą. Ctrl+Z cofa.': 'No room to step aside: {0} under the card. Ctrl+Z undoes it.', 'Z bliska karta staje się całą kartą projektu; te reguły są dla mniejszych kart.': 'Close up a card becomes the whole project card; these rules are for smaller cards.', 'Panel T: filtry katastru': 'Panel T: the cadastre’s filters', 'Panel z lewej': 'Left panel', 'N i T nad oknem:': 'N and T over a window:', 'panel z prawej (karta zaznaczonego projektu) i z lewej tam, gdzie okno go ma (Ściana: co pokazują karty; Kataster: filtry; Rozmowa: lista rozmów). Klawisz idzie do okna pod kursorem; drugi raz chowa. To samo jest w menu okna.': 'the right panel (the selected project’s card) and the left one where the window has it (Wall: what the cards show; Cadastre: filters; Conversation: the list of conversations). The key goes to the window under the pointer; pressed again it hides. The same is in the window’s menu.', 'Chcę w to zagrać': 'I want to play this', 'słowo do agentów przy tym projekcie: wersja, w którą da się zagrać': 'a word to the agents at this project: a version that can be played', 'Chcę w to zagrać: zróbcie wersję, w którą da się zagrać w oknie.': 'I want to play this: make a version that can be played in a window.', 'Gra w oknie:': 'A game in a window:', 'klawiaturę ma gra, póki ręka jest nad nią, jak każde okno pod ręką; pierwszy klik i kółko też trafiają do gry. Ręka na pasku jej okna albo na innym oknie oddaje klawisze Jaskini (tam działa Ctrl+Spacja). Gdy piszesz w polu, klawisze zostają w polu, a klik w grę daje je grze.': 'the game has the keyboard while the hand is over it, like every window under the hand; the first click and the wheel reach the game too. The hand on its window’s bar or on another window gives the keys back to the Cave (Ctrl+Space works there). While you write in a field, the keys stay in the field, and a click in the game gives them to the game.', 'Piszesz w polu: klik w grę da jej klawisze': 'You are writing in a field: a click in the game gives it the keys', 'Schowaj panel z lewej': 'Hide the left panel', 'Filtry': 'Filters', '{0}; sąsiad ustąpił ({1})': '{0}; neighbours stepped aside ({1})', 'Sąsiad': 'Neighbour', 'ustępuje': 'steps aside', 'stoi': 'stays', 'Sąsiad ustępuje': 'Neighbours step aside', 'karta położona na innej odsuwa ją na najbliższe wolne miejsce': 'a card put down on another moves it to the nearest free place', 'Karta położona na innej odsuwa ją na najbliższe wolne miejsce.': 'A card put down on another moves it to the nearest free place.', 'Karty mogą na siebie nachodzić.': 'Cards may lie on each other.', 'sąsiad ustępuje': 'neighbours step aside', 'sąsiad stoi': 'neighbours stay', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory; trzymany suwak pokazuje Jaskinię za oknem. Każdy motyw ma swój strój, ten sam w jasnej i ciemnej; zapisuje się sam. Czerwień zostaje dla tego, co wymaga uwagi. Teraz: {0}.': 'The theme stays itself and the sliders move its colours; a held slider shows the Cave behind the window. Each theme has its own tuning, the same in light and dark; it saves itself. Red stays for what needs attention. Now: {0}.', 'Kolory pod siebie:': 'Your own colours:', 'Ustawienia (Ctrl+,) → Wygląd → „Pod siebie: kolory”. Suwaki przesuwają kolory motywu; trzymany suwak pokazuje Jaskinię za oknem.': 'Settings (Ctrl+,) → Appearance → “Your own colours”. The sliders move the theme’s colours; a held slider shows the Cave behind the window.', 'Pod siebie: kolory': 'Your own colours', 'Akcent': 'Accent', 'odcień koloru ręki: zaznaczenie, uchwyty, ważne guziki': 'hue of the hand colour: selection, handles, important buttons', 'Odcień tła': 'Background hue', 'w którą stronę barwi się tło i blacha okien': 'which way the background and the window plates are tinted', 'Barwność tła': 'Background colourfulness', 'od czystej szarości (0) do wyraźnego koloru': 'from pure grey (0) to a clear colour', 'Jasność tła': 'Background lightness', 'ciemniej albo jaśniej; tekst idzie za tłem': 'darker or lighter; the text follows the background', 'Kontrast tekstu': 'Text contrast', 'jak mocno tekst odcina się od tła': 'how strongly the text stands out from the background', 'Odcień życia': 'Life hue', 'w którą stronę idą kolory życia (zieleń albo żar)': 'which way the life colours turn (green or ember)', 'Barwność życia': 'Life colourfulness', 'jak mocne są kolory życia': 'how strong the life colours are', 'Jak w motywie': 'As in the theme', 'Wszystko jak w motywie': 'Everything as in the theme', 'Zapisz strój do pliku': 'Save the tuning to a file', 'Wczytaj strój': 'Load a tuning', 'Wczytany strój: {0}': 'Tuning loaded: {0}', 'Ten plik nie jest strojem Jaskini.': 'This file is not a Cave tuning.', 'Strój skopiowany do schowka (JSON).': 'Tuning copied to the clipboard (JSON).', 'jasna': 'light', 'ciemna': 'dark', 'Motyw zostaje sobą, a suwaki przesuwają jego kolory. Każdy motyw i każda jego jasność ma swój strój; zapisuje się sam. Teraz: {0}, {1}.': 'The theme stays itself and the sliders move its colours. Each theme and each of its brightnesses has its own tuning; it saves itself. Now: {0}, {1}.', 'Klawisze ma gra': 'The game has the keys', 'Klawiaturę ma gra, póki ręka jest nad nią: Ctrl+Spacja i Esc idą wtedy do gry. Ręka na tym pasku albo na innym oknie oddaje klawisze Jaskini.': 'The game has the keyboard while the hand is over it: Ctrl+Space and Esc go to the game then. The hand on this bar or on another window gives the keys back to the Cave.', 'Co pokazują karty: panel z lewej': 'What the cards show: left panel',
   'Jak w Blenderze i Photoshopie': 'As in Blender and Photoshop', 'panel z kartą zaznaczonego projektu z prawej strony okna (Mapa, Kataster, Spis, Puls, Ściana, Gra); drugie N chowa': 'the selected project’s card in a panel on the right of the window (Map, Kataster, List, Pulse, Wall, Game); N again hides it', 'lewy panel tam, gdzie okno go ma (Ściana, Kataster, Rozmowa)': 'the left panel where the window has one (Wall, Kataster, Conversation)', 'na ścianie: przybliż zaznaczone na całe okno (bez zaznaczenia: wszystko)': 'on the wall: bring what is selected to the whole window (nothing selected: everything)', 'na ścianie: dodaj (notatka, ramka) tam, gdzie jest kursor': 'on the wall: add (a note, a frame) where the cursor is', 'zmień nazwę: zaznaczonej ramki, a bez niej okna': 'rename: the selected frame, otherwise the window', 'przeciągnij': 'drag', 'przesuń widok (ściana, Przestrzeń)': 'move the view (wall, Space)', 'cała Jaskinia na pełnym ekranie (też guzik w pasku)': 'the whole Jaskinia on the full screen (also a button in the bar)', 'zostaw słowo agentom przy tym, na co patrzysz': 'leave a word for the agents at what you are looking at',
   'znak projektu': 'the project sign', 'życie i wiek': 'life and age', 'co to jest': 'what it is', 'wykres aktywności': 'activity chart', 'następny krok': 'next step', 'liczby: commity, gałęzie, PR': 'numbers: commits, branches, PRs', '„Zagraj”': '“Play”', 'zawsze': 'always', 'gdy się zmieści': 'when it fits', 'nigdy': 'never', 'Na kartach tej ściany: {0}': 'On the cards of this wall: {0}', 'karty: {0} — {1}': 'cards: {0} — {1}', 'Co pokazują karty…': 'What the cards show…', 'Co pokazują karty': 'What the cards show', 'każda część: zawsze, gdy się zmieści, nigdy; prawy klik na części karty robi to samo': 'each part: always, when it fits, never; a right click on that part of a card does the same', 'Wszystko „gdy się zmieści”': 'Everything “when it fits”', 'karty: jak na początku': 'cards: as at the start',
@@ -7576,10 +7578,10 @@ const EN = {
   'Przybliż tę rodzinę': 'Zoom to this family', 'okno przybliża się do niej; 100% w pasku okna wraca': 'the window zooms to it; 100% in the window bar goes back',
   'Zagraj coś losowego': 'Play something at random', 'jeden z {0} projektów z grą, w oknie gry': 'one of {0} projects with a game, in the game window',
   'Cała mapa w oknie': 'Whole map in the window', 'przybliżenie 100%': 'zoom 100%', 'Menu okna…': 'Window menu…', 'Los padł na: {0}': 'The dice chose: {0}',
-  'Zostaw słowo przy zaznaczonych ({0})': 'Leave a word at the selected ({0})',
-  'Zostaw słowo przy tym': 'Leave a word at this',
+  'Powiedz agentom o zaznaczonych ({0})': 'Tell the agents about the selected ({0})',
+  'Powiedz agentom o tym': 'Tell the agents about this',
   // R2 (15 Dec): the guest is told the word will not arrive, with the owner's door next to it; one writing window everywhere
-  'Zostaw słowo o tym widoku': 'Leave a word about this view', 'widok „{0}”': 'view “{0}”', 'ta chwila': 'this moment',
+  'Powiedz agentom o tym widoku': 'Tell the agents about this view', 'widok „{0}”': 'view “{0}”', 'ta chwila': 'this moment',
   'jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel': 'you are a guest: it will not arrive until you come in as the owner',
   'ta strona nie ma domu: zostanie w tej przeglądarce': 'this page has no house: it stays in this browser',
   'Jesteś tu jako gość: to słowo nie dojdzie do agentów, zostanie tylko w tej przeglądarce.': 'You are a guest here: this word will not reach the agents, it stays only in this browser.',
@@ -7654,7 +7656,7 @@ const EN = {
   'Zacznij tu nowy projekt…': 'Start a new project here…', 'nazwa i jedno zdanie; stanie między pozostałymi': 'a name and one sentence; it will stand among the others',
   'rodzina': 'family', 'kilka rzeczy': 'several things', '{0} i jeszcze {1}': '{0} and {1} more',
   'Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.': 'Arrived: the word is in the house and the agents see it (at: {0}). Their answer will appear under it: Settings → Remarks.',
-  'Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).': 'Did not arrive: the house did not take it. The word stays only in this browser (Settings → Remarks and package).',
+  'Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Moje słowa i paczka).': 'Did not arrive: the house did not take it. The word stays only in this browser (Settings → My words and package).',
   'Nie doszło: ta rzecz nie ma jeszcze miejsca w domu, więc słowo zostało tylko w tej przeglądarce.': 'Did not arrive: this thing has no place in the house yet, so the word stays only in this browser.',
   'Nie doszło i nie zapisało się nawet tutaj: ta przeglądarka nie daje miejsca. Skopiuj słowo, zanim zamkniesz kartę.': 'Did not arrive and was not even saved here: this browser gives no room. Copy the word before you close the tab.',
   'Zostało tylko w tej przeglądarce: ta strona nie ma domu, więc do agentów nie poszło.': 'Stayed only in this browser: this page has no house, so it did not go to the agents.',
@@ -7678,7 +7680,6 @@ const EN = {
   'Słowo z serca się nie wczytało.': 'The word from the heart did not load.',
   'Nic nie jest zaznaczone.': 'Nothing is selected.',
   'Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.': 'This thing has no id in the house yet, so a word has nothing to lie at.',
-  'Słowo do agentów': 'A word for the agents',
   'Nowy projekt…': 'New project…',
   'Nowy projekt albo układ': 'New project or layout',
   'Zmień projekt': 'Change the project',
@@ -7727,8 +7728,6 @@ const EN = {
   'Daj mu nazwę, choćby roboczą.': 'Give it a name, a working one is fine.',
   'Zakładam…': 'Starting it…',
   'Stoi. Szukam go w oknach…': 'It stands. Finding it in the windows…',
-  'Słowo': 'Word',
-  'Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)': 'A word for the agents about what runs here (inside an agent\'s tool Ctrl+. opens it too)',
   '{0} (w domu leży przy: {1})': '{0} (in the house it lies at: {1})',
   'przy: {0}': 'at: {0}',
   'bez miejsca w domu, pominięte: {0}': 'not in the house, left out: {0}',
@@ -7774,9 +7773,6 @@ const EN = {
   'Widok ściany…': 'Wall view…',
   'dwa palce': 'two fingers',
   'komunikat: {0}': 'message: {0}',
-  'To mnie uwiera…': 'This bugs me…',
-  'uwaga przypięta do tej chwili': 'a remark pinned to this moment',
-  'Uwagi i paczka dla Claude\'a…': 'Remarks and the package for Claude…',
   'dziennik, wersja, urządzenie': 'log, version, device',
   'wydana {0}': 'released {0}',
   'działa jako: {0}': 'runs as: {0}',
@@ -7805,10 +7801,10 @@ const EN = {
   'W domu: agenci ją widzą, odpowiedzi jeszcze nie ma.': 'In the house: the agents see it, no answer yet.',
   'Z drugiego urządzenia': 'From your other device',
   'Twoje uwagi zapisane w domu z innego urządzenia, z odpowiedziami agentów.': 'Your remarks saved in the house from another device, with the agents’ answers.',
-  'Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Uwagi i paczka).': 'Remark saved here, but the Place did not take it; it stays in this browser (Settings → Remarks and package).',
+  'Uwaga zapisana tutaj, ale Miejsce jej nie przyjęło; zostaje w przeglądarce (Ustawienia → Moje słowa i paczka).': 'Remark saved here, but the Place did not take it; it stays in this browser (Settings → My words and package).',
   'uwaga w Miejscu: {0}': 'remark in the Place: {0}',
-  'Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Uwagi i paczka.': 'Remark saved ({0}). The package for Claude: Settings → Remarks and package.',
-  'Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Uwagi i paczka.': 'This browser cannot save the remark. Copy it: Settings → Remarks and package.',
+  'Uwaga zapisana ({0}). Paczka dla Claude\'a: Ustawienia → Moje słowa i paczka.': 'Remark saved ({0}). The package for Claude: Settings → My words and package.',
+  'Uwagi nie da się zapisać w tej przeglądarce. Skopiuj ją: Ustawienia → Moje słowa i paczka.': 'This browser cannot save the remark. Copy it: Settings → My words and package.',
   'Chwila {0}': 'Moment {0}',
   'paczka dla Claude\'a': 'package for Claude',
   'Gotowe: {0}. Wyślij ten plik Claude\'owi (albo GPT) razem z nagraniem.': 'Done: {0}. Send this file to Claude (or GPT) together with the recording.',
@@ -7850,8 +7846,7 @@ const EN = {
   'Doszło ({0}).': 'Delivered ({0}).',
   'Paczka do skopiowania': 'Package to copy',
   'Ta przeglądarka nie pozwala tu zapisać pliku. Skopiuj paczkę i wklej ją do rozmowy (albo zapisz jako plik .json).': 'This browser does not allow saving a file here. Copy the package and paste it into the conversation (or save it as a .json file).',
-  'Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).': 'A quick remark pinned to the moment: it keeps the time to the second, the layout, the window, the project and the screen size. The flag button at the top or Ctrl+. (on a phone: the menu under the logo).',
-  'Nowa uwaga': 'New remark',
+  'Słowo przypięte do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).': 'A word pinned to the moment: it keeps the time to the second, the layout, the window, the project and the screen size. The flag button at the top or Ctrl+. (on a phone: the menu under the logo).',
   'telefon': 'phone',
   'Usuń uwagę': 'Delete remark',
   'Uwaga usunięta.': 'Remark deleted.',
@@ -7873,7 +7868,6 @@ const EN = {
   'karta w tle': 'tab in the background',
   'powrót do karty': 'back to the tab',
   'rozmiar okna przeglądarki: {0}': 'browser window size: {0}',
-  'Uwagi i paczka': 'Remarks and package',
   'Przyrząd': 'Instrument',
   'Piłki: pokaz kontraktu': 'Balls: the contract demo',
   'Pokaz': 'Demo',
@@ -7888,7 +7882,6 @@ const EN = {
   'przyrząd {0} rozmawia z Jaskinią': 'instrument {0} talks to Jaskinia',
   'przyrząd {0}: {1}': 'instrument {0}: {1}',
   'Sygnały tego przyrządu w oknie obok': 'This instrument\'s signals in a window beside it',
-  'To mnie uwiera: uwaga przypięta do tego przyrządu i tej chwili (w labie: Ctrl+.)': 'This bugs me: a remark pinned to this instrument and this moment (inside the lab: Ctrl+.)',
   'Gra nie rusza w oknie? Otwórz w nowej karcie': 'Game won\'t start in the window? Open it in a new tab',
   'Nowa karta': 'New tab',
   'rozmawia z Jaskinią': 'talks to Jaskinia',
@@ -8022,7 +8015,6 @@ const EN = {
   'Zagraj w nowym oknie obok': 'Play in a new window beside', 'w nowym oknie obok': 'in a new window beside', 'w oknie gry': 'in the game window', 'gra w oknie: {0}': 'game in the window: {0}',
   'mysz rozgląda się, WASD idzie, Spacja skacze, Shift biegnie, F lata (Spacja w górę, Shift w dół), kółko myszy zmienia prędkość, Esc puszcza mysz': 'the mouse looks around, WASD walks, Space jumps, Shift runs, F flies (Space up, Shift down), the mouse wheel sets the speed, Esc lets go of the mouse',
   'lot: Spacja w górę, Shift w dół, F wraca na ziemię': 'flying: Space up, Shift down, F lands', 'prędkość ×{0}': 'speed ×{0}',
-  'Uwagi Jozza o Jaskini („To mnie uwiera”)': 'Jozz\'s remarks on Jaskinia (“To mnie uwiera”)',
   '{0}, najnowsze pierwsze. Każda jest przypięta do chwili, układu, okna i projektu. To jego bezpośredni feedback z używania: czytaj je przed pracą nad Jaskinią.': '{0}, newest first. Each is pinned to the moment, the layout, the window and the project. This is his direct feedback from use: read them before working on Jaskinia.',
   'Jozz nie ma jeszcze uwag.': 'Jozz has no remarks yet.', 'poprawiona {0}': 'corrected {0}',
   'Popraw uwagę': 'Correct the remark', 'uwaga poprawiona: {0}': 'remark corrected: {0}',
@@ -12478,7 +12470,7 @@ function buildChrome() {
   // under the logo); the same as F11 and the menu line
   // not „F11”: the browser's F11 is another full screen, Esc does not end it (second line Muse, 16 Dec)
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
-  const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
+  const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('Powiedz agentom: słowo przypięte do tego, na co patrzysz (Ctrl+.)'), 'aria-label': t('Powiedz agentom'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
     h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, rozmowaGuzik(), czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // rozmowaGuzik: what agents say to him (55i-do-ciebie.js); czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
@@ -13669,7 +13661,7 @@ function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
   if (typeof uwagaPop !== 'function' || !names.length) return null;
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
-  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'rodzina' ? t('Zostaw słowo przy rodzinie ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+  const label = rodzaj === 'ramka' ? t('Powiedz agentom o ramce ({0})', names.length) : rodzaj === 'rodzina' ? t('Powiedz agentom o rodzinie ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Powiedz agentom o zaznaczonych ({0})', names.length) : t('Powiedz agentom o tym');
   const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
   return { label, desc, icon: 'flag', act: () => {
     if (names.length === 1) (wybierz || (n => select(n, 'menu')))(names[0]);
@@ -13756,7 +13748,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
-    typeof slowoTeraz === 'function' ? { label: t('Zostaw słowo o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
+    typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
   ].filter(Boolean), at);
@@ -14588,10 +14580,10 @@ function mainMenu(anchor) {
     // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
     hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
     hasMiejsce() && miejsceJa ? { label: t('Czeka na Ciebie'), desc: t('o co agenci proszą i co proponują'), icon: 't_czeka', act: () => openWinOfType('czeka', { w: 0.5, h: 0.72 }) } : null,
-    { label: t('To mnie uwiera…'), desc: t('uwaga przypięta do tej chwili'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
+    { label: t('Powiedz agentom…'), desc: t('słowo przypięte do tego, na co patrzysz'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
     // his 17 Dec 11:15: the agents' entry panel lives in Jaskinia, not on a page he has to ask for (59b-wejscia.js)
     { label: t('Wejścia agentów…'), desc: WJ.czeka ? t('czeka próśb: {0}', WJ.czeka) : t('kto ma klucz do domu, zgoda kodem'), icon: 't_wejscia', act: () => openWinOfType('wejscia', { w: 0.46, h: 0.72 }) },
-    { label: t('Uwagi i paczka dla Claude\'a…'), desc: uwagi.length ? tn(uwagi.length, 'uwaga', 'uwagi', 'uwag') : t('dziennik, wersja, urządzenie'), icon: 'archive', act: () => openSettings('uwagi') },
+    { label: t('Moje słowa i paczka…'), desc: uwagi.length ? tn(uwagi.length, 'słowo', 'słowa', 'słów') : t('dziennik, wersja, urządzenie'), icon: 'archive', act: () => openSettings('uwagi') },
     { sep: true },
     { label: t('Zresetuj całą Jaskinię…'), desc: t('układy startowe; najpierw zrobię kopię'), icon: 'reset', act: () => askReset(anchor) },
     { sep: true },
@@ -15268,7 +15260,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {
@@ -15932,7 +15924,7 @@ function liveBar(c, e, extUrl) {
     // a game comes back as he left it, so it needs a way to begin again
     L.wins[c.id]?.type === 'gra' && !e.gosc ? h('button', { class: 'jk-tb lv-odnowa', type: 'button', title: t('Zacznij tę grę od nowa'), 'aria-label': t('Zacznij tę grę od nowa'), onclick: () => restartLive(e) }, icon('reset', 13)) : null,
     h('button', { class: 'jk-tb lv-sig', type: 'button', title: t('Sygnały tego przyrządu w oknie obok'), onclick: () => signalsBeside(c.id) }, icon('t_sygnaly', 13), h('span', { text: t('Sygnały') })),
-    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Słowo do agentów o tym, co tu działa (w narzędziu agenta otwiera je też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Słowo') })),
+    h('button', { class: 'jk-tb lv-flag', type: 'button', title: t('Powiedz agentom o tym, co tu działa (w narzędziu agenta też Ctrl+.)'), onclick: ev => { touchLive(c.id); slowoZOkna(e, ev.currentTarget); } }, icon('flag', 13), h('span', { text: t('Powiedz') })),
     e.url === DEMO_URL || e.gosc ? null : h('a', { class: 'jk-game-ext', href: extUrl || e.url, target: '_blank', rel: 'noopener', title: t('Gra nie rusza w oknie? Otwórz w nowej karcie') }, icon('ext', 13), t('Nowa karta')));
   const draw = () => {
     const on = !!e.hello;
@@ -15950,7 +15942,7 @@ function liveBar(c, e, extUrl) {
     eksport.hidden = !plik;
     odrzuc.hidden = !plik;
     // the button says what it gives: the file's name and its size (15 Dec)
-    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : '') : t('Pobierz');
+    eksport.lastChild.textContent = plik ? t('Pobierz {0}', plik.nazwa) + (plik.rozmiar ? ' · ' + (plik.rozmiar < 1e6 ? Math.max(1, Math.round(plik.rozmiar / 1024)) + ' KB' : (plik.rozmiar / 1048576).toLocaleString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB') : '') : t('Pobierz');
     eksport.title = plik ? t('Pobierz plik: {0}', plik.nazwa) : t('Narzędzie nie przekazało pliku');
     eksport.setAttribute('aria-label', plik ? t('Pobierz plik {0}', plik.nazwa) : t('Pobierz plik'));
     const g = e.newer, znak = modulyZnak(e);
@@ -16364,7 +16356,7 @@ function greetLive(e) {
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
   resolveGuestForGame(e).then(() => guestHost()).then(async go => {
     if (!moja()) return;
-    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e)); paneleDlaNarzedzia(e);
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, krojeDlaOkna()); liveTalk(e, guestLook(e)); paneleDlaNarzedzia(e);
     let dostal = null;
     const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
     if (!moja()) return;
@@ -16385,7 +16377,26 @@ function guestLook(e = null) {
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
-  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  const tytul = cs.getPropertyValue('--font-display').trim();
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina }, ...(tytul ? { tytul: { rodzina: tytul } } : {}) } } : {}) };
+}
+/* The typefaces Jaskinia is set in, as bytes: a guest's page has no network, so until 24 Dec 2026 every tool fell back to what the system has and stood in its
+   window like something pasted in from another program. Read once from this page's own styles (they lie there as data addresses), said once for each load, before
+   the look that names them. On the tool's side: WSTAWKA_KROJOW (worker/klocki-goscia.mjs). */
+let krojeBajty = null;
+function krojeDlaOkna() {
+  if (!krojeBajty) {
+    krojeBajty = [];
+    for (const sh of document.styleSheets) {
+      let r = []; try { r = sh.cssRules; } catch { /* a style from elsewhere */ }
+      for (const x of r) if (x instanceof CSSFontFaceRule) {
+        const s = x.style, u = /url\(\s*["']?data:font\/woff2;base64,([A-Za-z0-9+/=]+)/.exec(s.getPropertyValue('src')); if (!u) continue;
+        const b = atob(u[1]), dane = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) dane[i] = b.charCodeAt(i);
+        krojeBajty.push({ rodzina: s.getPropertyValue('font-family').replace(/^["']|["']$/g, ''), waga: s.getPropertyValue('font-weight') || '400', rozciag: s.getPropertyValue('font-stretch') || 'normal', zakres: s.getPropertyValue('unicode-range'), dane: dane.buffer });
+      }
+    }
+  }
+  return { type: 'kroje', kroje: krojeBajty };
 }
 function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook(e)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
@@ -16863,7 +16874,7 @@ async function pracaNarysujRaz(p, stan) { // a picture; null: the tool has none 
   };
   addEventListener('message', slucham);
   frame.addEventListener('load', () => {
-    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
+    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow(krojeDlaOkna()); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
     setTimeout(() => mow({ type: 'portret?' }), 1300); setTimeout(() => koniec(undefined), 6000);
   });
   document.body.append(kadr); // out of sight, but on the screen: a browser stops drawing frames that are off it
@@ -17615,7 +17626,7 @@ function oknoPowitaj(e, frame) {
   const talk = msg => { try { (frame || e.frame).contentWindow?.postMessage({ jaskinia: 1, ...msg }, '*'); } catch { /* gone */ } };
   return guestHost().then(go => {
     talk(go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 });
-    talk(guestLook(e)); paneleDlaNarzedzia(e, talk); talk(oknoKontekstMsg(e, frame));
+    talk(krojeDlaOkna()); talk(guestLook(e)); paneleDlaNarzedzia(e, talk); talk(oknoKontekstMsg(e, frame));
     const st = L.wins[e.id]?.st, s = st && st.stan !== undefined ? st.stan : null;
     if (!frame) e.okno.stanWyslany = JSON.stringify(s);
     talk({ type: 'restore', state: s });
@@ -19887,7 +19898,7 @@ function slowoOpt(mod, zp, inst, ids, at) {
   return { dotyczy: p.dotyczy, nazwy: p.nazwy, przy: mod.slowo.napisPrzy(p.nazwy), pominiete: p.pominiete.length ? p.pominiete.join(', ') : '', dolozOko, at };
 }
 /* Ctrl+. nad Przestrzenią (kursor albo fokus w jej oknie): zawsze to samo okno słowa (R2, 15 XII: Muse raz dostał stare okno
-   „To mnie uwiera”); przy zaznaczonych, a bez zaznaczenia przy widoku; okno staje przy kursorze */
+   „Powiedz agentom”); przy zaznaczonych, a bez zaznaczenia przy widoku; okno staje przy kursorze */
 function przSlowoZKlawisza() {
   for (const [id, p] of PRZ) {
     const a = p.inst && p.inst.api, box = p.box;
@@ -20372,7 +20383,7 @@ function uwagaPop(anchor, liveId, opt) {
   // „przy” mówi zawsze to miejsce, do którego słowo naprawdę idzie (slowoDoMiejsca); przyrząd działający obok stoi w wierszu niżej
   const przy = opt ? opt.przy : slowoPrzyDomyslnie().nazwa;
   let close = null;
-  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Słowo do agentów'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
+  const inp = h('textarea', { class: 'jk-in', rows: 4, maxlength: 2000, 'aria-label': t('Powiedz agentom'), placeholder: t('Co chcesz powiedzieć agentom o tym? Jedno zdanie wystarczy.') });
   // słowo, które nie doszło, leży w tej przeglądarce (Ustawienia → Uwagi); to, które doszło, w oknie „Rozmowa”
   const pokaz = { label: t('Pokaż'), act: () => openSettings('uwagi') };
   // po zapisie zawsze jedno z dwóch: „doszło” albo „zostało tylko tutaj”; gość dostaje drzwi i to samo słowo idzie po wejściu
@@ -20381,7 +20392,7 @@ function uwagaPop(anchor, liveId, opt) {
     if (sent && typeof RZ !== 'undefined' && RZ.rysuj.size) rzCzytaj(true); // otwarta rozmowa i czat pod oknem pokazują je od razu
     if (sent) { logEv(t('uwaga w Miejscu: {0}', noteTitle(text))); jtoast(jestRozmowa() ? t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Odpowiedź przyjdzie pod nim w oknie „Rozmowa”.', przy)
       : t('Doszło: słowo jest w domu i agenci je widzą (przy: {0}). Ich odpowiedź pojawi się pod nim: Ustawienia → Uwagi.', przy), { label: t('Pokaż'), act: () => pokazRozmowe(sent) }, 9000); }
-    else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Uwagi i paczka).'), pokaz, 9000);
+    else if (sent === false) jtoast(t('Nie doszło: dom go nie przyjął. Słowo zostało tylko w tej przeglądarce (Ustawienia → Moje słowa i paczka).'), pokaz, 9000);
     else jtoast(t('Nie doszło: ta rzecz nie ma jeszcze miejsca w domu, więc słowo zostało tylko w tej przeglądarce.'), pokaz, 9000);
     gotowe?.();
   });
@@ -20422,14 +20433,14 @@ function uwagaPop(anchor, liveId, opt) {
     pomin.hidden = !miejsceJa; // gość i tak pisze tylko tutaj: „pominięte” przy nim nic nie mówi
   }
   const pomin = h('small', { text: opt && opt.pominiete ? ' · ' + t('bez miejsca w domu, pominięte: {0}', opt.pominiete) : '' });
-  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Słowo do agentów') },
-    h('h3', { text: t('Słowo do agentów') }),
+  const el = h('div', { class: 'jk-menu jk-confirm jk-uwaga', role: 'dialog', 'aria-label': t('Powiedz agentom') },
+    h('h3', { text: t('Powiedz agentom') }),
     gosc,
     h('p', { class: 'uw-przy', title: opt ? opt.nazwy.join(', ') : przy }, h('b', { text: t('przy: {0}', przy) }), pomin),
     h('p', { class: 'uw-ctx', text: t('Chwila {0}', hms(ctx.t)) + (where ? ' · ' + where : '') }),
     dokad,
     inp,
-    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
+    h('div', { class: 'jk-row' }, h('button', { class: 'btn', type: 'button', text: miejsceJa ? t('Wyślij') : t('Zapisz'), onclick: ok }), h('button', { class: 'btn ghost', type: 'button', text: t('Anuluj'), onclick: () => close() }),
       h('small', { class: 'uw-hint', text: phone ? '' : 'Ctrl+Enter' })));
   rysujDokad();
   // nie wiemy jeszcze, czyja to przeglądarka (drzwi nie były pytane): pytamy teraz, okno poprawia zdanie, gdy przyjdzie odpowiedź
@@ -20483,7 +20494,7 @@ function packageData(withNotes) {
     widoki: store.views,
     uwagi: uwagi.map(u => ({ ...u, czas: isoLocal(u.t) })),
     dziennik: jlog.map(e => ({ ...e, a: scrubNotes(e.a, needles), czas: isoLocal(e.t) })),
-    notatki: withNotes ? store.notes : { liczba: notesInfo.length, znakow: notesInfo.reduce((a, n) => a + (n.text || '').length, 0), tresc: 'pominięta (Ustawienia → Uwagi i paczka → dołącz treść notatek)' },
+    notatki: withNotes ? store.notes : { liczba: notesInfo.length, znakow: notesInfo.reduce((a, n) => a + (n.text || '').length, 0), tresc: 'pominięta (Ustawienia → Moje słowa i paczka → dołącz treść notatek)' },
     // what the labs running in windows said about themselves (their own claims), with their numbers in short
     przyrzady: [...LIVE.values()].filter(e => L.wins[e.id] || store.spaces.some(sp => sp.L.wins[e.id])).map(e => ({
       okno: e.id, typ: (store.spaces.map(sp => sp.L.wins[e.id]).find(Boolean) || {}).type || null, adres: e.url, nazwa: e.hello ? e.hello.name : null, wersja: e.hello ? e.hello.version : null, rozmawia: !!e.hello,
@@ -20547,9 +20558,9 @@ SET_SECTIONS.uwagi = (c, draw) => {
   const tutaj = new Set(uwagi.map(u => (uwagaWDomu(u) || {}).id).filter(Boolean));
   const zDomu = rozmowaDomu ? rozmowaDomu.uwagi.filter(x => !tutaj.has(x.id)) : [];
   return h('div', { class: 'set-body' },
-    setCard(t('To mnie uwiera'),
-      h('p', { class: 'set-note', text: t('Szybka uwaga przypięta do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).') }),
-      h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 14), t('Nowa uwaga'))),
+    setCard(t('Powiedz agentom'),
+      h('p', { class: 'set-note', text: t('Słowo przypięte do chwili: zapisuje godzinę co do sekundy, układ, okno, projekt i rozmiar ekranu. Przycisk z chorągiewką u góry albo Ctrl+. (na telefonie: menu pod logo).') }),
+      h('div', { class: 'set-acts' }, h('button', { class: 'btn', type: 'button', onclick: e => uwagaPop(e.currentTarget) }, icon('flag', 14), t('Powiedz agentom'))),
       list.length ? h('ul', { class: 'set-list' }, list.map(u => h('li', null,
         h('div', { class: 'sl-main' }, h('b', { text: u.text }), h('small', { text: [isoLocal(u.t).slice(0, 19), u.u, u.okno, u.przyrzad && (u.przyrzad.nazwa || u.przyrzad.adres), u.projekt, u.ekran + (u.telefon ? ' · ' + t('telefon') : ''), u.v].filter(Boolean).join(' · ') }), uwAnswerEl(u), uwOdpEl(u)),
         h('div', { class: 'sl-acts' },
@@ -20578,7 +20589,7 @@ SET_SECTIONS.uwagi = (c, draw) => {
       jlog.length ? h('ol', { class: 'set-log' }, jlog.slice(-40).reverse().map(e => h('li', null, h('time', { text: hms(e.t) }), h('span', { text: (e.u ? '[' + e.u + '] ' : '') + e.a + (e.n ? ` ×${e.n}` : '') })))) : h('p', { class: 'set-note', text: t('Dziennik jest pusty.') }),
       jlog.length ? h('div', { class: 'set-acts' }, h('button', { class: 'btn ghost', type: 'button', onclick: e => askPop(e.currentTarget, { text: t('Wyczyścić dziennik ({0} wpisów)? Uwagi zostają.', jlog.length), ok: t('Wyczyść'), okClass: 'warn' }, () => { jlog = []; saveLog(); draw(); }) }, icon('trash', 14), t('Wyczyść dziennik'))) : null));
 };
-SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwagi', 'Uwagi i paczka', 'flag']);
+SETTINGS_SECS.splice(SETTINGS_SECS.findIndex(x => x[0] === 'dane') + 1, 0, ['uwagi', 'Moje słowa i paczka', 'flag']);
 
 /* ---------- cofanie mówi jednym wierszem, który się odświeża (R2, 15 XII 2026, linia Fable) ----------
    11 XII sześć Ctrl+Z dało w nagraniu Jozza stos „Cofnięte: …”, nachodzących na siebie i uciętych u góry. Komunikat cofania
@@ -25860,7 +25871,7 @@ function renderAgents(box, c) {
         h('li', { text: t('Układ na ekranie: {0} ({1}). Okna: {2}.', sp ? spaceName(sp) : '?', '#uklad~' + store.cur, winList.join(', ') || '—') }),
         h('li', { text: sel ? t('Zaznaczony projekt: {0} ({1}).', sel.name, '#repo~' + sel.name) : t('Nic nie jest zaznaczone.') }),
         h('li', { text: t('Układy: {0}.', store.spaces.map(s => `${spaceName(s)} (#uklad~${s.id})`).join(', ')) }))),
-    sec(t('Uwagi Jozza o Jaskini („To mnie uwiera”)'),
+    sec(t('Słowa Jozza o Jaskini („Powiedz agentom”)'),
       uwagi.length ? h('p', { class: 'muted', text: t('{0}, najnowsze pierwsze. Każda jest przypięta do chwili, układu, okna i projektu. To jego bezpośredni feedback z używania: czytaj je przed pracą nad Jaskinią.', tn(uwagi.length, 'uwaga', 'uwagi', 'uwag')) }) : h('p', { text: t('Jozz nie ma jeszcze uwag.') }),
       ...uwagi.slice().reverse().map(u => h('article', { class: 'agent-note' },
         h('h3', { text: noteTitle(u.text) || t('Uwaga') }),

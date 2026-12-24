@@ -115,7 +115,7 @@ function selectManual() {
   state.frames = [...state.files].sort((a, b) => naturalCompare(filePath(a.file), filePath(b.file)));
   $('sequence-notice').textContent = 'Ręczna sekwencja obejmuje wszystkie wybrane pliki. Kolejność początkowa wynika z nazw — sprawdź ją i w razie potrzeby popraw.';
   $('sequence-notice').className = 'notice warning';
-  $('sort-state').textContent = 'KOLEJNOŚĆ ROBOCZA';
+  $('sort-state').textContent = 'robocza';
 }
 
 function selectCandidate(candidate) {
@@ -133,11 +133,11 @@ function selectCandidate(candidate) {
   if (warnings.length) {
     notice.textContent = 'Wymaga sprawdzenia: ' + warnings.join(' · ') + '. Niczego nie usunięto.';
     notice.className = 'notice warning';
-    $('sort-state').textContent = 'WYMAGA SPRAWDZENIA';
+    $('sort-state').textContent = 'do sprawdzenia';
   } else {
     notice.textContent = 'Rozpoznałem ' + candidate.frameCount + ' klatek po numerach i ułożyłem je po kolei.';
     notice.className = 'notice good';
-    $('sort-state').textContent = 'NUMERACJA';
+    $('sort-state').textContent = 'z numerów';
   }
 }
 
@@ -358,7 +358,7 @@ function moveFrame(from, to) {
 function powiedzRecznaKolejnosc() {
   $('sequence-notice').textContent = 'Kolejność zmieniona ręcznie. Oryginalne nazwy i pliki pozostały bez zmian.';
   $('sequence-notice').className = 'notice';
-  $('sort-state').textContent = 'KOLEJNOŚĆ RĘCZNA';
+  $('sort-state').textContent = 'Twoja';
 }
 
 function excludeFrame(index) {

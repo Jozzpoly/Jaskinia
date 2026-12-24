@@ -1,5 +1,5 @@
 // Prośby Opusa Code z 16 XII 02:04: karta Ściany puszczona na pływające okno „Gra”; prawy klik na karcie ma „Zagraj” i
-// „Zostaw słowo”. Tylko GET.
+// „Powiedz agentom”. Tylko GET.
 const { chromium } = require('playwright');
 const BAZA = process.argv[2];
 const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' : 'NIE ') + n + (d !== undefined ? ' — ' + d : '')); };
@@ -14,7 +14,7 @@ const wyn = []; const ok = (n, c, d) => { wyn.push(c); console.log((c ? 'TAK ' :
   const karta = await p.evaluate(() => { const R = [...document.querySelectorAll('.wall2 .wc')].filter(e => e.offsetWidth); for (const e of R) { const r = e.getBoundingClientRect(); if (r.top > 120 && r.bottom < 700 && r.left > 20 && r.width > 40 && /ReflexBrain|Combat Lab|Companion|ANVIL|Voxel|Character/.test(e.textContent)) return { k: e.dataset.k, xy: [r.x + r.width / 2, r.y + r.height / 2] }; } const e = R.find(x => { const r = x.getBoundingClientRect(); return r.top > 120 && r.bottom < 700 && r.width > 40; }); const r = e.getBoundingClientRect(); return { k: e.dataset.k, xy: [r.x + r.width / 2, r.y + r.height / 2] }; });
   await p.mouse.click(karta.xy[0], karta.xy[1], { button: 'right' }); await p.waitForTimeout(400);
   const menu = await p.evaluate(() => [...document.querySelectorAll('.jk-menu')].filter(e => e.offsetWidth).map(e => e.innerText.replace(/\s+/g, ' ')).join(' | '));
-  ok('P3 prawy klik na karcie Ściany ma „Zagraj” (gdy projekt ma grę) i „Zostaw słowo”', /Zostaw słowo/.test(menu) && (/Zagraj/.test(menu) || !/JV/.test(karta.k)), karta.k + ' · ' + menu.slice(0, 140));
+  ok('P3 prawy klik na karcie Ściany ma „Zagraj” (gdy projekt ma grę) i „Powiedz agentom”', /Powiedz agentom/.test(menu) && (/Zagraj/.test(menu) || !/JV/.test(karta.k)), karta.k + ' · ' + menu.slice(0, 140));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // a floating game window over the wall
   const gid = await p.evaluate(() => { const J = window.__JASK; const id = J.openWinOfType('gra', { free: true }); return id || Object.keys(J.L.wins).find(k => J.L.wins[k].type === 'gra'); });

@@ -230,7 +230,7 @@ async function pracaNarysujRaz(p, stan) { // a picture; null: the tool has none 
   };
   addEventListener('message', slucham);
   frame.addEventListener('load', () => {
-    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
+    mow({ type: 'hi', v: 2, umowy: ['okno/2'], umie: ['remember'] }); mow(krojeDlaOkna()); mow({ ...guestLook(), ruch: 0 }); if (stan) mow({ type: 'restore', state: stan, at: null });
     setTimeout(() => mow({ type: 'portret?' }), 1300); setTimeout(() => koniec(undefined), 6000);
   });
   document.body.append(kadr); // out of sight, but on the screen: a browser stops drawing frames that are off it

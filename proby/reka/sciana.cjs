@@ -71,7 +71,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
     await p.mouse.click(ramka.x, ramka.y, { button: 'right' }); await p.waitForTimeout(350);
     const m = await p.evaluate(() => { const m = document.querySelector('.jk-menu'); return m ? { glowa: m.querySelector('.mi-head')?.textContent || '', poz: [...m.querySelectorAll('.mi')].map(x => x.querySelector('.mi-l > span')?.textContent || '') } : null; });
     ok('B1 prawy klik w ramce: menu tej ramki, nie pustej ściany', !!m && m.glowa.startsWith(ramka.lab) && m.poz.includes('Zaznacz wszystko w ramce'), JSON.stringify(m));
-    ok('B2 w menu ramki jest słowo przy ramce', !!m && m.poz.some(x => /^Zostaw słowo przy ramce \(\d+\)$/.test(x)), JSON.stringify(m && m.poz));
+    ok('B2 w menu ramki jest słowo przy ramce', !!m && m.poz.some(x => /^Powiedz agentom o ramce \(\d+\)$/.test(x)), JSON.stringify(m && m.poz));
     await shot('b1-menu-ramki');
     if (!(m && m.poz.includes('Zaznacz wszystko w ramce'))) { await p.keyboard.press('Escape'); } else {
     await p.locator('.jk-menu .mi', { hasText: 'Zaznacz wszystko w ramce' }).first().click(); await p.waitForTimeout(300);
@@ -91,9 +91,9 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await p.mouse.click(kc.x, kc.y); await p.waitForTimeout(150);
   await p.mouse.click(kc.x, kc.y, { button: 'right' }); await p.waitForTimeout(350);
   const mc = await p.evaluate(() => [...document.querySelectorAll('.jk-menu .mi')].map(x => x.querySelector('.mi-l > span')?.textContent || ''));
-  ok('C1 menu karty ma „Zostaw słowo przy tym”', mc.includes('Zostaw słowo przy tym'), JSON.stringify(mc));
-  if (mc.includes('Zostaw słowo przy tym')) {
-    await p.locator('.jk-menu .mi', { hasText: 'Zostaw słowo przy tym' }).first().click(); await p.waitForTimeout(400);
+  ok('C1 menu karty ma „Powiedz agentom o tym”', mc.includes('Powiedz agentom o tym'), JSON.stringify(mc));
+  if (mc.includes('Powiedz agentom o tym')) {
+    await p.locator('.jk-menu .mi', { hasText: 'Powiedz agentom o tym' }).first().click(); await p.waitForTimeout(400);
     const sl = await p.evaluate(() => { const e = document.querySelector('.jk-uwaga'); if (!e) return null; const r = e.getBoundingClientRect(); return { przy: e.querySelector('.uw-przy')?.textContent || '', r: [r.x, r.y].map(Math.round), fokus: document.activeElement?.classList.contains('jk-in') }; });
     const krotka = dom.repos?.find(r => 'c:' + r.name === kc.k)?.short || kc.k.slice(2);
     ok('C2 okno słowa: „przy: <ten projekt>”, kursor w polu, przy ręce', !!sl && sl.przy.includes(krotka) && sl.fokus && Math.abs(sl.r[0] - kc.x) < 500, JSON.stringify(sl) + ' ' + krotka);
@@ -106,7 +106,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   await p.keyboard.down('Shift'); await p.mouse.click(dwie[1].x, dwie[1].y); await p.keyboard.up('Shift'); await p.waitForTimeout(200);
   await p.mouse.click(dwie[1].x, dwie[1].y, { button: 'right' }); await p.waitForTimeout(350);
   const md = await p.evaluate(() => [...document.querySelectorAll('.jk-menu .mi')].map(x => x.querySelector('.mi-l > span')?.textContent || ''));
-  ok('D1 dwie zaznaczone: „Zostaw słowo przy zaznaczonych (2)”', md.includes('Zostaw słowo przy zaznaczonych (2)'), JSON.stringify(md));
+  ok('D1 dwie zaznaczone: „Powiedz agentom o zaznaczonych (2)”', md.includes('Powiedz agentom o zaznaczonych (2)'), JSON.stringify(md));
   await p.keyboard.press('Escape');
   // E. the wall's own submenu (Ułóż…) stands by its item too
   const pusto = await p.evaluate(() => { const win = [...document.querySelectorAll('section.win')].find(e => (e.querySelector('.wtype')?.textContent || '').includes('Ściana')).getBoundingClientRect(); for (let y = win.bottom - 30; y > win.y + 60; y -= 23) for (let x = win.x + 30; x < win.right - 30; x += 37) { const e = document.elementFromPoint(x, y); if (e && e.closest('.wall2') && !e.closest('.wc, .wn, [data-k], .w2-zbar, .w2-mini')) return { x, y }; } return null; });

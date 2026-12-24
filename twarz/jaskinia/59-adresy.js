@@ -175,7 +175,7 @@ function renderAgents(box, c) {
         h('li', { text: t('Układ na ekranie: {0} ({1}). Okna: {2}.', sp ? spaceName(sp) : '?', '#uklad~' + store.cur, winList.join(', ') || '—') }),
         h('li', { text: sel ? t('Zaznaczony projekt: {0} ({1}).', sel.name, '#repo~' + sel.name) : t('Nic nie jest zaznaczone.') }),
         h('li', { text: t('Układy: {0}.', store.spaces.map(s => `${spaceName(s)} (#uklad~${s.id})`).join(', ')) }))),
-    sec(t('Uwagi Jozza o Jaskini („To mnie uwiera”)'),
+    sec(t('Słowa Jozza o Jaskini („Powiedz agentom”)'),
       uwagi.length ? h('p', { class: 'muted', text: t('{0}, najnowsze pierwsze. Każda jest przypięta do chwili, układu, okna i projektu. To jego bezpośredni feedback z używania: czytaj je przed pracą nad Jaskinią.', tn(uwagi.length, 'uwaga', 'uwagi', 'uwag')) }) : h('p', { text: t('Jozz nie ma jeszcze uwag.') }),
       ...uwagi.slice().reverse().map(u => h('article', { class: 'agent-note' },
         h('h3', { text: noteTitle(u.text) || t('Uwaga') }),

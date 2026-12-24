@@ -184,7 +184,7 @@ function buildChrome() {
   // under the logo); the same as F11 and the menu line
   // not „F11”: the browser's F11 is another full screen, Esc does not end it (second line Muse, 16 Dec)
   fsBtn = document.fullscreenEnabled ? ibtn('max', t('Cała Jaskinia na pełnym ekranie. Esc wraca.'), () => pelnyEkran(), 'jk-fs-b') : null;
-  const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('To mnie uwiera: zapisz uwagę przypiętą do tej chwili (Ctrl+.)'), 'aria-label': t('To mnie uwiera'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
+  const uwBtn = h('button', { class: 'jk-uw-b', type: 'button', title: t('Powiedz agentom: słowo przypięte do tego, na co patrzysz (Ctrl+.)'), 'aria-label': t('Powiedz agentom'), onclick: e => slowoTeraz(e.currentTarget) }, icon('flag', 15));
   bar = h('header', { class: 'jk-bar' }, gryEl, brand, snap, spaceBtn, tabsW,
     h('div', { class: 'jk-tools' }, statusEl, undoBtn, redoBtn, h('span', { class: 'jk-sep' }), selBox, rozmowaGuzik(), czekaGuzik(), wejsciaGuzik(), uwBtn, fsBtn, helpBtn)); // rozmowaGuzik: what agents say to him (55i-do-ciebie.js); czekaGuzik: what waits for his word (55b-czeka.js)
   stage = h('main', { class: 'jk-stage', 'aria-label': t('Okna') });
@@ -1375,7 +1375,7 @@ function slowoPrzyProjektach(names, rodzaj, at, wybierz) {
   if (typeof uwagaPop !== 'function' || !names.length) return null;
   const ids = (D.estate && D.estate.zrodla && D.estate.zrodla.repo_id) || {};
   const nazwy = names.map(n => R[n]?.short || n), bez = names.filter(n => !ids[n]).map(n => R[n]?.short || n);
-  const label = rodzaj === 'ramka' ? t('Zostaw słowo przy ramce ({0})', names.length) : rodzaj === 'rodzina' ? t('Zostaw słowo przy rodzinie ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Zostaw słowo przy zaznaczonych ({0})', names.length) : t('Zostaw słowo przy tym');
+  const label = rodzaj === 'ramka' ? t('Powiedz agentom o ramce ({0})', names.length) : rodzaj === 'rodzina' ? t('Powiedz agentom o rodzinie ({0})', names.length) : rodzaj === 'zaznaczone' ? t('Powiedz agentom o zaznaczonych ({0})', names.length) : t('Powiedz agentom o tym');
   const desc = miejsceJa ? t('agenci dostaną je razem z tym, na co teraz patrzysz') : hasMiejsce() ? t('jesteś gościem: nie dojdzie, póki nie wejdziesz jako właściciel') : t('ta strona nie ma domu: zostanie w tej przeglądarce');
   return { label, desc, icon: 'flag', act: () => {
     if (names.length === 1) (wybierz || (n => select(n, 'menu')))(names[0]);
@@ -1462,7 +1462,7 @@ function mapaMenu(id, at) {
     gry.length ? { label: t('Zagraj coś losowego'), desc: t('jeden z {0} projektów z grą, w oknie gry', gry.length), icon: 'play', act: () => zagrajLos(gry) } : null,
     w.z && w.z !== 1 ? { label: t('Cała mapa w oknie'), desc: t('przybliżenie 100%'), act: () => setZoom(id, 1) } : null,
     typeof nowyProjekt === 'function' ? { label: t('Nowy projekt…'), desc: t('nazwa i jedno zdanie; stanie między pozostałymi'), act: () => nowyProjekt(at) } : null,
-    typeof slowoTeraz === 'function' ? { label: t('Zostaw słowo o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
+    typeof slowoTeraz === 'function' ? { label: t('Powiedz agentom o tym widoku'), icon: 'flag', act: () => slowoTeraz() } : null,
     { sep: true },
     { label: t('Menu okna…'), act: () => winMenu(id, null, at) },
   ].filter(Boolean), at);
@@ -2294,10 +2294,10 @@ function mainMenu(anchor) {
     // the two windows he and the agents meet in: until 24 Dec they had no way in from the menu (a helper of Fable's looked for them here)
     hasMiejsce() && miejsceJa ? { label: t('Rozmowa'), desc: DC.lista.length ? t('nowe słowa do Ciebie: {0}', DC.lista.length) : t('wszystko, co mówią do Ciebie agenci, w jednym oknie'), icon: 't_rozmowa', act: () => DC.btn.click() } : null,
     hasMiejsce() && miejsceJa ? { label: t('Czeka na Ciebie'), desc: t('o co agenci proszą i co proponują'), icon: 't_czeka', act: () => openWinOfType('czeka', { w: 0.5, h: 0.72 }) } : null,
-    { label: t('To mnie uwiera…'), desc: t('uwaga przypięta do tej chwili'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
+    { label: t('Powiedz agentom…'), desc: t('słowo przypięte do tego, na co patrzysz'), icon: 'flag', hint: 'Ctrl+.', act: () => slowoTeraz(anchor) },
     // his 17 Dec 11:15: the agents' entry panel lives in Jaskinia, not on a page he has to ask for (59b-wejscia.js)
     { label: t('Wejścia agentów…'), desc: WJ.czeka ? t('czeka próśb: {0}', WJ.czeka) : t('kto ma klucz do domu, zgoda kodem'), icon: 't_wejscia', act: () => openWinOfType('wejscia', { w: 0.46, h: 0.72 }) },
-    { label: t('Uwagi i paczka dla Claude\'a…'), desc: uwagi.length ? tn(uwagi.length, 'uwaga', 'uwagi', 'uwag') : t('dziennik, wersja, urządzenie'), icon: 'archive', act: () => openSettings('uwagi') },
+    { label: t('Moje słowa i paczka…'), desc: uwagi.length ? tn(uwagi.length, 'słowo', 'słowa', 'słów') : t('dziennik, wersja, urządzenie'), icon: 'archive', act: () => openSettings('uwagi') },
     { sep: true },
     { label: t('Zresetuj całą Jaskinię…'), desc: t('układy startowe; najpierw zrobię kopię'), icon: 'reset', act: () => askReset(anchor) },
     { sep: true },
@@ -2974,7 +2974,7 @@ function boot() {
   onSaveProblem = () => renderStatus();
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
-  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  drzwiStart = askDoor(); drzwiStart.then(ja => { if (ja) B.UI.wlasciciel = true; czekaStart(); wejsciaStart(); doCiebieStart(); if (ja) for (const d of document.querySelectorAll('.snote-g[data-obcy]')) d.replaceWith(...d.querySelectorAll('.snote')); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
   /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
      the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
   stage.addEventListener('pointerdown', e => {

@@ -1164,9 +1164,10 @@ function kv2(k, v) { return h('div', { class: 'kv2' }, h('span', { class: 'k', t
 /* A browser that never came in through the owner's door (public/index.html asks the same). Since 24 Dec 2026 strangers come here from the page with the games, and the first
    thing they read on a card was an agent's note to agents: „OWNER PRODUCT FAIL”. For them it is folded, not gone. */
 const obcy = () => { if (UI.wlasciciel) return false; try { return !localStorage.getItem('jaskinia:dom'); } catch { return true; } }; // UI.wlasciciel: the door has just said it is him (50-shell.js), in a browser that does not know it yet
-function stateNote(r) {
-  const n = stateNoteEl(r);
-  return n && obcy() ? h('details', { class: 'snote-g' }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
+// zwin: a project's card keeps it folded for him too: its place, open, is the window „Stan według repo”, and until 24 Dec the tab „Projekt” showed the same English shorthand twice
+function stateNote(r, zwin) {
+  const n = stateNoteEl(r), o = obcy();
+  return n && (zwin || o) ? h('details', { class: 'snote-g', 'data-obcy': o && !zwin ? '1' : null }, h('summary', { text: 'Notatka robocza agentów' }), n) : n;
 }
 function stateNoteEl(r) {
   const st = r.state; if (!st) return null;
@@ -1548,7 +1549,7 @@ function repoView(r) {
   const finds = r.findings || [];
   const nowPanel = h('div', { class: 'grid2 nowp' },
     h('section', { class: 'panel', 'aria-labelledby': 'h-state' }, h('h2', { id: 'h-state', text: 'Stan według repo' }),
-      r.state ? stateNote(r) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
+      r.state ? stateNote(r, true) : h('p', { class: 'hint', text: r.empty ? 'Repo nie ma commitów.' : 'Repo nie ma notatki stanu (STATE, CURRENT, PROJECT_STATE…). Najbliżej jest README, cytowane wyżej.' })),
     h('section', { class: 'panel', 'aria-labelledby': 'h-finds' }, h('h2', { id: 'h-finds', text: 'Ustalenia' }),
       h('p', { class: 'hint', text: 'Liczone regułami z gita i GitHuba przy każdym odświeżeniu danych. ' + (obcy() ? 'Decyduje właściciel.' : 'Decyzję zapisać możesz tylko Ty.') }),
       finds.length ? h('ul', { class: 'finds compact' }, finds.map(f => findingItem(f, false))) : h('p', { class: 'faint', text: 'Reguły nie znalazły tu nic do zgłoszenia.' })));

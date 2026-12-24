@@ -16,12 +16,12 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   if (w) {
     await p.mouse.click(w.x, w.y, { button: 'right' }); await p.waitForTimeout(350);
     const m = await menu();
-    ok('A1 prawy klik na wierszu Katastru: menu projektu', !!m && m.poz.includes('Karta projektu') && m.poz.includes('Zostaw słowo przy tym'), JSON.stringify(m));
+    ok('A1 prawy klik na wierszu Katastru: menu projektu', !!m && m.poz.includes('Karta projektu') && m.poz.includes('Powiedz agentom o tym'), JSON.stringify(m));
     await p.screenshot({ path: OUT + '-a1.png' });
-    if (m && m.poz.includes('Zostaw słowo przy tym')) {
-      await p.locator('.jk-menu .mi', { hasText: 'Zostaw słowo przy tym' }).first().click(); await p.waitForTimeout(400);
+    if (m && m.poz.includes('Powiedz agentom o tym')) {
+      await p.locator('.jk-menu .mi', { hasText: 'Powiedz agentom o tym' }).first().click(); await p.waitForTimeout(400);
       const sl = await p.evaluate(() => { const e = document.querySelector('.jk-uwaga'); return e ? { przy: e.querySelector('.uw-przy')?.textContent || '', fokus: document.activeElement?.classList.contains('jk-in') } : null; });
-      ok('A2 „Zostaw słowo przy tym”: okno słowa przy tym projekcie, kursor w polu', !!sl && sl.fokus && sl.przy.length > 5, JSON.stringify(sl) + ' ' + w.repo);
+      ok('A2 „Powiedz agentom o tym”: okno słowa przy tym projekcie, kursor w polu', !!sl && sl.fokus && sl.przy.length > 5, JSON.stringify(sl) + ' ' + w.repo);
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
     }
   }
@@ -40,7 +40,7 @@ const wyniki = []; const ok = (n, w, s = '') => wyniki.push((w ? 'TAK ' : 'NIE '
   const bar = await p.evaluate(() => { const win = [...document.querySelectorAll('section.win')].find(e => e.offsetWidth > 0 && /Kataster/.test(e.querySelector('.wtype')?.textContent || '')); const r = win.querySelector('header.whead').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.keyboard.press('Escape'); await p.mouse.click(bar[0], bar[1], { button: 'right' }); await p.waitForTimeout(300);
   const mb = await menu();
-  ok('C1 pasek okna dalej daje menu okna', !!mb && !mb.poz.includes('Zostaw słowo przy tym'), JSON.stringify(mb));
+  ok('C1 pasek okna dalej daje menu okna', !!mb && !mb.poz.includes('Powiedz agentom o tym'), JSON.stringify(mb));
   await p.keyboard.press('Escape');
   // D. a new note on the wall takes typing at once (a blind hand, 16 Dec: the first words were lost)
   await p.locator('.jk-tab', { hasText: 'Ściana' }).first().click(); await p.waitForTimeout(1500);

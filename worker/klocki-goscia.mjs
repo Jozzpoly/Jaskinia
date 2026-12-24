@@ -146,6 +146,16 @@ const SKRYPT_PRZEWIJANIA = '(function(){if(window.__jkPrzewijanie)return;window.
 export const WSTAWKA_PRZEWIJANIA = `<style id="jaskinia-przewijanie-styl">${STYL_PRZEWIJANIA}</style><script id="jaskinia-przewijanie">${SKRYPT_PRZEWIJANIA}</script>`;
 export const maJk = (html) => /<body(?:\s[^>]*)?\sclass\s*=\s*(["'])(?:[^"']*\s)?jk(?:\s[^"']*)?\1/i.test(String(html).replace(/<!--[\s\S]*?-->/g, ''));
 
+// Kroje Jaskini w oknie narzędzia (24 XII 2026, Opus czatu). Okno gościa nie ma sieci, więc do tego dnia każde narzędzie mówiło krojem systemu i stało w oknie jak
+// wklejone z innego programu. Twarz podaje bajty swoich krojów wiadomością „kroje” (raz na wczytanie, przed look), a ta wstawka kładzie je pod nazwą, po którą
+// narzędzie i tak sięga przez --jk-kroj. Dochodzi --jk-kroj-tytul, krój tytułów. Idzie do kodu z klasą jk albo z --jk-kroj; inny zostaje przy swoim, bajt w bajt.
+const SKRYPT_KROJOW = '(function(){if(window.__jkKroje)return;window.__jkKroje=1;addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
+  + 'var t=d.type==="look"&&d.kroj&&d.kroj.tytul&&d.kroj.tytul.rodzina;if(typeof t==="string"&&t.length<300)document.documentElement.style.setProperty("--jk-kroj-tytul",t);'
+  + 'if(d.type!=="kroje"||!Array.isArray(d.kroje)||window.__jkKroje===2)return;window.__jkKroje=2;'
+  + 'd.kroje.slice(0,8).forEach(function(k){try{document.fonts.add(new FontFace(String(k.rodzina),k.dane,{weight:String(k.waga||"400"),stretch:String(k.rozciag||"normal"),unicodeRange:String(k.zakres||"U+0-10FFFF")}));}catch(x){}});});})();';
+export const WSTAWKA_KROJOW = `<style id="jaskinia-kroje-styl">:where(.jk-naglowek){font-family:var(--jk-kroj-tytul,var(--jk-kroj));font-weight:800}</style><script id="jaskinia-kroje">${SKRYPT_KROJOW}</script>`;
+export const maKroj = (html) => maJk(html) || /--jk-kroj\b/.test(html);
+
 // Wstawka okna (próba Fable okno-rzecz, 17 XII 2026; do main wnosi Opus czatu ze skorupą, twarz/jaskinia/52d-okno-rzecz.js).
 // Wspólna część umowy okna po stronie okna, żeby żaden autor nie przeklejał jej do swojego kodu: jk.pytaj(typ, dane) →
 // Promise z odpowiedzią skorupy (albo błąd z jej słowami), jk.mow(typ, dane) bez odpowiedzi, jk.na(typ, fn) na wiadomość
@@ -195,6 +205,6 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(h
 export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
   const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
-  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maOkno(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) ? WSTAWKA_PRACY : '');
+  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) ? WSTAWKA_PRACY : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }

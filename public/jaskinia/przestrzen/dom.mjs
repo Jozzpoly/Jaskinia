@@ -1066,7 +1066,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
     if (!P.slowo || (!ids.length && rodzaj !== 'zaznaczone')) return null;
     const powod = P.slowoMozna ? P.slowoMozna(ids) : null; // zdanie, gdy się nie da: pozycja jest wtedy szara i mówi dlaczego
     // puste miejsce bez zaznaczenia: słowo o tym widoku (R2, 15 XII: Muse nie znalazł tu słowa)
-    const label = !ids.length ? t_('Zostaw słowo o tym widoku') : rodzaj === 'rodzina' ? t_('Zostaw słowo przy rodzinie ({0})', ids.length) : rodzaj === 'zaznaczone' ? t_('Zostaw słowo przy zaznaczonych ({0})', ids.length) : t_('Zostaw słowo przy tym');
+    const label = !ids.length ? t_('Powiedz agentom o tym widoku') : rodzaj === 'rodzina' ? t_('Powiedz agentom o rodzinie ({0})', ids.length) : rodzaj === 'zaznaczone' ? t_('Powiedz agentom o zaznaczonych ({0})', ids.length) : t_('Powiedz agentom o tym');
     return { label, desc: powod || (P.slowoOpis ? P.slowoOpis() : t_('agenci dostaną je razem z tym, na co teraz patrzysz')), icon: 'flag', disabled: !!powod, act: () => P.slowo(ids, rodzaj, punktMenu) };
   }
   // Po wielu przestawieniach kafel ma pole miejsca, na które go puszczono, a nie swojej ważności (model.mjs, wstawLisc). Droga powrotna, która
