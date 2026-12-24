@@ -78,6 +78,6 @@ Sieci i localStorage nie ma. Biblioteki 3D i fizykę podaje dom.
 Jak je położyć: dwa żądania z kluczem (/co-tu-jest, punkt 5d). Najpierw kod, potem rzecz:
   {"op": "<własny>", "co": "poloz", "rodzaj": "gosc/1", "cechy": {"nazwa": "Latarnia", "opis": "Jedno zdanie, co to robi", "kod": "<zapis>", "umowa": "okno/3",
    "okno": {"nazwa": "Latarnia", "opis": "Jedno zdanie", "grupa": "tworz", "znak": "M8 2v3 M4 6h8l-1 7H5z"}}}   (znak: ścieżka SVG kreską, 16×16)
-Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"]. Gra pod własnym adresem: "adres" zamiast "kod", format i czyta, a słowa pracy mówi sama (wzór: src/jaskinia-scene.ts w JV-Box3D-Web-experiment).
+Okno na cudze sceny dostaje jeszcze cechę "czyta": ["<format>"]. Gra pod własnym adresem: "adres" zamiast "kod" i jedna linijka w jej kodzie; mostu nie pisz (niżej: GRA, KTÓRA JUŻ JEST).
 Okno stoi potem w „Co ma tu być?” obok wbudowanych. Nowa wersja to ten sam ruch na tej samej rzeczy (rzecz, wersja) z nowym kodem.
 `.split('\n');
