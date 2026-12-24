@@ -361,14 +361,14 @@ async function zywaWiadomosc(e, d) {
 }
 /* a panel looks at many works: how it looks at each (what is folded, what the dice leave alone) belongs to that work and outlives the panel itself */
 const zywaWidokKlucz = (e, p) => (e.zywaPatrzy ? 'patrzy:' + p.klucz : e.id) + ':' + ((e.gosc || {}).id || '-');
-const zywaPatrzOpis = e => { const p = zywaNaCo(e); return { ...zywaOpis(p), widok: p ? zywaWidok(zywaWidokKlucz(e, p)) : null, reka: zywaPrzypieta(e) || zywaGosp(e) ? null : zywaBezSuwakow(p) }; };
+const zywaPatrzOpis = e => { const p = zywaNaCo(e); return { ...zywaOpis(p), widok: p ? zywaWidok(zywaWidokKlucz(e, p)) : null, reka: zywaGosp(e) ? null : zywaBezSuwakow(p) }; };
 /* Jozz, 25 Dec, beside a Coopege without a work: „pod ręką (…) wykrywa coopege i są suwaki, ale gra nie reaguje na zmiany”. They were the sliders of another Coopege. A panel that
    goes after the hand says so when the game under the hand has none; the work it shows stays, for he may have gone to that game only for a moment */
 let graBezPracy = null;
 function zywaBezSuwakow(p) { const e = graBezPracy && LIVE.get(graBezPracy); return e && L.wins[graBezPracy] && !e.zywa ? { nazwa: liveName(e).slice(0, 60), otwarta: !!p && [...LIVE.values()].some(x => x.zywa === p.klucz) } : null; }
 function zywaRekaWGrze(id, e) { // the last game he touched, when it holds no work; a list or a talk he touches on the way changes nothing
   const bez = e && e.zywa ? null : e && !e.zywaPatrzy && postojGra(e) ? id : graBezPracy; if (bez === graBezPracy) return; graBezPracy = bez;
-  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaPrzypieta(x) && !zywaGosp(x)) zywaPokaz(x);
+  for (const x of LIVE.values()) if (x.zywaPatrzy && !zywaGosp(x)) zywaPokaz(x); // one that stays with its work says it too: carried off a window it lies beside whatever he plays next
 }
 /* the project in the bar goes after the game he plays: its card, „Zagraj” and N then speak of this one (Opus czatu, 24 Dec). Where another game window follows the project of the bar it stays,
    because that window would start another game under him */
