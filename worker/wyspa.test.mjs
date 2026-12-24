@@ -83,6 +83,13 @@ test('WY11. gra z własnym porządkiem w fizyce: nowy świat dostaje tę samą z
   const q = b.b3Body_GetPosition(drzewo.c); assert.ok(W.teren(q.x, q.z) < WODA - 0.8, 'tu jest głęboko: ' + W.teren(q.x, q.z)); assert.ok(q.y > WODA - 0.6 && q.y < WODA + 0.6, 'pływa, a nie leży na dnie: ' + q.y); assert.deepEqual(drzewo.o.position, o0, 'obraz przestawia gra'); assert.ok(W.rzeczy.find((x) => x.r === drzewo).ruszone);
   const [x, z] = W.naMape(4, 4); assert.ok(W.wierzch(x, z) > W.teren(x, z) + 2.5, 'dach muru'); assert.equal(W.wierzch(27, 0), WODA - 0.28, 'na wodzie po pas'); W.zmien(las((a, c) => (a === 2 && c === 2 ? 'zzt' : null))); W.zwolnij(); assert.equal(moje.length, 0);
 });
+test('WY12. latarnia i drzewo pchane powoli nisko, jak kołem auta, przewracają się, zamiast sunąć przed nim na stojąco (nagranie Jozza z 24 XII)', async () => {
+  const b = await (await import(P(BIBLIOTEKI.box3d))).default(); for (const [co, v] of [['o', 2.5], ['o', 4], ['l', 3], ['i', 3]]) {
+    const d = b.b3DefaultWorldDef(); d.gravity = { x: 0, y: -10, z: 0 }; const swiat = b.b3CreateWorld(d), W = wyspa({ scena: new THREE.Scene(), b, swiat }); W.zmien(mapka((x, y) => (x === 6 ? 'zzt' : x === 3 && y === 3 ? 'zzt' + co : null))); const r = W.rzeczy[0], { x, y, z } = r.stal;
+    const c = b.b3DefaultBodyDef(); c.type = b.b3BodyType.b3_kinematicBody; c.position = { x: x - 1.6, y: y + 0.45, z }; c.linearVelocity = { x: v, y: 0, z: 0 }; const zderzak = b.b3CreateBody(swiat, c); b.b3CreateBoxShape(zderzak, b.b3DefaultShapeDef(), 0.3, 0.3, 0.5); let kiedy = null;
+    for (let i = 0; i < 180 && kiedy === null; i++) { W.krok(); b.b3World_Step(swiat, 1 / 60, 4); W.klatka(1 / 60, {}); const q = r.o.quaternion; if (1 - 2 * (q.x * q.x + q.z * q.z) < 0.7) kiedy = r.o.position.x - x; } assert.ok(kiedy !== null && kiedy < 3, `${co} przy ${v} m/s: ${kiedy === null ? 'stoi i sunie' : 'padło po ' + kiedy.toFixed(1) + ' m'}`); W.zwolnij(); b.b3DestroyWorld(swiat);
+  }
+});
 test('WY6. strona, która bierze wyspę, dostaje w mapie importu wszystko, czego wyspa używa', () => {
   const m = JSON.parse(mapaBibliotek("<script type=module>import { wyspa } from 'jaskinia/wyspa';</script>").replace(/<[^>]*>/g, '')).imports;
   for (const n of ['jaskinia/wyspa', 'jaskinia/mieszkancy', 'three', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js']) assert.equal(m[n], BIBLIOTEKI[n], n); assert.ok(!m.box3d, 'fizykę bierze gra, gdy chce'); assert.equal(BOK, 5);

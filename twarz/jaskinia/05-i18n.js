@@ -1814,6 +1814,7 @@ const EN = {
   'to otwiera tylko kliknięcie w tym oknie': 'only a click in this window opens this', 'za często': 'too often',
   'cudzą scenę zmienia ręka, nie zegar gry': "another work is changed by a hand, not by the clock of a game", 'cudzą scenę zmienia tylko to, co właśnie kliknięto albo naciśnięto w tym oknie': 'another work changes only from what was just clicked or pressed in this window', '„{0}” jest tu tylko do patrzenia': '“{0}” is only to look at here', 'nie ma teraz połączenia z domem, więc „{0}” się nie zmieni': 'there is no connection to the house now, so “{0}” will not change',
   'Odłóż kanał': 'Put channel away', 'Odłożono kanał #{0}.': 'Put channel #{0} away.', 'kanał odłożony: {0}': 'channel put away: {0}',
+  'Czeka, aż skończysz pisać': 'Waits until you finish writing',
   'Przywrócono kanał #{0}.': 'Restored channel #{0}.', 'Zmieniono kanał #{0}.': 'Updated channel #{0}.', 'Założono kanał #{0}.': 'Created channel #{0}.',
   'Cofnięto zmianę w #{0}.': 'Undid change in #{0}.', 'Cofnięto zmianę przypięć w #{0}.': 'Undid pin change in #{0}.',
   'Nie udało się cofnąć ({0}).': 'Could not undo ({0}).', 'Nie udało się przywrócić kanału ({0}).': 'Could not restore channel ({0}).',

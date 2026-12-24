@@ -2976,8 +2976,9 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 .pr-zeslowem.bez.nieda { cursor: default; text-decoration: none; } .pr-pole { justify-self: start; display: inline-flex; } .pr-pole:empty { display: none; }
 .jk-live { position: relative; }
 iframe { transition: opacity .12s; } iframe.jk-wstaje { opacity: 0; }
-.jz-znak { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 12px 5px 9px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgb(14 17 28 / .82); color: #f1f3f9; font: inherit; font-size: 12.5px; white-space: nowrap; overflow: hidden; cursor: pointer; }
-.jz-znak svg { color: var(--hand); flex: none; } .jz-znak span { color: #aab2c8; } .jz-znak:hover, .jz-znak:focus-visible { border-color: var(--hand); } .jz-znak:hover span { color: #f1f3f9; } @container win (max-width: 420px) { .jz-znak span { display: none; } }
+.jz-znak, .jz-czeka { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 12px 5px 9px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgb(14 17 28 / .82); color: #f1f3f9; font: inherit; font-size: 12.5px; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.jz-czeka { pointer-events: none; animation: jz-czeka .2s .35s backwards; } @keyframes jz-czeka { from { opacity: 0; } } :root[data-motion="less"] .jz-czeka { animation: none; } /* a game that waits while he writes (52n): a field touched for a moment shows no sign */
+.jz-znak svg, .jz-czeka svg { color: var(--hand); flex: none; } .jz-znak span { color: #aab2c8; } .jz-znak:hover, .jz-znak:focus-visible { border-color: var(--hand); } .jz-znak:hover span { color: #f1f3f9; } @container win (max-width: 420px) { .jz-znak span { display: none; } }
 .pr-czeka { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; cursor: progress; }
 .pr-czeka span { opacity: 0; animation: pr-czeka .2s .45s forwards; background: var(--plate); color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 9px; padding: 8px 14px; font-size: 13px; }
 @keyframes pr-czeka { to { opacity: 1; } }

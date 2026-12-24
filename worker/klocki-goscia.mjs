@@ -22,6 +22,7 @@
 import { WSTAWKA_PANELI, maPanele } from './klocki-panele.mjs';
 import { WSTAWKA_PRACY, maPrace } from './klocki-praca.mjs';
 import { WSTAWKA_PODEPNIJ, maPodepnij } from './klocki-podepnij.mjs';
+import { WSTAWKA_POSTOJU, maZegar } from './klocki-postoj.mjs';
 import { mapaBibliotek, bibliotekiDla } from './biblioteki.mjs';
 import { zModulami, odciskStrony, wGlowe } from './moduly.mjs';
 
@@ -207,6 +208,7 @@ export const maOkno = (html) => /\bjk\.(pytaj|mow|na|praca|plik|wgraj)\(/.test(h
 export function zKlockami(html, moduly = null, bez = []) {
   if (typeof html !== 'string' || html.includes('id="jaskinia-klocki"')) return html;
   const calosc = moduly ? html + '\n' + Object.values(moduly).map((m) => m.tekst).join('\n') : html, gra = moduly ? zModulami(html, moduly, bibliotekiDla(calosc), odciskStrony(html), bez) : null;
-  const wstawka = (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
+  // postój idzie przed wszystkim: kto bierze klatkę albo budzik później, także moduły, ma już ten, który umie stanąć
+  const wstawka = (maZegar(calosc) ? WSTAWKA_POSTOJU : '') + (gra ? gra.wstawka : mapaBibliotek(html)) + WSTAWKA_KLOCKOW + WSTAWKA_WEJSCIA + (maPanele(calosc) ? WSTAWKA_PANELI : '') + (maJk(html) ? WSTAWKA_PRZEWIJANIA : '') + (maKroj(calosc) ? WSTAWKA_KROJOW : '') + (maOkno(calosc) || maPodepnij(calosc) ? WSTAWKA_OKNA : '') + (maPrace(calosc) || maPodepnij(calosc) ? WSTAWKA_PRACY : '') + (maPodepnij(calosc) ? WSTAWKA_PODEPNIJ : '');
   return wGlowe(gra ? gra.html : html, wstawka);
 }

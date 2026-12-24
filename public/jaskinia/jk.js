@@ -8,6 +8,70 @@
   var nasza = nad === DOM || /^https:\/\/([a-z0-9-]+-)?jaskinia\.jozzpoly\.workers\.dev$/.test(nad) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(nad);
   if (parent === window || (nad && !nasza)) { window.jk = { poza: true, podepnij: function () { return Promise.resolve(null); } }; return; }
   var DOKAD = nad || DOM;
+(function(){var __name=function(f){return f};(function klientPostoju() {
+  var W = window, P = W.performance; if (parent === W || W.__jkPostoj || !P || !P.now || !W.requestAnimationFrame || !W.cancelAnimationFrame || !W.setInterval) return; W.__jkPostoj = 1;
+  var teraz = P.now.bind(P), raf = W.requestAnimationFrame.bind(W), caf = W.cancelAnimationFrame.bind(W), st = W.setTimeout.bind(W), ct = W.clearTimeout.bind(W), si = W.setInterval.bind(W);
+  var stoi = false, od = 0, ile = 0, wolne = 0, zywe = new Set(), kolej = [], budziki = new Map(), trzyma = {}, glosy = [], uspione = [], ruchy = [];
+  function zegar() { return (stoi ? od : teraz()) - ile; } // ile: ms wszystkich postojów razem
+  P.now = zegar;
+
+  W.requestAnimationFrame = function (f) {
+    if (typeof f !== 'function') return raf(f);
+    function bij(t) { if (!zywe.has(id)) return; if (stoi && wolne < 1) { kolej.push(bij); return; } zywe.delete(id); f((stoi ? od += 1 : t) - ile); } // klatka przepuszczona w postoju to 1 ms: przez zero gry czasem dzielą
+    var id = raf(bij); zywe.add(id); return id;
+  };
+  W.cancelAnimationFrame = function (id) { zywe.delete(id); caf(id); };
+
+  // budzik dzwoni wtedy, gdy minie tyle czasu gry, ile gra podała
+  W.setTimeout = function (f, ms) {
+    if (typeof f !== 'function') return st.apply(W, arguments);
+    var a = [].slice.call(arguments, 2), b = { kiedy: zegar() + (+ms || 0), ile: ile, czeka: false }, id = st(bij, ms);
+    function bij() { if (stoi) { b.czeka = true; return; } var z = b.ile === ile ? 0 : b.kiedy - zegar(); if (z > 1) { b.ile = ile; b.id = st(bij, z); return; } budziki.delete(id); f.apply(W, a); }
+    b.id = id; b.bij = bij; budziki.set(id, b); return id;
+  };
+  function zdejmij(id) { var b = budziki.get(id); if (!b) return ct(id); budziki.delete(id); b.czeka = false; ct(b.id); }
+  W.clearTimeout = zdejmij; W.clearInterval = zdejmij; // przeglądarka ma na jedno i drugie wspólne numery
+  W.setInterval = function (f, ms) { if (typeof f !== 'function') return si.apply(W, arguments); var a = [].slice.call(arguments, 2); return si(function () { if (!stoi) f.apply(W, a); }, ms); };
+
+  ['AudioContext', 'webkitAudioContext'].forEach(function (n) { var A = W[n]; if (typeof A === 'function') W[n] = class extends A { constructor() { super(...arguments); glosy.push(this); } }; });
+
+  // co trzymał, gdy poszedł pisać: puszczenie klawisza trafiło już do pola, więc gra jechałaby dalej na gazie
+  addEventListener('keydown', function (e) { if (e.isTrusted) trzyma[e.code] = e; }, true);
+  addEventListener('keyup', function (e) { delete trzyma[e.code]; }, true);
+  function pusc() {
+    Object.keys(trzyma).forEach(function (k) {
+      var d = trzyma[k], v = new KeyboardEvent('keyup', { key: d.key, code: d.code, bubbles: true, cancelable: true }); delete trzyma[k];
+      try { Object.defineProperty(v, 'keyCode', { value: d.keyCode }); Object.defineProperty(v, 'which', { value: d.keyCode }); } catch (x) { /* zostaje bez numeru */ }
+      (document.activeElement || document.body || document).dispatchEvent(v);
+    });
+  }
+
+  function stan(tak) {
+    if (tak === stoi) return;
+    if (tak) {
+      pusc(); od = teraz(); stoi = true; wolne = 0;
+      glosy = glosy.filter(function (c) { return c.state !== 'closed'; }); uspione = glosy.filter(function (c) { return c.state === 'running'; }); uspione.forEach(function (c) { c.suspend().catch(function () {}); });
+      ruchy = document.getAnimations ? document.getAnimations().filter(function (r) { return r.playState === 'running'; }) : []; ruchy.forEach(function (r) { r.pause(); }); przepusc(); // pas, w którym pisze, właśnie zmienił wymiar okna
+    } else {
+      ile += teraz() - od; stoi = false;
+      uspione.splice(0).forEach(function (c) { c.resume().catch(function () {}); }); ruchy.splice(0).forEach(function (r) { try { r.play(); } catch (x) { /* element zniknął */ } });
+      kolej.splice(0).forEach(function (b) { raf(b); });
+      budziki.forEach(function (b) { if (b.czeka) { b.czeka = false; b.ile = ile; b.id = st(b.bij, Math.max(0, b.kiedy - zegar())); } });
+    }
+    W.dispatchEvent(new CustomEvent('jk-postoj', { detail: { stoi: stoi } }));
+  }
+  function powiedz() { parent.postMessage({ jaskinia: 1, type: 'postoj', stoi: stoi }, DOKAD); }
+  // Obraz stoi, ale nie znika: pas rozmowy zmienia wymiar okna, a płótno po zmianie wymiaru jest puste. Dwie klatki, bo gra bywa mierzona dopiero po układzie strony
+  function przepusc() { if (!stoi) return; var juz = wolne > 0; wolne = 2; kolej.splice(0).forEach(function (b) { raf(b); }); if (!juz) raf(function licz() { if (--wolne > 0) raf(licz); }); }
+
+  addEventListener('message', function (e) {
+    var d = e.data; if (e.source !== parent || e.origin !== DOKAD || !d || d.jaskinia !== 1) return;
+    if (d.type === 'postoj') { stan(d.stoi === true && W.jkCzeka !== false && (d.gra === true || W.jkCzeka === true)); powiedz(); }
+    else if (d.type === 'portret?' || d.type === 'praca-zmiana' || d.type === 'praca-calosc') przepusc(); // obraz do pracy i cudza zmiana w scenie: widać je od razu, choć gra stoi
+  });
+  addEventListener('resize', przepusc);
+  addEventListener('pointerdown', function (e) { if (stoi && e.isTrusted) { stan(false); powiedz(); } }, true); // klik w grę rusza ją zawsze, nie czekając na nikogo
+})();})();
 (function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,DOKAD);}function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}addEventListener("message",function(e){var d=e.data;if(e.source!==parent||e.origin!==DOKAD||!d||d.jaskinia!==1)return;if(d.type==="result"&&cz[d.id]){var c=cz[d.id];delete cz[d.id];if(d.ok)c[0](d.data);else c[1](new Error(d.error||"odmowa"));return;}if(d.type==="kontekst"||d.type==="restore"||d.type==="look"||d.type==="hi")ost[d.type]=d;(sl[d.type]||[]).slice().forEach(function(f){try{f(d)}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}});});function gdzie(x){var g=window.__jkModuly&&window.__jkModuly.skad(x);return g?g+": ":""}addEventListener("error",function(e){mow("blad",{tekst:(gdzie(e)+String(e.message||"błąd skryptu")).slice(0,300)});});addEventListener("unhandledrejection",function(e){var r=e.reason;mow("blad",{tekst:(gdzie(r)+String(r&&r.message||r)).slice(0,300)});});addEventListener("keydown",function(e){if(e.repeat)return;setTimeout(function(){if(e.defaultPrevented)return;var t=e.target,m=e.ctrlKey||e.metaKey,pisze=t&&(t.tagName==="INPUT"?!/^(range|checkbox|radio|color|button|submit|reset|file|image)$/.test(t.type):t.tagName==="SELECT"?!m:t.tagName==="TEXTAREA"||t.isContentEditable);if(e.key==="."&&m||e.key==="Escape"||e.code==="Space"&&m)return;if(pisze&&!(m&&/^[s,]$/i.test(e.key)))return;if(e.key.length>1&&!m&&!/^F\d/.test(e.key))return;mow("klawisz",{key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey});},0);});var zt=0,zo="",zw=0;function zel(x){return x?(x.nodeType===1?x:x.parentElement):null}function zpole(x){var el=zel(x);return !!(el&&el.closest&&el.closest("input,textarea,select,[contenteditable]"))}function zteraz(){clearTimeout(zt);var s=getSelection(),a=document.activeElement,t=s&&!s.isCollapsed&&s.rangeCount?String(s).slice(0,8000).replace(/\s+/g," ").trim().slice(0,4000):"";if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))t="";if(t&&s&&(zpole(s.anchorNode)||zpole(s.focusNode)))t="";if(!t&&!zo)return;if(!t){zo="";mow("zaznaczenie",{tekst:""});return;}var r=s.getRangeAt(0).getBoundingClientRect();if(!r.width&&!r.height){if(zo){zo="";mow("zaznaczenie",{tekst:""});}return;}zo=t;mow("zaznaczenie",{tekst:t,x:r.left,y:r.top,w:r.width,h:r.height});}function zazn(){if(zw)return;clearTimeout(zt);zt=setTimeout(zteraz,120);}addEventListener("pointerdown",function(){zw=1;},true);function zpu(){if(!zw)return;zw=0;zazn();}addEventListener("pointerup",zpu,true);addEventListener("mouseup",zpu,true);addEventListener("pointercancel",zpu,true);addEventListener("blur",zpu);document.addEventListener("selectionchange",zazn);addEventListener("scroll",function(){if(zo)zazn();},true);addEventListener("keydown",function(e){if(e.key==="."&&(e.ctrlKey||e.metaKey)&&!e.repeat)zteraz();},true);window.jk={pytaj:pytaj,mow:mow,na:na,plik:function(id){return pytaj("read",{what:"plik",rzecz:String(id)},60000).then(function(d){return new Blob([d.bajty],{type:d.typ})})},wgraj:function(l,g){return Promise.all((l&&l.length!==undefined?Array.from(l):[l]).map(function(f){return f.arrayBuffer().then(function(b){return{nazwa:f.name||"",bajty:b}})})).then(function(p){return pytaj("wgraj",{pliki:p,x:g&&g.x,y:g&&g.y})})},get kontekst(){return ost.kontekst||null}};})();
 (function(){var __name=function(f){return f};(function klientPracy(S) {
   var jk = window.jk; if (!jk || jk.praca) return;
