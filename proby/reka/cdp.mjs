@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 export const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 const GDZIE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
-const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const KODY = { z: ['KeyZ', 90], w: ['KeyW', 87], n: ['KeyN', 78], '.': ['Period', 190], Escape: ['Escape', 27], Enter: ['Enter', 13], Tab: ['Tab', 9] };
 const BEZ_KURSORA = `(() => { let el = null; const z = () => document.dispatchEvent(new Event('pointerlockchange'));
   Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => el });

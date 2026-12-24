@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 
 const src52d = readFileSync(new URL('../twarz/jaskinia/52d-okno-rzecz.js', import.meta.url), 'utf8');
 
+const src52f = readFileSync(new URL('../twarz/jaskinia/52f-zywa-praca.js', import.meta.url), 'utf8'), kodCofania = src52f.slice(src52f.indexOf('function zywaCofaReka(e) {'), src52f.indexOf('\n}', src52f.indexOf('function zywaCofaReka(e) {')) + 2);
+
 function srodowisko({ cz = 1, z = 1 } = {}) {
   const listeners = new Map();
   const LIVE = new Map();
@@ -35,6 +37,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     document,
     addEventListener(t, f) { (listeners.get(t) || listeners.set(t, []).get(t)).push(f); },
     rekaWOknie: (e) => reka.isActive && document.activeElement === e.frame, // 52-przyrzady.js: the page in between says it
+    zywaCofaReka: (e) => cofaReka(e), // 52f-zywa-praca.js, the real one
     rekaTu: (e) => (e.obcy ? !!e.nad : reka.isActive && document.activeElement === e.frame), // a game at its own address: only where the mouse stands
     innerWidth: 1366, innerHeight: 768,
     zywaMenu: () => [], wejscieMenu: () => [], focusGame() {},
@@ -84,6 +87,7 @@ function srodowisko({ cz = 1, z = 1 } = {}) {
     guestHosts: new Map(),
     uid: (p) => p + '123456',
   };
+  const cofaReka = new Function('jtoast', 't', kodCofania + '\nreturn zywaCofaReka;')((...a) => env.jtoast(...a), (...a) => env.t(...a));
   const keys = Object.keys(env);
   const api = new Function(...keys, src52d + '\nreturn { oknoTyp, oknoWiadomosc, oknoZaznaczony, oknoPunkt, oknoPorzuc, oknoWejdz, oknoMenu, oknoKlawisz };')(...keys.map((k) => env[k]));
   api.oknoTyp('aaaaaaaaaaaaaaaaaaaaaaaaaa', { nazwa: 'Okno A', opis: '', grupa: 'misc', zaznaczony: false, znak: '' });
