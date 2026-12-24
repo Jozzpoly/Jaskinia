@@ -1591,6 +1591,7 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
   :root[data-density="zwarta"] .wtools > :not(.b-more) { opacity: 0; transition: opacity .12s; }
   :root[data-density="zwarta"] .whead:hover .wtools > *, :root[data-density="zwarta"] .whead:focus-within .wtools > *,
   :root[data-density="zwarta"] .win.zoomed .wtools > .wzoom { opacity: 1; }
+  :root[data-density="zwarta"] .win.float .wtools > .b-x { opacity: .75; } :root[data-density="zwarta"] .win.float .whead:hover .wtools > .b-x { opacity: 1; } /* a window over the others always shows how to send it away (his recording, 24 Dec, 2:57: three seconds of looking for the cross) */
   /* the chat bubble beside the tools keeps as quiet as they do (a blind hand, 16 Dec: four or five bubbles at once, one in
      every header; the old had none); an open chat keeps its bubble lit, as the way to close it */
   :root[data-density="zwarta"] .whead > .wcz:not(.on) { opacity: 0; transition: opacity .12s; }
