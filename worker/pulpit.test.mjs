@@ -6,7 +6,7 @@ import { ziarna } from './ziarna.mjs';
 
 const zrodlo = readFileSync(new URL('../twarz/jaskinia/59e-pulpit.js', import.meta.url), 'utf8');
 const czyste = zrodlo.slice(zrodlo.indexOf('/* <pulpit-czyste> */'), zrodlo.indexOf('/* </pulpit-czyste> */'));
-const P = new Function(czyste + '\nreturn { pulpitCzyste, pulpitGdzie, pulpitUdzialy, pulpitDrzewo, pulpitKolumny };')();
+const P = new Function(czyste + '\nreturn { pulpitCzyste, pulpitGdzie, pulpitUdzialy, pulpitDrzewo, pulpitKolumny, pulpitOdcisk };')();
 
 test('PL1. do domu nie jedzie zapytanie z adresu, znak linku, uśpione okna ani praca, którą ma tylko ta przeglądarka', () => {
   const L = { tree: { t: 'w', id: 'a' }, wins: { a: { type: 'przyrzad', link: { x: 1 }, st: { url: 'https://x.pl/g?token=TAJNE#y', zywa: 'k1', zywaDom: 'd1', zyweGier: {} } }, b: { type: 'karta' } }, floats: [], closed: [{ key: 'q' }], slady: { gra: {} } }, C = P.pulpitCzyste(L), t = JSON.stringify(C);
@@ -32,4 +32,8 @@ test('PL6. każda nazwa okna, którą opis podaje agentowi, naprawdę jest nazw�
   const k = ziarna({ wlasciciel: 'jozz' }).find((z) => z.cechy && z.cechy.dla === 'pulpit/1'), nazwy = /nazwa z nagłówka: (.*?), albo nazwa narzędzia/.exec(k.cechy.cechy.kolumny.opis)[1].split(', ');
   const twarz = readdirSync(new URL('../twarz/jaskinia/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL('../twarz/jaskinia/' + f, import.meta.url), 'utf8')).join('\n');
   assert.ok(nazwy.length >= 15); assert.deepEqual(nazwy.filter((n) => !twarz.includes(`name: '${n}'`)), []);
+});
+test('PL7. ten sam pulpit na drugim komputerze ma ten sam odcisk, choć okna mają inne numery, a narzędzie dopisało coś do swojego stanu; ruszona linia albo inna wersja gry go zmienia', () => {
+  const L = (a, b, r = 0.5, st = {}) => ({ tree: { t: 's', d: 'row', r, a: { t: 'w', id: a }, b: { t: 'w', id: b } }, wins: { [a]: { type: 'gra', pin: 'JV', st }, [b]: { type: 'rozmowa', st: { watek: 'x' } } }, floats: [] }), o = P.pulpitOdcisk(L('a', 'b'));
+  assert.equal(P.pulpitOdcisk(L('q7', 'q9', 0.501, { zywaDom: 'd', panele: { n: { w: 3 } } })), o); assert.notEqual(P.pulpitOdcisk(L('a', 'b', 0.62)), o); assert.notEqual(P.pulpitOdcisk(L('a', 'b', 0.5, { wersja: 'abc' })), o); assert.ok(o.length > 6); assert.ok(P.pulpitOdcisk({ wins: {} }));
 });
