@@ -19,7 +19,7 @@
       "rzecz": "cm1c681s4wtwefc94pkrqdp8c9",
       "plik": "edytor-mapy/guest.html",
       "od": "414fc35af7f4b6bbd1532f8e7ef5527a6653b83fdb2a8a3a3b1dad39ecc56a18",
-      "co": "mapa może być większa, do 64 na 64 (guzik „Rozmiar”): to, co stoi, zostaje na swoim miejscu, a obok wstaje nowy ląd z górami, rzekami, domami i mostami; jedno cofnięcie wraca do poprzedniej.",
+      "co": "duża mapa przesuwa się i przybliża płynnie, a postawiony klocek rysuje tylko swoją okolicę.",
       "kto": "Opus Code",
       "format": "mapa-klockow/2",
       "czyta": [
