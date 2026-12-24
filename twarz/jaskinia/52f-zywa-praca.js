@@ -266,7 +266,11 @@ async function zywaWiadomosc(e, d) {
     if (d.co === 'stan') odp(true, zywaOpis(p));
     else if (d.co === 'widok') { const x = d.widok; if (oknoStan(e.id) && zywaGrupa(x) && JSON.stringify(x).length < 4000) zywaWidok(zywaWidokKlucz(e0, p), x); odp(true); }
     else if (d.co === 'gdzie') { if (JSON.stringify(d.gdzie ?? null).length < 900) { zywaGdzie(p, e.id, { x: d.gdzie }); zywaGdzieDalej(e0, p, { o: e.id, x: d.gdzie }); if (typeof zywaGdzieObok === 'function') zywaGdzieObok(e0, p, d.gdzie); } odp(true); }
-    else if (d.co === 'drugie') { const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null; if (e0.zywa !== p.klucz || !rekaWOknie(e)) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie')); else odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
+    else if (d.co === 'drugie') { // one click, one window
+      const w = zywaGrupa(d.widok) && JSON.stringify(d.widok).length < 4000 ? d.widok : null;
+      if (e0.zywa !== p.klucz || !rekaWOknie(e) || e0.drugieReka === e.rekaT) odp(false, t('drugie okno otwiera tylko kliknięcie w tym oknie'));
+      else { e0.drugieReka = e.rekaT; odp(true, { okno: zywaDrugie(e.id, false, { widok: w, nazwa: lstr(d.nazwa, 40) }) }); }
+    }
     else if (d.co === 'obecni') { e0.zywaObecni = true; odp(true, zywaObecniTeraz(p, e.id)); }
     else if (d.co === 'silnik') odp(true, zywaSilnik(p, e));
     else if (d.co === 'losuj' && e0.zywaPatrzy) odp(true, zywaLosuj(p, d));

@@ -255,10 +255,12 @@ function statYear(m, W) {
   const q1 = quant(yearVals, 0.25), q2 = quant(yearVals, 0.5), q3 = quant(yearVals, 0.8);
   const wd0 = (diDate(0).getUTCDay() + 6) % 7; // weekday of the snapshot day, Monday = 0
   const weeks = 53, start = weeks * 7 - 1 - (6 - wd0); // di of the Monday 52 weeks back
-  const cell = clamp(Math.floor((Math.max(260, W) - 34) / weeks) - 2, 6, 15), g = 2, step = cell + g;
-  const Wv = 30 + weeks * step, Hv = 18 + 7 * step;
+  // a row of 53 weeks is 450 px at its smallest: on a phone its last four months, the liveliest, stood behind the edge (24 Dec 2026); there the year goes in two halves
+  const rzedy = W < 452 ? 2 : 1, naRzad = Math.ceil(weeks / rzedy);
+  const cell = clamp(Math.floor((Math.max(260, W) - 34) / naRzad) - 2, 6, 15), g = 2, step = cell + g, rzadH = 18 + 7 * step + 10;
+  const Wv = 30 + naRzad * step, Hv = rzedy * rzadH - 10;
   const svg = s('svg', { class: 'st-year', viewBox: `0 0 ${Wv} ${Hv}`, width: Wv, height: Hv, role: 'img', 'aria-label': t('Rok w commitach: {0} aktywnych dni w ostatnich 53 tygodniach.', yearVals.length) });
-  [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: 18 + i * step + cell - 1, text: WDN[i] })));
+  for (let q = 0; q < rzedy; q++) [0, 2, 4].forEach(i => svg.append(s('text', { class: 'wd', x: 0, y: q * rzadH + 18 + i * step + cell - 1, text: WDN[i] })));
   let lastM = -1;
   for (let wk = 0; wk < weeks; wk++) {
     for (let d = 0; d < 7; d++) {
@@ -266,9 +268,9 @@ function statYear(m, W) {
       if (di < 0) continue;
       const v = di < STAT.SPAN ? full[di] : 0;
       const lvl = !v ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4;
-      const x = 30 + wk * step, y = 18 + d * step;
+      const y0 = Math.floor(wk / naRzad) * rzadH, x = 30 + (wk % naRzad) * step, y = y0 + 18 + d * step;
       svg.append(s('rect', { class: 'c l' + lvl, x, y, width: cell, height: cell, rx: 2 }, s('title', { text: `${diText(di)}: ${tn(v, 'commit', 'commity', 'commitów')}` })));
-      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: 11, text: MON[lastM] })); } }
+      if (d === 0) { const dt = diDate(di); if (dt.getUTCMonth() !== lastM && dt.getUTCDate() <= 7) { lastM = dt.getUTCMonth(); svg.append(s('text', { class: 'mo', x, y: y0 + 11, text: MON[lastM] })); } }
     }
   }
   return h('div', { class: 'st-yw' }, svg, h('div', { class: 'st-legend' }, t('mniej'), [0, 1, 2, 3, 4].map(l => h('i', { class: 'l' + l })), t('więcej')));
