@@ -255,18 +255,17 @@ test('PS8. propozycja: dom nie przyjął układu; stan tego nie udaje i ta sama 
   assert.equal(dom.zapisy.length, 2, 'nowa zmiana ręki idzie znowu');
 });
 
-test('PS9. gość: żadnych zapisów, nic w pamięci przeglądarki, stan mówi "tylko u Ciebie"', async () => {
-  const lokalny = pamiec();
-  const { st, z, dom } = zbuduj({ wlasciciel: false, lokalny, pisz: undefined });
-  await st.start();
-  st.aktReki([m('a', 1, 2)]);
-  await z.minie(600000);
-  await st.schowaj();
-  assert.equal(dom.zapisy.length, 0);
-  assert.equal(lokalny.m.size, 0);
-  assert.match(st.stan().zdanie, /tylko u Ciebie/);
-  assert.equal(st.miejsca().get('a').x, 1);
-  assert.deepEqual(await st.cofnijWersje(), { ok: false, powod: 'gosc' });
+test('PS9. gość: żadnych zapisów w domu; kto tylko patrzy, nic po sobie nie zostawia, a co ruszył, stoi w tej przeglądarce także po odświeżeniu', async () => {
+  const lokalny = pamiec(), dom = new Atrapa(), a = zbuduj({ dom }); await a.st.start(); a.st.aktReki([m('b', 7, 7)]); await a.z.minie(40000); const zapisow = dom.zapisy.length; // układ właściciela
+  const { st, z } = zbuduj({ dom, wlasciciel: false, lokalny, pisz: undefined }); await st.start(); await st.schowaj(); assert.deepEqual([...lokalny.m.values()].filter(Boolean), []);
+  st.aktReki([m('a', 1, 2)]); await z.minie(600000); await st.schowaj(); assert.equal(dom.zapisy.length, zapisow); assert.match(st.stan().zdanie, /tylko u Ciebie/); assert.equal(st.miejsca().get('a').x, 1);
+  // odświeżył stronę, a właściciel przestawił w tym czasie co innego: jego ruch stoi, cudzy doszedł, dom dalej o niczym nie wie
+  dom.cudzaZmiana((x) => { x.uklad.miejsca.r = { x: 3, y: 3, z: 'reka' }; });
+  const n = zbuduj({ dom, wlasciciel: false, lokalny, pisz: undefined }); await n.st.start(); assert.deepEqual([n.st.miejsca().get('a').x, n.st.miejsca().get('b').x, n.st.miejsca().get('r').x, dom.zapisy.length], [1, 7, 3, zapisow]);
+  const w = await n.st.cofnijWersje(); assert.deepEqual([w.ok, w.gosc, w.ruchow, n.st.miejsca().has('a'), n.st.miejsca().get('r').x], [true, true, 1, false, 3]); assert.match(n.st.zdanieCofniecia(w), /^Cofnięty ruch\. Stoi układ z domu\.$/);
+  assert.deepEqual(await n.st.cofnijWersje(), { ok: false, powod: 'gosc' }); assert.deepEqual([...lokalny.m.values()].filter(Boolean), []);
+  // ta sama przeglądarka, już jako właściciel: układ z domu, bez śladu po gościu
+  st.aktReki([m('a', 9, 9)]); const j = zbuduj({ dom, lokalny }); await j.st.start(); assert.equal(j.st.miejsca().has('a'), false);
 });
 
 test('PS10. doganianie: własny akt bez czytania; cudza zmiana bez zmian lokalnych → przyjęta z listą przesunięć; ze zmianami → scalona', async () => {

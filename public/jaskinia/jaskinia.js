@@ -4436,14 +4436,15 @@ function spark(repo, days = 63, w = 160, hgt = 30) {
 }
 
 /* ---------------- squarified treemap (no library) ---------------- */
-function squarify(items, x, y, w, hgt) {
-  // items: [{v, ...}] sorted desc; returns items with x,y,w,h
+/* wzor {w, h}: the plan is made for that size and stretched over this one (which rows, which way they run), so a window made wider or lower keeps every plot by its
+   neighbours; each cell carries its place in the plan (k) for what is cut inside it */
+function squarify(items, x, y, w, hgt, wzor) {
   const total = items.reduce((a, b) => a + b.v, 0);
   const out = [];
   if (!total || w <= 0 || hgt <= 0) return out;
-  const scale = (w * hgt) / total;
+  const plan = wzor || { w, h: hgt }, scale = (plan.w * plan.h) / total;
   const rest = items.map(it => ({ ...it, a: it.v * scale }));
-  let rx = x, ry = y, rw = w, rh = hgt;
+  let rx = x, ry = y, rw = w, rh = hgt, kw = plan.w, kh = plan.h;
   const worst = (row, side) => {
     const sum = row.reduce((a, b) => a + b.a, 0);
     let mx = 0;
@@ -4451,18 +4452,18 @@ function squarify(items, x, y, w, hgt) {
     return mx;
   };
   while (rest.length) {
-    const side = Math.min(rw, rh);
+    const side = Math.min(kw, kh);
     const row = [rest.shift()];
     while (rest.length && worst([...row, rest[0]], side) <= worst(row, side)) row.push(rest.shift());
-    const sum = row.reduce((a, b) => a + b.a, 0);
-    if (rw >= rh) { // place column on the left
-      const cw = sum / rh; let cy = ry;
-      for (const it of row) { const ch = it.a / cw; out.push({ ...it, x: rx, y: cy, w: cw, h: ch }); cy += ch; }
-      rx += cw; rw -= cw;
+    const sum = row.reduce((a, b) => a + b.a, 0), czesc = Math.min(1, sum / (kw * kh)); // the row's share of what is left, the same in the plan and here
+    if (kw >= kh) { // place column on the left
+      const cw = rest.length ? rw * czesc : rw, k1 = kw * czesc; let cy = ry;
+      for (const it of row) { const ch = (rh * it.a) / sum; out.push({ ...it, x: rx, y: cy, w: cw, h: ch, k: { w: k1, h: (kh * it.a) / sum } }); cy += ch; }
+      rx += cw; rw -= cw; kw -= k1;
     } else {
-      const ch = sum / rw; let cx = rx;
-      for (const it of row) { const cw = it.a / ch; out.push({ ...it, x: cx, y: ry, w: cw, h: ch }); cx += cw; }
-      ry += ch; rh -= ch;
+      const ch = rest.length ? rh * czesc : rh, k1 = kh * czesc; let cx = rx;
+      for (const it of row) { const cw = (rw * it.a) / sum; out.push({ ...it, x: cx, y: ry, w: cw, h: ch, k: { w: (kw * it.a) / sum, h: k1 } }); cx += cw; }
+      ry += ch; rh -= ch; kh -= k1;
     }
   }
   return out;
@@ -4472,7 +4473,9 @@ function squarify(items, x, y, w, hgt) {
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
   const fams = D.families.map(f => ({ f, v: f.repos.reduce((a, n) => a + parcelValue(R[n]), 0) })).sort((a, b) => b.v - a.v);
-  const districts = squarify(fams, 0, 0, width, H);
+  // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
+  const ksztalt = width / H, plan = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 };
+  const districts = squarify(fams, 0, 0, width, H, plan);
   const svg = s('svg', { class: 'map', 'data-own-tip': '', viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', 'aria-label': 'Mapa: każde repo to działka; wielkość rośnie z liczbą commitów, kolor to czas od ostatniego commita.' });
   const defs = s('defs');
   defs.append(s('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -4493,7 +4496,7 @@ function parcelMap(width, height) {
     lab.append(s('tspan', { class: 'q', dx: 8, text: pl(d.f.repos.length, 'świat', 'światy', 'światów') }));
     g.append(lab);
     const items = d.f.repos.map(n => ({ r: R[n], v: parcelValue(R[n]) })).sort((a, b) => b.v - a.v);
-    const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad);
+    const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad, { w: Math.max(1, d.k.w - pad * 2), h: Math.max(1, d.k.h - top - pad) });
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
@@ -7644,7 +7647,8 @@ const EN = {
   'Otwieraj Jaskinię na zakładce „Start”': 'Open Jaskinia on the “Start” tab', 'Jaskinia otwiera się na „Start” (kliknij: tam, gdzie ją zostawię)': 'Jaskinia opens on “Start” (click: where I leave it)',
   'po wejściu na stronę od razu ta zakładka, nie ostatnio oglądana': 'right after opening the page, this tab, not the last one seen',
   'agenci dostaną je razem z tym, na co teraz patrzysz': 'agents get it together with what you are looking at',
-  'gość: zostanie w tej przeglądarce': 'guest: it stays in this browser',
+  'gość: zostanie w tej przeglądarce': 'guest: it stays in this browser', 'gość: tylko w tej przeglądarce': 'guest: only in this browser',
+  'Cofnięty ruch. Stoi układ z domu.': 'Move undone. The layout from the house stands.', 'Cofnięte naraz ruchy: {0}. Stoi układ z domu.': '{0} moves undone at once. The layout from the house stands.',
   'Słowo z serca się nie wczytało.': 'The word from the heart did not load.',
   'Nic nie jest zaznaczone.': 'Nothing is selected.',
   'Ta rzecz nie ma jeszcze identyfikatora w domu, więc słowo nie ma przy czym leżeć.': 'This thing has no id in the house yet, so a word has nothing to lie at.',
@@ -9959,7 +9963,10 @@ function wcKroj() { // read once in a pass: read between writes it would make th
   }
   return wcKrojD;
 }
-document.fonts?.ready?.then(() => { wcMiary.clear(); wcImiona.clear(); wcWer++; });
+/* The title face comes after the first drawing when the page opens on the wall: at that moment nothing was loading yet, so „ready” had long been said, the names were
+   measured in the face that stood in for it, and after every reload seven of fifty lost their ends („Ciało i ru…”, „MinecraftL…”; a blind hand, 24 Dec) */
+const wcPoKrojach = () => { wcMiary.clear(); wcImiona.clear(); wcWer++; for (const w of WALLS.values()) w.paint(); };
+document.fonts?.ready?.then(wcPoKrojach); document.fonts?.addEventListener?.('loadingdone', wcPoKrojach);
 function wcSzer(tekst, st) { // width per pixel of type size
   const k = st + '|' + tekst; let w = wcMiary.get(k);
   if (w === undefined) {
@@ -12262,7 +12269,7 @@ const krokZnaki = s => ({ ...(s.okno ? { okno: s.okno } : {}), ...(s.start ? { s
    A tile carried on Start is only named here: its places live in the house, and the house takes them back (cofnijNaStarcie). */
 const KEY_COF = 'jaskinia:cofanie', COF_ZNAKOW = 1500000;
 const bezPatrzenia = L1 => bezOgladania({ spaces: [{ L: L1 }] }).spaces[0].L; // a window he only looks through is never kept (15-store.js)
-function cofanieTekst(uklady, historia, gosc) {
+function cofanieTekst(uklady, historia) {
   const z = {}, ma = uklady.filter(sp => historia[sp.id] && (historia[sp.id].undo.length || historia[sp.id].redo.length));
   for (const sp of ma) {
     const hh = historia[sp.id], teraz = JSON.stringify(bezPatrzenia(sp.L));
@@ -12271,7 +12278,7 @@ function cofanieTekst(uklady, historia, gosc) {
     const wez = kroki => {
       const out = []; let po = teraz;
       for (const k of kroki.slice().reverse()) {
-        if (k.start) { if (!gosc) out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
+        if (k.start) { out.push({ label: k.label, t: k.t, start: k.start }); if (k.L) po = JSON.stringify(bezPatrzenia(k.L)); continue; }
         const L1 = JSON.stringify(bezPatrzenia(k.L));
         if (L1 === po) continue;
         if ((miejsce -= L1.length) < 0) break;
@@ -12309,7 +12316,7 @@ function cofanieZTekstu(tekst, zapisane) {
   return out;
 }
 function cofanieZapisz() {
-  try { const tx = cofanieTekst(store.spaces, hist, miejsceJa !== true); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
+  try { const tx = cofanieTekst(store.spaces, hist); if (tx) sessionStorage.setItem(KEY_COF, tx); else sessionStorage.removeItem(KEY_COF); } catch { try { sessionStorage.removeItem(KEY_COF); } catch { /* a page without a session starts with nothing to undo, as before */ } }
 }
 function cofanieWczytaj(zapisane) {
   let tx = null; try { tx = sessionStorage.getItem(KEY_COF); } catch { tx = null; }
@@ -12625,8 +12632,23 @@ const goscZLinku = () => zLinku && miejsceJa === false; // null: the door has no
 const powrotNapis = () => (goscZLinku() ? t('Wejdź głębiej') : t('Wróć do układu'));
 const zGier = () => { try { const a = sessionStorage.getItem('jaskinia:z-gier') || ''; return miejsceJa === false && /^\/(?!\/)[\w./-]*$/.test(a) ? a : ''; } catch { return ''; } }; // a path of this very house, nothing else
 // a link to one game: for him it takes the whole field, not a window in the middle of a cockpit he has never seen
-function goscNaCalePole() { if (zLinku && !phone) drzwiStart.then(() => { if (goscZLinku() && L.wins[L.focus]?.type === 'gra' && L.max !== L.focus) toggleMax(L.focus); }); }
-function wszedlGlebiej() { if (!zLinku) return; zLinku = false; for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
+function goscNaCalePole() {
+  if (zLinku) drzwiStart.then(() => {
+    const id = L.focus, w = L.wins[id]; if (!goscZLinku() || !w || w.type !== 'gra' && !narzedzieOkna(w) || w.st && w.st.oglad) return;
+    if (phone) { if (pelnyTel !== id) pelnyTelefon(id, true); } else if (L.max !== id) toggleMax(id);
+  });
+}
+/* The bar names the thing under his hand, so after a reload a page he is already at home in has the address of a link too. It is a link only when he comes with it, or
+   when he reloads before he has gone deeper. The browser does not tell the two apart (/rzecz/… comes in through a page of its own), so this card leaves itself the
+   address it stood at */
+const KEY_ZL = 'jaskinia:z-linku', KEY_PASEK = 'jaskinia:pasek', kluczAdresu = x => (/[0-9a-z]{26}/.exec(x) || [x])[0];
+function przyszedlZLinku(v) {
+  let stal = null, z = null; try { stal = sessionStorage.getItem(KEY_PASEK); z = sessionStorage.getItem(KEY_ZL); } catch { /* a page without a session: a link, as before */ }
+  const tak = stal !== kluczAdresu(v) || z === '1'; if (tak) try { sessionStorage.setItem(KEY_ZL, '1'); } catch { /* as above */ }
+  return tak;
+}
+const pasekZapisz = () => { try { sessionStorage.setItem(KEY_PASEK, kluczAdresu(location.pathname.startsWith('/rzecz/') ? location.pathname : readHash(location.hash))); } catch { /* as above */ } };
+function wszedlGlebiej() { if (!zLinku) return; zLinku = false; try { sessionStorage.removeItem(KEY_ZL); } catch { /* nothing was kept */ } for (const x of allIds()) updateHead(x); if (miejsceJa === false) firstHint(); }
 function drogaDoGier() { const a = zGier(); gryEl.hidden = !a; if (a) gryEl.href = a; root.classList.toggle('z-gier', !!a); }
 /* ---------- a window ---------- */
 function makeWin(id) {
@@ -13152,26 +13174,33 @@ function toggleMax(id) {
    „Nowa karta”, out of Jaskinia. Here the window takes the whole screen: the bars and its own strips go, a small button
    and Back bring them back; where the browser allows it (Android), the page goes full screen too and the address bar
    hides. Not saved: a reload comes back to the layout. */
-let pelnyTel = null, pelnyX = null;
+let pelnyTel = null, pelnyX = null, pasLinku = null;
+/* a friend from a link, on a phone: the game and one strip above it, instead of three bars of a cockpit he has never seen (a blind hand, 24 Dec) */
+function pasZLinku(id) {
+  const w = L.wins[id], r = w.type === 'gra' ? R[w.pin || store.sel] : null, a = zGier();
+  return h('div', { class: 'tel-pas' }, a ? h('a', { class: 'jk-gry', href: a }, icon('arrowL', 14), h('span', { text: t('Wszystkie gry') })) : h('b', { text: r ? r.short : winTitle(id) }),
+    h('button', { class: 'btn mini', type: 'button', onclick: () => pelnyTelefon(null) }, t('Wejdź głębiej')));
+}
 function pelnyTelefon(id, wl) {
   const on = !!id && (wl ?? pelnyTel !== id), prev = pelnyTel;
   if (prev) RT.get(prev)?.el.classList.remove('pelny-tel');
   pelnyTel = on ? id : null;
-  root.classList.toggle('tel-pelny', on);
+  const zl = on && goscZLinku();
+  root.classList.toggle('tel-pelny', on); root.classList.toggle('tel-zlinku', zl); pasLinku?.remove(); pasLinku = null;
   closeMenus();
   if (on) {
     if (L.focus !== id) phoneSwitch(id);
     RT.get(id)?.el.classList.add('pelny-tel');
     guardBack(); // Back leaves the whole screen first, not Jaskinia (M2)
     if (!pelnyX) pelnyX = h('button', { class: 'tel-pelny-x', type: 'button', title: t('Wróć do układu'), 'aria-label': t('Wróć do układu'), onclick: () => pelnyTelefon(null) }, icon('restore', 15));
-    root.append(pelnyX);
+    if (zl) root.append(pasLinku = pasZLinku(id)); else root.append(pelnyX);
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch { /* no full screen here: the bars are gone anyway */ }
     logEv(t('na cały ekran: {0}', tname(id)));
     if (L.wins[id]?.type === 'gra' || L.wins[id]?.type === 'przyrzad' || (L.wins[id] && typeOf(L.wins[id]).okno)) setTimeout(() => focusGame(id), 0);
   } else {
     pelnyX?.remove();
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nothing to leave */ }
-    if (prev) logEv(t('powrót do układu z {0}', tname(prev)));
+    if (prev) { logEv(t('powrót do układu z {0}', tname(prev))); wszedlGlebiej(); }
   }
 }
 let lastGameWin = null; // the game window Jozz used last: where a plain "Zagraj" goes
@@ -15116,6 +15145,13 @@ function boot() {
   renderStatus();
   setTimeout(() => readGuests(), 1500); // the tools agents put in the Miejsce, ready for the window menus (52-przyrzady.js)
   drzwiStart = askDoor(); drzwiStart.then(ja => { czekaStart(); wejsciaStart(); if (!ja) domStanJuz(); if (!ja) { drogaDoGier(); if (zLinku) for (const x of allIds()) updateHead(x); } if (ja) { domStanStart(); askRozmowa(true); for (const ta of document.querySelectorAll('.jk-notes')) ta.placeholder = notesHint(); } }); // is this browser his, through the owner's door? then a note also goes to the Miejsce, the state lives in the house, and the agents' answers come back under his remarks (55-feedback.js)
+  /* a drag that starts on what cannot be selected (a plot of the map, a card, a window's bar) selects nothing in the window it passes over either: the browser would mark
+     the neighbour's text from there (a blind hand, 24 Dec, from the map over the Kataster) */
+  stage.addEventListener('pointerdown', e => {
+    if (e.button || e.pointerType === 'touch' || !(e.target instanceof Element) || e.target.closest('input, textarea, select, [contenteditable]') || getComputedStyle(e.target).userSelect !== 'none') return;
+    root.classList.add('bez-zazn'); const koniec = () => { root.classList.remove('bez-zazn'); removeEventListener('pointerup', koniec, true); removeEventListener('pointercancel', koniec, true); removeEventListener('blur', koniec); };
+    addEventListener('pointerup', koniec, true); addEventListener('pointercancel', koniec, true); addEventListener('blur', koniec);
+  }, true);
   stage.addEventListener('click', e => { // links inside windows go to that thing in Jaskinia instead of navigating away
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
@@ -15177,7 +15213,7 @@ function boot() {
     return true;
   };
   new ResizeObserver(() => apply()).observe(stage);
-  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); });
+  addEventListener('pagehide', () => { persistNow(); cofanieZapisz(); pasekZapisz(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { persistNow(); cofanieZapisz(); } });
   apply();
   for (const id of allIds()) refreshWin(id);
@@ -19554,7 +19590,7 @@ function przLaduj() {
     });
   return przModuly;
 }
-/* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this tab, a page
+/* the save of the view "Start": the owner writes to the house (stan.mjs), a guest keeps his moves in this browser (24 Dec: until then a reload took them), a page
    without a house (a file) too. One save per page, shared by all Przestrzeń windows. */
 function przZapisStart(mod) {
   if (przZapis) return przZapis;
@@ -19566,7 +19602,7 @@ function przZapisStart(mod) {
       .then(async r => ({ status: r.status, odp: await r.json().catch(() => ({})), koszt: r.headers.get('x-koszt') })); };
   const lokalny = { czytaj: k => lsGet(k), pisz: (k, v) => lsSet(k, v) };
   const zrob = (widok, wlasciciel, bezDomu) => {
-    const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: wlasciciel ? lokalny : null, wlasciciel,
+    const z = mod.stan.stanPrzestrzeni({ widok, czytaj: bezDomu ? () => Promise.resolve({ status: 404, odp: {} }) : czytaj, pisz, lokalny: bezDomu ? null : lokalny, wlasciciel,
       ja: wlasciciel ? 'właściciel' : null, dawcy: { ZnaneAkty: mod.dogan.ZnaneAkty },
       powiedz: (kod, x) => { logEv(t('przestrzeń: {0}', kod)); void x; } });
     return z.start().catch(e => logEv(t('przestrzeń: odczyt nie wyszedł ({0})', String(e && e.message || e).slice(0, 80)))).then(() => ({ z, widok, wlasciciel, bezDomu }));
@@ -19698,7 +19734,7 @@ function renderPrzestrzen(box, c) {
       // „Zacznij tu nowy projekt…” w menu pustego miejsca: zapala się, gdy okno nowego projektu jest (55d-nowy-projekt.js, Opus Code)
       mozeNowyProjekt: () => typeof nowyProjekt === 'function',
       nowyProjekt: at => nowyProjekt(at),
-      // napis „gość: tylko w tej karcie” w pasku prowadzi do tych samych drzwi co okno słowa
+      // napis „gość: tylko w tej przeglądarce” w pasku prowadzi do tych samych drzwi co okno słowa
       wejdz: hasMiejsce() && !zp.wlasciciel && !zp.bezDomu ? () => wejdzJakoWlasciciel().then(() => jtoast(t('Jesteś w środku jako właściciel: słowa idą już do agentów. Układ Przestrzeni zacznie zapisywać się w domu po przeładowaniu strony.'), { label: t('Przeładuj'), act: () => location.reload() }, 12000))
         .catch(e => jtoast(t('Drzwi nie wpuściły: {0}', String(e && e.message || e).slice(0, 160)), null, 9000)) : null,
       startTutaj: v => { if (v === undefined) return lsGet(PRZ_START) === '1'; lsSet(PRZ_START, v ? '1' : '0'); jtoast(v ? t('Jaskinia będzie się otwierać na zakładce „Start”.') : t('Jaskinia otwiera się tam, gdzie ją zostawisz.')); return v; },
@@ -25476,7 +25512,7 @@ function routeStart() {
   const h0 = location.hash, v = readHash(h0);
   if (!v) return;
   if (/^repo~/i.test(v) && v.slice(5).toLowerCase() === String(store.sel || '').toLowerCase()) return;
-  zLinku = /^(gra|rzecz)~/i.test(v); // he came to one thing; what that changes for a guest: 50-shell.js
+  zLinku = /^(gra|rzecz)~/i.test(v) && przyszedlZLinku(v); // he came to one thing; what that changes for a guest: 50-shell.js
   setTimeout(() => zAdresu(h0), 0);
 }
 
@@ -25586,7 +25622,12 @@ function adresOkna(id) {
   if (w.type === 'rzecz') return st.rzecz ? { id: st.rzecz, nazwa: st.nazwa || '', wersja: st.wersja || null } : { hash: '#rzecz', nazwa };
   if (w.type === 'rozmowa') return adresWatku(st.watek) || { hash: '#rozmowa', nazwa };
   const p = e && e.zywa ? ZYWE.get(e.zywa) : null;
-  if (p) return adresZywej(p, id) || { id: T.okno || p.gosc, nazwa };
+  // a game that keeps its settings with the house (jk.praca) is still that game: its link is its version, which stands on the whole field for a friend, and not the
+  // tool behind it, which opened the same game a second time over the first after every reload (a blind hand, 24 Dec)
+  if (p) {
+    const a = adresZywej(p, id), sameUstawienia = w.type === 'gra' && (!a || a.zostaw && !p.d.kroki.length);
+    if (!sameUstawienia) return a || { id: T.okno || p.gosc, nazwa };
+  }
   const praca = pracaOkna(id);
   if (praca) return { id: praca.id, nazwa: praca.nazwa, wersja: praca.moja && !st.oglad ? null : dawnaWersja(praca.id, praca.wersja) };
   if (T.okno) return { id: T.okno, nazwa: T.name };
@@ -25699,7 +25740,7 @@ async function rzeczZAdresu(ogon) {
   } catch (err) { console.error(err); return (okno = oknoRzeczy(a, {})); } finally {
     const d = okno && adresOkna(okno); // a name for the link: what the window calls it, or the name it came with
     if (okno && (a.wersja || a.miejsce.length || !d || d.id !== a.id)) cele.set(okno, { a: { ...a, nazwa: (d && d.id === a.id && d.nazwa) || nazwaZOgona(ogon) }, okna: JSON.stringify(d), od: Math.max(Date.now(), rekaKiedy) }); else cele.delete(okno);
-    adresCzeka = false; pasekAdresu(); zdejmijKartke(okno);
+    adresCzeka = false; pasekAdresu(); zdejmijKartke(okno); if (okno) goscNaCalePole();
   }
 }
 const nazwaZOgona = ogon => (/^([a-z0-9-]+)-[0-9a-z]{26}/.exec(String(ogon)) || [])[1] || '';
@@ -25715,6 +25756,13 @@ function zdejmijKartke(okno, od = Date.now()) {
 }
 const blysnij = id => { const el = RT.get(id)?.el; if (!el) return; el.classList.add('flash'); setTimeout(() => RT.get(id)?.el.classList.remove('flash'), 700); };
 function naWierzch(id) { focusWin(id); if (phone) phoneSwitch(id); else if (isFloat(id)) raiseFloat(id); else if (L.max && L.max !== id) toggleMax(id); apply(); blysnij(id); return id; }
+/* the tool of the house that a game's window runs: the game is a tool of the house under the same address (JV Web). Read from what the window plays, because right
+   after a reload its frame has not said anything yet */
+function graNarzedzia(id) {
+  const w = L.wins[id], r = w && w.type === 'gra' ? R[w.pin || store.sel] : null; if (!r) return null;
+  const v = wersjaGry(id, r), g = guestForUrl(v ? v.adres : r.pages || '', r.short, r.name);
+  return g ? g.id : null;
+}
 /* each kind lands in the window made for it; what that window cannot show lands in „Rzecz” */
 const RZECZ_OTWIERA = {
   async slowo(r) {
@@ -25737,7 +25785,7 @@ const RZECZ_OTWIERA = {
     await readGuests(); if (!guestNow(r.id)) await readGuests(true);
     const g = guestNow(r.id); if (!g) return null;
     oknaZDomu();
-    const typ = typNarzedzia(g), jest = allIds().find(id => L.wins[id].type === typ && (typ !== 'przyrzad' || (L.wins[id].st.gosc || {}).id === g.id));
+    const typ = typNarzedzia(g), jest = allIds().find(id => L.wins[id].type === typ && (typ !== 'przyrzad' || (L.wins[id].st.gosc || {}).id === g.id)) || allIds().find(id => graNarzedzia(id) === g.id);
     if (jest) return naWierzch(jest);
     rememberLive(g.url, g.tytul, null, g);
     return openWinOfType(typ, { fresh: true, w: 0.72, h: 0.82, st: typ === 'przyrzad' ? narzedzieSt(g) : {} });

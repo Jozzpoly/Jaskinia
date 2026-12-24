@@ -48,6 +48,7 @@ export function godzinaZapisu(kiedy) {
 // Zdanie po `cofnijWersje()` (wynik z ok: true). `t` to tłumaczenie powłoki z podstawianiem {0}.
 export function zdanieCofniecia(w, t = (x, ...a) => x.replace(/\{(\d+)\}/g, (_, i) => a[i])) {
   const n = Number.isInteger(w && w.ruchow) && w.ruchow > 0 ? w.ruchow : null;
+  if (w && w.gosc) return n > 1 ? t('Cofnięte naraz ruchy: {0}. Stoi układ z domu.', n) : t('Cofnięty ruch. Stoi układ z domu.');
   if (w && w.lokalnie) return n === 1 ? t('Cofnięty ostatni ruch (jeszcze niezapisany w domu)') : n ? t('Cofnięte naraz ruchy: {0} (jeszcze niezapisane w domu)', n) : t('Cofnięto niezapisane ruchy');
   const g = godzinaZapisu(w && w.kiedy);
   if (n === 1 && g) return t('Cofnięty ostatni ruch (zapis układu z {0})', g);
@@ -249,7 +250,7 @@ export function stanPrzestrzeni(o) {
   if (typeof czytaj !== 'function') throw new Error('stanPrzestrzeni: czytaj jest wymagane');
   if (wlasciciel && typeof pisz !== 'function') throw new Error('stanPrzestrzeni: właściciel potrzebuje pisz');
   if (typeof dawcy.ZnaneAkty !== 'function') throw new Error('stanPrzestrzeni: dawcy.ZnaneAkty (public/warsztat/doganianie.mjs) jest wymagany');
-  const klucz = KLUCZ(widok);
+  const klucz = KLUCZ(widok) + (wlasciciel ? '' : ':gosc'); // gość ma własne miejsce w pamięci przeglądarki: kto potem wejdzie jako właściciel, zastaje układ z domu
   const s = {
     dom: null,               // { wersja, cechy, zmieniono } rzecz widoku z ostatniego odczytu albo własnego zapisu
     przodek: null,           // ostatnia treść wspólna z domem (dokument)
@@ -287,7 +288,8 @@ export function stanPrzestrzeni(o) {
     try { return scalZRaportem(s.przodek, s.nasz, normalnyDokument(inny.nasz), { nasz: s.lokalnieKiedy, ich: inny.kiedy }).dokument; } catch { return s.nasz; }
   }
   function zapiszLokalnie() {
-    if (!wlasciciel || !lokalny) return;
+    if (!lokalny) return;
+    if (!wlasciciel && !niewyslane()) { try { if (lokalny.czytaj(klucz)) lokalny.pisz(klucz, ''); } catch { /* jak niżej */ } return; } // gość, który tylko patrzy, niczego nie zostawia
     try {
       const nasz = zLokalnymi();
       ostatniZapis = tresc(nasz);
@@ -296,7 +298,7 @@ export function stanPrzestrzeni(o) {
     } catch { /* bez pamięci przeglądarki dokument żyje do zamknięcia karty */ }
   }
   function czytajLokalnie() {
-    if (!wlasciciel || !lokalny) return null;
+    if (!lokalny) return null;
     try { const z = JSON.parse(lokalny.czytaj(klucz) || 'null'); return z && z.v === 2 ? z : null; } catch { return null; }
   }
   function budzet() {
@@ -351,7 +353,7 @@ export function stanPrzestrzeni(o) {
     const ich = normalnyDokument(d.cechy);
     // W domu stoi co do litery to, co ta karta miała jeszcze za niewysłane: to nasz zapis z chwili zejścia ze strony (schowaj), a odpowiedź na niego zginęła razem z tamtą
     // stroną. Bez tego wpisu kafel przestawiony tuż przed odświeżeniem nie miał drogi powrotnej: „Nie ma wcześniejszego zapisu układu” (24 XII).
-    if (s.przodek && s.dom && Number.isInteger(s.dom.wersja) && d.wersja !== s.dom.wersja && niewyslane() && rowne(ich, normalnyDokument(s.nasz))) {
+    if (wlasciciel && s.przodek && s.dom && Number.isInteger(s.dom.wersja) && d.wersja !== s.dom.wersja && niewyslane() && rowne(ich, normalnyDokument(s.nasz))) {
       s.wersje = [...s.wersje, { przed: s.dom.wersja, po: d.wersja, kiedy: s.lokalnieKiedy || iso(), ...(s.ruchy > 0 ? { ruchow: s.ruchy } : {}) }].slice(-STOS_WERSJI);
       s.wlasna = d.wersja; s.ruchy = 0;
     }
@@ -359,7 +361,7 @@ export function stanPrzestrzeni(o) {
     else {
       const w = scalZRaportem(s.przodek, s.nasz, ich, { nasz: s.lokalnieKiedy, ich: d.zmieniono });
       s.nasz = w.dokument;
-      if (ileUstapionych(w.ustapione)) { dolozUstapione(w.ustapione); powiedz('ustapione', kopia(s.ustapione)); }
+      if (wlasciciel && ileUstapionych(w.ustapione)) { dolozUstapione(w.ustapione); powiedz('ustapione', kopia(s.ustapione)); }
     }
     s.przodek = ich;
     s.dom = d;
@@ -599,7 +601,7 @@ export function stanPrzestrzeni(o) {
   // Niewysłane zmiany cofają się bez domu (karta wraca do treści wspólnej). Inaczej: ruch `cofnij` widoku do wersji sprzed
   // ostatniego własnego zapisu; schodzi wiele poziomów, dopóki nikt inny nie zapisał widoku po naszej ostatniej czynności.
   async function cofnijWersje() {
-    if (!wlasciciel) return { ok: false, powod: 'gosc' };
+    if (!wlasciciel && !(s.przodek && niewyslane())) return { ok: false, powod: 'gosc' }; // swoje ruchy gość cofa jak każdy, wersji domu nie
     if (s.tryb === 'tylko-odczyt') return { ok: false, powod: 'nowsza-wersja' };
     if (niewyslane() && s.przodek) {
       const ruchowLokalnie = s.ruchy > 0 ? s.ruchy : null;
@@ -607,7 +609,7 @@ export function stanPrzestrzeni(o) {
       s.nasz = kopia(s.przodek); s.czeka = null; s.odrzucona = null;
       if (s.timer) { odwolaj(s.timer); s.timer = null; }
       zapiszLokalnie(); zmiana();
-      return { ok: true, lokalnie: true, ruchow: ruchowLokalnie, ...obraz() };
+      return { ok: true, lokalnie: true, ...(wlasciciel ? {} : { gosc: true }), ruchow: ruchowLokalnie, ...obraz() };
     }
     const g = s.wersje[s.wersje.length - 1];
     if (!g) return { ok: false, powod: 'pusto' };

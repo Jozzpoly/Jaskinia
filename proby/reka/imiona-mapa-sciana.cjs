@@ -2,6 +2,7 @@
 // nie miało nazwy, a na Ścianie urywało się 20 z 50 napisów („PROJE…”, „Reflex…”, „Ciało i r…”, „5 min ter”). Licznik jest ostry: pytam o prostokąt samego tekstu,
 // bo scrollWidth zaokrągla i przepuszcza wielokropek. Początek nazwy z wielokropkiem („Coopege: Powrót…”) jest wypisany osobno i nie liczy się jako błąd.
 // M: działka, na której zmieści się napis (krótszy bok ponad 16 px, dłuższy ponad 34), ma nazwę. S: na Ścianie żaden napis się nie urywa. Z: ani po przybliżeniu i oddaleniu kółkiem.
+// O: ani po odświeżeniu strony, która otwiera się od razu na Ścianie: krój tytułów dochodzi wtedy po pierwszym rysunku (obca ręka, 24 XII: siedem z pięćdziesięciu uciętych).
 // node imiona-mapa-sciana.cjs <adres domu> <folder na zrzuty>; NODE_PATH do Playwrighta; tylko czyta
 const { chromium } = require('playwright'); const [BAZA, OUT] = process.argv.slice(2); let zle = 0, razem = 0;
 const ok = (n, c, d) => { razem++; if (!c) zle++; console.log(`${c ? 'TAK' : 'NIE'} ${n}${d ? ' — ' + d : ''}`); };
@@ -16,5 +17,6 @@ const sciana = () => { const uc = [], sk = []; let ile = 0; for (const e of docu
   const m = await p.evaluate(mapa); ok(`M ${W}×${H}: działki z nazwą`, m.razem > 20 && !m.bez.length, `${m.razem - m.drobne} z ${m.razem}${m.bez.length ? ', bez: ' + m.bez.join(', ') : ''}`); await p.screenshot({ path: `${OUT}/mapa-${W}.png` });
   await p.evaluate(() => window.__JASK.setSpace('sciana')); await p.waitForTimeout(2000); const s = await p.evaluate(sciana); ok(`S ${W}×${H}: napisy na Ścianie całe`, s.ile > 25 && !s.uc.length, `${s.ile - s.uc.length} z ${s.ile}${s.uc.length ? ', urwane: ' + s.uc.join(' | ') : ''}${s.sk.length ? ', początkiem: ' + s.sk.join(' ') : ''}`); await p.screenshot({ path: `${OUT}/sciana-${W}.png` });
   if (!tel) { await p.mouse.move(W * 0.3, H * 0.45); await p.keyboard.down('Control'); const urw = []; for (const dy of [-120, -120, 120, 120, 120, -120]) { await p.mouse.wheel(0, dy); await p.waitForTimeout(700); const z = await p.evaluate(sciana); if (z.uc.length) urw.push(`${dy < 0 ? 'bliżej' : 'dalej'}: ${z.uc.join(' | ')}`); } await p.keyboard.up('Control'); ok(`Z ${W}×${H}: całe także po każdym ruchu kółka`, !urw.length, urw.join('; ')); }
+  await p.waitForTimeout(500); await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(3500); const o = await p.evaluate(sciana); ok(`O ${W}×${H}: całe także po odświeżeniu`, o.ile > 25 && !o.uc.length, `${o.ile - o.uc.length} z ${o.ile}${o.uc.length ? ', urwane: ' + o.uc.join(' | ') : ''}`);
   if (bledy.length) ok(`B ${W}×${H}: bez błędów strony`, false, bledy.slice(0, 2).join(' | ')); await c.close(); }
   await b.close(); console.log(`${razem - zle}/${razem}`); process.exit(zle ? 1 : 0); })().catch(e => { console.error(e); process.exit(1); });

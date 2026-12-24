@@ -299,14 +299,15 @@ function spark(repo, days = 63, w = 160, hgt = 30) {
 }
 
 /* ---------------- squarified treemap (no library) ---------------- */
-function squarify(items, x, y, w, hgt) {
-  // items: [{v, ...}] sorted desc; returns items with x,y,w,h
+/* wzor {w, h}: the plan is made for that size and stretched over this one (which rows, which way they run), so a window made wider or lower keeps every plot by its
+   neighbours; each cell carries its place in the plan (k) for what is cut inside it */
+function squarify(items, x, y, w, hgt, wzor) {
   const total = items.reduce((a, b) => a + b.v, 0);
   const out = [];
   if (!total || w <= 0 || hgt <= 0) return out;
-  const scale = (w * hgt) / total;
+  const plan = wzor || { w, h: hgt }, scale = (plan.w * plan.h) / total;
   const rest = items.map(it => ({ ...it, a: it.v * scale }));
-  let rx = x, ry = y, rw = w, rh = hgt;
+  let rx = x, ry = y, rw = w, rh = hgt, kw = plan.w, kh = plan.h;
   const worst = (row, side) => {
     const sum = row.reduce((a, b) => a + b.a, 0);
     let mx = 0;
@@ -314,18 +315,18 @@ function squarify(items, x, y, w, hgt) {
     return mx;
   };
   while (rest.length) {
-    const side = Math.min(rw, rh);
+    const side = Math.min(kw, kh);
     const row = [rest.shift()];
     while (rest.length && worst([...row, rest[0]], side) <= worst(row, side)) row.push(rest.shift());
-    const sum = row.reduce((a, b) => a + b.a, 0);
-    if (rw >= rh) { // place column on the left
-      const cw = sum / rh; let cy = ry;
-      for (const it of row) { const ch = it.a / cw; out.push({ ...it, x: rx, y: cy, w: cw, h: ch }); cy += ch; }
-      rx += cw; rw -= cw;
+    const sum = row.reduce((a, b) => a + b.a, 0), czesc = Math.min(1, sum / (kw * kh)); // the row's share of what is left, the same in the plan and here
+    if (kw >= kh) { // place column on the left
+      const cw = rest.length ? rw * czesc : rw, k1 = kw * czesc; let cy = ry;
+      for (const it of row) { const ch = (rh * it.a) / sum; out.push({ ...it, x: rx, y: cy, w: cw, h: ch, k: { w: k1, h: (kh * it.a) / sum } }); cy += ch; }
+      rx += cw; rw -= cw; kw -= k1;
     } else {
-      const ch = sum / rw; let cx = rx;
-      for (const it of row) { const cw = it.a / ch; out.push({ ...it, x: cx, y: ry, w: cw, h: ch }); cx += cw; }
-      ry += ch; rh -= ch;
+      const ch = rest.length ? rh * czesc : rh, k1 = kh * czesc; let cx = rx;
+      for (const it of row) { const cw = (rw * it.a) / sum; out.push({ ...it, x: cx, y: ry, w: cw, h: ch, k: { w: (kw * it.a) / sum, h: k1 } }); cx += cw; }
+      ry += ch; rh -= ch; kh -= k1;
     }
   }
   return out;
@@ -335,7 +336,9 @@ function squarify(items, x, y, w, hgt) {
 function parcelMap(width, height) {
   const H = height ? Math.max(120, Math.round(height)) : Math.round(Math.max(360, Math.min(600, width * 0.5)));
   const fams = D.families.map(f => ({ f, v: f.repos.reduce((a, n) => a + parcelValue(R[n]), 0) })).sort((a, b) => b.v - a.v);
-  const districts = squarify(fams, 0, 0, width, H);
+  // three plans, for a wide, a square and a tall window: the families stay by their neighbours when the window changes its size (a blind hand, 24 Dec: they changed places by themselves)
+  const ksztalt = width / H, plan = ksztalt >= 1.25 ? { w: 1000, h: 625 } : ksztalt > 0.8 ? { w: 800, h: 800 } : { w: 480, h: 780 };
+  const districts = squarify(fams, 0, 0, width, H, plan);
   const svg = s('svg', { class: 'map', 'data-own-tip': '', viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', 'aria-label': 'Mapa: każde repo to działka; wielkość rośnie z liczbą commitów, kolor to czas od ostatniego commita.' });
   const defs = s('defs');
   defs.append(s('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -356,7 +359,7 @@ function parcelMap(width, height) {
     lab.append(s('tspan', { class: 'q', dx: 8, text: pl(d.f.repos.length, 'świat', 'światy', 'światów') }));
     g.append(lab);
     const items = d.f.repos.map(n => ({ r: R[n], v: parcelValue(R[n]) })).sort((a, b) => b.v - a.v);
-    const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad);
+    const cells = squarify(items, d.x + pad, d.y + top, d.w - pad * 2, d.h - top - pad, { w: Math.max(1, d.k.w - pad * 2), h: Math.max(1, d.k.h - top - pad) });
     for (const c of cells) {
       const r = c.r, ash = r.life === 'zakończone', lvl = ash ? 0 : heatOf(r.last_ts);
       const gx = 1.5, x = c.x + gx, y = c.y + gx, w = Math.max(0, c.w - gx * 2), hh = Math.max(0, c.h - gx * 2);
