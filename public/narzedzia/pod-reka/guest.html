@@ -21,9 +21,10 @@
   .zn { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--jk-ciche); background: transparent; border: 1px solid var(--jk-linia); border-radius: 5px; height: 24px; padding: 0 7px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex: none; } .zn[hidden] { display: none; }
   .zn:hover { color: var(--jk-tekst); border-color: var(--jk-ciche); } .zn.on { color: var(--jk-tlo); background: var(--jk-akcent); border-color: var(--jk-akcent); } .zn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .zn i { width: 7px; height: 7px; border-radius: 50%; background: var(--jk-akcent); } .zn.on i { background: currentColor; } #rz i { background: var(--ob); border-radius: 1px; width: 3px; height: 11px; }
-  :root { --ob: #6aa8ff; }
+  :root { --ob: #6aa8ff; } @supports (color: light-dark(red, red)) { :root { --ob: light-dark(#1f63c9, #6aa8ff); } }
   #obokpas { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 11.5px; color: var(--jk-ciche); border-bottom: 1px solid var(--jk-linia); } #obokpas[hidden] { display: none; } #obokpas b { color: var(--ob); } #obokpas button { margin-left: auto; }
   #zest { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--jk-linia); background: color-mix(in srgb, var(--jk-plyta) 70%, transparent); } #zest[hidden] { display: none; } #zest small { color: var(--jk-ciche); font-size: 11px; margin-right: 2px; }
+  .nzw { font: inherit; width: 9em; height: 24px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--jk-reka); background: var(--jk-tlo); color: inherit; padding: 0 7px; outline: 0; }
   #zest .zn { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 22px; } #zest .zn b { font-weight: 750; margin-right: 4px; }
   .cz { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; min-height: calc(var(--w) + 3px); }
   .gn { width: 9px; height: 9px; border-radius: 50%; padding: 0; border: 1.5px solid var(--b); background: transparent; cursor: pointer; position: relative; justify-self: start; }
@@ -39,8 +40,9 @@
   .pole.liczba:active .nz { color: var(--jk-tekst); }
   .fab, .obk { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; pointer-events: none; } .fab { background: color-mix(in srgb, var(--jk-ciche) 75%, transparent); top: auto; height: 6px; } .obk { background: var(--ob); width: 3px; border-radius: 2px; }
   .poza .pas { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--jk-reka) 62%, transparent) 0 7px, color-mix(in srgb, var(--jk-reka) 34%, transparent) 7px 14px); } .poza .wr { color: var(--jk-reka); font-weight: 700; }
-  .inna > .pole .nz { color: var(--jk-tekst); } .inna > .pole .nz::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--jk-akcent); margin-right: 6px; vertical-align: 2px; }
-  .zamek > .pole .nz::after { content: ' ⌧'; color: var(--jk-ciche); }
+  .inna > .pole .nz { color: var(--jk-tekst); } .wroc { display: none; position: relative; flex: none; width: 20px; height: 100%; margin: 0 -8px 0 0; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; font: inherit; color: var(--jk-akcent); } .inna > .pole > .wroc { display: block; }
+  .wroc::before { content: ''; position: absolute; left: 8px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--jk-akcent); } .wroc:hover::before, .wroc:focus-visible::before { content: '↺'; left: 4px; top: 50%; width: auto; height: auto; margin-top: -10px; line-height: 20px; font-size: 14px; background: none; } .wroc:focus-visible { outline: 0; }
+  .zamek > .pole .nz::after { content: ''; display: inline-block; width: 7px; height: 6px; margin-left: 7px; border-radius: 1px; background: var(--jk-ciche); box-shadow: 0 -4px 0 -1.5px var(--jk-plyta), 0 -4px 0 -.5px var(--jk-ciche); } /* a small padlock: the dice leave it alone */
   .ow { grid-column: 2; display: none; align-items: center; gap: 6px; font-size: 11px; color: var(--ob); padding: 1px 0 4px 8px; font-variant-numeric: tabular-nums; } .rozni > .ow { display: flex; } .ow button { font: inherit; color: var(--jk-ciche); background: none; border: 0; cursor: pointer; padding: 0 4px; margin-left: auto; } .ow button:hover { color: var(--jk-tekst); }
   .pas { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--jk-akcent) 24%, transparent); pointer-events: none; }
   .nz { position: relative; padding-left: 8px; color: var(--jk-ciche); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
@@ -106,7 +108,7 @@ function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pi
   const pokaz = (x) => { v = x; if (!z.swoj && (x > z.do || x < z.od)) z = zakres(s, x); pas.style.width = Math.max(0, Math.min(100, (x - z.od) / (z.do - z.od) * 100)) + '%'; pole.classList.toggle('poza', z.swoj && (x > z.do + 1e-9 || x < z.od - 1e-9)); gdzie(fab, dm); const o = p.wObok(s); gdzie(obk, o === x ? undefined : o); const j = opisOf(s).jedn; wr.replaceChildren(pisz(x, z.krok), ...(j ? [el('small', {}, ' ' + j)] : [])); };
   const daj = (x, wolno) => { if (z.swoj && !wolno) x = Math.max(Math.min(z.od, v), Math.min(Math.max(z.do, v), x)); x = Math.round(x / z.krok) * z.krok; x = +x.toFixed(6); if (x !== v) { pokaz(x); ustaw(s, x); } };
   pole.onpointerdown = (e) => {
-    if (e.button || e.target.tagName === 'INPUT') return; pole.setPointerCapture(e.pointerId); let x0 = e.clientX, b = v, ruch = 0, nad = 0; const R = z.do - z.od;
+    if (e.button || e.target.tagName === 'INPUT' || e.target.closest('.wroc')) return; pole.setPointerCapture(e.pointerId); let x0 = e.clientX, b = v, ruch = 0, nad = 0; const R = z.do - z.od;
     // Koniec suwaka trzyma przez pierwsze 26 px, a potem puszcza: im dalej ręka, tym szybciej rośnie. Z powrotem od razu, bez martwego miejsca
     pole.onpointermove = (q) => {
       const d = q.clientX - x0; x0 = q.clientX; ruch += Math.abs(d); if (ruch < 3) return; const k = q.shiftKey ? 0.1 : 1; if (!z.swoj) { b += d / pole.clientWidth * R * k; daj(b); return; }
@@ -120,7 +122,7 @@ function liczba(s, v0) { // jak w Blenderze: ciągniesz całe pole, klik daje pi
     const ok = (tak) => { if (po) return; po = true; const x = parseFloat(i.value.replace(',', '.')); i.remove(); if (tak && Number.isFinite(x)) { const y = z.swoj && !z.poza ? Math.max(z.od, Math.min(z.do, x)) : x; if (y !== v) { ustaw(s, y); pokaz(y); } } };
     i.onkeydown = (e) => { if (e.key === 'Enter') ok(true); else if (e.key === 'Escape') { e.preventDefault(); ok(false); } }; i.onblur = () => ok(true);
   }
-  pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); daj(v + (e.key === 'ArrowRight' ? 1 : -1) * z.krok * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } };
+  pole.onkeydown = (e) => { if (e.target !== pole) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); daj(v + (e.key === 'ArrowRight' ? 1 : -1) * z.krok * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter') { e.preventDefault(); wpisz(); } else if ((e.key === 'Backspace' || e.key === 'Delete') && dm !== undefined && dm !== v) { e.preventDefault(); ustaw(s, dm); } };
   pokaz(v0); return { pole, pokaz };
 }
 function kontrolka(s, v) {
@@ -134,7 +136,8 @@ function kontrolka(s, v) {
   pokaz(v); return { pole: dlugi ? i : el('div', { class: 'pole' }, nz, i), pokaz };
 }
 const wyborNazwa = (s, o) => { const w = (opisOf(s).wybor || []).find((q) => (Array.isArray(q) ? q[0] : q) === o); return String(Array.isArray(w) ? w[1] : o).slice(0, 40); }, zamki = () => (p.widok && Array.isArray(p.widok.zamki) ? p.widok.zamki : []);
-const otwarta = (s, r, ile) => { const k = klucz(s); if (filtrem()) return true; return zwiniete.has(k) ? zwiniete.get(k) : r === 'grupa' ? s.length < 3 && ile <= 40 : ile <= 6; }; // mapa z tysiącem kolumn nie zasypie pory dnia
+const otwarta = (s, r, ile) => { const k = klucz(s); if (filtrem()) return true; return zwiniete.has(k) ? zwiniete.get(k) : zSiebie(s, r, ile); };
+const zSiebie = (s, r, ile) => (r === 'grupa' ? s.length < 3 && ile <= 40 : ile <= 6); // mapa z tysiącem kolumn nie zasypie pory dnia
 // co przepuszcza szukanie i dwa guziki: zmienione, różne. Grupa stoi, gdy coś w niej przeszło
 let slowo = '', tylko = ''; const filtrem = () => !!(slowo || tylko), bezOg = (x) => String(x).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const jestLisc = (v) => ['liczba', 'tak', 'barwa', 'tekst'].includes(rodzaj(v)), zmieniona = (s, v) => { const dm = opisOf(s).domyslna; return dm !== undefined && typeof dm !== 'object' && dm !== v; }, rozna = (s, v) => { const o = p.wObok(s); return s[s.length - 1] !== 'nazwa' && o !== undefined && typeof o !== 'object' && o !== v; };
@@ -149,11 +152,12 @@ function czesc(s, v) { if (opisOf(s).ukryj || s[0] === 'zestawy') return null; i
     const wpisy = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v).filter(([q]) => !(q === 'id' && typeof s[s.length - 1] === 'number')), wn = el('div'), otw = otwarta(s, r, wpisy.length), k = klucz(s);
     const d = el('details', { oncontextmenu: (e) => menuCzesci(e, s) }, el('summary', {}, nazwaOf(s), el('i', {}, r === 'lista' || wpisy.length > 40 ? String(wpisy.length) : '')), wn); let jest = false;
     d.dataset.s = k; const wypelnij = () => { if (jest) return; jest = true; for (const [q, x] of wpisy.slice(0, 200)) { const c = czesc([...s, q], x); if (c) wn.append(c); } if (wpisy.length > 200) wn.append(el('p', { class: 'jk-ciche' }, 'i jeszcze ' + (wpisy.length - 200))); };
-    d.ontoggle = () => { zwiniete.set(k, d.open); if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
+    d.ontoggle = () => { if (!filtrem() && zwiniete.get(k) !== d.open) { zwiniete.set(k, d.open); if (d.open !== zSiebie(s, r, wpisy.length)) p.patrz({ zw: { ...(p.widok.zw || {}), [k]: d.open } }); else if ((p.widok.zw || {})[k] !== undefined) { const { [k]: _, ...zw } = p.widok.zw; p.patrz({ zw }); } } if (d.open) { wypelnij(); gniazda(); } }; if (otw) { d.open = true; wypelnij(); } return d;
   }
   const c = kontrolka(s, v), typ = r, za = zaKim(s), gn = el('button', { class: 'gn', title: za ? 'Idzie za: ' + za.nazwa : 'Połącz: niech coś idzie za tym albo to za czymś', 'aria-label': 'Gniazdko: ' + nazwaOf(s) });
   const ow = el('div', { class: 'ow' }), w = el('div', { class: 'cz' + (za ? ' idzie' : '') + (zamki().includes(klucz(p.adres(s))) ? ' zamek' : ''), style: '--b:' + GNIAZDA[typ] }, gn, c.pole, ow, za ? el('div', { class: 'za' }, '⟵ ' + za.nazwa, el('button', { title: 'Rozłącz', onclick: () => p.rozlacz(p.adres(s)) }, '×')) : null);
-  gn.onclick = () => klikGniazda(s, typ); w.oncontextmenu = (e) => menuCzesci(e, s, za); 
+  gn.onclick = () => klikGniazda(s, typ); w.oncontextmenu = (e) => menuCzesci(e, s, za); const dm = opisOf(s).domyslna;
+  if (dm !== undefined && typeof dm !== 'object' && c.pole.classList.contains('pole')) { const zp = 'Wróć do: ' + (typeof dm === 'number' ? pisz(dm, zakres(s, dm).krok) : dm === true ? 'tak' : dm === false ? 'nie' : wyborNazwa(s, dm)); c.pole.prepend(el('button', { class: 'wroc', title: zp, 'aria-label': nazwaOf(s) + '. ' + zp, onclick: (e) => { e.stopPropagation(); ustaw(s, dm); } })); }
   const znaki = (x) => { w.classList.toggle('inna', zmieniona(s, x)); const o = rozna(s, x) ? p.wObok(s) : undefined; w.classList.toggle('rozni', o !== undefined); if (o !== undefined && ow.dataset.o !== String(o)) { ow.dataset.o = String(o); const j = opisOf(s).jedn; ow.replaceChildren(typeof o === 'number' ? pisz(o, zakres(s, o).krok) + (j ? ' ' + j : '') : o === true ? 'tak' : o === false ? 'nie' : wyborNazwa(s, o), el('button', { title: 'Weź tę wartość', onclick: () => ustaw(s, p.wObok(s)) }, 'weź')); } };
   znaki(v); pola.set(klucz(s), { s, typ, w, pokaz: (x) => { c.pokaz(x); znaki(x); } }); return w;
 }
@@ -193,7 +197,9 @@ const ksztalt = (v, s = []) => {
   const l = r === 'lista' ? v.map((x, i) => [i, x]) : Object.entries(v); if (s.length && !otwarta(s, r, l.length)) return r[0] + l.length;
   return '(' + l.length + l.slice(0, 200).map(([k, x]) => k + ':' + ((x && x.id) || '') + ((x && typeof x.nazwa === 'string' && x.nazwa) || '') + ksztalt(x, [...s, k])).join() + ')';
 };
+let czyja = null;
 function rysuj(stan) {
+  if (p.klucz !== czyja) { czyja = p.klucz; zwiniete = new Map(Object.entries((p.widok && p.widok.zw) || {})); slowo = tylko = ''; $('#szukaj').value = ''; } // inna praca: jej zwinięcia, a szukanie od nowa
   $('#n').textContent = p.nazwa || 'Pod ręką'; $('#k').textContent = p.klucz ? (p.krokow ? p.krokow + (p.krokow === 1 ? ' krok' : p.krokow < 5 ? ' kroki' : ' kroków') : '') : '';
   pasek(stan); if (!p.klucz) { szkielet = ''; pola.clear(); $('#m').replaceChildren(el('div', { class: 'pusto' }, 'Dotknij okna, w którym coś budujesz. Jego części staną tutaj, z każdego narzędzia tak samo.')); return; }
   const k = p.klucz + (filtrem() ? '?' + klucz([...przeszly]) : ksztalt(stan)) + klucz(p.laczy.map((x) => [x.do, x.nazwa]));
@@ -206,8 +212,8 @@ function rysuj(stan) {
 function pasek(stan) {
   const l = p.klucz ? liscie(stan) : [], n = l.filter(([s, v]) => zmieniona(s, v)).length, r = p.obok ? l.filter(([s, v]) => rozna(s, v)).length : 0, liczby = l.filter(([s, v]) => { const o = opisOf(s); return (typeof v === 'number' && Number.isFinite(o.od) && Number.isFinite(o.do)) || rodzaj(v) === 'barwa'; }).length;
   if (tylko === 'rz' && !p.obok) tylko = ''; if (tylko === 'zm' && !p.klucz) tylko = '';
-  $('#pasek').hidden = l.length < 4; $('#szukaj').style.visibility = l.length > 9 || slowo ? '' : 'hidden'; $('#zm').hidden = !l.some(([s]) => opisOf(s).domyslna !== undefined); $('#zm').lastChild.textContent = n; $('#zm').classList.toggle('on', tylko === 'zm'); $('#zm').title = n ? 'Tylko to, co jest inne niż na początku (' + n + ')' : 'Wszystko jest tak, jak na początku';
-  $('#rz').hidden = !p.obok; $('#rz').lastChild.textContent = r; $('#rz').classList.toggle('on', tylko === 'rz'); $('#rz').title = p.obok ? 'Tylko to, czym różni się od „' + p.obok.nazwa + '” (' + r + ')' : ''; $('#ko').hidden = p.patrze || !liczby;
+  $('#pasek').hidden = l.length < 4; $('#szukaj').style.visibility = l.length > 9 || slowo ? '' : 'hidden'; $('#zm').hidden = !l.some(([s]) => opisOf(s).domyslna !== undefined); $('#zm span').textContent = n; $('#zm').classList.toggle('on', tylko === 'zm'); $('#zm').title = n ? 'Tylko to, co jest inne niż na początku (' + n + ')' : 'Wszystko jest tak, jak na początku';
+  $('#rz').hidden = !p.obok; $('#rz span').textContent = r; $('#rz').classList.toggle('on', tylko === 'rz'); $('#rz').title = p.obok ? 'Tylko to, czym różni się od „' + p.obok.nazwa + '” (' + r + ')' : ''; $('#ko').hidden = p.patrze || !liczby;
   $('#obokpas').hidden = !p.obok; if (p.obok) { $('#obokpas b').textContent = p.obok.nazwa; $('#owez').hidden = !r || p.patrze; }
   przeszly = new Set(); if (filtrem()) for (const [s, v, nad] of l) if (przejdzie(s, v, nad)) for (let i = 1; i <= s.length; i++) przeszly.add(klucz(s.slice(0, i)));
   zestawy(stan, l);
@@ -220,20 +226,24 @@ $('#ko').onclick = async (e) => {
   const r = e.currentTarget.getBoundingClientRect(), zam = zamki().map((k) => JSON.parse(k)), id = await jk.pytaj('menu', { x: r.left, y: r.bottom, pozycje: [{ head: 'Losuj wartości' }, { id: '0.06', label: 'Trochę', desc: 'każda o parę procent zakresu' }, { id: '0.22', label: 'Mocniej' }, { id: '1', label: 'Bez opamiętania', desc: 'gdziekolwiek, także za końcem suwaka' }, { sep: true }, { id: 'cztery', label: 'Cztery wersje obok siebie', desc: 'jedne klawisze, cztery różne; najlepszą bierzesz', icon: 'kostka' }] }).then((x) => x && x.wybrane).catch(() => null);
   if (id === 'cztery') p.warianty({ sila: 0.22, zamki: zam }).catch((q) => jk.pytaj('toast', { tekst: q.message })); else if (id) p.losuj({ sila: Number(id), zamki: zam }).then((x) => { if (!x || !x.ile) jk.pytaj('toast', { tekst: 'Nie ma tu czego losować.' }); }).catch((q) => jk.pytaj('toast', { tekst: q.message }));
 };
-// Zestawy: wartości odłożone pod numerem. Leżą w samej pracy (zestawy), więc ma je każdy, kto ją otworzy, i agent; klawisz 1–9 wkłada je także w czasie jazdy
-const zestawTeraz = (l) => { const w = {}; for (const [s, v] of l) if (s[s.length - 1] !== 'nazwa' && (rodzaj(v) !== 'tekst' || Array.isArray(opisOf(s).wybor))) w[p.adres(s).join('/')] = v; return w; };
-const pasuje = (z, l) => { const w = zestawTeraz(l); return Object.keys(z.w || {}).every((k) => !(k in w) || w[k] === z.w[k]); };
+// Zestawy: wartości odłożone pod numerem 1–9. Leżą w samej pracy (zestawy), wkłada je i odkłada Jaskinia (52k-obok.js), bo klawisz działa też przy
+// zamkniętym panelu; tutaj widać, które są i na którym z nich praca właśnie stoi
+const wDrodze = (d) => { let x = p.stan; for (const k of d.split('/')) { if (x === null || typeof x !== 'object') return undefined; x = Array.isArray(x) ? (k[0] === ':' ? x.find((e) => e && String(e.id) === k.slice(1)) : x[k]) : x[k]; } return x; };
+const stoi = (z) => Object.entries(z.w || {}).every(([k, v]) => { const x = wDrodze(k); return x === undefined || x === v; });
+const powiedz = (q) => jk.pytaj('toast', { tekst: q.message || String(q) });
 function zestawy(stan, l) {
-  const box = $('#zest'), dobre = p.klucz && stan && rodzaj(stan) === 'grupa' && !p.patrze && l.length > 3 && l.length <= 300, zs = dobre && Array.isArray(stan.zestawy) ? stan.zestawy : []; box.hidden = !dobre; if (!dobre) return;
-  const k = klucz([zs.map((z) => [z.id, z.nazwa]), zs.map((z) => pasuje(z, l))]); if (box.dataset.k === k) return; box.dataset.k = k;
-  box.replaceChildren(el('small', {}, zs.length ? 'Zestawy' : 'Zestawy: odłóż te wartości i wracaj do nich klawiszem 1'), ...zs.slice(0, 9).map((z, i) => el('button', { class: 'zn' + (pasuje(z, l) ? ' on' : ''), title: (z.nazwa ? z.nazwa + ' · ' : '') + 'klawisz ' + (i + 1) + ', także w czasie jazdy; prawy klik: więcej', onclick: () => wloz(i), oncontextmenu: (e) => menuZestawu(e, i) }, el('b', {}, String(i + 1)), z.nazwa || '')), ...(zs.length < 9 ? [el('button', { class: 'zn', title: 'Odłóż obecne wartości jako następny zestaw', onclick: () => odloz(l) }, '+')] : []));
+  const box = $('#zest'), dobre = p.klucz && stan && rodzaj(stan) === 'grupa' && !p.patrze && l.length > 3 && l.length <= 300, zs = dobre && Array.isArray(stan.zestawy) ? stan.zestawy.filter((z) => z && /^z[1-9]$/.test(z.id)) : []; box.hidden = !dobre; if (!dobre) return;
+  const nr = (z) => Number(z.id[1]), wolny = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => !zs.some((z) => nr(z) === n)), k = klucz(zs.map((z) => [z.id, z.nazwa, stoi(z)])); if (box.dataset.k === k) return; box.dataset.k = k;
+  box.replaceChildren(...zs.map((z) => el('button', { class: 'zn' + (stoi(z) ? ' on' : ''), title: (z.nazwa ? z.nazwa + '. ' : '') + 'Klawisz ' + nr(z) + ' wkłada ten zestaw także w czasie jazdy, Shift+' + nr(z) + ' zapisuje w nim to, co jest teraz. Prawy klik: więcej', onclick: () => p.zestaw(nr(z)).catch(powiedz), oncontextmenu: (e) => menuZestawu(e, z) }, el('b', {}, String(nr(z))), z.nazwa || '')), ...(wolny ? [el('button', { class: 'zn', title: 'Zapamiętaj te wartości pod klawiszem ' + wolny + ' (Shift+' + wolny + ')', onclick: () => p.zestaw(wolny, true).then((r) => { if (!r) powiedz('Tej pracy nie da się odłożyć jako zestaw.'); }).catch(powiedz) }, zs.length ? '+' : '+ Zapamiętaj pod 1')] : []));
 }
-function odloz(l, i = -1) { const w = zestawTeraz(l), n = ((p.stan.zestawy || []).length) + 1; p.zmien(i < 0 ? 'zestaw ' + n + ' odłożony' : 'zestaw ' + (i + 1) + ': nowe wartości', (s) => { if (!Array.isArray(s.zestawy)) s.zestawy = []; if (i < 0) s.zestawy.push({ id: 'z' + Date.now().toString(36), nazwa: '', w }); else s.zestawy[i].w = w; }); }
-function wloz(i) { const z = p.klucz && !p.patrze && Array.isArray(p.stan.zestawy) && p.stan.zestawy[i]; if (!z) return; const l = Object.entries(z.w || {}).map(([k, v]) => [p.znajdz(k.split('/').map((q) => (/^\d+$/.test(q) ? Number(q) : q))) || p.znajdz(k.split('/')), v]).filter(([q, v]) => q && q.wartosc !== v); if (l.length) p.zmien('zestaw ' + (i + 1) + (z.nazwa ? ': ' + z.nazwa : ''), (s) => { for (const [q, v] of l) wSrodku(s, q.s.slice(0, -1))[q.s[q.s.length - 1]] = v; }, { krok: 'zestaw' + Date.now() }); }
-async function menuZestawu(e, i) { e.preventDefault(); const z = p.stan.zestawy[i], id = await jk.pytaj('menu', { x: e.clientX, y: e.clientY, pozycje: [{ head: 'Zestaw ' + (i + 1) }, { id: 'nazwa', label: 'Nazwij…', icon: 'pencil' }, { id: 'nowe', label: 'Wpisz tu obecne wartości' }, { id: 'usun', label: 'Usuń zestaw', icon: 'close' }] }).then((r) => r && r.wybrane).catch(() => null);
-  if (id === 'nazwa') { const i2 = el('input', { id: 'nzw', type: 'text', maxlength: '24', 'aria-label': 'Nazwa zestawu', style: 'font:inherit;width:9em;height:24px;box-sizing:border-box;border-radius:5px;border:1px solid var(--jk-reka);background:var(--jk-tlo);color:inherit;padding:0 7px' }), b = $('#zest').querySelectorAll('.zn')[i]; i2.value = z.nazwa || ''; b.replaceWith(i2); i2.focus(); let po = false; const ok = (tak) => { if (po) return; po = true; const v = i2.value.trim(); $('#zest').dataset.k = ''; if (tak && v !== z.nazwa) p.zmien('nazwa zestawu ' + (i + 1), (s) => { s.zestawy[i].nazwa = v; }); else rysuj(p.stan); }; i2.onkeydown = (q) => { if (q.key === 'Enter') ok(true); else if (q.key === 'Escape') { q.preventDefault(); ok(false); } }; i2.onblur = () => ok(true); }
-  else if (id === 'nowe') odloz(liscie(p.stan), i); else if (id === 'usun') p.zmien('zestaw ' + (i + 1) + ' usunięty', (s) => { s.zestawy.splice(i, 1); }); }
-jk.na('cyfra', (d) => { if (d && d.nr) wloz(d.nr - 1); });
+async function menuZestawu(e, z) {
+  e.preventDefault(); const nr = Number(z.id[1]), id = await jk.pytaj('menu', { x: e.clientX, y: e.clientY, pozycje: [{ head: 'Zestaw ' + nr }, { id: 'nazwa', label: 'Nazwij…', icon: 'pencil' }, { id: 'nowe', label: 'Wpisz tu obecne wartości', desc: 'Shift+' + nr }, { id: 'usun', label: 'Usuń zestaw', icon: 'close' }] }).then((r) => r && r.wybrane).catch(() => null), gdzie = (s) => s.zestawy.findIndex((x) => x && x.id === z.id);
+  if (id === 'nowe') p.zestaw(nr, true).catch(powiedz); else if (id === 'usun') p.zmien('zestaw ' + nr + ' usunięty', (s) => { s.zestawy.splice(gdzie(s), 1); });
+  else if (id === 'nazwa') {
+    const i = el('input', { class: 'nzw', type: 'text', maxlength: '24', 'aria-label': 'Nazwa zestawu ' + nr }), b = [...$('#zest').children].find((x) => x.querySelector('b') && x.querySelector('b').textContent === String(nr)); if (!b) return; i.value = z.nazwa || ''; b.replaceWith(i); i.focus(); let po = false;
+    const ok = (tak) => { if (po) return; po = true; const v = i.value.trim(); $('#zest').dataset.k = ''; if (tak && v !== z.nazwa) p.zmien('nazwa zestawu ' + nr, (s) => { s.zestawy[gdzie(s)].nazwa = v; }); else rysuj(p.stan); }; i.onkeydown = (q) => { if (q.key === 'Enter') ok(true); else if (q.key === 'Escape') { q.preventDefault(); ok(false); } }; i.onblur = () => ok(true);
+  }
+}
 // własna zmiana nie przerysowuje niczego pod palcem: licznik i nagłówki dochodzą, gdy ręka puści pole
 let poRece = 0; const pisze = () => { const a = document.activeElement; return a && document.hasFocus() && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'color')); };
 const wRece = () => !!document.querySelector('#m :active') || pisze();

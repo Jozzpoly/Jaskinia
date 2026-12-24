@@ -259,6 +259,17 @@ function dockBack(L, id) {
   L.tree = splitAt(L.tree, still || biggestLeaf(L.tree), (a && a.side) || 'right', id, share);
   return true;
 }
+/* four versions over the whole field (52k-obok.js): the window they grew out of keeps where it stood (st.wraca) and goes back there when none of them is
+   left, whichever way they went. When he moved other windows meanwhile, it goes back to its neighbours, not over their heads */
+function wrocZCzworki(L) {
+  for (const id of Object.keys(L.wins)) {
+    const st = L.wins[id].st, w = st && st.wraca; if (!w || Object.values(L.wins).some(x => x.st && x.st.wariant && x.st.wariant.gr === w.gr)) continue;
+    delete st.wraca; if (st.razem === w.gr) delete st.razem; const i = L.floats.findIndex(f => f.id === id);
+    if (i >= 0 && w.plywa && typeof w.plywa === 'object') Object.assign(L.floats[i], { x: w.plywa.x, y: w.plywa.y, w: w.plywa.w, h: w.plywa.h });
+    else if (i >= 0 && w.drzewo && typeof w.drzewo === 'object') { if (hasLeaf(w.drzewo, id) && sameSet(leafIds(w.drzewo), [...leafIds(L.tree), id])) { L.floats.splice(i, 1); L.tree = w.drzewo; } else dockBack(L, id); }
+    if (w.cale && !L.max) L.max = id;
+  }
+}
 /* a panel standing at a window (50b-przy-oknie.js) goes with it */
 function bezBoku(L, id) {
   for (const b of L.floats.filter(f => f.przy === id)) { L.floats.splice(L.floats.indexOf(b), 1); delete L.wins[b.id]; if (L.focus === b.id) L.focus = null; if (L.max === b.id) L.max = null; }
@@ -273,9 +284,11 @@ function closeWin(L, id) {
     if (L.max === id) L.max = null;
     return true;
   } else L.tree = without(L.tree, id);
+  const czworka = L.wins[id].st && L.wins[id].st.wariant;
   delete L.wins[id];
   if (L.max === id) L.max = null;
   if (L.focus === id) L.focus = null;
+  if (czworka) wrocZCzworki(L);
   return true;
 }
 function splitWin(L, id, side, newId, type = 'wybor') {

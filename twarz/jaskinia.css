@@ -355,6 +355,8 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
 .jk:not(.phone) .whead > .wtype, .jk:not(.phone) .whead .jk-proj { flex-shrink: 0; }
 .jk:not(.phone) .whead > .wtype .tn { max-width: 26ch; } .jk:not(.phone) .whead.ciasno3 > .wtype .tn { max-width: 14ch; }
 .jk:not(.phone) .whead.ciasno6 > .wtype, .jk:not(.phone) .whead.ciasno6 .jk-proj { flex-shrink: 1; }
+.ok-rozni { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: #6aa8ff; padding-left: 4px; } .ok-rozni[hidden] { display: none; }
+[data-theme="light"] .ok-rozni { color: #1f63c9; }
 .whead.ciasno1 > .wgk span, .whead.ciasno1 > .wgk-pod span { display: none; }
 .whead.ciasno1 > .wgk, .whead.ciasno1 > .wgk-pod { padding: 0 6px; }
 .whead.ciasno2 .jk-pin span, .whead.ciasno2 .ok-narz:not(.ok-suw) .ok-opis, .whead.ciasno2 .ok-narz:not(.ok-suw):has(> svg) > span { display: none; }

@@ -521,7 +521,9 @@ const GLOWA_CIASNO = 6;
 function zmiescGlowe(ctx) {
   const head = ctx.parentElement; if (!head || !ctx.clientWidth) return;
   let n = 0; const ustaw = () => { for (let i = 1; i <= GLOWA_CIASNO; i++) head.classList.toggle('ciasno' + i, i <= n); };
+  const slowa = ctx.querySelector('.ok-rozni'); if (slowa) slowa.hidden = true;
   ustaw(); while (n < GLOWA_CIASNO && ctx.scrollWidth > ctx.clientWidth + 1) { n++; ustaw(); }
+  if (slowa) { slowa.hidden = false; slowa.hidden = slowa.clientWidth < 90; } // what this one differs in takes only the room nobody else needs
 }
 const glowaRO = typeof ResizeObserver === 'function' ? new ResizeObserver(l => { for (const x of l) zmiescGlowe(x.target); }) : null;
 function updateHead(id) {
