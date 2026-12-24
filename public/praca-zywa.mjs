@@ -547,7 +547,7 @@ export function silnikPracy() {
     const czesci = new Set();
     for (const c of latka) {
       let m = '', zListy = false, x = stan, jest = false; const a = [];
-      for (const k of c.s) { const e = x && typeof x === 'object' ? x[k] : undefined; x = e; if (typeof k === 'number') { zListy = true; a.push(e && kluczEl(e) ? ':' + e.id : k); continue; } m += (m && '.') + k; a.push(k); if (zListy && l.includes(m)) { jest = true; break; } }
+      for (const k of c.s) { const e = x && typeof x === 'object' ? x[k] : undefined; x = e; if (typeof k === 'number') { zListy = true; a.push(e && kluczEl(e) ? ':' + e.id : k); continue; } m += (m && '.') + k; a.push(k); if (zListy && l.includes(m)) { jest = [e, c.j].every((v) => (JSON.stringify(v === undefined ? null : v) || '').length <= 400); break; } } // polecenie jest krótkie: w czym się buduje, to nie polecenie
       if (!jest) return null; czesci.add(a.join('/'));
     }
     return 'p:' + [...czesci].sort().join('|').slice(0, 300);

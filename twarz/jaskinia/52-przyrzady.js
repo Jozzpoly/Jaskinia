@@ -50,7 +50,7 @@ function attachLive(c, frame, url, title, gosc) {
   LIVE.set(id, e);
   frame.addEventListener('load', () => {
     przyLoad(e, Date.now());
-    e.since = Date.now(); greetLive(e); liveChanged(e);
+    e.since = Date.now(); greetLive(e); liveChanged(e); bokStan();
   });
   liveOdejdzie(c, e);
   return e;
@@ -809,7 +809,7 @@ function greetLive(e) {
   const odslon = zaslonaPracy(e), moja = () => LIVE.get(e.id) === e && e.loads === run; // 52b-prace.js
   resolveGuestForGame(e).then(() => guestHost()).then(async go => {
     if (!moja()) return;
-    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook());
+    liveTalk(e, go ? go.powitaj(hostWindow(e)) : { type: 'hi', v: 1 }); liveTalk(e, guestLook(e));
     let dostal = null;
     const wrocilo = go ? await go.przypomnij(hostWindow(e), run, w => { dostal = w; liveTalk(e, w); }) : false;
     if (!moja()) return;
@@ -823,15 +823,15 @@ function greetLive(e) {
 const GOSC_ROLE = [['tlo', '--ground-2'], ['plyta', '--plate'], ['tekst', '--ink'], ['ciche', '--ink-3'], ['linia', '--rule'], ['akcent', '--hand'], ['reka', '--hand'],
   ['zywe', '--g5'], ['stare', '--g1'], ['znak', '--att'],
   ['ziemia', '--ground'], ['plyta2', '--plate-2'], ['tekst2', '--ink-2'], ['linia2', '--rule-2'], ['zimne', '--cold'], ['zycie1', '--h1'], ['zycie2', '--h2'], ['zycie3', '--h3'], ['zycie4', '--h4'], ['zycie5', '--h5']]; // the second row: what a window needs to look like the windows beside it (Fable, okno-rzecz); roles of the window contract's look (11 Dec: plyta, zywe, stare, znak and ruch were missing)
-function guestLook() {
+function guestLook(e = null) {
   const de = document.documentElement, cs = getComputedStyle(de), kolory = {};
   for (const [rola, token] of GOSC_ROLE) { const v = cs.getPropertyValue(token).trim(); if (v) kolory[rola] = v; }
   const ciemny = de.dataset.theme ? de.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const rodzina = getComputedStyle(document.body).fontFamily;
   const ruch = ruchMniej() ? 0 : 1;
-  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) };
+  return { type: 'look', v: 2, ciemny, kolory, ruch, ...(e ? { szklo: !!czyjBok(e.id) } : {}), ...(rodzina ? { kroj: { tekst: { rodzina } } } : {}) }; // szklo: this window is a panel over a picture, so its ground is see-through
 }
-function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook()); }
+function lookToGuests() { for (const e of LIVE.values()) if (e.gosc) liveTalk(e, guestLook(e)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => lookToGuests());
 function askHost(e, d) {
   if (d.type === 'remember' && d.state !== undefined) pracaRuszona(e, d);
@@ -947,6 +947,7 @@ async function readForGuestNow(o, path) {
 /* ---------- Sygnały: the instrument's numbers, live ---------- */
 function signalsBeside(id) {
   if (!L.wins[id]) return;
+  if (!phone && bokTwarze(id).some(x => x.typ === 'sygnaly')) { bokPrzelacz(id, 'sygnaly'); return; } // over the picture, not in place of half of it
   const existing = allIds().find(k => L.wins[k].type === 'sygnaly' && L.wins[k].st.src === id);
   if (existing) { focusWin(existing); return; }
   const nid = newWinId(), side = phone ? 'bottom' : 'right';
