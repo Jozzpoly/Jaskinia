@@ -13679,7 +13679,6 @@ function openWinOfType(type, opts = {}) {
     if (type === 'notatki' && !L.wins[id].st.note) L.wins[id].st.note = noteNew();
     if (phone || !W) { const host = phoneCurrent() || leafIds(L.tree)[0]; L.tree = splitAt(L.tree, host, 'bottom', id, 0.5); }
     else if (opts.x == null && opts.y == null && naSlad(L, id, W, Hh)) floatIntoView(id); // where the last one of its kind stood
-    else if (type === 'gra' && opts.x == null && W > 900 && leafIds(L.tree).length === 1 && L.wins[leafIds(L.tree)[0]].type === 'zagraj') L.tree = splitAt(L.tree, leafIds(L.tree)[0], 'right', id, 0.78); // the first game beside the list alone („Granie”), not over it
     else L.floats.push({ id, x: opts.x != null ? opts.x : (1 - fw) / 2, y: opts.y != null ? opts.y : (1 - fh) / 2.4, w: fw, h: fh, anchor: null });
   });
   focusWin(id);
@@ -15551,7 +15550,7 @@ function boot() {
     // from a list that has the room: the game stands beside it, large, and the list becomes its column (KOLUMNY). It lay over the list until 24 Dec, and he carried it there himself every time
     const lista = !games.length && !phone && !L.max && !wybor.wersja && !o.beside ? [o.zOkna, L.focus].find(id => id && ['zagraj', 'spis'].includes(L.wins[id]?.type) && !isFloat(id) && (rects.wins[id]?.w || 0) >= 900 && rects.wins[id].h >= 400) : null;
     if (lista) {
-      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; winBeside(lista, nid, 'right', 0.5); })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
+      const nid = newWinId(); if (commit(t('gra obok listy: {0}', what), () => { L.wins[nid] = { type: 'gra', z: 1, pin: r.name, st: {} }; if (!naSlad(L, nid, stage.clientWidth, stage.clientHeight)) winBeside(lista, nid, 'right', 0.5); /* where the last game stood, exactly as wide; only then the column */ })) { select(r.name); focusWin(nid); focusGame(nid); return true; }
     }
     if (!games.length) {
       // a version picked from a card's row: the game stands beside that window, not over it, so the row stays in reach (scene N5, 11 Dec)
