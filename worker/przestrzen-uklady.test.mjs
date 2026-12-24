@@ -5,7 +5,8 @@ import * as uklad from '../public/start/uklad.mjs';
 import * as reka from '../public/reka-silnik.mjs';
 import * as drabina from '../public/start/drabina.mjs';
 import { utworzModel } from '../twarz/przestrzen/model.mjs';
-import { WZORY, wzor, siatka, rzedy, odcisk, cechyUkladu, zCech, utworzUklady, KLUCZ_GOSCIA } from '../twarz/przestrzen/uklady.mjs';
+import { WZORY, wzor, siatka, rzedy, odcisk, cechyUkladu, zCech, utworzUklady, KLUCZ_GOSCIA, czystySzkic, zeSzkicu, NAJWIECEJ_W_SZKICU } from '../twarz/przestrzen/uklady.mjs';
+import { jestPolozona } from '../twarz/przestrzen/polozone.mjs';
 
 const M = utworzModel({ uklad, reka, drabina });
 const FAM = ['maszyny', 'zywe', 'gry', '', 'materia'];
@@ -131,4 +132,32 @@ test('„Ikony”: kolumny od lewej, nikt na nikim, rodzina przy rodzinie, a co 
     assert.ok(Math.max(...M.map(([, a]) => a.x + a.szer / 2)) <= okno.w * 0.52, 'połowa wolna: ' + okno.w); const kol = M.map(([i]) => F[+i.slice(1)]), zmian = kol.filter((f, i) => i && f !== kol[i - 1]).length; assert.equal(zmian, new Set(F).size - 1, 'rodzina stoi razem');
   }
   assert.deepEqual(wzor('ikony', { rzeczy: rz, okno: { w: 900, h: 600 }, regula: { v: 1, tlo: { r: 'barwa', b: 1 } } }).regula.tlo, { r: 'barwa', b: 1 }, 'jego tło zostaje');
+});
+test('szkic od agenta: z domu wchodzi tylko to, co twarz umie położyć', () => {
+  for (const x of [null, 7, 'x', [], undefined]) assert.equal(czystySzkic(x), null);
+  const ID = '0123456789abcdefghjkmnpqrs', s = czystySzkic({ wzor: 'nie-ma-takiego', tlo: { r: 'gra', repo: '<script>' }, klade: [null, { co: { r: 'link', url: 'javascript:alert(1)' } }, { co: { r: 'rzecz', id: 'krotkie', k: 'gosc' } }, { co: { r: 'notatka', tekst: 'cześć' }, x: 9, y: -3, szer: 5000, wys: 1 }, { co: { r: 'rzecz', id: ID, k: 'gosc', n: 'Dron' }, x: 'źle', y: 0.5, szer: 'x' }] });
+  assert.deepEqual(s, { wzor: 'ikony', klade: [{ co: { r: 'notatka', tekst: 'cześć' }, x: 1, y: 0, szer: 640, wys: 60 }, { co: { r: 'rzecz', id: ID, k: 'gosc', n: 'Dron' }, x: 0, y: 0.5 }] });
+  assert.equal(czystySzkic({ klade: Array.from({ length: 200 }, () => ({ co: { r: 'notatka', tekst: 'x' } })) }).klade.length, NAJWIECEJ_W_SZKICU); assert.deepEqual(czystySzkic({ wzor: 'pusty', tlo: { r: 'okno' } }), { wzor: 'pusty', tlo: { r: 'okno' }, klade: [] });
+});
+test('szkic staje na jego kaflach: rzeczy tam, gdzie wskazał agent, a gdy zajęte, najbliżej; nikt na nikim w trzech oknach; jego karteczki zostają w jego układzie', () => {
+  const rz = Array.from({ length: 27 }, (_, i) => ({ id: 'p' + i, nazwa: 'P' + i, rodzina: ['a', 'b', ''][i % 3], zycie: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), miary: { a90: i } })), jego = { v: 1, dodane: { 'd:jegowlasna': { r: 'notatka', tekst: 'moja' } }, rodziny: { p3: 'b' }, ukryte: { p99: 1 } };
+  const N = (n) => ({ co: { r: 'notatka', tekst: n } }), szkic = { wzor: 'ikony', tlo: { r: 'barwa', b: 2 }, klade: [{ ...N('pierwsza'), x: 0.6, y: 0.05, szer: 300, wys: 300 }, { ...N('na kaflach'), x: 0, y: 0 }, { ...N('na pierwszej'), x: 0.62, y: 0.1 }, { co: { r: 'gra', repo: 'JV' }, x: 0.98, y: 0.98 }] };
+  for (const okno of [{ w: 1414, h: 864 }, { w: 1000, h: 660 }, { w: 1238, h: 700 }]) {
+    const u = zeSzkicu(szkic, { okno, rzecz: '0123456789abcdefghjkmnpqrs', zWzoru: (k) => wzor(k, { rzeczy: rz, okno, regula: jego }) }), D = Object.keys(u.regula.dodane), M = Object.entries(u.miejsca);
+    assert.equal(D.length, 4); assert.ok(D.every(jestPolozona), D.join(' ')); assert.equal(M.length, 31); assert.ok(!u.regula.dodane['d:jegowlasna']); assert.equal(u.regula.rodziny.p3, 'b'); assert.deepEqual(u.regula.ukryte, { p99: 1 }, 'co zdjął ze Startu, dalej jest zdjęte'); assert.deepEqual(u.regula.tlo, { r: 'barwa', b: 2 }); assert.equal(u.t, 0);
+    for (const [i, a] of M) { assert.ok(a.x - a.szer / 2 >= 0 && a.x + a.szer / 2 <= okno.w && a.y - a.wys / 2 >= 0 && a.y + a.wys / 2 <= okno.h, `${i} w oknie ${okno.w}`); for (const [j, b] of M) if (i < j) assert.ok(Math.abs(a.x - b.x) >= (a.szer + b.szer) / 2 || Math.abs(a.y - b.y) >= (a.wys + b.wys) / 2, `${i} na ${j} w ${okno.w}`); }
+    const p = u.miejsca[D[0]]; assert.ok(Math.abs(p.x - p.szer / 2 - 0.6 * okno.w) < 1 && Math.abs(p.y - p.wys / 2 - 0.05 * okno.h) < 1, 'pierwsza stoi, gdzie wskazał');
+    assert.deepEqual(zeSzkicu(szkic, { okno, rzecz: '0123456789abcdefghjkmnpqrs', zWzoru: (k) => wzor(k, { rzeczy: rz, okno, regula: jego }) }), u, 'dwa razy to samo: podgląd i wzięcie');
+  }
+  // za mało miejsca: nic nie ginie, reszta staje pod spodem; w mozaice miejsce daje reguła
+  const ciasno = zeSzkicu({ wzor: 'ikony', klade: Array.from({ length: 12 }, () => ({ ...N('x'), x: 0.5, y: 0.5 })) }, { okno: { w: 380, h: 560 }, zWzoru: (k) => wzor(k, { rzeczy: rz, okno: { w: 380, h: 560 } }) }); assert.equal(Object.keys(ciasno.miejsca).length, 39);
+  const moz = zeSzkicu({ wzor: 'siatka', klade: [N('x')] }, { okno: { w: 1400, h: 800 }, zWzoru: (k) => wzor(k, { rzeczy: rz, okno: { w: 1400, h: 800 } }) }); assert.equal(moz.t, 1); assert.deepEqual(moz.miejsca, {}); assert.equal(Object.keys(moz.regula.dodane).length, 1);
+});
+test('szkice agentów stoją osobno od jego układów; wzięty pamięta, z której jest rzeczy; gość czyta jeden po numerze; schowany schodzi z listy', async () => {
+  const D = dom(), ID = '0123456789abcdefghjkmnpqrs', sz = { wzor: 'pusty', klade: [{ co: { r: 'notatka', tekst: 'hej' }, x: 0.5, y: 0.5 }] }; D.R.set(ID, { id: ID, rodzaj: 'widok/1', utworzyl: 'agent-claude', utworzono: '5', cechy: { nazwa: 'Po Wigilii', opis: 'na  próbę', uklad: { szkic: sz } } }); D.R.set('zly', { id: 'zly', rodzaj: 'widok/1', cechy: { nazwa: 'x', uklad: { z: 'start', szkic: sz } }, utworzono: '6' });
+  const U = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }), m = zrob('siatka', OKNA[0]); assert.deepEqual(await U.wczytaj(), [], 'szkic nie udaje jego układu, także gdy wskazuje na jego Start');
+  assert.deepEqual(U.szkice.map((s) => [s.rzecz, s.nazwa, s.opis, s.od]), [['zly', 'x', '', ''], [ID, 'Po Wigilii', 'na próbę', 'agent-claude']]); assert.deepEqual((await U.szkic(ID)).szkic, { wzor: 'pusty', klade: sz.klade });
+  await U.zapisz({ id: 'w', nazwa: 'Po Wigilii', migawka: m, punkt: m, szkicu: ID }); const V = utworzUklady({ start: 'start', czytaj: D.czytaj, pisz: (c) => D.pisz(c), wlasciciel: true }); assert.deepEqual((await V.wczytaj()).map((u) => [u.id, u.szkicu]), [['w', ID]]);
+  await V.schowajSzkic('zly'); assert.deepEqual(V.szkice.map((s) => s.rzecz), [ID]); await V.wczytaj(); assert.deepEqual(V.szkice.map((s) => s.rzecz), [ID]);
+  const pytania = [], G = utworzUklady({ start: 'start', czytaj: async (a) => { pytania.push(a); return { status: 200, odp: { rzecz: D.R.get(ID) } }; }, wlasciciel: false }); await G.wczytaj(); assert.deepEqual(pytania, []); assert.equal((await G.szkic(ID)).nazwa, 'Po Wigilii'); assert.deepEqual(pytania, ['rzecz?historia=1&id=' + ID]); assert.equal(await G.szkic('../../x'), null); assert.equal(pytania.length, 1);
 });

@@ -14,6 +14,8 @@ const czysto = (s, n) => (typeof s === 'string' ? s.replace(/[\p{Cc}\p{Cf}]/gu, 
 export const NAJWIECEJ_POLOZONYCH = 300, NAJDLUZSZA_KARTECZKA = 4000, TONY_KARTECZKI = 5;
 export const nowyKlucz = () => 'd:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
 export const jestPolozona = (id) => KLUCZ.test(String(id));
+// ile zajmuje świeżo położona rzecz, w pikselach przy przybliżeniu 1
+export const wielkoscPolozonej = (w) => (w.r === 'notatka' ? [220, 150] : w.r === 'rzecz' && w.k === 'plik' ? [280, 190] : [150, 118]);
 
 // adres, który wolno otworzyć: strona w sieci albo miejsce w tej Jaskini; nic, co przeglądarka by wykonała
 export function adresLinku(s) {
