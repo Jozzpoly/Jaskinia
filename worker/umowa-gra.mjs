@@ -1,5 +1,5 @@
 // Druga część umowy okna (/umowa-okna): świat 3D z fizyką w jednym pliku (24 XII 2026, Opus Code). Przykład jest całym plikiem i działa tak, jak stoi:
-// test (umowa-gra.test.mjs) wycina go stąd i sprawdza składnię i nazwy, a ręka (proby/okna/gra-w-domu.mjs) nim jeździ.
+// test (biblioteki.test.mjs, BI6) wycina go stąd i sprawdza składnię i nazwy, a ręka (proby/okna/gra-w-domu.mjs) nim jeździ.
 
 export const PRZYKLAD_GRY = String.raw`<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><title>Auto z pudełka</title>
@@ -80,6 +80,8 @@ Biblioteki podaje dom, więc w pliku jest tylko Twój kod:
   import Box3D from 'box3d';                                                 Box3D 0.0.2: const b = await Box3D(), dalej nazwy jak w C (b.b3CreateWorld, b.b3World_Step…)
   const model = await jk.plik('<id>');                                       plik z domu (plik/1: model, obraz, dźwięk, do 1,5 MB) jako Blob
   const [id] = await jk.wgraj(e.dataTransfer.files);                          plik upuszczony na okno zostaje w domu (Jaskinia pyta o to człowieka); id trzymaj w scenie
+    Najwyżej 12 naraz. null stoi przy pliku, którego dom nie wziął (ponad 1,5 MB, koniec dobowej puli). Gdy człowiek powie „nie”, gdy to gość albo poprzednie pytanie jeszcze stoi,
+    wgraj odrzuca obietnicę, więc łap to (try, catch) i pokaż plik tylko u niego. Plik zobaczy każdy, kto widzi pracę, a gdy praca nie leży w domu: każdy, kto wejdzie do Jaskini.
 Spod żadnego innego adresu nic nie wejdzie: okno nie ma sieci. Brakuje Ci biblioteki, dołóż ją w worker/biblioteki.mjs.
 
 Cały plik, gotowy do użycia. Suwak każdego koła, kroki, cofanie, link i drugie okno na to samo auto przychodzą same:

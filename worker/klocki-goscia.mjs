@@ -154,9 +154,9 @@ export const maJk = (html) => /<body(?:\s[^>]*)?\sclass\s*=\s*(["'])(?:[^"']*\s)
 // działały z kursorem w oknie; zaznaczony tekst (poza polem do pisania) idzie jako „zaznaczenie” z prostokątem, żeby guzik
 // „Powiedz agentom” i Ctrl+. widziały fragment w oknie tak jak na stronie (Opus czatu, 17 XII). Idzie tylko do kodu, który
 // mówi jk.pytaj / jk.mow / jk.na; reszta narzędzi nie dostaje ani bajtu więcej.
-const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,cz={},sl={},ost={};'
+const SKRYPT_OKNA = '(function(){if(window.jk||parent===window)return;var n=0,znak=Math.random().toString(36).slice(2,7)+"-",cz={},sl={},ost={};' // znak: odpowiedź spóźniona o jedną wersję narzędzia nie trafi w pytanie nowej
   + 'function mow(t,d){var m={jaskinia:1,type:t};if(d)for(var k in d)if(k!=="jaskinia"&&k!=="type")m[k]=d[k];parent.postMessage(m,"*");}'
-  + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
+  + 'function pytaj(t,d,ms){return new Promise(function(ok,zle){var id="jk"+znak+(++n);cz[id]=[ok,zle];var m={};if(d)for(var k in d)m[k]=d[k];m.id=id;mow(t,m);'
   + 'if(ms||!(t==="menu"||t==="ask"||t==="notatka"||t==="wgraj"))setTimeout(function(){if(cz[id]){delete cz[id];zle(new Error("skorupa nie odpowiedziała na "+t));}},ms||20000);});}'
   + 'function na(t,f){(sl[t]=sl[t]||[]).push(f);if(ost[t])try{f(ost[t])}catch(x){mow("blad",{tekst:String(x&&x.message||x).slice(0,300)})}}'
   + 'addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.jaskinia!==1)return;'
