@@ -6,8 +6,11 @@
 //   const W = wyspa({ scena, b, swiat });             // z fizyką Box3D: po ziemi się jeździ, mury stoją, drzewa i latarnie padają od uderzenia
 //   await W.zPracy(p);                                // mapa wybrana w tej pracy (p.stan.swiat.mapa), a gdy żadna, pierwsza, którą zna dom; klocek postawiony w edytorze jest tu od razu
 //   W.klatka(dt, { kamera, cel: auto.position });     // co klatkę, po kroku fizyki: drzewa idą za ciałami, słońce i cień za celem, latarnie świecą nocą
+//   W.krok(); b.b3World_Step(swiat, …);              // co krok fizyki: co wpadło do morza, pływa; W.plywa(cialo) robi to samo z Twoim ciałem
+//   W.wSwiecie(nowySwiat);                            // gra zaczyna świat Box3D od pierwszego kroku (powtórka przejazdu): ta sama ziemia i las stają w nim w tej samej kolejności
+//   W.ludzie() mieszkańcy tej mapy i goście, gdzie są w tej chwili (jaskinia/mieszkancy) · W.wierzch(x, z) po czym się tu chodzi: ziemia, mur, pomost albo woda
 //   W.teren(x, z) wysokość ziemi · W.start { x, z, kat } skąd ruszyć · W.WODA poziom morza · W.naCzym(x, z) litera klocka: p piach, t trawa, z ziemia, k kamień, s śnieg, d deski
-//   W.wybierz(x, y) menu map Jaskini · W.naZmiane((pierwsza) => …) mapa się zmieniła · W.pora() godzina na niej · W.mapa, W.naMape(u, v) kolumny
+//   W.wybierz(x, y) menu map Jaskini, z „Buduj tę mapę w oknie obok” · W.naZmiane((pierwsza, przed) => …) mapa się zmieniła; przed: { ta: ta sama mapa, n, teren(x, z) } sprzed zmiany · W.pora() godzina na niej · W.mapa, W.naMape(u, v) kolumny
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -41,6 +44,8 @@ export function czytajMape(st) {
 }
 // mały ląd na wypadek, gdy dom nie zna żadnej mapy: trawa, plaża i kilka drzew
 export const WYSEPKA = { format: 'mapa-klockow/2', rozmiar: 16, pora: 11, kolumny: Object.fromEntries(Array.from({ length: 256 }, (_, i) => { const x = i % 16, y = i >> 4, r = Math.hypot(x - 7.5, y - 7.5); return [x + ',' + y, r > 7 ? 'pw' : r > 5.4 ? 'pp' : 'zzt' + (r > 4 && (x * 5 + y * 3) % 7 === 0 ? 'li'[(x + y) % 2] : '')]; })) };
+// piach próbny: ziemia dla gry, która nie stoi na żadnej mapie; równo pośrodku, dalej wzgórza, a kratka na piasku ma dziesięć metrów
+export const piach = (x, z) => { const r = Math.hypot(x, z), k = gladko(75, 190, r); return k * (Math.sin(x * 0.031 + 0.6) * Math.cos(z * 0.027) * 7 + Math.sin(x * 0.071) * Math.sin(z * 0.063 + 1) * 2.6 + 5 * gladko(110, 280, r)); };
 export const naMape = (mapa, u, v) => [(u - (mapa.n - 1) / 2) * BOK, (v - (mapa.n - 1) / 2) * BOK];
 // wysokość ziemi w metrach prosto z klocków: stopnie z gładkim brzegiem, a za wyspą dno
 export function wysokoscMapy(mapa, x, z) {
@@ -56,7 +61,8 @@ export function gdzieStart(mapa) { // to, co mówi mapa, a gdy milczy: równe, s
 }
 
 /* ---------- wygląd ---------- */
-const zlep = (l) => mergeGeometries(l.map(([a, h, d, x, y, z, barwa, zaokr = 0.08]) => { const g = new RoundedBoxGeometry(a, h, d, 1, Math.min(zaokr, a / 3, h / 3, d / 3)).translate(x, y, z), n = g.attributes.position.count, k = new Float32Array(n * 3), q = new THREE.Color(barwa); for (let i = 0; i < n; i++) q.toArray(k, i * 3); g.setAttribute('color', new THREE.BufferAttribute(k, 3)); return g; }));
+// kształt z klocków jedną bryłą: [szerokość, wysokość, długość, x, y, z, barwa, zaokrąglenie]; barwy siedzą w wierzchołkach
+export const zlep = (l) => mergeGeometries(l.map(([a, h, d, x, y, z, barwa, zaokr = 0.08]) => { const g = new RoundedBoxGeometry(a, h, d, 1, Math.min(zaokr, a / 3, h / 3, d / 3)).translate(x, y, z), n = g.attributes.position.count, k = new Float32Array(n * 3), q = new THREE.Color(barwa); for (let i = 0; i < n; i++) q.toArray(k, i * 3); g.setAttribute('color', new THREE.BufferAttribute(k, 3)); return g; }));
 const KSZTALT = {
   l: () => zlep([[0.42, 2.2, 0.42, 0, 1.1, 0, '#7a5536'], [2.5, 1.4, 2.5, 0, 2.7, 0, '#4fa349', 0.3], [1.7, 1.1, 1.7, 0.15, 3.8, -0.1, '#5cb356', 0.3], [1, 0.8, 1, -0.3, 2.2, 1.1, '#67bf60', 0.2]]), // drzewo liściaste
   i: () => zlep([[0.36, 1.4, 0.36, 0, 0.7, 0, '#6d4a30'], [2.4, 0.9, 2.4, 0, 1.6, 0, '#2f7a5f', 0.2], [1.8, 0.9, 1.8, 0, 2.5, 0, '#358468', 0.2], [1.2, 0.9, 1.2, 0, 3.4, 0, '#3c9576', 0.2], [0.55, 0.9, 0.55, 0, 4.2, 0, '#48a886', 0.12]]), // iglaste
@@ -68,7 +74,14 @@ const WAGA = { l: [0.28, 3.6, 190], i: [0.26, 3.8, 170], o: [0.13, 3.3, 60] }; /
 const PORY = [[0, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8], [5, '#1a2148', '#6a4a63', '#c98aa0', 0.9, 0.9], [6.5, '#5a6fa8', '#f0b48c', '#ffb27a', 2.2, 1.6], [9, '#4f8fd0', '#d3e3ec', '#fff0d8', 3, 2.2], [15.5, '#4f8fd0', '#dbe6e6', '#fff0d8', 3, 2.2], [17.6, '#6d86c4', '#f6c299', '#ffbf80', 3.1, 2.1], [19.2, '#2c3569', '#c9736a', '#ff8a5c', 1.3, 1.1], [21, '#0f1633', '#2b3052', '#9db4ff', 0.9, 0.8], [24, '#0a1026', '#1d2846', '#9db4ff', 0.9, 0.8]];
 function szaraFaktura() { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256; g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256); let z = 9; const los = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { g.fillStyle = los() > 0.5 ? '#ffffff55' : '#00000018'; const r = 1 + los() * 7; g.fillRect(Math.floor(los() * 32) * 8, Math.floor(los() * 32) * 8, 8 * Math.ceil(r / 5), 8); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 8; return t; }
 
-// Dom rysuje menu tylko oknom narzędzi; gra stojąca na żywej pracy dostaje odmowę (24 XII 2026), a guzik, który nic nie robi, jest gorszy niż menu narysowane w grze
+function piachowaFaktura() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 1024; g.fillStyle = '#cdb08c'; g.fillRect(0, 0, 1024, 1024); let z = 7; const los = () => (z = (z * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 9000; i++) { g.fillStyle = los() > 0.5 ? '#ffffff09' : '#6b4a2a0b'; const r = 1 + los() * los() * 20; g.beginPath(); g.arc(los() * 1024, los() * 1024, r, 0, 7); g.fill(); }
+  g.strokeStyle = '#5b442c26'; g.lineWidth = 2; for (let i = 0; i <= 10; i++) { const q = i * 102.4; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, 1024); g.moveTo(0, q); g.lineTo(1024, q); g.stroke(); } g.strokeStyle = '#4a341f55'; g.lineWidth = 5; g.strokeRect(0, 0, 1024, 1024);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// menu narysowane w samej grze: gdy gra stoi poza Jaskinią i nie ma kogo o nie poprosić
 function menuWGrze(x, y, l, teraz) {
   return new Promise((gotowe) => {
     const m = document.createElement('div'), koniec = (wybrane) => { m.remove(); removeEventListener('pointerdown', obok, true); removeEventListener('keydown', esc, true); gotowe({ wybrane }); }, obok = (e) => { if (!m.contains(e.target)) koniec(null); }, esc = (e) => { if (e.key === 'Escape') koniec(null); };
@@ -77,10 +90,13 @@ function menuWGrze(x, y, l, teraz) {
     document.body.append(m); m.style.left = clamp(x, 8, Math.max(8, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = clamp(y, 8, Math.max(8, innerHeight - m.offsetHeight - 8)) + 'px'; addEventListener('pointerdown', obok, true); addEventListener('keydown', esc, true);
   });
 }
-// obraz: Twój WebGLRenderer, gdy chcesz ten sam ton i te same cienie co w innych grach. ksztalt(gestosc, tarcie, rodzaj: 'grunt' | 'mur' | 'rzecz') → b3ShapeDef: Twoje filtry zderzeń; bez niego domyślne
-export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = null } = {}) {
+// obraz: Twój WebGLRenderer, gdy chcesz ten sam ton i te same cienie co w innych grach. Gra, która ma własny porządek w fizyce, podaje jeszcze:
+//   ksztalt(gestosc, tarcie, rodzaj: 'grunt' | 'mur' | 'rzecz') → b3ShapeDef  własne filtry zderzeń
+//   rusz(cialo, obiekt) → cokolwiek, niech(to)  drzewa i latarnie prowadzi gra sama (wygładza ruch, łapie je hakiem); wyspa ich wtedy nie przestawia
+//   blad(x)  wybrana mapa się nie otworzyła; wyspa spróbuje jeszcze raz za kwadrans minuty
+export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = null, rusz = null, niech = null, blad = null } = {}) {
   const jk = globalThis.jk, grupa = new THREE.Group(), wys = new Float32Array(POLE * POLE), sluchacze = new Set(), A = new THREE.Color(), B = new THREE.Color(), kier = new THREE.Vector3(0, 1, 0), stoja = new Map(), geo = {}; scena.add(grupa);
-  let mapa = null, znak = '', kratka = 5, pol = 300, start = { x: 0, z: 0, kat: 0 }, ziemia = null, faktura = null, grunt = null, gruntDane = null, praca = null, zyja = null, idMapy = null, wlasna = null, godzina = 12, zegar = 1, inna = true;
+  let mapa = null, znak = '', kratka = 5, pol = 300, start = { x: 0, z: 0, kat: 0 }, ziemia = null, grunt = null, gruntDane = null, praca = null, zyja = null, obecni = [], idMapy = null, wlasna = null, godzina = 12, zegar = 1, inna = true, lad = false, naPiachu = false, nieMa = null, ponow = 0; const faktury = {};
   if (obraz) { obraz.shadowMap.enabled = true; obraz.shadowMap.type = THREE.PCFSoftShadowMap; obraz.toneMapping = THREE.ACESFilmicToneMapping; obraz.toneMappingExposure = 1.12; }
   const slonce = new THREE.DirectionalLight('#fff', 3), niebo = new THREE.HemisphereLight('#fff', '#b08d6c', 1); slonce.castShadow = true; Object.assign(slonce.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 }); slonce.shadow.mapSize.set(2048, 2048); slonce.shadow.bias = -0.0004; slonce.shadow.normalBias = 0.03; grupa.add(slonce, slonce.target, niebo); scena.fog = new THREE.Fog('#dbe6e6', 70, 330);
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { gora: { value: new THREE.Color() }, dol: { value: new THREE.Color() }, slon: { value: new THREE.Vector3() }, blask: { value: new THREE.Color() } },
@@ -92,12 +108,12 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   const cien = (o) => { o.castShadow = o.receiveShadow = true; return o; };
 
   // wysokość z tej samej siatki, po której jedzie fizyka, więc koło i stopa stoją na tym, co widać
-  const teren = (x, z) => { if (!mapa) return 0; const i = clamp((x + pol) / kratka, 0, POLE - 1.001), k = clamp((z + pol) / kratka, 0, POLE - 1.001), a = Math.floor(i), c = Math.floor(k), f = i - a, g = k - c, h = (p, q) => wys[q * POLE + p]; return (h(a, c) * (1 - f) + h(a + 1, c) * f) * (1 - g) + (h(a, c + 1) * (1 - f) + h(a + 1, c + 1) * f) * g; };
-  function policz() { kratka = Math.max(1.25, (mapa.n * BOK + 60) / (POLE - 1)); pol = (POLE - 1) * kratka / 2; for (let k = 0; k < POLE; k++) for (let i = 0; i < POLE; i++) wys[k * POLE + i] = wysokoscMapy(mapa, i * kratka - pol, k * kratka - pol); }
+  const zSiatki = (w, kr, po, x, z) => { const i = clamp((x + po) / kr, 0, POLE - 1.001), k = clamp((z + po) / kr, 0, POLE - 1.001), a = Math.floor(i), c = Math.floor(k), f = i - a, g = k - c, h = (p, q) => w[q * POLE + p]; return (h(a, c) * (1 - f) + h(a + 1, c) * f) * (1 - g) + (h(a, c + 1) * (1 - f) + h(a + 1, c + 1) * f) * g; }, teren = (x, z) => (lad ? zSiatki(wys, kratka, pol, x, z) : 0);
+  function policz() { kratka = mapa ? Math.max(1.25, (mapa.n * BOK + 60) / (POLE - 1)) : 5; pol = (POLE - 1) * kratka / 2; for (let k = 0; k < POLE; k++) for (let i = 0; i < POLE; i++) { const x = i * kratka - pol, z = k * kratka - pol; wys[k * POLE + i] = mapa ? wysokoscMapy(mapa, x, z) : piach(x, z); } }
   function rysujZiemie() {
-    if (ziemia) { ziemia.removeFromParent(); ziemia.geometry.dispose(); ziemia.material.dispose(); } const g = new THREE.PlaneGeometry(pol * 2, pol * 2, POLE - 1, POLE - 1).rotateX(-Math.PI / 2), pos = g.attributes.position, uv = g.attributes.uv, kol = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, wys[i]); uv.setXY(i, x / 10, z / 10); A.set(BARWA[naCzymStoi(mapa, x, z)] || BARWA.z); const za = Math.max(Math.abs(x), Math.abs(z)) - mapa.n * BOK / 2; if (za > 0) A.lerp(B.set(GLEBIA), gladko(0, 26, za)); A.toArray(kol, i * 3); }
-    g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(kol, 3)); ziemia = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: (faktura ||= szaraFaktura()), vertexColors: true, roughness: 0.95 })); ziemia.receiveShadow = true; grupa.add(ziemia); woda.visible = glebia.visible = true;
+    if (ziemia) { ziemia.removeFromParent(); ziemia.geometry.dispose(); ziemia.material.dispose(); } const g = new THREE.PlaneGeometry(pol * 2, pol * 2, POLE - 1, POLE - 1).rotateX(-Math.PI / 2), pos = g.attributes.position, uv = g.attributes.uv, kol = mapa ? new Float32Array(pos.count * 3) : null;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, wys[i]); uv.setXY(i, x / 10, z / 10); if (!kol) continue; A.set(BARWA[naCzymStoi(mapa, x, z)] || BARWA.z); const za = Math.max(Math.abs(x), Math.abs(z)) - mapa.n * BOK / 2; if (za > 0) A.lerp(B.set(GLEBIA), gladko(0, 26, za)); A.toArray(kol, i * 3); }
+    g.computeVertexNormals(); if (kol) g.setAttribute('color', new THREE.BufferAttribute(kol, 3)); ziemia = new THREE.Mesh(g, new THREE.MeshStandardMaterial(kol ? { map: (faktury.szara ||= szaraFaktura()), vertexColors: true, roughness: 0.95 } : { map: (faktury.piach ||= piachowaFaktura()), roughness: 1 })); ziemia.receiveShadow = true; grupa.add(ziemia); woda.visible = glebia.visible = !!mapa;
   }
 
   /* fizyka: tylko gdy gra ją ma */
@@ -106,16 +122,16 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   const pudlo = (c, x, y, z, a, h, l, s) => { const o = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) o.push(x + i * a / 2, y + j * h / 2, z + k * l / 2); const q = b.b3CreateHull(o); if (!q) return; b.b3CreateHullShape(c, s, q); b.b3DestroyHull(q); };
   function postawGrunt() { if (!b || !swiat) return; if (grunt) b.b3DestroyBody(grunt); if (gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = cialo('b3_staticBody', { x: -pol, y: 0, z: -pol }); gruntDane = b.b3CreateHeightField(wys, POLE, POLE, { x: kratka, y: 1, z: kratka }); b.b3CreateHeightFieldShape(grunt, def(1, 1, 'grunt'), gruntDane); }
 
-  const pietro = (h) => (h - DNO) * PIETRO, zdejmij = (x) => { if (x.c && b) b.b3DestroyBody(x.c); x.o.removeFromParent(); if (x.wlasna) x.o.geometry.dispose(); };
+  const pietro = (h) => (h - DNO) * PIETRO, zdejmij = (x) => { if (x.r && niech) niech(x.r); if (x.c && b) b.b3DestroyBody(x.c); x.o.removeFromParent(); if (x.wlasna) x.o.geometry.dispose(); };
   function postawRzeczy() { // tylko to, co się zmieniło: klocek postawiony obok nie podnosi drzewa, które już leży
-    const chce = new Map([...mapa.rz].map(([k, q]) => [k + '@' + mapa.gr[q.y * mapa.n + q.x], q])), mury = mapa.mury.length ? JSON.stringify(mapa.mury) + mapa.n : null; if (mury) chce.set(mury, null);
+    const chce = mapa ? new Map([...mapa.rz].map(([k, q]) => [k + '@' + mapa.gr[q.y * mapa.n + q.x], q])) : new Map(), mury = mapa && mapa.mury.length ? JSON.stringify(mapa.mury) + mapa.n : null; if (mury) chce.set(mury, null);
     for (const [k, x] of stoja) if (!chce.has(k)) { zdejmij(x); stoja.delete(k); }
     for (const [k, q] of chce) {
       if (stoja.has(k)) { const s = stoja.get(k); if (s.stal && q.wolno && !s.ruszone) { const y = teren(s.stal.x, s.stal.z); if (Math.abs(y - s.stal.y) > 0.01) { s.stal.y = s.o.position.y = y; if (s.c) b.b3Body_SetTransform(s.c, s.stal, obrot(s.o.rotation.y)); } } continue; }
       if (!q) { const c = b && swiat ? cialo('b3_staticBody', { x: 0, y: 0, z: 0 }) : null, o = cien(new THREE.Mesh(zlep(mapa.mury.map(([x, y, j, z, h]) => { const [px, pz] = naMape(mapa, x, y), m = z === 'd' ? 0.04 : 0.02, py = pietro(j) + h / 2; if (c) pudlo(c, px, py, pz, BOK - m, h, BOK - m, def(1, 0.9, 'mur')); return [BOK - m, h, BOK - m, px, py, pz, MUR[z] ? MUR[z][1] : BARWA[z] || BARWA.k, 0.06]; })), matRzeczy)); grupa.add(o); stoja.set(k, { c, o, wlasna: true }); continue; }
       const [x, z] = naMape(mapa, q.x, q.y), y = q.wolno ? teren(x, z) : pietro(q.h) + (mapa.mury.some((m) => m[0] === q.x && m[1] === q.y && m[2] === q.h - 1 && m[3] === 'd') ? 0.3 - PIETRO : 0), kat = ((q.x * 7 + q.y * 13) % 12) / 12 * Math.PI * 2, o = cien(new THREE.Mesh(geo[q.c] ||= KSZTALT[q.c](), matRzeczy)), w = WAGA[q.c], swieci = q.c === 'o';
       if (swieci) o.add(new THREE.Mesh(geo.swiatlo ||= new RoundedBoxGeometry(0.42, 0.42, 0.42, 1, 0.06).translate(0, 3.16, 0), matSwieci)); o.position.set(x, y, z); o.rotation.y = kat; grupa.add(o); const r = { o, stal: { x, y, z }, swieci, c: null };
-      if (w && b && swiat) { r.c = cialo('b3_dynamicBody', { x, y, z }, kat, true); const s = def(w[2] / (0.7 * 0.5 * 0.7 + 4 * w[0] * w[0] * w[1]), 0.8, 'rzecz'); pudlo(r.c, 0, 0.25, 0, 0.7, 0.5, 0.7, s); pudlo(r.c, 0, w[1] / 2, 0, w[0] * 2, w[1], w[0] * 2, s); } stoja.set(k, r);
+      if (w && b && swiat) { r.c = cialo('b3_dynamicBody', { x, y, z }, kat, true); const s = def(w[2] / (0.7 * 0.5 * 0.7 + 4 * w[0] * w[0] * w[1]), 0.8, 'rzecz'); pudlo(r.c, 0, 0.25, 0, 0.7, 0.5, 0.7, s); pudlo(r.c, 0, w[1] / 2, 0, w[0] * 2, w[1], w[0] * 2, s); if (rusz) r.r = rusz(r.c, o); } stoja.set(k, r);
     }
   }
   function ustawPore(h) {
@@ -125,36 +141,53 @@ export function wyspa({ scena, b = null, swiat = null, obraz = null, ksztalt = n
   }
   const pora = () => (wlasna !== null ? wlasna : zyja && praca && Number.isFinite(+praca.stan.pora) ? zyja.pora() : godzina);
 
-  /* mapa z klocków: wchodzi, gdy naprawdę jest inna; true, gdy się zmieniła */
+  /* mapa z klocków: wchodzi, gdy naprawdę jest inna; true, gdy się zmieniła. null to piach próbny */
   function zmien(st) {
-    const nowa = czytajMape(st || {}), z = JSON.stringify([nowa.n, nowa.od, ...nowa.gr, nowa.na.join(''), [...nowa.rz.keys()], nowa.mury]); if (z === znak) return false; const pierwsza = inna || mapa.n !== nowa.n; inna = false; znak = z; mapa = nowa; policz(); rysujZiemie(); start = gdzieStart(mapa); if (pierwsza) { for (const x of stoja.values()) zdejmij(x); stoja.clear(); }
-    postawGrunt(); postawRzeczy(); if (Number.isFinite(+(st || {}).pora) && !zyja) ustawPore(+st.pora); for (const f of sluchacze) f(pierwsza); return true;
+    const nowa = st === null ? null : czytajMape(st || {}), z = nowa ? JSON.stringify([nowa.n, nowa.od, ...nowa.gr, nowa.na.join(''), [...nowa.rz.keys()], nowa.mury]) : 'piach'; if (z === znak) return false;
+    const przed = lad ? { ta: !inna && !!mapa && !!nowa, n: mapa ? mapa.n : 0, teren: ((w, kr, po) => (x, y) => zSiatki(w, kr, po, x, y))(wys.slice(), kratka, pol) } : null, pierwsza = inna || !mapa || !nowa || mapa.n !== nowa.n; inna = false; znak = z; mapa = nowa; lad = true; policz(); rysujZiemie(); start = mapa ? gdzieStart(mapa) : { x: 0, z: 0, kat: 0 }; if (pierwsza) { for (const x of stoja.values()) zdejmij(x); stoja.clear(); }
+    postawGrunt(); postawRzeczy(); if (mapa && Number.isFinite(+(st || {}).pora) && !zyja) ustawPore(+st.pora); for (const f of sluchacze) f(pierwsza, przed); return true;
   }
   async function otworz(id) { // żywa: co ktoś postawi w edytorze, jest tu od razu
-    if (id === idMapy) return; idMapy = id; if (praca && praca.zamknij) praca.zamknij(); praca = zyja = null; let m; try { m = await jk.praca({ scena: id }); } catch (e) { if (idMapy === id) idMapy = null; throw e; } if (idMapy !== id) { if (m.zamknij) m.zamknij(); return; } praca = m; zyja = zycie(m); inna = true; znak = ''; zmien(m.stan); m.na((st) => { if (idMapy === id) zmien(st); });
+    if (id === idMapy) return; odloz(); idMapy = id; let m;
+    try { m = await jk.praca({ scena: id }); } catch (e) { if (idMapy !== id) throw e; idMapy = null; nieMa = id; if (blad) blad(e); clearTimeout(ponow); ponow = setTimeout(() => { nieMa = null; if (gra && wybrana(gra.stan) === id) otworz(id).catch(() => {}); }, 15000); if (ponow.unref) ponow.unref(); throw e; }
+    if (idMapy !== id) { if (m.zamknij) m.zamknij(); return; } praca = m; zyja = zycie(m); nieMa = null; inna = true; znak = ''; zmien(m.stan); m.na((st) => { if (idMapy === id) zmien(st); }); if (m.naObecnych) m.naObecnych((l) => { if (idMapy === id) obecni = l; });
   }
+  function odloz() { if (praca) { if (praca.tu) praca.tu(null); if (praca.zamknij) praca.zamknij(); } praca = zyja = idMapy = null; obecni = []; }
   const mapyDomu = async () => { const d = await jk.pytaj('read', { what: 'spis', rodzaj: 'siedlisko/1' }).catch(() => null); return ((d && d.rzeczy) || []).filter((x) => x.cechy && x.cechy.format === 'mapa-klockow/2').slice(0, 40); };
   let gra = null; const wybrana = (s) => (s && s.swiat && /^[0-9a-z]{26}$/.test(s.swiat.mapa || '') ? s.swiat.mapa : null);
-  async function zPracy(p) { // p: praca Twojej gry; mapa stoi w niej jako swiat.mapa, więc każdy, kto ją otworzy, stoi na tej samej wyspie
-    gra = p; p.na((s) => { const id = wybrana(s); if (id && id !== idMapy) otworz(id).catch(() => {}); }); const id = wybrana(p.stan); if (id) await otworz(id).catch(() => {}); if (!mapa) for (const m of (await mapyDomu()).slice(0, 3)) if (!mapa) await otworz(m.id).catch(() => {});
+  async function zPracy(p, { bez = '' } = {}) { // p: praca Twojej gry; mapa stoi w niej jako swiat.mapa, więc każdy, kto ją otworzy, stoi na tej samej wyspie. bez: 'piach' → praca bez mapy stoi na piachu próbnym
+    gra = p; naPiachu = bez === 'piach'; const zejdz = () => { odloz(); inna = true; zmien(null); }, idz = (s) => { const id = wybrana(s); if (id) return id === idMapy || id === nieMa ? null : otworz(id).catch(() => { if (naPiachu && !praca) zejdz(); }); if (naPiachu && (idMapy || !lad)) zejdz(); }; p.na((s) => { idz(s); }); await idz(p.stan); if (naPiachu) return W; if (!mapa) for (const m of (await mapyDomu()).slice(0, 3)) if (!mapa) await otworz(m.id).catch(() => {});
     if (!mapa) zmien(WYSEPKA); return W; // dom bez żadnej mapy też ma grunt pod nogami
   }
   async function wybierz(x, y) {
-    const l = await mapyDomu(), w = await jk.pytaj('menu', { x, y, pozycje: [{ head: 'Na której mapie' }, ...l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }))] }).catch(() => menuWGrze(x, y, l, idMapy)), m = w && l.find((q) => q.id === w.wybrane); if (!m) return null;
-    if (gra) gra.zmien('mapa: ' + String(m.cechy.nazwa || '').slice(0, 40), (s) => { (s.swiat ||= {}).mapa = m.id; }); else await otworz(m.id); return m.id;
+    // mapę, na której się stoi, buduje się obok: każde narzędzie, które umie ten format, jest na liście samo, dziś edytor i gra wyspy, jutro każde następne
+    const l = await mapyDomu(), tu = l.find((q) => q.id === idMapy), n = idMapy ? await jk.pytaj('read', { what: 'spis', rodzaj: 'gosc/1' }).catch(() => null) : null, inne = ((n && n.rzeczy) || []).filter((q) => q.id !== (tu && tu.cechy.gosc) && q.cechy && Array.isArray(q.cechy.czyta) && q.cechy.czyta.includes('mapa-klockow/2')).slice(0, 6), mapy = l.map((m) => ({ id: m.id, label: m.cechy.nazwa || 'mapa', checked: m.id === idMapy }));
+    const w = await jk.pytaj('menu', { x, y, pozycje: [...(idMapy ? [{ id: 'obok', label: 'Buduj tę mapę w oknie obok', desc: 'klocek postawiony tam jest tu od razu' }, ...inne.map((q) => ({ id: 'w' + q.id, label: 'Otwórz ją obok: ' + (q.cechy.nazwa || 'inne narzędzie'), desc: 'ta sama wyspa i ci sami ludzie, tylko innymi oczami' })), { sep: true }] : []), { head: 'Na której mapie' }, ...(naPiachu ? [{ id: 'piach', label: 'Piach próbny', checked: !idMapy }] : []), ...mapy] }).catch(() => menuWGrze(x, y, l, idMapy)); if (!w || !w.wybrane) return null;
+    if (w.wybrane === 'obok' || w.wybrane[0] === 'w') { jk.pytaj('open', { rzecz: idMapy, ...(w.wybrane === 'obok' ? {} : { narzedzie: w.wybrane.slice(1) }) }).catch((e) => { if (blad) blad(e); }); return null; }
+    const m = l.find((q) => q.id === w.wybrane); if (!m && w.wybrane !== 'piach') return null; if (gra) gra.zmien('ziemia: ' + String(m ? m.cechy.nazwa || 'mapa' : 'piach próbny').slice(0, 40), (s) => { s.swiat ||= {}; if (m) s.swiat.mapa = m.id; else delete s.swiat.mapa; }); else if (m) await otworz(m.id); return m ? m.id : null;
   }
 
+  /* co wpadnie do morza, pływa: drzewo, skrzynka, zgubione koło. Co śpi na swoim miejscu, śpi dalej */
+  function plywa(c) {
+    if (!mapa || !b.b3Body_IsAwake(c)) return; const q = b.b3Body_GetPosition(c), gl = clamp(WODA + 0.5 - q.y, 0, 1); if (!gl) return; const m = b.b3Body_GetMass(c), v = b.b3Body_GetLinearVelocity(c), o = b.b3Body_GetAngularVelocity(c), g = Math.abs(b.b3World_GetGravity(swiat).y);
+    b.b3Body_ApplyForceToCenter(c, { x: -v.x * m * 1.2 * gl, y: m * gl * (1.9 * g - v.y * 2.4), z: -v.z * m * 1.2 * gl }, false); b.b3Body_ApplyTorque(c, { x: -o.x * m * 0.3 * gl, y: -o.y * m * 0.3 * gl, z: -o.z * m * 0.3 * gl }, false);
+  }
+  function krok() { if (b && swiat && mapa) for (const x of stoja.values()) if (x.c && x.stal) plywa(x.c); }
+  function wSwiecie(nowy) { for (const x of stoja.values()) { x.c = null; zdejmij(x); } stoja.clear(); grunt = null; swiat = nowy; if (lad && swiat) { postawGrunt(); postawRzeczy(); } } // stary świat gra już zburzyła, więc jego ciał nie ma co zdejmować
+  // po czym się tu chodzi i co widać z góry: ziemia, dach muru, pomost albo woda po pas
+  const wierzch = (x, z) => { if (!mapa) return teren(x, z); const u = Math.round(x / BOK + (mapa.n - 1) / 2), v = Math.round(z / BOK + (mapa.n - 1) / 2), d = (mapa.dach ||= mapa.mury.reduce((m, q) => { const k = q[0] + ',' + q[1]; return m.set(k, Math.max(m.get(k) ?? -1e9, pietro(q[2]) + q[4])); }, new Map())).get(u + ',' + v); return Math.max(teren(x, z), d ?? -1e9, WODA - 0.28); };
+
   function klatka(dt = 0, { kamera = null, cel = null } = {}) {
-    if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal) { const czuwa = b.b3Body_IsAwake(x.c); if (!czuwa && !x.czuwal) continue; x.czuwal = czuwa; const q = b.b3Body_GetRotation(x.c), o = x.o.position.copy(b.b3Body_GetPosition(x.c)); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); x.ruszone ||= Math.hypot(o.x - x.stal.x, o.y - x.stal.y, o.z - x.stal.z) > 0.08 || q.v.x * q.v.x + q.v.z * q.v.z > 0.002; } // obudzone stoi dalej na swoim miejscu; ruszone jest dopiero to, co się przesunęło albo przechyliło
+    if (b && swiat) for (const x of stoja.values()) if (x.c && x.stal) { const czuwa = b.b3Body_IsAwake(x.c); if (!czuwa && !x.czuwal) continue; x.czuwal = czuwa; const q = b.b3Body_GetRotation(x.c), o = b.b3Body_GetPosition(x.c); if (!rusz) { x.o.position.copy(o); x.o.quaternion.set(q.v.x, q.v.y, q.v.z, q.s); } x.ruszone ||= Math.hypot(o.x - x.stal.x, o.y - x.stal.y, o.z - x.stal.z) > 0.08 || q.v.x * q.v.x + q.v.z * q.v.z > 0.002; } // obudzone stoi dalej na swoim miejscu; ruszone jest dopiero to, co się przesunęło albo przechyliło
     const sr = cel || (kamera && kamera.position); if (sr) { slonce.position.copy(sr).addScaledVector(kier, 60); slonce.target.position.copy(sr); } if (kamera) { kopula.position.copy(kamera.position); const w = Math.max(0, kamera.position.y - 14); scena.fog.near = 70 + w * 1.6; scena.fog.far = Math.min(1500, 330 + w * 7); } // im wyżej, tym dalej widać
     if ((zegar += dt) < 0.4) return; zegar = 0; ustawPore(pora()); const noc = godzina > 18.6 || godzina < 6.2, l = noc && sr ? [...stoja.values()].filter((x) => x.swieci).map((x) => [x.o.position.distanceToSquared(sr), x]).sort((p, q) => p[0] - q[0]).slice(0, 3) : [];
     matSwieci.emissiveIntensity = noc ? 3.2 : 0.35; zarowki.forEach((z, i) => { z.intensity = l[i] ? 34 : 0; if (l[i]) l[i][1].o.localToWorld(z.position.set(0, 3, 0)); });
   }
   ustawPore(12);
   const W = {
-    WODA, BOK, PIETRO, grupa, zmien, zPracy, wybierz, klatka, teren, pora, naMape: (u, v) => naMape(mapa, u, v), naCzym: (x, z) => (mapa ? naCzymStoi(mapa, x, z) : 'p'), naZmiane: (f) => { sluchacze.add(f); return () => sluchacze.delete(f); }, ustawPore: (h) => { wlasna = h === null ? null : h24(h); ustawPore(pora()); },
-    get mapa() { return mapa; }, get start() { return start; }, get praca() { return praca; }, get rzeczy() { return [...stoja.values()]; },
-    zwolnij() { for (const x of stoja.values()) zdejmij(x); stoja.clear(); if (b && grunt) b.b3DestroyBody(grunt); if (b && gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = gruntDane = null; if (praca && praca.zamknij) praca.zamknij(); praca = zyja = idMapy = null; grupa.removeFromParent(); for (const o of [ziemia, kopula, woda, glebia]) if (o) { o.geometry.dispose(); o.material.dispose(); } for (const g of Object.values(geo)) g.dispose(); for (const x of [faktura, matRzeczy, matSwieci, slonce]) x?.dispose(); },
+    WODA, BOK, PIETRO, grupa, zmien, zPracy, wybierz, klatka, krok, plywa, wSwiecie, teren, wierzch, pora, ludzie: () => (zyja ? zyja.ludzie(obecni) : []), naMape: (u, v) => naMape(mapa, u, v), naCzym: (x, z) => (mapa ? naCzymStoi(mapa, x, z) : 'p'), naZmiane: (f) => { sluchacze.add(f); return () => sluchacze.delete(f); }, ustawPore: (h) => { wlasna = h === null ? null : h24(h); ustawPore(pora()); },
+    get mapa() { return mapa; }, get start() { return start; }, get praca() { return praca; }, get idMapy() { return idMapy; }, get nazwa() { return mapa ? (praca && praca.nazwa) || 'Mapa' : 'Piach'; }, get polowa() { return pol; }, get rzeczy() { return [...stoja.values()]; },
+    zwolnij() { for (const x of stoja.values()) zdejmij(x); stoja.clear(); if (b && grunt) b.b3DestroyBody(grunt); if (b && gruntDane) b.b3DestroyHeightField?.(gruntDane); grunt = gruntDane = null; clearTimeout(ponow); odloz(); grupa.removeFromParent(); for (const o of [ziemia, kopula, woda, glebia]) if (o) { o.geometry.dispose(); o.material.dispose(); } for (const g of Object.values(geo)) g.dispose(); for (const x of [...Object.values(faktury), matRzeczy, matSwieci, slonce]) x.dispose(); },
   };
   return W;
 }
