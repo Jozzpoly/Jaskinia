@@ -334,7 +334,7 @@ export function utworzPrzestrzen({ box, model: M, Reka, podepnijReke, drabina, b
   function naStan(doT, ile = 420) {
     const z = tAnim ? tAnim.do : t; if (z === doT && !tAnim) return;
     if (doT !== 0 && reka && reka.gest) reka.anulowanie();
-    tAnim = { z: t, do: doT, od: performance.now(), ile: Math.max(1, ile) }; if (doT === 0) bylStaly = true; popros(); rysujPasek();
+    tAnim = { z: t, do: doT, od: performance.now(), ile: document.documentElement.dataset.motion === 'less' ? 1 : Math.max(1, ile) }; if (doT === 0) bylStaly = true; popros(); rysujPasek();
   }
   // Pulpit zrobiony z tego, co widać, ma stanąć dokładnie tam; układ z innego okna albo szerszy niż okno mieści się cały.
   function kameraUkladu() {

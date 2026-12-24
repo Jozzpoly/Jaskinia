@@ -519,7 +519,7 @@ html.jk-pan, html.jk-pan * { cursor: grabbing !important; }
    the space takes one step back meanwhile, whole and in proportion, so nothing hides under the strip and it can still be worked on */
 .prz-miejsce { position: relative; }
 .jk .prz-scena { transform-origin: 50% 0; transition: transform .22s cubic-bezier(.2,.8,.25,1); } .jk .prz.cofnieta { background: var(--plate-2); } .jk .prz.cofnieta .prz-scena { background: var(--ground); box-shadow: 0 0 0 1px var(--rule-2); }
-@media (prefers-reduced-motion: reduce) { .jk .prz-scena { transition: none; } }
+:root[data-motion="less"] .jk .prz-scena { transition: none; }
 .jk .prz-scena:focus-visible { outline: none; } /* the ring belongs to the tile under the keys (dom.mjs, fokusKlaw); around the whole space only its lower edge was seen, a green line under everything */
 .jk .prz-linia.prow { opacity: 1; background: var(--hand); }
 .prz-ukl { display: inline-flex; align-items: center; gap: 5px; max-width: 230px; } .prz-ukl svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; } .prz-ukl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .prz-ukl .prz-ukl-n { flex: none; font-weight: 400; color: var(--ink-3); } .prz-ukl[aria-expanded="true"] { background: var(--plate-3); }
@@ -1773,6 +1773,8 @@ body:has(.jk.phone .win.do-grania.focused) .jk-toasts { bottom: auto; top: calc(
 @container frame (max-width: 700px) { .jk .prz-pasek > .prz-pyt, .jk .prz-pasek > .prz-ik { display: none; } }
 @container frame (max-width: 620px) { .jk .prz-pasek > .prz-szukaj { display: none; } }
 @container frame (max-width: 520px) { .jk .prz-pasek > .prz-miara { display: none; } .jk .prz-pasek > .prz-suwak-box { flex: 0 1 140px; min-width: 40px; } } /* the window's „…” menu has them (54-przestrzen.js) */
+.jk .prz-pasek > .prz-ukl { flex: 0 1 auto; min-width: 26px; overflow: hidden; }
+@container frame (max-width: 900px) { .jk .prz-ukl .prz-ukl-n { display: none; } } @container frame (max-width: 520px) { .jk .prz-ukl span { display: none; } } /* the word „Układ” goes first, then the name: whole or not at all, the picture stays */
 .jk .prz-g { font-size: 11.5px; padding: 1px 6px; white-space: nowrap; }
 .jk .prz-g[aria-pressed="true"] { color: var(--ink); }
 .jk .prz-tryb { min-width: 46px; font-weight: 600; }

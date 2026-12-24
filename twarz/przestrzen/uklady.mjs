@@ -136,7 +136,7 @@ export function utworzPasUkladow({ h, box, P, t_, uklady, guzik, powiedz, okno, 
   const rzad = h('div', { class: 'prz-uk-l' }), zdanie = h('p', { class: 'prz-uk-z' }), koniec = h('button', { class: 'prz-uk-x', type: 'button', title: t_('Schowaj układy (U albo Esc)'), 'aria-label': t_('Schowaj układy'), text: '✕', onclick: () => zamknij() });
   const pas = h('div', { class: 'prz-uk', role: 'region', 'aria-label': t_('Układy'), hidden: true }, rzad, zdanie, koniec); box.append(pas);
   const miarka = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (otwarty()) naWysokosc(pas.offsetTop + pas.offsetHeight + 6); }) : null; if (miarka) miarka.observe(pas);
-  const ZACHETA = () => (P.telefon ? t_('Stuknij w obrazek, a Start ułoży się tak samo. „Cofnij” oddaje.') : t_('Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.'));
+  const ZACHETA = () => (P.telefon ? t_('Stuknij w obrazek, a Start tak się ułoży.') : t_('Najedź na obrazek, a zobaczysz go na swoich projektach. Klik bierze, Ctrl+Z oddaje.'));
   let timer = 0, blad = null, czyta = false, edytuje = null, cisza = null; const obrazki = new Map(); // element karty -> funkcja rysująca
   const otwarty = () => !pas.hidden;
   const wolna = (n) => { const jest = new Set(uklady.lista.map((u) => u.nazwa)); if (!jest.has(n)) return n; for (let i = 2; ; i++) if (!jest.has(n + ' ' + i)) return n + ' ' + i; };
