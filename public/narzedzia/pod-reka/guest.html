@@ -78,6 +78,16 @@
 <main id="m"></main>
 <div id="zest" hidden></div>
 <script>
+// obraz na karcie w „Tworzeniu”: suwaki, barwy i nić między dwiema częściami
+window.jkPortret = () => { const c = document.createElement('canvas'), x = c.getContext('2d'), A = '#e39b1f', J = '#f3efe6'; c.width = 800; c.height = 500;
+  const pr = (a, b, w, h, r, f) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fillStyle = f; x.fill(); }, kolo = (a, b, r, f) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = f; x.fill(); };
+  const t = x.createLinearGradient(0, 0, 0, 500); t.addColorStop(0, '#2a3350'); t.addColorStop(1, '#1a2032'); x.fillStyle = t; x.fillRect(0, 0, 800, 500);
+  for (const [i, [w, f]] of [[0.68, J], [0.34, J], [0.82, A]].entries()) { const y = 104 + i * 86; pr(70, y - 6, 420, 12, 6, 'rgba(243,239,230,.2)'); pr(70, y - 6, 420 * w, 12, 6, f); kolo(70 + 420 * w, y, 21, f); }
+  for (const [i, f] of ['#2f9e5a', '#5aa9d6', '#d8574a', '#c9a27a', J].entries()) pr(70 + i * 88, 356, 68, 68, 14, f);
+  pr(594, 92, 132, 62, 31, A); kolo(694, 123, 24, J); pr(594, 214, 132, 62, 31, 'rgba(243,239,230,.24)'); kolo(626, 245, 24, J);
+  x.strokeStyle = A; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(414, 276); x.bezierCurveTo(520, 372, 560, 372, 648, 372); x.stroke(); pr(664, 316, 96, 112, 16, 'rgba(243,239,230,.16)'); pr(664, 316, 96, 22, 11, 'rgba(243,239,230,.2)'); kolo(664, 372, 18, A);
+  return new Promise((ok) => c.toBlob(ok, 'image/webp', 0.86));
+};
 const $ = (s) => document.querySelector(s), el = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== null && v !== undefined) e.setAttribute(k, v); e.append(...d.filter((x) => x !== null)); return e; };
 const BARWA = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i, GNIAZDA = { liczba: '#a1a1a1', barwa: '#c7c729', tekst: '#70b2ff', tak: '#cca6d6' };
 const rodzaj = (v) => (typeof v === 'number' ? 'liczba' : typeof v === 'boolean' ? 'tak' : typeof v === 'string' ? (BARWA.test(v) ? 'barwa' : 'tekst') : Array.isArray(v) ? 'lista' : v && Object.prototype.toString.call(v) === '[object Object]' ? 'grupa' : 'inne');
