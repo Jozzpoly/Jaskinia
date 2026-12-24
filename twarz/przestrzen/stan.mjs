@@ -48,10 +48,10 @@ export function godzinaZapisu(kiedy) {
 // Zdanie po `cofnijWersje()` (wynik z ok: true). `t` to tłumaczenie powłoki z podstawianiem {0}.
 export function zdanieCofniecia(w, t = (x, ...a) => x.replace(/\{(\d+)\}/g, (_, i) => a[i])) {
   const n = Number.isInteger(w && w.ruchow) && w.ruchow > 0 ? w.ruchow : null;
-  if (w && w.lokalnie) return n === 1 ? t('Cofnięty ostatni ruch (jeszcze niezapisany w domu)') : n ? t('Cofnięto {0} niezapisanych ruchów naraz', n) : t('Cofnięto niezapisane ruchy');
+  if (w && w.lokalnie) return n === 1 ? t('Cofnięty ostatni ruch (jeszcze niezapisany w domu)') : n ? t('Cofnięte naraz ruchy: {0} (jeszcze niezapisane w domu)', n) : t('Cofnięto niezapisane ruchy');
   const g = godzinaZapisu(w && w.kiedy);
   if (n === 1 && g) return t('Cofnięty ostatni ruch (zapis układu z {0})', g);
-  if (n && g) return t('Cofnięty zapis układu z {0}: wróciło {1} ruchów naraz', g, n);
+  if (n && g) return t('Cofnięte naraz ruchy: {1} (zapis układu z {0})', g, n);
   return t('Cofnięty poprzedni zapis układu (mógł mieć więcej niż jeden ruch)');
 }
 export const LICZBY_DOMYSLNE = Object.freeze({ cisza: CISZA_MS, odstep: ODSTEP_MS, odstepOszczedny: ODSTEP_OSZCZEDNY_MS, budzetDzienny: BUDZET_DZIENNY, granicaSchowania: GRANICA_SCHOWANIA_B });
@@ -349,6 +349,12 @@ export function stanPrzestrzeni(o) {
     }
     if (s.nowszy) { s.nowszy = null; if (s.tryb === 'tylko-odczyt') { s.tryb = wlasciciel ? 'dom' : 'gosc'; s.powod = null; } }
     const ich = normalnyDokument(d.cechy);
+    // W domu stoi co do litery to, co ta karta miała jeszcze za niewysłane: to nasz zapis z chwili zejścia ze strony (schowaj), a odpowiedź na niego zginęła razem z tamtą
+    // stroną. Bez tego wpisu kafel przestawiony tuż przed odświeżeniem nie miał drogi powrotnej: „Nie ma wcześniejszego zapisu układu” (24 XII).
+    if (s.przodek && s.dom && Number.isInteger(s.dom.wersja) && d.wersja !== s.dom.wersja && niewyslane() && rowne(ich, normalnyDokument(s.nasz))) {
+      s.wersje = [...s.wersje, { przed: s.dom.wersja, po: d.wersja, kiedy: s.lokalnieKiedy || iso(), ...(s.ruchy > 0 ? { ruchow: s.ruchy } : {}) }].slice(-STOS_WERSJI);
+      s.wlasna = d.wersja; s.ruchy = 0;
+    }
     if (!s.przodek || !niewyslane()) s.nasz = kopia(ich);
     else {
       const w = scalZRaportem(s.przodek, s.nasz, ich, { nasz: s.lokalnieKiedy, ich: d.zmieniono });
