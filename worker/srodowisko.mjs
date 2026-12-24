@@ -791,9 +791,10 @@ export class Srodowisko {
 
   // Numery aktów, którymi `reka` (właściciel) ruszyła rzeczy położone przez `czyje`, od aktu `od`, najstarsze pierwsze. Treści nie oddaje:
   // podaje ją wersja(), a ta patrzy oczami pytającego. CROSS JOIN trzyma kolejność: najpierw świeży ogon dziennika, potem rzecz po kluczu.
+  // Plus przy a.kto jest celowy: bez niego baza idzie po indeksie autora i za każdym pytaniem czyta wszystkie jego ruchy od początku domu.
   aktyRekiNa({ reka, czyje, rodzaje, od }) {
     return this.q(`SELECT a.nr AS akt, r.id AS rzecz FROM akty a CROSS JOIN rzeczy r ON r.id = substr(a.glowa, 7)
-      WHERE a.nr > ? AND a.kto = ? AND a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND r.utworzyl = ? AND r.rodzaj IN (SELECT value FROM json_each(?)) ORDER BY a.nr`, od | 0, reka, czyje, JSON.stringify(rodzaje));
+      WHERE a.nr > ? AND +a.kto = ? AND a.co = 'przesun' AND a.glowa LIKE 'rzecz:%' AND r.utworzyl = ? AND r.rodzaj IN (SELECT value FROM json_each(?)) ORDER BY a.nr`, od | 0, reka, czyje, JSON.stringify(rodzaje));
   }
 
   // Historia rzeczy: każda wersja ma kolejny numer (1, 2, 3…) i znacznik `akt`, czyli numer aktu, który ją ustawił.

@@ -298,7 +298,7 @@ test('SA11. opis domu: części na życzenie zgadzają się z całością, a pom
 });
 
 test('SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochodzi do skrzynki tego, kto je położył, i tylko do niego', async () => {
-  const { s, pytaj, ruch, ok, projekt } = await swiat(), M = 'agent-muse-2', K = 'agent-krzemien', skrz = async (kto, od = 0, ile = 50) => pytaj(kto, `/api/srodowisko/skrzynka?od=${od}&ile=${ile}`), kladz = async (kto, rodzaj, cechy) => ok(await ruch(kto, { co: 'poloz', rodzaj, cechy })).rzecz;
+  const { s, slad, plan, pytaj, ruch, ok, projekt } = await swiat(), M = 'agent-muse-2', K = 'agent-krzemien', skrz = async (kto, od = 0, ile = 50) => pytaj(kto, `/api/srodowisko/skrzynka?od=${od}&ile=${ile}`), kladz = async (kto, rodzaj, cechy) => ok(await ruch(kto, { co: 'poloz', rodzaj, cechy })).rzecz;
   const zm = async (kto, rodzaj, rzecz, zmiany) => ok(await ruch(kto, { co: 'poloz', rodzaj, rzecz, wersja: 'dowolna', zmiany })), pola = (l) => (l || []).map(({ akt: _a, kiedy: _k, rodzaj: _r, ...x }) => x);
   const pr = await kladz(M, 'prosba/1', { od: M, tresc: 'Wybierz barwę dachu', stan: 'czeka' }), po = await kladz(M, 'potrzeba/1', { numer: '7', tresc: 'Dach ma świecić' }), od = (await skrz(M)).ostatni;
   assert.equal((await skrz(M)).jego_ruchy, undefined, 'położenie to jeszcze nie jego ruch');
@@ -309,6 +309,7 @@ test('SA-J1. co właściciel zrobił z prośbą, propozycją i potrzebą, dochod
   await zm(M, 'prosba/1', pr, { tresc: 'Wybierz barwę dachu i komina' }); await zm(K, 'potrzeba/1', po, { numer: '7a' }); await zm('jozz', 'potrzeba/1', po, { tresc: 'Dach ma lekko świecić' });
   const potem = await skrz(M, od); assert.deepEqual(pola(potem.jego_ruchy).map((x) => [x.rzecz, x.stan, x.odebrane, x.jego_uwaga]), [[pr, 'zalatwiona', undefined, undefined], [po, undefined, true, undefined], [po, undefined, undefined, 'świeci, ale za mocno']]);
   assert.equal((await skrz(M, potem.ostatni)).jego_ruchy, undefined, 'drugi raz tego samego nie mówi'); assert.equal((await skrz(K, od)).jego_ruchy, undefined, 'kto tego nie kładł, nie dostaje'); assert.equal((await skrz('jozz', od)).jego_ruchy, undefined);
+  const z = slad.findLast(([q]) => q.includes('CROSS JOIN rzeczy')); assert.match(plan(z[0], z[1]), /SEARCH a USING INTEGER PRIMARY KEY \(rowid>\?\)/, 'czyta świeży ogon dziennika, nie wszystkie jego ruchy');
   // agent wraca po długiej przerwie i czyta po dwa: nic nie ginie i nic nie przychodzi drugi raz
   for (let i = 0; i < 460; i++) s.r.sql.exec(`INSERT INTO akty (op, odcisk, kto, kiedy, co) VALUES (?, 'x', 'obserwator', 1, 'zapisz')`, 'szum-' + i);
   await zm('jozz', 'potrzeba/1', po, { odebrane: false }); const razem = []; let k = od; for (let i = 0; i < 20; i++) { const o = await skrz(M, k, 2); razem.push(...pola(o.jego_ruchy)); k = o.ostatni; if (!o.wiecej) break; }
